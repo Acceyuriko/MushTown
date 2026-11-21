@@ -83,8 +83,8 @@ public static class WzSkillStats
         return ((int)aim.Value("prop", aim.MaxLevel), (int)aim.Value("x", aim.MaxLevel), (int)aim.Value("y", aim.MaxLevel));
     }
 
-    // Fervent Drain (2120014) at max level: the final damage percent each DoT on the mob adds (WZ x). It goes through the same
-    // Elemental Drain entry: the Client sends DrainPct + this per layer to the server.
+    // Fervent Drain (2120014) at max level: the final damage percent each DoT on the mob adds (WZ x). Once learned, each layer
+    // uses FerventPct in place of Elemental Drain's DrainPct (one or the other, never added); the Client no longer sends DrainPct + this value.
     public static int FerventDrainPct(IReadOnlyDictionary<int, WzSkillData> skills)
     {
         var fervent = skills[WzSkillData.FerventDrain];

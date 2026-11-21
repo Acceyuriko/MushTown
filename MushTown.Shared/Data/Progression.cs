@@ -49,6 +49,9 @@ public static class Progression
         chara.Mp = Math.Min(chara.Mp + maxMp * pct / 100, maxMp);
     }
 
+    // A buff's time after every Buff Duration source (Buff Mastery, Link, union): base ms raised by pct percent points (floored).
+    public static long BuffDurationMs(long baseMs, int pct) => baseMs * (100 + pct) / 100;
+
     // The base vitals of a job grow per level (the numbers are on the JobProfile); a level-up refills both
     // pools (official does too). A job without a row of its own gets the Hero's.
     public static long MaxHp(int level, int jobId = StatTables.Hero)
@@ -348,8 +351,8 @@ public static class Progression
 // of a resist or immune mob. MagicDmgPct is Element Amplification: damage % added to a magic skill hit (not a basic swing).
 // DotTimePct is Burning Magic: longer DoT time; DotFinalPct is its final damage % on a hit against a mob that has a DoT.
 // IgniteProp is Ignite: the chance, in percent, that a fire skill we cast starts a wall of fire (0 = not learned).
-// FerventPct is Fervent Drain: the final damage percent each DoT on the mob adds; it goes into the same Elemental Drain sum
-// (DrainPct + FerventPct per layer).
+// FerventPct is Fervent Drain: the final damage percent each DoT on the mob gives; once learned it REPLACES Elemental Drain's
+// (DrainPct) per layer, as the WZ text says it enhances Elemental Drain's effect (the two are not added).
 public readonly record struct Build(
     long Str,
     long Dex,

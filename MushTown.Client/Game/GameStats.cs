@@ -194,7 +194,7 @@ public partial class MushTownGame
             (int)_stats.IntValue(StatKey.DOT_TIME_PCT), // Burning Magic
             (int)_stats.IntValue(StatKey.DOT_FINAL_PCT),
             mage ? WzSkillStats.IgniteProp(_wzSkills) : 0, // Ignite
-            fervent); // Fervent Drain: the same Elemental Drain entry, per layer
+            fervent); // Fervent Drain: once learned it replaces Elemental Drain's per-layer percent (see HitPipeline)
     }
 
     private void ClampPoolsToMax()
@@ -224,4 +224,12 @@ public partial class MushTownGame
         _arcaneStacksSeen = _fighter.ArcaneStacks;
         PushBuild();
     }
+
+    // A buff's whole time: the value saved at its start, else the hand table's BuffMs.
+    internal float BuffTotalMs(int id) => _fighter.BuffTotals.TryGetValue(id, out float total) ? total
+        : _skills.TryGetValue(id, out var skill) ? skill.BuffMs : 0f;
+
+    // A buff's time after every Buff Duration source (Buff Mastery, Link, union).
+    private float BuffMsWithDuration(float baseMs) =>
+        (float)Progression.BuffDurationMs((long)baseMs, (int)_stats.IntValue(StatKey.BUFF_DURATION_PCT));
 }

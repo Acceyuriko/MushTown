@@ -16,6 +16,7 @@ public sealed class Fighter : Component
     public float AttackScale = 1f; // the time scale the lock was set with (StatTables.DelayScale): the swing frames run by it
     public Dictionary<int, float> Cooldowns = new(); // ms left per cooling skill (clamped, never removed)
     public Dictionary<int, float> Buffs = new(); // ms left per live buff (removed on expiry)
+    public Dictionary<int, float> BuffTotals = new(); // the whole time each live buff started with (for the buff-bar countdown)
     public int Orbs; // combo orbs held (Combo Attack live only)
     public int StatusShield; // Elemental Adaptation's layers left: each blocks one abnormal status (no timer, only the cast gives them; the last one spent starts the cooldown)
     public int ArcaneStacks; // Arcane Aim's stacks on the player: each adds damage % (0 when the skill is not learned or the time ran out)
@@ -36,6 +37,13 @@ public sealed class Fighter : Component
         _arcaneMs = ArcaneAimTimeMs;
     }
 
+    // Starts (or refreshes) a buff with its whole time.
+    public void StartBuff(int id, float totalMs)
+    {
+        Buffs[id] = totalMs;
+        BuffTotals[id] = totalMs;
+    }
+
     // Starts a swing or a cast: the lock is the base time x the scale (stage 4 = 1.0).
     public void StartAttack(float baseMs, float scale)
     {
@@ -48,6 +56,7 @@ public sealed class Fighter : Component
     {
         Cooldowns.Clear();
         Buffs.Clear();
+        BuffTotals.Clear();
         Orbs = 0;
         StatusShield = 0;
         ArcaneStacks = 0;
@@ -88,6 +97,7 @@ public sealed class Fighter : Component
             if (Buffs[id] <= 0)
             {
                 Buffs.Remove(id);
+                BuffTotals.Remove(id);
                 ExpiredBuffs.Add(id);
             }
         }

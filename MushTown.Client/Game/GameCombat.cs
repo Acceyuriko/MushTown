@@ -639,11 +639,11 @@ public partial class MushTownGame
     private int CastPct(int id) =>
         _skillDmg.Pct(id, SkillLv(id), _fighter.Orbs, SkillLv(SkillData.ComboAttack), SkillLv(SkillData.ComboSynergy));
 
-    // A paid buff cast: start the timer (recast refreshes), loop its art,
+    // A paid buff cast: start the timer (recast refreshes, its whole time raised by every Buff Duration source), loop its art,
     // relay the effect, push the new build (buff stats feed damage).
     private void CastBuff(int id)
     {
-        _fighter.Buffs[id] = _skills[id].BuffMs;
+        _fighter.StartBuff(id, BuffMsWithDuration(_skills[id].BuffMs));
         PlaySfx("buff");
         StripLoopFx(id); // recasts re-hang one loop, never stack two
         SpawnLoopFx(id);
@@ -688,6 +688,7 @@ public partial class MushTownGame
     private void EndBuff(int id)
     {
         _fighter.Buffs.Remove(id);
+        _fighter.BuffTotals.Remove(id);
         StripLoopFx(id);
         if (id == SkillData.ComboAttack) _fighter.Orbs = 0;
         PushBuild();

@@ -70,6 +70,7 @@ public partial class MushTownGame
         _countedIcons.Clear();
         AddCounted(WzSkillData.ElementalDrain, CurrentDrainLayers(), top: true);
         AddCounted(WzSkillData.ElementalAdaptation, _fighter.StatusShield, top: false);
+        AddCounted(WzSkillData.ArcaneAim, _fighter.ArcaneStacks, top: true); // Arcane Aim's stacks: icon + gold count, gone at 0
         return _countedIcons;
     }
 
@@ -82,7 +83,7 @@ public partial class MushTownGame
     private List<(int id, SkillTimer timer)> LiveBuffs()
     {
         _liveBuffs.Clear();
-        foreach (var kv in _fighter.Buffs) _liveBuffs.Add((kv.Key, new SkillTimer(kv.Value, _skills[kv.Key].BuffMs)));
+        foreach (var kv in _fighter.Buffs) _liveBuffs.Add((kv.Key, new SkillTimer(kv.Value, BuffTotalMs(kv.Key))));
         _liveBuffs.Sort((a, b) => a.id.CompareTo(b.id));
         return _liveBuffs;
     }

@@ -110,15 +110,15 @@ public partial class MushTownGame
     // Elemental Drain's numbers at max level for a Fire/Poison Mage (0 when another job, or the skill table has no file).
     private int DrainPctNow() => DrainNumber().pct;
     private int DrainMaxNow() => DrainNumber().max;
-    // Fervent Drain adds its percent to each Elemental Drain layer (the same entry, see HitPipeline); 0 when not learned.
+    // Fervent Drain replaces Elemental Drain's per-layer percent once learned (see HitPipeline); 0 when not learned.
     private int FerventPctNow()
     {
         var chara = _save?.Slots[_slot];
         if (chara == null || chara.Job != StatTables.FirePoisonMage || !_wzSkills.ContainsKey(WzSkillData.FerventDrain)) return 0;
         return WzSkillStats.FerventDrainPct(_wzSkills);
     }
-    // What one Elemental Drain layer is worth in the panel: Elemental Drain plus Fervent Drain.
-    private int DrainPerLayerNow() => DrainPctNow() + FerventPctNow();
+    // What one Elemental Drain layer is worth in the panel: Fervent Drain replaces it once learned, else Elemental Drain's own percent.
+    private int DrainPerLayerNow() => FerventPctNow() > 0 ? FerventPctNow() : DrainPctNow();
     private (int pct, int max) DrainNumber()
     {
         var chara = _save?.Slots[_slot];

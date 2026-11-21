@@ -211,9 +211,10 @@ public partial class MushTownGame
             : StatDisplay.Sources(_stats, row).Select(l => (l.Label, StatDisplay.LineText(row, l))).ToList();
         if (row == StatDisplay.FinalDamageRow && CurrentDrainLayers() > 0) // the final damage row also carries the Drain multiplier
         {
-            sources.Add(("Elemental Drain", StatDisplay.Format(StatFormat.Pct2, CurrentDrainLayers() * DrainPctNow())));
-            if (FerventPctNow() > 0)
-                sources.Add(("Fervent Drain", StatDisplay.Format(StatFormat.Pct2, CurrentDrainLayers() * FerventPctNow())));
+            // Fervent Drain replaces Elemental Drain once learned: one line, the per-layer percent in force.
+            sources.Add(FerventPctNow() > 0
+                ? ("Fervent Drain", StatDisplay.Format(StatFormat.Pct2, CurrentDrainLayers() * FerventPctNow()))
+                : ("Elemental Drain", StatDisplay.Format(StatFormat.Pct2, CurrentDrainLayers() * DrainPctNow())));
         }
         return new StatTipView(desc.Title, lines, sources);
     }

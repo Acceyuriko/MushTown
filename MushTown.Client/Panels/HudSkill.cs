@@ -192,7 +192,7 @@ public partial class MushTownGame
     {
         _fighter.Buffs.TryGetValue(id, out float buff);
         _fighter.Cooldowns.TryGetValue(id, out float cd);
-        return PickTimer(buff, () => _skills[id].BuffMs, cd,
+        return PickTimer(buff, () => BuffTotalMs(id), cd,
             () => _wzSkills.TryGetValue(id, out var wz) ? SkillCost.CooldownMs(wz, WzLv(wz)) : _skills[id].CooldownMs);
     }
 

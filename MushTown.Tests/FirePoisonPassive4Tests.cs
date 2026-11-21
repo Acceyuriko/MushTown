@@ -3,15 +3,16 @@ using MushTown.Shared;
 
 namespace MushTown.Tests;
 
-// Fire/Poison 4th job passives (212.img): Buff Mastery (magic attack, buff time, knockback resistance), Infinity (final damage, the
-// 5 sec HP/MP recovery), Arcane Aim (DEF ignored and the damage % of its stacks) and Fervent Drain (final damage for each DoT, the
-// same entry as Elemental Drain). Also Teleport Mastery's knockback resistance (2111007). Shares the helpers of FirePoisonCombatTests.
+// Fire/Poison 4th job passives (212.img): Buff Mastery (magic attack, buff time, knockback resistance), Infinity (always-on final
+// damage from the WZ mdR, 5 s HP/MP recovery), Arcane Aim (DEF ignored and the damage % of its stacks) and Fervent Drain (final
+// damage for each DoT, replacing Elemental Drain). Also Teleport Mastery's knockback resistance (2111007). Shares the helpers of
+// FirePoisonCombatTests.
 public partial class FirePoisonCombatTests
 {
     private static IEnumerable<StatModifier> FourthJobMods() => WzSkillStats.Modifiers(WzSkillTests.FourthJobPassives(), 200, 0);
 
-    // The WZ formulas at max level: Buff Mastery (10) madX 30, bufftimeR 50, stanceProp 60; Infinity (30) s 10; Arcane Aim (30)
-    // prop 100, x 8, y 5; Fervent Drain (1) x 5. (Infinity mdR 91 and Arcane Aim ignoreMobpdpR 20 are in FourthJobPassives_StatRecords.)
+    // The WZ formulas at max level: Buff Mastery (10) madX 30, bufftimeR 50, stanceProp 60; Infinity (30) s 10, mdR 91; Arcane Aim
+    // (30) prop 100, x 8, y 5; Fervent Drain (1) x 5.
     [TestMethod]
     public void FourthJobPassives_NumbersFromTheFormulas()
     {
@@ -24,8 +25,8 @@ public partial class FirePoisonCombatTests
         Assert.AreEqual(5, WzSkillStats.FerventDrainPct(skills));
     }
 
-    // The stat records: Buff Mastery's three keys, Infinity's final damage multiplier, Arcane Aim's ignore-defense multiplier and the
-    // two knockback resistances (Buff Mastery's 60 and Teleport Mastery's 40) from the formulas.
+    // The stat records: Buff Mastery's three keys, Infinity's final damage multiplier (WZ mdR 91), Arcane Aim's ignore-defense
+    // multiplier and the two knockback resistances (Buff Mastery's 60 and Teleport Mastery's 40).
     [TestMethod]
     public void FourthJobPassives_StatRecords()
     {
@@ -55,12 +56,32 @@ public partial class FirePoisonCombatTests
         Assert.IsTrue(StatDisplay.Sources(snap, 32).Any(l => l.Key == StatKey.KNOCKBACK_RESISTANCE && l.Value == 100));
     }
 
-    // Infinity: final damage +91% (a multiplier) and a recovery of 10% of each pool (capped at the max).
+    // Buff Duration is summed from every source: learning Buff Mastery (50%) makes the same timed buff last 50% longer than without it.
+    // The base is Iron Body's 120 s (a real timed buff in the hand table), so the same buff goes 120 s -> 180 s.
+    [TestMethod]
+    public void BuffDuration_LearningBuffMastery_ExtendsTheSameBuff()
+    {
+        long Without() => StatAggregator.Aggregate(WzSkillStats.Modifiers(WzSkillTests.FirePoisonPassives(), 200, 0)).IntValue(StatKey.BUFF_DURATION_PCT);
+        long With() => StatAggregator.Aggregate(WzSkillStats.Modifiers(WzSkillTests.FourthJobPassives(), 200, 0)).IntValue(StatKey.BUFF_DURATION_PCT);
+        Assert.AreEqual(0L, Without());
+        Assert.AreEqual(50L, With() - Without()); // Buff Mastery's bufftimeR at max
+        long without = Progression.BuffDurationMs(120_000, (int)Without());
+        long with = Progression.BuffDurationMs(120_000, (int)With());
+        Assert.AreEqual(120_000L, without);
+        Assert.AreEqual(180_000L, with); // the same 120 s buff, 50% longer
+    }
+
+    // Infinity's final damage is always on and equals the WZ mdR at max level (91%); its recovery is 10% of each pool (capped at the max).
     [TestMethod]
     public void Infinity_FinalDamageAndRecovery()
     {
-        var snap = StatAggregator.Aggregate(new[] { new StatModifier(StatKey.FINAL_DAMAGE_PCT, StatValueType.MULTIPLIER, 1.91, StatSource.Skill, "Infinity") });
-        Assert.AreEqual(1.91, DamageChain.FinalDamageMultiplier(snap), 1e-9);
+        var skills = WzSkillTests.FourthJobPassives();
+        int mdR = (int)skills[WzSkillData.Infinity].Value("mdR", skills[WzSkillData.Infinity].MaxLevel);
+        Assert.AreEqual(91, mdR);
+        var infinity = FourthJobMods().Single(m => m.Label == "Infinity" && m.Key == StatKey.FINAL_DAMAGE_PCT);
+        Assert.AreEqual(StatValueType.MULTIPLIER, infinity.Type);
+        Assert.AreEqual(1.0 + mdR / 100.0, infinity.Value, 1e-9); // always on, no time input
+        Assert.AreEqual(1.91, infinity.Value, 1e-9);
         var chara = new CharaSlot { Hp = 100, Mp = 50 };
         Progression.RestorePercent(chara, 1000, 500, 10);
         Assert.AreEqual(200, chara.Hp); // +10% of 1000
@@ -90,10 +111,10 @@ public partial class FirePoisonCombatTests
         Assert.AreEqual(24, snap.IntValue(StatKey.DAMAGE_PCT)); // 3 stacks
     }
 
-    // Fervent Drain goes through the Elemental Drain entry: one DoT adds its 5% (plus Elemental Drain's own 3% when both are learned),
-    // and a mob with no DoT gets nothing. It is final damage, the same bucket as Elemental Drain.
+    // Fervent Drain REPLACES Elemental Drain once learned: one DoT gives its 5%, not Elemental Drain's 3% (not 8%), and a mob with no
+    // DoT gets nothing. It is final damage, the same bucket as Elemental Drain.
     [TestMethod]
-    public void FerventDrain_AddsFinalDamageOnAPoisonedMob()
+    public void FerventDrain_ReplacesElementalDrainOnAPoisonedMob()
     {
         long Hit(Build build, bool poisoned, out double r1, out double r2)
         {
@@ -111,6 +132,6 @@ public partial class FirePoisonCombatTests
         Assert.AreEqual(Damage.SkillCalc(r1, r2, 0.1, onlyFervent, 100, 200, extraFinalPct: 5), poisoned); // one layer: +5%
         Assert.AreEqual(Damage.SkillCalc(r1, r2, 0.1, onlyFervent, 100, 200), Hit(onlyFervent, false, out _, out _)); // no DoT: no bonus
         var both = Mage with { DmgPct = 100, DrainPct = 3, DrainMax = 5, FerventPct = 5 };
-        Assert.AreEqual(Damage.SkillCalc(r1, r2, 0.1, both, 100, 200, extraFinalPct: 8), Hit(both, true, out _, out _)); // 3 + 5 per layer
+        Assert.AreEqual(Damage.SkillCalc(r1, r2, 0.1, both, 100, 200, extraFinalPct: 5), Hit(both, true, out _, out _)); // Fervent replaces Drain: 5, not 8
     }
 }

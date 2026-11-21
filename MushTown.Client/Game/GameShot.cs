@@ -15,6 +15,7 @@ public partial class MushTownGame
     {
         StartLocalWorld();
         if (_shotJob != 0) { _save ??= new SaveData(); (_save.Slots[_slot] ??= DemoChara()).Job = _shotJob; } // --job on a stat shot: the demo plays that class
+        if (_shotAim > 0) _fighter.ArcaneStacks = _shotAim; // the demo stack count shows in the buff bar (no hit needed)
         RefreshStats();
         if (_shotScreen == "stat200" || (_shotScreen == null && _shotJob != 0)) ClampPoolsToMax(); // shots never update: the new hero's first frame is done here
         if (_shotTimers >= 0) PoseTimers();
@@ -420,8 +421,8 @@ public partial class MushTownGame
     }
 
     // --timers: above 0 the shield is cast and spent for real (BlockStatus x10: the cooldown starts), the effects play out, and the cooldown is aged until
-    // that many seconds of the 240 s are left; then three timed buffs go live with a time left each (Iron Body 30 s of 120: seconds, Combo Attack 100 s
-    // of 180: minutes, Spirit Blade 120 s of 120: minutes, no mask yet).
+    // that many seconds of the 240 s are left; then three timed buffs go live, each with its whole time raised by Buff Duration, and aged by 30/100/120 s
+    // (Iron Body 120 s base: minutes; Combo Attack 180 s; Spirit Blade 120 s): the countdowns run past the WZ base, so the extension is visible.
     private void PoseTimers()
     {
         if (_shotTimers > 0)
@@ -435,9 +436,12 @@ public partial class MushTownGame
             RunShotFly(2500);
             _fighter.Tick(_fighter.Cooldowns[wz.SkillId] - _shotTimers * 1000f);
         }
-        _fighter.Buffs[SkillData.IronBody] = 30_000;
-        _fighter.Buffs[SkillData.ComboAttack] = 100_000;
-        _fighter.Buffs[SkillData.SpiritBlade] = 120_000;
+        _fighter.StartBuff(SkillData.IronBody, BuffMsWithDuration(_skills[SkillData.IronBody].BuffMs));
+        _fighter.StartBuff(SkillData.ComboAttack, BuffMsWithDuration(_skills[SkillData.ComboAttack].BuffMs));
+        _fighter.StartBuff(SkillData.SpiritBlade, BuffMsWithDuration(_skills[SkillData.SpiritBlade].BuffMs));
+        _fighter.Buffs[SkillData.IronBody] = BuffTotalMs(SkillData.IronBody) - 30_000;
+        _fighter.Buffs[SkillData.ComboAttack] = BuffTotalMs(SkillData.ComboAttack) - 100_000;
+        _fighter.Buffs[SkillData.SpiritBlade] = BuffTotalMs(SkillData.SpiritBlade) - 120_000;
     }
 
     // The world runs ms after a cast, in 16 ms steps: the effects and the numbers age; the mobs and the hero stay posed.
