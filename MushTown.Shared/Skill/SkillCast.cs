@@ -40,11 +40,10 @@ public sealed class SkillCost : Component
     public static int BlastMp(WzSkillData child, int lv, int mpCostPct) => (int)child.Value("mpCon", lv) * (100 + mpCostPct) / 100;
 
     // WZ cooltime is seconds, Teleport's teleportCooltime is milliseconds; no cooldown is 0.
-    // A skill WZ gives no cooldown but the user wants one has its own (WzSkillData.OwnCooltimeSec).
     public static float CooldownMs(WzSkillData skill, int lv) =>
         skill.Common.ContainsKey("cooltime") ? (float)skill.Value("cooltime", lv) * 1000f
         : skill.Common.ContainsKey("teleportCooltime") ? (float)skill.Value("teleportCooltime", lv)
-        : WzSkillData.OwnCooltimeSec.TryGetValue(skill.SkillId, out int sec) ? sec * 1000f : 0f;
+        : 0f;
 }
 
 public sealed class SkillDamage : Component

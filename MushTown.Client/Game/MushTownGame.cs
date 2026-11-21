@@ -955,6 +955,7 @@ public partial class MushTownGame : Game
                 ApplySummon(s);
             }
             while (_net.TryTakePoolBlast(out var b)) ApplyPoolBlast(b);
+            while (_net.TryTakeZoneBlast(out var zb)) ApplyZoneBlast(zb);
             if (!_net.Connected && _remotes.Count > 0)
                 ClearPeers(); // link lost: peers vanish, the local world takes over
             if (!_net.Connected && (PartyMembers.Length > 0 || PartyAsk != null || PartyPlayers.Length > 0))

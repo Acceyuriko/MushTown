@@ -437,4 +437,15 @@ public partial class FirePoisonCombatTests
         Assert.Fail("timed out waiting for a zone event");
         throw new InvalidOperationException("unreachable");
     }
+
+    private static ZoneBlastEvent WaitZoneBlast(NetClient client)
+    {
+        for (int i = 0; i < 500; i++)
+        {
+            if (client.TryTakeZoneBlast(out var e)) return e;
+            Thread.Sleep(10);
+        }
+        Assert.Fail("timed out waiting for a zone blast event");
+        throw new InvalidOperationException("unreachable");
+    }
 }

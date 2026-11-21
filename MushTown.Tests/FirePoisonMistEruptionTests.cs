@@ -57,12 +57,14 @@ public partial class FirePoisonCombatTests
         ZoneRun(world, 800); // waits 580 ms, then stands 220 ms: the zone has started
         Assert.AreEqual(1, world.ZonesOn(7).Count);
         Assert.AreEqual(0, world.SkillStrike(7, 0, 100, true, new Random(2), Mage, Eruption, 125).Count);
+        var blast = world.TakeZoneBlasts().Single(); // picked and told at the cast, so the blast art winds up now
+        Assert.AreEqual((Eruption, 7, 0f, 100f), (blast.Skill, blast.Map, blast.X, blast.Y)); // at the mist's middle, not the caster
         Assert.AreEqual(0, Ticks(world, 420).Count); // the attack frame is 420 ms: not yet judged
         var hits = Ticks(world, 100).Where(h => h.Skill == Eruption && !h.Dot).ToList();
         Assert.AreEqual(10, hits.Count); // one mob, ten segments
         Assert.AreEqual(1, hits.Count(h => h.Settle));
         var gone = world.TakeZones().Single();
-        Assert.AreEqual((start.Uid, true, true), (gone.Uid, gone.Gone, gone.Blast));
+        Assert.AreEqual((start.Uid, true), (gone.Uid, gone.Gone)); // a plain Gone now: the blast already played from the cast
         Assert.AreEqual(0, world.ZonesOn(7).Count);
     }
 
@@ -83,7 +85,7 @@ public partial class FirePoisonCombatTests
         Assert.AreEqual(1, world.ZonesOn(7).Count);
     }
 
-    // Every own mist in the cast box blows up: two mists give two Gone events, each flagged Blast (a client plays one explosion at each mist).
+    // Every own mist in the cast box blows up: two mists are both told at the cast (a client plays one explosion at each mist), then both go with a Gone event.
     [TestMethod]
     public void MistEruption_BlowsUpEveryOwnMist_OneBlastEach()
     {
@@ -97,9 +99,10 @@ public partial class FirePoisonCombatTests
         ZoneRun(world, 800); // both mists stand
         Assert.AreEqual(2, world.ZonesOn(7).Count);
         Assert.AreEqual(0, world.SkillStrike(7, 0, 100, true, new Random(3), Mage, Eruption, 125).Count);
+        Assert.AreEqual(2, world.TakeZoneBlasts().Count); // both mists picked and told at the cast
         Ticks(world, 520); // the attack frame and one tick: the mists go here
         var gones = world.TakeZones();
-        Assert.AreEqual(2, gones.Count(z => z.Gone && z.Blast));
+        Assert.AreEqual(2, gones.Count(z => z.Gone));
         Assert.AreEqual(0, world.ZonesOn(7).Count);
     }
 
@@ -188,7 +191,8 @@ public partial class FirePoisonCombatTests
         Assert.IsTrue(hits.All(h => !h.Dot && h.Damage > 0));
         var seen = EruptionHits(b);
         CollectionAssert.AreEqual(hits.Select(h => h.Damage).ToList(), seen.Select(h => h.Damage).ToList());
-        Assert.IsTrue(WaitZone(a) is { Gone: true, Blast: true });
-        Assert.IsTrue(WaitZone(b) is { Gone: true, Blast: true });
+        Assert.AreEqual(WaitZoneBlast(a), WaitZoneBlast(b)); // both see the mist blow up at the same middle, told at the cast
+        Assert.IsTrue(WaitZone(a) is { Gone: true });
+        Assert.IsTrue(WaitZone(b) is { Gone: true });
     }
 }

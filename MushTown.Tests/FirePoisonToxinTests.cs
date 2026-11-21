@@ -91,9 +91,9 @@ public partial class FirePoisonCombatTests
         Assert.AreEqual(0, unit.MsLeft);
     }
 
-    // The skill is a summon (the Summons set), not a ground zone: the numbers of the WZ at level 14, and the cooldown the user asked for (WZ has none).
+    // The skill is a summon (the Summons set), not a ground zone: the numbers of the WZ at level 14, and no cooldown (WZ has none).
     [TestMethod]
-    public void CreepingToxin_IsASummon_WzNumbers_HasItsOwnCooldown()
+    public void CreepingToxin_IsASummon_WzNumbers_NoCooldown()
     {
         var data = ToxinData();
         Assert.IsTrue(data.IsSummon);
@@ -101,7 +101,7 @@ public partial class FirePoisonCombatTests
         Assert.AreEqual((60.0, 900.0, 1500.0, 200.0, 204.0, 10.0), (data.Value("time", 14), data.Value("subTime", 14), data.Value("w2", 14), data.Value("damage", 14), data.Value("dot", 14), data.Value("dotTime", 14)));
         Assert.AreEqual((60.0, 0.4, 50.0), (data.Value("u2", 14), data.Value("t", 14), data.Value("nbdR", 14)));
         Assert.AreEqual((200.0, 60.0), (data.Children.Single().Value("damage", 14), data.Children.Single().Value("mpCon", 14)));
-        Assert.AreEqual(30000f, SkillCost.CooldownMs(data, 14));
+        Assert.AreEqual(0f, SkillCost.CooldownMs(data, 14));
     }
 
     // The pool is cut into pools: the widest puddle that fits in the middle (264 px), pieces of 200 px end to end to each side and a piece of 88 px in the last gap; a platform that is

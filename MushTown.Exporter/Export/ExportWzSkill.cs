@@ -42,7 +42,7 @@ namespace MushTown.Exporter;
 // json or art and Menu.cs refuses the page IV id or the missing art.
 // Mist Eruption (212.img, page IV) is a poison damage skill with no ball: effect (the cast sigil) and hit/0 (the spark on each mob) are the generic art; WZ also
 // has effect2, the big explosion, saved as Art["blast"]: the client plays it at the middle of every Poison Mist the cast blows up, not on the caster (its first
-// frame is a 360 ms blank lead-in).
+// frame is a 360 ms blank lead-in: the cast plays from frame 0 so the blank frames act as the wind-up, see GameCombat).
 // Its action mistEruption is read as a script (WzSkillData.ActionScripts); Re-run `export` after pulling this: an old export has no 2121003 json or art.
 // Poison Mist (211.img) is a ground zone (WzSkillData.GroundZones): besides effect (the cast) and hit it keeps effect1 (a second cast layer, played with
 // the first) and tile/0..8 (nine looping puffs of 8 pictures; the client lays them out, see GroundZoneFx) as Art["effect1"], Art["tile0"]..Art["tile8"] (png under 2111003/effect1/ and 2111003/tile<i>/).
@@ -147,7 +147,7 @@ public static partial class Export
             for (int i = 0; i < WzSkillData.ZoneTiles; i++)
                 if (!SaveLayer(node!.Nodes["tile"]!, meta.Nodes["tile"]!, id, data, outDir, saved, i.ToString(), $"tile{i}")) return false;
         }
-        if (id == WzSkillData.MistEruption && !SaveLayer(node!, meta, id, data, outDir, saved, "effect2", "blast")) return false; // WZ effect2: the explosion, played at each mist it blows up
+        if (id == WzSkillData.MistEruption && !SaveLinkedList(baseRoot, meta.Nodes["effect2"]!, id, "blast", data, outDir, saved)) return false; // WZ effect2: the explosion, played at each mist it blows up: frame 0 is a 360 ms blank lead-in, kept as the wind-up (SaveLinkedList follows each frame's _outlink and keeps the blank stub)
         if (data.Common.ContainsKey("dot") && meta.Nodes["mob"] is { } mobIcon && mobIcon.Nodes["0"]?.Nodes["origin"] != null // a flat mob node: the head icon of the DoT
             && !SaveLayer(node!, meta, id, data, outDir, saved, "mob", "mob")) return false;
         if (hit != null)

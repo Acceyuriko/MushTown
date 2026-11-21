@@ -64,8 +64,6 @@ public sealed class WzSkillData
     public const int ToxinWzUnitMs = 10;
     // The width of the flat puddle (layer 0) of the four tile kinds, from the pictures: the pool is laid out in pieces of these widths (ToxinPoolLayout).
     public static readonly int[] ToxinPoolWidths = { 88, 88, 200, 264 };
-    // Cooldowns WZ does not have and the user asked for (seconds): Creeping Toxin's totem, 30 (未核实, from the video of the skill window: "冷却时间30秒").
-    public static readonly IReadOnlyDictionary<int, int> OwnCooltimeSec = new Dictionary<int, int> { [CreepingToxin] = 30 };
     public const int ToxinLayers = 2;
     public static readonly string[] ToxinPhases = { "start", "loop", "end", "end2" };
     public static string ToxinTile(int kind, string phase, int layer) => $"tile{kind}_{phase}_{layer}";

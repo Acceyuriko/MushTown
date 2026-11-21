@@ -389,6 +389,7 @@ public partial class MushTownGame
             world.TakeLaunches(); // unseen: the ball is not drawn
             world.TakeZones(); // and so is the zone
             world.TakeSummons();
+            world.TakeZoneBlasts();
             for (int i = 0; i < 30; i++)
                 if (ShotTick(100, showStrikes: false).Count > 0) break;
         }

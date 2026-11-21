@@ -685,6 +685,7 @@ public sealed partial class GameServer : IDisposable
                     w.Write(b.DelayMs);
                 }));
             BroadcastZones(); // a ground zone is started: everyone sees it, the poison comes from the tick loop
+            BroadcastZoneBlasts(); // a Mist Eruption cast picked its mists: everyone sees the explosion wind up and show on the attack frame
             BroadcastSummons();
             BroadcastPoolBlasts(); // a summon is put down: everyone sees it
             BroadcastMarkChanges();
@@ -697,6 +698,19 @@ public sealed partial class GameServer : IDisposable
     {
         foreach (var z in _mobs.TakeZones())
             Broadcast(ZoneFrame(z));
+    }
+
+    // The mists a Mist Eruption cast will blow up since the last call, to everyone (clients drop the ones of other maps). Call it under the mob lock.
+    private void BroadcastZoneBlasts()
+    {
+        foreach (var e in _mobs.TakeZoneBlasts())
+            Broadcast(Net.Encode(Net.ZoneBlast, w =>
+            {
+                w.Write(e.Skill);
+                w.Write(e.Map);
+                w.Write(e.X);
+                w.Write(e.Y);
+            }));
     }
 
     // The summons started or taken away since the last call, to everyone (clients drop the ones of other maps). Call it under the mob lock.
@@ -748,7 +762,6 @@ public sealed partial class GameServer : IDisposable
             w.Write(z.OriginX);
             w.Write(z.StepMs);
             w.Write(z.AgeMs);
-            w.Write(z.Blast);
         });
 
     // One pickup: the drop must exist on the taker's map within reach. The

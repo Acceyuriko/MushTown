@@ -65,12 +65,13 @@ public partial class MushTownGame
         _summonFx.Add(s);
     }
 
-    // The zones, the summons and the pool blasts a world has started or taken away since the last call (a pool and its totem come from one cast).
+    // The zones, the summons, the pool blasts and the mist blasts a world has started or taken away since the last call (a pool and its totem come from one cast).
     private void ApplyWorldFx(MobWorld world)
     {
         foreach (var z in world.TakeZones()) ApplyZone(z);
         foreach (var s in world.TakeSummons()) ApplySummon(s);
         foreach (var b in world.TakePoolBlasts()) ApplyPoolBlast(b);
+        foreach (var b in world.TakeZoneBlasts()) ApplyZoneBlast(b);
     }
 
     // One pool of a zone blew up: the pool plays its end2 art, the blast art (Art["blast"], the effect of the child skill 2111014 of Creeping Toxin) plays once where it stood, and the
@@ -107,7 +108,6 @@ public partial class MushTownGame
     }
 
     // One zone event of this map: a new zone (or the rest of one that runs, listed on entry) gets its look; a gone one takes the look away.
-    // A gone Poison Mist that a Mist Eruption blew up (Blast) also plays that skill's explosion at the mist's middle, not on the caster.
     // Only call this outside the tree step (it adds nodes).
     private void ApplyZone(ZoneEvent e)
     {
@@ -118,28 +118,27 @@ public partial class MushTownGame
             _zonePool.Push(_zones[i]);
             _zones.RemoveAt(i);
         }
-        if (e.Gone)
-        {
-            if (e.Blast && e.Skill == WzSkillData.PoisonMist)
-            {
-                var mist = _wzSkills[WzSkillData.PoisonMist];
-                var art = _wzSkills[WzSkillData.MistEruption].Art["blast"];
-                float boxW = e.Right - e.Left;
-                float boxH = mist.Vectors["rb"][1] - mist.Vectors["lt"][1];
-                var fx = TakeFx();
-                fx.Frames = art.Frames;
-                fx.Origins = art.Origins;
-                fx.Delays = art.Delays;
-                fx.X = e.Left + boxW / 2; // the middle of the mist, at its own place
-                fx.Y = e.Y + mist.Vectors["lt"][1] + boxH / 2;
-                fx.FacingRight = true;
-            }
-            return;
-        }
+        if (e.Gone) return;
         var z = _zonePool.TryPop(out var p) ? p : new GameObject().Add(new GroundZoneFx());
         z.Start(e, _wzSkills[e.Skill]);
         _world.AddChild(z.Owner);
         _zones.Add(z);
+    }
+
+    // A mist a Mist Eruption cast will blow up: its blast art starts on the mist's middle, at the cast. Its frame 0 is a 360 ms blank lead-in (the wind-up);
+    // the explosion shows from about 360 ms and is bright a few frames later, while the server damages the mobs at the action's attack frame (420 ms) on the
+    // next tick (~520 ms). Only call this outside the tree step (it adds nodes).
+    private void ApplyZoneBlast(ZoneBlastEvent e)
+    {
+        if (e.Map != _mapId) return;
+        var art = _wzSkills[e.Skill].Art["blast"];
+        var fx = TakeFx();
+        fx.Frames = art.Frames;
+        fx.Origins = art.Origins;
+        fx.Delays = art.Delays;
+        fx.X = e.X;
+        fx.Y = e.Y;
+        fx.FacingRight = true;
     }
 
     // The tiles of every zone that has started: each element is a looping WZ frame on its WZ origin (see GroundZoneFx).
@@ -564,11 +563,10 @@ public partial class MushTownGame
 
     // Teleport Mastery (WZ 2111007): at the landing, the mobs in its box take its damage, are stunned (WZ subProp, time) and get its DoT. It is a trigger of
     // Teleport: no key, no body pose, no MP of its own (the WZ text says "instead of consuming extra MP"; the extra y MP of its numbers line is not charged, 未核实), no cooldown.
-    // The judge is the server (it learns the cast after the new State) or the local world, like every cast. Its cast effect plays at the feet.
+    // The judge is the server (it learns the cast after the new State) or the local world, like every cast. It is always on, so it draws no cast effect (see SpawnCastFx).
     private void CastTeleportMastery()
     {
         var wz = _wzSkills[WzSkillData.TeleportMastery];
-        SpawnCastFx(wz.SkillId, _mover.X, _mover.Y, _mover.FacingRight);
         int pct = (int)wz.Value("damage", wz.MaxLevel);
         if (_net != null && _net.Connected) _net.SendSkillCast(wz.SkillId, pct);
         else if (_localWorld != null)
@@ -767,6 +765,7 @@ public partial class MushTownGame
     // keeps the centered torso rule. Casts without art (Iron Body, Combo Attack) skip silently.
     private void SpawnCastFx(int skill, float x, float y, bool facingRight, int actor = SkillFx.HeroActor)
     {
+        if (skill == WzSkillData.TeleportMastery) return; // always on, a trigger: no effect/effect0 (the local cast and a peer's echo both land here)
         List<string> frames;
         int[][]? origins = null;
         int[]? delays = null;

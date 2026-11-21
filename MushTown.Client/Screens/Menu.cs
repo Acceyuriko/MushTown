@@ -644,8 +644,8 @@ public partial class MushTownGame
             if (wall && (wz.HitFrames.Count == 0 || !wz.Art.TryGetValue("hit", out var wallHit) || wallHit.Origins.Length != wz.HitFrames.Count || wallHit.Delays.Length != wz.HitFrames.Count
                 || !Enumerable.Range(0, WzSkillData.WallTiles).All(i => wz.Art.TryGetValue($"tile{i}", out var tile) && ArtComplete(tile))))
                 throw new InvalidDataException($"skill {wz.SkillId} has no fire wall art (tile0..tile{WzSkillData.WallTiles - 1}, hit): run the exporter (export)");
-            if (wz.SkillId == WzSkillData.TeleportMastery && !(wz.Art.TryGetValue("effect0", out var back) && ArtComplete(back) && wz.Art.TryGetValue("mob", out var stunIcon) && ArtComplete(stunIcon)))
-                throw new InvalidDataException($"skill {wz.SkillId} has no back cast layer (effect0) or head icon (mob): run the exporter (export)");
+            if (wz.SkillId == WzSkillData.TeleportMastery && !(wz.Art.TryGetValue("mob", out var stunIcon) && ArtComplete(stunIcon)))
+                throw new InvalidDataException($"skill {wz.SkillId} has no head icon (mob): run the exporter (export)");
             if (wz.SkillId == WzSkillData.ManaWave && !wz.Children.Any(c => c.SkillId == WzSkillData.ManaWaveFloat && c.HasFloatArt))
                 throw new InvalidDataException($"skill {wz.SkillId} has no child {WzSkillData.ManaWaveFloat} (the slow fall) with its art (special, specialAffected): run the exporter (export)");
             if (WzSkillData.UserPassives.Contains(wz.SkillId) && wz.Kind != SkillData.KindPassive)

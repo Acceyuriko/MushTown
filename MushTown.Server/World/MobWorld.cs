@@ -87,6 +87,7 @@ public sealed class MobWorld
         public int Pct;
         public int Attacker;
         public Dot? Dot; // the DoT this cast puts on each mob it leaves alive (a copy for each mob), built at the cast
+        public List<LiveZone>? Picked; // Mist Eruption: the mists picked at the cast, so the judge tick uses the same set (null for every other cast)
     }
 
     // A ground zone and the cast that made it: the zone judges the mobs in its box with these numbers (read at the cast).
@@ -157,6 +158,7 @@ public sealed class MobWorld
     private readonly List<Pending> _pending = new(); // balls in the air
     private readonly List<LiveZone> _zones = new();
     private readonly List<ZoneEvent> _zoneEvents = new(); // zones started or taken away, waiting for broadcast
+    private readonly List<ZoneBlastEvent> _zoneBlastEvents = new(); // mists a Mist Eruption cast will blow up (sent at the cast, so the blast's blank lead-in plays as the wind-up)
     private readonly List<LiveSummon> _summons = new();
     private readonly List<SummonEvent> _summonEvents = new(); // summons started or taken away, waiting for broadcast
     private readonly List<PoolBlastEvent> _poolEvents = new(); // pools that blew up, waiting for broadcast
@@ -290,7 +292,7 @@ public sealed class MobWorld
                 continue;
             }
             _pending.RemoveAt(i);
-            foreach (var h in WzHits(p.Map, p.X, p.Y, p.FacingRight, p.Rng, p.Build, p.Wz, p.Element, p.MobCount, p.Segments, p.Pct, p.Attacker, p.Dot, p.CasterX, p.CasterY))
+            foreach (var h in WzHits(p.Map, p.X, p.Y, p.FacingRight, p.Rng, p.Build, p.Wz, p.Element, p.MobCount, p.Segments, p.Pct, p.Attacker, p.Dot, p.CasterX, p.CasterY, p.Picked))
                 strikes.Add((h, p.Attacker));
         }
         var onMap = new HashSet<int>();
@@ -445,6 +447,14 @@ public sealed class MobWorld
     {
         var list = new List<ZoneEvent>(_zoneEvents);
         _zoneEvents.Clear();
+        return list;
+    }
+
+    // The mists a Mist Eruption cast will blow up and their middles, since the last call (the caller broadcasts them to the map).
+    public List<ZoneBlastEvent> TakeZoneBlasts()
+    {
+        var list = new List<ZoneBlastEvent>(_zoneBlastEvents);
+        _zoneBlastEvents.Clear();
         return list;
     }
 
@@ -720,8 +730,14 @@ public sealed class MobWorld
         // box is not moved onto a target and no range is read, so a mob behind the caster is hit too.
         if (!ball)
         {
-            if (attackDelay <= 0) return WzHits(map, x, y, facingRight, rng, build, wz, element, mobCount, segments, pct, attacker, dot, x, y);
-            Wait(x, y, attackDelay + TickMs);
+            List<LiveZone>? picked = null;
+            if (wz.SkillId == WzSkillData.MistEruption) // pick the mists now, once: the clients play the explosion's blank lead-in as the wind-up, the judge uses the same set
+            {
+                picked = PickMistBlast(map, wz, x, y, facingRight, attacker);
+                MarkMistBlast(wz.SkillId, picked);
+            }
+            if (attackDelay <= 0) return WzHits(map, x, y, facingRight, rng, build, wz, element, mobCount, segments, pct, attacker, dot, x, y, picked);
+            Wait(x, y, attackDelay + TickMs, picked);
             return new List<Hit>();
         }
         bool onTarget = wz.Info.GetValueOrDefault("rectBasedOnTarget") == "1";
@@ -746,7 +762,7 @@ public sealed class MobWorld
         return new List<Hit>();
 
         // The box (center bx, by) judges after msLeft, in Tick, with the numbers read above.
-        void Wait(float bx, float by, int msLeft) => _pending.Add(new Pending
+        void Wait(float bx, float by, int msLeft, List<LiveZone>? picked = null) => _pending.Add(new Pending
         {
             Map = map,
             X = bx,
@@ -764,6 +780,7 @@ public sealed class MobWorld
             Pct = pct,
             Attacker = attacker,
             Dot = dot,
+            Picked = picked,
         });
     }
 
@@ -777,10 +794,10 @@ public sealed class MobWorld
     // are on the mob before the first segment is rolled. Elemental Drain, MP Eater, Element Amplification and Burning Magic are in HitPipeline too.
     // The WZ fields u, x and w of Energy Bolt are not read (their meaning is not known).
     private List<Hit> WzHits(int map, float ox, float oy, bool facingRight, Random rng, Build build, WzSkillData wz,
-        AttackElement element, int mobCount, int segments, int pct, int attacker, Dot? dot, float casterX, float casterY)
+        AttackElement element, int mobCount, int segments, int pct, int attacker, Dot? dot, float casterX, float casterY, List<LiveZone>? picked = null)
     {
         if (wz.SkillId == WzSkillData.MistEruption) // this cast explodes the caster's Poison Mists, not a normal box
-            return DetonateMist(map, wz, ox, oy, facingRight, rng, build, pct, attacker);
+            return DetonateMist(map, wz, ox, oy, facingRight, rng, build, pct, attacker, picked!); // Mist Eruption always carries the set picked at the cast
         var inBox = new List<(float dist2, Mob m)>();
         foreach (var m in _lives)
         {
@@ -793,9 +810,10 @@ public sealed class MobWorld
         return hits;
     }
 
-    // Mist Eruption: it explodes the caster's own Poison Mists (the rule of its WZ text: you cannot detonate another player's mists). Its lt..rb box round the
-    // cast picks the nearby mists (up to WZ y of them, the nearest first); each pick goes away with a Gone event flagged Blast (the clients play the explosion
-    // at that mist's middle), and every mob in that mist's own box takes the skill's damage: attackCount segments, at most mobCount nearest, through ResolveWz
+    // Mist Eruption: it explodes the caster's own Poison Mists (the rule of its WZ text: you cannot detonate another player's mists). The cast picks the nearby
+    // mists once, in WzStrike (PickMistBlast), and tells the clients which mists blow up and their middles then (MarkMistBlast): the explosion's blank lead-in plays
+    // as the wind-up. This runs on the judge tick with that same set (Pending.Picked). Every mob in each mist's own box takes the skill's damage: attackCount
+    // segments, at most mobCount nearest, through ResolveWz
     // (so DEF ignored and the status rules are the same as every other WZ skill; Mist Eruption has no DoT of its own). A started mist anywhere in the cast box
     // blows up at once; there is no age check (WZ s2's meaning is not confirmed, and the leader's call on 2026-11-21 is not to use it; the old wiki reads it as
     // "2 sec after the mists are made", 未核实). No mist: no hits, and the cast itself still ends（领导 2026-11-21 已确认：能放、扣 MP 和冷却、不打怪）.
@@ -803,7 +821,39 @@ public sealed class MobWorld
     // DoT layers feed MistEruptionDoTFinalPct through ResolveWz's FinalPctOf (per mob, each mob's own layers). WZ String h writes "explosions", but the numbers
     // (+20/45/80/125% for 2..5) are the DoT-layer table (查证 2026-11-21), so they are read as DoT layers; the wording difference is 未核实 in WZ. The old
     // "by explosion count" and the z/w linear bonus do not exist and are not done (ticket T-20261121204521).
-    private List<Hit> DetonateMist(int map, WzSkillData wz, float ox, float oy, bool facingRight, Random rng, Build build, int pct, int attacker)
+    private List<Hit> DetonateMist(int map, WzSkillData wz, float ox, float oy, bool facingRight, Random rng, Build build, int pct, int attacker, List<LiveZone> picked)
+    {
+        int mobCount = (int)wz.Value("mobCount", wz.MaxLevel);
+        int segments = (int)wz.Value("attackCount", wz.MaxLevel);
+        // The target's DoT layers: the different DoT skills this attacker actually has on the mob. The detonated mist's own Poison Mist DoT is already
+        // on the mobs in its box from its own ticks, so it counts as one layer without being forced in here.
+        Func<Mob, double> dotLayerBonus = m => MistEruptionDoTFinalPct(m.Statuses.DotCount(attacker));
+        var hits = new List<Hit>();
+        // A picked mist that is gone by now is skipped here, but the client already played its blast from the cast's ZoneBlast (no damage): known and
+        // acceptable, the price of scheme B (the blast starts at the cast, the judge runs on the next tick).
+        foreach (var live in picked)
+        {
+            var z = live.Zone;
+            if (z.Over || !_zones.Contains(live)) continue; // ran out or another cast blew it up between the cast and this tick
+            var targets = new List<(float dist2, Mob m)>();
+            foreach (var m in _lives)
+            {
+                if (m.Map != map || !z.Contains(m.X, m.Y, m.BodyH)) continue;
+                float dx = m.X - z.OriginX, dy = m.Y - z.OriginY;
+                targets.Add((dx * dx + dy * dy, m));
+            }
+            targets.Sort((a, b) => a.dist2.CompareTo(b.dist2));
+            hits.AddRange(ResolveWz(targets.Take(mobCount).Select(t => t.m).ToList(), map, rng, build, wz, wz.Element(), segments, pct,
+                attacker, null, ox, oy, dotLayerBonus));
+            _zoneEvents.Add(new ZoneEvent(z.Uid, live.Cast.Wz.SkillId, z.Map, z.FullLeft, z.FullRight, z.OriginY, 0, 0, true));
+            _zones.Remove(live);
+        }
+        return hits;
+    }
+
+    // The caster's own started Poison Mists whose box touches the cast box (Mist Eruption's lt..rb round the feet ox, oy), nearest the cast first, at most
+    // WZ y of them. One place: WzStrike uses it at the cast to tell clients what will blow up, DetonateMist uses the same list to judge.
+    private List<LiveZone> PickMistBlast(int map, WzSkillData wz, float ox, float oy, bool facingRight, int attacker)
     {
         var lt = wz.Vectors["lt"];
         var rb = wz.Vectors["rb"];
@@ -826,29 +876,23 @@ public sealed class MobWorld
         });
         int maxMists = (int)wz.Value("y", wz.MaxLevel);
         if (picked.Count > maxMists) picked.RemoveRange(maxMists, picked.Count - maxMists);
-        int mobCount = (int)wz.Value("mobCount", wz.MaxLevel);
-        int segments = (int)wz.Value("attackCount", wz.MaxLevel);
-        // The target's DoT layers: the different DoT skills this attacker actually has on the mob. The detonated mist's own Poison Mist DoT is already
-        // on the mobs in its box from its own ticks, so it counts as one layer without being forced in here.
-        Func<Mob, double> dotLayerBonus = m => MistEruptionDoTFinalPct(m.Statuses.DotCount(attacker));
-        var hits = new List<Hit>();
+        return picked;
+    }
+
+    // Tells clients which mists this Mist Eruption cast will blow up and the middle of each, at the cast: the blast art starts now, its frame 0 is a 360 ms
+    // blank lead-in (the wind-up), the explosion shows from about 360 ms and is bright a few frames later, and the judge tick damages the mobs at the action's
+    // attack frame (420 ms) on the next tick (~520 ms). The middle is the mist's own box centre, like GroundZoneFx.
+    private void MarkMistBlast(int skill, List<LiveZone> picked)
+    {
         foreach (var live in picked)
         {
             var z = live.Zone;
-            var targets = new List<(float dist2, Mob m)>();
-            foreach (var m in _lives)
-            {
-                if (m.Map != map || !z.Contains(m.X, m.Y, m.BodyH)) continue;
-                float dx = m.X - z.OriginX, dy = m.Y - z.OriginY;
-                targets.Add((dx * dx + dy * dy, m));
-            }
-            targets.Sort((a, b) => a.dist2.CompareTo(b.dist2));
-            hits.AddRange(ResolveWz(targets.Take(mobCount).Select(t => t.m).ToList(), map, rng, build, wz, wz.Element(), segments, pct,
-                attacker, null, ox, oy, dotLayerBonus));
-            _zoneEvents.Add(new ZoneEvent(z.Uid, live.Cast.Wz.SkillId, z.Map, z.FullLeft, z.FullRight, z.OriginY, 0, 0, true, 0, 0, 0, true));
-            _zones.Remove(live);
+            var lt = live.Cast.Wz.Vectors["lt"];
+            var rb = live.Cast.Wz.Vectors["rb"];
+            float cx = z.FullLeft + (z.FullRight - z.FullLeft) / 2;
+            float cy = z.OriginY + lt[1] + (rb[1] - lt[1]) / 2;
+            _zoneBlastEvents.Add(new ZoneBlastEvent(skill, z.Map, cx, cy));
         }
-        return hits;
     }
 
     // Mist Eruption's final-damage bonus by the target's DoT layers (WZ String h: +20% for 2, +45% for 3, +80% for 4, +125% for 5, capped at 5 layers).
