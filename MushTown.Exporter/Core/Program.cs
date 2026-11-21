@@ -83,6 +83,9 @@ using MushTown.Exporter;
 //             numbers are the WZ common formulas: Infinity mdR/x/s, Arcane Aim prop/x/y/ignoreMobpdpR/time, Buff Mastery madX/bufftimeR/
 //             stanceProp, Fervent Drain x). The skill window's page IV shows them; an old export makes the client stop at start (no exported
 //             wz def for the page IV ids): run `export`.
+//           - Flame Sweep (2121006, skill window page IV) was added (assets/skill/wz/2121006.json, its icons and its art under
+//             assets/skill/wz/2121006/: effect, hit and mob (the burn icon over a mob's head), and Script (the WZ action paralyze)). An old
+//             export makes the client stop at start (no wz def for the page IV id or no action script art): run `export`.
 //   sound   - once after the decoder changed (every wav is encoded again). It exports only the sounds: the effects, the bgm of
 //             each map and the login theme.
 //   panel   - exports one panel's art only.

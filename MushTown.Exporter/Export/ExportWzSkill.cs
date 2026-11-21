@@ -37,6 +37,9 @@ namespace MushTown.Exporter;
 // (formulas, text, icon and disabled icon) is all they need. Their numbers are read by WzSkillStats (the always-on final damage, DEF ignored,
 // magic attack, buff time and knockback resistance) and by the Client (Infinity's clock, Arcane Aim's stacks, Fervent Drain's per-DoT final damage).
 // Re-run `export` after pulling this: an old export has no page IV json and Menu.cs refuses the page IV ids.
+// Flame Sweep (212.img, page IV) is a fire damage skill with no ball: effect at the caster, hit/0 the spark on each mob, and mob (8 loops) the burn icon over a
+// mob that has its DoT. Its action paralyze is read as a script (WzSkillData.ActionScripts). Re-run `export` after pulling this: an old export has no 2121006
+// json or art and Menu.cs refuses the page IV id or the missing art.
 // Poison Mist (211.img) is a ground zone (WzSkillData.GroundZones): besides effect (the cast) and hit it keeps effect1 (a second cast layer, played with
 // the first) and tile/0..8 (nine looping puffs of 8 pictures; the client lays them out, see GroundZoneFx) as Art["effect1"], Art["tile0"]..Art["tile8"] (png under 2111003/effect1/ and 2111003/tile<i>/).
 // A skill with a dot and a flat mob node (a loop of pictures with origins; Poison Mist has one, Poison Breath none) also keeps it as Art["mob"] (png under <id>/mob/): the icon that

@@ -77,6 +77,9 @@ public sealed class WzSkillData
     public const int ArcaneAim = 2120010;
     public const int BuffMastery = 2120012;
     public const int FerventDrain = 2120014;
+    // 212 Arch Mage (Fire/Poison): the 4th job actives. Flame Sweep is a fire box on the caster (7 x 8) that burns the mobs it
+    // hits (dot 240% every 1 s for 5 s). Its body action paralyze plays its script.
+    public const int FlameSweep = 2121006;
     // WZ has Meditation as a buff, the user made it a passive (always on, no cast): the exporter forces its Kind, the client start checks it.
     public static readonly IReadOnlySet<int> UserPassives = new HashSet<int> { Meditation };
     public const int MagicGuard = 2000002;
@@ -125,7 +128,7 @@ public sealed class WzSkillData
     public static readonly IReadOnlySet<int> GroundZones = new HashSet<int> { PoisonMist };
 
     // The skills whose WZ action is played as a script (steps of other actions, see ActionScript): the exporter reads their steps into Script. The other skills still play a plain swing.
-    public static readonly IReadOnlySet<int> ActionScripts = new HashSet<int> { EnergyBolt, FlameOrb, PoisonBreath, Explosion, PoisonMist, ElementalAdaptation };
+    public static readonly IReadOnlySet<int> ActionScripts = new HashSet<int> { EnergyBolt, FlameOrb, PoisonBreath, Explosion, PoisonMist, ElementalAdaptation, FlameSweep };
 
     public bool IsGroundZone => GroundZones.Contains(SkillId);
 

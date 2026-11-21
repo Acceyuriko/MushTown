@@ -35,6 +35,7 @@ CultureInfo.CurrentCulture = CultureInfo.InvariantCulture;
 // Flame Orb (2101004) judges at the action's attack frame (300 ms), so it needs --flyms 400 or more to show its numbers.
 // Meditation (2101001) is a passive: its magic attack is always on (--screen stat200 with --job 210 shows it in the stat window).
 // Explosion (2111002) judges at its action's attack frame (390 ms): it needs --flyms 500 or more to show its numbers.
+// Flame Sweep (2121006) judges at its action's attack frame (330 ms): --flyms 500 shows its 7 segments, and from about 1500 ms the burn ticks (5 s at max level).
 // Poison Mist (2111003) is a ground zone: it judges and shows from the action's attack frame (480 ms + one tick), so it needs --flyms 700 or more to show the mist; the
 // mist is random tiles over an ellipse round the hero (see GroundZoneFx; the judged box is 500 x 400) and stays 15 s (--flyms 16000 or more shows it gone). The cast hits the mobs in the box once; the mist only poisons
 // (the poison icon over the head, then one tick a second); a mob that walks in later is poisoned and takes no direct hit.
