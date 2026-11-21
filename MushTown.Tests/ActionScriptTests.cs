@@ -3,8 +3,8 @@ using MushTown.Shared;
 namespace MushTown.Tests;
 
 // The body action scripts (WZ Character 00002000.img/<action>): Poison Breath (poisonBreath: alert 2 for 180 ms, swingO2 0 for 240 ms, swingO2 2 for 360 ms), and the three
-// of the actions ticket T-20261120212041: Energy Bolt, Poison Mist and Elemental Adaptation, Flame Orb and Explosion of T-20261119195811, and Flame Sweep of T-20261119195815
-// (the numbers below are the WZ steps; a negative WZ delay is before the attack frame).
+// of the actions ticket T-20261120212041: Energy Bolt, Poison Mist and Elemental Adaptation, Flame Orb and Explosion of T-20261119195811, Flame Sweep of T-20261119195815,
+// and Mist Eruption of T-20261119195816 (the numbers below are the WZ steps; a negative WZ delay is before the attack frame).
 [TestClass]
 public class ActionScriptTests
 {
@@ -13,7 +13,7 @@ public class ActionScriptTests
     [TestMethod]
     public void EveryScriptStep_IsAKnownAction()
     {
-        var scripts = new[] { PoisonBreath, EnergyBolt, PoisonMist, ElementalAdaptation, FlameOrb, Explosion, FlameSweep };
+        var scripts = new[] { PoisonBreath, EnergyBolt, PoisonMist, ElementalAdaptation, FlameOrb, Explosion, FlameSweep, MistEruption };
         foreach (var step in scripts.SelectMany(script => script))
         {
             Assert.IsTrue(Net.Actions.Contains(step.Action), step.Action);
@@ -136,6 +136,14 @@ public class ActionScriptTests
         new() { Action = "swingO2", Frame = 2, DelayMs = 330 },
     };
 
+    // Mist Eruption (mistEruption): alert frame 0 for 420 ms, then alert frame 1 and 2 for 120 ms each (the attack frame at 420 ms).
+    private static readonly List<ActionStep> MistEruption = new()
+    {
+        new() { Action = "alert", Frame = 0, DelayMs = 420 },
+        new() { Action = "alert", Frame = 1, DelayMs = 120 },
+        new() { Action = "alert", Frame = 2, DelayMs = 120 },
+    };
+
     // The scripts do not move the damage: Flame Orb judges at 300 ms (90 + 210), Explosion at 390 ms (30 + 60 + 270 + 30), the same times WzSkillData.AttackDelayFrom gave
     // for their actions before the scripts; the whole cast is 720 and 870 ms.
     [TestMethod]
@@ -174,6 +182,12 @@ public class ActionScriptTests
         At(FlameSweep, 329, "swingO2", 0);
         At(FlameSweep, 330, "swingO2", 2); // the attack frame
         At(FlameSweep, 5000, "swingO2", 2);
+        At(MistEruption, 0, "alert", 0);
+        At(MistEruption, 419, "alert", 0);
+        At(MistEruption, 420, "alert", 1); // the attack frame
+        At(MistEruption, 539, "alert", 1);
+        At(MistEruption, 540, "alert", 2);
+        At(MistEruption, 5000, "alert", 2);
     }
 
     // Each script follows its clock like Poison Breath's, its total is the cast lock, and the attack frame (the first positive WZ delay: the time of the steps before it) is
@@ -192,6 +206,9 @@ public class ActionScriptTests
         Assert.AreEqual(660, FlameSweep.Sum(s => s.DelayMs));
         Assert.AreEqual(330, WzSkillData.AttackDelayFrom(new int?[] { -330, 330 }));
         Assert.AreEqual(330, FlameSweep.Take(1).Sum(s => s.DelayMs));
+        Assert.AreEqual(660, MistEruption.Sum(s => s.DelayMs));
+        Assert.AreEqual(420, WzSkillData.AttackDelayFrom(new int?[] { -420, 120, 120 }));
+        Assert.AreEqual(420, MistEruption.Take(1).Sum(s => s.DelayMs));
     }
 
     [TestMethod]

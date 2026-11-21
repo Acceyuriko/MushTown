@@ -86,6 +86,9 @@ using MushTown.Exporter;
 //           - Flame Sweep (2121006, skill window page IV) was added (assets/skill/wz/2121006.json, its icons and its art under
 //             assets/skill/wz/2121006/: effect, hit and mob (the burn icon over a mob's head), and Script (the WZ action paralyze)). An old
 //             export makes the client stop at start (no wz def for the page IV id or no action script art): run `export`.
+//           - Mist Eruption (2121003, skill window page IV) was added (assets/skill/wz/2121003.json, its icons and its art under
+//             assets/skill/wz/2121003/: effect, hit, and effect2 saved as the second cast layer effect1; Script is the WZ action mistEruption).
+//             An old export makes the client stop at start (no wz def for the page IV id, or no effect1 blast layer): run `export`.
 //   sound   - once after the decoder changed (every wav is encoded again). It exports only the sounds: the effects, the bgm of
 //             each map and the login theme.
 //   panel   - exports one panel's art only.

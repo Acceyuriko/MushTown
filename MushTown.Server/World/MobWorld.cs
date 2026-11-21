@@ -777,6 +777,8 @@ public sealed class MobWorld
     private List<Hit> WzHits(int map, float ox, float oy, bool facingRight, Random rng, Build build, WzSkillData wz,
         AttackElement element, int mobCount, int segments, int pct, int attacker, Dot? dot, float casterX, float casterY)
     {
+        if (wz.SkillId == WzSkillData.MistEruption) // this cast explodes the caster's Poison Mists, not a normal box
+            return DetonateMist(map, wz, ox, oy, facingRight, rng, build, pct, attacker);
         var inBox = new List<(float dist2, Mob m)>();
         foreach (var m in _lives)
         {
@@ -786,6 +788,59 @@ public sealed class MobWorld
         inBox.Sort((a, b) => a.dist2.CompareTo(b.dist2));
         var hits = ResolveWz(inBox.Take(mobCount).Select(t => t.m).ToList(), map, rng, build, wz, element, segments, pct, attacker, dot, casterX, casterY);
         if (element == AttackElement.Fire) hits.AddRange(DetonatePool(map, wz, ox, oy, facingRight, attacker)); // here, not in ResolveWz: the box exists with no mob in it
+        return hits;
+    }
+
+    // Mist Eruption: it explodes the caster's own Poison Mists (the rule of its WZ text: you cannot detonate another player's mists). Its lt..rb box round the
+    // cast picks the nearby mists (up to WZ y of them, the nearest first); each pick goes away with a Gone event (the clients end their copy, a naturally ended
+    // zone sends no event), and every mob in that mist's own box takes the skill's damage: attackCount segments, at most mobCount nearest, through ResolveWz
+    // (so DEF ignored and the status rules are the same as every other WZ skill; Mist Eruption has no DoT of its own). A started mist anywhere in the cast box
+    // blows up at once; there is no age check (WZ s2's meaning is not confirmed, and the leader's call on 2026-11-21 is not to use it). No mist: no hits, and
+    // the cast itself still ends（领导 2026-11-21 已确认：能放、扣 MP 和冷却、不打怪）. The final-damage bonus WZ writes for more explosions (q/z/w/s) is not
+    // implemented yet (its exact count rule is not known). The damage bonus for the target's DoT layers and the passive that raises Poison Mist's DoT to 300% are
+    // 未实现（后续票）: both are extra bonuses outside this ticket's core detonation.
+    private List<Hit> DetonateMist(int map, WzSkillData wz, float ox, float oy, bool facingRight, Random rng, Build build, int pct, int attacker)
+    {
+        var lt = wz.Vectors["lt"];
+        var rb = wz.Vectors["rb"];
+        float left = facingRight ? ox - rb[0] : ox + lt[0], right = facingRight ? ox - lt[0] : ox + rb[0];
+        float top = oy + lt[1], bottom = oy + rb[1];
+        var picked = new List<LiveZone>();
+        foreach (var live in _zones)
+        {
+            var z = live.Zone;
+            if (z.Map != map || z.Attacker != attacker || live.Cast.Wz.SkillId != WzSkillData.PoisonMist
+                || z.WaitMs > 0 || z.Over) continue;
+            if (z.Right < left || z.Left > right || z.Bottom < top || z.Top > bottom) continue; // the mist box touches the cast box
+            picked.Add(live);
+        }
+        picked.Sort((a, b) =>
+        {
+            float ax = a.Zone.OriginX - ox, ay = a.Zone.OriginY - oy;
+            float bx = b.Zone.OriginX - ox, by = b.Zone.OriginY - oy;
+            return (ax * ax + ay * ay).CompareTo(bx * bx + by * by);
+        });
+        int maxMists = (int)wz.Value("y", wz.MaxLevel);
+        if (picked.Count > maxMists) picked.RemoveRange(maxMists, picked.Count - maxMists);
+        int mobCount = (int)wz.Value("mobCount", wz.MaxLevel);
+        int segments = (int)wz.Value("attackCount", wz.MaxLevel);
+        var hits = new List<Hit>();
+        foreach (var live in picked)
+        {
+            var z = live.Zone;
+            var targets = new List<(float dist2, Mob m)>();
+            foreach (var m in _lives)
+            {
+                if (m.Map != map || !z.Contains(m.X, m.Y, m.BodyH)) continue;
+                float dx = m.X - z.OriginX, dy = m.Y - z.OriginY;
+                targets.Add((dx * dx + dy * dy, m));
+            }
+            targets.Sort((a, b) => a.dist2.CompareTo(b.dist2));
+            hits.AddRange(ResolveWz(targets.Take(mobCount).Select(t => t.m).ToList(), map, rng, build, wz, wz.Element(), segments, pct,
+                attacker, null, ox, oy));
+            _zoneEvents.Add(new ZoneEvent(z.Uid, live.Cast.Wz.SkillId, z.Map, z.FullLeft, z.FullRight, z.OriginY, 0, 0, true));
+            _zones.Remove(live);
+        }
         return hits;
     }
 
@@ -808,6 +863,7 @@ public sealed class MobWorld
             Dot = dot,
             StunProp = stuns ? (int)wz.Value("subProp", wz.MaxLevel) : 0,
             StunMs = stuns ? (int)(wz.Value("time", wz.MaxLevel) * 1000) : 0,
+            IedPct = wz.Common.ContainsKey("ignoreMobpdpR") ? (int)wz.Value("ignoreMobpdpR", wz.MaxLevel) : 0,
             Map = map,
             CasterX = casterX,
             CasterY = casterY,

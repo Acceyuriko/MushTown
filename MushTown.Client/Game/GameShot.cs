@@ -392,6 +392,14 @@ public partial class MushTownGame
             for (int i = 0; i < 30; i++)
                 if (ShotTick(100, showStrikes: false).Count > 0) break;
         }
+        if (wz.SkillId == WzSkillData.MistEruption) // the shot needs the caster's own mist: plant one and let it start
+        {
+            var mist = _wzSkills[WzSkillData.PoisonMist];
+            TryPayWzSkill(mist); // best-effort, like the shown cast
+            world.SkillStrike(_mapId, _mover.X, _mover.Y, _mover.FacingRight, new Random(1), build, mist.SkillId, (int)mist.Value("damage", mist.MaxLevel));
+            ApplyWorldFx(world);
+            RunShotFly(800, showStrikes: false); // the zone starts at 580 ms: 220 ms of life when the cast follows
+        }
         SpawnCastFx(wz.SkillId, _mover.X, _mover.Y, _mover.FacingRight);
         if (_shotFlyms == 0) _fx[0].Frame = 5; // mid-effect: the small first frames prove nothing
         foreach (var h in world.SkillStrike(_mapId, _mover.X, _mover.Y, _mover.FacingRight, new Random(0), build, wz.SkillId, pct))
@@ -445,7 +453,7 @@ public partial class MushTownGame
     }
 
     // The world runs ms after a cast, in 16 ms steps: the effects and the numbers age; the mobs and the hero stay posed.
-    private void RunShotFly(int totalMs)
+    private void RunShotFly(int totalMs, bool showStrikes = true)
     {
         for (int left = totalMs; left > 0; left -= 16)
         {
@@ -461,7 +469,7 @@ public partial class MushTownGame
             PoolSweep.CollectDead(_numbers, _world, _numberPool);
             PoolSweep.CollectDead(_zones, _world, _zonePool);
             PoolSweep.CollectDead(_summonFx, _world, _summonPool);
-            ShotTick(ms);
+            ShotTick(ms, showStrikes);
         }
     }
 
