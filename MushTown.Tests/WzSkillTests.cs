@@ -236,7 +236,7 @@ public class WzSkillTests
         Assert.AreEqual(0.9375, StatTables.DelayScale(5));
     }
 
-    // The window shows the 1st to 4th job pages (page IV: the four 4th job passives, Mist Eruption and Flame Sweep); page V waits for its job.
+    // The window shows the 1st to 4th job pages (page IV: the four 4th job passives, Mist Eruption, Flame Sweep and Flame Haze); page V waits for its job.
     [TestMethod]
     public void FirstFourPages_HaveTheirSkills_LastEmpty()
     {
@@ -252,7 +252,7 @@ public class WzSkillTests
             new[] { WzSkillData.BurningMagic, WzSkillData.ElementAmplification, WzSkillData.MagicCritical, WzSkillData.ElementalDecrease, WzSkillData.TeleportBoost, WzSkillData.Explosion, WzSkillData.PoisonMist, WzSkillData.ElementalAdaptation, WzSkillData.TeleportMastery, WzSkillData.CreepingToxin },
             pages[2]);
         CollectionAssert.AreEqual(
-            new[] { WzSkillData.Infinity, WzSkillData.ArcaneAim, WzSkillData.BuffMastery, WzSkillData.FerventDrain, WzSkillData.MistEruption, WzSkillData.FlameSweep },
+            new[] { WzSkillData.Infinity, WzSkillData.ArcaneAim, WzSkillData.BuffMastery, WzSkillData.FerventDrain, WzSkillData.MistEruption, WzSkillData.FlameSweep, WzSkillData.FlameHaze },
             pages[3]);
         Assert.AreEqual(0, pages[4].Length);
         Assert.IsFalse(JobSkills.Has(StatTables.FirePoisonMage, WzSkillData.ElementalWeakness)); // invisible in WZ

@@ -44,11 +44,14 @@ namespace MushTown.Exporter;
 // has effect2, the big explosion, saved as Art["blast"]: the client plays it at the middle of every Poison Mist the cast blows up, not on the caster (its first
 // frame is a 360 ms blank lead-in: the cast plays from frame 0 so the blank frames act as the wind-up, see GameCombat).
 // Its action mistEruption is read as a script (WzSkillData.ActionScripts); Re-run `export` after pulling this: an old export has no 2121003 json or art.
+// Flame Haze (212.img, page IV) is a single-target fire skill (no lt/rb box, no mobCount: it hits the nearest mob ahead within its range). Only its cast effect
+// (20 pictures) and its hit/0 (the spark on the one mob) are saved; WZ also has a ball, a special (four groups plus params, not a frame list) and a mob icon,
+// and none of them is drawn this ticket (the leader's call). Re-run `export` after pulling this: an old export has no 2121011 json or art and Menu.cs refuses it.
 // Poison Mist (211.img) is a ground zone (WzSkillData.GroundZones): besides effect (the cast) and hit it keeps effect1 (a second cast layer, played with
 // the first) and tile/0..8 (nine looping puffs of 8 pictures; the client lays them out, see GroundZoneFx) as Art["effect1"], Art["tile0"]..Art["tile8"] (png under 2111003/effect1/ and 2111003/tile<i>/).
 // A skill with a dot and a flat mob node (a loop of pictures with origins; Poison Mist has one, Poison Breath none) also keeps it as Art["mob"] (png under <id>/mob/): the icon that
-// shows over a mob that has the skill's DoT. (Empirical Knowledge's mob node is three loops and goes through SaveMarkArt; Elemental Weakness, Paralyze and Flame Haze
-// have mob nodes too but are not DoTs or not made yet.) The node also has pos = 2 and repeat = 1: neither is used (pos 未核实).
+// shows over a mob that has the skill's DoT. (Empirical Knowledge's mob node is three loops and goes through SaveMarkArt; Elemental Weakness and Paralyze have mob
+// nodes too but are not DoTs; Flame Haze's mob icon is not drawn this ticket, see above.) The node also has pos = 2 and repeat = 1: neither is used (pos 未核实).
 // Re-run `export` after pulling this: an old export has none of them and the client refuses to start (Menu.cs).
 // Teleport Mastery (211.img, a passive that strikes at the Teleport landing) keeps effect, effect0 (a back layer, played like Elemental Adaptation's), hit and its mob node
 // (Art["mob"]: it has a dot; the loop that shows over a mob that is stunned or has its DoT); it has no action of its own to pose (its WZ action alert2 has no attack frame, so AttackDelayMs stays 0).
@@ -129,6 +132,7 @@ public static partial class Export
         var node = skill.Find($@"_Canvas\{id / 10000}.img\skill\{id}");
         bool teleport = id == WzSkillData.Teleport; // effect/0: the blue one, see the header
         bool noHit = id is WzSkillData.Teleport or WzSkillData.ManaWave or WzSkillData.ElementalAdaptation; // a cast effect only
+        bool flameHaze = id == WzSkillData.FlameHaze; // effect and hit only: its ball, its special (four groups + params, not a frame list) and its mob icon are not drawn (the leader's call, 2026-11-21)
         var effect = teleport ? node?.Nodes["effect"]?.Nodes["0"] : node?.Nodes["effect"];
         var hit = node?.Nodes["hit"]?.Nodes["0"];
         if (effect == null || (hit == null && !noHit))
@@ -148,7 +152,7 @@ public static partial class Export
                 if (!SaveLayer(node!.Nodes["tile"]!, meta.Nodes["tile"]!, id, data, outDir, saved, i.ToString(), $"tile{i}")) return false;
         }
         if (id == WzSkillData.MistEruption && !SaveLinkedList(baseRoot, meta.Nodes["effect2"]!, id, "blast", data, outDir, saved)) return false; // WZ effect2: the explosion, played at each mist it blows up: frame 0 is a 360 ms blank lead-in, kept as the wind-up (SaveLinkedList follows each frame's _outlink and keeps the blank stub)
-        if (data.Common.ContainsKey("dot") && meta.Nodes["mob"] is { } mobIcon && mobIcon.Nodes["0"]?.Nodes["origin"] != null // a flat mob node: the head icon of the DoT
+        if (!flameHaze && data.Common.ContainsKey("dot") && meta.Nodes["mob"] is { } mobIcon && mobIcon.Nodes["0"]?.Nodes["origin"] != null // a flat mob node: the head icon of the DoT
             && !SaveLayer(node!, meta, id, data, outDir, saved, "mob", "mob")) return false;
         if (hit != null)
         {
@@ -157,6 +161,7 @@ public static partial class Export
         }
         foreach ((string name, List<string> into) in new[] { ("ball", data.BallFrames), ("special", data.SpecialFrames) })
         {
+            if (flameHaze) continue; // Flame Haze's ball and special are not drawn (see flameHaze above)
             if ((id == WzSkillData.ElementalAdaptation && name == "special") || node!.Nodes[name] is not { } frames) continue; // its special is the block art, saved above as block
             if (!SaveSkillFrames(frames, $"skill/wz/{id}/{name}", into, outDir, saved, id)) return false;
             data.Art[name] = ReadWzArt(meta.Nodes[name]!);

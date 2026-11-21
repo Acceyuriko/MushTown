@@ -84,8 +84,8 @@ public static partial class Export
 
     // The WZ text has the two characters backslash-n as a line break. Each #name is
     // the number of that name at the highest level: a name with no number fails
-    // loud (the text must never show a raw mark). #c ... # is a color span: the tooltip
-    // keeps its text and drops the marks (a name is tried first: #cooltime is a number).
+    // loud (the text must never show a raw mark). #c opens a colour span and a bare # closes it: both marks are dropped, the text and the numbers
+    // inside the span stay (a name is tried first: #cooltime is a number).
     private static string Fill(string text, Dictionary<string, string> values, int level)
     {
         text = text.Replace(@"\r\n", "\n").Replace(@"\n", "\n");
@@ -101,10 +101,12 @@ public static partial class Export
                 sb.Append(SkillFormula.Eval(formula, level).ToString("0.##", CultureInfo.InvariantCulture));
                 i = end - 1;
             }
-            else if (name.StartsWith('c') && text.IndexOf('#', i + 2) is var close and > 0)
+            else if (name.Length > 0 && name[0] == 'c') // the colour start mark "#c": drop it, keep the text and any numbers after it
             {
-                sb.Append(text, i + 2, close - i - 2);
-                i = close;
+                i += 1;
+            }
+            else if (name.Length == 0) // the colour close mark "#": drop it
+            {
             }
             else throw new InvalidDataException($"skill text has no number for #{name}: {text}");
         }

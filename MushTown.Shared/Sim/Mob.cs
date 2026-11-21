@@ -61,6 +61,12 @@ public sealed class Mob : Component
         return true;
     }
 
+    // The move-speed scale of a slowed mob: the Slow status holds the percent the cast took (WZ x), so the mob walks at (100 - it)%. No Slow: 1.
+    private float SlowFactor()
+    {
+        return 1f - (float)Statuses.Value(MobStatusKind.Slow) / 100f;
+    }
+
     // One grounded step: chase the nearest in-range player, else keep the
     // wander line. Pixel-by-pixel like the client (one stride would skip
     // slope joints): a lost edge or a VR wall turns the mob around. A clean
@@ -77,7 +83,7 @@ public sealed class Mob : Component
             best = dx;
             if (p.x != X) FacingRight = p.x > X;
         }
-        float rawX = X + (FacingRight ? 1 : -1) * Speed * dt;
+        float rawX = X + (FacingRight ? 1 : -1) * Speed * SlowFactor() * dt;
         float nx = Math.Clamp(rawX, map.Info.VrLeft, map.Info.VrRight);
         if (nx != rawX)
         {

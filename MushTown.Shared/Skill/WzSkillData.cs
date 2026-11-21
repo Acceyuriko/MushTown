@@ -80,6 +80,9 @@ public sealed class WzSkillData
     // for 5 s); its body action paralyze plays its script.
     public const int MistEruption = 2121003;
     public const int FlameSweep = 2121006;
+    // Flame Haze: a fire hit of 15 segments on ONE target that stuns and slows that target and puts a DoT on it. WZ gives it no lt/rb box and no
+    // mobCount: it hits the nearest mob ahead within its range (the leader's call, 2026-11-21).
+    public const int FlameHaze = 2121011;
     // WZ has Meditation as a buff, the user made it a passive (always on, no cast): the exporter forces its Kind, the client start checks it.
     public static readonly IReadOnlySet<int> UserPassives = new HashSet<int> { Meditation };
     public const int MagicGuard = 2000002;
@@ -136,8 +139,12 @@ public sealed class WzSkillData
     public static readonly IReadOnlySet<int> Summons = new HashSet<int> { CreepingToxin };
     public bool IsSummon => Summons.Contains(SkillId);
 
-    // How far ahead a ball skill looks, in px: the WZ range at max level (or the box half-width when a file has no
-    // range). Only a ball reads it; a skill with no ball judges with its full box on the caster and does not use a reach.
+    // A skill with no box (no lt/rb in WZ) is single-target: it hits the nearest mob ahead within its range (Flame Haze). WZ gives such a skill
+    // no mobCount and no box.
+    public bool IsSingleTarget => !Vectors.ContainsKey("lt");
+
+    // How far ahead a skill looks, in px: the WZ range at max level (or the box half-width when a file has no range). A ball reads it as the
+    // end of its flight, a single-target skill (no lt/rb box) as the search reach; a skill with no ball and a box judges on the caster without a reach.
     public float Reach() => Common.TryGetValue("range", out var range) ? (float)range[MaxLevel - 1] : Math.Max(-Vectors["lt"][0], Vectors["rb"][0]);
 
     // The slow fall (child 2001012) keeps two arts, special and specialAffected, of three frame lists each (Art["special0"]..

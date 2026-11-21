@@ -7,6 +7,7 @@ public enum MobStatusKind
     ElementalWeakness, // value = the extra magic damage taken, in percent
     Dot, // damage over time: kept in the DoT list (Dot, AddDot), never in the kind list; here so Has(Dot) answers like the others
     Stun, // value = the skill that stunned the mob (its head icon): the mob stands still and does not touch (Mob.Step, Mob.TryTouch)
+    Slow, // value = the percent the mob's move speed is cut by, taken at the cast: the mob walks at (100 - value)% of its speed (Mob.Walk)
     Freeze, // no skill puts these three on a mob yet: the names are here so Burning Magic already counts them (WZ: freeze, darkness, paralysis)
     Darkness,
     Paralysis,
