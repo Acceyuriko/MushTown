@@ -168,6 +168,10 @@ public partial class MushTownGame
         var mpEater = mage ? WzSkillStats.MpEater(_wzSkills) : default;
         var drain = mage ? WzSkillStats.ElementalDrain(_wzSkills) : default;
         int fervent = mage && _wzSkills.ContainsKey(WzSkillData.FerventDrain) ? WzSkillStats.FerventDrainPct(_wzSkills) : 0;
+        // The Mist Eruption passive: Poison Mist's DoT percent when it is learned (WZ x, 300 at max level).
+        int mistDot = 0;
+        if (mage && _wzSkills.TryGetValue(WzSkillData.MistEruption, out var mistEruption))
+            mistDot = (int)mistEruption.Value("x", mistEruption.MaxLevel);
         // Empirical Knowledge is a permanent default passive (every job), so its chance applies whenever the skill table has it.
         int markProp = _wzSkills.ContainsKey(WzSkillData.EmpiricalKnowledge) ? WzSkillStats.EmpiricalKnowledgeProp(_wzSkills) : 0;
         return new Build(
@@ -194,7 +198,8 @@ public partial class MushTownGame
             (int)_stats.IntValue(StatKey.DOT_TIME_PCT), // Burning Magic
             (int)_stats.IntValue(StatKey.DOT_FINAL_PCT),
             mage ? WzSkillStats.IgniteProp(_wzSkills) : 0, // Ignite
-            fervent); // Fervent Drain: once learned it replaces Elemental Drain's per-layer percent (see HitPipeline)
+            fervent, // Fervent Drain: once learned it replaces Elemental Drain's per-layer percent (see HitPipeline)
+            mistDot); // Mist Eruption: Poison Mist's DoT percent when learned
     }
 
     private void ClampPoolsToMax()

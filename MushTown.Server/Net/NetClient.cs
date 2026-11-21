@@ -160,6 +160,7 @@ public sealed class NetClient : IDisposable
             w.Write(build.DotFinalPct);
             w.Write(build.IgniteProp);
             w.Write(build.FerventPct);
+            w.Write(build.PoisonMistDotPct);
         }));
     }
 
@@ -416,12 +417,12 @@ public sealed class NetClient : IDisposable
                 BitConverter.ToInt32(p, 1), BitConverter.ToInt32(p, 5),
                 BitConverter.ToSingle(p, 9), BitConverter.ToSingle(p, 13), BitConverter.ToSingle(p, 17), BitConverter.ToSingle(p, 21),
                 BitConverter.ToInt32(p, 25)));
-        else if (p[0] == Net.Zone && p.Length == 46)
+        else if (p[0] == Net.Zone && p.Length == 47)
             _zoneEvents.Enqueue(new ZoneEvent(
                 BitConverter.ToInt32(p, 1), BitConverter.ToInt32(p, 5), BitConverter.ToInt32(p, 9),
                 BitConverter.ToSingle(p, 13), BitConverter.ToSingle(p, 17), BitConverter.ToSingle(p, 21),
                 BitConverter.ToInt32(p, 25), BitConverter.ToInt32(p, 29), p[33] != 0,
-                BitConverter.ToSingle(p, 34), BitConverter.ToInt32(p, 38), BitConverter.ToInt32(p, 42)));
+                BitConverter.ToSingle(p, 34), BitConverter.ToInt32(p, 38), BitConverter.ToInt32(p, 42), p[46] != 0));
         else if (p[0] == Net.Summon && p.Length == 30)
             _summonEvents.Enqueue(new SummonEvent(
                 BitConverter.ToInt32(p, 1), BitConverter.ToInt32(p, 5), BitConverter.ToInt32(p, 9),

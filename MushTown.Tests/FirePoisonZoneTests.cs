@@ -216,6 +216,25 @@ public partial class FirePoisonCombatTests
         Assert.AreEqual(2, world.DrainLayers(7, 0, 100, 10, 0)); // another skill is another layer
     }
 
+    // The Mist Eruption passive (WZ 2121003 x = 300 at max level): with it learned, Poison Mist's DoT uses the Build's PoisonMistDotPct (300)
+    // instead of Poison Mist's own WZ dot (240). Same seed and build otherwise: only the tick damage changes, by 300/240 = 1.25.
+    [TestMethod]
+    public void PoisonMist_Dot_UsesTheMistEruptionPassive()
+    {
+        long TickDamage(int dotPct)
+        {
+            using var assets = new TempAssets();
+            assets.AddWzSkill(MistData());
+            var world = World(assets, (100, 100));
+            world.SkillStrike(7, 0, 100, true, new Random(1), Mage with { PoisonMistDotPct = dotPct }, Mist, 270);
+            return ZoneRun(world, 2000).Where(h => h.Dot).Last().Damage;
+        }
+        long plain = TickDamage(0);
+        long boosted = TickDamage(300);
+        Assert.IsTrue(boosted > plain, $"the passive must raise the poison tick ({plain} -> {boosted})");
+        Assert.IsTrue(boosted - plain <= plain * 26 / 100 + 2, $"the raise is 300/240 = 1.25 ({plain} -> {boosted})");
+    }
+
     // A mob that leaves the box has its poison run out on its own: no refresh, so the last tick is 6 s after the last tick it stood in. The mob walks right at
     // 100 px/s toward a player far on that side and leaves the box (250 px) at 2.5 s; the poison ends by 8.6 s and the mob is never hit again.
     [TestMethod]

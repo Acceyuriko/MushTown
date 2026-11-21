@@ -396,7 +396,9 @@ public partial class MushTownGame
         {
             var mist = _wzSkills[WzSkillData.PoisonMist];
             TryPayWzSkill(mist); // best-effort, like the shown cast
-            world.SkillStrike(_mapId, _mover.X, _mover.Y, _mover.FacingRight, new Random(1), build, mist.SkillId, (int)mist.Value("damage", mist.MaxLevel));
+            // Plant it 400 px in front (把毒雾种在角色身前 400px), so the blast shows at the mist, away from the hero.
+            float mistX = _mover.X + (_mover.FacingRight ? 400 : -400);
+            world.SkillStrike(_mapId, mistX, _mover.Y, _mover.FacingRight, new Random(1), build, mist.SkillId, (int)mist.Value("damage", mist.MaxLevel));
             ApplyWorldFx(world);
             RunShotFly(800, showStrikes: false); // the zone starts at 580 ms: 220 ms of life when the cast follows
         }

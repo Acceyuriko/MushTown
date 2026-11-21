@@ -107,6 +107,7 @@ public partial class MushTownGame
     }
 
     // One zone event of this map: a new zone (or the rest of one that runs, listed on entry) gets its look; a gone one takes the look away.
+    // A gone Poison Mist that a Mist Eruption blew up (Blast) also plays that skill's explosion at the mist's middle, not on the caster.
     // Only call this outside the tree step (it adds nodes).
     private void ApplyZone(ZoneEvent e)
     {
@@ -117,7 +118,24 @@ public partial class MushTownGame
             _zonePool.Push(_zones[i]);
             _zones.RemoveAt(i);
         }
-        if (e.Gone) return;
+        if (e.Gone)
+        {
+            if (e.Blast && e.Skill == WzSkillData.PoisonMist)
+            {
+                var mist = _wzSkills[WzSkillData.PoisonMist];
+                var art = _wzSkills[WzSkillData.MistEruption].Art["blast"];
+                float boxW = e.Right - e.Left;
+                float boxH = mist.Vectors["rb"][1] - mist.Vectors["lt"][1];
+                var fx = TakeFx();
+                fx.Frames = art.Frames;
+                fx.Origins = art.Origins;
+                fx.Delays = art.Delays;
+                fx.X = e.Left + boxW / 2; // the middle of the mist, at its own place
+                fx.Y = e.Y + mist.Vectors["lt"][1] + boxH / 2;
+                fx.FacingRight = true;
+            }
+            return;
+        }
         var z = _zonePool.TryPop(out var p) ? p : new GameObject().Add(new GroundZoneFx());
         z.Start(e, _wzSkills[e.Skill]);
         _world.AddChild(z.Owner);

@@ -685,12 +685,14 @@ public sealed class MobWorld
         // lands later in the tick loop, which must not throw (it would end the loop for everyone).
         var element = wz.Element();
         // The DoT of the cast (dot, dotInterval, dotTime at max level), read here too: Tick must not read the WZ numbers.
+        // Poison Mist's DoT is the Mist Eruption passive when the caster learned it (Build.PoisonMistDotPct, WZ 2121003 x = 300 at max
+        // level): the WZ table of Poison Mist itself still says 240.
         Dot? dot = !wz.Common.ContainsKey("dot") ? null : new Dot
         {
             Skill = wz.SkillId,
             Attacker = attacker,
             Build = build,
-            Pct = (int)wz.Value("dot", wz.MaxLevel),
+            Pct = wz.SkillId == WzSkillData.PoisonMist && build.PoisonMistDotPct > 0 ? build.PoisonMistDotPct : (int)wz.Value("dot", wz.MaxLevel),
             NormalPct = NormalPctOf(wz),
             Element = element,
             Rng = rng,
@@ -792,13 +794,15 @@ public sealed class MobWorld
     }
 
     // Mist Eruption: it explodes the caster's own Poison Mists (the rule of its WZ text: you cannot detonate another player's mists). Its lt..rb box round the
-    // cast picks the nearby mists (up to WZ y of them, the nearest first); each pick goes away with a Gone event (the clients end their copy, a naturally ended
-    // zone sends no event), and every mob in that mist's own box takes the skill's damage: attackCount segments, at most mobCount nearest, through ResolveWz
+    // cast picks the nearby mists (up to WZ y of them, the nearest first); each pick goes away with a Gone event flagged Blast (the clients play the explosion
+    // at that mist's middle), and every mob in that mist's own box takes the skill's damage: attackCount segments, at most mobCount nearest, through ResolveWz
     // (so DEF ignored and the status rules are the same as every other WZ skill; Mist Eruption has no DoT of its own). A started mist anywhere in the cast box
-    // blows up at once; there is no age check (WZ s2's meaning is not confirmed, and the leader's call on 2026-11-21 is not to use it). No mist: no hits, and
-    // the cast itself still ends（领导 2026-11-21 已确认：能放、扣 MP 和冷却、不打怪）. The final-damage bonus WZ writes for more explosions (q/z/w/s) is not
-    // implemented yet (its exact count rule is not known). The damage bonus for the target's DoT layers and the passive that raises Poison Mist's DoT to 300% are
-    // 未实现（后续票）: both are extra bonuses outside this ticket's core detonation.
+    // blows up at once; there is no age check (WZ s2's meaning is not confirmed, and the leader's call on 2026-11-21 is not to use it; the old wiki reads it as
+    // "2 sec after the mists are made", 未核实). No mist: no hits, and the cast itself still ends（领导 2026-11-21 已确认：能放、扣 MP 和冷却、不打怪）.
+    // The passive that raises Poison Mist's DoT is in WzStrike (the Build's PoisonMistDotPct). The final-damage bonus is one rule, done here: the target's
+    // DoT layers feed MistEruptionDoTFinalPct through ResolveWz's FinalPctOf (per mob, each mob's own layers). WZ String h writes "explosions", but the numbers
+    // (+20/45/80/125% for 2..5) are the DoT-layer table (查证 2026-11-21), so they are read as DoT layers; the wording difference is 未核实 in WZ. The old
+    // "by explosion count" and the z/w linear bonus do not exist and are not done (ticket T-20261121204521).
     private List<Hit> DetonateMist(int map, WzSkillData wz, float ox, float oy, bool facingRight, Random rng, Build build, int pct, int attacker)
     {
         var lt = wz.Vectors["lt"];
@@ -824,6 +828,9 @@ public sealed class MobWorld
         if (picked.Count > maxMists) picked.RemoveRange(maxMists, picked.Count - maxMists);
         int mobCount = (int)wz.Value("mobCount", wz.MaxLevel);
         int segments = (int)wz.Value("attackCount", wz.MaxLevel);
+        // The target's DoT layers: the different DoT skills this attacker actually has on the mob. The detonated mist's own Poison Mist DoT is already
+        // on the mobs in its box from its own ticks, so it counts as one layer without being forced in here.
+        Func<Mob, double> dotLayerBonus = m => MistEruptionDoTFinalPct(m.Statuses.DotCount(attacker));
         var hits = new List<Hit>();
         foreach (var live in picked)
         {
@@ -837,17 +844,28 @@ public sealed class MobWorld
             }
             targets.Sort((a, b) => a.dist2.CompareTo(b.dist2));
             hits.AddRange(ResolveWz(targets.Take(mobCount).Select(t => t.m).ToList(), map, rng, build, wz, wz.Element(), segments, pct,
-                attacker, null, ox, oy));
-            _zoneEvents.Add(new ZoneEvent(z.Uid, live.Cast.Wz.SkillId, z.Map, z.FullLeft, z.FullRight, z.OriginY, 0, 0, true));
+                attacker, null, ox, oy, dotLayerBonus));
+            _zoneEvents.Add(new ZoneEvent(z.Uid, live.Cast.Wz.SkillId, z.Map, z.FullLeft, z.FullRight, z.OriginY, 0, 0, true, 0, 0, 0, true));
             _zones.Remove(live);
         }
         return hits;
     }
 
+    // Mist Eruption's final-damage bonus by the target's DoT layers (WZ String h: +20% for 2, +45% for 3, +80% for 4, +125% for 5, capped at 5 layers).
+    // The text says "explosions", but the numbers are the DoT-layer table (查证 2026-11-21), so they are read as layers here; WZ gives no counting rule.
+    private static double MistEruptionDoTFinalPct(int layers) => layers switch
+    {
+        2 => 20,
+        3 => 45,
+        4 => 80,
+        >= 5 => 125,
+        _ => 0,
+    };
+
     // One WZ cast on the chosen mobs: one attack of the hit pipeline (a skill hit and, with a dot, the DoT put on the mobs it leaves alive).
     // Teleport Mastery also stuns each mob (WZ subProp: the chance, time: the seconds, at max level). A fire hit may start Ignite's wall (StartIgnite).
     private List<Hit> ResolveWz(List<Mob> targets, int map, Random rng, Build build, WzSkillData wz, AttackElement element, int segments, int pct,
-        int attacker, Dot? dot, float casterX, float casterY)
+        int attacker, Dot? dot, float casterX, float casterY, Func<Mob, double>? finalPctOf = null)
     {
         bool stuns = wz.SkillId == WzSkillData.TeleportMastery;
         var hits = _pipeline.Resolve(targets, new HitPipeline.Attack
@@ -864,6 +882,7 @@ public sealed class MobWorld
             StunProp = stuns ? (int)wz.Value("subProp", wz.MaxLevel) : 0,
             StunMs = stuns ? (int)(wz.Value("time", wz.MaxLevel) * 1000) : 0,
             IedPct = wz.Common.ContainsKey("ignoreMobpdpR") ? (int)wz.Value("ignoreMobpdpR", wz.MaxLevel) : 0,
+            FinalPctOf = finalPctOf,
             Map = map,
             CasterX = casterX,
             CasterY = casterY,

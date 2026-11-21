@@ -19,6 +19,7 @@ public partial class FirePoisonCombatTests
         data.Common["attackCount"] = SkillFormula.Levels("10", 30);
         data.Common["mobCount"] = SkillFormula.Levels("12", 30);
         data.Common["q"] = SkillFormula.Levels("2", 30);
+        data.Common["x"] = SkillFormula.Levels("270+x", 30); // the passive: Poison Mist's DoT percent
         data.Common["y"] = SkillFormula.Levels(maxMists.ToString(), 30);
         data.Common["z"] = SkillFormula.Levels("10", 30);
         data.Common["w"] = SkillFormula.Levels("5", 30);
@@ -39,6 +40,7 @@ public partial class FirePoisonCombatTests
         Assert.AreEqual((100.0, 125.0, 10.0, 12.0, 2.0, 6.0, 10.0, 40.0),
             (data.Value("mpCon", 30), data.Value("damage", 30), data.Value("attackCount", 30), data.Value("mobCount", 30),
              data.Value("q", 30), data.Value("y", 30), data.Value("cooltime", 30), data.Value("ignoreMobpdpR", 30)));
+        Assert.AreEqual(300.0, data.Value("x", 30)); // the Mist Eruption passive raises Poison Mist's DoT to 300%
     }
 
     // An own mist explodes as soon as it has started: the cast returns nothing, the 10 segments judge at the action's attack frame (420 ms), and the
@@ -60,7 +62,7 @@ public partial class FirePoisonCombatTests
         Assert.AreEqual(10, hits.Count); // one mob, ten segments
         Assert.AreEqual(1, hits.Count(h => h.Settle));
         var gone = world.TakeZones().Single();
-        Assert.AreEqual((start.Uid, true), (gone.Uid, gone.Gone));
+        Assert.AreEqual((start.Uid, true, true), (gone.Uid, gone.Gone, gone.Blast));
         Assert.AreEqual(0, world.ZonesOn(7).Count);
     }
 
@@ -79,6 +81,56 @@ public partial class FirePoisonCombatTests
         Assert.AreEqual(0, Ticks(world, 600).Count(h => h.Skill == Eruption));
         Assert.AreEqual(0, world.TakeZones().Count);
         Assert.AreEqual(1, world.ZonesOn(7).Count);
+    }
+
+    // Every own mist in the cast box blows up: two mists give two Gone events, each flagged Blast (a client plays one explosion at each mist).
+    [TestMethod]
+    public void MistEruption_BlowsUpEveryOwnMist_OneBlastEach()
+    {
+        using var assets = new TempAssets();
+        assets.AddWzSkill(MistData());
+        assets.AddWzSkill(MistEruptionData());
+        var world = World(assets);
+        world.SkillStrike(7, -200, 100, true, new Random(1), Mage, Mist, 270);
+        world.SkillStrike(7, 200, 100, true, new Random(2), Mage, Mist, 270);
+        world.TakeZones();
+        ZoneRun(world, 800); // both mists stand
+        Assert.AreEqual(2, world.ZonesOn(7).Count);
+        Assert.AreEqual(0, world.SkillStrike(7, 0, 100, true, new Random(3), Mage, Eruption, 125).Count);
+        Ticks(world, 520); // the attack frame and one tick: the mists go here
+        var gones = world.TakeZones();
+        Assert.AreEqual(2, gones.Count(z => z.Gone && z.Blast));
+        Assert.AreEqual(0, world.ZonesOn(7).Count);
+    }
+
+    // The final-damage bonus by the target's DoT layers (WZ 2121003 String h: +20/45/80/125% for 2/3/4/5, capped at 5, = the DoT-layer table though the
+    // text says "explosions"). Same mob and same Eruption seed, only the layer count changes: Poison Mist's own DoT is layer 1, each extra Poison Breath
+    // skill id adds one. So the total damage must scale by 1.2 / 1.45 / 1.8 / 2.25 (n>=5 capped at 2.25).
+    [TestMethod]
+    public void MistEruption_FinalDamageRisesWithTheTargetsDotLayers()
+    {
+        long Damage(int extraLayers)
+        {
+            using var assets = new TempAssets();
+            assets.AddWzSkill(MistData());
+            assets.AddWzSkill(MistEruptionData());
+            for (int i = 0; i < extraLayers; i++) assets.AddWzSkill(DotSkillData(2100001 + i));
+            var world = World(assets, (100, 100));
+            world.SkillStrike(7, 0, 100, true, new Random(1), Mage, Mist, 270);
+            world.TakeZones();
+            ZoneRun(world, 800); // the mist stands: its Poison Mist DoT is one layer on the mob
+            for (int i = 0; i < extraLayers; i++)
+                world.SkillStrike(7, 0, 100, true, new Random(100 + i), Mage, 2100001 + i, 130); // another skill: another layer
+            Assert.AreEqual(0, world.SkillStrike(7, 0, 100, true, new Random(9), Mage, Eruption, 125).Count);
+            Ticks(world, 420); // the attack frame: not judged yet
+            return Ticks(world, 100).Where(h => h.Skill == Eruption && !h.Dot).Sum(h => h.Damage);
+        }
+        long oneLayer = Damage(0);
+        Assert.AreEqual(1.2, (double)Damage(1) / oneLayer, 0.02, "2 DoT layers: +20% final damage");
+        Assert.AreEqual(1.45, (double)Damage(2) / oneLayer, 0.02, "3 DoT layers: +45% final damage");
+        Assert.AreEqual(1.8, (double)Damage(3) / oneLayer, 0.02, "4 DoT layers: +80% final damage");
+        Assert.AreEqual(2.25, (double)Damage(4) / oneLayer, 0.02, "5 DoT layers: +125% final damage");
+        Assert.AreEqual(2.25, (double)Damage(5) / oneLayer, 0.02, "6 DoT layers: capped at +125%");
     }
 
     // No mist at all: the skill still casts (the client pays MP and cooldown), but it judges no hit and takes no zone away.
@@ -136,7 +188,7 @@ public partial class FirePoisonCombatTests
         Assert.IsTrue(hits.All(h => !h.Dot && h.Damage > 0));
         var seen = EruptionHits(b);
         CollectionAssert.AreEqual(hits.Select(h => h.Damage).ToList(), seen.Select(h => h.Damage).ToList());
-        Assert.IsTrue(WaitZone(a).Gone);
-        Assert.IsTrue(WaitZone(b).Gone);
+        Assert.IsTrue(WaitZone(a) is { Gone: true, Blast: true });
+        Assert.IsTrue(WaitZone(b) is { Gone: true, Blast: true });
     }
 }

@@ -353,6 +353,7 @@ public static class Progression
 // IgniteProp is Ignite: the chance, in percent, that a fire skill we cast starts a wall of fire (0 = not learned).
 // FerventPct is Fervent Drain: the final damage percent each DoT on the mob gives; once learned it REPLACES Elemental Drain's
 // (DrainPct) per layer, as the WZ text says it enhances Elemental Drain's effect (the two are not added).
+// PoisonMistDotPct is the Mist Eruption passive: Poison Mist's DoT percent when it is learned (WZ x, 300 at max level; 0 = not learned, use Poison Mist's own dot).
 public readonly record struct Build(
     long Str,
     long Dex,
@@ -380,4 +381,5 @@ public readonly record struct Build(
     int DotTimePct = 0,
     int DotFinalPct = 0,
     int IgniteProp = 0,
-    int FerventPct = 0);
+    int FerventPct = 0,
+    int PoisonMistDotPct = 0);
