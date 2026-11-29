@@ -4,7 +4,7 @@ using MushTown.Shared;
 namespace MushTown.Client;
 
 // The buff bar at the top right of the HUD: the live buff icons side by side, no frame and no padding.
-// Each icon is the icon of the buffed skill, with the countdown (TimerOverlay) on it.
+// Each icon is the icon of the buffed skill, with the countdown (TimerOverlay) on it. A summon of the player (Ifrit, the totem) is a buff too: its icon with the time it has left.
 public partial class MushTownGame
 {
     // Every number of the bar lives in layouts/panel-buff.json.
@@ -23,7 +23,7 @@ public partial class MushTownGame
         var root = new GameObject(); // no Rect of its own: only the cells below can be hit
         var art = new GameObject { NoHit = true };
         art.Add(new Rect(BuffBarRect()));
-        art.Add(new BuffBarArt(() => LiveBuffs(), id => _skills[id].Icon, () => CountedIcons()));
+        art.Add(new BuffBarArt(() => LiveBuffs(), id => SkillViewOf(id)!.Icon, () => CountedIcons()));
         root.AddChild(art);
         var box = BuffBarRect();
         int pitch = _buffLay.Get("iconPitch", 32);
@@ -79,11 +79,13 @@ public partial class MushTownGame
         if (layers > 0) _countedIcons.Add(new BuffCount(_wzSkills[id].Icon, layers, top, id));
     }
 
-    // The live buffs of this frame: the fighter holds the time left, the data the whole time.
+    // The live buffs of this frame: the fighter holds the time left, the data the whole time. The summons of the player count too: the look holds their time left and the whole time.
     private List<(int id, SkillTimer timer)> LiveBuffs()
     {
         _liveBuffs.Clear();
         foreach (var kv in _fighter.Buffs) _liveBuffs.Add((kv.Key, new SkillTimer(kv.Value, BuffTotalMs(kv.Key))));
+        foreach (var s in _summonFx)
+            if (s.Attacker == MyId && !s.Owner.Dead) _liveBuffs.Add((s.Skill, new SkillTimer(s.LifeMs, s.TotalMs)));
         _liveBuffs.Sort((a, b) => a.id.CompareTo(b.id));
         return _liveBuffs;
     }

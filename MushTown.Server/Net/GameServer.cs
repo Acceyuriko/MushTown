@@ -401,7 +401,7 @@ public sealed partial class GameServer : IDisposable
             {
                 _mobs.CancelBalls(id); // the balls it threw on the old map do not land
                 _mobs.CancelDoTs(id); // and the DoTs it left there do not tick
-                _mobs.CancelSummons(id); // and so do its summons (with their pools)
+                _mobs.CancelSummons(id, keepFollowers: true); // and so do its summons (with their pools), except the ones that follow it: the tick carries those to the new map (MobWorld.CarryTo)
                 _mobs.CancelZones(id); // and its zones there go away
                 BroadcastZones();
                 BroadcastSummons();
@@ -786,6 +786,8 @@ public sealed partial class GameServer : IDisposable
             w.Write(e.LifeMs);
             w.Write(e.DelayMs);
             w.Write(e.Gone);
+            w.Write(e.Attacker);
+            w.Write(e.AgeMs);
         });
 
     private static byte[] ZoneFrame(ZoneEvent z) =>

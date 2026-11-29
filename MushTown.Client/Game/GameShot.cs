@@ -424,6 +424,12 @@ public partial class MushTownGame
             ApplyWorldFx(world);
             RunShotFly(_shotRecastMs);
         }
+        else if (_shotHop > 0 && wz.IsIfrit) // --hop with Ifrit: the hero changes map, Ifrit comes along; --recast then runs on there
+        {
+            TravelTo(_shotHop);
+            _loadBeat = 0; // shots skip Update: the black beat would never end
+            RunShotFly(Math.Max(_shotRecastMs, 100)); // the first tick carries Ifrit
+        }
         else if (_shotRecastMs > 0 && wz.IsIfrit) // --recast with Ifrit: the hero steps 400 px forward and the world runs on, so Ifrit flies after it
         {
             _mover.X += _mover.FacingRight ? 400 : -400;

@@ -167,6 +167,16 @@ public sealed class WzSkillData
     public bool IsSummon => Summons.Contains(SkillId);
     public bool IsIfrit => SkillId == Ifrit; // the summon that moves and attacks; the other summon (Creeping Toxin) is a totem with a pool
 
+    // A summon with a WZ move list follows its owner: it goes with the owner to another map. (未核实: that a WZ move list means "follows its owner" is the developer's inference; no document says it.) One without it (the totem) stays where it is and is taken away when its owner leaves the map.
+    public bool Follows => Art.ContainsKey("move");
+
+    // WZ info/showFromTheOrigin = 1: the cast art (effect, effect0, effect1) is drawn where the summon comes up, not at the caster's feet (未核实: no document defines the field. The developer scanned the local Skill WZ: the skills that have it are the summons
+    // Ifrit, Elquines, Silver Hawk and Golden Eagle and the Beholder's buffs, whose art comes from the summon; the totem and the other summons have none. In the repo's assets only Ifrit has it).
+    public bool ShowsAtSummon => Info.TryGetValue("showFromTheOrigin", out var v) && v == "1";
+
+    // The x where the summon of a cast by a caster at casterX comes up: the totem in front of the caster, a summon that follows behind him.
+    public float SummonX(float casterX, bool facingRight) => Follows ? SummonUnit.StartX(casterX, facingRight) : ToxinPoolLayout.TotemX(casterX, facingRight);
+
     // A skill with no box (no lt/rb in WZ) is single-target: it hits the nearest mob ahead within its range (Flame Haze). WZ gives such a skill
     // no mobCount and no box.
     public bool IsSingleTarget => !Vectors.ContainsKey("lt");

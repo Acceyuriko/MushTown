@@ -48,13 +48,15 @@ public partial class MushTownGame
         PoolSweep.DropAll(_haze, _world, _hazePool);
     }
 
-    // One summon event of this map: a new summon (or the rest of one that runs, listed on entry) gets its look; a gone one takes the look away.
+    // One summon event of this map: a new summon (or the rest of one that runs, listed on entry, or one that followed its owner here) gets its look; a gone one takes the look away.
+    // A summon this client already shows keeps its look (the same summon told twice: when its owner changed map, the broadcast and the entry list both carry it).
     // Only call this outside the tree step (it adds nodes).
     private void ApplySummon(SummonEvent e)
     {
         for (int i = _summonFx.Count - 1; i >= 0; i--)
         {
             if (_summonFx[i].Uid != e.Uid) continue;
+            if (!e.Gone) return;
             _world.RemoveChild(_summonFx[i].Owner);
             _summonPool.Push(_summonFx[i]);
             _summonFx.RemoveAt(i);
@@ -65,6 +67,9 @@ public partial class MushTownGame
         _world.AddChild(s.Owner);
         _summonFx.Add(s);
     }
+
+    // The player id the world knows this player by: the server's, or 0 in the local world.
+    private int MyId => _net != null && _net.Connected ? _net.PlayerId : 0;
 
     // Where Ifrit is and what it does now: its look eases to the place, turns and plays the attack. An act of a summon this client does not show (another map) is dropped.
     private void ApplySummonAct(SummonActEvent e) => _summonFx.Find(s => s.Uid == e.Uid)?.Act(e);
@@ -87,8 +92,7 @@ public partial class MushTownGame
     private void ApplyPoolBlast(PoolBlastEvent e)
     {
         var wz = _wzSkills[WzSkillData.CreepingToxin];
-        int me = _net != null && _net.Connected ? _net.PlayerId : 0;
-        if (e.Paid && e.Attacker == me && _save?.Slots[_slot] is { } chara) // first, whatever the zone looks like here: the blast was paid for
+        if (e.Paid && e.Attacker == MyId && _save?.Slots[_slot] is { } chara) // first, whatever the zone looks like here: the blast was paid for
         {
             var child = wz.Children.Single(c => c.SkillId == WzSkillData.CreepingToxinBlast);
             // The level of the hero (WzLv: a skill of his own job stands at its max level, no skill points). Not enough MP: the blast still happens and the MP goes to 0 (the user agreed).
@@ -836,6 +840,7 @@ public partial class MushTownGame
     private void SpawnCastFx(int skill, float x, float y, bool facingRight, int actor = SkillFx.HeroActor)
     {
         if (skill == WzSkillData.TeleportMastery) return; // always on, a trigger: no effect/effect0 (the local cast and a peer's echo both land here)
+        if (_wzSkills.TryGetValue(skill, out var shown) && shown.ShowsAtSummon) x = shown.SummonX(x, facingRight); // WZ showFromTheOrigin: the art comes up where the summon does, not at the caster's feet
         List<string> frames;
         int[][]? origins = null;
         int[]? delays = null;

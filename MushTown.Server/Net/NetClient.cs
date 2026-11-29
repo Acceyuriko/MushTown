@@ -432,11 +432,12 @@ public sealed class NetClient : IDisposable
                 BitConverter.ToSingle(p, 13), BitConverter.ToSingle(p, 17), BitConverter.ToSingle(p, 21),
                 BitConverter.ToInt32(p, 25), BitConverter.ToInt32(p, 29), p[33] != 0,
                 BitConverter.ToSingle(p, 34), BitConverter.ToInt32(p, 38), BitConverter.ToInt32(p, 42)));
-        else if (p[0] == Net.Summon && p.Length == 30)
+        else if (p[0] == Net.Summon && p.Length == 38)
             _summonEvents.Enqueue(new SummonEvent(
                 BitConverter.ToInt32(p, 1), BitConverter.ToInt32(p, 5), BitConverter.ToInt32(p, 9),
                 BitConverter.ToSingle(p, 13), BitConverter.ToSingle(p, 17),
-                BitConverter.ToInt32(p, 21), BitConverter.ToInt32(p, 25), p[29] != 0));
+                BitConverter.ToInt32(p, 21), BitConverter.ToInt32(p, 25), p[29] != 0,
+                BitConverter.ToInt32(p, 30), BitConverter.ToInt32(p, 34)));
         else if (p[0] == Net.SummonAct && p.Length == 15)
             _summonActEvents.Enqueue(new SummonActEvent(
                 BitConverter.ToInt32(p, 1),

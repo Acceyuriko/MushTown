@@ -334,7 +334,7 @@ public partial class MushTownGame
         _localWorld!.CancelDoTs(0); // and the DoTs the player left on the old map do not tick
         _localWorld.CancelZones(0); // and its zones are gone (DropFx took their look)
         _localWorld.TakeZones(); // the gone events have nobody to tell
-        _localWorld.CancelSummons(0); // and so are its summons
+        _localWorld.CancelSummons(0, keepFollowers: true); // and so are its summons, except the ones that follow the player: the next tick carries those to the new map
         _localWorld.TakeSummons();
         _localWorld.TakeSummonActs();
         _localWorld.TakePoolBlasts();

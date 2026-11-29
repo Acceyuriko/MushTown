@@ -16,7 +16,7 @@ public class SummonFxTests
     };
 
     // WZ lengths of Ifrit: summoned 800 ms, stand 1200, move 1200, attack1 1800, die 800.
-    private static SummonFx Start(int lifeMs)
+    private static SummonFx Start(int lifeMs, int ageMs = 0, int delayMs = 420)
     {
         var wz = new WzSkillData { SkillId = WzSkillData.Ifrit };
         wz.Art["summoned"] = Art(8, 100);
@@ -25,7 +25,7 @@ public class SummonFxTests
         wz.Art["attack1"] = Art(18, 100);
         wz.Art["die"] = Art(8, 100);
         var fx = new GameObject().Add(new SummonFx());
-        fx.Start(new SummonEvent(1, WzSkillData.Ifrit, 7, 100, 200, lifeMs, 420), wz);
+        fx.Start(new SummonEvent(1, WzSkillData.Ifrit, 7, 100, 200, lifeMs, delayMs, false, 3, ageMs), wz);
         return fx;
     }
 
@@ -46,6 +46,26 @@ public class SummonFxTests
         Assert.AreSame(fx.Summoned, fx.Now);
         Step(fx, 800);
         Assert.AreSame(fx.Stand, fx.Now);
+    }
+
+    // A summon that followed its owner to this map (or a client that enters late) is told the time left and the time it has been up: the look goes on from there (no wait, summoned is not played
+    // again once it was over, the part of it that is left plays on) and the whole time (the buff bar's countdown) is the two together.
+    [TestMethod]
+    public void AgeMs_ContinuesTheLook_AndKeepsTheWholeTime()
+    {
+        var late = Start(590_000, ageMs: 10_000, delayMs: 0);
+        Step(late, 10);
+        Assert.IsTrue(late.Started);
+        Assert.AreSame(late.Stand, late.Now); // summoned (800 ms) was over long ago
+        Assert.AreEqual((3, 600_000f), (late.Attacker, late.TotalMs));
+        Assert.AreEqual(590_000f - 10, late.LifeMs, 1f);
+
+        var young = Start(599_700, ageMs: 300, delayMs: 0);
+        Step(young, 10);
+        Assert.AreSame(young.Summoned, young.Now); // 300 ms into summoned: the last 500 ms play
+        Assert.AreEqual(3, young.Frame);
+        Step(young, 500);
+        Assert.AreSame(young.Stand, young.Now);
     }
 
     // The acts: the look turns, eases to the place the server told, plays move while it flies and goes back to stand; an attack plays once and goes back to what it does.

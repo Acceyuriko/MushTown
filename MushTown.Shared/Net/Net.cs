@@ -50,7 +50,7 @@ public static class Net
     public const byte MarkStack = 40; // server -> client (the owner only): int uid, int stacks (Empirical Knowledge on that mob; 0 = gone)
     public const byte DrainStacks = 41; // server -> client (the owner only): byte layers (Elemental Drain layers near the player; 0 = none)
     public const byte Zone = 42; // server -> client: int uid, int skill, int map, float left, float right, float y (the caster's feet), int lifeMs, int delayMs, byte gone, float originX, int stepMs, int ageMs (a ground zone appears: lifeMs of it left after delayMs of waiting; gone 1 = take it away now)
-    public const byte Summon = 44; // server -> client: int uid, int skill, int map, float x, float y (the feet), int lifeMs, int delayMs, byte gone (a summon stands there for lifeMs after delayMs of waiting; gone 1 = take it away now)
+    public const byte Summon = 44; // server -> client: int uid, int skill, int map, float x, float y (the feet), int lifeMs, int delayMs, byte gone, int attacker, int ageMs (a summon stands there for lifeMs after delayMs of waiting; gone 1 = take it away now; attacker is its owner, ageMs the time it has been up)
     public const byte PoolBlast = 45; // server -> client: int zone, byte index, int map, int attacker, byte paid (a pool of a zone blew up, see PoolBlastEvent)
     public const byte ZoneBlast = 46; // server -> client: int skill, int map, float x, float y (Mist Eruption: this mist blows up at X/Y; the blast art starts now, its blank lead-in plays as the wind-up, see ZoneBlastEvent)
     public const byte MeteorDrop = 47; // server -> client (everyone): int map, float x, float y, byte variant (Meteor Shower's passive: a meteor starts to fall on that mob's feet; its damage comes as MobHit when it lands, see MeteorDropEvent)
@@ -255,7 +255,8 @@ public readonly record struct ZoneEvent(int Uid, int Skill, int Map, float Left,
 
 // One summon (Creeping Toxin's totem): Skill's summon art stands at X, Y (its feet) on Map for LifeMs after DelayMs; a client that enters later gets the time that is left.
 // Gone: the summon was taken away (its caster left or cast it again, or its time ran out), take it away now. Every client on the map gets it, the caster too.
-public readonly record struct SummonEvent(int Uid, int Skill, int Map, float X, float Y, int LifeMs, int DelayMs, bool Gone = false);
+// Attacker is the player whose cast it is (the buff bar of that player shows it). AgeMs is the time it has been up: not 0 for a client that enters later and for a summon that followed its owner to this map (its look goes on from there).
+public readonly record struct SummonEvent(int Uid, int Skill, int Map, float X, float Y, int LifeMs, int DelayMs, bool Gone = false, int Attacker = 0, int AgeMs = 0);
 
 // A summon that moves (Ifrit) stands at X, Y (its feet) now, faces FacingRight and does Mode (a SummonMode value). The server sends it when one of them changes, so the clients follow it
 // (they ease to X, Y) and play the attack animation when an attack starts. A client that enters later gets the SummonEvent only (the place now, no facing: it faces left until the next act).

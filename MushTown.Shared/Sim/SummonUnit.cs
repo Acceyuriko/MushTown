@@ -23,6 +23,10 @@ public sealed class SummonUnit : Component
 
     public const float FollowSpeed = 300f; // px per second (未核实: WZ has no speed for Ifrit)
     public const float FollowGap = 70f; // it stands still when it is this close (px) to the point it follows (未核实)
+    public const float StartDx = 60f; // a summon that follows comes up this far (px) behind its caster (未核实: WZ has no place)
+
+    // Where a summon that follows comes up, or comes to when its owner has changed map: StartDx behind the owner (the way he faces).
+    public static float StartX(float ownerX, bool facingRight) => ownerX + (facingRight ? -StartDx : StartDx);
 
     public bool Over => WaitMs <= 0 && AgeMs >= LifeMs;
     public int MsLeft => Math.Max(0, LifeMs - AgeMs);

@@ -20,6 +20,22 @@ public class JobSkillsTests
         Assert.IsTrue(JobSkills.Has(StatTables.Hero, SkillData.Endure));
     }
 
+    // Meteor Shower's passive (WZ 2120013, invisible) is the same skill as the active: the skill window lists only the active, and the passive stays the job's skill (it still works).
+    [TestMethod]
+    public void MeteorPassive_InvisibleInWz_NotListedInTheWindow_StillOwned()
+    {
+        var wz = new Dictionary<int, WzSkillData>
+        {
+            [WzSkillData.MeteorShower] = new() { SkillId = WzSkillData.MeteorShower },
+            [WzSkillData.MeteorPassive] = new() { SkillId = WzSkillData.MeteorPassive, Invisible = true },
+        };
+        var listed = JobSkills.Listed(StatTables.FirePoisonMage, 3, wz).ToList();
+        Assert.IsTrue(listed.Contains(WzSkillData.MeteorShower));
+        Assert.IsFalse(listed.Contains(WzSkillData.MeteorPassive));
+        Assert.AreEqual(JobSkills.Pages(StatTables.FirePoisonMage)[3].Length - 1, listed.Count); // only that one is hidden
+        Assert.IsTrue(JobSkills.Has(StatTables.FirePoisonMage, WzSkillData.MeteorPassive));
+    }
+
     [TestMethod]
     public void FirePoison_OwnsTheFirstFourPages_NotEndureNorAnyWarriorSkill()
     {

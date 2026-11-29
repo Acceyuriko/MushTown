@@ -7,14 +7,16 @@ namespace MushTown.Client;
 // is as long as die, so the last frame ends with the summon), and for Ifrit move (loops while it flies) and attack1 (plays once, then it goes back to stand or move). Each frame sits on its
 // WZ origin at the feet of the summon; the art faces left, FacingRight mirrors it. WaitMs is the time before it comes up.
 // Ifrit moves: the server tells its place, facing and mode when they change (SummonActEvent, Act) and the look eases to that place. The totem has no act: it stays where it is.
-// Known limit (已知限制): a client that enters later gets the time left only, so it plays the summoned list again for a summon that has stood a while (the server's summon is right),
-// and it does not know Ifrit's facing until the next act.
+// A client that enters later, and the client of a map a summon followed its owner to, gets the time left and the time it has been up (AgeMs): the look goes on from there (the summoned list is
+// played from that time, not again). Known limit (已知限制): that client does not know Ifrit's facing until the next act.
 public sealed class SummonFx : Component
 {
     private const float EaseRate = 12f; // how fast the look closes on the place the server told (1/s)
 
     public int Uid;
     public int Skill;
+    public int Attacker; // the player whose cast it is
+    public float TotalMs; // the whole time it stays (the time left and the time up when this look started): the buff bar's countdown
     public float X; // the feet
     public float Y;
     public float TargetX; // the place the server told: X, Y ease to it
@@ -38,6 +40,8 @@ public sealed class SummonFx : Component
     {
         Uid = e.Uid;
         Skill = e.Skill;
+        Attacker = e.Attacker;
+        TotalMs = e.LifeMs + e.AgeMs;
         X = TargetX = e.X;
         Y = TargetY = e.Y;
         FacingRight = false;
@@ -51,7 +55,7 @@ public sealed class SummonFx : Component
         Attack = wz.Art.GetValueOrDefault("attack1");
         Now = Summoned;
         Frame = 0;
-        Timer = 0;
+        Timer = e.AgeMs; // the frames it has already played are skipped by the first Update
         Owner.Dead = false;
     }
 

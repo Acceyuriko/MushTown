@@ -27,8 +27,10 @@ public partial class FirePoisonCombatTests
         data.Vectors["rb"] = new[] { 0, 30 };
         data.Info["attackAfter"] = "1080";
         data.Info["createDelay"] = "420";
+        data.Info["showFromTheOrigin"] = "1";
         data.Art["summoned"] = new WzArt { Delays = Enumerable.Repeat(100, 8).ToArray() };
         data.Art["attack1"] = new WzArt { Delays = Enumerable.Repeat(100, 18).ToArray() };
+        data.Art["move"] = new WzArt { Delays = Enumerable.Repeat(100, 8).ToArray() }; // a WZ move list: this summon follows its owner (WzSkillData.Follows)
         return data;
     }
 
@@ -64,6 +66,22 @@ public partial class FirePoisonCombatTests
         Assert.AreEqual((600.0, 150.0, 140.0, 70.0), (data.Value("time", 30), data.Value("damage", 30), data.Value("dot", 30), data.Value("mastery", 30)));
         Assert.AreEqual((1.0, 2.0, 3.0, 3.0), (data.Value("dotInterval", 30), data.Value("dotTime", 30), data.Value("attackCount", 30), data.Value("mobCount", 30)));
         Assert.IsTrue(data.IsIfrit);
+    }
+
+    // WZ info/showFromTheOrigin = 1 puts the cast art where the summon comes up: a summon that follows comes up 60 px behind the caster (the way he faces), the totem in front of him
+    // (ToxinPoolLayout.TotemX); a skill without the field draws its art at the caster (the client reads ShowsAtSummon, nothing else).
+    [TestMethod]
+    public void ShowFromTheOrigin_Field_DecidesWhereTheCastArtComesUp()
+    {
+        var ifrit = IfritData();
+        Assert.IsTrue(ifrit.ShowsAtSummon && ifrit.Follows);
+        Assert.AreEqual(40f, ifrit.SummonX(100, true));
+        Assert.AreEqual(160f, ifrit.SummonX(100, false));
+        var toxin = ToxinData();
+        Assert.IsFalse(toxin.ShowsAtSummon);
+        Assert.AreEqual(ToxinPoolLayout.TotemX(100, true), toxin.SummonX(100, true));
+        ifrit.Info.Remove("showFromTheOrigin");
+        Assert.IsFalse(ifrit.ShowsAtSummon);
     }
 
     // The cast makes no hit. The summon comes up 420 ms later (WZ createDelay) 60 px behind the caster for the whole time (600 s), and every client is told which way it faces.
@@ -200,6 +218,59 @@ public partial class FirePoisonCombatTests
         Assert.AreEqual(1, world.SummonsOn(7).Count);
     }
 
+    // The owner changes map: Ifrit stays (CancelSummons keeps a summon that follows when asked to, the totem is not one of those) and the tick carries it after him. The old map is told to take
+    // it away, the new one gets the same summon (same uid) with the time it has left and the time it has been up (their sum is the whole 600 s), standing 60 px behind the owner, and the clients are
+    // told it stands. It is the same unit: the time goes on, no new summoned wait (WaitMs 0), and the owner coming back brings it back again.
+    [TestMethod]
+    public void Ifrit_OwnerChangesMap_ItComesAlong_SameSummon_TimeGoesOn()
+    {
+        using var assets = new TempAssets();
+        var world = IfritWorld(assets);
+        assets.AddMap(8, "[]", Floor);
+        CastIfrit(world);
+        IfritRun(world, 3000, 0);
+        var up = world.SummonsOn(7).Single();
+        world.TakeSummons();
+        world.TakeSummonActs();
+
+        world.CancelSummons(1, keepFollowers: true); // what the server does when the State of the owner says another map
+        Assert.AreEqual(0, world.TakeSummons().Count);
+        var elsewhere = new List<(int id, int map, float x, float y)> { (1, 8, 500, 100) };
+        world.Tick(100, elsewhere);
+        var events = world.TakeSummons();
+        Assert.AreEqual(2, events.Count);
+        Assert.AreEqual((up.Uid, 7, true), (events[0].Uid, events[0].Map, events[0].Gone));
+        var carried = events[1];
+        Assert.AreEqual((up.Uid, Ifrit, 8, false, 1, 440f, 100f, 0), (carried.Uid, carried.Skill, carried.Map, carried.Gone, carried.Attacker, carried.X, carried.Y, carried.DelayMs)); // 60 px behind the owner (it faced right)
+        Assert.IsTrue(carried.AgeMs > 2000, $"it has been up since 420 ms of the cast ({carried.AgeMs})");
+        Assert.AreEqual(600_000, carried.LifeMs + carried.AgeMs);
+        Assert.AreEqual(carried, world.SummonsOn(8).Single());
+        Assert.AreEqual(0, world.SummonsOn(7).Count);
+        var act = world.TakeSummonActs().Last();
+        Assert.AreEqual((up.Uid, 440f, (byte)SummonMode.Stand), (act.Uid, act.X, act.Mode));
+
+        world.Tick(1000, elsewhere);
+        Assert.AreEqual(carried.LifeMs - 1000, world.SummonsOn(8).Single().LifeMs); // the time goes on, nothing starts again
+    }
+
+    // A summon that does not follow (the totem of Creeping Toxin) is still taken away when its owner changes map.
+    [TestMethod]
+    public void CancelSummons_KeepFollowers_TakesTheTotemAway_NotIfrit()
+    {
+        using var assets = new TempAssets();
+        assets.AddWzSkill(ToxinData());
+        assets.AddWzSkill(IgniteData());
+        assets.AddWzSkill(MeteorPassiveData());
+        var world = IfritWorld(assets);
+        CastIfrit(world);
+        world.SkillStrike(7, 0, 100, true, new Random(1), Mage, Toxin, 100, 1);
+        Assert.AreEqual(2, world.SummonsOn(7).Count);
+        world.CancelSummons(1, keepFollowers: true);
+        Assert.AreEqual(Ifrit, world.SummonsOn(7).Single().Skill);
+        world.CancelSummons(1); // leaving the game: everything goes
+        Assert.AreEqual(0, world.SummonsOn(7).Count);
+    }
+
     // The attack goes through ResolveWz like every WZ skill, and Ifrit does not start Ignite's wall by default (the user's view: a summon does not trigger it, 未核实). With the one switch
     // (IfritTriggersIgnite) on and a chance of 100% its hit starts the wall at the nearest mob it hit. Ifrit never rolls Meteor Shower's passive.
     [TestMethod]
@@ -262,6 +333,40 @@ public partial class FirePoisonCombatTests
         Assert.AreEqual((byte)SummonMode.Stand, WaitSummonAct(b).Mode);
         Assert.IsTrue(WaitSkillHit(a, Ifrit).Damage > 0);
         Assert.IsTrue(WaitSkillHit(b, Ifrit).Damage > 0);
+    }
+
+    // Over the wire: a player on the other map sees Ifrit follow its owner to the new map: a gone event for the old map, then the same summon on its map with the time that is left and the time
+    // it has been up. The owner's own client gets it too (a broadcast and the list of the map it entered).
+    [TestMethod]
+    public void Loopback_Ifrit_FollowsItsOwnerToAnotherMap_OthersSeeIt()
+    {
+        using var assets = new TempAssets();
+        assets.AddWzSkill(IfritData());
+        assets.AddMap(9, "[]", Floor);
+        assets.AddMap(10, "[]", Floor);
+        using var server = new GameServer(_ => { }, assets.Dir, Net.Port + 95);
+        server.Start();
+        using var a = new NetClient(_ => { });
+        using var b = new NetClient(_ => { });
+        a.Connect("127.0.0.1", Net.Port + 95);
+        b.Connect("127.0.0.1", Net.Port + 95);
+        a.SendState(9, 0, 100, Net.ActStand, 0, true);
+        b.SendState(10, 600, 100, Net.ActStand, 0, true);
+        a.SendSkillCast(Ifrit, 150);
+        var first = WaitSummon(b);
+        Assert.AreEqual((9, a.PlayerId), (first.Map, first.Attacker));
+        Thread.Sleep(700); // it is up (420 ms) and has been up a moment
+        a.SendState(10, 300, 100, Net.ActStand, 0, true);
+        var gone = WaitSummon(b);
+        Assert.AreEqual((first.Uid, 9, true), (gone.Uid, gone.Map, gone.Gone));
+        var carried = WaitSummon(b);
+        Assert.AreEqual((first.Uid, 10, false, a.PlayerId), (carried.Uid, carried.Map, carried.Gone, carried.Attacker));
+        Assert.AreEqual(0, carried.DelayMs);
+        Assert.IsTrue(carried.AgeMs > 0 && carried.LifeMs + carried.AgeMs == 600_000, $"the time left and the time up make the whole time ({carried.LifeMs} + {carried.AgeMs})");
+        Assert.AreEqual((byte)SummonMode.Stand, WaitSummonAct(b).Mode);
+        SummonEvent atA;
+        do atA = WaitSummon(a); while (atA.Gone || atA.Map != 10); // the owner gets it on the new map too (skipping the cast on map 9 and the gone)
+        Assert.AreEqual((first.Uid, a.PlayerId), (atA.Uid, atA.Attacker));
     }
 
     private static SummonActEvent WaitSummonAct(NetClient client)

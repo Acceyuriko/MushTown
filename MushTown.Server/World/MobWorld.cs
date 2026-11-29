@@ -436,11 +436,12 @@ public sealed class MobWorld
         }
     }
 
-    // The summons of one caster vanish with the caster too (and the pools they made): every client on the map is told to take them away.
-    public void CancelSummons(int attacker)
+    // The summons of one caster vanish with the caster too (and the pools they made): every client on the map is told to take them away. keepFollowers: the summons that follow their owner stay
+    // (the owner changed map: they come after him, see CarryTo); the others (the totem) still go.
+    public void CancelSummons(int attacker, bool keepFollowers = false)
     {
         for (int i = _summons.Count - 1; i >= 0; i--)
-            if (_summons[i].Unit.Attacker == attacker) RemoveSummon(i);
+            if (_summons[i].Unit.Attacker == attacker && !(keepFollowers && _summons[i].Wz.Follows)) RemoveSummon(i);
     }
 
     private void RemoveSummon(int i)
@@ -458,7 +459,7 @@ public sealed class MobWorld
 
     // The summons that stand on one map, for clients entering it (the time they have left; one still waiting keeps its wait).
     public List<SummonEvent> SummonsOn(int map) =>
-        _summons.Where(s => s.Unit.Map == map).Select(s => new SummonEvent(s.Unit.Uid, s.Unit.Skill, map, s.Unit.X, s.Unit.Y, s.Unit.MsLeft, s.Unit.WaitMs)).ToList();
+        _summons.Where(s => s.Unit.Map == map).Select(s => new SummonEvent(s.Unit.Uid, s.Unit.Skill, map, s.Unit.X, s.Unit.Y, s.Unit.MsLeft, s.Unit.WaitMs, false, s.Unit.Attacker, s.Unit.AgeMs)).ToList();
 
     // Pools that blew up since the last call (the caller broadcasts them to the map).
     public List<PoolBlastEvent> TakePoolBlasts()
@@ -1309,16 +1310,14 @@ public sealed class MobWorld
         foreach (var (center, kind) in ToxinPoolLayout.Pieces(x, zone.FullLeft, zone.FullRight))
             summon.Pools.Add(new LivePool { Center = center, Width = WzSkillData.ToxinPoolWidths[kind], Born = WzSkillData.ToxinFirstPoolMs + ToxinPoolLayout.SpreadMs(center, x, step, stepPx) });
         _summons.Add(summon);
-        _summonEvents.Add(new SummonEvent(unit.Uid, wz.SkillId, map, x, gy, life, wait));
+        _summonEvents.Add(new SummonEvent(unit.Uid, wz.SkillId, map, x, gy, life, wait, false, attacker));
     }
 
     // Whether Ifrit's hits may start Ignite's wall: off. The user's call (2026-11-29): a summon (Ifrit) does not start Ignite's wall, does not blow up Creeping Toxin's pools and does not roll Meteor Shower's passive. This is the one place that decides the Ignite part; Ifrit's hits go through
     // ResolveWz like every WZ skill's, so turning it on is all it takes (the tests do).
     public bool IfritTriggersIgnite { get; set; }
 
-    private const int IfritStartDx = 60; // Ifrit comes up this far (px) behind its caster (未核实: WZ has no place)
-
-    // Ifrit: the spirit comes up IfritStartDx behind the caster after WZ createDelay and plays its summoned art (a recast of the caster takes the old one away at once), then follows the caster and attacks by itself
+    // Ifrit: the spirit comes up SummonUnit.StartDx behind the caster after WZ createDelay and plays its summoned art (a recast of the caster takes the old one away at once), then follows the caster and attacks by itself
     // (IfritStep) until `time` runs out; the client plays die in the last part of that time. The cast's numbers (build, pct, rng) are kept for its attacks. No floor is needed: it flies.
     private void StartIfrit(int map, float x, float y, bool facingRight, Random rng, Build build, WzSkillData wz, AttackElement element, int pct, int attacker)
     {
@@ -1333,13 +1332,13 @@ public sealed class MobWorld
             Skill = wz.SkillId,
             LifeMs = life,
             WaitMs = wait,
-            X = x + (facingRight ? -IfritStartDx : IfritStartDx),
+            X = wz.SummonX(x, facingRight),
             Y = y,
             FacingRight = facingRight,
             BusyMs = wz.Art["summoned"].Delays.Sum(), // it holds still while the summoned art plays
         };
         _summons.Add(new LiveSummon { Unit = unit, Wz = wz, Build = build, Rng = rng, Pct = pct, Element = element });
-        _summonEvents.Add(new SummonEvent(unit.Uid, wz.SkillId, map, unit.X, unit.Y, life, wait));
+        _summonEvents.Add(new SummonEvent(unit.Uid, wz.SkillId, map, unit.X, unit.Y, life, wait, false, attacker));
         _summonActs.Add(new SummonActEvent(unit.Uid, unit.X, unit.Y, facingRight, (byte)SummonMode.Stand)); // so every client turns it the way the caster faces
     }
 
@@ -1351,9 +1350,10 @@ public sealed class MobWorld
         var u = s.Unit;
         var (x0, y0, facing0, mode0) = (u.X, u.Y, u.FacingRight, u.Mode);
         foreach (var p in players)
-            if (p.id == u.Attacker && p.map == u.Map)
+            if (p.id == u.Attacker)
             {
-                u.Follow(ms, p.x, p.y);
+                if (p.map != u.Map) CarryTo(s, p.map, p.x, p.y); // its owner changed map: it comes along
+                else u.Follow(ms, p.x, p.y);
                 break;
             }
         if (u.WaitMs <= 0 && u.BusyMs <= 0 && u.Mode != SummonMode.Move) // flying after its caster comes first: it attacks once it is close
@@ -1364,6 +1364,21 @@ public sealed class MobWorld
         }
         if (u.X != x0 || u.Y != y0 || u.FacingRight != facing0 || u.Mode != mode0)
             _summonActs.Add(new SummonActEvent(u.Uid, u.X, u.Y, u.FacingRight, (byte)u.Mode));
+    }
+
+    // A summon that follows its owner goes with him to another map: the old map is told to take it away (a gone event), and the new one gets it again with the time it has left and the time it has been
+    // up (the clients play its look on from there: no new summoned art, the time of the buff bar goes on), standing StartDx behind the owner. It is the same summon with the same Build, damage % and
+    // time; only the attack it was making is dropped. Tick does not know which way the owner faces, so it stands behind the owner the way the summon itself faces (未核实).
+    private void CarryTo(LiveSummon s, int map, float x, float y)
+    {
+        var u = s.Unit;
+        _summonEvents.Add(new SummonEvent(u.Uid, u.Skill, u.Map, u.X, u.Y, 0, 0, true));
+        u.Map = map;
+        u.X = SummonUnit.StartX(x, u.FacingRight);
+        u.Y = y;
+        u.Mode = SummonMode.Stand;
+        u.BusyMs = Math.Max(0, s.Wz.Art["summoned"].Delays.Sum() - u.AgeMs); // the rest of the summoned art, if it still plays
+        _summonEvents.Add(new SummonEvent(u.Uid, u.Skill, map, u.X, u.Y, u.MsLeft, u.WaitMs, false, u.Attacker, u.AgeMs));
     }
 
     // The attack uses the Build and the damage % of the cast as they were then (a snapshot: not updated in the 600 s, like the other summons); Elemental Drain counts the mobs round Ifrit's place.
