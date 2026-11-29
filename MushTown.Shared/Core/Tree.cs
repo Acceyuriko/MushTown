@@ -15,9 +15,20 @@ public static class TreeUpdate
     public static void UpdateObject(GameObject o, float dt)
     {
         if (!o.Enabled || o.Dead) return; // a dead node and its subtree are done: the owner collects it after the step
-        foreach (var c in o.Components) c.Update(dt); // no AddChild/RemoveChild in here: this walk is a live foreach
+        bool ownsChildren = false;
+        foreach (var c in o.Components) // no AddChild/RemoveChild in here: this walk is a live foreach
+        {
+            c.Update(dt);
+            ownsChildren |= c is IOwnsChildStep;
+        }
+        if (ownsChildren) return; // a Phase steps its own children (in its own order); walking them again here would step them twice
         foreach (var ch in o.Children) UpdateObject(ch, dt);
     }
+}
+
+// A component with this marker steps the children of its owner itself, so TreeUpdate does not walk them (first user: Phase).
+public interface IOwnsChildStep
+{
 }
 
 public sealed class GameObject

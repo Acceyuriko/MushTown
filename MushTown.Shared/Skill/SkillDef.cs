@@ -1,0 +1,25 @@
+namespace MushTown.Shared;
+
+// Names a skill's main class (one per skill, in MushTown.Shared; the skill's own header comment lives there). Job is a StatTables job id; Page is the job page 0..4 (I to V, the index
+// JobSkills.Pages uses) and Slot the place in the page (the page lists its skills by Slot). Hidden: a skill the job owns that no page shows (Elemental Weakness, Empirical Knowledge).
+[AttributeUsage(AttributeTargets.Class, AllowMultiple = false, Inherited = false)]
+public sealed class SkillAttribute : Attribute
+{
+    public SkillAttribute(int id, int job)
+    {
+        Id = id;
+        Job = job;
+    }
+
+    public int Id { get; }
+    public int Job { get; }
+    public int Page { get; init; }
+    public int Slot { get; init; }
+    public bool Hidden { get; init; }
+}
+
+// The base of every skill's main class. The registry makes one instance of each [Skill] class (a parameterless constructor) and sets Info from its attribute.
+public abstract class SkillDef
+{
+    public SkillAttribute Info { get; internal set; } = null!;
+}
