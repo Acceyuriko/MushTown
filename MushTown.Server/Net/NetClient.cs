@@ -18,6 +18,8 @@ public sealed class NetClient : IDisposable
     private readonly ConcurrentQueue<SummonEvent> _summonEvents = new();
     private readonly ConcurrentQueue<PoolBlastEvent> _poolBlastEvents = new();
     private readonly ConcurrentQueue<ZoneBlastEvent> _zoneBlastEvents = new();
+    private readonly ConcurrentQueue<MeteorDropEvent> _meteorDropEvents = new();
+    private readonly ConcurrentQueue<CooldownResetEvent> _cooldownResetEvents = new();
     private readonly ConcurrentQueue<MoveEvent> _moveEvents = new();
     private readonly ConcurrentQueue<MarkEvent> _markEvents = new();
     private readonly ConcurrentQueue<MobDotEvent> _dotEvents = new();
@@ -162,6 +164,7 @@ public sealed class NetClient : IDisposable
             w.Write(build.IgniteProp);
             w.Write(build.FerventPct);
             w.Write(build.PoisonMistDotPct);
+            w.Write(build.MeteorProp);
         }));
     }
 
@@ -338,6 +341,8 @@ public sealed class NetClient : IDisposable
     public bool TryTakeSummon(out SummonEvent e) => _summonEvents.TryDequeue(out e);
     public bool TryTakePoolBlast(out PoolBlastEvent e) => _poolBlastEvents.TryDequeue(out e);
     public bool TryTakeZoneBlast(out ZoneBlastEvent e) => _zoneBlastEvents.TryDequeue(out e);
+    public bool TryTakeMeteorDrop(out MeteorDropEvent e) => _meteorDropEvents.TryDequeue(out e);
+    public bool TryTakeCooldownReset(out CooldownResetEvent e) => _cooldownResetEvents.TryDequeue(out e);
 
     public bool TryTakeMove(out MoveEvent e) => _moveEvents.TryDequeue(out e);
 
@@ -437,6 +442,11 @@ public sealed class NetClient : IDisposable
             _zoneBlastEvents.Enqueue(new ZoneBlastEvent(
                 BitConverter.ToInt32(p, 1), BitConverter.ToInt32(p, 5),
                 BitConverter.ToSingle(p, 9), BitConverter.ToSingle(p, 13)));
+        else if (p[0] == Net.MeteorDrop && p.Length == 14)
+            _meteorDropEvents.Enqueue(new MeteorDropEvent(
+                BitConverter.ToInt32(p, 1), BitConverter.ToSingle(p, 5), BitConverter.ToSingle(p, 9), p[13]));
+        else if (p[0] == Net.CooldownReset && p.Length == 5)
+            _cooldownResetEvents.Enqueue(new CooldownResetEvent(BitConverter.ToInt32(p, 1)));
         else if (p[0] == Net.MobMove && p.Length == 18)
             _moveEvents.Enqueue(new MoveEvent(
                 BitConverter.ToInt32(p, 1), BitConverter.ToInt32(p, 5),

@@ -3,8 +3,8 @@ using MushTown.Shared;
 
 namespace MushTown.Tests;
 
-// Fire/Poison 4th job active Meteor Shower (212.img 2121007, ticket T-20261119195819): a fire box on the caster (lt(-400,-350) rb(400,250)), 12 segments x 15 mobs, judged at the body action's
-// attack frame (780 ms), a cooldown of 45 s. No ball; the nine meteors are art only (MeteorLayout). Shares the helpers of FirePoisonCombatTests.
+// Fire/Poison 4th job active Meteor Shower (212.img 2121007, tickets T-20261119195819 and T-20261129152021): a fire cast on the whole screen (the WZ box lt(-400,-350) rb(400,250) only places the
+// art), 12 segments x the 15 nearest mobs of the map, judged at the body action's attack frame (780 ms), a cooldown of 45 s. No ball; the nine meteors are art only (MeteorLayout). Shares the helpers of FirePoisonCombatTests.
 public partial class FirePoisonCombatTests
 {
     private const int Meteor = WzSkillData.MeteorShower;
@@ -69,15 +69,32 @@ public partial class FirePoisonCombatTests
         CollectionAssert.DoesNotContain(hit, -380);
     }
 
-    // The box is the full lt..rb round the caster, both sides (it is symmetric here): a mob 399 px behind is hit as well as one 399 ahead, 402 px out is not.
+    // Meteor Shower is a full-screen skill (the user's call, T-20261129152021): the WZ box lt(-400,-350) rb(400,250) does not pick its mobs. A mob 402 px out, one 900 px away behind
+    // and one 900 px ahead are all hit, as well as the ones inside the old box.
     [TestMethod]
-    public void MeteorShower_BoxCoversBothSides_AndStopsAtTheEdges()
+    public void MeteorShower_IsFullScreen_HitsMobsFarOutsideTheWzBox()
     {
         using var assets = new TempAssets();
         assets.AddWzSkill(MeteorData());
-        var world = World(assets, (-399, 100), (399, 100), (-402, 100), (402, 100));
+        var world = World(assets, (-900, 100), (-402, 100), (-399, 100), (399, 100), (402, 100), (900, 100));
         world.SkillStrike(7, 0, 100, true, new Random(1), Mage, Meteor, 315);
-        CollectionAssert.AreEqual(new[] { -399, 399 }, UidsHit(world, Ticks(world, 880)));
+        CollectionAssert.AreEqual(new[] { -900, -402, -399, 399, 402, 900 }, UidsHit(world, Ticks(world, 880)));
+    }
+
+    // A mob far from the caster is hit with all 12 segments, and the nearest 15 are picked when there are more: of sixteen mobs spread over the map (-950..-200 steps of 50) the one
+    // farthest from the caster at x 0 (-950) is left out, though none of them is in the old box.
+    [TestMethod]
+    public void MeteorShower_FullScreen_StillTakesTheNearest15()
+    {
+        using var assets = new TempAssets();
+        assets.AddWzSkill(MeteorData());
+        var world = World(assets, Enumerable.Range(0, 16).Select(i => (-950 + i * 50, 100)).ToArray());
+        world.SkillStrike(7, 0, 100, true, new Random(1), Mage, Meteor, 315);
+        var hits = Ticks(world, 880);
+        Assert.AreEqual(15 * 12, hits.Count);
+        var hit = UidsHit(world, hits);
+        Assert.AreEqual(15, hit.Length);
+        CollectionAssert.DoesNotContain(hit, -950);
     }
 
     // The cast pays MP 300 and starts a cooldown of 45 s; a second cast is refused while it runs and pays nothing.

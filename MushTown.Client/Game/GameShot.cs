@@ -383,6 +383,7 @@ public partial class MushTownGame
         int pct = (int)wz.Value("damage", wz.MaxLevel);
         var build = ShotBuild() with { WeaknessProp = 0 };
         if (_shotIgnite) build = build with { IgniteProp = 100 };
+        if (_shotMeteor) build = build with { MeteorProp = 100 };
         if (_shotWeak)
         {
             world.SkillStrike(_mapId, _mover.X, _mover.Y, _mover.FacingRight, new Random(1), build with { WeaknessProp = 100 }, wz.SkillId, pct);
@@ -397,6 +398,9 @@ public partial class MushTownGame
         {
             var mist = _wzSkills[WzSkillData.PoisonMist];
             TryPayWzSkill(mist); // best-effort, like the shown cast
+            TryPayWzSkill(_wzSkills[WzSkillData.FlameHaze]); // Flame Haze's cooldown starts: the blast that hits the mob in the mist resets it
+            BindLive(Microsoft.Xna.Framework.Input.Keys.D, new BindTarget(BindKind.Skill, WzSkillData.FlameHaze));
+            InstallPendingKeys(); // Flame Haze on a quick slot (key D), so its countdown shows
             // Plant it 400 px in front (把毒雾种在角色身前 400px), so the blast shows at the mist, away from the hero.
             float mistX = _mover.X + (_mover.FacingRight ? 400 : -400);
             world.SkillStrike(_mapId, mistX, _mover.Y, _mover.FacingRight, new Random(1), build, mist.SkillId, (int)mist.Value("damage", mist.MaxLevel));

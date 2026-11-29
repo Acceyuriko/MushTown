@@ -53,6 +53,8 @@ public static class Net
     public const byte Summon = 44; // server -> client: int uid, int skill, int map, float x, float y (the feet), int lifeMs, int delayMs, byte gone (a summon stands there for lifeMs after delayMs of waiting; gone 1 = take it away now)
     public const byte PoolBlast = 45; // server -> client: int zone, byte index, int map, int attacker, byte paid (a pool of a zone blew up, see PoolBlastEvent)
     public const byte ZoneBlast = 46; // server -> client: int skill, int map, float x, float y (Mist Eruption: this mist blows up at X/Y; the blast art starts now, its blank lead-in plays as the wind-up, see ZoneBlastEvent)
+    public const byte MeteorDrop = 47; // server -> client (everyone): int map, float x, float y, byte variant (Meteor Shower's passive: a meteor starts to fall on that mob's feet; its damage comes as MobHit when it lands, see MeteorDropEvent)
+    public const byte CooldownReset = 48; // server -> client (the owner only): int skill (that skill's cooldown is over now: Mist Eruption reset Flame Haze's)
     public const byte MobDot = 43; // server -> client (everyone): int uid, int skill, byte on (a skill's DoT is on that mob = 1, or has left it = 0: the client draws that skill's own head icon)
 
     // A meso drop rides DropItem with tab 4: itemId holds the high 32 bits and
@@ -261,6 +263,13 @@ public readonly record struct PoolBlastEvent(int Zone, int Index, int Map, int A
 // One mist that a Mist Eruption cast (Skill) blows up, at the middle X/Y of the mist on Map, sent at the cast. The client plays the skill's blast art there from the
 // start: its blank lead-in frames are the wind-up, the explosion shows on its attack frame. Sent to everyone on the map, the caster too.
 public readonly record struct ZoneBlastEvent(int Skill, int Map, float X, float Y);
+
+// One meteor of Meteor Shower's passive: it starts to fall on the feet X/Y of a mob on Map, in the fall of that Variant (WZ hit/0..5, Art["drop<Variant>"]). The damage comes later as a MobHit
+// of the passive, when the meteor lands. Sent to everyone on the map, the caster too.
+public readonly record struct MeteorDropEvent(int Map, float X, float Y, int Variant);
+
+// A skill's cooldown ended early, sent only to its owner (Mist Eruption's blast resets Flame Haze): the client sets that skill's cooldown to 0.
+public readonly record struct CooldownResetEvent(int Skill);
 
 // One mob step from the server: Uid now stands at X/Y facing right or left.
 // Clients drop moves for other maps and for mobs mid-flinch (hit1/die1 own

@@ -66,9 +66,12 @@ public partial class MushTownGame
         _summonFx.Add(s);
     }
 
-    // The zones, the summons, the pool blasts and the mist blasts a world has started or taken away since the last call (a pool and its totem come from one cast).
+    // The zones, the summons, the pool blasts and the mist blasts a world has started or taken away since the last call (a pool and its totem come from one cast), the meteors of
+    // Meteor Shower's passive that started to fall, and the cooldowns a cast ended early (the local world has one player, id 0: they are all ours).
     private void ApplyWorldFx(MobWorld world)
     {
+        foreach (var e in world.TakeMeteorDrops()) ApplyMeteorDrop(e);
+        foreach (var (_, skill) in world.TakeCooldownResets()) _fighter.Cooldowns[skill] = 0;
         foreach (var z in world.TakeZones()) ApplyZone(z);
         foreach (var s in world.TakeSummons()) ApplySummon(s);
         foreach (var b in world.TakePoolBlasts()) ApplyPoolBlast(b);
@@ -887,6 +890,19 @@ public partial class MushTownGame
             meteor.Delays = art.Delays;
             meteor.X = ax; meteor.Y = ay; meteor.FacingRight = facingRight;
         }
+    }
+
+    // One meteor of Meteor Shower's passive starts to fall on a mob: the fall the server picked (WZ hit/0..5, Art["drop<Variant>"]) plays on the mob's feet, the way the WZ origins say (the
+    // pictures fall from the upper right; 未核实: WZ gives no facing for it, so it is not mirrored). The damage comes as a MobHit of the passive when it lands. Only call this outside the tree step.
+    private void ApplyMeteorDrop(MeteorDropEvent e)
+    {
+        if (e.Map != _mapId) return; // another map's meteor: not shown here
+        var art = _wzSkills[WzSkillData.MeteorPassive].Art[$"drop{e.Variant}"];
+        var fx = TakeFx();
+        fx.Frames = art.Frames;
+        fx.Origins = art.Origins;
+        fx.Delays = art.Delays;
+        fx.X = e.X; fx.Y = e.Y; fx.FacingRight = false;
     }
 
     // A status blocked by Elemental Adaptation: its block art (WZ special: the barrier flash, z 0) plays once on the caster, in front.

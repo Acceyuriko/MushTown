@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text.Json;
 using MushTown.Shared;
 
@@ -92,6 +93,21 @@ public sealed class MobWorld
         public int TargetUid; // a single-target skill (Flame Haze) ball: the mob picked at the cast, so the judge hits that one and not a re-search (-1 = no mob was there; 0 = not a single-target lock)
     }
 
+    // One meteor of Meteor Shower's passive on its way down: it hits the mob Uid once, when MsLeft runs out (WZ delayShowDamage of the fall that was picked), with the numbers of the cast that
+    // rolled it (read at the roll: the landing in the tick loop must not read files).
+    private sealed class PendingMeteor
+    {
+        public int Map;
+        public int Uid;
+        public int MsLeft;
+        public Random Rng = null!;
+        public Build Build;
+        public int Pct;
+        public int Attacker;
+        public float CasterX;
+        public float CasterY;
+    }
+
     // A ground zone and the cast that made it: the zone judges the mobs in its box with these numbers (read at the cast).
     private sealed class LiveZone
     {
@@ -160,6 +176,9 @@ public sealed class MobWorld
     private readonly List<Pending> _pending = new(); // balls in the air
     private readonly List<LiveZone> _zones = new();
     private readonly List<ZoneEvent> _zoneEvents = new(); // zones started or taken away, waiting for broadcast
+    private readonly List<PendingMeteor> _meteors = new(); // the meteors of Meteor Shower's passive that are still falling
+    private readonly List<MeteorDropEvent> _meteorDropEvents = new(); // the meteors that started to fall (sent at once, so everyone sees the fall; the damage comes when it lands)
+    private readonly List<(int attacker, int skill)> _cooldownResets = new(); // the skills whose cooldown a cast ended early (Mist Eruption resets Flame Haze), told to their owner
     private readonly List<ZoneBlastEvent> _zoneBlastEvents = new(); // mists a Mist Eruption cast will blow up (sent at the cast, so the blast's blank lead-in plays as the wind-up)
     private readonly List<LiveSummon> _summons = new();
     private readonly List<SummonEvent> _summonEvents = new(); // summons started or taken away, waiting for broadcast
@@ -297,6 +316,18 @@ public sealed class MobWorld
             foreach (var h in WzHits(p.Map, p.X, p.Y, p.FacingRight, p.Rng, p.Build, p.Wz, p.Element, p.MobCount, p.Segments, p.Pct, p.Attacker, p.Dot, p.CasterX, p.CasterY, p.Picked, p.TargetUid))
                 strikes.Add((h, p.Attacker));
         }
+        for (int i = 0; i < _meteors.Count;) // the meteors of the passive land in the order they started to fall
+        {
+            var d = _meteors[i];
+            d.MsLeft -= ms;
+            if (d.MsLeft > 0)
+            {
+                i++;
+                continue;
+            }
+            _meteors.RemoveAt(i);
+            foreach (var h in MeteorLands(d)) strikes.Add((h, d.Attacker));
+        }
         var onMap = new HashSet<int>();
         foreach (var p in players) onMap.Add(p.map);
         var moves = new List<Move>();
@@ -380,7 +411,11 @@ public sealed class MobWorld
     }
 
     // The balls of one caster that are still in the air vanish with no damage (the caster left the game or changed map).
-    public void CancelBalls(int attacker) => _pending.RemoveAll(p => p.Attacker == attacker);
+    public void CancelBalls(int attacker)
+    {
+        _pending.RemoveAll(p => p.Attacker == attacker);
+        _meteors.RemoveAll(m => m.Attacker == attacker); // and so do its meteors that are still falling
+    }
 
     // The zones of one caster vanish with the caster too (it left the game or the map): every client on the map is told to take them away.
     public void CancelZones(int attacker)
@@ -457,6 +492,22 @@ public sealed class MobWorld
     {
         var list = new List<ZoneBlastEvent>(_zoneBlastEvents);
         _zoneBlastEvents.Clear();
+        return list;
+    }
+
+    // The meteors of Meteor Shower's passive that started to fall since the last call (the caller broadcasts them to the map).
+    public List<MeteorDropEvent> TakeMeteorDrops()
+    {
+        var list = new List<MeteorDropEvent>(_meteorDropEvents);
+        _meteorDropEvents.Clear();
+        return list;
+    }
+
+    // The cooldowns a cast ended early since the last call, with the player each belongs to (the caller tells only that player).
+    public List<(int attacker, int skill)> TakeCooldownResets()
+    {
+        var list = new List<(int attacker, int skill)>(_cooldownResets);
+        _cooldownResets.Clear();
         return list;
     }
 
@@ -660,6 +711,7 @@ public sealed class MobWorld
         IsDamageSkill(skill); // loads and caches (a buff id here is a caller bug, caught below)
         _pipeline.Prepare(build); // the status numbers are read now, in the cast (a ball lands later, in the tick loop)
         if (build.IgniteProp > 0) Wz(WzSkillData.Ignite); // the wall numbers too: the hit that starts it may land in the tick loop, which must not read files
+        if (build.MeteorProp > 0) Wz(WzSkillData.MeteorPassive); // the meteor's numbers too: a hit that rolls it may land in the tick loop
         if (skill == WzSkillData.FlameHaze) Wz(WzSkillData.PoisonMist); // Flame Haze's mist is made where the ball lands, in the tick loop
         if (_wzSkills.TryGetValue(skill, out var wz)) return WzStrike(map, x, y, facingRight, rng, build, wz, pct, attacker);
         var st = _skills[skill];
@@ -828,14 +880,15 @@ public sealed class MobWorld
         }
         if (wz.SkillId == WzSkillData.MistEruption) // this cast explodes the caster's Poison Mists, not a normal box
             return DetonateMist(map, wz, ox, oy, facingRight, rng, build, pct, attacker, picked!); // Mist Eruption always carries the set picked at the cast
-        var inBox = new List<(float dist2, Mob m)>();
+        bool wholeMap = wz.SkillId == WzSkillData.MeteorShower; // Meteor Shower is a full-screen skill (the user's call, 2026-11-29): every mob of the map is a candidate, not only the ones in lt..rb
+        var candidates = new List<(float dist2, Mob m)>();
         foreach (var m in _lives)
         {
             float dx = m.X - ox, dy = m.Y - oy;
-            if (m.Map == map && wz.InBodyRect(dx, dy, m.BodyH, facingRight)) inBox.Add((dx * dx + dy * dy, m));
+            if (m.Map == map && (wholeMap || wz.InBodyRect(dx, dy, m.BodyH, facingRight))) candidates.Add((dx * dx + dy * dy, m));
         }
-        inBox.Sort((a, b) => a.dist2.CompareTo(b.dist2));
-        var hits = ResolveWz(inBox.Take(mobCount).Select(t => t.m).ToList(), map, rng, build, wz, element, segments, pct, attacker, dot, casterX, casterY);
+        candidates.Sort((a, b) => a.dist2.CompareTo(b.dist2));
+        var hits = ResolveWz(candidates.Take(mobCount).Select(t => t.m).ToList(), map, rng, build, wz, element, segments, pct, attacker, dot, casterX, casterY);
         if (element == AttackElement.Fire) hits.AddRange(DetonatePool(map, wz, ox, oy, facingRight, attacker)); // here, not in ResolveWz: the box exists with no mob in it
         return hits;
     }
@@ -895,6 +948,9 @@ public sealed class MobWorld
             _zoneEvents.Add(new ZoneEvent(z.Uid, live.Cast.Wz.SkillId, z.Map, z.FullLeft, z.FullRight, z.OriginY, 0, 0, true));
             _zones.Remove(live);
         }
+        // WZ String of Mist Eruption: "If the mist explodes successfully, the cooldown of Flame Haze will reset." The wiki does not say what successful is: the leader's call (2026-11-29, 未核实) is
+        // at least one mist blown up AND at least one mob hit; a blast of empty mists resets nothing. The owner is told (Net.CooldownReset).
+        if (hits.Count > 0) _cooldownResets.Add((attacker, WzSkillData.FlameHaze));
         return hits;
     }
 
@@ -991,7 +1047,41 @@ public sealed class MobWorld
         }
         if (element == AttackElement.Fire && build.IgniteProp > 0 && targets.Count > 0 && rng.NextDouble() * 100 < build.IgniteProp)
             StartIgnite(targets[0], rng, build, attacker, casterX, casterY);
+        // Meteor Shower's passive: each mob this skill hit and left alive rolls its own chance for one meteor. Meteor Shower itself and the passive's own meteor do not roll (no chain).
+        // The hits that come here are a skill's hits (a cast, a Mist Eruption blast, the first hit of a Poison Mist); a DoT tick and Ignite's wall never do.
+        if (build.MeteorProp > 0 && wz.SkillId != WzSkillData.MeteorShower && wz.SkillId != WzSkillData.MeteorPassive)
+            foreach (var m in targets)
+                if (m.Hp > 0 && rng.NextDouble() * 100 < build.MeteorProp) StartMeteorDrop(m, rng, build, attacker, casterX, casterY);
         return hits;
+    }
+
+    // One meteor of the passive falls on a mob: the fall is picked at random (WZ randomHit) and everyone is told now, the one hit (WZ damage % at max level) lands when the fall has
+    // run its delayShowDamage (MeteorLands, from Tick). The passive's node is loaded in the cast (SkillStrike).
+    private void StartMeteorDrop(Mob m, Random rng, Build build, int attacker, float casterX, float casterY)
+    {
+        var passive = _wzSkills[WzSkillData.MeteorPassive];
+        int variant = rng.Next(WzSkillData.MeteorDrops);
+        _meteorDropEvents.Add(new MeteorDropEvent(m.Map, m.X, m.Y, variant));
+        _meteors.Add(new PendingMeteor
+        {
+            Map = m.Map,
+            Uid = m.Uid,
+            MsLeft = int.Parse(passive.Info[$"delayShowDamage{variant}"], CultureInfo.InvariantCulture),
+            Rng = rng,
+            Build = build,
+            Pct = (int)passive.Value("damage", passive.MaxLevel),
+            Attacker = attacker,
+            CasterX = casterX,
+            CasterY = casterY,
+        });
+    }
+
+    // The meteor lands: one fire hit on its mob through ResolveWz (so Ignite may start its wall), nothing when the mob is gone by now (the others already saw the fall).
+    private List<Hit> MeteorLands(PendingMeteor d)
+    {
+        var mob = _lives.Find(m => m.Uid == d.Uid && m.Map == d.Map);
+        if (mob == null) return new List<Hit>();
+        return ResolveWz(new List<Mob> { mob }, d.Map, d.Rng, d.Build, _wzSkills[WzSkillData.MeteorPassive], AttackElement.Fire, 1, d.Pct, d.Attacker, null, d.CasterX, d.CasterY);
     }
 
     // Creeping Toxin's blast, the rule the user gave (2026-11-21): the box of a fire WZ skill (lt..rb at (ox, oy), mirrored by facing, the same box that finds its mobs) that touches

@@ -639,7 +639,8 @@ public partial class MushTownGame
         {
             var wz = LoadJson<WzSkillData>(f);
             bool wall = wz.SkillId == WzSkillData.Ignite; // a passive whose art is the fire wall (tile0..tile2 and hit), not a cast effect
-            if (wz.Common.ContainsKey("damage") && !wall && (wz.CastFrames.Count == 0 || wz.HitFrames.Count == 0))
+            bool drops = wz.SkillId == WzSkillData.MeteorPassive; // a passive whose art is the six meteor falls (drop0..drop5, checked below), not a cast effect
+            if (wz.Common.ContainsKey("damage") && !wall && !drops && (wz.CastFrames.Count == 0 || wz.HitFrames.Count == 0))
                 throw new InvalidDataException($"skill {wz.SkillId} has no effect or hit art: run the exporter (export)");
             if (wall && (wz.HitFrames.Count == 0 || !wz.Art.TryGetValue("hit", out var wallHit) || wallHit.Origins.Length != wz.HitFrames.Count || wallHit.Delays.Length != wz.HitFrames.Count
                 || !Enumerable.Range(0, WzSkillData.WallTiles).All(i => wz.Art.TryGetValue($"tile{i}", out var tile) && ArtComplete(tile))))
@@ -662,7 +663,7 @@ public partial class MushTownGame
                 && Enumerable.Range(0, WzSkillData.ToxinTileKinds).All(k => WzSkillData.ToxinPhases.All(ph => Enumerable.Range(0, WzSkillData.ToxinLayers).All(l => wz.Art.TryGetValue(WzSkillData.ToxinTile(k, ph, l), out var tile) && ArtComplete(tile))))
                 && wz.Children.Any(c => c.SkillId == WzSkillData.CreepingToxinBlast)))
                 throw new InvalidDataException($"skill {wz.SkillId} is a summon but has no summoned, stand, die, blast or effect0 art, no pool tiles or no blast child: run the exporter (export)");
-            if ((wz.Common.ContainsKey("damage") && !wall || wz.Kind == SkillData.KindBuff || wz.SkillId is WzSkillData.Teleport or WzSkillData.ManaWave) && (!wz.Art.TryGetValue("effect", out var effect) || effect.Origins.Length != wz.CastFrames.Count))
+            if ((wz.Common.ContainsKey("damage") && !wall && !drops || wz.Kind == SkillData.KindBuff || wz.SkillId is WzSkillData.Teleport or WzSkillData.ManaWave) && (!wz.Art.TryGetValue("effect", out var effect) || effect.Origins.Length != wz.CastFrames.Count))
                 throw new InvalidDataException($"skill {wz.SkillId} has no effect origins: run the exporter (export)");
             if (WzSkillData.ActionScripts.Contains(wz.SkillId) && wz.Script.Count == 0)
                 throw new InvalidDataException($"skill {wz.SkillId} has no action script: run the exporter (export)");
@@ -670,6 +671,8 @@ public partial class MushTownGame
                 throw new InvalidDataException($"skill {wz.SkillId} has an action script step with an unknown action");
             if (wz.SkillId == WzSkillData.EnergyBolt && (wz.BallFrames.Count == 0 || wz.SpecialFrames.Count == 0))
                 throw new InvalidDataException($"skill {wz.SkillId} has no ball or special art: run the exporter (export)");
+            if (wz.SkillId == WzSkillData.MeteorPassive && !Enumerable.Range(0, WzSkillData.MeteorDrops).All(i => wz.Art.TryGetValue($"drop{i}", out var fall) && ArtComplete(fall) && wz.Info.ContainsKey($"delayShowDamage{i}")))
+                throw new InvalidDataException($"skill {wz.SkillId} has no meteor falls (drop0..drop{WzSkillData.MeteorDrops - 1}): run the exporter (export)");
             if (wz.SkillId == WzSkillData.MeteorShower && !(wz.Art.TryGetValue("effect0", out var meteorBack) && ArtComplete(meteorBack)
                 && Enumerable.Range(0, WzSkillData.MeteorTiles).All(i => wz.Art.TryGetValue($"tile{i}", out var meteor) && ArtComplete(meteor) && meteor.Frames.Count > WzSkillData.MeteorImpactFrame)))
                 throw new InvalidDataException($"skill {wz.SkillId} has no back layer (effect0) or meteor art (tile0..tile{WzSkillData.MeteorTiles - 1}): run the exporter (export)");

@@ -338,6 +338,7 @@ public partial class MushTownGame
         _localWorld.TakeSummons();
         _localWorld.TakePoolBlasts();
         _localWorld.TakeZoneBlasts();
+        _localWorld.TakeMeteorDrops(); // the meteors of the old map are not shown
         _localWorld.EnterMap(_mapId);
         foreach (var s in _localWorld.MobsOn(_mapId))
             ApplySpawn(s.Uid, s.Mob, s.X, s.Y, s.MaxHp, s.Hp);

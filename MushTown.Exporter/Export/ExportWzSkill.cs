@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Text.RegularExpressions;
 using MushTown.Shared;
 using WzComparerR2.WzLib;
 
@@ -51,6 +52,10 @@ namespace MushTown.Exporter;
 // Meteor Shower (212.img, page IV) is a fire damage skill with no ball: effect (the cast, 14 pictures) and effect0 (a back layer behind the hero, 21 pictures) are the cast, hit/0 the
 // spark on each mob, and tile/0..8 (nine meteors of 27-31 pictures of 60 ms each: the fall and the explosion) are kept as Art["tile0"]..Art["tile8"] (png under 2121007/tile<i>/); the client lays
 // them out (see MeteorLayout). Its action meteorNew is read as a script (WzSkillData.ActionScripts). Re-run `export` after pulling this: an old export has no 2121007 json or art and Menu.cs refuses the page IV id.
+// Meteor Shower's passive (212.img 2120013, page IV after the active) has no cast art: its hit/0..5 are the six falls of the meteor that lands on a mob it rolled. Each frame is an _outlink to a picture
+// of the active's tile frames (already saved under 2121007/tile<i>/), so the exporter keeps no pngs of its own: Art["drop0"]..Art["drop5"] list those pngs with the frames' own origins and delays, and
+// Info["delayShowDamage0".."5"] keeps the ms from the start of the fall to the damage. Its text is the active's passive line with the numbers of this node (its own String h is a copy of an active's).
+// Re-run `export` after pulling this: an old export has no 2120013 json and Menu.cs refuses the page IV id.
 // Poison Mist (211.img) is a ground zone (WzSkillData.GroundZones): besides effect (the cast) and hit it keeps effect1 (a second cast layer, played with
 // the first) and tile/0..8 (nine looping puffs of 8 pictures; the client lays them out, see GroundZoneFx) as Art["effect1"], Art["tile0"]..Art["tile8"] (png under 2111003/effect1/ and 2111003/tile<i>/).
 // A skill with a dot and a flat mob node (a loop of pictures with origins; Poison Mist has one, Poison Breath none) also keeps it as Art["mob"] (png under <id>/mob/): the icon that
@@ -70,6 +75,9 @@ namespace MushTown.Exporter;
 // json with no frames makes the client fail at start (Menu.cs), and a missing png makes it fail too.
 public static partial class Export
 {
+    // The passive line of Meteor Shower's String h (212.img 2121007), with the names of this node's numbers: what the passive's own entry says.
+    private const string MeteorPassiveText = "#c[Final Attack Skill]# Your attack skills have a #prop% chance to drop a meteorite, dealing #damage% damage.";
+
     // The skill ids to export: the ones on the job pages, plus the skills the window does not list
     // (Elemental Weakness is invisible in WZ).
     private static readonly int[] WzSkillIds = JobSkills.Pages(StatTables.FirePoisonMage).SelectMany(p => p)
@@ -95,7 +103,7 @@ public static partial class Export
             data.Name = Text(strNode.Nodes["name"]);
             var values = WzSkillValues(baseRoot, id);
             data.Desc = Lines(Fill(Text(strNode.Nodes["desc"]), values, data.MaxLevel));
-            data.Effect = Lines(Fill(Text(strNode.Nodes["h"]), values, data.MaxLevel));
+            data.Effect = Lines(Fill(id == WzSkillData.MeteorPassive ? MeteorPassiveText : Text(strNode.Nodes["h"]), values, data.MaxLevel)); // the passive's own h is a copy of an active's: it has the active's line instead
             if (id is WzSkillData.Ignite or WzSkillData.TeleportMastery) data.Desc = data.Desc.Where(l => !l.StartsWith("Can be toggled")).ToList(); // always on: no switch
             if (id == WzSkillData.Meditation) // our own lines, not the WZ text (which has the MP cost, the party and the duration: none of them is true for a passive)
             {
@@ -108,7 +116,8 @@ public static partial class Export
                 || !SavePassiveIcon(baseRoot, skill, id, Path.Combine(outDir, data.Disabled), "iconDisabled"))
                 return false;
             if (id == WzSkillData.Ignite ? !SaveWallArt(baseRoot, skill, data, outDir, saved)
-                : (data.Common.ContainsKey("damage") || id is WzSkillData.Teleport or WzSkillData.ManaWave or WzSkillData.ElementalAdaptation) && !SaveWzSkillArt(baseRoot, skill, id, data, outDir, saved)) return false;
+                : (data.Common.ContainsKey("damage") && id != WzSkillData.MeteorPassive || id is WzSkillData.Teleport or WzSkillData.ManaWave or WzSkillData.ElementalAdaptation) && !SaveWzSkillArt(baseRoot, skill, id, data, outDir, saved)) return false;
+            if (id == WzSkillData.MeteorPassive && !SaveMeteorDropArt(baseRoot, id, data, outDir)) return false;
             if (id == WzSkillData.CreepingToxin && !SaveSummonArt(baseRoot, id, data, outDir, saved)) return false;
             if (id == WzSkillData.EmpiricalKnowledge && !SaveMarkArt(baseRoot, id, data, outDir, saved)) return false;
             if (WzSkillChildren.TryGetValue(id, out int child))
@@ -282,6 +291,36 @@ public static partial class Export
             return false;
         }
         data.Art[key] = art;
+        return true;
+    }
+
+    // Meteor Shower's passive: the six falls hit/0..5 as Art["drop<i>"]. Every frame follows its _outlink into the active's tile pictures (2121007/tile<a>/<b>.png, saved before: the active is exported
+    // first), so no png is written here; the delay from the start of a fall to its damage (WZ delayShowDamage) goes to Info["delayShowDamage<i>"].
+    private static bool SaveMeteorDropArt(WzRoot baseRoot, int id, WzSkillData data, string outDir)
+    {
+        var hit = WzSkillNode(baseRoot, id).Nodes["hit"];
+        for (int i = 0; i < WzSkillData.MeteorDrops; i++)
+        {
+            if (hit?.Nodes[i.ToString(CultureInfo.InvariantCulture)] is not { } list || list.Nodes["delayShowDamage"] == null)
+            {
+                Console.WriteLine($"skill {id} has no hit/{i} or its delayShowDamage");
+                return false;
+            }
+            var art = ReadWzArt(list);
+            foreach (Wz_Node f in list.Nodes.Where(f => int.TryParse(f.Text, out _) && f.Nodes["origin"] != null).OrderBy(f => int.Parse(f.Text, CultureInfo.InvariantCulture)))
+            {
+                var link = Regex.Match(Text(f.Nodes["_outlink"]), @"/skill/2121007/tile/(\d+)/(\d+)$");
+                string path = $"skill/wz/{WzSkillData.MeteorShower}/tile{link.Groups[1].Value}/{link.Groups[2].Value}.png";
+                if (!link.Success || !File.Exists(Path.Combine(outDir, path)))
+                {
+                    Console.WriteLine($"skill {id} hit/{i} frame {f.Text}: no active tile picture ({path})");
+                    return false;
+                }
+                art.Frames.Add(path);
+            }
+            data.Art[$"drop{i}"] = art;
+            data.Info[$"delayShowDamage{i}"] = Text(list.Nodes["delayShowDamage"]);
+        }
         return true;
     }
 

@@ -123,6 +123,7 @@ public partial class MushTownGame
         while (_net.TryTakeZone(out _)) { }
         while (_net.TryTakeSummon(out _)) { }
         while (_net.TryTakePoolBlast(out _)) { }
+        while (_net.TryTakeMeteorDrop(out _)) { }
     }
 
     // The local world's one step. The shop calls it with no player: mobs keep

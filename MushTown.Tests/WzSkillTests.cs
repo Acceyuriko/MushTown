@@ -252,7 +252,7 @@ public class WzSkillTests
             new[] { WzSkillData.BurningMagic, WzSkillData.ElementAmplification, WzSkillData.MagicCritical, WzSkillData.ElementalDecrease, WzSkillData.TeleportBoost, WzSkillData.Explosion, WzSkillData.PoisonMist, WzSkillData.ElementalAdaptation, WzSkillData.TeleportMastery, WzSkillData.CreepingToxin },
             pages[2]);
         CollectionAssert.AreEqual(
-            new[] { WzSkillData.Infinity, WzSkillData.ArcaneAim, WzSkillData.BuffMastery, WzSkillData.FerventDrain, WzSkillData.MistEruption, WzSkillData.FlameSweep, WzSkillData.FlameHaze, WzSkillData.MeteorShower },
+            new[] { WzSkillData.Infinity, WzSkillData.ArcaneAim, WzSkillData.BuffMastery, WzSkillData.FerventDrain, WzSkillData.MistEruption, WzSkillData.FlameSweep, WzSkillData.FlameHaze, WzSkillData.MeteorShower, WzSkillData.MeteorPassive },
             pages[3]);
         Assert.AreEqual(0, pages[4].Length);
         Assert.IsFalse(JobSkills.Has(StatTables.FirePoisonMage, WzSkillData.ElementalWeakness)); // invisible in WZ

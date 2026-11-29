@@ -50,6 +50,14 @@ public static class WzSkillStats
         return (int)ignite.Value("prop", ignite.MaxLevel);
     }
 
+    // Meteor Shower's passive (2120013): the chance, in percent, that a mob another skill hit takes a meteor (WZ prop at max level). The meteor's damage and falls are read
+    // by the server's MobWorld from the same skill node.
+    public static int MeteorProp(IReadOnlyDictionary<int, WzSkillData> skills)
+    {
+        var passive = skills[WzSkillData.MeteorPassive];
+        return (int)passive.Value("prop", passive.MaxLevel);
+    }
+
     // MP Eater at max level: the chance (WZ prop), the share of the mob's max MP absorbed from a normal mob (WZ x) and from a boss
     // (WZ y), in percent; the amount absorbed goes to the caster.
     public static (int prop, int pct, int bossPct) MpEater(IReadOnlyDictionary<int, WzSkillData> skills)

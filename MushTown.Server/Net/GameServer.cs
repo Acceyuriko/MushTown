@@ -108,6 +108,8 @@ public sealed partial class GameServer : IDisposable
                     foreach (var s in ev.Strikes) // the balls that arrived: their damage lands now
                         BroadcastHit(s.hit, s.attacker);
                     BroadcastZones(); // a hit that landed now may have started Ignite's wall
+                    BroadcastMeteorDrops(); // and a hit may have rolled a meteor of Meteor Shower's passive
+                    BroadcastCooldownResets(); // or a Mist Eruption blast of this tick may have reset Flame Haze
                     BroadcastSummons();
                     BroadcastPoolBlasts(); // the blasts the chain and the fire hits of this tick set off
                     BroadcastFreshDrops();
@@ -343,7 +345,7 @@ public sealed partial class GameServer : IDisposable
             OnSkill(id, BitConverter.ToInt32(payload, 1), BitConverter.ToInt32(payload, 5));
             return;
         }
-        if (payload[0] == Net.Build && payload.Length == 125)
+        if (payload[0] == Net.Build && payload.Length == 129)
         {
             lock (_mobLock)
                 _builds[id] = new Build(
@@ -374,7 +376,8 @@ public sealed partial class GameServer : IDisposable
                     BitConverter.ToInt32(payload, 109),
                     BitConverter.ToInt32(payload, 113),
                     BitConverter.ToInt32(payload, 117),
-                    BitConverter.ToInt32(payload, 121));
+                    BitConverter.ToInt32(payload, 121),
+                    BitConverter.ToInt32(payload, 125));
             return;
         }
         if (payload[0] != Net.State || payload.Length != 20)
@@ -686,6 +689,8 @@ public sealed partial class GameServer : IDisposable
                 }));
             BroadcastZones(); // a ground zone is started: everyone sees it, the poison comes from the tick loop
             BroadcastZoneBlasts(); // a Mist Eruption cast picked its mists: everyone sees the explosion wind up and show on the attack frame
+            BroadcastMeteorDrops(); // a skill that hit at once may have rolled a meteor of Meteor Shower's passive
+            BroadcastCooldownResets();
             BroadcastSummons();
             BroadcastPoolBlasts(); // a summon is put down: everyone sees it
             BroadcastMarkChanges();
@@ -711,6 +716,27 @@ public sealed partial class GameServer : IDisposable
                 w.Write(e.X);
                 w.Write(e.Y);
             }));
+    }
+
+    // The meteors of Meteor Shower's passive that started to fall since the last call, to everyone (clients drop the ones of other maps). Call it under the mob lock.
+    private void BroadcastMeteorDrops()
+    {
+        foreach (var e in _mobs.TakeMeteorDrops())
+            Broadcast(Net.Encode(Net.MeteorDrop, w =>
+            {
+                w.Write(e.Map);
+                w.Write(e.X);
+                w.Write(e.Y);
+                w.Write((byte)e.Variant);
+            }));
+    }
+
+    // The cooldowns a cast ended early (Mist Eruption's blast ends Flame Haze's) since the last call: each goes only to its owner, whose client keeps the cooldowns. Call it under the mob lock.
+    private void BroadcastCooldownResets()
+    {
+        foreach (var (attacker, skill) in _mobs.TakeCooldownResets())
+            if (_clients.TryGetValue(attacker, out var client))
+                Send(client, Net.Encode(Net.CooldownReset, w => w.Write(skill)));
     }
 
     // The summons started or taken away since the last call, to everyone (clients drop the ones of other maps). Call it under the mob lock.

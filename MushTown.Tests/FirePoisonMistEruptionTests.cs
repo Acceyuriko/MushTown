@@ -106,6 +106,59 @@ public partial class FirePoisonCombatTests
         Assert.AreEqual(0, world.ZonesOn(7).Count);
     }
 
+    // WZ String of Mist Eruption: "If the mist explodes successfully, the cooldown of Flame Haze will reset." The leader's reading of "successfully" (2026-11-29, T-20261129152021, 未核实: the wiki does
+    // not say): at least one own mist blown up AND at least one mob hit. The reset is judged on the judge tick (not at the cast) and belongs to the caster only.
+    [TestMethod]
+    public void MistEruption_BlastThatHitsAMob_ResetsFlameHazeCooldown_OfItsCaster()
+    {
+        using var assets = new TempAssets();
+        assets.AddWzSkill(MistData());
+        assets.AddWzSkill(MistEruptionData());
+        var world = World(assets, (100, 100));
+        world.SkillStrike(7, 0, 100, true, new Random(1), Mage, Mist, 270, attacker: 5);
+        ZoneRun(world, 800); // the mist stands, with the mob in it
+        world.SkillStrike(7, 0, 100, true, new Random(2), Mage, Eruption, 125, attacker: 5);
+        Assert.AreEqual(0, world.TakeCooldownResets().Count); // not at the cast: the blast has not judged yet
+        Ticks(world, 520); // the attack frame and one tick: the 10 segments land
+        CollectionAssert.AreEqual(new[] { (5, WzSkillData.FlameHaze) }, world.TakeCooldownResets());
+        Assert.AreEqual(0, world.TakeCooldownResets().Count); // told once
+    }
+
+    // A blast of a mist with no mob in its box hits nobody: the mist is gone, but nothing resets.
+    [TestMethod]
+    public void MistEruption_BlastOfAnEmptyMist_ResetsNothing()
+    {
+        using var assets = new TempAssets();
+        assets.AddWzSkill(MistData());
+        assets.AddWzSkill(MistEruptionData());
+        var world = World(assets, (400, 100)); // inside the cast box (500), outside the mist box (250)
+        world.SkillStrike(7, 0, 100, true, new Random(1), Mage, Mist, 270);
+        ZoneRun(world, 800);
+        world.TakeZones();
+        world.SkillStrike(7, 0, 100, true, new Random(2), Mage, Eruption, 125);
+        var hits = Ticks(world, 520);
+        Assert.AreEqual(0, hits.Count(h => h.Skill == Eruption));
+        Assert.IsTrue(world.TakeZones().Any(z => z.Gone)); // the mist did blow up
+        Assert.AreEqual(0, world.TakeCooldownResets().Count);
+    }
+
+    // No mist of the caster's own (none at all, or another player's): nothing blows up, nothing resets.
+    [TestMethod]
+    public void MistEruption_WithNoOwnMist_ResetsNothing()
+    {
+        using var assets = new TempAssets();
+        assets.AddWzSkill(MistData());
+        assets.AddWzSkill(MistEruptionData());
+        var world = World(assets, (100, 100));
+        world.SkillStrike(7, 0, 100, true, new Random(1), Mage, Eruption, 125, attacker: 5); // no mist at all
+        Ticks(world, 520);
+        world.SkillStrike(7, 0, 100, true, new Random(2), Mage, Mist, 270, attacker: 4); // another player's mist
+        ZoneRun(world, 800);
+        world.SkillStrike(7, 0, 100, true, new Random(3), Mage, Eruption, 125, attacker: 5);
+        Ticks(world, 520);
+        Assert.AreEqual(0, world.TakeCooldownResets().Count);
+    }
+
     // The final-damage bonus by the target's DoT layers (WZ 2121003 String h: +20/45/80/125% for 2/3/4/5, capped at 5, = the DoT-layer table though the
     // text says "explosions"). Same mob and same Eruption seed, only the layer count changes: Poison Mist's own DoT is layer 1, each extra Poison Breath
     // skill id adds one. So the total damage must scale by 1.2 / 1.45 / 1.8 / 2.25 (n>=5 capped at 2.25).
@@ -194,5 +247,18 @@ public partial class FirePoisonCombatTests
         Assert.AreEqual(WaitZoneBlast(a), WaitZoneBlast(b)); // both see the mist blow up at the same middle, told at the cast
         Assert.IsTrue(WaitZone(a) is { Gone: true });
         Assert.IsTrue(WaitZone(b) is { Gone: true });
+        Assert.AreEqual(WzSkillData.FlameHaze, WaitCooldownReset(a).Skill); // the blast hit a mob: the caster's Flame Haze is ready again (T-20261129152021)
+        Assert.IsFalse(b.TryTakeCooldownReset(out _)); // only the owner is told
+    }
+
+    private static CooldownResetEvent WaitCooldownReset(NetClient client)
+    {
+        for (int i = 0; i < 500; i++)
+        {
+            if (client.TryTakeCooldownReset(out var e)) return e;
+            Thread.Sleep(10);
+        }
+        Assert.Fail("timed out waiting for the cooldown reset");
+        throw new InvalidOperationException("unreachable");
     }
 }

@@ -83,11 +83,19 @@ public sealed class WzSkillData
     // Flame Haze: a fire hit of 15 segments on ONE target that stuns and slows that target and puts a DoT on it. WZ gives it no lt/rb box and no
     // mobCount: it throws a ball at the nearest mob ahead within its range and the hit judges when the ball arrives (the leader's call, 2026-11-29).
     public const int FlameHaze = 2121011;
-    // Meteor Shower: a fire box on the caster (lt/rb 800 x 600, 12 segments x 15 mobs, cooldown 45 s) that judges at its body action's attack frame like Flame Orb. WZ gives it
-    // no ball and no special: its art is the cast effect (effect, and effect0 behind the hero), the hit spark, and nine meteors (tile/0..8, each a fall and an explosion of ~27-31
-    // frames of 60 ms) that the client lays out round the mobs it hits (the leader's design, 2026-11-29, 未核实: WZ has no layout data, see MeteorLayout). The WZ x/prop/y and
-    // effectDistance are the passive 2120013's (it drops a meteor on a hit; a later ticket) and are not read here.
+    // Meteor Shower: a fire cast on the whole screen (12 segments x 15 mobs, cooldown 45 s) that judges at its body action's attack frame like Flame Orb. It does not use the lt/rb box
+    // (WZ 800 x 600) to pick mobs: the user's call (2026-11-29, T-20261129152021) is that it hits up to mobCount mobs of the caster's map, the nearest to the caster first (the order is the
+    // leader's, 未核实: WZ does not say). WZ gives it no ball and no special: its art is the cast effect (effect, and effect0 behind the hero), the hit spark, and nine meteors (tile/0..8,
+    // each a fall and an explosion of ~27-31 frames of 60 ms) that the client lays out in the box round the caster, on the mobs there first (the leader's design, 2026-11-29, 未核实: WZ has
+    // no layout data, see MeteorLayout), whether or not a mob stands under them. The WZ x/prop/y and effectDistance of its node are the passive's (MeteorPassive) and are not read here.
     public const int MeteorShower = 2121007;
+    // Meteor Shower's passive (212.img 2120013, a Final Attack skill): when another skill hits a mob, each mob hit rolls prop % (WZ 2*x, 60 at max level) and the one that wins gets one
+    // meteor that falls on it and hits it once for damage % (WZ 100+4*x, 220 at max level; the user's call, 2026-11-29). WZ gives it six falls, hit/0..5 (the pictures of the active's tile
+    // frames with their own origins, one picked at random: randomHit = 1) and for each the time in ms from the start of the fall to the damage (delayShowDamage, 840..1020): the exporter
+    // keeps them as Art["drop0"]..Art["drop5"] (the pictures stay under 2121007/tile<i>/) and Info["delayShowDamage<i>"]. Meteor Shower's own hits, the passive's own meteor and Ignite's
+    // wall do not trigger it (the leader's call: no chain; 未核实).
+    public const int MeteorPassive = 2120013;
+    public const int MeteorDrops = 6; // the falls of the passive: Art["drop0"]..Art["drop5"]
     public const int MeteorTiles = 9; // the meteors: Art["tile0"]..Art["tile8"]
     // The frame of a meteor's picture whose bottom middle is where it lands (the big explosion; the later frames are the dust): MeteorLayout puts that point on the target.
     public const int MeteorImpactFrame = 17;

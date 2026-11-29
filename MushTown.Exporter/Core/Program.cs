@@ -96,6 +96,9 @@ using MushTown.Exporter;
 //           - Meteor Shower (2121007, skill window page IV) was added (assets/skill/wz/2121007.json, its icons and its art under
 //             assets/skill/wz/2121007/: effect, effect0 (the back layer), hit and tile0..tile8 (the nine meteors); Script is the WZ action meteorNew).
 //             An old export makes the client stop at start (no wz def for the page IV id, or no meteor art): run `export`.
+//           - Meteor Shower's passive (2120013, page IV after the active) was added (assets/skill/wz/2120013.json and its icons; Art drop0..drop5 are the six falls of its meteor,
+//             and every frame points to a png of the active's tile art, so it has no pngs of its own; Info delayShowDamage0..5 is the ms from the start of a fall to its hit).
+//             An old export makes the client stop at start (no wz def for the page IV id, or no meteor falls: Menu.cs refuses it): run `export`.
 //   sound   - once after the decoder changed (every wav is encoded again). It exports only the sounds: the effects, the bgm of
 //             each map and the login theme.
 //   panel   - exports one panel's art only.

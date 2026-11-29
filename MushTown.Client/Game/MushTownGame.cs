@@ -48,6 +48,7 @@ public partial class MushTownGame : Game
     private readonly bool _shotHurt; // --hurt: the player takes one posed hit
     private readonly bool _shotWeak; // --weak: the --skill cast lands on mobs already marked by Elemental Weakness
     private readonly bool _shotIgnite; // --ignite: the --skill cast has Ignite's chance 100% (the wall starts)
+    private readonly bool _shotMeteor; // --meteor: the --skill hits have Meteor Shower's passive chance 100% (every mob hit takes a meteor)
     private readonly int _shotStandoff; // --standoff <px>: how far from the first mob a WZ --skill caster stands (0 = the default 250)
     private readonly string? _shotTeleport; // --teleport <left|right|up|down>: cast Teleport that way from --at
     private readonly (int X, int? Y)? _shotAt; // --at <x>[,<y>]: the feet x (and height) of the --teleport pose
@@ -162,7 +163,7 @@ public partial class MushTownGame : Game
     private volatile int _layoutTries;  // failed tries of the current save (the watcher thread resets it)
 #endif
 
-    public MushTownGame(string? shotPath, int shotMap, int shotTravel, string shotAction, int shotFrame, bool shotFacingRight, bool host, string? joinHost, string? shotScreen = null, int shotTalk = 0, bool shotHit = false, int shotSkill = 0, int shotSkillTab = 1, bool shotDrop = false, int shotAiticks = 0, bool shotWear = false, int shotJob = 0, (int X, int Y)? shotHover = null, int? shotSkin = null, long shotDmg = 0, string? shotWearOnly = null, bool shotHurt = false, bool shotHurtBlink = false, bool shotHurtPre = false, int? shotDmgSkin = null, bool shotHurtMiss = false, bool shotWeak = false, bool shotIgnite = false, int shotFlyms = 0, int shotStandoff = 0, bool shotCrit = false, int shotRecastMs = 0, string? shotTeleport = null, (int X, int? Y)? shotAt = null, bool shotTeleportPre = false, int shotHoldMs = 0, string? shotManaWave = null, string? shotTeleportFrom = null, int shotMark = 0, int shotDrain = -1, int shotBlocks = 0, int shotTimers = -1, int shotMp = 0, int shotAim = 0)
+    public MushTownGame(string? shotPath, int shotMap, int shotTravel, string shotAction, int shotFrame, bool shotFacingRight, bool host, string? joinHost, string? shotScreen = null, int shotTalk = 0, bool shotHit = false, int shotSkill = 0, int shotSkillTab = 1, bool shotDrop = false, int shotAiticks = 0, bool shotWear = false, int shotJob = 0, (int X, int Y)? shotHover = null, int? shotSkin = null, long shotDmg = 0, string? shotWearOnly = null, bool shotHurt = false, bool shotHurtBlink = false, bool shotHurtPre = false, int? shotDmgSkin = null, bool shotHurtMiss = false, bool shotWeak = false, bool shotIgnite = false, int shotFlyms = 0, int shotStandoff = 0, bool shotCrit = false, int shotRecastMs = 0, string? shotTeleport = null, (int X, int? Y)? shotAt = null, bool shotTeleportPre = false, int shotHoldMs = 0, string? shotManaWave = null, string? shotTeleportFrom = null, int shotMark = 0, int shotDrain = -1, int shotBlocks = 0, int shotTimers = -1, int shotMp = 0, int shotAim = 0, bool shotMeteor = false)
     {
         _shotHover = shotHover;
         _shotPath = shotPath;
@@ -193,6 +194,7 @@ public partial class MushTownGame : Game
         _shotHurtMiss = shotHurtMiss;
         _shotWeak = shotWeak;
         _shotIgnite = shotIgnite;
+        _shotMeteor = shotMeteor;
         _shotFlyms = shotFlyms;
         _shotMark = shotMark;
         _shotDrain = shotDrain;
@@ -959,6 +961,8 @@ public partial class MushTownGame : Game
             }
             while (_net.TryTakePoolBlast(out var b)) ApplyPoolBlast(b);
             while (_net.TryTakeZoneBlast(out var zb)) ApplyZoneBlast(zb);
+            while (_net.TryTakeMeteorDrop(out var md)) ApplyMeteorDrop(md);
+            while (_net.TryTakeCooldownReset(out var cr)) _fighter.Cooldowns[cr.Skill] = 0; // my own cooldown, ended by my Mist Eruption (only ever sent to me)
             if (!_net.Connected && _remotes.Count > 0)
                 ClearPeers(); // link lost: peers vanish, the local world takes over
             if (!_net.Connected && (PartyMembers.Length > 0 || PartyAsk != null || PartyPlayers.Length > 0))

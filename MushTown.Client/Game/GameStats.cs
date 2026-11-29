@@ -199,7 +199,8 @@ public partial class MushTownGame
             (int)_stats.IntValue(StatKey.DOT_FINAL_PCT),
             mage ? WzSkillStats.IgniteProp(_wzSkills) : 0, // Ignite
             fervent, // Fervent Drain: once learned it replaces Elemental Drain's per-layer percent (see HitPipeline)
-            mistDot); // Mist Eruption: Poison Mist's DoT percent when learned
+            mistDot, // Mist Eruption: Poison Mist's DoT percent when learned
+            mage ? WzSkillStats.MeteorProp(_wzSkills) : 0); // Meteor Shower's passive: the chance that a mob another skill hit takes a meteor
     }
 
     private void ClampPoolsToMax()
