@@ -53,6 +53,7 @@ public sealed class MobWorld
     private const int PushPx = 60; // Rush knocks mobs this far along the dash
     private const int LaunchDx = 40; // a ball starts this far in front of the caster...
     private const int LaunchDy = 40; // ...at the torso (the height of the cast effect); a proposal, WZ has no start point
+    private const int SingleTargetDy = 75; // a single-target skill (Flame Haze) searches this far above and below the caster too (未核实: the leader's call, 2026-11-29)
     private const int RespawnMs = 10000; // graves re-plant after 10s
     private const int BossRespawnMs = 300000; // the boss rests 5 min between fights
     private const int DropMs = 60000; // drops fade after 60s unclaimed
@@ -88,6 +89,7 @@ public sealed class MobWorld
         public int Attacker;
         public Dot? Dot; // the DoT this cast puts on each mob it leaves alive (a copy for each mob), built at the cast
         public List<LiveZone>? Picked; // Mist Eruption: the mists picked at the cast, so the judge tick uses the same set (null for every other cast)
+        public int TargetUid; // a single-target skill (Flame Haze) ball: the mob picked at the cast, so the judge hits that one and not a re-search (-1 = no mob was there; 0 = not a single-target lock)
     }
 
     // A ground zone and the cast that made it: the zone judges the mobs in its box with these numbers (read at the cast).
@@ -292,7 +294,7 @@ public sealed class MobWorld
                 continue;
             }
             _pending.RemoveAt(i);
-            foreach (var h in WzHits(p.Map, p.X, p.Y, p.FacingRight, p.Rng, p.Build, p.Wz, p.Element, p.MobCount, p.Segments, p.Pct, p.Attacker, p.Dot, p.CasterX, p.CasterY, p.Picked))
+            foreach (var h in WzHits(p.Map, p.X, p.Y, p.FacingRight, p.Rng, p.Build, p.Wz, p.Element, p.MobCount, p.Segments, p.Pct, p.Attacker, p.Dot, p.CasterX, p.CasterY, p.Picked, p.TargetUid))
                 strikes.Add((h, p.Attacker));
         }
         var onMap = new HashSet<int>();
@@ -697,7 +699,8 @@ public sealed class MobWorld
     // and no range is read, whatever the file's rectBasedOnTarget says. A skill with no
     // ball and a body action (AttackDelayMs) judges at the action's attack frame, on the first tick after it, from Tick like a ball
     // (the box stays where the caster cast it): the cast effect has reached its main part by then. A skill with no action judges at once.
-    // A single-target skill (no lt/rb box in WZ, Flame Haze) hits the nearest mob ahead within its range, at the attack frame like a no-ball skill.
+    // A single-target skill (no lt/rb box in WZ, Flame Haze) throws a ball at the nearest mob ahead within its range at the cast and hits that one
+    // when the ball arrives; with no mob ahead the ball flies the whole range and hits nothing (the range is horizontal, +-SingleTargetDy tall).
     private List<Hit> WzStrike(int map, float x, float y, bool facingRight, Random rng, Build build, WzSkillData wz, int pct, int attacker)
     {
         // Every number the damage needs is read here, in the cast, where a bad skill file fails the caster's call. A ball
@@ -733,15 +736,8 @@ public sealed class MobWorld
         }
         int mobCount = wz.IsSingleTarget ? 1 : (int)wz.Value("mobCount", wz.MaxLevel); // a single-target skill (no lt/rb, Flame Haze) has no mobCount
         int segments = wz.Common.ContainsKey("attackCount") ? (int)wz.Value("attackCount", wz.MaxLevel) : 1; // no attackCount: one hit (Teleport Mastery)
-        bool ball = wz.BallFrames.Count > 0; // a ball skill throws its art; a single-target skill (Flame Haze) is handled by the branch below, which returns before this flag is used
+        bool ball = wz.BallFrames.Count > 0; // a ball skill throws its art (Flame Haze too, once the exporter saves its ball)
         int attackDelay = wz.AttackDelayMs; // the ball appears when the body action reaches its attack frame
-        // A single-target skill (no lt/rb box) hits the nearest mob ahead within its range, judged at the body action's attack frame like the no-ball skills.
-        if (wz.IsSingleTarget)
-        {
-            if (attackDelay <= 0) return WzHits(map, x, y, facingRight, rng, build, wz, element, 1, segments, pct, attacker, dot, x, y);
-            Wait(x, y, attackDelay + TickMs);
-            return new List<Hit>();
-        }
         // A skill with no ball judges with the full lt..rb box on the caster (Flame Orb, Poison Breath), on both sides: the
         // box is not moved onto a target and no range is read, so a mob behind the caster is hit too.
         if (!ball)
@@ -759,7 +755,9 @@ public sealed class MobWorld
         bool onTarget = wz.Info.GetValueOrDefault("rectBasedOnTarget") == "1";
         float range = wz.Reach(); // a ball reads the range: the end of the flight, or the search for a target
         Mob? first = null;
-        if (onTarget)
+        if (wz.IsSingleTarget) // Flame Haze: no box, the nearest mob ahead within the range (picked at the cast, like the ball skills' onTarget)
+            first = SingleTargetTargets(map, x, y, facingRight, wz).FirstOrDefault();
+        else if (onTarget)
             foreach (var m in _lives)
             {
                 float dx = m.X - x;
@@ -774,11 +772,11 @@ public sealed class MobWorld
         float fromX = facingRight ? Math.Min(x + LaunchDx, toX) : Math.Max(x - LaunchDx, toX); // a mob right in front: the ball does not fly back
         float fromY = y - LaunchDy;
         _launches.Add(new BallEvent(wz.SkillId, map, fromX, fromY, toX, toY, attackDelay));
-        Wait(boxX, boxY, attackDelay + Projectile.FlightMs(fromX, fromY, toX, toY) + TickMs);
+        Wait(boxX, boxY, attackDelay + Projectile.FlightMs(fromX, fromY, toX, toY) + TickMs, targetUid: first?.Uid ?? -1); // -1: a single-target ball with no mob hit nothing
         return new List<Hit>();
 
         // The box (center bx, by) judges after msLeft, in Tick, with the numbers read above.
-        void Wait(float bx, float by, int msLeft, List<LiveZone>? picked = null) => _pending.Add(new Pending
+        void Wait(float bx, float by, int msLeft, List<LiveZone>? picked = null, int targetUid = 0) => _pending.Add(new Pending
         {
             Map = map,
             X = bx,
@@ -797,6 +795,7 @@ public sealed class MobWorld
             Attacker = attacker,
             Dot = dot,
             Picked = picked,
+            TargetUid = targetUid,
         });
     }
 
@@ -810,10 +809,11 @@ public sealed class MobWorld
     // are on the mob before the first segment is rolled. Elemental Drain, MP Eater, Element Amplification and Burning Magic are in HitPipeline too.
     // The WZ fields u, x and w of Energy Bolt are not read (their meaning is not known).
     private List<Hit> WzHits(int map, float ox, float oy, bool facingRight, Random rng, Build build, WzSkillData wz,
-        AttackElement element, int mobCount, int segments, int pct, int attacker, Dot? dot, float casterX, float casterY, List<LiveZone>? picked = null)
+        AttackElement element, int mobCount, int segments, int pct, int attacker, Dot? dot, float casterX, float casterY, List<LiveZone>? picked = null, int targetUid = 0)
     {
-        if (wz.IsSingleTarget) // no box: the nearest mob ahead within the range (Flame Haze); none: the cast hits nothing
-            return ResolveWz(SingleTargetTargets(map, ox, facingRight, wz), map, rng, build, wz, element, segments, pct, attacker, dot, casterX, casterY);
+        if (wz.IsSingleTarget) // no box (Flame Haze): the mob locked at the cast (TargetUid; -1 = no mob, so the filter is empty and nothing is hit)
+            return ResolveWz(_lives.Where(m => m.Uid == targetUid && m.Map == map).ToList(),
+                map, rng, build, wz, element, segments, pct, attacker, dot, casterX, casterY);
         if (wz.SkillId == WzSkillData.MistEruption) // this cast explodes the caster's Poison Mists, not a normal box
             return DetonateMist(map, wz, ox, oy, facingRight, rng, build, pct, attacker, picked!); // Mist Eruption always carries the set picked at the cast
         var inBox = new List<(float dist2, Mob m)>();
@@ -828,18 +828,18 @@ public sealed class MobWorld
         return hits;
     }
 
-    // The one mob a single-target skill hits (Flame Haze): the nearest ahead within the skill's range (WZ range at max level) on the map, or none.
-    // WZ gives Flame Haze no lt/rb and the leader's call (2026-11-21) is range only, so the height is not read.
-    private List<Mob> SingleTargetTargets(int map, float ox, bool facingRight, WzSkillData wz)
+    // The one mob a single-target skill hits (Flame Haze): the nearest ahead within the skill's range (WZ range at max level) on the map, at most
+    // SingleTargetDy above or below the cast's feet (未核实: the leader's call on 2026-11-29), or none. WZ gives Flame Haze no lt/rb box.
+    private List<Mob> SingleTargetTargets(int map, float ox, float oy, bool facingRight, WzSkillData wz)
     {
         float range = wz.Reach();
         Mob? best = null;
         foreach (var m in _lives)
         {
             float dx = m.X - ox;
-            // -BehindX's 10px tolerance is the same rule as the ball skills' onTarget search below: a mob on the caster or just behind still counts as ahead.
+            // -BehindX's 10px tolerance is the same rule as the ball skills' onTarget search: a mob on the caster or just behind still counts as ahead.
             bool ahead = facingRight ? dx >= -BehindX : dx <= BehindX;
-            if (m.Map != map || !ahead || Math.Abs(dx) > range) continue;
+            if (m.Map != map || !ahead || Math.Abs(dx) > range || Math.Abs(m.Y - oy) > SingleTargetDy) continue;
             if (best == null || Math.Abs(dx) < Math.Abs(best.X - ox)) best = m;
         }
         return best == null ? new List<Mob>() : new List<Mob> { best };

@@ -143,6 +143,8 @@ public partial class MushTownGame : Game
     private readonly Stack<GroundZoneFx> _zonePool = new();
     private readonly List<SummonFx> _summonFx = new(); // summons on this map (Creeping Toxin's totem): the looks the server's summons have here
     private readonly Stack<SummonFx> _summonPool = new();
+    private readonly List<FlameHazeFx> _haze = new(); // Flame Haze's special: the fire bursts on each mob a ball hit here
+    private readonly Stack<FlameHazeFx> _hazePool = new();
     private readonly Dictionary<int, DmgData> _dmg = new(); // damage skins by key, loaded once each
 
     private readonly Dictionary<int, DropArt> _drops = new();
@@ -838,6 +840,7 @@ public partial class MushTownGame : Game
         PoolSweep.CollectDead(_balls, _world, _ballPool);
         PoolSweep.CollectDead(_zones, _world, _zonePool);
         PoolSweep.CollectDead(_summonFx, _world, _summonPool);
+        PoolSweep.CollectDead(_haze, _world, _hazePool);
         if (_mover.JumpSfx) PlaySfx("jump");
         if (_mover.Travel != null)
         {

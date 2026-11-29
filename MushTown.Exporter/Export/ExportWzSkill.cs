@@ -44,9 +44,10 @@ namespace MushTown.Exporter;
 // has effect2, the big explosion, saved as Art["blast"]: the client plays it at the middle of every Poison Mist the cast blows up, not on the caster (its first
 // frame is a 360 ms blank lead-in: the cast plays from frame 0 so the blank frames act as the wind-up, see GameCombat).
 // Its action mistEruption is read as a script (WzSkillData.ActionScripts); Re-run `export` after pulling this: an old export has no 2121003 json or art.
-// Flame Haze (212.img, page IV) is a single-target fire skill (no lt/rb box, no mobCount: it hits the nearest mob ahead within its range). Only its cast effect
-// (20 pictures) and its hit/0 (the spark on the one mob) are saved; WZ also has a ball, a special (four groups plus params, not a frame list) and a mob icon,
-// and none of them is drawn this ticket (the leader's call). Re-run `export` after pulling this: an old export has no 2121011 json or art and Menu.cs refuses it.
+// Flame Haze (212.img, page IV) is a single-target fire skill (no lt/rb box, no mobCount): a ball is thrown at the nearest mob ahead within its range and
+// the 15-segment hit judges when it arrives. Its cast effect (20 pictures), its hit/0 (the spark on the one mob), its ball (16 frames) and the four
+// fire-burst groups of its special (special/0..3, 16 frames of 90 ms each, kept as Art["special0"]..Art["special3"] with their png paths) are saved; its mob
+// icon is empty (1x1, origin 0,0) and not drawn. Re-run `export` after pulling this: an old export has no ball / special art and Menu.cs refuses it.
 // Poison Mist (211.img) is a ground zone (WzSkillData.GroundZones): besides effect (the cast) and hit it keeps effect1 (a second cast layer, played with
 // the first) and tile/0..8 (nine looping puffs of 8 pictures; the client lays them out, see GroundZoneFx) as Art["effect1"], Art["tile0"]..Art["tile8"] (png under 2111003/effect1/ and 2111003/tile<i>/).
 // A skill with a dot and a flat mob node (a loop of pictures with origins; Poison Mist has one, Poison Breath none) also keeps it as Art["mob"] (png under <id>/mob/): the icon that
@@ -132,7 +133,7 @@ public static partial class Export
         var node = skill.Find($@"_Canvas\{id / 10000}.img\skill\{id}");
         bool teleport = id == WzSkillData.Teleport; // effect/0: the blue one, see the header
         bool noHit = id is WzSkillData.Teleport or WzSkillData.ManaWave or WzSkillData.ElementalAdaptation; // a cast effect only
-        bool flameHaze = id == WzSkillData.FlameHaze; // effect and hit only: its ball, its special (four groups + params, not a frame list) and its mob icon are not drawn (the leader's call, 2026-11-21)
+        bool flameHaze = id == WzSkillData.FlameHaze; // its ball and its four special groups are drawn; its mob icon is empty (1x1, origin 0,0) and skipped
         var effect = teleport ? node?.Nodes["effect"]?.Nodes["0"] : node?.Nodes["effect"];
         var hit = node?.Nodes["hit"]?.Nodes["0"];
         if (effect == null || (hit == null && !noHit))
@@ -159,13 +160,33 @@ public static partial class Export
             data.Art["hit"] = ReadWzArt(meta.Nodes["hit"]!.Nodes["0"]!);
             if (!SaveSkillFrames(hit, $"skill/wz/{id}/hit", data.HitFrames, outDir, saved, id)) return false;
         }
-        foreach ((string name, List<string> into) in new[] { ("ball", data.BallFrames), ("special", data.SpecialFrames) })
+        if (flameHaze) // the flying fireball (ball) and the four fire-burst groups (special/0..3, each 16 frames of 90 ms) the client plays on the mob it hit
         {
-            if (flameHaze) continue; // Flame Haze's ball and special are not drawn (see flameHaze above)
-            if ((id == WzSkillData.ElementalAdaptation && name == "special") || node!.Nodes[name] is not { } frames) continue; // its special is the block art, saved above as block
-            if (!SaveSkillFrames(frames, $"skill/wz/{id}/{name}", into, outDir, saved, id)) return false;
-            data.Art[name] = ReadWzArt(meta.Nodes[name]!);
+            if (node!.Nodes["ball"] is not { } ballCanvas || !SaveSkillFrames(ballCanvas, $"skill/wz/{id}/ball", data.BallFrames, outDir, saved, id))
+            {
+                Console.WriteLine($"skill {id} has no ball art");
+                return false;
+            }
+            data.Art["ball"] = ReadWzArt(meta.Nodes["ball"]!);
+            for (int g = 0; g < WzSkillData.FlameHazeGroups; g++)
+            {
+                if (meta.Nodes["special"]?.Nodes[g.ToString(CultureInfo.InvariantCulture)] is not { } groupMeta)
+                {
+                    Console.WriteLine($"skill {id} has no special group {g}");
+                    return false;
+                }
+                // Each of the 16 frames may reuse an earlier picture (an _outlink to special/<g>/<n>): SaveLinkedList follows every link, so the 16 frames
+                // keep their own origins/delays and pngs even when two share a picture.
+                if (!SaveLinkedList(baseRoot, groupMeta, id, $"special{g}", data, outDir, saved)) return false;
+            }
         }
+        else
+            foreach ((string name, List<string> into) in new[] { ("ball", data.BallFrames), ("special", data.SpecialFrames) })
+            {
+                if ((id == WzSkillData.ElementalAdaptation && name == "special") || node!.Nodes[name] is not { } frames) continue; // its special is the block art, saved above as block
+                if (!SaveSkillFrames(frames, $"skill/wz/{id}/{name}", into, outDir, saved, id)) return false;
+                data.Art[name] = ReadWzArt(meta.Nodes[name]!);
+            }
         return true;
     }
 

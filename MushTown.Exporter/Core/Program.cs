@@ -90,8 +90,9 @@ using MushTown.Exporter;
 //             assets/skill/wz/2121003/: effect, hit, and effect2 saved as the blast played at each exploded mist; Script is the WZ action mistEruption).
 //             An old export makes the client stop at start (no wz def for the page IV id, or no blast layer): run `export`.
 //           - Flame Haze (2121011, skill window page IV) was added (assets/skill/wz/2121011.json, its icons and its art under
-//             assets/skill/wz/2121011/: effect and hit only; its ball, special and mob icon are not drawn). An old export makes the client stop at
-//             start (no wz def for the page IV id, or no effect/hit art): run `export`.
+//             assets/skill/wz/2121011/: effect, hit, ball (the flying fireball) and special0..special3 (the four fire-burst groups on the mob); its mob
+//             icon is empty and not drawn). The ball flies to the target and the hit judges on arrival. An old export makes the client stop at start
+//             (no wz def for the page IV id, or no ball / special art): run `export`.
 //   sound   - once after the decoder changed (every wav is encoded again). It exports only the sounds: the effects, the bgm of
 //             each map and the login theme.
 //   panel   - exports one panel's art only.

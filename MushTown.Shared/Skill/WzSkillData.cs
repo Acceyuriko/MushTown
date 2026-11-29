@@ -81,8 +81,11 @@ public sealed class WzSkillData
     public const int MistEruption = 2121003;
     public const int FlameSweep = 2121006;
     // Flame Haze: a fire hit of 15 segments on ONE target that stuns and slows that target and puts a DoT on it. WZ gives it no lt/rb box and no
-    // mobCount: it hits the nearest mob ahead within its range (the leader's call, 2026-11-21).
+    // mobCount: it throws a ball at the nearest mob ahead within its range and the hit judges when the ball arrives (the leader's call, 2026-11-29).
     public const int FlameHaze = 2121011;
+    // Flame Haze's special: four groups of fire bursts (WZ special/0..3, 16 frames of 90 ms each) that fall on the mob it hit. Which group and
+    // where on the body is random (the leader's call, 2026-11-29: 位置随机、样式随机); the timing numbers are WzSkillData's Flame Haze's own (see FlameHazeFx).
+    public const int FlameHazeGroups = 4;
     // WZ has Meditation as a buff, the user made it a passive (always on, no cast): the exporter forces its Kind, the client start checks it.
     public static readonly IReadOnlySet<int> UserPassives = new HashSet<int> { Meditation };
     public const int MagicGuard = 2000002;
@@ -143,8 +146,9 @@ public sealed class WzSkillData
     // no mobCount and no box.
     public bool IsSingleTarget => !Vectors.ContainsKey("lt");
 
-    // How far ahead a skill looks, in px: the WZ range at max level (or the box half-width when a file has no range). A ball reads it as the
-    // end of its flight, a single-target skill (no lt/rb box) as the search reach; a skill with no ball and a box judges on the caster without a reach.
+    // How far ahead a skill looks, in px: the WZ range at max level (or the box half-width when a file has no range). A ball reads it as the end of its
+    // flight; the single-target Flame Haze reads it as both the search reach and the end of the no-target flight; a skill with no ball and a box judges on
+    // the caster without a reach.
     public float Reach() => Common.TryGetValue("range", out var range) ? (float)range[MaxLevel - 1] : Math.Max(-Vectors["lt"][0], Vectors["rb"][0]);
 
     // The slow fall (child 2001012) keeps two arts, special and specialAffected, of three frame lists each (Art["special0"]..

@@ -74,6 +74,7 @@ public partial class MushTownGame
         DrawZones(); // the mist rings the caster and lies over the actors (the reference shows them through it)
         DrawMapFront();
         DrawFx();
+        DrawHaze();
         DrawNumbers();
 
         _spriteBatch.End();

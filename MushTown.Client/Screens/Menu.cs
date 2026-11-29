@@ -670,7 +670,10 @@ public partial class MushTownGame
                 throw new InvalidDataException($"skill {wz.SkillId} has an action script step with an unknown action");
             if (wz.SkillId == WzSkillData.EnergyBolt && (wz.BallFrames.Count == 0 || wz.SpecialFrames.Count == 0))
                 throw new InvalidDataException($"skill {wz.SkillId} has no ball or special art: run the exporter (export)");
-            if ((wz.BallFrames.Count > 0 || wz.SpecialFrames.Count > 0) && (wz.BallFrames.Count == 0 || wz.SpecialFrames.Count == 0)) // a ball skill has both its ball and its special (a target box with no ball, Poison Breath, has neither)
+            if (wz.SkillId == WzSkillData.FlameHaze && (wz.BallFrames.Count == 0
+                || !Enumerable.Range(0, WzSkillData.FlameHazeGroups).All(g => wz.Art.TryGetValue($"special{g}", out var burst) && ArtComplete(burst)))) // its special is four fire-burst groups, not a frame list
+                throw new InvalidDataException($"skill {wz.SkillId} has no ball or special group art: run the exporter (export)");
+            if (wz.SkillId != WzSkillData.FlameHaze && (wz.BallFrames.Count > 0 || wz.SpecialFrames.Count > 0) && (wz.BallFrames.Count == 0 || wz.SpecialFrames.Count == 0)) // a ball skill has both its ball and its special (a target box with no ball, Poison Breath, has neither)
                 throw new InvalidDataException($"skill {wz.SkillId} throws a ball but has no ball or special art: run the exporter (export)");
             _wzSkills[wz.SkillId] = wz;
         }

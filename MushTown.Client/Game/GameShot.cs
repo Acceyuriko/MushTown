@@ -466,12 +466,14 @@ public partial class MushTownGame
             foreach (var n in _numbers) TreeUpdate.UpdateObject(n.Owner, ms / 1000f);
             foreach (var z in _zones) TreeUpdate.UpdateObject(z.Owner, ms / 1000f);
             foreach (var s in _summonFx) TreeUpdate.UpdateObject(s.Owner, ms / 1000f);
+            foreach (var h in _haze) TreeUpdate.UpdateObject(h.Owner, ms / 1000f);
             SpawnImpacts();
             PoolSweep.CollectDead(_balls, _world, _ballPool);
             PoolSweep.CollectDead(_fx, _world, _fxPool);
             PoolSweep.CollectDead(_numbers, _world, _numberPool);
             PoolSweep.CollectDead(_zones, _world, _zonePool);
             PoolSweep.CollectDead(_summonFx, _world, _summonPool);
+            PoolSweep.CollectDead(_haze, _world, _hazePool);
             ShotTick(ms, showStrikes);
         }
     }

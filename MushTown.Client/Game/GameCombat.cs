@@ -45,6 +45,7 @@ public partial class MushTownGame
         PoolSweep.DropAll(_balls, _world, _ballPool);
         PoolSweep.DropAll(_zones, _world, _zonePool);
         PoolSweep.DropAll(_summonFx, _world, _summonPool);
+        PoolSweep.DropAll(_haze, _world, _hazePool);
     }
 
     // One summon event of this map: a new summon (or the rest of one that runs, listed on entry) gets its look; a gone one takes the look away.
@@ -196,10 +197,43 @@ public partial class MushTownGame
         foreach (var b in _balls)
         {
             if (!b.Flight!.Arrived) continue;
+            if (b.Skill == WzSkillData.FlameHaze) { SpawnHaze(b.Flight.ToX, b.Flight.ToY); continue; }
             var spark = TakeFx();
             UseArt(spark, _wzSkills[b.Skill], "special");
             spark.X = b.Flight.ToX; spark.Y = b.Flight.ToY; spark.FacingRight = true;
         }
+    }
+
+    // Flame Haze's special: the fire bursts on the mob the ball reached. The ball's end (ToX, ToY) is the mob body middle (WzStrike sent the ball there);
+    // the mob there gives the body box the bursts scatter in. No mob there (the no-target ball flew the range and vanished): no bursts.
+    // Known, rare visual risk (this ticket only notes it, no protocol change): with no target the ball flies to the range end and vanishes, but SpawnHaze still
+    // looks for a mob within 150 px of that landing; if a mob outside the range/+-75 happens to sit very close to the landing it gets bursts without being hit.
+    // With a target the landing is on the target (distance about 0), so it does not mis-attach.
+    private void SpawnHaze(float x, float y)
+    {
+        if (MobAt(x, y) is not { } m) return;
+        var sf = m.Data.Actions.First(a => a.Name == m.Idle).Frames[0]; // the idle (stand) frame, not the hit1 the ball caught it in
+        var haze = _hazePool.TryPop(out var p) ? p : new GameObject().Add(new FlameHazeFx());
+        haze.Start(_wzSkills[WzSkillData.FlameHaze], m.X, m.Y, _textures[sf.Image].Width / 2f, sf.OriginY);
+        _world.AddChild(haze.Owner);
+        _haze.Add(haze);
+    }
+
+    // The mob whose body middle is nearest a world point, within 150 px (Flame Haze's landing is the mob body middle: WzStrike sends the ball there), or null.
+    // A rough box: the bursts just need a body to fall on.
+    private MobArt? MobAt(float x, float y)
+    {
+        MobArt? best = null;
+        float bestD = 150f * 150f;
+        foreach (var m in _mobs.Values)
+        {
+            float my = m.Y - m.Data.Actions.First(a => a.Name == m.Idle).Frames[0].OriginY / 2f; // the idle (stand) body, not the hit1 it was caught in
+            float d = (m.X - x) * (m.X - x) + (my - y) * (my - y);
+            if (d >= bestD) continue;
+            bestD = d;
+            best = m;
+        }
+        return best;
     }
 
     // Skill effects: WZ art uses its origin, bare frames stay centered, and both flip like avatars (raw art faces
@@ -226,15 +260,45 @@ public partial class MushTownGame
         }
     }
 
-    // One frame of an effect: its WZ origin on the anchor (x, y in the world), or centered when it has none.
-    private void DrawFxFrame(string frame, int[]? origin, float x, float y, bool facingRight)
+    // One frame of an effect: its WZ origin on the anchor (x, y in the world), or centered when it has none. alpha fades a burst out.
+    private void DrawFxFrame(string frame, int[]? origin, float x, float y, bool facingRight, float alpha = 1f)
     {
         var tex = _textures[frame];
         var ox = origin == null ? tex.Width / 2f : origin[0];
         if (facingRight) ox = tex.Width - ox;
         var o = new Vector2(ox, origin == null ? tex.Height / 2f : origin[1]);
-        _spriteBatch.Draw(tex, new Vector2(x - _camera.X, y - _camera.Y), null, Color.White,
+        _spriteBatch.Draw(tex, new Vector2(x - _camera.X, y - _camera.Y), null, Color.White * alpha,
             0f, o, 1f, facingRight ? SpriteEffects.FlipHorizontally : SpriteEffects.None, 0f);
+    }
+
+    // Flame Haze's fire bursts: each burst plays its group's frames by their WZ delays, then holds its last frame while fading. Drawn with the balls and
+    // effects, over the mobs it falls on.
+    private void DrawHaze()
+    {
+        foreach (var h in _haze)
+            foreach (var b in h.Bursts)
+            {
+                var art = h.GroupArt(b.Group);
+                int playMs = 0;
+                foreach (int d in art.Delays) playMs += d;
+                int frame;
+                float alpha;
+                if (b.AgeMs < playMs) { frame = FrameAt(art, b.AgeMs); alpha = 1f; }
+                else { frame = art.Frames.Count - 1; alpha = 1f - (b.AgeMs - playMs) / FlameHazeFx.FadeMs; }
+                DrawFxFrame(art.Frames[frame], art.Origins[frame], b.X, b.Y, false, alpha);
+            }
+    }
+
+    // The frame of an art at a time (its own delays), clamped to the last frame.
+    private static int FrameAt(WzArt art, float ms)
+    {
+        float t = ms;
+        for (int i = 0; i < art.Frames.Count; i++)
+        {
+            if (t < art.Delays[i]) return i;
+            t -= art.Delays[i];
+        }
+        return art.Frames.Count - 1;
     }
 
     // The slow fall's bubble (WZ 2001012 specialAffected, three lists that play together, z -1): drawn behind the actor,

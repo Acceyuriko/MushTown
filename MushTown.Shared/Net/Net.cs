@@ -239,7 +239,7 @@ public readonly record struct MobEvent(
 // Clients drop effects for other maps, like states.
 public readonly record struct SkillFxEvent(int Attacker, int Skill, int Map, float X, float Y, bool FacingRight, bool Block = false);
 
-// One ball thrown by a cast (Energy Bolt): Skill's art flies from From to To on Map after DelayMs, the body
+// One ball thrown by a cast (Energy Bolt, Flame Haze): Skill's art flies from From to To on Map after DelayMs, the body
 // action's attack-frame delay. Every client on the map gets it, the caster too. The flight time is
 // Projectile.FlightMs of the four numbers.
 public readonly record struct BallEvent(int Skill, int Map, float FromX, float FromY, float ToX, float ToY, int DelayMs = 0);

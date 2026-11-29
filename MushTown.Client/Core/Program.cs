@@ -36,8 +36,8 @@ CultureInfo.CurrentCulture = CultureInfo.InvariantCulture;
 // Meditation (2101001) is a passive: its magic attack is always on (--screen stat200 with --job 210 shows it in the stat window).
 // Explosion (2111002) judges at its action's attack frame (390 ms): it needs --flyms 500 or more to show its numbers.
 // Flame Sweep (2121006) judges at its action's attack frame (330 ms): --flyms 500 shows its 7 segments, and from about 1500 ms the burn ticks (5 s at max level).
-// Flame Haze (2121011, a single-target fire hit) judges at its action's attack frame (540 ms): --flyms 700 shows the 15 segment numbers on the one nearest mob ahead
-// (it also stuns and slows that mob and burns it 1 s later); --screen skill --skilltab 4 shows its page IV cell.
+// Flame Haze (2121011, a single-target fire hit) throws a ball: the ball leaves at the action's attack frame (540 ms), flies to the one nearest mob ahead and
+// explodes there, so --flyms 1200 shows the 15 segment numbers on that mob (it also stuns and slows it and burns it 1 s later); --screen skill --skilltab 4 shows its page IV cell.
 // Mist Eruption (2121003) first plants its own Poison Mist 400 px in front (the shot needs a mist to explode), waits
 // for the mist to start, then casts: the blast art starts at the cast on each mist's middle, its frame 0 is a 360 ms blank lead-in (the wind-up), so the
 // explosion shows from about 360 ms and is bright a few frames later; the action's attack frame is 420 ms (+ one tick), so the 10 segment numbers are up by
@@ -73,6 +73,8 @@ CultureInfo.CurrentCulture = CultureInfo.InvariantCulture;
 // attack frame (Energy Bolt: 390 ms) shows only the cast effect; from that frame it shows the ball at the caster,
 // the flight time (Projectile.FlightMs) shows the explosion, and the numbers come one server tick (100 ms) later.
 // The big blue shape in front of the caster in these shots is the cast effect (the WZ effect node), not a second ball.
+// Flame Haze (2121011, with --flyms) shows the ball, then on the mob its special (FlameHazeFx): the first fire burst 1.2 s after the hit, then two every
+// 1.38 s up to 10 s, each a random one of the four WZ styles at a random spot on the body; --flyms 2600..4500 shows several bursts at once.
 // --recast <ms> (with --flyms) then casts the same skill again at the same mobs (another seed, never a crit, so the two
 // casts look different) and runs the world that long again: the numbers of the second cast start at the heads of the
 // mobs while those of the first are still up, drawn over them.
