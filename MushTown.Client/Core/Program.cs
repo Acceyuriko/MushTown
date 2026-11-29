@@ -38,6 +38,9 @@ CultureInfo.CurrentCulture = CultureInfo.InvariantCulture;
 // Flame Sweep (2121006) judges at its action's attack frame (330 ms): --flyms 500 shows its 7 segments, and from about 1500 ms the burn ticks (5 s at max level).
 // Flame Haze (2121011, a single-target fire hit) throws a ball: the ball leaves at the action's attack frame (540 ms), flies to the one nearest mob ahead and
 // explodes there, so --flyms 1200 shows the 15 segment numbers on that mob (it also stuns and slows it and burns it 1 s later); --screen skill --skilltab 4 shows its page IV cell.
+//   It also forms one Poison Mist (a zone of Poison Mist's own numbers) where the ball lands, or at the hero's feet when nothing was hit: --flyms 1700 shows the mist standing up.
+// Meteor Shower (2121007, a fire box on the hero, 12 segments) judges at the action's attack frame (780 ms + one tick): nine meteors (WZ tile/0..8) fall at the cast and land on the mobs in the box
+// (random places when there are fewer than nine), exploding from about 780 ms on, so --flyms 1000 shows the explosions with the segment numbers; 45 s cooldown.
 // Mist Eruption (2121003) first plants its own Poison Mist 400 px in front (the shot needs a mist to explode), waits
 // for the mist to start, then casts: the blast art starts at the cast on each mist's middle, its frame 0 is a 360 ms blank lead-in (the wind-up), so the
 // explosion shows from about 360 ms and is bright a few frames later; the action's attack frame is 420 ms (+ one tick), so the 10 segment numbers are up by

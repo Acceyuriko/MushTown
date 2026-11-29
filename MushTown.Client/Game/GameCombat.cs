@@ -849,6 +849,7 @@ public partial class MushTownGame
         fx.Origins = origins;
         fx.Delays = delays;
         fx.X = x; fx.Y = origins == null ? y - SkillFx.CastDy : y; fx.FacingRight = facingRight;
+        if (skill == WzSkillData.MeteorShower) SpawnMeteors(wz!, x, y, facingRight); // after the cast effect: the shots pose that one (_fx[0])
         // A second cast layer that plays together with the first (Elemental Adaptation's effect0; WZ z -2): drawn behind the caster's avatar,
         // so the column wraps the hero (the first layer is in front).
         if (wz != null && wz.Art.TryGetValue("effect1", out var front)) // a second layer in front (Poison Mist's effect1), plays together with the first
@@ -866,6 +867,26 @@ public partial class MushTownGame
         back.Delays = second.Delays;
         back.X = x; back.Y = y; back.FacingRight = facingRight;
         back.Behind = true; back.Actor = actor;
+    }
+
+    // Meteor Shower's nine meteors (WZ tile/0..8): they fall at the cast and land round the mobs the box holds (MeteorLayout; our own cast and a peer's echo both come here, and each client
+    // lays them out from its own mobs, so the places may differ a little between peers). The explosion of a meteor is at its frame 13..17 (780 ms on), when the server judges
+    // the segments (the body action's attack frame, 780 ms). Only call this outside the tree step (it adds nodes).
+    private void SpawnMeteors(WzSkillData wz, float x, float y, bool facingRight)
+    {
+        var mobs = _mobs.Values.Where(m => m.Hp > 0).Select(m => new MeteorLayout.Target(m.X, m.Y, m.Frames[0].OriginY));
+        var targets = MeteorLayout.Targets(wz, x, y, facingRight, mobs, WzSkillData.MeteorTiles, new Random());
+        for (int i = 0; i < targets.Count; i++)
+        {
+            var art = wz.Art[$"tile{i}"];
+            var tex = _textures[art.Frames[WzSkillData.MeteorImpactFrame]];
+            var (ax, ay) = MeteorLayout.Anchor(art.Origins[WzSkillData.MeteorImpactFrame], tex.Width, tex.Height, targets[i].X, targets[i].Y, facingRight);
+            var meteor = TakeFx();
+            meteor.Frames = art.Frames;
+            meteor.Origins = art.Origins;
+            meteor.Delays = art.Delays;
+            meteor.X = ax; meteor.Y = ay; meteor.FacingRight = facingRight;
+        }
     }
 
     // A status blocked by Elemental Adaptation: its block art (WZ special: the barrier flash, z 0) plays once on the caster, in front.

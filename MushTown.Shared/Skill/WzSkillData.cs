@@ -83,6 +83,14 @@ public sealed class WzSkillData
     // Flame Haze: a fire hit of 15 segments on ONE target that stuns and slows that target and puts a DoT on it. WZ gives it no lt/rb box and no
     // mobCount: it throws a ball at the nearest mob ahead within its range and the hit judges when the ball arrives (the leader's call, 2026-11-29).
     public const int FlameHaze = 2121011;
+    // Meteor Shower: a fire box on the caster (lt/rb 800 x 600, 12 segments x 15 mobs, cooldown 45 s) that judges at its body action's attack frame like Flame Orb. WZ gives it
+    // no ball and no special: its art is the cast effect (effect, and effect0 behind the hero), the hit spark, and nine meteors (tile/0..8, each a fall and an explosion of ~27-31
+    // frames of 60 ms) that the client lays out round the mobs it hits (the leader's design, 2026-11-29, 未核实: WZ has no layout data, see MeteorLayout). The WZ x/prop/y and
+    // effectDistance are the passive 2120013's (it drops a meteor on a hit; a later ticket) and are not read here.
+    public const int MeteorShower = 2121007;
+    public const int MeteorTiles = 9; // the meteors: Art["tile0"]..Art["tile8"]
+    // The frame of a meteor's picture whose bottom middle is where it lands (the big explosion; the later frames are the dust): MeteorLayout puts that point on the target.
+    public const int MeteorImpactFrame = 17;
     // Flame Haze's special: four groups of fire bursts (WZ special/0..3, 16 frames of 90 ms each) that fall on the mob it hit. Which group and
     // where on the body is random (the leader's call, 2026-11-29: 位置随机、样式随机); the timing numbers are WzSkillData's Flame Haze's own (see FlameHazeFx).
     public const int FlameHazeGroups = 4;
@@ -134,7 +142,7 @@ public sealed class WzSkillData
     public static readonly IReadOnlySet<int> GroundZones = new HashSet<int> { PoisonMist };
 
     // The skills whose WZ action is played as a script (steps of other actions, see ActionScript): the exporter reads their steps into Script. The other skills still play a plain swing.
-    public static readonly IReadOnlySet<int> ActionScripts = new HashSet<int> { EnergyBolt, FlameOrb, PoisonBreath, Explosion, PoisonMist, ElementalAdaptation, FlameSweep, MistEruption };
+    public static readonly IReadOnlySet<int> ActionScripts = new HashSet<int> { EnergyBolt, FlameOrb, PoisonBreath, Explosion, PoisonMist, ElementalAdaptation, FlameSweep, MistEruption, MeteorShower };
 
     public bool IsGroundZone => GroundZones.Contains(SkillId);
 

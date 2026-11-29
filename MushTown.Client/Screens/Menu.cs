@@ -670,6 +670,9 @@ public partial class MushTownGame
                 throw new InvalidDataException($"skill {wz.SkillId} has an action script step with an unknown action");
             if (wz.SkillId == WzSkillData.EnergyBolt && (wz.BallFrames.Count == 0 || wz.SpecialFrames.Count == 0))
                 throw new InvalidDataException($"skill {wz.SkillId} has no ball or special art: run the exporter (export)");
+            if (wz.SkillId == WzSkillData.MeteorShower && !(wz.Art.TryGetValue("effect0", out var meteorBack) && ArtComplete(meteorBack)
+                && Enumerable.Range(0, WzSkillData.MeteorTiles).All(i => wz.Art.TryGetValue($"tile{i}", out var meteor) && ArtComplete(meteor) && meteor.Frames.Count > WzSkillData.MeteorImpactFrame)))
+                throw new InvalidDataException($"skill {wz.SkillId} has no back layer (effect0) or meteor art (tile0..tile{WzSkillData.MeteorTiles - 1}): run the exporter (export)");
             if (wz.SkillId == WzSkillData.FlameHaze && (wz.BallFrames.Count == 0
                 || !Enumerable.Range(0, WzSkillData.FlameHazeGroups).All(g => wz.Art.TryGetValue($"special{g}", out var burst) && ArtComplete(burst)))) // its special is four fire-burst groups, not a frame list
                 throw new InvalidDataException($"skill {wz.SkillId} has no ball or special group art: run the exporter (export)");

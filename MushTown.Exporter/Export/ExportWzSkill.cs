@@ -48,6 +48,9 @@ namespace MushTown.Exporter;
 // the 15-segment hit judges when it arrives. Its cast effect (20 pictures), its hit/0 (the spark on the one mob), its ball (16 frames) and the four
 // fire-burst groups of its special (special/0..3, 16 frames of 90 ms each, kept as Art["special0"]..Art["special3"] with their png paths) are saved; its mob
 // icon is empty (1x1, origin 0,0) and not drawn. Re-run `export` after pulling this: an old export has no ball / special art and Menu.cs refuses it.
+// Meteor Shower (212.img, page IV) is a fire damage skill with no ball: effect (the cast, 14 pictures) and effect0 (a back layer behind the hero, 21 pictures) are the cast, hit/0 the
+// spark on each mob, and tile/0..8 (nine meteors of 27-31 pictures of 60 ms each: the fall and the explosion) are kept as Art["tile0"]..Art["tile8"] (png under 2121007/tile<i>/); the client lays
+// them out (see MeteorLayout). Its action meteorNew is read as a script (WzSkillData.ActionScripts). Re-run `export` after pulling this: an old export has no 2121007 json or art and Menu.cs refuses the page IV id.
 // Poison Mist (211.img) is a ground zone (WzSkillData.GroundZones): besides effect (the cast) and hit it keeps effect1 (a second cast layer, played with
 // the first) and tile/0..8 (nine looping puffs of 8 pictures; the client lays them out, see GroundZoneFx) as Art["effect1"], Art["tile0"]..Art["tile8"] (png under 2111003/effect1/ and 2111003/tile<i>/).
 // A skill with a dot and a flat mob node (a loop of pictures with origins; Poison Mist has one, Poison Breath none) also keeps it as Art["mob"] (png under <id>/mob/): the icon that
@@ -144,7 +147,7 @@ public static partial class Export
         var meta = WzSkillNode(baseRoot, id);
         data.Art["effect"] = ReadWzArt(teleport ? meta.Nodes["effect"]!.Nodes["0"]! : meta.Nodes["effect"]!);
         if (!SaveSkillFrames(effect, $"skill/wz/{id}/effect", data.CastFrames, outDir, saved, id)) return false;
-        if (id is WzSkillData.ElementalAdaptation or WzSkillData.TeleportMastery or WzSkillData.CreepingToxin && !SaveLayer(node!, meta, id, data, outDir, saved, "effect0", "effect0")) return false; // the cast's back layer
+        if (id is WzSkillData.ElementalAdaptation or WzSkillData.TeleportMastery or WzSkillData.CreepingToxin or WzSkillData.MeteorShower && !SaveLayer(node!, meta, id, data, outDir, saved, "effect0", "effect0")) return false; // the cast's back layer
         if (id == WzSkillData.ElementalAdaptation && !SaveLayer(node!, meta, id, data, outDir, saved, "special", "block")) return false; // the block art (special): kept apart from the generic ball/special art
         if (id == WzSkillData.PoisonMist) // the ground zone: effect1 (a second cast layer) and the 9 looping tile variants, each 8 frames, kept as Art["effect1"], Art["tile0".."tile8"]
         {
@@ -152,6 +155,9 @@ public static partial class Export
             for (int i = 0; i < WzSkillData.ZoneTiles; i++)
                 if (!SaveLayer(node!.Nodes["tile"]!, meta.Nodes["tile"]!, id, data, outDir, saved, i.ToString(), $"tile{i}")) return false;
         }
+        if (id == WzSkillData.MeteorShower) // the nine meteors tile/0..8: each frame follows its _outlink (a later meteor reuses the first frames of an earlier one), kept as Art["tile0".."tile8"]
+            for (int i = 0; i < WzSkillData.MeteorTiles; i++)
+                if (meta.Nodes["tile"]?.Nodes[i.ToString(CultureInfo.InvariantCulture)] is not { } tile || !SaveLinkedList(baseRoot, tile, id, $"tile{i}", data, outDir, saved)) return false;
         if (id == WzSkillData.MistEruption && !SaveLinkedList(baseRoot, meta.Nodes["effect2"]!, id, "blast", data, outDir, saved)) return false; // WZ effect2: the explosion, played at each mist it blows up: frame 0 is a 360 ms blank lead-in, kept as the wind-up (SaveLinkedList follows each frame's _outlink and keeps the blank stub)
         if (!flameHaze && data.Common.ContainsKey("dot") && meta.Nodes["mob"] is { } mobIcon && mobIcon.Nodes["0"]?.Nodes["origin"] != null // a flat mob node: the head icon of the DoT
             && !SaveLayer(node!, meta, id, data, outDir, saved, "mob", "mob")) return false;

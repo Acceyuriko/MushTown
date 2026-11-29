@@ -13,7 +13,7 @@ public class ActionScriptTests
     [TestMethod]
     public void EveryScriptStep_IsAKnownAction()
     {
-        var scripts = new[] { PoisonBreath, EnergyBolt, PoisonMist, ElementalAdaptation, FlameOrb, Explosion, FlameSweep, MistEruption };
+        var scripts = new[] { PoisonBreath, EnergyBolt, PoisonMist, ElementalAdaptation, FlameOrb, Explosion, FlameSweep, MistEruption, MeteorShower };
         foreach (var step in scripts.SelectMany(script => script))
         {
             Assert.IsTrue(Net.Actions.Contains(step.Action), step.Action);
@@ -144,6 +144,14 @@ public class ActionScriptTests
         new() { Action = "alert", Frame = 2, DelayMs = 120 },
     };
 
+    // Meteor Shower (meteorNew): swingO2 frame 1 for 60 ms, swingO3 frame 0 for 720 ms, then swingO3 frame 1 for 120 ms (the attack frame at 780 ms, 900 ms in all).
+    private static readonly List<ActionStep> MeteorShower = new()
+    {
+        new() { Action = "swingO2", Frame = 1, DelayMs = 60 },
+        new() { Action = "swingO3", Frame = 0, DelayMs = 720 },
+        new() { Action = "swingO3", Frame = 1, DelayMs = 120 },
+    };
+
     // The scripts do not move the damage: Flame Orb judges at 300 ms (90 + 210), Explosion at 390 ms (30 + 60 + 270 + 30), the same times WzSkillData.AttackDelayFrom gave
     // for their actions before the scripts; the whole cast is 720 and 870 ms.
     [TestMethod]
@@ -188,6 +196,11 @@ public class ActionScriptTests
         At(MistEruption, 539, "alert", 1);
         At(MistEruption, 540, "alert", 2);
         At(MistEruption, 5000, "alert", 2);
+        At(MeteorShower, 59, "swingO2", 1);
+        At(MeteorShower, 60, "swingO3", 0);
+        At(MeteorShower, 779, "swingO3", 0);
+        At(MeteorShower, 780, "swingO3", 1); // the attack frame
+        At(MeteorShower, 5000, "swingO3", 1);
     }
 
     // Each script follows its clock like Poison Breath's, its total is the cast lock, and the attack frame (the first positive WZ delay: the time of the steps before it) is
@@ -209,6 +222,9 @@ public class ActionScriptTests
         Assert.AreEqual(660, MistEruption.Sum(s => s.DelayMs));
         Assert.AreEqual(420, WzSkillData.AttackDelayFrom(new int?[] { -420, 120, 120 }));
         Assert.AreEqual(420, MistEruption.Take(1).Sum(s => s.DelayMs));
+        Assert.AreEqual(900, MeteorShower.Sum(s => s.DelayMs));
+        Assert.AreEqual(780, WzSkillData.AttackDelayFrom(new int?[] { -60, -720, 120 }));
+        Assert.AreEqual(780, MeteorShower.Take(2).Sum(s => s.DelayMs));
     }
 
     [TestMethod]

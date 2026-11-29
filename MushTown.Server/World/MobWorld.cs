@@ -660,6 +660,7 @@ public sealed class MobWorld
         IsDamageSkill(skill); // loads and caches (a buff id here is a caller bug, caught below)
         _pipeline.Prepare(build); // the status numbers are read now, in the cast (a ball lands later, in the tick loop)
         if (build.IgniteProp > 0) Wz(WzSkillData.Ignite); // the wall numbers too: the hit that starts it may land in the tick loop, which must not read files
+        if (skill == WzSkillData.FlameHaze) Wz(WzSkillData.PoisonMist); // Flame Haze's mist is made where the ball lands, in the tick loop
         if (_wzSkills.TryGetValue(skill, out var wz)) return WzStrike(map, x, y, facingRight, rng, build, wz, pct, attacker);
         var st = _skills[skill];
         if (st.mobCount <= 0 || st.range <= 0)
@@ -709,21 +710,7 @@ public sealed class MobWorld
         // The DoT of the cast (dot, dotInterval, dotTime at max level), read here too: Tick must not read the WZ numbers.
         // Poison Mist's DoT is the Mist Eruption passive when the caster learned it (Build.PoisonMistDotPct, WZ 2121003 x = 300 at max
         // level): the WZ table of Poison Mist itself still says 240.
-        Dot? dot = !wz.Common.ContainsKey("dot") ? null : new Dot
-        {
-            Skill = wz.SkillId,
-            Attacker = attacker,
-            Build = build,
-            Pct = wz.SkillId == WzSkillData.PoisonMist && build.PoisonMistDotPct > 0 ? build.PoisonMistDotPct : (int)wz.Value("dot", wz.MaxLevel),
-            NormalPct = NormalPctOf(wz),
-            Element = element,
-            Rng = rng,
-            Map = map,
-            CasterX = x,
-            CasterY = y,
-            IntervalMs = (int)(wz.Value("dotInterval", wz.MaxLevel) * 1000),
-            MsLeft = (int)(wz.Value("dotTime", wz.MaxLevel) * 1000 * (100 + build.DotTimePct) / 100), // Burning Magic: a longer DoT
-        };
+        Dot? dot = MakeDot(wz, element, build, rng, map, attacker, x, y);
         if (wz.IsGroundZone)
         {
             StartZone(map, x, y, facingRight, rng, build, wz, element, pct, attacker, dot, (int)(wz.Value("time", wz.MaxLevel) * 1000), wz.AttackDelayMs + TickMs, 0);
@@ -799,6 +786,25 @@ public sealed class MobWorld
         });
     }
 
+    // The DoT a cast of this skill puts on each mob it leaves alive (null: the skill has none): the WZ numbers at max level, the caster's snapshot, and the
+    // place (x, y) it was cast at. Poison Mist's DoT is the Mist Eruption passive when the caster learned it.
+    private static Dot? MakeDot(WzSkillData wz, AttackElement element, Build build, Random rng, int map, int attacker, float x, float y) =>
+        !wz.Common.ContainsKey("dot") ? null : new Dot
+        {
+            Skill = wz.SkillId,
+            Attacker = attacker,
+            Build = build,
+            Pct = wz.SkillId == WzSkillData.PoisonMist && build.PoisonMistDotPct > 0 ? build.PoisonMistDotPct : (int)wz.Value("dot", wz.MaxLevel),
+            NormalPct = NormalPctOf(wz),
+            Element = element,
+            Rng = rng,
+            Map = map,
+            CasterX = x,
+            CasterY = y,
+            IntervalMs = (int)(wz.Value("dotInterval", wz.MaxLevel) * 1000),
+            MsLeft = (int)(wz.Value("dotTime", wz.MaxLevel) * 1000 * (100 + build.DotTimePct) / 100), // Burning Magic: a longer DoT
+        };
+
     // The damage of one WZ cast whose box has its origin at (ox, oy): the mobs whose body overlaps the box lt..rb,
     // mirrored by facing (WzSkillData.InBodyRect), taken nearest first, at most mobCount. Each takes attackCount separate rolls
     // (a hit each, so the numbers equal the segments). The mob loses the TOTAL of its segments once, and that total
@@ -812,8 +818,14 @@ public sealed class MobWorld
         AttackElement element, int mobCount, int segments, int pct, int attacker, Dot? dot, float casterX, float casterY, List<LiveZone>? picked = null, int targetUid = 0)
     {
         if (wz.IsSingleTarget) // no box (Flame Haze): the mob locked at the cast (TargetUid; -1 = no mob, so the filter is empty and nothing is hit)
-            return ResolveWz(_lives.Where(m => m.Uid == targetUid && m.Map == map).ToList(),
-                map, rng, build, wz, element, segments, pct, attacker, dot, casterX, casterY);
+        {
+            var locked = _lives.Where(m => m.Uid == targetUid && m.Map == map).ToList();
+            // Flame Haze's Poison Mist forms where it hit, or at the caster's feet when nothing was hit (read before the hit: a kill takes the mob out of _lives, its feet stay).
+            var (mistX, mistY) = locked.Count > 0 ? (locked[0].X, locked[0].Y) : (casterX, casterY);
+            var hazeHits = ResolveWz(locked, map, rng, build, wz, element, segments, pct, attacker, dot, casterX, casterY);
+            if (wz.SkillId == WzSkillData.FlameHaze) StartHazeMist(map, mistX, mistY, facingRight, rng, build, attacker, casterX, casterY);
+            return hazeHits;
+        }
         if (wz.SkillId == WzSkillData.MistEruption) // this cast explodes the caster's Poison Mists, not a normal box
             return DetonateMist(map, wz, ox, oy, facingRight, rng, build, pct, attacker, picked!); // Mist Eruption always carries the set picked at the cast
         var inBox = new List<(float dist2, Mob m)>();
@@ -1075,6 +1087,21 @@ public sealed class MobWorld
 
     // The damage % a skill adds against a mob that is not a boss (WZ nbdR, "Normal Enemy Damage"); 0 for a skill that has none.
     private static int NormalPctOf(WzSkillData wz) => wz.Common.ContainsKey("nbdR") ? (int)wz.Value("nbdR", wz.MaxLevel) : 0;
+
+    // Flame Haze's Poison Mist (T-20261119195819): one zone of Poison Mist's own numbers (WZ of 2111003 at its max level: 270% hit once when it starts, a DoT of its own, its own
+    // time and its box lt/rb round (x, y)), owned by the caster, so it is a PoisonMist zone like a cast one and Mist Eruption can pick and blow it up. None of Flame Haze's dot, damage or special
+    // numbers are used. It starts after one tick (the ball has landed; no body action). The DoT (Mist Eruption's +%, Burning Magic's time) is the caster's. The cast numbers of the zone
+    // (Drain counts the mobs round the caster) are the caster's place, not the mist's. The wall of Ignite does not make it: only this hit (fire) does, once per cast.
+    private void StartHazeMist(int map, float x, float y, bool facingRight, Random rng, Build build, int attacker, float casterX, float casterY)
+    {
+        var mist = _wzSkills[WzSkillData.PoisonMist]; // loaded in the cast (SkillStrike)
+        var element = mist.Element();
+        StartZone(map, x, y, facingRight, rng, build, mist, element, (int)mist.Value("damage", mist.MaxLevel), attacker,
+            MakeDot(mist, element, build, rng, map, attacker, casterX, casterY), (int)(mist.Value("time", mist.MaxLevel) * 1000), TickMs, 0);
+        var cast = _zones[^1].Cast; // the zone just added
+        cast.CasterX = casterX;
+        cast.CasterY = casterY;
+    }
 
     // Ignite: a fire hit started a wall of fire at its first target (one roll for the whole cast, WZ: "when casting Fire magic"). The wall is a ground zone
     // (WZ lt..rb round the target feet, `x` seconds at max level) that puts a DoT of Ignite on every mob in its box: damage % (WZ damage), attackCount hits
