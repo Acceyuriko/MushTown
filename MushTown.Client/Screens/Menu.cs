@@ -916,7 +916,7 @@ public partial class MushTownGame
         _rollLog ??= new RollLog(NetLogPath());
         if (host)
         {
-            _server = new GameServer(GameLog, _assetsDir);
+            _server = new GameServer(GameLog, _assetsDir, onFatal: ex => { CrashFile.Write(ex); Environment.Exit(1); }); // a tick that throws ends the whole host: a crash file, then out
             try
             {
                 _server.Start();

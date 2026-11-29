@@ -1,6 +1,7 @@
 using System.Collections.Concurrent;
 using System.Net;
 using System.Net.Sockets;
+using System.Runtime.ExceptionServices;
 using System.Text.Json;
 using MushTown.Shared;
 
@@ -24,6 +25,7 @@ public sealed partial class GameServer : IDisposable
 
     private readonly Action<string> _log;
     private readonly int _port;
+    private readonly Action<Exception> _onFatal;
     private readonly MobWorld _mobs;
     private readonly object _mobLock = new(); // guards _pos/_builds/_names/_questLogs and the MobWorld (read loops run per client)
     private readonly Dictionary<int, (int map, float x, float y, bool facing)> _pos = new();
@@ -40,9 +42,12 @@ public sealed partial class GameServer : IDisposable
     private int _nextId;
     private readonly ConcurrentDictionary<int, Client> _clients = new();
 
-    public GameServer(Action<string> log, string assetsDir, int port = Net.Port)
+    // onFatal: what to do when a tick throws (the loop has ended by then: the server stops ticking). The host passes "write a crash log, then exit". The default throws the exception again, so
+    // the tick task fails with it and nothing is swallowed.
+    public GameServer(Action<string> log, string assetsDir, int port = Net.Port, Action<Exception>? onFatal = null)
     {
         _log = log;
+        _onFatal = onFatal ?? (ex => ExceptionDispatchInfo.Capture(ex).Throw());
         _port = port;
         _mobs = new MobWorld(assetsDir);
         LoadQuestDefs(assetsDir);
@@ -144,6 +149,10 @@ public sealed partial class GameServer : IDisposable
         }
         catch (OperationCanceledException)
         {
+        }
+        catch (Exception ex) // any other exception ends the loop; the host decides what that means (nobody awaits this task)
+        {
+            _onFatal(ex);
         }
     }
 

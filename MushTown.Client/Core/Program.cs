@@ -321,24 +321,13 @@ try
 }
 catch (Exception ex) when (ex is InvalidDataException or IOException)
 {
-    WriteCrashFile(ex);
+    CrashFile.Write(ex);
     Console.WriteLine($"error: {ex.Message}");
     Environment.ExitCode = 1;
 }
 catch (Exception ex) // anything else: leave a crash file, then fail loud
 {
-    WriteCrashFile(ex);
+    CrashFile.Write(ex);
     Console.WriteLine($"error: unexpected crash, see logs/crash-{Environment.ProcessId}.log");
     Environment.ExitCode = 1;
-}
-
-// WinExe has no console on double-click, so every failure also lands in a file.
-void WriteCrashFile(Exception ex)
-{
-    try
-    {
-        Directory.CreateDirectory("logs");
-        File.WriteAllText(Path.Combine("logs", $"crash-{Environment.ProcessId}.log"), ex.ToString());
-    }
-    catch (Exception cex) when (cex is IOException or UnauthorizedAccessException) { } // last resort: console still gets the message
 }
