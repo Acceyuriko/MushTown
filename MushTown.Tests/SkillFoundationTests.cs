@@ -266,13 +266,28 @@ public class SkillFoundationTests
         StringAssert.Contains(ex.Message, "9990001");
     }
 
-    // The checks the registry does not do itself, the start of the consistency tests that later tickets grow: the visible skills of one page have different slots.
-    // The server, client and export attributes of later tickets add their own check here: each must have a [Skill] with the same id.
+    // The WZ skill ids the game knows: the WzSkillData constants. What the check on them proves is only that an id is one of these constants. It does not prove that the exported
+    // assets/skill/wz/<id>.json exists (assets/ is not in git, the tests cannot read it); a missing json is still caught by the start check in Menu.cs.
+    private static readonly HashSet<int> WzIds = typeof(WzSkillData).GetFields(System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.Static)
+        .Where(f => f.IsLiteral && f.FieldType == typeof(int)).Select(f => (int)f.GetRawConstantValue()!).ToHashSet();
+
+    // The checks the registry does not do itself, the start of the consistency tests that later tickets grow: the visible skills of one page have the slots 0, 1, 2, ... with no hole and no
+    // repeat, a page is 0..4, and every id is one of the WzSkillData constants (see WzIds for what that proves). (An id twice fails when the registry is built.) The server, client and export attributes of later tickets add their own check here: each must have a [Skill] with the same id.
     private static List<string> Problems(SkillRegistry reg)
     {
         var problems = new List<string>();
         foreach (var g in reg.All.Where(d => !d.Info.Hidden).GroupBy(d => (d.Info.Job, d.Info.Page, d.Info.Slot)).Where(g => g.Count() > 1))
             problems.Add($"job {g.Key.Job} page {g.Key.Page} slot {g.Key.Slot} is used by {string.Join(", ", g.Select(d => d.GetType().Name))}");
+        foreach (var g in reg.All.Where(d => !d.Info.Hidden).GroupBy(d => (d.Info.Job, d.Info.Page)))
+        {
+            var slots = g.Select(d => d.Info.Slot).OrderBy(x => x).ToList();
+            if (!slots.SequenceEqual(Enumerable.Range(0, slots.Count)))
+                problems.Add($"job {g.Key.Job} page {g.Key.Page}: the slots {string.Join(",", slots)} are not 0 to {slots.Count - 1}");
+        }
+        foreach (var d in reg.All.Where(d => !d.Info.Hidden && d.Info.Page is < 0 or > 4))
+            problems.Add($"{d.GetType().Name} is on page {d.Info.Page}");
+        foreach (var d in reg.All.Where(d => !WzIds.Contains(d.Info.Id)))
+            problems.Add($"{d.GetType().Name} has id {d.Info.Id}, which is no WzSkillData constant");
         return problems;
     }
 
@@ -282,12 +297,32 @@ public class SkillFoundationTests
         CollectionAssert.AreEqual(Array.Empty<string>(), Problems(SkillRegistry.Default));
     }
 
+    // Elemental Weakness and Empirical Knowledge are in the table but on no page (the job does not list or own them).
     [TestMethod]
-    public void SkillConsistency_FindsTwoSkillsInOneSlot()
+    public void SkillConsistency_TheGameRegistry_HiddenSkillsAreInTheTableButOnNoPage()
+    {
+        var reg = SkillRegistry.Default;
+        foreach (int id in new[] { WzSkillData.ElementalWeakness, WzSkillData.EmpiricalKnowledge })
+        {
+            Assert.IsTrue(reg.Find(id)!.Info.Hidden);
+            Assert.IsFalse(JobSkills.Has(StatTables.FirePoisonMage, id));
+        }
+    }
+
+    // A page whose slots start at 1 (a hole at 0) is found; the real registry has none (the test above).
+    [TestMethod]
+    public void SkillConsistency_FindsAHoleInTheSlots()
+    {
+        var problems = Problems(SkillRegistry.From(new[] { typeof(FakeSlot1), typeof(FakeSlot2) }));
+        Assert.AreEqual(1, problems.Count(p => p.Contains("the slots 1,2 are not 0 to 1")));
+    }
+
+    [TestMethod]
+    public void SkillConsistency_FindsTwoSkillsInOneSlot_AndAnIdThatIsNoWzSkill()
     {
         var reg = SkillRegistry.From(new[] { typeof(FakeSlot1), typeof(FakeSameSlotAsSlot1), typeof(FakeSlot2) });
         var problems = Problems(reg);
-        Assert.AreEqual(1, problems.Count);
-        StringAssert.Contains(problems[0], "slot 1");
+        Assert.AreEqual(1, problems.Count(p => p.Contains("slot 1")));
+        Assert.AreEqual(3, problems.Count(p => p.Contains("no WzSkillData constant"))); // the fake ids 9990001.. are none
     }
 }

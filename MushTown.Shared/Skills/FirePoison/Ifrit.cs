@@ -1,0 +1,20 @@
+using MushTown.Shared;
+
+namespace MushTown.Skills;
+
+// Ifrit (212.img 2121005).
+// Export:
+//   Ifrit (2121005, page IV after Meteor Shower) was added (assets/skill/wz/2121005.json, its icons and its art under assets/skill/wz/2121005/: effect, effect0, hit and
+//   the summon lists summoned, stand, move, attack1, die; Vectors lt/rb are WZ summon/attack1/info/range, Info attackAfter and createDelay are the WZ times in ms). Its WZ attack2 and
+//   special are not exported (they belong to Elemental Fury). An old export makes the client stop at start (no wz def for the page IV id, or no summon art): run `export`.
+//   Ifrit (212.img, a summon that follows its caster and attacks) keeps effect, effect0 (a back layer) and hit like the other damage skills, and its summon lists summoned, stand, move, attack1 and
+//   die (SaveIfritArt; attack2 and special are for Elemental Fury and are left out). Its summon and hit frames have no delay in WZ: they get 100 ms (SaveIfritArt, SaveWzSkillArt; the other skills fail without one). Its lt/rb box is WZ summon/attack1/info/range
+//   (Vectors), and attackAfter (the ms from the start of attack1 to its hit) and createDelay (the ms before it comes up) are kept in Info. Its WZ action alert2 has no attack frame (AttackDelayMs stays 0).
+// Shot:
+//   Ifrit (2121005, a summon, 600 s) comes up 420 ms after the cast 60 px behind the hero and plays summoned (0.8 s) first; the mobs near it (box 300 px in front, it turns to the side that has a mob) take 3 hits each from
+//   the first attack, which starts when it is free (about 1.3 s) and lands 1.08 s later: --flyms 2600 shows the first numbers and the attack1 art, 4000 the DoT (a number every second; Ifrit has no head icon). --recast <ms> with it steps the hero 400 px
+//   forward and runs ms more: Ifrit flies after it (a recast of the same cast keeps one Ifrit: see the unit tests). --flyms 600000 runs to the end of its time: the die art plays in the last 0.8 s (slow: 37 000 steps).
+//   Ifrit shows in the buff bar like a buff (its icon with the time left: minutes from 60 s on, seconds under it; --flyms 540000 runs 9 minutes, about 59 s left). --hop <map> (with --flyms) then changes map in the local world,
+//   and --recast <ms> runs ms more there: Ifrit comes along (same summon, the time goes on, no summoned art) and stands behind the hero. WZ info/showFromTheOrigin = 1 draws its cast effect where it comes up (60 px behind the hero), not at his feet.
+[Skill(WzSkillData.Ifrit, StatTables.FirePoisonMage, Page = 3, Slot = 8)]
+public sealed class Ifrit : SkillDef { }

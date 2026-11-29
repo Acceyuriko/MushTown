@@ -8,72 +8,19 @@ namespace MushTown.Exporter;
 // The Fire/Poison skills, read straight from the WZ skill nodes (Shared WzSkillData): every common
 // formula worked out for every level (SkillFormula), the lt/rb rectangles, info and action, and the
 // tooltip text of String.wz with the max-level numbers filled in. Writes assets/skill/wz/<id>.json
-// plus the icon and the disabled icon. The ids come from the job pages (JobSkills): the 1st job (200.img) and the 2nd job
-// actives and passives (210.img: MP Eater, Spell Mastery, High Wisdom, Elemental Drain, Agile Magic, Meditation, Flame Orb, Poison Breath); the formula reader is general, the
-// other skills are added with their own tickets.
+// plus the icon and the disabled icon. The ids come from the job pages (JobSkills, which reads the skill registry: one file per skill in MushTown.Shared/Skills/FirePoison/);
+// the formula reader is general.
 // A skill with a damage line also gets its cast effect (effect/) and hit spark (hit/) frames, and CastFrames and
 // HitFrames in the json; the effect, hit, ball and special art also keep their WZ origin and delay in Art. A skill
 // with a ball node (Energy Bolt) also gets the flying bolt (ball/) and BallFrames, and one with a special node the art
 // for every mob it hits (special/) and SpecialFrames. A skill with an action also gets AttackDelayMs: the body
 // action's attack frame from Character.wz/00002000.img/<action> (the Journey rule, see WzSkillData.AttackDelayFrom).
-// Teleport (no damage line) also gets its cast effect: WZ keeps four colors of it in effect/0..3 (0 blue, 1 orange,
-// 2 violet, 3 yellow; which job wears which is unknown), the Fire/Poison one uses 0. It has no hit node and no
-// action node in this WZ, so it has no HitFrames and an empty Actions.
-// Mana Wave (no damage line, no hit node, an effect of 8 pictures) also gets its cast effect (effect/): the WZ effect list
-// starts with a blank 1x1 frame of 120 ms (no origin, no picture in the canvas); it is left out, so the effect starts at once
-// (CastFrames, Art.Origins and Art.Delays keep the same count). Its child 2001012 (the slow fall) gets the art of its special and specialAffected (SaveWzFloatArt).
-// The 2nd job actives (210.img): Flame Orb is a damage skill with no ball and no special: its effect (14 pictures, origins
-// walking from 172 to 583 along x) is the orb and its blast, and hit/0 is the spark on each mob. Meditation is a buff in WZ (info type 10),
-// but the user made it a passive: it is exported as a passive (no effect and no affected art), and its Effect line is "Magic ATT: +<indieMad>".
-// Poison Breath (210.img) is a damage skill with no ball and no special: its effect is the breath at the caster, hit/0 the poison on each mob; its
-// Common also keeps dot, dotInterval and dotTime (the damage-over-time numbers), and there is no ball, so its box is centred on the target mob.
-// The 3rd job passives (211.img: Burning Magic, Element Amplification, Magic Critical, Elemental Decrease, Teleport Boost) have no art but their
-// icons: the generic path above (formulas, text, icon and disabled icon) is all they need.
-// The 3rd job actives (211.img): Explosion is a damage skill with no ball and no special (the effect is the blast at the caster, hit/0 the spark on each
-// mob). Elemental Adaptation is a buff (info type 10, mpCon, no damage): it has two cast layers, effect and effect0 (both are saved; effect0 goes to
-// Art["effect0"] with its png paths), no affected loop and no hit (its text is the WZ text: it says the same as the design). The layer count of the buff bar is drawn by the client (the WZ number icons are not exported).
-// Its special (the barrier flash, played once per blocked status) goes to Art["block"] the same way (png under 2111011/block/); its special0
-// (a faint back column with a floor ring, z -2) is not used. Re-run `export` after pulling this: an old export has no block art.
-// The 4th job passives (212.img: Infinity, Arcane Aim, Buff Mastery, Fervent Drain) have no art but their icons: the generic path above
-// (formulas, text, icon and disabled icon) is all they need. Their numbers are read by WzSkillStats (the always-on final damage, DEF ignored,
-// magic attack, buff time and knockback resistance) and by the Client (Infinity's clock, Arcane Aim's stacks, Fervent Drain's per-DoT final damage).
-// Re-run `export` after pulling this: an old export has no page IV json and Menu.cs refuses the page IV ids.
-// Flame Sweep (212.img, page IV) is a fire damage skill with no ball: effect at the caster, hit/0 the spark on each mob, and mob (8 loops) the burn icon over a
-// mob that has its DoT. Its action paralyze is read as a script (WzSkillData.ActionScripts). Re-run `export` after pulling this: an old export has no 2121006
-// json or art and Menu.cs refuses the page IV id or the missing art.
-// Mist Eruption (212.img, page IV) is a poison damage skill with no ball: effect (the cast sigil) and hit/0 (the spark on each mob) are the generic art; WZ also
-// has effect2, the big explosion, saved as Art["blast"]: the client plays it at the middle of every Poison Mist the cast blows up, not on the caster (its first
-// frame is a 360 ms blank lead-in: the cast plays from frame 0 so the blank frames act as the wind-up, see GameCombat).
-// Its action mistEruption is read as a script (WzSkillData.ActionScripts); Re-run `export` after pulling this: an old export has no 2121003 json or art.
-// Flame Haze (212.img, page IV) is a single-target fire skill (no lt/rb box, no mobCount): a ball is thrown at the nearest mob ahead within its range and
-// the 15-segment hit judges when it arrives. Its cast effect (20 pictures), its hit/0 (the spark on the one mob), its ball (16 frames) and the four
-// fire-burst groups of its special (special/0..3, 16 frames of 90 ms each, kept as Art["special0"]..Art["special3"] with their png paths) are saved; its mob
-// icon is empty (1x1, origin 0,0) and not drawn. Re-run `export` after pulling this: an old export has no ball / special art and Menu.cs refuses it.
-// Meteor Shower (212.img, page IV) is a fire damage skill with no ball: effect (the cast, 14 pictures) and effect0 (a back layer behind the hero, 21 pictures) are the cast, hit/0 the
-// spark on each mob, and tile/0..8 (nine meteors of 27-31 pictures of 60 ms each: the fall and the explosion) are kept as Art["tile0"]..Art["tile8"] (png under 2121007/tile<i>/); the client lays
-// them out (see MeteorLayout). Its action meteorNew is read as a script (WzSkillData.ActionScripts). Re-run `export` after pulling this: an old export has no 2121007 json or art and Menu.cs refuses the page IV id.
-// Meteor Shower's passive (212.img 2120013, page IV after the active) has no cast art: its hit/0..5 are the six falls of the meteor that lands on a mob it rolled. Each frame is an _outlink to a picture
-// of the active's tile frames (already saved under 2121007/tile<i>/), so the exporter keeps no pngs of its own: Art["drop0"]..Art["drop5"] list those pngs with the frames' own origins and delays, and
-// Info["delayShowDamage0".."5"] keeps the ms from the start of the fall to the damage. Its text is the active's passive line with the numbers of this node (its own String h is a copy of an active's).
-// Re-run `export` after pulling this: an old export has no 2120013 json and Menu.cs refuses the page IV id.
-// Poison Mist (211.img) is a ground zone (WzSkillData.GroundZones): besides effect (the cast) and hit it keeps effect1 (a second cast layer, played with
-// the first) and tile/0..8 (nine looping puffs of 8 pictures; the client lays them out, see GroundZoneFx) as Art["effect1"], Art["tile0"]..Art["tile8"] (png under 2111003/effect1/ and 2111003/tile<i>/).
+// What each skill's export keeps (its cast, hit, ball, special, mob, tile and summon art, its scripts and children) is written in that skill's file header,
+// MushTown.Shared/Skills/FirePoison/<Skill>.cs.
 // A skill with a dot and a flat mob node (a loop of pictures with origins; Poison Mist has one, Poison Breath none) also keeps it as Art["mob"] (png under <id>/mob/): the icon that
 // shows over a mob that has the skill's DoT. (Empirical Knowledge's mob node is three loops and goes through SaveMarkArt; Elemental Weakness and Paralyze have mob
-// nodes too but are not DoTs; Flame Haze's mob icon is not drawn this ticket, see above.) The node also has pos = 2 and repeat = 1: neither is used (pos 未核实).
+// nodes too but are not DoTs; Flame Haze's mob icon is not drawn this ticket, see FlameHaze.cs.) The node also has pos = 2 and repeat = 1: neither is used (pos 未核实).
 // Re-run `export` after pulling this: an old export has none of them and the client refuses to start (Menu.cs).
-// Teleport Mastery (211.img, a passive that strikes at the Teleport landing) keeps effect, effect0 (a back layer, played like Elemental Adaptation's), hit and its mob node
-// (Art["mob"]: it has a dot; the loop that shows over a mob that is stunned or has its DoT); it has no action of its own to pose (its WZ action alert2 has no attack frame, so AttackDelayMs stays 0).
-// Ignite (210.img, a passive) has no art of its own: its fire wall is the node 2100010 (WZ has no link between them, WzSkillData.IgniteWall), whose tile/0..2 (16 looping pictures each)
-// go to Art["tile0"]..Art["tile2"] and hit/0 (the spark on each mob the wall hits) to HitFrames and Art["hit"], all under 2101010/ (see GroundZoneFx.StartWall).
-// The text of both ends with "Can be toggled On/Off": they are always on here (the user's rule for always-on Buffs), so that line is left out.
-// Creeping Toxin (211.img, a summon: a totem and a pool) keeps effect, effect0 (a back layer) and hit like the other damage skills, and its summon nodes summoned, stand and die and its
-// pool tiles tile/0..3/<start|loop|end|end2>/<0|1> (SaveSummonArt; the client lays the pool out, see GroundZoneFx). It is also the first skill of WzSkillData.Summons.
-// Its blast, the child node 2111014 (WzSkillData.CreepingToxinBlast), is kept as a child skill (the numbers and the box) and its effect as Art["blast"] of Creeping Toxin.
-// Ifrit (212.img, a summon that follows its caster and attacks) keeps effect, effect0 (a back layer) and hit like the other damage skills, and its summon lists summoned, stand, move, attack1 and
-// die (SaveIfritArt; attack2 and special are for Elemental Fury and are left out). Its summon and hit frames have no delay in WZ: they get 100 ms (SaveIfritArt, SaveWzSkillArt; the other skills fail without one). Its lt/rb box is WZ summon/attack1/info/range
-// (Vectors), and attackAfter (the ms from the start of attack1 to its hit) and createDelay (the ms before it comes up) are kept in Info. Its WZ action alert2 has no attack frame (AttackDelayMs stays 0).
-// Flame Orb and Explosion also keep their action as steps (Script, see WzSkillData.ActionScripts), like the other skills of that set.
 // After pulling a change to this export run `export` again (dotnet run --project MushTown.Exporter -- export): an old
 // json with no frames makes the client fail at start (Menu.cs), and a missing png makes it fail too.
 public static partial class Export

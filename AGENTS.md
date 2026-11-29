@@ -5,6 +5,7 @@
 
 ## 架构设计
 - 仿照 Unity 的 **Object-Component** 实现，编写和审查时需注意，代码**必须符合 Unity 架构要求**，不得有散乱的全局代码。
+- 每个技能一个主文件，放 `MushTown.Shared/Skills/<职业>/`，用 `[Skill(id, 职业, Page=, Slot=)]` 登记（自动发现，没有总表）；技能页由注册表给出（`JobSkills.Pages`），不要再在别处写技能列表（战士线老技能还在 `JobSkills` 的数组里，没迁）。该技能的导出说明、摆拍说明、「未核实」项写在这个文件的头注释里，不写进 `Program.cs` 头注释（那里只留通用规则）。加技能先加这个文件。
 
 ## 伤害计算
 - 判定规则：**没有明说「最终伤害」的伤害加成，一律算「伤害」，进 damage 桶（`extraDmgPct`，加算）。只有明说「最终伤害」的，才是独立乘区（`extraFinalPct`）。**
@@ -42,7 +43,7 @@ dotnet run --project MushTown.Exporter -- cat <分类> <路径>  # 打印长字�
 dotnet run --project MushTown.Exporter -- raw <分类> <路径> <输出>  # 保存 raw 节点字节
 dotnet run --project MushTown.Exporter -- spine <skel 文件> [bone]  # 看 .skel 的骨骼、槽位、时间轴
 dotnet run --project MushTown.Exporter -- spinebake [id|all]  # 烘焙职业 Spine 到 assets/spine/（缺 id=全烘焙）
-dotnet run --project MushTown.Exporter -- export [Data路径] [输出目录]  # 导出 assets/；拉到哪些改动后必须重跑哪条导出命令，看 `MushTown.Exporter/Core/Program.cs` 顶部的注释
+dotnet run --project MushTown.Exporter -- export [Data路径] [输出目录]  # 导出 assets/；拉到哪些改动后必须重跑哪条导出命令，看 `MushTown.Exporter/Core/Program.cs` 顶部的注释；某个技能的导出说明（导出哪些节点、何时重跑）在它自己的文件头 `MushTown.Shared/Skills/<职业>/<技能>.cs`
 dotnet run --project MushTown.Exporter -- sound [输出目录]  # 只导出声音（音效 + 每张图的 bgm + 登录曲）；何时重跑见上面那条的注释
 dotnet run --project MushTown.Exporter -- panel <inventory|equip|stat|skill|passive|quest|map|keys|menu|quickmenu|chat|shop|buff|guide|party|cashshop|death|damageskin> [输出目录]  # 只导出一个面板的美术；何时重跑、passive 的特例见同一处注释
 dotnet run --project MushTown.Exporter -- find <节点名> [分类]  # 按名字定位 WZ 节点（带分类就在该分类里找，名字可以只写一部分）
@@ -52,6 +53,6 @@ dotnet run --project MushTown.Exporter -- pick hair <输出png> <id,id,...>  # �
 dotnet run --project MushTown.Client                        # 打开游戏窗口（存档菜单）
 dotnet run --project MushTown.Client -- --host               # 开房（无存档直跳）
 dotnet run --project MushTown.Client -- --join <ip>           # 加入主机
-dotnet run --project MushTown.Client -- --shot logs/x.png [--screen <名字>] [选项]  # 截图后退出（验收用），默认无头；选项、摆拍说明、加删选项要同步的文件，看 `MushTown.Client/Core/Program.cs` 顶部注释和 usage
+dotnet run --project MushTown.Client -- --shot logs/x.png [--screen <名字>] [选项]  # 截图后退出（验收用），默认无头；选项、摆拍说明、加删选项要同步的文件，看 `MushTown.Client/Core/Program.cs` 顶部注释和 usage；某个技能的摆拍说明（`--flyms` 取多少看到什么）在它自己的文件头 `MushTown.Shared/Skills/<职业>/<技能>.cs`
 git clone --recurse-submodules <仓库>                       # 克隆要带子模块
 ```

@@ -1,0 +1,21 @@
+using MushTown.Shared;
+
+namespace MushTown.Skills;
+
+// PoisonMist (211.img 2111003).
+// Export:
+//   Energy Bolt (2001008), Poison Mist (2111003) and Elemental Adaptation (2111011) got a body action script (WzSkillData.ActionScripts: the
+//   json has Script, like Poison Breath's). An old json has none and Menu.cs refuses it: run `export`.
+//   Poison Mist was added (assets/skill/wz/2111003.json, its icons and its art under assets/skill/wz/2111003/: effect, hit, effect1 (the second
+//   cast layer) and tile0..tile8 (the looping puffs of the ground zone), all in Art with origins and delays). The skill window's page III lists it;
+//   an old export makes the client stop at start (no wz def for the page III id, or no effect1 / tile art: Menu.cs refuses it): run `export`.
+//   Poison Mist got its head icon (Art["mob"], 12 pictures under assets/skill/wz/2111003/mob/): the icon over a mob that has its DoT. An old json has no mob art and Menu.cs refuses it: run `export`.
+//   Poison Mist (211.img) is a ground zone (WzSkillData.GroundZones): besides effect (the cast) and hit it keeps effect1 (a second cast layer, played with
+//   the first) and tile/0..8 (nine looping puffs of 8 pictures; the client lays them out, see GroundZoneFx) as Art["effect1"], Art["tile0"]..Art["tile8"] (png under 2111003/effect1/ and 2111003/tile<i>/).
+// Shot:
+//   Poison Mist (2111003) is a ground zone: it judges and shows from the action's attack frame (480 ms + one tick), so it needs --flyms 700 or more to show the mist; the
+//   mist is random tiles over an ellipse round the hero (see GroundZoneFx; the judged box is 500 x 400) and stays 15 s (--flyms 16000 or more shows it gone). The cast hits the mobs in the box once; the mist only poisons
+//   (the poison icon over the head, then one tick a second); a mob that walks in later is poisoned and takes no direct hit.
+//   --recast <ms> with it steps the hero 400 px forward and casts a second zone there (two clouds apart).
+[Skill(WzSkillData.PoisonMist, StatTables.FirePoisonMage, Page = 2, Slot = 6)]
+public sealed class PoisonMist : SkillDef { }

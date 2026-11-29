@@ -1,0 +1,22 @@
+using MushTown.Shared;
+
+namespace MushTown.Skills;
+
+// FlameHaze (212.img 2121011).
+// Export:
+//   Flame Haze (2121011, skill window page IV) was added (assets/skill/wz/2121011.json, its icons and its art under
+//   assets/skill/wz/2121011/: effect, hit, ball (the flying fireball) and special0..special3 (the four fire-burst groups on the mob); its mob
+//   icon is empty and not drawn). The ball flies to the target and the hit judges on arrival. An old export makes the client stop at start
+//   (no wz def for the page IV id, or no ball / special art): run `export`.
+//   Flame Haze (212.img, page IV) is a single-target fire skill (no lt/rb box, no mobCount): a ball is thrown at the nearest mob ahead within its range and
+//   the 15-segment hit judges when it arrives. Its cast effect (20 pictures), its hit/0 (the spark on the one mob), its ball (16 frames) and the four
+//   fire-burst groups of its special (special/0..3, 16 frames of 90 ms each, kept as Art["special0"]..Art["special3"] with their png paths) are saved; its mob
+//   icon is empty (1x1, origin 0,0) and not drawn. Re-run `export` after pulling this: an old export has no ball / special art and Menu.cs refuses it.
+// Shot:
+//   Flame Haze (2121011, a single-target fire hit) throws a ball: the ball leaves at the action's attack frame (540 ms), flies to the one nearest mob ahead and
+//   explodes there, so --flyms 1200 shows the 15 segment numbers on that mob (it also stuns and slows it and burns it 1 s later); --screen skill --skilltab 4 shows its page IV cell.
+//   It also forms one Poison Mist (a zone of Poison Mist's own numbers) where the ball lands, or at the hero's feet when nothing was hit: --flyms 1700 shows the mist standing up.
+//   Flame Haze (2121011, with --flyms) shows the ball, then on the mob its special (FlameHazeFx): the first fire burst 1.2 s after the hit, then two every
+//   1.38 s up to 10 s, each a random one of the four WZ styles at a random spot on the body; --flyms 2600..4500 shows several bursts at once.
+[Skill(WzSkillData.FlameHaze, StatTables.FirePoisonMage, Page = 3, Slot = 6)]
+public sealed class FlameHaze : SkillDef { }

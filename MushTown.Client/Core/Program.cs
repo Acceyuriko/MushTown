@@ -32,41 +32,11 @@ CultureInfo.CurrentCulture = CultureInfo.InvariantCulture;
 // damage skill freezes mid-effect with judged hit sparks, a utility only
 // poses its effect. --skill rides with --screen skill for window shots
 // (buff timers, cooldowns); --skilltab picks the window tab.
-// Flame Orb (2101004) judges at the action's attack frame (300 ms), so it needs --flyms 400 or more to show its numbers.
-// Meditation (2101001) is a passive: its magic attack is always on (--screen stat200 with --job 210 shows it in the stat window).
-// Explosion (2111002) judges at its action's attack frame (390 ms): it needs --flyms 500 or more to show its numbers.
-// Flame Sweep (2121006) judges at its action's attack frame (330 ms): --flyms 500 shows its 7 segments, and from about 1500 ms the burn ticks (5 s at max level).
-// Flame Haze (2121011, a single-target fire hit) throws a ball: the ball leaves at the action's attack frame (540 ms), flies to the one nearest mob ahead and
-// explodes there, so --flyms 1200 shows the 15 segment numbers on that mob (it also stuns and slows it and burns it 1 s later); --screen skill --skilltab 4 shows its page IV cell.
-//   It also forms one Poison Mist (a zone of Poison Mist's own numbers) where the ball lands, or at the hero's feet when nothing was hit: --flyms 1700 shows the mist standing up.
-// Meteor Shower (2121007, a fire cast on the whole screen, 12 segments) judges at the action's attack frame (780 ms + one tick): nine meteors (WZ tile/0..8) fall at the cast and land on the mobs in the box
-// round the hero (random places when there are fewer than nine), exploding from about 780 ms on, so --flyms 1000 shows the explosions with the segment numbers; the 15 nearest mobs of the map take the
-// segments, near or far (--standoff <px> puts the hero that far from the first mob: mobs out of the old box still get numbers); 45 s cooldown.
-// Mist Eruption (2121003) first plants its own Poison Mist 400 px in front (the shot needs a mist to explode), waits
-// for the mist to start, then casts: the blast art starts at the cast on each mist's middle, its frame 0 is a 360 ms blank lead-in (the wind-up), so the
-// explosion shows from about 360 ms and is bright a few frames later; the action's attack frame is 420 ms (+ one tick), so the 10 segment numbers are up by
-// then and the mist is gone (a Gone event removes it): --flyms 700 shows the explosion at the mist (not on the hero) with the 10 segment numbers.
-//   The shot also pays Flame Haze (its cooldown starts, --job 210) before the cast: the blast hits the mob in the mist, so the cooldown is reset (the buff bar shows Flame Haze's timer before --flyms 100 and not after --flyms 1200).
-// Poison Mist (2111003) is a ground zone: it judges and shows from the action's attack frame (480 ms + one tick), so it needs --flyms 700 or more to show the mist; the
-// mist is random tiles over an ellipse round the hero (see GroundZoneFx; the judged box is 500 x 400) and stays 15 s (--flyms 16000 or more shows it gone). The cast hits the mobs in the box once; the mist only poisons
-// (the poison icon over the head, then one tick a second); a mob that walks in later is poisoned and takes no direct hit.
-// --recast <ms> with it steps the hero 400 px forward and casts a second zone there (two clouds apart).
-// Creeping Toxin (2111013, a summon: a totem and a spreading pool, 60 s) makes no direct hit (its damage is the poison of the pool and the blasts); it judges at once; the totem stands 100 px in front of the hero (it needs floor there: no floor, no cast, no MP) and
-// comes up after one tick. The first pool comes up 1.1 s later, then the pool grows 200 px to each side every 0.9 s, 4 times (--flyms 1500 shows the totem and the first pool, 2200 the first
-// steps, 5500 the whole pool of 9 pools; on map 450001010, with mobs standing on one platform, the pool stops at the platform edge); --flyms 61000 shows both gone. --recast <ms> with it casts a
-// Explosion (a fire hit, its own cast art not drawn) at the same place after the --flyms run (use --flyms 6500 so every pool is ripe): every pool its box touches blows up at once (the blast art plays, the MP is paid
-// once), the pools next to them follow 600 ms apart, and each one grows back 1200 ms after its blast. --recast is the time run after the cast (the Explosion judges at 390 ms and one tick): 700 shows the first blasts (about
-// 300 ms after), 1900 the chain (about 1500 ms after).
-// Ifrit (2121005, a summon, 600 s) comes up 420 ms after the cast 60 px behind the hero and plays summoned (0.8 s) first; the mobs near it (box 300 px in front, it turns to the side that has a mob) take 3 hits each from
-// the first attack, which starts when it is free (about 1.3 s) and lands 1.08 s later: --flyms 2600 shows the first numbers and the attack1 art, 4000 the DoT (a number every second; Ifrit has no head icon). --recast <ms> with it steps the hero 400 px
-// forward and runs ms more: Ifrit flies after it (a recast of the same cast keeps one Ifrit: see the unit tests). --flyms 600000 runs to the end of its time: the die art plays in the last 0.8 s (slow: 37 000 steps).
+// The notes of each skill pose (which --flyms shows what, what --recast and --hop do for it) are in that skill's file header: MushTown.Shared/Skills/FirePoison/<Skill>.cs.
 // --hover <x,y> at the buff bar (the icons stand at the top right) shows the tooltip of the buff there.
 // --ifrit (with another --skill) casts Ifrit first and runs 2 s (it is up and attacking), then the --skill cast follows with its own --flyms: Ifrit and the mobs keep moving after it (Flame Sweep once stopped them).
-// Ifrit shows in the buff bar like a buff (its icon with the time left: minutes from 60 s on, seconds under it; --flyms 540000 runs 9 minutes, about 59 s left). --hop <map> (with --flyms) then changes map in the local world,
-// and --recast <ms> runs ms more there: Ifrit comes along (same summon, the time goes on, no summoned art) and stands behind the hero. WZ info/showFromTheOrigin = 1 draws its cast effect where it comes up (60 px behind the hero), not at his feet.
-// Elemental Adaptation (2111011) is cast for real with --skill 2111011 --job 210 (MP, cooldown, the shield and both cast layers; --flyms <ms> shows
-// the layers mid-play and the buff bar shows its icon with 10 layers); --blocks <1..11> then blocks that many statuses (Fighter.TryBlockStatus: the
-// icon counts down, and is gone at 0; the block plays the barrier flash, pays 2% of the max MP, and the cooldown starts with the last layer).
+// --hop <map> (with --flyms and --skill 2121005) changes map in the local world after the run; --recast <ms> then runs ms more there. --blocks <1..11> (with --skill 2111011) blocks that many
+// statuses after the cast (the details are in Ifrit.cs and ElementalAdaptation.cs).
 // --timers <0..239> (any game shot, needs --job) stages the countdowns of the buff bar, the key window, the quick slots and the skill window: Iron Body,
 // Combo Attack and Spirit Blade are live, each whole time raised by Buff Duration, aged by 30, 100 and 120 s (so the countdowns run past the WZ base 120,
 // 180 and 120 s), and with a number above 0 the shield is cast and spent for real (10 blocks) and its cooldown is aged until that many seconds are left. Its resistances are always on, cast or not (--screen stat2 with --job 210: the status resistance row shows
@@ -77,15 +47,11 @@ CultureInfo.CurrentCulture = CultureInfo.InvariantCulture;
 // WZ cast (the mobs gather around the caster), the cast is the last thing the shot does.
 // --weak (with --skill) casts once first with a 100% Elemental Weakness chance and shows the second cast: the same
 // rolls, with the mark on the mobs (+20 damage %). A shown cast never rolls the mark itself.
-// A DoT skill (Poison Breath 2101005) puts its real DoT on the mobs it hits (MobWorld.WzHits): with --flyms <ms> the world runs and each
-// tick (every dotInterval) shows its number on the mob's head; the numbers stop after dotTime (10 s at max level).
 // --flyms <ms> (with --skill, a WZ skill that throws a ball) lets the world run that long after the cast, in 16 ms
 // steps like the game: 0 (the default) shows the cast the moment it is thrown; a value before the body action's
 // attack frame (Energy Bolt: 390 ms) shows only the cast effect; from that frame it shows the ball at the caster,
 // the flight time (Projectile.FlightMs) shows the explosion, and the numbers come one server tick (100 ms) later.
 // The big blue shape in front of the caster in these shots is the cast effect (the WZ effect node), not a second ball.
-// Flame Haze (2121011, with --flyms) shows the ball, then on the mob its special (FlameHazeFx): the first fire burst 1.2 s after the hit, then two every
-// 1.38 s up to 10 s, each a random one of the four WZ styles at a random spot on the body; --flyms 2600..4500 shows several bursts at once.
 // --recast <ms> (with --flyms) then casts the same skill again at the same mobs (another seed, never a crit, so the two
 // casts look different) and runs the world that long again: the numbers of the second cast start at the heads of the
 // mobs while those of the first are still up, drawn over them.
@@ -102,27 +68,8 @@ CultureInfo.CurrentCulture = CultureInfo.InvariantCulture;
 // --drain <0..5> (with --job) stages that many Elemental Drain layers, so the buff-bar icon (with its count) and the stat
 // panel's damage-range and final-damage rows show that many layers.
 // --aim <1..5> (with --job) puts that many Arcane Aim stacks on the demo, so the buff bar shows its icon with the gold count.
-// --teleport <left|right|up|down> --at <x>[,<y>] poses a Fire/Poison hero (--job 210) standing at feet x <x> on the ground
-// at feet height <y> (default: the map's spawn height; the ground nearest below <y> is used), the direction key held,
-// casts Teleport that way for real (the landing rules, the MP, the effect) and shows the
-// landing (Teleport Mastery strikes there too: its hits, its stun and the head icon of the mobs in its box); --teleportpre is the same stage before the cast. --hold <ms> then keeps the key held that long (the hero
-// walks on in that direction, as with a real key held), to show a wall stopping the walk; --flyms <ms> runs the world that long after the cast (the stun of Teleport Mastery stays 4 s). Walls, the map edge and the empty sky are posed with the
-// map and the x: map 1010000, --at -200,215 right goes over the 60 px cliff onto the plateau (a cast is stopped only by a wall
-// more than 75 px high), and the same stand with --teleportpre --hold 2000 walks into the cliff and stops at x -130; map 40000,
-// --at -200 left stops at the map edge (x -260); --at -77 up has no ground above, so the cast is refused (the hero stays and keeps its MP).
-// --teleportfrom <rope|swing> (with --teleport) is the stage the cast starts from: rope hangs the hero on the ladder or rope
-// nearest to --at (it must be on a rope: x within 10 px of it, height inside it); swing starts a weapon swing (the attack lock
-// is on) just before the cast. Teleport casts from both, and the landing is the usual one (the hero is off the rope).
-// map 1010000: --teleport left --teleportfrom rope --at 432,100 lands on the floating platform at x 242.
-// --manawave <boost|air|float|release|timeout> --at <x>[,<y>] [--hold <ms>] poses a Fire/Poison hero (--job 210) at that stand and plays Mana
-// Wave for real (the Client's own check, the MP, the effect, the air state, the mover steps at 60 a second) and shows it
-// <ms> after the move starts (default 250 for boost and air, 1000 for float, 240 for release and timeout): boost presses Up
-// and Jump together on the ground (it shoots up) and shows the WZ manaWave pose; air jumps first and presses Up and Jump together
-// in the air 100 ms later (the boost in the air); float boosts to the top (667 ms), lets the keys go and presses Jump again (no
-// Up) and holds it (the slow fall, for the --hold ms: the fly pose, frame 0, with the bubble behind the hero); release holds the
-// slow fall 600 ms, lets Jump go, and shows the end effect --hold ms later; timeout holds Jump through the 5 s limit and shows the
-// end effect --hold ms after the limit (pick a stand with free air above it: map 1010000 --at 100,155). It prints the feet height
-// and speed.
+// --teleport <left|right|up|down> --at <x>[,<y>] [--hold <ms>] [--flyms <ms>] [--teleportpre] [--teleportfrom <rope|swing>] poses a Fire/Poison hero (--job 210) that casts Teleport for real (the stands, times and map examples are in Teleport.cs).
+// --manawave <boost|air|float|release|timeout> --at <x>[,<y>] [--hold <ms>] poses a Fire/Poison hero (--job 210) that plays Mana Wave for real (the details are in ManaWave.cs).
 // --hurt makes the demo take one hit from a mob behind it and shows the knock
 // arc in the normal-colour flash step. --hurtblink is the same arc in the
 // purple flash step. --hurtpre is the same stage before the hit. --hurtmiss makes the

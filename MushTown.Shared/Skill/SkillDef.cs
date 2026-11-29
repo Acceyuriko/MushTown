@@ -1,7 +1,7 @@
 namespace MushTown.Shared;
 
 // Names a skill's main class (one per skill, in MushTown.Shared; the skill's own header comment lives there). Job is a StatTables job id; Page is the job page 0..4 (I to V, the index
-// JobSkills.Pages uses) and Slot the place in the page (the page lists its skills by Slot). Hidden: a skill the job owns that no page shows (Elemental Weakness, Empirical Knowledge).
+// JobSkills.Pages uses) and Slot the place in the page (the page lists its skills by Slot). Hidden: in the registry, but on no skill page (Elemental Weakness, Empirical Knowledge). Job 0 means no job (a link skill).
 [AttributeUsage(AttributeTargets.Class, AllowMultiple = false, Inherited = false)]
 public sealed class SkillAttribute : Attribute
 {
