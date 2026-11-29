@@ -30,6 +30,8 @@ public partial class MushTownGame
     private void Die()
     {
         _hurt.Clear();
+        _net?.SendDied(); // the summons die with the player: the server takes them away and tells everyone
+        _localWorld?.CancelSummons(0); // the local world too (its gone events are applied by its next tick)
         ResetMotion();
         var ground = SceneMath.GroundBelow(_map.Footholds, (int)_mover.X, (int)_mover.Y);
         _death.Die(_mover.X, ground != null ? SceneMath.FootholdY(ground, (int)_mover.X) : _mover.Y);

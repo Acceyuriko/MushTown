@@ -123,6 +123,13 @@ public sealed class NetClient : IDisposable
         SendFrame(Net.Encode(Net.CashShop, w => { }));
     }
 
+    // We died: our summons go (the server tells everyone).
+    public void SendDied()
+    {
+        if (!Connected) return;
+        SendFrame(Net.Encode(Net.Died, w => { }));
+    }
+
     // One basic-attack swing: the body is empty, the server judges from our last State.
     public void SendAttack()
     {

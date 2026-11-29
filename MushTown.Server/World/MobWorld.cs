@@ -1121,7 +1121,7 @@ public sealed class MobWorld
         var touched = new List<(LiveSummon Summon, int Index)>();
         foreach (var s in _summons)
         {
-            if (s.Unit.Attacker != attacker || s.Unit.Map != map) continue;
+            if (s.Unit.Attacker != attacker || s.Unit.Map != map || s.ZoneUid == 0) continue; // only a totem has pools (ZoneUid 0: Ifrit has none)
             var zone = _zones.Find(z => z.Zone.Uid == s.ZoneUid)!.Zone; // a totem and its pool go together
             if (zone.Bottom < top || zone.Top > bottom) continue;
             for (int i = 0; i < s.Pools.Count; i++)
@@ -1184,7 +1184,7 @@ public sealed class MobWorld
         int chainMs = (int)child.Value("y", child.MaxLevel) * WzSkillData.ToxinWzUnitMs;
         foreach (var other in _summons)
         {
-            if (other.Unit.Attacker != attacker || other.Unit.Map != u.Map) continue;
+            if (other.Unit.Attacker != attacker || other.Unit.Map != u.Map || other.ZoneUid == 0) continue; // only a totem has pools
             var otherZone = _zones.Find(z => z.Zone.Uid == other.ZoneUid)!.Zone;
             for (int j = 0; j < other.Pools.Count; j++)
             {

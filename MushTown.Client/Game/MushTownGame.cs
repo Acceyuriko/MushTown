@@ -56,6 +56,7 @@ public partial class MushTownGame : Game
     private readonly string? _shotManaWave; // --manawave <boost|air|float|release|timeout>: play Mana Wave from --at
     private readonly string? _shotTeleportFrom; // --teleportfrom <rope|swing>: the stage the --teleport cast starts from
     private readonly bool _shotTeleportPre; // --teleportpre: the stage before the cast
+    private readonly bool _shotIfrit; // --ifrit: Ifrit is cast and runs 2 s before the --skill cast
     private readonly int _shotHop; // --hop <map>: after --flyms the hero changes to that map (Ifrit follows), then --recast runs on there
     private readonly int _shotRecastMs; // --recast <ms>: after --flyms the same cast again, then the world runs this long (the numbers of two casts on one mob)
     private readonly int _shotFlyms; // --flyms <ms>: the world runs this long after the --skill cast (effect, attack frame, ball, explosion, numbers)
@@ -164,7 +165,7 @@ public partial class MushTownGame : Game
     private volatile int _layoutTries;  // failed tries of the current save (the watcher thread resets it)
 #endif
 
-    public MushTownGame(string? shotPath, int shotMap, int shotTravel, string shotAction, int shotFrame, bool shotFacingRight, bool host, string? joinHost, string? shotScreen = null, int shotTalk = 0, bool shotHit = false, int shotSkill = 0, int shotSkillTab = 1, bool shotDrop = false, int shotAiticks = 0, bool shotWear = false, int shotJob = 0, (int X, int Y)? shotHover = null, int? shotSkin = null, long shotDmg = 0, string? shotWearOnly = null, bool shotHurt = false, bool shotHurtBlink = false, bool shotHurtPre = false, int? shotDmgSkin = null, bool shotHurtMiss = false, bool shotWeak = false, bool shotIgnite = false, int shotFlyms = 0, int shotStandoff = 0, bool shotCrit = false, int shotRecastMs = 0, string? shotTeleport = null, (int X, int? Y)? shotAt = null, bool shotTeleportPre = false, int shotHoldMs = 0, string? shotManaWave = null, string? shotTeleportFrom = null, int shotMark = 0, int shotDrain = -1, int shotBlocks = 0, int shotTimers = -1, int shotMp = 0, int shotAim = 0, bool shotMeteor = false, int shotHop = 0)
+    public MushTownGame(string? shotPath, int shotMap, int shotTravel, string shotAction, int shotFrame, bool shotFacingRight, bool host, string? joinHost, string? shotScreen = null, int shotTalk = 0, bool shotHit = false, int shotSkill = 0, int shotSkillTab = 1, bool shotDrop = false, int shotAiticks = 0, bool shotWear = false, int shotJob = 0, (int X, int Y)? shotHover = null, int? shotSkin = null, long shotDmg = 0, string? shotWearOnly = null, bool shotHurt = false, bool shotHurtBlink = false, bool shotHurtPre = false, int? shotDmgSkin = null, bool shotHurtMiss = false, bool shotWeak = false, bool shotIgnite = false, int shotFlyms = 0, int shotStandoff = 0, bool shotCrit = false, int shotRecastMs = 0, string? shotTeleport = null, (int X, int? Y)? shotAt = null, bool shotTeleportPre = false, int shotHoldMs = 0, string? shotManaWave = null, string? shotTeleportFrom = null, int shotMark = 0, int shotDrain = -1, int shotBlocks = 0, int shotTimers = -1, int shotMp = 0, int shotAim = 0, bool shotMeteor = false, int shotHop = 0, bool shotIfrit = false)
     {
         _shotHover = shotHover;
         _shotPath = shotPath;
@@ -205,6 +206,7 @@ public partial class MushTownGame : Game
         _shotMp = shotMp;
         _shotRecastMs = shotRecastMs;
         _shotHop = shotHop;
+        _shotIfrit = shotIfrit;
         _shotTeleport = shotTeleport;
         _shotAt = shotAt;
         _shotTeleportPre = shotTeleportPre;
@@ -567,6 +569,11 @@ public partial class MushTownGame : Game
 
     protected override void Update(GameTime gameTime)
     {
+        if (_shotPath == null && _firstFrameDrawn && !_bgmStarted)
+        {
+            _bgmStarted = true;
+            PlayScreenBgm(); // the track of the screen we are on now: it starts the frame after the window shows
+        }
         if (_shotPath != null)
         {
             base.Update(gameTime);
@@ -1083,6 +1090,7 @@ public partial class MushTownGame : Game
         {
             BlitScene();
             base.Draw(gameTime);
+            _firstFrameDrawn = true;
             return;
         }
 

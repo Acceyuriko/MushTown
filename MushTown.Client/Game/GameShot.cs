@@ -380,6 +380,13 @@ public partial class MushTownGame
         if (_shotMp > 0 && _save?.Slots[_slot] is { } hero) hero.Mp = _shotMp;
         TryPayWzSkill(wz); // best-effort, like the window shots: the demo has no one to fail
         RunShotAi();
+        if (_shotIfrit) // --ifrit: Ifrit comes up first (cast with its own numbers), 2 s later the --skill cast follows
+        {
+            var ifrit = _wzSkills[WzSkillData.Ifrit];
+            world.SkillStrike(_mapId, _mover.X, _mover.Y, _mover.FacingRight, new Random(1), ShotBuild() with { WeaknessProp = 0 }, ifrit.SkillId, (int)ifrit.Value("damage", ifrit.MaxLevel));
+            ApplyWorldFx(world);
+            RunShotFly(2000);
+        }
         int pct = (int)wz.Value("damage", wz.MaxLevel);
         var build = ShotBuild() with { WeaknessProp = 0 };
         if (_shotIgnite) build = build with { IgniteProp = 100 };

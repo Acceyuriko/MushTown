@@ -45,10 +45,14 @@ public partial class MushTownGame
         public int Sfx { get; set; } = 80;
     }
 
+    private bool _firstFrameDrawn; // the first Draw has run (its frame is shown when the loop presents it)
+    private bool _bgmStarted; // the first track was started, after the first frame: from then on PlayScreenBgm plays at once
+
     // The track for the screen: the login theme over the menus, the map's
     // own track in the game, the cash shop theme in the shop scene.
     private void PlayScreenBgm()
     {
+        if (_shotPath == null && !_bgmStarted) return; // the first frame is not on the screen yet: Update starts the track after it (the window and the music come up together)
         bool inGame = _screen == Screen.Game;
         string key = _cashShopScene ? SoundKey.CashShop : inGame ? SoundKey.FromBgm(_map.Info.Bgm) : SoundKey.Login;
         if (key == "")
