@@ -13,7 +13,7 @@ public static class Net
     public const byte MobSpawn = 6; // server -> client: int uid, int mob, int map, float x, float y, long maxHp, long hp
     public const byte MobHit = 7;  // server -> client: int uid, int map, long damage, long hpLeft (0 = dead), int attacker, long exp, int skill (0 = basic), byte crit, byte settle, int mpGain (MP Eater: MP absorbed from the mob, the attacker's client adds it), byte dot (1 = a tick of a damage-over-time effect: it sets HP and death but plays no flinch and no spark)
     public const byte Build = 8;   // client -> server: Build fields (resent on level-up/learn/buff)
-    public const byte SkillCast = 9; // client -> server: int skill, int pct (cast-time damage pct, orbs folded in; buffs send 0)
+    public const byte SkillCast = 9; // client -> server: int skill, int pct (cast-time damage pct; buffs send 0)
     public const int BlockPct = 1;   // the pct a non-damage SkillCast carries when it reports a blocked status (Elemental Adaptation); a plain cast sends 0
     public const byte SkillFx = 10;  // server -> client: int attacker, int skill, int map, float x, float y, byte facing, byte block (1 = a status was blocked: play the block art, not the cast)
     public const byte MobMove = 11;  // server -> client: int uid, int map, float x, float y, byte facing (10Hz, occupied maps only)

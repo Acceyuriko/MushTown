@@ -25,7 +25,7 @@ public class CombatTests
         Assert.AreEqual(1, Damage.Calc(0.0, 1.0, 0.99, Progression.Beginner, -1));
     }
 
-    // +damage% (Weapon Mastery) raises the 100% base; a crit pays 150%.
+    // +damage% raises the 100% base; a crit pays 150%.
     // crit01 = 1.0 never crits, 0.0 always does at any positive rate.
     [TestMethod]
     public void Damage_MasteryAndCrit()

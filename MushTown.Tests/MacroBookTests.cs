@@ -19,29 +19,29 @@ public class MacroBookTests
     public void Place_FromAnotherSlot_MovesTheSkill()
     {
         var chara = new CharaSlot();
-        MacroBook.Place(chara, 0, 0, SkillData.SlashBlast); // from the skill window: a plain put
-        MacroBook.Place(chara, 2, 1, SkillData.SlashBlast, (0, 0)); // from the slot: the origin empties
+        MacroBook.Place(chara, 0, 0, WzSkillData.FlameOrb); // from the skill window: a plain put
+        MacroBook.Place(chara, 2, 1, WzSkillData.FlameOrb, (0, 0)); // from the slot: the origin empties
         Assert.AreEqual(0, chara.Macros![0][0]);
-        Assert.AreEqual(SkillData.SlashBlast, chara.Macros[2][1]);
+        Assert.AreEqual(WzSkillData.FlameOrb, chara.Macros[2][1]);
     }
 
     [TestMethod]
     public void Place_BackOnTheSameSlot_KeepsTheSkill()
     {
         var chara = new CharaSlot();
-        MacroBook.Place(chara, 1, 1, SkillData.IronBody);
-        MacroBook.Place(chara, 1, 1, SkillData.IronBody, (1, 1));
-        Assert.AreEqual(SkillData.IronBody, chara.Macros![1][1]);
+        MacroBook.Place(chara, 1, 1, WzSkillData.ElementalAdaptation);
+        MacroBook.Place(chara, 1, 1, WzSkillData.ElementalAdaptation, (1, 1));
+        Assert.AreEqual(WzSkillData.ElementalAdaptation, chara.Macros![1][1]);
     }
 
     [TestMethod]
     public void Place_FromTheSkillWindow_LeavesOtherSlotsAlone()
     {
         var chara = new CharaSlot();
-        MacroBook.Place(chara, 0, 0, SkillData.SlashBlast);
-        MacroBook.Place(chara, 0, 1, SkillData.SlashBlast); // the skill window copy: both stay
-        Assert.AreEqual(SkillData.SlashBlast, chara.Macros![0][0]);
-        Assert.AreEqual(SkillData.SlashBlast, chara.Macros[0][1]);
+        MacroBook.Place(chara, 0, 0, WzSkillData.FlameOrb);
+        MacroBook.Place(chara, 0, 1, WzSkillData.FlameOrb); // the skill window copy: both stay
+        Assert.AreEqual(WzSkillData.FlameOrb, chara.Macros![0][0]);
+        Assert.AreEqual(WzSkillData.FlameOrb, chara.Macros[0][1]);
     }
 
     [TestMethod]
@@ -55,7 +55,7 @@ public class MacroBookTests
     {
         var chara = new CharaSlot();
         MacroBook.Ensure(chara);
-        chara.Macros![1][2] = SkillData.SlashBlast;
+        chara.Macros![1][2] = WzSkillData.FlameOrb;
         Assert.IsFalse(MacroBook.IsEmpty(chara, 1));
         Assert.IsTrue(MacroBook.IsEmpty(chara, 0));
     }
@@ -70,13 +70,13 @@ public class MacroBookTests
             var store = new SaveStore();
             var hero = store.CreateHero(0, 0, "hero", 110);
             MacroBook.Ensure(hero);
-            hero.Macros![0] = new List<int> { SkillData.SlashBlast, SkillData.IronBody, SkillData.LeapAttack };
-            hero.Macros[3][1] = SkillData.WarLeap;
+            hero.Macros![0] = new List<int> { WzSkillData.FlameOrb, WzSkillData.ElementalAdaptation, WzSkillData.PoisonBreath };
+            hero.Macros[3][1] = WzSkillData.EnergyBolt;
             hero.KeyPresets = new() { new() { ["D1"] = "Macro:0", ["G"] = "Macro:3" }, new(), new() };
             store.Save(path);
             var loaded = SaveStore.Load(path).Saves[0]!.Slots[0]!;
-            CollectionAssert.AreEqual(new[] { SkillData.SlashBlast, SkillData.IronBody, SkillData.LeapAttack }, loaded.Macros![0]);
-            Assert.AreEqual(SkillData.WarLeap, loaded.Macros[3][1]);
+            CollectionAssert.AreEqual(new[] { WzSkillData.FlameOrb, WzSkillData.ElementalAdaptation, WzSkillData.PoisonBreath }, loaded.Macros![0]);
+            Assert.AreEqual(WzSkillData.EnergyBolt, loaded.Macros[3][1]);
             Assert.AreEqual("Macro:0", loaded.KeyPresets![0]["D1"]);
             Assert.AreEqual("Macro:3", loaded.KeyPresets[0]["G"]);
         }

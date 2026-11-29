@@ -111,18 +111,18 @@ public class InputTests
     [TestMethod]
     public void Fire_ASkillTargetFiresFromItsKey()
     {
-        var c = Installed(("D1", "Skill:1001005"));
+        var c = Installed(("D1", "Skill:2101004"));
         c.Poll(new KeyboardState(Keys.D1), default, false, false, 0);
-        Assert.IsTrue(c.Fire(new BindTarget(BindKind.Skill, 1001005)));
+        Assert.IsTrue(c.Fire(new BindTarget(BindKind.Skill, 2101004)));
         Assert.IsFalse(c.Fire(new BindTarget(BindKind.Skill, 1001006))); // the other skill has no key
     }
 
     [TestMethod]
     public void Install_ParsesSkillTargetAndKey()
     {
-        var c = Installed(("D1", "Skill:1001005"));
+        var c = Installed(("D1", "Skill:2101004"));
         var action = c.Actions.Single();
-        Assert.AreEqual(new BindTarget(BindKind.Skill, 1001005), action.Target);
+        Assert.AreEqual(new BindTarget(BindKind.Skill, 2101004), action.Target);
         CollectionAssert.AreEqual(new[] { Keys.D1 }, action.Keys);
     }
 
@@ -402,9 +402,9 @@ public class InputTests
     [TestMethod]
     public void Apply_KeepsTheSkillAndItemEntries()
     {
-        var table = new Dictionary<string, string> { ["D1"] = "Skill:1001005", ["D2"] = "Item:2000000" };
+        var table = new Dictionary<string, string> { ["D1"] = "Skill:2101004", ["D2"] = "Item:2000000" };
         KeyBindings.Apply(table, new() { [HotkeyAction.Inventory] = "I" });
-        Assert.AreEqual("Skill:1001005", table["D1"]);
+        Assert.AreEqual("Skill:2101004", table["D1"]);
         Assert.AreEqual("Item:2000000", table["D2"]);
         Assert.AreEqual("Inventory", table["I"]);
     }
@@ -413,22 +413,22 @@ public class InputTests
     public void ApplySkills_WritesTheSkillTarget()
     {
         var table = new Dictionary<string, string>();
-        KeyBindings.ApplySkills(table, new() { [1001005] = "K" });
-        Assert.AreEqual("Skill:1001005", table["K"]);
+        KeyBindings.ApplySkills(table, new() { [2101004] = "K" });
+        Assert.AreEqual("Skill:2101004", table["K"]);
     }
 
     [TestMethod]
     public void ApplySkills_ASkillTakesTheKeyFromAnAction()
     {
         var table = new Dictionary<string, string> { ["K"] = "Skill" };
-        KeyBindings.ApplySkills(table, new() { [1001005] = "K" });
-        Assert.AreEqual("Skill:1001005", table["K"]);
+        KeyBindings.ApplySkills(table, new() { [2101004] = "K" });
+        Assert.AreEqual("Skill:2101004", table["K"]);
     }
 
     [TestMethod]
     public void Apply_AnActionTakesTheKeyFromASkill()
     {
-        var table = new Dictionary<string, string> { ["K"] = "Skill:1001005" };
+        var table = new Dictionary<string, string> { ["K"] = "Skill:2101004" };
         KeyBindings.Apply(table, new() { [HotkeyAction.Inventory] = "K" });
         Assert.AreEqual("Inventory", table["K"]);
     }
@@ -436,8 +436,8 @@ public class InputTests
     [TestMethod]
     public void ApplySkills_AnEmptyKeyClearsTheSkill()
     {
-        var table = new Dictionary<string, string> { ["K"] = "Skill:1001005" };
-        KeyBindings.ApplySkills(table, new() { [1001005] = "" });
+        var table = new Dictionary<string, string> { ["K"] = "Skill:2101004" };
+        KeyBindings.ApplySkills(table, new() { [2101004] = "" });
         Assert.IsFalse(table.ContainsKey("K")); // Default: the skill loses its key
     }
 
@@ -445,9 +445,9 @@ public class InputTests
     public void ApplySkills_ASkillSplitsAComboPart()
     {
         var table = new Dictionary<string, string> { ["I+K"] = "Inventory" };
-        KeyBindings.ApplySkills(table, new() { [1001005] = "K" });
+        KeyBindings.ApplySkills(table, new() { [2101004] = "K" });
         Assert.AreEqual("Inventory", table["I"]); // the combo keeps its other key
-        Assert.AreEqual("Skill:1001005", table["K"]);
+        Assert.AreEqual("Skill:2101004", table["K"]);
     }
 
     [TestMethod]
@@ -473,7 +473,7 @@ public class InputTests
         var map = KeyBindings.UiMap(new Dictionary<string, string>
         {
             ["I"] = "Inventory",
-            ["Q"] = "Skill:1001005",
+            ["Q"] = "Skill:2101004",
         });
         Assert.AreEqual("I", map[HotkeyAction.Inventory]);
         Assert.IsFalse(map.ContainsKey(HotkeyAction.Skill)); // a skill target is not a UI key

@@ -51,7 +51,6 @@ public sealed class MobWorld
     private const int ReachY = 60;
     private const int BehindX = 10;
     public const int TickMs = 100; // the server tick: a ball lands on the first tick after it arrived, never before
-    private const int PushPx = 60; // Rush knocks mobs this far along the dash
     private const int LaunchDx = 40; // a ball starts this far in front of the caster...
     private const int LaunchDy = 40; // ...at the torso (the height of the cast effect); a proposal, WZ has no start point
     private const int SingleTargetDy = 75; // a single-target skill (Flame Haze) searches this far above and below the caster too (未核实: the leader's call, 2026-11-29)
@@ -679,10 +678,9 @@ public sealed class MobWorld
         return _pipeline.Resolve(targets, new HitPipeline.Attack { Build = build, Rng = rng, Attacker = attacker, Map = map, CasterX = x, CasterY = y });
     }
 
-    // Cast routing: damaging actives are judged, everything else (War Leap
-    // utility, buffs) only relays its effect. Unknown ids mean a foreign
-    // client. Files load once and cache like mob stats. A skill is a warrior
-    // skill (skill/<id>.json) or a WZ skill (skill/wz/<id>.json); a WZ skill is a
+    // Cast routing: damaging actives are judged, everything else (buffs) only relays its effect. Unknown ids
+    // mean a foreign client. Files load once and cache like mob stats. A skill is a plain skill
+    // (skill/<id>.json; none exists now) or a WZ skill (skill/wz/<id>.json); a WZ skill is a
     // damage skill when its common has a damage line.
     public bool IsDamageSkill(int skill)
     {
@@ -717,11 +715,8 @@ public sealed class MobWorld
 
     // One damaging skill cast at (x, y): every live mob inside the skill's
     // ring takes one scaled roll, nearest first, capped at the skill's mob
-    // count. pct is the cast-time damage pct (skill level and combo orbs
-    // folded in by the caster); the attacker's +damage% adds on top. Rush
-    // shoves its victims along the dash (live moves sync them, gravity
-    // lands them). Final Attack may land one bonus hit on the nearest
-    // survivor (a number, no spark: passives have no art).
+    // count. pct is the cast-time damage pct (skill level folded in by the
+    // caster); the attacker's +damage% adds on top.
     public List<Hit> SkillStrike(int map, float x, float y, bool facingRight, Random rng, Build build, int skill, int pct, int attacker = 0)
     {
         IsDamageSkill(skill); // loads and caches (a buff id here is a caller bug, caught below)
@@ -743,19 +738,7 @@ public sealed class MobWorld
         }
         inRing.Sort((a, b) => a.dist2.CompareTo(b.dist2)); // nearest first: the cap keeps the close ones
         var targets = inRing.Take(st.mobCount).Select(r => r.m).ToList();
-        var hits = _pipeline.Resolve(targets, new HitPipeline.Attack { Build = build, Rng = rng, Attacker = attacker, Skill = skill, Pct = pct, Map = map, CasterX = x, CasterY = y });
-        Mob? firstAlive = null;
-        foreach (var m in targets)
-        {
-            if (skill == SkillData.Rush && m.Hp > 0) // the living slide along the dash
-                m.X = Math.Clamp(m.X + (facingRight ? PushPx : -PushPx),
-                    _maps[map].Info.VrLeft, _maps[map].Info.VrRight);
-            if (m.Hp > 0) firstAlive ??= m;
-        }
-        if (firstAlive != null && rng.NextDouble() * 100 < build.FinalPct)
-            hits.AddRange(_pipeline.Resolve(new[] { firstAlive }, new HitPipeline.Attack
-            { Build = build, Rng = rng, Attacker = attacker, Skill = SkillData.FinalAttack, Pct = pct, Map = map, CasterX = x, CasterY = y }));
-        return hits;
+        return _pipeline.Resolve(targets, new HitPipeline.Attack { Build = build, Rng = rng, Attacker = attacker, Skill = skill, Pct = pct, Map = map, CasterX = x, CasterY = y });
     }
 
     // One WZ damage skill cast at (x, y). A skill with a ball (BallFrames) throws it: the ball appears at the body

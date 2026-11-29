@@ -94,11 +94,11 @@ public class QuickSlotKeyTests
     {
         var table = KeyDefaults.Table();
         string key = KeyDefaults.QuickKeys()[16]; // the first cell of row 2
-        KeyBindings.ApplySkills(table, new() { [1001005] = key });
+        KeyBindings.ApplySkills(table, new() { [2101004] = key });
         var c = new InputController();
         c.Install(table);
         c.Poll(new KeyboardState(Enum.Parse<Keys>(key)), default, false, false, 0);
-        Assert.IsTrue(c.Fire(new BindTarget(BindKind.Skill, 1001005)));
+        Assert.IsTrue(c.Fire(new BindTarget(BindKind.Skill, 2101004)));
     }
 
     // The number keys are plain keys: an item binds to them like to any other key.
@@ -122,12 +122,12 @@ public class QuickSlotKeyTests
         Assert.AreEqual(32, next.Distinct().Count());
         Assert.AreEqual("Q", keys[0]); // the old list is left alone: the strip parses a list once
         var table = KeyDefaults.Table();
-        KeyBindings.ApplySkills(table, new() { [1001005] = "X" });
+        KeyBindings.ApplySkills(table, new() { [2101004] = "X" });
         var c = new InputController();
         c.Install(table);
-        Assert.AreEqual(new BindTarget(BindKind.Skill, 1001005), c.TargetOf(Enum.Parse<Keys>(next[0]))); // the cell shows X's skill
+        Assert.AreEqual(new BindTarget(BindKind.Skill, 2101004), c.TargetOf(Enum.Parse<Keys>(next[0]))); // the cell shows X's skill
         c.Poll(new KeyboardState(Keys.X), default, false, false, 0);
-        Assert.IsTrue(c.Fire(new BindTarget(BindKind.Skill, 1001005))); // and pressing X casts it
+        Assert.IsTrue(c.Fire(new BindTarget(BindKind.Skill, 2101004))); // and pressing X casts it
     }
 
     [TestMethod]

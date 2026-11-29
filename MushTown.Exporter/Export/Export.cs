@@ -193,11 +193,6 @@ public static partial class Export
             return;
         }
         var skill = WzRoot.LoadCategory(dataDir, "Skill");
-        if (!ExportSkills(skill, str, outDir, saved))
-        {
-            Environment.ExitCode = 1;
-            return;
-        }
         if (!ExportPassiveSkills(baseRoot, skill, str, item, outDir) || !ExportWzSkills(baseRoot, chara, skill, str, outDir))
         {
             Environment.ExitCode = 1;
@@ -262,7 +257,6 @@ public static partial class Export
             Potions = PotionIds.OrderBy(x => x).ToList(),
             Equips = GearIds.OrderBy(x => x).ToList(),
             CashItems = CashCoupons.Select(c => c.Id).OrderBy(x => x).ToList(),
-            Skills = Skills.Keys.OrderBy(x => x).ToList(),
             DamageSkins = DamageSkinList.Select(r => r.Skin).OrderBy(x => x).ToList(),
         });
         // Tracked art/fonts (official free Nexon fonts, see art/fonts/README.md)

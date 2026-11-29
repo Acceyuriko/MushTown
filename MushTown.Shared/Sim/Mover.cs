@@ -20,11 +20,11 @@ public struct PlayerInput
 // Moved from the Client in S2, behavior kept. The seam: the Client sets
 // Map (on load/switch) and Input (every frame), steps the world, then
 // drains the outputs (JumpSfx/Travel/FellOut). Skills poke the state
-// directly (Vy for leaps, X/Ground for the dash), same order as before.
+// directly (Vy, X/Ground), same order as before.
 public sealed class PlayerMover : Component
 {
     // Walk/jump feel, tuned by hand (approximate MapleStory values).
-    public const float WalkSpeed = 140f; // px per second (the Client scales these two by Warrior Mastery)
+    public const float WalkSpeed = 140f; // px per second
     public const float JumpV0 = -520f; // take-off velocity, px per second
     public const float Gravity = 1800f; // pull-down, px per second squared
     public const float MaxFall = 700f; // terminal velocity: long drops stop speeding up here

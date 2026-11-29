@@ -57,7 +57,7 @@ public partial class FirePoisonCombatTests
     }
 
     // Buff Duration is summed from every source: learning Buff Mastery (50%) makes the same timed buff last 50% longer than without it.
-    // The base is Iron Body's 120 s (a real timed buff in the hand table), so the same buff goes 120 s -> 180 s.
+    // The base is a 120 s timed buff, so the same buff goes 120 s -> 180 s.
     [TestMethod]
     public void BuffDuration_LearningBuffMastery_ExtendsTheSameBuff()
     {

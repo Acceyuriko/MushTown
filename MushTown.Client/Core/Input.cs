@@ -18,7 +18,7 @@ public readonly record struct BindTarget(BindKind Kind, int Id)
 
     public bool IsUi(HotkeyAction action) => Kind == BindKind.Ui && Id == (int)action;
 
-    // "Inventory", "Skill:1001005", "Item:2000000" or "Macro:2". Only the exact enum
+    // "Inventory", "Skill:2101004", "Item:2000000" or "Macro:2". Only the exact enum
     // names parse: a numeric string is not an action.
     public static bool TryParse(string text, out BindTarget target)
     {

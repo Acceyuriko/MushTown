@@ -21,7 +21,7 @@ public static class Damage
         double extraDmgPct = 0, double extraFinalPct = 0, double extraIedPct = 0) =>
         CalcResult(roll01, crit01, def, build, mobLevel, mobElemAttr, element, boss, extraDmgPct, extraFinalPct, extraIedPct).TotalDamage;
 
-    // Damaging skill: pct is the cast-time skill percentage (level and orbs
+    // Damaging skill: pct is the cast-time skill percentage (level
     // already folded in by the caster). extraDmgPct is the damage % the mob's statuses add to a magic hit; extraFinalPct is the
     // final damage % the target gives (Elemental Drain); extraIedPct is DEF ignored only for this hit (Empirical Knowledge stacks).
     public static DamageResult SkillResult(double roll01, double crit01, double def, Build build, int pct,

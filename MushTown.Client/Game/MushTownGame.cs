@@ -112,7 +112,6 @@ public partial class MushTownGame : Game
     private readonly HurtGuard _hurt = new(); // player hurt state: 60 frames, one timer with the invincibility
     private bool _upNow, _downNow; // this frame's Up and Down keys, stored before the cast loop (Teleport reads them; _mover.Input is written after the casts)
     private int _dirNow; // this frame's Left/Right keys: -1, 0 or 1 (same use)
-    private bool _canLeap = true; // War Leap: once per airtime, refreshed on ground or ladder
 
     // Net peers, keyed by server id. Empty in shot mode and after a dropped link.
     private GameServer? _server;
@@ -727,7 +726,6 @@ public partial class MushTownGame : Game
         _hurt.Tick();
         _death.Tick(dtMs);
         foreach (int id in _fighter.ExpiredBuffs) EndBuff(id); // same spot, same order (ticks run first now, ends after)
-        if (_fighter.RegenDue && !_death.Dead) PayoutRegen(); // the dead do not heal
         if (_fighter.InfinityDue && !_death.Dead) PayoutInfinity(); // Infinity's 5 s recovery
         SyncArcaneBuild(); // Arcane Aim stacks changed: refresh the snapshot and the Build
         ClampPoolsToMax(); // learn/expire shrinks the pool, a new hero's full pool lands here: clamp, never heal
@@ -814,7 +812,7 @@ public partial class MushTownGame : Game
             if (casts != null)
             {
                 casts.Sort((a, b) => a.Target.Id.CompareTo(b.Target.Id));
-                foreach (var action in casts) CastSkill(action.Target.Id, _input.Fresh(action.Target));
+                foreach (var action in casts) CastSkill(action.Target.Id);
             }
         }
         UpdateMacro(blocked);
@@ -864,7 +862,6 @@ public partial class MushTownGame : Game
             Spawn();
             SnapCamera(); // teleport: snap, don't swoosh across the map
         }
-        if (_mover.Ground != null || _mover.Climb != null) _canLeap = true; // grounded or held: the next airtime gets its leap back
 
         // The hurt state swaps the default stand for alert; any other
         // action (walk, climb, prone, a swing) keeps its own pose.

@@ -36,4 +36,13 @@ public class DamageSkinDataTests
         Assert.AreEqual(0, JsonSerializer.Deserialize<ManifestData>("{}")!.DamageSkins.Count);
     }
 
+    // An old manifest.json (made before the plain skill list was removed) still has a Skills field: it loads, the field is ignored.
+    [TestMethod]
+    public void Manifest_OldFileWithSkillsFieldStillLoads()
+    {
+        var manifest = JsonSerializer.Deserialize<ManifestData>("{\"Potions\":[2000000],\"Skills\":[1001005,1101011],\"DamageSkins\":[1332]}")!;
+        CollectionAssert.AreEqual(new[] { 2000000 }, manifest.Potions);
+        CollectionAssert.AreEqual(new[] { 1332 }, manifest.DamageSkins);
+    }
+
 }

@@ -65,12 +65,7 @@ public partial class MushTownGame
 
         var worn = ItemData.EquipBonus(chara.Equips, _items);
         _hasWeapon = worn.weapon > 0;
-        if (_hasWeapon)
-        {
-            mods.Add(new(StatKey.ATT, StatValueType.FLAT, worn.weapon, StatSource.Equipment));
-            mods.Add(new(StatKey.ATT, StatValueType.FLAT,
-                _skills[SkillData.GuardianArmor].Atk * SkillLv(SkillData.GuardianArmor), StatSource.Skill));
-        }
+        if (_hasWeapon) mods.Add(new(StatKey.ATT, StatValueType.FLAT, worn.weapon, StatSource.Equipment));
         // A mage has the fixed stage; the others take the stage of the worn weapon (no weapon: no stage).
         if (StatTables.AttackSpeed(CurrentJob().Main == StatKey.INT, WornWeapon(chara)?.AttackSpeed ?? 0) is { } speed)
             mods.Add(speed);
@@ -84,38 +79,8 @@ public partial class MushTownGame
         mods.Add(DefaultPassives.MapleWarrior(StatKey.LUK, chara.Luk));
         mods.AddRange(HyperStats);
 
-        int training = SkillLv(SkillData.PhysicalTraining);
-        int agile = SkillLv(SkillData.AgileArms);
-        mods.Add(new(StatKey.STR, StatValueType.FLAT, _skills[SkillData.PhysicalTraining].Str * training, StatSource.Skill));
-        mods.Add(new(StatKey.DEX, StatValueType.FLAT, _skills[SkillData.PhysicalTraining].Dex * training, StatSource.Skill));
-        mods.Add(new(StatKey.STR, StatValueType.FLAT, _skills[SkillData.AgileArms].Str * agile, StatSource.Skill));
-
-        mods.Add(_skills[SkillData.WeaponMastery].FinalDamageModifier(SkillLv(SkillData.WeaponMastery))); // WZ: "Final Damage": its own zone
-        mods.Add(new(StatKey.CRIT_RATE, StatValueType.FLAT,
-            _skills[SkillData.WeaponMastery].CritPct * SkillLv(SkillData.WeaponMastery)
-            + _skills[SkillData.ChanceAttack].CritPct * SkillLv(SkillData.ChanceAttack), StatSource.Skill));
-
-        // Iron Body is a buff while it runs: its DEF is its own Buff record. Its HP% and Warrior Mastery's HP
-        // are always on and come from StatTables.Vitals (WZ numbers), not from the skill data.
-        bool ironBody = _fighter.Buffs.ContainsKey(SkillData.IronBody);
-        mods.Add(new(StatKey.MAX_HP, StatValueType.PERCENT,
-            _skills[SkillData.Endure].HpPct * SkillLv(SkillData.Endure), StatSource.Skill));
-
-        mods.Add(new(StatKey.DEF, StatValueType.FLAT,
-            ironBody ? _skills[SkillData.IronBody].DefPct * SkillLv(SkillData.IronBody) : 0, StatSource.Buff));
-        mods.Add(new(StatKey.DEF, StatValueType.FLAT,
-            _skills[SkillData.GuardianArmor].DefPct * SkillLv(SkillData.GuardianArmor)
-            + _skills[SkillData.Endure].DefPct * SkillLv(SkillData.Endure), StatSource.Skill));
-
-        int movePct = _skills[SkillData.WarriorMastery].MovePct * SkillLv(SkillData.WarriorMastery);
         mods.Add(new(StatKey.SPEED, StatValueType.FLAT, PlayerMover.WalkSpeed, StatSource.Base));
-        mods.Add(new(StatKey.SPEED, StatValueType.PERCENT, movePct, StatSource.Skill));
         mods.Add(new(StatKey.JUMP, StatValueType.FLAT, PlayerMover.JumpV0, StatSource.Base));
-        mods.Add(new(StatKey.JUMP, StatValueType.PERCENT, movePct, StatSource.Skill));
-
-        if (_fighter.Buffs.ContainsKey(SkillData.SpiritBlade))
-            mods.Add(new(StatKey.ATT_PCT, StatValueType.PERCENT,
-                _skills[SkillData.SpiritBlade].AtkPct * SkillLv(SkillData.SpiritBlade), StatSource.Buff));
 
         // The stat part of Defense reads the final STR, DEX and LUK, so it is added after a first pass.
         var total = StatAggregator.Aggregate(mods);
@@ -162,7 +127,6 @@ public partial class MushTownGame
     {
         var chara = _save?.Slots[_slot];
         if (chara == null) return Progression.Beginner;
-        int finalAttack = _skills[SkillData.FinalAttack].ProcPct * SkillLv(SkillData.FinalAttack);
         var job = CurrentJob(); // the class picks the main and sub stat and physical or magic attack
         bool mage = chara.Job == StatTables.FirePoisonMage;
         var mpEater = mage ? WzSkillStats.MpEater(_wzSkills) : default;
@@ -180,7 +144,7 @@ public partial class MushTownGame
             DamageChain.TotalAttack(_stats, job.Main == StatKey.INT),
             (int)_stats.IntValue(StatKey.DAMAGE_PCT),
             (int)_stats.IntValue(StatKey.CRIT_RATE),
-            finalAttack,
+            0, // FinalPct (no skill sets it)
             (int)_stats.IntValue(StatKey.BOSS_PCT),
             (int)_stats.IntValue(StatKey.NORMAL_PCT),
             (int)Math.Round((DamageChain.FinalDamageMultiplier(_stats) - 1) * 100),

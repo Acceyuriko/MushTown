@@ -86,25 +86,22 @@ public class MobAiTests
         Assert.AreEqual(60f, world.MobsOn(7)[0].X); // still walked
     }
 
-    // Rush shoves the mob off the edge: it falls straight down, and the void
-    // pops it back home (no ground anywhere under x=250).
+    // A mob that stands off the edge (no ground anywhere under x=250): it falls straight down, and the void
+    // pops it back home.
     [TestMethod]
-    public void Tick_FallLandsPushedMobThenVoidPopsHome()
+    public void Tick_MobOffTheEdgeFallsThenVoidPopsHome()
     {
         using var assets = new TempAssets();
-        assets.AddMap(7, """[{"MobId":100000,"X":190,"Cy":100}]""", Flat);
+        assets.AddMap(7, """[{"MobId":100000,"X":250,"Cy":100}]""", Flat);
         assets.AddMob(100000, 100000);
-        assets.AddSkill(SkillData.Rush, 150, 6);
         var world = new MobWorld(assets.Dir);
         world.EnterMap(7);
 
-        world.SkillStrike(7, 190, 100, true, new Random(0), Progression.Beginner, SkillData.Rush, 200);
-        Assert.AreEqual(250f, world.MobsOn(7)[0].X);
         world.Tick(100, new List<(int id, int map, float x, float y)>());
         Assert.AreEqual(250f, world.MobsOn(7)[0].X);
         Assert.AreEqual(170f, world.MobsOn(7)[0].Y); // 700px/s for 100ms
         world.Tick(20000, new List<(int id, int map, float x, float y)>());
-        Assert.AreEqual(190f, world.MobsOn(7)[0].X); // void pop: back home
+        Assert.AreEqual(250f, world.MobsOn(7)[0].X); // void pop: back home
         Assert.AreEqual(100f, world.MobsOn(7)[0].Y);
     }
 
@@ -403,19 +400,16 @@ public class MobAiTests
         Assert.AreEqual(107f, fresh[0].Y);
     }
 
-    // Rush never shoves a mob past the VR walls (or Walk would flip in place).
+    // A mob standing on a VR wall turns in place and then walks away (Walk would flip in place).
     [TestMethod]
-    public void Rush_ClampsToVr()
+    public void Tick_MobOnVrWall_TurnsThenWalksAway()
     {
         using var assets = new TempAssets();
-        assets.AddMap(7, """[{"MobId":100000,"X":10,"Cy":100}]""", Flat, 0, -1000, 1000, 1000);
+        assets.AddMap(7, """[{"MobId":100000,"X":0,"Cy":100}]""", Flat, 0, -1000, 1000, 1000);
         assets.AddMob(100000, 99999, 0, 35, 5, 40, 200);
-        assets.AddSkill(SkillData.Rush, 160, 6);
         var world = new MobWorld(assets.Dir);
         world.EnterMap(7);
 
-        world.SkillStrike(7, 100, 100, false, new Random(0), Progression.Beginner, SkillData.Rush, 200);
-        Assert.AreEqual(0f, world.MobsOn(7)[0].X);
         world.Tick(100, Solo(900)); // wall: turns in place
         Assert.AreEqual(0f, world.MobsOn(7)[0].X);
         world.Tick(100, Solo(900)); // walks away: no flip loop

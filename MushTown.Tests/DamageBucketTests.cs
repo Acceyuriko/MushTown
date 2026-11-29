@@ -399,16 +399,13 @@ public partial class FirePoisonCombatTests
         Assert.AreEqual(withLayer, tick.Damage);
     }
 
-    // Warrior line. Weapon Mastery's WZ text: "Final Damage: +#pdR%": a final damage multiplier, not a damage point (the stat panel's damage % stays 0).
+    // A MULTIPLIER record on FINAL_DAMAGE_PCT is a final damage multiplier, not a damage point (the stat panel's damage % stays 0): it multiplies with the other final damage sources.
     [TestMethod]
-    public void WeaponMastery_IsFinalDamage()
+    public void FinalDamageMultiplierRecords_MultiplyEachOther()
     {
-        var mastery = new SkillData { SkillId = SkillData.WeaponMastery, MaxLevel = 10, Kind = SkillData.KindPassive, DmgPct = 2 };
-        var mod = mastery.FinalDamageModifier(10);
-        Assert.AreEqual(new StatModifier(StatKey.FINAL_DAMAGE_PCT, StatValueType.MULTIPLIER, 1.2, StatSource.Skill), mod);
+        var mod = new StatModifier(StatKey.FINAL_DAMAGE_PCT, StatValueType.MULTIPLIER, 1.2, StatSource.Skill);
         var snap = StatAggregator.Aggregate(new[] { mod, new StatModifier(StatKey.FINAL_DAMAGE_PCT, StatValueType.MULTIPLIER, 1.35, StatSource.Skill, "Heroic") });
-        Assert.AreEqual(1.2 * 1.35, DamageChain.FinalDamageMultiplier(snap), 1e-9); // it multiplies with the other final damage sources
+        Assert.AreEqual(1.2 * 1.35, DamageChain.FinalDamageMultiplier(snap), 1e-9);
         Assert.AreEqual(0, snap.Value(StatKey.DAMAGE_PCT));
-        Assert.AreEqual(1.0, mastery.FinalDamageModifier(0).Value); // not learned: neutral
     }
 }

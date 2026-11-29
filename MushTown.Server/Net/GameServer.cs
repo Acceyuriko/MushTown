@@ -672,7 +672,7 @@ public sealed partial class GameServer : IDisposable
     // and Build like a swing (their hits carry the skill id for hit sparks); a
     // skill that throws a ball (Energy Bolt) only sends the ball here, and the
     // hits come from the tick loop when it arrives;
-    // utility (War Leap) and buffs move on the caster's own screen, so the
+    // buffs and other non-damage casts move on the caster's own screen, so the
     // server only relays the effect. The caster plays its own effect live
     // and skips this echo. Unknown skill ids mean a foreign client. No
     // MP/cooldown/level checks: LAN self-play trusts the client (the

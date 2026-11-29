@@ -228,7 +228,7 @@ public partial class FirePoisonCombatTests
     [TestMethod]
     public void Fighter_Reset_ClearsShieldCooldownsAndBuffs()
     {
-        var fighter = new Fighter { StatusShield = 10, Orbs = 3 };
+        var fighter = new Fighter { StatusShield = 10 };
         fighter.Cooldowns[Adaptation] = 240_000f;
         fighter.Buffs[WzSkillData.Meditation] = 1000f;
         fighter.Reset();
@@ -236,7 +236,6 @@ public partial class FirePoisonCombatTests
         Assert.AreEqual(0, fighter.StatusShield);
         Assert.AreEqual(0, fighter.Cooldowns.Count);
         Assert.AreEqual(0, fighter.Buffs.Count);
-        Assert.AreEqual(0, fighter.Orbs);
     }
 
     // The status interface is empty and nothing implements it yet (a status will implement it and ask TryBlockStatus before it is put on).

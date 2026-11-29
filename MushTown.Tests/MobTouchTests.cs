@@ -180,19 +180,6 @@ public class MobTouchTests
         Assert.AreEqual(2205, StatAggregator.Aggregate(mods).IntValue(StatKey.DEF)); // (1900 + 105) x 1.10 = 2205.5
     }
 
-    // The warrior skills' DEF records stay points (the DefPct field name is old): the Hero's adds
-    // DefPct x level points to the added DEF, the Fire/Poison has none.
-    [TestMethod]
-    public void WarriorDefRecords_StayPoints_HeroOnly()
-    {
-        var guardian = new SkillData { SkillId = SkillData.GuardianArmor, MaxLevel = 2, DefPct = 10 };
-        StatModifier Record(int job) => new(StatKey.DEF, StatValueType.FLAT, guardian.DefPct * JobSkills.Level(job, guardian), StatSource.Skill);
-        var baseDef = new StatModifier(StatKey.DEF, StatValueType.FLAT, 1000, StatSource.Base);
-
-        Assert.AreEqual(1020, StatAggregator.Aggregate(new[] { baseDef, Record(StatTables.Hero) }).IntValue(StatKey.DEF));
-        Assert.AreEqual(1000, StatAggregator.Aggregate(new[] { baseDef, Record(StatTables.FirePoisonMage) }).IntValue(StatKey.DEF));
-    }
-
     // The dodge chance (StrategyWiki Dodge Rate): [sqrt(DEX + 2 LUK) - sqrt(acc) - 2 x (mob level - player level)], 0..90.
     [TestMethod]
     public void Dodge_LukCountsDoubleDexAndAccCutsIt()

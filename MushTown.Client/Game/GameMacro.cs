@@ -94,6 +94,6 @@ public partial class MushTownGame
         foreach (var action in _input.Actions)
             if (action.Target.Kind == BindKind.Macro && action.Fire && Hero is { } chara && !MacroBook.IsEmpty(chara, action.Target.Id))
                 _macro.Start(chara.Macros![action.Target.Id]);
-        _macro.Step(() => _fighter.AttackLock > 0, id => CastSkill(id, false));
+        _macro.Step(() => _fighter.AttackLock > 0, CastSkill);
     }
 }

@@ -42,11 +42,10 @@ public static class StatTables
         _ => new(StatKey.STR, StatKey.DEX, WeaponType.Default),
     };
 
-    // The max HP / MP records of a job at a level: the base, plus the max-level job skills that raise it.
-    // The skill numbers are WZ's (hp-mp.md section 3): Warrior Mastery lv2mhp 20 and Iron Body mhpR 20 at
-    // level 20. lv2mhp is per character level, so it is one FLAT record of coefficient x level. The Fire/Poison
-    // Mage has no skill record here: its MP Boost is a real skill (WzSkillStats). A job without a row plays
-    // the Hero's skills.
+    // The max HP / MP records of a job at a level: the base, plus (for a job that is not the Fire/Poison Mage) two HP records
+    // that are the Hero's HP numbers. They come from the deleted Warrior Mastery (lv2mhp 20 per character level, one FLAT record of
+    // coefficient x level) and Iron Body (mhpR 20), WZ numbers of hp-mp.md section 3. The Hero's HP stays as it was; whether to delete the two records
+    // is for the user to decide. They are not skills any more. The Fire/Poison Mage has no such record: its MP Boost is a real skill (WzSkillStats).
     public static IEnumerable<StatModifier> Vitals(int jobId, int level)
     {
         yield return new(StatKey.MAX_HP, StatValueType.FLAT, Progression.MaxHp(level, jobId), StatSource.Base);

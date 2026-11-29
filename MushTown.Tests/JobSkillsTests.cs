@@ -5,19 +5,15 @@ namespace MushTown.Tests;
 [TestClass]
 public class JobSkillsTests
 {
+    // The Hero has no skills (the warrior line was deleted): five empty pages, and no skill is the Hero's.
     [TestMethod]
-    public void Hero_OwnsEveryWarriorLineSkill_IncludingEndure()
+    public void Hero_OwnsNoSkill()
     {
-        var all = new[]
-        {
-            SkillData.SlashBlast, SkillData.IronBody, SkillData.WarLeap, SkillData.WarriorMastery, SkillData.LeapAttack, SkillData.GuardianArmor,
-            SkillData.Brandish, SkillData.WeaponMastery, SkillData.SpiritBlade, SkillData.ComboAttack, SkillData.FlashBlade, SkillData.AgileArms, SkillData.FinalAttack, SkillData.PhysicalTraining,
-            SkillData.IntrepidSlash, SkillData.BeamBlade, SkillData.Rush, SkillData.ScarringSword, SkillData.ComboSynergy, SkillData.SelfRecovery, SkillData.ChanceAttack, SkillData.Endure,
-        };
-
-        Assert.AreEqual(all.Length, JobSkills.Pages(StatTables.Hero).Sum(p => p.Length));
-        foreach (int id in all) Assert.IsTrue(JobSkills.Has(StatTables.Hero, id), $"Hero lacks {id}");
-        Assert.IsTrue(JobSkills.Has(StatTables.Hero, SkillData.Endure));
+        var pages = JobSkills.Pages(StatTables.Hero);
+        Assert.AreEqual(5, pages.Length);
+        Assert.IsTrue(pages.All(p => p.Length == 0));
+        foreach (int id in JobSkills.Pages(StatTables.FirePoisonMage).SelectMany(p => p))
+            Assert.IsFalse(JobSkills.Has(StatTables.Hero, id), $"Hero owns {id}");
     }
 
     // Meteor Shower's passive (WZ 2120013, invisible) is the same skill as the active: the skill window lists only the active, and the passive stays the job's skill (it still works).
@@ -37,7 +33,7 @@ public class JobSkillsTests
     }
 
     [TestMethod]
-    public void FirePoison_OwnsTheFirstFourPages_NotEndureNorAnyWarriorSkill()
+    public void FirePoison_OwnsTheFirstFourPages()
     {
         Assert.AreEqual(5, JobSkills.Pages(StatTables.FirePoisonMage).Length);
         for (int page = 0; page < 4; page++)
@@ -46,9 +42,6 @@ public class JobSkillsTests
         Assert.IsTrue(JobSkills.Pages(StatTables.FirePoisonMage)[1].Contains(WzSkillData.Ignite));
         Assert.IsTrue(JobSkills.Pages(StatTables.FirePoisonMage)[2].Contains(WzSkillData.TeleportMastery));
         Assert.IsTrue(JobSkills.Pages(StatTables.FirePoisonMage)[3].Contains(WzSkillData.Infinity));
-        foreach (int id in JobSkills.Pages(StatTables.Hero).SelectMany(p => p))
-            Assert.IsFalse(JobSkills.Has(StatTables.FirePoisonMage, id), $"Fire/Poison owns {id}");
-        Assert.IsFalse(JobSkills.Has(StatTables.FirePoisonMage, SkillData.Endure));
     }
 
     private static SkillData Def(int id, int maxLevel, int mp = 10) =>
@@ -57,36 +50,20 @@ public class JobSkillsTests
     [TestMethod]
     public void Level_IsMaxForOwnJob_ZeroForAnotherJob()
     {
-        var endure = Def(SkillData.Endure, 30);
-        var brandish = Def(SkillData.Brandish, 20);
-        Assert.AreEqual(30, JobSkills.Level(StatTables.Hero, endure));
-        Assert.AreEqual(20, JobSkills.Level(StatTables.Hero, brandish));
-        Assert.AreEqual(0, JobSkills.Level(StatTables.FirePoisonMage, endure));
-        Assert.AreEqual(0, JobSkills.Level(StatTables.FirePoisonMage, brandish));
+        var flameOrb = Def(WzSkillData.FlameOrb, 30);
+        var other = Def(9000001, 20); // a skill no job owns
+        Assert.AreEqual(30, JobSkills.Level(StatTables.FirePoisonMage, flameOrb));
+        Assert.AreEqual(0, JobSkills.Level(StatTables.Hero, flameOrb));
+        Assert.AreEqual(0, JobSkills.Level(StatTables.FirePoisonMage, other));
     }
 
     // The client casts through Progression.CanCast with this level: level 0 never casts.
     [TestMethod]
-    public void FirePoison_CannotCastHeroSkills_HeroCan()
+    public void OtherJob_CannotCast_OwnJobCan()
     {
-        var brandish = Def(SkillData.Brandish, 20);
+        var flameOrb = Def(WzSkillData.FlameOrb, 30);
         var rich = new CharaSlot { Level = 200, Mp = 1000 };
-        Assert.IsFalse(Progression.CanCast(rich, brandish, JobSkills.Level(StatTables.FirePoisonMage, brandish), 0));
-        Assert.IsTrue(Progression.CanCast(rich, brandish, JobSkills.Level(StatTables.Hero, brandish), 0));
-    }
-
-    // RefreshStats (client, needs the game) adds Endure as HpPct x level. Here that one record is built the same
-    // way on top of Vitals + the default passives: Fire/Poison stays at the test values, Hero gains HP.
-    [TestMethod]
-    public void MaxHp_FirePoisonHasNoEndureRecord_HeroDoes()
-    {
-        var endure = Def(SkillData.Endure, 30);
-        endure.HpPct = 1;
-        StatModifier Record(int job) => new(StatKey.MAX_HP, StatValueType.PERCENT, endure.HpPct * JobSkills.Level(job, endure), StatSource.Skill);
-        var mage = StatAggregator.Aggregate(StatTables.Vitals(StatTables.FirePoisonMage, 200).Concat(DefaultPassives.All).Append(Record(StatTables.FirePoisonMage)));
-        var hero = StatAggregator.Aggregate(StatTables.Vitals(StatTables.Hero, 200).Concat(DefaultPassives.All));
-        var heroEndure = StatAggregator.Aggregate(StatTables.Vitals(StatTables.Hero, 200).Concat(DefaultPassives.All).Append(Record(StatTables.Hero)));
-        Assert.AreEqual(20_611, mage.IntValue(StatKey.MAX_HP));
-        Assert.IsTrue(heroEndure.IntValue(StatKey.MAX_HP) > hero.IntValue(StatKey.MAX_HP));
+        Assert.IsFalse(Progression.CanCast(rich, flameOrb, JobSkills.Level(StatTables.Hero, flameOrb), 0));
+        Assert.IsTrue(Progression.CanCast(rich, flameOrb, JobSkills.Level(StatTables.FirePoisonMage, flameOrb), 0));
     }
 }

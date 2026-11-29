@@ -69,7 +69,7 @@ public static class Progression
     // Combat stats the client sends the server (Build message) so damage is
     // judged on the real attacker. Beginner is the default for clients that
     // never sent one (CLI sessions). DmgPct/CritPct/FinalPct fold every
-    // skill source client-side (passives, buffs, orbs stay in SkillCast).
+    // skill source client-side (passives and buffs).
     public static readonly Build Beginner = new(4, 4, WeaponAtk, 0, 0, 0);
 
     // Active damage pct at a skill level: lv 1 deals DmgLo, max deals DmgHi,
@@ -338,8 +338,8 @@ public static class Progression
 
 // The attacker's combat stats. Str/Dex hold the final main and sub stat of the job (a Fire/Poison Mage: INT and
 // LUK; the names stay).
-// WeaponAtk is the final total attack. FinalPct is the Final Attack proc
-// chance (not final damage; the chain has its own FinalDamagePct).
+// WeaponAtk is the final total attack. FinalPct is not read by anything now (the field stays so the
+// Build message and its positional constructor do not change).
 // WeaknessProp is Elemental Weakness: the chance, in percent, that one of our hits marks the mob (0 = not learned).
 // SkillMasteryPct is the mastery that skills add to the weapon's own (Spell Mastery), percent points.
 // MpEaterProp is MP Eater: the chance, in percent, that a mob we hit gives MP back (0 = not learned); MpEaterPct and

@@ -220,8 +220,7 @@ public partial class MushTownGame
     // across a remap, or a join racing a swing on another thread.
     // mine + dead means we landed the killing blow: claim the EXP.
     // A skill hit also plants the skill's spark on the mob's body (skills
-    // without spark art, like Scarring Sword, skip it). Our own hits feed
-    // the combo orb while Combo Attack lives (its bonus hits don't recurse).
+    // without spark art skip it).
     // The hits of one cast must be taken in the same frame (they find each other by Age == 0 and the mob), or the stack
     // is wrong.
     // settle false: a later segment of a multi-segment cast, which only shows its number (the first segment already set
@@ -267,13 +266,6 @@ public partial class MushTownGame
             if (wz != null) UseArt(spark, wz, "hit");
             else spark.Frames = hitArt;
             spark.X = m.X; spark.Y = m.Y - bodyH / 2; spark.FacingRight = true;
-        }
-        if (settle && mine && skill != SkillData.FinalAttack && _fighter.Buffs.ContainsKey(SkillData.ComboAttack))
-        {
-            int chance = _skills[SkillData.ComboAttack].OrbChance * SkillLv(SkillData.ComboAttack)
-                + _skills[SkillData.ComboSynergy].SynChance * SkillLv(SkillData.ComboSynergy);
-            if (Random.Shared.NextDouble() * 100 < chance) // visible count: rolled client-side, shown in the window
-                _fighter.Orbs = Math.Min(_fighter.Orbs + 1, _skills[SkillData.ComboAttack].OrbMax);
         }
         // Arcane Aim (a Fire/Poison Mage passive): a hit rolls its chance to add a stack (at most y), which boosts the damage % for 5 s.
         // A DoT tick is not our hit (dot above), and the stacks are refreshed here at once; SyncArcaneBuild sends the new Build next frame.

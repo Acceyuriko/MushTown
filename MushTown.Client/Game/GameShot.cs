@@ -456,8 +456,7 @@ public partial class MushTownGame
     }
 
     // --timers: above 0 the shield is cast and spent for real (BlockStatus x10: the cooldown starts), the effects play out, and the cooldown is aged until
-    // that many seconds of the 240 s are left; then three timed buffs go live, each with its whole time raised by Buff Duration, and aged by 30/100/120 s
-    // (Iron Body 120 s base: minutes; Combo Attack 180 s; Spirit Blade 120 s): the countdowns run past the WZ base, so the extension is visible.
+    // that many seconds of the 240 s are left.
     private void PoseTimers()
     {
         if (_shotTimers > 0)
@@ -471,12 +470,6 @@ public partial class MushTownGame
             RunShotFly(2500);
             _fighter.Tick(_fighter.Cooldowns[wz.SkillId] - _shotTimers * 1000f);
         }
-        _fighter.StartBuff(SkillData.IronBody, BuffMsWithDuration(_skills[SkillData.IronBody].BuffMs));
-        _fighter.StartBuff(SkillData.ComboAttack, BuffMsWithDuration(_skills[SkillData.ComboAttack].BuffMs));
-        _fighter.StartBuff(SkillData.SpiritBlade, BuffMsWithDuration(_skills[SkillData.SpiritBlade].BuffMs));
-        _fighter.Buffs[SkillData.IronBody] = BuffTotalMs(SkillData.IronBody) - 30_000;
-        _fighter.Buffs[SkillData.ComboAttack] = BuffTotalMs(SkillData.ComboAttack) - 100_000;
-        _fighter.Buffs[SkillData.SpiritBlade] = BuffTotalMs(SkillData.SpiritBlade) - 120_000;
     }
 
     // The world runs ms after a cast, in 16 ms steps: the effects and the numbers age; the mobs and the hero stay posed.

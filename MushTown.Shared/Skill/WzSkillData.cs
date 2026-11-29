@@ -2,7 +2,7 @@ namespace MushTown.Shared;
 
 // One skill read straight from the WZ skill node (the Fire/Poison line): the numbers of every level
 // (the common formulas, already worked out), the rectangles, the flags, and the tooltip text at max
-// level. This is a table of its own: the warrior SkillData is a hand-made feel table and is not
+// level. This is a table of its own: the plain SkillData is a hand-made feel table and is not
 // extended. Energy Bolt is cast (the ball flies, the rectangle and the segments judge on arrival, the art); Flame Orb and Explosion are cast (no ball:
 // the rectangle judges at the body action's attack frame); Meditation is a passive (MATT, always on); Elemental Adaptation is cast (a shield of
 // StatusShield layers, Fighter.TryBlockStatus; its status and elemental resistance are always on, WzSkillStats.Modifiers); Teleport is cast (TeleportRules);

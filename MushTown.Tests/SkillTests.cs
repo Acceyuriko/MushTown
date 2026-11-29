@@ -6,8 +6,9 @@ namespace MushTown.Tests;
 [TestClass]
 public class SkillTests
 {
-    private const int Slash = SkillData.SlashBlast;
-    private const int Leap = SkillData.WarLeap;
+    // Test-only plain skills (no real skill uses the plain table now): a damaging active and a zero-damage utility one.
+    private const int Slash = 9000001;
+    private const int Leap = 9000002;
 
     // SkillCalc = the panel roll times the skill's percent, then the same
     // defense/min-1 tail. Beginner 2..7 at 150% pins 3..10, a crit 15.
@@ -116,44 +117,7 @@ public class SkillTests
         Assert.ThrowsException<InvalidDataException>(() => world.IsDamageSkill(999999));
     }
 
-    // Final Attack: a learned proc adds one bonus hit on the nearest
-    // survivor, tagged with the Final Attack skill id.
-    [TestMethod]
-    public void SkillStrike_FinalAttack_BonusHit()
-    {
-        using var assets = new TempAssets();
-        assets.AddMap(7, """[{"MobId":100000,"X":0,"Cy":100},{"MobId":100000,"X":50,"Cy":100}]""");
-        assets.AddMob(100000, 100000);
-        assets.AddSkill(Slash, 160, 6);
-        var world = new MobWorld(assets.Dir);
-        world.EnterMap(7);
-        var proc = new Build(4, 4, 32, 0, 0, 100);
-        var hits = world.SkillStrike(7, 0, 100, true, new Random(5), proc, Slash, 150);
-        Assert.AreEqual(3, hits.Count); // two mains + one bonus
-        Assert.AreEqual(SkillData.FinalAttack, hits[2].Skill);
-        Assert.AreEqual(world.MobsOn(7)[0].Uid, hits[2].Uid); // nearest survivor
-        var noProc = world.SkillStrike(7, 0, 100, true, new Random(6), Progression.Beginner, Slash, 150);
-        Assert.AreEqual(2, noProc.Count); // unlearned: no bonus hit
-    }
-
-    // Rush shoves every mob it hits 60px along the caster's facing.
-    [TestMethod]
-    public void SkillStrike_Rush_PushesMobs()
-    {
-        using var assets = new TempAssets();
-        assets.AddMap(7, """[{"MobId":100000,"X":0,"Cy":100}]""");
-        assets.AddMob(100000, 100000);
-        assets.AddSkill(SkillData.Rush, 160, 6);
-        var world = new MobWorld(assets.Dir);
-        world.EnterMap(7);
-        var hits = world.SkillStrike(7, -50, 100, true, new Random(7), Progression.Beginner, SkillData.Rush, 200);
-        Assert.AreEqual(1, hits.Count);
-        Assert.AreEqual(60f, world.MobsOn(7)[0].X);
-        world.SkillStrike(7, 110, 100, false, new Random(8), Progression.Beginner, SkillData.Rush, 200);
-        Assert.AreEqual(0f, world.MobsOn(7)[0].X); // facing left shoves back
-    }
-
-    // Full loop over TCP: a Slash Blast is judged (both clients see the
+    // Full loop over TCP: a plain damaging skill is judged (both clients see the
     // skill-tagged hit), and the peer gets the effect relay. The caster
     // plays its own effect live: no echo lands in its queue (it would arrive
     // before its own hit on the same stream, so this read is exact).
@@ -194,11 +158,11 @@ public class SkillTests
         Assert.IsFalse(a.TryTakeFx(out _)); // no echo for the caster
     }
 
-    // War Leap moves on the caster's own screen: the server relays the
-    // effect and judges nothing. The kill below proves it: a phantom leap
+    // A zero-damage skill moves on the caster's own screen: the server relays the
+    // effect and judges nothing. The kill below proves it: a phantom
     // hit would land in the queue ahead of the killing blow.
     [TestMethod]
-    public void Loopback_WarLeap_RelaysOnly()
+    public void Loopback_UtilitySkill_RelaysOnly()
     {
         using var assets = new TempAssets();
         assets.AddMap(9, """[{"MobId":100000,"X":0,"Cy":100}]""");
@@ -223,7 +187,7 @@ public class SkillTests
         Assert.AreEqual(Leap, fx.Skill);
         a.SendSkillCast(Slash, 150);
         Assert.AreEqual(Slash, WaitTakeFx(b).Skill);
-        Assert.AreEqual(0, WaitTakeMob(b).HpLeft); // first hit is the kill: the leap judged nothing
+        Assert.AreEqual(0, WaitTakeMob(b).HpLeft); // first hit is the kill: the utility skill judged nothing
         Assert.AreEqual(0, WaitTakeMob(a).HpLeft);
         Assert.IsFalse(a.TryTakeFx(out _)); // no echo for the caster either
     }

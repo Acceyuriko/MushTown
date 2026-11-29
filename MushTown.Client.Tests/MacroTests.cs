@@ -131,23 +131,23 @@ public class MacroTests
     [TestMethod]
     public void ThreeOfTheSameSkill_WithACooldown_OnlyTheFirstCasts()
     {
-        var skill = Active(1101011, 3000);
-        CollectionAssert.AreEqual(new[] { 1101011 }, RunWithCosts(new[] { 1101011, 1101011, 1101011 }, skill));
+        var skill = Active(2101005, 3000);
+        CollectionAssert.AreEqual(new[] { 2101005 }, RunWithCosts(new[] { 2101005, 2101005, 2101005 }, skill));
     }
 
-    // Slash Blast has no cooldown in the WZ: three of it cast three times, each after the pose.
+    // A skill with no cooldown: three of it cast three times, each after the pose.
     [TestMethod]
     public void ThreeOfTheSameSkill_WithNoCooldown_AllCast()
     {
-        var skill = Active(1001005, 0);
-        CollectionAssert.AreEqual(new[] { 1001005, 1001005, 1001005 }, RunWithCosts(new[] { 1001005, 1001005, 1001005 }, skill));
+        var skill = Active(2101004, 0);
+        CollectionAssert.AreEqual(new[] { 2101004, 2101004, 2101004 }, RunWithCosts(new[] { 2101004, 2101004, 2101004 }, skill));
     }
 
     [TestMethod]
     public void ThreeDifferentSkills_AllCastInOrder()
     {
-        var defs = new[] { Active(1001005, 3000), Active(1101011, 4000), Active(1111010, 5000) };
-        CollectionAssert.AreEqual(new[] { 1001005, 1101011, 1111010 }, RunWithCosts(new[] { 1001005, 1101011, 1111010 }, defs));
+        var defs = new[] { Active(2101004, 3000), Active(2101005, 4000), Active(2111002, 5000) };
+        CollectionAssert.AreEqual(new[] { 2101004, 2101005, 2111002 }, RunWithCosts(new[] { 2101004, 2101005, 2111002 }, defs));
     }
 
     [TestMethod]

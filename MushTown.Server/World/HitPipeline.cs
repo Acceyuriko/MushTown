@@ -2,7 +2,7 @@ using MushTown.Shared;
 
 namespace MushTown.Server;
 
-// The one damage pipeline of the mob world. A basic swing, a skill hit (WZ skills and the warrior skills) and a DoT tick all go through
+// The one damage pipeline of the mob world. A basic swing, a skill hit (WZ skills and plain skills) and a DoT tick all go through
 // Resolve; nobody orders the steps for himself. The user's rule: a skill puts its bad status on the mob FIRST and the damage is
 // calculated after, so the first hit already carries the status. The five steps, in order, for all the targets of one attack:
 //   1. Collect the statuses of each target, the ones this attack is about to add included: the status rolls (Elemental Weakness mark,

@@ -9,9 +9,6 @@ namespace MushTown.Client;
 // Combat: swings, skills, casts, hurt/death, and the hit feedback pools.
 public partial class MushTownGame
 {
-    private const int DashPx = 220; // Rush/Flash Blade carry the caster this far along facing
-    private const float DiveV = 900f; // Leap Attack slams down this fast (past MaxFall on purpose)
-    private const int LeapRange = 400; // Leap Attack needs a platform within this far below
     private static readonly Color HurtPurple = new(200, 130, 255);
 
     // Pooled spawn: a number is a node now, so a pop puts it back in the tree
@@ -534,50 +531,10 @@ public partial class MushTownGame
 
     // One skill, whatever its shape: the binding table only says which skill
     // fired; the conditions stay here (the old per-key branches, id-keyed).
-    private void CastSkill(int id, bool fresh)
+    private void CastSkill(int id)
     {
         switch (id)
         {
-            case SkillData.WarLeap:
-                // Once per airtime, mid-swing allowed (no attack-lock check).
-                if (_mover.Ground == null && _mover.Climb == null && _canLeap && TryPaySkill(id))
-                {
-                    _mover.Vy = OwnJump();
-                    _canLeap = false;
-                    PlaySfx("jump");
-                    SpawnCastFx(id, _mover.X, _mover.Y, _mover.FacingRight);
-                    if (_net != null && _net.Connected) _net.SendSkillCast(id, 0);
-                }
-                return;
-            case SkillData.LeapAttack:
-                if (_mover.Ground == null && _mover.Climb == null && _fighter.AttackLock <= 0 && HasJudge()
-                    && DiveGround() && TryPaySkill(id))
-                {
-                    _mover.Vy = DiveV;
-                    CastActive(id);
-                }
-                return;
-            case SkillData.IronBody:
-            case SkillData.SpiritBlade:
-                if (_fighter.Buffs.ContainsKey(id)) return;
-                if (_mover.Climb == null && _fighter.AttackLock <= 0 && TryPaySkill(id)) CastBuff(id);
-                return;
-            case SkillData.ComboAttack:
-                if (_mover.Climb != null || _fighter.AttackLock > 0) return;
-                if (_fighter.Buffs.ContainsKey(id))
-                {
-                    if (fresh) EndBuff(id);
-                }
-                else if (TryPaySkill(id)) CastBuff(id);
-                return;
-            case SkillData.FlashBlade:
-            case SkillData.Rush:
-                if (_mover.Climb == null && _fighter.AttackLock <= 0 && HasJudge() && TryPaySkill(id))
-                {
-                    Dash();
-                    CastActive(id);
-                }
-                return;
             case WzSkillData.Teleport:
                 CastTeleport(_wzSkills[id]); // the only skill that may fire during a swing or a cast, and on a ladder or rope (the user's rule)
                 return;
@@ -683,7 +640,7 @@ public partial class MushTownGame
     }
 
     // A paid damaging cast: lock the pose, play the effect, judge (local) or
-    // send (net). The cast-time pct folds skill level and combo orbs.
+    // send (net). The cast-time pct is the skill level's.
     private void CastActive(int id)
     {
         RollSwing(); // the cast poses with a swing too
@@ -724,10 +681,8 @@ public partial class MushTownGame
         }
     }
 
-    // Cast-time damage pct: the skill's level curve plus combo orbs (each orb pays Combo Attack's rate), then Combo Synergy's
-    // final damage per orb multiplies the whole (SkillDamage.Pct; rounded to an int, the message carries no fraction).
-    private int CastPct(int id) =>
-        _skillDmg.Pct(id, SkillLv(id), _fighter.Orbs, SkillLv(SkillData.ComboAttack), SkillLv(SkillData.ComboSynergy));
+    // Cast-time damage pct: the skill's level curve (SkillDamage.Pct).
+    private int CastPct(int id) => _skillDmg.Pct(id, SkillLv(id));
 
     // A paid buff cast: start the timer (recast refreshes, its whole time raised by every Buff Duration source), loop its art,
     // relay the effect, push the new build (buff stats feed damage).
@@ -773,14 +728,13 @@ public partial class MushTownGame
     // Buff loops are singletons per buff (cast and end both strip first).
     private void StripLoopFx(int id) => SkillFx.StripLoops(_fx, _world, _fxPool, id);
 
-    // A buff ends (expiry, toggle, session): timer, loop, and orbs all go,
+    // A buff ends (expiry, toggle, session): timer and loop go,
     // and the build drops back (pools clamp next frame, never heal).
     private void EndBuff(int id)
     {
         _fighter.Buffs.Remove(id);
         _fighter.BuffTotals.Remove(id);
         StripLoopFx(id);
-        if (id == SkillData.ComboAttack) _fighter.Orbs = 0;
         PushBuild();
     }
 
@@ -799,34 +753,6 @@ public partial class MushTownGame
         loop.X = _mover.X; loop.Y = _mover.Y - SkillFx.CastDy; loop.FacingRight = _mover.FacingRight;
     }
 
-    // Rush/Flash Blade carry: shift along facing (staying inside the map),
-    // then re-ground below (over a gap the dash ends airborne and physics
-    // takes it from there).
-    private void Dash()
-    {
-        _mover.X = Math.Clamp(_mover.X + (_mover.FacingRight ? DashPx : -DashPx), _map.Info.VrLeft, _map.Info.VrRight);
-        _mover.Ground = _mover.Ground == null ? null
-            : SceneMath.ArrivalGround(_map.Footholds, (int)_mover.X, (int)_mover.Y + 2);
-        if (_mover.Ground != null) _mover.Y = SceneMath.FootholdY(_mover.Ground, (int)_mover.X);
-    }
-
-    // Leap Attack's floor check: a platform within range below the feet.
-    private bool DiveGround()
-    {
-        var land = SceneMath.GroundBelow(_map.Footholds, (int)Math.Floor(_mover.X), (int)Math.Ceiling(_mover.Y));
-        return land != null && SceneMath.FootholdY(land, (int)_mover.X) - _mover.Y <= LeapRange;
-    }
-
-    // Self Recovery pays out on its tick (both pools, capped at buffed max).
-    private void PayoutRegen()
-    {
-        var chara = _save?.Slots[_slot];
-        int lv = SkillLv(SkillData.SelfRecovery);
-        if (chara == null || lv <= 0) return;
-        chara.Hp = Math.Min(chara.Hp + _skills[SkillData.SelfRecovery].RegenHp * lv, MaxHpNow());
-        chara.Mp = Math.Min(chara.Mp + _skills[SkillData.SelfRecovery].RegenMp * lv, MaxMpNow());
-    }
-
     // Infinity's 5 s tick: restore WZ s percent of each pool (only a Fire/Poison Mage with the skill has it).
     private void PayoutInfinity()
     {
@@ -836,7 +762,7 @@ public partial class MushTownGame
     }
 
     // Our own cast or a peer's echo: a WZ effect anchors its WZ origin at the caster's feet; an old bare effect
-    // keeps the centered torso rule. Casts without art (Iron Body, Combo Attack) skip silently.
+    // keeps the centered torso rule. Casts without art skip silently.
     private void SpawnCastFx(int skill, float x, float y, bool facingRight, int actor = SkillFx.HeroActor)
     {
         if (skill == WzSkillData.TeleportMastery) return; // always on, a trigger: no effect/effect0 (the local cast and a peer's echo both land here)

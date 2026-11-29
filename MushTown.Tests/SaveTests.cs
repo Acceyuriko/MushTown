@@ -434,7 +434,7 @@ public class SaveTests
             var chara = store.CreateHero(0, 0, "hero", 110);
             chara.KeyPresets = new List<Dictionary<string, string>>
             {
-                new() { ["I"] = "Inventory", ["D1"] = "Skill:1001005", ["D2"] = "Item:2000000" },
+                new() { ["I"] = "Inventory", ["D1"] = "Skill:2101004", ["D2"] = "Item:2000000" },
                 new() { ["S"] = "Stat" },
                 new(),
             };
@@ -444,7 +444,7 @@ public class SaveTests
             var presets = slot.KeyPresets!;
             Assert.AreEqual(1, slot.ActivePreset);
             Assert.AreEqual("Inventory", presets[0]["I"]);
-            Assert.AreEqual("Skill:1001005", presets[0]["D1"]);
+            Assert.AreEqual("Skill:2101004", presets[0]["D1"]);
             Assert.AreEqual("Item:2000000", presets[0]["D2"]);
             Assert.AreEqual("Stat", presets[1]["S"]);
         }

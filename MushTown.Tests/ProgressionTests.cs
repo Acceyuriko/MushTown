@@ -50,7 +50,7 @@ public class ProgressionTests
     }
 
     // Everything the game adds without equipment at level 200: Vitals + every default passive
-    // (Heroic, the Links, the Union, the traits). Hyper Stats are 0 and Endure is client skill data, both left out.
+    // (Heroic, the Links, the Union, the traits). Hyper Stats are 0 and left out.
     [TestMethod]
     public void MaxHpMp_At200_WithDefaultPassives()
     {
@@ -80,7 +80,7 @@ public class ProgressionTests
         Assert.IsTrue(lines.Any(l => l.Label == "Skill" && l.Bucket && l.Value == 20));
     }
 
-    // Same for the hero's max HP: Warrior Mastery's 20 per level x 200 levels, and Iron Body's percent.
+    // Same for the hero's max HP: the fixed 20 per level x 200 levels record and the percent record of StatTables.Vitals.
     [TestMethod]
     public void MaxHp_SourcesShowTheSkillPointsAndPercent()
     {
@@ -460,7 +460,7 @@ public class ProgressionTests
     }
 
     // The summed Buff Duration source (Buff Mastery + Link + union in the snapshot) raises a buff's base time: whole percent points.
-    // A real timed buff's 120 s (Iron Body) becomes 232.8 s at the default passives' 94%, and 292.8 s with Buff Mastery's 50 more (144%).
+    // A 120 s timed buff becomes 232.8 s at the default passives' 94%, and 292.8 s with Buff Mastery's 50 more (144%).
     [TestMethod]
     public void BuffDurationMs_FromTheSummedPct()
     {

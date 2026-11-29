@@ -193,7 +193,7 @@ public partial class MushTownGame
             //   worldmap poses the world map window: worldmapsearch with the search window, worldmapask the confirm box,
             //     worldmapcombo the open area list, worldmapworld the open world list, worldmapmaps the open map list,
             //     worldmaproot the Arcane River root page after Arcane River is picked in the first list.
-            //   keyskills is the key window with Slash Blast, Meditation, Flame Orb, Poison Breath, Explosion and Elemental Adaptation on the keys 2 to 7 (the strip shows them too; Meditation is a passive that an old save may keep on a key):
+            //   keyskills is the key window with Energy Bolt, Meditation, Flame Orb, Poison Breath, Explosion and Elemental Adaptation on the keys 2 to 7 (the strip shows them too; Meditation is a passive that an old save may keep on a key):
             //     park --hover on a key of the keyboard or a cell of the strip to see the skill tooltip.
             //   keys poses the key window: quickedit has the Quick Slots button clicked and the Q cell picked, quickeditswap
             //     has W pressed on the Q cell (two cells swap keys), quickeditnocap has Backspace, CapsLock, right Shift,
@@ -299,7 +299,7 @@ public partial class MushTownGame
                 var chara = _save!.Slots[_slot]!;
                 KeyBindings.Ensure(chara);
                 var table = chara.KeyPresets![chara.ActivePreset];
-                table["D2"] = $"Skill:{SkillData.SlashBlast}";
+                table["D2"] = $"Skill:{WzSkillData.EnergyBolt}";
                 table["D3"] = $"Skill:{WzSkillData.Meditation}"; // a passive (an old save may keep it on a key)
                 table["D4"] = $"Skill:{WzSkillData.FlameOrb}";
                 table["D5"] = $"Skill:{WzSkillData.PoisonBreath}";
@@ -325,8 +325,8 @@ public partial class MushTownGame
                 // The demo macros: row 1 holds three skills, row 3 holds two; macrobind puts row 1 on D1 and row 3 on G.
                 var chara = _save!.Slots[_slot]!;
                 MacroBook.Ensure(chara);
-                chara.Macros![0] = new List<int> { SkillData.SlashBlast, SkillData.IronBody, SkillData.LeapAttack };
-                chara.Macros[2] = new List<int> { SkillData.WarLeap, SkillData.Brandish, 0 };
+                chara.Macros![0] = new List<int> { WzSkillData.FlameOrb, WzSkillData.ElementalAdaptation, WzSkillData.PoisonBreath };
+                chara.Macros[2] = new List<int> { WzSkillData.EnergyBolt, WzSkillData.Explosion, 0 };
                 if (shotScreen == "macrobind")
                 {
                     KeyBindings.Ensure(chara);
@@ -338,8 +338,8 @@ public partial class MushTownGame
                     _showSkill = true;
                     _skillTab = _shotSkillTab;
                     ShowWindow(HotkeyAction.MacroList);
-                    if (shotScreen == "macromove") PickMacroSlot(0, 1); // the Iron Body slot comes up: its slot draws blank
-                    if (shotScreen == "macrohold") Hold(new BindTarget(BindKind.Skill, SkillData.WarLeap)); // the hand holds an active skill over the slots
+                    if (shotScreen == "macromove") PickMacroSlot(0, 1); // the Elemental Adaptation slot comes up: its slot draws blank
+                    if (shotScreen == "macrohold") Hold(new BindTarget(BindKind.Skill, WzSkillData.EnergyBolt)); // the hand holds an active skill over the slots
                 }
             }
             if (shotScreen is "cashshop" or "cashshopfashion" or "cashshopfashionoutfits" or "cashshopreset" or "cashshopempty" or "cashshopcart" or "cashshopladder" or "cashshopbeauty" or "cashshopbeautygear" or "cashshopface" or "cashshopfacegear" or "cashshopcheckout" or "cashshopbuyall" or "cashshopnotice")
@@ -448,9 +448,7 @@ public partial class MushTownGame
     }
 
     // The Lv.7 shot dummy: leveled stats (6 level-ups at +4/+1), half-full
-    // EXP bar, full pools, 3 SP spent on Slash Blast (Lv.7 casts Spirit
-    // Blade, the only buff with loop art). Plain --skill buff shots (no
-    // screen, no account) borrow it too. The bag holds the shop gear, one
+    // EXP bar, full pools. Plain --skill buff shots (no screen, no account) borrow it too. The bag holds the shop gear, one
     // ring and one sample for each extended slot (paper-doll art or icon
     // only), so --wear has every demo piece available.
     private static CharaSlot DemoChara(int skin = 0)
@@ -613,9 +611,8 @@ public partial class MushTownGame
     // Art that can be played: pictures, and an origin and a delay for each.
     private static bool ArtComplete(WzArt a) => a.Frames.Count > 0 && a.Frames.Count == a.Origins.Length && a.Frames.Count == a.Delays.Length;
 
-    // Skill defs (Initialize phase, same reason). Tabs keep their own roster
-    // (window placement); a tabbed skill without a def fails loud instead of
-    // drawing blank.
+    // Skill defs (Initialize phase, same reason). The plain skill files (assets/skill/*.json) are
+    // none now; the WZ skills below fail loud when a tabbed skill has no def instead of drawing blank.
     private void LoadSkillDefs()
     {
         string dir = Path.Combine(_assetsDir, "skill");
@@ -625,13 +622,6 @@ public partial class MushTownGame
             var skill = LoadJson<SkillData>(f);
             _skills[skill.SkillId] = skill;
         }
-        foreach (var tab in JobSkills.Pages(StatTables.Hero))
-            foreach (int id in tab)
-                if (!_skills.ContainsKey(id))
-                    throw new InvalidDataException($"skill tab lists {id} with no exported def");
-        foreach (int id in _manifest.Skills)
-            if (!_skills.ContainsKey(id))
-                throw new InvalidDataException($"manifest lists skill {id} with no exported def");
         // The Fire/Poison skills read from WZ: a table of their own (they are shown, not cast: no _skills entry).
         string wzDir = Path.Combine(dir, "wz");
         RequireExportDir(wzDir);

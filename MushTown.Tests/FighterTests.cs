@@ -3,7 +3,7 @@ using MushTown.Shared;
 namespace MushTown.Tests;
 
 // Combat clocks: the lock ticks to zero, cooldowns clamp (never removed),
-// buffs tick out in order, orbs sit still, recovery fires every 10s.
+// buffs tick out in order, Infinity recovery fires every 5s.
 [TestClass]
 public sealed class FighterTests
 {
@@ -23,63 +23,41 @@ public sealed class FighterTests
     public void BuffEnds_CooldownKeepsRunning()
     {
         var f = new Fighter();
-        f.Buffs[1000003] = 1000;
-        f.Cooldowns[1000003] = 5000;
+        f.Buffs[2101004] = 1000;
+        f.Cooldowns[2101004] = 5000;
         f.Tick(600f);
-        Assert.IsTrue(f.Buffs[1000003] > 0 && f.Cooldowns[1000003] > 0);
+        Assert.IsTrue(f.Buffs[2101004] > 0 && f.Cooldowns[2101004] > 0);
         f.Tick(600f);
-        Assert.IsFalse(f.Buffs.ContainsKey(1000003));
-        Assert.AreEqual(3800f, f.Cooldowns[1000003]);
+        Assert.IsFalse(f.Buffs.ContainsKey(2101004));
+        Assert.AreEqual(3800f, f.Cooldowns[2101004]);
     }
 
     [TestMethod]
     public void Cooldowns_TickDownAndStayListed()
     {
         var f = new Fighter();
-        f.Cooldowns[1000003] = 500;
+        f.Cooldowns[2101004] = 500;
         f.Tick(200f);
-        Assert.AreEqual(300f, f.Cooldowns[1000003]);
+        Assert.AreEqual(300f, f.Cooldowns[2101004]);
         f.Tick(10000f);
-        Assert.AreEqual(0f, f.Cooldowns[1000003]); // spent timers stay at 0, listed
+        Assert.AreEqual(0f, f.Cooldowns[2101004]); // spent timers stay at 0, listed
     }
 
     [TestMethod]
     public void Buffs_ExpireInOrderAndDrain()
     {
         var f = new Fighter();
-        f.Buffs[1101001] = 100;
-        f.Buffs[1101002] = 10000;
+        f.Buffs[2101005] = 100;
+        f.Buffs[2101006] = 10000;
         f.Tick(200f);
-        CollectionAssert.AreEqual(new[] { 1101001 }, f.ExpiredBuffs);
-        Assert.IsFalse(f.Buffs.ContainsKey(1101001));
-        Assert.AreEqual(10000f - 200f, f.Buffs[1101002]);
+        CollectionAssert.AreEqual(new[] { 2101005 }, f.ExpiredBuffs);
+        Assert.IsFalse(f.Buffs.ContainsKey(2101005));
+        Assert.AreEqual(10000f - 200f, f.Buffs[2101006]);
         f.Tick(200f);
         Assert.AreEqual(0, f.ExpiredBuffs.Count); // outputs are fresh every tick
     }
 
-    [TestMethod]
-    public void Tick_LeavesOrbsAlone()
-    {
-        var f = new Fighter { Orbs = 3 };
-        f.Tick(100000f);
-        Assert.AreEqual(3, f.Orbs);
-    }
-
-    [TestMethod]
-    public void Regen_FiresEveryTenSeconds()
-    {
-        var f = new Fighter();
-        f.Tick(9999f);
-        Assert.IsFalse(f.RegenDue);
-        f.Tick(1f);
-        Assert.IsTrue(f.RegenDue);
-        f.Tick(9999f);
-        Assert.IsFalse(f.RegenDue);
-        f.Tick(1f);
-        Assert.IsTrue(f.RegenDue);
-    }
-
-    // Infinity restores HP/MP every 5 s (its own clock, apart from Self Recovery's 10 s).
+    // Infinity restores HP/MP every 5 s.
     [TestMethod]
     public void Infinity_FiresEveryFiveSeconds()
     {

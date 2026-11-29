@@ -177,7 +177,7 @@ public sealed class NetClient : IDisposable
     }
 
     // One skill cast: skill id plus the cast-time damage pct (skill level
-    // and combo orbs folded in; buffs send 0, a blocked status of a shield sends Net.BlockPct). The server judges damage
+    // folded in; buffs send 0, a blocked status of a shield sends Net.BlockPct). The server judges damage
     // skills and relays every cast's effect.
     public void SendSkillCast(int skill, int pct)
     {

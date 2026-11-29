@@ -6,7 +6,7 @@ using MushTown.Shared;
 
 namespace MushTown.Tests;
 
-// The golden tick test (R0, T-20261129214016). One scripted game on a MobWorld with fixed seeds: two players, nine WZ skills and two plain skills, two maps, kills, drops, a map change, a death,
+// The golden tick test (R0, T-20261129214016). One scripted game on a MobWorld with fixed seeds: two players, the WZ skills, two maps, kills, drops, a map change, a death,
 // graves and drop expiry. Every tick writes all it produced (the five lists Tick returns and every Take* queue) into a text, and the text must equal Golden/fire-poison-tick.txt.
 // The golden file was made by the code BEFORE the skill/world refactor; each refactor ticket must give the same text. The mobs are deterministic and every cast takes a seeded Random.
 // When a tick behavior is changed on purpose, run once with MUSHTOWN_GOLDEN_UPDATE=1 to write the new file, and read the diff before you commit it.
@@ -18,7 +18,6 @@ public partial class FirePoisonCombatTests
     private static readonly Build GoldenBuildA = Mage with
     {
         CritPct = 30,
-        FinalPct = 50,
         WeaknessProp = 60,
         SkillMasteryPct = 20,
         MpEaterProp = 50,
@@ -88,8 +87,6 @@ public partial class FirePoisonCombatTests
                 BreathData(), BoltData(false, "f", attackDelayMs: 0), MasteryData(), WeaknessData(), GoldenMarkData()
             })
                 assets.AddWzSkill(wz);
-            assets.AddSkill(SkillData.Rush, 150, 6);
-            assets.AddSkill(SkillData.SlashBlast, 200, 4);
             assets.AddMob(100000, 1_000_000_000, 0.1, 0, speed: 20, level: 200, bodyH: 50, maxMp: 1000); // stays alive
             assets.AddMob(100001, 3_000_000, 0.1, 80, speed: 50, aggro: 300, level: 150, bodyH: 40); // dies, drops, respawns
             assets.AddMob(100002, 2_000_000, 0.2, 5000, speed: 30, level: 180, bodyH: 70, boss: true); // the boss: dies, drops its purse
@@ -148,11 +145,6 @@ public partial class FirePoisonCombatTests
                 [30] = () => Cast(1, Mastery, 272, 11),
                 [35] = () => Cast(1, Eruption, 125, 12),
                 [36] = () => { Swing(1, 13); Swing(2, 14, false); },
-                [40] = () => { Cast(1, SkillData.Rush, 200, 15); Cast(2, SkillData.SlashBlast, 200, 16, false); },
-                [41] = () => Cast(1, SkillData.SlashBlast, 200, 53), // the plain skills of the player with Final Attack (50%): the bonus hit rolls the seeded Random
-                [42] = () => Cast(1, SkillData.Rush, 200, 54),
-                [43] = () => Cast(1, SkillData.SlashBlast, 200, 55),
-                [44] = () => Cast(1, SkillData.Rush, 200, 56),
                 [45] = () => { Cast(2, Toxin, 100, 17, false); Cast(2, Ifrit, 150, 18, false); },
                 [50] = () => Cast(1, Haze, 202, 19),
                 [55] = () => Cast(1, Sweep, 200, 20),
@@ -270,7 +262,7 @@ public partial class FirePoisonCombatTests
             "  markChanges ", "  dotChanges ", "  launches ", "  drops ", "  drain ", "Dot = True", "Gone = True", "Settle = False", "HpLeft = 0,", "p1 died", "p1 moves to map 8", "p1 moves to map 7"
         })
             Assert.IsTrue(text.Contains(kind), $"the golden scenario never produced '{kind.Trim()}'");
-        foreach (int skill in new[] { Ifrit, Sweep, Toxin, Meteor, Eruption, Haze, Mist, Blast, Orb, Breath, Bolt, Mastery, Ignite, MeteorDrop, SkillData.Rush, SkillData.SlashBlast, SkillData.FinalAttack })
+        foreach (int skill in new[] { Ifrit, Sweep, Toxin, Meteor, Eruption, Haze, Mist, Blast, Orb, Breath, Bolt, Mastery, Ignite, MeteorDrop })
             Assert.IsTrue(text.Contains($"Skill = {skill},"), $"no hit of skill {skill} in the golden scenario");
     }
 }
