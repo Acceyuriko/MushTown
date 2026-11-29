@@ -234,7 +234,7 @@ public class SkillFoundationTests
     [Skill(9_990_003, 210, Page = 3, Slot = 0, Hidden = true)]
     public sealed class FakeHidden : SkillDef { }
 
-    [Skill(9_990_004, 110, Page = 0, Slot = 0)]
+    [Skill(9_990_004, 999, Page = 0, Slot = 0)]
     public sealed class FakeOtherJob : SkillDef { }
 
     [Skill(9_990_001, 210, Page = 4, Slot = 0)]
@@ -251,7 +251,7 @@ public class SkillFoundationTests
         var reg = SkillRegistry.From(new[] { typeof(FakeSlot2), typeof(FakeSlot1), typeof(FakeHidden), typeof(FakeOtherJob), typeof(NoAttribute) });
         Assert.AreEqual(4, reg.All.Count()); // the class with no [Skill] is not a skill
         CollectionAssert.AreEqual(new[] { 9_990_002, 9_990_001 }, reg.Page(210, 3)); // slot 1 then slot 2; the hidden slot 0 is not listed
-        CollectionAssert.AreEqual(new[] { 9_990_004 }, reg.Page(110, 0));
+        CollectionAssert.AreEqual(new[] { 9_990_004 }, reg.Page(999, 0));
         Assert.AreEqual(0, reg.Page(210, 0).Length);
         Assert.AreEqual(typeof(FakeHidden), reg.Find(9_990_003)!.GetType()); // a hidden skill is still in the table
         Assert.AreEqual(210, reg.Find(9_990_003)!.Info.Job);

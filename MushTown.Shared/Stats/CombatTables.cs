@@ -6,7 +6,7 @@ public enum WeaponType
 {
     Default = 0,
     OneHandSword = 1,
-    HeroTwoHand = 2,
+    // 2 was the Hero's two-hand type (the Hero job is deleted); the numbers go over the wire, so the others keep theirs.
     TwoHandSword = 3,
     ShortStaff = 4,
     Staff = 5,
@@ -17,7 +17,7 @@ public enum WeaponType
 // The vital fields are design values, not v271 official ones (WZ has no base table; .dsh/research/hp-mp.md
 // section 1, MapleStory Classic fixed gains): max HP = 50 + HpPerLevel x (level - 1) + HpBonus, max MP =
 // 5 + MpPerLevel x (level - 1) + MpBonus. The bonus is the job advancement gifts, folded in. The defaults are
-// the Hero row, so every job without a row of its own plays the Hero numbers.
+// the numbers of the deleted Hero row: a job without a row of its own (a saved character of an old job) gets them.
 public readonly record struct JobProfile(StatKey Main, StatKey Sub, WeaponType Weapon,
     int HpPerLevel = 28, int MpPerLevel = 12, int HpBonus = 700, int MpBonus = 300);
 
@@ -27,7 +27,6 @@ public readonly record struct WeaponProfile(double Coefficient, double MasteryPc
 // fallback coefficient.
 public static class StatTables
 {
-    public const int Hero = 110;
     public const int FirePoisonMage = 210;
 
     // The stat part of Defense (research/stat-formulas.md, StrategyWiki Defense):
@@ -37,24 +36,15 @@ public static class StatTables
 
     public static JobProfile Job(int jobId) => jobId switch
     {
-        Hero => new(StatKey.STR, StatKey.DEX, WeaponType.HeroTwoHand),
         FirePoisonMage => new(StatKey.INT, StatKey.LUK, WeaponType.ShortStaff, 16, 22, 300, 700),
         _ => new(StatKey.STR, StatKey.DEX, WeaponType.Default),
     };
 
-    // The max HP / MP records of a job at a level: the base, plus (for a job that is not the Fire/Poison Mage) two HP records
-    // that are the Hero's HP numbers. They come from the deleted Warrior Mastery (lv2mhp 20 per character level, one FLAT record of
-    // coefficient x level) and Iron Body (mhpR 20), WZ numbers of hp-mp.md section 3. The Hero's HP stays as it was; whether to delete the two records
-    // is for the user to decide. They are not skills any more. The Fire/Poison Mage has no such record: its MP Boost is a real skill (WzSkillStats).
+    // The max HP / MP records of a job at a level: the base only. The Fire/Poison Mage's MP Boost is a real skill (WzSkillStats).
     public static IEnumerable<StatModifier> Vitals(int jobId, int level)
     {
         yield return new(StatKey.MAX_HP, StatValueType.FLAT, Progression.MaxHp(level, jobId), StatSource.Base);
         yield return new(StatKey.MAX_MP, StatValueType.FLAT, Progression.MaxMp(level, jobId), StatSource.Base);
-        if (jobId != FirePoisonMage)
-        {
-            yield return new(StatKey.MAX_HP, StatValueType.FLAT, 20.0 * level, StatSource.Skill, "Warrior Mastery");
-            yield return new(StatKey.MAX_HP, StatValueType.PERCENT, 20, StatSource.Skill, "Iron Body");
-        }
     }
 
     // The attack speed stage of the panel (1 slowest .. 10 fastest). A weapon's
@@ -78,14 +68,13 @@ public static class StatTables
         : null;
 
     // The highest weapon coefficient of a job, for the combat power: the job row's own weapon is its best one.
-    // That holds for the Hero (two-hand 1.44) and the Fire/Poison Mage (wand and staff 1.20, its only
+    // That holds for the Fire/Poison Mage (wand and staff 1.20, its only
     // coefficient). Another job gets its own rule when it has a job table row.
     public static double MaxWeaponCoefficient(int jobId) => Weapon(Job(jobId).Weapon).Coefficient;
 
     public static WeaponProfile Weapon(WeaponType type) => type switch
     {
         WeaponType.OneHandSword => new(1.24, 20),
-        WeaponType.HeroTwoHand => new(1.44, 20),
         WeaponType.TwoHandSword => new(1.34, 20),
         WeaponType.ShortStaff => new(1.20, 20),
         _ => new(1.20, 20),

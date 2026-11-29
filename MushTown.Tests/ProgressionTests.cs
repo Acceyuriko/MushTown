@@ -16,21 +16,25 @@ public class ProgressionTests
     [TestMethod]
     public void Vitals_GrowPerLevel()
     {
-        // Hero (and every job without a row): 50 + 28 x (level - 1) + 700 HP, 5 + 12 x (level - 1) + 300 MP.
-        Assert.AreEqual(750, Progression.MaxHp(1));
-        Assert.AreEqual(778, Progression.MaxHp(2));
-        Assert.AreEqual(1002, Progression.MaxHp(10));
-        Assert.AreEqual(305, Progression.MaxMp(1));
-        Assert.AreEqual(317, Progression.MaxMp(2));
-        Assert.AreEqual(Progression.MaxHp(10), Progression.MaxHp(10, 999)); // a job with no row plays the Hero numbers
+        // The Fire/Poison Mage (the default job): 50 + 16 x (level - 1) + 300 HP, 5 + 22 x (level - 1) + 700 MP.
+        Assert.AreEqual(350, Progression.MaxHp(1));
+        Assert.AreEqual(366, Progression.MaxHp(2));
+        Assert.AreEqual(494, Progression.MaxHp(10));
+        Assert.AreEqual(705, Progression.MaxMp(1));
+        Assert.AreEqual(727, Progression.MaxMp(2));
+        // A job with no row of its own gets the JobProfile defaults: 50 + 28 x (level - 1) + 700 HP, 5 + 12 x (level - 1) + 300 MP.
+        Assert.AreEqual(750, Progression.MaxHp(1, 999));
+        Assert.AreEqual(1002, Progression.MaxHp(10, 999));
+        Assert.AreEqual(305, Progression.MaxMp(1, 999));
+        Assert.AreEqual(317, Progression.MaxMp(2, 999));
     }
 
     // The design values of research/hp-mp.md section 7.3 at level 200.
     [TestMethod]
-    public void Vitals_At200_HeroAndFirePoisonMage()
+    public void Vitals_At200_UnknownJobAndFirePoisonMage()
     {
-        Assert.AreEqual(6322, Progression.MaxHp(200, StatTables.Hero));
-        Assert.AreEqual(2693, Progression.MaxMp(200, StatTables.Hero));
+        Assert.AreEqual(6322, Progression.MaxHp(200, 999)); // a job with no row
+        Assert.AreEqual(2693, Progression.MaxMp(200, 999));
         Assert.AreEqual(3534, Progression.MaxHp(200, StatTables.FirePoisonMage));
         Assert.AreEqual(5083, Progression.MaxMp(200, StatTables.FirePoisonMage));
     }
@@ -41,9 +45,6 @@ public class ProgressionTests
     public void MaxHpMp_At200_WithJobSkillsAndHeroic()
     {
         var heroic = DefaultPassives.All.Where(m => m.Label.StartsWith("Heroic") && m.Key is StatKey.MAX_HP or StatKey.MAX_MP);
-        var hero = StatAggregator.Aggregate(StatTables.Vitals(StatTables.Hero, 200).Concat(heroic));
-        Assert.AreEqual(12_626, hero.IntValue(StatKey.MAX_HP)); // floor((6322 + 20 x 200 + 200) x 1.20)
-        Assert.AreEqual(2_793, hero.IntValue(StatKey.MAX_MP)); // 2693 + 100
         var mage = StatAggregator.Aggregate(StatTables.Vitals(StatTables.FirePoisonMage, 200).Concat(WzSkillStats.Modifiers(WzSkillTests.FirePoisonPassives(), 200, 0)).Concat(heroic));
         Assert.AreEqual(3_734, mage.IntValue(StatKey.MAX_HP)); // 3534 + 200
         Assert.AreEqual(35_019, mage.IntValue(StatKey.MAX_MP)); // floor((5083 + 120 x 200 + 100) x 1.20)
@@ -54,9 +55,6 @@ public class ProgressionTests
     [TestMethod]
     public void MaxHpMp_At200_WithDefaultPassives()
     {
-        var hero = StatAggregator.Aggregate(StatTables.Vitals(StatTables.Hero, 200).Concat(DefaultPassives.All));
-        Assert.AreEqual(34_008, hero.IntValue(StatKey.MAX_HP)); // floor((6322 + 4000 + 12200) x 1.51)
-        Assert.AreEqual(13_645, hero.IntValue(StatKey.MAX_MP)); // floor((2693 + 9600) x 1.11)
         var mage = StatAggregator.Aggregate(StatTables.Vitals(StatTables.FirePoisonMage, 200).Concat(WzSkillStats.Modifiers(WzSkillTests.FirePoisonPassives(), 200, 0)).Concat(DefaultPassives.All));
         Assert.AreEqual(20_611, mage.IntValue(StatKey.MAX_HP)); // floor((3534 + 12200) x 1.31)
         Assert.AreEqual(50_674, mage.IntValue(StatKey.MAX_MP)); // floor((5083 + 24000 + 9600) x 1.31)
@@ -80,14 +78,14 @@ public class ProgressionTests
         Assert.IsTrue(lines.Any(l => l.Label == "Skill" && l.Bucket && l.Value == 20));
     }
 
-    // Same for the hero's max HP: the fixed 20 per level x 200 levels record and the percent record of StatTables.Vitals.
+    // The Fire/Poison Mage has no HP skill of his own: the HP hover lists the default passives, the flat points and the percent apart.
     [TestMethod]
-    public void MaxHp_SourcesShowTheSkillPointsAndPercent()
+    public void MaxHp_FirePoisonMage_SourcesShowTheFlatAndPercentSkillRecords()
     {
-        var hero = StatAggregator.Aggregate(StatTables.Vitals(StatTables.Hero, 200));
-        var lines = StatDisplay.Sources(hero, 0); // row 0 is HP
-        Assert.IsTrue(lines.Any(l => l.Label == "Skill" && !l.Bucket && l.Value == 4_000));
-        Assert.IsTrue(lines.Any(l => l.Label == "Skill" && l.Bucket && l.Value == 20));
+        var mage = StatAggregator.Aggregate(StatTables.Vitals(StatTables.FirePoisonMage, 200).Concat(WzSkillStats.Modifiers(WzSkillTests.FirePoisonPassives(), 200, 0)).Concat(DefaultPassives.All));
+        var lines = StatDisplay.Sources(mage, 0); // row 0 is HP
+        Assert.IsTrue(lines.Any(l => l.Label == "Skill" && !l.Bucket && l.Value == 3_950)); // Heroic 200 + Monster Park Potion 2000 + Pirate Blessing 1750
+        Assert.IsTrue(lines.Any(l => l.Label == "Skill" && l.Bucket && l.Value == 25)); // Iron Will 20 + Focus Spirit 5
     }
 
     // A worn equip with incMHP / incMMP adds flat max HP/MP, and the hover lists it under the Equipment group.
@@ -161,7 +159,7 @@ public class ProgressionTests
     [TestMethod]
     public void ClampPools_NewHeroStartsFull_OldPoolsKeepTheirValue()
     {
-        var hero = new SaveStore().CreateHero(0, 0, "hero", 110);
+        var hero = new SaveStore().CreateHero(0, 0, "hero", 210);
         Progression.ClampPools(hero, 29_358, 9_546); // the first frame in the game
         Assert.AreEqual((29_358L, 9_546L), (hero.Hp, hero.Mp));
         var old = new CharaSlot { Name = "old", Hp = 1_000, Mp = 200 };

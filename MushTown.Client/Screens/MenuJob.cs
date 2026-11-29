@@ -5,7 +5,7 @@ namespace MushTown.Client;
 
 // Job screen: the official ClassSelect page. Class cards page 14 at a time on
 // the right; the picked class fills the left with its own illustration and
-// the WZ name, mark, blurb, and stats. Only the Hero is playable yet.
+// the WZ name, mark, blurb, and stats. Only the Fire/Poison Mage can be created; the other cards say "Not playable yet."
 public partial class MushTownGame
 {
     // Card grid inside the list panel: 2 columns x 7 rows of 152x74 cards,

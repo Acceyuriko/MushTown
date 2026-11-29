@@ -5,15 +5,15 @@ namespace MushTown.Tests;
 [TestClass]
 public class JobSkillsTests
 {
-    // The Hero has no skills (the warrior line was deleted): five empty pages, and no skill is the Hero's.
+    // A job with no skills (an id with no row) has five empty pages, and no skill of another job is its own.
     [TestMethod]
-    public void Hero_OwnsNoSkill()
+    public void JobWithNoSkills_HasFiveEmptyPages()
     {
-        var pages = JobSkills.Pages(StatTables.Hero);
+        var pages = JobSkills.Pages(999);
         Assert.AreEqual(5, pages.Length);
         Assert.IsTrue(pages.All(p => p.Length == 0));
         foreach (int id in JobSkills.Pages(StatTables.FirePoisonMage).SelectMany(p => p))
-            Assert.IsFalse(JobSkills.Has(StatTables.Hero, id), $"Hero owns {id}");
+            Assert.IsFalse(JobSkills.Has(999, id), $"job 999 owns {id}");
     }
 
     // Meteor Shower's passive (WZ 2120013, invisible) is the same skill as the active: the skill window lists only the active, and the passive stays the job's skill (it still works).
@@ -53,7 +53,7 @@ public class JobSkillsTests
         var flameOrb = Def(WzSkillData.FlameOrb, 30);
         var other = Def(9000001, 20); // a skill no job owns
         Assert.AreEqual(30, JobSkills.Level(StatTables.FirePoisonMage, flameOrb));
-        Assert.AreEqual(0, JobSkills.Level(StatTables.Hero, flameOrb));
+        Assert.AreEqual(0, JobSkills.Level(999, flameOrb));
         Assert.AreEqual(0, JobSkills.Level(StatTables.FirePoisonMage, other));
     }
 
@@ -63,7 +63,7 @@ public class JobSkillsTests
     {
         var flameOrb = Def(WzSkillData.FlameOrb, 30);
         var rich = new CharaSlot { Level = 200, Mp = 1000 };
-        Assert.IsFalse(Progression.CanCast(rich, flameOrb, JobSkills.Level(StatTables.Hero, flameOrb), 0));
+        Assert.IsFalse(Progression.CanCast(rich, flameOrb, JobSkills.Level(999, flameOrb), 0));
         Assert.IsTrue(Progression.CanCast(rich, flameOrb, JobSkills.Level(StatTables.FirePoisonMage, flameOrb), 0));
     }
 }

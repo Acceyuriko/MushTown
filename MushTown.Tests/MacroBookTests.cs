@@ -68,7 +68,7 @@ public class MacroBookTests
         try
         {
             var store = new SaveStore();
-            var hero = store.CreateHero(0, 0, "hero", 110);
+            var hero = store.CreateHero(0, 0, "hero", 210);
             MacroBook.Ensure(hero);
             hero.Macros![0] = new List<int> { WzSkillData.FlameOrb, WzSkillData.ElementalAdaptation, WzSkillData.PoisonBreath };
             hero.Macros[3][1] = WzSkillData.EnergyBolt;
@@ -93,7 +93,7 @@ public class MacroBookTests
         try
         {
             var store = new SaveStore();
-            store.CreateHero(0, 0, "hero", 110);
+            store.CreateHero(0, 0, "hero", 210);
             store.Save(path);
             var loaded = SaveStore.Load(path).Saves[0]!.Slots[0]!;
             Assert.IsNull(loaded.Macros);

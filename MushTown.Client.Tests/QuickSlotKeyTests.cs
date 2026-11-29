@@ -40,7 +40,7 @@ public class QuickSlotKeyTests
         try
         {
             var store = new SaveStore();
-            var hero = store.CreateHero(0, 0, "hero", 110);
+            var hero = store.CreateHero(0, 0, "hero", 210);
             KeyBindings.Ensure(hero);
             hero.QuickKeys![2][5] = "Z";
             store.Save(path);
@@ -170,7 +170,7 @@ public class QuickSlotKeyTests
         try
         {
             var store = new SaveStore();
-            var hero = store.CreateHero(0, 0, "hero", 110);
+            var hero = store.CreateHero(0, 0, "hero", 210);
             KeyBindings.Ensure(hero);
             hero.QuickKeys![1] = KeyBindings.SetQuickKey(hero.QuickKeys[1], 0, "B");
             store.Save(path);
@@ -201,7 +201,7 @@ public class QuickSlotKeyTests
     {
         string path = Path.Combine(Path.GetTempPath(), $"saves-qk3-{Guid.NewGuid():N}.json");
         var store = new SaveStore();
-        var hero = store.CreateHero(0, 0, "hero", 110);
+        var hero = store.CreateHero(0, 0, "hero", 210);
         KeyBindings.Ensure(hero);
         edit(hero);
         store.Save(path);

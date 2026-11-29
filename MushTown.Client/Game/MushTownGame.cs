@@ -62,7 +62,7 @@ public partial class MushTownGame : Game
     private readonly int _shotFlyms; // --flyms <ms>: the world runs this long after the --skill cast (effect, attack frame, ball, explosion, numbers)
     private readonly int _shotMark; // --mark <1..3>: pose that many Empirical Knowledge stacks on the nearest mob
     private readonly int _shotMp; // --mp <n>: the hero's MP before a --skill cast (0: as it is)
-    private readonly int _shotTimers; // --timers <0..239>: stage the countdowns (the warrior buffs live; above 0 also the shield spent and its cooldown at that many seconds left)
+    private readonly int _shotTimers; // --timers <0..239>: stage the countdowns (the Fire/Poison buffs live; above 0 also the shield spent and its cooldown at that many seconds left)
     private readonly int _shotBlocks; // --blocks <n>: after the --skill 2111011 cast, n statuses are blocked (the shield loses n layers)
     private readonly int _shotDrain; // --drain <0..5>: pose that many Elemental Drain layers (the buff icon and the two stat rows)
     private readonly int _shotAim; // --aim <1..5>: pose that many Arcane Aim stacks (the buff bar icon and its gold count)

@@ -114,10 +114,7 @@ public partial class MushTownGame
         if (chara == null) return new JobProfile(StatKey.STR, StatKey.DEX, WeaponType.Default);
         var job = StatTables.Job(chara.Job);
         if (_weaponType == WeaponType.Default) return job;
-        var weapon = _weaponType;
-        if (job.Weapon == WeaponType.HeroTwoHand && weapon == WeaponType.TwoHandSword)
-            weapon = WeaponType.HeroTwoHand;
-        return job with { Weapon = weapon };
+        return job with { Weapon = _weaponType };
     }
 
     // The Build that goes to the local/server judge. All values come from the

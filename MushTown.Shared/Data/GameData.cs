@@ -614,7 +614,7 @@ public sealed class DefaultPassiveSkillRow
 
 public sealed class JobData
 {
-    public int Id { get; set; } // job id (110 = Hero)
+    public int Id { get; set; } // job id (210 = Fire/Poison Mage)
     public string Art { get; set; } = ""; // big class illustration, 713x679 (13100) to 1443x992 (17500); Saitama 1434x1421 weighs most
     public int ArtX { get; set; } // art WZ origin: draw at (-ArtX, -ArtY)
     public int ArtY { get; set; }

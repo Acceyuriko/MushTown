@@ -40,7 +40,7 @@ public partial class MushTownGame
     private readonly Dictionary<int, WzSkillData> _wzSkills = new(); // the Fire/Poison skills (shown, cast, passives applied)
     private SkillCost _skillCost = null!; // live casts over _skills (same dict ref)
     private SkillDamage _skillDmg = null!;
-    private int _skillTab = 1; // 0 Beginner (the default passives), 1..5 = I..V (Warrior, Fighter, Crusader, two empty pages)
+    private int _skillTab = 1; // 0 Beginner (the default passives), 1..5 = I..V (the page names are FirePoisonTabNames in HudSkill)
     private bool _showInv, _showStat, _showSkill, _showQuest, _showSettings, _showShop;
     private readonly SceneManager _scenes = new();
     private Scene _uiScene = new(); // one tree, ordered by Z (a reload makes a fresh one); not null from the start: shots raise windows before the HUD is built

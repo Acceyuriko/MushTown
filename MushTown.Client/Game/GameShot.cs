@@ -157,7 +157,7 @@ public partial class MushTownGame
             var world = _localWorld!; // StartLocalWorld just built it
             var first = world.MobsOn(_mapId).FirstOrDefault()
                 ?? throw new InvalidDataException($"--hit/--skill/--drop needs mobs, map {_mapId} has none");
-            bool right = !wzSkill || _shotFacingRight; // the warrior poses face right; a WZ skill follows --facing
+            bool right = !wzSkill || _shotFacingRight; // the plain poses face right; a WZ skill follows --facing
             int standOff = wzSkill ? (_shotStandoff > 0 ? _shotStandoff : 250) : 50; // a ball needs room to fly: a WZ skill stands 250 px from the first mob
             _mover.X = first.X + (right ? -standOff : standOff);
             _mover.Ground = SceneMath.ArrivalGround(_map.Footholds, (int)_mover.X, (int)first.Y)

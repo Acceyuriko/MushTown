@@ -196,7 +196,7 @@ public sealed class SaveData
 public sealed class CharaSlot
 {
     public string Name { get; set; } = "";
-    public int Job { get; set; } = 110; // picked class id (110 = Hero: the only line the game plays; old saves have none)
+    public int Job { get; set; } = StatTables.FirePoisonMage; // picked class id (210 = Fire/Poison Mage: the only line the game plays)
     public int Level { get; set; } = 1;
     public long Exp { get; set; }
     public int Map { get; set; } = 10000;

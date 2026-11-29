@@ -56,12 +56,7 @@ public static partial class Export
             if (!UiPng.Save(ui, node, Path.Combine(outDir, "ui", file)))
                 return false;
         }
-        // The book of each page, drawn in the blue bar: the beginner page (000) and the three jobs.
-        foreach (string book in new[] { "000", "100", "110", "111" })
-            if (!UiPng.Save(skill, "Skill", $"_Canvas/{book}.img/info/icon", Path.Combine(outDir, "ui", $"skill_book{book}.png")))
-                return false;
-        // The Fire/Poison 1st-job book: Skill/200.img/info/icon only links (_outlink) to a picture in _Canvas (the
-        // value is Skill/_Canvas/100.img/info/icon: it is the same book as the Hero's 1st job page).
+        // The Fire/Poison 1st-job book (drawn in the blue bar): Skill/200.img/info/icon only links (_outlink) to a picture in _Canvas.
         string? link = baseRoot.Find("Skill/200.img/info/icon")?.Nodes["_outlink"]?.Value as string;
         if (link == null || !link.StartsWith("Skill/"))
         {
@@ -70,7 +65,7 @@ public static partial class Export
         }
         if (!UiPng.Save(skill, "Skill", link["Skill/".Length..], Path.Combine(outDir, "ui", "skill_book200.png")))
             return false;
-        Console.WriteLine($"skill ui: {files.Count + 5} files");
+        Console.WriteLine($"skill ui: {files.Count + 1} files");
         return true;
     }
 }

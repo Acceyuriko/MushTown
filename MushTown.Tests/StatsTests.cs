@@ -169,20 +169,18 @@ public class StatsTests
     public void WeaponTable_FollowsTheCharacterStatsTable()
     {
         Assert.AreEqual(1.24, StatTables.Weapon(WeaponType.OneHandSword).Coefficient, 1e-9);
-        Assert.AreEqual(1.44, StatTables.Weapon(WeaponType.HeroTwoHand).Coefficient, 1e-9);
         Assert.AreEqual(1.34, StatTables.Weapon(WeaponType.TwoHandSword).Coefficient, 1e-9);
         Assert.AreEqual(1.20, StatTables.Weapon(WeaponType.ShortStaff).Coefficient, 1e-9);
         Assert.AreEqual(1.20, StatTables.Weapon(WeaponType.Staff).Coefficient, 1e-9);
         Assert.AreEqual(1.20, StatTables.Weapon(WeaponType.OneHandBlunt).Coefficient, 1e-9);
         Assert.AreEqual(1.20, StatTables.Weapon(WeaponType.OneHandAxe).Coefficient, 1e-9);
-        Assert.AreEqual(20.0, StatTables.Weapon(WeaponType.HeroTwoHand).MasteryPct, 1e-9);
+        Assert.AreEqual(20.0, StatTables.Weapon(WeaponType.TwoHandSword).MasteryPct, 1e-9);
     }
 
     [TestMethod]
     public void WeaponTypeOf_MapsTheFamiliesWeUse()
     {
         Assert.AreEqual(WeaponType.OneHandSword, StatTables.WeaponTypeOf(1302000));
-        Assert.AreEqual(WeaponType.HeroTwoHand, StatTables.Job(StatTables.Hero).Weapon);
         Assert.AreEqual(WeaponType.TwoHandSword, StatTables.WeaponTypeOf(1402000));
         Assert.AreEqual(WeaponType.ShortStaff, StatTables.WeaponTypeOf(1372000));
         Assert.AreEqual(WeaponType.Staff, StatTables.WeaponTypeOf(1382000));
@@ -198,12 +196,12 @@ public class StatsTests
     }
 
     [TestMethod]
-    public void JobTable_HeroIsStrDexTwoHandAndMageIsIntLukShortStaff()
+    public void JobTable_UnknownJobIsStrDexDefaultAndMageIsIntLukShortStaff()
     {
-        var hero = StatTables.Job(StatTables.Hero);
-        Assert.AreEqual(StatKey.STR, hero.Main);
-        Assert.AreEqual(StatKey.DEX, hero.Sub);
-        Assert.AreEqual(WeaponType.HeroTwoHand, hero.Weapon);
+        var other = StatTables.Job(999);
+        Assert.AreEqual(StatKey.STR, other.Main);
+        Assert.AreEqual(StatKey.DEX, other.Sub);
+        Assert.AreEqual(WeaponType.Default, other.Weapon);
 
         var mage = StatTables.Job(StatTables.FirePoisonMage);
         Assert.AreEqual(StatKey.INT, mage.Main);

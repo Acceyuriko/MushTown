@@ -24,14 +24,14 @@ public class CombatPowerTests
         Assert.AreEqual(11070, CombatPower.Calculate(s, job, StatTables.MaxWeaponCoefficient(StatTables.FirePoisonMage)));
     }
 
-    // A warrior: main STR x4, sub DEX x1, physical attack; no crit damage means the 1.35 base alone.
+    // A STR job (no such job in the game now; the profile is made here): main STR x4, sub DEX x1, physical attack; no crit damage means the 1.35 base alone.
     [TestMethod]
-    public void Warrior_ReadsAttackAndTheCritBase()
+    public void StrJob_ReadsAttackAndTheCritBase()
     {
         var s = StatAggregator.Aggregate(new[] { B(StatKey.STR, 2000), B(StatKey.DEX, 300), B(StatKey.INT, 9999), B(StatKey.ATT, 200), B(StatKey.MATT, 9999) });
-        var job = StatTables.Job(StatTables.Hero);
+        var job = new JobProfile(StatKey.STR, StatKey.DEX, WeaponType.TwoHandSword);
         // 0.01 x 1 x (4 x 2000 + 300) x 1.35 x 200
-        Assert.AreEqual(22410, CombatPower.Calculate(s, job, StatTables.MaxWeaponCoefficient(StatTables.Hero)));
+        Assert.AreEqual(22410, CombatPower.Calculate(s, job, StatTables.Weapon(WeaponType.TwoHandSword).Coefficient));
     }
 
     // A weaker weapon than the job's best scales the CP by the coefficient ratio.
@@ -39,14 +39,14 @@ public class CombatPowerTests
     public void WeaponRatio_ScalesByTheJobsBestWeapon()
     {
         var s = StatAggregator.Aggregate(new[] { B(StatKey.STR, 1000), B(StatKey.ATT, 100) });
-        var best = StatTables.Job(StatTables.Hero);
+        var best = new JobProfile(StatKey.STR, StatKey.DEX, WeaponType.TwoHandSword);
         var sword = best with { Weapon = WeaponType.OneHandSword };
-        double max = StatTables.MaxWeaponCoefficient(StatTables.Hero);
-        Assert.AreEqual(1.44, max);
+        double max = StatTables.Weapon(WeaponType.TwoHandSword).Coefficient;
+        Assert.AreEqual(1.34, max);
         long full = CombatPower.Calculate(s, best, max);
         long weaker = CombatPower.Calculate(s, sword, max);
         Assert.AreEqual((long)Math.Floor(0.01 * 4000 * 1.35 * 100), full); // ratio 1
-        Assert.AreEqual((long)Math.Floor(0.01 * (1.24 / 1.44) * 4000 * 1.35 * 100), weaker);
+        Assert.AreEqual((long)Math.Floor(0.01 * (1.24 / 1.34) * 4000 * 1.35 * 100), weaker);
     }
 
     // The mage has one coefficient (1.20), so its ratio is 1 with a wand, a staff or no weapon.

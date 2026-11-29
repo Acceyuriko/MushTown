@@ -114,7 +114,7 @@ public partial class FirePoisonCombatTests
         CollectionAssert.AreEqual(new[] { WzSkillData.MpEater, WzSkillData.SpellMastery, WzSkillData.HighWisdom, WzSkillData.ElementalDrain,
             WzSkillData.AgileMagic, WzSkillData.Meditation, WzSkillData.FlameOrb, WzSkillData.PoisonBreath, WzSkillData.Ignite }, page); // Ignite closes the page (its own ticket)
         Assert.IsTrue(JobSkills.Has(StatTables.FirePoisonMage, Orb));
-        Assert.IsFalse(JobSkills.Has(StatTables.Hero, Orb));
+        Assert.IsFalse(JobSkills.Has(999, Orb));
     }
 
     // Over the wire: Flame Orb is judged by the server (the Build rides the wire): nothing at the cast, then both clients get the two hits

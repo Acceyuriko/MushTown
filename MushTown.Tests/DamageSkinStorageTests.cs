@@ -169,7 +169,7 @@ public class DamageSkinStorageTests
         try
         {
             var store = new SaveStore();
-            var hero = store.CreateHero(0, 0, "hero", 110);
+            var hero = store.CreateHero(0, 0, "hero", 210);
             hero.DamageSkin = 1354;
             hero.DamageSkins = new List<int> { 1332, 1354, 1426 };
             Assert.IsTrue(Progression.DeleteDamageSkin(hero, 1));
@@ -193,7 +193,7 @@ public class DamageSkinStorageTests
         try
         {
             var store = new SaveStore();
-            var hero = store.CreateHero(0, 0, "hero", 110);
+            var hero = store.CreateHero(0, 0, "hero", 210);
             hero.DamageSkin = 1426;
             hero.DamageSkins = new List<int> { 1332, 1354, 1426 };
 

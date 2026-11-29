@@ -167,13 +167,13 @@ public class DamageChainTests
     }
 
     [TestMethod]
-    public void HeroTwoHandPanel_UsesTheHeroCoefficient()
+    public void TwoHandSwordPanel_UsesThatWeaponsCoefficient()
     {
         var s = Snap(
             M(StatKey.STR, StatValueType.FLAT, 28),
             M(StatKey.DEX, StatValueType.FLAT, 10),
             M(StatKey.ATT, StatValueType.FLAT, 15));
-        Assert.AreEqual((6L, 26L), DamageChain.PanelRange(s, StatTables.Job(StatTables.Hero)));
+        Assert.AreEqual((5L, 24L), DamageChain.PanelRange(s, new JobProfile(StatKey.STR, StatKey.DEX, WeaponType.TwoHandSword)));
     }
 
     [TestMethod]

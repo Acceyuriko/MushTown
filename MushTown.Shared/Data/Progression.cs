@@ -2,7 +2,7 @@ namespace MushTown.Shared;
 
 // Leveling and vitals: pure math shared by the client (EXP bar, potions) and
 // the server (damage judging). The attack panel lives in DamageChain.
-// W10 plays a fixed warrior line: auto stat points on level-up (M4).
+// Auto stat points on level-up (M4); the +4 STR +1 DEX ratio is left from the deleted warrior line.
 public static class Progression
 {
     // CLI/no-save placeholder attack. There is no character or equipment
@@ -53,14 +53,14 @@ public static class Progression
     public static long BuffDurationMs(long baseMs, int pct) => baseMs * (100 + pct) / 100;
 
     // The base vitals of a job grow per level (the numbers are on the JobProfile); a level-up refills both
-    // pools (official does too). A job without a row of its own gets the Hero's.
-    public static long MaxHp(int level, int jobId = StatTables.Hero)
+    // pools (official does too). A job without a row of its own gets the defaults of JobProfile.
+    public static long MaxHp(int level, int jobId = StatTables.FirePoisonMage)
     {
         var job = StatTables.Job(jobId);
         return 50 + job.HpPerLevel * (level - 1L) + job.HpBonus;
     }
 
-    public static long MaxMp(int level, int jobId = StatTables.Hero)
+    public static long MaxMp(int level, int jobId = StatTables.FirePoisonMage)
     {
         var job = StatTables.Job(jobId);
         return 5 + job.MpPerLevel * (level - 1L) + job.MpBonus;
@@ -78,7 +78,7 @@ public static class Progression
         data.MaxLevel <= 1 ? data.DmgLo : data.DmgLo + (data.DmgHi - data.DmgLo) * (lv - 1) / (data.MaxLevel - 1);
 
     // Adds EXP, levels up while the bar is full. Each level: auto stat points
-    // (+4 STR +1 DEX warrior ratio), pools refilled to the maxes supplied
+    // (+4 STR +1 DEX), pools refilled to the maxes supplied
     // by the caller. Returns levels gained (0 when the bar is not full yet).
     public static int ApplyExp(CharaSlot chara, long exp, long maxHp, long maxMp)
     {

@@ -157,7 +157,7 @@ public partial class MushTownGame
             _save = _store.Saves[0];
             // What each --screen poses (the options and the shots Program.cs already describes are not repeated):
             //   stat poses the character info window, stat2 its second page; stat200 poses a hero fresh from the
-            //     create page (level 200); --job picks its class (default 110), stat/stat2/skill take --job too, so the
+            //     create page (level 200); --job picks its class (default 210), stat/stat2/skill take --job too, so the
             //     demo plays that class (look at a mage's attack speed, or a job's skill pages).
             //   --job on a game pose shot (--hit, --skill, --hurt; no --screen) poses a fresh level 200 hero of that class, in the
             //     starter kit, like stat200 (the demo is level 7: a Fire/Poison cast on a level 200 mob would do 1 damage).
@@ -235,7 +235,7 @@ public partial class MushTownGame
             if (shotScreen == "invscroll") { _showInv = true; _invTab = 1; FillInvScrollShot(); }
             if (shotScreen == "stat200" || (shotScreen == null && _shotJob != 0)) // a hero fresh from the create page: its level, vitals and stats ride on the demo hero
             {
-                var fresh = new SaveStore().CreateHero(0, 0, "hero", _shotJob != 0 ? _shotJob : 110);
+                var fresh = new SaveStore().CreateHero(0, 0, "hero", _shotJob != 0 ? _shotJob : StatTables.FirePoisonMage);
                 var demo = _save!.Slots[0]!;
                 (demo.Job, demo.Level, demo.Exp, demo.Hp, demo.Mp) = (fresh.Job, fresh.Level, fresh.Exp, fresh.Hp, fresh.Mp);
                 (demo.Str, demo.Dex, demo.Int, demo.Luk) = (fresh.Str, fresh.Dex, fresh.Int, fresh.Luk);
@@ -724,7 +724,7 @@ public partial class MushTownGame
             _jobPage = at / (JobCols * JobRows);
             _jobPick = at;
         }
-        else if (_shotScreen == "job") PickDefaultJob(); // the job shot poses the page the real menu opens on (the roster loads here, after the shot setup)
+        else if (_shotScreen is "job" or "setup") PickDefaultJob(); // the job and setup shots pose the class the real menu opens on (the roster loads here, after the shot setup)
         foreach (var job in _jobs) { LoadTexture(job.Card); LoadTexture(job.Name); LoadTexture(job.Mark); } // big art loads on pick
         for (int d = 0; d <= 9; d++) { LoadTexture($"ui/hud_lv{d}.png"); LoadTexture($"ui/hud_num{d}.png"); }
         foreach (var item in _items.Values) LoadTexture(item.Image); // icons for the scanned defs

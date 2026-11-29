@@ -10,7 +10,7 @@ public static class JobSkills
 
     private static readonly int[][] None = { Array.Empty<int>(), Array.Empty<int>(), Array.Empty<int>(), Array.Empty<int>(), Array.Empty<int>() };
 
-    // The skill ids of pages I to V. A job with no skills (the Hero) has five empty pages.
+    // The skill ids of pages I to V. A job with no skills has five empty pages.
     public static int[][] Pages(int job) => job == StatTables.FirePoisonMage ? FirePoison : None;
 
     // The skills of one page (0..4) that the skill window shows: a skill that WZ marks invisible (Meteor Shower's passive: the same skill as the active) is still the job's (Has, Level) but has no cell.

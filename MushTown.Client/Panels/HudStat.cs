@@ -86,8 +86,8 @@ public partial class MushTownGame
     }
 
     // The job name in the top-left pill, as plain text: the class the create
-    // page picked (Hero stays Hero, not the Warrior branch).
-    private string JobLabel() => JobNames.Of(Hero?.Job ?? 110);
+    // page picked.
+    private string JobLabel() => JobNames.Of(Hero?.Job ?? StatTables.FirePoisonMage);
 
     // The stats page: the official panel art with the live numbers.
     private void BuildStatPage(GameObject body)

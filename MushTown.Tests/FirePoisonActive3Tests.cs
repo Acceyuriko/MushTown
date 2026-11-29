@@ -258,7 +258,7 @@ public partial class FirePoisonCombatTests
         Assert.IsTrue(JobSkills.Has(StatTables.FirePoisonMage, Blast));
         Assert.IsTrue(JobSkills.Has(StatTables.FirePoisonMage, Mist));
         Assert.IsTrue(JobSkills.Has(StatTables.FirePoisonMage, Adaptation));
-        Assert.IsFalse(JobSkills.Has(StatTables.Hero, Blast));
+        Assert.IsFalse(JobSkills.Has(999, Blast));
     }
 
     // Over the wire: Explosion is judged by the server (the Build rides the wire): nothing at the cast, then both clients get the two hits of each
