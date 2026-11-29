@@ -111,6 +111,7 @@ public sealed partial class GameServer : IDisposable
                     BroadcastMeteorDrops(); // and a hit may have rolled a meteor of Meteor Shower's passive
                     BroadcastCooldownResets(); // or a Mist Eruption blast of this tick may have reset Flame Haze
                     BroadcastSummons();
+                    BroadcastSummonActs(); // where Ifrit went and what it does now
                     BroadcastPoolBlasts(); // the blasts the chain and the fire hits of this tick set off
                     BroadcastFreshDrops();
                     BroadcastMarkChanges();
@@ -744,6 +745,20 @@ public sealed partial class GameServer : IDisposable
     {
         foreach (var e in _mobs.TakeSummons())
             Broadcast(SummonFrame(e));
+    }
+
+    // Where Ifrit is and what it does, when that changed in this tick, to everyone (clients drop the ones of other maps). Call it under the mob lock.
+    private void BroadcastSummonActs()
+    {
+        foreach (var e in _mobs.TakeSummonActs())
+            Broadcast(Net.Encode(Net.SummonAct, w =>
+            {
+                w.Write(e.Uid);
+                w.Write(e.X);
+                w.Write(e.Y);
+                w.Write(e.FacingRight);
+                w.Write(e.Mode);
+            }));
     }
 
     // The pools that blew up since the last call, to everyone (clients drop the ones of other maps). Call it under the mob lock.

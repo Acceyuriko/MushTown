@@ -116,7 +116,7 @@ public sealed class MobWorld
     }
 
     // A summon and the pool zone it made (0: none), so that a summon that ends takes its pool with it. Its pools are the pieces of the pool (ToxinPoolLayout) that blow up one by one.
-    // Pools and ZoneUid are for Creeping Toxin only: Ifrit does not use them, and the next summon ticket will split them from the general part.
+    // Pools and ZoneUid are for Creeping Toxin only: Ifrit does not use them. Pct and Element are Ifrit's: the numbers of the cast that its attacks use.
     private sealed class LiveSummon
     {
         public SummonUnit Unit = null!;
@@ -124,6 +124,8 @@ public sealed class MobWorld
         public WzSkillData Wz = null!;
         public Build Build;
         public Random Rng = null!;
+        public int Pct;
+        public AttackElement Element;
         public List<LivePool> Pools = new();
     }
 
@@ -182,6 +184,7 @@ public sealed class MobWorld
     private readonly List<ZoneBlastEvent> _zoneBlastEvents = new(); // mists a Mist Eruption cast will blow up (sent at the cast, so the blast's blank lead-in plays as the wind-up)
     private readonly List<LiveSummon> _summons = new();
     private readonly List<SummonEvent> _summonEvents = new(); // summons started or taken away, waiting for broadcast
+    private readonly List<SummonActEvent> _summonActs = new(); // where Ifrit is and what it does, when that changed (waiting for broadcast)
     private readonly List<PoolBlastEvent> _poolEvents = new(); // pools that blew up, waiting for broadcast
     private readonly List<PendingBlast> _pendingBlasts = new();
     private readonly Dictionary<(int Attacker, int Uid), long> _lastBlast = new(); // (caster, mob uid) -> the world time a pool blast of that caster last hit it (the blasts of one caster cut each other, not those of another: 未核实, the developer's reading)
@@ -360,7 +363,11 @@ public sealed class MobWorld
         {
             var u = _summons[i].Unit;
             u.Step(ms);
-            if (!u.Over) continue;
+            if (!u.Over)
+            {
+                if (_summons[i].Wz.IsIfrit) IfritStep(_summons[i], ms, players);
+                continue;
+            }
             _pendingBlasts.RemoveAll(b => b.Summon == _summons[i]);
             _summonEvents.Add(new SummonEvent(u.Uid, u.Skill, u.Map, u.X, u.Y, 0, 0, true));
             _summons.RemoveAt(i);
@@ -458,6 +465,14 @@ public sealed class MobWorld
     {
         var list = new List<PoolBlastEvent>(_poolEvents);
         _poolEvents.Clear();
+        return list;
+    }
+
+    // Where Ifrit is and what it does, since the last call (the caller broadcasts them to the map).
+    public List<SummonActEvent> TakeSummonActs()
+    {
+        var list = new List<SummonActEvent>(_summonActs);
+        _summonActs.Clear();
         return list;
     }
 
@@ -768,6 +783,11 @@ public sealed class MobWorld
             StartZone(map, x, y, facingRight, rng, build, wz, element, pct, attacker, dot, (int)(wz.Value("time", wz.MaxLevel) * 1000), wz.AttackDelayMs + TickMs, 0);
             return new List<Hit>();
         }
+        if (wz.IsIfrit)
+        {
+            StartIfrit(map, x, y, facingRight, rng, build, wz, element, pct, attacker);
+            return new List<Hit>();
+        }
         if (wz.IsSummon)
         {
             StartSummon(map, x, y, facingRight, rng, build, wz, element, attacker, dot);
@@ -889,7 +909,7 @@ public sealed class MobWorld
         }
         candidates.Sort((a, b) => a.dist2.CompareTo(b.dist2));
         var hits = ResolveWz(candidates.Take(mobCount).Select(t => t.m).ToList(), map, rng, build, wz, element, segments, pct, attacker, dot, casterX, casterY);
-        if (element == AttackElement.Fire) hits.AddRange(DetonatePool(map, wz, ox, oy, facingRight, attacker)); // here, not in ResolveWz: the box exists with no mob in it
+        if (element == AttackElement.Fire && !wz.IsIfrit) hits.AddRange(DetonatePool(map, wz, ox, oy, facingRight, attacker)); // here, not in ResolveWz: the box exists with no mob in it. Ifrit does not blow up the pools (see IfritTriggersIgnite)
         return hits;
     }
 
@@ -1045,11 +1065,12 @@ public sealed class MobWorld
             foreach (var m in targets)
                 if (m.Hp > 0) m.Statuses.Add(MobStatusKind.Slow, slowPct, slowMs);
         }
-        if (element == AttackElement.Fire && build.IgniteProp > 0 && targets.Count > 0 && rng.NextDouble() * 100 < build.IgniteProp)
+        // Ifrit starts no Ignite wall and rolls no meteor below (see IfritTriggersIgnite).
+        if (element == AttackElement.Fire && build.IgniteProp > 0 && targets.Count > 0 && (!wz.IsIfrit || IfritTriggersIgnite) && rng.NextDouble() * 100 < build.IgniteProp)
             StartIgnite(targets[0], rng, build, attacker, casterX, casterY);
         // Meteor Shower's passive: each mob this skill hit and left alive rolls its own chance for one meteor. Meteor Shower itself and the passive's own meteor do not roll (no chain).
         // The hits that come here are a skill's hits (a cast, a Mist Eruption blast, the first hit of a Poison Mist); a DoT tick and Ignite's wall never do.
-        if (build.MeteorProp > 0 && wz.SkillId != WzSkillData.MeteorShower && wz.SkillId != WzSkillData.MeteorPassive)
+        if (build.MeteorProp > 0 && wz.SkillId != WzSkillData.MeteorShower && wz.SkillId != WzSkillData.MeteorPassive && !wz.IsIfrit)
             foreach (var m in targets)
                 if (m.Hp > 0 && rng.NextDouble() * 100 < build.MeteorProp) StartMeteorDrop(m, rng, build, attacker, casterX, casterY);
         return hits;
@@ -1289,6 +1310,89 @@ public sealed class MobWorld
             summon.Pools.Add(new LivePool { Center = center, Width = WzSkillData.ToxinPoolWidths[kind], Born = WzSkillData.ToxinFirstPoolMs + ToxinPoolLayout.SpreadMs(center, x, step, stepPx) });
         _summons.Add(summon);
         _summonEvents.Add(new SummonEvent(unit.Uid, wz.SkillId, map, x, gy, life, wait));
+    }
+
+    // Whether Ifrit's hits may start Ignite's wall: off. The user's call (2026-11-29): a summon (Ifrit) does not start Ignite's wall, does not blow up Creeping Toxin's pools and does not roll Meteor Shower's passive. This is the one place that decides the Ignite part; Ifrit's hits go through
+    // ResolveWz like every WZ skill's, so turning it on is all it takes (the tests do).
+    public bool IfritTriggersIgnite { get; set; }
+
+    private const int IfritStartDx = 60; // Ifrit comes up this far (px) behind its caster (未核实: WZ has no place)
+
+    // Ifrit: the spirit comes up IfritStartDx behind the caster after WZ createDelay and plays its summoned art (a recast of the caster takes the old one away at once), then follows the caster and attacks by itself
+    // (IfritStep) until `time` runs out; the client plays die in the last part of that time. The cast's numbers (build, pct, rng) are kept for its attacks. No floor is needed: it flies.
+    private void StartIfrit(int map, float x, float y, bool facingRight, Random rng, Build build, WzSkillData wz, AttackElement element, int pct, int attacker)
+    {
+        for (int i = _summons.Count - 1; i >= 0; i--)
+            if (_summons[i].Unit.Attacker == attacker && _summons[i].Unit.Skill == wz.SkillId) RemoveSummon(i);
+        int life = (int)(wz.Value("time", wz.MaxLevel) * 1000), wait = int.Parse(wz.Info["createDelay"], CultureInfo.InvariantCulture);
+        var unit = new SummonUnit
+        {
+            Uid = _nextSummon++,
+            Map = map,
+            Attacker = attacker,
+            Skill = wz.SkillId,
+            LifeMs = life,
+            WaitMs = wait,
+            X = x + (facingRight ? -IfritStartDx : IfritStartDx),
+            Y = y,
+            FacingRight = facingRight,
+            BusyMs = wz.Art["summoned"].Delays.Sum(), // it holds still while the summoned art plays
+        };
+        _summons.Add(new LiveSummon { Unit = unit, Wz = wz, Build = build, Rng = rng, Pct = pct, Element = element });
+        _summonEvents.Add(new SummonEvent(unit.Uid, wz.SkillId, map, unit.X, unit.Y, life, wait));
+        _summonActs.Add(new SummonActEvent(unit.Uid, unit.X, unit.Y, facingRight, (byte)SummonMode.Stand)); // so every client turns it the way the caster faces
+    }
+
+    // One tick of an Ifrit that is up: it follows its caster (the caster's place in `players`; no caster on the map: it holds still), and when it is free and close to its caster it attacks. An attack picks its side (the way it
+    // faces if a mob is in its box there, else the other way, else no attack), plays WZ attack1 and judges attackAfter ms later (a Pending, like a skill with no ball) with the box lt..rb of WZ
+    // summon/attack1/info/range round the place it attacked from. The interval is the attack1 animation (未核实: WZ has none). A change of place, facing or mode is told to everyone (SummonActEvent).
+    private void IfritStep(LiveSummon s, int ms, List<(int id, int map, float x, float y)> players)
+    {
+        var u = s.Unit;
+        var (x0, y0, facing0, mode0) = (u.X, u.Y, u.FacingRight, u.Mode);
+        foreach (var p in players)
+            if (p.id == u.Attacker && p.map == u.Map)
+            {
+                u.Follow(ms, p.x, p.y);
+                break;
+            }
+        if (u.WaitMs <= 0 && u.BusyMs <= 0 && u.Mode != SummonMode.Move) // flying after its caster comes first: it attacks once it is close
+        {
+            bool Sees(bool right) => _lives.Any(m => m.Map == u.Map && s.Wz.InBodyRect(m.X - u.X, m.Y - u.Y, m.BodyH, right));
+            bool side = Sees(u.FacingRight) ? u.FacingRight : !u.FacingRight;
+            if (Sees(side)) IfritAttack(s, side);
+        }
+        if (u.X != x0 || u.Y != y0 || u.FacingRight != facing0 || u.Mode != mode0)
+            _summonActs.Add(new SummonActEvent(u.Uid, u.X, u.Y, u.FacingRight, (byte)u.Mode));
+    }
+
+    // The attack uses the Build and the damage % of the cast as they were then (a snapshot: not updated in the 600 s, like the other summons); Elemental Drain counts the mobs round Ifrit's place.
+    private void IfritAttack(LiveSummon s, bool facingRight)
+    {
+        var u = s.Unit;
+        var wz = s.Wz;
+        u.FacingRight = facingRight;
+        u.Mode = SummonMode.Attack;
+        u.BusyMs = wz.Art["attack1"].Delays.Sum();
+        _pending.Add(new Pending
+        {
+            Map = u.Map,
+            X = u.X,
+            Y = u.Y,
+            CasterX = u.X,
+            CasterY = u.Y,
+            FacingRight = facingRight,
+            MsLeft = int.Parse(wz.Info["attackAfter"], CultureInfo.InvariantCulture),
+            Rng = s.Rng,
+            Build = s.Build,
+            Wz = wz,
+            Element = s.Element,
+            MobCount = (int)wz.Value("mobCount", wz.MaxLevel),
+            Segments = (int)wz.Value("attackCount", wz.MaxLevel),
+            Pct = s.Pct,
+            Attacker = u.Attacker,
+            Dot = MakeDot(wz, s.Element, s.Build, s.Rng, u.Map, u.Attacker, u.X, u.Y),
+        });
     }
 
     // One tick of a zone that is up. Every mob in the box is poisoned: one that has no DoT of this skill from this caster gets the cast's DoT, one that has it only

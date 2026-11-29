@@ -122,6 +122,7 @@ public partial class MushTownGame
         while (_net.TryTakeBall(out _)) { }
         while (_net.TryTakeZone(out _)) { }
         while (_net.TryTakeSummon(out _)) { }
+        while (_net.TryTakeSummonAct(out _)) { }
         while (_net.TryTakePoolBlast(out _)) { }
         while (_net.TryTakeMeteorDrop(out _)) { }
     }

@@ -336,6 +336,7 @@ public partial class MushTownGame
         _localWorld.TakeZones(); // the gone events have nobody to tell
         _localWorld.CancelSummons(0); // and so are its summons
         _localWorld.TakeSummons();
+        _localWorld.TakeSummonActs();
         _localWorld.TakePoolBlasts();
         _localWorld.TakeZoneBlasts();
         _localWorld.TakeMeteorDrops(); // the meteors of the old map are not shown

@@ -66,6 +66,9 @@ public partial class MushTownGame
         _summonFx.Add(s);
     }
 
+    // Where Ifrit is and what it does now: its look eases to the place, turns and plays the attack. An act of a summon this client does not show (another map) is dropped.
+    private void ApplySummonAct(SummonActEvent e) => _summonFx.Find(s => s.Uid == e.Uid)?.Act(e);
+
     // The zones, the summons, the pool blasts and the mist blasts a world has started or taken away since the last call (a pool and its totem come from one cast), the meteors of
     // Meteor Shower's passive that started to fall, and the cooldowns a cast ended early (the local world has one player, id 0: they are all ours).
     private void ApplyWorldFx(MobWorld world)
@@ -74,6 +77,7 @@ public partial class MushTownGame
         foreach (var (_, skill) in world.TakeCooldownResets()) _fighter.Cooldowns[skill] = 0;
         foreach (var z in world.TakeZones()) ApplyZone(z);
         foreach (var s in world.TakeSummons()) ApplySummon(s);
+        foreach (var a in world.TakeSummonActs()) ApplySummonAct(a);
         foreach (var b in world.TakePoolBlasts()) ApplyPoolBlast(b);
         foreach (var b in world.TakeZoneBlasts()) ApplyZoneBlast(b);
     }
@@ -103,12 +107,11 @@ public partial class MushTownGame
         fx.X = x; fx.Y = y; fx.FacingRight = true;
     }
 
-    // One summon: the frame of its list that plays, on its WZ origin at the feet.
+    // One summon: the frame of its list that plays, on its WZ origin at the feet (mirrored when it faces right).
     private void DrawSummon(SummonFx s)
     {
         if (!s.Started) return;
-        var o = s.Now.Origins[s.Frame];
-        _spriteBatch.Draw(_textures[s.Now.Frames[s.Frame]], new Vector2(MathF.Round(s.X - _camera.X), MathF.Round(s.Y - _camera.Y)), null, Color.White, 0, new Vector2(o[0], o[1]), 1, SpriteEffects.None, 0);
+        DrawFxFrame(s.Now.Frames[s.Frame], s.Now.Origins[s.Frame], MathF.Round(s.X), MathF.Round(s.Y), s.FacingRight);
     }
 
     // One zone event of this map: a new zone (or the rest of one that runs, listed on entry) gets its look; a gone one takes the look away.
@@ -580,7 +583,7 @@ public partial class MushTownGame
                     // A damage skill casts, the buff (Elemental Adaptation) casts its shield (the layers left, or the cooldown after them, keep a held key from recasting it);
                     // a passive (a bound Meditation of an old save too) and the move Mana Wave are ignored.
                     if (wz.Kind == SkillData.KindActive && wz.Common.ContainsKey("damage") && _mover.Climb == null
-                        && _fighter.AttackLock <= 0 && HasJudge() && (!wz.IsSummon || SceneMath.GroundBelow(_map.Footholds, (int)ToxinPoolLayout.TotemX(_mover.X, _mover.FacingRight), (int)_mover.Y) != null) && TryPayWzSkill(wz)) // a summon needs floor under the totem, in front of the caster (the server puts it there): no floor, no cast and no MP
+                        && _fighter.AttackLock <= 0 && HasJudge() && (!wz.IsSummon || SceneMath.GroundBelow(_map.Footholds, (int)ToxinPoolLayout.TotemX(_mover.X, _mover.FacingRight), (int)_mover.Y) != null) && TryPayWzSkill(wz)) // a totem needs floor under it, in front of the caster (the server puts it there): no floor, no cast and no MP
                         CastWzActive(wz);
                     else if (wz.Kind == SkillData.KindBuff && _mover.Climb == null && _fighter.AttackLock <= 0)
                         CastShield(wz);

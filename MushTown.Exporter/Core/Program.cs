@@ -99,6 +99,9 @@ using MushTown.Exporter;
 //           - Meteor Shower's passive (2120013, page IV after the active) was added (assets/skill/wz/2120013.json and its icons; Art drop0..drop5 are the six falls of its meteor,
 //             and every frame points to a png of the active's tile art, so it has no pngs of its own; Info delayShowDamage0..5 is the ms from the start of a fall to its hit).
 //             An old export makes the client stop at start (no wz def for the page IV id, or no meteor falls: Menu.cs refuses it): run `export`.
+//           - Ifrit (2121005, page IV after Meteor Shower) was added (assets/skill/wz/2121005.json, its icons and its art under assets/skill/wz/2121005/: effect, effect0, hit and
+//             the summon lists summoned, stand, move, attack1, die; Vectors lt/rb are WZ summon/attack1/info/range, Info attackAfter and createDelay are the WZ times in ms). Its WZ attack2 and
+//             special are not exported (they belong to Elemental Fury). An old export makes the client stop at start (no wz def for the page IV id, or no summon art): run `export`.
 //   sound   - once after the decoder changed (every wav is encoded again). It exports only the sounds: the effects, the bgm of
 //             each map and the login theme.
 //   panel   - exports one panel's art only.

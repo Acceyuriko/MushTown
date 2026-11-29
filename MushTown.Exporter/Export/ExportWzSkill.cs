@@ -70,6 +70,9 @@ namespace MushTown.Exporter;
 // Creeping Toxin (211.img, a summon: a totem and a pool) keeps effect, effect0 (a back layer) and hit like the other damage skills, and its summon nodes summoned, stand and die and its
 // pool tiles tile/0..3/<start|loop|end|end2>/<0|1> (SaveSummonArt; the client lays the pool out, see GroundZoneFx). It is also the first skill of WzSkillData.Summons.
 // Its blast, the child node 2111014 (WzSkillData.CreepingToxinBlast), is kept as a child skill (the numbers and the box) and its effect as Art["blast"] of Creeping Toxin.
+// Ifrit (212.img, a summon that follows its caster and attacks) keeps effect, effect0 (a back layer) and hit like the other damage skills, and its summon lists summoned, stand, move, attack1 and
+// die (SaveIfritArt; attack2 and special are for Elemental Fury and are left out). Its summon and hit frames have no delay in WZ: they get 100 ms (SaveIfritArt, SaveWzSkillArt; the other skills fail without one). Its lt/rb box is WZ summon/attack1/info/range
+// (Vectors), and attackAfter (the ms from the start of attack1 to its hit) and createDelay (the ms before it comes up) are kept in Info. Its WZ action alert2 has no attack frame (AttackDelayMs stays 0).
 // Flame Orb and Explosion also keep their action as steps (Script, see WzSkillData.ActionScripts), like the other skills of that set.
 // After pulling a change to this export run `export` again (dotnet run --project MushTown.Exporter -- export): an old
 // json with no frames makes the client fail at start (Menu.cs), and a missing png makes it fail too.
@@ -119,6 +122,7 @@ public static partial class Export
                 : (data.Common.ContainsKey("damage") && id != WzSkillData.MeteorPassive || id is WzSkillData.Teleport or WzSkillData.ManaWave or WzSkillData.ElementalAdaptation) && !SaveWzSkillArt(baseRoot, skill, id, data, outDir, saved)) return false;
             if (id == WzSkillData.MeteorPassive && !SaveMeteorDropArt(baseRoot, id, data, outDir)) return false;
             if (id == WzSkillData.CreepingToxin && !SaveSummonArt(baseRoot, id, data, outDir, saved)) return false;
+            if (id == WzSkillData.Ifrit && !SaveIfritArt(baseRoot, id, data, outDir, saved)) return false;
             if (id == WzSkillData.EmpiricalKnowledge && !SaveMarkArt(baseRoot, id, data, outDir, saved)) return false;
             if (WzSkillChildren.TryGetValue(id, out int child))
             {
@@ -156,7 +160,7 @@ public static partial class Export
         var meta = WzSkillNode(baseRoot, id);
         data.Art["effect"] = ReadWzArt(teleport ? meta.Nodes["effect"]!.Nodes["0"]! : meta.Nodes["effect"]!);
         if (!SaveSkillFrames(effect, $"skill/wz/{id}/effect", data.CastFrames, outDir, saved, id)) return false;
-        if (id is WzSkillData.ElementalAdaptation or WzSkillData.TeleportMastery or WzSkillData.CreepingToxin or WzSkillData.MeteorShower && !SaveLayer(node!, meta, id, data, outDir, saved, "effect0", "effect0")) return false; // the cast's back layer
+        if (id is WzSkillData.ElementalAdaptation or WzSkillData.TeleportMastery or WzSkillData.CreepingToxin or WzSkillData.MeteorShower or WzSkillData.Ifrit && !SaveLayer(node!, meta, id, data, outDir, saved, "effect0", "effect0")) return false; // the cast's back layer
         if (id == WzSkillData.ElementalAdaptation && !SaveLayer(node!, meta, id, data, outDir, saved, "special", "block")) return false; // the block art (special): kept apart from the generic ball/special art
         if (id == WzSkillData.PoisonMist) // the ground zone: effect1 (a second cast layer) and the 9 looping tile variants, each 8 frames, kept as Art["effect1"], Art["tile0".."tile8"]
         {
@@ -172,7 +176,7 @@ public static partial class Export
             && !SaveLayer(node!, meta, id, data, outDir, saved, "mob", "mob")) return false;
         if (hit != null)
         {
-            data.Art["hit"] = ReadWzArt(meta.Nodes["hit"]!.Nodes["0"]!);
+            data.Art["hit"] = ReadWzArt(meta.Nodes["hit"]!.Nodes["0"]!, id == WzSkillData.Ifrit ? 100 : null); // Ifrit's hit frames have no delay in WZ: 100 ms
             if (!SaveSkillFrames(hit, $"skill/wz/{id}/hit", data.HitFrames, outDir, saved, id)) return false;
         }
         if (flameHaze) // the flying fireball (ball) and the four fire-burst groups (special/0..3, each 16 frames of 90 ms) the client plays on the mob it hit
@@ -271,9 +275,9 @@ public static partial class Export
     }
 
     // One list of frames (WZ nodes 0, 1, 2...) kept as Art[key]: the frames that have an origin, each followed through its _outlink to its picture (png under <id>/<key>/).
-    private static bool SaveLinkedList(WzRoot baseRoot, Wz_Node list, int id, string key, WzSkillData data, string outDir, HashSet<string> saved)
+    private static bool SaveLinkedList(WzRoot baseRoot, Wz_Node list, int id, string key, WzSkillData data, string outDir, HashSet<string> saved, int? defaultDelay = null)
     {
-        var art = ReadWzArt(list);
+        var art = ReadWzArt(list, defaultDelay);
         foreach (Wz_Node f in list.Nodes.Where(f => int.TryParse(f.Text, out _) && f.Nodes["origin"] != null).OrderBy(f => int.Parse(f.Text, CultureInfo.InvariantCulture)))
         {
             if (WzNodeUtil.ReadCanvas(baseRoot, f).png is not { } png)
@@ -354,6 +358,25 @@ public static partial class Export
         return true;
     }
 
+    // Ifrit's summon art: summon/summoned, stand, move, attack1 and die (Art[<name>]), the box of its attack (summon/attack1/info/range lt and rb, kept as Vectors), and the two WZ times
+    // attackAfter (summon/attack1/info) and createDelay (summon) as Info.
+    private static bool SaveIfritArt(WzRoot baseRoot, int id, WzSkillData data, string outDir, HashSet<string> saved)
+    {
+        var summon = WzSkillNode(baseRoot, id).Nodes["summon"] ?? throw new InvalidDataException($"skill {id} has no summon node");
+        foreach (string name in new[] { "summoned", "stand", "move", "attack1", "die" })
+            if (summon.Nodes[name] is not { } list || !SaveLinkedList(baseRoot, list, id, name, data, outDir, saved, defaultDelay: 100))
+            {
+                Console.WriteLine($"skill {id} summon/{name} failed");
+                return false;
+            }
+        var info = summon.Nodes["attack1"]!.Nodes["info"] ?? throw new InvalidDataException($"skill {id} has no summon/attack1/info");
+        foreach (string key in new[] { "lt", "rb" })
+            data.Vectors[key] = info.Nodes["range"]!.Nodes[key]!.Value is Wz_Vector v ? new[] { v.X, v.Y } : throw new InvalidDataException($"skill {id} range {key} is not a vector");
+        data.Info["attackAfter"] = Text(info.Nodes["attackAfter"]);
+        data.Info["createDelay"] = Text(summon.Nodes["createDelay"]);
+        return true;
+    }
+
     // The Empirical Knowledge mark art: the mob/0, mob/1, mob/2 loops (1/2/3 stacks) that play over a marked mob's head. Each
     // frame is an _outlink into _Canvas/000.img/skill/0000255/mob/<k>; the origin and delay live on the loose node.
     private static bool SaveMarkArt(WzRoot baseRoot, int id, WzSkillData data, string outDir, HashSet<string> saved)
@@ -389,14 +412,14 @@ public static partial class Export
     }
 
     // The origin and delay of each int-named frame, in frame order (the order SaveSkillFrames numbers the pngs).
-    private static WzArt ReadWzArt(Wz_Node list)
+    private static WzArt ReadWzArt(Wz_Node list, int? defaultDelay = null)
     {
         // A frame with no origin is the blank lead-in of Mana Wave's effect: not a picture, left out.
         var frames = list.Nodes.Where(f => int.TryParse(f.Text, out _) && f.Nodes["origin"] != null).OrderBy(f => int.Parse(f.Text, CultureInfo.InvariantCulture)).ToList();
         return new WzArt
         {
             Origins = frames.Select(f => f.Nodes["origin"]!.Value is Wz_Vector v ? new[] { v.X, v.Y } : throw new InvalidDataException($"frame {f.Text} has no origin")).ToArray(),
-            Delays = frames.Select(f => int.Parse(Text(f.Nodes["delay"]), CultureInfo.InvariantCulture)).ToArray(),
+            Delays = frames.Select(f => f.Nodes["delay"] is { } d ? int.Parse(Text(d), CultureInfo.InvariantCulture) : defaultDelay ?? throw new InvalidDataException($"frame {f.Text} has no delay")).ToArray(), // no delay: only a caller that gives a default may go on (Ifrit's summon frames)
         };
     }
 
@@ -429,7 +452,7 @@ public static partial class Export
         foreach (Wz_Node v in node.Nodes["info"]!.Nodes) data.Info[v.Text] = Text(v);
         if (node.Nodes["action"] is { } action)
             foreach (Wz_Node v in action.Nodes) data.Actions.Add(Text(v));
-        if (data.Actions.Count > 0 && id != WzSkillData.TeleportMastery) data.AttackDelayMs = ReadAttackDelay(chara, data.Actions[0]); // Teleport Mastery strikes at once: its alert2 has no attack frame
+        if (data.Actions.Count > 0 && id is not (WzSkillData.TeleportMastery or WzSkillData.Ifrit)) data.AttackDelayMs = ReadAttackDelay(chara, data.Actions[0]); // Teleport Mastery strikes at once and Ifrit does not strike by its cast: their alert2 has no attack frame
         if (WzSkillData.ActionScripts.Contains(id)) data.Script = ReadActionScript(chara, data.Actions[0]); // the other skills still play a plain swing
         data.ElemAttr = Text(node.Nodes["elemAttr"]);
         data.Invisible = node.Nodes["invisible"] != null;

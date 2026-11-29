@@ -2,21 +2,32 @@ using MushTown.Shared;
 
 namespace MushTown.Client;
 
-// The look of one summon (Creeping Toxin's totem; Ifrit will use it too). It is built from the same SummonEvent on every client; the server owns the summon, this only draws.
-// A summon's WZ has three frame lists: summoned (plays once when it comes up), stand (loops while it stands) and die (plays once at the end: it starts when the time left
-// is as long as die, so the last frame ends with the summon). Each frame sits on its WZ origin at the feet of the summon. WaitMs is the time before it comes up.
-// Known limit (已知限制): a client that enters later gets the time left only, so it plays the summoned list again for a summon that has stood a while (the server's summon is right).
+// The look of one summon (Creeping Toxin's totem, Ifrit). It is built from the same SummonEvent on every client; the server owns the summon, this only draws.
+// A summon's WZ has frame lists: summoned (plays once when it comes up), stand (loops while it stands), die (plays once at the end: it starts when the time left
+// is as long as die, so the last frame ends with the summon), and for Ifrit move (loops while it flies) and attack1 (plays once, then it goes back to stand or move). Each frame sits on its
+// WZ origin at the feet of the summon; the art faces left, FacingRight mirrors it. WaitMs is the time before it comes up.
+// Ifrit moves: the server tells its place, facing and mode when they change (SummonActEvent, Act) and the look eases to that place. The totem has no act: it stays where it is.
+// Known limit (已知限制): a client that enters later gets the time left only, so it plays the summoned list again for a summon that has stood a while (the server's summon is right),
+// and it does not know Ifrit's facing until the next act.
 public sealed class SummonFx : Component
 {
+    private const float EaseRate = 12f; // how fast the look closes on the place the server told (1/s)
+
     public int Uid;
     public int Skill;
     public float X; // the feet
     public float Y;
+    public float TargetX; // the place the server told: X, Y ease to it
+    public float TargetY;
+    public bool FacingRight;
+    public SummonMode Mode; // what the server said it does (a finished attack goes back to this)
     public float WaitMs;
     public float LifeMs; // the time left once up
     public WzArt Summoned = null!;
     public WzArt Stand = null!;
     public WzArt Die = null!;
+    public WzArt? Move; // Ifrit only
+    public WzArt? Attack;
     public WzArt Now = null!; // the list that plays now
     public int Frame;
     public float Timer;
@@ -27,17 +38,48 @@ public sealed class SummonFx : Component
     {
         Uid = e.Uid;
         Skill = e.Skill;
-        X = e.X;
-        Y = e.Y;
+        X = TargetX = e.X;
+        Y = TargetY = e.Y;
+        FacingRight = false;
+        Mode = SummonMode.Stand;
         WaitMs = e.DelayMs;
         LifeMs = e.LifeMs;
         Summoned = wz.Art["summoned"];
         Stand = wz.Art["stand"];
         Die = wz.Art["die"];
+        Move = wz.Art.GetValueOrDefault("move");
+        Attack = wz.Art.GetValueOrDefault("attack1");
         Now = Summoned;
         Frame = 0;
         Timer = 0;
         Owner.Dead = false;
+    }
+
+    // The server told where it is and what it does: it eases to the place, turns, and starts the attack (a finished attack goes back to what it does then). Die and the summoned list are not cut.
+    public void Act(SummonActEvent e)
+    {
+        TargetX = e.X;
+        TargetY = e.Y;
+        FacingRight = e.FacingRight;
+        Mode = (SummonMode)e.Mode;
+        if (Now == Die || Now == Summoned) return;
+        if (Mode == SummonMode.Attack) // an attack that comes while the last one still plays starts again from frame 0
+        {
+            Now = Attack!;
+            Frame = 0;
+            Timer = 0;
+        }
+        else if (Now != Attack) Play(Idle());
+    }
+
+    private WzArt Idle() => Mode == SummonMode.Move && Move != null ? Move : Stand;
+
+    private void Play(WzArt art)
+    {
+        if (Now == art) return; // a loop that already plays goes on
+        Now = art;
+        Frame = 0;
+        Timer = 0;
     }
 
     private static int Total(WzArt art) => art.Delays.Sum();
@@ -52,6 +94,9 @@ public sealed class SummonFx : Component
             ms = -WaitMs; // the part of this step after the start
             WaitMs = 0;
         }
+        float ease = Math.Min(1f, dt * EaseRate);
+        X += (TargetX - X) * ease;
+        Y += (TargetY - Y) * ease;
         LifeMs -= ms;
         if (LifeMs <= 0)
         {
@@ -69,8 +114,8 @@ public sealed class SummonFx : Component
         {
             Timer -= Now.Delays[Frame];
             if (Frame + 1 < Now.Frames.Count) Frame++;
-            else if (Now == Summoned) { Now = Stand; Frame = 0; }
-            else if (Now == Stand) Frame = 0;
+            else if (Now == Summoned || Now == Attack) { Now = Idle(); Frame = 0; }
+            else if (Now == Stand || Now == Move) Frame = 0;
             else break; // die holds its last frame
         }
     }

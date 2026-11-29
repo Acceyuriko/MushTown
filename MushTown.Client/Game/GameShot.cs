@@ -390,6 +390,7 @@ public partial class MushTownGame
             world.TakeLaunches(); // unseen: the ball is not drawn
             world.TakeZones(); // and so is the zone
             world.TakeSummons();
+            world.TakeSummonActs();
             world.TakeZoneBlasts();
             for (int i = 0; i < 30; i++)
                 if (ShotTick(100, showStrikes: false).Count > 0) break;
@@ -421,6 +422,12 @@ public partial class MushTownGame
             foreach (var h in world.SkillStrike(_mapId, _mover.X, _mover.Y, _mover.FacingRight, new Random(1), build with { CritPct = 0 }, orb.SkillId, (int)orb.Value("damage", orb.MaxLevel)))
                 ApplyHit(h.Uid, h.Damage, h.HpLeft, true, h.Exp, h.Skill, h.Crit, h.Settle, h.MpGain);
             ApplyWorldFx(world);
+            RunShotFly(_shotRecastMs);
+        }
+        else if (_shotRecastMs > 0 && wz.IsIfrit) // --recast with Ifrit: the hero steps 400 px forward and the world runs on, so Ifrit flies after it
+        {
+            _mover.X += _mover.FacingRight ? 400 : -400;
+            SnapCamera();
             RunShotFly(_shotRecastMs);
         }
         else if (_shotRecastMs > 0) // --recast: the same cast again at the same mobs, never a crit, while the numbers of the first are still up

@@ -89,6 +89,14 @@ public sealed class WzSkillData
     // each a fall and an explosion of ~27-31 frames of 60 ms) that the client lays out in the box round the caster, on the mobs there first (the leader's design, 2026-11-29, 未核实: WZ has
     // no layout data, see MeteorLayout), whether or not a mob stands under them. The WZ x/prop/y and effectDistance of its node are the passive's (MeteorPassive) and are not read here.
     public const int MeteorShower = 2121007;
+    // Ifrit (212.img 2121005, a summon): a fire spirit that follows its caster for `time` seconds (WZ 100+50*d(x/3): 600 s at max level) and attacks the mobs near it by itself: one attack is attackCount
+    // (3) hits on at most mobCount (3) mobs, each hit with the skill's damage % (WZ 150), and each mob it leaves alive gets the DoT (dot 140, every dotInterval 1 s for dotTime 2 s). The attack
+    // box is WZ summon/attack1/info/range (lt, rb), in front of it; the exporter keeps it as Vectors lt/rb, and summon/attack1/info attackAfter (when the hit lands, 1080 ms after the attack starts) and
+    // summon/createDelay (the wait before it comes up, 420 ms) as Info["attackAfter"] and Info["createDelay"]. Its WZ mastery (55+u(x/2): 70) is the same MASTERY record as Spell Mastery's (WzSkillStats).
+    // WZ has no attack interval or follow speed: MobWorld takes the attack1 animation as the interval and its own follow numbers (未核实). The frames of its summon art have no delay in WZ: the 100 ms
+    // default per frame is our own (the exporter, ReadWzArt), so the attack interval is the whole attack1, 18 frames = 1.8 s (未核实).
+    // What its hits do not trigger (Ignite, the pools, Meteor Shower's passive): see MobWorld.IfritTriggersIgnite.
+    public const int Ifrit = 2121005;
     // Meteor Shower's passive (212.img 2120013, a Final Attack skill): when another skill hits a mob, each mob hit rolls prop % (WZ 2*x, 60 at max level) and the one that wins gets one
     // meteor that falls on it and hits it once for damage % (WZ 100+4*x, 220 at max level; the user's call, 2026-11-29). WZ gives it six falls, hit/0..5 (the pictures of the active's tile
     // frames with their own origins, one picked at random: randomHit = 1) and for each the time in ms from the start of the fall to the damage (delayShowDamage, 840..1020): the exporter
@@ -154,9 +162,10 @@ public sealed class WzSkillData
 
     public bool IsGroundZone => GroundZones.Contains(SkillId);
 
-    // The skills that put a summon (SummonUnit) on the ground: the cast makes the totem and a pool zone that lives as long as it does.
+    // The skills that put a totem (SummonUnit) on the ground: Creeping Toxin makes the totem and a pool zone that lives as long as it does. Ifrit (IsIfrit) is a summon too but has its own path in MobWorld.
     public static readonly IReadOnlySet<int> Summons = new HashSet<int> { CreepingToxin };
     public bool IsSummon => Summons.Contains(SkillId);
+    public bool IsIfrit => SkillId == Ifrit; // the summon that moves and attacks; the other summon (Creeping Toxin) is a totem with a pool
 
     // A skill with no box (no lt/rb in WZ) is single-target: it hits the nearest mob ahead within its range (Flame Haze). WZ gives such a skill
     // no mobCount and no box.

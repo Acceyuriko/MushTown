@@ -16,6 +16,7 @@ public sealed class NetClient : IDisposable
     private readonly ConcurrentQueue<BallEvent> _ballEvents = new();
     private readonly ConcurrentQueue<ZoneEvent> _zoneEvents = new();
     private readonly ConcurrentQueue<SummonEvent> _summonEvents = new();
+    private readonly ConcurrentQueue<SummonActEvent> _summonActEvents = new();
     private readonly ConcurrentQueue<PoolBlastEvent> _poolBlastEvents = new();
     private readonly ConcurrentQueue<ZoneBlastEvent> _zoneBlastEvents = new();
     private readonly ConcurrentQueue<MeteorDropEvent> _meteorDropEvents = new();
@@ -339,6 +340,7 @@ public sealed class NetClient : IDisposable
     public bool TryTakeBall(out BallEvent e) => _ballEvents.TryDequeue(out e);
     public bool TryTakeZone(out ZoneEvent e) => _zoneEvents.TryDequeue(out e);
     public bool TryTakeSummon(out SummonEvent e) => _summonEvents.TryDequeue(out e);
+    public bool TryTakeSummonAct(out SummonActEvent e) => _summonActEvents.TryDequeue(out e);
     public bool TryTakePoolBlast(out PoolBlastEvent e) => _poolBlastEvents.TryDequeue(out e);
     public bool TryTakeZoneBlast(out ZoneBlastEvent e) => _zoneBlastEvents.TryDequeue(out e);
     public bool TryTakeMeteorDrop(out MeteorDropEvent e) => _meteorDropEvents.TryDequeue(out e);
@@ -435,6 +437,10 @@ public sealed class NetClient : IDisposable
                 BitConverter.ToInt32(p, 1), BitConverter.ToInt32(p, 5), BitConverter.ToInt32(p, 9),
                 BitConverter.ToSingle(p, 13), BitConverter.ToSingle(p, 17),
                 BitConverter.ToInt32(p, 21), BitConverter.ToInt32(p, 25), p[29] != 0));
+        else if (p[0] == Net.SummonAct && p.Length == 15)
+            _summonActEvents.Enqueue(new SummonActEvent(
+                BitConverter.ToInt32(p, 1),
+                BitConverter.ToSingle(p, 5), BitConverter.ToSingle(p, 9), p[13] != 0, p[14]));
         else if (p[0] == Net.PoolBlast && p.Length == 15)
             _poolBlastEvents.Enqueue(new PoolBlastEvent(
                 BitConverter.ToInt32(p, 1), p[5], BitConverter.ToInt32(p, 6), BitConverter.ToInt32(p, 10), p[14] != 0));

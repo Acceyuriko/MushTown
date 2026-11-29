@@ -17,13 +17,13 @@ public static class JobSkills
     // Fire/Poison: the 1st job (200.img, the visible ones: Elemental Weakness is invisible in WZ) and the 2nd job
     // (210.img: the passives, then Meditation, Flame Orb, Poison Breath and Ignite) and the 3rd job
     // (211.img: the passives, then the actives Explosion, Poison Mist and Elemental Adaptation, then Teleport Mastery; the other 3rd job actives follow with their own tickets).
-    // Page IV has the 4th job passives, Mist Eruption, Flame Sweep, Flame Haze, Meteor Shower and its passive; page V follows with its own ticket.
+    // Page IV has the 4th job passives, Mist Eruption, Flame Sweep, Flame Haze, Meteor Shower, Ifrit and Meteor Shower's passive; page V follows with its own ticket.
     private static readonly int[][] FirePoison =
     {
         new[] { WzSkillData.EnergyBolt, WzSkillData.Teleport, WzSkillData.ManaWave, WzSkillData.MagicGuard, WzSkillData.MagicArmor, WzSkillData.MpBoost },
         new[] { WzSkillData.MpEater, WzSkillData.SpellMastery, WzSkillData.HighWisdom, WzSkillData.ElementalDrain, WzSkillData.AgileMagic, WzSkillData.Meditation, WzSkillData.FlameOrb, WzSkillData.PoisonBreath, WzSkillData.Ignite },
         new[] { WzSkillData.BurningMagic, WzSkillData.ElementAmplification, WzSkillData.MagicCritical, WzSkillData.ElementalDecrease, WzSkillData.TeleportBoost, WzSkillData.Explosion, WzSkillData.PoisonMist, WzSkillData.ElementalAdaptation, WzSkillData.TeleportMastery, WzSkillData.CreepingToxin },
-        new[] { WzSkillData.Infinity, WzSkillData.ArcaneAim, WzSkillData.BuffMastery, WzSkillData.FerventDrain, WzSkillData.MistEruption, WzSkillData.FlameSweep, WzSkillData.FlameHaze, WzSkillData.MeteorShower, WzSkillData.MeteorPassive }, // IV: the 4th job passives, then the actives (Meteor Shower's own passive last)
+        new[] { WzSkillData.Infinity, WzSkillData.ArcaneAim, WzSkillData.BuffMastery, WzSkillData.FerventDrain, WzSkillData.MistEruption, WzSkillData.FlameSweep, WzSkillData.FlameHaze, WzSkillData.MeteorShower, WzSkillData.Ifrit, WzSkillData.MeteorPassive }, // IV: the 4th job passives, then the actives (Meteor Shower's own passive last)
         Array.Empty<int>(), // V
     };
 

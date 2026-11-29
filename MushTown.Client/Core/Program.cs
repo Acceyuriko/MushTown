@@ -57,6 +57,9 @@ CultureInfo.CurrentCulture = CultureInfo.InvariantCulture;
 // Explosion (a fire hit, its own cast art not drawn) at the same place after the --flyms run (use --flyms 6500 so every pool is ripe): every pool its box touches blows up at once (the blast art plays, the MP is paid
 // once), the pools next to them follow 600 ms apart, and each one grows back 1200 ms after its blast. --recast is the time run after the cast (the Explosion judges at 390 ms and one tick): 700 shows the first blasts (about
 // 300 ms after), 1900 the chain (about 1500 ms after).
+// Ifrit (2121005, a summon, 600 s) comes up 420 ms after the cast 60 px behind the hero and plays summoned (0.8 s) first; the mobs near it (box 300 px in front, it turns to the side that has a mob) take 3 hits each from
+// the first attack, which starts when it is free (about 1.3 s) and lands 1.08 s later: --flyms 2600 shows the first numbers and the attack1 art, 4000 the DoT (a number every second; Ifrit has no head icon). --recast <ms> with it steps the hero 400 px
+// forward and runs ms more: Ifrit flies after it (a recast of the same cast keeps one Ifrit: see the unit tests). --flyms 600000 runs to the end of its time: the die art plays in the last 0.8 s (slow: 37 000 steps).
 // --hover <x,y> at the buff bar (the icons stand at the top right) shows the tooltip of the buff there.
 // Elemental Adaptation (2111011) is cast for real with --skill 2111011 --job 210 (MP, cooldown, the shield and both cast layers; --flyms <ms> shows
 // the layers mid-play and the buff bar shows its icon with 10 layers); --blocks <1..11> then blocks that many statuses (Fighter.TryBlockStatus: the

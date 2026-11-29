@@ -659,6 +659,9 @@ public partial class MushTownGame
                 throw new InvalidDataException($"skill {wz.SkillId} is a ground zone but has no head icon (mob), second cast layer (effect1) or tile0..tile{WzSkillData.ZoneTiles - 1} art: run the exporter (export)");
             if (wz.SkillId == WzSkillData.MistEruption && !(wz.Art.TryGetValue("blast", out var blast) && ArtComplete(blast)))
                 throw new InvalidDataException($"skill {wz.SkillId} has no blast layer (WZ effect2): run the exporter (export)");
+            if (wz.IsIfrit && !(new[] { "summoned", "stand", "move", "attack1", "die", "effect0" }.All(k => wz.Art.TryGetValue(k, out var ifritArt) && ArtComplete(ifritArt))
+                && wz.Vectors.ContainsKey("lt") && wz.Info.ContainsKey("attackAfter") && wz.Info.ContainsKey("createDelay")))
+                throw new InvalidDataException($"skill {wz.SkillId} is Ifrit but has no summoned, stand, move, attack1, die or effect0 art, no attack box or no attackAfter / createDelay: run the exporter (export)");
             if (wz.IsSummon && !(new[] { "summoned", "stand", "die", "blast", "effect0" }.All(k => wz.Art.TryGetValue(k, out var summonArt) && ArtComplete(summonArt))
                 && Enumerable.Range(0, WzSkillData.ToxinTileKinds).All(k => WzSkillData.ToxinPhases.All(ph => Enumerable.Range(0, WzSkillData.ToxinLayers).All(l => wz.Art.TryGetValue(WzSkillData.ToxinTile(k, ph, l), out var tile) && ArtComplete(tile))))
                 && wz.Children.Any(c => c.SkillId == WzSkillData.CreepingToxinBlast)))

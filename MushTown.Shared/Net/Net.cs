@@ -55,6 +55,7 @@ public static class Net
     public const byte ZoneBlast = 46; // server -> client: int skill, int map, float x, float y (Mist Eruption: this mist blows up at X/Y; the blast art starts now, its blank lead-in plays as the wind-up, see ZoneBlastEvent)
     public const byte MeteorDrop = 47; // server -> client (everyone): int map, float x, float y, byte variant (Meteor Shower's passive: a meteor starts to fall on that mob's feet; its damage comes as MobHit when it lands, see MeteorDropEvent)
     public const byte CooldownReset = 48; // server -> client (the owner only): int skill (that skill's cooldown is over now: Mist Eruption reset Flame Haze's)
+    public const byte SummonAct = 49; // server -> client (everyone): int uid, float x, float y, byte facingRight, byte mode (a summon that moves (Ifrit) is there now, doing this: see SummonActEvent)
     public const byte MobDot = 43; // server -> client (everyone): int uid, int skill, byte on (a skill's DoT is on that mob = 1, or has left it = 0: the client draws that skill's own head icon)
 
     // A meso drop rides DropItem with tab 4: itemId holds the high 32 bits and
@@ -255,6 +256,10 @@ public readonly record struct ZoneEvent(int Uid, int Skill, int Map, float Left,
 // One summon (Creeping Toxin's totem): Skill's summon art stands at X, Y (its feet) on Map for LifeMs after DelayMs; a client that enters later gets the time that is left.
 // Gone: the summon was taken away (its caster left or cast it again, or its time ran out), take it away now. Every client on the map gets it, the caster too.
 public readonly record struct SummonEvent(int Uid, int Skill, int Map, float X, float Y, int LifeMs, int DelayMs, bool Gone = false);
+
+// A summon that moves (Ifrit) stands at X, Y (its feet) now, faces FacingRight and does Mode (a SummonMode value). The server sends it when one of them changes, so the clients follow it
+// (they ease to X, Y) and play the attack animation when an attack starts. A client that enters later gets the SummonEvent only (the place now, no facing: it faces left until the next act).
+public readonly record struct SummonActEvent(int Uid, float X, float Y, bool FacingRight, byte Mode);
 
 // One pool of a zone (Creeping Toxin's pool, by the uid of the zone and the index in ToxinPoolLayout.Pieces) blew up; Attacker is the player whose cast it is and Paid says
 // that this blast is the one a fire hit started (that player pays the MP of the blast; the blasts it sets off in the pools next to it are free).

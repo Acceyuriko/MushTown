@@ -959,6 +959,7 @@ public partial class MushTownGame : Game
                 if (s.Map != _mapId) continue; // another map's summon: not shown here
                 ApplySummon(s);
             }
+            while (_net.TryTakeSummonAct(out var sa)) ApplySummonAct(sa);
             while (_net.TryTakePoolBlast(out var b)) ApplyPoolBlast(b);
             while (_net.TryTakeZoneBlast(out var zb)) ApplyZoneBlast(zb);
             while (_net.TryTakeMeteorDrop(out var md)) ApplyMeteorDrop(md);

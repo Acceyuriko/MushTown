@@ -1,8 +1,11 @@
 namespace MushTown.Shared;
 
-// A summoned object (Creeping Toxin's totem; Ifrit will be the next): it stands on the ground where it was cast for a while and belongs to the player who cast it.
+// What a summon that moves (Ifrit) does now; the number goes on the wire (SummonActEvent).
+public enum SummonMode : byte { Stand, Move, Attack }
+
+// A summoned object (Creeping Toxin's totem, Ifrit): it belongs to the player who cast it and stays for a while. A totem stands where it was cast; Ifrit follows its owner (Follow).
 // It knows no skill and no damage, and does nothing to mobs: what a summon does (a pool, an attack) belongs to the skill that made it, and its look to the client
-// (SummonFx plays the WZ summoned, stand and die art by its time). WaitMs is the time before it comes up. Held directly by MobWorld, never added to an object (like GroundZone).
+// (SummonFx plays the WZ summoned, stand, move, attack1 and die art). WaitMs is the time before it comes up. Held directly by MobWorld, never added to an object (like GroundZone).
 public sealed class SummonUnit : Component
 {
     public int Uid;
@@ -14,6 +17,12 @@ public sealed class SummonUnit : Component
     public int LifeMs; // the whole time it stays, once up
     public int WaitMs; // time left before it comes up
     public int AgeMs; // time it has been up
+    public bool FacingRight; // a summon that moves turns to where it goes or attacks
+    public SummonMode Mode;
+    public int BusyMs; // time left of the attack animation that plays (it holds still then)
+
+    public const float FollowSpeed = 300f; // px per second (未核实: WZ has no speed for Ifrit)
+    public const float FollowGap = 70f; // it stands still when it is this close (px) to the point it follows (未核实)
 
     public bool Over => WaitMs <= 0 && AgeMs >= LifeMs;
     public int MsLeft => Math.Max(0, LifeMs - AgeMs);
@@ -29,5 +38,25 @@ public sealed class SummonUnit : Component
             ms -= wait;
         }
         AgeMs = Math.Min(LifeMs, AgeMs + ms);
+        BusyMs = Math.Max(0, BusyMs - ms);
+        if (BusyMs == 0 && Mode == SummonMode.Attack) Mode = SummonMode.Stand;
+    }
+
+    // A summon that moves flies straight to the point (tx, ty) at FollowSpeed and stands once it is within FollowGap of it. It does not move before it is up or during an attack.
+    public void Follow(int ms, float tx, float ty)
+    {
+        if (WaitMs > 0 || BusyMs > 0) return;
+        float dx = tx - X, dy = ty - Y;
+        float dist = MathF.Sqrt(dx * dx + dy * dy);
+        if (dist <= FollowGap)
+        {
+            Mode = SummonMode.Stand;
+            return;
+        }
+        float step = Math.Min(FollowSpeed * ms / 1000f, dist - FollowGap);
+        X += dx / dist * step;
+        Y += dy / dist * step;
+        if (MathF.Abs(dx) > 1f) FacingRight = dx > 0;
+        Mode = SummonMode.Move;
     }
 }
