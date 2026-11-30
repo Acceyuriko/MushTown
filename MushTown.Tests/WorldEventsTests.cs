@@ -1,0 +1,289 @@
+using System.Net;
+using System.Net.Sockets;
+using MushTown.Server;
+using MushTown.Shared;
+
+namespace MushTown.Tests;
+
+// R8 (T-20261129214143): the events of the world. The bytes of each event are the bytes the old encoders of GameServer wrote (taken from the old code, logs/T-20261129214143/old-bytes.txt, and kept here);
+// the WorldEvents component keeps them by type; the GameServer sends them type by type in the order of each place that sends, to each audience; the NetClient decodes them by message number.
+[TestClass]
+public class WorldEventsTests
+{
+    // One sample of each event and the payload (the type byte and the body, no length header) the old encoder wrote for it.
+    private static readonly (IWorldEvent Event, string Hex)[] Samples =
+    {
+        (new ZoneEvent(1001, 2111003, 7, -123.5f, 456.25f, 78.75f, 60000, 540, true, 12.5f, 1500, 2500), "2AE90300001B362000070000000000F7C20020E44300809D4260EA00001C0200000100004841DC050000C4090000"),
+        (new SummonEvent(2002, 2121005, 7, 10.5f, 20.25f, 30000, 600, true, 3, 777), "2CD20700002D5D200007000000000028410000A2413075000058020000010300000009030000"),
+        (new SummonActEvent(2002, 11.5f, 22.25f, true, 2), "31D2070000000038410000B2410102"),
+        (new PoolBlastEvent(1001, 5, 7, 3, true), "2DE903000005070000000300000001"),
+        (new ZoneBlastEvent(2121003, 7, 33.5f, -44.25f), "2E2B5D20000700000000000642000031C2"),
+        (new MeteorDropEvent(7, 55.5f, 66.25f, 4), "2F0700000000005E420080844204"),
+        (new CooldownResetEvent(2121011, 1), "30335D2000"),
+        (new MobDotEvent(3003, 2111003, true), "2BBB0B00001B36200001"),
+        (new MarkEvent(4004, 3, 1), "28A40F000003000000"),
+        (new DrainEvent(0, 1), "2900"),
+        (new BallEvent(2001008, 450001010, 140, 160, 440, 160, 390), "2770881E007278D21A00000C43000020430000DC430000204386010000"),
+        (new MobWorld.Drop(5005, 7, 100.5f, 200.25f, 1, 2000000, 3, 999999999999L, 90.5f, 80.25f, true, "cash"), "0D8D130000070000000000C942004048430000B5420080A0420100000080841E0003000000FF0FA5D4E80000000102"),
+    };
+
+    private static string PayloadHex(IWorldEvent e) => Convert.ToHexString(Net.Frame(e)[4..]);
+
+    [TestMethod]
+    public void Encode_EachEvent_GivesTheBytesOfTheOldEncoder()
+    {
+        foreach (var (e, hex) in Samples)
+            Assert.AreEqual(hex, PayloadHex(e), e.GetType().Name);
+    }
+
+    [TestMethod]
+    public void Encode_FrameHasTheLengthHeader_AndTheDrainByteIsTheCount()
+    {
+        foreach (var (e, hex) in Samples)
+        {
+            var frame = Net.Frame(e);
+            Assert.AreEqual(hex.Length / 2, BitConverter.ToInt32(frame, 0), e.GetType().Name);
+            Assert.AreEqual(hex.Length / 2 + 4, frame.Length, e.GetType().Name);
+        }
+        Assert.AreEqual("2903", PayloadHex(new DrainEvent(3, 1))); // (byte)layers, as the old encoder wrote it
+    }
+
+    // The events the client decodes (all but the drop, which the client reads as a DropEvent): the decode of the bytes gives the event back (the owner is not on the wire).
+    [TestMethod]
+    public void Decode_EachEvent_GivesTheEventBack()
+    {
+        var decoded = new IWorldEvent[]
+        {
+            ZoneEvent.Decode(Reader(Samples[0].Hex)), SummonEvent.Decode(Reader(Samples[1].Hex)), SummonActEvent.Decode(Reader(Samples[2].Hex)), PoolBlastEvent.Decode(Reader(Samples[3].Hex)),
+            ZoneBlastEvent.Decode(Reader(Samples[4].Hex)), MeteorDropEvent.Decode(Reader(Samples[5].Hex)), CooldownResetEvent.Decode(Reader(Samples[6].Hex)), MobDotEvent.Decode(Reader(Samples[7].Hex)),
+            MarkEvent.Decode(Reader(Samples[8].Hex)), DrainEvent.Decode(Reader(Samples[9].Hex)), BallEvent.Decode(Reader(Samples[10].Hex)),
+        };
+        for (int i = 0; i < decoded.Length; i++)
+        {
+            var want = Samples[i].Event switch
+            {
+                CooldownResetEvent c => new CooldownResetEvent(c.Skill),
+                MarkEvent m => new MarkEvent(m.Uid, m.Stacks),
+                DrainEvent d => new DrainEvent(d.Stacks),
+                var other => other,
+            };
+            Assert.AreEqual(want, decoded[i]);
+        }
+    }
+
+    private static int BadLines(List<string> log)
+    {
+        lock (log) return log.Count(l => l.StartsWith("bad message"));
+    }
+
+    private static BinaryReader Reader(string hex) => new(new MemoryStream(Convert.FromHexString(hex), 1, hex.Length / 2 - 1)); // the type byte is not part of the body
+
+    [TestMethod]
+    public void Audience_IsEveryoneOrTheOwner()
+    {
+        foreach (var (e, _) in Samples)
+            Assert.AreEqual(e is CooldownResetEvent or MarkEvent or DrainEvent ? 1 : IWorldEvent.Everyone, e.Audience, e.GetType().Name);
+    }
+
+    [TestMethod]
+    public void WorldEvents_KeepOneListForEachType_AndTakeEmptiesIt()
+    {
+        var events = new WorldEvents();
+        events.Raise(new ZoneEvent(1, 10, 7, 0, 0, 0, 0, 0));
+        events.Raise(new SummonEvent(5, 20, 7, 0, 0, 0, 0));
+        events.Raise(new ZoneEvent(2, 10, 7, 0, 0, 0, 0, 0));
+        Assert.AreEqual(0, events.Take<MobDotEvent>().Count);
+        Assert.AreEqual(0, events.Take(typeof(BallEvent)).Count);
+        CollectionAssert.AreEqual(new[] { 1, 2 }, events.Take<ZoneEvent>().Select(z => z.Uid).ToArray()); // the order of raising, inside a type
+        Assert.AreEqual(0, events.Take<ZoneEvent>().Count, "taken once");
+        Assert.AreEqual(1, events.Take(typeof(SummonEvent)).Count, "the summon stayed while the zones went");
+        events.Raise(new MobDotEvent(1, 2, true));
+        events.Discard<MobDotEvent>();
+        Assert.AreEqual(0, events.Take<MobDotEvent>().Count);
+    }
+
+    // The MobWorld keeps its public Take methods (the tests and a local world read them): they read the same lists the server's events are raised into.
+    [TestMethod]
+    public void MobWorld_TakeMethods_ReadTheRaisedEvents()
+    {
+        using var assets = new TempAssets();
+        var world = new MobWorld(assets.Dir);
+        world.Events.Raise(new CooldownResetEvent(2121011, 4));
+        world.Events.Raise(new MarkEvent(9, 2, 4));
+        world.Events.Raise(new MobDotEvent(9, 2111003, true));
+        world.Events.Raise(new SummonEvent(1, 2, 7, 0, 0, 0, 0));
+        world.Events.Raise(new ZoneEvent(1, 2, 7, 0, 0, 0, 0, 0));
+        CollectionAssert.AreEqual(new[] { (4, 2121011) }, world.TakeCooldownResets());
+        CollectionAssert.AreEqual(new[] { (4, 9, 2) }, world.TakeMarkChanges().ToArray());
+        world.DiscardChangeQueues();
+        Assert.AreEqual(0, world.TakeDotChanges().Count);
+        var both = world.TakeEvents(new[] { typeof(ZoneEvent), typeof(SummonEvent) }); // the order of the types is the caller's
+        CollectionAssert.AreEqual(new[] { typeof(ZoneEvent), typeof(SummonEvent) }, both.Select(e => e.GetType()).ToArray());
+    }
+
+    private static byte[] ReadFrame(NetworkStream s)
+    {
+        var head = new byte[4];
+        int got = 0;
+        while (got < 4) got += s.Read(head, got, 4 - got);
+        var body = new byte[BitConverter.ToInt32(head)];
+        got = 0;
+        while (got < body.Length) got += s.Read(body, got, body.Length - got);
+        return body;
+    }
+
+    private static (TcpClient Client, int Id) Connect(int port)
+    {
+        var raw = new TcpClient("127.0.0.1", port) { ReceiveTimeout = 5000 };
+        return (raw, BitConverter.ToInt32(ReadFrame(raw.GetStream()), 1));
+    }
+
+    private const System.Reflection.BindingFlags Priv = System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static;
+
+    // The order of each place that sends is the order its sends had when each type had its own method (the cast and the swing send fewer types than the tick, the cancel the least): the events are raised
+    // scrambled, then the frames of that order arrive in the order of the list, and the types that the list does not hold wait for the tick.
+    [TestMethod]
+    public void SendEvents_EachOrder_SendsTheTypesInItsOrder_AndKeepsTheOthers()
+    {
+        using var assets = new TempAssets();
+        using var server = new GameServer(_ => { }, assets.Dir, Net.Port + 150);
+        server.Start();
+        var (rawA, a) = Connect(Net.Port + 150);
+        var (rawB, _) = Connect(Net.Port + 150);
+        using var _ra = rawA;
+        using var _rb = rawB;
+        var mobs = (MobWorld)typeof(GameServer).GetField("_mobs", Priv)!.GetValue(server)!;
+        object mobLock = typeof(GameServer).GetField("_mobLock", Priv)!.GetValue(server)!;
+        var send = typeof(GameServer).GetMethod("SendEvents", Priv)!;
+        (string Order, byte[] Types)[] cases =
+        {
+            ("CastEvents", new[] { Net.Ball, Net.Zone, Net.ZoneBlast, Net.MeteorDrop, Net.CooldownReset, Net.Summon, Net.PoolBlast, Net.MarkStack, Net.DropSpawn }),
+            ("SwingEvents", new[] { Net.MarkStack, Net.DropSpawn }),
+            ("CancelEvents", new[] { Net.Zone, Net.Summon, Net.PoolBlast }),
+            ("DropEvents", new[] { Net.DropSpawn }),
+        };
+        foreach (var (order, types) in cases)
+        {
+            lock (mobLock) // the tick takes the lock too: it must not find what this test raised before the check below
+            {
+                var all = Scrambled(a);
+                foreach (var e in all) mobs.Events.Raise(e);
+                send.Invoke(server, new[] { typeof(GameServer).GetField(order, Priv)!.GetValue(null) });
+                foreach (var e in all) // what the order does not hold is still there (and is taken away here), the rest is gone
+                    Assert.AreEqual(types.Contains(e.Type) ? 0 : 1, mobs.Events.Take(e.GetType()).Count, $"{order} {e.GetType().Name}");
+            }
+            var streamA = rawA.GetStream();
+            CollectionAssert.AreEqual(types, types.Select(_ => ReadFrame(streamA)[0]).ToArray(), order);
+        }
+        // B never got the frames of the owner's events: the next frame B gets is the first of the broadcast ones of the very last send (the drop), or none of the owner's
+        var streamB = rawB.GetStream();
+        var typesB = new List<byte>();
+        rawB.ReceiveTimeout = 300;
+        try
+        {
+            while (true) typesB.Add(ReadFrame(streamB)[0]);
+        }
+        catch (IOException)
+        {
+        }
+        CollectionAssert.DoesNotContain(typesB, Net.CooldownReset);
+        CollectionAssert.DoesNotContain(typesB, Net.MarkStack);
+        CollectionAssert.DoesNotContain(typesB, Net.DrainStacks);
+        CollectionAssert.Contains(typesB, Net.Zone);
+        CollectionAssert.Contains(typesB, Net.DropSpawn);
+    }
+
+    // An owner event whose owner is 0 (nobody) is for nobody: it is not broadcast (the old code sent nothing for it either). The zone raised after them shows the sends happened.
+    [TestMethod]
+    public void SendEvents_OwnerZero_IsNotBroadcast()
+    {
+        using var assets = new TempAssets();
+        using var server = new GameServer(_ => { }, assets.Dir, Net.Port + 153);
+        server.Start();
+        var (rawA, _) = Connect(Net.Port + 153);
+        var (rawB, _) = Connect(Net.Port + 153);
+        using var _ra = rawA;
+        using var _rb = rawB;
+        var mobs = (MobWorld)typeof(GameServer).GetField("_mobs", Priv)!.GetValue(server)!;
+        object mobLock = typeof(GameServer).GetField("_mobLock", Priv)!.GetValue(server)!;
+        var send = typeof(GameServer).GetMethod("SendEvents", Priv)!;
+        lock (mobLock)
+        {
+            mobs.Events.Raise(new CooldownResetEvent(2121011, 0));
+            mobs.Events.Raise(new MarkEvent(4, 3, 0));
+            mobs.Events.Raise(new DrainEvent(2, 0));
+            mobs.Events.Raise(new ZoneEvent(1, 2111003, 7, 1, 2, 3, 4, 5));
+            send.Invoke(server, new[] { typeof(GameServer).GetField("TickEvents", Priv)!.GetValue(null) });
+        }
+        foreach (var raw in new[] { rawA, rawB })
+        {
+            var stream = raw.GetStream();
+            Assert.AreEqual(Net.Zone, ReadFrame(stream)[0]);
+            raw.ReceiveTimeout = 300;
+            Assert.ThrowsException<IOException>(() => ReadFrame(stream)); // nothing else came
+        }
+    }
+
+    // One of each type the server sends, raised in an order that is none of the send orders. The owner events are for player a.
+    private static IWorldEvent[] Scrambled(int a) => new IWorldEvent[]
+    {
+        new MobWorld.Drop(5005, 7, 1, 2, 1, 2000000, 3, 0, 1, 2, true, "use"), new MarkEvent(4, 3, a), new SummonEvent(2, 2121005, 7, 1, 2, 3, 4), new MobDotEvent(3, 2111003, true),
+        new ZoneEvent(1, 2111003, 7, 1, 2, 3, 4, 5), new CooldownResetEvent(2121011, a), new PoolBlastEvent(1, 0, 7, a, true), new DrainEvent(2, a), new MeteorDropEvent(7, 1, 2, 3),
+        new SummonActEvent(2, 1, 2, true, 1), new ZoneBlastEvent(2121003, 7, 1, 2), new BallEvent(2001008, 7, 1, 2, 3, 4, 390),
+    };
+
+    // The tick sends all of its types, in its order, to the right audience: the owner events only to the owner.
+    [TestMethod]
+    public void TickLoop_SendsTheEventsInTheTickOrder()
+    {
+        using var assets = new TempAssets();
+        using var server = new GameServer(_ => { }, assets.Dir, Net.Port + 151);
+        server.Start();
+        var (rawA, a) = Connect(Net.Port + 151);
+        var (rawB, _) = Connect(Net.Port + 151);
+        using var _ra = rawA;
+        using var _rb = rawB;
+        var mobs = (MobWorld)typeof(GameServer).GetField("_mobs", Priv)!.GetValue(server)!;
+        object mobLock = typeof(GameServer).GetField("_mobLock", Priv)!.GetValue(server)!;
+        lock (mobLock)
+            foreach (var e in Scrambled(a).Where(e => e is not BallEvent and not ZoneBlastEvent)) mobs.Events.Raise(e); // the cast types are sent by the cast, not the tick
+        byte[] forA = { Net.Zone, Net.MeteorDrop, Net.CooldownReset, Net.Summon, Net.SummonAct, Net.PoolBlast, Net.DropSpawn, Net.MarkStack, Net.MobDot, Net.DrainStacks };
+        var streamA = rawA.GetStream();
+        CollectionAssert.AreEqual(forA, forA.Select(_ => ReadFrame(streamA)[0]).ToArray());
+        byte[] forB = forA.Where(t => t is not (Net.CooldownReset or Net.MarkStack or Net.DrainStacks)).ToArray();
+        var streamB = rawB.GetStream();
+        CollectionAssert.AreEqual(forB, forB.Select(_ => ReadFrame(streamB)[0]).ToArray());
+    }
+
+    // The client side: a frame of each event type decodes by its message number into the event, the types come out in the order the caller asks, the others stay, and a frame of a known number that is
+    // too short or too long is dropped and logged, like any bad frame.
+    [TestMethod]
+    public void NetClient_DecodesTheEventsByNumber_AndDropsTheBadFrames()
+    {
+        var listener = new TcpListener(IPAddress.Loopback, Net.Port + 152);
+        listener.Start();
+        var log = new List<string>();
+        using var client = new NetClient(line => { lock (log) log.Add(line); });
+        var accept = listener.AcceptTcpClientAsync();
+        var connect = Task.Run(() => client.Connect("127.0.0.1", Net.Port + 152));
+        using var server = accept.Result;
+        var stream = server.GetStream();
+        stream.Write(Net.Encode(Net.Welcome, w => w.Write(1)));
+        connect.Wait();
+        foreach (var (e, hex) in Samples.Where(s => s.Event is not MobWorld.Drop))
+            stream.Write(Net.Frame(Convert.FromHexString(hex)));
+        stream.Write(Net.Frame(Convert.FromHexString(Samples[0].Hex + "00"))); // a zone with a byte too many
+        stream.Write(Net.Frame(Convert.FromHexString(Samples[1].Hex[..^2]))); // a summon with a byte missing
+        for (int i = 0; i < 500 && BadLines(log) < 2; i++) Thread.Sleep(10); // the bad frames are the last two: the others are in by then
+        Assert.AreEqual(2, BadLines(log));
+        var types = new[] { typeof(SummonActEvent), typeof(ZoneEvent), typeof(DrainEvent), typeof(BallEvent), typeof(MarkEvent) };
+        var got = client.TakeWorldEvents(types);
+        CollectionAssert.AreEqual(types, got.Select(e => e.GetType()).ToArray(), "the order of the caller");
+        Assert.AreEqual(new ZoneEvent(1001, 2111003, 7, -123.5f, 456.25f, 78.75f, 60000, 540, true, 12.5f, 1500, 2500), got[1]);
+        Assert.IsTrue(client.TryTake<SummonEvent>(out var summon) && summon.Uid == 2002, "the types the caller did not ask for stayed");
+        Assert.IsFalse(client.TryTake<SummonEvent>(out _), "the short summon was dropped");
+        Assert.IsTrue(client.TryTake<MobDotEvent>(out _) && client.TryTake<PoolBlastEvent>(out _) && client.TryTake<ZoneBlastEvent>(out _) && client.TryTake<MeteorDropEvent>(out _) && client.TryTake<CooldownResetEvent>(out _));
+        Assert.IsFalse(client.TryTake<ZoneEvent>(out _), "the long zone was dropped");
+        listener.Stop();
+    }
+}

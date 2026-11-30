@@ -73,15 +73,61 @@ public partial class MushTownGame
 
     // The zones, the summons, the pool blasts and the mist blasts a world has started or taken away since the last call (a pool and its totem come from one cast), the meteors of
     // Meteor Shower's passive that started to fall, and the cooldowns a cast ended early (the local world has one player, id 0: they are all ours).
-    private void ApplyWorldFx(MobWorld world)
+    private void ApplyWorldFx(MobWorld world) => _events.Route(world.TakeEvents(LocalFxEvents));
+
+    // The handlers of the events of the world (the server's, and a local world's: the same code runs for both), and the order each place applies them in (the order its loops had when each type had its own).
+    // The events spawn objects, so the order of the types is the draw order of what they spawn.
+    private readonly EventRouter _events = new();
+
+    private static readonly Type[] NetEvents =
     {
-        foreach (var e in world.TakeMeteorDrops()) ApplyMeteorDrop(e);
-        foreach (var (_, skill) in world.TakeCooldownResets()) _fighter.Cooldowns[skill] = 0;
-        foreach (var z in world.TakeZones()) ApplyZone(z);
-        foreach (var s in world.TakeSummons()) ApplySummon(s);
-        foreach (var a in world.TakeSummonActs()) ApplySummonAct(a);
-        foreach (var b in world.TakePoolBlasts()) ApplyPoolBlast(b);
-        foreach (var b in world.TakeZoneBlasts()) ApplyZoneBlast(b);
+        typeof(MarkEvent), typeof(MobDotEvent), typeof(DrainEvent), typeof(BallEvent), typeof(ZoneEvent), typeof(SummonEvent), typeof(SummonActEvent), typeof(PoolBlastEvent), typeof(ZoneBlastEvent),
+        typeof(MeteorDropEvent), typeof(CooldownResetEvent),
+    };
+
+    private static readonly Type[] LocalFxEvents =
+    {
+        typeof(MeteorDropEvent), typeof(CooldownResetEvent), typeof(ZoneEvent), typeof(SummonEvent), typeof(SummonActEvent), typeof(PoolBlastEvent), typeof(ZoneBlastEvent),
+    };
+
+    // What the shop entry throws away (the shop shows nothing of the map).
+    private static readonly Type[] ShopDiscardedEvents =
+    {
+        typeof(MarkEvent), typeof(MobDotEvent), typeof(BallEvent), typeof(ZoneEvent), typeof(SummonEvent), typeof(SummonActEvent), typeof(PoolBlastEvent), typeof(MeteorDropEvent),
+    };
+
+    private void RegisterWorldEvents()
+    {
+        _events.On<MarkEvent>(mk => // my own Empirical Knowledge stacks on a mob (only ever sent to me)
+        {
+            if (mk.Stacks > 0) _markStacks[mk.Uid] = mk.Stacks;
+            else _markStacks.Remove(mk.Uid);
+        });
+        _events.On<MobDotEvent>(dot => // a skill's DoT came on a mob or left it (sent to everyone)
+        {
+            if (!_mobs.ContainsKey(dot.Uid)) return; // another map's mob, or one that is gone
+            if (!_mobDots.TryGetValue(dot.Uid, out var skills)) _mobDots[dot.Uid] = skills = new List<int>();
+            if (dot.On && !skills.Contains(dot.Skill)) skills.Add(dot.Skill);
+            else if (!dot.On) skills.Remove(dot.Skill);
+        });
+        _events.On<DrainEvent>(dr => _drainLayers = dr.Stacks); // my Elemental Drain layers near me (only ever sent to me)
+        _events.On<BallEvent>(b =>
+        {
+            if (b.Map == _mapId) SpawnBall(b.Skill, b.FromX, b.FromY, b.ToX, b.ToY, b.DelayMs); // another map's ball: not shown here
+        });
+        _events.On<ZoneEvent>(z =>
+        {
+            if (z.Map == _mapId) ApplyZone(z); // another map's zone: not shown here
+        });
+        _events.On<SummonEvent>(s =>
+        {
+            if (s.Map == _mapId) ApplySummon(s); // another map's summon: not shown here
+        });
+        _events.On<SummonActEvent>(ApplySummonAct);
+        _events.On<PoolBlastEvent>(ApplyPoolBlast);
+        _events.On<ZoneBlastEvent>(ApplyZoneBlast);
+        _events.On<MeteorDropEvent>(ApplyMeteorDrop);
+        _events.On<CooldownResetEvent>(cr => _fighter.Cooldowns[cr.Skill] = 0); // my own cooldown, ended by my Mist Eruption (only ever sent to me)
     }
 
     // One pool of a zone blew up: the pool plays its end2 art, the blast art (Art["blast"], the effect of the child skill 2111014 of Creeping Toxin) plays once where it stood, and the

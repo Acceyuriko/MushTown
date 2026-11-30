@@ -114,17 +114,10 @@ public partial class MushTownGame
         while (_net!.TryTake(out _)) { }
         while (_net.TryTakeMob(out _)) { }
         while (_net.TryTakeMove(out _)) { }
-        while (_net.TryTakeMark(out _)) { }
-        while (_net.TryTakeDot(out _)) { }
         while (_net.TryTakeHurt(out _)) { }
         while (_net.TryTakeDrop(out _)) { }
         while (_net.TryTakeFx(out _)) { }
-        while (_net.TryTakeBall(out _)) { }
-        while (_net.TryTakeZone(out _)) { }
-        while (_net.TryTakeSummon(out _)) { }
-        while (_net.TryTakeSummonAct(out _)) { }
-        while (_net.TryTakePoolBlast(out _)) { }
-        while (_net.TryTakeMeteorDrop(out _)) { }
+        _net.TakeWorldEvents(ShopDiscardedEvents);
     }
 
     // The local world's one step. The shop calls it with no player: mobs keep

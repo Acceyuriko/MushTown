@@ -818,7 +818,7 @@ public partial class FirePoisonCombatTests
     {
         for (int i = 0; i < 500; i++)
         {
-            if (client.TryTakeBall(out var e)) return e;
+            if (client.TryTake<BallEvent>(out var e)) return e;
             Thread.Sleep(10);
         }
         Assert.Fail("timed out waiting for a ball");
@@ -843,7 +843,7 @@ public partial class FirePoisonCombatTests
     {
         for (int i = 0; i < 500; i++)
         {
-            if (client.TryTakeDrain(out var e) && e.Stacks == expected) return;
+            if (client.TryTake<DrainEvent>(out var e) && e.Stacks == expected) return;
             Thread.Sleep(10);
         }
         Assert.Fail($"timed out waiting for a drain event with {expected} layers");

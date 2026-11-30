@@ -421,7 +421,7 @@ public partial class FirePoisonCombatTests
     {
         for (int i = 0; i < 500; i++)
         {
-            if (client.TryTakeDot(out var e)) return e;
+            if (client.TryTake<MobDotEvent>(out var e)) return e;
             Thread.Sleep(10);
         }
         Assert.Fail("timed out waiting for a DoT event");
@@ -432,7 +432,7 @@ public partial class FirePoisonCombatTests
     {
         for (int i = 0; i < 500; i++)
         {
-            if (client.TryTakeZone(out var e)) return e;
+            if (client.TryTake<ZoneEvent>(out var e)) return e;
             Thread.Sleep(10);
         }
         Assert.Fail("timed out waiting for a zone event");
@@ -443,7 +443,7 @@ public partial class FirePoisonCombatTests
     {
         for (int i = 0; i < 500; i++)
         {
-            if (client.TryTakeZoneBlast(out var e)) return e;
+            if (client.TryTake<ZoneBlastEvent>(out var e)) return e;
             Thread.Sleep(10);
         }
         Assert.Fail("timed out waiting for a zone blast event");

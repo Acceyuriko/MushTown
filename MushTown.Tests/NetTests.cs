@@ -166,16 +166,16 @@ public sealed class NetTests
         bool gotA = false, gotB = false;
         for (int i = 0; i < 500 && (!gotA || !gotB); i++)
         {
-            if (!gotA) gotA = a.TryTakeMark(out markOnA);
-            if (!gotB) gotB = b.TryTakeMark(out markOnB);
+            if (!gotA) gotA = a.TryTake<MarkEvent>(out markOnA);
+            if (!gotB) gotB = b.TryTake<MarkEvent>(out markOnB);
             if (!gotA || !gotB) Thread.Sleep(10);
         }
         Assert.IsTrue(gotA, "A must get its own mark");
         Assert.IsTrue(gotB, "B must get its own mark");
         Assert.IsTrue(markOnA.Stacks >= 1);
         Assert.IsTrue(markOnB.Stacks >= 1);
-        Assert.IsFalse(a.TryTakeMark(out _), "A must not see B's mark");
-        Assert.IsFalse(b.TryTakeMark(out _), "B must not see A's mark");
+        Assert.IsFalse(a.TryTake<MarkEvent>(out _), "A must not see B's mark");
+        Assert.IsFalse(b.TryTake<MarkEvent>(out _), "B must not see A's mark");
     }
 
     // The Build message on the wire: a client sends a Build with a different number in every field and in every passive number, and the server must hold the same Build

@@ -96,6 +96,32 @@ public sealed partial class GameServer : IDisposable
     // interleave mid-list.
     private const int TickMs = MobWorld.TickMs;
 
+    // What the world raised, sent type by type, each to its audience (a client on another map drops what is not its map's). Each place that sends has its own order of the types (the order its sends had
+    // when each type had its own method; the tick sends the most):
+    // the tick: a hit that landed now may have started Ignite's wall (zone), rolled a meteor of Meteor Shower's passive (meteor), or a Mist Eruption blast may have reset Flame Haze (cooldown); the summons,
+    // where Ifrit went and what it does now, the blasts the chain and the fire hits of this tick set off, the kill drops, the stack and DoT changes and the Elemental Drain layers.
+    private static readonly Type[] TickEvents =
+    {
+        typeof(ZoneEvent), typeof(MeteorDropEvent), typeof(CooldownResetEvent), typeof(SummonEvent), typeof(SummonActEvent), typeof(PoolBlastEvent), typeof(MobWorld.Drop), typeof(MarkEvent),
+        typeof(MobDotEvent), typeof(DrainEvent),
+    };
+
+    // A skill cast: the ball is thrown (everyone sees it fly, the damage comes on arrival), a ground zone is started (the poison comes from the tick loop), a Mist Eruption cast picked its mists (everyone sees
+    // the explosion wind up and show on the attack frame), a skill that hit at once may have rolled a meteor, a cooldown ended, a summon is put down.
+    private static readonly Type[] CastEvents =
+    {
+        typeof(BallEvent), typeof(ZoneEvent), typeof(ZoneBlastEvent), typeof(MeteorDropEvent), typeof(CooldownResetEvent), typeof(SummonEvent), typeof(PoolBlastEvent), typeof(MarkEvent),
+        typeof(MobWorld.Drop),
+    };
+
+    // A swing: the marks it put on, the drops it made (kill drops land right after the judging that made them, same lock, so the take race starts after every screen could see the drop).
+    private static readonly Type[] SwingEvents = { typeof(MarkEvent), typeof(MobWorld.Drop) };
+
+    // A player's things leave the map (it left, died, switched map or went to the cash shop): the zones, summons and pool blasts that came of it.
+    private static readonly Type[] CancelEvents = { typeof(ZoneEvent), typeof(SummonEvent), typeof(PoolBlastEvent) };
+
+    private static readonly Type[] DropEvents = { typeof(MobWorld.Drop) };
+
     private async Task TickLoop(CancellationToken ct)
     {
         try
@@ -106,19 +132,11 @@ public sealed partial class GameServer : IDisposable
                 lock (_mobLock)
                 {
                     var players = _mobs.Players.Snapshot();
-                    var ev = _mobs.Tick(TickMs);
+                    var ev = _mobs.Tick(TickMs, players);
                     foreach (var s in ev.Strikes) // the balls that arrived: their damage lands now
                         BroadcastHit(s.hit, s.attacker);
-                    BroadcastZones(); // a hit that landed now may have started Ignite's wall
-                    BroadcastMeteorDrops(); // and a hit may have rolled a meteor of Meteor Shower's passive
-                    BroadcastCooldownResets(); // or a Mist Eruption blast of this tick may have reset Flame Haze
-                    BroadcastSummons();
-                    BroadcastSummonActs(); // where Ifrit went and what it does now
-                    BroadcastPoolBlasts(); // the blasts the chain and the fire hits of this tick set off
-                    BroadcastFreshDrops();
-                    BroadcastMarkChanges();
-                    BroadcastDotChanges();
-                    BroadcastDrainLayers(players);
+                    RaiseDrainLayers(players);
+                    SendEvents(TickEvents);
                     foreach (var mv in ev.Moves)
                         Broadcast(Net.Encode(Net.MobMove, w =>
                         {
@@ -216,9 +234,7 @@ public sealed partial class GameServer : IDisposable
             _mobs.CancelDoTs(id);
             _mobs.CancelSummons(id);
             _mobs.CancelZones(id);
-            BroadcastZones();
-            BroadcastSummons();
-            BroadcastPoolBlasts();
+            SendEvents(CancelEvents);
             _mobs.Players.Remove(id);
             _names.Remove(id);
             _appearances.Remove(id);
@@ -251,9 +267,7 @@ public sealed partial class GameServer : IDisposable
             _mobs.CancelDoTs(id);
             _mobs.CancelSummons(id);
             _mobs.CancelZones(id);
-            BroadcastZones();
-            BroadcastSummons();
-            BroadcastPoolBlasts();
+            SendEvents(CancelEvents);
             had = _mobs.Players.ClearPos(id);
         }
         if (had) Broadcast(Net.Encode(Net.Leave, w => w.Write(id)));
@@ -305,9 +319,7 @@ public sealed partial class GameServer : IDisposable
             lock (_mobLock)
             {
                 _mobs.CancelSummons(id); // the summons (and the pools of a totem) die with the player
-                BroadcastZones();
-                BroadcastSummons();
-                BroadcastPoolBlasts();
+                SendEvents(CancelEvents);
             }
             return;
         }
@@ -388,9 +400,7 @@ public sealed partial class GameServer : IDisposable
                 _mobs.CancelDoTs(id); // and the DoTs it left there do not tick
                 _mobs.CancelSummons(id, keepFollowers: true); // and so do its summons (with their pools), except the ones that follow it: the tick carries those to the new map (IfritBrain)
                 _mobs.CancelZones(id); // and its zones there go away
-                BroadcastZones();
-                BroadcastSummons();
-                BroadcastPoolBlasts();
+                SendEvents(CancelEvents);
                 Broadcast(Net.Encode(Net.Leave, w => w.Write(id)));
             }
             if (first || switched)
@@ -647,8 +657,7 @@ public sealed partial class GameServer : IDisposable
             if (build.WeaponAtk <= 0) return; // empty hand: the swing was a client bug or a foreign client
             foreach (var h in _mobs.Strike(p.map, p.x, p.y, p.facing, Random.Shared, build, id))
                 BroadcastHit(h, id);
-            BroadcastMarkChanges();
-            BroadcastFreshDrops();
+            SendEvents(SwingEvents);
         }
     }
 
@@ -681,135 +690,21 @@ public sealed partial class GameServer : IDisposable
             if (!_mobs.Players.TryGetBuild(id, out var build)) build = Progression.Beginner;
             foreach (var h in _mobs.SkillStrike(p.map, p.x, p.y, p.facing, Random.Shared, build, skill, pct, id))
                 BroadcastHit(h, id);
-            foreach (var b in _mobs.TakeLaunches()) // a ball is thrown: everyone sees it fly, the damage comes on arrival
-                Broadcast(Net.Encode(Net.Ball, w =>
-                {
-                    w.Write(b.Skill);
-                    w.Write(b.Map);
-                    w.Write(b.FromX);
-                    w.Write(b.FromY);
-                    w.Write(b.ToX);
-                    w.Write(b.ToY);
-                    w.Write(b.DelayMs);
-                }));
-            BroadcastZones(); // a ground zone is started: everyone sees it, the poison comes from the tick loop
-            BroadcastZoneBlasts(); // a Mist Eruption cast picked its mists: everyone sees the explosion wind up and show on the attack frame
-            BroadcastMeteorDrops(); // a skill that hit at once may have rolled a meteor of Meteor Shower's passive
-            BroadcastCooldownResets();
-            BroadcastSummons();
-            BroadcastPoolBlasts(); // a summon is put down: everyone sees it
-            BroadcastMarkChanges();
-            BroadcastFreshDrops();
+            SendEvents(CastEvents);
         }
     }
 
-    // The zones started or taken away since the last call, to everyone (clients drop the ones of other maps). Call it under the mob lock.
-    private void BroadcastZones()
+    // The events the world raised of these types since the last call, each to its audience. Call it under the mob lock.
+    private void SendEvents(Type[] order)
     {
-        foreach (var z in _mobs.TakeZones())
-            Broadcast(ZoneFrame(z));
-    }
-
-    // The mists a Mist Eruption cast will blow up since the last call, to everyone (clients drop the ones of other maps). Call it under the mob lock.
-    private void BroadcastZoneBlasts()
-    {
-        foreach (var e in _mobs.TakeZoneBlasts())
-            Broadcast(Net.Encode(Net.ZoneBlast, w =>
+        foreach (var type in order)
+            foreach (var e in _mobs.Events.Take(type))
             {
-                w.Write(e.Skill);
-                w.Write(e.Map);
-                w.Write(e.X);
-                w.Write(e.Y);
-            }));
+                var frame = Net.Frame(e);
+                if (e.Audience == IWorldEvent.Everyone) Broadcast(frame);
+                else if (_clients.TryGetValue(e.Audience, out var client)) Send(client, frame);
+            }
     }
-
-    // The meteors of Meteor Shower's passive that started to fall since the last call, to everyone (clients drop the ones of other maps). Call it under the mob lock.
-    private void BroadcastMeteorDrops()
-    {
-        foreach (var e in _mobs.TakeMeteorDrops())
-            Broadcast(Net.Encode(Net.MeteorDrop, w =>
-            {
-                w.Write(e.Map);
-                w.Write(e.X);
-                w.Write(e.Y);
-                w.Write((byte)e.Variant);
-            }));
-    }
-
-    // The cooldowns a cast ended early (Mist Eruption's blast ends Flame Haze's) since the last call: each goes only to its owner, whose client keeps the cooldowns. Call it under the mob lock.
-    private void BroadcastCooldownResets()
-    {
-        foreach (var (attacker, skill) in _mobs.TakeCooldownResets())
-            if (_clients.TryGetValue(attacker, out var client))
-                Send(client, Net.Encode(Net.CooldownReset, w => w.Write(skill)));
-    }
-
-    // The summons started or taken away since the last call, to everyone (clients drop the ones of other maps). Call it under the mob lock.
-    private void BroadcastSummons()
-    {
-        foreach (var e in _mobs.TakeSummons())
-            Broadcast(SummonFrame(e));
-    }
-
-    // Where Ifrit is and what it does, when that changed in this tick, to everyone (clients drop the ones of other maps). Call it under the mob lock.
-    private void BroadcastSummonActs()
-    {
-        foreach (var e in _mobs.TakeSummonActs())
-            Broadcast(Net.Encode(Net.SummonAct, w =>
-            {
-                w.Write(e.Uid);
-                w.Write(e.X);
-                w.Write(e.Y);
-                w.Write(e.FacingRight);
-                w.Write(e.Mode);
-            }));
-    }
-
-    // The pools that blew up since the last call, to everyone (clients drop the ones of other maps). Call it under the mob lock.
-    private void BroadcastPoolBlasts()
-    {
-        foreach (var e in _mobs.TakePoolBlasts())
-            Broadcast(Net.Encode(Net.PoolBlast, w =>
-            {
-                w.Write(e.Zone);
-                w.Write((byte)e.Index);
-                w.Write(e.Map);
-                w.Write(e.Attacker);
-                w.Write(e.Paid);
-            }));
-    }
-
-    private static byte[] SummonFrame(SummonEvent e) =>
-        Net.Encode(Net.Summon, w =>
-        {
-            w.Write(e.Uid);
-            w.Write(e.Skill);
-            w.Write(e.Map);
-            w.Write(e.X);
-            w.Write(e.Y);
-            w.Write(e.LifeMs);
-            w.Write(e.DelayMs);
-            w.Write(e.Gone);
-            w.Write(e.Attacker);
-            w.Write(e.AgeMs);
-        });
-
-    private static byte[] ZoneFrame(ZoneEvent z) =>
-        Net.Encode(Net.Zone, w =>
-        {
-            w.Write(z.Uid);
-            w.Write(z.Skill);
-            w.Write(z.Map);
-            w.Write(z.Left);
-            w.Write(z.Right);
-            w.Write(z.Y);
-            w.Write(z.LifeMs);
-            w.Write(z.DelayMs);
-            w.Write(z.Gone);
-            w.Write(z.OriginX);
-            w.Write(z.StepMs);
-            w.Write(z.AgeMs);
-        });
 
     // One pickup: the drop must exist on the taker's map within reach. The
     // take carries the loot, so the taker's client claims it and every other
@@ -825,49 +720,14 @@ public sealed partial class GameServer : IDisposable
         }
     }
 
-    // Kill drops land right after the judging that made them (same lock, so
-    // the take race starts after every screen could see the drop).
-    private void BroadcastFreshDrops()
-    {
-        foreach (var d in _mobs.TakeDrops())
-            Broadcast(DropSpawnFrame(d));
-    }
-
-    // Empirical Knowledge stack changes after a judging or a tick: each goes only to its own attacker's client (nobody else
-    // sees these marks). A change names the mob uid and the new stack count (0 = the marks are gone).
-    private void BroadcastMarkChanges()
-    {
-        foreach (var (attacker, uid, stacks) in _mobs.TakeMarkChanges())
-            if (_clients.TryGetValue(attacker, out var client))
-                Send(client, Net.Encode(Net.MarkStack, w => { w.Write(uid); w.Write(stacks); }));
-    }
-
-    // The DoT skills that came on a mob or left it, to everyone (each client draws one head icon per skill on the mob). Call it under the mob lock.
-    private void BroadcastDotChanges()
-    {
-        foreach (var (uid, skill, on) in _mobs.TakeDotChanges())
-            Broadcast(DotFrame(uid, skill, on));
-    }
-
-    private static byte[] DotFrame(int uid, int skill, bool on) =>
-        Net.Encode(Net.MobDot, w =>
-        {
-            w.Write(uid);
-            w.Write(skill);
-            w.Write(on);
-        });
-
-    // Elemental Drain layers: once a tick, each player who has the skill gets the count near him (the caster's own DoT skills on the nearby mobs),
-    // sent to that player every tick; the client draws the buff icon and the two stat rows from it. Caller holds
-    // _mobLock (players is that tick's snapshot of the players' places).
-    private void BroadcastDrainLayers(List<(int id, int map, float x, float y)> players)
+    // Elemental Drain layers: once a tick, each player who has the skill gets the count near him (the caster's own DoT skills on the nearby mobs); the client draws the buff icon and the two stat rows from it.
+    // Caller holds _mobLock (players is that tick's snapshot of the players' places). The events go out with the others (TickEvents).
+    private void RaiseDrainLayers(List<(int id, int map, float x, float y)> players)
     {
         foreach (var p in players)
         {
             if (!_mobs.Players.TryGetBuild(p.id, out var build) || build.Passive(ElementalDrain.Max) <= 0) continue;
-            int layers = _mobs.DrainLayers(p.map, p.x, p.y, build.Passive(ElementalDrain.Max), p.id);
-            if (_clients.TryGetValue(p.id, out var client))
-                Send(client, Net.Encode(Net.DrainStacks, w => w.Write((byte)layers)));
+            _mobs.Events.Raise(new DrainEvent(_mobs.DrainLayers(p.map, p.x, p.y, build.Passive(ElementalDrain.Max), p.id), p.id));
         }
     }
 
@@ -886,7 +746,7 @@ public sealed partial class GameServer : IDisposable
             if (!_mobs.Players.TryGetPos(id, out var p)) return; // no State yet: nothing to drop from
             if (tab == "") _mobs.DropItem(p.map, p.x, p.y, "", DropKind.Mesos, 0, 0, amount);
             else _mobs.DropItem(p.map, p.x, p.y, tab, DropKind.Item, itemId, count);
-            BroadcastFreshDrops();
+            SendEvents(DropEvents);
         }
     }
 
@@ -941,13 +801,13 @@ public sealed partial class GameServer : IDisposable
             foreach (var s in _mobs.MobsOn(map))
                 Send(client, MobSpawnFrame(s));
             foreach (var d in _mobs.DropsOn(map))
-                Send(client, DropSpawnFrame(d));
+                Send(client, Net.Frame(d));
             foreach (var z in _mobs.ZonesOn(map))
-                Send(client, ZoneFrame(z));
+                Send(client, Net.Frame(z));
             foreach (var e in _mobs.SummonsOn(map))
-                Send(client, SummonFrame(e));
+                Send(client, Net.Frame(e));
             foreach (var (uid, skill) in _mobs.DotsOn(map)) // the poisoned mobs of the map keep their head icons
-                Send(client, DotFrame(uid, skill, true));
+                Send(client, Net.Frame(new MobDotEvent(uid, skill, true)));
         }
     }
 
@@ -962,23 +822,6 @@ public sealed partial class GameServer : IDisposable
             w.Write(s.Y);
             w.Write(s.MaxHp);
             w.Write(s.Hp);
-        });
-
-    private static byte[] DropSpawnFrame(MobWorld.Drop d) =>
-        Net.Encode(Net.DropSpawn, w =>
-        {
-            w.Write(d.Uid);
-            w.Write(d.Map);
-            w.Write(d.X);
-            w.Write(d.Y);
-            w.Write(d.FromX);
-            w.Write(d.FromY);
-            w.Write(d.Kind);
-            w.Write(d.Id);
-            w.Write(d.Count);
-            w.Write(d.Amount);
-            w.Write(d.Fresh);
-            w.Write(DropBagRule.Code(d.Tab));
         });
 
     private void Broadcast(byte[] frame, int exceptId = -1)

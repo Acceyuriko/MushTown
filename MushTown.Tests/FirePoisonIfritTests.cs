@@ -374,7 +374,7 @@ public partial class FirePoisonCombatTests
     {
         for (int i = 0; i < 500; i++)
         {
-            if (client.TryTakeSummonAct(out var e)) return e;
+            if (client.TryTake<SummonActEvent>(out var e)) return e;
             Thread.Sleep(10);
         }
         Assert.Fail("timed out waiting for a summon act");

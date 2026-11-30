@@ -9,22 +9,29 @@ namespace MushTown.Server;
 // link dies Connected flips false, queued events stay drained, game goes solo.
 public sealed class NetClient : IDisposable
 {
+    // The events of the world the client understands: the message number and the decoder of the event (the Decode of its type). A frame of one of these numbers that does not decode to exactly its length is
+    // dropped with a log line, like any other bad frame.
+    private static readonly Dictionary<byte, Func<BinaryReader, IWorldEvent>> WorldEventDecoders = new()
+    {
+        [Net.Ball] = r => BallEvent.Decode(r),
+        [Net.Zone] = r => ZoneEvent.Decode(r),
+        [Net.Summon] = r => SummonEvent.Decode(r),
+        [Net.SummonAct] = r => SummonActEvent.Decode(r),
+        [Net.PoolBlast] = r => PoolBlastEvent.Decode(r),
+        [Net.ZoneBlast] = r => ZoneBlastEvent.Decode(r),
+        [Net.MeteorDrop] = r => MeteorDropEvent.Decode(r),
+        [Net.CooldownReset] = r => CooldownResetEvent.Decode(r),
+        [Net.MarkStack] = r => MarkEvent.Decode(r),
+        [Net.MobDot] = r => MobDotEvent.Decode(r),
+        [Net.DrainStacks] = r => DrainEvent.Decode(r),
+    };
+
     private readonly Action<string> _log;
     private readonly ConcurrentQueue<RemoteEvent> _events = new();
     private readonly ConcurrentQueue<MobEvent> _mobEvents = new();
     private readonly ConcurrentQueue<SkillFxEvent> _fxEvents = new();
-    private readonly ConcurrentQueue<BallEvent> _ballEvents = new();
-    private readonly ConcurrentQueue<ZoneEvent> _zoneEvents = new();
-    private readonly ConcurrentQueue<SummonEvent> _summonEvents = new();
-    private readonly ConcurrentQueue<SummonActEvent> _summonActEvents = new();
-    private readonly ConcurrentQueue<PoolBlastEvent> _poolBlastEvents = new();
-    private readonly ConcurrentQueue<ZoneBlastEvent> _zoneBlastEvents = new();
-    private readonly ConcurrentQueue<MeteorDropEvent> _meteorDropEvents = new();
-    private readonly ConcurrentQueue<CooldownResetEvent> _cooldownResetEvents = new();
+    private readonly List<IWorldEvent> _worldEvents = new(); // the events of the world (see WorldEventDecoders), oldest first; the read task adds, the game loop takes (under its own lock)
     private readonly ConcurrentQueue<MoveEvent> _moveEvents = new();
-    private readonly ConcurrentQueue<MarkEvent> _markEvents = new();
-    private readonly ConcurrentQueue<MobDotEvent> _dotEvents = new();
-    private readonly ConcurrentQueue<DrainEvent> _drainEvents = new();
     private readonly ConcurrentQueue<HurtEvent> _hurtEvents = new();
     private readonly ConcurrentQueue<DropEvent> _dropEvents = new();
     private readonly ConcurrentQueue<NameEvent> _nameEvents = new();
@@ -313,22 +320,37 @@ public sealed class NetClient : IDisposable
 
     public bool TryTakeFx(out SkillFxEvent e) => _fxEvents.TryDequeue(out e);
 
-    public bool TryTakeBall(out BallEvent e) => _ballEvents.TryDequeue(out e);
-    public bool TryTakeZone(out ZoneEvent e) => _zoneEvents.TryDequeue(out e);
-    public bool TryTakeSummon(out SummonEvent e) => _summonEvents.TryDequeue(out e);
-    public bool TryTakeSummonAct(out SummonActEvent e) => _summonActEvents.TryDequeue(out e);
-    public bool TryTakePoolBlast(out PoolBlastEvent e) => _poolBlastEvents.TryDequeue(out e);
-    public bool TryTakeZoneBlast(out ZoneBlastEvent e) => _zoneBlastEvents.TryDequeue(out e);
-    public bool TryTakeMeteorDrop(out MeteorDropEvent e) => _meteorDropEvents.TryDequeue(out e);
-    public bool TryTakeCooldownReset(out CooldownResetEvent e) => _cooldownResetEvents.TryDequeue(out e);
+    // The events of the world that came of these types, type by type in the order given (oldest first inside a type); the other types stay queued.
+    public List<IWorldEvent> TakeWorldEvents(IEnumerable<Type> order)
+    {
+        var taken = new List<IWorldEvent>();
+        lock (_worldEvents)
+            foreach (var type in order)
+            {
+                taken.AddRange(_worldEvents.Where(e => e.GetType() == type));
+                _worldEvents.RemoveAll(e => e.GetType() == type);
+            }
+        return taken;
+    }
+
+    // The oldest event of one type, if one came.
+    public bool TryTake<T>(out T e) where T : IWorldEvent
+    {
+        lock (_worldEvents)
+        {
+            int at = _worldEvents.FindIndex(w => w is T);
+            if (at < 0)
+            {
+                e = default!;
+                return false;
+            }
+            e = (T)_worldEvents[at];
+            _worldEvents.RemoveAt(at);
+            return true;
+        }
+    }
 
     public bool TryTakeMove(out MoveEvent e) => _moveEvents.TryDequeue(out e);
-
-    public bool TryTakeMark(out MarkEvent e) => _markEvents.TryDequeue(out e);
-
-    public bool TryTakeDot(out MobDotEvent e) => _dotEvents.TryDequeue(out e);
-
-    public bool TryTakeDrain(out DrainEvent e) => _drainEvents.TryDequeue(out e);
 
     public bool TryTakeHurt(out HurtEvent e) => _hurtEvents.TryDequeue(out e);
 
@@ -397,49 +419,25 @@ public sealed class NetClient : IDisposable
             _fxEvents.Enqueue(new SkillFxEvent(
                 BitConverter.ToInt32(p, 1), BitConverter.ToInt32(p, 5), BitConverter.ToInt32(p, 9),
                 BitConverter.ToSingle(p, 13), BitConverter.ToSingle(p, 17), p[21] != 0, p[22] != 0));
-        else if (p[0] == Net.Ball && p.Length == 29)
-            _ballEvents.Enqueue(new BallEvent(
-                BitConverter.ToInt32(p, 1), BitConverter.ToInt32(p, 5),
-                BitConverter.ToSingle(p, 9), BitConverter.ToSingle(p, 13), BitConverter.ToSingle(p, 17), BitConverter.ToSingle(p, 21),
-                BitConverter.ToInt32(p, 25)));
-        else if (p[0] == Net.Zone && p.Length == 46)
-            _zoneEvents.Enqueue(new ZoneEvent(
-                BitConverter.ToInt32(p, 1), BitConverter.ToInt32(p, 5), BitConverter.ToInt32(p, 9),
-                BitConverter.ToSingle(p, 13), BitConverter.ToSingle(p, 17), BitConverter.ToSingle(p, 21),
-                BitConverter.ToInt32(p, 25), BitConverter.ToInt32(p, 29), p[33] != 0,
-                BitConverter.ToSingle(p, 34), BitConverter.ToInt32(p, 38), BitConverter.ToInt32(p, 42)));
-        else if (p[0] == Net.Summon && p.Length == 38)
-            _summonEvents.Enqueue(new SummonEvent(
-                BitConverter.ToInt32(p, 1), BitConverter.ToInt32(p, 5), BitConverter.ToInt32(p, 9),
-                BitConverter.ToSingle(p, 13), BitConverter.ToSingle(p, 17),
-                BitConverter.ToInt32(p, 21), BitConverter.ToInt32(p, 25), p[29] != 0,
-                BitConverter.ToInt32(p, 30), BitConverter.ToInt32(p, 34)));
-        else if (p[0] == Net.SummonAct && p.Length == 15)
-            _summonActEvents.Enqueue(new SummonActEvent(
-                BitConverter.ToInt32(p, 1),
-                BitConverter.ToSingle(p, 5), BitConverter.ToSingle(p, 9), p[13] != 0, p[14]));
-        else if (p[0] == Net.PoolBlast && p.Length == 15)
-            _poolBlastEvents.Enqueue(new PoolBlastEvent(
-                BitConverter.ToInt32(p, 1), p[5], BitConverter.ToInt32(p, 6), BitConverter.ToInt32(p, 10), p[14] != 0));
-        else if (p[0] == Net.ZoneBlast && p.Length == 17)
-            _zoneBlastEvents.Enqueue(new ZoneBlastEvent(
-                BitConverter.ToInt32(p, 1), BitConverter.ToInt32(p, 5),
-                BitConverter.ToSingle(p, 9), BitConverter.ToSingle(p, 13)));
-        else if (p[0] == Net.MeteorDrop && p.Length == 14)
-            _meteorDropEvents.Enqueue(new MeteorDropEvent(
-                BitConverter.ToInt32(p, 1), BitConverter.ToSingle(p, 5), BitConverter.ToSingle(p, 9), p[13]));
-        else if (p[0] == Net.CooldownReset && p.Length == 5)
-            _cooldownResetEvents.Enqueue(new CooldownResetEvent(BitConverter.ToInt32(p, 1)));
+        else if (WorldEventDecoders.TryGetValue(p[0], out var decode))
+        {
+            try
+            {
+                using var ms = new MemoryStream(p, 1, p.Length - 1);
+                using var r = new BinaryReader(ms);
+                var e = decode(r);
+                if (ms.Position != ms.Length) throw new FormatException("bytes left after the event");
+                lock (_worldEvents) _worldEvents.Add(e);
+            }
+            catch (Exception ex) when (ex is IOException or FormatException) // malformed frames are ignored, never fatal
+            {
+                _log($"bad message (type {p[0]}, {p.Length} bytes), ignored");
+            }
+        }
         else if (p[0] == Net.MobMove && p.Length == 18)
             _moveEvents.Enqueue(new MoveEvent(
                 BitConverter.ToInt32(p, 1), BitConverter.ToInt32(p, 5),
                 BitConverter.ToSingle(p, 9), BitConverter.ToSingle(p, 13), p[17] != 0));
-        else if (p[0] == Net.MarkStack && p.Length == 9)
-            _markEvents.Enqueue(new MarkEvent(BitConverter.ToInt32(p, 1), BitConverter.ToInt32(p, 5)));
-        else if (p[0] == Net.MobDot && p.Length == 10)
-            _dotEvents.Enqueue(new MobDotEvent(BitConverter.ToInt32(p, 1), BitConverter.ToInt32(p, 5), p[9] != 0));
-        else if (p[0] == Net.DrainStacks && p.Length == 2)
-            _drainEvents.Enqueue(new DrainEvent(p[1]));
         else if (p[0] == Net.Hurt && p.Length == 21)
             _hurtEvents.Enqueue(new HurtEvent(
                 BitConverter.ToInt32(p, 1), BitConverter.ToInt32(p, 5), BitConverter.ToInt32(p, 9),

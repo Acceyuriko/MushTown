@@ -35,7 +35,7 @@ internal sealed class MeteorPassiveServer : SkillBehavior, IHitListener
     {
         var passive = w.Wz(WzSkillData.MeteorPassive); // loaded in the cast (Needs)
         int variant = rng.Next(WzSkillData.MeteorDrops);
-        w.MeteorDropEvents.Add(new MeteorDropEvent(m.Map, m.X, m.Y, variant));
+        w.Events.Raise(new MeteorDropEvent(m.Map, m.X, m.Y, variant));
         w.Tree.Meteors.Add(new MeteorFall
         {
             Map = m.Map,

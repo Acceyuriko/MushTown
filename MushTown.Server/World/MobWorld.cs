@@ -36,7 +36,28 @@ public sealed class MobWorld
     // pops from (monster centre or player feet); X/Y is the landing spot.
     // Fresh false is an entry snapshot: the client shows it at rest.
     public sealed record Drop(int Uid, int Map, float X, float Y, int Kind, int Id, int Count, long Amount,
-        float FromX = 0, float FromY = 0, bool Fresh = true, string Tab = "");
+        float FromX = 0, float FromY = 0, bool Fresh = true, string Tab = "") : IWorldEvent
+    {
+        byte IWorldEvent.Type => Net.DropSpawn;
+
+        int IWorldEvent.Audience => IWorldEvent.Everyone;
+
+        public void Encode(BinaryWriter w)
+        {
+            w.Write(Uid);
+            w.Write(Map);
+            w.Write(X);
+            w.Write(Y);
+            w.Write(FromX);
+            w.Write(FromY);
+            w.Write(Kind);
+            w.Write(Id);
+            w.Write(Count);
+            w.Write(Amount);
+            w.Write(Fresh);
+            w.Write(DropBagRule.Code(Tab));
+        }
+    }
 
     // One tick's events, in wire order: strikes are the damage of the balls that arrived (with the caster
     // who threw them), moves snap poses, hurts drain HP, spawns re-plant the respawned, takes clear expired
@@ -71,17 +92,6 @@ public sealed class MobWorld
     private readonly Phase _graves;
     private readonly Phase _drops;
     private readonly IEnumerable<Mob> _lives; // the mobs that are not dead (every query goes through this: a body that died earlier in the tick is never seen)
-    private readonly List<Drop> _fresh = new(); // kill drops waiting for broadcast
-    private readonly List<ZoneEvent> _zoneEvents = new(); // zones started or taken away, waiting for broadcast
-    private readonly List<MeteorDropEvent> _meteorDropEvents = new(); // the meteors that started to fall (sent at once, so everyone sees the fall; the damage comes when it lands)
-    private readonly List<(int attacker, int skill)> _cooldownResets = new(); // the skills whose cooldown a cast ended early (Mist Eruption resets Flame Haze), told to their owner
-    private readonly List<ZoneBlastEvent> _zoneBlastEvents = new(); // mists a Mist Eruption cast will blow up (sent at the cast, so the blast's blank lead-in plays as the wind-up)
-    private readonly List<SummonEvent> _summonEvents = new(); // summons started or taken away, waiting for broadcast
-    private readonly List<SummonActEvent> _summonActs = new(); // where Ifrit is and what it does, when that changed (waiting for broadcast)
-    private readonly List<PoolBlastEvent> _poolEvents = new(); // pools that blew up, waiting for broadcast
-    private readonly List<BallEvent> _launches = new(); // balls thrown, waiting for broadcast (the flight time is Projectile.FlightMs of the four numbers, the same rule on the client)
-    private readonly List<(int attacker, int uid, int stacks)> _markDirty = new(); // Empirical Knowledge stack changes to send to their owner
-    private readonly List<(int uid, int skill, bool on)> _dotDirty = new(); // DoT skills that came on a mob or left it, to send to everyone
     private List<(Hit hit, int attacker)> _strikes = new(); // this tick's events that the containers' steps add to (Tick sets them fresh)
     private List<Spawn> _spawns = new();
     private List<(int uid, int map)> _takes = new();
@@ -111,18 +121,12 @@ public sealed class MobWorld
         _pipeline = new HitPipeline(_assets.Wz, _lives, (m, rng, attacker) => { _mobs.Remove(m); Bury(m, rng, attacker); }, FlushMarks);
     }
 
-    // What the skills of MushTown.Server/Skills (their behaviors, the parts they add to a summon) read and write of the world: the object tree, the mobs that live, this tick's players and the event queues.
+    // What the skills of MushTown.Server/Skills (their behaviors, the parts they add to a summon) read and write of the world: the object tree, the mobs that live, this tick's players and the events they raise.
     internal World Tree => _world;
     internal IEnumerable<Mob> Lives => _lives;
     internal List<(int id, int map, float x, float y)> TickPlayers => _tickPlayers;
     internal HitPipeline Pipeline => _pipeline;
-    internal List<ZoneEvent> ZoneEvents => _zoneEvents;
-    internal List<SummonEvent> SummonEvents => _summonEvents;
-    internal List<SummonActEvent> SummonActs => _summonActs;
-    internal List<PoolBlastEvent> PoolEvents => _poolEvents;
-    internal List<ZoneBlastEvent> ZoneBlastEvents => _zoneBlastEvents;
-    internal List<MeteorDropEvent> MeteorDropEvents => _meteorDropEvents;
-    internal List<(int attacker, int skill)> CooldownResets => _cooldownResets;
+    internal WorldEvents Events => _world.Events; // what the world tells the clients: raised here (and by the skills), taken by the GameServer (the tests and a local world take through the Take methods below)
     internal List<(Hit hit, int attacker)> Strikes => _strikes; // this tick's strikes (a thing that lands in the tick loop adds its hits here)
 
     // Spawns a map's life mobs, once per session (re-entry keeps the old
@@ -270,7 +274,7 @@ public sealed class MobWorld
     {
         var u = s.Unit;
         foreach (var part in s.Owner.Components.OfType<ISummonPart>()) part.Leaves(true);
-        _summonEvents.Add(new SummonEvent(u.Uid, u.Skill, u.Map, u.X, u.Y, 0, 0, true));
+        Events.Raise(new SummonEvent(u.Uid, u.Skill, u.Map, u.X, u.Y, 0, 0, true));
     }
 
     // A pool blast whose chain wait is over: the pool blows up (the pools it sets off blow one chain wait later).
@@ -323,7 +327,7 @@ public sealed class MobWorld
         {
             var z = live[i].Zone;
             if (z.Attacker != attacker) continue;
-            _zoneEvents.Add(new ZoneEvent(z.Uid, live[i].Cast.Wz.SkillId, z.Map, z.FullLeft, z.FullRight, z.OriginY, 0, 0, true));
+            Events.Raise(new ZoneEvent(z.Uid, live[i].Cast.Wz.SkillId, z.Map, z.FullLeft, z.FullRight, z.OriginY, 0, 0, true));
             _zones.Remove(live[i]);
         }
     }
@@ -339,7 +343,7 @@ public sealed class MobWorld
     private void RemoveSummon(LiveSummon s)
     {
         foreach (var part in s.Owner.Components.OfType<ISummonPart>()) part.Leaves(false);
-        _summonEvents.Add(new SummonEvent(s.Unit.Uid, s.Unit.Skill, s.Unit.Map, s.Unit.X, s.Unit.Y, 0, 0, true));
+        Events.Raise(new SummonEvent(s.Unit.Uid, s.Unit.Skill, s.Unit.Map, s.Unit.X, s.Unit.Y, 0, 0, true));
         _summons.Remove(s);
     }
 
@@ -348,28 +352,13 @@ public sealed class MobWorld
         _summons.Live<LiveSummon>().Where(s => s.Unit.Map == map).Select(s => new SummonEvent(s.Unit.Uid, s.Unit.Skill, map, s.Unit.X, s.Unit.Y, s.Unit.MsLeft, s.Unit.WaitMs, false, s.Unit.Attacker, s.Unit.AgeMs)).ToList();
 
     // Pools that blew up since the last call (the caller broadcasts them to the map).
-    public List<PoolBlastEvent> TakePoolBlasts()
-    {
-        var list = new List<PoolBlastEvent>(_poolEvents);
-        _poolEvents.Clear();
-        return list;
-    }
+    public List<PoolBlastEvent> TakePoolBlasts() => Events.Take<PoolBlastEvent>();
 
     // Where Ifrit is and what it does, since the last call (the caller broadcasts them to the map).
-    public List<SummonActEvent> TakeSummonActs()
-    {
-        var list = new List<SummonActEvent>(_summonActs);
-        _summonActs.Clear();
-        return list;
-    }
+    public List<SummonActEvent> TakeSummonActs() => Events.Take<SummonActEvent>();
 
     // Summons started or taken away since the last call (the caller broadcasts them to the map).
-    public List<SummonEvent> TakeSummons()
-    {
-        var list = new List<SummonEvent>(_summonEvents);
-        _summonEvents.Clear();
-        return list;
-    }
+    public List<SummonEvent> TakeSummons() => Events.Take<SummonEvent>();
 
     // The zones that run on one map, for clients entering it (the time they have left; one still waiting keeps its wait).
     public List<ZoneEvent> ZonesOn(int map)
@@ -382,36 +371,16 @@ public sealed class MobWorld
     }
 
     // Zones started or taken away since the last call (the caller broadcasts them to the map).
-    public List<ZoneEvent> TakeZones()
-    {
-        var list = new List<ZoneEvent>(_zoneEvents);
-        _zoneEvents.Clear();
-        return list;
-    }
+    public List<ZoneEvent> TakeZones() => Events.Take<ZoneEvent>();
 
     // The mists a Mist Eruption cast will blow up and their middles, since the last call (the caller broadcasts them to the map).
-    public List<ZoneBlastEvent> TakeZoneBlasts()
-    {
-        var list = new List<ZoneBlastEvent>(_zoneBlastEvents);
-        _zoneBlastEvents.Clear();
-        return list;
-    }
+    public List<ZoneBlastEvent> TakeZoneBlasts() => Events.Take<ZoneBlastEvent>();
 
     // The meteors of Meteor Shower's passive that started to fall since the last call (the caller broadcasts them to the map).
-    public List<MeteorDropEvent> TakeMeteorDrops()
-    {
-        var list = new List<MeteorDropEvent>(_meteorDropEvents);
-        _meteorDropEvents.Clear();
-        return list;
-    }
+    public List<MeteorDropEvent> TakeMeteorDrops() => Events.Take<MeteorDropEvent>();
 
     // The cooldowns a cast ended early since the last call, with the player each belongs to (the caller tells only that player).
-    public List<(int attacker, int skill)> TakeCooldownResets()
-    {
-        var list = new List<(int attacker, int skill)>(_cooldownResets);
-        _cooldownResets.Clear();
-        return list;
-    }
+    public List<(int attacker, int skill)> TakeCooldownResets() => Events.Take<CooldownResetEvent>().ConvertAll(e => (e.Owner, e.Skill));
 
     // The DoTs of one caster vanish with the caster: a disconnect, a map change or a cash-shop entry removes every
     // effect he put on a mob. It walks every live mob and removes the ones this source owns (a source stands on one map,
@@ -447,22 +416,10 @@ public sealed class MobWorld
     }
 
     // The mark changes since the last call, to send to the owning client only (attack, uid, new stacks).
-    public IReadOnlyList<(int attacker, int uid, int stacks)> TakeMarkChanges()
-    {
-        if (_markDirty.Count == 0) return Array.Empty<(int, int, int)>(); // most steps change no mark
-        var list = new List<(int, int, int)>(_markDirty);
-        _markDirty.Clear();
-        return list;
-    }
+    public IReadOnlyList<(int attacker, int uid, int stacks)> TakeMarkChanges() => Events.Take<MarkEvent>().ConvertAll(e => (e.Owner, e.Uid, e.Stacks));
 
     // The DoT skills that came on a mob or left it since the last call (uid, skill, on), to send to everyone.
-    public IReadOnlyList<(int uid, int skill, bool on)> TakeDotChanges()
-    {
-        if (_dotDirty.Count == 0) return Array.Empty<(int, int, bool)>(); // most steps change no DoT
-        var list = new List<(int, int, bool)>(_dotDirty);
-        _dotDirty.Clear();
-        return list;
-    }
+    public IReadOnlyList<(int uid, int skill, bool on)> TakeDotChanges() => Events.Take<MobDotEvent>().ConvertAll(e => (e.Uid, e.Skill, e.On));
 
     // The DoT skills on each live mob of a map (uid, skill), for a client that enters it.
     public List<(int uid, int skill)> DotsOn(int map)
@@ -494,25 +451,19 @@ public sealed class MobWorld
     // directly, so the queues would only grow).
     public void DiscardChangeQueues()
     {
-        _markDirty.Clear();
-        _dotDirty.Clear();
+        Events.Discard<MarkEvent>();
+        Events.Discard<MobDotEvent>();
     }
 
     // Balls thrown by the casts since the last call (the caller broadcasts them to the map).
-    public List<BallEvent> TakeLaunches()
-    {
-        var list = new List<BallEvent>(_launches);
-        _launches.Clear();
-        return list;
-    }
+    public List<BallEvent> TakeLaunches() => Events.Take<BallEvent>();
+
+    // The events of these types raised since the last call, type by type in the order given, oldest first inside a type (a local world and the shots apply them through the client's EventRouter; the
+    // server takes them in the GameServer).
+    public List<IWorldEvent> TakeEvents(IEnumerable<Type> order) => order.SelectMany(type => Events.Take(type)).ToList();
 
     // Kill drops waiting for broadcast (the judge fills it, the caller drains it).
-    public List<Drop> TakeDrops()
-    {
-        var list = new List<Drop>(_fresh);
-        _fresh.Clear();
-        return list;
-    }
+    public List<Drop> TakeDrops() => Events.Take<Drop>();
 
     // One pickup: the drop must exist, sit on the taker's map, and be near.
     // Null means no (gone, far, or another map): the client just misses.
@@ -654,7 +605,7 @@ public sealed class MobWorld
         float toY = first == null ? y - LaunchDy : first.Y - first.BodyH / 2f; // the explosion is at the mob body
         float fromX = facingRight ? Math.Min(x + LaunchDx, toX) : Math.Max(x - LaunchDx, toX); // a mob right in front: the ball does not fly back
         float fromY = y - LaunchDy;
-        _launches.Add(new BallEvent(wz.SkillId, map, fromX, fromY, toX, toY, attackDelay));
+        Events.Raise(new BallEvent(wz.SkillId, map, fromX, fromY, toX, toY, attackDelay)); // the flight time is Projectile.FlightMs of the four numbers, the same rule on the client
         Wait(boxX, boxY, attackDelay + Projectile.FlightMs(fromX, fromY, toX, toY) + TickMs, targetUid: first?.Uid ?? -1); // -1: a single-target ball with no mob hit nothing
         return new List<Hit>();
 
@@ -888,7 +839,7 @@ public sealed class MobWorld
             Cast = new CastWait { Wz = wz, Rng = rng, Build = build, Element = element, Pct = pct, Attacker = attacker, Dot = dot, MobCount = mobCount, CasterX = x, CasterY = y, Map = map },
             Judge = ZoneJudges,
         });
-        _zoneEvents.Add(new ZoneEvent(zone.Uid, wz.SkillId, map, zone.FullLeft, zone.FullRight, y, zone.LifeMs, zone.WaitMs, false, x, stepMs, 0));
+        Events.Raise(new ZoneEvent(zone.Uid, wz.SkillId, map, zone.FullLeft, zone.FullRight, y, zone.LifeMs, zone.WaitMs, false, x, stepMs, 0));
         return live;
     }
 
@@ -944,7 +895,7 @@ public sealed class MobWorld
     // One mob's DoT skill changes gathered into the broadcast queue (everyone draws the icons).
     private void FlushDots(Mob m)
     {
-        foreach (var (skill, on) in m.Statuses.TakeDotChanges()) _dotDirty.Add((m.Uid, skill, on));
+        foreach (var (skill, on) in m.Statuses.TakeDotChanges()) Events.Raise(new MobDotEvent(m.Uid, skill, on));
     }
 
     // One mob's mark changes gathered into the broadcast queue (the caller sends each to its own attacker's client).
@@ -952,7 +903,7 @@ public sealed class MobWorld
     {
         var changes = m.Statuses.TakeMarkChanges();
         if (changes.Count == 0) return;
-        foreach (var (attacker, stacks) in changes) _markDirty.Add((attacker, m.Uid, stacks));
+        foreach (var (attacker, stacks) in changes) Events.Raise(new MarkEvent(m.Uid, stacks, attacker));
     }
 
     // One death's aftermath (swings and skills share it): a grave at home
@@ -1057,7 +1008,7 @@ public sealed class MobWorld
         };
         _drops.Add(d);
         var drop = new Drop(d.Uid, d.Map, d.X, d.Y, d.Kind, d.Id, d.Count, d.Amount, d.FromX, d.FromY, true, d.Tab);
-        _fresh.Add(drop);
+        Events.Raise(drop);
         return drop;
     }
 

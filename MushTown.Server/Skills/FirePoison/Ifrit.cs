@@ -42,8 +42,8 @@ internal sealed class IfritServer : SkillBehavior
         };
         var summon = new LiveSummon { Unit = unit, Wz = wz };
         w.AddSummon(summon, new IfritBrain { World = w, Summon = summon, Build = c.Build, Rng = c.Rng, Pct = c.Pct, Element = c.Element });
-        w.SummonEvents.Add(new SummonEvent(unit.Uid, wz.SkillId, c.Map, unit.X, unit.Y, life, wait, false, c.Attacker));
-        w.SummonActs.Add(new SummonActEvent(unit.Uid, unit.X, unit.Y, c.FacingRight, (byte)SummonMode.Stand)); // so every client turns it the way the caster faces
+        w.Events.Raise(new SummonEvent(unit.Uid, wz.SkillId, c.Map, unit.X, unit.Y, life, wait, false, c.Attacker));
+        w.Events.Raise(new SummonActEvent(unit.Uid, unit.X, unit.Y, c.FacingRight, (byte)SummonMode.Stand)); // so every client turns it the way the caster faces
         return true;
     }
 }
@@ -77,19 +77,19 @@ internal sealed class IfritBrain : SimComponent
             if (Sees(side)) Attack(side);
         }
         if (u.X != x0 || u.Y != y0 || u.FacingRight != facing0 || u.Mode != mode0)
-            World.SummonActs.Add(new SummonActEvent(u.Uid, u.X, u.Y, u.FacingRight, (byte)u.Mode));
+            World.Events.Raise(new SummonActEvent(u.Uid, u.X, u.Y, u.FacingRight, (byte)u.Mode));
     }
 
     private void CarryTo(int map, float x, float y)
     {
         var u = Summon.Unit;
-        World.SummonEvents.Add(new SummonEvent(u.Uid, u.Skill, u.Map, u.X, u.Y, 0, 0, true));
+        World.Events.Raise(new SummonEvent(u.Uid, u.Skill, u.Map, u.X, u.Y, 0, 0, true));
         u.Map = map;
         u.X = SummonUnit.StartX(x, u.FacingRight);
         u.Y = y;
         u.Mode = SummonMode.Stand;
         u.BusyMs = Math.Max(0, Summon.Wz.Art["summoned"].Delays.Sum() - u.AgeMs); // the rest of the summoned art, if it still plays
-        World.SummonEvents.Add(new SummonEvent(u.Uid, u.Skill, map, u.X, u.Y, u.MsLeft, u.WaitMs, false, u.Attacker, u.AgeMs));
+        World.Events.Raise(new SummonEvent(u.Uid, u.Skill, map, u.X, u.Y, u.MsLeft, u.WaitMs, false, u.Attacker, u.AgeMs));
     }
 
     private void Attack(bool facingRight)

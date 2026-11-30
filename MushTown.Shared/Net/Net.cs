@@ -158,6 +158,9 @@ public static class Net
         return Frame(ms.ToArray());
     }
 
+    // The send-ready frame of a world event.
+    public static byte[] Frame(IWorldEvent e) => Encode(e.Type, e.Encode);
+
     // Wrap a bare payload (type byte + body) with the length header.
     public static byte[] Frame(byte[] payload)
     {
@@ -291,40 +294,189 @@ public readonly record struct MobEvent(
 // Clients drop effects for other maps, like states.
 public readonly record struct SkillFxEvent(int Attacker, int Skill, int Map, float X, float Y, bool FacingRight, bool Block = false);
 
+// An event of the world that the server tells the clients (one skill's effect, a DoT icon, a stack count): the message number, who gets it, and the bytes. The server's WorldEvents holds them until the
+// GameServer sends them; the client decodes each by its message number (NetClient's table: the Decode of the type). Audience -1 (Everyone) is every client (the ones on other maps drop it); any other number is the
+// id of the one player it is for (nobody gets it if that player is not connected). (The records implement Type and Audience explicitly, so a record's text, which the golden tick file holds, shows only its own fields.)
+public interface IWorldEvent
+{
+    byte Type { get; }
+
+    const int Everyone = -1;
+
+    int Audience { get; }
+
+    void Encode(BinaryWriter w);
+}
+
 // One ball thrown by a cast (Energy Bolt, Flame Haze): Skill's art flies from From to To on Map after DelayMs, the body
 // action's attack-frame delay. Every client on the map gets it, the caster too. The flight time is
 // Projectile.FlightMs of the four numbers.
-public readonly record struct BallEvent(int Skill, int Map, float FromX, float FromY, float ToX, float ToY, int DelayMs = 0);
+public readonly record struct BallEvent(int Skill, int Map, float FromX, float FromY, float ToX, float ToY, int DelayMs = 0) : IWorldEvent
+{
+    byte IWorldEvent.Type => Net.Ball;
+
+    int IWorldEvent.Audience => IWorldEvent.Everyone;
+
+    public void Encode(BinaryWriter w)
+    {
+        w.Write(Skill);
+        w.Write(Map);
+        w.Write(FromX);
+        w.Write(FromY);
+        w.Write(ToX);
+        w.Write(ToY);
+        w.Write(DelayMs);
+    }
+
+    public static BallEvent Decode(BinaryReader r) => new(r.ReadInt32(), r.ReadInt32(), r.ReadSingle(), r.ReadSingle(), r.ReadSingle(), r.ReadSingle(), r.ReadInt32());
+}
 
 // One ground zone (Poison Mist): Skill's art fills the box Left..Right (the vertical size is the skill's lt/rb) round Y of Map (the caster's feet at the cast) for LifeMs after DelayMs (the body action's attack frame;
 // a client that enters later gets the time that is left). Gone: take the zone away now (the caster left, recast it, or a cast blew it up: the explosion came earlier as a ZoneBlast). Every client on the map gets it, the caster too.
 // A zone that spreads (Creeping Toxin's pool) also carries the place it starts from (OriginX), the time between two steps of its widening (StepMs) and how long it has already
 // spread (AgeMs: not 0 for a client that enters later): the edge is GroundZone.Spread of those (the step width and the first step come from WZ and WzSkillData). A zone that does not spread has StepMs 0.
-public readonly record struct ZoneEvent(int Uid, int Skill, int Map, float Left, float Right, float Y, int LifeMs, int DelayMs, bool Gone = false, float OriginX = 0, int StepMs = 0, int AgeMs = 0);
+public readonly record struct ZoneEvent(int Uid, int Skill, int Map, float Left, float Right, float Y, int LifeMs, int DelayMs, bool Gone = false, float OriginX = 0, int StepMs = 0, int AgeMs = 0) : IWorldEvent
+{
+    byte IWorldEvent.Type => Net.Zone;
+
+    int IWorldEvent.Audience => IWorldEvent.Everyone;
+
+    public void Encode(BinaryWriter w)
+    {
+        w.Write(Uid);
+        w.Write(Skill);
+        w.Write(Map);
+        w.Write(Left);
+        w.Write(Right);
+        w.Write(Y);
+        w.Write(LifeMs);
+        w.Write(DelayMs);
+        w.Write(Gone);
+        w.Write(OriginX);
+        w.Write(StepMs);
+        w.Write(AgeMs);
+    }
+
+    public static ZoneEvent Decode(BinaryReader r) =>
+        new(r.ReadInt32(), r.ReadInt32(), r.ReadInt32(), r.ReadSingle(), r.ReadSingle(), r.ReadSingle(), r.ReadInt32(), r.ReadInt32(), r.ReadBoolean(), r.ReadSingle(), r.ReadInt32(), r.ReadInt32());
+}
 
 // One summon (Creeping Toxin's totem): Skill's summon art stands at X, Y (its feet) on Map for LifeMs after DelayMs; a client that enters later gets the time that is left.
 // Gone: the summon was taken away (its caster left or cast it again, or its time ran out), take it away now. Every client on the map gets it, the caster too.
 // Attacker is the player whose cast it is (the buff bar of that player shows it). AgeMs is the time it has been up: not 0 for a client that enters later and for a summon that followed its owner to this map (its look goes on from there).
-public readonly record struct SummonEvent(int Uid, int Skill, int Map, float X, float Y, int LifeMs, int DelayMs, bool Gone = false, int Attacker = 0, int AgeMs = 0);
+public readonly record struct SummonEvent(int Uid, int Skill, int Map, float X, float Y, int LifeMs, int DelayMs, bool Gone = false, int Attacker = 0, int AgeMs = 0) : IWorldEvent
+{
+    byte IWorldEvent.Type => Net.Summon;
+
+    int IWorldEvent.Audience => IWorldEvent.Everyone;
+
+    public void Encode(BinaryWriter w)
+    {
+        w.Write(Uid);
+        w.Write(Skill);
+        w.Write(Map);
+        w.Write(X);
+        w.Write(Y);
+        w.Write(LifeMs);
+        w.Write(DelayMs);
+        w.Write(Gone);
+        w.Write(Attacker);
+        w.Write(AgeMs);
+    }
+
+    public static SummonEvent Decode(BinaryReader r) =>
+        new(r.ReadInt32(), r.ReadInt32(), r.ReadInt32(), r.ReadSingle(), r.ReadSingle(), r.ReadInt32(), r.ReadInt32(), r.ReadBoolean(), r.ReadInt32(), r.ReadInt32());
+}
 
 // A summon that moves (Ifrit) stands at X, Y (its feet) now, faces FacingRight and does Mode (a SummonMode value). The server sends it when one of them changes, so the clients follow it
 // (they ease to X, Y) and play the attack animation when an attack starts. A client that enters later gets the SummonEvent only (the place now, no facing: it faces left until the next act).
-public readonly record struct SummonActEvent(int Uid, float X, float Y, bool FacingRight, byte Mode);
+public readonly record struct SummonActEvent(int Uid, float X, float Y, bool FacingRight, byte Mode) : IWorldEvent
+{
+    byte IWorldEvent.Type => Net.SummonAct;
+
+    int IWorldEvent.Audience => IWorldEvent.Everyone;
+
+    public void Encode(BinaryWriter w)
+    {
+        w.Write(Uid);
+        w.Write(X);
+        w.Write(Y);
+        w.Write(FacingRight);
+        w.Write(Mode);
+    }
+
+    public static SummonActEvent Decode(BinaryReader r) => new(r.ReadInt32(), r.ReadSingle(), r.ReadSingle(), r.ReadBoolean(), r.ReadByte());
+}
 
 // One pool of a zone (Creeping Toxin's pool, by the uid of the zone and the index in ToxinPoolLayout.Pieces) blew up; Attacker is the player whose cast it is and Paid says
 // that this blast is the one a fire hit started (that player pays the MP of the blast; the blasts it sets off in the pools next to it are free).
-public readonly record struct PoolBlastEvent(int Zone, int Index, int Map, int Attacker, bool Paid);
+public readonly record struct PoolBlastEvent(int Zone, int Index, int Map, int Attacker, bool Paid) : IWorldEvent
+{
+    byte IWorldEvent.Type => Net.PoolBlast;
+
+    int IWorldEvent.Audience => IWorldEvent.Everyone;
+
+    public void Encode(BinaryWriter w)
+    {
+        w.Write(Zone);
+        w.Write((byte)Index);
+        w.Write(Map);
+        w.Write(Attacker);
+        w.Write(Paid);
+    }
+
+    public static PoolBlastEvent Decode(BinaryReader r) => new(r.ReadInt32(), r.ReadByte(), r.ReadInt32(), r.ReadInt32(), r.ReadBoolean());
+}
 
 // One mist that a Mist Eruption cast (Skill) blows up, at the middle X/Y of the mist on Map, sent at the cast. The client plays the skill's blast art there from the
 // start: its blank lead-in frames are the wind-up, the explosion shows on its attack frame. Sent to everyone on the map, the caster too.
-public readonly record struct ZoneBlastEvent(int Skill, int Map, float X, float Y);
+public readonly record struct ZoneBlastEvent(int Skill, int Map, float X, float Y) : IWorldEvent
+{
+    byte IWorldEvent.Type => Net.ZoneBlast;
+
+    int IWorldEvent.Audience => IWorldEvent.Everyone;
+
+    public void Encode(BinaryWriter w)
+    {
+        w.Write(Skill);
+        w.Write(Map);
+        w.Write(X);
+        w.Write(Y);
+    }
+
+    public static ZoneBlastEvent Decode(BinaryReader r) => new(r.ReadInt32(), r.ReadInt32(), r.ReadSingle(), r.ReadSingle());
+}
 
 // One meteor of Meteor Shower's passive: it starts to fall on the feet X/Y of a mob on Map, in the fall of that Variant (WZ hit/0..5, Art["drop<Variant>"]). The damage comes later as a MobHit
 // of the passive, when the meteor lands. Sent to everyone on the map, the caster too.
-public readonly record struct MeteorDropEvent(int Map, float X, float Y, int Variant);
+public readonly record struct MeteorDropEvent(int Map, float X, float Y, int Variant) : IWorldEvent
+{
+    byte IWorldEvent.Type => Net.MeteorDrop;
 
-// A skill's cooldown ended early, sent only to its owner (Mist Eruption's blast resets Flame Haze): the client sets that skill's cooldown to 0.
-public readonly record struct CooldownResetEvent(int Skill);
+    int IWorldEvent.Audience => IWorldEvent.Everyone;
+
+    public void Encode(BinaryWriter w)
+    {
+        w.Write(Map);
+        w.Write(X);
+        w.Write(Y);
+        w.Write((byte)Variant);
+    }
+
+    public static MeteorDropEvent Decode(BinaryReader r) => new(r.ReadInt32(), r.ReadSingle(), r.ReadSingle(), r.ReadByte());
+}
+
+// A skill's cooldown ended early, sent only to its owner (Mist Eruption's blast resets Flame Haze): the client sets that skill's cooldown to 0. Owner is the player it is for (not on the wire).
+public readonly record struct CooldownResetEvent(int Skill, int Owner = 0) : IWorldEvent
+{
+    byte IWorldEvent.Type => Net.CooldownReset;
+
+    int IWorldEvent.Audience => Owner;
+
+    public void Encode(BinaryWriter w) => w.Write(Skill);
+
+    public static CooldownResetEvent Decode(BinaryReader r) => new(r.ReadInt32());
+}
 
 // One mob step from the server: Uid now stands at X/Y facing right or left.
 // Clients drop moves for other maps and for mobs mid-flinch (hit1/die1 own
@@ -332,13 +484,49 @@ public readonly record struct CooldownResetEvent(int Skill);
 public readonly record struct MoveEvent(int Uid, int Map, float X, float Y, bool FacingRight);
 
 // One DoT skill that came on a mob (On) or left it, sent to everyone: the client keeps one head icon for each skill on the mob.
-public readonly record struct MobDotEvent(int Uid, int Skill, bool On);
+public readonly record struct MobDotEvent(int Uid, int Skill, bool On) : IWorldEvent
+{
+    byte IWorldEvent.Type => Net.MobDot;
 
-// One Empirical Knowledge stack change on a mob, sent only to its owner: Uid now has Stacks (0 = the marks are gone).
-public readonly record struct MarkEvent(int Uid, int Stacks);
+    int IWorldEvent.Audience => IWorldEvent.Everyone;
 
-// One Elemental Drain layer update, sent only to the caster: Stacks layers count near the player now (0 = none).
-public readonly record struct DrainEvent(int Stacks);
+    public void Encode(BinaryWriter w)
+    {
+        w.Write(Uid);
+        w.Write(Skill);
+        w.Write(On);
+    }
+
+    public static MobDotEvent Decode(BinaryReader r) => new(r.ReadInt32(), r.ReadInt32(), r.ReadBoolean());
+}
+
+// One Empirical Knowledge stack change on a mob, sent only to its owner: Uid now has Stacks (0 = the marks are gone). Owner is the player it is for (not on the wire).
+public readonly record struct MarkEvent(int Uid, int Stacks, int Owner = 0) : IWorldEvent
+{
+    byte IWorldEvent.Type => Net.MarkStack;
+
+    int IWorldEvent.Audience => Owner;
+
+    public void Encode(BinaryWriter w)
+    {
+        w.Write(Uid);
+        w.Write(Stacks);
+    }
+
+    public static MarkEvent Decode(BinaryReader r) => new(r.ReadInt32(), r.ReadInt32());
+}
+
+// One Elemental Drain layer update, sent only to the caster: Stacks layers count near the player now (0 = none). Owner is the player it is for (not on the wire).
+public readonly record struct DrainEvent(int Stacks, int Owner = 0) : IWorldEvent
+{
+    byte IWorldEvent.Type => Net.DrainStacks;
+
+    int IWorldEvent.Audience => Owner;
+
+    public void Encode(BinaryWriter w) => w.Write((byte)Stacks);
+
+    public static DrainEvent Decode(BinaryReader r) => new(r.ReadByte());
+}
 
 // One touch that landed on us: Mob's Uid dealt Damage (pre-DEF). Sent to
 // the victim only, so no victim id rides along.

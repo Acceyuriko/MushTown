@@ -59,10 +59,10 @@ internal sealed class MistEruptionServer : SkillBehavior
             }
             targets.Sort((a, b) => a.dist2.CompareTo(b.dist2));
             hits.AddRange(w.ResolveWz(targets.Take(mobCount).Select(t => t.m).ToList(), c.Map, c.Rng, c.Build, wz, c.Element, segments, c.Pct, c.Attacker, null, c.X, c.Y, dotLayerBonus));
-            w.ZoneEvents.Add(new ZoneEvent(z.Uid, live.Cast.Wz.SkillId, z.Map, z.FullLeft, z.FullRight, z.OriginY, 0, 0, true));
+            w.Events.Raise(new ZoneEvent(z.Uid, live.Cast.Wz.SkillId, z.Map, z.FullLeft, z.FullRight, z.OriginY, 0, 0, true));
             w.Tree.Zones.Remove(live);
         }
-        if (hits.Count > 0) w.CooldownResets.Add((c.Attacker, WzSkillData.FlameHaze));
+        if (hits.Count > 0) w.Events.Raise(new CooldownResetEvent(WzSkillData.FlameHaze, c.Attacker));
         return hits;
     }
 
@@ -104,7 +104,7 @@ internal sealed class MistEruptionServer : SkillBehavior
             var rb = live.Cast.Wz.Vectors["rb"];
             float cx = z.FullLeft + (z.FullRight - z.FullLeft) / 2;
             float cy = z.OriginY + lt[1] + (rb[1] - lt[1]) / 2;
-            w.ZoneBlastEvents.Add(new ZoneBlastEvent(skill, z.Map, cx, cy));
+            w.Events.Raise(new ZoneBlastEvent(skill, z.Map, cx, cy));
         }
     }
 

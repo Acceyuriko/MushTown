@@ -13,6 +13,7 @@ internal sealed class World
     public readonly Uids Uids;
     public readonly ServerAssets Assets;
     public readonly MapRegistry Maps;
+    public readonly WorldEvents Events;
 
     // The containers, in tick order. Each walk is the one the list had before (the order is kept on purpose, the golden tick test holds it):
     // Casts, Meteors, Zones go forward and also step what a step added (the list grew under the loop); Summons, Graves and Drops go from the last one; Mobs and Blasts go forward over
@@ -34,6 +35,7 @@ internal sealed class World
         Uids = Root.Add(new Uids());
         Assets = Root.Add(new ServerAssets(assetsDir));
         Maps = Root.Add(new MapRegistry(assetsDir));
+        Events = Root.Add(new WorldEvents());
         Root.Add(new ToxinBlastLog());
         Casts = Container(reverse: false, visitAppended: true);
         Meteors = Container(reverse: false, visitAppended: true);

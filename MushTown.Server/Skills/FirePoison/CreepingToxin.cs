@@ -54,7 +54,7 @@ internal sealed class CreepingToxinServer : SkillBehavior, IHitListener
         foreach (var (center, kind) in ToxinPoolLayout.Pieces(x, zone.FullLeft, zone.FullRight))
             pools.Pools.Add(new LivePool { Center = center, Width = WzSkillData.ToxinPoolWidths[kind], Born = WzSkillData.ToxinFirstPoolMs + ToxinPoolLayout.SpreadMs(center, x, step, stepPx) });
         w.AddSummon(summon, pools);
-        w.SummonEvents.Add(new SummonEvent(unit.Uid, wz.SkillId, c.Map, x, gy, life, wait, false, c.Attacker));
+        w.Events.Raise(new SummonEvent(unit.Uid, wz.SkillId, c.Map, x, gy, life, wait, false, c.Attacker));
         return true;
     }
 
@@ -88,7 +88,7 @@ internal sealed class ToxinPools : Component, ISummonPart
         var live = World.FindZone(ZoneUid);
         if (live == null) return;
         var zone = live.Zone;
-        World.ZoneEvents.Add(new ZoneEvent(zone.Uid, live.Cast.Wz.SkillId, zone.Map, zone.FullLeft, zone.FullRight, zone.OriginY, 0, 0, true));
+        World.Events.Raise(new ZoneEvent(zone.Uid, live.Cast.Wz.SkillId, zone.Map, zone.FullLeft, zone.FullRight, zone.OriginY, 0, 0, true));
         World.Tree.Zones.Remove(live);
     }
 
@@ -132,7 +132,7 @@ internal sealed class ToxinPools : Component, ISummonPart
         var zone = w.FindZone(ZoneUid)!.Zone;
         pool.Queued = false; // it grows back: after the wait (WZ y) and the spreading from the totem, and it is ripe again w2 ms later
         pool.Born = zone.AgeMs + (int)wz.Value("y", wz.MaxLevel) * WzSkillData.ToxinWzUnitMs + ToxinPoolLayout.SpreadMs(pool.Center, u.X, zone.StepMs, zone.StepPx);
-        w.PoolEvents.Add(new PoolBlastEvent(ZoneUid, index, u.Map, attacker, paid));
+        w.Events.Raise(new PoolBlastEvent(ZoneUid, index, u.Map, attacker, paid));
         var targets = w.Lives.Where(m => m.Map == u.Map && child.InBodyRect(m.X - pool.Center, m.Y - u.Y, m.BodyH, true))
             .OrderBy(m => (m.X - pool.Center) * (m.X - pool.Center) + (m.Y - u.Y) * (m.Y - u.Y)).Take((int)child.Value("mobCount", child.MaxLevel)).ToList();
         long window = (long)(wz.Value("t", wz.MaxLevel) * 1000);

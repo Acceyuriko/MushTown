@@ -270,14 +270,14 @@ public partial class FirePoisonCombatTests
         Assert.IsTrue(WaitZone(a) is { Gone: true });
         Assert.IsTrue(WaitZone(b) is { Gone: true });
         Assert.AreEqual(WzSkillData.FlameHaze, WaitCooldownReset(a).Skill); // the blast hit a mob: the caster's Flame Haze is ready again (T-20261129152021)
-        Assert.IsFalse(b.TryTakeCooldownReset(out _)); // only the owner is told
+        Assert.IsFalse(b.TryTake<CooldownResetEvent>(out _)); // only the owner is told
     }
 
     private static CooldownResetEvent WaitCooldownReset(NetClient client)
     {
         for (int i = 0; i < 500; i++)
         {
-            if (client.TryTakeCooldownReset(out var e)) return e;
+            if (client.TryTake<CooldownResetEvent>(out var e)) return e;
             Thread.Sleep(10);
         }
         Assert.Fail("timed out waiting for the cooldown reset");

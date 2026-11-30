@@ -684,7 +684,7 @@ public partial class FirePoisonCombatTests
             a.SendSkillCast(Bolt, 78);
             for (int i = 0; i < 20 && !blasted; i++)
             {
-                blasted = a.TryTakePoolBlast(out blastA);
+                blasted = a.TryTake<PoolBlastEvent>(out blastA);
                 if (!blasted) Thread.Sleep(10);
             }
         }
@@ -697,7 +697,7 @@ public partial class FirePoisonCombatTests
     {
         for (int i = 0; i < 500; i++)
         {
-            if (client.TryTakePoolBlast(out var e)) return e;
+            if (client.TryTake<PoolBlastEvent>(out var e)) return e;
             Thread.Sleep(10);
         }
         Assert.Fail("timed out waiting for a pool blast event");
@@ -708,7 +708,7 @@ public partial class FirePoisonCombatTests
     {
         for (int i = 0; i < 500; i++)
         {
-            if (client.TryTakeSummon(out var e)) return e;
+            if (client.TryTake<SummonEvent>(out var e)) return e;
             Thread.Sleep(10);
         }
         Assert.Fail("timed out waiting for a summon event");

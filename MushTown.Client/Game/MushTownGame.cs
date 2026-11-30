@@ -299,6 +299,7 @@ public partial class MushTownGame : Game
         cam.Add(_camera);
         _world.AddChild(cam);
         _world.AddChild(_audio); // the music player component
+        RegisterWorldEvents();
         Exiting += (_, _) => { SaveChara(); _net?.Dispose(); _server?.Dispose(); };
     }
 
@@ -917,20 +918,6 @@ public partial class MushTownGame : Game
                 if (mv.Map != _mapId) continue; // another map's walk: not shown here
                 ApplyMove(mv.Uid, mv.X, mv.Y, mv.FacingRight);
             }
-            while (_net.TryTakeMark(out var mk)) // my own Empirical Knowledge stacks on a mob (only ever sent to me)
-            {
-                if (mk.Stacks > 0) _markStacks[mk.Uid] = mk.Stacks;
-                else _markStacks.Remove(mk.Uid);
-            }
-            while (_net.TryTakeDot(out var dot)) // a skill's DoT came on a mob or left it (sent to everyone)
-            {
-                if (!_mobs.ContainsKey(dot.Uid)) continue; // another map's mob, or one that is gone
-                if (!_mobDots.TryGetValue(dot.Uid, out var skills)) _mobDots[dot.Uid] = skills = new List<int>();
-                if (dot.On && !skills.Contains(dot.Skill)) skills.Add(dot.Skill);
-                else if (!dot.On) skills.Remove(dot.Skill);
-            }
-            while (_net.TryTakeDrain(out var dr)) // my Elemental Drain layers near me (only ever sent to me)
-                _drainLayers = dr.Stacks;
             while (_net.TryTakeHurt(out var h))
             {
                 if (h.Map != _mapId) continue; // another map's touch: not ours (we moved since)
@@ -950,26 +937,7 @@ public partial class MushTownGame : Game
                 if (f.Block) SpawnBlockFx(_wzSkills[f.Skill], f.X, f.Y, f.FacingRight);
                 else SpawnCastFx(f.Skill, f.X, f.Y, f.FacingRight, f.Attacker);
             }
-            while (_net.TryTakeBall(out var b))
-            {
-                if (b.Map != _mapId) continue; // another map's ball: not shown here
-                SpawnBall(b.Skill, b.FromX, b.FromY, b.ToX, b.ToY, b.DelayMs);
-            }
-            while (_net.TryTakeZone(out var z))
-            {
-                if (z.Map != _mapId) continue; // another map's zone: not shown here
-                ApplyZone(z);
-            }
-            while (_net.TryTakeSummon(out var s))
-            {
-                if (s.Map != _mapId) continue; // another map's summon: not shown here
-                ApplySummon(s);
-            }
-            while (_net.TryTakeSummonAct(out var sa)) ApplySummonAct(sa);
-            while (_net.TryTakePoolBlast(out var b)) ApplyPoolBlast(b);
-            while (_net.TryTakeZoneBlast(out var zb)) ApplyZoneBlast(zb);
-            while (_net.TryTakeMeteorDrop(out var md)) ApplyMeteorDrop(md);
-            while (_net.TryTakeCooldownReset(out var cr)) _fighter.Cooldowns[cr.Skill] = 0; // my own cooldown, ended by my Mist Eruption (only ever sent to me)
+            _events.Route(_net.TakeWorldEvents(NetEvents)); // the events of the world, after the casts they follow (see RegisterWorldEvents)
             if (!_net.Connected && _remotes.Count > 0)
                 ClearPeers(); // link lost: peers vanish, the local world takes over
             if (!_net.Connected && (PartyMembers.Length > 0 || PartyAsk != null || PartyPlayers.Length > 0))
