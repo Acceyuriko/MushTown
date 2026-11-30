@@ -11,7 +11,7 @@ namespace MushTown.Skills;
 //   Flame Haze (212.img, page IV) is a single-target fire skill (no lt/rb box, no mobCount): a ball is thrown at the nearest mob ahead within its range and
 //   the 15-segment hit judges when it arrives. Its cast effect (20 pictures), its hit/0 (the spark on the one mob), its ball (16 frames) and the four
 //   fire-burst groups of its special (special/0..3, 16 frames of 90 ms each, kept as Art["special0"]..Art["special3"] with their png paths) are saved; its mob
-//   icon is empty (1x1, origin 0,0) and not drawn. Re-run `export` after pulling this: an old export has no ball / special art and Menu.cs refuses it.
+//   icon is empty (1x1, origin 0,0) and not drawn. Re-run `export` after pulling this: an old export has no ball / special art and GameAssets.cs refuses it.
 //   Hand-written exception (ExportSpec.NoMob): the WZ mob node of Flame Haze has a picture, but it is 1x1 with origin 0,0, so there is no DoT head icon in the data to keep (the other
 //   DoT skills have a real loop). Flame Haze's DoT is not shown with a head icon at all. 未核实: whether the real client draws something else over the mob for this skill (the data has none).
 // Shot:

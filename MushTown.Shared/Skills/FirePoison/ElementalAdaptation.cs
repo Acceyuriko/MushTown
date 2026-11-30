@@ -5,16 +5,16 @@ namespace MushTown.Skills;
 // ElementalAdaptation (211.img 2111011).
 // Export:
 //   Energy Bolt (2001008), Poison Mist (2111003) and Elemental Adaptation (2111011) got a body action script (WzSkillData.ActionScripts: the
-//   json has Script, like Poison Breath's). An old json has none and Menu.cs refuses it: run `export`.
+//   json has Script, like Poison Breath's). An old json has none and GameAssets.cs refuses it: run `export`.
 //   the WZ number icons of Elemental Drain and Elemental Adaptation are no longer exported (the client draws the layer count in
 //   gold digits itself): the folders assets/skill/wz/2100009/num and assets/skill/wz/2111011/num are not used any more, delete them
 //   by hand (the export does not remove old files); the json no longer has NumberFrames/NumberOrigins.
 //   the Fire/Poison 3rd-job actives were added (assets/skill/wz/2111002.json Explosion with its effect and hit art, and
 //   2111011.json Elemental Adaptation, a buff: Kind buff, the cast art effect plus Art["effect0"] with its png paths under
 //   assets/skill/wz/2111011/effect0/, its special is exported as Art["block"], png under
-//   assets/skill/wz/2111011/block/: the block art, played once per blocked status (special0 is not used); an old json has none and Menu.cs refuses it: run `export`).
+//   assets/skill/wz/2111011/block/: the block art, played once per blocked status (special0 is not used); an old json has none and GameAssets.cs refuses it: run `export`).
 //   The skill window's page III lists them. An old export makes the client stop at start (no exported wz def for the page III ids;
-//   the passive json of Elemental Adaptation, with no art, is refused by Menu.cs: run `export`).
+//   the passive json of Elemental Adaptation, with no art, is refused by GameAssets.cs: run `export`).
 //   The 3rd job actives (211.img): Explosion is a damage skill with no ball and no special (the effect is the blast at the caster, hit/0 the spark on each
 //   mob). Elemental Adaptation is a buff (info type 10, mpCon, no damage): it has two cast layers, effect and effect0 (both are saved; effect0 goes to
 //   Art["effect0"] with its png paths), no affected loop and no hit (its text is the WZ text: it says the same as the design). The layer count of the buff bar is drawn by the client (the WZ number icons are not exported).

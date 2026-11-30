@@ -27,7 +27,7 @@ using MushTown.Exporter;
 //           - the fly action was added (body, hair, face and all exported gear got fly: the floating pose of Mana Wave's slow fall).
 //           - the stabO2 action was added (body, hair, face and all exported gear got stabO2: the last step of the Flame Orb and Explosion scripts; the State action byte 17 is new, so host and joiners must run the same build).
 //           - a Fire/Poison skill's art or numbers changed (assets/skill/wz/<id>.json and its art): the skill's own file, MushTown.Shared/Skills/FirePoison/<Skill>.cs,
-//             says what its export holds and when to run `export`. The client stops at start when an exported wz def or art is missing or old (Menu.cs).
+//             says what its export holds and when to run `export`. The client stops at start when an exported wz def or art is missing or old (GameAssets.cs).
 //           - the map background was fixed (back is exported in the order of its node numbers, not the order of the WZ file: the Erda
 //             maps 450001000 and 450001010 store it out of order; an ani back is saved as back/<set>/ani/<no>.png, no longer over the plain back of the
 //             same number). The old assets/maps/*.json and assets/back pictures draw the sky layers over the scene: run `export`.

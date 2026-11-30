@@ -11,6 +11,6 @@ namespace MushTown.Skills;
 //   The 4th job passives (212.img: Infinity, Arcane Aim, Buff Mastery, Fervent Drain) have no art but their icons: the generic path above
 //   (formulas, text, icon and disabled icon) is all they need. Their numbers are read by WzSkillStats (the always-on final damage, DEF ignored,
 //   magic attack, buff time and knockback resistance) and by the Client (Infinity's clock, Arcane Aim's stacks, Fervent Drain's per-DoT final damage).
-//   Re-run `export` after pulling this: an old export has no page IV json and Menu.cs refuses the page IV ids.
+//   Re-run `export` after pulling this: an old export has no page IV json and GameAssets.cs refuses the page IV ids.
 [Skill(WzSkillData.BuffMastery, StatTables.FirePoisonMage, Page = 3, Slot = 2)]
 public sealed class BuffMastery : SkillDef { }

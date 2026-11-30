@@ -20,7 +20,7 @@ namespace MushTown.Exporter;
 // shows over a mob that has the skill's DoT. (Empirical Knowledge's mob node is three loops, named in its spec; Elemental Weakness and Paralyze have mob
 // nodes too but are not DoTs; Flame Haze's mob icon is not drawn this ticket, see FlameHaze.cs.) The node also has pos = 2 and repeat = 1: neither is used (pos 未核实).
 // After pulling a change to this export run `export` again (dotnet run --project MushTown.Exporter -- export): an old
-// json with no frames makes the client fail at start (Menu.cs), and a missing png makes it fail too.
+// json with no frames makes the client fail at start (GameAssets.cs), and a missing png makes it fail too.
 public static partial class Export
 {
     // The skills to export: the ones on the job pages in page order, then the hidden ones (Elemental Weakness is invisible in WZ) by id. Meteor Shower's passive needs the active's pngs: it comes after it.

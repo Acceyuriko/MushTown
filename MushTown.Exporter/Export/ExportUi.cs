@@ -8,7 +8,7 @@ public static partial class Export
 {
     // Saves lobby art: (node path, file name). Char-select, job and setup
     // buttons carry real 3-state art (_n/_h/_p).
-    // Must match Menu.cs UiFiles: every file there must be listed here.
+    // Must match GameAssets.cs UiFiles: every file there must be listed here.
     private static readonly (string node, string file)[] UiFiles = new[]
     {
         ("LoginBack.img/WorldSelect/default/0/0", "worldbg.png"),

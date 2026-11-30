@@ -6,7 +6,7 @@ namespace MushTown.Skills;
 // Export:
 //   Creeping Toxin (2111013, skill window page III) was added (assets/skill/wz/2111013.json, its icons and its art under assets/skill/wz/2111013/: effect, effect0,
 //   hit, the summon lists summoned, stand and die, the pool tiles tile<0..3>_<start|loop|end|end2>_<0|1>, and blast, the effect of its child skill 2111014, whose numbers
-//   are in the json's Children). An old export makes the client stop at start (no wz def for the page III id, or no summon art: Menu.cs refuses it): run `export`.
+//   are in the json's Children). An old export makes the client stop at start (no wz def for the page III id, or no summon art: GameAssets.cs refuses it): run `export`.
 //   Creeping Toxin (211.img, a summon: a totem and a pool) keeps effect, effect0 (a back layer) and hit like the other damage skills, and its summon nodes summoned, stand and die and its
 //   pool tiles tile/0..3/<start|loop|end|end2>/<0|1> (its ExportSpec; the client lays the pool out, see GroundZoneFx). It is the PoolTotem skill (SkillTraits; its totem and pools run in MushTown.Server/Skills/FirePoison/CreepingToxin.cs).
 //   Its blast, the child node 2111014 (WzSkillData.CreepingToxinBlast), is kept as a child skill (the numbers and the box) and its effect as Art["blast"] of Creeping Toxin.

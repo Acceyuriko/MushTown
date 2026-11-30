@@ -5,11 +5,11 @@ namespace MushTown.Skills;
 // PoisonMist (211.img 2111003).
 // Export:
 //   Energy Bolt (2001008), Poison Mist (2111003) and Elemental Adaptation (2111011) got a body action script (WzSkillData.ActionScripts: the
-//   json has Script, like Poison Breath's). An old json has none and Menu.cs refuses it: run `export`.
+//   json has Script, like Poison Breath's). An old json has none and GameAssets.cs refuses it: run `export`.
 //   Poison Mist was added (assets/skill/wz/2111003.json, its icons and its art under assets/skill/wz/2111003/: effect, hit, effect1 (the second
 //   cast layer) and tile0..tile8 (the looping puffs of the ground zone), all in Art with origins and delays). The skill window's page III lists it;
-//   an old export makes the client stop at start (no wz def for the page III id, or no effect1 / tile art: Menu.cs refuses it): run `export`.
-//   Poison Mist got its head icon (Art["mob"], 12 pictures under assets/skill/wz/2111003/mob/): the icon over a mob that has its DoT. An old json has no mob art and Menu.cs refuses it: run `export`.
+//   an old export makes the client stop at start (no wz def for the page III id, or no effect1 / tile art: GameAssets.cs refuses it): run `export`.
+//   Poison Mist got its head icon (Art["mob"], 12 pictures under assets/skill/wz/2111003/mob/): the icon over a mob that has its DoT. An old json has no mob art and GameAssets.cs refuses it: run `export`.
 //   Poison Mist (211.img) is a ground zone (SkillTraits.GroundZone): besides effect (the cast) and hit it keeps effect1 (a second cast layer, played with
 //   the first) and tile/0..8 (nine looping puffs of 8 pictures; the client lays them out, see GroundZoneFx) as Art["effect1"], Art["tile0"]..Art["tile8"] (png under 2111003/effect1/ and 2111003/tile<i>/).
 // Shot:

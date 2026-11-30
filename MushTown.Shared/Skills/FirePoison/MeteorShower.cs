@@ -9,7 +9,7 @@ namespace MushTown.Skills;
 //   An old export makes the client stop at start (no wz def for the page IV id, or no meteor art): run `export`.
 //   Meteor Shower (212.img, page IV) is a fire damage skill with no ball: effect (the cast, 14 pictures) and effect0 (a back layer behind the hero, 21 pictures) are the cast, hit/0 the
 //   spark on each mob, and tile/0..8 (nine meteors of 27-31 pictures of 60 ms each: the fall and the explosion) are kept as Art["tile0"]..Art["tile8"] (png under 2121007/tile<i>/); the client lays
-//   them out (see MeteorLayout). Its action meteorNew is read as a script (WzSkillData.ActionScripts). Re-run `export` after pulling this: an old export has no 2121007 json or art and Menu.cs refuses the page IV id.
+//   them out (see MeteorLayout). Its action meteorNew is read as a script (WzSkillData.ActionScripts). Re-run `export` after pulling this: an old export has no 2121007 json or art and GameAssets.cs refuses the page IV id.
 // Shot:
 //   Meteor Shower (2121007, a fire cast on the whole screen, 12 segments) judges at the action's attack frame (780 ms + one tick): nine meteors (WZ tile/0..8) fall at the cast and land on the mobs in the box
 //   round the hero (random places when there are fewer than nine), exploding from about 780 ms on, so --flyms 1000 shows the explosions with the segment numbers; the 15 nearest mobs of the map take the

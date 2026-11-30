@@ -6,7 +6,7 @@ namespace MushTown.Skills;
 // Export: a 1st job skill (200.img): its json and icons are exported by the generic path (assets/skill/wz/<id>.json and icons; the numbers come from the WZ `common` formulas).
 // Export:
 //   Energy Bolt (2001008), Poison Mist (2111003) and Elemental Adaptation (2111011) got a body action script (WzSkillData.ActionScripts: the
-//   json has Script, like Poison Breath's). An old json has none and Menu.cs refuses it: run `export`.
+//   json has Script, like Poison Breath's). An old json has none and GameAssets.cs refuses it: run `export`.
 // Shot:
 //   --flyms <ms> (with --skill, a WZ skill that throws a ball) lets the world run that long after the cast, in 16 ms
 //   steps like the game: 0 (the default) shows the cast the moment it is thrown; a value before the body action's

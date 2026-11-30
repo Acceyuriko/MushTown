@@ -320,7 +320,7 @@ public class SkillFoundationTests
     }
 
     // The WZ skill ids the game knows: the WzSkillData constants. What the check on them proves is only that an id is one of these constants. It does not prove that the exported
-    // assets/skill/wz/<id>.json exists (assets/ is not in git, the tests cannot read it); that is SkillValidator's job at the start of the client (Menu.cs), tested in SkillValidatorTests.
+    // assets/skill/wz/<id>.json exists (assets/ is not in git, the tests cannot read it); that is SkillValidator's job at the start of the client (GameAssets.cs), tested in SkillValidatorTests.
     private static readonly HashSet<int> WzIds = typeof(WzSkillData).GetFields(System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.Static)
         .Where(f => f.IsLiteral && f.FieldType == typeof(int)).Select(f => (int)f.GetRawConstantValue()!).ToHashSet();
 

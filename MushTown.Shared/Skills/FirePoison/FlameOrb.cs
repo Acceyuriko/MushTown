@@ -8,7 +8,7 @@ namespace MushTown.Skills;
 //   and their art under assets/skill/wz/<id>/: effect, hit for Flame Orb, effect and affected for Meditation; the json has
 //   AffectedFrames and Art["affected"]). An old export makes the client stop at start.
 //   Flame Orb (2101004) and Explosion (2111002) got a body action script (assets/skill/wz/2101004.json and 2111002.json have Script: the steps of Character
-//   00002000.img/flameOrb and explosion, like Poison Breath's). An old json has none and Menu.cs refuses it: run `export`.
+//   00002000.img/flameOrb and explosion, like Poison Breath's). An old json has none and GameAssets.cs refuses it: run `export`.
 //   The 2nd job actives (210.img): Flame Orb is a damage skill with no ball and no special: its effect (14 pictures, origins
 //   walking from 172 to 583 along x) is the orb and its blast, and hit/0 is the spark on each mob.
 //   Flame Orb and Explosion also keep their action as steps (Script, see WzSkillData.ActionScripts), like the other skills of that set.
