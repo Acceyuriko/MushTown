@@ -12,6 +12,11 @@ namespace MushTown.Skills;
 [Skill(WzSkillData.EmpiricalKnowledge, 0, Hidden = true)]
 public sealed class EmpiricalKnowledge : SkillDef
 {
+    // The chance, in percent, that one of our hits marks the mob (WZ prop at max level). The other numbers (stack cap, time, damage % and DEF-ignored % per stack) are read by the server from the same node.
+    public static readonly PassiveKey Prop = new(WzSkillData.EmpiricalKnowledge, "prop");
+
+    public override IEnumerable<(PassiveKey Key, int Value)> Passives(WzSkillData wz) => new[] { (Prop, (int)wz.Value("prop", wz.MaxLevel)) };
+
     public override ExportSpec Export { get; } = new ExportSpec()
         .LateList("mob/0", "mob0").LateList("mob/1", "mob1").LateList("mob/2", "mob2"); // the mark loops of 1, 2 and 3 stacks
 }

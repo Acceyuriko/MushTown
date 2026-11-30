@@ -1,5 +1,6 @@
 using MushTown.Server;
 using MushTown.Shared;
+using MushTown.Skills;
 
 namespace MushTown.Tests;
 
@@ -478,7 +479,7 @@ public partial class FirePoisonCombatTests
         assets.AddWzSkill(IgniteData());
         assets.AddWzSkill(BoltData(false, "f", lt: new[] { -15, -50 }, rb: new[] { 15, 50 }, attackDelayMs: 0));
         var (world, _) = ToxinRun(assets, Floor, 0, 6500, (960, 100));
-        world.SkillStrike(7, 960, 100, true, new Random(2), Mage with { IgniteProp = 100 }, Bolt, 78);
+        world.SkillStrike(7, 960, 100, true, new Random(2), Mage.WithPassive(MushTown.Skills.Ignite.Prop, 100), Bolt, 78);
         Assert.AreEqual(Ignite, world.TakeZones().Single().Skill, "the wall starts");
         ZoneRun(world, 5000);
         Assert.AreEqual(0, world.TakePoolBlasts().Count);

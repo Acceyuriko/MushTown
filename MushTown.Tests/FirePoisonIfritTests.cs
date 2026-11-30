@@ -1,5 +1,6 @@
 using MushTown.Server;
 using MushTown.Shared;
+using MushTown.Skills;
 
 namespace MushTown.Tests;
 
@@ -276,7 +277,7 @@ public partial class FirePoisonCombatTests
     [TestMethod]
     public void Ifrit_Hit_IgniteSwitch_DefaultOff_OnStartsTheWall_NeverRollsMeteor()
     {
-        var fire = Mage with { IgniteProp = 100, MeteorProp = 100 };
+        var fire = Mage.WithPassive(MushTown.Skills.Ignite.Prop, 100).WithPassive(MeteorPassive.Prop, 100);
         using var assets = new TempAssets();
         var world = IfritWorld(assets, (50, 100));
         CastIfrit(world, fire);

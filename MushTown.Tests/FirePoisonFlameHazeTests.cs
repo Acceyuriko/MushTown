@@ -1,5 +1,6 @@
 using MushTown.Server;
 using MushTown.Shared;
+using MushTown.Skills;
 
 namespace MushTown.Tests;
 
@@ -136,7 +137,7 @@ public partial class FirePoisonCombatTests
         assets.AddWzSkill(MistData()); // its mist forms where the ball lands
         assets.AddWzSkill(IgniteData());
         var world = World(assets, 0, (200, 100));
-        world.SkillStrike(7, 0, 100, true, new Random(1), Mage with { IgniteProp = 100 }, Haze, 202);
+        world.SkillStrike(7, 0, 100, true, new Random(1), Mage.WithPassive(MushTown.Skills.Ignite.Prop, 100), Haze, 202);
         Ticks(world, 375); // the ball reaches the mob: the fire hit lands and starts the wall
         var zone = world.TakeZones().Single(z => z.Skill == Ignite); // the Poison Mist of the same hit is the other zone
         Assert.AreEqual(Ignite, zone.Skill);
@@ -264,7 +265,7 @@ public partial class FirePoisonCombatTests
     }
 
     // The poison of Flame Haze's mist is Poison Mist's: its dot percent (240, not Haze's 200) and its interval (2 s here, not Haze's 1 s). Steady makes each tick almost fixed
-    // (Poison(...), within 2 of rounding). With the Mist Eruption passive learned (PoisonMistDotPct) the mist's tick takes that percent, like a Poison Mist cast does.
+    // (Poison(...), within 2 of rounding). With the Mist Eruption passive learned (the passive MistEruption.PoisonMistDot) the mist's tick takes that percent, like a Poison Mist cast does.
     [TestMethod]
     [DataRow(0, 240)]
     [DataRow(300, 300)]
@@ -276,7 +277,7 @@ public partial class FirePoisonCombatTests
         mist.Common["dotInterval"] = SkillFormula.Levels("2", 20); // Haze's is 1 s
         assets.AddWzSkill(mist);
         var world = World(assets, 0, (200, 100));
-        world.SkillStrike(7, 0, 100, true, new Random(1), Steady with { PoisonMistDotPct = passivePct }, Haze, 202);
+        world.SkillStrike(7, 0, 100, true, new Random(1), Steady.WithPassive(MistEruption.PoisonMistDot, passivePct), Haze, 202);
         var ticks = new List<(int ms, long damage)>();
         for (int ms = 100; ms <= 7000; ms += 100)
             foreach (var s in world.Tick(100, new()).Strikes)

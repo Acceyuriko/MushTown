@@ -3,6 +3,7 @@ using System.Runtime.CompilerServices;
 using System.Text;
 using MushTown.Server;
 using MushTown.Shared;
+using MushTown.Skills;
 
 namespace MushTown.Tests;
 
@@ -15,25 +16,25 @@ public partial class FirePoisonCombatTests
     private static string GoldenPath([CallerFilePath] string here = "") => Path.Combine(Path.GetDirectoryName(here)!, "Golden", "fire-poison-tick.txt");
 
     // A caster that has every status passive learned (the chances are not 100 on purpose: they roll the seeded Random).
-    private static readonly Build GoldenBuildA = Mage with
+    private static readonly Build GoldenBuildA = (Mage with
     {
         CritPct = 30,
-        WeaknessProp = 60,
         SkillMasteryPct = 20,
-        MpEaterProp = 50,
-        MpEaterPct = 5,
-        MpEaterBossPct = 2,
-        DrainPct = 5,
-        DrainMax = 3,
-        MarkProp = 60,
         IgnoreElemPct = 10,
         MagicDmgPct = 10,
         DotTimePct = 20,
         DotFinalPct = 10,
-        IgniteProp = 50,
-        PoisonMistDotPct = 300,
-        MeteorProp = 60
-    };
+    })
+        .WithPassive(ElementalWeakness.Prop, 60)
+        .WithPassive(MpEater.Prop, 50)
+        .WithPassive(MpEater.Pct, 5)
+        .WithPassive(MpEater.BossPct, 2)
+        .WithPassive(ElementalDrain.Pct, 5)
+        .WithPassive(ElementalDrain.Max, 3)
+        .WithPassive(EmpiricalKnowledge.Prop, 60)
+        .WithPassive(MushTown.Skills.Ignite.Prop, 50)
+        .WithPassive(MistEruption.PoisonMistDot, 300)
+        .WithPassive(MeteorPassive.Prop, 60);
 
     // A second caster with a thin build: no passives at all (so the same casts run on the plain paths).
     private static readonly Build GoldenBuildB = new(500, 50, 100, 0, 0, Level: 150, WeaponType: (int)WeaponType.ShortStaff);

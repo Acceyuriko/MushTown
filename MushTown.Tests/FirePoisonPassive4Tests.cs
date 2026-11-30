@@ -1,5 +1,6 @@
 using MushTown.Server;
 using MushTown.Shared;
+using MushTown.Skills;
 
 namespace MushTown.Tests;
 
@@ -22,7 +23,7 @@ public partial class FirePoisonCombatTests
         Assert.AreEqual(100, aim.prop);           // 25 + 5 x d(30/2)
         Assert.AreEqual(8, aim.perStack);         // 2 + d(30/5)
         Assert.AreEqual(5, aim.maxStacks);
-        Assert.AreEqual(5, WzSkillStats.FerventDrainPct(skills));
+        Assert.AreEqual(5, SkillPassives.For(StatTables.FirePoisonMage, skills).Get(FerventDrain.Pct));
     }
 
     // The stat records: Buff Mastery's three keys, Infinity's final damage multiplier (WZ mdR 91), Arcane Aim's ignore-defense
@@ -127,11 +128,11 @@ public partial class FirePoisonCombatTests
             r2 = rng.NextDouble();
             return hit.Damage;
         }
-        var onlyFervent = Mage with { DmgPct = 100, DrainMax = 5, FerventPct = 5 };
+        var onlyFervent = (Mage with { DmgPct = 100 }).WithPassive(ElementalDrain.Max, 5).WithPassive(FerventDrain.Pct, 5);
         long poisoned = Hit(onlyFervent, true, out double r1, out double r2);
         Assert.AreEqual(Damage.SkillCalc(r1, r2, 0.1, onlyFervent, 100, 200, extraFinalPct: 5), poisoned); // one layer: +5%
         Assert.AreEqual(Damage.SkillCalc(r1, r2, 0.1, onlyFervent, 100, 200), Hit(onlyFervent, false, out _, out _)); // no DoT: no bonus
-        var both = Mage with { DmgPct = 100, DrainPct = 3, DrainMax = 5, FerventPct = 5 };
+        var both = (Mage with { DmgPct = 100 }).WithPassive(ElementalDrain.Pct, 3).WithPassive(ElementalDrain.Max, 5).WithPassive(FerventDrain.Pct, 5);
         Assert.AreEqual(Damage.SkillCalc(r1, r2, 0.1, both, 100, 200, extraFinalPct: 5), Hit(both, true, out _, out _)); // Fervent replaces Drain: 5, not 8
     }
 }

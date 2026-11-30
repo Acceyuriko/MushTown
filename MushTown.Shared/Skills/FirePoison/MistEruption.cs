@@ -20,5 +20,10 @@ namespace MushTown.Skills;
 [Skill(WzSkillData.MistEruption, StatTables.FirePoisonMage, Page = 3, Slot = 4)]
 public sealed class MistEruption : SkillDef
 {
+    // The passive of this skill: Poison Mist's DoT percent when it is learned (WZ x at max level, 300; 0 = not learned: Poison Mist uses its own dot). MistEruptionServer.DotPct reads it.
+    public static readonly PassiveKey PoisonMistDot = new(WzSkillData.MistEruption, "poisonMistDot");
+
+    public override IEnumerable<(PassiveKey Key, int Value)> Passives(WzSkillData wz) => new[] { (PoisonMistDot, (int)wz.Value("x", wz.MaxLevel)) };
+
     public override ExportSpec Export { get; } = new ExportSpec().List("effect2", "blast");
 }

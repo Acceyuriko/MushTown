@@ -1,5 +1,6 @@
 using MushTown.Server;
 using MushTown.Shared;
+using MushTown.Skills;
 
 namespace MushTown.Tests;
 
@@ -62,8 +63,9 @@ public partial class FirePoisonCombatTests
     public void MpEaterAndElementalDrain_NumbersFromTheFormulas()
     {
         var skills = WzSkillTests.FirePoisonPassives();
-        Assert.AreEqual((30, 5, 3), WzSkillStats.MpEater(skills));
-        Assert.AreEqual((3, 5), WzSkillStats.ElementalDrain(skills));
+        var passives = SkillPassives.For(StatTables.FirePoisonMage, skills);
+        Assert.AreEqual((30, 5, 3), (passives.Get(MpEater.Prop), passives.Get(MpEater.Pct), passives.Get(MpEater.BossPct)));
+        Assert.AreEqual((3, 5), (passives.Get(ElementalDrain.Pct), passives.Get(ElementalDrain.Max)));
     }
 
     // The mob roll of MP Eater is the 9th double of the cast of Energy Bolt (4 segments x 2 rolls come first). A double under
@@ -90,7 +92,7 @@ public partial class FirePoisonCombatTests
     {
         int procSeed = Enumerable.Range(0, 1000).First(s => MpRoll(s) * 100 < 30);
         int missSeed = Enumerable.Range(0, 1000).First(s => MpRoll(s) * 100 >= 30);
-        var build = Mage with { MpEaterProp = 30, MpEaterPct = 5, MpEaterBossPct = 3 };
+        var build = Mage.WithPassive(MpEater.Prop, 30).WithPassive(MpEater.Pct, 5).WithPassive(MpEater.BossPct, 3);
         using var assets = new TempAssets();
         assets.AddWzSkill(BoltData());
         var world = WorldWithMp(assets, 1000);
@@ -109,7 +111,7 @@ public partial class FirePoisonCombatTests
         using var assets = new TempAssets();
         assets.AddWzSkill(BoltData());
         var world = WorldWithMp(assets, 1000, boss: true);
-        var hits = Cast(world, 7, 0, 100, true, new Random(procSeed), Mage with { MpEaterProp = 30, MpEaterPct = 5, MpEaterBossPct = 3 }, Bolt, 78);
+        var hits = Cast(world, 7, 0, 100, true, new Random(procSeed), Mage.WithPassive(MpEater.Prop, 30).WithPassive(MpEater.Pct, 5).WithPassive(MpEater.BossPct, 3), Bolt, 78);
         Assert.AreEqual(30, hits[0].MpGain);
     }
 
@@ -120,7 +122,7 @@ public partial class FirePoisonCombatTests
         using var assets = new TempAssets();
         assets.AddWzSkill(BoltData());
         var world = WorldWithMp(assets, 0);
-        var hits = Cast(world, 7, 0, 100, true, new Random(5), Mage with { MpEaterProp = 100, MpEaterPct = 5, MpEaterBossPct = 3 }, Bolt, 78);
+        var hits = Cast(world, 7, 0, 100, true, new Random(5), Mage.WithPassive(MpEater.Prop, 100).WithPassive(MpEater.Pct, 5).WithPassive(MpEater.BossPct, 3), Bolt, 78);
         Assert.IsTrue(hits.All(h => h.MpGain == 0));
     }
 
@@ -131,7 +133,7 @@ public partial class FirePoisonCombatTests
         using var assets = new TempAssets();
         assets.AddWzSkill(BoltData());
         var world = WorldWithMp(assets, 1);
-        var build = Mage with { MpEaterProp = 100, MpEaterPct = 5, MpEaterBossPct = 3 };
+        var build = Mage.WithPassive(MpEater.Prop, 100).WithPassive(MpEater.Pct, 5).WithPassive(MpEater.BossPct, 3);
         Assert.AreEqual(1, Cast(world, 7, 0, 100, true, new Random(5), build, Bolt, 78)[0].MpGain);
         Assert.AreEqual(0, Cast(world, 7, 0, 100, true, new Random(5), build, Bolt, 78)[0].MpGain);
     }
@@ -156,7 +158,7 @@ public partial class FirePoisonCombatTests
     [TestMethod]
     public void ElementalDrain_ZeroToFiveLayers_SixthDotAddsNothing()
     {
-        var build = Mage with { DrainPct = 3, DrainMax = 5 };
+        var build = Mage.WithPassive(ElementalDrain.Pct, 3).WithPassive(ElementalDrain.Max, 5);
         using var assets = new TempAssets();
         assets.AddWzSkill(BoltData());
         for (int dots = 1; dots <= 6; dots++) assets.AddWzSkill(DotSkillData(2100000 + dots));
@@ -193,7 +195,7 @@ public partial class FirePoisonCombatTests
     [TestMethod]
     public void ElementalDrain_CountsNearbyMobs_NotFarOnes()
     {
-        var build = Mage with { DrainPct = 3, DrainMax = 5 };
+        var build = Mage.WithPassive(ElementalDrain.Pct, 3).WithPassive(ElementalDrain.Max, 5);
         using var assets = new TempAssets();
         assets.AddWzSkill(BoltData());
         assets.AddWzSkill(DotSkillData(2100001));
@@ -213,7 +215,7 @@ public partial class FirePoisonCombatTests
     [TestMethod]
     public void ElementalDrain_BasicSwing_GetsTheBonus()
     {
-        var build = Mage with { DrainPct = 3, DrainMax = 5 };
+        var build = Mage.WithPassive(ElementalDrain.Pct, 3).WithPassive(ElementalDrain.Max, 5);
         using var assets = new TempAssets();
         assets.AddWzSkill(DotSkillData(2100001));
         assets.AddMap(7, """[{"MobId":100000,"X":60,"Cy":100}]""", Floor);
@@ -245,7 +247,7 @@ public partial class FirePoisonCombatTests
         b.SendState(9, 600, 100, Net.ActStand, 0, true);
         WaitSpawn(a);
         WaitSpawn(b);
-        a.SendBuild(Mage with { SkillMasteryPct = 50, MpEaterProp = 100, MpEaterPct = 5, MpEaterBossPct = 3, DrainPct = 3, DrainMax = 5 }); // the 117-byte Build; every cast procs
+        a.SendBuild((Mage with { SkillMasteryPct = 50 }).WithPassive(MpEater.Prop, 100).WithPassive(MpEater.Pct, 5).WithPassive(MpEater.BossPct, 3).WithPassive(ElementalDrain.Pct, 3).WithPassive(ElementalDrain.Max, 5)); // every cast procs
         a.SendSkillCast(Bolt, 78);
         var hits = Enumerable.Range(0, 4).Select(_ => WaitHit(a)).ToList();
         CollectionAssert.AreEqual(new[] { 50, 0, 0, 0 }, hits.Select(h => h.MpGain).ToArray());
@@ -267,7 +269,7 @@ public partial class FirePoisonCombatTests
         a.Connect("127.0.0.1", Net.Port + 76);
         a.SendState(9, 0, 100, Net.ActStand, 0, true);
         WaitSpawn(a);
-        a.SendBuild(Mage with { DrainPct = 3, DrainMax = 5 });
+        a.SendBuild(Mage.WithPassive(ElementalDrain.Pct, 3).WithPassive(ElementalDrain.Max, 5));
         a.SendSkillCast(Breath, 100); // Poison Breath puts a DoT on the near mob
         WaitDrain(a, 1);
     }

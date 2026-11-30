@@ -45,6 +45,10 @@ public abstract class SkillDef
     // What the export keeps of this skill's WZ node (see ExportSpec). The default is a plain damage skill; a skill that differs overrides it. The exporter and SkillValidator read it.
     public virtual ExportSpec Export => ExportSpec.Default;
 
+    // The numbers this passive puts in the Build, read from its WZ node at max level (SkillPassives.For gathers them from every skill the character has; the Build carries them to the server).
+    // A skill that is no passive, or has no number for the hit judge, says none. A skill declares its keys as static readonly PassiveKey fields of its main class.
+    public virtual IEnumerable<(PassiveKey Key, int Value)> Passives(WzSkillData wz) => Array.Empty<(PassiveKey, int)>();
+
     // The checks of this skill's exported json that the spec cannot say (SkillValidator.Check runs it after the checks of the spec). Throws InvalidDataException.
     public virtual void Validate(WzSkillData wz) { }
 }

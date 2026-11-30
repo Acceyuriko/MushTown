@@ -20,13 +20,13 @@ internal sealed class IgniteServer : SkillBehavior, IHitListener
 
     public override IEnumerable<int> Needs(Build build, int castSkill)
     {
-        if (build.IgniteProp > 0) yield return WzSkillData.Ignite;
+        if (build.Passive(Ignite.Prop) > 0) yield return WzSkillData.Ignite;
     }
 
     public void OnHit(HitContext h)
     {
-        if (h.Element != AttackElement.Fire || h.Build.IgniteProp <= 0 || h.Targets.Count == 0 || (h.NoHitTriggers && !h.World.IfritTriggersIgnite)) return;
-        if (h.Rng.NextDouble() * 100 < h.Build.IgniteProp) StartWall(h.World, h.Targets[0], h.Rng, h.Build, h.Attacker, h.CasterX, h.CasterY);
+        if (h.Element != AttackElement.Fire || h.Build.Passive(Ignite.Prop) <= 0 || h.Targets.Count == 0 || (h.NoHitTriggers && !h.World.IfritTriggersIgnite)) return;
+        if (h.Rng.NextDouble() * 100 < h.Build.Passive(Ignite.Prop)) StartWall(h.World, h.Targets[0], h.Rng, h.Build, h.Attacker, h.CasterX, h.CasterY);
     }
 
     private static void StartWall(MobWorld w, Mob target, Random rng, Build build, int attacker, float casterX, float casterY)

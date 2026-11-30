@@ -1,5 +1,6 @@
 using MushTown.Server;
 using MushTown.Shared;
+using MushTown.Skills;
 
 namespace MushTown.Tests;
 
@@ -598,7 +599,7 @@ public partial class FirePoisonCombatTests
     {
         int hitSeed = Enumerable.Range(0, 1000).First(s => WeaknessRoll(s) * 100 < 15);
         int missSeed = Enumerable.Range(0, 1000).First(s => WeaknessRoll(s) * 100 >= 15);
-        var build = Mage with { WeaknessProp = 15 };
+        var build = Mage.WithPassive(ElementalWeakness.Prop, 15);
         var players = new List<(int id, int map, float x, float y)> { (1, 7, 900, 100) };
 
         using var assets = new TempAssets();
@@ -648,7 +649,7 @@ public partial class FirePoisonCombatTests
         assets.AddWzSkill(BoltData());
         assets.AddWzSkill(WeaknessData());
         var world = World(assets, (10, 100));
-        var sure = Mage with { WeaknessProp = 100 };
+        var sure = Mage.WithPassive(ElementalWeakness.Prop, 100);
         var first = world.Strike(7, 0, 100, true, new Random(4), sure);
         Assert.AreEqual(1, first.Count);
         // the bolt now feels the mark: +20 damage % on the rolls of seed 3
@@ -671,7 +672,7 @@ public partial class FirePoisonCombatTests
         var skills = new Dictionary<int, WzSkillData> { [guard.SkillId] = guard, [WzSkillData.ElementalWeakness] = WeaknessData() };
         Assert.AreEqual(22, guard.Value("x", 1));
         Assert.AreEqual(85, WzSkillStats.MagicGuardPct(skills));
-        Assert.AreEqual(15, WzSkillStats.WeaknessProp(skills));
+        Assert.AreEqual(15, SkillPassives.For(StatTables.FirePoisonMage, skills).Get(ElementalWeakness.Prop));
     }
 
     // ---- Magic Guard ----
@@ -761,7 +762,7 @@ public partial class FirePoisonCombatTests
         WaitSpawn(a);
         WaitSpawn(b);
         WaitSpawn(b);
-        a.SendBuild(Mage with { WeaknessProp = 100 }); // the 117-byte Build; every cast marks
+        a.SendBuild(Mage.WithPassive(ElementalWeakness.Prop, 100)); // every cast marks
         var thrown = System.Diagnostics.Stopwatch.StartNew();
         a.SendSkillCast(Bolt, 78);
         var ballA = WaitBall(a); // the caster gets its own ball from the server

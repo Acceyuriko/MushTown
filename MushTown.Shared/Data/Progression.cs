@@ -328,21 +328,12 @@ public static class Progression
 // The attacker's combat stats. Str/Dex hold the final main and sub stat of the job (a Fire/Poison Mage: INT and
 // LUK; the names stay).
 // WeaponAtk is the final total attack.
-// WeaknessProp is Elemental Weakness: the chance, in percent, that one of our hits marks the mob (0 = not learned).
 // SkillMasteryPct is the mastery that skills add to the weapon's own (Spell Mastery), percent points.
-// MpEaterProp is MP Eater: the chance, in percent, that a mob we hit gives MP back (0 = not learned); MpEaterPct and
-// MpEaterBossPct are the share of the mob's max MP absorbed from a normal mob and from a boss.
-// DrainPct is Elemental Drain: the final damage percent for each damage-over-time skill on the mobs near the caster
-// (0 = not learned); DrainMax is the most layers that count.
-// MarkProp is Empirical Knowledge: the chance, in percent, that one of our hits marks the mob (0 = not learned).
 // IgnoreElemPct is the share of an enemy's elemental resistance our hits ignore (Elemental Decrease, Insight): it shrinks the damage cut
 // of a resist or immune mob. MagicDmgPct is Element Amplification: damage % added to a magic skill hit (not a basic swing).
 // DotTimePct is Burning Magic: longer DoT time; DotFinalPct is its final damage % on a hit against a mob that has a DoT.
-// IgniteProp is Ignite: the chance, in percent, that a fire skill we cast starts a wall of fire (0 = not learned).
-// FerventPct is Fervent Drain: the final damage percent each DoT on the mob gives; once learned it REPLACES Elemental Drain's
-// (DrainPct) per layer, as the WZ text says it enhances Elemental Drain's effect (the two are not added).
-// PoisonMistDotPct is the Mist Eruption passive: Poison Mist's DoT percent when it is learned (WZ x, 300 at max level; 0 = not learned, use Poison Mist's own dot).
-// MeteorProp is Meteor Shower's passive: the chance, in percent, that a mob another skill hit takes a meteor (WZ prop of 2120013; 0 = not learned).
+// Passives are the numbers of the passive skills that the hit judge reads (Elemental Weakness, MP Eater, Elemental Drain, Fervent Drain, Empirical Knowledge, Ignite, Mist Eruption, Meteor Shower's passive):
+// each skill gives its own in its main class (SkillDef.Passives), a number that is not there is 0 (= not learned). A new passive adds no field here.
 public readonly record struct Build(
     long Str,
     long Dex,
@@ -356,19 +347,14 @@ public readonly record struct Build(
     int IedPct = 0,
     int Level = 1,
     int WeaponType = 0,
-    int WeaknessProp = 0,
     int SkillMasteryPct = 0,
-    int MpEaterProp = 0,
-    int MpEaterPct = 0,
-    int MpEaterBossPct = 0,
-    int DrainPct = 0,
-    int DrainMax = 0,
-    int MarkProp = 0,
     int IgnoreElemPct = 0,
     int MagicDmgPct = 0,
     int DotTimePct = 0,
     int DotFinalPct = 0,
-    int IgniteProp = 0,
-    int FerventPct = 0,
-    int PoisonMistDotPct = 0,
-    int MeteorProp = 0);
+    PassiveValues Passives = default)
+{
+    public int Passive(PassiveKey key) => Passives.Get(key);
+
+    public Build WithPassive(PassiveKey key, int value) => this with { Passives = Passives.With(key, value) };
+}

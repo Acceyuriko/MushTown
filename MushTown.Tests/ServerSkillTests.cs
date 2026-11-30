@@ -110,8 +110,8 @@ public class ServerSkillTests
         var none = new Build();
         CollectionAssert.AreEquivalent(Array.Empty<int>(), ServerSkills.Default.Needs(none, WzSkillData.PoisonBreath).ToArray());
         CollectionAssert.AreEquivalent(new[] { WzSkillData.PoisonMist }, ServerSkills.Default.Needs(none, WzSkillData.FlameHaze).ToArray());
-        CollectionAssert.AreEquivalent(new[] { WzSkillData.Ignite, WzSkillData.MeteorPassive }, ServerSkills.Default.Needs(none with { IgniteProp = 50, MeteorProp = 60 }, WzSkillData.PoisonBreath).ToArray());
-        CollectionAssert.AreEquivalent(new[] { WzSkillData.Ignite, WzSkillData.PoisonMist }, ServerSkills.Default.Needs(none with { IgniteProp = 50 }, WzSkillData.FlameHaze).ToArray());
+        CollectionAssert.AreEquivalent(new[] { WzSkillData.Ignite, WzSkillData.MeteorPassive }, ServerSkills.Default.Needs(none.WithPassive(MushTown.Skills.Ignite.Prop, 50).WithPassive(MeteorPassive.Prop, 60), WzSkillData.PoisonBreath).ToArray());
+        CollectionAssert.AreEquivalent(new[] { WzSkillData.Ignite, WzSkillData.PoisonMist }, ServerSkills.Default.Needs(none.WithPassive(MushTown.Skills.Ignite.Prop, 50), WzSkillData.FlameHaze).ToArray());
     }
 
     // R7 Modifies: Mist Eruption is the one skill that changes Poison Mist's cast, and MakeDot takes its percent when the caster learned it (WZ 300 against Poison Mist's own 240); another skill's DoT is not changed.
@@ -120,7 +120,7 @@ public class ServerSkillTests
     {
         CollectionAssert.AreEqual(new[] { typeof(MistEruptionServer) }, ServerSkills.Default.Modifiers(WzSkillData.PoisonMist).Select(m => m.GetType()).ToArray());
         Assert.AreEqual(0, ServerSkills.Default.Modifiers(WzSkillData.PoisonBreath).Count());
-        var learned = new Build { PoisonMistDotPct = 300 };
+        var learned = new Build().WithPassive(MistEruption.PoisonMistDot, 300);
         Assert.AreEqual(240, MobWorld.MakeDot(DotSkill(WzSkillData.PoisonMist), AttackElement.Poison, new Build(), new Random(1), 7, 0, 0, 0)!.Pct);
         Assert.AreEqual(300, MobWorld.MakeDot(DotSkill(WzSkillData.PoisonMist), AttackElement.Poison, learned, new Random(1), 7, 0, 0, 0)!.Pct);
         Assert.AreEqual(240, MobWorld.MakeDot(DotSkill(WzSkillData.PoisonBreath), AttackElement.Poison, learned, new Random(1), 7, 0, 0, 0)!.Pct);

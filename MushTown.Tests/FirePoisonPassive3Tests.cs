@@ -1,5 +1,6 @@
 using MushTown.Server;
 using MushTown.Shared;
+using MushTown.Skills;
 
 namespace MushTown.Tests;
 
@@ -173,7 +174,7 @@ public partial class FirePoisonCombatTests
     [TestMethod]
     public void BurningMagic_AndElementalDrain_Multiply()
     {
-        var build = Mage with { DotFinalPct = 15, DrainPct = 3, DrainMax = 5 };
+        var build = (Mage with { DotFinalPct = 15 }).WithPassive(ElementalDrain.Pct, 3).WithPassive(ElementalDrain.Max, 5);
         using var assets = new TempAssets();
         assets.AddWzSkill(BoltData());
         assets.AddWzSkill(DotSkillData(2100001));

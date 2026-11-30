@@ -1,5 +1,6 @@
 using MushTown.Server;
 using MushTown.Shared;
+using MushTown.Skills;
 
 namespace MushTown.Tests;
 
@@ -149,7 +150,7 @@ public sealed class NetTests
         using var b = new NetClient(_ => { });
         a.Connect("127.0.0.1", Net.Port + 80);
         b.Connect("127.0.0.1", Net.Port + 80);
-        var build = new Build(1000, 100, 200, 0, 0, Level: 200, WeaponType: (int)WeaponType.ShortStaff, MarkProp: 100);
+        var build = new Build(1000, 100, 200, 0, 0, Level: 200, WeaponType: (int)WeaponType.ShortStaff).WithPassive(EmpiricalKnowledge.Prop, 100);
         a.SendBuild(build);
         b.SendBuild(build);
         a.SendState(9, -50, 100, Net.ActStand, 0, true);
@@ -177,8 +178,9 @@ public sealed class NetTests
         Assert.IsFalse(b.TryTakeMark(out _), "B must not see A's mark");
     }
 
-    // The Build message on the wire: a client sends a Build with a different number in every field, and the server must hold the same Build
-    // (the 125 byte payload: three 8 byte stats and 25 ints; the server drops any other length, so a layout mismatch fails here).
+    // The Build message on the wire: a client sends a Build with a different number in every field and in every passive number, and the server must hold the same Build
+    // (the stats, then the passive numbers as a count and (skill, name, value) each; the server drops a body that does not read to its end, so a layout mismatch fails here).
+    // The host and the joiner must be the same version: the layout is the code of Net.WriteBuild and Net.ReadBuild.
     [TestMethod]
     public void Loopback_Build_EveryFieldArrivesAtTheServer()
     {
@@ -189,9 +191,10 @@ public sealed class NetTests
         a.Connect("127.0.0.1", Net.Port + 122);
         var build = new Build(
             Str: 1_000_000_001L, Dex: 2_000_000_002L, WeaponAtk: 3_000_000_003L, DmgPct: 4, CritPct: 5, BossPct: 6, NormalPct: 7, FinalDamagePct: 8,
-            CritDamage: 9, IedPct: 10, Level: 11, WeaponType: 12, WeaknessProp: 13, SkillMasteryPct: 14, MpEaterProp: 15, MpEaterPct: 16,
-            MpEaterBossPct: 17, DrainPct: 18, DrainMax: 19, MarkProp: 20, IgnoreElemPct: 21, MagicDmgPct: 22, DotTimePct: 23, DotFinalPct: 24,
-            IgniteProp: 25, FerventPct: 26, PoisonMistDotPct: 27, MeteorProp: 28);
+            CritDamage: 9, IedPct: 10, Level: 11, WeaponType: 12, SkillMasteryPct: 14, IgnoreElemPct: 21, MagicDmgPct: 22, DotTimePct: 23, DotFinalPct: 24)
+            .WithPassive(ElementalWeakness.Prop, 13).WithPassive(MpEater.Prop, 15).WithPassive(MpEater.Pct, 16).WithPassive(MpEater.BossPct, 17).WithPassive(ElementalDrain.Pct, 18)
+            .WithPassive(ElementalDrain.Max, 19).WithPassive(EmpiricalKnowledge.Prop, 20).WithPassive(MushTown.Skills.Ignite.Prop, 25).WithPassive(FerventDrain.Pct, 26)
+            .WithPassive(MistEruption.PoisonMistDot, 27).WithPassive(MeteorPassive.Prop, 28);
         a.SendBuild(build);
         const System.Reflection.BindingFlags priv = System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic;
         var players = ((MobWorld)typeof(GameServer).GetField("_mobs", priv)!.GetValue(server)!).Players; // the builds live in the world's players (R3)
@@ -204,6 +207,14 @@ public sealed class NetTests
             Thread.Sleep(10);
         }
         Assert.AreEqual(build, got);
+        // every passive number arrives with the value it was sent with
+        CollectionAssert.AreEqual(
+            new[] { 13, 15, 16, 17, 18, 19, 20, 25, 26, 27, 28 },
+            new[]
+            {
+                got.Passive(ElementalWeakness.Prop), got.Passive(MpEater.Prop), got.Passive(MpEater.Pct), got.Passive(MpEater.BossPct), got.Passive(ElementalDrain.Pct), got.Passive(ElementalDrain.Max),
+                got.Passive(EmpiricalKnowledge.Prop), got.Passive(MushTown.Skills.Ignite.Prop), got.Passive(FerventDrain.Pct), got.Passive(MistEruption.PoisonMistDot), got.Passive(MeteorPassive.Prop),
+            });
     }
 
     // Teleport on the wire: the caster sends its new place (State) and then the cast. The position the peer receives

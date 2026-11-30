@@ -142,37 +142,7 @@ public sealed class NetClient : IDisposable
     public void SendBuild(Build build)
     {
         if (!Connected) return;
-        SendFrame(Net.Encode(Net.Build, w =>
-        {
-            w.Write(build.Str);
-            w.Write(build.Dex);
-            w.Write(build.WeaponAtk);
-            w.Write(build.DmgPct);
-            w.Write(build.CritPct);
-            w.Write(build.BossPct);
-            w.Write(build.NormalPct);
-            w.Write(build.FinalDamagePct);
-            w.Write(build.CritDamage);
-            w.Write(build.IedPct);
-            w.Write(build.Level);
-            w.Write(build.WeaponType);
-            w.Write(build.WeaknessProp);
-            w.Write(build.SkillMasteryPct);
-            w.Write(build.MpEaterProp);
-            w.Write(build.MpEaterPct);
-            w.Write(build.MpEaterBossPct);
-            w.Write(build.DrainPct);
-            w.Write(build.DrainMax);
-            w.Write(build.MarkProp);
-            w.Write(build.IgnoreElemPct);
-            w.Write(build.MagicDmgPct);
-            w.Write(build.DotTimePct);
-            w.Write(build.DotFinalPct);
-            w.Write(build.IgniteProp);
-            w.Write(build.FerventPct);
-            w.Write(build.PoisonMistDotPct);
-            w.Write(build.MeteorProp);
-        }));
+        SendFrame(Net.Encode(Net.Build, w => Net.WriteBuild(w, build)));
     }
 
     // One skill cast: skill id plus the cast-time damage pct (skill level

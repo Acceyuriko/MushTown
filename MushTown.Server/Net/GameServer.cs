@@ -4,6 +4,7 @@ using System.Net.Sockets;
 using System.Runtime.ExceptionServices;
 using System.Text.Json;
 using MushTown.Shared;
+using MushTown.Skills;
 
 namespace MushTown.Server;
 
@@ -360,38 +361,9 @@ public sealed partial class GameServer : IDisposable
             OnSkill(id, BitConverter.ToInt32(payload, 1), BitConverter.ToInt32(payload, 5));
             return;
         }
-        if (payload[0] == Net.Build && payload.Length == 125)
+        if (payload[0] == Net.Build)
         {
-            lock (_mobLock)
-                _mobs.Players.SetBuild(id, new Build(
-                    BitConverter.ToInt64(payload, 1),
-                    BitConverter.ToInt64(payload, 9),
-                    BitConverter.ToInt64(payload, 17),
-                    BitConverter.ToInt32(payload, 25),
-                    BitConverter.ToInt32(payload, 29),
-                    BitConverter.ToInt32(payload, 33),
-                    BitConverter.ToInt32(payload, 37),
-                    BitConverter.ToInt32(payload, 41),
-                    BitConverter.ToInt32(payload, 45),
-                    BitConverter.ToInt32(payload, 49),
-                    BitConverter.ToInt32(payload, 53),
-                    BitConverter.ToInt32(payload, 57),
-                    BitConverter.ToInt32(payload, 61),
-                    BitConverter.ToInt32(payload, 65),
-                    BitConverter.ToInt32(payload, 69),
-                    BitConverter.ToInt32(payload, 73),
-                    BitConverter.ToInt32(payload, 77),
-                    BitConverter.ToInt32(payload, 81),
-                    BitConverter.ToInt32(payload, 85),
-                    BitConverter.ToInt32(payload, 89),
-                    BitConverter.ToInt32(payload, 93),
-                    BitConverter.ToInt32(payload, 97),
-                    BitConverter.ToInt32(payload, 101),
-                    BitConverter.ToInt32(payload, 105),
-                    BitConverter.ToInt32(payload, 109),
-                    BitConverter.ToInt32(payload, 113),
-                    BitConverter.ToInt32(payload, 117),
-                    BitConverter.ToInt32(payload, 121)));
+            OnBuild(id, payload);
             return;
         }
         if (payload[0] != Net.State || payload.Length != 20)
@@ -428,6 +400,25 @@ public sealed partial class GameServer : IDisposable
             }
         }
         Broadcast(Net.Frame(payload), id);
+    }
+
+    // A client's combat stats. Malformed (a bad count, a cut or a longer body) means a foreign client or another version: the connection is dropped.
+    private void OnBuild(int id, byte[] payload)
+    {
+        Build build;
+        try
+        {
+            using var ms = new MemoryStream(payload, 1, payload.Length - 1);
+            using var r = new BinaryReader(ms);
+            build = Net.ReadBuild(r);
+            if (ms.Position != ms.Length) throw new FormatException("bytes left after the build");
+        }
+        catch (Exception ex) when (ex is IOException or FormatException)
+        {
+            throw new InvalidDataException($"bad build from {id} ({ex.Message})");
+        }
+        lock (_mobLock)
+            _mobs.Players.SetBuild(id, build);
     }
 
     // A client's look: stored so a map entry can replay it, and relayed to the
@@ -873,8 +864,8 @@ public sealed partial class GameServer : IDisposable
     {
         foreach (var p in players)
         {
-            if (!_mobs.Players.TryGetBuild(p.id, out var build) || build.DrainMax <= 0) continue;
-            int layers = _mobs.DrainLayers(p.map, p.x, p.y, build.DrainMax, p.id);
+            if (!_mobs.Players.TryGetBuild(p.id, out var build) || build.Passive(ElementalDrain.Max) <= 0) continue;
+            int layers = _mobs.DrainLayers(p.map, p.x, p.y, build.Passive(ElementalDrain.Max), p.id);
             if (_clients.TryGetValue(p.id, out var client))
                 Send(client, Net.Encode(Net.DrainStacks, w => w.Write((byte)layers)));
         }

@@ -1,5 +1,6 @@
 using MushTown.Server;
 using MushTown.Shared;
+using MushTown.Skills;
 
 namespace MushTown.Tests;
 
@@ -38,7 +39,7 @@ public class EmpiricalKnowledgeTests
     }
 
     private static Build Mage(int markProp) =>
-        new(1000, 100, 200, 0, 0, Level: 200, WeaponType: (int)WeaponType.ShortStaff, MarkProp: markProp);
+        new Build(1000, 100, 200, 0, 0, Level: 200, WeaponType: (int)WeaponType.ShortStaff).WithPassive(EmpiricalKnowledge.Prop, markProp);
 
     // One mob of huge HP at (x, 100), level 200, DEF 50% (so the DEF-ignored % matters).
     private static MobWorld World(TempAssets assets, int x = 100)
@@ -177,6 +178,6 @@ public class EmpiricalKnowledgeTests
     public void EmpiricalKnowledgeProp_IsTheWzChanceAtMaxLevel()
     {
         var skills = new Dictionary<int, WzSkillData> { [WzSkillData.EmpiricalKnowledge] = MarkData() };
-        Assert.AreEqual(31, WzSkillStats.EmpiricalKnowledgeProp(skills));
+        Assert.AreEqual(31, SkillPassives.For(StatTables.FirePoisonMage, skills).Get(EmpiricalKnowledge.Prop));
     }
 }

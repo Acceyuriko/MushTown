@@ -1,5 +1,6 @@
 using MushTown.Server;
 using MushTown.Shared;
+using MushTown.Skills;
 
 namespace MushTown.Tests;
 
@@ -23,7 +24,7 @@ public partial class FirePoisonCombatTests
         return data;
     }
 
-    private static readonly Build WithMeteor = Mage with { MeteorProp = 100 };
+    private static readonly Build WithMeteor = Mage.WithPassive(MeteorPassive.Prop, 100);
 
     // Runs the world in ticks of 100 ms until `ms` have passed and returns the hits of Meteor Shower's passive among what happened.
     private static List<MobWorld.Hit> DropHits(MobWorld world, int ms)
@@ -39,7 +40,7 @@ public partial class FirePoisonCombatTests
     {
         var data = MeteorPassiveData();
         Assert.AreEqual((60.0, 220.0), (data.Value("prop", 30), data.Value("damage", 30)));
-        Assert.AreEqual(60, WzSkillStats.MeteorProp(new Dictionary<int, WzSkillData> { [MeteorDrop] = data })); // what the client puts in the Build
+        Assert.AreEqual(60, SkillPassives.For(StatTables.FirePoisonMage, new Dictionary<int, WzSkillData> { [MeteorDrop] = data }).Get(MeteorPassive.Prop)); // what the client puts in the Build
     }
 
     // A fire hit of another skill rolls the passive (chance 100 here): the meteor starts to fall on the mob's feet at once (told to everyone), and its one hit comes when the fall has
@@ -65,7 +66,7 @@ public partial class FirePoisonCombatTests
         Assert.AreEqual(0, world.TakeMeteorDrops().Count); // the meteor does not roll another meteor
     }
 
-    // Not learned (MeteorProp 0): no meteor.
+    // Not learned (MeteorPassive.Prop 0): no meteor.
     [TestMethod]
     public void MeteorPassive_NotLearned_NoMeteor()
     {
@@ -101,7 +102,7 @@ public partial class FirePoisonCombatTests
         assets.AddWzSkill(BoltData(false, "f", mobCount: 300, attackDelayMs: 0, lt: new[] { -500, -75 }, rb: new[] { 500, 75 }));
         assets.AddWzSkill(MeteorPassiveData());
         var world = World(assets, Enumerable.Range(0, 200).Select(i => (-400 + i * 4, 100)).ToArray());
-        var hit = world.SkillStrike(7, 0, 100, true, new Random(5), Mage with { MeteorProp = 60 }, Bolt, 78);
+        var hit = world.SkillStrike(7, 0, 100, true, new Random(5), Mage.WithPassive(MeteorPassive.Prop, 60), Bolt, 78);
         Assert.AreEqual(200, hit.Select(h => h.Uid).Distinct().Count());
         int falls = world.TakeMeteorDrops().Count;
         Assert.IsTrue(falls is >= 90 and <= 150, $"{falls} of 200 took a meteor");
@@ -203,7 +204,7 @@ public partial class FirePoisonCombatTests
         assets.AddWzSkill(IgniteData());
         assets.AddWzSkill(MeteorPassiveData());
         var world = World(assets, (100, 100));
-        world.SkillStrike(7, 0, 100, true, new Random(1), WithMeteor with { IgniteProp = 100 }, Breath, 180);
+        world.SkillStrike(7, 0, 100, true, new Random(1), WithMeteor.WithPassive(MushTown.Skills.Ignite.Prop, 100), Breath, 180);
         Assert.AreEqual(0, world.TakeZones().Count); // a poison hit starts no wall
         var fall = world.TakeMeteorDrops().Single();
         DropHits(world, DropDelays[fall.Variant] + 100);

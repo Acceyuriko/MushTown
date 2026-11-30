@@ -1,5 +1,6 @@
 using MushTown.Server;
 using MushTown.Shared;
+using MushTown.Skills;
 
 namespace MushTown.Tests;
 
@@ -96,7 +97,7 @@ public partial class FirePoisonCombatTests
     [TestMethod]
     public void WeaknessAmplificationAndMark_AddInTheDamageZone_MarkIedIsDefIgnored()
     {
-        var build = Mage with { DmgPct = 100, MagicDmgPct = 50, MarkProp = 1 };
+        var build = (Mage with { DmgPct = 100, MagicDmgPct = 50 }).WithPassive(EmpiricalKnowledge.Prop, 1);
         var mob = AuditMob();
         mob.Statuses.Add(MobStatusKind.ElementalWeakness, 20, 60_000);
         mob.Statuses.SetMark(5, 2, 60_000);
@@ -114,7 +115,7 @@ public partial class FirePoisonCombatTests
     [TestMethod]
     public void DrainAndBurning_AreFinalDamage_AndMultiply()
     {
-        var build = Mage with { DmgPct = 100, DrainPct = 3, DrainMax = 5, DotFinalPct = 15 };
+        var build = (Mage with { DmgPct = 100, DotFinalPct = 15 }).WithPassive(ElementalDrain.Pct, 3).WithPassive(ElementalDrain.Max, 5);
         var mob = AuditMob();
         mob.Statuses.AddDot(DotOf(2100001, 60_000)); // one DoT: one Drain layer, and a Burning Magic target
         var hit = StatusPipeline(new List<Mob> { mob }, build, (_, _, _) => { })
@@ -148,7 +149,7 @@ public partial class FirePoisonCombatTests
     [TestMethod]
     public void Paths_SwingSkillHitAndTick_TakeTheirBonuses()
     {
-        var build = Mage with { DmgPct = 100, MagicDmgPct = 50, DotFinalPct = 15, DrainPct = 3, DrainMax = 5, MarkProp = 1, CritPct = 0 };
+        var build = (Mage with { DmgPct = 100, MagicDmgPct = 50, DotFinalPct = 15, CritPct = 0 }).WithPassive(ElementalDrain.Pct, 3).WithPassive(ElementalDrain.Max, 5).WithPassive(EmpiricalKnowledge.Prop, 1);
         var mob = AuditMob();
         mob.Statuses.Add(MobStatusKind.ElementalWeakness, 20, 60_000);
         mob.Statuses.AddDot(DotOf(2100001, 60_000, attacker: 5));
@@ -188,7 +189,7 @@ public partial class FirePoisonCombatTests
     [TestMethod]
     public void DotTick_DrainReadsThePlaceWhereTheDotWasCast()
     {
-        var build = Mage with { DrainPct = 3, DrainMax = 5 };
+        var build = Mage.WithPassive(ElementalDrain.Pct, 3).WithPassive(ElementalDrain.Max, 5);
         var mob = AuditMob(); // at (0, 0), no DoT on its list: the tick is the last one
         var pipeline = StatusPipeline(new List<Mob> { mob }, build, (_, _, _) => { });
         long Tick(float casterX)
@@ -216,7 +217,7 @@ public partial class FirePoisonCombatTests
     [TestMethod]
     public void DotTick_TakesTheSourcesMarkAsItIs_RollsNoProc()
     {
-        var build = Mage with { MarkProp = 100 }; // a swing would proc for certain; a tick must not even roll
+        var build = Mage.WithPassive(EmpiricalKnowledge.Prop, 100); // a swing would proc for certain; a tick must not even roll
         var mob = AuditMob();
         mob.Statuses.SetMark(5, 1, 60_000);
         var pipeline = StatusPipeline(new List<Mob> { mob }, build, (_, _, _) => { });
@@ -352,7 +353,7 @@ public partial class FirePoisonCombatTests
     [TestMethod]
     public void ElementalDrain_CountsOnlyTheCastersOwnDots()
     {
-        var build = Mage with { DrainPct = 3, DrainMax = 5 };
+        var build = Mage.WithPassive(ElementalDrain.Pct, 3).WithPassive(ElementalDrain.Max, 5);
         using var assets = new TempAssets();
         assets.AddWzSkill(BoltData());
         foreach (int id in new[] { 2100001, 2100002, 2100003 }) assets.AddWzSkill(DotSkillData(id));
@@ -384,7 +385,7 @@ public partial class FirePoisonCombatTests
     [TestMethod]
     public void DotTick_EndToEnd_DrainUsesTheRecordedCastPlace()
     {
-        var build = Mage with { DrainPct = 3, DrainMax = 5 };
+        var build = Mage.WithPassive(ElementalDrain.Pct, 3).WithPassive(ElementalDrain.Max, 5);
         using var assets = new TempAssets();
         assets.AddWzSkill(BreathData());
         var world = World(assets, (1000, 100));

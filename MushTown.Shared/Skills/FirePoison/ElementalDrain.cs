@@ -14,4 +14,13 @@ namespace MushTown.Skills;
 //   --drain <0..5> (with --job) stages that many Elemental Drain layers, so the buff-bar icon (with its count) and the stat
 //   panel's damage-range and final-damage rows show that many layers.
 [Skill(WzSkillData.ElementalDrain, StatTables.FirePoisonMage, Page = 1, Slot = 3)]
-public sealed class ElementalDrain : SkillDef { }
+public sealed class ElementalDrain : SkillDef
+{
+    // The final damage percent each damage-over-time skill near the caster gives (WZ x at max level).
+    public static readonly PassiveKey Pct = new(WzSkillData.ElementalDrain, "pct");
+
+    // The most layers that count (WZ y).
+    public static readonly PassiveKey Max = new(WzSkillData.ElementalDrain, "max");
+
+    public override IEnumerable<(PassiveKey Key, int Value)> Passives(WzSkillData wz) => new[] { (Pct, (int)wz.Value("x", wz.MaxLevel)), (Max, (int)wz.Value("y", wz.MaxLevel)) };
+}

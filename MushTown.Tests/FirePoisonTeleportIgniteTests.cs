@@ -1,5 +1,6 @@
 using MushTown.Server;
 using MushTown.Shared;
+using MushTown.Skills;
 
 namespace MushTown.Tests;
 
@@ -218,7 +219,7 @@ public partial class FirePoisonCombatTests
         Assert.IsTrue(xs.Where(kv => kv.Key != hit.Uid).All(kv => kv.Value.Count > 1), "the mob that is not stunned moves");
     }
 
-    // Ignite, the start: with IgniteProp 100 a fire cast starts one wall at its first target (the nearest mob it hit): the zone event is the wall box (WZ lt..rb round the mob's
+    // Ignite, the start: with Ignite.Prop 100 a fire cast starts one wall at its first target (the nearest mob it hit): the zone event is the wall box (WZ lt..rb round the mob's
     // feet), the target's feet as the height, 6 s, up after one tick. A cast that is not fire, and a build without Ignite, start none.
     [TestMethod]
     public void Ignite_FireHitStartsOneWallAtTheFirstTarget_OtherCastsDoNot()
@@ -227,7 +228,7 @@ public partial class FirePoisonCombatTests
         assets.AddWzSkill(IgniteData());
         assets.AddWzSkill(BoltData(false, "f", attackDelayMs: 0));
         var world = World(assets, (100, 100), (50, 100));
-        var fire = Mage with { IgniteProp = 100 };
+        var fire = Mage.WithPassive(MushTown.Skills.Ignite.Prop, 100);
         world.SkillStrike(7, 0, 100, true, new Random(1), fire, Bolt, 78);
         var e = world.TakeZones().Single();
         Assert.AreEqual((Ignite, 7, 10f, 90f, 100f, 6000, 100, false), (e.Skill, e.Map, e.Left, e.Right, e.Y, e.LifeMs, e.DelayMs, e.Gone)); // the nearest mob stands at x 50
@@ -241,7 +242,7 @@ public partial class FirePoisonCombatTests
         Assert.AreEqual(0, world2.TakeZones().Count);
     }
 
-    // The chance is IgniteProp (50% at level 10): one roll for each cast.
+    // The chance is Ignite.Prop (50% at level 10): one roll for each cast.
     [TestMethod]
     public void Ignite_Chance_IsProp()
     {
@@ -250,7 +251,7 @@ public partial class FirePoisonCombatTests
         assets.AddWzSkill(BoltData(false, "f", attackDelayMs: 0));
         var world = World(assets, (50, 100));
         var rng = new Random(3);
-        for (int i = 0; i < 1000; i++) world.SkillStrike(7, 0, 100, true, rng, Mage with { IgniteProp = 50 }, Bolt, 78);
+        for (int i = 0; i < 1000; i++) world.SkillStrike(7, 0, 100, true, rng, Mage.WithPassive(MushTown.Skills.Ignite.Prop, 50), Bolt, 78);
         int walls = world.TakeZones().Count;
         Assert.IsTrue(walls is > 440 and < 560, $"{walls} walls of 1000 casts");
     }
@@ -265,7 +266,7 @@ public partial class FirePoisonCombatTests
         assets.AddWzSkill(IgniteData());
         assets.AddWzSkill(BoltData(false, "f", attackDelayMs: 0));
         var world = World(assets, (50, 100), (130, 100)); // the cast hits both, the first (nearest to the caster at 60) gets the wall 10..90: the second is out of it
-        world.SkillStrike(7, 60, 100, true, new Random(1), Mage with { IgniteProp = 100 }, Bolt, 78);
+        world.SkillStrike(7, 60, 100, true, new Random(1), Mage.WithPassive(MushTown.Skills.Ignite.Prop, 100), Bolt, 78);
         var hits = new List<(int ms, MobWorld.Hit hit)>();
         for (int ms = 100; ms <= 9000; ms += 100)
             hits.AddRange(world.Tick(100, new()).Strikes.Where(s => s.hit.Dot).Select(s => (ms, s.hit)));
@@ -289,7 +290,7 @@ public partial class FirePoisonCombatTests
         assets.AddMob(100000, 1_000_000_000, 0.1, 0, speed: 200, level: 200);
         var world = new MobWorld(assets.Dir);
         world.EnterMap(7);
-        world.SkillStrike(7, 60, 100, true, new Random(1), Mage with { IgniteProp = 100 }, Bolt, 78);
+        world.SkillStrike(7, 60, 100, true, new Random(1), Mage.WithPassive(MushTown.Skills.Ignite.Prop, 100), Bolt, 78);
         var hits = new List<MobWorld.Hit>();
         for (int ms = 100; ms <= 3000; ms += 100)
             hits.AddRange(world.Tick(100, new()).Strikes.Where(s => s.hit.Dot).Select(s => s.hit));
@@ -311,7 +312,7 @@ public partial class FirePoisonCombatTests
         var world = new MobWorld(assets.Dir);
         world.EnterMap(7);
         int immuneUid = world.MobsOn(7).Single(m => m.Mob == 100000).Uid;
-        if (zoneSkill == "ignite") world.SkillStrike(7, 20, 100, true, new Random(1), Mage with { IgniteProp = 100 }, Bolt, 78);
+        if (zoneSkill == "ignite") world.SkillStrike(7, 20, 100, true, new Random(1), Mage.WithPassive(MushTown.Skills.Ignite.Prop, 100), Bolt, 78);
         else world.SkillStrike(7, 55, 100, true, new Random(1), Mage, Mist, 270);
         var victims = new HashSet<int>();
         for (int ms = 100; ms <= 4000; ms += 100)
@@ -338,7 +339,7 @@ public partial class FirePoisonCombatTests
         assets.AddWzSkill(IgniteData());
         assets.AddWzSkill(BoltData(false, "f", attackDelayMs: 0, mobCount: 1));
         var world = World(assets, Enumerable.Range(0, 10).Select(i => (20 + i * 4, 100)).ToArray()); // x 20..56: the cast hits the one at 20 only, the wall is -20..60 round it
-        world.SkillStrike(7, 0, 100, true, new Random(1), Mage with { IgniteProp = 100 }, Bolt, 78);
+        world.SkillStrike(7, 0, 100, true, new Random(1), Mage.WithPassive(MushTown.Skills.Ignite.Prop, 100), Bolt, 78);
         var burning = ZoneRun(world, 2000).Where(h => h.Dot).Select(h => Feet[h.Uid]).Distinct().OrderBy(x => x).ToArray();
         CollectionAssert.AreEqual(new[] { 20, 24, 28, 32, 36, 40, 44, 48 }, burning); // the eight nearest to the middle of the wall; the ones at 52 and 56 do not burn
     }
@@ -351,7 +352,7 @@ public partial class FirePoisonCombatTests
         assets.AddWzSkill(IgniteData());
         assets.AddWzSkill(BoltData(false, "f", attackDelayMs: 0));
         var world = World(assets, (50, 100));
-        var build = Mage with { IgniteProp = 100 };
+        var build = Mage.WithPassive(MushTown.Skills.Ignite.Prop, 100);
         world.SkillStrike(7, 0, 100, true, new Random(1), build, Bolt, 78);
         world.SkillStrike(7, 0, 100, true, new Random(2), build, Bolt, 78);
         Assert.AreEqual(2, world.TakeZones().Count);
@@ -359,7 +360,7 @@ public partial class FirePoisonCombatTests
         Assert.AreEqual(1, world.DrainLayers(7, 50, 100, 10, 0));
     }
 
-    // On the wire: the Build carries IgniteProp, and the wall that a fire hit starts in the tick loop (a skill with a body action judges there) reaches every client as a
+    // On the wire: the Build carries the Ignite.Prop passive, and the wall that a fire hit starts in the tick loop (a skill with a body action judges there) reaches every client as a
     // zone event of Ignite.
     [TestMethod]
     public void Loopback_Ignite_BuildCarriesTheChance_EveryoneSeesTheWall()
@@ -375,7 +376,7 @@ public partial class FirePoisonCombatTests
         using var b = new NetClient(_ => { });
         a.Connect("127.0.0.1", Net.Port + 93);
         b.Connect("127.0.0.1", Net.Port + 93);
-        a.SendBuild(Mage with { IgniteProp = 100 }); // the 117-byte Build
+        a.SendBuild(Mage.WithPassive(MushTown.Skills.Ignite.Prop, 100));
         a.SendState(9, 0, 100, Net.ActStand, 0, true);
         b.SendState(9, 50, 100, Net.ActStand, 0, true);
         a.SendSkillCast(Bolt, 78);

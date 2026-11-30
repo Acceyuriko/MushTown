@@ -125,16 +125,6 @@ public partial class MushTownGame
         var chara = _save?.Slots[_slot];
         if (chara == null) return Progression.Beginner;
         var job = CurrentJob(); // the class picks the main and sub stat and physical or magic attack
-        bool mage = chara.Job == StatTables.FirePoisonMage;
-        var mpEater = mage ? WzSkillStats.MpEater(_wzSkills) : default;
-        var drain = mage ? WzSkillStats.ElementalDrain(_wzSkills) : default;
-        int fervent = mage && _wzSkills.ContainsKey(WzSkillData.FerventDrain) ? WzSkillStats.FerventDrainPct(_wzSkills) : 0;
-        // The Mist Eruption passive: Poison Mist's DoT percent when it is learned (WZ x, 300 at max level).
-        int mistDot = 0;
-        if (mage && _wzSkills.TryGetValue(WzSkillData.MistEruption, out var mistEruption))
-            mistDot = (int)mistEruption.Value("x", mistEruption.MaxLevel);
-        // Empirical Knowledge is a permanent default passive (every job), so its chance applies whenever the skill table has it.
-        int markProp = _wzSkills.ContainsKey(WzSkillData.EmpiricalKnowledge) ? WzSkillStats.EmpiricalKnowledgeProp(_wzSkills) : 0;
         return new Build(
             _stats.IntValue(job.Main),
             _stats.IntValue(job.Sub),
@@ -148,19 +138,27 @@ public partial class MushTownGame
             (int)Math.Round((1 - DamageChain.IedMultiplier(_stats)) * 100),
             chara.Level,
             (int)job.Weapon,
-            mage ? WzSkillStats.WeaknessProp(_wzSkills) : 0, // Elemental Weakness: the Fire/Poison Mage marks mobs
             (int)_stats.IntValue(StatKey.MASTERY),
-            mpEater.prop, mpEater.pct, mpEater.bossPct, // MP Eater
-            drain.pct, drain.max, // Elemental Drain
-            markProp, // Empirical Knowledge
             (int)_stats.IntValue(StatKey.IGNORE_ELEMENT_RESISTANCE_PCT), // Elemental Decrease, Insight
             (int)_stats.IntValue(StatKey.MAGIC_DAMAGE_PCT), // Element Amplification
             (int)_stats.IntValue(StatKey.DOT_TIME_PCT), // Burning Magic
             (int)_stats.IntValue(StatKey.DOT_FINAL_PCT),
-            mage ? WzSkillStats.IgniteProp(_wzSkills) : 0, // Ignite
-            fervent, // Fervent Drain: once learned it replaces Elemental Drain's per-layer percent (see HitPipeline)
-            mistDot, // Mist Eruption: Poison Mist's DoT percent when learned
-            mage ? WzSkillStats.MeteorProp(_wzSkills) : 0); // Meteor Shower's passive: the chance that a mob another skill hit takes a meteor
+            CharaPassives()); // the passives' numbers: each skill says its own (SkillDef.Passives)
+    }
+
+    // The passive numbers of the character's job (the skills stand at max level, so they change only with the job): read once for a job, because the panel asks every frame.
+    private PassiveValues _charaPassives;
+    private int _charaPassivesJob = -1;
+
+    private PassiveValues CharaPassives()
+    {
+        if (_save?.Slots[_slot] is not { } chara) return default;
+        if (_charaPassivesJob != chara.Job)
+        {
+            _charaPassives = SkillPassives.For(chara.Job, _wzSkills);
+            _charaPassivesJob = chara.Job;
+        }
+        return _charaPassives;
     }
 
     private void ClampPoolsToMax()

@@ -1,5 +1,6 @@
 using MushTown.Server;
 using MushTown.Shared;
+using MushTown.Skills;
 
 namespace MushTown.Tests;
 
@@ -216,7 +217,7 @@ public partial class FirePoisonCombatTests
         Assert.AreEqual(2, world.DrainLayers(7, 0, 100, 10, 0)); // another skill is another layer
     }
 
-    // The Mist Eruption passive (WZ 2121003 x = 300 at max level): with it learned, Poison Mist's DoT uses the Build's PoisonMistDotPct (300)
+    // The Mist Eruption passive (WZ 2121003 x = 300 at max level): with it learned, Poison Mist's DoT uses the Build's MistEruption.PoisonMistDot passive (300)
     // instead of Poison Mist's own WZ dot (240). Same seed and build otherwise: only the tick damage changes, by 300/240 = 1.25.
     [TestMethod]
     public void PoisonMist_Dot_UsesTheMistEruptionPassive()
@@ -226,7 +227,7 @@ public partial class FirePoisonCombatTests
             using var assets = new TempAssets();
             assets.AddWzSkill(MistData());
             var world = World(assets, (100, 100));
-            world.SkillStrike(7, 0, 100, true, new Random(1), Mage with { PoisonMistDotPct = dotPct }, Mist, 270);
+            world.SkillStrike(7, 0, 100, true, new Random(1), Mage.WithPassive(MistEruption.PoisonMistDot, dotPct), Mist, 270);
             return ZoneRun(world, 2000).Where(h => h.Dot).Last().Damage;
         }
         long plain = TickDamage(0);
@@ -349,7 +350,7 @@ public partial class FirePoisonCombatTests
             return world.Tick(600, new()).Strikes.Select(s => s.hit).First(h => !h.Dot).Damage;
         }
         long plain = Damage(Mage);
-        long drained = Damage(Mage with { DrainPct = 10, DrainMax = 5 });
+        long drained = Damage(Mage.WithPassive(ElementalDrain.Pct, 10).WithPassive(ElementalDrain.Max, 5));
         Assert.IsTrue(drained > plain, $"{drained} must be more than {plain}");
     }
 

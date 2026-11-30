@@ -7,7 +7,7 @@ namespace MushTown.Skills;
 // Meteor Shower's passive (212.img 2120013), the server side. The skill's main class, its export and its shot notes are in MushTown.Shared/Skills/FirePoison/MeteorPassive.cs.
 // Rules (the code below is where each one lives):
 //   A hit may drop a meteor: a Resolved hit listener (Order 20, after Ignite's 10: the order the code has always had), so every WZ hit of the pipeline rolls it (a cast, a Mist Eruption blast, the first
-//   hit of a Poison Mist); a DoT tick and Ignite's wall never do. Each mob the skill hit and left alive rolls its own chance (Build.MeteorProp) for one
+//   hit of a Poison Mist); a DoT tick and Ignite's wall never do. Each mob the skill hit and left alive rolls its own chance (Build passive MeteorPassive.Prop) for one
 //   meteor. Meteor Shower itself and the passive's own meteor do not roll (no chain), and a skill with NoHitTriggers (Ifrit) rolls none (the user's call, 2026-11-29).
 //   The fall is picked at random (WZ randomHit) and everyone is told at once (MeteorDropEvent); the one hit (WZ damage % at max level) lands on the mob when the fall has run its delayShowDamage
 //   (MeteorFall.Due, from the Meteors container). It is one fire hit through MobWorld.ResolveWz, so Ignite may start its wall, and nothing when the mob is gone by now (the others already saw the fall).
@@ -21,14 +21,14 @@ internal sealed class MeteorPassiveServer : SkillBehavior, IHitListener
 
     public override IEnumerable<int> Needs(Build build, int castSkill)
     {
-        if (build.MeteorProp > 0) yield return WzSkillData.MeteorPassive;
+        if (build.Passive(MeteorPassive.Prop) > 0) yield return WzSkillData.MeteorPassive;
     }
 
     public void OnHit(HitContext h)
     {
-        if (h.Build.MeteorProp <= 0 || h.Wz.SkillId == WzSkillData.MeteorShower || h.Wz.SkillId == WzSkillData.MeteorPassive || h.NoHitTriggers) return;
+        if (h.Build.Passive(MeteorPassive.Prop) <= 0 || h.Wz.SkillId == WzSkillData.MeteorShower || h.Wz.SkillId == WzSkillData.MeteorPassive || h.NoHitTriggers) return;
         foreach (var m in h.Targets)
-            if (m.Hp > 0 && h.Rng.NextDouble() * 100 < h.Build.MeteorProp) StartFall(h.World, m, h.Rng, h.Build, h.Attacker, h.CasterX, h.CasterY);
+            if (m.Hp > 0 && h.Rng.NextDouble() * 100 < h.Build.Passive(MeteorPassive.Prop)) StartFall(h.World, m, h.Rng, h.Build, h.Attacker, h.CasterX, h.CasterY);
     }
 
     private static void StartFall(MobWorld w, Mob m, Random rng, Build build, int attacker, float casterX, float casterY)

@@ -1,5 +1,6 @@
 using MushTown.Server;
 using MushTown.Shared;
+using MushTown.Skills;
 
 namespace MushTown.Tests;
 
@@ -91,7 +92,7 @@ public partial class FirePoisonCombatTests
         assets.AddWzSkill(FlameSweepData());
         assets.AddWzSkill(IgniteData());
         var world = World(assets, (100, 100));
-        world.SkillStrike(7, 0, 100, true, new Random(1), Mage with { IgniteProp = 100 }, Sweep, 200);
+        world.SkillStrike(7, 0, 100, true, new Random(1), Mage.WithPassive(MushTown.Skills.Ignite.Prop, 100), Sweep, 200);
         Assert.AreEqual(0, world.TakeZones().Count); // the hit judges at the attack frame
         Ticks(world, 500);
         var zone = world.TakeZones().Single();

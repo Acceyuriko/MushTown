@@ -1,5 +1,6 @@
 using MushTown.Server;
 using MushTown.Shared;
+using MushTown.Skills;
 
 namespace MushTown.Client;
 
@@ -350,17 +351,17 @@ public partial class MushTownGame
         if (_shotIfrit) // --ifrit: Ifrit comes up first (cast with its own numbers), 2 s later the --skill cast follows
         {
             var ifrit = _wzSkills[WzSkillData.Ifrit];
-            world.SkillStrike(_mapId, _mover.X, _mover.Y, _mover.FacingRight, new Random(1), ShotBuild() with { WeaknessProp = 0 }, ifrit.SkillId, (int)ifrit.Value("damage", ifrit.MaxLevel));
+            world.SkillStrike(_mapId, _mover.X, _mover.Y, _mover.FacingRight, new Random(1), ShotBuild().WithPassive(ElementalWeakness.Prop, 0), ifrit.SkillId, (int)ifrit.Value("damage", ifrit.MaxLevel));
             ApplyWorldFx(world);
             RunShotFly(2000);
         }
         int pct = (int)wz.Value("damage", wz.MaxLevel);
-        var build = ShotBuild() with { WeaknessProp = 0 };
-        if (_shotIgnite) build = build with { IgniteProp = 100 };
-        if (_shotMeteor) build = build with { MeteorProp = 100 };
+        var build = ShotBuild().WithPassive(ElementalWeakness.Prop, 0);
+        if (_shotIgnite) build = build.WithPassive(Ignite.Prop, 100);
+        if (_shotMeteor) build = build.WithPassive(MeteorPassive.Prop, 100);
         if (_shotWeak)
         {
-            world.SkillStrike(_mapId, _mover.X, _mover.Y, _mover.FacingRight, new Random(1), build with { WeaknessProp = 100 }, wz.SkillId, pct);
+            world.SkillStrike(_mapId, _mover.X, _mover.Y, _mover.FacingRight, new Random(1), build.WithPassive(ElementalWeakness.Prop, 100), wz.SkillId, pct);
             world.TakeLaunches(); // unseen: the ball is not drawn
             world.TakeZones(); // and so is the zone
             world.TakeSummons();

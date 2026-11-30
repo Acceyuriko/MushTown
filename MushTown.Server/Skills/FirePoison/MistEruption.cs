@@ -18,14 +18,18 @@ namespace MushTown.Skills;
 //   its own ticks, so it counts as one layer without being forced in.
 //   Cooldown: WZ String of Mist Eruption: "If the mist explodes successfully, the cooldown of Flame Haze will reset." The wiki does not say what successful is: the leader's call (2026-11-29, 未核实) is at
 //   least one mist blown up AND at least one mob hit; a blast of empty mists resets nothing. The owner is told (Net.CooldownReset).
-//   Modifies Poison Mist: the passive of this skill raises Poison Mist's DoT percent when the caster learned it (Build.PoisonMistDotPct, WZ x = 300 at max level: the WZ table of Poison Mist itself still says
+//   Modifies Poison Mist: the passive of this skill raises Poison Mist's DoT percent when the caster learned it (the passive MistEruption.PoisonMistDot, WZ x = 300 at max level: the WZ table of Poison Mist itself still says
 //   240); MobWorld.MakeDot asks it (Modifies, DotPct), so Poison Mist's cast and Flame Haze's mist both take it.
 [ServerSkill(WzSkillData.MistEruption)]
 internal sealed class MistEruptionServer : SkillBehavior
 {
     public override int Modifies => WzSkillData.PoisonMist;
 
-    public override int DotPct(Build build, int pct) => build.PoisonMistDotPct > 0 ? build.PoisonMistDotPct : pct;
+    public override int DotPct(Build build, int pct)
+    {
+        int learned = build.Passive(MistEruption.PoisonMistDot);
+        return learned > 0 ? learned : pct;
+    }
 
     public override bool OnCast(CastContext c)
     {

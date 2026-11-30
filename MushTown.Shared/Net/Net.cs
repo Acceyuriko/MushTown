@@ -204,6 +204,54 @@ public static class Net
         return count;
     }
 
+    // The Build body: the stats (three 8 byte numbers and 14 ints), then the passive numbers as a count and that many (skill, name, value). The client writes it, the server reads it.
+    // The two sides must be the same version: there is no field list to match, the layout is the code of these two methods.
+    // A Build is held to the 1024 byte frame, which is about 40 and some passive numbers.
+    public static void WriteBuild(BinaryWriter w, Build build)
+    {
+        w.Write(build.Str);
+        w.Write(build.Dex);
+        w.Write(build.WeaponAtk);
+        w.Write(build.DmgPct);
+        w.Write(build.CritPct);
+        w.Write(build.BossPct);
+        w.Write(build.NormalPct);
+        w.Write(build.FinalDamagePct);
+        w.Write(build.CritDamage);
+        w.Write(build.IedPct);
+        w.Write(build.Level);
+        w.Write(build.WeaponType);
+        w.Write(build.SkillMasteryPct);
+        w.Write(build.IgnoreElemPct);
+        w.Write(build.MagicDmgPct);
+        w.Write(build.DotTimePct);
+        w.Write(build.DotFinalPct);
+        w.Write(build.Passives.Items.Count);
+        foreach (var (key, value) in build.Passives.Items)
+        {
+            w.Write(key.Skill);
+            w.Write(key.Name);
+            w.Write(value);
+        }
+    }
+
+    public static Build ReadBuild(BinaryReader r)
+    {
+        long str = r.ReadInt64(), dex = r.ReadInt64(), weaponAtk = r.ReadInt64();
+        int dmgPct = r.ReadInt32(), critPct = r.ReadInt32(), bossPct = r.ReadInt32(), normalPct = r.ReadInt32(), finalDamagePct = r.ReadInt32(), critDamage = r.ReadInt32(), iedPct = r.ReadInt32();
+        int level = r.ReadInt32(), weaponType = r.ReadInt32(), skillMasteryPct = r.ReadInt32(), ignoreElemPct = r.ReadInt32(), magicDmgPct = r.ReadInt32(), dotTimePct = r.ReadInt32(), dotFinalPct = r.ReadInt32();
+        int count = r.ReadInt32();
+        var items = new List<(PassiveKey, int)>();
+        for (int i = 0; i < count; i++)
+        {
+            int skill = r.ReadInt32();
+            string name = r.ReadString();
+            items.Add((new PassiveKey(skill, name), r.ReadInt32()));
+        }
+        return new Build(str, dex, weaponAtk, dmgPct, critPct, bossPct, normalPct, finalDamagePct, critDamage, iedPct, level, weaponType, skillMasteryPct, ignoreElemPct, magicDmgPct, dotTimePct, dotFinalPct,
+            PassiveValues.From(items));
+    }
+
     // The relayed frame: the sender id, then the same body.
     public static byte[] AppearanceFrame(AppearanceEvent a) =>
         Encode(Appearance, w =>

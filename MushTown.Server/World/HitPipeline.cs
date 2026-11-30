@@ -1,4 +1,5 @@
 using MushTown.Shared;
+using MushTown.Skills;
 
 namespace MushTown.Server;
 
@@ -89,13 +90,13 @@ public sealed class HitPipeline
     // damage % per stack (WZ y), DEF-ignored % per stack (WZ w).
     public void Prepare(Build build)
     {
-        if (build.WeaknessProp > 0)
+        if (build.Passive(ElementalWeakness.Prop) > 0)
         {
             var weak = _wz(WzSkillData.ElementalWeakness);
             _weakPct = weak.Value("x", weak.MaxLevel);
             _weakMs = (int)weak.Value("time", weak.MaxLevel) * 1000;
         }
-        if (build.MarkProp > 0 && !_markLoaded)
+        if (build.Passive(EmpiricalKnowledge.Prop) > 0 && !_markLoaded)
         {
             var mark = _wz(WzSkillData.EmpiricalKnowledge);
             _markMaxStacks = (int)mark.Value("x", mark.MaxLevel);
@@ -108,7 +109,7 @@ public sealed class HitPipeline
 
     // Elemental Drain: how many layers count near one point. It walks the live mobs of the map and sums the DoT skills of this caster
     // (MobStatuses.DotCount: one per skill; WZ says "your" DoTs, so the DoTs of other players do not count), inside the WZ range circle
-    // around the caster's feet, then caps the sum at max (the skill's DrainMax; 0 when not learned). The server also calls it once a tick, to tell each caster the layers it displays.
+    // around the caster's feet, then caps the sum at max (the skill's max, ElementalDrain.Max; 0 when not learned). The server also calls it once a tick, to tell each caster the layers it displays.
     // Known gap: a mob this very hit kills still counts the layer of this attack's DoT in step 2 (up to +3% on that hit).
     public int DrainLayers(int map, float x, float y, int max, int attacker) => DrainLayers(map, x, y, max, attacker, null, 0);
 
@@ -138,10 +139,10 @@ public sealed class HitPipeline
         // 1. statuses (the ones to add too)
         var frames = targets.Select(m => Collect(m, a)).ToList();
         // 2. bonuses: Elemental Drain is one number for the whole attack, read around the caster after the statuses of step 1 (the DoT it adds counts).
-        // Fervent Drain replaces it: once learned, each layer is worth FerventPct (5%), not DrainPct + FerventPct.
-        int drainPerLayer = build.FerventPct > 0 ? build.FerventPct : build.DrainPct;
+        // Fervent Drain replaces it: once learned, each layer is worth FerventDrain.Pct (5%), not ElementalDrain.Pct + FerventDrain.Pct.
+        int drainPerLayer = build.Passive(FerventDrain.Pct) > 0 ? build.Passive(FerventDrain.Pct) : build.Passive(ElementalDrain.Pct);
         double drain = drainPerLayer <= 0 ? 0
-            : drainPerLayer * DrainLayers(a.Map, a.CasterX, a.CasterY, build.DrainMax, a.Attacker, frames, a.Tick ? a.Skill : a.Dot?.Skill ?? 0);
+            : drainPerLayer * DrainLayers(a.Map, a.CasterX, a.CasterY, build.Passive(ElementalDrain.Max), a.Attacker, frames, a.Tick ? a.Skill : a.Dot?.Skill ?? 0);
         var hits = new List<MobWorld.Hit>();
         foreach (var f in frames)
         {
@@ -164,9 +165,10 @@ public sealed class HitPipeline
             // 5. what the mob loses. MP Eater: one roll for each mob a magic hit reaches (0 = not learned, no random number is spent). A proc absorbs
             // ceil(maxMP x pct%) of the mob's current MP (at least 1 when it has any; Boss uses the boss share), never more than it holds.
             int mpGain = 0;
-            if (a.Magic && !a.Tick && build.MpEaterProp > 0 && a.Rng.NextDouble() * 100 < build.MpEaterProp && m.MaxMp > 0 && m.Mp > 0)
+            int mpEaterProp = build.Passive(MpEater.Prop);
+            if (a.Magic && !a.Tick && mpEaterProp > 0 && a.Rng.NextDouble() * 100 < mpEaterProp && m.MaxMp > 0 && m.Mp > 0)
             {
-                int sharePct = m.Boss ? build.MpEaterBossPct : build.MpEaterPct;
+                int sharePct = m.Boss ? build.Passive(MpEater.BossPct) : build.Passive(MpEater.Pct);
                 long amount = Math.Min((long)Math.Ceiling(m.MaxMp * sharePct / 100.0), m.Mp);
                 m.Mp -= amount;
                 mpGain = (int)amount;
@@ -188,14 +190,16 @@ public sealed class HitPipeline
     {
         var f = new Frame { M = m, WeaknessPct = m.Statuses.MagicExtraDamagePct };
         var build = a.Build;
-        if (!a.Tick && build.WeaknessProp > 0 && a.Rng.NextDouble() * 100 < build.WeaknessProp)
+        int weaknessProp = build.Passive(ElementalWeakness.Prop);
+        if (!a.Tick && weaknessProp > 0 && a.Rng.NextDouble() * 100 < weaknessProp)
         {
             f.Weaken = true;
             f.WeaknessPct = _weakPct;
         }
-        if (build.MarkProp > 0)
+        int markProp = build.Passive(EmpiricalKnowledge.Prop);
+        if (markProp > 0)
         {
-            f.MarkProc = !a.Tick && a.Rng.NextDouble() * 100 < build.MarkProp; // a tick rolls nothing: it counts the stacks as they are
+            f.MarkProc = !a.Tick && a.Rng.NextDouble() * 100 < markProp; // a tick rolls nothing: it counts the stacks as they are
             int stacks = m.Statuses.StacksAfterHit(a.Attacker, _markMaxStacks, f.MarkProc);
             f.MarkDmg = stacks * _markDamagePct;
             f.MarkIed = stacks * _markIedPct;
@@ -219,7 +223,7 @@ public sealed class HitPipeline
     {
         var m = f.M;
         if (f.Weaken) m.Statuses.Add(MobStatusKind.ElementalWeakness, _weakPct, _weakMs);
-        if (a.Build.MarkProp > 0)
+        if (a.Build.Passive(EmpiricalKnowledge.Prop) > 0)
         {
             m.Statuses.HitMark(a.Attacker, _markMaxStacks, _markTimeMs, f.MarkProc);
             _flushMarks(m);

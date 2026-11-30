@@ -1,5 +1,6 @@
 using MushTown.Server;
 using MushTown.Shared;
+using MushTown.Skills;
 
 namespace MushTown.Tests;
 
@@ -44,7 +45,7 @@ public partial class FirePoisonCombatTests
     [TestMethod]
     public void PoisonBreath_FirstSegment_CountsItsOwnDotForElementalDrain()
     {
-        var build = Mage with { DmgPct = 100, DrainPct = 3, DrainMax = 5 };
+        var build = (Mage with { DmgPct = 100 }).WithPassive(ElementalDrain.Pct, 3).WithPassive(ElementalDrain.Max, 5);
         using var assets = new TempAssets();
         assets.AddWzSkill(BreathData());
         var world = OneMob(assets, 1_000_000_000);
@@ -77,7 +78,7 @@ public partial class FirePoisonCombatTests
     [TestMethod]
     public void PoisonBreath_ImmuneMob_GetsNoDot_AndNoBonusFromIt()
     {
-        var build = Mage with { DotFinalPct = 15, DrainPct = 3, DrainMax = 5 };
+        var build = (Mage with { DotFinalPct = 15 }).WithPassive(ElementalDrain.Pct, 3).WithPassive(ElementalDrain.Max, 5);
         using var assets = new TempAssets();
         assets.AddWzSkill(BreathData());
         var world = OneMob(assets, 1_000_000_000, elemAttr: "S1");
@@ -93,7 +94,7 @@ public partial class FirePoisonCombatTests
     [TestMethod]
     public void Cast_PutsStatusOnlyOnTheMobItReaches()
     {
-        var build = Mage with { WeaknessProp = 100, DotFinalPct = 15 };
+        var build = (Mage with { DotFinalPct = 15 }).WithPassive(ElementalWeakness.Prop, 100);
         using var assets = new TempAssets();
         assets.AddWzSkill(BreathData());
         assets.AddWzSkill(BoltData());
@@ -116,7 +117,7 @@ public partial class FirePoisonCombatTests
     [TestMethod]
     public void Resolve_MobNotAmongTheTargets_HasNoStatusAtAll()
     {
-        var build = Mage with { WeaknessProp = 100, MarkProp = 100 };
+        var build = Mage.WithPassive(ElementalWeakness.Prop, 100).WithPassive(EmpiricalKnowledge.Prop, 100);
         Mob NewMob(int uid) => new() { Uid = uid, Map = 7, Level = 200, Def = 0.1, Hp = 1_000_000_000_000, MaxHp = 1_000_000_000_000 };
         var hit = NewMob(1);
         var outside = NewMob(2);
@@ -136,7 +137,7 @@ public partial class FirePoisonCombatTests
     [TestMethod]
     public void Resolve_KilledMob_HasNoStatusOnItsObject()
     {
-        var build = Mage with { WeaknessProp = 100, MarkProp = 100 };
+        var build = Mage.WithPassive(ElementalWeakness.Prop, 100).WithPassive(EmpiricalKnowledge.Prop, 100);
         Mob NewMob(long hp) => new() { Uid = 1, Map = 7, Level = 200, Def = 0.1, Hp = hp, MaxHp = 1_000_000_000_000 };
         var survivor = NewMob(1_000_000_000_000);
         StatusPipeline(new List<Mob> { survivor }, build, (_, _, _) => { }).Resolve(new[] { survivor }, StatusAttack(build));
@@ -186,7 +187,7 @@ public partial class FirePoisonCombatTests
     [TestMethod]
     public void KilledMob_KeepsNoStatus_TheRespawnIsClean()
     {
-        var build = Mage with { WeaknessProp = 100, DotFinalPct = 15, DrainPct = 3, DrainMax = 5 };
+        var build = (Mage with { DotFinalPct = 15 }).WithPassive(ElementalWeakness.Prop, 100).WithPassive(ElementalDrain.Pct, 3).WithPassive(ElementalDrain.Max, 5);
         using var assets = new TempAssets();
         assets.AddWzSkill(BreathData());
         assets.AddWzSkill(BoltData());
@@ -215,7 +216,7 @@ public partial class FirePoisonCombatTests
     public void WeaknessMark_FirstHitCarriesIt_ThenLands()
     {
         var heavy = Mage with { DmgPct = 100 }; // DmgPct 100: the damage zone and the final zone give different numbers
-        var build = heavy with { WeaknessProp = 100 };
+        var build = heavy.WithPassive(ElementalWeakness.Prop, 100);
         using var assets = new TempAssets();
         assets.AddWzSkill(BoltData());
         assets.AddWzSkill(WeaknessData());

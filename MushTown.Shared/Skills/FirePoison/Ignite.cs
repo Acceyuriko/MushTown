@@ -17,6 +17,11 @@ namespace MushTown.Skills;
 [Skill(WzSkillData.Ignite, StatTables.FirePoisonMage, Page = 1, Slot = 8)]
 public sealed class Ignite : SkillDef
 {
+    // The chance, in percent, that a fire skill we cast starts a wall of fire (WZ prop at max level). The wall's other numbers are read by the server from the same node.
+    public static readonly PassiveKey Prop = new(WzSkillData.Ignite, "prop");
+
+    public override IEnumerable<(PassiveKey Key, int Value)> Passives(WzSkillData wz) => new[] { (Prop, (int)wz.Value("prop", wz.MaxLevel)) };
+
     // The wall's art is on its own WZ node (WzSkillData.IgniteWall), kept by its exporter class, MushTown.Exporter/Skills/Ignite.cs.
     public override ExportSpec Export { get; } = Build();
 
