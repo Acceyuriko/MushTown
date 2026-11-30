@@ -49,7 +49,7 @@ public class EventRouterTests
             new MobDotEvent(3, 2111003, true), new DrainEvent(2, 0),
         };
         var decoders = (Dictionary<byte, Func<BinaryReader, IWorldEvent>>)typeof(NetClient).GetField("WorldEventDecoders", BindingFlags.NonPublic | BindingFlags.Static)!.GetValue(null)!;
-        using var game = new MushTownGame(null, 0, 0, "stand1", 0, true, false, null); // the constructor registers the handlers
+        using var game = new MushTownGame(new ShotOptions(), false, null); // the constructor registers the handlers
         var router = (EventRouter)typeof(MushTownGame).GetField("_events", BindingFlags.NonPublic | BindingFlags.Instance)!.GetValue(game)!;
         var handlers = (Dictionary<Type, Action<IWorldEvent>>)typeof(EventRouter).GetField("_handlers", BindingFlags.NonPublic | BindingFlags.Instance)!.GetValue(router)!;
         var netEvents = (Type[])typeof(MushTownGame).GetField("NetEvents", BindingFlags.NonPublic | BindingFlags.Static)!.GetValue(null)!;

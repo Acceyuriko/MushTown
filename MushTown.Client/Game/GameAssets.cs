@@ -214,14 +214,14 @@ public partial class MushTownGame
         LoadBalloonStyles(); // the speech bubble over the character
         _jobs = LoadJson<JobListData>(Path.Combine(_assetsDir, "ui", "jobs.json")).Jobs; // class roster
         if (_jobs.Count == 0) throw new InvalidDataException("jobs.json has no classes: re-export");
-        if (_shotJob != 0) // --job <id>: the shot poses that class instead of the page default
+        if (_shot.Job != 0) // --job <id>: the shot poses that class instead of the page default
         {
-            int at = _jobs.FindIndex(j => j.Id == _shotJob);
-            if (at < 0) throw new InvalidDataException($"--job {_shotJob} is not on the roster");
+            int at = _jobs.FindIndex(j => j.Id == _shot.Job);
+            if (at < 0) throw new InvalidDataException($"--job {_shot.Job} is not on the roster");
             _jobPage = at / (JobCols * JobRows);
             _jobPick = at;
         }
-        else if (_shotScreen is "job" or "setup") PickDefaultJob(); // the job and setup shots pose the class the real menu opens on (the roster loads here, after the shot setup)
+        else if (_shot.Screen is "job" or "setup") PickDefaultJob(); // the job and setup shots pose the class the real menu opens on (the roster loads here, after the shot setup)
         foreach (var job in _jobs) { LoadTexture(job.Card); LoadTexture(job.Name); LoadTexture(job.Mark); } // big art loads on pick
         for (int d = 0; d <= 9; d++) { LoadTexture($"ui/hud_lv{d}.png"); LoadTexture($"ui/hud_num{d}.png"); }
         foreach (var item in _items.Values) LoadTexture(item.Image); // icons for the scanned defs
@@ -241,7 +241,7 @@ public partial class MushTownGame
         for (int i = 0; i < MacroBook.Count; i++) LoadTexture($"ui/macro_icon{i}.png"); // the keys and the quick slots draw them
         RoundTopCorners(Tex("hud_stathilong.png"), 2, 3);
         LoadNpcTextures(); // NPC stand textures (quest json already loaded in Initialize)
-        if (_shotPath != null && _screen == Screen.Chars)
+        if (_shot.Path != null && _screen == Screen.Chars)
         {
             // frozen mid-motion: Update never runs in shots
             const int ghostPose = 4, portalPose = 2, motesPose = 1;
@@ -261,7 +261,7 @@ public partial class MushTownGame
         _gfx = new UiGfx { Sb = _spriteBatch, Ui = _ui, Tex = TexByKey, Pixel = _pixel };
         PoseShotChat(); // the chat shots pose the window before the tree is built
         BuildScreenScene();
-        if (_shotScreen == "delete") OpenDeleteConfirm();
+        if (_shot.Screen == "delete") OpenDeleteConfirm();
         _contentLoaded = true;
     }
 

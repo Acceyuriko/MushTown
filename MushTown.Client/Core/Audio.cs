@@ -52,7 +52,7 @@ public partial class MushTownGame
     // own track in the game, the cash shop theme in the shop scene.
     private void PlayScreenBgm()
     {
-        if (_shotPath == null && !_bgmStarted) return; // the first frame is not on the screen yet: Update starts the track after it (the window and the music come up together)
+        if (_shot.Path == null && !_bgmStarted) return; // the first frame is not on the screen yet: Update starts the track after it (the window and the music come up together)
         bool inGame = _screen == Screen.Game;
         string key = _cashShopScene ? SoundKey.CashShop : inGame ? SoundKey.FromBgm(_map.Info.Bgm) : SoundKey.Login;
         if (key == "")
@@ -63,7 +63,7 @@ public partial class MushTownGame
 
     private void PlaySfx(string key)
     {
-        if (_shotPath != null) return; // shots pose silent: no sfx blast (the music is guarded in the player)
+        if (_shot.Path != null) return; // shots pose silent: no sfx blast (the music is guarded in the player)
         _sfx[key].Play(_sfxVol / 100f, 0f, 0f);
     }
 

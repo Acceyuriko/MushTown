@@ -15,29 +15,29 @@ public partial class MushTownGame
     private void SetupShotMobs()
     {
         StartLocalWorld();
-        if (_shotJob != 0) { _save ??= new SaveData(); (_save.Slots[_slot] ??= DemoChara()).Job = _shotJob; } // --job on a stat shot: the demo plays that class
-        if (_shotAim > 0) _fighter.ArcaneStacks = _shotAim; // the demo stack count shows in the buff bar (no hit needed)
+        if (_shot.Job != 0) { _save ??= new SaveData(); (_save.Slots[_slot] ??= DemoChara()).Job = _shot.Job; } // --job on a stat shot: the demo plays that class
+        if (_shot.Aim > 0) _fighter.ArcaneStacks = _shot.Aim; // the demo stack count shows in the buff bar (no hit needed)
         RefreshStats();
-        if (_shotScreen == "stat200" || (_shotScreen == null && _shotJob != 0)) ClampPoolsToMax(); // shots never update: the new hero's first frame is done here
-        if (_shotTimers >= 0) PoseTimers();
-        if (_shotMark > 0) { PoseMarks(); return; } // --mark: pose the stacks over a mob, no cast
-        if (_shotHit && _shotDmgSkin is { } hitSkin) Hero!.DamageSkin = hitSkin; // --dmgskin: the --hit number reads the demo's own skin
-        if (_shotDmg > 0)
+        if (_shot.Screen == "stat200" || (_shot.Screen == null && _shot.Job != 0)) ClampPoolsToMax(); // shots never update: the new hero's first frame is done here
+        if (_shot.Timers >= 0) PoseTimers();
+        if (_shot.Mark > 0) { PoseMarks(); return; } // --mark: pose the stacks over a mob, no cast
+        if (_shot.Hit && _shot.DmgSkin is { } hitSkin) Hero!.DamageSkin = hitSkin; // --dmgskin: the --hit number reads the demo's own skin
+        if (_shot.Dmg > 0)
         {
             var num = TakeNumber();
-            num.Text = _shotDmg.ToString();
-            num.Skin = _shotDmgSkin ?? 0;
-            num.Crit = _shotCrit;
+            num.Text = _shot.Dmg.ToString();
+            num.Skin = _shot.DmgSkin ?? 0;
+            num.Crit = _shot.Crit;
             num.X = _mover.X;
             num.Y = _mover.Y - 90;
         }
-        if (_shotScreen == "death")
+        if (_shot.Screen == "death")
         {
             _save ??= new SaveData();
             _save.Slots[_slot] ??= DemoChara();
             var dead = _save.Slots[_slot]!;
             dead.Hp = 0;
-            if (_shotWear) // the demo bag has no hat: --wear also puts the Pilgrim Hat on, to prove the head gear stays on the ghost
+            if (_shot.Wear) // the demo bag has no hat: --wear also puts the Pilgrim Hat on, to prove the head gear stays on the ghost
             {
                 Inventory.Add(dead, "equip", 1000025, 1);
                 Progression.WearEquip(dead, 1000025, _items);
@@ -48,15 +48,15 @@ public partial class MushTownGame
             return;
         }
         SetupShotQuests(); // quest/talk screens run the real accept/open path (other shots no-op)
-        if (_shotWear) // --wear runs the real WearEquip path on the demo (plain shots grow one, like --skill buffs)
+        if (_shot.Wear) // --wear runs the real WearEquip path on the demo (plain shots grow one, like --skill buffs)
         {
             _save ??= new SaveData();
             var chara = _save.Slots[_slot] ??= DemoChara();
             // The demo bag holds one item per slot: the doll wears them all.
             var ids = chara.EquipBag!.Keys.AsEnumerable();
-            if (!string.IsNullOrEmpty(_shotWearOnly))
+            if (!string.IsNullOrEmpty(_shot.WearOnly))
             {
-                var slots = _shotWearOnly.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+                var slots = _shot.WearOnly.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
                 ids = ids.Where(id => _items.TryGetValue(id, out var data) && data.Slot != null && slots.Contains(data.Slot));
             }
             foreach (int id in ids.ToList())
@@ -64,37 +64,37 @@ public partial class MushTownGame
             RefreshStats();
             BuildStatScene(); // the Character Info portrait shows the worn items: bake them in
         }
-        bool wzSkill = _wzSkills.ContainsKey(_shotSkill); // a Fire/Poison skill: its own table
-        if (_shotSkill != 0 && !wzSkill)
-            throw new InvalidDataException($"unknown skill: {_shotSkill}");
-        if (wzSkill && _wzSkills[_shotSkill].Kind == WzSkillData.KindBuff)
+        bool wzSkill = _wzSkills.ContainsKey(_shot.Skill); // a Fire/Poison skill: its own table
+        if (_shot.Skill != 0 && !wzSkill)
+            throw new InvalidDataException($"unknown skill: {_shot.Skill}");
+        if (wzSkill && _wzSkills[_shot.Skill].Kind == WzSkillData.KindBuff)
         {
             // Elemental Adaptation runs the real path: pay, cast (shield, both effect layers); --blocks <n> then blocks that many statuses through
             // BlockStatus (the block art, 2% of the max MP, a layer each, the cooldown after the last one) once the cast effects are over, and
             // --flyms <ms> ages the effects, so the cast or the block is shown mid-play. The demo must be a Fire/Poison hero (--job 210).
             _save ??= new SaveData();
             _save.Slots[_slot] ??= DemoChara();
-            var buff = _wzSkills[_shotSkill];
+            var buff = _wzSkills[_shot.Skill];
             CastShield(buff);
             if (_fighter.StatusShield == 0)
-                throw new InvalidDataException($"--skill {_shotSkill} cannot cast: the demo needs the job (--job 210) and {(int)buff.Value("mpCon", buff.MaxLevel)} MP");
-            if (_shotBlocks > 0) RunShotFly(2500); // the cast effects end first: the block is seen alone
-            for (int i = 0; i < _shotBlocks; i++) BlockStatus();
-            RunShotFly(_shotFlyms);
+                throw new InvalidDataException($"--skill {_shot.Skill} cannot cast: the demo needs the job (--job 210) and {(int)buff.Value("mpCon", buff.MaxLevel)} MP");
+            if (_shot.Blocks > 0) RunShotFly(2500); // the cast effects end first: the block is seen alone
+            for (int i = 0; i < _shot.Blocks; i++) BlockStatus();
+            RunShotFly(_shot.Flyms);
             SnapCamera();
             return;
         }
-        if (_shotTeleport != null)
+        if (_shot.Teleport != null)
         {
             PoseTeleport();
             return;
         }
-        if (_shotManaWave != null)
+        if (_shot.ManaWave != null)
         {
             PoseManaWave();
             return;
         }
-        if (_shotHurt)
+        if (_shot.Hurt)
         {
             var world = _localWorld!; // StartLocalWorld just built it
             var first = world.MobsOn(_mapId).FirstOrDefault();
@@ -112,25 +112,25 @@ public partial class MushTownGame
             _mover.Action = "stand1";
             _frame = 0;
             SnapCamera(); // --hurtpre and --hurt share this camera; the arc must not move it
-            if (_shotHurtPre) return;
+            if (_shot.HurtPre) return;
             var standGround = _mover.Ground;
             float standY = _mover.Y;
-            ApplyHurt(_mobData[first.Mob].Touch, first.Uid, first.Mob, _shotHurtMiss ? 0.0 : 1.0); // the real formula; the dodge roll is fixed so a shot never flips: 0 dodges, 1 never does
-            if (_shotAction != "stand1") // --action: the pose a moving or swinging player keeps while hurt, on the ground
+            ApplyHurt(_mobData[first.Mob].Touch, first.Uid, first.Mob, _shot.HurtMiss ? 0.0 : 1.0); // the real formula; the dodge roll is fixed so a shot never flips: 0 dodges, 1 never does
+            if (_shot.Action != "stand1") // --action: the pose a moving or swinging player keeps while hurt, on the ground
             {
                 _mover.Reset();
                 _mover.Ground = standGround;
                 _mover.Y = standY;
-                for (int i = _shotHurtBlink ? 5 : 11; i > 0; i--) _hurt.Tick(); // 5 frames = purple step, 11 frames = normal step
-                _mover.Action = _shotAction;
-                _shownAction = _shotAction;
-                _frame = _shotFrame;
+                for (int i = _shot.HurtBlink ? 5 : 11; i > 0; i--) _hurt.Tick(); // 5 frames = purple step, 11 frames = normal step
+                _mover.Action = _shot.Action;
+                _shownAction = _shot.Action;
+                _frame = _shot.Frame;
                 return;
             }
             // Real physics, 60 steps a second: 5 steps = 83ms (purple flash step),
             // 8 steps = 133ms (normal step, near the top of the arc).
             _mover.Input = new PlayerInput { Walk = OwnWalk(), Jump = OwnJump() };
-            for (int i = _shotHurtBlink ? 5 : 8; i > 0; i--)
+            for (int i = _shot.HurtBlink ? 5 : 8; i > 0; i--)
             {
                 _mover.Update(1f / 60);
                 _hurt.Tick();
@@ -139,13 +139,13 @@ public partial class MushTownGame
             _frame = 0;
             return;
         }
-        if (_shotHit || _shotSkill != 0 || _shotDrop)
+        if (_shot.Hit || _shot.Skill != 0 || _shot.Drop)
         {
             var world = _localWorld!; // StartLocalWorld just built it
             var first = world.MobsOn(_mapId).FirstOrDefault()
                 ?? throw new InvalidDataException($"--hit/--skill/--drop needs mobs, map {_mapId} has none");
-            bool right = !wzSkill || _shotFacingRight; // the plain poses face right; a WZ skill follows --facing
-            int standOff = wzSkill ? (_shotStandoff > 0 ? _shotStandoff : 250) : 50; // a ball needs room to fly: a WZ skill stands 250 px from the first mob
+            bool right = !wzSkill || _shot.FacingRight; // the plain poses face right; a WZ skill follows --facing
+            int standOff = wzSkill ? (_shot.Standoff > 0 ? _shot.Standoff : 250) : 50; // a ball needs room to fly: a WZ skill stands 250 px from the first mob
             _mover.X = first.X + (right ? -standOff : standOff);
             _mover.Ground = SceneMath.ArrivalGround(_map.Footholds, (int)_mover.X, (int)first.Y)
                 ?? throw new InvalidDataException($"--hit/--skill/--drop found no ground near mob {first.Mob}");
@@ -156,18 +156,18 @@ public partial class MushTownGame
             _frame = 1;
             if (wzSkill)
             {
-                var script = _wzSkills[_shotSkill].Script;
+                var script = _wzSkills[_shot.Skill].Script;
                 if (script.Count > 0) // an action script is posed at the step --frame names (0-based; default the first)
                 {
-                    var step = script[Math.Min(_shotFrame, script.Count - 1)];
+                    var step = script[Math.Min(_shot.Frame, script.Count - 1)];
                     _mover.Action = step.Action;
                     _frame = step.Frame;
                 }
-                PoseWzSkill(world, _wzSkills[_shotSkill]);
+                PoseWzSkill(world, _wzSkills[_shot.Skill]);
                 SnapCamera();
                 return;
             }
-            if (_shotDrop)
+            if (_shot.Drop)
             {
                 // Fixed extra payouts so the shot proves several icons lay out
                 // in one row; source data still comes from the exported defs.
@@ -220,25 +220,25 @@ public partial class MushTownGame
     // before the cast and stays, so the pre and the post shot show the same scene. The effect is posed at its fourth frame (a thin one: the hero stays visible).
     private void PoseTeleport()
     {
-        _mover.X = _shotAt!.Value.X;
-        _mover.Ground = SceneMath.GroundBelow(_map.Footholds, (int)_mover.X, _shotAt.Value.Y ?? _map.Info.SpawnY)
+        _mover.X = _shot.At!.Value.X;
+        _mover.Ground = SceneMath.GroundBelow(_map.Footholds, (int)_mover.X, _shot.At.Value.Y ?? _map.Info.SpawnY)
             ?? throw new InvalidDataException($"--teleport found no ground at x {_mover.X}");
         _mover.Y = SceneMath.FootholdY(_mover.Ground, (int)_mover.X);
         ResetMotion();
-        _mover.FacingRight = _shotTeleport != "left";
+        _mover.FacingRight = _shot.Teleport != "left";
         _mover.Action = "stand1";
         _frame = 0;
-        if (_shotTeleportFrom == "rope") // hangs on the rope or ladder at --at (its x, the --at height)
+        if (_shot.TeleportFrom == "rope") // hangs on the rope or ladder at --at (its x, the --at height)
         {
-            var rope = SceneMath.FindLadder(_map.Ladders, _mover.X, _shotAt!.Value.Y ?? _map.Info.SpawnY)
+            var rope = SceneMath.FindLadder(_map.Ladders, _mover.X, _shot.At!.Value.Y ?? _map.Info.SpawnY)
                 ?? throw new InvalidDataException("--teleportfrom rope found no ladder or rope at --at");
             _mover.Climb = rope;
             _mover.Ground = null;
             _mover.X = rope.X;
-            _mover.Y = _shotAt!.Value.Y ?? _map.Info.SpawnY;
+            _mover.Y = _shot.At!.Value.Y ?? _map.Info.SpawnY;
             _mover.Action = rope.Ladder ? "ladder" : "rope";
         }
-        if (_shotTeleportFrom == "swing") // the swing is on: the attack lock holds the pose
+        if (_shot.TeleportFrom == "swing") // the swing is on: the attack lock holds the pose
         {
             string swing = RollSwing();
             _fighter.StartAttack(Delays(swing, Hero?.Skin ?? 0).Sum(), AttackScale());
@@ -247,26 +247,26 @@ public partial class MushTownGame
         }
         _shownAction = _mover.Action;
         SnapCamera();
-        if (_shotTeleportPre && _shotHoldMs == 0) return;
-        _upNow = _shotTeleport == "up";
-        _downNow = _shotTeleport == "down";
-        _dirNow = _shotTeleport == "left" ? -1 : _shotTeleport == "right" ? 1 : 0;
-        if (!_shotTeleportPre) // --teleportpre --hold only walks: no cast
+        if (_shot.TeleportPre && _shot.HoldMs == 0) return;
+        _upNow = _shot.Teleport == "up";
+        _downNow = _shot.Teleport == "down";
+        _dirNow = _shot.Teleport == "left" ? -1 : _shot.Teleport == "right" ? 1 : 0;
+        if (!_shot.TeleportPre) // --teleportpre --hold only walks: no cast
         {
             CastTeleport(_wzSkills[WzSkillData.Teleport]);
             foreach (var f in _fx) f.Frame = 3;
-            if (_shotFlyms > 0) RunShotFly(_shotFlyms); // the world runs on: Teleport Mastery's numbers and the stun icon age
+            if (_shot.Flyms > 0) RunShotFly(_shot.Flyms); // the world runs on: Teleport Mastery's numbers and the stun icon age
         }
-        if (_shotTeleportFrom != null) // one step: the pose of the new place (a swing keeps its pose, a rope hero stands now)
+        if (_shot.TeleportFrom != null) // one step: the pose of the new place (a swing keeps its pose, a rope hero stands now)
         {
             _mover.Input = new PlayerInput { Locked = _fighter.AttackLock > 0, Walk = OwnWalk(), Jump = OwnJump() };
             _mover.Update(1f / 60);
             _shownAction = _mover.Action;
             _frame = _fighter.AttackLock > 0 ? 1 : 0;
         }
-        if (_shotHoldMs == 0) return;
+        if (_shot.HoldMs == 0) return;
         _mover.Input = new PlayerInput { Dir = _dirNow, Walk = OwnWalk(), Jump = OwnJump() };
-        for (int i = _shotHoldMs * 60 / 1000; i > 0; i--) _mover.Update(1f / 60);
+        for (int i = _shot.HoldMs * 60 / 1000; i > 0; i--) _mover.Update(1f / 60);
         _shownAction = _mover.Action;
     }
 
@@ -274,8 +274,8 @@ public partial class MushTownGame
     // Client's own check (UpdateManaWave: the MP, the effect) and the air state and mover steps at 60 a second (see Program.cs).
     private void PoseManaWave()
     {
-        _mover.X = _shotAt!.Value.X;
-        _mover.Ground = SceneMath.GroundBelow(_map.Footholds, (int)_mover.X, _shotAt.Value.Y ?? _map.Info.SpawnY)
+        _mover.X = _shot.At!.Value.X;
+        _mover.Ground = SceneMath.GroundBelow(_map.Footholds, (int)_mover.X, _shot.At.Value.Y ?? _map.Info.SpawnY)
             ?? throw new InvalidDataException($"--manawave found no ground at x {_mover.X}");
         _mover.Y = SceneMath.FootholdY(_mover.Ground, (int)_mover.X);
         float standY = _mover.Y;
@@ -297,9 +297,9 @@ public partial class MushTownGame
                 _frame = PoseFrame(_mover.Action, 0);
             }
         }
-        int hold = _shotHoldMs > 0 ? _shotHoldMs : _shotManaWave == "float" ? 1000 : _shotManaWave is "release" or "timeout" ? 240 : 250;
+        int hold = _shot.HoldMs > 0 ? _shot.HoldMs : _shot.ManaWave == "float" ? 1000 : _shot.ManaWave is "release" or "timeout" ? 240 : 250;
         int frames = Math.Max(1, hold * 60 / 1000);
-        switch (_shotManaWave)
+        switch (_shot.ManaWave)
         {
             case "boost":
                 Step(frames, true, true, true);
@@ -326,13 +326,13 @@ public partial class MushTownGame
                 Step(frames, false, true, true); // pressed again and held: the slow fall
                 break;
         }
-        Console.WriteLine($"manawave {_shotManaWave}: {hold} ms in, feet height {_mover.Y:F1} (stand {standY:F0}, so {standY - _mover.Y:F1} px up), speed {_mover.Vy:F1}, MP {_save!.Slots[_slot]!.Mp}");
+        Console.WriteLine($"manawave {_shot.ManaWave}: {hold} ms in, feet height {_mover.Y:F1} (stand {standY:F0}, so {standY - _mover.Y:F1} px up), speed {_mover.Vy:F1}, MP {_save!.Slots[_slot]!.Mp}");
         _shownAction = _mover.Action;
         SnapCamera();
     }
 
-    // A WZ damage skill (Energy Bolt, Flame Orb): pay best-effort, let the mobs gather (--aiticks), then cast with a fixed
-    // seed, so the numbers are the same every run. A skill with a ball judges when the ball arrives, and one with no ball but
+    // A WZ damage skill (Energy Bolt, Flame Orb): pay best-effort, let the mobs gather (--aiticks), then run the steps (ShotOptions.Steps; the
+    // main cast comes first when the list has none): the main cast is with a fixed seed, so the numbers are the same every run. A skill with a ball judges when the ball arrives, and one with no ball but
     // a body action (Flame Orb) at the action's attack frame (300 ms), so --flyms <ms>
     // runs the world that long after the cast (16 ms steps): the cast effect starts at once, the ball appears at the
     // body action's attack frame (Energy Bolt: 390 ms), then it flies, explodes, and the numbers rise on arrival.
@@ -345,21 +345,50 @@ public partial class MushTownGame
     {
         if (wz.Kind != WzSkillData.KindActive || !wz.Common.ContainsKey("damage"))
             throw new InvalidDataException($"--skill {wz.SkillId} is not a WZ damage skill (no pose)");
-        if (_shotMp > 0 && _save?.Slots[_slot] is { } hero) hero.Mp = _shotMp;
+        if (_shot.Mp > 0 && _save?.Slots[_slot] is { } hero) hero.Mp = _shot.Mp;
         TryPayWzSkill(wz); // best-effort, like the window shots: the demo has no one to fail
         RunShotAi();
-        if (_shotIfrit) // --ifrit: Ifrit comes up first (cast with its own numbers), 2 s later the --skill cast follows
-        {
-            var ifrit = _wzSkills[WzSkillData.Ifrit];
-            world.SkillStrike(_mapId, _mover.X, _mover.Y, _mover.FacingRight, new Random(1), ShotBuild().WithPassive(ElementalWeakness.Prop, 0), ifrit.SkillId, (int)ifrit.Value("damage", ifrit.MaxLevel));
-            ApplyWorldFx(world);
-            RunShotFly(2000);
-        }
-        int pct = (int)wz.Value("damage", wz.MaxLevel);
+        var main = new ShotStep(ShotStepKind.Cast, wz.SkillId);
+        Build build = default; // the main cast sets it: the later steps cast with the same build
+        foreach (var step in _shot.Steps.Contains(main) ? _shot.Steps : _shot.Steps.Prepend(main))
+            switch (step.Kind)
+            {
+                case ShotStepKind.Cast when step == main:
+                    build = ShotSkillBuild();
+                    ShotMainCast(world, wz, build);
+                    break;
+                case ShotStepKind.Cast: // another skill first (Ifrit comes up with its own numbers, then the --skill cast follows)
+                    var other = _wzSkills[step.Arg];
+                    world.SkillStrike(_mapId, _mover.X, _mover.Y, _mover.FacingRight, new Random(1), ShotBuild().WithPassive(ElementalWeakness.Prop, 0), other.SkillId, (int)other.Value("damage", other.MaxLevel));
+                    ApplyWorldFx(world);
+                    break;
+                case ShotStepKind.Fly:
+                    RunShotFly(step.Arg);
+                    break;
+                case ShotStepKind.Recast:
+                    ShotRecast(world, wz, build, step.Arg);
+                    break;
+                case ShotStepKind.Hop: // the hero changes map, Ifrit comes along (a fly step then runs on there)
+                    TravelTo(step.Arg);
+                    _loadBeat = 0; // shots skip Update: the black beat would never end
+                    break;
+            }
+    }
+
+    // The build of the --skill cast: the posed build without Elemental Weakness, plus the chances --ignite and --meteor ask for.
+    private Build ShotSkillBuild()
+    {
         var build = ShotBuild().WithPassive(ElementalWeakness.Prop, 0);
-        if (_shotIgnite) build = build.WithPassive(Ignite.Prop, 100);
-        if (_shotMeteor) build = build.WithPassive(MeteorPassive.Prop, 100);
-        if (_shotWeak)
+        if (_shot.Ignite) build = build.WithPassive(Ignite.Prop, 100);
+        if (_shot.Meteor) build = build.WithPassive(MeteorPassive.Prop, 100);
+        return build;
+    }
+
+    // The main cast of the --skill pose: the --weak cast before it, Mist Eruption's own mist, then the cast, its hits, and the --flyms run.
+    private void ShotMainCast(MobWorld world, WzSkillData wz, Build build)
+    {
+        int pct = (int)wz.Value("damage", wz.MaxLevel);
+        if (_shot.Weak)
         {
             world.SkillStrike(_mapId, _mover.X, _mover.Y, _mover.FacingRight, new Random(1), build.WithPassive(ElementalWeakness.Prop, 100), wz.SkillId, pct);
             world.TakeLaunches(); // unseen: the ball is not drawn
@@ -384,50 +413,48 @@ public partial class MushTownGame
             RunShotFly(800, showStrikes: false); // the zone starts at 580 ms: 220 ms of life when the cast follows
         }
         SpawnCastFx(wz.SkillId, _mover.X, _mover.Y, _mover.FacingRight);
-        if (_shotFlyms == 0) _fx[0].Frame = 5; // mid-effect: the small first frames prove nothing
+        if (_shot.Flyms == 0) _fx[0].Frame = 5; // mid-effect: the small first frames prove nothing
         foreach (var h in world.SkillStrike(_mapId, _mover.X, _mover.Y, _mover.FacingRight, new Random(0), build, wz.SkillId, pct))
             ApplyHit(h.Uid, h.Damage, h.HpLeft, true, h.Exp, h.Skill, h.Crit, h.Settle, h.MpGain);
         foreach (var l in world.TakeLaunches()) SpawnBall(l.Skill, l.FromX, l.FromY, l.ToX, l.ToY, l.DelayMs);
         ApplyWorldFx(world);
         DrainDrops(world, animate: false);
-        RunShotFly(_shotFlyms);
-        if (_shotRecastMs > 0 && wz.Traits.HasFlag(SkillTraits.PoolTotem)) // --recast with a summon: an Explosion (a fire hit, without its cast art) at the same place, which blows up the pools its box touches (the chain and the growing back follow)
+        RunShotFly(_shot.Flyms);
+    }
+
+    // A recast step, ms long. With a summon that pools (Creeping Toxin): an Explosion (a fire hit, without its cast art) at the same place, which blows up the pools its box touches (the chain and the growing back follow).
+    // With Ifrit: the hero steps 400 px forward and the world runs on, so Ifrit flies after it. Any other skill: the same cast again at the same mobs, never a crit, while the numbers of the first are still up.
+    private void ShotRecast(MobWorld world, WzSkillData wz, Build build, int ms)
+    {
+        if (wz.Traits.HasFlag(SkillTraits.PoolTotem))
         {
             var orb = _wzSkills[WzSkillData.Explosion]; // its cast art is not drawn: it would cover the pools, and only its box matters here
             foreach (var h in world.SkillStrike(_mapId, _mover.X, _mover.Y, _mover.FacingRight, new Random(1), build with { CritPct = 0 }, orb.SkillId, (int)orb.Value("damage", orb.MaxLevel)))
                 ApplyHit(h.Uid, h.Damage, h.HpLeft, true, h.Exp, h.Skill, h.Crit, h.Settle, h.MpGain);
             ApplyWorldFx(world);
-            RunShotFly(_shotRecastMs);
         }
-        else if (_shotHop > 0 && wz.Traits.HasFlag(SkillTraits.AttackSummon)) // --hop with Ifrit: the hero changes map, Ifrit comes along; --recast then runs on there
-        {
-            TravelTo(_shotHop);
-            _loadBeat = 0; // shots skip Update: the black beat would never end
-            RunShotFly(Math.Max(_shotRecastMs, 100)); // the first tick carries Ifrit
-        }
-        else if (_shotRecastMs > 0 && wz.Traits.HasFlag(SkillTraits.AttackSummon)) // --recast with Ifrit: the hero steps 400 px forward and the world runs on, so Ifrit flies after it
+        else if (wz.Traits.HasFlag(SkillTraits.AttackSummon))
         {
             _mover.X += _mover.FacingRight ? 400 : -400;
             SnapCamera();
-            RunShotFly(_shotRecastMs);
         }
-        else if (_shotRecastMs > 0) // --recast: the same cast again at the same mobs, never a crit, while the numbers of the first are still up
+        else
         {
             if (wz.Traits.HasFlag(SkillTraits.GroundZone)) { _mover.X += _mover.FacingRight ? 400 : -400; SnapCamera(); } // a zone rings its caster: step aside so the two clouds stand apart
-            foreach (var h in world.SkillStrike(_mapId, _mover.X, _mover.Y, _mover.FacingRight, new Random(1), build with { CritPct = 0 }, wz.SkillId, pct))
+            foreach (var h in world.SkillStrike(_mapId, _mover.X, _mover.Y, _mover.FacingRight, new Random(1), build with { CritPct = 0 }, wz.SkillId, (int)wz.Value("damage", wz.MaxLevel)))
                 ApplyHit(h.Uid, h.Damage, h.HpLeft, true, h.Exp, h.Skill, h.Crit, h.Settle, h.MpGain);
             foreach (var l in world.TakeLaunches()) SpawnBall(l.Skill, l.FromX, l.FromY, l.ToX, l.ToY, l.DelayMs);
             ApplyWorldFx(world);
             DrainDrops(world, animate: false);
-            RunShotFly(_shotRecastMs);
         }
+        RunShotFly(ms);
     }
 
     // --timers: above 0 the shield is cast and spent for real (BlockStatus x10: the cooldown starts), the effects play out, and the cooldown is aged until
     // that many seconds of the 240 s are left.
     private void PoseTimers()
     {
-        if (_shotTimers > 0)
+        if (_shot.Timers > 0)
         {
             var wz = _wzSkills[WzSkillData.ElementalAdaptation];
             _save!.Slots[_slot]!.Mp = MaxMpNow(); // enough MP for the cast and ten blocks
@@ -436,7 +463,7 @@ public partial class MushTownGame
                 throw new InvalidDataException("--timers cannot cast the shield: the demo needs the job (--job 210)");
             for (int i = 0; i < 10; i++) BlockStatus();
             RunShotFly(2500);
-            _fighter.Tick(_fighter.Cooldowns[wz.SkillId] - _shotTimers * 1000f);
+            _fighter.Tick(_fighter.Cooldowns[wz.SkillId] - _shot.Timers * 1000f);
         }
     }
 
@@ -467,11 +494,11 @@ public partial class MushTownGame
     // show; touches don't (the demo must not die mid-pose). Zero ticks skips.
     private void RunShotAi()
     {
-        for (int i = 0; i < _shotAiticks; i++) ShotTick(100);
+        for (int i = 0; i < _shot.Aiticks; i++) ShotTick(100);
     }
 
     // The posed build; --crit forces a 100% crit rate so the real chain shows the critical number.
-    private Build ShotBuild() => _shotCrit ? CurrentBuild() with { CritPct = 100 } : CurrentBuild();
+    private Build ShotBuild() => _shot.Crit ? CurrentBuild() with { CritPct = 100 } : CurrentBuild();
 
     // One world step at the posed feet: the balls that arrived strike (shown unless asked not to), the mobs move.
     // --mark <1..3>: stand the hero beside the first mob (facing it) and set that many Empirical Knowledge stacks on it. The mark
@@ -490,7 +517,7 @@ public partial class MushTownGame
         _mover.FacingRight = false;
         _mover.Action = "stand1";
         _frame = 0;
-        world.SetMarkStacks(first.Uid, 0, Math.Min(_shotMark, 3), 600000);
+        world.SetMarkStacks(first.Uid, 0, Math.Min(_shot.Mark, 3), 600000);
         SnapCamera();
     }
 

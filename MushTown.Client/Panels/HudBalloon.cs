@@ -57,7 +57,7 @@ public partial class MushTownGame
     // (*balloonring* shots pose the pink ring, the way *chatmin* poses a fold.)
     private BalloonStyleData BalloonStyle()
     {
-        if (_shotBalloonRing) return _balloonStyles[_shotPath!.Contains("blue") ? 7 : 1]; // *balloonring* poses a chat ring: a shot never equips one
+        if (_shotBalloonRing) return _balloonStyles[_shot.Path!.Contains("blue") ? 7 : 1]; // *balloonring* poses a chat ring: a shot never equips one
         return _balloonStyles[ItemData.WornBalloonStyle(_save?.Slots[_slot]?.Equips, _items)];
     }
 

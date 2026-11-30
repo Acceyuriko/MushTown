@@ -1,0 +1,69 @@
+namespace MushTown.Client;
+
+// What one --shot asks for. Program.cs parses the command line into this record and checks it; MushTownGame reads it.
+// Path null means no shot. The notes of each option are in Program.cs (the header comment and the usage).
+public sealed record ShotOptions
+{
+    public string? Path { get; set; } // --shot <file.png>
+    public int Map { get; set; } = 10000; // --map
+    public int Travel { get; set; } // --travel <id>: travel to that map first (the world map travel)
+    public string Action { get; set; } = "stand1"; // --action
+    public int Frame { get; set; } // --frame
+    public bool FacingRight { get; set; } // --facing right
+    public int? Skin { get; set; } // --skin <0..5>: the shot demo's skin (null = not passed)
+    public string? Screen { get; set; } // --screen
+    public (int X, int Y)? Hover { get; set; } // --hover <x,y>: where the shot puts the mouse
+    public int Talk { get; set; } // --talk <npc>: which NPC the talk shot opens
+    public int Job { get; set; } // --job <id>: which class the shot poses (stat and skill shots: the demo plays it)
+    public int SkillTab { get; set; } = 1; // --skilltab: which tab the skill window opens on (0 beginner, 1 Warrior, ...)
+    public bool Wear { get; set; } // --wear: the demo wears its whole EQUIP bag
+    public string? WearOnly { get; set; } // --wear-only: keep only these comma-separated slots
+    public int Aiticks { get; set; } // --aiticks <n>: n 100ms AI steps at the posed feet
+    public bool Hit { get; set; } // --hit
+    public bool Drop { get; set; } // --drop: swing until the first kill, show its drops
+    public long Dmg { get; set; } // --dmg <n>: one posed floating damage number
+    public int? DmgSkin { get; set; } // --dmgskin <id>: that number's skin
+    public bool Crit { get; set; } // --crit
+    public bool Hurt { get; set; } // --hurt: the player takes one posed hit
+    public bool HurtBlink { get; set; } // --hurtblink: the same arc in the purple flash step
+    public bool HurtPre { get; set; } // --hurtpre: the same stage before the hit
+    public bool HurtMiss { get; set; } // --hurtmiss: the touch dodges
+    public int Skill { get; set; } // --skill <id>: 0 means no skill pose
+    public bool Weak { get; set; } // --weak: the --skill cast lands on mobs already marked by Elemental Weakness
+    public bool Ignite { get; set; } // --ignite: the --skill cast has Ignite's chance 100% (the wall starts)
+    public bool Meteor { get; set; } // --meteor: the --skill hits have Meteor Shower's passive chance 100% (every mob hit takes a meteor)
+    public int Flyms { get; set; } // --flyms <ms>: the world runs this long after the --skill cast (effect, attack frame, ball, explosion, numbers)
+    public int Standoff { get; set; } // --standoff <px>: how far from the first mob a WZ --skill caster stands (0 = the default 250)
+    public int Mp { get; set; } // --mp <n>: the hero's MP before a --skill cast (0: as it is)
+    public int Blocks { get; set; } // --blocks <n>: after the --skill 2111011 cast, n statuses are blocked (the shield loses n layers)
+    public List<ShotStep> Steps { get; set; } = new(); // --step <kind>:<n> (repeatable), or the old --ifrit, --hop and --recast turned into steps by Program.cs: the --skill pose runs them in order
+    public string? Teleport { get; set; } // --teleport <left|right|up|down>: cast Teleport that way from --at
+    public (int X, int? Y)? At { get; set; } // --at <x>[,<y>]: the feet x (and height) of the --teleport and --manawave poses
+    public int HoldMs { get; set; } // --hold <ms>: the Left/Right key stays held this long after the --teleport cast
+    public bool TeleportPre { get; set; } // --teleportpre: the stage before the cast
+    public string? TeleportFrom { get; set; } // --teleportfrom <rope|swing>: the stage the --teleport cast starts from
+    public string? ManaWave { get; set; } // --manawave <boost|air|float|release|timeout>: play Mana Wave from --at
+    public int Mark { get; set; } // --mark <1..3>: pose that many Empirical Knowledge stacks on the nearest mob
+    public int Drain { get; set; } = -1; // --drain <0..5>: pose that many Elemental Drain layers (the buff icon and the two stat rows)
+    public int Aim { get; set; } // --aim <1..5>: pose that many Arcane Aim stacks (the buff bar icon and its gold count)
+    public int Timers { get; set; } = -1; // --timers <0..239>: stage the countdowns (0 stages nothing; above 0 the shield is spent and its cooldown aged to that many seconds left)
+}
+
+// One step of the --skill pose, in the order they run: cast:<id> casts that skill (the --skill id is the main cast with its --flyms run; another id is a plain cast, like Ifrit before a sweep),
+// fly:<ms> runs the world that long, recast:<ms> casts again and runs that long (what it does depends on the --skill, see GameShot.cs), hop:<map> changes map (Ifrit comes along).
+// Without a cast of the --skill in the list the main cast runs first.
+public enum ShotStepKind { Cast, Fly, Recast, Hop }
+
+public readonly record struct ShotStep(ShotStepKind Kind, int Arg)
+{
+    // "cast:2121005", "fly:2000": the kind, a colon and a positive number
+    public static bool TryParse(string text, out ShotStep step)
+    {
+        step = default;
+        string[] part = text.Split(':');
+        ShotStepKind? kind = part[0] switch { "cast" => ShotStepKind.Cast, "fly" => ShotStepKind.Fly, "recast" => ShotStepKind.Recast, "hop" => ShotStepKind.Hop, _ => null };
+        if (part.Length != 2 || kind == null || !int.TryParse(part[1], out int arg) || arg <= 0) return false;
+        step = new ShotStep(kind.Value, arg);
+        return true;
+    }
+}

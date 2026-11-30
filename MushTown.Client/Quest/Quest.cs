@@ -203,12 +203,12 @@ public partial class MushTownGame
     // and opens the menu. Missing quest/NPC/ground fails loud, like other poses.
     private void SetupShotQuests()
     {
-        if (_shotScreen is not ("quest" or "questask" or "questforfeit" or "questpick" or "talk" or "shop" or "shopscroll" or "shopnotice")) return;
+        if (_shot.Screen is not ("quest" or "questask" or "questforfeit" or "questpick" or "talk" or "shop" or "shopscroll" or "shopnotice")) return;
         _save ??= new SaveData();
         var chara = _save.Slots[_slot] ??= DemoChara();
-        if (_shotScreen is "quest" or "questask" or "questforfeit" or "questpick")
+        if (_shot.Screen is "quest" or "questask" or "questforfeit" or "questpick")
         {
-            if (_shotScreen == "questask")
+            if (_shot.Screen == "questask")
             {
                 if (!_questLog.CanAccept(chara, 36301))
                     throw new InvalidDataException("questask shot needs quest 36301 to be available");
@@ -225,15 +225,15 @@ public partial class MushTownGame
             _questLog.Accept(chara, 90002); // a second helper row
             _questLog.Accept(chara, 1027);  // a third helper row
             chara.QuestHelper.AddRange(new[] { 90001, 90002, 1027 });
-            _questSel = _shotScreen is "questforfeit" or "questpick" ? 90001 : 0; // quest shows the empty info panel
-            if (_shotScreen == "questforfeit") AskQuestForfeit(90001);
+            _questSel = _shot.Screen is "questforfeit" or "questpick" ? 90001 : 0; // quest shows the empty info panel
+            if (_shot.Screen == "questforfeit") AskQuestForfeit(90001);
             return;
         }
-        var npc = _npcArts.FirstOrDefault(a => a.Spawn.NpcId == _shotTalk)?.Spawn
-            ?? throw new InvalidDataException($"--talk needs NPC {_shotTalk} on map {_mapId}");
+        var npc = _npcArts.FirstOrDefault(a => a.Spawn.NpcId == _shot.Talk)?.Spawn
+            ?? throw new InvalidDataException($"--talk needs NPC {_shot.Talk} on map {_mapId}");
         _mover.X = npc.X - 30;
         _mover.Ground = SceneMath.ArrivalGround(_map.Footholds, (int)_mover.X, npc.Cy)
-            ?? throw new InvalidDataException($"--talk found no ground near NPC {_shotTalk}");
+            ?? throw new InvalidDataException($"--talk found no ground near NPC {_shot.Talk}");
         _mover.Y = SceneMath.FootholdY(_mover.Ground, (int)_mover.X);
         ResetMotion();
         _mover.FacingRight = true;
@@ -244,41 +244,41 @@ public partial class MushTownGame
         _talkReward = 0;
         _talkPage = 0;
         // The talk shots can pose the two quest pages without clicking through them.
-        string shotName = Path.GetFileNameWithoutExtension(_shotPath!);
-        if (_shotScreen == "talk" && shotName.Contains("accept"))
+        string shotName = Path.GetFileNameWithoutExtension(_shot.Path!);
+        if (_shot.Screen == "talk" && shotName.Contains("accept"))
         {
             if (!_questLog.CanAccept(chara, 90002))
                 throw new InvalidDataException("talkaccept shot needs quest 90002 to be available");
             _talkQuest = 90002;
         }
-        else if (_shotScreen == "talk" && shotName.Contains("yes"))
+        else if (_shot.Screen == "talk" && shotName.Contains("yes"))
         {
             if (!_questLog.CanAccept(chara, 90002))
                 throw new InvalidDataException("talkyes shot needs quest 90002 to be available");
             _talkQuest = 90002;
             _talkPage = TalkPages().Count - 1;
         }
-        else if (_shotScreen == "talk" && shotName.Contains("complete"))
+        else if (_shot.Screen == "talk" && shotName.Contains("complete"))
         {
             if (!chara.Quests.Contains(90002) && !_questLog.Accept(chara, 90002))
                 throw new InvalidDataException("talkcomplete shot needs quest 90002 to be available");
             _talkQuest = 90002;
             _talkPage = TalkPages().Count - 1;
         }
-        else if (_shotScreen == "talk" && shotName.Contains("reward"))
+        else if (_shot.Screen == "talk" && shotName.Contains("reward"))
         {
             if (!chara.Quests.Contains(90002) && !_questLog.Accept(chara, 90002))
                 throw new InvalidDataException("talkreward shot needs quest 90002 to be available");
             _talkQuest = 90002;
             CompleteQuest(90002);
         }
-        if (_shotScreen is "shop" or "shopscroll" or "shopnotice") // the same call the talk entry makes (non-keepers fail loud)
+        if (_shot.Screen is "shop" or "shopscroll" or "shopnotice") // the same call the talk entry makes (non-keepers fail loud)
         {
             if (!NpcHasShop(npc.NpcId))
-                throw new InvalidDataException($"NPC {_shotTalk} keeps no shop");
+                throw new InvalidDataException($"NPC {_shot.Talk} keeps no shop");
             OpenShop(npc.NpcId);
-            if (_shotScreen == "shopnotice") _shopNotice = "Not enough mesos.\nYou need 1,000 mesos.";
-            else if (_shotScreen == "shopscroll")
+            if (_shot.Screen == "shopnotice") _shopNotice = "Not enough mesos.\nYou need 1,000 mesos.";
+            else if (_shot.Screen == "shopscroll")
             {
                 foreach (int id in _potions.Concat(_equips).Distinct())
                     if (_shopStock.Count < 12 && !_shopStock.Contains(id)) _shopStock.Add(id);

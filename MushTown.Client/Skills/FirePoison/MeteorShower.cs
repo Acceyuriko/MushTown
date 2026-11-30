@@ -20,7 +20,7 @@ public partial class MushTownGame
     private void SpawnMeteors(WzSkillData wz, float x, float y, bool facingRight)
     {
         var mobs = _mobs.Values.Where(m => m.Hp > 0).Select(m => new MeteorLayout.Target(m.X, m.Y, m.Frames[0].OriginY));
-        var targets = MeteorLayout.Targets(wz, x, y, facingRight, mobs, WzSkillData.MeteorTiles, new Random());
+        var targets = MeteorLayout.Targets(wz, x, y, facingRight, mobs, WzSkillData.MeteorTiles, _rng);
         for (int i = 0; i < targets.Count; i++)
         {
             var art = wz.Art[$"tile{i}"];

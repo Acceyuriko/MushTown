@@ -639,8 +639,8 @@ public partial class MushTownGame
     // than the input field. A shot never runs Update, so it is posed here.
     private void PoseShotChat()
     {
-        if (_shotPath == null) return;
-        string name = Path.GetFileNameWithoutExtension(_shotPath);
+        if (_shot.Path == null) return;
+        string name = Path.GetFileNameWithoutExtension(_shot.Path);
         if (name.Contains("chatmin")) _chatWindow.FoldForShot();
         if (name.Contains("chattype")) _chatWindow.TypeForShot("asdfasdfasdfasdfasdfasdfasdfasdfasdfasdf");
         if (name.Contains("chatlong")) _chatWindow.LongForShot();

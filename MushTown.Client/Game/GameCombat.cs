@@ -27,7 +27,7 @@ public partial class MushTownGame
         var chara = _save?.Slots[_slot];
         if (chara == null || _death.Dead || _hurt.Invincible) return false; // CLI sessions have no one to hurt, a tombstone cannot be hit, and an invincible player is not hit (so no dodge either)
         var mob = _mobData[mobId];
-        if (mobAtk > 0 && (dodgeRoll ?? Random.Shared.NextDouble()) * 100.0
+        if (mobAtk > 0 && (dodgeRoll ?? _rng.NextDouble()) * 100.0
             < MobTouch.DodgeChance(_stats.IntValue(StatKey.DEX), _stats.IntValue(StatKey.LUK), mob.Acc, mob.Level, chara.Level))
         {
             var miss = TakeNumber();
@@ -37,7 +37,7 @@ public partial class MushTownGame
             return false;
         }
         long damage = mobAtk <= 0 ? 0 : DamageChain.TakenDamage(_stats,
-            MobTouch.Damage(mobAtk, mob.Level, chara.Level, OwnDef(), _map.Info.BarrierArc, PlayerArc, Random.Shared.NextDouble()));
+            MobTouch.Damage(mobAtk, mob.Level, chara.Level, OwnDef(), _map.Info.BarrierArc, PlayerArc, _rng.NextDouble()));
         long dealt = _hurt.Apply(chara, damage, MagicGuardPct(chara)); // Magic Guard: MP pays its share, HP the rest
         if (dealt == 0) return false; // invincible or harmless touch: no number, no death
         var num = TakeNumber();
@@ -49,7 +49,7 @@ public partial class MushTownGame
             return true;
         }
         if (_mobs.TryGetValue(mobUid, out var source)
-            && HurtGuard.KnocksBack(100 - OwnKnockbackResistance(), Random.Shared.Next(100)))
+            && HurtGuard.KnocksBack(100 - OwnKnockbackResistance(), _rng.Next(100)))
             _mover.Knock(HurtGuard.KnockDir(_mover.X, source.X));
         return false;
     }

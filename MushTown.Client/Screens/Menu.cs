@@ -88,15 +88,15 @@ public partial class MushTownGame
         string dataDir = Path.Combine(Path.GetDirectoryName(_assetsDir)!, "data");
         _savesPath = Path.Combine(dataDir, "saves.json");
         Window.TextInput += (_, e) => MenuTextInput(e.Character);
-        if (_shotPath == null && !_host && _joinHost == null) // real menu session only: CLI never touches saves
+        if (_shot.Path == null && !_host && _joinHost == null) // real menu session only: CLI never touches saves
         {
             _store = SaveStore.Load(_savesPath, InputController.IsSingleKey);
             _rollLog ??= new RollLog(NetLogPath());
             _screen = Screen.Saves; // every launch starts at saves (no session skip)
         }
-        if (_shotPath != null) // every shot rides on the demo save: the HUD, the name plate and the panels read it
+        if (_shot.Path != null) // every shot rides on the demo save: the HUD, the name plate and the panels read it
         {
-            _store = DemoStore(_shotSkin ?? 0);
+            _store = DemoStore(_shot.Skin ?? 0);
             _saveSlot = 0;
             _save = _store.Saves[0];
             // What each --screen poses (the options and the shots Program.cs already describes are not repeated):
@@ -177,14 +177,14 @@ public partial class MushTownGame
             if (shotScreen == "cashuserename") PoseCashUse(5400000);
             if (shotScreen is "dropqty" or "dropqtymax") PoseDropQuantity(shotScreen == "dropqtymax");
             if (shotScreen == "invscroll") { _showInv = true; _invTab = 1; FillInvScrollShot(); }
-            if (shotScreen == "stat200" || (shotScreen == null && _shotJob != 0)) // a hero fresh from the create page: its level, vitals and stats ride on the demo hero
+            if (shotScreen == "stat200" || (shotScreen == null && _shot.Job != 0)) // a hero fresh from the create page: its level, vitals and stats ride on the demo hero
             {
-                var fresh = new SaveStore().CreateHero(0, 0, "hero", _shotJob != 0 ? _shotJob : StatTables.FirePoisonMage);
+                var fresh = new SaveStore().CreateHero(0, 0, "hero", _shot.Job != 0 ? _shot.Job : StatTables.FirePoisonMage);
                 var demo = _save!.Slots[0]!;
                 (demo.Job, demo.Level, demo.Exp, demo.Hp, demo.Mp) = (fresh.Job, fresh.Level, fresh.Exp, fresh.Hp, fresh.Mp);
                 (demo.Str, demo.Dex, demo.Int, demo.Luk) = (fresh.Str, fresh.Dex, fresh.Int, fresh.Luk);
             }
-            if (shotScreen is "stat" or "stat2" or "stat200" or "equipui" or "equipsetpart" or "decorations" or "hud" || (shotScreen == null && _shotJob != 0))
+            if (shotScreen is "stat" or "stat2" or "stat200" or "equipui" or "equipsetpart" or "decorations" or "hud" || (shotScreen == null && _shot.Job != 0))
                 DressDemoForShot(shotScreen is "equipui" or "decorations");
             if (shotScreen == "equipsetpart") // three of the six set pieces worn: hat, overall, wand
                 _save!.Slots[_slot]!.Equips!.RemoveAll(id => id is ItemData.StarterGloves or ItemData.StarterShoes or ItemData.StarterCape);
@@ -219,7 +219,7 @@ public partial class MushTownGame
                 }
                 ShowWindow(HotkeyAction.Equip);
             }
-            if (shotScreen is "skill" or "skillscroll") { _showSkill = true; _skillTab = _shotSkillTab; }
+            if (shotScreen is "skill" or "skillscroll") { _showSkill = true; _skillTab = _shot.SkillTab; }
             if (shotScreen == "skillscroll") _skillScroll = int.MaxValue; // the beginner list at its end (the build clamps it)
             if (shotScreen is "quest" or "questask" or "questforfeit" or "questpick") _showQuest = true;
             if (shotScreen == "settings") _showSettings = true;
@@ -280,7 +280,7 @@ public partial class MushTownGame
                 else
                 {
                     _showSkill = true;
-                    _skillTab = _shotSkillTab;
+                    _skillTab = _shot.SkillTab;
                     ShowWindow(HotkeyAction.MacroList);
                     if (shotScreen == "macromove") PickMacroSlot(0, 1); // the Elemental Adaptation slot comes up: its slot draws blank
                     if (shotScreen == "macrohold") Hold(new BindTarget(BindKind.Skill, WzSkillData.EnergyBolt)); // the hand holds an active skill over the slots
@@ -602,7 +602,7 @@ public partial class MushTownGame
         // saving menu-time coordinates would wipe the real saved position.
         // Shots never save: shot mode rides on a demo store, so saving
         // would wipe the player's real saves file.
-        if (_shotPath != null || _save == null || _screen != Screen.Game) return;
+        if (_shot.Path != null || _save == null || _screen != Screen.Game) return;
         var chara = _save.Slots[_slot]!;
         _hand.Return(); // the held cell preview clears; bag counts never moved (the hand is never saved)
         chara.Map = _mapId;

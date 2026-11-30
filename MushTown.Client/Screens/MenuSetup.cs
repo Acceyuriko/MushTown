@@ -43,7 +43,7 @@ public partial class MushTownGame
     private void BuildSetupScene()
     {
         // Shots never run Update, so the doll gets its frame from --frame there.
-        _setupFrame = _shotPath != null ? _shotFrame : 0;
+        _setupFrame = _shot.Path != null ? _shot.Frame : 0;
         _setupMs = 0;
         _menuScene = new Scene();
         var bg = new GameObject { NoHit = true };
@@ -130,7 +130,7 @@ public partial class MushTownGame
     {
         // the doll on the card plays the stand1 frames, like the in-game character
         _setupMs += dtMs;
-        if (_shotPath == null)
+        if (_shot.Path == null)
             _setupFrame = Idle.Frame("stand1", Delays("stand1", 0), _setupMs);
         SfxOnHover(_scenes.Current?.Hover(gx, gy) ?? "");
         if (esc) { SetupToJob(); return; }

@@ -17,7 +17,7 @@ public partial class MushTownGame
         _hand.Return();
         ClearHeld();
         _uiScene.ClearHover();
-        if (_shotPath != null) return; // shots have no world/session to leave
+        if (_shot.Path != null) return; // shots have no world/session to leave
 
         if (_net != null && _net.Connected)
         {
@@ -38,7 +38,7 @@ public partial class MushTownGame
     {
         if (!_cashShopScene) return;
         _cashShopScene = false;
-        if (_shotPath == null && _net != null && _net.Connected)
+        if (_shot.Path == null && _net != null && _net.Connected)
         {
             ClearPeers();
             ClearMobs();

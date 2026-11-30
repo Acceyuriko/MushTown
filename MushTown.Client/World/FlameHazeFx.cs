@@ -38,7 +38,7 @@ public sealed class FlameHazeFx : Component
     public WzArt GroupArt(int group) => _arts[group];
 
     // A pooled node comes back clean: the start sets the four groups, the body box and the clock.
-    public void Start(WzSkillData wz, float centerX, float feetY, float halfW, int bodyH)
+    public void Start(WzSkillData wz, float centerX, float feetY, float halfW, int bodyH, Random rng)
     {
         _arts = Enumerable.Range(0, WzSkillData.FlameHazeGroups).Select(g => wz.Art[$"special{g}"]).ToArray();
         _centerX = centerX;
@@ -48,7 +48,7 @@ public sealed class FlameHazeFx : Component
         _ageMs = 0;
         _nextMs = StartMs;
         _bursts.Clear();
-        _rng = new Random();
+        _rng = rng;
         Owner.Dead = false;
     }
 

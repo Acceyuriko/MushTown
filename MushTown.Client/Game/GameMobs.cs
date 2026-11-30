@@ -103,7 +103,7 @@ public partial class MushTownGame
     // reads the count the server last sent. A shot stages a fixed count (--drain).
     private int CurrentDrainLayers()
     {
-        if (_shotDrain >= 0) return _shotDrain;
+        if (_shot.Drain >= 0) return _shot.Drain;
         if (_localWorld != null) return _localWorld.DrainLayers(_mapId, _mover.X, _mover.Y, DrainMaxNow(), 0);
         return _drainLayers;
     }
@@ -261,7 +261,7 @@ public partial class MushTownGame
         if (settle && mine && !dot && _save?.Slots[_slot] is { Job: StatTables.FirePoisonMage } && _wzSkills.ContainsKey(WzSkillData.ArcaneAim))
         {
             var aim = WzSkillStats.ArcaneAim(_wzSkills);
-            if (Random.Shared.NextDouble() * 100 < aim.prop) _fighter.AddArcaneStack(aim.maxStacks);
+            if (_rng.NextDouble() * 100 < aim.prop) _fighter.AddArcaneStack(aim.maxStacks);
         }
         if (settle && hpLeft == 0 && mine) { GainExp(exp); if (!QuestServer()) BumpQuestKills(m.Mob); } // net kills come back as QuestKill deltas
     }

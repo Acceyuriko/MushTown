@@ -26,7 +26,7 @@ public class FlameHazeFxTests
     private static FlameHazeFx Start(WzSkillData wz)
     {
         var fx = new GameObject().Add(new FlameHazeFx());
-        fx.Start(wz, 100, 300, 40, 120);
+        fx.Start(wz, 100, 300, 40, 120, new Random());
         return fx;
     }
 

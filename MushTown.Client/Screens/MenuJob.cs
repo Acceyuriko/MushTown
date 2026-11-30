@@ -59,11 +59,11 @@ public partial class MushTownGame
             LoadTexture(job.Art);
             _jobArt = job.Art;
         }
-        if (_shotPath != null && _spine != null)
+        if (_shot.Path != null && _spine != null)
         {
             // Frozen pose: Update never runs in shots. --frame picks it (0 = mid-motion default).
             int n = _spine.Data.Slots[0].Frames.Count;
-            _spine.Frame = _shotFrame == 0 ? n / 3 : _shotFrame % n;
+            _spine.Frame = _shot.Frame == 0 ? n / 3 : _shot.Frame % n;
         }
         _menuScene = new Scene();
         var bg = new GameObject { NoHit = true };

@@ -21,55 +21,11 @@ public partial class MushTownGame : Game
 
     private readonly GraphicsDeviceManager _graphics;
     private readonly string _assetsDir;
-    private readonly string? _shotPath;
+    private readonly ShotOptions _shot; // what the --shot asks for (Path null: no shot)
     private bool _shotDone; // the shot is saved: RunHidden stops
-    private readonly int _shotMap;
-    private readonly int _shotTravel;
-    private readonly string _shotAction;
-    private readonly int _shotFrame;
-    private readonly bool _shotFacingRight;
-    private readonly int? _shotSkin; // --skin <0..5>: the shot demo's skin (null = not passed)
     private readonly bool _host;
     private readonly string? _joinHost;
-    private readonly string? _shotScreen;
-    private readonly (int X, int Y)? _shotHover; // --hover <x,y>: where the shot puts the mouse
-    private readonly int _shotTalk; // --talk <npc>: which NPC the talk shot opens
-    private readonly int _shotJob; // --job <id>: which class the job shot poses (stat and skill shots: the demo plays it)
-    private readonly bool _shotHit;
-    private readonly int _shotSkill; // --skill <id>: 0 means no skill pose
-    private readonly int _shotSkillTab; // --skilltab: which tab the skill window opens on (0 beginner, 1 Warrior, ...)
-    private readonly bool _shotDrop; // --drop: swing until the first kill, show its drops
-    private readonly bool _shotWear; // --wear: the demo wears its whole EQUIP bag
-    private readonly string? _shotWearOnly; // --wear-only: keep only these comma-separated slots
     private readonly bool _shotBalloonRing; // *balloonring*: the balloon is posed with the chat ring's style
-    private readonly int _shotAiticks; // --aiticks <n>: n 100ms AI steps at the posed feet
-    private readonly long _shotDmg; // --dmg <n>: one posed floating damage number
-    private readonly int? _shotDmgSkin; // --dmgskin <id>: that number's skin
-    private readonly bool _shotHurt; // --hurt: the player takes one posed hit
-    private readonly bool _shotWeak; // --weak: the --skill cast lands on mobs already marked by Elemental Weakness
-    private readonly bool _shotIgnite; // --ignite: the --skill cast has Ignite's chance 100% (the wall starts)
-    private readonly bool _shotMeteor; // --meteor: the --skill hits have Meteor Shower's passive chance 100% (every mob hit takes a meteor)
-    private readonly int _shotStandoff; // --standoff <px>: how far from the first mob a WZ --skill caster stands (0 = the default 250)
-    private readonly string? _shotTeleport; // --teleport <left|right|up|down>: cast Teleport that way from --at
-    private readonly (int X, int? Y)? _shotAt; // --at <x>[,<y>]: the feet x (and height) of the --teleport pose
-    private readonly int _shotHoldMs; // --hold <ms>: the Left/Right key stays held this long after the --teleport cast
-    private readonly string? _shotManaWave; // --manawave <boost|air|float|release|timeout>: play Mana Wave from --at
-    private readonly string? _shotTeleportFrom; // --teleportfrom <rope|swing>: the stage the --teleport cast starts from
-    private readonly bool _shotTeleportPre; // --teleportpre: the stage before the cast
-    private readonly bool _shotIfrit; // --ifrit: Ifrit is cast and runs 2 s before the --skill cast
-    private readonly int _shotHop; // --hop <map>: after --flyms the hero changes to that map (Ifrit follows), then --recast runs on there
-    private readonly int _shotRecastMs; // --recast <ms>: after --flyms the same cast again, then the world runs this long (the numbers of two casts on one mob)
-    private readonly int _shotFlyms; // --flyms <ms>: the world runs this long after the --skill cast (effect, attack frame, ball, explosion, numbers)
-    private readonly int _shotMark; // --mark <1..3>: pose that many Empirical Knowledge stacks on the nearest mob
-    private readonly int _shotMp; // --mp <n>: the hero's MP before a --skill cast (0: as it is)
-    private readonly int _shotTimers; // --timers <0..239>: stage the countdowns (0 stages nothing; above 0 the shield is spent and its cooldown aged to that many seconds left)
-    private readonly int _shotBlocks; // --blocks <n>: after the --skill 2111011 cast, n statuses are blocked (the shield loses n layers)
-    private readonly int _shotDrain; // --drain <0..5>: pose that many Elemental Drain layers (the buff icon and the two stat rows)
-    private readonly int _shotAim; // --aim <1..5>: pose that many Arcane Aim stacks (the buff bar icon and its gold count)
-    private readonly bool _shotHurtBlink; // --hurtblink: the same arc in the purple flash step
-    private readonly bool _shotHurtPre; // --hurtpre: the same stage before the hit
-    private readonly bool _shotHurtMiss; // --hurtmiss: the touch rolls a dodge that always lands
-    private readonly bool _shotCrit; // --crit: force the posed hit/damage number to use the critical art
 
     private SpriteBatch _spriteBatch = null!;
     private RenderTarget2D _scene = null!;
@@ -107,6 +63,7 @@ public partial class MushTownGame : Game
     private float _frameMs; // the shown action's clock: Idle.Frame reads it
     private readonly Fighter _fighter = new(); // combat clocks, ticked at frame-top (never in the world step)
     private readonly ActionScript _script = new(); // the body pose of a skill whose WZ action is a script (WzSkillData.ActionScripts), while its cast lock runs
+    private readonly Random _rng; // the client's dice outside the world step (a hurt roll, Arcane Aim, the haze bursts, the meteor places): shared in the game, a fixed seed in a --shot, so the shot is the same every run
     private readonly SwingActions _swing; // the swing of the basic attack and the casts (a fixed seed in a --shot)
     private readonly DeathState _death = new(); // dead from HP 0 to the revive click
     private readonly HurtGuard _hurt = new(); // player hurt state: 60 frames, one timer with the invincibility
@@ -164,62 +121,19 @@ public partial class MushTownGame : Game
     private volatile int _layoutTries;  // failed tries of the current save (the watcher thread resets it)
 #endif
 
-    public MushTownGame(string? shotPath, int shotMap, int shotTravel, string shotAction, int shotFrame, bool shotFacingRight, bool host, string? joinHost, string? shotScreen = null, int shotTalk = 0, bool shotHit = false, int shotSkill = 0, int shotSkillTab = 1, bool shotDrop = false, int shotAiticks = 0, bool shotWear = false, int shotJob = 0, (int X, int Y)? shotHover = null, int? shotSkin = null, long shotDmg = 0, string? shotWearOnly = null, bool shotHurt = false, bool shotHurtBlink = false, bool shotHurtPre = false, int? shotDmgSkin = null, bool shotHurtMiss = false, bool shotWeak = false, bool shotIgnite = false, int shotFlyms = 0, int shotStandoff = 0, bool shotCrit = false, int shotRecastMs = 0, string? shotTeleport = null, (int X, int? Y)? shotAt = null, bool shotTeleportPre = false, int shotHoldMs = 0, string? shotManaWave = null, string? shotTeleportFrom = null, int shotMark = 0, int shotDrain = -1, int shotBlocks = 0, int shotTimers = -1, int shotMp = 0, int shotAim = 0, bool shotMeteor = false, int shotHop = 0, bool shotIfrit = false)
+    public MushTownGame(ShotOptions shot, bool host, string? joinHost)
     {
-        _shotHover = shotHover;
-        _shotPath = shotPath;
-        _swing = new SwingActions(shotPath != null ? new Random(1) : new Random());
-        _shotMap = shotMap;
-        _shotTravel = shotTravel;
-        _shotAction = shotAction;
-        _shotFrame = shotFrame;
-        _shotFacingRight = shotFacingRight;
-        _shotSkin = shotSkin;
+        _shot = shot;
+        _rng = shot.Path != null ? new Random(1) : Random.Shared;
+        _swing = new SwingActions(shot.Path != null ? new Random(1) : new Random());
         _host = host;
         _joinHost = joinHost;
-        _shotScreen = shotScreen;
-        _shotTalk = shotTalk;
-        _shotJob = shotJob;
-        _shotHit = shotHit;
-        _shotSkill = shotSkill;
-        _shotSkillTab = shotSkillTab;
-        _shotDrop = shotDrop;
-        _shotAiticks = shotAiticks;
-        _shotWear = shotWear;
-        _shotWearOnly = shotWearOnly;
-        _shotDmg = shotDmg;
-        _shotDmgSkin = shotDmgSkin;
-        _shotHurt = shotHurt;
-        _shotHurtBlink = shotHurtBlink;
-        _shotHurtPre = shotHurtPre;
-        _shotHurtMiss = shotHurtMiss;
-        _shotWeak = shotWeak;
-        _shotIgnite = shotIgnite;
-        _shotMeteor = shotMeteor;
-        _shotFlyms = shotFlyms;
-        _shotMark = shotMark;
-        _shotDrain = shotDrain;
-        _shotAim = shotAim;
-        _shotBlocks = shotBlocks;
-        _shotTimers = shotTimers;
-        _shotMp = shotMp;
-        _shotRecastMs = shotRecastMs;
-        _shotHop = shotHop;
-        _shotIfrit = shotIfrit;
-        _shotTeleport = shotTeleport;
-        _shotAt = shotAt;
-        _shotTeleportPre = shotTeleportPre;
-        _shotHoldMs = shotHoldMs;
-        _shotManaWave = shotManaWave;
-        _shotTeleportFrom = shotTeleportFrom;
-        _shotCrit = shotCrit;
-        _shotStandoff = shotStandoff;
-        _shotBalloonRing = shotPath != null && Path.GetFileNameWithoutExtension(shotPath).Contains("balloonring");
+        _shotBalloonRing = shot.Path != null && Path.GetFileNameWithoutExtension(shot.Path).Contains("balloonring");
         _deathHost.Add(new Rect(new Rectangle(0, 0, GameWidth, GameHeight))); // the popup root covers the screen; BuildDeathScene only refills its children
         _panelHosts = new[] { _invHost, _statHost, _skillHost, _questHost, _settingsHost, _shopHost }; // the panel-id order the Z row and the hit lookups use
         _assetsDir = FindAssetsDir();
         _statDesc = LoadJson<StatDescData>(Path.Combine(_assetsDir, "ui", "stat_desc.json"));
-        _bgm = new BgmPlayer(Path.Combine(_assetsDir, "sound"), _shotPath != null);
+        _bgm = new BgmPlayer(Path.Combine(_assetsDir, "sound"), _shot.Path != null);
         _audio.Add(_bgm);
         _npcSayLayer.Add(_npcSay); // the NPC bubbles: owned here, refilled per map
         string dir = Path.Combine(Path.GetDirectoryName(_assetsDir)!, "layouts");
@@ -262,7 +176,7 @@ public partial class MushTownGame : Game
         _raiseRow.AddRange(_panelHosts);
         foreach (var w in UiWindow.List) if (!Pinned(w)) _raiseRow.Add(w.Host);
         RenumberRow();
-        if (_shotPath == null) _rollLog ??= new RollLog(NetLogPath()); // the first reload below must be able to log a bad file
+        if (_shot.Path == null) _rollLog ??= new RollLog(NetLogPath()); // the first reload below must be able to log a bad file
         TryReloadLayout();
 #if DEBUG
         // One watcher for the folder: every layout file reloads on save.
@@ -329,7 +243,7 @@ public partial class MushTownGame : Game
         ValidateDropTables(); // after item defs (drop ids prove against them)
         LoadShops(); // keeper stocks prove against the same defs
         LoadSkillDefs();
-        _mapId = _shotPath != null ? _shotMap : SpawnMapId;
+        _mapId = _shot.Path != null ? _shot.Map : SpawnMapId;
         LoadMapData(_mapId);
         var artGears = _items.Values.Where(d => d.HasArt && d.Slot != null)
             .Select(d => d.ItemId).OrderBy(id => id).ToList();
@@ -343,23 +257,23 @@ public partial class MushTownGame : Game
         if (_host || _joinHost != null)
             StartNet(_host, _joinHost);
 
-        if (_shotPath != null)
+        if (_shot.Path != null)
         {
-            if (!_charas.ContainsKey((_shotSkin ?? 0, _shotAction)))
-                throw new InvalidDataException($"unknown action: {_shotAction}");
+            if (!_charas.ContainsKey((_shot.Skin ?? 0, _shot.Action)))
+                throw new InvalidDataException($"unknown action: {_shot.Action}");
             // Job screens pose the spine clip, not the char: --frame is the clip frame there.
             // The setup page always draws the stand1 doll, whatever --action says.
-            string shotChar = _shotScreen == "setup" ? "stand1" : _shotAction;
-            if (_shotScreen is not ("job" or "job2") && _shotFrame >= _charas[(_shotSkin ?? 0, shotChar)].Frames.Count)
-                throw new InvalidDataException($"action {shotChar} has no frame {_shotFrame}");
-            _mover.Action = _shotAction;
-            _frame = _shotFrame;
-            _mover.FacingRight = _shotFacingRight;
+            string shotChar = _shot.Screen == "setup" ? "stand1" : _shot.Action;
+            if (_shot.Screen is not ("job" or "job2") && _shot.Frame >= _charas[(_shot.Skin ?? 0, shotChar)].Frames.Count)
+                throw new InvalidDataException($"action {shotChar} has no frame {_shot.Frame}");
+            _mover.Action = _shot.Action;
+            _frame = _shot.Frame;
+            _mover.FacingRight = _shot.FacingRight;
             // a shot never types, so a shot named *balloon* shows a sample line
-            if (Path.GetFileNameWithoutExtension(_shotPath)!.Contains("balloon"))
+            if (Path.GetFileNameWithoutExtension(_shot.Path)!.Contains("balloon"))
                 ShowBalloon("Hi! I am going to Southperry now, see you soon!");
             // *npcbubble* stands next to the nearest NPC and makes it say a line (a shot never runs Update)
-            if (Path.GetFileNameWithoutExtension(_shotPath)!.Contains("npcbubble") && _npcArts.Count > 0)
+            if (Path.GetFileNameWithoutExtension(_shot.Path)!.Contains("npcbubble") && _npcArts.Count > 0)
             {
                 var near = _npcArts.OrderBy(a => Math.Abs(a.Spawn.X - _mover.X)).FirstOrDefault(a => _npcSay.Has(a.Spawn.NpcId));
                 if (near != null)
@@ -370,13 +284,13 @@ public partial class MushTownGame : Game
                     // a shot renders without Update: make this NPC say its line now
                     _npcSay.Say(near.Spawn.NpcId, 0); // the first line: the same picture every run
                     // a name ending in _f<n> (npcbubble_f3) sets the clock to the start of stand frame n
-                    if (System.Text.RegularExpressions.Regex.Match(Path.GetFileNameWithoutExtension(_shotPath)!, @"_f(\d+)") is { Success: true } at)
+                    if (System.Text.RegularExpressions.Regex.Match(Path.GetFileNameWithoutExtension(_shot.Path)!, @"_f(\d+)") is { Success: true } at)
                         _timeMs = LifeIdle(0, near.Spawn.NpcId).Delays.Take(int.Parse(at.Groups[1].Value)).Sum();
                 }
             }
 
             // a shot named *guideboss* or *guidespecial* opens that guide tab
-            string shotName = Path.GetFileNameWithoutExtension(_shotPath)!;
+            string shotName = Path.GetFileNameWithoutExtension(_shot.Path)!;
             if (shotName.Contains("ladder_top") || shotName.Contains("ladder_center"))
             {
                 var ladder = _map.Ladders.FirstOrDefault(l => l.Ladder) ?? _map.Ladders.FirstOrDefault();
@@ -405,14 +319,14 @@ public partial class MushTownGame : Game
             if (shotName.Contains("guideboss")) _guideWindow.SetTab(1);
             if (shotName.Contains("guidespecial")) _guideWindow.SetTab(2);
             // the world map travel: the shot lands on the map it travelled to
-            if (_shotTravel != 0)
+            if (_shot.Travel != 0)
             {
-                TravelTo(_shotTravel);
+                TravelTo(_shot.Travel);
                 _loadBeat = 0; // shots skip Update: the black beat would never end
             }
         }
 
-        InitializeMenu(_shotScreen);
+        InitializeMenu(_shot.Screen);
         LoadAudio(); // sounds last: needs the save dir (settings)
         PlayScreenBgm(); // the login theme over the menus, the map track in the game
         base.Initialize();
@@ -545,10 +459,10 @@ public partial class MushTownGame : Game
         LoadMenuContent();
         LoadDeathArt();
         _gfx.Blur = _blur; // the frosted glass source for the MENU window
-        bool gameShot = _shotScreen is null or "inv" or "use" or "cashuserename" or "invscroll" or "stat" or "stat2" or "stat200" or "death" or "equipui" or "equipsetpart" or "decorations" or "damageskins" or "damageskinsempty" or "damageskinsselect" or "damageskinsdeleted" or "damageskinsask" or "dec" or "dropqty" or "dropqtymax" or "hud" or "fashionworn" or "skill" or "skillscroll" or "quest" or "questask" or "questforfeit" or "questpick" or "talk" or "settings" or "shop" or "shopscroll" or "shopnotice" or "minimap" or "minimapbig" or "minimapnpc" or "minimapfilter" or "worldmap" or "worldmapsearch" or "worldmapask" or "worldmapcombo" or "worldmapworld" or "worldmapmaps" or "worldmaproot" or "keys" or "keyskills" or "quickedit" or "quickeditswap" or "quickeditnocap" or "menu" or "guide" or "guidecard" or "macro" or "macrohold" or "macrobind" or "macromove" or "party" or "partysearch" or "partyask" or "cashshop" or "cashshopfashion" or "cashshopfashionoutfits" or "cashshopreset" or "cashshopempty" or "cashshopcart" or "cashshopladder" or "cashshopbeauty" or "cashshopbeautygear" or "cashshopface" or "cashshopfacegear" or "cashshopcheckout" or "cashshopbuyall" or "cashshopnotice";
-        if (_shotWear && !gameShot)
+        bool gameShot = _shot.Screen is null or "inv" or "use" or "cashuserename" or "invscroll" or "stat" or "stat2" or "stat200" or "death" or "equipui" or "equipsetpart" or "decorations" or "damageskins" or "damageskinsempty" or "damageskinsselect" or "damageskinsdeleted" or "damageskinsask" or "dec" or "dropqty" or "dropqtymax" or "hud" or "fashionworn" or "skill" or "skillscroll" or "quest" or "questask" or "questforfeit" or "questpick" or "talk" or "settings" or "shop" or "shopscroll" or "shopnotice" or "minimap" or "minimapbig" or "minimapnpc" or "minimapfilter" or "worldmap" or "worldmapsearch" or "worldmapask" or "worldmapcombo" or "worldmapworld" or "worldmapmaps" or "worldmaproot" or "keys" or "keyskills" or "quickedit" or "quickeditswap" or "quickeditnocap" or "menu" or "guide" or "guidecard" or "macro" or "macrohold" or "macrobind" or "macromove" or "party" or "partysearch" or "partyask" or "cashshop" or "cashshopfashion" or "cashshopfashionoutfits" or "cashshopreset" or "cashshopempty" or "cashshopcart" or "cashshopladder" or "cashshopbeauty" or "cashshopbeautygear" or "cashshopface" or "cashshopfacegear" or "cashshopcheckout" or "cashshopbuyall" or "cashshopnotice";
+        if (_shot.Wear && !gameShot)
             throw new InvalidDataException("--wear needs a game shot (menu screens have no demo to dress)");
-        if (_shotPath != null && gameShot) // game shots show mobs; menu shots don't
+        if (_shot.Path != null && gameShot) // game shots show mobs; menu shots don't
         {
             SetupShotMobs();
             SyncHeroPlate(); // staging is done (wear/buff/quest all staged the demo); shots skip Update
@@ -567,12 +481,12 @@ public partial class MushTownGame : Game
 
     protected override void Update(GameTime gameTime)
     {
-        if (_shotPath == null && _firstFrameDrawn && !_bgmStarted)
+        if (_shot.Path == null && _firstFrameDrawn && !_bgmStarted)
         {
             _bgmStarted = true;
             PlayScreenBgm(); // the track of the screen we are on now: it starts the frame after the window shows
         }
-        if (_shotPath != null)
+        if (_shot.Path != null)
         {
             base.Update(gameTime);
             return; // shots never update: no clicks, no saves, player prefs untouched
@@ -1031,7 +945,7 @@ public partial class MushTownGame : Game
             SyncLayers(); // whatever this frame changed (click, Esc, net, map, death) lands in the tree before the draw
             if (_menuWindow.Show) UpdateBlur(); // the frosted glass source, before the windows draw
             _spriteBatch.Begin(blendState: BlendState.NonPremultiplied);
-            if (_shotPath == null)
+            if (_shot.Path == null)
             {
                 var ms = Mouse.GetState();
                 var (gx, gy) = MouseGamePos(ms);
@@ -1048,7 +962,7 @@ public partial class MushTownGame : Game
         }
         GraphicsDevice.SetRenderTarget(null);
 
-        if (_shotPath == null)
+        if (_shot.Path == null)
         {
             BlitScene();
             base.Draw(gameTime);
@@ -1064,7 +978,7 @@ public partial class MushTownGame : Game
         GraphicsDevice.SetRenderTarget(target);
         BlitScene();
         GraphicsDevice.SetRenderTarget(null);
-        SaveShot(target, _shotPath);
+        SaveShot(target, _shot.Path);
         _shotDone = true;
         Exit();
     }
@@ -1076,8 +990,8 @@ public partial class MushTownGame : Game
     // Shots never run Update, so the hover has to be refreshed at the draw.
     private (int X, int Y) ShotMouse()
     {
-        if (_shotHover is { } at) return (at.X, at.Y); // asked for: the tips read this point
-        string name = Path.GetFileNameWithoutExtension(_shotPath!)!;
+        if (_shot.Hover is { } at) return (at.X, at.Y); // asked for: the tips read this point
+        string name = Path.GetFileNameWithoutExtension(_shot.Path!)!;
         if (name.Contains("hptip")) return (600, 720);
         if (name.Contains("itemtip")) return (1283, 376);
         if (name.Contains("npctip")) return (_minimap.Pos.X + _minimap.Rect().Width + 40, _minimap.Pos.Y + 39); // 41px into the panel (its left edge is 1px inside the window), the first row

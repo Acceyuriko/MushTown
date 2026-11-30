@@ -7,14 +7,14 @@ using MushTown.Shared;
 CultureInfo.DefaultThreadCurrentCulture = CultureInfo.InvariantCulture;
 CultureInfo.CurrentCulture = CultureInfo.InvariantCulture;
 
-// [--host | --join <ip>] [--shot <file.png> [--skin <0..5>] [--map <id>] [--travel <id>] [--action <name>] [--frame <n 0-based>] [--facing left|right] [--screen saves|server|chars|chars2|job|job2|setup|delete|inv|use|dropqty|dropqtymax|cashuserename|invscroll|stat|stat2|stat200|death|equipui|equipsetpart|decorations|damageskins|damageskinsempty|damageskinsselect|damageskinsdeleted|damageskinsask|dec|hud|fashionworn|skill|skillscroll|quest|questask|questforfeit|questpick|talk|settings|shop|shopscroll|shopnotice|minimap|minimapbig|minimapnpc|minimapfilter|worldmap|worldmapsearch|worldmapask|worldmapcombo|worldmapworld|worldmapmaps|worldmaproot|keys|keyskills|quickedit|quickeditswap|quickeditnocap|menu|guide|guidecard|macro|macrohold|macrobind|macromove|party|partysearch|partyask|cashshop|cashshopfashion|cashshopfashionoutfits|cashshopreset|cashshopempty|cashshopcart|cashshopladder|cashshopbeauty|cashshopbeautygear|cashshopface|cashshopfacegear|cashshopcheckout|cashshopbuyall|cashshopnotice] [--skilltab <0|1|2|3|4|5>] [--talk <npc>] [--job <id>] [--hit | --skill <id> [--weak] [--ignite] [--meteor] [--ifrit] [--flyms <ms> [--recast <ms>] [--hop <map>]] [--blocks <1..11>] [--standoff <px>] [--mp <n>] | --drop | --mark <1|2|3> | --drain <0..5> | --hurt [--hurtblink | --hurtmiss] | --hurtpre | --teleport <left|right|up|down> --at <x>[,<y>] [--hold <ms>] [--flyms <ms>] [--teleportpre] [--teleportfrom <rope|swing>] | --manawave <boost|air|float|release|timeout> --at <x>[,<y>] [--hold <ms>]] [--dmg <n>] [--dmgskin <id>] [--crit] [--show] [--wear] [--wear-only <slots>] [--aiticks <n>] [--hover <x,y>] [--timers <0..239>] [--aim <1..5>]]
+// [--host | --join <ip>] [--shot <file.png> [--skin <0..5>] [--map <id>] [--travel <id>] [--action <name>] [--frame <n 0-based>] [--facing left|right] [--screen saves|server|chars|chars2|job|job2|setup|delete|inv|use|dropqty|dropqtymax|cashuserename|invscroll|stat|stat2|stat200|death|equipui|equipsetpart|decorations|damageskins|damageskinsempty|damageskinsselect|damageskinsdeleted|damageskinsask|dec|hud|fashionworn|skill|skillscroll|quest|questask|questforfeit|questpick|talk|settings|shop|shopscroll|shopnotice|minimap|minimapbig|minimapnpc|minimapfilter|worldmap|worldmapsearch|worldmapask|worldmapcombo|worldmapworld|worldmapmaps|worldmaproot|keys|keyskills|quickedit|quickeditswap|quickeditnocap|menu|guide|guidecard|macro|macrohold|macrobind|macromove|party|partysearch|partyask|cashshop|cashshopfashion|cashshopfashionoutfits|cashshopreset|cashshopempty|cashshopcart|cashshopladder|cashshopbeauty|cashshopbeautygear|cashshopface|cashshopfacegear|cashshopcheckout|cashshopbuyall|cashshopnotice] [--skilltab <0|1|2|3|4|5>] [--talk <npc>] [--job <id>] [--hit | --skill <id> [--weak] [--ignite] [--meteor] [--ifrit] [--step <cast|fly|recast|hop>:<n>]... [--flyms <ms> [--recast <ms>] [--hop <map>]] [--blocks <1..11>] [--standoff <px>] [--mp <n>] | --drop | --mark <1|2|3> | --drain <0..5> | --hurt [--hurtblink | --hurtmiss] | --hurtpre | --teleport <left|right|up|down> --at <x>[,<y>] [--hold <ms>] [--flyms <ms>] [--teleportpre] [--teleportfrom <rope|swing>] | --manawave <boost|air|float|release|timeout> --at <x>[,<y>] [--hold <ms>]] [--dmg <n>] [--dmgskin <id>] [--crit] [--show] [--wear] [--wear-only <slots>] [--aiticks <n>] [--hover <x,y>] [--timers <0..239>] [--aim <1..5>]]
 // --host runs a server plus this client; --join connects to a host. Net and
 // --shot never mix (a screenshot has no peers). No argument means menus.
 // --shot is headless: no window is ever shown, so no window takes the focus and no black window flashes (the shot is drawn
 // into a render target and saved from there; MushTownGame.RunHidden). --show opens the window instead (full screen, shown
 // until the shot is saved). The notes of each pose live in the comment blocks below and beside the shot block in Menu.cs.
-// Adding or removing a --shot option touches three files: Program.cs (the parse, the checks and the usage), Menu.cs (the screen
-// table and the pose block) and MushTownGame.cs (the gameShot list).
+// Adding or removing a --shot option touches these files: Program.cs (the parse, the checks and the usage), ShotOptions.cs (the record the parse fills), Menu.cs (the screen
+// table and the pose block; GameShot.cs holds the skill poses) and, for a screen, MushTownGame.cs (the gameShot list).
 // --skin <0..5> picks the shot demo's skin (0 is the default).
 // --map <id> picks the map. --frame <n> counts from 0; when it is not 0 it also
 // overrides the frozen Spine frame, and the create-hero page uses it to pose the
@@ -33,8 +33,11 @@ CultureInfo.CurrentCulture = CultureInfo.InvariantCulture;
 // (buff timers, cooldowns); --skilltab picks the window tab.
 // The notes of each skill pose (which --flyms shows what, what --recast and --hop do for it) are in that skill's file header: MushTown.Shared/Skills/FirePoison/<Skill>.cs.
 // --hover <x,y> at the buff bar (the icons stand at the top right) shows the tooltip of the buff there.
-// --ifrit (with another --skill) casts Ifrit first and runs 2 s (it is up and attacking), then the --skill cast follows with its own --flyms: Ifrit and the mobs keep moving after it (Flame Sweep once stopped them).
-// --hop <map> (with --flyms and --skill 2121005) changes map in the local world after the run; --recast <ms> then runs ms more there. --blocks <1..11> (with --skill 2111011) blocks that many
+// --step <kind>:<n> (with --skill, repeatable) lists the steps of the skill pose in the order they run: cast:<id> casts that skill (cast:<the --skill id> is the main cast, with its --flyms run; without it in the list the main cast runs
+// first), fly:<ms> runs the world that long, recast:<ms> casts again and runs that long (needs --flyms), hop:<map> changes map in the local world (needs --flyms and --skill 2121005; a fly step then runs on there).
+// The old --ifrit, --recast and --hop stay for one more version (they cannot be mixed with --step); each one is turned into steps: --ifrit (with another --skill) is cast:2121005 fly:2000 cast:<the --skill id>, Ifrit is up and
+// attacking for 2 s, then the --skill cast follows with its own --flyms: Ifrit and the mobs keep moving after it (Flame Sweep once stopped them). --recast <ms> is recast:<ms>. --hop <map> is hop:<map> fly:<--recast ms, at least 100>:
+// the world changes map after the run and --recast then runs ms more there. --blocks <1..11> (with --skill 2111011) blocks that many
 // statuses after the cast (the details are in Ifrit.cs and ElementalAdaptation.cs).
 // --timers <0..239> (any game shot, needs --job) stages the countdowns of the key window, the quick slots and the skill window: 0 stages nothing; with a number
 // above 0 the shield is cast and spent for real (10 blocks) and its cooldown is aged until that many seconds are left. Its resistances are always on, cast or not (--screen stat2 with --job 210: the status resistance row shows
@@ -97,162 +100,127 @@ CultureInfo.CurrentCulture = CultureInfo.InvariantCulture;
 // only the inventory DEC tab. --screen dropqty opens the inventory
 // with five potions held and the drop quantity popup; dropqtymax fills MAX.
 // Anything else is a mistake, not something to ignore.
-string? shotPath = null;
-int shotMap = 10000;
-int shotTravel = 0;
-string shotAction = "stand1";
-int shotFrame = 0;
-bool shotFacingRight = false;
-int? shotSkin = null;
+var shot = new ShotOptions();
 bool host = false;
 string? join = null;
-string? shotScreen = null;
-int shotTalk = 0;
-int shotJob = 0;
-int shotSkillTab = 1;
-bool shotHit = false;
-int shotSkill = 0;
-bool shotDrop = false;
-long shotDmg = 0;
-int? shotDmgSkin = null;
-bool shotCrit = false;
 bool shotShow = false;
-bool shotHurt = false;
-bool shotHurtBlink = false;
-bool shotHurtPre = false;
-bool shotHurtMiss = false;
-bool shotWeak = false;
-bool shotIgnite = false;
-bool shotMeteor = false;
-bool shotIfrit = false;
-int shotFlyms = 0;
-int shotRecastMs = 0;
+bool shotIfrit = false; // --ifrit, --hop and --recast are the old way to write steps: they become steps below
 int shotHop = 0;
-int shotStandoff = 0;
-bool shotWear = false;
-string? shotWearOnly = null;
-string? shotTeleport = null;
-string? shotTeleportFrom = null;
-string? shotManaWave = null;
-(int X, int? Y)? shotAt = null;
-int shotHoldMs = 0;
-bool shotTeleportPre = false;
-int shotAiticks = 0;
-(int X, int Y)? shotHover = null;
-int shotMark = 0;
-int shotDrain = -1;
-int shotBlocks = 0;
-int shotTimers = -1;
-int shotMp = 0;
-int shotAim = 0;
+int shotRecastMs = 0;
 var rest = args.ToList();
 if (rest.Count >= 1 && rest[0] == "--host") { host = true; rest.RemoveAt(0); }
 else if (rest.Count >= 2 && rest[0] == "--join") { join = rest[1]; rest.RemoveRange(0, 2); }
 bool ok = rest.Count == 0;
 if (rest.Count >= 2 && rest[0] == "--shot")
 {
-    shotPath = rest[1];
+    shot.Path = rest[1];
     ok = true;
     for (int i = 2; i < rest.Count && ok;)
     {
-        if (rest[i] == "--hit") { shotHit = true; i++; }
-        else if (rest[i] == "--drop") { shotDrop = true; i++; }
-        else if (rest[i] == "--hurt") { shotHurt = true; i++; }
-        else if (rest[i] == "--hurtblink") { shotHurtBlink = true; i++; }
-        else if (rest[i] == "--hurtmiss") { shotHurtMiss = true; i++; }
-        else if (rest[i] == "--hurtpre") { shotHurt = true; shotHurtPre = true; i++; }
-        else if (rest[i] == "--wear") { shotWear = true; i++; }
-        else if (rest[i] == "--weak") { shotWeak = true; i++; }
-        else if (rest[i] == "--ignite") { shotIgnite = true; i++; }
-        else if (rest[i] == "--meteor") { shotMeteor = true; i++; }
+        if (rest[i] == "--hit") { shot.Hit = true; i++; }
+        else if (rest[i] == "--drop") { shot.Drop = true; i++; }
+        else if (rest[i] == "--hurt") { shot.Hurt = true; i++; }
+        else if (rest[i] == "--hurtblink") { shot.HurtBlink = true; i++; }
+        else if (rest[i] == "--hurtmiss") { shot.HurtMiss = true; i++; }
+        else if (rest[i] == "--hurtpre") { shot.Hurt = true; shot.HurtPre = true; i++; }
+        else if (rest[i] == "--wear") { shot.Wear = true; i++; }
+        else if (rest[i] == "--weak") { shot.Weak = true; i++; }
+        else if (rest[i] == "--ignite") { shot.Ignite = true; i++; }
+        else if (rest[i] == "--meteor") { shot.Meteor = true; i++; }
         else if (rest[i] == "--ifrit") { shotIfrit = true; i++; }
-        else if (rest[i] == "--crit") { shotCrit = true; i++; }
+        else if (rest[i] == "--crit") { shot.Crit = true; i++; }
         else if (rest[i] == "--show") { shotShow = true; i++; }
-        else if (rest[i] == "--teleportpre") { shotTeleportPre = true; i++; }
+        else if (rest[i] == "--teleportpre") { shot.TeleportPre = true; i++; }
         else if (i + 1 >= rest.Count) ok = false;
-        else if (rest[i] == "--wear-only") { shotWearOnly = rest[i + 1]; i += 2; }
-        else if (rest[i] == "--dmg") { ok = long.TryParse(rest[i + 1], out shotDmg) && shotDmg > 0; i += 2; }
-        else if (rest[i] == "--dmgskin") { ok = int.TryParse(rest[i + 1], out int dmgSkin) && dmgSkin >= 0; if (ok) shotDmgSkin = dmgSkin; i += 2; }
-        else if (rest[i] == "--teleportfrom") { ok = rest[i + 1] is "rope" or "swing"; shotTeleportFrom = rest[i + 1]; i += 2; }
-        else if (rest[i] == "--manawave") { ok = rest[i + 1] is "boost" or "air" or "float" or "release" or "timeout"; shotManaWave = rest[i + 1]; i += 2; }
-        else if (rest[i] == "--teleport") { ok = rest[i + 1] is "left" or "right" or "up" or "down"; shotTeleport = rest[i + 1]; i += 2; }
+        else if (rest[i] == "--step") { ok = ShotStep.TryParse(rest[i + 1], out var step); shot.Steps.Add(step); i += 2; }
+        else if (rest[i] == "--wear-only") { shot.WearOnly = rest[i + 1]; i += 2; }
+        else if (rest[i] == "--dmg") { ok = long.TryParse(rest[i + 1], out long n) && n > 0; shot.Dmg = n; i += 2; }
+        else if (rest[i] == "--dmgskin") { ok = int.TryParse(rest[i + 1], out int dmgSkin) && dmgSkin >= 0; if (ok) shot.DmgSkin = dmgSkin; i += 2; }
+        else if (rest[i] == "--teleportfrom") { ok = rest[i + 1] is "rope" or "swing"; shot.TeleportFrom = rest[i + 1]; i += 2; }
+        else if (rest[i] == "--manawave") { ok = rest[i + 1] is "boost" or "air" or "float" or "release" or "timeout"; shot.ManaWave = rest[i + 1]; i += 2; }
+        else if (rest[i] == "--teleport") { ok = rest[i + 1] is "left" or "right" or "up" or "down"; shot.Teleport = rest[i + 1]; i += 2; }
         else if (rest[i] == "--at")
         {
             string[] at = rest[i + 1].Split(',');
             int atX = 0, atY = 0;
             ok = at.Length is 1 or 2 && int.TryParse(at[0], out atX) && (at.Length == 1 || int.TryParse(at[1], out atY));
-            if (ok) shotAt = (atX, at.Length == 2 ? atY : null);
+            if (ok) shot.At = (atX, at.Length == 2 ? atY : null);
             i += 2;
         }
-        else if (rest[i] == "--hold") { ok = int.TryParse(rest[i + 1], out shotHoldMs) && shotHoldMs > 0; i += 2; }
-        else if (rest[i] == "--skill") { ok = int.TryParse(rest[i + 1], out shotSkill) && shotSkill > 0; i += 2; }
-        else if (rest[i] == "--talk") { ok = int.TryParse(rest[i + 1], out shotTalk) && shotTalk > 0; i += 2; }
-        else if (rest[i] == "--job") { ok = int.TryParse(rest[i + 1], out shotJob) && shotJob > 0; i += 2; }
-        else if (rest[i] == "--hop") { ok = int.TryParse(rest[i + 1], out shotHop) && shotHop > 0; i += 2; }
-        else if (rest[i] == "--recast") { ok = int.TryParse(rest[i + 1], out shotRecastMs) && shotRecastMs > 0; i += 2; }
-        else if (rest[i] == "--flyms") { ok = int.TryParse(rest[i + 1], out shotFlyms) && shotFlyms > 0; i += 2; }
-        else if (rest[i] == "--standoff") { ok = int.TryParse(rest[i + 1], out shotStandoff) && shotStandoff > 0; i += 2; }
-        else if (rest[i] == "--mark") { ok = int.TryParse(rest[i + 1], out shotMark) && shotMark is >= 1 and <= 3; i += 2; }
-        else if (rest[i] == "--drain") { ok = int.TryParse(rest[i + 1], out shotDrain) && shotDrain is >= 0 and <= 5; i += 2; }
-        else if (rest[i] == "--mp") { ok = int.TryParse(rest[i + 1], out shotMp) && shotMp > 0; i += 2; }
-        else if (rest[i] == "--aim") { ok = int.TryParse(rest[i + 1], out shotAim) && shotAim is >= 1 and <= 5; i += 2; }
-        else if (rest[i] == "--timers") { ok = int.TryParse(rest[i + 1], out shotTimers) && shotTimers is >= 0 and <= 239; i += 2; }
-        else if (rest[i] == "--blocks") { ok = int.TryParse(rest[i + 1], out shotBlocks) && shotBlocks is >= 1 and <= 11; i += 2; }
-        else if (rest[i] == "--aiticks") { ok = int.TryParse(rest[i + 1], out shotAiticks) && shotAiticks > 0; i += 2; }
-        else if (rest[i] == "--action") { shotAction = rest[i + 1]; i += 2; }
+        else if (rest[i] == "--hold") { ok = int.TryParse(rest[i + 1], out int n) && n > 0; shot.HoldMs = n; i += 2; }
+        else if (rest[i] == "--skill") { ok = int.TryParse(rest[i + 1], out int n) && n > 0; shot.Skill = n; i += 2; }
+        else if (rest[i] == "--talk") { ok = int.TryParse(rest[i + 1], out int n) && n > 0; shot.Talk = n; i += 2; }
+        else if (rest[i] == "--job") { ok = int.TryParse(rest[i + 1], out int n) && n > 0; shot.Job = n; i += 2; }
+        else if (rest[i] == "--hop") { ok = int.TryParse(rest[i + 1], out int n) && n > 0; shotHop = n; i += 2; }
+        else if (rest[i] == "--recast") { ok = int.TryParse(rest[i + 1], out int n) && n > 0; shotRecastMs = n; i += 2; }
+        else if (rest[i] == "--flyms") { ok = int.TryParse(rest[i + 1], out int n) && n > 0; shot.Flyms = n; i += 2; }
+        else if (rest[i] == "--standoff") { ok = int.TryParse(rest[i + 1], out int n) && n > 0; shot.Standoff = n; i += 2; }
+        else if (rest[i] == "--mark") { ok = int.TryParse(rest[i + 1], out int n) && n is >= 1 and <= 3; shot.Mark = n; i += 2; }
+        else if (rest[i] == "--drain") { ok = int.TryParse(rest[i + 1], out int n) && n is >= 0 and <= 5; shot.Drain = n; i += 2; }
+        else if (rest[i] == "--mp") { ok = int.TryParse(rest[i + 1], out int n) && n > 0; shot.Mp = n; i += 2; }
+        else if (rest[i] == "--aim") { ok = int.TryParse(rest[i + 1], out int n) && n is >= 1 and <= 5; shot.Aim = n; i += 2; }
+        else if (rest[i] == "--timers") { ok = int.TryParse(rest[i + 1], out int n) && n is >= 0 and <= 239; shot.Timers = n; i += 2; }
+        else if (rest[i] == "--blocks") { ok = int.TryParse(rest[i + 1], out int n) && n is >= 1 and <= 11; shot.Blocks = n; i += 2; }
+        else if (rest[i] == "--aiticks") { ok = int.TryParse(rest[i + 1], out int n) && n > 0; shot.Aiticks = n; i += 2; }
+        else if (rest[i] == "--action") { shot.Action = rest[i + 1]; i += 2; }
         else if (rest[i] == "--skin")
         {
             ok = int.TryParse(rest[i + 1], out int skin) && skin is >= 0 and < CharaSlot.SkinCount;
-            if (ok) shotSkin = skin;
+            if (ok) shot.Skin = skin;
             i += 2;
         }
-        else if (rest[i] == "--map") { ok = int.TryParse(rest[i + 1], out shotMap); i += 2; }
-        else if (rest[i] == "--travel") { ok = int.TryParse(rest[i + 1], out shotTravel) && shotTravel > 0; i += 2; }
-        else if (rest[i] == "--frame") { ok = int.TryParse(rest[i + 1], out shotFrame) && shotFrame >= 0; i += 2; }
-        else if (rest[i] == "--facing" && rest[i + 1] == "left") { shotFacingRight = false; i += 2; }
-        else if (rest[i] == "--facing" && rest[i + 1] == "right") { shotFacingRight = true; i += 2; }
-        else if (rest[i] == "--hover" && rest[i + 1].Split(',') is [var hx, var hy] && int.TryParse(hx, out int px) && int.TryParse(hy, out int py)) { shotHover = (px, py); i += 2; }
-        else if (rest[i] == "--screen" && (rest[i + 1] is "saves" or "server" or "chars" or "chars2" or "job" or "job2" or "setup" or "delete" or "inv" or "use" or "cashuserename" or "invscroll" or "stat" or "stat2" or "stat200" or "death" or "equipui" or "equipsetpart" or "decorations" or "damageskins" or "damageskinsempty" or "damageskinsselect" or "damageskinsdeleted" or "damageskinsask" or "dec" or "dropqty" or "dropqtymax" or "hud" or "fashionworn" or "skill" or "skillscroll" or "quest" or "questask" or "questforfeit" or "questpick" or "talk" or "settings" or "shop" or "shopscroll" or "shopnotice" or "minimap" or "minimapbig" or "minimapnpc" or "minimapfilter" or "worldmap" or "worldmapsearch" or "worldmapask" or "worldmapcombo" or "worldmapworld" or "worldmapmaps" or "worldmaproot" or "keys" or "keyskills" or "quickedit" or "quickeditswap" or "quickeditnocap" or "menu" or "guide" or "guidecard" or "macro" or "macrohold" or "macrobind" or "macromove" or "party" or "partysearch" or "partyask" or "cashshop" or "cashshopfashion" or "cashshopfashionoutfits" or "cashshopreset" or "cashshopempty" or "cashshopcart" or "cashshopladder" or "cashshopbeauty" or "cashshopbeautygear" or "cashshopface" or "cashshopfacegear" or "cashshopcheckout" or "cashshopbuyall" or "cashshopnotice")) { shotScreen = rest[i + 1]; i += 2; }
-        else if (rest[i] == "--skilltab") { ok = int.TryParse(rest[i + 1], out shotSkillTab) && shotSkillTab is >= 0 and <= 5; i += 2; }
+        else if (rest[i] == "--map") { ok = int.TryParse(rest[i + 1], out int n); shot.Map = n; i += 2; }
+        else if (rest[i] == "--travel") { ok = int.TryParse(rest[i + 1], out int n) && n > 0; shot.Travel = n; i += 2; }
+        else if (rest[i] == "--frame") { ok = int.TryParse(rest[i + 1], out int n) && n >= 0; shot.Frame = n; i += 2; }
+        else if (rest[i] == "--facing" && rest[i + 1] == "left") { shot.FacingRight = false; i += 2; }
+        else if (rest[i] == "--facing" && rest[i + 1] == "right") { shot.FacingRight = true; i += 2; }
+        else if (rest[i] == "--hover" && rest[i + 1].Split(',') is [var hx, var hy] && int.TryParse(hx, out int px) && int.TryParse(hy, out int py)) { shot.Hover = (px, py); i += 2; }
+        else if (rest[i] == "--screen" && (rest[i + 1] is "saves" or "server" or "chars" or "chars2" or "job" or "job2" or "setup" or "delete" or "inv" or "use" or "cashuserename" or "invscroll" or "stat" or "stat2" or "stat200" or "death" or "equipui" or "equipsetpart" or "decorations" or "damageskins" or "damageskinsempty" or "damageskinsselect" or "damageskinsdeleted" or "damageskinsask" or "dec" or "dropqty" or "dropqtymax" or "hud" or "fashionworn" or "skill" or "skillscroll" or "quest" or "questask" or "questforfeit" or "questpick" or "talk" or "settings" or "shop" or "shopscroll" or "shopnotice" or "minimap" or "minimapbig" or "minimapnpc" or "minimapfilter" or "worldmap" or "worldmapsearch" or "worldmapask" or "worldmapcombo" or "worldmapworld" or "worldmapmaps" or "worldmaproot" or "keys" or "keyskills" or "quickedit" or "quickeditswap" or "quickeditnocap" or "menu" or "guide" or "guidecard" or "macro" or "macrohold" or "macrobind" or "macromove" or "party" or "partysearch" or "partyask" or "cashshop" or "cashshopfashion" or "cashshopfashionoutfits" or "cashshopreset" or "cashshopempty" or "cashshopcart" or "cashshopladder" or "cashshopbeauty" or "cashshopbeautygear" or "cashshopface" or "cashshopfacegear" or "cashshopcheckout" or "cashshopbuyall" or "cashshopnotice")) { shot.Screen = rest[i + 1]; i += 2; }
+        else if (rest[i] == "--skilltab") { ok = int.TryParse(rest[i + 1], out int n) && n is >= 0 and <= 5; shot.SkillTab = n; i += 2; }
         else ok = false;
     }
 }
-if (shotPath != null && (host || join != null)) ok = false;
-if (shotWearOnly != null && !shotWear) ok = false; // --wear-only narrows --wear
-if (shotDmgSkin != null && shotDmg == 0 && !shotHit) ok = false; // --dmgskin draws a --dmg or --hit number
-if (shotCrit && !shotHit && shotSkill == 0 && shotDmg == 0) ok = false; // --crit rides a --dmg, --hit or --skill number
-if ((shotTeleport != null || shotManaWave != null) != (shotAt != null)) ok = false; // --teleport or --manawave and --at come together
-if (shotTeleportFrom != null && shotTeleport == null) ok = false; // --teleportfrom is the stage of the --teleport cast
-if (shotHoldMs > 0 && shotManaWave == null && shotTeleport is null or "up" or "down") ok = false; // --hold keeps a Left/Right key held after the cast (or with --teleportpre, with no cast), or runs the --manawave move that long
-if (shotTeleportPre && shotTeleport == null) ok = false; // --teleportpre is the stage before the --teleport cast
-if ((shotHit || shotDrop || shotHurt || shotDmg > 0 || shotAiticks > 0 || shotTeleport != null || shotManaWave != null || shotMark > 0) && shotScreen != null) ok = false; // poses and AI are plain game shots: no screens
-if (shotMark > 0 && shotJob == 0) ok = false; // --mark poses the hero beside the mob: it needs a demo character (--job)
-if (shotDrain >= 0 && shotJob == 0) ok = false; // --drain stages the mage's skill numbers: it needs a demo character (--job)
-if (shotTimers >= 0 && shotJob == 0) ok = false; // --timers stages the buff countdowns on a demo character (--job)
-if (shotBlocks > 0 && shotSkill != WzSkillData.ElementalAdaptation) ok = false; // --blocks asks the shield of the --skill 2111011 cast
-if (shotHurtBlink && !shotHurt) ok = false; // the blink shot is the hurt pose's second frame
-if (shotHurtPre && shotHurtBlink) ok = false; // one hurt stage per shot
-if (shotHurtMiss && (!shotHurt || shotHurtPre || shotHurtBlink)) ok = false; // the miss is the hurt pose's own hit, not the pre or blink stage
-if (shotWeak && shotSkill == 0) ok = false; // --weak marks the mobs before the --skill cast
-if (shotIgnite && shotSkill == 0) ok = false; // --ignite makes the --skill cast start Ignite's wall
-if (shotIfrit && (shotSkill == 0 || shotSkill == WzSkillData.Ifrit)) ok = false; // --ifrit casts Ifrit before another --skill cast
-if (shotMeteor && shotSkill == 0) ok = false; // --meteor makes the --skill hits roll Meteor Shower's passive at 100%
-if (shotFlyms > 0 && shotSkill == 0 && shotTeleport == null) ok = false; // --flyms runs the world after the --skill cast (or the --teleport cast)
-if (shotRecastMs > 0 && shotFlyms == 0) ok = false; // --recast casts again after the --flyms run
-if (shotHop > 0 && (shotSkill != WzSkillData.Ifrit || shotFlyms == 0)) ok = false; // --hop changes map after the --flyms run of the --skill 2121005 cast
-if (shotMp > 0 && shotSkill == 0) ok = false; // --mp sets the MP of the --skill caster
-if (shotStandoff > 0 && shotSkill == 0) ok = false; // --standoff places the --skill caster
-if (shotSkill != 0 && shotScreen != null && shotScreen is not ("skill" or "stat200")) ok = false; // --skill rides only with the skill window and the fresh hero's stat window (a buff shows in its stats)
-if ((shotHit ? 1 : 0) + (shotSkill != 0 ? 1 : 0) + (shotDrop ? 1 : 0) + (shotDmg > 0 ? 1 : 0) + (shotHurt ? 1 : 0) + (shotTeleport != null ? 1 : 0) + (shotManaWave != null ? 1 : 0) + (shotMark > 0 ? 1 : 0) > 1) ok = false; // one pose per shot
-if (shotScreen is not ("skill" or "skillscroll") && shotSkillTab != 1) ok = false; // --skilltab needs the skill window
-if (shotTalk != 0 && shotScreen is not ("talk" or "shop" or "shopscroll" or "shopnotice")) ok = false; // --talk rides only with the talk/shop screens
-if (shotJob != 0 && shotScreen is not ("job" or "job2" or "setup" or "stat" or "stat2" or "stat200" or "skill" or "keyskills") && !(shotScreen == null && (shotHit || shotSkill != 0 || shotHurt || shotTeleport != null || shotManaWave != null || shotMark > 0 || shotDrain >= 0 || shotAim > 0 || shotTimers >= 0))) ok = false; // --job rides only with the job screens, the stat window, the skill window, the key window with skills and the game poses (--hit, --skill, --hurt, --teleport, --manawave, --mark, --drain, --aim, --timers)
-if (shotScreen == "talk" && shotTalk == 0) ok = false; // the talk screen needs its NPC
-if ((shotScreen is "shop" or "shopscroll" or "shopnotice") && shotTalk == 0) ok = false; // the shop screens need their keeper
-if (shotTravel != 0 && shotScreen is not (null or "worldmap" or "worldmapsearch" or "worldmapask" or "worldmapcombo" or "worldmapworld" or "worldmapmaps" or "worldmaproot" or "minimap" or "minimapbig" or "minimapnpc" or "minimapfilter")) ok = false; // --travel needs the game, the world map or the minimap
+if (shot.Steps.Count > 0 && (shotIfrit || shotHop > 0 || shotRecastMs > 0)) ok = false; // --step does not mix with the old --ifrit, --hop and --recast
+if (shotIfrit) shot.Steps.AddRange(new[] { new ShotStep(ShotStepKind.Cast, WzSkillData.Ifrit), new ShotStep(ShotStepKind.Fly, 2000), new ShotStep(ShotStepKind.Cast, shot.Skill) }); // Ifrit first, 2 s later the --skill cast
+if (shotHop > 0) shot.Steps.AddRange(new[] { new ShotStep(ShotStepKind.Hop, shotHop), new ShotStep(ShotStepKind.Fly, Math.Max(shotRecastMs, 100)) }); // --hop: change map, --recast runs on there (the first tick carries Ifrit)
+else if (shotRecastMs > 0) shot.Steps.Add(new ShotStep(ShotStepKind.Recast, shotRecastMs));
+if (shot.Path != null && (host || join != null)) ok = false;
+if (shot.WearOnly != null && !shot.Wear) ok = false; // --wear-only narrows --wear
+if (shot.DmgSkin != null && shot.Dmg == 0 && !shot.Hit) ok = false; // --dmgskin draws a --dmg or --hit number
+if (shot.Crit && !shot.Hit && shot.Skill == 0 && shot.Dmg == 0) ok = false; // --crit rides a --dmg, --hit or --skill number
+if ((shot.Teleport != null || shot.ManaWave != null) != (shot.At != null)) ok = false; // --teleport or --manawave and --at come together
+if (shot.TeleportFrom != null && shot.Teleport == null) ok = false; // --teleportfrom is the stage of the --teleport cast
+if (shot.HoldMs > 0 && shot.ManaWave == null && shot.Teleport is null or "up" or "down") ok = false; // --hold keeps a Left/Right key held after the cast (or with --teleportpre, with no cast), or runs the --manawave move that long
+if (shot.TeleportPre && shot.Teleport == null) ok = false; // --teleportpre is the stage before the --teleport cast
+if ((shot.Hit || shot.Drop || shot.Hurt || shot.Dmg > 0 || shot.Aiticks > 0 || shot.Teleport != null || shot.ManaWave != null || shot.Mark > 0) && shot.Screen != null) ok = false; // poses and AI are plain game shots: no screens
+if (shot.Mark > 0 && shot.Job == 0) ok = false; // --mark poses the hero beside the mob: it needs a demo character (--job)
+if (shot.Drain >= 0 && shot.Job == 0) ok = false; // --drain stages the mage's skill numbers: it needs a demo character (--job)
+if (shot.Timers >= 0 && shot.Job == 0) ok = false; // --timers stages the buff countdowns on a demo character (--job)
+if (shot.Blocks > 0 && shot.Skill != WzSkillData.ElementalAdaptation) ok = false; // --blocks asks the shield of the --skill 2111011 cast
+if (shot.HurtBlink && !shot.Hurt) ok = false; // the blink shot is the hurt pose's second frame
+if (shot.HurtPre && shot.HurtBlink) ok = false; // one hurt stage per shot
+if (shot.HurtMiss && (!shot.Hurt || shot.HurtPre || shot.HurtBlink)) ok = false; // the miss is the hurt pose's own hit, not the pre or blink stage
+if (shot.Weak && shot.Skill == 0) ok = false; // --weak marks the mobs before the --skill cast
+if (shot.Ignite && shot.Skill == 0) ok = false; // --ignite makes the --skill cast start Ignite's wall
+if (shotIfrit && (shot.Skill == 0 || shot.Skill == WzSkillData.Ifrit)) ok = false; // --ifrit casts Ifrit before another --skill cast
+if (shot.Meteor && shot.Skill == 0) ok = false; // --meteor makes the --skill hits roll Meteor Shower's passive at 100%
+if (shot.Flyms > 0 && shot.Skill == 0 && shot.Teleport == null) ok = false; // --flyms runs the world after the --skill cast (or the --teleport cast)
+if (shot.Steps.Count > 0 && shot.Skill == 0) ok = false; // the steps are the --skill pose
+if (shot.Steps.Any(s => s.Kind == ShotStepKind.Recast) && shot.Flyms == 0) ok = false; // a recast step casts again after the --flyms run
+if (shot.Steps.Any(s => s.Kind == ShotStepKind.Hop) && (shot.Skill != WzSkillData.Ifrit || shot.Flyms == 0)) ok = false; // a hop step changes map after the --flyms run of the --skill 2121005 cast
+if (shot.Mp > 0 && shot.Skill == 0) ok = false; // --mp sets the MP of the --skill caster
+if (shot.Standoff > 0 && shot.Skill == 0) ok = false; // --standoff places the --skill caster
+if (shot.Skill != 0 && shot.Screen != null && shot.Screen is not ("skill" or "stat200")) ok = false; // --skill rides only with the skill window and the fresh hero's stat window (a buff shows in its stats)
+if ((shot.Hit ? 1 : 0) + (shot.Skill != 0 ? 1 : 0) + (shot.Drop ? 1 : 0) + (shot.Dmg > 0 ? 1 : 0) + (shot.Hurt ? 1 : 0) + (shot.Teleport != null ? 1 : 0) + (shot.ManaWave != null ? 1 : 0) + (shot.Mark > 0 ? 1 : 0) > 1) ok = false; // one pose per shot
+if (shot.Screen is not ("skill" or "skillscroll") && shot.SkillTab != 1) ok = false; // --skilltab needs the skill window
+if (shot.Talk != 0 && shot.Screen is not ("talk" or "shop" or "shopscroll" or "shopnotice")) ok = false; // --talk rides only with the talk/shop screens
+if (shot.Job != 0 && shot.Screen is not ("job" or "job2" or "setup" or "stat" or "stat2" or "stat200" or "skill" or "keyskills") && !(shot.Screen == null && (shot.Hit || shot.Skill != 0 || shot.Hurt || shot.Teleport != null || shot.ManaWave != null || shot.Mark > 0 || shot.Drain >= 0 || shot.Aim > 0 || shot.Timers >= 0))) ok = false; // --job rides only with the job screens, the stat window, the skill window, the key window with skills and the game poses (--hit, --skill, --hurt, --teleport, --manawave, --mark, --drain, --aim, --timers)
+if (shot.Screen == "talk" && shot.Talk == 0) ok = false; // the talk screen needs its NPC
+if ((shot.Screen is "shop" or "shopscroll" or "shopnotice") && shot.Talk == 0) ok = false; // the shop screens need their keeper
+if (shot.Travel != 0 && shot.Screen is not (null or "worldmap" or "worldmapsearch" or "worldmapask" or "worldmapcombo" or "worldmapworld" or "worldmapmaps" or "worldmaproot" or "minimap" or "minimapbig" or "minimapnpc" or "minimapfilter")) ok = false; // --travel needs the game, the world map or the minimap
 if (!ok)
 {
-    Console.WriteLine("usage: MushTown.Client [--host | --join <ip>] | [--shot <file.png> [--skin <0..5>] [--map <id>] [--travel <id>] [--action <name>] [--frame <n 0-based>] [--facing left|right] [--screen saves|server|chars|chars2|job|job2|setup|delete|inv|use|dropqty|dropqtymax|cashuserename|invscroll|stat|stat2|stat200|death|equipui|equipsetpart|decorations|damageskins|damageskinsempty|damageskinsselect|damageskinsdeleted|damageskinsask|dec|hud|fashionworn|skill|skillscroll|quest|questask|questforfeit|questpick|talk|settings|shop|shopscroll|shopnotice|minimap|minimapbig|minimapnpc|minimapfilter|worldmap|worldmapsearch|worldmapask|worldmapcombo|worldmapworld|worldmapmaps|worldmaproot|keys|keyskills|quickedit|quickeditswap|quickeditnocap|menu|guide|guidecard|macro|macrohold|macrobind|macromove|party|partysearch|partyask|cashshop|cashshopfashion|cashshopfashionoutfits|cashshopreset|cashshopempty|cashshopcart|cashshopladder|cashshopbeauty|cashshopbeautygear|cashshopface|cashshopfacegear|cashshopcheckout|cashshopbuyall|cashshopnotice] [--skilltab <0|1|2|3|4|5>] [--talk <npc>] [--job <id>] [--hit | --skill <id> [--weak] [--ignite] [--meteor] [--ifrit] [--flyms <ms> [--recast <ms>] [--hop <map>]] [--blocks <1..11>] [--standoff <px>] [--mp <n>] | --drop | --mark <1|2|3> | --drain <0..5> | --hurt [--hurtblink | --hurtmiss] | --hurtpre | --teleport <left|right|up|down> --at <x>[,<y>] [--hold <ms>] [--flyms <ms>] [--teleportpre] [--teleportfrom <rope|swing>] | --manawave <boost|air|float|release|timeout> --at <x>[,<y>] [--hold <ms>]] [--dmg <n>] [--dmgskin <id>] [--crit] [--show] [--wear] [--wear-only <slots>] [--aiticks <n>] [--hover <x,y>] [--timers <0..239>] [--aim <1..5>]]");
+    Console.WriteLine("usage: MushTown.Client [--host | --join <ip>] | [--shot <file.png> [--skin <0..5>] [--map <id>] [--travel <id>] [--action <name>] [--frame <n 0-based>] [--facing left|right] [--screen saves|server|chars|chars2|job|job2|setup|delete|inv|use|dropqty|dropqtymax|cashuserename|invscroll|stat|stat2|stat200|death|equipui|equipsetpart|decorations|damageskins|damageskinsempty|damageskinsselect|damageskinsdeleted|damageskinsask|dec|hud|fashionworn|skill|skillscroll|quest|questask|questforfeit|questpick|talk|settings|shop|shopscroll|shopnotice|minimap|minimapbig|minimapnpc|minimapfilter|worldmap|worldmapsearch|worldmapask|worldmapcombo|worldmapworld|worldmapmaps|worldmaproot|keys|keyskills|quickedit|quickeditswap|quickeditnocap|menu|guide|guidecard|macro|macrohold|macrobind|macromove|party|partysearch|partyask|cashshop|cashshopfashion|cashshopfashionoutfits|cashshopreset|cashshopempty|cashshopcart|cashshopladder|cashshopbeauty|cashshopbeautygear|cashshopface|cashshopfacegear|cashshopcheckout|cashshopbuyall|cashshopnotice] [--skilltab <0|1|2|3|4|5>] [--talk <npc>] [--job <id>] [--hit | --skill <id> [--weak] [--ignite] [--meteor] [--ifrit] [--step <cast|fly|recast|hop>:<n>]... [--flyms <ms> [--recast <ms>] [--hop <map>]] [--blocks <1..11>] [--standoff <px>] [--mp <n>] | --drop | --mark <1|2|3> | --drain <0..5> | --hurt [--hurtblink | --hurtmiss] | --hurtpre | --teleport <left|right|up|down> --at <x>[,<y>] [--hold <ms>] [--flyms <ms>] [--teleportpre] [--teleportfrom <rope|swing>] | --manawave <boost|air|float|release|timeout> --at <x>[,<y>] [--hold <ms>]] [--dmg <n>] [--dmgskin <id>] [--crit] [--show] [--wear] [--wear-only <slots>] [--aiticks <n>] [--hover <x,y>] [--timers <0..239>] [--aim <1..5>]]");
     Console.WriteLine("--shot is headless: no window is ever shown and the focus stays where it is. --show opens the window (full screen, shown until the shot is saved).");
     Environment.ExitCode = 1;
     return;
@@ -260,8 +228,8 @@ if (!ok)
 
 try
 {
-    using var game = new MushTownGame(shotPath, shotMap, shotTravel, shotAction, shotFrame, shotFacingRight, host, join, shotScreen, shotTalk, shotHit, shotSkill, shotSkillTab, shotDrop, shotAiticks, shotWear, shotJob, shotHover, shotSkin, shotDmg, shotWearOnly, shotHurt, shotHurtBlink, shotHurtPre, shotDmgSkin, shotHurtMiss, shotWeak, shotIgnite, shotFlyms, shotStandoff, shotCrit, shotRecastMs, shotTeleport, shotAt, shotTeleportPre, shotHoldMs, shotManaWave, shotTeleportFrom, shotMark, shotDrain, shotBlocks, shotTimers, shotMp, shotAim, shotMeteor, shotHop, shotIfrit);
-    if (shotPath != null && !shotShow) game.RunHidden();
+    using var game = new MushTownGame(shot, host, join);
+    if (shot.Path != null && !shotShow) game.RunHidden();
     else game.Run();
 }
 catch (Exception ex) when (ex is InvalidDataException or IOException)
