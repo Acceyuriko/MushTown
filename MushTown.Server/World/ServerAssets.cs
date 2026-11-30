@@ -1,0 +1,89 @@
+using System.Text.Json;
+using MushTown.Shared;
+
+namespace MushTown.Server;
+
+// One mob's numbers as the world keeps them (read once from mob/<id>.json).
+internal readonly record struct MobStats(long Hp, double Def, long Exp, long Touch, int Speed, int Aggro, bool Boss, int Level, string ElemAttr, int BodyH, long MaxMp);
+
+// The files the world reads, loaded when first needed and cached: mob numbers (and their drop tables), the WZ skills, the item defs. The rule stays: the tick never reads a file,
+// a cast loads what its ball or zone will need later. Dir is the assets folder.
+internal sealed class ServerAssets : Component
+{
+    public readonly string Dir;
+    public readonly Dictionary<int, MobStats> Stats = new();
+    public readonly Dictionary<int, WzSkillData> WzSkills = new(); // the Fire/Poison skills (skill/wz/<id>.json), loaded when first needed
+    public readonly Dictionary<int, DropTable> DropTables = new();
+    private readonly Dictionary<int, ItemData> _itemDefs = new();
+
+    public ServerAssets(string dir) => Dir = dir;
+
+    public static T LoadJson<T>(string path)
+    {
+        using var stream = File.OpenRead(path);
+        return JsonSerializer.Deserialize<T>(stream)
+            ?? throw new InvalidDataException($"{path} is empty or broken");
+    }
+
+    // One mob's numbers (and its drop table, which loads with them), read on first ask.
+    public MobStats Mob(int mobId)
+    {
+        if (Stats.TryGetValue(mobId, out var st)) return st;
+        var mob = LoadJson<MobData>(Path.Combine(Dir, "mob", $"{mobId}.json"));
+        if (mob.MaxHp <= 0 || mob.Def is < 0 or > 1 || mob.Exp < 0)
+            throw new InvalidDataException($"mob {mobId} has bad stats (hp {mob.MaxHp}, def {mob.Def}, exp {mob.Exp})");
+        if (mob.Touch < 0 || mob.Speed <= 0 || mob.Aggro < 0)
+            throw new InvalidDataException($"mob {mobId} has bad ai stats (touch {mob.Touch}, speed {mob.Speed}, aggro {mob.Aggro})");
+        int bodyH = mob.Actions.FirstOrDefault(a => a.Name == "stand")?.Frames.FirstOrDefault()?.OriginY ?? 0;
+        st = new MobStats(mob.MaxHp, mob.Def, mob.Exp, mob.Touch, mob.Speed, mob.Aggro, mob.Boss, mob.Level, mob.ElemAttr, bodyH, mob.MaxMp);
+        Stats[mobId] = st;
+        DropTables[mobId] = new DropTable(LoadDropTable(mobId));
+        return st;
+    }
+
+    public string WzPath(int skill) => Path.Combine(Dir, "skill", "wz", $"{skill}.json");
+
+    public WzSkillData Wz(int skill)
+    {
+        if (!WzSkills.TryGetValue(skill, out var wz))
+            WzSkills[skill] = wz = LoadJson<WzSkillData>(WzPath(skill));
+        return wz;
+    }
+
+    // One mob's drop table (drops/{mob}.json, repo data): a meso range plus
+    // per-item chances. Ranges fail loud here; the client proves item ids
+    // against its defs at boot (join mode trusts the host's rolls like
+    // every other server-sent id). The pre-check names the hand-data fix
+    // (restore from git): a bare missing-file error would not say where
+    // the file comes from.
+    private DropData LoadDropTable(int mobId)
+    {
+        string path = Path.Combine(Path.GetDirectoryName(Dir)!, "drops", $"{mobId}.json");
+        if (!File.Exists(path))
+            throw new FileNotFoundException($"missing drop table for mob {mobId}: {Path.GetFullPath(path)} (repo data: restore it from git)", path);
+        var table = LoadJson<DropData>(path);
+        if (table.MobId != mobId)
+            throw new InvalidDataException($"drop table {mobId} names mob {table.MobId}");
+        if (table.MesoMin < 0 || table.MesoMax < table.MesoMin)
+            throw new InvalidDataException($"drop table {mobId} has a bad meso range ({table.MesoMin}-{table.MesoMax})");
+        foreach (var d in table.Items)
+            if (d.Chance <= 0 || d.Chance > 1 || d.Count <= 0)
+                throw new InvalidDataException($"drop table {mobId} has a bad entry (item {d.Item}, chance {d.Chance}, count {d.Count})");
+        return table;
+    }
+
+    // The item def and its info/icon width, cached per id. Item defs are repo
+    // data; a missing or old def fails loud so the row never guesses.
+    public ItemData ItemDef(int id)
+    {
+        if (_itemDefs.TryGetValue(id, out var data)) return data;
+        string path = Path.Combine(Dir, "item", $"{id}.json");
+        if (!File.Exists(path))
+            throw new FileNotFoundException($"missing item def for drop {id}: {Path.GetFullPath(path)}", path);
+        data = LoadJson<ItemData>(path);
+        if (data.IconW <= 0)
+            throw new InvalidDataException($"item {id} has no icon width (rerun the exporter)");
+        _itemDefs[id] = data;
+        return data;
+    }
+}

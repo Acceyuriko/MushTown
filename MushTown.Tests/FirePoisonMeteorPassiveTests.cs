@@ -139,6 +139,24 @@ public partial class FirePoisonCombatTests
         Assert.AreEqual(0, DropHits(world, 1200).Count); // the longest delay is 1020 ms
     }
 
+    // R2: a meteor still falling goes with its caster (CancelBalls): it makes no hit when its time is up. The meteor of another caster stays and lands.
+    [TestMethod]
+    public void MeteorPassive_CancelBalls_TakesTheFallingMeteorOfThatCasterOnly()
+    {
+        using var assets = new TempAssets();
+        assets.AddWzSkill(FireData());
+        assets.AddWzSkill(MeteorPassiveData());
+        var world = World(assets, (50, 100));
+        world.SkillStrike(7, 0, 100, true, new Random(1), WithMeteor, Bolt, 78, attacker: 5);
+        world.SkillStrike(7, 0, 100, true, new Random(2), WithMeteor, Bolt, 78, attacker: 6);
+        Assert.AreEqual(2, world.TakeMeteorDrops().Count); // both are falling
+        world.CancelBalls(5);
+        var landed = new List<(MobWorld.Hit hit, int attacker)>();
+        for (int t = 0; t < 1200; t += 100) landed.AddRange(world.Tick(100, new()).Strikes.Where(s => s.hit.Skill == MeteorDrop));
+        Assert.AreEqual(1, landed.Count); // one meteor, one segment
+        Assert.AreEqual(6, landed[0].attacker);
+    }
+
     // Mist Eruption's blast is a skill's hits too: the mob it hit rolls the passive (chance 100 here) and takes one meteor, which lands once.
     [TestMethod]
     public void MeteorPassive_MistEruptionBlast_RollsTheMobItHit()

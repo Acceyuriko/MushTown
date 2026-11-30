@@ -142,6 +142,28 @@ public partial class FirePoisonCombatTests
         Assert.AreEqual(0, world.TakeCooldownResets().Count);
     }
 
+    // R2: a mist the cast picked but that is taken away before the judge tick (its caster's zones are cancelled) is skipped by the blast: no hit on the mob inside it, no second Gone
+    // event for it, no cooldown reset. The client already played the blast from the cast (ZoneBlast), as for a mist that ran out.
+    [TestMethod]
+    public void MistEruption_MistTakenAwayBeforeTheJudgeTick_IsSkipped()
+    {
+        using var assets = new TempAssets();
+        assets.AddWzSkill(MistData());
+        assets.AddWzSkill(MistEruptionData());
+        var world = World(assets, (100, 100));
+        world.SkillStrike(7, 0, 100, true, new Random(1), Mage, Mist, 270, attacker: 5);
+        ZoneRun(world, 800); // the mist stands, with the mob in it
+        world.TakeZones();
+        world.SkillStrike(7, 0, 100, true, new Random(2), Mage, Eruption, 125, attacker: 5);
+        Assert.AreEqual(1, world.TakeZoneBlasts().Count); // the mist is picked
+        world.CancelZones(5); // the caster leaves the map before the judge tick
+        Assert.AreEqual(1, world.TakeZones().Count(z => z.Gone)); // told once, by the cancel
+        var hits = Ticks(world, 520);
+        Assert.AreEqual(0, hits.Count(h => h.Skill == Eruption));
+        Assert.AreEqual(0, world.TakeZones().Count); // the blast takes nothing away again
+        Assert.AreEqual(0, world.TakeCooldownResets().Count);
+    }
+
     // No mist of the caster's own (none at all, or another player's): nothing blows up, nothing resets.
     [TestMethod]
     public void MistEruption_WithNoOwnMist_ResetsNothing()

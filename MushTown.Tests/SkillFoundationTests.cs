@@ -195,6 +195,59 @@ public class SkillFoundationTests
         Assert.AreEqual(3, phase.Live().Count());
     }
 
+    // R2: Add(component) makes the child object, Live<T>() gives the components of the children that are not dead, in order.
+    [TestMethod]
+    public void Phase_LiveOfType_GivesTheComponentsOfTheLiveChildrenInOrder()
+    {
+        var log = new List<string>();
+        var (_, phase) = PhaseBox();
+        var a = phase.Add(new Probe("a", log));
+        var b = phase.Add(new Probe("b", log));
+        phase.Add(new MsRecorder());
+        phase.Add(new Probe("c", log));
+        b.Owner.Dead = true;
+        CollectionAssert.AreEqual(new[] { "a", "c" }, phase.Live<Probe>().Select(p => p.Name).ToArray());
+        Assert.AreEqual(1, phase.Live<MsRecorder>().Count());
+        Assert.AreSame(a.Owner, phase.Owner.Children[0]);
+    }
+
+    // Remove outside a walk takes the child out at once (a list's Remove), and a query then does not see it.
+    [TestMethod]
+    public void Phase_Remove_OutsideAWalk_TakesTheChildOutAtOnce()
+    {
+        var log = new List<string>();
+        var (box, phase) = PhaseBox();
+        var a = phase.Add(new Probe("a", log));
+        phase.Add(new Probe("b", log));
+        phase.Remove(a);
+        Assert.AreEqual(1, box.Children.Count);
+        Assert.IsNull(a.Owner.Parent);
+        Assert.IsTrue(a.Owner.Dead);
+        CollectionAssert.AreEqual(new[] { "b" }, phase.Live<Probe>().Select(p => p.Name).ToArray());
+    }
+
+    // Remove during the walk only marks the child dead (the index walk must not shift): the rest of the walk skips it, and it leaves at the end.
+    [TestMethod]
+    public void Phase_Remove_DuringTheWalk_SkipsAtOnce_AndTakesTheChildOutAtTheEnd()
+    {
+        var log = new List<string>();
+        var (box, phase) = PhaseBox();
+        var a = phase.Add(new Probe("a", log));
+        var b = phase.Add(new Probe("b", log));
+        phase.Add(new Probe("c", log));
+        int countInside = -1;
+        a.Do = () =>
+        {
+            phase.Remove(b);
+            countInside = box.Children.Count;
+        };
+        TreeUpdate.UpdateObject(box, 0.1f);
+        CollectionAssert.AreEqual(new[] { "a", "c" }, log);
+        Assert.AreEqual(3, countInside); // still there while the walk runs
+        Assert.AreEqual(2, box.Children.Count);
+        Assert.IsNull(b.Owner.Parent);
+    }
+
     // Phases of one world are children of the root: they run in the order they were added, each walking its own children.
     [TestMethod]
     public void Phase_PhasesOfARoot_RunInTheOrderTheyWereAdded()
