@@ -1,4 +1,5 @@
 using System.Reflection;
+using MushTown.Shared;
 
 namespace MushTown.Skills;
 
@@ -46,4 +47,10 @@ internal sealed class ServerSkills
     public SkillBehavior? Find(int id) => _byId.GetValueOrDefault(id);
 
     public IReadOnlyList<IHitListener> Listeners(HitStage stage) => _listeners[stage];
+
+    // The WZ nodes every skill needs loaded for a cast of castSkill by this Build (SkillBehavior.Needs).
+    public IEnumerable<int> Needs(Build build, int castSkill) => _byId.Values.SelectMany(b => b.Needs(build, castSkill));
+
+    // The skills that change the cast of skill id (SkillBehavior.Modifies).
+    public IEnumerable<SkillBehavior> Modifiers(int id) => _byId.Values.Where(b => b.Modifies == id);
 }

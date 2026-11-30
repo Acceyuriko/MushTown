@@ -19,6 +19,25 @@ internal abstract class SkillBehavior
     // A cast of this skill reaches the world here before anything else. True: the skill took the cast (it started what the cast makes) and the box of its WZ numbers does not judge.
     // False (the default): the generic cast goes on.
     public virtual bool OnCast(CastContext c) => false;
+
+    // The skills whose WZ node this skill needs loaded at a cast, given the caster's Build and the skill that is cast. The tick loop must not read files: a hit or a landing that comes later
+    // uses these nodes, so the cast loads them (an empty list: nothing).
+    public virtual IEnumerable<int> Needs(Build build, int castSkill) => Array.Empty<int>();
+
+    // The skill whose cast this skill changes (0: none), and how: the DoT percent that skill's cast puts on a mob (MobWorld.MakeDot asks every skill that names it, in no set order: only one may change a number).
+    public virtual int Modifies => 0;
+
+    public virtual int DotPct(Build build, int pct) => pct;
+
+    // The stun the hits of this skill put on a mob: the chance in percent and the time in ms ((0, 0): no stun).
+    public virtual (int Prop, int Ms) Stun(WzSkillData wz) => (0, 0);
+
+    // The box of this skill judges its own way (the generic box is not used): returns its hits, or null to let the generic box judge. c has the numbers of the cast and, for a skill that
+    // picked something in OnCast, the pick (c.Picked). It runs on the judge tick, which must not read files.
+    public virtual List<MobWorld.Hit>? OnJudge(CastContext c) => null;
+
+    // After the generic judge of this skill (its hits are in h.Hits, the mobs it was about in h.Targets): the skill adds what it makes of the hit.
+    public virtual void AfterJudge(HitContext h) { }
 }
 
 // One cast, as the world read it from the caster (every number is read at the cast: what runs later in the tick loop must not read files).
@@ -36,6 +55,7 @@ internal sealed class CastContext
     public int Pct;
     public int Attacker;
     public Dot? Dot; // the DoT of the cast (null: the skill has none)
+    public List<LiveZone>? Picked; // set by OnCast of a skill that picks the zones it works on at the cast (Mist Eruption): the judge tick gets the same set back
 }
 
 // When a hit listener runs. Resolved: the end of every WZ hit of the pipeline (a cast, a zone's first hit, a Mist Eruption blast, a meteor). Judged: the end of a cast that judged a box
@@ -63,7 +83,7 @@ internal sealed class HitContext
 }
 
 // A rule that runs after a hit of any skill (a passive that a hit sets off). The order is fixed: by stage, then by Order (no two of one stage have the same Order). Today: Resolved 10 Ignite,
-// then Meteor Shower's passive (still in MobWorld.ResolveWz, it moves in R7), then Judged 10 Creeping Toxin's pool blast: the order the code has always had.
+// then Resolved 20 Meteor Shower's passive, then Judged 10 Creeping Toxin's pool blast: the order the code has always had.
 internal interface IHitListener
 {
     HitStage Stage { get; }

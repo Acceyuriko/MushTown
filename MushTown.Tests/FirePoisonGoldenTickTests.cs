@@ -198,7 +198,7 @@ public partial class FirePoisonCombatTests
                 { 560, () => Cast(1, Toxin, 100, 53) }, // nobody cancels this totem: it runs out on its own at about tick 860
                 { 520, () => { world.CancelSummons(2); world.CancelZones(2); world.CancelBalls(2); world.CancelDoTs(2); rec.Line("  p2 gone"); } },
             };
-            for (int tick = 0; tick < 900; tick++)
+            for (int tick = 0; tick < 3200; tick++) // the boss dies at about tick 125 and rests 5 minutes (3000 ticks): it comes back at about tick 3125
             {
                 rec.Line($"T{tick}");
                 if (script.TryGetValue(tick, out var act)) act();
@@ -275,6 +275,22 @@ public partial class FirePoisonCombatTests
             Assert.IsTrue(text.Contains(kind), $"the golden scenario never produced '{kind.Trim()}'");
         foreach (int skill in new[] { Ifrit, Sweep, Toxin, Meteor, Eruption, Haze, Mist, Blast, Orb, Breath, Bolt, Mastery, Ignite, MeteorDrop })
             Assert.IsTrue(text.Contains($"Skill = {skill},"), $"no hit of skill {skill} in the golden scenario");
+    }
+
+    // R7: the boss that dies at about tick 125 rests 5 minutes (BossRespawnMs, 3000 ticks) and comes back in the last part of the scenario: its one spawn of the scenario after the start is in a "spawns" list.
+    [TestMethod]
+    public void GoldenTick_FirePoisonScenario_CoversTheBossRespawn()
+    {
+        string tick = "", list = "";
+        var spawnTicks = new List<int>();
+        foreach (string line in RunGoldenScenario().Split('\n'))
+        {
+            if (line.Length > 1 && line[0] == 'T' && char.IsDigit(line[1])) tick = line;
+            else if (!line.StartsWith("    ")) list = line.Trim();
+            else if (list.StartsWith("spawns") && line.Contains("Mob = 100002")) spawnTicks.Add(int.Parse(tick[1..]));
+        }
+        Assert.AreEqual(1, spawnTicks.Count);
+        Assert.IsTrue(spawnTicks[0] is >= 3000 and < 3200, $"the boss came back at tick {spawnTicks[0]}");
     }
 
     // R6: a summon that runs out on its own must be in the scenario (not only the ones a Cancel takes): Ifrit (30 s here) at tick 304 and the last totem (30 s) at tick 860, each with its Gone event; and the Ifrit of the last part (see below).

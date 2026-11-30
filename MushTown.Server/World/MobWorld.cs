@@ -1,4 +1,3 @@
-using System.Globalization;
 using MushTown.Shared;
 using MushTown.Skills;
 
@@ -121,6 +120,10 @@ public sealed class MobWorld
     internal List<SummonEvent> SummonEvents => _summonEvents;
     internal List<SummonActEvent> SummonActs => _summonActs;
     internal List<PoolBlastEvent> PoolEvents => _poolEvents;
+    internal List<ZoneBlastEvent> ZoneBlastEvents => _zoneBlastEvents;
+    internal List<MeteorDropEvent> MeteorDropEvents => _meteorDropEvents;
+    internal List<(int attacker, int skill)> CooldownResets => _cooldownResets;
+    internal List<(Hit hit, int attacker)> Strikes => _strikes; // this tick's strikes (a thing that lands in the tick loop adds its hits here)
 
     // Spawns a map's life mobs, once per session (re-entry keeps the old
     // bodies: the dead re-plant on respawn timers, not on entry). The map
@@ -229,11 +232,6 @@ public sealed class MobWorld
     {
         foreach (var h in WzHits(p.Map, p.X, p.Y, p.FacingRight, p.Rng, p.Build, p.Wz, p.Element, p.MobCount, p.Segments, p.Pct, p.Attacker, p.Dot, p.CasterX, p.CasterY, p.Picked, p.TargetUid))
             _strikes.Add((h, p.Attacker));
-    }
-
-    private void MeteorLands(MeteorFall d)
-    {
-        foreach (var h in MeteorHits(d)) _strikes.Add((h, d.Attacker));
     }
 
     private void ZoneJudges(LiveZone z)
@@ -573,8 +571,8 @@ public sealed class MobWorld
         return IsWzDamage(_assets.KnownWz(skill));
     }
 
-    // Teleport Mastery is a passive that the client casts at the Teleport landing: the server judges it like an active.
-    private static bool IsWzDamage(WzSkillData wz) => (wz.Kind == WzSkillData.KindActive || wz.SkillId == WzSkillData.TeleportMastery) && wz.Common.ContainsKey("damage");
+    // A passive that the client casts and the server judges like an active (SkillTraits.JudgedLikeActive: Teleport Mastery) is a damage skill too.
+    private static bool IsWzDamage(WzSkillData wz) => (wz.Kind == WzSkillData.KindActive || Has(wz, SkillTraits.JudgedLikeActive)) && wz.Common.ContainsKey("damage");
 
     internal WzSkillData Wz(int skill) => _assets.Wz(skill);
 
@@ -584,9 +582,7 @@ public sealed class MobWorld
     {
         IsDamageSkill(skill); // loads and caches
         _pipeline.Prepare(build); // the status numbers are read now, in the cast (a ball lands later, in the tick loop)
-        if (build.IgniteProp > 0) Wz(WzSkillData.Ignite); // the wall numbers too: the hit that starts it may land in the tick loop, which must not read files
-        if (build.MeteorProp > 0) Wz(WzSkillData.MeteorPassive); // the meteor's numbers too: a hit that rolls it may land in the tick loop
-        if (skill == WzSkillData.FlameHaze) Wz(WzSkillData.PoisonMist); // Flame Haze's mist is made where the ball lands, in the tick loop
+        foreach (int id in ServerSkills.Default.Needs(build, skill)) Wz(id); // the nodes that a hit or a landing in the tick loop will use (the wall, the meteor, a mist): it must not read files
         return WzStrike(map, x, y, facingRight, rng, build, Wz(skill), pct, attacker);
     }
 
@@ -608,11 +604,9 @@ public sealed class MobWorld
         // lands later in the tick loop, which must not throw (it would end the loop for everyone).
         var element = wz.Element();
         // The DoT of the cast (dot, dotInterval, dotTime at max level), read here too: Tick must not read the WZ numbers.
-        // Poison Mist's DoT is the Mist Eruption passive when the caster learned it (Build.PoisonMistDotPct, WZ 2121003 x = 300 at max
-        // level): the WZ table of Poison Mist itself still says 240.
         Dot? dot = MakeDot(wz, element, build, rng, map, attacker, x, y);
         // A skill with a rule of its own for the cast (a zone, a summon) takes it here and judges no box.
-        if (ServerSkills.Default.Find(wz.SkillId)?.OnCast(new CastContext
+        var cast = new CastContext
         {
             World = this,
             Map = map,
@@ -626,7 +620,8 @@ public sealed class MobWorld
             Pct = pct,
             Attacker = attacker,
             Dot = dot,
-        }) == true)
+        };
+        if (ServerSkills.Default.Find(wz.SkillId)?.OnCast(cast) == true)
             return new List<Hit>();
         int mobCount = wz.IsSingleTarget ? 1 : (int)wz.Value("mobCount", wz.MaxLevel); // a single-target skill (no lt/rb, Flame Haze) has no mobCount
         int segments = wz.Common.ContainsKey("attackCount") ? (int)wz.Value("attackCount", wz.MaxLevel) : 1; // no attackCount: one hit (Teleport Mastery)
@@ -636,14 +631,8 @@ public sealed class MobWorld
         // box is not moved onto a target and no range is read, so a mob behind the caster is hit too.
         if (!ball)
         {
-            List<LiveZone>? picked = null;
-            if (wz.SkillId == WzSkillData.MistEruption) // pick the mists now, once: the clients play the explosion's blank lead-in as the wind-up, the judge uses the same set
-            {
-                picked = PickMistBlast(map, wz, x, y, facingRight, attacker);
-                MarkMistBlast(wz.SkillId, picked);
-            }
-            if (attackDelay <= 0) return WzHits(map, x, y, facingRight, rng, build, wz, element, mobCount, segments, pct, attacker, dot, x, y, picked);
-            Wait(x, y, attackDelay + TickMs, picked);
+            if (attackDelay <= 0) return WzHits(map, x, y, facingRight, rng, build, wz, element, mobCount, segments, pct, attacker, dot, x, y, cast.Picked);
+            Wait(x, y, attackDelay + TickMs, cast.Picked);
             return new List<Hit>();
         }
         bool onTarget = wz.Info.GetValueOrDefault("rectBasedOnTarget") == "1";
@@ -695,14 +684,14 @@ public sealed class MobWorld
     }
 
     // The DoT a cast of this skill puts on each mob it leaves alive (null: the skill has none): the WZ numbers at max level, the caster's snapshot, and the
-    // place (x, y) it was cast at. Poison Mist's DoT is the Mist Eruption passive when the caster learned it.
+    // place (x, y) it was cast at. The skills that name this skill in Modifies change its percent (Poison Mist's is the Mist Eruption passive's when the caster learned it).
     internal static Dot? MakeDot(WzSkillData wz, AttackElement element, Build build, Random rng, int map, int attacker, float x, float y) =>
         !wz.Common.ContainsKey("dot") ? null : new Dot
         {
             Skill = wz.SkillId,
             Attacker = attacker,
             Build = build,
-            Pct = wz.SkillId == WzSkillData.PoisonMist && build.PoisonMistDotPct > 0 ? build.PoisonMistDotPct : (int)wz.Value("dot", wz.MaxLevel),
+            Pct = ServerSkills.Default.Modifiers(wz.SkillId).Aggregate((int)wz.Value("dot", wz.MaxLevel), (pct, m) => m.DotPct(build, pct)),
             NormalPct = NormalPctOf(wz),
             Element = element,
             Rng = rng,
@@ -725,29 +714,28 @@ public sealed class MobWorld
     private List<Hit> WzHits(int map, float ox, float oy, bool facingRight, Random rng, Build build, WzSkillData wz,
         AttackElement element, int mobCount, int segments, int pct, int attacker, Dot? dot, float casterX, float casterY, List<LiveZone>? picked = null, int targetUid = 0)
     {
-        if (wz.IsSingleTarget) // no box (Flame Haze): the mob locked at the cast (TargetUid; -1 = no mob, so the filter is empty and nothing is hit)
+        // A skill that judges its own way (Mist Eruption blows up its mists) takes the judge here: no box, no listeners.
+        var behavior = ServerSkills.Default.Find(wz.SkillId);
+        var own = behavior?.OnJudge(new CastContext
         {
-            var locked = _lives.Where(m => m.Uid == targetUid && m.Map == map).ToList();
-            // Flame Haze's Poison Mist forms where it hit, or at the caster's feet when nothing was hit (read before the hit: a kill takes the mob out of _lives, its feet stay).
-            var (mistX, mistY) = locked.Count > 0 ? (locked[0].X, locked[0].Y) : (casterX, casterY);
-            var hazeHits = ResolveWz(locked, map, rng, build, wz, element, segments, pct, attacker, dot, casterX, casterY);
-            if (wz.SkillId == WzSkillData.FlameHaze) StartHazeMist(map, mistX, mistY, facingRight, rng, build, attacker, casterX, casterY);
-            return hazeHits;
-        }
-        if (wz.SkillId == WzSkillData.MistEruption) // this cast explodes the caster's Poison Mists, not a normal box
-            return DetonateMist(map, wz, ox, oy, facingRight, rng, build, pct, attacker, picked!); // Mist Eruption always carries the set picked at the cast
-        bool wholeMap = wz.SkillId == WzSkillData.MeteorShower; // Meteor Shower is a full-screen skill (the user's call, 2026-11-29): every mob of the map is a candidate, not only the ones in lt..rb
-        var candidates = new List<(float dist2, Mob m)>();
-        foreach (var m in _lives)
-        {
-            float dx = m.X - ox, dy = m.Y - oy;
-            if (m.Map == map && (wholeMap || wz.InBodyRect(dx, dy, m.BodyH, facingRight))) candidates.Add((dx * dx + dy * dy, m));
-        }
-        candidates.Sort((a, b) => a.dist2.CompareTo(b.dist2));
-        var chosen = candidates.Take(mobCount).Select(t => t.m).ToList();
-        var hits = ResolveWz(chosen, map, rng, build, wz, element, segments, pct, attacker, dot, casterX, casterY);
-        // Here, not in ResolveWz: the box exists with no mob in it. The listeners of this stage (Creeping Toxin's pool blast) add their hits.
-        Notify(HitStage.Judged, new HitContext
+            World = this,
+            Map = map,
+            X = casterX,
+            Y = casterY,
+            FacingRight = facingRight,
+            Rng = rng,
+            Build = build,
+            Wz = wz,
+            Element = element,
+            Pct = pct,
+            Attacker = attacker,
+            Dot = dot,
+            Picked = picked,
+        });
+        if (own != null) return own;
+        List<Mob> chosen;
+        List<Hit> hits;
+        HitContext Ctx() => new HitContext
         {
             World = this,
             Wz = wz,
@@ -764,7 +752,28 @@ public sealed class MobWorld
             OriginY = oy,
             FacingRight = facingRight,
             Hits = hits,
-        });
+        };
+        if (wz.IsSingleTarget) // no box (Flame Haze): the mob locked at the cast (TargetUid; -1 = no mob, so the filter is empty and nothing is hit)
+        {
+            chosen = _lives.Where(m => m.Uid == targetUid && m.Map == map).ToList();
+            hits = ResolveWz(chosen, map, rng, build, wz, element, segments, pct, attacker, dot, casterX, casterY);
+        }
+        else
+        {
+            bool wholeMap = Has(wz, SkillTraits.WholeMap); // a full-screen skill (Meteor Shower): every mob of the map is a candidate, not only the ones in lt..rb
+            var candidates = new List<(float dist2, Mob m)>();
+            foreach (var m in _lives)
+            {
+                float dx = m.X - ox, dy = m.Y - oy;
+                if (m.Map == map && (wholeMap || wz.InBodyRect(dx, dy, m.BodyH, facingRight))) candidates.Add((dx * dx + dy * dy, m));
+            }
+            candidates.Sort((a, b) => a.dist2.CompareTo(b.dist2));
+            chosen = candidates.Take(mobCount).Select(t => t.m).ToList();
+            hits = ResolveWz(chosen, map, rng, build, wz, element, segments, pct, attacker, dot, casterX, casterY);
+            // Here, not in ResolveWz: the box exists with no mob in it. The listeners of this stage (Creeping Toxin's pool blast) add their hits.
+            Notify(HitStage.Judged, Ctx());
+        }
+        behavior?.AfterJudge(Ctx());
         return hits;
     }
 
@@ -785,112 +794,12 @@ public sealed class MobWorld
         return best == null ? new List<Mob>() : new List<Mob> { best };
     }
 
-    // Mist Eruption: it explodes the caster's own Poison Mists (the rule of its WZ text: you cannot detonate another player's mists). The cast picks the nearby
-    // mists once, in WzStrike (PickMistBlast), and tells the clients which mists blow up and their middles then (MarkMistBlast): the explosion's blank lead-in plays
-    // as the wind-up. This runs on the judge tick with that same set (CastWait.Picked). Every mob in each mist's own box takes the skill's damage: attackCount
-    // segments, at most mobCount nearest, through ResolveWz
-    // (so DEF ignored and the status rules are the same as every other WZ skill; Mist Eruption has no DoT of its own). A started mist anywhere in the cast box
-    // blows up at once; there is no age check (WZ s2's meaning is not confirmed, and the leader's call on 2026-11-21 is not to use it; the old wiki reads it as
-    // "2 sec after the mists are made", 未核实). No mist: no hits, and the cast itself still ends（领导 2026-11-21 已确认：能放、扣 MP 和冷却、不打怪）.
-    // The passive that raises Poison Mist's DoT is in WzStrike (the Build's PoisonMistDotPct). The final-damage bonus is one rule, done here: the target's
-    // DoT layers feed MistEruptionDoTFinalPct through ResolveWz's FinalPctOf (per mob, each mob's own layers). WZ String h writes "explosions", but the numbers
-    // (+20/45/80/125% for 2..5) are the DoT-layer table (查证 2026-11-21), so they are read as DoT layers; the wording difference is 未核实 in WZ. The old
-    // "by explosion count" and the z/w linear bonus do not exist and are not done (ticket T-20261121204521).
-    private List<Hit> DetonateMist(int map, WzSkillData wz, float ox, float oy, bool facingRight, Random rng, Build build, int pct, int attacker, List<LiveZone> picked)
-    {
-        int mobCount = (int)wz.Value("mobCount", wz.MaxLevel);
-        int segments = (int)wz.Value("attackCount", wz.MaxLevel);
-        // The target's DoT layers: the different DoT skills this attacker actually has on the mob. The detonated mist's own Poison Mist DoT is already
-        // on the mobs in its box from its own ticks, so it counts as one layer without being forced in here.
-        Func<Mob, double> dotLayerBonus = m => MistEruptionDoTFinalPct(m.Statuses.DotCount(attacker));
-        var hits = new List<Hit>();
-        // A picked mist that is gone by now is skipped here, but the client already played its blast from the cast's ZoneBlast (no damage): known and
-        // acceptable, the price of scheme B (the blast starts at the cast, the judge runs on the next tick).
-        foreach (var live in picked)
-        {
-            var z = live.Zone;
-            if (z.Over || live.Owner.Dead) continue; // ran out or another cast blew it up between the cast and this tick
-            var targets = new List<(float dist2, Mob m)>();
-            foreach (var m in _lives)
-            {
-                if (m.Map != map || !z.Contains(m.X, m.Y, m.BodyH)) continue;
-                float dx = m.X - z.OriginX, dy = m.Y - z.OriginY;
-                targets.Add((dx * dx + dy * dy, m));
-            }
-            targets.Sort((a, b) => a.dist2.CompareTo(b.dist2));
-            hits.AddRange(ResolveWz(targets.Take(mobCount).Select(t => t.m).ToList(), map, rng, build, wz, wz.Element(), segments, pct,
-                attacker, null, ox, oy, dotLayerBonus));
-            _zoneEvents.Add(new ZoneEvent(z.Uid, live.Cast.Wz.SkillId, z.Map, z.FullLeft, z.FullRight, z.OriginY, 0, 0, true));
-            _zones.Remove(live);
-        }
-        // WZ String of Mist Eruption: "If the mist explodes successfully, the cooldown of Flame Haze will reset." The wiki does not say what successful is: the leader's call (2026-11-29, 未核实) is
-        // at least one mist blown up AND at least one mob hit; a blast of empty mists resets nothing. The owner is told (Net.CooldownReset).
-        if (hits.Count > 0) _cooldownResets.Add((attacker, WzSkillData.FlameHaze));
-        return hits;
-    }
-
-    // The caster's own started Poison Mists whose box touches the cast box (Mist Eruption's lt..rb round the feet ox, oy), nearest the cast first, at most
-    // WZ y of them. One place: WzStrike uses it at the cast to tell clients what will blow up, DetonateMist uses the same list to judge.
-    private List<LiveZone> PickMistBlast(int map, WzSkillData wz, float ox, float oy, bool facingRight, int attacker)
-    {
-        var lt = wz.Vectors["lt"];
-        var rb = wz.Vectors["rb"];
-        float left = facingRight ? ox - rb[0] : ox + lt[0], right = facingRight ? ox - lt[0] : ox + rb[0];
-        float top = oy + lt[1], bottom = oy + rb[1];
-        var picked = new List<LiveZone>();
-        foreach (var live in _zones.Live<LiveZone>())
-        {
-            var z = live.Zone;
-            if (z.Map != map || z.Attacker != attacker || live.Cast.Wz.SkillId != WzSkillData.PoisonMist
-                || z.WaitMs > 0 || z.Over) continue;
-            if (z.Right < left || z.Left > right || z.Bottom < top || z.Top > bottom) continue; // the mist box touches the cast box
-            picked.Add(live);
-        }
-        picked.Sort((a, b) =>
-        {
-            float ax = a.Zone.OriginX - ox, ay = a.Zone.OriginY - oy;
-            float bx = b.Zone.OriginX - ox, by = b.Zone.OriginY - oy;
-            return (ax * ax + ay * ay).CompareTo(bx * bx + by * by);
-        });
-        int maxMists = (int)wz.Value("y", wz.MaxLevel);
-        if (picked.Count > maxMists) picked.RemoveRange(maxMists, picked.Count - maxMists);
-        return picked;
-    }
-
-    // Tells clients which mists this Mist Eruption cast will blow up and the middle of each, at the cast: the blast art starts now, its frame 0 is a 360 ms
-    // blank lead-in (the wind-up), the explosion shows from about 360 ms and is bright a few frames later, and the judge tick damages the mobs at the action's
-    // attack frame (420 ms) on the next tick (~520 ms). The middle is the mist's own box centre, like GroundZoneFx.
-    private void MarkMistBlast(int skill, List<LiveZone> picked)
-    {
-        foreach (var live in picked)
-        {
-            var z = live.Zone;
-            var lt = live.Cast.Wz.Vectors["lt"];
-            var rb = live.Cast.Wz.Vectors["rb"];
-            float cx = z.FullLeft + (z.FullRight - z.FullLeft) / 2;
-            float cy = z.OriginY + lt[1] + (rb[1] - lt[1]) / 2;
-            _zoneBlastEvents.Add(new ZoneBlastEvent(skill, z.Map, cx, cy));
-        }
-    }
-
-    // Mist Eruption's final-damage bonus by the target's DoT layers (WZ String h: +20% for 2, +45% for 3, +80% for 4, +125% for 5, capped at 5 layers).
-    // The text says "explosions", but the numbers are the DoT-layer table (查证 2026-11-21), so they are read as layers here; WZ gives no counting rule.
-    private static double MistEruptionDoTFinalPct(int layers) => layers switch
-    {
-        2 => 20,
-        3 => 45,
-        4 => 80,
-        >= 5 => 125,
-        _ => 0,
-    };
-
-    // One WZ cast on the chosen mobs: one attack of the hit pipeline (a skill hit and, with a dot, the DoT put on the mobs it leaves alive).
-    // Teleport Mastery also stuns each mob (WZ subProp: the chance, time: the seconds, at max level). A fire hit may start Ignite's wall (IgniteServer, a hit listener).
-    private List<Hit> ResolveWz(List<Mob> targets, int map, Random rng, Build build, WzSkillData wz, AttackElement element, int segments, int pct,
+    // One WZ cast on the chosen mobs: one attack of the hit pipeline (a skill hit and, with a dot, the DoT put on the mobs it leaves alive). A skill may stun the mobs it hits (SkillBehavior.Stun).
+    // A fire hit may start Ignite's wall (IgniteServer, a hit listener).
+    internal List<Hit> ResolveWz(List<Mob> targets, int map, Random rng, Build build, WzSkillData wz, AttackElement element, int segments, int pct,
         int attacker, Dot? dot, float casterX, float casterY, Func<Mob, double>? finalPctOf = null)
     {
-        bool flameHaze = wz.SkillId == WzSkillData.FlameHaze;
-        bool stuns = wz.SkillId == WzSkillData.TeleportMastery || flameHaze;
+        var (stunProp, stunMs) = ServerSkills.Default.Find(wz.SkillId)?.Stun(wz) ?? (0, 0);
         var hits = _pipeline.Resolve(targets, new HitPipeline.Attack
         {
             Build = build,
@@ -902,31 +811,20 @@ public sealed class MobWorld
             Segments = segments,
             Magic = true,
             Dot = dot,
-            // Teleport Mastery stuns with WZ subProp; Flame Haze stuns its one target always (info mes = stun, the leader's call), both for WZ time.
-            StunProp = stuns ? (flameHaze ? 100 : (int)wz.Value("subProp", wz.MaxLevel)) : 0,
-            StunMs = stuns ? (int)(wz.Value("time", wz.MaxLevel) * 1000) : 0,
+            StunProp = stunProp,
+            StunMs = stunMs,
             IedPct = wz.Common.ContainsKey("ignoreMobpdpR") ? (int)wz.Value("ignoreMobpdpR", wz.MaxLevel) : 0,
             FinalPctOf = finalPctOf,
             Map = map,
             CasterX = casterX,
             CasterY = casterY,
         });
-        if (flameHaze) // the slow is the same cast: WZ x = -20-x (max -50) is the percent the speed is cut by, for WZ time; only the mobs that live
-        {
-            double slowPct = -wz.Value("x", wz.MaxLevel); // WZ stores it negative; the status holds the positive cut
-            int slowMs = (int)(wz.Value("time", wz.MaxLevel) * 1000);
-            // The stun and the slow both last WZ time (30 s): while stunned Mob.Step skips Walk, so the -50% walk speed is masked by the equally long stun
-            // and cannot be seen in play (a fact of the WZ numbers; the Slow mechanic itself is unit-tested by SlowStatus_SlowsTheWalk_AndRestoresOnExpiry).
-            foreach (var m in targets)
-                if (m.Hp > 0) m.Statuses.Add(MobStatusKind.Slow, slowPct, slowMs);
-        }
-        // What a hit sets off, in this order: the Resolved listeners (Ignite's wall), then Meteor Shower's passive below. A skill with NoHitTriggers (Ifrit) sets off no meteor (see IfritTriggersIgnite for the wall).
-        bool noTriggers = NoHitTriggers(wz);
+        // What a hit sets off: the Resolved listeners in their fixed order (Ignite's wall, then Meteor Shower's passive). A skill with NoHitTriggers (Ifrit) sets off no meteor (see IfritTriggersIgnite for the wall).
         Notify(HitStage.Resolved, new HitContext
         {
             World = this,
             Wz = wz,
-            NoHitTriggers = noTriggers,
+            NoHitTriggers = NoHitTriggers(wz),
             Element = element,
             Build = build,
             Rng = rng,
@@ -937,16 +835,14 @@ public sealed class MobWorld
             Targets = targets,
             Hits = hits,
         });
-        // Meteor Shower's passive: each mob this skill hit and left alive rolls its own chance for one meteor. Meteor Shower itself and the passive's own meteor do not roll (no chain).
-        // The hits that come here are a skill's hits (a cast, a Mist Eruption blast, the first hit of a Poison Mist); a DoT tick and Ignite's wall never do.
-        if (build.MeteorProp > 0 && wz.SkillId != WzSkillData.MeteorShower && wz.SkillId != WzSkillData.MeteorPassive && !noTriggers)
-            foreach (var m in targets)
-                if (m.Hp > 0 && rng.NextDouble() * 100 < build.MeteorProp) StartMeteorDrop(m, rng, build, attacker, casterX, casterY);
         return hits;
     }
 
+    // Whether the skill has this trait in its main class.
+    private static bool Has(WzSkillData wz, SkillTraits trait) => SkillRegistry.Default.Find(wz.SkillId)?.Traits.HasFlag(trait) == true;
+
     // Whether the hits of this skill set nothing off (SkillTraits.NoHitTriggers of its main class).
-    private static bool NoHitTriggers(WzSkillData wz) => SkillRegistry.Default.Find(wz.SkillId)?.Traits.HasFlag(SkillTraits.NoHitTriggers) == true;
+    private static bool NoHitTriggers(WzSkillData wz) => Has(wz, SkillTraits.NoHitTriggers);
 
     // The hit listeners of one stage run in their fixed order (ServerSkills).
     private static void Notify(HitStage stage, HitContext h)
@@ -954,52 +850,8 @@ public sealed class MobWorld
         foreach (var listener in ServerSkills.Default.Listeners(stage)) listener.OnHit(h);
     }
 
-    // One meteor of the passive falls on a mob: the fall is picked at random (WZ randomHit) and everyone is told now, the one hit (WZ damage % at max level) lands when the fall has
-    // run its delayShowDamage (MeteorHits, from Tick). The passive's node is loaded in the cast (SkillStrike).
-    private void StartMeteorDrop(Mob m, Random rng, Build build, int attacker, float casterX, float casterY)
-    {
-        var passive = Wz(WzSkillData.MeteorPassive);
-        int variant = rng.Next(WzSkillData.MeteorDrops);
-        _meteorDropEvents.Add(new MeteorDropEvent(m.Map, m.X, m.Y, variant));
-        _meteors.Add(new MeteorFall
-        {
-            Map = m.Map,
-            Uid = m.Uid,
-            MsLeft = int.Parse(passive.Info[$"delayShowDamage{variant}"], CultureInfo.InvariantCulture),
-            Rng = rng,
-            Build = build,
-            Pct = (int)passive.Value("damage", passive.MaxLevel),
-            Attacker = attacker,
-            CasterX = casterX,
-            CasterY = casterY,
-            Due = MeteorLands,
-        });
-    }
-
-    // The meteor lands: one fire hit on its mob through ResolveWz (so Ignite may start its wall), nothing when the mob is gone by now (the others already saw the fall).
-    private List<Hit> MeteorHits(MeteorFall d)
-    {
-        var mob = _lives.FirstOrDefault(m => m.Uid == d.Uid && m.Map == d.Map);
-        if (mob == null) return new List<Hit>();
-        return ResolveWz(new List<Mob> { mob }, d.Map, d.Rng, d.Build, Wz(WzSkillData.MeteorPassive), AttackElement.Fire, 1, d.Pct, d.Attacker, null, d.CasterX, d.CasterY);
-    }
-
     // The damage % a skill adds against a mob that is not a boss (WZ nbdR, "Normal Enemy Damage"); 0 for a skill that has none.
     internal static int NormalPctOf(WzSkillData wz) => wz.Common.ContainsKey("nbdR") ? (int)wz.Value("nbdR", wz.MaxLevel) : 0;
-
-    // Flame Haze's Poison Mist (T-20261119195819): one zone of Poison Mist's own numbers (WZ of 2111003 at its max level: 270% hit once when it starts, a DoT of its own, its own
-    // time and its box lt/rb round (x, y)), owned by the caster, so it is a PoisonMist zone like a cast one and Mist Eruption can pick and blow it up. None of Flame Haze's dot, damage or special
-    // numbers are used. It starts after one tick (the ball has landed; no body action). The DoT (Mist Eruption's +%, Burning Magic's time) is the caster's. The cast numbers of the zone
-    // (Drain counts the mobs round the caster) are the caster's place, not the mist's. The wall of Ignite does not make it: only this hit (fire) does, once per cast.
-    private void StartHazeMist(int map, float x, float y, bool facingRight, Random rng, Build build, int attacker, float casterX, float casterY)
-    {
-        var mist = Wz(WzSkillData.PoisonMist); // loaded in the cast (SkillStrike)
-        var element = mist.Element();
-        var cast = StartZone(map, x, y, facingRight, rng, build, mist, element, (int)mist.Value("damage", mist.MaxLevel), attacker,
-            MakeDot(mist, element, build, rng, map, attacker, casterX, casterY), (int)(mist.Value("time", mist.MaxLevel) * 1000), TickMs, 0).Cast;
-        cast.CasterX = casterX;
-        cast.CasterY = casterY;
-    }
 
     // A ground zone cast at the caster's feet (x, y): the WZ box lt..rb (mirrored by facing, like every box) with its origin on the caster's feet (not
     // on the ground below: a caster in the air has the box around him), fixed there for `time` seconds at max level, starting at the body action's attack

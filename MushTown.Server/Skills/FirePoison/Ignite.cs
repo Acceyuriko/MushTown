@@ -10,13 +10,18 @@ namespace MushTown.Skills;
 //   The wall is a ground zone (WZ lt..rb round the target feet, `x` seconds at max level) that puts a DoT of Ignite on every mob in its box: damage % (WZ damage), attackCount hits each time, one time every
 //   subTime ms (the interval: the developer's reading of subTime, 未核实), at most mobCount mobs (the nearest). The zone refreshes the DoT every tick and the DoT lasts one interval after the last refresh, so a
 //   mob that leaves the wall is hit at most once more. The element is fire (WZ elemAttr), the numbers are the caster's at the cast (the Build). The wall is up after one tick (no body action).
-//   The wall's numbers are read in the cast of the hit's skill (MobWorld.SkillStrike loads the node when the Build has Ignite: the hit that starts it may land in the tick loop, which must not read files).
+//   The wall's numbers are read in the cast of the hit's skill (Needs: the node is loaded when the Build has Ignite: the hit that starts it may land in the tick loop, which must not read files).
 [ServerSkill(WzSkillData.Ignite)]
 internal sealed class IgniteServer : SkillBehavior, IHitListener
 {
     public HitStage Stage => HitStage.Resolved;
 
     public int Order => 10;
+
+    public override IEnumerable<int> Needs(Build build, int castSkill)
+    {
+        if (build.IgniteProp > 0) yield return WzSkillData.Ignite;
+    }
 
     public void OnHit(HitContext h)
     {

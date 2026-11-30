@@ -21,6 +21,8 @@ public sealed class SkillAttribute : Attribute
 // What a skill is, besides its WZ numbers (what the server and the client read where they used to look an id up in a set). GroundZone: the cast puts its lt..rb box on the ground (Poison Mist): the box
 // hits what is inside every period, and hits once when it starts. PoolTotem: a totem on the floor that makes a pool (Creeping Toxin). AttackSummon: a summon that flies after its owner and attacks by itself (Ifrit).
 // NoHitTriggers: the hits of this skill do not set off what a hit sets off (Ignite's wall, Creeping Toxin's pool blasts, Meteor Shower's passive; the user's call, 2026-11-29: Ifrit).
+// WholeMap: the cast judges every mob of the map, not only the ones in its lt..rb box (Meteor Shower; the user's call, 2026-11-29). JudgedLikeActive: a passive that the client casts and the server judges like an
+// active skill (Teleport Mastery, at the Teleport landing).
 [Flags]
 public enum SkillTraits
 {
@@ -29,6 +31,8 @@ public enum SkillTraits
     PoolTotem = 2,
     AttackSummon = 4,
     NoHitTriggers = 8,
+    WholeMap = 16,
+    JudgedLikeActive = 32,
 }
 
 // The base of every skill's main class. The registry makes one instance of each [Skill] class (a parameterless constructor) and sets Info from its attribute.

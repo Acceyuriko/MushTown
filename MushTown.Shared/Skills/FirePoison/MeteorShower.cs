@@ -17,6 +17,8 @@ namespace MushTown.Skills;
 [Skill(WzSkillData.MeteorShower, StatTables.FirePoisonMage, Page = 3, Slot = 7)]
 public sealed class MeteorShower : SkillDef
 {
+    public override SkillTraits Traits => SkillTraits.WholeMap;
+
     public override ExportSpec Export { get; } = Build();
 
     private static ExportSpec Build()

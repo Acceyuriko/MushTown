@@ -1,3 +1,4 @@
+using MushTown.Server;
 using MushTown.Shared;
 using MushTown.Skills;
 
@@ -60,11 +61,11 @@ public class ServerSkillTests
         CollectionAssert.AreEqual(new[] { typeof(FakeJudged) }, table.Listeners(HitStage.Judged).Select(l => l.GetType()).ToArray());
     }
 
-    // The order the code has always had: Ignite's roll (Resolved, in every WZ hit), then Creeping Toxin's pool blast (Judged, after the box was judged).
+    // The order the code has always had: Ignite's roll, then Meteor Shower's passive (Resolved, in every WZ hit), then Creeping Toxin's pool blast (Judged, after the box was judged).
     [TestMethod]
-    public void ServerSkills_TheGameListeners_AreIgniteThenToxin()
+    public void ServerSkills_TheGameListeners_AreIgniteMeteorThenToxin()
     {
-        CollectionAssert.AreEqual(new[] { typeof(IgniteServer) }, ServerSkills.Default.Listeners(HitStage.Resolved).Select(l => l.GetType()).ToArray());
+        CollectionAssert.AreEqual(new[] { typeof(IgniteServer), typeof(MeteorPassiveServer) }, ServerSkills.Default.Listeners(HitStage.Resolved).Select(l => l.GetType()).ToArray());
         CollectionAssert.AreEqual(new[] { typeof(CreepingToxinServer) }, ServerSkills.Default.Listeners(HitStage.Judged).Select(l => l.GetType()).ToArray());
     }
 
@@ -82,7 +83,7 @@ public class ServerSkillTests
         StringAssert.Contains(e.Message, "9990001");
     }
 
-    // What the traits of the four skills are (the old id sets: GroundZones { Poison Mist }, Summons { Creeping Toxin }, IsIfrit, and the three !IsIfrit as NoHitTriggers). Other skills get theirs when they move (R7).
+    // What the traits of the four skills are (the old id sets: GroundZones { Poison Mist }, Summons { Creeping Toxin }, IsIfrit, and the three !IsIfrit as NoHitTriggers).
     [TestMethod]
     public void Traits_OfTheFourSkills()
     {
@@ -91,6 +92,47 @@ public class ServerSkillTests
         Assert.AreEqual(SkillTraits.PoolTotem, reg.Find(WzSkillData.CreepingToxin)!.Traits);
         Assert.AreEqual(SkillTraits.AttackSummon | SkillTraits.NoHitTriggers, reg.Find(WzSkillData.Ifrit)!.Traits);
         Assert.AreEqual(SkillTraits.None, reg.Find(WzSkillData.Ignite)!.Traits);
+    }
+
+    // R7: Meteor Shower judges the whole map (it was an id check in WzHits), Teleport Mastery is a passive judged like an active (it was an id check in IsWzDamage).
+    [TestMethod]
+    public void Traits_OfMeteorShowerAndTeleportMastery()
+    {
+        var reg = SkillRegistry.Default;
+        Assert.AreEqual(SkillTraits.WholeMap, reg.Find(WzSkillData.MeteorShower)!.Traits);
+        Assert.AreEqual(SkillTraits.JudgedLikeActive, reg.Find(WzSkillData.TeleportMastery)!.Traits);
+    }
+
+    // R7: the nodes a cast loads for the tick loop come from the skills (they were three lines in SkillStrike): Ignite's and the meteor's when the Build has them, Poison Mist's for Flame Haze only.
+    [TestMethod]
+    public void Needs_AreTheSkillsOwn()
+    {
+        var none = new Build();
+        CollectionAssert.AreEquivalent(Array.Empty<int>(), ServerSkills.Default.Needs(none, WzSkillData.PoisonBreath).ToArray());
+        CollectionAssert.AreEquivalent(new[] { WzSkillData.PoisonMist }, ServerSkills.Default.Needs(none, WzSkillData.FlameHaze).ToArray());
+        CollectionAssert.AreEquivalent(new[] { WzSkillData.Ignite, WzSkillData.MeteorPassive }, ServerSkills.Default.Needs(none with { IgniteProp = 50, MeteorProp = 60 }, WzSkillData.PoisonBreath).ToArray());
+        CollectionAssert.AreEquivalent(new[] { WzSkillData.Ignite, WzSkillData.PoisonMist }, ServerSkills.Default.Needs(none with { IgniteProp = 50 }, WzSkillData.FlameHaze).ToArray());
+    }
+
+    // R7 Modifies: Mist Eruption is the one skill that changes Poison Mist's cast, and MakeDot takes its percent when the caster learned it (WZ 300 against Poison Mist's own 240); another skill's DoT is not changed.
+    [TestMethod]
+    public void Modifies_MistEruptionChangesPoisonMistsDotPercent_AndNothingElse()
+    {
+        CollectionAssert.AreEqual(new[] { typeof(MistEruptionServer) }, ServerSkills.Default.Modifiers(WzSkillData.PoisonMist).Select(m => m.GetType()).ToArray());
+        Assert.AreEqual(0, ServerSkills.Default.Modifiers(WzSkillData.PoisonBreath).Count());
+        var learned = new Build { PoisonMistDotPct = 300 };
+        Assert.AreEqual(240, MobWorld.MakeDot(DotSkill(WzSkillData.PoisonMist), AttackElement.Poison, new Build(), new Random(1), 7, 0, 0, 0)!.Pct);
+        Assert.AreEqual(300, MobWorld.MakeDot(DotSkill(WzSkillData.PoisonMist), AttackElement.Poison, learned, new Random(1), 7, 0, 0, 0)!.Pct);
+        Assert.AreEqual(240, MobWorld.MakeDot(DotSkill(WzSkillData.PoisonBreath), AttackElement.Poison, learned, new Random(1), 7, 0, 0, 0)!.Pct);
+    }
+
+    private static WzSkillData DotSkill(int id)
+    {
+        var wz = new WzSkillData { SkillId = id, MaxLevel = 20 };
+        wz.Common["dot"] = SkillFormula.Levels("240", 20);
+        wz.Common["dotInterval"] = SkillFormula.Levels("1", 20);
+        wz.Common["dotTime"] = SkillFormula.Levels("6", 20);
+        return wz;
     }
 
     // The art the code reads without a check (an indexer: a missing key is a KeyNotFoundException at run time, not at the start). A skill of the trait must have its spec export all of it.

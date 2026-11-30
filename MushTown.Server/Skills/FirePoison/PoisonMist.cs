@@ -11,8 +11,9 @@ namespace MushTown.Skills;
 //   it refreshed (its time starts again, the beat of its ticks stays). So a mob that walks in is poisoned in that very tick, and many zones of one caster give a mob one DoT between them; a DoT of another skill or
 //   of another caster does not count. In the tick the zone starts, the cast also hits every mob in the box once (the cast's damage %, one segment, no mob cap: WZ has no mobCount); the mist itself does no damage,
 //   only its poison does, through the pipeline in DotTick.
-//   The DoT of the cast (MobWorld.MakeDot) is the Mist Eruption passive's when the caster learned it (Build.PoisonMistDotPct, WZ 2121003 x = 300 at max level: the WZ table of Poison Mist itself still says 240).
-//   Flame Haze's mist (MobWorld.StartHazeMist) is the same zone with the same numbers (it moves with Flame Haze, R7).
+//   The DoT of the cast (MobWorld.MakeDot) is the Mist Eruption passive's when the caster learned it (Mist Eruption's Modifies and DotPct, MistEruption.cs: Build.PoisonMistDotPct, WZ 2121003 x = 300 at max level:
+//   the WZ table of Poison Mist itself still says 240).
+//   Flame Haze's mist (FlameHaze.cs) is the same zone with the same numbers.
 [ServerSkill(WzSkillData.PoisonMist)]
 internal sealed class PoisonMistServer : SkillBehavior
 {
