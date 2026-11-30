@@ -57,19 +57,14 @@ public partial class FirePoisonCombatTests
         Assert.IsTrue(StatDisplay.Sources(snap, 32).Any(l => l.Key == StatKey.KNOCKBACK_RESISTANCE && l.Value == 100));
     }
 
-    // Buff Duration is summed from every source: learning Buff Mastery (50%) makes the same timed buff last 50% longer than without it.
-    // The base is a 120 s timed buff, so the same buff goes 120 s -> 180 s.
+    // Buff Duration is summed from every source: learning Buff Mastery adds 50%.
     [TestMethod]
-    public void BuffDuration_LearningBuffMastery_ExtendsTheSameBuff()
+    public void BuffDuration_LearningBuffMastery_AddsFiftyPercent()
     {
         long Without() => StatAggregator.Aggregate(WzSkillStats.Modifiers(WzSkillTests.FirePoisonPassives(), 200, 0)).IntValue(StatKey.BUFF_DURATION_PCT);
         long With() => StatAggregator.Aggregate(WzSkillStats.Modifiers(WzSkillTests.FourthJobPassives(), 200, 0)).IntValue(StatKey.BUFF_DURATION_PCT);
         Assert.AreEqual(0L, Without());
         Assert.AreEqual(50L, With() - Without()); // Buff Mastery's bufftimeR at max
-        long without = Progression.BuffDurationMs(120_000, (int)Without());
-        long with = Progression.BuffDurationMs(120_000, (int)With());
-        Assert.AreEqual(120_000L, without);
-        Assert.AreEqual(180_000L, with); // the same 120 s buff, 50% longer
     }
 
     // Infinity's final damage is always on and equals the WZ mdR at max level (91%); its recovery is 10% of each pool (capped at the max).

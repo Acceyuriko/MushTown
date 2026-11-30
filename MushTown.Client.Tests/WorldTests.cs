@@ -316,59 +316,9 @@ public class WorldTests
         f.Update(0.1f); // the second frame wraps back to the first
         Assert.AreEqual(0, f.Frame);
         Assert.IsFalse(f.Owner.Dead);
-    }
-
-    // A WZ loop (it has origins) rides the player's FEET and turns with the player; an old bare loop keeps the torso rule.
-    [TestMethod]
-    public void FxTick_WzLoopRidesTheFeet_AndTurnsWithThePlayer()
-    {
-        var rider = new PlayerMover { X = 100f, Y = 200f, FacingRight = false };
-        var f = new GameObject().Add(new SkillFx { Loop = true, Frames = new List<string> { "a" }, Origins = new[] { new[] { 10, 20 } }, Rider = rider });
-        f.Update(0.1f);
-        Assert.AreEqual(200f, f.Y); // the origin is on the feet, no CastDy
-        Assert.IsFalse(f.FacingRight);
-        rider.FacingRight = true;
-        f.Update(0.1f);
-        Assert.IsTrue(f.FacingRight);
-    }
-
-    [TestMethod]
-    public void FxTick_LoopRidesThePlayer()
-    {
-        var rider = new PlayerMover { X = 100f, Y = 200f };
-        var f = new GameObject().Add(new SkillFx { Loop = true, Frames = new List<string> { "a" }, Rider = rider });
-        f.Update(0.1f);
-        Assert.AreEqual(100f, f.X);
-        Assert.AreEqual(200f - SkillFx.CastDy, f.Y);
-        rider.X = 150f; // it follows every frame, not just the first
-        f.Update(0.1f);
-        Assert.AreEqual(150f, f.X);
-        f.Reset(); // the pool hands a stripped loop back as a one-shot: no rider, no wrap
+        f.Reset(); // the pool hands a loop back as a one-shot: no wrap
         Assert.IsFalse(f.Loop);
-        Assert.IsNull(f.Rider);
         Assert.AreEqual(0f, f.Timer, 0.001f);
-    }
-
-    [TestMethod]
-    public void FxStripLoops_TakesOnlyThatBuffOutOfTheTree()
-    {
-        var world = new GameObject();
-        var pool = new Stack<SkillFx>();
-        var live = new List<SkillFx>();
-        var a = new GameObject().Add(new SkillFx { Skill = 1, Loop = true, Frames = new List<string> { "a" } });
-        var b = new GameObject().Add(new SkillFx { Skill = 2, Loop = true, Frames = new List<string> { "a" } });
-        var cast = new GameObject().Add(new SkillFx { Skill = 1, Frames = new List<string> { "a" } });
-        foreach (var f in new[] { a, b, cast })
-        {
-            world.AddChild(f.Owner);
-            live.Add(f);
-        }
-        SkillFx.StripLoops(live, world, pool, 1);
-        Assert.AreEqual(2, world.Children.Count); // the node leaves the tree, or the next spawn adds it twice
-        Assert.AreEqual(2, live.Count); // the cast of the same skill keeps playing
-        Assert.AreSame(a, pool.Pop());
-        Assert.AreSame(b, live[0]);
-        Assert.AreSame(cast, live[1]);
     }
 
     [TestMethod]

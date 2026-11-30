@@ -180,20 +180,12 @@ public partial class MushTownGame
     private bool DropOnOwnSkillCell(int gx, int gy, BindTarget target) =>
         target.Kind == BindKind.Skill && _uiScene.TopAt(gx, gy)?.Get<SkillCell>() is { SkillId: var id } && id == target.Id;
 
-    // The countdown of a skill, for the skill window, the quick slots and the key window: the buff time left while the buff runs, else the
-    // cooldown left. The fighter keeps only what is left: the whole time comes from the data, and only when something is left (an id with
-    // nothing running, a default passive (0) or an old key id, asks the data nothing).
-    internal SkillTimer TimerOf(int id)
-    {
-        _fighter.Buffs.TryGetValue(id, out float buff);
-        _fighter.Cooldowns.TryGetValue(id, out float cd);
-        return PickTimer(buff, () => BuffTotalMs(id), cd,
-            () => SkillCost.CooldownMs(_wzSkills[id], WzLv(_wzSkills[id])));
-    }
-
-    // The choice: the buff time while the buff runs (left above 0), else the cooldown while it runs, else nothing. A whole time is asked only for the one shown.
-    internal static SkillTimer PickTimer(float buffLeft, Func<float> buffTotal, float cooldownLeft, Func<float> cooldownTotal) =>
-        buffLeft > 0 ? new SkillTimer(buffLeft, buffTotal()) : cooldownLeft > 0 ? new SkillTimer(cooldownLeft, cooldownTotal()) : default;
+    // The countdown of a skill, for the skill window, the quick slots and the key window: the cooldown left while it runs, else nothing. The fighter keeps only what is left: the whole time comes
+    // from the data, and only when something is left (an id with nothing running, a default passive (0) or an old key id, asks the data nothing).
+    internal SkillTimer TimerOf(int id) =>
+        _fighter.Cooldowns.TryGetValue(id, out float cd) && cd > 0
+            ? new SkillTimer(cd, SkillCost.CooldownMs(_wzSkills[id], WzLv(_wzSkills[id])))
+            : default;
 
     // The wheel scrolls the cells while the mouse is over the window: one notch is one row.
     private void UpdateSkillWheel()

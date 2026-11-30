@@ -17,21 +17,6 @@ public sealed class FighterTests
         Assert.AreEqual(0f, f.AttackLock);
     }
 
-    // A skill with a buff and a cooldown at once: the buff leaves the list when it ends and the cooldown is still running, so the countdown of the icon
-    // (HudSkill.TimerOf: the buff time while the buff is listed, else the cooldown) shows the buff first and the cooldown after it.
-    [TestMethod]
-    public void BuffEnds_CooldownKeepsRunning()
-    {
-        var f = new Fighter();
-        f.Buffs[2101004] = 1000;
-        f.Cooldowns[2101004] = 5000;
-        f.Tick(600f);
-        Assert.IsTrue(f.Buffs[2101004] > 0 && f.Cooldowns[2101004] > 0);
-        f.Tick(600f);
-        Assert.IsFalse(f.Buffs.ContainsKey(2101004));
-        Assert.AreEqual(3800f, f.Cooldowns[2101004]);
-    }
-
     [TestMethod]
     public void Cooldowns_TickDownAndStayListed()
     {
@@ -41,20 +26,6 @@ public sealed class FighterTests
         Assert.AreEqual(300f, f.Cooldowns[2101004]);
         f.Tick(10000f);
         Assert.AreEqual(0f, f.Cooldowns[2101004]); // spent timers stay at 0, listed
-    }
-
-    [TestMethod]
-    public void Buffs_ExpireInOrderAndDrain()
-    {
-        var f = new Fighter();
-        f.Buffs[2101005] = 100;
-        f.Buffs[2101006] = 10000;
-        f.Tick(200f);
-        CollectionAssert.AreEqual(new[] { 2101005 }, f.ExpiredBuffs);
-        Assert.IsFalse(f.Buffs.ContainsKey(2101005));
-        Assert.AreEqual(10000f - 200f, f.Buffs[2101006]);
-        f.Tick(200f);
-        Assert.AreEqual(0, f.ExpiredBuffs.Count); // outputs are fresh every tick
     }
 
     // Infinity restores HP/MP every 5 s.

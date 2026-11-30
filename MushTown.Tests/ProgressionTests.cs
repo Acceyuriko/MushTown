@@ -445,15 +445,4 @@ public class ProgressionTests
         Assert.AreEqual(1, chara.Equips.Count);
         Assert.AreEqual(0, chara.EquipBag!.GetValueOrDefault(ItemData.Mop));
     }
-
-    // The summed Buff Duration source (Buff Mastery + Link + union in the snapshot) raises a buff's base time: whole percent points.
-    // A 120 s timed buff becomes 232.8 s at the default passives' 94%, and 292.8 s with Buff Mastery's 50 more (144%).
-    [TestMethod]
-    public void BuffDurationMs_FromTheSummedPct()
-    {
-        Assert.AreEqual(120_000L, Progression.BuffDurationMs(120_000, 0));
-        Assert.AreEqual(232_800L, Progression.BuffDurationMs(120_000, 94));
-        Assert.AreEqual(292_800L, Progression.BuffDurationMs(120_000, 144));
-        Assert.AreEqual(292_800L - 232_800L, Progression.BuffDurationMs(120_000, 144) - Progression.BuffDurationMs(120_000, 94)); // Buff Mastery's +50%
-    }
 }

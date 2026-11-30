@@ -1,0 +1,212 @@
+using Microsoft.Xna.Framework;
+using Microsoft.Xna.Framework.Graphics;
+using MushTown.Server;
+using MushTown.Shared;
+
+namespace MushTown.Client;
+
+// The world objects of the skills: the pools of the effect nodes, the events of the world that put them in (the handlers of the router) and the nodes themselves (balls, zones, summons).
+public partial class MushTownGame
+{
+    // Same contract as TakeNumber: the node enters the tree and the list here.
+    private SkillFx TakeFx()
+    {
+        var f = _fxPool.TryPop(out var p) ? p : new GameObject().Add(new SkillFx());
+        f.Reset();
+        _world.AddChild(f.Owner);
+        _fx.Add(f);
+        return f;
+    }
+
+    private void DropFx()
+    {
+        PoolSweep.DropAll(_fx, _world, _fxPool);
+        PoolSweep.DropAll(_balls, _world, _ballPool);
+        PoolSweep.DropAll(_zones, _world, _zonePool);
+        PoolSweep.DropAll(_summonFx, _world, _summonPool);
+        PoolSweep.DropAll(_haze, _world, _hazePool);
+    }
+
+    // One summon event of this map: a new summon (or the rest of one that runs, listed on entry, or one that followed its owner here) gets its look; a gone one takes the look away.
+    // A summon this client already shows keeps its look (the same summon told twice: when its owner changed map, the broadcast and the entry list both carry it).
+    // Only call this outside the tree step (it adds nodes).
+    private void ApplySummon(SummonEvent e)
+    {
+        for (int i = _summonFx.Count - 1; i >= 0; i--)
+        {
+            if (_summonFx[i].Uid != e.Uid) continue;
+            if (!e.Gone) return;
+            _world.RemoveChild(_summonFx[i].Owner);
+            _summonPool.Push(_summonFx[i]);
+            _summonFx.RemoveAt(i);
+        }
+        if (e.Gone) return;
+        var s = _summonPool.TryPop(out var p) ? p : new GameObject().Add(new SummonFx());
+        s.Start(e, _wzSkills[e.Skill]);
+        _world.AddChild(s.Owner);
+        _summonFx.Add(s);
+    }
+
+    // Where Ifrit is and what it does now: its look eases to the place, turns and plays the attack. An act of a summon this client does not show (another map) is dropped.
+    private void ApplySummonAct(SummonActEvent e) => _summonFx.Find(s => s.Uid == e.Uid)?.Act(e);
+
+    // The zones, the summons, the pool blasts and the mist blasts a world has started or taken away since the last call (a pool and its totem come from one cast), the meteors of
+    // Meteor Shower's passive that started to fall, and the cooldowns a cast ended early (the local world has one player, id 0: they are all ours).
+    private void ApplyWorldFx(MobWorld world) => _events.Route(world.TakeEvents(LocalFxEvents));
+
+    // The handlers of the events of the world (the server's, and a local world's: the same code runs for both), and the order each place applies them in (the order its loops had when each type had its own).
+    // The events spawn objects, so the order of the types is the draw order of what they spawn.
+    private readonly EventRouter _events = new();
+
+    private static readonly Type[] NetEvents =
+    {
+        typeof(MarkEvent), typeof(MobDotEvent), typeof(DrainEvent), typeof(BallEvent), typeof(ZoneEvent), typeof(SummonEvent), typeof(SummonActEvent), typeof(PoolBlastEvent), typeof(ZoneBlastEvent),
+        typeof(MeteorDropEvent), typeof(CooldownResetEvent),
+    };
+
+    private static readonly Type[] LocalFxEvents =
+    {
+        typeof(MeteorDropEvent), typeof(CooldownResetEvent), typeof(ZoneEvent), typeof(SummonEvent), typeof(SummonActEvent), typeof(PoolBlastEvent), typeof(ZoneBlastEvent),
+    };
+
+    // What the shop entry throws away (the shop shows nothing of the map).
+    private static readonly Type[] ShopDiscardedEvents =
+    {
+        typeof(MarkEvent), typeof(MobDotEvent), typeof(BallEvent), typeof(ZoneEvent), typeof(SummonEvent), typeof(SummonActEvent), typeof(PoolBlastEvent), typeof(MeteorDropEvent),
+    };
+
+    private void RegisterWorldEvents()
+    {
+        _events.On<MarkEvent>(mk => // my own Empirical Knowledge stacks on a mob (only ever sent to me)
+        {
+            if (mk.Stacks > 0) _markStacks[mk.Uid] = mk.Stacks;
+            else _markStacks.Remove(mk.Uid);
+        });
+        _events.On<MobDotEvent>(dot => // a skill's DoT came on a mob or left it (sent to everyone)
+        {
+            if (!_mobs.ContainsKey(dot.Uid)) return; // another map's mob, or one that is gone
+            if (!_mobDots.TryGetValue(dot.Uid, out var skills)) _mobDots[dot.Uid] = skills = new List<int>();
+            if (dot.On && !skills.Contains(dot.Skill)) skills.Add(dot.Skill);
+            else if (!dot.On) skills.Remove(dot.Skill);
+        });
+        _events.On<DrainEvent>(dr => _drainLayers = dr.Stacks); // my Elemental Drain layers near me (only ever sent to me)
+        _events.On<BallEvent>(b =>
+        {
+            if (b.Map == _mapId) SpawnBall(b.Skill, b.FromX, b.FromY, b.ToX, b.ToY, b.DelayMs); // another map's ball: not shown here
+        });
+        _events.On<ZoneEvent>(z =>
+        {
+            if (z.Map == _mapId) ApplyZone(z); // another map's zone: not shown here
+        });
+        _events.On<SummonEvent>(s =>
+        {
+            if (s.Map == _mapId) ApplySummon(s); // another map's summon: not shown here
+        });
+        _events.On<SummonActEvent>(ApplySummonAct);
+        _events.On<PoolBlastEvent>(ApplyPoolBlast);
+        _events.On<ZoneBlastEvent>(ApplyZoneBlast);
+        _events.On<MeteorDropEvent>(ApplyMeteorDrop);
+        _events.On<CooldownResetEvent>(cr => _fighter.Cooldowns[cr.Skill] = 0); // my own cooldown, ended by my Mist Eruption (only ever sent to me)
+    }
+
+    // One pool of a zone blew up: the pool plays its end2 art, the blast art (Art["blast"], the effect of the child skill 2111014 of Creeping Toxin) plays once where it stood, and the
+    // player whose cast it is pays the MP of the blast when this blast is the one his fire hit started (the ones it sets off next to it are free; the MP never goes below 0).
+    private void ApplyPoolBlast(PoolBlastEvent e)
+    {
+        var wz = _wzSkills[WzSkillData.CreepingToxin];
+        if (e.Paid && e.Attacker == MyId && _save?.Slots[_slot] is { } chara) // first, whatever the zone looks like here: the blast was paid for
+        {
+            var child = wz.Children.Single(c => c.SkillId == WzSkillData.CreepingToxinBlast);
+            // The level of the hero (WzLv: a skill of his own job stands at its max level, no skill points). Not enough MP: the blast still happens and the MP goes to 0 (the user agreed).
+            chara.Mp = Math.Max(0, chara.Mp - SkillCost.BlastMp(child, WzLv(wz), (int)_stats.IntValue(StatKey.MP_COST_PCT)));
+        }
+        if (e.Map != _mapId) return;
+        var zone = _zones.Find(z => z.Uid == e.Zone);
+        if (zone == null) return;
+        zone.Explode(e.Index);
+        var art = wz.Art["blast"];
+        var (x, y) = zone.PieceAt(e.Index); // the blast art stands on the middle of the pool, at its feet (the developer's choice, 未核实: WZ gives no place)
+        var fx = TakeFx();
+        fx.Frames = art.Frames;
+        fx.Origins = art.Origins;
+        fx.Delays = art.Delays;
+        fx.X = x; fx.Y = y; fx.FacingRight = true;
+    }
+
+    // One summon: the frame of its list that plays, on its WZ origin at the feet (mirrored when it faces right).
+    private void DrawSummon(SummonFx s)
+    {
+        if (!s.Started) return;
+        DrawFxFrame(s.Now.Frames[s.Frame], s.Now.Origins[s.Frame], MathF.Round(s.X), MathF.Round(s.Y), s.FacingRight);
+    }
+
+    // One zone event of this map: a new zone (or the rest of one that runs, listed on entry) gets its look; a gone one takes the look away.
+    // Only call this outside the tree step (it adds nodes).
+    private void ApplyZone(ZoneEvent e)
+    {
+        for (int i = _zones.Count - 1; i >= 0; i--)
+        {
+            if (_zones[i].Uid != e.Uid) continue;
+            _world.RemoveChild(_zones[i].Owner);
+            _zonePool.Push(_zones[i]);
+            _zones.RemoveAt(i);
+        }
+        if (e.Gone) return;
+        var z = _zonePool.TryPop(out var p) ? p : new GameObject().Add(new GroundZoneFx());
+        z.Start(e, _wzSkills[e.Skill]);
+        _world.AddChild(z.Owner);
+        _zones.Add(z);
+    }
+
+    // A mist a Mist Eruption cast will blow up: its blast art starts on the mist's middle, at the cast. Its frame 0 is a 360 ms blank lead-in (the wind-up);
+    // the explosion shows from about 360 ms and is bright a few frames later, while the server damages the mobs at the action's attack frame (420 ms) on the
+    // next tick (~520 ms). Only call this outside the tree step (it adds nodes).
+    private void ApplyZoneBlast(ZoneBlastEvent e)
+    {
+        if (e.Map != _mapId) return;
+        var art = _wzSkills[e.Skill].Art["blast"];
+        var fx = TakeFx();
+        fx.Frames = art.Frames;
+        fx.Origins = art.Origins;
+        fx.Delays = art.Delays;
+        fx.X = e.X;
+        fx.Y = e.Y;
+        fx.FacingRight = true;
+    }
+
+    // The tiles of every zone that has started: each element is a looping WZ frame on its WZ origin (see GroundZoneFx).
+    private void DrawZones()
+    {
+        foreach (var z in _zones)
+        {
+            if (!z.Started) continue;
+            for (int i = 0; i < z.Count; i++)
+            {
+                if (!z.Shown[i]) continue;
+                var o = z.Arts[i]!.Origins[z.Frame[i]];
+                _spriteBatch.Draw(_textures[z.Arts[i]!.Frames[z.Frame[i]]], new Vector2(MathF.Round(z.X[i] - _camera.X), MathF.Round(z.Y[i] - _camera.Y)), null, Color.White * z.Opacity, 0, new Vector2(o[0], o[1]), 1, SpriteEffects.None, 0);
+            }
+        }
+    }
+
+    // A ball in the air: one node with a Projectile (the attack-frame delay and flight) and a SkillFx (the looping art
+    // that follows it). Our own cast, a peer's cast and the shots all come through here (the local world or the Ball message).
+    private void SpawnBall(int skill, float fromX, float fromY, float toX, float toY, int delayMs)
+    {
+        if (!_ballPool.TryPop(out var fx))
+        {
+            var o = new GameObject();
+            var flight = o.Add(new Projectile());
+            fx = o.Add(new SkillFx());
+            fx.Flight = flight;
+        }
+        fx.Reset();
+        _world.AddChild(fx.Owner);
+        _balls.Add(fx);
+        fx.Skill = skill;
+        fx.Loop = true;
+        UseArt(fx, _wzSkills[skill], "ball");
+        fx.FacingRight = toX >= fromX;
+        fx.Flight!.Launch(fromX, fromY, toX, toY, delayMs);
+    }
+}

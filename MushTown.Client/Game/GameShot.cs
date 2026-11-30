@@ -391,7 +391,7 @@ public partial class MushTownGame
         ApplyWorldFx(world);
         DrainDrops(world, animate: false);
         RunShotFly(_shotFlyms);
-        if (_shotRecastMs > 0 && wz.IsSummon) // --recast with a summon: an Explosion (a fire hit, without its cast art) at the same place, which blows up the pools its box touches (the chain and the growing back follow)
+        if (_shotRecastMs > 0 && wz.Traits.HasFlag(SkillTraits.PoolTotem)) // --recast with a summon: an Explosion (a fire hit, without its cast art) at the same place, which blows up the pools its box touches (the chain and the growing back follow)
         {
             var orb = _wzSkills[WzSkillData.Explosion]; // its cast art is not drawn: it would cover the pools, and only its box matters here
             foreach (var h in world.SkillStrike(_mapId, _mover.X, _mover.Y, _mover.FacingRight, new Random(1), build with { CritPct = 0 }, orb.SkillId, (int)orb.Value("damage", orb.MaxLevel)))
@@ -399,13 +399,13 @@ public partial class MushTownGame
             ApplyWorldFx(world);
             RunShotFly(_shotRecastMs);
         }
-        else if (_shotHop > 0 && wz.IsIfrit) // --hop with Ifrit: the hero changes map, Ifrit comes along; --recast then runs on there
+        else if (_shotHop > 0 && wz.Traits.HasFlag(SkillTraits.AttackSummon)) // --hop with Ifrit: the hero changes map, Ifrit comes along; --recast then runs on there
         {
             TravelTo(_shotHop);
             _loadBeat = 0; // shots skip Update: the black beat would never end
             RunShotFly(Math.Max(_shotRecastMs, 100)); // the first tick carries Ifrit
         }
-        else if (_shotRecastMs > 0 && wz.IsIfrit) // --recast with Ifrit: the hero steps 400 px forward and the world runs on, so Ifrit flies after it
+        else if (_shotRecastMs > 0 && wz.Traits.HasFlag(SkillTraits.AttackSummon)) // --recast with Ifrit: the hero steps 400 px forward and the world runs on, so Ifrit flies after it
         {
             _mover.X += _mover.FacingRight ? 400 : -400;
             SnapCamera();
@@ -413,7 +413,7 @@ public partial class MushTownGame
         }
         else if (_shotRecastMs > 0) // --recast: the same cast again at the same mobs, never a crit, while the numbers of the first are still up
         {
-            if (wz.IsGroundZone) { _mover.X += _mover.FacingRight ? 400 : -400; SnapCamera(); } // a zone rings its caster: step aside so the two clouds stand apart
+            if (wz.Traits.HasFlag(SkillTraits.GroundZone)) { _mover.X += _mover.FacingRight ? 400 : -400; SnapCamera(); } // a zone rings its caster: step aside so the two clouds stand apart
             foreach (var h in world.SkillStrike(_mapId, _mover.X, _mover.Y, _mover.FacingRight, new Random(1), build with { CritPct = 0 }, wz.SkillId, pct))
                 ApplyHit(h.Uid, h.Damage, h.HpLeft, true, h.Exp, h.Skill, h.Crit, h.Settle, h.MpGain);
             foreach (var l in world.TakeLaunches()) SpawnBall(l.Skill, l.FromX, l.FromY, l.ToX, l.ToY, l.DelayMs);

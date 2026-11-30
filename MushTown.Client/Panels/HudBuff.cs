@@ -79,11 +79,10 @@ public partial class MushTownGame
         if (layers > 0) _countedIcons.Add(new BuffCount(_wzSkills[id].Icon, layers, top, id));
     }
 
-    // The live buffs of this frame: the fighter holds the time left, the data the whole time. The summons of the player count too: the look holds their time left and the whole time.
+    // The live buffs of this frame: the summons of the player (the look holds their time left and the whole time).
     private List<(int id, SkillTimer timer)> LiveBuffs()
     {
         _liveBuffs.Clear();
-        foreach (var kv in _fighter.Buffs) _liveBuffs.Add((kv.Key, new SkillTimer(kv.Value, BuffTotalMs(kv.Key))));
         foreach (var s in _summonFx)
             if (s.Attacker == MyId && !s.Owner.Dead) _liveBuffs.Add((s.Skill, new SkillTimer(s.LifeMs, s.TotalMs)));
         _liveBuffs.Sort((a, b) => a.id.CompareTo(b.id));

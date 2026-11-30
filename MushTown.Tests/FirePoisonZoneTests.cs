@@ -69,11 +69,11 @@ public partial class FirePoisonCombatTests
 
     // The ground zone skills are the ones with SkillTraits.GroundZone (Poison Mist only); Explosion and Poison Breath are not.
     [TestMethod]
-    public void IsGroundZone_ReadsTheGroundZonesSet()
+    public void GroundZone_IsATraitOfPoisonMistOnly()
     {
-        Assert.IsTrue(MistData().IsGroundZone);
-        Assert.IsFalse(BlastData().IsGroundZone);
-        Assert.IsFalse(BreathData().IsGroundZone);
+        Assert.IsTrue(SkillRegistry.Default.Find(WzSkillData.PoisonMist)!.Traits.HasFlag(SkillTraits.GroundZone));
+        Assert.IsFalse(SkillRegistry.Default.Find(WzSkillData.Explosion)!.Traits.HasFlag(SkillTraits.GroundZone));
+        Assert.IsFalse(SkillRegistry.Default.Find(WzSkillData.PoisonBreath)!.Traits.HasFlag(SkillTraits.GroundZone));
     }
 
     // The cast makes no hit and no ball; it makes one zone event: the box lt..rb across the caster (mirrored by facing), the caster's feet as the

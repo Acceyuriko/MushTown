@@ -188,7 +188,4 @@ public partial class MushTownGame
         _arcaneStacksSeen = _fighter.ArcaneStacks;
         PushBuild();
     }
-
-    // A buff's whole time: the value saved at its start.
-    internal float BuffTotalMs(int id) => _fighter.BuffTotals.GetValueOrDefault(id);
 }

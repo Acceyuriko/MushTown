@@ -224,18 +224,16 @@ public partial class FirePoisonCombatTests
         Assert.AreEqual(89, chara.Mp);
     }
 
-    // A new session or character starts clean: the shield, the cooldowns and the buffs are gone, so nothing is blocked.
+    // A new session or character starts clean: the shield and the cooldowns are gone, so nothing is blocked.
     [TestMethod]
-    public void Fighter_Reset_ClearsShieldCooldownsAndBuffs()
+    public void Fighter_Reset_ClearsShieldAndCooldowns()
     {
         var fighter = new Fighter { StatusShield = 10 };
         fighter.Cooldowns[Adaptation] = 240_000f;
-        fighter.Buffs[WzSkillData.Meditation] = 1000f;
         fighter.Reset();
         Assert.IsFalse(fighter.TryBlockStatus(new CharaSlot { Mp = 100 }, AdaptationData(), 20, 100));
         Assert.AreEqual(0, fighter.StatusShield);
         Assert.AreEqual(0, fighter.Cooldowns.Count);
-        Assert.AreEqual(0, fighter.Buffs.Count);
     }
 
     // The status interface is empty and nothing implements it yet (a status will implement it and ask TryBlockStatus before it is put on).

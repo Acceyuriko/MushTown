@@ -97,8 +97,9 @@ public partial class FirePoisonCombatTests
     public void CreepingToxin_IsASummon_WzNumbers_NoCooldown()
     {
         var data = ToxinData();
-        Assert.IsTrue(data.IsSummon);
-        Assert.IsFalse(data.IsGroundZone);
+        var traits = SkillRegistry.Default.Find(WzSkillData.CreepingToxin)!.Traits;
+        Assert.IsTrue(traits.HasFlag(SkillTraits.PoolTotem));
+        Assert.IsFalse(traits.HasFlag(SkillTraits.GroundZone));
         Assert.AreEqual((60.0, 900.0, 1500.0, 200.0, 204.0, 10.0), (data.Value("time", 14), data.Value("subTime", 14), data.Value("w2", 14), data.Value("damage", 14), data.Value("dot", 14), data.Value("dotTime", 14)));
         Assert.AreEqual((60.0, 0.4, 50.0), (data.Value("u2", 14), data.Value("t", 14), data.Value("nbdR", 14)));
         Assert.AreEqual((200.0, 60.0), (data.Children.Single().Value("damage", 14), data.Children.Single().Value("mpCon", 14)));

@@ -66,7 +66,7 @@ public partial class FirePoisonCombatTests
         var data = IfritData();
         Assert.AreEqual((600.0, 150.0, 140.0, 70.0), (data.Value("time", 30), data.Value("damage", 30), data.Value("dot", 30), data.Value("mastery", 30)));
         Assert.AreEqual((1.0, 2.0, 3.0, 3.0), (data.Value("dotInterval", 30), data.Value("dotTime", 30), data.Value("attackCount", 30), data.Value("mobCount", 30)));
-        Assert.IsTrue(data.IsIfrit);
+        Assert.IsTrue(SkillRegistry.Default.Find(Ifrit)!.Traits.HasFlag(SkillTraits.AttackSummon));
     }
 
     // WZ info/showFromTheOrigin = 1 puts the cast art where the summon comes up: a summon that follows comes up 60 px behind the caster (the way he faces), the totem in front of him

@@ -1,0 +1,192 @@
+using MushTown.Shared;
+
+namespace MushTown.Client;
+
+// Casting: a key to a skill, the checks of one cast (level, MP, cooldown), each kind of cast with its pose, its lock and its message to the server.
+public partial class MushTownGame
+{
+    // The time scale of a swing or cast, read from the panel's attack speed stage (so a buff or a potion that
+    // changes the stage needs nothing more).
+    private float AttackScale() => (float)StatTables.DelayScale(_stats.Value(StatKey.ATTACK_SPEED));
+
+    // Swings and damaging casts need a judge: net play sends, the local
+    // world strikes right here. The disconnect frame has neither yet.
+    private bool HasJudge() => (_net != null && _net.Connected) || _localWorld != null;
+
+    // One cast's client-side checks: learned, level, MP, cooldown. A skill stands at its max level when the character's job has it.
+    // CLI sessions carry no character (no pools), so they cannot cast, like potions.
+    private bool TryPayWzSkill(WzSkillData wz)
+    {
+        return _skillCost.Pay(_save?.Slots[_slot], wz, WzLv(wz), _fighter.Cooldowns, (int)_stats.IntValue(StatKey.MP_COST_PCT));
+    }
+
+    // One skill, whatever its shape: the binding table only says which skill
+    // fired; the conditions stay here (the old per-key branches, id-keyed).
+    private void CastSkill(int id)
+    {
+        switch (id)
+        {
+            case WzSkillData.Teleport:
+                CastTeleport(_wzSkills[id]); // the only skill that may fire during a swing or a cast, and on a ladder or rope (the user's rule)
+                return;
+            default:
+                if (_wzSkills.TryGetValue(id, out var wz))
+                {
+                    // A damage skill casts, the buff (Elemental Adaptation) casts its shield (the layers left, or the cooldown after them, keep a held key from recasting it);
+                    // a passive (a bound Meditation of an old save too) and the move Mana Wave are ignored.
+                    if (wz.Kind == WzSkillData.KindActive && wz.Common.ContainsKey("damage") && _mover.Climb == null
+                        && _fighter.AttackLock <= 0 && HasJudge() && (!wz.Traits.HasFlag(SkillTraits.PoolTotem) || SceneMath.GroundBelow(_map.Footholds, (int)ToxinPoolLayout.TotemX(_mover.X, _mover.FacingRight), (int)_mover.Y) != null) && TryPayWzSkill(wz)) // a totem needs floor under it, in front of the caster (the server puts it there): no floor, no cast and no MP
+                        CastWzActive(wz);
+                    else if (wz.Kind == WzSkillData.KindBuff && _mover.Climb == null && _fighter.AttackLock <= 0)
+                        CastShield(wz);
+                    return;
+                }
+                return;
+        }
+    }
+
+    // Teleport: the direction keys of this frame decide (_upNow/_downNow/_dirNow: a key pressed together with the
+    // Teleport key in one frame counts; the macro cast reads the same fields). Up or Down is the vertical jump (the y
+    // field, Up wins over Down, and over Left/Right), Left or Right the horizontal one (the x field). No direction key
+    // held: nothing happens (no cast, no MP, no cooldown, no effect). The landing is TeleportRules' (wall first, then the
+    // platform); a refused landing costs no MP. It works in the middle of a swing or another cast (the attack lock only
+    // holds the pose) and on a ladder or rope: the landing is the same, and the feet leave the ladder (PlayerMover.Land).
+    // The feet move at once and the pose stays as it was (WZ has no action node). The cooldown (teleportCooltime, 480 ms) is checked by TryPayWzSkill: while it runs nothing moves,
+    // nothing is paid and no effect plays. The server learns the new place first, so the others see the effect where we land.
+    // Teleport Mastery (a passive, always on) strikes at the landing: see CastTeleportMastery.
+    private void CastTeleport(WzSkillData wz)
+    {
+        var (horizontal, vertical) = WzSkillStats.TeleportReach(_wzSkills); // Teleport's distances plus Teleport Boost's
+        var land = TeleportRules.ForKeys(_map, _mover.X, _mover.Y, _upNow, _downNow, _dirNow, horizontal, vertical);
+        if (land is not { } to || !TryPayWzSkill(wz)) return;
+        if (_mover.Climb != null && !_upNow && !_downNow) _mover.FacingRight = _dirNow > 0; // the facing does not follow the keys on a ladder: turn to the cast
+        _mover.Land(to.X, to.Y, to.Ground);
+        SpawnCastFx(wz.SkillId, _mover.X, _mover.Y, _mover.FacingRight);
+        if (_net != null && _net.Connected)
+        {
+            _net.SendState(_mapId, _mover.X, _mover.Y, Net.ActionCode(_mover.Action), (byte)_frame, _mover.FacingRight);
+            _net.SendSkillCast(wz.SkillId, 0);
+        }
+        if (WzLv(_wzSkills[WzSkillData.TeleportMastery]) > 0) CastTeleportMastery();
+    }
+
+    // Teleport Mastery (WZ 2111007): at the landing, the mobs in its box take its damage, are stunned (WZ subProp, time) and get its DoT. It is a trigger of
+    // Teleport: no key, no body pose, no MP of its own (the WZ text says "instead of consuming extra MP"; the extra y MP of its numbers line is not charged, 未核实), no cooldown.
+    // The judge is the server (it learns the cast after the new State) or the local world, like every cast. It is always on, so it draws no cast effect (see SpawnCastFx).
+    private void CastTeleportMastery()
+    {
+        var wz = _wzSkills[WzSkillData.TeleportMastery];
+        int pct = (int)wz.Value("damage", wz.MaxLevel);
+        if (_net != null && _net.Connected) _net.SendSkillCast(wz.SkillId, pct);
+        else if (_localWorld != null)
+        {
+            foreach (var h in _localWorld.SkillStrike(_mapId, _mover.X, _mover.Y, _mover.FacingRight, Random.Shared, CurrentBuild(), wz.SkillId, pct))
+                ApplyHit(h.Uid, h.Damage, h.HpLeft, true, h.Exp, h.Skill, h.Crit, h.Settle, h.MpGain);
+            DrainDrops(_localWorld);
+        }
+    }
+
+    // Mana Wave (WZ 2001011) has no key of its own: Jump pressed with Up held boosts (mpCon MP), on the ground (instead of
+    // the plain jump) or in the air; Jump pressed again in the air without Up slows the fall for as long as it is held, up
+    // to time seconds (the child 2001012, mpCon MP, paid once when it starts). Each once per airtime (AirMovement). Like the
+    // other skills (but Teleport) it does not fire during a swing or on a ladder.
+    // The poses: the boost plays WZ manaWave (alert frame 2 for 30 ms, then the jump pose) and the slow fall WZ manaWaveFloat
+    // (fly frame 0), see PoseFrame. The slow fall has no message of its own: its bubble (specialAffected) and its end
+    // (special) are drawn by every client from the State messages, the bubble while the action is fly and the end when it
+    // turns into a jump. The boost effect goes by SkillCast.
+    // Unverified (the WZ gives no unit): y 1200 is taken as the take-off speed in px per second (a peak of y^2 / 2 / gravity
+    // = 400 px, the plain jump is 75); the child's u 25 as how fast the fall speeds up (px per second squared) and v 95 as
+    // the fastest fall (px per second); time 5 is seconds. w 180 is not used.
+    private void UpdateManaWave(bool freshAlt, bool up)
+    {
+        if (!freshAlt || _mover.Climb != null || _fighter.AttackLock > 0 || !_wzSkills.TryGetValue(WzSkillData.ManaWave, out var wave)) return;
+        if (up)
+        {
+            if (!_air.CanBoost || !TryPayWzSkill(wave)) return;
+            _air.Boost((float)wave.Value("y", wave.MaxLevel));
+            PlaySfx("jump");
+            SpawnCastFx(wave.SkillId, _mover.X, _mover.Y, _mover.FacingRight);
+            if (_net != null && _net.Connected) _net.SendSkillCast(wave.SkillId, 0);
+            return;
+        }
+        var chara = _save?.Slots[_slot];
+        if (!_air.CanFloat || chara == null || !JobSkills.Has(chara.Job, wave.SkillId)) return;
+        var hold = FloatWz;
+        int lv = wave.MaxLevel; // the skill stands at its max level; the child has no level of its own to learn
+        if (!_skillCost.Pay(chara, hold, lv, _fighter.Cooldowns)) return;
+        _air.Float((float)hold.Value("time", lv), (float)hold.Value("v", lv), (float)hold.Value("u", lv));
+    }
+
+    // A paid WZ damage cast: the pose is a weapon swing (a skill of WzSkillData.ActionScripts plays its script) and its lock is that
+    // pose's time x the attack speed scale, like a basic swing. The cast-time pct is the skill's damage at its level. The judge is the
+    // local world or the server (rectangle and segments, MobWorld.WzStrike). A skill with a ball judges when the
+    // ball arrives: the local world hands the ball out here and the hits later through its tick; the server sends
+    // the ball to everyone (Net.Ball) and the hits later as MobHit.
+    private void CastWzActive(WzSkillData wz)
+    {
+        string action = RollSwing();
+        if (wz.Script.Count > 0) _script.Start(wz.Script);
+        _fighter.StartAttack(wz.Script.Count > 0 ? wz.Script.Sum(s => s.DelayMs) : Delays(action, Hero?.Skin ?? 0).Sum(), AttackScale());
+        PlaySfx(SwingKey());
+        SpawnCastFx(wz.SkillId, _mover.X, _mover.Y, _mover.FacingRight);
+        int pct = (int)wz.Value("damage", wz.MaxLevel);
+        if (_net != null && _net.Connected) _net.SendSkillCast(wz.SkillId, pct);
+        else if (_localWorld != null)
+        {
+            foreach (var h in _localWorld.SkillStrike(_mapId, _mover.X, _mover.Y, _mover.FacingRight, Random.Shared, CurrentBuild(), wz.SkillId, pct))
+                ApplyHit(h.Uid, h.Damage, h.HpLeft, true, h.Exp, h.Skill, h.Crit, h.Settle, h.MpGain);
+            foreach (var l in _localWorld.TakeLaunches()) SpawnBall(l.Skill, l.FromX, l.FromY, l.ToX, l.ToY, l.DelayMs);
+            ApplyWorldFx(_localWorld);
+            DrainDrops(_localWorld);
+        }
+    }
+
+    // Elemental Adaptation (the WZ buff): a paid cast gives the shield its layers (WZ y: how many statuses it blocks), refused while layers
+    // remain. No timer, and the cast starts no cooldown: the last layer spent does (Fighter.TryBlockStatus). Its resistances are always on, so
+    // there is no build to push. Both cast layers play and the others see them (SkillFx relay); the layers are only ours, like the buff bar.
+    private void CastShield(WzSkillData wz)
+    {
+        var chara = _save?.Slots[_slot];
+        if (!_fighter.TryCastShield(_skillCost, chara, wz, WzLv(wz))) return;
+        _script.Start(wz.Script); // the cast poses WZ elementalAdaptingFP and locks the hero for it, like a swing
+        _fighter.StartAttack(wz.Script.Sum(s => s.DelayMs), AttackScale());
+        PlaySfx("buff");
+        SpawnCastFx(wz.SkillId, _mover.X, _mover.Y, _mover.FacingRight);
+        if (_net != null && _net.Connected) _net.SendSkillCast(wz.SkillId, 0);
+    }
+
+    // A status was put on the hero: the shield blocks it when it has a layer and the MP (no game caller yet: no status exists; the
+    // shots and the tests call it). A block plays the block art here and on the other screens, pays 2% of the max MP and spends a layer.
+    private bool BlockStatus()
+    {
+        var wz = _wzSkills[WzSkillData.ElementalAdaptation];
+        if (_save?.Slots[_slot] is not { } chara || !_fighter.TryBlockStatus(chara, wz, WzLv(wz), (int)MaxMpNow())) return false;
+        SpawnBlockFx(wz, _mover.X, _mover.Y, _mover.FacingRight);
+        if (_net != null && _net.Connected) _net.SendSkillCast(wz.SkillId, Net.BlockPct);
+        return true;
+    }
+
+    // The level of a WZ skill the hero stands at: it stands at its max level when the character's job has it, 0 when not.
+    private int WzLv(WzSkillData wz) => _save?.Slots[_slot] is { } chara && JobSkills.Has(chara.Job, wz.SkillId) ? wz.MaxLevel : 0;
+
+    // Infinity's 5 s tick: restore WZ s percent of each pool (only a Fire/Poison Mage with the skill has it).
+    private void PayoutInfinity()
+    {
+        var chara = _save?.Slots[_slot];
+        if (chara == null || chara.Job != StatTables.FirePoisonMage || !_wzSkills.ContainsKey(WzSkillData.Infinity)) return;
+        Progression.RestorePercent(chara, MaxHpNow(), MaxMpNow(), WzSkillStats.Infinity(_wzSkills));
+    }
+
+    // The hero's frame as the WZ poses of Mana Wave show it: the boost is alert frame 2 (in the air alert is only that pose) and the
+    // slow fall is fly frame 0, held. Every other pose keeps its own frame. Peers get this frame in the State message.
+    private int PoseFrame(string action, int frame) =>
+        action == "fly" ? 0 : action == "alert" && _mover.Ground == null ? 2 : frame;
+
+    // Ctrl is a weapon swing: no weapon in hand means no swing at all.
+    // The swing is rolled from the pool of the appearance: cash weapon first, then gear.
+    private string RollSwing()
+    {
+        _script.Clear(); // a swing or a cast that plays a script starts it right after
+        return _swing.Roll(Progression.SwingPool(Hero, _items));
+    }
+}

@@ -162,13 +162,10 @@ public sealed class WzSkillData
     public static readonly IReadOnlySet<int> ActionScripts = new HashSet<int> { EnergyBolt, FlameOrb, PoisonBreath, Explosion, PoisonMist, ElementalAdaptation, FlameSweep, MistEruption, MeteorShower };
 
     // What kind of skill this is: the Traits of its main class (SkillDef.Traits). A ground zone (Poison Mist): the cast puts the lt..rb box on the ground for `time` seconds and the box hits everything inside
-    // once each period, instead of judging a single swing; such a skill has no mobCount and no attackCount in its file. A summon (Creeping Toxin) puts a totem (SummonUnit) on the ground that makes a pool zone that
-    // lives as long as it does. Ifrit is the summon that moves and attacks. They stay properties for the tests and the client (they are fields of the exported json too).
-    public bool IsGroundZone => Traits.HasFlag(SkillTraits.GroundZone);
-    public bool IsSummon => Traits.HasFlag(SkillTraits.PoolTotem);
-    public bool IsIfrit => Traits.HasFlag(SkillTraits.AttackSummon);
-
-    private SkillTraits Traits => SkillRegistry.Default.Find(SkillId)?.Traits ?? SkillTraits.None;
+    // once each period, instead of judging a single swing; such a skill has no mobCount and no attackCount in its file. A pool totem (Creeping Toxin) puts a totem (SummonUnit) on the ground that makes a pool zone that
+    // lives as long as it does. An attack summon (Ifrit) is the summon that moves and attacks.
+    [System.Text.Json.Serialization.JsonIgnore] // not a field of the exported json (it was IsGroundZone, IsSummon and IsIfrit there: an old json still holds them, the loader ignores them)
+    public SkillTraits Traits => SkillRegistry.Default.Find(SkillId)?.Traits ?? SkillTraits.None;
 
     // A summon with a WZ move list follows its owner: it goes with the owner to another map. (未核实: that a WZ move list means "follows its owner" is the developer's inference; no document says it.) One without it (the totem) stays where it is and is taken away when its owner leaves the map.
     public bool Follows => Art.ContainsKey("move");

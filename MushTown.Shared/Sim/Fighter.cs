@@ -1,6 +1,6 @@
 namespace MushTown.Shared;
 
-// Combat clocks: the swing lock, skill cooldowns, live buffs,
+// Combat clocks: the swing lock, skill cooldowns,
 // and the Infinity and Arcane Aim timers. Moved from the Client in S3, behavior kept.
 // Held directly like SkillCost (never added to an object): the Client calls
 // Tick at frame-top, the exact old spot. Riding the world step instead would
@@ -14,13 +14,10 @@ public sealed class Fighter : Component
     public float AttackLock; // ms of swing left: movement frozen until it hits 0
     public float AttackScale = 1f; // the time scale the lock was set with (StatTables.DelayScale): the swing frames run by it
     public Dictionary<int, float> Cooldowns = new(); // ms left per cooling skill (clamped, never removed)
-    public Dictionary<int, float> Buffs = new(); // ms left per live buff (removed on expiry)
-    public Dictionary<int, float> BuffTotals = new(); // the whole time each live buff started with (for the buff-bar countdown)
     public int StatusShield; // Elemental Adaptation's layers left: each blocks one abnormal status (no timer, only the cast gives them; the last one spent starts the cooldown)
     public int ArcaneStacks; // Arcane Aim's stacks on the player: each adds damage % (0 when the skill is not learned or the time ran out)
 
     // Outputs, fresh every tick: the Client drains them right after.
-    public List<int> ExpiredBuffs = new(); // buffs that ran out: EndBuff each, in order
     public bool InfinityDue; // Infinity's 5s clock fired: restore 10% of each pool
 
     private float _infinityMs = InfinityTickMs; // ms to the next Infinity recovery
@@ -33,13 +30,6 @@ public sealed class Fighter : Component
         _arcaneMs = ArcaneAimTimeMs;
     }
 
-    // Starts (or refreshes) a buff with its whole time.
-    public void StartBuff(int id, float totalMs)
-    {
-        Buffs[id] = totalMs;
-        BuffTotals[id] = totalMs;
-    }
-
     // Starts a swing or a cast: the lock is the base time x the scale (stage 4 = 1.0).
     public void StartAttack(float baseMs, float scale)
     {
@@ -47,12 +37,10 @@ public sealed class Fighter : Component
         AttackScale = scale;
     }
 
-    // A new session or character: no cooldown, no buff, no shield layer, no Arcane Aim stack.
+    // A new session or character: no cooldown, no shield layer, no Arcane Aim stack.
     public void Reset()
     {
         Cooldowns.Clear();
-        Buffs.Clear();
-        BuffTotals.Clear();
         StatusShield = 0;
         ArcaneStacks = 0;
         _arcaneMs = 0;
@@ -85,17 +73,6 @@ public sealed class Fighter : Component
         AttackLock = Math.Max(0, AttackLock - dtMs);
         foreach (int id in Cooldowns.Keys.ToList())
             Cooldowns[id] = Math.Max(0, Cooldowns[id] - dtMs);
-        ExpiredBuffs.Clear();
-        foreach (int id in Buffs.Keys.ToList()) // buffs tick down, then leave (loops and stats go with them)
-        {
-            Buffs[id] -= dtMs;
-            if (Buffs[id] <= 0)
-            {
-                Buffs.Remove(id);
-                BuffTotals.Remove(id);
-                ExpiredBuffs.Add(id);
-            }
-        }
         InfinityDue = false;
         _infinityMs -= dtMs;
         if (_infinityMs <= 0)

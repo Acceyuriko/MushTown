@@ -136,7 +136,7 @@ public partial class MushTownGame : Game
     private IdleArt?[]? _markArt; // the mob/0, mob/1, mob/2 loops (1/2/3 stacks), built once from the exported skill
     private readonly Dictionary<int, MobData> _mobData = new();
     private readonly List<FloatingNumber> _numbers = new();
-    private readonly List<SkillFx> _fx = new(); // skill effects in flight: casts, hit sparks, landing specials, buff loops
+    private readonly List<SkillFx> _fx = new(); // skill effects in flight: casts, hit sparks, landing specials
     private readonly Stack<FloatingNumber> _numberPool = new(); // freelists: spawn pops, removal pushes, live order untouched
     private readonly Stack<SkillFx> _fxPool = new();
     private readonly List<SkillFx> _balls = new(); // balls in the air (Energy Bolt): each node holds a Projectile and a SkillFx
@@ -285,10 +285,8 @@ public partial class MushTownGame : Game
 
         // The tree step order: the player moves first, then the map furniture
         // (portals), the mobs and the pooled numbers and skill effects, all of
-        // them children of the world root. Only "the player first" matters (a
-        // buff loop reads its position); the rest never depend on each other,
-        // so the pooled ones tick in spawn order. Camera and audio ride the
-        // tree but do not tick.
+        // them children of the world root, ticked in this order (the pooled ones
+        // in spawn order). Camera and audio ride the tree but do not tick.
         var player = new GameObject();
         player.Add(_air); // before the mover: its fall cap is set before the feet fall
         player.Add(_mover);
@@ -726,7 +724,6 @@ public partial class MushTownGame : Game
         _fighter.Tick(dtMs);
         _hurt.Tick();
         _death.Tick(dtMs);
-        foreach (int id in _fighter.ExpiredBuffs) EndBuff(id); // same spot, same order (ticks run first now, ends after)
         if (_fighter.InfinityDue && !_death.Dead) PayoutInfinity(); // Infinity's 5 s recovery
         SyncArcaneBuild(); // Arcane Aim stacks changed: refresh the snapshot and the Build
         ClampPoolsToMax(); // learn/expire shrinks the pool, a new hero's full pool lands here: clamp, never heal

@@ -49,9 +49,6 @@ public static class Progression
         chara.Mp = Math.Min(chara.Mp + maxMp * pct / 100, maxMp);
     }
 
-    // A buff's time after every Buff Duration source (Buff Mastery, Link, union): base ms raised by pct percent points (floored).
-    public static long BuffDurationMs(long baseMs, int pct) => baseMs * (100 + pct) / 100;
-
     // The base vitals of a job grow per level (the numbers are on the JobProfile); a level-up refills both
     // pools (official does too). A job without a row of its own gets the defaults of JobProfile.
     public static long MaxHp(int level, int jobId = StatTables.FirePoisonMage)

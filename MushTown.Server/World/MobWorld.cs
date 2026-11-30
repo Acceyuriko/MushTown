@@ -866,7 +866,7 @@ public sealed class MobWorld
             if (m.Statuses.HasDot(c.Attacker, c.Wz.SkillId)) m.Statuses.RefreshDot(c.Attacker, c.Wz.SkillId, c.Dot!.MsLeft);
             else m.Statuses.AddDot(c.Dot!.Clone());
         }
-        if (!z.Zone.JustStarted || !c.Wz.IsGroundZone) return new List<Hit>(); // the pool of a summon (Creeping Toxin) has no cast hit: its damage is its poison and its blasts
+        if (!z.Zone.JustStarted || !c.Wz.Traits.HasFlag(SkillTraits.GroundZone)) return new List<Hit>(); // the pool of a summon (Creeping Toxin) has no cast hit: its damage is its poison and its blasts
         return ResolveWz(inBox, c.Map, c.Rng, c.Build, c.Wz, c.Element, 1, c.Pct, c.Attacker, null, c.CasterX, c.CasterY);
     }
 
