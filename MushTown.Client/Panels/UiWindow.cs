@@ -66,6 +66,27 @@ public abstract class UiWindow
         r.Size = size;
     }
 
+    // A clickable art button: its box (local to the parent), a click button and the three state art of Image (stem + _n/_h/_p). With on, it shows the pressed art while on is true.
+    // The caller adds it to its parent.
+    internal static GameObject ImageButton(Rectangle box, string stem, Action onClick, Func<bool>? on = null)
+    {
+        var o = new GameObject();
+        o.Add(new Rect(box));
+        o.Add(new Button { Kind = ButtonKind.Click, OnClick = onClick });
+        o.Add(new Image(stem, on));
+        return o;
+    }
+
+    // The same with one fixed picture (art is the whole png name, like Picture takes it).
+    internal static GameObject FixedButton(Rectangle box, string art, Action onClick)
+    {
+        var o = new GameObject();
+        o.Add(new Rect(box));
+        o.Add(new Button { Kind = ButtonKind.Click, OnClick = onClick });
+        o.Add(new Picture(art));
+        return o;
+    }
+
     // Build the content for the current state. Every rect it makes is local.
     public abstract void Build();
 

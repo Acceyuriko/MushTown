@@ -301,8 +301,8 @@ public sealed class KeyConfigWindow : UiWindow
         // no preset to write, so the buttons do not show.
         if (_game.Hero != null)
         {
-            root.AddChild(ArtButton("ui/keys_copy", _lay.Get("copyX", 380), _lay.Get("copyY", 73), 67, 19, Copy));
-            root.AddChild(ArtButton("ui/keys_apply", _lay.Get("applyX", 573), _lay.Get("applyY", 73), 67, 19, Apply));
+            root.AddChild(ImageButton(new Rectangle(_lay.Get("copyX", 380), _lay.Get("copyY", 73), 67, 19), "ui/keys_copy", Copy));
+            root.AddChild(ImageButton(new Rectangle(_lay.Get("applyX", 573), _lay.Get("applyY", 73), 67, 19), "ui/keys_apply", Apply));
         }
         for (int i = 0; i < 3; i++)
         {
@@ -321,11 +321,11 @@ public sealed class KeyConfigWindow : UiWindow
         root.AddChild(ToggleButton("ui/keys_combo", _lay.Get("comboX", 20), _lay.Get("comboY", 568), () => _comboMode, ToggleComboMode));
         if (_game.Hero != null) // the strip keys are saved in the character: no character, nothing to edit
             root.AddChild(ToggleButton("ui/keys_qslot", _lay.Get("qslotX", 98), _lay.Get("qslotY", 568), () => _quickEdit, ToggleQuickEdit));
-        root.AddChild(ArtButton("ui/keys_reset", _lay.Get("resetX", 176), _lay.Get("resetY", 568), 67, 27, Default));
-        root.AddChild(ArtButton("ui/keys_skill", _lay.Get("skillX", 245), _lay.Get("skillY", 568), 67, 27, OpenSkill));
-        root.AddChild(ArtButton("ui/keys_cancel", _lay.Get("cancelX", 474), _lay.Get("cancelY", 568), 87, 27, Cancel));
+        root.AddChild(ImageButton(new Rectangle(_lay.Get("resetX", 176), _lay.Get("resetY", 568), 67, 27), "ui/keys_reset", Default));
+        root.AddChild(ImageButton(new Rectangle(_lay.Get("skillX", 245), _lay.Get("skillY", 568), 67, 27), "ui/keys_skill", OpenSkill));
+        root.AddChild(ImageButton(new Rectangle(_lay.Get("cancelX", 474), _lay.Get("cancelY", 568), 87, 27), "ui/keys_cancel", Cancel));
         if (_game.Hero != null)
-            root.AddChild(ArtButton("ui/keys_save", _lay.Get("saveX", 562), _lay.Get("saveY", 568), 78, 27, Save));
+            root.AddChild(ImageButton(new Rectangle(_lay.Get("saveX", 562), _lay.Get("saveY", 568), 78, 27), "ui/keys_save", Save));
 
         BuildTitleAndClose(root, "ui/hud_statx.png", _lay.Get("closeX", 636), _lay.Get("closeY", 4), 11);
         if (_copyOpen) BuildCopyDialog(root); // the dialog sits above everything
@@ -340,32 +340,11 @@ public sealed class KeyConfigWindow : UiWindow
         title.Add(new Button { OnClick = StartDrag });
         root.AddChild(title);
 
-        var close = new GameObject();
-        close.Add(new Rect(new Rectangle(closeX, closeY, closeSize, closeSize)));
-        close.Add(new Button { Kind = ButtonKind.Click, OnClick = Close });
-        close.Add(new Picture(closeArt));
-        root.AddChild(close);
-    }
-
-    // One art button (the art has normal, hover and pressed states).
-    private GameObject ArtButton(string stem, int dx, int dy, int w, int h, Action onClick)
-    {
-        var o = new GameObject();
-        o.Add(new Rect(new Rectangle(dx, dy, w, h)));
-        o.Add(new Button { Kind = ButtonKind.Click, OnClick = onClick });
-        o.Add(new Image(stem));
-        return o;
+        root.AddChild(FixedButton(new Rectangle(closeX, closeY, closeSize, closeSize), closeArt, Close));
     }
 
     // A mode button of the bottom row (the art is 76x27): it shows its pressed art while the mode is on.
-    private GameObject ToggleButton(string stem, int x, int y, Func<bool> on, Action onClick)
-    {
-        var o = new GameObject();
-        o.Add(new Rect(new Rectangle(x, y, 76, 27)));
-        o.Add(new Button { Kind = ButtonKind.Click, OnClick = onClick });
-        o.Add(new Image(stem, on));
-        return o;
-    }
+    private static GameObject ToggleButton(string stem, int x, int y, Func<bool> on, Action onClick) => ImageButton(new Rectangle(x, y, 76, 27), stem, onClick, on);
 
     // The filter dropdown: the combo box and the open list.
     private void BuildFilter(GameObject root)
@@ -471,11 +450,7 @@ public sealed class KeyConfigWindow : UiWindow
     // One button of the copy dialog, placed inside the dialog box.
     private GameObject DialogButton(string stem, int dx, int dy, Action onClick)
     {
-        var o = new GameObject();
-        o.Add(new Rect(new Rectangle(dx, dy, _lay.Get("pcBtnW", 83), _lay.Get("pcBtnH", 26))));
-        o.Add(new Button { Kind = ButtonKind.Click, OnClick = onClick });
-        o.Add(new Image(stem));
-        return o;
+        return ImageButton(new Rectangle(dx, dy, _lay.Get("pcBtnW", 83), _lay.Get("pcBtnH", 26)), stem, onClick);
     }
 
     // The filter names (the official combo box items).

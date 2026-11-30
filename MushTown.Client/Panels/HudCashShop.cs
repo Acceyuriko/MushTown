@@ -569,11 +569,7 @@ public sealed class CashShopWindow : UiWindow
         if (multi) BuildMultiRows(panel); else BuildSingleRow(panel);
 
         int closeX = L("checkoutCloseX"), closeY = L("checkoutCloseY");
-        var close = new GameObject();
-        close.Add(new Rect(new Rectangle(closeX, closeY, L("checkoutCloseW"), L("checkoutCloseH"))));
-        close.Add(new Button { Kind = ButtonKind.Click, OnClick = CloseCheckout });
-        close.Add(new Picture("ui/cashshop_exit.png"));
-        panel.AddChild(close);
+        panel.AddChild(FixedButton(new Rectangle(closeX, closeY, L("checkoutCloseW"), L("checkoutCloseH")), "ui/cashshop_exit.png", CloseCheckout));
 
         if (multi)
         {
@@ -1119,11 +1115,7 @@ public sealed class CashShopWindow : UiWindow
             int slot = L($"sub{GroupId()}W{i}");
             int w = GroupId() == 500 && _tab == i && i == 2 ? L("sub500W2Sel") : slot;
             int h = L($"sub{GroupId()}H");
-            var sub = new GameObject();
-            sub.Add(new Rect(new Rectangle(x - (w - slot) / 2, L("subY"), w, h)));
-            sub.Add(new Button { Kind = ButtonKind.Click, OnClick = () => SetTab(tab) });
-            sub.Add(new Picture($"ui/cashshop_sub_{GroupId()}_{i}{(_tab == i ? "_sel" : "")}.png"));
-            root.AddChild(sub);
+            root.AddChild(FixedButton(new Rectangle(x - (w - slot) / 2, L("subY"), w, h), $"ui/cashshop_sub_{GroupId()}_{i}{(_tab == i ? "_sel" : "")}.png", () => SetTab(tab)));
             x += slot + L("subGap");
         }
     }
@@ -1195,20 +1187,12 @@ public sealed class CashShopWindow : UiWindow
 
     private void AddButton(GameObject root, string file, string x, string y, string w, string h, Action onClick)
     {
-        var o = new GameObject();
-        o.Add(new Rect(new Rectangle(L(x), L(y), L(w), L(h))));
-        o.Add(new Button { Kind = ButtonKind.Click, OnClick = onClick });
-        o.Add(new Picture("ui/" + file));
-        root.AddChild(o);
+        root.AddChild(FixedButton(new Rectangle(L(x), L(y), L(w), L(h)), "ui/" + file, onClick));
     }
 
     private void AddStateButton(GameObject root, string stem, string x, string y, string w, string h, Action onClick)
     {
-        var o = new GameObject();
-        o.Add(new Rect(new Rectangle(L(x), L(y), L(w), L(h))));
-        o.Add(new Button { Kind = ButtonKind.Click, OnClick = onClick });
-        o.Add(new Image("ui/" + stem));
-        root.AddChild(o);
+        root.AddChild(ImageButton(new Rectangle(L(x), L(y), L(w), L(h)), "ui/" + stem, onClick));
     }
 
     private void AddText(GameObject root, Func<string> text, string x, string y, string w, string h)
