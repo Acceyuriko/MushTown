@@ -1,0 +1,54 @@
+using MushTown.Shared;
+
+namespace MushTown.Server;
+
+// The drops on the ground: a pickup (the server judges it and tells every client who took what), a player's own drop (the server makes the ground drop from the sender's last State) and the
+// drop taken or gone frame. The kill drops themselves are made by the swing and the tick (MobWorld) and go out as events (SendEvents).
+public sealed partial class GameServer
+{
+    // One pickup: the drop must exist on the taker's map within reach. The
+    // take carries the loot, so the taker's client claims it and every other
+    // client just clears the view. A miss sends nothing (the client retries).
+    private void OnPickup(int id, int uid)
+    {
+        lock (_mobLock)
+        {
+            if (!_mobs.Players.TryGetPos(id, out var p)) return; // no State yet: nothing to judge from
+            var d = _mobs.Pickup(uid, p.map, p.x, p.y);
+            if (d == null) return;
+            BroadcastDropTake(d.Uid, d.Map, id, d.Kind, d.Id, d.Count, d.Amount);
+        }
+    }
+
+    // A player drop: the mesos or item leave that client, the server makes the
+    // ground drop from the sender's last State and broadcasts it.
+    private void OnDropItem(int id, int itemId, int count, string tab)
+    {
+        long amount = tab == "" ? Net.JoinDropAmount(itemId, count) : 0;
+        if (tab == "")
+        {
+            if (amount <= 0) return;
+        }
+        else if (itemId <= 0 || count <= 0) return;
+        lock (_mobLock)
+        {
+            if (!_mobs.Players.TryGetPos(id, out var p)) return; // no State yet: nothing to drop from
+            if (tab == "") _mobs.DropItem(p.map, p.x, p.y, "", DropKind.Mesos, 0, 0, amount);
+            else _mobs.DropItem(p.map, p.x, p.y, tab, DropKind.Item, itemId, count);
+            SendEvents(DropEvents);
+        }
+    }
+
+    // One drop gone: claimed (taker + loot) or expired (taker 0, no loot).
+    private void BroadcastDropTake(int uid, int map, int taker, int kind, int id, int count, long amount) =>
+        Broadcast(Net.Encode(Net.DropTake, w =>
+        {
+            w.Write(uid);
+            w.Write(map);
+            w.Write(taker);
+            w.Write(kind);
+            w.Write(id);
+            w.Write(count);
+            w.Write(amount);
+        }));
+}

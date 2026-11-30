@@ -2,7 +2,6 @@ using System.Collections.Concurrent;
 using System.Net;
 using System.Net.Sockets;
 using System.Runtime.ExceptionServices;
-using System.Text.Json;
 using MushTown.Shared;
 using MushTown.Skills;
 
@@ -29,11 +28,6 @@ public sealed partial class GameServer : IDisposable
     private readonly Action<Exception> _onFatal;
     private readonly MobWorld _mobs;
     private readonly object _mobLock = new(); // guards _names/_questLogs and the MobWorld, which holds the players too (their place, away flag and combat stats per client: missing = beginner default) (read loops run per client)
-    private readonly Dictionary<int, (string name, int plate)> _names = new(); // name tags per client (missing = CLI session)
-    private readonly Dictionary<int, AppearanceEvent> _appearances = new(); // latest look per client (missing = plain beginner)
-    private readonly Dictionary<int, QuestData> _questDefs = new(); // quest defs (shared ref: one log per client over these)
-    private readonly Dictionary<int, (QuestLog log, CharaSlot chara)> _questLogs = new(); // quest copies per client (missing = CLI or pre-Sync)
-    private readonly Dictionary<int, HashSet<int>> _questDropped = new(); // quests whose complete/forfeit already landed: a trailing Sync must not restore them
     private TcpListener? _listener;
     private CancellationTokenSource? _cts;
     private DiscoverResponder? _responder; // answers LAN scans while we run (same lifetime as the listener)
@@ -49,35 +43,6 @@ public sealed partial class GameServer : IDisposable
         _port = port;
         _mobs = new MobWorld(assetsDir);
         LoadQuestDefs(assetsDir);
-    }
-
-    // Quest defs the server judges against: official plus customs (same
-    // files, same clash rule as the client). No validation here: the host's
-    // client already fails loud on bad customs at boot; a joiner's foreign
-    // customs simply match no def and its intents go unanswered.
-    private void LoadQuestDefs(string assetsDir)
-    {
-        string questDir = Path.Combine(assetsDir, "quest");
-        if (Directory.Exists(questDir))
-            foreach (string f in Directory.GetFiles(questDir, "*.json"))
-            {
-                var q = LoadJson<QuestData>(f);
-                _questDefs[q.QuestId] = q;
-            }
-        string custom = Path.Combine(Path.GetDirectoryName(assetsDir)!, "quests");
-        if (Directory.Exists(custom))
-            foreach (string f in Directory.GetFiles(custom, "*.json"))
-            {
-                var q = LoadJson<QuestData>(f);
-                _questDefs[q.QuestId] = q;
-            }
-    }
-
-    private static T LoadJson<T>(string path)
-    {
-        using var stream = File.OpenRead(path);
-        return JsonSerializer.Deserialize<T>(stream)
-            ?? throw new InvalidDataException($"{path} is empty or broken");
     }
 
     public void Start()
@@ -431,216 +396,6 @@ public sealed partial class GameServer : IDisposable
             _mobs.Players.SetBuild(id, build);
     }
 
-    // A client's look: stored so a map entry can replay it, and relayed to the
-    // same map when the client is already there. It can beat the first State
-    // (the client sends it on connect); the map sync then carries it.
-    private void OnAppearance(int id, byte[] payload)
-    {
-        AppearanceEvent look;
-        try
-        {
-            using var ms = new MemoryStream(payload, 1, payload.Length - 1);
-            using var r = new BinaryReader(ms);
-            look = Net.ReadAppearance(r, id);
-        }
-        catch (Exception ex) when (ex is IOException or FormatException)
-        {
-            throw new InvalidDataException($"bad appearance from {id} ({ex.Message})");
-        }
-        byte[] frame = Net.AppearanceFrame(look);
-        lock (_mobLock)
-        {
-            _appearances[id] = look;
-            if (_mobs.Players.TryGetPos(id, out var p)) SendToMap(p.map, frame, id);
-        }
-    }
-
-    // A player entering a map: send it every look on that map, and send its
-    // own look to them. The client stores a look before the matching State,
-    // so either order is safe.
-    private void SyncAppearances(int id, int map)
-    {
-        var client = _clients[id]; // our own read loop: this id is always present
-        lock (_mobLock)
-        {
-            foreach (var kv in _appearances)
-                if (kv.Key != id && _mobs.Players.TryGetPos(kv.Key, out var p) && p.map == map)
-                    Send(client, Net.AppearanceFrame(kv.Value));
-            if (_appearances.TryGetValue(id, out var mine))
-                SendToMap(map, Net.AppearanceFrame(mine), id);
-        }
-    }
-
-    // One frame to every client on a map except the sender. Caller holds _mobLock.
-    private void SendToMap(int map, byte[] frame, int exceptId)
-    {
-        foreach (var p in _mobs.Players.Placed())
-            if (p.id != exceptId && p.map == map && _clients.TryGetValue(p.id, out var client))
-                Send(client, frame);
-    }
-
-    // A client's name + plate: stored and relayed to every other client (a
-    // re-send after a ring change overwrites). Malformed means a foreign client.
-    private void OnName(int id, byte[] payload)
-    {
-        string name;
-        int plate;
-        try
-        {
-            using var ms = new MemoryStream(payload, 1, payload.Length - 1);
-            using var r = new BinaryReader(ms);
-            name = r.ReadString();
-            plate = r.ReadInt32();
-        }
-        catch (Exception ex) when (ex is IOException or FormatException)
-        {
-            throw new InvalidDataException($"bad name from {id} ({ex.Message})");
-        }
-        lock (_mobLock)
-            _names[id] = (name, plate);
-        Broadcast(NameFrame(id, name, plate), id);
-    }
-
-    private static byte[] NameFrame(int id, string name, int plate) =>
-        Net.Encode(Net.Name, w =>
-        {
-            w.Write(id);
-            w.Write(name);
-            w.Write(plate);
-        });
-
-    // One chat line: the client sends only the text, the server adds the
-    // sender name and relays the line to every client (the sender too: it
-    // sees its own line like the others do).
-    private void OnChat(int id, byte[] payload)
-    {
-        string text;
-        try
-        {
-            using var ms = new MemoryStream(payload, 1, payload.Length - 1);
-            using var r = new BinaryReader(ms);
-            text = r.ReadString();
-        }
-        catch (Exception ex) when (ex is IOException or FormatException)
-        {
-            throw new InvalidDataException($"bad chat from {id} ({ex.Message})");
-        }
-        string name = PlayerName(id);
-        Broadcast(Net.Encode(Net.Chat, w =>
-        {
-            w.Write(name);
-            w.Write(text);
-        }));
-    }
-
-    // A client's quest state: level plus taken/done ids plus kill counters.
-    // Adopted as the authoritative copy (it is the player's save); from here
-    // the server evolves it through judged kills and confirmed intents, and
-    // the client re-syncs on level-up to carry the mirror. Malformed means a
-    // foreign client. One log per client over the shared defs: states are
-    // per-log, so a shared log would tangle clients.
-    private void OnQuestSync(int id, byte[] payload)
-    {
-        var chara = new CharaSlot();
-        try
-        {
-            using var ms = new MemoryStream(payload, 1, payload.Length - 1);
-            using var r = new BinaryReader(ms);
-            chara.Level = r.ReadInt32();
-            for (int n = r.ReadInt32(); n > 0; n--) chara.Quests.Add(r.ReadInt32());
-            for (int n = r.ReadInt32(); n > 0; n--) chara.QuestsDone.Add(r.ReadInt32());
-            for (int n = r.ReadInt32(); n > 0; n--) chara.QuestKills[r.ReadString()] = r.ReadInt32();
-        }
-        catch (Exception ex) when (ex is IOException or FormatException)
-        {
-            throw new InvalidDataException($"bad quest sync from {id} ({ex.Message})");
-        }
-        int oldLevel = 0;
-        lock (_mobLock)
-        {
-            // Re-syncs merge, never clobber: a level-up Sync can trail an
-            // intent or a kill push still in flight, so membership unions
-            // and counters take the max (a Sync racing its QuestOk re-grows
-            // then re-shrinks: harmless, payouts stay client-guarded).
-            if (_questLogs.TryGetValue(id, out var old))
-            {
-                oldLevel = old.chara.Level;
-                foreach (int q in old.chara.Quests) if (!chara.Quests.Contains(q)) chara.Quests.Add(q);
-                foreach (int q in old.chara.QuestsDone) if (!chara.QuestsDone.Contains(q)) chara.QuestsDone.Add(q);
-                foreach (var kv in old.chara.QuestKills)
-                    chara.QuestKills[kv.Key] = Math.Max(kv.Value, chara.QuestKills.TryGetValue(kv.Key, out int n) ? n : 0);
-            }
-            // A Sync can trail a complete/forfeit: the client has not seen the
-            // answer yet, so its snapshot still names the quest. The server
-            // already removed it; do not let the union take it back.
-            if (_questDropped.TryGetValue(id, out var dropped))
-                foreach (int q in dropped)
-                {
-                    chara.Quests.Remove(q);
-                    if (_questDefs.TryGetValue(q, out var def))
-                        for (int i = 0; i < def.Kills.Count; i++) chara.QuestKills.Remove($"{q}:{i}");
-                }
-            var log = new QuestLog(_questDefs);
-            log.Sync(chara);
-            _questLogs[id] = (log, chara);
-        }
-        if (oldLevel != chara.Level) // a level-up: the party list shows the level
-        {
-            lock (_partyOps)
-            {
-                int party = _party.PartyOf(id);
-                if (party != 0) PushParty(party);
-            }
-        }
-    }
-
-    // An accept/turn-in/forfeit intent: the server runs the same act on its
-    // copy and confirms, so a client can only take what it may, turn in what
-    // it finished, and drop what it holds. A failed act answers nothing (the
-    // client pre-checks on the same state, so only a hacked client hears
-    // silence). Unknown quests (joiner customs the host lacks) and missing
-    // copies (CLI, pre-Sync) also answer nothing: logged, never fatal.
-    private void OnQuestIntent(int id, bool complete, bool abandon, int quest)
-    {
-        lock (_mobLock)
-        {
-            if (!_questLogs.TryGetValue(id, out var q) || !_questDefs.ContainsKey(quest))
-            {
-                _log($"client {id} asked about untracked quest {quest}");
-                return;
-            }
-            bool ok = abandon ? q.log.Abandon(q.chara, quest)
-                : complete ? q.log.Complete(q.chara, quest) : q.log.Accept(q.chara, quest);
-            if (!ok) return;
-            if (complete || abandon)
-            {
-                if (!_questDropped.TryGetValue(id, out var dropped))
-                    _questDropped[id] = dropped = new HashSet<int>();
-                dropped.Add(quest);
-            }
-            else if (_questDropped.TryGetValue(id, out var accepted))
-                accepted.Remove(quest);
-            if (abandon) Send(_clients[id], Net.Encode(Net.QuestGone, w => w.Write(quest)));
-            else Send(_clients[id], Net.Encode(Net.QuestOk, w => { w.Write(quest); w.Write(complete); }));
-        }
-    }
-
-    // One of the attacker's kills: its quests tick on the server's copy and
-    // each bumped counter is pushed back (the client sets, never bumps, in
-    // net play). No copy means nothing hunts (CLI, pre-Sync): skip quietly.
-    private void PushQuestKills(int attacker, int mob)
-    {
-        if (!_questLogs.TryGetValue(attacker, out var q)) return;
-        var client = _clients[attacker]; // our own read loop: this id is always present
-        foreach (var b in q.log.BumpKills(q.chara, mob))
-            Send(client, Net.Encode(Net.QuestKill, w =>
-            {
-                w.Write(b.quest);
-                w.Write(b.index);
-                w.Write(b.count);
-            }));
-    }
-
     // The Attack carries no body: the swing is judged from the sender's last
     // State (its position and facing) and its Build (combat stats; CLI
     // clients never send one, so they swing as beginners). Every mob in
@@ -706,20 +461,6 @@ public sealed partial class GameServer : IDisposable
             }
     }
 
-    // One pickup: the drop must exist on the taker's map within reach. The
-    // take carries the loot, so the taker's client claims it and every other
-    // client just clears the view. A miss sends nothing (the client retries).
-    private void OnPickup(int id, int uid)
-    {
-        lock (_mobLock)
-        {
-            if (!_mobs.Players.TryGetPos(id, out var p)) return; // no State yet: nothing to judge from
-            var d = _mobs.Pickup(uid, p.map, p.x, p.y);
-            if (d == null) return;
-            BroadcastDropTake(d.Uid, d.Map, id, d.Kind, d.Id, d.Count, d.Amount);
-        }
-    }
-
     // Elemental Drain layers: once a tick, each player who has the skill gets the count near him (the caster's own DoT skills on the nearby mobs); the client draws the buff icon and the two stat rows from it.
     // Caller holds _mobLock (players is that tick's snapshot of the players' places). The events go out with the others (TickEvents).
     private void RaiseDrainLayers(List<(int id, int map, float x, float y)> players)
@@ -730,38 +471,6 @@ public sealed partial class GameServer : IDisposable
             _mobs.Events.Raise(new DrainEvent(_mobs.DrainLayers(p.map, p.x, p.y, build.Passive(ElementalDrain.Max), p.id), p.id));
         }
     }
-
-    // A player drop: the mesos or item leave that client, the server makes the
-    // ground drop from the sender's last State and broadcasts it.
-    private void OnDropItem(int id, int itemId, int count, string tab)
-    {
-        long amount = tab == "" ? Net.JoinDropAmount(itemId, count) : 0;
-        if (tab == "")
-        {
-            if (amount <= 0) return;
-        }
-        else if (itemId <= 0 || count <= 0) return;
-        lock (_mobLock)
-        {
-            if (!_mobs.Players.TryGetPos(id, out var p)) return; // no State yet: nothing to drop from
-            if (tab == "") _mobs.DropItem(p.map, p.x, p.y, "", DropKind.Mesos, 0, 0, amount);
-            else _mobs.DropItem(p.map, p.x, p.y, tab, DropKind.Item, itemId, count);
-            SendEvents(DropEvents);
-        }
-    }
-
-    // One drop gone: claimed (taker + loot) or expired (taker 0, no loot).
-    private void BroadcastDropTake(int uid, int map, int taker, int kind, int id, int count, long amount) =>
-        Broadcast(Net.Encode(Net.DropTake, w =>
-        {
-            w.Write(uid);
-            w.Write(map);
-            w.Write(taker);
-            w.Write(kind);
-            w.Write(id);
-            w.Write(count);
-            w.Write(amount);
-        }));
 
     // One judged hit to every client (basic swings and skills share this wire shape).
     // A killing blow also ticks the attacker's quests (serverside copy) and
