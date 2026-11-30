@@ -166,7 +166,6 @@ public sealed class MobWorld
     private readonly string _assetsDir;
     private readonly Dictionary<int, MapData> _maps = new();
     private readonly Dictionary<int, (long hp, double def, long exp, long touch, int speed, int aggro, bool boss, int level, string elemAttr, int bodyH, long maxMp)> _stats = new();
-    private readonly Dictionary<int, (int kind, int dmgLo, int mobCount, int range)> _skills = new();
     private readonly Dictionary<int, WzSkillData> _wzSkills = new(); // the Fire/Poison skills (skill/wz/<id>.json), loaded when first needed
     private readonly Dictionary<int, DropTable> _dropTables = new();
     private readonly Dictionary<int, ItemData> _itemDefs = new();
@@ -679,30 +678,21 @@ public sealed class MobWorld
     }
 
     // Cast routing: damaging actives are judged, everything else (buffs) only relays its effect. Unknown ids
-    // mean a foreign client. Files load once and cache like mob stats. A skill is a plain skill
-    // (skill/<id>.json; none exists now) or a WZ skill (skill/wz/<id>.json); a WZ skill is a
-    // damage skill when its common has a damage line.
+    // mean a foreign client. Files load once and cache like mob stats. A skill is a WZ skill (skill/wz/<id>.json);
+    // it is a damage skill when its common has a damage line.
     public bool IsDamageSkill(int skill)
     {
-        if (_wzSkills.TryGetValue(skill, out var wz)) return IsWzDamage(wz);
-        if (!_skills.TryGetValue(skill, out var st))
+        if (!_wzSkills.TryGetValue(skill, out var wz))
         {
-            string path = Path.Combine(_assetsDir, "skill", $"{skill}.json");
-            if (!File.Exists(path))
-            {
-                if (!File.Exists(WzPath(skill)))
-                    throw new InvalidDataException($"bad skill id {skill}");
-                return IsWzDamage(Wz(skill));
-            }
-            var data = LoadJson<SkillData>(path);
-            st = (data.Kind, data.DmgLo, data.MobCount, data.Range);
-            _skills[skill] = st;
+            if (!File.Exists(WzPath(skill)))
+                throw new InvalidDataException($"bad skill id {skill}");
+            wz = Wz(skill);
         }
-        return st.kind == SkillData.KindActive && st.dmgLo > 0;
+        return IsWzDamage(wz);
     }
 
     // Teleport Mastery is a passive that the client casts at the Teleport landing: the server judges it like an active.
-    private static bool IsWzDamage(WzSkillData wz) => (wz.Kind == SkillData.KindActive || wz.SkillId == WzSkillData.TeleportMastery) && wz.Common.ContainsKey("damage");
+    private static bool IsWzDamage(WzSkillData wz) => (wz.Kind == WzSkillData.KindActive || wz.SkillId == WzSkillData.TeleportMastery) && wz.Common.ContainsKey("damage");
 
     private string WzPath(int skill) => Path.Combine(_assetsDir, "skill", "wz", $"{skill}.json");
 
@@ -713,32 +703,16 @@ public sealed class MobWorld
         return wz;
     }
 
-    // One damaging skill cast at (x, y): every live mob inside the skill's
-    // ring takes one scaled roll, nearest first, capped at the skill's mob
-    // count. pct is the cast-time damage pct (skill level folded in by the
+    // One damaging skill cast at (x, y). pct is the cast-time damage pct (skill level folded in by the
     // caster); the attacker's +damage% adds on top.
     public List<Hit> SkillStrike(int map, float x, float y, bool facingRight, Random rng, Build build, int skill, int pct, int attacker = 0)
     {
-        IsDamageSkill(skill); // loads and caches (a buff id here is a caller bug, caught below)
+        IsDamageSkill(skill); // loads and caches
         _pipeline.Prepare(build); // the status numbers are read now, in the cast (a ball lands later, in the tick loop)
         if (build.IgniteProp > 0) Wz(WzSkillData.Ignite); // the wall numbers too: the hit that starts it may land in the tick loop, which must not read files
         if (build.MeteorProp > 0) Wz(WzSkillData.MeteorPassive); // the meteor's numbers too: a hit that rolls it may land in the tick loop
         if (skill == WzSkillData.FlameHaze) Wz(WzSkillData.PoisonMist); // Flame Haze's mist is made where the ball lands, in the tick loop
-        if (_wzSkills.TryGetValue(skill, out var wz)) return WzStrike(map, x, y, facingRight, rng, build, wz, pct, attacker);
-        var st = _skills[skill];
-        if (st.mobCount <= 0 || st.range <= 0)
-            throw new InvalidDataException($"skill {skill} has bad damage stats");
-        var inRing = new List<(float dist2, Mob m)>();
-        foreach (var m in _lives)
-        {
-            if (m.Map != map) continue;
-            float dx = m.X - x, dy = m.Y - y;
-            float dist2 = dx * dx + dy * dy;
-            if (dist2 <= st.range * st.range) inRing.Add((dist2, m));
-        }
-        inRing.Sort((a, b) => a.dist2.CompareTo(b.dist2)); // nearest first: the cap keeps the close ones
-        var targets = inRing.Take(st.mobCount).Select(r => r.m).ToList();
-        return _pipeline.Resolve(targets, new HitPipeline.Attack { Build = build, Rng = rng, Attacker = attacker, Skill = skill, Pct = pct, Map = map, CasterX = x, CasterY = y });
+        return WzStrike(map, x, y, facingRight, rng, build, _wzSkills[skill], pct, attacker);
     }
 
     // One WZ damage skill cast at (x, y). A skill with a ball (BallFrames) throws it: the ball appears at the body

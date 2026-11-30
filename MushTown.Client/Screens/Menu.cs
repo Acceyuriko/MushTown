@@ -611,18 +611,12 @@ public partial class MushTownGame
     // Art that can be played: pictures, and an origin and a delay for each.
     private static bool ArtComplete(WzArt a) => a.Frames.Count > 0 && a.Frames.Count == a.Origins.Length && a.Frames.Count == a.Delays.Length;
 
-    // Skill defs (Initialize phase, same reason). The plain skill files (assets/skill/*.json) are
-    // none now; the WZ skills below fail loud when a tabbed skill has no def instead of drawing blank.
+    // Skill defs (Initialize phase, same reason). The WZ skills below fail loud when a tabbed skill has no def instead of drawing blank.
     private void LoadSkillDefs()
     {
         string dir = Path.Combine(_assetsDir, "skill");
         RequireExportDir(dir);
-        foreach (string f in Directory.GetFiles(dir, "*.json"))
-        {
-            var skill = LoadJson<SkillData>(f);
-            _skills[skill.SkillId] = skill;
-        }
-        // The Fire/Poison skills read from WZ: a table of their own (they are shown, not cast: no _skills entry).
+        // The Fire/Poison skills read from WZ (skill/wz/<id>.json). An old plain skill file (skill/<id>.json) is not read.
         string wzDir = Path.Combine(dir, "wz");
         RequireExportDir(wzDir);
         foreach (string f in Directory.GetFiles(wzDir, "*.json"))
@@ -639,9 +633,9 @@ public partial class MushTownGame
                 throw new InvalidDataException($"skill {wz.SkillId} has no head icon (mob): run the exporter (export)");
             if (wz.SkillId == WzSkillData.ManaWave && !wz.Children.Any(c => c.SkillId == WzSkillData.ManaWaveFloat && c.HasFloatArt))
                 throw new InvalidDataException($"skill {wz.SkillId} has no child {WzSkillData.ManaWaveFloat} (the slow fall) with its art (special, specialAffected): run the exporter (export)");
-            if (WzSkillData.UserPassives.Contains(wz.SkillId) && wz.Kind != SkillData.KindPassive)
+            if (WzSkillData.UserPassives.Contains(wz.SkillId) && wz.Kind != WzSkillData.KindPassive)
                 throw new InvalidDataException($"skill {wz.SkillId} is not a passive: run the exporter (export)");
-            if (wz.SkillId == WzSkillData.ElementalAdaptation && (wz.Kind != SkillData.KindBuff
+            if (wz.SkillId == WzSkillData.ElementalAdaptation && (wz.Kind != WzSkillData.KindBuff
                 || !wz.Art.TryGetValue("effect0", out var second) || second.Frames.Count == 0 || second.Frames.Count != second.Origins.Length || second.Frames.Count != second.Delays.Length
                 || !wz.Art.TryGetValue("block", out var block) || block.Frames.Count == 0 || block.Frames.Count != block.Origins.Length || block.Frames.Count != block.Delays.Length))
                 throw new InvalidDataException($"skill {wz.SkillId} is not a buff, has no second cast layer (effect0) or no block art (block): run the exporter (export)");
@@ -656,7 +650,7 @@ public partial class MushTownGame
                 && Enumerable.Range(0, WzSkillData.ToxinTileKinds).All(k => WzSkillData.ToxinPhases.All(ph => Enumerable.Range(0, WzSkillData.ToxinLayers).All(l => wz.Art.TryGetValue(WzSkillData.ToxinTile(k, ph, l), out var tile) && ArtComplete(tile))))
                 && wz.Children.Any(c => c.SkillId == WzSkillData.CreepingToxinBlast)))
                 throw new InvalidDataException($"skill {wz.SkillId} is a summon but has no summoned, stand, die, blast or effect0 art, no pool tiles or no blast child: run the exporter (export)");
-            if ((wz.Common.ContainsKey("damage") && !wall && !drops || wz.Kind == SkillData.KindBuff || wz.SkillId is WzSkillData.Teleport or WzSkillData.ManaWave) && (!wz.Art.TryGetValue("effect", out var effect) || effect.Origins.Length != wz.CastFrames.Count))
+            if ((wz.Common.ContainsKey("damage") && !wall && !drops || wz.Kind == WzSkillData.KindBuff || wz.SkillId is WzSkillData.Teleport or WzSkillData.ManaWave) && (!wz.Art.TryGetValue("effect", out var effect) || effect.Origins.Length != wz.CastFrames.Count))
                 throw new InvalidDataException($"skill {wz.SkillId} has no effect origins: run the exporter (export)");
             if (WzSkillData.ActionScripts.Contains(wz.SkillId) && wz.Script.Count == 0)
                 throw new InvalidDataException($"skill {wz.SkillId} has no action script: run the exporter (export)");
@@ -685,8 +679,6 @@ public partial class MushTownGame
         _passives = LoadJson<DefaultPassiveSkillData>(Path.Combine(dir, "passive", "passives.json"));
         if (!_passives.Rows.Select(r => r.Label).SequenceEqual(DefaultPassiveSkills.All.Select(p => p.Label)))
             throw new InvalidDataException("skill/passive/passives.json does not match DefaultPassiveSkills: run the exporter (panel passive)");
-        _skillCost = new SkillCost(_skills);
-        _skillDmg = new SkillDamage(_skills);
     }
 
     private void LoadMenuContent()
@@ -730,14 +722,6 @@ public partial class MushTownGame
         foreach (var item in _items.Values) LoadTexture(item.Image); // icons for the scanned defs
         foreach (string f in MesoImages) LoadTexture(f); // the four ground meso tiers
         LoadNameTags(); // ring plates ride the defs above
-        foreach (var skill in _skills.Values) // art for the scanned defs (frames ride the json)
-        {
-            LoadTexture(skill.Icon);
-            LoadTexture(skill.Disabled);
-            foreach (string f in skill.Effect) LoadTexture(f);
-            foreach (string f in skill.Hit) LoadTexture(f);
-            foreach (string f in skill.Affected) LoadTexture(f);
-        }
         foreach (var wz in _wzSkills.Values)
         {
             LoadTexture(wz.Icon);

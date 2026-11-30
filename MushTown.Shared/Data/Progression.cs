@@ -68,14 +68,9 @@ public static class Progression
 
     // Combat stats the client sends the server (Build message) so damage is
     // judged on the real attacker. Beginner is the default for clients that
-    // never sent one (CLI sessions). DmgPct/CritPct/FinalPct fold every
+    // never sent one (CLI sessions). DmgPct/CritPct fold every
     // skill source client-side (passives and buffs).
-    public static readonly Build Beginner = new(4, 4, WeaponAtk, 0, 0, 0);
-
-    // Active damage pct at a skill level: lv 1 deals DmgLo, max deals DmgHi,
-    // linear between. Single-level skills (max 1) always deal DmgLo.
-    public static int SkillDamage(SkillData data, int lv) =>
-        data.MaxLevel <= 1 ? data.DmgLo : data.DmgLo + (data.DmgHi - data.DmgLo) * (lv - 1) / (data.MaxLevel - 1);
+    public static readonly Build Beginner = new(4, 4, WeaponAtk, 0, 0);
 
     // Adds EXP, levels up while the bar is full. Each level: auto stat points
     // (+4 STR +1 DEX), pools refilled to the maxes supplied
@@ -315,12 +310,6 @@ public static class Progression
         return SwingPools.GetValueOrDefault(weapon ?? 1, DefaultSwingPool);
     }
 
-    // One cast's checks: learned, MP, cooldown (the character level does not matter: every
-    // skill stands at its max level). The client deducts MP and sets the cooldown after this
-    // passes (single-threaded: no race).
-    public static bool CanCast(CharaSlot chara, SkillData skill, int lv, float cdLeftMs) =>
-        lv > 0 && chara.Mp >= skill.Mp && cdLeftMs <= 0;
-
     // One mob touch that already went through DEF and the damage-taken zone (MobTouch,
     // DamageChain.TakenDamage): HP floors at 0. Returns the damage dealt (the client shows
     // it; Hp 0 means dead). A Touch-0 mob is harmless: 0 in, 0 out.
@@ -338,8 +327,7 @@ public static class Progression
 
 // The attacker's combat stats. Str/Dex hold the final main and sub stat of the job (a Fire/Poison Mage: INT and
 // LUK; the names stay).
-// WeaponAtk is the final total attack. FinalPct is not read by anything now (the field stays so the
-// Build message and its positional constructor do not change).
+// WeaponAtk is the final total attack.
 // WeaknessProp is Elemental Weakness: the chance, in percent, that one of our hits marks the mob (0 = not learned).
 // SkillMasteryPct is the mastery that skills add to the weapon's own (Spell Mastery), percent points.
 // MpEaterProp is MP Eater: the chance, in percent, that a mob we hit gives MP back (0 = not learned); MpEaterPct and
@@ -361,7 +349,6 @@ public readonly record struct Build(
     long WeaponAtk,
     int DmgPct,
     int CritPct,
-    int FinalPct,
     int BossPct = 0,
     int NormalPct = 0,
     int FinalDamagePct = 0,

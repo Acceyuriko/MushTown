@@ -135,7 +135,7 @@ public sealed class QuestProtocolTests
         a.SendState(9, -50, 100, Net.ActStand, 0, true); // both snails ahead of the swing
         WaitTakeMob(a); // spawns (two snails listed)
         WaitTakeMob(a);
-        a.SendBuild(new Build(99, 99, 99, 0, 0, 0)); // the swing below one-shots
+        a.SendBuild(new Build(99, 99, 99, 0, 0)); // the swing below one-shots
         a.SendAttack();
         Assert.AreEqual(0, WaitTakeMob(a).HpLeft);
         Assert.AreEqual(0, WaitTakeMob(a).HpLeft);

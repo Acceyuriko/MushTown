@@ -14,7 +14,7 @@ public partial class FirePoisonCombatTests
     // attackDelayMs; a DoT of 60% every 1 s for dotTime s (10 at max level).
     private static WzSkillData BreathData(int id = Breath, bool targetBox = false, int attackDelayMs = 0, int dotTime = 10)
     {
-        var data = new WzSkillData { SkillId = id, MaxLevel = 10, Kind = SkillData.KindActive, ElemAttr = "s", AttackDelayMs = attackDelayMs };
+        var data = new WzSkillData { SkillId = id, MaxLevel = 10, Kind = WzSkillData.KindActive, ElemAttr = "s", AttackDelayMs = attackDelayMs };
         data.Common["mpCon"] = SkillFormula.Levels("11+3*d(x/4)", 10);
         data.Common["damage"] = SkillFormula.Levels("130+5*x", 10);
         data.Common["attackCount"] = SkillFormula.Levels("6", 10);

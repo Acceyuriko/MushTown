@@ -36,11 +36,11 @@ public partial class FirePoisonCombatTests
     };
 
     // A second caster with a thin build: no passives at all (so the same casts run on the plain paths).
-    private static readonly Build GoldenBuildB = new(500, 50, 100, 0, 0, 0, Level: 150, WeaponType: (int)WeaponType.ShortStaff);
+    private static readonly Build GoldenBuildB = new(500, 50, 100, 0, 0, Level: 150, WeaponType: (int)WeaponType.ShortStaff);
 
     private static WzSkillData GoldenMarkData()
     {
-        var d = new WzSkillData { SkillId = WzSkillData.EmpiricalKnowledge, MaxLevel = 9, Kind = SkillData.KindPassive };
+        var d = new WzSkillData { SkillId = WzSkillData.EmpiricalKnowledge, MaxLevel = 9, Kind = WzSkillData.KindPassive };
         d.Common["x"] = SkillFormula.Levels("3", 9);
         d.Common["time"] = SkillFormula.Levels("10", 9);
         d.Common["prop"] = SkillFormula.Levels("13+2*x", 9);

@@ -14,7 +14,7 @@ public partial class FirePoisonCombatTests
     // with its attack frame at 540 ms, a stun and a slow for WZ time (30 s; the slow cut is -x, max 50%), a DoT of 200% every 1 s for 30 s.
     private static WzSkillData FlameHazeData(int attackDelayMs = 540, int dotTime = 30)
     {
-        var data = new WzSkillData { SkillId = Haze, MaxLevel = 30, Kind = SkillData.KindActive, ElemAttr = "f", AttackDelayMs = attackDelayMs };
+        var data = new WzSkillData { SkillId = Haze, MaxLevel = 30, Kind = WzSkillData.KindActive, ElemAttr = "f", AttackDelayMs = attackDelayMs };
         data.BallFrames.Add("skill/wz/2121011/ball/0.png"); // the flying fireball: the damage judges when it arrives
         data.Common["mpCon"] = SkillFormula.Levels("25+3*u(x/2)", 30);
         data.Common["damage"] = SkillFormula.Levels("112+3*x", 30);

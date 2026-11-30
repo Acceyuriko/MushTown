@@ -36,10 +36,8 @@ public partial class MushTownGame
     private List<int> _potions = new();
     private List<int> _equips = new();
 
-    private readonly Dictionary<int, SkillData> _skills = new();
     private readonly Dictionary<int, WzSkillData> _wzSkills = new(); // the Fire/Poison skills (shown, cast, passives applied)
-    private SkillCost _skillCost = null!; // live casts over _skills (same dict ref)
-    private SkillDamage _skillDmg = null!;
+    private readonly SkillCost _skillCost = new(); // what a cast pays
     private int _skillTab = 1; // 0 Beginner (the default passives), 1..5 = I..V (the page names are FirePoisonTabNames in HudSkill)
     private bool _showInv, _showStat, _showSkill, _showQuest, _showSettings, _showShop;
     private readonly SceneManager _scenes = new();

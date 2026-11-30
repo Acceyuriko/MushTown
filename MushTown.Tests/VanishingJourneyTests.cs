@@ -81,7 +81,7 @@ public sealed class VanishingJourneyTests
         Assert.AreEqual(70, stats.Speed);
         Assert.IsFalse(stats.Boss);
 
-        var big = new Build(1_000_000, 1_000_000, 1_000_000_000, 0, 0, 0, Level: 200);
+        var big = new Build(1_000_000, 1_000_000, 1_000_000_000, 0, 0, Level: 200);
         var rng = new Random(1);
         long left = mobs[0].Hp;
         for (int i = 0; i < 1000 && left > 0; i++)

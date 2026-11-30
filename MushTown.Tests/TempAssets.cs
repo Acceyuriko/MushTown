@@ -66,13 +66,22 @@ public sealed class TempAssets : IDisposable
             $"\"Kills\":[{{\"Mob\":{mob},\"Count\":{count}}}],\"RewardExp\":{rewardExp}}}");
     }
 
-    // The server only reads Kind/DmgLo/MobCount/Range, so names and art stay out.
-    public void AddSkill(int skill, int range, int mobCount, int kind = 0, int dmgLo = 1)
+    // A WZ damage skill that judges in the cast (no ball, no action, one segment): the box is 400 wide and 320 tall around the caster,
+    // the cap is mobCount mobs.
+    public void AddStrikeSkill(int skill, int mobCount = 6)
     {
-        Directory.CreateDirectory(Path.Combine(Dir, "skill"));
-        File.WriteAllText(Path.Combine(Dir, "skill", $"{skill}.json"),
-            $"{{\"SkillId\":{skill},\"Kind\":{kind},\"DmgLo\":{dmgLo},\"Range\":{range},\"MobCount\":{mobCount}}}");
+        var data = new WzSkillData { SkillId = skill, MaxLevel = 10, Kind = WzSkillData.KindActive };
+        data.Common["damage"] = SkillFormula.Levels("100", 10);
+        data.Common["attackCount"] = SkillFormula.Levels("1", 10);
+        data.Common["mobCount"] = SkillFormula.Levels(mobCount.ToString(), 10);
+        data.Vectors["lt"] = new[] { -200, -200 };
+        data.Vectors["rb"] = new[] { 200, 120 };
+        AddWzSkill(data);
     }
+
+    // A WZ buff (no damage line): the server only relays its effect.
+    public void AddBuffSkill(int skill) =>
+        AddWzSkill(new WzSkillData { SkillId = skill, MaxLevel = 10, Kind = WzSkillData.KindBuff });
 
     // A WZ skill (the Fire/Poison table): the server reads the whole json (common, vectors, info, element).
     public void AddWzSkill(WzSkillData skill)

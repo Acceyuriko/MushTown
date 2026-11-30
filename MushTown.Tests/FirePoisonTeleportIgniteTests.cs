@@ -14,7 +14,7 @@ public partial class FirePoisonCombatTests
     // a DoT of 98% every 2 s for 20 s. No attackCount (one hit), no mpCon (a passive). subProp is a parameter: 100 for a sure stun.
     private static WzSkillData MasteryData(string? subProp = null, string mobCount = "6")
     {
-        var data = new WzSkillData { SkillId = Mastery, MaxLevel = 10, Kind = SkillData.KindPassive };
+        var data = new WzSkillData { SkillId = Mastery, MaxLevel = 10, Kind = WzSkillData.KindPassive };
         data.Common["prop"] = SkillFormula.Levels("100", 10);
         data.Common["subProp"] = SkillFormula.Levels(subProp ?? "30+5*x", 10);
         data.Common["damage"] = SkillFormula.Levels("192+8*x", 10);
@@ -31,7 +31,7 @@ public partial class FirePoisonCombatTests
     // Ignite as 210.img writes it at level 10: fire, 40% damage, every 1500 ms, 50% to start, 8 mobs, the box lt(-40,-20) rb(40,20), 3 hits, a wall of 6 s (x).
     private static WzSkillData IgniteData()
     {
-        var data = new WzSkillData { SkillId = Ignite, MaxLevel = 10, Kind = SkillData.KindPassive, ElemAttr = "f" };
+        var data = new WzSkillData { SkillId = Ignite, MaxLevel = 10, Kind = WzSkillData.KindPassive, ElemAttr = "f" };
         data.Common["damage"] = SkillFormula.Levels("30+x", 10);
         data.Common["subTime"] = SkillFormula.Levels("1500", 10);
         data.Common["prop"] = SkillFormula.Levels("10+4*x", 10);

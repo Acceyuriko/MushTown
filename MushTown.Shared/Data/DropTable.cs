@@ -1,7 +1,7 @@
 namespace MushTown.Shared;
 
 // One mob's live drop table (S9): thin object over the def row (same
-// shape as SkillCost/SkillDamage). Roll pays the meso pile plus each
+// shape as SkillCost). Roll pays the meso pile plus each
 // paying item; the world places them (VR clamp + landing + ids stay
 // server-side with the other bookkeeping).
 public sealed class DropTable : Component

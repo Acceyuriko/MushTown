@@ -505,20 +505,12 @@ public partial class MushTownGame
     // trust the save again, like movement and drops).
     private bool QuestServer() => _net != null && _net.Connected && _localWorld == null;
 
-    // One cast's client-side checks: learned, level, MP, cooldown. CLI
-    // sessions carry no character (no pools), so they cannot cast, like potions.
-    private bool TryPaySkill(int id) =>
-        _skillCost.Pay(_save?.Slots[_slot], id, SkillLv(id), _fighter.Cooldowns);
-
-    // The same for a WZ skill: it stands at its max level when the character's job has it.
+    // One cast's client-side checks: learned, level, MP, cooldown. A skill stands at its max level when the character's job has it.
+    // CLI sessions carry no character (no pools), so they cannot cast, like potions.
     private bool TryPayWzSkill(WzSkillData wz)
     {
         return _skillCost.Pay(_save?.Slots[_slot], wz, WzLv(wz), _fighter.Cooldowns, (int)_stats.IntValue(StatKey.MP_COST_PCT));
     }
-
-    // Every skill of the character's own job stands at its max level (no skill points); a skill of
-    // another job is not learned. CLI sessions have no character.
-    private int SkillLv(int id) => _save?.Slots[_slot] is { } chara ? JobSkills.Level(chara.Job, _skills[id]) : 0;
 
     // One fresh edge for a key (Esc, the MENU arrows).
     private static bool FreshKey(KeyboardState kb, Keys key, ref bool was)
@@ -543,26 +535,13 @@ public partial class MushTownGame
                 {
                     // A damage skill casts, the buff (Elemental Adaptation) casts its shield (the layers left, or the cooldown after them, keep a held key from recasting it);
                     // a passive (a bound Meditation of an old save too) and the move Mana Wave are ignored.
-                    if (wz.Kind == SkillData.KindActive && wz.Common.ContainsKey("damage") && _mover.Climb == null
+                    if (wz.Kind == WzSkillData.KindActive && wz.Common.ContainsKey("damage") && _mover.Climb == null
                         && _fighter.AttackLock <= 0 && HasJudge() && (!wz.IsSummon || SceneMath.GroundBelow(_map.Footholds, (int)ToxinPoolLayout.TotemX(_mover.X, _mover.FacingRight), (int)_mover.Y) != null) && TryPayWzSkill(wz)) // a totem needs floor under it, in front of the caster (the server puts it there): no floor, no cast and no MP
                         CastWzActive(wz);
-                    else if (wz.Kind == SkillData.KindBuff && _mover.Climb == null && _fighter.AttackLock <= 0)
+                    else if (wz.Kind == WzSkillData.KindBuff && _mover.Climb == null && _fighter.AttackLock <= 0)
                         CastShield(wz);
                     return;
                 }
-                // A bound passive is ignored and a bound buff casts as a
-                // buff: only an active skill may strike (the server's
-                // SkillStrike rejects zero mob count / range).
-                if (!_skills.TryGetValue(id, out var data)) return;
-                if (data.Kind == SkillData.KindPassive) return;
-                if (data.Kind == SkillData.KindBuff)
-                {
-                    if (_fighter.Buffs.ContainsKey(id)) return;
-                    if (_mover.Climb == null && _fighter.AttackLock <= 0 && TryPaySkill(id)) CastBuff(id);
-                    return;
-                }
-                if (_mover.Climb == null && _fighter.AttackLock <= 0 && HasJudge() && TryPaySkill(id))
-                    CastActive(id);
                 return;
         }
     }
@@ -639,24 +618,6 @@ public partial class MushTownGame
         _air.Float((float)hold.Value("time", lv), (float)hold.Value("v", lv), (float)hold.Value("u", lv));
     }
 
-    // A paid damaging cast: lock the pose, play the effect, judge (local) or
-    // send (net). The cast-time pct is the skill level's.
-    private void CastActive(int id)
-    {
-        RollSwing(); // the cast poses with a swing too
-        _fighter.StartAttack(_skills[id].CastLockMs, AttackScale());
-        PlaySfx(SwingKey()); // v1 skills whoosh like swings (no per-skill sounds yet)
-        SpawnCastFx(id, _mover.X, _mover.Y, _mover.FacingRight);
-        int pct = CastPct(id);
-        if (_net != null && _net.Connected) _net.SendSkillCast(id, pct);
-        else if (_localWorld != null)
-        {
-            foreach (var h in _localWorld.SkillStrike(_mapId, _mover.X, _mover.Y, _mover.FacingRight, Random.Shared, CurrentBuild(), id, pct))
-                ApplyHit(h.Uid, h.Damage, h.HpLeft, true, h.Exp, h.Skill, h.Crit, h.Settle, h.MpGain);
-            DrainDrops(_localWorld);
-        }
-    }
-
     // A paid WZ damage cast: the pose is a weapon swing (a skill of WzSkillData.ActionScripts plays its script) and its lock is that
     // pose's time x the attack speed scale, like a basic swing. The cast-time pct is the skill's damage at its level. The judge is the
     // local world or the server (rectangle and segments, MobWorld.WzStrike). A skill with a ball judges when the
@@ -679,22 +640,6 @@ public partial class MushTownGame
             ApplyWorldFx(_localWorld);
             DrainDrops(_localWorld);
         }
-    }
-
-    // Cast-time damage pct: the skill's level curve (SkillDamage.Pct).
-    private int CastPct(int id) => _skillDmg.Pct(id, SkillLv(id));
-
-    // A paid buff cast: start the timer (recast refreshes, its whole time raised by every Buff Duration source), loop its art,
-    // relay the effect, push the new build (buff stats feed damage).
-    private void CastBuff(int id)
-    {
-        _fighter.StartBuff(id, BuffMsWithDuration(_skills[id].BuffMs));
-        PlaySfx("buff");
-        StripLoopFx(id); // recasts re-hang one loop, never stack two
-        SpawnLoopFx(id);
-        SpawnCastFx(id, _mover.X, _mover.Y, _mover.FacingRight);
-        if (_net != null && _net.Connected) _net.SendSkillCast(id, 0);
-        PushBuild();
     }
 
     // Elemental Adaptation (the WZ buff): a paid cast gives the shield its layers (WZ y: how many statuses it blocks), refused while layers
@@ -738,21 +683,6 @@ public partial class MushTownGame
         PushBuild();
     }
 
-    // Map switches clear one-shot effects but keep buff timers: re-hang loops.
-    private void RespawnBuffLoops()
-    {
-        foreach (int id in _fighter.Buffs.Keys) SpawnLoopFx(id);
-    }
-
-    // Buff loop art, riding the player (buffs without art skip silently).
-    private void SpawnLoopFx(int id)
-    {
-        if (_skills[id].Affected.Count == 0) return;
-        var loop = TakeFx();
-        loop.Skill = id; loop.Loop = true; loop.Frames = _skills[id].Affected; loop.Rider = _mover;
-        loop.X = _mover.X; loop.Y = _mover.Y - SkillFx.CastDy; loop.FacingRight = _mover.FacingRight;
-    }
-
     // Infinity's 5 s tick: restore WZ s percent of each pool (only a Fire/Poison Mage with the skill has it).
     private void PayoutInfinity()
     {
@@ -761,8 +691,7 @@ public partial class MushTownGame
         Progression.RestorePercent(chara, MaxHpNow(), MaxMpNow(), WzSkillStats.Infinity(_wzSkills));
     }
 
-    // Our own cast or a peer's echo: a WZ effect anchors its WZ origin at the caster's feet; an old bare effect
-    // keeps the centered torso rule. Casts without art skip silently.
+    // Our own cast or a peer's echo: a WZ effect anchors its WZ origin at the caster's feet. Casts without art skip silently.
     private void SpawnCastFx(int skill, float x, float y, bool facingRight, int actor = SkillFx.HeroActor)
     {
         if (skill == WzSkillData.TeleportMastery) return; // always on, a trigger: no effect/effect0 (the local cast and a peer's echo both land here)
@@ -779,7 +708,7 @@ public partial class MushTownGame
                 delays = art.Delays;
             }
         }
-        else frames = _skills[skill].Effect;
+        else return;
         if (frames.Count == 0) return;
         var fx = TakeFx();
         fx.Frames = frames;

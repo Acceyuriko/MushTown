@@ -14,7 +14,7 @@ public partial class FirePoisonCombatTests
     // no ball (the effect is the orb), the body action flameOrb with its attack frame at 300 ms.
     private static WzSkillData OrbData()
     {
-        var data = new WzSkillData { SkillId = Orb, MaxLevel = 20, Kind = SkillData.KindActive, ElemAttr = "f", AttackDelayMs = 300 };
+        var data = new WzSkillData { SkillId = Orb, MaxLevel = 20, Kind = WzSkillData.KindActive, ElemAttr = "f", AttackDelayMs = 300 };
         data.Common["mpCon"] = SkillFormula.Levels("12+2*d(x/4)", 20);
         data.Common["damage"] = SkillFormula.Levels("141+8*x", 20);
         data.Common["attackCount"] = SkillFormula.Levels("2", 20);

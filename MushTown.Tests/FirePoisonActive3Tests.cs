@@ -15,7 +15,7 @@ public partial class FirePoisonCombatTests
     // the body action explosion with its attack frame at 390 ms.
     private static WzSkillData BlastData()
     {
-        var data = new WzSkillData { SkillId = Blast, MaxLevel = 20, Kind = SkillData.KindActive, ElemAttr = "f", AttackDelayMs = 390 };
+        var data = new WzSkillData { SkillId = Blast, MaxLevel = 20, Kind = WzSkillData.KindActive, ElemAttr = "f", AttackDelayMs = 390 };
         data.Common["mpCon"] = SkillFormula.Levels("40+4*d(x/5)", 20);
         data.Common["damage"] = SkillFormula.Levels("245+8*x", 20);
         data.Common["attackCount"] = SkillFormula.Levels("2", 20);
@@ -28,7 +28,7 @@ public partial class FirePoisonCombatTests
     // Elemental Adaptation as 211.img writes it at level 20: a buff (info type 10), MP 35, cooltime 240 s, 10 blocks (y), asrR = terR = x = 20.
     private static WzSkillData AdaptationData()
     {
-        var data = new WzSkillData { SkillId = Adaptation, MaxLevel = 20, Kind = SkillData.KindBuff, Name = "Elemental Adaptation (Fire, Poison)" };
+        var data = new WzSkillData { SkillId = Adaptation, MaxLevel = 20, Kind = WzSkillData.KindBuff, Name = "Elemental Adaptation (Fire, Poison)" };
         data.Common["mpCon"] = SkillFormula.Levels("20+5*u(x/7)", 20);
         data.Common["cooltime"] = SkillFormula.Levels("600-18*x", 20);
         data.Common["x"] = SkillFormula.Levels("2", 20); // the MP of a block: 2% of the max MP
@@ -146,7 +146,7 @@ public partial class FirePoisonCombatTests
         Assert.AreEqual(1000, DamageChain.TakenDamage(snap, 1000)); // a plain hit is not cut
     }
 
-    private static readonly SkillCost Cost = new(new Dictionary<int, SkillData>());
+    private static readonly SkillCost Cost = new();
 
     // The cast pays 35 MP at once (the MP cost percent of Element Amplification does not raise it) and gives the 10 layers, and it starts NO
     // cooldown. A second cast is refused while layers remain (nothing paid); with a pool too small the cast is refused and gives nothing.

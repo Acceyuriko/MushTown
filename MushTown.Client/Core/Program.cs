@@ -28,17 +28,16 @@ CultureInfo.CurrentCulture = CultureInfo.InvariantCulture;
 // --dmgskin <id> draws that number, or the --hit number, with the given damage
 // skin (0 = basic). --crit forces the posed number's critical art (and a
 // --hit/--skill shot's build to 100% crit rate, so the real chain crits).
-// --skill <id> poses that skill: a buff casts for real (loop + timer), a
-// damage skill freezes mid-effect with judged hit sparks, a utility only
-// poses its effect. --skill rides with --screen skill for window shots
+// --skill <id> poses that Fire/Poison skill: a damage skill freezes mid-effect with judged hit sparks, Elemental Adaptation
+// (the buff) casts for real (the shield, its timer), any other id is refused. --skill rides with --screen skill for window shots
 // (buff timers, cooldowns); --skilltab picks the window tab.
 // The notes of each skill pose (which --flyms shows what, what --recast and --hop do for it) are in that skill's file header: MushTown.Shared/Skills/FirePoison/<Skill>.cs.
 // --hover <x,y> at the buff bar (the icons stand at the top right) shows the tooltip of the buff there.
 // --ifrit (with another --skill) casts Ifrit first and runs 2 s (it is up and attacking), then the --skill cast follows with its own --flyms: Ifrit and the mobs keep moving after it (Flame Sweep once stopped them).
 // --hop <map> (with --flyms and --skill 2121005) changes map in the local world after the run; --recast <ms> then runs ms more there. --blocks <1..11> (with --skill 2111011) blocks that many
 // statuses after the cast (the details are in Ifrit.cs and ElementalAdaptation.cs).
-// --timers <0..239> (any game shot, needs --job) stages the countdowns of the key window, the quick slots and the skill window: with a number above 0 the shield
-// is cast and spent for real (10 blocks) and its cooldown is aged until that many seconds are left. Its resistances are always on, cast or not (--screen stat2 with --job 210: the status resistance row shows
+// --timers <0..239> (any game shot, needs --job) stages the countdowns of the key window, the quick slots and the skill window: 0 stages nothing; with a number
+// above 0 the shield is cast and spent for real (10 blocks) and its cooldown is aged until that many seconds are left. Its resistances are always on, cast or not (--screen stat2 with --job 210: the status resistance row shows
 // the share of the status duration it cuts).
 // A WZ skill (Fire/Poison, ids 20xxxxx) follows --facing: left poses the caster
 // right of the first mob, facing left. It stands 250 px from the first mob (the other poses 50), so a ball has room to fly. With --job (a game pose shot, no --screen) the demo is a fresh

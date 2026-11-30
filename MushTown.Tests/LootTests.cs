@@ -9,7 +9,7 @@ namespace MushTown.Tests;
 [TestClass]
 public sealed class LootTests
 {
-    private const int PlainSkill = 9000001; // a test-only plain skill
+    private const int TestSkill = 9000001; // a test-only skill
     private const string Flat = """[{"X1":0,"Y1":100,"X2":200,"Y2":100,"Layer":0}]""";
 
     // Bonus lines land after the table rolls, in the same row.
@@ -58,14 +58,14 @@ public sealed class LootTests
     }
 
     // The skill path carries the killer too (a skill always lands >= 1: the
-    // 1-hp snail dies and the hook hears it through the plain skill path).
+    // 1-hp snail dies and the hook hears it through the skill path).
     [TestMethod]
     public void Bonus_SkillPathCarriesAttacker()
     {
         using var assets = new TempAssets();
         assets.AddMap(7, """[{"MobId":100000,"X":100,"Cy":100}]""", Flat);
         assets.AddMob(100000, 1);
-        assets.AddSkill(PlainSkill, 100, 6);
+        assets.AddStrikeSkill(TestSkill);
         var world = new MobWorld(assets.Dir);
         world.EnterMap(7);
         (int mob, int attacker) heard = (-1, -1);
@@ -75,7 +75,7 @@ public sealed class LootTests
             return new List<(int kind, int id, int count, long amount)>();
         };
 
-        var hits = world.SkillStrike(7, 100, 100, true, new Random(0), Progression.Beginner, PlainSkill, 150, attacker: 7);
+        var hits = world.SkillStrike(7, 100, 100, true, new Random(0), Progression.Beginner, TestSkill, 150, attacker: 7);
         Assert.AreEqual(0, hits[0].HpLeft);
         Assert.AreEqual((100000, 7), heard);
     }

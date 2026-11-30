@@ -77,7 +77,7 @@ public partial class FirePoisonCombatTests
     [TestMethod]
     public void ElementAmplification_RaisesTheMpCostOfADamageSkill_ShortMpRefuses()
     {
-        var cost = new SkillCost(new Dictionary<int, SkillData>());
+        var cost = new SkillCost();
         var bolt = BoltData(); // mpCon 24, damage 78
         var short35 = new CharaSlot { Mp = 35 };
         var cooldowns = new Dictionary<int, float>();
@@ -89,7 +89,7 @@ public partial class FirePoisonCombatTests
         var exact = new CharaSlot { Mp = 36 };
         Assert.IsTrue(cost.Pay(exact, bolt, 20, new Dictionary<int, float>(), 50));
         Assert.AreEqual(0, exact.Mp);
-        var buff = new WzSkillData { SkillId = WzSkillData.Meditation, MaxLevel = 1, Kind = SkillData.KindBuff };
+        var buff = new WzSkillData { SkillId = WzSkillData.Meditation, MaxLevel = 1, Kind = WzSkillData.KindBuff };
         buff.Common["mpCon"] = SkillFormula.Levels("24", 1);
         var buffer = new CharaSlot { Mp = 100 };
         Assert.IsTrue(cost.Pay(buffer, buff, 1, new Dictionary<int, float>(), 50));
@@ -100,7 +100,7 @@ public partial class FirePoisonCombatTests
     [TestMethod]
     public void ElementAmplification_MpCostRoundsDown()
     {
-        var cost = new SkillCost(new Dictionary<int, SkillData>());
+        var cost = new SkillCost();
         var skill = BoltData();
         skill.Common["mpCon"] = SkillFormula.Levels("25", 20);
         var chara = new CharaSlot { Mp = 100 };

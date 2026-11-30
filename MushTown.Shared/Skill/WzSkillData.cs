@@ -120,10 +120,15 @@ public sealed class WzSkillData
     // node is the same on the Link ids (80002762..65) and the body skill 0000255; this id is the one exported and read.
     public const int EmpiricalKnowledge = 80002762;
 
+    // Kinds: active (cast for damage), buff (cast for a timed self effect), passive (always on once learned).
+    public const int KindActive = 0;
+    public const int KindBuff = 1;
+    public const int KindPassive = 2;
+
     public int SkillId { get; set; }
     public string Name { get; set; } = "";
     public int MaxLevel { get; set; }
-    public int Kind { get; set; } // SkillData.KindActive / KindBuff / KindPassive
+    public int Kind { get; set; } // KindActive / KindBuff / KindPassive
     public string ElemAttr { get; set; } = ""; // f = fire, s = poison, "" = none
     public bool Invisible { get; set; }        // not listed in the skill window
     public string Icon { get; set; } = "";

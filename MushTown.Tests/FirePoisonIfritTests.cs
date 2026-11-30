@@ -13,7 +13,7 @@ public partial class FirePoisonCombatTests
     // the box lt(-300,-150) rb(0,30), the attack lands 1080 ms into attack1 (18 frames of 100 ms), it comes up 420 ms after the cast and plays summoned (8 frames of 100 ms) first.
     private static WzSkillData IfritData(string time = "100+50*d(x/3)")
     {
-        var data = new WzSkillData { SkillId = Ifrit, MaxLevel = 30, Kind = SkillData.KindActive, ElemAttr = "f", Name = "Ifrit" };
+        var data = new WzSkillData { SkillId = Ifrit, MaxLevel = 30, Kind = WzSkillData.KindActive, ElemAttr = "f", Name = "Ifrit" };
         data.Common["mpCon"] = SkillFormula.Levels("30+3*x", 30);
         data.Common["time"] = SkillFormula.Levels(time, 30);
         data.Common["damage"] = SkillFormula.Levels("90+2*x", 30);

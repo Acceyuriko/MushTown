@@ -141,7 +141,6 @@ public partial class MushTownGame
             DamageChain.TotalAttack(_stats, job.Main == StatKey.INT),
             (int)_stats.IntValue(StatKey.DAMAGE_PCT),
             (int)_stats.IntValue(StatKey.CRIT_RATE),
-            0, // FinalPct (no skill sets it)
             (int)_stats.IntValue(StatKey.BOSS_PCT),
             (int)_stats.IntValue(StatKey.NORMAL_PCT),
             (int)Math.Round((DamageChain.FinalDamageMultiplier(_stats) - 1) * 100),
@@ -192,11 +191,6 @@ public partial class MushTownGame
         PushBuild();
     }
 
-    // A buff's whole time: the value saved at its start, else the hand table's BuffMs.
-    internal float BuffTotalMs(int id) => _fighter.BuffTotals.TryGetValue(id, out float total) ? total
-        : _skills.TryGetValue(id, out var skill) ? skill.BuffMs : 0f;
-
-    // A buff's time after every Buff Duration source (Buff Mastery, Link, union).
-    private float BuffMsWithDuration(float baseMs) =>
-        (float)Progression.BuffDurationMs((long)baseMs, (int)_stats.IntValue(StatKey.BUFF_DURATION_PCT));
+    // A buff's whole time: the value saved at its start.
+    internal float BuffTotalMs(int id) => _fighter.BuffTotals.GetValueOrDefault(id);
 }

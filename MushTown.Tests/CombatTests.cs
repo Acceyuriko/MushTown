@@ -30,9 +30,9 @@ public class CombatTests
     [TestMethod]
     public void Damage_MasteryAndCrit()
     {
-        Assert.AreEqual(10, Damage.Calc(1.0, 1.0, 0.0, new Build(4, 4, 32, 50, 0, 0), -1));
-        Assert.AreEqual(10, Damage.Calc(1.0, 0.0, 0.0, new Build(4, 4, 32, 0, 100, 0), -1));
-        Assert.AreEqual(15, Damage.Calc(1.0, 0.0, 0.0, new Build(4, 4, 32, 50, 100, 0), -1)); // both stack
+        Assert.AreEqual(10, Damage.Calc(1.0, 1.0, 0.0, new Build(4, 4, 32, 50, 0), -1));
+        Assert.AreEqual(10, Damage.Calc(1.0, 0.0, 0.0, new Build(4, 4, 32, 0, 100), -1));
+        Assert.AreEqual(15, Damage.Calc(1.0, 0.0, 0.0, new Build(4, 4, 32, 50, 100), -1)); // both stack
     }
 
     // The judged hit carries the chain's crit result to the client.
@@ -53,7 +53,7 @@ public class CombatTests
     [TestMethod]
     public void Damage_AboveInt_DoesNotOverflow()
     {
-        var build = new Build(4_000_000_000L, 4_000_000_000L, 4_000_000_000L, 0, 0, 0);
+        var build = new Build(4_000_000_000L, 4_000_000_000L, 4_000_000_000L, 0, 0);
         long damage = Damage.Calc(1.0, 1.0, 0.0, build, -1);
         Assert.IsTrue(damage > int.MaxValue);
         Assert.IsTrue(damage > 0);
@@ -69,7 +69,7 @@ public class CombatTests
         world.EnterMap(7);
         Assert.AreEqual(5_000_000_000L, world.MobsOn(7)[0].MaxHp);
 
-        var build = new Build(4_000_000_000L, 4_000_000_000L, 4_000_000_000L, 0, 0, 0);
+        var build = new Build(4_000_000_000L, 4_000_000_000L, 4_000_000_000L, 0, 0);
         var hits = world.Strike(7, -50, 100, true, new Random(0), build);
         Assert.AreEqual(1, hits.Count);
         Assert.IsTrue(hits[0].Damage > int.MaxValue);
@@ -249,7 +249,7 @@ public class CombatTests
 
         a.SendState(9, -50, 100, Net.ActStand, 0, true);
         Assert.IsTrue(WaitTakeMob(a).Spawn);
-        a.SendBuild(new Build(99, 99, 99, 0, 100, 0)); // 100% crit, panel min 177: one swing kills a 40 HP mob
+        a.SendBuild(new Build(99, 99, 99, 0, 100)); // 100% crit, panel min 177: one swing kills a 40 HP mob
         a.SendAttack();
         var hit = WaitTakeMob(a);
         Assert.IsFalse(hit.Spawn);
@@ -275,9 +275,9 @@ public class CombatTests
         a.SendState(9, -50, 100, Net.ActStand, 0, true);
         Assert.IsTrue(WaitTakeMob(a).Spawn);
 
-        a.SendBuild(new Build(99, 99, 0, 0, 0, 0));
+        a.SendBuild(new Build(99, 99, 0, 0, 0));
         a.SendAttack();
-        a.SendBuild(new Build(99, 99, 99, 0, 0, 0));
+        a.SendBuild(new Build(99, 99, 99, 0, 0));
         a.SendAttack();
         Assert.AreEqual(0, WaitTakeMob(a).HpLeft); // the empty swing queued no hit; the first event is the one-shot
     }

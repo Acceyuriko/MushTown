@@ -9,14 +9,14 @@ namespace MushTown.Tests;
 public class EmpiricalKnowledgeTests
 {
     private const string Floor = """[{"X1":-1000,"Y1":100,"X2":1000,"Y2":100,"Layer":0}]""";
-    private const int SkillId = 2111099; // a plain one-segment damage skill for the mark tests
+    private const int SkillId = 2111099; // a one-segment damage skill for the mark tests
 
     // 80002762 at max level 9: stack cap 3 (x), time 10 s, chance 13+2*level = 31% (prop), damage % per stack and
     // DEF-ignored % per stack u(level/2) = 5 (y for damage, w for DEF ignored). The same numbers the exporter writes into
     // skill/wz/80002762.json.
     private static WzSkillData MarkData()
     {
-        var d = new WzSkillData { SkillId = WzSkillData.EmpiricalKnowledge, MaxLevel = 9, Kind = SkillData.KindPassive };
+        var d = new WzSkillData { SkillId = WzSkillData.EmpiricalKnowledge, MaxLevel = 9, Kind = WzSkillData.KindPassive };
         d.Common["x"] = SkillFormula.Levels("3", 9);
         d.Common["time"] = SkillFormula.Levels("10", 9);
         d.Common["prop"] = SkillFormula.Levels("13+2*x", 9);
@@ -28,7 +28,7 @@ public class EmpiricalKnowledgeTests
     // A no-ball, no-action damage skill (100%, 1 segment, 1 mob): it judges in the cast, so the test needs no tick.
     private static WzSkillData StrikeData()
     {
-        var d = new WzSkillData { SkillId = SkillId, MaxLevel = 10, Kind = SkillData.KindActive };
+        var d = new WzSkillData { SkillId = SkillId, MaxLevel = 10, Kind = WzSkillData.KindActive };
         d.Common["damage"] = SkillFormula.Levels("100", 10);
         d.Common["attackCount"] = SkillFormula.Levels("1", 10);
         d.Common["mobCount"] = SkillFormula.Levels("1", 10);
@@ -38,7 +38,7 @@ public class EmpiricalKnowledgeTests
     }
 
     private static Build Mage(int markProp) =>
-        new(1000, 100, 200, 0, 0, 0, Level: 200, WeaponType: (int)WeaponType.ShortStaff, MarkProp: markProp);
+        new(1000, 100, 200, 0, 0, Level: 200, WeaponType: (int)WeaponType.ShortStaff, MarkProp: markProp);
 
     // One mob of huge HP at (x, 100), level 200, DEF 50% (so the DEF-ignored % matters).
     private static MobWorld World(TempAssets assets, int x = 100)
@@ -46,18 +46,6 @@ public class EmpiricalKnowledgeTests
         assets.AddMap(7, $$"""[{"MobId":100000,"X":{{x}},"Cy":100}]""", Floor);
         assets.AddMob(100000, 1_000_000_000, 0.5, 0, speed: 1, level: 200);
         assets.AddWzSkill(StrikeData());
-        assets.AddWzSkill(MarkData());
-        var world = new MobWorld(assets.Dir);
-        world.EnterMap(7);
-        return world;
-    }
-
-    // The same world, but the damage skill is a plain warrior skill (<id>.json), so SkillStrike takes the warrior skill path.
-    private static MobWorld PlainWorld(TempAssets assets, int x = 100)
-    {
-        assets.AddMap(7, $$"""[{"MobId":100000,"X":{{x}},"Cy":100}]""", Floor);
-        assets.AddMob(100000, 1_000_000_000, 0.5, 0, speed: 1, level: 200);
-        assets.AddSkill(SkillId, range: 200, mobCount: 1);
         assets.AddWzSkill(MarkData());
         var world = new MobWorld(assets.Dir);
         world.EnterMap(7);
@@ -150,21 +138,6 @@ public class EmpiricalKnowledgeTests
         Assert.AreEqual(ownPlain, otherOnMarked, "attacker 6 must not get attacker 0's mark");
     }
 
-    // A plain warrior skill (the warrior skill path, not a WZ file) also gets the attacker's mark bonus.
-    [TestMethod]
-    public void SkillStrike_PlainSkill_AlsoGetsTheMarkBonus()
-    {
-        using var marked = new TempAssets();
-        using var plain = new TempAssets();
-        var wm = PlainWorld(marked);
-        var wp = PlainWorld(plain);
-        var build = Mage(markProp: 1); // a chance low enough that neither hit procs, so the only difference is the preset stacks
-        wm.SetMarkStacks(Uid(wm), 0, 3, 600000);
-        long ownMarked = wm.SkillStrike(7, 0, 100, true, new Random(0), build, SkillId, 100)[0].Damage;
-        long ownPlain = wp.SkillStrike(7, 0, 100, true, new Random(0), build, SkillId, 100)[0].Damage;
-        Assert.IsTrue(ownMarked > ownPlain, $"3 own stacks should raise a plain skill hit ({ownMarked} vs {ownPlain})");
-    }
-
     // Statuses first: with a certain chance (100) the first hit rolls its stack in step 1 and already takes that stack's damage % and DEF ignored
     // (5 % each at one stack), a skill hit and a basic swing alike; the stack then lands on the mob.
     [TestMethod]
@@ -191,7 +164,7 @@ public class EmpiricalKnowledgeTests
     [TestMethod]
     public void DamageChain_MarkTerms_AreAdditiveDamageAndDefIgnored()
     {
-        var build = new Build(1000, 100, 200, 0, 0, 0, Level: 200, WeaponType: (int)WeaponType.ShortStaff);
+        var build = new Build(1000, 100, 200, 0, 0, Level: 200, WeaponType: (int)WeaponType.ShortStaff);
         var none = DamageChain.Calculate(build, 0.5, 1.0, 0.5, 200);
         var dmgOnly = DamageChain.Calculate(build, 0.5, 1.0, 0.5, 200, extraDmgPct: 15);
         var both = DamageChain.Calculate(build, 0.5, 1.0, 0.5, 200, extraDmgPct: 15, extraIedPct: 15);

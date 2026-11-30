@@ -16,7 +16,7 @@ public partial class FirePoisonCombatTests
     // 2120013 as 212.img writes it: a passive with damage 100+4*x, prop 2*x and the six delays (the art is not read by the server).
     private static WzSkillData MeteorPassiveData()
     {
-        var data = new WzSkillData { SkillId = MeteorDrop, MaxLevel = 30, Kind = SkillData.KindPassive };
+        var data = new WzSkillData { SkillId = MeteorDrop, MaxLevel = 30, Kind = WzSkillData.KindPassive };
         data.Common["damage"] = SkillFormula.Levels("100+4*x", 30);
         data.Common["prop"] = SkillFormula.Levels("2*x", 30);
         for (int i = 0; i < DropDelays.Length; i++) data.Info[$"delayShowDamage{i}"] = DropDelays[i].ToString();

@@ -766,7 +766,7 @@ public sealed class PartyTests
         Assert.IsTrue(WaitTakeMob(a).Spawn);
         Join(a, b);
 
-        a.SendBuild(new Build(99, 99, 99, 0, 0, 0)); // one swing kills the mob
+        a.SendBuild(new Build(99, 99, 99, 0, 0)); // one swing kills the mob
         a.SendAttack();
         var hit = WaitTakeMob(a);
         Assert.IsFalse(hit.Spawn);
@@ -798,7 +798,7 @@ public sealed class PartyTests
         Assert.IsTrue(WaitTakeMob(b).Spawn); // the mob of map 9
         Join(a, b);
 
-        b.SendBuild(new Build(99, 99, 99, 0, 0, 0)); // the guest kills the mob
+        b.SendBuild(new Build(99, 99, 99, 0, 0)); // the guest kills the mob
         b.SendAttack();
         var hit = WaitTakeMob(b);
         Assert.AreEqual(0, hit.HpLeft);
@@ -834,7 +834,7 @@ public sealed class PartyTests
         Assert.IsTrue(moved.Spawn);
         Assert.AreEqual(10, moved.Map);
 
-        a.SendBuild(new Build(99, 99, 99, 0, 0, 0));
+        a.SendBuild(new Build(99, 99, 99, 0, 0));
         a.SendAttack();
         var hit = WaitTakeMob(a);
         Assert.AreEqual(0, hit.HpLeft);
@@ -857,7 +857,7 @@ public sealed class PartyTests
         a.SendQuestSync(new CharaSlot { Name = "hero", Level = 42 });
         Assert.IsTrue(WaitTakeMob(a).Spawn);
 
-        a.SendBuild(new Build(99, 99, 99, 0, 0, 0));
+        a.SendBuild(new Build(99, 99, 99, 0, 0));
         a.SendAttack();
         var hit = WaitTakeMob(a);
         Assert.AreEqual(0, hit.HpLeft);
@@ -885,7 +885,7 @@ public sealed class PartyTests
         Assert.IsTrue(WaitTakeMob(a).Spawn);
         Join(a, b);
 
-        a.SendBuild(new Build(99, 99, 99, 0, 0, 0));
+        a.SendBuild(new Build(99, 99, 99, 0, 0));
         a.SendAttack();
         var hit = WaitTakeMob(a);
         Assert.AreEqual(0, hit.HpLeft);
@@ -914,7 +914,7 @@ public sealed class PartyTests
         Assert.IsTrue(WaitTakeMob(a).Spawn);
         Join(a, b);
 
-        a.SendBuild(new Build(99, 99, 99, 0, 0, 0));
+        a.SendBuild(new Build(99, 99, 99, 0, 0));
         a.SendAttack();
         var hit = WaitTakeMob(a);
         Assert.AreEqual(0, hit.HpLeft);
@@ -942,7 +942,7 @@ public sealed class PartyTests
         Assert.IsTrue(WaitTakeMob(a).Spawn);
         Join(a, b);
 
-        a.SendBuild(new Build(99, 99, 99, 0, 0, 0));
+        a.SendBuild(new Build(99, 99, 99, 0, 0));
         a.SendAttack();
         var hit = WaitTakeMob(a);
         Assert.AreEqual(0, hit.HpLeft);
@@ -969,7 +969,7 @@ public sealed class PartyTests
         Assert.IsTrue(WaitTakeMob(a).Spawn);
         Join(a, b);
 
-        a.SendBuild(new Build(99, 99, 99, 0, 0, 0));
+        a.SendBuild(new Build(99, 99, 99, 0, 0));
         a.SendAttack();
         var hit = WaitTakeMob(a);
         Assert.AreEqual(0, hit.HpLeft);
@@ -998,7 +998,7 @@ public sealed class PartyTests
         Assert.IsTrue(WaitTakeMob(a).Spawn);
         Join(a, b);
 
-        a.SendBuild(new Build(99, 99, 99, 0, 0, 0));
+        a.SendBuild(new Build(99, 99, 99, 0, 0));
         a.SendAttack();
         var hit = WaitTakeMob(a);
         Assert.AreEqual(0, hit.HpLeft);
@@ -1032,7 +1032,7 @@ public sealed class PartyTests
         // the sign the disconnect went through
         var left = WaitTakeParty(a);
         Assert.AreEqual(1, left.Members.Length);
-        a.SendBuild(new Build(99, 99, 99, 0, 0, 0));
+        a.SendBuild(new Build(99, 99, 99, 0, 0));
         a.SendAttack();
         var hit = WaitTakeMob(a);
         Assert.AreEqual(0, hit.HpLeft);

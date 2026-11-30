@@ -44,26 +44,35 @@ public class JobSkillsTests
         Assert.IsTrue(JobSkills.Pages(StatTables.FirePoisonMage)[3].Contains(WzSkillData.Infinity));
     }
 
-    private static SkillData Def(int id, int maxLevel, int mp = 10) =>
-        new() { SkillId = id, MaxLevel = maxLevel, Kind = SkillData.KindActive, Mp = mp };
+    // The skill of the test: 10 MP at every level, 30 levels.
+    private static WzSkillData Def(int id)
+    {
+        var skill = new WzSkillData { SkillId = id, MaxLevel = 30, Kind = WzSkillData.KindActive };
+        skill.Common["mpCon"] = SkillFormula.Levels("10", 30);
+        return skill;
+    }
+
+    // Every skill of the job stands at its max level (no skill points); a skill of another job is not learned (the client's WzLv).
+    private static int Level(int job, WzSkillData skill) => JobSkills.Has(job, skill.SkillId) ? skill.MaxLevel : 0;
 
     [TestMethod]
     public void Level_IsMaxForOwnJob_ZeroForAnotherJob()
     {
-        var flameOrb = Def(WzSkillData.FlameOrb, 30);
-        var other = Def(9000001, 20); // a skill no job owns
-        Assert.AreEqual(30, JobSkills.Level(StatTables.FirePoisonMage, flameOrb));
-        Assert.AreEqual(0, JobSkills.Level(999, flameOrb));
-        Assert.AreEqual(0, JobSkills.Level(StatTables.FirePoisonMage, other));
+        var flameOrb = Def(WzSkillData.FlameOrb);
+        var other = Def(9000001); // a skill no job owns
+        Assert.AreEqual(30, Level(StatTables.FirePoisonMage, flameOrb));
+        Assert.AreEqual(0, Level(999, flameOrb));
+        Assert.AreEqual(0, Level(StatTables.FirePoisonMage, other));
     }
 
-    // The client casts through Progression.CanCast with this level: level 0 never casts.
+    // The client casts through SkillCost.Pay with this level: level 0 never casts.
     [TestMethod]
     public void OtherJob_CannotCast_OwnJobCan()
     {
-        var flameOrb = Def(WzSkillData.FlameOrb, 30);
+        var flameOrb = Def(WzSkillData.FlameOrb);
         var rich = new CharaSlot { Level = 200, Mp = 1000 };
-        Assert.IsFalse(Progression.CanCast(rich, flameOrb, JobSkills.Level(999, flameOrb), 0));
-        Assert.IsTrue(Progression.CanCast(rich, flameOrb, JobSkills.Level(StatTables.FirePoisonMage, flameOrb), 0));
+        var cost = new SkillCost();
+        Assert.IsFalse(cost.Pay(rich, flameOrb, Level(999, flameOrb), new Dictionary<int, float>()));
+        Assert.IsTrue(cost.Pay(rich, flameOrb, Level(StatTables.FirePoisonMage, flameOrb), new Dictionary<int, float>()));
     }
 }

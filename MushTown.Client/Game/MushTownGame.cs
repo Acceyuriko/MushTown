@@ -62,7 +62,7 @@ public partial class MushTownGame : Game
     private readonly int _shotFlyms; // --flyms <ms>: the world runs this long after the --skill cast (effect, attack frame, ball, explosion, numbers)
     private readonly int _shotMark; // --mark <1..3>: pose that many Empirical Knowledge stacks on the nearest mob
     private readonly int _shotMp; // --mp <n>: the hero's MP before a --skill cast (0: as it is)
-    private readonly int _shotTimers; // --timers <0..239>: stage the countdowns (the Fire/Poison buffs live; above 0 also the shield spent and its cooldown at that many seconds left)
+    private readonly int _shotTimers; // --timers <0..239>: stage the countdowns (0 stages nothing; above 0 the shield is spent and its cooldown aged to that many seconds left)
     private readonly int _shotBlocks; // --blocks <n>: after the --skill 2111011 cast, n statuses are blocked (the shield loses n layers)
     private readonly int _shotDrain; // --drain <0..5>: pose that many Elemental Drain layers (the buff icon and the two stat rows)
     private readonly int _shotAim; // --aim <1..5>: pose that many Arcane Aim stacks (the buff bar icon and its gold count)
@@ -1036,7 +1036,7 @@ public partial class MushTownGame : Game
         PlayScreenBgm(); // the new map has its own track
         ClearPeers(); // peers stay on the old map; their live states refill this one
         if (_localWorld != null) RefreshLocalMobs(); // the local world re-lists the new map
-        else { ClearMobs(); ClearDrops(); DropNumbers(); DropFx(); RespawnBuffLoops(); } // net: the server re-pushes them
+        else { ClearMobs(); ClearDrops(); DropNumbers(); DropFx(); } // net: the server re-pushes them
         _worldMapWindow.OnMapChanged(); // the pin follows the player on an open world map
         _loadBeat = LoadBeat; // real map change: black beat (same-map jumps stay instant)
         _npcSayLayer.Enabled = false; // the beat starts now: hide the bubbles before this frame draws

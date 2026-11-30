@@ -1,25 +1,10 @@
 namespace MushTown.Shared;
 
-// Live skill casting (probe P1): thin objects over the def table. Cost and
-// damage read defs live by id; the math stays in Progression (tested there).
-// Authority unchanged: net mode still sends the cast to the server, which
-// judges with its own random; local mode runs its own world.
+// Live skill casting: the MP and cooldown a cast pays. Authority unchanged: net mode still sends the
+// cast to the server, which judges with its own random; local mode runs its own world.
 public sealed class SkillCost : Component
 {
-    private readonly IReadOnlyDictionary<int, SkillData> _defs;
-    public SkillCost(IReadOnlyDictionary<int, SkillData> defs) { _defs = defs; } // dumb ctor
-    public bool Pay(CharaSlot? chara, int skill, int lv, IDictionary<int, float> cooldowns)
-    {
-        if (chara == null) return false;
-        var def = _defs[skill];
-        cooldowns.TryGetValue(skill, out float left);
-        if (!Progression.CanCast(chara, def, lv, left)) return false;
-        chara.Mp -= def.Mp;
-        cooldowns[skill] = def.CooldownMs;
-        return true;
-    }
-
-    // The same for a WZ skill at the level lv (0 = not learned): mpCon of the level, and the cooltime
+    // A WZ skill at the level lv (0 = not learned): mpCon of the level, and the cooltime
     // when the skill has one (Teleport's 480 ms: the user decided). A buff pays its MP only.
     // mpCostPct (Element Amplification, percent points) raises the MP of a damage skill only (a buff, Teleport and Mana Wave cost what
     // they cost); the raised cost is rounded down (unverified).
@@ -31,7 +16,7 @@ public sealed class SkillCost : Component
         if (skill.Common.ContainsKey("damage")) mp = mp * (100 + mpCostPct) / 100;
         if (chara.Mp < mp || left > 0) return false;
         chara.Mp -= mp;
-        if (skill.Kind != SkillData.KindBuff) cooldowns[skill.SkillId] = CooldownMs(skill, lv); // a shield (Elemental Adaptation) starts its cooldown when its layers run out (Fighter.TryBlockStatus)
+        if (skill.Kind != WzSkillData.KindBuff) cooldowns[skill.SkillId] = CooldownMs(skill, lv); // a shield (Elemental Adaptation) starts its cooldown when its layers run out (Fighter.TryBlockStatus)
         return true;
     }
 
@@ -44,12 +29,4 @@ public sealed class SkillCost : Component
         skill.Common.ContainsKey("cooltime") ? (float)skill.Value("cooltime", lv) * 1000f
         : skill.Common.ContainsKey("teleportCooltime") ? (float)skill.Value("teleportCooltime", lv)
         : 0f;
-}
-
-public sealed class SkillDamage : Component
-{
-    private readonly IReadOnlyDictionary<int, SkillData> _defs;
-    public SkillDamage(IReadOnlyDictionary<int, SkillData> defs) { _defs = defs; } // dumb ctor
-    // Cast-time damage pct: the skill's level curve.
-    public int Pct(int skill, int lv) => Progression.SkillDamage(_defs[skill], lv);
 }

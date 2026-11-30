@@ -64,23 +64,9 @@ public partial class MushTownGame
             BuildStatScene(); // the Character Info portrait shows the worn items: bake them in
         }
         bool wzSkill = _wzSkills.ContainsKey(_shotSkill); // a Fire/Poison skill: its own table
-        if (_shotSkill != 0 && !wzSkill && !_skills.ContainsKey(_shotSkill))
+        if (_shotSkill != 0 && !wzSkill)
             throw new InvalidDataException($"unknown skill: {_shotSkill}");
-        if (_shotSkill != 0 && !wzSkill && _skills[_shotSkill].Kind == SkillData.KindBuff)
-        {
-            // buff shots run the real path (pay, cast): a demo that
-            // cannot afford the pose fails loud instead of faking it
-            _save ??= new SaveData();
-            _save.Slots[_slot] ??= DemoChara();
-            var data = _skills[_shotSkill];
-            if (!TryPaySkill(_shotSkill))
-                throw new InvalidDataException($"--skill {_shotSkill} cannot cast: needs {data.Mp} MP");
-            CastBuff(_shotSkill);
-            RunShotAi();
-            SnapCamera();
-            return;
-        }
-        if (wzSkill && _wzSkills[_shotSkill].Kind == SkillData.KindBuff)
+        if (wzSkill && _wzSkills[_shotSkill].Kind == WzSkillData.KindBuff)
         {
             // Elemental Adaptation runs the real path: pay, cast (shield, both effect layers); --blocks <n> then blocks that many statuses through
             // BlockStatus (the block art, 2% of the max MP, a layer each, the cooldown after the last one) once the cast effects are over, and
@@ -180,26 +166,7 @@ public partial class MushTownGame
                 SnapCamera();
                 return;
             }
-            // fixed seed: the evidence shot shows the same number every run
-            if (_shotSkill != 0)
-            {
-                if (_skills[_shotSkill].Kind == SkillData.KindPassive)
-                    throw new InvalidDataException($"--skill {_shotSkill} is passive (no art to pose)");
-                var chara = _save?.Slots[_slot];
-                if (chara != null) TryPaySkill(_shotSkill); // window shots pay best-effort (cooldowns show); plain shots have no one
-                SpawnCastFx(_shotSkill, _mover.X, _mover.Y, true);
-                int n = _skills[_shotSkill].Effect.Count;
-                if (n <= 5) throw new InvalidDataException($"--skill {_shotSkill} needs 6+ effect frames, got {n}");
-                _fx[0].Frame = 5; // mid-effect: the small first frames prove nothing
-                if (world.IsDamageSkill(_shotSkill))
-                {
-                    int pct = Progression.SkillDamage(_skills[_shotSkill], 1);
-                    foreach (var h in world.SkillStrike(_mapId, _mover.X, _mover.Y, true, new Random(0), ShotBuild(), _shotSkill, pct))
-                        ApplyHit(h.Uid, h.Damage, h.HpLeft, true, h.Exp, h.Skill, h.Crit, h.Settle, h.MpGain);
-                    DrainDrops(world, animate: false);
-                }
-            }
-            else if (_shotDrop)
+            if (_shotDrop)
             {
                 // Fixed extra payouts so the shot proves several icons lay out
                 // in one row; source data still comes from the exported defs.
@@ -375,7 +342,7 @@ public partial class MushTownGame
     // shot, with the mark on the mobs (+20 damage %).
     private void PoseWzSkill(MobWorld world, WzSkillData wz)
     {
-        if (wz.Kind != SkillData.KindActive || !wz.Common.ContainsKey("damage"))
+        if (wz.Kind != WzSkillData.KindActive || !wz.Common.ContainsKey("damage"))
             throw new InvalidDataException($"--skill {wz.SkillId} is not a WZ damage skill (no pose)");
         if (_shotMp > 0 && _save?.Slots[_slot] is { } hero) hero.Mp = _shotMp;
         TryPayWzSkill(wz); // best-effort, like the window shots: the demo has no one to fail

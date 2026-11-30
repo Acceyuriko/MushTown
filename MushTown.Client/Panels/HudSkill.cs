@@ -69,10 +69,8 @@ public partial class MushTownGame
     // Null for an id with no skill (an old save may bind one that is gone).
     internal SkillView? SkillViewOf(int id)
     {
-        if (_wzSkills.TryGetValue(id, out var wz))
-            return new SkillView(wz.Name, wz.Icon, wz.MaxLevel, wz.Desc, wz.Effect, id, wz.Kind == SkillData.KindPassive);
-        if (!_skills.TryGetValue(id, out var s)) return null;
-        return new SkillView(s.Name, s.Icon, s.MaxLevel, s.Desc, new[] { SkillText.Effect(s, s.MaxLevel) }, id, s.Kind == SkillData.KindPassive);
+        if (!_wzSkills.TryGetValue(id, out var wz)) return null;
+        return new SkillView(wz.Name, wz.Icon, wz.MaxLevel, wz.Desc, wz.Effect, id, wz.Kind == WzSkillData.KindPassive);
     }
 
     // The skill a key or a quick slot binds: its view, null when the cell binds no skill.
@@ -190,7 +188,7 @@ public partial class MushTownGame
         _fighter.Buffs.TryGetValue(id, out float buff);
         _fighter.Cooldowns.TryGetValue(id, out float cd);
         return PickTimer(buff, () => BuffTotalMs(id), cd,
-            () => _wzSkills.TryGetValue(id, out var wz) ? SkillCost.CooldownMs(wz, WzLv(wz)) : _skills[id].CooldownMs);
+            () => SkillCost.CooldownMs(_wzSkills[id], WzLv(_wzSkills[id])));
     }
 
     // The choice: the buff time while the buff runs (left above 0), else the cooldown while it runs, else nothing. A whole time is asked only for the one shown.

@@ -366,7 +366,7 @@ public sealed partial class GameServer : IDisposable
             OnSkill(id, BitConverter.ToInt32(payload, 1), BitConverter.ToInt32(payload, 5));
             return;
         }
-        if (payload[0] == Net.Build && payload.Length == 129)
+        if (payload[0] == Net.Build && payload.Length == 125)
         {
             lock (_mobLock)
                 _builds[id] = new Build(
@@ -397,8 +397,7 @@ public sealed partial class GameServer : IDisposable
                     BitConverter.ToInt32(payload, 109),
                     BitConverter.ToInt32(payload, 113),
                     BitConverter.ToInt32(payload, 117),
-                    BitConverter.ToInt32(payload, 121),
-                    BitConverter.ToInt32(payload, 125));
+                    BitConverter.ToInt32(payload, 121));
             return;
         }
         if (payload[0] != Net.State || payload.Length != 20)

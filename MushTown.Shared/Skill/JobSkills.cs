@@ -18,7 +18,4 @@ public static class JobSkills
         Pages(job)[page].Where(id => !(wz.TryGetValue(id, out var data) && data.Invisible));
 
     public static bool Has(int job, int skillId) => Pages(job).Any(page => page.Contains(skillId));
-
-    // Every skill of the job stands at its max level (no skill points); a skill of another job is not learned.
-    public static int Level(int job, SkillData skill) => Has(job, skill.SkillId) ? skill.MaxLevel : 0;
 }

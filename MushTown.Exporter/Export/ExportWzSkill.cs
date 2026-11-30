@@ -78,7 +78,7 @@ public static partial class Export
                 data.Children.Add(childData);
             }
             WriteJson(Path.Combine(outDir, "skill", "wz", $"{id}.json"), data);
-            string kind = data.Kind == SkillData.KindPassive ? "passive" : data.Kind == SkillData.KindBuff ? "buff" : "active";
+            string kind = data.Kind == WzSkillData.KindPassive ? "passive" : data.Kind == WzSkillData.KindBuff ? "buff" : "active";
             Console.WriteLine($"wz skill {id} {data.Name}: {kind}, max {data.MaxLevel}, common {string.Join(",", data.Common.Keys)}"
                 + $"{(data.Vectors.Count > 0 ? ", vec " + string.Join(",", data.Vectors.Keys) : "")}"
                 + $"{(data.Children.Count > 0 ? ", child " + string.Join(",", data.Children.Select(c => c.SkillId)) : "")}");
@@ -405,9 +405,9 @@ public static partial class Export
         data.Invisible = node.Nodes["invisible"] != null;
         // No mpCon: always on (passive). info.type 10: a timed self effect (buff). Else cast for an effect.
         // Meditation is the exception: WZ has it as a buff, the user made it a passive (always-on magic attack, no cast).
-        data.Kind = !data.Common.ContainsKey("mpCon") || WzSkillData.UserPassives.Contains(id) ? SkillData.KindPassive
-            : data.Info.GetValueOrDefault("type") == "10" ? SkillData.KindBuff
-            : SkillData.KindActive;
+        data.Kind = !data.Common.ContainsKey("mpCon") || WzSkillData.UserPassives.Contains(id) ? WzSkillData.KindPassive
+            : data.Info.GetValueOrDefault("type") == "10" ? WzSkillData.KindBuff
+            : WzSkillData.KindActive;
         return data;
     }
 
@@ -444,5 +444,39 @@ public static partial class Export
             .Select(f => f.Nodes["delay"]?.GetValueEx<int?>(null))
             .ToList();
         return WzSkillData.AttackDelayFrom(delays);
+    }
+
+    // Saves one flat frame list (int-named png children) as dir/{i}.png.
+    private static bool SaveSkillFrames(Wz_Node list, string dir, List<string> into, string outDir, HashSet<string> saved, int id)
+    {
+        var frames = new List<(int key, Wz_Node node)>();
+        foreach (Wz_Node f in list.Nodes)
+        {
+            if (!int.TryParse(f.Text, out int key))
+            {
+                Console.WriteLine($"skill {id} {dir}: non-frame child {f.Text}");
+                return false;
+            }
+            frames.Add((key, f));
+        }
+        int i = 0;
+        foreach ((int _, Wz_Node f) in frames.OrderBy(t => t.key))
+        {
+            if (f.Value is not Wz_Png png)
+            {
+                Console.WriteLine($"skill {id} {dir} frame {f.Text}: not a png");
+                return false;
+            }
+            string path = $"{dir}/{i}.png";
+            SaveOnce(png, Path.Combine(outDir, path), saved);
+            into.Add(path);
+            i++;
+        }
+        if (into.Count == 0)
+        {
+            Console.WriteLine($"skill {id} {dir}: no frames");
+            return false;
+        }
+        return true;
     }
 }

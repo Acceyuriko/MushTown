@@ -13,7 +13,7 @@ public partial class FirePoisonCombatTests
     // no ball, the body action paralyze with its attack frame at 330 ms, a burn of 240% every 1 s for 5 s.
     private static WzSkillData FlameSweepData(int attackDelayMs = 330, int mobCount = 8, int segments = 7, int dotTime = 5)
     {
-        var data = new WzSkillData { SkillId = Sweep, MaxLevel = 30, Kind = SkillData.KindActive, ElemAttr = "f", AttackDelayMs = attackDelayMs };
+        var data = new WzSkillData { SkillId = Sweep, MaxLevel = 30, Kind = WzSkillData.KindActive, ElemAttr = "f", AttackDelayMs = attackDelayMs };
         data.Common["mpCon"] = SkillFormula.Levels("16+6*d(x/7)", 30);
         data.Common["damage"] = SkillFormula.Levels("140+2*x", 30);
         data.Common["attackCount"] = SkillFormula.Levels(segments.ToString(), 30);

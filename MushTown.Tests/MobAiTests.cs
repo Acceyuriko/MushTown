@@ -501,7 +501,7 @@ public class MobAiTests
         Thread.Sleep(300);
         Assert.IsFalse(b.TryTakeHurt(out _)); // victim-only: b never hears it
 
-        a.SendBuild(new Build(99, 99, 99, 0, 0, 0)); // the swings below one-shot
+        a.SendBuild(new Build(99, 99, 99, 0, 0)); // the swings below one-shot
         MobEvent hit = default;
         for (int i = 0; i < 10; i++)
         {

@@ -13,7 +13,7 @@ public partial class FirePoisonCombatTests
     // for 6 s, no mobCount and no attackCount, the body action poisonMist with its attack frame at 480 ms.
     private static WzSkillData MistData(int id = Mist)
     {
-        var data = new WzSkillData { SkillId = id, MaxLevel = 20, Kind = SkillData.KindActive, ElemAttr = "s", AttackDelayMs = 480 };
+        var data = new WzSkillData { SkillId = id, MaxLevel = 20, Kind = WzSkillData.KindActive, ElemAttr = "s", AttackDelayMs = 480 };
         data.Common["mpCon"] = SkillFormula.Levels("30", 20);
         data.Common["time"] = SkillFormula.Levels("15", 20);
         data.Common["damage"] = SkillFormula.Levels("270", 20);

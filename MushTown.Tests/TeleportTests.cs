@@ -236,10 +236,10 @@ public class TeleportTests
     [TestMethod]
     public void Cooldown_480Ms_BlocksTheSecondCastAndTheMp()
     {
-        var teleport = new WzSkillData { SkillId = WzSkillData.Teleport, MaxLevel = 5, Kind = SkillData.KindActive };
+        var teleport = new WzSkillData { SkillId = WzSkillData.Teleport, MaxLevel = 5, Kind = WzSkillData.KindActive };
         teleport.Common["mpCon"] = SkillFormula.Levels("30-2*x", 5);
         teleport.Common["teleportCooltime"] = SkillFormula.Levels("480", 5);
-        var cost = new SkillCost(new Dictionary<int, SkillData>());
+        var cost = new SkillCost();
         var chara = new CharaSlot { Mp = 100 };
         var cooldowns = new Dictionary<int, float>();
         Assert.IsTrue(cost.Pay(chara, teleport, 5, cooldowns));

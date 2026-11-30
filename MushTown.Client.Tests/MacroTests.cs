@@ -97,15 +97,23 @@ public class MacroTests
         CollectionAssert.AreEqual(new[] { (0, 11) }, pose.Casts);
     }
 
-    private static SkillData Active(int id, int cooldownMs) =>
-        new() { SkillId = id, Kind = SkillData.KindActive, Mp = 5, CooldownMs = cooldownMs, CastLockMs = 600 };
+    private const int CastLockMs = 600;
+
+    // A WZ skill of 10 levels that costs 5 MP; the cooltime is in seconds, like WZ (0 = none).
+    private static WzSkillData Active(int id, int cooldownMs)
+    {
+        var skill = new WzSkillData { SkillId = id, MaxLevel = 10, Kind = WzSkillData.KindActive };
+        skill.Common["mpCon"] = SkillFormula.Levels("5", 10);
+        if (cooldownMs > 0) skill.Common["cooltime"] = SkillFormula.Levels((cooldownMs / 1000).ToString(), 10);
+        return skill;
+    }
 
     // The real cast checks (SkillCost: MP, cooldown) behind the run, 60 frames a second. A Lv.1
     // character with plenty of MP: the level does not matter.
-    private static List<int> RunWithCosts(int[] macro, params SkillData[] defs)
+    private static List<int> RunWithCosts(int[] macro, params WzSkillData[] defs)
     {
         var byId = defs.ToDictionary(d => d.SkillId);
-        var cost = new SkillCost(byId);
+        var cost = new SkillCost();
         var chara = new CharaSlot { Level = 1, Mp = 100 };
         var cooldowns = new Dictionary<int, float>();
         var casts = new List<int>();
@@ -116,9 +124,9 @@ public class MacroTests
         {
             run.Step(() => lockMs > 0, id =>
             {
-                if (!cost.Pay(chara, id, 10, cooldowns)) return;
+                if (!cost.Pay(chara, byId[id], 10, cooldowns)) return;
                 casts.Add(id);
-                lockMs = byId[id].CastLockMs;
+                lockMs = CastLockMs;
             });
             lockMs = Math.Max(0, lockMs - 1000f / 60);
             foreach (int id in cooldowns.Keys.ToList()) cooldowns[id] = Math.Max(0, cooldowns[id] - 1000f / 60);

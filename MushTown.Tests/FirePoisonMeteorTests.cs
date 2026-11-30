@@ -13,7 +13,7 @@ public partial class FirePoisonCombatTests
     // attack frame at 780 ms, MP 360-2x, damage 225+3x, cooldown 45 s.
     private static WzSkillData MeteorData(int attackDelayMs = 780, int mobCount = 15)
     {
-        var data = new WzSkillData { SkillId = Meteor, MaxLevel = 30, Kind = SkillData.KindActive, ElemAttr = "f", AttackDelayMs = attackDelayMs };
+        var data = new WzSkillData { SkillId = Meteor, MaxLevel = 30, Kind = WzSkillData.KindActive, ElemAttr = "f", AttackDelayMs = attackDelayMs };
         data.Common["mpCon"] = SkillFormula.Levels("360-x*2", 30);
         data.Common["damage"] = SkillFormula.Levels("225+3*x", 30);
         data.Common["attackCount"] = SkillFormula.Levels("12", 30);
@@ -102,7 +102,7 @@ public partial class FirePoisonCombatTests
     public void MeteorShower_CostsMp_AndHasA45SecondCooldown()
     {
         var wz = MeteorData();
-        var cost = new SkillCost(new Dictionary<int, SkillData>());
+        var cost = new SkillCost();
         var chara = new CharaSlot { Mp = 1000 };
         var cooldowns = new Dictionary<int, float>();
         Assert.IsTrue(cost.Pay(chara, wz, wz.MaxLevel, cooldowns));

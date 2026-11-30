@@ -17,7 +17,7 @@ public partial class FirePoisonCombatTests
     private static WzSkillData BoltData(bool targetBox = true, string elem = "", int mobCount = 4, int segments = 4,
         int[]? lt = null, int[]? rb = null, bool ball = false, int attackDelayMs = 390)
     {
-        var data = new WzSkillData { SkillId = Bolt, MaxLevel = 20, Kind = SkillData.KindActive, ElemAttr = elem, AttackDelayMs = attackDelayMs };
+        var data = new WzSkillData { SkillId = Bolt, MaxLevel = 20, Kind = WzSkillData.KindActive, ElemAttr = elem, AttackDelayMs = attackDelayMs };
         data.Common["mpCon"] = SkillFormula.Levels("24", 20);
         data.Common["damage"] = SkillFormula.Levels("78", 20);
         data.Common["attackCount"] = SkillFormula.Levels(segments.ToString(), 20);
@@ -33,7 +33,7 @@ public partial class FirePoisonCombatTests
     // 2000007 as 200.img writes it: +20% magic damage for 5 s, 15% chance.
     private static WzSkillData WeaknessData()
     {
-        var data = new WzSkillData { SkillId = WzSkillData.ElementalWeakness, MaxLevel = 1, Kind = SkillData.KindPassive };
+        var data = new WzSkillData { SkillId = WzSkillData.ElementalWeakness, MaxLevel = 1, Kind = WzSkillData.KindPassive };
         data.Common["x"] = SkillFormula.Levels("20", 1);
         data.Common["prop"] = SkillFormula.Levels("15", 1);
         data.Common["time"] = SkillFormula.Levels("5", 1);
@@ -41,7 +41,7 @@ public partial class FirePoisonCombatTests
     }
 
     // A Lv.200 mage's build with round numbers: INT 1000, LUK 100, magic attack 200, a short staff (1.20, mastery 20%).
-    private static readonly Build Mage = new(1000, 100, 200, 0, 0, 0, Level: 200, WeaponType: (int)WeaponType.ShortStaff);
+    private static readonly Build Mage = new(1000, 100, 200, 0, 0, Level: 200, WeaponType: (int)WeaponType.ShortStaff);
 
     // One world: mobs of 1,000,000,000 HP at the given (x, y) feet, level 200, DEF 10%.
     private static MobWorld World(TempAssets assets, params (int x, int y)[] mobs) => World(assets, 0, mobs);
@@ -491,7 +491,7 @@ public partial class FirePoisonCombatTests
     [TestMethod]
     public void SkillCost_PayWz_MpAndCooldown()
     {
-        var cost = new SkillCost(new Dictionary<int, SkillData>());
+        var cost = new SkillCost();
         var chara = new CharaSlot { Mp = 30 };
         var cooldowns = new Dictionary<int, float>();
         Assert.IsTrue(cost.Pay(chara, BoltData(), 20, cooldowns));
@@ -515,7 +515,7 @@ public partial class FirePoisonCombatTests
     {
         using var assets = new TempAssets();
         assets.AddWzSkill(BoltData());
-        var move = new WzSkillData { SkillId = WzSkillData.Teleport, MaxLevel = 1, Kind = SkillData.KindActive };
+        var move = new WzSkillData { SkillId = WzSkillData.Teleport, MaxLevel = 1, Kind = WzSkillData.KindActive };
         move.Common["mpCon"] = SkillFormula.Levels("1", 1);
         assets.AddWzSkill(move);
         var world = new MobWorld(assets.Dir);

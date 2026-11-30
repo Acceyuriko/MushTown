@@ -157,7 +157,7 @@ public partial class FirePoisonCombatTests
     // A pipeline with the WZ numbers of Elemental Weakness (+20) and Empirical Knowledge (3 stacks, 10 s, 5 / 5) and no world.
     private static HitPipeline StatusPipeline(List<Mob> mobs, Build build, Action<Mob, Random, int> kill)
     {
-        var mark = new WzSkillData { SkillId = WzSkillData.EmpiricalKnowledge, MaxLevel = 9, Kind = SkillData.KindPassive };
+        var mark = new WzSkillData { SkillId = WzSkillData.EmpiricalKnowledge, MaxLevel = 9, Kind = WzSkillData.KindPassive };
         mark.Common["x"] = SkillFormula.Levels("3", 9);
         mark.Common["time"] = SkillFormula.Levels("10", 9);
         mark.Common["y"] = SkillFormula.Levels("5", 9);

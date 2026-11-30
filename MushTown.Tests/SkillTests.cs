@@ -6,7 +6,7 @@ namespace MushTown.Tests;
 [TestClass]
 public class SkillTests
 {
-    // Test-only plain skills (no real skill uses the plain table now): a damaging active and a zero-damage utility one.
+    // Test-only skills: a damaging active and a buff that only relays.
     private const int Slash = 9000001;
     private const int Leap = 9000002;
 
@@ -19,70 +19,7 @@ public class SkillTests
         Assert.AreEqual(10, Damage.SkillCalc(1.0, 1.0, 0.0, Progression.Beginner, 150, -1));
         Assert.AreEqual(5, Damage.SkillCalc(1.0, 1.0, 0.5, Progression.Beginner, 150, -1));
         Assert.AreEqual(1, Damage.SkillCalc(0.0, 1.0, 0.99, Progression.Beginner, 150, -1));
-        Assert.AreEqual(15, Damage.SkillCalc(1.0, 0.0, 0.0, new Build(4, 4, 32, 0, 100, 0), 150, -1));
-    }
-
-    // The cast gate: the skill must be learned, and MP and cooldown must pass.
-    // The character level does not matter.
-    [TestMethod]
-    public void CanCast_GatesMpAndCooldown()
-    {
-        var skill = new SkillData { Mp = 5 };
-        Assert.IsTrue(Progression.CanCast(new CharaSlot { Level = 5, Mp = 10 }, skill, 1, 0));
-        Assert.IsTrue(Progression.CanCast(new CharaSlot { Level = 1, Mp = 10 }, skill, 1, 0)); // a Lv.1 character casts too
-        Assert.IsFalse(Progression.CanCast(new CharaSlot { Level = 5, Mp = 4 }, skill, 1, 0)); // too dry
-        Assert.IsFalse(Progression.CanCast(new CharaSlot { Level = 5, Mp = 10 }, skill, 1, 1)); // still cooling
-        Assert.IsFalse(Progression.CanCast(new CharaSlot { Level = 5, Mp = 10 }, skill, 0, 0)); // never learned
-    }
-
-    // Utility skills are never judged: a zero-damage skill fails loud.
-    [TestMethod]
-    public void SkillStrike_UtilitySkill_Throws()
-    {
-        using var assets = new TempAssets();
-        assets.AddMap(7, """[{"MobId":100000,"X":0,"Cy":100}]""");
-        assets.AddMob(100000, 40);
-        assets.AddSkill(Leap, 0, 0, 0, 0);
-        var world = new MobWorld(assets.Dir);
-        world.EnterMap(7);
-        Assert.ThrowsException<InvalidDataException>(() =>
-            world.SkillStrike(7, 0, 100, true, new Random(1), Progression.Beginner, Leap, 0));
-    }
-
-    // The ring catches mobs in every direction (behind counts too), nearest
-    // first, capped at the mob count. Hits carry the skill id and EXP.
-    [TestMethod]
-    public void SkillStrike_RingHitsNearestWithinCap()
-    {
-        using var assets = new TempAssets();
-        assets.AddMap(7, """[{"MobId":100000,"X":100,"Cy":100},{"MobId":100000,"X":10,"Cy":100},{"MobId":100000,"X":500,"Cy":100},{"MobId":100000,"X":-90,"Cy":100}]""");
-        assets.AddMob(100000, 100000, 0, 35);
-        assets.AddSkill(Slash, 160, 2);
-        var world = new MobWorld(assets.Dir);
-        world.EnterMap(7);
-        var spawns = world.MobsOn(7);
-        var hits = world.SkillStrike(7, 0, 100, true, new Random(2), Progression.Beginner, Slash, 150);
-        Assert.AreEqual(2, hits.Count); // the 500px mob is out, the cap drops one more
-        Assert.AreEqual(spawns[1].Uid, hits[0].Uid); // x=10 first: nearest wins
-        Assert.AreEqual(spawns[3].Uid, hits[1].Uid); // x=-90 next: behind counts too
-        Assert.IsTrue(hits[0].Damage is >= 3 and <= 10);
-        Assert.AreEqual(Slash, hits[0].Skill);
-        Assert.AreEqual(35, hits[0].Exp);
-    }
-
-    // Ring edge: exactly on the ring counts, one pixel past misses.
-    [TestMethod]
-    public void SkillStrike_RingEdges()
-    {
-        using var assets = new TempAssets();
-        assets.AddMap(7, """[{"MobId":100000,"X":160,"Cy":100},{"MobId":100000,"X":161,"Cy":100}]""");
-        assets.AddMob(100000, 100000);
-        assets.AddSkill(Slash, 160, 6);
-        var world = new MobWorld(assets.Dir);
-        world.EnterMap(7);
-        var hits = world.SkillStrike(7, 0, 100, true, new Random(3), Progression.Beginner, Slash, 150);
-        Assert.AreEqual(1, hits.Count);
-        Assert.AreEqual(world.MobsOn(7)[0].Uid, hits[0].Uid);
+        Assert.AreEqual(15, Damage.SkillCalc(1.0, 0.0, 0.0, new Build(4, 4, 32, 0, 100), 150, -1));
     }
 
     [TestMethod]
@@ -91,7 +28,7 @@ public class SkillTests
         using var assets = new TempAssets();
         assets.AddMap(7, """[{"MobId":100000,"X":0,"Cy":100}]""");
         assets.AddMob(100000, 40);
-        assets.AddSkill(Slash, 160, 6);
+        assets.AddStrikeSkill(Slash);
         var world = new MobWorld(assets.Dir);
         world.EnterMap(7);
         var rng = new Random(4);
@@ -109,15 +46,15 @@ public class SkillTests
     public void IsDamageSkill_RoutesByTable()
     {
         using var assets = new TempAssets();
-        assets.AddSkill(Slash, 160, 6);
-        assets.AddSkill(Leap, 0, 0, 0, 0);
+        assets.AddStrikeSkill(Slash);
+        assets.AddBuffSkill(Leap);
         var world = new MobWorld(assets.Dir);
         Assert.IsTrue(world.IsDamageSkill(Slash));
         Assert.IsFalse(world.IsDamageSkill(Leap));
         Assert.ThrowsException<InvalidDataException>(() => world.IsDamageSkill(999999));
     }
 
-    // Full loop over TCP: a plain damaging skill is judged (both clients see the
+    // Full loop over TCP: a damaging skill is judged (both clients see the
     // skill-tagged hit), and the peer gets the effect relay. The caster
     // plays its own effect live: no echo lands in its queue (it would arrive
     // before its own hit on the same stream, so this read is exact).
@@ -127,7 +64,7 @@ public class SkillTests
         using var assets = new TempAssets();
         assets.AddMap(9, """[{"MobId":100000,"X":0,"Cy":100}]""");
         assets.AddMob(100000, 100000, 0, 35);
-        assets.AddSkill(Slash, 160, 6);
+        assets.AddStrikeSkill(Slash);
         using var server = new GameServer(_ => { }, assets.Dir, Net.Port + 9);
         server.Start();
         using var a = new NetClient(_ => { });
@@ -167,8 +104,8 @@ public class SkillTests
         using var assets = new TempAssets();
         assets.AddMap(9, """[{"MobId":100000,"X":0,"Cy":100}]""");
         assets.AddMob(100000, 40);
-        assets.AddSkill(Slash, 160, 6);
-        assets.AddSkill(Leap, 0, 0, 0, 0); // known id, zero damage: relay-only
+        assets.AddStrikeSkill(Slash);
+        assets.AddBuffSkill(Leap); // known id, zero damage: relay-only
         using var server = new GameServer(_ => { }, assets.Dir, Net.Port + 10);
         server.Start();
         using var a = new NetClient(_ => { });
@@ -180,7 +117,7 @@ public class SkillTests
         Assert.IsTrue(WaitTakeMob(a).Spawn);
         b.SendState(9, -50, 100, Net.ActStand, 0, true);
         Assert.IsTrue(WaitTakeMob(b).Spawn);
-        a.SendBuild(new Build(99, 99, 99, 0, 0, 0)); // the slash below one-shots
+        a.SendBuild(new Build(99, 99, 99, 0, 0)); // the slash below one-shots
         a.SendSkillCast(Leap, 0);
         var fx = WaitTakeFx(b);
         Assert.AreEqual(a.PlayerId, fx.Attacker);

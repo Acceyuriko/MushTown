@@ -14,7 +14,7 @@ public class DamageChainTests
     private static Build B(long str = 100, long dex = 50, long atk = 160,
         int dmgPct = 0, int critPct = 0, int bossPct = 0, int normalPct = 0,
         int finalDamagePct = 0, int critDamage = 0, int iedPct = 0, int level = 1) =>
-        new(str, dex, atk, dmgPct, critPct, 0, bossPct, normalPct, finalDamagePct,
+        new(str, dex, atk, dmgPct, critPct, bossPct, normalPct, finalDamagePct,
             critDamage, iedPct, level, (int)WeaponType.OneHandSword);
 
     [TestMethod]

@@ -16,7 +16,7 @@ public partial class FirePoisonCombatTests
     // 10 mobs on the box lt(-190,-170) rb(190,170), 60 MP, and sets off the next pools 600 ms later (y 60 x 10 ms).
     private static WzSkillData ToxinData(bool normal = true)
     {
-        var data = new WzSkillData { SkillId = Toxin, MaxLevel = 14, Kind = SkillData.KindActive, ElemAttr = "s" };
+        var data = new WzSkillData { SkillId = Toxin, MaxLevel = 14, Kind = WzSkillData.KindActive, ElemAttr = "s" };
         data.Common["mpCon"] = SkillFormula.Levels("40+x", 14);
         data.Common["time"] = SkillFormula.Levels("60", 14);
         data.Common["subTime"] = SkillFormula.Levels("900", 14);
@@ -34,7 +34,7 @@ public partial class FirePoisonCombatTests
         data.Common["dotTime"] = SkillFormula.Levels("3+d(x/2)", 14);
         data.Vectors["lt"] = new[] { -100, -85 };
         data.Vectors["rb"] = new[] { 100, 60 };
-        var blast = new WzSkillData { SkillId = ToxinBlast, MaxLevel = 14, Kind = SkillData.KindActive };
+        var blast = new WzSkillData { SkillId = ToxinBlast, MaxLevel = 14, Kind = WzSkillData.KindActive };
         blast.Common["damage"] = SkillFormula.Levels("158+3*x", 14);
         blast.Common["attackCount"] = SkillFormula.Levels("4", 14);
         blast.Common["mobCount"] = SkillFormula.Levels("10", 14);
@@ -610,7 +610,7 @@ public partial class FirePoisonCombatTests
         var parent = ToxinData();
         parent.Common["damage"] = SkillFormula.Levels("1", 14);
         var chara = new CharaSlot { Mp = 1000 };
-        Assert.IsTrue(new SkillCost(new Dictionary<int, SkillData>()).Pay(chara, parent, 14, new Dictionary<int, float>(), 50));
+        Assert.IsTrue(new SkillCost().Pay(chara, parent, 14, new Dictionary<int, float>(), 50));
         Assert.AreEqual(1000 - 54 * 150 / 100, chara.Mp, "Pay raises the cost of its skill the same way (54 = 40 + 14)");
     }
 

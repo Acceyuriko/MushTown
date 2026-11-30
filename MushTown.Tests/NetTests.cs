@@ -136,7 +136,7 @@ public sealed class NetTests
         using var assets = new TempAssets();
         assets.AddMap(9, """[{"MobId":100000,"X":0,"Cy":100}]""", """[{"X1":-1000,"Y1":100,"X2":1000,"Y2":100,"Layer":0}]""");
         assets.AddMob(100000, 1_000_000_000, 0.5, 0, speed: 1, level: 200);
-        var mark = new WzSkillData { SkillId = WzSkillData.EmpiricalKnowledge, MaxLevel = 9, Kind = SkillData.KindPassive };
+        var mark = new WzSkillData { SkillId = WzSkillData.EmpiricalKnowledge, MaxLevel = 9, Kind = WzSkillData.KindPassive };
         mark.Common["x"] = SkillFormula.Levels("3", 9);
         mark.Common["time"] = SkillFormula.Levels("10", 9);
         mark.Common["prop"] = SkillFormula.Levels("13+2*x", 9);
@@ -149,7 +149,7 @@ public sealed class NetTests
         using var b = new NetClient(_ => { });
         a.Connect("127.0.0.1", Net.Port + 80);
         b.Connect("127.0.0.1", Net.Port + 80);
-        var build = new Build(1000, 100, 200, 0, 0, 0, Level: 200, WeaponType: (int)WeaponType.ShortStaff, MarkProp: 100);
+        var build = new Build(1000, 100, 200, 0, 0, Level: 200, WeaponType: (int)WeaponType.ShortStaff, MarkProp: 100);
         a.SendBuild(build);
         b.SendBuild(build);
         a.SendState(9, -50, 100, Net.ActStand, 0, true);
@@ -177,6 +177,35 @@ public sealed class NetTests
         Assert.IsFalse(b.TryTakeMark(out _), "B must not see A's mark");
     }
 
+    // The Build message on the wire: a client sends a Build with a different number in every field, and the server must hold the same Build
+    // (the 125 byte payload: three 8 byte stats and 25 ints; the server drops any other length, so a layout mismatch fails here).
+    [TestMethod]
+    public void Loopback_Build_EveryFieldArrivesAtTheServer()
+    {
+        using var assets = new TempAssets();
+        using var server = new GameServer(_ => { }, assets.Dir, Net.Port + 122);
+        server.Start();
+        using var a = new NetClient(_ => { });
+        a.Connect("127.0.0.1", Net.Port + 122);
+        var build = new Build(
+            Str: 1_000_000_001L, Dex: 2_000_000_002L, WeaponAtk: 3_000_000_003L, DmgPct: 4, CritPct: 5, BossPct: 6, NormalPct: 7, FinalDamagePct: 8,
+            CritDamage: 9, IedPct: 10, Level: 11, WeaponType: 12, WeaknessProp: 13, SkillMasteryPct: 14, MpEaterProp: 15, MpEaterPct: 16,
+            MpEaterBossPct: 17, DrainPct: 18, DrainMax: 19, MarkProp: 20, IgnoreElemPct: 21, MagicDmgPct: 22, DotTimePct: 23, DotFinalPct: 24,
+            IgniteProp: 25, FerventPct: 26, PoisonMistDotPct: 27, MeteorProp: 28);
+        a.SendBuild(build);
+        const System.Reflection.BindingFlags priv = System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic;
+        var builds = (Dictionary<int, Build>)typeof(GameServer).GetField("_builds", priv)!.GetValue(server)!;
+        object mobLock = typeof(GameServer).GetField("_mobLock", priv)!.GetValue(server)!; // the server's own lock for _builds
+        Build got = default;
+        for (int i = 0; i < 500; i++)
+        {
+            lock (mobLock)
+                if (builds.TryGetValue(a.PlayerId, out got)) break;
+            Thread.Sleep(10);
+        }
+        Assert.AreEqual(build, got);
+    }
+
     // Teleport on the wire: the caster sends its new place (State) and then the cast. The position the peer receives
     // and the effect it is told to play are both the landing, not the place the caster left.
     [TestMethod]
@@ -184,7 +213,7 @@ public sealed class NetTests
     {
         using var assets = new TempAssets();
         assets.AddMap(10000);
-        var teleport = new WzSkillData { SkillId = WzSkillData.Teleport, MaxLevel = 1, Kind = SkillData.KindActive };
+        var teleport = new WzSkillData { SkillId = WzSkillData.Teleport, MaxLevel = 1, Kind = WzSkillData.KindActive };
         teleport.Common["mpCon"] = SkillFormula.Levels("1", 1);
         assets.AddWzSkill(teleport);
         using var server = new GameServer(_ => { }, assets.Dir, Net.Port + 73);
@@ -214,7 +243,7 @@ public sealed class NetTests
     {
         using var assets = new TempAssets();
         assets.AddMap(10000);
-        var wave = new WzSkillData { SkillId = WzSkillData.ManaWave, MaxLevel = 1, Kind = SkillData.KindActive };
+        var wave = new WzSkillData { SkillId = WzSkillData.ManaWave, MaxLevel = 1, Kind = WzSkillData.KindActive };
         wave.Common["mpCon"] = SkillFormula.Levels("10", 1);
         assets.AddWzSkill(wave);
         using var server = new GameServer(_ => { }, assets.Dir, Net.Port + 74);

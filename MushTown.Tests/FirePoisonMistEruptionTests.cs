@@ -13,7 +13,7 @@ public partial class FirePoisonCombatTests
     // MP 40+10*d(x/5), damage 95+x, max 6 simultaneous mists (y), and 40% DEF ignored.
     private static WzSkillData MistEruptionData(int attackDelayMs = 420, int maxMists = 6)
     {
-        var data = new WzSkillData { SkillId = Eruption, MaxLevel = 30, Kind = SkillData.KindActive, ElemAttr = "s", AttackDelayMs = attackDelayMs };
+        var data = new WzSkillData { SkillId = Eruption, MaxLevel = 30, Kind = WzSkillData.KindActive, ElemAttr = "s", AttackDelayMs = attackDelayMs };
         data.Common["mpCon"] = SkillFormula.Levels("40+10*d(x/5)", 30);
         data.Common["damage"] = SkillFormula.Levels("95+x", 30);
         data.Common["attackCount"] = SkillFormula.Levels("10", 30);

@@ -229,17 +229,6 @@ public class ProgressionTests
         Assert.AreEqual(5, chara.Mp); // clamped to the max the caller gives
     }
 
-    // Active damage lerps lo->hi over the skill's levels (level 1 pays lo).
-    [TestMethod]
-    public void SkillDamage_LerpsOverLevels()
-    {
-        var skill = new SkillData { DmgLo = 150, DmgHi = 250, MaxLevel = 11 };
-        Assert.AreEqual(150, Progression.SkillDamage(skill, 1));
-        Assert.AreEqual(250, Progression.SkillDamage(skill, 11));
-        Assert.AreEqual(200, Progression.SkillDamage(skill, 6));
-        Assert.AreEqual(150, Progression.SkillDamage(new SkillData { DmgLo = 150, MaxLevel = 1 }, 1));
-    }
-
     // Level-up refills and potions both use the max supplied by the caller.
     [TestMethod]
     public void ApplyExp_RefillsToGivenMax()

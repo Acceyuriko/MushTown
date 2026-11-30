@@ -129,8 +129,8 @@ public class GearFormulaTests
     [TestMethod]
     public void MageHit_GearRaisesTheDamageRange()
     {
-        var before = new Build(1000, 100, 50, 0, 0, 0, Level: 200, WeaponType: (int)WeaponType.ShortStaff);
-        var after = new Build(1062, 160, 207, 0, 0, 0, Level: 200, WeaponType: (int)WeaponType.ShortStaff);
+        var before = new Build(1000, 100, 50, 0, 0, Level: 200, WeaponType: (int)WeaponType.ShortStaff);
+        var after = new Build(1062, 160, 207, 0, 0, Level: 200, WeaponType: (int)WeaponType.ShortStaff);
         var b = DamageChain.Calculate(before, 0.5, 0.99, 0.0, 100);
         var a = DamageChain.Calculate(after, 0.5, 0.99, 0.0, 100);
         Assert.AreEqual(4100, b.StatValue);
