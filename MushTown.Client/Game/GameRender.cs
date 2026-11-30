@@ -181,15 +181,21 @@ public partial class MushTownGame
     // A texture that LoadTexture has loaded (the minimap hover boxes read the dot sizes).
     internal Texture2D Texture(string image) => _textures[image];
 
+    // Load a texture now. A --shot loads nothing here: _textures loads it when it is first read (LoadTextureFile), so a shot pays only for the textures it draws.
     internal void LoadTexture(string image)
     {
-        if (_textures.ContainsKey(image)) return;
+        if (_shot.Path != null || _textures.ContainsKey(image)) return;
 
+        _textures[image] = LoadTextureFile(image);
+    }
+
+    private Texture2D LoadTextureFile(string image)
+    {
         string path = Path.Combine(_assetsDir, image);
         if (!File.Exists(path))
             throw new FileNotFoundException($"missing exported png: {Path.GetFullPath(path)}", path);
 
         using var stream = File.OpenRead(path);
-        _textures[image] = Texture2D.FromStream(GraphicsDevice, stream);
+        return Texture2D.FromStream(GraphicsDevice, stream);
     }
 }

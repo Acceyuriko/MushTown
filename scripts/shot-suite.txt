@@ -1,0 +1,242 @@
+# The full --shot suite: one shot per line, "<name> <--shot arguments>" (the png path is added by scripts/shot-batch.sh). Lines that start with # are notes.
+# Names must not contain "balloon", "npcbubble", "ladder_top", "guideboss", "hptip", "itemtip" (the client poses those by file name).
+# The bad_* lines are argument lists the client must refuse (exit code 1, no png): the compare script checks their exit code. 18 of the 224 exit with 1: 11 are bad_* lines refused on purpose, 4 are refused by the argument checks (screen_skillscroll_tab3, screen_hud_timers, screen_hud_aim, screen_hud_drain) and 3 stop with an error because the map has no ground at the posed place (meteor_standoff900, teleport_up, teleport_rope).
+# Start: bash scripts/shot-batch.sh scripts/shot-suite.txt <client exe> <out dir>   Compare two out dirs: python scripts/shot-compare.py <dir A> <dir B>
+# --- every --screen value, plain
+screen_saves --screen saves
+screen_server --screen server
+screen_chars --screen chars
+screen_chars2 --screen chars2
+screen_job --screen job
+screen_job2 --screen job2
+screen_setup --screen setup
+screen_delete --screen delete
+screen_inv --screen inv
+screen_use --screen use
+screen_dropqty --screen dropqty
+screen_dropqtymax --screen dropqtymax
+screen_cashuserename --screen cashuserename
+screen_invscroll --screen invscroll
+screen_stat --screen stat
+screen_stat2 --screen stat2
+screen_stat200 --screen stat200
+screen_death --screen death
+screen_equipui --screen equipui
+screen_equipsetpart --screen equipsetpart
+screen_decorations --screen decorations
+screen_damageskins --screen damageskins
+screen_damageskinsempty --screen damageskinsempty
+screen_damageskinsselect --screen damageskinsselect
+screen_damageskinsdeleted --screen damageskinsdeleted
+screen_damageskinsask --screen damageskinsask
+screen_dec --screen dec
+screen_hud --screen hud
+screen_fashionworn --screen fashionworn
+screen_skill --screen skill
+screen_skillscroll --screen skillscroll
+screen_quest --screen quest
+screen_questask --screen questask
+screen_questforfeit --screen questforfeit
+screen_questpick --screen questpick
+screen_settings --screen settings
+screen_minimap --screen minimap
+screen_minimapbig --screen minimapbig
+screen_minimapnpc --screen minimapnpc
+screen_minimapfilter --screen minimapfilter
+screen_worldmap --screen worldmap
+screen_worldmapsearch --screen worldmapsearch
+screen_worldmapask --screen worldmapask
+screen_worldmapcombo --screen worldmapcombo
+screen_worldmapworld --screen worldmapworld
+screen_worldmapmaps --screen worldmapmaps
+screen_worldmaproot --screen worldmaproot
+screen_keys --screen keys
+screen_keyskills --screen keyskills
+screen_quickedit --screen quickedit
+screen_quickeditswap --screen quickeditswap
+screen_quickeditnocap --screen quickeditnocap
+screen_menu --screen menu
+screen_guide --screen guide
+screen_guidecard --screen guidecard
+screen_macro --screen macro
+screen_macrohold --screen macrohold
+screen_macrobind --screen macrobind
+screen_macromove --screen macromove
+screen_party --screen party
+screen_partysearch --screen partysearch
+screen_partyask --screen partyask
+screen_cashshop --screen cashshop
+screen_cashshopfashion --screen cashshopfashion
+screen_cashshopfashionoutfits --screen cashshopfashionoutfits
+screen_cashshopreset --screen cashshopreset
+screen_cashshopempty --screen cashshopempty
+screen_cashshopcart --screen cashshopcart
+screen_cashshopladder --screen cashshopladder
+screen_cashshopbeauty --screen cashshopbeauty
+screen_cashshopbeautygear --screen cashshopbeautygear
+screen_cashshopface --screen cashshopface
+screen_cashshopfacegear --screen cashshopfacegear
+screen_cashshopcheckout --screen cashshopcheckout
+screen_cashshopbuyall --screen cashshopbuyall
+screen_cashshopnotice --screen cashshopnotice
+# screens with their own options
+screen_talk --map 10000 --screen talk --talk 1541000
+screen_shop --map 1000000 --screen shop --talk 10000
+screen_shopscroll --map 1000000 --screen shopscroll --talk 10000
+screen_shopnotice --map 1000000 --screen shopnotice --talk 10000
+screen_job_210 --screen job --job 210
+screen_job2_210 --screen job2 --job 210
+screen_setup_210 --screen setup --job 210
+screen_stat_210 --screen stat --job 210
+screen_stat2_210 --screen stat2 --job 210
+screen_stat200_210 --screen stat200 --job 210
+screen_skill_tab0 --screen skill --skilltab 0 --job 210
+screen_skill_tab1 --screen skill --skilltab 1 --job 210
+screen_skill_tab4 --screen skill --skilltab 4 --job 210
+screen_skillscroll_tab3 --screen skillscroll --skilltab 3 --job 210
+screen_skill_buff --screen skill --job 210 --skill 2111011
+screen_stat200_buff --screen stat200 --job 210 --skill 2111011
+screen_keyskills_210 --screen keyskills --job 210
+screen_hover_buff --map 450001010 --job 210 --skill 2111011 --screen skill --hover 1300,40
+screen_worldmap_travel --screen worldmap --travel 1010000
+screen_minimap_travel --screen minimap --travel 1010000
+screen_inv_wear --screen inv --wear
+screen_equipui_wearonly --screen equipui --wear --wear-only hat,overall,weapon
+screen_hud_timers --screen hud --job 210 --timers 30
+screen_hud_aim --screen hud --job 210 --aim 3
+screen_hud_drain --screen hud --job 210 --drain 3
+screen_stat200_drain --screen stat200 --job 210 --drain 3
+# game poses without a skill
+game_plain --map 10000
+game_skin3_walk --map 10000 --skin 3 --action walk1 --frame 1 --facing right
+game_facing_left --map 10000 --facing left --action stand1
+game_travel --map 10000 --travel 1010000
+game_hover --map 10000 --hover 600,400
+game_wear --map 10000 --wear
+game_wearonly --map 10000 --wear --wear-only hat,weapon
+game_aiticks --map 20000 --hit --aiticks 5
+hit --map 450001010 --job 210 --hit
+hit_crit --map 450001010 --hit --crit
+hit_dmgskin --map 450001010 --hit --dmgskin 1354
+drop --map 1010200 --drop
+dmg_123456 --map 450001010 --dmg 123456
+dmg_crit --map 450001010 --dmg 9876543210 --crit
+dmg_skin1354 --map 450001010 --dmg 123456 --dmgskin 1354
+hurt --map 450001010 --hurt
+hurt_blink --map 450001010 --hurt --hurtblink
+hurt_pre --map 450001010 --hurtpre
+hurt_miss --map 450001010 --hurt --hurtmiss
+mark_1 --map 450001010 --job 210 --mark 1
+mark_2 --map 450001010 --job 210 --mark 2
+mark_3 --map 450001010 --job 210 --mark 3
+drain_3 --map 450001010 --job 210 --drain 3
+aim_3 --map 450001010 --job 210 --aim 3
+timers_0 --map 450001010 --job 210 --timers 0
+timers_30 --map 450001010 --job 210 --timers 30
+timers_200 --map 450001010 --job 210 --timers 200
+# plain casts, balls and hit sparks
+energybolt_700 --map 450001010 --job 210 --skill 2001008 --flyms 700
+explosion_700 --map 450001010 --job 210 --skill 2101004 --flyms 700
+breath_700 --map 450001010 --job 210 --skill 2101005 --flyms 700
+sweep_700 --map 450001010 --job 210 --skill 2121006 --flyms 700
+sweep_facingleft_700 --map 450001010 --job 210 --skill 2121006 --facing left --flyms 700
+sweep_weak_700 --map 450001010 --job 210 --skill 2121006 --weak --flyms 700
+sweep_crit_700 --map 450001010 --job 210 --skill 2121006 --crit --flyms 700
+sweep_mp_0 --map 450001010 --job 210 --skill 2121006 --mp 5
+sweep_aiticks_700 --map 450001010 --job 210 --skill 2121006 --aiticks 5 --flyms 700
+sweep_job_0 --map 450001010 --job 210 --skill 2121006
+adapt_700 --map 450001010 --job 210 --skill 2111011 --flyms 700
+blocks_3 --map 450001010 --job 210 --skill 2111011 --blocks 3 --flyms 700
+ignite_700 --map 450001010 --job 210 --skill 2111002 --ignite --flyms 700
+ignite_2500 --map 450001010 --job 210 --skill 2111002 --ignite --flyms 2500
+mist_700 --map 450001010 --job 210 --skill 2111003 --flyms 700
+mist_2000 --map 450001010 --job 210 --skill 2111003 --flyms 2000
+mist_gone --map 450001010 --job 210 --skill 2111003 --flyms 16000
+mist_recast_1500 --map 450001010 --job 210 --skill 2111003 --flyms 1000 --recast 1500
+# Ifrit: summon, recast, hop, end; sweep with --ifrit
+ifrit_0 --map 450001010 --job 210 --skill 2121005
+ifrit_2600 --map 450001010 --job 210 --skill 2121005 --flyms 2600
+ifrit_4000 --map 450001010 --job 210 --skill 2121005 --flyms 4000
+ifrit_recast --map 450001010 --job 210 --skill 2121005 --flyms 2000 --recast 400
+ifrit_hop --map 450001010 --job 210 --skill 2121005 --flyms 2000 --hop 450001000 --recast 800
+ifrit_hop_norecast --map 450001010 --job 210 --skill 2121005 --flyms 2000 --hop 450001000
+ifrit_end --map 450001010 --job 210 --skill 2121005 --flyms 30000
+sweep_ifrit_500 --map 450001010 --job 210 --skill 2121006 --ifrit --flyms 500
+sweep_ifrit_1500 --map 450001010 --job 210 --skill 2121006 --ifrit --flyms 1500
+sweep_ifrit_3000 --map 450001010 --job 210 --skill 2121006 --ifrit --flyms 3000
+sweep_ifrit_weak --map 450001010 --job 210 --skill 2121006 --ifrit --weak --flyms 1500
+explosion_ifrit_1500 --map 450001010 --job 210 --skill 2101004 --ifrit --flyms 1500
+# Creeping Toxin
+toxin_1500 --map 450001010 --job 210 --skill 2111013 --flyms 1500
+toxin_2200 --map 450001010 --job 210 --skill 2111013 --flyms 2200
+toxin_5500 --map 450001010 --job 210 --skill 2111013 --flyms 5500
+toxin_blast_700 --map 450001010 --job 210 --skill 2111013 --flyms 6500 --recast 700
+toxin_blast_1900 --map 450001010 --job 210 --skill 2111013 --flyms 6500 --recast 1900
+toxin_gone --map 450001010 --job 210 --skill 2111013 --flyms 61000
+# Mist Eruption
+eruption_100 --map 450001010 --job 210 --skill 2121003 --flyms 100
+eruption_700 --map 450001010 --job 210 --skill 2121003 --flyms 700
+eruption_1200 --map 450001010 --job 210 --skill 2121003 --flyms 1200
+eruption_recast --map 450001010 --job 210 --skill 2121003 --flyms 1500 --recast 600
+# Flame Haze: the stable times, and two with a random effect (seeded in --shot after R10)
+haze_1200 --map 450001010 --job 210 --skill 2121011 --flyms 1200
+haze_1700 --map 450001010 --job 210 --skill 2121011 --flyms 1700
+haze_1800 --map 450001010 --job 210 --skill 2121011 --flyms 1800
+haze_ignite --map 450001010 --job 210 --skill 2121011 --ignite --flyms 1700
+haze_2600 --map 450001010 --job 210 --skill 2121011 --flyms 2600
+haze_4500 --map 450001010 --job 210 --skill 2121011 --flyms 4500
+# Meteor Shower
+meteor_1000 --map 450001010 --job 210 --skill 2121007 --flyms 1000
+meteor_300 --map 450001010 --job 210 --skill 2121007 --standoff 300 --flyms 1000
+meteor_2500 --map 450001010 --job 210 --skill 2121007 --flyms 2500
+meteor_far --map 450001010 --job 210 --skill 2121007 --standoff 500 --flyms 1000
+meteor_standoff900 --map 450001010 --job 210 --skill 2121007 --standoff 900 --flyms 1000
+# the passive meteor
+passive_sweep_600 --map 450001010 --job 210 --skill 2121006 --meteor --flyms 600
+passive_sweep_1100 --map 450001010 --job 210 --skill 2121006 --meteor --flyms 1100
+passive_mist_1800 --map 450001010 --job 210 --skill 2111003 --meteor --flyms 1800
+passive_eruption_1500 --map 450001010 --job 210 --skill 2121003 --meteor --flyms 1500
+passive_haze_1700 --map 450001010 --job 210 --skill 2121011 --meteor --flyms 1700
+# Teleport Mastery / Teleport
+mastery_0 --map 450001010 --job 210 --teleport right --at -200
+mastery_500 --map 450001010 --job 210 --teleport right --at -200 --flyms 500
+mastery_4500 --map 450001010 --job 210 --teleport right --at -200 --flyms 4500
+mastery_at200_500 --map 450001010 --job 210 --teleport right --at 200 --flyms 500
+teleport_up --map 450001010 --job 210 --teleport up --at -200,100
+teleport_pre --map 450001010 --job 210 --teleport right --at -200 --teleportpre
+teleport_pre_hold --map 450001010 --job 210 --teleport left --at 200 --teleportpre --hold 300
+teleport_hold --map 450001010 --job 210 --teleport right --at -200 --hold 300 --flyms 500
+teleport_rope --map 450001010 --job 210 --teleport right --at -200 --teleportfrom rope
+teleport_swing --map 450001010 --job 210 --teleport right --at -200 --teleportfrom swing
+# Mana Wave
+manawave_boost --map 1010000 --job 210 --manawave boost --at 100,155
+manawave_air --map 1010000 --job 210 --manawave air --at 100,155
+manawave_float --map 1010000 --job 210 --manawave float --at 100,155 --hold 800
+manawave_release --map 1010000 --job 210 --manawave release --at 100,155 --hold 300
+manawave_timeout --map 1010000 --job 210 --manawave timeout --at 100,155
+# bad arguments: usage and exit code 1, no png
+bad_noscreen --screen nosuchscreen
+bad_hurtblink --hurtblink
+bad_ifrit_noskill --ifrit
+bad_hop_plain --map 450001010 --job 210 --skill 2121006 --flyms 500 --hop 450001000
+bad_recast_noflyms --map 450001010 --job 210 --skill 2121006 --recast 500
+bad_two_poses --map 450001010 --job 210 --hit --drop
+bad_blocks_other --map 450001010 --job 210 --skill 2121006 --blocks 3
+# the same effects as the old --ifrit, --hop and --recast shots above, written with --step (R10)
+steps_sweep_ifrit_500 --map 450001010 --job 210 --skill 2121006 --step cast:2121005 --step fly:2000 --step cast:2121006 --flyms 500
+steps_sweep_ifrit_1500 --map 450001010 --job 210 --skill 2121006 --step cast:2121005 --step fly:2000 --step cast:2121006 --flyms 1500
+steps_sweep_ifrit_3000 --map 450001010 --job 210 --skill 2121006 --step cast:2121005 --step fly:2000 --step cast:2121006 --flyms 3000
+steps_sweep_ifrit_weak --map 450001010 --job 210 --skill 2121006 --weak --step cast:2121005 --step fly:2000 --step cast:2121006 --flyms 1500
+steps_explosion_ifrit_1500 --map 450001010 --job 210 --skill 2101004 --step cast:2121005 --step fly:2000 --step cast:2101004 --flyms 1500
+steps_ifrit_recast --map 450001010 --job 210 --skill 2121005 --flyms 2000 --step recast:400
+steps_ifrit_hop --map 450001010 --job 210 --skill 2121005 --flyms 2000 --step hop:450001000 --step fly:800
+steps_ifrit_hop_norecast --map 450001010 --job 210 --skill 2121005 --flyms 2000 --step hop:450001000 --step fly:100
+steps_toxin_blast_700 --map 450001010 --job 210 --skill 2111013 --flyms 6500 --step recast:700
+steps_toxin_blast_1900 --map 450001010 --job 210 --skill 2111013 --flyms 6500 --step recast:1900
+steps_eruption_recast --map 450001010 --job 210 --skill 2121003 --flyms 1500 --step recast:600
+steps_mist_recast_1500 --map 450001010 --job 210 --skill 2111003 --flyms 1000 --step recast:1500
+steps_main_first_1500 --map 450001010 --job 210 --skill 2121006 --flyms 1500 --step cast:2121005 --step fly:2000
+bad_steps_noskill --map 450001010 --job 210 --step fly:100
+bad_steps_mixed --map 450001010 --job 210 --skill 2121005 --flyms 500 --recast 300 --step recast:300
+bad_steps_kind --map 450001010 --job 210 --skill 2121005 --flyms 500 --step jump:300
+bad_steps_recast_noflyms --map 450001010 --job 210 --skill 2121006 --step recast:300

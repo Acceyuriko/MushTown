@@ -39,7 +39,7 @@ public partial class MushTownGame : Game
     private readonly Dictionary<(string img, string action), CharaData> _faces = new();
     private readonly Dictionary<(int skin, string action), List<int>> _delays = new();
     private List<int> _layers = null!;
-    private readonly Dictionary<string, Texture2D> _textures = new();
+    private readonly TextureCache _textures; // a game loads them up front; a --shot loads each one when it is first read (ShotOptions.Path != null)
     private readonly CameraComp _camera = new();
     private double _timeMs; // shared clock for scrolling backs and idle animations (0 in shot mode: still image)
     internal float TimeMs => (float)_timeMs;
@@ -124,6 +124,7 @@ public partial class MushTownGame : Game
     public MushTownGame(ShotOptions shot, bool host, string? joinHost)
     {
         _shot = shot;
+        _textures = new TextureCache(shot.Path != null ? LoadTextureFile : null);
         _rng = shot.Path != null ? new Random(1) : Random.Shared;
         _swing = new SwingActions(shot.Path != null ? new Random(1) : new Random());
         _host = host;

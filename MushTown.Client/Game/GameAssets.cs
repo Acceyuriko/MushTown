@@ -191,7 +191,7 @@ public partial class MushTownGame
         _ui = new UiText(GraphicsDevice, Path.Combine(_assetsDir, "fonts"));
         _pixel = new Texture2D(GraphicsDevice, 1, 1);
         _pixel.SetData(new[] { Color.White });
-        foreach (string f in UiFiles) LoadTexture("ui/" + f); // missing file fails loud here
+        foreach (string f in UiFiles) LoadTexture("ui/" + f); // a missing file fails loud here at a normal start; a --shot loads nothing here (LoadTexture returns at once), so it fails at the first read of that texture
         string selectDir = Path.Combine(Path.GetDirectoryName(_assetsDir)!, "art", "back");
         string selectBg = Path.Combine(selectDir, "charselect.png");
         if (!File.Exists(selectBg)) // select backdrop: the user's fig2 crop, tracked in art/ (not exporter output)
