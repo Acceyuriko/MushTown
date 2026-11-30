@@ -22,4 +22,10 @@ public sealed class SkillAttribute : Attribute
 public abstract class SkillDef
 {
     public SkillAttribute Info { get; internal set; } = null!;
+
+    // What the export keeps of this skill's WZ node (see ExportSpec). The default is a plain damage skill; a skill that differs overrides it. The exporter and SkillValidator read it.
+    public virtual ExportSpec Export => ExportSpec.Default;
+
+    // The checks of this skill's exported json that the spec cannot say (SkillValidator.Check runs it after the checks of the spec). Throws InvalidDataException.
+    public virtual void Validate(WzSkillData wz) { }
 }

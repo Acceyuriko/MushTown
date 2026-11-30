@@ -18,4 +18,14 @@ namespace MushTown.Skills;
 //   (the poison icon over the head, then one tick a second); a mob that walks in later is poisoned and takes no direct hit.
 //   --recast <ms> with it steps the hero 400 px forward and casts a second zone there (two clouds apart).
 [Skill(WzSkillData.PoisonMist, StatTables.FirePoisonMage, Page = 2, Slot = 6)]
-public sealed class PoisonMist : SkillDef { }
+public sealed class PoisonMist : SkillDef
+{
+    public override ExportSpec Export { get; } = Build();
+
+    private static ExportSpec Build()
+    {
+        var spec = new ExportSpec().Layer("effect1", "effect1");
+        for (int i = 0; i < WzSkillData.ZoneTiles; i++) spec.Layer($"tile/{i}", $"tile{i}");
+        return spec.Require("mob");
+    }
+}

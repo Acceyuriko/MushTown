@@ -66,7 +66,7 @@ public static partial class Export
         return true;
     }
 
-    private static string Text(Wz_Node? node) => Convert.ToString(node?.Value, CultureInfo.InvariantCulture) ?? "";
+    internal static string Text(Wz_Node? node) => Convert.ToString(node?.Value, CultureInfo.InvariantCulture) ?? "";
 
     // The icon node is a 1x1 stub with an _outlink to the real canvas in the Skill category.
     private static bool SavePassiveIcon(WzRoot baseRoot, WzRoot skill, int id, string path, string node = "icon")

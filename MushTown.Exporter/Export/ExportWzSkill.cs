@@ -1,5 +1,4 @@
 using System.Globalization;
-using System.Text.RegularExpressions;
 using MushTown.Shared;
 using WzComparerR2.WzLib;
 
@@ -8,41 +7,39 @@ namespace MushTown.Exporter;
 // The Fire/Poison skills, read straight from the WZ skill nodes (Shared WzSkillData): every common
 // formula worked out for every level (SkillFormula), the lt/rb rectangles, info and action, and the
 // tooltip text of String.wz with the max-level numbers filled in. Writes assets/skill/wz/<id>.json
-// plus the icon and the disabled icon. The ids come from the job pages (JobSkills, which reads the skill registry: one file per skill in MushTown.Shared/Skills/FirePoison/);
-// the formula reader is general.
-// A skill with a damage line also gets its cast effect (effect/) and hit spark (hit/) frames, and CastFrames and
-// HitFrames in the json; the effect, hit, ball and special art also keep their WZ origin and delay in Art. A skill
-// with a ball node (Energy Bolt) also gets the flying bolt (ball/) and BallFrames, and one with a special node the art
-// for every mob it hits (special/) and SpecialFrames. A skill with an action also gets AttackDelayMs: the body
-// action's attack frame from Character.wz/00002000.img/<action> (the Journey rule, see WzSkillData.AttackDelayFrom).
-// What each skill's export keeps (its cast, hit, ball, special, mob, tile and summon art, its scripts and children) is written in that skill's file header,
+// plus the icon and the disabled icon. The ids come from the job pages (JobSkills, which reads the skill registry: one file per skill in MushTown.Shared/Skills/FirePoison/)
+// and the hidden skills of the registry; the formula reader is general.
+// What a skill's export keeps is declared once, in its main file (SkillDef.Export, an ExportSpec): SkillValidator checks the json against the same declaration. A skill with a damage line gets
+// its cast effect (effect/) and hit spark (hit/) frames, and CastFrames and HitFrames in the json; the effect, hit, ball and special art also keep their WZ origin and delay in Art. A skill
+// with a ball node (Energy Bolt) also gets the flying bolt (ball/) and BallFrames, and one with a special node the art for every mob it hits (special/) and SpecialFrames. A skill with an action also
+// gets AttackDelayMs: the body action's attack frame from Character.wz/00002000.img/<action> (the Journey rule, see WzSkillData.AttackDelayFrom). The rest (the layers, lists, children) is what the
+// spec names; a skill with a text of its own or art outside its node has an exporter class, MushTown.Exporter/Skills/<Skill>.cs ([ExportSkill]).
+// What each skill's export keeps (its cast, hit, ball, special, mob, tile and summon art, its scripts and children) is also written in that skill's file header,
 // MushTown.Shared/Skills/FirePoison/<Skill>.cs.
 // A skill with a dot and a flat mob node (a loop of pictures with origins; Poison Mist has one, Poison Breath none) also keeps it as Art["mob"] (png under <id>/mob/): the icon that
-// shows over a mob that has the skill's DoT. (Empirical Knowledge's mob node is three loops and goes through SaveMarkArt; Elemental Weakness and Paralyze have mob
+// shows over a mob that has the skill's DoT. (Empirical Knowledge's mob node is three loops, named in its spec; Elemental Weakness and Paralyze have mob
 // nodes too but are not DoTs; Flame Haze's mob icon is not drawn this ticket, see FlameHaze.cs.) The node also has pos = 2 and repeat = 1: neither is used (pos 未核实).
-// Re-run `export` after pulling this: an old export has none of them and the client refuses to start (Menu.cs).
 // After pulling a change to this export run `export` again (dotnet run --project MushTown.Exporter -- export): an old
 // json with no frames makes the client fail at start (Menu.cs), and a missing png makes it fail too.
 public static partial class Export
 {
-    // The passive line of Meteor Shower's String h (212.img 2121007), with the names of this node's numbers: what the passive's own entry says.
-    private const string MeteorPassiveText = "#c[Final Attack Skill]# Your attack skills have a #prop% chance to drop a meteorite, dealing #damage% damage.";
-
-    // The skill ids to export: the ones on the job pages, plus the skills the window does not list
-    // (Elemental Weakness is invisible in WZ).
-    private static readonly int[] WzSkillIds = JobSkills.Pages(StatTables.FirePoisonMage).SelectMany(p => p)
-        .Append(WzSkillData.ElementalWeakness).Append(WzSkillData.EmpiricalKnowledge).ToArray();
-
-    // A skill node that another skill owns (WZ has no link between them): parent -> child.
-    private static readonly Dictionary<int, int> WzSkillChildren = new() { [WzSkillData.ManaWave] = 2001012, [WzSkillData.CreepingToxin] = WzSkillData.CreepingToxinBlast }; // Mana Wave -> its held fall; Creeping Toxin -> its blast
+    // The skills to export: the ones on the job pages in page order, then the hidden ones (Elemental Weakness is invisible in WZ) by id. Meteor Shower's passive needs the active's pngs: it comes after it.
+    private static IEnumerable<SkillDef> WzSkillDefs()
+    {
+        var registry = SkillRegistry.Default;
+        return JobSkills.Pages(StatTables.FirePoisonMage).SelectMany(p => p).Select(id => registry.Find(id)!)
+            .Concat(registry.All.Where(d => d.Info.Hidden).OrderBy(d => d.Info.Id));
+    }
 
     // baseRoot must carry the Packs (the skill nodes live there), chara is the Character category (the action
     // frames), skill is the Skill category (the icon pngs), str the String category.
     public static bool ExportWzSkills(WzRoot baseRoot, WzRoot chara, WzRoot skill, WzRoot str, string outDir)
     {
-        var saved = new HashSet<string>();
-        foreach (int id in WzSkillIds)
+        var ctx = new ExportContext(baseRoot, skill, outDir, new HashSet<string>());
+        foreach (var def in WzSkillDefs())
         {
+            int id = def.Info.Id;
+            var exporter = SkillExporters.Find(id);
             var data = ReadWzSkill(baseRoot, chara, id);
             var strNode = str.Find($"Skill.img/{id:D7}");
             if (strNode == null)
@@ -53,29 +50,20 @@ public static partial class Export
             data.Name = Text(strNode.Nodes["name"]);
             var values = WzSkillValues(baseRoot, id);
             data.Desc = Lines(Fill(Text(strNode.Nodes["desc"]), values, data.MaxLevel));
-            data.Effect = Lines(Fill(id == WzSkillData.MeteorPassive ? MeteorPassiveText : Text(strNode.Nodes["h"]), values, data.MaxLevel)); // the passive's own h is a copy of an active's: it has the active's line instead
-            if (id is WzSkillData.Ignite or WzSkillData.TeleportMastery) data.Desc = data.Desc.Where(l => !l.StartsWith("Can be toggled")).ToList(); // always on: no switch
-            if (id == WzSkillData.Meditation) // our own lines, not the WZ text (which has the MP cost, the party and the duration: none of them is true for a passive)
-            {
-                data.Effect = new() { $"Magic ATT: +{(int)data.Value("indieMad", data.MaxLevel)}" };
-                data.Desc = new() { "Permanently enhances your Magic ATT." };
-            }
+            data.Effect = Lines(Fill(exporter?.EffectText ?? Text(strNode.Nodes["h"]), values, data.MaxLevel));
+            if (data.Kind == WzSkillData.KindPassive) data.Desc = data.Desc.Where(l => !l.StartsWith("Can be toggled")).ToList(); // a passive is always on here (the user's rule for always-on skills): no switch line (WZ has it for Ignite and Teleport Mastery)
+            exporter?.AdjustText(data);
             data.Icon = $"skill/wz/{id}/icon.png";
             data.Disabled = $"skill/wz/{id}/dis.png";
             if (!SavePassiveIcon(baseRoot, skill, id, Path.Combine(outDir, data.Icon))
                 || !SavePassiveIcon(baseRoot, skill, id, Path.Combine(outDir, data.Disabled), "iconDisabled"))
                 return false;
-            if (id == WzSkillData.Ignite ? !SaveWallArt(baseRoot, skill, data, outDir, saved)
-                : (data.Common.ContainsKey("damage") && id != WzSkillData.MeteorPassive || id is WzSkillData.Teleport or WzSkillData.ManaWave or WzSkillData.ElementalAdaptation) && !SaveWzSkillArt(baseRoot, skill, id, data, outDir, saved)) return false;
-            if (id == WzSkillData.MeteorPassive && !SaveMeteorDropArt(baseRoot, id, data, outDir)) return false;
-            if (id == WzSkillData.CreepingToxin && !SaveSummonArt(baseRoot, id, data, outDir, saved)) return false;
-            if (id == WzSkillData.Ifrit && !SaveIfritArt(baseRoot, id, data, outDir, saved)) return false;
-            if (id == WzSkillData.EmpiricalKnowledge && !SaveMarkArt(baseRoot, id, data, outDir, saved)) return false;
-            if (WzSkillChildren.TryGetValue(id, out int child))
+            if (!SaveSkillArt(ctx, def.Export, data) || exporter != null && !exporter.ExportExtra(ctx, data)) return false;
+            foreach (var (childId, childSpec) in def.Export.Children) // a skill node that another skill owns (WZ has no link between them)
             {
-                var childData = ReadWzSkill(baseRoot, chara, child);
-                if (child == WzSkillData.ManaWaveFloat && !SaveWzFloatArt(baseRoot, child, childData, outDir, saved)) return false;
-                data.Children.Add(childData);
+                var child = ReadWzSkill(baseRoot, chara, childId);
+                if (!SaveParts(ctx, childSpec, childSpec.Early.Concat(childSpec.Late), child)) return false;
+                data.Children.Add(child);
             }
             WriteJson(Path.Combine(outDir, "skill", "wz", $"{id}.json"), data);
             string kind = data.Kind == WzSkillData.KindPassive ? "passive" : data.Kind == WzSkillData.KindBuff ? "buff" : "active";
@@ -87,153 +75,130 @@ public static partial class Export
         return true;
     }
 
-    // A damage skill draws its cast effect (effect) and its hit spark (hit/0), and its ball (the flying bolt) and
-    // its special (the art on each mob hit) when it has them. The other nodes are not drawn yet.
-    // The effect, hit, ball and special also keep their WZ origins and delays (the node in Base has them; the png
-    // node of the canvas does not). The cast effect uses both its origin and its delay.
-    private static bool SaveWzSkillArt(WzRoot baseRoot, WzRoot skill, int id, WzSkillData data, string outDir, HashSet<string> saved)
+    // The art a spec names. A damage skill (or one whose spec says so) draws its cast effect (effect) and its hit spark (hit/0), and its ball (the flying bolt) and
+    // its special (the art on each mob hit) when it has them. The effect, hit, ball and special also keep their WZ origins and delays (the node in Base has them; the png
+    // node of the canvas does not). The cast effect uses both its origin and its delay. The order of the Art keys is the order of this method (the json is the same file after a rerun).
+    private static bool SaveSkillArt(ExportContext ctx, ExportSpec spec, WzSkillData data)
     {
-        var node = skill.Find($@"_Canvas\{id / 10000}.img\skill\{id}");
-        bool teleport = id == WzSkillData.Teleport; // effect/0: the blue one, see the header
-        bool noHit = id is WzSkillData.Teleport or WzSkillData.ManaWave or WzSkillData.ElementalAdaptation; // a cast effect only
-        bool flameHaze = id == WzSkillData.FlameHaze; // its ball and its four special groups are drawn; its mob icon is empty (1x1, origin 0,0) and skipped
-        var effect = teleport ? node?.Nodes["effect"]?.Nodes["0"] : node?.Nodes["effect"];
-        var hit = node?.Nodes["hit"]?.Nodes["0"];
-        if (effect == null || (hit == null && !noHit))
+        int id = data.SkillId;
+        bool cast = spec.Cast == CastArt.Always || spec.Cast == CastArt.Auto && data.Common.ContainsKey("damage");
+        var node = ctx.Skill.Find($@"_Canvas\{id / 10000}.img\skill\{id}");
+        var meta = WzSkillNode(ctx.BaseRoot, id);
+        if (cast)
         {
-            Console.WriteLine($"skill {id} has no effect or no hit 0");
-            return false;
-        }
-        var meta = WzSkillNode(baseRoot, id);
-        data.Art["effect"] = ReadWzArt(teleport ? meta.Nodes["effect"]!.Nodes["0"]! : meta.Nodes["effect"]!);
-        if (!SaveSkillFrames(effect, $"skill/wz/{id}/effect", data.CastFrames, outDir, saved, id)) return false;
-        if (id is WzSkillData.ElementalAdaptation or WzSkillData.TeleportMastery or WzSkillData.CreepingToxin or WzSkillData.MeteorShower or WzSkillData.Ifrit && !SaveLayer(node!, meta, id, data, outDir, saved, "effect0", "effect0")) return false; // the cast's back layer
-        if (id == WzSkillData.ElementalAdaptation && !SaveLayer(node!, meta, id, data, outDir, saved, "special", "block")) return false; // the block art (special): kept apart from the generic ball/special art
-        if (id == WzSkillData.PoisonMist) // the ground zone: effect1 (a second cast layer) and the 9 looping tile variants, each 8 frames, kept as Art["effect1"], Art["tile0".."tile8"]
-        {
-            if (!SaveLayer(node!, meta, id, data, outDir, saved, "effect1", "effect1")) return false;
-            for (int i = 0; i < WzSkillData.ZoneTiles; i++)
-                if (!SaveLayer(node!.Nodes["tile"]!, meta.Nodes["tile"]!, id, data, outDir, saved, i.ToString(), $"tile{i}")) return false;
-        }
-        if (id == WzSkillData.MeteorShower) // the nine meteors tile/0..8: each frame follows its _outlink (a later meteor reuses the first frames of an earlier one), kept as Art["tile0".."tile8"]
-            for (int i = 0; i < WzSkillData.MeteorTiles; i++)
-                if (meta.Nodes["tile"]?.Nodes[i.ToString(CultureInfo.InvariantCulture)] is not { } tile || !SaveLinkedList(baseRoot, tile, id, $"tile{i}", data, outDir, saved)) return false;
-        if (id == WzSkillData.MistEruption && !SaveLinkedList(baseRoot, meta.Nodes["effect2"]!, id, "blast", data, outDir, saved)) return false; // WZ effect2: the explosion, played at each mist it blows up: frame 0 is a 360 ms blank lead-in, kept as the wind-up (SaveLinkedList follows each frame's _outlink and keeps the blank stub)
-        if (!flameHaze && data.Common.ContainsKey("dot") && meta.Nodes["mob"] is { } mobIcon && mobIcon.Nodes["0"]?.Nodes["origin"] != null // a flat mob node: the head icon of the DoT
-            && !SaveLayer(node!, meta, id, data, outDir, saved, "mob", "mob")) return false;
-        if (hit != null)
-        {
-            data.Art["hit"] = ReadWzArt(meta.Nodes["hit"]!.Nodes["0"]!, id == WzSkillData.Ifrit ? 100 : null); // Ifrit's hit frames have no delay in WZ: 100 ms
-            if (!SaveSkillFrames(hit, $"skill/wz/{id}/hit", data.HitFrames, outDir, saved, id)) return false;
-        }
-        if (flameHaze) // the flying fireball (ball) and the four fire-burst groups (special/0..3, each 16 frames of 90 ms) the client plays on the mob it hit
-        {
-            if (node!.Nodes["ball"] is not { } ballCanvas || !SaveSkillFrames(ballCanvas, $"skill/wz/{id}/ball", data.BallFrames, outDir, saved, id))
+            var effect = Walk(node, spec.EffectPath);
+            if (effect == null || node?.Nodes["hit"]?.Nodes["0"] == null && !spec.HitOptional)
             {
-                Console.WriteLine($"skill {id} has no ball art");
+                Console.WriteLine($"skill {id} has no effect or no hit 0");
                 return false;
             }
-            data.Art["ball"] = ReadWzArt(meta.Nodes["ball"]!);
-            for (int g = 0; g < WzSkillData.FlameHazeGroups; g++)
-            {
-                if (meta.Nodes["special"]?.Nodes[g.ToString(CultureInfo.InvariantCulture)] is not { } groupMeta)
-                {
-                    Console.WriteLine($"skill {id} has no special group {g}");
-                    return false;
-                }
-                // Each of the 16 frames may reuse an earlier picture (an _outlink to special/<g>/<n>): SaveLinkedList follows every link, so the 16 frames
-                // keep their own origins/delays and pngs even when two share a picture.
-                if (!SaveLinkedList(baseRoot, groupMeta, id, $"special{g}", data, outDir, saved)) return false;
-            }
+            data.Art["effect"] = ReadWzArt(Walk(meta, spec.EffectPath)!);
+            if (!SaveSkillFrames(ctx, effect, $"skill/wz/{id}/effect", data.CastFrames, id)) return false;
         }
-        else
+        if (!SaveParts(ctx, spec, spec.Early, data)) return false;
+        if (cast)
+        {
+            if (!spec.NoMobIcon && data.Common.ContainsKey("dot") && meta.Nodes["mob"]?.Nodes["0"]?.Nodes["origin"] != null && !SaveLayer(ctx, node, meta, data, "mob", "mob")) return false; // a flat mob node: the head icon of the DoT
+            if (node!.Nodes["hit"]?.Nodes["0"] is { } hit)
+            {
+                data.Art["hit"] = ReadWzArt(meta.Nodes["hit"]!.Nodes["0"]!, spec.FrameDelayMs);
+                if (!SaveSkillFrames(ctx, hit, $"skill/wz/{id}/hit", data.HitFrames, id)) return false;
+            }
             foreach ((string name, List<string> into) in new[] { ("ball", data.BallFrames), ("special", data.SpecialFrames) })
             {
-                if ((id == WzSkillData.ElementalAdaptation && name == "special") || node!.Nodes[name] is not { } frames) continue; // its special is the block art, saved above as block
-                if (!SaveSkillFrames(frames, $"skill/wz/{id}/{name}", into, outDir, saved, id)) return false;
+                if (name == "special" && (spec.NoSpecial || spec.SpecialGroups > 0)) continue; // the special is the block art, or groups of lists the spec names
+                if (node.Nodes[name] is not { } frames)
+                {
+                    if (name == "ball" && spec.SpecialGroups > 0)
+                    {
+                        Console.WriteLine($"skill {id} has no ball art");
+                        return false;
+                    }
+                    continue;
+                }
+                if (!SaveSkillFrames(ctx, frames, $"skill/wz/{id}/{name}", into, id)) return false;
                 data.Art[name] = ReadWzArt(meta.Nodes[name]!);
             }
+        }
+        return SaveParts(ctx, spec, spec.Late, data);
+    }
+
+    // The parts of a spec, in order. A node a part names must be in WZ.
+    private static bool SaveParts(ExportContext ctx, ExportSpec spec, IEnumerable<ExportPart> parts, WzSkillData data)
+    {
+        int id = data.SkillId;
+        var node = ctx.Skill.Find($@"_Canvas\{id / 10000}.img\skill\{id}");
+        var meta = WzSkillNode(ctx.BaseRoot, id);
+        foreach (var part in parts)
+        {
+            bool ok = part switch
+            {
+                LayerPart p => SaveLayer(ctx, node, meta, data, p.Path, p.Key),
+                ListPart p => Walk(WzSkillNode(ctx.BaseRoot, p.SkillId ?? id), p.Path) is { } list && SaveLinkedList(ctx, list, id, p.Key, data, spec.FrameDelayMs),
+                ListGroupPart p => Enumerable.Range(0, p.Count).All(i => Walk(meta, $"{p.Name}/{i}") is { } list && SaveLinkedList(ctx, list, id, p.Name + i, data, spec.FrameDelayMs)),
+                VectorPart p => Walk(meta, p.Path)?.Value is Wz_Vector v && SetVector(data, p.Key, v),
+                InfoPart p => Walk(meta, p.Path) is { } info && SetInfo(data, p.Key, info),
+                _ => throw new InvalidDataException($"unknown export part {part}"),
+            };
+            if (!ok)
+            {
+                Console.WriteLine($"skill {id} export part {part} failed");
+                return false;
+            }
+        }
         return true;
     }
 
-    // Ignite's art, read from its wall node 2100010: the three flame loops tile/0..2 (Art["tile0"]..Art["tile2"]) and the spark on each mob hit (hit/0: HitFrames, Art["hit"]).
-    // The pngs go under the skill's own folder (skill/wz/2101010/), so the client finds all of Ignite's art in one skill.
-    private static bool SaveWallArt(WzRoot baseRoot, WzRoot skill, WzSkillData data, string outDir, HashSet<string> saved)
+    private static bool SetVector(WzSkillData data, string key, Wz_Vector v)
     {
-        int id = data.SkillId, wall = WzSkillData.IgniteWall;
-        var canvas = skill.Find($@"_Canvas\{wall / 10000}.img\skill\{wall}");
-        var meta = WzSkillNode(baseRoot, wall);
-        if (canvas?.Nodes["tile"] == null || canvas.Nodes["hit"]?.Nodes["0"] == null)
-        {
-            Console.WriteLine($"skill {wall} has no tile or hit 0");
-            return false;
-        }
-        for (int i = 0; i < WzSkillData.WallTiles; i++)
-            if (!SaveLayer(canvas.Nodes["tile"]!, meta.Nodes["tile"]!, id, data, outDir, saved, i.ToString(), $"tile{i}")) return false;
-        data.Art["hit"] = ReadWzArt(meta.Nodes["hit"]!.Nodes["0"]!);
-        return SaveSkillFrames(canvas.Nodes["hit"]!.Nodes["0"]!, $"skill/wz/{id}/hit", data.HitFrames, outDir, saved, id);
+        data.Vectors[key] = new[] { v.X, v.Y };
+        return true;
     }
 
-    // One more art layer of Elemental Adaptation, WZ node wzName kept in Art[key] with its png paths in Frames, so the three lists have the
-    // same count: effect0 (the cast's back layer, z -2 in WZ: it plays together with effect, behind the hero) and special
-    // (the block art, saved as block; special0, the faint back column with the floor ring, is not used: one layer is played per block).
-    private static bool SaveLayer(Wz_Node canvas, Wz_Node meta, int id, WzSkillData data, string outDir, HashSet<string> saved, string wzName, string key)
+    private static bool SetInfo(WzSkillData data, string key, Wz_Node info)
     {
-        var art = ReadWzArt(meta.Nodes[wzName]!);
-        if (!SaveSkillFrames(canvas.Nodes[wzName]!, $"skill/wz/{id}/{key}", art.Frames, outDir, saved, id)) return false;
+        data.Info[key] = Text(info);
+        return true;
+    }
+
+    private static Wz_Node? Walk(Wz_Node? node, string path)
+    {
+        foreach (string name in path.Split('/')) node = node?.Nodes[name];
+        return node;
+    }
+
+    // One more art layer: the canvas lists node at path (under the skill node) kept in Art[key] with its png paths in Frames, so the three lists have the
+    // same count: effect0 (the cast's back layer, z -2 in WZ: it plays together with effect, behind the hero), Elemental Adaptation's special (the block art, saved as block;
+    // special0, the faint back column with the floor ring, is not used: one layer is played per block), the tiles. The origins and delays come from the Base node of the same path.
+    internal static bool SaveLayer(ExportContext ctx, Wz_Node? canvas, Wz_Node meta, WzSkillData data, string path, string key)
+    {
+        if (Walk(canvas, path) is not { } canvasList || Walk(meta, path) is not { } metaList)
+        {
+            Console.WriteLine($"skill {data.SkillId} has no {path}");
+            return false;
+        }
+        var art = ReadWzArt(metaList);
+        if (!SaveSkillFrames(ctx, canvasList, $"skill/wz/{data.SkillId}/{key}", art.Frames, data.SkillId)) return false;
         art.Origins = art.Origins[..art.Frames.Count]; // special has a last frame in Base (frame 14) with no picture in the canvas: left out
         art.Delays = art.Delays[..art.Frames.Count];
         data.Art[key] = art;
         return true;
     }
 
-    // The slow fall's art (2001012): special (played once when the fall ends) and specialAffected (loops behind the hero
-    // while it lasts) each hold three lists of frames (0, 1, 2) that play together (the specialAffected lists have z -1:
-    // behind the hero). Each goes to Art["special0"], Art["specialAffected1"]... with its frames (png paths), origins and delays.
-    // A frame is an _outlink to a picture in _Canvas, and several lists share pictures, so each frame follows its link.
-    private static bool SaveWzFloatArt(WzRoot baseRoot, int id, WzSkillData data, string outDir, HashSet<string> saved)
-    {
-        var meta = WzSkillNode(baseRoot, id);
-        foreach (string name in new[] { "special", "specialAffected" })
-        {
-            if (meta.Nodes[name] is not { } lists)
-            {
-                Console.WriteLine($"skill {id} has no {name}");
-                return false;
-            }
-            foreach (Wz_Node list in lists.Nodes.Where(l => int.TryParse(l.Text, out _)))
-            {
-                var art = ReadWzArt(list);
-                foreach (Wz_Node f in list.Nodes.Where(f => int.TryParse(f.Text, out _)).OrderBy(f => int.Parse(f.Text, CultureInfo.InvariantCulture)))
-                {
-                    if (WzNodeUtil.ReadCanvas(baseRoot, f).png is not { } png)
-                    {
-                        Console.WriteLine($"skill {id} {name}{list.Text} frame {f.Text}: no picture");
-                        return false;
-                    }
-                    string path = $"skill/wz/{id}/{name}{list.Text}/{art.Frames.Count}.png";
-                    SaveOnce(png, Path.Combine(outDir, path), saved);
-                    art.Frames.Add(path);
-                }
-                data.Art[name + list.Text] = art;
-            }
-        }
-        return true;
-    }
-
     // One list of frames (WZ nodes 0, 1, 2...) kept as Art[key]: the frames that have an origin, each followed through its _outlink to its picture (png under <id>/<key>/).
-    private static bool SaveLinkedList(WzRoot baseRoot, Wz_Node list, int id, string key, WzSkillData data, string outDir, HashSet<string> saved, int? defaultDelay = null)
+    // A frame is an _outlink to a picture in _Canvas, and several lists share pictures, so each frame follows its link.
+    private static bool SaveLinkedList(ExportContext ctx, Wz_Node list, int id, string key, WzSkillData data, int? defaultDelay = null)
     {
         var art = ReadWzArt(list, defaultDelay);
         foreach (Wz_Node f in list.Nodes.Where(f => int.TryParse(f.Text, out _) && f.Nodes["origin"] != null).OrderBy(f => int.Parse(f.Text, CultureInfo.InvariantCulture)))
         {
-            if (WzNodeUtil.ReadCanvas(baseRoot, f).png is not { } png)
+            if (WzNodeUtil.ReadCanvas(ctx.BaseRoot, f).png is not { } png)
             {
                 Console.WriteLine($"skill {id} {key} frame {f.Text}: no picture");
                 return false;
             }
             string path = $"skill/wz/{id}/{key}/{art.Frames.Count}.png";
-            SaveOnce(png, Path.Combine(outDir, path), saved);
+            SaveOnce(png, Path.Combine(ctx.OutDir, path), ctx.Saved);
             art.Frames.Add(path);
         }
         if (art.Frames.Count == 0)
@@ -245,121 +210,8 @@ public static partial class Export
         return true;
     }
 
-    // Meteor Shower's passive: the six falls hit/0..5 as Art["drop<i>"]. Every frame follows its _outlink into the active's tile pictures (2121007/tile<a>/<b>.png, saved before: the active is exported
-    // first), so no png is written here; the delay from the start of a fall to its damage (WZ delayShowDamage) goes to Info["delayShowDamage<i>"].
-    private static bool SaveMeteorDropArt(WzRoot baseRoot, int id, WzSkillData data, string outDir)
-    {
-        var hit = WzSkillNode(baseRoot, id).Nodes["hit"];
-        for (int i = 0; i < WzSkillData.MeteorDrops; i++)
-        {
-            if (hit?.Nodes[i.ToString(CultureInfo.InvariantCulture)] is not { } list || list.Nodes["delayShowDamage"] == null)
-            {
-                Console.WriteLine($"skill {id} has no hit/{i} or its delayShowDamage");
-                return false;
-            }
-            var art = ReadWzArt(list);
-            foreach (Wz_Node f in list.Nodes.Where(f => int.TryParse(f.Text, out _) && f.Nodes["origin"] != null).OrderBy(f => int.Parse(f.Text, CultureInfo.InvariantCulture)))
-            {
-                var link = Regex.Match(Text(f.Nodes["_outlink"]), @"/skill/2121007/tile/(\d+)/(\d+)$");
-                string path = $"skill/wz/{WzSkillData.MeteorShower}/tile{link.Groups[1].Value}/{link.Groups[2].Value}.png";
-                if (!link.Success || !File.Exists(Path.Combine(outDir, path)))
-                {
-                    Console.WriteLine($"skill {id} hit/{i} frame {f.Text}: no active tile picture ({path})");
-                    return false;
-                }
-                art.Frames.Add(path);
-            }
-            data.Art[$"drop{i}"] = art;
-            data.Info[$"delayShowDamage{i}"] = Text(list.Nodes["delayShowDamage"]);
-        }
-        return true;
-    }
-
-    // Creeping Toxin's summon art: summon/summoned (the totem comes up), summon/stand (it waits, loops) and summon/die (it goes), and the pool tiles
-    // tile/<kind 0..3>/<phase start|loop|end|end2>/<layer 0|1> (Art["tile<kind>_<phase>_<layer>"], see WzSkillData.ToxinTile). The two layers of a phase play together.
-    private static bool SaveSummonArt(WzRoot baseRoot, int id, WzSkillData data, string outDir, HashSet<string> saved)
-    {
-        var meta = WzSkillNode(baseRoot, id);
-        var summon = meta.Nodes["summon"] ?? throw new InvalidDataException($"skill {id} has no summon node");
-        foreach (string name in new[] { "summoned", "stand", "die" })
-            if (summon.Nodes[name] is not { } list || !SaveLinkedList(baseRoot, list, id, name, data, outDir, saved))
-            {
-                Console.WriteLine($"skill {id} summon/{name} failed");
-                return false;
-            }
-        var tiles = meta.Nodes["tile"] ?? throw new InvalidDataException($"skill {id} has no tile node");
-        for (int k = 0; k < WzSkillData.ToxinTileKinds; k++)
-            foreach (string phase in WzSkillData.ToxinPhases)
-                for (int layer = 0; layer < WzSkillData.ToxinLayers; layer++)
-                    if (tiles.Nodes[k.ToString(CultureInfo.InvariantCulture)]?.Nodes[phase]?.Nodes[layer.ToString(CultureInfo.InvariantCulture)] is not { } list
-                        || !SaveLinkedList(baseRoot, list, id, WzSkillData.ToxinTile(k, phase, layer), data, outDir, saved))
-                    {
-                        Console.WriteLine($"skill {id} tile {k} {phase} {layer} failed");
-                        return false;
-                    }
-        if (WzSkillNode(baseRoot, WzSkillData.CreepingToxinBlast).Nodes["effect"] is not { } blast || !SaveLinkedList(baseRoot, blast, id, "blast", data, outDir, saved))
-        {
-            Console.WriteLine($"skill {id} blast effect failed");
-            return false;
-        }
-        return true;
-    }
-
-    // Ifrit's summon art: summon/summoned, stand, move, attack1 and die (Art[<name>]), the box of its attack (summon/attack1/info/range lt and rb, kept as Vectors), and the two WZ times
-    // attackAfter (summon/attack1/info) and createDelay (summon) as Info.
-    private static bool SaveIfritArt(WzRoot baseRoot, int id, WzSkillData data, string outDir, HashSet<string> saved)
-    {
-        var summon = WzSkillNode(baseRoot, id).Nodes["summon"] ?? throw new InvalidDataException($"skill {id} has no summon node");
-        foreach (string name in new[] { "summoned", "stand", "move", "attack1", "die" })
-            if (summon.Nodes[name] is not { } list || !SaveLinkedList(baseRoot, list, id, name, data, outDir, saved, defaultDelay: 100))
-            {
-                Console.WriteLine($"skill {id} summon/{name} failed");
-                return false;
-            }
-        var info = summon.Nodes["attack1"]!.Nodes["info"] ?? throw new InvalidDataException($"skill {id} has no summon/attack1/info");
-        foreach (string key in new[] { "lt", "rb" })
-            data.Vectors[key] = info.Nodes["range"]!.Nodes[key]!.Value is Wz_Vector v ? new[] { v.X, v.Y } : throw new InvalidDataException($"skill {id} range {key} is not a vector");
-        data.Info["attackAfter"] = Text(info.Nodes["attackAfter"]);
-        data.Info["createDelay"] = Text(summon.Nodes["createDelay"]);
-        return true;
-    }
-
-    // The Empirical Knowledge mark art: the mob/0, mob/1, mob/2 loops (1/2/3 stacks) that play over a marked mob's head. Each
-    // frame is an _outlink into _Canvas/000.img/skill/0000255/mob/<k>; the origin and delay live on the loose node.
-    private static bool SaveMarkArt(WzRoot baseRoot, int id, WzSkillData data, string outDir, HashSet<string> saved)
-    {
-        var mob = WzSkillNode(baseRoot, id).Nodes["mob"] ?? throw new InvalidDataException($"skill {id} has no mob node");
-        for (int k = 0; k < 3; k++)
-        {
-            if (mob.Nodes[k.ToString(CultureInfo.InvariantCulture)] is not { } list)
-            {
-                Console.WriteLine($"skill {id} mob/{k} not found");
-                return false;
-            }
-            var art = ReadWzArt(list);
-            foreach (Wz_Node f in list.Nodes.Where(f => int.TryParse(f.Text, out _) && f.Nodes["origin"] != null).OrderBy(f => int.Parse(f.Text, CultureInfo.InvariantCulture)))
-            {
-                if (WzNodeUtil.ReadCanvas(baseRoot, f).png is not { } png)
-                {
-                    Console.WriteLine($"skill {id} mob/{k} frame {f.Text}: no picture");
-                    return false;
-                }
-                string path = $"skill/wz/{id}/mob{k}/{art.Frames.Count}.png";
-                SaveOnce(png, Path.Combine(outDir, path), saved);
-                art.Frames.Add(path);
-            }
-            if (art.Frames.Count == 0)
-            {
-                Console.WriteLine($"skill {id} mob/{k}: no frames");
-                return false;
-            }
-            data.Art[$"mob{k}"] = art;
-        }
-        return true;
-    }
-
     // The origin and delay of each int-named frame, in frame order (the order SaveSkillFrames numbers the pngs).
-    private static WzArt ReadWzArt(Wz_Node list, int? defaultDelay = null)
+    internal static WzArt ReadWzArt(Wz_Node list, int? defaultDelay = null)
     {
         // A frame with no origin is the blank lead-in of Mana Wave's effect: not a picture, left out.
         var frames = list.Nodes.Where(f => int.TryParse(f.Text, out _) && f.Nodes["origin"] != null).OrderBy(f => int.Parse(f.Text, CultureInfo.InvariantCulture)).ToList();
@@ -370,7 +222,7 @@ public static partial class Export
         };
     }
 
-    private static Wz_Node WzSkillNode(WzRoot baseRoot, int id) =>
+    internal static Wz_Node WzSkillNode(WzRoot baseRoot, int id) =>
         baseRoot.Find($"Skill/{(id >= 80000000 ? id / 100 : id / 10000):D3}.img/skill/{id:D7}") ?? throw new InvalidDataException($"skill {id} not found");
 
     // The raw formula text of every number field of common (the String text takes its #names from here).
@@ -447,7 +299,7 @@ public static partial class Export
     }
 
     // Saves one flat frame list (int-named png children) as dir/{i}.png.
-    private static bool SaveSkillFrames(Wz_Node list, string dir, List<string> into, string outDir, HashSet<string> saved, int id)
+    internal static bool SaveSkillFrames(ExportContext ctx, Wz_Node list, string dir, List<string> into, int id)
     {
         var frames = new List<(int key, Wz_Node node)>();
         foreach (Wz_Node f in list.Nodes)
@@ -468,7 +320,7 @@ public static partial class Export
                 return false;
             }
             string path = $"{dir}/{i}.png";
-            SaveOnce(png, Path.Combine(outDir, path), saved);
+            SaveOnce(png, Path.Combine(ctx.OutDir, path), ctx.Saved);
             into.Add(path);
             i++;
         }

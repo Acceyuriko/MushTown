@@ -608,9 +608,6 @@ public partial class MushTownGame
         }
     }
 
-    // Art that can be played: pictures, and an origin and a delay for each.
-    private static bool ArtComplete(WzArt a) => a.Frames.Count > 0 && a.Frames.Count == a.Origins.Length && a.Frames.Count == a.Delays.Length;
-
     // Skill defs (Initialize phase, same reason). The WZ skills below fail loud when a tabbed skill has no def instead of drawing blank.
     private void LoadSkillDefs()
     {
@@ -622,58 +619,9 @@ public partial class MushTownGame
         foreach (string f in Directory.GetFiles(wzDir, "*.json"))
         {
             var wz = LoadJson<WzSkillData>(f);
-            bool wall = wz.SkillId == WzSkillData.Ignite; // a passive whose art is the fire wall (tile0..tile2 and hit), not a cast effect
-            bool drops = wz.SkillId == WzSkillData.MeteorPassive; // a passive whose art is the six meteor falls (drop0..drop5, checked below), not a cast effect
-            if (wz.Common.ContainsKey("damage") && !wall && !drops && (wz.CastFrames.Count == 0 || wz.HitFrames.Count == 0))
-                throw new InvalidDataException($"skill {wz.SkillId} has no effect or hit art: run the exporter (export)");
-            if (wall && (wz.HitFrames.Count == 0 || !wz.Art.TryGetValue("hit", out var wallHit) || wallHit.Origins.Length != wz.HitFrames.Count || wallHit.Delays.Length != wz.HitFrames.Count
-                || !Enumerable.Range(0, WzSkillData.WallTiles).All(i => wz.Art.TryGetValue($"tile{i}", out var tile) && ArtComplete(tile))))
-                throw new InvalidDataException($"skill {wz.SkillId} has no fire wall art (tile0..tile{WzSkillData.WallTiles - 1}, hit): run the exporter (export)");
-            if (wz.SkillId == WzSkillData.TeleportMastery && !(wz.Art.TryGetValue("mob", out var stunIcon) && ArtComplete(stunIcon)))
-                throw new InvalidDataException($"skill {wz.SkillId} has no head icon (mob): run the exporter (export)");
-            if (wz.SkillId == WzSkillData.ManaWave && !wz.Children.Any(c => c.SkillId == WzSkillData.ManaWaveFloat && c.HasFloatArt))
-                throw new InvalidDataException($"skill {wz.SkillId} has no child {WzSkillData.ManaWaveFloat} (the slow fall) with its art (special, specialAffected): run the exporter (export)");
-            if (WzSkillData.UserPassives.Contains(wz.SkillId) && wz.Kind != WzSkillData.KindPassive)
-                throw new InvalidDataException($"skill {wz.SkillId} is not a passive: run the exporter (export)");
-            if (wz.SkillId == WzSkillData.ElementalAdaptation && (wz.Kind != WzSkillData.KindBuff
-                || !wz.Art.TryGetValue("effect0", out var second) || second.Frames.Count == 0 || second.Frames.Count != second.Origins.Length || second.Frames.Count != second.Delays.Length
-                || !wz.Art.TryGetValue("block", out var block) || block.Frames.Count == 0 || block.Frames.Count != block.Origins.Length || block.Frames.Count != block.Delays.Length))
-                throw new InvalidDataException($"skill {wz.SkillId} is not a buff, has no second cast layer (effect0) or no block art (block): run the exporter (export)");
-            if (wz.IsGroundZone && !(wz.Art.TryGetValue("mob", out var icon) && ArtComplete(icon) && wz.Art.TryGetValue("effect1", out var front) && ArtComplete(front) && Enumerable.Range(0, WzSkillData.ZoneTiles).All(i => wz.Art.TryGetValue($"tile{i}", out var tile) && ArtComplete(tile))))
-                throw new InvalidDataException($"skill {wz.SkillId} is a ground zone but has no head icon (mob), second cast layer (effect1) or tile0..tile{WzSkillData.ZoneTiles - 1} art: run the exporter (export)");
-            if (wz.SkillId == WzSkillData.MistEruption && !(wz.Art.TryGetValue("blast", out var blast) && ArtComplete(blast)))
-                throw new InvalidDataException($"skill {wz.SkillId} has no blast layer (WZ effect2): run the exporter (export)");
-            if (wz.IsIfrit && !(new[] { "summoned", "stand", "move", "attack1", "die", "effect0" }.All(k => wz.Art.TryGetValue(k, out var ifritArt) && ArtComplete(ifritArt))
-                && wz.Vectors.ContainsKey("lt") && wz.Info.ContainsKey("attackAfter") && wz.Info.ContainsKey("createDelay")))
-                throw new InvalidDataException($"skill {wz.SkillId} is Ifrit but has no summoned, stand, move, attack1, die or effect0 art, no attack box or no attackAfter / createDelay: run the exporter (export)");
-            if (wz.IsSummon && !(new[] { "summoned", "stand", "die", "blast", "effect0" }.All(k => wz.Art.TryGetValue(k, out var summonArt) && ArtComplete(summonArt))
-                && Enumerable.Range(0, WzSkillData.ToxinTileKinds).All(k => WzSkillData.ToxinPhases.All(ph => Enumerable.Range(0, WzSkillData.ToxinLayers).All(l => wz.Art.TryGetValue(WzSkillData.ToxinTile(k, ph, l), out var tile) && ArtComplete(tile))))
-                && wz.Children.Any(c => c.SkillId == WzSkillData.CreepingToxinBlast)))
-                throw new InvalidDataException($"skill {wz.SkillId} is a summon but has no summoned, stand, die, blast or effect0 art, no pool tiles or no blast child: run the exporter (export)");
-            if ((wz.Common.ContainsKey("damage") && !wall && !drops || wz.Kind == WzSkillData.KindBuff || wz.SkillId is WzSkillData.Teleport or WzSkillData.ManaWave) && (!wz.Art.TryGetValue("effect", out var effect) || effect.Origins.Length != wz.CastFrames.Count))
-                throw new InvalidDataException($"skill {wz.SkillId} has no effect origins: run the exporter (export)");
-            if (WzSkillData.ActionScripts.Contains(wz.SkillId) && wz.Script.Count == 0)
-                throw new InvalidDataException($"skill {wz.SkillId} has no action script: run the exporter (export)");
-            if (wz.Script.Any(step => !Net.Actions.Contains(step.Action)))
-                throw new InvalidDataException($"skill {wz.SkillId} has an action script step with an unknown action");
-            if (wz.SkillId == WzSkillData.EnergyBolt && (wz.BallFrames.Count == 0 || wz.SpecialFrames.Count == 0))
-                throw new InvalidDataException($"skill {wz.SkillId} has no ball or special art: run the exporter (export)");
-            if (wz.SkillId == WzSkillData.MeteorPassive && !Enumerable.Range(0, WzSkillData.MeteorDrops).All(i => wz.Art.TryGetValue($"drop{i}", out var fall) && ArtComplete(fall) && wz.Info.ContainsKey($"delayShowDamage{i}")))
-                throw new InvalidDataException($"skill {wz.SkillId} has no meteor falls (drop0..drop{WzSkillData.MeteorDrops - 1}): run the exporter (export)");
-            if (wz.SkillId == WzSkillData.MeteorShower && !(wz.Art.TryGetValue("effect0", out var meteorBack) && ArtComplete(meteorBack)
-                && Enumerable.Range(0, WzSkillData.MeteorTiles).All(i => wz.Art.TryGetValue($"tile{i}", out var meteor) && ArtComplete(meteor) && meteor.Frames.Count > WzSkillData.MeteorImpactFrame)))
-                throw new InvalidDataException($"skill {wz.SkillId} has no back layer (effect0) or meteor art (tile0..tile{WzSkillData.MeteorTiles - 1}): run the exporter (export)");
-            if (wz.SkillId == WzSkillData.FlameHaze && (wz.BallFrames.Count == 0
-                || !Enumerable.Range(0, WzSkillData.FlameHazeGroups).All(g => wz.Art.TryGetValue($"special{g}", out var burst) && ArtComplete(burst)))) // its special is four fire-burst groups, not a frame list
-                throw new InvalidDataException($"skill {wz.SkillId} has no ball or special group art: run the exporter (export)");
-            if (wz.SkillId != WzSkillData.FlameHaze && (wz.BallFrames.Count > 0 || wz.SpecialFrames.Count > 0) && (wz.BallFrames.Count == 0 || wz.SpecialFrames.Count == 0)) // a ball skill has both its ball and its special (a target box with no ball, Poison Breath, has neither)
-                throw new InvalidDataException($"skill {wz.SkillId} throws a ball but has no ball or special art: run the exporter (export)");
             _wzSkills[wz.SkillId] = wz;
         }
-        foreach (var tab in JobSkills.Pages(StatTables.FirePoisonMage))
-            foreach (int id in tab)
-                if (!_wzSkills.ContainsKey(id))
-                    throw new InvalidDataException($"skill tab lists {id} with no exported wz def");
+        SkillValidator.CheckAll(SkillRegistry.Default, _wzSkills); // every skill of the registry (the job pages and the hidden ones) has its json, and every json has what its skill's ExportSpec says
         // The beginner page: one row per default passive skill, in the order of the
         // Shared table (an old export fails loud).
         _passives = LoadJson<DefaultPassiveSkillData>(Path.Combine(dir, "passive", "passives.json"));

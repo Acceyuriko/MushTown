@@ -11,4 +11,7 @@ namespace MushTown.Skills;
 //   Teleport Mastery (211.img, a passive that strikes at the Teleport landing) keeps effect, effect0 (a back layer, played like Elemental Adaptation's), hit and its mob node
 //   (Art["mob"]: it has a dot; the loop that shows over a mob that is stunned or has its DoT); it has no action of its own to pose (its WZ action alert2 has no attack frame, so AttackDelayMs stays 0).
 [Skill(WzSkillData.TeleportMastery, StatTables.FirePoisonMage, Page = 2, Slot = 8)]
-public sealed class TeleportMastery : SkillDef { }
+public sealed class TeleportMastery : SkillDef
+{
+    public override ExportSpec Export { get; } = new ExportSpec().Layer("effect0", "effect0").Require("mob");
+}

@@ -22,6 +22,7 @@
   <ItemGroup>
     <ProjectReference Include="..\MushTown.Shared\MushTown.Shared.csproj" />
     <ProjectReference Include="..\MushTown.Server\MushTown.Server.csproj" />
+    <ProjectReference Include="..\MushTown.Exporter\MushTown.Exporter.csproj" />
   </ItemGroup>
 
 </Project>

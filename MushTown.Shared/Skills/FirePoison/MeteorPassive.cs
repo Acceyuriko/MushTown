@@ -15,4 +15,18 @@ namespace MushTown.Skills;
 //   --meteor (with --skill, another skill than Meteor Shower, and --job 210) gives the demo Meteor Shower's passive chance 100% for the cast: every mob the skill hits takes one meteor (WZ hit/0..5, a random
 //   fall) that lands on its feet; --flyms <ms> runs the world: the fall starts at the cast and the passive's one hit comes 840..1020 ms later (--flyms 1100 shows the landing and its number).
 [Skill(WzSkillData.MeteorPassive, StatTables.FirePoisonMage, Page = 3, Slot = 9)]
-public sealed class MeteorPassive : SkillDef { }
+public sealed class MeteorPassive : SkillDef
+{
+    // The six falls link into the active's tile pictures (MeteorShower): kept by its exporter class, MushTown.Exporter/Skills/MeteorPassive.cs.
+    // Order of the export: the passive's Slot must be greater than Meteor Shower's Slot (the exporter goes through the page in Slot order), because it points to the pngs the active
+    // exports. If the order is reversed, the export fails ("no active tile picture").
+    public override ExportSpec Export { get; } = Build();
+
+    private static ExportSpec Build()
+    {
+        var spec = new ExportSpec().CastNever();
+        for (int i = 0; i < WzSkillData.MeteorDrops; i++)
+            spec.Require($"drop{i}").RequireInfo($"delayShowDamage{i}");
+        return spec;
+    }
+}

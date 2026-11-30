@@ -15,4 +15,22 @@ namespace MushTown.Skills;
 //   round the hero (random places when there are fewer than nine), exploding from about 780 ms on, so --flyms 1000 shows the explosions with the segment numbers; the 15 nearest mobs of the map take the
 //   segments, near or far (--standoff <px> puts the hero that far from the first mob: mobs out of the old box still get numbers); 45 s cooldown.
 [Skill(WzSkillData.MeteorShower, StatTables.FirePoisonMage, Page = 3, Slot = 7)]
-public sealed class MeteorShower : SkillDef { }
+public sealed class MeteorShower : SkillDef
+{
+    public override ExportSpec Export { get; } = Build();
+
+    private static ExportSpec Build()
+    {
+        var spec = new ExportSpec().Layer("effect0", "effect0");
+        for (int i = 0; i < WzSkillData.MeteorTiles; i++) spec.List($"tile/{i}", $"tile{i}"); // each frame follows its _outlink: a later meteor reuses the pictures of an earlier one
+        return spec;
+    }
+
+    // Every meteor has the frames up to the big explosion (MeteorLayout puts that frame on the target).
+    public override void Validate(WzSkillData wz)
+    {
+        for (int i = 0; i < WzSkillData.MeteorTiles; i++)
+            if (wz.Art[$"tile{i}"].Frames.Count <= WzSkillData.MeteorImpactFrame)
+                throw new InvalidDataException($"skill {wz.SkillId} has no meteor art tile{i} up to frame {WzSkillData.MeteorImpactFrame}: run the exporter (export)");
+    }
+}

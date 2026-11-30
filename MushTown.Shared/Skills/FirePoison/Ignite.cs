@@ -10,9 +10,26 @@ namespace MushTown.Skills;
 //   or stun art: Menu.cs refuses it): run `export`.
 //   Ignite (210.img, a passive) has no art of its own: its fire wall is the node 2100010 (WZ has no link between them, WzSkillData.IgniteWall), whose tile/0..2 (16 looping pictures each)
 //   go to Art["tile0"]..Art["tile2"] and hit/0 (the spark on each mob the wall hits) to HitFrames and Art["hit"], all under 2101010/ (see GroundZoneFx.StartWall).
-//   The text of both ends with "Can be toggled On/Off": they are always on here (the user's rule for always-on Buffs), so that line is left out.
+//   The text of both ends with "Can be toggled On/Off": they are always on here (the user's rule for always-on Buffs), so that line is left out (the exporter drops it from the text of every passive: Kind passive).
 // Shot:
 //   --ignite (with --skill, a fire skill, and --job 210) gives the demo Ignite's chance 100% for the cast, so the fire wall starts at the first mob it hits (with the real
 //   chance, 50%, the fixed seed decides); --flyms <ms> then runs the world: the wall stands up after one tick and its DoT hits come every 1.5 s.
 [Skill(WzSkillData.Ignite, StatTables.FirePoisonMage, Page = 1, Slot = 8)]
-public sealed class Ignite : SkillDef { }
+public sealed class Ignite : SkillDef
+{
+    // The wall's art is on its own WZ node (WzSkillData.IgniteWall), kept by its exporter class, MushTown.Exporter/Skills/Ignite.cs.
+    public override ExportSpec Export { get; } = Build();
+
+    private static ExportSpec Build()
+    {
+        var spec = new ExportSpec().CastNever();
+        for (int i = 0; i < WzSkillData.WallTiles; i++) spec.Require($"tile{i}");
+        return spec;
+    }
+
+    public override void Validate(WzSkillData wz)
+    {
+        if (wz.HitFrames.Count == 0 || !wz.Art.TryGetValue("hit", out var hit) || hit.Origins.Length != wz.HitFrames.Count || hit.Delays.Length != wz.HitFrames.Count)
+            throw new InvalidDataException($"skill {wz.SkillId} has no fire wall hit art: run the exporter (export)");
+    }
+}

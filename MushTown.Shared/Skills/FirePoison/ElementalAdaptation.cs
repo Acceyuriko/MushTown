@@ -20,6 +20,9 @@ namespace MushTown.Skills;
 //   Art["effect0"] with its png paths), no affected loop and no hit (its text is the WZ text: it says the same as the design). The layer count of the buff bar is drawn by the client (the WZ number icons are not exported).
 //   Its special (the barrier flash, played once per blocked status) goes to Art["block"] the same way (png under 2111011/block/); its special0
 //   (a faint back column with a floor ring, z -2) is not used. Re-run `export` after pulling this: an old export has no block art.
+//   Hand-written exception (ExportSpec.NoGenericSpecial + Layer("special", "block")): in WZ the special node of Elemental Adaptation is not the art on a mob that was hit (what the special
+//   node is for the other skills), it is the barrier flash. WZ has no field that says which one a special is, so the spec says it for this skill. 未核实: that the special is only the
+//   barrier flash (special0, the faint column, is left out as before: the choice of one layer per block is ours).
 // Shot:
 //   Elemental Adaptation (2111011) is cast for real with --skill 2111011 --job 210 (MP, cooldown, the shield and both cast layers; --flyms <ms> shows
 //   the layers mid-play and the buff bar shows its icon with 10 layers); --blocks <1..11> then blocks that many statuses (Fighter.TryBlockStatus: the
@@ -27,4 +30,9 @@ namespace MushTown.Skills;
 //   With --timers above 0 the shield is cast and spent for real (10 blocks) and its cooldown is aged until that many seconds are left. Its resistances are always on, cast or not
 //   (--screen stat2 with --job 210: the status resistance row shows the share of the status duration it cuts).
 [Skill(WzSkillData.ElementalAdaptation, StatTables.FirePoisonMage, Page = 2, Slot = 7)]
-public sealed class ElementalAdaptation : SkillDef { }
+public sealed class ElementalAdaptation : SkillDef
+{
+    public override ExportSpec Export { get; } = new ExportSpec().CastAlways().NoHit().NoGenericSpecial().Kind(WzSkillData.KindBuff)
+        .Layer("effect0", "effect0")
+        .Layer("special", "block"); // the block art: WZ special is not the generic special art
+}

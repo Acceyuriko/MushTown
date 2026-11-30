@@ -14,4 +14,7 @@ namespace MushTown.Skills;
 //   the flight time (Projectile.FlightMs) shows the explosion, and the numbers come one server tick (100 ms) later.
 //   The big blue shape in front of the caster in these shots is the cast effect (the WZ effect node), not a second ball.
 [Skill(WzSkillData.EnergyBolt, StatTables.FirePoisonMage, Page = 0, Slot = 0)]
-public sealed class EnergyBolt : SkillDef { }
+public sealed class EnergyBolt : SkillDef
+{
+    public override ExportSpec Export { get; } = new ExportSpec().Ball();
+}

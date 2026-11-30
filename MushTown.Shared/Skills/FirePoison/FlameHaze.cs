@@ -12,6 +12,8 @@ namespace MushTown.Skills;
 //   the 15-segment hit judges when it arrives. Its cast effect (20 pictures), its hit/0 (the spark on the one mob), its ball (16 frames) and the four
 //   fire-burst groups of its special (special/0..3, 16 frames of 90 ms each, kept as Art["special0"]..Art["special3"] with their png paths) are saved; its mob
 //   icon is empty (1x1, origin 0,0) and not drawn. Re-run `export` after pulling this: an old export has no ball / special art and Menu.cs refuses it.
+//   Hand-written exception (ExportSpec.NoMob): the WZ mob node of Flame Haze has a picture, but it is 1x1 with origin 0,0, so there is no DoT head icon in the data to keep (the other
+//   DoT skills have a real loop). Flame Haze's DoT is not shown with a head icon at all. 未核实: whether the real client draws something else over the mob for this skill (the data has none).
 // Shot:
 //   Flame Haze (2121011, a single-target fire hit) throws a ball: the ball leaves at the action's attack frame (540 ms), flies to the one nearest mob ahead and
 //   explodes there, so --flyms 1200 shows the 15 segment numbers on that mob (it also stuns and slows it and burns it 1 s later); --screen skill --skilltab 4 shows its page IV cell.
@@ -19,4 +21,7 @@ namespace MushTown.Skills;
 //   Flame Haze (2121011, with --flyms) shows the ball, then on the mob its special (FlameHazeFx): the first fire burst 1.2 s after the hit, then two every
 //   1.38 s up to 10 s, each a random one of the four WZ styles at a random spot on the body; --flyms 2600..4500 shows several bursts at once.
 [Skill(WzSkillData.FlameHaze, StatTables.FirePoisonMage, Page = 3, Slot = 6)]
-public sealed class FlameHaze : SkillDef { }
+public sealed class FlameHaze : SkillDef
+{
+    public override ExportSpec Export { get; } = new ExportSpec().NoMob().SpecialGroup(WzSkillData.FlameHazeGroups);
+}

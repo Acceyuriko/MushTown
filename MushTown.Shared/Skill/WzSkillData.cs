@@ -21,7 +21,7 @@ public sealed class WzSkillData
     public const int EnergyBolt = 2001008;
     public const int Teleport = 2001009;
     public const int ManaWave = 2001011;
-    public const int ManaWaveFloat = 2001012; // Mana Wave's held slow fall: a child node of 2001011 (WZ has no link, see Export.WzSkillChildren)
+    public const int ManaWaveFloat = 2001012; // Mana Wave's held slow fall: a child node of 2001011 (WZ has no link, see ExportSpec.Child in ManaWave.cs)
     // 210 Wizard (Fire/Poison): the 2nd job passives.
     public const int MpEater = 2100000;
     public const int SpellMastery = 2100006;
@@ -49,7 +49,7 @@ public sealed class WzSkillData
     // Creeping Toxin: a summon (a totem) that makes a pool of poison. Its art is the summon node (Art["summoned"], Art["stand"], Art["die"]) and the pool tiles
     // Art["tile<kind>_<phase>_<layer>"]: ToxinTileKinds kinds, each with the phases of ToxinPhases, each phase with ToxinLayers lists that play together.
     public const int CreepingToxin = 2111013;
-    public const int CreepingToxinBlast = 2111014; // its blast: a child node of 2111013 (WZ has no link, see Export.WzSkillChildren); its effect is Art["blast"] of the parent
+    public const int CreepingToxinBlast = 2111014; // its blast: a child node of 2111013 (WZ has no link, see ExportSpec.Child in CreepingToxin.cs); its effect is Art["blast"] of the parent
     public const int ToxinTileKinds = 4;
     // How the pool of a totem spreads (the user's decision, 2026-11-21, from the video; WZ names none of these fields, so all of it is 未核实): in steps. The first pool (the middle one, under the
     // totem) comes up ToxinFirstPoolMs after the totem (the video: 1.1 s). Then, every subTime ms (WZ 900: the video shows a batch about every 0.9 s), the pool grows u px (WZ 200: the video's batch
@@ -197,6 +197,7 @@ public sealed class WzSkillData
 
     public IEnumerable<WzArt> FloatArt(string name) => Enumerable.Range(0, FloatLists).Select(i => Art[name + i]);
 
+    // No code reads it any more (SkillValidator checks the lists by the spec of Mana Wave), but it is a json field of every exported skill: kept so the export stays file by file the same.
     public bool HasFloatArt => new[] { "special", "specialAffected" }.All(name => Enumerable.Range(0, FloatLists).All(i =>
         Art.TryGetValue(name + i, out var a) && a.Frames.Count > 0 && a.Frames.Count == a.Origins.Length && a.Frames.Count == a.Delays.Length));
 

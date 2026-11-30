@@ -9,7 +9,7 @@ namespace MushTown.Skills;
 //   with their frames under assets/skill/wz/2001012/).
 //   Mana Wave (no damage line, no hit node, an effect of 8 pictures) also gets its cast effect (effect/): the WZ effect list
 //   starts with a blank 1x1 frame of 120 ms (no origin, no picture in the canvas); it is left out, so the effect starts at once
-//   (CastFrames, Art.Origins and Art.Delays keep the same count). Its child 2001012 (the slow fall) gets the art of its special and specialAffected (SaveWzFloatArt).
+//   (CastFrames, Art.Origins and Art.Delays keep the same count). Its child 2001012 (the slow fall) gets the art of its special and specialAffected (its ExportSpec: the child 2001012 with ListGroupPart special and specialAffected).
 // Shot:
 //   --manawave <boost|air|float|release|timeout> --at <x>[,<y>] [--hold <ms>] poses a Fire/Poison hero (--job 210) at that stand and plays Mana
 //   Wave for real (the Client's own check, the MP, the effect, the air state, the mover steps at 60 a second) and shows it
@@ -21,4 +21,10 @@ namespace MushTown.Skills;
 //   end effect --hold ms after the limit (pick a stand with free air above it: map 1010000 --at 100,155). It prints the feet height
 //   and speed.
 [Skill(WzSkillData.ManaWave, StatTables.FirePoisonMage, Page = 0, Slot = 2)]
-public sealed class ManaWave : SkillDef { }
+public sealed class ManaWave : SkillDef
+{
+    public override ExportSpec Export { get; } = new ExportSpec().CastAlways().NoHit()
+        .Child(WzSkillData.ManaWaveFloat, new ExportSpec()
+            .LateListGroup("special", WzSkillData.FloatLists)
+            .LateListGroup("specialAffected", WzSkillData.FloatLists));
+}

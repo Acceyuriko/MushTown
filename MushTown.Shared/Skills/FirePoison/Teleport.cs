@@ -22,4 +22,7 @@ namespace MushTown.Skills;
 //   is on) just before the cast. Teleport casts from both, and the landing is the usual one (the hero is off the rope).
 //   map 1010000: --teleport left --teleportfrom rope --at 432,100 lands on the floating platform at x 242.
 [Skill(WzSkillData.Teleport, StatTables.FirePoisonMage, Page = 0, Slot = 1)]
-public sealed class Teleport : SkillDef { }
+public sealed class Teleport : SkillDef
+{
+    public override ExportSpec Export { get; } = new ExportSpec().CastAlways().Effect("effect/0").NoHit();
+}

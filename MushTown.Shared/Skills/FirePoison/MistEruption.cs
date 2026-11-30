@@ -18,4 +18,7 @@ namespace MushTown.Skills;
 //   then and the mist is gone (a Gone event removes it): --flyms 700 shows the explosion at the mist (not on the hero) with the 10 segment numbers.
 //   The shot also pays Flame Haze (its cooldown starts, --job 210) before the cast: the blast hits the mob in the mist, so the cooldown is reset (the buff bar shows Flame Haze's timer before --flyms 100 and not after --flyms 1200).
 [Skill(WzSkillData.MistEruption, StatTables.FirePoisonMage, Page = 3, Slot = 4)]
-public sealed class MistEruption : SkillDef { }
+public sealed class MistEruption : SkillDef
+{
+    public override ExportSpec Export { get; } = new ExportSpec().List("effect2", "blast");
+}
