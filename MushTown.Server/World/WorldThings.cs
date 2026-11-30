@@ -120,3 +120,93 @@ internal sealed class GroundDrop : SimComponent
         Due(this);
     }
 }
+
+// A mob of the Mobs container: the object holds the Mob and this step. Mob.Step takes the map and the players, so the world's handler (Run) makes the step.
+internal sealed class LiveMob : SimComponent
+{
+    public Mob Mob = null!;
+    public Action<Mob, int> Run = null!;
+
+    public override void Step(int ms) => Run(Mob, ms);
+}
+
+// A summon and the pool zone it made (0: none), so that a summon that ends takes its pool with it. Its pools are the pieces of the pool (ToxinPoolLayout) that blow up one by one.
+// Pools and ZoneUid are for Creeping Toxin only: Ifrit does not use them. Pct and Element are Ifrit's: the numbers of the cast that its attacks use.
+// The object holds the SummonUnit first (its time runs there), then this: a summon that is up acts (Act), one that is over is dead and tells the world (Ended).
+internal sealed class LiveSummon : SimComponent
+{
+    public SummonUnit Unit = null!;
+    public int ZoneUid;
+    public WzSkillData Wz = null!;
+    public Build Build;
+    public Random Rng = null!;
+    public int Pct;
+    public AttackElement Element;
+    public List<LivePool> Pools = new();
+    public Action<LiveSummon, int> Act = null!;
+    public Action<LiveSummon> Ended = null!;
+
+    public override void Step(int ms)
+    {
+        if (!Unit.Over)
+        {
+            Act(this, ms);
+            return;
+        }
+        Owner.Dead = true;
+        Ended(this);
+    }
+}
+
+// One pool: where it stands (the middle and the width of its puddle), when it is there (Born, ms of the zone's age: the spreading reaches it, or it grows back after a blast) and
+// whether it is already set to blow up.
+internal sealed class LivePool
+{
+    public float Center;
+    public int Width;
+    public int Born;
+    public bool Queued;
+}
+
+// A pool that a blast next to it set off: it blows up after DueMs (the chain wait, WZ y of the blast).
+internal sealed class PoolBlast : SimComponent
+{
+    public LiveSummon Summon = null!;
+    public int Index;
+    public int DueMs;
+    public int Attacker;
+    public Action<PoolBlast> Due = null!;
+
+    public override void Step(int ms)
+    {
+        DueMs -= ms;
+        if (DueMs > 0) return;
+        Owner.Dead = true;
+        Due(this);
+    }
+}
+
+// The DoT pass: after the summons and the pool blasts, it walks the mobs of the Mobs container once more (so it cannot be a step of the mob itself, which runs earlier in the tick).
+// A kill in the pass takes the mob out at once, so it walks a copy.
+internal sealed class DotPhase : SimComponent
+{
+    public Phase Mobs = null!;
+    public Action<Mob> Run = null!;
+
+    public override void Step(int ms)
+    {
+        foreach (var m in Mobs.Live<Mob>().ToList()) Run(m);
+    }
+}
+
+// A container seen as a plain sequence (for code that takes an IEnumerable): the components of its live children, read again each time it is walked.
+internal sealed class LiveOf<T> : IEnumerable<T> where T : Component
+{
+    private readonly Phase _phase;
+
+    public LiveOf(Phase phase) => _phase = phase;
+
+    public IEnumerator<T> GetEnumerator() => _phase.Live<T>().GetEnumerator();
+
+    System.Collections.IEnumerator System.Collections.IEnumerable.GetEnumerator() => GetEnumerator();
+}

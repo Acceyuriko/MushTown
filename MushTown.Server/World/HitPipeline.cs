@@ -64,7 +64,7 @@ public sealed class HitPipeline
     private const int DrainRangePx = 800; // Elemental Drain: the WZ range, the radius of the circle around the caster whose DoTs count
 
     private readonly Func<int, WzSkillData> _wz;
-    private readonly IReadOnlyList<Mob> _lives;
+    private readonly IEnumerable<Mob> _lives;
     private readonly Action<Mob, Random, int> _kill; // the mob left the world: remove it, its grave and its drops
     private readonly Action<Mob> _flushMarks; // the mark changes of the mob go to their owners
 
@@ -76,7 +76,7 @@ public sealed class HitPipeline
     private double _markDamagePct; // the damage %, per stack (WZ common y)
     private double _markIedPct; // the DEF-ignored %, per stack (WZ common w)
 
-    public HitPipeline(Func<int, WzSkillData> wz, IReadOnlyList<Mob> lives, Action<Mob, Random, int> kill, Action<Mob> flushMarks)
+    public HitPipeline(Func<int, WzSkillData> wz, IEnumerable<Mob> lives, Action<Mob, Random, int> kill, Action<Mob> flushMarks)
     {
         _wz = wz;
         _lives = lives;

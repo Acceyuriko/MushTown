@@ -4,7 +4,7 @@ namespace MushTown.Shared;
 // also spread (Creeping Toxin's pool): it starts as a line at OriginX and its box widens to FullLeft..FullRight in steps (see Spread). It knows
 // no skill and no damage: the world asks Step whether the zone is up in this step, and then judges the mobs in the box. JustStarted is true for the step in
 // which it started (the world does what the cast itself does there). WaitMs is the time before the zone starts (the body action's attack frame).
-// Held directly by MobWorld, never added to an object (like Mob).
+// The server holds it as a field of LiveZone (not a component of an object): Step returns whether the zone is up, so LiveZone makes the call.
 public sealed class GroundZone : Component
 {
     public int Uid;

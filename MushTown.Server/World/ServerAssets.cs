@@ -11,9 +11,9 @@ internal readonly record struct MobStats(long Hp, double Def, long Exp, long Tou
 internal sealed class ServerAssets : Component
 {
     public readonly string Dir;
-    public readonly Dictionary<int, MobStats> Stats = new();
-    public readonly Dictionary<int, WzSkillData> WzSkills = new(); // the Fire/Poison skills (skill/wz/<id>.json), loaded when first needed
-    public readonly Dictionary<int, DropTable> DropTables = new();
+    private readonly Dictionary<int, MobStats> _stats = new();
+    private readonly Dictionary<int, WzSkillData> _wzSkills = new(); // the Fire/Poison skills (skill/wz/<id>.json), loaded when first needed
+    private readonly Dictionary<int, DropTable> _dropTables = new();
     private readonly Dictionary<int, ItemData> _itemDefs = new();
 
     public ServerAssets(string dir) => Dir = dir;
@@ -28,7 +28,7 @@ internal sealed class ServerAssets : Component
     // One mob's numbers (and its drop table, which loads with them), read on first ask.
     public MobStats Mob(int mobId)
     {
-        if (Stats.TryGetValue(mobId, out var st)) return st;
+        if (_stats.TryGetValue(mobId, out var st)) return st;
         var mob = LoadJson<MobData>(Path.Combine(Dir, "mob", $"{mobId}.json"));
         if (mob.MaxHp <= 0 || mob.Def is < 0 or > 1 || mob.Exp < 0)
             throw new InvalidDataException($"mob {mobId} has bad stats (hp {mob.MaxHp}, def {mob.Def}, exp {mob.Exp})");
@@ -36,18 +36,29 @@ internal sealed class ServerAssets : Component
             throw new InvalidDataException($"mob {mobId} has bad ai stats (touch {mob.Touch}, speed {mob.Speed}, aggro {mob.Aggro})");
         int bodyH = mob.Actions.FirstOrDefault(a => a.Name == "stand")?.Frames.FirstOrDefault()?.OriginY ?? 0;
         st = new MobStats(mob.MaxHp, mob.Def, mob.Exp, mob.Touch, mob.Speed, mob.Aggro, mob.Boss, mob.Level, mob.ElemAttr, bodyH, mob.MaxMp);
-        Stats[mobId] = st;
-        DropTables[mobId] = new DropTable(LoadDropTable(mobId));
+        _dropTables[mobId] = new DropTable(LoadDropTable(mobId)); // before the numbers are cached: a table that fails to load leaves nothing half done
+        _stats[mobId] = st;
         return st;
     }
+
+    // The drop table of a mob that Mob() loaded.
+    public DropTable DropTable(int mobId) => _dropTables[mobId];
 
     public string WzPath(int skill) => Path.Combine(Dir, "skill", "wz", $"{skill}.json");
 
     public WzSkillData Wz(int skill)
     {
-        if (!WzSkills.TryGetValue(skill, out var wz))
-            WzSkills[skill] = wz = LoadJson<WzSkillData>(WzPath(skill));
+        if (!_wzSkills.TryGetValue(skill, out var wz))
+            _wzSkills[skill] = wz = LoadJson<WzSkillData>(WzPath(skill));
         return wz;
+    }
+
+    // A skill id that came from a client: the skill, or an error when there is no such skill file.
+    public WzSkillData KnownWz(int skill)
+    {
+        if (!_wzSkills.ContainsKey(skill) && !File.Exists(WzPath(skill)))
+            throw new InvalidDataException($"bad skill id {skill}");
+        return Wz(skill);
     }
 
     // One mob's drop table (drops/{mob}.json, repo data): a meso range plus

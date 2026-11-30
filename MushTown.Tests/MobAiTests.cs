@@ -236,6 +236,22 @@ public class MobAiTests
         Assert.ThrowsException<FileNotFoundException>(() => world.EnterMap(7));
     }
 
+    // R3: a drop table that fails to load must leave nothing half cached: once the file is back, the retry loads it, and a kill then rolls its drops (it used to fail with a missing table).
+    [TestMethod]
+    public void EnterMap_DropTableRestoredAfterAFailure_RetryWorks_AndAKillDrops()
+    {
+        using var assets = new TempAssets();
+        assets.AddMap(7, """[{"MobId":100000,"X":100,"Cy":100}]""", Flat);
+        assets.AddMob(100000, 1);
+        File.Delete(Path.Combine(Path.GetDirectoryName(assets.Dir)!, "drops", "100000.json"));
+        var world = new MobWorld(assets.Dir);
+        Assert.ThrowsException<FileNotFoundException>(() => world.EnterMap(7));
+        assets.AddDrops(100000, "[]");
+        world.EnterMap(7);
+        Assert.AreEqual(0, world.Strike(7, 110, 100, true, new Random(0), Progression.Beginner)[0].HpLeft);
+        Assert.IsTrue(world.TakeDrops().Count > 0); // the meso drop of the table
+    }
+
     // A bad chance fails loud at EnterMap (rolls never see it).
     [TestMethod]
     public void EnterMap_BadDropChance_Throws()

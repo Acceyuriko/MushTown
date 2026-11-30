@@ -37,7 +37,7 @@ public sealed class Phase : Component, IOwnsChildStep
         }
     }
 
-    // The child that holds c is dead from now on; it leaves the child list now, or at the end of the walk when one is running. A caller that walks Live while it removes must copy the walk first.
+    // c must be a component of a child of this phase (an object it holds). The child that holds c is dead from now on; it leaves the child list now, or at the end of the walk when one is running. A caller that walks Live while it removes must copy the walk first.
     public void Remove(Component c)
     {
         c.Owner.Dead = true;

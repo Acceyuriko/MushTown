@@ -1,9 +1,9 @@
 namespace MushTown.Shared;
 
 // One live mob: body state plus the movement AI (chase/wander, edges,
-// falls, touch). Moved from the Server in S5, behavior kept. Held
-// directly by MobWorld (never added to an object): the world calls Step
-// on its own tick, which carries players the Update pass cannot pass.
+// falls, touch). Moved from the Server in S5, behavior kept. The server's
+// Mobs container holds it on an object beside LiveMob: Step takes the map
+// and the players, which the Update pass cannot pass, so LiveMob makes the call.
 public sealed class Mob : Component
 {
     private const int TouchX = 35; // touch box half-size (mob feet vs player feet)

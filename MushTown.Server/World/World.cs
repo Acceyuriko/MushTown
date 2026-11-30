@@ -2,10 +2,9 @@ using MushTown.Shared;
 
 namespace MushTown.Server;
 
-// The server's world as an object tree (the same Object-Component core as the client): a root with the world's services as components, and one container (a Phase) for each kind of thing
-// that waits or runs in the tick. The containers are children of the root in tick order. Not thread safe: the caller holds the world lock (GameServer._mobLock).
-// R2 holds the five containers below. The mobs, the summons, the pool blasts and the DoT pass are still lists in MobWorld, so MobWorld.Tick runs each container (Run) at its place between
-// them; when they join the tree the tick is one update of Root.
+// The server's world as an object tree (the same Object-Component core as the client): a root with the world's services as components, and one container for each kind of thing
+// that waits or runs in the tick. The containers are children of the root in tick order, so one update of the root (Step) is one tick. Not thread safe: the caller holds the world lock
+// (GameServer._mobLock).
 internal sealed class World
 {
     public readonly GameObject Root = new();
@@ -15,10 +14,15 @@ internal sealed class World
     public readonly MapRegistry Maps;
 
     // The containers, in tick order. Each walk is the one the list had before (the order is kept on purpose, the golden tick test holds it):
-    // Casts, Meteors, Zones go forward and also step what a step added (the list grew under the loop); Graves and Drops go from the last one.
+    // Casts, Meteors, Zones go forward and also step what a step added (the list grew under the loop); Summons, Graves and Drops go from the last one; Mobs and Blasts go forward over
+    // what was there at the start. Dots is not a container: its component walks the Mobs once more, after the summons and the pool blasts.
     public readonly Phase Casts;
     public readonly Phase Meteors;
+    public readonly Phase Mobs;
     public readonly Phase Zones;
+    public readonly Phase Summons;
+    public readonly Phase Blasts;
+    public readonly DotPhase Dots;
     public readonly Phase Graves;
     public readonly Phase Drops;
 
@@ -30,7 +34,13 @@ internal sealed class World
         Maps = Root.Add(new MapRegistry(assetsDir));
         Casts = Container(reverse: false, visitAppended: true);
         Meteors = Container(reverse: false, visitAppended: true);
+        Mobs = Container(reverse: false, visitAppended: false);
         Zones = Container(reverse: false, visitAppended: true);
+        Summons = Container(reverse: true, visitAppended: false);
+        Blasts = Container(reverse: false, visitAppended: false);
+        var dots = new GameObject();
+        Dots = dots.Add(new DotPhase { Mobs = Mobs });
+        Root.AddChild(dots);
         Graves = Container(reverse: true, visitAppended: false);
         Drops = Container(reverse: true, visitAppended: false);
     }
@@ -43,14 +53,16 @@ internal sealed class World
         return phase;
     }
 
-    // One container's step for a tick of ms milliseconds.
-    public void Run(Phase phase, int ms) => TreeUpdate.UpdateObject(phase.Owner, ms / 1000f);
+    // One tick of ms milliseconds: the clock first, then every container in order.
+    public void Step(int ms) => TreeUpdate.UpdateObject(Root, ms / 1000f);
 }
 
-// The world time in ms: it runs with Tick.
-internal sealed class WorldClock : Component
+// The world time in ms: it runs with Tick (the first component of the root, so it moves before the containers step).
+internal sealed class WorldClock : SimComponent
 {
     public long NowMs;
+
+    public override void Step(int ms) => NowMs += ms;
 }
 
 // The ids the world hands out, one counter for each kind (they start at 1, 0 means none).

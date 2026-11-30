@@ -294,6 +294,20 @@ public partial class FirePoisonCombatTests
         Assert.IsTrue(landed.All(s => s.attacker == 6));
     }
 
+    // R2 control: the same cast, never cancelled, lands (so the test above passes because of the cancel, not because nothing was thrown).
+    [TestMethod]
+    public void Ball_WithoutCancel_LandsAfterTheFlight()
+    {
+        using var assets = new TempAssets();
+        assets.AddWzSkill(BoltData());
+        var world = World(assets, (100, 100));
+        world.SkillStrike(7, 0, 100, true, new Random(1), Mage, Bolt, 78, attacker: 5);
+        Assert.AreEqual(0, world.Tick(100, new()).Strikes.Count); // in the air
+        var landed = new List<(MobWorld.Hit hit, int attacker)>();
+        for (int t = 0; t < 2000; t += 100) landed.AddRange(world.Tick(100, new()).Strikes);
+        Assert.AreEqual(4, landed.Count); // the four segments of Energy Bolt
+    }
+
     // R2: a ball already in the air (some of its flight done) is gone after CancelBalls, and the ticks that follow, across its landing time, bring no hit at all.
     [TestMethod]
     public void Ball_CancelBalls_WhileInTheAir_NoHitLandsAfterwards()

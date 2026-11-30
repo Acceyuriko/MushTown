@@ -5,8 +5,8 @@ public enum SummonMode : byte { Stand, Move, Attack }
 
 // A summoned object (Creeping Toxin's totem, Ifrit): it belongs to the player who cast it and stays for a while. A totem stands where it was cast; Ifrit follows its owner (Follow).
 // It knows no skill and no damage, and does nothing to mobs: what a summon does (a pool, an attack) belongs to the skill that made it, and its look to the client
-// (SummonFx plays the WZ summoned, stand, move, attack1 and die art). WaitMs is the time before it comes up. Held directly by MobWorld, never added to an object (like GroundZone).
-public sealed class SummonUnit : Component
+// (SummonFx plays the WZ summoned, stand, move, attack1 and die art). WaitMs is the time before it comes up. The server holds it on the summon's object beside LiveSummon (its first component, so it runs its time before the summon's own step).
+public sealed class SummonUnit : SimComponent
 {
     public int Uid;
     public int Map;
@@ -32,7 +32,7 @@ public sealed class SummonUnit : Component
     public int MsLeft => Math.Max(0, LifeMs - AgeMs);
 
     // Runs ms: the wait first, then the life.
-    public void Step(int ms)
+    public override void Step(int ms)
     {
         if (Over) return;
         if (WaitMs > 0)
