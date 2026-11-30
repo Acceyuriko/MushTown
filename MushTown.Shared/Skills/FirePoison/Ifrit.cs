@@ -21,6 +21,9 @@ namespace MushTown.Skills;
 [Skill(WzSkillData.Ifrit, StatTables.FirePoisonMage, Page = 3, Slot = 8)]
 public sealed class Ifrit : SkillDef
 {
+    // A summon that moves and attacks (SummonX, Follows); its hits set off nothing (no Ignite wall, no pool blast, no meteor: see MushTown.Server/Skills/FirePoison/Ifrit.cs).
+    public override SkillTraits Traits => SkillTraits.AttackSummon | SkillTraits.NoHitTriggers;
+
     public override ExportSpec Export { get; } = new ExportSpec().DefaultDelay(100) // its hit and summon frames have no delay in WZ
         .Layer("effect0", "effect0")
         .LateList("summon/summoned", "summoned").LateList("summon/stand", "stand").LateList("summon/move", "move")

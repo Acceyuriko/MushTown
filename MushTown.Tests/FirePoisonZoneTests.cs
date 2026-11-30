@@ -66,7 +66,7 @@ public partial class FirePoisonCombatTests
         Assert.IsFalse(zone.Contains(0, -101, 0));
     }
 
-    // The ground zone skills are the ones listed in WzSkillData.GroundZones (Poison Mist only); Explosion and Poison Breath are not.
+    // The ground zone skills are the ones with SkillTraits.GroundZone (Poison Mist only); Explosion and Poison Breath are not.
     [TestMethod]
     public void IsGroundZone_ReadsTheGroundZonesSet()
     {

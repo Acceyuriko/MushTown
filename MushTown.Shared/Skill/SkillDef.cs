@@ -18,10 +18,25 @@ public sealed class SkillAttribute : Attribute
     public bool Hidden { get; init; }
 }
 
+// What a skill is, besides its WZ numbers (what the server and the client read where they used to look an id up in a set). GroundZone: the cast puts its lt..rb box on the ground (Poison Mist): the box
+// hits what is inside every period, and hits once when it starts. PoolTotem: a totem on the floor that makes a pool (Creeping Toxin). AttackSummon: a summon that flies after its owner and attacks by itself (Ifrit).
+// NoHitTriggers: the hits of this skill do not set off what a hit sets off (Ignite's wall, Creeping Toxin's pool blasts, Meteor Shower's passive; the user's call, 2026-11-29: Ifrit).
+[Flags]
+public enum SkillTraits
+{
+    None = 0,
+    GroundZone = 1,
+    PoolTotem = 2,
+    AttackSummon = 4,
+    NoHitTriggers = 8,
+}
+
 // The base of every skill's main class. The registry makes one instance of each [Skill] class (a parameterless constructor) and sets Info from its attribute.
 public abstract class SkillDef
 {
     public SkillAttribute Info { get; internal set; } = null!;
+
+    public virtual SkillTraits Traits => SkillTraits.None;
 
     // What the export keeps of this skill's WZ node (see ExportSpec). The default is a plain damage skill; a skill that differs overrides it. The exporter and SkillValidator read it.
     public virtual ExportSpec Export => ExportSpec.Default;

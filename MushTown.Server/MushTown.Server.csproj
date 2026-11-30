@@ -10,4 +10,8 @@
     <ProjectReference Include="..\MushTown.Shared\MushTown.Shared.csproj" />
   </ItemGroup>
 
+  <ItemGroup>
+    <InternalsVisibleTo Include="MushTown.Tests" />
+  </ItemGroup>
+
 </Project>

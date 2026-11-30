@@ -158,19 +158,17 @@ public sealed class WzSkillData
 
     public double Value(string field, int level) => Common[field][level - 1];
 
-    // The skills that are ground zones (Poison Mist): the cast puts the lt..rb box on the ground for `time` seconds and the box hits everything inside
-    // once each period, instead of judging a single swing. Such a skill has no mobCount and no attackCount in its file.
-    public static readonly IReadOnlySet<int> GroundZones = new HashSet<int> { PoisonMist };
-
     // The skills whose WZ action is played as a script (steps of other actions, see ActionScript): the exporter reads their steps into Script. The other skills still play a plain swing.
     public static readonly IReadOnlySet<int> ActionScripts = new HashSet<int> { EnergyBolt, FlameOrb, PoisonBreath, Explosion, PoisonMist, ElementalAdaptation, FlameSweep, MistEruption, MeteorShower };
 
-    public bool IsGroundZone => GroundZones.Contains(SkillId);
+    // What kind of skill this is: the Traits of its main class (SkillDef.Traits). A ground zone (Poison Mist): the cast puts the lt..rb box on the ground for `time` seconds and the box hits everything inside
+    // once each period, instead of judging a single swing; such a skill has no mobCount and no attackCount in its file. A summon (Creeping Toxin) puts a totem (SummonUnit) on the ground that makes a pool zone that
+    // lives as long as it does. Ifrit is the summon that moves and attacks. They stay properties for the tests and the client (they are fields of the exported json too).
+    public bool IsGroundZone => Traits.HasFlag(SkillTraits.GroundZone);
+    public bool IsSummon => Traits.HasFlag(SkillTraits.PoolTotem);
+    public bool IsIfrit => Traits.HasFlag(SkillTraits.AttackSummon);
 
-    // The skills that put a totem (SummonUnit) on the ground: Creeping Toxin makes the totem and a pool zone that lives as long as it does. Ifrit (IsIfrit) is a summon too but has its own path in MobWorld.
-    public static readonly IReadOnlySet<int> Summons = new HashSet<int> { CreepingToxin };
-    public bool IsSummon => Summons.Contains(SkillId);
-    public bool IsIfrit => SkillId == Ifrit; // the summon that moves and attacks; the other summon (Creeping Toxin) is a totem with a pool
+    private SkillTraits Traits => SkillRegistry.Default.Find(SkillId)?.Traits ?? SkillTraits.None;
 
     // A summon with a WZ move list follows its owner: it goes with the owner to another map. (未核实: that a WZ move list means "follows its owner" is the developer's inference; no document says it.) One without it (the totem) stays where it is and is taken away when its owner leaves the map.
     public bool Follows => Art.ContainsKey("move");

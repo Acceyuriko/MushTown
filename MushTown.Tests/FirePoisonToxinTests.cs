@@ -356,6 +356,26 @@ public partial class FirePoisonCombatTests
         Assert.AreEqual(0, world.TakePoolBlasts().Count, "every pool blew up once, the ones that grew back are not ripe");
     }
 
+    // The totem runs out while chain blasts wait: the waiting blasts go with it (ToxinPools.Leaves(true)). Without that they would blow up pools whose zone is gone. A fire hit 300 ms before the totem
+    // ends blows up two pools and queues the chain (600 ms apart); the totem ends 300 ms later, and nothing more blows up and nothing throws.
+    [TestMethod]
+    public void CreepingToxin_TotemEndsWhileChainBlastsWait_TheQueuedBlastsGoWithIt()
+    {
+        using var assets = new TempAssets();
+        assets.AddWzSkill(ToxinData());
+        assets.AddWzSkill(FireData());
+        var (world, _) = ToxinRun(assets, Floor, 0, 59800);
+        world.SkillStrike(7, 300, 100, true, new Random(2), Mage, Bolt, 78);
+        Assert.AreEqual(2, world.TakePoolBlasts().Count);
+        Assert.IsTrue(world.Tree.Blasts.Live<MushTown.Skills.PoolBlast>().Any(), "the chain is queued");
+        world.TakeSummons();
+        ZoneRun(world, 400); // the totem ends inside these ticks
+        Assert.IsTrue(world.TakeSummons().Single().Gone);
+        Assert.AreEqual(0, world.Tree.Blasts.Live<MushTown.Skills.PoolBlast>().Count(), "the queued chain went with the totem");
+        ZoneRun(world, 2000); // past every chain wait
+        Assert.AreEqual(0, world.TakePoolBlasts().Count, "no pool of a gone totem blows up");
+    }
+
     // Two blasts in the same tick cut the final damage of the later one on a mob both hit. The cast blows up the pools at 232 (box 42..422) and 432 (box 242..622) together: the mob at 300 is in
     // both boxes. The pool at 232 blows up first and hits it full; the pool at 432 hits it with WZ u2 (60%) less final damage (the window t is 0.4 s). The mob walks about 1 px a second.
     [TestMethod]

@@ -1,4 +1,5 @@
 using MushTown.Shared;
+using MushTown.Skills;
 
 namespace MushTown.Server;
 
@@ -33,6 +34,7 @@ internal sealed class World
         Uids = Root.Add(new Uids());
         Assets = Root.Add(new ServerAssets(assetsDir));
         Maps = Root.Add(new MapRegistry(assetsDir));
+        Root.Add(new ToxinBlastLog());
         Casts = Container(reverse: false, visitAppended: true);
         Meteors = Container(reverse: false, visitAppended: true);
         Mobs = Container(reverse: false, visitAppended: false);

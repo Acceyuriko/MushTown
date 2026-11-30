@@ -10,7 +10,7 @@ namespace MushTown.Skills;
 //   cast layer) and tile0..tile8 (the looping puffs of the ground zone), all in Art with origins and delays). The skill window's page III lists it;
 //   an old export makes the client stop at start (no wz def for the page III id, or no effect1 / tile art: Menu.cs refuses it): run `export`.
 //   Poison Mist got its head icon (Art["mob"], 12 pictures under assets/skill/wz/2111003/mob/): the icon over a mob that has its DoT. An old json has no mob art and Menu.cs refuses it: run `export`.
-//   Poison Mist (211.img) is a ground zone (WzSkillData.GroundZones): besides effect (the cast) and hit it keeps effect1 (a second cast layer, played with
+//   Poison Mist (211.img) is a ground zone (SkillTraits.GroundZone): besides effect (the cast) and hit it keeps effect1 (a second cast layer, played with
 //   the first) and tile/0..8 (nine looping puffs of 8 pictures; the client lays them out, see GroundZoneFx) as Art["effect1"], Art["tile0"]..Art["tile8"] (png under 2111003/effect1/ and 2111003/tile<i>/).
 // Shot:
 //   Poison Mist (2111003) is a ground zone: it judges and shows from the action's attack frame (480 ms + one tick), so it needs --flyms 700 or more to show the mist; the
@@ -20,6 +20,8 @@ namespace MushTown.Skills;
 [Skill(WzSkillData.PoisonMist, StatTables.FirePoisonMage, Page = 2, Slot = 6)]
 public sealed class PoisonMist : SkillDef
 {
+    public override SkillTraits Traits => SkillTraits.GroundZone;
+
     public override ExportSpec Export { get; } = Build();
 
     private static ExportSpec Build()

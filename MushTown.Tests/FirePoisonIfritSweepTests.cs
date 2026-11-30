@@ -3,7 +3,7 @@ using MushTown.Shared;
 
 namespace MushTown.Tests;
 
-// Ifrit is a summon of the caster with no pools. A fire cast of the same caster (Flame Sweep) looks for the caster's Creeping Toxin pools to blow up (DetonatePool); it must pass over
+// Ifrit is a summon of the caster with no pools. A fire cast of the same caster (Flame Sweep) looks for the caster's Creeping Toxin pools to blow up (ToxinPools.Detonate); it must pass over
 // Ifrit. It once read Ifrit's missing zone, threw inside the tick, and the server's tick loop (a task nobody awaits) died: no mob, no summon moved after that (T-20261129203343).
 public partial class FirePoisonCombatTests
 {

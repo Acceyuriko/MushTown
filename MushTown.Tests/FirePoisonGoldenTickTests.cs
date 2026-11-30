@@ -49,6 +49,14 @@ public partial class FirePoisonCombatTests
         return d;
     }
 
+    // The totem of Creeping Toxin lasts 30 s here (WZ: 60 s) and Ifrit 30 s (WZ: 600 s), so that the scenario sees them run out on their own (the Gone event of a summon that ends, and its pool).
+    private static WzSkillData ShortToxinData()
+    {
+        var data = ToxinData();
+        data.Common["time"] = SkillFormula.Levels("30", 14);
+        return data;
+    }
+
     private sealed class TickRecorder
     {
         public readonly StringBuilder Text = new();
@@ -83,7 +91,7 @@ public partial class FirePoisonCombatTests
             using var assets = new TempAssets();
             foreach (var wz in new[]
             {
-                IfritData(), IgniteData(), MeteorPassiveData(), MeteorData(), FlameSweepData(), FlameHazeData(), MistData(), MistEruptionData(), ToxinData(), BlastData(), OrbData(),
+                IfritData("30"), IgniteData(), MeteorPassiveData(), MeteorData(), FlameSweepData(), FlameHazeData(), MistData(), MistEruptionData(), ShortToxinData(), BlastData(), OrbData(),
                 BreathData(), BoltData(false, "f", attackDelayMs: 0), MasteryData(), WeaknessData(), GoldenMarkData()
             })
                 assets.AddWzSkill(wz);
@@ -133,59 +141,62 @@ public partial class FirePoisonCombatTests
             }
             var script = new Dictionary<int, Action>
             {
-                [0] = () => { Cast(1, Toxin, 100, 1); Cast(1, Ifrit, 150, 2); },
-                [2] = () => Cast(2, Mist, 270, 3, false),
-                [5] = () => Cast(1, Haze, 202, 4),
-                [8] = () => Cast(1, Bolt, 78, 5),
-                [12] = () => Cast(1, Meteor, 315, 6),
-                [16] = () => Cast(1, Breath, 180, 7),
-                [20] = () => Cast(1, Sweep, 200, 8),
-                [25] = () => Cast(2, Blast, 405, 9),
-                [28] = () => Cast(1, Orb, 301, 10, false),
-                [30] = () => Cast(1, Mastery, 272, 11),
-                [35] = () => Cast(1, Eruption, 125, 12),
-                [36] = () => { Swing(1, 13); Swing(2, 14, false); },
-                [45] = () => { Cast(2, Toxin, 100, 17, false); Cast(2, Ifrit, 150, 18, false); },
-                [50] = () => Cast(1, Haze, 202, 19),
-                [55] = () => Cast(1, Sweep, 200, 20),
-                [60] = () => rec.Line($"  p2 drops {world.DropItem(7, 300, 100, "use", DropKind.Item, 2000002, 3)}"),
-                [61] = () => rec.Line($"  p2 drops {world.DropItem(7, 310, 100, "", DropKind.Mesos, 0, 0, 5000)}"),
-                [70] = () => Pick(7, world.DropsOn(7).FirstOrDefault()?.X ?? 0, 100),
-                [71] = () => Pick(7, 5000, 100), // too far: the pickup misses
-                [80] = () => { Cast(1, Meteor, 315, 21); Cast(2, Eruption, 125, 22, false); },
-                [90] = () => { Cast(1, Bolt, 78, 23); Cast(2, Bolt, 78, 24, false); },
-                [100] = () => { pos[1] = (7, 150); pos[2] = (7, 80); },
-                [120] = () => Cast(1, Mist, 270, 25),
-                [130] = () => Cast(1, Haze, 202, 26),
-                [140] = () => { Cast(1, Sweep, 200, 27); Cast(2, Mastery, 272, 28); },
-                [150] = () => Leave(1, 8, 100, true), // the Ifrit follows, the totem and the mist stay behind and go
-                [152] = () => Cast(1, Haze, 202, 29),
-                [158] = () => Cast(1, Meteor, 315, 30),
-                [170] = () => Cast(1, Sweep, 200, 31),
-                [175] = () => Cast(1, Toxin, 100, 32),
-                [190] = () => Cast(1, Sweep, 200, 33),
-                [200] = () => Cast(1, Eruption, 125, 34),
-                [210] = () => Cast(1, Blast, 405, 35),
-                [220] = () => Leave(2, 8, -50, false), // the second caster takes its totem with it: it goes
-                [235] = () => Cast(2, Haze, 202, 36),
-                [240] = () => Cast(1, Breath, 180, 37),
-                [250] = () => { Cast(1, Meteor, 315, 38); Cast(2, Meteor, 315, 39); },
-                [270] = () => Leave(1, 7, 200, true), // back: the Ifrit follows again
-                [280] = () => { Cast(1, Haze, 202, 40); Cast(1, Toxin, 100, 41); },
-                [300] = () => Cast(1, Sweep, 200, 42),
-                [310] = () => Cast(1, Meteor, 315, 43),
-                [320] = () => Cast(1, Orb, 301, 44),
-                [330] = () => { world.CancelSummons(1); rec.Line("  p1 died"); }, // the death: Ifrit and the totem go
-                [340] = () => Cast(1, Eruption, 125, 45),
-                [350] = () => Cast(1, Meteor, 315, 46),
-                [360] = () => Cast(1, Haze, 202, 47),
-                [380] = () => Cast(1, Blast, 405, 48),
-                [400] = () => Cast(1, Meteor, 315, 49),
-                [420] = () => Cast(1, Blast, 405, 50),
-                [450] = () => Cast(1, Meteor, 315, 51),
-                [480] = () => Cast(1, Meteor, 315, 52),
-                [500] = () => Pick(7, world.DropsOn(7).FirstOrDefault()?.X ?? 0, 100),
-                [520] = () => { world.CancelSummons(2); world.CancelZones(2); world.CancelBalls(2); world.CancelDoTs(2); rec.Line("  p2 gone"); },
+                { 0, () => { Cast(1, Toxin, 100, 1); Cast(1, Ifrit, 150, 2); } },
+                { 2, () => Cast(2, Mist, 270, 3, false) },
+                { 5, () => Cast(1, Haze, 202, 4) },
+                { 8, () => Cast(1, Bolt, 78, 5) },
+                { 12, () => Cast(1, Meteor, 315, 6) },
+                { 16, () => Cast(1, Breath, 180, 7) },
+                { 20, () => Cast(1, Sweep, 200, 8) },
+                { 25, () => Cast(2, Blast, 405, 9) },
+                { 28, () => Cast(1, Orb, 301, 10, false) },
+                { 30, () => Cast(1, Mastery, 272, 11) },
+                { 35, () => Cast(1, Eruption, 125, 12) },
+                { 36, () => { Swing(1, 13); Swing(2, 14, false); } },
+                { 45, () => { Cast(2, Toxin, 100, 17, false); Cast(2, Ifrit, 150, 18, false); } },
+                { 50, () => Cast(1, Haze, 202, 19) },
+                { 55, () => Cast(1, Sweep, 200, 20) },
+                { 60, () => rec.Line($"  p2 drops {world.DropItem(7, 300, 100, "use", DropKind.Item, 2000002, 3)}") },
+                { 61, () => rec.Line($"  p2 drops {world.DropItem(7, 310, 100, "", DropKind.Mesos, 0, 0, 5000)}") },
+                { 70, () => Pick(7, world.DropsOn(7).FirstOrDefault()?.X ?? 0, 100) },
+                { 71, () => Pick(7, 5000, 100) }, // too far: the pickup misses
+                { 80, () => { Cast(1, Meteor, 315, 21); Cast(2, Eruption, 125, 22, false); } },
+                { 90, () => { Cast(1, Bolt, 78, 23); Cast(2, Bolt, 78, 24, false); } },
+                { 100, () => { pos[1] = (7, 150); pos[2] = (7, 80); } },
+                { 120, () => Cast(1, Mist, 270, 25) },
+                { 130, () => Cast(1, Haze, 202, 26) },
+                { 140, () => { Cast(1, Sweep, 200, 27); Cast(2, Mastery, 272, 28); } },
+                { 150, () => Leave(1, 8, 100, true) }, // the Ifrit follows, the totem and the mist stay behind and go
+                { 152, () => Cast(1, Haze, 202, 29) },
+                { 158, () => Cast(1, Meteor, 315, 30) },
+                { 170, () => Cast(1, Sweep, 200, 31) },
+                { 175, () => Cast(1, Toxin, 100, 32) },
+                { 190, () => Cast(1, Sweep, 200, 33) },
+                { 200, () => Cast(1, Eruption, 125, 34) },
+                { 210, () => Cast(1, Blast, 405, 35) },
+                { 220, () => Leave(2, 8, -50, false) }, // the second caster takes its totem with it: it goes
+                { 235, () => Cast(2, Haze, 202, 36) },
+                { 240, () => Cast(1, Breath, 180, 37) },
+                { 250, () => { Cast(1, Meteor, 315, 38); Cast(2, Meteor, 315, 39); } },
+                { 270, () => Leave(1, 7, 200, true) }, // back: the Ifrit follows again
+                { 280, () => { Cast(1, Haze, 202, 40); Cast(1, Toxin, 100, 41); } },
+                { 300, () => Cast(1, Sweep, 200, 42) },
+                { 310, () => Cast(1, Meteor, 315, 43) },
+                { 320, () => Cast(1, Orb, 301, 44) },
+                { 330, () => { world.CancelSummons(1); rec.Line("  p1 died"); } }, // the death: Ifrit and the totem go
+                { 315, () => Cast(1, Ifrit, 150, 54) }, // an Ifrit again, so that the cancel at tick 330 takes one
+                { 335, () => Cast(1, Ifrit, 150, 55) }, // and another after it: the casts of the last part of the scenario run with an Ifrit up (it runs out at about tick 640)
+                { 340, () => Cast(1, Eruption, 125, 45) },
+                { 350, () => Cast(1, Meteor, 315, 46) },
+                { 360, () => Cast(1, Haze, 202, 47) },
+                { 380, () => Cast(1, Blast, 405, 48) },
+                { 400, () => Cast(1, Meteor, 315, 49) },
+                { 420, () => Cast(1, Blast, 405, 50) },
+                { 450, () => Cast(1, Meteor, 315, 51) },
+                { 480, () => Cast(1, Meteor, 315, 52) },
+                { 500, () => Pick(7, world.DropsOn(7).FirstOrDefault()?.X ?? 0, 100) },
+                { 560, () => Cast(1, Toxin, 100, 53) }, // nobody cancels this totem: it runs out on its own at about tick 860
+                { 520, () => { world.CancelSummons(2); world.CancelZones(2); world.CancelBalls(2); world.CancelDoTs(2); rec.Line("  p2 gone"); } },
             };
             for (int tick = 0; tick < 900; tick++)
             {
@@ -264,5 +275,29 @@ public partial class FirePoisonCombatTests
             Assert.IsTrue(text.Contains(kind), $"the golden scenario never produced '{kind.Trim()}'");
         foreach (int skill in new[] { Ifrit, Sweep, Toxin, Meteor, Eruption, Haze, Mist, Blast, Orb, Breath, Bolt, Mastery, Ignite, MeteorDrop })
             Assert.IsTrue(text.Contains($"Skill = {skill},"), $"no hit of skill {skill} in the golden scenario");
+    }
+
+    // R6: a summon that runs out on its own must be in the scenario (not only the ones a Cancel takes): Ifrit (30 s here) at tick 304 and the last totem (30 s) at tick 860, each with its Gone event; and the Ifrit of the last part (see below).
+    [TestMethod]
+    public void GoldenTick_FirePoisonScenario_CoversSummonsThatRunOut()
+    {
+        string text = RunGoldenScenario();
+        string Tick(int n)
+        {
+            int a = text.IndexOf($"\nT{n}\n", StringComparison.Ordinal);
+            return text.Substring(a, text.IndexOf($"\nT{n + 1}\n", a + 1, StringComparison.Ordinal) - a);
+        }
+        StringAssert.Contains(Tick(304), $"Skill = {Ifrit}, Map = 7");
+        StringAssert.Contains(Tick(304), "Gone = True");
+        StringAssert.Contains(Tick(860), $"Skill = {Toxin}, Map = 7");
+        StringAssert.Contains(Tick(860), "Gone = True");
+        // An Ifrit is up in the last part too (cast at ticks 315 and 335 by p1): the one of tick 315 is taken away by the death at tick 330 (CancelSummons), the one of tick 335 is there in the state of ticks
+        // 350 and 600 (the casts of that part run with it up) and runs out at tick 639.
+        StringAssert.Contains(Tick(330), $"Skill = {Ifrit}, Map = 7");
+        StringAssert.Contains(Tick(330), "Gone = True");
+        foreach (int n in new[] { 350, 600 })
+            StringAssert.Contains(Tick(n), $"Skill = {Ifrit},");
+        StringAssert.Contains(Tick(639), $"Skill = {Ifrit}, Map = 7");
+        StringAssert.Contains(Tick(639), "Gone = True");
     }
 }

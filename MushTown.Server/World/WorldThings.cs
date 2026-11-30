@@ -130,60 +130,26 @@ internal sealed class LiveMob : SimComponent
     public override void Step(int ms) => Run(Mob, ms);
 }
 
-// A summon and the pool zone it made (0: none), so that a summon that ends takes its pool with it. Its pools are the pieces of the pool (ToxinPoolLayout) that blow up one by one.
-// Pools and ZoneUid are for Creeping Toxin only: Ifrit does not use them. Pct and Element are Ifrit's: the numbers of the cast that its attacks use.
-// The object holds the SummonUnit first (its time runs there), then this: a summon that is up acts (Act), one that is over is dead and tells the world (Ended).
+// A summon of the Summons container. The object holds the SummonUnit first (its time runs there), then this, then the parts the skill added (Ifrit's brain, Creeping Toxin's pools): a summon whose time is
+// over is dead and tells the world (Ended).
 internal sealed class LiveSummon : SimComponent
 {
     public SummonUnit Unit = null!;
-    public int ZoneUid;
     public WzSkillData Wz = null!;
-    public Build Build;
-    public Random Rng = null!;
-    public int Pct;
-    public AttackElement Element;
-    public List<LivePool> Pools = new();
-    public Action<LiveSummon, int> Act = null!;
     public Action<LiveSummon> Ended = null!;
 
     public override void Step(int ms)
     {
-        if (!Unit.Over)
-        {
-            Act(this, ms);
-            return;
-        }
+        if (!Unit.Over) return;
         Owner.Dead = true;
         Ended(this);
     }
 }
 
-// One pool: where it stands (the middle and the width of its puddle), when it is there (Born, ms of the zone's age: the spreading reaches it, or it grows back after a blast) and
-// whether it is already set to blow up.
-internal sealed class LivePool
+// A part of a summon (a component of its object) that has something to clean up when the summon goes. timeUp: its time ran out (false: it was taken away early, its owner left).
+internal interface ISummonPart
 {
-    public float Center;
-    public int Width;
-    public int Born;
-    public bool Queued;
-}
-
-// A pool that a blast next to it set off: it blows up after DueMs (the chain wait, WZ y of the blast).
-internal sealed class PoolBlast : SimComponent
-{
-    public LiveSummon Summon = null!;
-    public int Index;
-    public int DueMs;
-    public int Attacker;
-    public Action<PoolBlast> Due = null!;
-
-    public override void Step(int ms)
-    {
-        DueMs -= ms;
-        if (DueMs > 0) return;
-        Owner.Dead = true;
-        Due(this);
-    }
+    void Leaves(bool timeUp);
 }
 
 // The DoT pass: after the summons and the pool blasts, it walks the mobs of the Mobs container once more (so it cannot be a step of the mob itself, which runs earlier in the tick).
