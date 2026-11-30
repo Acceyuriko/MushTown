@@ -27,10 +27,7 @@ public sealed partial class GameServer : IDisposable
     private readonly int _port;
     private readonly Action<Exception> _onFatal;
     private readonly MobWorld _mobs;
-    private readonly object _mobLock = new(); // guards _pos/_builds/_names/_questLogs and the MobWorld (read loops run per client)
-    private readonly Dictionary<int, (int map, float x, float y, bool facing)> _pos = new();
-    private readonly HashSet<int> _away = new(); // in the cash shop: out of _pos, no attacks/pickups/party invites
-    private readonly Dictionary<int, Build> _builds = new(); // combat stats per client (missing = beginner default)
+    private readonly object _mobLock = new(); // guards _names/_questLogs and the MobWorld, which holds the players too (their place, away flag and combat stats per client: missing = beginner default) (read loops run per client)
     private readonly Dictionary<int, (string name, int plate)> _names = new(); // name tags per client (missing = CLI session)
     private readonly Dictionary<int, AppearanceEvent> _appearances = new(); // latest look per client (missing = plain beginner)
     private readonly Dictionary<int, QuestData> _questDefs = new(); // quest defs (shared ref: one log per client over these)
@@ -107,9 +104,8 @@ public sealed partial class GameServer : IDisposable
                 await Task.Delay(TickMs, ct);
                 lock (_mobLock)
                 {
-                    var players = new List<(int id, int map, float x, float y)>();
-                    foreach (var kv in _pos) players.Add((kv.Key, kv.Value.map, kv.Value.x, kv.Value.y));
-                    var ev = _mobs.Tick(TickMs, players);
+                    var players = _mobs.Players.Snapshot();
+                    var ev = _mobs.Tick(TickMs);
                     foreach (var s in ev.Strikes) // the balls that arrived: their damage lands now
                         BroadcastHit(s.hit, s.attacker);
                     BroadcastZones(); // a hit that landed now may have started Ignite's wall
@@ -222,9 +218,7 @@ public sealed partial class GameServer : IDisposable
             BroadcastZones();
             BroadcastSummons();
             BroadcastPoolBlasts();
-            _pos.Remove(id);
-            _away.Remove(id);
-            _builds.Remove(id);
+            _mobs.Players.Remove(id);
             _names.Remove(id);
             _appearances.Remove(id);
             _questLogs.Remove(id);
@@ -251,7 +245,7 @@ public sealed partial class GameServer : IDisposable
         bool had;
         lock (_mobLock)
         {
-            _away.Add(id);
+            _mobs.Players.SetAway(id, true);
             _mobs.CancelBalls(id); // a cash-shop entry leaves the map (it counts as leaving): its balls, DoTs and zones go
             _mobs.CancelDoTs(id);
             _mobs.CancelSummons(id);
@@ -259,7 +253,7 @@ public sealed partial class GameServer : IDisposable
             BroadcastZones();
             BroadcastSummons();
             BroadcastPoolBlasts();
-            had = _pos.Remove(id);
+            had = _mobs.Players.ClearPos(id);
         }
         if (had) Broadcast(Net.Encode(Net.Leave, w => w.Write(id)));
     }
@@ -369,7 +363,7 @@ public sealed partial class GameServer : IDisposable
         if (payload[0] == Net.Build && payload.Length == 125)
         {
             lock (_mobLock)
-                _builds[id] = new Build(
+                _mobs.Players.SetBuild(id, new Build(
                     BitConverter.ToInt64(payload, 1),
                     BitConverter.ToInt64(payload, 9),
                     BitConverter.ToInt64(payload, 17),
@@ -397,7 +391,7 @@ public sealed partial class GameServer : IDisposable
                     BitConverter.ToInt32(payload, 109),
                     BitConverter.ToInt32(payload, 113),
                     BitConverter.ToInt32(payload, 117),
-                    BitConverter.ToInt32(payload, 121));
+                    BitConverter.ToInt32(payload, 121)));
             return;
         }
         if (payload[0] != Net.State || payload.Length != 20)
@@ -407,15 +401,15 @@ public sealed partial class GameServer : IDisposable
         float y = BitConverter.ToSingle(payload, 13);
         bool facing = payload[19] != 0;
         bool first, switched;
-        // The map sync must finish before the next entrant writes _pos:
+        // The map sync must finish before the next entrant writes its place:
         // otherwise that entrant's State can see the first player and replay
         // its look twice, once in the sync and once when the look changes.
         lock (_mobLock)
         {
-            _away.Remove(id); // a State after the shop returns to the saved map
-            first = !_pos.TryGetValue(id, out var old);
+            _mobs.Players.SetAway(id, false); // a State after the shop returns to the saved map
+            first = !_mobs.Players.TryGetPos(id, out var old);
             switched = !first && old.map != map;
-            _pos[id] = (map, x, y, facing);
+            _mobs.Players.SetPos(id, map, x, y, facing);
             if (switched)
             {
                 _mobs.CancelBalls(id); // the balls it threw on the old map do not land
@@ -456,7 +450,7 @@ public sealed partial class GameServer : IDisposable
         lock (_mobLock)
         {
             _appearances[id] = look;
-            if (_pos.TryGetValue(id, out var p)) SendToMap(p.map, frame, id);
+            if (_mobs.Players.TryGetPos(id, out var p)) SendToMap(p.map, frame, id);
         }
     }
 
@@ -469,7 +463,7 @@ public sealed partial class GameServer : IDisposable
         lock (_mobLock)
         {
             foreach (var kv in _appearances)
-                if (kv.Key != id && _pos.TryGetValue(kv.Key, out var p) && p.map == map)
+                if (kv.Key != id && _mobs.Players.TryGetPos(kv.Key, out var p) && p.map == map)
                     Send(client, Net.AppearanceFrame(kv.Value));
             if (_appearances.TryGetValue(id, out var mine))
                 SendToMap(map, Net.AppearanceFrame(mine), id);
@@ -479,8 +473,8 @@ public sealed partial class GameServer : IDisposable
     // One frame to every client on a map except the sender. Caller holds _mobLock.
     private void SendToMap(int map, byte[] frame, int exceptId)
     {
-        foreach (var kv in _pos)
-            if (kv.Key != exceptId && kv.Value.map == map && _clients.TryGetValue(kv.Key, out var client))
+        foreach (var p in _mobs.Players.Placed())
+            if (p.id != exceptId && p.map == map && _clients.TryGetValue(p.id, out var client))
                 Send(client, frame);
     }
 
@@ -657,8 +651,8 @@ public sealed partial class GameServer : IDisposable
     {
         lock (_mobLock)
         {
-            if (!_pos.TryGetValue(id, out var p)) return; // no State yet: nothing to judge from
-            if (!_builds.TryGetValue(id, out var build)) build = Progression.Beginner;
+            if (!_mobs.Players.TryGetPos(id, out var p)) return; // no State yet: nothing to judge from
+            if (!_mobs.Players.TryGetBuild(id, out var build)) build = Progression.Beginner;
             if (build.WeaponAtk <= 0) return; // empty hand: the swing was a client bug or a foreign client
             foreach (var h in _mobs.Strike(p.map, p.x, p.y, p.facing, Random.Shared, build, id))
                 BroadcastHit(h, id);
@@ -680,7 +674,7 @@ public sealed partial class GameServer : IDisposable
     {
         lock (_mobLock)
         {
-            if (!_pos.TryGetValue(id, out var p)) return; // no State yet: nothing to judge from
+            if (!_mobs.Players.TryGetPos(id, out var p)) return; // no State yet: nothing to judge from
             bool damage = _mobs.IsDamageSkill(skill); // unknown id throws: a foreign client
             Broadcast(Net.Encode(Net.SkillFx, w =>
             {
@@ -693,7 +687,7 @@ public sealed partial class GameServer : IDisposable
                 w.Write((byte)(skill == WzSkillData.ElementalAdaptation && pct == Net.BlockPct ? 1 : 0)); // only the shield reports a blocked status this way
             }), id);
             if (!damage) return; // utility/buff: the effect is the whole message
-            if (!_builds.TryGetValue(id, out var build)) build = Progression.Beginner;
+            if (!_mobs.Players.TryGetBuild(id, out var build)) build = Progression.Beginner;
             foreach (var h in _mobs.SkillStrike(p.map, p.x, p.y, p.facing, Random.Shared, build, skill, pct, id))
                 BroadcastHit(h, id);
             foreach (var b in _mobs.TakeLaunches()) // a ball is thrown: everyone sees it fly, the damage comes on arrival
@@ -833,7 +827,7 @@ public sealed partial class GameServer : IDisposable
     {
         lock (_mobLock)
         {
-            if (!_pos.TryGetValue(id, out var p)) return; // no State yet: nothing to judge from
+            if (!_mobs.Players.TryGetPos(id, out var p)) return; // no State yet: nothing to judge from
             var d = _mobs.Pickup(uid, p.map, p.x, p.y);
             if (d == null) return;
             BroadcastDropTake(d.Uid, d.Map, id, d.Kind, d.Id, d.Count, d.Amount);
@@ -874,12 +868,12 @@ public sealed partial class GameServer : IDisposable
 
     // Elemental Drain layers: once a tick, each player who has the skill gets the count near him (the caster's own DoT skills on the nearby mobs),
     // sent to that player every tick; the client draws the buff icon and the two stat rows from it. Caller holds
-    // _mobLock (players is that tick's _pos snapshot).
+    // _mobLock (players is that tick's snapshot of the players' places).
     private void BroadcastDrainLayers(List<(int id, int map, float x, float y)> players)
     {
         foreach (var p in players)
         {
-            if (!_builds.TryGetValue(p.id, out var build) || build.DrainMax <= 0) continue;
+            if (!_mobs.Players.TryGetBuild(p.id, out var build) || build.DrainMax <= 0) continue;
             int layers = _mobs.DrainLayers(p.map, p.x, p.y, build.DrainMax, p.id);
             if (_clients.TryGetValue(p.id, out var client))
                 Send(client, Net.Encode(Net.DrainStacks, w => w.Write((byte)layers)));
@@ -898,7 +892,7 @@ public sealed partial class GameServer : IDisposable
         else if (itemId <= 0 || count <= 0) return;
         lock (_mobLock)
         {
-            if (!_pos.TryGetValue(id, out var p)) return; // no State yet: nothing to drop from
+            if (!_mobs.Players.TryGetPos(id, out var p)) return; // no State yet: nothing to drop from
             if (tab == "") _mobs.DropItem(p.map, p.x, p.y, "", DropKind.Mesos, 0, 0, amount);
             else _mobs.DropItem(p.map, p.x, p.y, tab, DropKind.Item, itemId, count);
             BroadcastFreshDrops();

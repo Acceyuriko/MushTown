@@ -191,10 +191,16 @@ public sealed class MobWorld
         return list;
     }
 
+    // The players of the world (where they stand, their builds, who is in the cash shop): the net server keeps them here, and Tick(ms) steps the world with them.
+    public Players Players => _world.Players;
+
+    // One tick with the players the world holds.
+    public TickEvents Tick(int ms) => Tick(ms, Players.Snapshot());
+
     // One AI step (net: 100ms server ticks; local: every frame). Each mob
     // chases its nearest in-range player or wanders its platform, turns at
     // edges and VR walls, falls when pushed off, and touches what it
-    // reaches. Graves re-plant, drops expire. Moves only cover maps with a
+    // reaches. Graves re-plant, drops expire. This form takes the players as a list (tests, a local world: the list is the truth, the world's own players are not read). Moves only cover maps with a
     // player on them (empty maps sleep: nobody watches). Fully deterministic
     // (no random turns or pauses): the same ticks always walk the same line.
     public TickEvents Tick(int ms, List<(int id, int map, float x, float y)> players)

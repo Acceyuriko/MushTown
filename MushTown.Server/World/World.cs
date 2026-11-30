@@ -25,6 +25,7 @@ internal sealed class World
     public readonly DotPhase Dots;
     public readonly Phase Graves;
     public readonly Phase Drops;
+    public readonly Players Players; // not a container of the tick: the players have no step
 
     public World(string assetsDir)
     {
@@ -43,6 +44,9 @@ internal sealed class World
         Root.AddChild(dots);
         Graves = Container(reverse: true, visitAppended: false);
         Drops = Container(reverse: true, visitAppended: false);
+        var players = new GameObject();
+        Players = players.Add(new Players());
+        Root.AddChild(players);
     }
 
     private Phase Container(bool reverse, bool visitAppended)

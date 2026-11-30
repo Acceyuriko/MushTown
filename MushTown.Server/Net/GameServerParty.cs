@@ -62,9 +62,9 @@ public sealed partial class GameServer
     {
         lock (_mobLock)
         {
-            if (_away.Contains(a) || _away.Contains(b)) return false;
-            int ma = _pos.TryGetValue(a, out var pa) ? pa.map : 0;
-            int mb = _pos.TryGetValue(b, out var pb) ? pb.map : 0;
+            if (_mobs.Players.IsAway(a) || _mobs.Players.IsAway(b)) return false;
+            int ma = _mobs.Players.TryGetPos(a, out var pa) ? pa.map : 0;
+            int mb = _mobs.Players.TryGetPos(b, out var pb) ? pb.map : 0;
             return ma == mb;
         }
     }
@@ -166,8 +166,8 @@ public sealed partial class GameServer
         int[] others;
         lock (_mobLock)
         {
-            int map = _pos.TryGetValue(id, out var p) ? p.map : 0;
-            others = _pos.Where(kv => kv.Value.map == map && kv.Key != id).Select(kv => kv.Key).ToArray();
+            int map = _mobs.Players.TryGetPos(id, out var p) ? p.map : 0;
+            others = _mobs.Players.Placed().Where(q => q.map == map && q.id != id).Select(q => q.id).ToArray();
         }
         var players = new List<PartyMember>();
         foreach (int other in others)
@@ -240,7 +240,7 @@ public sealed partial class GameServer
             {
                 if (m == killer) continue;
                 if (!_clients.TryGetValue(m, out var c)) continue; // gone already
-                if (!_pos.TryGetValue(m, out var p) || p.map != map) continue;
+                if (!_mobs.Players.TryGetPos(m, out var p) || p.map != map) continue;
                 if (!_questLogs.TryGetValue(m, out var q) || q.chara.Level < floor) continue;
                 sharing.Add(c);
             }

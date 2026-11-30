@@ -194,13 +194,13 @@ public sealed class NetTests
             IgniteProp: 25, FerventPct: 26, PoisonMistDotPct: 27, MeteorProp: 28);
         a.SendBuild(build);
         const System.Reflection.BindingFlags priv = System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic;
-        var builds = (Dictionary<int, Build>)typeof(GameServer).GetField("_builds", priv)!.GetValue(server)!;
-        object mobLock = typeof(GameServer).GetField("_mobLock", priv)!.GetValue(server)!; // the server's own lock for _builds
+        var players = ((MobWorld)typeof(GameServer).GetField("_mobs", priv)!.GetValue(server)!).Players; // the builds live in the world's players (R3)
+        object mobLock = typeof(GameServer).GetField("_mobLock", priv)!.GetValue(server)!; // the server's own lock for the players
         Build got = default;
         for (int i = 0; i < 500; i++)
         {
             lock (mobLock)
-                if (builds.TryGetValue(a.PlayerId, out got)) break;
+                if (players.TryGetBuild(a.PlayerId, out got)) break;
             Thread.Sleep(10);
         }
         Assert.AreEqual(build, got);
