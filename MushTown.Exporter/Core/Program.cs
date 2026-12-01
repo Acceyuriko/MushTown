@@ -12,6 +12,7 @@ using MushTown.Exporter;
 //   uipng    [Category] <node-path> <out.png>   save one canvas as png
 //   export   [DataDir] [OutDir]               export map + character assets
 //   sound    [OutDir]                        export only the sounds
+//   vcore    [OutDir]                        export only the V Matrix node table (assets/vmatrix.json)
 //   panel    <name> [OutDir]                  export one panel's art (inventory|stat|skill|passive|quest|map|keys|menu|quickmenu|chat|shop|buff|guide|party|cashshop)
 //   questscan <npcid> [<npcid>...]       list quests starting/ending at these NPCs
 //   pick item <folder> <prefix>          list Character part ids with names
@@ -35,6 +36,7 @@ using MushTown.Exporter;
 //             got the Miss word and effect/hurtdmg/Miss.png; an old hurtdmg.json has no Miss word and the client fails on a dodge).
 //           - the monster MP was added (the mob json got MaxMp from WZ info/maxMP; MP Eater absorbs it). Rerun export after the change;
 //             an old mob json has MaxMp 0.
+//   export (or the quick `vcore`) - the V Matrix node table changed (assets/vmatrix.json, see MushTown.Exporter/Export/ExportVCore.cs). Nothing reads it yet.
 //   sound   - once after the decoder changed (every wav is encoded again). It exports only the sounds: the effects, the bgm of
 //             each map and the login theme.
 //   panel   - exports one panel's art only.
@@ -59,6 +61,10 @@ switch (cmd)
 
     case "sound":
         Environment.ExitCode = Export.ExportSounds(WzRoot.LoadBase(ExporterPaths.DataDir), Arg(1, ExporterPaths.OutDir)) ? 0 : 1;
+        return;
+
+    case "vcore":
+        Environment.ExitCode = Export.RunVCore(Arg(1, ExporterPaths.OutDir)) ? 0 : 1;
         return;
 
     case "dump":

@@ -238,4 +238,6 @@ public sealed class CharaSlot
     public List<int> QuestsDone { get; set; } = new(); // turned-in quest ids
     public List<int> QuestHelper { get; set; } = new(); // quests shown in the quest helper
     public Dictionary<string, int> QuestKills { get; set; } = new(); // "qid:index" -> capped kill count
+    public int VPoints { get; set; } // V points in hand (the ones put into nodes are not counted: VMatrixData.Total)
+    public Dictionary<int, int> NodeLevels { get; set; } = new(); // V Matrix node id -> level; a node that is not here is at its free level (VMatrixData.FreeLevel)
 }
