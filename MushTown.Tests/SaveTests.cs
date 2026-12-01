@@ -111,10 +111,10 @@ public class SaveTests
     }
 
     [TestMethod]
-    public void CreateHero_OtherClassesWearNothing()
+    public void CreateHero_ClassWithoutATableRow_Throws()
     {
         var store = new SaveStore();
-        Assert.AreEqual(0, store.CreateHero(0, 1, "bishop", 230).Equips!.Count);
+        Assert.ThrowsException<NotSupportedException>(() => store.CreateHero(0, 1, "bishop", 230));
     }
 
     [TestMethod]
@@ -231,9 +231,9 @@ public class SaveTests
         try
         {
             var store = new SaveStore();
-            store.CreateHero(0, 0, "hero", 120);
+            store.CreateHero(0, 0, "hero", 210);
             store.Save(path);
-            Assert.AreEqual(120, SaveStore.Load(path).Saves[0]!.Slots[0]!.Job);
+            Assert.AreEqual(210, SaveStore.Load(path).Saves[0]!.Slots[0]!.Job);
         }
         finally
         {
@@ -565,18 +565,17 @@ public class SaveTests
     public void CreateHero_Level200_AllApOnTheMainStat()
     {
         var store = new SaveStore();
-        var hero = store.CreateHero(0, 0, "hero", 999); // a job with no row: STR
-        Assert.AreEqual(200, hero.Level);
-        Assert.AreEqual(0, hero.Exp);
+        Assert.ThrowsException<NotSupportedException>(() => store.CreateHero(0, 0, "hero", 999)); // a job with no row: no default main stat
+        Assert.IsNull(store.Saves[0]!.Slots[0]); // and no hero is made
         Assert.AreEqual(1014, Progression.StartAp);
-        Assert.AreEqual((1018L, 4L, 4L, 4L), (hero.Str, hero.Dex, hero.Int, hero.Luk));
         var mage = store.CreateHero(0, 1, "mage", 210); // Fire/Poison: INT
+        Assert.AreEqual((200, 0L), (mage.Level, mage.Exp));
         Assert.AreEqual((4L, 4L, 1018L, 4L), (mage.Str, mage.Dex, mage.Int, mage.Luk));
         Assert.AreEqual((210, 450001000), (mage.Job, mage.Map)); // Fire/Poison, born in Nameless Town
         Assert.IsNull(mage.X); // never played: the map's own spawn point
-        Assert.AreEqual(Progression.FullPool, hero.Hp);
-        Assert.AreEqual(Progression.FullPool, hero.Mp);
-        Assert.AreEqual(SaveStore.NewHeroMesos, hero.Mesos);
+        Assert.AreEqual(Progression.FullPool, mage.Hp);
+        Assert.AreEqual(Progression.FullPool, mage.Mp);
+        Assert.AreEqual(SaveStore.NewHeroMesos, mage.Mesos);
     }
 
     [TestMethod]
@@ -586,14 +585,12 @@ public class SaveTests
         try
         {
             var store = new SaveStore();
-            store.CreateHero(0, 0, "hero", 999);
-            store.CreateHero(0, 1, "mage", 210);
+            store.CreateHero(0, 0, "mage", 210);
             store.Save(path);
             var heroes = SaveStore.Load(path).Saves[0]!.Slots;
-            Assert.AreEqual((200, 0L, 1018L, 4L, 4L, 4L, SaveStore.NewHeroMesos),
+            Assert.AreEqual((200, 0L, 4L, 4L, 1018L, 4L, SaveStore.NewHeroMesos),
                 (heroes[0]!.Level, heroes[0]!.Exp, heroes[0]!.Str, heroes[0]!.Dex, heroes[0]!.Int, heroes[0]!.Luk, heroes[0]!.Mesos));
-            Assert.AreEqual((200, 1018L), (heroes[1]!.Level, heroes[1]!.Int));
-            Assert.AreEqual((210, 450001000, SaveStore.NewHeroMesos), (heroes[1]!.Job, heroes[1]!.Map, heroes[1]!.Mesos));
+            Assert.AreEqual((210, 450001000, SaveStore.NewHeroMesos), (heroes[0]!.Job, heroes[0]!.Map, heroes[0]!.Mesos));
         }
         finally
         {

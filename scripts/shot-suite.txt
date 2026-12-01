@@ -1,6 +1,6 @@
 # The full --shot suite: one shot per line, "<name> <--shot arguments>" (the png path is added by scripts/shot-batch.py). Lines that start with # are notes.
 # Names must not contain "balloon", "npcbubble", "ladder_top", "guideboss", "hptip", "itemtip" (the client poses those by file name).
-# The bad_* lines are argument lists the client must refuse (exit code 1, no png): the compare script checks their exit code. 18 of the 224 exit with 1: 11 are bad_* lines refused on purpose, 4 are refused by the argument checks (screen_skillscroll_tab3, screen_hud_timers, screen_hud_aim, screen_hud_drain) and 3 stop with an error because the map has no ground at the posed place (meteor_standoff900, teleport_up, teleport_rope).
+# The bad_* lines are argument lists the client must refuse (exit code 1, no png): the compare script checks their exit code. 18 of the 226 exit with 1: 11 are bad_* lines refused on purpose, 4 are refused by the argument checks (screen_skillscroll_tab3, screen_hud_timers, screen_hud_aim, screen_hud_drain) and 3 stop with an error because the map has no ground at the posed place (meteor_standoff900, teleport_up, teleport_rope).
 # Start: python scripts/shot-batch.py scripts/shot-suite.txt <client exe> <out dir>   Compare two out dirs: python scripts/shot-compare.py <dir A> <dir B>
 # --- every --screen value, plain
 screen_saves --screen saves
@@ -20,6 +20,8 @@ screen_invscroll --screen invscroll
 screen_stat --screen stat
 screen_stat2 --screen stat2
 screen_stat200 --screen stat200
+screen_stat200_exp0 --screen stat200 --exp 0 --hover 600,764
+screen_stat200_exp50 --screen stat200 --exp 50 --hover 600,764
 screen_death --screen death
 screen_equipui --screen equipui
 screen_equipsetpart --screen equipsetpart

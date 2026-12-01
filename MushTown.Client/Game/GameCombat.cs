@@ -112,7 +112,8 @@ public partial class MushTownGame
         int ups = Progression.ApplyExp(chara, exp, MaxHpNow(), MaxMpNow());
         if (ups > 0)
         {
-            LogEvent($"level up! now Lv.{chara.Level} (STR {chara.Str} DEX {chara.Dex})");
+            var main = StatTables.Own(chara.Job).Main;
+            LogEvent($"level up! now Lv.{chara.Level} ({main} {Progression.StatValue(chara, main)})");
             PlaySfx("levelup");
             PushBuild();
             chara.Hp = MaxHpNow();

@@ -95,7 +95,7 @@ Run these with Python 3 (compare needs Pillow: `pip install pillow`), from the r
 
 - `scripts/shot-batch.py` runs many `--shot` commands, several at a time.
 - `scripts/shot-compare.py` compares two out dirs of that script byte for byte.
-- `scripts/shot-suite.txt` is the full list (224 shots: every `--screen`, the skill poses, the `bad_*` lines the client must refuse).
+- `scripts/shot-suite.txt` is the full list (226 shots: every `--screen`, the skill poses, the `bad_*` lines the client must refuse).
 - `--shot` loads a texture only when it is first drawn, so one shot takes about 0.4 s of start-up plus the draw.
 
 ```sh

@@ -2,7 +2,7 @@ namespace MushTown.Shared;
 
 // Leveling and vitals: pure math shared by the client (EXP bar, potions) and
 // the server (damage judging). The attack panel lives in DamageChain.
-// Auto stat points on level-up (M4); the +4 STR +1 DEX ratio is left from the deleted warrior line.
+// Auto stat points on level-up: 5 AP a level, all on the main stat of the character's job (.dsh/research/auto-ap-formula.md).
 public static class Progression
 {
     // CLI/no-save placeholder attack. There is no character or equipment
@@ -10,24 +10,75 @@ public static class Progression
     // their worn weapon.
     public const int WeaponAtk = 32;
 
-    // EXP to climb from this level to the next. Linear v1 curve: levels 1-10
-    // cost 1035 total, and one training center pays about that much per
-    // clear, so grinding the training mobs always outruns the cap.
-    public static long ExpNext(int level) => 20L * level + 15;
+    // The top level (the official cap). At 300 no EXP is taken (ApplyExp), so its Exp is always 0 and the bar never fills.
+    public const int MaxLevel = 300;
+
+    // EXP to climb from this level to the next. From level 200 to 299 it is the official table: MapleStory Wiki,
+    // Experience/Leveling Tables (the column "EXP to Next Level"), https://maplestorywiki.net/w/Experience/Leveling_Tables,
+    // revision oldid=547329 (last edit 2026-09-11), fetched through the wiki API on 2026-12-01 and copied row by row;
+    // the page lists levels 1..300 and "N/A" for level 300. WZ has no EXP table (.dsh/research/drop-tables.md 2.1 has
+    // 200..240 of the same numbers). The wiki also has levels 1..199, but the project keeps its own old linear curve
+    // there (a no-save or test character at a low level; every real hero starts at 200).
+    public static long ExpNext(int level) => level switch
+    {
+        < 200 => 20L * level + 15,
+        < MaxLevel => ExpTable200[level - 200],
+        _ => long.MaxValue,
+    };
+
+    private static readonly long[] ExpTable200 =
+    {
+        2_207_026_470L, 2_471_869_646L, 2_768_494_003L, 3_100_713_283L, 3_472_798_876L,
+        3_889_534_741L, 4_356_278_909L, 4_879_032_378L, 5_464_516_263L, 6_120_258_214L,
+        7_344_309_856L, 8_152_183_940L, 9_048_924_173L, 10_044_305_832L, 11_149_179_473L,
+        13_379_015_367L, 14_583_126_750L, 15_895_608_157L, 17_326_212_891L, 18_885_572_051L,
+        22_662_686_461L, 24_249_074_513L, 25_946_509_728L, 27_762_765_408L, 29_706_158_986L,
+        35_647_390_783L, 38_142_708_137L, 40_812_697_706L, 43_669_586_545L, 46_726_457_603L,
+        56_071_749_123L, 57_753_901_596L, 59_486_518_643L, 61_271_114_202L, 63_109_247_628L,
+        75_731_097_153L, 78_003_030_067L, 80_343_120_969L, 82_753_414_598L, 85_236_017_035L,
+        102_283_220_442L, 105_351_717_055L, 108_512_268_566L, 111_767_636_622L, 115_120_665_720L,
+        138_144_798_864L, 142_289_142_829L, 146_557_817_113L, 150_954_551_626L, 155_483_188_174L,
+        186_579_825_808L, 192_177_220_582L, 197_942_537_199L, 203_880_813_314L, 209_997_237_713L,
+        216_297_154_844L, 222_786_069_489L, 229_469_651_573L, 236_353_741_120L, 243_444_353_353L,
+        1_731_919_984_062L, 1_749_239_183_902L, 1_766_731_575_741L, 1_784_398_891_498L, 1_802_242_880_412L,
+        2_342_915_744_535L, 2_366_344_901_980L, 2_390_008_350_999L, 2_413_908_434_508L, 2_438_047_518_853L,
+        5_412_465_491_853L, 5_466_590_146_771L, 5_521_256_048_238L, 5_576_468_608_720L, 5_632_233_294_807L,
+        11_377_111_255_510L, 12_514_822_381_061L, 13_766_304_619_167L, 15_142_935_081_083L, 16_657_228_589_191L,
+        33_647_601_750_165L, 37_012_361_925_181L, 40_713_598_117_699L, 44_784_957_929_468L, 49_263_453_722_414L,
+        99_512_176_519_276L, 109_463_394_171_203L, 120_409_733_588_323L, 132_450_706_947_155L, 145_695_777_641_870L,
+        294_305_470_836_577L, 323_736_017_920_234L, 356_109_619_712_257L, 391_720_581_683_483L, 430_892_639_851_831L,
+        870_403_132_500_699L, 957_443_445_750_769L, 1_053_187_790_325_845L, 1_158_506_569_358_425L, 1_737_759_854_037_637L,
+    };
+
+    // AP a character gets on every level-up (the official rule; the 5 x level part of StartAp).
+    public const int ApPerLevel = 5;
 
     // A new hero starts at level 200 with every AP spent on the class's main stat.
     // Total AP follows the v271 4th-job formula 14 + 5 per level (.dsh/research/character-baseline.md).
     public const int StartLevel = 200;
-    public const int StartAp = 14 + 5 * StartLevel;
+    public const int StartAp = 14 + ApPerLevel * StartLevel;
 
-    public static void GiveStartAp(CharaSlot chara, StatKey main)
+    public static void GiveStartAp(CharaSlot chara, StatKey main) => AddStat(chara, main, StartAp);
+
+    // The base value of a main stat of a character (the level-up message).
+    public static long StatValue(CharaSlot chara, StatKey stat) => stat switch
     {
-        switch (main)
+        StatKey.STR => chara.Str,
+        StatKey.DEX => chara.Dex,
+        StatKey.INT => chara.Int,
+        StatKey.LUK => chara.Luk,
+        _ => throw new ArgumentOutOfRangeException(nameof(stat), stat, "not a main stat"),
+    };
+
+    // The one place that puts AP on a stat (the start AP and the level-up AP).
+    private static void AddStat(CharaSlot chara, StatKey stat, int points)
+    {
+        switch (stat)
         {
-            case StatKey.STR: chara.Str += StartAp; break;
-            case StatKey.DEX: chara.Dex += StartAp; break;
-            case StatKey.INT: chara.Int += StartAp; break;
-            case StatKey.LUK: chara.Luk += StartAp; break;
+            case StatKey.STR: chara.Str += points; break;
+            case StatKey.DEX: chara.Dex += points; break;
+            case StatKey.INT: chara.Int += points; break;
+            case StatKey.LUK: chara.Luk += points; break;
         }
     }
 
@@ -69,22 +120,28 @@ public static class Progression
     // skill source client-side (passives and buffs).
     public static readonly Build Beginner = new(4, 4, WeaponAtk, 0, 0);
 
-    // Adds EXP, levels up while the bar is full. Each level: auto stat points
-    // (+4 STR +1 DEX), pools refilled to the maxes supplied
+    // Adds EXP, levels up while the bar is full. Each level: ApPerLevel auto stat points on the main stat of the
+    // character's job (a job with no job table row throws), pools refilled to the maxes supplied
     // by the caller. Returns levels gained (0 when the bar is not full yet).
     public static int ApplyExp(CharaSlot chara, long exp, long maxHp, long maxMp)
     {
+        if (chara.Level >= MaxLevel) return 0; // the top level takes no EXP: its Exp stays 0
         chara.Exp += exp;
         int ups = 0;
         while (chara.Exp >= ExpNext(chara.Level))
         {
+            var main = StatTables.Own(chara.Job).Main; // a job without a row throws here: the EXP is already added, the level, the AP and the pools are not changed
             chara.Exp -= ExpNext(chara.Level);
             chara.Level++;
-            chara.Str += 4;
-            chara.Dex += 1;
+            AddStat(chara, main, ApPerLevel);
             chara.Hp = maxHp;
             chara.Mp = maxMp;
             ups++;
+            if (chara.Level >= MaxLevel)
+            {
+                chara.Exp = 0; // the EXP left over at the top level is dropped
+                break;
+            }
         }
         return ups;
     }

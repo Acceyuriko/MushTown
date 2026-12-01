@@ -143,17 +143,115 @@ public class ProgressionTests
     [TestMethod]
     public void ApplyExp_LevelsUpWithAutoStats()
     {
-        var chara = new CharaSlot { Name = "hero" };
+        var chara = new CharaSlot { Name = "hero" }; // Job 210: Fire/Poison, main stat INT
         Assert.AreEqual(0, Progression.ApplyExp(chara, 34, Progression.MaxHp(1), Progression.MaxMp(1)));
         Assert.AreEqual(1, chara.Level);
         Assert.AreEqual(34, chara.Exp);
         Assert.AreEqual(1, Progression.ApplyExp(chara, 1, Progression.MaxHp(2), Progression.MaxMp(2))); // 35 = ExpNext(1)
         Assert.AreEqual(2, chara.Level);
         Assert.AreEqual(0, chara.Exp);
-        Assert.AreEqual(8, chara.Str); // +4 auto
-        Assert.AreEqual(5, chara.Dex); // +1 auto
+        Assert.AreEqual((4L, 4L, 9L, 4L), (chara.Str, chara.Dex, chara.Int, chara.Luk)); // +5 INT, nothing else
         Assert.AreEqual(Progression.MaxHp(2), chara.Hp); // refilled
         Assert.AreEqual(Progression.MaxMp(2), chara.Mp);
+    }
+
+    // The auto AP goes to the main stat of the job, looked up in the job table; a job with no row throws (no default stat).
+    [TestMethod]
+    public void ApplyExp_JobWithoutARow_Throws()
+    {
+        var chara = new CharaSlot { Name = "hero", Job = 999 };
+        Assert.ThrowsException<NotSupportedException>(() => Progression.ApplyExp(chara, 35, 100, 100));
+        Assert.AreEqual(0, Progression.ApplyExp(new CharaSlot { Name = "hero", Job = 999 }, 34, 100, 100)); // no level-up, no lookup
+    }
+
+    // A job without a row throws at the first level-up, before the level, the AP or the pools change (the EXP award itself is already added).
+    [TestMethod]
+    public void ApplyExp_JobWithoutARow_LeavesTheCharacterAsItWas()
+    {
+        var chara = new CharaSlot { Name = "hero", Job = 999, Level = 5, Exp = 10 };
+        Assert.ThrowsException<NotSupportedException>(() => Progression.ApplyExp(chara, 1_000, 100, 100));
+        Assert.AreEqual((5, 1_010L, 4L, 4L, 4L, 4L), (chara.Level, chara.Exp, chara.Str, chara.Dex, chara.Int, chara.Luk)); // 10 + 1000 EXP, nothing else changed
+    }
+
+    // The start AP and the level-up AP are put on a stat by the same function: a new Fire/Poison hero and a hero that levels up both gain on INT.
+    [TestMethod]
+    public void StartAp_AndLevelAp_SameStat()
+    {
+        var hero = new SaveStore().CreateHero(0, 0, "hero", 210);
+        Assert.AreEqual((4L, 4L, 4L + Progression.StartAp, 4L), (hero.Str, hero.Dex, hero.Int, hero.Luk));
+        Progression.ApplyExp(hero, Progression.ExpNext(hero.Level), 100, 100);
+        Assert.AreEqual((4L, 4L, 4L + Progression.StartAp + Progression.ApPerLevel, 4L), (hero.Str, hero.Dex, hero.Int, hero.Luk));
+    }
+
+    // The official table (MapleStory Wiki Experience/Leveling Tables, oldid=547329, "EXP to Next Level"; .dsh/research/drop-tables.md 2.1 has 200..240).
+    [TestMethod]
+    public void ExpNext_OfficialTable_200To299()
+    {
+        Assert.AreEqual(2_207_026_470L, Progression.ExpNext(200));
+        Assert.AreEqual(2_471_869_646L, Progression.ExpNext(201));
+        Assert.AreEqual(7_344_309_856L, Progression.ExpNext(210));
+        Assert.AreEqual(22_662_686_461L, Progression.ExpNext(220));
+        Assert.AreEqual(56_071_749_123L, Progression.ExpNext(230));
+        Assert.AreEqual(102_283_220_442L, Progression.ExpNext(240));
+        Assert.AreEqual(105_351_717_055L, Progression.ExpNext(241));
+        Assert.AreEqual(186_579_825_808L, Progression.ExpNext(250));
+        Assert.AreEqual(5_412_465_491_853L, Progression.ExpNext(270));
+        Assert.AreEqual(1_737_759_854_037_637L, Progression.ExpNext(299));
+        for (int level = 201; level < Progression.MaxLevel; level++)
+            Assert.IsTrue(Progression.ExpNext(level) > Progression.ExpNext(level - 1), $"level {level}");
+        // The interval totals of the research page: the table has no typo.
+        long Sum(int from, int to) => Enumerable.Range(from, to - from).Sum(l => Progression.ExpNext(l));
+        Assert.AreEqual(38_730_522_783L, Sum(200, 210));
+        Assert.AreEqual(125_808_438_490L, Sum(210, 220));
+        Assert.AreEqual(130_327_195_096L, Sum(220, 225));
+        Assert.AreEqual(204_998_840_774L, Sum(225, 230));
+        Assert.AreEqual(297_692_531_192L, Sum(230, 235));
+        Assert.AreEqual(402_066_679_822L, Sum(235, 240));
+        Assert.AreEqual(934_222_328_907_651L, Sum(240, 290)); // checked by hand against the rows of the wiki page
+        Assert.AreEqual(935_421_953_115_808L, Sum(200, 290));
+    }
+
+    // Outside the table: below 200 the old linear curve stays; at the top level (300) the bar never fills.
+    [TestMethod]
+    public void ExpNext_OutsideTheTable()
+    {
+        Assert.AreEqual(3_995L, Progression.ExpNext(199));
+        Assert.AreEqual(300, Progression.MaxLevel);
+        Assert.AreEqual(long.MaxValue, Progression.ExpNext(300));
+    }
+
+    // 299 to 300: the EXP left over is dropped; at 300 no EXP is taken, so Exp is always 0.
+    [TestMethod]
+    public void ApplyExp_299To300_ThenNoMoreLevels()
+    {
+        var chara = new CharaSlot { Name = "hero", Level = 299 };
+        Assert.AreEqual(1, Progression.ApplyExp(chara, 2 * Progression.ExpNext(299), 100, 100)); // twice the need: the other half is dropped
+        Assert.AreEqual((300, 0L), (chara.Level, chara.Exp));
+        Assert.AreEqual(0, Progression.ApplyExp(chara, 1_000_000_000_000_000_000L, 100, 100));
+        Assert.AreEqual((300, 0L), (chara.Level, chara.Exp));
+        Assert.AreEqual(long.MaxValue, Progression.ExpNext(300));
+    }
+
+    // The bar width stays in long math: the biggest EXP need is level 299's 1.7e15, and 1366 x 1.7e15 fits in a long. Level 300 has Exp 0.
+    [TestMethod]
+    public void BarWidth_ExpOfLevel299And300()
+    {
+        Assert.AreEqual(682, SceneMath.BarWidth(1366, Progression.ExpNext(299) / 2, Progression.ExpNext(299)));
+        Assert.AreEqual(1365, SceneMath.BarWidth(1366, Progression.ExpNext(299) - 1, Progression.ExpNext(299)));
+        Assert.AreEqual(0, SceneMath.BarWidth(1366, 0, long.MaxValue));
+    }
+
+    [TestMethod]
+    public void ApplyExp_At200_UsesTheOfficialTable()
+    {
+        var chara = new CharaSlot { Name = "hero", Level = Progression.StartLevel };
+        Assert.AreEqual(0, Progression.ApplyExp(chara, 1_103_513_235, Progression.MaxHp(201), Progression.MaxMp(201))); // half of 2,207,026,470
+        Assert.AreEqual((200, 1_103_513_235L), (chara.Level, chara.Exp));
+        Assert.AreEqual(1, Progression.ApplyExp(chara, 1_103_513_235, Progression.MaxHp(201), Progression.MaxMp(201)));
+        Assert.AreEqual((201, 0L), (chara.Level, chara.Exp));
+        var fresh = new CharaSlot { Name = "hero", Level = Progression.StartLevel };
+        Assert.AreEqual(1, Progression.ApplyExp(fresh, 2_207_026_470, Progression.MaxHp(201), Progression.MaxMp(201)));
+        Assert.AreEqual((201, 0L), (fresh.Level, fresh.Exp));
     }
 
     [TestMethod]
@@ -170,25 +268,13 @@ public class ProgressionTests
     }
 
     [TestMethod]
-    public void ApplyExp_At200_DoesNotOverflowOrCrash()
-    {
-        var chara = new CharaSlot { Name = "hero", Level = Progression.StartLevel };
-        Assert.AreEqual(4015, Progression.ExpNext(200));
-        Assert.AreEqual(0, Progression.ApplyExp(chara, 4014, Progression.MaxHp(201), Progression.MaxMp(201)));
-        Assert.AreEqual(1, Progression.ApplyExp(chara, 1, Progression.MaxHp(201), Progression.MaxMp(201)));
-        Assert.AreEqual(201, chara.Level); // the bar keeps going past 200: no cap, no throw
-        Assert.AreEqual(0, chara.Exp);
-    }
-
-    [TestMethod]
     public void ApplyExp_BigAward_LevelsTwice()
     {
         var chara = new CharaSlot { Name = "hero" };
         Assert.AreEqual(2, Progression.ApplyExp(chara, 100, Progression.MaxHp(3), Progression.MaxMp(3))); // 35 + 55 = 90, 10 left
         Assert.AreEqual(3, chara.Level);
         Assert.AreEqual(10, chara.Exp);
-        Assert.AreEqual(12, chara.Str);
-        Assert.AreEqual(6, chara.Dex);
+        Assert.AreEqual((4L, 4L, 14L, 4L), (chara.Str, chara.Dex, chara.Int, chara.Luk));
     }
 
     [TestMethod]

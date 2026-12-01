@@ -34,11 +34,17 @@ public static class StatTables
     // are the other DEF records of the snapshot; this is the base record built from the final STR, DEX, LUK.
     public static double BaseDefense(long str, long dex, long luk) => 1.5 * str + 0.4 * (dex + luk);
 
-    public static JobProfile Job(int jobId) => jobId switch
+    private static JobProfile? Row(int jobId) => jobId switch
     {
         FirePoisonMage => new(StatKey.INT, StatKey.LUK, WeaponType.ShortStaff, 16, 22, 300, 700),
-        _ => new(StatKey.STR, StatKey.DEX, WeaponType.Default),
+        _ => null,
     };
+
+    // The row of a job, or the defaults for a job without a row (tests and old saves).
+    public static JobProfile Job(int jobId) => Row(jobId) ?? new(StatKey.STR, StatKey.DEX, WeaponType.Default);
+
+    // The row of a job that must have one (the level-up AP): a job without a row throws, there is no default.
+    public static JobProfile Own(int jobId) => Row(jobId) ?? throw new NotSupportedException($"job {jobId} has no job table row");
 
     // The max HP / MP records of a job at a level: the base only. The Fire/Poison Mage's MP Boost is a real skill (WzSkillStats).
     public static IEnumerable<StatModifier> Vitals(int jobId, int level)

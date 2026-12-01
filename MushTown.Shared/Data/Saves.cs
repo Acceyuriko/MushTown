@@ -137,7 +137,7 @@ public sealed class SaveStore
             Use = new Dictionary<int, int> { { ItemData.RedPotion, 20 }, { ItemData.BluePotion, 10 } },
             Equips = new List<int>(ItemData.StarterEquipsOf(job)),
         };
-        Progression.GiveStartAp(chara, StatTables.Job(job).Main);
+        Progression.GiveStartAp(chara, StatTables.Own(job).Main);
         Inventory.GiveCashDefaults(chara);
         Inventory.Ensure(chara);
         heroes[slot] = chara;
