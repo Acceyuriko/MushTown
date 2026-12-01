@@ -10,6 +10,7 @@ public partial class MushTownGame
     private StatSnapshot _stats = StatSnapshot.Empty;
     private bool _hasWeapon = true; // a worn weapon; the default passives give ATT too, so the snapshot cannot tell
     private int _arcaneStacksSeen; // the Arcane Aim stack count the last Build carried
+    private int _timedBuffsSeen; // the number of timed buffs (Epic Adventure) the last Build carried
 
     // CLI sessions have no saved character: the old beginner values, but
     // movement must still work (`--host` / `--join` never load a save).
@@ -59,6 +60,8 @@ public partial class MushTownGame
         mods.Add(new(StatKey.LUK, StatValueType.FLAT, chara.Luk, StatSource.Base));
         mods.AddRange(StatTables.Vitals(chara.Job, chara.Level)); // base vitals and the job skills that scale with the level
         if (chara.Job == StatTables.FirePoisonMage) mods.AddRange(WzSkillStats.Modifiers(_wzSkills, chara.Level, WornWeapon(chara)?.ItemId ?? 0)); // Magic Armor, MP Boost (and its wand crit)
+        // The timed buffs that run (Epic Adventure): the damage % of their WZ indieDamR.
+        mods.AddRange(WzSkillStats.TimedBuffs(_fighter.TimedBuffs.Keys, _wzSkills));
         // Arcane Aim: each stack on the player adds damage % (the stack clock lives in Fighter; the panel and Build read it here).
         if (chara.Job == StatTables.FirePoisonMage && _fighter.ArcaneStacks > 0 && _wzSkills.ContainsKey(WzSkillData.ArcaneAim))
             mods.Add(new(StatKey.DAMAGE_PCT, StatValueType.FLAT, _fighter.ArcaneStacks * WzSkillStats.ArcaneAim(_wzSkills).perStack, StatSource.Buff, "Arcane Aim"));
@@ -180,12 +183,13 @@ public partial class MushTownGame
         _net?.SendBuild(CurrentBuild());
     }
 
-    // Arcane Aim stacks change the damage %: refresh the snapshot and resend the Build when the count changed (the panel reads the
-    // snapshot every frame anyway; a solo session has no server, SendBuild is skipped).
+    // Arcane Aim stacks and the timed buffs change the damage %: refresh the snapshot and resend the Build when the stack count or the number of
+    // running timed buffs changed (the panel reads the snapshot every frame anyway; a solo session has no server, SendBuild is skipped).
     private void SyncArcaneBuild()
     {
-        if (_fighter.ArcaneStacks == _arcaneStacksSeen) return;
+        if (_fighter.ArcaneStacks == _arcaneStacksSeen && _fighter.TimedBuffs.Count == _timedBuffsSeen) return;
         _arcaneStacksSeen = _fighter.ArcaneStacks;
+        _timedBuffsSeen = _fighter.TimedBuffs.Count;
         PushBuild();
     }
 }

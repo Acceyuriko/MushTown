@@ -110,6 +110,18 @@ public sealed class WzSkillData
     // Flame Haze's special: four groups of fire bursts (WZ special/0..3, 16 frames of 90 ms each) that fall on the mob it hit. Which group and
     // where on the body is random (the leader's call, 2026-11-29: 位置随机、样式随机); the timing numbers are WzSkillData's Flame Haze's own (see FlameHazeFx).
     public const int FlameHazeGroups = 4;
+    // 212 Arch Mage (Fire/Poison): the hyper skills, listed on the skill window's page IV after the other 4th job skills (page index 3, slots 10 to 19). Nine hyper passives change the numbers of Poison Mist, Flame Sweep and Mist Eruption
+    // (HyperPassive); Epic Adventure is a timed self buff (a party buff in WZ: the user's call, 2026-11-18, is that a party skill works on the caster only).
+    public const int PoisonMistReinforce = 2120043;
+    public const int PoisonMistAftermath = 2120044;
+    public const int PoisonMistCripple = 2120045;
+    public const int FlameSweepReinforce = 2120046;
+    public const int FlameSweepCripple = 2120047;
+    public const int FlameSweepExtraStrike = 2120048;
+    public const int MistEruptionReinforce = 2120049;
+    public const int MistEruptionGuardbreaker = 2120050;
+    public const int MistEruptionCooldownCutter = 2120051;
+    public const int EpicAdventure = 2121053;
     // WZ has Meditation as a buff, the user made it a passive (always on, no cast): the exporter forces its Kind, the client start checks it.
     public static readonly IReadOnlySet<int> UserPassives = new HashSet<int> { Meditation };
     public const int MagicGuard = 2000002;

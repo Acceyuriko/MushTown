@@ -33,7 +33,7 @@ public partial class MushTownGame
     };
 
     // The skill window pages: the beginner page (the default passives), then the Roman
-    // numerals I to V. VI (6) stays gray until the character changes jobs (not made yet).
+    // numerals I to V. VI (6) stays gray until the character changes jobs (not made yet). The hyper skills are on page IV.
     private const int SkillTabBeginner = 0;
     private const int SkillTabLast = 5;
     private const int SkillTabVI = 6;
@@ -184,7 +184,7 @@ public partial class MushTownGame
     // from the data, and only when something is left (an id with nothing running, a default passive (0) or an old key id, asks the data nothing).
     internal SkillTimer TimerOf(int id) =>
         _fighter.Cooldowns.TryGetValue(id, out float cd) && cd > 0
-            ? new SkillTimer(cd, SkillCost.CooldownMs(_wzSkills[id], WzLv(_wzSkills[id])))
+            ? new SkillTimer(cd, SkillCost.CooldownMs(_wzSkills[id], WzLv(_wzSkills[id]), CharaPassives()))
             : default;
 
     // The wheel scrolls the cells while the mouse is over the window: one notch is one row.

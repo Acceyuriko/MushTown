@@ -1,6 +1,6 @@
 # The full --shot suite: one shot per line, "<name> <--shot arguments>" (the png path is added by scripts/shot-batch.py). Lines that start with # are notes.
 # Names must not contain "balloon", "npcbubble", "ladder_top", "guideboss", "hptip", "itemtip" (the client poses those by file name).
-# The bad_* lines are argument lists the client must refuse (exit code 1, no png): the compare script checks their exit code. 18 of the 226 exit with 1: 11 are bad_* lines refused on purpose, 4 are refused by the argument checks (screen_skillscroll_tab3, screen_hud_timers, screen_hud_aim, screen_hud_drain) and 3 stop with an error because the map has no ground at the posed place (meteor_standoff900, teleport_up, teleport_rope).
+# The bad_* lines are argument lists the client must refuse (exit code 1, no png): the compare script checks their exit code. 17 of the 232 exit with 1: 11 are bad_* lines refused on purpose, 3 are refused by the argument checks (screen_hud_timers, screen_hud_aim, screen_hud_drain) and 3 stop with an error because the map has no ground at the posed place (meteor_standoff900, teleport_up, teleport_rope).
 # Start: python scripts/shot-batch.py scripts/shot-suite.txt <client exe> <out dir>   Compare two out dirs: python scripts/shot-compare.py <dir A> <dir B>
 # --- every --screen value, plain
 screen_saves --screen saves
@@ -95,9 +95,13 @@ screen_stat200_210 --screen stat200 --job 210
 screen_skill_tab0 --screen skill --skilltab 0 --job 210
 screen_skill_tab1 --screen skill --skilltab 1 --job 210
 screen_skill_tab4 --screen skill --skilltab 4 --job 210
-screen_skillscroll_tab3 --screen skillscroll --skilltab 3 --job 210
+screen_skillscroll_tab4 --screen skillscroll --skilltab 4 --job 210
+screen_hover_hyper_passive --screen skillscroll --skilltab 4 --job 210 --hover 506,271
+screen_hover_hyper_epic --screen skillscroll --skilltab 4 --job 210 --hover 364,441
 screen_skill_buff --screen skill --job 210 --skill 2111011
 screen_stat200_buff --screen stat200 --job 210 --skill 2111011
+screen_stat200_epic --screen stat200 --job 210 --skill 2121053
+screen_skill_epic --screen skill --job 210 --skill 2121053
 screen_keyskills_210 --screen keyskills --job 210
 screen_hover_buff --map 450001010 --job 210 --skill 2111011 --screen skill --hover 1300,40
 screen_worldmap_travel --screen worldmap --travel 1010000
@@ -149,6 +153,8 @@ sweep_aiticks_700 --map 450001010 --job 210 --skill 2121006 --aiticks 5 --flyms 
 sweep_job_0 --map 450001010 --job 210 --skill 2121006
 adapt_700 --map 450001010 --job 210 --skill 2111011 --flyms 700
 blocks_3 --map 450001010 --job 210 --skill 2111011 --blocks 3 --flyms 700
+epic_100 --map 450001010 --job 210 --skill 2121053 --flyms 100
+epic_700 --map 450001010 --job 210 --skill 2121053 --flyms 700
 ignite_700 --map 450001010 --job 210 --skill 2111002 --ignite --flyms 700
 ignite_2500 --map 450001010 --job 210 --skill 2111002 --ignite --flyms 2500
 mist_700 --map 450001010 --job 210 --skill 2111003 --flyms 700

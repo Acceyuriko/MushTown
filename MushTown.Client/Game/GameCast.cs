@@ -17,7 +17,7 @@ public partial class MushTownGame
     // CLI sessions carry no character (no pools), so they cannot cast, like potions.
     private bool TryPayWzSkill(WzSkillData wz)
     {
-        return _skillCost.Pay(_save?.Slots[_slot], wz, WzLv(wz), _fighter.Cooldowns, (int)_stats.IntValue(StatKey.MP_COST_PCT));
+        return _skillCost.Pay(_save?.Slots[_slot], wz, WzLv(wz), _fighter.Cooldowns, (int)_stats.IntValue(StatKey.MP_COST_PCT), CharaPassives()); // the passives carry the cooldown cut of the hyper passives
     }
 
     // One skill, whatever its shape: the binding table only says which skill
@@ -32,13 +32,13 @@ public partial class MushTownGame
             default:
                 if (_wzSkills.TryGetValue(id, out var wz))
                 {
-                    // A damage skill casts, the buff (Elemental Adaptation) casts its shield (the layers left, or the cooldown after them, keep a held key from recasting it);
+                    // A damage skill casts, a buff casts its shield (Elemental Adaptation: the layers left, or the cooldown after them, keep a held key from recasting it) or its clock (Epic Adventure: its cooldown does);
                     // a passive (a bound Meditation of an old save too) and the move Mana Wave are ignored.
                     if (wz.Kind == WzSkillData.KindActive && wz.Common.ContainsKey("damage") && _mover.Climb == null
                         && _fighter.AttackLock <= 0 && HasJudge() && (!wz.Traits.HasFlag(SkillTraits.PoolTotem) || SceneMath.GroundBelow(_map.Footholds, (int)ToxinPoolLayout.TotemX(_mover.X, _mover.FacingRight), (int)_mover.Y) != null) && TryPayWzSkill(wz)) // a totem needs floor under it, in front of the caster (the server puts it there): no floor, no cast and no MP
                         CastWzActive(wz);
                     else if (wz.Kind == WzSkillData.KindBuff && _mover.Climb == null && _fighter.AttackLock <= 0)
-                        CastShield(wz);
+                        CastBuff(wz);
                     return;
                 }
                 return;
@@ -139,6 +139,23 @@ public partial class MushTownGame
             ApplyWorldFx(_localWorld);
             DrainDrops(_localWorld);
         }
+    }
+
+    // A buff cast: a timed buff (SkillTraits.TimedBuff, Epic Adventure) starts its clock, any other buff is a shield (Elemental Adaptation).
+    private void CastBuff(WzSkillData wz)
+    {
+        if (wz.Traits.HasFlag(SkillTraits.TimedBuff)) CastTimedBuff(wz);
+        else CastShield(wz);
+    }
+
+    // Epic Adventure (the WZ party buff, a self buff here): a paid cast starts the cooldown and the clock (Fighter.TryCastTimedBuff); the damage % it gives is read from the clock by RefreshStats (SyncArcaneBuild sends the new Build
+    // to the server when a clock starts or ends). WZ has no body action, so there is no pose and no lock. The cast effects play and the others see them (SkillFx relay).
+    private void CastTimedBuff(WzSkillData wz)
+    {
+        if (!_fighter.TryCastTimedBuff(_skillCost, _save?.Slots[_slot], wz, WzLv(wz), CharaPassives())) return;
+        PlaySfx("buff");
+        SpawnCastFx(wz.SkillId, _mover.X, _mover.Y, _mover.FacingRight);
+        if (_net != null && _net.Connected) _net.SendSkillCast(wz.SkillId, 0);
     }
 
     // Elemental Adaptation (the WZ buff): a paid cast gives the shield its layers (WZ y: how many statuses it blocks), refused while layers

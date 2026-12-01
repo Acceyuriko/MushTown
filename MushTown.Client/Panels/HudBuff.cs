@@ -4,7 +4,7 @@ using MushTown.Shared;
 namespace MushTown.Client;
 
 // The buff bar at the top right of the HUD: the live buff icons side by side, no frame and no padding.
-// Each icon is the icon of the buffed skill, with the countdown (TimerOverlay) on it. A summon of the player (Ifrit, the totem) is a buff too: its icon with the time it has left.
+// Each icon is the icon of the buffed skill, with the countdown (TimerOverlay) on it. A timed buff of the hero (Epic Adventure) and a summon of the player (Ifrit, the totem) are buffs too: the icon with the time left.
 public partial class MushTownGame
 {
     // Every number of the bar lives in layouts/panel-buff.json.
@@ -79,10 +79,11 @@ public partial class MushTownGame
         if (layers > 0) _countedIcons.Add(new BuffCount(_wzSkills[id].Icon, layers, top, id));
     }
 
-    // The live buffs of this frame: the summons of the player (the look holds their time left and the whole time).
+    // The live buffs of this frame: the timed buffs of the hero (Epic Adventure) and the summons of the player (the look holds their time left and the whole time).
     private List<(int id, SkillTimer timer)> LiveBuffs()
     {
         _liveBuffs.Clear();
+        foreach (var (skill, clock) in _fighter.TimedBuffs) _liveBuffs.Add((skill, new SkillTimer(clock.LeftMs, clock.TotalMs)));
         foreach (var s in _summonFx)
             if (s.Attacker == MyId && !s.Owner.Dead) _liveBuffs.Add((s.Skill, new SkillTimer(s.LifeMs, s.TotalMs)));
         _liveBuffs.Sort((a, b) => a.id.CompareTo(b.id));

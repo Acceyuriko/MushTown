@@ -12,6 +12,8 @@ namespace MushTown.Skills;
 //   Poison Mist got its head icon (Art["mob"], 12 pictures under assets/skill/wz/2111003/mob/): the icon over a mob that has its DoT. An old json has no mob art and GameAssets.cs refuses it: run `export`.
 //   Poison Mist (211.img) is a ground zone (SkillTraits.GroundZone): besides effect (the cast) and hit it keeps effect1 (a second cast layer, played with
 //   the first) and tile/0..8 (nine looping puffs of 8 pictures; the client lays them out, see GroundZoneFx) as Art["effect1"], Art["tile0"]..Art["tile8"] (png under 2111003/effect1/ and 2111003/tile<i>/).
+// Hyper passives (page IV; HyperPassive.cs, SkillBoost): Reinforce (2120043, damR +20: damage %, the cast hit and every tick), Aftermath (2120044, dotTime +6 s) and Cripple (2120045, dot +20 percent points). They are numbers
+//   of the Build's passive block that HitPipeline (damR) and MobWorld.MakeDot (dot, dotTime) add for the skill they work on: this skill has no branch for them. Flame Haze's mist is the same skill, so it takes them too.
 // Shot:
 //   Poison Mist (2111003) is a ground zone: it judges and shows from the action's attack frame (480 ms + one tick), so it needs --flyms 700 or more to show the mist; the
 //   mist is random tiles over an ellipse round the hero (see GroundZoneFx; the judged box is 500 x 400) and stays 15 s (--flyms 16000 or more shows it gone). The cast hits the mobs in the box once; the mist only poisons

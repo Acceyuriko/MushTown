@@ -147,9 +147,10 @@ public sealed class HitPipeline
         foreach (var f in frames)
         {
             var m = f.M;
-            double extraDmg = (a.Magic ? f.WeaknessPct + build.MagicDmgPct : 0) + f.MarkDmg + (m.Boss ? 0 : a.NormalPct);
+            // The hyper passives of the skill (SkillBoost): damR joins the damage % (a tick too: the DoT is the skill's damage) and ignoreMobpdpR the DEF ignored by this skill.
+            double extraDmg = (a.Magic ? f.WeaknessPct + build.MagicDmgPct : 0) + f.MarkDmg + (m.Boss ? 0 : a.NormalPct) + SkillBoost.Get(build, a.Skill, SkillBoost.DamR);
             double extraFinal = FinalBonus(FinalBonus(drain, f.Burning ? build.DotFinalPct : 0), a.FinalPctOf?.Invoke(m) ?? 0);
-            var step2 = DamageChain.Prepare(build, m.Def, m.Level, m.ElemAttr, a.Element, a.Pct, m.Boss, extraDmg, extraFinal, f.MarkIed + a.IedPct);
+            var step2 = DamageChain.Prepare(build, m.Def, m.Level, m.ElemAttr, a.Element, a.Pct, m.Boss, extraDmg, extraFinal, f.MarkIed + a.IedPct + SkillBoost.Get(build, a.Skill, SkillBoost.IgnoreMobpdpR));
             Step2Count++;
             // 3. each segment: the dice only (a tick has no crit roll: 1.0 never crits)
             var rolls = new List<(long damage, bool crit)>();

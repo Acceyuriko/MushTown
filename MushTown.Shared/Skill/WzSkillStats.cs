@@ -27,6 +27,17 @@ public static class WzSkillStats
         return (int)guard.Value("x", guard.MaxLevel);
     }
 
+    // The stat records of the timed buffs that run (Fighter.TimedBuffs, SkillTraits.TimedBuff: Epic Adventure): the buff's WZ indieDamR is damage % while it runs. WZ writes indieDamR and the text says "Damage",
+    // not "Final Damage", so it is the damage bucket (DAMAGE_PCT, added with the other damage %), not the final damage.
+    public static IEnumerable<StatModifier> TimedBuffs(IEnumerable<int> running, IReadOnlyDictionary<int, WzSkillData> skills)
+    {
+        foreach (int id in running)
+        {
+            var buff = skills[id];
+            yield return new(StatKey.DAMAGE_PCT, StatValueType.FLAT, buff.Value("indieDamR", buff.MaxLevel), StatSource.Buff, buff.Name);
+        }
+    }
+
     // Infinity (2120004) at max level: the percent of each pool a recovery restores (WZ s). The final damage (mdR) is always on (Modifiers);
     // the 5 s clock is the Client's.
     public static int Infinity(IReadOnlyDictionary<int, WzSkillData> skills)

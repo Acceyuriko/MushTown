@@ -22,7 +22,7 @@ public sealed class SkillAttribute : Attribute
 // hits what is inside every period, and hits once when it starts. PoolTotem: a totem on the floor that makes a pool (Creeping Toxin). AttackSummon: a summon that flies after its owner and attacks by itself (Ifrit).
 // NoHitTriggers: the hits of this skill do not set off what a hit sets off (Ignite's wall, Creeping Toxin's pool blasts, Meteor Shower's passive; the user's call, 2026-11-29: Ifrit).
 // WholeMap: the cast judges every mob of the map, not only the ones in its lt..rb box (Meteor Shower; the user's call, 2026-11-29). JudgedLikeActive: a passive that the client casts and the server judges like an
-// active skill (Teleport Mastery, at the Teleport landing).
+// active skill (Teleport Mastery, at the Teleport landing). TimedBuff: a self buff with a clock (WZ time seconds) that starts its cooldown at the cast and gives its WZ indieDamR as damage % while it runs (Epic Adventure).
 [Flags]
 public enum SkillTraits
 {
@@ -33,6 +33,7 @@ public enum SkillTraits
     NoHitTriggers = 8,
     WholeMap = 16,
     JudgedLikeActive = 32,
+    TimedBuff = 64,
 }
 
 // The base of every skill's main class. The registry makes one instance of each [Skill] class (a parameterless constructor) and sets Info from its attribute.

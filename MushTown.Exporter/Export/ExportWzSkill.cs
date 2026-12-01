@@ -256,10 +256,11 @@ public static partial class Export
         data.ElemAttr = Text(node.Nodes["elemAttr"]);
         data.Invisible = node.Nodes["invisible"] != null;
         // No mpCon: always on (passive). info.type 10: a timed self effect (buff). Else cast for an effect.
-        // Meditation is the exception: WZ has it as a buff, the user made it a passive (always-on magic attack, no cast).
+        // Meditation is the exception: WZ has it as a buff, the user made it a passive (always-on magic attack, no cast). A spec that names a kind (ExportSpec.Kind) wins, below.
         data.Kind = !data.Common.ContainsKey("mpCon") || WzSkillData.UserPassives.Contains(id) ? WzSkillData.KindPassive
             : data.Info.GetValueOrDefault("type") == "10" ? WzSkillData.KindBuff
             : WzSkillData.KindActive;
+        if (SkillRegistry.Default.Find(id)?.Export.RequiredKind is { } kind) data.Kind = kind; // the skill's spec says its kind when WZ's info type does not (Epic Adventure: a party buff, type 50)
         return data;
     }
 

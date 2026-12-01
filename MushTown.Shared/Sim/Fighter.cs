@@ -1,6 +1,6 @@
 namespace MushTown.Shared;
 
-// Combat clocks: the swing lock, skill cooldowns,
+// Combat clocks: the swing lock, skill cooldowns, the timed buffs (Epic Adventure)
 // and the Infinity and Arcane Aim timers. Moved from the Client in S3, behavior kept.
 // Held directly like SkillCost (never added to an object): the Client calls
 // Tick at frame-top, the exact old spot. Riding the world step instead would
@@ -16,6 +16,7 @@ public sealed class Fighter : Component
     public Dictionary<int, float> Cooldowns = new(); // ms left per cooling skill (clamped, never removed)
     public int StatusShield; // Elemental Adaptation's layers left: each blocks one abnormal status (no timer, only the cast gives them; the last one spent starts the cooldown)
     public int ArcaneStacks; // Arcane Aim's stacks on the player: each adds damage % (0 when the skill is not learned or the time ran out)
+    public Dictionary<int, (float LeftMs, float TotalMs)> TimedBuffs = new(); // the timed self buffs that run (SkillTraits.TimedBuff: Epic Adventure): the time left and the whole time, by skill id; a buff is removed when its time is up
 
     // Outputs, fresh every tick: the Client drains them right after.
     public bool InfinityDue; // Infinity's 5s clock fired: restore 10% of each pool
@@ -42,6 +43,7 @@ public sealed class Fighter : Component
     {
         Cooldowns.Clear();
         StatusShield = 0;
+        TimedBuffs.Clear();
         ArcaneStacks = 0;
         _arcaneMs = 0;
     }
@@ -52,6 +54,15 @@ public sealed class Fighter : Component
     {
         if (StatusShield > 0 || !cost.Pay(chara, wz, lv, Cooldowns)) return false;
         StatusShield = (int)wz.Value("y", lv);
+        return true;
+    }
+
+    // A timed buff's cast (Epic Adventure): the usual pay (MP, level, cooldown check; the cooldown starts now), then the buff runs for WZ time seconds.
+    public bool TryCastTimedBuff(SkillCost cost, CharaSlot? chara, WzSkillData wz, int lv, PassiveValues passives = default)
+    {
+        if (!cost.Pay(chara, wz, lv, Cooldowns, passives: passives)) return false;
+        float ms = (float)wz.Value("time", lv) * 1000f;
+        TimedBuffs[wz.SkillId] = (ms, ms);
         return true;
     }
 
@@ -73,6 +84,12 @@ public sealed class Fighter : Component
         AttackLock = Math.Max(0, AttackLock - dtMs);
         foreach (int id in Cooldowns.Keys.ToList())
             Cooldowns[id] = Math.Max(0, Cooldowns[id] - dtMs);
+        foreach (int id in TimedBuffs.Keys.ToList())
+        {
+            var (left, total) = TimedBuffs[id];
+            if (left - dtMs <= 0) TimedBuffs.Remove(id);
+            else TimedBuffs[id] = (left - dtMs, total);
+        }
         InfinityDue = false;
         _infinityMs -= dtMs;
         if (_infinityMs <= 0)

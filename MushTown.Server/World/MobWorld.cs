@@ -575,7 +575,7 @@ public sealed class MobWorld
         if (ServerSkills.Default.Find(wz.SkillId)?.OnCast(cast) == true)
             return new List<Hit>();
         int mobCount = wz.IsSingleTarget ? 1 : (int)wz.Value("mobCount", wz.MaxLevel); // a single-target skill (no lt/rb, Flame Haze) has no mobCount
-        int segments = wz.Common.ContainsKey("attackCount") ? (int)wz.Value("attackCount", wz.MaxLevel) : 1; // no attackCount: one hit (Teleport Mastery)
+        int segments = (wz.Common.ContainsKey("attackCount") ? (int)wz.Value("attackCount", wz.MaxLevel) : 1) + SkillBoost.Get(build, wz.SkillId, SkillBoost.AttackCount); // no attackCount: one hit (Teleport Mastery); a hyper passive adds hits (Flame Sweep - Extra Strike)
         bool ball = wz.BallFrames.Count > 0; // a ball skill throws its art (Flame Haze too, once the exporter saves its ball)
         int attackDelay = wz.AttackDelayMs; // the ball appears when the body action reaches its attack frame
         // A skill with no ball judges with the full lt..rb box on the caster (Flame Orb, Poison Breath), on both sides: the
@@ -642,7 +642,7 @@ public sealed class MobWorld
             Skill = wz.SkillId,
             Attacker = attacker,
             Build = build,
-            Pct = ServerSkills.Default.Modifiers(wz.SkillId).Aggregate((int)wz.Value("dot", wz.MaxLevel), (pct, m) => m.DotPct(build, pct)),
+            Pct = ServerSkills.Default.Modifiers(wz.SkillId).Aggregate((int)wz.Value("dot", wz.MaxLevel), (pct, m) => m.DotPct(build, pct)) + SkillBoost.Get(build, wz.SkillId, SkillBoost.Dot), // then the hyper passives' percent points
             NormalPct = NormalPctOf(wz),
             Element = element,
             Rng = rng,
@@ -650,7 +650,7 @@ public sealed class MobWorld
             CasterX = x,
             CasterY = y,
             IntervalMs = (int)(wz.Value("dotInterval", wz.MaxLevel) * 1000),
-            MsLeft = (int)(wz.Value("dotTime", wz.MaxLevel) * 1000 * (100 + build.DotTimePct) / 100), // Burning Magic: a longer DoT
+            MsLeft = (int)((wz.Value("dotTime", wz.MaxLevel) + SkillBoost.Get(build, wz.SkillId, SkillBoost.DotTime)) * 1000 * (100 + build.DotTimePct) / 100), // the hyper passives' seconds first, then Burning Magic: a longer DoT
         };
 
     // The damage of one WZ cast whose box has its origin at (ox, oy): the mobs whose body overlaps the box lt..rb,

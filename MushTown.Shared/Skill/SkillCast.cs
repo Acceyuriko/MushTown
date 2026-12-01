@@ -7,8 +7,8 @@ public sealed class SkillCost : Component
     // A WZ skill at the level lv (0 = not learned): mpCon of the level, and the cooltime
     // when the skill has one (Teleport's 480 ms: the user decided). A buff pays its MP only.
     // mpCostPct (Element Amplification, percent points) raises the MP of a damage skill only (a buff, Teleport and Mana Wave cost what
-    // they cost); the raised cost is rounded down (unverified).
-    public bool Pay(CharaSlot? chara, WzSkillData skill, int lv, IDictionary<int, float> cooldowns, int mpCostPct = 0)
+    // they cost); the raised cost is rounded down (unverified). passives (the character's passive numbers) carry the cooldown cut of a hyper passive (CooldownMs).
+    public bool Pay(CharaSlot? chara, WzSkillData skill, int lv, IDictionary<int, float> cooldowns, int mpCostPct = 0, PassiveValues passives = default)
     {
         if (chara == null || lv <= 0) return false;
         cooldowns.TryGetValue(skill.SkillId, out float left);
@@ -16,7 +16,7 @@ public sealed class SkillCost : Component
         if (skill.Common.ContainsKey("damage")) mp = mp * (100 + mpCostPct) / 100;
         if (chara.Mp < mp || left > 0) return false;
         chara.Mp -= mp;
-        if (skill.Kind != WzSkillData.KindBuff) cooldowns[skill.SkillId] = CooldownMs(skill, lv); // a shield (Elemental Adaptation) starts its cooldown when its layers run out (Fighter.TryBlockStatus)
+        if (skill.Kind != WzSkillData.KindBuff || skill.Traits.HasFlag(SkillTraits.TimedBuff)) cooldowns[skill.SkillId] = CooldownMs(skill, lv, passives); // a shield (Elemental Adaptation) starts its cooldown when its layers run out (Fighter.TryBlockStatus); a timed buff (Epic Adventure) at its cast
         return true;
     }
 
@@ -24,9 +24,9 @@ public sealed class SkillCost : Component
     // the same as Pay. Not enough MP does not stop a blast: the caster pays what he has (the MP goes to 0 at the least; the user agreed).
     public static int BlastMp(WzSkillData child, int lv, int mpCostPct) => (int)child.Value("mpCon", lv) * (100 + mpCostPct) / 100;
 
-    // WZ cooltime is seconds, Teleport's teleportCooltime is milliseconds; no cooldown is 0.
-    public static float CooldownMs(WzSkillData skill, int lv) =>
-        skill.Common.ContainsKey("cooltime") ? (float)skill.Value("cooltime", lv) * 1000f
+    // WZ cooltime is seconds, Teleport's teleportCooltime is milliseconds; no cooldown is 0. The cut of a hyper passive (the boost coolTimeR of this skill, in percent, in passives) takes that share off the cooltime.
+    public static float CooldownMs(WzSkillData skill, int lv, PassiveValues passives = default) =>
+        skill.Common.ContainsKey("cooltime") ? (float)skill.Value("cooltime", lv) * 1000f * (100 - passives.Get(SkillBoost.Of(skill.SkillId, SkillBoost.CoolTimeR))) / 100f
         : skill.Common.ContainsKey("teleportCooltime") ? (float)skill.Value("teleportCooltime", lv)
         : 0f;
 }

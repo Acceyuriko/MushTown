@@ -69,14 +69,14 @@ public partial class MushTownGame
             throw new InvalidDataException($"unknown skill: {_shot.Skill}");
         if (wzSkill && _wzSkills[_shot.Skill].Kind == WzSkillData.KindBuff)
         {
-            // Elemental Adaptation runs the real path: pay, cast (shield, both effect layers); --blocks <n> then blocks that many statuses through
+            // A buff runs the real path (CastBuff): Epic Adventure starts its 60 s clock and shows on the buff bar. Elemental Adaptation: pay, cast (shield, both effect layers); --blocks <n> then blocks that many statuses through
             // BlockStatus (the block art, 2% of the max MP, a layer each, the cooldown after the last one) once the cast effects are over, and
             // --flyms <ms> ages the effects, so the cast or the block is shown mid-play. The demo must be a Fire/Poison hero (--job 210).
             _save ??= new SaveData();
             _save.Slots[_slot] ??= DemoChara();
             var buff = _wzSkills[_shot.Skill];
-            CastShield(buff);
-            if (_fighter.StatusShield == 0)
+            CastBuff(buff);
+            if (_fighter.StatusShield == 0 && _fighter.TimedBuffs.Count == 0)
                 throw new InvalidDataException($"--skill {_shot.Skill} cannot cast: the demo needs the job (--job 210) and {(int)buff.Value("mpCon", buff.MaxLevel)} MP");
             if (_shot.Blocks > 0) RunShotFly(2500); // the cast effects end first: the block is seen alone
             for (int i = 0; i < _shot.Blocks; i++) BlockStatus();
