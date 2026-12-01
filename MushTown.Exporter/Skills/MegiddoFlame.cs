@@ -9,7 +9,7 @@ namespace MushTown.Exporter.Skills;
 internal sealed class MegiddoFlame : SkillExporter
 {
     // The atoms the skill lists (SecondAtom/atom/<n>: createDelay, enableDelay, expire, dataIndex, and pos for the ones that start above the caster): the ones with a pos are the flames, Vectors flame0..,
-    // and the wait before they fly goes to Info["enableDelay"]. The atom they point to (Etc SecondAtom.img/atom/<dataIndex>) gives the flame in flight (layer/parentAtom: Art["ball"], BallFrames), where it lands
+    // and the wait before they fly goes to Info["enableDelay"] (with createDelay and expire; the atom with no pos is the split flame: Info splitCreateDelay, splitEnableDelay). The atom they point to (Etc SecondAtom.img/atom/<dataIndex>) gives the flame in flight (layer/parentAtom: Art["ball"], BallFrames), where it lands
     // (layer/endEff: Art["special"], SpecialFrames) and its search box (command with type 20: Vectors atomLt, atomRb).
     public override bool ExportExtra(ExportContext ctx, WzSkillData data)
     {
@@ -22,6 +22,11 @@ internal sealed class MegiddoFlame : SkillExporter
             data.Vectors[$"flame{i}"] = new[] { pos.X, pos.Y };
         }
         data.Info["enableDelay"] = Export.Text(flames[0].Nodes["enableDelay"]); // the three fly together
+        data.Info["createDelay"] = Export.Text(flames[0].Nodes["createDelay"]);
+        data.Info["expire"] = Export.Text(flames[0].Nodes["expire"]); // how long the atoms of a cast live
+        var split = atoms.Nodes.Single(a => a.Nodes["pos"] == null); // the atom with no pos is the flame a hit splits off: it comes up at the mob
+        data.Info["splitCreateDelay"] = Export.Text(split.Nodes["createDelay"]);
+        data.Info["splitEnableDelay"] = Export.Text(split.Nodes["enableDelay"]);
         var atom = ctx.BaseRoot.Find($"Etc/SecondAtom.img/atom/{Export.Text(flames[0].Nodes["dataIndex"])}");
         var box = atom?.Nodes["command"]?.Nodes.FirstOrDefault(c => Export.Text(c.Nodes["type"]) == "20");
         if (atom?.Nodes["layer"] == null || box == null)

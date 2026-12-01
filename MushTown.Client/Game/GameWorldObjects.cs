@@ -207,6 +207,6 @@ public partial class MushTownGame
         fx.Loop = true;
         UseArt(fx, _wzSkills[skill], "ball");
         fx.FacingRight = toX >= fromX;
-        fx.Flight!.Launch(fromX, fromY, toX, toY, delayMs);
+        fx.Flight!.Launch(fromX, fromY, toX, toY, delayMs, _wzSkills[skill].Loop);
     }
 }

@@ -50,7 +50,7 @@ public sealed class SkillFx : Component
         {
             X = Flight.X;
             Y = Flight.Y;
-            if (!Flight.Started) // the attack frame has not arrived: the ball is not drawn and starts at frame 0
+            if (!Flight.Visible) // the attack frame has not arrived (a looping ball shows itself a little before): the ball is not drawn and starts at frame 0
             {
                 Frame = 0;
                 Timer = 0;

@@ -89,7 +89,7 @@ public partial class MushTownGame
     {
         foreach (var f in list)
         {
-            if (f.Behind || f.Flight is { Started: false }) continue; // behind: drawn by its actor; the body action has not reached its attack frame
+            if (f.Behind || f.Flight is { Visible: false }) continue; // behind: drawn by its actor; the body action has not reached its attack frame
             DrawFxFrame(f.Frames[f.Frame], f.Origins?[f.Frame], f.X, f.Y, f.FacingRight);
         }
     }

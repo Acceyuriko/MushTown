@@ -187,6 +187,10 @@ public sealed class WzSkillData
     [System.Text.Json.Serialization.JsonIgnore] // not a field of the exported json (it was IsGroundZone, IsSummon and IsIfrit there: an old json still holds them, the loader ignores them)
     public SkillTraits Traits => SkillRegistry.Default.Find(SkillId)?.Traits ?? SkillTraits.None;
 
+    // The loop of this skill's ball (SkillDef.LoopOf), or null for a straight ball.
+    [System.Text.Json.Serialization.JsonIgnore] // not a field of the exported json
+    public LoopFlight? Loop => SkillRegistry.Default.Find(SkillId)?.LoopOf(this);
+
     // A summon with a WZ move list follows its owner: it goes with the owner to another map. (未核实: that a WZ move list means "follows its owner" is the developer's inference; no document says it.) One without it (the totem) stays where it is and is taken away when its owner leaves the map.
     public bool Follows => Art.ContainsKey("move");
 

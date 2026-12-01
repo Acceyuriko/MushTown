@@ -76,4 +76,52 @@ public class ProjectileTests
         Assert.AreEqual(190f, p.X, 0.01f);
         Assert.IsFalse(p.Arrived);
     }
+
+    // A looping ball (Megiddo Flame): in sight for the last HoverMs of its wait, standing where it is made; then once round a circle (up, over, down) and it arrives FlightMs after it set off, whatever the distance.
+    [TestMethod]
+    public void Loop_HoversThenGoesRound_ArrivesAfterTheFlightMs()
+    {
+        var node = new GameObject();
+        var p = node.Add(new Projectile());
+        p.Launch(0, 0, 300, 0, 480, new LoopFlight(300, 1000, 120));
+        Assert.AreEqual(1000, p.DurationMs);
+        Assert.IsFalse(p.Visible);
+        p.Update(0.179f);
+        Assert.IsFalse(p.Visible, "179 ms of the 480 are over: 301 left");
+        p.Update(0.001f);
+        Assert.IsTrue(p.Visible, "300 ms left: the ball shows");
+        Assert.IsFalse(p.Started);
+        Assert.AreEqual(0f, p.X);
+        Assert.AreEqual(0f, p.Y);
+        p.Update(0.299f);
+        Assert.IsFalse(p.Started, "still waiting");
+        p.Update(0.001f);
+        Assert.IsTrue(p.Started);
+        p.Update(0.25f);
+        Assert.AreEqual(75f + 120f, p.X, 0.01f, "a quarter of the way: a quarter of the line, and the circle at its side");
+        Assert.AreEqual(-120f, p.Y, 0.01f);
+        p.Update(0.25f);
+        Assert.AreEqual(150f, p.X, 0.01f, "half way: the top of the circle, 2 radii above the line");
+        Assert.AreEqual(-240f, p.Y, 0.01f);
+        p.Update(0.499f);
+        Assert.IsFalse(p.Arrived);
+        p.Update(0.001f);
+        Assert.IsTrue(p.Arrived);
+        Assert.AreEqual(300f, p.X, 0.01f);
+        Assert.AreEqual(0f, p.Y, 0.01f);
+    }
+
+    // The loop swings to the side of the target (left for a target on the left); the straight ball has no loop and is in sight only once it moves.
+    [TestMethod]
+    public void Loop_SwingsToTheTargetSide_StraightBallHasNoHover()
+    {
+        Assert.AreEqual(-60f - 100f, Projectile.LoopAt(0, 0, -240, 0, 100, 0.25f).X, 0.01f);
+        Assert.AreEqual(0f + 100f, Projectile.LoopAt(0, 0, 0, 80, 100, 0.25f).X, 0.01f, "straight above or below: to the right");
+        var node = new GameObject();
+        var p = node.Add(new Projectile());
+        p.Launch(0, 0, 100, 0, 400);
+        Assert.IsFalse(p.Visible);
+        p.Update(0.4f);
+        Assert.IsTrue(p.Visible);
+    }
 }
