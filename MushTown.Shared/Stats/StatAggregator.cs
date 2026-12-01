@@ -81,6 +81,8 @@ public enum StatSource
     Buff,
     UnionMember,
     UnionAttacker,
+    UnionArtifact, // the Legion Artifact crystals (Summon Duration): the wiki value, 未核实
+    UnionCorsair, // the Union Corsair block (Summon Duration): the wiki value, 未核实
     HyperStat,
     Trait,
 }

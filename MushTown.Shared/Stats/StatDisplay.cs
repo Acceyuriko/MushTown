@@ -119,6 +119,8 @@ public static class StatDisplay
         StatSource.Buff => "Buff",
         StatSource.UnionMember => "Union Member",
         StatSource.UnionAttacker => "Union Attacker",
+        StatSource.UnionArtifact => "Union Artifact (unverified)", // wiki value, 未核实
+        StatSource.UnionCorsair => "Union Corsair (unverified)", // wiki value, 未核实
         StatSource.HyperStat => "Hyper Stat",
         StatSource.Trait => "Trait",
         _ => "Base",

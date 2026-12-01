@@ -5,7 +5,7 @@ namespace MushTown.Skills;
 
 // Creeping Toxin (211.img 2111013), the server side. The skill's main class, its export and its shot notes are in MushTown.Shared/Skills/FirePoison/CreepingToxin.cs.
 // Rules (the code below is where each one lives):
-//   Cast: the totem (a summon, SummonUnit) stands on the floor ToxinFrontPx in front of the caster for `time` seconds, and its pool (a spreading ground zone with the same wait and life) widens from the totem to
+//   Cast: the totem (a summon, SummonUnit) stands on the floor ToxinFrontPx in front of the caster for `time` seconds (longer by the summon duration %, SummonLife), and its pool (a spreading ground zone with the same wait and life) widens from the totem to
 //   both sides in steps (GroundZone.Spread: the first at WzSkillData.ToxinFirstPoolMs, then WZ u px every WZ subTime ms, all 未核实 readings) as far as ToxinPoolLayout.Reach and no further than the platform goes
 //   (SceneMath.PlatformSpan). The totem never blows up and the pool keeps its poison to the end. The pool does the work of a zone: no direct hit when it starts (the user, 2026-11-21) and no mob cap: its damage
 //   is the DoT on every mob in it and the blasts. The pool keeps its poison when pools blow up (未核实: the user has not said). The pool is cut into pools (ToxinPoolLayout) that a fire hit blows up: a pool is
@@ -41,7 +41,7 @@ internal sealed class CreepingToxinServer : SkillBehavior, IHitListener
         if (ground == null) return true; // no floor: nothing is made
         int gy = SceneMath.FootholdY(ground, (int)x);
         w.RemoveSummonsOf(c.Attacker, wz.SkillId);
-        int life = (int)(wz.Value("time", wz.MaxLevel) * 1000), wait = wz.AttackDelayMs + MobWorld.TickMs, step = (int)wz.Value("subTime", wz.MaxLevel), stepPx = ToxinPoolLayout.StepPx(wz);
+        int life = SummonLife.Ms(wz, c.Build), wait = wz.AttackDelayMs + MobWorld.TickMs, step = (int)wz.Value("subTime", wz.MaxLevel), stepPx = ToxinPoolLayout.StepPx(wz);
         int reach = ToxinPoolLayout.Reach(wz);
         var (edgeLeft, edgeRight) = SceneMath.PlatformSpan(footholds, (int)x, gy, reach);
         var zone = w.StartZone(c.Map, x, gy, true, c.Rng, c.Build, wz, c.Element, 0, c.Attacker, c.Dot, life, wait, 0,

@@ -26,7 +26,7 @@ internal sealed class IfritServer : SkillBehavior
         var w = c.World;
         var wz = c.Wz;
         w.RemoveSummonsOf(c.Attacker, wz.SkillId);
-        int life = (int)(wz.Value("time", wz.MaxLevel) * 1000), wait = int.Parse(wz.Info["createDelay"], CultureInfo.InvariantCulture);
+        int life = SummonLife.Ms(wz, c.Build), wait = int.Parse(wz.Info["createDelay"], CultureInfo.InvariantCulture);
         var unit = new SummonUnit
         {
             Uid = w.Tree.Uids.NextSummon(),
