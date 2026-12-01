@@ -1,0 +1,180 @@
+using Microsoft.Xna.Framework;
+using Microsoft.Xna.Framework.Input;
+using MushTown.Server;
+using MushTown.Shared;
+
+namespace MushTown.Client;
+
+// The session of one run: the log file, the net (host or join), entering the game from the menu, leaving it to the character screen, the save of the hero, and
+// the end of the window (UnloadContent).
+public partial class MushTownGame
+{
+    protected override void UnloadContent()
+    {
+        if (_ui != null) _ui.Dispose(); // Initialize may have thrown before LoadMenuContent ran
+        if (_pixel != null) _pixel.Dispose();
+        _cursorTex?.Dispose();
+        foreach (var t in _hoverSet.Tex) t.Dispose();
+        foreach (var t in _clickSet.Tex) t.Dispose();
+        foreach (var t in _itemSet.Tex) t.Dispose();
+        base.UnloadContent();
+    }
+
+    // One sink for the log files. Socket threads call it too, so a dead disk
+    // must never throw here: the write is best-effort.
+    private void GameLog(string line)
+    {
+        try
+        {
+            _rollLog?.Write(line);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
+    }
+
+    private string NetLogPath() =>
+        Path.Combine(Path.GetDirectoryName(_assetsDir)!, "logs", $"net-{Environment.ProcessId}.log");
+
+    private void StartNet(bool host, string? joinHost)
+    {
+        // net play often runs two instances on one PC; keep the unfocused one at full speed
+        InactiveSleepTime = TimeSpan.Zero;
+        _rollLog ??= new RollLog(NetLogPath());
+        if (host)
+        {
+            _server = new GameServer(GameLog, _assetsDir, onFatal: ex => { CrashFile.Write(ex); Environment.Exit(1); }); // a tick that throws ends the whole host: a crash file, then out
+            try
+            {
+                _server.Start();
+            }
+            catch (Exception ex)
+            {
+                _server = null;
+                throw new IOException($"cannot host: port {Net.Port} busy? ({ex.Message})", ex);
+            }
+        }
+        _net = new NetClient(GameLog);
+        _net.Connect(host ? "127.0.0.1" : joinHost!);
+        var chara = _save?.Slots[_slot];
+        if (chara != null) { PushBuild(); PushName(); PushAppearance(); PushQuestSync(); } // CLI sessions skip: the server defaults them to beginner
+    }
+
+    // mode: "host" = host here, else join that IP.
+    private void StartGame(string mode)
+    {
+        var chara = _save!.Slots[_slot]!;
+        _questLog.Sync(chara); // slot switches swap the chara: rebuild live states from the save
+        if (chara.Map != _mapId) LoadMapData(chara.Map);
+        LoadMapTextures(); // always: a failed texture load must retry, not skip into missing art
+        if (chara.X != null && chara.Y != null)
+        {
+            _mover.X = chara.X.Value;
+            _mover.Y = chara.Y.Value;
+            _mover.Ground = null; // falls onto whatever is below (or respawns from the void)
+            ResetMotion();
+        }
+        else
+        {
+            Spawn();
+        }
+        SnapCamera();
+        ClearPeers();
+        _names.Clear(); // ids restart every server run: peer tags must not cross sessions
+        try
+        {
+            StartNet(mode == "host", mode == "host" ? null : mode);
+        }
+        catch
+        {
+            _net?.Dispose(); // failed join/host must not leak a half server
+            _server?.Dispose();
+            _net = null;
+            _server = null;
+            throw;
+        }
+        GameLog($"{chara.Name} entered the game ({mode})");
+        _localWorld = null; ClearMobs(); ClearDrops(); DropNumbers(); DropFx(); _fighter.Reset(); _hurt.Clear(); // net: the server pushes mobs
+        var kb = Keyboard.GetState(); // menu trips don't track game keys: seed edges from live state
+        _input.Seed(kb);
+        ReseedPortalState(); // the arrival spot, not the old one
+        RefreshStats(); // a new hero's FullPool must be real before the first frame draws (Update only clamps one frame later)
+        ClampPoolsToMax();
+        _screen = Screen.Game;
+        BuildGameScene();
+        PlayScreenBgm(); // the map's own track takes over from the login theme
+    }
+
+    private void ToChars()
+    {
+        try
+        {
+            SaveChara();
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { _error = ex.Message; } // disk full: say so on the menu, still step out
+        _net?.Dispose();
+        _server?.Dispose();
+        _net = null;
+        _server = null;
+        ClearPeers();
+        ClearParty(); // the party dies with the session (the members, the ask and the chat target)
+        _localWorld = null;
+        ClearMobs();
+        ClearDrops();
+        DropNumbers();
+        _talkNpc = 0; _talkQuest = 0; _talkPage = 0; // modals never survive the exit (same map skips the reload that clears them)
+        CloseQuestConfirm(); // a stale teleport/forfeit question must not follow the character out
+        _showShop = false; // NPC-bound like talk
+        _shopPlaced = false; // the next character starts at the layout spot
+        _shopPos = new Point(0, 0);
+        _shopBuybacks.Clear(); // the next character must not see this one's sold items
+        _shopQtyId = 0;
+        _shopNotice = "";
+        _shopQtyField.Unfocus();
+        _shopBuilt = false;
+        // In-game windows never survive the exit: a map list left open would
+        // keep its wheel baseline across the character screen.
+        CloseAllWindows();
+        ClearHeld(); // a target a click picked up does not follow the character out
+        _macro.Stop(); // a running macro does not follow the character out
+        _talkKey = ""; _questKey = ""; _qhBuiltKey = ""; _qhHidden = false; _qhListOpen = true; _qhCount = 0; _qhPos = QuestHelperLayoutPos(); _qhDrag = null; // cached helper rows die with the char
+        _questBuilt = false; _questBuiltKey = ""; _questSel = 0; _questDetail = null; _questDragged = false; _questPos = new Point(0, 0); _showQuest = false; // the next character starts with a closed, unselected window
+        for (int i = 0; i < _questGroupOpen.Length; i++) _questGroupOpen[i] = true;
+        DropFx();
+        _fighter.Reset();
+        ZeroCamera(); // no map behind the select screen anymore
+        var kb = Keyboard.GetState(); // held Enter/Back must not fall through as a fresh press
+        _enterWasDown = kb.IsKeyDown(Keys.Enter);
+        _backWasDown = kb.IsKeyDown(Keys.Back);
+        _backTimer = 0;
+        _focus = "";
+        _escWasDown = true; // the held Esc must not fall through into menu nav
+        _screen = Screen.Chars;
+        BuildCharsScene();
+        _scenes.Show(_menuScene);
+        PlayScreenBgm(); // back to the login theme
+    }
+
+    // Leaving the game closes every window: the minimap and the chat log
+    // re-show themselves in OnClosed.
+    private void CloseAllWindows()
+    {
+        foreach (var w in UiWindow.List) { w.Show = false; w.OnClosed(); }
+    }
+
+    // Write the character snapshot at the current position. The key window's
+    // Save uses it too: a preset cannot be written without the whole file.
+    private void SaveChara()
+    {
+        // CLI bypass has no save; menus never entered the game either:
+        // saving menu-time coordinates would wipe the real saved position.
+        // Shots never save: shot mode rides on a demo store, so saving
+        // would wipe the player's real saves file.
+        if (_shot.Path != null || _save == null || _screen != Screen.Game) return;
+        var chara = _save.Slots[_slot]!;
+        _hand.Return(); // the held cell preview clears; bag counts never moved (the hand is never saved)
+        chara.Map = _mapId;
+        chara.X = (int)Math.Floor(_mover.X);
+        chara.Y = (int)Math.Floor(_mover.Y);
+        _store.Save(_savesPath);
+        GameLog($"saved {chara.Name} at map {chara.Map} ({chara.X},{chara.Y})");
+    }
+}

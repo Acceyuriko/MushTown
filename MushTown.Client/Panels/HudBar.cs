@@ -113,6 +113,39 @@ public partial class MushTownGame
 
     private Texture2D Tex(string file) => _textures["ui/" + file];
 
+    // The HUD step of a game frame: the panels and the hotkeys, then Talk, then the modals that stop the character.
+    private void UpdateHudFrame(GameTime gameTime, ref FrameInput f)
+    {
+        var kb = f.Kb;
+        var ms = f.Ms;
+        bool click = f.Click;
+        bool held = f.Held;
+        int mx = f.Mx;
+        int my = f.My;
+        if (RightEdge(ms) && HandFull) { _hand.Return(); ClearHeld(); PlaySfx("click"); } // the other way to put the piece back
+        UpdateHud(kb, click, held, mx, my, (float)gameTime.ElapsedGameTime.TotalMilliseconds);
+        // The MENU window and a confirmation box are modal for the character:
+        // while either is open the character ignores the keys. The key window
+        // is not: editing keys still leaves the saved preset live, so the
+        // character keeps acting (MapleStory does the same), and Save swaps
+        // the table at the next Update. The draft never reaches the live table
+        // before Save.
+        bool blocked = _menuWindow.Show || _uiScene.ModalOpen || _shopQtyId != 0 || _death.Dead; // the dead stand still: no keys, no swings
+        // A talk dialog is modal for the mouse but not for the feet: Space-opened
+        // talk must close when the player walks out of reach. Only the other
+        // modals take the movement keys.
+        bool movementBlocked = _menuWindow.Show || _shopQtyId != 0 || (_uiScene.ModalOpen && _talkNpc == 0) || _death.Dead;
+        // Talk runs after the HUD: a same-frame panel key and Talk both fire
+        // (the HUD's guards see _talkNpc still 0; a modal window blocks Talk).
+        if (_talkNpc == 0 && !blocked && !Holding && !_uiScene.ModalOpen && _input.Fresh(HotkeyAction.Talk)) TalkNearest(); // a piece in hand would float over the dialog; a confirmation box owns the screen
+        if (movementBlocked) kb = new KeyboardState();
+        SyncCursorState((float)gameTime.ElapsedGameTime.TotalMilliseconds);
+        if (_loadBeat > 0) _loadBeat--;
+        _npcSayLayer.Enabled = _loadBeat == 0; // the black beat covers the world: the bubbles hide with it
+        f.Kb = kb;
+        f.Blocked = blocked;
+    }
+
     private void UpdateHud(KeyboardState kb, bool click, bool held, int gx, int gy, float dtMs)
     {
         UpdateBarAnim(dtMs);

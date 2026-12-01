@@ -1,0 +1,34 @@
+using MushTown.Shared;
+
+namespace MushTown.Client;
+
+// One map's json, sorted and checked. Nothing of the game is touched here: a bad map throws before MushTownGame.LoadMapData
+// changes anything, so the old map stays and the menu can retry cleanly.
+internal static class MapLoader
+{
+    internal sealed record LoadedMap(MapData Map, List<int> Layers, FootholdItem SpawnGround, List<List<int>> PortalDelays);
+
+    internal static LoadedMap Load(string assetsDir, int mapId)
+    {
+        var map = MushTownGame.LoadJson<MapData>(Path.Combine(assetsDir, "maps", $"{mapId}.json"));
+        // inside a map layer objects come before tiles, then by z, then by file order
+        // (OrderBy is stable, so the file index stays the tiebreak) (FrmMapRender.cs:1353-1412)
+        map.Objs = map.Objs.OrderBy(o => o.Layer).ThenBy(o => o.Z).ToList();
+        map.Tiles = map.Tiles.OrderBy(t => t.Layer).ThenBy(t => t.Z).ToList();
+        var layers = map.Tiles.Select(t => t.Layer).Concat(map.Objs.Select(o => o.Layer)).Distinct().OrderBy(l => l).ToList();
+        var spawnGround = SceneMath.GroundBelow(map.Footholds, map.Info.SpawnX, map.Info.SpawnY)
+            ?? throw new InvalidDataException($"map {mapId}: no foothold under spawn ({map.Info.SpawnX},{map.Info.SpawnY})");
+        var portalDelays = map.Portals.Select(p => p.Frames.Select(f => f.Delay).ToList()).ToList();
+        for (int i = 0; i < portalDelays.Count; i++)
+            if (portalDelays[i].Any(x => x <= 0))
+                throw new InvalidDataException($"map {mapId} portal {i} has a bad delay");
+        // stale maps predate bgm/minimap: an empty image would load the assets
+        // folder as a png, a zero width or height would divide by zero in ToDot,
+        // and a map written before the minimap export has no ArtW/ArtH, so the
+        // well would not match the picture. Not a map this build can draw.
+        if (map.Info.Bgm == "" || map.MiniMap.Image == "" || map.MiniMap.Width <= 0 || map.MiniMap.Height <= 0
+            || map.MiniMap.ArtW <= 0 || map.MiniMap.ArtH <= 0)
+            throw new InvalidDataException($"map {mapId} is stale: re-run export");
+        return new LoadedMap(map, layers, spawnGround, portalDelays);
+    }
+}

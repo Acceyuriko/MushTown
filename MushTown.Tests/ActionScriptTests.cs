@@ -9,7 +9,7 @@ namespace MushTown.Tests;
 public class ActionScriptTests
 {
     // Every step of every body script is an action the game knows: the avatar art is loaded per Net.Actions and the net sends the code (Net.ActionCode), so a step
-    // with an action missing from Net.Actions would throw at the cast (Flame Orb and Explosion use stabO2). The Client checks the exported steps at start (Menu).
+    // with an action missing from Net.Actions would throw at the cast (Flame Orb and Explosion use stabO2). SkillValidator checks the exported steps at the start of the Client.
     [TestMethod]
     public void EveryScriptStep_IsAKnownAction()
     {

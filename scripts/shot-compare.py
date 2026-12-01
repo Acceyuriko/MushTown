@@ -1,4 +1,4 @@
-"""Compare two out dirs of scripts/shot-batch.sh byte for byte.
+"""Compare two out dirs of scripts/shot-batch.py byte for byte.
 Usage (repo root): python scripts/shot-compare.py <dir A> <dir B> [<nameA>=<nameB> ...]
   Every name in <dir A>/times.txt or <dir B>/times.txt is compared with the same name in the other dir (a name in only one is MISSING). A pair compares the shot nameA of A with the shot nameB of B.
   A shot is SAME when both exit codes are equal and, if a png was written, its raw RGBA bytes and its file bytes are equal.

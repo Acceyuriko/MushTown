@@ -1,0 +1,245 @@
+using Microsoft.Xna.Framework;
+using MushTown.Server;
+using MushTown.Shared;
+
+namespace MushTown.Client;
+
+// The --screen poses of a shot: the demo save and what each screen shows (InitializeMenu calls this for every shot). The skill poses are in GameShot.cs.
+public partial class MushTownGame
+{
+    // Every shot rides on the demo save: the HUD, the name plate and the panels read it. Poses the screen that --screen names.
+    private void InitializeShotScreen(string? shotScreen)
+    {
+        _store = DemoStore(_shot.Skin ?? 0);
+        _saveSlot = 0;
+        _save = _store.Saves[0];
+        // What each --screen poses (the options and the shots Program.cs already describes are not repeated):
+        //   stat poses the character info window, stat2 its second page; stat200 poses a hero fresh from the
+        //     create page (level 200); --job picks its class (default 210), stat/stat2/skill take --job too, so the
+        //     demo plays that class (look at a mage's attack speed, or a job's skill pages).
+        //   --job on a game pose shot (--hit, --skill, --hurt; no --screen) poses a fresh level 200 hero of that class, in the
+        //     starter kit, like stat200 (the demo is level 7: a Fire/Poison cast on a level 200 mob would do 1 damage).
+        //     --skill with a WZ skill (Energy Bolt) follows --facing, lets --aiticks gather the mobs first and --weak
+        //     marks them first (the cast is the last thing the shot does). A ball skill judges when its ball arrives:
+        //     --flyms <ms> then runs the world that long after the cast. The cast effect starts at once; the ball
+        //     appears at the body action's attack frame (Energy Bolt: 390 ms), then flies, explodes and shows numbers
+        //     one server tick later. --recast <ms> (with --flyms) then casts again at the same mobs (never a crit, so
+        //     the two casts look different) and runs the world that long: the second numbers start at the heads
+        //     while the first are still up.
+        //     --standoff <px> moves the caster away from the first mob (default 250): out of
+        //     reach, the ball has no target. The big blue shape in front of the caster is the cast effect (WZ effect,
+        //     16 frames x 60 ms = 960 ms), not a second ball.
+        //   --teleport <dir> --at <x>[,<y>] (no --screen) poses a level 200 Fire/Poison hero (--job 210) standing at feet x <x>,
+        //     on the ground nearest below feet height <y> (default: the map's spawn height), the key of <dir> held, and casts
+        //     Teleport that way through the real cast path (CastTeleport: the keys, the landing rules, the MP, the effect); the
+        //     shot is the landing, with the effect posed at its fourth frame. --teleportpre stops before the cast. The camera stays
+        //     where the pre shot has it, so the two shots show the move. --hold <ms> keeps the key held after the cast and lets the
+        //     mover run that long (the hero walks on, as with a real key held): it shows a wall stopping the walk. --teleportpre --hold walks
+        //     with the key held and does not cast.
+        //     --teleportfrom <rope|swing> starts the cast from a rope or ladder (the one at --at) or in the middle of a weapon swing.
+        //   --manawave <boost|air|float|release|timeout> --at <x>[,<y>] [--hold <ms>] (no --screen) poses a level 200 Fire/Poison hero (--job 210) and
+        //     plays Mana Wave through the Client's own check (UpdateManaWave) and the air state: boost = Up and Jump together on the
+        //     ground, air = a jump, then Up and Jump together in the air, float = a boost, then Jump pressed again and held (the
+        //     slow fall), release / timeout = the slow fall ended by letting Jump go / by the 5 s limit (the end effect shows).
+        //     The shot is <ms> after the move starts; the feet height and speed are printed. See Program.cs.
+        //   death poses the death scene: the tombstone landed, the ghost with its head, the name, the revive popup.
+        //   fashionworn poses a world character wearing cash fashion. settings poses the volume window.
+        //   shop (with --talk) poses the shop.
+        //   skill poses the skill window; skillscroll poses the beginner page scrolled to its end (needs --skilltab 0).
+        //   minimap / minimapbig pose the small and the large layout; minimapnpc / minimapfilter add the NPC list
+        //     or the filter. --hover on an NPC dot of the minimap shows that NPC's tip.
+        //   worldmap poses the world map window: worldmapsearch with the search window, worldmapask the confirm box,
+        //     worldmapcombo the open area list, worldmapworld the open world list, worldmapmaps the open map list,
+        //     worldmaproot the Arcane River root page after Arcane River is picked in the first list.
+        //   keyskills is the key window with Energy Bolt, Meditation, Flame Orb, Poison Breath, Explosion and Elemental Adaptation on the keys 2 to 7 (the strip shows them too; Meditation is a passive that an old save may keep on a key):
+        //     park --hover on a key of the keyboard or a cell of the strip to see the skill tooltip.
+        //   keys poses the key window: quickedit has the Quick Slots button clicked and the Q cell picked, quickeditswap
+        //     has W pressed on the Q cell (two cells swap keys), quickeditnocap has Backspace, CapsLock, right Shift,
+        //     numpad 0 and the Windows key pressed on the first five cells (keys with no cap art: the cell draws the key name).
+        //   menu poses the big MENU window; guide the GUIDE content window, guidecard the small GUIDE card.
+        //   macro poses the skill window with the macro list (row 1 holds three skills, row 3 two); macrohold holds
+        //     an active skill in the hand (--hover points at a macro slot); macromove picks a skill up from a macro
+        //     slot (its slot draws blank; --hover); macrobind binds the macros to the 1 key and the G key of the key
+        //     window and to the first quick slot.
+        //   party poses the party window, partysearch the party search window, partyask the party invite popup.
+        //   cashshop poses Utility / Convenience, cashshopfashion Fashion / Weapons, cashshopfashionoutfits
+        //     Fashion / Outfits, cashshopreset and cashshopempty the search results, cashshopcart the preview cart,
+        //     cashshopladder the standing on the top of the ladder, cashshopbeauty Beauty / Hair Styles,
+        //     cashshopbeautygear Beauty + Fashion combined, cashshopface Beauty / Faces, cashshopfacegear
+        //     Beauty / Faces + Fashion combined, cashshopcheckout and cashshopbuyall the checkout and buy-all steps,
+        //     cashshopnotice the cash shop notice box ("The cart is full.").
+        //   job / job2 pose the job screen (--job picks the class; job2 the second card page); setup poses the
+        //     name confirm box (--job picks the class).
+        _screen = shotScreen switch
+        {
+            null => Screen.Game,
+            "saves" => Screen.Saves,
+            "server" => Screen.Server,
+            "chars" or "chars2" or "delete" => Screen.Chars,
+            "job" or "job2" => Screen.Job,
+            "setup" => Screen.Setup,
+            "inv" or "use" or "cashuserename" or "invscroll" or "stat" or "stat2" or "stat200" or "death" or "equipui" or "equipsetpart" or "decorations" or "damageskins" or "damageskinsempty" or "damageskinsselect" or "damageskinsdeleted" or "damageskinsask" or "dec" or "dropqty" or "dropqtymax" or "hud" or "fashionworn" or "skill" or "skillscroll" or "quest" or "questask" or "questforfeit" or "questpick" or "talk" or "settings" or "shop" or "shopscroll" or "shopnotice" or "minimap" or "minimapbig" or "minimapnpc" or "minimapfilter" or "worldmap" or "worldmapsearch" or "worldmapask" or "worldmapcombo" or "worldmapworld" or "worldmapmaps" or "worldmaproot" or "keys" or "keyskills" or "quickedit" or "quickeditswap" or "quickeditnocap" or "menu" or "guide" or "guidecard" or "macro" or "macrohold" or "macrobind" or "macromove" or "party" or "partysearch" or "partyask" or "cashshop" or "cashshopfashion" or "cashshopfashionoutfits" or "cashshopreset" or "cashshopempty" or "cashshopcart" or "cashshopladder" or "cashshopbeauty" or "cashshopbeautygear" or "cashshopface" or "cashshopfacegear" or "cashshopcheckout" or "cashshopbuyall" or "cashshopnotice" => Screen.Game,
+            _ => Screen.Saves,
+        };
+        _slot = _screen == Screen.Job || _screen == Screen.Setup ? 1 : 0; // job/setup target the empty slot
+        if (shotScreen == "chars2") _slot = PageSlots; // empty slot: no start/delete on the empty-page shot
+        if (shotScreen == "use") // the coupon tooltip shot: one damage skin coupon in the USE tab
+            Inventory.Add(_save!.Slots[_slot]!, "use", _items.Values.First(d => d.DamageSkin == 1426).ItemId, 1);
+        if (shotScreen is "inv" or "use" or "dropqty" or "dropqtymax" or "cashuserename" or "dec" or "hud") _showInv = true;
+        if (shotScreen == "use") _invTab = 1;
+        if (shotScreen == "dec") _invTab = 5; // the DEC bag only: no equipment window
+        if (shotScreen == "cashuserename") PoseCashUse(5400000);
+        if (shotScreen is "dropqty" or "dropqtymax") PoseDropQuantity(shotScreen == "dropqtymax");
+        if (shotScreen == "invscroll") { _showInv = true; _invTab = 1; FillInvScrollShot(); }
+        if (shotScreen == "stat200" || (shotScreen == null && _shot.Job != 0)) // a hero fresh from the create page: its level, vitals and stats ride on the demo hero
+        {
+            var fresh = new SaveStore().CreateHero(0, 0, "hero", _shot.Job != 0 ? _shot.Job : StatTables.FirePoisonMage);
+            var demo = _save!.Slots[0]!;
+            (demo.Job, demo.Level, demo.Exp, demo.Hp, demo.Mp) = (fresh.Job, fresh.Level, fresh.Exp, fresh.Hp, fresh.Mp);
+            (demo.Str, demo.Dex, demo.Int, demo.Luk) = (fresh.Str, fresh.Dex, fresh.Int, fresh.Luk);
+        }
+        if (shotScreen is "stat" or "stat2" or "stat200" or "equipui" or "equipsetpart" or "decorations" or "hud" || (shotScreen == null && _shot.Job != 0))
+            DressDemoForShot(shotScreen is "equipui" or "decorations");
+        if (shotScreen == "equipsetpart") // three of the six set pieces worn: hat, overall, wand
+            _save!.Slots[_slot]!.Equips!.RemoveAll(id => id is ItemData.StarterGloves or ItemData.StarterShoes or ItemData.StarterCape);
+        if (shotScreen == "fashionworn")
+        {
+            DressDemoForShot();
+            var chara = _save!.Slots[_slot]!;
+            foreach (int id in new[] { 1702522, 1040001 })
+            {
+                Inventory.Add(chara, "dec", id, 1);
+                Progression.WearCash(chara, id, _items);
+            }
+        }
+        if (shotScreen is "stat" or "stat2" or "stat200" or "hud") _showStat = true;
+        if (shotScreen == "stat2") _statPage = 1;
+        if (shotScreen is "equipui" or "equipsetpart" or "decorations" or "damageskins" or "damageskinsempty" or "damageskinsselect" or "damageskinsdeleted" or "damageskinsask")
+        {
+            var equip = (EquipWindow)WindowFor(HotkeyAction.Equip)!;
+            if (shotScreen == "decorations") equip.ShowOutfits();
+            if (shotScreen is "damageskins" or "damageskinsempty" or "damageskinsselect" or "damageskinsdeleted" or "damageskinsask")
+            {
+                if (shotScreen != "damageskinsempty")
+                {
+                    var chara = _save!.Slots[_slot]!;
+                    chara.DamageSkin = shotScreen == "damageskinsdeleted" ? 1332 : 1354;
+                    chara.DamageSkins = new List<int> { 1332, 1354, 1426, 1606 };
+                    if (shotScreen == "damageskinsdeleted") Progression.DeleteDamageSkin(chara, 0);
+                }
+                equip.ShowDamageSkins();
+                if (shotScreen == "damageskinsselect") equip.SelectDamageSkinForShot(2);
+                if (shotScreen == "damageskinsask") equip.AskDeleteDamageSkinForShot(2);
+            }
+            ShowWindow(HotkeyAction.Equip);
+        }
+        if (shotScreen is "skill" or "skillscroll") { _showSkill = true; _skillTab = _shot.SkillTab; }
+        if (shotScreen == "skillscroll") _skillScroll = int.MaxValue; // the beginner list at its end (the build clamps it)
+        if (shotScreen is "quest" or "questask" or "questforfeit" or "questpick") _showQuest = true;
+        if (shotScreen == "settings") _showSettings = true;
+        if (shotScreen == "minimap") ShowWindow(HotkeyAction.Minimap);
+        if (shotScreen is "minimapbig" or "minimapnpc" or "minimapfilter" && WindowFor(HotkeyAction.Minimap) is MinimapWindow mini)
+        {
+            if (shotScreen == "minimapbig") mini.SetBig();
+            if (shotScreen == "minimapnpc") mini.SetNpcList();
+            if (shotScreen == "minimapfilter") mini.SetFilter();
+        }
+        if (shotScreen is "worldmap" or "worldmapsearch" or "worldmapask" or "worldmapcombo" or "worldmapworld" or "worldmapmaps" or "worldmaproot") ShowWindow(HotkeyAction.WorldMap);
+        if (shotScreen == "worldmapsearch") _worldMapWindow.OpenSearch("a");
+        if (shotScreen == "worldmapask") _worldMapWindow.OpenConfirm();
+        if (shotScreen == "worldmapcombo") _worldMapWindow.PoseCombo(1);
+        if (shotScreen == "worldmapworld") _worldMapWindow.PoseCombo(0);
+        if (shotScreen == "worldmapmaps") _worldMapWindow.PoseCombo(2);
+        if (shotScreen == "worldmaproot") _worldMapWindow.PoseWorld(1);
+        if (shotScreen == "keys") KeyWindow?.Open();
+        if (shotScreen == "keyskills") // the key window with six skills on keys 2 to 7 (the same keys sit on the strip): --hover on a key or a strip cell shows the skill tooltip
+        {
+            var chara = _save!.Slots[_slot]!;
+            KeyBindings.Ensure(chara);
+            var table = chara.KeyPresets![chara.ActivePreset];
+            table["D2"] = $"Skill:{WzSkillData.EnergyBolt}";
+            table["D3"] = $"Skill:{WzSkillData.Meditation}"; // a passive (an old save may keep it on a key)
+            table["D4"] = $"Skill:{WzSkillData.FlameOrb}";
+            table["D5"] = $"Skill:{WzSkillData.PoisonBreath}";
+            table["D6"] = $"Skill:{WzSkillData.Explosion}";
+            table["D7"] = $"Skill:{WzSkillData.ElementalAdaptation}";
+            KeyWindow?.Open();
+        }
+        if (shotScreen is "quickedit" or "quickeditswap" or "quickeditnocap") // the strip key editing: the Q cell picked; the swap shot has pressed W on it; the nocap shot has pressed five keys without cap art on cells 0..4
+        {
+            KeyWindow!.Open();
+            if (shotScreen == "quickeditnocap")
+            {
+                string[] noCap = { "Back", "CapsLock", "RightShift", "NumPad0", "LeftWindows" };
+                for (int cell = 0; cell < noCap.Length; cell++) KeyWindow.PoseQuickEdit(cell, noCap[cell]);
+            }
+            else KeyWindow.PoseQuickEdit(0, shotScreen == "quickeditswap" ? "W" : null);
+        }
+        if (shotScreen == "menu") ShowWindow(HotkeyAction.Menu);
+        if (shotScreen == "guide") ShowWindow(HotkeyAction.Guide);
+        if (shotScreen == "guidecard") ShowWindow(HotkeyAction.GuideCard);
+        if (shotScreen is "macro" or "macrohold" or "macrobind" or "macromove")
+        {
+            // The demo macros: row 1 holds three skills, row 3 holds two; macrobind puts row 1 on D1 and row 3 on G.
+            var chara = _save!.Slots[_slot]!;
+            MacroBook.Ensure(chara);
+            chara.Macros![0] = new List<int> { WzSkillData.FlameOrb, WzSkillData.ElementalAdaptation, WzSkillData.PoisonBreath };
+            chara.Macros[2] = new List<int> { WzSkillData.EnergyBolt, WzSkillData.Explosion, 0 };
+            if (shotScreen == "macrobind")
+            {
+                KeyBindings.Ensure(chara);
+                KeyBindings.ApplyMacros(chara.KeyPresets![chara.ActivePreset], new() { [0] = "D1", [2] = "G" });
+                KeyWindow?.Open();
+            }
+            else
+            {
+                _showSkill = true;
+                _skillTab = _shot.SkillTab;
+                ShowWindow(HotkeyAction.MacroList);
+                if (shotScreen == "macromove") PickMacroSlot(0, 1); // the Elemental Adaptation slot comes up: its slot draws blank
+                if (shotScreen == "macrohold") Hold(new BindTarget(BindKind.Skill, WzSkillData.EnergyBolt)); // the hand holds an active skill over the slots
+            }
+        }
+        if (shotScreen is "cashshop" or "cashshopfashion" or "cashshopfashionoutfits" or "cashshopreset" or "cashshopempty" or "cashshopcart" or "cashshopladder" or "cashshopbeauty" or "cashshopbeautygear" or "cashshopface" or "cashshopfacegear" or "cashshopcheckout" or "cashshopbuyall" or "cashshopnotice")
+        {
+            if (shotScreen == "cashshopfashion") _cashShopWindow.PoseFashion();
+            if (shotScreen == "cashshopbeauty") _cashShopWindow.PoseBeauty();
+            if (shotScreen == "cashshopface") _cashShopWindow.PoseFace();
+            if (shotScreen == "cashshopfashionoutfits") _cashShopWindow.PoseFashionOutfits();
+            if (shotScreen is "cashshopreset" or "cashshopempty")
+                _cashShopWindow.PoseSearch(shotScreen == "cashshopreset" ? "reset" : "zzz");
+            ShowWindow(HotkeyAction.CashShop);
+            if (shotScreen == "cashshopbeautygear") _cashShopWindow.PoseBeautyGear();
+            if (shotScreen == "cashshopfacegear") _cashShopWindow.PoseFaceGear();
+            if (shotScreen == "cashshopcart") _cashShopWindow.PoseCart();
+            if (shotScreen == "cashshopladder") _cashShopWindow.PoseLadder();
+            if (shotScreen == "cashshopcheckout") _cashShopWindow.PoseCheckout();
+            if (shotScreen == "cashshopbuyall") _cashShopWindow.PoseBuyAll();
+            if (shotScreen == "cashshopnotice") _cashShopWindow.PoseNotice();
+        }
+        if (shotScreen is "party" or "partysearch" or "partyask")
+        {
+            // the demo party: the shot shows the member rows and the HP panel
+            PartyMembers = new[] { new PartyMember(1, "Sugar", 42, 100), new PartyMember(2, "hero", 7, 62) };
+            PartyPlayers = new[] { new PartyMember(3, "Sugar", 42), new PartyMember(4, "hero", 7) };
+            PartyAsk = new PartyAskEvent(1, "Sugar");
+            if (shotScreen == "party")
+            {
+                // one live peer, so the shot also shows the bar over a head
+                // (left of the party window, so the whole bar is visible)
+                ApplyRemote(new RemoteEvent(false, 2, _mapId, _mover.X - 150, _mover.Y, Net.ActStand, 0, true));
+                PartyHpVisible = true;
+                ShowWindow(HotkeyAction.PartyHp);
+            }
+            ShowWindow(HotkeyAction.Party);
+            if (shotScreen == "partysearch") ShowWindow(HotkeyAction.PartySearch);
+            if (shotScreen == "partyask") ShowWindow(HotkeyAction.PartyAsk);
+        }
+        if (shotScreen == "chars2") _page = 1; // empty page: the demo fills page 1 only
+        if (shotScreen == "job2") { _jobPage = 1; _jobPick = 14; } // second card page: proves paging draws other classes
+        if (_screen != Screen.Game) ZeroCamera(); // menu shots draw in screen pixels
+        if (shotScreen == "server") _hosts = new List<FoundHost> { new("192.168.1.4", Net.Port, "ACCEYURIKO") };
+        if (_screen == Screen.Setup) { _name = "newhero"; _focus = "name"; }
+        if (shotScreen != null) GameLog("MushTown saves menu shot");
+    }
+}

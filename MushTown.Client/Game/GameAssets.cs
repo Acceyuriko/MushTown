@@ -264,18 +264,4 @@ public partial class MushTownGame
         if (_shot.Screen == "delete") OpenDeleteConfirm();
         _contentLoaded = true;
     }
-
-    private UiClip LoadUiClip(string stem)
-    {
-        var c = new UiClip { Data = LoadJson<UiFramesData>(Path.Combine(_assetsDir, "ui", $"{stem}.json")) };
-        if (c.Data.Frames.Count == 0)
-            throw new InvalidDataException($"{stem} has no frames");
-        foreach (var f in c.Data.Frames)
-        {
-            if (f.Delay <= 0)
-                throw new InvalidDataException($"{stem} has a bad delay");
-            LoadTexture(f.Image);
-        }
-        return c;
-    }
 }

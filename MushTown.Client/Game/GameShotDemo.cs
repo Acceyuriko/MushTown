@@ -2,7 +2,7 @@ using MushTown.Shared;
 
 namespace MushTown.Client;
 
-// Demo data for --shot: the dummy save (the Lv.7 hero and a mage), its key bindings, its gear, and the bag the invscroll shot fills. Every shot rides on it (InitializeMenu poses each --screen on top).
+// Demo data for --shot: the dummy save (the Lv.7 hero and a mage), its key bindings, its gear, and the bag the invscroll shot fills. Every shot rides on it (InitializeShotScreen poses each --screen on top).
 public partial class MushTownGame
 {
     // The invscroll shot: 40 filled cells make ten rows, so the small 4x8

@@ -13,9 +13,9 @@ CultureInfo.CurrentCulture = CultureInfo.InvariantCulture;
 // --shot is headless: no window is ever shown, so no window takes the focus and no black window flashes (the shot is drawn
 // into a render target and saved from there; MushTownGame.RunHidden). --show opens the window instead (full screen, shown
 // until the shot is saved). A shot loads each texture when it is first drawn (TextureCache), not all of them at start-up, and
-// SDL_DIRECTINPUT_ENABLED=0 saves about 0.4 s per shot (it only skips the game controller search). scripts/shot-batch.sh runs a list of shots, several at a time, with that variable set;
-// scripts/shot-suite.txt is the full list and scripts/shot-compare.py compares two runs byte for byte. The notes of each pose live in the comment blocks below and beside the shot block in Menu.cs.
-// Adding or removing a --shot option touches these files: Program.cs (the parse, the checks and the usage), ShotOptions.cs (the record the parse fills), Menu.cs (the screen
+// SDL_DIRECTINPUT_ENABLED=0 saves about 0.4 s per shot (it only skips the game controller search). scripts/shot-batch.py runs a list of shots, several at a time, with that variable set;
+// scripts/shot-suite.txt is the full list and scripts/shot-compare.py compares two runs byte for byte. The notes of each pose live in the comment blocks below and beside the pose block in GameShotScreen.cs.
+// Adding or removing a --shot option touches these files: Program.cs (the parse, the checks and the usage), ShotOptions.cs (the record the parse fills), GameShotScreen.cs (the screen
 // table and the pose block; GameShot.cs holds the skill poses) and, for a screen, MushTownGame.cs (the gameShot list).
 // --skin <0..5> picks the shot demo's skin (0 is the default).
 // --map <id> picks the map. --frame <n> counts from 0; when it is not 0 it also

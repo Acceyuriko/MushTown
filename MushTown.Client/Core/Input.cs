@@ -265,4 +265,130 @@ public partial class MushTownGame
     // The one poll of the keyboard and the mouse: the panels read this copy
     // instead of asking the devices again.
     internal InputController Input => _input;
+
+    // What the input step hands to the next steps of one frame.
+    private struct FrameInput
+    {
+        public KeyboardState Kb; // the keys the character may see: a typing mode or a modal has emptied it
+        public MouseState Ms;
+        public bool Click, Held;
+        public int Mx, My; // the mouse in game pixels
+        public bool Blocked; // a modal window or the death stops the keys and the swings
+    }
+
+    // The input step of a game frame: the Esc layer, then the mouse and the key poll, then the typing modes (a popup, the chat, a
+    // search field) that take the keys from the character. Returns false when an Esc closed a layer: the frame ends there.
+    private bool UpdateInput(GameTime gameTime, ref FrameInput f)
+    {
+        var kb = Keyboard.GetState();
+        // One layer per press: the edge is taken here, before the chat sees the
+        // keys. The chat keeps its own Esc (it leaves the input), so the layer
+        // below runs only while the chat does not have the input.
+        bool esc = FreshKey(kb, Keys.Escape, ref _escWasDown);
+        // Esc closes one layer. The chat keeps its own Esc (it leaves the input),
+        // so the layer runs here, before the poll: a frame that closes a window
+        // must not eat the click or the key the player pressed with it.
+        if (esc && _shopQtyId == 0 && !DropQtyOpen && !_chatWindow.Focused && !_worldMapWindow.SearchFocused)
+        {
+            CloseEscLayer();
+            return false;
+        }
+        var ms = Mouse.GetState(); // the click edge and the game coordinates of this frame
+        bool click = ClickEdge(ms);
+        var (mx, my) = MouseGamePos(ms);
+        bool held = ms.LeftButton == ButtonState.Pressed;
+        InstallPendingKeys(); // a key window Save/Apply waits for this frame's poll
+        _chatWindow.UpdateFrame(); // the wheel and a fold a click asked for last frame: that click already reached the open window
+        if (_worldMapWindow.SearchFocused && click && !_worldMapWindow.SearchPanelAt(new Point(mx, my)))
+            _worldMapWindow.UnfocusSearch(); // the field must not keep the keyboard while the player clicks elsewhere
+        if (_cashShopWindow.SearchFocused && click && !_cashShopWindow.SearchPanelAt(new Point(mx, my)))
+            _cashShopWindow.UnfocusSearch();
+        bool shopPopupOpen = _shopQtyId != 0;
+        bool dropPopupOpen = DropQtyOpen;
+        bool quickKeyWaiting = KeyWindow is { QuickKeyWaiting: true }; // a strip cell waits for its new key: the key is not an action, not a step
+        _input.Capture = quickKeyWaiting || _chatWindow.Focused || _worldMapWindow.SearchFocused || _cashShopWindow.SearchFocused || shopPopupOpen || dropPopupOpen || _cashUseId != 0; // typing must not fire the actions the same keys bind
+        _input.Poll(kb, new Point(mx, my), click, held, ms.ScrollWheelValue);
+        if (quickKeyWaiting)
+        {
+            foreach (var key in kb.GetPressedKeys())
+            {
+                if (!_input.Fresh(key) || !InputController.TryParseKeys(key.ToString(), out _)) continue; // Esc, Enter, Tab and the arrows take no cell
+                KeyWindow!.SetQuickKey(key.ToString());
+                break; // several keys in one frame: the first usable one wins
+            }
+            kb = new KeyboardState(); // the arrows must not walk the character, Enter must not open the chat
+        }
+        if (shopPopupOpen)
+        {
+            UpdateShopPopupKeys(kb, (float)gameTime.ElapsedGameTime.TotalMilliseconds);
+            UpdateShopPopupWheel();
+        }
+        if (dropPopupOpen)
+        {
+            UpdateDropPopupKeys(kb, (float)gameTime.ElapsedGameTime.TotalMilliseconds);
+            UpdateDropPopupWheel();
+        }
+        // Enter starts a chat line: the input row only shows while one is typed.
+        // The check sits before the chat block, so the Enter that sends a line
+        // cannot open the next one.
+        if (!_chatWindow.Focused && !_worldMapWindow.SearchFocused && !_menuWindow.Show && !_uiScene.ModalOpen && _talkNpc == 0 && !shopPopupOpen && !quickKeyWaiting && _input.Fresh(Keys.Enter))
+            _chatWindow.FocusInput(kb);
+        if (_chatWindow.Focused)
+        {
+            _chatWindow.UpdateKeys(kb, (float)gameTime.ElapsedGameTime.TotalMilliseconds);
+            kb = new KeyboardState(); // the arrows and Up/Down must not move the character while typing
+        }
+        if (_worldMapWindow.SearchFocused)
+        {
+            _worldMapWindow.UpdateKeys(kb, (float)gameTime.ElapsedGameTime.TotalMilliseconds);
+            kb = new KeyboardState();
+        }
+        if (_cashShopWindow.SearchFocused)
+        {
+            _cashShopWindow.UpdateKeys(kb, (float)gameTime.ElapsedGameTime.TotalMilliseconds);
+            kb = new KeyboardState();
+        }
+        if (_cashShopWindow.Show) _cashShopWindow.UpdateWheel(ms.ScrollWheelValue);
+        // Talk opened by Space needs presence: walking out of reach closes it.
+        // A mouse-opened dialog has no distance rule and stays.
+        if (_talkNpc != 0 && !_talkByMouse && !_npcArts.Any(a => a.Spawn.NpcId == _talkNpc && InTalkReach(a)))
+        {
+            _talkNpc = 0; _talkQuest = 0; _talkReward = 0; _talkPage = 0;
+            _talkHost.Enabled = false; // the one early layer write: this frame's hover and click run later and would still see the modal
+        }
+        // Space is the Next key of the dialogue; holding it turns pages every
+        // 30 frames (~500ms). The Space that opens a talk cannot also flip
+        // its first page: talkSpace is read before TalkNearest runs.
+        bool talkSpace = _input.Fire(Keys.Space, 30);
+        if (_talkNpc != 0 && talkSpace && TalkButtons().Contains("Next"))
+        {
+            _talkPage++;
+            _uiScene.ClearHover();
+        }
+        f.Kb = kb;
+        f.Ms = ms;
+        f.Click = click;
+        f.Held = held;
+        f.Mx = mx;
+        f.My = my;
+        return true;
+    }
+
+    // Esc closes one layer, the top one first (the order of the lines is the order of the layers). Each line that closes
+    // something ends the frame's input here: the caller stops the frame after it. Nothing open: Esc rests.
+    private void CloseEscLayer()
+    {
+        if (HandFull) { _hand.Return(); ClearHeld(); PlaySfx("click"); return; } // hands first: a held bag cell, worn piece, skin or picked-up target goes back and this Esc is eaten, no window closes
+        if (_worldMapWindow.EscLayer()) { _uiScene.ClearHover(); PlaySfx("click"); return; } // the world map closes its dialog and search board first
+        if (_showQuest && _questConfirm != QuestConfirmKind.None) { CloseQuestConfirm(); _uiScene.ClearHover(); PlaySfx("click"); return; } // the quest question first
+        if (_talkNpc != 0) { _talkNpc = 0; _talkQuest = 0; _talkPage = 0; _uiScene.ClearHover(); return; } // modal first: Esc closes talk before panels
+        if (_showShop && _shopNotice != "") { _shopNotice = ""; _shopQtyField.Unfocus(); _uiScene.ClearHover(); PlaySfx("click"); return; } // the notice closes before its shop
+        if (_cashShopWindow.EscLayer()) { _uiScene.ClearHover(); PlaySfx("click"); return; } // CHECK OUT and its notice close before the shop
+        if (_cashShopWindow.SearchFocused) { _cashShopWindow.UnfocusSearch(); _uiScene.ClearHover(); PlaySfx("click"); return; } // search next: the next Esc closes the shop
+        if (_cashUseId != 0) { EscCashUse(); _uiScene.ClearHover(); PlaySfx("click"); return; } // the CASH Utility popup closes before its inventory
+        if (WindowFor(HotkeyAction.Equip) is EquipWindow equipWindow && equipWindow.EscNotice()) { _uiScene.ClearHover(); PlaySfx("click"); return; } // the Damage Skins notice closes before its window
+        if (KeyWindow is { QuickKeyWaiting: true } quickWindow) { quickWindow.ClearQuickSelect(); _uiScene.ClearHover(); PlaySfx("click"); return; } // a picked cell: Esc only drops the pick, the window and the draft stay
+        if (EscCloseFront()) { _uiScene.ClearHover(); PlaySfx("click"); return; } // one layer per press: the top of the raise row
+        // nothing open: Esc rests (exit lives in the menu)
+    }
 }

@@ -109,17 +109,7 @@ public partial class MushTownGame : Game
     private readonly Dictionary<int, DropArt> _drops = new();
     private readonly HashSet<int> _pickupSent = new(); // drops already asked for while Z is held
 
-    private readonly string _layoutPath;
-    private readonly string _menuLayoutPath;
-    private readonly string _charLayoutPath;
-    private readonly string _jobLayoutPath;
-    private readonly string _setupLayoutPath;
-#if DEBUG
-    private FileSystemWatcher? _layoutWatcher;
-    private volatile bool _layoutDirty; // set by the watcher thread, consumed on the game thread
-    private int _layoutRetry;           // ms to wait before a failed reload is tried again
-    private volatile int _layoutTries;  // failed tries of the current save (the watcher thread resets it)
-#endif
+    private readonly LayoutReloader _layouts;
 
     public MushTownGame(ShotOptions shot, bool host, string? joinHost)
     {
@@ -138,11 +128,7 @@ public partial class MushTownGame : Game
         _audio.Add(_bgm);
         _npcSayLayer.Add(_npcSay); // the NPC bubbles: owned here, refilled per map
         string dir = Path.Combine(Path.GetDirectoryName(_assetsDir)!, "layouts");
-        _layoutPath = Path.Combine(dir, "hud-layout.json");
-        _menuLayoutPath = Path.Combine(dir, "menu-layout.json");
-        _charLayoutPath = Path.Combine(dir, "charselect-layout.json");
-        _jobLayoutPath = Path.Combine(dir, "jobselect-layout.json");
-        _setupLayoutPath = Path.Combine(dir, "setup-layout.json");
+        _layouts = new LayoutReloader(dir, GameLog, ApplyLayout);
         // The chat is the first window: the other windows open on top of it.
         // The chat sends the line to the server. Without a server (single
         // player) the line stays in the chat.
@@ -178,15 +164,8 @@ public partial class MushTownGame : Game
         foreach (var w in UiWindow.List) if (!Pinned(w)) _raiseRow.Add(w.Host);
         RenumberRow();
         if (_shot.Path == null) _rollLog ??= new RollLog(NetLogPath()); // the first reload below must be able to log a bad file
-        TryReloadLayout();
-#if DEBUG
-        // One watcher for the folder: every layout file reloads on save.
-        _layoutWatcher = new FileSystemWatcher(dir, "*.json");
-        _layoutWatcher.Changed += (_, _) => { _layoutDirty = true; _layoutTries = 0; }; // a new save gets a fresh retry budget
-        _layoutWatcher.Renamed += (_, _) => { _layoutDirty = true; _layoutTries = 0; }; // some editors save by rename
-        _layoutWatcher.Created += (_, _) => { _layoutDirty = true; _layoutTries = 0; }; // ...or delete-then-create
-        _layoutWatcher.EnableRaisingEvents = true;
-#endif
+        _layouts.TryReload();
+        _layouts.Watch(); // Debug builds only
         _graphics = new GraphicsDeviceManager(this);
         IsMouseVisible = true;
 
@@ -346,29 +325,11 @@ public partial class MushTownGame : Game
         _graphics.ApplyChanges();
     }
 
-    // One map's json plus draw order plus spawn ground. Runs at startup and on
+    // One map: the checked json (MapLoader) and what the game builds from it. Runs at startup and on
     // every map switch; textures load separately (see LoadMapTextures).
     private void LoadMapData(int mapId)
     {
-        var map = LoadJson<MapData>(Path.Combine(_assetsDir, "maps", $"{mapId}.json"));
-        // inside a map layer objects come before tiles, then by z, then by file order
-        // (OrderBy is stable, so the file index stays the tiebreak) (FrmMapRender.cs:1353-1412)
-        map.Objs = map.Objs.OrderBy(o => o.Layer).ThenBy(o => o.Z).ToList();
-        map.Tiles = map.Tiles.OrderBy(t => t.Layer).ThenBy(t => t.Z).ToList();
-        var layers = map.Tiles.Select(t => t.Layer).Concat(map.Objs.Select(o => o.Layer)).Distinct().OrderBy(l => l).ToList();
-        var spawnGround = SceneMath.GroundBelow(map.Footholds, map.Info.SpawnX, map.Info.SpawnY)
-            ?? throw new InvalidDataException($"map {mapId}: no foothold under spawn ({map.Info.SpawnX},{map.Info.SpawnY})");
-        var portalDelays = map.Portals.Select(p => p.Frames.Select(f => f.Delay).ToList()).ToList();
-        for (int i = 0; i < portalDelays.Count; i++)
-            if (portalDelays[i].Any(x => x <= 0))
-                throw new InvalidDataException($"map {mapId} portal {i} has a bad delay");
-        // stale maps predate bgm/minimap: an empty image would load the assets
-        // folder as a png, a zero width or height would divide by zero in ToDot,
-        // and a map written before the minimap export has no ArtW/ArtH, so the
-        // well would not match the picture. Not a map this build can draw.
-        if (map.Info.Bgm == "" || map.MiniMap.Image == "" || map.MiniMap.Width <= 0 || map.MiniMap.Height <= 0
-            || map.MiniMap.ArtW <= 0 || map.MiniMap.ArtH <= 0)
-            throw new InvalidDataException($"map {mapId} is stale: re-run export");
+        var (map, layers, spawnGround, portalDelays) = MapLoader.Load(_assetsDir, mapId); // a bad map throws here: nothing below has run
         // all checks passed: commit everything at once, so a bad map leaves
         // the old map untouched and the menu can retry cleanly
         _mapId = mapId;
@@ -494,14 +455,7 @@ public partial class MushTownGame : Game
         }
         SyncCursor(); // a window resize rebuilds the OS cursor at the new scene zoom
         _ui.Trim(); // the text cache gives the old textures back before the draw
-#if DEBUG
-        if (_layoutDirty && (_layoutRetry -= (int)gameTime.ElapsedGameTime.TotalMilliseconds) <= 0)
-        {
-            if (TryReloadLayout()) { _layoutDirty = false; _layoutRetry = 0; _layoutTries = 0; }
-            else if (++_layoutTries >= 5) { _layoutDirty = false; _layoutRetry = 0; _layoutTries = 0; } // the file stays bad: the log has the line, no loop
-            else _layoutRetry = 300; // the editor still holds the file: try again, the reader only needs a free moment
-        }
-#endif
+        _layouts.Tick((int)gameTime.ElapsedGameTime.TotalMilliseconds);
         if (_screen != Screen.Game)
         {
             UpdateMenu((float)gameTime.ElapsedGameTime.TotalMilliseconds);
@@ -511,122 +465,9 @@ public partial class MushTownGame : Game
         }
 
         RefreshStats(); // one snapshot per frame: panels, movement and damage all read it
-        var kb = Keyboard.GetState();
-        // One layer per press: the edge is taken here, before the chat sees the
-        // keys. The chat keeps its own Esc (it leaves the input), so the layer
-        // below runs only while the chat does not have the input.
-        bool esc = FreshKey(kb, Keys.Escape, ref _escWasDown);
-        // Esc closes one layer. The chat keeps its own Esc (it leaves the input),
-        // so the layer runs here, before the poll: a frame that closes a window
-        // must not eat the click or the key the player pressed with it.
-        if (esc && _shopQtyId == 0 && !DropQtyOpen && !_chatWindow.Focused && !_worldMapWindow.SearchFocused)
-        {
-            if (HandFull) { _hand.Return(); ClearHeld(); PlaySfx("click"); base.Update(gameTime); return; } // hands first: a held bag cell, worn piece, skin or picked-up target goes back and this Esc is eaten, no window closes
-            if (_worldMapWindow.EscLayer()) { _uiScene.ClearHover(); PlaySfx("click"); base.Update(gameTime); return; } // the world map closes its dialog and search board first
-            if (_showQuest && _questConfirm != QuestConfirmKind.None) { CloseQuestConfirm(); _uiScene.ClearHover(); PlaySfx("click"); base.Update(gameTime); return; } // the quest question first
-            if (_talkNpc != 0) { _talkNpc = 0; _talkQuest = 0; _talkPage = 0; _uiScene.ClearHover(); base.Update(gameTime); return; } // modal first: Esc closes talk before panels
-            if (_showShop && _shopNotice != "") { _shopNotice = ""; _shopQtyField.Unfocus(); _uiScene.ClearHover(); PlaySfx("click"); base.Update(gameTime); return; } // the notice closes before its shop
-            if (_cashShopWindow.EscLayer()) { _uiScene.ClearHover(); PlaySfx("click"); base.Update(gameTime); return; } // CHECK OUT and its notice close before the shop
-            if (_cashShopWindow.SearchFocused) { _cashShopWindow.UnfocusSearch(); _uiScene.ClearHover(); PlaySfx("click"); base.Update(gameTime); return; } // search next: the next Esc closes the shop
-            if (_cashUseId != 0) { EscCashUse(); _uiScene.ClearHover(); PlaySfx("click"); base.Update(gameTime); return; } // the CASH Utility popup closes before its inventory
-            if (WindowFor(HotkeyAction.Equip) is EquipWindow equipWindow && equipWindow.EscNotice()) { _uiScene.ClearHover(); PlaySfx("click"); base.Update(gameTime); return; } // the Damage Skins notice closes before its window
-            if (KeyWindow is { QuickKeyWaiting: true } quickWindow) { quickWindow.ClearQuickSelect(); _uiScene.ClearHover(); PlaySfx("click"); base.Update(gameTime); return; } // a picked cell: Esc only drops the pick, the window and the draft stay
-            if (EscCloseFront()) { _uiScene.ClearHover(); PlaySfx("click"); base.Update(gameTime); return; } // one layer per press: the top of the raise row
-            base.Update(gameTime); return; // nothing open: Esc rests (exit lives in the menu)
-        }
-        var ms = Mouse.GetState(); // the click edge and the game coordinates of this frame
-        bool click = ClickEdge(ms);
-        var (mx, my) = MouseGamePos(ms);
-        bool held = ms.LeftButton == ButtonState.Pressed;
-        InstallPendingKeys(); // a key window Save/Apply waits for this frame's poll
-        _chatWindow.UpdateFrame(); // the wheel and a fold a click asked for last frame: that click already reached the open window
-        if (_worldMapWindow.SearchFocused && click && !_worldMapWindow.SearchPanelAt(new Point(mx, my)))
-            _worldMapWindow.UnfocusSearch(); // the field must not keep the keyboard while the player clicks elsewhere
-        if (_cashShopWindow.SearchFocused && click && !_cashShopWindow.SearchPanelAt(new Point(mx, my)))
-            _cashShopWindow.UnfocusSearch();
-        bool shopPopupOpen = _shopQtyId != 0;
-        bool dropPopupOpen = DropQtyOpen;
-        bool quickKeyWaiting = KeyWindow is { QuickKeyWaiting: true }; // a strip cell waits for its new key: the key is not an action, not a step
-        _input.Capture = quickKeyWaiting || _chatWindow.Focused || _worldMapWindow.SearchFocused || _cashShopWindow.SearchFocused || shopPopupOpen || dropPopupOpen || _cashUseId != 0; // typing must not fire the actions the same keys bind
-        _input.Poll(kb, new Point(mx, my), click, held, ms.ScrollWheelValue);
-        if (quickKeyWaiting)
-        {
-            foreach (var key in kb.GetPressedKeys())
-            {
-                if (!_input.Fresh(key) || !InputController.TryParseKeys(key.ToString(), out _)) continue; // Esc, Enter, Tab and the arrows take no cell
-                KeyWindow!.SetQuickKey(key.ToString());
-                break; // several keys in one frame: the first usable one wins
-            }
-            kb = new KeyboardState(); // the arrows must not walk the character, Enter must not open the chat
-        }
-        if (shopPopupOpen)
-        {
-            UpdateShopPopupKeys(kb, (float)gameTime.ElapsedGameTime.TotalMilliseconds);
-            UpdateShopPopupWheel();
-        }
-        if (dropPopupOpen)
-        {
-            UpdateDropPopupKeys(kb, (float)gameTime.ElapsedGameTime.TotalMilliseconds);
-            UpdateDropPopupWheel();
-        }
-        // Enter starts a chat line: the input row only shows while one is typed.
-        // The check sits before the chat block, so the Enter that sends a line
-        // cannot open the next one.
-        if (!_chatWindow.Focused && !_worldMapWindow.SearchFocused && !_menuWindow.Show && !_uiScene.ModalOpen && _talkNpc == 0 && !shopPopupOpen && !quickKeyWaiting && _input.Fresh(Keys.Enter))
-            _chatWindow.FocusInput(kb);
-        if (_chatWindow.Focused)
-        {
-            _chatWindow.UpdateKeys(kb, (float)gameTime.ElapsedGameTime.TotalMilliseconds);
-            kb = new KeyboardState(); // the arrows and Up/Down must not move the character while typing
-        }
-        if (_worldMapWindow.SearchFocused)
-        {
-            _worldMapWindow.UpdateKeys(kb, (float)gameTime.ElapsedGameTime.TotalMilliseconds);
-            kb = new KeyboardState();
-        }
-        if (_cashShopWindow.SearchFocused)
-        {
-            _cashShopWindow.UpdateKeys(kb, (float)gameTime.ElapsedGameTime.TotalMilliseconds);
-            kb = new KeyboardState();
-        }
-        if (_cashShopWindow.Show) _cashShopWindow.UpdateWheel(ms.ScrollWheelValue);
-        // Talk opened by Space needs presence: walking out of reach closes it.
-        // A mouse-opened dialog has no distance rule and stays.
-        if (_talkNpc != 0 && !_talkByMouse && !_npcArts.Any(a => a.Spawn.NpcId == _talkNpc && InTalkReach(a)))
-        {
-            _talkNpc = 0; _talkQuest = 0; _talkReward = 0; _talkPage = 0;
-            _talkHost.Enabled = false; // the one early layer write: this frame's hover and click run later and would still see the modal
-        }
-        // Space is the Next key of the dialogue; holding it turns pages every
-        // 30 frames (~500ms). The Space that opens a talk cannot also flip
-        // its first page: talkSpace is read before TalkNearest runs.
-        bool talkSpace = _input.Fire(Keys.Space, 30);
-        if (_talkNpc != 0 && talkSpace && TalkButtons().Contains("Next"))
-        {
-            _talkPage++;
-            _uiScene.ClearHover();
-        }
-
-        if (RightEdge(ms) && HandFull) { _hand.Return(); ClearHeld(); PlaySfx("click"); } // the other way to put the piece back
-        UpdateHud(kb, click, held, mx, my, (float)gameTime.ElapsedGameTime.TotalMilliseconds);
-        // The MENU window and a confirmation box are modal for the character:
-        // while either is open the character ignores the keys. The key window
-        // is not: editing keys still leaves the saved preset live, so the
-        // character keeps acting (MapleStory does the same), and Save swaps
-        // the table at the next Update. The draft never reaches the live table
-        // before Save.
-        bool blocked = _menuWindow.Show || _uiScene.ModalOpen || _shopQtyId != 0 || _death.Dead; // the dead stand still: no keys, no swings
-        // A talk dialog is modal for the mouse but not for the feet: Space-opened
-        // talk must close when the player walks out of reach. Only the other
-        // modals take the movement keys.
-        bool movementBlocked = _menuWindow.Show || _shopQtyId != 0 || (_uiScene.ModalOpen && _talkNpc == 0) || _death.Dead;
-        // Talk runs after the HUD: a same-frame panel key and Talk both fire
-        // (the HUD's guards see _talkNpc still 0; a modal window blocks Talk).
-        if (_talkNpc == 0 && !blocked && !Holding && !_uiScene.ModalOpen && _input.Fresh(HotkeyAction.Talk)) TalkNearest(); // a piece in hand would float over the dialog; a confirmation box owns the screen
-        if (movementBlocked) kb = new KeyboardState();
-        SyncCursorState((float)gameTime.ElapsedGameTime.TotalMilliseconds);
-        if (_loadBeat > 0) _loadBeat--;
-        _npcSayLayer.Enabled = _loadBeat == 0; // the black beat covers the world: the bubbles hide with it
+        var frame = new FrameInput();
+        if (!UpdateInput(gameTime, ref frame)) { base.Update(gameTime); return; } // an Esc closed a layer: nothing else runs this frame
+        UpdateHudFrame(gameTime, ref frame);
 
         _timeMs = gameTime.TotalGameTime.TotalMilliseconds;
         float dt = (float)gameTime.ElapsedGameTime.TotalSeconds;
@@ -636,6 +477,13 @@ public partial class MushTownGame : Game
             UpdateCashShop(dt, (int)dtMs, gameTime);
             return;
         }
+        UpdateWorld(dt, dtMs, frame.Kb, frame.Blocked);
+        base.Update(gameTime);
+    }
+
+    // The world step of a game frame: the fighter, the keys of the character, the feet, the pose, the camera, the net and the local world.
+    private void UpdateWorld(float dt, float dtMs, KeyboardState kb, bool blocked)
+    {
         _fighter.Tick(dtMs);
         _hurt.Tick();
         _death.Tick(dtMs);
@@ -804,59 +652,7 @@ public partial class MushTownGame : Game
         var (targetX, targetY) = CameraTarget();
         _camera.Follow(dt, targetX, targetY);
 
-        // peers: send our state every frame (24 bytes x 60Hz is nothing on LAN,
-        // so no timers), apply theirs as-is (no interpolation yet)
-        if (_net != null)
-        {
-            if (_net.Connected)
-                _net.SendState(_mapId, _mover.X, _mover.Y, Net.ActionCode(_mover.Action), (byte)_frame, _mover.FacingRight);
-            DrainAppearances(); // before states: a new PeerArt takes its look from the table
-            while (_net.TryTake(out var e))
-                if (e.Gone)
-                    RemovePeer(e.Id); // the name stays: ids never repeat, and a map-switch Gone is not a goodbye
-                else if (e.Map != _mapId)
-                    RemovePeer(e.Id); // peer on another map: not shown here
-                else if (e.Frame < _charas[(0, Net.ActionName(e.Action))].Frames.Count)
-                    ApplyRemote(e); // bad frame: not ours, drop it
-            DrainSocialNet();
-            while (_net.TryTakeMob(out var m))
-            {
-                if (m.Map != _mapId) continue; // another map's fight: not shown here
-                if (m.Spawn) ApplySpawn(m.Uid, m.Mob, m.X, m.Y, m.MaxHp, m.HpLeft);
-                else ApplyHit(m.Uid, m.Damage, m.HpLeft, m.Attacker == _net.PlayerId, m.Exp, m.Skill, m.Crit, m.Settle, m.MpGain, m.Dot);
-            }
-            while (_net.TryTakeMove(out var mv))
-            {
-                if (mv.Map != _mapId) continue; // another map's walk: not shown here
-                ApplyMove(mv.Uid, mv.X, mv.Y, mv.FacingRight);
-            }
-            while (_net.TryTakeHurt(out var h))
-            {
-                if (h.Map != _mapId) continue; // another map's touch: not ours (we moved since)
-                if (!ApplyHurt(h.Damage, h.Uid, h.Mob)) continue;
-                while (_net.TryTakeHurt(out _)) { } // died: drop touches judged at the corpse
-                break;
-            }
-            while (_net.TryTakeDrop(out var d))
-            {
-                if (d.Map != _mapId) continue; // another map's loot: not shown here
-                if (d.Spawn) ApplyDropSpawn(d.Uid, d.X, d.Y, d.FromX, d.FromY, d.Tab, d.Kind, d.Id, d.Count, d.Amount, d.Fresh);
-                else ApplyDropTake(d.Uid, d.Taker, d.Taker == _net.PlayerId, d.Kind, d.Id, d.Count, d.Amount);
-            }
-            while (_net.TryTakeFx(out var f))
-            {
-                if (f.Map != _mapId) continue; // another map's cast: not shown here
-                if (f.Block) SpawnBlockFx(_wzSkills[f.Skill], f.X, f.Y, f.FacingRight);
-                else SpawnCastFx(f.Skill, f.X, f.Y, f.FacingRight, f.Attacker);
-            }
-            _events.Route(_net.TakeWorldEvents(NetEvents)); // the events of the world, after the casts they follow (see RegisterWorldEvents)
-            if (!_net.Connected && _remotes.Count > 0)
-                ClearPeers(); // link lost: peers vanish, the local world takes over
-            if (!_net.Connected && (PartyMembers.Length > 0 || PartyAsk != null || PartyPlayers.Length > 0))
-                ClearParty(); // link lost: the party is gone with it
-            if (!_net.Connected && _localWorld == null)
-                StartLocalWorld(); // link lost: a fresh local world keeps the mobs working (kills come back: the drop resets the session)
-        }
+        PumpNet();
 
         SpawnFloatEnds(); // after the peer states: a float that ended this frame plays its end where the actor stands
 
@@ -865,8 +661,6 @@ public partial class MushTownGame : Game
         // events like net ones.
         TickLocalWorld((int)dtMs, withPlayer: true);
         SyncHeroPlate();
-
-        base.Update(gameTime);
     }
 
     // character around 70% down the screen, clamped to map bounds
@@ -1039,35 +833,9 @@ public partial class MushTownGame : Game
             ?? throw new InvalidDataException($"cannot parse json: {path}");
     }
 
-    // True when the files were read: a save that lands while the editor still
-    // holds the file fails here (IOException) and the caller tries again in a
-    // moment. A file with a typo never reaches this: Guard and
-    // PanelLayout.ReloadAll catch it per file and it comes back in the list.
-    private bool TryReloadLayout()
+    // File wins: the layout files are read again (LayoutReloader); snap the panels back to them.
+    private void ApplyLayout()
     {
-        try
-        {
-            foreach (string error in ReloadLayout()) GameLog($"layout: {error}");
-            return true;
-        }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-        {
-            GameLog($"layout: {ex.Message}");
-            return false; // the editor still holds the file, or it is half written: try again in 300 ms
-        }
-
-    }
-
-    // File wins: reload positions and snap dragged panels back to them.
-    private List<string> ReloadLayout()
-    {
-        var errors = new List<string>();
-        Guard(errors, _layoutPath, () => Layout.Load(_layoutPath));
-        Guard(errors, _menuLayoutPath, () => MenuLayout.Load(_menuLayoutPath));
-        Guard(errors, _charLayoutPath, () => CharLayout.Load(_charLayoutPath));
-        Guard(errors, _jobLayoutPath, () => JobLayout.Load(_jobLayoutPath));
-        Guard(errors, _setupLayoutPath, () => SetupLayout.Load(_setupLayoutPath));
-        errors.AddRange(PanelLayout.ReloadAll()); // the panel files (layouts/panel-*.json)
         if (_ui != null) _ui.RefreshFonts(); // null only on the ctor reload, before content loads
         _invPos = new Point(0, 0); _invPlaced = false; _invBuilt = false; // the inventory takes its spot from its own file again
         _statPos = new Point(0, 0); _statPlaced = false; _statBuilt = false; // the stat window takes its spot from its own file again
@@ -1081,15 +849,6 @@ public partial class MushTownGame : Game
         _dragInv = null; _dragStat = null; _dragSkill = null; _dragQuest = null; _dragSettings = null; _dragShop = null; _qhDrag = null; // a reload mid-drag drops the grab
         foreach (var w in UiWindow.List) { w.Pos = w.LayoutPos(); w.Dirty = true; w.Drag = null; } // the new windows go back to the file spot
         if (_contentLoaded) BuildScreenScene(); // ctor reload skips: no textures yet
-        return errors;
-    }
-
-    // One file with a typo must not stop the rest of the reload: the error goes
-    // back to the caller (one line in the log) and the other files still load.
-    private static void Guard(List<string> errors, string path, Action load)
-    {
-        try { load(); }
-        catch (Exception ex) when (ex is JsonException or InvalidOperationException) { errors.Add($"{path}: {ex.Message}"); }
     }
 
     // The layouts folder (next to assets/). Every panel reads its own file
