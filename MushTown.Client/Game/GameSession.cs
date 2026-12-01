@@ -92,7 +92,7 @@ public partial class MushTownGame
             throw;
         }
         GameLog($"{chara.Name} entered the game ({mode})");
-        _localWorld = null; ClearMobs(); ClearDrops(); DropNumbers(); DropFx(); _fighter.Reset(); _hurt.Clear(); // net: the server pushes mobs
+        _localWorld = null; ClearMobs(); ClearDrops(); DropNumbers(); DropFx(); _fighter.Reset(); _hiddenSummons.Clear(); _hurt.Clear(); // net: the server pushes mobs
         var kb = Keyboard.GetState(); // menu trips don't track game keys: seed edges from live state
         _input.Seed(kb);
         ReseedPortalState(); // the arrival spot, not the old one
@@ -139,7 +139,7 @@ public partial class MushTownGame
         _questBuilt = false; _questBuiltKey = ""; _questSel = 0; _questDetail = null; _questDragged = false; _questPos = new Point(0, 0); _showQuest = false; // the next character starts with a closed, unselected window
         for (int i = 0; i < _questGroupOpen.Length; i++) _questGroupOpen[i] = true;
         DropFx();
-        _fighter.Reset();
+        _fighter.Reset(); _hiddenSummons.Clear();
         ZeroCamera(); // no map behind the select screen anymore
         var kb = Keyboard.GetState(); // held Enter/Back must not fall through as a fresh press
         _enterWasDown = kb.IsKeyDown(Keys.Enter);

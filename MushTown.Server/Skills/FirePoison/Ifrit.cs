@@ -16,6 +16,9 @@ namespace MushTown.Skills;
 //   Map change: a summon that follows its owner goes with him to another map: the old map is told to take it away (a gone event), and the new one gets it again with the time it has left and the time it has
 //   been up (the clients play its look on from there: no new summoned art, the time of the buff bar goes on), standing StartDx behind the owner. It is the same summon with the same Build, damage % and time;
 //   only the attack it was making is dropped. The tick does not know which way the owner faces, so it stands behind the owner the way the summon itself faces (未核实; using the owner's facing is not done).
+//   Death: while its owner is dead (Players.IsDead: the Died and Revived messages) it is hidden: the clients are told it is gone, it does nothing and attacks nothing, but its time runs on (SummonUnit, LiveSummon). When
+//   its owner lives again and the time has not run out, the clients are told it is up again with the time it has left (the same event as a map change brings), and it flies to its owner. An attack that is queued still lands. A summon
+//   that stands on the map (the totem) is not hidden: the death takes it away for good (MobWorld.SetDead).
 //   Its hits set off nothing: SkillTraits.NoHitTriggers (the user's call, 2026-11-29: no Ignite wall, no pool blast, no Meteor Shower passive). MobWorld.IfritTriggersIgnite turns the Ignite part on (tests).
 // Shot: see the main class.
 [ServerSkill(WzSkillData.Ifrit)]
@@ -62,6 +65,13 @@ internal sealed class IfritBrain : SimComponent
     {
         if (Owner.Dead) return; // LiveSummon found the time over just before: the summon is gone
         var u = Summon.Unit;
+        bool dead = World.Players.IsDead(u.Attacker);
+        if (dead != u.Hidden)
+        {
+            u.Hidden = dead;
+            World.Events.Raise(dead ? new SummonEvent(u.Uid, u.Skill, u.Map, u.X, u.Y, 0, 0, true) : Told(u.Map));
+        }
+        if (u.Hidden) return;
         var (x0, y0, facing0, mode0) = (u.X, u.Y, u.FacingRight, u.Mode);
         foreach (var p in World.TickPlayers)
             if (p.id == u.Attacker)
@@ -89,7 +99,14 @@ internal sealed class IfritBrain : SimComponent
         u.Y = y;
         u.Mode = SummonMode.Stand;
         u.BusyMs = Math.Max(0, Summon.Wz.Art["summoned"].Delays.Sum() - u.AgeMs); // the rest of the summoned art, if it still plays
-        World.Events.Raise(new SummonEvent(u.Uid, u.Skill, map, u.X, u.Y, u.MsLeft, u.WaitMs, false, u.Attacker, u.AgeMs));
+        World.Events.Raise(Told(map));
+    }
+
+    // The summon as the clients are told of it: up on this map with the time it has left and the time it has been up (they play its look on from there).
+    private SummonEvent Told(int map)
+    {
+        var u = Summon.Unit;
+        return new SummonEvent(u.Uid, u.Skill, map, u.X, u.Y, u.MsLeft, u.WaitMs, false, u.Attacker, u.AgeMs);
     }
 
     private void Attack(bool facingRight)

@@ -56,26 +56,7 @@ public partial class FirePoisonCombatTests
         Assert.IsTrue(moved, "mobs still move after the sweep");
     }
 
-    // The player dies (the client tells the server, which cancels the summons of that player): Ifrit and the Creeping Toxin totem both go with a gone event each, another player's summon stays,
-    // and nothing brings them back when the player lives again (a new cast is the only way).
-    [TestMethod]
-    public void Death_TakesTheSummonsOfThatPlayer_NothingBringsThemBack()
-    {
-        using var assets = new TempAssets();
-        assets.AddWzSkill(ToxinData());
-        var world = IfritWorld(assets);
-        world.SkillStrike(7, 0, 100, true, new Random(1), Mage, Toxin, 100, 1);
-        CastIfrit(world);
-        CastIfrit(world, attacker: 2);
-        world.TakeSummons();
-        world.CancelSummons(1); // what the server does on Died
-        Assert.AreEqual(2, world.TakeSummons().Count(e => e.Gone));
-        Assert.AreEqual(2, world.SummonsOn(7).Single().Attacker);
-        IfritRun(world, 3000, 0); // the player lives again and stands there: nothing comes back
-        Assert.AreEqual(0, world.SummonsOn(7).Count(s => s.Attacker == 1));
-    }
-
-    // Over the wire: when a player dies, the others see its Ifrit go (the gone event of the same summon).
+    // Over the wire: when a player dies, the others see its Ifrit go (the gone event of the same summon: it hides on the next tick now; the revive and the totem are in FirePoisonDeathTests).
     [TestMethod]
     public void Loopback_Death_OthersSeeTheSummonGo()
     {

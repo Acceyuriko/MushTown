@@ -14,6 +14,7 @@ public partial class MushTownGame
     public const int BuffIconSize = 32;
     // The live buffs: the skill id and its time, in id order.
     private readonly List<(int id, SkillTimer timer)> _liveBuffs = new();
+    private readonly HiddenSummons _hiddenSummons = new(); // the summons of the hero that the server hid because he is dead: only their buff icon is left
 
     // The buff bar object. The HUD chain puts it in the game scene. The art is one object that the clicks go through; over it lie
     // maxCount hover cells (one for each place an icon can stand, counted from the right edge), each with the skill window's tooltip of
@@ -87,6 +88,7 @@ public partial class MushTownGame
         foreach (var (skill, clock) in _fighter.TimedBuffs) _liveBuffs.Add((skill, new SkillTimer(clock.LeftMs, clock.TotalMs)));
         foreach (var s in _summonFx)
             if (s.Attacker == MyId && !s.Owner.Dead) _liveBuffs.Add((s.Skill, new SkillTimer(s.LifeMs, s.TotalMs)));
+        foreach (var h in _hiddenSummons.Entries) _liveBuffs.Add((h.Skill, new SkillTimer(h.LeftMs, h.TotalMs))); // Ifrit while its owner is dead: no look, the icon and the time stay
         _liveBuffs.Sort((a, b) => a.id.CompareTo(b.id));
         return _liveBuffs;
     }
@@ -99,6 +101,32 @@ public partial class MushTownGame
         int top = _buffLay.Get("top", 5);
         int w = _buffLay.Get("iconPitch", 32) * _buffLay.Get("maxCount", 10);
         return new Rectangle(right - w, top, w, BuffIconSize);
+    }
+}
+
+// The summons of the hero that follow him (Ifrit) and are hidden while he is dead: the server takes their look away (a gone event), but the buff bar keeps their icon with the time that is left, and
+// the time runs on. The revive tells the summon again (Show), a summon whose time ran out is dropped. Held by the player's own client only.
+public sealed class HiddenSummons
+{
+    public readonly record struct Entry(int Skill, float LeftMs, float TotalMs);
+
+    private readonly Dictionary<int, Entry> _byUid = new();
+
+    public IEnumerable<Entry> Entries => _byUid.Values;
+
+    public void Hide(int uid, int skill, float leftMs, float totalMs) => _byUid[uid] = new Entry(skill, leftMs, totalMs);
+
+    public void Show(int uid) => _byUid.Remove(uid);
+
+    public void Clear() => _byUid.Clear();
+
+    public void Tick(float dtMs)
+    {
+        foreach (var (uid, e) in _byUid.ToList())
+        {
+            if (e.LeftMs - dtMs <= 0) _byUid.Remove(uid);
+            else _byUid[uid] = e with { LeftMs = e.LeftMs - dtMs };
+        }
     }
 }
 

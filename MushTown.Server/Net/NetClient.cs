@@ -130,11 +130,18 @@ public sealed class NetClient : IDisposable
         SendFrame(Net.Encode(Net.CashShop, w => { }));
     }
 
-    // We died: our summons go (the server tells everyone).
+    // We died: our totems go and our Ifrit hides (the server tells everyone).
     public void SendDied()
     {
         if (!Connected) return;
         SendFrame(Net.Encode(Net.Died, w => { }));
+    }
+
+    // We live again: our Ifrit comes back.
+    public void SendRevived()
+    {
+        if (!Connected) return;
+        SendFrame(Net.Encode(Net.Revived, w => { }));
     }
 
     // One basic-attack swing: the body is empty, the server judges from our last State.

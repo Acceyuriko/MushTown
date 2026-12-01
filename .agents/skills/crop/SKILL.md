@@ -1,6 +1,6 @@
 ---
 name: crop
-description: Crop MushTown screenshots correctly. Use when you need a close-up of a part of a --shot picture or a live screen grab (a character, a UI panel, a text label), or when you need to find which pixels changed between two pictures. Also use for batch shots (many --shot pictures at once, in parallel) and byte-for-byte compare of two shot runs (old exe against new exe).
+description: Crop MushTown screenshots correctly. Use when you need a close-up of a part of a --shot picture or a live screen grab (a character, a UI panel, a text label), or when you need to find which pixels changed between two pictures. Also use for batch shots (many --shot pictures at once, in parallel) and byte-for-byte compare of two shot runs, when you run them by hand.
 ---
 
 # Cropping MushTown pictures
@@ -89,13 +89,22 @@ the cut.
 4K pair, about 90 s with `-Step 1`. A change on an odd row or column is invisible at
 the default step, so use `-Step 1` when the answer matters.
 
-## Batch shots and byte compare
+## How to shoot for acceptance (rule of the user, 2026-12-01)
 
-Run these with Python 3 (compare needs Pillow: `pip install pillow`), from the repo root.
+`logs/` took 69 GB, so acceptance shots are few:
+
+- Shoot only the pictures a ticket **adds or changes**: single `--shot` commands (`--flyms` and the like pick the time points), saved in `logs/<ticket id>/`.
+- Do **not** shoot the whole suite, do **not** compare with an old exe, do **not** build an old exe for a ticket. That nothing else changed is shown by unit tests, not by pictures.
+- A new feature does not add lines to `scripts/shot-suite.txt` unless the leader says so.
+- The batch and compare scripts below stay in the repo for manual use (for example a big refactor, when the leader asks for a byte compare).
+
+## Batch shots and byte compare (manual tools)
+
+Not part of the acceptance routine above. Run these with Python 3 (compare needs Pillow: `pip install pillow`), from the repo root.
 
 - `scripts/shot-batch.py` runs many `--shot` commands, several at a time.
 - `scripts/shot-compare.py` compares two out dirs of that script byte for byte.
-- `scripts/shot-suite.txt` is the full list (244 shots: every `--screen`, the skill poses, the `bad_*` lines the client must refuse).
+- `scripts/shot-suite.txt` is the full list (kept as it is, new features do not add to it; 244 shots: every `--screen`, the skill poses, the `bad_*` lines the client must refuse).
 - `--shot` loads a texture only when it is first drawn, so one shot takes about 0.4 s of start-up plus the draw.
 
 ```sh
@@ -121,7 +130,7 @@ python scripts/shot-compare.py <dir A> <dir B> [<nameA>=<nameB> ...]
 - The last line is `N shots, X same, Y different`. The exit code is 1 when anything is DIFFERENT or MISSING.
 - Compare only runs made on the same display setting: the png has the size of the screen.
 
-Example, old exe against new exe:
+Example, old exe against new exe (only when the leader asks for it):
 
 ```sh
 # 1. Build the old commit in its own folder (git archive + dotnet build), then the new code in the repo.

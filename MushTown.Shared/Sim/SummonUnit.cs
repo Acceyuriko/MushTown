@@ -20,6 +20,7 @@ public sealed class SummonUnit : SimComponent
     public bool FacingRight; // a summon that moves turns to where it goes or attacks
     public SummonMode Mode;
     public int BusyMs; // time left of the attack animation that plays (it holds still then)
+    public bool Hidden; // the owner is dead: a summon that follows its owner is not shown and does nothing, its time runs on (the clients were told it is gone)
 
     public const float FollowSpeed = 300f; // px per second (未核实: WZ has no speed for Ifrit)
     public const float FollowGap = 70f; // it stands still when it is this close (px) to the point it follows (未核实)

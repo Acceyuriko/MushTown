@@ -485,6 +485,7 @@ public partial class MushTownGame : Game
     private void UpdateWorld(float dt, float dtMs, KeyboardState kb, bool blocked)
     {
         _fighter.Tick(dtMs);
+        _hiddenSummons.Tick(dtMs);
         if (!_death.Dead) UpdateToggles(dtMs); // a dead hero pays and pulses nothing: the toggles keep their state and go on when he is back
         _hurt.Tick();
         _death.Tick(dtMs);

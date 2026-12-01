@@ -214,7 +214,7 @@ public sealed class MobWorld
     // One AI step (net: 100ms server ticks; local: every frame). Each mob
     // chases its nearest in-range player or wanders its platform, turns at
     // edges and VR walls, falls when pushed off, and touches what it
-    // reaches. Graves re-plant, drops expire. This form takes the players as a list (tests, a local world: the list is the truth, the world's own players are not read). Moves only cover maps with a
+    // reaches. Graves re-plant, drops expire. This form takes the players as a list (tests, a local world: the list is the truth for where they stand; only who is dead is read from the world's own players). Moves only cover maps with a
     // player on them (empty maps sleep: nobody watches). Fully deterministic
     // (no random turns or pauses): the same ticks always walk the same line.
     public TickEvents Tick(int ms, List<(int id, int map, float x, float y)> players)
@@ -340,6 +340,14 @@ public sealed class MobWorld
             if (s.Unit.Attacker == attacker && !(keepFollowers && s.Wz.Follows)) RemoveSummon(s);
     }
 
+    // The player died (or lives again). Dead: the summons that stand on the map (the totem and its pools) are taken away for good (they never come back), and the ones that follow the player (Ifrit)
+    // hide on their next step (their time runs on: they come back when the player lives again, if the time has not run out).
+    public void SetDead(int attacker, bool dead)
+    {
+        Players.SetDead(attacker, dead);
+        if (dead) CancelSummons(attacker, keepFollowers: true);
+    }
+
     private void RemoveSummon(LiveSummon s)
     {
         foreach (var part in s.Owner.Components.OfType<ISummonPart>()) part.Leaves(false);
@@ -347,9 +355,9 @@ public sealed class MobWorld
         _summons.Remove(s);
     }
 
-    // The summons that stand on one map, for clients entering it (the time they have left; one still waiting keeps its wait).
+    // The summons that stand on one map, for clients entering it (the time they have left; one still waiting keeps its wait; a hidden one is not shown).
     public List<SummonEvent> SummonsOn(int map) =>
-        _summons.Live<LiveSummon>().Where(s => s.Unit.Map == map).Select(s => new SummonEvent(s.Unit.Uid, s.Unit.Skill, map, s.Unit.X, s.Unit.Y, s.Unit.MsLeft, s.Unit.WaitMs, false, s.Unit.Attacker, s.Unit.AgeMs)).ToList();
+        _summons.Live<LiveSummon>().Where(s => s.Unit.Map == map && !s.Unit.Hidden).Select(s => new SummonEvent(s.Unit.Uid, s.Unit.Skill, map, s.Unit.X, s.Unit.Y, s.Unit.MsLeft, s.Unit.WaitMs, false, s.Unit.Attacker, s.Unit.AgeMs)).ToList();
 
     // Pools that blew up since the last call (the caller broadcasts them to the map).
     public List<PoolBlastEvent> TakePoolBlasts() => Events.Take<PoolBlastEvent>();

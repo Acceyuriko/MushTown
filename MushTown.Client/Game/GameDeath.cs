@@ -3,7 +3,8 @@ using MushTown.Shared;
 
 namespace MushTown.Client;
 
-// Death: HP 0 starts it (Die), the popup's button ends it (Revive). The dead
+// Death: HP 0 starts it (Die), the popup's button ends it (Revive). What follows the hero (Ifrit, the toggle skills, the timed buffs) is hidden while he is dead: its time runs on (the toggles
+// hold still: UpdateWorld) and it is back when he is; the buff bar still shows all three with their time (Ifrit's look is gone but its icon stays: HiddenSummons); a totem on the map is taken away for good. The dead
 // character is the same doll in the ghoststand pose (the ghost body, the head,
 // face, hair and gear on top) standing in front of a falling tombstone; the
 // name tag and the party bar stay as they are. The keys, swings and windows
@@ -30,8 +31,8 @@ public partial class MushTownGame
     private void Die()
     {
         _hurt.Clear();
-        _net?.SendDied(); // the summons die with the player: the server takes them away and tells everyone
-        _localWorld?.CancelSummons(0); // the local world too (its gone events are applied by its next tick)
+        _net?.SendDied(); // the totems go for good and Ifrit hides: the server tells everyone
+        _localWorld?.SetDead(0, true); // the local world too (its gone events are applied by its next tick)
         ResetMotion();
         var ground = SceneMath.GroundBelow(_map.Footholds, (int)_mover.X, (int)_mover.Y);
         _death.Die(_mover.X, ground != null ? SceneMath.FootholdY(ground, (int)_mover.X) : _mover.Y);
@@ -50,6 +51,8 @@ public partial class MushTownGame
             chara.Mp = MaxMpNow();
         }
         _death.Revive();
+        _net?.SendRevived(); // Ifrit comes back with the time it has left
+        _localWorld?.SetDead(0, false);
         if (town != _mapId) TravelTo(town);
         else
         {

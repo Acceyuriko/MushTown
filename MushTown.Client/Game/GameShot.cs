@@ -359,6 +359,11 @@ public partial class MushTownGame
                     break;
                 case ShotStepKind.Cast: // another skill first (Ifrit comes up with its own numbers, then the --skill cast follows)
                     var other = _wzSkills[step.Arg];
+                    if (other.Kind == WzSkillData.KindBuff) // a buff (Epic Adventure) runs the real cast
+                    {
+                        CastBuff(other);
+                        break;
+                    }
                     world.SkillStrike(_mapId, _mover.X, _mover.Y, _mover.FacingRight, new Random(1), ShotBuild().WithPassive(ElementalWeakness.Prop, 0), other.SkillId, (int)other.Value("damage", other.MaxLevel));
                     ApplyWorldFx(world);
                     break;
@@ -371,6 +376,16 @@ public partial class MushTownGame
                 case ShotStepKind.Hop: // the hero changes map, Ifrit comes along (a fly step then runs on there)
                     TravelTo(step.Arg);
                     _loadBeat = 0; // shots skip Update: the black beat would never end
+                    break;
+                case ShotStepKind.Die: // the hero dies where he stands (the tombstone has landed), the world runs on: Ifrit is hidden
+                    Die();
+                    for (int i = 0; i < 5; i++) _death.Tick(1000f);
+                    RunShotFly(step.Arg);
+                    break;
+                case ShotStepKind.Revive: // the revive button: the town of the map, Ifrit comes after him (the world runs on there)
+                    Revive();
+                    _loadBeat = 0;
+                    RunShotFly(step.Arg);
                     break;
             }
     }

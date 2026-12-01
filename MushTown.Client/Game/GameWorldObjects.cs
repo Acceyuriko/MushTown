@@ -32,10 +32,13 @@ public partial class MushTownGame
     // Only call this outside the tree step (it adds nodes).
     private void ApplySummon(SummonEvent e)
     {
+        if (!e.Gone) _hiddenSummons.Show(e.Uid); // the summon is up again (the revive, or a map change): its look comes back and the icon is the look's again
         for (int i = _summonFx.Count - 1; i >= 0; i--)
         {
             if (_summonFx[i].Uid != e.Uid) continue;
             if (!e.Gone) return;
+            var fx = _summonFx[i];
+            if (_death.Dead && fx.Attacker == MyId && _wzSkills[e.Skill].Follows) _hiddenSummons.Hide(fx.Uid, fx.Skill, fx.LifeMs, fx.TotalMs); // hidden by the death: the buff bar keeps it
             _world.RemoveChild(_summonFx[i].Owner);
             _summonPool.Push(_summonFx[i]);
             _summonFx.RemoveAt(i);

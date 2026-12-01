@@ -11,6 +11,7 @@ public sealed class PlayerPos : Component
     public float X;
     public float Y;
     public bool Facing;
+    public bool Dead; // from the Died message to the Revived one: what follows its owner (Ifrit) hides
 }
 
 // One player's combat numbers (the Build the client sent); none yet means the caller's default.
@@ -20,7 +21,7 @@ public sealed class PlayerBuild : Component
 }
 
 // The players of the world, one child object each (PlayerPos, PlayerBuild), in the order their State first placed them: that order is the order the mobs see them in. They have no step.
-// A player in the cash shop is away (its object is not Enabled): it has no place, and no attacks, pickups or party invites. Not thread safe: the caller holds the world lock.
+// A player that died is dead until it is revived (a dead player keeps its place and its map). A player in the cash shop is away (its object is not Enabled): it has no place, and no attacks, pickups or party invites. Not thread safe: the caller holds the world lock.
 public sealed class Players : Component
 {
     private PlayerPos? Find(int id)
@@ -84,6 +85,10 @@ public sealed class Players : Component
     public void SetAway(int id, bool away) => FindOrAdd(id).Owner.Enabled = !away;
 
     public bool IsAway(int id) => Find(id) is { } p && !p.Owner.Enabled;
+
+    public void SetDead(int id, bool dead) => FindOrAdd(id).Dead = dead;
+
+    public bool IsDead(int id) => Find(id) is { Dead: true };
 
     public void SetBuild(int id, Build build) => FindOrAdd(id).Owner.Get<PlayerBuild>()!.Value = build;
 

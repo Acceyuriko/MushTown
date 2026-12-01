@@ -239,7 +239,7 @@ public sealed partial class GameServer : IDisposable
     }
 
     // Clients send State, Attack, Build, SkillCast, Pickup, Name, Appearance,
-    // Chat, CashShop, Died, the quest trio (Sync/Accept/Complete) and the party
+    // Chat, CashShop, Died, Revived, the quest trio (Sync/Accept/Complete) and the party
     // messages; anything else means a foreign client.
     // The map id only detects switches (each client filters by its own map).
     private void OnMessage(int id, byte[] payload)
@@ -283,9 +283,14 @@ public sealed partial class GameServer : IDisposable
         {
             lock (_mobLock)
             {
-                _mobs.CancelSummons(id); // the summons (and the pools of a totem) die with the player
+                _mobs.SetDead(id, true); // the totems (and their pools) go for good; Ifrit hides on the next tick
                 SendEvents(CancelEvents);
             }
+            return;
+        }
+        if (payload[0] == Net.Revived && payload.Length == 1)
+        {
+            lock (_mobLock) _mobs.SetDead(id, false); // Ifrit comes back on the next tick
             return;
         }
         if (payload[0] == Net.CashShop && payload.Length == 1)
