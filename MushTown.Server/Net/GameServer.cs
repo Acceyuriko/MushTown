@@ -63,11 +63,11 @@ public sealed partial class GameServer : IDisposable
 
     // What the world raised, sent type by type, each to its audience (a client on another map drops what is not its map's). Each place that sends has its own order of the types (the order its sends had
     // when each type had its own method; the tick sends the most):
-    // the tick: a hit that landed now may have started Ignite's wall (zone), rolled a meteor of Meteor Shower's passive (meteor), or a Mist Eruption blast may have reset Flame Haze (cooldown); the summons,
+    // the tick: a Megiddo Flame that landed makes flames (ball), a hit that landed now may have started Ignite's wall (zone), rolled a meteor of Meteor Shower's passive (meteor), or a Mist Eruption blast may have reset Flame Haze (cooldown); the summons,
     // where Ifrit went and what it does now, the blasts the chain and the fire hits of this tick set off, the kill drops, the stack and DoT changes and the Elemental Drain layers.
     private static readonly Type[] TickEvents =
     {
-        typeof(ZoneEvent), typeof(MeteorDropEvent), typeof(CooldownResetEvent), typeof(SummonEvent), typeof(SummonActEvent), typeof(PoolBlastEvent), typeof(MobWorld.Drop), typeof(MarkEvent),
+        typeof(BallEvent), typeof(ZoneEvent), typeof(MeteorDropEvent), typeof(CooldownResetEvent), typeof(SummonEvent), typeof(SummonActEvent), typeof(PoolBlastEvent), typeof(MobWorld.Drop), typeof(MarkEvent),
         typeof(MobDotEvent), typeof(DrainEvent),
     };
 

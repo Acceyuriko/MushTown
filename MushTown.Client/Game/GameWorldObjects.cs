@@ -66,7 +66,7 @@ public partial class MushTownGame
 
     private static readonly Type[] LocalFxEvents =
     {
-        typeof(MeteorDropEvent), typeof(CooldownResetEvent), typeof(ZoneEvent), typeof(SummonEvent), typeof(SummonActEvent), typeof(PoolBlastEvent), typeof(ZoneBlastEvent),
+        typeof(MeteorDropEvent), typeof(CooldownResetEvent), typeof(ZoneEvent), typeof(SummonEvent), typeof(SummonActEvent), typeof(PoolBlastEvent), typeof(ZoneBlastEvent), typeof(BallEvent), // a ball here is one a landed Megiddo Flame made (a cast's own balls are taken at the cast)
     };
 
     // What the shop entry throws away (the shop shows nothing of the map).

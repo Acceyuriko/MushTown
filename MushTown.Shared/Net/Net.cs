@@ -296,7 +296,7 @@ public readonly record struct SkillFxEvent(int Attacker, int Skill, int Map, flo
 
 // An event of the world that the server tells the clients (one skill's effect, a DoT icon, a stack count): the message number, who gets it, and the bytes. The server's WorldEvents holds them until the
 // GameServer sends them; the client decodes each by its message number (NetClient's table: the Decode of the type). Audience -1 (Everyone) is every client (the ones on other maps drop it); any other number is the
-// id of the one player it is for (nobody gets it if that player is not connected). (The records implement Type and Audience explicitly, so a record's text, which the golden tick file holds, shows only its own fields.)
+// id of the one player it is for (nobody gets it if that player is not connected).
 public interface IWorldEvent
 {
     byte Type { get; }

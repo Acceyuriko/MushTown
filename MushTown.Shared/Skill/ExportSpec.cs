@@ -49,6 +49,7 @@ public sealed class ExportSpec
     public List<(int Id, ExportSpec Spec)> Children { get; } = new();
     public List<string> RequiredArt { get; } = new();
     public List<string> RequiredInfo { get; } = new();
+    public List<string> RequiredVectors { get; } = new();
 
     public ExportSpec CastNever() { Cast = CastArt.None; return this; }
 
@@ -102,4 +103,7 @@ public sealed class ExportSpec
     public ExportSpec Require(params string[] artKeys) { RequiredArt.AddRange(artKeys); return this; }
 
     public ExportSpec RequireInfo(params string[] infoKeys) { RequiredInfo.AddRange(infoKeys); return this; }
+
+    // The same for vectors (Megiddo Flame's flame starts and atom box, which come from Etc.wz).
+    public ExportSpec RequireVector(params string[] vectorKeys) { RequiredVectors.AddRange(vectorKeys); return this; }
 }

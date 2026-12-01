@@ -43,9 +43,9 @@ public partial class FirePoisonCombatTests
         foreach (var (skill, field, value) in expected) Assert.AreEqual(value, passives.Get(SkillBoost.Of(skill, field)), $"{skill} {field}");
     }
 
-    // The ten skills of this ticket are the last ones of page IV (page index 3), after the 4th job skills, in the order of the ticket: nine passives, then Epic Adventure. A page is the registry's answer (JobSkills.Pages).
+    // The twelve hyper skills are the last ones of page IV (page index 3), after the 4th job skills: nine passives, Epic Adventure (T-20261201155217), then Megiddo Flame and Inferno Aura (T-20261201155218). A page is the registry's answer (JobSkills.Pages).
     [TestMethod]
-    public void PageIV_EndsWithTheTenHyperSkills()
+    public void PageIV_EndsWithTheTwelveHyperSkills()
     {
         var page = JobSkills.Pages(StatTables.FirePoisonMage)[3];
         CollectionAssert.AreEqual(new[]
@@ -53,8 +53,8 @@ public partial class FirePoisonCombatTests
             WzSkillData.PoisonMistReinforce, WzSkillData.PoisonMistAftermath, WzSkillData.PoisonMistCripple,
             WzSkillData.FlameSweepReinforce, WzSkillData.FlameSweepCripple, WzSkillData.FlameSweepExtraStrike,
             WzSkillData.MistEruptionReinforce, WzSkillData.MistEruptionGuardbreaker, WzSkillData.MistEruptionCooldownCutter,
-            WzSkillData.EpicAdventure,
-        }, page.TakeLast(10).ToArray());
+            WzSkillData.EpicAdventure, WzSkillData.MegiddoFlame, WzSkillData.InfernoAura,
+        }, page.TakeLast(12).ToArray());
         Assert.AreEqual(5, JobSkills.Pages(StatTables.FirePoisonMage).Length); // no hyper page
         foreach (int id in page) Assert.IsTrue(JobSkills.Has(StatTables.FirePoisonMage, id));
     }

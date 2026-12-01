@@ -485,6 +485,7 @@ public partial class MushTownGame : Game
     private void UpdateWorld(float dt, float dtMs, KeyboardState kb, bool blocked)
     {
         _fighter.Tick(dtMs);
+        if (!_death.Dead) UpdateToggles(dtMs); // a dead hero pays and pulses nothing: the toggles keep their state and go on when he is back
         _hurt.Tick();
         _death.Tick(dtMs);
         if (_fighter.InfinityDue && !_death.Dead) PayoutInfinity(); // Infinity's 5 s recovery
@@ -569,7 +570,7 @@ public partial class MushTownGame : Game
         {
             List<BoundAction>? casts = null;
             foreach (var action in _input.Actions)
-                if (action.Target.Kind == BindKind.Skill && action.Fire) (casts ??= new()).Add(action);
+                if (action.Target.Kind == BindKind.Skill && action.Fire && (!IsToggleSkill(action.Target.Id) || _input.Fresh(action.Target))) (casts ??= new()).Add(action); // a held key repeats a cast, but turns a toggle skill over only when it is pressed
             if (casts != null)
             {
                 casts.Sort((a, b) => a.Target.Id.CompareTo(b.Target.Id));

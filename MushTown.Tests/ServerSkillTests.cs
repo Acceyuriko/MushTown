@@ -154,7 +154,7 @@ public class ServerSkillTests
     private static (HashSet<string> Art, HashSet<string> Vectors, HashSet<string> Info) Saved(ExportSpec spec)
     {
         var art = new HashSet<string>(spec.RequiredArt);
-        var vectors = new HashSet<string>();
+        var vectors = new HashSet<string>(spec.RequiredVectors);
         var info = new HashSet<string>(spec.RequiredInfo);
         foreach (var part in spec.Early.Concat(spec.Late))
             switch (part)

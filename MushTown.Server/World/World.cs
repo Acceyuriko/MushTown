@@ -15,7 +15,7 @@ internal sealed class World
     public readonly MapRegistry Maps;
     public readonly WorldEvents Events;
 
-    // The containers, in tick order. Each walk is the one the list had before (the order is kept on purpose, the golden tick test holds it):
+    // The containers, in tick order. Each walk is the one the list had before (the order is kept on purpose):
     // Casts, Meteors, Zones go forward and also step what a step added (the list grew under the loop); Summons, Graves and Drops go from the last one; Mobs and Blasts go forward over
     // what was there at the start. Dots is not a container: its component walks the Mobs once more, after the summons and the pool blasts.
     public readonly Phase Casts;

@@ -14,6 +14,7 @@ public partial class MushTownGame
     internal void EnterCashShop()
     {
         _cashShopScene = true;
+        _fighter.Toggles.Clear(); // a toggle skill (Inferno Aura) is turned off by entering the shop (the user's call, 2026-12-01, the same as Ifrit)
         _hand.Return();
         ClearHeld();
         _uiScene.ClearHover();

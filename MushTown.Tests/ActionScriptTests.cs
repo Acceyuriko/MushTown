@@ -13,7 +13,7 @@ public class ActionScriptTests
     [TestMethod]
     public void EveryScriptStep_IsAKnownAction()
     {
-        var scripts = new[] { PoisonBreath, EnergyBolt, PoisonMist, ElementalAdaptation, FlameOrb, Explosion, FlameSweep, MistEruption, MeteorShower };
+        var scripts = new[] { PoisonBreath, EnergyBolt, PoisonMist, ElementalAdaptation, FlameOrb, Explosion, FlameSweep, MistEruption, MeteorShower, MegiddoFlame };
         foreach (var step in scripts.SelectMany(script => script))
         {
             Assert.IsTrue(Net.Actions.Contains(step.Action), step.Action);
@@ -151,6 +151,28 @@ public class ActionScriptTests
         new() { Action = "swingO3", Frame = 0, DelayMs = 720 },
         new() { Action = "swingO3", Frame = 1, DelayMs = 120 },
     };
+
+    // Megiddo Flame (HY212megiddoFlame): swingO1 frame 2 for 630 ms (WZ delay -630), then swingO2 frame 2 three times for 90 ms (the attack frame at 630 ms, 900 ms in all).
+    private static readonly List<ActionStep> MegiddoFlame = new()
+    {
+        new() { Action = "swingO1", Frame = 2, DelayMs = 630 },
+        new() { Action = "swingO2", Frame = 2, DelayMs = 90 },
+        new() { Action = "swingO2", Frame = 2, DelayMs = 90 },
+        new() { Action = "swingO2", Frame = 2, DelayMs = 90 },
+    };
+
+    [TestMethod]
+    public void MegiddoFlame_TotalAndAttackFrame()
+    {
+        Assert.AreEqual(630, WzSkillData.AttackDelayFrom(new int?[] { -630, 90, 90, 90 }));
+        Assert.AreEqual(900, MegiddoFlame.Sum(s => s.DelayMs));
+        var script = new ActionScript();
+        script.Start(MegiddoFlame);
+        script.Tick(629);
+        Assert.AreEqual(("swingO1", 2), (script.Current.Action, script.Current.Frame));
+        script.Tick(1);
+        Assert.AreEqual(("swingO2", 2), (script.Current.Action, script.Current.Frame));
+    }
 
     // The scripts do not move the damage: Flame Orb judges at 300 ms (90 + 210), Explosion at 390 ms (30 + 60 + 270 + 30), the same times WzSkillData.AttackDelayFrom gave
     // for their actions before the scripts; the whole cast is 720 and 870 ms.

@@ -33,6 +33,7 @@ public class SkillValidatorTests
             if (p is InfoPart i) wz.Info[i.Key] = "1";
         }
         foreach (string key in spec.RequiredInfo) wz.Info[key] = "1";
+        foreach (string key in spec.RequiredVectors) wz.Vectors[key] = new[] { 0, 0 };
     }
 
     // A json that has everything the skill's spec and Validate ask for (no damage line: a skill whose cast art depends on the WZ damage is tested apart).
@@ -124,6 +125,12 @@ public class SkillValidatorTests
             {
                 var wz = Complete(def);
                 wz.Info.Remove(key);
+                Fails(() => SkillValidator.Check(wz, def));
+            }
+            foreach (string key in spec.RequiredVectors)
+            {
+                var wz = Complete(def);
+                wz.Vectors.Remove(key);
                 Fails(() => SkillValidator.Check(wz, def));
             }
             foreach (var (childId, childSpec) in spec.Children)

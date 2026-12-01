@@ -187,7 +187,7 @@ public static partial class Export
 
     // One list of frames (WZ nodes 0, 1, 2...) kept as Art[key]: the frames that have an origin, each followed through its _outlink to its picture (png under <id>/<key>/).
     // A frame is an _outlink to a picture in _Canvas, and several lists share pictures, so each frame follows its link.
-    private static bool SaveLinkedList(ExportContext ctx, Wz_Node list, int id, string key, WzSkillData data, int? defaultDelay = null)
+    internal static bool SaveLinkedList(ExportContext ctx, Wz_Node list, int id, string key, WzSkillData data, int? defaultDelay = null)
     {
         var art = ReadWzArt(list, defaultDelay);
         foreach (Wz_Node f in list.Nodes.Where(f => int.TryParse(f.Text, out _) && f.Nodes["origin"] != null).OrderBy(f => int.Parse(f.Text, CultureInfo.InvariantCulture)))

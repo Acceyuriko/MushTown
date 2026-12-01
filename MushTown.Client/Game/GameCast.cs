@@ -32,6 +32,11 @@ public partial class MushTownGame
             default:
                 if (_wzSkills.TryGetValue(id, out var wz))
                 {
+                    if (wz.Traits.HasFlag(SkillTraits.Toggle)) // a toggle skill (Inferno Aura): the key turns it on or off, whatever the pose, the lock or a ladder
+                    {
+                        ToggleSkill(wz);
+                        return;
+                    }
                     // A damage skill casts, a buff casts its shield (Elemental Adaptation: the layers left, or the cooldown after them, keep a held key from recasting it) or its clock (Epic Adventure: its cooldown does);
                     // a passive (a bound Meditation of an old save too) and the move Mana Wave are ignored.
                     if (wz.Kind == WzSkillData.KindActive && wz.Common.ContainsKey("damage") && _mover.Climb == null
@@ -129,6 +134,12 @@ public partial class MushTownGame
         _fighter.StartAttack(wz.Script.Count > 0 ? wz.Script.Sum(s => s.DelayMs) : Delays(action, Hero?.Skin ?? 0).Sum(), AttackScale());
         PlaySfx(SwingKey());
         SpawnCastFx(wz.SkillId, _mover.X, _mover.Y, _mover.FacingRight);
+        SendWzCast(wz);
+    }
+
+    // The cast message of a WZ damage skill to the judge: the server (net play) or the local world (the cast, its balls and its hits).
+    private void SendWzCast(WzSkillData wz)
+    {
         int pct = (int)wz.Value("damage", wz.MaxLevel);
         if (_net != null && _net.Connected) _net.SendSkillCast(wz.SkillId, pct);
         else if (_localWorld != null)
@@ -139,6 +150,33 @@ public partial class MushTownGame
             ApplyWorldFx(_localWorld);
             DrainDrops(_localWorld);
         }
+    }
+
+    private bool IsToggleSkill(int id) => _wzSkills.TryGetValue(id, out var wz) && wz.Traits.HasFlag(SkillTraits.Toggle);
+
+    // A toggle skill's key (SkillTraits.Toggle: Inferno Aura): off turns on when the first second's MP is there (Fighter.Toggle pays it), on turns off. It needs a judge to turn on (a pulse is a cast).
+    // Turning off plays the end art of the aura. The state is the player's own (Fighter.Toggles): a map change keeps it, entering the cash shop turns it off (EnterCashShop), and it holds still while the hero is dead (UpdateWorld).
+    private void ToggleSkill(WzSkillData wz)
+    {
+        bool wasOn = _fighter.Toggles.ContainsKey(wz.SkillId);
+        if (_death.Dead || !wasOn && !HasJudge() || !_fighter.Toggle(_save?.Slots[_slot], wz, WzLv(wz))) return;
+        PlaySfx("buff");
+        if (wasOn) SpawnAuraEnd(wz);
+    }
+
+    // The toggles that are on, one step: the MP they pay, the pulses that came due and the ones the MP ran out for (their aura goes out).
+    private void UpdateToggles(float dtMs)
+    {
+        _fighter.TickToggles(dtMs, _save?.Slots[_slot], _wzSkills);
+        foreach (int id in _fighter.PulsesDue) PulseToggle(_wzSkills[id]);
+        foreach (int id in _fighter.TogglesEnded) SpawnAuraEnd(_wzSkills[id]);
+    }
+
+    // One pulse of a toggle skill that is on: its burst plays here and on the others' screens (the cast message), and the server judges the box.
+    private void PulseToggle(WzSkillData wz)
+    {
+        SpawnCastFx(wz.SkillId, _mover.X, _mover.Y, _mover.FacingRight);
+        SendWzCast(wz);
     }
 
     // A buff cast: a timed buff (SkillTraits.TimedBuff, Epic Adventure) starts its clock, any other buff is a shield (Elemental Adaptation).

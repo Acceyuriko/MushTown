@@ -48,6 +48,9 @@ public static class SkillValidator
         foreach (string key in spec.RequiredInfo)
             if (!wz.Info.ContainsKey(key))
                 throw new InvalidDataException($"skill {id} has no {key} in its info{Rerun}");
+        foreach (string key in spec.RequiredVectors)
+            if (!wz.Vectors.ContainsKey(key))
+                throw new InvalidDataException($"skill {id} has no {key} vector{Rerun}");
         foreach (var (childId, childSpec) in spec.Children)
         {
             var child = wz.Children.FirstOrDefault(c => c.SkillId == childId)

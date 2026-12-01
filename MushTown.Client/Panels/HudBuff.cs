@@ -71,6 +71,7 @@ public partial class MushTownGame
         AddCounted(WzSkillData.ElementalDrain, CurrentDrainLayers(), top: true);
         AddCounted(WzSkillData.ElementalAdaptation, _fighter.StatusShield, top: false);
         AddCounted(WzSkillData.ArcaneAim, _fighter.ArcaneStacks, top: true); // Arcane Aim's stacks: icon + gold count, gone at 0
+        foreach (int id in _fighter.Toggles.Keys) _countedIcons.Add(new BuffCount(_wzSkills[id].Icon, 0, true, id)); // a toggle skill that is on: its icon, no count and no time
         return _countedIcons;
     }
 
@@ -101,7 +102,7 @@ public partial class MushTownGame
     }
 }
 
-// A layered buff on the bar: the skill icon and the layer count drawn on it in gold (TimerOverlay.DrawCount), at the top right or the bottom right.
+// A layered buff on the bar: the skill icon and the layer count drawn on it in gold (TimerOverlay.DrawCount), at the top right or the bottom right (0 layers: the icon alone, a toggle skill that is on).
 public readonly record struct BuffCount(string Icon, int Layers, bool Top, int Id);
 
 // Turns the hover cells of the buff bar on for the places that hold an icon, and off for the rest.
@@ -152,7 +153,7 @@ public sealed class BuffBarArt : Component, IDrawable
             if (entries[i].image != "")
                 gfx.Sb.Draw(gfx.Tex(entries[i].image), new Vector2(ix, box.Y), Color.White);
             var icon = new Rectangle(ix, box.Y, size, size);
-            if (entries[i].count is { } count) TimerOverlay.DrawCount(gfx, icon, count.Layers, count.Top);
+            if (entries[i].count is { Layers: > 0 } count) TimerOverlay.DrawCount(gfx, icon, count.Layers, count.Top);
             TimerOverlay.Draw(gfx, icon, entries[i].timer);
         }
     }

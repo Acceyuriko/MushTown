@@ -23,6 +23,7 @@ public sealed class SkillAttribute : Attribute
 // NoHitTriggers: the hits of this skill do not set off what a hit sets off (Ignite's wall, Creeping Toxin's pool blasts, Meteor Shower's passive; the user's call, 2026-11-29: Ifrit).
 // WholeMap: the cast judges every mob of the map, not only the ones in its lt..rb box (Meteor Shower; the user's call, 2026-11-29). JudgedLikeActive: a passive that the client casts and the server judges like an
 // active skill (Teleport Mastery, at the Teleport landing). TimedBuff: a self buff with a clock (WZ time seconds) that starts its cooldown at the cast and gives its WZ indieDamR as damage % while it runs (Epic Adventure).
+// Toggle: a skill the key turns on and off (Inferno Aura): while on it pays WZ mpCon every second (Fighter.Toggles) and casts itself every WZ subTime ms like an active skill (the server judges each pulse), and it turns itself off when the MP is short.
 [Flags]
 public enum SkillTraits
 {
@@ -34,6 +35,7 @@ public enum SkillTraits
     WholeMap = 16,
     JudgedLikeActive = 32,
     TimedBuff = 64,
+    Toggle = 128,
 }
 
 // The base of every skill's main class. The registry makes one instance of each [Skill] class (a parameterless constructor) and sets Info from its attribute.

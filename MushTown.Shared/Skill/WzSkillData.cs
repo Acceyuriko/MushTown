@@ -126,6 +126,10 @@ public sealed class WzSkillData
     public const int MistEruptionGuardbreaker = 2120050;
     public const int MistEruptionCooldownCutter = 2120051;
     public const int EpicAdventure = 2121053;
+    // The two hyper skills with a mechanic of their own (page IV after the ten above, slots 20 and 21). Megiddo Flame throws blue flames (WZ SecondAtom, art from Etc.wz SecondAtom.img/atom/35) that split;
+    // Inferno Aura is a toggle (SkillTraits.Toggle). Their rules are in their own files.
+    public const int MegiddoFlame = 2121052;
+    public const int InfernoAura = 2121054;
     // WZ has Meditation as a buff, the user made it a passive (always on, no cast): the exporter forces its Kind, the client start checks it.
     public static readonly IReadOnlySet<int> UserPassives = new HashSet<int> { Meditation };
     public const int MagicGuard = 2000002;
@@ -175,7 +179,7 @@ public sealed class WzSkillData
     public double Value(string field, int level) => Common[field][level - 1];
 
     // The skills whose WZ action is played as a script (steps of other actions, see ActionScript): the exporter reads their steps into Script. The other skills still play a plain swing.
-    public static readonly IReadOnlySet<int> ActionScripts = new HashSet<int> { EnergyBolt, FlameOrb, PoisonBreath, Explosion, PoisonMist, ElementalAdaptation, FlameSweep, MistEruption, MeteorShower };
+    public static readonly IReadOnlySet<int> ActionScripts = new HashSet<int> { EnergyBolt, FlameOrb, PoisonBreath, Explosion, PoisonMist, ElementalAdaptation, FlameSweep, MistEruption, MeteorShower, MegiddoFlame };
 
     // What kind of skill this is: the Traits of its main class (SkillDef.Traits). A ground zone (Poison Mist): the cast puts the lt..rb box on the ground for `time` seconds and the box hits everything inside
     // once each period, instead of judging a single swing; such a skill has no mobCount and no attackCount in its file. A pool totem (Creeping Toxin) puts a totem (SummonUnit) on the ground that makes a pool zone that

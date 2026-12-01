@@ -40,6 +40,42 @@ public partial class MushTownGame
     {
         DrawFxList(_balls); // the balls first: the explosion sparks cover them
         DrawFxList(_fx);
+        DrawAuras();
+    }
+
+    // The aura of every toggle skill that is on (Inferno Aura), on the hero's feet: its start art plays once, then its repeat art loops; the second layer (WZ start0 / repeat0) plays with the first. A dead hero shows none.
+    // Only his own screen has it: the others are not told that the toggle is on (the pulses reach them as casts).
+    private void DrawAuras()
+    {
+        if (_death.Dead) return;
+        foreach (var (id, clock) in _fighter.Toggles)
+        {
+            var wz = _wzSkills[id];
+            foreach (string layer in new[] { "", "0" })
+            {
+                var start = wz.Art["start" + layer];
+                var loop = wz.Art["repeat" + layer];
+                bool starting = clock.AgeMs < start.Delays.Sum();
+                var art = starting ? start : loop;
+                float t = starting ? clock.AgeMs : (clock.AgeMs - start.Delays.Sum()) % loop.Delays.Sum();
+                int frame = FrameAt(art, t);
+                DrawFxFrame(art.Frames[frame], art.Origins[frame], _mover.X, _mover.Y, _mover.FacingRight);
+            }
+        }
+    }
+
+    // A toggle skill's aura goes out (the key, or the MP ran out): its end art plays once on the hero's feet, both layers.
+    private void SpawnAuraEnd(WzSkillData wz)
+    {
+        foreach (string layer in new[] { "end", "end0" })
+        {
+            var art = wz.Art[layer];
+            var fx = TakeFx();
+            fx.Frames = art.Frames;
+            fx.Origins = art.Origins;
+            fx.Delays = art.Delays;
+            fx.X = _mover.X; fx.Y = _mover.Y; fx.FacingRight = _mover.FacingRight;
+        }
     }
 
     // The effect layers of one actor that sit behind its avatar (the same slot as the slow fall's bubble).
