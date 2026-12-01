@@ -114,7 +114,7 @@
 - 键窗完全不挡其他操作（2026-10-30 用户定，参考原版"应该没限制"）：走路/攻击/跳跃/拾取/对话/喝药/面板键全照常，用的是**已保存**的 preset（草稿在窗口里，Save/Apply 才写存档，下一帧重建输入表）。MENU 仍然挡角色。
 - 取消区只有黑色动作池：松手在标题栏、按钮、PRESETS 行、键缝上**什么都不改**（Tab/Enter/方向键不在 `keys.json` 的 73 个键里，按"不是键格就解绑"会把动作静默丢掉）。过滤列表展开时也不接受取消。
 - 老存档没有 `Z -> Pickup`：**不写迁移**（删档重建）；自动补种会让"解绑拾取"重开游戏后失效。验收单写明"老档按一次 Default"。
-- 键窗技能 / 物品拖放：技能窗行按下时 `HoldSkill(id, point)`（只在键窗开着时），键窗松手写 draft；背包 USE 里的药水也能拖到键格或快捷栏。`_draftSkills` / `_draftItems` 都进 draft；`Save` 传 draft，`Default` 把每个技能和物品写成 `""`（不是 `Clear()`），这样 Save 才会真的删掉。键上的技能和物品能再拿起来。
+- 键窗技能 / 物品拖放：技能窗行按下时 `HoldSkill(id, point)`（只在键窗开着时），键窗松手写 draft；背包 USE 里的药水也能拖到键格或快捷栏。`KeyDraft.Skills` / `Items` / `Macros`（规则在 `MushTown.Shared/Input/KeyDraft.cs`）都进 draft；`Save` 传 draft，`Default` 把每个技能和物品写成 `""`（不是 `Clear()`），这样 Save 才会真的删掉。键上的技能和物品能再拿起来。
 
 ## 4. 已导入的数据与内容
 

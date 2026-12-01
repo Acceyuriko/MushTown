@@ -1,3 +1,5 @@
+using MushTown.Shared;
+
 namespace MushTown.Client;
 
 // The features the game can open. The MENU window rows, the MENU window

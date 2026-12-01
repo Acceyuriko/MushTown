@@ -131,25 +131,15 @@ public sealed class KeyConfigWindow : UiWindow
         (HotkeyAction.MapleRelay, 300),
     };
 
-    // The pending bindings and the picked preset slot. What the player holds
+    // The pending bindings (KeyDraft: the rules are in Shared) and the picked preset slot. What the player holds
     // lives in the game: the quick slot cells drop onto it too.
-    private readonly Dictionary<HotkeyAction, string> _draft = new();
-    private readonly Dictionary<int, string> _draftSkills = new(); // the skills the draft bound (from the skill window)
-    private readonly Dictionary<int, string> _draftItems = new(); // the items the draft bound (from the inventory)
-    private readonly Dictionary<int, string> _draftMacros = new(); // the macros the draft bound (from the macro list)
-    private List<string> _draftQuick = KeyDefaults.QuickKeys(); // the 32 strip keys of the picked preset; every change makes a new list (the strip parses a list once)
+    private readonly KeyDraft _draft = new() { Quick = KeyDefaults.QuickKeys() };
     private int _slot;
 
     // The strip key editing: the Quick Slots button turns it on, a click on a strip cell picks
     // the cell, the next key pressed becomes its key. Closing the window turns it off.
     private bool _quickEdit;
     private int _quickSel = -1;
-
-    // Key -> what sits on it, built once per Build: the 73 key caps read it
-    // every frame, and walking the draft 73 times would split a string 73
-    // times a frame for every action.
-    private readonly Dictionary<string, HotkeyAction> _keyAction = new();
-    private readonly Dictionary<string, BindTarget> _keyTyped = new(); // skills, items and macros
 
     // The filter dropdown: the picked filter and the open list. Open() puts
     // the filter back to Not Added, so the window shows what is still free.
@@ -198,16 +188,8 @@ public sealed class KeyConfigWindow : UiWindow
     // The pool actions, read back from the picked preset.
     private void ReloadDraft()
     {
-        var preset = _game.HotkeyPreset(_slot);
-        _draft.Clear();
-        foreach (var (action, _) in Actions) _draft[action] = preset.GetValueOrDefault(action, "");
-        _draftSkills.Clear();
-        foreach (var (id, key) in _game.HotkeySkills(_slot)) _draftSkills[id] = key;
-        _draftItems.Clear();
-        foreach (var (id, key) in _game.HotkeyItems(_slot)) _draftItems[id] = key;
-        _draftMacros.Clear();
-        foreach (var (id, key) in _game.HotkeyMacros(_slot)) _draftMacros[id] = key;
-        _draftQuick = _game.HotkeyQuickKeys(_slot);
+        _draft.Load(Actions.Select(a => a.Action), _game.HotkeyPreset(_slot), _game.HotkeySkills(_slot), _game.HotkeyItems(_slot),
+            _game.HotkeyMacros(_slot), _game.HotkeyQuickKeys(_slot));
     }
 
     // Close the window: the unsaved changes go away, a piece in hand stays.
@@ -221,9 +203,6 @@ public sealed class KeyConfigWindow : UiWindow
     public override void OnClosed()
     {
         _draft.Clear();
-        _draftSkills.Clear();
-        _draftItems.Clear();
-        _draftMacros.Clear();
         _quickEdit = false;
         _quickSel = -1;
         // The piece a click picked up stays in hand: the quick slot strip is a drop area too.
@@ -235,7 +214,7 @@ public sealed class KeyConfigWindow : UiWindow
     public override void Build()
     {
         Host.Clear();
-        RebuildLookup();
+        _draft.Rebuild();
         var root = new GameObject();
         root.Add(new Rect(Rect()));
 
@@ -463,7 +442,7 @@ public sealed class KeyConfigWindow : UiWindow
     {
         // A bound action leaves the pool: its cell stays where it is and goes
         // blank, so the grid never shuffles under the mouse.
-        if (_draft.GetValueOrDefault(action, "") != "") return false;
+        if (_draft.Actions.GetValueOrDefault(action, "") != "") return false;
         if (_filter == 0) return true;
         return Filters.Categories.GetValueOrDefault(icon, 0) + 1 == _filter;
     }
@@ -512,7 +491,7 @@ public sealed class KeyConfigWindow : UiWindow
             var r = Owner.Get<Rect>()!.Screen;
             var icon = gfx.Tex(IconTex(_action));
             gfx.Sb.Draw(icon, new Vector2(r.X + (r.Width - icon.Width) / 2, r.Y + (r.Height - icon.Height) / 2), Color.White);
-            var parts = _w.Keys(_action);
+            var parts = _w._draft.Keys(_action);
             if (parts.Length < 2) return;
             // The two caps sit at the bottom of the cell, so they do not hide
             // the icon of the action.
@@ -595,22 +574,7 @@ public sealed class KeyConfigWindow : UiWindow
     // passes the key the game binds, or "", and the target that was in hand.
     internal void ApplyDrop(string key, BindTarget target)
     {
-        if (target.Kind != BindKind.Ui)
-        {
-            var draft = target.Kind == BindKind.Item ? _draftItems : target.Kind == BindKind.Skill ? _draftSkills : _draftMacros;
-            string had = draft.GetValueOrDefault(target.Id, "");
-            if (key == "" ? had == "" : KeyBindings.HasPart(had, key)) return;
-            if (key != "") TakeAway(key, null);
-            draft[target.Id] = key; // "" on the pool: the target loses its key
-            Build();
-            return;
-        }
-        var action = (HotkeyAction)target.Id;
-        if (key == _draft.GetValueOrDefault(action, "")) return; // back where it came from
-        if (key == "") _draft[action] = ""; // on the pool: the action loses its key
-        else if (_comboMode) { if (!AddKey(action, key)) return; }
-        else if (!Bind(action, key)) return; // back where it came from: nothing to rebuild
-        Build(); // the pool hides the bound action: its cells are built from the draft
+        if (_draft.Drop(key, target, _comboMode)) Build(); // the pool hides the bound action: its cells are built from the draft
     }
 
     // The black action pool under the keyboard: the cells the draft binds.
@@ -627,73 +591,10 @@ public sealed class KeyConfigWindow : UiWindow
     // a key hidden behind another window must not take a drop.
     private bool OnKeyWindow(int gx, int gy) => MushTownGame.RootOf(Scene.TopAt(gx, gy)) == Host;
 
-    // The combo key mode: the action keeps its key and gets a second one
-    // ("I+K"). The action then fires on either key.
-    // Combo mode: the key joins the action's combo. False when nothing changed.
-    private bool AddKey(HotkeyAction action, string key)
-    {
-        var parts = Keys(action);
-        if (parts.Length == 0) return Bind(action, key);
-        if (parts.Contains(key)) return false; // already one of the two parts
-        TakeAway(key, action);
-        if (parts.Length == 1) parts = new[] { parts[0], key };
-        else parts[1] = key;
-        _draft[action] = string.Join("+", parts);
-        return true;
-    }
-
-    // The action takes the key. The key is taken away from the other actions;
-    // a key that a skill or an item holds leaves it when the draft is saved.
-    // False when nothing changed, so the window is not rebuilt for nothing.
-    private bool Bind(HotkeyAction action, string key)
-    {
-        if (KeyBindings.HasPart(_draft.GetValueOrDefault(action, ""), key))
-            return false; // already on that key: a combo keeps both parts
-        TakeAway(key, action);
-        _draft[action] = key;
-        return true;
-    }
-
-    // The key goes away from the other actions, skills and items (part by
-    // part). A null keep means the new owner is a skill, an item or a macro.
-    private void TakeAway(string key, HotkeyAction? keep)
-    {
-        foreach (var other in _draft.Keys.ToList())
-        {
-            if (other == keep) continue;
-            var parts = Keys(other);
-            if (!parts.Contains(key)) continue;
-            _draft[other] = string.Join("+", parts.Where(p => p != key));
-        }
-        foreach (var id in _draftSkills.Keys.ToList())
-        {
-            var parts = Parts(_draftSkills[id]);
-            if (!parts.Contains(key)) continue;
-            _draftSkills[id] = string.Join("+", parts.Where(p => p != key));
-        }
-        foreach (var id in _draftItems.Keys.ToList())
-        {
-            var parts = Parts(_draftItems[id]);
-            if (!parts.Contains(key)) continue;
-            _draftItems[id] = string.Join("+", parts.Where(p => p != key));
-        }
-        foreach (var id in _draftMacros.Keys.ToList())
-        {
-            var parts = Parts(_draftMacros[id]);
-            if (!parts.Contains(key)) continue;
-            _draftMacros[id] = string.Join("+", parts.Where(p => p != key));
-        }
-    }
-
-    // The keys of a binding: one key, or the two of a combo.
-    private static string[] Parts(string keys) => keys.Split('+', StringSplitOptions.RemoveEmptyEntries);
-
-    private string[] Keys(HotkeyAction action) => Parts(_draft.GetValueOrDefault(action, ""));
-
     // Save: the draft goes into the picked preset.
     private void Save()
     {
-        _game.SaveHotkeyPreset(_slot, _draft, _draftSkills, _draftItems, _draftMacros, _draftQuick);
+        _game.SaveHotkeyPreset(_slot, _draft.Actions, _draft.Skills, _draft.Items, _draft.Macros, _draft.Quick);
         ReloadDraft();
         Build();
     }
@@ -701,16 +602,8 @@ public sealed class KeyConfigWindow : UiWindow
     // Default: the official bindings come back (the button art says Default).
     private void Default()
     {
-        _draft.Clear();
-        // The defaults have no skill, item or macro keys. Blank every skill, item and macro
-        // the draft knows instead of dropping them: Save writes the blank out,
-        // so a saved preset really loses them.
-        foreach (var id in _draftSkills.Keys.ToList()) _draftSkills[id] = "";
-        foreach (var id in _draftItems.Keys.ToList()) _draftItems[id] = "";
-        foreach (var id in _draftMacros.Keys.ToList()) _draftMacros[id] = "";
-        var defaults = KeyBindings.Defaults();
-        foreach (var (action, _) in Actions) _draft[action] = defaults.GetValueOrDefault(action, ""); // the pool only: the sub-windows keep whatever they have
-        _draftQuick = KeyDefaults.QuickKeys();
+        _draft.ResetActions(Actions.Select(a => a.Action), KeyBindings.Defaults());
+        _draft.Quick = KeyDefaults.QuickKeys();
         Build();
     }
 
@@ -785,7 +678,7 @@ public sealed class KeyConfigWindow : UiWindow
     }
 
     // The strip keys the draft holds (the strip draws and reads them while this window is open).
-    internal List<string> QuickKeys => _draftQuick;
+    internal List<string> QuickKeys => _draft.Quick;
     internal bool EditingQuick => _quickEdit;
     internal bool QuickKeyWaiting => _quickEdit && _quickSel >= 0; // a cell is picked: the next key is its key
     internal int QuickSelected => _quickEdit ? _quickSel : -1;
@@ -793,7 +686,7 @@ public sealed class KeyConfigWindow : UiWindow
     internal void ClearQuickSelect() => _quickSel = -1;
 
     // The picked cell takes this key (the rules are in KeyBindings.SetQuickKey). The cell stays picked.
-    internal void SetQuickKey(string name) => _draftQuick = KeyBindings.SetQuickKey(_draftQuick, _quickSel, name);
+    internal void SetQuickKey(string name) => _draft.Quick = KeyBindings.SetQuickKey(_draft.Quick, _quickSel, name);
 
     // Shot staging: the editing is on and a cell is picked, then the key pressed on it if one is given.
     internal void PoseQuickEdit(int cell, string? key)
@@ -810,31 +703,7 @@ public sealed class KeyConfigWindow : UiWindow
     // What the draft puts on a key, null when it has nothing there. The quick
     // slot strip draws and picks this while the window is open, so a drop on a
     // cell shows right away.
-    internal BindTarget? DraftOn(string key)
-    {
-        if (_keyAction.TryGetValue(key, out var action)) return BindTarget.Ui(action);
-        return _keyTyped.TryGetValue(key, out var target) ? target : null;
-    }
-
-    // Key -> action, skill, item or macro, rebuilt whenever the tree is: the key caps
-    // read it every frame.
-    private void RebuildLookup()
-    {
-        _keyAction.Clear();
-        foreach (var (action, keys) in _draft)
-            foreach (var key in keys.Split('+', StringSplitOptions.RemoveEmptyEntries))
-                _keyAction.TryAdd(key, action);
-        _keyTyped.Clear();
-        foreach (var (id, keys) in _draftSkills)
-            foreach (var key in keys.Split('+', StringSplitOptions.RemoveEmptyEntries))
-                _keyTyped.TryAdd(key, new BindTarget(BindKind.Skill, id));
-        foreach (var (id, keys) in _draftItems)
-            foreach (var key in keys.Split('+', StringSplitOptions.RemoveEmptyEntries))
-                _keyTyped.TryAdd(key, new BindTarget(BindKind.Item, id));
-        foreach (var (id, keys) in _draftMacros)
-            foreach (var key in keys.Split('+', StringSplitOptions.RemoveEmptyEntries))
-                _keyTyped.TryAdd(key, new BindTarget(BindKind.Macro, id));
-    }
+    internal BindTarget? DraftOn(string key) => _draft.On(key);
 
     // The icon art of an action, "" when the action has no official icon.
     // The HUD quick slot cells draw the same art.
