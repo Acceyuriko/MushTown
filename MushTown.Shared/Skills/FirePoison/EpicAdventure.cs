@@ -11,7 +11,7 @@ namespace MushTown.Skills;
 //   A timed self buff: the cast pays WZ mpCon (100) and starts the cooldown at once (WZ cooltime 120 s, longer than its time 60 s: it cannot be recast while it runs); for WZ time (60) seconds the hero has WZ
 //   indieDamR (10) as damage %. WZ writes indieDamR and its text says "Damage: +10%", not "Final Damage", so it goes in the damage bucket (StatKey.DAMAGE_PCT, added with the other damage %), not in the final
 //   damage. WZ makes it a party buff (lt/rb 800 x 600): the user's rule (2026-11-18) is that a party skill works on the caster only, so only the caster has it. The buff bar shows the icon with the time left.
-//   Buff Mastery's buff time (BUFF_DURATION_PCT) is not applied to it (未核实: the game may or may not lengthen a hyper buff).
+//   The time is longer by the character's buff duration % (StatKey.BUFF_DURATION_PCT: Buff Mastery's bufftimeR 50 and the other sources): 60 s x (100 + %) / 100 (the user's call, 2026-12-01). Every TimedBuff skill takes it the same way (Fighter.TryCastTimedBuff).
 // Shot:
 //   --skill 2121053 --job 210 casts it: the cast layers play on the hero (--flyms <ms> ages them) and the buff bar shows its icon with 1:00 left.
 [Skill(WzSkillData.EpicAdventure, StatTables.FirePoisonMage, Page = 3, Slot = 19)]

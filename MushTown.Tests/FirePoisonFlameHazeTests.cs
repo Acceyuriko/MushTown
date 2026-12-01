@@ -48,13 +48,13 @@ public partial class FirePoisonCombatTests
     {
         using var assets = new TempAssets();
         assets.AddWzSkill(FlameHazeData());
-        assets.AddWzSkill(MistData()); // its mist forms where the ball lands
+        assets.AddWzSkill(MistData()); // its mist forms at the cast
         var world = World(assets, 0, (200, 100)); // one mob at x 200 (the caster at x 0, facing right)
         int uid = world.MobsOn(7).Single().Uid;
         Assert.AreEqual(0, world.SkillStrike(7, 0, 100, true, new Random(1), Mage, Haze, 202).Count);
         Assert.AreEqual(new BallEvent(Haze, 7, 40, 60, 200, 100, 540), world.TakeLaunches().Single()); // the attack-frame delay rides the ball
         Assert.AreEqual(275, Projectile.FlightMs(40, 60, 200, 100));
-        Assert.AreEqual(0, Ticks(world, 914).Count); // the attack frame and the flight are over, the tick is not up: no damage yet
+        Assert.AreEqual(0, Ticks(world, 914).Count(h => h.Skill == Haze)); // the attack frame and the flight are over, the tick is not up: no damage yet (the mist's own hit is Mist's)
         var castHits = Ticks(world, 1);
         Assert.AreEqual(15, castHits.Count); // one mob, fifteen segments
         Assert.IsTrue(castHits.All(h => h.Skill == Haze && !h.Dot && h.Uid == uid));
@@ -67,19 +67,19 @@ public partial class FirePoisonCombatTests
     {
         using var assets = new TempAssets();
         assets.AddWzSkill(FlameHazeData(attackDelayMs: 0)); // no body action: the ball leaves at the cast
-        assets.AddWzSkill(MistData()); // its mist forms where the ball lands
+        assets.AddWzSkill(MistData()); // its mist forms at the cast
         var world = World(assets, 0, (-100, 100), (300, 100)); // behind and ahead
         var far = Feet.Single(f => f.Value == 300).Key;
         world.SkillStrike(7, 0, 100, true, new Random(1), Mage, Haze, 202);
         Assert.AreEqual(new BallEvent(Haze, 7, 40, 60, 300, 100, 0), world.TakeLaunches().Single());
-        Assert.AreEqual(0, Ticks(world, 538).Count); // the flight and one server tick: not yet
+        Assert.AreEqual(0, Ticks(world, 538).Count(h => h.Skill == Haze)); // the flight and one server tick: not yet (the mist's own hit is Mist's)
         var hits = Ticks(world, 1);
         Assert.AreEqual(15, hits.Count);
         Assert.IsTrue(hits.All(h => h.Uid == far)); // the mob behind is not hit
 
         using var assets2 = new TempAssets();
         assets2.AddWzSkill(FlameHazeData(attackDelayMs: 0));
-        assets2.AddWzSkill(MistData()); // its mist forms where the ball lands
+        assets2.AddWzSkill(MistData()); // its mist forms at the cast
         var world2 = World(assets2, 0, (600, 100)); // farther than the 450 reach
         world2.SkillStrike(7, 0, 100, true, new Random(1), Mage, Haze, 202);
         Assert.AreEqual(new BallEvent(Haze, 7, 40, 60, 450, 60, 0), world2.TakeLaunches().Single()); // the whole range, at the launch height
@@ -93,7 +93,7 @@ public partial class FirePoisonCombatTests
     {
         using var assets = new TempAssets();
         assets.AddWzSkill(FlameHazeData());
-        assets.AddWzSkill(MistData()); // its mist forms where the ball lands
+        assets.AddWzSkill(MistData()); // its mist forms at the cast
         var world = World(assets, 0, (200, 100));
         int uid = world.MobsOn(7).Single().Uid;
         world.SkillStrike(7, 0, 100, true, new Random(1), Mage, Haze, 202);
@@ -101,7 +101,7 @@ public partial class FirePoisonCombatTests
         Ticks(world, 1); // the segments land
         Assert.AreEqual(Haze, world.StatusValue(uid, MobStatusKind.Stun));
         Assert.AreEqual(50.0, world.StatusValue(uid, MobStatusKind.Slow));
-        CollectionAssert.AreEqual(new[] { Haze }, world.DotSkills(uid).ToArray()); // its Poison Mist (with its own poison) starts one tick later
+        CollectionAssert.AreEqual(new[] { Haze }, world.DotSkills(uid).Where(s => s != Mist).ToArray()); // its Poison Mist (with its own poison, started at 540 ms) is a layer of its own
         var tick = Ticks(world, 1000).Where(h => h.Skill == Haze).ToList(); // the burn ticks once a second (the mist's poison ticks too: not counted here)
         Assert.AreEqual(1, tick.Count);
         Assert.IsTrue(tick[0].Dot && tick[0].Settle && !tick[0].Crit && tick[0].Skill == Haze);
@@ -113,7 +113,7 @@ public partial class FirePoisonCombatTests
     {
         using var assets = new TempAssets();
         assets.AddWzSkill(FlameHazeData());
-        assets.AddWzSkill(MistData()); // its mist forms where the ball lands
+        assets.AddWzSkill(MistData()); // its mist forms at the cast
         assets.AddWzSkill(BreathData());
         var world = World(assets, 0, (200, 100));
         int uid = world.MobsOn(7).Single().Uid;
@@ -134,7 +134,7 @@ public partial class FirePoisonCombatTests
     {
         using var assets = new TempAssets();
         assets.AddWzSkill(FlameHazeData(attackDelayMs: 0));
-        assets.AddWzSkill(MistData()); // its mist forms where the ball lands
+        assets.AddWzSkill(MistData()); // its mist forms at the cast
         assets.AddWzSkill(IgniteData());
         var world = World(assets, 0, (200, 100));
         world.SkillStrike(7, 0, 100, true, new Random(1), Mage.WithPassive(MushTown.Skills.Ignite.Prop, 100), Haze, 202);
@@ -178,7 +178,7 @@ public partial class FirePoisonCombatTests
     {
         using var assets = new TempAssets();
         assets.AddWzSkill(FlameHazeData(attackDelayMs: 300));
-        assets.AddWzSkill(MistData()); // its mist forms where the ball lands
+        assets.AddWzSkill(MistData()); // its mist forms at the cast
         assets.AddMap(9, """[{"MobId":100000,"X":100,"Cy":100}]""", Floor);
         assets.AddMob(100000, 2_000_000_000, 0.1, 0, speed: 1, level: 200);
         using var server = new GameServer(_ => { }, assets.Dir, Net.Port + 96);
@@ -222,7 +222,7 @@ public partial class FirePoisonCombatTests
         {
             using var assets = new TempAssets();
             assets.AddWzSkill(FlameHazeData(attackDelayMs: 0));
-            assets.AddWzSkill(MistData()); // its mist forms where the ball lands
+            assets.AddWzSkill(MistData()); // its mist forms at the cast
             var world = World(assets, 0, (200, 100 + dy)); // one mob at x 200, dy px from the caster's feet (y 100)
             world.SkillStrike(7, 0, 100, true, new Random(1), Mage, Haze, 202);
             return world.TakeLaunches().Single();
@@ -237,8 +237,9 @@ public partial class FirePoisonCombatTests
         Assert.AreEqual((450f, 60f), (down76.ToX, down76.ToY));
     }
 
-    // Flame Haze's Poison Mist (T-20261119195819): the hit forms ONE Poison Mist zone where it hit, once the ball has landed. The zone is Poison Mist's: its box lt/rb round the mob's feet
-    // (250 each side here), its own 15 s (not Haze's 30 s), starting one tick later; the mob in it takes Poison Mist's one hit (a single segment: Haze's 15 are its own) and its poison.
+    // Flame Haze's Poison Mist (T-20261119195819, timing T-20261201181801): the cast forms ONE Poison Mist zone where the ball is thrown to (the mob's feet), not when the ball lands. The zone is
+    // Poison Mist's: its box lt/rb round the mob's feet (250 each side here), its own 15 s (not Haze's 30 s), starting at the attack frame (540 ms); the mob in it takes Poison Mist's
+    // one hit (a single segment: Haze's 15 are its own) and its poison.
     [TestMethod]
     public void FlameHaze_Hit_FormsOnePoisonMist_WhereTheMobIs_WithPoisonMistsOwnNumbers()
     {
@@ -248,23 +249,21 @@ public partial class FirePoisonCombatTests
         var world = World(assets, 0, (200, 100));
         var mob = world.MobsOn(7).Single();
         world.SkillStrike(7, 0, 100, true, new Random(1), Mage, Haze, 202);
-        Assert.AreEqual(0, world.TakeZones().Count); // nothing at the cast: the ball is still to fly
-        Ticks(world, 914);
-        Assert.AreEqual(0, world.TakeZones().Count); // and not before the ball lands
-        var landing = Ticks(world, 1); // the ball lands
-        Assert.AreEqual(15, landing.Count(h => h.Skill == Haze));
-        var zone = world.TakeZones().Single();
-        Assert.AreEqual((Mist, 7, 15000, 100, false), (zone.Skill, zone.Map, zone.LifeMs, zone.DelayMs, zone.Gone)); // Poison Mist's time, started one tick later
+        var zone = world.TakeZones().Single(); // the mist is there at the cast, before the ball lands
+        Assert.AreEqual((Mist, 7, 15000, 540, false), (zone.Skill, zone.Map, zone.LifeMs, zone.DelayMs, zone.Gone)); // Poison Mist's time, started at the attack frame
         Assert.AreEqual(mob.X - 250, zone.Left, 1f); // Poison Mist's box round the mob's feet
         Assert.AreEqual(mob.X + 250, zone.Right, 1f);
         Assert.AreEqual(100f, zone.Y);
         Assert.AreEqual(1, world.ZonesOn(7).Count); // one mist for the one hit
-        var next = Ticks(world, 200); // the mist starts: its one hit, then its poison
+        var before = Ticks(world, 539);
+        Assert.AreEqual(0, before.Count(h => h.Skill == Mist)); // not started yet
+        var next = Ticks(world, 376); // the mist starts at 540 ms (its one hit, then its poison); the ball lands at 915 ms
         Assert.AreEqual(1, next.Count(h => h.Skill == Mist && !h.Dot)); // one segment, Poison Mist's: not Haze's 15
+        Assert.AreEqual(15, next.Count(h => h.Skill == Haze && !h.Dot));
         CollectionAssert.AreEquivalent(new[] { Haze, Mist }, world.DotSkills(mob.Uid).ToArray());
     }
 
-    // The poison of Flame Haze's mist is Poison Mist's: its dot percent (240, not Haze's 200) and its interval (2 s here, not Haze's 1 s). Steady makes each tick almost fixed
+    // The poison of Flame Haze's mist is Poison Mist's: its dot percent (240, not Haze's 200) and its interval (2 s here, not Haze's 1 s). Steady with TopRoll makes each tick almost fixed
     // (Poison(...), within 2 of rounding). With the Mist Eruption passive learned (the passive MistEruption.PoisonMistDot) the mist's tick takes that percent, like a Poison Mist cast does.
     [TestMethod]
     [DataRow(0, 240)]
@@ -277,7 +276,7 @@ public partial class FirePoisonCombatTests
         mist.Common["dotInterval"] = SkillFormula.Levels("2", 20); // Haze's is 1 s
         assets.AddWzSkill(mist);
         var world = World(assets, 0, (200, 100));
-        world.SkillStrike(7, 0, 100, true, new Random(1), Steady.WithPassive(MistEruption.PoisonMistDot, passivePct), Haze, 202);
+        world.SkillStrike(7, 0, 100, true, new TopRoll(), Steady.WithPassive(MistEruption.PoisonMistDot, passivePct), Haze, 202);
         var ticks = new List<(int ms, long damage)>();
         for (int ms = 100; ms <= 7000; ms += 100)
             foreach (var s in world.Tick(100, new()).Strikes)
@@ -288,7 +287,7 @@ public partial class FirePoisonCombatTests
         Assert.AreEqual(2000, ticks[1].ms - ticks[0].ms); // Poison Mist's interval, not Haze's 1000
     }
 
-    // No mob was hit (the ball flew the whole range): the mist forms at the caster's feet, where the cast stood.
+    // No mob ahead (the ball flies the whole range): the mist forms at the cast, at the caster's feet, where the cast stood.
     [TestMethod]
     public void FlameHaze_NoMobHit_FormsThePoisonMist_AtTheCastersFeet()
     {
@@ -297,10 +296,7 @@ public partial class FirePoisonCombatTests
         assets.AddWzSkill(MistData());
         var world = World(assets, 0, (600, 100)); // farther than the 450 reach
         world.SkillStrike(7, 40, 100, true, new Random(1), Mage, Haze, 202);
-        Ticks(world, 700); // the ball is still flying the 450 range
-        Assert.AreEqual(0, world.TakeZones().Count);
-        Ticks(world, 100); // it has flown the range: nothing was hit, the mist forms
-        var zone = world.TakeZones().Single();
+        var zone = world.TakeZones().Single(); // already at the cast, the ball has not flown yet
         Assert.AreEqual((Mist, 7, 15000), (zone.Skill, zone.Map, zone.LifeMs));
         Assert.AreEqual((-210f, 290f, 100f), (zone.Left, zone.Right, zone.Y)); // the caster's x 40 +- 250, the caster's feet y 100
     }
@@ -317,9 +313,8 @@ public partial class FirePoisonCombatTests
         var world = World(assets, 0, (200, 100));
         var mob = world.MobsOn(7).Single();
         world.SkillStrike(7, 0, 100, true, new Random(1), Mage, Haze, 202, attacker: 5);
-        Ticks(world, 915);
         var zone = world.TakeZones().Single(); // the mist, owned by attacker 5
-        Ticks(world, 200); // it has started
+        Ticks(world, 1115); // it has started and the ball has landed
         world.SkillStrike(7, 0, 100, true, new Random(2), Mage, Eruption, 125, attacker: 4); // another player's Eruption
         Assert.AreEqual(0, world.TakeZoneBlasts().Count);
         Ticks(world, 600);
@@ -333,5 +328,40 @@ public partial class FirePoisonCombatTests
         var gone = world.TakeZones().Single();
         Assert.AreEqual((zone.Uid, true), (gone.Uid, gone.Gone));
         Assert.AreEqual(0, world.ZonesOn(7).Count);
+    }
+
+    // T-20261201181801, the user's rule: Mist Eruption cast at the instant Flame Haze's action ends (WZ flameHaze 90+90+90+270+120 = 660 ms) blows up the mist, although the ball is still flying
+    // (it lands at 915 ms). The real server ticks every 100 ms and a cast arrives between two ticks, so this runs in 100 ms steps; firstTick is how long after the cast the first tick comes (10: the cast
+    // came just after a tick, 90: just before the next one). The mist (wait 540 ms) has started at the 6th tick, 600 ms at the latest. At 500 ms it has not started: no blast.
+    [TestMethod]
+    [DataRow(10)]
+    [DataRow(50)]
+    [DataRow(90)]
+    public void FlameHaze_Mist_CanBeBlownUp_WhenTheActionEnds_BeforeTheBallLands(int firstTick)
+    {
+        using var assets = new TempAssets();
+        assets.AddWzSkill(FlameHazeData());
+        assets.AddWzSkill(MistData());
+        assets.AddWzSkill(MistEruptionData());
+        var world = World(assets, 0, (200, 100));
+        world.SkillStrike(7, 0, 100, true, new Random(1), Mage, Haze, 202, attacker: 5);
+        var zone = world.TakeZones().Single();
+        int t = 0; // ms since the cast, at the last tick
+        void RunTo(int ms)
+        {
+            if (t == 0) { Ticks(world, firstTick); t = firstTick; }
+            while (t + 100 <= ms) { Ticks(world, 100); t += 100; }
+        }
+        RunTo(500);
+        world.SkillStrike(7, 0, 100, true, new Random(2), Mage, Eruption, 125, attacker: 5); // too early: the mist has not started
+        Assert.AreEqual(0, world.TakeZoneBlasts().Count);
+        RunTo(660); // the action has ended (the ball is still flying)
+        world.SkillStrike(7, 0, 100, true, new Random(3), Mage, Eruption, 125, attacker: 5);
+        var blast = world.TakeZoneBlasts().Single();
+        Assert.AreEqual((Eruption, 7), (blast.Skill, blast.Map));
+        var hits = Ticks(world, 520).Where(h => h.Skill == Eruption && !h.Dot).ToList();
+        Assert.AreEqual(10, hits.Count);
+        var gone = world.TakeZones().Single(z => z.Gone);
+        Assert.AreEqual(zone.Uid, gone.Uid);
     }
 }

@@ -5,7 +5,7 @@ using MushTown.Skills;
 namespace MushTown.Tests;
 
 // Fire/Poison 4th job active Ifrit (212.img 2121005, ticket T-20261119195820): a summon that follows its caster, attacks the mobs near it by itself (3 hits on at most 3 mobs, a DoT on each
-// that lives) and goes when its time is over; a recast takes the old one away; its mastery is the same MASTERY record as Spell Mastery's. Shares the helpers of FirePoisonCombatTests.
+// that lives) and goes when its time is over; a recast takes the old one away; its mastery replaces Spell Mastery's (the highest of the line counts). Shares the helpers of FirePoisonCombatTests.
 public partial class FirePoisonCombatTests
 {
     private const int Ifrit = WzSkillData.Ifrit;
@@ -296,16 +296,21 @@ public partial class FirePoisonCombatTests
         Assert.AreEqual(0, on.TakeMeteorDrops().Count);
     }
 
-    // Ifrit's mastery is the same MASTERY record as Spell Mastery's (one key, summed): Spell Mastery's 50 and Ifrit's 70 make 120 (the damage chain caps the mastery at 100%).
+    // The mastery skills of the line do not add up, the highest counts (wiki Mastery, Arch Mage: Basic 25 + Spell Mastery 50, Ifrit +20~21 over it): with Ifrit's 70 the one MASTERY record is 70 (not 120),
+    // without Ifrit it is Spell Mastery's 50. With the staff's 25 the total is 95% with Ifrit and 75% without.
     [TestMethod]
-    public void Ifrit_Mastery_IsTheSameStatRecordAsSpellMastery()
+    public void Ifrit_Mastery_TakesTheHighestOfTheLine_NotTheSum()
     {
+        var spellOnly = WzSkillStats.Modifiers(WzSkillTests.FirePoisonPassives(), 200, 0).ToList();
+        Assert.AreEqual(1, spellOnly.Count(m => m.Key == StatKey.MASTERY));
+        Assert.AreEqual(50, StatAggregator.Aggregate(spellOnly).IntValue(StatKey.MASTERY));
         var table = new Dictionary<int, WzSkillData>(WzSkillTests.FirePoisonPassives()) { [Ifrit] = IfritData() };
         var mods = WzSkillStats.Modifiers(table, 200, 0).ToList();
+        Assert.AreEqual(1, mods.Count(m => m.Key == StatKey.MASTERY));
         Assert.IsTrue(mods.Contains(new(StatKey.MASTERY, StatValueType.FLAT, 70, StatSource.Skill, "Ifrit")));
-        Assert.AreEqual(120, StatAggregator.Aggregate(mods).IntValue(StatKey.MASTERY));
-        var trained = DamageChain.Calculate(Mage with { SkillMasteryPct = 70 }, 0, 1, 0, 200); // Ifrit alone (the Build gets the sum of the key, GameStats)
-        Assert.AreEqual(8856, trained.MinActual); // the staff's 20% + 70 = 90% of the top 9840 (see Mastery_FromTheSkill_RaisesTheBottomOfTheRange)
+        Assert.AreEqual(70, StatAggregator.Aggregate(mods).IntValue(StatKey.MASTERY));
+        var trained = DamageChain.Calculate(Mage with { SkillMasteryPct = 70 }, 0, 1, 0, 200); // the Build gets the key's value (GameStats)
+        Assert.AreEqual(9348, trained.MinActual); // the staff's 25% + 70 = 95% of the top 9840
     }
 
     // Over the wire: the server owns Ifrit. Two players on one map both get the summon and the acts, and both see the hits of its attack (damage from the server's roll).

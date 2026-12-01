@@ -209,7 +209,7 @@ public partial class FirePoisonCombatTests
         Assert.AreEqual(without * 1.15, with, without * 0.001);
     }
 
-    // Over the wire: the server judges with the Build it was sent. Steady (mastery 100: the min and the max are the same to 2 points) makes the
+    // Over the wire: the server judges with the Build it was sent. Steady (mastery capped at 99%: a hit is within 0.5% of the middle of its range) makes the
     // damage predictable: +100% damage from Element Amplification doubles the hit.
     [TestMethod]
     public void Loopback_ThirdJobBuildFields_ReachTheServerJudge()
@@ -228,7 +228,7 @@ public partial class FirePoisonCombatTests
         a.SendSkillCast(Breath, 180);
         var hit = WaitHit(a);
         long expected = Damage.SkillCalc(0.5, 1.0, 0.1, Steady, 180, 200, "", AttackElement.Poison, extraDmgPct: 100, extraFinalPct: 15); // the first segment already has the DoT: Burning Magic
-        Assert.AreEqual(expected, hit.Damage, 2);
+        Assert.AreEqual(expected, hit.Damage, expected * 0.006);
         Assert.IsTrue(hit.Damage > Damage.SkillCalc(0.5, 1.0, 0.1, Steady, 180, 200, "", AttackElement.Poison) * 1.5);
     }
 }

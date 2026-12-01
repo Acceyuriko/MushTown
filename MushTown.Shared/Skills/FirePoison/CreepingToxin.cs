@@ -17,6 +17,7 @@ namespace MushTown.Skills;
 //   Explosion (a fire hit, its own cast art not drawn) at the same place after the --flyms run (use --flyms 6500 so every pool is ripe): every pool its box touches blows up at once (the blast art plays, the MP is paid
 //   once), the pools next to them follow 600 ms apart, and each one grows back 1200 ms after its blast. --recast is the time run after the cast (the Explosion judges at 390 ms and one tick): 700 shows the first blasts (about
 //   300 ms after), 1900 the chain (about 1500 ms after).
+//   A blast bursts in the air, WzSkillData.ToxinBlastRisePx (140 px, from the video BV1qv4y1v7tK at 3:50, 未核实 about 30 px) above the pool's floor: its art and its damage box (the WZ lt/rb of 2111014 are centred on the art's origin) both stand there.
 [Skill(WzSkillData.CreepingToxin, StatTables.FirePoisonMage, Page = 2, Slot = 9)]
 public sealed class CreepingToxin : SkillDef
 {

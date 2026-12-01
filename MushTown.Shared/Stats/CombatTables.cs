@@ -82,7 +82,7 @@ public static class StatTables
     {
         WeaponType.OneHandSword => new(1.24, 20),
         WeaponType.TwoHandSword => new(1.34, 20),
-        WeaponType.ShortStaff => new(1.20, 20),
+        WeaponType.ShortStaff => new(1.20, 25), // the Fire/Poison Mage's weapon: wiki Mastery, Arch Mage "Basic +25%" (the WZ has no base table: 未核实)
         _ => new(1.20, 20),
     };
 

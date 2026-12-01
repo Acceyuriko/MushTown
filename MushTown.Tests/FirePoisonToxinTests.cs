@@ -285,6 +285,21 @@ public partial class FirePoisonCombatTests
         Assert.AreEqual((true, false), (events[0].Gone, events[1].Gone)); // the old one goes, the new one comes
     }
 
+    // A blast bursts in the air (T-20261201181801): its WZ box (lt -190,-170 rb 190,170) is centred WzSkillData.ToxinBlastRisePx (140) above the pool's floor. A mob whose feet are 250 above the floor is inside
+    // the box (feet 110 above its centre, box top 170), one whose feet are 330 above is not (190 above the centre), and a mob on the floor still is. (With the box on the floor the 250 mob was out.)
+    [TestMethod]
+    public void CreepingToxin_BlastBox_IsCentredInTheAir_NotOnTheFloor()
+    {
+        using var assets = new TempAssets();
+        assets.AddWzSkill(ToxinData());
+        assets.AddWzSkill(FireData());
+        const string floors = """[{"X1":-1000,"Y1":100,"X2":1000,"Y2":100,"Layer":0},{"X1":250,"Y1":-150,"X2":350,"Y2":-150,"Layer":0},{"X1":250,"Y1":-230,"X2":350,"Y2":-230,"Layer":0}]""";
+        var (world, _) = ToxinRun(assets, floors, 0, 6500, (300, 100), (300, -150), (300, -230));
+        var hits = world.SkillStrike(7, 300, 100, true, new MiddleRandom(), Mage with { CritPct = 0 }, Bolt, 78).Where(h => h.Skill == Toxin).ToList();
+        var hitMobs = hits.Select(h => h.Uid).Distinct().Count();
+        Assert.AreEqual(2, hitMobs, "the floor mob and the one 250 above; not the one 330 above");
+    }
+
     // A pool cannot be blown up before it is 1.5 s old (WZ w2): a fire cast whose box touches the middle pool (it comes up 1100 ms after the totem, so it is ripe at 2600 ms of the zone, 2700 ms
     // of the cast) does nothing at 2300 ms and blows it up at 2800 ms, with no mob anywhere. The pools next to it (up at 2000) are not ripe yet and stay.
     [TestMethod]

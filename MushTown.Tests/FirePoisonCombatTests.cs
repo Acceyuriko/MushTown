@@ -41,7 +41,7 @@ public partial class FirePoisonCombatTests
         return data;
     }
 
-    // A Lv.200 mage's build with round numbers: INT 1000, LUK 100, magic attack 200, a short staff (1.20, mastery 20%).
+    // A Lv.200 mage's build with round numbers: INT 1000, LUK 100, magic attack 200, a short staff (1.20, mastery 25%).
     private static readonly Build Mage = new(1000, 100, 200, 0, 0, Level: 200, WeaponType: (int)WeaponType.ShortStaff);
 
     // One world: mobs of 1,000,000,000 HP at the given (x, y) feet, level 200, DEF 10%.
@@ -479,38 +479,38 @@ public partial class FirePoisonCombatTests
 
     // The hand calculation of one Energy Bolt segment (INT 1000, LUK 100, MATT 200, short staff, Lv.200 on a Lv.200 mob
     // with 10% DEF, 78%, no crit, no bonus):
-    //   stat 4 x 1000 + 100 = 4100; max actual = 1.20 x 4100 x 200 / 100 = 9840; min actual = 9840 x 20% = 1968
-    //   min panel = 1 + 1968 = 1969; skill: 1969 x 0.78 = 1535.82 and 9840 x 0.78 = 7675.2
-    //   x DEF 0.9 x level 1.10 (same level) = x 0.99: min 1520.46 -> 1520, max 7598.45 -> 7598
-    //   Elemental Weakness +20 damage % (the damage % is 0 here, so the target zone goes 1.0 -> 1.2): min 1824.55 -> 1824, max 9118.14 -> 9118. Four segments: 4 x 1520 = 6080 to 4 x 7598 = 30392.
+    //   stat 4 x 1000 + 100 = 4100; max actual = 1.20 x 4100 x 200 / 100 = 9840; min actual = 9840 x 25% = 2460
+    //   min panel = 1 + 2460 = 2461; skill: 2461 x 0.78 = 1919.58 and 9840 x 0.78 = 7675.2
+    //   x DEF 0.9 x level 1.10 (same level) = x 0.99: min 1900.4 -> 1900, max 7598.45 -> 7598
+    //   Elemental Weakness +20 damage % (the damage % is 0 here, so the target zone goes 1.0 -> 1.2): min 2280.5 -> 2280, max 9118.14 -> 9118. Four segments: 4 x 1900 = 7600 to 4 x 7598 = 30392.
     [TestMethod]
     public void EnergyBolt_DamageRange_ByHand()
     {
-        Assert.AreEqual(1520, Damage.SkillCalc(0.0, 1.0, 0.1, Mage, 78, 200));
+        Assert.AreEqual(1900, Damage.SkillCalc(0.0, 1.0, 0.1, Mage, 78, 200));
         Assert.AreEqual(7598, Damage.SkillCalc(1.0, 1.0, 0.1, Mage, 78, 200));
-        Assert.AreEqual(1824, Damage.SkillCalc(0.0, 1.0, 0.1, Mage, 78, 200, extraDmgPct: 20));
+        Assert.AreEqual(2280, Damage.SkillCalc(0.0, 1.0, 0.1, Mage, 78, 200, extraDmgPct: 20));
         Assert.AreEqual(9118, Damage.SkillCalc(1.0, 1.0, 0.1, Mage, 78, 200, extraDmgPct: 20));
         using var assets = new TempAssets();
         assets.AddWzSkill(BoltData());
         var world = World(assets, (100, 100));
         var hits = Cast(world, 7, 0, 100, true, new Random(9), Mage, Bolt, 78);
-        Assert.IsTrue(hits.All(h => h.Damage is >= 1520 and <= 7598)); // through the real world: inside the hand range
+        Assert.IsTrue(hits.All(h => h.Damage is >= 1900 and <= 7598)); // through the real world: inside the hand range
     }
 
     // Elemental Weakness is damage %, not a final multiplier: it joins the additive sum with the damage % and the
     // normal-mob %. Build with damage 32%, normal mob 60% (INT 1000, LUK 100, MATT 200, short staff, Lv.200 vs Lv.200, DEF 10%, 78%):
-    //   max actual 9840, min actual 1968; max panel floor(9840 x 1.32) = 12988; min panel floor(1 + 1968 x 1.32) = 2598
-    //   skill: panel / 1.32 x 0.78 x (1 + (32 + 60) / 100 = 1.92) = 2947.55 .. 14735.48
-    //   x 0.9 (DEF) x 1.10 (level): 2918 .. 14588
-    //   with the mark: the sum is 32 + 20 + 60, so 2.12 and not 1.92 x 1.2 = 2.304: 3254.59 .. 16270.42 -> 3222 .. 16107
+    //   max actual 9840, min actual 2460; max panel floor(9840 x 1.32) = 12988; min panel floor(1 + 2460 x 1.32) = 3248
+    //   skill: panel / 1.32 x 0.78 x (1 + (32 + 60) / 100 = 1.92) = 3685.0 .. 14735.48
+    //   x 0.9 (DEF) x 1.10 (level): 3648 .. 14588
+    //   with the mark: the sum is 32 + 20 + 60, so 2.12 and not 1.92 x 1.2 = 2.304: 4068.9 .. 16270.42 -> 4028 .. 16107
     //   the gain is 2.12 / 1.92 = x1.104, not x1.2
     [TestMethod]
     public void Weakness_JoinsTheAdditiveDamageSum_ByHand()
     {
         var build = Mage with { DmgPct = 32, NormalPct = 60 };
-        Assert.AreEqual(2918, Damage.SkillCalc(0.0, 1.0, 0.1, build, 78, 200));
+        Assert.AreEqual(3648, Damage.SkillCalc(0.0, 1.0, 0.1, build, 78, 200));
         Assert.AreEqual(14588, Damage.SkillCalc(1.0, 1.0, 0.1, build, 78, 200));
-        Assert.AreEqual(3222, Damage.SkillCalc(0.0, 1.0, 0.1, build, 78, 200, extraDmgPct: 20));
+        Assert.AreEqual(4028, Damage.SkillCalc(0.0, 1.0, 0.1, build, 78, 200, extraDmgPct: 20));
         Assert.AreEqual(16107, Damage.SkillCalc(1.0, 1.0, 0.1, build, 78, 200, extraDmgPct: 20));
         // a boss takes the boss % in the same place: the mark adds the same 20 to its sum
         Assert.AreEqual(Damage.SkillCalc(0.5, 1.0, 0.1, (build with { BossPct = 100 }), 78, 200, boss: true, extraDmgPct: 20),

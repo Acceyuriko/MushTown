@@ -59,6 +59,10 @@ public sealed class WzSkillData
     public const int ToxinFirstPoolMs = 1100;
     // The totem stands this far in front of the caster (the video: about 100 px, 2.7 body widths of the 37 px body in its picture; the picture's scale to the game is unknown, 未核实).
     public const int ToxinFrontPx = 100;
+    // A pool blast (the child 2111014) bursts in the air, not on the floor (the user, 2026-12-01; T-20261201181801): its effect art is centred on its WZ origin, and its WZ box (lt -190,-170 rb 190,170) is
+    // centred on that origin too, so the effect and the damage box rise together by this much above the pool's floor. Measured from the video (BV1qv4y1v7tK, 3:50): the white core of the burst stands about
+    // 80 px of the video above the floor, the picture shows the game at 0.56 of its size, so about 140 game px (未核实: the picture has no scale mark and the lower part of the burst is hidden by the foreground; the readings from the core, the top edge and the bottom edge were 144, 79 and 167 px, so the error is about 30 px).
+    public const int ToxinBlastRisePx = 140;
     // Two times WZ writes as bare numbers: the field y of Creeping Toxin (120) is the wait before a pool that blew up grows back, and the field y of its blast (60) is the wait between a blast and
     // the blasts it sets off. WZ does not name them and gives no unit: we read them in 10 ms (1200 ms and 600 ms), which is what the video of the skill shows (~1.2 s, ~0.5-0.7 s) (未核实).
     public const int ToxinWzUnitMs = 10;
@@ -92,7 +96,7 @@ public sealed class WzSkillData
     // Ifrit (212.img 2121005, a summon): a fire spirit that follows its caster for `time` seconds (WZ 100+50*d(x/3): 600 s at max level) and attacks the mobs near it by itself: one attack is attackCount
     // (3) hits on at most mobCount (3) mobs, each hit with the skill's damage % (WZ 150), and each mob it leaves alive gets the DoT (dot 140, every dotInterval 1 s for dotTime 2 s). The attack
     // box is WZ summon/attack1/info/range (lt, rb), in front of it; the exporter keeps it as Vectors lt/rb, and summon/attack1/info attackAfter (when the hit lands, 1080 ms after the attack starts) and
-    // summon/createDelay (the wait before it comes up, 420 ms) as Info["attackAfter"] and Info["createDelay"]. Its WZ mastery (55+u(x/2): 70) is the same MASTERY record as Spell Mastery's (WzSkillStats).
+    // summon/createDelay (the wait before it comes up, 420 ms) as Info["attackAfter"] and Info["createDelay"]. Its WZ mastery (55+u(x/2): 70) replaces Spell Mastery's 50 in the one MASTERY record (the highest counts, WzSkillStats).
     // WZ has no attack interval or follow speed: MobWorld takes the attack1 animation as the interval and its own follow numbers (未核实). The frames of its summon art have no delay in WZ: the 100 ms
     // default per frame is our own (the exporter, ReadWzArt), so the attack interval is the whole attack1, 18 frames = 1.8 s (未核实).
     // What its hits do not trigger (Ignite, the pools, Meteor Shower's passive): see MobWorld.IfritTriggersIgnite.

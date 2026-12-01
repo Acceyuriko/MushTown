@@ -147,14 +147,17 @@ public static class DamageChain
         return Math.Max(1L, (long)Math.Floor(damage * ratio));
     }
 
+    // The mastery is the weapon's own plus what the skills add (WzSkillStats gives the highest one of the mastery skills, not their sum), at most MasteryCap
+    // (wiki Mastery: capped at 99%). The panel (PanelRange) and the real hit (Prepare) both go through Panel, so they share this cap.
+    public const double MasteryCap = 99.0;
+
     // Step 3 truncates instead of rounding, matching the old panel.
-    // The mastery is the weapon's own plus what skills add (Spell Mastery), at most 100.
     private static (long MinActual, long MaxActual, long MinPanel, long MaxPanel) Panel(
         long statValue, long attack, int dmgPct, double finalMultiplier, WeaponProfile weapon, double skillMastery = 0)
     {
         double damage = dmgPct / 100.0;
         long maxActual = (long)(weapon.Coefficient * statValue * attack / 100.0);
-        long minActual = (long)(maxActual * Math.Min(100.0, weapon.MasteryPct + skillMastery) / 100.0);
+        long minActual = (long)(maxActual * Math.Min(MasteryCap, weapon.MasteryPct + skillMastery) / 100.0);
         long maxPanel = (long)Math.Floor(maxActual * (1.0 + damage) * finalMultiplier);
         long minPanel = (long)Math.Floor(1.0 + minActual * (1.0 + damage) * finalMultiplier);
         return (minActual, maxActual, minPanel, maxPanel);

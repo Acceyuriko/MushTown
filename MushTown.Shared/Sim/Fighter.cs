@@ -57,11 +57,12 @@ public sealed class Fighter : Component
         return true;
     }
 
-    // A timed buff's cast (Epic Adventure): the usual pay (MP, level, cooldown check; the cooldown starts now), then the buff runs for WZ time seconds.
-    public bool TryCastTimedBuff(SkillCost cost, CharaSlot? chara, WzSkillData wz, int lv, PassiveValues passives = default)
+    // A timed buff's cast (Epic Adventure): the usual pay (MP, level, cooldown check; the cooldown starts now), then the buff runs for WZ time seconds, longer by the buff duration % of the character
+    // (durationPct: StatKey.BUFF_DURATION_PCT, Buff Mastery's bufftimeR and the other sources; the same (100 + %) / 100 as SummonLife).
+    public bool TryCastTimedBuff(SkillCost cost, CharaSlot? chara, WzSkillData wz, int lv, PassiveValues passives = default, int durationPct = 0)
     {
         if (!cost.Pay(chara, wz, lv, Cooldowns, passives: passives)) return false;
-        float ms = (float)wz.Value("time", lv) * 1000f;
+        float ms = (float)wz.Value("time", lv) * 1000f * (100 + durationPct) / 100f;
         TimedBuffs[wz.SkillId] = (ms, ms);
         return true;
     }

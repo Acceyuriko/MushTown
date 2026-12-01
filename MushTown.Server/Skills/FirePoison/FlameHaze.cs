@@ -9,12 +9,15 @@ namespace MushTown.Skills;
 //   Stun (Stun): the one target is stunned always (info mes = stun, the leader's call), for WZ time.
 //   Slow (AfterJudge): WZ x = -20-x (max -50) is the percent the speed is cut by, for WZ time; only the mobs that live. The stun and the slow both last WZ time (30 s): while stunned Mob.Step skips Walk, so
 //   the -50% walk speed is masked by the equally long stun and cannot be seen in play (a fact of the WZ numbers; the Slow mechanic itself is unit-tested by SlowStatus_SlowsTheWalk_AndRestoresOnExpiry).
-//   Poison Mist (AfterJudge, T-20261119195819): one zone of Poison Mist's own numbers (WZ of 2111003 at its max level: 270% hit once when it starts, a DoT of its own, its own time and its box lt/rb round
-//   (x, y)), owned by the caster, so it is a PoisonMist zone like a cast one and Mist Eruption can pick and blow it up. It forms where the ball hit (the mob's feet; a kill takes the mob out of the world, its
-//   feet stay), or at the caster's feet when nothing was hit. None of Flame Haze's dot, damage or special numbers are used. It starts after one tick (the ball has landed; no body action). The DoT
-//   (Mist Eruption's +%, Burning Magic's time) is the caster's. The cast numbers of the zone (Drain counts the mobs round the caster) are the caster's place, not the mist's. The wall of Ignite does not
-//   make it: only this hit (fire) does, once per cast.
-//   Needs: Poison Mist's node, loaded in the cast (the mist is made where the ball lands, in the tick loop).
+//   Poison Mist (OnCast, T-20261201181801): one zone of Poison Mist's own numbers (WZ of 2111003 at its max level: 270% hit once when it starts, a DoT of its own, its own time and its box lt/rb round
+//   (x, y)), owned by the caster, so it is a PoisonMist zone like a cast one and Mist Eruption can pick and blow it up. The user's rule (2026-12-01): Mist Eruption cast right when Flame Haze's action ends
+//   must blow it up. Mist Eruption picks only started mists (WaitMs 0). Who was latest: the mist used to form after the ball landed (attack frame 540 ms + the ball's flight, 275 ms at 200 px, up to ~750 ms at
+//   the 450 range, + one tick for the hit + one tick of wait = ~1015 ms and later), the action (WZ flameHaze: 90+90+90+270+120) ends at 660 ms. So the mist now forms AT THE CAST, where the ball is thrown
+//   to (the nearest mob's feet, locked at the cast like the ball; the caster's feet when no mob is ahead) and starts at Flame Haze's attack frame (540 ms, no extra tick: the server ticks every 100 ms and a cast arrives between two ticks, so the wait ends at the 6th tick, 600 ms at the latest), before the
+//   action ends (660 ms). Poison Mist's own cast keeps its attack frame + one tick. It does not wait for the ball and does not need a hit. None of Flame Haze's dot, damage or special numbers are used. The DoT (Mist Eruption's +%, Burning Magic's time) is the caster's.
+//   The cast numbers of the zone (Drain counts the mobs round the caster) are the caster's place, not the mist's. The wall of Ignite does not make it. 未核实: the server does not scale the action by the
+//   caster's attack speed (like every attack-frame wait here), so a very fast caster can still be earlier than 600 ms.
+//   Needs: Poison Mist's node, loaded in the cast (the mist is made in the cast, OnCast).
 [ServerSkill(WzSkillData.FlameHaze)]
 internal sealed class FlameHazeServer : SkillBehavior
 {
@@ -32,18 +35,19 @@ internal sealed class FlameHazeServer : SkillBehavior
         int slowMs = (int)(wz.Value("time", wz.MaxLevel) * 1000);
         foreach (var m in h.Targets)
             if (m.Hp > 0) m.Statuses.Add(MobStatusKind.Slow, slowPct, slowMs);
-        var (x, y) = h.Targets.Count > 0 ? (h.Targets[0].X, h.Targets[0].Y) : (h.CasterX, h.CasterY);
-        StartMist(h, x, y);
     }
 
-    private static void StartMist(HitContext h, float x, float y)
+    public override bool OnCast(CastContext c)
     {
-        var w = h.World;
+        var w = c.World;
+        var target = w.SingleTargetTargets(c.Map, c.X, c.Y, c.FacingRight, c.Wz).FirstOrDefault();
+        var (x, y) = target != null ? (target.X, target.Y) : (c.X, c.Y);
         var mist = w.Wz(WzSkillData.PoisonMist); // loaded in the cast (Needs)
         var element = mist.Element();
-        var cast = w.StartZone(h.Map, x, y, h.FacingRight, h.Rng, h.Build, mist, element, (int)mist.Value("damage", mist.MaxLevel), h.Attacker,
-            MobWorld.MakeDot(mist, element, h.Build, h.Rng, h.Map, h.Attacker, h.CasterX, h.CasterY), (int)(mist.Value("time", mist.MaxLevel) * 1000), MobWorld.TickMs, 0).Cast;
-        cast.CasterX = h.CasterX;
-        cast.CasterY = h.CasterY;
+        var cast = w.StartZone(c.Map, x, y, c.FacingRight, c.Rng, c.Build, mist, element, (int)mist.Value("damage", mist.MaxLevel), c.Attacker,
+            MobWorld.MakeDot(mist, element, c.Build, c.Rng, c.Map, c.Attacker, c.X, c.Y), (int)(mist.Value("time", mist.MaxLevel) * 1000), c.Wz.AttackDelayMs, 0).Cast;
+        cast.CasterX = c.X;
+        cast.CasterY = c.Y;
+        return false; // the generic cast goes on: the ball and its judge
     }
 }

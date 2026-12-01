@@ -125,12 +125,12 @@ public partial class MushTownGame
         if (zone == null) return;
         zone.Explode(e.Index);
         var art = wz.Art["blast"];
-        var (x, y) = zone.PieceAt(e.Index); // the blast art stands on the middle of the pool, at its feet (the developer's choice, 未核实: WZ gives no place)
+        var (x, y) = zone.PieceAt(e.Index); // the blast art is centred on the middle of the pool, ToxinBlastRisePx above its feet (the video, T-20261201181801; WZ gives no place)
         var fx = TakeFx();
         fx.Frames = art.Frames;
         fx.Origins = art.Origins;
         fx.Delays = art.Delays;
-        fx.X = x; fx.Y = y; fx.FacingRight = true;
+        fx.X = x; fx.Y = y - WzSkillData.ToxinBlastRisePx; fx.FacingRight = true; // in the air, where the server's damage box is centred
     }
 
     // One summon: the frame of its list that plays, on its WZ origin at the feet (mirrored when it faces right).

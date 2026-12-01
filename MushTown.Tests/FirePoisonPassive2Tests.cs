@@ -33,18 +33,18 @@ public partial class FirePoisonCombatTests
         Assert.AreEqual(50, snap.IntValue(StatKey.MASTERY));
     }
 
-    // Mastery is the share of the top damage the bottom stands at: the short staff gives 20%, Spell Mastery adds 50, so 70%.
-    // The top does not change. Over 100 it stops at 100.
+    // Mastery is the share of the top damage the bottom stands at: the short staff gives 25% (wiki Mastery, Arch Mage Basic), Spell Mastery adds 50, so 75%.
+    // The top does not change. Over 99 it stops at 99.
     [TestMethod]
     public void Mastery_FromTheSkill_RaisesTheBottomOfTheRange()
     {
         var plain = DamageChain.Calculate(Mage, 0, 1, 0, 200);
         var trained = DamageChain.Calculate(Mage with { SkillMasteryPct = 50 }, 0, 1, 0, 200);
         Assert.AreEqual(9840, plain.MaxActual); // 1.20 x (4 x 1000 + 100) x 200 / 100
-        Assert.AreEqual(1968, plain.MinActual); // 20%
+        Assert.AreEqual(2460, plain.MinActual); // 25%
         Assert.AreEqual(9840, trained.MaxActual);
-        Assert.AreEqual(6888, trained.MinActual); // 70%
-        Assert.AreEqual(9840, DamageChain.Calculate(Mage with { SkillMasteryPct = 500 }, 0, 1, 0, 200).MinActual); // capped at 100%
+        Assert.AreEqual(7380, trained.MinActual); // 75%
+        Assert.AreEqual(9741, DamageChain.Calculate(Mage with { SkillMasteryPct = 500 }, 0, 1, 0, 200).MinActual); // capped at 99% (DamageChain.MasteryCap)
         // the stat window range reads the same key
         var job = StatTables.Job(StatTables.FirePoisonMage);
         var baseMods = new List<StatModifier>
@@ -56,6 +56,31 @@ public partial class FirePoisonCombatTests
         var (minPlain, _) = DamageChain.PanelRange(StatAggregator.Aggregate(baseMods), job);
         var (minTrained, _) = DamageChain.PanelRange(StatAggregator.Aggregate(baseMods.Append(new(StatKey.MASTERY, StatValueType.FLAT, 50, StatSource.Skill))), job);
         Assert.IsTrue(minTrained > minPlain);
+    }
+
+    // Full mastery of the Fire/Poison Mage: the staff's 25 + Ifrit's 70 = 95% (the panel's bottom is under its top); a total over 99 stops at 99. The real hit's range
+    // (Prepare, which the HitPipeline rolls between) has the same bottom as the panel.
+    [TestMethod]
+    public void Mastery_FullIs95_CapIs99_PanelAndRealHitAgree()
+    {
+        var job = StatTables.Job(StatTables.FirePoisonMage);
+        var mods = new List<StatModifier>
+        {
+            new(StatKey.INT, StatValueType.FLAT, 1000, StatSource.Base),
+            new(StatKey.LUK, StatValueType.FLAT, 100, StatSource.Base),
+            new(StatKey.MATT, StatValueType.FLAT, 200, StatSource.Base),
+            new(StatKey.MASTERY, StatValueType.FLAT, 70, StatSource.Skill),
+        };
+        var (min, max) = DamageChain.PanelRange(StatAggregator.Aggregate(mods), job);
+        Assert.IsTrue(min < max);
+        Assert.AreEqual(0.95, (double)min / max, 0.001);
+        var low = DamageChain.Calculate(Mage with { SkillMasteryPct = 70 }, 0, 1, 0, 200);
+        var high = DamageChain.Calculate(Mage with { SkillMasteryPct = 70 }, 1, 1, 0, 200);
+        Assert.AreEqual(9348, low.MinActual);
+        Assert.AreEqual(9840, low.MaxActual);
+        Assert.IsTrue(low.TotalDamage < high.TotalDamage);
+        Assert.AreEqual(low.MinPanel, DamageChain.Prepare(Mage with { SkillMasteryPct = 70 }, 0, 200).MinPanel);
+        Assert.AreEqual(9741, DamageChain.Calculate(Mage with { SkillMasteryPct = 200 }, 0, 1, 0, 200).MinActual); // over the cap: 99%
     }
 
     // MP Eater at level 9: prop 3 x 9 + 3 = 30, x d(9/2) + 1 = 5, y d(9/3) = 3. Elemental Drain: x 3, y 5.

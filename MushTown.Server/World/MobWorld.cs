@@ -730,7 +730,7 @@ public sealed class MobWorld
 
     // The one mob a single-target skill hits (Flame Haze): the nearest ahead within the skill's range (WZ range at max level) on the map, at most
     // SingleTargetDy above or below the cast's feet (未核实: the leader's call on 2026-11-29), or none. WZ gives Flame Haze no lt/rb box.
-    private List<Mob> SingleTargetTargets(int map, float ox, float oy, bool facingRight, WzSkillData wz)
+    internal List<Mob> SingleTargetTargets(int map, float ox, float oy, bool facingRight, WzSkillData wz)
     {
         float range = wz.Reach();
         Mob? best = null;

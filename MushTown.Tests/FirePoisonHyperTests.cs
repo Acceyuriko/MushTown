@@ -280,6 +280,25 @@ public partial class FirePoisonCombatTests
         Assert.AreEqual(0, fighter.TimedBuffs.Count);
     }
 
+    // The buff time takes BUFF_DURATION_PCT (Buff Mastery's bufftimeR 50): 60 s x (100+50)/100 = 90 s, the buff bar's total with it. The cooldown stays 120 s.
+    // Without Buff Mastery the time is the WZ 60 s. The same Fighter.TryCastTimedBuff serves every TimedBuff skill.
+    [TestMethod]
+    public void EpicAdventure_Duration_TakesBuffDurationBonus()
+    {
+        var wz = EpicData();
+        long pct = StatAggregator.Aggregate(WzSkillStats.Modifiers(WzSkillTests.FourthJobPassives(), 200, 0)).IntValue(StatKey.BUFF_DURATION_PCT);
+        Assert.AreEqual(50, pct);
+        var without = new Fighter();
+        Assert.IsTrue(without.TryCastTimedBuff(new SkillCost(), new CharaSlot { Level = 200, Mp = 1000 }, wz, 1, durationPct: 0));
+        Assert.AreEqual((60000f, 60000f), without.TimedBuffs[wz.SkillId]);
+        var with = new Fighter();
+        Assert.IsTrue(with.TryCastTimedBuff(new SkillCost(), new CharaSlot { Level = 200, Mp = 1000 }, wz, 1, durationPct: (int)pct));
+        Assert.AreEqual((90000f, 90000f), with.TimedBuffs[wz.SkillId]);
+        Assert.AreEqual(120000f, with.Cooldowns[wz.SkillId]);
+        with.Tick(30000f);
+        Assert.AreEqual((60000f, 90000f), with.TimedBuffs[wz.SkillId]);
+    }
+
     // Not enough MP: no buff, no cooldown.
     [TestMethod]
     public void EpicAdventure_WithoutMp_DoesNotCast()

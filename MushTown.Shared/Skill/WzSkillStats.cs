@@ -82,7 +82,10 @@ public static class WzSkillStats
         var spell = skills[WzSkillData.SpellMastery];
         yield return new(StatKey.MATT, StatValueType.FLAT, spell.Value("x", spell.MaxLevel), StatSource.Skill, spell.Name);
         yield return new(StatKey.CRIT_RATE, StatValueType.FLAT, spell.Value("cr", spell.MaxLevel), StatSource.Skill, spell.Name);
-        yield return new(StatKey.MASTERY, StatValueType.FLAT, spell.Value("mastery", spell.MaxLevel), StatSource.Skill, spell.Name);
+        // The mastery skills of the line do not add up: the highest one counts (wiki Mastery, Arch Mage: Basic 25 + Spell Mastery 50, and Ifrit +20~21 on top of that is its 70~71 less Spell Mastery's 50).
+        // Ifrit's WZ mastery is its own total, so it takes the place of Spell Mastery's. One MASTERY record, from the skill with the most.
+        var masterySkill = skills.TryGetValue(WzSkillData.Ifrit, out var ifrit) && ifrit.Value("mastery", ifrit.MaxLevel) > spell.Value("mastery", spell.MaxLevel) ? ifrit : spell;
+        yield return new(StatKey.MASTERY, StatValueType.FLAT, masterySkill.Value("mastery", masterySkill.MaxLevel), StatSource.Skill, masterySkill.Name);
         // Meditation is a passive (the user's decision): magic attack (WZ indieMad = 10 + x) at max level, always on. The WZ cast, duration and party part are not used.
         var meditation = skills[WzSkillData.Meditation];
         yield return new(StatKey.MATT, StatValueType.FLAT, meditation.Value("indieMad", meditation.MaxLevel), StatSource.Skill, meditation.Name);
@@ -105,7 +108,7 @@ public static class WzSkillStats
         yield return new(StatKey.DOT_FINAL_PCT, StatValueType.FLAT, burning.Value("z", burning.MaxLevel), StatSource.Skill, burning.Name);
         // The 4th job passives (212.img), always on. Infinity: final damage (mdR) as a multiplier; Arcane Aim: the share of the
         // enemy's DEF ignored (ignoreMobpdpR) as an ignore-defense multiplier; Buff Mastery: magic attack, buff time and knockback
-        // resistance; Teleport Mastery: knockback resistance (stanceProp); Ifrit: mastery (WZ mastery). A table without one of them (a test subset) adds nothing:
+        // resistance; Teleport Mastery: knockback resistance (stanceProp). A table without one of them (a test subset) adds nothing:
         // the client refuses to start when a page skill has no exported file, so the real game always has them.
         if (skills.TryGetValue(WzSkillData.Infinity, out var infinity))
             yield return new(StatKey.FINAL_DAMAGE_PCT, StatValueType.MULTIPLIER, 1.0 + infinity.Value("mdR", infinity.MaxLevel) / 100.0, StatSource.Skill, infinity.Name);
@@ -117,8 +120,6 @@ public static class WzSkillStats
             yield return new(StatKey.BUFF_DURATION_PCT, StatValueType.FLAT, buffMastery.Value("bufftimeR", buffMastery.MaxLevel), StatSource.Skill, buffMastery.Name);
             yield return new(StatKey.KNOCKBACK_RESISTANCE, StatValueType.FLAT, buffMastery.Value("stanceProp", buffMastery.MaxLevel), StatSource.Skill, buffMastery.Name);
         }
-        if (skills.TryGetValue(WzSkillData.Ifrit, out var ifrit)) // Ifrit's own mastery: the same MASTERY record as Spell Mastery's, always on (the summon is not needed)
-            yield return new(StatKey.MASTERY, StatValueType.FLAT, ifrit.Value("mastery", ifrit.MaxLevel), StatSource.Skill, ifrit.Name);
         if (skills.TryGetValue(WzSkillData.TeleportMastery, out var teleMastery))
             yield return new(StatKey.KNOCKBACK_RESISTANCE, StatValueType.FLAT, teleMastery.Value("stanceProp", teleMastery.MaxLevel), StatSource.Skill, teleMastery.Name);
         if (boost.WeaponBonus.TryGetValue(weaponItemId / 10000 - 100, out var bonus))

@@ -269,8 +269,13 @@ public partial class FirePoisonCombatTests
         CollectionAssert.AreEqual(hits.Select(h => (h.Damage, h.Dot)).ToList(), seen.Select(h => (h.Damage, h.Dot)).ToList());
     }
 
-    // Mastery 100: the weakest and the strongest roll are the same (to 2 points), so a mob's HP can be set to die on a chosen tick.
+    // Full mastery (the total is capped at 99%, DamageChain.MasteryCap): the weakest roll is 99% of the strongest. TopRoll always rolls the strongest, so a mob's HP can be set to die on a chosen tick.
     private static readonly Build Steady = Mage with { SkillMasteryPct = 100 };
+
+    private sealed class TopRoll : Random
+    {
+        public override double NextDouble() => 0.999999999;
+    }
 
     private static long Poison(Build build, int pct, double roll) => Damage.SkillCalc(roll, 1.0, 0.1, build, pct, 200, "", AttackElement.Poison);
 
@@ -361,8 +366,8 @@ public partial class FirePoisonCombatTests
         assets.AddMob(100000, 12 * seg + 3 * tick, 0.1, exp: 50, speed: 1, level: 200);
         var world = new MobWorld(assets.Dir);
         world.EnterMap(7);
-        world.SkillStrike(7, 0, 100, true, new Random(1), Steady, 2111099, 180, attacker: 5); // both casts leave 3 ticks of HP
-        world.SkillStrike(7, 0, 100, true, new Random(2), Steady, Breath, 180, attacker: 6);
+        world.SkillStrike(7, 0, 100, true, new TopRoll(), Steady, 2111099, 180, attacker: 5); // both casts leave 3 ticks of HP
+        world.SkillStrike(7, 0, 100, true, new TopRoll(), Steady, Breath, 180, attacker: 6);
         var firstSecond = world.Tick(1000, new()).Strikes; // 1 s: A and B both tick, the mob lives
         Assert.AreEqual(2, firstSecond.Count);
         Assert.IsTrue(firstSecond.All(s => s.hit.HpLeft > 0));
@@ -391,15 +396,15 @@ public partial class FirePoisonCombatTests
     }
 
     // The numbers of the formula, by hand (character-stats.md §3.1): a Lv.200 mage INT 1000 / LUK 100 / magic attack 200 on a
-    // short staff (1.20, mastery 20%), a Lv.200 mob with 10% DEF, no element:
+    // short staff (1.20, mastery 25%), a Lv.200 mob with 10% DEF, no element:
     //   stat value = 4 x 1000 + 100 = 4100
-    //   max actual = 1.20 x 4100 x 200 / 100 = 9840, min actual = 20% of that = 1968 -> min panel = floor(1 + 1968) = 1969
+    //   max actual = 1.20 x 4100 x 200 / 100 = 9840, min actual = 25% of that = 2460 -> min panel = floor(1 + 2460) = 2461
     //   one hit = (min panel + (max panel - min panel) x roll) x skill% / 100 x (1 - DEF) x level(1.10), floored
     // The WZ dot (60) is the skill% of one tick, in the same place as the 180% of a segment (not a final multiplier).
     [TestMethod]
     public void PoisonBreath_DotValue_IsTheSkillPctOfTheFormula()
     {
-        const long minPanel = 1969, maxPanel = 9840;
+        const long minPanel = 2461, maxPanel = 9840;
         static long Hand(double roll, int pct) =>
             Math.Max(1L, (long)Math.Floor((minPanel + (maxPanel - minPanel) * roll) * pct / 100.0 * 0.9 * 1.10));
         using var assets = new TempAssets();

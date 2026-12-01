@@ -152,7 +152,7 @@ public partial class MushTownGame
     // to the server when a clock starts or ends). WZ has no body action, so there is no pose and no lock. The cast effects play and the others see them (SkillFx relay).
     private void CastTimedBuff(WzSkillData wz)
     {
-        if (!_fighter.TryCastTimedBuff(_skillCost, _save?.Slots[_slot], wz, WzLv(wz), CharaPassives())) return;
+        if (!_fighter.TryCastTimedBuff(_skillCost, _save?.Slots[_slot], wz, WzLv(wz), CharaPassives(), (int)_stats.IntValue(StatKey.BUFF_DURATION_PCT))) return;
         PlaySfx("buff");
         SpawnCastFx(wz.SkillId, _mover.X, _mover.Y, _mover.FacingRight);
         if (_net != null && _net.Connected) _net.SendSkillCast(wz.SkillId, 0);

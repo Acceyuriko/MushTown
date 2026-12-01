@@ -16,7 +16,7 @@ namespace MushTown.Skills;
 //   first blast says paid; the rest, like the chain, are free). It is a Judged hit listener (the one place every WZ cast with a box passes, mobs or not); Ignite's wall, every DoT tick and the hits of a skill with
 //   NoHitTriggers (Ifrit) never come here. Vertical (未核实, the developer's reading): the box touches a pool when it overlaps the cast area of Creeping Toxin round the totem (zone Top..Bottom: 85 up and 60
 //   down from the feet), not only the floor line.
-//   One pool blows up (the child skill 2111014): the mobs in the box lt..rb of the blast round the middle of the pool take its damage %, attackCount hits, at most mobCount (the nearest first). The hits belong to
+//   One pool blows up (the child skill 2111014): the mobs in the box lt..rb of the blast, centred on the middle of the pool and WzSkillData.ToxinBlastRisePx above the floor (the burst is in the air), take its damage %, attackCount hits, at most mobCount (the nearest first). The hits belong to
 //   Creeping Toxin (its hit art and its id), the element is the one of the skill (poison), no DoT, and the numbers of the pool's Creeping Toxin (nbdR: +% against a mob that is not a boss). A mob that a pool blast
 //   hit within `t` seconds before (WZ t 0.4: the world time of the last blast hit on that mob) takes u2 percent less FINAL damage from this blast (WZ u2 60: the final damage zone of this attack only); every blast
 //   hit sets the time again. Then every ripe pool of the caster's whose puddle touches the box of this blast is set to blow up one chain wait later (WZ y of the blast, 60 x 10 ms, 未核实 unit), for free (the blast
@@ -133,8 +133,9 @@ internal sealed class ToxinPools : Component, ISummonPart
         pool.Queued = false; // it grows back: after the wait (WZ y) and the spreading from the totem, and it is ripe again w2 ms later
         pool.Born = zone.AgeMs + (int)wz.Value("y", wz.MaxLevel) * WzSkillData.ToxinWzUnitMs + ToxinPoolLayout.SpreadMs(pool.Center, u.X, zone.StepMs, zone.StepPx);
         w.Events.Raise(new PoolBlastEvent(ZoneUid, index, u.Map, attacker, paid));
-        var targets = w.Lives.Where(m => m.Map == u.Map && child.InBodyRect(m.X - pool.Center, m.Y - u.Y, m.BodyH, true))
-            .OrderBy(m => (m.X - pool.Center) * (m.X - pool.Center) + (m.Y - u.Y) * (m.Y - u.Y)).Take((int)child.Value("mobCount", child.MaxLevel)).ToList();
+        float centerY = u.Y - WzSkillData.ToxinBlastRisePx; // the blast bursts in the air: its box and its art are centred here (the client draws it at the same place)
+        var targets = w.Lives.Where(m => m.Map == u.Map && child.InBodyRect(m.X - pool.Center, m.Y - centerY, m.BodyH, true))
+            .OrderBy(m => (m.X - pool.Center) * (m.X - pool.Center) + (m.Y - centerY) * (m.Y - centerY)).Take((int)child.Value("mobCount", child.MaxLevel)).ToList();
         long window = (long)(wz.Value("t", wz.MaxLevel) * 1000);
         double cut = wz.Value("u2", wz.MaxLevel);
         var last = LogOf(w).Last;
