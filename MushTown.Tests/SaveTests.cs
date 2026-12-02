@@ -11,15 +11,15 @@ public class SaveTests
     {
         var store = new SaveStore();
         Assert.AreEqual(SaveStore.MaxSaves, store.Saves.Count);
-        Assert.IsTrue(store.Saves.All(s => s != null && s.Slots.Count == SaveStore.MaxHeroes));
+        Assert.IsTrue(store.Saves.All(s => s != null && s.Slots.Count == SaveStore.MaxCharas));
     }
 
     [TestMethod]
-    public void CreateHero_StartsWithTenBillionMesos()
+    public void CreateChara_StartsWithTenBillionMesos()
     {
         var store = new SaveStore();
-        var hero = store.CreateHero(0, 0, "hero", 210);
-        Assert.AreEqual(10_000_000_000L, hero.Mesos);
+        var chara = store.CreateChara(0, 0, "hero", 210);
+        Assert.AreEqual(10_000_000_000L, chara.Mesos);
     }
 
     [TestMethod]
@@ -29,8 +29,8 @@ public class SaveTests
         try
         {
             var store = new SaveStore();
-            var hero = store.CreateHero(0, 0, "hero", 210);
-            hero.Mesos = 10_000_000_000L;
+            var chara = store.CreateChara(0, 0, "hero", 210);
+            chara.Mesos = 10_000_000_000L;
             store.Save(path);
             var loaded = SaveStore.Load(path).Saves[0]!.Slots[0]!;
             Assert.AreEqual(10_000_000_000L, loaded.Mesos);
@@ -48,8 +48,8 @@ public class SaveTests
         try
         {
             var store = new SaveStore();
-            var hero = store.CreateHero(0, 0, "hero", 210);
-            hero.Mesos = 12345;
+            var chara = store.CreateChara(0, 0, "hero", 210);
+            chara.Mesos = 12345;
             store.Save(path);
             File.WriteAllText(path, File.ReadAllText(path).Replace("\"Mesos\":12345", "\"Mesos\":2147483647"));
             var loaded = SaveStore.Load(path).Saves[0]!.Slots[0]!;
@@ -62,20 +62,20 @@ public class SaveTests
     }
 
     [TestMethod]
-    public void CreateHero_SixtySlots_NameUniquePerFile()
+    public void CreateChara_SixtySlots_NameUniquePerFile()
     {
         var store = new SaveStore();
-        store.CreateHero(0, 0, "hero", 210);
-        store.CreateHero(0, 1, "hero2", 210);
-        store.CreateHero(0, 59, "hero60", 210);
-        Assert.ThrowsException<InvalidDataException>(() => store.CreateHero(0, 0, "other", 210));
-        Assert.ThrowsException<InvalidDataException>(() => store.CreateHero(0, 60, "other", 210));
-        Assert.ThrowsException<InvalidDataException>(() => store.CreateHero(0, -1, "neg", 210));
-        Assert.ThrowsException<InvalidDataException>(() => store.CreateHero(3, 0, "nosave", 210));
-        Assert.ThrowsException<InvalidDataException>(() => store.CreateHero(1, 0, "hero", 210));
-        Assert.ThrowsException<InvalidDataException>(() => store.CreateHero(1, 0, "bad name", 210));
-        Assert.ThrowsException<InvalidDataException>(() => store.CreateHero(1, 0, "", 210));
-        Assert.ThrowsException<InvalidDataException>(() => store.CreateHero(1, 0, "toolongheroname", 210));
+        store.CreateChara(0, 0, "hero", 210);
+        store.CreateChara(0, 1, "hero2", 210);
+        store.CreateChara(0, 59, "hero60", 210);
+        Assert.ThrowsException<InvalidDataException>(() => store.CreateChara(0, 0, "other", 210));
+        Assert.ThrowsException<InvalidDataException>(() => store.CreateChara(0, 60, "other", 210));
+        Assert.ThrowsException<InvalidDataException>(() => store.CreateChara(0, -1, "neg", 210));
+        Assert.ThrowsException<InvalidDataException>(() => store.CreateChara(3, 0, "nosave", 210));
+        Assert.ThrowsException<InvalidDataException>(() => store.CreateChara(1, 0, "hero", 210));
+        Assert.ThrowsException<InvalidDataException>(() => store.CreateChara(1, 0, "bad name", 210));
+        Assert.ThrowsException<InvalidDataException>(() => store.CreateChara(1, 0, "", 210));
+        Assert.ThrowsException<InvalidDataException>(() => store.CreateChara(1, 0, "toolongheroname", 210));
         var chara = store.Saves[0]!.Slots[0]!;
         Assert.AreEqual("hero", chara.Name);
         Assert.AreEqual(200, chara.Level);
@@ -100,9 +100,9 @@ public class SaveTests
     };
 
     [TestMethod]
-    public void CreateHero_WearsThePensalirSet()
+    public void CreateChara_WearsThePensalirSet()
     {
-        var chara = new SaveStore().CreateHero(0, 0, "mage", 210);
+        var chara = new SaveStore().CreateChara(0, 0, "mage", 210);
         CollectionAssert.AreEqual(StarterSlots.Select(x => x.Id).ToArray(), chara.Equips);
         var defs = StarterSlots.ToDictionary(x => x.Id, x => new ItemData { ItemId = x.Id, Slot = x.Slot });
         foreach (var (id, _, box) in StarterSlots)
@@ -111,10 +111,10 @@ public class SaveTests
     }
 
     [TestMethod]
-    public void CreateHero_ClassWithoutATableRow_Throws()
+    public void CreateChara_ClassWithoutATableRow_Throws()
     {
         var store = new SaveStore();
-        Assert.ThrowsException<NotSupportedException>(() => store.CreateHero(0, 1, "bishop", 230));
+        Assert.ThrowsException<NotSupportedException>(() => store.CreateChara(0, 1, "bishop", 230));
     }
 
     [TestMethod]
@@ -124,7 +124,7 @@ public class SaveTests
         try
         {
             var store = new SaveStore();
-            store.CreateHero(0, 0, "mage", 210);
+            store.CreateChara(0, 0, "mage", 210);
             store.Save(path);
             CollectionAssert.AreEqual(StarterSlots.Select(x => x.Id).ToArray(),
                 SaveStore.Load(path).Saves[0]!.Slots[0]!.Equips);
@@ -136,10 +136,10 @@ public class SaveTests
     }
 
     [TestMethod]
-    public void CreateHero_GivesDefaultCoupons()
+    public void CreateChara_GivesDefaultCoupons()
     {
         var store = new SaveStore();
-        var chara = store.CreateHero(0, 0, "hero", 210);
+        var chara = store.CreateChara(0, 0, "hero", 210);
 
         Assert.AreEqual(0, chara.Skin);
         Assert.AreEqual(ItemData.DefaultHair, chara.Hair);
@@ -159,7 +159,7 @@ public class SaveTests
         try
         {
             var store = new SaveStore();
-            store.CreateHero(0, 0, "hero", 210);
+            store.CreateChara(0, 0, "hero", 210);
             store.Version = SaveStore.FormatVersion;
             string json = JsonSerializer.Serialize(store).Replace("\"Skin\":0,", "\"Female\":true,");
             StringAssert.Contains(json, "\"Female\":true");
@@ -181,11 +181,11 @@ public class SaveTests
         try
         {
             var store = new SaveStore();
-            var hero = store.CreateHero(0, 0, "hero", 210);
+            var chara = store.CreateChara(0, 0, "hero", 210);
             var ids = new List<int>(ItemData.StarterEquips);
             ids.AddRange(DemoSlots.All.Select(x => x.Id));
             ids.Add(ItemData.IslandRing);
-            hero.Equips = ids;
+            chara.Equips = ids;
             store.Save(path);
             CollectionAssert.AreEqual(ids,
                 SaveStore.Load(path).Saves[0]!.Slots[0]!.Equips);
@@ -203,7 +203,7 @@ public class SaveTests
         try
         {
             var store = new SaveStore();
-            store.CreateHero(0, 0, "hero", 210).Skin = 4;
+            store.CreateChara(0, 0, "hero", 210).Skin = 4;
             store.Save(path);
             Assert.AreEqual(4, SaveStore.Load(path).Saves[0]!.Slots[0]!.Skin);
         }
@@ -231,7 +231,7 @@ public class SaveTests
         try
         {
             var store = new SaveStore();
-            store.CreateHero(0, 0, "hero", 210);
+            store.CreateChara(0, 0, "hero", 210);
             store.Save(path);
             Assert.AreEqual(210, SaveStore.Load(path).Saves[0]!.Slots[0]!.Job);
         }
@@ -303,31 +303,31 @@ public class SaveTests
     }
 
     [TestMethod]
-    public void DeleteHero_ClearsSlot()
+    public void DeleteChara_ClearsSlot()
     {
         var store = new SaveStore();
-        store.CreateHero(0, 0, "hero", 210);
-        store.DeleteHero(0, 0);
+        store.CreateChara(0, 0, "hero", 210);
+        store.DeleteChara(0, 0);
         Assert.IsNull(store.Saves[0]!.Slots[0]);
-        store.DeleteHero(0, 0); // deleting an empty slot is a no-op
-        Assert.ThrowsException<InvalidDataException>(() => store.DeleteHero(0, 60));
-        Assert.ThrowsException<InvalidDataException>(() => store.DeleteHero(0, -1));
-        store.CreateHero(0, 0, "hero", 210); // the freed name is reusable
+        store.DeleteChara(0, 0); // deleting an empty slot is a no-op
+        Assert.ThrowsException<InvalidDataException>(() => store.DeleteChara(0, 60));
+        Assert.ThrowsException<InvalidDataException>(() => store.DeleteChara(0, -1));
+        store.CreateChara(0, 0, "hero", 210); // the freed name is reusable
         Assert.AreEqual("hero", store.Saves[0]!.Slots[0]!.Name);
     }
 
     [TestMethod]
-    public void DeleteHero_CompactsSlotsInOrder()
+    public void DeleteChara_CompactsSlotsInOrder()
     {
         var store = new SaveStore();
-        store.CreateHero(0, 0, "a", 210);
-        store.CreateHero(0, 1, "b", 210);
-        store.CreateHero(0, 2, "c", 210);
-        store.DeleteHero(0, 1); // b goes: c slides left, no gap
+        store.CreateChara(0, 0, "a", 210);
+        store.CreateChara(0, 1, "b", 210);
+        store.CreateChara(0, 2, "c", 210);
+        store.DeleteChara(0, 1); // b goes: c slides left, no gap
         Assert.AreEqual("a", store.Saves[0]!.Slots[0]!.Name);
         Assert.AreEqual("c", store.Saves[0]!.Slots[1]!.Name);
         Assert.IsNull(store.Saves[0]!.Slots[2]);
-        store.DeleteHero(0, 0); // a goes: c slides to the front
+        store.DeleteChara(0, 0); // a goes: c slides to the front
         Assert.AreEqual("c", store.Saves[0]!.Slots[0]!.Name);
         Assert.IsNull(store.Saves[0]!.Slots[1]);
     }
@@ -339,7 +339,7 @@ public class SaveTests
         try
         {
             var store = new SaveStore();
-            var chara = store.CreateHero(1, 0, "hero", 210);
+            var chara = store.CreateChara(1, 0, "hero", 210);
             chara.Map = 20000;
             chara.X = 300;
             chara.Y = 400;
@@ -370,15 +370,15 @@ public class SaveTests
         try
         {
             var store = new SaveStore();
-            store.CreateHero(0, 1, "hero", 210);
+            store.CreateChara(0, 1, "hero", 210);
             store.Save(path);
             // slot 1 kept, slots 2-59 trimmed; load pads back to 60
             using var doc = JsonDocument.Parse(File.ReadAllText(path));
             var slots = doc.RootElement.GetProperty("Saves")[0].GetProperty("Slots");
-            Assert.AreEqual(2, slots.GetArrayLength()); // [null, hero]: the tail is gone
+            Assert.AreEqual(2, slots.GetArrayLength()); // [null, character]: the tail is gone
             Assert.AreEqual("hero", slots[1].GetProperty("Name").GetString());
             var back = SaveStore.Load(path);
-            Assert.AreEqual(SaveStore.MaxHeroes, back.Saves[0]!.Slots.Count);
+            Assert.AreEqual(SaveStore.MaxCharas, back.Saves[0]!.Slots.Count);
             Assert.AreEqual("hero", back.Saves[0]!.Slots[1]!.Name);
             Assert.IsNull(back.Saves[0]!.Slots[2]);
             Assert.IsNull(back.Saves[0]!.Slots[59]);
@@ -395,7 +395,7 @@ public class SaveTests
         string path = Path.Combine(Path.GetTempPath(), $"saves-{Guid.NewGuid():N}.json");
         var store = SaveStore.Load(path);
         Assert.AreEqual(SaveStore.MaxSaves, store.Saves.Count);
-        Assert.IsTrue(store.Saves.All(s => s != null && s.Slots.All(h => h == null))); // saves exist, heroes don't
+        Assert.IsTrue(store.Saves.All(s => s != null && s.Slots.All(h => h == null))); // saves exist, characters don't
     }
 
     [TestMethod]
@@ -405,7 +405,7 @@ public class SaveTests
         try
         {
             var store = new SaveStore();
-            var chara = store.CreateHero(0, 0, "hero", 210);
+            var chara = store.CreateChara(0, 0, "hero", 210);
             chara.Quests.Add(90001);
             chara.QuestsDone.Add(90002);
             chara.QuestKills["90001:0"] = 2;
@@ -430,7 +430,7 @@ public class SaveTests
         try
         {
             var store = new SaveStore();
-            var chara = store.CreateHero(0, 0, "hero", 210);
+            var chara = store.CreateChara(0, 0, "hero", 210);
             chara.KeyPresets = new List<Dictionary<string, string>>
             {
                 new() { ["I"] = "Inventory", ["D1"] = "Skill:2101004", ["D2"] = "Item:2000000" },
@@ -492,14 +492,14 @@ public class SaveTests
         try
         {
             var store = new SaveStore();
-            var hero = store.CreateHero(0, 0, "hero", 210);
-            hero.CashWorn = new List<int> { 1701000, 1040001 };
+            var chara = store.CreateChara(0, 0, "hero", 210);
+            chara.CashWorn = new List<int> { 1701000, 1040001 };
 
             store.Save(path);
             var loaded = SaveStore.Load(path).Saves[0]!.Slots[0]!;
 
             CollectionAssert.AreEqual(new[] { 1701000, 1040001 }, loaded.CashWorn);
-            CollectionAssert.AreEqual(hero.Equips, loaded.Equips);
+            CollectionAssert.AreEqual(chara.Equips, loaded.Equips);
         }
         finally
         {
@@ -515,14 +515,14 @@ public class SaveTests
         {
             // a short outer array: Load pads saves and slots back to the caps
             var source = new SaveStore();
-            var hero = source.CreateHero(0, 0, "hero", 210);
-            File.WriteAllText(path, "{\"Version\":" + SaveStore.FormatVersion + ",\"Saves\":[null,{\"Slots\":[" + JsonSerializer.Serialize(hero) + "]}]}");
+            var chara = source.CreateChara(0, 0, "hero", 210);
+            File.WriteAllText(path, "{\"Version\":" + SaveStore.FormatVersion + ",\"Saves\":[null,{\"Slots\":[" + JsonSerializer.Serialize(chara) + "]}]}");
             var store = SaveStore.Load(path);
             Assert.AreEqual(SaveStore.MaxSaves, store.Saves.Count);
             Assert.IsNotNull(store.Saves[0]);
             Assert.IsNotNull(store.Saves[2]);
             Assert.IsTrue(store.Saves[0]!.Slots.All(h => h == null));
-            Assert.AreEqual(SaveStore.MaxHeroes, store.Saves[1]!.Slots.Count);
+            Assert.AreEqual(SaveStore.MaxCharas, store.Saves[1]!.Slots.Count);
             var loaded = store.Saves[1]!.Slots[0]!;
             Assert.AreEqual("hero", loaded.Name);
             Assert.IsNotNull(loaded.CashWorn);
@@ -562,20 +562,20 @@ public class SaveTests
     }
 
     [TestMethod]
-    public void CreateHero_Level200_AllApOnTheMainStat()
+    public void CreateChara_Level200_AllApOnTheMainStat()
     {
         var store = new SaveStore();
-        Assert.ThrowsException<NotSupportedException>(() => store.CreateHero(0, 0, "hero", 999)); // a job with no row: no default main stat
-        Assert.IsNull(store.Saves[0]!.Slots[0]); // and no hero is made
+        Assert.ThrowsException<NotSupportedException>(() => store.CreateChara(0, 0, "hero", 999)); // a job with no row: no default main stat
+        Assert.IsNull(store.Saves[0]!.Slots[0]); // and no character is made
         Assert.AreEqual(1014, Progression.StartAp);
-        var mage = store.CreateHero(0, 1, "mage", 210); // Fire/Poison: INT
+        var mage = store.CreateChara(0, 1, "mage", 210); // Fire/Poison: INT
         Assert.AreEqual((200, 0L), (mage.Level, mage.Exp));
         Assert.AreEqual((4L, 4L, 1018L, 4L), (mage.Str, mage.Dex, mage.Int, mage.Luk));
         Assert.AreEqual((210, 450001000), (mage.Job, mage.Map)); // Fire/Poison, born in Nameless Town
         Assert.IsNull(mage.X); // never played: the map's own spawn point
         Assert.AreEqual(Progression.FullPool, mage.Hp);
         Assert.AreEqual(Progression.FullPool, mage.Mp);
-        Assert.AreEqual(SaveStore.NewHeroMesos, mage.Mesos);
+        Assert.AreEqual(SaveStore.NewCharaMesos, mage.Mesos);
     }
 
     [TestMethod]
@@ -585,12 +585,12 @@ public class SaveTests
         try
         {
             var store = new SaveStore();
-            store.CreateHero(0, 0, "mage", 210);
+            store.CreateChara(0, 0, "mage", 210);
             store.Save(path);
-            var heroes = SaveStore.Load(path).Saves[0]!.Slots;
-            Assert.AreEqual((200, 0L, 4L, 4L, 1018L, 4L, SaveStore.NewHeroMesos),
-                (heroes[0]!.Level, heroes[0]!.Exp, heroes[0]!.Str, heroes[0]!.Dex, heroes[0]!.Int, heroes[0]!.Luk, heroes[0]!.Mesos));
-            Assert.AreEqual((210, 450001000, SaveStore.NewHeroMesos), (heroes[0]!.Job, heroes[0]!.Map, heroes[0]!.Mesos));
+            var charas = SaveStore.Load(path).Saves[0]!.Slots;
+            Assert.AreEqual((200, 0L, 4L, 4L, 1018L, 4L, SaveStore.NewCharaMesos),
+                (charas[0]!.Level, charas[0]!.Exp, charas[0]!.Str, charas[0]!.Dex, charas[0]!.Int, charas[0]!.Luk, charas[0]!.Mesos));
+            Assert.AreEqual((210, 450001000, SaveStore.NewCharaMesos), (charas[0]!.Job, charas[0]!.Map, charas[0]!.Mesos));
         }
         finally
         {
@@ -605,7 +605,7 @@ public class SaveTests
         try
         {
             var store = new SaveStore();
-            store.CreateHero(0, 0, "old", 210);
+            store.CreateChara(0, 0, "old", 210);
             string json = JsonSerializer.Serialize(store);
             // number 0 is any file from before the version field; another number is void too
             File.WriteAllText(path, json);
@@ -616,7 +616,7 @@ public class SaveTests
             var loaded = SaveStore.Load(path);
             Assert.AreEqual(SaveStore.MaxSaves, loaded.Saves.Count);
             Assert.IsTrue(loaded.Saves.All(s => s!.Slots.All(h => h == null)));
-            loaded.CreateHero(0, 0, "old", 210); // the slot and the name are free again
+            loaded.CreateChara(0, 0, "old", 210); // the slot and the name are free again
         }
         finally
         {

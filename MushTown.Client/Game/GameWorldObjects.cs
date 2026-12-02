@@ -120,7 +120,7 @@ public partial class MushTownGame
         if (e.Paid && e.Attacker == MyId && _save?.Slots[_slot] is { } chara) // first, whatever the zone looks like here: the blast was paid for
         {
             var child = wz.Children.Single(c => c.SkillId == WzSkillData.CreepingToxinBlast);
-            // The level of the hero (WzLv: a skill of his own job stands at its max level, no skill points). Not enough MP: the blast still happens and the MP goes to 0 (the user agreed).
+            // The level of the character (WzLv: a skill of his own job stands at its max level, no skill points). Not enough MP: the blast still happens and the MP goes to 0 (the user agreed).
             chara.Mp = Math.Max(0, chara.Mp - SkillCost.BlastMp(child, WzLv(wz), (int)_stats.IntValue(StatKey.MP_COST_PCT)));
         }
         if (e.Map != _mapId) return;

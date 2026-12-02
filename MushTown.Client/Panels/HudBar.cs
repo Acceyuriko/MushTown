@@ -461,7 +461,7 @@ public partial class MushTownGame
         _uiScene.Add(held);
         var tips = new GameObject { NoHit = true, Z = TipZ }; // the last thing drawn: no layer can cover a tip
         tips.Add(new TipAnchor());
-        tips.Add(new EquipTip(() => Hero?.Equips, _sets, PanelLayout.Load(Path.Combine(LayoutsDir, "panel-itemtip.json"))));
+        tips.Add(new EquipTip(() => Chara?.Equips, _sets, PanelLayout.Load(Path.Combine(LayoutsDir, "panel-itemtip.json"))));
         tips.Add(new Tips(this, () => _hand.Empty && !Holding && !WornHeld, _items, _invLay, _statLay));
         _uiScene.Add(tips);
         SyncLayers(); // shots skip Update: without this the panels and windows draw empty there (first Update no-ops)

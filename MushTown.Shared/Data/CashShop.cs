@@ -24,11 +24,11 @@ public static class CashShop
         return Inventory.Add(chara, "dec", id, 1);
     }
 
-    // Renames one hero when the name follows the creation rules and is not
-    // used by another hero in any save.
+    // Renames one character when the name follows the creation rules and is not
+    // used by another character in any save.
     public static bool Rename(SaveStore store, int save, int slot, string name)
     {
-        if (save < 0 || save >= SaveStore.MaxSaves || slot < 0 || slot >= SaveStore.MaxHeroes) return false;
+        if (save < 0 || save >= SaveStore.MaxSaves || slot < 0 || slot >= SaveStore.MaxCharas) return false;
         if (name.Length is < 1 or > 12 || !name.All(SaveStore.IsIdChar)) return false;
         var target = store.Saves[save]?.Slots[slot];
         if (target == null) return false;
@@ -36,8 +36,8 @@ public static class CashShop
         foreach (var data in store.Saves)
         {
             if (data == null) continue;
-            foreach (var hero in data.Slots)
-                if (hero != null && hero != target && hero.Name == name) return false;
+            foreach (var chara in data.Slots)
+                if (chara != null && chara != target && chara.Name == name) return false;
         }
         target.Name = name;
         return true;

@@ -3,7 +3,7 @@ using static MushTown.Shared.LayoutJson;
 
 namespace MushTown.Shared;
 
-// layouts/setup-layout.json: the name-your-hero screen in 1366x768 space.
+// layouts/setup-layout.json: the name-your-character screen in 1366x768 space.
 // panel is the board top-left (the top card plus the lower card under it);
 // every other position except avatar is an offset inside that board, so
 // moving the board moves the whole panel. avatar is the preview doll's feet

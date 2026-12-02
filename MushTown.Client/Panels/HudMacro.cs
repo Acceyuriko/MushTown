@@ -38,7 +38,7 @@ public sealed class MacroWindow : UiWindow
     // on a slot (or another window covers it), so the caller puts the piece back.
     internal bool TryDropAt(int gx, int gy, BindTarget target)
     {
-        if (!Show || target.Kind != BindKind.Skill || _game.Hero == null) return false;
+        if (!Show || target.Kind != BindKind.Skill || _game.Chara == null) return false;
         if (MushTownGame.RootOf(Scene.TopAt(gx, gy)) != Host) return false;
         for (int m = 0; m < MacroBook.Count; m++)
             for (int s = 0; s < MacroBook.Slots; s++)

@@ -2,7 +2,7 @@ using MushTown.Shared;
 
 namespace MushTown.Client;
 
-// Demo data for --shot: the dummy save (the Lv.7 hero and a mage), its key bindings, its gear, and the bag the invscroll shot fills. Every shot rides on it (InitializeShotScreen poses each --screen on top).
+// Demo data for --shot: the dummy save (the Lv.7 character and a mage), its key bindings, its gear, and the bag the invscroll shot fills. Every shot rides on it (InitializeShotScreen poses each --screen on top).
 public partial class MushTownGame
 {
     // The invscroll shot: 40 filled cells make ten rows, so the small 4x8
@@ -26,7 +26,7 @@ public partial class MushTownGame
     }
 
     // The character info and the equipment window show the starter kit every
-    // new hero gets: the six Pensalir pieces. The extended demo gear
+    // new character gets: the six Pensalir pieces. The extended demo gear
     // fills the other slots of the equipment window only; the stat and hud shots wear the six alone.
     // The demo bag's old shop gear goes, so the inventory page keeps the demo
     // ring. The backup coupons and cash armor prove the W5 look in the static
@@ -54,7 +54,7 @@ public partial class MushTownGame
         Progression.WearCash(chara, ItemData.FaceCouponAlt, _items);
     }
 
-    // The shot dummy: Astra holds the Lv.7 hero plus a mage, Blackveil is empty.
+    // The shot dummy: Astra holds the Lv.7 character plus a mage, Blackveil is empty.
     private static SaveStore DemoStore(int skin = 0)
     {
         var store = new SaveStore();
@@ -80,13 +80,13 @@ public partial class MushTownGame
             Map = 10000,
             X = 100,
             Y = 200,
-            Mesos = SaveStore.NewHeroMesos,
+            Mesos = SaveStore.NewCharaMesos,
             Exp = 77,
             Hp = Progression.MaxHp(7),
             Mp = Progression.MaxMp(7),
             Str = 28,
             Dex = 10,
-            Use = new Dictionary<int, int> { { ItemData.RedPotion, 20 }, { ItemData.BluePotion, 10 }, { ItemData.Nodestone, SaveStore.NewHeroNodestones } },
+            Use = new Dictionary<int, int> { { ItemData.RedPotion, 20 }, { ItemData.BluePotion, 10 }, { ItemData.Nodestone, SaveStore.NewCharaNodestones } },
             Equips = new List<int>(ItemData.StarterEquips),
             EquipBag = new Dictionary<int, int> { { ItemData.IslandRing, 1 }, { ItemData.LongSword, 1 }, { ItemData.LolicoArmor, 1 } },
             KeyPresets = DemoPresets(),

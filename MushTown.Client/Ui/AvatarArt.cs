@@ -152,7 +152,7 @@ public partial class MushTownGame
     {
         string id = cosmetic.ToString("D8");
         var look = _hairs.GetValueOrDefault((id, "stand1")) ?? _faces.GetValueOrDefault((id, "stand1"))!;
-        int skin = Hero?.Skin ?? 0;
+        int skin = Chara?.Skin ?? 0;
         string bodyImg = BodyImgId(skin), headImg = HeadImgId(skin);
         var stand = Body("stand1", skin).Frames[0].Parts;
         var bodyParts = stand.Where(p => p.Img == bodyImg || p.Img == headImg).ToList();

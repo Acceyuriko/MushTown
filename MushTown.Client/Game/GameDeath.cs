@@ -3,7 +3,7 @@ using MushTown.Shared;
 
 namespace MushTown.Client;
 
-// Death: HP 0 starts it (Die), the popup's button ends it (Revive). What follows the hero (Ifrit, the toggle skills, the timed buffs) is hidden while he is dead: its time runs on (the toggles
+// Death: HP 0 starts it (Die), the popup's button ends it (Revive). What follows the character (Ifrit, the toggle skills, the timed buffs) is hidden while he is dead: its time runs on (the toggles
 // hold still: UpdateWorld) and it is back when he is; the buff bar still shows all three with their time (Ifrit's look is gone but its icon stays: HiddenSummons); a totem on the map is taken away for good. The dead
 // character is the same doll in the ghoststand pose (the ghost body, the head,
 // face, hair and gear on top) standing in front of a falling tombstone; the
@@ -81,14 +81,14 @@ public partial class MushTownGame
     }
 
     // The tombstone first, the ghost doll in front of it.
-    private void DrawDeath(CharaSlot? hero)
+    private void DrawDeath(CharaSlot? chara)
     {
         int x = (int)_death.X;
         var t = _deathTomb.Frames[TombFrame()];
         DrawTexture(t.Image, x - t.Ox, (int)_death.TombY - t.Oy, false);
         float bob = MathF.Sin(TimeMs / 400f) * _deathLay.Get("ghostBob", 4);
         int gy = (int)(_death.GroundY - _deathLay.Get("ghostLiftY", 0) + bob);
-        DrawAvatar(x, gy, "ghoststand", IdleFrame("ghoststand", hero?.Skin ?? 0), _mover.FacingRight, hero);
+        DrawAvatar(x, gy, "ghoststand", IdleFrame("ghoststand", chara?.Skin ?? 0), _mover.FacingRight, chara);
     }
 
     // Falling: the first twelve frames loop. Landed: the dust frames play

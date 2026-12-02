@@ -5,7 +5,7 @@ namespace MushTown.Tests;
 [TestClass]
 public class CashShopTests
 {
-    private static CharaSlot Hero(long mesos) => new() { Name = "hero", Mesos = mesos, Hair = 30020, Face = 20000 };
+    private static CharaSlot Chara(long mesos) => new() { Name = "hero", Mesos = mesos, Hair = 30020, Face = 20000 };
 
     private static ItemData Def(int id, string? slot = null) =>
         new() { ItemId = id, Price = 0, Slot = slot };
@@ -13,112 +13,112 @@ public class CashShopTests
     [TestMethod]
     public void Buy_Utility_Ok_ChargesAndUsesCashBag()
     {
-        var hero = Hero(15000);
-        Assert.IsTrue(CashShop.Buy(hero, 5400000, 15000, Def(5400000), 1, false));
-        Assert.AreEqual(0, hero.Mesos);
-        Assert.AreEqual(1, hero.CashBag![5400000]);
-        Assert.IsNull(hero.DecBag);
-        Assert.IsNull(hero.EquipBag);
+        var chara = Chara(15000);
+        Assert.IsTrue(CashShop.Buy(chara, 5400000, 15000, Def(5400000), 1, false));
+        Assert.AreEqual(0, chara.Mesos);
+        Assert.AreEqual(1, chara.CashBag![5400000]);
+        Assert.IsNull(chara.DecBag);
+        Assert.IsNull(chara.EquipBag);
     }
 
     [TestMethod]
     public void Buy_Fashion_GoesToDecBag()
     {
-        var hero = Hero(300);
-        Assert.IsTrue(CashShop.Buy(hero, 1302007, 300, Def(1302007, "Wp"), 1, true));
-        Assert.AreEqual(0, hero.Mesos);
-        Assert.AreEqual(1, hero.DecBag![1302007]);
-        Assert.IsNull(hero.CashBag);
-        Assert.IsNull(hero.EquipBag);
+        var chara = Chara(300);
+        Assert.IsTrue(CashShop.Buy(chara, 1302007, 300, Def(1302007, "Wp"), 1, true));
+        Assert.AreEqual(0, chara.Mesos);
+        Assert.AreEqual(1, chara.DecBag![1302007]);
+        Assert.IsNull(chara.CashBag);
+        Assert.IsNull(chara.EquipBag);
     }
 
     [TestMethod]
     public void Buy_CountMultipliesThePrice()
     {
-        var hero = Hero(600);
-        Assert.IsTrue(CashShop.Buy(hero, 1302007, 300, Def(1302007, "Wp"), 2, true));
-        Assert.AreEqual(0, hero.Mesos);
-        Assert.AreEqual(2, hero.DecBag![1302007]);
+        var chara = Chara(600);
+        Assert.IsTrue(CashShop.Buy(chara, 1302007, 300, Def(1302007, "Wp"), 2, true));
+        Assert.AreEqual(0, chara.Mesos);
+        Assert.AreEqual(2, chara.DecBag![1302007]);
     }
 
     [TestMethod]
     public void Buy_TenBillionMesos_KeepsLongBalance()
     {
-        var hero = Hero(10_000_000_000L);
-        Assert.IsTrue(CashShop.Buy(hero, 5400000, 10_000, Def(5400000), 1, false));
-        Assert.AreEqual(9_999_990_000L, hero.Mesos);
-        Assert.AreEqual(1, hero.CashBag![5400000]);
+        var chara = Chara(10_000_000_000L);
+        Assert.IsTrue(CashShop.Buy(chara, 5400000, 10_000, Def(5400000), 1, false));
+        Assert.AreEqual(9_999_990_000L, chara.Mesos);
+        Assert.AreEqual(1, chara.CashBag![5400000]);
     }
 
     [TestMethod]
     public void Buy_OneMesoShort_ChangesNothing()
     {
-        var hero = Hero(299);
-        Assert.IsFalse(CashShop.Buy(hero, 1302007, 300, Def(1302007, "Wp"), 1, true));
-        Assert.AreEqual(299, hero.Mesos);
-        Assert.IsNull(hero.CashBag);
-        Assert.IsNull(hero.DecBag);
-        Assert.IsNull(hero.EquipBag);
+        var chara = Chara(299);
+        Assert.IsFalse(CashShop.Buy(chara, 1302007, 300, Def(1302007, "Wp"), 1, true));
+        Assert.AreEqual(299, chara.Mesos);
+        Assert.IsNull(chara.CashBag);
+        Assert.IsNull(chara.DecBag);
+        Assert.IsNull(chara.EquipBag);
     }
 
     [TestMethod]
     public void BuyHairAndFace_GoToDecBagWithoutChangingTheLook()
     {
-        var hero = Hero(2000);
-        hero.CashWorn = new List<int> { 5157257, 5158151 };
-        Assert.IsTrue(CashShop.BuyHair(hero, 5157296, 1800));
-        Assert.IsTrue(CashShop.BuyFace(hero, 5158001, 200));
-        Assert.AreEqual(0, hero.Mesos);
-        Assert.AreEqual(1, hero.DecBag![5157296]);
-        Assert.AreEqual(1, hero.DecBag[5158001]);
-        Assert.AreEqual(30020, hero.Hair);
-        Assert.AreEqual(20000, hero.Face);
-        CollectionAssert.AreEqual(new[] { 5157257, 5158151 }, hero.CashWorn);
+        var chara = Chara(2000);
+        chara.CashWorn = new List<int> { 5157257, 5158151 };
+        Assert.IsTrue(CashShop.BuyHair(chara, 5157296, 1800));
+        Assert.IsTrue(CashShop.BuyFace(chara, 5158001, 200));
+        Assert.AreEqual(0, chara.Mesos);
+        Assert.AreEqual(1, chara.DecBag![5157296]);
+        Assert.AreEqual(1, chara.DecBag[5158001]);
+        Assert.AreEqual(30020, chara.Hair);
+        Assert.AreEqual(20000, chara.Face);
+        CollectionAssert.AreEqual(new[] { 5157257, 5158151 }, chara.CashWorn);
     }
 
     [TestMethod]
     public void BuyHair_NotEnoughMesos_ChangesNothing()
     {
-        var hero = Hero(100);
-        Assert.IsFalse(CashShop.BuyHair(hero, 5157296, 1800));
-        Assert.AreEqual(100, hero.Mesos);
-        Assert.IsNull(hero.DecBag);
-        Assert.AreEqual(30020, hero.Hair);
+        var chara = Chara(100);
+        Assert.IsFalse(CashShop.BuyHair(chara, 5157296, 1800));
+        Assert.AreEqual(100, chara.Mesos);
+        Assert.IsNull(chara.DecBag);
+        Assert.AreEqual(30020, chara.Hair);
     }
 
     [TestMethod]
     public void BuyFace_NotEnoughMesos_ChangesNothing()
     {
-        var hero = Hero(100);
-        hero.CashWorn = new List<int> { 5157257 };
-        Assert.IsFalse(CashShop.BuyFace(hero, 5158001, 200));
-        Assert.AreEqual(100, hero.Mesos);
-        Assert.IsNull(hero.DecBag);
-        Assert.AreEqual(20000, hero.Face);
-        CollectionAssert.AreEqual(new[] { 5157257 }, hero.CashWorn);
+        var chara = Chara(100);
+        chara.CashWorn = new List<int> { 5157257 };
+        Assert.IsFalse(CashShop.BuyFace(chara, 5158001, 200));
+        Assert.AreEqual(100, chara.Mesos);
+        Assert.IsNull(chara.DecBag);
+        Assert.AreEqual(20000, chara.Face);
+        CollectionAssert.AreEqual(new[] { 5157257 }, chara.CashWorn);
     }
 
     [TestMethod]
     public void Buy_FullCashBag_DoesNotChargeOrAdd()
     {
-        var hero = Hero(1000);
+        var chara = Chara(1000);
         for (int i = 0; i < Inventory.Capacity; i++)
-            Assert.IsTrue(Inventory.Add(hero, "cash", 100000 + i, 1));
-        int before = hero.CashBag!.Count;
-        Assert.IsFalse(CashShop.Buy(hero, 999999, 100, Def(999999), 1, false));
-        Assert.AreEqual(1000, hero.Mesos);
-        Assert.AreEqual(before, hero.CashBag.Count);
-        Assert.IsFalse(hero.CashBag.ContainsKey(999999));
-        Assert.IsNull(hero.DecBag);
-        Assert.IsNull(hero.EquipBag);
+            Assert.IsTrue(Inventory.Add(chara, "cash", 100000 + i, 1));
+        int before = chara.CashBag!.Count;
+        Assert.IsFalse(CashShop.Buy(chara, 999999, 100, Def(999999), 1, false));
+        Assert.AreEqual(1000, chara.Mesos);
+        Assert.AreEqual(before, chara.CashBag.Count);
+        Assert.IsFalse(chara.CashBag.ContainsKey(999999));
+        Assert.IsNull(chara.DecBag);
+        Assert.IsNull(chara.EquipBag);
     }
 
     [TestMethod]
-    public void Rename_ChangesOnlyTheChosenHero()
+    public void Rename_ChangesOnlyTheChosenChara()
     {
         var store = new SaveStore();
-        store.Saves[0]!.Slots[0] = Hero(0);
-        store.Saves[0]!.Slots[1] = Hero(0);
+        store.Saves[0]!.Slots[0] = Chara(0);
+        store.Saves[0]!.Slots[1] = Chara(0);
         store.Saves[0]!.Slots[1]!.Name = "other";
         Assert.IsTrue(CashShop.Rename(store, 0, 0, "newname"));
         Assert.AreEqual("newname", store.Saves[0]!.Slots[0]!.Name);
@@ -129,8 +129,8 @@ public class CashShopTests
     public void Rename_DuplicateOrInvalidName_Fails()
     {
         var store = new SaveStore();
-        store.Saves[0]!.Slots[0] = Hero(0);
-        store.Saves[1]!.Slots[0] = Hero(0);
+        store.Saves[0]!.Slots[0] = Chara(0);
+        store.Saves[1]!.Slots[0] = Chara(0);
         store.Saves[1]!.Slots[0]!.Name = "taken";
         Assert.IsFalse(CashShop.Rename(store, 0, 0, "taken"));
         Assert.IsFalse(CashShop.Rename(store, 0, 0, "bad name"));
@@ -142,7 +142,7 @@ public class CashShopTests
     public void Rename_SameName_Fails()
     {
         var store = new SaveStore();
-        store.Saves[0]!.Slots[0] = Hero(0);
+        store.Saves[0]!.Slots[0] = Chara(0);
         Assert.IsFalse(CashShop.Rename(store, 0, 0, "hero"));
         Assert.AreEqual("hero", store.Saves[0]!.Slots[0]!.Name);
     }
@@ -151,7 +151,7 @@ public class CashShopTests
     public void Rename_OverTwelveChars_Fails()
     {
         var store = new SaveStore();
-        store.Saves[0]!.Slots[0] = Hero(0);
+        store.Saves[0]!.Slots[0] = Chara(0);
         Assert.IsFalse(CashShop.Rename(store, 0, 0, new string('a', 13)));
         Assert.AreEqual("hero", store.Saves[0]!.Slots[0]!.Name);
     }
@@ -159,33 +159,33 @@ public class CashShopTests
     [TestMethod]
     public void CarryHand_DoubleClickCash_Uses()
     {
-        var hero = Hero(0);
-        Assert.IsTrue(Inventory.Add(hero, "cash", 5400000, 1));
+        var chara = Chara(0);
+        Assert.IsTrue(Inventory.Add(chara, "cash", 5400000, 1));
         var hand = new CarryHand();
         var defs = new Dictionary<int, ItemData> { [5400000] = Def(5400000) };
-        Assert.AreEqual(HandAct.Moved, hand.Click(hero, "cash", 5400000, defs, Progression.MaxHp(hero.Level), Progression.MaxMp(hero.Level), 1000, 0));
-        Assert.AreEqual(HandAct.Used, hand.Click(hero, "cash", 5400000, defs, Progression.MaxHp(hero.Level), Progression.MaxMp(hero.Level), 1100, 0));
+        Assert.AreEqual(HandAct.Moved, hand.Click(chara, "cash", 5400000, defs, Progression.MaxHp(chara.Level), Progression.MaxMp(chara.Level), 1000, 0));
+        Assert.AreEqual(HandAct.Used, hand.Click(chara, "cash", 5400000, defs, Progression.MaxHp(chara.Level), Progression.MaxMp(chara.Level), 1100, 0));
     }
 
     [TestMethod]
     public void Buy_DamageSkinCoupon_GoesToUseNotCash_AndChargesFivethousand()
     {
-        var hero = Hero(12000);
+        var chara = Chara(12000);
         var coupon = new ItemData { ItemId = 2438864, Price = 5000, DamageSkin = 1332 };
-        Assert.IsTrue(CashShop.Buy(hero, 2438864, 5000, coupon, 1, false));
-        Assert.AreEqual(7000, hero.Mesos);
-        Assert.AreEqual(1, hero.Use![2438864]);
-        Assert.IsNull(hero.CashBag);
-        Assert.IsNull(hero.DecBag);
+        Assert.IsTrue(CashShop.Buy(chara, 2438864, 5000, coupon, 1, false));
+        Assert.AreEqual(7000, chara.Mesos);
+        Assert.AreEqual(1, chara.Use![2438864]);
+        Assert.IsNull(chara.CashBag);
+        Assert.IsNull(chara.DecBag);
     }
 
     [TestMethod]
     public void Buy_DamageSkinCoupon_TooPoorChangesNothing()
     {
-        var hero = Hero(4999);
+        var chara = Chara(4999);
         var coupon = new ItemData { ItemId = 2438864, Price = 5000, DamageSkin = 1332 };
-        Assert.IsFalse(CashShop.Buy(hero, 2438864, 5000, coupon, 1, false));
-        Assert.AreEqual(4999, hero.Mesos);
-        Assert.IsNull(hero.Use);
+        Assert.IsFalse(CashShop.Buy(chara, 2438864, 5000, coupon, 1, false));
+        Assert.AreEqual(4999, chara.Mesos);
+        Assert.IsNull(chara.Use);
     }
 }

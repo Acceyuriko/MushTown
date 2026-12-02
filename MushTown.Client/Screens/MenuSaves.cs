@@ -54,7 +54,7 @@ public partial class MushTownGame
         _scenes.Show(_menuScene);
     }
 
-    // Three save rows, then Exit. Enter opens the first save with heroes
+    // Three save rows, then Exit. Enter opens the first save with characters
     // (or the first save when none have any yet).
     private void UpdateSaves(bool click, bool enter, int gx, int gy)
     {
@@ -69,7 +69,7 @@ public partial class MushTownGame
     {
         for (int i = 0; i < SaveStore.MaxSaves; i++)
             if (_store.Saves[i]!.Slots.Any(h => h != null)) { PickSave(i); return; }
-        PickSave(0); // no heroes anywhere: Enter opens the first save
+        PickSave(0); // no characters anywhere: Enter opens the first save
     }
 
     private void ActivateSaveRow(int i)

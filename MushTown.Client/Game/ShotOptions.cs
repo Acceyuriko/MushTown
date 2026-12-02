@@ -34,7 +34,7 @@ public sealed record ShotOptions
     public bool Meteor { get; set; } // --meteor: the --skill hits have Meteor Shower's passive chance 100% (every mob hit takes a meteor)
     public int Flyms { get; set; } // --flyms <ms>: the world runs this long after the --skill cast (effect, attack frame, ball, explosion, numbers)
     public int Standoff { get; set; } // --standoff <px>: how far from the first mob a WZ --skill caster stands (0 = the default 250)
-    public int Mp { get; set; } // --mp <n>: the hero's MP before a --skill cast (0: as it is)
+    public int Mp { get; set; } // --mp <n>: the character's MP before a --skill cast (0: as it is)
     public int Blocks { get; set; } // --blocks <n>: after the --skill 2111011 cast, n statuses are blocked (the shield loses n layers)
     public List<ShotStep> Steps { get; set; } = new(); // --step <kind>:<n> (repeatable), or the old --ifrit, --hop and --recast turned into steps by Program.cs: the --skill pose runs them in order
     public string? Teleport { get; set; } // --teleport <left|right|up|down>: cast Teleport that way from --at
@@ -46,13 +46,13 @@ public sealed record ShotOptions
     public int Mark { get; set; } // --mark <1..3>: pose that many Empirical Knowledge stacks on the nearest mob
     public int Drain { get; set; } = -1; // --drain <0..5>: pose that many Elemental Drain layers (the buff icon and the two stat rows)
     public int Aim { get; set; } // --aim <1..5>: pose that many Arcane Aim stacks (the buff bar icon and its gold count)
-    public int ExpPct { get; set; } = -1; // --exp <0..100>: the hero of --screen stat200 has this share of the EXP the level needs (the EXP bar and its tip)
+    public int ExpPct { get; set; } = -1; // --exp <0..100>: the character of --screen stat200 has this share of the EXP the level needs (the EXP bar and its tip)
     public int Timers { get; set; } = -1; // --timers <0..239>: stage the countdowns (0 stages nothing; above 0 the shield is spent and its cooldown aged to that many seconds left)
 }
 
 // One step of the --skill pose, in the order they run: cast:<id> casts that skill (the --skill id is the main cast with its --flyms run; another id is a plain cast, like Ifrit before a sweep),
 // fly:<ms> runs the world that long, recast:<ms> casts again and runs that long (what it does depends on the --skill, see GameShot.cs), hop:<map> changes map (Ifrit comes along),
-// die:<ms> the hero dies (his Ifrit hides) and the world runs that long, revive:<ms> the hero presses the revive button (the real Revive: the town of the map) and the world runs that long.
+// die:<ms> the character dies (his Ifrit hides) and the world runs that long, revive:<ms> the character presses the revive button (the real Revive: the town of the map) and the world runs that long.
 // Without a cast of the --skill in the list the main cast runs first.
 public enum ShotStepKind { Cast, Fly, Recast, Hop, Die, Revive }
 

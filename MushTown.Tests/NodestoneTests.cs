@@ -19,13 +19,13 @@ public class NodestoneTests
         JsonSerializer.Deserialize<DropData>(File.ReadAllText(Path.Combine(Root, "drops", $"{HappyErda}.json")))!;
 
     [TestMethod]
-    public void CreateHero_StartsWithAThousandNodestones_AndNoVPoints()
+    public void CreateChara_StartsWithAThousandNodestones_AndNoVPoints()
     {
-        var hero = new SaveStore().CreateHero(0, 0, "hero", 210);
-        Assert.AreEqual(1000, Inventory.Count(hero, "use", ItemData.Nodestone));
-        Assert.AreEqual(1000, SaveStore.NewHeroNodestones);
-        Assert.AreEqual(0, hero.VPoints);
-        Assert.AreEqual(7, Inventory.Used(hero, "use")); // two potions, the Nodestone and the four gemstones (SaveStore.NewHeroGemstones): one cell each
+        var chara = new SaveStore().CreateChara(0, 0, "hero", 210);
+        Assert.AreEqual(1000, Inventory.Count(chara, "use", ItemData.Nodestone));
+        Assert.AreEqual(1000, SaveStore.NewCharaNodestones);
+        Assert.AreEqual(0, chara.VPoints);
+        Assert.AreEqual(7, Inventory.Used(chara, "use")); // two potions, the Nodestone and the four gemstones (SaveStore.NewCharaGemstones): one cell each
     }
 
     // One double-click (C3: it opens the Use Nodestones box and uses nothing by itself): the hand reports VStoneOpen, the bag and the points stay.
@@ -37,15 +37,15 @@ public class NodestoneTests
         try
         {
             var store = new SaveStore();
-            var hero = store.CreateHero(0, 0, "hero", 210);
-            int cell = Enumerable.Range(0, Inventory.Capacity).First(i => Inventory.SlotId(hero, "use", i) == ItemData.Nodestone);
+            var chara = store.CreateChara(0, 0, "hero", 210);
+            int cell = Enumerable.Range(0, Inventory.Capacity).First(i => Inventory.SlotId(chara, "use", i) == ItemData.Nodestone);
             var hand = new CarryHand();
-            hand.Click(hero, "use", ItemData.Nodestone, Defs(), 100, 100, 1000, cell);
-            Assert.AreEqual(HandAct.VStoneOpen, hand.Click(hero, "use", ItemData.Nodestone, Defs(), 100, 100, 1200, cell));
-            Assert.AreEqual((0, 1000), (hero.VPoints, Inventory.Count(hero, "use", ItemData.Nodestone)));
+            hand.Click(chara, "use", ItemData.Nodestone, Defs(), 100, 100, 1000, cell);
+            Assert.AreEqual(HandAct.VStoneOpen, hand.Click(chara, "use", ItemData.Nodestone, Defs(), 100, 100, 1200, cell));
+            Assert.AreEqual((0, 1000), (chara.VPoints, Inventory.Count(chara, "use", ItemData.Nodestone)));
             Assert.IsTrue(hand.Empty);
-            Assert.IsTrue(Progression.UseVPointItem(hero, Defs()[ItemData.Nodestone], 37));
-            Assert.AreEqual((37, 963), (hero.VPoints, Inventory.Count(hero, "use", ItemData.Nodestone)));
+            Assert.IsTrue(Progression.UseVPointItem(chara, Defs()[ItemData.Nodestone], 37));
+            Assert.AreEqual((37, 963), (chara.VPoints, Inventory.Count(chara, "use", ItemData.Nodestone)));
             store.Save(path);
             var loaded = SaveStore.Load(path).Saves[0]!.Slots[0]!;
             Assert.AreEqual((37, 963), (loaded.VPoints, Inventory.Count(loaded, "use", ItemData.Nodestone)));
@@ -59,12 +59,12 @@ public class NodestoneTests
     [TestMethod]
     public void UseVPointItem_LastStoneGoesAndAnEmptyBagGivesNothing()
     {
-        var hero = new CharaSlot { Use = new Dictionary<int, int> { [ItemData.Nodestone] = 1 } };
-        Inventory.Ensure(hero);
+        var chara = new CharaSlot { Use = new Dictionary<int, int> { [ItemData.Nodestone] = 1 } };
+        Inventory.Ensure(chara);
         var stone = Defs()[ItemData.Nodestone];
-        Assert.IsTrue(Progression.UseVPointItem(hero, stone));
-        Assert.IsFalse(Progression.UseVPointItem(hero, stone));
-        Assert.AreEqual((1, 0), (hero.VPoints, Inventory.Count(hero, "use", ItemData.Nodestone)));
+        Assert.IsTrue(Progression.UseVPointItem(chara, stone));
+        Assert.IsFalse(Progression.UseVPointItem(chara, stone));
+        Assert.AreEqual((1, 0), (chara.VPoints, Inventory.Count(chara, "use", ItemData.Nodestone)));
     }
 
     // The rate is the Chance in drops/8641000.json: a million rolls with a fixed seed land near it, and the drop is one stone.
@@ -112,15 +112,15 @@ public class NodestoneTests
     public void UseVPointItem_AtTheTop_DoesNothing()
     {
         var stone = Defs()[ItemData.Nodestone];
-        var hero = new CharaSlot { VPoints = 9999, Use = new Dictionary<int, int> { [ItemData.Nodestone] = 5 } };
-        Inventory.Ensure(hero);
-        Assert.IsFalse(Progression.UseVPointItem(hero, stone));
-        Assert.AreEqual((9999, 5), (hero.VPoints, Inventory.Count(hero, "use", ItemData.Nodestone)));
-        hero.VPoints = 9998;
-        Assert.IsTrue(Progression.UseVPointItem(hero, stone));
-        Assert.AreEqual((9999, 4), (hero.VPoints, Inventory.Count(hero, "use", ItemData.Nodestone)));
-        Assert.IsFalse(Progression.UseVPointItem(hero, stone));
-        Assert.AreEqual((9999, 4), (hero.VPoints, Inventory.Count(hero, "use", ItemData.Nodestone)));
+        var chara = new CharaSlot { VPoints = 9999, Use = new Dictionary<int, int> { [ItemData.Nodestone] = 5 } };
+        Inventory.Ensure(chara);
+        Assert.IsFalse(Progression.UseVPointItem(chara, stone));
+        Assert.AreEqual((9999, 5), (chara.VPoints, Inventory.Count(chara, "use", ItemData.Nodestone)));
+        chara.VPoints = 9998;
+        Assert.IsTrue(Progression.UseVPointItem(chara, stone));
+        Assert.AreEqual((9999, 4), (chara.VPoints, Inventory.Count(chara, "use", ItemData.Nodestone)));
+        Assert.IsFalse(Progression.UseVPointItem(chara, stone));
+        Assert.AreEqual((9999, 4), (chara.VPoints, Inventory.Count(chara, "use", ItemData.Nodestone)));
     }
 
     // The box's quantity cap: what the bag has, or what the 9999 cap leaves room for (in whole items of the gemstone's points), whichever is less.
@@ -129,15 +129,15 @@ public class NodestoneTests
     {
         var stone = Defs()[ItemData.Nodestone];
         var ultimate = new ItemData { ItemId = 2830630, VPoints = 54 };
-        var hero = new CharaSlot { VPoints = 0, Use = new Dictionary<int, int> { [ItemData.Nodestone] = 1000, [ultimate.ItemId] = 500 } };
-        Inventory.Ensure(hero);
-        Assert.AreEqual(1000, Progression.MaxVPointUse(hero, stone)); // the bag has fewer than the room
-        Assert.AreEqual(185, Progression.MaxVPointUse(hero, ultimate)); // 9999 / 54 = 185, the bag has 500
-        hero.VPoints = 9900;
-        Assert.AreEqual(99, Progression.MaxVPointUse(hero, stone)); // 9999 - 9900
-        Assert.AreEqual(1, Progression.MaxVPointUse(hero, ultimate)); // 99 / 54
-        hero.VPoints = 9999;
-        Assert.AreEqual(0, Progression.MaxVPointUse(hero, stone));
+        var chara = new CharaSlot { VPoints = 0, Use = new Dictionary<int, int> { [ItemData.Nodestone] = 1000, [ultimate.ItemId] = 500 } };
+        Inventory.Ensure(chara);
+        Assert.AreEqual(1000, Progression.MaxVPointUse(chara, stone)); // the bag has fewer than the room
+        Assert.AreEqual(185, Progression.MaxVPointUse(chara, ultimate)); // 9999 / 54 = 185, the bag has 500
+        chara.VPoints = 9900;
+        Assert.AreEqual(99, Progression.MaxVPointUse(chara, stone)); // 9999 - 9900
+        Assert.AreEqual(1, Progression.MaxVPointUse(chara, ultimate)); // 99 / 54
+        chara.VPoints = 9999;
+        Assert.AreEqual(0, Progression.MaxVPointUse(chara, stone));
         Assert.AreEqual(0, Progression.MaxVPointUse(new CharaSlot { Use = new Dictionary<int, int>() }, stone)); // an empty bag
     }
 
@@ -146,15 +146,15 @@ public class NodestoneTests
     public void UseVPointItem_TheMaxQuantityWorks_OneMoreIsRefused()
     {
         var ultimate = new ItemData { ItemId = 2830630, VPoints = 54 };
-        var hero = new CharaSlot { VPoints = 100, Use = new Dictionary<int, int> { [ultimate.ItemId] = 500 } };
-        Inventory.Ensure(hero);
-        int max = Progression.MaxVPointUse(hero, ultimate); // (9999 - 100) / 54 = 183
+        var chara = new CharaSlot { VPoints = 100, Use = new Dictionary<int, int> { [ultimate.ItemId] = 500 } };
+        Inventory.Ensure(chara);
+        int max = Progression.MaxVPointUse(chara, ultimate); // (9999 - 100) / 54 = 183
         Assert.AreEqual(183, max);
-        Assert.IsFalse(Progression.UseVPointItem(hero, ultimate, max + 1));
-        Assert.AreEqual((100, 500), (hero.VPoints, Inventory.Count(hero, "use", ultimate.ItemId)));
-        Assert.IsTrue(Progression.UseVPointItem(hero, ultimate, max));
-        Assert.AreEqual((100 + 183 * 54, 500 - 183), (hero.VPoints, Inventory.Count(hero, "use", ultimate.ItemId)));
-        Assert.IsFalse(Progression.UseVPointItem(hero, ultimate, 500)); // more than the bag has
+        Assert.IsFalse(Progression.UseVPointItem(chara, ultimate, max + 1));
+        Assert.AreEqual((100, 500), (chara.VPoints, Inventory.Count(chara, "use", ultimate.ItemId)));
+        Assert.IsTrue(Progression.UseVPointItem(chara, ultimate, max));
+        Assert.AreEqual((100 + 183 * 54, 500 - 183), (chara.VPoints, Inventory.Count(chara, "use", ultimate.ItemId)));
+        Assert.IsFalse(Progression.UseVPointItem(chara, ultimate, 500)); // more than the bag has
     }
 
     // The gemstone list the exporter reads: the 15 item ids of the 7 gemstone groups that give V points, no repeats (Mapae and Roro give none and are not in it).

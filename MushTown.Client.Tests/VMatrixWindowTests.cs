@@ -41,19 +41,19 @@ public class VMatrixWindowTests
                 Assert.IsFalse(cells[i].Intersects(cells[j]), $"{i} and {j} overlap");
     }
 
-    // A session with no save (--host, --join) has no hero: the window shows 0 V points and every node at level 0, and reads nothing from a hero.
+    // A session with no save (--host, --join) has no character: the window shows 0 V points and every node at level 0, and reads nothing from a character.
     [TestMethod]
-    public void NoHero_ShowsZeroPointsAndLevelZero_AHeroShowsItsOwn()
+    public void NoChara_ShowsZeroPointsAndLevelZero_ACharaShowsItsOwn()
     {
         var job = new VNode { Id = 1, Kind = NodeKind.Job, MaxLevel = 30 };
         var boost = new VNode { Id = 2, Kind = NodeKind.Boost, MaxLevel = 60 };
         Assert.AreEqual(0, VMatrixWindow.PointsOf(null));
         Assert.AreEqual(0, VMatrixWindow.LevelOf(null, job));
 
-        var hero = new CharaSlot { VPoints = 78 };
-        hero.NodeLevels[boost.Id] = 12;
-        Assert.AreEqual(78, VMatrixWindow.PointsOf(hero));
-        Assert.AreEqual(1, VMatrixWindow.LevelOf(hero, job)); // a job node has its first level for free
-        Assert.AreEqual(12, VMatrixWindow.LevelOf(hero, boost));
+        var chara = new CharaSlot { VPoints = 78 };
+        chara.NodeLevels[boost.Id] = 12;
+        Assert.AreEqual(78, VMatrixWindow.PointsOf(chara));
+        Assert.AreEqual(1, VMatrixWindow.LevelOf(chara, job)); // a job node has its first level for free
+        Assert.AreEqual(12, VMatrixWindow.LevelOf(chara, boost));
     }
 }

@@ -24,7 +24,7 @@ public partial class MushTownGame
     private List<string> SlotNames()
     {
         if (DraftWindow is { } keyWin) return keyWin.QuickKeys;
-        if (Hero is not { } chara) return DefaultQuickKeys;
+        if (Chara is not { } chara) return DefaultQuickKeys;
         KeyBindings.Ensure(chara);
         return chara.QuickKeys![chara.ActivePreset];
     }
@@ -112,7 +112,7 @@ public partial class MushTownGame
         if (!_heldFromSlot || _uiScene.ModalOpen || top != null || NpcAt(gx, gy) != null) return false;
         var target = Held!.Value;
         if (DraftWindow is { } win) win.ApplyDrop("", target); // the pool clears the whole target, combo or not
-        else if (Hero is { } chara)
+        else if (Chara is { } chara)
         {
             KeyBindings.Ensure(chara);
             KeyBindings.ClearTarget(chara.KeyPresets![chara.ActivePreset], target);
@@ -173,7 +173,7 @@ public partial class MushTownGame
     // piece back and the click picks that cell instead.
     private bool BindSlotLive(Keys key, BindTarget target)
     {
-        if (Hero == null) return false;
+        if (Chara == null) return false;
         BindLive(key, target);
         return true;
     }

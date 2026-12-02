@@ -330,7 +330,7 @@ public sealed class AirMovementTests
         Assert.AreEqual(PlayerMover.Gravity, mover.FallAccel);
     }
 
-    // A slow fall started while the hero still rises stops the rise on the spot (the speed is set to 0, not eased).
+    // A slow fall started while the character still rises stops the rise on the spot (the speed is set to 0, not eased).
     [TestMethod]
     public void Float_StartedWhileRising_StopsTheRiseAtOnce()
     {

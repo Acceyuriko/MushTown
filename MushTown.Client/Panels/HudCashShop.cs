@@ -698,7 +698,7 @@ public sealed class CashShopWindow : UiWindow
     private void BuySingle()
     {
         var item = CatalogItem(_checkoutId);
-        var chara = _game.Hero;
+        var chara = _game.Chara;
         if (item == null || chara == null) return;
         if (!CashShop.Buy(chara, item.Id, item.Price, _game.Items[item.Id], item.Count, item.Group != "Utility"))
         {
@@ -715,7 +715,7 @@ public sealed class CashShopWindow : UiWindow
 
     private void BuyAll()
     {
-        var chara = _game.Hero;
+        var chara = _game.Chara;
         if (chara == null || _cart.Count == 0) return;
         var items = new List<CashShopItem>();
         var adds = new List<(int Id, int Count)>();
@@ -752,9 +752,9 @@ public sealed class CashShopWindow : UiWindow
     // saved look. Nothing is written back to the save.
     private CharaSlot? PreviewChara()
     {
-        var hero = _game.Hero;
-        if (hero == null) return null;
-        var cash = new List<int>(hero.CashWorn ?? new List<int>());
+        var chara = _game.Chara;
+        if (chara == null) return null;
+        var cash = new List<int>(chara.CashWorn ?? new List<int>());
         foreach (int id in _previewFashion)
         {
             if (!_game.Items.TryGetValue(id, out var data) || data.Slot == null) continue;
@@ -763,10 +763,10 @@ public sealed class CashShopWindow : UiWindow
         }
         return new CharaSlot
         {
-            Skin = hero.Skin,
-            Hair = _previewHair != 0 ? _previewHair : hero.Hair,
-            Face = _previewFace != 0 ? _previewFace : hero.Face,
-            Equips = hero.Equips,
+            Skin = chara.Skin,
+            Hair = _previewHair != 0 ? _previewHair : chara.Hair,
+            Face = _previewFace != 0 ? _previewFace : chara.Face,
+            Equips = chara.Equips,
             CashWorn = cash,
         };
     }

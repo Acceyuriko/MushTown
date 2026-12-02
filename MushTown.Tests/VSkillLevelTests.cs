@@ -143,19 +143,19 @@ public class VSkillLevelTests
     public void SkillLevels_FromTheNodes_BoostNodesLeftOut_LevelZeroNotCarried()
     {
         var data = Matrix();
-        var hero = new CharaSlot();
-        Assert.AreEqual(1, data.SkillLevel(hero, DotPunisher));
-        Assert.AreEqual(0, data.SkillLevel(hero, ManaOverload));
-        Assert.AreEqual(0, data.SkillLevel(hero, 400004177));
-        hero.NodeLevels[10020001] = 15;
-        hero.NodeLevels[10020000] = 30;
-        hero.NodeLevels[20020005] = 60;
-        Assert.AreEqual(15, data.SkillLevel(hero, DotPunisher));
-        Assert.AreEqual(30, data.SkillLevel(hero, ManaOverload));
-        Assert.AreEqual(0, data.SkillLevel(hero, 400004177)); // the boost node's level is not the skill's level
-        var carried = PassiveValues.From(data.SkillLevels(hero));
+        var chara = new CharaSlot();
+        Assert.AreEqual(1, data.SkillLevel(chara, DotPunisher));
+        Assert.AreEqual(0, data.SkillLevel(chara, ManaOverload));
+        Assert.AreEqual(0, data.SkillLevel(chara, 400004177));
+        chara.NodeLevels[10020001] = 15;
+        chara.NodeLevels[10020000] = 30;
+        chara.NodeLevels[20020005] = 60;
+        Assert.AreEqual(15, data.SkillLevel(chara, DotPunisher));
+        Assert.AreEqual(30, data.SkillLevel(chara, ManaOverload));
+        Assert.AreEqual(0, data.SkillLevel(chara, 400004177)); // the boost node's level is not the skill's level
+        var carried = PassiveValues.From(data.SkillLevels(chara));
         CollectionAssert.AreEqual(new[] { (WzSkillData.LevelKey(ManaOverload), 30), (WzSkillData.LevelKey(DotPunisher), 15) }, carried.Items.ToArray());
-        Assert.AreEqual(1, PassiveValues.From(data.SkillLevels(new CharaSlot())).Items.Count); // a fresh hero: only the job node's free level
+        Assert.AreEqual(1, PassiveValues.From(data.SkillLevels(new CharaSlot())).Items.Count); // a fresh character: only the job node's free level
     }
 
     // The text: the same function fills the skill tooltip and the Matrix node tip. The numbers of the level are in it, so the three levels read differently; the fixed ones stay.

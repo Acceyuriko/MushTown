@@ -244,7 +244,7 @@ public partial class MushTownGame
         num.Y = headY - layer * FloatingNumber.StackPx; // where it stands
         num.DelayMs = layer * FloatingNumber.AppearStepMs; // when it appears (timing: FloatingNumber)
         num.Crit = crit;
-        if (mine) num.Skin = Hero?.DamageSkin ?? 0;
+        if (mine) num.Skin = Chara?.DamageSkin ?? 0;
         // A skill with a ball plays its special once at the landing (SpawnImpacts); each mob it hits gets its hit art.
         // Another WZ skill plants its hit art on each mob.
         _wzSkills.TryGetValue(skill, out var wz);

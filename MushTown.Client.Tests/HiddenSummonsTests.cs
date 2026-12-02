@@ -1,6 +1,6 @@
 namespace MushTown.Client.Tests;
 
-// The buff bar while the hero is dead (T-20261201203156): Ifrit's look is gone but its icon stays with the time that is left, and the time runs on.
+// The buff bar while the character is dead (T-20261201203156): Ifrit's look is gone but its icon stays with the time that is left, and the time runs on.
 [TestClass]
 public class HiddenSummonsTests
 {

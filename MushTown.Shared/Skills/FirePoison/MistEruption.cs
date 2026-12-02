@@ -17,7 +17,7 @@ namespace MushTown.Skills;
 //   Mist Eruption (2121003) first plants its own Poison Mist 400 px in front (the shot needs a mist to explode), waits
 //   for the mist to start, then casts: the blast art starts at the cast on each mist's middle, its frame 0 is a 360 ms blank lead-in (the wind-up), so the
 //   explosion shows from about 360 ms and is bright a few frames later; the action's attack frame is 420 ms (+ one tick), so the 10 segment numbers are up by
-//   then and the mist is gone (a Gone event removes it): --flyms 700 shows the explosion at the mist (not on the hero) with the 10 segment numbers.
+//   then and the mist is gone (a Gone event removes it): --flyms 700 shows the explosion at the mist (not on the character) with the 10 segment numbers.
 //   The shot also pays Flame Haze (its cooldown starts, --job 210) before the cast: the blast hits the mob in the mist, so the cooldown is reset (the buff bar shows Flame Haze's timer before --flyms 100 and not after --flyms 1200).
 [Skill(WzSkillData.MistEruption, StatTables.FirePoisonMage, Page = 3, Slot = 4)]
 public sealed class MistEruption : SkillDef

@@ -43,7 +43,7 @@ public partial class MushTownGame
         DrawAuras();
     }
 
-    // The aura of every toggle skill that is on (Inferno Aura), on the hero's feet: its start art plays once, then its repeat art loops; the second layer (WZ start0 / repeat0) plays with the first. A dead hero shows none.
+    // The aura of every toggle skill that is on (Inferno Aura), on the character's feet: its start art plays once, then its repeat art loops; the second layer (WZ start0 / repeat0) plays with the first. A dead character shows none.
     // Only his own screen has it: the others are not told that the toggle is on (the pulses reach them as casts).
     private void DrawAuras()
     {
@@ -64,7 +64,7 @@ public partial class MushTownGame
         }
     }
 
-    // A toggle skill's aura goes out (the key, or the MP ran out): its end art plays once on the hero's feet, both layers.
+    // A toggle skill's aura goes out (the key, or the MP ran out): its end art plays once on the character's feet, both layers.
     private void SpawnAuraEnd(WzSkillData wz)
     {
         foreach (string layer in new[] { "end", "end0" })
@@ -163,7 +163,7 @@ public partial class MushTownGame
         }
     }
 
-    // The end effects of this step: the hero's float ended by the Jump key or the time limit (a landing is no end), and each
+    // The end effects of this step: the character's float ended by the Jump key or the time limit (a landing is no end), and each
     // peer whose fly pose ended into a jump (the pose is all a peer sends: a landing shows as a stand, walk, prone or ladder).
     private void SpawnFloatEnds()
     {
@@ -175,7 +175,7 @@ public partial class MushTownGame
     private WzSkillData FloatWz => _wzSkills[WzSkillData.ManaWave].Children.Single(c => c.SkillId == WzSkillData.ManaWaveFloat); // the start check proves it is there
 
     // Our own cast or a peer's echo: a WZ effect anchors its WZ origin at the caster's feet. Casts without art skip silently.
-    private void SpawnCastFx(int skill, float x, float y, bool facingRight, int actor = SkillFx.HeroActor)
+    private void SpawnCastFx(int skill, float x, float y, bool facingRight, int actor = SkillFx.LocalActor)
     {
         var view = ClientSkills.Default.For(skill);
         if (!view.ShowsCastFx) return; // Teleport Mastery: always on, a trigger: no effect/effect0 (the local cast and a peer's echo both land here)
@@ -201,7 +201,7 @@ public partial class MushTownGame
         fx.X = x; fx.Y = origins == null ? y - SkillFx.CastDy : y; fx.FacingRight = facingRight;
         view.AfterCastFx(this, wz!, x, y, facingRight); // after the cast effect: the shots pose that one (_fx[0]) (Meteor Shower's meteors)
         // A second cast layer that plays together with the first (Elemental Adaptation's effect0; WZ z -2): drawn behind the caster's avatar,
-        // so the column wraps the hero (the first layer is in front).
+        // so the column wraps the character (the first layer is in front).
         if (wz != null && wz.Art.TryGetValue("effect1", out var front)) // a second layer in front (Poison Mist's effect1), plays together with the first
         {
             var top = TakeFx();

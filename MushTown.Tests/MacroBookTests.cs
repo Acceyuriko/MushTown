@@ -68,11 +68,11 @@ public class MacroBookTests
         try
         {
             var store = new SaveStore();
-            var hero = store.CreateHero(0, 0, "hero", 210);
-            MacroBook.Ensure(hero);
-            hero.Macros![0] = new List<int> { WzSkillData.FlameOrb, WzSkillData.ElementalAdaptation, WzSkillData.PoisonBreath };
-            hero.Macros[3][1] = WzSkillData.EnergyBolt;
-            hero.KeyPresets = new() { new() { ["D1"] = "Macro:0", ["G"] = "Macro:3" }, new(), new() };
+            var chara = store.CreateChara(0, 0, "hero", 210);
+            MacroBook.Ensure(chara);
+            chara.Macros![0] = new List<int> { WzSkillData.FlameOrb, WzSkillData.ElementalAdaptation, WzSkillData.PoisonBreath };
+            chara.Macros[3][1] = WzSkillData.EnergyBolt;
+            chara.KeyPresets = new() { new() { ["D1"] = "Macro:0", ["G"] = "Macro:3" }, new(), new() };
             store.Save(path);
             var loaded = SaveStore.Load(path).Saves[0]!.Slots[0]!;
             CollectionAssert.AreEqual(new[] { WzSkillData.FlameOrb, WzSkillData.ElementalAdaptation, WzSkillData.PoisonBreath }, loaded.Macros![0]);
@@ -93,7 +93,7 @@ public class MacroBookTests
         try
         {
             var store = new SaveStore();
-            store.CreateHero(0, 0, "hero", 210);
+            store.CreateChara(0, 0, "hero", 210);
             store.Save(path);
             var loaded = SaveStore.Load(path).Saves[0]!.Slots[0]!;
             Assert.IsNull(loaded.Macros);

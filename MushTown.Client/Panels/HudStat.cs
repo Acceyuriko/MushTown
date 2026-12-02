@@ -63,7 +63,7 @@ public partial class MushTownGame
         // the portrait stands on the white block: real gear and the current look
         var feet = new GameObject { NoHit = true };
         feet.Add(new Rect(new Rectangle(_statLay.Get("feetX", 236), _statLay.Get("feetY", 159), 1, 1)));
-        feet.Add(new AvatarPreview(this, "stand1", false, chara: () => Hero));
+        feet.Add(new AvatarPreview(this, "stand1", false, chara: () => Chara));
         body.AddChild(feet);
         var job = new GameObject();
         job.Add(new Rect(new Rectangle(
@@ -75,9 +75,9 @@ public partial class MushTownGame
         lv.Add(new Rect(new Rectangle(
             _statLay.Get("lvX", 244) - _statLay.Get("lvW", 80) / 2,
             _statLay.Get("lvY", 33), _statLay.Get("lvW", 80), 10)));
-        lv.Add(new Text { Value = () => $"Lv. {Hero?.Level ?? 1}", Ink = new Color(90, 95, 105), Align = TextAlign.Center, Line = TextLine.Top });
+        lv.Add(new Text { Value = () => $"Lv. {Chara?.Level ?? 1}", Ink = new Color(90, 95, 105), Align = TextAlign.Center, Line = TextLine.Top });
         body.AddChild(lv);
-        body.Add(new NamePlate(() => Hero?.Name ?? "",
+        body.Add(new NamePlate(() => Chara?.Name ?? "",
             _statLay.Get("nameX", 236), _statLay.Get("nameY", 162)));
         body.Add(new Picture("ui/stat_x.png", StatXRect().X, StatXRect().Y));
         body.AddChild(PanelButton(StatDragRect(), "", () => _dragStat = _uiScene.LastClick - _statPos));
@@ -87,7 +87,7 @@ public partial class MushTownGame
 
     // The job name in the top-left pill, as plain text: the class the create
     // page picked.
-    private string JobLabel() => JobNames.Of(Hero?.Job ?? StatTables.FirePoisonMage);
+    private string JobLabel() => JobNames.Of(Chara?.Job ?? StatTables.FirePoisonMage);
 
     // The stats page: the official panel art with the live numbers.
     private void BuildStatPage(GameObject body)

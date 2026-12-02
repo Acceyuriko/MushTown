@@ -4,7 +4,7 @@ using MushTown.Shared;
 namespace MushTown.Client;
 
 // The buff bar at the top right of the HUD: the live buff icons side by side, no frame and no padding.
-// Each icon is the icon of the buffed skill, with the countdown (TimerOverlay) on it. A timed buff of the hero (Epic Adventure) and a summon of the player (Ifrit, the totem) are buffs too: the icon with the time left.
+// Each icon is the icon of the buffed skill, with the countdown (TimerOverlay) on it. A timed buff of the character (Epic Adventure) and a summon of the player (Ifrit, the totem) are buffs too: the icon with the time left.
 public partial class MushTownGame
 {
     // Every number of the bar lives in layouts/panel-buff.json.
@@ -14,7 +14,7 @@ public partial class MushTownGame
     public const int BuffIconSize = 32;
     // The live buffs: the skill id and its time, in id order.
     private readonly List<(int id, SkillTimer timer)> _liveBuffs = new();
-    private readonly HiddenSummons _hiddenSummons = new(); // the summons of the hero that the server hid because he is dead: only their buff icon is left
+    private readonly HiddenSummons _hiddenSummons = new(); // the summons of the character that the server hid because he is dead: only their buff icon is left
 
     // The buff bar object. The HUD chain puts it in the game scene. The art is one object that the clicks go through; over it lie
     // maxCount hover cells (one for each place an icon can stand, counted from the right edge), each with the skill window's tooltip of
@@ -81,7 +81,7 @@ public partial class MushTownGame
         if (layers > 0) _countedIcons.Add(new BuffCount(_wzSkills[id].Icon, layers, top, id));
     }
 
-    // The live buffs of this frame: the timed buffs of the hero (Epic Adventure) and the summons of the player (the look holds their time left and the whole time).
+    // The live buffs of this frame: the timed buffs of the character (Epic Adventure) and the summons of the player (the look holds their time left and the whole time).
     private List<(int id, SkillTimer timer)> LiveBuffs()
     {
         _liveBuffs.Clear();
@@ -104,7 +104,7 @@ public partial class MushTownGame
     }
 }
 
-// The summons of the hero that follow him (Ifrit) and are hidden while he is dead: the server takes their look away (a gone event), but the buff bar keeps their icon with the time that is left, and
+// The summons of the character that follow him (Ifrit) and are hidden while he is dead: the server takes their look away (a gone event), but the buff bar keeps their icon with the time that is left, and
 // the time runs on. The revive tells the summon again (Show), a summon whose time ran out is dropped. Held by the player's own client only.
 public sealed class HiddenSummons
 {

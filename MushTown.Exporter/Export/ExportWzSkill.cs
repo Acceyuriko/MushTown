@@ -170,7 +170,7 @@ public static partial class Export
     }
 
     // One more art layer: the canvas lists node at path (under the skill node) kept in Art[key] with its png paths in Frames, so the three lists have the
-    // same count: effect0 (the cast's back layer, z -2 in WZ: it plays together with effect, behind the hero), Elemental Adaptation's special (the block art, saved as block;
+    // same count: effect0 (the cast's back layer, z -2 in WZ: it plays together with effect, behind the character), Elemental Adaptation's special (the block art, saved as block;
     // special0, the faint back column with the floor ring, is not used: one layer is played per block), the tiles. The origins and delays come from the Base node of the same path.
     internal static bool SaveLayer(ExportContext ctx, Wz_Node? canvas, Wz_Node meta, WzSkillData data, string path, string key)
     {

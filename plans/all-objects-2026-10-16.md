@@ -331,7 +331,7 @@ Probe, carry, art, sim.
   PeerArt on _world children (spawn-or-update ApplyRemote,
   RemovePeer/ClearPeers pair the dict with RemoveChild); plates are
   sibling PlateArt (peers fill on Name events + spawn-pull, the
-  hero's syncs per frame + once after shot staging). Draw stays in
+  the character's syncs per frame + once after shot staging). Draw stays in
   the y-sorted list. SCOPE CUT: NPCs + talk clicks move to S8 —
   Quest.cs:80 rules static NPCs read MapData direct (no view copy),
   their tree home is the S8 map object, and click-through-tree

@@ -17,7 +17,7 @@ namespace MushTown.Skills;
 // Shot:
 //   Flame Haze (2121011, a single-target fire hit) throws a ball: the ball leaves at the action's attack frame (540 ms), flies to the one nearest mob ahead and
 //   explodes there, so --flyms 1200 shows the 15 segment numbers on that mob (it also stuns and slows it and burns it 1 s later); --screen skill --skilltab 4 shows its page IV cell.
-//   It also forms one Poison Mist (a zone of Poison Mist's own numbers) at the cast, where the ball is thrown to (the hero's feet when no mob is ahead), standing from 540 ms (the first server tick after it, 600 ms at the latest), before the body action ends (660 ms): --flyms 1700 shows the mist standing up.
+//   It also forms one Poison Mist (a zone of Poison Mist's own numbers) at the cast, where the ball is thrown to (the character's feet when no mob is ahead), standing from 540 ms (the first server tick after it, 600 ms at the latest), before the body action ends (660 ms): --flyms 1700 shows the mist standing up.
 //   Flame Haze (2121011, with --flyms) shows the ball, then on the mob its special (FlameHazeFx): the first fire burst 1.2 s after the hit, then two every
 //   1.38 s up to 10 s, each a random one of the four WZ styles at a random spot on the body; --flyms 2600..4500 shows several bursts at once.
 [Skill(WzSkillData.FlameHaze, StatTables.FirePoisonMage, Page = 3, Slot = 6)]

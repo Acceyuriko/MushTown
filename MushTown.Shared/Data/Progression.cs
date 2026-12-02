@@ -18,7 +18,7 @@ public static class Progression
     // revision oldid=547329 (last edit 2026-09-11), fetched through the wiki API on 2026-12-01 and copied row by row;
     // the page lists levels 1..300 and "N/A" for level 300. WZ has no EXP table (.dsh/research/drop-tables.md 2.1 has
     // 200..240 of the same numbers). The wiki also has levels 1..199, but the project keeps its own old linear curve
-    // there (a no-save or test character at a low level; every real hero starts at 200).
+    // there (a no-save or test character at a low level; every real character starts at 200).
     public static long ExpNext(int level) => level switch
     {
         < 200 => 20L * level + 15,
@@ -53,7 +53,7 @@ public static class Progression
     // AP a character gets on every level-up (the official rule; the 5 x level part of StartAp).
     public const int ApPerLevel = 5;
 
-    // A new hero starts at level 200 with every AP spent on the class's main stat.
+    // A new character starts at level 200 with every AP spent on the class's main stat.
     // Total AP follows the v271 4th-job formula 14 + 5 per level (.dsh/research/character-baseline.md).
     public const int StartLevel = 200;
     public const int StartAp = 14 + ApPerLevel * StartLevel;
@@ -82,11 +82,11 @@ public static class Progression
         }
     }
 
-    // A new hero is born with full pools. The real max (with passives) lives in the game's stat
+    // A new character is born with full pools. The real max (with passives) lives in the game's stat
     // snapshot, so the save holds this "full" value and the first frame in the game clamps it down.
     public const long FullPool = long.MaxValue;
 
-    // Pools never exceed the max (a skill expiring or a new hero's FullPool shrinks them; never heals).
+    // Pools never exceed the max (a skill expiring or a new character's FullPool shrinks them; never heals).
     public static void ClampPools(CharaSlot chara, long maxHp, long maxMp)
     {
         chara.Hp = Math.Min(chara.Hp, maxHp);
@@ -161,17 +161,17 @@ public static class Progression
         return true;
     }
 
-    // The most V points a hero can hold (the Nodestone text: "maximum amount of V Points (x9999)").
+    // The most V points a character can hold (the Nodestone text: "maximum amount of V Points (x9999)").
     public const int MaxVPoints = 9999;
 
     // The V points count uses of a V point item give. When the first use unlocks a node (unlocks, VMatrixData.Unlocks) that use gives none.
     public static int VPointsOf(ItemData item, int count, bool unlocks) => (count - (unlocks ? 1 : 0)) * item.VPoints;
 
-    // The most of a V point item (a gemstone) the hero can use at once: what the bag has, and what the 9999 cap leaves room for (the unlocking use takes no room).
+    // The most of a V point item (a gemstone) the character can use at once: what the bag has, and what the 9999 cap leaves room for (the unlocking use takes no room).
     public static int MaxVPointUse(CharaSlot chara, ItemData item, bool unlocks = false) =>
         Math.Min(Inventory.Count(chara, "use", item.ItemId), (MaxVPoints - chara.VPoints) / item.VPoints + (unlocks ? 1 : 0));
 
-    // Uses count of a V point item: they leave the USE bag and the hero gets VPointsOf of them (and, when unlocks, the node of the item's OpenCore opens).
+    // Uses count of a V point item: they leave the USE bag and the character gets VPointsOf of them (and, when unlocks, the node of the item's OpenCore opens).
     // False, and nothing changes, when the bag has fewer or the points would pass MaxVPoints.
     public static bool UseVPointItem(CharaSlot chara, ItemData item, int count = 1, bool unlocks = false)
     {

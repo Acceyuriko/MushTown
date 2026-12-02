@@ -247,7 +247,7 @@ public List<int>? DecOrder { get; set; } // DEC 页每格的 item id，0 = 空
 - 画 `Equip/main/backgrnd`。
 - Equipment 页：画 Equipment 页签 selected 图、Pet 页签 normal 图；画 `EquipTab/canvas:equip`。
 - Pet 页：画 Pet 页签 selected 图、Equipment 页签 normal 图；画 `PetTab/canvas:pet`。
-- Equipment 页遍历 `Hero.Equips`：
+- Equipment 页遍历 `Chara.Equips`：
   - 有 `Wp`：在 Weapon 格画图标。
   - 有 `Ma`：在 Top 格画图标。
   - 有 `MaPn`：在 Top 格画图标，Bottom 格画红色锁。
@@ -264,11 +264,11 @@ public List<int>? DecOrder { get; set; } // DEC 页每格的 item id，0 = 空
 
 - 画 `Deco/main/backgrnd`。
 - Outfits / Android / Damage Skins 三个页签都注册点击，按当前页画 selected / normal 图。
-- Outfits 页：画 `CoordiTab/canvas:coordi`。遍历 `Hero.CashWorn`：
+- Outfits 页：画 `CoordiTab/canvas:coordi`。遍历 `Chara.CashWorn`：
   - `ItemData.Slot == "Wp"` → Weapon 格。
   - `ItemData.Slot == "Ma"` → Top 格；`MaPn` → Top 格、Bottom 格红色锁；`Pn` → Bottom 格；`So` → Shoes 格。
-  - `Hairs` 里 `Cosmetic == Hero.Hair` 的 ItemId → Hair 格。
-  - `Faces` 里 `Cosmetic == Hero.Face` 的 ItemId → Face 格。
+  - `Hairs` 里 `Cosmetic == Chara.Hair` 的 ItemId → Hair 格。
+  - `Faces` 里 `Cosmetic == Chara.Face` 的 ItemId → Face 格。
 - Android 页：画 `AndroidTab/canvas:and`，只画空白格。
 - Damage Skins 页：画 `DamageSkinTab/canvas:and`，只画空白格。
 - 图标都挂 `ItemTip`。

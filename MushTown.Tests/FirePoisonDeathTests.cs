@@ -150,7 +150,7 @@ public partial class FirePoisonCombatTests
     }
 }
 
-// The timed buffs and the toggles of the hero run on the Fighter clock, which the Client ticks every frame, dead or not (the toggles only while he lives: UpdateWorld): a timed buff keeps counting
+// The timed buffs and the toggles of the character run on the Fighter clock, which the Client ticks every frame, dead or not (the toggles only while he lives: UpdateWorld): a timed buff keeps counting
 // down while he is dead and has the time that is left when he lives again; one whose time ran out while he was dead is gone; a toggle that is on is still on after the dead time and has paid nothing.
 [TestClass]
 public class FighterDeathTests

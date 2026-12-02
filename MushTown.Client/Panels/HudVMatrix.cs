@@ -4,7 +4,7 @@ using MushTown.Shared;
 namespace MushTown.Client;
 
 // The V Matrix window (UI/VMatrixUI.img): the 4 job nodes, the 6 boost nodes and the 19 common nodes of the Fire/Poison group, each cell
-// with its icon and its level "current/max" read from the hero. Every cell is open except the two GemOnly nodes until their gem opens them (VMatrixData.IsLocked: Locked art, the WZ desc_disabled tip, no upgrade). A click on a cell opens the upgrade box and Reset asks first (HudVMatrixPopup.cs).
+// with its icon and its level "current/max" read from the character. Every cell is open except the two GemOnly nodes until their gem opens them (VMatrixData.IsLocked: Locked art, the WZ desc_disabled tip, no upgrade). A click on a cell opens the upgrade box and Reset asks first (HudVMatrixPopup.cs).
 // The art is baked in assets/ui/vmatrix_*.png (ExportVMatrixUi) and every number lives in layouts/panel-vmatrix.json.
 public sealed partial class VMatrixWindow : UiWindow
 {
@@ -31,7 +31,7 @@ public sealed partial class VMatrixWindow : UiWindow
         var root = new GameObject();
         root.Add(new Rect(Rect())); // the window box: the children ride it
         root.Add(new Picture("ui/vmatrix_bg.png"));
-        root.Add(new RightLabel((ui, text) => ui.GetMeso(text), () => PointsOf(_game.Hero).ToString(), _lay.Get("vPointRight", 302), _lay.Get("vPointY", 61), () => Color.White));
+        root.Add(new RightLabel((ui, text) => ui.GetMeso(text), () => PointsOf(_game.Chara).ToString(), _lay.Get("vPointRight", 302), _lay.Get("vPointY", 61), () => Color.White));
         root.AddChild(MapWindowParts.TitleDrag(this, TitleRect()));
 
         // the three groups: the nodes in WZ order (job, boost, common) on the WZ slots
@@ -46,7 +46,7 @@ public sealed partial class VMatrixWindow : UiWindow
         root.AddChild(StateButton("ui/vmatrix_box", _lay.Get("boxX", 380), _lay.Get("boxY", 132), _lay.Get("boxW", 66), _lay.Get("boxH", 68), _lay.Get("boxHoverDx", -2), _lay.Get("boxHoverDy", -2), null, hasPressed: false));
         root.AddChild(StateButton("ui/vmatrix_special", _lay.Get("specialX", 347), _lay.Get("specialY", 98), _lay.Get("specialW", 135), _lay.Get("specialH", 29), _lay.Get("specialHoverDx", 2), 0, null));
         // Reset works while some V points sit in nodes (the WZ tips of both states); Convert is not made yet, so it shows the disabled art and takes no mouse
-        bool canReset = _game.Hero != null && data.Refundable(_game.Hero) > 0;
+        bool canReset = _game.Chara != null && data.Refundable(_game.Chara) > 0;
         var reset = StateButton("ui/vmatrix_reset", _lay.Get("resetX", 327), _lay.Get("resetY", 57), _lay.Get("resetW", 76), _lay.Get("resetH", 23), 0, 0, canReset ? AskReset : null,
             canReset ? "Resets and refunds allocated V Points." : "You haven't allocated enough Nodes to reset.", disabled: () => !canReset);
         root.AddChild(reset);
@@ -75,9 +75,9 @@ public sealed partial class VMatrixWindow : UiWindow
         return new Point(lay.Get("slotX", 63) + col * lay.Get("slotStepX", 78) - lay.Get("cellOriginX", 34), y - lay.Get("cellOriginY", 39));
     }
 
-    // What the window shows of a hero: a session with no hero (--host and --join have no save) shows 0 V points and every node at level 0.
-    internal static int PointsOf(CharaSlot? hero) => hero?.VPoints ?? 0;
-    internal static int LevelOf(CharaSlot? hero, VNode node) => hero == null ? 0 : VMatrixData.Level(hero, node);
+    // What the window shows of a character: a session with no character (--host and --join have no save) shows 0 V points and every node at level 0.
+    internal static int PointsOf(CharaSlot? chara) => chara?.VPoints ?? 0;
+    internal static int LevelOf(CharaSlot? chara, VNode node) => chara == null ? 0 : VMatrixData.Level(chara, node);
 
     private void Close() { OnClosed(); Show = false; }
 
@@ -87,9 +87,9 @@ public sealed partial class VMatrixWindow : UiWindow
         _game.LoadTexture($"ui/vmatrix_node_{node.Id}_g.png");
         var o = new GameObject();
         o.Add(new Rect(new Rectangle(at.X, at.Y, _lay.Get("cellW", 58), _lay.Get("cellH", 68))));
-        o.Add(new Button { Kind = ButtonKind.Click, OnClick = () => { if (_game.Hero != null && !VMatrixData.IsLocked(_game.Hero, node)) OpenUpgrade(node); } }); // a session with no hero has nothing to pay with; a locked node cannot be raised
-        o.Add(new NodeCell(node, () => LevelOf(_game.Hero, node)));
-        o.Add(new NodeTip(node, () => NextRank(node), () => _game.Hero != null && VMatrixData.IsLocked(_game.Hero, node), () => _game.NodeSkillView(node)));
+        o.Add(new Button { Kind = ButtonKind.Click, OnClick = () => { if (_game.Chara != null && !VMatrixData.IsLocked(_game.Chara, node)) OpenUpgrade(node); } }); // a session with no character has nothing to pay with; a locked node cannot be raised
+        o.Add(new NodeCell(node, () => LevelOf(_game.Chara, node)));
+        o.Add(new NodeTip(node, () => NextRank(node), () => _game.Chara != null && VMatrixData.IsLocked(_game.Chara, node), () => _game.NodeSkillView(node)));
         return o;
     }
 
@@ -107,7 +107,7 @@ public sealed partial class VMatrixWindow : UiWindow
     // The tip line of a node: what its next rank costs (the V points of the next level), or that it is at its max.
     private string NextRank(VNode node)
     {
-        int level = LevelOf(_game.Hero, node);
+        int level = LevelOf(_game.Chara, node);
         return level >= node.MaxLevel ? "Max Rank" : $"Next Rank: {_game.VMatrix.LevelCost(node, level + 1)} V Points";
     }
 

@@ -27,58 +27,58 @@ public class GemUnlockTests
         return data;
     }
 
-    private static CharaSlot Hero(int vPoints, params ItemData[] gems)
+    private static CharaSlot Chara(int vPoints, params ItemData[] gems)
     {
-        var hero = new CharaSlot { VPoints = vPoints, Use = gems.ToDictionary(g => g.ItemId, _ => 10) };
-        Inventory.Ensure(hero);
-        return hero;
+        var chara = new CharaSlot { VPoints = vPoints, Use = gems.ToDictionary(g => g.ItemId, _ => 10) };
+        Inventory.Ensure(chara);
+        return chara;
     }
 
     // The box counts and uses the way the window does: Unlocks first, then the quantity.
-    private static bool Use(VMatrixData data, CharaSlot hero, ItemData gem, int count) =>
-        Progression.UseVPointItem(hero, gem, count, data.Unlocks(hero, gem));
+    private static bool Use(VMatrixData data, CharaSlot chara, ItemData gem, int count) =>
+        Progression.UseVPointItem(chara, gem, count, data.Unlocks(chara, gem));
 
     [TestMethod]
     public void Amazing_RopeLiftIsOpenFromTheStart_SoItAlwaysGivesItsTwoPoints()
     {
         var data = Data();
-        var hero = Hero(0, Amazing);
-        Assert.IsFalse(data.Unlocks(hero, Amazing));
-        Assert.IsTrue(Use(data, hero, Amazing, 1));
-        Assert.IsTrue(Use(data, hero, Amazing, 3));
-        Assert.AreEqual((8, 6), (hero.VPoints, Inventory.Count(hero, "use", Amazing.ItemId)));
-        Assert.AreEqual(0, hero.OpenedNodes.Count);
+        var chara = Chara(0, Amazing);
+        Assert.IsFalse(data.Unlocks(chara, Amazing));
+        Assert.IsTrue(Use(data, chara, Amazing, 1));
+        Assert.IsTrue(Use(data, chara, Amazing, 3));
+        Assert.AreEqual((8, 6), (chara.VPoints, Inventory.Count(chara, "use", Amazing.ItemId)));
+        Assert.AreEqual(0, chara.OpenedNodes.Count);
     }
 
     [TestMethod]
     public void MirrorWorld_FirstUseUnlocksTheNodeAndKeepsThePoints_ThenItGivesFive()
     {
         var data = Data();
-        var hero = Hero(100, MirrorWorld);
+        var chara = Chara(100, MirrorWorld);
         var node = data.Node(ArachnidReflection);
-        Assert.IsTrue(VMatrixData.IsLocked(hero, node));
-        Assert.IsTrue(data.Unlocks(hero, MirrorWorld));
-        Assert.IsTrue(Use(data, hero, MirrorWorld, 1));
-        Assert.AreEqual((100, 9), (hero.VPoints, Inventory.Count(hero, "use", MirrorWorld.ItemId)));
-        Assert.IsFalse(VMatrixData.IsLocked(hero, node));
-        Assert.IsFalse(data.Unlocks(hero, MirrorWorld));
-        Assert.IsTrue(VMatrixData.IsLocked(hero, data.Node(SolarCrest))); // the other gem node stays locked
-        Assert.IsTrue(Use(data, hero, MirrorWorld, 1));
-        Assert.AreEqual((105, 8), (hero.VPoints, Inventory.Count(hero, "use", MirrorWorld.ItemId)));
+        Assert.IsTrue(VMatrixData.IsLocked(chara, node));
+        Assert.IsTrue(data.Unlocks(chara, MirrorWorld));
+        Assert.IsTrue(Use(data, chara, MirrorWorld, 1));
+        Assert.AreEqual((100, 9), (chara.VPoints, Inventory.Count(chara, "use", MirrorWorld.ItemId)));
+        Assert.IsFalse(VMatrixData.IsLocked(chara, node));
+        Assert.IsFalse(data.Unlocks(chara, MirrorWorld));
+        Assert.IsTrue(VMatrixData.IsLocked(chara, data.Node(SolarCrest))); // the other gem node stays locked
+        Assert.IsTrue(Use(data, chara, MirrorWorld, 1));
+        Assert.AreEqual((105, 8), (chara.VPoints, Inventory.Count(chara, "use", MirrorWorld.ItemId)));
     }
 
     [TestMethod]
     public void UsingSeveralAtOnce_TheFirstUnlocks_TheRestGivePoints()
     {
         var data = Data();
-        var hero = Hero(0, MirrorWorld, Mitra);
-        Assert.AreEqual(10, Progression.VPointsOf(MirrorWorld, 3, data.Unlocks(hero, MirrorWorld))); // the preview of the box: 2 x 5
-        Assert.IsTrue(Use(data, hero, MirrorWorld, 3));
-        Assert.AreEqual((10, 7), (hero.VPoints, Inventory.Count(hero, "use", MirrorWorld.ItemId)));
-        Assert.IsTrue(hero.OpenedNodes.Contains(ArachnidReflection));
-        Assert.IsTrue(Use(data, hero, Mitra, 2)); // Mitra's: 1 unlocks Solar Crest, 1 gives 15
-        Assert.AreEqual((25, 8), (hero.VPoints, Inventory.Count(hero, "use", Mitra.ItemId)));
-        Assert.IsTrue(hero.OpenedNodes.Contains(SolarCrest));
+        var chara = Chara(0, MirrorWorld, Mitra);
+        Assert.AreEqual(10, Progression.VPointsOf(MirrorWorld, 3, data.Unlocks(chara, MirrorWorld))); // the preview of the box: 2 x 5
+        Assert.IsTrue(Use(data, chara, MirrorWorld, 3));
+        Assert.AreEqual((10, 7), (chara.VPoints, Inventory.Count(chara, "use", MirrorWorld.ItemId)));
+        Assert.IsTrue(chara.OpenedNodes.Contains(ArachnidReflection));
+        Assert.IsTrue(Use(data, chara, Mitra, 2)); // Mitra's: 1 unlocks Solar Crest, 1 gives 15
+        Assert.AreEqual((25, 8), (chara.VPoints, Inventory.Count(chara, "use", Mitra.ItemId)));
+        Assert.IsTrue(chara.OpenedNodes.Contains(SolarCrest));
         Assert.AreEqual(0, Progression.VPointsOf(Mitra, 1, true)); // one gem that only unlocks: no points
     }
 
@@ -87,13 +87,13 @@ public class GemUnlockTests
     public void The9999Cap_CountsOnlyTheUsesThatGivePoints()
     {
         var data = Data();
-        var hero = Hero(9990, MirrorWorld);
-        Assert.AreEqual(2, Progression.MaxVPointUse(hero, MirrorWorld, data.Unlocks(hero, MirrorWorld))); // 1 unlock + 1 x 5 (9 points of room)
-        Assert.IsFalse(Use(data, hero, MirrorWorld, 3)); // 1 unlock + 2 x 5 = 10 points: over the top
-        Assert.AreEqual((9990, 10, 0), (hero.VPoints, Inventory.Count(hero, "use", MirrorWorld.ItemId), hero.OpenedNodes.Count));
-        Assert.IsTrue(Use(data, hero, MirrorWorld, 2));
-        Assert.AreEqual((9995, 8), (hero.VPoints, Inventory.Count(hero, "use", MirrorWorld.ItemId)));
-        var full = Hero(9999, Mitra);
+        var chara = Chara(9990, MirrorWorld);
+        Assert.AreEqual(2, Progression.MaxVPointUse(chara, MirrorWorld, data.Unlocks(chara, MirrorWorld))); // 1 unlock + 1 x 5 (9 points of room)
+        Assert.IsFalse(Use(data, chara, MirrorWorld, 3)); // 1 unlock + 2 x 5 = 10 points: over the top
+        Assert.AreEqual((9990, 10, 0), (chara.VPoints, Inventory.Count(chara, "use", MirrorWorld.ItemId), chara.OpenedNodes.Count));
+        Assert.IsTrue(Use(data, chara, MirrorWorld, 2));
+        Assert.AreEqual((9995, 8), (chara.VPoints, Inventory.Count(chara, "use", MirrorWorld.ItemId)));
+        var full = Chara(9999, Mitra);
         Assert.AreEqual(1, Progression.MaxVPointUse(full, Mitra, data.Unlocks(full, Mitra)));
         Assert.IsTrue(Use(data, full, Mitra, 1)); // only the unlock
         Assert.AreEqual((9999, 9), (full.VPoints, Inventory.Count(full, "use", Mitra.ItemId)));
@@ -104,19 +104,19 @@ public class GemUnlockTests
     public void ALockedNode_CannotBeRaised_UntilItsGemOpensIt()
     {
         var data = Data();
-        var hero = Hero(500, MirrorWorld);
+        var chara = Chara(500, MirrorWorld);
         var node = data.Node(ArachnidReflection);
-        Assert.IsFalse(data.TryUpgrade(hero, node, 1));
-        Assert.IsFalse(data.CanRaise(hero, node, 0));
-        Assert.AreEqual((500, 0), (hero.VPoints, VMatrixData.Level(hero, node)));
-        Assert.IsTrue(data.TryUpgrade(hero, data.Node(RopeLift), 1)); // an open node is raised as before
-        Use(data, hero, MirrorWorld, 1);
-        Assert.IsTrue(data.TryUpgrade(hero, node, 1));
-        Assert.AreEqual(1, VMatrixData.Level(hero, node));
-        hero.Mesos = 10_000_000;
+        Assert.IsFalse(data.TryUpgrade(chara, node, 1));
+        Assert.IsFalse(data.CanRaise(chara, node, 0));
+        Assert.AreEqual((500, 0), (chara.VPoints, VMatrixData.Level(chara, node)));
+        Assert.IsTrue(data.TryUpgrade(chara, data.Node(RopeLift), 1)); // an open node is raised as before
+        Use(data, chara, MirrorWorld, 1);
+        Assert.IsTrue(data.TryUpgrade(chara, node, 1));
+        Assert.AreEqual(1, VMatrixData.Level(chara, node));
+        chara.Mesos = 10_000_000;
         data.ResetMeso = 10_000_000;
-        Assert.IsTrue(data.TryReset(hero));
-        Assert.IsFalse(VMatrixData.IsLocked(hero, node)); // a reset does not lock it again
+        Assert.IsTrue(data.TryReset(chara));
+        Assert.IsFalse(VMatrixData.IsLocked(chara, node)); // a reset does not lock it again
     }
 
     [TestMethod]
@@ -126,9 +126,9 @@ public class GemUnlockTests
         try
         {
             var store = new SaveStore();
-            var hero = store.CreateHero(0, 0, "hero", 210);
-            Assert.AreEqual(0, hero.OpenedNodes.Count);
-            hero.OpenedNodes.Add(ArachnidReflection);
+            var chara = store.CreateChara(0, 0, "hero", 210);
+            Assert.AreEqual(0, chara.OpenedNodes.Count);
+            chara.OpenedNodes.Add(ArachnidReflection);
             store.Save(path);
             var loaded = SaveStore.Load(path).Saves[0]!.Slots[0]!;
             CollectionAssert.AreEquivalent(new[] { ArachnidReflection }, loaded.OpenedNodes.ToArray());
@@ -139,17 +139,17 @@ public class GemUnlockTests
         }
     }
 
-    // A new hero has Amazing, Experience, Skill and Ultimate (one each); Mirror World and Mitra's come from Bosses and are not given.
+    // A new character has Amazing, Experience, Skill and Ultimate (one each); Mirror World and Mitra's come from Bosses and are not given.
     [TestMethod]
-    public void CreateHero_HasFourGemstones_NotMirrorWorldOrMitras()
+    public void CreateChara_HasFourGemstones_NotMirrorWorldOrMitras()
     {
-        var hero = new SaveStore().CreateHero(0, 0, "hero", 210);
-        CollectionAssert.AreEquivalent(new[] { 2436037, 2439279, 2435770, 2830630 }, SaveStore.NewHeroGemstones);
-        foreach (int gem in SaveStore.NewHeroGemstones)
-            Assert.AreEqual(1, Inventory.Count(hero, "use", gem), $"gemstone {gem}");
-        Assert.AreEqual(0, Inventory.Count(hero, "use", MirrorWorld.ItemId));
-        Assert.AreEqual(0, Inventory.Count(hero, "use", Mitra.ItemId));
-        Assert.AreEqual(0, Inventory.Count(hero, "use", 2438412)); // the other Mirror World item
+        var chara = new SaveStore().CreateChara(0, 0, "hero", 210);
+        CollectionAssert.AreEquivalent(new[] { 2436037, 2439279, 2435770, 2830630 }, SaveStore.NewCharaGemstones);
+        foreach (int gem in SaveStore.NewCharaGemstones)
+            Assert.AreEqual(1, Inventory.Count(chara, "use", gem), $"gemstone {gem}");
+        Assert.AreEqual(0, Inventory.Count(chara, "use", MirrorWorld.ItemId));
+        Assert.AreEqual(0, Inventory.Count(chara, "use", Mitra.ItemId));
+        Assert.AreEqual(0, Inventory.Count(chara, "use", 2438412)); // the other Mirror World item
     }
 
     // The exported data (needs assets): exactly the two Boss nodes are GemOnly, each is the openCore of a gem group, Amazing opens Rope Lift (not GemOnly) and the animations are the WZ animationIDs.

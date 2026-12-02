@@ -45,9 +45,9 @@ public partial class MushTownGame
     // The skill window's MACRO NOTIFIER button.
     internal void OpenMacroList() => ShowWindow(HotkeyAction.MacroList);
 
-    internal int MacroSkill(int macro, int slot) => Hero?.Macros?[macro][slot] ?? 0;
+    internal int MacroSkill(int macro, int slot) => Chara?.Macros?[macro][slot] ?? 0;
 
-    internal bool MacroEmpty(int macro) => Hero == null || MacroBook.IsEmpty(Hero, macro);
+    internal bool MacroEmpty(int macro) => Chara == null || MacroBook.IsEmpty(Chara, macro);
 
     // A click on a macro slot with a skill in it and nothing in hand: the skill comes up.
     internal void PickMacroSlot(int macro, int slot)
@@ -70,7 +70,7 @@ public partial class MushTownGame
     // 0 clears the slot; a skill that came from another macro slot moves (that slot empties).
     internal void PlaceMacroSkill(int macro, int slot, int skill, (int Macro, int Slot)? from = null)
     {
-        MacroBook.Place(Hero!, macro, slot, skill, from); // the window takes no drop without a character
+        MacroBook.Place(Chara!, macro, slot, skill, from); // the window takes no drop without a character
         SaveChara();
     }
 
@@ -92,7 +92,7 @@ public partial class MushTownGame
     {
         if (blocked) { _macro.Stop(); return; }
         foreach (var action in _input.Actions)
-            if (action.Target.Kind == BindKind.Macro && action.Fire && Hero is { } chara && !MacroBook.IsEmpty(chara, action.Target.Id))
+            if (action.Target.Kind == BindKind.Macro && action.Fire && Chara is { } chara && !MacroBook.IsEmpty(chara, action.Target.Id))
                 _macro.Start(chara.Macros![action.Target.Id]);
         _macro.Step(() => _fighter.AttackLock > 0, CastSkill);
     }

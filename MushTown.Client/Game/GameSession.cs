@@ -5,7 +5,7 @@ using MushTown.Shared;
 
 namespace MushTown.Client;
 
-// The session of one run: the log file, the net (host or join), entering the game from the menu, leaving it to the character screen, the save of the hero, and
+// The session of one run: the log file, the net (host or join), entering the game from the menu, leaving it to the character screen, the save of the character, and
 // the end of the window (UnloadContent).
 public partial class MushTownGame
 {
@@ -96,7 +96,7 @@ public partial class MushTownGame
         var kb = Keyboard.GetState(); // menu trips don't track game keys: seed edges from live state
         _input.Seed(kb);
         ReseedPortalState(); // the arrival spot, not the old one
-        RefreshStats(); // a new hero's FullPool must be real before the first frame draws (Update only clamps one frame later)
+        RefreshStats(); // a new character's FullPool must be real before the first frame draws (Update only clamps one frame later)
         ClampPoolsToMax();
         _screen = Screen.Game;
         BuildGameScene();

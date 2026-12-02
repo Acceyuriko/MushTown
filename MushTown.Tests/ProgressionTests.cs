@@ -173,14 +173,14 @@ public class ProgressionTests
         Assert.AreEqual((5, 1_010L, 4L, 4L, 4L, 4L), (chara.Level, chara.Exp, chara.Str, chara.Dex, chara.Int, chara.Luk)); // 10 + 1000 EXP, nothing else changed
     }
 
-    // The start AP and the level-up AP are put on a stat by the same function: a new Fire/Poison hero and a hero that levels up both gain on INT.
+    // The start AP and the level-up AP are put on a stat by the same function: a new Fire/Poison character and a character that levels up both gain on INT.
     [TestMethod]
     public void StartAp_AndLevelAp_SameStat()
     {
-        var hero = new SaveStore().CreateHero(0, 0, "hero", 210);
-        Assert.AreEqual((4L, 4L, 4L + Progression.StartAp, 4L), (hero.Str, hero.Dex, hero.Int, hero.Luk));
-        Progression.ApplyExp(hero, Progression.ExpNext(hero.Level), 100, 100);
-        Assert.AreEqual((4L, 4L, 4L + Progression.StartAp + Progression.ApPerLevel, 4L), (hero.Str, hero.Dex, hero.Int, hero.Luk));
+        var chara = new SaveStore().CreateChara(0, 0, "hero", 210);
+        Assert.AreEqual((4L, 4L, 4L + Progression.StartAp, 4L), (chara.Str, chara.Dex, chara.Int, chara.Luk));
+        Progression.ApplyExp(chara, Progression.ExpNext(chara.Level), 100, 100);
+        Assert.AreEqual((4L, 4L, 4L + Progression.StartAp + Progression.ApPerLevel, 4L), (chara.Str, chara.Dex, chara.Int, chara.Luk));
     }
 
     // The official table (MapleStory Wiki Experience/Leveling Tables, oldid=547329, "EXP to Next Level"; .dsh/research/drop-tables.md 2.1 has 200..240).
@@ -255,13 +255,13 @@ public class ProgressionTests
     }
 
     [TestMethod]
-    public void ClampPools_NewHeroStartsFull_OldPoolsKeepTheirValue()
+    public void ClampPools_NewCharaStartsFull_OldPoolsKeepTheirValue()
     {
-        var hero = new SaveStore().CreateHero(0, 0, "hero", 210);
-        Progression.ClampPools(hero, 29_358, 9_546); // the first frame in the game
-        Assert.AreEqual((29_358L, 9_546L), (hero.Hp, hero.Mp));
+        var chara = new SaveStore().CreateChara(0, 0, "hero", 210);
+        Progression.ClampPools(chara, 29_358, 9_546); // the first frame in the game
+        Assert.AreEqual((29_358L, 9_546L), (chara.Hp, chara.Mp));
         var old = new CharaSlot { Name = "old", Hp = 1_000, Mp = 200 };
-        Progression.ClampPools(old, 29_358, 9_546); // a loaded hero is never healed
+        Progression.ClampPools(old, 29_358, 9_546); // a loaded character is never healed
         Assert.AreEqual((1_000L, 200L), (old.Hp, old.Mp));
         Progression.ClampPools(old, 500, 100); // a smaller max pulls the pools down
         Assert.AreEqual((500L, 100L), (old.Hp, old.Mp));

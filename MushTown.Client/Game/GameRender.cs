@@ -21,19 +21,19 @@ public partial class MushTownGame
         // by feet height (lower feet draw in front; ties keep this order)
         int feetX = (int)Math.Floor(_mover.X), feetY = (int)Math.Floor(_mover.Y);
         var draws = new List<(int y, Action draw)>();
-        var hero = _save?.Slots[_slot];
+        var chara = _save?.Slots[_slot];
         draws.Add((feetY, () =>
         {
-            int centerX = hero != null ? AvatarCenterX(feetX, _mover.FacingRight, hero.Skin) : feetX;
-            if (_death.Dead) DrawDeath(hero);
+            int centerX = chara != null ? AvatarCenterX(feetX, _mover.FacingRight, chara.Skin) : feetX;
+            if (_death.Dead) DrawDeath(chara);
             else
             {
                 DrawFloatBubble(_bubble, _mover.X, _mover.Y, _mover.FacingRight); // behind the avatar
-                DrawBehindFx(SkillFx.HeroActor);
-                DrawAvatar(feetX, feetY, _mover.Action, _frame, _mover.FacingRight, hero, tint: HurtTint);
+                DrawBehindFx(SkillFx.LocalActor);
+                DrawAvatar(feetX, feetY, _mover.Action, _frame, _mover.FacingRight, chara, tint: HurtTint);
             }
-            if (hero != null)
-                DrawName(centerX - _camera.X, feetY + NameDown - _camera.Y, _heroPlate.Name, _heroPlate.Plate);
+            if (chara != null)
+                DrawName(centerX - _camera.X, feetY + NameDown - _camera.Y, _charaPlate.Name, _charaPlate.Plate);
         }
         ));
         foreach (var r in _remotes.Values.OrderBy(r => r.Id)) // peers draw their synced look, or the plain body until it arrives

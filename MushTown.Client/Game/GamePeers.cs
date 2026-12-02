@@ -2,7 +2,7 @@ using MushTown.Shared;
 
 namespace MushTown.Client;
 
-// Peers: remote heroes, their plate store, and our own plate sync.
+// Peers: remote characters, their plate store, and our own plate sync.
 public partial class MushTownGame
 {
     private void ClearPeers()
@@ -23,9 +23,9 @@ public partial class MushTownGame
     // One peer state: spawn-or-update the pose (a new peer pulls its plate
     // from the session names when the Name beat the first state).
     // The slow fall has no message: a peer's bubble is derived from its pose (fly = floating), so two cases differ from
-    // what the hero's own client shows (kept on purpose, no extra message): a weapon swing during the float replaces the
+    // what the character's own client shows (kept on purpose, no extra message): a weapon swing during the float replaces the
     // fly pose, so the peer's bubble goes out and starts again from its first frame when the swing is over; and a boost
-    // during the float (Up and Jump together) plays the end effect (special) on the hero's own client, while a peer sees
+    // during the float (Up and Jump together) plays the end effect (special) on the character's own client, while a peer sees
     // fly turn into alert and plays no end effect.
     private void ApplyRemote(RemoteEvent e)
     {
@@ -58,16 +58,16 @@ public partial class MushTownGame
         }
     }
 
-    // The hero's plate follows the live chara (name + worn ring). Update
+    // The character's plate follows the live chara (name + worn ring). Update
     // re-syncs every frame, so equips never go stale; shots sync once after
     // staging. No chara, no plate (CLI sessions).
-    private void SyncHeroPlate()
+    private void SyncCharaPlate()
     {
-        var hero = _save?.Slots[_slot];
-        if (hero == null) return;
-        _heroPlate.HasName = true;
-        _heroPlate.Name = hero.Name;
-        _heroPlate.Plate = PlateFor(hero.Equips);
+        var chara = _save?.Slots[_slot];
+        if (chara == null) return;
+        _charaPlate.HasName = true;
+        _charaPlate.Name = chara.Name;
+        _charaPlate.Plate = PlateFor(chara.Equips);
     }
 
     // The net of one frame: send our state, then apply what came in: peers, mobs, moves, hurts, drops, casts and the world events.

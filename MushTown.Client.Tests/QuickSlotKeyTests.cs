@@ -40,9 +40,9 @@ public class QuickSlotKeyTests
         try
         {
             var store = new SaveStore();
-            var hero = store.CreateHero(0, 0, "hero", 210);
-            KeyBindings.Ensure(hero);
-            hero.QuickKeys![2][5] = "Z";
+            var chara = store.CreateChara(0, 0, "hero", 210);
+            KeyBindings.Ensure(chara);
+            chara.QuickKeys![2][5] = "Z";
             store.Save(path);
             var loaded = SaveStore.Load(path).Saves[0]!.Slots[0]!;
             Assert.AreEqual(3, loaded.QuickKeys!.Count);
@@ -170,9 +170,9 @@ public class QuickSlotKeyTests
         try
         {
             var store = new SaveStore();
-            var hero = store.CreateHero(0, 0, "hero", 210);
-            KeyBindings.Ensure(hero);
-            hero.QuickKeys![1] = KeyBindings.SetQuickKey(hero.QuickKeys[1], 0, "B");
+            var chara = store.CreateChara(0, 0, "hero", 210);
+            KeyBindings.Ensure(chara);
+            chara.QuickKeys![1] = KeyBindings.SetQuickKey(chara.QuickKeys[1], 0, "B");
             store.Save(path);
             var loaded = SaveStore.Load(path).Saves[0]!.Slots[0]!;
             Assert.AreEqual("B", loaded.QuickKeys![1][0]);
@@ -201,9 +201,9 @@ public class QuickSlotKeyTests
     {
         string path = Path.Combine(Path.GetTempPath(), $"saves-qk3-{Guid.NewGuid():N}.json");
         var store = new SaveStore();
-        var hero = store.CreateHero(0, 0, "hero", 210);
-        KeyBindings.Ensure(hero);
-        edit(hero);
+        var chara = store.CreateChara(0, 0, "hero", 210);
+        KeyBindings.Ensure(chara);
+        edit(chara);
         store.Save(path);
         return path;
     }

@@ -289,7 +289,7 @@ public sealed class ItemData
     // name is unfit.)
     public const int RedPotion = 2000000; // +50 HP (spec hp)
     public const int BluePotion = 2000003; // +100 MP (spec mp)
-    public const int Nodestone = 2439869; // Nodestone (Use): double-click gives 1 V point; every new hero starts with SaveStore.NewHeroNodestones
+    public const int Nodestone = 2439869; // Nodestone (Use): double-click gives 1 V point; every new character starts with SaveStore.NewCharaNodestones
     public const int Mop = 1442004; // Janitor's Mop (Wp, PAD 47): Mushmom purse
     public const int Sergeant = 1040039; // Red Sergeant (Ma, DEX 1/PDD 25): orange rare
     public const int BambooRing = 1112134; // Bamboo Name Tag Ring (Ri, plate 58): cash shop (later)

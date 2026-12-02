@@ -169,7 +169,7 @@ public partial class MushTownGame
     {
         get
         {
-            var chara = Hero;
+            var chara = Chara;
             return chara == null ? 0 : chara.ActivePreset;
         }
     }
@@ -178,7 +178,7 @@ public partial class MushTownGame
     {
         get
         {
-            var chara = Hero;
+            var chara = Chara;
             if (chara == null) return DefaultKeys;
             KeyBindings.Ensure(chara);
             return chara.KeyPresets![chara.ActivePreset];
@@ -222,7 +222,7 @@ public partial class MushTownGame
     // (--host/--join) shows the defaults, like the live table.
     public Dictionary<HotkeyAction, string> HotkeyPreset(int slot)
     {
-        var chara = Hero;
+        var chara = Chara;
         if (chara == null) return KeyBindings.Defaults();
         KeyBindings.Ensure(chara);
         return KeyBindings.UiMap(chara.KeyPresets![slot]);
@@ -237,7 +237,7 @@ public partial class MushTownGame
     private Dictionary<int, string> HotkeyTargets(int slot, BindKind kind)
     {
         var map = new Dictionary<int, string>();
-        var chara = Hero;
+        var chara = Chara;
         if (chara == null) return map;
         KeyBindings.Ensure(chara);
         foreach (var (key, text) in chara.KeyPresets![slot])
@@ -249,7 +249,7 @@ public partial class MushTownGame
     // The 32 strip keys of one preset (a copy: the key window's draft).
     public List<string> HotkeyQuickKeys(int slot)
     {
-        var chara = Hero;
+        var chara = Chara;
         if (chara == null) return KeyDefaults.QuickKeys();
         KeyBindings.Ensure(chara);
         return new List<string>(chara.QuickKeys![slot]);
@@ -261,7 +261,7 @@ public partial class MushTownGame
         Dictionary<int, string> skills, Dictionary<int, string> items, Dictionary<int, string> macros,
         List<string>? quickKeys = null)
     {
-        var chara = Hero!; // the key window hides Save/Copy without a character
+        var chara = Chara!; // the key window hides Save/Copy without a character
         KeyBindings.Ensure(chara);
         var table = chara.KeyPresets![slot];
         KeyBindings.Apply(table, map);
@@ -279,7 +279,7 @@ public partial class MushTownGame
     // InstallPendingKeys runs before Poll (never mid-click).
     public void BindLive(Keys key, BindTarget target)
     {
-        var chara = Hero!;
+        var chara = Chara!;
         if (_input.TargetOf(key) == target) return; // already on that key: a combo keeps both parts
         string name = key.ToString();
         if (target.Kind == BindKind.Skill)
@@ -296,7 +296,7 @@ public partial class MushTownGame
     // come along). The live table follows when the picked one is active.
     public void CopyHotkeyPreset(int from, int to)
     {
-        var chara = Hero!; // the key window hides Copy without a character
+        var chara = Chara!; // the key window hides Copy without a character
         KeyBindings.Ensure(chara);
         chara.KeyPresets![to] = new Dictionary<string, string>(chara.KeyPresets[from]);
         chara.QuickKeys![to] = new List<string>(chara.QuickKeys[from]);
@@ -306,7 +306,7 @@ public partial class MushTownGame
 
     public void SetActivePreset(int slot)
     {
-        var chara = Hero!; // the key window hides Apply without a character
+        var chara = Chara!; // the key window hides Apply without a character
         KeyBindings.Ensure(chara);
         chara.ActivePreset = slot;
         _keysDirty = true;

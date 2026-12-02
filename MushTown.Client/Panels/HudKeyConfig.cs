@@ -278,7 +278,7 @@ public sealed class KeyConfigWindow : UiWindow
         // The preset buttons: Copy opens the source dialog, Apply makes the
         // picked preset the live one. No character (--host/--join): there is
         // no preset to write, so the buttons do not show.
-        if (_game.Hero != null)
+        if (_game.Chara != null)
         {
             root.AddChild(ImageButton(new Rectangle(_lay.Get("copyX", 380), _lay.Get("copyY", 73), 67, 19), "ui/keys_copy", Copy));
             root.AddChild(ImageButton(new Rectangle(_lay.Get("applyX", 573), _lay.Get("applyY", 73), 67, 19), "ui/keys_apply", Apply));
@@ -298,12 +298,12 @@ public sealed class KeyConfigWindow : UiWindow
         // The bottom buttons: combo key, quick slots, reset, skill, cancel,
         // save. Combo Key and Quick Slots stay lit while their mode is on.
         root.AddChild(ToggleButton("ui/keys_combo", _lay.Get("comboX", 20), _lay.Get("comboY", 568), () => _comboMode, ToggleComboMode));
-        if (_game.Hero != null) // the strip keys are saved in the character: no character, nothing to edit
+        if (_game.Chara != null) // the strip keys are saved in the character: no character, nothing to edit
             root.AddChild(ToggleButton("ui/keys_qslot", _lay.Get("qslotX", 98), _lay.Get("qslotY", 568), () => _quickEdit, ToggleQuickEdit));
         root.AddChild(ImageButton(new Rectangle(_lay.Get("resetX", 176), _lay.Get("resetY", 568), 67, 27), "ui/keys_reset", Default));
         root.AddChild(ImageButton(new Rectangle(_lay.Get("skillX", 245), _lay.Get("skillY", 568), 67, 27), "ui/keys_skill", OpenSkill));
         root.AddChild(ImageButton(new Rectangle(_lay.Get("cancelX", 474), _lay.Get("cancelY", 568), 87, 27), "ui/keys_cancel", Cancel));
-        if (_game.Hero != null)
+        if (_game.Chara != null)
             root.AddChild(ImageButton(new Rectangle(_lay.Get("saveX", 562), _lay.Get("saveY", 568), 78, 27), "ui/keys_save", Save));
 
         BuildTitleAndClose(root, "ui/hud_statx.png", _lay.Get("closeX", 636), _lay.Get("closeY", 4), 11);

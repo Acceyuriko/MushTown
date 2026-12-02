@@ -51,7 +51,7 @@ public sealed class AirMovement : Component
 
     // seconds: how long it may last; cap: the fastest fall, px per second; pull: how fast the fall speeds up, px per
     // second squared. It starts from rest and ends when the Jump key is let go. The fall speed is set to 0 at once, also
-    // when the hero is still rising: a slow fall started on the way up stops the rise on the spot.
+    // when the character is still rising: a slow fall started on the way up stops the rise on the spot.
     // What the numbers stand on (WZ 2001012: u 25, v 95): the SHAPE (slow first, faster later) is from a video of the real
     // game (BV1qv4y1v7tK, 16:35; logs/T-20261119172545/video_fall_curve.png): a steady speed-up fits it with 0.6 px of
     // error, a constant speed with 2.5 px. The NUMBERS are not proven: the video gives screen y (the camera may move),

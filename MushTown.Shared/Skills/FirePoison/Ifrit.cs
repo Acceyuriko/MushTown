@@ -13,14 +13,14 @@ namespace MushTown.Skills;
 //   Hand-written exception (ExportSpec.DefaultDelay(100)): WZ gives no delay for the frames of Ifrit's hit/0 and of its summon lists, so the exporter has no data for them.
 //   The 100 ms is our own value, not from WZ (the same as the 100 ms a missing step delay counts as in an action script, ReadActionScript). 未核实: what the real client uses for these frames.
 // Shot:
-//   Ifrit (2121005, a summon, 600 s) comes up 420 ms after the cast 60 px behind the hero and plays summoned (0.8 s) first; the mobs near it (box 300 px in front, it turns to the side that has a mob) take 3 hits each from
-//   the first attack, which starts when it is free (about 1.3 s) and lands 1.08 s later: --flyms 2600 shows the first numbers and the attack1 art, 4000 the DoT (a number every second; Ifrit has no head icon). --recast <ms> with it steps the hero 400 px
+//   Ifrit (2121005, a summon, 600 s) comes up 420 ms after the cast 60 px behind the character and plays summoned (0.8 s) first; the mobs near it (box 300 px in front, it turns to the side that has a mob) take 3 hits each from
+//   the first attack, which starts when it is free (about 1.3 s) and lands 1.08 s later: --flyms 2600 shows the first numbers and the attack1 art, 4000 the DoT (a number every second; Ifrit has no head icon). --recast <ms> with it steps the character 400 px
 //   forward and runs ms more: Ifrit flies after it (a recast of the same cast keeps one Ifrit: see the unit tests). --flyms 600000 runs to the end of its time: the die art plays in the last 0.8 s (slow: 37 000 steps).
 //   Ifrit shows in the buff bar like a buff (its icon with the time left: minutes from 60 s on, seconds under it; --flyms 540000 runs 9 minutes, about 59 s left). --hop <map> (with --flyms) then changes map in the local world,
-//   and --recast <ms> runs ms more there: Ifrit comes along (same summon, the time goes on, no summoned art) and stands behind the hero. WZ info/showFromTheOrigin = 1 draws its cast effect where it comes up (60 px behind the hero), not at his feet.
-//   Death (the player's own death, T-20261201203156): `--step die:<ms>` the hero dies where he stands and the world runs ms more: Ifrit is hidden (the server's gone event) and its buff bar icon is off (--skill 2121005 --flyms 2000
-//   --step die:600 shows the tombstone and no Ifrit). `--step revive:<ms>` presses the revive button (the real Revive: the town of the map; Ifrit is told up again with the time it had left and flies to the hero): --step die:600 --step revive:1500.
-//   The buff bar keeps Ifrit's icon and its time while the hero is dead (HiddenSummons): `--skill 2121054 --flyms 500 --step cast:2121053 --step cast:2121005 --step fly:1500 --step die:600` is Inferno Aura on, Epic Adventure and Ifrit up, then dead:
+//   and --recast <ms> runs ms more there: Ifrit comes along (same summon, the time goes on, no summoned art) and stands behind the character. WZ info/showFromTheOrigin = 1 draws its cast effect where it comes up (60 px behind the character), not at his feet.
+//   Death (the player's own death, T-20261201203156): `--step die:<ms>` the character dies where he stands and the world runs ms more: Ifrit is hidden (the server's gone event) and its buff bar icon is off (--skill 2121005 --flyms 2000
+//   --step die:600 shows the tombstone and no Ifrit). `--step revive:<ms>` presses the revive button (the real Revive: the town of the map; Ifrit is told up again with the time it had left and flies to the character): --step die:600 --step revive:1500.
+//   The buff bar keeps Ifrit's icon and its time while the character is dead (HiddenSummons): `--skill 2121054 --flyms 500 --step cast:2121053 --step cast:2121005 --step fly:1500 --step die:600` is Inferno Aura on, Epic Adventure and Ifrit up, then dead:
 //   the three icons stand on the bar and none of the three is drawn on the field.
 [Skill(WzSkillData.Ifrit, StatTables.FirePoisonMage, Page = 3, Slot = 8)]
 public sealed class Ifrit : SkillDef

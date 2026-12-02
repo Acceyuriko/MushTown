@@ -91,7 +91,7 @@ public partial class MushTownGame
         foreach (int id in _manifest.Potions.Concat(_manifest.VStones).Concat(_manifest.Equips).Concat(_manifest.CashItems)) // the ship list proves complete: listed but unscanned fails here
             if (!_items.ContainsKey(id))
                 throw new InvalidDataException($"manifest lists item {id} with no exported def");
-        foreach (int id in SaveStore.NewHeroGemstones.Append(ItemData.Nodestone)) // every new hero starts with Nodestones and one of each gemstone: an old assets/ lacks the defs
+        foreach (int id in SaveStore.NewCharaGemstones.Append(ItemData.Nodestone)) // every new character starts with Nodestones and one of each gemstone: an old assets/ lacks the defs
             if (!_items.ContainsKey(id))
                 throw new InvalidDataException($"V point item {id} has no exported def (rerun export)");
         foreach (int id in ItemData.StarterEquips) // the starter kit must be exported: an old assets/ lacks it

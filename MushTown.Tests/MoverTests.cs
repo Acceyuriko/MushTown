@@ -68,7 +68,7 @@ public sealed class MoverTests
         Assert.AreEqual(0f, m.Vx);
     }
 
-    // A wall (a vertical foothold) whose span holds the feet height stops the walk 1 px before it. The hero keeps its
+    // A wall (a vertical foothold) whose span holds the feet height stops the walk 1 px before it. The character keeps its
     // ground and has no momentum (before: it walked into the cliff and fell into the void).
     [TestMethod]
     public void Walk_IntoWallOnTheGround_StopsBeforeIt()

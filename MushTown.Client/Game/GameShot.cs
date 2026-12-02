@@ -18,10 +18,10 @@ public partial class MushTownGame
         if (_shot.Job != 0) { _save ??= new SaveData(); (_save.Slots[_slot] ??= DemoChara()).Job = _shot.Job; } // --job on a stat shot: the demo plays that class
         if (_shot.Aim > 0) _fighter.ArcaneStacks = _shot.Aim; // the demo stack count shows in the buff bar (no hit needed)
         RefreshStats();
-        if (_shot.Screen == "stat200" || (_shot.Screen == null && _shot.Job != 0)) ClampPoolsToMax(); // shots never update: the new hero's first frame is done here
+        if (_shot.Screen == "stat200" || (_shot.Screen == null && _shot.Job != 0)) ClampPoolsToMax(); // shots never update: the new character's first frame is done here
         if (_shot.Timers >= 0) PoseTimers();
         if (_shot.Mark > 0) { PoseMarks(); return; } // --mark: pose the stacks over a mob, no cast
-        if (_shot.Hit && _shot.DmgSkin is { } hitSkin) Hero!.DamageSkin = hitSkin; // --dmgskin: the --hit number reads the demo's own skin
+        if (_shot.Hit && _shot.DmgSkin is { } hitSkin) Chara!.DamageSkin = hitSkin; // --dmgskin: the --hit number reads the demo's own skin
         if (_shot.Dmg > 0)
         {
             var num = TakeNumber();
@@ -71,7 +71,7 @@ public partial class MushTownGame
         {
             // A buff runs the real path (CastBuff): Epic Adventure starts its 60 s clock and shows on the buff bar. Elemental Adaptation: pay, cast (shield, both effect layers); --blocks <n> then blocks that many statuses through
             // BlockStatus (the block art, 2% of the max MP, a layer each, the cooldown after the last one) once the cast effects are over, and
-            // --flyms <ms> ages the effects, so the cast or the block is shown mid-play. The demo must be a Fire/Poison hero (--job 210).
+            // --flyms <ms> ages the effects, so the cast or the block is shown mid-play. The demo must be a Fire/Poison character (--job 210).
             _save ??= new SaveData();
             _save.Slots[_slot] ??= DemoChara();
             var buff = _wzSkills[_shot.Skill];
@@ -214,10 +214,10 @@ public partial class MushTownGame
         SnapCamera();
     }
 
-    // --teleport <dir> --at <x>[,<y>]: the hero stands at feet x on the ground nearest below feet height y (default: the
+    // --teleport <dir> --at <x>[,<y>]: the character stands at feet x on the ground nearest below feet height y (default: the
     // map's spawn height), facing the way of a horizontal cast, the direction key held, and casts Teleport through
     // CastTeleport (the landing rules, the MP, the effect). --hold <ms> then steps the mover that long with the key held. The camera is fixed
-    // before the cast and stays, so the pre and the post shot show the same scene. The effect is posed at its fourth frame (a thin one: the hero stays visible).
+    // before the cast and stays, so the pre and the post shot show the same scene. The effect is posed at its fourth frame (a thin one: the character stays visible).
     private void PoseTeleport()
     {
         _mover.X = _shot.At!.Value.X;
@@ -241,7 +241,7 @@ public partial class MushTownGame
         if (_shot.TeleportFrom == "swing") // the swing is on: the attack lock holds the pose
         {
             string swing = RollSwing();
-            _fighter.StartAttack(Delays(swing, Hero?.Skin ?? 0).Sum(), AttackScale());
+            _fighter.StartAttack(Delays(swing, Chara?.Skin ?? 0).Sum(), AttackScale());
             _mover.AttackAction = swing;
             _mover.Action = swing;
         }
@@ -257,7 +257,7 @@ public partial class MushTownGame
             foreach (var f in _fx) f.Frame = 3;
             if (_shot.Flyms > 0) RunShotFly(_shot.Flyms); // the world runs on: Teleport Mastery's numbers and the stun icon age
         }
-        if (_shot.TeleportFrom != null) // one step: the pose of the new place (a swing keeps its pose, a rope hero stands now)
+        if (_shot.TeleportFrom != null) // one step: the pose of the new place (a swing keeps its pose, a rope character stands now)
         {
             _mover.Input = new PlayerInput { Locked = _fighter.AttackLock > 0, Walk = OwnWalk(), Jump = OwnJump() };
             _mover.Update(1f / 60);
@@ -270,7 +270,7 @@ public partial class MushTownGame
         _shownAction = _mover.Action;
     }
 
-    // --manawave <boost|air|float|release|timeout> --at <x>[,<y>] [--hold <ms>]: the hero stands as for --teleport and plays Mana Wave through the
+    // --manawave <boost|air|float|release|timeout> --at <x>[,<y>] [--hold <ms>]: the character stands as for --teleport and plays Mana Wave through the
     // Client's own check (UpdateManaWave: the MP, the effect) and the air state and mover steps at 60 a second (see Program.cs).
     private void PoseManaWave()
     {
@@ -345,7 +345,7 @@ public partial class MushTownGame
     {
         if (wz.Kind != WzSkillData.KindActive || !wz.Common.ContainsKey("damage"))
             throw new InvalidDataException($"--skill {wz.SkillId} is not a WZ damage skill (no pose)");
-        if (_shot.Mp > 0 && _save?.Slots[_slot] is { } hero) hero.Mp = _shot.Mp;
+        if (_shot.Mp > 0 && _save?.Slots[_slot] is { } chara) chara.Mp = _shot.Mp;
         TryPayWzSkill(wz); // best-effort, like the window shots: the demo has no one to fail
         RunShotAi();
         var main = new ShotStep(ShotStepKind.Cast, wz.SkillId);
@@ -373,11 +373,11 @@ public partial class MushTownGame
                 case ShotStepKind.Recast:
                     ShotRecast(world, wz, build, step.Arg);
                     break;
-                case ShotStepKind.Hop: // the hero changes map, Ifrit comes along (a fly step then runs on there)
+                case ShotStepKind.Hop: // the character changes map, Ifrit comes along (a fly step then runs on there)
                     TravelTo(step.Arg);
                     _loadBeat = 0; // shots skip Update: the black beat would never end
                     break;
-                case ShotStepKind.Die: // the hero dies where he stands (the tombstone has landed), the world runs on: Ifrit is hidden
+                case ShotStepKind.Die: // the character dies where he stands (the tombstone has landed), the world runs on: Ifrit is hidden
                     Die();
                     for (int i = 0; i < 5; i++) _death.Tick(1000f);
                     RunShotFly(step.Arg);
@@ -421,7 +421,7 @@ public partial class MushTownGame
             TryPayWzSkill(_wzSkills[WzSkillData.FlameHaze]); // Flame Haze's cooldown starts: the blast that hits the mob in the mist resets it
             BindLive(Microsoft.Xna.Framework.Input.Keys.D, new BindTarget(BindKind.Skill, WzSkillData.FlameHaze));
             InstallPendingKeys(); // Flame Haze on a quick slot (key D), so its countdown shows
-            // Plant it 400 px in front (把毒雾种在角色身前 400px), so the blast shows at the mist, away from the hero.
+            // Plant it 400 px in front (把毒雾种在角色身前 400px), so the blast shows at the mist, away from the character.
             float mistX = _mover.X + (_mover.FacingRight ? 400 : -400);
             world.SkillStrike(_mapId, mistX, _mover.Y, _mover.FacingRight, new Random(1), build, mist.SkillId, (int)mist.Value("damage", mist.MaxLevel));
             ApplyWorldFx(world);
@@ -439,7 +439,7 @@ public partial class MushTownGame
     }
 
     // A recast step, ms long. With a summon that pools (Creeping Toxin): an Explosion (a fire hit, without its cast art) at the same place, which blows up the pools its box touches (the chain and the growing back follow).
-    // With Ifrit: the hero steps 400 px forward and the world runs on, so Ifrit flies after it. Any other skill: the same cast again at the same mobs, never a crit, while the numbers of the first are still up.
+    // With Ifrit: the character steps 400 px forward and the world runs on, so Ifrit flies after it. Any other skill: the same cast again at the same mobs, never a crit, while the numbers of the first are still up.
     private void ShotRecast(MobWorld world, WzSkillData wz, Build build, int ms)
     {
         if (wz.Traits.HasFlag(SkillTraits.PoolTotem))
@@ -483,7 +483,7 @@ public partial class MushTownGame
         }
     }
 
-    // The world runs ms after a cast, in 16 ms steps: the effects and the numbers age; the mobs and the hero stay posed.
+    // The world runs ms after a cast, in 16 ms steps: the effects and the numbers age; the mobs and the character stay posed.
     private void RunShotFly(int totalMs, bool showStrikes = true)
     {
         for (int left = totalMs; left > 0; left -= 16)
@@ -517,7 +517,7 @@ public partial class MushTownGame
     private Build ShotBuild() => _shot.Crit ? CurrentBuild() with { CritPct = 100 } : CurrentBuild();
 
     // One world step at the posed feet: the balls that arrived strike (shown unless asked not to), the mobs move.
-    // --mark <1..3>: stand the hero beside the first mob (facing it) and set that many Empirical Knowledge stacks on it. The mark
+    // --mark <1..3>: stand the character beside the first mob (facing it) and set that many Empirical Knowledge stacks on it. The mark
     // art then draws over its head (DrawMark), proving the 1/2/3 stack styles without a random proc.
     private void PoseMarks()
     {

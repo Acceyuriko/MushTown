@@ -89,7 +89,7 @@ public sealed class WzSkillData
     public const int FlameHaze = 2121011;
     // Meteor Shower: a fire cast on the whole screen (12 segments x 15 mobs, cooldown 45 s) that judges at its body action's attack frame like Flame Orb. It does not use the lt/rb box
     // (WZ 800 x 600) to pick mobs: the user's call (2026-11-29, T-20261129152021) is that it hits up to mobCount mobs of the caster's map, the nearest to the caster first (the order is the
-    // leader's, 未核实: WZ does not say). WZ gives it no ball and no special: its art is the cast effect (effect, and effect0 behind the hero), the hit spark, and nine meteors (tile/0..8,
+    // leader's, 未核实: WZ does not say). WZ gives it no ball and no special: its art is the cast effect (effect, and effect0 behind the character), the hit spark, and nine meteors (tile/0..8,
     // each a fall and an explosion of ~27-31 frames of 60 ms) that the client lays out in the box round the caster, on the mobs there first (the leader's design, 2026-11-29, 未核实: WZ has
     // no layout data, see MeteorLayout), whether or not a mob stands under them. The WZ x/prop/y and effectDistance of its node are the passive's (MeteorPassive) and are not read here.
     public const int MeteorShower = 2121007;

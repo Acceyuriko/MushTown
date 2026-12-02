@@ -37,7 +37,7 @@ logs/cs4.png (page 2 empty), logs/cs5.png (delete modal).
   white out the char).
 - Delete modal: white box kept + official confirm/cancel buttons.
 - Dropped: side info panel. Kept: world pill (server name).
-- Saves: MaxHeroes 3 -> 60; Save trims trailing null slots; create
+- Saves: MaxCharas 3 -> 60; Save trims trailing null slots; create
   flow remembers picked slot; tests updated.
 
 ## Out of scope

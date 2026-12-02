@@ -16,9 +16,9 @@ namespace MushTown.Skills;
 //   of the Build's passive block that HitPipeline (damR) and MobWorld.MakeDot (dot, dotTime) add for the skill they work on: this skill has no branch for them. Flame Haze's mist is the same skill, so it takes them too.
 // Shot:
 //   Poison Mist (2111003) is a ground zone: it judges and shows from the action's attack frame (480 ms + one tick), so it needs --flyms 700 or more to show the mist; the
-//   mist is random tiles over an ellipse round the hero (see GroundZoneFx; the judged box is 500 x 400) and stays 15 s (--flyms 16000 or more shows it gone). The cast hits the mobs in the box once; the mist only poisons
+//   mist is random tiles over an ellipse round the character (see GroundZoneFx; the judged box is 500 x 400) and stays 15 s (--flyms 16000 or more shows it gone). The cast hits the mobs in the box once; the mist only poisons
 //   (the poison icon over the head, then one tick a second); a mob that walks in later is poisoned and takes no direct hit.
-//   --recast <ms> with it steps the hero 400 px forward and casts a second zone there (two clouds apart).
+//   --recast <ms> with it steps the character 400 px forward and casts a second zone there (two clouds apart).
 [Skill(WzSkillData.PoisonMist, StatTables.FirePoisonMage, Page = 2, Slot = 6)]
 public sealed class PoisonMist : SkillDef
 {

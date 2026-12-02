@@ -273,7 +273,7 @@ public class QuestTests
         Assert.IsTrue(ran);
     }
 
-    // The guided chain sim: a fresh hero walks the real chain files
+    // The guided chain sim: a fresh character walks the real chain files
     // (quests/*.json + exported 1027) through the real quest calls. The mob exp
     // is the WZ value, so the chain ends at Lv6; W15's Lv10 target is on hold
     // until the quest rewards are retuned (user decision 2026-11-04).
@@ -327,7 +327,7 @@ public class QuestTests
         // snails live back on 20000, so the guide backtracks one map (kills
         // count by mob, not by map). Both snail quests hunt 100000: the sim
         // runs them one by one (10 kills), while holding both at once
-        // double-dips 5. The hero accepts 1027 on arrival (its LvMax 10 only
+        // double-dips 5. The character accepts 1027 on arrival (its LvMax 10 only
         // gates the accept) and turns it in last, back at Lucas. With the WZ
         // exp values the chain ends at Lv6.
         var log = new QuestLog(quests);

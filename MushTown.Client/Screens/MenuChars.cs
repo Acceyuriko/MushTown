@@ -74,7 +74,7 @@ public partial class MushTownGame
         var board = new GameObject { NoHit = true };
         board.Add(new Rect(b));
         board.Add(new Picture("ui/cs_board.png", 0, 0));
-        board.Add(new CenterText(() => $"{_save!.Slots.Count(s => s != null)}/{SaveStore.MaxHeroes}",
+        board.Add(new CenterText(() => $"{_save!.Slots.Count(s => s != null)}/{SaveStore.MaxCharas}",
             b.X + CharLayout.BoardCount.X, b.Y + CharLayout.BoardCount.Y, Color.White, small: true));
         _menuScene.Add(board);
         _pager = new GameObject(); // container: no Rect (unhittable), cells tested through it
@@ -98,14 +98,14 @@ public partial class MushTownGame
             _pager.AddChild(cb);
         }
         _menuScene.Add(_pager);
-        var sel = _save!.Slots[_slot]; // select/delete exist only over a hero (slot clicks never empty it: no rebuild needed)
+        var sel = _save!.Slots[_slot]; // select/delete exist only over a character (slot clicks never empty it: no rebuild needed)
         if (sel != null)
         {
             var sb = MenuButton(SelectBtnRect(), "chars:select", () => { if (_save!.Slots[_slot] != null) { PlaySfx("click"); StartGame(ServerMode()); } });
             sb.Add(new Image("ui/cs_select"));
             _menuScene.Add(sb);
         }
-        var nb = MenuButton(NewBtnRect(), "chars:new", () => { PlaySfx("click"); EnterJob(FirstEmptyHeroSlot()); });
+        var nb = MenuButton(NewBtnRect(), "chars:new", () => { PlaySfx("click"); EnterJob(FirstEmptyCharaSlot()); });
         nb.Add(new Image("ui/cs_new"));
         _menuScene.Add(nb);
         if (sel != null)
@@ -127,7 +127,7 @@ public partial class MushTownGame
         _menuScene.Add(_csDeleteModal);
     }
 
-    // The popup is built per open: its text names the hero, and a fresh build puts it back at the center.
+    // The popup is built per open: its text names the character, and a fresh build puts it back at the center.
     private void OpenDeleteConfirm()
     {
         _csDeleteModal.Clear();
@@ -184,7 +184,7 @@ public partial class MushTownGame
         _hostPick = host;
         _focus = "";
         ZeroCamera();
-        SelectFirstHero();
+        SelectFirstChara();
         GameLog($"server: {ServerLabel()}");
         _screen = Screen.Chars;
         BuildCharsScene();
@@ -192,17 +192,17 @@ public partial class MushTownGame
     }
 
     // First filled slot (or 0 when all are empty); the page follows it.
-    private void SelectFirstHero()
+    private void SelectFirstChara()
     {
         _slot = 0;
-        for (int i = 0; i < SaveStore.MaxHeroes; i++)
+        for (int i = 0; i < SaveStore.MaxCharas; i++)
             if (_save!.Slots[i] != null) { _slot = i; break; }
         _page = _slot / PageSlots;
     }
 
-    private int FirstEmptyHeroSlot()
+    private int FirstEmptyCharaSlot()
     {
-        for (int i = 0; i < SaveStore.MaxHeroes; i++)
+        for (int i = 0; i < SaveStore.MaxCharas; i++)
             if (_save!.Slots[i] == null) return i;
         throw new InvalidDataException("slots full, delete one first");
     }
@@ -213,10 +213,10 @@ public partial class MushTownGame
         var backup = _save.Slots.ToList(); // delete compacts: roll back the whole row, not one slot
         try
         {
-            _store.DeleteHero(_saveSlot, _slot);
+            _store.DeleteChara(_saveSlot, _slot);
             _store.Save(_savesPath);
             GameLog($"deleted {name}");
-            SelectFirstHero(); // the deleted slot is empty now: show a filled one (or nothing when all are empty)
+            SelectFirstChara(); // the deleted slot is empty now: show a filled one (or nothing when all are empty)
             _csDeleteModal.Enabled = false;
             BuildCharsScene(); // the fill-set changed: silent slots move
             _scenes.Show(_menuScene);

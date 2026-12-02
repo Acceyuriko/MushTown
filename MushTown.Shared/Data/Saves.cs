@@ -4,23 +4,23 @@ namespace MushTown.Shared;
 
 // Local saves: one file per PC (data/saves.json). No accounts, no passwords:
 // your saves stay on your PC and travel with you to any host you join.
-// One save holds one playthrough's heroes. The two consts below are the only
+// One save holds one playthrough's characters. The two consts below are the only
 // caps, so raising them later needs no format change (short files grow with
 // fresh saves). Every slot always holds a save: the constructor fills all
 // three and Load heals nulls from old files, so readers use ! on Saves[i].
 public sealed class SaveStore
 {
     public const int MaxSaves = 3;
-    public const int QuickKeyPresets = 3; // key presets of a hero
+    public const int QuickKeyPresets = 3; // key presets of a character
     public const int QuickKeyCount = 32; // keys of the bottom strip in one preset (two rows of 16)
-    public const int MaxHeroes = 60; // 12 per page x 5 pages, like the official select
-    public const long NewHeroMesos = 10_000_000_000L; // new hero starting mesos
-    public const int NewHeroNodestones = 1000; // new hero starting Nodestones (1000 V points to spend)
-    public static readonly int[] NewHeroGemstones = { 2436037, 2439279, 2435770, 2830630 }; // one of each gemstone a hero may have from the start (Amazing, Experience, Skill, Ultimate); Mirror World and Mitra's come from Bosses (none yet)
-    public const int StartMap = 450001000; // Nameless Town: where a new hero (and the host with no save) starts
+    public const int MaxCharas = 60; // 12 per page x 5 pages, like the official select
+    public const long NewCharaMesos = 10_000_000_000L; // new character starting mesos
+    public const int NewCharaNodestones = 1000; // new character starting Nodestones (1000 V points to spend)
+    public static readonly int[] NewCharaGemstones = { 2436037, 2439279, 2435770, 2830630 }; // one of each gemstone a character may have from the start (Amazing, Experience, Skill, Ultimate); Mirror World and Mitra's come from Bosses (none yet)
+    public const int StartMap = 450001000; // Nameless Town: where a new character (and the host with no save) starts
 
     // The save format number. Files written before it existed have none (0), so they never match.
-    // Raise it whenever an old file must stop loading (the 200-level start did: all old heroes are void).
+    // Raise it whenever an old file must stop loading (the 200-level start did: all old characters are void).
     public const int FormatVersion = 1;
 
     // Default 0 is on purpose: a file without this field reads as 0, so it never matches FormatVersion and is void.
@@ -61,31 +61,31 @@ public sealed class SaveStore
         {
             if (store.Saves[i] == null) { store.Saves[i] = new SaveData(); continue; } // old files: nulls heal
             var save = store.Saves[i]!;
-            if (save.Slots == null || save.Slots.Count > MaxHeroes)
+            if (save.Slots == null || save.Slots.Count > MaxCharas)
                 throw new InvalidDataException($"corrupt save file: {path}");
-            Pad(save.Slots, MaxHeroes);
+            Pad(save.Slots, MaxCharas);
             // Old saves have no full order lists: the current build does not migrate them.
             // Full lists also mark a save written after the cash tabs landed.
-            foreach (var hero in save.Slots)
+            foreach (var chara in save.Slots)
             {
-                if (hero == null) continue;
-                if (hero.UseOrder == null || hero.EquipOrder == null || hero.CashOrder == null || hero.DecOrder == null ||
-                    hero.UseOrder.Count != Inventory.Capacity || hero.EquipOrder.Count != Inventory.Capacity ||
-                    hero.CashOrder.Count != Inventory.Capacity || hero.DecOrder.Count != Inventory.Capacity)
+                if (chara == null) continue;
+                if (chara.UseOrder == null || chara.EquipOrder == null || chara.CashOrder == null || chara.DecOrder == null ||
+                    chara.UseOrder.Count != Inventory.Capacity || chara.EquipOrder.Count != Inventory.Capacity ||
+                    chara.CashOrder.Count != Inventory.Capacity || chara.DecOrder.Count != Inventory.Capacity)
                     throw new InvalidDataException($"save file {path} is from an older version; delete it to start fresh");
-                if (hero.QuickKeys != null) CheckQuickKeys(path, hero, keyNameOk);
+                if (chara.QuickKeys != null) CheckQuickKeys(path, chara, keyNameOk);
             }
         }
         return store;
     }
 
-    private static void CheckQuickKeys(string path, CharaSlot hero, Func<string, bool>? keyNameOk)
+    private static void CheckQuickKeys(string path, CharaSlot chara, Func<string, bool>? keyNameOk)
     {
-        if (hero.QuickKeys!.Count != QuickKeyPresets || hero.QuickKeys.Any(keys => keys == null || keys.Count != QuickKeyCount))
-            throw new InvalidDataException($"save file {path}: QuickKeys of {hero.Name} must be {QuickKeyPresets} lists of {QuickKeyCount} key names");
-        foreach (var name in hero.QuickKeys.SelectMany(keys => keys))
+        if (chara.QuickKeys!.Count != QuickKeyPresets || chara.QuickKeys.Any(keys => keys == null || keys.Count != QuickKeyCount))
+            throw new InvalidDataException($"save file {path}: QuickKeys of {chara.Name} must be {QuickKeyPresets} lists of {QuickKeyCount} key names");
+        foreach (var name in chara.QuickKeys.SelectMany(keys => keys))
             if (name == null || (keyNameOk != null && !keyNameOk(name)))
-                throw new InvalidDataException($"save file {path}: QuickKeys of {hero.Name} has a bad key name \"{name}\"");
+                throw new InvalidDataException($"save file {path}: QuickKeys of {chara.Name} has a bad key name \"{name}\"");
     }
 
     // Atomic write: a crash leaves the old file or the new one, never half.
@@ -110,12 +110,12 @@ public sealed class SaveStore
         return kept;
     }
 
-    public CharaSlot CreateHero(int save, int slot, string name, int job)
+    public CharaSlot CreateChara(int save, int slot, string name, int job)
     {
         CheckId(name, "character name");
         if ((uint)save >= MaxSaves)
             throw new InvalidDataException($"bad save slot {save}");
-        if ((uint)slot >= MaxHeroes)
+        if ((uint)slot >= MaxCharas)
             throw new InvalidDataException($"bad slot {slot}");
         foreach (var s in Saves)
         {
@@ -123,8 +123,8 @@ public sealed class SaveStore
                 if (h?.Name == name)
                     throw new InvalidDataException($"character name {name} is taken");
         }
-        var heroes = Saves[save]!.Slots;
-        if (heroes[slot] != null)
+        var charas = Saves[save]!.Slots;
+        if (charas[slot] != null)
             throw new InvalidDataException($"slot {slot} is taken");
         var chara = new CharaSlot
         {
@@ -134,35 +134,35 @@ public sealed class SaveStore
             Map = StartMap,
             Hp = Progression.FullPool,
             Mp = Progression.FullPool,
-            Mesos = NewHeroMesos,
+            Mesos = NewCharaMesos,
             // Starter kit: the only potion source until W13 drops (no shop until W18).
-            Use = new Dictionary<int, int> { { ItemData.RedPotion, 20 }, { ItemData.BluePotion, 10 }, { ItemData.Nodestone, NewHeroNodestones } },
+            Use = new Dictionary<int, int> { { ItemData.RedPotion, 20 }, { ItemData.BluePotion, 10 }, { ItemData.Nodestone, NewCharaNodestones } },
             Equips = new List<int>(ItemData.StarterEquipsOf(job)),
         };
-        foreach (int gem in NewHeroGemstones) chara.Use[gem] = 1;
+        foreach (int gem in NewCharaGemstones) chara.Use[gem] = 1;
         Progression.GiveStartAp(chara, StatTables.Own(job).Main);
         Inventory.GiveCashDefaults(chara);
         Inventory.Ensure(chara);
-        heroes[slot] = chara;
+        charas[slot] = chara;
         return chara;
     }
 
-    public void DeleteHero(int save, int slot)
+    public void DeleteChara(int save, int slot)
     {
-        if ((uint)save >= MaxSaves || (uint)slot >= MaxHeroes)
+        if ((uint)save >= MaxSaves || (uint)slot >= MaxCharas)
             throw new InvalidDataException($"bad slot {save}:{slot}");
         Saves[save]!.Slots[slot] = null; // an empty save here is a programmer bug (menus always pass a live save)
-        CompactHeroes(save); // the rest slide left: heroes always pack from slot 0, in order
+        CompactCharas(save); // the rest slide left: characters always pack from slot 0, in order
     }
 
     // Stable pack: filled slots move to the front, order kept.
-    private void CompactHeroes(int save)
+    private void CompactCharas(int save)
     {
-        var heroes = Saves[save]!.Slots;
+        var charas = Saves[save]!.Slots;
         int next = 0;
-        for (int i = 0; i < heroes.Count; i++)
-            if (heroes[i] != null) heroes[next++] = heroes[i];
-        for (int i = next; i < heroes.Count; i++) heroes[i] = null;
+        for (int i = 0; i < charas.Count; i++)
+            if (charas[i] != null) charas[next++] = charas[i];
+        for (int i = next; i < charas.Count; i++) charas[i] = null;
     }
 
     // One charset for character names: the client reuses this while typing
@@ -177,7 +177,7 @@ public sealed class SaveStore
     }
 }
 
-// One save: one playthrough's heroes (null = empty hero slot).
+// One save: one playthrough's characters (null = empty character slot).
 public sealed class SaveData
 {
     public List<CharaSlot?> Slots { get; set; } = new();
@@ -186,7 +186,7 @@ public sealed class SaveData
     // (Load replaces this list with the file content, then pads again.)
     public SaveData()
     {
-        while (Slots.Count < SaveStore.MaxHeroes) Slots.Add(null);
+        while (Slots.Count < SaveStore.MaxCharas) Slots.Add(null);
     }
 }
 
@@ -194,7 +194,7 @@ public sealed class SaveData
 // Equips null means nothing worn; EquipBag null means
 // an empty equip bag.
 // Use null means an empty bag. The four *Order lists hold cell positions;
-// null/0 means empty and CreateHero creates them through Inventory.Ensure.
+// null/0 means empty and CreateChara creates them through Inventory.Ensure.
 // CashWorn/DecBag hold the free default coupons and are set on creation.
 public sealed class CharaSlot
 {
@@ -227,8 +227,8 @@ public sealed class CharaSlot
     public static int HeadId(int skin) => SkinHeadIds[skin];
     public static int BodyId(int skin) => SkinHeadIds[skin] - 10000;
     public int Skin { get; set; } // 0..5 (old saves have no field: 0)
-    public int Hair { get; set; } // current hair cosmetic id; CreateHero sets the default
-    public int Face { get; set; } // current face cosmetic id; CreateHero sets the default
+    public int Hair { get; set; } // current hair cosmetic id; CreateChara sets the default
+    public int Face { get; set; } // current face cosmetic id; CreateChara sets the default
     public int DamageSkin { get; set; } // current damage skin id; 0 = the basic skin
     public List<int>? DamageSkins { get; set; } // saved damage skin ids (null = empty)
     public List<int>? CashWorn { get; set; } // worn decorative cash item ids (Fashion, current hair/face coupons)
@@ -242,6 +242,6 @@ public sealed class CharaSlot
     public List<int> QuestHelper { get; set; } = new(); // quests shown in the quest helper
     public Dictionary<string, int> QuestKills { get; set; } = new(); // "qid:index" -> capped kill count
     public int VPoints { get; set; } // V points in hand (the ones put into nodes are not counted: VMatrixData.Total)
-    public HashSet<int> OpenedNodes { get; set; } = new(); // the GemOnly V Matrix nodes the hero has unlocked with a gem (VNode.GemOnly); every other node is open from the start
+    public HashSet<int> OpenedNodes { get; set; } = new(); // the GemOnly V Matrix nodes the character has unlocked with a gem (VNode.GemOnly); every other node is open from the start
     public Dictionary<int, int> NodeLevels { get; set; } = new(); // V Matrix node id -> level; a node that is not here is at its free level (VMatrixData.FreeLevel)
 }

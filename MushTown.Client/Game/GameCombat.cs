@@ -4,7 +4,7 @@ using MushTown.Shared;
 
 namespace MushTown.Client;
 
-// Combat: what happens to the hero (a mob's touch, the hurt pose and tint) and what a kill gives (EXP), plus the pushes of our state to the server.
+// Combat: what happens to the character (a mob's touch, the hurt pose and tint) and what a kill gives (EXP), plus the pushes of our state to the server.
 public partial class MushTownGame
 {
     private static readonly Color HurtPurple = new(200, 130, 255);

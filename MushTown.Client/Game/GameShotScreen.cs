@@ -14,10 +14,10 @@ public partial class MushTownGame
         _saveSlot = 0;
         _save = _store.Saves[0];
         // What each --screen poses (the options and the shots Program.cs already describes are not repeated):
-        //   stat poses the character info window, stat2 its second page; stat200 poses a hero fresh from the
+        //   stat poses the character info window, stat2 its second page; stat200 poses a character fresh from the
         //     create page (level 200); --job picks its class (default 210), stat/stat2/skill take --job too, so the
         //     demo plays that class (look at a mage's attack speed, or a job's skill pages).
-        //   --job on a game pose shot (--hit, --skill, --hurt; no --screen) poses a fresh level 200 hero of that class, in the
+        //   --job on a game pose shot (--hit, --skill, --hurt; no --screen) poses a fresh level 200 character of that class, in the
         //     starter kit, like stat200 (the demo is level 7: a Fire/Poison cast on a level 200 mob would do 1 damage).
         //     --skill with a WZ skill (Energy Bolt) follows --facing, lets --aiticks gather the mobs first and --weak
         //     marks them first (the cast is the last thing the shot does). A ball skill judges when its ball arrives:
@@ -29,15 +29,15 @@ public partial class MushTownGame
         //     --standoff <px> moves the caster away from the first mob (default 250): out of
         //     reach, the ball has no target. The big blue shape in front of the caster is the cast effect (WZ effect,
         //     16 frames x 60 ms = 960 ms), not a second ball.
-        //   --teleport <dir> --at <x>[,<y>] (no --screen) poses a level 200 Fire/Poison hero (--job 210) standing at feet x <x>,
+        //   --teleport <dir> --at <x>[,<y>] (no --screen) poses a level 200 Fire/Poison character (--job 210) standing at feet x <x>,
         //     on the ground nearest below feet height <y> (default: the map's spawn height), the key of <dir> held, and casts
         //     Teleport that way through the real cast path (CastTeleport: the keys, the landing rules, the MP, the effect); the
         //     shot is the landing, with the effect posed at its fourth frame. --teleportpre stops before the cast. The camera stays
         //     where the pre shot has it, so the two shots show the move. --hold <ms> keeps the key held after the cast and lets the
-        //     mover run that long (the hero walks on, as with a real key held): it shows a wall stopping the walk. --teleportpre --hold walks
+        //     mover run that long (the character walks on, as with a real key held): it shows a wall stopping the walk. --teleportpre --hold walks
         //     with the key held and does not cast.
         //     --teleportfrom <rope|swing> starts the cast from a rope or ladder (the one at --at) or in the middle of a weapon swing.
-        //   --manawave <boost|air|float|release|timeout> --at <x>[,<y>] [--hold <ms>] (no --screen) poses a level 200 Fire/Poison hero (--job 210) and
+        //   --manawave <boost|air|float|release|timeout> --at <x>[,<y>] [--hold <ms>] (no --screen) poses a level 200 Fire/Poison character (--job 210) and
         //     plays Mana Wave through the Client's own check (UpdateManaWave) and the air state: boost = Up and Jump together on the
         //     ground, air = a jump, then Up and Jump together in the air, float = a boost, then Jump pressed again and held (the
         //     slow fall), release / timeout = the slow fall ended by letting Jump go / by the 5 s limit (the end effect shows).
@@ -68,7 +68,7 @@ public partial class MushTownGame
         //     cashshopbeautygear Beauty + Fashion combined, cashshopface Beauty / Faces, cashshopfacegear
         //     Beauty / Faces + Fashion combined, cashshopcheckout and cashshopbuyall the checkout and buy-all steps,
         //     cashshopnotice the cash shop notice box ("The cart is full.").
-        //   vmatrix the V Matrix window with a demo hero (4955 V points; every fourth node at level 0, the next at its max, then level 7, then level 1); --hover <x,y> on a cell shows its tip;
+        //   vmatrix the V Matrix window with a demo character (4955 V points; every fourth node at level 0, the next at its max, then level 7, then level 1); --hover <x,y> on a cell shows its tip;
         //     the V page banner of the skill window is --screen skill --skilltab 5.
         //   vmatrixup the upgrade box on the first boost node with its preview at the most 4955 V points reach (0 > 60 Rank, 80 V points); vmatrixfx the burst after the Enhance click, --flyms <ms> picks the time
         //     (0..1000: the 10 frames come 60 ms apart, the result box at 1000); vmatrixresult the result box after the same Enhance; vmatrixreset the question of the top Reset button (a node at its max, so Reset works);
@@ -78,7 +78,7 @@ public partial class MushTownGame
         //     vstoneunlock the box of 3 Mirror World Nodestones (4875 V points; the node is locked, so the first unlocks it and the other two give 5 each: V Points Obtained 10); vstonefx the gem animation after
         //     the Confirm of that box, --flyms <ms> picks the time (0..1500: 25 frames, 60 ms apart, the result box at 1500); vstoneunlocked the result box of that use (page 1, "Node unlocked!");
         //     vstoneunlockedpts its second page (the V points of the other two).
-        //   vmatrixlocked the V Matrix window with a fresh hero (4955 V points): True Arachnid Reflection and Solar Crest (the GemOnly nodes) stay locked, --hover <x,y> on one shows its locked tip;
+        //   vmatrixlocked the V Matrix window with a fresh character (4955 V points): True Arachnid Reflection and Solar Crest (the GemOnly nodes) stay locked, --hover <x,y> on one shows its locked tip;
         //     vmatrixopened the same with True Arachnid Reflection opened by its gem and its upgrade box up (it is raised like any common node).
         //   vmatrixtip the V Matrix window with the DoT Punisher node at level 15 and a demo of that V skill (DemoVSkill: its WZ numbers and text, the icon of Flame Orb: no V skill is exported until A1); --hover 488,190 on the node shows its
         //     tip: the skill tooltip at the node's level. Every other node (no V skill with an effect) keeps the WZ description. vmatrixtip0 is the same with the node at level 0: the tip has no
@@ -109,9 +109,9 @@ public partial class MushTownGame
         if (shotScreen == "cashuserename") PoseCashUse(5400000);
         if (shotScreen is "dropqty" or "dropqtymax") PoseDropQuantity(shotScreen == "dropqtymax");
         if (shotScreen == "invscroll") { _showInv = true; _invTab = 1; FillInvScrollShot(); }
-        if (shotScreen == "stat200" || (shotScreen == null && _shot.Job != 0)) // a hero fresh from the create page: its level, vitals and stats ride on the demo hero
+        if (shotScreen == "stat200" || (shotScreen == null && _shot.Job != 0)) // a character fresh from the create page: its level, vitals and stats ride on the demo character
         {
-            var fresh = new SaveStore().CreateHero(0, 0, "hero", _shot.Job != 0 ? _shot.Job : StatTables.FirePoisonMage);
+            var fresh = new SaveStore().CreateChara(0, 0, "hero", _shot.Job != 0 ? _shot.Job : StatTables.FirePoisonMage);
             var demo = _save!.Slots[0]!;
             (demo.Job, demo.Level, demo.Exp, demo.Hp, demo.Mp) = (fresh.Job, fresh.Level, fresh.Exp, fresh.Hp, fresh.Mp);
             (demo.Str, demo.Dex, demo.Int, demo.Luk) = (fresh.Str, fresh.Dex, fresh.Int, fresh.Luk);

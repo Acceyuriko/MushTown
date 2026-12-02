@@ -53,7 +53,7 @@ public partial class MushTownGame : Game
     private GameObject _mapObj = new(); // rebuilt per map load: portal + NPC children
     private readonly PlayerMover _mover = new();
     private readonly AirMovement _air = new(); // Mana Wave's boost and slow fall: once per airtime each
-    private readonly FloatBubble _bubble = new(); // the slow fall's bubble on the hero (a peer has its own)
+    private readonly FloatBubble _bubble = new(); // the slow fall's bubble on the character (a peer has its own)
     // The audio object: the music player is its component.
     private readonly GameObject _audio = new();
     private readonly BgmPlayer _bgm;
@@ -80,7 +80,7 @@ public partial class MushTownGame : Game
     private WorldMapWindow _worldMapWindow = null!; // the world map window
     private readonly Dictionary<int, PeerArt> _remotes = new();
     private readonly Dictionary<int, AppearanceEvent> _appearances = new(); // latest look per peer id, before or after its State
-    private readonly PlateArt _heroPlate = new(); // the hero's tag rides the player object (SyncHeroPlate fills it)
+    private readonly PlateArt _charaPlate = new(); // the character's tag rides the player object (SyncCharaPlate fills it)
 
     // Mobs, keyed by server uid. Shot mode and dropped links drive a local
     // MobWorld; net play applies server events.
@@ -187,7 +187,7 @@ public partial class MushTownGame : Game
         player.Add(_air); // before the mover: its fall cap is set before the feet fall
         player.Add(_mover);
         player.Add(_bubble);
-        player.Add(_heroPlate);
+        player.Add(_charaPlate);
         _world.AddChild(player);
         var cam = new GameObject();
         cam.Add(_camera);
@@ -430,7 +430,7 @@ public partial class MushTownGame : Game
         if (_shot.Path != null && gameShot) // game shots show mobs; menu shots don't
         {
             SetupShotMobs();
-            SyncHeroPlate(); // staging is done (wear/buff/quest all staged the demo); shots skip Update
+            SyncCharaPlate(); // staging is done (wear/buff/quest all staged the demo); shots skip Update
         }
     }
 
@@ -489,12 +489,12 @@ public partial class MushTownGame : Game
     {
         _fighter.Tick(dtMs);
         _hiddenSummons.Tick(dtMs);
-        if (!_death.Dead) UpdateToggles(dtMs); // a dead hero pays and pulses nothing: the toggles keep their state and go on when he is back
+        if (!_death.Dead) UpdateToggles(dtMs); // a dead character pays and pulses nothing: the toggles keep their state and go on when he is back
         _hurt.Tick();
         _death.Tick(dtMs);
         if (_fighter.InfinityDue && !_death.Dead) PayoutInfinity(); // Infinity's 5 s recovery
         SyncArcaneBuild(); // Arcane Aim stacks changed: refresh the snapshot and the Build
-        ClampPoolsToMax(); // learn/expire shrinks the pool, a new hero's full pool lands here: clamp, never heal
+        ClampPoolsToMax(); // learn/expire shrinks the pool, a new character's full pool lands here: clamp, never heal
         SendPartyHpIfChanged();
 
         // Held keys repeat; the portal and the ladder leap/drop-through are
@@ -524,7 +524,7 @@ public partial class MushTownGame : Game
         if (!blocked && _input.Fire(HotkeyAction.Attack) && _mover.Climb == null && _fighter.AttackLock <= 0 && HasJudge() && HasWeapon())
         {
             string attackAction = RollSwing();
-            _fighter.StartAttack(Delays(attackAction, Hero?.Skin ?? 0).Sum(), AttackScale());
+            _fighter.StartAttack(Delays(attackAction, Chara?.Skin ?? 0).Sum(), AttackScale());
             PlaySfx(SwingKey());
             if (_net != null && _net.Connected) _net.SendAttack();
             else if (_localWorld != null)
@@ -649,7 +649,7 @@ public partial class MushTownGame : Game
         if (!hurtPose && (_mover.Climb == null || _mover.ClimbMoving))
         {
             _frameMs += _fighter.AttackLock > 0 ? dtMs / _fighter.AttackScale : dtMs; // a locked swing plays as long as its lock
-            _frame = Idle.Frame(_shownAction, Delays(_shownAction, Hero?.Skin ?? 0), _frameMs);
+            _frame = Idle.Frame(_shownAction, Delays(_shownAction, Chara?.Skin ?? 0), _frameMs);
         }
         _frame = PoseFrame(_shownAction, _frame);
         if (_fighter.AttackLock > 0 && _script.Active) _frame = _script.Current.Frame; // a script names its frame itself
@@ -665,7 +665,7 @@ public partial class MushTownGame : Game
         // never reach Update): the world steps every frame and we apply its
         // events like net ones.
         TickLocalWorld((int)dtMs, withPlayer: true);
-        SyncHeroPlate();
+        SyncCharaPlate();
     }
 
     // character around 70% down the screen, clamped to map bounds
@@ -867,7 +867,7 @@ public partial class MushTownGame : Game
     internal MapData GameMap => _map;
     internal float PlayerX => _mover.X;
     internal float PlayerY => _mover.Y;
-    internal CharaSlot? Hero => _save?.Slots[_slot];
+    internal CharaSlot? Chara => _save?.Slots[_slot];
     internal long Meso => _save?.Slots[_slot]?.Mesos ?? 0;
     internal IReadOnlyDictionary<int, ItemData> Items => _items;
     internal CashShopCatalog CashShop => _cashShop;

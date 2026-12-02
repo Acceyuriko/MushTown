@@ -11,7 +11,7 @@ public sealed class SkillFx : Component
     private const int Delay = 100; // effects without WZ frame delays (and old exports) use one 100 ms delay
     public const int CastDy = 40; // old cast effects center on the torso (bare frames: no WZ origin)
 
-    public const int HeroActor = -1; // Actor of the local hero (a peer's is its player id)
+    public const int LocalActor = -1; // Actor of the local character (a peer's is its player id)
 
     public int Skill; // the skill of a ball; the spawn site's id
     public bool Loop;
@@ -35,7 +35,7 @@ public sealed class SkillFx : Component
     {
         Loop = false;
         Behind = false;
-        Actor = HeroActor;
+        Actor = LocalActor;
         Origins = null;
         Delays = null;
         Frames = null!;

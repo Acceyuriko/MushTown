@@ -72,8 +72,8 @@ public partial class MushTownGame
     {
         if (SaveNames.Length != SaveStore.MaxSaves || SaveBtnFiles.Length != SaveStore.MaxSaves)
             throw new InvalidDataException("save names/buttons drifted from MaxSaves");
-        if (PageSlots * Pages != SaveStore.MaxHeroes)
-            throw new InvalidDataException("char pages drifted from MaxHeroes");
+        if (PageSlots * Pages != SaveStore.MaxCharas)
+            throw new InvalidDataException("char pages drifted from MaxCharas");
         string dataDir = Path.Combine(Path.GetDirectoryName(_assetsDir)!, "data");
         _savesPath = Path.Combine(dataDir, "saves.json");
         Window.TextInput += (_, e) => MenuTextInput(e.Character);

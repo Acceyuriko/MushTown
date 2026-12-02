@@ -150,7 +150,7 @@ public partial class MushTownGame
         if (RootOf(_uiScene.TopAt(gx, gy)) != window.Host) return false;
         if (window.SlotAt(gx, gy) is not { } slot
             || !EquipSlots.Accepts(slot, _hand.Id, _items)) return false;
-        if (Hero is not { } chara || !Progression.WearEquip(chara, _hand.Id, _items)) return false;
+        if (Chara is not { } chara || !Progression.WearEquip(chara, _hand.Id, _items)) return false;
         FinishWornDrop(window);
         return true;
     }
@@ -165,7 +165,7 @@ public partial class MushTownGame
         if (RootOf(_uiScene.TopAt(gx, gy)) != window.Host) return false;
         if (window.SlotAt(gx, gy) is not { } slot
             || EquipSlots.CashBox(_hand.Id, _items) != slot) return false;
-        if (Hero is not { } chara || !Progression.WearCash(chara, _hand.Id, _items)) return false;
+        if (Chara is not { } chara || !Progression.WearCash(chara, _hand.Id, _items)) return false;
         FinishWornDrop(window);
         return true;
     }
@@ -777,7 +777,7 @@ public partial class MushTownGame
         Inventory.Remove(chara, "cash", _cashUseId, 1);
         SaveChara();
         PushName();
-        SyncHeroPlate();
+        SyncCharaPlate();
         CloseCashUse();
     }
 

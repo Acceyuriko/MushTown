@@ -111,11 +111,11 @@ public sealed class EquipWindow : UiWindow
         root.Add(new Picture(IsDeco ? "ui/deco_bg.png" : "ui/equip_bg.png",
             _lay.Get("bgX", 0), _lay.Get("bgY", 0)));
         root.Add(new Picture(PageArt(), _lay.Get("contentX", 12), _lay.Get("contentY", 61)));
-        if ((_page is EquipPage.Equipment or EquipPage.Outfits) && _game.Hero != null)
+        if ((_page is EquipPage.Equipment or EquipPage.Outfits) && _game.Chara != null)
         {
             var doll = new GameObject { NoHit = true };
             doll.Add(new Rect(new Rectangle(_lay.Get("dollX", 183), _lay.Get("dollY", 218), 1, 1)));
-            doll.Add(new AvatarPreview(_game, "stand1", false, chara: () => _game.Hero));
+            doll.Add(new AvatarPreview(_game, "stand1", false, chara: () => _game.Chara));
             root.AddChild(doll);
         }
         if (_page == EquipPage.DamageSkins)
@@ -205,14 +205,14 @@ public sealed class EquipWindow : UiWindow
     {
         if (_page == EquipPage.DamageSkins) return DamageSkinSlots();
         if (_page is not (EquipPage.Equipment or EquipPage.Outfits)) return new();
-        if (_game.Hero is not { } chara) return new();
+        if (_game.Chara is not { } chara) return new();
         return IsDeco ? EquipSlots.Cash(chara, _game.Items) : EquipSlots.Worn(chara, _game.Items);
     }
 
     private List<(string Slot, int Id)> DamageSkinSlots()
     {
         var list = new List<(string Slot, int Id)>();
-        if (_game.Hero?.DamageSkins is not { } skins) return list;
+        if (_game.Chara?.DamageSkins is not { } skins) return list;
         for (int i = 0; i < skins.Count && i < Progression.DamageSkinSlots; i++)
             if (CouponForSkin(skins[i]) is { } coupon)
                 list.Add(($"dmg{i}", coupon.ItemId));
@@ -222,7 +222,7 @@ public sealed class EquipWindow : UiWindow
     private bool BottomLocked()
     {
         if (_page is not (EquipPage.Equipment or EquipPage.Outfits)) return false;
-        if (_game.Hero is not { } chara) return false;
+        if (_game.Chara is not { } chara) return false;
         return EquipSlots.BottomLocked(IsDeco ? chara.CashWorn : chara.Equips, _game.Items);
     }
 
@@ -273,7 +273,7 @@ public sealed class EquipWindow : UiWindow
     // official disabled cover.
     private void AddDamageSkins(GameObject root)
     {
-        var chara = _game.Hero;
+        var chara = _game.Chara;
         var skins = chara?.DamageSkins;
         int current = chara?.DamageSkin ?? 0;
         var saved = SlotsForPage().ToDictionary(s => s.Slot, s => s.Id);
@@ -393,14 +393,14 @@ public sealed class EquipWindow : UiWindow
 
     private string DamageSkinName()
     {
-        int skin = _game.Hero?.DamageSkin ?? 0;
+        int skin = _game.Chara?.DamageSkin ?? 0;
         if (skin == 0) return "Basic Damage Skin";
         return CouponForSkin(skin)?.Name ?? "";
     }
 
     private void RegistDamageSkin()
     {
-        if (_game.Hero is not { } chara) return;
+        if (_game.Chara is not { } chara) return;
         if (!Progression.SaveCurrentDamageSkin(chara)) return;
         _game.SaveEquipChange();
         Dirty = true;
@@ -448,7 +448,7 @@ public sealed class EquipWindow : UiWindow
 
     private void SwitchDamageSkin(int index)
     {
-        var chara = _game.Hero;
+        var chara = _game.Chara;
         if (chara?.DamageSkins == null || index >= chara.DamageSkins.Count) return;
         int skin = chara.DamageSkins[index];
         if (skin == chara.DamageSkin) return;
@@ -493,7 +493,7 @@ public sealed class EquipWindow : UiWindow
 
     private void ConfirmDamageSkinDelete()
     {
-        var chara = _game.Hero;
+        var chara = _game.Chara;
         if (chara == null || !Progression.DeleteDamageSkin(chara, _dmgDeleteIndex))
         {
             CancelDamageSkinDelete();
@@ -658,7 +658,7 @@ public partial class MushTownGame
 
     internal bool TakeOffWorn(int id, bool cash)
     {
-        if (Hero is not { } chara) return false;
+        if (Chara is not { } chara) return false;
         bool changed = cash ? Progression.TakeOffCashFashion(chara, id, _items) : Progression.TakeOffEquip(chara, id);
         if (!changed) return false;
         SaveChara();

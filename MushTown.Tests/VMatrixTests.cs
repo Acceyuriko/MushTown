@@ -77,34 +77,34 @@ public class VMatrixTests
         Assert.AreEqual(4891, data.TotalToMax(data.Nodes));
     }
 
-    // A new hero: no V point, every job node at level 1, the others at 0.
+    // A new character: no V point, every job node at level 1, the others at 0.
     [TestMethod]
-    public void Level_NewHero_JobNodesAtOne_OthersAtZero()
+    public void Level_NewChara_JobNodesAtOne_OthersAtZero()
     {
         var data = Data();
-        var hero = new CharaSlot();
-        Assert.AreEqual(0, hero.VPoints);
-        Assert.AreEqual((1, 0, 0), (VMatrixData.Level(hero, data.Node(10020001)), VMatrixData.Level(hero, data.Node(20020000)), VMatrixData.Level(hero, data.Node(10000008))));
-        Assert.AreEqual(0, data.Refundable(hero));
+        var chara = new CharaSlot();
+        Assert.AreEqual(0, chara.VPoints);
+        Assert.AreEqual((1, 0, 0), (VMatrixData.Level(chara, data.Node(10020001)), VMatrixData.Level(chara, data.Node(20020000)), VMatrixData.Level(chara, data.Node(10000008))));
+        Assert.AreEqual(0, data.Refundable(chara));
     }
 
     [TestMethod]
     public void TryUpgrade_PaysFromTheFreeLevel_AndLeavesTheRestWhenItFails()
     {
         var data = Data();
-        var hero = new CharaSlot { VPoints = 10 };
+        var chara = new CharaSlot { VPoints = 10 };
         var job = data.Node(10020001);
-        Assert.IsTrue(data.TryUpgrade(hero, job, 3)); // 1 -> 3: 4 + 4
-        Assert.AreEqual((2, 3), (hero.VPoints, VMatrixData.Level(hero, job)));
-        Assert.IsFalse(data.TryUpgrade(hero, job, 4), "4 points are needed, 2 are in hand");
-        Assert.IsFalse(data.TryUpgrade(hero, job, 3), "not above the level");
-        Assert.IsFalse(data.TryUpgrade(hero, job, 31), "over the max");
-        Assert.AreEqual((2, 3), (hero.VPoints, VMatrixData.Level(hero, job)));
+        Assert.IsTrue(data.TryUpgrade(chara, job, 3)); // 1 -> 3: 4 + 4
+        Assert.AreEqual((2, 3), (chara.VPoints, VMatrixData.Level(chara, job)));
+        Assert.IsFalse(data.TryUpgrade(chara, job, 4), "4 points are needed, 2 are in hand");
+        Assert.IsFalse(data.TryUpgrade(chara, job, 3), "not above the level");
+        Assert.IsFalse(data.TryUpgrade(chara, job, 31), "over the max");
+        Assert.AreEqual((2, 3), (chara.VPoints, VMatrixData.Level(chara, job)));
         var common = data.Node(10000008);
-        Assert.IsFalse(data.TryUpgrade(hero, common, 1), "the first level of a common node is 7");
-        hero.VPoints = 7;
-        Assert.IsTrue(data.TryUpgrade(hero, common, 1));
-        Assert.AreEqual((0, 1), (hero.VPoints, VMatrixData.Level(hero, common)));
+        Assert.IsFalse(data.TryUpgrade(chara, common, 1), "the first level of a common node is 7");
+        chara.VPoints = 7;
+        Assert.IsTrue(data.TryUpgrade(chara, common, 1));
+        Assert.AreEqual((0, 1), (chara.VPoints, VMatrixData.Level(chara, common)));
     }
 
     // Every one of the 29 nodes can be raised under the same rule.
@@ -115,25 +115,25 @@ public class VMatrixTests
         Assert.AreEqual(29, data.Nodes.Count);
         foreach (var node in data.Nodes)
         {
-            var hero = new CharaSlot { VPoints = 5000 };
+            var chara = new CharaSlot { VPoints = 5000 };
             int to = VMatrixData.FreeLevel(node) + 1;
-            Assert.IsTrue(data.TryUpgrade(hero, node, to), $"node {node.Id}");
-            Assert.AreEqual(5000 - data.Cost(node, VMatrixData.FreeLevel(node), to), hero.VPoints);
-            Assert.AreEqual(to, VMatrixData.Level(hero, node));
+            Assert.IsTrue(data.TryUpgrade(chara, node, to), $"node {node.Id}");
+            Assert.AreEqual(5000 - data.Cost(node, VMatrixData.FreeLevel(node), to), chara.VPoints);
+            Assert.AreEqual(to, VMatrixData.Level(chara, node));
         }
     }
 
-    // Raising every node to its max takes 4891 points, and a raise never changes the hero's total.
+    // Raising every node to its max takes 4891 points, and a raise never changes the character's total.
     [TestMethod]
     public void Total_StaysTheSame_WhenPointsMoveIntoNodes()
     {
         var data = Data();
-        var hero = new CharaSlot { VPoints = 5000 };
-        Assert.AreEqual(5000, data.Total(hero));
-        foreach (var node in data.Nodes) data.TryUpgrade(hero, node, node.MaxLevel);
-        Assert.AreEqual(5000 - 4891, hero.VPoints);
-        Assert.AreEqual(4891, data.Refundable(hero));
-        Assert.AreEqual(5000, data.Total(hero));
+        var chara = new CharaSlot { VPoints = 5000 };
+        Assert.AreEqual(5000, data.Total(chara));
+        foreach (var node in data.Nodes) data.TryUpgrade(chara, node, node.MaxLevel);
+        Assert.AreEqual(5000 - 4891, chara.VPoints);
+        Assert.AreEqual(4891, data.Refundable(chara));
+        Assert.AreEqual(5000, data.Total(chara));
     }
 
     // The reset gives every point back and sets the nodes to their free levels (job nodes stay at 1), and costs ResetMeso.
@@ -141,15 +141,15 @@ public class VMatrixTests
     public void Reset_RefundsEverything_NodesBackToTheirFreeLevel_PaysMesos()
     {
         var data = Data();
-        var hero = new CharaSlot { VPoints = 400, Mesos = 25_000_000 };
-        data.TryUpgrade(hero, data.Node(10020001), 30); // 186
-        data.TryUpgrade(hero, data.Node(20020000), 60); // 80
-        data.TryUpgrade(hero, data.Node(10000008), 10); // 43
-        Assert.AreEqual(400 - 186 - 80 - 43, hero.VPoints);
-        Assert.AreEqual(309, data.Refundable(hero));
-        Assert.IsTrue(data.TryReset(hero));
-        Assert.AreEqual((400, 15_000_000L, 0), (hero.VPoints, hero.Mesos, hero.NodeLevels.Count));
-        Assert.AreEqual((1, 0, 0), (VMatrixData.Level(hero, data.Node(10020001)), VMatrixData.Level(hero, data.Node(20020000)), VMatrixData.Level(hero, data.Node(10000008))));
+        var chara = new CharaSlot { VPoints = 400, Mesos = 25_000_000 };
+        data.TryUpgrade(chara, data.Node(10020001), 30); // 186
+        data.TryUpgrade(chara, data.Node(20020000), 60); // 80
+        data.TryUpgrade(chara, data.Node(10000008), 10); // 43
+        Assert.AreEqual(400 - 186 - 80 - 43, chara.VPoints);
+        Assert.AreEqual(309, data.Refundable(chara));
+        Assert.IsTrue(data.TryReset(chara));
+        Assert.AreEqual((400, 15_000_000L, 0), (chara.VPoints, chara.Mesos, chara.NodeLevels.Count));
+        Assert.AreEqual((1, 0, 0), (VMatrixData.Level(chara, data.Node(10020001)), VMatrixData.Level(chara, data.Node(20020000)), VMatrixData.Level(chara, data.Node(10000008))));
     }
 
     // Nothing to give back, or too few mesos: false and nothing changes.
@@ -157,13 +157,13 @@ public class VMatrixTests
     public void Reset_RefusedWithNothingToRefund_OrTooFewMesos()
     {
         var data = Data();
-        var hero = new CharaSlot { VPoints = 100, Mesos = 50_000_000 };
-        Assert.IsFalse(data.TryReset(hero), "no point is in a node");
-        Assert.AreEqual(50_000_000L, hero.Mesos);
-        data.TryUpgrade(hero, data.Node(20020000), 10);
-        hero.Mesos = 9_999_999;
-        Assert.IsFalse(data.TryReset(hero));
-        Assert.AreEqual((90, 9_999_999L, 10), (hero.VPoints, hero.Mesos, VMatrixData.Level(hero, data.Node(20020000))));
+        var chara = new CharaSlot { VPoints = 100, Mesos = 50_000_000 };
+        Assert.IsFalse(data.TryReset(chara), "no point is in a node");
+        Assert.AreEqual(50_000_000L, chara.Mesos);
+        data.TryUpgrade(chara, data.Node(20020000), 10);
+        chara.Mesos = 9_999_999;
+        Assert.IsFalse(data.TryReset(chara));
+        Assert.AreEqual((90, 9_999_999L, 10), (chara.VPoints, chara.Mesos, VMatrixData.Level(chara, data.Node(20020000))));
     }
 
     // The save: V points and node levels go through SaveStore.Save and Load unchanged.
@@ -174,10 +174,10 @@ public class VMatrixTests
         try
         {
             var store = new SaveStore();
-            var hero = store.CreateHero(0, 0, "hero", 210);
-            hero.VPoints = 1234;
-            hero.NodeLevels[10020001] = 12;
-            hero.NodeLevels[20020003] = 60;
+            var chara = store.CreateChara(0, 0, "hero", 210);
+            chara.VPoints = 1234;
+            chara.NodeLevels[10020001] = 12;
+            chara.NodeLevels[20020003] = 60;
             store.Save(path);
             var loaded = SaveStore.Load(path).Saves[0]!.Slots[0]!;
             Assert.AreEqual(1234, loaded.VPoints);
@@ -189,15 +189,15 @@ public class VMatrixTests
         }
     }
 
-    // A hero that never touched the matrix has no field to lose: it comes back with 0 V points and an empty level table.
+    // A character that never touched the matrix has no field to lose: it comes back with 0 V points and an empty level table.
     [TestMethod]
-    public void Save_NewHero_HasNoVPointsAndNoNodeLevels()
+    public void Save_NewChara_HasNoVPointsAndNoNodeLevels()
     {
         string path = Path.Combine(Path.GetTempPath(), $"saves-{Guid.NewGuid():N}.json");
         try
         {
             var store = new SaveStore();
-            store.CreateHero(0, 0, "hero", 210);
+            store.CreateChara(0, 0, "hero", 210);
             store.Save(path);
             var loaded = SaveStore.Load(path).Saves[0]!.Slots[0]!;
             Assert.AreEqual((0, 0), (loaded.VPoints, loaded.NodeLevels.Count));
@@ -230,27 +230,27 @@ public class VMatrixTests
         }
     }
 
-    // The upgrade box (B4): the preview goes up one level at a time while the hero can pay all the way from the node's level; Add Max goes as far as the points reach.
+    // The upgrade box (B4): the preview goes up one level at a time while the character can pay all the way from the node's level; Add Max goes as far as the points reach.
     [TestMethod]
     public void UpgradeBox_CanRaise_AndMaxAffordable()
     {
         var data = Data();
         var boost = data.Node(20020000);
-        var hero = new CharaSlot { VPoints = 80 };
-        Assert.IsTrue(data.CanRaise(hero, boost, 0));
-        Assert.IsTrue(data.CanRaise(hero, boost, 59), "level 60 costs 80 in all");
-        Assert.IsFalse(data.CanRaise(hero, boost, 60), "over the max");
-        Assert.AreEqual(60, data.MaxAffordable(hero, boost));
+        var chara = new CharaSlot { VPoints = 80 };
+        Assert.IsTrue(data.CanRaise(chara, boost, 0));
+        Assert.IsTrue(data.CanRaise(chara, boost, 59), "level 60 costs 80 in all");
+        Assert.IsFalse(data.CanRaise(chara, boost, 60), "over the max");
+        Assert.AreEqual(60, data.MaxAffordable(chara, boost));
 
-        hero.VPoints = 30; // 40 levels at 1, so 30 levels cost 30
-        Assert.AreEqual(30, data.MaxAffordable(hero, boost));
-        Assert.IsFalse(data.CanRaise(hero, boost, 30));
+        chara.VPoints = 30; // 40 levels at 1, so 30 levels cost 30
+        Assert.AreEqual(30, data.MaxAffordable(chara, boost));
+        Assert.IsFalse(data.CanRaise(chara, boost, 30));
 
-        hero.VPoints = 6; // a job node at level 1: 4 a level up to 10
+        chara.VPoints = 6; // a job node at level 1: 4 a level up to 10
         var job = data.Node(10020001);
-        Assert.AreEqual(2, data.MaxAffordable(hero, job));
-        hero.VPoints = 3;
-        Assert.AreEqual(1, data.MaxAffordable(hero, job), "cannot pay for one more: stays at its own level");
+        Assert.AreEqual(2, data.MaxAffordable(chara, job));
+        chara.VPoints = 3;
+        Assert.AreEqual(1, data.MaxAffordable(chara, job), "cannot pay for one more: stays at its own level");
         Assert.AreEqual(0, data.MaxAffordable(new CharaSlot(), boost));
     }
 
@@ -274,10 +274,10 @@ public class VMatrixTests
         {
             var data = Data();
             var store = new SaveStore();
-            var hero = store.CreateHero(0, 0, "hero", 210);
-            hero.VPoints = 100;
-            hero.Mesos = 20_000_000;
-            Assert.IsTrue(data.TryUpgrade(hero, data.Node(20020001), 40));
+            var chara = store.CreateChara(0, 0, "hero", 210);
+            chara.VPoints = 100;
+            chara.Mesos = 20_000_000;
+            Assert.IsTrue(data.TryUpgrade(chara, data.Node(20020001), 40));
             store.Save(path);
             var second = SaveStore.Load(path);
             var loaded = second.Saves[0]!.Slots[0]!;

@@ -19,7 +19,7 @@ CultureInfo.CurrentCulture = CultureInfo.InvariantCulture;
 // table and the pose block; GameShot.cs holds the skill poses) and, for a screen, MushTownGame.cs (the gameShot list).
 // --skin <0..5> picks the shot demo's skin (0 is the default).
 // --map <id> picks the map. --frame <n> counts from 0; when it is not 0 it also
-// overrides the frozen Spine frame, and the create-hero page uses it to pose the
+// overrides the frozen Spine frame, and the create-character page uses it to pose the
 // idle frame of the little character. --skilltab <0..5> picks the skill window
 // page (0 the beginner page, 1..5 the pages I..V; default 1): the job pages hold
 // the skills of the --job class, a job with no skills has empty pages.
@@ -36,18 +36,18 @@ CultureInfo.CurrentCulture = CultureInfo.InvariantCulture;
 // The notes of each skill pose (which --flyms shows what, what --recast and --hop do for it) are in that skill's file header: MushTown.Shared/Skills/FirePoison/<Skill>.cs.
 // --hover <x,y> at the buff bar (the icons stand at the top right) shows the tooltip of the buff there.
 // --step <kind>:<n> (with --skill, repeatable) lists the steps of the skill pose in the order they run: cast:<id> casts that skill (cast:<the --skill id> is the main cast, with its --flyms run; without it in the list the main cast runs
-// first), fly:<ms> runs the world that long, recast:<ms> casts again and runs that long (needs --flyms), hop:<map> changes map in the local world (needs --flyms and --skill 2121005; a fly step then runs on there), die:<ms> the hero dies and the world runs that long (Ifrit is hidden), revive:<ms> the hero revives (the real Revive) and the world runs that long (Ifrit comes back).
+// first), fly:<ms> runs the world that long, recast:<ms> casts again and runs that long (needs --flyms), hop:<map> changes map in the local world (needs --flyms and --skill 2121005; a fly step then runs on there), die:<ms> the character dies and the world runs that long (Ifrit is hidden), revive:<ms> the character revives (the real Revive) and the world runs that long (Ifrit comes back).
 // The old --ifrit, --recast and --hop stay for one more version (they cannot be mixed with --step); each one is turned into steps: --ifrit (with another --skill) is cast:2121005 fly:2000 cast:<the --skill id>, Ifrit is up and
 // attacking for 2 s, then the --skill cast follows with its own --flyms: Ifrit and the mobs keep moving after it (Flame Sweep once stopped them). --recast <ms> is recast:<ms>. --hop <map> is hop:<map> fly:<--recast ms, at least 100>:
 // the world changes map after the run and --recast then runs ms more there. --blocks <1..11> (with --skill 2111011) blocks that many
 // statuses after the cast (the details are in Ifrit.cs and ElementalAdaptation.cs).
-// --exp <0..100> (only with --screen stat200) gives the fresh level 200 hero that share of the EXP its level needs: the EXP bar fills that far and its tip (--hover on the bar) shows it.
+// --exp <0..100> (only with --screen stat200) gives the fresh level 200 character that share of the EXP its level needs: the EXP bar fills that far and its tip (--hover on the bar) shows it.
 // --timers <0..239> (any game shot, needs --job) stages the countdowns of the key window, the quick slots and the skill window: 0 stages nothing; with a number
 // above 0 the shield is cast and spent for real (10 blocks) and its cooldown is aged until that many seconds are left. Its resistances are always on, cast or not (--screen stat2 with --job 210: the status resistance row shows
 // the share of the status duration it cuts).
 // A WZ skill (Fire/Poison, ids 20xxxxx) follows --facing: left poses the caster
 // right of the first mob, facing left. It stands 250 px from the first mob (the other poses 50), so a ball has room to fly. With --job (a game pose shot, no --screen) the demo is a fresh
-// level 200 hero of that class, so the numbers are real ones. --aiticks runs BEFORE the
+// level 200 character of that class, so the numbers are real ones. --aiticks runs BEFORE the
 // WZ cast (the mobs gather around the caster), the cast is the last thing the shot does.
 // --weak (with --skill) casts once first with a 100% Elemental Weakness chance and shows the second cast: the same
 // rolls, with the mark on the mobs (+20 damage %). A shown cast never rolls the mark itself.
@@ -59,7 +59,7 @@ CultureInfo.CurrentCulture = CultureInfo.InvariantCulture;
 // --recast <ms> (with --flyms) then casts the same skill again at the same mobs (another seed, never a crit, so the two
 // casts look different) and runs the world that long again: the numbers of the second cast start at the heads of the
 // mobs while those of the first are still up, drawn over them.
-// --mp <n> (with --skill, a WZ skill) sets the hero's MP before the cast, so the shot can show what a cast or a blast pays (the full MP shows nothing: it refills).
+// --mp <n> (with --skill, a WZ skill) sets the character's MP before the cast, so the shot can show what a cast or a blast pays (the full MP shows nothing: it refills).
 // --standoff <px> (with --skill, a WZ skill) sets how far from the first mob the caster stands (default 250): a big
 // number puts the caster out of reach, so the ball has no target and flies the whole range.
 // --ignite (with --skill, a fire skill, and --job 210) gives the demo Ignite's chance 100% for the cast, so the fire wall starts at the first mob it hits (with the real
@@ -67,13 +67,13 @@ CultureInfo.CurrentCulture = CultureInfo.InvariantCulture;
 // --meteor (with --skill, another skill than Meteor Shower, and --job 210) gives the demo Meteor Shower's passive chance 100% for the cast: every mob the skill hits takes one meteor (WZ hit/0..5, a random
 // fall) that lands on its feet; --flyms <ms> runs the world: the fall starts at the cast and the passive's one hit comes 840..1020 ms later (--flyms 1100 shows the landing and its number).
 // --drop swings until the first kill and shows its drops (game shots only).
-// --mark <1|2|3> (with --job) stands a demo hero beside the first mob facing it and puts that many Empirical Knowledge stacks
+// --mark <1|2|3> (with --job) stands a demo character beside the first mob facing it and puts that many Empirical Knowledge stacks
 // on that mob, so the mob/0..2 mark art plays over its head (one picture per stack count).
 // --drain <0..5> (with --job) stages that many Elemental Drain layers, so the buff-bar icon (with its count) and the stat
 // panel's damage-range and final-damage rows show that many layers.
 // --aim <1..5> (with --job) puts that many Arcane Aim stacks on the demo, so the buff bar shows its icon with the gold count.
-// --teleport <left|right|up|down> --at <x>[,<y>] [--hold <ms>] [--flyms <ms>] [--teleportpre] [--teleportfrom <rope|swing>] poses a Fire/Poison hero (--job 210) that casts Teleport for real (the stands, times and map examples are in Teleport.cs).
-// --manawave <boost|air|float|release|timeout> --at <x>[,<y>] [--hold <ms>] poses a Fire/Poison hero (--job 210) that plays Mana Wave for real (the details are in ManaWave.cs).
+// --teleport <left|right|up|down> --at <x>[,<y>] [--hold <ms>] [--flyms <ms>] [--teleportpre] [--teleportfrom <rope|swing>] poses a Fire/Poison character (--job 210) that casts Teleport for real (the stands, times and map examples are in Teleport.cs).
+// --manawave <boost|air|float|release|timeout> --at <x>[,<y>] [--hold <ms>] poses a Fire/Poison character (--job 210) that plays Mana Wave for real (the details are in ManaWave.cs).
 // --hurt makes the demo take one hit from a mob behind it and shows the knock
 // arc in the normal-colour flash step. --hurtblink is the same arc in the
 // purple flash step. --hurtpre is the same stage before the hit. --hurtmiss makes the
@@ -197,9 +197,9 @@ if (shot.TeleportFrom != null && shot.Teleport == null) ok = false; // --telepor
 if (shot.HoldMs > 0 && shot.ManaWave == null && shot.Teleport is null or "up" or "down") ok = false; // --hold keeps a Left/Right key held after the cast (or with --teleportpre, with no cast), or runs the --manawave move that long
 if (shot.TeleportPre && shot.Teleport == null) ok = false; // --teleportpre is the stage before the --teleport cast
 if ((shot.Hit || shot.Drop || shot.Hurt || shot.Dmg > 0 || shot.Aiticks > 0 || shot.Teleport != null || shot.ManaWave != null || shot.Mark > 0) && shot.Screen != null) ok = false; // poses and AI are plain game shots: no screens
-if (shot.Mark > 0 && shot.Job == 0) ok = false; // --mark poses the hero beside the mob: it needs a demo character (--job)
+if (shot.Mark > 0 && shot.Job == 0) ok = false; // --mark poses the character beside the mob: it needs a demo character (--job)
 if (shot.Drain >= 0 && shot.Job == 0) ok = false; // --drain stages the mage's skill numbers: it needs a demo character (--job)
-if (shot.ExpPct >= 0 && shot.Screen != "stat200") ok = false; // --exp sets the EXP of the fresh level 200 hero of --screen stat200
+if (shot.ExpPct >= 0 && shot.Screen != "stat200") ok = false; // --exp sets the EXP of the fresh level 200 character of --screen stat200
 if (shot.Timers >= 0 && shot.Job == 0) ok = false; // --timers stages the buff countdowns on a demo character (--job)
 if (shot.Blocks > 0 && shot.Skill != WzSkillData.ElementalAdaptation) ok = false; // --blocks asks the shield of the --skill 2111011 cast
 if (shot.HurtBlink && !shot.Hurt) ok = false; // the blink shot is the hurt pose's second frame
@@ -215,7 +215,7 @@ if (shot.Steps.Any(s => s.Kind == ShotStepKind.Recast) && shot.Flyms == 0) ok = 
 if (shot.Steps.Any(s => s.Kind == ShotStepKind.Hop) && (shot.Skill != WzSkillData.Ifrit || shot.Flyms == 0)) ok = false; // a hop step changes map after the --flyms run of the --skill 2121005 cast
 if (shot.Mp > 0 && shot.Skill == 0) ok = false; // --mp sets the MP of the --skill caster
 if (shot.Standoff > 0 && shot.Skill == 0) ok = false; // --standoff places the --skill caster
-if (shot.Skill != 0 && shot.Screen != null && shot.Screen is not ("skill" or "stat200")) ok = false; // --skill rides only with the skill window and the fresh hero's stat window (a buff shows in its stats)
+if (shot.Skill != 0 && shot.Screen != null && shot.Screen is not ("skill" or "stat200")) ok = false; // --skill rides only with the skill window and the fresh character's stat window (a buff shows in its stats)
 if ((shot.Hit ? 1 : 0) + (shot.Skill != 0 ? 1 : 0) + (shot.Drop ? 1 : 0) + (shot.Dmg > 0 ? 1 : 0) + (shot.Hurt ? 1 : 0) + (shot.Teleport != null ? 1 : 0) + (shot.ManaWave != null ? 1 : 0) + (shot.Mark > 0 ? 1 : 0) > 1) ok = false; // one pose per shot
 if (shot.Screen is not ("skill" or "skillscroll") && shot.SkillTab != 1) ok = false; // --skilltab needs the skill window
 if (shot.Talk != 0 && shot.Screen is not ("talk" or "shop" or "shopscroll" or "shopnotice")) ok = false; // --talk rides only with the talk/shop screens

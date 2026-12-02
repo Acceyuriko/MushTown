@@ -4,7 +4,7 @@ using System.Text.Json.Serialization;
 namespace MushTown.Shared;
 
 // The V Matrix (5th job nodes): the node table of one job group, the V point costs and the rules on them. Pure data and rules, no UI (the window is B3/B4).
-// The data is assets/vmatrix.json, exported from Etc.wz VCore.img by `vcore` (and by `export`): see MushTown.Exporter/Export/ExportVCore.cs. A hero's state is CharaSlot.VPoints, CharaSlot.NodeLevels and CharaSlot.OpenedNodes (the GemOnly nodes a gem has unlocked).
+// The data is assets/vmatrix.json, exported from Etc.wz VCore.img by `vcore` (and by `export`): see MushTown.Exporter/Export/ExportVCore.cs. A character's state is CharaSlot.VPoints, CharaSlot.NodeLevels and CharaSlot.OpenedNodes (the GemOnly nodes a gem has unlocked).
 
 // Where a node sits in the window: the job nodes (WZ coreGroup .../skill), the boost nodes (.../enforce) and the common nodes (.../common).
 [JsonConverter(typeof(JsonStringEnumConverter))]
@@ -17,7 +17,7 @@ public sealed class VNode
     public string Name { get; set; } = "";
     public string Desc { get; set; } = "";
     public NodeKind Kind { get; set; }
-    public bool GemOnly { get; set; } // WZ notAbleSelfOpen: V points cannot raise it, only the gem of its openCore unlocks it (hero.OpenedNodes); it shows Locked until then
+    public bool GemOnly { get; set; } // WZ notAbleSelfOpen: V points cannot raise it, only the gem of its openCore unlocks it (character.OpenedNodes); it shows Locked until then
     public string LockedDesc { get; set; } = ""; // WZ desc_disabled: the text of the node while it is locked ("" = none, the node has only desc)
     public int MaxLevel { get; set; }
     public List<int> Skills { get; set; } = new();
@@ -68,63 +68,63 @@ public sealed class VMatrixData
     public int Spent(VNode node, int level) => Cost(node, FreeLevel(node), level);
 
     // A GemOnly node that its gem has not opened yet: it stays at level 0 and V points cannot raise it.
-    public static bool IsLocked(CharaSlot hero, VNode node) => node.GemOnly && !hero.OpenedNodes.Contains(node.Id);
+    public static bool IsLocked(CharaSlot chara, VNode node) => node.GemOnly && !chara.OpenedNodes.Contains(node.Id);
 
     // Does the first use of this gem unlock a node now (its openCore is a locked GemOnly node of the group)? Then that one use gives no V points.
-    public bool Unlocks(CharaSlot hero, ItemData item) =>
-        item.OpenCore != 0 && IsLocked(hero, Node(item.OpenCore));
+    public bool Unlocks(CharaSlot chara, ItemData item) =>
+        item.OpenCore != 0 && IsLocked(chara, Node(item.OpenCore));
 
-    public static int Level(CharaSlot hero, VNode node) => hero.NodeLevels.GetValueOrDefault(node.Id, FreeLevel(node));
+    public static int Level(CharaSlot chara, VNode node) => chara.NodeLevels.GetValueOrDefault(node.Id, FreeLevel(node));
 
     // The level each skill stands at: the level of the node that raises it (a boost node does not raise its skills, it adds to them). The Build carries these to the server (WzSkillData.LevelKey);
     // the skills of a node at level 0 are left out (a number that is not in the Build is 0).
-    public IEnumerable<(PassiveKey Key, int Value)> SkillLevels(CharaSlot hero) =>
-        Nodes.Where(n => n.Kind != NodeKind.Boost).SelectMany(n => n.Skills.Select(skill => (WzSkillData.LevelKey(skill), Level(hero, n))));
+    public IEnumerable<(PassiveKey Key, int Value)> SkillLevels(CharaSlot chara) =>
+        Nodes.Where(n => n.Kind != NodeKind.Boost).SelectMany(n => n.Skills.Select(skill => (WzSkillData.LevelKey(skill), Level(chara, n))));
 
     // The level of one skill (0: no node raises it, or its node is at level 0).
-    public int SkillLevel(CharaSlot hero, int skill) => SkillLevels(hero).Where(l => l.Key == WzSkillData.LevelKey(skill)).Select(l => l.Value).FirstOrDefault();
+    public int SkillLevel(CharaSlot chara, int skill) => SkillLevels(chara).Where(l => l.Key == WzSkillData.LevelKey(skill)).Select(l => l.Value).FirstOrDefault();
 
     // Raises a node to a level and pays for it. False, and nothing changes, when the node is locked, the level is not above the node's level or over its max, or the V points are short.
-    public bool TryUpgrade(CharaSlot hero, VNode node, int to)
+    public bool TryUpgrade(CharaSlot chara, VNode node, int to)
     {
-        int from = Level(hero, node);
-        if (IsLocked(hero, node) || to <= from || to > node.MaxLevel) return false;
+        int from = Level(chara, node);
+        if (IsLocked(chara, node) || to <= from || to > node.MaxLevel) return false;
         int cost = Cost(node, from, to);
-        if (hero.VPoints < cost) return false;
-        hero.VPoints -= cost;
-        hero.NodeLevels[node.Id] = to;
+        if (chara.VPoints < cost) return false;
+        chara.VPoints -= cost;
+        chara.NodeLevels[node.Id] = to;
         return true;
     }
 
-    // Can the upgrade box (a preview of a node going to level `to`) raise the preview one more level: not over the max, and the hero can pay all the way from the node's level.
-    public bool CanRaise(CharaSlot hero, VNode node, int to) =>
-        !IsLocked(hero, node) && to < node.MaxLevel && Cost(node, Level(hero, node), to + 1) <= hero.VPoints;
+    // Can the upgrade box (a preview of a node going to level `to`) raise the preview one more level: not over the max, and the character can pay all the way from the node's level.
+    public bool CanRaise(CharaSlot chara, VNode node, int to) =>
+        !IsLocked(chara, node) && to < node.MaxLevel && Cost(node, Level(chara, node), to + 1) <= chara.VPoints;
 
-    // The highest level the hero's V points reach for a node (its own level when it cannot pay for one more).
-    public int MaxAffordable(CharaSlot hero, VNode node)
+    // The highest level the character's V points reach for a node (its own level when it cannot pay for one more).
+    public int MaxAffordable(CharaSlot chara, VNode node)
     {
-        int to = Level(hero, node);
-        while (CanRaise(hero, node, to)) to++;
+        int to = Level(chara, node);
+        while (CanRaise(chara, node, to)) to++;
         return to;
     }
 
-    // The V points the hero has put into nodes: what a reset gives back.
-    public int Refundable(CharaSlot hero) => Nodes.Sum(n => Spent(n, Level(hero, n)));
+    // The V points the character has put into nodes: what a reset gives back.
+    public int Refundable(CharaSlot chara) => Nodes.Sum(n => Spent(n, Level(chara, n)));
 
-    // All the V points the hero has: the ones in hand and the ones in nodes (a raise or a reset moves points between the two and does not change this).
-    public int Total(CharaSlot hero) => hero.VPoints + Refundable(hero);
+    // All the V points the character has: the ones in hand and the ones in nodes (a raise or a reset moves points between the two and does not change this).
+    public int Total(CharaSlot chara) => chara.VPoints + Refundable(chara);
 
     // What it takes to raise every node of these (a kind, or the nodes this game makes) to its max.
     public int TotalToMax(IEnumerable<VNode> nodes) => nodes.Sum(n => Spent(n, n.MaxLevel));
 
-    // The reset: every node goes back to its free level, the V points come back, and the hero pays ResetMeso. False, and nothing changes, when there is nothing to give back or the mesos are short.
-    public bool TryReset(CharaSlot hero)
+    // The reset: every node goes back to its free level, the V points come back, and the character pays ResetMeso. False, and nothing changes, when there is nothing to give back or the mesos are short.
+    public bool TryReset(CharaSlot chara)
     {
-        int refund = Refundable(hero);
-        if (refund == 0 || hero.Mesos < ResetMeso) return false;
-        hero.Mesos -= ResetMeso;
-        hero.VPoints += refund;
-        hero.NodeLevels.Clear();
+        int refund = Refundable(chara);
+        if (refund == 0 || chara.Mesos < ResetMeso) return false;
+        chara.Mesos -= ResetMeso;
+        chara.VPoints += refund;
+        chara.NodeLevels.Clear();
         return true;
     }
 }

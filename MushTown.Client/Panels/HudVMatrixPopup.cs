@@ -24,12 +24,12 @@ public sealed partial class VMatrixWindow
 
     private static readonly Color _owned = new(0x9c, 0xad, 0xb3), _total = new(0xbe, 0xf4, 0xff), _short = new(255, 96, 96);
 
-    private CharaSlot Hero => _game.Hero!;
+    private CharaSlot Chara => _game.Chara!;
 
     private void OpenUpgrade(VNode node)
     {
         _node = node;
-        _to = Math.Min(VMatrixData.Level(Hero, node) + 1, node.MaxLevel);
+        _to = Math.Min(VMatrixData.Level(Chara, node) + 1, node.MaxLevel);
         _stage = Stage.Upgrade;
         _popCenter = new Point(_lay.Get("popCx", 253), _lay.Get("popCy", 362));
         Dirty = true;
@@ -53,8 +53,8 @@ public sealed partial class VMatrixWindow
     {
         var data = _game.VMatrix;
         var node = _node!;
-        _from = VMatrixData.Level(Hero, node);
-        if (!data.TryUpgrade(Hero, node, _to))
+        _from = VMatrixData.Level(Chara, node);
+        if (!data.TryUpgrade(Chara, node, _to))
         {
             _notice = "Not enough V Points.";
             KeepCenter();
@@ -83,7 +83,7 @@ public sealed partial class VMatrixWindow
     {
         _resetAsk = false;
         Dirty = true;
-        if (!_game.VMatrix.TryReset(Hero))
+        if (!_game.VMatrix.TryReset(Chara))
         {
             _notice = $"Not enough mesos.\nYou need {_game.VMatrix.ResetMeso:#,##0} mesos.";
             return;
@@ -149,8 +149,8 @@ public sealed partial class VMatrixWindow
         o.Add(new DragHandle());
         o.AddChild(Core(node, () => _to));
         int px = _lay.Get("popInfoPx", 12);
-        Func<int> level = () => frozen ? _from : VMatrixData.Level(Hero, node); // the Enhance already paid: the burst still shows the box as it was
-        Func<int> owned = () => Hero.VPoints + (frozen ? data.Cost(node, _from, _to) : 0);
+        Func<int> level = () => frozen ? _from : VMatrixData.Level(Chara, node); // the Enhance already paid: the burst still shows the box as it was
+        Func<int> owned = () => Chara.VPoints + (frozen ? data.Cost(node, _from, _to) : 0);
         o.AddChild(Label(() => data.Spent(node, _to).ToString(), _lay.Get("curX", 162), _lay.Get("costY", 158), px, () => Color.White, TextAlign.Center));
         o.AddChild(Label(() => data.Spent(node, node.MaxLevel).ToString(), _lay.Get("totX", 195), _lay.Get("costY", 158), px, () => _total, TextAlign.Center));
         o.AddChild(Rank(() => level(), _lay.Get("beforeX", 97), _lay.Get("rankY", 226), NodeTip.Cyan));
@@ -161,10 +161,10 @@ public sealed partial class VMatrixWindow
 
         const string noMore = "Either the max was already set, or you don't have enough V Points.";
         int smallW = _lay.Get("smallBtnW", 70), smallH = _lay.Get("smallBtnH", 22), smallY = _lay.Get("smallBtnY", 349);
-        o.AddChild(PopButton("ui/vmatrix_plus", _lay.Get("plusX", 61), smallY, smallW, smallH, () => _to++, () => !data.CanRaise(Hero, node, _to),
-            () => data.CanRaise(Hero, node, _to) ? "Set to enhance 1 more rank." : noMore));
-        o.AddChild(PopButton("ui/vmatrix_max", _lay.Get("maxX", 135), smallY, smallW, smallH, () => _to = data.MaxAffordable(Hero, node), () => _to >= data.MaxAffordable(Hero, node),
-            () => _to < data.MaxAffordable(Hero, node) ? "Set the max rank possible based on how many V Points you have" : noMore));
+        o.AddChild(PopButton("ui/vmatrix_plus", _lay.Get("plusX", 61), smallY, smallW, smallH, () => _to++, () => !data.CanRaise(Chara, node, _to),
+            () => data.CanRaise(Chara, node, _to) ? "Set to enhance 1 more rank." : noMore));
+        o.AddChild(PopButton("ui/vmatrix_max", _lay.Get("maxX", 135), smallY, smallW, smallH, () => _to = data.MaxAffordable(Chara, node), () => _to >= data.MaxAffordable(Chara, node),
+            () => _to < data.MaxAffordable(Chara, node) ? "Set the max rank possible based on how many V Points you have" : noMore));
         o.AddChild(PopButton("ui/vmatrix_init", _lay.Get("initX", 209), smallY, smallW, smallH, () => _to = level(), () => _to == level(),
             () => "Reset the currently set enhancement rank."));
         int bigW = _lay.Get("bigBtnW", 86), bigH = _lay.Get("bigBtnH", 23), bigY = _lay.Get("bigBtnY", 444);
@@ -258,9 +258,9 @@ public sealed partial class VMatrixWindow
     internal void ShowEnhancedForShot(VNode node, int to, Stage stage, float seconds)
     {
         _node = node;
-        _from = VMatrixData.Level(Hero, node);
+        _from = VMatrixData.Level(Chara, node);
         _to = to;
-        _game.VMatrix.TryUpgrade(Hero, node, to);
+        _game.VMatrix.TryUpgrade(Chara, node, to);
         _fxStart = seconds;
         _stage = stage;
         _popCenter = new Point(_lay.Get("popCx", 253), _lay.Get("popCy", 362));

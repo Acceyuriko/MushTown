@@ -41,9 +41,9 @@ public sealed class VStoneWindow : UiWindow
     public override Rectangle TitleRect() => Rectangle.Empty;
     public override Point LayoutPos() => Point.Zero;
 
-    private CharaSlot Hero => _game.Hero!;
+    private CharaSlot Chara => _game.Chara!;
     private ItemData Item => _game.Items[_id];
-    private int Max() => Progression.MaxVPointUse(Hero, Item, _unlocks);
+    private int Max() => Progression.MaxVPointUse(Chara, Item, _unlocks);
 
     // The quantity in the field, kept inside 1..Max (0 when nothing can be used).
     private int Count() => Math.Clamp(int.TryParse(_field.Text, out int n) ? n : 1, Math.Min(1, Max()), Max());
@@ -58,7 +58,7 @@ public sealed class VStoneWindow : UiWindow
     {
         _id = id;
         _stage = Stage.Quantity;
-        _unlocks = _game.VMatrix.Unlocks(Hero, Item);
+        _unlocks = _game.VMatrix.Unlocks(Chara, Item);
         _center = new Point(_lay.Get("cx", 683), _lay.Get("cy", 384));
         SetCount(1);
         _field.Focus(Keyboard.GetState());
@@ -80,8 +80,8 @@ public sealed class VStoneWindow : UiWindow
     private void Confirm()
     {
         int n = Count();
-        int owned = Inventory.Count(Hero, "use", _id), points = Hero.VPoints, max = Max();
-        if (n == 0 || !Progression.UseVPointItem(Hero, Item, n, _unlocks)) return;
+        int owned = Inventory.Count(Chara, "use", _id), points = Chara.VPoints, max = Max();
+        if (n == 0 || !Progression.UseVPointItem(Chara, Item, n, _unlocks)) return;
         _game.SaveVStoneUse();
         (_used, _ownedBefore, _vBefore, _maxBefore) = (n, owned, points, max);
         _unlocked = _unlocks ? Item.OpenCore : 0;
@@ -164,12 +164,12 @@ public sealed class VStoneWindow : UiWindow
             icon.Add(new InvItem(() => Item.Image, 0, true));
             o.AddChild(icon);
         }
-        o.AddChild(VMatrixWindow.Label(() => (frozen ? _ownedBefore : Inventory.Count(Hero, "use", _id)).ToString(), _lay.Get("ownedX", 123), _lay.Get("ownedY", 134), px, () => Color.White, TextAlign.Left));
+        o.AddChild(VMatrixWindow.Label(() => (frozen ? _ownedBefore : Inventory.Count(Chara, "use", _id)).ToString(), _lay.Get("ownedX", 123), _lay.Get("ownedY", 134), px, () => Color.White, TextAlign.Left));
         var field = new GameObject();
         field.Add(new Rect(new Rectangle(_lay.Get("fieldX", 139), _lay.Get("fieldY", 200), _lay.Get("fieldW", 48), _lay.Get("fieldH", 15))));
         field.Add(_field);
         o.AddChild(field);
-        o.AddChild(VMatrixWindow.Label(() => (frozen ? _vBefore : Hero.VPoints).ToString(), _lay.Get("vOwnedRight", 230), _lay.Get("vOwnedY", 308), px, () => new Color(0xba, 0xdd, 0xe0), TextAlign.Right));
+        o.AddChild(VMatrixWindow.Label(() => (frozen ? _vBefore : Chara.VPoints).ToString(), _lay.Get("vOwnedRight", 230), _lay.Get("vOwnedY", 308), px, () => new Color(0xba, 0xdd, 0xe0), TextAlign.Right));
         Func<int> shownCount = () => frozen ? _used : Count(), shownMax = () => frozen ? _maxBefore : Max(); // the buttons keep their grays while the animation plays
         o.AddChild(VMatrixWindow.Label(() => Progression.VPointsOf(Item, shownCount(), _unlocks).ToString(), _lay.Get("vGetRight", 231), _lay.Get("vGetY", 339), px, () => Color.White, TextAlign.Right));
         int wrap = _lay.Get("tipW", 260);

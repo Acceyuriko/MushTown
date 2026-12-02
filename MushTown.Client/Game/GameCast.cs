@@ -131,7 +131,7 @@ public partial class MushTownGame
     {
         string action = RollSwing();
         if (wz.Script.Count > 0) _script.Start(wz.Script);
-        _fighter.StartAttack(wz.Script.Count > 0 ? wz.Script.Sum(s => s.DelayMs) : Delays(action, Hero?.Skin ?? 0).Sum(), AttackScale());
+        _fighter.StartAttack(wz.Script.Count > 0 ? wz.Script.Sum(s => s.DelayMs) : Delays(action, Chara?.Skin ?? 0).Sum(), AttackScale());
         PlaySfx(SwingKey());
         SpawnCastFx(wz.SkillId, _mover.X, _mover.Y, _mover.FacingRight);
         SendWzCast(wz);
@@ -155,7 +155,7 @@ public partial class MushTownGame
     private bool IsToggleSkill(int id) => _wzSkills.TryGetValue(id, out var wz) && wz.Traits.HasFlag(SkillTraits.Toggle);
 
     // A toggle skill's key (SkillTraits.Toggle: Inferno Aura): off turns on when the first second's MP is there (Fighter.Toggle pays it), on turns off. It needs a judge to turn on (a pulse is a cast).
-    // Turning off plays the end art of the aura. The state is the player's own (Fighter.Toggles): a map change keeps it, entering the cash shop turns it off (EnterCashShop), and it holds still while the hero is dead (UpdateWorld).
+    // Turning off plays the end art of the aura. The state is the player's own (Fighter.Toggles): a map change keeps it, entering the cash shop turns it off (EnterCashShop), and it holds still while the character is dead (UpdateWorld).
     private void ToggleSkill(WzSkillData wz)
     {
         bool wasOn = _fighter.Toggles.ContainsKey(wz.SkillId);
@@ -203,14 +203,14 @@ public partial class MushTownGame
     {
         var chara = _save?.Slots[_slot];
         if (!_fighter.TryCastShield(_skillCost, chara, wz, WzLv(wz))) return;
-        _script.Start(wz.Script); // the cast poses WZ elementalAdaptingFP and locks the hero for it, like a swing
+        _script.Start(wz.Script); // the cast poses WZ elementalAdaptingFP and locks the character for it, like a swing
         _fighter.StartAttack(wz.Script.Sum(s => s.DelayMs), AttackScale());
         PlaySfx("buff");
         SpawnCastFx(wz.SkillId, _mover.X, _mover.Y, _mover.FacingRight);
         if (_net != null && _net.Connected) _net.SendSkillCast(wz.SkillId, 0);
     }
 
-    // A status was put on the hero: the shield blocks it when it has a layer and the MP (no game caller yet: no status exists; the
+    // A status was put on the character: the shield blocks it when it has a layer and the MP (no game caller yet: no status exists; the
     // shots and the tests call it). A block plays the block art here and on the other screens, pays 2% of the max MP and spends a layer.
     private bool BlockStatus()
     {
@@ -221,10 +221,10 @@ public partial class MushTownGame
         return true;
     }
 
-    // The level of a WZ skill the hero stands at: 0 when the character's job does not have it; a V skill stands at the level of its V Matrix node (0: it cannot be cast, SkillCost.Pay), any other at its max level.
+    // The level of a WZ skill the character stands at: 0 when the character's job does not have it; a V skill stands at the level of its V Matrix node (0: it cannot be cast, SkillCost.Pay), any other at its max level.
     private int WzLv(WzSkillData wz) => _save?.Slots[_slot] is { } chara && JobSkills.Has(chara.Job, wz.SkillId) ? wz.VSkill ? NodeLevelOf(wz) : wz.MaxLevel : 0;
 
-    // The level of the V Matrix node that raises a V skill (the hero's save: the Build carries the same number to the server).
+    // The level of the V Matrix node that raises a V skill (the character's save: the Build carries the same number to the server).
     private int NodeLevelOf(WzSkillData wz) => _save?.Slots[_slot] is { } chara ? VMatrix.SkillLevel(chara, wz.SkillId) : 0;
 
     // Infinity's 5 s tick: restore WZ s percent of each pool (only a Fire/Poison Mage with the skill has it).
@@ -235,7 +235,7 @@ public partial class MushTownGame
         Progression.RestorePercent(chara, MaxHpNow(), MaxMpNow(), WzSkillStats.Infinity(_wzSkills));
     }
 
-    // The hero's frame as the WZ poses of Mana Wave show it: the boost is alert frame 2 (in the air alert is only that pose) and the
+    // The character's frame as the WZ poses of Mana Wave show it: the boost is alert frame 2 (in the air alert is only that pose) and the
     // slow fall is fly frame 0, held. Every other pose keeps its own frame. Peers get this frame in the State message.
     private int PoseFrame(string action, int frame) =>
         action == "fly" ? 0 : action == "alert" && _mover.Ground == null ? 2 : frame;
@@ -245,6 +245,6 @@ public partial class MushTownGame
     private string RollSwing()
     {
         _script.Clear(); // a swing or a cast that plays a script starts it right after
-        return _swing.Roll(Progression.SwingPool(Hero, _items));
+        return _swing.Roll(Progression.SwingPool(Chara, _items));
     }
 }

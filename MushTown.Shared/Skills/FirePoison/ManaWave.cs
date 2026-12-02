@@ -11,12 +11,12 @@ namespace MushTown.Skills;
 //   starts with a blank 1x1 frame of 120 ms (no origin, no picture in the canvas); it is left out, so the effect starts at once
 //   (CastFrames, Art.Origins and Art.Delays keep the same count). Its child 2001012 (the slow fall) gets the art of its special and specialAffected (its ExportSpec: the child 2001012 with ListGroupPart special and specialAffected).
 // Shot:
-//   --manawave <boost|air|float|release|timeout> --at <x>[,<y>] [--hold <ms>] poses a Fire/Poison hero (--job 210) at that stand and plays Mana
+//   --manawave <boost|air|float|release|timeout> --at <x>[,<y>] [--hold <ms>] poses a Fire/Poison character (--job 210) at that stand and plays Mana
 //   Wave for real (the Client's own check, the MP, the effect, the air state, the mover steps at 60 a second) and shows it
 //   <ms> after the move starts (default 250 for boost and air, 1000 for float, 240 for release and timeout): boost presses Up
 //   and Jump together on the ground (it shoots up) and shows the WZ manaWave pose; air jumps first and presses Up and Jump together
 //   in the air 100 ms later (the boost in the air); float boosts to the top (667 ms), lets the keys go and presses Jump again (no
-//   Up) and holds it (the slow fall, for the --hold ms: the fly pose, frame 0, with the bubble behind the hero); release holds the
+//   Up) and holds it (the slow fall, for the --hold ms: the fly pose, frame 0, with the bubble behind the character); release holds the
 //   slow fall 600 ms, lets Jump go, and shows the end effect --hold ms later; timeout holds Jump through the 5 s limit and shows the
 //   end effect --hold ms after the limit (pick a stand with free air above it: map 1010000 --at 100,155). It prints the feet height
 //   and speed.

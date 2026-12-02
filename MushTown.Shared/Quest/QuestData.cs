@@ -69,7 +69,7 @@ public sealed class QuestKill
 
 // Quest text renderer: official strings carry #markup#. Formats are bare
 // (#b/#e/#r open, #n/#k reset); h/p/m/t/o/i/c take #x<arg>:# form. Codes:
-// h (hero name), p (npc name), m/t (map/item id stubs: no name tables in
+// h (character name), p (npc name), m/t (map/item id stubs: no name tables in
 // v1), o (mob name), i (item icon, dropped), a<qid><ord> (live kill counter), L (option, dropped, v1 shows no
 // option buttons), c (item count, 0: no bag yet), questorder (dropped).
 // Passes are disjoint by code letter, so their order is free.
