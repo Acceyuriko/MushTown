@@ -34,11 +34,7 @@ internal sealed class MegiddoFlame : SkillExporter
             Console.WriteLine($"skill {id} has no atom art or search box");
             return false;
         }
-        foreach (var (path, key, into) in new[] { ("parentAtom", "ball", data.BallFrames), ("endEff", "special", data.SpecialFrames) })
-        {
-            if (!Export.SaveLinkedList(ctx, atom.Nodes["layer"]!.Nodes[path]!, id, key, data)) return false;
-            into.AddRange(data.Art[key].Frames);
-        }
+        if (!Export.SaveAtomLayers(ctx, atom.Nodes["layer"]!, data, ("parentAtom", "ball"), ("endEff", "special"))) return false;
         data.Vectors["atomLt"] = Vec(box, "lt");
         data.Vectors["atomRb"] = Vec(box, "rb");
         return true;

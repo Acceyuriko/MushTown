@@ -10,7 +10,7 @@ public partial class MushTownGame
 {
     // Plays the frames of one WZ art (hit, ball, special) with the origins and delays the WZ gives it.
     private static List<string> ArtFrames(WzSkillData wz, string art) =>
-        art switch { "ball" => wz.BallFrames, "special" => wz.SpecialFrames, _ => wz.HitFrames };
+        art switch { "ball" => wz.BallFrames, "special" => wz.SpecialFrames, "pre" or "start" => wz.Art[art].Frames, _ => wz.HitFrames };
 
     private static void UseArt(SkillFx fx, WzSkillData wz, string art)
     {
@@ -89,7 +89,7 @@ public partial class MushTownGame
     {
         foreach (var f in list)
         {
-            if (f.Behind || f.Flight is { Visible: false }) continue; // behind: drawn by its actor; the body action has not reached its attack frame
+            if (f.Behind || f.WaitMs > 0 || f.Flight is { Visible: false }) continue; // behind: drawn by its actor; not up yet; the body action has not reached its attack frame
             DrawFxFrame(f.Frames[f.Frame], f.Origins?[f.Frame], f.X, f.Y, f.FacingRight);
         }
     }

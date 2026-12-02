@@ -211,5 +211,19 @@ public partial class MushTownGame
         UseArt(fx, _wzSkills[skill], "ball");
         fx.FacingRight = toX >= fromX;
         fx.Flight!.Launch(fromX, fromY, toX, toY, delayMs, _wzSkills[skill].Loop);
+        var wz = _wzSkills[skill];
+        if (!wz.Art.ContainsKey("pre")) return;
+        // A skill whose orb comes up and goes with a flash (DoT Punisher): the ring plays where the orb comes up, in the last startDelay ms of the wait (an orb sent on at once has no ring), the flash where it sets off.
+        // Neither is flipped: the flame streak of the flash lies flat whatever way the orb goes.
+        int rise = int.Parse(wz.Info["startDelay"], System.Globalization.CultureInfo.InvariantCulture);
+        if (delayMs >= rise) SpawnOnce(wz, "pre", fromX, fromY, delayMs - rise);
+        SpawnOnce(wz, "start", fromX, fromY, delayMs);
+    }
+
+    private void SpawnOnce(WzSkillData wz, string art, float x, float y, int waitMs)
+    {
+        var fx = TakeFx();
+        UseArt(fx, wz, art);
+        fx.X = x; fx.Y = y; fx.FacingRight = false; fx.WaitMs = waitMs;
     }
 }

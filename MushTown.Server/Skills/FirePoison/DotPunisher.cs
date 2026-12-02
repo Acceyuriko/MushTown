@@ -11,8 +11,9 @@ namespace MushTown.Skills;
 //   his DoT skills on a mob), up to WZ z (25) orbs in all. The stacks are counted at the cast, before the orbs put their own DoT on a mob.
 //   Target (PickTarget): the boss with the most HP first (the WZ text: "target the boss with the highest HP first"), else the mob that was given the fewest orbs of this cast, the nearest to the orb first (未核实: WZ
 //   names no rule for the mobs that are not bosses; it is the same rule as Megiddo Flame's flames). One mob alone takes all the orbs.
-//   Orbs: each orb starts at a random place of the WZ box lt2..rb2 (500 px to each side, 75 to 450 px above the caster), the orbs go off one after the other, DotPunisher.OrbGapMs apart, from the end of the first step of the
-//   WZ body action (5thDotPunisher: its first step, 360 ms, is the wind-up), and each flies straight to the place its target stood at when the orb was made (Projectile.FlightMs, BallEvent: the ball art is the client's).
+//   Orbs: each orb starts at a random place of the WZ box lt2..rb2 (500 px to each side, 75 to 450 px above the caster). All the orbs come up in the same frame, at the end of the first step of the WZ body action
+//   (5thDotPunisher: its first step, 360 ms, is the wind-up), and go together WZ startDelay (Info, ForceAtomInfo 28: 720 ms) after that, so the ball event's delay is the same for all (windup + startDelay: the client plays the
+//   ring of the orb coming up in the last startDelay ms of it). Each flies straight to the place its target stood at when the orb was made (Projectile.FlightMs, BallEvent: the art is the client's).
 //   The orb does not follow a mob that walks away, the damage lands on the mob as it stands then.
 //   Landing (Lands, a CastWait of the world: a caster that leaves the map takes his orbs away, CancelBalls): the orb hits its target as one attack of the pipeline (WZ damage % at the level, attackCount hits, the DoT
 //   dot % every dotInterval s for dotTime s on a mob it leaves alive). An orb after the first one that landed on the same mob takes WZ w (45) percent off its final damage (FinalPctOf: the independent final damage
@@ -30,13 +31,13 @@ internal sealed class DotPunisherServer : SkillBehavior
         int orbs = (int)Math.Min(wz.Value("x", c.Build) + stacks / (int)wz.Value("y", c.Build), wz.Value("z", c.Build));
         var from = wz.Vectors["lt2"];
         var to = wz.Vectors["rb2"];
-        int windup = wz.Script[0].DelayMs;
+        int delay = wz.Script[0].DelayMs + int.Parse(wz.Info["startDelay"], System.Globalization.CultureInfo.InvariantCulture); // the wind-up, then the orb's wait
         for (int i = 0; i < orbs; i++)
         {
             float fromX = c.X + from[0] + (float)c.Rng.NextDouble() * (to[0] - from[0]), fromY = c.Y + from[1] + (float)c.Rng.NextDouble() * (to[1] - from[1]);
             var target = PickTarget(cast, fromX, fromY);
             if (target == null) break; // no mob in the box: no orb is made
-            Launch(cast, fromX, fromY, windup + i * DotPunisher.OrbGapMs, target, 0);
+            Launch(cast, fromX, fromY, delay, target, 0);
         }
         return true;
     }

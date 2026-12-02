@@ -25,6 +25,7 @@ public partial class FirePoisonCombatTests
         data.Vectors["rb2"] = new[] { 500, -75 };
         data.Script.Add(new ActionStep { Action = "alert", Frame = 0, DelayMs = 360 });
         data.Script.Add(new ActionStep { Action = "swingT1", Frame = 1, DelayMs = 150 });
+        data.Info["startDelay"] = "720"; // ForceAtomInfo 28: the orbs fly 720 ms after they come up
         data.BallFrames.Add("skill/wz/400021001/ball/0.png");
         return data;
     }
@@ -144,25 +145,60 @@ public partial class FirePoisonCombatTests
         Assert.AreEqual(70, hits.Count(h => h.Damage == cut), "every later orb");
     }
 
-    // The orbs start above the caster in the WZ box lt2..rb2 (500 px to each side, 75 to 450 px up), and go off one after the other: the first after the wind-up of the body action (360 ms), the next ones DotPunisher.OrbGapMs later.
+    // The orbs start above the caster in the WZ box lt2..rb2 (500 px to each side, 75 to 450 px up) and all come up in the same frame, at the end of the wind-up of the body action (360 ms), and go together
+    // WZ startDelay (720 ms) later: every ball event has the same delay, 1080 ms (the client plays the ring of the orb coming up in the last 720 ms of it). The starts are not all one place.
     [TestMethod]
-    public void DotPunisher_OrbsStartAboveTheCaster_OneAfterTheOther()
+    public void DotPunisher_OrbsComeUpInTheSameFrame_InTheBox_AndGoAfterTheStartDelay()
     {
         using var assets = new TempAssets();
         var world = PunisherWorld(assets, PunisherData(), (100, 100, 100000));
         world.SkillStrike(7, 0, 100, true, new Random(1), PunisherAt(15), Punisher, 625);
         var balls = world.TakeLaunches();
+        Assert.AreEqual(15, balls.Count);
         Assert.IsTrue(balls.All(b => b.Skill == Punisher && b.Map == 7 && b.FromX is >= -500 and <= 500 && b.FromY is >= -350 and <= 25), "every orb starts inside the box above the caster");
-        CollectionAssert.AreEqual(Enumerable.Range(0, 15).Select(i => 360 + i * DotPunisher.OrbGapMs).ToArray(), balls.Select(b => b.DelayMs).ToArray());
-        Assert.AreEqual(0, PunisherRun(world, 360).Count(h => !h.Dot), "nothing is hit before the first orb has gone");
+        Assert.IsTrue(balls.All(b => b.DelayMs == 360 + 720), "the same frame: the same delay for every orb");
+        Assert.IsTrue(balls.Select(b => (b.FromX, b.FromY)).Distinct().Count() > 1, "at random places");
+        Assert.AreEqual(0, PunisherRun(world, 360).Count(h => !h.Dot), "nothing is hit before the orbs have gone");
     }
 
-    // The orbs live WZ time seconds: an orb that would land after its life is not made. With a steady start (500, 25) and one mob at (100, 100) every orb flies 679 ms, so orb i lands at 360 + 50 i + 679 = 1039 + 50 i ms:
-    // a life of 1.3 s has the orbs 0..5, a life of 1 s has none.
+    // Over the wire: the caster and another player on the map get the same 15 ball events (skill, map, start, target and the delay 1080 ms): the ring, the flash and the burst are played from them on each client with the
+    // same exported art and Info startDelay, so the two screens show the same coming up, setting off and landing.
+    [TestMethod]
+    public void Loopback_DotPunisher_BothEndsGetTheSameOrbs()
+    {
+        using var assets = new TempAssets();
+        assets.AddWzSkill(PunisherData());
+        assets.AddMap(9, """[{"MobId":100000,"X":100,"Cy":100}]""", Floor);
+        assets.AddMob(100000, 1_000_000_000_000, 0.1, 0, speed: 1, level: 200);
+        using var server = new GameServer(_ => { }, assets.Dir, Net.Port + 160);
+        server.Start();
+        using var a = new NetClient(_ => { });
+        using var b = new NetClient(_ => { });
+        a.Connect("127.0.0.1", Net.Port + 160);
+        b.Connect("127.0.0.1", Net.Port + 160);
+        a.SendState(9, 0, 100, Net.ActStand, 0, true);
+        b.SendState(9, 600, 100, Net.ActStand, 0, true);
+        a.SendBuild(PunisherAt(15));
+        a.SendSkillCast(Punisher, 625);
+        var seenByA = new List<BallEvent>();
+        var seenByB = new List<BallEvent>();
+        for (int i = 0; i < 500 && (seenByA.Count < 15 || seenByB.Count < 15); i++)
+        {
+            while (a.TryTake<BallEvent>(out var e)) seenByA.Add(e);
+            while (b.TryTake<BallEvent>(out var e)) seenByB.Add(e);
+            Thread.Sleep(10);
+        }
+        Assert.AreEqual(15, seenByA.Count);
+        CollectionAssert.AreEqual(seenByA, seenByB);
+        Assert.IsTrue(seenByB.All(e => e.Skill == Punisher && e.Map == 9 && e.DelayMs == 1080 && e.ToX == 100));
+    }
+
+    // The orbs live WZ time seconds: an orb that would land after its life is not made. With a steady start (500, 25) and one mob at (100, 100) every orb flies 679 ms, so every orb lands at 360 + 720 + 679 = 1759 ms:
+    // a life of 1.7 s has none, a life of 1.8 s has all 15.
     [TestMethod]
     public void DotPunisher_OrbsLiveWzTime()
     {
-        foreach (var (time, orbs) in new[] { ("1.3", 6), ("1", 0), ("20", 15) })
+        foreach (var (time, orbs) in new[] { ("1.8", 15), ("1.7", 0), ("20", 15) })
         {
             using var assets = new TempAssets();
             var world = PunisherWorld(assets, PunisherData(time), (100, 100, 100000));

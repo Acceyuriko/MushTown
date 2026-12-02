@@ -212,6 +212,18 @@ public static partial class Export
         return true;
     }
 
+    // The layers of an atom (the layer node of Etc SecondAtom.img/atom/<n>, or Effect CharacterEff.img/forceAtom/<n>/atom/<m> itself), each kept as Art[key]; the key ball (the layer parentAtom) and special (endEff) also fill BallFrames and SpecialFrames.
+    // Megiddo Flame and DoT Punisher save their art this way.
+    internal static bool SaveAtomLayers(ExportContext ctx, Wz_Node layer, WzSkillData data, params (string Layer, string Key)[] layers)
+    {
+        foreach (var (name, key) in layers)
+        {
+            if (!SaveLinkedList(ctx, layer.Nodes[name]!, data.SkillId, key, data)) return false;
+            (key switch { "ball" => data.BallFrames, "special" => data.SpecialFrames, _ => null })?.AddRange(data.Art[key].Frames);
+        }
+        return true;
+    }
+
     // The origin and delay of each int-named frame, in frame order (the order SaveSkillFrames numbers the pngs).
     internal static WzArt ReadWzArt(Wz_Node list, int? defaultDelay = null)
     {

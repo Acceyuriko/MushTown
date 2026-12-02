@@ -21,6 +21,7 @@ public sealed class SkillFx : Component
     public List<string> Frames = null!; // the frame list this effect plays
     public int Frame;
     public float Timer;
+    public float WaitMs; // a one-shot that comes up later (a ball's ring and flash): not drawn and not played until this has run out
     public float X;
     public float Y;
     public int[][]? Origins; // the WZ origin of each frame (cast effect, ball, special, hit); null: the frame is centered
@@ -41,11 +42,17 @@ public sealed class SkillFx : Component
         Frames = null!;
         Frame = 0;
         Timer = 0;
+        WaitMs = 0;
         Owner.Dead = false;
     }
 
     public override void Update(float dt)
     {
+        if (WaitMs > 0)
+        {
+            WaitMs -= dt * 1000f;
+            return;
+        }
         if (Flight != null) // a ball follows its projectile (added before this component, so it moved already)
         {
             X = Flight.X;
