@@ -244,7 +244,7 @@ public sealed partial class VMatrixWindow
     {
         var o = new GameObject { NoHit = true };
         o.Add(new Rect(new Rectangle(_lay.Get("fxX", 175), _lay.Get("fxY", 92), 1, 1)));
-        o.Add(new VMatrixBurst(_fxStart, _lay.Get("fxFrameMs", 60) / 1000f, _lay.Get("fxTotalMs", 1000) / 1000f, () => SetStage(Stage.Result)));
+        o.Add(new VMatrixBurst("ui/vmatrix_fx_", VMatrixData.FxFrames, (VMatrixData.FxAnchorX, VMatrixData.FxAnchorY), _fxStart, _lay.Get("fxFrameMs", 60) / 1000f, _lay.Get("fxTotalMs", 1000) / 1000f, () => SetStage(Stage.Result)));
         return o;
     }
 
@@ -303,14 +303,20 @@ public sealed class PopRank : Component, IDrawable
     }
 }
 
-// The burst of an Enhance: the 10 WZ frames (one canvas each, the origin at one spot), one frame per frameTime, the last one held until total seconds; then done runs once.
+// A burst of frames (one canvas each, the origin at one spot): the Enhance burst (10 WZ frames) and the gem open animation, one frame per frameTime, the last one held until total seconds; then done runs once.
+// The frame art is stem + index + ".png" and every canvas has the same anchor.
 public sealed class VMatrixBurst : Component, IDrawable
 {
+    private readonly string _stem;
+    private readonly int _frames, _anchorX, _anchorY;
     private readonly float _frameTime, _total;
     private readonly Action _done;
     private float _time;
     private bool _finished;
-    public VMatrixBurst(float start, float frameTime, float total, Action done) { _time = start; _frameTime = frameTime; _total = total; _done = done; }
+    public VMatrixBurst(string stem, int frames, (int X, int Y) anchor, float start, float frameTime, float total, Action done)
+    {
+        _stem = stem; _frames = frames; (_anchorX, _anchorY) = anchor; _time = start; _frameTime = frameTime; _total = total; _done = done;
+    }
 
     public override void Update(float dt)
     {
@@ -323,7 +329,7 @@ public sealed class VMatrixBurst : Component, IDrawable
     public void Draw(UiGfx gfx)
     {
         var r = Owner.Get<Rect>()!.Screen;
-        int frame = Math.Min((int)(_time / _frameTime), VMatrixData.FxFrames - 1);
-        gfx.Sb.Draw(gfx.Tex($"ui/vmatrix_fx_{frame}.png"), new Vector2(r.X - VMatrixData.FxAnchorX, r.Y - VMatrixData.FxAnchorY), Color.White);
+        int frame = Math.Min((int)(_time / _frameTime), _frames - 1);
+        gfx.Sb.Draw(gfx.Tex($"{_stem}{frame}.png"), new Vector2(r.X - _anchorX, r.Y - _anchorY), Color.White);
     }
 }

@@ -8,7 +8,7 @@ namespace MushTown.Exporter;
 // Files are assets/ui/vmatrix_*.png; the names must match MushTown.Client/Panels/HudVMatrix.cs. Run `panel vmatrix` after the window
 // art or the node list changes (it also runs in `export`).
 // A job or common node has its own icon (Etc VCore.img CoreData/<id>/icon); a boost node has none, so its picture is made of the icons of all the skills it connects
-// (Skill/40000.img/skill/<id>/icon): see ComposeIcons. The upgrade box, the result box, their buttons and the burst frames (vSkillUpgradePopUp) are exported too.
+// (Skill/40000.img/skill/<id>/icon): see ComposeIcons. The upgrade box, the result box, their buttons and the burst frames (vSkillUpgradePopUp) are exported too, and the Use Nodestones boxes (coreGemStoneOpen) with the 4 gem open animations (ExportGemFx).
 public static partial class Export
 {
     private static readonly string[] ButtonStates = { "normal", "mouseOver", "pressed", "disabled" };
@@ -63,6 +63,8 @@ public static partial class Export
             ($"{gemResult}/backgrnd", "vgem_res_bg"),
             ($"{gemResult}/layer:getVPoint", "vgem_res_text"),
             ($"{gemResult}/layer:vPointIcon", "vgem_res_icon"),
+            ($"{gemResult}/layer:openSkillCore", "vgem_res_unlock"),
+            ($"{gemResult}/layer:coreCover", "vgem_res_cover"),
         })
             if (!UiPng.Save(ui, node, Path.Combine(dir, $"{name}.png"))) return false;
         for (int i = 0; i < VMatrixData.FxFrames; i++) // the burst of the Enhance click: 10 frames, 60 ms each (WZ delay). The frames differ in size and origin, so each goes on one canvas (VMatrixData.FxW x FxH, the largest left/top/right/bottom parts of the 10 frames), the origin at (FxAnchorX, FxAnchorY)
@@ -73,6 +75,8 @@ public static partial class Export
             using (var g = System.Drawing.Graphics.FromImage(canvas)) g.DrawImage(frame, VMatrixData.FxAnchorX - fxOrigin!.X, VMatrixData.FxAnchorY - fxOrigin.Y, frame.Width, frame.Height);
             canvas.Save(Path.Combine(dir, $"vmatrix_fx_{i}.png"), System.Drawing.Imaging.ImageFormat.Png);
         }
+
+        if (!ExportGemFx(ui, dir, gemOpen)) return false;
 
         foreach (string cell in new[] { "job", "jobLocked", "enforce", "enforceLocked", "common", "commonLocked" })
             if (!UiPng.Save(ui, $"{core}/coreBackground/{cell}", Path.Combine(dir, $"vmatrix_cell_{cell}.png"))) return false;
@@ -120,6 +124,34 @@ public static partial class Export
                 nodes++;
             }
         Console.WriteLine($"vmatrix ui: {nodes} node icons");
+        return true;
+    }
+
+    // The open animations of the gemstones (coreGemStoneOpen/open/ani, ani1, ani2, ani3: 25 frames each, no delay in the WZ). The frames differ in size and origin, so each goes on one canvas
+    // (VMatrixData.GemFxW x GemFxH, the largest left/top/right/bottom parts of all 100 frames), the origin at (GemFxAnchorX, GemFxAnchorY). The constants must match what the frames need.
+    private static bool ExportGemFx(WzRoot ui, string dir, string gemOpen)
+    {
+        var frames = new List<(int Anim, int Index, System.Drawing.Bitmap Png, System.Drawing.Point Origin)>();
+        for (int anim = 0; anim < VMatrixData.GemFxAnims; anim++)
+            for (int i = 0; i < VMatrixData.GemFxFrames; i++)
+            {
+                if (!UiPng.TryRead(ui, "UI", $"{gemOpen}/ani{(anim == 0 ? "" : anim)}/{i}", out var wz, out var origin)) return false;
+                frames.Add((anim, i, wz.ExtractPng(), new System.Drawing.Point(origin!.X, origin.Y)));
+            }
+        int left = frames.Max(f => f.Origin.X), top = frames.Max(f => f.Origin.Y);
+        int w = left + frames.Max(f => f.Png.Width - f.Origin.X), h = top + frames.Max(f => f.Png.Height - f.Origin.Y);
+        if (w != VMatrixData.GemFxW || h != VMatrixData.GemFxH || left != VMatrixData.GemFxAnchorX || top != VMatrixData.GemFxAnchorY)
+        {
+            Console.WriteLine($"the gem animation frames need GemFxW {w}, GemFxH {h}, GemFxAnchorX {left}, GemFxAnchorY {top} (VMatrixData)");
+            return false;
+        }
+        foreach (var (anim, i, png, origin) in frames)
+        {
+            using var canvas = new System.Drawing.Bitmap(w, h);
+            using (var g = System.Drawing.Graphics.FromImage(canvas)) g.DrawImage(png, left - origin.X, top - origin.Y, png.Width, png.Height);
+            canvas.Save(Path.Combine(dir, $"vgem_fx{anim}_{i}.png"), System.Drawing.Imaging.ImageFormat.Png);
+            png.Dispose();
+        }
         return true;
     }
 

@@ -164,16 +164,21 @@ public static class Progression
     // The most V points a hero can hold (the Nodestone text: "maximum amount of V Points (x9999)").
     public const int MaxVPoints = 9999;
 
-    // The most of a V point item (a gemstone) the hero can use at once: what the bag has, and what the 9999 cap leaves room for.
-    public static int MaxVPointUse(CharaSlot chara, ItemData item) =>
-        Math.Min(Inventory.Count(chara, "use", item.ItemId), (MaxVPoints - chara.VPoints) / item.VPoints);
+    // The V points count uses of a V point item give. When the first use unlocks a node (unlocks, VMatrixData.Unlocks) that use gives none.
+    public static int VPointsOf(ItemData item, int count, bool unlocks) => (count - (unlocks ? 1 : 0)) * item.VPoints;
 
-    // Uses count of a V point item: they leave the USE bag and the hero gets count times the item's
-    // V points. False, and nothing changes, when the bag has fewer or the points would pass MaxVPoints.
-    public static bool UseVPointItem(CharaSlot chara, ItemData item, int count = 1)
+    // The most of a V point item (a gemstone) the hero can use at once: what the bag has, and what the 9999 cap leaves room for (the unlocking use takes no room).
+    public static int MaxVPointUse(CharaSlot chara, ItemData item, bool unlocks = false) =>
+        Math.Min(Inventory.Count(chara, "use", item.ItemId), (MaxVPoints - chara.VPoints) / item.VPoints + (unlocks ? 1 : 0));
+
+    // Uses count of a V point item: they leave the USE bag and the hero gets VPointsOf of them (and, when unlocks, the node of the item's OpenCore opens).
+    // False, and nothing changes, when the bag has fewer or the points would pass MaxVPoints.
+    public static bool UseVPointItem(CharaSlot chara, ItemData item, int count = 1, bool unlocks = false)
     {
-        if (chara.VPoints + item.VPoints * count > MaxVPoints || !Inventory.Remove(chara, "use", item.ItemId, count)) return false;
-        chara.VPoints += item.VPoints * count;
+        int points = VPointsOf(item, count, unlocks);
+        if (chara.VPoints + points > MaxVPoints || !Inventory.Remove(chara, "use", item.ItemId, count)) return false;
+        chara.VPoints += points;
+        if (unlocks) chara.OpenedNodes.Add(item.OpenCore);
         return true;
     }
 

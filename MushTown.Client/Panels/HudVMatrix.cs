@@ -4,7 +4,7 @@ using MushTown.Shared;
 namespace MushTown.Client;
 
 // The V Matrix window (UI/VMatrixUI.img): the 4 job nodes, the 6 boost nodes and the 19 common nodes of the Fire/Poison group, each cell
-// with its icon and its level "current/max" read from the hero. Every cell is open. A click on a cell opens the upgrade box and Reset asks first (HudVMatrixPopup.cs).
+// with its icon and its level "current/max" read from the hero. Every cell is open except the two GemOnly nodes until their gem opens them (VMatrixData.IsLocked: Locked art, the WZ desc_disabled tip, no upgrade). A click on a cell opens the upgrade box and Reset asks first (HudVMatrixPopup.cs).
 // The art is baked in assets/ui/vmatrix_*.png (ExportVMatrixUi) and every number lives in layouts/panel-vmatrix.json.
 public sealed partial class VMatrixWindow : UiWindow
 {
@@ -87,9 +87,9 @@ public sealed partial class VMatrixWindow : UiWindow
         _game.LoadTexture($"ui/vmatrix_node_{node.Id}_g.png");
         var o = new GameObject();
         o.Add(new Rect(new Rectangle(at.X, at.Y, _lay.Get("cellW", 58), _lay.Get("cellH", 68))));
-        o.Add(new Button { Kind = ButtonKind.Click, OnClick = () => { if (_game.Hero != null) OpenUpgrade(node); } }); // a session with no hero has nothing to pay with
+        o.Add(new Button { Kind = ButtonKind.Click, OnClick = () => { if (_game.Hero != null && !VMatrixData.IsLocked(_game.Hero, node)) OpenUpgrade(node); } }); // a session with no hero has nothing to pay with; a locked node cannot be raised
         o.Add(new NodeCell(node, () => LevelOf(_game.Hero, node)));
-        o.Add(new NodeTip(node, () => NextRank(node)));
+        o.Add(new NodeTip(node, () => NextRank(node), () => _game.Hero != null && VMatrixData.IsLocked(_game.Hero, node)));
         return o;
     }
 
@@ -177,26 +177,28 @@ public sealed class NodeCell : Component, IDrawable
     }
 }
 
-// The hover box of a node: its name, then its description. The tip layer draws it next to the cursor.
+// The hover box of a node: its name, its description and the next rank. A locked node (a GemOnly node its gem has not opened) shows its WZ desc_disabled text (how it is unlocked) and no next rank. The tip layer draws it next to the cursor.
 public sealed class NodeTip : Component
 {
     private static readonly PanelLayout _lay = PanelLayout.Load(Path.Combine(MushTownGame.LayoutsDir, "panel-vmatrix.json"));
     internal static readonly Color Cyan = new(0x9a, 0xf7, 0xff); // the color of the current numbers of the upgrade box (WZ font:levelBefore)
     private readonly VNode _node;
     private readonly Func<string> _next;
-    public NodeTip(VNode node, Func<string> next) { _node = node; _next = next; }
+    private readonly Func<bool> _locked;
+    public NodeTip(VNode node, Func<string> next, Func<bool> locked) { _node = node; _next = next; _locked = locked; }
 
     public void DrawAt(UiGfx gfx, TipAnchor anchor)
     {
         int pad = _lay.Get("tipPad", 6), line = _lay.Get("tipLine", 16), px = _lay.Get("tipPx", 12);
         var rows = new List<Microsoft.Xna.Framework.Graphics.Texture2D> { gfx.Ui.GetSized(_node.Name, px) };
-        foreach (string text in gfx.Ui.Wrap(_node.Desc, _lay.Get("tipW", 250) - pad * 2, px)) rows.Add(gfx.Ui.GetSized(text, px));
-        rows.Add(gfx.Ui.GetSized(_next(), px));
+        bool locked = _locked();
+        foreach (string text in gfx.Ui.Wrap(locked ? _node.LockedDesc : _node.Desc, _lay.Get("tipW", 250) - pad * 2, px)) rows.Add(gfx.Ui.GetSized(text, px));
+        if (!locked) rows.Add(gfx.Ui.GetSized(_next(), px));
         int w = rows.Max(t => t.Width) + pad * 2, h = rows.Count * line + pad * 2;
         var box = anchor.At(gfx, w, h);
         HoverTip.DrawBox(gfx, box);
         for (int i = 0; i < rows.Count; i++)
-            gfx.Sb.Draw(rows[i], new Vector2(box.X + pad, box.Y + pad + i * line), i == 0 ? Color.White : i == rows.Count - 1 ? Cyan : new Color(214, 216, 222));
+            gfx.Sb.Draw(rows[i], new Vector2(box.X + pad, box.Y + pad + i * line), i == 0 ? Color.White : i == rows.Count - 1 && !locked ? Cyan : new Color(214, 216, 222));
     }
 }
 

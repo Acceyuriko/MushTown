@@ -1,5 +1,5 @@
 {
-  "_help": "The Use Nodestones box and its result box (UI/VMatrixUI.img/coreGemStoneOpen; a V point item double-clicked). cx/cy = the center of the boxes on the 1366x768 screen (a drag moves them), openW/openH and resultW/resultH = the box art sizes. iconX/iconY/iconSize = the item icon (drawn at iconSize x iconSize), ownedX/ownedY = the left edge and top of the number you own, fieldX/fieldY/fieldW/fieldH = the quantity field, maxX/maxY/maxW/maxH, upX/upY/upW/upH and downX/downY/downW/downH = the MAX, up and down buttons, vOwnedRight/vOwnedY and vGetRight/vGetY = the right edge and top of the two V point numbers, confirmX/cancelX/btnY/btnW/btnH = Confirm and Cancel. resultIconX/resultIconY/resultIconW/resultIconH = the orb of the result box, resultTextX/resultTextY/resultTextW/resultTextH = the You got V Points art, gainCx/gainY = the center and top of the V point number, doneX/doneY/doneW/doneH = its Confirm. tipW = the width of the long button tips, textPx = the text size. Keys may be omitted (keeps the default).",
+  "_help": "The Use Nodestones box and its result box (UI/VMatrixUI.img/coreGemStoneOpen; a V point item double-clicked). cx/cy = the center of the boxes on the 1366x768 screen (a drag moves them), openW/openH and resultW/resultH = the box art sizes. iconX/iconY/iconSize = the item icon (drawn at iconSize x iconSize), ownedX/ownedY = the left edge and top of the number you own, fieldX/fieldY/fieldW/fieldH = the quantity field, maxX/maxY/maxW/maxH, upX/upY/upW/upH and downX/downY/downW/downH = the MAX, up and down buttons, vOwnedRight/vOwnedY and vGetRight/vGetY = the right edge and top of the two V point numbers, confirmX/cancelX/btnY/btnW/btnH = Confirm and Cancel. resultIconX/resultIconY/resultIconW/resultIconH = the orb of the result box, resultTextX/resultTextY/resultTextW/resultTextH = the You got V Points art, gainCx/gainY = the center and top of the V point number, doneX/doneY/doneW/doneH = its Confirm. nodeX/nodeY/nodeSize = the icon of the node the unlock result page shows (nodeSize = its square size) (WZ result openSkillCore 152,90 is the cell anchor; the icon is at +13,+12 from the cell art, which starts 34,39 before the anchor), coverX/coverY/coverW/coverH = the glow frame over it (WZ result layer:coreCover), fxFrameMs = one frame of the gem animation (the WZ has no delay: our own), fxTotalMs = when the result box comes (25 frames x 60 ms). tipW = the width of the long button tips, textPx = the text size. Keys may be omitted (keeps the default).",
   "cx": 683,
   "cy": 384,
   "openW": 285,
@@ -50,6 +50,15 @@
   "doneY": 244,
   "doneW": 86,
   "doneH": 23,
+  "nodeX": 131,
+  "nodeY": 63,
+  "nodeSize": 32,
+  "coverX": 109,
+  "coverY": 41,
+  "coverW": 76,
+  "coverH": 86,
+  "fxFrameMs": 60,
+  "fxTotalMs": 1500,
   "tipW": 260,
   "textPx": 12
 }

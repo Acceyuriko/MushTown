@@ -4,7 +4,7 @@ using System.Text.Json.Serialization;
 namespace MushTown.Shared;
 
 // The V Matrix (5th job nodes): the node table of one job group, the V point costs and the rules on them. Pure data and rules, no UI (the window is B3/B4).
-// The data is assets/vmatrix.json, exported from Etc.wz VCore.img by `vcore` (and by `export`): see MushTown.Exporter/Export/ExportVCore.cs. A hero's state is CharaSlot.VPoints and CharaSlot.NodeLevels.
+// The data is assets/vmatrix.json, exported from Etc.wz VCore.img by `vcore` (and by `export`): see MushTown.Exporter/Export/ExportVCore.cs. A hero's state is CharaSlot.VPoints, CharaSlot.NodeLevels and CharaSlot.OpenedNodes (the GemOnly nodes a gem has unlocked).
 
 // Where a node sits in the window: the job nodes (WZ coreGroup .../skill), the boost nodes (.../enforce) and the common nodes (.../common).
 [JsonConverter(typeof(JsonStringEnumConverter))]
@@ -17,6 +17,8 @@ public sealed class VNode
     public string Name { get; set; } = "";
     public string Desc { get; set; } = "";
     public NodeKind Kind { get; set; }
+    public bool GemOnly { get; set; } // WZ notAbleSelfOpen: V points cannot raise it, only the gem of its openCore unlocks it (hero.OpenedNodes); it shows Locked until then
+    public string LockedDesc { get; set; } = ""; // WZ desc_disabled: the text of the node while it is locked ("" = none, the node has only desc)
     public int MaxLevel { get; set; }
     public List<int> Skills { get; set; } = new();
 }
@@ -32,6 +34,9 @@ public sealed class VMatrixData
 {
     // The burst of the Enhance click (assets/ui/vmatrix_fx_0..9.png): the exporter puts each of the 10 frames on one FxW x FxH canvas with the frame origin at (FxAnchorX, FxAnchorY); the client draws it by the same point.
     public const int FxFrames = 10, FxW = 408, FxH = 312, FxAnchorX = 220, FxAnchorY = 160;
+
+    // The open animation of a gemstone in the Use Nodestones box (assets/ui/vgem_fx<anim>_0..24.png, anim 0..3 = WZ coreGemStoneOpen/open/ani, ani1, ani2, ani3): same canvas rule as the burst.
+    public const int GemFxFrames = 25, GemFxAnims = 4, GemFxW = 721, GemFxH = 605, GemFxAnchorX = 215, GemFxAnchorY = 214;
 
     public int Group { get; set; } // WZ coreGroup id (212: Fire/Poison)
     public int ResetMeso { get; set; } // WZ VCore.img/info/resetMeso
@@ -62,13 +67,20 @@ public sealed class VMatrixData
     // V points a node holds at a level (the free level costs nothing): the whole price to max is Spent(node, node.MaxLevel).
     public int Spent(VNode node, int level) => Cost(node, FreeLevel(node), level);
 
+    // A GemOnly node that its gem has not opened yet: it stays at level 0 and V points cannot raise it.
+    public static bool IsLocked(CharaSlot hero, VNode node) => node.GemOnly && !hero.OpenedNodes.Contains(node.Id);
+
+    // Does the first use of this gem unlock a node now (its openCore is a locked GemOnly node of the group)? Then that one use gives no V points.
+    public bool Unlocks(CharaSlot hero, ItemData item) =>
+        item.OpenCore != 0 && IsLocked(hero, Node(item.OpenCore));
+
     public static int Level(CharaSlot hero, VNode node) => hero.NodeLevels.GetValueOrDefault(node.Id, FreeLevel(node));
 
-    // Raises a node to a level and pays for it. False, and nothing changes, when the level is not above the node's level or over its max, or the V points are short.
+    // Raises a node to a level and pays for it. False, and nothing changes, when the node is locked, the level is not above the node's level or over its max, or the V points are short.
     public bool TryUpgrade(CharaSlot hero, VNode node, int to)
     {
         int from = Level(hero, node);
-        if (to <= from || to > node.MaxLevel) return false;
+        if (IsLocked(hero, node) || to <= from || to > node.MaxLevel) return false;
         int cost = Cost(node, from, to);
         if (hero.VPoints < cost) return false;
         hero.VPoints -= cost;
@@ -78,7 +90,7 @@ public sealed class VMatrixData
 
     // Can the upgrade box (a preview of a node going to level `to`) raise the preview one more level: not over the max, and the hero can pay all the way from the node's level.
     public bool CanRaise(CharaSlot hero, VNode node, int to) =>
-        to < node.MaxLevel && Cost(node, Level(hero, node), to + 1) <= hero.VPoints;
+        !IsLocked(hero, node) && to < node.MaxLevel && Cost(node, Level(hero, node), to + 1) <= hero.VPoints;
 
     // The highest level the hero's V points reach for a node (its own level when it cannot pay for one more).
     public int MaxAffordable(CharaSlot hero, VNode node)

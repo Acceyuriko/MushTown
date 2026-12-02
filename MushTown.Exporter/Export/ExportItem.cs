@@ -237,8 +237,10 @@ public static partial class Export
     }
 
     // The V point items of lists/vstones.json: the gemstones (Etc/VCore.img coreGemstone) that give V points, 15 item ids in 7 groups (Nodestone 1, Amazing and Skill 2, Experience 3,
-    // Mirror World 5, Mitra's 15, Ultimate 54). VPoints is the vPoint of the group that lists the id; the name, text and icon are the item's own WZ nodes. The groups with an openCore
-    // (Amazing, Mirror World, Mitra's) give their V points here every time: the common nodes are all open in this game. Their tooltip keeps the WZ text ("Unlocks the ... Common Node when used for the first time ..."), the game does not change it. Mapae and Roro (vPoint 0, special nodes) are not in the list.
+    // Mirror World 5, Mitra's 15, Ultimate 54). VPoints is the vPoint of the group that lists the id, OpenCore its openCore (the common node the first use unlocks: Amazing Rope Lift,
+    // Mirror World True Arachnid Reflection, Mitra's Solar Crest; the first two nodes are open from the start in this game, only the last two need the gem, see VNode.GemOnly) and
+    // GemAnim its animationID (the open animation: ani, ani1, ani2 or ani3); the name, text and icon are the item's own WZ nodes. The tooltip keeps the WZ text as it is.
+    // Mapae and Roro (vPoint 0, special nodes) are not in the list.
     private static bool ExportVStones(WzRoot etc, WzRoot item, WzRoot str, string outDir)
     {
         foreach (int id in VStoneIds)
@@ -261,6 +263,8 @@ public static partial class Export
                 Image = $"item/{id}.png",
                 Price = Int(info, "price"),
                 VPoints = Int(gem, "vPoint"),
+                OpenCore = Int(gem, "openCore", 0),
+                GemAnim = Int(gem, "animationID", 0),
                 Desc = CleanDesc(str.Find($@"Consume.img\{id}\desc")?.GetValueEx<string>("") ?? "", ""),
                 IconW = UiPng.Width(item, "Item", $"{path}/info/icon"),
             };

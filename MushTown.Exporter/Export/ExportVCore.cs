@@ -6,7 +6,7 @@ namespace MushTown.Exporter;
 // The V Matrix node table of the Fire/Poison group: Etc.wz VCore.img -> assets/vmatrix.json (VMatrixData).
 //   info/resetMeso          -> ResetMeso
 //   vPoint/skill, vPoint/enforce -> SkillCost, BoostCost (every WZ key is the top level of a span, the value the price of each level in it)
-//   vSkill/coreGroup/212/{skill,enforce,common} -> the nodes in that order (job, boost, common); each node is read from vSkill/CoreData/<id> (name, desc, type, maxLevel, connectSkill).
+//   vSkill/coreGroup/212/{skill,enforce,common} -> the nodes in that order (job, boost, common); each node is read from vSkill/CoreData/<id> (name, desc, type, maxLevel, connectSkill, notAbleSelfOpen -> GemOnly, desc_disabled -> LockedDesc).
 // Only the node table is exported. The art (node icons, the window) is B3's; the special nodes (CoreData type 2) and the gemstones are not made; Etc/VMatrixOption.img is the old fragment
 // matrix (slot counts equipSlotMin 12 .. equipSlotMax 30, slotExpansionMeso, the craft costs): the new window does not use it (research v-matrix-ui-and-nodes 2.3), so nothing of it is exported.
 // Rerun `vcore` (or `export`) when the table changes. The Matrix window reads the file.
@@ -49,12 +49,14 @@ public static partial class Export
                     Name = Str(core, "name"),
                     Desc = CleanDesc(Str(core, "desc"), ""), // the WZ text has a literal backslash-n for a line break (and may carry #c color marks): the item exporter's cleaner
                     Kind = kind,
+                    GemOnly = Int(core, "notAbleSelfOpen") == 1,
+                    LockedDesc = CleanDesc(Str(core, "desc_disabled").Replace("\\r", ""), ""), // the WZ text has a literal backslash-r backslash-n line break: the \r goes, CleanDesc turns the \n. The text itself is the WZ's, typos too (10000024 says "bycompleting")
                     MaxLevel = Int(core, "maxLevel"),
                     Skills = core.Nodes["connectSkill"].Nodes.OrderBy(n => int.Parse(n.Text)).Select(n => Convert.ToInt32(n.Value)).ToList(),
                 });
             }
         }
-        if (data.Nodes.FirstOrDefault(n => n.Name.Contains('\\') || n.Desc.Contains('\\')) is { } bad) // a literal backslash would be drawn as two letters
+        if (data.Nodes.FirstOrDefault(n => n.Name.Contains('\\') || n.Desc.Contains('\\') || n.LockedDesc.Contains('\\')) is { } bad) // a literal backslash would be drawn as two letters
         {
             Console.WriteLine($"node {bad.Id} has a backslash in its name or text");
             return false;

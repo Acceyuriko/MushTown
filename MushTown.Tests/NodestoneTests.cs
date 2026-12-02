@@ -25,17 +25,7 @@ public class NodestoneTests
         Assert.AreEqual(1000, Inventory.Count(hero, "use", ItemData.Nodestone));
         Assert.AreEqual(1000, SaveStore.NewHeroNodestones);
         Assert.AreEqual(0, hero.VPoints);
-        Assert.AreEqual(9, Inventory.Used(hero, "use")); // two potions, the Nodestone and the six gemstones: one cell each
-    }
-
-    // The source of the gemstones (C3): a new hero starts with one of each of the six non-plain gemstones.
-    [TestMethod]
-    public void CreateHero_StartsWithOneOfEachOfTheSixGemstones()
-    {
-        var hero = new SaveStore().CreateHero(0, 0, "hero", 210);
-        CollectionAssert.AreEquivalent(new[] { 2438411, 2632972, 2436037, 2439279, 2435770, 2830630 }, SaveStore.NewHeroGemstones);
-        foreach (int gem in SaveStore.NewHeroGemstones)
-            Assert.AreEqual(1, Inventory.Count(hero, "use", gem), $"gemstone {gem}");
+        Assert.AreEqual(7, Inventory.Used(hero, "use")); // two potions, the Nodestone and the four gemstones (SaveStore.NewHeroGemstones): one cell each
     }
 
     // One double-click (C3: it opens the Use Nodestones box and uses nothing by itself): the hand reports VStoneOpen, the bag and the points stay.

@@ -38,6 +38,9 @@ using MushTown.Exporter;
 //             an old mob json has MaxMp 0.
 //   export  - the V point items were added (lists/vstones.json: the Nodestone and the gemstones, 15 ids): item/<id>.json, their icons and manifest.VStones are new; an old assets/ lacks them.
 //           Rerun export after the list changed.
+//   export  - the gems that open a node (C3b): item/<id>.json got OpenCore and GemAnim, and vmatrix.json (also `vcore`) got GemOnly and LockedDesc on the nodes; an old assets/ has no GemOnly node and
+//           Mirror World and Mitra's would only give V points. Rerun `export` (or `vcore` for the nodes, `export` for the items) and `panel vmatrix` (the next line).
+//   export (or `panel vmatrix`) - C3b: the gem open animations assets/ui/vgem_fx<0..3>_<0..24>.png (100 frames, one canvas each), vgem_res_unlock.png and vgem_res_cover.png (the unlock result page).
 //   export (or `panel vmatrix`) - the Use Nodestones box was added (C3): assets/ui/vgem_*.png (the two boxes, the buttons, the result orb and text; see ExportVMatrixUi.cs). The client stops when one is missing.
 //   export (or the quick `vcore`) - the V Matrix node table changed (assets/vmatrix.json, see MushTown.Exporter/Export/ExportVCore.cs). The Matrix window reads it.
 //   export (or `panel vmatrix`) - the Matrix window was added: assets/ui/vmatrix_*.png (window, cells, digits, the skill window banner, one icon per node;

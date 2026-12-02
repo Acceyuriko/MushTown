@@ -16,7 +16,7 @@ public sealed class SaveStore
     public const int MaxHeroes = 60; // 12 per page x 5 pages, like the official select
     public const long NewHeroMesos = 10_000_000_000L; // new hero starting mesos
     public const int NewHeroNodestones = 1000; // new hero starting Nodestones (1000 V points to spend)
-    public static readonly int[] NewHeroGemstones = { 2438411, 2632972, 2436037, 2439279, 2435770, 2830630 }; // one of each gemstone (Mirror World, Mitra's, Amazing, Experience, Skill, Ultimate): the only source until the Bosses drop them
+    public static readonly int[] NewHeroGemstones = { 2436037, 2439279, 2435770, 2830630 }; // one of each gemstone a hero may have from the start (Amazing, Experience, Skill, Ultimate); Mirror World and Mitra's come from Bosses (none yet)
     public const int StartMap = 450001000; // Nameless Town: where a new hero (and the host with no save) starts
 
     // The save format number. Files written before it existed have none (0), so they never match.
@@ -242,5 +242,6 @@ public sealed class CharaSlot
     public List<int> QuestHelper { get; set; } = new(); // quests shown in the quest helper
     public Dictionary<string, int> QuestKills { get; set; } = new(); // "qid:index" -> capped kill count
     public int VPoints { get; set; } // V points in hand (the ones put into nodes are not counted: VMatrixData.Total)
+    public HashSet<int> OpenedNodes { get; set; } = new(); // the GemOnly V Matrix nodes the hero has unlocked with a gem (VNode.GemOnly); every other node is open from the start
     public Dictionary<int, int> NodeLevels { get; set; } = new(); // V Matrix node id -> level; a node that is not here is at its free level (VMatrixData.FreeLevel)
 }

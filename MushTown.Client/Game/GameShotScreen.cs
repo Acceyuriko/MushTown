@@ -75,6 +75,11 @@ public partial class MushTownGame
         //     vmatrixshort the "Not enough V Points." notice (0 V points, Enhance clicked on a 0 > 1 Rank preview).
         //   vstoneinv the USE tab with every gemstone (3 each); --hover <x,y> on a cell shows the item tip. vstone the Use Nodestones box of a Nodestone (37 in the bag, 4875 V points, quantity 1);
         //     vstonemax the box of an Ultimate Nodestone at 9900 V points (the cap leaves room for 1, so up and MAX are disabled; --hover 600,355 shows the MAX tip); vstoneresult the result box after using 37 Nodestones.
+        //     vstoneunlock the box of 3 Mirror World Nodestones (4875 V points; the node is locked, so the first unlocks it and the other two give 5 each: V Points Obtained 10); vstonefx the gem animation after
+        //     the Confirm of that box, --flyms <ms> picks the time (0..1500: 25 frames, 60 ms apart, the result box at 1500); vstoneunlocked the result box of that use (page 1, "Node unlocked!");
+        //     vstoneunlockedpts its second page (the V points of the other two).
+        //   vmatrixlocked the V Matrix window with a fresh hero (4955 V points): True Arachnid Reflection and Solar Crest (the GemOnly nodes) stay locked, --hover <x,y> on one shows its locked tip;
+        //     vmatrixopened the same with True Arachnid Reflection opened by its gem and its upgrade box up (it is raised like any common node).
         //   job / job2 pose the job screen (--job picks the class; job2 the second card page); setup poses the
         //     name confirm box (--job picks the class).
         _screen = shotScreen switch
@@ -85,7 +90,7 @@ public partial class MushTownGame
             "chars" or "chars2" or "delete" => Screen.Chars,
             "job" or "job2" => Screen.Job,
             "setup" => Screen.Setup,
-            "inv" or "use" or "cashuserename" or "invscroll" or "stat" or "stat2" or "stat200" or "death" or "equipui" or "equipsetpart" or "decorations" or "damageskins" or "damageskinsempty" or "damageskinsselect" or "damageskinsdeleted" or "damageskinsask" or "dec" or "dropqty" or "dropqtymax" or "hud" or "fashionworn" or "skill" or "skillscroll" or "quest" or "questask" or "questforfeit" or "questpick" or "talk" or "settings" or "shop" or "shopscroll" or "shopnotice" or "minimap" or "minimapbig" or "minimapnpc" or "minimapfilter" or "worldmap" or "worldmapsearch" or "worldmapask" or "worldmapcombo" or "worldmapworld" or "worldmapmaps" or "worldmaproot" or "keys" or "keyskills" or "quickedit" or "quickeditswap" or "quickeditnocap" or "menu" or "guide" or "guidecard" or "macro" or "macrohold" or "macrobind" or "macromove" or "party" or "partysearch" or "partyask" or "cashshop" or "cashshopfashion" or "cashshopfashionoutfits" or "cashshopreset" or "cashshopempty" or "cashshopcart" or "cashshopladder" or "cashshopbeauty" or "cashshopbeautygear" or "cashshopface" or "cashshopfacegear" or "cashshopcheckout" or "cashshopbuyall" or "cashshopnotice" or "vmatrix" or "vmatrixup" or "vmatrixfx" or "vmatrixresult" or "vmatrixreset" or "vmatrixshort" or "vstoneinv" or "vstone" or "vstonemax" or "vstoneresult" => Screen.Game,
+            "inv" or "use" or "cashuserename" or "invscroll" or "stat" or "stat2" or "stat200" or "death" or "equipui" or "equipsetpart" or "decorations" or "damageskins" or "damageskinsempty" or "damageskinsselect" or "damageskinsdeleted" or "damageskinsask" or "dec" or "dropqty" or "dropqtymax" or "hud" or "fashionworn" or "skill" or "skillscroll" or "quest" or "questask" or "questforfeit" or "questpick" or "talk" or "settings" or "shop" or "shopscroll" or "shopnotice" or "minimap" or "minimapbig" or "minimapnpc" or "minimapfilter" or "worldmap" or "worldmapsearch" or "worldmapask" or "worldmapcombo" or "worldmapworld" or "worldmapmaps" or "worldmaproot" or "keys" or "keyskills" or "quickedit" or "quickeditswap" or "quickeditnocap" or "menu" or "guide" or "guidecard" or "macro" or "macrohold" or "macrobind" or "macromove" or "party" or "partysearch" or "partyask" or "cashshop" or "cashshopfashion" or "cashshopfashionoutfits" or "cashshopreset" or "cashshopempty" or "cashshopcart" or "cashshopladder" or "cashshopbeauty" or "cashshopbeautygear" or "cashshopface" or "cashshopfacegear" or "cashshopcheckout" or "cashshopbuyall" or "cashshopnotice" or "vmatrix" or "vmatrixup" or "vmatrixfx" or "vmatrixresult" or "vmatrixreset" or "vmatrixshort" or "vstoneinv" or "vstone" or "vstonemax" or "vstoneresult" or "vstoneunlock" or "vstonefx" or "vstoneunlocked" or "vstoneunlockedpts" or "vmatrixlocked" or "vmatrixopened" => Screen.Game,
             _ => Screen.Saves,
         };
         _slot = _screen == Screen.Job || _screen == Screen.Setup ? 1 : 0; // job/setup target the empty slot
@@ -230,7 +235,29 @@ public partial class MushTownGame
             Inventory.Remove(chara, "use", ItemData.Nodestone, Inventory.Count(chara, "use", ItemData.Nodestone));
             Inventory.Add(chara, "use", stone, shotScreen == "vstonemax" ? 20 : 37);
             chara.VPoints = shotScreen == "vstonemax" ? 9900 : 4875;
-            ((VStoneWindow)WindowFor(HotkeyAction.VStone)!).PoseForShot(stone, shotScreen == "vstone" ? 1 : shotScreen == "vstonemax" ? 1 : 37, shotScreen == "vstoneresult");
+            ((VStoneWindow)WindowFor(HotkeyAction.VStone)!).PoseForShot(stone, shotScreen == "vstone" ? 1 : shotScreen == "vstonemax" ? 1 : 37,
+                shotScreen == "vstoneresult" ? VStoneWindow.Stage.Result : VStoneWindow.Stage.Quantity);
+        }
+        if (shotScreen is "vstoneunlock" or "vstonefx" or "vstoneunlocked" or "vstoneunlockedpts") // Mirror World Nodestone x3 at 4875 V points: the node is locked, so 1 unlocks it and 2 give 5 each
+        {
+            var chara = _save!.Slots[_slot]!;
+            const int mirrorWorld = 2438411;
+            Inventory.Add(chara, "use", mirrorWorld, 5);
+            chara.VPoints = 4875;
+            var stage = shotScreen switch { "vstoneunlock" => VStoneWindow.Stage.Quantity, "vstonefx" => VStoneWindow.Stage.Effect, _ => VStoneWindow.Stage.Result };
+            ((VStoneWindow)WindowFor(HotkeyAction.VStone)!).PoseForShot(mirrorWorld, 3, stage, _shot.Flyms / 1000f, shotScreen == "vstoneunlockedpts");
+        }
+        if (shotScreen is "vmatrixlocked" or "vmatrixopened") // the two GemOnly nodes are locked until their gem opens them: vmatrixopened has True Arachnid Reflection opened and its upgrade box up
+        {
+            var chara = _save!.Slots[_slot]!;
+            chara.VPoints = 4955;
+            ShowWindow(HotkeyAction.VMatrix);
+            if (shotScreen == "vmatrixopened")
+            {
+                var node = VMatrix.Nodes.First(n => n.GemOnly);
+                chara.OpenedNodes.Add(node.Id);
+                ((VMatrixWindow)WindowFor(HotkeyAction.VMatrix)!).ShowUpgradeForShot(node, VMatrix.MaxAffordable(chara, node));
+            }
         }
         if (shotScreen is "macro" or "macrohold" or "macrobind" or "macromove")
         {
