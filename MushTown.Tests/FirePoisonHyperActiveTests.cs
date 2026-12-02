@@ -56,6 +56,12 @@ public partial class FirePoisonCombatTests
         return world;
     }
 
+    // One flame of a Megiddo Flame cast as the OrbEvents tell it (the world's events, taken once).
+    private sealed record Flame(int Skill, int Map, float FromX, float FromY, float ToX, float ToY, int DelayMs, int Seed, int TargetUid);
+
+    private static List<Flame> Flames(MobWorld world) =>
+        world.TakeOrbs().SelectMany(e => e.Orbs.Select(o => new Flame(e.Skill, e.Map, o.FromX, o.FromY, o.ToX, o.ToY, o.DelayMs, o.Seed, o.TargetUid))).ToList();
+
     // The flames of a cast: a ball for each of the three WZ starts, above the caster (mirrored when he faces right), flying after the WZ wait 720 ms, to the three mobs (the pick gives each mob one flame first);
     // the cast itself hits nothing.
     [TestMethod]
@@ -65,11 +71,49 @@ public partial class FirePoisonCombatTests
         assets.AddWzSkill(MegiddoData());
         var world = MegiddoWorld(assets, (-200, 100, 100000), (100, 100, 100000), (300, 100, 100000));
         Assert.AreEqual(0, world.SkillStrike(7, 0, 100, true, new Random(1), Steady, Megiddo, 380).Count);
-        var balls = world.TakeLaunches();
+        var balls = Flames(world);
         Assert.AreEqual(3, balls.Count);
         CollectionAssert.AreEqual(new[] { (151f, -141f), (6f, -196f), (-150f, -131f) }, balls.Select(b => (b.FromX, b.FromY)).ToArray()); // flame0..2 mirrored for a caster that faces right, 100 + pos.y
         Assert.IsTrue(balls.All(b => b.Skill == Megiddo && b.Map == 7 && b.DelayMs == 720));
         Assert.AreEqual(3, balls.Select(b => b.ToX).Distinct().Count(), "each mob has one flame");
+    }
+
+    // Each flame has a seed of its own (its own curve) and names the mob it follows: the uid of the mob it was aimed at, at the place the mob stood.
+    [TestMethod]
+    public void Megiddo_EachFlameHasItsOwnSeed_AndNamesItsMob()
+    {
+        using var assets = new TempAssets();
+        assets.AddWzSkill(MegiddoData());
+        var world = MegiddoWorld(assets, (-200, 100, 100000), (100, 100, 100000), (300, 100, 100000));
+        var uids = world.Lives.ToDictionary(m => m.Uid, m => m.X);
+        world.SkillStrike(7, 0, 100, true, new Random(1), Steady, Megiddo, 380);
+        var flames = Flames(world);
+        Assert.AreEqual(3, flames.Select(f => f.Seed).Distinct().Count(), "three curves");
+        CollectionAssert.AreEquivalent(uids.Keys.ToList(), flames.Select(f => f.TargetUid).ToList(), "one flame follows each mob");
+        Assert.IsTrue(flames.All(f => f.ToX == uids[f.TargetUid]), "aimed at the mob's place when the flame was made");
+    }
+
+    // A flame follows its mob to the landing and the damage lands on the mob as it stands then; a mob that died on the way takes nothing and no new target is picked for the flame (the old rule: it goes out). One mob of 1 HP:
+    // the first flame kills it with its 4 hits, the other two flames of the cast find it gone, and the first one's split finds no mob: 3 flames in all, 4 hits.
+    [TestMethod]
+    public void Megiddo_FlameOfADeadMob_GoesOut()
+    {
+        using var assets = new TempAssets();
+        assets.AddWzSkill(MegiddoData());
+        assets.AddMap(7, """[{"MobId":100002,"X":100,"Cy":100}]""", Floor);
+        assets.AddMob(100002, 1, 0.1, 0, speed: 1, level: 200);
+        var world = new MobWorld(assets.Dir);
+        world.EnterMap(7);
+        world.SkillStrike(7, 0, 100, false, new Random(1), Steady, Megiddo, 380);
+        int flames = Flames(world).Count;
+        var hits = new List<MobWorld.Hit>();
+        for (int i = 0; i < 80; i++)
+        {
+            hits.AddRange(Ticks(world, 100).Where(h => !h.Dot));
+            flames += Flames(world).Count;
+        }
+        Assert.AreEqual(3, flames);
+        Assert.AreEqual(4, hits.Count, "only the first flame hit it");
     }
 
     // A flame lands after the wait and its flight (the first server tick after): 4 hits of 380% on its mob, then the flame splits. One mob alone: all the flames go to it.
@@ -80,8 +124,8 @@ public partial class FirePoisonCombatTests
         assets.AddWzSkill(MegiddoData());
         var world = MegiddoWorld(assets, (100, 100, 100000));
         world.SkillStrike(7, 0, 100, false, new Random(1), Steady, Megiddo, 380);
-        world.TakeLaunches();
-        int landsAt = 720 + MegiddoFlame.FlightMs + MobWorld.TickMs; // the wait before it moves, the circle it goes round (the same time for every distance), one server tick
+        Flames(world);
+        int landsAt = 720 + MegiddoFlame.FlightMs + MobWorld.TickMs; // the wait before it moves, the curve it flies (the same time for every distance), one server tick
         Assert.AreEqual(0, Ticks(world, landsAt - 1).Count(h => !h.Dot), "no number before the first flame lands");
         var hits = Ticks(world, 1).Where(h => !h.Dot).ToList();
         Assert.IsTrue(hits.Count >= 4 && hits.Count % 4 == 0, $"{hits.Count} hits");
@@ -133,7 +177,7 @@ public partial class FirePoisonCombatTests
         var world = new MobWorld(assets.Dir);
         world.EnterMap(7);
         world.SkillStrike(7, 1000, 100, true, new Random(1), Steady, Megiddo, 380); // facing right: the flames start at 1151, 1006 and 850
-        var balls = world.TakeLaunches();
+        var balls = Flames(world);
         CollectionAssert.AreEqual(new[] { 900f, 800f, 700f }, balls.Select(b => b.ToX).ToArray(), "one flame each, the nearest mob first");
     }
 
@@ -145,20 +189,20 @@ public partial class FirePoisonCombatTests
         assets.AddWzSkill(MegiddoData(60000)); // these tests are about the cap x (11), the search box and the boss, not the expire: with the real expire (5000) one mob takes only 9 flames, so the atoms are made to live long here
         var world = MegiddoWorld(assets, (100, 100, 100000));
         world.SkillStrike(7, 0, 100, false, new Random(1), Steady, Megiddo, 380);
-        int balls = world.TakeLaunches().Count;
+        int balls = Flames(world).Count;
         var hits = new List<MobWorld.Hit>();
         for (int i = 0; i < 100; i++)
         {
             hits.AddRange(Ticks(world, 100).Where(h => !h.Dot));
-            balls += world.TakeLaunches().Count;
+            balls += Flames(world).Count;
         }
         Assert.AreEqual(11, balls);
         Assert.AreEqual(11 * 4, hits.Count);
     }
 
-    // The time of a cast on one mob (WZ createDelay 480 + expire 5000 = 5480 ms of life, the flames wait 720 ms, a split waits 480 ms, the circle takes 1250 ms): the three flames of the cast land at 2070 ms (1970 and one
+    // The time of a cast on one mob (WZ createDelay 480 + expire 5000 = 5480 ms of life, the flames wait 720 ms, a split waits 480 ms, the curve takes 1250 ms): the three flames of the cast land at 2070 ms (1970 and one
     // server tick), the three they split off 1830 ms later (480 + 1250 + one tick), the three after that 1830 ms later again; the 4th round would land after the atoms expired, so it is not made: 9 flames, 36 hits.
-    // The flames of the cast are told with the wait 720 ms, the split ones with 480 ms; nothing is hit while a flame waits or goes round.
+    // The flames of the cast are told with the wait 720 ms, the split ones with 480 ms; nothing is hit while a flame waits or flies.
     [TestMethod]
     public void Megiddo_SplitFlamesWaitThenGoRound_AndTheyHitWhenTheyAreBack_UntilTheAtomsExpire()
     {
@@ -166,13 +210,13 @@ public partial class FirePoisonCombatTests
         assets.AddWzSkill(MegiddoData());
         var world = MegiddoWorld(assets, (100, 100, 100000));
         world.SkillStrike(7, 0, 100, false, new Random(1), Steady, Megiddo, 380);
-        var balls = world.TakeLaunches().ToList();
+        var balls = Flames(world).ToList();
         var landings = new List<(int Ms, int Hits)>();
         for (int ms = 100; ms <= 8000; ms += 100)
         {
             int hits = Ticks(world, 100).Count(h => !h.Dot);
             if (hits > 0) landings.Add((ms, hits));
-            balls.AddRange(world.TakeLaunches());
+            balls.AddRange(Flames(world));
         }
         CollectionAssert.AreEqual(new[] { (2100, 12), (3900, 12), (5700, 12) }, landings, "the server ticks every 100 ms: 2070, 3900 and 5730 ms are seen at the tick after");
         Assert.AreEqual(3, landings.Count, "the 3rd round lands (5700 ms seen), no 4th round");
@@ -192,11 +236,11 @@ public partial class FirePoisonCombatTests
             assets.AddWzSkill(MegiddoData(expire));
             var world = MegiddoWorld(assets, (100, 100, 100000));
             world.SkillStrike(7, 0, 100, false, new Random(1), Steady, Megiddo, 380);
-            int balls = world.TakeLaunches().Count;
+            int balls = Flames(world).Count;
             for (int i = 0; i < 80; i++)
             {
                 Ticks(world, 100);
-                balls += world.TakeLaunches().Count;
+                balls += Flames(world).Count;
             }
             Assert.AreEqual(flames, balls, $"expire {expire}");
         }
@@ -210,11 +254,11 @@ public partial class FirePoisonCombatTests
         assets.AddWzSkill(MegiddoData(60000)); // these tests are about the cap x (11), the search box and the boss, not the expire: with the real expire (5000) one mob takes only 9 flames, so the atoms are made to live long here
         var world = MegiddoWorld(assets, (100, 100, 100000), (900, 100, 100000)); // the second is out of the caster's box (400) and 800 px from the first
         world.SkillStrike(7, 0, 100, false, new Random(1), Steady, Megiddo, 380);
-        var balls = world.TakeLaunches().ToList();
+        var balls = Flames(world).ToList();
         for (int i = 0; i < 100; i++)
         {
             Ticks(world, 100);
-            balls.AddRange(world.TakeLaunches());
+            balls.AddRange(Flames(world));
         }
         Assert.AreEqual(11, balls.Count);
         Assert.IsTrue(balls.All(b => b.ToX < 300), "every flame goes to the near mob");
@@ -228,11 +272,11 @@ public partial class FirePoisonCombatTests
         assets.AddWzSkill(MegiddoData(60000)); // these tests are about the cap x (11), the search box and the boss, not the expire: with the real expire (5000) one mob takes only 9 flames, so the atoms are made to live long here
         var world = MegiddoWorld(assets, (50, 100, 100000), (350, 100, Boss), (-100, 100, 100000));
         world.SkillStrike(7, 0, 100, true, new Random(1), Steady, Megiddo, 380);
-        var balls = world.TakeLaunches().ToList();
+        var balls = Flames(world).ToList();
         for (int i = 0; i < 100; i++)
         {
             Ticks(world, 100);
-            balls.AddRange(world.TakeLaunches());
+            balls.AddRange(Flames(world));
         }
         Assert.AreEqual(11, balls.Count);
         Assert.IsTrue(balls.All(b => Math.Abs(b.ToX - 350) < 10), "the boss at x 350 gets them all (the tolerance is 10 px, was 3: the cast is longer now, 7.5 s of ticks for 11 flames, and the walking boss moves about 6 px in it)");
@@ -261,7 +305,7 @@ public partial class FirePoisonCombatTests
         assets2.AddWzSkill(MegiddoData());
         var empty = MegiddoWorld(assets2, (900, 100, 100000)); // outside the box
         empty.SkillStrike(7, 0, 100, false, new Random(1), Steady, Megiddo, 380);
-        Assert.AreEqual(0, empty.TakeLaunches().Count);
+        Assert.AreEqual(0, Flames(empty).Count);
     }
 
     // A caster that leaves the map takes his flames away (CancelBalls: the flames are casts of the world): nothing lands.
@@ -408,7 +452,7 @@ public partial class FirePoisonCombatTests
         Assert.AreEqual(700, chara.Mp);
     }
 
-    // Over the wire: another player on the map sees every flame of a Megiddo Flame cast (the 3 of the cast and the 6 the landed flames make in the tick loop, 3 rounds: BallEvent is sent by the tick too), and sees
+    // Over the wire: another player on the map sees every flame of a Megiddo Flame cast (the 3 of the cast in one OrbEvent and the 6 the landed flames make in the tick loop, 3 rounds: an OrbEvent of one flame each, sent by the tick too), and sees
     // each pulse of an Inferno Aura as a cast effect (the SkillFx relay of the cast message). The caster's own client takes the same balls.
     [TestMethod]
     public void Loopback_OthersSeeTheFlames_AndThePulses()
@@ -427,20 +471,24 @@ public partial class FirePoisonCombatTests
         a.SendState(9, 0, 100, Net.ActStand, 0, true);
         b.SendState(9, 600, 100, Net.ActStand, 0, true);
         a.SendSkillCast(Megiddo, 380);
-        var seenByB = new List<BallEvent>();
-        var seenByA = new List<BallEvent>();
-        for (int i = 0; i < 1000 && (seenByB.Count < 9 || seenByA.Count < 9); i++)
+        var seenByB = new List<OrbEvent>();
+        var seenByA = new List<OrbEvent>();
+        for (int i = 0; i < 1000 && (seenByB.Sum(e => e.Orbs.Length) < 9 || seenByA.Sum(e => e.Orbs.Length) < 9); i++)
         {
-            while (b.TryTake<BallEvent>(out var e)) seenByB.Add(e);
-            while (a.TryTake<BallEvent>(out var e)) seenByA.Add(e);
+            while (b.TryTake<OrbEvent>(out var e)) seenByB.Add(e);
+            while (a.TryTake<OrbEvent>(out var e)) seenByA.Add(e);
             Thread.Sleep(10);
         }
-        Assert.AreEqual(9, seenByB.Count); // the real expire: 3 + 3 + 3 flames (the 4th round is never made)
-        Assert.AreEqual(9, seenByA.Count);
+        var flamesB = seenByB.SelectMany(e => e.Orbs).ToList();
+        Assert.AreEqual(9, flamesB.Count); // the real expire: 3 + 3 + 3 flames (the 4th round is never made)
+        Assert.AreEqual(9, seenByA.Sum(e => e.Orbs.Length));
         Assert.IsTrue(seenByB.All(e => e.Skill == Megiddo && e.Map == 9));
-        Assert.AreEqual(3, seenByB.Count(e => e.DelayMs == 720), "the path, with its wait, rides every ball to the others");
-        Assert.AreEqual(6, seenByB.Count(e => e.DelayMs == 480));
-        CollectionAssert.AreEqual(seenByA, seenByB);
+        Assert.AreEqual(3, flamesB.Count(o => o.DelayMs == 720), "the path, with its wait, rides every flame to the others");
+        Assert.AreEqual(6, flamesB.Count(o => o.DelayMs == 480));
+        Assert.AreEqual(7, seenByB.Count, "one event for the cast's three flames, one for each of the six split flames");
+        Assert.AreEqual(9, flamesB.Select(o => o.Seed).Distinct().Count(), "each flame has a seed of its own: its own curve");
+        Assert.IsTrue(flamesB.All(o => o.TargetUid != 0));
+        CollectionAssert.AreEqual(seenByA.SelectMany(e => e.Orbs).ToList(), flamesB, "the caster and the other player get the same flames, seeds included");
 
         a.SendSkillCast(Inferno, 400);
         SkillFxEvent pulse = default;

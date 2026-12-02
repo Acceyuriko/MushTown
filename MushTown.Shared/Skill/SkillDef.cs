@@ -47,8 +47,8 @@ public abstract class SkillDef
 
     public virtual SkillTraits Traits => SkillTraits.None;
 
-    // A skill whose ball goes round a circle instead of flying straight says how (Megiddo Flame); the default is a straight ball.
-    public virtual LoopFlight? LoopOf(WzSkillData wz) => null;
+    // A skill whose ball flies a Bezier curve that follows its target instead of a straight line says how (Megiddo Flame); the default is a straight ball.
+    public virtual CurveFlight? CurveOf(WzSkillData wz) => null;
 
     // What the export keeps of this skill's WZ node (see ExportSpec). The default is a plain damage skill; a skill that differs overrides it. The exporter and SkillValidator read it.
     public virtual ExportSpec Export => ExportSpec.Default;

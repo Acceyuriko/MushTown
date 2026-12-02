@@ -68,7 +68,7 @@ public class AtomFlightTests
     {
         foreach (int count in new[] { 0, 1, 25 })
         {
-            var e = new OrbEvent(400021001, 7, Enumerable.Range(0, count).Select(i => new OrbEvent.Orb(i * 1.5f, -i, 100 + i, 50f, 1000 + i, 1080 + i)).ToArray());
+            var e = new OrbEvent(400021001, 7, Enumerable.Range(0, count).Select(i => new OrbEvent.Orb(i * 1.5f, -i, 100 + i, 50f, 1000 + i, 1080 + i, 40 + i)).ToArray());
             using var ms = new MemoryStream();
             using (var w = new BinaryWriter(ms, System.Text.Encoding.UTF8, leaveOpen: true)) e.Encode(w);
             ms.Position = 0;

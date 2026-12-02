@@ -77,13 +77,14 @@ public class ProjectileTests
         Assert.IsFalse(p.Arrived);
     }
 
-    // A looping ball (Megiddo Flame): in sight for the last HoverMs of its wait, standing where it is made; then once round a circle (up, over, down) and it arrives FlightMs after it set off, whatever the distance.
+    // A curving ball (Megiddo Flame): in sight for the last HoverMs of its wait, standing where it is made; then it flies the Bezier curve of its seed and arrives FlightMs after it set off, whatever the distance.
     [TestMethod]
-    public void Loop_HoversThenGoesRound_ArrivesAfterTheFlightMs()
+    public void Curve_HoversThenFlies_ArrivesAfterTheFlightMs()
     {
         var node = new GameObject();
         var p = node.Add(new Projectile());
-        p.Launch(0, 0, 300, 0, 480, new LoopFlight(300, 1000, 120));
+        p.Launch(0, 0, 300, 0, 480, new CurveFlight(300, 1000, 120), null, 77);
+        var arms = BezierFlight.ArmsOf(77, 120);
         Assert.AreEqual(1000, p.DurationMs);
         Assert.IsFalse(p.Visible);
         p.Update(0.179f);
@@ -98,12 +99,10 @@ public class ProjectileTests
         p.Update(0.001f);
         Assert.IsTrue(p.Started);
         p.Update(0.25f);
-        Assert.AreEqual(75f + 120f, p.X, 0.01f, "a quarter of the way: a quarter of the line, and the circle at its side");
-        Assert.AreEqual(-120f, p.Y, 0.01f);
-        p.Update(0.25f);
-        Assert.AreEqual(150f, p.X, 0.01f, "half way: the top of the circle, 2 radii above the line");
-        Assert.AreEqual(-240f, p.Y, 0.01f);
-        p.Update(0.499f);
+        var quarter = BezierFlight.At(0, 0, 300, 0, arms, 0.25f);
+        Assert.AreEqual(quarter.X, p.X, 0.01f, "a quarter of the time: a quarter of the curve");
+        Assert.AreEqual(quarter.Y, p.Y, 0.01f);
+        p.Update(0.749f);
         Assert.IsFalse(p.Arrived);
         p.Update(0.001f);
         Assert.IsTrue(p.Arrived);
@@ -111,17 +110,35 @@ public class ProjectileTests
         Assert.AreEqual(0f, p.Y, 0.01f);
     }
 
-    // The loop swings to the side of the target (left for a target on the left); the straight ball has no loop and is in sight only once it moves.
+    // The end of the curve is the target's place now: a target that moves (Chase) is where the ball arrives; a target that is gone (Chase gives null) leaves the end where it was. The straight ball has no curve and is in
+    // sight only once it moves.
     [TestMethod]
-    public void Loop_SwingsToTheTargetSide_StraightBallHasNoHover()
+    public void Curve_FollowsTheTarget_StraightBallHasNoHover()
     {
-        Assert.AreEqual(-60f - 100f, Projectile.LoopAt(0, 0, -240, 0, 100, 0.25f).X, 0.01f);
-        Assert.AreEqual(0f + 100f, Projectile.LoopAt(0, 0, 0, 80, 100, 0.25f).X, 0.01f, "straight above or below: to the right");
         var node = new GameObject();
         var p = node.Add(new Projectile());
-        p.Launch(0, 0, 100, 0, 400);
-        Assert.IsFalse(p.Visible);
-        p.Update(0.4f);
-        Assert.IsTrue(p.Visible);
+        p.Launch(0, 0, 300, 0, 0, new CurveFlight(300, 1000, 120), null, 5);
+        float targetX = 300;
+        (float X, float Y)? at = (targetX, 0);
+        p.Chase = () => at;
+        p.Update(0.5f);
+        var arms = BezierFlight.ArmsOf(5, 120);
+        var half = BezierFlight.At(0, 0, 300, 0, arms, 0.5f);
+        Assert.AreEqual(half.X, p.X, 0.01f);
+        at = (400, 50); // it walked
+        p.Update(0.25f);
+        var moved = BezierFlight.At(0, 0, 400, 50, arms, 0.75f);
+        Assert.AreEqual(moved.X, p.X, 0.01f);
+        Assert.AreEqual(moved.Y, p.Y, 0.01f);
+        at = null; // it is gone: the end stays at the last place
+        p.Update(0.25f);
+        Assert.IsTrue(p.Arrived);
+        Assert.AreEqual(400f, p.X, 0.01f);
+        Assert.AreEqual(50f, p.Y, 0.01f);
+        var straight = new GameObject().Add(new Projectile());
+        straight.Launch(0, 0, 100, 0, 400);
+        Assert.IsFalse(straight.Visible);
+        straight.Update(0.4f);
+        Assert.IsTrue(straight.Visible);
     }
 }

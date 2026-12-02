@@ -211,9 +211,9 @@ public sealed class WzSkillData
     [System.Text.Json.Serialization.JsonIgnore] // not a field of the exported json (it was IsGroundZone, IsSummon and IsIfrit there: an old json still holds them, the loader ignores them)
     public SkillTraits Traits => SkillRegistry.Default.Find(SkillId)?.Traits ?? SkillTraits.None;
 
-    // The loop of this skill's ball (SkillDef.LoopOf), or null for a straight ball.
+    // The curve of this skill's ball (SkillDef.CurveOf), or null for a straight ball.
     [System.Text.Json.Serialization.JsonIgnore] // not a field of the exported json
-    public LoopFlight? Loop => SkillRegistry.Default.Find(SkillId)?.LoopOf(this);
+    public CurveFlight? Curve => SkillRegistry.Default.Find(SkillId)?.CurveOf(this);
 
     // The motion numbers of the force atom the skill's orbs fly by (the eight Info keys the exporter copies from Etc ForceAtomInfo.img/<n>: firstImpactMin.. startDelayMax; DoT Punisher). The two start delays are one number.
     [System.Text.Json.Serialization.JsonIgnore] // not a field of the exported json

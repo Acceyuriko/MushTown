@@ -6,10 +6,12 @@ namespace MushTown.Skills;
 // Megiddo Flame (212.img 2121052), the server side. The skill's main class, its export and its shot notes are in MushTown.Shared/Skills/FirePoison/MegiddoFlame.cs.
 // Rules (the code below is where each one lives):
 //   Cast (OnCast): the cast takes bulletCount (3) flames, each starting at its WZ place above the caster (Vectors flame0.., mirrored when he faces right) and moving from WZ enableDelay (720 ms) after the cast. A flame
-//   picks its target when it is made (PickTarget) and tells everyone with a BallEvent: the ball art is the atom's flame. The flame goes once round a circle and hits the target MegiddoFlame.FlightMs (1250 ms) after it
-//   moved off (Projectile.LoopAt, the same record, SkillDef.LoopOf, and numbers on the client; measured from the video, T-20261201215022); the damage lands then. With no mob to pick, no flame is made.
-//   Target place: a flame locks the place of its target when it is made (Launch: the mob's x and body centre) and the ball goes to that place, on the server and on the client. The mob may walk in the up to ~1.7 s the flame waits and goes
-//   round, and the damage still lands on the mob as it stands then (if it is alive): the flame does not follow it. To follow it would be another ticket.
+//   picks its target when it is made (PickTarget) and tells everyone with ONE OrbEvent for the cast's flames (a split flame: one for itself): from, the target's place when the flame was made, a seed, the wait, and the uid of
+//   the target. The ball art is the atom's flame. The flame flies a Bezier curve (BezierFlight, drawn by the client from the seed) and hits the target MegiddoFlame.FlightMs (1250 ms) after it moved off, the same time for every
+//   seed (CurveFlight, SkillDef.CurveOf; measured from the video, T-20261201215022); the damage lands then. With no mob to pick, no flame is made.
+//   Target place: the client's flame follows the mob it was sent for (the end of the curve is the mob's place now) and the server lands the damage on the mob as it stands at the landing (if it is alive). So both agree on the
+//   time and on the mob; the curve itself may differ a little between the machines (only the seed and the mob's own walk make it, the server draws nothing). A flame whose mob died on the way goes out: no damage, no new target
+//   (the client's ball arrives where the mob was last seen, and bursts there, as before); the split a landing makes is picked at the landing from where the hit mob stands.
 //   Time (Launch), two sets of times. The IDEAL ones (what the life check uses, no server tick in them): the ball of the cast's flames is back at 1.97 s (720 + 1250), of the three they split off at 3.70 s, of the three after at 5.43 s.
 //   The REAL ones (the world ticks every 100 ms): a split flame is made in the tick where the damage of the round before lands, so the real balls are back at about 2.07 / 3.83 / 5.63 s and the damage lands one tick after its ball
 //   (2.1, 3.9 and 5.7 s on the ticks; the tests: 2100, 3900, 5700). The atoms of a cast live WZ expire (5000 ms) from WZ createDelay (480 ms) = 5480 ms, the life of the BALL, and the check compares it with the IDEAL time: a flame whose
@@ -30,13 +32,15 @@ internal sealed class MegiddoFlameServer : SkillBehavior
     {
         var cast = new FlameCast { Cast = c, DeadlineMs = Info(c.Wz, "createDelay") + Info(c.Wz, "expire") };
         int delay = Info(c.Wz, "enableDelay");
+        var sent = new List<OrbEvent.Orb>();
         for (int i = 0; i < (int)c.Wz.Value("bulletCount", c.Wz.MaxLevel); i++)
         {
             var pos = c.Wz.Vectors[$"flame{i}"];
             float fromX = c.X + (c.FacingRight ? -pos[0] : pos[0]), fromY = c.Y + pos[1];
             var target = PickTarget(cast, m => c.Wz.InBodyRect(m.X - c.X, m.Y - c.Y, m.BodyH, c.FacingRight), fromX, fromY);
-            if (target != null) Launch(cast, fromX, fromY, delay, target, 0);
+            if (target != null && Launch(cast, fromX, fromY, delay, target, 0) is { } orb) sent.Add(orb);
         }
+        if (sent.Count > 0) c.World.Events.Raise(new OrbEvent(c.Wz.SkillId, c.Map, sent.ToArray()));
         return true;
     }
 
@@ -45,18 +49,19 @@ internal sealed class MegiddoFlameServer : SkillBehavior
 
     private static int Info(WzSkillData wz, string key) => int.Parse(wz.Info[key], System.Globalization.CultureInfo.InvariantCulture);
 
-    // One flame from (fromX, fromY) to the target, set off at nowMs of the cast (the time of the cast's own clock) and in the air after delayMs: everyone is told, and it lands after the delay and its flight (the
-    // first tick after, like every ball). A flame that would land after the atoms of the cast have expired (WZ createDelay + expire) is not made: it would be gone before it hit.
-    private static void Launch(FlameCast cast, float fromX, float fromY, int delayMs, Mob target, int nowMs)
+    // One flame from (fromX, fromY) to the target, set off at nowMs of the cast (the time of the cast's own clock) and in the air after delayMs, and the orb to tell everyone (the seed of its curve, the mob it follows; the
+    // place it was aimed at is the mob's as it stands now): it lands after the delay and its flight (the first tick after, like every ball). A flame that would land after the atoms of the cast have expired (WZ createDelay
+    // + expire) is not made (null): it would be gone before it hit. The flight is the curve's time (FlightMs) whatever the seed, so the landing time needs no path; the pick of the target is done by the caller.
+    private static OrbEvent.Orb? Launch(FlameCast cast, float fromX, float fromY, int delayMs, Mob target, int nowMs)
     {
         var c = cast.Cast;
         float toX = target.X, toY = target.Y - target.BodyH / 2f;
-        int flightMs = Projectile.FlightMs(fromX, fromY, toX, toY, c.Wz.Loop);
+        int flightMs = Projectile.FlightMs(fromX, fromY, toX, toY, c.Wz.Curve);
         int landsAt = nowMs + delayMs + flightMs;
-        if (landsAt > cast.DeadlineMs) return;
+        if (landsAt > cast.DeadlineMs) return null;
         cast.Made++;
         cast.Tally.Give(target.Uid);
-        c.World.Events.Raise(new BallEvent(c.Wz.SkillId, c.Map, fromX, fromY, toX, toY, delayMs));
+        int seed = (int)(c.Rng.NextDouble() * int.MaxValue);
         c.World.Tree.Casts.Add(new CastWait
         {
             Map = c.Map,
@@ -64,6 +69,7 @@ internal sealed class MegiddoFlameServer : SkillBehavior
             MsLeft = delayMs + flightMs + MobWorld.TickMs,
             Due = _ => Lands(cast, target.Uid, landsAt),
         });
+        return new OrbEvent.Orb(fromX, fromY, toX, toY, seed, delayMs, target.Uid);
     }
 
     private static void Lands(FlameCast cast, int uid, int landsAt)
@@ -83,7 +89,7 @@ internal sealed class MegiddoFlameServer : SkillBehavior
         for (int i = 0; i < (int)wz.Value("v2", wz.MaxLevel) && cast.Made < (int)wz.Value("x", wz.MaxLevel); i++)
         {
             var next = PickTarget(cast, m => m.X - target.X >= lt[0] && m.X - target.X <= rb[0] && m.Y - target.Y >= lt[1] && m.Y - target.Y - m.BodyH <= rb[1], target.X, target.Y);
-            if (next != null) Launch(cast, target.X, target.Y - target.BodyH / 2f, Info(wz, "splitEnableDelay"), next, landsAt);
+            if (next != null && Launch(cast, target.X, target.Y - target.BodyH / 2f, Info(wz, "splitEnableDelay"), next, landsAt) is { } orb) w.Events.Raise(new OrbEvent(wz.SkillId, c.Map, new[] { orb }));
         }
     }
 }

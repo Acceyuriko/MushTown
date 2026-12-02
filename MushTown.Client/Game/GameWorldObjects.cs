@@ -198,7 +198,7 @@ public partial class MushTownGame
 
     // A ball in the air: one node with a Projectile (the attack-frame delay and flight) and a SkillFx (the looping art
     // that follows it). Our own cast, a peer's cast and the shots all come through here (the local world or the Ball message).
-    private void SpawnBall(int skill, float fromX, float fromY, float toX, float toY, int delayMs, (float X, float Y)[]? path = null)
+    private SkillFx SpawnBall(int skill, float fromX, float fromY, float toX, float toY, int delayMs, (float X, float Y)[]? path = null, int seed = 0)
     {
         if (!_ballPool.TryPop(out var fx))
         {
@@ -214,21 +214,34 @@ public partial class MushTownGame
         fx.Loop = true;
         UseArt(fx, _wzSkills[skill], "ball");
         fx.FacingRight = toX >= fromX;
-        fx.Flight!.Launch(fromX, fromY, toX, toY, delayMs, _wzSkills[skill].Loop, path);
+        fx.Flight!.Launch(fromX, fromY, toX, toY, delayMs, _wzSkills[skill].Curve, path, seed);
         var wz = _wzSkills[skill];
-        if (!wz.Art.ContainsKey("pre")) return;
+        if (!wz.Art.ContainsKey("pre")) return fx;
         // A skill whose orb comes up and goes with a flash (DoT Punisher): the ring plays where the orb comes up, in the last startDelay ms of the wait (an orb sent on at once has no ring), the flash where it sets off.
         // Neither is flipped: the flame streak of the flash lies flat whatever way the orb goes.
         int rise = wz.Motion.StartDelayMs;
         if (delayMs >= rise) SpawnOnce(wz, "pre", fromX, fromY, delayMs - rise);
         SpawnOnce(wz, "start", fromX, fromY, delayMs);
+        return fx;
     }
 
-    // The orbs of one OrbEvent: each flies the AtomFlight path of its seed, the same one the server counted the landing time of.
+    // The orbs of one OrbEvent: each flies the AtomFlight path of its seed, the same one the server counted the landing time of; a skill with a curve (Megiddo Flame) flies the Bezier curve of its seed, and the end of it
+    // follows the mob the orb was sent for (it keeps the offset the event aimed at, the body centre over the mob's feet; a mob that is gone leaves the end where it was).
     private void SpawnOrbs(OrbEvent e)
     {
-        var motion = _wzSkills[e.Skill].Motion;
-        foreach (var o in e.Orbs) SpawnBall(e.Skill, o.FromX, o.FromY, o.ToX, o.ToY, o.DelayMs, AtomFlight.Path(motion, o.FromX, o.FromY, o.ToX, o.ToY, o.Seed));
+        var wz = _wzSkills[e.Skill];
+        foreach (var o in e.Orbs)
+        {
+            if (wz.Curve == null)
+            {
+                SpawnBall(e.Skill, o.FromX, o.FromY, o.ToX, o.ToY, o.DelayMs, AtomFlight.Path(wz.Motion, o.FromX, o.FromY, o.ToX, o.ToY, o.Seed));
+                continue;
+            }
+            var fx = SpawnBall(e.Skill, o.FromX, o.FromY, o.ToX, o.ToY, o.DelayMs, null, o.Seed);
+            if (!_mobs.TryGetValue(o.TargetUid, out var aimed)) continue; // not on this client (yet): the ball goes to the place it was aimed at
+            float dx = o.ToX - aimed.X, dy = o.ToY - aimed.Y;
+            fx.Flight!.Chase = () => _mobs.TryGetValue(o.TargetUid, out var mob) ? (mob.X + dx, mob.Y + dy) : null;
+        }
     }
 
     // The balls and orbs a local world threw at the cast just made (the world's own events later go through ApplyWorldFx).

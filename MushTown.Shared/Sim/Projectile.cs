@@ -1,8 +1,8 @@
 namespace MushTown.Shared;
 
-// A ball that does not fly straight (Megiddo Flame): it waits HoverMs in sight where it is made, then goes once round a circle of RadiusPx (up first, over the top and down) while it moves to its target,
-// and arrives FlightMs after it set off, whatever the distance. A skill says so with SkillDef.LoopOf. The server (when the damage lands) and the client (where the ball is) read the same record.
-public sealed record LoopFlight(int HoverMs, int FlightMs, float RadiusPx);
+// A ball that flies a Bezier curve (Megiddo Flame, BezierFlight): it waits HoverMs in sight where it is made, then goes up and round to its target, which it follows, and arrives FlightMs after it set off, whatever
+// the distance. ArmPx is the length of the control arms of the curve. A skill says so with SkillDef.CurveOf. The server (when the damage lands) and the client (where the ball is) read the same record.
+public sealed record CurveFlight(int HoverMs, int FlightMs, float ArmPx);
 
 // A bolt that flies in a straight line from one point to another at a fixed speed and arrives once. It only
 // moves (X, Y); the node it sits on draws it and acts on Arrived. WZ has no speed for a ball, so the speed is one
@@ -23,31 +23,27 @@ public sealed class Projectile : Component
     public float Y;
     public bool Started;
     public bool Arrived;
-    public LoopFlight? Loop; // null: a straight flight (when Path is null too)
-    public (float X, float Y)[]? Path; // an orb of a force atom (AtomFlight.Path): the ticks of its flight; null: a straight line or Loop
+    public CurveFlight? Curve; // null: a straight flight (when Path is null too)
+    public BezierFlight.Arms Arms; // the control arms of the curve (BezierFlight.ArmsOf of the seed)
+    public Func<(float X, float Y)?>? Chase; // where the target is now (the curve ends there); null, or null when the target is gone: the end stays where it was
+    public (float X, float Y)[]? Path; // an orb of a force atom (AtomFlight.Path): the ticks of its flight; null: a straight line or Curve
 
-    // Sight: the ball is drawn once it is moving, or, for a looping ball, for the last HoverMs of the wait (it stands where it is made).
-    public bool Visible => Started || (Loop != null && DelayMs - ElapsedMs <= Loop.HoverMs);
+    // Sight: the ball is drawn once it is moving, or, for a curving ball, for the last HoverMs of the wait (it stands where it is made).
+    public bool Visible => Started || (Curve != null && DelayMs - ElapsedMs <= Curve.HoverMs);
 
-    public static int FlightMs(float fromX, float fromY, float toX, float toY, LoopFlight? loop = null) =>
-        loop?.FlightMs ?? (int)MathF.Ceiling(MathF.Sqrt((toX - fromX) * (toX - fromX) + (toY - fromY) * (toY - fromY)) / SpeedPxPerSec * 1000f);
-
-    // Where a looping ball is when t (0..1) of its flight is over: the straight line to the target plus one turn of the circle, which starts and ends at the ball's own place. The circle swings to the side of
-    // the target first (to the right when the target is straight above or below).
-    public static (float X, float Y) LoopAt(float fromX, float fromY, float toX, float toY, float radiusPx, float t)
-    {
-        float turn = t * 2f * MathF.PI, side = toX >= fromX ? 1f : -1f;
-        return (fromX + (toX - fromX) * t + side * radiusPx * MathF.Sin(turn), fromY + (toY - fromY) * t - radiusPx * (1f - MathF.Cos(turn)));
-    }
+    public static int FlightMs(float fromX, float fromY, float toX, float toY, CurveFlight? curve = null) =>
+        curve?.FlightMs ?? (int)MathF.Ceiling(MathF.Sqrt((toX - fromX) * (toX - fromX) + (toY - fromY) * (toY - fromY)) / SpeedPxPerSec * 1000f);
 
     // A pooled node comes back clean: the launch site sets the two points and the attack-frame delay.
-    public void Launch(float fromX, float fromY, float toX, float toY, int delayMs = 0, LoopFlight? loop = null, (float X, float Y)[]? path = null)
+    public void Launch(float fromX, float fromY, float toX, float toY, int delayMs = 0, CurveFlight? curve = null, (float X, float Y)[]? path = null, int seed = 0)
     {
         FromX = fromX; FromY = fromY; ToX = toX; ToY = toY;
         DelayMs = delayMs;
-        Loop = loop;
+        Curve = curve;
+        Arms = curve != null ? BezierFlight.ArmsOf(seed, curve.ArmPx) : default;
+        Chase = null;
         Path = path;
-        DurationMs = path != null ? AtomFlight.LandMs(path) : FlightMs(fromX, fromY, toX, toY, loop);
+        DurationMs = path != null ? AtomFlight.LandMs(path) : FlightMs(fromX, fromY, toX, toY, curve);
         ElapsedMs = 0;
         X = fromX; Y = fromY;
         Started = delayMs == 0;
@@ -67,8 +63,9 @@ public sealed class Projectile : Component
             ElapsedMs -= DelayMs; // the waiting time was not flight time; keep the overflow
         }
         else ElapsedMs += ms;
+        if (Chase?.Invoke() is { } at) (ToX, ToY) = at;
         float t = DurationMs == 0 ? 1f : Math.Min(1f, (float)ElapsedMs / DurationMs);
-        (X, Y) = Path != null ? AtomFlight.At(Path, ElapsedMs) : Loop == null ? (FromX + (ToX - FromX) * t, FromY + (ToY - FromY) * t) : LoopAt(FromX, FromY, ToX, ToY, Loop.RadiusPx, t);
+        (X, Y) = Path != null ? AtomFlight.At(Path, ElapsedMs) : Curve == null ? (FromX + (ToX - FromX) * t, FromY + (ToY - FromY) * t) : BezierFlight.At(FromX, FromY, ToX, ToY, Arms, t);
         if (t < 1f) return;
         Arrived = true;
         Owner.Dead = true;
