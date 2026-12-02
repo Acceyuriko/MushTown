@@ -63,19 +63,19 @@ public partial class MushTownGame
 
     private static readonly Type[] NetEvents =
     {
-        typeof(MarkEvent), typeof(MobDotEvent), typeof(DrainEvent), typeof(BallEvent), typeof(ZoneEvent), typeof(SummonEvent), typeof(SummonActEvent), typeof(PoolBlastEvent), typeof(ZoneBlastEvent),
+        typeof(MarkEvent), typeof(MobDotEvent), typeof(DrainEvent), typeof(BallEvent), typeof(OrbEvent), typeof(ZoneEvent), typeof(SummonEvent), typeof(SummonActEvent), typeof(PoolBlastEvent), typeof(ZoneBlastEvent),
         typeof(MeteorDropEvent), typeof(CooldownResetEvent),
     };
 
     private static readonly Type[] LocalFxEvents =
     {
-        typeof(MeteorDropEvent), typeof(CooldownResetEvent), typeof(ZoneEvent), typeof(SummonEvent), typeof(SummonActEvent), typeof(PoolBlastEvent), typeof(ZoneBlastEvent), typeof(BallEvent), // a ball here is one a landed Megiddo Flame made (a cast's own balls are taken at the cast)
+        typeof(MeteorDropEvent), typeof(CooldownResetEvent), typeof(ZoneEvent), typeof(SummonEvent), typeof(SummonActEvent), typeof(PoolBlastEvent), typeof(ZoneBlastEvent), typeof(BallEvent), typeof(OrbEvent), // a ball or orb here is one a landed flame/orb made (a cast's own are taken at the cast)
     };
 
     // What the shop entry throws away (the shop shows nothing of the map).
     private static readonly Type[] ShopDiscardedEvents =
     {
-        typeof(MarkEvent), typeof(MobDotEvent), typeof(BallEvent), typeof(ZoneEvent), typeof(SummonEvent), typeof(SummonActEvent), typeof(PoolBlastEvent), typeof(MeteorDropEvent),
+        typeof(MarkEvent), typeof(MobDotEvent), typeof(BallEvent), typeof(OrbEvent), typeof(ZoneEvent), typeof(SummonEvent), typeof(SummonActEvent), typeof(PoolBlastEvent), typeof(MeteorDropEvent),
     };
 
     private void RegisterWorldEvents()
@@ -96,6 +96,10 @@ public partial class MushTownGame
         _events.On<BallEvent>(b =>
         {
             if (b.Map == _mapId) SpawnBall(b.Skill, b.FromX, b.FromY, b.ToX, b.ToY, b.DelayMs); // another map's ball: not shown here
+        });
+        _events.On<OrbEvent>(o =>
+        {
+            if (o.Map == _mapId) SpawnOrbs(o); // another map's orbs: not shown here
         });
         _events.On<ZoneEvent>(z =>
         {
@@ -194,7 +198,7 @@ public partial class MushTownGame
 
     // A ball in the air: one node with a Projectile (the attack-frame delay and flight) and a SkillFx (the looping art
     // that follows it). Our own cast, a peer's cast and the shots all come through here (the local world or the Ball message).
-    private void SpawnBall(int skill, float fromX, float fromY, float toX, float toY, int delayMs)
+    private void SpawnBall(int skill, float fromX, float fromY, float toX, float toY, int delayMs, (float X, float Y)[]? path = null)
     {
         if (!_ballPool.TryPop(out var fx))
         {
@@ -210,14 +214,28 @@ public partial class MushTownGame
         fx.Loop = true;
         UseArt(fx, _wzSkills[skill], "ball");
         fx.FacingRight = toX >= fromX;
-        fx.Flight!.Launch(fromX, fromY, toX, toY, delayMs, _wzSkills[skill].Loop);
+        fx.Flight!.Launch(fromX, fromY, toX, toY, delayMs, _wzSkills[skill].Loop, path);
         var wz = _wzSkills[skill];
         if (!wz.Art.ContainsKey("pre")) return;
         // A skill whose orb comes up and goes with a flash (DoT Punisher): the ring plays where the orb comes up, in the last startDelay ms of the wait (an orb sent on at once has no ring), the flash where it sets off.
         // Neither is flipped: the flame streak of the flash lies flat whatever way the orb goes.
-        int rise = int.Parse(wz.Info["startDelay"], System.Globalization.CultureInfo.InvariantCulture);
+        int rise = wz.Motion.StartDelayMs;
         if (delayMs >= rise) SpawnOnce(wz, "pre", fromX, fromY, delayMs - rise);
         SpawnOnce(wz, "start", fromX, fromY, delayMs);
+    }
+
+    // The orbs of one OrbEvent: each flies the AtomFlight path of its seed, the same one the server counted the landing time of.
+    private void SpawnOrbs(OrbEvent e)
+    {
+        var motion = _wzSkills[e.Skill].Motion;
+        foreach (var o in e.Orbs) SpawnBall(e.Skill, o.FromX, o.FromY, o.ToX, o.ToY, o.DelayMs, AtomFlight.Path(motion, o.FromX, o.FromY, o.ToX, o.ToY, o.Seed));
+    }
+
+    // The balls and orbs a local world threw at the cast just made (the world's own events later go through ApplyWorldFx).
+    private void SpawnLaunches(MobWorld world)
+    {
+        foreach (var l in world.TakeLaunches()) SpawnBall(l.Skill, l.FromX, l.FromY, l.ToX, l.ToY, l.DelayMs);
+        foreach (var o in world.TakeOrbs()) SpawnOrbs(o);
     }
 
     private void SpawnOnce(WzSkillData wz, string art, float x, float y, int waitMs)

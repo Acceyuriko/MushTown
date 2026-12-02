@@ -215,6 +215,12 @@ public sealed class WzSkillData
     [System.Text.Json.Serialization.JsonIgnore] // not a field of the exported json
     public LoopFlight? Loop => SkillRegistry.Default.Find(SkillId)?.LoopOf(this);
 
+    // The motion numbers of the force atom the skill's orbs fly by (the eight Info keys the exporter copies from Etc ForceAtomInfo.img/<n>: firstImpactMin.. startDelayMax; DoT Punisher). The two start delays are one number.
+    [System.Text.Json.Serialization.JsonIgnore] // not a field of the exported json
+    public AtomMotion Motion => new(MotionInfo("firstImpactMin"), MotionInfo("firstImpactMax"), MotionInfo("secondImpactMin"), MotionInfo("secondImpactMax"), MotionInfo("angleMin"), MotionInfo("angleMax"), MotionInfo("startDelayMin"));
+
+    private int MotionInfo(string key) => int.Parse(Info[key], System.Globalization.CultureInfo.InvariantCulture);
+
     // A summon with a WZ move list follows its owner: it goes with the owner to another map. (未核实: that a WZ move list means "follows its owner" is the developer's inference; no document says it.) One without it (the totem) stays where it is and is taken away when its owner leaves the map.
     public bool Follows => Art.ContainsKey("move");
 

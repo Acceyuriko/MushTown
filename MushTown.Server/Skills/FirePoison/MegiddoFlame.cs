@@ -22,7 +22,7 @@ namespace MushTown.Skills;
 //   The DoT: a later flame that leaves the mob alive gives it the cast's DoT again, which refreshes the time of the one DoT, it does not stack (未核实: the WZ text does not say).
 //   Split (Lands): after a hit it makes v2 (1) more flames from the mob it hit, while fewer than x (11) flames were made in this cast (the first three count). The new flame is picked from the mobs in the atom's search box
 //   round that mob (Vectors atomLt / atomRb). It comes up at the mob and waits (the WZ atom with no pos: createDelay 180, enableDelay 480: it is in sight for the last 300 ms of the 480), then goes round and hits.
-//   Target (PickTarget): the boss with the most HP first (WZ findBossFirst), else the mob the cast gave the fewest flames, the nearest first (未核实: WZ names no rule for the others). One mob alone takes all the flames.
+//   Target (PickTarget, BallTally.Pick): the boss with the most HP first (WZ findBossFirst), else the mob the cast gave the fewest flames, the nearest first (未核实: WZ names no rule for the others). One mob alone takes all the flames.
 [ServerSkill(WzSkillData.MegiddoFlame)]
 internal sealed class MegiddoFlameServer : SkillBehavior
 {
@@ -40,13 +40,8 @@ internal sealed class MegiddoFlameServer : SkillBehavior
         return true;
     }
 
-    // The mobs a flame may pick, the boss with the most HP first, else the mob with the fewest flames given, the nearest to (ox, oy) first (the flame's own start: the caster's side for the first three, the mob it split from for the rest).
-    private static Mob? PickTarget(FlameCast cast, Func<Mob, bool> inBox, float ox, float oy)
-    {
-        var mobs = cast.Cast.World.Lives.Where(m => m.Map == cast.Cast.Map && inBox(m)).ToList();
-        var boss = mobs.Where(m => m.Boss).OrderByDescending(m => m.Hp).FirstOrDefault();
-        return boss ?? mobs.OrderBy(m => cast.Given.GetValueOrDefault(m.Uid)).ThenBy(m => (m.X - ox) * (m.X - ox) + (m.Y - oy) * (m.Y - oy)).FirstOrDefault();
-    }
+    // The mob a flame picks (BallTally.Pick): (ox, oy) is the flame's own start, the caster's side for the first three, the mob it split from for the rest.
+    private static Mob? PickTarget(FlameCast cast, Func<Mob, bool> inBox, float ox, float oy) => cast.Tally.Pick(cast.Cast, inBox, ox, oy);
 
     private static int Info(WzSkillData wz, string key) => int.Parse(wz.Info[key], System.Globalization.CultureInfo.InvariantCulture);
 
@@ -60,7 +55,7 @@ internal sealed class MegiddoFlameServer : SkillBehavior
         int landsAt = nowMs + delayMs + flightMs;
         if (landsAt > cast.DeadlineMs) return;
         cast.Made++;
-        cast.Given[target.Uid] = cast.Given.GetValueOrDefault(target.Uid) + 1;
+        cast.Tally.Give(target.Uid);
         c.World.Events.Raise(new BallEvent(c.Wz.SkillId, c.Map, fromX, fromY, toX, toY, delayMs));
         c.World.Tree.Casts.Add(new CastWait
         {
@@ -78,12 +73,11 @@ internal sealed class MegiddoFlameServer : SkillBehavior
         var target = w.Lives.FirstOrDefault(m => m.Uid == uid && m.Map == c.Map);
         if (target == null) return; // it died on the way: the flame goes out
         var wz = c.Wz;
-        int before = cast.Landed.GetValueOrDefault(uid);
+        int before = cast.Tally.Land(uid);
         double cut = wz.Value("u", wz.MaxLevel);
         int segments = (int)wz.Value("attackCount", wz.MaxLevel) + SkillBoost.Get(c.Build, wz.SkillId, SkillBoost.AttackCount);
         foreach (var h in w.ResolveWz(new List<Mob> { target }, c.Map, c.Rng, c.Build, wz, c.Element, segments, c.Pct, c.Attacker, c.Dot, c.X, c.Y, _ => before > 0 ? -cut : 0))
             w.Strikes.Add((h, c.Attacker));
-        cast.Landed[uid] = before + 1;
         var lt = wz.Vectors["atomLt"];
         var rb = wz.Vectors["atomRb"];
         for (int i = 0; i < (int)wz.Value("v2", wz.MaxLevel) && cast.Made < (int)wz.Value("x", wz.MaxLevel); i++)
@@ -94,12 +88,11 @@ internal sealed class MegiddoFlameServer : SkillBehavior
     }
 }
 
-// What the flames of one cast share: the cast's numbers, how many flames were made (the cap x counts them all), how many each mob was given (the pick) and how many landed on each (the final damage cut).
+// What the flames of one cast share: the cast's numbers, how many flames were made (the cap x counts them all), and the pick and the counts of the balls (BallTally).
 internal sealed class FlameCast
 {
     public CastContext Cast = null!;
     public int DeadlineMs; // WZ createDelay + expire: the time of the cast's own clock after which no flame is alive
     public int Made;
-    public Dictionary<int, int> Given = new();
-    public Dictionary<int, int> Landed = new();
+    public BallTally Tally = new();
 }

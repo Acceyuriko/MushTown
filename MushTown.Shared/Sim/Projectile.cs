@@ -23,7 +23,8 @@ public sealed class Projectile : Component
     public float Y;
     public bool Started;
     public bool Arrived;
-    public LoopFlight? Loop; // null: a straight flight
+    public LoopFlight? Loop; // null: a straight flight (when Path is null too)
+    public (float X, float Y)[]? Path; // an orb of a force atom (AtomFlight.Path): the ticks of its flight; null: a straight line or Loop
 
     // Sight: the ball is drawn once it is moving, or, for a looping ball, for the last HoverMs of the wait (it stands where it is made).
     public bool Visible => Started || (Loop != null && DelayMs - ElapsedMs <= Loop.HoverMs);
@@ -40,12 +41,13 @@ public sealed class Projectile : Component
     }
 
     // A pooled node comes back clean: the launch site sets the two points and the attack-frame delay.
-    public void Launch(float fromX, float fromY, float toX, float toY, int delayMs = 0, LoopFlight? loop = null)
+    public void Launch(float fromX, float fromY, float toX, float toY, int delayMs = 0, LoopFlight? loop = null, (float X, float Y)[]? path = null)
     {
         FromX = fromX; FromY = fromY; ToX = toX; ToY = toY;
         DelayMs = delayMs;
         Loop = loop;
-        DurationMs = FlightMs(fromX, fromY, toX, toY, loop);
+        Path = path;
+        DurationMs = path != null ? AtomFlight.LandMs(path) : FlightMs(fromX, fromY, toX, toY, loop);
         ElapsedMs = 0;
         X = fromX; Y = fromY;
         Started = delayMs == 0;
@@ -66,7 +68,7 @@ public sealed class Projectile : Component
         }
         else ElapsedMs += ms;
         float t = DurationMs == 0 ? 1f : Math.Min(1f, (float)ElapsedMs / DurationMs);
-        (X, Y) = Loop == null ? (FromX + (ToX - FromX) * t, FromY + (ToY - FromY) * t) : LoopAt(FromX, FromY, ToX, ToY, Loop.RadiusPx, t);
+        (X, Y) = Path != null ? AtomFlight.At(Path, ElapsedMs) : Loop == null ? (FromX + (ToX - FromX) * t, FromY + (ToY - FromY) * t) : LoopAt(FromX, FromY, ToX, ToY, Loop.RadiusPx, t);
         if (t < 1f) return;
         Arrived = true;
         Owner.Dead = true;

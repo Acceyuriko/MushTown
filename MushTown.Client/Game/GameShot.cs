@@ -417,6 +417,7 @@ public partial class MushTownGame
         {
             world.SkillStrike(_mapId, _mover.X, _mover.Y, _mover.FacingRight, new Random(1), build.WithPassive(ElementalWeakness.Prop, 100), wz.SkillId, pct);
             world.TakeLaunches(); // unseen: the ball is not drawn
+            world.TakeOrbs(); // and so are the orbs
             world.TakeZones(); // and so is the zone
             world.TakeSummons();
             world.TakeSummonActs();
@@ -442,7 +443,7 @@ public partial class MushTownGame
         if (_shot.Flyms == 0) _fx[0].Frame = 5; // mid-effect: the small first frames prove nothing
         foreach (var h in world.SkillStrike(_mapId, _mover.X, _mover.Y, _mover.FacingRight, new Random(0), build, wz.SkillId, pct))
             ApplyHit(h.Uid, h.Damage, h.HpLeft, true, h.Exp, h.Skill, h.Crit, h.Settle, h.MpGain);
-        foreach (var l in world.TakeLaunches()) SpawnBall(l.Skill, l.FromX, l.FromY, l.ToX, l.ToY, l.DelayMs);
+        SpawnLaunches(world);
         ApplyWorldFx(world);
         DrainDrops(world, animate: false);
         RunShotFly(_shot.Flyms);
@@ -469,7 +470,7 @@ public partial class MushTownGame
             if (wz.Traits.HasFlag(SkillTraits.GroundZone)) { _mover.X += _mover.FacingRight ? 400 : -400; SnapCamera(); } // a zone rings its caster: step aside so the two clouds stand apart
             foreach (var h in world.SkillStrike(_mapId, _mover.X, _mover.Y, _mover.FacingRight, new Random(1), build with { CritPct = 0 }, wz.SkillId, (int)wz.Value("damage", build)))
                 ApplyHit(h.Uid, h.Damage, h.HpLeft, true, h.Exp, h.Skill, h.Crit, h.Settle, h.MpGain);
-            foreach (var l in world.TakeLaunches()) SpawnBall(l.Skill, l.FromX, l.FromY, l.ToX, l.ToY, l.DelayMs);
+            SpawnLaunches(world);
             ApplyWorldFx(world);
             DrainDrops(world, animate: false);
         }

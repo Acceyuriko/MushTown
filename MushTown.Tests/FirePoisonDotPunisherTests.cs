@@ -25,7 +25,8 @@ public partial class FirePoisonCombatTests
         data.Vectors["rb2"] = new[] { 500, -75 };
         data.Script.Add(new ActionStep { Action = "alert", Frame = 0, DelayMs = 360 });
         data.Script.Add(new ActionStep { Action = "swingT1", Frame = 1, DelayMs = 150 });
-        data.Info["startDelay"] = "720"; // ForceAtomInfo 28: the orbs fly 720 ms after they come up
+        foreach (var (key, value) in new[] { ("firstImpactMin", 40), ("firstImpactMax", 45), ("secondImpactMin", 3), ("secondImpactMax", 5), ("angleMin", 0), ("angleMax", 360), ("startDelayMin", 720), ("startDelayMax", 720) })
+            data.Info[key] = value.ToString(); // ForceAtomInfo 28: the orbs fly 720 ms after they come up
         data.BallFrames.Add("skill/wz/400021001/ball/0.png");
         return data;
     }
@@ -46,6 +47,9 @@ public partial class FirePoisonCombatTests
         return world;
     }
 
+    // The orbs the casts since the last call sent off, all events together.
+    private static List<OrbEvent.Orb> Orbs(MobWorld world) => world.TakeOrbs().SelectMany(e => e.Orbs).ToList();
+
     private static List<MobWorld.Hit> PunisherRun(MobWorld world, int ms)
     {
         var hits = new List<MobWorld.Hit>();
@@ -65,7 +69,7 @@ public partial class FirePoisonCombatTests
             var mob = world.Lives.Single();
             for (int i = 0; i < stacks; i++) mob.Statuses.AddDot(DotOf(2000000 + i, 600_000));
             world.SkillStrike(7, 0, 100, true, new Random(1), PunisherAt(15), Punisher, 625);
-            Assert.AreEqual(orbs, world.TakeLaunches().Count, $"{stacks} stacks");
+            Assert.AreEqual(orbs, Orbs(world).Count, $"{stacks} stacks");
         }
         using var assets2 = new TempAssets();
         var world2 = PunisherWorld(assets2, PunisherData(y: 2), (100, 100, 100000), (1000, 100, 100000)); // the second mob is out of the box (700)
@@ -73,7 +77,7 @@ public partial class FirePoisonCombatTests
             for (int i = 0; i < 5; i++) m.Statuses.AddDot(DotOf(2000000 + i, 600_000));
         world2.Lives.First().Statuses.AddDot(DotOf(2000099, 600_000, attacker: 9)); // the DoT of another player
         world2.SkillStrike(7, 0, 100, true, new Random(1), PunisherAt(15), Punisher, 625);
-        Assert.AreEqual(17, world2.TakeLaunches().Count, "y 2: 5 stacks make 2 more orbs, and only the near mob's stacks count");
+        Assert.AreEqual(17, Orbs(world2).Count, "y 2: 5 stacks make 2 more orbs, and only the near mob's stacks count");
     }
 
     // The numbers at levels 1, 15 and 30: the hit of the first orb is the WZ damage % through the damage chain (415, 625, 850), 5 hits, the DoT tick is the WZ dot % (203, 245, 290), and the cost (500 MP),
@@ -112,7 +116,7 @@ public partial class FirePoisonCombatTests
         using var assets = new TempAssets();
         var world = PunisherWorld(assets, PunisherData(), (50, 100, 100000), (350, 100, Boss), (-100, 100, 100000), (500, 100, OtherBoss));
         world.SkillStrike(7, 0, 100, true, new Random(1), PunisherAt(15), Punisher, 625);
-        var balls = world.TakeLaunches();
+        var balls = Orbs(world);
         Assert.AreEqual(15, balls.Count);
         Assert.IsTrue(balls.All(b => b.ToX == 500), "the boss with 3 000 000 000 HP gets them all");
     }
@@ -124,7 +128,7 @@ public partial class FirePoisonCombatTests
         using var assets = new TempAssets();
         var world = PunisherWorld(assets, PunisherData(), (-200, 100, 100000), (100, 100, 100000), (300, 100, 100000));
         world.SkillStrike(7, 0, 100, true, new Random(1), PunisherAt(15), Punisher, 625);
-        var perMob = world.TakeLaunches().GroupBy(b => b.ToX).Select(g => g.Count()).ToArray();
+        var perMob = Orbs(world).GroupBy(b => b.ToX).Select(g => g.Count()).ToArray();
         CollectionAssert.AreEqual(new[] { 5, 5, 5 }, perMob);
     }
 
@@ -153,16 +157,21 @@ public partial class FirePoisonCombatTests
         using var assets = new TempAssets();
         var world = PunisherWorld(assets, PunisherData(), (100, 100, 100000));
         world.SkillStrike(7, 0, 100, true, new Random(1), PunisherAt(15), Punisher, 625);
-        var balls = world.TakeLaunches();
-        Assert.AreEqual(15, balls.Count);
-        Assert.IsTrue(balls.All(b => b.Skill == Punisher && b.Map == 7 && b.FromX is >= -500 and <= 500 && b.FromY is >= -350 and <= 25), "every orb starts inside the box above the caster");
+        var events = world.TakeOrbs();
+        Assert.AreEqual(1, events.Count, "one event for all the orbs of a cast");
+        Assert.IsTrue(events[0].Skill == Punisher && events[0].Map == 7);
+        var balls = events[0].Orbs;
+        Assert.AreEqual(15, balls.Length);
+        var mob = world.Lives.Single();
+        Assert.IsTrue(balls.All(b => b.ToX == mob.X && b.ToY == mob.Y - mob.BodyH / 2f), "the end of every orb is exactly the place of its target");
+        Assert.IsTrue(balls.All(b => b.FromX is >= -500 and <= 500 && b.FromY is >= -350 and <= 25), "every orb starts inside the box above the caster");
         Assert.IsTrue(balls.All(b => b.DelayMs == 360 + 720), "the same frame: the same delay for every orb");
         Assert.IsTrue(balls.Select(b => (b.FromX, b.FromY)).Distinct().Count() > 1, "at random places");
         Assert.AreEqual(0, PunisherRun(world, 360).Count(h => !h.Dot), "nothing is hit before the orbs have gone");
     }
 
-    // Over the wire: the caster and another player on the map get the same 15 ball events (skill, map, start, target and the delay 1080 ms): the ring, the flash and the burst are played from them on each client with the
-    // same exported art and Info startDelay, so the two screens show the same coming up, setting off and landing.
+    // Over the wire: the caster and another player on the map get the same OrbEvent, one packet with the 15 orbs (start, target, seed and the delay 1080 ms): the ring, the flash, the path and the burst are played from it on each
+    // client with the same exported art and motion, so the two screens show the same coming up, setting off and landing.
     [TestMethod]
     public void Loopback_DotPunisher_BothEndsGetTheSameOrbs()
     {
@@ -180,30 +189,60 @@ public partial class FirePoisonCombatTests
         b.SendState(9, 600, 100, Net.ActStand, 0, true);
         a.SendBuild(PunisherAt(15));
         a.SendSkillCast(Punisher, 625);
-        var seenByA = new List<BallEvent>();
-        var seenByB = new List<BallEvent>();
-        for (int i = 0; i < 500 && (seenByA.Count < 15 || seenByB.Count < 15); i++)
+        var seenByA = new List<OrbEvent>();
+        var seenByB = new List<OrbEvent>();
+        for (int i = 0; i < 500 && (seenByA.Count < 1 || seenByB.Count < 1); i++)
         {
-            while (a.TryTake<BallEvent>(out var e)) seenByA.Add(e);
-            while (b.TryTake<BallEvent>(out var e)) seenByB.Add(e);
+            while (a.TryTake<OrbEvent>(out var e)) seenByA.Add(e);
+            while (b.TryTake<OrbEvent>(out var e)) seenByB.Add(e);
             Thread.Sleep(10);
         }
-        Assert.AreEqual(15, seenByA.Count);
-        CollectionAssert.AreEqual(seenByA, seenByB);
-        Assert.IsTrue(seenByB.All(e => e.Skill == Punisher && e.Map == 9 && e.DelayMs == 1080 && e.ToX == 100));
+        Assert.AreEqual(1, seenByA.Count, "one packet for all the orbs");
+        Assert.AreEqual(1, seenByB.Count);
+        Assert.AreEqual(15, seenByB[0].Orbs.Length);
+        CollectionAssert.AreEqual(seenByA[0].Orbs, seenByB[0].Orbs);
+        Assert.IsTrue(seenByB[0].Skill == Punisher && seenByB[0].Map == 9 && seenByB[0].Orbs.All(o => o.DelayMs == 1080 && Math.Abs(o.ToX - 100) < 1)); // the mob walks 0.1 px a world tick: the end is its exact place at the cast (the unit test asserts that), not 100; both ends get the same
+        Assert.IsFalse(b.TryTake<BallEvent>(out _), "no ball event for an orb");
     }
 
-    // The orbs live WZ time seconds: an orb that would land after its life is not made. With a steady start (500, 25) and one mob at (100, 100) every orb flies 679 ms, so every orb lands at 360 + 720 + 679 = 1759 ms:
-    // a life of 1.7 s has none, a life of 1.8 s has all 15.
+    // The server counts the landing from the orbs' own paths: a hit never comes before the earliest orb lands (the wait 360 + 720 ms and AtomFlight.LandMs of its seed), and comes within one world tick of it (the
+    // world ticks every 100 ms), and the damage of an orb is dealt then, not when it is thrown.
+    [TestMethod]
+    public void DotPunisher_DamageLandsAtTheTimeTheFlightFunctionGives()
+    {
+        using var assets = new TempAssets();
+        var data = PunisherData();
+        var world = PunisherWorld(assets, data, (100, 100, 100000));
+        world.SkillStrike(7, 0, 100, true, new Random(1), PunisherAt(15), Punisher, 625);
+        var orbs = Orbs(world);
+        int first = orbs.Min(o => o.DelayMs + AtomFlight.LandMs(data.Motion, o.FromX, o.FromY, o.ToX, o.ToY, o.Seed));
+        Assert.IsTrue(orbs.Select(o => AtomFlight.LandMs(data.Motion, o.FromX, o.FromY, o.ToX, o.ToY, o.Seed)).Distinct().Count() > 1, "the paths are not all alike");
+        int firstHit = -1;
+        for (int ms = 100; ms <= 3000 && firstHit < 0; ms += 100)
+            if (Ticks(world, 100).Any(h => !h.Dot)) firstHit = ms;
+        Assert.IsTrue(firstHit >= first && firstHit <= first + 200, $"first hit at {firstHit} ms, the earliest orb lands at {first} ms");
+    }
+
+    // The orbs live WZ time seconds: an orb that would land after its life is not made. With a steady start (500, 25), one mob at (100, 100) and a steady roll every orb has the same seed and so lands at the same time,
+    // the wait (360 + 720 ms) and AtomFlight.LandMs of its path: a life 1 ms longer than that has all 15, a life 1 ms shorter has none.
     [TestMethod]
     public void DotPunisher_OrbsLiveWzTime()
     {
-        foreach (var (time, orbs) in new[] { ("1.8", 15), ("1.7", 0), ("20", 15) })
+        int landsAt;
+        using (var assets = new TempAssets())
+        {
+            var data = PunisherData();
+            var world = PunisherWorld(assets, data, (100, 100, 100000));
+            world.SkillStrike(7, 0, 100, true, new TopRoll(), PunisherAt(15), Punisher, 625);
+            var orb = Orbs(world)[0];
+            landsAt = orb.DelayMs + AtomFlight.LandMs(data.Motion, orb.FromX, orb.FromY, orb.ToX, orb.ToY, orb.Seed);
+        }
+        foreach (var (time, orbs) in new[] { ((landsAt + 1) / 1000.0, 15), ((landsAt - 1) / 1000.0, 0), (20.0, 15) })
         {
             using var assets = new TempAssets();
-            var world = PunisherWorld(assets, PunisherData(time), (100, 100, 100000));
+            var world = PunisherWorld(assets, PunisherData(time.ToString(System.Globalization.CultureInfo.InvariantCulture)), (100, 100, 100000));
             world.SkillStrike(7, 0, 100, true, new TopRoll(), PunisherAt(15), Punisher, 625);
-            Assert.AreEqual(orbs, world.TakeLaunches().Count, $"time {time}");
+            Assert.AreEqual(orbs, Orbs(world).Count, $"time {time}");
         }
     }
 
@@ -216,16 +255,19 @@ public partial class FirePoisonCombatTests
         int frail = world.Lives.First(m => m.MobId == Frail).Uid;
         int sturdy = world.Lives.First(m => m.MobId == 100000).Uid;
         world.SkillStrike(7, 0, 100, true, new Random(1), PunisherAt(15), Punisher, 625);
-        int balls = world.TakeLaunches().Count;
+        int balls = Orbs(world).Count;
+        var later = new List<OrbEvent>();
         var hits = new List<MobWorld.Hit>();
         for (int i = 0; i < 100; i++)
         {
             hits.AddRange(Ticks(world, 100).Where(h => !h.Dot));
-            balls += world.TakeLaunches().Count;
+            later.AddRange(world.TakeOrbs());
         }
+        balls += later.Sum(e => e.Orbs.Length);
         Assert.AreEqual(5, hits.Count(h => h.Uid == frail), "the one orb that killed it");
         Assert.AreEqual(14 * 5, hits.Count(h => h.Uid == sturdy), "the other 14 orbs, the ones sent to the frail mob flew on");
         Assert.IsTrue(balls > 15, "the orbs that flew on were told to the clients again");
+        Assert.IsTrue(later.Count > 0 && later.All(e => e.Orbs.Length == 1 && e.Orbs[0].DelayMs == 0 && Math.Abs(e.Orbs[0].ToX - 300) < 50), "an orb that flies on is its own event of one orb with no wait, to the other mob (it walks a little: not exactly 300)");
     }
 
     // Level 0 (a Build with no level of this V skill) cannot be cast: the server fails loud for it (a foreign client), like every V skill.
@@ -235,6 +277,6 @@ public partial class FirePoisonCombatTests
         using var assets = new TempAssets();
         var world = PunisherWorld(assets, PunisherData(), (100, 100, 100000));
         Assert.ThrowsException<InvalidDataException>(() => world.SkillStrike(7, 0, 100, true, new Random(1), Steady, Punisher, 415));
-        Assert.AreEqual(0, world.TakeLaunches().Count);
+        Assert.AreEqual(0, Orbs(world).Count);
     }
 }

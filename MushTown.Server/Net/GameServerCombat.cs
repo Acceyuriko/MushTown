@@ -13,7 +13,7 @@ public sealed partial class GameServer
     // where Ifrit went and what it does now, the blasts the chain and the fire hits of this tick set off, the kill drops, the stack and DoT changes and the Elemental Drain layers.
     private static readonly Type[] TickEvents =
     {
-        typeof(BallEvent), typeof(ZoneEvent), typeof(MeteorDropEvent), typeof(CooldownResetEvent), typeof(SummonEvent), typeof(SummonActEvent), typeof(PoolBlastEvent), typeof(MobWorld.Drop), typeof(MarkEvent),
+        typeof(BallEvent), typeof(OrbEvent), typeof(ZoneEvent), typeof(MeteorDropEvent), typeof(CooldownResetEvent), typeof(SummonEvent), typeof(SummonActEvent), typeof(PoolBlastEvent), typeof(MobWorld.Drop), typeof(MarkEvent),
         typeof(MobDotEvent), typeof(DrainEvent),
     };
 
@@ -21,7 +21,7 @@ public sealed partial class GameServer
     // the explosion wind up and show on the attack frame), a skill that hit at once may have rolled a meteor, a cooldown ended, a summon is put down.
     private static readonly Type[] CastEvents =
     {
-        typeof(BallEvent), typeof(ZoneEvent), typeof(ZoneBlastEvent), typeof(MeteorDropEvent), typeof(CooldownResetEvent), typeof(SummonEvent), typeof(PoolBlastEvent), typeof(MarkEvent),
+        typeof(BallEvent), typeof(OrbEvent), typeof(ZoneEvent), typeof(ZoneBlastEvent), typeof(MeteorDropEvent), typeof(CooldownResetEvent), typeof(SummonEvent), typeof(PoolBlastEvent), typeof(MarkEvent),
         typeof(MobWorld.Drop),
     };
 

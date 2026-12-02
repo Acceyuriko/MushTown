@@ -466,6 +466,9 @@ public sealed class MobWorld
     // Balls thrown by the casts since the last call (the caller broadcasts them to the map).
     public List<BallEvent> TakeLaunches() => Events.Take<BallEvent>();
 
+    // The orbs sent off by the casts since the last call (one event for the orbs of a cast).
+    public List<OrbEvent> TakeOrbs() => Events.Take<OrbEvent>();
+
     // The events of these types raised since the last call, type by type in the order given, oldest first inside a type (a local world and the shots apply them through the client's EventRouter; the
     // server takes them in the GameServer).
     public List<IWorldEvent> TakeEvents(IEnumerable<Type> order) => order.SelectMany(type => Events.Take(type)).ToList();

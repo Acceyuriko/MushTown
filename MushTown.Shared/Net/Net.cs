@@ -56,6 +56,7 @@ public static class Net
     public const byte MeteorDrop = 47; // server -> client (everyone): int map, float x, float y, byte variant (Meteor Shower's passive: a meteor starts to fall on that mob's feet; its damage comes as MobHit when it lands, see MeteorDropEvent)
     public const byte CooldownReset = 48; // server -> client (the owner only): int skill (that skill's cooldown is over now: Mist Eruption reset Flame Haze's)
     public const byte SummonAct = 49; // server -> client (everyone): int uid, float x, float y, byte facingRight, byte mode (a summon that moves (Ifrit) is there now, doing this: see SummonActEvent)
+    public const byte Orb = 52; // server -> client (everyone): int skill, int map, int count, then per orb float fromX, fromY, toX, toY, int seed, int delayMs (the orbs of one cast: each comes up at from and flies to to by the AtomFlight of its seed after delayMs, see OrbEvent; its damage comes as MobHit when it lands)
     public const byte Died = 50; // client -> server: no body (the player died: a summon that stands on the map (the totem) is taken away for good, and a summon that follows its owner (Ifrit) is hidden, each with a gone event to everyone; its time runs on; see Revived)
     public const byte Revived = 51; // client -> server: no body (the player lives again: the hidden summons that follow it come back with the time they have left, if it has not run out). There is no protocol version: a new message needs the host and the clients to be upgraded together
     public const byte MobDot = 43; // server -> client (everyone): int uid, int skill, byte on (a skill's DoT is on that mob = 1, or has left it = 0: the client draws that skill's own head icon)
@@ -330,6 +331,40 @@ public readonly record struct BallEvent(int Skill, int Map, float FromX, float F
     }
 
     public static BallEvent Decode(BinaryReader r) => new(r.ReadInt32(), r.ReadInt32(), r.ReadSingle(), r.ReadSingle(), r.ReadSingle(), r.ReadSingle(), r.ReadInt32());
+}
+
+// The orbs a cast (or an orb whose mob died, on to another) sends off, all in one packet (DoT Punisher): each orb of Skill's art comes up at From on Map and flies to To after DelayMs (the wait before it goes; a client that
+// is told later has less), on the path AtomFlight.Path makes of the skill's Motion, the From, the To and the Seed. The path is not sent, so it is the same on every client and on the server, which lands the damage at AtomFlight.LandMs.
+// Every client on the map gets it, the caster too.
+public readonly record struct OrbEvent(int Skill, int Map, OrbEvent.Orb[] Orbs) : IWorldEvent
+{
+    public readonly record struct Orb(float FromX, float FromY, float ToX, float ToY, int Seed, int DelayMs);
+
+    byte IWorldEvent.Type => Net.Orb;
+
+    int IWorldEvent.Audience => IWorldEvent.Everyone;
+
+    public void Encode(BinaryWriter w)
+    {
+        w.Write(Skill);
+        w.Write(Map);
+        w.Write(Orbs.Length);
+        foreach (var o in Orbs)
+        {
+            w.Write(o.FromX);
+            w.Write(o.FromY);
+            w.Write(o.ToX);
+            w.Write(o.ToY);
+            w.Write(o.Seed);
+            w.Write(o.DelayMs);
+        }
+    }
+
+    public static OrbEvent Decode(BinaryReader r)
+    {
+        int skill = r.ReadInt32(), map = r.ReadInt32(), count = r.ReadInt32();
+        return new OrbEvent(skill, map, Enumerable.Range(0, count).Select(_ => new Orb(r.ReadSingle(), r.ReadSingle(), r.ReadSingle(), r.ReadSingle(), r.ReadInt32(), r.ReadInt32())).ToArray());
+    }
 }
 
 // One ground zone (Poison Mist): Skill's art fills the box Left..Right (the vertical size is the skill's lt/rb) round Y of Map (the caster's feet at the cast) for LifeMs after DelayMs (the body action's attack frame;
