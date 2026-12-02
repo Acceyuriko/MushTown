@@ -70,6 +70,9 @@ public partial class MushTownGame
         //     cashshopnotice the cash shop notice box ("The cart is full.").
         //   vmatrix the V Matrix window with a demo hero (4955 V points; every fourth node at level 0, the next at its max, then level 7, then level 1); --hover <x,y> on a cell shows its tip;
         //     the V page banner of the skill window is --screen skill --skilltab 5.
+        //   vmatrixup the upgrade box on the first boost node with its preview at the most 4955 V points reach (0 > 60 Rank, 80 V points); vmatrixfx the burst after the Enhance click, --flyms <ms> picks the time
+        //     (0..1000: the 10 frames come 60 ms apart, the result box at 1000); vmatrixresult the result box after the same Enhance; vmatrixreset the question of the top Reset button (a node at its max, so Reset works);
+        //     vmatrixshort the "Not enough V Points." notice (0 V points, Enhance clicked on a 0 > 1 Rank preview).
         //   job / job2 pose the job screen (--job picks the class; job2 the second card page); setup poses the
         //     name confirm box (--job picks the class).
         _screen = shotScreen switch
@@ -80,7 +83,7 @@ public partial class MushTownGame
             "chars" or "chars2" or "delete" => Screen.Chars,
             "job" or "job2" => Screen.Job,
             "setup" => Screen.Setup,
-            "inv" or "use" or "cashuserename" or "invscroll" or "stat" or "stat2" or "stat200" or "death" or "equipui" or "equipsetpart" or "decorations" or "damageskins" or "damageskinsempty" or "damageskinsselect" or "damageskinsdeleted" or "damageskinsask" or "dec" or "dropqty" or "dropqtymax" or "hud" or "fashionworn" or "skill" or "skillscroll" or "quest" or "questask" or "questforfeit" or "questpick" or "talk" or "settings" or "shop" or "shopscroll" or "shopnotice" or "minimap" or "minimapbig" or "minimapnpc" or "minimapfilter" or "worldmap" or "worldmapsearch" or "worldmapask" or "worldmapcombo" or "worldmapworld" or "worldmapmaps" or "worldmaproot" or "keys" or "keyskills" or "quickedit" or "quickeditswap" or "quickeditnocap" or "menu" or "guide" or "guidecard" or "macro" or "macrohold" or "macrobind" or "macromove" or "party" or "partysearch" or "partyask" or "cashshop" or "cashshopfashion" or "cashshopfashionoutfits" or "cashshopreset" or "cashshopempty" or "cashshopcart" or "cashshopladder" or "cashshopbeauty" or "cashshopbeautygear" or "cashshopface" or "cashshopfacegear" or "cashshopcheckout" or "cashshopbuyall" or "cashshopnotice" or "vmatrix" => Screen.Game,
+            "inv" or "use" or "cashuserename" or "invscroll" or "stat" or "stat2" or "stat200" or "death" or "equipui" or "equipsetpart" or "decorations" or "damageskins" or "damageskinsempty" or "damageskinsselect" or "damageskinsdeleted" or "damageskinsask" or "dec" or "dropqty" or "dropqtymax" or "hud" or "fashionworn" or "skill" or "skillscroll" or "quest" or "questask" or "questforfeit" or "questpick" or "talk" or "settings" or "shop" or "shopscroll" or "shopnotice" or "minimap" or "minimapbig" or "minimapnpc" or "minimapfilter" or "worldmap" or "worldmapsearch" or "worldmapask" or "worldmapcombo" or "worldmapworld" or "worldmapmaps" or "worldmaproot" or "keys" or "keyskills" or "quickedit" or "quickeditswap" or "quickeditnocap" or "menu" or "guide" or "guidecard" or "macro" or "macrohold" or "macrobind" or "macromove" or "party" or "partysearch" or "partyask" or "cashshop" or "cashshopfashion" or "cashshopfashionoutfits" or "cashshopreset" or "cashshopempty" or "cashshopcart" or "cashshopladder" or "cashshopbeauty" or "cashshopbeautygear" or "cashshopface" or "cashshopfacegear" or "cashshopcheckout" or "cashshopbuyall" or "cashshopnotice" or "vmatrix" or "vmatrixup" or "vmatrixfx" or "vmatrixresult" or "vmatrixreset" or "vmatrixshort" => Screen.Game,
             _ => Screen.Saves,
         };
         _slot = _screen == Screen.Job || _screen == Screen.Setup ? 1 : 0; // job/setup target the empty slot
@@ -193,6 +196,27 @@ public partial class MushTownGame
                 if (level != VMatrixData.FreeLevel(node)) chara.NodeLevels[node.Id] = level;
             }
             ShowWindow(HotkeyAction.VMatrix);
+        }
+        if (shotScreen is "vmatrixup" or "vmatrixfx" or "vmatrixresult" or "vmatrixreset" or "vmatrixshort")
+        {
+            var chara = _save!.Slots[_slot]!;
+            var boost = VMatrix.Nodes.First(n => n.Kind == NodeKind.Boost);
+            chara.VPoints = shotScreen == "vmatrixshort" ? 0 : 4955;
+            ShowWindow(HotkeyAction.VMatrix);
+            var matrix = (VMatrixWindow)WindowFor(HotkeyAction.VMatrix)!;
+            if (shotScreen == "vmatrixup") matrix.ShowUpgradeForShot(boost, VMatrix.MaxAffordable(chara, boost));
+            if (shotScreen == "vmatrixfx") matrix.ShowEnhancedForShot(boost, VMatrix.MaxAffordable(chara, boost), VMatrixWindow.Stage.Effect, _shot.Flyms / 1000f);
+            if (shotScreen == "vmatrixresult") matrix.ShowEnhancedForShot(boost, VMatrix.MaxAffordable(chara, boost), VMatrixWindow.Stage.Result, 0);
+            if (shotScreen == "vmatrixreset")
+            {
+                chara.NodeLevels[boost.Id] = boost.MaxLevel;
+                matrix.AskReset();
+            }
+            if (shotScreen == "vmatrixshort")
+            {
+                matrix.ShowUpgradeForShot(boost, 1);
+                matrix.Enhance();
+            }
         }
         if (shotScreen is "macro" or "macrohold" or "macrobind" or "macromove")
         {

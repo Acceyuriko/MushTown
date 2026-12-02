@@ -40,6 +40,8 @@ using MushTown.Exporter;
 //   export (or the quick `vcore`) - the V Matrix node table changed (assets/vmatrix.json, see MushTown.Exporter/Export/ExportVCore.cs). The Matrix window reads it.
 //   export (or `panel vmatrix`) - the Matrix window was added: assets/ui/vmatrix_*.png (window, cells, digits, the skill window banner, one icon per node;
 //           see MushTown.Exporter/Export/ExportVMatrixUi.cs). The client stops at start when one is missing.
+//   export (or `panel vmatrix`) - the Matrix window became operable (B4): the upgrade and result boxes, their buttons and the 10 burst frames are new files, and the boost node icons
+//           are now one picture of all the skills they raise (1 icon, 2 cut by a diagonal, 3 in 120 degree sectors). An old assets/ shows the first skill icon only.
 //   sound   - once after the decoder changed (every wav is encoded again). It exports only the sounds: the effects, the bgm of
 //             each map and the login theme.
 //   panel   - exports one panel's art only.

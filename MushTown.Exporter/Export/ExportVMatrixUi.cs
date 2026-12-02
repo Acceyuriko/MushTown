@@ -1,3 +1,4 @@
+using MushTown.Shared;
 using WzComparerR2.WzLib;
 
 namespace MushTown.Exporter;
@@ -6,9 +7,8 @@ namespace MushTown.Exporter;
 // (UIWindow2.img/Skill/main/BtVMatrix) and one icon per node of the Fire/Poison group (coreGroup 212, the same list as ExportVCore) and its gray copy (_g, the icon of a node at level 0).
 // Files are assets/ui/vmatrix_*.png; the names must match MushTown.Client/Panels/HudVMatrix.cs. Run `panel vmatrix` after the window
 // art or the node list changes (it also runs in `export`).
-// A job or common node has its own icon (Etc VCore.img CoreData/<id>/icon); a boost node has none, so it takes the icon of the first
-// skill it connects (Skill/40000.img/skill/<id>/icon). Whether the official window does the same is unverified (the research video shows
-// a skill icon on a boost node, not which one).
+// A job or common node has its own icon (Etc VCore.img CoreData/<id>/icon); a boost node has none, so its picture is made of the icons of all the skills it connects
+// (Skill/40000.img/skill/<id>/icon): see ComposeIcons. The upgrade box, the result box, their buttons and the burst frames (vSkillUpgradePopUp) are exported too.
 public static partial class Export
 {
     private static readonly string[] ButtonStates = { "normal", "mouseOver", "pressed", "disabled" };
@@ -20,6 +20,8 @@ public static partial class Export
         Directory.CreateDirectory(dir);
         const string main = "VMatrixUI.img/main";
         const string core = "VMatrixUI.img/core";
+        const string alert = "VMatrixUI.img/vSkillUpgradePopUp/enforcementAlert"; // the upgrade box
+        const string result = "VMatrixUI.img/vSkillUpgradePopUp/enforcementResult"; // the box after it
 
         if (!UiPng.Save(ui, $"{main}/backgrnd", Path.Combine(dir, "vmatrix_bg.png"))) return false;
         foreach (var (node, name) in new[]
@@ -30,6 +32,12 @@ public static partial class Export
             ($"{main}/button:transform", "vmatrix_transform"),
             ($"{main}/button:specialCoreOpen", "vmatrix_special"),
             ("UIWindow2.img/Skill/main/BtVMatrix", "vmatrix_banner"),
+            ($"{alert}/button:levelPlus", "vmatrix_plus"),
+            ($"{alert}/button:selectAll", "vmatrix_max"),
+            ($"{alert}/button:initialize", "vmatrix_init"),
+            ($"{alert}/button:confirm", "vmatrix_enhance"),
+            ($"{alert}/button:cancel", "vmatrix_cancel"),
+            ($"{result}/button:cancel", "vmatrix_done"),
         })
             for (int i = 0; i < ButtonStates.Length; i++)
                 if (!UiPng.Save(ui, $"{node}/{ButtonStates[i]}/0", Path.Combine(dir, $"{name}_{ButtonSuffixes[i]}.png"))) return false;
@@ -37,6 +45,22 @@ public static partial class Export
         // the empty box of the special nodes (the window does not make special nodes: it stays a "+" box) and its mouse-over
         if (!UiPng.Save(ui, $"{main}/layer:specialCoreUnregistered", Path.Combine(dir, "vmatrix_box_n.png"))
             || !UiPng.Save(ui, $"{main}/layer:specialCoreUnregisteredMouseOver", Path.Combine(dir, "vmatrix_box_h.png"))) return false;
+
+        foreach (var (node, name) in new[]
+        {
+            ($"{alert}/backgrnd", "vmatrix_pop_bg"),
+            ($"{alert}/layer:coreCover", "vmatrix_pop_cover"),
+            ($"{result}/backgrnd", "vmatrix_res_bg"),
+        })
+            if (!UiPng.Save(ui, node, Path.Combine(dir, $"{name}.png"))) return false;
+        for (int i = 0; i < VMatrixData.FxFrames; i++) // the burst of the Enhance click: 10 frames, 60 ms each (WZ delay). The frames differ in size and origin, so each goes on one canvas (VMatrixData.FxW x FxH, the largest left/top/right/bottom parts of the 10 frames), the origin at (FxAnchorX, FxAnchorY)
+        {
+            if (!UiPng.TryRead(ui, "UI", $"{alert}/enforcementEffect/{i}", out var fx, out var fxOrigin)) return false;
+            using var frame = fx.ExtractPng();
+            using var canvas = new System.Drawing.Bitmap(VMatrixData.FxW, VMatrixData.FxH);
+            using (var g = System.Drawing.Graphics.FromImage(canvas)) g.DrawImage(frame, VMatrixData.FxAnchorX - fxOrigin!.X, VMatrixData.FxAnchorY - fxOrigin.Y, frame.Width, frame.Height);
+            canvas.Save(Path.Combine(dir, $"vmatrix_fx_{i}.png"), System.Drawing.Imaging.ImageFormat.Png);
+        }
 
         foreach (string cell in new[] { "job", "jobLocked", "enforce", "enforceLocked", "common", "commonLocked" })
             if (!UiPng.Save(ui, $"{core}/coreBackground/{cell}", Path.Combine(dir, $"vmatrix_cell_{cell}.png"))) return false;
@@ -61,21 +85,68 @@ public static partial class Export
                 {
                     if (!UiPng.Save(etc, "Etc", iconPath, target)) return false;
                 }
-                else
+                else // a boost node has no icon of its own: one picture of all the skills it raises
                 {
-                    int first = Convert.ToInt32(etc.Find($"VCore.img/vSkill/CoreData/{id}/connectSkill")!.Nodes.OrderBy(n => int.Parse(n.Text)).First().Value);
-                    string? link = baseRoot.Find($"Skill/{first / 10000}.img/skill/{first}/icon")?.Nodes["_outlink"]?.Value as string;
-                    if (link == null || !link.StartsWith("Skill/") || !UiPng.Save(skill, "Skill", link["Skill/".Length..], target))
+                    var icons = new List<System.Drawing.Bitmap>();
+                    foreach (Wz_Node connect in etc.Find($"VCore.img/vSkill/CoreData/{id}/connectSkill")!.Nodes.OrderBy(n => int.Parse(n.Text)))
                     {
-                        Console.WriteLine($"node {id}: no icon on the node and none on skill {first}");
-                        return false;
+                        int skillId = Convert.ToInt32(connect.Value);
+                        string? link = baseRoot.Find($"Skill/{skillId / 10000}.img/skill/{skillId}/icon")?.Nodes["_outlink"]?.Value as string;
+                        if (link == null || !link.StartsWith("Skill/") || !UiPng.TryRead(skill, "Skill", link["Skill/".Length..], out var png, out _))
+                        {
+                            Console.WriteLine($"node {id}: no icon on skill {skillId}");
+                            return false;
+                        }
+                        icons.Add(png.ExtractPng());
                     }
+                    using var composite = ComposeIcons(icons);
+                    composite.Save(target, System.Drawing.Imaging.ImageFormat.Png);
+                    foreach (var icon in icons) icon.Dispose();
+                    Console.WriteLine($"{target}: {icons.Count} skill icons");
                 }
                 SaveGray(target, Path.Combine(dir, $"vmatrix_node_{id}_g.png"));
                 nodes++;
             }
         Console.WriteLine($"vmatrix ui: {nodes} node icons");
         return true;
+    }
+
+    // One picture of the icons of a boost node (1 to 3, in the order of connectSkill): one icon alone; two cut along the diagonal from the top left to the bottom right (the first
+    // in the bottom left triangle, the second in the top right one); three in sectors of 120 degrees around the middle (the first on the bottom left, the second on top, the third
+    // on the bottom right). The cuts are a 1 pixel dark line. Unverified: the line color (the research video is too blurry to tell a dark line from a white one), the order of the skills and the angle of three (read off the video
+    // frames against the skill icons of the Demon Slayer boost nodes).
+    private static System.Drawing.Bitmap ComposeIcons(List<System.Drawing.Bitmap> icons)
+    {
+        var line = System.Drawing.Color.FromArgb(255, 20, 20, 28);
+        var result = new System.Drawing.Bitmap(icons[0]);
+        if (icons.Count == 1) return result;
+        double mid = icons[0].Width / 2.0;
+        for (int y = 0; y < result.Height; y++)
+            for (int x = 0; x < result.Width; x++)
+            {
+                double dx = x + 0.5 - mid, dy = mid - (y + 0.5); // up is positive
+                double angle = (Math.Atan2(dy, dx) * 180 / Math.PI + 360) % 360;
+                int which;
+                bool onLine;
+                if (icons.Count == 2)
+                {
+                    which = dx + dy < 0 ? 0 : 1; // bottom left of the diagonal from the top left to the bottom right, or top right of it
+                    onLine = Math.Abs(dx + dy) / Math.Sqrt(2) < 0.71;
+                }
+                else
+                {
+                    which = angle is >= 150 and < 270 ? 0 : angle is >= 30 and < 150 ? 1 : 2;
+                    onLine = new[] { 30.0, 150.0, 270.0 }.Any(cut =>
+                    {
+                        double ux = Math.Cos(cut * Math.PI / 180), uy = Math.Sin(cut * Math.PI / 180);
+                        double side = dx * uy - dy * ux;
+                        return dx * ux + dy * uy > 0 && side >= -0.5 && side < 0.5; // 1 pixel wide on the ray from the middle, not on its other side
+                    });
+                }
+                var pixel = icons[which].GetPixel(x, y);
+                result.SetPixel(x, y, onLine && pixel.A > 0 ? line : pixel);
+            }
+        return result;
     }
 
     // The gray copy of an icon (vmatrix_node_<id>_g.png): the cell of a node at level 0 shows it (the official locked cell: gray icon, small lock).

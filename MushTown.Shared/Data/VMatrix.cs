@@ -30,6 +30,9 @@ public sealed class VCostStep
 
 public sealed class VMatrixData
 {
+    // The burst of the Enhance click (assets/ui/vmatrix_fx_0..9.png): the exporter puts each of the 10 frames on one FxW x FxH canvas with the frame origin at (FxAnchorX, FxAnchorY); the client draws it by the same point.
+    public const int FxFrames = 10, FxW = 408, FxH = 312, FxAnchorX = 220, FxAnchorY = 160;
+
     public int Group { get; set; } // WZ coreGroup id (212: Fire/Poison)
     public int ResetMeso { get; set; } // WZ VCore.img/info/resetMeso
     public List<VCostStep> SkillCost { get; set; } = new(); // WZ vPoint/skill: the job nodes and the common nodes
@@ -71,6 +74,18 @@ public sealed class VMatrixData
         hero.VPoints -= cost;
         hero.NodeLevels[node.Id] = to;
         return true;
+    }
+
+    // Can the upgrade box (a preview of a node going to level `to`) raise the preview one more level: not over the max, and the hero can pay all the way from the node's level.
+    public bool CanRaise(CharaSlot hero, VNode node, int to) =>
+        to < node.MaxLevel && Cost(node, Level(hero, node), to + 1) <= hero.VPoints;
+
+    // The highest level the hero's V points reach for a node (its own level when it cannot pay for one more).
+    public int MaxAffordable(CharaSlot hero, VNode node)
+    {
+        int to = Level(hero, node);
+        while (CanRaise(hero, node, to)) to++;
+        return to;
     }
 
     // The V points the hero has put into nodes: what a reset gives back.

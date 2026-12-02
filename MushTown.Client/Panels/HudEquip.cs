@@ -468,17 +468,6 @@ public sealed class EquipWindow : UiWindow
         Dirty = true;
     }
 
-    private GameObject ModalPopup(GameObject popup)
-    {
-        var root = new GameObject { Modal = true };
-        var blocker = new GameObject();
-        blocker.Add(new Rect(Rect()));
-        blocker.Add(new Button { Kind = ButtonKind.Silent });
-        root.AddChild(blocker);
-        root.AddChild(popup);
-        return root;
-    }
-
     private GameObject DamageSkinNotice()
     {
         int w = _lay.Get("noticeW", 318), h = _lay.Get("noticeH", 160);

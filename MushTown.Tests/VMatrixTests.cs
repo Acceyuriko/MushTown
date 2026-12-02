@@ -229,4 +229,68 @@ public class VMatrixTests
             File.Delete(path);
         }
     }
+
+    // The upgrade box (B4): the preview goes up one level at a time while the hero can pay all the way from the node's level; Add Max goes as far as the points reach.
+    [TestMethod]
+    public void UpgradeBox_CanRaise_AndMaxAffordable()
+    {
+        var data = Data();
+        var boost = data.Node(20020000);
+        var hero = new CharaSlot { VPoints = 80 };
+        Assert.IsTrue(data.CanRaise(hero, boost, 0));
+        Assert.IsTrue(data.CanRaise(hero, boost, 59), "level 60 costs 80 in all");
+        Assert.IsFalse(data.CanRaise(hero, boost, 60), "over the max");
+        Assert.AreEqual(60, data.MaxAffordable(hero, boost));
+
+        hero.VPoints = 30; // 40 levels at 1, so 30 levels cost 30
+        Assert.AreEqual(30, data.MaxAffordable(hero, boost));
+        Assert.IsFalse(data.CanRaise(hero, boost, 30));
+
+        hero.VPoints = 6; // a job node at level 1: 4 a level up to 10
+        var job = data.Node(10020001);
+        Assert.AreEqual(2, data.MaxAffordable(hero, job));
+        hero.VPoints = 3;
+        Assert.AreEqual(1, data.MaxAffordable(hero, job), "cannot pay for one more: stays at its own level");
+        Assert.AreEqual(0, data.MaxAffordable(new CharaSlot(), boost));
+    }
+
+    // The numbers of the box: "current / total" is what the node holds at the preview level over what it holds at the max (a job node counts its free first level at the price of a first level).
+    [TestMethod]
+    public void UpgradeBox_PointNumbers_MatchTheVideo()
+    {
+        var data = Data();
+        Assert.AreEqual(80, data.Cost(data.Node(20020000), 0, 60)); // k08: 80 / 80
+        Assert.AreEqual(30, data.Cost(data.Node(20020000), 0, 30)); // k07: 30 / 80
+        Assert.AreEqual(193, data.Cost(data.Node(10020001), 0, 30)); // k19: 11 / 193
+        Assert.AreEqual(11, data.Cost(data.Node(10020001), 0, 2));
+    }
+
+    // Pay, save, load: the new level and the points that are left come back, and so does a reset (levels back, points and mesos refunded and paid).
+    [TestMethod]
+    public void UpgradeThenReset_SurviveTheSave()
+    {
+        string path = Path.Combine(Path.GetTempPath(), $"saves-{Guid.NewGuid():N}.json");
+        try
+        {
+            var data = Data();
+            var store = new SaveStore();
+            var hero = store.CreateHero(0, 0, "hero", 210);
+            hero.VPoints = 100;
+            hero.Mesos = 20_000_000;
+            Assert.IsTrue(data.TryUpgrade(hero, data.Node(20020001), 40));
+            store.Save(path);
+            var second = SaveStore.Load(path);
+            var loaded = second.Saves[0]!.Slots[0]!;
+            Assert.AreEqual((60, 40), (loaded.VPoints, VMatrixData.Level(loaded, data.Node(20020001))));
+
+            Assert.IsTrue(data.TryReset(loaded));
+            second.Save(path);
+            var again = SaveStore.Load(path).Saves[0]!.Slots[0]!;
+            Assert.AreEqual((100, 0, 10_000_000L), (again.VPoints, VMatrixData.Level(again, data.Node(20020001)), again.Mesos));
+        }
+        finally
+        {
+            File.Delete(path);
+        }
+    }
 }

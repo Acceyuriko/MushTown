@@ -4,9 +4,9 @@ using MushTown.Shared;
 namespace MushTown.Client;
 
 // The V Matrix window (UI/VMatrixUI.img): the 4 job nodes, the 6 boost nodes and the 19 common nodes of the Fire/Poison group, each cell
-// with its icon and its level "current/max" read from the hero. Every cell is open; the window only shows (the upgrades are the next ticket).
+// with its icon and its level "current/max" read from the hero. Every cell is open. A click on a cell opens the upgrade box and Reset asks first (HudVMatrixPopup.cs).
 // The art is baked in assets/ui/vmatrix_*.png (ExportVMatrixUi) and every number lives in layouts/panel-vmatrix.json.
-public sealed class VMatrixWindow : UiWindow
+public sealed partial class VMatrixWindow : UiWindow
 {
     private readonly MushTownGame _game;
     public VMatrixWindow(MushTownGame game) : base(HotkeyAction.VMatrix) { _game = game; }
@@ -20,9 +20,10 @@ public sealed class VMatrixWindow : UiWindow
 
     public override void Build()
     {
-        foreach (string art in new[] { "bg", "reset_d", "transform_d", "over", "box_n", "box_h" }) _game.LoadTexture($"ui/vmatrix_{art}.png");
-        foreach (string stem in new[] { "close", "help", "special" })
-            foreach (string state in new[] { "_n", "_h", "_p" }) _game.LoadTexture($"ui/vmatrix_{stem}{state}.png");
+        foreach (string art in new[] { "bg", "transform_d", "over", "box_n", "box_h", "pop_bg", "pop_cover", "res_bg" }) _game.LoadTexture($"ui/vmatrix_{art}.png");
+        foreach (string stem in new[] { "close", "help", "special", "reset", "plus", "max", "init", "enhance", "cancel", "done" })
+            foreach (string state in new[] { "_n", "_h", "_p", "_d" }) _game.LoadTexture($"ui/vmatrix_{stem}{state}.png");
+        for (int i = 0; i < 10; i++) _game.LoadTexture($"ui/vmatrix_fx_{i}.png");
         foreach (string cell in new[] { "job", "jobLocked", "enforce", "enforceLocked", "common", "commonLocked" }) _game.LoadTexture($"ui/vmatrix_cell_{cell}.png");
         foreach (string digit in new[] { "0", "1", "2", "3", "4", "5", "6", "7", "8", "9", "slash" }) _game.LoadTexture($"ui/vmatrix_num_{digit}.png");
         var data = _game.VMatrix;
@@ -44,8 +45,11 @@ public sealed class VMatrixWindow : UiWindow
         // the special nodes: the empty box and the button, drawn as the WZ has them; a click does nothing (the Special Nodes panel is not made)
         root.AddChild(StateButton("ui/vmatrix_box", _lay.Get("boxX", 380), _lay.Get("boxY", 132), _lay.Get("boxW", 66), _lay.Get("boxH", 68), _lay.Get("boxHoverDx", -2), _lay.Get("boxHoverDy", -2), null, hasPressed: false));
         root.AddChild(StateButton("ui/vmatrix_special", _lay.Get("specialX", 347), _lay.Get("specialY", 98), _lay.Get("specialW", 135), _lay.Get("specialH", 29), _lay.Get("specialHoverDx", 2), 0, null));
-        // Reset and Convert: not made yet, so they show the disabled art and take no mouse
-        root.AddChild(DisabledButton("ui/vmatrix_reset_d.png", _lay.Get("resetX", 327), _lay.Get("resetY", 57), _lay.Get("resetW", 76), _lay.Get("resetH", 23)));
+        // Reset works while some V points sit in nodes (the WZ tips of both states); Convert is not made yet, so it shows the disabled art and takes no mouse
+        bool canReset = _game.Hero != null && data.Refundable(_game.Hero) > 0;
+        var reset = StateButton("ui/vmatrix_reset", _lay.Get("resetX", 327), _lay.Get("resetY", 57), _lay.Get("resetW", 76), _lay.Get("resetH", 23), 0, 0, canReset ? AskReset : null,
+            canReset ? "Resets and refunds allocated V Points." : "You haven't allocated enough Nodes to reset.", disabled: () => !canReset);
+        root.AddChild(reset);
         root.AddChild(DisabledButton("ui/vmatrix_transform_d.png", _lay.Get("transformX", 407), _lay.Get("transformY", 57), _lay.Get("transformW", 76), _lay.Get("transformH", 23)));
         // the close and help buttons ride the title strip: they come after it, so they are hit first
         // The tip texts are the WZ ToolTip nodes of UI/VMatrixUI.img/main/button:help and button:close (read with `cat UI ...`, they match word for word).
@@ -53,6 +57,7 @@ public sealed class VMatrixWindow : UiWindow
             "Displays helpful information about how to use the V Matrix."));
         root.AddChild(StateButton("ui/vmatrix_close", _lay.Get("closeX", 470), _lay.Get("closeY", 16), _lay.Get("closeW", 14), _lay.Get("closeH", 16), _lay.Get("closeHoverDx", -5), _lay.Get("closeHoverDy", -5), Close,
             "Closes the V Matrix window."));
+        AddPopups(root);
         Host.AddChild(root);
     }
 
@@ -82,21 +87,28 @@ public sealed class VMatrixWindow : UiWindow
         _game.LoadTexture($"ui/vmatrix_node_{node.Id}_g.png");
         var o = new GameObject();
         o.Add(new Rect(new Rectangle(at.X, at.Y, _lay.Get("cellW", 58), _lay.Get("cellH", 68))));
-        o.Add(new Button { Kind = ButtonKind.Silent }); // the upgrade popup is the next ticket (then it clicks): for now the cell only lights and tips, with no click sound
+        o.Add(new Button { Kind = ButtonKind.Click, OnClick = () => { if (_game.Hero != null) OpenUpgrade(node); } }); // a session with no hero has nothing to pay with
         o.Add(new NodeCell(node, () => LevelOf(_game.Hero, node)));
-        o.Add(new NodeTip(node));
+        o.Add(new NodeTip(node, () => NextRank(node)));
         return o;
     }
 
     // A button of four art states at their own sizes. The pressed art is the normal art's size; the mouse-over art can be larger and sits at the given offset.
-    private GameObject StateButton(string stem, int x, int y, int w, int h, int hoverDx, int hoverDy, Action? onClick, string? tip = null, bool hasPressed = true)
+    private GameObject StateButton(string stem, int x, int y, int w, int h, int hoverDx, int hoverDy, Action? onClick, string? tip = null, bool hasPressed = true, Func<bool>? disabled = null)
     {
         var o = new GameObject();
         o.Add(new Rect(new Rectangle(x, y, w, h)));
         o.Add(new Button { Kind = onClick == null ? ButtonKind.Silent : ButtonKind.Click, OnClick = onClick }); // a button with no effect makes no click sound
-        o.Add(new StateArt(stem, hoverDx, hoverDy, hasPressed));
+        o.Add(new StateArt(stem, hoverDx, hoverDy, hasPressed, disabled));
         if (tip != null) o.Add(new HoverTip(() => tip));
         return o;
+    }
+
+    // The tip line of a node: what its next rank costs (the V points of the next level), or that it is at its max.
+    private string NextRank(VNode node)
+    {
+        int level = LevelOf(_game.Hero, node);
+        return level >= node.MaxLevel ? "Max Rank" : $"Next Rank: {_game.VMatrix.LevelCost(node, level + 1)} V Points";
     }
 
     private static GameObject DisabledButton(string art, int x, int y, int w, int h)
@@ -114,10 +126,16 @@ public sealed class StateArt : Component, IDrawable
     private readonly string _stem;
     private readonly int _dx, _dy;
     private readonly bool _hasPressed;
-    public StateArt(string stem, int dx, int dy, bool hasPressed = true) { _stem = stem; _dx = dx; _dy = dy; _hasPressed = hasPressed; }
+    private readonly Func<bool>? _disabled;
+    public StateArt(string stem, int dx, int dy, bool hasPressed = true, Func<bool>? disabled = null) { _stem = stem; _dx = dx; _dy = dy; _hasPressed = hasPressed; _disabled = disabled; }
     public void Draw(UiGfx gfx)
     {
         var r = Owner.Get<Rect>()!.Screen;
+        if (_disabled?.Invoke() == true)
+        {
+            gfx.Sb.Draw(gfx.Tex($"{_stem}_d.png"), new Vector2(r.X, r.Y), Color.White);
+            return;
+        }
         bool hover = gfx.Hovered == Owner, pressed = hover && gfx.Pressed && _hasPressed;
         string state = pressed ? "_p" : hover ? "_h" : "_n";
         int dx = hover && !pressed ? _dx : 0, dy = hover && !pressed ? _dy : 0;
@@ -163,25 +181,31 @@ public sealed class NodeCell : Component, IDrawable
 public sealed class NodeTip : Component
 {
     private static readonly PanelLayout _lay = PanelLayout.Load(Path.Combine(MushTownGame.LayoutsDir, "panel-vmatrix.json"));
+    internal static readonly Color Cyan = new(0x9a, 0xf7, 0xff); // the color of the current numbers of the upgrade box (WZ font:levelBefore)
     private readonly VNode _node;
-    public NodeTip(VNode node) => _node = node;
+    private readonly Func<string> _next;
+    public NodeTip(VNode node, Func<string> next) { _node = node; _next = next; }
 
     public void DrawAt(UiGfx gfx, TipAnchor anchor)
     {
         int pad = _lay.Get("tipPad", 6), line = _lay.Get("tipLine", 16), px = _lay.Get("tipPx", 12);
         var rows = new List<Microsoft.Xna.Framework.Graphics.Texture2D> { gfx.Ui.GetSized(_node.Name, px) };
         foreach (string text in gfx.Ui.Wrap(_node.Desc, _lay.Get("tipW", 250) - pad * 2, px)) rows.Add(gfx.Ui.GetSized(text, px));
+        rows.Add(gfx.Ui.GetSized(_next(), px));
         int w = rows.Max(t => t.Width) + pad * 2, h = rows.Count * line + pad * 2;
         var box = anchor.At(gfx, w, h);
         HoverTip.DrawBox(gfx, box);
         for (int i = 0; i < rows.Count; i++)
-            gfx.Sb.Draw(rows[i], new Vector2(box.X + pad, box.Y + pad + i * line), i == 0 ? Color.White : new Color(214, 216, 222));
+            gfx.Sb.Draw(rows[i], new Vector2(box.X + pad, box.Y + pad + i * line), i == 0 ? Color.White : i == rows.Count - 1 ? Cyan : new Color(214, 216, 222));
     }
 }
 
 public partial class MushTownGame
 {
     private VMatrixData _vmatrix = null!; // assets/vmatrix.json: the node table (LoadVMatrix)
+
+    // The Matrix window changed a saved value (a node level, V points, mesos): write it to the save file.
+    internal void SaveMatrixChange() => SaveChara();
 
     internal VMatrixData VMatrix => _vmatrix;
 

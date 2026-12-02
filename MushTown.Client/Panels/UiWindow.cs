@@ -87,6 +87,18 @@ public abstract class UiWindow
         return o;
     }
 
+    // A popup over this window that stops every click behind it: a modal root with a silent blocker the size of the window, then the popup.
+    protected GameObject ModalPopup(GameObject popup)
+    {
+        var root = new GameObject { Modal = true };
+        var blocker = new GameObject();
+        blocker.Add(new Rect(Rect()));
+        blocker.Add(new Button { Kind = ButtonKind.Silent });
+        root.AddChild(blocker);
+        root.AddChild(popup);
+        return root;
+    }
+
     // Build the content for the current state. Every rect it makes is local.
     public abstract void Build();
 
