@@ -76,6 +76,14 @@ public sealed class VMatrixData
 
     public static int Level(CharaSlot hero, VNode node) => hero.NodeLevels.GetValueOrDefault(node.Id, FreeLevel(node));
 
+    // The level each skill stands at: the level of the node that raises it (a boost node does not raise its skills, it adds to them). The Build carries these to the server (WzSkillData.LevelKey);
+    // the skills of a node at level 0 are left out (a number that is not in the Build is 0).
+    public IEnumerable<(PassiveKey Key, int Value)> SkillLevels(CharaSlot hero) =>
+        Nodes.Where(n => n.Kind != NodeKind.Boost).SelectMany(n => n.Skills.Select(skill => (WzSkillData.LevelKey(skill), Level(hero, n))));
+
+    // The level of one skill (0: no node raises it, or its node is at level 0).
+    public int SkillLevel(CharaSlot hero, int skill) => SkillLevels(hero).Where(l => l.Key == WzSkillData.LevelKey(skill)).Select(l => l.Value).FirstOrDefault();
+
     // Raises a node to a level and pays for it. False, and nothing changes, when the node is locked, the level is not above the node's level or over its max, or the V points are short.
     public bool TryUpgrade(CharaSlot hero, VNode node, int to)
     {

@@ -49,8 +49,10 @@ public static partial class Export
             }
             data.Name = Text(strNode.Nodes["name"]);
             var values = WzSkillValues(baseRoot, id);
-            data.Desc = Lines(Fill(Text(strNode.Nodes["desc"]), values, data.MaxLevel));
-            data.Effect = Lines(Fill(exporter?.EffectText ?? Text(strNode.Nodes["h"]), values, data.MaxLevel));
+            data.Desc = SkillText.Lines(Fill(Text(strNode.Nodes["desc"]), values, data.MaxLevel));
+            string effectText = exporter?.EffectText ?? Text(strNode.Nodes["h"]);
+            if (data.VSkill) data.EffectTemplate = effectText; // a V skill's text is filled again at the level of its node: it keeps the template
+            data.Effect = data.VSkill ? SkillText.EffectAt(data, data.MaxLevel) : SkillText.Lines(Fill(effectText, values, data.MaxLevel)); // a V skill fills it the way the client does
             if (data.Kind == WzSkillData.KindPassive) data.Desc = data.Desc.Where(l => !l.StartsWith("Can be toggled")).ToList(); // a passive is always on here (the user's rule for always-on skills): no switch line (WZ has it for Ignite and Teleport Mastery)
             exporter?.AdjustText(data);
             data.Icon = $"skill/wz/{id}/icon.png";
@@ -255,6 +257,7 @@ public static partial class Export
         if (WzSkillData.ActionScripts.Contains(id)) data.Script = ReadActionScript(chara, data.Actions[0]); // the other skills still play a plain swing
         data.ElemAttr = Text(node.Nodes["elemAttr"]);
         data.Invisible = node.Nodes["invisible"] != null;
+        data.VSkill = Text(node.Nodes["vSkill"]) == "1"; // WZ vSkill 1 is a V skill that has levels; 2 is a boost skill (a boost node adds to a skill, B5): it has no level of its own
         // No mpCon: always on (passive). info.type 10: a timed self effect (buff). Else cast for an effect.
         // Meditation is the exception: WZ has it as a buff, the user made it a passive (always-on magic attack, no cast). A spec that names a kind (ExportSpec.Kind) wins, below.
         data.Kind = !data.Common.ContainsKey("mpCon") || WzSkillData.UserPassives.Contains(id) ? WzSkillData.KindPassive

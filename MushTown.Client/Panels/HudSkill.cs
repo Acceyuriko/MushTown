@@ -62,7 +62,7 @@ public partial class MushTownGame
 
     // The cells of one page: the default passives or the skills of the job. A skill that WZ marks invisible (Meteor Shower's passive, which is the same skill as the active) has no cell: it still works.
     private List<SkillView> SkillPageOf(int tab) => tab == SkillTabBeginner
-        ? _passives.Rows.Select(r => new SkillView(r.Name, r.Icon, r.MaxLevel, r.Desc, r.Effect, 0, true)).ToList()
+        ? _passives.Rows.Select(r => new SkillView(r.Name, r.Icon, r.MaxLevel, r.MaxLevel, r.Desc, r.Effect, 0, true)).ToList()
         : JobSkills.Listed(SkillJob, tab - 1, _wzSkills).Select(id => SkillViewOf(id)!).ToList();
 
     // One skill as the cell and the tooltip show it: the skill window, the key window and the quick slots all read it from here.
@@ -70,7 +70,8 @@ public partial class MushTownGame
     internal SkillView? SkillViewOf(int id)
     {
         if (!_wzSkills.TryGetValue(id, out var wz)) return null;
-        return new SkillView(wz.Name, wz.Icon, wz.MaxLevel, wz.Desc, wz.Effect, id, wz.Kind == WzSkillData.KindPassive);
+        int level = wz.VSkill ? NodeLevelOf(wz) : wz.MaxLevel; // a V skill shows the numbers of its node's level, any other skill those of its max level
+        return new SkillView(wz.Name, wz.Icon, wz.MaxLevel, level, wz.Desc, wz.VSkill ? SkillText.EffectAt(wz, level) : wz.Effect, id, wz.Kind == WzSkillData.KindPassive);
     }
 
     // The skill a key or a quick slot binds: its view, null when the cell binds no skill.
@@ -229,8 +230,8 @@ public partial class MushTownGame
 }
 
 // One skill of a page, as the cell and the tooltip show it: a job skill or a default
-// passive (SkillId 0). The numbers are the max level, read once when the page is built.
-public sealed record SkillView(string Name, string Icon, int MaxLevel,
+// passive (SkillId 0). The numbers are those of Level (the max level, or the node level of a V skill), read once when the page is built.
+public sealed record SkillView(string Name, string Icon, int MaxLevel, int Level,
     IReadOnlyList<string> Desc, IReadOnlyList<string> Effect, int SkillId, bool Passive);
 
 // One page tab: the official Roman numeral art (the selected tab is orange).
@@ -301,7 +302,12 @@ public sealed class SkillTip : Component
 
     public void DrawAt(UiGfx gfx, TipAnchor anchor)
     {
-        if (_view() is not { } view) return;
+        if (_view() is { } view) Draw(gfx, anchor, view);
+    }
+
+    // The box of one view: the skill window and the V Matrix node tip draw it the same way.
+    internal static void Draw(UiGfx gfx, TipAnchor anchor, SkillView view)
+    {
         var lay = MushTownGame._skillLay;
         int pad = lay.Get("tipPad", 12), gap = lay.Get("tipLine", 16), w = lay.Get("tipW", 270);
         var frame = gfx.Tex("ui/skill_tip_iconbg.png");
@@ -320,7 +326,8 @@ public sealed class SkillTip : Component
         int topH = Math.Max(frame.Height, side.Count * gap);
         int titleY = pad, topY = titleY + gap + lay.Get("tipTitleGap", 6), lineY = topY + topH + lay.Get("tipSectionGap", 8);
         int levelY = lineY + lay.Get("tipLineGap", 3) + lay.Get("tipSectionGap", 8);
-        var box = anchor.At(gfx, w, levelY + (1 + effect.Count) * gap + pad);
+        int header = view.Level > 0 ? 1 : 0; // a V skill at level 0 has no current level and no effect: the "[Current Level]" row is not drawn (the leader's call: the reference picture has no such case)
+        var box = anchor.At(gfx, w, levelY + (header + effect.Count) * gap + pad);
         NineSlice.Draw(gfx, "skill_tip", box);
         int dot = lay.Get("tipDot", 5);
         gfx.Sb.Draw(gfx.Pixel, new Rectangle(box.X + pad, box.Y + titleY + lay.Get("tipDotY", 5), dot, dot), new Color(90, 200, 240)); // the dot before the name
@@ -341,8 +348,8 @@ public sealed class SkillTip : Component
         gfx.Sb.Draw(centre, new Rectangle(x0 + west.Width, box.Y + lineY, x1 - x0 - west.Width - east.Width, centre.Height), Color.White);
         gfx.Sb.Draw(east, new Vector2(x1 - east.Width, box.Y + lineY), Color.White);
         y = box.Y + levelY;
-        gfx.Sb.Draw(gfx.Ui.GetSmall($"[Current Level: {view.MaxLevel}]"), new Vector2(box.X + pad, y), Color.White);
-        y += gap;
+        if (header > 0) gfx.Sb.Draw(gfx.Ui.GetSmall($"[Current Level: {view.Level}]"), new Vector2(box.X + pad, y), Color.White);
+        y += header * gap;
         foreach (var tex in effect)
         {
             gfx.Sb.Draw(tex, new Vector2(box.X + pad, y), Color.White);

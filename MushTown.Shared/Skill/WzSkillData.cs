@@ -178,6 +178,23 @@ public sealed class WzSkillData
 
     public double Value(string field, int level) => Common[field][level - 1];
 
+    // WZ vSkill = 1: a V Matrix skill that has levels (the exporter reads only the value 1; WZ writes 2 on the boost skills, 400004177 and the like: a boost node adds to a skill, B5, and has no level of its own here). Its level is the level of its node (0 to MaxLevel; the Build carries it, see LevelKey); every other skill stands at its max level.
+    public bool VSkill { get; set; }
+
+    // String.wz h as written (the #names not filled): kept for a V skill only, SkillText.EffectAt fills it at the level of the node.
+    public string EffectTemplate { get; set; } = "";
+
+    // Where the Build carries the node level of a V skill (VMatrixData.SkillLevels puts it there; a level of 0 is not carried).
+    public static PassiveKey LevelKey(int skill) => new(skill, "Level");
+
+    // The level this skill stands at for the caster of this Build: the node level of a V skill (0: not learned), the max level of any other skill.
+    // This and Value(field, Build) are the one way a V skill reads its numbers for a caster (never MaxLevel); the generic cast path (MobWorld.WzStrike, MakeDot) reads them for every skill, and the other skills still read their max level themselves.
+    public int LevelIn(in Build build) => VSkill ? build.Passive(LevelKey(SkillId)) : MaxLevel;
+
+    // The number of a field at the caster's level. A V skill at level 0 has no numbers: a cast of it is a foreign client's (the client does not cast it, SkillCost.Pay), it fails loud.
+    public double Value(string field, in Build build) =>
+        LevelIn(build) is var level and > 0 ? Value(field, level) : throw new InvalidDataException($"skill {SkillId} is at level 0: it has no numbers");
+
     // The skills whose WZ action is played as a script (steps of other actions, see ActionScript): the exporter reads their steps into Script. The other skills still play a plain swing.
     public static readonly IReadOnlySet<int> ActionScripts = new HashSet<int> { EnergyBolt, FlameOrb, PoisonBreath, Explosion, PoisonMist, ElementalAdaptation, FlameSweep, MistEruption, MeteorShower, MegiddoFlame };
 

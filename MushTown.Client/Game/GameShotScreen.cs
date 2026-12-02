@@ -80,6 +80,9 @@ public partial class MushTownGame
         //     vstoneunlockedpts its second page (the V points of the other two).
         //   vmatrixlocked the V Matrix window with a fresh hero (4955 V points): True Arachnid Reflection and Solar Crest (the GemOnly nodes) stay locked, --hover <x,y> on one shows its locked tip;
         //     vmatrixopened the same with True Arachnid Reflection opened by its gem and its upgrade box up (it is raised like any common node).
+        //   vmatrixtip the V Matrix window with the DoT Punisher node at level 15 and a demo of that V skill (DemoVSkill: its WZ numbers and text, the icon of Flame Orb: no V skill is exported until A1); --hover 488,190 on the node shows its
+        //     tip: the skill tooltip at the node's level. Every other node (no V skill with an effect) keeps the WZ description. vmatrixtip0 is the same with the node at level 0: the tip has no
+        //     current level and no effect rows, only the name, the icon, the master level, the description and the Next Rank row.
         //   job / job2 pose the job screen (--job picks the class; job2 the second card page); setup poses the
         //     name confirm box (--job picks the class).
         _screen = shotScreen switch
@@ -90,7 +93,7 @@ public partial class MushTownGame
             "chars" or "chars2" or "delete" => Screen.Chars,
             "job" or "job2" => Screen.Job,
             "setup" => Screen.Setup,
-            "inv" or "use" or "cashuserename" or "invscroll" or "stat" or "stat2" or "stat200" or "death" or "equipui" or "equipsetpart" or "decorations" or "damageskins" or "damageskinsempty" or "damageskinsselect" or "damageskinsdeleted" or "damageskinsask" or "dec" or "dropqty" or "dropqtymax" or "hud" or "fashionworn" or "skill" or "skillscroll" or "quest" or "questask" or "questforfeit" or "questpick" or "talk" or "settings" or "shop" or "shopscroll" or "shopnotice" or "minimap" or "minimapbig" or "minimapnpc" or "minimapfilter" or "worldmap" or "worldmapsearch" or "worldmapask" or "worldmapcombo" or "worldmapworld" or "worldmapmaps" or "worldmaproot" or "keys" or "keyskills" or "quickedit" or "quickeditswap" or "quickeditnocap" or "menu" or "guide" or "guidecard" or "macro" or "macrohold" or "macrobind" or "macromove" or "party" or "partysearch" or "partyask" or "cashshop" or "cashshopfashion" or "cashshopfashionoutfits" or "cashshopreset" or "cashshopempty" or "cashshopcart" or "cashshopladder" or "cashshopbeauty" or "cashshopbeautygear" or "cashshopface" or "cashshopfacegear" or "cashshopcheckout" or "cashshopbuyall" or "cashshopnotice" or "vmatrix" or "vmatrixup" or "vmatrixfx" or "vmatrixresult" or "vmatrixreset" or "vmatrixshort" or "vstoneinv" or "vstone" or "vstonemax" or "vstoneresult" or "vstoneunlock" or "vstonefx" or "vstoneunlocked" or "vstoneunlockedpts" or "vmatrixlocked" or "vmatrixopened" => Screen.Game,
+            "inv" or "use" or "cashuserename" or "invscroll" or "stat" or "stat2" or "stat200" or "death" or "equipui" or "equipsetpart" or "decorations" or "damageskins" or "damageskinsempty" or "damageskinsselect" or "damageskinsdeleted" or "damageskinsask" or "dec" or "dropqty" or "dropqtymax" or "hud" or "fashionworn" or "skill" or "skillscroll" or "quest" or "questask" or "questforfeit" or "questpick" or "talk" or "settings" or "shop" or "shopscroll" or "shopnotice" or "minimap" or "minimapbig" or "minimapnpc" or "minimapfilter" or "worldmap" or "worldmapsearch" or "worldmapask" or "worldmapcombo" or "worldmapworld" or "worldmapmaps" or "worldmaproot" or "keys" or "keyskills" or "quickedit" or "quickeditswap" or "quickeditnocap" or "menu" or "guide" or "guidecard" or "macro" or "macrohold" or "macrobind" or "macromove" or "party" or "partysearch" or "partyask" or "cashshop" or "cashshopfashion" or "cashshopfashionoutfits" or "cashshopreset" or "cashshopempty" or "cashshopcart" or "cashshopladder" or "cashshopbeauty" or "cashshopbeautygear" or "cashshopface" or "cashshopfacegear" or "cashshopcheckout" or "cashshopbuyall" or "cashshopnotice" or "vmatrix" or "vmatrixup" or "vmatrixfx" or "vmatrixresult" or "vmatrixreset" or "vmatrixshort" or "vstoneinv" or "vstone" or "vstonemax" or "vstoneresult" or "vstoneunlock" or "vstonefx" or "vstoneunlocked" or "vstoneunlockedpts" or "vmatrixlocked" or "vmatrixopened" or "vmatrixtip" or "vmatrixtip0" => Screen.Game,
             _ => Screen.Saves,
         };
         _slot = _screen == Screen.Job || _screen == Screen.Setup ? 1 : 0; // job/setup target the empty slot
@@ -247,6 +250,15 @@ public partial class MushTownGame
             var stage = shotScreen switch { "vstoneunlock" => VStoneWindow.Stage.Quantity, "vstonefx" => VStoneWindow.Stage.Effect, _ => VStoneWindow.Stage.Result };
             ((VStoneWindow)WindowFor(HotkeyAction.VStone)!).PoseForShot(mirrorWorld, 3, stage, _shot.Flyms / 1000f, shotScreen == "vstoneunlockedpts");
         }
+        if (shotScreen is "vmatrixtip" or "vmatrixtip0")
+        {
+            var chara = _save!.Slots[_slot]!;
+            chara.VPoints = 4955;
+            var demo = DemoVSkill();
+            _wzSkills[demo.SkillId] = demo;
+            chara.NodeLevels[VMatrix.Nodes.First(n => n.Skills.Contains(demo.SkillId)).Id] = shotScreen == "vmatrixtip" ? 15 : 0;
+            ShowWindow(HotkeyAction.VMatrix);
+        }
         if (shotScreen is "vmatrixlocked" or "vmatrixopened") // the two GemOnly nodes are locked until their gem opens them: vmatrixopened has True Arachnid Reflection opened and its upgrade box up
         {
             var chara = _save!.Slots[_slot]!;
@@ -322,5 +334,23 @@ public partial class MushTownGame
         if (shotScreen == "server") _hosts = new List<FoundHost> { new("192.168.1.4", Net.Port, "ACCEYURIKO") };
         if (_screen == Screen.Setup) { _name = "newhero"; _focus = "name"; }
         if (shotScreen != null) GameLog("MushTown saves menu shot");
+    }
+
+    // The DoT Punisher node of Skill/40002.img/skill/400021001 as the vmatrixtip shot poses it: the WZ common formulas and the String.wz text, the icon of Flame Orb (an exported icon; the real one comes with A1). Only this shot builds it.
+    private static WzSkillData DemoVSkill()
+    {
+        var wz = new WzSkillData
+        {
+            SkillId = 400021001,
+            Name = "DoT Punisher",
+            MaxLevel = 30,
+            VSkill = true,
+            Icon = "skill/wz/2101004/icon.png",
+            Desc = new() { "Summons flame orbs from another dimension to pursue enemies. The flame orbs target the boss with the highest HP first. The number of orbs you summon depends on how many damage-over-time stacks you have on enemies." },
+            EffectTemplate = "MP Cost: #mpCon, Flame Orbs Created: #x, Damage Per Orb: #damage%, Number of Attacks: #attackCount, Duration: #time sec\nFlame Orb Damage: #dot% damage every #dotInterval sec for #dotTime sec.\nThis skill summons 1 additional orb for every #y of your damage over time stack(s) on enemies in range. Up to #z Flame Orbs can be summoned in total.\nWhen multiple orbs hit a single target, their Final Damage is reduced by #w%, starting with the second orb.\nCooldown: #cooltime sec.",
+        };
+        foreach (var (field, formula) in new[] { ("damage", "400+15*x"), ("attackCount", "5"), ("cooltime", "25"), ("time", "20"), ("x", "15"), ("y", "1"), ("dot", "200+3*x"), ("dotInterval", "1"), ("dotTime", "8"), ("mpCon", "500"), ("w", "45"), ("z", "25") })
+            wz.Common[field] = SkillFormula.Levels(formula, wz.MaxLevel);
+        return wz;
     }
 }

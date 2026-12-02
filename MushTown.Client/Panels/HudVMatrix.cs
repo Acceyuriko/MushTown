@@ -89,7 +89,7 @@ public sealed partial class VMatrixWindow : UiWindow
         o.Add(new Rect(new Rectangle(at.X, at.Y, _lay.Get("cellW", 58), _lay.Get("cellH", 68))));
         o.Add(new Button { Kind = ButtonKind.Click, OnClick = () => { if (_game.Hero != null && !VMatrixData.IsLocked(_game.Hero, node)) OpenUpgrade(node); } }); // a session with no hero has nothing to pay with; a locked node cannot be raised
         o.Add(new NodeCell(node, () => LevelOf(_game.Hero, node)));
-        o.Add(new NodeTip(node, () => NextRank(node), () => _game.Hero != null && VMatrixData.IsLocked(_game.Hero, node)));
+        o.Add(new NodeTip(node, () => NextRank(node), () => _game.Hero != null && VMatrixData.IsLocked(_game.Hero, node), () => _game.NodeSkillView(node)));
         return o;
     }
 
@@ -177,7 +177,7 @@ public sealed class NodeCell : Component, IDrawable
     }
 }
 
-// The hover box of a node: its name, its description and the next rank. A locked node (a GemOnly node its gem has not opened) shows its WZ desc_disabled text (how it is unlocked) and no next rank. The tip layer draws it next to the cursor.
+// The hover box of a node: its name, its description and the next rank (a node whose V skill has an effect shows the skill window's tooltip at its level instead, the next rank as its last line). A locked node (a GemOnly node its gem has not opened) shows its WZ desc_disabled text (how it is unlocked) and no next rank. The tip layer draws it next to the cursor.
 public sealed class NodeTip : Component
 {
     private static readonly PanelLayout _lay = PanelLayout.Load(Path.Combine(MushTownGame.LayoutsDir, "panel-vmatrix.json"));
@@ -185,10 +185,16 @@ public sealed class NodeTip : Component
     private readonly VNode _node;
     private readonly Func<string> _next;
     private readonly Func<bool> _locked;
-    public NodeTip(VNode node, Func<string> next, Func<bool> locked) { _node = node; _next = next; _locked = locked; }
+    private readonly Func<SkillView?> _skill;
+    public NodeTip(VNode node, Func<string> next, Func<bool> locked, Func<SkillView?> skill) { _node = node; _next = next; _locked = locked; _skill = skill; }
 
     public void DrawAt(UiGfx gfx, TipAnchor anchor)
     {
+        if (!_locked() && _skill() is { } view)
+        {
+            SkillTip.Draw(gfx, anchor, view with { Effect = view.Effect.Append(_next()).ToList() }); // the reference tip has no next-rank row; B4's next-rank row stays as its last line
+            return;
+        }
         int pad = _lay.Get("tipPad", 6), line = _lay.Get("tipLine", 16), px = _lay.Get("tipPx", 12);
         var rows = new List<Microsoft.Xna.Framework.Graphics.Texture2D> { gfx.Ui.GetSized(_node.Name, px) };
         bool locked = _locked();
@@ -206,8 +212,17 @@ public partial class MushTownGame
 {
     private VMatrixData _vmatrix = null!; // assets/vmatrix.json: the node table (LoadVMatrix)
 
-    // The Matrix window changed a saved value (a node level, V points, mesos): write it to the save file.
-    internal void SaveMatrixChange() => SaveChara();
+    // The Matrix window changed a saved value (a node level, V points, mesos): write it to the save file. A node level may have changed and the Build carries the V skill levels: it goes to the server again.
+    internal void SaveMatrixChange()
+    {
+        SaveChara();
+        PushBuild();
+    }
+
+    // A V skill node whose skill has an effect in this game (its WZ skill is exported, A1 to A4b add them): the tip is the skill window's tooltip at the node's level (the same view the skill window shows, SkillViewOf).
+    // The other nodes (no effect yet, and the boost nodes: B5 adds their rows) keep the WZ description.
+    internal SkillView? NodeSkillView(VNode node) =>
+        node.Kind == NodeKind.Boost ? null : node.Skills.Where(id => _wzSkills.TryGetValue(id, out var wz) && wz.VSkill).Select(SkillViewOf).FirstOrDefault();
 
     internal VMatrixData VMatrix => _vmatrix;
 

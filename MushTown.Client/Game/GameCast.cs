@@ -140,7 +140,7 @@ public partial class MushTownGame
     // The cast message of a WZ damage skill to the judge: the server (net play) or the local world (the cast, its balls and its hits).
     private void SendWzCast(WzSkillData wz)
     {
-        int pct = (int)wz.Value("damage", wz.MaxLevel);
+        int pct = (int)wz.Value("damage", CurrentBuild()); // the level of the caster's Build (a V skill: its node's level)
         if (_net != null && _net.Connected) _net.SendSkillCast(wz.SkillId, pct);
         else if (_localWorld != null)
         {
@@ -221,8 +221,11 @@ public partial class MushTownGame
         return true;
     }
 
-    // The level of a WZ skill the hero stands at: it stands at its max level when the character's job has it, 0 when not.
-    private int WzLv(WzSkillData wz) => _save?.Slots[_slot] is { } chara && JobSkills.Has(chara.Job, wz.SkillId) ? wz.MaxLevel : 0;
+    // The level of a WZ skill the hero stands at: 0 when the character's job does not have it; a V skill stands at the level of its V Matrix node (0: it cannot be cast, SkillCost.Pay), any other at its max level.
+    private int WzLv(WzSkillData wz) => _save?.Slots[_slot] is { } chara && JobSkills.Has(chara.Job, wz.SkillId) ? wz.VSkill ? NodeLevelOf(wz) : wz.MaxLevel : 0;
+
+    // The level of the V Matrix node that raises a V skill (the hero's save: the Build carries the same number to the server).
+    private int NodeLevelOf(WzSkillData wz) => _save?.Slots[_slot] is { } chara ? VMatrix.SkillLevel(chara, wz.SkillId) : 0;
 
     // Infinity's 5 s tick: restore WZ s percent of each pool (only a Fire/Poison Mage with the skill has it).
     private void PayoutInfinity()
