@@ -9,7 +9,7 @@ public enum HandAct
     Drank, // drank the held potion: silent (legacy drinks made no sound)
     Used, // cash-tab item: the client runs its Utility effect
     SkinChanged, // a damage skin coupon was used: the client saves and repaints the equip window
-    VPointAdded, // a Nodestone was used: the client saves
+    VStoneOpen, // a V point item (a gemstone) was double-clicked: nothing is used yet, the client opens the Use Nodestones box
 }
 
 // One item in the hand (MapleStory pick-up/drop, not press-drag).
@@ -106,7 +106,7 @@ public sealed class CarryHand
         if (item.DamageSkin != 0)
             return Progression.UseDamageSkinCoupon(chara, item) ? HandAct.SkinChanged : HandAct.None;
         if (item.VPoints != 0)
-            return Progression.UseVPointItem(chara, item) ? HandAct.VPointAdded : HandAct.None;
+            return HandAct.VStoneOpen;
         Progression.UsePotion(chara, Id, item.Hp, item.Mp, maxHp, maxMp);
         return HandAct.Drank;
     }

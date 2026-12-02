@@ -236,9 +236,9 @@ public static partial class Export
         return true;
     }
 
-    // The V point items of lists/vstones.json (Nodestone). VPoints is the vPoint of the
-    // Etc/VCore.img coreGemstone group that lists the id; the name, text and icon are the
-    // item's own WZ nodes. A stone that also opens a node (openCore) is not a plain one: fail.
+    // The V point items of lists/vstones.json: the gemstones (Etc/VCore.img coreGemstone) that give V points, 15 item ids in 7 groups (Nodestone 1, Amazing and Skill 2, Experience 3,
+    // Mirror World 5, Mitra's 15, Ultimate 54). VPoints is the vPoint of the group that lists the id; the name, text and icon are the item's own WZ nodes. The groups with an openCore
+    // (Amazing, Mirror World, Mitra's) give their V points here every time: the common nodes are all open in this game. Their tooltip keeps the WZ text ("Unlocks the ... Common Node when used for the first time ..."), the game does not change it. Mapae and Roro (vPoint 0, special nodes) are not in the list.
     private static bool ExportVStones(WzRoot etc, WzRoot item, WzRoot str, string outDir)
     {
         foreach (int id in VStoneIds)
@@ -248,9 +248,9 @@ public static partial class Export
             var info = item.Find($"{path}/info");
             var gem = etc.Find("VCore.img/coreGemstone")?.Nodes
                 .FirstOrDefault(g => g.Nodes["id"]?.Nodes.Any(n => Convert.ToInt32(n.Value) == id) == true);
-            if (info == null || gem == null || gem.Nodes["openCore"] != null || Int(gem, "vPoint") <= 0)
+            if (info == null || gem == null || Int(gem, "vPoint") <= 0)
             {
-                Console.WriteLine($"V stone {id} has no info, or is not a plain coreGemstone with vPoint");
+                Console.WriteLine($"V stone {id} has no info, or is not a coreGemstone with vPoint");
                 return false;
             }
             string name = str.Find($@"Consume.img\{id}\name")?.GetValueEx<string>("") ?? "";
@@ -264,9 +264,9 @@ public static partial class Export
                 Desc = CleanDesc(str.Find($@"Consume.img\{id}\desc")?.GetValueEx<string>("") ?? "", ""),
                 IconW = UiPng.Width(item, "Item", $"{path}/info/icon"),
             };
-            if (name == "" || data.Price <= 0 || data.IconW <= 0)
+            if (name == "" || data.IconW <= 0)
             {
-                Console.WriteLine($"V stone {id} has no name, no price or no icon width");
+                Console.WriteLine($"V stone {id} has no name or no icon width");
                 return false;
             }
             if (!UiPng.Save(item, "Item", $"{path}/info/icon", Path.Combine(outDir, data.Image)))

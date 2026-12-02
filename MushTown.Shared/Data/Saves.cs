@@ -16,6 +16,7 @@ public sealed class SaveStore
     public const int MaxHeroes = 60; // 12 per page x 5 pages, like the official select
     public const long NewHeroMesos = 10_000_000_000L; // new hero starting mesos
     public const int NewHeroNodestones = 1000; // new hero starting Nodestones (1000 V points to spend)
+    public static readonly int[] NewHeroGemstones = { 2438411, 2632972, 2436037, 2439279, 2435770, 2830630 }; // one of each gemstone (Mirror World, Mitra's, Amazing, Experience, Skill, Ultimate): the only source until the Bosses drop them
     public const int StartMap = 450001000; // Nameless Town: where a new hero (and the host with no save) starts
 
     // The save format number. Files written before it existed have none (0), so they never match.
@@ -138,6 +139,7 @@ public sealed class SaveStore
             Use = new Dictionary<int, int> { { ItemData.RedPotion, 20 }, { ItemData.BluePotion, 10 }, { ItemData.Nodestone, NewHeroNodestones } },
             Equips = new List<int>(ItemData.StarterEquipsOf(job)),
         };
+        foreach (int gem in NewHeroGemstones) chara.Use[gem] = 1;
         Progression.GiveStartAp(chara, StatTables.Own(job).Main);
         Inventory.GiveCashDefaults(chara);
         Inventory.Ensure(chara);

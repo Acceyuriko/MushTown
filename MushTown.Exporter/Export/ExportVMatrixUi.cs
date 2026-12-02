@@ -22,6 +22,8 @@ public static partial class Export
         const string core = "VMatrixUI.img/core";
         const string alert = "VMatrixUI.img/vSkillUpgradePopUp/enforcementAlert"; // the upgrade box
         const string result = "VMatrixUI.img/vSkillUpgradePopUp/enforcementResult"; // the box after it
+        const string gemOpen = "VMatrixUI.img/coreGemStoneOpen/open"; // the Use Nodestones box (a V point item double-clicked)
+        const string gemResult = "VMatrixUI.img/coreGemStoneOpen/result"; // the "You got V Points!" box
 
         if (!UiPng.Save(ui, $"{main}/backgrnd", Path.Combine(dir, "vmatrix_bg.png"))) return false;
         foreach (var (node, name) in new[]
@@ -38,6 +40,12 @@ public static partial class Export
             ($"{alert}/button:confirm", "vmatrix_enhance"),
             ($"{alert}/button:cancel", "vmatrix_cancel"),
             ($"{result}/button:cancel", "vmatrix_done"),
+            ($"{gemOpen}/button:Confirm", "vgem_confirm"),
+            ($"{gemOpen}/button:Cancel", "vgem_cancel"),
+            ($"{gemOpen}/button:UP", "vgem_up"),
+            ($"{gemOpen}/button:Down", "vgem_down"),
+            ($"{gemOpen}/button:All", "vgem_max"),
+            ($"{gemResult}/button:Confirm", "vgem_done"),
         })
             for (int i = 0; i < ButtonStates.Length; i++)
                 if (!UiPng.Save(ui, $"{node}/{ButtonStates[i]}/0", Path.Combine(dir, $"{name}_{ButtonSuffixes[i]}.png"))) return false;
@@ -51,6 +59,10 @@ public static partial class Export
             ($"{alert}/backgrnd", "vmatrix_pop_bg"),
             ($"{alert}/layer:coreCover", "vmatrix_pop_cover"),
             ($"{result}/backgrnd", "vmatrix_res_bg"),
+            ($"{gemOpen}/backgrnd", "vgem_open_bg"),
+            ($"{gemResult}/backgrnd", "vgem_res_bg"),
+            ($"{gemResult}/layer:getVPoint", "vgem_res_text"),
+            ($"{gemResult}/layer:vPointIcon", "vgem_res_icon"),
         })
             if (!UiPng.Save(ui, node, Path.Combine(dir, $"{name}.png"))) return false;
         for (int i = 0; i < VMatrixData.FxFrames; i++) // the burst of the Enhance click: 10 frames, 60 ms each (WZ delay). The frames differ in size and origin, so each goes on one canvas (VMatrixData.FxW x FxH, the largest left/top/right/bottom parts of the 10 frames), the origin at (FxAnchorX, FxAnchorY)

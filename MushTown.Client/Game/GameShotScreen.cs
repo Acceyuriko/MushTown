@@ -73,6 +73,8 @@ public partial class MushTownGame
         //   vmatrixup the upgrade box on the first boost node with its preview at the most 4955 V points reach (0 > 60 Rank, 80 V points); vmatrixfx the burst after the Enhance click, --flyms <ms> picks the time
         //     (0..1000: the 10 frames come 60 ms apart, the result box at 1000); vmatrixresult the result box after the same Enhance; vmatrixreset the question of the top Reset button (a node at its max, so Reset works);
         //     vmatrixshort the "Not enough V Points." notice (0 V points, Enhance clicked on a 0 > 1 Rank preview).
+        //   vstoneinv the USE tab with every gemstone (3 each); --hover <x,y> on a cell shows the item tip. vstone the Use Nodestones box of a Nodestone (37 in the bag, 4875 V points, quantity 1);
+        //     vstonemax the box of an Ultimate Nodestone at 9900 V points (the cap leaves room for 1, so up and MAX are disabled; --hover 600,355 shows the MAX tip); vstoneresult the result box after using 37 Nodestones.
         //   job / job2 pose the job screen (--job picks the class; job2 the second card page); setup poses the
         //     name confirm box (--job picks the class).
         _screen = shotScreen switch
@@ -83,15 +85,18 @@ public partial class MushTownGame
             "chars" or "chars2" or "delete" => Screen.Chars,
             "job" or "job2" => Screen.Job,
             "setup" => Screen.Setup,
-            "inv" or "use" or "cashuserename" or "invscroll" or "stat" or "stat2" or "stat200" or "death" or "equipui" or "equipsetpart" or "decorations" or "damageskins" or "damageskinsempty" or "damageskinsselect" or "damageskinsdeleted" or "damageskinsask" or "dec" or "dropqty" or "dropqtymax" or "hud" or "fashionworn" or "skill" or "skillscroll" or "quest" or "questask" or "questforfeit" or "questpick" or "talk" or "settings" or "shop" or "shopscroll" or "shopnotice" or "minimap" or "minimapbig" or "minimapnpc" or "minimapfilter" or "worldmap" or "worldmapsearch" or "worldmapask" or "worldmapcombo" or "worldmapworld" or "worldmapmaps" or "worldmaproot" or "keys" or "keyskills" or "quickedit" or "quickeditswap" or "quickeditnocap" or "menu" or "guide" or "guidecard" or "macro" or "macrohold" or "macrobind" or "macromove" or "party" or "partysearch" or "partyask" or "cashshop" or "cashshopfashion" or "cashshopfashionoutfits" or "cashshopreset" or "cashshopempty" or "cashshopcart" or "cashshopladder" or "cashshopbeauty" or "cashshopbeautygear" or "cashshopface" or "cashshopfacegear" or "cashshopcheckout" or "cashshopbuyall" or "cashshopnotice" or "vmatrix" or "vmatrixup" or "vmatrixfx" or "vmatrixresult" or "vmatrixreset" or "vmatrixshort" => Screen.Game,
+            "inv" or "use" or "cashuserename" or "invscroll" or "stat" or "stat2" or "stat200" or "death" or "equipui" or "equipsetpart" or "decorations" or "damageskins" or "damageskinsempty" or "damageskinsselect" or "damageskinsdeleted" or "damageskinsask" or "dec" or "dropqty" or "dropqtymax" or "hud" or "fashionworn" or "skill" or "skillscroll" or "quest" or "questask" or "questforfeit" or "questpick" or "talk" or "settings" or "shop" or "shopscroll" or "shopnotice" or "minimap" or "minimapbig" or "minimapnpc" or "minimapfilter" or "worldmap" or "worldmapsearch" or "worldmapask" or "worldmapcombo" or "worldmapworld" or "worldmapmaps" or "worldmaproot" or "keys" or "keyskills" or "quickedit" or "quickeditswap" or "quickeditnocap" or "menu" or "guide" or "guidecard" or "macro" or "macrohold" or "macrobind" or "macromove" or "party" or "partysearch" or "partyask" or "cashshop" or "cashshopfashion" or "cashshopfashionoutfits" or "cashshopreset" or "cashshopempty" or "cashshopcart" or "cashshopladder" or "cashshopbeauty" or "cashshopbeautygear" or "cashshopface" or "cashshopfacegear" or "cashshopcheckout" or "cashshopbuyall" or "cashshopnotice" or "vmatrix" or "vmatrixup" or "vmatrixfx" or "vmatrixresult" or "vmatrixreset" or "vmatrixshort" or "vstoneinv" or "vstone" or "vstonemax" or "vstoneresult" => Screen.Game,
             _ => Screen.Saves,
         };
         _slot = _screen == Screen.Job || _screen == Screen.Setup ? 1 : 0; // job/setup target the empty slot
         if (shotScreen == "chars2") _slot = PageSlots; // empty slot: no start/delete on the empty-page shot
         if (shotScreen == "use") // the coupon tooltip shot: one damage skin coupon in the USE tab
             Inventory.Add(_save!.Slots[_slot]!, "use", _items.Values.First(d => d.DamageSkin == 1426).ItemId, 1);
-        if (shotScreen is "inv" or "use" or "dropqty" or "dropqtymax" or "cashuserename" or "dec" or "hud") _showInv = true;
-        if (shotScreen == "use") _invTab = 1;
+        if (shotScreen is "inv" or "use" or "dropqty" or "dropqtymax" or "cashuserename" or "dec" or "hud" or "vstoneinv") _showInv = true;
+        if (shotScreen is "use" or "vstoneinv") _invTab = 1;
+        if (shotScreen == "vstoneinv") // every gemstone of the game in the USE tab, a few of each
+            foreach (var gem in _items.Values.Where(d => d.VPoints != 0).OrderBy(d => d.ItemId))
+                Inventory.Add(_save!.Slots[_slot]!, "use", gem.ItemId, 3);
         if (shotScreen == "dec") _invTab = 5; // the DEC bag only: no equipment window
         if (shotScreen == "cashuserename") PoseCashUse(5400000);
         if (shotScreen is "dropqty" or "dropqtymax") PoseDropQuantity(shotScreen == "dropqtymax");
@@ -217,6 +222,15 @@ public partial class MushTownGame
                 matrix.ShowUpgradeForShot(boost, 1);
                 matrix.Enhance();
             }
+        }
+        if (shotScreen is "vstone" or "vstonemax" or "vstoneresult")
+        {
+            var chara = _save!.Slots[_slot]!;
+            int stone = shotScreen == "vstonemax" ? 2830630 : ItemData.Nodestone;
+            Inventory.Remove(chara, "use", ItemData.Nodestone, Inventory.Count(chara, "use", ItemData.Nodestone));
+            Inventory.Add(chara, "use", stone, shotScreen == "vstonemax" ? 20 : 37);
+            chara.VPoints = shotScreen == "vstonemax" ? 9900 : 4875;
+            ((VStoneWindow)WindowFor(HotkeyAction.VStone)!).PoseForShot(stone, shotScreen == "vstone" ? 1 : shotScreen == "vstonemax" ? 1 : 37, shotScreen == "vstoneresult");
         }
         if (shotScreen is "macro" or "macrohold" or "macrobind" or "macromove")
         {

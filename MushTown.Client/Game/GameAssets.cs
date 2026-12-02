@@ -91,8 +91,9 @@ public partial class MushTownGame
         foreach (int id in _manifest.Potions.Concat(_manifest.VStones).Concat(_manifest.Equips).Concat(_manifest.CashItems)) // the ship list proves complete: listed but unscanned fails here
             if (!_items.ContainsKey(id))
                 throw new InvalidDataException($"manifest lists item {id} with no exported def");
-        if (!_items.ContainsKey(ItemData.Nodestone)) // every new hero starts with Nodestones: an old assets/ lacks the def
-            throw new InvalidDataException($"Nodestone {ItemData.Nodestone} has no exported def (rerun export)");
+        foreach (int id in SaveStore.NewHeroGemstones.Append(ItemData.Nodestone)) // every new hero starts with Nodestones and one of each gemstone: an old assets/ lacks the defs
+            if (!_items.ContainsKey(id))
+                throw new InvalidDataException($"V point item {id} has no exported def (rerun export)");
         foreach (int id in ItemData.StarterEquips) // the starter kit must be exported: an old assets/ lacks it
             if (!_items.ContainsKey(id))
                 throw new InvalidDataException($"starter equip {id} has no exported def (rerun export)");
@@ -118,7 +119,7 @@ public partial class MushTownGame
                 if (ItemData.BeginnerImgs.ContainsKey(item.Slot) && !item.HasArt)
                     throw new InvalidDataException($"equip {id} has no art");
             }
-            if (item.Price <= 0 && !item.Cash && item.NameTag == 0 && item.ChatBalloon == 0 && !ItemData.BeginnerKit.Contains(id) && !ItemData.DemoSlotGear.Contains(id)) // stale jsons price 0, except cash items, rings, the old beginner kit and demo samples
+            if (item.Price <= 0 && !item.Cash && item.VPoints == 0 && item.NameTag == 0 && item.ChatBalloon == 0 && !ItemData.BeginnerKit.Contains(id) && !ItemData.DemoSlotGear.Contains(id)) // stale jsons price 0, except cash items, V point items (the Ultimate Nodestone is not for sale), rings, the old beginner kit and demo samples
                 throw new InvalidDataException($"item {id} has a bad price");
             if (item.Name == "") // pre-name jsons would print blank labels
                 throw new InvalidDataException($"item {id} has no name");

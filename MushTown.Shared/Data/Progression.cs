@@ -164,13 +164,16 @@ public static class Progression
     // The most V points a hero can hold (the Nodestone text: "maximum amount of V Points (x9999)").
     public const int MaxVPoints = 9999;
 
-    // Uses one V point item (a Nodestone): one leaves the USE bag and the hero
-    // gets the item's V points. False, and nothing changes, when the bag has none
-    // or the points would pass MaxVPoints.
-    public static bool UseVPointItem(CharaSlot chara, ItemData item)
+    // The most of a V point item (a gemstone) the hero can use at once: what the bag has, and what the 9999 cap leaves room for.
+    public static int MaxVPointUse(CharaSlot chara, ItemData item) =>
+        Math.Min(Inventory.Count(chara, "use", item.ItemId), (MaxVPoints - chara.VPoints) / item.VPoints);
+
+    // Uses count of a V point item: they leave the USE bag and the hero gets count times the item's
+    // V points. False, and nothing changes, when the bag has fewer or the points would pass MaxVPoints.
+    public static bool UseVPointItem(CharaSlot chara, ItemData item, int count = 1)
     {
-        if (chara.VPoints + item.VPoints > MaxVPoints || !Inventory.Remove(chara, "use", item.ItemId, 1)) return false;
-        chara.VPoints += item.VPoints;
+        if (chara.VPoints + item.VPoints * count > MaxVPoints || !Inventory.Remove(chara, "use", item.ItemId, count)) return false;
+        chara.VPoints += item.VPoints * count;
         return true;
     }
 

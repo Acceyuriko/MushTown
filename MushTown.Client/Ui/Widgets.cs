@@ -363,15 +363,20 @@ public sealed class HoverTip : Component
 {
     private readonly Func<string> _text;
     private readonly bool _above; // the bottom line of the screen puts its tip over the cursor
-    public HoverTip(Func<string> text, bool above = false) { _text = text; _above = above; }
+    private readonly int _wrapW; // 0 = never wraps (one line); a longer text wraps at this width
+    public HoverTip(Func<string> text, bool above = false, int wrapW = 0) { _text = text; _above = above; _wrapW = wrapW; }
 
     public void DrawAt(UiGfx gfx, TipAnchor anchor)
     {
-        var t = gfx.Ui.GetSmall(_text());
-        int w = t.Width + 12, h = t.Height + 6;
+        string text = _text();
+        if (text == "") return; // a tip that has nothing to say now (a disabled-only tip such as the MAX button) draws no box
+        var rows = gfx.Ui.Wrap(text, _wrapW > 0 ? _wrapW : 10000).Select(gfx.Ui.GetSmall).ToList(); // 10000 = wider than any one-line tip
+        int step = rows[0].Height + 2;
+        int w = rows.Max(r => r.Width) + 12, h = rows.Count * step + 4;
         var box = anchor.At(gfx, w, h, _above);
         DrawBox(gfx, box);
-        Text.Draw(gfx.Sb, gfx.Ui, t, new Rectangle(box.X + 6, box.Y, w - 12, h), Color.White);
+        for (int i = 0; i < rows.Count; i++)
+            Text.Draw(gfx.Sb, gfx.Ui, rows[i], new Rectangle(box.X + 6, box.Y + 2 + i * step, w - 12, step), Color.White);
     }
 
     // The dark rounded box of a tip: the 1px edge, then the rounded fill inside it (the V Matrix node tip draws the same box).

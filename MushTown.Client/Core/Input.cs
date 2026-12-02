@@ -263,7 +263,7 @@ public partial class MushTownGame
         bool shopPopupOpen = _shopQtyId != 0;
         bool dropPopupOpen = DropQtyOpen;
         bool quickKeyWaiting = KeyWindow is { QuickKeyWaiting: true }; // a strip cell waits for its new key: the key is not an action, not a step
-        _input.Capture = quickKeyWaiting || _chatWindow.Focused || _worldMapWindow.SearchFocused || _cashShopWindow.SearchFocused || shopPopupOpen || dropPopupOpen || _cashUseId != 0; // typing must not fire the actions the same keys bind
+        _input.Capture = quickKeyWaiting || _chatWindow.Focused || _worldMapWindow.SearchFocused || _cashShopWindow.SearchFocused || shopPopupOpen || dropPopupOpen || _cashUseId != 0 || _vstoneWindow.Show; // typing must not fire the actions the same keys bind
         _input.Poll(kb, new Point(mx, my), click, held, ms.ScrollWheelValue);
         if (quickKeyWaiting)
         {
@@ -285,6 +285,7 @@ public partial class MushTownGame
             UpdateDropPopupKeys(kb, (float)gameTime.ElapsedGameTime.TotalMilliseconds);
             UpdateDropPopupWheel();
         }
+        if (_vstoneWindow.Show) _vstoneWindow.UpdateKeys(kb, (float)gameTime.ElapsedGameTime.TotalMilliseconds);
         // Enter starts a chat line: the input row only shows while one is typed.
         // The check sits before the chat block, so the Enter that sends a line
         // cannot open the next one.

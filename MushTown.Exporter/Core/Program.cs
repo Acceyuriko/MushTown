@@ -36,7 +36,9 @@ using MushTown.Exporter;
 //             got the Miss word and effect/hurtdmg/Miss.png; an old hurtdmg.json has no Miss word and the client fails on a dodge).
 //           - the monster MP was added (the mob json got MaxMp from WZ info/maxMP; MP Eater absorbs it). Rerun export after the change;
 //             an old mob json has MaxMp 0.
-//   export  - the V point item was added (lists/vstones.json: Nodestone): item/2439869.json, its icon and manifest.VStones are new; an old assets/ lacks them.
+//   export  - the V point items were added (lists/vstones.json: the Nodestone and the gemstones, 15 ids): item/<id>.json, their icons and manifest.VStones are new; an old assets/ lacks them.
+//           Rerun export after the list changed.
+//   export (or `panel vmatrix`) - the Use Nodestones box was added (C3): assets/ui/vgem_*.png (the two boxes, the buttons, the result orb and text; see ExportVMatrixUi.cs). The client stops when one is missing.
 //   export (or the quick `vcore`) - the V Matrix node table changed (assets/vmatrix.json, see MushTown.Exporter/Export/ExportVCore.cs). The Matrix window reads it.
 //   export (or `panel vmatrix`) - the Matrix window was added: assets/ui/vmatrix_*.png (window, cells, digits, the skill window banner, one icon per node;
 //           see MushTown.Exporter/Export/ExportVMatrixUi.cs). The client stops at start when one is missing.

@@ -222,7 +222,7 @@ public sealed partial class VMatrixWindow
         return o;
     }
 
-    private static GameObject Label(Func<string> text, int x, int y, int px, Func<Color> ink, TextAlign align)
+    internal static GameObject Label(Func<string> text, int x, int y, int px, Func<Color> ink, TextAlign align)
     {
         var o = new GameObject { NoHit = true };
         o.Add(new Rect(new Rectangle(0, 0, 1, 1)));
@@ -230,13 +230,13 @@ public sealed partial class VMatrixWindow
         return o;
     }
 
-    private static GameObject PopButton(string stem, int x, int y, int w, int h, Action onClick, Func<bool> disabled, Func<string>? tip)
+    internal static GameObject PopButton(string stem, int x, int y, int w, int h, Action onClick, Func<bool> disabled, Func<string>? tip, int tipWrapW = 0)
     {
         var o = new GameObject();
         o.Add(new Rect(new Rectangle(x, y, w, h)));
         o.Add(new Button { Kind = ButtonKind.Click, OnClick = () => { if (!disabled()) onClick(); } });
         o.Add(new StateArt(stem, 0, 0, true, disabled));
-        if (tip != null) o.Add(new HoverTip(tip));
+        if (tip != null) o.Add(new HoverTip(tip, false, tipWrapW));
         return o;
     }
 
