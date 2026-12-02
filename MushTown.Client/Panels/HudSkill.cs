@@ -61,9 +61,10 @@ public partial class MushTownGame
     private Rectangle SkillTitleRect() => new(0, 0, SkillW, _skillLay.Get("titleH", 20));
 
     // The cells of one page: the default passives or the skills of the job. A skill that WZ marks invisible (Meteor Shower's passive, which is the same skill as the active) has no cell: it still works.
+    // A V skill whose node is at level 0 has none either (JobSkills.Listed); SaveMatrixChange builds the page again when a node level changes.
     private List<SkillView> SkillPageOf(int tab) => tab == SkillTabBeginner
         ? _passives.Rows.Select(r => new SkillView(r.Name, r.Icon, r.MaxLevel, r.MaxLevel, r.Desc, r.Effect, 0, true)).ToList()
-        : JobSkills.Listed(SkillJob, tab - 1, _wzSkills).Select(id => SkillViewOf(id)!).ToList();
+        : JobSkills.Listed(SkillJob, tab - 1, _wzSkills, NodeLevelOf).Select(id => SkillViewOf(id)!).ToList();
 
     // One skill as the cell and the tooltip show it: the skill window, the key window and the quick slots all read it from here.
     // Null for an id with no skill (an old save may bind one that is gone).
@@ -288,7 +289,7 @@ public sealed class SkillCell : Component, IDrawable
         TimerOverlay.Draw(gfx, new Rectangle(iconX, iconY, icon.Width, icon.Height), _timer(view));
         int textW = lay.Get("rowRightX", 136) - lay.Get("rowNameX", 38);
         gfx.Sb.Draw(Text.Fit(gfx, view.Name, textW), new Vector2(r.X + lay.Get("rowNameX", 38), r.Y + lay.Get("rowNameY", 3)), new Color(30, 30, 40));
-        gfx.Sb.Draw(gfx.Ui.GetSmall(view.MaxLevel.ToString()), new Vector2(r.X + lay.Get("rowSubX", 38), r.Y + lay.Get("rowSubY", 19)), new Color(105, 105, 115));
+        gfx.Sb.Draw(gfx.Ui.GetSmall(view.Level.ToString()), new Vector2(r.X + lay.Get("rowSubX", 38), r.Y + lay.Get("rowSubY", 19)), new Color(105, 105, 115));
     }
 }
 

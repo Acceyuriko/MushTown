@@ -16,6 +16,7 @@ public partial class MushTownGame
     {
         StartLocalWorld();
         if (_shot.Job != 0) { _save ??= new SaveData(); (_save.Slots[_slot] ??= DemoChara()).Job = _shot.Job; } // --job on a stat shot: the demo plays that class
+        PoseVLevel();
         if (_shot.Aim > 0) _fighter.ArcaneStacks = _shot.Aim; // the demo stack count shows in the buff bar (no hit needed)
         RefreshStats();
         if (_shot.Screen == "stat200" || (_shot.Screen == null && _shot.Job != 0)) ClampPoolsToMax(); // shots never update: the new character's first frame is done here
@@ -81,6 +82,15 @@ public partial class MushTownGame
             if (_shot.Blocks > 0) RunShotFly(2500); // the cast effects end first: the block is seen alone
             for (int i = 0; i < _shot.Blocks; i++) BlockStatus();
             RunShotFly(_shot.Flyms);
+            SnapCamera();
+            return;
+        }
+        if (wzSkill && _wzSkills[_shot.Skill].Traits.HasFlag(SkillTraits.NoEffectYet))
+        {
+            // A V skill with no effect yet (Poison Nova): the real key path (CastSkill) says so in the chat log; the shot shows the notice.
+            _save ??= new SaveData();
+            _save.Slots[_slot] ??= DemoChara();
+            CastSkill(_shot.Skill);
             SnapCamera();
             return;
         }
@@ -402,7 +412,7 @@ public partial class MushTownGame
     // The main cast of the --skill pose: the --weak cast before it, Mist Eruption's own mist, then the cast, its hits, and the --flyms run.
     private void ShotMainCast(MobWorld world, WzSkillData wz, Build build)
     {
-        int pct = (int)wz.Value("damage", wz.MaxLevel);
+        int pct = (int)wz.Value("damage", build); // the level of the posed build (a V skill: its node's level)
         if (_shot.Weak)
         {
             world.SkillStrike(_mapId, _mover.X, _mover.Y, _mover.FacingRight, new Random(1), build.WithPassive(ElementalWeakness.Prop, 100), wz.SkillId, pct);
@@ -457,7 +467,7 @@ public partial class MushTownGame
         else
         {
             if (wz.Traits.HasFlag(SkillTraits.GroundZone)) { _mover.X += _mover.FacingRight ? 400 : -400; SnapCamera(); } // a zone rings its caster: step aside so the two clouds stand apart
-            foreach (var h in world.SkillStrike(_mapId, _mover.X, _mover.Y, _mover.FacingRight, new Random(1), build with { CritPct = 0 }, wz.SkillId, (int)wz.Value("damage", wz.MaxLevel)))
+            foreach (var h in world.SkillStrike(_mapId, _mover.X, _mover.Y, _mover.FacingRight, new Random(1), build with { CritPct = 0 }, wz.SkillId, (int)wz.Value("damage", build)))
                 ApplyHit(h.Uid, h.Damage, h.HpLeft, true, h.Exp, h.Skill, h.Crit, h.Settle, h.MpGain);
             foreach (var l in world.TakeLaunches()) SpawnBall(l.Skill, l.FromX, l.FromY, l.ToX, l.ToY, l.DelayMs);
             ApplyWorldFx(world);

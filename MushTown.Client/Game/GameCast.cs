@@ -20,6 +20,8 @@ public partial class MushTownGame
         return _skillCost.Pay(_save?.Slots[_slot], wz, WzLv(wz), _fighter.Cooldowns, (int)_stats.IntValue(StatKey.MP_COST_PCT), CharaPassives()); // the passives carry the cooldown cut of the hyper passives
     }
 
+    private long _noEffectNoticeAt; // when the last "has no effect yet" notice was shown
+
     // One skill, whatever its shape: the binding table only says which skill
     // fired; the conditions stay here (the old per-key branches, id-keyed).
     private void CastSkill(int id)
@@ -32,6 +34,15 @@ public partial class MushTownGame
             default:
                 if (_wzSkills.TryGetValue(id, out var wz))
                 {
+                    if (wz.Traits.HasFlag(SkillTraits.NoEffectYet)) // a registered skill whose effect is not made: say so, once a second (a held key and a macro both come here), no MP, no cooldown
+                    {
+                        if (Environment.TickCount64 - _noEffectNoticeAt >= 1000)
+                        {
+                            _noEffectNoticeAt = Environment.TickCount64;
+                            LogEvent($"{wz.Name} has no effect yet.");
+                        }
+                        return;
+                    }
                     if (wz.Traits.HasFlag(SkillTraits.Toggle)) // a toggle skill (Inferno Aura): the key turns it on or off, whatever the pose, the lock or a ladder
                     {
                         ToggleSkill(wz);

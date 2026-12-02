@@ -217,12 +217,13 @@ public partial class MushTownGame
     {
         SaveChara();
         PushBuild();
+        _skillBuilt = false; // the skill window builds its page again: a V skill shows from level 1 and its tooltip is at the new level
     }
 
-    // A V skill node whose skill has an effect in this game (its WZ skill is exported, A1 to A4b add them): the tip is the skill window's tooltip at the node's level (the same view the skill window shows, SkillViewOf).
+    // A V skill node whose skill has an effect in this game (its WZ skill is exported and is not NoEffectYet: A1 to A4b make them): the tip is the skill window's tooltip at the node's level (the same view the skill window shows, SkillViewOf).
     // The other nodes (no effect yet, and the boost nodes: B5 adds their rows) keep the WZ description.
     internal SkillView? NodeSkillView(VNode node) =>
-        node.Kind == NodeKind.Boost ? null : node.Skills.Where(id => _wzSkills.TryGetValue(id, out var wz) && wz.VSkill).Select(SkillViewOf).FirstOrDefault();
+        node.Kind == NodeKind.Boost ? null : node.Skills.Where(id => _wzSkills.TryGetValue(id, out var wz) && wz.VSkill && !wz.Traits.HasFlag(SkillTraits.NoEffectYet)).Select(SkillViewOf).FirstOrDefault();
 
     internal VMatrixData VMatrix => _vmatrix;
 

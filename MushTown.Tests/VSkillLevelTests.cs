@@ -10,6 +10,7 @@ namespace MushTown.Tests;
 public class VSkillLevelTests
 {
     private const int DotPunisher = 400021001, ManaOverload = 400021000, EtherealForm = 400021060;
+    private const int TestVSkill = 400029999; // a V skill of the test's own: the generic cast path judges it (DoT Punisher has a server rule of its own since A1)
 
     private static readonly Build Mage = new(1000, 100, 200, 0, 0, Level: 200, WeaponType: (int)WeaponType.ShortStaff);
 
@@ -89,7 +90,7 @@ public class VSkillLevelTests
     public void Server_SkillStrike_ReadsTheCastersBuildLevel()
     {
         using var assets = new TempAssets();
-        var wz = new WzSkillData { SkillId = DotPunisher, MaxLevel = 3, Kind = WzSkillData.KindActive, VSkill = true };
+        var wz = new WzSkillData { SkillId = TestVSkill, MaxLevel = 3, Kind = WzSkillData.KindActive, VSkill = true };
         foreach (var (field, formula) in new[] { ("mpCon", "10"), ("damage", "100"), ("attackCount", "1"), ("mobCount", "x") }) wz.Common[field] = SkillFormula.Levels(formula, wz.MaxLevel);
         wz.Vectors["lt"] = new[] { -300, -100 };
         wz.Vectors["rb"] = new[] { 300, 100 };
@@ -99,8 +100,8 @@ public class VSkillLevelTests
         var world = new MobWorld(assets.Dir);
         world.EnterMap(7);
         foreach (int lv in new[] { 1, 2, 3 })
-            Assert.AreEqual(lv, world.SkillStrike(7, 0, 100, false, new Random(1), At(DotPunisher, lv), DotPunisher, 100).Select(h => h.Uid).Distinct().Count());
-        Assert.ThrowsException<InvalidDataException>(() => world.SkillStrike(7, 0, 100, false, new Random(1), Mage, DotPunisher, 100));
+            Assert.AreEqual(lv, world.SkillStrike(7, 0, 100, false, new Random(1), At(TestVSkill, lv), TestVSkill, 100).Select(h => h.Uid).Distinct().Count());
+        Assert.ThrowsException<InvalidDataException>(() => world.SkillStrike(7, 0, 100, false, new Random(1), Mage, TestVSkill, 100));
     }
 
     // The levels ride Build.Passives over the wire: the server holds the Build the client sent, with each V skill's level, and nothing else of the Matrix (no Node data).

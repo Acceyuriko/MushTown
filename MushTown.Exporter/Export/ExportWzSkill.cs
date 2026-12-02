@@ -224,8 +224,11 @@ public static partial class Export
         };
     }
 
+    // The img of the Skill category that holds a skill: the Link skills (80000000 to 99999999) are in the img of their id / 100 (80002762: 800027.img), every other skill in id / 10000 (400021001: 40002.img).
+    internal static string SkillImg(int id) => $"{(id is >= 80000000 and < 100000000 ? id / 100 : id / 10000):D3}.img";
+
     internal static Wz_Node WzSkillNode(WzRoot baseRoot, int id) =>
-        baseRoot.Find($"Skill/{(id >= 80000000 ? id / 100 : id / 10000):D3}.img/skill/{id:D7}") ?? throw new InvalidDataException($"skill {id} not found");
+        baseRoot.Find($"Skill/{SkillImg(id)}/skill/{id:D7}") ?? throw new InvalidDataException($"skill {id} not found");
 
     // The raw formula text of every number field of common (the String text takes its #names from here).
     private static Dictionary<string, string> WzSkillValues(WzRoot baseRoot, int id) =>

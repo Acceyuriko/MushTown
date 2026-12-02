@@ -25,7 +25,7 @@ public static partial class Export
             if (p.WzId != 0)
             {
                 string id = p.WzId.ToString("D7");
-                string img = (p.WzId >= 80000000 ? p.WzId / 100 : p.WzId / 10000).ToString("D3") + ".img";
+                string img = SkillImg(p.WzId);
                 var node = baseRoot.Find($"Skill/{img}/skill/{id}");
                 var strNode = str.Find($"Skill.img/{id}");
                 if (node == null || strNode == null)
@@ -72,8 +72,7 @@ public static partial class Export
     private static bool SavePassiveIcon(WzRoot baseRoot, WzRoot skill, int id, string path, string node = "icon")
     {
         string id7 = id.ToString("D7");
-        string img = (id >= 80000000 ? id / 100 : id / 10000).ToString("D3") + ".img";
-        string? link = baseRoot.Find($"Skill/{img}/skill/{id7}/{node}")?.Nodes["_outlink"]?.Value as string;
+        string? link = baseRoot.Find($"Skill/{SkillImg(id)}/skill/{id7}/{node}")?.Nodes["_outlink"]?.Value as string;
         if (link == null || !link.StartsWith("Skill/"))
         {
             Console.WriteLine($"passive skill {id7}: no icon link");

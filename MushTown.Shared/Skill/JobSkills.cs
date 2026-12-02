@@ -13,9 +13,10 @@ public static class JobSkills
     // The skill ids of pages I to V. A job with no skills has five empty pages.
     public static int[][] Pages(int job) => job == StatTables.FirePoisonMage ? FirePoison : None;
 
-    // The skills of one page (0..4) that the skill window shows: a skill that WZ marks invisible (Meteor Shower's passive: the same skill as the active) is still the job's (Has, Level) but has no cell.
-    public static IEnumerable<int> Listed(int job, int page, IReadOnlyDictionary<int, WzSkillData> wz) =>
-        Pages(job)[page].Where(id => !(wz.TryGetValue(id, out var data) && data.Invisible));
+    // The skills of one page (0..4) that the skill window shows: a skill that WZ marks invisible (Meteor Shower's passive: the same skill as the active) is still the job's (Has, Level) but has no cell,
+    // and a V skill whose node is at level 0 (vLevel gives the level of its node) is not shown until it has a level.
+    public static IEnumerable<int> Listed(int job, int page, IReadOnlyDictionary<int, WzSkillData> wz, Func<WzSkillData, int> vLevel) =>
+        Pages(job)[page].Where(id => !(wz.TryGetValue(id, out var data) && (data.Invisible || data.VSkill && vLevel(data) == 0)));
 
     public static bool Has(int job, int skillId) => Pages(job).Any(page => page.Contains(skillId));
 }

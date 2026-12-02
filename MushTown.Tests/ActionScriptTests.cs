@@ -13,7 +13,7 @@ public class ActionScriptTests
     [TestMethod]
     public void EveryScriptStep_IsAKnownAction()
     {
-        var scripts = new[] { PoisonBreath, EnergyBolt, PoisonMist, ElementalAdaptation, FlameOrb, Explosion, FlameSweep, MistEruption, MeteorShower, MegiddoFlame };
+        var scripts = new[] { PoisonBreath, EnergyBolt, PoisonMist, ElementalAdaptation, FlameOrb, Explosion, FlameSweep, MistEruption, MeteorShower, MegiddoFlame, DotPunisher };
         foreach (var step in scripts.SelectMany(script => script))
         {
             Assert.IsTrue(Net.Actions.Contains(step.Action), step.Action);
@@ -21,6 +21,13 @@ public class ActionScriptTests
         }
         Assert.AreEqual(WzSkillData.ActionScripts.Count, scripts.Length);
     }
+
+    // DoT Punisher's 5thDotPunisher: a wind-up (alert, 360 ms) and the swing (swingT1, 150 ms).
+    private static readonly List<ActionStep> DotPunisher = new()
+    {
+        new() { Action = "alert", Frame = 0, DelayMs = 360 },
+        new() { Action = "swingT1", Frame = 1, DelayMs = 150 },
+    };
 
     private static readonly List<ActionStep> PoisonBreath = new()
     {

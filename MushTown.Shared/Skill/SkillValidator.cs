@@ -51,10 +51,12 @@ public static class SkillValidator
         foreach (string key in spec.RequiredVectors)
             if (!wz.Vectors.ContainsKey(key))
                 throw new InvalidDataException($"skill {id} has no {key} vector{Rerun}");
+        var missing = spec.Children.Where(c => wz.Children.All(k => k.SkillId != c.Id)).Select(c => $"child {c.Id}").ToList(); // every child at once (Poison Chain has two)
+        if (missing.Count > 0)
+            throw new InvalidDataException($"skill {id} has no {string.Join(", ", missing)}{Rerun}");
         foreach (var (childId, childSpec) in spec.Children)
         {
-            var child = wz.Children.FirstOrDefault(c => c.SkillId == childId)
-                ?? throw new InvalidDataException($"skill {id} has no child {childId}{Rerun}");
+            var child = wz.Children.First(c => c.SkillId == childId);
             foreach (var part in childSpec.Early.Concat(childSpec.Late))
                 CheckPart(child, part);
         }

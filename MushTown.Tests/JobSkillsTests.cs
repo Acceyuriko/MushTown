@@ -25,11 +25,40 @@ public class JobSkillsTests
             [WzSkillData.MeteorShower] = new() { SkillId = WzSkillData.MeteorShower },
             [WzSkillData.MeteorPassive] = new() { SkillId = WzSkillData.MeteorPassive, Invisible = true },
         };
-        var listed = JobSkills.Listed(StatTables.FirePoisonMage, 3, wz).ToList();
+        var listed = JobSkills.Listed(StatTables.FirePoisonMage, 3, wz, _ => 1).ToList();
         Assert.IsTrue(listed.Contains(WzSkillData.MeteorShower));
         Assert.IsFalse(listed.Contains(WzSkillData.MeteorPassive));
         Assert.AreEqual(JobSkills.Pages(StatTables.FirePoisonMage)[3].Length - 1, listed.Count); // only that one is hidden
         Assert.IsTrue(JobSkills.Has(StatTables.FirePoisonMage, WzSkillData.MeteorPassive));
+    }
+
+    // The page V (index 4) is the four V skills in the order of the Matrix nodes; three of them have no effect yet (SkillTraits.NoEffectYet), DoT Punisher has.
+    [TestMethod]
+    public void PageV_IsTheFourVSkills_ThreeAreNoEffectYet()
+    {
+        CollectionAssert.AreEqual(new[] { WzSkillData.DotPunisher, WzSkillData.PoisonNova, WzSkillData.ElementalFury, WzSkillData.PoisonChain }, JobSkills.Pages(StatTables.FirePoisonMage)[4]);
+        var registry = SkillRegistry.Default;
+        Assert.AreEqual(SkillTraits.None, registry.Find(WzSkillData.DotPunisher)!.Traits);
+        foreach (int id in new[] { WzSkillData.PoisonNova, WzSkillData.ElementalFury, WzSkillData.PoisonChain })
+            Assert.AreEqual(SkillTraits.NoEffectYet, registry.Find(id)!.Traits);
+    }
+
+    // A V skill whose node is at level 0 is not listed in the skill window; at level 1 it is. A skill that is no V skill is listed whatever the level function says.
+    [TestMethod]
+    public void Listed_HidesAVSkillAtLevel0()
+    {
+        var wz = new Dictionary<int, WzSkillData>
+        {
+            [WzSkillData.DotPunisher] = new() { SkillId = WzSkillData.DotPunisher, VSkill = true },
+            [WzSkillData.PoisonNova] = new() { SkillId = WzSkillData.PoisonNova, VSkill = true },
+            [WzSkillData.ElementalFury] = new() { SkillId = WzSkillData.ElementalFury, VSkill = true },
+            [WzSkillData.PoisonChain] = new() { SkillId = WzSkillData.PoisonChain, VSkill = true },
+            [WzSkillData.MeteorShower] = new() { SkillId = WzSkillData.MeteorShower },
+        };
+        CollectionAssert.AreEqual(new[] { WzSkillData.PoisonNova, WzSkillData.ElementalFury, WzSkillData.PoisonChain },
+            JobSkills.Listed(StatTables.FirePoisonMage, 4, wz, v => v.SkillId == WzSkillData.DotPunisher ? 0 : 1).ToArray());
+        Assert.AreEqual(4, JobSkills.Listed(StatTables.FirePoisonMage, 4, wz, _ => 1).Count());
+        Assert.IsTrue(JobSkills.Listed(StatTables.FirePoisonMage, 3, wz, _ => 0).Contains(WzSkillData.MeteorShower), "a skill of another page is not a V skill: the level does not hide it");
     }
 
     [TestMethod]

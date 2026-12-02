@@ -51,7 +51,7 @@ public partial class MushTownGame
         //   worldmap poses the world map window: worldmapsearch with the search window, worldmapask the confirm box,
         //     worldmapcombo the open area list, worldmapworld the open world list, worldmapmaps the open map list,
         //     worldmaproot the Arcane River root page after Arcane River is picked in the first list.
-        //   keyskills is the key window with Energy Bolt, Meditation, Flame Orb, Poison Breath, Explosion and Elemental Adaptation on the keys 2 to 7 (the strip shows them too; Meditation is a passive that an old save may keep on a key):
+        //   keyskills is the key window with Energy Bolt, Meditation, Flame Orb, Poison Breath, Explosion and Elemental Adaptation on the keys 2 to 7 and the four V skills on 8, 9, 0 and minus (the strip shows them too; Meditation is a passive that an old save may keep on a key):
         //     park --hover on a key of the keyboard or a cell of the strip to see the skill tooltip.
         //   keys poses the key window: quickedit has the Quick Slots button clicked and the Q cell picked, quickeditswap
         //     has W pressed on the Q cell (two cells swap keys), quickeditnocap has Backspace, CapsLock, right Shift,
@@ -80,7 +80,7 @@ public partial class MushTownGame
         //     vstoneunlockedpts its second page (the V points of the other two).
         //   vmatrixlocked the V Matrix window with a fresh character (4955 V points): True Arachnid Reflection and Solar Crest (the GemOnly nodes) stay locked, --hover <x,y> on one shows its locked tip;
         //     vmatrixopened the same with True Arachnid Reflection opened by its gem and its upgrade box up (it is raised like any common node).
-        //   vmatrixtip the V Matrix window with the DoT Punisher node at level 15 and a demo of that V skill (DemoVSkill: its WZ numbers and text, the icon of Flame Orb: no V skill is exported until A1); --hover 488,190 on the node shows its
+        //   vmatrixtip the V Matrix window with the DoT Punisher node (the real V skill, 400021001) at level 15; --hover 488,190 on the node shows its
         //     tip: the skill tooltip at the node's level. Every other node (no V skill with an effect) keeps the WZ description. vmatrixtip0 is the same with the node at level 0: the tip has no
         //     current level and no effect rows, only the name, the icon, the master level, the description and the Next Rank row.
         //   job / job2 pose the job screen (--job picks the class; job2 the second card page); setup poses the
@@ -152,7 +152,7 @@ public partial class MushTownGame
             }
             ShowWindow(HotkeyAction.Equip);
         }
-        if (shotScreen is "skill" or "skillscroll") { _showSkill = true; _skillTab = _shot.SkillTab; }
+        if (shotScreen is "skill" or "skillscroll") { _showSkill = true; _skillTab = _shot.SkillTab; PoseVLevel(); }
         if (shotScreen == "skillscroll") _skillScroll = int.MaxValue; // the beginner list at its end (the build clamps it)
         if (shotScreen is "quest" or "questask" or "questforfeit" or "questpick") _showQuest = true;
         if (shotScreen == "settings") _showSettings = true;
@@ -182,6 +182,10 @@ public partial class MushTownGame
             table["D5"] = $"Skill:{WzSkillData.PoisonBreath}";
             table["D6"] = $"Skill:{WzSkillData.Explosion}";
             table["D7"] = $"Skill:{WzSkillData.ElementalAdaptation}";
+            table["D8"] = $"Skill:{WzSkillData.DotPunisher}"; // the four V skills on 8, 9, 0 and the minus key
+            table["D9"] = $"Skill:{WzSkillData.PoisonNova}";
+            table["D0"] = $"Skill:{WzSkillData.ElementalFury}";
+            table["OemMinus"] = $"Skill:{WzSkillData.PoisonChain}";
             KeyWindow?.Open();
         }
         if (shotScreen is "quickedit" or "quickeditswap" or "quickeditnocap") // the strip key editing: the Q cell picked; the swap shot has pressed W on it; the nocap shot has pressed five keys without cap art on cells 0..4
@@ -254,9 +258,7 @@ public partial class MushTownGame
         {
             var chara = _save!.Slots[_slot]!;
             chara.VPoints = 4955;
-            var demo = DemoVSkill();
-            _wzSkills[demo.SkillId] = demo;
-            chara.NodeLevels[VMatrix.Nodes.First(n => n.Skills.Contains(demo.SkillId)).Id] = shotScreen == "vmatrixtip" ? 15 : 0;
+            chara.NodeLevels[VMatrix.Nodes.First(n => n.Skills.Contains(WzSkillData.DotPunisher)).Id] = shotScreen == "vmatrixtip" ? 15 : 0;
             ShowWindow(HotkeyAction.VMatrix);
         }
         if (shotScreen is "vmatrixlocked" or "vmatrixopened") // the two GemOnly nodes are locked until their gem opens them: vmatrixopened has True Arachnid Reflection opened and its upgrade box up
@@ -336,21 +338,9 @@ public partial class MushTownGame
         if (shotScreen != null) GameLog("MushTown saves menu shot");
     }
 
-    // The DoT Punisher node of Skill/40002.img/skill/400021001 as the vmatrixtip shot poses it: the WZ common formulas and the String.wz text, the icon of Flame Orb (an exported icon; the real one comes with A1). Only this shot builds it.
-    private static WzSkillData DemoVSkill()
+    // --vlevel: the DoT Punisher node of the shot's character stands at that level (0 hides the skill on the V page); no option, no change.
+    private void PoseVLevel()
     {
-        var wz = new WzSkillData
-        {
-            SkillId = 400021001,
-            Name = "DoT Punisher",
-            MaxLevel = 30,
-            VSkill = true,
-            Icon = "skill/wz/2101004/icon.png",
-            Desc = new() { "Summons flame orbs from another dimension to pursue enemies. The flame orbs target the boss with the highest HP first. The number of orbs you summon depends on how many damage-over-time stacks you have on enemies." },
-            EffectTemplate = "MP Cost: #mpCon, Flame Orbs Created: #x, Damage Per Orb: #damage%, Number of Attacks: #attackCount, Duration: #time sec\nFlame Orb Damage: #dot% damage every #dotInterval sec for #dotTime sec.\nThis skill summons 1 additional orb for every #y of your damage over time stack(s) on enemies in range. Up to #z Flame Orbs can be summoned in total.\nWhen multiple orbs hit a single target, their Final Damage is reduced by #w%, starting with the second orb.\nCooldown: #cooltime sec.",
-        };
-        foreach (var (field, formula) in new[] { ("damage", "400+15*x"), ("attackCount", "5"), ("cooltime", "25"), ("time", "20"), ("x", "15"), ("y", "1"), ("dot", "200+3*x"), ("dotInterval", "1"), ("dotTime", "8"), ("mpCon", "500"), ("w", "45"), ("z", "25") })
-            wz.Common[field] = SkillFormula.Levels(formula, wz.MaxLevel);
-        return wz;
+        if (_shot.VLevel >= 0) Chara!.NodeLevels[VMatrix.Nodes.First(n => n.Skills.Contains(WzSkillData.DotPunisher)).Id] = _shot.VLevel;
     }
 }
