@@ -171,7 +171,7 @@ public static partial class Export
             Environment.ExitCode = 1;
             return;
         }
-        if (!ExportPotions(item, str, outDir) || !ExportMesoIcons(item, outDir))
+        if (!ExportPotions(item, str, outDir) || !ExportVStones(etc, item, str, outDir) || !ExportMesoIcons(item, outDir))
         {
             Environment.ExitCode = 1;
             return;
@@ -260,6 +260,7 @@ public static partial class Export
         WriteJson(Path.Combine(outDir, "manifest.json"), new ManifestData
         {
             Potions = PotionIds.OrderBy(x => x).ToList(),
+            VStones = VStoneIds.OrderBy(x => x).ToList(),
             Equips = GearIds.OrderBy(x => x).ToList(),
             CashItems = CashCoupons.Select(c => c.Id).OrderBy(x => x).ToList(),
             DamageSkins = DamageSkinList.Select(r => r.Skin).OrderBy(x => x).ToList(),

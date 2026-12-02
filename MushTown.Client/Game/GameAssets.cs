@@ -86,11 +86,13 @@ public partial class MushTownGame
             var item = LoadJson<ItemData>(f);
             _items[item.ItemId] = item;
         }
-        _potions = _items.Values.Where(d => d.Slot == null && !d.Cash && d.DamageSkin == 0).Select(d => d.ItemId).OrderBy(id => id).ToList();
+        _potions = _items.Values.Where(d => d.Slot == null && !d.Cash && d.DamageSkin == 0 && d.VPoints == 0).Select(d => d.ItemId).OrderBy(id => id).ToList();
         _equips = _items.Values.Where(d => d.Slot != null && !d.Cash).Select(d => d.ItemId).OrderBy(id => id).ToList();
-        foreach (int id in _manifest.Potions.Concat(_manifest.Equips).Concat(_manifest.CashItems)) // the ship list proves complete: listed but unscanned fails here
+        foreach (int id in _manifest.Potions.Concat(_manifest.VStones).Concat(_manifest.Equips).Concat(_manifest.CashItems)) // the ship list proves complete: listed but unscanned fails here
             if (!_items.ContainsKey(id))
                 throw new InvalidDataException($"manifest lists item {id} with no exported def");
+        if (!_items.ContainsKey(ItemData.Nodestone)) // every new hero starts with Nodestones: an old assets/ lacks the def
+            throw new InvalidDataException($"Nodestone {ItemData.Nodestone} has no exported def (rerun export)");
         foreach (int id in ItemData.StarterEquips) // the starter kit must be exported: an old assets/ lacks it
             if (!_items.ContainsKey(id))
                 throw new InvalidDataException($"starter equip {id} has no exported def (rerun export)");

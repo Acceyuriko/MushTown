@@ -161,6 +161,19 @@ public static class Progression
         return true;
     }
 
+    // The most V points a hero can hold (the Nodestone text: "maximum amount of V Points (x9999)").
+    public const int MaxVPoints = 9999;
+
+    // Uses one V point item (a Nodestone): one leaves the USE bag and the hero
+    // gets the item's V points. False, and nothing changes, when the bag has none
+    // or the points would pass MaxVPoints.
+    public static bool UseVPointItem(CharaSlot chara, ItemData item)
+    {
+        if (chara.VPoints + item.VPoints > MaxVPoints || !Inventory.Remove(chara, "use", item.ItemId, 1)) return false;
+        chara.VPoints += item.VPoints;
+        return true;
+    }
+
     // Damage skin storage: the WZ canvas has 7x5 cells; a switch costs
     // 100,000 mesos (Etc/DamageSkinSaveInfo.img change_fee).
     public const int DamageSkinSlots = 35;

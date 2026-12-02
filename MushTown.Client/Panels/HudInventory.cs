@@ -671,6 +671,11 @@ public partial class MushTownGame
             PlaySfx("click");
             OpenCashUse(id);
         }
+        else if (act == HandAct.VPointAdded)
+        {
+            SaveChara();
+            PlaySfx("click");
+        }
         else if (act == HandAct.SkinChanged)
         {
             SaveChara();

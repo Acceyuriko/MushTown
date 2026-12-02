@@ -86,7 +86,7 @@ public partial class MushTownGame
             Mp = Progression.MaxMp(7),
             Str = 28,
             Dex = 10,
-            Use = new Dictionary<int, int> { { ItemData.RedPotion, 20 }, { ItemData.BluePotion, 10 } },
+            Use = new Dictionary<int, int> { { ItemData.RedPotion, 20 }, { ItemData.BluePotion, 10 }, { ItemData.Nodestone, SaveStore.NewHeroNodestones } },
             Equips = new List<int>(ItemData.StarterEquips),
             EquipBag = new Dictionary<int, int> { { ItemData.IslandRing, 1 }, { ItemData.LongSword, 1 }, { ItemData.LolicoArmor, 1 } },
             KeyPresets = DemoPresets(),

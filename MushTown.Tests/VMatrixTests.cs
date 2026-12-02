@@ -66,28 +66,15 @@ public class VMatrixTests
         Assert.AreEqual((1, 1, 2, 2), (data.LevelCost(node, 1), data.LevelCost(node, 40), data.LevelCost(node, 41), data.LevelCost(node, 60)));
     }
 
-    // The whole table: 4 x 186 + 6 x 80 + 19 x 193 = 4891 V points. The nodes this game makes (14 common + 4 job + 6 boost): 744 + 480 + 14 x 193 = 3926.
+    // The whole table: 4 x 186 + 6 x 80 + 19 x 193 = 4891 V points.
     [TestMethod]
-    public void TotalToMax_WholeTable_AndWhatTheGameMakes()
+    public void TotalToMax_WholeTable()
     {
         var data = Data();
         Assert.AreEqual(744, data.TotalToMax(data.Nodes.Where(n => n.Kind == NodeKind.Job)));
         Assert.AreEqual(480, data.TotalToMax(data.Nodes.Where(n => n.Kind == NodeKind.Boost)));
         Assert.AreEqual(3667, data.TotalToMax(data.Nodes.Where(n => n.Kind == NodeKind.Common)));
         Assert.AreEqual(4891, data.TotalToMax(data.Nodes));
-        Assert.AreEqual(3926, data.TotalToMax(data.Nodes.Where(n => VMatrixData.Scope(n) == NodeScope.Done)));
-    }
-
-    // The nodes can be told apart as done / later / skipped: 14 + 2 + 3 common nodes, and the job and boost nodes are all done.
-    [TestMethod]
-    public void Scope_FourteenDone_TwoLater_ThreeSkipped()
-    {
-        var data = Data();
-        var common = data.Nodes.Where(n => n.Kind == NodeKind.Common).ToList();
-        Assert.AreEqual((14, 2, 3), (common.Count(n => VMatrixData.Scope(n) == NodeScope.Done), common.Count(n => VMatrixData.Scope(n) == NodeScope.Later), common.Count(n => VMatrixData.Scope(n) == NodeScope.Skip)));
-        CollectionAssert.AreEquivalent(new[] { 10000024, 10000031 }, common.Where(n => VMatrixData.Scope(n) == NodeScope.Later).Select(n => n.Id).ToArray());
-        CollectionAssert.AreEquivalent(new[] { 10000010, 10000001, 10000036 }, common.Where(n => VMatrixData.Scope(n) == NodeScope.Skip).Select(n => n.Id).ToArray());
-        Assert.IsTrue(data.Nodes.Where(n => n.Kind != NodeKind.Common).All(n => VMatrixData.Scope(n) == NodeScope.Done));
     }
 
     // A new hero: no V point, every job node at level 1, the others at 0.
@@ -120,29 +107,33 @@ public class VMatrixTests
         Assert.AreEqual((0, 1), (hero.VPoints, VMatrixData.Level(hero, common)));
     }
 
-    // Only a Done node can be raised, with any amount of V points.
+    // Every one of the 29 nodes can be raised under the same rule.
     [TestMethod]
-    public void TryUpgrade_RefusesNodesThatAreLaterOrSkipped()
+    public void TryUpgrade_AllNodesUpgradeTheSameWay()
     {
         var data = Data();
-        var hero = new CharaSlot { VPoints = 5000 };
-        Assert.IsFalse(data.TryUpgrade(hero, data.Node(10000024), 1)); // Later
-        Assert.IsFalse(data.TryUpgrade(hero, data.Node(10000010), 1)); // Skip
-        Assert.AreEqual(5000, hero.VPoints);
-        Assert.AreEqual(0, hero.NodeLevels.Count);
+        Assert.AreEqual(29, data.Nodes.Count);
+        foreach (var node in data.Nodes)
+        {
+            var hero = new CharaSlot { VPoints = 5000 };
+            int to = VMatrixData.FreeLevel(node) + 1;
+            Assert.IsTrue(data.TryUpgrade(hero, node, to), $"node {node.Id}");
+            Assert.AreEqual(5000 - data.Cost(node, VMatrixData.FreeLevel(node), to), hero.VPoints);
+            Assert.AreEqual(to, VMatrixData.Level(hero, node));
+        }
     }
 
-    // Raising every node the game makes to its max takes 3926 points (the nodes that are not Done cannot be raised), and a raise never changes the hero's total.
+    // Raising every node to its max takes 4891 points, and a raise never changes the hero's total.
     [TestMethod]
     public void Total_StaysTheSame_WhenPointsMoveIntoNodes()
     {
         var data = Data();
-        var hero = new CharaSlot { VPoints = 4000 };
-        Assert.AreEqual(4000, data.Total(hero));
+        var hero = new CharaSlot { VPoints = 5000 };
+        Assert.AreEqual(5000, data.Total(hero));
         foreach (var node in data.Nodes) data.TryUpgrade(hero, node, node.MaxLevel);
-        Assert.AreEqual(4000 - 3926, hero.VPoints);
-        Assert.AreEqual(3926, data.Refundable(hero));
-        Assert.AreEqual(4000, data.Total(hero));
+        Assert.AreEqual(5000 - 4891, hero.VPoints);
+        Assert.AreEqual(4891, data.Refundable(hero));
+        Assert.AreEqual(5000, data.Total(hero));
     }
 
     // The reset gives every point back and sets the nodes to their free levels (job nodes stay at 1), and costs ResetMeso.

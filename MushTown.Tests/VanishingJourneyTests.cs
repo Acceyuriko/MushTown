@@ -91,14 +91,14 @@ public sealed class VanishingJourneyTests
         Assert.IsTrue(pay.Amount >= 1200 && pay.Amount <= 1800);
     }
 
-    // The table also pays potions (the same design chance as the other mobs).
+    // The table also pays potions (the same design chance as the other mobs); the Nodestone row has its own test (NodestoneTests).
     [TestMethod]
     public void HappyErda_TablePaysPotions()
     {
         var data = JsonSerializer.Deserialize<DropData>(File.ReadAllText(Path.Combine(Root, "drops", $"{HappyErda}.json")))!;
         var table = new DropTable(data);
         var ids = Enumerable.Range(0, 200).SelectMany(seed => table.Roll(new Random(seed)))
-            .Where(d => d.kind == DropKind.Item).Select(d => d.id).Distinct().ToList();
+            .Where(d => d.kind == DropKind.Item && d.id != ItemData.Nodestone).Select(d => d.id).Distinct().ToList();
         CollectionAssert.AreEquivalent(new[] { 2000002, 2000006 }, ids);
     }
 }

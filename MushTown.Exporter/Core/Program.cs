@@ -36,6 +36,7 @@ using MushTown.Exporter;
 //             got the Miss word and effect/hurtdmg/Miss.png; an old hurtdmg.json has no Miss word and the client fails on a dodge).
 //           - the monster MP was added (the mob json got MaxMp from WZ info/maxMP; MP Eater absorbs it). Rerun export after the change;
 //             an old mob json has MaxMp 0.
+//   export  - the V point item was added (lists/vstones.json: Nodestone): item/2439869.json, its icon and manifest.VStones are new; an old assets/ lacks them.
 //   export (or the quick `vcore`) - the V Matrix node table changed (assets/vmatrix.json, see MushTown.Exporter/Export/ExportVCore.cs). Nothing reads it yet.
 //   sound   - once after the decoder changed (every wav is encoded again). It exports only the sounds: the effects, the bgm of
 //             each map and the login theme.

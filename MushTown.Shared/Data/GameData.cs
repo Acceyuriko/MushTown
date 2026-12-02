@@ -289,6 +289,7 @@ public sealed class ItemData
     // name is unfit.)
     public const int RedPotion = 2000000; // +50 HP (spec hp)
     public const int BluePotion = 2000003; // +100 MP (spec mp)
+    public const int Nodestone = 2439869; // Nodestone (Use): double-click gives 1 V point; every new hero starts with SaveStore.NewHeroNodestones
     public const int Mop = 1442004; // Janitor's Mop (Wp, PAD 47): Mushmom purse
     public const int Sergeant = 1040039; // Red Sergeant (Ma, DEX 1/PDD 25): orange rare
     public const int BambooRing = 1112134; // Bamboo Name Tag Ring (Ri, plate 58): cash shop (later)
@@ -450,6 +451,7 @@ public sealed class ItemData
     public bool Cash { get; set; } // WZ info/cash: cash-shop cosmetic or utility, not normal gear or a consumable
     public int Cosmetic { get; set; } // WZ spec/cosmetic: the hair/face look a coupon gives (0 = not a coupon)
     public int DamageSkin { get; set; } // the damage skin a coupon gives (Etc/DamageSkin.img id; 0 = not a damage skin coupon)
+    public int VPoints { get; set; } // the V points one use gives (Etc/VCore.img coreGemstone vPoint; 0 = not a V point item)
 }
 
 // Basic damage skin digits: assets/effect/dmg.json (BasicEff.img NoRed0,

@@ -8,6 +8,7 @@ namespace MushTown.Exporter;
 public static partial class Export
 {
     private static readonly int[] PotionIds = ExportList.Load("potions");
+    private static readonly int[] VStoneIds = ExportList.Load("vstones");
 
     // One gear row: the img path, the beginner doll part it replaces (null =
     // no beginner part), and whether the exporter writes doll frames. A row
@@ -232,6 +233,47 @@ public static partial class Export
             WriteJson(Path.Combine(outDir, "item", $"{id}.json"), data);
         }
         Console.WriteLine($"potions: {string.Join(" ", PotionIds)}");
+        return true;
+    }
+
+    // The V point items of lists/vstones.json (Nodestone). VPoints is the vPoint of the
+    // Etc/VCore.img coreGemstone group that lists the id; the name, text and icon are the
+    // item's own WZ nodes. A stone that also opens a node (openCore) is not a plain one: fail.
+    private static bool ExportVStones(WzRoot etc, WzRoot item, WzRoot str, string outDir)
+    {
+        foreach (int id in VStoneIds)
+        {
+            string key = id.ToString("D8");
+            string path = $"Consume/{key[..4]}.img/{key}";
+            var info = item.Find($"{path}/info");
+            var gem = etc.Find("VCore.img/coreGemstone")?.Nodes
+                .FirstOrDefault(g => g.Nodes["id"]?.Nodes.Any(n => Convert.ToInt32(n.Value) == id) == true);
+            if (info == null || gem == null || gem.Nodes["openCore"] != null || Int(gem, "vPoint") <= 0)
+            {
+                Console.WriteLine($"V stone {id} has no info, or is not a plain coreGemstone with vPoint");
+                return false;
+            }
+            string name = str.Find($@"Consume.img\{id}\name")?.GetValueEx<string>("") ?? "";
+            var data = new ItemData
+            {
+                ItemId = id,
+                Name = name,
+                Image = $"item/{id}.png",
+                Price = Int(info, "price"),
+                VPoints = Int(gem, "vPoint"),
+                Desc = CleanDesc(str.Find($@"Consume.img\{id}\desc")?.GetValueEx<string>("") ?? "", ""),
+                IconW = UiPng.Width(item, "Item", $"{path}/info/icon"),
+            };
+            if (name == "" || data.Price <= 0 || data.IconW <= 0)
+            {
+                Console.WriteLine($"V stone {id} has no name, no price or no icon width");
+                return false;
+            }
+            if (!UiPng.Save(item, "Item", $"{path}/info/icon", Path.Combine(outDir, data.Image)))
+                return false;
+            WriteJson(Path.Combine(outDir, "item", $"{id}.json"), data);
+        }
+        Console.WriteLine($"v stones: {string.Join(" ", VStoneIds)}");
         return true;
     }
 
