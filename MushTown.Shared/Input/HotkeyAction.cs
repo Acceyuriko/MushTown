@@ -3,7 +3,7 @@ namespace MushTown.Shared;
 // Every action a key can open. The key window lists every official icon of
 // the KeyConfig art, implemented or not: an action with no window behind it
 // simply does nothing when its key fires, so the pool doubles as the list of
-// what is still missing. PartySearch, PartyAsk, PartyHp, GuideCard, MacroList and
+// what is still missing. PartySearch, PartyAsk, PartyHp, GuideCard, MacroList, VMatrix and
 // Settings have no icon of their own, so the pool has no cell for them.
 public enum HotkeyAction
 {
@@ -26,6 +26,7 @@ public enum HotkeyAction
     MacroList,   // no key: the skill window's MACRO NOTIFIER button opens it
     Equip,       // E: the equipment window
     CashShop,    // no key: the MENU window opens the cash shop
+    VMatrix,     // no key: the MENU window and the skill window's V page open the V Matrix
     Attack,      // Ctrl: the basic swing
     Jump,        // Alt: the jump
     Talk,        // Space: talk to the nearest NPC

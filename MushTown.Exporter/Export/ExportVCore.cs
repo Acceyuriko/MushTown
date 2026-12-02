@@ -9,7 +9,7 @@ namespace MushTown.Exporter;
 //   vSkill/coreGroup/212/{skill,enforce,common} -> the nodes in that order (job, boost, common); each node is read from vSkill/CoreData/<id> (name, desc, type, maxLevel, connectSkill).
 // Only the node table is exported. The art (node icons, the window) is B3's; the special nodes (CoreData type 2) and the gemstones are not made; Etc/VMatrixOption.img is the old fragment
 // matrix (slot counts equipSlotMin 12 .. equipSlotMax 30, slotExpansionMeso, the craft costs): the new window does not use it (research v-matrix-ui-and-nodes 2.3), so nothing of it is exported.
-// Rerun `vcore` (or `export`) when the table changes. The client does not read the file yet (the Matrix window will).
+// Rerun `vcore` (or `export`) when the table changes. The Matrix window reads the file.
 public static partial class Export
 {
     private const int VCoreGroup = 212; // coreGroup/212: the Fire/Poison Mage line
@@ -47,12 +47,17 @@ public static partial class Export
                 {
                     Id = id,
                     Name = Str(core, "name"),
-                    Desc = Str(core, "desc"),
+                    Desc = CleanDesc(Str(core, "desc"), ""), // the WZ text has a literal backslash-n for a line break (and may carry #c color marks): the item exporter's cleaner
                     Kind = kind,
                     MaxLevel = Int(core, "maxLevel"),
                     Skills = core.Nodes["connectSkill"].Nodes.OrderBy(n => int.Parse(n.Text)).Select(n => Convert.ToInt32(n.Value)).ToList(),
                 });
             }
+        }
+        if (data.Nodes.FirstOrDefault(n => n.Name.Contains('\\') || n.Desc.Contains('\\')) is { } bad) // a literal backslash would be drawn as two letters
+        {
+            Console.WriteLine($"node {bad.Id} has a backslash in its name or text");
+            return false;
         }
         WriteJson(Path.Combine(outDir, "vmatrix.json"), data);
         Console.WriteLine($"vmatrix: group {VCoreGroup}, {data.Nodes.Count(n => n.Kind == NodeKind.Job)} job + {data.Nodes.Count(n => n.Kind == NodeKind.Boost)} boost + " +

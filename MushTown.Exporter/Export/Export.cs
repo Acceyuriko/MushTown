@@ -22,6 +22,9 @@ public static partial class Export
             return ExportPassiveSkills(WzRoot.LoadBase(ExporterPaths.DataDir, packs: true), WzRoot.LoadCategory(ExporterPaths.DataDir, "Skill"),
                 WzRoot.LoadCategory(ExporterPaths.DataDir, "String"), WzRoot.LoadCategory(ExporterPaths.DataDir, "Item"), outDir);
         var ui = WzRoot.LoadCategory(ExporterPaths.DataDir, "UI");
+        if (name == "vmatrix")
+            return ExportVMatrixUi(ui, WzRoot.LoadCategory(ExporterPaths.DataDir, "Etc"), WzRoot.LoadCategory(ExporterPaths.DataDir, "Skill"),
+                WzRoot.LoadBase(ExporterPaths.DataDir, packs: true), outDir);
         // The two map exporters read the same two categories, so load them once
         // (LoadCategory does not cache).
         if (name == "map")
@@ -247,7 +250,7 @@ public static partial class Export
             || !ExportQuestUi(ui, outDir) || !ExportMapUi(ui, baseRoot, str, outDir) || !ExportWorldMap(ui, baseRoot, str, outDir) || !ExportKeyUi(ui, outDir)
             || !ExportMenuUi(ui, outDir) || !ExportQuickMenuUi(ui, outDir) || !ExportChatUi(ui, outDir)
             || !ExportShopUi(ui, outDir) || !ExportBuffUi(ui, outDir)
-            || !ExportGuideUi(ui, outDir) || !ExportPartyUi(ui, outDir))
+            || !ExportGuideUi(ui, outDir) || !ExportPartyUi(ui, outDir) || !ExportVMatrixUi(ui, etc, skill, baseRoot, outDir))
         {
             Environment.ExitCode = 1;
             return;

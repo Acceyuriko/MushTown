@@ -32,6 +32,7 @@ public sealed class MenuWindow : UiWindow
         (1, 0, Feature.Equip),     // Equipment
         (1, 2, Feature.Inventory), // Inventory
         (2, 0, Feature.Skill),     // Skills
+        (2, 1, Feature.VMatrix),   // V Matrix
         (3, 1, Feature.Quest),     // Quests
         (3, 3, Feature.WorldMap),  // World Map
         (6, 2, Feature.Guide),     // Guides

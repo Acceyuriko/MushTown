@@ -370,9 +370,15 @@ public sealed class HoverTip : Component
         var t = gfx.Ui.GetSmall(_text());
         int w = t.Width + 12, h = t.Height + 6;
         var box = anchor.At(gfx, w, h, _above);
-        Round.Fill(gfx, box, 5, new Color(105, 110, 120)); // the 1px edge, then the rounded fill inside it
-        Round.Fill(gfx, new Rectangle(box.X + 1, box.Y + 1, w - 2, h - 2), 4, new Color(40, 44, 52, 235));
+        DrawBox(gfx, box);
         Text.Draw(gfx.Sb, gfx.Ui, t, new Rectangle(box.X + 6, box.Y, w - 12, h), Color.White);
+    }
+
+    // The dark rounded box of a tip: the 1px edge, then the rounded fill inside it (the V Matrix node tip draws the same box).
+    public static void DrawBox(UiGfx gfx, Rectangle box)
+    {
+        Round.Fill(gfx, box, 5, new Color(105, 110, 120));
+        Round.Fill(gfx, new Rectangle(box.X + 1, box.Y + 1, box.Width - 2, box.Height - 2), 4, new Color(40, 44, 52, 235));
     }
 }
 

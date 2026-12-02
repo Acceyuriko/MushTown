@@ -46,7 +46,7 @@ dotnet run --project MushTown.Exporter -- spinebake [id|all]  # 烘焙职业 Spi
 dotnet run --project MushTown.Exporter -- export [Data路径] [输出目录]  # 导出 assets/；拉到哪些改动后必须重跑哪条导出命令，看 `MushTown.Exporter/Core/Program.cs` 顶部的注释；某个技能的导出说明（导出哪些节点、何时重跑）在它自己的文件头 `MushTown.Shared/Skills/<职业>/<技能>.cs`
 dotnet run --project MushTown.Exporter -- vcore [输出目录]  # 只导出 V Matrix 节点表 assets/vmatrix.json（规则在 `MushTown.Shared/Data/VMatrix.cs`）
 dotnet run --project MushTown.Exporter -- sound [输出目录]  # 只导出声音（音效 + 每张图的 bgm + 登录曲）；何时重跑见上面那条的注释
-dotnet run --project MushTown.Exporter -- panel <inventory|equip|stat|skill|passive|quest|map|keys|menu|quickmenu|chat|shop|buff|guide|party|cashshop|death|damageskin> [输出目录]  # 只导出一个面板的美术；何时重跑、passive 的特例见同一处注释
+dotnet run --project MushTown.Exporter -- panel <inventory|equip|stat|skill|passive|quest|map|keys|menu|quickmenu|chat|shop|buff|guide|party|cashshop|death|damageskin|vmatrix> [输出目录]  # 只导出一个面板的美术（vmatrix = V Matrix 窗口美术 + 节点图标）；何时重跑、passive 的特例见同一处注释
 dotnet run --project MushTown.Exporter -- find <节点名> [分类]  # 按名字定位 WZ 节点（带分类就在该分类里找，名字可以只写一部分）
 dotnet run --project MushTown.Exporter -- questscan <npcid> [<npcid>...]  # 列出起止于这些 NPC 的任务
 dotnet run --project MushTown.Exporter -- pick item <分类目录> <前缀>  # 列出该目录下的 img id + 名字 + 动作

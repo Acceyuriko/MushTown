@@ -1,0 +1,189 @@
+using Microsoft.Xna.Framework;
+using MushTown.Shared;
+
+namespace MushTown.Client;
+
+// The V Matrix window (UI/VMatrixUI.img): the 4 job nodes, the 6 boost nodes and the 19 common nodes of the Fire/Poison group, each cell
+// with its icon and its level "current/max" read from the hero. Every cell is open; the window only shows (the upgrades are the next ticket).
+// The art is baked in assets/ui/vmatrix_*.png (ExportVMatrixUi) and every number lives in layouts/panel-vmatrix.json.
+public sealed class VMatrixWindow : UiWindow
+{
+    private readonly MushTownGame _game;
+    public VMatrixWindow(MushTownGame game) : base(HotkeyAction.VMatrix) { _game = game; }
+
+    private static readonly PanelLayout _lay = PanelLayout.Load(Path.Combine(MushTownGame.LayoutsDir, "panel-vmatrix.json"));
+
+    // The window box (the official art is 506x719).
+    public override Rectangle Rect() => new(0, 0, _lay.Get("w", 506), _lay.Get("h", 719));
+    public override Rectangle TitleRect() => new(0, 0, Rect().Width, _lay.Get("titleH", 48));
+    public override Point LayoutPos() => new(_lay.Get("x", 430), _lay.Get("y", 24));
+
+    public override void Build()
+    {
+        foreach (string art in new[] { "bg", "reset_d", "transform_d", "over", "box_n", "box_h" }) _game.LoadTexture($"ui/vmatrix_{art}.png");
+        foreach (string stem in new[] { "close", "help", "special" })
+            foreach (string state in new[] { "_n", "_h", "_p" }) _game.LoadTexture($"ui/vmatrix_{stem}{state}.png");
+        foreach (string cell in new[] { "job", "jobLocked", "enforce", "enforceLocked", "common", "commonLocked" }) _game.LoadTexture($"ui/vmatrix_cell_{cell}.png");
+        foreach (string digit in new[] { "0", "1", "2", "3", "4", "5", "6", "7", "8", "9", "slash" }) _game.LoadTexture($"ui/vmatrix_num_{digit}.png");
+        var data = _game.VMatrix;
+        Host.Clear();
+        var root = new GameObject();
+        root.Add(new Rect(Rect())); // the window box: the children ride it
+        root.Add(new Picture("ui/vmatrix_bg.png"));
+        root.Add(new RightLabel((ui, text) => ui.GetMeso(text), () => PointsOf(_game.Hero).ToString(), _lay.Get("vPointRight", 302), _lay.Get("vPointY", 61), () => Color.White));
+        root.AddChild(MapWindowParts.TitleDrag(this, TitleRect()));
+
+        // the three groups: the nodes in WZ order (job, boost, common) on the WZ slots
+        int[] count = new int[3];
+        foreach (var node in data.Nodes)
+        {
+            int slot = count[(int)node.Kind]++;
+            root.AddChild(Cell(node, SlotPos(_lay, node.Kind, slot)));
+        }
+
+        // the special nodes: the empty box and the button, drawn as the WZ has them; a click does nothing (the Special Nodes panel is not made)
+        root.AddChild(StateButton("ui/vmatrix_box", _lay.Get("boxX", 380), _lay.Get("boxY", 132), _lay.Get("boxW", 66), _lay.Get("boxH", 68), _lay.Get("boxHoverDx", -2), _lay.Get("boxHoverDy", -2), null, hasPressed: false));
+        root.AddChild(StateButton("ui/vmatrix_special", _lay.Get("specialX", 347), _lay.Get("specialY", 98), _lay.Get("specialW", 135), _lay.Get("specialH", 29), _lay.Get("specialHoverDx", 2), 0, null));
+        // Reset and Convert: not made yet, so they show the disabled art and take no mouse
+        root.AddChild(DisabledButton("ui/vmatrix_reset_d.png", _lay.Get("resetX", 327), _lay.Get("resetY", 57), _lay.Get("resetW", 76), _lay.Get("resetH", 23)));
+        root.AddChild(DisabledButton("ui/vmatrix_transform_d.png", _lay.Get("transformX", 407), _lay.Get("transformY", 57), _lay.Get("transformW", 76), _lay.Get("transformH", 23)));
+        // the close and help buttons ride the title strip: they come after it, so they are hit first
+        // The tip texts are the WZ ToolTip nodes of UI/VMatrixUI.img/main/button:help and button:close (read with `cat UI ...`, they match word for word).
+        root.AddChild(StateButton("ui/vmatrix_help", _lay.Get("helpX", 449), _lay.Get("helpY", 16), _lay.Get("helpW", 11), _lay.Get("helpH", 16), _lay.Get("helpHoverDx", -5), _lay.Get("helpHoverDy", -5), null,
+            "Displays helpful information about how to use the V Matrix."));
+        root.AddChild(StateButton("ui/vmatrix_close", _lay.Get("closeX", 470), _lay.Get("closeY", 16), _lay.Get("closeW", 14), _lay.Get("closeH", 16), _lay.Get("closeHoverDx", -5), _lay.Get("closeHoverDy", -5), Close,
+            "Closes the V Matrix window."));
+        Host.AddChild(root);
+    }
+
+    // The window top-left of the cell art of a node: the WZ slot minus the art anchor.
+    internal static Point SlotPos(PanelLayout lay, NodeKind kind, int slot)
+    {
+        int cols = kind == NodeKind.Common ? lay.Get("commonCols", 6) : int.MaxValue;
+        int row = slot / cols, col = slot % cols;
+        int y = kind switch
+        {
+            NodeKind.Job => lay.Get("jobY", 172),
+            NodeKind.Boost => lay.Get("boostY", 302),
+            _ => lay.Get("commonY", 432) + row * lay.Get("commonStepY", 75),
+        };
+        return new Point(lay.Get("slotX", 63) + col * lay.Get("slotStepX", 78) - lay.Get("cellOriginX", 34), y - lay.Get("cellOriginY", 39));
+    }
+
+    // What the window shows of a hero: a session with no hero (--host and --join have no save) shows 0 V points and every node at level 0.
+    internal static int PointsOf(CharaSlot? hero) => hero?.VPoints ?? 0;
+    internal static int LevelOf(CharaSlot? hero, VNode node) => hero == null ? 0 : VMatrixData.Level(hero, node);
+
+    private void Close() { OnClosed(); Show = false; }
+
+    private GameObject Cell(VNode node, Point at)
+    {
+        _game.LoadTexture($"ui/vmatrix_node_{node.Id}.png");
+        _game.LoadTexture($"ui/vmatrix_node_{node.Id}_g.png");
+        var o = new GameObject();
+        o.Add(new Rect(new Rectangle(at.X, at.Y, _lay.Get("cellW", 58), _lay.Get("cellH", 68))));
+        o.Add(new Button { Kind = ButtonKind.Silent }); // the upgrade popup is the next ticket (then it clicks): for now the cell only lights and tips, with no click sound
+        o.Add(new NodeCell(node, () => LevelOf(_game.Hero, node)));
+        o.Add(new NodeTip(node));
+        return o;
+    }
+
+    // A button of four art states at their own sizes. The pressed art is the normal art's size; the mouse-over art can be larger and sits at the given offset.
+    private GameObject StateButton(string stem, int x, int y, int w, int h, int hoverDx, int hoverDy, Action? onClick, string? tip = null, bool hasPressed = true)
+    {
+        var o = new GameObject();
+        o.Add(new Rect(new Rectangle(x, y, w, h)));
+        o.Add(new Button { Kind = onClick == null ? ButtonKind.Silent : ButtonKind.Click, OnClick = onClick }); // a button with no effect makes no click sound
+        o.Add(new StateArt(stem, hoverDx, hoverDy, hasPressed));
+        if (tip != null) o.Add(new HoverTip(() => tip));
+        return o;
+    }
+
+    private static GameObject DisabledButton(string art, int x, int y, int w, int h)
+    {
+        var o = new GameObject { NoHit = true };
+        o.Add(new Rect(new Rectangle(x, y, w, h)));
+        o.Add(new Picture(art, 0, 0));
+        return o;
+    }
+}
+
+// Button art drawn at its own size: stem + _n/_h/_p (a stem without pressed art shows the mouse-over art). The mouse-over art starts at (dx, dy) from the normal art.
+public sealed class StateArt : Component, IDrawable
+{
+    private readonly string _stem;
+    private readonly int _dx, _dy;
+    private readonly bool _hasPressed;
+    public StateArt(string stem, int dx, int dy, bool hasPressed = true) { _stem = stem; _dx = dx; _dy = dy; _hasPressed = hasPressed; }
+    public void Draw(UiGfx gfx)
+    {
+        var r = Owner.Get<Rect>()!.Screen;
+        bool hover = gfx.Hovered == Owner, pressed = hover && gfx.Pressed && _hasPressed;
+        string state = pressed ? "_p" : hover ? "_h" : "_n";
+        int dx = hover && !pressed ? _dx : 0, dy = hover && !pressed ? _dy : 0;
+        gfx.Sb.Draw(gfx.Tex($"{_stem}{state}.png"), new Vector2(r.X + dx, r.Y + dy), Color.White);
+    }
+}
+
+// One node cell: the cell art by kind (the locked art at level 0), the icon, the level "current/max" in the digit art, and the mouse-over frame.
+public sealed class NodeCell : Component, IDrawable
+{
+    private static readonly PanelLayout _lay = PanelLayout.Load(Path.Combine(MushTownGame.LayoutsDir, "panel-vmatrix.json"));
+    private readonly VNode _node;
+    private readonly Func<int> _level;
+    public NodeCell(VNode node, Func<int> level) { _node = node; _level = level; }
+
+    public void Draw(UiGfx gfx)
+    {
+        var r = Owner.Get<Rect>()!.Screen;
+        int level = _level();
+        string kind = _node.Kind switch { NodeKind.Job => "job", NodeKind.Boost => "enforce", _ => "common" };
+        gfx.Sb.Draw(gfx.Tex($"ui/vmatrix_cell_{kind}{(level == 0 ? "Locked" : "")}.png"), new Vector2(r.X, r.Y), Color.White);
+        gfx.Sb.Draw(gfx.Tex($"ui/vmatrix_node_{_node.Id}{(level == 0 ? "_g" : "")}.png"), new Vector2(r.X + _lay.Get("iconDx", 13), r.Y + _lay.Get("iconDy", 12)), Color.White);
+        if (level > 0) DrawLevel(gfx, r, $"{level:00}/{_node.MaxLevel:00}");
+        if (gfx.Hovered == Owner)
+            gfx.Sb.Draw(gfx.Tex("ui/vmatrix_over.png"), new Vector2(r.X + _lay.Get("overDx", -2), r.Y + _lay.Get("overDy", -3)), Color.White);
+    }
+
+    // The level text is the tiny digit art of the WZ (levelNumber), centered on the cell.
+    private static void DrawLevel(UiGfx gfx, Rectangle r, string text)
+    {
+        int gap = _lay.Get("levelGap", 1);
+        var glyphs = text.Select(c => gfx.Tex($"ui/vmatrix_num_{(c == '/' ? "slash" : c.ToString())}.png")).ToList();
+        int x = r.X + _lay.Get("levelCx", 29) - (glyphs.Sum(g => g.Width) + gap * (glyphs.Count - 1)) / 2;
+        foreach (var g in glyphs)
+        {
+            gfx.Sb.Draw(g, new Vector2(x, r.Y + _lay.Get("levelY", 52)), Color.White);
+            x += g.Width + gap;
+        }
+    }
+}
+
+// The hover box of a node: its name, then its description. The tip layer draws it next to the cursor.
+public sealed class NodeTip : Component
+{
+    private static readonly PanelLayout _lay = PanelLayout.Load(Path.Combine(MushTownGame.LayoutsDir, "panel-vmatrix.json"));
+    private readonly VNode _node;
+    public NodeTip(VNode node) => _node = node;
+
+    public void DrawAt(UiGfx gfx, TipAnchor anchor)
+    {
+        int pad = _lay.Get("tipPad", 6), line = _lay.Get("tipLine", 16), px = _lay.Get("tipPx", 12);
+        var rows = new List<Microsoft.Xna.Framework.Graphics.Texture2D> { gfx.Ui.GetSized(_node.Name, px) };
+        foreach (string text in gfx.Ui.Wrap(_node.Desc, _lay.Get("tipW", 250) - pad * 2, px)) rows.Add(gfx.Ui.GetSized(text, px));
+        int w = rows.Max(t => t.Width) + pad * 2, h = rows.Count * line + pad * 2;
+        var box = anchor.At(gfx, w, h);
+        HoverTip.DrawBox(gfx, box);
+        for (int i = 0; i < rows.Count; i++)
+            gfx.Sb.Draw(rows[i], new Vector2(box.X + pad, box.Y + pad + i * line), i == 0 ? Color.White : new Color(214, 216, 222));
+    }
+}
+
+public partial class MushTownGame
+{
+    private VMatrixData _vmatrix = null!; // assets/vmatrix.json: the node table (LoadVMatrix)
+
+    internal VMatrixData VMatrix => _vmatrix;
+
+    private void LoadVMatrix() => _vmatrix = LoadJson<VMatrixData>(Path.Combine(_assetsDir, "vmatrix.json"));
+}

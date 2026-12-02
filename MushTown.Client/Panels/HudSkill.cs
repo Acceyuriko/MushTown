@@ -94,6 +94,12 @@ public partial class MushTownGame
         bar.Add(new Picture("ui/skill_bar.png", 0, 0)); // the blue bar: the name of the page
         bar.Add(new SkillPageBar(FirePoisonTabNames[_skillTab], FirePoisonTabBooks[_skillTab]));
         body.AddChild(bar);
+        if (_skillTab == SkillTabLast) // the V page: the V Matrix banner on the bar opens the Matrix window
+        {
+            foreach (string state in new[] { "_n", "_h", "_p" }) LoadTexture($"ui/vmatrix_banner{state}.png");
+            body.AddChild(UiWindow.ImageButton(new Rectangle(_skillLay.Get("matrixX", 10), _skillLay.Get("matrixY", 52), _skillLay.Get("matrixW", 297), _skillLay.Get("matrixH", 35)),
+                "ui/vmatrix_banner", () => ShowWindow(HotkeyAction.VMatrix)));
+        }
         for (int t = 0; t <= SkillTabLast; t++)
         {
             int i = t;

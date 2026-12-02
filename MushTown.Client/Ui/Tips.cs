@@ -33,6 +33,7 @@ public sealed class Tips : Component, IDrawable
         if (_cursorFree() && gfx.Hovered?.Get<ItemTip>() is ItemTip item) DrawItem(gfx, anchor, item.Id());
         if (_cursorFree() && gfx.Hovered?.Get<StatTip>() is StatTip stat) stat.DrawAt(gfx, anchor, _statLay);
         if (_cursorFree() && gfx.Hovered?.Get<SkillTip>() is SkillTip skill) skill.DrawAt(gfx, anchor);
+        if (_cursorFree() && gfx.Hovered?.Get<NodeTip>() is NodeTip node) node.DrawAt(gfx, anchor);
     }
 
     // The item tooltip: the icon, the name, the bonuses and the description of

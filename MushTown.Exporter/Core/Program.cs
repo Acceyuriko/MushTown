@@ -13,7 +13,7 @@ using MushTown.Exporter;
 //   export   [DataDir] [OutDir]               export map + character assets
 //   sound    [OutDir]                        export only the sounds
 //   vcore    [OutDir]                        export only the V Matrix node table (assets/vmatrix.json)
-//   panel    <name> [OutDir]                  export one panel's art (inventory|stat|skill|passive|quest|map|keys|menu|quickmenu|chat|shop|buff|guide|party|cashshop)
+//   panel    <name> [OutDir]                  export one panel's art (inventory|stat|skill|passive|quest|map|keys|menu|quickmenu|chat|shop|buff|guide|party|cashshop|vmatrix)
 //   questscan <npcid> [<npcid>...]       list quests starting/ending at these NPCs
 //   pick item <folder> <prefix>          list Character part ids with names
 //   pick hair <out.png> <id,id,...>       contact sheet of the doll per hair
@@ -37,7 +37,9 @@ using MushTown.Exporter;
 //           - the monster MP was added (the mob json got MaxMp from WZ info/maxMP; MP Eater absorbs it). Rerun export after the change;
 //             an old mob json has MaxMp 0.
 //   export  - the V point item was added (lists/vstones.json: Nodestone): item/2439869.json, its icon and manifest.VStones are new; an old assets/ lacks them.
-//   export (or the quick `vcore`) - the V Matrix node table changed (assets/vmatrix.json, see MushTown.Exporter/Export/ExportVCore.cs). Nothing reads it yet.
+//   export (or the quick `vcore`) - the V Matrix node table changed (assets/vmatrix.json, see MushTown.Exporter/Export/ExportVCore.cs). The Matrix window reads it.
+//   export (or `panel vmatrix`) - the Matrix window was added: assets/ui/vmatrix_*.png (window, cells, digits, the skill window banner, one icon per node;
+//           see MushTown.Exporter/Export/ExportVMatrixUi.cs). The client stops at start when one is missing.
 //   sound   - once after the decoder changed (every wav is encoded again). It exports only the sounds: the effects, the bgm of
 //             each map and the login theme.
 //   panel   - exports one panel's art only.
@@ -151,7 +153,7 @@ switch (cmd)
     case "panel":
         if (args.Length < 2)
         {
-            Console.WriteLine("usage: panel <inventory|equip|stat|skill|passive|quest|map|keys|menu|quickmenu|chat|shop|buff|guide|party|cashshop> [OutDir]");
+            Console.WriteLine("usage: panel <inventory|equip|stat|skill|passive|quest|map|keys|menu|quickmenu|chat|shop|buff|guide|party|cashshop|vmatrix> [OutDir]");
             Environment.ExitCode = 1;
             return;
         }

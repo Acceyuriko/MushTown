@@ -17,6 +17,7 @@ internal enum Feature
     Settings,   // Settings
     Guide,      // Guides (the contents guide window)
     CashShop,   // Cash Shop
+    VMatrix,    // V Matrix
     Quit,       // Exit Game
 }
 
@@ -39,6 +40,7 @@ public partial class MushTownGame
             case Feature.Settings: OpenSettings(); break;
             case Feature.Guide: ShowWindow(HotkeyAction.GuideCard); break;
             case Feature.CashShop: ShowWindow(HotkeyAction.CashShop); break;
+            case Feature.VMatrix: ShowWindow(HotkeyAction.VMatrix); break;
             case Feature.Quit: ExitGame(); break;
         }
     }
