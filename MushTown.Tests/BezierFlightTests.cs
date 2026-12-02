@@ -43,4 +43,34 @@ public class BezierFlightTests
         Assert.AreEqual(-40f, moved.Y, 0.001f);
         Assert.IsTrue(Enumerable.Range(1, 9).Any(i => BezierFlight.At(10, 20, 500, 20, arms, i / 10f).Y < 20 - 100), "it rises over the line between the two");
     }
+
+    // The flight time is the length of the curve over the speed: the same inputs give the same time (the server and the client agree), twice the speed halves it, and a curve is longer than the straight line.
+    [TestMethod]
+    public void FlightMs_IsTheCurveLengthOverTheSpeed()
+    {
+        var arms = BezierFlight.ArmsOf(3, 300);
+        int slow = BezierFlight.FlightMs(0, 0, 400, 0, arms, 650f), fast = BezierFlight.FlightMs(0, 0, 400, 0, arms, 1300f);
+        Assert.AreEqual(slow, BezierFlight.FlightMs(0, 0, 400, 0, arms, 650f));
+        Assert.AreEqual(slow / 2.0, fast, 1.0);
+        Assert.IsTrue(slow > 400 / 650f * 1000, "the curve is longer than the line");
+    }
+
+    // Megiddo Flame's flames fly as fast as DoT Punisher's orbs (the user: "as fast as DoT Punisher"): from the same random starts above a caster to the same random mobs, the average flight of a flame (MegiddoFlame.SpeedPxPerSec
+    // along its Bezier curve) is within 15 percent of the average of an orb (AtomFlight with ForceAtomInfo 28's numbers). Both are about 0.5 s; the flame took 1250 ms before.
+    [TestMethod]
+    public void MegiddoFlameFlies_AsFastAsADotPunisherOrb()
+    {
+        var motion = new AtomMotion(40, 45, 3, 5, 0, 360, 720);
+        var rng = new Random(7);
+        double flame = 0, orb = 0;
+        const int n = 2000;
+        for (int i = 0; i < n; i++)
+        {
+            float fx = (float)rng.NextDouble() * 1000 - 500, fy = -75 - (float)rng.NextDouble() * 375, tx = (float)rng.NextDouble() * 600 - 300, ty = -40;
+            int seed = rng.Next();
+            flame += BezierFlight.FlightMs(fx, fy, tx, ty, BezierFlight.ArmsOf(seed, MushTown.Skills.MegiddoFlame.ArmPx), MushTown.Skills.MegiddoFlame.SpeedPxPerSec);
+            orb += AtomFlight.LandMs(motion, fx, fy, tx, ty, seed);
+        }
+        Assert.AreEqual(orb / n, flame / n, orb / n * 0.15, $"flame {flame / n:F0} ms, orb {orb / n:F0} ms");
+    }
 }

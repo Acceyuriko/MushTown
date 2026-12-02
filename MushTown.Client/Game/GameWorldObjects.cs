@@ -22,6 +22,7 @@ public partial class MushTownGame
     {
         PoolSweep.DropAll(_fx, _world, _fxPool);
         PoolSweep.DropAll(_balls, _world, _ballPool);
+        _perched.Clear();
         PoolSweep.DropAll(_zones, _world, _zonePool);
         PoolSweep.DropAll(_summonFx, _world, _summonPool);
         PoolSweep.DropAll(_haze, _world, _hazePool);
@@ -63,19 +64,19 @@ public partial class MushTownGame
 
     private static readonly Type[] NetEvents =
     {
-        typeof(MarkEvent), typeof(MobDotEvent), typeof(DrainEvent), typeof(BallEvent), typeof(OrbEvent), typeof(ZoneEvent), typeof(SummonEvent), typeof(SummonActEvent), typeof(PoolBlastEvent), typeof(ZoneBlastEvent),
+        typeof(MarkEvent), typeof(MobDotEvent), typeof(DrainEvent), typeof(BallEvent), typeof(OrbSpawnEvent), typeof(OrbEvent), typeof(ZoneEvent), typeof(SummonEvent), typeof(SummonActEvent), typeof(PoolBlastEvent), typeof(ZoneBlastEvent),
         typeof(MeteorDropEvent), typeof(CooldownResetEvent),
     };
 
     private static readonly Type[] LocalFxEvents =
     {
-        typeof(MeteorDropEvent), typeof(CooldownResetEvent), typeof(ZoneEvent), typeof(SummonEvent), typeof(SummonActEvent), typeof(PoolBlastEvent), typeof(ZoneBlastEvent), typeof(BallEvent), typeof(OrbEvent), // a ball or orb here is one a landed flame/orb made (a cast's own are taken at the cast)
+        typeof(MeteorDropEvent), typeof(CooldownResetEvent), typeof(ZoneEvent), typeof(SummonEvent), typeof(SummonActEvent), typeof(PoolBlastEvent), typeof(ZoneBlastEvent), typeof(BallEvent), typeof(OrbSpawnEvent), typeof(OrbEvent), // what the world raises after the cast: the orbs a landed orb made, the orbs that were set going (the cast's own spawns are taken at the cast)
     };
 
     // What the shop entry throws away (the shop shows nothing of the map).
     private static readonly Type[] ShopDiscardedEvents =
     {
-        typeof(MarkEvent), typeof(MobDotEvent), typeof(BallEvent), typeof(OrbEvent), typeof(ZoneEvent), typeof(SummonEvent), typeof(SummonActEvent), typeof(PoolBlastEvent), typeof(MeteorDropEvent),
+        typeof(MarkEvent), typeof(MobDotEvent), typeof(BallEvent), typeof(OrbSpawnEvent), typeof(OrbEvent), typeof(ZoneEvent), typeof(SummonEvent), typeof(SummonActEvent), typeof(PoolBlastEvent), typeof(MeteorDropEvent),
     };
 
     private void RegisterWorldEvents()
@@ -96,6 +97,10 @@ public partial class MushTownGame
         _events.On<BallEvent>(b =>
         {
             if (b.Map == _mapId) SpawnBall(b.Skill, b.FromX, b.FromY, b.ToX, b.ToY, b.DelayMs); // another map's ball: not shown here
+        });
+        _events.On<OrbSpawnEvent>(o =>
+        {
+            if (o.Map == _mapId) SpawnPerches(o); // another map's orbs: not shown here
         });
         _events.On<OrbEvent>(o =>
         {
@@ -198,7 +203,23 @@ public partial class MushTownGame
 
     // A ball in the air: one node with a Projectile (the attack-frame delay and flight) and a SkillFx (the looping art
     // that follows it). Our own cast, a peer's cast and the shots all come through here (the local world or the Ball message).
-    private SkillFx SpawnBall(int skill, float fromX, float fromY, float toX, float toY, int delayMs, (float X, float Y)[]? path = null, int seed = 0)
+    private SkillFx SpawnBall(int skill, float fromX, float fromY, float toX, float toY, int delayMs, (float X, float Y)[]? path = null, int seed = 0, SkillFx? parked = null)
+    {
+        var fx = parked ?? TakeBall(skill);
+        fx.FacingRight = toX >= fromX;
+        fx.Flight!.Launch(fromX, fromY, toX, toY, delayMs, _wzSkills[skill].Curve, path, seed);
+        var wz = _wzSkills[skill];
+        if (!wz.Art.ContainsKey("pre")) return fx;
+        // A skill whose orb comes up and goes with a flash (DoT Punisher): the ring plays where the orb comes up, in the last startDelay ms of the wait (an orb sent on at once has no ring; a parked orb had its ring when it came
+        // up), the flash where it sets off. Neither is flipped: the flame streak of the flash lies flat whatever way the orb goes.
+        int rise = wz.Motion.StartDelayMs;
+        if (parked == null && delayMs >= rise) SpawnOnce(wz, "pre", fromX, fromY, delayMs - rise);
+        SpawnOnce(wz, "start", fromX, fromY, delayMs);
+        return fx;
+    }
+
+    // A ball node with its art, in the world and in the list of balls.
+    private SkillFx TakeBall(int skill)
     {
         if (!_ballPool.TryPop(out var fx))
         {
@@ -213,16 +234,21 @@ public partial class MushTownGame
         fx.Skill = skill;
         fx.Loop = true;
         UseArt(fx, _wzSkills[skill], "ball");
-        fx.FacingRight = toX >= fromX;
-        fx.Flight!.Launch(fromX, fromY, toX, toY, delayMs, _wzSkills[skill].Curve, path, seed);
-        var wz = _wzSkills[skill];
-        if (!wz.Art.ContainsKey("pre")) return fx;
-        // A skill whose orb comes up and goes with a flash (DoT Punisher): the ring plays where the orb comes up, in the last startDelay ms of the wait (an orb sent on at once has no ring), the flash where it sets off.
-        // Neither is flipped: the flame streak of the flash lies flat whatever way the orb goes.
-        int rise = wz.Motion.StartDelayMs;
-        if (delayMs >= rise) SpawnOnce(wz, "pre", fromX, fromY, delayMs - rise);
-        SpawnOnce(wz, "start", fromX, fromY, delayMs);
         return fx;
+    }
+
+    // The orbs of one OrbSpawnEvent: each stands where it came up (a skill with a ring plays the ring there first), shows when it may leave, and is gone when its life runs out unless an OrbEvent sets it going.
+    private void SpawnPerches(OrbSpawnEvent e)
+    {
+        var wz = _wzSkills[e.Skill];
+        foreach (var id in _perched.Where(p => p.Value.Owner.Dead || !p.Value.Flight!.Parked).Select(p => p.Key).ToList()) _perched.Remove(id); // the orbs whose life ran out (or that went) are not waited for any more
+        foreach (var o in e.Orbs)
+        {
+            var fx = TakeBall(e.Skill);
+            fx.Flight!.Perch(o.X, o.Y, o.ReadyMs, o.LifeMs, wz.Curve, o.Id);
+            _perched[o.Id] = fx;
+            if (wz.Art.ContainsKey("pre") && o.ReadyMs >= wz.Motion.StartDelayMs) SpawnOnce(wz, "pre", o.X, o.Y, o.ReadyMs - wz.Motion.StartDelayMs);
+        }
     }
 
     // The orbs of one OrbEvent: each flies the AtomFlight path of its seed, the same one the server counted the landing time of; a skill with a curve (Megiddo Flame) flies the Bezier curve of its seed, and the end of it
@@ -232,12 +258,13 @@ public partial class MushTownGame
         var wz = _wzSkills[e.Skill];
         foreach (var o in e.Orbs)
         {
+            SkillFx? parked = o.Id != 0 && _perched.Remove(o.Id, out var p) && p.Flight!.Parked && p.Flight.PerchId == o.Id ? p : null; // the orb that waited for this one (gone by now: a new one)
             if (wz.Curve == null)
             {
-                SpawnBall(e.Skill, o.FromX, o.FromY, o.ToX, o.ToY, o.DelayMs, AtomFlight.Path(wz.Motion, o.FromX, o.FromY, o.ToX, o.ToY, o.Seed));
+                SpawnBall(e.Skill, o.FromX, o.FromY, o.ToX, o.ToY, o.DelayMs, AtomFlight.Path(wz.Motion, o.FromX, o.FromY, o.ToX, o.ToY, o.Seed), 0, parked);
                 continue;
             }
-            var fx = SpawnBall(e.Skill, o.FromX, o.FromY, o.ToX, o.ToY, o.DelayMs, null, o.Seed);
+            var fx = SpawnBall(e.Skill, o.FromX, o.FromY, o.ToX, o.ToY, o.DelayMs, null, o.Seed, parked);
             if (!_mobs.TryGetValue(o.TargetUid, out var aimed)) continue; // not on this client (yet): the ball goes to the place it was aimed at
             float dx = o.ToX - aimed.X, dy = o.ToY - aimed.Y;
             fx.Flight!.Chase = () => _mobs.TryGetValue(o.TargetUid, out var mob) ? (mob.X + dx, mob.Y + dy) : null;
@@ -248,6 +275,7 @@ public partial class MushTownGame
     private void SpawnLaunches(MobWorld world)
     {
         foreach (var l in world.TakeLaunches()) SpawnBall(l.Skill, l.FromX, l.FromY, l.ToX, l.ToY, l.DelayMs);
+        foreach (var s in world.TakeOrbSpawns()) SpawnPerches(s);
         foreach (var o in world.TakeOrbs()) SpawnOrbs(o);
     }
 

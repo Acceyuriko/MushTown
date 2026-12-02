@@ -56,7 +56,8 @@ public static class Net
     public const byte MeteorDrop = 47; // server -> client (everyone): int map, float x, float y, byte variant (Meteor Shower's passive: a meteor starts to fall on that mob's feet; its damage comes as MobHit when it lands, see MeteorDropEvent)
     public const byte CooldownReset = 48; // server -> client (the owner only): int skill (that skill's cooldown is over now: Mist Eruption reset Flame Haze's)
     public const byte SummonAct = 49; // server -> client (everyone): int uid, float x, float y, byte facingRight, byte mode (a summon that moves (Ifrit) is there now, doing this: see SummonActEvent)
-    public const byte Orb = 52; // server -> client (everyone): int skill, int map, int count, then per orb float fromX, fromY, toX, toY, int seed, int delayMs, int targetUid (the orbs of one cast: each comes up at from and flies to to by the AtomFlight of its seed after delayMs, see OrbEvent; its damage comes as MobHit when it lands)
+    public const byte OrbSpawn = 53; // server -> client (everyone): int skill, int map, int count, then per orb int id, float x, float y, int readyMs, int lifeMs (the orbs of one cast that have come up and wait for a mob: see OrbSpawnEvent)
+    public const byte Orb = 52; // server -> client (everyone): int skill, int map, int count, then per orb float fromX, fromY, toX, toY, int seed, int delayMs, int targetUid, int id (the orbs of one cast: each comes up at from and flies to to by the AtomFlight of its seed after delayMs, see OrbEvent; its damage comes as MobHit when it lands)
     public const byte Died = 50; // client -> server: no body (the player died: a summon that stands on the map (the totem) is taken away for good, and a summon that follows its owner (Ifrit) is hidden, each with a gone event to everyone; its time runs on; see Revived)
     public const byte Revived = 51; // client -> server: no body (the player lives again: the hidden summons that follow it come back with the time they have left, if it has not run out). There is no protocol version: a new message needs the host and the clients to be upgraded together
     public const byte MobDot = 43; // server -> client (everyone): int uid, int skill, byte on (a skill's DoT is on that mob = 1, or has left it = 0: the client draws that skill's own head icon)
@@ -335,11 +336,11 @@ public readonly record struct BallEvent(int Skill, int Map, float FromX, float F
 
 // The orbs a cast (or an orb whose mob died, on to another) sends off, all in one packet (DoT Punisher, Megiddo Flame): each orb of Skill's art comes up at From on Map and flies to To after DelayMs (the wait before it goes; a client that
 // is told later has less), on the path AtomFlight.Path makes of the skill's Motion, the From, the To and the Seed. The path is not sent, so it is the same on every client and on the server, which lands the damage at AtomFlight.LandMs. A skill with a curve (SkillDef.CurveOf: Megiddo Flame) flies BezierFlight of the Seed instead and its end follows the mob TargetUid (0: none); the server lands the damage
-// CurveFlight.FlightMs after it went.
+// the time BezierFlight.FlightMs says after it went. Id is the orb that came up with an OrbSpawnEvent (the client takes that parked orb off and sets it going); 0: an orb that was not parked (it flies on from where its mob died).
 // Every client on the map gets it, the caster too.
 public readonly record struct OrbEvent(int Skill, int Map, OrbEvent.Orb[] Orbs) : IWorldEvent
 {
-    public readonly record struct Orb(float FromX, float FromY, float ToX, float ToY, int Seed, int DelayMs, int TargetUid = 0);
+    public readonly record struct Orb(float FromX, float FromY, float ToX, float ToY, int Seed, int DelayMs, int TargetUid = 0, int Id = 0);
 
     byte IWorldEvent.Type => Net.Orb;
 
@@ -359,13 +360,47 @@ public readonly record struct OrbEvent(int Skill, int Map, OrbEvent.Orb[] Orbs) 
             w.Write(o.Seed);
             w.Write(o.DelayMs);
             w.Write(o.TargetUid);
+            w.Write(o.Id);
         }
     }
 
     public static OrbEvent Decode(BinaryReader r)
     {
         int skill = r.ReadInt32(), map = r.ReadInt32(), count = r.ReadInt32();
-        return new OrbEvent(skill, map, Enumerable.Range(0, count).Select(_ => new Orb(r.ReadSingle(), r.ReadSingle(), r.ReadSingle(), r.ReadSingle(), r.ReadInt32(), r.ReadInt32(), r.ReadInt32())).ToArray());
+        return new OrbEvent(skill, map, Enumerable.Range(0, count).Select(_ => new Orb(r.ReadSingle(), r.ReadSingle(), r.ReadSingle(), r.ReadSingle(), r.ReadInt32(), r.ReadInt32(), r.ReadInt32(), r.ReadInt32())).ToArray());
+    }
+}
+
+// The orbs of one cast that have come up at a place and wait there (DoT Punisher, Megiddo Flame): every client draws them standing still. Each orb is told once, with its Id (an OrbEvent with the same Id sets it going when a mob comes
+// into its search range). It may leave ReadyMs after this event (the body action's wind-up and the wait before it flies); a client shows it from then (a skill with a curve a little before: CurveFlight.HoverMs) and takes it away
+// LifeMs after this event if no OrbEvent has set it going by then. Every client on the map gets it, the caster too.
+public readonly record struct OrbSpawnEvent(int Skill, int Map, OrbSpawnEvent.Spawn[] Orbs) : IWorldEvent
+{
+    public readonly record struct Spawn(int Id, float X, float Y, int ReadyMs, int LifeMs);
+
+    byte IWorldEvent.Type => Net.OrbSpawn;
+
+    int IWorldEvent.Audience => IWorldEvent.Everyone;
+
+    public void Encode(BinaryWriter w)
+    {
+        w.Write(Skill);
+        w.Write(Map);
+        w.Write(Orbs.Length);
+        foreach (var o in Orbs)
+        {
+            w.Write(o.Id);
+            w.Write(o.X);
+            w.Write(o.Y);
+            w.Write(o.ReadyMs);
+            w.Write(o.LifeMs);
+        }
+    }
+
+    public static OrbSpawnEvent Decode(BinaryReader r)
+    {
+        int skill = r.ReadInt32(), map = r.ReadInt32(), count = r.ReadInt32();
+        return new OrbSpawnEvent(skill, map, Enumerable.Range(0, count).Select(_ => new Spawn(r.ReadInt32(), r.ReadSingle(), r.ReadSingle(), r.ReadInt32(), r.ReadInt32())).ToArray());
     }
 }
 

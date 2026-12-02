@@ -14,6 +14,7 @@ public sealed class NetClient : IDisposable
     private static readonly Dictionary<byte, Func<BinaryReader, IWorldEvent>> WorldEventDecoders = new()
     {
         [Net.Ball] = r => BallEvent.Decode(r),
+        [Net.OrbSpawn] = r => OrbSpawnEvent.Decode(r),
         [Net.Orb] = r => OrbEvent.Decode(r),
         [Net.Zone] = r => ZoneEvent.Decode(r),
         [Net.Summon] = r => SummonEvent.Decode(r),

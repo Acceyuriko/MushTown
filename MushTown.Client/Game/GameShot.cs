@@ -417,7 +417,8 @@ public partial class MushTownGame
         {
             world.SkillStrike(_mapId, _mover.X, _mover.Y, _mover.FacingRight, new Random(1), build.WithPassive(ElementalWeakness.Prop, 100), wz.SkillId, pct);
             world.TakeLaunches(); // unseen: the ball is not drawn
-            world.TakeOrbs(); // and so are the orbs
+            world.TakeOrbSpawns(); // and so are the orbs
+            world.TakeOrbs();
             world.TakeZones(); // and so is the zone
             world.TakeSummons();
             world.TakeSummonActs();
@@ -446,7 +447,15 @@ public partial class MushTownGame
         SpawnLaunches(world);
         ApplyWorldFx(world);
         DrainDrops(world, animate: false);
-        RunShotFly(_shot.Flyms);
+        if (_shot.ComeIn == 0)
+        {
+            RunShotFly(_shot.Flyms);
+            return;
+        }
+        RunShotFly(_shot.ComeIn);
+        float orbsX = _perched.Values.Average(p => p.Flight!.X); // every mob moves so that the first stands under the middle of the orbs that wait
+        world.ShiftMobs(_mapId, orbsX - world.MobsOn(_mapId).First().X);
+        RunShotFly(_shot.Flyms - _shot.ComeIn);
     }
 
     // A recast step, ms long. With a summon that pools (Creeping Toxin): an Explosion (a fire hit, without its cast art) at the same place, which blows up the pools its box touches (the chain and the growing back follow).

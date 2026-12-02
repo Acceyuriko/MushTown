@@ -29,6 +29,21 @@ public static class BezierFlight
         return (b0 * fromX + b1 * (fromX + arms.X1) + b2 * (toX + arms.X2) + b3 * toX, b0 * fromY + b1 * (fromY + arms.Y1) + b2 * (toY + arms.Y2) + b3 * toY);
     }
 
+    // How long the flame flies at speedPxPerSec along the curve between the start and the end the flame is sent for (the length of the curve is a 16-step line along it). The server counts the landing time with this, the
+    // client draws with the same, from the same start, end, seed and speed, so the two agree whatever the mob does later.
+    public static int FlightMs(float fromX, float fromY, float toX, float toY, Arms arms, float speedPxPerSec)
+    {
+        const int steps = 16;
+        float length = 0, x = fromX, y = fromY;
+        for (int i = 1; i <= steps; i++)
+        {
+            var (nx, ny) = At(fromX, fromY, toX, toY, arms, i / (float)steps);
+            length += MathF.Sqrt((nx - x) * (nx - x) + (ny - y) * (ny - y));
+            (x, y) = (nx, ny);
+        }
+        return (int)MathF.Ceiling(length / speedPxPerSec * 1000f);
+    }
+
     // One arm: up (screen y goes down), turned by a random angle, of a random length.
     private static (float X, float Y) Arm(Random rng, float armPx)
     {

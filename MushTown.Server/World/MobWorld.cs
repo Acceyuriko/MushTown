@@ -194,6 +194,14 @@ public sealed class MobWorld
         return list;
     }
 
+    // A shot pose (--comein): every live mob of the map is moved dx sideways at once, as if it had walked there. The next tick tells the views.
+    public void ShiftMobs(int map, float dx)
+    {
+        foreach (var m in _lives)
+            if (m.Map == map)
+                m.X += dx;
+    }
+
     // Ground drops on one map, for clients entering it (drops land between
     // pushes, so entry re-lists them like mobs).
     public List<Drop> DropsOn(int map)
@@ -316,6 +324,7 @@ public sealed class MobWorld
     public void CancelBalls(int attacker)
     {
         foreach (var p in _casts.Live<CastWait>().Where(p => p.Attacker == attacker).ToList()) _casts.Remove(p);
+        foreach (var p in _casts.Live<OrbPerch>().Where(p => p.Attacker == attacker).ToList()) _casts.Remove(p); // and so do its orbs that wait for a mob
         foreach (var m in _meteors.Live<MeteorFall>().Where(m => m.Attacker == attacker).ToList()) _meteors.Remove(m); // and so do its meteors that are still falling
     }
 
@@ -468,6 +477,9 @@ public sealed class MobWorld
 
     // The orbs sent off by the casts since the last call (one event for the orbs of a cast).
     public List<OrbEvent> TakeOrbs() => Events.Take<OrbEvent>();
+
+    // The orbs that came up and wait for a mob, since the last call (one event for the orbs of a cast).
+    public List<OrbSpawnEvent> TakeOrbSpawns() => Events.Take<OrbSpawnEvent>();
 
     // The events of these types raised since the last call, type by type in the order given, oldest first inside a type (a local world and the shots apply them through the client's EventRouter; the
     // server takes them in the GameServer).

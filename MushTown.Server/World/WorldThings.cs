@@ -37,6 +37,27 @@ internal sealed class CastWait : SimComponent
     }
 }
 
+// An orb of a cast (DoT Punisher, Megiddo Flame) that has come up and waits: from ReadyAtMs on, every tick, it asks Seek to find a mob in its own range and send it off (Seek says true when it did, and the orb is
+// done); at GoneAtMs of the world clock it is gone. The times are the world clock's, not the cast's own: a split flame is made in a tick of the world and has its own start.
+internal sealed class OrbPerch : SimComponent
+{
+    public int Attacker;
+    public WorldClock Clock = null!;
+    public long ReadyAtMs;
+    public long GoneAtMs;
+    public Func<bool> Seek = null!;
+
+    public override void Step(int ms)
+    {
+        if (Clock.NowMs >= GoneAtMs)
+        {
+            Owner.Dead = true;
+            return;
+        }
+        if (Clock.NowMs >= ReadyAtMs && Seek()) Owner.Dead = true;
+    }
+}
+
 // One meteor of Meteor Shower's passive on its way down: it hits the mob Uid once, when MsLeft runs out (WZ delayShowDamage of the fall that was picked), with the numbers of the cast that
 // rolled it (read at the roll: the landing in the tick loop must not read files).
 internal sealed class MeteorFall : SimComponent

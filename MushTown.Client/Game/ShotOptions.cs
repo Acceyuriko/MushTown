@@ -35,6 +35,7 @@ public sealed record ShotOptions
     public bool Meteor { get; set; } // --meteor: the --skill hits have Meteor Shower's passive chance 100% (every mob hit takes a meteor)
     public int Flyms { get; set; } // --flyms <ms>: the world runs this long after the --skill cast (effect, attack frame, ball, explosion, numbers)
     public int Standoff { get; set; } // --standoff <px>: how far from the first mob a WZ --skill caster stands (0 = the default 250)
+    public int ComeIn { get; set; } // --comein <ms>: the mobs move under the orbs that wait this long after the --skill cast (with --standoff above 250)
     public int Mp { get; set; } // --mp <n>: the character's MP before a --skill cast (0: as it is)
     public int Blocks { get; set; } // --blocks <n>: after the --skill 2111011 cast, n statuses are blocked (the shield loses n layers)
     public List<ShotStep> Steps { get; set; } = new(); // --step <kind>:<n> (repeatable), or the old --ifrit, --hop and --recast turned into steps by Program.cs: the --skill pose runs them in order

@@ -98,6 +98,7 @@ public partial class MushTownGame : Game
     private readonly Stack<SkillFx> _fxPool = new();
     private readonly List<SkillFx> _balls = new(); // balls in the air (Energy Bolt): each node holds a Projectile and a SkillFx
     private readonly Stack<SkillFx> _ballPool = new();
+    private readonly Dictionary<int, SkillFx> _perched = new(); // the orbs that stand and wait for a mob (OrbSpawnEvent), by the id the server gave them; an OrbEvent with the id sets one going
     private readonly List<GroundZoneFx> _zones = new(); // ground zones on this map (Poison Mist): the looks the server's zones have here
     private readonly Stack<GroundZoneFx> _zonePool = new();
     private readonly List<SummonFx> _summonFx = new(); // summons on this map (Creeping Toxin's totem): the looks the server's summons have here

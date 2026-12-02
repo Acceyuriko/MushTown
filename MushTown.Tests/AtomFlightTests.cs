@@ -68,11 +68,29 @@ public class AtomFlightTests
     {
         foreach (int count in new[] { 0, 1, 25 })
         {
-            var e = new OrbEvent(400021001, 7, Enumerable.Range(0, count).Select(i => new OrbEvent.Orb(i * 1.5f, -i, 100 + i, 50f, 1000 + i, 1080 + i, 40 + i)).ToArray());
+            var e = new OrbEvent(400021001, 7, Enumerable.Range(0, count).Select(i => new OrbEvent.Orb(i * 1.5f, -i, 100 + i, 50f, 1000 + i, 1080 + i, 40 + i, 9000 + i)).ToArray());
             using var ms = new MemoryStream();
             using (var w = new BinaryWriter(ms, System.Text.Encoding.UTF8, leaveOpen: true)) e.Encode(w);
             ms.Position = 0;
             var back = OrbEvent.Decode(new BinaryReader(ms));
+            Assert.AreEqual(e.Skill, back.Skill);
+            Assert.AreEqual(e.Map, back.Map);
+            CollectionAssert.AreEqual(e.Orbs, back.Orbs);
+            Assert.AreEqual(ms.Length, ms.Position, "the whole body is read");
+        }
+    }
+
+    // OrbSpawnEvent over the wire format: the encoded bytes decode to the same event, whatever the number of orbs.
+    [TestMethod]
+    public void OrbSpawnEvent_RoundTrips()
+    {
+        foreach (int count in new[] { 0, 1, 25 })
+        {
+            var e = new OrbSpawnEvent(400021001, 7, Enumerable.Range(0, count).Select(i => new OrbSpawnEvent.Spawn(i + 1, i * 1.5f, -i, 1080, 20000 - i)).ToArray());
+            using var ms = new MemoryStream();
+            using (var w = new BinaryWriter(ms, System.Text.Encoding.UTF8, leaveOpen: true)) e.Encode(w);
+            ms.Position = 0;
+            var back = OrbSpawnEvent.Decode(new BinaryReader(ms));
             Assert.AreEqual(e.Skill, back.Skill);
             Assert.AreEqual(e.Map, back.Map);
             CollectionAssert.AreEqual(e.Orbs, back.Orbs);
