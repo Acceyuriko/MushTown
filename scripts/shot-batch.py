@@ -9,7 +9,8 @@ FILTER=<regex> runs only the names that match (set it in the environment).
 SDL_DIRECTINPUT_ENABLED=0 is set for the exes (the shot does not use game controllers; SDL then skips looking for them, about 0.4 s per shot). It does not change the png.
   To run without it: set SDL_DIRECTINPUT_ENABLED=1 in the environment.
 Run the old exe and the new exe into two out dirs, then: python scripts/shot-compare.py <old dir> <new dir>
-The png has the size of the screen it is made on: compare only runs made on the same display setting."""
+A shot is always 1366x768, whatever the screen is, so the two runs need not be made on the same display setting.
+The pictures are always png (the compare is byte for byte; the client also saves jpg for a .jpg name, but this script does not use it)."""
 import os
 import re
 import subprocess

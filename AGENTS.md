@@ -25,8 +25,18 @@
 - `assets/` `data/` `logs/` 永远不进 git（游戏素材是 Nexon 版权，仓库只放工具和文档）。
 - 单 exe 双身份（本机开房 / 加入主机）：Server 是被客户端托管的类库，不写 Console 输出、不碰 UI，日志走回调写滚动文件。
 - `WzComparerR2/` 是 git 子模块，锁定 commit；要改解析器先 fork，不要就地大改。
-- 客户端**内部固定按 1366×768 渲染**（GameWidth/GameHeight），再整幅按比例放大到无边框全屏；不是扩大相机范围。窗口尺寸变化要跟着当前屏幕重新适配。
+- 客户端**内部固定按 1366×768 渲染**（GameWidth/GameHeight），再整幅按比例放大到无边框全屏；不是扩大相机范围。窗口尺寸变化要跟着当前屏幕重新适配。`--shot` 存的图不经过放大，永远是 1366×768（任何屏幕都一样），文件像素 = 游戏像素；按扩展名存格式：`.jpg`/`.jpeg` 是 JPEG（验收图用它；细节多的整屏图约 500~600 KB，比 png 小两倍多），`.png` 是无损 PNG（要逐像素证据时用），别的扩展名报错。
 - 界面的定位数字、盒子尺寸、字号都放 `layouts/*.json`（菜单/选角/选职业/创建角色/HUD 各一个），不要写死在代码里；Debug 版存盘即热重载，Release 版只在启动时读一次。
+
+## 项目技能
+
+- 项目技能放在 `.agents/skills/`（`crop`、`wz-find`），进 git。Claude Code 只扫描 `.claude/skills/`，所以要让 Claude 识别，需要在本机建一条目录符号链接 `.claude/skills` → `.agents/skills`（整个目录一条，不是每个技能一条）。`.claude/` 在 `.gitignore` 里，链接不进 git，每台机器自己建一次，建好后重开会话，技能列表里会出现 `crop`、`wz-find`。
+- Windows 建链接要开发者模式或管理员，在仓库根目录用 PowerShell：
+
+```powershell
+New-Item -ItemType Directory -Path .claude -Force
+New-Item -ItemType SymbolicLink -Path .claude\skills -Target ..\.agents\skills
+```
 
 ## 常用命令
 
@@ -54,6 +64,6 @@ dotnet run --project MushTown.Exporter -- pick hair <输出png> <id,id,...>  # �
 dotnet run --project MushTown.Client                        # 打开游戏窗口（存档菜单）
 dotnet run --project MushTown.Client -- --host               # 开房（无存档直跳）
 dotnet run --project MushTown.Client -- --join <ip>           # 加入主机
-dotnet run --project MushTown.Client -- --shot logs/x.png [--screen <名字>] [选项]  # 截图后退出（验收用），默认无头；选项、摆拍说明、加删选项要同步的文件，看 `MushTown.Client/Core/Program.cs` 顶部注释和 usage；某个技能的摆拍说明（`--flyms` 取多少看到什么）在它自己的文件头 `MushTown.Shared/Skills/<职业>/<技能>.cs`
+dotnet run --project MushTown.Client -- --shot logs/x.jpg [--screen <名字>] [选项]  # 截图后退出（验收用），默认无头；选项、摆拍说明、加删选项要同步的文件，看 `MushTown.Client/Core/Program.cs` 顶部注释和 usage；某个技能的摆拍说明（`--flyms` 取多少看到什么）在它自己的文件头 `MushTown.Shared/Skills/<职业>/<技能>.cs`
 git clone --recurse-submodules <仓库>                       # 克隆要带子模块
 ```

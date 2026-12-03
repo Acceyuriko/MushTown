@@ -5,40 +5,27 @@ description: Crop MushTown screenshots correctly. Use when you need a close-up o
 
 # Cropping MushTown pictures
 
-The client draws at 1366x768 and blows the picture up to the window. The positions in
-`layouts/*.json` and the HUD are in **game pixels**. A `--shot` file holds the blown-up
-size (3840x2160 on this screen). Most wrong crops come from mixing these two.
+A `--shot` file is **1366x768** (jpg or png, by the extension), on every screen: the
+shot is the game image itself, not the blown-up window. So **game px = file px** for a
+shot. The positions in `layouts/*.json` and the HUD are in game pixels: cut a shot with
+those numbers as they are.
 
-## Three spaces. Name the one you are using.
+## Spaces. Name the one you are using.
 
 | space | size | where it comes from |
 |---|---|---|
 | game px | 1366x768 | the layout json, the HUD. World coordinates (where the character stands) are not game px, the camera moves |
-| file px | the png's own size (3840x2160 here) | the `--shot` png |
+| file px | the picture's own size | a `--shot` file: 1366x768, the same as game px. A live screen grab is the screen size instead |
 | preview px | whatever the image tool shows me (it prints the size) | only for looking, never for cutting |
 
-game px -> file px, same math as `SceneMath.BlitRect` in `MushTown.Shared/Core/SceneMath.cs`:
-
-```
-scale = min(fileW / 1366, fileH / 768)
-vw = trunc(1366 * scale)      # the blit width
-vh = trunc(768 * scale)       # the blit height
-X = (fileW - vw) \ 2          # the blit is centred
-Y = (fileH - vh) \ 2
-file_x = round(game_x * vw / 1366 + X)
-file_y = round(game_y * vh / 768  + Y)
-```
-
-The blit size (vw, vh) and the centring (X, Y) are truncated, the cut corners are
-rounded to the nearest pixel. In PowerShell `[int]` rounds (2158.946 becomes 2159) and
-`/` gives an Int32 when the division is exact. For a 3840x2160 file: scale 2.81113,
-vw 3840, vh 2158, X 0, Y 1 (one empty pixel row at the top and one at the bottom).
-file px -> game px: the same formula backwards.
+On a 1366x768 file `crop.ps1 -Mode crop` and `-Mode box` give the same cut (scale 1).
+A picture of another size (a live screen grab, a shot made before 2026-12-03 that holds the blown-up screen
+size): `-Mode crop` still maps game px to it by itself, with the math of `SceneMath.BlitRect`
+(`MushTown.Shared/Core/SceneMath.cs`); give it game px and read the rect it prints.
 
 preview px -> file px: multiply by `file_width / preview_width`. The tool prints a
-rounded factor ("multiply coordinates by 1.41"); 3840/2730 is 1.40659, and using the
-printed factor is about 9 px of error at the right edge of a 4K file. Compute it from
-the printed sizes.
+rounded factor ("multiply coordinates by 1.41"); 1366/970 is 1.40825, and using the
+printed factor is a few px of error at the right edge. Compute it from the printed sizes.
 
 ## Rules
 
@@ -49,7 +36,7 @@ the printed sizes.
    Every number the helper prints is in file px.
 3. **Find the region with numbers, not with eyes.**
    - `crop.ps1 -Mode diff -A a.png -B b.png` prints the box of the pixels that
-     changed, in file px. Turn it into game px with the formula above.
+     changed, in file px (= game px for a 1366x768 shot).
    - the layout json gives the numbers, but read the file's own `_help` line first:
      - `setup-layout.json`: `panel` (960,220, the board top-left) and `avatar`
        (515,420, the doll's feet) are screen spots; every other position is an offset
@@ -62,9 +49,9 @@ the printed sizes.
 5. **Look at the cut** (`read_image` on the new file) and check it shows the thing you
    wanted. If it shows something else, the box is wrong - fix the box, do not re-guess
    from the preview.
-6. **Live screen grabs are physical pixels.** A DPI-unaware process sees the screen as
+6. **Live screen grabs are physical pixels** (the screen size, the blown-up client, not 1366x768). A DPI-unaware process sees the screen as
    1920x1080 and grabs only the top-left quarter. Make the process DPI-aware
-   (`SetProcessDPIAware`) or grab 3840x2160, then check the png really is that size.
+   (`SetProcessDPIAware`) or grab the full physical size, then check the png really is that size.
    After the fullscreen client has the focus, `CopyFromScreen` can fail with
    "invalid handle": take stills with `--shot`, or grab before clicking the client.
 
@@ -75,25 +62,26 @@ top-left corner and the bottom-right corner; the bottom-right corner is not part
 the cut.
 
 ```sh
-# cut by game pixels
+# cut by game pixels (a 1366x768 shot: the same as by file pixels)
 & .\.agents\skills\crop\crop.ps1 -Mode crop -A logs/shot.png -Out logs/cut.png -N 440,300,600,560
 
 # cut by file pixels
-& .\.agents\skills\crop\crop.ps1 -Mode box  -A logs/shot.png -Out logs/cut.png -N 1280,950,1580,1350
+& .\.agents\skills\crop\crop.ps1 -Mode box  -A logs/shot.png -Out logs/cut.png -N 440,300,600,560
 
 # what changed between two pictures; -Out saves that region of picture A
 & .\.agents\skills\crop\crop.ps1 -Mode diff -A logs/a.png -B logs/b.png -Out logs/changed_area.png
 ```
 
-`diff` samples every 2nd pixel (`GetPixel` on a 4K picture is slow): about 20 s for a
-4K pair, about 90 s with `-Step 1`. A change on an odd row or column is invisible at
+`diff` samples every 2nd pixel (`GetPixel` is slow): about 3 s for a 1366x768 pair, about
+10 s with `-Step 1` (a pair of screen size takes several times longer). A change on an odd row or column is invisible at
 the default step, so use `-Step 1` when the answer matters.
 
 ## How to shoot for acceptance (rule of the user, 2026-12-01)
 
 `logs/` took 69 GB, so acceptance shots are few:
 
-- Shoot only the pictures a ticket **adds or changes**: single `--shot` commands (`--flyms` and the like pick the time points), saved in `logs/<ticket id>/`.
+- Shoot only the pictures a ticket **adds or changes**: single `--shot` commands (`--flyms` and the like pick the time points), saved in `logs/<ticket id>/`. The extension picks the format: `.jpg` (a whole screen with much detail is about 500 to 600 KB, a bit more than 2 times smaller than the png; a plain screen is far smaller; use it for acceptance) or `.png` (lossless, about 1.4 MB for such a screen; for pixel evidence); any other extension is refused. The file is 1366x768 whatever the screen is.
+- A button in its hover or pressed state: `--hover <x,y>` (game px) parks the mouse there, `--press` (with `--hover`) holds the mouse button down: for example `--screen inv --hover 1150,542 --press` shows the coin button of the inventory pressed (the hand is drawn at the point, put the point at the lower right of the button so the hand does not cover it).
 - Do **not** shoot the whole suite, do **not** compare with an old exe, do **not** build an old exe for a ticket. That nothing else changed is shown by unit tests, not by pictures.
 - A new feature does not add lines to `scripts/shot-suite.txt` unless the leader says so.
 - The batch and compare scripts below stay in the repo for manual use (for example a big refactor, when the leader asks for a byte compare).
@@ -116,7 +104,7 @@ python scripts/shot-compare.py <dir A> <dir B> [<nameA>=<nameB> ...]
 
 - `<list file>`: one shot per line, `<name> <--shot arguments>`. The png path is added by the script. Lines that start with `#` and empty lines are skipped.
 - `<client exe>`: the exe to run. Give an old build to shoot with the old code.
-- `<out dir>`: gets `<name>.png`, `<name>.log`, `times.txt` (`name ms exit-code`, sorted by name) and `summary.txt`. An old png of the same name is deleted first.
+- `<out dir>`: gets `<name>.png` (always png: the compare is byte for byte, so the pictures stay lossless; a list line cannot pick jpg), `<name>.log`, `times.txt` (`name ms exit-code`, sorted by name) and `summary.txt`. An old png of the same name is deleted first.
 - `-j N`: how many exes run at once. Default: a quarter of the CPU threads, at most 8. The pngs do not depend on it.
 - `FILTER=<regex>` in the environment: run only the names that match.
 - `SDL_DIRECTINPUT_ENABLED=0` is set for the exes (skips the game controller search, saves about 0.4 s per shot, the png does not change). To turn it off, set `SDL_DIRECTINPUT_ENABLED=1` in the environment.
@@ -128,7 +116,7 @@ python scripts/shot-compare.py <dir A> <dir B> [<nameA>=<nameB> ...]
 - SAME: the exit codes are equal and the png pixels and file bytes are equal. A shot refused by the client (no png, exit code 1 in both) is SAME too.
 - DIFFERENT: the exit codes differ, or a png differs, or exit code 0 gave no png.
 - The last line is `N shots, X same, Y different`. The exit code is 1 when anything is DIFFERENT or MISSING.
-- Compare only runs made on the same display setting: the png has the size of the screen.
+- A shot is 1366x768 on every screen, so two runs of the same exe version can be compared whatever the display setting was. A png of an exe made before 2026-12-03 has the screen size and a png of the new exe is 1366x768: they never compare as SAME. Shoot both sides again with one version of the exe.
 
 Example, old exe against new exe (only when the leader asks for it):
 

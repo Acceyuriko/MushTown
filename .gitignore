@@ -26,6 +26,9 @@ TestResults/
 # Agent memory
 .dsh/
 
+# Local agent setup (.claude/skills is a symlink to .agents/skills, made per machine; see AGENTS.md)
+.claude/
+
 # OS
 Thumbs.db
 desktop.ini

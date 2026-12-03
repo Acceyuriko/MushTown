@@ -1,6 +1,7 @@
-# MushTown crop helper. The client draws at 1366x768 and blits that picture up
-# to the window, so every number in layouts/*.json and in the code is in game
-# pixels while a --shot file holds the blitted size (3840x2160 here).
+# MushTown crop helper. Every number in layouts/*.json and in the code is in game
+# pixels (1366x768). A --shot file is 1366x768 too (game px = file px, so crop and box
+# cut the same area on it); a picture of another size (a live screen grab, an old shot)
+# is the screen size, and crop converts game px to it.
 #
 #   crop.ps1 -Mode crop -A <image> -Out <out.png> -N gx0,gy0,gx1,gy1   cut by GAME pixels
 #   crop.ps1 -Mode box  -A <image> -Out <out.png> -N x0,y0,x1,y1      cut by FILE pixels
@@ -10,7 +11,7 @@
 # bottom-right corner is not part of the cut.
 # diff prints the box of the pixels that differ (in file px), and -Out saves that
 # region of picture A. It samples every 2nd pixel by default: a change on an odd
-# row or column is invisible then, so use -Step 1 (about 90 s for a 4K pair).
+# row or column is invisible then, so use -Step 1 (about 10 s for a 1366x768 pair, much longer for a screen-size one).
 
 param(
     [Parameter(Mandatory = $true)][string]$Mode,
@@ -47,7 +48,7 @@ if ($Mode -eq "crop" -or $Mode -eq "box") {
     }
     $bmp = [System.Drawing.Bitmap]::FromFile((Resolve-Path $A -ErrorAction Stop).Path)
     if ($Mode -eq "crop") {
-        # the same math as SceneMath.BlitRect in MushTown.Shared/Core/SceneMath.cs
+        # the same math as SceneMath.BlitRect in MushTown.Shared/Core/SceneMath.cs (a 1366x768 file: scale 1, nothing moves)
         # the casts matter: PowerShell's [int] rounds and its "/" gives an Int32
         # when the division is exact, which would pick the wrong [Math]::Min overload
         $scale = [Math]::Min([double]($bmp.Width / $GameW), [double]($bmp.Height / $GameH))

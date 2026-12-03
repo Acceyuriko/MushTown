@@ -4,7 +4,7 @@ namespace MushTown.Client;
 // Path null means no shot. The notes of each option are in Program.cs (the header comment and the usage).
 public sealed record ShotOptions
 {
-    public string? Path { get; set; } // --shot <file.png>
+    public string? Path { get; set; } // --shot <file.png | file.jpg | file.jpeg>: the extension picks the format
     public int Map { get; set; } = 10000; // --map
     public int Travel { get; set; } // --travel <id>: travel to that map first (the world map travel)
     public string Action { get; set; } = "stand1"; // --action
@@ -13,6 +13,7 @@ public sealed record ShotOptions
     public int? Skin { get; set; } // --skin <0..5>: the shot demo's skin (null = not passed)
     public string? Screen { get; set; } // --screen
     public (int X, int Y)? Hover { get; set; } // --hover <x,y>: where the shot puts the mouse
+    public bool Press { get; set; } // --press (needs --hover): the mouse button is held down on that point, so the button there draws its pressed art
     public int Talk { get; set; } // --talk <npc>: which NPC the talk shot opens
     public int Job { get; set; } // --job <id>: which class the shot poses (stat and skill shots: the demo plays it)
     public int SkillTab { get; set; } = 1; // --skilltab: which tab the skill window opens on (0 beginner, 1 Warrior, ...)

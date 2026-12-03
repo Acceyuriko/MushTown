@@ -756,7 +756,7 @@ public partial class MushTownGame : Game
             {
                 var (mx, my) = ShotMouse();
                 if (mx >= 0) { _buffCells?.Sync(); _uiScene.Layout(); _uiScene.Hover(mx, my); } // shots never run Update: the tips read the hover here (the buff cells are set now)
-                DrawHud(mx, my, false); // no hand: clean art
+                DrawHud(mx, my, _shot.Press); // no hand: clean art; --press holds the button down on the --hover point
                 if (mx >= 0) DrawShotCursor(mx, my); // the OS cursor is outside the shot: draw its art here
             }
             _spriteBatch.End();
@@ -765,19 +765,17 @@ public partial class MushTownGame : Game
 
         if (_shot.Path == null)
         {
-            BlitScene();
+            BlitScene(GraphicsDevice.PresentationParameters.BackBufferWidth, GraphicsDevice.PresentationParameters.BackBufferHeight);
             base.Draw(gameTime);
             _firstFrameDrawn = true;
             return;
         }
 
-        // screenshot mode: blit into a target of window size, so the saved image is
-        // exactly what the screen shows (back buffer read-back is broken in fullscreen)
-        using var target = new RenderTarget2D(GraphicsDevice,
-            GraphicsDevice.PresentationParameters.BackBufferWidth,
-            GraphicsDevice.PresentationParameters.BackBufferHeight);
+        // screenshot mode: the picture is the game image itself, GameWidth x GameHeight whatever the screen is (one file pixel is one game pixel,
+        // the window and the blow-up play no part; a back buffer read-back is broken in fullscreen anyway)
+        using var target = new RenderTarget2D(GraphicsDevice, GameWidth, GameHeight);
         GraphicsDevice.SetRenderTarget(target);
-        BlitScene();
+        BlitScene(GameWidth, GameHeight);
         GraphicsDevice.SetRenderTarget(null);
         SaveShot(target, _shot.Path);
         _shotDone = true;
@@ -811,11 +809,9 @@ public partial class MushTownGame : Game
         GraphicsDevice.SetRenderTarget(_scene);
     }
 
-    // Scales the 1366x768 game image up to fill the window, keeping the aspect ratio.
-    private void BlitScene()
+    // Scales the 1366x768 game image up to fill a target of screenW x screenH (the window; a shot passes 1366x768, which is the image as it is), keeping the aspect ratio.
+    private void BlitScene(int screenW, int screenH)
     {
-        int screenW = GraphicsDevice.PresentationParameters.BackBufferWidth;
-        int screenH = GraphicsDevice.PresentationParameters.BackBufferHeight;
         var (bx, by, w, h) = SceneMath.BlitRect(screenW, screenH, GameWidth, GameHeight);
 
         // the bars left over when the screen is not 1366x768-shaped
@@ -892,6 +888,7 @@ public partial class MushTownGame : Game
         string? dir = Path.GetDirectoryName(path);
         if (!string.IsNullOrEmpty(dir)) Directory.CreateDirectory(dir);
         using var fs = File.Create(path);
-        image.SaveAsPng(fs, image.Width, image.Height);
+        if (Path.GetExtension(path).ToLowerInvariant() == ".png") image.SaveAsPng(fs, image.Width, image.Height);
+        else image.SaveAsJpeg(fs, image.Width, image.Height); // .jpg and .jpeg (Program.cs refuses any other extension); MonoGame's jpeg quality is fixed (90)
     }
 }
