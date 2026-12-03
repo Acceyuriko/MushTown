@@ -19,6 +19,10 @@ public class ShotStepTests
         Assert.AreEqual(new ShotStep(ShotStepKind.Die, 600), die);
         Assert.IsTrue(ShotStep.TryParse("revive:900", out var revive));
         Assert.AreEqual(new ShotStep(ShotStepKind.Revive, 900), revive);
+        Assert.IsTrue(ShotStep.TryParse("lift:160", out var lift));
+        Assert.AreEqual(new ShotStep(ShotStepKind.Lift, 160), lift);
+        Assert.IsTrue(ShotStep.TryParse("land:2000", out var land));
+        Assert.AreEqual(new ShotStep(ShotStepKind.Land, 2000), land);
     }
 
     [TestMethod]

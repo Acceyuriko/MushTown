@@ -17,12 +17,12 @@ public partial class MushTownGame
 
         DrawMapBack();
 
-        // the player, then each peer, then each mob: current frames, actors
-        // by feet height (lower feet draw in front; ties keep this order)
+        // the player, each peer, each mob, drop, NPC and summon: current frames, actors
+        // by feet height (lower feet draw in front); on one line by layer (ActorOrder: drop, mob, character, NPC, summon)
         int feetX = (int)Math.Floor(_mover.X), feetY = (int)Math.Floor(_mover.Y);
-        var draws = new List<(int y, Action draw)>();
+        var draws = new List<(int y, ActorLayer layer, Action draw)>();
         var chara = _save?.Slots[_slot];
-        draws.Add((feetY, () =>
+        draws.Add((feetY, ActorLayer.Avatar, () =>
         {
             int centerX = chara != null ? AvatarCenterX(feetX, _mover.FacingRight, chara.Skin) : feetX;
             if (_death.Dead) DrawDeath(chara);
@@ -40,7 +40,7 @@ public partial class MushTownGame
         {
             int rx = (int)Math.Floor(r.X), ry = (int)Math.Floor(r.Y);
             var plate = r.Owner.Get<PlateArt>()!; // spawn always hangs one
-            draws.Add((ry, () =>
+            draws.Add((ry, ActorLayer.Avatar, () =>
             {
                 DrawFloatBubble(r.Bubble, r.X, r.Y, r.FacingRight); // behind the avatar
                 DrawBehindFx(r.Id);
@@ -57,18 +57,18 @@ public partial class MushTownGame
         foreach (int uid in _mobs.Keys.OrderBy(u => u))
         {
             var m = _mobs[uid];
-            draws.Add(((int)Math.Floor(m.Y), () => DrawMob(uid, m)));
+            draws.Add(((int)Math.Floor(m.Y), ActorLayer.Mob, () => DrawMob(uid, m)));
         }
         foreach (int uid in _drops.Keys.OrderBy(u => u))
         {
             var d = _drops[uid];
-            draws.Add(((int)Math.Floor(d.Y), () => DrawDrop(d)));
+            draws.Add(((int)Math.Floor(d.Y), ActorLayer.Drop, () => DrawDrop(d)));
         }
         foreach (var a in _npcArts)
-            draws.Add((a.Spawn.Cy, () => DrawNpc(a)));
+            draws.Add((a.Spawn.Cy, ActorLayer.Npc, () => DrawNpc(a)));
         foreach (var s in _summonFx)
-            draws.Add(((int)s.Y, () => DrawSummon(s)));
-        foreach ((int _, Action draw) in draws.OrderBy(d => d.y))
+            draws.Add((ActorOrder.Line(s.Y), ActorLayer.Summon, () => DrawSummon(s)));
+        foreach (var draw in ActorOrder.BackToFront(draws))
             draw();
 
         DrawZones(); // the mist rings the caster and lies over the actors (the reference shows them through it)

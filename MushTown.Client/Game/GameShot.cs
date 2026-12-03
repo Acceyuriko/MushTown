@@ -392,6 +392,13 @@ public partial class MushTownGame
                     for (int i = 0; i < 5; i++) _death.Tick(1000f);
                     RunShotFly(step.Arg);
                     break;
+                case ShotStepKind.Lift: // the character jumps up and stays there (the shot has no gravity): Ifrit follows him in the fly step after
+                    _mover.Y -= step.Arg;
+                    break;
+                case ShotStepKind.Land:
+                    _mover.Y = SceneMath.FootholdY(_mover.Ground!, (int)_mover.X);
+                    RunShotFly(step.Arg);
+                    break;
                 case ShotStepKind.Revive: // the revive button: the town of the map, Ifrit comes after him (the world runs on there)
                     Revive();
                     _loadBeat = 0;

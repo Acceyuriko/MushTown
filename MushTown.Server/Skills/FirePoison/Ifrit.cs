@@ -9,7 +9,8 @@ namespace MushTown.Skills;
 //   Cast: the spirit comes up SummonUnit.StartDx behind the caster after WZ createDelay and plays its summoned art (a recast of the caster takes the old one away at once), then follows the caster and
 //   attacks by itself until `time` runs out; the client plays die in the last part of that time. The cast's numbers (build, pct, rng) are kept for its attacks. No floor is needed: it flies.
 //   Brain (IfritBrain, a component of the summon's object, after LiveSummon): one tick of an Ifrit that is up. It follows its caster (the caster's place in the tick's players; no caster on the map: it holds
-//   still), and when it is free and close to its caster it attacks. An attack picks its side (the way it faces if a mob is in its box there, else the other way, else no attack), plays WZ attack1 and judges
+//   still): it flies to the place 70 px across from him on its own side and on the line of his feet (SummonUnit.Follow), so it stands on the ground when he does, and does not hang above it. It follows his y too: when he jumps it flies up after him (Mode Move, so it starts no attack1 then; each change of its y is told as a SummonActEvent) and comes down when he lands.
+//   When it is free and close to its caster it attacks. An attack picks its side (the way it faces if a mob is in its box there, else the other way, else no attack), plays WZ attack1 and judges
 //   attackAfter ms later (a CastWait, like a skill with no ball) with the box lt..rb of WZ summon/attack1/info/range round the place it attacked from. The interval is the attack1 animation (未核实: WZ has none).
 //   A change of place, facing or mode is told to everyone (SummonActEvent). The attack uses the Build and the damage % of the cast as they were then (a snapshot: not updated in the 600 s, like the other
 //   summons); Elemental Drain counts the mobs round Ifrit's place. An attack that is queued still lands when its owner dies (kept as it was).
@@ -20,8 +21,8 @@ namespace MushTown.Skills;
 //   its owner lives again and the time has not run out, the clients are told it is up again with the time it has left (the same event as a map change brings), and it flies to its owner. An attack that is queued still lands. A summon
 //   that stands on the map (the totem) is not hidden: the death takes it away for good (MobWorld.SetDead).
 //   Its hits set off nothing: SkillTraits.NoHitTriggers (the user's call, 2026-11-29: no Ignite wall, no pool blast, no Meteor Shower passive). MobWorld.IfritTriggersIgnite turns the Ignite part on (tests).
-//   Elemental Fury (T-20261201161935, ElementalFuryServer): its cast puts this brain into a storm (StartFury). The spirit turns the way the caster faces, holds still (BusyMs, so it does not follow and does not attack
-//   with attack1: one that already started still lands) and plays WZ attack2 (SummonMode.Fury); the volleys come from Step (Storm), each one an attack of the Fury skill from Ifrit's place. When the volleys are over it plays WZ special (SummonMode.FuryEnd, the
+//   Elemental Fury (T-20261201161935, ElementalFuryServer): its cast puts this brain into a storm (StartFury). The spirit jumps to the caster's place (x and y, at once on the server; the client eases the look there at 12/s, about 0.25 s, and the first volley is at 1560 ms, so the judging is not touched: the box of the volleys is the caster's, mirrored by the way he faces; the reference shows it on the caster, on the ground), turns the way the caster faces, holds still (BusyMs, so it does not follow and does not attack
+//   with attack1: one that already started still lands) and plays WZ attack2 (SummonMode.Fury); the volleys come from Step (Storm), each one an attack of the Fury skill from that place. When the volleys are over it plays WZ special (SummonMode.FuryEnd, the
 //   last art, 未核实: the role of that list) and is free after it. The volleys are hits of the Fury skill (no NoHitTriggers): they set off Ignite, the pool blasts and the meteor passive, unlike attack1 (the user's call, 2026-12-03). A change of map of the owner or his death ends the storm.
 // Shot: see the main class.
 [ServerSkill(WzSkillData.Ifrit)]
@@ -72,8 +73,8 @@ internal sealed class IfritBrain : SimComponent
     private int _furyGapMs;
 
     // The storm starts now: the first volley comes WZ stormAttackAfter later, then one every WZ stormGap (Ifrit's attack2 info x, 150 ms) until the storm is over: y seconds from its start (the lead-in to the first volley is part of
-    // it) and t seconds for each Fervent Drain layer the caster has at the cast (the layers of the Elemental Drain count, once Fervent Drain is learned). Ifrit turns the way the caster faces and holds still for the whole
-    // storm; the clients are told (SummonMode.Fury).
+    // it) and t seconds for each Fervent Drain layer the caster has at the cast (the layers of the Elemental Drain count, once Fervent Drain is learned). Ifrit jumps to the caster's place at the cast (x and y, no flight), turns the way the caster faces and holds still for
+    // the whole storm; the clients are told (SummonMode.Fury).
     public void StartFury(CastContext c)
     {
         var u = Summon.Unit;
@@ -84,6 +85,8 @@ internal sealed class IfritBrain : SimComponent
         _furyNextMs = int.Parse(Summon.Wz.Info["stormAttackAfter"], CultureInfo.InvariantCulture);
         _furyEndMs = (int)Math.Round((wz.Value("y", c.Build) + layers * wz.Value("t", c.Build)) * 1000);
         _furyGapMs = int.Parse(Summon.Wz.Info["stormGap"], CultureInfo.InvariantCulture);
+        u.X = c.X; // it comes to the caster's place (the reference shows it on the caster, on the ground) and the volleys are judged from there: the box is the caster's
+        u.Y = c.Y;
         u.FacingRight = c.FacingRight;
         u.Mode = SummonMode.Fury;
         u.BusyMs = _furyEndMs + Summon.Wz.Art["attack2Special"].Delays.Sum(); // the storm, then its last art (FuryEnd)

@@ -266,4 +266,45 @@ public partial class FirePoisonCombatTests
         CastFury(world, FuryAt(30));
         Assert.AreEqual(5, FuryRun(world, 6000).furyHits.Count);
     }
+
+    // The box of the volleys is the caster's (the user's call, 2026-12-03): Ifrit comes to the caster's place at the cast, so the box lt(-375)..rb(425) round it, mirrored by the way the caster faces (the front is 375, the back 425),
+    // does not depend on where Ifrit stood before (60 px behind him when he came up: the old box reached only 315 in front of him). Mobs at 50, 150, 300, 350 in front and 150, 400 behind are hit, the ones at 400, 500, 700 in front
+    // and 450 behind are not; the same both ways round, and whether the caster faces the side Ifrit came up on or turned round after.
+    [TestMethod]
+    public void Fury_TheBoxIsTheCasters_WhereverIfritStoodBefore()
+    {
+        int[] front = { 50, 150, 300, 350, 400, 500, 700 }, back = { 150, 400, 450 };
+        foreach (var (ifritFacesRight, castFacesRight) in new[] { (true, true), (true, false), (false, true), (false, false) })
+        {
+            using var assets = new TempAssets();
+            int sign = castFacesRight ? 1 : -1;
+            var world = FuryWorld(assets, front.Select(d => (sign * d, 100)).Concat(back.Select(d => (-sign * d, 100))).ToArray());
+            var mobAt = world.MobsOn(7).ToDictionary(m => m.Uid, m => (int)m.X);
+            world.SkillStrike(7, 0, 100, ifritFacesRight, new Random(1), Mage, Ifrit, 150, 1); // Ifrit comes up 60 px behind the way he faced
+            for (int t = 0; t < 1500; t += 100) world.Tick(100, PlayerAt(0));
+            world.SkillStrike(7, 0, 100, castFacesRight, new Random(1), FuryAt(30), Fury, (int)FuryData().Value("damage", FuryAt(30)), 1);
+            var (furyHits, _, _) = FuryRun(world, 4000);
+            var hit = furyHits.Values.SelectMany(v => v).Select(h => h.Uid).ToHashSet();
+            foreach (var (uid, x) in mobAt)
+            {
+                int ahead = x * sign; // + in front of the caster, - behind
+                Assert.AreEqual(ahead > 0 ? ahead <= 375 : -ahead <= 425, hit.Contains(uid), $"mob {ahead} px ahead, Ifrit came up facing {(ifritFacesRight ? "right" : "left")}, caster faces {(castFacesRight ? "right" : "left")}");
+            }
+        }
+    }
+
+    // Ifrit goes to the caster's place at the cast (x and feet) and turns the way he faces, and stands on that place for the storm: the reference shows it on the caster, on the ground. The act of the storm tells that place.
+    [TestMethod]
+    public void Fury_IfritComesToTheCastersPlace()
+    {
+        using var assets = new TempAssets();
+        var world = FuryWorld(assets, (50, 100));
+        CastIfrit(world);
+        for (int t = 0; t < 1500; t += 100) world.Tick(100, PlayerAt(0));
+        world.TakeSummonActs();
+        world.SkillStrike(7, 0, 100, false, new Random(1), FuryAt(30), Fury, (int)FuryData().Value("damage", FuryAt(30)), 1);
+        var fury = world.TakeSummonActs().Single(a => a.Mode == (byte)SummonMode.Fury);
+        Assert.AreEqual((0f, 100f, false), (fury.X, fury.Y, fury.FacingRight));
+        Assert.IsTrue(FuryRun(world, 3000).acts.All(a => a.X == 0f && a.Y == 100f), "it holds still there for the whole storm");
+    }
 }

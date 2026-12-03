@@ -23,7 +23,7 @@ public sealed class SummonUnit : SimComponent
     public bool Hidden; // the owner is dead: a summon that follows its owner is not shown and does nothing, its time runs on (the clients were told it is gone)
 
     public const float FollowSpeed = 300f; // px per second (未核实: WZ has no speed for Ifrit)
-    public const float FollowGap = 70f; // it stands still when it is this close (px) to the point it follows (未核实)
+    public const float FollowGap = 70f; // it stops this far (px) across from the point it follows (未核实)
     public const float StartDx = 60f; // a summon that follows comes up this far (px) behind its caster (未核实: WZ has no place)
 
     // Where a summon that follows comes up, or comes to when its owner has changed map: StartDx behind the owner (the way he faces).
@@ -47,21 +47,23 @@ public sealed class SummonUnit : SimComponent
         if (BusyMs == 0 && Mode is SummonMode.Attack or SummonMode.Fury or SummonMode.FuryEnd) Mode = SummonMode.Stand;
     }
 
-    // A summon that moves flies straight to the point (tx, ty) at FollowSpeed and stands once it is within FollowGap of it. It does not move before it is up or during an attack.
+    // A summon that moves flies straight at FollowSpeed to the place that is FollowGap (px, across) from the point (tx, ty) on its own side and on the point's line (the same y): it stays where it is when it is
+    // already that close across, but still goes up or down to the line. So it stands on the line of the point it follows (the caster's feet) and never hangs above it. It does not move before it is up or during an attack.
     public void Follow(int ms, float tx, float ty)
     {
         if (WaitMs > 0 || BusyMs > 0) return;
-        float dx = tx - X, dy = ty - Y;
-        float dist = MathF.Sqrt(dx * dx + dy * dy);
-        if (dist <= FollowGap)
+        float dx = tx - X;
+        float mx = MathF.Abs(dx) <= FollowGap ? 0f : dx - MathF.Sign(dx) * FollowGap, my = ty - Y;
+        float dist = MathF.Sqrt(mx * mx + my * my);
+        if (dist < 0.01f)
         {
             Mode = SummonMode.Stand;
             return;
         }
-        float step = Math.Min(FollowSpeed * ms / 1000f, dist - FollowGap);
-        X += dx / dist * step;
-        Y += dy / dist * step;
-        if (MathF.Abs(dx) > 1f) FacingRight = dx > 0;
+        float step = Math.Min(FollowSpeed * ms / 1000f, dist);
+        X += mx / dist * step;
+        Y += my / dist * step;
+        if (MathF.Abs(mx) > 1f) FacingRight = mx > 0;
         Mode = SummonMode.Move;
     }
 }

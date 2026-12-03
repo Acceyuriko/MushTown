@@ -115,6 +115,29 @@ public partial class FirePoisonCombatTests
         Assert.AreEqual(100f, last.Y, 1f);
     }
 
+    // It stands on the line of the caster's feet (the user's call, 2026-12-03: it hung above the ground): the caster goes up 160 px and Ifrit comes up with him (straight up: it is only 60 px behind him across), then he drops
+    // back to the ground and Ifrit drops with him. It ends 60 px behind him at y 100, not 70 px away on the line (which left it up to 70 px above his feet).
+    [TestMethod]
+    public void Ifrit_StandsOnTheLineOfTheCastersFeet_AfterHeMovedUpAndDown()
+    {
+        using var assets = new TempAssets();
+        var world = IfritWorld(assets);
+        CastIfrit(world);
+        world.TakeSummonActs();
+        var acts = new List<SummonActEvent>();
+        foreach (float y in new[] { -60f, 100f })
+            for (int t = 0; t < 2000; t += 100)
+            {
+                world.Tick(100, new() { (1, 7, 0f, y) });
+                acts.AddRange(world.TakeSummonActs());
+            }
+        var last = acts[^1];
+        Assert.AreEqual((byte)SummonMode.Stand, last.Mode);
+        Assert.AreEqual((-60f, 100f), (last.X, last.Y), "60 px behind, on his line");
+        Assert.IsTrue(acts.Any(a => a.Y < 0 && a.Mode == (byte)SummonMode.Move), "it went up with him");
+        Assert.IsTrue(acts.Where(a => a.Mode == (byte)SummonMode.Move).All(a => a.X == -60f), "straight up and down: it was close across all the time");
+    }
+
     // It attacks by itself: once it is up and free it hits the 3 nearest mobs of its box 3 times each (9 hits of Ifrit's), never the fourth, and each mob it hit has Ifrit's DoT, which ticks
     // every second after that. The hit has the skill's own id (the client draws its spark).
     [TestMethod]
