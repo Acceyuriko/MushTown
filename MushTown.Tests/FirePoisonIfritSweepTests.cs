@@ -74,7 +74,8 @@ public partial class FirePoisonCombatTests
         a.SendSkillCast(Ifrit, 150);
         var up = WaitSummon(b);
         a.SendDied();
-        var gone = WaitSummon(b);
+        SummonEvent gone;
+        do gone = WaitSummon(b); while (!gone.Gone); // b may have entered the map after the cast: then it was told about Ifrit twice (the broadcast and the list of the map)
         Assert.AreEqual((up.Uid, true), (gone.Uid, gone.Gone));
         SummonEvent atA;
         do atA = WaitSummon(a); while (!atA.Gone); // the owner's own client is told too

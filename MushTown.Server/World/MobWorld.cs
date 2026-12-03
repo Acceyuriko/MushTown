@@ -440,6 +440,18 @@ public sealed class MobWorld
         }
     }
 
+    // Every live mob of the map dies at once, with no drops and no grave (shot staging only: a pose that needs a kill; it sends no death event, so no network path may call it). Returns their uids.
+    public List<int> Slay(int map)
+    {
+        var dead = _lives.Where(m => m.Map == map).ToList();
+        foreach (var m in dead)
+        {
+            m.Hp = 0;
+            _mobs.Remove(m);
+        }
+        return dead.Select(m => m.Uid).ToList();
+    }
+
     // Set one attacker's stacks on one mob outright (shot staging and tests): 0 clears them.
     public void SetMarkStacks(int uid, int attacker, int stacks, int timeMs)
     {

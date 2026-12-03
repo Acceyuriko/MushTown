@@ -107,11 +107,13 @@ public partial class FirePoisonCombatTests
         a.SendSkillCast(Ifrit, 150);
         var ifrit = WaitSummon(b);
         a.SendSkillCast(Toxin, 100);
-        var totem = WaitSummon(b);
+        SummonEvent totem;
+        do totem = WaitSummon(b); while (totem.Skill != Toxin); // b may have entered the map after the cast: then it was told about Ifrit twice (the broadcast and the list of the map)
         Assert.AreEqual((Toxin, false), (totem.Skill, totem.Gone));
         Thread.Sleep(600); // it is up and has been up a moment
         a.SendDied();
-        var seen = new List<SummonEvent> { WaitSummon(b), WaitSummon(b) };
+        var seen = new List<SummonEvent>();
+        while (!(seen.Any(e => e.Skill == Toxin && e.Gone) && seen.Any(e => e.Skill == Ifrit && e.Gone))) seen.Add(WaitSummon(b));
         Assert.IsTrue(seen.Any(e => e.Skill == Toxin && e.Gone), "the totem is gone");
         Assert.IsTrue(seen.Any(e => e.Skill == Ifrit && e.Gone && e.Uid == ifrit.Uid), "Ifrit is gone (hidden)");
         Thread.Sleep(300); // the time runs on while dead
@@ -142,7 +144,8 @@ public partial class FirePoisonCombatTests
         a.SendSkillCast(Ifrit, 150);
         var up = WaitSummon(b);
         a.SendCashShop();
-        var gone = WaitSummon(b);
+        SummonEvent gone;
+        do gone = WaitSummon(b); while (!gone.Gone); // b may have entered the map after the cast: then it was told about Ifrit twice (the broadcast and the list of the map)
         Assert.AreEqual((up.Uid, true), (gone.Uid, gone.Gone));
         a.SendState(9, 0, 100, Net.ActStand, 0, true);
         Thread.Sleep(700);

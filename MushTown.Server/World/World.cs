@@ -81,6 +81,7 @@ internal sealed class Uids : Component
     private int _summon = 1;
     private int _drop = 1;
     private int _orb = 1;
+    private int _crystal = 1;
 
     public int NextMob() => _mob++;
 
@@ -91,4 +92,6 @@ internal sealed class Uids : Component
     public int NextDrop() => _drop++;
 
     public int NextOrb() => _orb++;
+
+    public int NextCrystal() => _crystal++;
 }

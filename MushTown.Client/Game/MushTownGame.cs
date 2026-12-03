@@ -97,6 +97,7 @@ public partial class MushTownGame : Game
     private readonly List<SkillFx> _fx = new(); // skill effects in flight: casts, hit sparks, landing specials
     private readonly Stack<FloatingNumber> _numberPool = new(); // freelists: spawn pops, removal pushes, live order untouched
     private readonly Stack<SkillFx> _fxPool = new();
+    private readonly Dictionary<int, SkillFx> _crystals = new(); // Poison Chain's crystals that stand, by the server's number: the looping art of each
     private readonly List<SkillFx> _balls = new(); // balls in the air (Energy Bolt): each node holds a Projectile and a SkillFx
     private readonly Stack<SkillFx> _ballPool = new();
     private readonly Dictionary<int, SkillFx> _perched = new(); // the orbs that stand and wait for a mob (OrbSpawnEvent), by the id the server gave them; an OrbEvent with the id sets one going

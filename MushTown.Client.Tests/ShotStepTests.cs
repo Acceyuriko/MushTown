@@ -5,7 +5,7 @@ namespace MushTown.Client.Tests;
 public class ShotStepTests
 {
     [TestMethod]
-    public void TryParse_TakesTheSixKinds_AndAPositiveNumber()
+    public void TryParse_TakesTheKinds_AndAPositiveNumber()
     {
         Assert.IsTrue(ShotStep.TryParse("cast:2121005", out var cast));
         Assert.AreEqual(new ShotStep(ShotStepKind.Cast, 2121005), cast);
@@ -23,6 +23,8 @@ public class ShotStepTests
         Assert.AreEqual(new ShotStep(ShotStepKind.Lift, 160), lift);
         Assert.IsTrue(ShotStep.TryParse("land:2000", out var land));
         Assert.AreEqual(new ShotStep(ShotStepKind.Land, 2000), land);
+        Assert.IsTrue(ShotStep.TryParse("slay:600", out var slay));
+        Assert.AreEqual(new ShotStep(ShotStepKind.Slay, 600), slay);
     }
 
     [TestMethod]

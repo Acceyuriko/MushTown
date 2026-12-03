@@ -56,9 +56,9 @@ public sealed record ShotOptions
 
 // One step of the --skill pose, in the order they run: cast:<id> casts that skill (the --skill id is the main cast with its --flyms run; another id is a plain cast, like Ifrit before a sweep),
 // fly:<ms> runs the world that long, recast:<ms> casts again and runs that long (what it does depends on the --skill, see GameShot.cs), hop:<map> changes map (Ifrit comes along),
-// die:<ms> the character dies (his Ifrit hides) and the world runs that long, revive:<ms> the character presses the revive button (the real Revive: the town of the map) and the world runs that long, lift:<px> puts the character that many px up in the air (a jump: no world run, a fly step follows) and land:<ms> puts him back on his ground and runs the world that long.
+// die:<ms> the character dies (his Ifrit hides) and the world runs that long, revive:<ms> the character presses the revive button (the real Revive: the town of the map) and the world runs that long, lift:<px> puts the character that many px up in the air (a jump: no world run, a fly step follows) and land:<ms> puts him back on his ground and runs the world that long, slay:<ms> kills every mob of the map at once (no drops, no respawn) and runs the world that long.
 // Without a cast of the --skill in the list the main cast runs first.
-public enum ShotStepKind { Cast, Fly, Recast, Hop, Die, Revive, Lift, Land }
+public enum ShotStepKind { Cast, Fly, Recast, Hop, Die, Revive, Lift, Land, Slay }
 
 public readonly record struct ShotStep(ShotStepKind Kind, int Arg)
 {
@@ -67,7 +67,7 @@ public readonly record struct ShotStep(ShotStepKind Kind, int Arg)
     {
         step = default;
         string[] part = text.Split(':');
-        ShotStepKind? kind = part[0] switch { "cast" => ShotStepKind.Cast, "fly" => ShotStepKind.Fly, "recast" => ShotStepKind.Recast, "hop" => ShotStepKind.Hop, "die" => ShotStepKind.Die, "revive" => ShotStepKind.Revive, "lift" => ShotStepKind.Lift, "land" => ShotStepKind.Land, _ => null };
+        ShotStepKind? kind = part[0] switch { "cast" => ShotStepKind.Cast, "fly" => ShotStepKind.Fly, "recast" => ShotStepKind.Recast, "hop" => ShotStepKind.Hop, "die" => ShotStepKind.Die, "revive" => ShotStepKind.Revive, "lift" => ShotStepKind.Lift, "land" => ShotStepKind.Land, "slay" => ShotStepKind.Slay, _ => null };
         if (part.Length != 2 || kind == null || !int.TryParse(part[1], out int arg) || arg <= 0) return false;
         step = new ShotStep(kind.Value, arg);
         return true;

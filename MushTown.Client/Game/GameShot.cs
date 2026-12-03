@@ -404,6 +404,11 @@ public partial class MushTownGame
                     _mover.Y = SceneMath.FootholdY(_mover.Ground!, (int)_mover.X);
                     RunShotFly(step.Arg);
                     break;
+                case ShotStepKind.Slay: // every mob dies where it stands (the poisoned ones leave their crystals)
+                    foreach (var uid in world.Slay(_mapId))
+                        if (_mobs.Remove(uid, out var corpse)) _world.RemoveChild(corpse.Owner); // the corpse would stand over the crystal
+                    RunShotFly(step.Arg);
+                    break;
                 case ShotStepKind.Revive: // the revive button: the town of the map, Ifrit comes after him (the world runs on there)
                     Revive();
                     _loadBeat = 0;

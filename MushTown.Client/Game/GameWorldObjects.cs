@@ -26,6 +26,7 @@ public partial class MushTownGame
         PoolSweep.DropAll(_zones, _world, _zonePool);
         PoolSweep.DropAll(_summonFx, _world, _summonPool);
         PoolSweep.DropAll(_haze, _world, _hazePool);
+        _crystals.Clear(); // their nodes went with _fx
     }
 
     // One summon event of this map: a new summon (or the rest of one that runs, listed on entry, or one that followed its owner here) gets its look; a gone one takes the look away.
@@ -65,18 +66,18 @@ public partial class MushTownGame
     private static readonly Type[] NetEvents =
     {
         typeof(MarkEvent), typeof(MobDotEvent), typeof(DrainEvent), typeof(BallEvent), typeof(OrbSpawnEvent), typeof(OrbEvent), typeof(ZoneEvent), typeof(SummonEvent), typeof(SummonActEvent), typeof(PoolBlastEvent), typeof(ZoneBlastEvent),
-        typeof(MeteorDropEvent), typeof(CooldownResetEvent), typeof(ChainPoisonEvent),
+        typeof(MeteorDropEvent), typeof(CooldownResetEvent), typeof(ChainPoisonEvent), typeof(ChainCrystalEvent),
     };
 
     private static readonly Type[] LocalFxEvents =
     {
-        typeof(MeteorDropEvent), typeof(CooldownResetEvent), typeof(ZoneEvent), typeof(SummonEvent), typeof(SummonActEvent), typeof(PoolBlastEvent), typeof(ZoneBlastEvent), typeof(BallEvent), typeof(OrbSpawnEvent), typeof(OrbEvent), typeof(ChainPoisonEvent), // what the world raises after the cast: the orbs a landed orb made, the orbs that were set going (the cast's own spawns are taken at the cast)
+        typeof(MeteorDropEvent), typeof(CooldownResetEvent), typeof(ZoneEvent), typeof(SummonEvent), typeof(SummonActEvent), typeof(PoolBlastEvent), typeof(ZoneBlastEvent), typeof(BallEvent), typeof(OrbSpawnEvent), typeof(OrbEvent), typeof(ChainPoisonEvent), typeof(ChainCrystalEvent), // what the world raises after the cast: the orbs a landed orb made, the orbs that were set going (the cast's own spawns are taken at the cast)
     };
 
     // What the shop entry throws away (the shop shows nothing of the map).
     private static readonly Type[] ShopDiscardedEvents =
     {
-        typeof(MarkEvent), typeof(MobDotEvent), typeof(BallEvent), typeof(OrbSpawnEvent), typeof(OrbEvent), typeof(ZoneEvent), typeof(SummonEvent), typeof(SummonActEvent), typeof(PoolBlastEvent), typeof(MeteorDropEvent), typeof(ChainPoisonEvent),
+        typeof(MarkEvent), typeof(MobDotEvent), typeof(BallEvent), typeof(OrbSpawnEvent), typeof(OrbEvent), typeof(ZoneEvent), typeof(SummonEvent), typeof(SummonActEvent), typeof(PoolBlastEvent), typeof(MeteorDropEvent), typeof(ChainPoisonEvent), typeof(ChainCrystalEvent),
     };
 
     private void RegisterWorldEvents()
@@ -119,6 +120,7 @@ public partial class MushTownGame
         _events.On<ZoneBlastEvent>(ApplyZoneBlast);
         _events.On<MeteorDropEvent>(ApplyMeteorDrop);
         _events.On<ChainPoisonEvent>(ApplyChainPoison);
+        _events.On<ChainCrystalEvent>(ApplyChainCrystal);
         _events.On<CooldownResetEvent>(cr => _fighter.Cooldowns[cr.Skill] = 0); // my own cooldown, ended by my Mist Eruption (only ever sent to me)
     }
 
@@ -190,8 +192,21 @@ public partial class MushTownGame
         fx.FacingRight = true;
     }
 
+    // One art plays once, centred on a place.
+    private void PlantFx(WzArt art, float x, float y)
+    {
+        var fx = TakeFx();
+        fx.Frames = art.Frames;
+        fx.Origins = art.Origins;
+        fx.Delays = art.Delays;
+        fx.X = x;
+        fx.Y = y;
+        fx.FacingRight = true;
+    }
+
     // Poison Chain's poison on a mob: its layers (the mark over the head says x<layers>, 0 takes it away), and an explosion plays its burst on the mob (child 400021103): the first explosion of a mob (it had 1 layer) plays hit0,
-    // the ones after it (and the additional one) hit1 (the video: the first burst is the small blue ring, every later one the bright one with the white star).
+    // the ones after it (and the additional one) hit1 (the video: the first burst is the small blue ring, every later one the bright one with the white star). Blast 3: the poison just spread to the mob: child 400021102's effect plays on it
+    // (WZ gives the art no place to play: it is the one art of the spread that is left, 未核实).
     // Another map's mob is not here: nothing to show. Only call this outside the tree step (it adds nodes).
     private void ApplyChainPoison(ChainPoisonEvent e)
     {
@@ -199,14 +214,36 @@ public partial class MushTownGame
         int before = m.ChainLayers;
         m.ChainLayers = e.Layers;
         if (e.Blast == 0) return;
-        var art = _wzSkills[WzSkillData.PoisonChain].Children.Single(k => k.SkillId == WzSkillData.PoisonChainBlast).Art[before <= 1 ? "hit0" : "hit1"];
-        var fx = TakeFx();
-        fx.Frames = art.Frames;
-        fx.Origins = art.Origins;
-        fx.Delays = art.Delays;
-        fx.X = m.X;
-        fx.Y = m.Y - m.Frames[0].OriginY / 2f;
-        fx.FacingRight = true;
+        var children = _wzSkills[WzSkillData.PoisonChain].Children;
+        var art = e.Blast == 3 ? children.Single(k => k.SkillId == WzSkillData.PoisonChainMark).Art["effect"] : children.Single(k => k.SkillId == WzSkillData.PoisonChainBlast).Art[before <= 1 ? "hit0" : "hit1"];
+        PlantFx(art, m.X, m.Y - m.Frames[0].OriginY / 2f);
+    }
+
+    // A Poison Chain crystal (the art of SecondAtom 38, kept on the skill: crystalStart, crystal, crystalEnd, crystalEnd2): it comes up with its start art and then stands, looping, where the server says; it goes with the end art that
+    // fits how: it spread to a mob (state 2) or its time was over (state 0). Another map's crystal is not here. Only call this outside the tree step (it adds nodes).
+    private void ApplyChainCrystal(ChainCrystalEvent e)
+    {
+        if (e.Map != _mapId) return;
+        var wz = _wzSkills[WzSkillData.PoisonChain];
+        if (e.State == 1)
+        {
+            PlantFx(wz.Art["crystalStart"], e.X, e.Y);
+            var stand = TakeFx();
+            var art = wz.Art["crystal"];
+            stand.Frames = art.Frames;
+            stand.Origins = art.Origins;
+            stand.Delays = art.Delays;
+            stand.Loop = true;
+            stand.WaitMs = wz.Art["crystalStart"].Delays.Sum(); // it stands when its start art is over
+            stand.X = e.X;
+            stand.Y = e.Y;
+            stand.FacingRight = true;
+            _crystals[e.Uid] = stand;
+            return;
+        }
+        if (!_crystals.Remove(e.Uid, out var gone)) return; // this client never saw it stand (it came into the map after): no end art either
+        gone.Owner.Dead = true;
+        PlantFx(wz.Art[e.State == 2 ? "crystalEnd2" : "crystalEnd"], e.X, e.Y); // endEff2 is the burst, endEff the fade (looked at, 未核实)
     }
 
     // The tiles of every zone that has started: each element is a looping WZ frame on its WZ origin (see GroundZoneFx).

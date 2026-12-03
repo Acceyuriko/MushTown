@@ -26,6 +26,7 @@ public sealed class NetClient : IDisposable
         [Net.MarkStack] = r => MarkEvent.Decode(r),
         [Net.MobDot] = r => MobDotEvent.Decode(r),
         [Net.PoisonChain] = r => ChainPoisonEvent.Decode(r),
+        [Net.PoisonCrystal] = r => ChainCrystalEvent.Decode(r),
         [Net.DrainStacks] = r => DrainEvent.Decode(r),
     };
 

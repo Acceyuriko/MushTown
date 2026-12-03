@@ -60,7 +60,8 @@ public static class Net
     public const byte Orb = 52; // server -> client (everyone): int skill, int map, int count, then per orb float fromX, fromY, toX, toY, int seed, int delayMs, int targetUid, int id (the orbs of one cast: each comes up at from and flies to to by the AtomFlight of its seed after delayMs, see OrbEvent; its damage comes as MobHit when it lands)
     public const byte Died = 50; // client -> server: no body (the player died: a summon that stands on the map (the totem) is taken away for good, and a summon that follows its owner (Ifrit) is hidden, each with a gone event to everyone; its time runs on; see Revived)
     public const byte Revived = 51; // client -> server: no body (the player lives again: the hidden summons that follow it come back with the time they have left, if it has not run out). There is no protocol version: a new message needs the host and the clients to be upgraded together
-    public const byte PoisonChain = 54; // server -> client (everyone): int uid, byte layers, byte blast (Poison Chain's poison on that mob has this many layers now, 0 = it is gone; blast 1 = it just exploded, 2 = the additional explosion when the explosions are used up: see ChainPoisonEvent)
+    public const byte PoisonChain = 54; // server -> client (everyone): int uid, byte layers, byte blast (Poison Chain's poison on that mob has this many layers now, 0 = it is gone; blast 1 = it just exploded, 2 = the additional explosion when the explosions are used up, 3 = the poison just spread to it: see ChainPoisonEvent)
+    public const byte PoisonCrystal = 55; // server -> client (everyone): int uid, int map, float x, float y, byte state (a Poison Chain crystal: 1 = it comes up there, 2 = it spread to a mob and goes, 0 = its time is over or the poison was wiped and it goes: see ChainCrystalEvent)
     public const byte MobDot = 43; // server -> client (everyone): int uid, int skill, byte on (a skill's DoT is on that mob = 1, or has left it = 0: the client draws that skill's own head icon)
 
     // A meso drop rides DropItem with tab 4: itemId holds the high 32 bits and
@@ -594,7 +595,8 @@ public readonly record struct MarkEvent(int Uid, int Stacks, int Owner = 0) : IW
 }
 
 // Poison Chain's poison on a mob (sent to everyone): Uid has Layers layers of it now (1 when it lands; 0 = it is gone, the mark goes). Blast 1: the mob has just exploded (the burst art plays on it, its hits come as MobHit);
-// Blast 2: the additional explosion of the cast, when the explosions are used up (the client plays the same burst art as for 1); 0: no explosion (the poison landed or went).
+// Blast 2: the additional explosion of the cast, when the explosions are used up (the client plays the same burst art as for 1); 3: the poison just spread to this mob (1 layer; the spread art plays on it);
+// 0: no explosion (the cast's poison landed, or the poison went).
 public readonly record struct ChainPoisonEvent(int Uid, int Layers, int Blast) : IWorldEvent
 {
     byte IWorldEvent.Type => Net.PoisonChain;
@@ -609,6 +611,26 @@ public readonly record struct ChainPoisonEvent(int Uid, int Layers, int Blast) :
     }
 
     public static ChainPoisonEvent Decode(BinaryReader r) => new(r.ReadInt32(), r.ReadByte(), r.ReadByte());
+}
+
+// A Poison Chain crystal (sent to everyone): Uid is its own number (not a mob's), Map where it stands and X, Y its place (the middle of the body of the mob that died). State 1: it comes up there (the art starts and the crystal
+// stays); 2: it spread to a mob and goes; 0: its time is over (or the poison of the cast was wiped) and it goes.
+public readonly record struct ChainCrystalEvent(int Uid, int Map, float X, float Y, int State) : IWorldEvent
+{
+    byte IWorldEvent.Type => Net.PoisonCrystal;
+
+    int IWorldEvent.Audience => IWorldEvent.Everyone;
+
+    public void Encode(BinaryWriter w)
+    {
+        w.Write(Uid);
+        w.Write(Map);
+        w.Write(X);
+        w.Write(Y);
+        w.Write((byte)State);
+    }
+
+    public static ChainCrystalEvent Decode(BinaryReader r) => new(r.ReadInt32(), r.ReadInt32(), r.ReadSingle(), r.ReadSingle(), r.ReadByte());
 }
 
 // One Elemental Drain layer update, sent only to the caster: Stacks layers count near the player now (0 = none). Owner is the player it is for (not on the wire).
