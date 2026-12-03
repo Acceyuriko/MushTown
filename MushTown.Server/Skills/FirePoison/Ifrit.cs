@@ -64,15 +64,16 @@ internal sealed class IfritBrain : SimComponent
     public int Pct;
     public AttackElement Element;
 
-    // Elemental Fury's storm (StartFury): the cast it came from (null: no storm), the ms since it started, when the next volley comes, when it ends (ms from its start) and the time between two volleys.
+    // Elemental Fury's storm (StartFury): the cast it came from (null: no storm), the ms since it started, when the next volley comes, when it ends (ms from its start, the last volley is before it) and the time between two volleys.
     private CastContext? _fury;
     private int _furyAgeMs;
     private int _furyNextMs;
     private int _furyEndMs;
     private int _furyGapMs;
 
-    // The storm starts now: the first volley comes WZ stormAttackAfter later, then one every common x ms until y seconds (and t seconds for each Fervent Drain layer the caster has: the layers of the Elemental Drain count, once
-    // Fervent Drain is learned) after the first. Ifrit turns the way the caster faces and holds still for the whole storm; the clients are told (SummonMode.Fury).
+    // The storm starts now: the first volley comes WZ stormAttackAfter later, then one every WZ stormGap (Ifrit's attack2 info x, 150 ms) until the storm is over: y seconds from its start (the lead-in to the first volley is part of
+    // it) and t seconds for each Fervent Drain layer the caster has at the cast (the layers of the Elemental Drain count, once Fervent Drain is learned). Ifrit turns the way the caster faces and holds still for the whole
+    // storm; the clients are told (SummonMode.Fury).
     public void StartFury(CastContext c)
     {
         var u = Summon.Unit;
@@ -81,8 +82,8 @@ internal sealed class IfritBrain : SimComponent
         _fury = c;
         _furyAgeMs = 0;
         _furyNextMs = int.Parse(Summon.Wz.Info["stormAttackAfter"], CultureInfo.InvariantCulture);
-        _furyEndMs = _furyNextMs + (int)Math.Round((wz.Value("y", c.Build) + layers * wz.Value("t", c.Build)) * 1000);
-        _furyGapMs = (int)wz.Value("x", c.Build);
+        _furyEndMs = (int)Math.Round((wz.Value("y", c.Build) + layers * wz.Value("t", c.Build)) * 1000);
+        _furyGapMs = int.Parse(Summon.Wz.Info["stormGap"], CultureInfo.InvariantCulture);
         u.FacingRight = c.FacingRight;
         u.Mode = SummonMode.Fury;
         u.BusyMs = _furyEndMs + Summon.Wz.Art["attack2Special"].Delays.Sum(); // the storm, then its last art (FuryEnd)

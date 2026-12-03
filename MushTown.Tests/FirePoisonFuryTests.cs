@@ -9,7 +9,7 @@ public partial class FirePoisonCombatTests
 {
     private const int Fury = WzSkillData.ElementalFury;
 
-    // Elemental Fury as 40002.img writes it: damage 200+8*x grows with the level, the rest is fixed (6 hits on 12 mobs, 3 s, 0.6 s a Fervent Drain layer, a volley every 600 ms, 1000 MP, 60 s cooldown). The box is Ifrit's
+    // Elemental Fury as 40002.img writes it: damage 200+8*x grows with the level, the rest is fixed (6 hits on 12 mobs, 3 s, 0.6 s a Fervent Drain layer (x 600 is the same in ms), 1000 MP, 60 s cooldown). The box is Ifrit's
     // 2121005 summon/attack2/info/range, lt(-375,-540) rb(425,15). Fire/Poison has fire for it (elemAttr f).
     private static WzSkillData FuryData()
     {
@@ -23,19 +23,20 @@ public partial class FirePoisonCombatTests
 
     private static Build FuryAt(int level) => (Steady with { CritPct = 0 }).WithPassive(WzSkillData.LevelKey(Fury), level);
 
-    // Ifrit and Elemental Fury, and the mobs at the given places. Ifrit's attack2 numbers: the first volley 1560 ms after the cast.
+    // Ifrit and Elemental Fury, and the mobs at the given places. Ifrit's attack2 numbers: the first volley 1560 ms after the cast, then one every 150 ms.
     private static MobWorld FuryWorld(TempAssets assets, params (int x, int y)[] mobs)
     {
         FuryAssets(assets);
         return World(assets, mobs);
     }
 
-    private static void FuryAssets(TempAssets assets)
+    private static void FuryAssets(TempAssets assets, string stormGap = "150")
     {
         var ifrit = IfritData();
         ifrit.Info["stormAttackAfter"] = "1560";
+        ifrit.Info["stormGap"] = stormGap; // WZ 2121005 summon/attack2/info x: the time between two volleys
         ifrit.Info["repeat"] = "27";
-        ifrit.Art["attack2Special"] = new WzArt { Delays = Enumerable.Repeat(100, 15).ToArray() }; // the last art of the storm: 1500 ms
+        ifrit.Art["attack2Special"] = new WzArt { Delays = new[] { 100 }.Concat(Enumerable.Repeat(90, 14)).ToArray() }; // the last art of the storm as the export has it: 1360 ms
         assets.AddWzSkill(ifrit);
         assets.AddWzSkill(FuryData());
         assets.AddWzSkill(IgniteData());
@@ -83,10 +84,11 @@ public partial class FirePoisonCombatTests
         Assert.AreEqual(0, furyHits.Count + all.Count + acts.Count);
     }
 
-    // With Ifrit: it turns to the caster's side and plays the storm (a Fury act at the cast), the first volley is made 1560 ms after the cast (in the tick that ends at 1600) and its hits land one tick later (1700), then one every 600 ms for 3 s: 5 volleys,
-    // the last made 3960 ms after the cast. A volley is 6 hits on each mob of the box. After 3 s from the first volley (4560 ms) the storm is over: its last art plays (FuryEnd, 1500 ms), then Ifrit is free again.
+    // With Ifrit: it turns to the caster's side and plays the storm (a Fury act at the cast), the first volley is made 1560 ms after the cast (in the tick that ends at 1600) and its hits land one tick later (1700), then one every 150 ms (the WZ stormGap)
+    // until the storm is over 3 s after the cast (WZ y; the lead-in to the first volley is part of it): 10 volleys, the last made at 2910 ms. A tick (100 ms) has at most one volley, so they land on 10 ticks (the ticks hold 150 ms on average: 200, 100, 200, 100 ms apart).
+    // A volley is 6 hits on each mob of the box. At 3000 ms the storm is over: its last art plays (FuryEnd, 1360 ms), then Ifrit is free again.
     [TestMethod]
-    public void Fury_WithIfrit_FiveVolleys_SixHitsEach_ThenIfritIsFreeAgain()
+    public void Fury_WithIfrit_TenVolleys_SixHitsEach_ThenIfritIsFreeAgain()
     {
         using var assets = new TempAssets();
         var world = FuryWorld(assets, (50, 100), (100, 100), (150, 100));
@@ -96,7 +98,7 @@ public partial class FirePoisonCombatTests
         var first = world.TakeSummonActs().Last();
         Assert.AreEqual(((byte)SummonMode.Fury, true), (first.Mode, first.FacingRight));
         var (furyHits, _, acts) = FuryRun(world, 7000);
-        CollectionAssert.AreEqual(new[] { 1700, 2300, 2900, 3500, 4100 }, furyHits.Keys.ToArray());
+        CollectionAssert.AreEqual(new[] { 1700, 1900, 2000, 2200, 2300, 2500, 2600, 2800, 2900, 3100 }, furyHits.Keys.ToArray());
         Assert.IsTrue(furyHits.Values.All(v => v.Count == 3 * 6 && v.All(h => h.Damage > 0)));
         CollectionAssert.AreEqual(new[] { (byte)SummonMode.FuryEnd, (byte)SummonMode.Attack }, acts.Select(x => x.Mode).Take(2).ToArray(), "the last art of the storm plays, then Ifrit attacks with attack1 again (a mob is in its box)");
     }
@@ -110,7 +112,7 @@ public partial class FirePoisonCombatTests
         CastIfrit(world);
         CastFury(world, FuryAt(30));
         world.TakeSummonActs();
-        var (_, all, acts) = FuryRun(world, 4500);
+        var (_, all, acts) = FuryRun(world, 4300); // the storm (3000 ms) and its last art (1360 ms) end at 4360
         Assert.AreEqual(0, all.Count(h => h.Skill == Ifrit));
         Assert.IsFalse(acts.Any(a => a.Mode == (byte)SummonMode.Attack));
     }
@@ -131,7 +133,7 @@ public partial class FirePoisonCombatTests
             if (fury) CastFury(world, fire, 0);
             world.TakeZones();
             var (blasts, zones, drops) = (0, 0, 0);
-            for (int t = 0; t < (fury ? 3000 : 3500); t += 100) // the fury: three volleys; no fury: Ifrit's attack1 has landed (2380 ms)
+            for (int t = 0; t < (fury ? 3000 : 3500); t += 100) // the fury: the volleys; no fury: Ifrit's attack1 has landed (2380 ms)
             {
                 world.Tick(100, new());
                 blasts += world.TakePoolBlasts().Count;
@@ -156,7 +158,7 @@ public partial class FirePoisonCombatTests
         var (furyHits, all, _) = FuryRun(world, 5000);
         Assert.AreEqual(9, all.Count(h => h.Skill == Ifrit && !h.Dot), "3 hits on each of 3 mobs");
         Assert.IsTrue(all.Any(h => h.Skill == Ifrit && h.Dot), "and its DoT ticks");
-        Assert.AreEqual(5, furyHits.Count, "the five volleys come as always");
+        Assert.AreEqual(10, furyHits.Count, "the ten volleys come as always");
     }
 
     // At most WZ mobCount (12) mobs a volley: with 14 mobs in the box 12 are hit, 6 times each; the two farthest of the box centre are not.
@@ -173,12 +175,12 @@ public partial class FirePoisonCombatTests
         Assert.IsTrue(volley.GroupBy(h => h.Uid).All(g => g.Count() == 6));
     }
 
-    // Each Fervent Drain layer the caster has at the cast (Fervent Drain learned: the DoT stacks of his on the mobs round him) adds 0.6 s: one more volley each. Three mobs poisoned by Ifrit's first attack are
-    // 3 layers (the layers count the DoT of each mob): 8 volleys. The same cast without Fervent Drain learned has none: 5 volleys.
+    // Each Fervent Drain layer the caster has at the cast (Fervent Drain learned: the DoT stacks of his on the mobs round him) adds WZ t (0.6 s) to the storm: 4 more volleys each (150 ms apart). Three mobs poisoned by
+    // Ifrit's first attack are 3 layers (the layers count the DoT of each mob): the storm lasts 4.8 s from the cast, 22 volleys (the last made at 4710 ms). The same cast without Fervent Drain learned has none: 3 s, 10 volleys.
     [TestMethod]
-    public void Fury_EveryFerventDrainLayer_AddsAVolley()
+    public void Fury_EveryFerventDrainLayer_AddsFourVolleys()
     {
-        foreach (var (learned, volleys) in new[] { (true, 8), (false, 5) })
+        foreach (var (learned, volleys) in new[] { (true, 22), (false, 10) })
         {
             using var assets = new TempAssets();
             var world = FuryWorld(assets, (50, 100), (100, 100), (150, 100));
@@ -251,5 +253,17 @@ public partial class FirePoisonCombatTests
         Assert.AreEqual(0, hits.Count(h => h.Skill == Fury));
         Assert.IsFalse(acts.Any(a => a.Mode == (byte)SummonMode.Fury || a.Mode == (byte)SummonMode.FuryEnd));
         Assert.AreEqual((byte)SummonMode.Stand, acts.First().Mode);
+    }
+
+    // The time between two volleys is Ifrit's WZ attack2 info x (150 ms), not the Fury skill's common x (600): with 300 there are 5 volleys in the 3 s (1560, 1860, 2160, 2460, 2760).
+    [TestMethod]
+    public void Fury_TheGapBetweenVolleysIsIfritsWzInfoX()
+    {
+        using var assets = new TempAssets();
+        FuryAssets(assets, "300");
+        var world = World(assets, (50, 100));
+        CastIfrit(world);
+        CastFury(world, FuryAt(30));
+        Assert.AreEqual(5, FuryRun(world, 6000).furyHits.Count);
     }
 }
