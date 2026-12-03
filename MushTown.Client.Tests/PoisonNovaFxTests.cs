@@ -131,4 +131,49 @@ public class PoisonNovaFxTests
         Run(fx, 200);
         Assert.IsTrue(fx.Owner.Dead);
     }
+
+    // A Mist Eruption blows a cloud up where it is (the server froze it at the cast): the blast event's place names the cloud that flies nearest to it, and that cloud is taken out of the zone at once, so no flying ball
+    // goes on past the blast (its c3 plays on the place). The others fly on. Before this a blown cloud kept flying for the 0.5 s up to the judge.
+    [TestMethod]
+    public void ABlownCloud_StopsAtOnce_NoFlyingBallGoesOn_TheOthersFlyOn()
+    {
+        var wz = Nova();
+        var fx = Start(wz);
+        Run(fx, WaitMs + 1500); // age 1500: yellow, flying
+        const int cloud = 4;
+        var (x, y) = NovaFlight.Center(wz, cloud, 0, 100, 1500);
+        Assert.IsTrue(Shown(fx, cloud, 1));
+        float moved = fx.X[3 * 2 + 1];
+        var near = fx.NearestCloud(x + 6, y - 4); // the server's place, a little off the client's flight
+        Assert.AreEqual(cloud, near.Cloud);
+        fx.Blow(near.Cloud);
+        Assert.IsFalse(Shown(fx, cloud, 0));
+        Assert.IsFalse(Shown(fx, cloud, 1));
+        Run(fx, 500);
+        Assert.IsFalse(Shown(fx, cloud, 0), "not drawn 500 ms later");
+        Assert.IsFalse(Shown(fx, cloud, 1), "not drawn 500 ms later");
+        Assert.IsTrue(Shown(fx, 3, 1));
+        Assert.AreNotEqual(moved, fx.X[3 * 2 + 1], "the other clouds fly on");
+        Assert.AreNotEqual(cloud, fx.NearestCloud(x, y).Cloud, "a blown cloud is not picked again: the next blast gets another cloud");
+    }
+
+    // The 15 blast events of a Mist Eruption come one after another: each takes the cloud that flies nearest to its place, never one that is taken, so after the 15th every cloud is out of the zone.
+    [TestMethod]
+    public void EachBlastTakesAnotherCloud_AllFifteenGoneAfterFifteenBlasts()
+    {
+        var wz = Nova();
+        var fx = Start(wz);
+        Run(fx, WaitMs + 1500);
+        var taken = new HashSet<int>();
+        for (int c = 0; c < NovaFlight.Clouds; c++)
+        {
+            var (x, y) = NovaFlight.Center(wz, c, 0, 100, 1500); // the places the server froze the clouds at
+            var near = fx.NearestCloud(x, y);
+            Assert.AreEqual(c, near.Cloud, $"blast {c}");
+            Assert.IsTrue(taken.Add(near.Cloud), $"cloud {near.Cloud} was taken twice");
+            fx.Blow(near.Cloud);
+        }
+        Assert.AreEqual(-1, fx.NearestCloud(0, 0).Cloud, "no cloud is left");
+        Assert.IsFalse(Enumerable.Range(0, NovaFlight.Clouds * 2).Any(i => fx.Shown[i]));
+    }
 }
