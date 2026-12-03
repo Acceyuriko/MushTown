@@ -306,29 +306,46 @@ public sealed class SkillTip : Component
         if (_view() is { } view) Draw(gfx, anchor, view);
     }
 
+    // The size of the box of one view and the lines of its text. The width starts at tipW and grows by tipWStep until the box is not taller than the screen: a long text
+    // (Poison Chain's is 30 lines beside the icon at 270 px) would make the box taller than the screen, and the anchor cannot put such a box anywhere. Tops: topY = the icon row, lineY = the dotted
+    // line, levelY = the first row of the current level and the effect. Header 1 = the "[Current Level]" row is drawn: a V skill at level 0 has no current level and no effect, so no row
+    // (the leader's call: the reference picture has no such case).
+    internal readonly record struct TipBox(int W, List<string> Desc, List<string> Effect, int TopY, int LineY, int LevelY, int Header, int H);
+
+    internal static TipBox Measure(UiText ui, SkillView view, int frameW, int frameH, Func<string, int, int> get)
+    {
+        int pad = get("tipPad", 12), gap = get("tipLine", 16);
+        int textX = pad + frameW + get("tipIconGap", 8);
+        int header = view.Level > 0 ? 1 : 0;
+        for (int w = get("tipW", 270); ; w += get("tipWStep", 30))
+        {
+            var desc = view.Desc.SelectMany(t => ui.Wrap(t, w - textX - pad)).ToList();
+            var effect = view.Effect.SelectMany(t => ui.Wrap(t, w - pad * 2)).ToList();
+            int topH = Math.Max(frameH, (1 + desc.Count) * gap); // the master level line and the description
+            int topY = pad + gap + get("tipTitleGap", 6), lineY = topY + topH + get("tipSectionGap", 8);
+            int levelY = lineY + get("tipLineGap", 3) + get("tipSectionGap", 8);
+            int h = levelY + (header + effect.Count) * gap + pad;
+            if (h <= MushTownGame.GameHeight) return new TipBox(w, desc, effect, topY, lineY, levelY, header, h);
+        }
+    }
+
     // The box of one view: the skill window and the V Matrix node tip draw it the same way.
     internal static void Draw(UiGfx gfx, TipAnchor anchor, SkillView view)
     {
         var lay = MushTownGame._skillLay;
-        int pad = lay.Get("tipPad", 12), gap = lay.Get("tipLine", 16), w = lay.Get("tipW", 270);
+        int pad = lay.Get("tipPad", 12), gap = lay.Get("tipLine", 16);
         var frame = gfx.Tex("ui/skill_tip_iconbg.png");
+        var m = Measure(gfx.Ui, view, frame.Width, frame.Height, lay.Get);
         int textX = pad + frame.Width + lay.Get("tipIconGap", 8);
         var title = gfx.Ui.GetSmall(view.Name);
         var side = new List<(Texture2D Tex, Color Ink)> { (gfx.Ui.GetSmall($"[Master Level: {view.MaxLevel}]"), Color.White) };
-        foreach (string text in view.Desc)
-            foreach (string wrapped in gfx.Ui.Wrap(text, w - textX - pad))
-                side.Add((gfx.Ui.GetSmall(wrapped), new Color(221, 221, 226)));
-        var effect = new List<Texture2D>();
-        foreach (string text in view.Effect)
-            foreach (string wrapped in gfx.Ui.Wrap(text, w - pad * 2))
-                effect.Add(gfx.Ui.GetSmall(wrapped));
+        foreach (string wrapped in m.Desc)
+            side.Add((gfx.Ui.GetSmall(wrapped), new Color(221, 221, 226)));
+        var effect = m.Effect.Select(gfx.Ui.GetSmall).ToList();
         // The wrap measures a little narrower than the drawn text: the box grows to the widest line.
-        w = Math.Max(w, Math.Max(textX + side.Max(l => l.Tex.Width) + pad, effect.Count == 0 ? 0 : effect.Max(t => t.Width) + pad * 2));
-        int topH = Math.Max(frame.Height, side.Count * gap);
-        int titleY = pad, topY = titleY + gap + lay.Get("tipTitleGap", 6), lineY = topY + topH + lay.Get("tipSectionGap", 8);
-        int levelY = lineY + lay.Get("tipLineGap", 3) + lay.Get("tipSectionGap", 8);
-        int header = view.Level > 0 ? 1 : 0; // a V skill at level 0 has no current level and no effect: the "[Current Level]" row is not drawn (the leader's call: the reference picture has no such case)
-        var box = anchor.At(gfx, w, levelY + (header + effect.Count) * gap + pad);
+        int w = Math.Max(m.W, Math.Max(textX + side.Max(l => l.Tex.Width) + pad, effect.Count == 0 ? 0 : effect.Max(t => t.Width) + pad * 2));
+        int titleY = pad, topY = m.TopY, lineY = m.LineY, levelY = m.LevelY, header = m.Header;
+        var box = anchor.At(gfx, w, m.H);
         NineSlice.Draw(gfx, "skill_tip", box);
         int dot = lay.Get("tipDot", 5);
         gfx.Sb.Draw(gfx.Pixel, new Rectangle(box.X + pad, box.Y + titleY + lay.Get("tipDotY", 5), dot, dot), new Color(90, 200, 240)); // the dot before the name
