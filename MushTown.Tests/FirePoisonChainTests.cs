@@ -446,7 +446,7 @@ public partial class FirePoisonCombatTests
         Assert.AreEqual(0, log.Events.Count(e => e.Event.Blast == 3), "nobody was poisoned by the crystal");
     }
 
-    // A cast that hits no mob leaves a crystal at the cast's search origin (the caster's feet: the box origin; 未核实) and poisons nobody; it goes 5 s after it came up (500 ms: the cast's landing).
+    // A cast that hits no mob leaves a crystal at the middle of the caster's body (the feet 100 minus half of ChainPoison.CasterBodyH, 75: 未核实) and poisons nobody; it goes 5 s after it came up (500 ms: the cast's landing).
     [TestMethod]
     public void Chain_ACastThatHitsNoMob_LeavesACrystalAtTheCaster()
     {
@@ -457,7 +457,7 @@ public partial class FirePoisonCombatTests
         log.Run(world, 600);
         Assert.AreEqual(0, log.Events.Count, "no mob is poisoned");
         var up = log.Crystals.Single();
-        Assert.AreEqual((500, 1, 7, 0f, 100f), (up.T, up.Event.State, up.Event.Map, up.Event.X, up.Event.Y));
+        Assert.AreEqual((500, 1, 7, 0f, 62.5f), (up.T, up.Event.State, up.Event.Map, up.Event.X, up.Event.Y));
         log.Run(world, 5000);
         Assert.AreEqual((5500, 0, up.Event.Uid), (log.Crystals[1].T, log.Crystals[1].Event.State, log.Crystals[1].Event.Uid), "5 s after it came up");
         Assert.AreEqual(2, log.Crystals.Count);

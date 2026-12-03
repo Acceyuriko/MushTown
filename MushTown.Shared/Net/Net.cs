@@ -613,7 +613,7 @@ public readonly record struct ChainPoisonEvent(int Uid, int Layers, int Blast) :
     public static ChainPoisonEvent Decode(BinaryReader r) => new(r.ReadInt32(), r.ReadByte(), r.ReadByte());
 }
 
-// A Poison Chain crystal (sent to everyone): Uid is its own number (not a mob's), Map where it stands and X, Y its place (the middle of the body of the mob that died). State 1: it comes up there (the art starts and the crystal
+// A Poison Chain crystal (sent to everyone): Uid is its own number (not a mob's), Map where it stands and X, Y its place (the middle of the body of the mob that died, or of the caster when his cast hit nothing). State 1: it comes up there (the art starts and the crystal
 // stays); 2: it spread to a mob and goes; 0: its time is over (or the poison of the cast was wiped) and it goes.
 public readonly record struct ChainCrystalEvent(int Uid, int Map, float X, float Y, int State) : IWorldEvent
 {

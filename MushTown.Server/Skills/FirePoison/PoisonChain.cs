@@ -27,8 +27,8 @@ namespace MushTown.Skills;
 //       is near). The cast's own 4 hits that kill every target they hit: nothing is poisoned, so no spread and no crystal (a known edge: WZ and the user did not say).
 //     - The crystal comes up whenever a spread wants to go and finds nobody (WZ h: "If there are no enemies nearby, this skill creates a poison crystal for 5 sec. The poison crystal either spreads to 1 enemy nearby and disappears or naturally
 //       disappears, without spreading, when the duration ends."; the user decided on 2026-12-03 that this line is all three cases): (1) after an explosion the spread finds nobody: a crystal at the middle of the body of the mob that exploded
-//       (the mob lives on; one crystal each time); (2) a poisoned mob dies and the spread finds nobody: a crystal at the middle of its body; (3) the cast hits no mob: a crystal at the cast's search origin (the box origin: the caster's
-//       feet; WZ and the video give no place: 未核实; the server has no body height for a player). A crystal stands s2 (5) s (SecondAtom 38's expire is 5000 as well). A spread that finds somebody (even fewer than x) makes no crystal. How many crystals: at most one for each explosion (the cast has at most u, 17), one for each poisoned mob that dies, and one for a cast that hit nothing;
+//       (the mob lives on; one crystal each time); (2) a poisoned mob dies and the spread finds nobody: a crystal at the middle of its body; (3) the cast hits no mob: a crystal at the middle of the caster's body (the user's decision of 2026-12-04, so it
+//       does not sink into the platform; the box origin is his feet and the server has no body height for a player, so ChainPoison.CasterBodyH, 75 px, is the developer's measure of the default avatar: 未核实). A crystal stands s2 (5) s (SecondAtom 38's expire is 5000 as well). A spread that finds somebody (even fewer than x) makes no crystal. How many crystals: at most one for each explosion (the cast has at most u, 17), one for each poisoned mob that dies, and one for a cast that hit nothing;
 //       they stand together when many mobs die, and the end of the cast (17 explosions used up) or the caster leaving takes them all.
 //     - A crystal (WZ: "spreads to 1 enemy nearby and disappears or naturally disappears, without spreading, when the duration ends"): each tick it looks round itself for the same kind of mob, bulletCount (child 102, 1) of them: the nearest
 //       one is poisoned and the crystal is gone; at the end of its time it is gone with no spread.
@@ -48,7 +48,7 @@ internal sealed class PoisonChainServer : SkillBehavior
         if (alive.Count == 0 && h.Targets.Count > 0) return; // the hits killed them all: no poison, no crystal
         var chain = h.World.Tree.Casts.Add(new ChainPoison(h));
         foreach (var m in alive) chain.Poison(m);
-        if (alive.Count == 0) chain.Stand(h.Map, h.OriginX, h.OriginY, -MobWorld.TickMs); // the cast hit no mob: the crystal stands at the cast's search origin (the age: see Poison)
+        if (alive.Count == 0) chain.Stand(h.Map, h.OriginX, h.OriginY - ChainPoison.CasterBodyH / 2f, -MobWorld.TickMs); // the cast hit no mob: the crystal stands at the middle of the caster's body (the origin is his feet; the age: see Poison)
     }
 }
 
@@ -66,7 +66,7 @@ internal sealed class Crystal
 {
     public int Uid;
     public int Map;
-    public float X; // where it stands: the middle of the body of the mob it came from (a cast that hit nothing: the cast's search origin)
+    public float X; // where it stands: the middle of the body of the mob it came from (a cast that hit nothing: the middle of the caster's body)
     public float Y;
     public int AgeMs;
 }
@@ -74,6 +74,8 @@ internal sealed class Crystal
 // The poison of one Poison Chain cast. It steps in the world's Casts container (before the mobs move, like the balls that land), and its hits go to the tick's strikes.
 internal sealed class ChainPoison : SimComponent
 {
+    public const float CasterBodyH = 75; // the body height of the default avatar in px (measured on its stand frame; the server has none for a player: 未核实)
+
     private readonly MobWorld _world;
     private readonly WzSkillData _blast; // the child 400021103: the explosion
     private readonly Random _rng;
