@@ -59,6 +59,7 @@ public partial class FirePoisonCombatTests
         Assert.AreEqual(0, world.SkillStrike(7, 0, 100, true, new Random(2), Mage, Eruption, 125).Count);
         var blast = world.TakeZoneBlasts().Single(); // picked and told at the cast, so the blast art winds up now
         Assert.AreEqual((Eruption, 7, 0f, 100f), (blast.Skill, blast.Map, blast.X, blast.Y)); // at the mist's middle, not the caster
+        Assert.AreEqual((start.Uid, 0), (blast.Zone, blast.Index)); // the mist's uid and its one burst, 0
         Assert.AreEqual(0, Ticks(world, 420).Count); // the attack frame is 420 ms: not yet judged
         var hits = Ticks(world, 100).Where(h => h.Skill == Eruption && !h.Dot).ToList();
         Assert.AreEqual(10, hits.Count); // one mob, ten segments

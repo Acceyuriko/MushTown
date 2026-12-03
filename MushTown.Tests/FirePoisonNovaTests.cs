@@ -206,7 +206,7 @@ public partial class FirePoisonCombatTests
         Assert.IsTrue(blasts.All(b => b.Skill == Nova && b.Map == 7), "the blast of a cloud plays Poison Nova's own art (c3); a plain mist's blast keeps Mist Eruption's");
         var wz = NovaData(1);
         var expected = Enumerable.Range(0, NovaFlight.Clouds).Select(i => NovaFlight.Center(wz, i, 0, 100, 1060)).ToList(); // the zone is 1060 ms old at the cast (it started at 640, the run is 1700, the tick that ended at 1700 started it with 60 ms)
-        for (int i = 0; i < blasts.Count; i++) Assert.AreEqual(expected[i], (blasts[i].X, blasts[i].Y));
+        for (int i = 0; i < blasts.Count; i++) Assert.AreEqual((i, start.Uid, expected[i]), (blasts[i].Index, blasts[i].Zone, (blasts[i].X, blasts[i].Y)), $"blast {i}: the number of the cloud, the zone, the place of that cloud");
         Assert.AreEqual(0, Ticks(world, 420).Count(h => h.Skill == Nova && !h.Dot), "the clouds are frozen: no more strikes");
         var hits = Ticks(world, 200).Where(h => h.Skill == Nova && !h.Dot).ToList();
         Assert.AreEqual(3 * 12, hits.Count, "one mob in the boxes of all 15 clouds takes at most WZ u (3) explosions of 12 hits");
@@ -395,7 +395,13 @@ public partial class FirePoisonCombatTests
         world.TakeZones();
         Ticks(world, 640 + 4500); // the zone is 4500 ms old
         CastEruptionAfterNova(world, NovaAt(30));
-        Assert.AreEqual(10, world.TakeZoneBlasts().Count);
+        var blasts = world.TakeZoneBlasts();
+        var wz = NovaData();
+        var left = Enumerable.Range(0, NovaFlight.Clouds).Where(i => 4500 < NovaFlight.LifeMs(wz, i, 0, 100)).ToList(); // the clouds that are still there (not every third one: v 5 is gone)
+        Assert.AreEqual(10, blasts.Count);
+        CollectionAssert.AreEqual(left, blasts.Select(b => b.Index).ToList(), "the number of a blast is the number of its cloud, not its place in the list");
+        CollectionAssert.AreNotEqual(Enumerable.Range(0, 10).ToList(), blasts.Select(b => b.Index).ToList(), "not numbered again from 0");
+        foreach (var b in blasts) Assert.AreEqual(NovaFlight.Center(wz, b.Index, 0, 100, 4500), (b.X, b.Y), $"the place of cloud {b.Index}");
         using var assets2 = new TempAssets();
         var world2 = NovaWorld(assets2, 300, 0, (0, 100));
         CastNova(world2, NovaAt(30));

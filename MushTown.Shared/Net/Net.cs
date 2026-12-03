@@ -52,7 +52,7 @@ public static class Net
     public const byte Zone = 42; // server -> client: int uid, int skill, int map, float left, float right, float y (the caster's feet), int lifeMs, int delayMs, byte gone, float originX, int stepMs, int ageMs (a ground zone appears: lifeMs of it left after delayMs of waiting; gone 1 = take it away now)
     public const byte Summon = 44; // server -> client: int uid, int skill, int map, float x, float y (the feet), int lifeMs, int delayMs, byte gone, int attacker, int ageMs (a summon stands there for lifeMs after delayMs of waiting; gone 1 = take it away now; attacker is its owner, ageMs the time it has been up)
     public const byte PoolBlast = 45; // server -> client: int zone, byte index, int map, int attacker, byte paid (a pool of a zone blew up, see PoolBlastEvent)
-    public const byte ZoneBlast = 46; // server -> client: int skill, int map, float x, float y (Mist Eruption: this mist blows up at X/Y; the blast art starts now, its blank lead-in plays as the wind-up, see ZoneBlastEvent)
+    public const byte ZoneBlast = 46; // server -> client: int skill, int map, float x, float y, int zone, byte index (Mist Eruption: burst number `index` of that zone blows up at X/Y; the blast art starts now, its blank lead-in plays as the wind-up, see ZoneBlastEvent)
     public const byte MeteorDrop = 47; // server -> client (everyone): int map, float x, float y, byte variant (Meteor Shower's passive: a meteor starts to fall on that mob's feet; its damage comes as MobHit when it lands, see MeteorDropEvent)
     public const byte CooldownReset = 48; // server -> client (the owner only): int skill (that skill's cooldown is over now: Mist Eruption reset Flame Haze's)
     public const byte SummonAct = 49; // server -> client (everyone): int uid, float x, float y, byte facingRight, byte mode (a summon that moves (Ifrit) is there now, doing this: see SummonActEvent)
@@ -501,9 +501,10 @@ public readonly record struct PoolBlastEvent(int Zone, int Index, int Map, int A
     public static PoolBlastEvent Decode(BinaryReader r) => new(r.ReadInt32(), r.ReadByte(), r.ReadInt32(), r.ReadInt32(), r.ReadBoolean());
 }
 
-// One mist that a Mist Eruption cast (Skill) blows up, at the middle X/Y of the mist on Map, sent at the cast. The client plays the skill's blast art there from the
-// start: its blank lead-in frames are the wind-up, the explosion shows on its attack frame. Sent to everyone on the map, the caster too.
-public readonly record struct ZoneBlastEvent(int Skill, int Map, float X, float Y) : IWorldEvent
+// One burst of a mist that a Mist Eruption cast blows up, at X/Y on Map, sent at the cast. The client plays the blast art of Skill there from the start: its blank lead-in frames are the wind-up, the explosion
+// shows on its attack frame. Zone is the uid of the zone and Index the number of the burst in it (a plain mist has the one burst, 0; Poison Nova's clouds: the number of the cloud, 0 to 14), so a client takes
+// away that cloud and no other. Sent to everyone on the map, the caster too.
+public readonly record struct ZoneBlastEvent(int Skill, int Map, float X, float Y, int Zone, int Index) : IWorldEvent
 {
     byte IWorldEvent.Type => Net.ZoneBlast;
 
@@ -515,9 +516,11 @@ public readonly record struct ZoneBlastEvent(int Skill, int Map, float X, float 
         w.Write(Map);
         w.Write(X);
         w.Write(Y);
+        w.Write(Zone);
+        w.Write((byte)Index);
     }
 
-    public static ZoneBlastEvent Decode(BinaryReader r) => new(r.ReadInt32(), r.ReadInt32(), r.ReadSingle(), r.ReadSingle());
+    public static ZoneBlastEvent Decode(BinaryReader r) => new(r.ReadInt32(), r.ReadInt32(), r.ReadSingle(), r.ReadSingle(), r.ReadInt32(), r.ReadByte());
 }
 
 // One meteor of Meteor Shower's passive: it starts to fall on the feet X/Y of a mob on Map, in the fall of that Variant (WZ hit/0..5, Art["drop<Variant>"]). The damage comes later as a MobHit

@@ -17,7 +17,7 @@ public class WorldEventsTests
         (new SummonEvent(2002, 2121005, 7, 10.5f, 20.25f, 30000, 600, true, 3, 777), "2CD20700002D5D200007000000000028410000A2413075000058020000010300000009030000"),
         (new SummonActEvent(2002, 11.5f, 22.25f, true, 2), "31D2070000000038410000B2410102"),
         (new PoolBlastEvent(1001, 5, 7, 3, true), "2DE903000005070000000300000001"),
-        (new ZoneBlastEvent(2121003, 7, 33.5f, -44.25f), "2E2B5D20000700000000000642000031C2"),
+        (new ZoneBlastEvent(2121003, 7, 33.5f, -44.25f, 1001, 5), "2E2B5D20000700000000000642000031C2E903000005"),
         (new MeteorDropEvent(7, 55.5f, 66.25f, 4), "2F0700000000005E420080844204"),
         (new CooldownResetEvent(2121011, 1), "30335D2000"),
         (new MobDotEvent(3003, 2111003, true), "2BBB0B00001B36200001"),
@@ -242,7 +242,7 @@ public class WorldEventsTests
     {
         new MobWorld.Drop(5005, 7, 1, 2, 1, 2000000, 3, 0, 1, 2, true, "use"), new MarkEvent(4, 3, a), new SummonEvent(2, 2121005, 7, 1, 2, 3, 4), new MobDotEvent(3, 2111003, true),
         new ZoneEvent(1, 2111003, 7, 1, 2, 3, 4, 5), new CooldownResetEvent(2121011, a), new PoolBlastEvent(1, 0, 7, a, true), new DrainEvent(2, a), new MeteorDropEvent(7, 1, 2, 3),
-        new SummonActEvent(2, 1, 2, true, 1), new ZoneBlastEvent(2121003, 7, 1, 2), new BallEvent(2001008, 7, 1, 2, 3, 4, 390),
+        new SummonActEvent(2, 1, 2, true, 1), new ZoneBlastEvent(2121003, 7, 1, 2, 3, 0), new BallEvent(2001008, 7, 1, 2, 3, 4, 390),
     };
 
     // The tick sends all of its types, in its order, to the right audience: the owner events only to the owner.

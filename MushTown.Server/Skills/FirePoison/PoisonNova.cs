@@ -60,12 +60,12 @@ internal sealed class PoisonNovaServer : SkillBehavior
         z.Zone.AgeMs >= (int)(z.Cast.Wz.Value("w", z.Cast.Build) * 1000) && z.Owner.Get<NovaClouds>()!.Frozen == null;
 
     // The clouds stop here: their centres now are where the blasts play and where the explosions are.
-    public override List<(float X, float Y)>? Bursts(LiveZone z)
+    public override List<(int Index, float X, float Y)>? Bursts(LiveZone z)
     {
         var c = z.Cast;
         var state = z.Owner.Get<NovaClouds>()!;
         state.Frozen = Enumerable.Range(0, NovaFlight.Clouds).Where(i => z.Zone.AgeMs < NovaFlight.LifeMs(c.Wz, i, c.CasterX, c.CasterY)) // the clouds that are still there
-            .Select(i => NovaFlight.Center(c.Wz, i, c.CasterX, c.CasterY, z.Zone.AgeMs)).ToList();
+            .Select(i => { var (x, y) = NovaFlight.Center(c.Wz, i, c.CasterX, c.CasterY, z.Zone.AgeMs); return (i, x, y); }).ToList();
         return state.Frozen;
     }
 
@@ -79,7 +79,7 @@ internal sealed class PoisonNovaServer : SkillBehavior
         int pct = (int)child.Value("damage", level), segments = (int)child.Value("attackCount", level), mobCap = (int)child.Value("mobCount", level), each = (int)nova.Value("u", level);
         var taken = new Dictionary<Mob, int>(); // the explosions each mob has taken, over all the clouds
         var hits = new List<MobWorld.Hit>();
-        foreach (var (cx, cy) in z.Owner.Get<NovaClouds>()!.Frozen!)
+        foreach (var (_, cx, cy) in z.Owner.Get<NovaClouds>()!.Frozen!)
         {
             var inBox = c.World.Lives.Where(m => m.Map == c.Map && child.InBodyRect(m.X - cx, m.Y - cy, m.BodyH, true))
                 .OrderBy(m => (m.X - cx) * (m.X - cx) + (m.Y - cy) * (m.Y - cy)).ToList();
@@ -97,11 +97,11 @@ internal sealed class PoisonNovaServer : SkillBehavior
     }
 }
 
-// The state of one Poison Nova zone, a component of the zone's object: the mobs this cast has struck (a mob is struck once), the places of the clouds once a Mist Eruption has picked the zone (null before), and
+// The state of one Poison Nova zone, a component of the zone's object: the mobs this cast has struck (a mob is struck once), the numbers and places of the clouds once a Mist Eruption has picked the zone (null before), and
 // the world the clouds judge in (the behavior holds no state of its own).
 internal sealed class NovaClouds : Component
 {
     public MobWorld World = null!;
     public HashSet<int> Struck = new();
-    public List<(float X, float Y)>? Frozen;
+    public List<(int Index, float X, float Y)>? Frozen;
 }

@@ -13,7 +13,7 @@ namespace MushTown.Skills;
 //   A picked mist that is gone by now is skipped, but the client already played its blast from the cast's ZoneBlast (no damage): known and acceptable, the price of scheme B (the blast starts at the cast,
 //   the judge runs on the next tick).
 //   A zone that is not a plain mist (SkillTraits.Detonable, Poison Nova's clouds too): Pick takes every Detonable zone of the caster and asks its skill's SkillBehavior.CanDetonate (a cloud ring is blown up only 1 s after it
-//   set off), Mark asks Bursts for the places of the blasts (default: one at the middle of the box; the clouds: 15, frozen at the cast) and BlastSkill for the skill whose art the blast plays (default: this one; the clouds: their own c3), OnJudge asks Detonate for the hits (default: the rule above). Plain Poison Mist
+//   set off), Mark asks Bursts for the places of the blasts and their numbers in the zone (default: the one burst 0 at the middle of the box; the clouds: one for each cloud that is still there, frozen at the cast, numbered like the cloud) and BlastSkill for the skill whose art the blast plays (default: this one; the clouds: their own c3), OnJudge asks Detonate for the hits (default: the rule above). Plain Poison Mist
 //   takes the defaults, so its behaviour is unchanged. No skill id is named here.
 //   Final damage: the target's DoT layers feed DoTLayerFinalPct through ResolveWz's FinalPctOf (per mob, each mob's own layers). WZ String h writes "explosions", but the numbers (+20/45/80/125% for 2..5)
 //   are the DoT-layer table (查证 2026-11-21), so they are read as DoT layers; the wording difference is 未核实 in WZ. The old "by explosion count" and the z/w linear bonus do not exist and are not done
@@ -115,10 +115,10 @@ internal sealed class MistEruptionServer : SkillBehavior
             {
                 var lt = live.Cast.Wz.Vectors["lt"];
                 var rb = live.Cast.Wz.Vectors["rb"];
-                bursts = new() { (z.FullLeft + (z.FullRight - z.FullLeft) / 2, z.OriginY + lt[1] + (rb[1] - lt[1]) / 2) };
+                bursts = new() { (0, z.FullLeft + (z.FullRight - z.FullLeft) / 2, z.OriginY + lt[1] + (rb[1] - lt[1]) / 2) };
             }
             int art = behavior?.BlastSkill(skill) ?? skill;
-            foreach (var (cx, cy) in bursts) w.Events.Raise(new ZoneBlastEvent(art, z.Map, cx, cy));
+            foreach (var (index, cx, cy) in bursts) w.Events.Raise(new ZoneBlastEvent(art, z.Map, cx, cy, z.Uid, index));
         }
     }
 

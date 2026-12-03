@@ -13,7 +13,7 @@ namespace MushTown.Client;
 // Poison Nova's clouds (StartClouds, SkillTraits.Clouds): the one zone event is the whole ring. Each of the 15 clouds is drawn from the zone's age with the same function the server judges by (NovaFlight): while the
 // zone waits for the attack frame the start art (s1) grows on the caster's chest, from the set-off on the body art (b1) loops on the cloud, which flies to its end and stands there until it is gone (NovaFlight.LifeMs),
 // and from WZ w (1 s) of the zone's age on it is yellow (c1 grows over it, then c2 loops: the colour the video shows when the clouds can be blown up). s2 and b2 (the green variant, the video has a few green
-// clouds) are not drawn: what picks green is 未核实 (.dsh/research/poison-nova-visual.md). A Mist Eruption blows a cloud up where it is: the blast event of the cloud (ZoneBlastEvent) takes it out of this zone (Blow)
+// clouds) are not drawn: what picks green is 未核实 (.dsh/research/poison-nova-visual.md). A Mist Eruption blows a cloud up where it is: the blast event of the cloud (ZoneBlastEvent: the zone and the number of the cloud) takes it out of this zone (Blow)
 // and its c3 (the yellow cloud for 660 ms, then the burst) plays on that place, so the cloud stops at once and does not fly on. A client that enters in the 0.5 s between the cast and the judge gets no blast events, so it
 // draws the flying clouds until the zone is gone (a display difference of 0.5 s; the server's clouds are frozen).
 //
@@ -142,21 +142,7 @@ public sealed class GroundZoneFx : Component
         }
     }
 
-    // The cloud that flies nearest to (x, y) now and is not blown up yet: its squared distance and index (-1: no cloud is flying). A blast event gives the place the server froze the cloud at.
-    public (float Dist2, int Cloud) NearestCloud(float x, float y)
-    {
-        var best = (Dist2: float.MaxValue, Cloud: -1);
-        for (int i = 0; i < NovaFlight.Clouds; i++)
-        {
-            if (_blown[i] || _ageMs < 0 || _ageMs >= _paths[i].LifeMs) continue;
-            var (cx, cy) = _paths[i].Center(_ageMs);
-            float d2 = (cx - x) * (cx - x) + (cy - y) * (cy - y);
-            if (d2 < best.Dist2) best = (d2, i);
-        }
-        return best;
-    }
-
-    // The cloud is blown up: it is not drawn from now on (its blast art plays it on the place where it stopped).
+    // The cloud (its number, the one of the server's blast event) is blown up: it is not drawn from now on (its blast art plays it on the place where it stopped).
     public void Blow(int cloud)
     {
         _blown[cloud] = true;

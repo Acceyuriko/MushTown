@@ -179,7 +179,7 @@ public partial class MushTownGame
         var blast = _wzSkills[e.Skill];
         bool cloud = blast.Traits.HasFlag(SkillTraits.Clouds);
         var art = blast.Art[cloud ? "c3" : "blast"]; // a cloud plays its own c3: the yellow cloud for 660 ms, then the burst (the video)
-        if (cloud) BlowNearestCloud(e); // the flying cloud stops here: c3 plays it from now on
+        if (cloud) _zones.Find(z => z.Uid == e.Zone)?.Blow(e.Index); // the flying cloud stops here: c3 plays it from now on (a client that entered after the cast has no blast events)
         var fx = TakeFx();
         fx.Frames = art.Frames;
         fx.Origins = art.Origins;
@@ -187,19 +187,6 @@ public partial class MushTownGame
         fx.X = e.X;
         fx.Y = e.Y;
         fx.FacingRight = true;
-    }
-
-    // The cloud the server froze at the blast's place is the one of the zones of this skill that flies nearest to it (the client's own flight is a little off by the delay): it is taken out of its zone.
-    private void BlowNearestCloud(ZoneBlastEvent e)
-    {
-        GroundZoneFx? zone = null;
-        var best = (Dist2: float.MaxValue, Cloud: -1);
-        foreach (var z in _zones.Where(z => z.Skill == e.Skill))
-        {
-            var near = z.NearestCloud(e.X, e.Y);
-            if (near.Cloud >= 0 && near.Dist2 < best.Dist2) (zone, best) = (z, near);
-        }
-        zone?.Blow(best.Cloud);
     }
 
     // The tiles of every zone that has started: each element is a looping WZ frame on its WZ origin (see GroundZoneFx).

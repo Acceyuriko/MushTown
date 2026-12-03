@@ -45,7 +45,7 @@ public class EventRouterTests
         IWorldEvent[] samples =
         {
             new BallEvent(2001008, 0, 1, 2, 3, 4, 390), new OrbSpawnEvent(400021001, 0, new[] { new OrbSpawnEvent.Spawn(1, 2, 3, 4, 5) }), new OrbEvent(400021001, 0, new[] { new OrbEvent.Orb(1, 2, 3, 4, 5, 6) }), new ZoneEvent(1, 2111003, 0, 1, 2, 3, 4, 5), new SummonEvent(2, 2121005, 0, 1, 2, 3, 4), new SummonActEvent(2, 1, 2, true, 1),
-            new PoolBlastEvent(1, 0, 0, 0, false), new ZoneBlastEvent(2121003, 0, 1, 2), new MeteorDropEvent(0, 1, 2, 3), new CooldownResetEvent(2121011, 0), new MarkEvent(4, 3, 0),
+            new PoolBlastEvent(1, 0, 0, 0, false), new ZoneBlastEvent(2121003, 0, 1, 2, 3, 0), new MeteorDropEvent(0, 1, 2, 3), new CooldownResetEvent(2121011, 0), new MarkEvent(4, 3, 0),
             new MobDotEvent(3, 2111003, true), new DrainEvent(2, 0),
         };
         var decoders = (Dictionary<byte, Func<BinaryReader, IWorldEvent>>)typeof(NetClient).GetField("WorldEventDecoders", BindingFlags.NonPublic | BindingFlags.Static)!.GetValue(null)!;
