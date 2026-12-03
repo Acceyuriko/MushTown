@@ -24,6 +24,9 @@ public class SummonFxTests
         wz.Art["move"] = Art(12, 100);
         wz.Art["attack1"] = Art(18, 100);
         wz.Art["die"] = Art(8, 100);
+        wz.Art["attack2"] = Art(43, 90); // Elemental Fury's storm: from frame 0 once, then from WZ repeat (27) to the last frame in a loop
+        wz.Art["attack2Special"] = Art(15, 90); // its last art
+        wz.Info["repeat"] = "27";
         var fx = new GameObject().Add(new SummonFx());
         fx.Start(new SummonEvent(1, WzSkillData.Ifrit, 7, 100, 200, lifeMs, delayMs, false, 3, ageMs), wz);
         return fx;
@@ -111,6 +114,36 @@ public class SummonFxTests
         Assert.AreEqual((0, 0f), (fx.Frame, fx.Timer));
         Step(fx, 1700);
         Assert.AreSame(fx.Attack, fx.Now); // the new attack plays its whole 1.8 s
+    }
+
+    // Elemental Fury's storm: Fury cuts the summoned art that still plays and plays attack2 from frame 0, then loops the frames 27 to the last until FuryEnd comes.
+    // FuryEnd plays the last art once; a stand act while it plays does not cut it; when it is over, Ifrit goes back to stand.
+    [TestMethod]
+    public void Fury_CutsSummoned_LoopsFromRepeat_ThenFuryEndPlaysOnceAndGoesBackToStand()
+    {
+        var fx = Start(600_000);
+        Step(fx, 420 + 300); // 300 ms into summoned
+        Assert.AreSame(fx.Summoned, fx.Now);
+        fx.Act(new SummonActEvent(1, 100, 200, true, (byte)SummonMode.Fury));
+        Assert.AreSame(fx.Fury, fx.Now);
+        Assert.AreEqual(0, fx.Frame);
+        Step(fx, 27 * 90 + 100); // past the first 27 frames
+        Assert.AreSame(fx.Fury, fx.Now);
+        Assert.IsTrue(fx.Frame is >= 27 and <= 42, $"frame {fx.Frame}");
+        for (int i = 0; i < 10; i++) // 4.5 s more: it never leaves the loop frames
+        {
+            Step(fx, 450);
+            Assert.AreSame(fx.Fury, fx.Now);
+            Assert.IsTrue(fx.Frame is >= 27 and <= 42, $"frame {fx.Frame}");
+        }
+        fx.Act(new SummonActEvent(1, 100, 200, true, (byte)SummonMode.FuryEnd));
+        Assert.AreSame(fx.FuryEnd, fx.Now);
+        Assert.AreEqual(0, fx.Frame);
+        Step(fx, 1000);
+        fx.Act(new SummonActEvent(1, 100, 200, true, (byte)SummonMode.Stand));
+        Assert.AreSame(fx.FuryEnd, fx.Now); // the last art goes on to its end
+        Step(fx, 400); // 15 x 90 = 1350 ms
+        Assert.AreSame(fx.Stand, fx.Now);
     }
 
     // In the last 800 ms (the length of die) die plays and holds its last frame; when the time is over the node is dead. An act does not cut die.

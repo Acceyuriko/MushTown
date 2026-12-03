@@ -20,11 +20,12 @@ public sealed class SkillAttribute : Attribute
 
 // What a skill is, besides its WZ numbers (what the server and the client read where they used to look an id up in a set). GroundZone: the cast puts its lt..rb box on the ground (Poison Mist): the box
 // hits what is inside every period, and hits once when it starts. PoolTotem: a totem on the floor that makes a pool (Creeping Toxin). AttackSummon: a summon that flies after its owner and attacks by itself (Ifrit).
-// NoHitTriggers: the hits of this skill do not set off what a hit sets off (Ignite's wall, Creeping Toxin's pool blasts, Meteor Shower's passive; the user's call, 2026-11-29: Ifrit).
+// NoHitTriggers: the hits of this skill do not set off what a hit sets off (Ignite's wall, Creeping Toxin's pool blasts, Meteor Shower's passive; the user's call, 2026-11-29: Ifrit, a summon; Elemental Fury, cast by the character, does set them off: 2026-12-03).
 // WholeMap: the cast judges every mob of the map, not only the ones in its lt..rb box (Meteor Shower; the user's call, 2026-11-29). JudgedLikeActive: a passive that the client casts and the server judges like an
 // active skill (Teleport Mastery, at the Teleport landing). TimedBuff: a self buff with a clock (WZ time seconds) that starts its cooldown at the cast and gives its WZ indieDamR as damage % while it runs (Epic Adventure).
 // Toggle: a skill the key turns on and off (Inferno Aura): while on it pays WZ mpCon every second (Fighter.Toggles) and casts itself every WZ subTime ms like an active skill (the server judges each pulse), and it turns itself off when the MP is short.
-// NoEffectYet: a skill that is in the registry and on its page (it shows, it can be put on a key) but whose effect is not made yet (Poison Nova, Elemental Fury, Poison Chain): a cast shows a notice and does nothing, it costs no MP and starts no cooldown.
+// NoEffectYet: a skill that is in the registry and on its page (it shows, it can be put on a key) but whose effect is not made yet (Poison Nova, Poison Chain): a cast shows a notice and does nothing, it costs no MP and starts no cooldown.
+// NeedsIfrit: the skill can only be cast while the caster has Ifrit summoned (Elemental Fury): with no Ifrit the client shows a notice and the cast costs no MP and starts no cooldown, and the server does nothing.
 [Flags]
 public enum SkillTraits
 {
@@ -38,6 +39,7 @@ public enum SkillTraits
     TimedBuff = 64,
     Toggle = 128,
     NoEffectYet = 256,
+    NeedsIfrit = 512,
 }
 
 // The base of every skill's main class. The registry makes one instance of each [Skill] class (a parameterless constructor) and sets Info from its attribute.

@@ -320,6 +320,10 @@ public sealed class MobWorld
             if (old.Unit.Attacker == attacker && old.Unit.Skill == skill) RemoveSummon(old);
     }
 
+    // The summon of a skill that a caster has up (null: none).
+    internal LiveSummon? SummonOf(int attacker, int skill) =>
+        _summons.Live<LiveSummon>().FirstOrDefault(s => s.Unit.Attacker == attacker && s.Unit.Skill == skill);
+
     // The balls of one caster that are still in the air vanish with no damage (the caster left the game or changed map).
     public void CancelBalls(int attacker)
     {

@@ -32,14 +32,15 @@ public class JobSkillsTests
         Assert.IsTrue(JobSkills.Has(StatTables.FirePoisonMage, WzSkillData.MeteorPassive));
     }
 
-    // The page V (index 4) is the four V skills in the order of the Matrix nodes; three of them have no effect yet (SkillTraits.NoEffectYet), DoT Punisher has.
+    // The page V (index 4) is the four V skills in the order of the Matrix nodes; two of them have no effect yet (SkillTraits.NoEffectYet), DoT Punisher and Elemental Fury have.
     [TestMethod]
-    public void PageV_IsTheFourVSkills_ThreeAreNoEffectYet()
+    public void PageV_IsTheFourVSkills_TwoAreNoEffectYet()
     {
         CollectionAssert.AreEqual(new[] { WzSkillData.DotPunisher, WzSkillData.PoisonNova, WzSkillData.ElementalFury, WzSkillData.PoisonChain }, JobSkills.Pages(StatTables.FirePoisonMage)[4]);
         var registry = SkillRegistry.Default;
         Assert.AreEqual(SkillTraits.None, registry.Find(WzSkillData.DotPunisher)!.Traits);
-        foreach (int id in new[] { WzSkillData.PoisonNova, WzSkillData.ElementalFury, WzSkillData.PoisonChain })
+        Assert.AreEqual(SkillTraits.NeedsIfrit, registry.Find(WzSkillData.ElementalFury)!.Traits);
+        foreach (int id in new[] { WzSkillData.PoisonNova, WzSkillData.PoisonChain })
             Assert.AreEqual(SkillTraits.NoEffectYet, registry.Find(id)!.Traits);
     }
 

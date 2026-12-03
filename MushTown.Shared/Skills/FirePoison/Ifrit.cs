@@ -6,9 +6,9 @@ namespace MushTown.Skills;
 // Export:
 //   Ifrit (2121005, page IV after Meteor Shower) was added (assets/skill/wz/2121005.json, its icons and its art under assets/skill/wz/2121005/: effect, effect0, hit and
 //   the summon lists summoned, stand, move, attack1, die; Vectors lt/rb are WZ summon/attack1/info/range, Info attackAfter and createDelay are the WZ times in ms). Its WZ attack2 and
-//   special are not exported (they belong to Elemental Fury). An old export makes the client stop at start (no wz def for the page IV id, or no summon art): run `export`.
+//   special are Elemental Fury's storm art (T-20261201161935): Art["attack2"] and Art["attack2Special"], with Info stormAttackAfter (WZ summon/attack2/info) and repeat (WZ summon/attack2/repeat). An old export makes the client stop at start (no wz def for the page IV id, or no summon art): run `export`.
 //   Ifrit (212.img, a summon that follows its caster and attacks) keeps effect, effect0 (a back layer) and hit like the other damage skills, and its summon lists summoned, stand, move, attack1 and
-//   die (its ExportSpec: attack2 and special are for Elemental Fury and are left out). Its summon and hit frames have no delay in WZ: they get 100 ms (ExportSpec.DefaultDelay; the other skills fail without one). Its lt/rb box is WZ summon/attack1/info/range
+//   die, and attack2 and special for Elemental Fury (its ExportSpec). Its summon and hit frames have no delay in WZ: they get 100 ms (ExportSpec.DefaultDelay; the other skills fail without one). Its lt/rb box is WZ summon/attack1/info/range
 //   (Vectors), and attackAfter (the ms from the start of attack1 to its hit) and createDelay (the ms before it comes up) are kept in Info. Its WZ action alert2 has no attack frame (AttackDelayMs stays 0).
 //   Hand-written exception (ExportSpec.DefaultDelay(100)): WZ gives no delay for the frames of Ifrit's hit/0 and of its summon lists, so the exporter has no data for them.
 //   The 100 ms is our own value, not from WZ (the same as the 100 ms a missing step delay counts as in an action script, ReadActionScript). 未核实: what the real client uses for these frames.
@@ -32,6 +32,8 @@ public sealed class Ifrit : SkillDef
         .Layer("effect0", "effect0")
         .LateList("summon/summoned", "summoned").LateList("summon/stand", "stand").LateList("summon/move", "move")
         .LateList("summon/attack1", "attack1").LateList("summon/die", "die")
+        .LateList("summon/attack2", "attack2").LateList("summon/special", "attack2Special") // Elemental Fury's storm art
+        .LateInfo("summon/attack2/info/stormAttackAfter", "stormAttackAfter").LateInfo("summon/attack2/repeat", "repeat")
         .LateVector("summon/attack1/info/range/lt", "lt").LateVector("summon/attack1/info/range/rb", "rb")
         .LateInfo("summon/attack1/info/attackAfter", "attackAfter").LateInfo("summon/createDelay", "createDelay");
 }

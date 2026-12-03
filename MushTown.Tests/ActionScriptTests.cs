@@ -13,7 +13,7 @@ public class ActionScriptTests
     [TestMethod]
     public void EveryScriptStep_IsAKnownAction()
     {
-        var scripts = new[] { PoisonBreath, EnergyBolt, PoisonMist, ElementalAdaptation, FlameOrb, Explosion, FlameSweep, MistEruption, MeteorShower, MegiddoFlame, DotPunisher };
+        var scripts = new[] { PoisonBreath, EnergyBolt, PoisonMist, ElementalAdaptation, FlameOrb, Explosion, FlameSweep, MistEruption, MeteorShower, MegiddoFlame, DotPunisher, ElementalFury };
         foreach (var step in scripts.SelectMany(script => script))
         {
             Assert.IsTrue(Net.Actions.Contains(step.Action), step.Action);
@@ -27,6 +27,14 @@ public class ActionScriptTests
     {
         new() { Action = "alert", Frame = 0, DelayMs = 360 },
         new() { Action = "swingT1", Frame = 1, DelayMs = 150 },
+    };
+
+    // Elemental Fury's 5thFuryOfIfrit: three alert frames (120, 180 and 180 ms).
+    private static readonly List<ActionStep> ElementalFury = new()
+    {
+        new() { Action = "alert", Frame = 0, DelayMs = 120 },
+        new() { Action = "alert", Frame = 1, DelayMs = 180 },
+        new() { Action = "alert", Frame = 2, DelayMs = 180 },
     };
 
     private static readonly List<ActionStep> PoisonBreath = new()

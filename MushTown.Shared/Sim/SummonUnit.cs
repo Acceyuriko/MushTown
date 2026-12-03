@@ -1,7 +1,7 @@
 namespace MushTown.Shared;
 
-// What a summon that moves (Ifrit) does now; the number goes on the wire (SummonActEvent).
-public enum SummonMode : byte { Stand, Move, Attack }
+// What a summon that moves (Ifrit) does now; the number goes on the wire (SummonActEvent). Fury: Elemental Fury's storm (it holds still and plays WZ attack2), FuryEnd: the last art of the storm (WZ special).
+public enum SummonMode : byte { Stand, Move, Attack, Fury, FuryEnd }
 
 // A summoned object (Creeping Toxin's totem, Ifrit): it belongs to the player who cast it and stays for a while. A totem stands where it was cast; Ifrit follows its owner (Follow).
 // It knows no skill and no damage, and does nothing to mobs: what a summon does (a pool, an attack) belongs to the skill that made it, and its look to the client
@@ -44,7 +44,7 @@ public sealed class SummonUnit : SimComponent
         }
         AgeMs = Math.Min(LifeMs, AgeMs + ms);
         BusyMs = Math.Max(0, BusyMs - ms);
-        if (BusyMs == 0 && Mode == SummonMode.Attack) Mode = SummonMode.Stand;
+        if (BusyMs == 0 && Mode is SummonMode.Attack or SummonMode.Fury or SummonMode.FuryEnd) Mode = SummonMode.Stand;
     }
 
     // A summon that moves flies straight to the point (tx, ty) at FollowSpeed and stands once it is within FollowGap of it. It does not move before it is up or during an attack.

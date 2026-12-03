@@ -85,9 +85,9 @@ public partial class MushTownGame
             SnapCamera();
             return;
         }
-        if (wzSkill && _wzSkills[_shot.Skill].Traits.HasFlag(SkillTraits.NoEffectYet))
+        if (wzSkill && (_wzSkills[_shot.Skill].Traits.HasFlag(SkillTraits.NoEffectYet) || (_wzSkills[_shot.Skill].Traits.HasFlag(SkillTraits.NeedsIfrit) && !_shot.Steps.Contains(new ShotStep(ShotStepKind.Cast, WzSkillData.Ifrit)))))
         {
-            // A V skill with no effect yet (Poison Nova): the real key path (CastSkill) says so in the chat log; the shot shows the notice.
+            // A V skill with no effect yet (Poison Nova), or one that needs Ifrit when the shot has none (no --step cast:2121005): the real key path (CastSkill) says so in the chat log; the shot shows the notice.
             _save ??= new SaveData();
             _save.Slots[_slot] ??= DemoChara();
             CastSkill(_shot.Skill);

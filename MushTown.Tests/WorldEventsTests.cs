@@ -76,6 +76,19 @@ public class WorldEventsTests
         lock (log) return log.Count(l => l.StartsWith("bad message"));
     }
 
+    // Elemental Fury's modes (SummonMode.Fury 3, FuryEnd 4) go over the wire as the last byte of the act and come back the same.
+    [TestMethod]
+    public void SummonActEvent_FuryModes_GoOverTheWireAndBack()
+    {
+        foreach (var mode in new[] { SummonMode.Fury, SummonMode.FuryEnd })
+        {
+            var e = new SummonActEvent(2002, 11.5f, 22.25f, true, (byte)mode);
+            string hex = PayloadHex(e);
+            Assert.AreEqual($"31D2070000000038410000B24101{(byte)mode:X2}", hex);
+            Assert.AreEqual(e, SummonActEvent.Decode(Reader(hex)));
+        }
+    }
+
     private static BinaryReader Reader(string hex) => new(new MemoryStream(Convert.FromHexString(hex), 1, hex.Length / 2 - 1)); // the type byte is not part of the body
 
     [TestMethod]

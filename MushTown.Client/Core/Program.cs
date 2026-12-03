@@ -31,7 +31,7 @@ CultureInfo.CurrentCulture = CultureInfo.InvariantCulture;
 // skin (0 = basic). --crit forces the posed number's critical art (and a
 // --hit/--skill shot's build to 100% crit rate, so the real chain crits).
 // --skill <id> poses that Fire/Poison skill: a damage skill freezes mid-effect with judged hit sparks, Elemental Adaptation
-// (the buff) casts for real (the shield, its timer), a skill with no effect yet (Poison Nova) casts for real and shows its notice in the chat, any other id is refused. --skill rides with --screen skill for window shots
+// (the buff) casts for real (the shield, its timer), a skill with no effect yet (Poison Nova) casts for real and shows its notice in the chat. So does a skill that needs Ifrit (Elemental Fury) when the shot has no --step cast:2121005, any other id is refused. --skill rides with --screen skill for window shots
 // (buff timers, cooldowns); --skilltab picks the window tab.
 // The notes of each skill pose (which --flyms shows what, what --recast and --hop do for it) are in that skill's file header: MushTown.Shared/Skills/FirePoison/<Skill>.cs.
 // --hover <x,y> at the buff bar (the icons stand at the top right) shows the tooltip of the buff there.

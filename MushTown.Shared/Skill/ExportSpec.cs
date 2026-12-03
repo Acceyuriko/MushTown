@@ -17,11 +17,11 @@ public sealed record ListPart(string Path, string Key, int? SkillId = null) : Ex
 // Every int-named list under a Base node (the slow fall's special and specialAffected: lists 0, 1, 2), kept as Art[Name + list number], Count of them.
 public sealed record ListGroupPart(string Name, int Count) : ExportPart;
 
-// A vector of the Base node (the attack box of Ifrit), kept in Vectors[Key].
-public sealed record VectorPart(string Path, string Key) : ExportPart;
+// A vector of the Base node (the attack box of Ifrit), kept in Vectors[Key]. SkillId: the node of another skill (Elemental Fury keeps the storm box of Ifrit's node).
+public sealed record VectorPart(string Path, string Key, int? SkillId = null) : ExportPart;
 
-// A value of the Base node, kept in Info[Key].
-public sealed record InfoPart(string Path, string Key) : ExportPart;
+// A value of the Base node, kept in Info[Key]. SkillId: the node of another skill.
+public sealed record InfoPart(string Path, string Key, int? SkillId = null) : ExportPart;
 
 public enum CastArt
 {
@@ -92,9 +92,9 @@ public sealed class ExportSpec
 
     public ExportSpec LateListGroup(string name, int count) { Late.Add(new ListGroupPart(name, count)); return this; }
 
-    public ExportSpec LateVector(string path, string key) { Late.Add(new VectorPart(path, key)); return this; }
+    public ExportSpec LateVector(string path, string key, int? skillId = null) { Late.Add(new VectorPart(path, key, skillId)); return this; }
 
-    public ExportSpec LateInfo(string path, string key) { Late.Add(new InfoPart(path, key)); return this; }
+    public ExportSpec LateInfo(string path, string key, int? skillId = null) { Late.Add(new InfoPart(path, key, skillId)); return this; }
 
     // A child skill node the skill owns (WZ has no link between them): it is read into the skill's Children and keeps the art its own spec says. A child has no cast art.
     public ExportSpec Child(int id, ExportSpec? spec = null) { Children.Add((id, spec ?? new ExportSpec())); return this; }

@@ -20,6 +20,9 @@ namespace MushTown.Skills;
 //   its owner lives again and the time has not run out, the clients are told it is up again with the time it has left (the same event as a map change brings), and it flies to its owner. An attack that is queued still lands. A summon
 //   that stands on the map (the totem) is not hidden: the death takes it away for good (MobWorld.SetDead).
 //   Its hits set off nothing: SkillTraits.NoHitTriggers (the user's call, 2026-11-29: no Ignite wall, no pool blast, no Meteor Shower passive). MobWorld.IfritTriggersIgnite turns the Ignite part on (tests).
+//   Elemental Fury (T-20261201161935, ElementalFuryServer): its cast puts this brain into a storm (StartFury). The spirit turns the way the caster faces, holds still (BusyMs, so it does not follow and does not attack
+//   with attack1: one that already started still lands) and plays WZ attack2 (SummonMode.Fury); the volleys come from Step (Storm), each one an attack of the Fury skill from Ifrit's place. When the volleys are over it plays WZ special (SummonMode.FuryEnd, the
+//   last art, 未核实: the role of that list) and is free after it. The volleys are hits of the Fury skill (no NoHitTriggers): they set off Ignite, the pool blasts and the meteor passive, unlike attack1 (the user's call, 2026-12-03). A change of map of the owner or his death ends the storm.
 // Shot: see the main class.
 [ServerSkill(WzSkillData.Ifrit)]
 internal sealed class IfritServer : SkillBehavior
@@ -61,6 +64,45 @@ internal sealed class IfritBrain : SimComponent
     public int Pct;
     public AttackElement Element;
 
+    // Elemental Fury's storm (StartFury): the cast it came from (null: no storm), the ms since it started, when the next volley comes, when it ends (ms from its start) and the time between two volleys.
+    private CastContext? _fury;
+    private int _furyAgeMs;
+    private int _furyNextMs;
+    private int _furyEndMs;
+    private int _furyGapMs;
+
+    // The storm starts now: the first volley comes WZ stormAttackAfter later, then one every common x ms until y seconds (and t seconds for each Fervent Drain layer the caster has: the layers of the Elemental Drain count, once
+    // Fervent Drain is learned) after the first. Ifrit turns the way the caster faces and holds still for the whole storm; the clients are told (SummonMode.Fury).
+    public void StartFury(CastContext c)
+    {
+        var u = Summon.Unit;
+        var wz = c.Wz;
+        int layers = c.Build.Passive(FerventDrain.Pct) > 0 ? World.DrainLayers(c.Map, c.X, c.Y, c.Build.Passive(ElementalDrain.Max), c.Attacker) : 0;
+        _fury = c;
+        _furyAgeMs = 0;
+        _furyNextMs = int.Parse(Summon.Wz.Info["stormAttackAfter"], CultureInfo.InvariantCulture);
+        _furyEndMs = _furyNextMs + (int)Math.Round((wz.Value("y", c.Build) + layers * wz.Value("t", c.Build)) * 1000);
+        _furyGapMs = (int)wz.Value("x", c.Build);
+        u.FacingRight = c.FacingRight;
+        u.Mode = SummonMode.Fury;
+        u.BusyMs = _furyEndMs + Summon.Wz.Art["attack2Special"].Delays.Sum(); // the storm, then its last art (FuryEnd)
+        World.Events.Raise(new SummonActEvent(u.Uid, u.X, u.Y, u.FacingRight, (byte)u.Mode));
+    }
+
+    // One step of the storm: every volley that came due is made (one attack of the Fury skill from Ifrit's place: its WZ hits on its WZ mobs, in the box lt..rb of the way Ifrit faces).
+    private void Storm(int ms)
+    {
+        var c = _fury!;
+        var u = Summon.Unit;
+        var wz = c.Wz;
+        _furyAgeMs += ms;
+        for (; _furyNextMs < _furyEndMs && _furyAgeMs >= _furyNextMs; _furyNextMs += _furyGapMs)
+            Swing(wz, c.Build, c.Rng, c.Element, c.Pct, 0, null);
+        if (_furyAgeMs < _furyEndMs) return;
+        _fury = null;
+        u.Mode = SummonMode.FuryEnd;
+    }
+
     public override void Step(int ms)
     {
         if (Owner.Dead) return; // LiveSummon found the time over just before: the summon is gone
@@ -69,10 +111,17 @@ internal sealed class IfritBrain : SimComponent
         if (dead != u.Hidden)
         {
             u.Hidden = dead;
+            if (dead)
+            {
+                _fury = null; // the storm is over: it is not shown when it comes back
+                u.BusyMs = 0;
+                u.Mode = SummonMode.Stand;
+            }
             World.Events.Raise(dead ? new SummonEvent(u.Uid, u.Skill, u.Map, u.X, u.Y, 0, 0, true) : Told(u.Map));
         }
         if (u.Hidden) return;
         var (x0, y0, facing0, mode0) = (u.X, u.Y, u.FacingRight, u.Mode);
+        if (_fury != null) Storm(ms);
         foreach (var p in World.TickPlayers)
             if (p.id == u.Attacker)
             {
@@ -94,6 +143,7 @@ internal sealed class IfritBrain : SimComponent
     {
         var u = Summon.Unit;
         World.Events.Raise(new SummonEvent(u.Uid, u.Skill, u.Map, u.X, u.Y, 0, 0, true));
+        _fury = null;
         u.Map = map;
         u.X = SummonUnit.StartX(x, u.FacingRight);
         u.Y = y;
@@ -116,6 +166,13 @@ internal sealed class IfritBrain : SimComponent
         u.FacingRight = facingRight;
         u.Mode = SummonMode.Attack;
         u.BusyMs = wz.Art["attack1"].Delays.Sum();
+        Swing(wz, Build, Rng, Element, Pct, int.Parse(wz.Info["attackAfter"], CultureInfo.InvariantCulture), MobWorld.MakeDot(wz, Element, Build, Rng, u.Map, u.Attacker, u.X, u.Y));
+    }
+
+    // One attack of Ifrit from its place, judged msLeft ms from now (a CastWait of the world): attack1 (its own Build, its DoT) and each volley of the storm (the Fury skill's, no DoT). The mobs and hits are the WZ numbers of wz at the level of the build.
+    private void Swing(WzSkillData wz, Build build, Random rng, AttackElement element, int pct, int msLeft, Dot? dot)
+    {
+        var u = Summon.Unit;
         World.Tree.Casts.Add(new CastWait
         {
             Map = u.Map,
@@ -123,17 +180,17 @@ internal sealed class IfritBrain : SimComponent
             Y = u.Y,
             CasterX = u.X,
             CasterY = u.Y,
-            FacingRight = facingRight,
-            MsLeft = int.Parse(wz.Info["attackAfter"], CultureInfo.InvariantCulture),
-            Rng = Rng,
-            Build = Build,
+            FacingRight = u.FacingRight,
+            MsLeft = msLeft,
+            Rng = rng,
+            Build = build,
             Wz = wz,
-            Element = Element,
-            MobCount = (int)wz.Value("mobCount", wz.MaxLevel),
-            Segments = (int)wz.Value("attackCount", wz.MaxLevel),
-            Pct = Pct,
+            Element = element,
+            MobCount = (int)wz.Value("mobCount", wz.LevelIn(build)),
+            Segments = (int)wz.Value("attackCount", wz.LevelIn(build)),
+            Pct = pct,
             Attacker = u.Attacker,
-            Dot = MobWorld.MakeDot(wz, Element, Build, Rng, u.Map, u.Attacker, u.X, u.Y),
+            Dot = dot,
             Due = World.CastLands,
         });
     }

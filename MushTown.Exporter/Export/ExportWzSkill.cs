@@ -138,8 +138,8 @@ public static partial class Export
                 LayerPart p => SaveLayer(ctx, node, meta, data, p.Path, p.Key),
                 ListPart p => Walk(WzSkillNode(ctx.BaseRoot, p.SkillId ?? id), p.Path) is { } list && SaveLinkedList(ctx, list, id, p.Key, data, spec.FrameDelayMs),
                 ListGroupPart p => Enumerable.Range(0, p.Count).All(i => Walk(meta, $"{p.Name}/{i}") is { } list && SaveLinkedList(ctx, list, id, p.Name + i, data, spec.FrameDelayMs)),
-                VectorPart p => Walk(meta, p.Path)?.Value is Wz_Vector v && SetVector(data, p.Key, v),
-                InfoPart p => Walk(meta, p.Path) is { } info && SetInfo(data, p.Key, info),
+                VectorPart p => Walk(p.SkillId is { } vs ? WzSkillNode(ctx.BaseRoot, vs) : meta, p.Path)?.Value is Wz_Vector v && SetVector(data, p.Key, v),
+                InfoPart p => Walk(p.SkillId is { } ns ? WzSkillNode(ctx.BaseRoot, ns) : meta, p.Path) is { } info && SetInfo(data, p.Key, info),
                 _ => throw new InvalidDataException($"unknown export part {part}"),
             };
             if (!ok)

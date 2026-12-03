@@ -20,7 +20,15 @@ public partial class MushTownGame
         return _skillCost.Pay(_save?.Slots[_slot], wz, WzLv(wz), _fighter.Cooldowns, (int)_stats.IntValue(StatKey.MP_COST_PCT), CharaPassives()); // the passives carry the cooldown cut of the hyper passives
     }
 
-    private long _noEffectNoticeAt; // when the last "has no effect yet" notice was shown
+    private long _skillNoticeAt; // when the last notice of a refused skill ("has no effect yet", "needs Ifrit") was shown
+
+    // A notice of a skill that was refused, at most once a second (a held key and a macro both come here).
+    private void SkillNotice(string text)
+    {
+        if (Environment.TickCount64 - _skillNoticeAt < 1000) return;
+        _skillNoticeAt = Environment.TickCount64;
+        LogEvent(text);
+    }
 
     // One skill, whatever its shape: the binding table only says which skill
     // fired; the conditions stay here (the old per-key branches, id-keyed).
@@ -34,13 +42,14 @@ public partial class MushTownGame
             default:
                 if (_wzSkills.TryGetValue(id, out var wz))
                 {
-                    if (wz.Traits.HasFlag(SkillTraits.NoEffectYet)) // a registered skill whose effect is not made: say so, once a second (a held key and a macro both come here), no MP, no cooldown
+                    if (wz.Traits.HasFlag(SkillTraits.NoEffectYet)) // a registered skill whose effect is not made: say so, no MP, no cooldown
                     {
-                        if (Environment.TickCount64 - _noEffectNoticeAt >= 1000)
-                        {
-                            _noEffectNoticeAt = Environment.TickCount64;
-                            LogEvent($"{wz.Name} has no effect yet.");
-                        }
+                        SkillNotice($"{wz.Name} has no effect yet.");
+                        return;
+                    }
+                    if (wz.Traits.HasFlag(SkillTraits.NeedsIfrit) && !_summonFx.Any(s => s.Attacker == MyId && s.Skill == WzSkillData.Ifrit && !s.Owner.Dead)) // Elemental Fury: no Ifrit up, no cast, no MP, no cooldown
+                    {
+                        SkillNotice($"{wz.Name} can only be used when Ifrit is summoned.");
                         return;
                     }
                     if (wz.Traits.HasFlag(SkillTraits.Toggle)) // a toggle skill (Inferno Aura): the key turns it on or off, whatever the pose, the lock or a ladder
