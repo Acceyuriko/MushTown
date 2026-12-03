@@ -90,6 +90,7 @@ public partial class MushTownGame : Game
     private int _drainLayers; // my Elemental Drain layers near me (net play: the server sends them; local reads the world)
     private readonly Dictionary<int, List<int>> _mobDots = new(); // mob uid -> the skills whose DoT is on it, in the order they came (net play; local reads the world)
     private readonly Dictionary<int, IdleArt?> _dotArt = new(); // skill -> its own mob loop for the head icon (null: the skill has none), built once
+    private IdleArt?[]? _chainMarkArt; // the loops of Poison Chain's mark (child 400021102 mob0..mob9: x1 to x10), built once
     private IdleArt?[]? _markArt; // the mob/0, mob/1, mob/2 loops (1/2/3 stacks), built once from the exported skill
     private readonly Dictionary<int, MobData> _mobData = new();
     private readonly List<FloatingNumber> _numbers = new();

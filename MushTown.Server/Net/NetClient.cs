@@ -25,6 +25,7 @@ public sealed class NetClient : IDisposable
         [Net.CooldownReset] = r => CooldownResetEvent.Decode(r),
         [Net.MarkStack] = r => MarkEvent.Decode(r),
         [Net.MobDot] = r => MobDotEvent.Decode(r),
+        [Net.PoisonChain] = r => ChainPoisonEvent.Decode(r),
         [Net.DrainStacks] = r => DrainEvent.Decode(r),
     };
 

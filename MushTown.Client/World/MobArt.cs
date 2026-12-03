@@ -18,6 +18,7 @@ public sealed class MobArt : Component
     public int StillMoves; // how many Moves in a row came with no change of place (GameMobs.ApplyMove)
     public long Hp;
     public long MaxHp;
+    public int ChainLayers; // the layers of Poison Chain's poison on it (0: none): the mark over its head says x<layers> (ChainPoisonEvent)
     public string Action { get; private set; } = ""; // stand, move, hit1, die1
     public List<MobFrame> Frames { get; private set; } = null!; // the frames of the current action: SetAction fills it
     public int Frame;

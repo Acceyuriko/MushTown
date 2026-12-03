@@ -65,18 +65,18 @@ public partial class MushTownGame
     private static readonly Type[] NetEvents =
     {
         typeof(MarkEvent), typeof(MobDotEvent), typeof(DrainEvent), typeof(BallEvent), typeof(OrbSpawnEvent), typeof(OrbEvent), typeof(ZoneEvent), typeof(SummonEvent), typeof(SummonActEvent), typeof(PoolBlastEvent), typeof(ZoneBlastEvent),
-        typeof(MeteorDropEvent), typeof(CooldownResetEvent),
+        typeof(MeteorDropEvent), typeof(CooldownResetEvent), typeof(ChainPoisonEvent),
     };
 
     private static readonly Type[] LocalFxEvents =
     {
-        typeof(MeteorDropEvent), typeof(CooldownResetEvent), typeof(ZoneEvent), typeof(SummonEvent), typeof(SummonActEvent), typeof(PoolBlastEvent), typeof(ZoneBlastEvent), typeof(BallEvent), typeof(OrbSpawnEvent), typeof(OrbEvent), // what the world raises after the cast: the orbs a landed orb made, the orbs that were set going (the cast's own spawns are taken at the cast)
+        typeof(MeteorDropEvent), typeof(CooldownResetEvent), typeof(ZoneEvent), typeof(SummonEvent), typeof(SummonActEvent), typeof(PoolBlastEvent), typeof(ZoneBlastEvent), typeof(BallEvent), typeof(OrbSpawnEvent), typeof(OrbEvent), typeof(ChainPoisonEvent), // what the world raises after the cast: the orbs a landed orb made, the orbs that were set going (the cast's own spawns are taken at the cast)
     };
 
     // What the shop entry throws away (the shop shows nothing of the map).
     private static readonly Type[] ShopDiscardedEvents =
     {
-        typeof(MarkEvent), typeof(MobDotEvent), typeof(BallEvent), typeof(OrbSpawnEvent), typeof(OrbEvent), typeof(ZoneEvent), typeof(SummonEvent), typeof(SummonActEvent), typeof(PoolBlastEvent), typeof(MeteorDropEvent),
+        typeof(MarkEvent), typeof(MobDotEvent), typeof(BallEvent), typeof(OrbSpawnEvent), typeof(OrbEvent), typeof(ZoneEvent), typeof(SummonEvent), typeof(SummonActEvent), typeof(PoolBlastEvent), typeof(MeteorDropEvent), typeof(ChainPoisonEvent),
     };
 
     private void RegisterWorldEvents()
@@ -118,6 +118,7 @@ public partial class MushTownGame
         _events.On<PoolBlastEvent>(ApplyPoolBlast);
         _events.On<ZoneBlastEvent>(ApplyZoneBlast);
         _events.On<MeteorDropEvent>(ApplyMeteorDrop);
+        _events.On<ChainPoisonEvent>(ApplyChainPoison);
         _events.On<CooldownResetEvent>(cr => _fighter.Cooldowns[cr.Skill] = 0); // my own cooldown, ended by my Mist Eruption (only ever sent to me)
     }
 
@@ -186,6 +187,25 @@ public partial class MushTownGame
         fx.Delays = art.Delays;
         fx.X = e.X;
         fx.Y = e.Y;
+        fx.FacingRight = true;
+    }
+
+    // Poison Chain's poison on a mob: its layers (the mark over the head says x<layers>, 0 takes it away), and an explosion plays its burst on the mob (child 400021103): the first explosion of a mob (it had 1 layer) plays hit0,
+    // the ones after it (and the additional one) hit1 (the video: the first burst is the small blue ring, every later one the bright one with the white star).
+    // Another map's mob is not here: nothing to show. Only call this outside the tree step (it adds nodes).
+    private void ApplyChainPoison(ChainPoisonEvent e)
+    {
+        if (!_mobs.TryGetValue(e.Uid, out var m)) return;
+        int before = m.ChainLayers;
+        m.ChainLayers = e.Layers;
+        if (e.Blast == 0) return;
+        var art = _wzSkills[WzSkillData.PoisonChain].Children.Single(k => k.SkillId == WzSkillData.PoisonChainBlast).Art[before <= 1 ? "hit0" : "hit1"];
+        var fx = TakeFx();
+        fx.Frames = art.Frames;
+        fx.Origins = art.Origins;
+        fx.Delays = art.Delays;
+        fx.X = m.X;
+        fx.Y = m.Y - m.Frames[0].OriginY / 2f;
         fx.FacingRight = true;
     }
 

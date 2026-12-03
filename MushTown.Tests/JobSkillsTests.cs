@@ -32,16 +32,16 @@ public class JobSkillsTests
         Assert.IsTrue(JobSkills.Has(StatTables.FirePoisonMage, WzSkillData.MeteorPassive));
     }
 
-    // The page V (index 4) is the four V skills in the order of the Matrix nodes; only Poison Chain has no effect yet (SkillTraits.NoEffectYet); DoT Punisher, Poison Nova (clouds that Mist Eruption may blow up) and Elemental Fury have.
+    // The page V (index 4) is the four V skills in the order of the Matrix nodes; all four have an effect now (none is NoEffectYet): DoT Punisher and Poison Chain are plain, Poison Nova is clouds that Mist Eruption may blow up, Elemental Fury needs Ifrit.
     [TestMethod]
-    public void PageV_IsTheFourVSkills_OneIsNoEffectYet()
+    public void PageV_IsTheFourVSkills_AllHaveAnEffect()
     {
         CollectionAssert.AreEqual(new[] { WzSkillData.DotPunisher, WzSkillData.PoisonNova, WzSkillData.ElementalFury, WzSkillData.PoisonChain }, JobSkills.Pages(StatTables.FirePoisonMage)[4]);
         var registry = SkillRegistry.Default;
         Assert.AreEqual(SkillTraits.None, registry.Find(WzSkillData.DotPunisher)!.Traits);
         Assert.AreEqual(SkillTraits.NeedsIfrit, registry.Find(WzSkillData.ElementalFury)!.Traits);
         Assert.AreEqual(SkillTraits.Clouds | SkillTraits.Detonable, registry.Find(WzSkillData.PoisonNova)!.Traits);
-        Assert.AreEqual(SkillTraits.NoEffectYet, registry.Find(WzSkillData.PoisonChain)!.Traits);
+        Assert.AreEqual(SkillTraits.None, registry.Find(WzSkillData.PoisonChain)!.Traits);
     }
 
     // A V skill whose node is at level 0 is not listed in the skill window; at level 1 it is. A skill that is no V skill is listed whatever the level function says.

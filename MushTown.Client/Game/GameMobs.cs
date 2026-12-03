@@ -43,6 +43,7 @@ public partial class MushTownGame
         DrawTexture(frame.Image, x, y, m.FacingRight); // raw art faces left; the AI faces along
         int iconsH = DrawDotIcons(uid, m); // the poison icons of the skills on it, a row over the head
         DrawMark(uid, m, iconsH); // my own Empirical Knowledge stacks above that row
+        DrawChainMark(m, iconsH); // Poison Chain's layers, in the same place (the video shows no other mark with it)
         if (m.Hp >= m.MaxHp || m.Hp <= 0) return; // fresh and dying mobs hide their bar
         int px = (int)Math.Floor(m.X) - BarWidth / 2 - _camera.X, py = y - 8 - _camera.Y;
         _spriteBatch.Draw(_pixel, new Rectangle(px, py, BarWidth, 5), Color.Black);
@@ -143,6 +144,22 @@ public partial class MushTownGame
         int headTop = (int)Math.Floor(m.Y) - m.Frames[0].OriginY; // origin to feet: the top of the head
         int ax = (int)Math.Floor(m.X), ay = headTop - 6 - iconsH;
         DrawTexture(art.Images[frame], ax - org.X, ay - org.Y, false);
+    }
+
+    // The mark of Poison Chain's poison over a mob's head: x1 to x5 here (WZ z, 5 layers; the art has x1 to x10), the loop of child 400021102 mob<layers - 1>, anchored by its origin at the head top above the poison icon row.
+    private void DrawChainMark(MobArt m, int iconsH)
+    {
+        if (m.Hp <= 0 || m.ChainLayers <= 0) return; // a dead mob shows no mark
+        if (_chainMarkArt == null)
+        {
+            var child = _wzSkills[WzSkillData.PoisonChain].Children.Single(k => k.SkillId == WzSkillData.PoisonChainMark);
+            _chainMarkArt = Enumerable.Range(0, 10).Select(k => child.Art[$"mob{k}"]).Select(a => (IdleArt?)new IdleArt(a.Frames, a.Delays, a.Origins.Select(o => new Origin(o[0], o[1])).ToList())).ToArray();
+        }
+        var art = _chainMarkArt[Math.Min(m.ChainLayers, 10) - 1]!;
+        int frame = Idle.At(art.Delays, (float)_timeMs);
+        var org = art.Origins[frame];
+        int headTop = (int)Math.Floor(m.Y) - m.Frames[0].OriginY;
+        DrawTexture(art.Images[frame], (int)Math.Floor(m.X) - org.X, headTop - 6 - iconsH - org.Y, false);
     }
 
     // One mob's art: json plus textures, loaded once.

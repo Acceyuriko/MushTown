@@ -13,7 +13,7 @@ public class ActionScriptTests
     [TestMethod]
     public void EveryScriptStep_IsAKnownAction()
     {
-        var scripts = new[] { PoisonBreath, EnergyBolt, PoisonMist, ElementalAdaptation, FlameOrb, Explosion, FlameSweep, MistEruption, MeteorShower, MegiddoFlame, DotPunisher, PoisonNova, ElementalFury };
+        var scripts = new[] { PoisonBreath, EnergyBolt, PoisonMist, ElementalAdaptation, FlameOrb, Explosion, FlameSweep, MistEruption, MeteorShower, MegiddoFlame, DotPunisher, PoisonNova, ElementalFury, PoisonChain };
         foreach (var step in scripts.SelectMany(script => script))
         {
             Assert.IsTrue(Net.Actions.Contains(step.Action), step.Action);
@@ -36,6 +36,15 @@ public class ActionScriptTests
         new() { Action = "alert", Frame = 1, DelayMs = 180 },
         new() { Action = "alert", Frame = 0, DelayMs = 180 },
         new() { Action = "swingP1", Frame = 2, DelayMs = 120 },
+    };
+
+    // Poison Chain's 5thPoisonChain: alert 2, 1, 0 (240, 60 and 60 ms) and the swing (swingP1 2, 300 ms); the attack frame is at 360 ms.
+    private static readonly List<ActionStep> PoisonChain = new()
+    {
+        new() { Action = "alert", Frame = 2, DelayMs = 240 },
+        new() { Action = "alert", Frame = 1, DelayMs = 60 },
+        new() { Action = "alert", Frame = 0, DelayMs = 60 },
+        new() { Action = "swingP1", Frame = 2, DelayMs = 300 },
     };
 
     // Elemental Fury's 5thFuryOfIfrit: three alert frames (120, 180 and 180 ms).

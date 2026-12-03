@@ -14,7 +14,7 @@ public sealed partial class GameServer
     private static readonly Type[] TickEvents =
     {
         typeof(BallEvent), typeof(OrbSpawnEvent), typeof(OrbEvent), typeof(ZoneEvent), typeof(MeteorDropEvent), typeof(CooldownResetEvent), typeof(SummonEvent), typeof(SummonActEvent), typeof(PoolBlastEvent), typeof(MobWorld.Drop), typeof(MarkEvent),
-        typeof(MobDotEvent), typeof(DrainEvent),
+        typeof(MobDotEvent), typeof(DrainEvent), typeof(ChainPoisonEvent),
     };
 
     // A skill cast: the ball is thrown (everyone sees it fly, the damage comes on arrival), a ground zone is started (the poison comes from the tick loop), a Mist Eruption cast picked its mists (everyone sees

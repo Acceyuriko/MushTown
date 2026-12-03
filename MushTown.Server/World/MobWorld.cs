@@ -330,6 +330,7 @@ public sealed class MobWorld
         foreach (var p in _casts.Live<CastWait>().Where(p => p.Attacker == attacker).ToList()) _casts.Remove(p);
         foreach (var p in _casts.Live<OrbPerch>().Where(p => p.Attacker == attacker).ToList()) _casts.Remove(p); // and so do its orbs that wait for a mob
         foreach (var m in _meteors.Live<MeteorFall>().Where(m => m.Attacker == attacker).ToList()) _meteors.Remove(m); // and so do its meteors that are still falling
+        foreach (var p in _casts.Live<ChainPoison>().Where(p => p.Attacker == attacker).ToList()) p.Cancel(); // and the poison of its Poison Chain goes off the mobs
     }
 
     // The zones of one caster vanish with the caster too (it left the game or the map): every client on the map is told to take them away.
@@ -427,6 +428,16 @@ public sealed class MobWorld
         foreach (var m in _lives)
             if (m.Uid == uid) return m.Statuses.MarkStacks(attacker);
         return 0;
+    }
+
+    // Every live mob has this many times its HP (shot staging: a pose that runs long needs mobs that live).
+    public void MultiplyHp(int times)
+    {
+        foreach (var m in _lives)
+        {
+            m.MaxHp *= times;
+            m.Hp *= times;
+        }
     }
 
     // Set one attacker's stacks on one mob outright (shot staging and tests): 0 clears them.

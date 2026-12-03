@@ -87,7 +87,7 @@ public partial class MushTownGame
         }
         if (wzSkill && (_wzSkills[_shot.Skill].Traits.HasFlag(SkillTraits.NoEffectYet) || (_wzSkills[_shot.Skill].Traits.HasFlag(SkillTraits.NeedsIfrit) && !_shot.Steps.Contains(new ShotStep(ShotStepKind.Cast, WzSkillData.Ifrit)))))
         {
-            // A V skill with no effect yet (Poison Chain), or one that needs Ifrit when the shot has none (no --step cast:2121005): the real key path (CastSkill) says so in the chat log; the shot shows the notice.
+            // A V skill with no effect yet (SkillTraits.NoEffectYet; none is now), or one that needs Ifrit when the shot has none (no --step cast:2121005): the real key path (CastSkill) says so in the chat log; the shot shows the notice.
             _save ??= new SaveData();
             _save.Slots[_slot] ??= DemoChara();
             CastSkill(_shot.Skill);
@@ -357,6 +357,11 @@ public partial class MushTownGame
             throw new InvalidDataException($"--skill {wz.SkillId} is not a WZ damage skill (no pose)");
         if (_shot.Mp > 0 && _save?.Slots[_slot] is { } chara) chara.Mp = _shot.Mp;
         TryPayWzSkill(wz); // best-effort, like the window shots: the demo has no one to fail
+        if (_shot.Sturdy) // the mobs live through a long pose: the world and the views have the same new HP
+        {
+            world.MultiplyHp(1000);
+            foreach (var s in world.MobsOn(_mapId)) (_mobs[s.Uid].Hp, _mobs[s.Uid].MaxHp) = (s.Hp, s.MaxHp);
+        }
         RunShotAi();
         var main = new ShotStep(ShotStepKind.Cast, wz.SkillId);
         Build build = default; // the main cast sets it: the later steps cast with the same build
@@ -413,6 +418,7 @@ public partial class MushTownGame
         var build = ShotBuild().WithPassive(ElementalWeakness.Prop, 0);
         if (_shot.Ignite) build = build.WithPassive(Ignite.Prop, 100);
         if (_shot.Meteor) build = build.WithPassive(MeteorPassive.Prop, 100);
+        if (_shot.Sturdy) build = build.WithPassive(Ignite.Prop, 0).WithPassive(MeteorPassive.Prop, 0);
         return build;
     }
 

@@ -141,7 +141,7 @@ public class SkillValidatorTests
                 foreach (string key in ArtKeys(childSpec).Distinct())
                 {
                     var noArt = Complete(def);
-                    noArt.Children[0].Art.Remove(key);
+                    noArt.Children.Single(c => c.SkillId == childId).Art.Remove(key); // a skill may have two children (Poison Chain)
                     Fails(() => SkillValidator.Check(noArt, def));
                 }
             }

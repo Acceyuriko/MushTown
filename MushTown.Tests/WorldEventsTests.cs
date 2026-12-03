@@ -243,6 +243,7 @@ public class WorldEventsTests
         new MobWorld.Drop(5005, 7, 1, 2, 1, 2000000, 3, 0, 1, 2, true, "use"), new MarkEvent(4, 3, a), new SummonEvent(2, 2121005, 7, 1, 2, 3, 4), new MobDotEvent(3, 2111003, true),
         new ZoneEvent(1, 2111003, 7, 1, 2, 3, 4, 5), new CooldownResetEvent(2121011, a), new PoolBlastEvent(1, 0, 7, a, true), new DrainEvent(2, a), new MeteorDropEvent(7, 1, 2, 3),
         new SummonActEvent(2, 1, 2, true, 1), new ZoneBlastEvent(2121003, 7, 1, 2, 3, 0), new BallEvent(2001008, 7, 1, 2, 3, 4, 390),
+        new ChainPoisonEvent(3, 2, 1),
     };
 
     // The tick sends all of its types, in its order, to the right audience: the owner events only to the owner.
@@ -260,7 +261,7 @@ public class WorldEventsTests
         object mobLock = typeof(GameServer).GetField("_mobLock", Priv)!.GetValue(server)!;
         lock (mobLock)
             foreach (var e in Scrambled(a).Where(e => e is not BallEvent and not ZoneBlastEvent)) mobs.Events.Raise(e); // the cast types are sent by the cast, not the tick
-        byte[] forA = { Net.Zone, Net.MeteorDrop, Net.CooldownReset, Net.Summon, Net.SummonAct, Net.PoolBlast, Net.DropSpawn, Net.MarkStack, Net.MobDot, Net.DrainStacks };
+        byte[] forA = { Net.Zone, Net.MeteorDrop, Net.CooldownReset, Net.Summon, Net.SummonAct, Net.PoolBlast, Net.DropSpawn, Net.MarkStack, Net.MobDot, Net.DrainStacks, Net.PoisonChain };
         var streamA = rawA.GetStream();
         CollectionAssert.AreEqual(forA, forA.Select(_ => ReadFrame(streamA)[0]).ToArray());
         byte[] forB = forA.Where(t => t is not (Net.CooldownReset or Net.MarkStack or Net.DrainStacks)).ToArray();

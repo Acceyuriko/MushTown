@@ -33,6 +33,7 @@ public sealed record ShotOptions
     public int Skill { get; set; } // --skill <id>: 0 means no skill pose
     public bool Weak { get; set; } // --weak: the --skill cast lands on mobs already marked by Elemental Weakness
     public bool Ignite { get; set; } // --ignite: the --skill cast has Ignite's chance 100% (the wall starts)
+    public bool Sturdy { get; set; } // --sturdy: the --skill pose's mobs have 1000 times their HP and the cast has no Ignite and no Meteor Shower chance (a long pose: Poison Chain)
     public bool Meteor { get; set; } // --meteor: the --skill hits have Meteor Shower's passive chance 100% (every mob hit takes a meteor)
     public int Flyms { get; set; } // --flyms <ms>: the world runs this long after the --skill cast (effect, attack frame, ball, explosion, numbers)
     public int Standoff { get; set; } // --standoff <px>: how far from the first mob a WZ --skill caster stands (0 = the default 250)
