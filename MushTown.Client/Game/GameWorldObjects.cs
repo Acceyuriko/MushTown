@@ -176,7 +176,8 @@ public partial class MushTownGame
     private void ApplyZoneBlast(ZoneBlastEvent e)
     {
         if (e.Map != _mapId) return;
-        var art = _wzSkills[e.Skill].Art["blast"];
+        var blast = _wzSkills[e.Skill];
+        var art = blast.Art[blast.Traits.HasFlag(SkillTraits.Clouds) ? "c3" : "blast"]; // a cloud plays its own c3: the yellow cloud for 660 ms, then the burst (the video)
         var fx = TakeFx();
         fx.Frames = art.Frames;
         fx.Origins = art.Origins;

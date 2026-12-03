@@ -36,6 +36,18 @@ internal abstract class SkillBehavior
     // picked something in OnCast, the pick (c.Picked). It runs on the judge tick, which must not read files.
     public virtual List<MobWorld.Hit>? OnJudge(CastContext c) => null;
 
+    // How a zone of this skill answers Mist Eruption (SkillTraits.Detonable: Poison Mist, Poison Nova's clouds). Mist Eruption picks the caster's own started zones in its box, asks each one's skill
+    // CanDetonate (default: yes), tells the clients the places of the blasts at the cast (Bursts: called once for each picked zone, at the cast; default: one at the middle of the zone's box), and on the judge tick asks
+    // Detonate for the hits (default null: Mist Eruption's own rule, every mob in the zone's box takes the cast's damage). The zone goes after it.
+    public virtual bool CanDetonate(LiveZone z) => true;
+
+    public virtual List<(float X, float Y)>? Bursts(LiveZone z) => null;
+
+    // The skill whose art the blast event of a Bursts place plays (default: Mist Eruption's own, the one it was given; the clouds play their own burst, c3).
+    public virtual int BlastSkill(int eruption) => eruption;
+
+    public virtual List<MobWorld.Hit>? Detonate(LiveZone z, CastContext c) => null;
+
     // After the generic judge of this skill (its hits are in h.Hits, the mobs it was about in h.Targets): the skill adds what it makes of the hit.
     public virtual void AfterJudge(HitContext h) { }
 }

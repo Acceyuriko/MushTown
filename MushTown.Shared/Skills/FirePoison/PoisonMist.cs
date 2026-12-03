@@ -14,6 +14,8 @@ namespace MushTown.Skills;
 //   the first) and tile/0..8 (nine looping puffs of 8 pictures; the client lays them out, see GroundZoneFx) as Art["effect1"], Art["tile0"]..Art["tile8"] (png under 2111003/effect1/ and 2111003/tile<i>/).
 // Hyper passives (page IV; HyperPassive.cs, SkillBoost): Reinforce (2120043, damR +20: damage %, the cast hit and every tick), Aftermath (2120044, dotTime +6 s) and Cripple (2120045, dot +20 percent points). They are numbers
 //   of the Build's passive block that HitPipeline (damR) and MobWorld.MakeDot (dot, dotTime) add for the skill they work on: this skill has no branch for them. Flame Haze's mist is the same skill, so it takes them too.
+// Detonable (SkillTraits.Detonable): Mist Eruption may blow this zone up (Poison Nova's clouds are Detonable too). Mist Eruption's rule names no skill id: it takes every Detonable zone of the caster, and a skill that
+//   blows up its own way overrides SkillBehavior.CanDetonate, Bursts and Detonate (MushTown.Server/Skills/FirePoison/PoisonNova.cs). This skill overrides none: one blast at the middle of the box, every mob in it hit.
 // Shot:
 //   Poison Mist (2111003) is a ground zone: it judges and shows from the action's attack frame (480 ms + one tick), so it needs --flyms 700 or more to show the mist; the
 //   mist is random tiles over an ellipse round the character (see GroundZoneFx; the judged box is 500 x 400) and stays 15 s (--flyms 16000 or more shows it gone). The cast hits the mobs in the box once; the mist only poisons
@@ -22,7 +24,7 @@ namespace MushTown.Skills;
 [Skill(WzSkillData.PoisonMist, StatTables.FirePoisonMage, Page = 2, Slot = 6)]
 public sealed class PoisonMist : SkillDef
 {
-    public override SkillTraits Traits => SkillTraits.GroundZone;
+    public override SkillTraits Traits => SkillTraits.GroundZone | SkillTraits.Detonable;
 
     public override ExportSpec Export { get; } = Build();
 

@@ -248,7 +248,7 @@ public sealed class MobWorld
 
     private void ZoneJudges(LiveZone z)
     {
-        foreach (var h in ZoneTick(z))
+        foreach (var h in z.Own?.Invoke(z) ?? ZoneTick(z))
             _strikes.Add((h, z.Cast.Attacker));
     }
 
@@ -836,12 +836,13 @@ public sealed class MobWorld
     // frame (the first tick after it, like a ball's landing). It is judged every tick: see ZoneTick. The clients get the zone as one event.
     // lifeMs is how long it stays and waitMs the time before it starts; mobCount caps the mobs it works on (0 = no cap).
     // A zone that spreads (stepMs > 0) starts as a line at x and widens to its box in steps (GroundZone.Spread: the caller sets StepPx and FirstMs); clipLeft and clipRight cut that box (the edges of a platform).
+    // box: the lt and rb of the zone when the skill's WZ has none of its own (Poison Nova's clouds: NovaFlight.Bounds); it is mirrored by facing like the WZ one.
     // Returns the zone that was made.
     internal LiveZone StartZone(int map, float x, float y, bool facingRight, Random rng, Build build, WzSkillData wz, AttackElement element, int pct, int attacker, Dot? dot,
-        int lifeMs, int waitMs, int mobCount, float clipLeft = float.NegativeInfinity, float clipRight = float.PositiveInfinity, int stepMs = 0, float reach = 0)
+        int lifeMs, int waitMs, int mobCount, float clipLeft = float.NegativeInfinity, float clipRight = float.PositiveInfinity, int stepMs = 0, float reach = 0, (int[] Lt, int[] Rb)? box = null)
     {
-        var lt = wz.Vectors["lt"];
-        var rb = wz.Vectors["rb"];
+        var lt = box?.Lt ?? wz.Vectors["lt"];
+        var rb = box?.Rb ?? wz.Vectors["rb"];
         var zone = new GroundZone
         {
             Uid = _uids.NextZone(),

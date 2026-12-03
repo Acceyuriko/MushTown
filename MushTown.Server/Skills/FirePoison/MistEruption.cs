@@ -12,6 +12,9 @@ namespace MushTown.Skills;
 //   leader's call on 2026-11-21 is not to use it; the old wiki reads it as "2 sec after the mists are made", 未核实). No mist: no hits, and the cast itself still ends（领导 2026-11-21 已确认：能放、扣 MP 和冷却、不打怪）.
 //   A picked mist that is gone by now is skipped, but the client already played its blast from the cast's ZoneBlast (no damage): known and acceptable, the price of scheme B (the blast starts at the cast,
 //   the judge runs on the next tick).
+//   A zone that is not a plain mist (SkillTraits.Detonable, Poison Nova's clouds too): Pick takes every Detonable zone of the caster and asks its skill's SkillBehavior.CanDetonate (a cloud ring is blown up only 1 s after it
+//   set off), Mark asks Bursts for the places of the blasts (default: one at the middle of the box; the clouds: 15, frozen at the cast) and BlastSkill for the skill whose art the blast plays (default: this one; the clouds: their own c3), OnJudge asks Detonate for the hits (default: the rule above). Plain Poison Mist
+//   takes the defaults, so its behaviour is unchanged. No skill id is named here.
 //   Final damage: the target's DoT layers feed DoTLayerFinalPct through ResolveWz's FinalPctOf (per mob, each mob's own layers). WZ String h writes "explosions", but the numbers (+20/45/80/125% for 2..5)
 //   are the DoT-layer table (查证 2026-11-21), so they are read as DoT layers; the wording difference is 未核实 in WZ. The old "by explosion count" and the z/w linear bonus do not exist and are not done
 //   (ticket T-20261121204521). The target's DoT layers are the different DoT skills this attacker actually has on the mob; the detonated mist's own Poison Mist DoT is already on the mobs in its box from
@@ -51,15 +54,20 @@ internal sealed class MistEruptionServer : SkillBehavior
         {
             var z = live.Zone;
             if (z.Over || live.Owner.Dead) continue; // ran out or another cast blew it up between the cast and this tick
-            var targets = new List<(float dist2, Mob m)>();
-            foreach (var m in w.Lives)
+            var own = ServerSkills.Default.Find(live.Cast.Wz.SkillId)?.Detonate(live, c); // a zone that blows up its own way (Poison Nova's clouds)
+            if (own != null) hits.AddRange(own);
+            else
             {
-                if (m.Map != c.Map || !z.Contains(m.X, m.Y, m.BodyH)) continue;
-                float dx = m.X - z.OriginX, dy = m.Y - z.OriginY;
-                targets.Add((dx * dx + dy * dy, m));
+                var targets = new List<(float dist2, Mob m)>();
+                foreach (var m in w.Lives)
+                {
+                    if (m.Map != c.Map || !z.Contains(m.X, m.Y, m.BodyH)) continue;
+                    float dx = m.X - z.OriginX, dy = m.Y - z.OriginY;
+                    targets.Add((dx * dx + dy * dy, m));
+                }
+                targets.Sort((a, b) => a.dist2.CompareTo(b.dist2));
+                hits.AddRange(w.ResolveWz(targets.Take(mobCount).Select(t => t.m).ToList(), c.Map, c.Rng, c.Build, wz, c.Element, segments, c.Pct, c.Attacker, null, c.X, c.Y, dotLayerBonus));
             }
-            targets.Sort((a, b) => a.dist2.CompareTo(b.dist2));
-            hits.AddRange(w.ResolveWz(targets.Take(mobCount).Select(t => t.m).ToList(), c.Map, c.Rng, c.Build, wz, c.Element, segments, c.Pct, c.Attacker, null, c.X, c.Y, dotLayerBonus));
             w.Events.Raise(new ZoneEvent(z.Uid, live.Cast.Wz.SkillId, z.Map, z.FullLeft, z.FullRight, z.OriginY, 0, 0, true));
             w.Tree.Zones.Remove(live);
         }
@@ -78,8 +86,8 @@ internal sealed class MistEruptionServer : SkillBehavior
         foreach (var live in w.Tree.Zones.Live<LiveZone>())
         {
             var z = live.Zone;
-            if (z.Map != map || z.Attacker != attacker || live.Cast.Wz.SkillId != WzSkillData.PoisonMist
-                || z.WaitMs > 0 || z.Over) continue;
+            if (z.Map != map || z.Attacker != attacker || !live.Cast.Wz.Traits.HasFlag(SkillTraits.Detonable)
+                || z.WaitMs > 0 || z.Over || ServerSkills.Default.Find(live.Cast.Wz.SkillId)?.CanDetonate(live) == false) continue;
             if (z.Right < left || z.Left > right || z.Bottom < top || z.Top > bottom) continue; // the mist box touches the cast box
             picked.Add(live);
         }
@@ -101,11 +109,16 @@ internal sealed class MistEruptionServer : SkillBehavior
         foreach (var live in picked)
         {
             var z = live.Zone;
-            var lt = live.Cast.Wz.Vectors["lt"];
-            var rb = live.Cast.Wz.Vectors["rb"];
-            float cx = z.FullLeft + (z.FullRight - z.FullLeft) / 2;
-            float cy = z.OriginY + lt[1] + (rb[1] - lt[1]) / 2;
-            w.Events.Raise(new ZoneBlastEvent(skill, z.Map, cx, cy));
+            var behavior = ServerSkills.Default.Find(live.Cast.Wz.SkillId);
+            var bursts = behavior?.Bursts(live); // a zone with more than one place to blow up at (Poison Nova's clouds)
+            if (bursts == null)
+            {
+                var lt = live.Cast.Wz.Vectors["lt"];
+                var rb = live.Cast.Wz.Vectors["rb"];
+                bursts = new() { (z.FullLeft + (z.FullRight - z.FullLeft) / 2, z.OriginY + lt[1] + (rb[1] - lt[1]) / 2) };
+            }
+            int art = behavior?.BlastSkill(skill) ?? skill;
+            foreach (var (cx, cy) in bursts) w.Events.Raise(new ZoneBlastEvent(art, z.Map, cx, cy));
         }
     }
 

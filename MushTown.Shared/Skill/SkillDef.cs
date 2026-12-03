@@ -24,8 +24,9 @@ public sealed class SkillAttribute : Attribute
 // WholeMap: the cast judges every mob of the map, not only the ones in its lt..rb box (Meteor Shower; the user's call, 2026-11-29). JudgedLikeActive: a passive that the client casts and the server judges like an
 // active skill (Teleport Mastery, at the Teleport landing). TimedBuff: a self buff with a clock (WZ time seconds) that starts its cooldown at the cast and gives its WZ indieDamR as damage % while it runs (Epic Adventure).
 // Toggle: a skill the key turns on and off (Inferno Aura): while on it pays WZ mpCon every second (Fighter.Toggles) and casts itself every WZ subTime ms like an active skill (the server judges each pulse), and it turns itself off when the MP is short.
-// NoEffectYet: a skill that is in the registry and on its page (it shows, it can be put on a key) but whose effect is not made yet (Poison Nova, Poison Chain): a cast shows a notice and does nothing, it costs no MP and starts no cooldown.
+// NoEffectYet: a skill that is in the registry and on its page (it shows, it can be put on a key) but whose effect is not made yet (Poison Chain): a cast shows a notice and does nothing, it costs no MP and starts no cooldown.
 // NeedsIfrit: the skill can only be cast while the caster has Ifrit summoned (Elemental Fury): with no Ifrit the client shows a notice and the cast costs no MP and starts no cooldown, and the server does nothing.
+// Detonable: the zone of this skill is one that Mist Eruption can blow up (Poison Mist, Poison Nova's clouds; MushTown.Server/Skills/SkillBehavior.cs says how a zone answers). Clouds: the zone is a ring of clouds that fly out from the caster (Poison Nova): the client draws each cloud (GroundZoneFx.StartClouds; the server does not read this trait: the skill's own server class judges the clouds).
 [Flags]
 public enum SkillTraits
 {
@@ -40,6 +41,8 @@ public enum SkillTraits
     Toggle = 128,
     NoEffectYet = 256,
     NeedsIfrit = 512,
+    Detonable = 1024,
+    Clouds = 2048,
 }
 
 // The base of every skill's main class. The registry makes one instance of each [Skill] class (a parameterless constructor) and sets Info from its attribute.

@@ -10,6 +10,11 @@ namespace MushTown.Client;
 // a random tile type at every place of a jittered grid over an ellipse round the caster, each tile on its WZ origin at its native size, the whole mist at alpha 0.9.
 // It waits WaitMs first (the body action's attack frame), shows for LifeMs and then ends its own life.
 //
+// Poison Nova's clouds (StartClouds, SkillTraits.Clouds): the one zone event is the whole ring. Each of the 15 clouds is drawn from the zone's age with the same function the server judges by (NovaFlight): while the
+// zone waits for the attack frame the start art (s1) grows on the caster's chest, from the set-off on the body art (b1) loops on the cloud, which flies to its end and stands there until it is gone (NovaFlight.LifeMs),
+// and from WZ w (1 s) of the zone's age on it is yellow (c1 grows over it, then c2 loops: the colour the video shows when the clouds can be blown up). s2 and b2 (the green variant, the video has a few green
+// clouds), and c3 (the yellow cloud's burst, frames 7 to 15) are not drawn: what picks green and how the burst is shown are 未核实 (.dsh/research/poison-nova-visual.md).
+//
 // Ignite's wall (StartWall): the three flame loops of WZ stacked on the middle of its box (see WallSideDx), at full alpha. WZ gives no layout, so it is our fit (未核实).
 //
 // Creeping Toxin's pool (StartPool): WZ gives four tile kinds (tile0..tile3), each with the phases start, loop, end and end2 (end2: the pool blew up), each phase with two
@@ -54,6 +59,13 @@ public sealed class GroundZoneFx : Component
     public readonly int[] Phase = new int[MaxElems];
     public readonly float[] Born = new float[MaxElems]; // the zone age (ms) the piece comes up at (infinity: never again)
     private bool _pool;
+    private bool _clouds;
+    private float _waitMs; // clouds: the wait the zone started with (the start art plays over it)
+    private float _endAt; // clouds: the zone age at which it ends
+    private NovaFlight.CloudPath[] _paths = Array.Empty<NovaFlight.CloudPath>(); // clouds: the path of each cloud, worked out once
+    private (float X, float Y) _chest; // clouds: where they gather before they set off
+    private float _readyMs; // clouds: the zone age they turn yellow at (WZ w)
+    private float _c1Ms; // clouds: how long the yellow takes to grow (c1)
     private WzSkillData _wz = null!;
     private float _originX;
     private int _stepMs;
@@ -68,11 +80,77 @@ public sealed class GroundZoneFx : Component
         LifeMs = e.LifeMs;
         Opacity = Alpha;
         _pool = wz.SkillId == WzSkillData.CreepingToxin;
-        if (_pool) StartPool(e, wz);
+        _clouds = wz.Traits.HasFlag(SkillTraits.Clouds);
+        if (_clouds) StartClouds(e, wz);
+        else if (_pool) StartPool(e, wz);
         else if (wz.SkillId == WzSkillData.Ignite) StartWall(e, wz);
         else StartMist(e, wz);
-        if (!_pool) Array.Fill(Shown, true);
+        if (!_pool && !_clouds) Array.Fill(Shown, true);
         Owner.Dead = false;
+    }
+
+    private const int CloudSlots = 2; // the layers one cloud shows at once (the yellow grows over the teal body)
+
+    // The age of the zone runs from minus the wait (the clouds are on the chest) through 0 (they set off) to the end. A cloud is teal (s1, then b1 looping) while it cannot be blown up, and turns yellow (c1 grows over
+    // the teal for its 540 ms, then c2 loops) from WZ w (1 s) of the zone's age on, the age Mist Eruption can blow it up at (the video: the colour changes, T-20261201161934). A cloud is gone at NovaFlight.LifeMs.
+    private void StartClouds(ZoneEvent e, WzSkillData wz)
+    {
+        _wz = wz;
+        _waitMs = e.DelayMs;
+        _ageMs = e.AgeMs - e.DelayMs;
+        _endAt = e.AgeMs + e.LifeMs;
+        _paths = Enumerable.Range(0, NovaFlight.Clouds).Select(i => NovaFlight.PathOf(wz, i, e.OriginX, e.Y)).ToArray();
+        _chest = NovaFlight.Start(wz, e.OriginX, e.Y);
+        _readyMs = (float)wz.Value("w", wz.MaxLevel) * 1000; // w is the same at every level
+        _c1Ms = wz.Art["c1"].Delays.Sum();
+        WaitMs = 0; // it draws from the first frame (the start art plays over the wait); Update ends it by _endAt
+        Opacity = 1;
+        Count = NovaFlight.Clouds * CloudSlots;
+        UpdateClouds(0);
+    }
+
+    // Every cloud's layers for this age: what shows (Shown), which art and frame, and where.
+    private void UpdateClouds(float ms)
+    {
+        _ageMs += ms;
+        if (_ageMs >= _endAt)
+        {
+            Owner.Dead = true;
+            return;
+        }
+        for (int i = 0; i < NovaFlight.Clouds; i++)
+        {
+            int k = i * CloudSlots;
+            Shown[k] = Shown[k + 1] = false;
+            if (_ageMs < 0)
+            {
+                ShowLayer(k, "s1", _ageMs + _waitMs, false, _chest.X, _chest.Y);
+            }
+            else if (_ageMs < _paths[i].LifeMs)
+            {
+                var (cx, cy) = _paths[i].Center(_ageMs);
+                float yellowMs = _ageMs - _readyMs;
+                if (yellowMs < _c1Ms) ShowLayer(k, "b1", _ageMs, true, cx, cy);
+                if (yellowMs >= _c1Ms) ShowLayer(k + 1, "c2", yellowMs - _c1Ms, true, cx, cy);
+                else if (yellowMs >= 0) ShowLayer(k + 1, "c1", yellowMs, false, cx, cy);
+            }
+        }
+    }
+
+    // One element shows the frame of art `key` that is playing at time t (a loop wraps; otherwise the last frame holds), on (x, y); a t before 0 shows nothing yet.
+    private void ShowLayer(int i, string key, float t, bool loop, float x, float y)
+    {
+        var art = _wz.Art[key];
+        if (t < 0) return;
+        float total = art.Delays.Sum();
+        t = loop ? t % total : Math.Min(t, total - 1);
+        int frame = 0;
+        while (t >= art.Delays[frame]) t -= art.Delays[frame++];
+        Arts[i] = art;
+        Frame[i] = frame;
+        X[i] = x;
+        Y[i] = y;
+        Shown[i] = true;
     }
 
     private void StartPool(ZoneEvent e, WzSkillData wz)
@@ -211,6 +289,11 @@ public sealed class GroundZoneFx : Component
     public override void Update(float dt)
     {
         float ms = dt * 1000f;
+        if (_clouds)
+        {
+            UpdateClouds(ms);
+            return;
+        }
         if (WaitMs > 0)
         {
             WaitMs -= ms;

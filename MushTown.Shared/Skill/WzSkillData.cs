@@ -131,9 +131,10 @@ public sealed class WzSkillData
     public const int MegiddoFlame = 2121052;
     public const int InfernoAura = 2121054;
     // The four V skills of Fire/Poison (Skill/40002.img, vSkill 1; the skill window's page V, slots 0 to 3). Each stands at the level of its V Matrix node (LevelIn). DoT Punisher chases mobs with flame orbs (its rules are in
-    // its own files); the other three are registered only (SkillTraits.NoEffectYet): their effects come in the next tickets.
+    // its own files); Poison Nova sends a ring of clouds (NovaFlight, its child PoisonNovaBurst is one cloud's explosion); Elemental Fury is Ifrit's storm; Poison Chain is registered only (SkillTraits.NoEffectYet): its effect comes in the next tickets.
     public const int DotPunisher = 400021001;
     public const int PoisonNova = 400021028;
+    public const int PoisonNovaBurst = 400021029; // the child of Poison Nova: the explosion of one cloud (Mist Eruption)
     public const int ElementalFury = 400021066;
     public const int PoisonChain = 400021101;
     // WZ has Meditation as a buff, the user made it a passive (always on, no cast): the exporter forces its Kind, the client start checks it.
@@ -203,7 +204,7 @@ public sealed class WzSkillData
         LevelIn(build) is var level and > 0 ? Value(field, level) : throw new InvalidDataException($"skill {SkillId} is at level 0: it has no numbers");
 
     // The skills whose WZ action is played as a script (steps of other actions, see ActionScript): the exporter reads their steps into Script. The other skills still play a plain swing.
-    public static readonly IReadOnlySet<int> ActionScripts = new HashSet<int> { EnergyBolt, FlameOrb, PoisonBreath, Explosion, PoisonMist, ElementalAdaptation, FlameSweep, MistEruption, MeteorShower, MegiddoFlame, DotPunisher, ElementalFury };
+    public static readonly IReadOnlySet<int> ActionScripts = new HashSet<int> { EnergyBolt, FlameOrb, PoisonBreath, Explosion, PoisonMist, ElementalAdaptation, FlameSweep, MistEruption, MeteorShower, MegiddoFlame, DotPunisher, PoisonNova, ElementalFury };
 
     // What kind of skill this is: the Traits of its main class (SkillDef.Traits). A ground zone (Poison Mist): the cast puts the lt..rb box on the ground for `time` seconds and the box hits everything inside
     // once each period, instead of judging a single swing; such a skill has no mobCount and no attackCount in its file. A pool totem (Creeping Toxin) puts a totem (SummonUnit) on the ground that makes a pool zone that

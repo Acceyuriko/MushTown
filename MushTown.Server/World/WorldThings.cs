@@ -89,6 +89,7 @@ internal sealed class LiveZone : SimComponent
     public GroundZone Zone = null!;
     public CastWait Cast = null!; // only its attack numbers are used (no box, no wait)
     public Action<LiveZone> Judge = null!;
+    public Func<LiveZone, List<MobWorld.Hit>>? Own; // a zone that judges its own way (Poison Nova's clouds) says how and returns its hits; null: the world's zone judge (MobWorld.ZoneTick)
 
     public override void Step(int ms)
     {
