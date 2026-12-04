@@ -9,7 +9,9 @@ namespace MushTown.Skills;
 //   hit, a Mist Eruption blast, a meteor); a DoT tick and the wall's own hits never do. A skill with NoHitTriggers (Ifrit) does not roll it, unless MobWorld.IfritTriggersIgnite is on (the tests turn it on).
 //   The wall is a ground zone (WZ lt..rb round the target feet, `x` seconds at max level) that puts a DoT of Ignite on every mob in its box: damage % (WZ damage), attackCount hits each time, one time every
 //   subTime ms (the interval: the developer's reading of subTime, 未核实), at most mobCount mobs (the nearest). The zone refreshes the DoT every tick and the DoT lasts one interval after the last refresh, so a
-//   mob that leaves the wall is hit at most once more. The element is fire (WZ elemAttr), the numbers are the caster's at the cast (the Build). The wall is up after one tick (no body action).
+//   mob that leaves the wall is hit at most once more. Each wall is its own DoT on a mob (Dot.Source = the zone's uid; the user's rule, 2026-12-04): a mob in two walls is hit by each on its own clock, the beat of the one that
+//   started first and the beat of the other (Elemental Drain still counts Ignite once: MobStatuses.DotCount counts skills). The element is fire (WZ elemAttr), the numbers are the caster's at the cast (the Build). The wall is up after one tick (no body action).
+//   The wall's hits are direct hits (the user's rule, 2026-12-04): each one can crit (the build's crit rate and the boost node's) and takes the node's final damage of a hit (Dot.Direct); the rest of the DoT path stays.
 //   The wall's numbers are read in the cast of the hit's skill (Needs: the node is loaded when the Build has Ignite: the hit that starts it may land in the tick loop, which must not read files).
 [ServerSkill(WzSkillData.Ignite)]
 internal sealed class IgniteServer : SkillBehavior, IHitListener
@@ -40,6 +42,7 @@ internal sealed class IgniteServer : SkillBehavior, IHitListener
             Build = build,
             Pct = (int)wz.Value("damage", wz.MaxLevel),
             Segments = (int)wz.Value("attackCount", wz.MaxLevel),
+            Direct = true,
             Element = AttackElement.Fire,
             Rng = rng,
             Map = target.Map,
@@ -49,6 +52,7 @@ internal sealed class IgniteServer : SkillBehavior, IHitListener
             MsLeft = interval,
         };
         // facingRight (true here) does not matter: the wall box (lt/rb) is symmetric left and right
-        w.StartZone(target.Map, target.X, target.Y, true, rng, build, wz, AttackElement.Fire, 0, attacker, dot, (int)(wz.Value("x", wz.MaxLevel) * 1000), MobWorld.TickMs, (int)wz.Value("mobCount", wz.MaxLevel));
+        var live = w.StartZone(target.Map, target.X, target.Y, true, rng, build, wz, AttackElement.Fire, 0, attacker, dot, (int)(wz.Value("x", wz.MaxLevel) * 1000), MobWorld.TickMs, (int)wz.Value("mobCount", wz.MaxLevel));
+        dot.Source = live.Zone.Uid; // the zone's DoT is its own: two walls on one mob beat twice, each on its own clock
     }
 }

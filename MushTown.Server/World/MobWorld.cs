@@ -582,6 +582,7 @@ public sealed class MobWorld
     public List<Hit> SkillStrike(int map, float x, float y, bool facingRight, Random rng, Build build, int skill, int pct, int attacker = 0)
     {
         IsDamageSkill(skill); // loads and caches
+        build = BoostSkill.Expand(build, Wz); // the numbers of the boost nodes, from the levels in the Build (the ticks and landings of this cast keep this Build)
         _pipeline.Prepare(build); // the status numbers are read now, in the cast (a ball lands later, in the tick loop)
         foreach (int id in ServerSkills.Default.Needs(build, skill)) Wz(id); // the nodes that a hit or a landing in the tick loop will use (the wall, the meteor, a mist): it must not read files
         return WzStrike(map, x, y, facingRight, rng, build, Wz(skill), pct, attacker);
@@ -903,7 +904,7 @@ public sealed class MobWorld
 
     // One tick of a zone that is up. Every mob in the box is poisoned: one that has no DoT of this skill from this caster gets the cast's DoT, one that has it only
     // gets it refreshed (its time starts again, the beat of its ticks stays). So a mob that walks in is poisoned in that very tick, and many zones of one caster
-    // give a mob one DoT between them; a DoT of another skill or of another caster does not count. In the tick the zone starts, the cast also hits every mob in the box
+    // give a mob one DoT between them (Dot.Source 0), except a zone that gives its DoT a Source of its own (Ignite's wall: each wall beats on its own clock); a DoT of another skill or of another caster does not count. In the tick the zone starts, the cast also hits every mob in the box
     // once (the cast's damage %, one segment, no mob cap: WZ has no mobCount); the mist itself does no damage, only its poison does, through the pipeline in DotTick.
     // A zone with a mob cap (Ignite's wall, which has no cast hit) works on the nearest mobs of its box only. The pool of Creeping Toxin has no cast hit and no mob cap: it poisons every mob in it.
     private List<Hit> ZoneTick(LiveZone z)
@@ -914,7 +915,7 @@ public sealed class MobWorld
         foreach (var m in inBox)
         {
             if (MobElemAttr.Multiplier(m.ElemAttr, c.Dot!.Element) <= 0) continue; // immune to the element of the DoT: it is neither put on nor refreshed (as in HitPipeline.Collect)
-            if (m.Statuses.HasDot(c.Attacker, c.Wz.SkillId)) m.Statuses.RefreshDot(c.Attacker, c.Wz.SkillId, c.Dot!.MsLeft);
+            if (m.Statuses.HasDot(c.Attacker, c.Wz.SkillId, c.Dot!.Source)) m.Statuses.RefreshDot(c.Attacker, c.Wz.SkillId, c.Dot!.Source, c.Dot!.MsLeft);
             else m.Statuses.AddDot(c.Dot!.Clone());
         }
         if (!z.Zone.JustStarted || !c.Wz.Traits.HasFlag(SkillTraits.GroundZone)) return new List<Hit>(); // the pool of a summon (Creeping Toxin) has no cast hit: its damage is its poison and its blasts
@@ -938,6 +939,7 @@ public sealed class MobWorld
             NormalPct = dot.NormalPct,
             Segments = dot.Segments,
             Tick = true,
+            Direct = dot.Direct,
             Map = dot.Map,
             CasterX = dot.CasterX,
             CasterY = dot.CasterY,

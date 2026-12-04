@@ -344,20 +344,104 @@ public partial class FirePoisonCombatTests
         CollectionAssert.AreEqual(new[] { 20, 24, 28, 32, 36, 40, 44, 48 }, burning); // the eight nearest to the middle of the wall; the ones at 52 and 56 do not burn
     }
 
-    // Two walls of one caster are two zones but one DoT on a mob that stands in both (same source, same skill: it only refreshes, one layer for Elemental Drain).
+    // Two walls of one caster beat each on its own clock (the user's rule, 2026-12-04; it was one DoT, one layer and one clock for a mob that stood in both, a rule this test used to pin: Ignite_TwoWalls_OneDotLayer).
+    // One mob stands in both walls and both start in the same tick: at 1700 ms (the wall is up at 200 ms, the first beat is one subTime later) it takes 6 hits, 3 from each wall, and the sum of the 6 is the sum of the 3
+    // each wall does alone (each wall keeps the dice of its own cast). Elemental Drain still counts Ignite once (it counts skills).
     [TestMethod]
-    public void Ignite_TwoWalls_OneDotLayer()
+    public void Ignite_TwoWalls_EachBeatsOnItsOwnClock_SameMoment()
+    {
+        var (both, bothDrain) = WallBeats(first: true, second: true, gapMs: 0);
+        var (one, _) = WallBeats(first: true, second: false, gapMs: 0);
+        var (two, _) = WallBeats(first: false, second: true, gapMs: 0);
+        CollectionAssert.AreEqual(new[] { 1700, 3200, 4700, 6200 }, both.Select(h => h.ms).Distinct().ToArray());
+        Assert.AreEqual(24, both.Count, "4 beats of 2 walls of 3 hits");
+        Assert.AreEqual(6, both.Count(h => h.ms == 1700));
+        Assert.AreEqual(one.Where(h => h.ms == 1700).Sum(h => h.damage) + two.Where(h => h.ms == 1700).Sum(h => h.damage), both.Where(h => h.ms == 1700).Sum(h => h.damage), "the two beats add up");
+        Assert.AreEqual(2, both.Count(h => h.ms == 1700 && h.settle), "each wall settles its own first hit");
+        Assert.AreEqual(1, bothDrain);
+    }
+
+    // The second wall starts 500 ms after the first: each beats every 1500 ms from its own start (1700, 3200 and 2200, 3700), three hits each time, never both at once.
+    [TestMethod]
+    public void Ignite_TwoWalls_StartedApart_EachKeepsItsOwnPeriod()
+    {
+        var (hits, _) = WallBeats(first: true, second: true, gapMs: 500);
+        var beats = hits.Where(h => h.ms <= 4000).GroupBy(h => h.ms).Select(g => (g.Key, g.Count())).ToArray();
+        CollectionAssert.AreEqual(new[] { (1700, 3), (2200, 3), (3200, 3), (3700, 3) }, beats);
+    }
+
+    // Two walls of one caster on a mob in both: the hits of the DoT (ms of the run, damage, whether it settles) from the start of the first wall, and the Elemental Drain layers on the mob after 500 ms.
+    // Each cast has its own dice (Random(1), Random(2)), the second is cast gapMs later.
+    private (List<(int ms, long damage, bool settle)> hits, int drain) WallBeats(bool first, bool second, int gapMs)
     {
         using var assets = new TempAssets();
         assets.AddWzSkill(IgniteData());
         assets.AddWzSkill(BoltData(false, "f", attackDelayMs: 0));
         var world = World(assets, (50, 100));
         var build = Mage.WithPassive(MushTown.Skills.Ignite.Prop, 100);
-        world.SkillStrike(7, 0, 100, true, new Random(1), build, Bolt, 78);
-        world.SkillStrike(7, 0, 100, true, new Random(2), build, Bolt, 78);
-        Assert.AreEqual(2, world.TakeZones().Count);
-        ZoneRun(world, 500);
-        Assert.AreEqual(1, world.DrainLayers(7, 50, 100, 10, 0));
+        var hits = new List<(int ms, long damage, bool settle)>();
+        int drain = 0;
+        for (int ms = 0; ms <= 9000; ms += 100)
+        {
+            if (first && ms == 0) world.SkillStrike(7, 0, 100, true, new Random(1), build, Bolt, 78);
+            if (second && ms == gapMs) world.SkillStrike(7, 0, 100, true, new Random(2), build, Bolt, 78);
+            hits.AddRange(world.Tick(100, new()).Strikes.Where(s => s.hit.Dot).Select(s => (ms + 100, s.hit.Damage, s.hit.Settle)));
+            if (ms == 500) drain = world.DrainLayers(7, 50, 100, 10, 0);
+        }
+        return (hits, drain);
+    }
+
+    // The second wall starts 3000 ms after the first, so the mob stands in both from 3200 to 6200 ms and then only in the second (the first wall's 6 s are over). The first wall's DoT is gone one interval after
+    // its last refresh and the second's goes on beating: beats 1700, 3200, 4700, 6200 of the first and 4700, 6200, 7700, 9200 of the second (6 hits at 4700 and 6200, 3 at the others). The head icon of Ignite is
+    // raised once when the first DoT lands (200 ms) and dropped once, when the second wall's DoT runs out (10500 ms: one interval after its last refresh, 1300 ms after its last beat), not when the first wall's DoT goes (MobDotEvent).
+    [TestMethod]
+    public void Ignite_TwoWalls_TheFirstEnds_TheSecondGoesOn_TheIconStaysUntilTheLastDotIsGone()
+    {
+        using var assets = new TempAssets();
+        assets.AddWzSkill(IgniteData());
+        assets.AddWzSkill(BoltData(false, "f", attackDelayMs: 0));
+        var world = World(assets, (50, 100));
+        var build = Mage.WithPassive(MushTown.Skills.Ignite.Prop, 100);
+        var beats = new SortedDictionary<int, int>();
+        var icons = new List<(int ms, bool on)>();
+        for (int ms = 0; ms <= 12000; ms += 100)
+        {
+            if (ms == 0) world.SkillStrike(7, 0, 100, true, new Random(1), build, Bolt, 78);
+            if (ms == 3000) world.SkillStrike(7, 0, 100, true, new Random(2), build, Bolt, 78);
+            foreach (var s in world.Tick(100, new()).Strikes.Where(s => s.hit.Dot))
+                beats[ms + 100] = beats.GetValueOrDefault(ms + 100) + 1;
+            icons.AddRange(world.Events.Take<MobDotEvent>().Where(e => e.Skill == Ignite).Select(e => (ms + 100, e.On)));
+        }
+        CollectionAssert.AreEqual(new[] { (1700, 3), (3200, 3), (4700, 6), (6200, 6), (7700, 3), (9200, 3) }, beats.Select(b => (b.Key, b.Value)).ToArray());
+        CollectionAssert.AreEqual(new[] { (200, true), (10500, false) }, icons.ToArray(), "one icon on, one off: " + string.Join(" ", icons));
+        Assert.AreEqual(0, world.DotSkills(world.MobsOn(7)[0].Uid).Count);
+    }
+
+    // The statuses of one mob keep a DoT of one skill from two sources apart: two Sources are two DoTs (two ticks a beat), the same Source again only refreshes (the time restarts, the beat stays, no new tick),
+    // Elemental Drain and the other counters see one skill (DotCount 1), and the head icon of the skill stays until the last source is gone.
+    [TestMethod]
+    public void MobStatuses_TwoSourcesOfOneSkill_AreTwoDots_OneLayer_OneIcon()
+    {
+        var st = new MobStatuses();
+        Dot Wall(int source, int msLeft) => new() { Skill = Ignite, Attacker = 1, Source = source, IntervalMs = 1000, MsLeft = msLeft };
+        st.AddDot(Wall(10, 2500));
+        st.AddDot(Wall(20, 1500));
+        CollectionAssert.AreEqual(new[] { (Ignite, true) }, st.TakeDotChanges().ToArray(), "one icon for both");
+        Assert.IsTrue(st.HasDot(1, Ignite, 10) && st.HasDot(1, Ignite, 20) && !st.HasDot(1, Ignite, 30));
+        Assert.IsTrue(st.HasDot(1, Ignite));
+        Assert.AreEqual(1, st.DotCount(1), "one layer: it counts skills");
+        st.Step(500);
+        st.AddDot(Wall(10, 2500)); // the same source again: a refresh, the beat of its next tick stays at 500 ms more
+        Assert.AreEqual(1, st.DotCount(1));
+        st.Step(500);
+        Assert.AreEqual(2, st.TakeDue().Count, "both DoTs tick at 1000 ms: two ticks, the refresh made no third");
+        st.Step(500); // 1500: the second source (1500 ms) is over, the first has time left
+        Assert.AreEqual(0, st.TakeDotChanges().Count, "the icon stays: the first source is still on");
+        Assert.IsTrue(st.HasDot(1, Ignite, 10) && !st.HasDot(1, Ignite, 20));
+        CollectionAssert.AreEqual(new[] { Ignite }, st.DotSkills().ToArray());
+        st.Step(2500); // the first source runs out too
+        CollectionAssert.AreEqual(new[] { (Ignite, false) }, st.TakeDotChanges().ToArray(), "the icon goes with the last source");
+        Assert.AreEqual(0, st.DotCount(1));
     }
 
     // On the wire: the Build carries the Ignite.Prop passive, and the wall that a fire hit starts in the tick loop (a skill with a body action judges there) reaches every client as a

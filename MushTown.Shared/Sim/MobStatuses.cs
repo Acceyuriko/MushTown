@@ -26,6 +26,8 @@ public sealed class Dot
     public int Pct; // the damage % of one tick (WZ dot)
     public int NormalPct; // the damage % this DoT adds against a mob that is not a boss (WZ nbdR of Creeping Toxin; 0 for the others)
     public int Segments = 1; // how many separate hits one tick makes (Ignite's wall: WZ attackCount 3; the other DoTs hit once)
+    public int Source; // which of one attacker's DoTs of the skill this is: 0 for the skills whose casts share one DoT on a mob (Poison Mist, Creeping Toxin), the zone's uid for a wall of Ignite (each wall has its own clock)
+    public bool Direct; // the tick is a direct hit, not a DoT tick (Ignite's wall, the user's rule 2026-12-04): it can crit and takes the boost node's numbers of a hit
     public AttackElement Element;
     public Random Rng = null!;
     public int IntervalMs;
@@ -41,9 +43,9 @@ public sealed class Dot
 // The statuses on one mob: a kind, its number and the time left. Adding a kind that is already on the
 // mob replaces its number and restarts its time (it refreshes, it does not stack). The mob steps it
 // on every AI tick; a dead mob is gone with its list.
-// The DoTs are kept apart by SOURCE AND SKILL: the same source's same skill again only refreshes its time (and takes the new
-// cast's numbers); another source, or another skill, is another independent effect (the user's rule). DotCount is the number of
-// DoTs of one source, for Elemental Drain (WZ: "your" damage-over-time effects: one layer per skill of the caster, the DoTs of others do not count). A tick that came due while stepping
+// The DoTs are kept apart by ATTACKER, SKILL AND Dot.Source: the same attacker's same skill from the same source again only refreshes its time (and takes the new
+// cast's numbers); another attacker, another skill, or another Source (one wall of Ignite: the user's rule 2026-12-04, each wall on its own clock) is another independent effect. DotCount is the number of
+// DoT skills of one attacker, for Elemental Drain (WZ: "your" damage-over-time effects: one layer per skill of the caster, the DoTs of others do not count). A tick that came due while stepping
 // waits in TakeDue until the server does its damage.
 // The Empirical Knowledge marks are kept apart by SOURCE only: each attacker has its own stacks and its own clock on this mob,
 // and only that attacker's client shows them (the server tells only the owner). A hit adds a stack (up to the skill's max) and
@@ -52,7 +54,7 @@ public sealed class MobStatuses
 {
     private readonly Dictionary<MobStatusKind, (double value, int msLeft)> _list = new();
 
-    private readonly Dictionary<(int Attacker, int Skill), Dot> _dots = new(); // (source, skill) -> its DoT
+    private readonly Dictionary<(int Attacker, int Skill, int Source), Dot> _dots = new(); // (attacker, skill, Dot.Source) -> its DoT
 
     private readonly List<Dot> _due = new();
 
@@ -82,7 +84,7 @@ public sealed class MobStatuses
     // numbers and time but keeps the beat of the next tick: a skill cast more often than its interval must not push the tick away for ever.
     public void AddDot(Dot dot)
     {
-        var key = (dot.Attacker, dot.Skill);
+        var key = (dot.Attacker, dot.Skill, dot.Source);
         if (_dots.TryGetValue(key, out var old))
         {
             dot.NextMs = old.NextMs; // a refresh: the skill is on the mob already, nothing to tell
@@ -95,7 +97,7 @@ public sealed class MobStatuses
     }
 
     // Starts the time of an existing DoT again (the zone does this every tick for a mob it already poisoned: no new copy of the numbers, only the time).
-    public void RefreshDot(int attacker, int skill, int ms) => _dots[(attacker, skill)].MsLeft = ms;
+    public void RefreshDot(int attacker, int skill, int source, int ms) => _dots[(attacker, skill, source)].MsLeft = ms;
 
     // Whether the skill shows its head icon on the mob: any source has a DoT of this skill on it, or this skill's stun is on it (the icon is shown once, whoever the sources are).
     private bool IconOn(int skill) => _dots.Keys.Any(k => k.Skill == skill) || (_list.TryGetValue(MobStatusKind.Stun, out var stun) && (int)stun.value == skill);
@@ -119,17 +121,20 @@ public sealed class MobStatuses
     }
 
     // Takes a DoT off the list; when it was the last thing that showed its skill's icon, the skill leaves the mob.
-    private void RemoveDot((int Attacker, int Skill) key)
+    private void RemoveDot((int Attacker, int Skill, int Source) key)
     {
         _dots.Remove(key);
         if (!IconOn(key.Skill)) _dotChanges.Add((key.Skill, false));
     }
 
-    // How many DoTs of this source are on the mob (one per skill), for Elemental Drain.
-    public int DotCount(int attacker) => _dots.Keys.Count(k => k.Attacker == attacker);
+    // How many DoT skills of this attacker are on the mob (one per skill, however many sources the skill has on it), for Elemental Drain.
+    public int DotCount(int attacker) => _dots.Keys.Where(k => k.Attacker == attacker).Select(k => k.Skill).Distinct().Count();
 
-    // Whether this source's DoT of this skill is on the mob (for the layer count of a DoT that is about to land).
-    public bool HasDot(int attacker, int skill) => _dots.ContainsKey((attacker, skill));
+    // Whether this attacker has a DoT of this skill on the mob, from any source (for the layer count of a DoT that is about to land).
+    public bool HasDot(int attacker, int skill) => _dots.Keys.Any(k => k.Attacker == attacker && k.Skill == skill);
+
+    // Whether this exact DoT (attacker, skill and source) is on the mob: a zone refreshes its own.
+    public bool HasDot(int attacker, int skill, int source) => _dots.ContainsKey((attacker, skill, source));
 
     // The stacks this attacker will have after one more hit: a proc adds one up to the cap, a hit with no proc keeps them (HitMark does the same).
     public int StacksAfterHit(int attacker, int maxStacks, bool proc) =>

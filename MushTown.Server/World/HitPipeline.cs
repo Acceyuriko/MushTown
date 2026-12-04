@@ -35,10 +35,11 @@ public sealed class HitPipeline
         public int StunProp; // the chance, in percent, that each target is stunned for StunMs (0 = this attack stuns nobody); the stun carries Skill as its head icon
         public int StunMs;
         public int NormalPct; // damage % against a mob that is not a boss (Creeping Toxin's WZ nbdR), in the same sum as the other damage %
-        public int IedPct; // enemy DEF ignored by this skill (WZ ignoreMobpdpR), one more source beside the build's own and the mark's
+        public int IedPct; // enemy DEF ignored by this skill (WZ ignoreMobpdpR), one more source beside the build's own and the mark's (each source is its own factor: DamageChain.CombineIedPct)
         public Func<Mob, double>? FinalPctOf; // final damage % this attack has against one mob (Creeping Toxin's blast on a mob a blast hit a moment ago: negative); null: none
         public bool Tick; // a DoT tick: it takes every bonus a hit takes (the user's rule: a tick is no special case) except these four: it never crits, rolls no status (no Weakness or mark roll),
-        // takes no MP Eater, and adds no new status; the hit is flagged Dot
+        // takes no MP Eater, and adds no new status; the hit is flagged Dot. A direct tick (see Direct) does crit.
+        public bool Direct; // a tick that is a direct hit (Dot.Direct: Ignite's wall): it crits, and the boost node's final damage is the number of a hit, not of a tick; the rest of a tick stays
         public int Map; // where the caster stands (Elemental Drain counts around him; a tick reads the place where its DoT was cast)
         public float CasterX;
         public float CasterY;
@@ -149,17 +150,18 @@ public sealed class HitPipeline
             var m = f.M;
             // The hyper passives of the skill (SkillBoost): damR joins the damage % (a tick too: the DoT is the skill's damage) and ignoreMobpdpR the DEF ignored by this skill.
             double extraDmg = (a.Magic ? f.WeaknessPct + build.MagicDmgPct : 0) + f.MarkDmg + (m.Boss ? 0 : a.NormalPct) + SkillBoost.Get(build, a.Skill, SkillBoost.DamR);
-            // The boost nodes of the skill (SkillBoost.Node): final damage is its own factor with the other final damage sources, DEF ignored joins the skill's own, crit rate points join the build's.
-            double extraFinal = FinalBonus(FinalBonus(FinalBonus(drain, f.Burning ? build.DotFinalPct : 0), a.FinalPctOf?.Invoke(m) ?? 0), SkillBoost.GetNode(build, a.Skill, a.Tick ? SkillBoost.DamRFinalDot : SkillBoost.DamRFinal));
+            // The boost nodes of the skill (SkillBoost.Node: made from the node levels by BoostSkill.Expand at the cast): final damage is its own factor with the other final damage sources (a tick takes the DoT number, a direct
+            // tick (Ignite's wall) the hit's), DEF ignored is one more factor with the skill's own (CombineIedPct: every source multiplies), crit rate points join the build's (a direct tick crits).
+            double extraFinal = FinalBonus(FinalBonus(FinalBonus(drain, f.Burning ? build.DotFinalPct : 0), a.FinalPctOf?.Invoke(m) ?? 0), SkillBoost.GetNode(build, a.Skill, a.Tick && !a.Direct ? SkillBoost.DamRFinalDot : SkillBoost.DamRFinal));
             var step2 = DamageChain.Prepare(build, m.Def, m.Level, m.ElemAttr, a.Element, a.Pct, m.Boss, extraDmg, extraFinal,
-                f.MarkIed + a.IedPct + SkillBoost.Get(build, a.Skill, SkillBoost.IgnoreMobpdpR) + SkillBoost.GetNode(build, a.Skill, SkillBoost.IgnoreMobpdpR), SkillBoost.GetNode(build, a.Skill, SkillBoost.Cr));
+                DamageChain.CombineIedPct(f.MarkIed, a.IedPct, SkillBoost.Get(build, a.Skill, SkillBoost.IgnoreMobpdpR), SkillBoost.GetNode(build, a.Skill, SkillBoost.IgnoreMobpdpR)), SkillBoost.GetNode(build, a.Skill, SkillBoost.Cr));
             Step2Count++;
-            // 3. each segment: the dice only (a tick has no crit roll: 1.0 never crits)
+            // 3. each segment: the dice only (a tick has no crit roll, 1.0 never crits, unless it is a direct tick)
             var rolls = new List<(long damage, bool crit)>();
             for (int i = 0; i < a.Segments; i++)
             {
                 double roll = a.Rng.NextDouble();
-                double crit = a.Tick ? 1.0 : a.Rng.NextDouble();
+                double crit = a.Tick && !a.Direct ? 1.0 : a.Rng.NextDouble();
                 var result = DamageChain.Roll(step2, roll, crit);
                 rolls.Add((result.TotalDamage, result.CritMultiplier > 1.0));
             }

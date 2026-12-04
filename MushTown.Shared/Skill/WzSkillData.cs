@@ -205,7 +205,7 @@ public sealed class WzSkillData
     // WZ vSkill = 1: a V Matrix skill that has levels (the exporter reads only the value 1; WZ writes 2 on the boost skills, 400004177 and the like: a boost node adds to a skill, B5, and has no level of its own here). Its level is the level of its node (0 to MaxLevel; the Build carries it, see LevelKey); every other skill stands at its max level.
     public bool VSkill { get; set; }
 
-    // WZ vSkill = 2: a boost skill (a boost node's skill: it has a level, the level of its node, but only adds to other skills: BoostSkill). Its level is VMatrixData.BoostLevel; it has no LevelKey in the Build.
+    // WZ vSkill = 2: a boost skill (a boost node's skill: it has a level, the level of its node, but only adds to other skills: BoostSkill). Its level is VMatrixData.BoostLevel, and the Build carries it under LevelKey (VMatrixData.BoostLevels).
     public bool Boost { get; set; }
 
     // WZ psdSkill: the skills a boost skill adds to (a boost skill's list; every other skill's is empty). It also names the 6th job skills, which this game does not have.

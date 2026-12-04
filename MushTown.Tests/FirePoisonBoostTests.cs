@@ -46,11 +46,14 @@ public partial class FirePoisonCombatTests
         return data;
     }
 
+    // The numbers of the 14 boost skills at one level (the levels of the Build go through BoostSkill.Expand, the same function the judge calls).
     private static PassiveValues NodeNumbers(int level)
     {
         var chara = new CharaSlot();
         foreach (var node in BoostMatrix().Nodes) chara.NodeLevels[node.Id] = level;
-        return PassiveValues.From(BoostMatrix().BoostNumbers(chara, BoostTable()));
+        var table = BoostTable();
+        var expanded = BoostSkill.Expand(Mage with { Passives = PassiveValues.From(BoostMatrix().BoostLevels(chara)) }, id => table[id]);
+        return PassiveValues.From(expanded.Passives.Items.Where(i => i.Key.Name.StartsWith("node.")));
     }
 
     // A skill the game has (WZ psdSkill also names 6th job skills, 2141xxx, that no registry has: they get no number).
@@ -93,17 +96,69 @@ public partial class FirePoisonCombatTests
             Assert.IsTrue(Boosts.Where(b => b.Node == node).SelectMany(b => b.Psd).Any(InGame), $"node {node}");
     }
 
-    // The worst Build of a Fire/Poison mage (all six nodes at 60, the job's own passive numbers and its V levels) is one frame of the net: the frame (4 length bytes and the body) is at most two thirds of the
-    // NetReader limit, and the NetReader takes it. The 24 own numbers (19 letters) stand for what the job's skills say and its V levels: a real export has 20 of them, 330 bytes.
+    // The worst Build of a Fire/Poison mage is one frame of the net, at most two thirds of NetReader.MaxFrame, and the NetReader takes it: all 23 V skills (4 job nodes and 19 common nodes) at max level, taken
+    // from VMatrixData.SkillLevels, the 14 boost skills at 60 (BoostLevels), and the job's own passive numbers. The unit test cannot read the exported skill files (assets are not in git), so the 20 own numbers
+    // are 20 of 19 letters, more than a real export has: a real export (SkillPassives.For on all the WZ skills, 2026-12-04) gives 947 bytes for the same Build, this test 1163.
     [TestMethod]
-    public void BoostNodes_WorstCaseBuild_FitsOneNetFrameWithRoomToSpare()
+    public void BoostNodes_WorstCaseBuild_FitsOneNetFrame()
     {
-        var own = Enumerable.Range(0, 24).Select(i => (new PassiveKey(2100000 + i, "nineteen.letters.xx"), 1));
-        var build = Mage with { Passives = PassiveValues.From(own.Concat(NodeNumbers(60).Items)) };
+        var matrix = BoostMatrix();
+        for (int i = 0; i < 23; i++)
+            matrix.Nodes.Add(new VNode { Id = 30000 + i, Kind = i < 4 ? NodeKind.Job : NodeKind.Common, MaxLevel = 30, Skills = { 400001000 + i } });
+        var chara = new CharaSlot();
+        foreach (var node in matrix.Nodes) chara.NodeLevels[node.Id] = node.MaxLevel;
+        var own = Enumerable.Range(0, 20).Select(i => (new PassiveKey(2100000 + i, "nineteen.letters.xx"), 1));
+        var build = Mage with { Passives = PassiveValues.From(own.Concat(matrix.SkillLevels(chara)).Concat(matrix.BoostLevels(chara))) };
+        Assert.AreEqual(23 + 14, build.Passives.Items.Count(i => i.Key.Name == "Level"));
+        Assert.AreEqual(0, build.Passives.Items.Count(i => i.Key.Name.StartsWith("node.")), "the numbers of the nodes are not in the Build that is sent");
         var frame = Net.Encode(Net.Build, w => Net.WriteBuild(w, build));
-        Assert.IsTrue(frame.Length * 3 <= NetReader.MaxFrame * 2, $"{frame.Length} bytes of {NetReader.MaxFrame}");
+        Assert.AreEqual(2048, NetReader.MaxFrame);
+        Assert.IsTrue((frame.Length - 4) * 3 <= NetReader.MaxFrame * 2, $"{frame.Length - 4} bytes of {NetReader.MaxFrame}");
         var payload = new NetReader().Feed(frame, frame.Length).Single();
         Assert.AreEqual(build, Net.ReadBuild(new BinaryReader(new MemoryStream(payload, 1, payload.Length - 1))));
+    }
+
+    // The Build of a character carries the level of each boost skill (the level of its node, under the key of a V skill's level) and a node at level 0 carries none: the numbers come from BoostSkill.Expand.
+    [TestMethod]
+    public void BoostLevels_AreTheNodeLevels_AndExpandMakesTheNumbers()
+    {
+        var chara = new CharaSlot();
+        chara.NodeLevels[20020000] = 60;
+        chara.NodeLevels[20020005] = 30;
+        var build = Mage with { Passives = PassiveValues.From(BoostMatrix().BoostLevels(chara)) };
+        Assert.AreEqual(60, build.Passive(WzSkillData.LevelKey(WzSkillData.FlameSweepBoost)));
+        Assert.AreEqual(30, build.Passive(WzSkillData.LevelKey(WzSkillData.FlameOrbBoost)));
+        Assert.AreEqual(30, build.Passive(WzSkillData.LevelKey(WzSkillData.PoisonBreathBoost)));
+        Assert.AreEqual(0, build.Passive(WzSkillData.LevelKey(WzSkillData.IgniteBoost)));
+        var table = BoostTable();
+        var read = new List<int>();
+        var expanded = BoostSkill.Expand(build, id => { read.Add(id); return table[id]; });
+        CollectionAssert.AreEquivalent(new[] { WzSkillData.FlameSweepBoost, WzSkillData.FlameOrbBoost, WzSkillData.PoisonBreathBoost }, read, "the WZ of a boost skill with no level is not read");
+        Assert.AreEqual(120, SkillBoost.GetNode(expanded, Sweep, SkillBoost.DamRFinal));
+        Assert.AreEqual(150, SkillBoost.GetNode(expanded, Orb, SkillBoost.DamRFinal));
+        Assert.AreEqual(1, SkillBoost.GetNode(expanded, Orb, SkillBoost.TargetPlus));
+        Assert.AreEqual(0, SkillBoost.GetNode(expanded, Orb, SkillBoost.IgnoreMobpdpR), "level 30: the DEF step is at 40");
+    }
+
+    // The judge makes the numbers from the levels of the Build it is given: a cast of Flame Sweep with the level of its boost skill (60) is the cast with the numbers put in by hand (final damage 120), and
+    // the WZ of the boost skill is read in the cast.
+    [TestMethod]
+    public void BoostLevel_InTheBuild_IsExpandedByTheJudge()
+    {
+        var level = Mage.WithPassive(WzSkillData.LevelKey(WzSkillData.FlameSweepBoost), 60);
+        using var assets = new TempAssets();
+        assets.AddWzSkill(FlameSweepData());
+        assets.AddWzSkill(BoostTable()[WzSkillData.FlameSweepBoost]);
+        var world = World(assets, Enumerable.Range(0, 12).Select(i => (100 + i, 100)).ToArray());
+        var hits = world.SkillStrike(7, 0, 100, true, new Random(1), level, Sweep, 200);
+        hits.AddRange(Ticks(world, 500));
+        var cast = hits.Where(h => !h.Dot).ToList();
+        Assert.AreEqual(9, cast.Select(h => h.Uid).Distinct().Count(), "mobCount 8 and the boost's one more target (level 60)");
+        var plain = SweepRun(Mage);
+        var byHand = SweepRun(Noded(Sweep, SkillBoost.IgnoreMobpdpR, 20, Noded(Sweep, SkillBoost.DamRFinal, 120, Noded(Sweep, SkillBoost.DamRFinalDot, 120)))); // level 60: final damage 120 and the DEF step of level 40
+        long first = cast.Where(h => h.Uid == cast[0].Uid).Sum(h => h.Damage);
+        Assert.AreEqual(byHand.cast, first, "the same hits as with the numbers put in by hand");
+        Assert.IsTrue(Ratio(first, plain.cast) > 2.20, "final damage 2.20 and the DEF ignored");
     }
 
     // The levels are steps, not curves: 59 is the same as 40 for DEF (WZ writes log40(x)*20, 22.5 at 60 if read as a curve) and 60 gives the same one target as 20 (log20(60) = 1.37).
@@ -126,6 +181,8 @@ public partial class FirePoisonCombatTests
     [TestMethod]
     public void BoostNodesAtLevel0_ChangeNothing_ForTheFourteenSkills()
     {
+        var table = BoostTable();
+        Assert.AreEqual(0, Boosts.Sum(b => ((BoostSkill)SkillRegistry.Default.Find(b.Boost)!).NodeNumbers(table[b.Boost], 0).Count()), "a boost skill at level 0 gives no number");
         Assert.AreEqual(0, NodeNumbers(0).Items.Count);
         var build = Mage with { Passives = NodeNumbers(0) };
         foreach (var (_, _, _, _, psd) in Boosts)
@@ -154,8 +211,8 @@ public partial class FirePoisonCombatTests
         return Cast(world, 7, 0, 100, true, new Random(1), build, Breath, 180);
     }
 
-    // The damage of the first hit of Ignite's wall (a DoT hit of Ignite).
-    private static long IgniteWallHit(Build build)
+    // The first hit of Ignite's wall (a direct hit of Ignite, flagged Dot: the client skips the flinch).
+    private static MobWorld.Hit IgniteWallFirst(Build build)
     {
         using var assets = new TempAssets();
         assets.AddWzSkill(IgniteData());
@@ -164,7 +221,7 @@ public partial class FirePoisonCombatTests
         world.SkillStrike(7, 60, 100, true, new Random(1), build.WithPassive(MushTown.Skills.Ignite.Prop, 100), Bolt, 78);
         for (int ms = 100; ms <= 3000; ms += 100)
             foreach (var s in world.Tick(100, new()).Strikes.Where(s => s.hit.Dot && s.hit.Skill == Ignite))
-                return s.hit.Damage;
+                return s.hit;
         throw new AssertFailedException("no wall hit");
     }
 
@@ -248,16 +305,17 @@ public partial class FirePoisonCombatTests
         Assert.AreEqual(plain, MistRun(Noded(Sweep, SkillBoost.DamRFinal, 60, Noded(Sweep, SkillBoost.DamRFinalDot, 60))));
     }
 
-    // The node's DEF ignored joins the skill's own ignoreMobpdpR and the hyper passives' as a sum, and is one more DEF ignored beside the build's: the hit is the one of a skill that ignores that much more.
+    // The node's DEF ignored is its own factor beside the skill's own ignoreMobpdpR, the hyper passives' and the build's (the user's rule, 2026-12-04: every DEF ignored multiplies): 20 and 20 make 36, not 40.
     [TestMethod]
-    public void BoostIgnoreDefense_JoinsTheSkillsOwn_AndTheHyperPassives()
+    public void BoostIgnoreDefense_IsItsOwnFactor_BesideTheSkillsOwn_AndTheHyperPassives()
     {
         double Defense(double extra) => DamageChain.Prepare(Mage, 0.1, 200, extraIedPct: extra).DefenseMultiplier;
         var plain = SweepRun(Mage);
         Assert.AreEqual(Defense(20) / Defense(0), Ratio(SweepRun(Noded(Sweep, SkillBoost.IgnoreMobpdpR, 20)).cast, plain.cast), 0.001);
         Assert.AreEqual(Defense(20) / Defense(0), Ratio(SweepRun(Noded(Sweep, SkillBoost.IgnoreMobpdpR, 20)).tick, plain.tick), 0.001);
-        var both = Noded(Sweep, SkillBoost.IgnoreMobpdpR, 20, Boosted(Sweep, SkillBoost.IgnoreMobpdpR, 20)); // 40 together: the two numbers do not share a key
-        Assert.AreEqual(Defense(40) / Defense(0), Ratio(SweepRun(both).cast, plain.cast), 0.001);
+        var both = Noded(Sweep, SkillBoost.IgnoreMobpdpR, 20, Boosted(Sweep, SkillBoost.IgnoreMobpdpR, 20)); // 36 together (1 - 0.8 x 0.8): the two numbers do not share a key
+        Assert.AreEqual(Defense(36) / Defense(0), Ratio(SweepRun(both).cast, plain.cast), 0.001);
+        Assert.AreNotEqual(Defense(40) / Defense(0), Ratio(SweepRun(both).cast, plain.cast), 0.001, "not the sum");
         Assert.AreEqual(plain, SweepRun(Noded(Mist, SkillBoost.IgnoreMobpdpR, 20)));
     }
 
@@ -360,13 +418,39 @@ public partial class FirePoisonCombatTests
         CollectionAssert.AreEqual(Hits(breath), Hits(BreathHits(Noded(Orb, SkillBoost.DamRFinal, 120))));
     }
 
-    // Node 20020002 (Ignite, Ifrit and Inferno Aura boost) through the pipeline, for Ignite: the wall's DoT hit takes the final damage of the DoT (a tick), and the number of another skill does not.
+    // Node 20020002 (Ignite, Ifrit and Inferno Aura boost) through the pipeline, for Ignite. Ignite's wall hits are direct hits (the user's rule, 2026-12-04): each takes the node's final damage of a hit (not the
+    // number of a tick), the build's crit rate and the node's crit rate points, and can crit. The number of the ticks and the numbers of another skill change nothing.
     [TestMethod]
-    public void BoostNode20020002_IgniteWall_ThroughThePipeline()
+    public void BoostNode20020002_IgniteWall_IsADirectHit()
     {
-        long plain = IgniteWallHit(Mage);
-        Assert.AreEqual(1.60, (double)IgniteWallHit(Noded(Ignite, SkillBoost.DamRFinalDot, 60)) / plain, 0.001);
-        Assert.AreEqual(plain, IgniteWallHit(Noded(Ignite, SkillBoost.DamRFinal, 60)), "the number of the hit does not reach a tick");
-        Assert.AreEqual(plain, IgniteWallHit(Noded(Sweep, SkillBoost.DamRFinalDot, 60)));
+        long plain = IgniteWallFirst(Mage).Damage;
+        Assert.AreEqual(1.60, (double)IgniteWallFirst(Noded(Ignite, SkillBoost.DamRFinal, 60)).Damage / plain, 0.001);
+        Assert.AreEqual(plain, IgniteWallFirst(Noded(Ignite, SkillBoost.DamRFinalDot, 60)).Damage, "the number of a tick does not reach a direct hit");
+        Assert.AreEqual(plain, IgniteWallFirst(Noded(Sweep, SkillBoost.DamRFinal, 60)).Damage);
+        Assert.IsFalse(IgniteWallFirst(Mage).Crit, "crit rate 0");
+        Assert.IsTrue(IgniteWallFirst(Mage with { CritPct = 100 }).Crit, "the build's crit rate reaches the wall");
+        Assert.IsTrue(IgniteWallFirst(Noded(Ignite, SkillBoost.Cr, 100)).Crit, "the node's crit rate points reach the wall");
+        Assert.IsFalse(IgniteWallFirst(Noded(Sweep, SkillBoost.Cr, 100)).Crit, "the crit rate of another skill does not");
+        Assert.IsTrue(IgniteWallFirst(Noded(Ignite, SkillBoost.Cr, 100)).Dot, "still flagged as a Dot hit");
+    }
+
+    // The DEF ignored of independent sources is the product of what each leaves: 30 and 20 make 1 - 0.7 x 0.8 = 44 (not 50), three sources 1 - 0.7 x 0.8 x 0.9 = 49.6, one source is itself, none is 0.
+    [TestMethod]
+    public void CombineIedPct_MultipliesTheSources()
+    {
+        Assert.AreEqual(44.0, DamageChain.CombineIedPct(30, 20), 1e-9);
+        Assert.AreEqual(49.6, DamageChain.CombineIedPct(30, 20, 10), 1e-9);
+        Assert.AreEqual(30.0, DamageChain.CombineIedPct(0, 30, 0, 0), 1e-9);
+        Assert.AreEqual(0.0, DamageChain.CombineIedPct(0, 0), 1e-9);
+    }
+
+    // Through the pipeline: Mist Eruption's own 40 and the node's 20 are the hit of a skill that ignores 52 (1 - 0.6 x 0.8), never the sum 60.
+    [TestMethod]
+    public void BoostIgnoreDefense_WithTheSkillsOwnAndAHyperPassive_IsTheProduct()
+    {
+        long Total(WzSkillData? data, Build build) => EruptionRun(build, data).Sum(h => h.Damage);
+        WzSkillData Own(string ied) { var d = MistEruptionData(); d.Common["ignoreMobpdpR"] = SkillFormula.Levels(ied, 30); return d; }
+        Assert.AreEqual(Total(Own("52"), Mage), Total(null, Noded(Eruption, SkillBoost.IgnoreMobpdpR, 20)));
+        Assert.AreNotEqual(Total(Own("60"), Mage), Total(null, Noded(Eruption, SkillBoost.IgnoreMobpdpR, 20)));
     }
 }

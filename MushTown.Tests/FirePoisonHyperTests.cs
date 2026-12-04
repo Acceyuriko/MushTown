@@ -182,12 +182,13 @@ public partial class FirePoisonCombatTests
         Assert.AreEqual(1.10, Ratio(boosted.Sum(h => h.Damage), plain.Sum(h => h.Damage)), 0.001);
     }
 
-    // Mist Eruption - Guardbreaker: ignoreMobpdpR 20 is added to the skill's own 40: the same damage as a skill that ignores 60 itself.
+    // Mist Eruption - Guardbreaker: ignoreMobpdpR 20 is its own factor beside the skill's own 40 (the user's rule, 2026-12-04: DEF ignored from different sources multiplies, it was a sum before): the same damage as a skill that
+    // ignores 1 - 0.6 x 0.8 = 52 itself (it was 60).
     [TestMethod]
-    public void MistEruptionGuardbreaker_AddsTwentyToTheDefenseIgnored()
+    public void MistEruptionGuardbreaker_IsItsOwnFactorBesideTheSkillsOwnDefenseIgnored()
     {
         var own60 = MistEruptionData();
-        own60.Common["ignoreMobpdpR"] = SkillFormula.Levels("60", 30);
+        own60.Common["ignoreMobpdpR"] = SkillFormula.Levels("52", 30);
         var plain = EruptionRun(Mage);
         var boosted = EruptionRun(Boosted(Eruption, SkillBoost.IgnoreMobpdpR, 20));
         CollectionAssert.AreEqual(EruptionRun(Mage, own60).Select(h => h.Damage).ToList(), boosted.Select(h => h.Damage).ToList());

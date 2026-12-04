@@ -20,7 +20,7 @@ public static class SkillBoost
 
     // The numbers a Matrix boost node gives a skill (BoostSkill): their own names ("node." + field), so they never meet the hyper passives' numbers of the same WZ field (ignoreMobpdpR is in both).
     // DamRFinal is the final damage % (HitPipeline: its own bucket, with the Final Damage sources) and DamRFinalDot the same number for the ticks of the skill's DoT (a boost that says "Excluding Damage Over Time" has only the first);
-    // IgnoreMobpdpR is DEF ignored % (added to the skill's, as a hyper passive's), Cr crit rate points (a hit; a tick never crits), TargetPlus more mobs the skill can hit.
+    // IgnoreMobpdpR is DEF ignored % (its own factor beside the skill's, the mark's and the build's: DamageChain.CombineIedPct), Cr crit rate points (a hit; a tick never crits, except a direct tick: Dot.Direct), TargetPlus more mobs the skill can hit.
     public const string DamRFinal = "damR_5th";
     public const string DamRFinalDot = "damR_5th.dot";
     public const string Cr = "cr";

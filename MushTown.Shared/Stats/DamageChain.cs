@@ -225,6 +225,10 @@ public static class DamageChain
         double ElementMultiplier,
         double LevelMultiplier);
 
+    // Enemy DEF ignored from independent sources (the user's rule, 2026-12-04: every DEF ignored is its own factor): each leaves (1 - x%) of the DEF, so the rest is the product and the total is 1 - that
+    // product (30% and 20% make 44%, not 50%). The sources of one hit (the mark's, the skill's, the hyper passive's, the boost node's) go through this and come out as one extraIedPct.
+    public static double CombineIedPct(params double[] pcts) => (1.0 - pcts.Aggregate(1.0, (rest, pct) => rest * (1.0 - pct / 100.0))) * 100.0;
+
     // The production chain. Build carries the snapshot values; the target's
     // level and ElemAttr are passed separately because they are not attacker
     // stats. Step 8 keeps one hit per call; TotalDamage is the production
