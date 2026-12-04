@@ -14,8 +14,8 @@ namespace MushTown.Skills;
 //   22 at 15, 30 at 30). It gives WZ x (3) stages of "magical power"; each stage adds WZ z (2+d(x/6): 2 at level 1, 4 at 15, 7 at 30) percent FINAL damage (the independent multiplier bucket: WZ says "Final Damage"),
 //   and one stage drops every WZ y (10) seconds. So the final damage is stages x z: 3z at once, 2z after 10 s, z after 20 s, 0 when the clock ends. TimedStats reads the clock's elapsed ms (total - left) for the
 //   stage count, so the panel and the local judge (the Build reads the same snapshot) both follow the drop; a swing drops it (Fighter.SwingDrops, a buff). Level 0 cannot be cast and is not on the page (JobSkills.Listed).
-//   Known limit (net play only): the Build is resent when the number of running timed buffs changes (SyncArcaneBuild), not when a stage drops, so the server's copy of the final damage keeps the value of the last
-//   send inside one buff. The local world reads the fresh Build every cast, so a solo session follows every stage.
+//   Net play: when a stage drops the Build's FinalDamagePct changes, and SyncArcaneBuild sees that change and resends the Build, so the peer's judged final damage drops with each stage. A solo session reads the
+//   fresh Build every cast, so it follows every stage as before.
 // Shot:
 //   --skill 400001021 --job 210 --clevel 30 casts it; --flyms 0/5000/10000/20000 show the cast effect and the stat window's final damage at 3/3/2/1 stages (the buff bar counts the time left). (See the ticket's list.)
 [Skill(WzSkillData.ArcaneOverdrive, StatTables.FirePoisonMage, Page = 4, Slot = 10)]

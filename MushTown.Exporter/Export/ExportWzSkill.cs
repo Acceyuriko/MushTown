@@ -216,16 +216,6 @@ public static partial class Export
         return true;
     }
 
-    // A skill whose cast effect is NOT under its own WZ node (Decent Sharp Eyes and Decent Hyper Body reuse the old 8002/8003 art): the spec says CastNever, so SaveSkillArt's own-canvas path is skipped; this
-    // saves the Base `effect` list by following each frame's _outlink to its picture, and fills CastFrames (the client draws CastFrames as the main layer; Art["effect"] gives the origins and delays).
-    internal static bool SaveSharedEffect(ExportContext ctx, WzSkillData data)
-    {
-        var meta = WzSkillNode(ctx.BaseRoot, data.SkillId);
-        if (meta.Nodes["effect"] is not { } effect || !SaveLinkedList(ctx, effect, data.SkillId, "effect", data)) return false;
-        data.CastFrames.AddRange(data.Art["effect"].Frames);
-        return true;
-    }
-
     // The layers of an atom (the layer node of Etc SecondAtom.img/atom/<n>, or Effect CharacterEff.img/forceAtom/<n>/atom/<m> itself), each kept as Art[key]; the key ball (the layer parentAtom) and special (endEff) also fill BallFrames and SpecialFrames.
     // Megiddo Flame and DoT Punisher save their art this way.
     internal static bool SaveAtomLayers(ExportContext ctx, Wz_Node layer, WzSkillData data, params (string Layer, string Key)[] layers)

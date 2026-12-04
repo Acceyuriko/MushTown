@@ -5,29 +5,22 @@ namespace MushTown.Skills;
 // Decent Hyper Body (Skill/40000.img 400001003, a V skill: the common node 10000003 every mage has, the V page of the skill window (page V, slot 7)). A V skill stands at the level of its V Matrix node (0 to 30;
 // WzSkillData.LevelIn). The node's own WZ common passives (strX/dexX/intX/lukX = u(x/5)) are read by VMatrixData.NodePassives; this file adds only the skill body's numbers.
 // Export:
-//   Decent Hyper Body (400001003, page V) is exported as a buff (WZ has no mpCon, so the exporter would read it as a passive: the spec says Kind(KindBuff)). Its icon and its cast effect are NOT under its own
-//   skill node: WZ links them to the old Hyper Body node Skill/_Canvas/000.img/skill/0008003 (the icon _outlink; the effect/0 _outlink). The normal cast-art path reads the skill's own canvas (which does not
-//   exist), so this skill's exporter class (MushTown.Exporter/Skills/HyperBody.cs) saves the effect by following the Base effect node's _outlink (Export.SaveSharedEffect) and drops the broken "HP Cost: #hpCon"
-//   part of the WZ h line (the node has no hpCon: only hpRCon 0, so the skill costs no HP). Run `export` (full run) after pulling this: the page V id has no json otherwise and GameAssets.cs refuses to start.
-//   WZ notIncBuffDuration is set: the buff duration % of Buff Mastery does not lengthen the time.
-// Rules (SkillTraits.TimedBuff, Fighter.TryCastTimedBuff, SkillDef.TimedStats):
-//   A self buff (the user's rule 2026-11-18: a party skill works on the caster only): the cast costs no MP (no mpCon) and no HP, starts the cooldown WZ cooltime (180 s) and the clock WZ time (180+3*x s: 183 s
-//   at level 1, 225 at 15, 270 at 30). While it runs the caster has WZ x (40) more max HP and WZ y (40) more max MP, as percent points on MAX_HP / MAX_MP (PERCENT records, StatSource.Buff); the buff bar shows
-//   the icon with the time left. A swing drops it (Fighter.SwingDrops, a buff). Level 0 cannot be cast and is not on the page (JobSkills.Listed).
+//   Decent Hyper Body (400001003, page V) is an always-on passive (WZ has no mpCon, so the exporter reads it as a passive). Its icon is NOT under its own skill node: WZ links it to the old Hyper Body node
+//   Skill/_Canvas/000.img/skill/0008003 (the icon _outlink, followed by SavePassiveIcon). A passive keeps only the icon (no cast effect). Its WZ h line names #hpCon although the node has only hpRCon 0, and it
+//   still has the buff "Duration"/"Cooldown" words from when WZ wrote the skill as a buff: this skill's exporter class (MushTown.Exporter/Skills/HyperBody.cs) replaces the h line with the passive text (no HP cost,
+//   no duration, no cooldown). Run `export` (full run) after pulling this: the page V id has no json otherwise and GameAssets.cs refuses to start.
+// Rules (SkillDef.AlwaysOnStats):
+//   An always-on passive (the user's call 2026-12-05, C7 acceptance): no cast, no MP, no cooldown, always on while the node has a level. It gives WZ x (40) max HP and WZ y (40) max MP at every level (percent
+//   points on MAX_HP / MAX_MP, PERCENT records, StatSource.Skill). Level 0 gives nothing and is not on the page (JobSkills.Listed).
 // Shot:
-//   --skill 400001003 --job 210 --clevel 30 casts it; --flyms ages the effect; the HUD/stat window shows the higher max HP/MP while it runs, the buff bar the time left. (See the ticket's screenshot list.)
+//   --job 210 --clevel 30 --screen stat shows the higher max HP/MP the node gives; the skill window page V shows its icon and tooltip ("Max HP: +40%, Max MP: +40%", no duration/cooldown). (See the ticket's list.)
 [Skill(WzSkillData.HyperBody, StatTables.FirePoisonMage, Page = 4, Slot = 7)]
 public sealed class HyperBody : SkillDef
 {
-    public override SkillTraits Traits => SkillTraits.TimedBuff;
-
-    // No cast art under its own node: the exporter class saves the shared effect (see the header).
-    public override ExportSpec Export { get; } = new ExportSpec().CastNever().Kind(WzSkillData.KindBuff);
-
-    // WZ x max HP % and WZ y max MP % while the buff runs.
-    public override IEnumerable<StatModifier> TimedStats(WzSkillData wz, int level, float elapsedMs)
+    // WZ x max HP % and WZ y max MP %, always on while the node has a level.
+    public override IEnumerable<StatModifier> AlwaysOnStats(WzSkillData wz, int level)
     {
-        yield return new(StatKey.MAX_HP, StatValueType.PERCENT, wz.Value("x", level), StatSource.Buff, wz.Name);
-        yield return new(StatKey.MAX_MP, StatValueType.PERCENT, wz.Value("y", level), StatSource.Buff, wz.Name);
+        yield return new(StatKey.MAX_HP, StatValueType.PERCENT, wz.Value("x", level), StatSource.Skill, wz.Name);
+        yield return new(StatKey.MAX_MP, StatValueType.PERCENT, wz.Value("y", level), StatSource.Skill, wz.Name);
     }
 }

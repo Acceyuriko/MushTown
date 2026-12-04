@@ -33,8 +33,8 @@ public class JobSkillsTests
     }
 
     // The page V (index 4) is the job's V skills (the four of the job in slot order, then the two every mage has, then the five common-node V skills of C7); all have an effect (none is NoEffectYet): DoT Punisher
-    // and Poison Chain are plain, Poison Nova is clouds that Mist Eruption may blow up, Elemental Fury needs Ifrit, Mana Overload is a toggle, Ethereal Form an invincible timed buff; Decent Sharp Eyes and Decent
-    // Hyper Body are timed buffs, Decent Advanced Blessing and Decent Speed Infusion are always-on passives, Arcane Overdrive a staged timed buff.
+    // and Poison Chain are plain, Poison Nova is clouds that Mist Eruption may blow up, Elemental Fury needs Ifrit, Mana Overload is a toggle, Ethereal Form an invincible timed buff; Decent Sharp Eyes, Decent Hyper
+    // Body, Decent Advanced Blessing and Decent Speed Infusion are always-on passives, Arcane Overdrive a staged timed buff.
     [TestMethod]
     public void PageV_IsTheJobVSkills_AllHaveAnEffect()
     {
@@ -50,8 +50,8 @@ public class JobSkillsTests
         Assert.AreEqual(SkillTraits.None, registry.Find(WzSkillData.PoisonChain)!.Traits);
         Assert.AreEqual(SkillTraits.Toggle, registry.Find(WzSkillData.ManaOverload)!.Traits);
         Assert.AreEqual(SkillTraits.TimedBuff | SkillTraits.Invincible, registry.Find(WzSkillData.EtherealForm)!.Traits);
-        Assert.AreEqual(SkillTraits.TimedBuff, registry.Find(WzSkillData.SharpEyes)!.Traits);
-        Assert.AreEqual(SkillTraits.TimedBuff, registry.Find(WzSkillData.HyperBody)!.Traits);
+        Assert.AreEqual(SkillTraits.None, registry.Find(WzSkillData.SharpEyes)!.Traits);
+        Assert.AreEqual(SkillTraits.None, registry.Find(WzSkillData.HyperBody)!.Traits);
         Assert.AreEqual(SkillTraits.None, registry.Find(WzSkillData.AdvancedBlessing)!.Traits);
         Assert.AreEqual(SkillTraits.None, registry.Find(WzSkillData.SpeedInfusion)!.Traits);
         Assert.AreEqual(SkillTraits.TimedBuff, registry.Find(WzSkillData.ArcaneOverdrive)!.Traits);

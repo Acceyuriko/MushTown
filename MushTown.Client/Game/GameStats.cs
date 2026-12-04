@@ -11,6 +11,7 @@ public partial class MushTownGame
     private bool _hasWeapon = true; // a worn weapon; the default passives give ATT too, so the snapshot cannot tell
     private int _arcaneStacksSeen; // the Arcane Aim stack count the last Build carried
     private int _timedBuffsSeen; // the number of timed buffs (Epic Adventure) the last Build carried
+    private int _finalDamageSeen; // the final damage % the last Build carried (an Arcane Overdrive stage drops while the timed buff count stays)
     private readonly HashSet<int> _togglesSeen = new(); // the toggle skills that were on in the last Build
 
     // CLI sessions have no saved character: the old beginner values, but
@@ -84,7 +85,8 @@ public partial class MushTownGame
         mods.AddRange(HyperStats);
         // The always-on passives of the V Matrix common nodes (the node's WZ common fields at its level): data-driven, no skill id (VMatrixData.NodePassives). They change with the node levels, so they are read here every frame.
         mods.AddRange(VMatrix.NodePassives(chara));
-        // The body of the V skills the character has, at their node levels: the always-on ones (Decent Speed Infusion's attack speed) and the timed buffs that run (Decent Sharp Eyes, Decent Hyper Body, Arcane Overdrive). The node's own WZ common passives above are separate, so no number is added twice.
+        // The body of the V skills the character has, at their node levels: the always-on passives (Decent Sharp Eyes' crit, Decent Hyper Body's HP/MP %, Decent Speed Infusion's attack speed) and the timed buffs that
+        // run (Arcane Overdrive). The node's own WZ common passives above are separate, so no number is added twice.
         mods.AddRange(VSkillBodies(chara));
 
         mods.Add(new(StatKey.SPEED, StatValueType.FLAT, PlayerMover.WalkSpeed, StatSource.Base));
@@ -97,8 +99,9 @@ public partial class MushTownGame
         _stats = StatAggregator.Aggregate(mods);
     }
 
-    // The stat records of the body of every V skill the character has, each at its node's level: the always-on ones (SkillDef.AlwaysOnStats) and, while its buff runs, the timed ones (SkillDef.TimedStats
-    // with the clock's elapsed ms). The node levels change with the Matrix, so they are read here every frame; a level of 0 gives nothing.
+    // The stat records of the body of every V skill the character has, each at its node's level: the always-on passives (SkillDef.AlwaysOnStats: Decent Sharp Eyes' crit, Decent Hyper Body's HP/MP %, Decent Speed
+    // Infusion's attack speed) and, while its buff runs, the timed ones (SkillDef.TimedStats with the clock's elapsed ms: Arcane Overdrive's staged final damage). The node levels change with the Matrix, so they are
+    // read here every frame; a level of 0 gives nothing.
     private IEnumerable<StatModifier> VSkillBodies(CharaSlot chara)
     {
         foreach (var (id, wz) in _wzSkills)
@@ -203,15 +206,25 @@ public partial class MushTownGame
         _net?.SendBuild(CurrentBuild());
     }
 
-    // Arcane Aim stacks, the timed buffs and the toggle skills change what the judge needs (the damage %, the switch of Mana Overload): refresh the snapshot and resend the Build when the stack count, the number of
-    // running timed buffs or the set of toggles that are on changed (the panel reads the snapshot every frame anyway; a solo session has no server, SendBuild is skipped).
+    // The final damage % the current snapshot gives (what the Build carries). It drops when an Arcane Overdrive stage drops: the timed buff count stays the same, so the count alone cannot tell the judge.
+    private int FinalDamagePct() => (int)Math.Round((DamageChain.FinalDamageMultiplier(_stats) - 1) * 100);
+
+    // Arcane Aim stacks, the timed buffs and the toggle skills change what the judge needs (the damage %, the switch of Mana Overload): refresh the snapshot and resend the Build when any number it carries changed. A
+    // running timed buff whose final damage drops (Arcane Overdrive, one stage every WZ y seconds) sends a new Build at each drop, not only at the cast (the panel reads the snapshot every frame anyway; a solo session
+    // has no server, SendBuild is skipped).
     private void SyncArcaneBuild()
     {
-        if (_fighter.ArcaneStacks == _arcaneStacksSeen && _fighter.TimedBuffs.Count == _timedBuffsSeen && _togglesSeen.SetEquals(_fighter.Toggles.Keys)) return;
+        if (!BuildNeedsSend(_fighter.ArcaneStacks, _arcaneStacksSeen, _fighter.TimedBuffs.Count, _timedBuffsSeen, _togglesSeen.SetEquals(_fighter.Toggles.Keys), FinalDamagePct(), _finalDamageSeen)) return;
         _arcaneStacksSeen = _fighter.ArcaneStacks;
         _timedBuffsSeen = _fighter.TimedBuffs.Count;
         _togglesSeen.Clear();
         _togglesSeen.UnionWith(_fighter.Toggles.Keys);
         PushBuild();
+        _finalDamageSeen = FinalDamagePct(); // the value the sent Build carried (PushBuild refreshed the snapshot)
     }
+
+    // The Build the judge keeps must be resent when a number it reads changed: the Arcane Aim stacks, the running timed buffs (their count, or the final damage they give: an Arcane Overdrive stage drops while the
+    // count stays) or the set of toggles that are on. Pure, so a test can prove a stage drop resends the Build without a server.
+    internal static bool BuildNeedsSend(int stacks, int stacksSeen, int timedBuffs, int timedBuffsSeen, bool sameToggles, int finalDamagePct, int finalDamageSeen)
+        => stacks != stacksSeen || timedBuffs != timedBuffsSeen || !sameToggles || finalDamagePct != finalDamageSeen;
 }
