@@ -72,6 +72,15 @@ public abstract class SkillDef
     // A skill that is no passive, or has no number for the hit judge, says none. A skill declares its keys as static readonly PassiveKey fields of its main class.
     public virtual IEnumerable<(PassiveKey Key, int Value)> Passives(WzSkillData wz) => Array.Empty<(PassiveKey, int)>();
 
+    // The stat records this skill's body adds to the stat panel and the Build while the skill is learned (a passive V skill's own effect: Decent Speed Infusion's attack speed), read from its WZ node at
+    // the level it stands at (the node's level for a V skill). This is the skill body, NOT the node's WZ common passives (VMatrixData.NodePassives): those belong to the node and would be counted twice here.
+    // A skill that adds no stat says none.
+    public virtual IEnumerable<StatModifier> AlwaysOnStats(WzSkillData wz, int level) => Array.Empty<StatModifier>();
+
+    // The stat records this skill's timed buff gives while it runs (Decent Sharp Eyes' crit, Decent Hyper Body's HP/MP %, Arcane Overdrive's staged final damage), read from its WZ node at the level it
+    // stands at and the clock's elapsed ms (0 right after the cast). A skill that gives no stat says none; Epic Adventure's damage % is read the old way (WzSkillStats.TimedBuffs).
+    public virtual IEnumerable<StatModifier> TimedStats(WzSkillData wz, int level, float elapsedMs) => Array.Empty<StatModifier>();
+
     // The checks of this skill's exported json that the spec cannot say (SkillValidator.Check runs it after the checks of the spec). Throws InvalidDataException.
     public virtual void Validate(WzSkillData wz) { }
 }

@@ -41,7 +41,7 @@ public class SkillValidatorTests
     {
         var spec = def.Export;
         var wz = new WzSkillData { SkillId = def.Info.Id, Kind = spec.RequiredKind ?? WzSkillData.KindPassive };
-        if (spec.Cast == CastArt.Always)
+        if (spec.Cast == CastArt.Always || spec.RequiredKind == WzSkillData.KindBuff)
         {
             wz.CastFrames.Add("cast.png");
             wz.Art["effect"] = Art(1);

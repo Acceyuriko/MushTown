@@ -160,6 +160,15 @@ public sealed class WzSkillData
     public const int MeteorShowerBoost = 400004188;
     public const int InfernoAuraBoost = 400004189;
     public const int MegiddoFlameBoost = 400004190;
+    // The common-node V skills every mage has (Skill/40000.img, vSkill 1; the matrix nodes 10000002, 10000003, 10000005, 10000006, 10000012). Each stands at the level of its node and is listed on the skill
+    // window's page V only while the node has a level. Decent Sharp Eyes and Decent Hyper Body are timed self buffs (crit rate/damage; max HP/MP %); Decent Advanced Blessing and Decent Speed Infusion are
+    // always-on passives (Advanced Blessing's attack/magic attack/defense/HP/MP come from the node's WZ common fields, VMatrixData.NodePassives; the skill body adds nothing more; Speed Infusion's body adds
+    // the attack speed stage); Arcane Overdrive is a timed buff of staged final damage that drops a stage every WZ y seconds.
+    public const int SharpEyes = 400001002;
+    public const int HyperBody = 400001003;
+    public const int AdvancedBlessing = 400000005;
+    public const int SpeedInfusion = 400000006;
+    public const int ArcaneOverdrive = 400001021;
     // WZ has Meditation as a buff, the user made it a passive (always on, no cast): the exporter forces its Kind, the client start checks it.
     public static readonly IReadOnlySet<int> UserPassives = new HashSet<int> { Meditation };
     public const int MagicGuard = 2000002;

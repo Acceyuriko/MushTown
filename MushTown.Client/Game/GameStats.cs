@@ -84,6 +84,8 @@ public partial class MushTownGame
         mods.AddRange(HyperStats);
         // The always-on passives of the V Matrix common nodes (the node's WZ common fields at its level): data-driven, no skill id (VMatrixData.NodePassives). They change with the node levels, so they are read here every frame.
         mods.AddRange(VMatrix.NodePassives(chara));
+        // The body of the V skills the character has, at their node levels: the always-on ones (Decent Speed Infusion's attack speed) and the timed buffs that run (Decent Sharp Eyes, Decent Hyper Body, Arcane Overdrive). The node's own WZ common passives above are separate, so no number is added twice.
+        mods.AddRange(VSkillBodies(chara));
 
         mods.Add(new(StatKey.SPEED, StatValueType.FLAT, PlayerMover.WalkSpeed, StatSource.Base));
         mods.Add(new(StatKey.JUMP, StatValueType.FLAT, PlayerMover.JumpV0, StatSource.Base));
@@ -93,6 +95,21 @@ public partial class MushTownGame
         mods.Add(new(StatKey.DEF, StatValueType.FLAT,
             StatTables.BaseDefense(total.IntValue(StatKey.STR), total.IntValue(StatKey.DEX), total.IntValue(StatKey.LUK)), StatSource.Base));
         _stats = StatAggregator.Aggregate(mods);
+    }
+
+    // The stat records of the body of every V skill the character has, each at its node's level: the always-on ones (SkillDef.AlwaysOnStats) and, while its buff runs, the timed ones (SkillDef.TimedStats
+    // with the clock's elapsed ms). The node levels change with the Matrix, so they are read here every frame; a level of 0 gives nothing.
+    private IEnumerable<StatModifier> VSkillBodies(CharaSlot chara)
+    {
+        foreach (var (id, wz) in _wzSkills)
+        {
+            if (!wz.VSkill || SkillRegistry.Default.Find(id) is not { } def) continue;
+            int level = VMatrix.SkillLevel(chara, id);
+            if (level <= 0) continue;
+            foreach (var m in def.AlwaysOnStats(wz, level)) yield return m;
+            if (_fighter.TimedBuffs.TryGetValue(id, out var clock))
+                foreach (var m in def.TimedStats(wz, level, clock.TotalMs - clock.LeftMs)) yield return m;
+        }
     }
 
     private WeaponType _weaponType = WeaponType.Default;
