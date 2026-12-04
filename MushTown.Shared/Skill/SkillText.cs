@@ -39,6 +39,11 @@ public static class SkillText
     public static List<string> Lines(string text) =>
         text.Split('\n').Select(l => l.Trim()).Where(l => l != "").ToList();
 
+    // The WZ text lines about a feature the game does not have (Mana Overload: "Right-click to lock activation effect."): the exporter drops them from the Desc, the way it drops the switch line of a passive.
+    private static readonly string[] NotInGame = { "Right-click to lock activation effect" };
+
+    public static List<string> WithoutNotInGame(List<string> lines) => lines.Where(l => !NotInGame.Any(l.StartsWith)).ToList();
+
     // The effect lines of a V skill at a level of its node: the numbers of that level. Level 0 (a node nobody raised) has no effect.
     public static List<string> EffectAt(WzSkillData wz, int level) =>
         level == 0 ? new List<string>() : Lines(Fill(wz.EffectTemplate, name => wz.Common.TryGetValue(name, out var values) ? values[level - 1] : null));

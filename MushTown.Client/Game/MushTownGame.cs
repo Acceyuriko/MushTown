@@ -578,14 +578,8 @@ public partial class MushTownGame : Game
         // order, not in the table's insertion order.
         if (!blocked)
         {
-            List<BoundAction>? casts = null;
-            foreach (var action in _input.Actions)
-                if (action.Target.Kind == BindKind.Skill && action.Fire && (!IsToggleSkill(action.Target.Id) || _input.Fresh(action.Target))) (casts ??= new()).Add(action); // a held key repeats a cast, but turns a toggle skill over only when it is pressed
-            if (casts != null)
-            {
-                casts.Sort((a, b) => a.Target.Id.CompareTo(b.Target.Id));
+            if (_input.SkillCasts(id => _wzSkills.TryGetValue(id, out var wz) && wz.TurnedOverByPress) is { } casts)
                 foreach (var action in casts) CastSkill(action.Target.Id);
-            }
         }
         UpdateMacro(blocked);
 

@@ -13,6 +13,7 @@ public sealed class WzArt
     public int[][] Origins { get; set; } = Array.Empty<int[]>();
     public int[] Delays { get; set; } = Array.Empty<int>();
     public List<string> Frames { get; set; } = new(); // the png paths, only for art that is not in a frame list of its own (Mana Wave's slow fall)
+    public int LeadMs { get; set; } // the delays of the blank frames before the first picture (WZ frames with no origin), exported for every art; only the two layers after a cast (afterFx, afterFx0: MushTownGame.SpawnCastFx) wait this long, the client does not wait for the others (effect...)
 }
 
 public sealed class WzSkillData
@@ -250,6 +251,10 @@ public sealed class WzSkillData
     // lives as long as it does. An attack summon (Ifrit) is the summon that moves and attacks.
     [System.Text.Json.Serialization.JsonIgnore] // not a field of the exported json (it was IsGroundZone, IsSummon and IsIfrit there: an old json still holds them, the loader ignores them)
     public SkillTraits Traits => SkillRegistry.Default.Find(SkillId)?.Traits ?? SkillTraits.None;
+
+    // A key press turns this skill over (a toggle: on and off; Ethereal Form: the same key brings the character back): a held key must not repeat it, or the second frame of one press would turn it back. Read from the traits, no id.
+    [System.Text.Json.Serialization.JsonIgnore] // not a field of the exported json
+    public bool TurnedOverByPress => (Traits & (SkillTraits.Toggle | SkillTraits.Invincible)) != 0;
 
     // The curve of this skill's ball (SkillDef.CurveOf), or null for a straight ball.
     [System.Text.Json.Serialization.JsonIgnore] // not a field of the exported json

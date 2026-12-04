@@ -86,7 +86,7 @@ public partial class MushTownGame
     {
         if (_shot.NoFx) return;
         foreach (var f in _fx)
-            if (f.Behind && f.Actor == actor) DrawFxFrame(f.Frames[f.Frame], f.Origins?[f.Frame], f.X, f.Y, f.FacingRight);
+            if (f.Behind && f.WaitMs <= 0 && f.Actor == actor) DrawFxFrame(f.Frames[f.Frame], f.Origins?[f.Frame], f.X, f.Y, f.FacingRight);
     }
 
     private void DrawFxList(List<SkillFx> list)
@@ -214,13 +214,34 @@ public partial class MushTownGame
             top.Delays = front.Delays;
             top.X = x; top.Y = y; top.FacingRight = facingRight;
         }
-        if (wz == null || !wz.Art.TryGetValue("effect0", out var second)) return;
-        var back = TakeFx();
-        back.Frames = second.Frames;
-        back.Origins = second.Origins;
-        back.Delays = second.Delays;
-        back.X = x; back.Y = y; back.FacingRight = facingRight;
-        back.Behind = true; back.Actor = actor;
+        if (wz!.Art.TryGetValue("effect0", out var second))
+        {
+            var back = TakeFx();
+            back.Frames = second.Frames;
+            back.Origins = second.Origins;
+            back.Delays = second.Delays;
+            back.X = x; back.Y = y; back.FacingRight = facingRight;
+            back.Behind = true; back.Actor = actor;
+        }
+        foreach (var (art, behind) in AfterLayers(wz)) // the layers that come up after the cast effect (Mana Overload's swirl and wings): the same anchor, started with the cast, up after their lead-in
+        {
+            var late = TakeFx();
+            late.Frames = art.Frames;
+            late.Origins = art.Origins;
+            late.Delays = art.Delays;
+            late.X = x; late.Y = y; late.FacingRight = facingRight;
+            late.WaitMs = art.LeadMs;
+            late.Behind = behind; late.Actor = actor;
+        }
+    }
+
+    // The art a cast plays after its cast effect: afterFx in front of the avatar, afterFx0 behind it (WZ z -2), each with the lead-in WZ gives it (WzArt.LeadMs).
+    internal static List<(WzArt Art, bool Behind)> AfterLayers(WzSkillData wz)
+    {
+        var layers = new List<(WzArt, bool)>();
+        if (wz.Art.TryGetValue("afterFx", out var front)) layers.Add((front, false));
+        if (wz.Art.TryGetValue("afterFx0", out var back)) layers.Add((back, true));
+        return layers;
     }
 
     // One meteor of Meteor Shower's passive starts to fall on a mob: the fall the server picked (WZ hit/0..5, Art["drop<Variant>"]) plays on the mob's feet, the way the WZ origins say (the

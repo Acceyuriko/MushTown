@@ -49,7 +49,7 @@ public sealed class PlayerMover : Component
     public bool WasInPortal; // Up held across frames only travels on walk-in, never standing still
     public string Action = "stand1"; // art key the Client draws (and the net maps to a code)
     public string AttackAction = "swingO1"; // the weapon attack art the Client picks for this swing
-    public string? PoseAction; // the body action of a cast that does not lock (a buff: Mana Overload, Ethereal Form): shown in place of the plain stand, and only there: walking, a jump, a ladder, prone and a swing show their own pose (null: none)
+    public string? PoseAction; // the body action of a cast that does not lock (a buff: Mana Overload, Ethereal Form): shown in place of the plain stand, and only there (standing on the ground, no Left or Right held): a move (Left or Right held), a jump, a hang on a rope or ladder (still or climbing), prone and a swing show their own pose (null: none)
 
     public MapData Map = null!; // current map, set by the Client on load and switch
     public PlayerInput Input; // this frame's snapshot, set by the Client before the step
@@ -232,9 +232,10 @@ public sealed class PlayerMover : Component
                 FellOut = true;
         }
 
+        string? pose = dir != 0 ? null : PoseAction; // Left or Right held on the ground is a move: it covers the pose (held, not "moved": the feet against a wall cover it too); a jump and a hang on a rope are states that cover it
         Action = Input.Locked ? AttackAction
             : Climb != null ? (Climb.Ladder ? "ladder" : "rope")
-            : Ground == null ? AirAction : Input.Down ? "prone" : dir != 0 && moved ? "walk1" : PoseAction ?? "stand1";
+            : Ground == null ? AirAction : Input.Down ? "prone" : dir != 0 && moved ? "walk1" : pose ?? "stand1";
     }
 
     // Held Up/Down near a ladder or rope grabs on, centered on its x.

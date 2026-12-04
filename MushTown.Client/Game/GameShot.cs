@@ -77,14 +77,20 @@ public partial class MushTownGame
             _save.Slots[_slot] ??= DemoChara();
             var buff = _wzSkills[_shot.Skill];
             if (_shot.Hp > 0) _save.Slots[_slot]!.Hp = _shot.Hp; // --hp: the HP before the cast (a cast the HP cannot pay says so in the chat log)
-            void PressKey() { if (buff.Traits.HasFlag(SkillTraits.Toggle)) ToggleSkill(buff); else CastBuff(buff); } // Mana Overload: the key turns it on and off
+            void PressKey() => CastSkill(buff.SkillId); // the real key path (CastSkill): its conditions too, a swing drops every buff, a rope drops none
             if (_shot.Move) // --move: walking right when the key is pressed (the mover steps with the key held, as the real frame does)
             {
                 _mover.Input = new PlayerInput { Dir = 1, Walk = OwnWalk(), Jump = OwnJump() };
                 for (int i = 0; i < 8; i++) _mover.Update(1f / 60);
             }
+            if (_shot.Lock != null) // --lock: the key is pressed in the middle of a swing, or on the rope (the shot has no frames: the stage is set by hand)
+            {
+                if (_shot.Lock == "rope") _mover.X = _shot.At!.Value.X;
+                StageLock(_shot.Lock);
+                _shownAction = _mover.Action;
+            }
             PressKey();
-            bool refusalShot = _shot.Hp > 0 || _shot.Steps.Any(s => s.Kind == ShotStepKind.Recast); // these shots show a refused press (the notice in the chat log): nothing may be running at the end
+            bool refusalShot = _shot.Hp > 0 || _shot.Lock == "swing" || _shot.Steps.Any(s => s.Kind == ShotStepKind.Recast); // these shots show a refused press (the notice in the chat log): nothing may be running at the end
             if (!refusalShot && _fighter.StatusShield == 0 && _fighter.TimedBuffs.Count == 0 && _fighter.Toggles.Count == 0)
                 throw new InvalidDataException($"--skill {_shot.Skill} cannot cast: the demo needs the job (--job 210), its MP or HP and a Matrix level (--vlevel)");
             if (_shot.Blocks > 0) RunShotFly(2500); // the cast effects end first: the block is seen alone
@@ -244,6 +250,28 @@ public partial class MushTownGame
         SnapCamera();
     }
 
+    // The stage of a shot that casts in a lock: "rope" hangs on the rope or ladder at --at (its x, the --at height), "swing" has the swing on (the attack lock holds the pose).
+    private void StageLock(string kind)
+    {
+        if (kind == "rope")
+        {
+            var rope = SceneMath.FindLadder(_map.Ladders, _mover.X, _shot.At!.Value.Y ?? _map.Info.SpawnY)
+                ?? throw new InvalidDataException("--teleportfrom or --lock rope found no ladder or rope at --at");
+            _mover.Climb = rope;
+            _mover.Ground = null;
+            _mover.X = rope.X;
+            _mover.Y = _shot.At!.Value.Y ?? _map.Info.SpawnY;
+            _mover.Action = rope.Ladder ? "ladder" : "rope";
+        }
+        else
+        {
+            string swing = RollSwing();
+            _fighter.StartAttack(Delays(swing, Chara?.Skin ?? 0).Sum(), AttackScale());
+            _mover.AttackAction = swing;
+            _mover.Action = swing;
+        }
+    }
+
     // --teleport <dir> --at <x>[,<y>]: the character stands at feet x on the ground nearest below feet height y (default: the
     // map's spawn height), facing the way of a horizontal cast, the direction key held, and casts Teleport through
     // CastTeleport (the landing rules, the MP, the effect). --hold <ms> then steps the mover that long with the key held. The camera is fixed
@@ -258,23 +286,7 @@ public partial class MushTownGame
         _mover.FacingRight = _shot.Teleport != "left";
         _mover.Action = "stand1";
         _frame = 0;
-        if (_shot.TeleportFrom == "rope") // hangs on the rope or ladder at --at (its x, the --at height)
-        {
-            var rope = SceneMath.FindLadder(_map.Ladders, _mover.X, _shot.At!.Value.Y ?? _map.Info.SpawnY)
-                ?? throw new InvalidDataException("--teleportfrom rope found no ladder or rope at --at");
-            _mover.Climb = rope;
-            _mover.Ground = null;
-            _mover.X = rope.X;
-            _mover.Y = _shot.At!.Value.Y ?? _map.Info.SpawnY;
-            _mover.Action = rope.Ladder ? "ladder" : "rope";
-        }
-        if (_shot.TeleportFrom == "swing") // the swing is on: the attack lock holds the pose
-        {
-            string swing = RollSwing();
-            _fighter.StartAttack(Delays(swing, Chara?.Skin ?? 0).Sum(), AttackScale());
-            _mover.AttackAction = swing;
-            _mover.Action = swing;
-        }
+        if (_shot.TeleportFrom != null) StageLock(_shot.TeleportFrom);
         _shownAction = _mover.Action;
         SnapCamera();
         if (_shot.TeleportPre && _shot.HoldMs == 0) return;
@@ -546,7 +558,7 @@ public partial class MushTownGame
     private void ApplyShotBodyPose()
     {
         StepCastPose(0);
-        if (!_shot.Move) _mover.Input = new PlayerInput { Walk = OwnWalk(), Jump = OwnJump() };
+        if (!_shot.Move) _mover.Input = new PlayerInput { Walk = OwnWalk(), Jump = OwnJump(), Locked = _fighter.AttackLock > 0 };
         _mover.Update(1f / 60);
         EndCastPoseIfCovered();
         _shownAction = _mover.Action;

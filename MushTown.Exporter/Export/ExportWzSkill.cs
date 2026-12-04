@@ -52,7 +52,7 @@ public static partial class Export
             string descText = Text(strNode.Nodes["desc"]);
             int coloured = data.Boost ? descText.IndexOf("#c", StringComparison.Ordinal) : -1; // a boost skill's desc ends with the coloured rows "Lv. 20 - ..." (#c ... #): they are the Milestones, the rest is the Desc
             if (coloured >= 0) data.Milestones = SkillText.Lines(Fill(descText[coloured..], values, data.MaxLevel));
-            data.Desc = SkillText.Lines(Fill(coloured >= 0 ? descText[..coloured] : descText, values, data.MaxLevel));
+            data.Desc = SkillText.WithoutNotInGame(SkillText.Lines(Fill(coloured >= 0 ? descText[..coloured] : descText, values, data.MaxLevel))); // the lines of a feature the game does not have are left out
             string effectText = exporter?.EffectText ?? Text(strNode.Nodes["h"]);
             bool atNodeLevel = data.VSkill || data.Boost; // a V skill's or a boost skill's text is filled again at the level of its node: it keeps the template
             if (atNodeLevel) data.EffectTemplate = effectText;
@@ -231,10 +231,12 @@ public static partial class Export
     // The origin and delay of each int-named frame, in frame order (the order SaveSkillFrames numbers the pngs).
     internal static WzArt ReadWzArt(Wz_Node list, int? defaultDelay = null)
     {
-        // A frame with no origin is the blank lead-in of Mana Wave's effect: not a picture, left out.
-        var frames = list.Nodes.Where(f => int.TryParse(f.Text, out _) && f.Nodes["origin"] != null).OrderBy(f => int.Parse(f.Text, CultureInfo.InvariantCulture)).ToList();
+        // A frame with no origin is a blank lead-in (Mana Wave's effect, Mana Overload's special): not a picture, left out; the delays of the ones before the first picture are kept as LeadMs for every art (the client waits only for afterFx and afterFx0, see WzArt.LeadMs).
+        var all = list.Nodes.Where(f => int.TryParse(f.Text, out _)).OrderBy(f => int.Parse(f.Text, CultureInfo.InvariantCulture)).ToList();
+        var frames = all.Where(f => f.Nodes["origin"] != null).ToList();
         return new WzArt
         {
+            LeadMs = all.TakeWhile(f => f.Nodes["origin"] == null).Sum(f => f.Nodes["delay"] is { } d ? int.Parse(Text(d), CultureInfo.InvariantCulture) : 0),
             Origins = frames.Select(f => f.Nodes["origin"]!.Value is Wz_Vector v ? new[] { v.X, v.Y } : throw new InvalidDataException($"frame {f.Text} has no origin")).ToArray(),
             Delays = frames.Select(f => f.Nodes["delay"] is { } d ? int.Parse(Text(d), CultureInfo.InvariantCulture) : defaultDelay ?? throw new InvalidDataException($"frame {f.Text} has no delay")).ToArray(), // no delay: only a caller that gives a default may go on (Ifrit's summon frames)
         };

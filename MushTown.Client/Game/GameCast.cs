@@ -52,7 +52,8 @@ public partial class MushTownGame
                         SkillNotice($"{wz.Name} can only be used when Ifrit is summoned.");
                         return;
                     }
-                    if (wz.Traits.HasFlag(SkillTraits.Toggle)) // a toggle skill (Inferno Aura): the key turns it on or off, whatever the pose, the lock or a ladder
+                    if (_fighter.SwingDrops(wz)) return; // the user's rule: a swing drops every buff and toggle skill (cast, switch on, switch off); a macro waits for the swing instead (MacroRun.Step)
+                    if (wz.Traits.HasFlag(SkillTraits.Toggle)) // a toggle skill (Mana Overload, Inferno Aura): the key turns it on or off, in any pose, on the ground, a rope or in the air
                     {
                         ToggleSkill(wz);
                         return;
@@ -62,7 +63,7 @@ public partial class MushTownGame
                     if (wz.Kind == WzSkillData.KindActive && wz.Common.ContainsKey("damage") && _mover.Climb == null
                         && _fighter.AttackLock <= 0 && HasJudge() && (!wz.Traits.HasFlag(SkillTraits.PoolTotem) || SceneMath.GroundBelow(_map.Footholds, (int)ToxinPoolLayout.TotemX(_mover.X, _mover.FacingRight), (int)_mover.Y) != null) && TryPayWzSkill(wz)) // a totem needs floor under it, in front of the caster (the server puts it there): no floor, no cast and no MP
                         CastWzActive(wz);
-                    else if (wz.Kind == WzSkillData.KindBuff && _mover.Climb == null && _fighter.AttackLock <= 0)
+                    else if (wz.Kind == WzSkillData.KindBuff)
                         CastBuff(wz);
                     return;
                 }
@@ -182,8 +183,6 @@ public partial class MushTownGame
         SyncArcaneBuild();
     }
 
-    private bool IsToggleSkill(int id) => _wzSkills.TryGetValue(id, out var wz) && wz.Traits.HasFlag(SkillTraits.Toggle);
-
     // A toggle skill's key (SkillTraits.Toggle: Inferno Aura): off turns on when the first second's MP is there (Fighter.Toggle pays it), on turns off. It needs a judge to turn on (a pulse is a cast).
     // Turning off plays the end art of the aura. The state is the player's own (Fighter.Toggles): a map change keeps it, entering the cash shop turns it off (EnterCashShop), and it holds still while the character is dead (UpdateWorld).
     private void ToggleSkill(WzSkillData wz)
@@ -198,7 +197,7 @@ public partial class MushTownGame
         PlaySfx("buff");
         StartCastPose(wz); // turning it on and turning it off both pose
         if (wasOn) SpawnAuraEnd(wz);
-        else if (!wz.Common.ContainsKey("subTime")) // a toggle with no pulse (Mana Overload) shows its cast effect when it is turned on, and the others see it
+        if (!wz.Common.ContainsKey("subTime")) // a toggle with no pulse (Mana Overload) shows its cast effect when it is turned on and again when it is turned off (未核实: WZ does not say which art is for off; the same set plays, see ManaOverload.cs), and the others see it
         {
             SpawnCastFx(wz.SkillId, _mover.X, _mover.Y, _mover.FacingRight);
             if (_net != null && _net.Connected) _net.SendSkillCast(wz.SkillId, 0);
@@ -245,7 +244,7 @@ public partial class MushTownGame
     }
 
     // The WZ body action of a buff that does not lock (WZ 5thOverloadMana, 5thEtherealForm: a skill of WzSkillData.ActionScripts, its Script): it plays once, on the plain time (no attack speed),
-    // in the place of the stand only: walking, a jump, a ladder or prone show their own pose, and the feet are never held (no AttackLock). The State carries the action and the frame, so the others see it.
+    // in the place of the stand only (standing on the ground with no Left/Right held): a direction key, a jump, a rope or ladder (still or climbing), prone and a swing cover it, and the feet are never held (no AttackLock). The State carries the action and the frame, so the others see it.
     private void StartCastPose(WzSkillData wz)
     {
         if (wz.Script.Count > 0) _castPose.Start(wz.Script);

@@ -321,4 +321,60 @@ public partial class FirePoisonCombatTests
         CollectionAssert.AreEqual(new[] { "HP Cost: 1000, Invincibility Duration: 3 sec.", "Cooldown: 75 sec." }, SkillText.EffectAt(wz, 1));
         CollectionAssert.AreEqual(new[] { "HP Cost: 1000, Invincibility Duration: 3 sec.", "Cooldown: 60 sec." }, SkillText.EffectAt(wz, 30));
     }
+
+    // The tip of Mana Overload leaves out the WZ line about a feature the game does not have (the right-click lock of the activation effect); every other line stays as it is, "Can be toggled" and a line that only starts like it too.
+    [TestMethod]
+    public void ManaOverload_TipText_LeavesOutTheLockLine_AndNothingElse()
+    {
+        var wz = SkillText.Lines("Increases your attack skills by overloading the mana flowing through you.\nRight-click to lock activation effect.");
+        CollectionAssert.AreEqual(new[] { "Increases your attack skills by overloading the mana flowing through you." }, SkillText.WithoutNotInGame(wz));
+        var others = new List<string> { "Can be toggled on/off.", "Cooldown: 30 sec", "Right-click to use the skill.", "Left-click to lock activation effect." };
+        CollectionAssert.AreEqual(others, SkillText.WithoutNotInGame(others));
+    }
+
+    // The user's rule (2026-12-04): a swing (AttackLock > 0) drops every buff and every toggle skill: Mana Overload and Inferno Aura (the switch, on and off), Ethereal Form and Epic Adventure (the cast). Outside a swing none is dropped.
+    // A damage skill is not this rule's (it has its own lock check). The client's CastSkill asks this one predicate before both the toggle and the buff branch; a dropped key changes nothing (no MP, no cooldown), so the game never reaches the Fighter.
+    [TestMethod]
+    public void SwingDrops_EveryBuffAndToggle_OnlyInASwing()
+    {
+        var buffs = new[] { OverloadData(), InfernoData(), EtherealData(), EpicData() };
+        var swinging = new Fighter { AttackLock = 300 };
+        var idle = new Fighter();
+        foreach (var wz in buffs)
+        {
+            Assert.IsTrue(swinging.SwingDrops(wz), $"{wz.SkillId} is dropped in a swing");
+            Assert.IsFalse(idle.SwingDrops(wz), $"{wz.SkillId} is not dropped outside a swing");
+        }
+        Assert.IsFalse(swinging.SwingDrops(new WzSkillData { SkillId = WzSkillData.EnergyBolt, Kind = WzSkillData.KindActive }), "a damage skill is not a buff or a toggle");
+        swinging.Tick(1000f);
+        Assert.IsFalse(swinging.SwingDrops(buffs[0]), "the swing is over");
+    }
+
+    // The art Mana Overload keeps: the cast layers effect0 and the two layers that follow the cast (WZ special in front, special0 behind: the swirl and the wings), under the keys the client plays (afterFx, afterFx0).
+    [TestMethod]
+    public void ManaOverload_ExportSpec_KeepsTheCastLayers_AndTheTwoLayersThatFollowIt()
+    {
+        var layers = SkillRegistry.Default.Find(Overload)!.Export.Early.OfType<LayerPart>().Select(l => (l.Path, l.Key)).ToArray();
+        CollectionAssert.AreEqual(new[] { ("effect0", "effect0"), ("special", "afterFx"), ("special0", "afterFx0") }, layers);
+    }
+
+    // The exported file (needs assets): the swirl is WZ special frames 1 to 14 (90 ms each, up after the 1000 ms blank frame 0), the wings WZ special0 frames 2 to 9 (90 ms each, up after the 1000 + 540 ms of frames 0 and 1);
+    // both end together (2260 ms), and the file passes the start check.
+    [TestMethod]
+    public void ManaOverload_ExportedJson_HasTheTwoLayers_WithTheirLeadIns()
+    {
+        string file = Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "..", "..", "..", "..", "assets", "skill", "wz", Overload + ".json"));
+        if (!File.Exists(file)) { Assert.Inconclusive("needs exported assets (run: dotnet run --project MushTown.Exporter -- export)"); return; }
+        var wz = System.Text.Json.JsonSerializer.Deserialize<WzSkillData>(File.ReadAllText(file))!;
+        var swirl = wz.Art["afterFx"];
+        var wings = wz.Art["afterFx0"];
+        Assert.AreEqual((14, 14, 14, 1000), (swirl.Frames.Count, swirl.Origins.Length, swirl.Delays.Length, swirl.LeadMs));
+        Assert.AreEqual((8, 8, 8, 1540), (wings.Frames.Count, wings.Origins.Length, wings.Delays.Length, wings.LeadMs));
+        Assert.IsTrue(swirl.Delays.Concat(wings.Delays).All(d => d == 90));
+        Assert.AreEqual(2260, swirl.LeadMs + swirl.Delays.Sum());
+        Assert.AreEqual(2260, wings.LeadMs + wings.Delays.Sum());
+        Assert.AreEqual(0, wz.Art["effect0"].LeadMs, "the cast layers have no lead-in");
+        SkillValidator.Check(wz, SkillRegistry.Default.Find(Overload));
+        CollectionAssert.DoesNotContain(wz.Desc, "Right-click to lock activation effect.", "the tip text has no lock line");
+    }
 }

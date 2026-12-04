@@ -165,6 +165,27 @@ public sealed class InputController
         return true;
     }
 
+    // The skill casts of this frame, in ascending skill id (two skills on one frame cast in id order, not in the table's order). A held key repeats a cast, but a skill a press turns over
+    // (pressOnly: a toggle, Ethereal Form's return) fires only on the frame the key goes down. Null when nothing casts.
+    public List<BoundAction>? SkillCasts(Func<int, bool> pressOnly)
+    {
+        var casts = Fired(BindKind.Skill, pressOnly);
+        casts?.Sort((a, b) => a.Target.Id.CompareTo(b.Target.Id));
+        return casts;
+    }
+
+    // The macro keys that start a run this frame (in the table's order). A held key repeats a start, but a macro with a skill a press turns over (pressOnly, by macro number: Ethereal Form's return, a toggle) starts only on the frame
+    // the key goes down: a second start on the next held frame would bring Ethereal Form back at once or turn a toggle off again. Null when nothing starts.
+    public List<BoundAction>? MacroStarts(Func<int, bool> pressOnly) => Fired(BindKind.Macro, pressOnly);
+
+    private List<BoundAction>? Fired(BindKind kind, Func<int, bool> pressOnly)
+    {
+        List<BoundAction>? fired = null;
+        foreach (var action in _actions)
+            if (action.Target.Kind == kind && action.Fire && (!pressOnly(action.Target.Id) || Fresh(action.Target))) (fired ??= new()).Add(action);
+        return fired;
+    }
+
     public BoundAction? Action(BindTarget target)
     {
         foreach (var action in _actions)

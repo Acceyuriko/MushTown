@@ -9,6 +9,7 @@ namespace MushTown.Skills;
 //   start (the aura rises), repeat (it loops) and end (it goes out), each with its second layer start0 / repeat0 / end0 (WZ z 0 for all of them). WZ type 15 (massSpell) is a plain active here; it has no action,
 //   no cooldown and no mob icon. An old export makes the client stop at start (no wz def for the page IV id, GameAssets.cs refuses it): run `export`.
 // Rules (SkillTraits.Toggle, Fighter.Toggle / TickToggles, the client's ToggleSkill and the pulse in MushTownGame):
+//   A swing (AttackLock > 0) drops the key, on and off alike (the user's rule, 2026-12-04, the same as every buff: Fighter.SwingDrops); a macro waits for the swing instead.
 //   A toggle skill the key turns on and off. While it is on it pays WZ mpCon (100) every second (the first second when the key is pressed; the key is refused with less MP, and the toggle turns itself off at the
 //   payment it cannot make) and it casts itself every WZ subTime (3000) ms: the first pulse comes 3 s after it was turned on (未核实: WZ does not say when the first one comes). Each pulse is an ordinary active cast
 //   that the server judges with the generic box (WZ lt/rb, mobCount 10, attackCount 2 hits of 400%, the DoT 500% every 1 s for 30 s): the character's MP, the toggle and the clock are the player's own (the client keeps

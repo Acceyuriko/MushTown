@@ -58,6 +58,10 @@ public sealed class Fighter : Component
         _arcaneMs = 0;
     }
 
+    // The user's rule (2026-12-04): a swing drops every buff and every toggle skill, the cast of a buff and the switch on or off of a toggle alike (nothing changes, no MP, no cooldown, no pose, no effect).
+    // One predicate for both, no skill id in it. Teleport and the damage skills have their own rules.
+    public bool SwingDrops(WzSkillData wz) => AttackLock > 0 && (wz.Kind == WzSkillData.KindBuff || wz.Traits.HasFlag(SkillTraits.Toggle));
+
     // Elemental Adaptation's cast: refused while layers remain, else the usual pay (MP, level, cooldown check) and WZ y layers. The cast
     // starts no cooldown: it starts when the last layer is spent.
     public bool TryCastShield(SkillCost cost, CharaSlot? chara, WzSkillData wz, int lv)

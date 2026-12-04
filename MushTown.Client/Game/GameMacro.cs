@@ -91,9 +91,10 @@ public partial class MushTownGame
     private void UpdateMacro(bool blocked)
     {
         if (blocked) { _macro.Stop(); return; }
-        foreach (var action in _input.Actions)
-            if (action.Target.Kind == BindKind.Macro && action.Fire && Chara is { } chara && !MacroBook.IsEmpty(chara, action.Target.Id))
-                _macro.Start(chara.Macros![action.Target.Id]);
+        if (Chara is { } chara && _input.MacroStarts(macro => chara.Macros?[macro].Any(skill => _wzSkills.TryGetValue(skill, out var wz) && wz.TurnedOverByPress) == true) is { } starts)
+            foreach (var action in starts)
+                if (!MacroBook.IsEmpty(chara, action.Target.Id))
+                    _macro.Start(chara.Macros![action.Target.Id]);
         _macro.Step(() => _fighter.AttackLock > 0, CastSkill);
     }
 }

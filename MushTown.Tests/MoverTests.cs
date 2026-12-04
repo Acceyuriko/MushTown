@@ -528,7 +528,7 @@ public sealed class MoverTests
         Assert.IsNull(a.Parent);
         Assert.IsFalse(world.RemoveChild(a));
     }
-    // The body action of a cast that does not lock (a buff: Mana Overload, Ethereal Form): it stands in the place of the plain stand, and only there. Walking, a jump, prone and a ladder show their own pose;
+    // The body action of a cast that does not lock (a buff: Mana Overload, Ethereal Form): it stands in the place of the plain stand and only there (standing on the ground with no Left/Right held). A direction key, a jump, a rope or ladder (still or climbing, see the next test) and prone show their own pose;
     // a swing lock shows the swing. The feet are never held: the walk goes on while the pose is set.
     [TestMethod]
     public void PoseAction_ShowsOnTheStand_WalkAndJumpAndProneAndLadderAndSwingCoverIt()
@@ -578,5 +578,41 @@ public sealed class MoverTests
         plain.Input = Input();
         plain.Update(Dt);
         Assert.AreEqual("stand1", plain.Action, "no pose: the plain stand");
+    }
+
+    // The pose shows only standing on the ground with no Left or Right held. Left or Right held covers it whether or not the feet move (the user's rule: held keys are a move), and a hang on a rope or ladder covers it, still or climbing
+    // (a hang and a jump are states).
+    [TestMethod]
+    public void PoseAction_OnlyStandingStillOnTheGround_ARopeAndAHeldKeyCoverIt()
+    {
+        var map = TestMap();
+        var climber = Mover(map, 500, 300);
+        climber.PoseAction = "alert";
+        climber.Input = Input() with { Up = true, UpPressed = true };
+        climber.Update(Dt);
+        Assert.IsNotNull(climber.Climb, "grabbed the ladder");
+        Assert.AreEqual("ladder", climber.Action, "climbing: the climb");
+        climber.Input = Input();
+        climber.Update(Dt);
+        Assert.IsNotNull(climber.Climb, "still hanging");
+        Assert.AreEqual("ladder", climber.Action, "hanging still: the hang covers the pose too");
+
+        var againstTheWall = Mover(map, 300, 300);
+        againstTheWall.PoseAction = "alert";
+        againstTheWall.Input = Input(-1);
+        for (int i = 0; i < 400; i++) againstTheWall.Update(Dt); // walks to the left edge of the test map and goes on pushing
+        float edge = againstTheWall.X;
+        againstTheWall.Update(Dt);
+        Assert.AreEqual(edge, againstTheWall.X, "the feet no longer move");
+        Assert.AreEqual("stand1", againstTheWall.Action, "Left held but not moving: still a held key, the plain stand and not the pose");
+        againstTheWall.Input = Input();
+        againstTheWall.Update(Dt);
+        Assert.AreEqual("alert", againstTheWall.Action, "no key: the pose");
+
+        var upOnTheGround = Mover(map, 300, 300);
+        upOnTheGround.PoseAction = "alert";
+        upOnTheGround.Input = Input() with { Up = true };
+        upOnTheGround.Update(Dt);
+        Assert.AreEqual("alert", upOnTheGround.Action, "Up held with no rope near is not a move");
     }
 }

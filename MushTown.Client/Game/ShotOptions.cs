@@ -42,6 +42,7 @@ public sealed record ShotOptions
     public int ComeIn { get; set; } // --comein <ms>: the mobs move under the orbs that wait this long after the --skill cast (with --standoff above 250)
     public int Mp { get; set; } // --mp <n>: the character's MP before a --skill cast (0: as it is)
     public bool NoFx { get; set; } // --nofx: the skill effects are not drawn (the body pose of a buff shows alone: its cast effect covers the character)
+    public string? Lock { get; set; } // --lock <swing|rope>: a --skill buff is pressed in the middle of a swing (dropped: the attack lock), or hanging on the rope or ladder at --at (cast; --move holds a direction key: the climb covers the cast pose)
     public bool Move { get; set; } // --move: the character is walking right when a --skill buff is cast (the walk covers the cast pose)
     public bool Peer { get; set; } // --peer: a --skill buff is cast by another player (id 2) and the shot is seen from the screen of the character beside him: his State is what the net would carry (ApplyRemote)
     public int Hp { get; set; } // --hp <n>: the character's HP before a --skill buff cast (0: as it is; Ethereal Form is refused with the HP not above its cost)
