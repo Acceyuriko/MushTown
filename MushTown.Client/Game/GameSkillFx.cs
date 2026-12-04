@@ -44,26 +44,39 @@ public partial class MushTownGame
         DrawAuras();
     }
 
-    // The aura of every toggle skill that is on (Inferno Aura), on the character's feet: its start art plays once, then its repeat art loops; the second layer (WZ start0 / repeat0) plays with the first. A dead character shows none.
+    // The aura of every toggle skill that is on (Inferno Aura, Mana Overload), on the character's feet: its start art plays once, then its repeat art loops; a toggle whose aura is a bare loop (Mana Overload, no start art) repeats from its first picture. The second layer plays with the first.
+    // A layer with WZ z below 0 (Mana Overload's wings, z -2) is drawn behind the avatar (DrawAuraBehind); the rest here, in front. A dead character shows none.
     // Only his own screen has it: the others are not told that the toggle is on (the pulses reach them as casts).
-    private void DrawAuras()
+    private void DrawAuras() => DrawAuraLayers(behind: false);
+
+    // The aura layers with WZ z below 0 (behind the avatar): drawn by the avatar's own draw step, before its body.
+    private void DrawAuraBehind() => DrawAuraLayers(behind: true);
+
+    private void DrawAuraLayers(bool behind)
     {
-        if (_death.Dead) return;
+        if (_shot.NoFx || _death.Dead) return;
         foreach (var (id, clock) in _fighter.Toggles)
         {
             var wz = _wzSkills[id];
-            if (!wz.Art.ContainsKey("start")) continue; // a toggle with no aura (Mana Overload)
             foreach (string layer in new[] { "", "0" })
             {
-                var start = wz.Art["start" + layer];
-                var loop = wz.Art["repeat" + layer];
-                bool starting = clock.AgeMs < start.Delays.Sum();
-                var art = starting ? start : loop;
-                float t = starting ? clock.AgeMs : (clock.AgeMs - start.Delays.Sum()) % loop.Delays.Sum();
-                int frame = FrameAt(art, t);
+                if (!wz.Art.TryGetValue("repeat" + layer, out var loop)) continue; // a toggle with no aura (or no second layer)
+                wz.Art.TryGetValue("start" + layer, out var start);
+                var (art, frame) = AuraFrame(start, loop, clock.AgeMs);
+                if ((art.Z < 0) != behind) continue; // WZ z: below 0 is behind the avatar (Mana Overload's wings)
                 DrawFxFrame(art.Frames[frame], art.Origins[frame], _mover.X, _mover.Y, _mover.FacingRight);
             }
         }
+    }
+
+    // The art and frame an aura shows at its age: its start art once, then its repeat art looping; an aura with no start art (Mana Overload) repeats from its first picture.
+    internal static (WzArt Art, int Frame) AuraFrame(WzArt? start, WzArt loop, float ageMs)
+    {
+        if (start == null) return (loop, FrameAt(loop, ageMs % loop.Delays.Sum()));
+        bool starting = ageMs < start.Delays.Sum();
+        var art = starting ? start : loop;
+        float t = starting ? ageMs : (ageMs - start.Delays.Sum()) % loop.Delays.Sum();
+        return (art, FrameAt(art, t));
     }
 
     // A toggle skill's aura goes out (the key, or the MP ran out): its end art plays once on the character's feet, both layers.
@@ -86,7 +99,11 @@ public partial class MushTownGame
     {
         if (_shot.NoFx) return;
         foreach (var f in _fx)
-            if (f.Behind && f.WaitMs <= 0 && f.Actor == actor) DrawFxFrame(f.Frames[f.Frame], f.Origins?[f.Frame], f.X, f.Y, f.FacingRight);
+            if (f.Behind && f.WaitMs <= 0 && f.Actor == actor)
+            {
+                var (x, y) = FxAnchor(f);
+                DrawFxFrame(f.Frames[f.Frame], f.Origins?[f.Frame], x, y, f.FacingRight);
+            }
     }
 
     private void DrawFxList(List<SkillFx> list)
@@ -94,8 +111,22 @@ public partial class MushTownGame
         foreach (var f in list)
         {
             if (f.Behind || f.WaitMs > 0 || f.Flight is { Visible: false }) continue; // behind: drawn by its actor; not up yet; the body action has not reached its attack frame
-            DrawFxFrame(f.Frames[f.Frame], f.Origins?[f.Frame], f.X, f.Y, f.FacingRight);
+            var (x, y) = FxAnchor(f);
+            DrawFxFrame(f.Frames[f.Frame], f.Origins?[f.Frame], x, y, f.FacingRight);
         }
+    }
+
+    // Where an effect is drawn: a buff's cast layer follows its actor's feet every draw (the buff moves with the character); every other effect stays at the anchor it was spawned with.
+    private (float X, float Y) FxAnchor(SkillFx f)
+        => FxAnchorAt(f.Follow, f.Actor, f.X, f.Y, _mover.X, _mover.Y,
+            id => _remotes.TryGetValue(id, out var peer) ? (peer.X, peer.Y) : null);
+
+    // The anchor rule of FxAnchor, as a pure function: a follower takes its actor's feet (the local one, or that peer's position); a non-follower, or a follower whose actor has no position yet, stays at its spawn anchor.
+    internal static (float X, float Y) FxAnchorAt(bool follow, int actor, float x, float y, float localX, float localY, Func<int, (float X, float Y)?> peerAt)
+    {
+        if (!follow) return (x, y);
+        if (actor == SkillFx.LocalActor) return (localX, localY);
+        return peerAt(actor) ?? (x, y);
     }
 
     // One frame of an effect: its WZ origin on the anchor (x, y in the world), or centered when it has none. alpha fades a burst out.
@@ -198,11 +229,13 @@ public partial class MushTownGame
         }
         else return;
         if (frames.Count == 0) return;
+        bool follow = wz!.Kind == WzSkillData.KindBuff; // a buff's cast layer moves with the caster; a damage skill's effect stays where it was cast
         var fx = TakeFx();
         fx.Frames = frames;
         fx.Origins = origins;
         fx.Delays = delays;
         fx.X = x; fx.Y = origins == null ? y - SkillFx.CastDy : y; fx.FacingRight = facingRight;
+        fx.Actor = actor; fx.Follow = follow;
         view.AfterCastFx(this, wz!, x, y, facingRight); // after the cast effect: the shots pose that one (_fx[0]) (Meteor Shower's meteors)
         // A second cast layer that plays together with the first (Elemental Adaptation's effect0; WZ z -2): drawn behind the caster's avatar,
         // so the column wraps the character (the first layer is in front).
@@ -213,6 +246,7 @@ public partial class MushTownGame
             top.Origins = front.Origins;
             top.Delays = front.Delays;
             top.X = x; top.Y = y; top.FacingRight = facingRight;
+            top.Actor = actor; top.Follow = follow;
         }
         if (wz!.Art.TryGetValue("effect0", out var second))
         {
@@ -221,27 +255,8 @@ public partial class MushTownGame
             back.Origins = second.Origins;
             back.Delays = second.Delays;
             back.X = x; back.Y = y; back.FacingRight = facingRight;
-            back.Behind = true; back.Actor = actor;
+            back.Behind = true; back.Actor = actor; back.Follow = follow;
         }
-        foreach (var (art, behind) in AfterLayers(wz)) // the layers that come up after the cast effect (Mana Overload's swirl and wings): the same anchor, started with the cast, up after their lead-in
-        {
-            var late = TakeFx();
-            late.Frames = art.Frames;
-            late.Origins = art.Origins;
-            late.Delays = art.Delays;
-            late.X = x; late.Y = y; late.FacingRight = facingRight;
-            late.WaitMs = art.LeadMs;
-            late.Behind = behind; late.Actor = actor;
-        }
-    }
-
-    // The art a cast plays after its cast effect: afterFx in front of the avatar, afterFx0 behind it (WZ z -2), each with the lead-in WZ gives it (WzArt.LeadMs).
-    internal static List<(WzArt Art, bool Behind)> AfterLayers(WzSkillData wz)
-    {
-        var layers = new List<(WzArt, bool)>();
-        if (wz.Art.TryGetValue("afterFx", out var front)) layers.Add((front, false));
-        if (wz.Art.TryGetValue("afterFx0", out var back)) layers.Add((back, true));
-        return layers;
     }
 
     // One meteor of Meteor Shower's passive starts to fall on a mob: the fall the server picked (WZ hit/0..5, Art["drop<Variant>"]) plays on the mob's feet, the way the WZ origins say (the

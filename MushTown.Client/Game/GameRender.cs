@@ -30,6 +30,7 @@ public partial class MushTownGame
             {
                 DrawFloatBubble(_bubble, _mover.X, _mover.Y, _mover.FacingRight); // behind the avatar
                 DrawBehindFx(SkillFx.LocalActor);
+                DrawAuraBehind(); // the aura layers with WZ z below 0 (Mana Overload's wings), behind the avatar
                 DrawAvatarFaded(OwnFaded, feetX, feetY, (x, y) => DrawAvatar(x, y, _mover.Action, _frame, _mover.FacingRight, chara, tint: HurtTint));
             }
             if (chara != null)

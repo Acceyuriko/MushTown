@@ -13,7 +13,8 @@ public sealed class WzArt
     public int[][] Origins { get; set; } = Array.Empty<int[]>();
     public int[] Delays { get; set; } = Array.Empty<int>();
     public List<string> Frames { get; set; } = new(); // the png paths, only for art that is not in a frame list of its own (Mana Wave's slow fall)
-    public int LeadMs { get; set; } // the delays of the blank frames before the first picture (WZ frames with no origin), exported for every art; only the two layers after a cast (afterFx, afterFx0: MushTownGame.SpawnCastFx) wait this long, the client does not wait for the others (effect...)
+    public int LeadMs { get; set; } // the delays of the blank frames before the first picture (WZ frames with no origin), kept only as WZ lead-in information: the runtime has no consumer (a looping aura starts at its first picture, so nothing waits for it)
+    public int Z { get; set; } // the WZ z of the art (below 0: behind the avatar); the aura layers use it (Mana Overload's special0 is -2)
 }
 
 public sealed class WzSkillData

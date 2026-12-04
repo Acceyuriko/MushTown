@@ -24,6 +24,7 @@ public sealed class SkillFx : Component
     public float WaitMs; // a one-shot that comes up later (a ball's ring and flash): not drawn and not played until this has run out
     public float X;
     public float Y;
+    public bool Follow; // a buff's cast layer follows its actor's feet every draw (the buff moves with the character); every other effect sits where it spawned
     public int[][]? Origins; // the WZ origin of each frame (cast effect, ball, special, hit); null: the frame is centered
     public int[]? Delays;    // the WZ delay of each frame; null: the shared Delay
     // A ball sits where its projectile is (the same node holds both); the rest leave it null. The Projectile must be
@@ -36,6 +37,7 @@ public sealed class SkillFx : Component
     {
         Loop = false;
         Behind = false;
+        Follow = false;
         Actor = LocalActor;
         Origins = null;
         Delays = null;

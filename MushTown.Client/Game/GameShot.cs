@@ -101,6 +101,9 @@ public partial class MushTownGame
                 PressKey();
                 RunShotFly(step.Arg);
             }
+            // A toggle skill that is still on (Mana Overload): its aura is as old as the whole run (a shot never ticks the toggle clock), so --flyms and the recast steps age the loop.
+            int toggleMs = _shot.Flyms + _shot.Steps.Where(s => s.Kind == ShotStepKind.Recast).Sum(s => s.Arg);
+            if (buff.Traits.HasFlag(SkillTraits.Toggle) && _fighter.Toggles.TryGetValue(buff.SkillId, out var toggle)) toggle.AgeMs = toggleMs;
             ApplyShotBodyPose();
             if (_shot.Peer) ShowCasterAsPeer();
             SnapCamera();
@@ -584,6 +587,9 @@ public partial class MushTownGame
         _mover.Action = "stand1";
         _shownAction = "stand1";
         _frame = 0;
+        // A buff's cast layer follows its caster. Here the caster is peer 2 (still at the original feet), not the local observer we just moved 150 px left, so re-anchor those layers to him.
+        foreach (var f in _fx)
+            if (f.Follow && f.Actor == SkillFx.LocalActor) f.Actor = 2;
     }
 
     private void RunShotFly(int totalMs, bool showStrikes = true)

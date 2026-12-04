@@ -350,29 +350,28 @@ public partial class FirePoisonCombatTests
         Assert.IsFalse(swinging.SwingDrops(buffs[0]), "the swing is over");
     }
 
-    // The art Mana Overload keeps: the cast layers effect0 and the two layers that follow the cast (WZ special in front, special0 behind: the swirl and the wings), under the keys the client plays (afterFx, afterFx0).
+    // The art Mana Overload keeps: the cast layer effect0 and the aura layers repeat and repeat0 (WZ special in front, special0 behind: the swirl and the wings, looped while it is on).
     [TestMethod]
-    public void ManaOverload_ExportSpec_KeepsTheCastLayers_AndTheTwoLayersThatFollowIt()
+    public void ManaOverload_ExportSpec_KeepsTheCastLayer_AndTheTwoLoopLayers()
     {
         var layers = SkillRegistry.Default.Find(Overload)!.Export.Early.OfType<LayerPart>().Select(l => (l.Path, l.Key)).ToArray();
-        CollectionAssert.AreEqual(new[] { ("effect0", "effect0"), ("special", "afterFx"), ("special0", "afterFx0") }, layers);
+        CollectionAssert.AreEqual(new[] { ("effect0", "effect0"), ("special", "repeat"), ("special0", "repeat0") }, layers);
     }
 
-    // The exported file (needs assets): the swirl is WZ special frames 1 to 14 (90 ms each, up after the 1000 ms blank frame 0), the wings WZ special0 frames 2 to 9 (90 ms each, up after the 1000 + 540 ms of frames 0 and 1);
-    // both end together (2260 ms), and the file passes the start check.
+    // The exported file (needs assets): the swirl is WZ special frames 1 to 14 (90 ms each) as repeat, the wings WZ special0 frames 2 to 9 (90 ms each) as repeat0; the blank WZ frames before the first picture only give LeadMs (the loop starts at the first picture); the wings are behind (WZ z -2), and the file passes the start check.
     [TestMethod]
-    public void ManaOverload_ExportedJson_HasTheTwoLayers_WithTheirLeadIns()
+    public void ManaOverload_ExportedJson_HasTheTwoLoopLayers()
     {
         string file = Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "..", "..", "..", "..", "assets", "skill", "wz", Overload + ".json"));
         if (!File.Exists(file)) { Assert.Inconclusive("needs exported assets (run: dotnet run --project MushTown.Exporter -- export)"); return; }
         var wz = System.Text.Json.JsonSerializer.Deserialize<WzSkillData>(File.ReadAllText(file))!;
-        var swirl = wz.Art["afterFx"];
-        var wings = wz.Art["afterFx0"];
+        var swirl = wz.Art["repeat"];
+        var wings = wz.Art["repeat0"];
         Assert.AreEqual((14, 14, 14, 1000), (swirl.Frames.Count, swirl.Origins.Length, swirl.Delays.Length, swirl.LeadMs));
         Assert.AreEqual((8, 8, 8, 1540), (wings.Frames.Count, wings.Origins.Length, wings.Delays.Length, wings.LeadMs));
         Assert.IsTrue(swirl.Delays.Concat(wings.Delays).All(d => d == 90));
-        Assert.AreEqual(2260, swirl.LeadMs + swirl.Delays.Sum());
-        Assert.AreEqual(2260, wings.LeadMs + wings.Delays.Sum());
+        Assert.AreEqual(0, swirl.Z, "the swirl is in front");
+        Assert.AreEqual(-2, wings.Z, "the wings are behind the avatar (WZ z -2)");
         Assert.AreEqual(0, wz.Art["effect0"].LeadMs, "the cast layers have no lead-in");
         SkillValidator.Check(wz, SkillRegistry.Default.Find(Overload));
         CollectionAssert.DoesNotContain(wz.Desc, "Right-click to lock activation effect.", "the tip text has no lock line");
