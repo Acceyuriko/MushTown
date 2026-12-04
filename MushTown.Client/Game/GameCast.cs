@@ -89,7 +89,7 @@ public partial class MushTownGame
         SpawnCastFx(wz.SkillId, _mover.X, _mover.Y, _mover.FacingRight);
         if (_net != null && _net.Connected)
         {
-            _net.SendState(_mapId, _mover.X, _mover.Y, Net.ActionCode(_mover.Action), (byte)_frame, _mover.FacingRight);
+            _net.SendState(_mapId, _mover.X, _mover.Y, Net.ActionCode(_mover.Action), (byte)_frame, _mover.FacingRight, OwnFaded);
             _net.SendSkillCast(wz.SkillId, 0);
         }
         if (WzLv(_wzSkills[WzSkillData.TeleportMastery]) > 0) CastTeleportMastery();
@@ -196,6 +196,7 @@ public partial class MushTownGame
             return;
         }
         PlaySfx("buff");
+        StartCastPose(wz); // turning it on and turning it off both pose
         if (wasOn) SpawnAuraEnd(wz);
         else if (!wz.Common.ContainsKey("subTime")) // a toggle with no pulse (Mana Overload) shows its cast effect when it is turned on, and the others see it
         {
@@ -228,7 +229,7 @@ public partial class MushTownGame
     }
 
     // Epic Adventure (the WZ party buff, a self buff here): a paid cast starts the cooldown and the clock (Fighter.TryCastTimedBuff); the damage % it gives is read from the clock by RefreshStats (SyncArcaneBuild sends the new Build
-    // to the server when a clock starts or ends). WZ has no body action, so there is no pose and no lock. The cast effects play and the others see them (SkillFx relay).
+    // to the server when a clock starts or ends). WZ has no body action: Epic Adventure plays no pose and holds no lock (the other two buff skills, Mana Overload and Ethereal Form, do play their WZ action, without a lock: StartCastPose). The cast effects play and the others see them (SkillFx relay).
     private void CastTimedBuff(WzSkillData wz)
     {
         var chara = _save?.Slots[_slot];
@@ -238,8 +239,33 @@ public partial class MushTownGame
             return;
         }
         PlaySfx("buff");
+        StartCastPose(wz); // a cast and a return both pose
         SpawnCastFx(wz.SkillId, _mover.X, _mover.Y, _mover.FacingRight);
         if (_net != null && _net.Connected) _net.SendSkillCast(wz.SkillId, 0);
+    }
+
+    // The WZ body action of a buff that does not lock (WZ 5thOverloadMana, 5thEtherealForm: a skill of WzSkillData.ActionScripts, its Script): it plays once, on the plain time (no attack speed),
+    // in the place of the stand only: walking, a jump, a ladder or prone show their own pose, and the feet are never held (no AttackLock). The State carries the action and the frame, so the others see it.
+    private void StartCastPose(WzSkillData wz)
+    {
+        if (wz.Script.Count > 0) _castPose.Start(wz.Script);
+    }
+
+    // Before the mover steps: the pose runs on, and the mover is told the action to show in the place of the stand.
+    private void StepCastPose(float dtMs)
+    {
+        if (_castPose.Active)
+        {
+            _castPose.Tick(dtMs);
+            if (_castPose.Done) _castPose.Clear();
+        }
+        _mover.PoseAction = _castPose.Active ? _castPose.Current.Action : null;
+    }
+
+    // After the mover stepped: it showed something else than the pose (a step, a jump, a swing...): the pose is over for good, standing again does not bring it back.
+    private void EndCastPoseIfCovered()
+    {
+        if (_castPose.Active && _mover.Action != _castPose.Current.Action) _castPose.Clear();
     }
 
     // Elemental Adaptation (the WZ buff): a paid cast gives the shield its layers (WZ y: how many statuses it blocks), refused while layers

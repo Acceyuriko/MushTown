@@ -130,6 +130,50 @@ public sealed class NetTests
         }
     }
 
+    // The see-through flag (Ethereal Form) rides the State, beside the facing: the peer gets both, in every combination, and the server still reads the facing of a State that carries the flag.
+    // The State is sent every frame, so a flag that changes (Ethereal over, or the key again) reaches the peer with the next State.
+    [TestMethod]
+    public void Loopback_StateFlags_FadedRidesWithTheFacing()
+    {
+        using var assets = new TempAssets();
+        assets.AddMap(10000);
+        using var server = new GameServer(_ => { }, assets.Dir, Net.Port + 170);
+        server.Start();
+        using var a = new NetClient(_ => { });
+        using var b = new NetClient(_ => { });
+        a.Connect("127.0.0.1", Net.Port + 170);
+        b.Connect("127.0.0.1", Net.Port + 170);
+        foreach (var (facing, faded) in new[] { (true, true), (false, true), (true, false), (false, false) })
+        {
+            a.SendState(10000, 10, 20, Net.ActAlert, 1, facing, faded);
+            var seen = WaitTake(b);
+            Assert.AreEqual(facing, seen.FacingRight, $"facing {facing}, faded {faded}");
+            Assert.AreEqual(faded, seen.Faded, $"facing {facing}, faded {faded}");
+            Assert.AreEqual(Net.ActAlert, seen.Action, "the pose of the cast rides the same State");
+        }
+        a.SendState(10000, 10, 20, Net.ActStand, 0, true);
+        Assert.IsFalse(WaitTake(b).Faded, "a State without the flag: opaque again at once");
+    }
+
+    // The server reads only the facing bit of the flags byte: a State that faces left and carries the see-through flag still swings left (the mob stands to the left; read as "faces right" the swing finds no one).
+    [TestMethod]
+    public void Loopback_FadedState_ServerStillReadsTheFacing()
+    {
+        using var assets = new TempAssets();
+        assets.AddMap(9, """[{"MobId":100000,"X":0,"Cy":100}]""", """[{"X1":-300,"Y1":100,"X2":300,"Y2":100,"Layer":0}]""");
+        assets.AddMob(100000, 1_000_000);
+        using var server = new GameServer(_ => { }, assets.Dir, Net.Port + 171);
+        server.Start();
+        using var a = new NetClient(_ => { });
+        a.Connect("127.0.0.1", Net.Port + 171);
+        a.SendState(9, 50, 100, Net.ActStand, 0, false, faded: true);
+        Assert.IsTrue(WaitTakeMob(a).Spawn);
+        a.SendAttack();
+        var hit = WaitTakeMob(a);
+        Assert.IsFalse(hit.Spawn);
+        Assert.AreEqual(a.PlayerId, hit.Attacker);
+    }
+
     // Empirical Knowledge on the wire: two players hit the same mob, each proc is a MarkStack that goes only to its own owner.
     [TestMethod]
     public void Loopback_MarkStacks_GoOnlyToTheOwner()

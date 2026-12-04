@@ -30,7 +30,7 @@ public partial class MushTownGame
             {
                 DrawFloatBubble(_bubble, _mover.X, _mover.Y, _mover.FacingRight); // behind the avatar
                 DrawBehindFx(SkillFx.LocalActor);
-                DrawAvatar(feetX, feetY, _mover.Action, _frame, _mover.FacingRight, chara, tint: HurtTint);
+                DrawAvatarFaded(OwnFaded, feetX, feetY, (x, y) => DrawAvatar(x, y, _mover.Action, _frame, _mover.FacingRight, chara, tint: HurtTint));
             }
             if (chara != null)
                 DrawName(centerX - _camera.X, feetY + NameDown - _camera.Y, _charaPlate.Name, _charaPlate.Plate);
@@ -44,8 +44,8 @@ public partial class MushTownGame
             {
                 DrawFloatBubble(r.Bubble, r.X, r.Y, r.FacingRight); // behind the avatar
                 DrawBehindFx(r.Id);
-                int centerX = DrawAvatar(rx, ry, Net.ActionName(r.Action), r.Frame, r.FacingRight,
-                    r.Skin, r.Equips, r.CashWorn, r.Hair, r.Face);
+                int centerX = DrawAvatarFaded(r.Faded, rx, ry, (x, y) => DrawAvatar(x, y, Net.ActionName(r.Action), r.Frame, r.FacingRight,
+                    r.Skin, r.Equips, r.CashWorn, r.Hair, r.Face));
                 int hpPct = PartyHpOf(r.Id);
                 if (hpPct >= 0)
                     DrawPartyHeadHp(centerX - _camera.X, ry - _camera.Y, hpPct);
@@ -153,6 +153,42 @@ public partial class MushTownGame
             for (int i = left; i < right; i++)
                 DrawTexture(b.Image, x + i * cx, y + j * cy, b.Flip);
     }
+
+    // Ethereal Form: the whole avatar is see-through, about 40% opaque (FadeAlpha, by eye from the KMS video 99p1TAzs_4c). The parts of an avatar are separate sprites, so each one drawn at 40% would show through where
+    // they overlap: the avatar is drawn opaque alone onto a clear target (FadeBlend keeps the alpha right) and the target is laid on the scene once at FadeAlpha. The name tag is not part of it and stays opaque.
+    // Returns the centre x of the avatar, like DrawAvatar. `draw` gets the feet to draw at.
+    private int DrawAvatarFaded(bool faded, int feetX, int feetY, Func<int, int, int> draw)
+    {
+        if (!faded) return draw(feetX, feetY);
+        _spriteBatch.End();
+        GraphicsDevice.SetRenderTarget(_fade);
+        GraphicsDevice.Clear(Color.Transparent);
+        int camX = _camera.X, camY = _camera.Y;
+        _camera.X = 0;
+        _camera.Y = 0;
+        _spriteBatch.Begin(blendState: FadeBlend);
+        int centerX = draw(FadeFeetX, FadeFeetY) + feetX - FadeFeetX;
+        _spriteBatch.End();
+        _camera.X = camX;
+        _camera.Y = camY;
+        GraphicsDevice.SetRenderTarget(_scene);
+        _spriteBatch.Begin(blendState: BlendState.AlphaBlend);
+        _spriteBatch.Draw(_fade, new Vector2(feetX - FadeFeetX - camX, feetY - FadeFeetY - camY), Color.White * FadeAlpha);
+        _spriteBatch.End();
+        _spriteBatch.Begin(blendState: BlendState.NonPremultiplied);
+        return centerX;
+    }
+
+    private const float FadeAlpha = 0.4f; // about, by eye
+    private const int FadeW = 400, FadeH = 340, FadeFeetX = 200, FadeFeetY = 250; // the target of DrawAvatarFaded: room for the widest pose and a raised staff round the feet
+    // The exported sprites carry straight alpha: colour by alpha as NonPremultiplied does, but the alpha channel as it is, so the target holds premultiplied colour that AlphaBlend lays on the scene
+    private static readonly BlendState FadeBlend = new()
+    {
+        ColorSourceBlend = Blend.SourceAlpha,
+        ColorDestinationBlend = Blend.InverseSourceAlpha,
+        AlphaSourceBlend = Blend.One,
+        AlphaDestinationBlend = Blend.InverseSourceAlpha,
+    };
 
     private void DrawTexture(string image, int worldX, int worldY, bool flip, float scale = 1f, Color? tint = null)
     {

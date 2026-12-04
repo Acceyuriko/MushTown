@@ -528,4 +528,55 @@ public sealed class MoverTests
         Assert.IsNull(a.Parent);
         Assert.IsFalse(world.RemoveChild(a));
     }
+    // The body action of a cast that does not lock (a buff: Mana Overload, Ethereal Form): it stands in the place of the plain stand, and only there. Walking, a jump, prone and a ladder show their own pose;
+    // a swing lock shows the swing. The feet are never held: the walk goes on while the pose is set.
+    [TestMethod]
+    public void PoseAction_ShowsOnTheStand_WalkAndJumpAndProneAndLadderAndSwingCoverIt()
+    {
+        var map = TestMap();
+        var m = Mover(map, 300, 300);
+        m.PoseAction = "alert";
+        m.Input = Input();
+        m.Update(Dt);
+        Assert.AreEqual("alert", m.Action, "standing: the pose");
+
+        m.Input = Input(1);
+        float x = m.X;
+        m.Update(Dt);
+        Assert.AreEqual("walk1", m.Action, "walking: the walk, not the pose");
+        Assert.IsTrue(m.X > x, "the feet were not held");
+
+        m.Input = Input();
+        m.Update(Dt);
+        Assert.AreEqual("alert", m.Action, "standing again: the pose is still what the mover is told");
+
+        m.Input = Input() with { Down = true };
+        m.Update(Dt);
+        Assert.AreEqual("prone", m.Action);
+
+        m.Input = Input() with { JumpHeld = true, JumpPressed = true };
+        m.Update(Dt);
+        Assert.AreEqual("jump", m.Action, "in the air: the jump");
+        m.Input = Input();
+        m.Update(Dt);
+        Assert.AreEqual("jump", m.Action, "still in the air");
+
+        var landed = Mover(map, 300, 300);
+        landed.PoseAction = "swingT1";
+        landed.AttackAction = "swingO2";
+        landed.Input = Input() with { Locked = true };
+        landed.Update(Dt);
+        Assert.AreEqual("swingO2", landed.Action, "a swing lock shows the swing");
+
+        var climber = Mover(map, 500, 300);
+        climber.PoseAction = "alert";
+        climber.Input = Input() with { Up = true, UpPressed = true };
+        climber.Update(Dt);
+        Assert.AreEqual("ladder", climber.Action, "on a ladder: the ladder");
+
+        var plain = Mover(map, 300, 300);
+        plain.Input = Input();
+        plain.Update(Dt);
+        Assert.AreEqual("stand1", plain.Action, "no pose: the plain stand");
+    }
 }

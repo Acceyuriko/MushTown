@@ -63,6 +63,8 @@ public partial class MushTownGame : Game
     private float _frameMs; // the shown action's clock: Idle.Frame reads it
     private readonly Fighter _fighter = new(); // combat clocks, ticked at frame-top (never in the world step)
     private readonly ActionScript _script = new(); // the body pose of a skill whose WZ action is a script (WzSkillData.ActionScripts), while its cast lock runs
+    private readonly ActionScript _castPose = new(); // the body pose of a cast that does not lock (a buff of a script: Mana Overload, Ethereal Form): it plays once on the plain time and walking or a jump covers it (Mover.PoseAction)
+    private RenderTarget2D _fade = null!; // the avatar alone, drawn see-through onto the scene (DrawAvatarFaded)
     private readonly Random _rng; // the client's dice outside the world step (a hurt roll, Arcane Aim, the haze bursts, the meteor places): shared in the game, a fixed seed in a --shot, so the shot is the same every run
     private readonly SwingActions _swing; // the swing of the basic attack and the casts (a fixed seed in a --shot)
     private readonly DeathState _death = new(); // dead from HP 0 to the revive click
@@ -416,6 +418,7 @@ public partial class MushTownGame : Game
         _scene = new RenderTarget2D(GraphicsDevice, GameWidth, GameHeight, false,
             SurfaceFormat.Color, DepthFormat.Depth16, 0, RenderTargetUsage.PreserveContents);
         _blur = new RenderTarget2D(GraphicsDevice, GameWidth / BlurBackdrop.Scale, GameHeight / BlurBackdrop.Scale);
+        _fade = new RenderTarget2D(GraphicsDevice, FadeW, FadeH);
 
         LoadMapTextures();
         foreach (var chara in _charas.Values)
@@ -592,6 +595,7 @@ public partial class MushTownGame : Game
         UpdateManaWave(freshAlt, up);
         if (_fighter.AttackLock > 0 && _script.Active) _script.Tick(dtMs / _fighter.AttackScale); // the script runs as long as the lock, like a swing
         _mover.AttackAction = _script.Active ? _script.Current.Action : _swing.Current;
+        StepCastPose(dtMs);
         _mover.Input = new PlayerInput
         {
             Dir = dirNow,
@@ -605,6 +609,7 @@ public partial class MushTownGame : Game
             Jump = OwnJump(),
         };
         TreeUpdate.UpdateObject(_world, dt);
+        EndCastPoseIfCovered();
         _bubble.Active = _air.Floating;
         _uiScene.Update(dt); // the NPC bubbles keep their own clock
         // Before the draw: a corpse and a finished effect both sit on
@@ -656,6 +661,7 @@ public partial class MushTownGame : Game
         }
         _frame = PoseFrame(_shownAction, _frame);
         if (_fighter.AttackLock > 0 && _script.Active) _frame = _script.Current.Frame; // a script names its frame itself
+        else if (_castPose.Active) _frame = _castPose.Current.Frame; // so does the pose of a cast that does not lock
 
         var (targetX, targetY) = CameraTarget();
         _camera.Follow(dt, targetX, targetY);

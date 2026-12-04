@@ -41,6 +41,9 @@ public sealed record ShotOptions
     public int Standoff { get; set; } // --standoff <px>: how far from the first mob a WZ --skill caster stands (0 = the default 250)
     public int ComeIn { get; set; } // --comein <ms>: the mobs move under the orbs that wait this long after the --skill cast (with --standoff above 250)
     public int Mp { get; set; } // --mp <n>: the character's MP before a --skill cast (0: as it is)
+    public bool NoFx { get; set; } // --nofx: the skill effects are not drawn (the body pose of a buff shows alone: its cast effect covers the character)
+    public bool Move { get; set; } // --move: the character is walking right when a --skill buff is cast (the walk covers the cast pose)
+    public bool Peer { get; set; } // --peer: a --skill buff is cast by another player (id 2) and the shot is seen from the screen of the character beside him: his State is what the net would carry (ApplyRemote)
     public int Hp { get; set; } // --hp <n>: the character's HP before a --skill buff cast (0: as it is; Ethereal Form is refused with the HP not above its cost)
     public int Blocks { get; set; } // --blocks <n>: after the --skill 2111011 cast, n statuses are blocked (the shield loses n layers)
     public List<ShotStep> Steps { get; set; } = new(); // --step <kind>:<n> (repeatable), or the old --ifrit, --hop and --recast turned into steps by Program.cs: the --skill pose runs them in order

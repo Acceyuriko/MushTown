@@ -327,7 +327,7 @@ public sealed partial class GameServer : IDisposable
         int map = BitConverter.ToInt32(payload, 5);
         float x = BitConverter.ToSingle(payload, 9);
         float y = BitConverter.ToSingle(payload, 13);
-        bool facing = payload[19] != 0;
+        bool facing = (payload[19] & Net.StateFacing) != 0;
         bool first, switched;
         // The map sync must finish before the next entrant writes its place:
         // otherwise that entrant's State can see the first player and replay

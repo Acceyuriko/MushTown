@@ -8,7 +8,9 @@ namespace MushTown.Client;
 public partial class MushTownGame
 {
     private static readonly Color HurtPurple = new(200, 130, 255);
-    private static readonly Color EtherealBlue = new(150, 200, 255); // Ethereal Form: the character is pale blue on his own screen (an opaque tint: the parts of the avatar are separate sprites, a see-through one would show through where they overlap)
+
+    // Drawn see-through (Ethereal Form runs), here and, through the State flag, on the other screens. The dead are drawn as ghosts: no see-through (the buff itself runs on, like every timed buff).
+    private bool OwnFaded => _fighter.Invincible && !_death.Dead;
 
     // The player id the world knows this player by: the server's, or 0 in the local world.
     private int MyId => _net != null && _net.Connected ? _net.PlayerId : 0;
@@ -63,9 +65,9 @@ public partial class MushTownGame
     // (frame 1 for 90ms, frame 0 for 360ms), counted in game frames: 5 + 22.
     private int HurtFrame() => _hurt.ElapsedFrames % 27 < 5 ? 1 : 0;
 
-    // Pale blue while Ethereal Form runs; else purple on the first flash step, normal on the next, for the whole hurt state.
+    // Purple on the first flash step, normal on the next, for the whole hurt state (nothing hurts while Ethereal Form runs: that look is the see-through draw, DrawAvatarFaded).
     private Color? HurtTint =>
-        _fighter.Invincible ? EtherealBlue : _hurt.HitShown && (_hurt.ElapsedFrames / HurtGuard.FlashFrames & 1) == 0 ? HurtPurple : null;
+        _hurt.HitShown && (_hurt.ElapsedFrames / HurtGuard.FlashFrames & 1) == 0 ? HurtPurple : null;
 
     // The server owns quests only on a live link (dropped links go solo and
     // trust the save again, like movement and drops).

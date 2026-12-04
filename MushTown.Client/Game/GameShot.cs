@@ -78,6 +78,11 @@ public partial class MushTownGame
             var buff = _wzSkills[_shot.Skill];
             if (_shot.Hp > 0) _save.Slots[_slot]!.Hp = _shot.Hp; // --hp: the HP before the cast (a cast the HP cannot pay says so in the chat log)
             void PressKey() { if (buff.Traits.HasFlag(SkillTraits.Toggle)) ToggleSkill(buff); else CastBuff(buff); } // Mana Overload: the key turns it on and off
+            if (_shot.Move) // --move: walking right when the key is pressed (the mover steps with the key held, as the real frame does)
+            {
+                _mover.Input = new PlayerInput { Dir = 1, Walk = OwnWalk(), Jump = OwnJump() };
+                for (int i = 0; i < 8; i++) _mover.Update(1f / 60);
+            }
             PressKey();
             bool refusalShot = _shot.Hp > 0 || _shot.Steps.Any(s => s.Kind == ShotStepKind.Recast); // these shots show a refused press (the notice in the chat log): nothing may be running at the end
             if (!refusalShot && _fighter.StatusShield == 0 && _fighter.TimedBuffs.Count == 0 && _fighter.Toggles.Count == 0)
@@ -90,6 +95,8 @@ public partial class MushTownGame
                 PressKey();
                 RunShotFly(step.Arg);
             }
+            ApplyShotBodyPose();
+            if (_shot.Peer) ShowCasterAsPeer();
             SnapCamera();
             return;
         }
@@ -535,11 +542,44 @@ public partial class MushTownGame
     }
 
     // The world runs ms after a cast, in 16 ms steps: the effects and the numbers age; the mobs and the character stay posed.
+    // The body of a buff shot as one real frame would leave it: the cast pose (a buff that does not lock) stands in the place of the stand, and a walk (--move) covers it. A shot never runs Update.
+    private void ApplyShotBodyPose()
+    {
+        StepCastPose(0);
+        if (!_shot.Move) _mover.Input = new PlayerInput { Walk = OwnWalk(), Jump = OwnJump() };
+        _mover.Update(1f / 60);
+        EndCastPoseIfCovered();
+        _shownAction = _mover.Action;
+        _frame = _castPose.Active ? _castPose.Current.Frame : 0;
+    }
+
+    // --peer: the caster is another player (id 2). His State as the net would carry it (the action, the frame, the facing, the see-through flag) goes through ApplyRemote, the one place a peer's State lands, and his
+    // look is ours. The character of the shot becomes the one beside him: plain, 150 px to the left, with no buff.
+    private void ShowCasterAsPeer()
+    {
+        var chara = _save!.Slots[_slot]!;
+        ApplyRemote(new RemoteEvent(false, 2, _mapId, _mover.X, _mover.Y, Net.ActionCode(_mover.Action), (byte)_frame, _mover.FacingRight, OwnFaded));
+        _remotes[2].SetAppearance(new AppearanceEvent(2, chara.Skin, chara.Hair, chara.Face, chara.CashWorn?.ToArray() ?? [], chara.Equips?.ToArray() ?? []));
+        var plate = _remotes[2].Owner.Get<PlateArt>()!;
+        (plate.HasName, plate.Name) = (true, "peer");
+        _fighter.Reset();
+        _castPose.Clear();
+        _mover.PoseAction = null;
+        _mover.X -= 150;
+        _mover.Ground = SceneMath.ArrivalGround(_map.Footholds, (int)_mover.X, (int)_mover.Y) ?? throw new InvalidDataException($"--peer found no ground at ({_mover.X},{_mover.Y})");
+        _mover.Y = SceneMath.FootholdY(_mover.Ground, (int)_mover.X);
+        ResetMotion();
+        _mover.Action = "stand1";
+        _shownAction = "stand1";
+        _frame = 0;
+    }
+
     private void RunShotFly(int totalMs, bool showStrikes = true)
     {
         for (int left = totalMs; left > 0; left -= 16)
         {
             int ms = Math.Min(16, left);
+            StepCastPose(ms); // the pose of a buff that does not lock runs with the world
             foreach (var f in _balls) TreeUpdate.UpdateObject(f.Owner, ms / 1000f);
             foreach (var f in _fx) TreeUpdate.UpdateObject(f.Owner, ms / 1000f);
             foreach (var n in _numbers) TreeUpdate.UpdateObject(n.Owner, ms / 1000f);

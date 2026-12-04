@@ -13,7 +13,7 @@ public class ActionScriptTests
     [TestMethod]
     public void EveryScriptStep_IsAKnownAction()
     {
-        var scripts = new[] { PoisonBreath, EnergyBolt, PoisonMist, ElementalAdaptation, FlameOrb, Explosion, FlameSweep, MistEruption, MeteorShower, MegiddoFlame, DotPunisher, PoisonNova, ElementalFury, PoisonChain };
+        var scripts = new[] { PoisonBreath, EnergyBolt, PoisonMist, ElementalAdaptation, FlameOrb, Explosion, FlameSweep, MistEruption, MeteorShower, MegiddoFlame, DotPunisher, PoisonNova, ElementalFury, PoisonChain, ManaOverload, EtherealForm };
         foreach (var step in scripts.SelectMany(script => script))
         {
             Assert.IsTrue(Net.Actions.Contains(step.Action), step.Action);
@@ -36,6 +36,21 @@ public class ActionScriptTests
         new() { Action = "alert", Frame = 1, DelayMs = 180 },
         new() { Action = "alert", Frame = 0, DelayMs = 180 },
         new() { Action = "swingP1", Frame = 2, DelayMs = 120 },
+    };
+
+    // Mana Overload's 5thOverloadMana: alert 120 ms and the swing (swingT1 1, 360 ms). A buff that does not lock plays it once (Mover.PoseAction).
+    private static readonly List<ActionStep> ManaOverload = new()
+    {
+        new() { Action = "alert", Frame = 0, DelayMs = 120 },
+        new() { Action = "swingT1", Frame = 1, DelayMs = 360 },
+    };
+
+    // Ethereal Form's 5thEtherealForm: alert 0, 1, 2 of 90 ms each.
+    private static readonly List<ActionStep> EtherealForm = new()
+    {
+        new() { Action = "alert", Frame = 0, DelayMs = 90 },
+        new() { Action = "alert", Frame = 1, DelayMs = 90 },
+        new() { Action = "alert", Frame = 2, DelayMs = 90 },
     };
 
     // Poison Chain's 5thPoisonChain: alert 2, 1, 0 (240, 60 and 60 ms) and the swing (swingP1 2, 300 ms); the attack frame is at 360 ms.
@@ -322,5 +337,26 @@ public class ActionScriptTests
         At(EnergyBolt, 60, "swingO3", 0);
         At(EnergyBolt, 389, "swingO3", 0);
         At(EnergyBolt, 390, "swingO3", 1);
+    }
+
+    // The pose plays its steps once on the plain time, and is Done when they are used up (the Client clears it then).
+    [TestMethod]
+    public void ActionScript_IsDoneWhenTheStepsAreUsedUp()
+    {
+        var script = new ActionScript();
+        Assert.IsFalse(script.Active);
+        script.Start(new List<ActionStep> { new() { Action = "alert", Frame = 0, DelayMs = 120 }, new() { Action = "swingT1", Frame = 1, DelayMs = 360 } });
+        Assert.IsTrue(script.Active);
+        Assert.AreEqual("alert", script.Current.Action);
+        script.Tick(119f);
+        Assert.IsFalse(script.Done);
+        Assert.AreEqual("alert", script.Current.Action);
+        script.Tick(1f);
+        Assert.AreEqual("swingT1", script.Current.Action);
+        Assert.AreEqual(1, script.Current.Frame);
+        script.Tick(359f);
+        Assert.IsFalse(script.Done);
+        script.Tick(1f);
+        Assert.IsTrue(script.Done, "120 + 360 ms");
     }
 }

@@ -10,14 +10,17 @@ public sealed class ActionStep
 }
 
 // The body pose of a skill whose WZ action is a script (WzSkillData.ActionScripts): the steps play in order on a clock of their own and Current is the step
-// on show (the last one once the time is up). The Client ticks it while the cast lock runs, scaled like a swing. Held directly like SwingActions
-// (never added to an object).
+// on show (the last one once the time is up). The Client ticks it while the cast lock runs, scaled like a swing; a buff that does not lock (Mover.PoseAction) ticks its own
+// ActionScript with the plain time until Done. Held directly like SwingActions (never added to an object).
 public sealed class ActionScript : Component
 {
     private IReadOnlyList<ActionStep> _steps = Array.Empty<ActionStep>();
     private float _ms;
 
     public bool Active => _steps.Count > 0;
+
+    // The time of the steps is used up (a pose that does not lock plays its steps once and is over).
+    public bool Done => _ms >= _steps.Sum(s => s.DelayMs);
 
     public ActionStep Current
     {

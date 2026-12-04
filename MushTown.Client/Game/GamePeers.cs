@@ -45,6 +45,7 @@ public partial class MushTownGame
         p.Bubble.Active = e.Action == Net.ActFly; // the pose is all a peer sends of the slow fall
         p.Frame = e.Frame;
         p.FacingRight = e.FacingRight;
+        p.Faded = e.Faded;
     }
 
     // Looks can beat the first State: store by player id, and repaint a peer
@@ -78,7 +79,7 @@ public partial class MushTownGame
         if (_net != null)
         {
             if (_net.Connected)
-                _net.SendState(_mapId, _mover.X, _mover.Y, Net.ActionCode(_mover.Action), (byte)_frame, _mover.FacingRight);
+                _net.SendState(_mapId, _mover.X, _mover.Y, Net.ActionCode(_mover.Action), (byte)_frame, _mover.FacingRight, OwnFaded); // Ethereal Form: the others draw us see-through
             DrainAppearances(); // before states: a new PeerArt takes its look from the table
             while (_net.TryTake(out var e))
                 if (e.Gone)

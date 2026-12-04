@@ -7,7 +7,9 @@ public static class Net
     public const int Port = 16631;
 
     public const byte Welcome = 2; // server -> client: int id ("you are N")
-    public const byte State = 3;   // both ways: int id, int map, float x, float y, byte action, byte frame, byte facing
+    public const byte State = 3;   // both ways: int id, int map, float x, float y, byte action, byte frame, byte flags (StateFacing, StateFaded)
+    public const byte StateFacing = 1; // a State flag: the character faces right
+    public const byte StateFaded = 2;  // a State flag: the character is drawn see-through (Ethereal Form: Fighter.Invincible). The State is sent every frame, so a peer that enters later, or changes map, gets it with the next one
     public const byte Leave = 4;   // server -> client: int id (a peer is gone)
     public const byte Attack = 5;  // client -> server: no body (server judges from the last State)
     public const byte MobSpawn = 6; // server -> client: int uid, int mob, int map, float x, float y, long maxHp, long hp
@@ -273,7 +275,7 @@ public static class Net
 // One event from the network for the game loop: a peer's fresh state,
 // or Gone when a peer left (then only Id means anything).
 public readonly record struct RemoteEvent(
-    bool Gone, int Id, int Map, float X, float Y, byte Action, byte Frame, bool FacingRight);
+    bool Gone, int Id, int Map, float X, float Y, byte Action, byte Frame, bool FacingRight, bool Faded = false);
 
 // One peer's name for the game loop: sent on connect and re-sent when the
 // plate changes (ring worn or taken off). Plate is the NameTag node (0 = plain).

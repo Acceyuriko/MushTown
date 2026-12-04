@@ -38,6 +38,7 @@ public partial class MushTownGame
     // left). Cast effects, hit sparks and landing specials sit where they spawned; a ball follows its projectile.
     private void DrawFx()
     {
+        if (_shot.NoFx) return; // --nofx: the body alone
         DrawFxList(_balls); // the balls first: the explosion sparks cover them
         DrawFxList(_fx);
         DrawAuras();
@@ -83,6 +84,7 @@ public partial class MushTownGame
     // The effect layers of one actor that sit behind its avatar (the same slot as the slow fall's bubble).
     private void DrawBehindFx(int actor)
     {
+        if (_shot.NoFx) return;
         foreach (var f in _fx)
             if (f.Behind && f.Actor == actor) DrawFxFrame(f.Frames[f.Frame], f.Origins?[f.Frame], f.X, f.Y, f.FacingRight);
     }
