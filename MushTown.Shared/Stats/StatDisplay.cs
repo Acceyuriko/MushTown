@@ -123,6 +123,7 @@ public static class StatDisplay
         StatSource.UnionCorsair => "Union Corsair (unverified)", // wiki value, 未核实
         StatSource.HyperStat => "Hyper Stat",
         StatSource.Trait => "Trait",
+        StatSource.VMatrix => "V Matrix",
         _ => "Base",
     };
 

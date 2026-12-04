@@ -85,6 +85,7 @@ public enum StatSource
     UnionCorsair, // the Union Corsair block (Summon Duration): the wiki value, 未核实
     HyperStat,
     Trait,
+    VMatrix, // the always-on passives of the V Matrix common nodes (VMatrixData.NodePassives); the record's label is the node's name, but the stat panel hover merges them into a single "V Matrix" line (FLAT does not split by label)
 }
 
 // One modifier record. Label names the single source (the hover lists it for

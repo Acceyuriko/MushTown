@@ -21,6 +21,9 @@ public sealed class VNode
     public string LockedDesc { get; set; } = ""; // WZ desc_disabled: the text of the node while it is locked ("" = none, the node has only desc)
     public int MaxLevel { get; set; }
     public List<int> Skills { get; set; } = new();
+    // The always-on stat numbers of a common node, read from its WZ skill common (e.g. strX = u(x/5)): field -> the value at every level (index 0 = level 1). Only the fields of VMatrixData.PassiveStats
+    // are kept; a node with none, and every job or boost node, stays empty.
+    public Dictionary<string, double[]> Passives { get; set; } = new();
 }
 
 // One row of the WZ vPoint table: every level up to Upto costs Cost points (the key is the top level of the span, the value is the price of each level in it).
@@ -139,6 +142,32 @@ public sealed class VMatrixData
         if (!Inventory.Add(chara, "use", ItemData.Nodestone, count)) return false;
         chara.VPoints -= cost;
         return true;
+    }
+
+    // The WZ common fields that an always-on node passive turns into a stat, by field name (never by skill id, so a new common node needs no code). strX/dexX/intX/lukX are the four main stats: padX/madX
+    // attack and magic attack (ATT/MATT), pddX defense, mhpX/mmpX max HP/MP, asrR abnormal status resistance. Every one is a FLAT add at the node's level.
+    // (One table for the whole game: the field names are the WZ's, not one skill's.)
+    public static readonly (string Field, StatKey Key)[] PassiveStats =
+    {
+        ("strX", StatKey.STR), ("dexX", StatKey.DEX), ("intX", StatKey.INT), ("lukX", StatKey.LUK),
+        ("padX", StatKey.ATT), ("madX", StatKey.MATT), ("pddX", StatKey.DEF),
+        ("mhpX", StatKey.MAX_HP), ("mmpX", StatKey.MAX_MP), ("asrR", StatKey.STATUS_RESISTANCE),
+    };
+
+    // The always-on stat records of the character's common nodes that have a level (level 0 gives none): each node's WZ common fields (PassiveStats) at its level. The one place they are read, so the stat panel
+    // adds them under StatSource.VMatrix and the Build carries the numbers to the server; no skill id is checked here. The record keeps the node's name as its label, but since every entry is FLAT the stat panel
+    // hover does not split by label: it merges them into one "V Matrix" source line.
+    public IEnumerable<StatModifier> NodePassives(CharaSlot chara)
+    {
+        foreach (var node in Nodes)
+        {
+            if (node.Kind != NodeKind.Common) continue;
+            int level = Level(chara, node);
+            if (level <= 0) continue;
+            foreach (var (field, key) in PassiveStats)
+                if (node.Passives.TryGetValue(field, out var values) && level <= values.Length)
+                    yield return new StatModifier(key, StatValueType.FLAT, values[level - 1], StatSource.VMatrix, node.Name);
+        }
     }
 
     // The reset: every node goes back to its free level, the V points come back, and the character pays ResetMeso. False, and nothing changes, when there is nothing to give back or the mesos are short.

@@ -7,16 +7,18 @@ namespace MushTown.Exporter;
 //   info/resetMeso          -> ResetMeso
 //   vPoint/skill, vPoint/enforce -> SkillCost, BoostCost (every WZ key is the top level of a span, the value the price of each level in it)
 //   vSkill/coreGroup/212/{skill,enforce,common} -> the nodes in that order (job, boost, common); each node is read from vSkill/CoreData/<id> (name, desc, type, maxLevel, connectSkill, notAbleSelfOpen -> GemOnly, desc_disabled -> LockedDesc).
+//   a common node's passive numbers -> VNode.Passives: the fields of VMatrixData.PassiveStats (strX, padX, ...) of the node's WZ skill common (Skill/40000.img or 40002.img), worked out for every level
+//     (SkillFormula.Levels). They are always on at the node's level (node passive, C6); a field the node does not have is simply absent (VMatrixData.PassiveStats is the one list of fields).
 // Only the node table is exported. The art (node icons, the window) is B3's; the special nodes (CoreData type 2) and the gemstones are not made; Etc/VMatrixOption.img is the old fragment
 // matrix (slot counts equipSlotMin 12 .. equipSlotMax 30, slotExpansionMeso, the craft costs): the new window does not use it (research v-matrix-ui-and-nodes 2.3), so nothing of it is exported.
-// Rerun `vcore` (or `export`) when the table changes. The Matrix window reads the file.
+// Rerun `vcore` (or `export`) when the table changes. The Matrix window reads the file. `vcore` now also reads the skill WZ (the common nodes' passives), so it loads the skill packs and is slower than before.
 public static partial class Export
 {
     private const int VCoreGroup = 212; // coreGroup/212: the Fire/Poison Mage line
 
-    public static bool RunVCore(string outDir) => ExportVCore(WzRoot.LoadCategory(ExporterPaths.DataDir, "Etc"), outDir);
+    public static bool RunVCore(string outDir) => ExportVCore(WzRoot.LoadCategory(ExporterPaths.DataDir, "Etc"), WzRoot.LoadBase(ExporterPaths.DataDir, packs: true), outDir);
 
-    private static bool ExportVCore(WzRoot etc, string outDir)
+    private static bool ExportVCore(WzRoot etc, WzRoot baseRoot, string outDir)
     {
         var info = etc.Find("VCore.img/info");
         var group = etc.Find($"VCore.img/vSkill/coreGroup/{VCoreGroup}");
@@ -44,7 +46,7 @@ public static partial class Export
                     Console.WriteLine($"node {id} ({list}) is missing from CoreData or has type {Int(core, "type", -1)}, not {wzType}");
                     return false;
                 }
-                data.Nodes.Add(new VNode
+                var node = new VNode
                 {
                     Id = id,
                     Name = Str(core, "name"),
@@ -54,7 +56,16 @@ public static partial class Export
                     LockedDesc = CleanDesc(Str(core, "desc_disabled").Replace("\\r", ""), ""), // the WZ text has a literal backslash-r backslash-n line break: the \r goes, CleanDesc turns the \n. The text itself is the WZ's, typos too (10000024 says "bycompleting")
                     MaxLevel = Int(core, "maxLevel"),
                     Skills = core.Nodes["connectSkill"].Nodes.OrderBy(n => int.Parse(n.Text)).Select(n => Convert.ToInt32(n.Value)).ToList(),
-                });
+                };
+                // A common node's always-on passive numbers: the fields VMatrixData.PassiveStats names, from its WZ skill common, for every level. A field the skill does not have stays absent.
+                if (kind == NodeKind.Common)
+                {
+                    var common = WzSkillNode(baseRoot, node.Skills[0]).Nodes["common"];
+                    foreach (var (field, _) in VMatrixData.PassiveStats)
+                        if (common?.Nodes[field] is { } f)
+                            node.Passives[field] = SkillFormula.Levels(Text(f), node.MaxLevel);
+                }
+                data.Nodes.Add(node);
             }
         }
         if (data.Nodes.FirstOrDefault(n => n.Name.Contains('\\') || n.Desc.Contains('\\') || n.LockedDesc.Contains('\\')) is { } bad) // a literal backslash would be drawn as two letters

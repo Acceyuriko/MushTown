@@ -189,7 +189,7 @@ public static partial class Export
             Environment.ExitCode = 1;
             return;
         }
-        if (!ExportVCore(etc, outDir))
+        if (!ExportVCore(etc, baseRoot, outDir))
         {
             Environment.ExitCode = 1;
             return;

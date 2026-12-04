@@ -82,6 +82,8 @@ public partial class MushTownGame
         mods.Add(DefaultPassives.MapleWarrior(StatKey.INT, chara.Int));
         mods.Add(DefaultPassives.MapleWarrior(StatKey.LUK, chara.Luk));
         mods.AddRange(HyperStats);
+        // The always-on passives of the V Matrix common nodes (the node's WZ common fields at its level): data-driven, no skill id (VMatrixData.NodePassives). They change with the node levels, so they are read here every frame.
+        mods.AddRange(VMatrix.NodePassives(chara));
 
         mods.Add(new(StatKey.SPEED, StatValueType.FLAT, PlayerMover.WalkSpeed, StatSource.Base));
         mods.Add(new(StatKey.JUMP, StatValueType.FLAT, PlayerMover.JumpV0, StatSource.Base));

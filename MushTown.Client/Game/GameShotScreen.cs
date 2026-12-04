@@ -83,6 +83,8 @@ public partial class MushTownGame
         //   vmatrixtip the V Matrix window with the DoT Punisher node (the real V skill, 400021001) at level 15; --hover 488,190 on the node shows its
         //     tip: the skill tooltip at the node's level. Every other node (no V skill with an effect) keeps the WZ description. vmatrixtip0 is the same with the node at level 0: the tip has no
         //     current level and no effect rows, only the name, the icon, the master level, the description and the Next Rank row.
+        //   --clevel N also rides --screen stat / stat2 / stat200 (C6): every common node stands at that level, so the stat panel carries the node passives; --hover on a stat row
+        //     lists them as their own "V Matrix" source (e.g. --screen stat --job 210 --clevel 30 --hover 570,396: the INT row shows "V Matrix 66" beside Skill/Equipment).
         //   vtransform is the Convert box (V points -> Nodestones) on the V Matrix window with V Points 1000 and quantity 7; vtransformshort leaves the V Matrix Convert button grayed (1 V Point).
         //   job / job2 pose the job screen (--job picks the class; job2 the second card page); setup poses the
         //     name confirm box (--job picks the class).
