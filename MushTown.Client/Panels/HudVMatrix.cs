@@ -21,7 +21,7 @@ public sealed partial class VMatrixWindow : UiWindow
     public override void Build()
     {
         foreach (string art in new[] { "bg", "transform_d", "over", "box_n", "box_h", "pop_bg", "pop_cover", "res_bg" }) _game.LoadTexture($"ui/vmatrix_{art}.png");
-        foreach (string stem in new[] { "close", "help", "special", "reset", "plus", "max", "init", "enhance", "cancel", "done" })
+        foreach (string stem in new[] { "close", "help", "special", "reset", "transform", "plus", "max", "init", "enhance", "cancel", "done" })
             foreach (string state in new[] { "_n", "_h", "_p", "_d" }) _game.LoadTexture($"ui/vmatrix_{stem}{state}.png");
         for (int i = 0; i < 10; i++) _game.LoadTexture($"ui/vmatrix_fx_{i}.png");
         foreach (string cell in new[] { "job", "jobLocked", "enforce", "enforceLocked", "common", "commonLocked" }) _game.LoadTexture($"ui/vmatrix_cell_{cell}.png");
@@ -45,12 +45,12 @@ public sealed partial class VMatrixWindow : UiWindow
         // the special nodes: the empty box and the button, drawn as the WZ has them; a click does nothing (the Special Nodes panel is not made)
         root.AddChild(StateButton("ui/vmatrix_box", _lay.Get("boxX", 380), _lay.Get("boxY", 132), _lay.Get("boxW", 66), _lay.Get("boxH", 68), _lay.Get("boxHoverDx", -2), _lay.Get("boxHoverDy", -2), null, hasPressed: false));
         root.AddChild(StateButton("ui/vmatrix_special", _lay.Get("specialX", 347), _lay.Get("specialY", 98), _lay.Get("specialW", 135), _lay.Get("specialH", 29), _lay.Get("specialHoverDx", 2), 0, null));
-        // Reset works while some V points sit in nodes (the WZ tips of both states); Convert is not made yet, so it shows the disabled art and takes no mouse
+        // Reset works while some V points sit in nodes (the WZ tips of both states); Convert opens the V point -> Nodestone box while the character can pay for one Nodestone, else the disabled art and the WZ tip
         bool canReset = _game.Chara != null && data.Refundable(_game.Chara) > 0;
         var reset = StateButton("ui/vmatrix_reset", _lay.Get("resetX", 327), _lay.Get("resetY", 57), _lay.Get("resetW", 76), _lay.Get("resetH", 23), 0, 0, canReset ? AskReset : null,
             canReset ? "Resets and refunds allocated V Points." : "You haven't allocated enough Nodes to reset.", disabled: () => !canReset);
         root.AddChild(reset);
-        root.AddChild(DisabledButton("ui/vmatrix_transform_d.png", _lay.Get("transformX", 407), _lay.Get("transformY", 57), _lay.Get("transformW", 76), _lay.Get("transformH", 23)));
+        root.AddChild(TransformButton());
         // the close and help buttons ride the title strip: they come after it, so they are hit first
         // The tip texts are the WZ ToolTip nodes of UI/VMatrixUI.img/main/button:help and button:close (read with `cat UI ...`, they match word for word).
         root.AddChild(StateButton("ui/vmatrix_help", _lay.Get("helpX", 449), _lay.Get("helpY", 16), _lay.Get("helpW", 11), _lay.Get("helpH", 16), _lay.Get("helpHoverDx", -5), _lay.Get("helpHoverDy", -5), null,
@@ -111,11 +111,16 @@ public sealed partial class VMatrixWindow : UiWindow
         return level >= node.MaxLevel ? "Max Rank" : $"Next Rank: {_game.VMatrix.LevelCost(node, level + 1)} V Points";
     }
 
-    private static GameObject DisabledButton(string art, int x, int y, int w, int h)
+    // The Convert button: opens the Convert box while the character can pay for at least one Nodestone; otherwise the disabled art and the WZ "Not enough V Points to convert." tip.
+    private GameObject TransformButton()
     {
-        var o = new GameObject { NoHit = true };
-        o.Add(new Rect(new Rectangle(x, y, w, h)));
-        o.Add(new Picture(art, 0, 0));
+        int value = _game.VMatrix.TransformValue;
+        Func<bool> can = () => _game.Chara != null && value > 0 && _game.Chara.VPoints >= value;
+        var o = new GameObject();
+        o.Add(new Rect(new Rectangle(_lay.Get("transformX", 407), _lay.Get("transformY", 57), _lay.Get("transformW", 76), _lay.Get("transformH", 23))));
+        o.Add(new Button { Kind = ButtonKind.Click, OnClick = () => { if (can()) _game.ShowWindow(HotkeyAction.VPointTransform); } });
+        o.Add(new StateArt("ui/vmatrix_transform", 0, 0, true, () => !can()));
+        o.Add(new HoverTip(() => can() ? "Converts V Points to Nodestones." : "Not enough V Points to convert."));
         return o;
     }
 }

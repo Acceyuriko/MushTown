@@ -42,6 +42,7 @@ using MushTown.Exporter;
 //           Mirror World and Mitra's would only give V points. Rerun `export` (or `vcore` for the nodes, `export` for the items) and `panel vmatrix` (the next line).
 //   export (or `panel vmatrix`) - C3b: the gem open animations assets/ui/vgem_fx<0..3>_<0..24>.png (100 frames, one canvas each), vgem_res_unlock.png and vgem_res_cover.png (the unlock result page).
 //   export (or `panel vmatrix`) - the Use Nodestones box was added (C3): assets/ui/vgem_*.png (the two boxes, the buttons, the result orb and text; see ExportVMatrixUi.cs). The client stops when one is missing.
+//   export (or panel vmatrix) - C2: assets/ui/vtransform_bg.png + vtransform_confirm/close/up/down/max_*.png; the client stops when one is missing.
 //   export (or the quick `vcore`) - the V Matrix node table changed (assets/vmatrix.json, see MushTown.Exporter/Export/ExportVCore.cs). The Matrix window reads it.
 //   export (or `panel vmatrix`) - the Matrix window was added: assets/ui/vmatrix_*.png (window, cells, digits, the skill window banner, one icon per node;
 //           see MushTown.Exporter/Export/ExportVMatrixUi.cs). The client stops at start when one is missing.

@@ -7,6 +7,7 @@ namespace MushTown.Exporter;
 // (UIWindow2.img/Skill/main/BtVMatrix) and one icon per node of the Fire/Poison group (coreGroup 212, the same list as ExportVCore) and its gray copy (_g, the icon of a node at level 0).
 // Files are assets/ui/vmatrix_*.png; the names must match MushTown.Client/Panels/HudVMatrix.cs. Run `panel vmatrix` after the window
 // art or the node list changes (it also runs in `export`).
+// export (or panel vmatrix) - C2: assets/ui/vtransform_bg.png + vtransform_confirm/close/up/down/max_*.png; the client stops when one is missing.
 // A job or common node has its own icon (Etc VCore.img CoreData/<id>/icon); a boost node has none, so its picture is made of the icons of all the skills it connects
 // (Skill/40000.img/skill/<id>/icon): see ComposeIcons. The upgrade box, the result box, their buttons and the burst frames (vSkillUpgradePopUp) are exported too, and the Use Nodestones boxes (coreGemStoneOpen) with the 4 gem open animations (ExportGemFx).
 public static partial class Export
@@ -24,6 +25,7 @@ public static partial class Export
         const string result = "VMatrixUI.img/vSkillUpgradePopUp/enforcementResult"; // the box after it
         const string gemOpen = "VMatrixUI.img/coreGemStoneOpen/open"; // the Use Nodestones box (a V point item double-clicked)
         const string gemResult = "VMatrixUI.img/coreGemStoneOpen/result"; // the "You got V Points!" box
+        const string transform = "VMatrixUI.img/vPointTransform"; // the Convert box (V points to Nodestones)
 
         if (!UiPng.Save(ui, $"{main}/backgrnd", Path.Combine(dir, "vmatrix_bg.png"))) return false;
         foreach (var (node, name) in new[]
@@ -46,6 +48,11 @@ public static partial class Export
             ($"{gemOpen}/button:Down", "vgem_down"),
             ($"{gemOpen}/button:All", "vgem_max"),
             ($"{gemResult}/button:Confirm", "vgem_done"),
+            ($"{transform}/button:confirm", "vtransform_confirm"),
+            ($"{transform}/button:close", "vtransform_close"),
+            ($"{transform}/button:transformCountMax", "vtransform_max"),
+            ($"{transform}/button:transformCountUP", "vtransform_up"),
+            ($"{transform}/button:transformCountDown", "vtransform_down"),
         })
             for (int i = 0; i < ButtonStates.Length; i++)
                 if (!UiPng.Save(ui, $"{node}/{ButtonStates[i]}/0", Path.Combine(dir, $"{name}_{ButtonSuffixes[i]}.png"))) return false;
@@ -65,6 +72,7 @@ public static partial class Export
             ($"{gemResult}/layer:vPointIcon", "vgem_res_icon"),
             ($"{gemResult}/layer:openSkillCore", "vgem_res_unlock"),
             ($"{gemResult}/layer:coreCover", "vgem_res_cover"),
+            ($"{transform}/backgrnd", "vtransform_bg"),
         })
             if (!UiPng.Save(ui, node, Path.Combine(dir, $"{name}.png"))) return false;
         for (int i = 0; i < VMatrixData.FxFrames; i++) // the burst of the Enhance click: 10 frames, 60 ms each (WZ delay). The frames differ in size and origin, so each goes on one canvas (VMatrixData.FxW x FxH, the largest left/top/right/bottom parts of the 10 frames), the origin at (FxAnchorX, FxAnchorY)

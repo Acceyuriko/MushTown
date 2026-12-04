@@ -29,6 +29,7 @@ public static partial class Export
         {
             Group = VCoreGroup,
             ResetMeso = Int(info, "resetMeso"),
+            TransformValue = Int(info, "vPointTransformValue", 2), // the V points one Nodestone costs in the transform window (C2; WZ says 2, the user fixed the ratio 2 V points = 1 Nodestone)
             SkillCost = CostSteps(etc.Find("VCore.img/vPoint/skill")),
             BoostCost = CostSteps(etc.Find("VCore.img/vPoint/enforce")),
         };

@@ -40,6 +40,7 @@ public sealed class VMatrixData
 
     public int Group { get; set; } // WZ coreGroup id (212: Fire/Poison)
     public int ResetMeso { get; set; } // WZ VCore.img/info/resetMeso
+    public int TransformValue { get; set; } = 2; // WZ VCore.img/info/vPointTransformValue: the V points one Nodestone costs in the Convert window (the user fixed 2 V points = 1 Nodestone)
     public List<VCostStep> SkillCost { get; set; } = new(); // WZ vPoint/skill: the job nodes and the common nodes
     public List<VCostStep> BoostCost { get; set; } = new(); // WZ vPoint/enforce: the boost nodes
     public List<VNode> Nodes { get; set; } = new(); // the group's nodes in WZ order: job, boost, common
@@ -125,6 +126,20 @@ public sealed class VMatrixData
 
     // What it takes to raise every node of these (a kind, or the nodes this game makes) to its max.
     public int TotalToMax(IEnumerable<VNode> nodes) => nodes.Sum(n => Spent(n, n.MaxLevel));
+
+    // The most Nodestones a character's V points can be turned into at once (the Convert window's cap).
+    public int MaxTransform(CharaSlot chara) => TransformValue <= 0 ? 0 : chara.VPoints / TransformValue;
+
+    // The Convert window's Confirm: `count` Nodestones go to the USE bag and TransformValue x count V points are paid. False, and nothing changes, when the count is under 1,
+    // the V points are short, or the bag has no room.
+    public bool TryTransform(CharaSlot chara, int count)
+    {
+        int cost = count * TransformValue;
+        if (count < 1 || chara.VPoints < cost) return false;
+        if (!Inventory.Add(chara, "use", ItemData.Nodestone, count)) return false;
+        chara.VPoints -= cost;
+        return true;
+    }
 
     // The reset: every node goes back to its free level, the V points come back, and the character pays ResetMeso. False, and nothing changes, when there is nothing to give back or the mesos are short.
     public bool TryReset(CharaSlot chara)

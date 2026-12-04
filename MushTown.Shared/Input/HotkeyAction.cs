@@ -97,4 +97,5 @@ public enum HotkeyAction
     ToSpouse,
     TraceResto,
     MapleRelay,
+    VPointTransform, // no key: the V Matrix window's Convert button opens the V point -> Nodestone box
 }

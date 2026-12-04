@@ -41,6 +41,27 @@ public class VMatrixWindowTests
                 Assert.IsFalse(cells[i].Intersects(cells[j]), $"{i} and {j} overlap");
     }
 
+    // The Convert box's shipped layout (panel-vtransform.json): its box is the WZ art (372x445) and the quantity field and the Convert/Cancel buttons sit inside it.
+    // A checkout check: it looks for the repo above the test output.
+    [TestMethod]
+    public void TheConvertLayout_KeepsTheFieldAndButtonsInsideTheArt()
+    {
+        string? file = null;
+        for (var d = new DirectoryInfo(AppContext.BaseDirectory); d != null; d = d.Parent)
+            if (File.Exists(Path.Combine(d.FullName, "layouts", "panel-vtransform.json"))) { file = Path.Combine(d.FullName, "layouts", "panel-vtransform.json"); break; }
+        if (file == null) { Assert.Inconclusive("no layouts folder above the test output: this check needs the repo"); return; }
+        var lay = PanelLayout.Load(file);
+        var box = new Rectangle(0, 0, lay.Get("openW", 0), lay.Get("openH", 0));
+        Assert.AreEqual(new Point(372, 445), box.Size);
+        foreach (var at in new[]
+        {
+            new Rectangle(lay.Get("fieldX", 0), lay.Get("fieldY", 0), lay.Get("fieldW", 0), lay.Get("fieldH", 0)),
+            new Rectangle(lay.Get("confirmX", 0), lay.Get("confirmY", 0), lay.Get("confirmW", 0), lay.Get("confirmH", 0)),
+            new Rectangle(lay.Get("closeX", 0), lay.Get("closeY", 0), lay.Get("closeW", 0), lay.Get("closeH", 0)),
+        })
+            Assert.IsTrue(box.Contains(at), at.ToString());
+    }
+
     // A session with no save (--host, --join) has no character: the window shows 0 V points and every node at level 0, and reads nothing from a character.
     [TestMethod]
     public void NoChara_ShowsZeroPointsAndLevelZero_ACharaShowsItsOwn()
