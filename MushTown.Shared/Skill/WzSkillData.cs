@@ -139,6 +139,10 @@ public sealed class WzSkillData
     public const int PoisonChain = 400021101;
     public const int PoisonChainMark = 400021102; // the child of Poison Chain: the poison on a mob (the numbers of its time and its beat, the mark over the head, the crystal)
     public const int PoisonChainBlast = 400021103; // the child of Poison Chain: one explosion of the poison (damage, attackCount, mobCount, the hit art)
+    // The two V skills every mage has (Skill/40002.img, vSkill 1, the job magician in WZ; the skill window's page V, slots 4 and 5): Mana Overload is a toggle that gives final damage to the skills whose WZ skillList names it and costs MP for each cast
+    // of such a skill; Ethereal Form is a 3 s invincibility (its rules are in their own files).
+    public const int ManaOverload = 400021000;
+    public const int EtherealForm = 400021060;
     // The 14 boost skills (Skill/40000.img, vSkill 2: a Matrix boost node's skills). Each adds to the 2nd to 4th job skills its WZ psdSkill names, at the level of its node (BoostSkill). Hidden: the skill window's page V lists them after the V skills when their node has a level (JobSkills.Listed).
     public const int FlameOrbBoost = 400004177;
     public const int PoisonBreathBoost = 400004178;
@@ -217,8 +221,17 @@ public sealed class WzSkillData
     // String.wz h as written (the #names not filled): kept for a V skill only, SkillText.EffectAt fills it at the level of the node.
     public string EffectTemplate { get; set; } = "";
 
+    // WZ skillList: the skills this skill is linked to. In every skill that Mana Overload gives final damage to it names Mana Overload (the 2nd to 5th job attacks and their child nodes; Ignite, Inferno Aura and the passives of a hit have none).
+    public List<int> SkillList { get; set; } = new();
+
+    // WZ notIncBuffDuration: the buff duration % of the character does not lengthen this skill's time (Ethereal Form's 3 s).
+    public bool NotIncBuffDuration { get; set; }
+
     // Where the Build carries the node level of a V skill (VMatrixData.SkillLevels puts it there; a level of 0 is not carried).
     public static PassiveKey LevelKey(int skill) => new(skill, "Level");
+
+    // Where the Build carries that a toggle skill is on (1: on; a toggle that is off is not carried). The server reads it for a cast: Mana Overload's final damage only comes while it is on (SkillDef.JudgeNumbers).
+    public static PassiveKey OnKey(int skill) => new(skill, "On");
 
     // The level this skill stands at for the caster of this Build: the node level of a V skill (0: not learned), the max level of any other skill.
     // This and Value(field, Build) are the one way a V skill reads its numbers for a caster (never MaxLevel); the generic cast path (MobWorld.WzStrike, MakeDot) reads them for every skill, and the other skills still read their max level themselves.

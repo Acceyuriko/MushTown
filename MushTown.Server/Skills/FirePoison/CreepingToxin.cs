@@ -153,6 +153,7 @@ internal sealed class ToxinPools : Component, ISummonPart
             Segments = (int)child.Value("attackCount", child.MaxLevel),
             Magic = true,
             NormalPct = MobWorld.NormalPctOf(wz, Build),
+            SkillList = child.SkillList, // the blast's own skillList (WZ gives the child node one)
             FinalPctOf = m => chained.Contains(m.Uid) ? -cut : 0,
             Map = u.Map,
             CasterX = u.X,

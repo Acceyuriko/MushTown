@@ -19,7 +19,10 @@ public sealed class Fighter : Component
     public int ArcaneStacks; // Arcane Aim's stacks on the player: each adds damage % (0 when the skill is not learned or the time ran out)
     public Dictionary<int, (float LeftMs, float TotalMs)> TimedBuffs = new(); // the timed self buffs that run (SkillTraits.TimedBuff: Epic Adventure): the time left and the whole time, by skill id; a buff is removed when its time is up
 
-    // The toggle skills that are on (SkillTraits.Toggle: Inferno Aura), by skill id. Only the player's own client holds it (like the cooldowns and the buffs): the server learns of a toggle only by its pulses, which are casts.
+    // True while a timed buff that makes the caster invincible runs (SkillTraits.Invincible: Ethereal Form): a touch of a mob does nothing.
+    public bool Invincible => TimedBuffs.Keys.Any(id => SkillRegistry.Default.Find(id)!.Traits.HasFlag(SkillTraits.Invincible));
+
+    // The toggle skills that are on (SkillTraits.Toggle: Inferno Aura, Mana Overload), by skill id. Only the player's own client holds it (like the cooldowns and the buffs): the server learns the state of a toggle by its pulses (which are casts) and by the On switch in the Build (WzSkillData.OnKey: Mana Overload).
     public Dictionary<int, ToggleClock> Toggles = new();
 
     // Outputs, fresh every tick: the Client drains them right after.
@@ -66,28 +69,51 @@ public sealed class Fighter : Component
 
     // A timed buff's cast (Epic Adventure): the usual pay (MP, level, cooldown check; the cooldown starts now), then the buff runs for WZ time seconds, longer by the buff duration % of the character
     // (durationPct: StatKey.BUFF_DURATION_PCT, Buff Mastery's bufftimeR and the other sources; the same (100 + %) / 100 as SummonLife).
+    // An Invincible buff (Ethereal Form) that runs is ended by the same key, free; WZ notIncBuffDuration keeps the duration % off its time.
     public bool TryCastTimedBuff(SkillCost cost, CharaSlot? chara, WzSkillData wz, int lv, PassiveValues passives = default, int durationPct = 0)
     {
+        if (wz.Traits.HasFlag(SkillTraits.Invincible) && TimedBuffs.Remove(wz.SkillId)) return true;
         if (!cost.Pay(chara, wz, lv, Cooldowns, passives: passives)) return false;
+        if (wz.NotIncBuffDuration) durationPct = 0;
         float ms = (float)wz.Value("time", lv) * 1000f * (100 + durationPct) / 100f;
         TimedBuffs[wz.SkillId] = (ms, ms);
         return true;
     }
 
-    // The key of a toggle skill: on turns it off; off turns it on when the skill is learned (lv > 0; the numbers are WZ's MaxLevel, like TickToggles) and the MP of its first second is there (paid now). Returns whether the state changed.
+    // The key of a toggle skill: on turns it off (always, whatever the cooldown); off turns it on when the skill is learned (lv > 0), its cooldown is over and the MP of its first second is there (paid now; a skill with no mpCon, Mana Overload, costs none,
+    // and one with a WZ cooltime starts it now). The MP and pulse numbers are WZ's MaxLevel, like TickToggles. Returns whether the state changed.
     public bool Toggle(CharaSlot? chara, WzSkillData wz, int lv)
     {
         if (Toggles.Remove(wz.SkillId)) return true;
-        if (chara == null || lv <= 0) return false;
-        int mp = (int)wz.Value("mpCon", wz.MaxLevel);
+        if (chara == null || lv <= 0 || Cooldowns.GetValueOrDefault(wz.SkillId) > 0) return false;
+        int mp = wz.Common.ContainsKey("mpCon") ? (int)wz.Value("mpCon", wz.MaxLevel) : 0;
         if (chara.Mp < mp) return false;
         chara.Mp -= mp;
-        Toggles[wz.SkillId] = new ToggleClock { PayMs = ToggleMpMs, PulseMs = (float)wz.Value("subTime", wz.MaxLevel) };
+        Cooldowns[wz.SkillId] = SkillCost.CooldownMs(wz, lv);
+        Toggles[wz.SkillId] = new ToggleClock { PayMs = ToggleMpMs, PulseMs = wz.Common.ContainsKey("subTime") ? (float)wz.Value("subTime", wz.MaxLevel) : 0 };
         return true;
     }
 
+    // A cast of a skill whose WZ skillList names toggle skills that are on (Mana Overload) pays the extra MP of each of them: its percent of the max MP (SkillDef.ListedCastMpPct, at the level the caller gives), rounded down, on top of the
+    // skill's own MP. A toggle the MP is short for is turned off and costs nothing (the cast itself still goes). Returns the toggles that were turned off.
+    public List<int> PayListedCast(CharaSlot chara, WzSkillData cast, IReadOnlyDictionary<int, WzSkillData> skills, long maxMp, Func<WzSkillData, int> level)
+    {
+        var off = new List<int>();
+        foreach (int id in cast.SkillList.Where(Toggles.ContainsKey).ToList())
+        {
+            long mp = maxMp * SkillRegistry.Default.Find(id)!.ListedCastMpPct(skills[id], level(skills[id])) / 100;
+            if (chara.Mp >= mp) chara.Mp -= mp;
+            else
+            {
+                Toggles.Remove(id);
+                off.Add(id);
+            }
+        }
+        return off;
+    }
+
     // One step of the toggles that are on: every ToggleMpMs the skill pays WZ mpCon (the first second was paid by the key); not enough MP turns it off (TogglesEnded, and no pulse that tick). Every WZ subTime ms
-    // a pulse comes due (PulsesDue). The Client calls it after Tick, with the skills it knows by id.
+    // a pulse comes due (PulsesDue). A toggle with no mpCon or no subTime (Mana Overload has neither) pays or pulses nothing. The Client calls it after Tick, with the skills it knows by id.
     public void TickToggles(float dtMs, CharaSlot? chara, IReadOnlyDictionary<int, WzSkillData> skills)
     {
         PulsesDue.Clear();
@@ -97,7 +123,7 @@ public sealed class Fighter : Component
             var wz = skills[id];
             clock.AgeMs += dtMs;
             clock.PayMs -= dtMs;
-            if (clock.PayMs <= 0)
+            if (clock.PayMs <= 0 && wz.Common.ContainsKey("mpCon"))
             {
                 int mp = (int)wz.Value("mpCon", wz.MaxLevel);
                 if (chara == null || chara.Mp < mp)
@@ -110,7 +136,7 @@ public sealed class Fighter : Component
                 clock.PayMs += ToggleMpMs;
             }
             clock.PulseMs -= dtMs;
-            if (clock.PulseMs <= 0)
+            if (clock.PulseMs <= 0 && wz.Common.ContainsKey("subTime"))
             {
                 clock.PulseMs += (float)wz.Value("subTime", wz.MaxLevel);
                 PulsesDue.Add(id);

@@ -26,6 +26,9 @@ public static class SkillBoost
     public const string Cr = "cr";
     public const string TargetPlus = "targetPlus_5th";
 
+    // The final damage % a toggle skill that is on gives the skills whose WZ skillList names it (Mana Overload), under the key of the toggle skill itself: HitPipeline reads it for each id of the hitting skill's skillList.
+    public const string ToggleFinal = "toggle.final";
+
     public static PassiveKey Node(int skill, string field) => new(skill, "node." + field);
 
     public static int GetNode(Build build, int skill, string field) => build.Passive(Node(skill, field));

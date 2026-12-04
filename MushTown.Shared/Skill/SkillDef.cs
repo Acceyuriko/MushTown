@@ -27,6 +27,8 @@ public sealed class SkillAttribute : Attribute
 // NoEffectYet: a skill that is in the registry and on its page (it shows, it can be put on a key) but whose effect is not made yet (no skill is now; the first was Poison Chain): a cast shows a notice and does nothing, it costs no MP and starts no cooldown.
 // NeedsIfrit: the skill can only be cast while the caster has Ifrit summoned (Elemental Fury): with no Ifrit the client shows a notice and the cast costs no MP and starts no cooldown, and the server does nothing.
 // Detonable: the zone of this skill is one that Mist Eruption can blow up (Poison Mist, Poison Nova's clouds; MushTown.Server/Skills/SkillBehavior.cs says how a zone answers). Clouds: the zone is a ring of clouds that fly out from the caster (Poison Nova): the client draws each cloud (GroundZoneFx.StartClouds; the server does not read this trait: the skill's own server class judges the clouds).
+// Invincible: a TimedBuff that makes the caster invincible while it runs (Ethereal Form): it pays WZ hpCon HP, its time is WZ time (the buff duration % does not lengthen it when WZ says notIncBuffDuration), and the same key again ends it early;
+// a touch of a mob does nothing to him (MushTownGame.ApplyHurt).
 [Flags]
 public enum SkillTraits
 {
@@ -43,6 +45,7 @@ public enum SkillTraits
     NeedsIfrit = 512,
     Detonable = 1024,
     Clouds = 2048,
+    Invincible = 4096,
 }
 
 // The base of every skill's main class. The registry makes one instance of each [Skill] class (a parameterless constructor) and sets Info from its attribute.
@@ -57,6 +60,13 @@ public abstract class SkillDef
 
     // What the export keeps of this skill's WZ node (see ExportSpec). The default is a plain damage skill; a skill that differs overrides it. The exporter and SkillValidator read it.
     public virtual ExportSpec Export => ExportSpec.Default;
+
+    // The numbers this skill gives the judge for a cast, made from the levels and switches in the caster's Build (BoostSkill.Expand calls it on every skill at the start of a cast and puts the numbers in the Build; they are not sent):
+    // a boost skill gives its node numbers, a toggle skill that is on gives the final damage it gives (Mana Overload: SkillBoost.ToggleFinal). A skill that gives none says none.
+    public virtual IEnumerable<(PassiveKey Key, int Value)> JudgeNumbers(Build build, Func<int, WzSkillData> wz) => Array.Empty<(PassiveKey, int)>();
+
+    // The percent of the max MP that each cast of a skill whose WZ skillList names this toggle skill costs while the toggle is on (Mana Overload: WZ x at its level). A skill that costs none says 0.
+    public virtual int ListedCastMpPct(WzSkillData wz, int level) => 0;
 
     // The numbers this passive puts in the Build, read from its WZ node at max level (SkillPassives.For gathers them from every skill the character has; the Build carries them to the server).
     // A skill that is no passive, or has no number for the hit judge, says none. A skill declares its keys as static readonly PassiveKey fields of its main class.

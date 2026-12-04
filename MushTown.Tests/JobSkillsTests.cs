@@ -32,16 +32,19 @@ public class JobSkillsTests
         Assert.IsTrue(JobSkills.Has(StatTables.FirePoisonMage, WzSkillData.MeteorPassive));
     }
 
-    // The page V (index 4) is the four V skills in the order of the Matrix nodes; all four have an effect now (none is NoEffectYet): DoT Punisher and Poison Chain are plain, Poison Nova is clouds that Mist Eruption may blow up, Elemental Fury needs Ifrit.
+    // The page V (index 4) is the six V skills (the four of the job in the order of the Matrix nodes, then the two every mage has); all have an effect (none is NoEffectYet): DoT Punisher and Poison Chain are plain, Poison Nova is clouds that Mist Eruption may blow up, Elemental Fury needs Ifrit,
+    // Mana Overload is a toggle and Ethereal Form an invincible timed buff.
     [TestMethod]
-    public void PageV_IsTheFourVSkills_AllHaveAnEffect()
+    public void PageV_IsTheSixVSkills_AllHaveAnEffect()
     {
-        CollectionAssert.AreEqual(new[] { WzSkillData.DotPunisher, WzSkillData.PoisonNova, WzSkillData.ElementalFury, WzSkillData.PoisonChain }, JobSkills.Pages(StatTables.FirePoisonMage)[4]);
+        CollectionAssert.AreEqual(new[] { WzSkillData.DotPunisher, WzSkillData.PoisonNova, WzSkillData.ElementalFury, WzSkillData.PoisonChain, WzSkillData.ManaOverload, WzSkillData.EtherealForm }, JobSkills.Pages(StatTables.FirePoisonMage)[4]);
         var registry = SkillRegistry.Default;
         Assert.AreEqual(SkillTraits.None, registry.Find(WzSkillData.DotPunisher)!.Traits);
         Assert.AreEqual(SkillTraits.NeedsIfrit, registry.Find(WzSkillData.ElementalFury)!.Traits);
         Assert.AreEqual(SkillTraits.Clouds | SkillTraits.Detonable, registry.Find(WzSkillData.PoisonNova)!.Traits);
         Assert.AreEqual(SkillTraits.None, registry.Find(WzSkillData.PoisonChain)!.Traits);
+        Assert.AreEqual(SkillTraits.Toggle, registry.Find(WzSkillData.ManaOverload)!.Traits);
+        Assert.AreEqual(SkillTraits.TimedBuff | SkillTraits.Invincible, registry.Find(WzSkillData.EtherealForm)!.Traits);
     }
 
     // A V skill whose node is at level 0 is not listed in the skill window; at level 1 it is. A skill that is no V skill is listed whatever the level function says.
@@ -54,11 +57,13 @@ public class JobSkillsTests
             [WzSkillData.PoisonNova] = new() { SkillId = WzSkillData.PoisonNova, VSkill = true },
             [WzSkillData.ElementalFury] = new() { SkillId = WzSkillData.ElementalFury, VSkill = true },
             [WzSkillData.PoisonChain] = new() { SkillId = WzSkillData.PoisonChain, VSkill = true },
+            [WzSkillData.ManaOverload] = new() { SkillId = WzSkillData.ManaOverload, VSkill = true },
+            [WzSkillData.EtherealForm] = new() { SkillId = WzSkillData.EtherealForm, VSkill = true },
             [WzSkillData.MeteorShower] = new() { SkillId = WzSkillData.MeteorShower },
         };
-        CollectionAssert.AreEqual(new[] { WzSkillData.PoisonNova, WzSkillData.ElementalFury, WzSkillData.PoisonChain },
+        CollectionAssert.AreEqual(new[] { WzSkillData.PoisonNova, WzSkillData.ElementalFury, WzSkillData.PoisonChain, WzSkillData.ManaOverload, WzSkillData.EtherealForm },
             JobSkills.Listed(StatTables.FirePoisonMage, 4, wz, v => v.SkillId == WzSkillData.DotPunisher ? 0 : 1).ToArray());
-        Assert.AreEqual(4, JobSkills.Listed(StatTables.FirePoisonMage, 4, wz, _ => 1).Count());
+        Assert.AreEqual(6, JobSkills.Listed(StatTables.FirePoisonMage, 4, wz, _ => 1).Count());
         Assert.IsTrue(JobSkills.Listed(StatTables.FirePoisonMage, 3, wz, _ => 0).Contains(WzSkillData.MeteorShower), "a skill of another page is not a V skill: the level does not hide it");
     }
 

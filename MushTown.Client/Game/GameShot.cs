@@ -68,7 +68,7 @@ public partial class MushTownGame
         bool wzSkill = _wzSkills.ContainsKey(_shot.Skill); // a Fire/Poison skill: its own table
         if (_shot.Skill != 0 && !wzSkill)
             throw new InvalidDataException($"unknown skill: {_shot.Skill}");
-        if (wzSkill && _wzSkills[_shot.Skill].Kind == WzSkillData.KindBuff)
+        if (wzSkill && _wzSkills[_shot.Skill].Kind == WzSkillData.KindBuff && !_shot.Hurt) // --hurt with a buff: the hurt pose casts it first (below)
         {
             // A buff runs the real path (CastBuff): Epic Adventure starts its 60 s clock and shows on the buff bar. Elemental Adaptation: pay, cast (shield, both effect layers); --blocks <n> then blocks that many statuses through
             // BlockStatus (the block art, 2% of the max MP, a layer each, the cooldown after the last one) once the cast effects are over, and
@@ -76,12 +76,20 @@ public partial class MushTownGame
             _save ??= new SaveData();
             _save.Slots[_slot] ??= DemoChara();
             var buff = _wzSkills[_shot.Skill];
-            CastBuff(buff);
-            if (_fighter.StatusShield == 0 && _fighter.TimedBuffs.Count == 0)
-                throw new InvalidDataException($"--skill {_shot.Skill} cannot cast: the demo needs the job (--job 210) and {(int)buff.Value("mpCon", buff.MaxLevel)} MP");
+            if (_shot.Hp > 0) _save.Slots[_slot]!.Hp = _shot.Hp; // --hp: the HP before the cast (a cast the HP cannot pay says so in the chat log)
+            void PressKey() { if (buff.Traits.HasFlag(SkillTraits.Toggle)) ToggleSkill(buff); else CastBuff(buff); } // Mana Overload: the key turns it on and off
+            PressKey();
+            bool refusalShot = _shot.Hp > 0 || _shot.Steps.Any(s => s.Kind == ShotStepKind.Recast); // these shots show a refused press (the notice in the chat log): nothing may be running at the end
+            if (!refusalShot && _fighter.StatusShield == 0 && _fighter.TimedBuffs.Count == 0 && _fighter.Toggles.Count == 0)
+                throw new InvalidDataException($"--skill {_shot.Skill} cannot cast: the demo needs the job (--job 210), its MP or HP and a Matrix level (--vlevel)");
             if (_shot.Blocks > 0) RunShotFly(2500); // the cast effects end first: the block is seen alone
             for (int i = 0; i < _shot.Blocks; i++) BlockStatus();
             RunShotFly(_shot.Flyms);
+            foreach (var step in _shot.Steps.Where(s => s.Kind == ShotStepKind.Recast)) // --step recast:<ms>: press the key again and run that long (Mana Overload: off, then on again at once: the cooldown refuses it)
+            {
+                PressKey();
+                RunShotFly(step.Arg);
+            }
             SnapCamera();
             return;
         }
@@ -125,6 +133,11 @@ public partial class MushTownGame
             if (_shot.HurtPre) return;
             var standGround = _mover.Ground;
             float standY = _mover.Y;
+            if (wzSkill && _wzSkills[_shot.Skill].Kind == WzSkillData.KindBuff) // --skill 400021060 --hurt: Ethereal Form runs, the touch below does nothing
+            {
+                CastBuff(_wzSkills[_shot.Skill]);
+                if (_shot.Flyms > 0) RunShotFly(_shot.Flyms); // --flyms: the touch comes this long after the cast (its effect is over, the 3 s are not)
+            }
             ApplyHurt(_mobData[first.Mob].Touch, first.Uid, first.Mob, _shot.HurtMiss ? 0.0 : 1.0); // the real formula; the dodge roll is fixed so a shot never flips: 0 dodges, 1 never does
             if (_shot.Action != "stand1") // --action: the pose a moving or swinging player keeps while hurt, on the ground
             {

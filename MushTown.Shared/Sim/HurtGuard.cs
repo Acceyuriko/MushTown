@@ -15,6 +15,9 @@ public sealed class HurtGuard : Component
     public bool HitShown => Invincible && !Dodged; // the hit pose and the purple flash run
     public int ElapsedFrames => HurtFrames - LeftFrames;
 
+    // Can a touch of a mob hurt him at all: not when he is dead, in the invincible second after a hit, or in an invincible buff (Ethereal Form: Fighter.Invincible). MushTownGame.ApplyHurt asks it before the dodge roll.
+    public bool CanBeHit(bool dead, bool buffInvincible) => !dead && !Invincible && !buffInvincible;
+
     public void Tick() => LeftFrames = Math.Max(0, LeftFrames - 1);
 
     public void Clear()

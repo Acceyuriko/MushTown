@@ -34,7 +34,8 @@ public static class WzSkillStats
         foreach (int id in running)
         {
             var buff = skills[id];
-            yield return new(StatKey.DAMAGE_PCT, StatValueType.FLAT, buff.Value("indieDamR", buff.MaxLevel), StatSource.Buff, buff.Name);
+            if (buff.Common.ContainsKey("indieDamR")) // a timed buff that gives no damage (Ethereal Form) gives no record
+                yield return new(StatKey.DAMAGE_PCT, StatValueType.FLAT, buff.Value("indieDamR", buff.MaxLevel), StatSource.Buff, buff.Name);
         }
     }
 

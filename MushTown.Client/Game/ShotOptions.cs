@@ -18,6 +18,7 @@ public sealed record ShotOptions
     public int Job { get; set; } // --job <id>: which class the shot poses (stat and skill shots: the demo plays it)
     public int SkillTab { get; set; } = 1; // --skilltab: which tab the skill window opens on (0 beginner, 1 Warrior, ...)
     public int BLevel { get; set; } = -1; // --blevel <0..60>: the level of every boost node of the shot's character (Matrix boost nodes; -1: they stay at their free level, 0)
+    public int CLevel { get; set; } = -1; // --clevel <0..30>: the level of every common V node of the shot's character (Mana Overload, Ethereal Form...; -1: they stay at their free level, 0)
     public int VLevel { get; set; } = -1; // --vlevel <0..30>: the level of the DoT Punisher node of the shot's character (the other V nodes stay at their free level); -1: all at the free level
     public bool Wear { get; set; } // --wear: the demo wears its whole EQUIP bag
     public string? WearOnly { get; set; } // --wear-only: keep only these comma-separated slots
@@ -40,6 +41,7 @@ public sealed record ShotOptions
     public int Standoff { get; set; } // --standoff <px>: how far from the first mob a WZ --skill caster stands (0 = the default 250)
     public int ComeIn { get; set; } // --comein <ms>: the mobs move under the orbs that wait this long after the --skill cast (with --standoff above 250)
     public int Mp { get; set; } // --mp <n>: the character's MP before a --skill cast (0: as it is)
+    public int Hp { get; set; } // --hp <n>: the character's HP before a --skill buff cast (0: as it is; Ethereal Form is refused with the HP not above its cost)
     public int Blocks { get; set; } // --blocks <n>: after the --skill 2111011 cast, n statuses are blocked (the shield loses n layers)
     public List<ShotStep> Steps { get; set; } = new(); // --step <kind>:<n> (repeatable), or the old --ifrit, --hop and --recast turned into steps by Program.cs: the --skill pose runs them in order
     public string? Teleport { get; set; } // --teleport <left|right|up|down>: cast Teleport that way from --at

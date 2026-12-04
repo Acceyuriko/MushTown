@@ -269,7 +269,7 @@ public static partial class Export
         // Agile Magic: psdWeaponBooster/actionSpeed -2 (attack speed +2 stages). It goes into Common as boosterActionSpeed.
         if (node.Nodes["psdWeaponBooster"]?.Nodes["actionSpeed"] is { } booster)
             data.Common["boosterActionSpeed"] = SkillFormula.Levels(Text(booster), data.MaxLevel);
-        foreach (Wz_Node v in node.Nodes["info"]!.Nodes) data.Info[v.Text] = Text(v);
+        foreach (Wz_Node v in node.Nodes["info"]?.Nodes ?? Enumerable.Empty<Wz_Node>()) data.Info[v.Text] = Text(v); // Mana Overload has no info node
         if (node.Nodes["action"] is { } action)
             foreach (Wz_Node v in action.Nodes) data.Actions.Add(Text(v));
         if (data.Actions.Count > 0 && id is not (WzSkillData.TeleportMastery or WzSkillData.Ifrit)) data.AttackDelayMs = ReadAttackDelay(chara, data.Actions[0]); // Teleport Mastery strikes at once and Ifrit does not strike by its cast: their alert2 has no attack frame
@@ -279,6 +279,8 @@ public static partial class Export
         data.VSkill = Text(node.Nodes["vSkill"]) == "1"; // WZ vSkill 1 is a V skill that has levels; 2 is a boost skill (BoostSkill: a boost node adds to other skills): it has the level of its node but none in the Build
         data.Boost = Text(node.Nodes["vSkill"]) == "2";
         if (data.Boost) data.PsdSkills = node.Nodes["psdSkill"]!.Nodes.Select(n => int.Parse(n.Text, CultureInfo.InvariantCulture)).ToList();
+        if (node.Nodes["skillList"] is { } linked) data.SkillList = linked.Nodes.Select(n => int.Parse(Text(n), CultureInfo.InvariantCulture)).ToList(); // the skills it is linked to (Mana Overload is named by the skills it gives final damage to)
+        data.NotIncBuffDuration = node.Nodes["notIncBuffDuration"] != null;
         // No mpCon: always on (passive). info.type 10: a timed self effect (buff). Else cast for an effect.
         // Meditation is the exception: WZ has it as a buff, the user made it a passive (always-on magic attack, no cast). A spec that names a kind (ExportSpec.Kind) wins, below.
         data.Kind = !data.Common.ContainsKey("mpCon") || WzSkillData.UserPassives.Contains(id) ? WzSkillData.KindPassive

@@ -1,7 +1,7 @@
 namespace MushTown.Shared;
 
 // The base of a boost skill (Skill/40000.img 400004177 to 400004190, vSkill 2: the skills of a V Matrix boost node). A boost skill has the level of its node (VMatrixData.BoostLevel, 0 to 60) and changes nothing by itself:
-// at its level it gives the 2nd to 4th job skills its WZ psdSkill names these numbers (NodeNumbers), which are made at the judge under SkillBoost.Node(skill, field) and are not sent. The Build carries only the level (WzSkillData.LevelKey, like a V skill); the numbers are worked out from it by Expand where a cast is judged. The code that works on a boosted skill
+// at its level it gives the 2nd to 4th job skills its WZ psdSkill names these numbers (NodeNumbers), which are made at the judge under SkillBoost.Node(skill, field) and are not sent. The Build carries only the level (WzSkillData.LevelKey, like a V skill); the numbers are worked out from it by Expand where a cast is judged (Expand is not only for boost skills: it asks every skill of the registry for its judge numbers, so the toggle skills such as Mana Overload are made there too). The code that works on a boosted skill
 // reads them by the skill's id (HitPipeline, MobWorld, MistEruption, CreepingToxin) and never asks which boost skill exists, so the boosted skills have no id branch.
 //   damR_5th = 5*x, 4*x, 3*x or 2*x (WZ): the final damage %, the number grows with every level of the node (WZ text: "<skill> Final Damage: +N%").
 //   targetPlus_5th, cr and ignoreMobpdpR are the three rows of the WZ text, not a curve: "Lv. 20 - Max Targets: +1" (or "Critical Rate: +5%") and "Lv. 40 - Ignore Defense: +20%". WZ writes them as log20(x), log20(x)*5 and log40(x)*20, which are exactly
@@ -15,16 +15,17 @@ public abstract class BoostSkill : SkillDef
     // False: the final damage does not reach the ticks of the DoT of the boosted skill (Flame Haze: WZ "Final Damage (Excluding Damage Over Time)"); every other boost says nothing and has it.
     protected virtual bool DotToo => true;
 
-    // The Build with the numbers of the boost skills it has a level for (the level is in the Build under LevelKey). The one place the numbers are made: the server and the local world call it at the start of a cast.
-    // A boost skill with no level adds nothing and its WZ is not read.
+    // The Build with the judge numbers of ALL the skills of the registry (SkillDef.JudgeNumbers of each: the boost nodes that have a level, the toggle skills that are on such as Mana Overload; the levels and switches are in the Build). The one place the numbers are made: the server and the local world call it at the start of a cast.
+    // A skill that gives none (no level, or switched off) adds nothing and its WZ is not read.
     public static Build Expand(Build build, Func<int, WzSkillData> wz)
     {
-        var numbers = new List<(PassiveKey Key, int Value)>();
-        foreach (var def in SkillRegistry.Default.All.OfType<BoostSkill>())
-            if (build.Passive(WzSkillData.LevelKey(def.Info.Id)) is var level and > 0)
-                numbers.AddRange(def.NodeNumbers(wz(def.Info.Id), level));
+        var numbers = SkillRegistry.Default.All.SelectMany(def => def.JudgeNumbers(build, wz)).ToList();
         return numbers.Count == 0 ? build : build with { Passives = PassiveValues.From(build.Passives.Items.Concat(numbers)) };
     }
+
+    // A boost skill gives its node numbers at the level of its node; a node at level 0 gives none and its WZ is not read.
+    public override IEnumerable<(PassiveKey Key, int Value)> JudgeNumbers(Build build, Func<int, WzSkillData> wz) =>
+        build.Passive(WzSkillData.LevelKey(Info.Id)) is var level and > 0 ? NodeNumbers(wz(Info.Id), level) : Array.Empty<(PassiveKey, int)>();
 
     // The numbers of this boost skill at the level of its node, for every skill of its psdSkill that the game has (WZ also names 6th job skills that are in no registry: no code reads their numbers,
     // so only the skills the game has get numbers). Level 0 gives none.

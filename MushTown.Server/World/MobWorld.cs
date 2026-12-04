@@ -695,6 +695,7 @@ public sealed class MobWorld
             Build = build,
             Pct = ServerSkills.Default.Modifiers(wz.SkillId).Aggregate((int)wz.Value("dot", build), (pct, m) => m.DotPct(build, pct)) + SkillBoost.Get(build, wz.SkillId, SkillBoost.Dot), // then the hyper passives' percent points
             NormalPct = NormalPctOf(wz, build),
+            SkillList = wz.SkillList,
             Element = element,
             Rng = rng,
             Map = map,
@@ -816,6 +817,7 @@ public sealed class MobWorld
             StunProp = stunProp,
             StunMs = stunMs,
             IedPct = wz.Common.ContainsKey("ignoreMobpdpR") ? (int)wz.Value("ignoreMobpdpR", build) : 0,
+            SkillList = wz.SkillList,
             FinalPctOf = finalPctOf,
             Map = map,
             CasterX = casterX,
@@ -937,6 +939,7 @@ public sealed class MobWorld
             Element = dot.Element,
             Magic = true,
             NormalPct = dot.NormalPct,
+            SkillList = dot.SkillList,
             Segments = dot.Segments,
             Tick = true,
             Direct = dot.Direct,

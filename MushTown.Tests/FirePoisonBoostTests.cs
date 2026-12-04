@@ -97,8 +97,8 @@ public partial class FirePoisonCombatTests
     }
 
     // The worst Build of a Fire/Poison mage is one frame of the net, at most two thirds of NetReader.MaxFrame, and the NetReader takes it: all 23 V skills (4 job nodes and 19 common nodes) at max level, taken
-    // from VMatrixData.SkillLevels, the 14 boost skills at 60 (BoostLevels), and the job's own passive numbers. The unit test cannot read the exported skill files (assets are not in git), so the 20 own numbers
-    // are 20 of 19 letters, more than a real export has: a real export (SkillPassives.For on all the WZ skills, 2026-12-04) gives 947 bytes for the same Build, this test 1163.
+    // from VMatrixData.SkillLevels, the 14 boost skills at 60 (BoostLevels), the On switch of the two toggle skills (Mana Overload and Inferno Aura), and the job's own passive numbers. The unit test cannot read the exported skill files (assets are not in git), so the 20 own numbers
+    // are 20 of 19 letters, more than a real export has: a real export (SkillPassives.For on all the WZ skills, measured again 2026-12-04 after the A5 skills) gives 969 bytes for the same Build, this test 1185 (the two On switches are 22 of them).
     [TestMethod]
     public void BoostNodes_WorstCaseBuild_FitsOneNetFrame()
     {
@@ -108,8 +108,10 @@ public partial class FirePoisonCombatTests
         var chara = new CharaSlot();
         foreach (var node in matrix.Nodes) chara.NodeLevels[node.Id] = node.MaxLevel;
         var own = Enumerable.Range(0, 20).Select(i => (new PassiveKey(2100000 + i, "nineteen.letters.xx"), 1));
-        var build = Mage with { Passives = PassiveValues.From(own.Concat(matrix.SkillLevels(chara)).Concat(matrix.BoostLevels(chara))) };
+        var switches = new[] { (WzSkillData.OnKey(WzSkillData.ManaOverload), 1), (WzSkillData.OnKey(WzSkillData.InfernoAura), 1) }; // the two toggle skills are on
+        var build = Mage with { Passives = PassiveValues.From(own.Concat(matrix.SkillLevels(chara)).Concat(matrix.BoostLevels(chara)).Concat(switches)) };
         Assert.AreEqual(23 + 14, build.Passives.Items.Count(i => i.Key.Name == "Level"));
+        Assert.AreEqual(2, build.Passives.Items.Count(i => i.Key.Name == "On"));
         Assert.AreEqual(0, build.Passives.Items.Count(i => i.Key.Name.StartsWith("node.")), "the numbers of the nodes are not in the Build that is sent");
         var frame = Net.Encode(Net.Build, w => Net.WriteBuild(w, build));
         Assert.AreEqual(2048, NetReader.MaxFrame);

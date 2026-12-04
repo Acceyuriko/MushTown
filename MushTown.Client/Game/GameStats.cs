@@ -11,6 +11,7 @@ public partial class MushTownGame
     private bool _hasWeapon = true; // a worn weapon; the default passives give ATT too, so the snapshot cannot tell
     private int _arcaneStacksSeen; // the Arcane Aim stack count the last Build carried
     private int _timedBuffsSeen; // the number of timed buffs (Epic Adventure) the last Build carried
+    private readonly HashSet<int> _togglesSeen = new(); // the toggle skills that were on in the last Build
 
     // CLI sessions have no saved character: the old beginner values, but
     // movement must still work (`--host` / `--join` never load a save).
@@ -146,7 +147,7 @@ public partial class MushTownGame
             (int)_stats.IntValue(StatKey.MAGIC_DAMAGE_PCT), // Element Amplification
             (int)_stats.IntValue(StatKey.DOT_TIME_PCT), // Burning Magic
             (int)_stats.IntValue(StatKey.DOT_FINAL_PCT),
-            PassiveValues.From(CharaPassives().With(SummonLife.SummonDurationPct, (int)_stats.IntValue(StatKey.SUMMON_DURATION_PCT)).Items.Concat(VMatrix.SkillLevels(chara)).Concat(VMatrix.BoostLevels(chara)))); // the passives' numbers: each skill says its own (SkillDef.Passives); the summon duration is the panel number; the V skills' levels and the boost skills' levels are the levels of their V Matrix nodes (they change with the Matrix, so they are not in the per-job cache)
+            PassiveValues.From(CharaPassives().With(SummonLife.SummonDurationPct, (int)_stats.IntValue(StatKey.SUMMON_DURATION_PCT)).Items.Concat(VMatrix.SkillLevels(chara)).Concat(VMatrix.BoostLevels(chara)).Concat(_fighter.Toggles.Keys.Select(id => (WzSkillData.OnKey(id), 1))))); // the passives' numbers: each skill says its own (SkillDef.Passives); the summon duration is the panel number; the V skills' levels and the boost skills' levels are the levels of their V Matrix nodes (they change with the Matrix, so they are not in the per-job cache); the toggle skills that are on
     }
 
     // The passive numbers of the character's job (the skills stand at max level, so they change only with the job): read once for a job, because the panel asks every frame.
@@ -183,13 +184,15 @@ public partial class MushTownGame
         _net?.SendBuild(CurrentBuild());
     }
 
-    // Arcane Aim stacks and the timed buffs change the damage %: refresh the snapshot and resend the Build when the stack count or the number of
-    // running timed buffs changed (the panel reads the snapshot every frame anyway; a solo session has no server, SendBuild is skipped).
+    // Arcane Aim stacks, the timed buffs and the toggle skills change what the judge needs (the damage %, the switch of Mana Overload): refresh the snapshot and resend the Build when the stack count, the number of
+    // running timed buffs or the set of toggles that are on changed (the panel reads the snapshot every frame anyway; a solo session has no server, SendBuild is skipped).
     private void SyncArcaneBuild()
     {
-        if (_fighter.ArcaneStacks == _arcaneStacksSeen && _fighter.TimedBuffs.Count == _timedBuffsSeen) return;
+        if (_fighter.ArcaneStacks == _arcaneStacksSeen && _fighter.TimedBuffs.Count == _timedBuffsSeen && _togglesSeen.SetEquals(_fighter.Toggles.Keys)) return;
         _arcaneStacksSeen = _fighter.ArcaneStacks;
         _timedBuffsSeen = _fighter.TimedBuffs.Count;
+        _togglesSeen.Clear();
+        _togglesSeen.UnionWith(_fighter.Toggles.Keys);
         PushBuild();
     }
 }

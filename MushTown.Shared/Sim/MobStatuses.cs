@@ -27,6 +27,7 @@ public sealed class Dot
     public int NormalPct; // the damage % this DoT adds against a mob that is not a boss (WZ nbdR of Creeping Toxin; 0 for the others)
     public int Segments = 1; // how many separate hits one tick makes (Ignite's wall: WZ attackCount 3; the other DoTs hit once)
     public int Source; // which of one attacker's DoTs of the skill this is: 0 for the skills whose casts share one DoT on a mob (Poison Mist, Creeping Toxin), the zone's uid for a wall of Ignite (each wall has its own clock)
+    public IReadOnlyList<int> SkillList = Array.Empty<int>(); // WZ skillList of the skill (HitPipeline.Attack.SkillList): the toggle skills that give its ticks final damage
     public bool Direct; // the tick is a direct hit, not a DoT tick (Ignite's wall, the user's rule 2026-12-04): it can crit and takes the boost node's numbers of a hit
     public AttackElement Element;
     public Random Rng = null!;

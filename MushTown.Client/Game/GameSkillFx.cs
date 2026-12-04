@@ -51,6 +51,7 @@ public partial class MushTownGame
         foreach (var (id, clock) in _fighter.Toggles)
         {
             var wz = _wzSkills[id];
+            if (!wz.Art.ContainsKey("start")) continue; // a toggle with no aura (Mana Overload)
             foreach (string layer in new[] { "", "0" })
             {
                 var start = wz.Art["start" + layer];
@@ -67,6 +68,7 @@ public partial class MushTownGame
     // A toggle skill's aura goes out (the key, or the MP ran out): its end art plays once on the character's feet, both layers.
     private void SpawnAuraEnd(WzSkillData wz)
     {
+        if (!wz.Art.ContainsKey("end")) return; // a toggle with no aura (Mana Overload)
         foreach (string layer in new[] { "end", "end0" })
         {
             var art = wz.Art[layer];

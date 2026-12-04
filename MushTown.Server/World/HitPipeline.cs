@@ -36,6 +36,7 @@ public sealed class HitPipeline
         public int StunMs;
         public int NormalPct; // damage % against a mob that is not a boss (Creeping Toxin's WZ nbdR), in the same sum as the other damage %
         public int IedPct; // enemy DEF ignored by this skill (WZ ignoreMobpdpR), one more source beside the build's own and the mark's (each source is its own factor: DamageChain.CombineIedPct)
+        public IReadOnlyList<int> SkillList = Array.Empty<int>(); // WZ skillList of the skill: the toggle skills that give it final damage while they are on (Mana Overload: SkillBoost.ToggleFinal, made by SkillDef.JudgeNumbers at the cast); a hit with no skill list gets none
         public Func<Mob, double>? FinalPctOf; // final damage % this attack has against one mob (Creeping Toxin's blast on a mob a blast hit a moment ago: negative); null: none
         public bool Tick; // a DoT tick: it takes every bonus a hit takes (the user's rule: a tick is no special case) except these four: it never crits, rolls no status (no Weakness or mark roll),
         // takes no MP Eater, and adds no new status; the hit is flagged Dot. A direct tick (see Direct) does crit.
@@ -145,6 +146,7 @@ public sealed class HitPipeline
         double drain = drainPerLayer <= 0 ? 0
             : drainPerLayer * DrainLayers(a.Map, a.CasterX, a.CasterY, build.Passive(ElementalDrain.Max), a.Attacker, frames, a.Tick ? a.Skill : a.Dot?.Skill ?? 0);
         var hits = new List<MobWorld.Hit>();
+        double toggled = a.SkillList.Aggregate(0.0, (sum, toggle) => FinalBonus(sum, SkillBoost.GetNode(build, toggle, SkillBoost.ToggleFinal))); // a toggle skill that is on: its final damage, a factor of its own (a tick takes it too)
         foreach (var f in frames)
         {
             var m = f.M;
@@ -152,7 +154,7 @@ public sealed class HitPipeline
             double extraDmg = (a.Magic ? f.WeaknessPct + build.MagicDmgPct : 0) + f.MarkDmg + (m.Boss ? 0 : a.NormalPct) + SkillBoost.Get(build, a.Skill, SkillBoost.DamR);
             // The boost nodes of the skill (SkillBoost.Node: made from the node levels by BoostSkill.Expand at the cast): final damage is its own factor with the other final damage sources (a tick takes the DoT number, a direct
             // tick (Ignite's wall) the hit's), DEF ignored is one more factor with the skill's own (CombineIedPct: every source multiplies), crit rate points join the build's (a direct tick crits).
-            double extraFinal = FinalBonus(FinalBonus(FinalBonus(drain, f.Burning ? build.DotFinalPct : 0), a.FinalPctOf?.Invoke(m) ?? 0), SkillBoost.GetNode(build, a.Skill, a.Tick && !a.Direct ? SkillBoost.DamRFinalDot : SkillBoost.DamRFinal));
+            double extraFinal = FinalBonus(FinalBonus(FinalBonus(FinalBonus(drain, f.Burning ? build.DotFinalPct : 0), a.FinalPctOf?.Invoke(m) ?? 0), SkillBoost.GetNode(build, a.Skill, a.Tick && !a.Direct ? SkillBoost.DamRFinalDot : SkillBoost.DamRFinal)), toggled);
             var step2 = DamageChain.Prepare(build, m.Def, m.Level, m.ElemAttr, a.Element, a.Pct, m.Boss, extraDmg, extraFinal,
                 DamageChain.CombineIedPct(f.MarkIed, a.IedPct, SkillBoost.Get(build, a.Skill, SkillBoost.IgnoreMobpdpR), SkillBoost.GetNode(build, a.Skill, SkillBoost.IgnoreMobpdpR)), SkillBoost.GetNode(build, a.Skill, SkillBoost.Cr));
             Step2Count++;

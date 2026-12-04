@@ -149,6 +149,7 @@ public partial class MushTownGame
     // the ball to everyone (Net.Ball) and the hits later as MobHit.
     private void CastWzActive(WzSkillData wz)
     {
+        PayToggleCast(wz);
         string action = RollSwing();
         if (wz.Script.Count > 0) _script.Start(wz.Script);
         _fighter.StartAttack(wz.Script.Count > 0 ? wz.Script.Sum(s => s.DelayMs) : Delays(action, Chara?.Skin ?? 0).Sum(), AttackScale());
@@ -172,6 +173,15 @@ public partial class MushTownGame
         }
     }
 
+    // A cast of a skill whose WZ skillList names a toggle skill that is on (Mana Overload) pays that toggle's extra MP: its percent of the max MP, rounded down (SkillDef.ListedCastMpPct), on top of the skill's own MP. Not enough MP
+    // turns the toggle off and the cast goes without it (the Build is sent first, so the judge sees it off; the same as Inferno Aura at a payment it cannot make).
+    private void PayToggleCast(WzSkillData wz)
+    {
+        foreach (int id in _fighter.PayListedCast(_save!.Slots[_slot]!, wz, _wzSkills, MaxMpNow(), WzLv))
+            SkillNotice($"{_wzSkills[id].Name} turned off: not enough MP.");
+        SyncArcaneBuild();
+    }
+
     private bool IsToggleSkill(int id) => _wzSkills.TryGetValue(id, out var wz) && wz.Traits.HasFlag(SkillTraits.Toggle);
 
     // A toggle skill's key (SkillTraits.Toggle: Inferno Aura): off turns on when the first second's MP is there (Fighter.Toggle pays it), on turns off. It needs a judge to turn on (a pulse is a cast).
@@ -179,9 +189,20 @@ public partial class MushTownGame
     private void ToggleSkill(WzSkillData wz)
     {
         bool wasOn = _fighter.Toggles.ContainsKey(wz.SkillId);
-        if (_death.Dead || !wasOn && !HasJudge() || !_fighter.Toggle(_save?.Slots[_slot], wz, WzLv(wz))) return;
+        if (_death.Dead || !wasOn && !HasJudge()) return;
+        if (!_fighter.Toggle(_save?.Slots[_slot], wz, WzLv(wz)))
+        {
+            if (!wasOn && WzLv(wz) > 0 && _fighter.Cooldowns.GetValueOrDefault(wz.SkillId) > 0) SkillNotice($"{wz.Name} cannot be turned on while it is cooling down."); // the cooldown is the only reason a learned toggle is refused
+            return;
+        }
         PlaySfx("buff");
         if (wasOn) SpawnAuraEnd(wz);
+        else if (!wz.Common.ContainsKey("subTime")) // a toggle with no pulse (Mana Overload) shows its cast effect when it is turned on, and the others see it
+        {
+            SpawnCastFx(wz.SkillId, _mover.X, _mover.Y, _mover.FacingRight);
+            if (_net != null && _net.Connected) _net.SendSkillCast(wz.SkillId, 0);
+        }
+        SyncArcaneBuild(); // the judge learns the switch: the Build carries it
     }
 
     // The toggles that are on, one step: the MP they pay, the pulses that came due and the ones the MP ran out for (their aura goes out).
@@ -210,7 +231,12 @@ public partial class MushTownGame
     // to the server when a clock starts or ends). WZ has no body action, so there is no pose and no lock. The cast effects play and the others see them (SkillFx relay).
     private void CastTimedBuff(WzSkillData wz)
     {
-        if (!_fighter.TryCastTimedBuff(_skillCost, _save?.Slots[_slot], wz, WzLv(wz), CharaPassives(), (int)_stats.IntValue(StatKey.BUFF_DURATION_PCT))) return;
+        var chara = _save?.Slots[_slot];
+        if (!_fighter.TryCastTimedBuff(_skillCost, chara, wz, WzLv(wz), CharaPassives(), (int)_stats.IntValue(StatKey.BUFF_DURATION_PCT)))
+        {
+            if (WzLv(wz) > 0 && chara != null && _fighter.Cooldowns.GetValueOrDefault(wz.SkillId) <= 0 && wz.Common.ContainsKey("hpCon") && chara.Hp <= wz.Value("hpCon", WzLv(wz))) SkillNotice($"{wz.Name} needs more than {wz.Value("hpCon", WzLv(wz))} HP."); // a timed buff that costs HP is refused with the HP not above its cost
+            return;
+        }
         PlaySfx("buff");
         SpawnCastFx(wz.SkillId, _mover.X, _mover.Y, _mover.FacingRight);
         if (_net != null && _net.Connected) _net.SendSkillCast(wz.SkillId, 0);
