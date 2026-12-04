@@ -139,6 +139,21 @@ public sealed class WzSkillData
     public const int PoisonChain = 400021101;
     public const int PoisonChainMark = 400021102; // the child of Poison Chain: the poison on a mob (the numbers of its time and its beat, the mark over the head, the crystal)
     public const int PoisonChainBlast = 400021103; // the child of Poison Chain: one explosion of the poison (damage, attackCount, mobCount, the hit art)
+    // The 14 boost skills (Skill/40000.img, vSkill 2: a Matrix boost node's skills). Each adds to the 2nd to 4th job skills its WZ psdSkill names, at the level of its node (BoostSkill). Hidden: the skill window's page V lists them after the V skills when their node has a level (JobSkills.Listed).
+    public const int FlameOrbBoost = 400004177;
+    public const int PoisonBreathBoost = 400004178;
+    public const int IgniteBoost = 400004179;
+    public const int ExplosionBoost = 400004180;
+    public const int PoisonMistBoost = 400004181;
+    public const int TeleportMasteryBoost = 400004182;
+    public const int CreepingToxinBoost = 400004183;
+    public const int FlameHazeBoost = 400004184;
+    public const int MistEruptionBoost = 400004185;
+    public const int IfritBoost = 400004186;
+    public const int FlameSweepBoost = 400004187;
+    public const int MeteorShowerBoost = 400004188;
+    public const int InfernoAuraBoost = 400004189;
+    public const int MegiddoFlameBoost = 400004190;
     // WZ has Meditation as a buff, the user made it a passive (always on, no cast): the exporter forces its Kind, the client start checks it.
     public static readonly IReadOnlySet<int> UserPassives = new HashSet<int> { Meditation };
     public const int MagicGuard = 2000002;
@@ -189,6 +204,15 @@ public sealed class WzSkillData
 
     // WZ vSkill = 1: a V Matrix skill that has levels (the exporter reads only the value 1; WZ writes 2 on the boost skills, 400004177 and the like: a boost node adds to a skill, B5, and has no level of its own here). Its level is the level of its node (0 to MaxLevel; the Build carries it, see LevelKey); every other skill stands at its max level.
     public bool VSkill { get; set; }
+
+    // WZ vSkill = 2: a boost skill (a boost node's skill: it has a level, the level of its node, but only adds to other skills: BoostSkill). Its level is VMatrixData.BoostLevel; it has no LevelKey in the Build.
+    public bool Boost { get; set; }
+
+    // WZ psdSkill: the skills a boost skill adds to (a boost skill's list; every other skill's is empty). It also names the 6th job skills, which this game does not have.
+    public List<int> PsdSkills { get; set; } = new();
+
+    // The rows of the desc that WZ colours (the #c span: "Lv. 20 - Max Targets: +1"): the skill tooltip draws them in orange below the description. A boost skill has them; the other skills have none.
+    public List<string> Milestones { get; set; } = new();
 
     // String.wz h as written (the #names not filled): kept for a V skill only, SkillText.EffectAt fills it at the level of the node.
     public string EffectTemplate { get; set; } = "";

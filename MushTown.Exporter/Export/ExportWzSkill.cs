@@ -49,10 +49,14 @@ public static partial class Export
             }
             data.Name = Text(strNode.Nodes["name"]);
             var values = WzSkillValues(baseRoot, id);
-            data.Desc = SkillText.Lines(Fill(Text(strNode.Nodes["desc"]), values, data.MaxLevel));
+            string descText = Text(strNode.Nodes["desc"]);
+            int coloured = data.Boost ? descText.IndexOf("#c", StringComparison.Ordinal) : -1; // a boost skill's desc ends with the coloured rows "Lv. 20 - ..." (#c ... #): they are the Milestones, the rest is the Desc
+            if (coloured >= 0) data.Milestones = SkillText.Lines(Fill(descText[coloured..], values, data.MaxLevel));
+            data.Desc = SkillText.Lines(Fill(coloured >= 0 ? descText[..coloured] : descText, values, data.MaxLevel));
             string effectText = exporter?.EffectText ?? Text(strNode.Nodes["h"]);
-            if (data.VSkill) data.EffectTemplate = effectText; // a V skill's text is filled again at the level of its node: it keeps the template
-            data.Effect = data.VSkill ? SkillText.EffectAt(data, data.MaxLevel) : SkillText.Lines(Fill(effectText, values, data.MaxLevel)); // a V skill fills it the way the client does
+            bool atNodeLevel = data.VSkill || data.Boost; // a V skill's or a boost skill's text is filled again at the level of its node: it keeps the template
+            if (atNodeLevel) data.EffectTemplate = effectText;
+            data.Effect = atNodeLevel ? SkillText.EffectAt(data, data.MaxLevel) : SkillText.Lines(Fill(effectText, values, data.MaxLevel)); // filled the way the client does
             if (data.Kind == WzSkillData.KindPassive) data.Desc = data.Desc.Where(l => !l.StartsWith("Can be toggled")).ToList(); // a passive is always on here (the user's rule for always-on skills): no switch line (WZ has it for Ignite and Teleport Mastery)
             exporter?.AdjustText(data);
             data.Icon = $"skill/wz/{id}/icon.png";
@@ -272,7 +276,9 @@ public static partial class Export
         if (WzSkillData.ActionScripts.Contains(id)) data.Script = ReadActionScript(chara, data.Actions[0]); // the other skills still play a plain swing
         data.ElemAttr = Text(node.Nodes["elemAttr"]);
         data.Invisible = node.Nodes["invisible"] != null;
-        data.VSkill = Text(node.Nodes["vSkill"]) == "1"; // WZ vSkill 1 is a V skill that has levels; 2 is a boost skill (a boost node adds to a skill, B5): it has no level of its own
+        data.VSkill = Text(node.Nodes["vSkill"]) == "1"; // WZ vSkill 1 is a V skill that has levels; 2 is a boost skill (BoostSkill: a boost node adds to other skills): it has the level of its node but none in the Build
+        data.Boost = Text(node.Nodes["vSkill"]) == "2";
+        if (data.Boost) data.PsdSkills = node.Nodes["psdSkill"]!.Nodes.Select(n => int.Parse(n.Text, CultureInfo.InvariantCulture)).ToList();
         // No mpCon: always on (passive). info.type 10: a timed self effect (buff). Else cast for an effect.
         // Meditation is the exception: WZ has it as a buff, the user made it a passive (always-on magic attack, no cast). A spec that names a kind (ExportSpec.Kind) wins, below.
         data.Kind = !data.Common.ContainsKey("mpCon") || WzSkillData.UserPassives.Contains(id) ? WzSkillData.KindPassive

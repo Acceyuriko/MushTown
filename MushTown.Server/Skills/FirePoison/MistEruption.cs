@@ -21,7 +21,7 @@ namespace MushTown.Skills;
 //   its own ticks, so it counts as one layer without being forced in.
 //   Cooldown: WZ String of Mist Eruption: "If the mist explodes successfully, the cooldown of Flame Haze will reset." The wiki does not say what successful is: the leader's call (2026-11-29, 未核实) is at
 //   least one mist blown up AND at least one mob hit; a blast of empty mists resets nothing. The owner is told (Net.CooldownReset).
-//   Hyper passives: damR and ignoreMobpdpR are added in HitPipeline (ResolveWz tags the hits with the skill).
+//   Hyper passives: damR and ignoreMobpdpR are added in HitPipeline (ResolveWz tags the hits with the skill). The boost node (BoostSkill, MushTown.Shared/Skill/BoostSkill.cs) adds its targetPlus_5th to mobCount here, and its final damage, DEF ignored and crit rate in HitPipeline.
 //   Modifies Poison Mist: the passive of this skill raises Poison Mist's DoT percent when the caster learned it (the passive MistEruption.PoisonMistDot, WZ x = 300 at max level: the WZ table of Poison Mist itself still says
 //   240); MobWorld.MakeDot asks it (Modifies, DotPct), so Poison Mist's cast and Flame Haze's mist both take it.
 [ServerSkill(WzSkillData.MistEruption)]
@@ -46,7 +46,7 @@ internal sealed class MistEruptionServer : SkillBehavior
     {
         var w = c.World;
         var wz = c.Wz;
-        int mobCount = (int)wz.Value("mobCount", wz.MaxLevel);
+        int mobCount = (int)wz.Value("mobCount", wz.MaxLevel) + SkillBoost.GetNode(c.Build, wz.SkillId, SkillBoost.TargetPlus); // a boost node adds mobs
         int segments = (int)wz.Value("attackCount", wz.MaxLevel);
         Func<Mob, double> dotLayerBonus = m => DoTLayerFinalPct(m.Statuses.DotCount(c.Attacker));
         var hits = new List<MobWorld.Hit>();

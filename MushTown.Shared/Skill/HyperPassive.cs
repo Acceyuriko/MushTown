@@ -17,6 +17,18 @@ public static class SkillBoost
 
     // The boost the build has on this skill's field (0 when no hyper passive gives one).
     public static int Get(Build build, int skill, string field) => build.Passive(Of(skill, field));
+
+    // The numbers a Matrix boost node gives a skill (BoostSkill): their own names ("node." + field), so they never meet the hyper passives' numbers of the same WZ field (ignoreMobpdpR is in both).
+    // DamRFinal is the final damage % (HitPipeline: its own bucket, with the Final Damage sources) and DamRFinalDot the same number for the ticks of the skill's DoT (a boost that says "Excluding Damage Over Time" has only the first);
+    // IgnoreMobpdpR is DEF ignored % (added to the skill's, as a hyper passive's), Cr crit rate points (a hit; a tick never crits), TargetPlus more mobs the skill can hit.
+    public const string DamRFinal = "damR_5th";
+    public const string DamRFinalDot = "damR_5th.dot";
+    public const string Cr = "cr";
+    public const string TargetPlus = "targetPlus_5th";
+
+    public static PassiveKey Node(int skill, string field) => new(skill, "node." + field);
+
+    public static int GetNode(Build build, int skill, string field) => build.Passive(Node(skill, field));
 }
 
 // The base of a hyper passive (a 4th job passive (listed on page IV) that changes one number of one skill). The skill's own class names the boosted skill (Target) and the field; the number is the

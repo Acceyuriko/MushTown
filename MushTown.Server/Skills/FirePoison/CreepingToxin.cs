@@ -21,6 +21,7 @@ namespace MushTown.Skills;
 //   hit within `t` seconds before (WZ t 0.4: the world time of the last blast hit on that mob) takes u2 percent less FINAL damage from this blast (WZ u2 60: the final damage zone of this attack only); every blast
 //   hit sets the time again. Then every ripe pool of the caster's whose puddle touches the box of this blast is set to blow up one chain wait later (WZ y of the blast, 60 x 10 ms, 未核实 unit), for free (the blast
 //   event says paid false). The blasted pool itself grows back: it is there again after the wait of WZ y of Creeping Toxin (120 x 10 ms, 未核实 unit) and the steps from the totem, and ripe w2 ms after that.
+//   Boost node (BoostSkill): its targetPlus_5th is added to the blast's mobCount (the Build of the totem's cast); its final damage, DEF ignored and crit rate are added in HitPipeline.
 //   "Next to" is the developer's reading (未核实: WZ only says "nearby"): a pool whose puddle comes within the half width of the blast box (rb 190) of the middle of this pool. 未核实 too (the developer's readings,
 //   WZ and the user say nothing): the chain runs only between pools of the same caster; the cut window of u2 is kept per caster (ToxinBlastLog); the damage uses the Build of the cast of Creeping Toxin (the
 //   totem's moment), not the attributes of the fire hit that sets the blast off.
@@ -135,7 +136,7 @@ internal sealed class ToxinPools : Component, ISummonPart
         w.Events.Raise(new PoolBlastEvent(ZoneUid, index, u.Map, attacker, paid));
         float centerY = u.Y - WzSkillData.ToxinBlastRisePx; // the blast bursts in the air: its box and its art are centred here (the client draws it at the same place)
         var targets = w.Lives.Where(m => m.Map == u.Map && child.InBodyRect(m.X - pool.Center, m.Y - centerY, m.BodyH, true))
-            .OrderBy(m => (m.X - pool.Center) * (m.X - pool.Center) + (m.Y - centerY) * (m.Y - centerY)).Take((int)child.Value("mobCount", child.MaxLevel)).ToList();
+            .OrderBy(m => (m.X - pool.Center) * (m.X - pool.Center) + (m.Y - centerY) * (m.Y - centerY)).Take((int)child.Value("mobCount", child.MaxLevel) + SkillBoost.GetNode(Build, wz.SkillId, SkillBoost.TargetPlus)).ToList(); // a boost node adds mobs
         long window = (long)(wz.Value("t", wz.MaxLevel) * 1000);
         double cut = wz.Value("u2", wz.MaxLevel);
         var last = LogOf(w).Last;

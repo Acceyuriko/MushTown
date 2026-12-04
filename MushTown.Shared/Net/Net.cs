@@ -214,7 +214,7 @@ public static class Net
 
     // The Build body: the stats (three 8 byte numbers and 14 ints), then the passive numbers as a count and that many (skill, name, value). The client writes it, the server reads it.
     // The two sides must be the same version: there is no field list to match, the layout is the code of these two methods.
-    // A Build is held to the 1024 byte frame, which is about 40 and some passive numbers.
+    // A Build is held to NetReader.MaxFrame. With the V Matrix boost nodes at level 60 a Fire/Poison mage's Build is about 1.9 KB (about 80 passive numbers of 25 bytes: 20 of the job's own, 59 of the boost nodes, the V levels).
     public static void WriteBuild(BinaryWriter w, Build build)
     {
         w.Write(build.Str);
@@ -683,6 +683,9 @@ public readonly record struct PartyAskEvent(int Id, string Name);
 // TCP splits and merges at will, so one Feed can yield zero, one, or more.
 public sealed class NetReader
 {
+    // The largest frame. The Build is the largest (see Net.WriteBuild): 4096 is twice its worst case today (about 1.9 KB); a frame bigger than that is not a Build.
+    public const int MaxFrame = 4096;
+
     private readonly List<byte> _buf = new();
 
     public List<byte[]> Feed(byte[] chunk, int count)
@@ -692,7 +695,7 @@ public sealed class NetReader
         while (_buf.Count >= 4)
         {
             int len = _buf[0] | (_buf[1] << 8) | (_buf[2] << 16) | (_buf[3] << 24);
-            if (len < 1 || len > 1024)
+            if (len < 1 || len > MaxFrame)
                 throw new InvalidDataException($"bad net frame length: {len}");
             if (_buf.Count < 4 + len) break;
             byte[] payload = new byte[len];

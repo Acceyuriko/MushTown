@@ -624,7 +624,7 @@ public sealed class MobWorld
         };
         if (ServerSkills.Default.Find(wz.SkillId)?.OnCast(cast) == true)
             return new List<Hit>();
-        int mobCount = wz.IsSingleTarget ? 1 : (int)wz.Value("mobCount", build); // a single-target skill (no lt/rb, Flame Haze) has no mobCount
+        int mobCount = wz.IsSingleTarget ? 1 : (int)wz.Value("mobCount", build) + SkillBoost.GetNode(build, wz.SkillId, SkillBoost.TargetPlus); // a single-target skill (no lt/rb, Flame Haze) has no mobCount; a boost node adds mobs
         int segments = (wz.Common.ContainsKey("attackCount") ? (int)wz.Value("attackCount", build) : 1) + SkillBoost.Get(build, wz.SkillId, SkillBoost.AttackCount); // no attackCount: one hit (Teleport Mastery); a hyper passive adds hits (Flame Sweep - Extra Strike)
         bool ball = wz.BallFrames.Count > 0; // a ball skill throws its art (Flame Haze too, once the exporter saves its ball)
         int attackDelay = wz.AttackDelayMs; // the ball appears when the body action reaches its attack frame

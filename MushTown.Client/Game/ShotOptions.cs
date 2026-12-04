@@ -17,6 +17,7 @@ public sealed record ShotOptions
     public int Talk { get; set; } // --talk <npc>: which NPC the talk shot opens
     public int Job { get; set; } // --job <id>: which class the shot poses (stat and skill shots: the demo plays it)
     public int SkillTab { get; set; } = 1; // --skilltab: which tab the skill window opens on (0 beginner, 1 Warrior, ...)
+    public int BLevel { get; set; } = -1; // --blevel <0..60>: the level of every boost node of the shot's character (Matrix boost nodes; -1: they stay at their free level, 0)
     public int VLevel { get; set; } = -1; // --vlevel <0..30>: the level of the DoT Punisher node of the shot's character (the other V nodes stay at their free level); -1: all at the free level
     public bool Wear { get; set; } // --wear: the demo wears its whole EQUIP bag
     public string? WearOnly { get; set; } // --wear-only: keep only these comma-separated slots

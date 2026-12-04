@@ -221,9 +221,22 @@ public partial class MushTownGame
     }
 
     // A V skill node whose skill has an effect in this game (its WZ skill is exported and is not NoEffectYet: A1 to A4b make them): the tip is the skill window's tooltip at the node's level (the same view the skill window shows, SkillViewOf).
-    // The other nodes (no effect yet, and the boost nodes: B5 adds their rows) keep the WZ description.
-    internal SkillView? NodeSkillView(VNode node) =>
-        node.Kind == NodeKind.Boost ? null : node.Skills.Where(id => _wzSkills.TryGetValue(id, out var wz) && wz.VSkill && !wz.Traits.HasFlag(SkillTraits.NoEffectYet)).Select(SkillViewOf).FirstOrDefault();
+    // A boost node (1 to 3 boost skills) shows its own name and WZ description, the milestone rows of its skills and one effect row for each skill, at the node's level. A node of several skills shows the rows
+    // in a group for each skill (the skill's name, then its own rows): the skills of a node have not the same rows (Explosion: a target, Poison Mist: crit rate).
+    // The other nodes (no effect yet) keep the WZ description.
+    internal SkillView? NodeSkillView(VNode node)
+    {
+        if (node.Kind != NodeKind.Boost)
+            return node.Skills.Where(id => _wzSkills.TryGetValue(id, out var wz) && wz.VSkill && !wz.Traits.HasFlag(SkillTraits.NoEffectYet)).Select(SkillViewOf).FirstOrDefault();
+        var views = node.Skills.Select(SkillViewOf).ToList();
+        return views[0]! with
+        {
+            Name = node.Name,
+            Desc = new[] { node.Desc },
+            Effect = views.SelectMany(v => v!.Effect).ToList(),
+            Milestones = views.Count == 1 ? views[0]!.Milestones : views.SelectMany(v => v!.Milestones.Prepend(v.Name)).ToList(),
+        };
+    }
 
     internal VMatrixData VMatrix => _vmatrix;
 

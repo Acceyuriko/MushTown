@@ -244,8 +244,8 @@ public partial class MushTownGame
     // The level of a WZ skill the character stands at: 0 when the character's job does not have it; a V skill stands at the level of its V Matrix node (0: it cannot be cast, SkillCost.Pay), any other at its max level.
     private int WzLv(WzSkillData wz) => _save?.Slots[_slot] is { } chara && JobSkills.Has(chara.Job, wz.SkillId) ? wz.VSkill ? NodeLevelOf(wz) : wz.MaxLevel : 0;
 
-    // The level of the V Matrix node that raises a V skill (the character's save: the Build carries the same number to the server).
-    private int NodeLevelOf(WzSkillData wz) => _save?.Slots[_slot] is { } chara ? VMatrix.SkillLevel(chara, wz.SkillId) : 0;
+    // The level of the V Matrix node of a V skill or a boost skill (the character's save: the Build carries the same number to the server; a boost skill's node does not raise it, it gives its numbers: BoostNumbers).
+    private int NodeLevelOf(WzSkillData wz) => _save?.Slots[_slot] is { } chara ? wz.Boost ? VMatrix.BoostLevel(chara, wz.SkillId) : VMatrix.SkillLevel(chara, wz.SkillId) : 0;
 
     // Infinity's 5 s tick: restore WZ s percent of each pool (only a Fire/Poison Mage with the skill has it).
     private void PayoutInfinity()

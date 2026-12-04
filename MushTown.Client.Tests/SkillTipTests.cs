@@ -46,4 +46,22 @@ public class SkillTipTests
         Assert.AreEqual(270, box.W);
         Assert.IsTrue(box.H < MushTownGame.GameHeight);
     }
+
+    // A boost skill's tip (the reference picture): the orange milestone rows follow the description after one empty row, so the box is taller by (1 + rows) lines than the same view without them.
+    [TestMethod]
+    public void Milestones_AddAnEmptyRowAndTheirOwnRows_BelowTheDescription()
+    {
+        using var ui = new UiText(null!, "no-fonts");
+        var plain = new SkillView("Flame Orb Boost", "icon", 60, 60, new[] { "Enhances Flame Orb." }, new[] { "Flame Orb Final Damage: +300%" }, 400004177, true);
+        var withRows = plain with { Milestones = new[] { "Lv. 20 - Max Targets: +1", "Lv. 40 - Ignore Defense: +20%" } };
+        var a = SkillTip.Measure(ui, plain, 66, 66, Defaults);
+        var b = SkillTip.Measure(ui, withRows, 66, 66, Defaults);
+        Assert.AreEqual(0, a.Milestones.Count);
+        CollectionAssert.AreEqual(withRows.Milestones.ToList(), b.Milestones);
+        Assert.AreEqual(a.W, b.W);
+        Assert.IsTrue(b.LineY >= a.LineY && b.H >= a.H, "the box does not shrink");
+        var tall = SkillTip.Measure(ui, plain with { Desc = new[] { "x", "x", "x" } }, 40, 40, Defaults); // a short icon frame and three description lines: the text decides the height of the top part
+        var tallRows = SkillTip.Measure(ui, withRows with { Desc = new[] { "x", "x", "x" } }, 40, 40, Defaults);
+        Assert.AreEqual(16 * (1 + 2), tallRows.LineY - tall.LineY, "an empty row and two rows");
+    }
 }

@@ -212,6 +212,7 @@ public partial class MushTownGame
                 int level = i % 4 == 0 ? 0 : i % 4 == 1 ? node.MaxLevel : i % 4 == 2 ? 7 : 1;
                 if (level != VMatrixData.FreeLevel(node)) chara.NodeLevels[node.Id] = level;
             }
+            PoseVLevel(); // --blevel: every boost node at one level (their tip)
             ShowWindow(HotkeyAction.VMatrix);
         }
         if (shotScreen is "vmatrixup" or "vmatrixfx" or "vmatrixresult" or "vmatrixreset" or "vmatrixshort")
@@ -338,9 +339,11 @@ public partial class MushTownGame
         if (shotScreen != null) GameLog("MushTown saves menu shot");
     }
 
-    // --vlevel: the DoT Punisher node of the shot's character stands at that level (0 hides the skill on the V page); no option, no change.
+    // --vlevel: the DoT Punisher node of the shot's character stands at that level (0 hides the skill on the V page); --blevel: every boost node does; no option, no change.
     private void PoseVLevel()
     {
         if (_shot.VLevel >= 0) Chara!.NodeLevels[VMatrix.Nodes.First(n => n.Skills.Contains(WzSkillData.DotPunisher)).Id] = _shot.VLevel;
+        if (_shot.BLevel >= 0)
+            foreach (var node in VMatrix.Nodes.Where(n => n.Kind == NodeKind.Boost)) Chara!.NodeLevels[node.Id] = _shot.BLevel;
     }
 }

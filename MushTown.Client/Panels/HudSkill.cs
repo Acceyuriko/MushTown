@@ -71,8 +71,9 @@ public partial class MushTownGame
     internal SkillView? SkillViewOf(int id)
     {
         if (!_wzSkills.TryGetValue(id, out var wz)) return null;
-        int level = wz.VSkill ? NodeLevelOf(wz) : wz.MaxLevel; // a V skill shows the numbers of its node's level, any other skill those of its max level
-        return new SkillView(wz.Name, wz.Icon, wz.MaxLevel, level, wz.Desc, wz.VSkill ? SkillText.EffectAt(wz, level) : wz.Effect, id, wz.Kind == WzSkillData.KindPassive);
+        bool atNode = wz.VSkill || wz.Boost;
+        int level = atNode ? NodeLevelOf(wz) : wz.MaxLevel; // a V skill and a boost skill show the numbers of their node's level, any other skill those of its max level
+        return new SkillView(wz.Name, wz.Icon, wz.MaxLevel, level, wz.Desc, atNode ? SkillText.EffectAt(wz, level) : wz.Effect, id, wz.Kind == WzSkillData.KindPassive) { Milestones = wz.Milestones };
     }
 
     // The skill a key or a quick slot binds: its view, null when the cell binds no skill.
@@ -231,9 +232,13 @@ public partial class MushTownGame
 }
 
 // One skill of a page, as the cell and the tooltip show it: a job skill or a default
-// passive (SkillId 0). The numbers are those of Level (the max level, or the node level of a V skill), read once when the page is built.
+// passive (SkillId 0). The numbers are those of Level (the max level, or the node level of a V skill or a boost skill), read once when the page is built.
+// Milestones are the orange rows under the description ("Lv. 20 - Max Targets: +1": a boost skill's).
 public sealed record SkillView(string Name, string Icon, int MaxLevel, int Level,
-    IReadOnlyList<string> Desc, IReadOnlyList<string> Effect, int SkillId, bool Passive);
+    IReadOnlyList<string> Desc, IReadOnlyList<string> Effect, int SkillId, bool Passive)
+{
+    public IReadOnlyList<string> Milestones { get; init; } = Array.Empty<string>();
+}
 
 // One page tab: the official Roman numeral art (the selected tab is orange).
 public sealed class SkillTabArt : Component, IDrawable
@@ -298,6 +303,9 @@ public sealed class SkillCell : Component, IDrawable
 // The tip layer draws it next to the cursor.
 public sealed class SkillTip : Component
 {
+    // The colour of the milestone rows (WZ colours them with #c: orange in the reference picture).
+    private static readonly Color MilestoneInk = new(255, 153, 0);
+
     private readonly Func<SkillView?> _view;
     public SkillTip(Func<SkillView?> view) => _view = view;
 
@@ -309,8 +317,8 @@ public sealed class SkillTip : Component
     // The size of the box of one view and the lines of its text. The width starts at tipW and grows by tipWStep until the box is not taller than the screen: a long text
     // (Poison Chain's is 30 lines beside the icon at 270 px) would make the box taller than the screen, and the anchor cannot put such a box anywhere. Tops: topY = the icon row, lineY = the dotted
     // line, levelY = the first row of the current level and the effect. Header 1 = the "[Current Level]" row is drawn: a V skill at level 0 has no current level and no effect, so no row
-    // (the leader's call: the reference picture has no such case).
-    internal readonly record struct TipBox(int W, List<string> Desc, List<string> Effect, int TopY, int LineY, int LevelY, int Header, int H);
+    // (the leader's call: the reference picture has no such case). Milestones: the orange rows, one line each (never wrapped: the box grows to the longest); they follow the description after one empty row.
+    internal readonly record struct TipBox(int W, List<string> Desc, List<string> Milestones, List<string> Effect, int TopY, int LineY, int LevelY, int Header, int H);
 
     internal static TipBox Measure(UiText ui, SkillView view, int frameW, int frameH, Func<string, int, int> get)
     {
@@ -320,12 +328,13 @@ public sealed class SkillTip : Component
         for (int w = get("tipW", 270); ; w += get("tipWStep", 30))
         {
             var desc = view.Desc.SelectMany(t => ui.Wrap(t, w - textX - pad)).ToList();
+            var milestones = view.Milestones.ToList(); // one line each: Draw widens the box to the longest
             var effect = view.Effect.SelectMany(t => ui.Wrap(t, w - pad * 2)).ToList();
-            int topH = Math.Max(frameH, (1 + desc.Count) * gap); // the master level line and the description
+            int topH = Math.Max(frameH, (1 + desc.Count + (milestones.Count > 0 ? 1 + milestones.Count : 0)) * gap); // the master level line, the description and the milestones
             int topY = pad + gap + get("tipTitleGap", 6), lineY = topY + topH + get("tipSectionGap", 8);
             int levelY = lineY + get("tipLineGap", 3) + get("tipSectionGap", 8);
             int h = levelY + (header + effect.Count) * gap + pad;
-            if (h <= MushTownGame.GameHeight) return new TipBox(w, desc, effect, topY, lineY, levelY, header, h);
+            if (h <= MushTownGame.GameHeight) return new TipBox(w, desc, milestones, effect, topY, lineY, levelY, header, h);
         }
     }
 
@@ -338,12 +347,15 @@ public sealed class SkillTip : Component
         var m = Measure(gfx.Ui, view, frame.Width, frame.Height, lay.Get);
         int textX = pad + frame.Width + lay.Get("tipIconGap", 8);
         var title = gfx.Ui.GetSmall(view.Name);
-        var side = new List<(Texture2D Tex, Color Ink)> { (gfx.Ui.GetSmall($"[Master Level: {view.MaxLevel}]"), Color.White) };
+        var side = new List<(Texture2D? Tex, Color Ink)> { (gfx.Ui.GetSmall($"[Master Level: {view.MaxLevel}]"), Color.White) };
         foreach (string wrapped in m.Desc)
             side.Add((gfx.Ui.GetSmall(wrapped), new Color(221, 221, 226)));
+        if (m.Milestones.Count > 0) side.Add((null, Color.White)); // the empty row between the description and the milestones
+        foreach (string wrapped in m.Milestones)
+            side.Add((gfx.Ui.GetSmall(wrapped), MilestoneInk));
         var effect = m.Effect.Select(gfx.Ui.GetSmall).ToList();
         // The wrap measures a little narrower than the drawn text: the box grows to the widest line.
-        int w = Math.Max(m.W, Math.Max(textX + side.Max(l => l.Tex.Width) + pad, effect.Count == 0 ? 0 : effect.Max(t => t.Width) + pad * 2));
+        int w = Math.Max(m.W, Math.Max(textX + side.Max(l => l.Tex?.Width ?? 0) + pad, effect.Count == 0 ? 0 : effect.Max(t => t.Width) + pad * 2));
         int titleY = pad, topY = m.TopY, lineY = m.LineY, levelY = m.LevelY, header = m.Header;
         var box = anchor.At(gfx, w, m.H);
         NineSlice.Draw(gfx, "skill_tip", box);
@@ -357,7 +369,7 @@ public sealed class SkillTip : Component
         int y = box.Y + topY;
         foreach (var (tex, ink) in side)
         {
-            gfx.Sb.Draw(tex, new Vector2(box.X + textX, y), ink);
+            if (tex != null) gfx.Sb.Draw(tex, new Vector2(box.X + textX, y), ink);
             y += gap;
         }
         var west = gfx.Tex("ui/skill_tip_dotw.png"); var centre = gfx.Tex("ui/skill_tip_dotc.png"); var east = gfx.Tex("ui/skill_tip_dote.png");

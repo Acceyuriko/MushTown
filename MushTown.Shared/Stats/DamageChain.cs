@@ -244,7 +244,7 @@ public static class DamageChain
     // The part of the chain that does not depend on the dice (the panel range, the damage and final zones, the skill percent, DEF, element, level).
     public static HitBase Prepare(Build build, double mobDef, int mobLevel, string mobElemAttr = "",
         AttackElement element = AttackElement.Physical, int skillPct = 100, bool boss = false, double extraDmgPct = 0,
-        double extraFinalPct = 0, double extraIedPct = 0)
+        double extraFinalPct = 0, double extraIedPct = 0, double extraCritPct = 0)
     {
         var weapon = StatTables.Weapon((WeaponType)build.WeaponType);
         long statValue = StatValue(build.Str, build.Dex);
@@ -259,7 +259,7 @@ public static class DamageChain
         double level = mobLevel <= 0 ? 1.0 : LevelMultiplier(build.Level, mobLevel);
         double elemMult = string.IsNullOrEmpty(mobElemAttr) ? 1.0 : MobElemAttr.Multiplier(mobElemAttr, element, build.IgnoreElemPct);
         return new HitBase(statValue, minActual, maxActual, minPanel, maxPanel, minSkill, maxSkill,
-            Math.Clamp(build.CritPct, 0.0, 100.0), build.CritDamage, defense, elemMult, level);
+            Math.Clamp(build.CritPct + extraCritPct, 0.0, 100.0), build.CritDamage, defense, elemMult, level);
     }
 
     // One segment: only the two dice are used (roll01 picks the point between min and max, crit01 decides the crit).

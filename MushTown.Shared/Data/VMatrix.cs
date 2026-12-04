@@ -81,6 +81,14 @@ public sealed class VMatrixData
     public IEnumerable<(PassiveKey Key, int Value)> SkillLevels(CharaSlot chara) =>
         Nodes.Where(n => n.Kind != NodeKind.Boost).SelectMany(n => n.Skills.Select(skill => (WzSkillData.LevelKey(skill), Level(chara, n))));
 
+    // The level of the boost node that holds this boost skill (0: no node, or the node is at level 0).
+    public int BoostLevel(CharaSlot chara, int skill) =>
+        Nodes.Where(n => n.Kind == NodeKind.Boost && n.Skills.Contains(skill)).Select(n => Level(chara, n)).FirstOrDefault();
+
+    // The numbers the boost nodes give the skills they boost: each boost skill at the level of its node (BoostSkill.NodeNumbers). The Build carries them to the server.
+    public IEnumerable<(PassiveKey Key, int Value)> BoostNumbers(CharaSlot chara, IReadOnlyDictionary<int, WzSkillData> skills) =>
+        Nodes.Where(n => n.Kind == NodeKind.Boost).SelectMany(n => n.Skills.SelectMany(id => ((BoostSkill)SkillRegistry.Default.Find(id)!).NodeNumbers(skills[id], Level(chara, n))));
+
     // The level of one skill (0: no node raises it, or its node is at level 0).
     public int SkillLevel(CharaSlot chara, int skill) => SkillLevels(chara).Where(l => l.Key == WzSkillData.LevelKey(skill)).Select(l => l.Value).FirstOrDefault();
 
