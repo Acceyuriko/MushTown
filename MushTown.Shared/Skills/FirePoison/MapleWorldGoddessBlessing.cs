@@ -19,9 +19,11 @@ namespace MushTown.Skills;
 //   WZ's h says "Increases stat bonuses as Maple Warrior by #x%"; x = 100+10*x = 110..400, and WZ skillList names the 54 skills' Maple Warriors (a
 //   fire/poison mage's is 2121000). "Needs Maple Warrior" only means one of those skills must be learned; this game gives every character Maple Warrior
 //   as a default account passive (DefaultPassives.MapleWarrior, 15% of the pure stat), so the condition is always met. The user settled the value on
-//   2026-12-05: the buff's extra stat is 15% x (#x/100 - 1) of the pure stat (30: 15% x 3 = 45%, so 60% with the default 15%; 1: 1.5%, so 16.5%).
-//   TimedStats adds it as FLAT stat points on STR/DEX/INT/LUK, the same keys and unit as DefaultPassives.MapleWarrior, from StatSource.Buff, so both the
-//   stat panel and the Build (main stat -> damage) carry it. The tooltip's "by #x%" is therefore true at the node's level.
+//   2026-12-05 (ticket T-20261205122804): reading (2), the buff's extra stat is 15% x (#x/100) of the pure stat, so at 30 it is 15% x 4 = 60% by
+//   itself, 75% with the default 15%; at 1 it is 15% x 1.1 = 16.5%, 31.5% with the passive. Basis: the Korean "추가 증가" (additional increase) and
+//   "400% 추가", plus the user's 2026-12-05 decision. TimedStats adds it as FLAT stat points on STR/DEX/INT/LUK, the same keys and unit as
+//   DefaultPassives.MapleWarrior, from StatSource.Buff, so both the stat panel and the Build (main stat -> damage) carry it. The tooltip's "by #x%"
+//   is therefore true at the node's level.
 // Shot:
 //   --skill 400001042 --job 210 --clevel 30 --flyms <ms> casts it: the cast frames play, and the stat window's stat rows and damage row / buff bar show it.
 [Skill(WzSkillData.MapleWorldGoddessBlessing, StatTables.FirePoisonMage, Page = 4, Slot = 12)]
@@ -36,10 +38,11 @@ public sealed class MapleWorldGoddessBlessing : SkillDef
     {
         yield return new(StatKey.DAMAGE_PCT, StatValueType.FLAT, wz.Value("indieDamR", level), StatSource.Buff, wz.Name);
 
-        // The Maple Warrior part: Maple Warrior's own 15% of the pure stat, times WZ #x/100 (x = 100+10*level). At 30 that is 15% * 400% = 60%: the 15% the
-        // default passive already gives plus this buff's 45%; at 1 it is 1.5%, so 16.5% with the passive. Same keys and FLAT stat points as DefaultPassives.MapleWarrior.
+        // The Maple Warrior part (reading (2), ticket T-20261205122804): Maple Warrior's own 15% of the pure stat, times WZ #x/100 (x = 100+10*level). At 30
+        // that is 15% * 400% = 60% added by this buff, 75% with the default passive's 15%; at 1 it is 15% * 110% = 16.5% (31.5% with the passive). Same keys
+        // and FLAT stat points as DefaultPassives.MapleWarrior.
         if (chara == null) yield break;
-        double pct = DefaultPassives.MapleWarriorPct * (wz.Value("x", level) / 100.0 - 1.0);
+        double pct = DefaultPassives.MapleWarriorPct * (wz.Value("x", level) / 100.0);
         foreach (var (key, pure) in new[] { (StatKey.STR, chara.Str), (StatKey.DEX, chara.Dex), (StatKey.INT, chara.Int), (StatKey.LUK, chara.Luk) })
             yield return new(key, StatValueType.FLAT, Math.Floor(pure * pct / 100.0), StatSource.Buff, wz.Name);
     }

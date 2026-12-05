@@ -116,27 +116,44 @@ public class C8CommonVSkillsTests
         }
     }
 
-    // The Maple Warrior part is 15% x (#x/100 - 1) of the pure stat: at 30, 45% (450 of 1000), so 60% with Maple Warrior's own 15% (150); at 1, 1.5% (15), so 16.5%.
+    // The Maple Warrior part is 15% x (#x/100) of the pure stat (reading (2), ticket T-20261205122804): at 30, 60% of each pure stat
+    // (600/1200/1800/2400 for 1000/2000/3000/4000), so 75% with Maple Warrior's own 15%; at 1, 16.5% (165/330/495/660).
+    // All four stats get it, as FLAT, so gear % raises it but gear FLAT does not enlarge it.
     [TestMethod]
-    public void Goddess_StatBonus_IsMapleWarriorAtX()
+    public void Goddess_StatBonus_IsMapleWarriorAtX_OnAllFourStats_AndGearPercentRaisesIt()
     {
         var wz = Goddess();
         var def = SkillRegistry.Default.Find(WzSkillData.MapleWorldGoddessBlessing)!;
-        var chara = new CharaSlot { Level = 200, Str = 1000, Dex = 1000, Int = 1000, Luk = 1000 };
+        var chara = new CharaSlot { Level = 200, Str = 1000, Dex = 2000, Int = 3000, Luk = 4000 };
 
-        var at30 = def.TimedStats(wz, 30, 0, chara).Single(m => m.Key == StatKey.STR);
-        Assert.AreEqual(450.0, at30.Value, 1e-9);
-        Assert.AreEqual(StatValueType.FLAT, at30.Type);
-        Assert.AreEqual(StatSource.Buff, at30.Source);
-        var at1 = def.TimedStats(wz, 1, 0, chara).Single(m => m.Key == StatKey.STR);
-        Assert.AreEqual(15.0, at1.Value, 1e-9);
+        foreach (var (key, pure, at30Value, at1Value) in new[]
+        {
+            (StatKey.STR, 1000, 600.0, 165.0),
+            (StatKey.DEX, 2000, 1200.0, 330.0),
+            (StatKey.INT, 3000, 1800.0, 495.0),
+            (StatKey.LUK, 4000, 2400.0, 660.0),
+        })
+        {
+            var at30 = def.TimedStats(wz, 30, 0, chara).Single(m => m.Key == key);
+            Assert.AreEqual(at30Value, at30.Value, 1e-9, $"{key} pure {pure} at 30");
+            Assert.AreEqual(StatValueType.FLAT, at30.Type);
+            Assert.AreEqual(StatSource.Buff, at30.Source);
+            var at1 = def.TimedStats(wz, 1, 0, chara).Single(m => m.Key == key);
+            Assert.AreEqual(at1Value, at1.Value, 1e-9, $"{key} pure {pure} at 1");
+        }
 
         var base30 = new[] { new StatModifier(StatKey.STR, StatValueType.FLAT, 1000, StatSource.Base, "Base"), DefaultPassives.MapleWarrior(StatKey.STR, 1000) }
             .Concat(def.TimedStats(wz, 30, 0, chara).Where(m => m.Key == StatKey.STR));
-        Assert.AreEqual(1600L, StatAggregator.Aggregate(base30.ToArray()).IntValue(StatKey.STR)); // 1000 + 150 + 450 = 60% of the pure stat
+        Assert.AreEqual(1750L, StatAggregator.Aggregate(base30.ToArray()).IntValue(StatKey.STR)); // 1000 + 150 + 600 = 75% of the pure stat
         var base1 = new[] { new StatModifier(StatKey.STR, StatValueType.FLAT, 1000, StatSource.Base, "Base"), DefaultPassives.MapleWarrior(StatKey.STR, 1000) }
             .Concat(def.TimedStats(wz, 1, 0, chara).Where(m => m.Key == StatKey.STR));
-        Assert.AreEqual(1165L, StatAggregator.Aggregate(base1.ToArray()).IntValue(StatKey.STR)); // 1000 + 150 + 15 = 16.5%
+        Assert.AreEqual(1315L, StatAggregator.Aggregate(base1.ToArray()).IntValue(StatKey.STR)); // 1000 + 150 + 165 = 31.5%
+
+        // The buff's 600 is FLAT: 20% gear stat percent raises it to floor(1750 * 1.2); 500 gear FLAT just adds on and leaves the buff record at 600.
+        var gearPercent = base30.Append(new StatModifier(StatKey.STR, StatValueType.PERCENT, 20, StatSource.Equipment, "gear"));
+        Assert.AreEqual(2100L, StatAggregator.Aggregate(gearPercent.ToArray()).IntValue(StatKey.STR));
+        var gearFlat = base30.Append(new StatModifier(StatKey.STR, StatValueType.FLAT, 500, StatSource.Equipment, "gear"));
+        Assert.AreEqual(2250L, StatAggregator.Aggregate(gearFlat.ToArray()).IntValue(StatKey.STR));
     }
 
     // The cast pays WZ mpCon 500 and starts WZ cooltime 120 s; the clock is WZ time 60 s and WZ says notIncBuffDuration (the buff time % does not lengthen it).
