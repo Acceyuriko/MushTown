@@ -16,6 +16,8 @@ public sealed class MobArt : Component
     public float Y;
     public bool FacingRight; // AI poses face along (raw art faces left)
     public int StillMoves; // how many Moves in a row came with no change of place (GameMobs.ApplyMove)
+    public bool Bound; // bound (Erda Nova's Bind): the action stays on hit1 frame 0 and does not advance (SetBound)
+    public float BoundMs; // how long the bind has run: it frames the bind aura (the mob's own action is frozen)
     public long Hp;
     public long MaxHp;
     public int ChainLayers; // the layers of Poison Chain's poison on it (0: none): the mark over its head says x<layers> (ChainPoisonEvent)
@@ -41,6 +43,17 @@ public sealed class MobArt : Component
         Data.Actions.FirstOrDefault(a => a.Name == action)?.Frames
             ?? throw new InvalidDataException($"mob {Mob} has no {action} action");
 
+    // Bound: the mob freezes on the first frame of its hit action (the one picture these mobs have, 300 ms); free again: the idle.
+    // A dead mob keeps its death: the game calls SetBound(false) before it plays die1 (GameMobs.ApplyHit).
+    public void SetBound(bool bound)
+    {
+        if (Bound == bound) return;
+        Bound = bound;
+        BoundMs = 0;
+        if (Owner.Dead) return;
+        SetAction(bound ? "hit1" : Idle);
+    }
+
     // Every frame carries its own delay from the WZ (the exporter reads
     // Mob/<id>.img/<action>/<n>/delay). The last frame loops: a flinch goes back
     // to the idle, the idles start over. Only the death ends the life: Frame
@@ -49,6 +62,7 @@ public sealed class MobArt : Component
     // several frames, or the 50 ms frames would play too slow.
     public override void Update(float dt)
     {
+        if (Bound) { BoundMs += dt * 1000f; return; } // the bound mob stays on hit1 frame 0; only its aura loops on
         Timer += dt * 1000f;
         while (Timer >= Frames[Frame].Delay)
         {

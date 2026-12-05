@@ -152,6 +152,7 @@ public partial class MushTownGame
     // effects, over the mobs it falls on.
     private void DrawHaze()
     {
+        if (_shot.NoFx) return; // --nofx: the body alone (the stunned mob is visible under the fire)
         foreach (var h in _haze)
             foreach (var b in h.Bursts)
             {

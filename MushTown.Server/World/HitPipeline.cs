@@ -34,6 +34,8 @@ public sealed class HitPipeline
         public Dot? Dot; // the DoT this attack puts on each target (a copy for each mob), built by the caster
         public int StunProp; // the chance, in percent, that each target is stunned for StunMs (0 = this attack stuns nobody); the stun carries Skill as its head icon
         public int StunMs;
+        public int BindProp; // the chance, in percent, that each target is bound for BindMs (0 = this attack binds nobody); the bind carries Skill as its head icon
+        public int BindMs;
         public int NormalPct; // damage % against a mob that is not a boss (Creeping Toxin's WZ nbdR), in the same sum as the other damage %
         public int IedPct; // enemy DEF ignored by this skill (WZ ignoreMobpdpR), one more source beside the build's own and the mark's (each source is its own factor: DamageChain.CombineIedPct)
         public IReadOnlyList<int> SkillList = Array.Empty<int>(); // WZ skillList of the skill: the toggle skills that give it final damage while they are on (Mana Overload: SkillBoost.ToggleFinal, made by SkillDef.JudgeNumbers at the cast); a hit with no skill list gets none
@@ -54,6 +56,7 @@ public sealed class HitPipeline
         public bool MarkProc; // the stack rolled: Empirical Knowledge adds one (on a mob that lives)
         public bool DotLands;
         public bool StunLands; // the stun rolled: it lands (on a mob that lives)
+        public bool BindLands; // the bind rolled: it lands (on a mob that lives)
         public bool CountsDot; // the DoT skill of this attack is on the mob after step 1 (it lands now, or a tick's own DoT): one layer for Elemental Drain
         public bool Burning; // a status Burning Magic counts is on the mob, or lands now
         public double WeaknessPct; // the damage % of Elemental Weakness this hit has (the mark on the mob, or the one rolled now)
@@ -218,14 +221,15 @@ public sealed class HitPipeline
             return f;
         }
         f.StunLands = a.StunProp > 0 && a.Rng.NextDouble() * 100 < a.StunProp; // no random number is spent when the attack stuns nobody
+        f.BindLands = a.BindProp > 0 && a.Rng.NextDouble() * 100 < a.BindProp; // no random number is spent when the attack binds nobody
         f.DotLands = a.Dot != null && MobElemAttr.Multiplier(m.ElemAttr, a.Element) > 0;
         f.CountsDot = f.DotLands;
-        f.Burning = f.DotLands || f.StunLands || m.Statuses.HasBurningTarget; // a stun that lands now counts for Burning Magic like one already there
+        f.Burning = f.DotLands || f.StunLands || m.Statuses.HasBurningTarget; // a stun that lands now counts for Burning Magic like one already there; a bind does not (WZ text has no bind)
         return f;
     }
 
     // Step 5, the statuses land on a mob that lives: the Weakness mark (it refreshes), the mark stacks (a proc adds, any hit refreshes the time;
-    // the owner's client is told), the stun (a stun again restarts its time) and the DoT (the same source's same skill refreshes).
+    // the owner's client is told), the stun (a stun again restarts its time), the bind (a bind again restarts its time) and the DoT (the same source's same skill refreshes).
     private void Land(Frame f, Attack a)
     {
         var m = f.M;
@@ -236,6 +240,7 @@ public sealed class HitPipeline
             _flushMarks(m);
         }
         if (f.StunLands) m.Statuses.Add(MobStatusKind.Stun, a.Skill, a.StunMs);
+        if (f.BindLands) m.Statuses.Add(MobStatusKind.Bind, a.Skill, a.BindMs);
         if (f.DotLands) m.Statuses.AddDot(a.Dot!.Clone());
     }
 }

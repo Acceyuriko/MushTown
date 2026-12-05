@@ -41,6 +41,7 @@ public partial class MushTownGame
             : feetX - frame.OriginX;
         int y = (int)Math.Floor(m.Y) - frame.OriginY;
         DrawTexture(frame.Image, x, y, m.FacingRight); // raw art faces left; the AI faces along
+        DrawBindAura(uid, m, x, tex.Width); // the bind marker (Erda Nova's mob art) at the bound mob's feet
         int iconsH = DrawDotIcons(uid, m); // the poison icons of the skills on it, a row over the head
         DrawMark(uid, m, iconsH); // my own Empirical Knowledge stacks above that row
         DrawChainMark(m, iconsH); // Poison Chain's layers, in the same place (the video shows no other mark with it)
@@ -61,6 +62,12 @@ public partial class MushTownGame
         ? _localWorld.DotSkills(uid)
         : _mobDots.TryGetValue(uid, out var s) ? s : Array.Empty<int>();
 
+    // Whether a skill binds its targets (SkillTraits.Bind: Erda Nova): the server sends its status as a MobDotEvent like a DoT.
+    private bool IsBindSkill(int skill) => _wzSkills.TryGetValue(skill, out var wz) && wz.Traits.HasFlag(SkillTraits.Bind);
+
+    // The mob is bound while a bind skill's status is on it: the pose locks to hit1 frame 0 and the mob art plays at its feet.
+    private void SyncBound(MobArt m, IReadOnlyList<int> skills) => m.SetBound(skills.Any(IsBindSkill));
+
     // A skill's own head icon: the loop of its WZ mob node (each skill reads its own; null when it has none, like Poison Breath), built once.
     private IdleArt? DotArt(int skill)
     {
@@ -71,8 +78,28 @@ public partial class MushTownGame
         return _dotArt[skill] = built;
     }
 
+    // The bind marker: the skill's WZ mob art loops at the bound mob's feet. It is a blue ground ring with rising light,
+    // not a picture over the head (WZ pos 1), so the anchor is the mob's feet point and the ring is centred on it.
+    // The hit1 frame's origin sits at one side of the body (the flinch art is wider), so centre the ring on the body's
+    // drawn box instead of the origin, or the ring would sit beside the body.
+    private void DrawBindAura(int uid, MobArt m, int bodyLeft, int bodyWidth)
+    {
+        if (!m.Bound || m.Hp <= 0) return; // only a live bound mob
+        foreach (int skill in LocalDotSkills(uid))
+        {
+            if (!IsBindSkill(skill) || DotArt(skill) is not { } art) continue;
+            int frame = Idle.At(art.Delays, m.BoundMs);
+            var org = art.Origins[frame];
+            int ringW = _textures[art.Images[frame]].Width;
+            int rx = bodyLeft + (bodyWidth - ringW) / 2;
+            DrawTexture(art.Images[frame], rx, (int)Math.Floor(m.Y) - org.Y, false);
+            return;
+        }
+    }
+
     // The poison icons over a mob's head, side by side and centred on it, each anchored by its own origin (the middle of the bottom edge) just over the head top.
     // A slot is as wide as the first picture of its loop. Returns the height of the row (the tallest first picture), 0 when there is none: the stack mark goes above the row.
+    // A bind skill is not drawn here: its art is the ground ring of DrawBindAura.
     private int DrawDotIcons(int uid, MobArt m)
     {
         if (m.Hp <= 0) return 0; // a dead mob shows no icon
@@ -80,7 +107,7 @@ public partial class MushTownGame
         int total = 0, rowH = 0;
         foreach (int skill in skills)
         {
-            if (DotArt(skill) is not { } art) continue;
+            if (IsBindSkill(skill) || DotArt(skill) is not { } art) continue;
             var first = _textures[art.Images[0]];
             total += first.Width;
             rowH = Math.Max(rowH, first.Height);
@@ -90,7 +117,7 @@ public partial class MushTownGame
         int left = (int)Math.Floor(m.X) - total / 2, ay = headTop - 6;
         foreach (int skill in skills)
         {
-            if (DotArt(skill) is not { } art) continue;
+            if (IsBindSkill(skill) || DotArt(skill) is not { } art) continue;
             int frame = Idle.At(art.Delays, (float)_timeMs);
             var org = art.Origins[frame];
             int slot = _textures[art.Images[0]].Width;
@@ -245,6 +272,7 @@ public partial class MushTownGame
             m.Hp = hpLeft;
             if (hpLeft == 0 || !dot) // a DoT tick that does not kill makes no flinch and no sound
             {
+                if (hpLeft == 0) m.SetBound(false); // a bind must not freeze the death animation
                 m.SetAction(hpLeft == 0 ? "die1" : "hit1");
                 PlaySfx(hpLeft == 0 ? SoundKey.MobDie(m.Mob, m.Data.Boss) : "hit");
             }
@@ -296,7 +324,8 @@ public partial class MushTownGame
         m.StillMoves = x == m.X && y == m.Y ? m.StillMoves + 1 : 0;
         m.X = x;
         m.Y = y;
-        if (m.Action == "hit1" || m.Action == "die1") return; // flinch/death own the pose
+        SyncBound(m, LocalDotSkills(uid)); // a bind (or its end) also shows on this Move: the local world has no events for it
+        if (m.Action == "hit1" || m.Action == "die1" || m.Bound) return; // flinch/death/bind own the pose
         m.FacingRight = facingRight;
         string? pose = m.StillMoves >= 2 ? m.Idle : m.StillMoves == 0 ? "move" : null;
         if (pose != null && m.Action != pose) m.SetAction(pose);

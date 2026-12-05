@@ -63,7 +63,8 @@ CultureInfo.CurrentCulture = CultureInfo.InvariantCulture;
 // casts look different) and runs the world that long again: the numbers of the second cast start at the heads of the
 // mobs while those of the first are still up, drawn over them.
 // --mp <n> (with --skill, a WZ skill) sets the character's MP before the cast, so the shot can show what a cast or a blast pays (the full MP shows nothing: it refills).
-// --nofx (with --skill) leaves the skill effects out of the picture: the body pose of a buff shows alone (its cast effect covers the character).
+// --nofx (with --skill) leaves the skill effects out of the picture: the body pose of a buff shows alone (its cast effect covers the character),
+// and so do the mist zones and Flame Haze's bursts, so a stunned or bound mob stays visible under them.
 // --lock <swing|rope> (with --skill, a buff) presses the key in the middle of a swing, or hanging on the rope or ladder at --at <x>,<y> (needs --map with a rope): a swing drops the cast (every buff), a rope does not; --move then holds a direction key on the rope.
 // --move (with --skill, a buff) has the character walk right when the key is pressed: the walk covers the cast pose of a buff that does not lock. --peer (with --skill, a buff) lets another player (id 2) cast it: the shot is the screen of the character beside him (150 px left), and the caster is drawn from the RemoteEvent his State decodes to (the see-through flag and the pose ride it).
 // --hp <n> (with --skill, a buff) sets the character's HP before the cast: Ethereal Form with the HP not above its cost (1000) is refused and the chat log says so. --step recast:<ms> (with --flyms) with a buff presses its key again and runs that long (Mana Overload: the second press turns it off, the third finds the cooldown and says so).

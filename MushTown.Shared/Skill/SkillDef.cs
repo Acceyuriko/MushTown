@@ -31,6 +31,7 @@ public sealed class SkillAttribute : Attribute
 // a touch of a mob does nothing to him (MushTownGame.ApplyHurt).
 // Blink: a random teleport on the ground; in the air it floats for WZ t seconds instead (BlinkRules, MushTownGame.CastBlink).
 // StatusImmune: a TimedBuff that blocks abnormal statuses while it runs (Will of Erda): Fighter.StatusImmune, asked first by Fighter.TryApplyStatus, so it spends no shield layer.
+// Bind: the hits of this skill bind the mobs (MobStatusKind.Bind); the client locks their hit1 frame 0 and draws the skill's mob art at their feet, and Burning Magic does not count a bind.
 [Flags]
 public enum SkillTraits
 {
@@ -50,6 +51,7 @@ public enum SkillTraits
     Invincible = 4096,
     Blink = 8192,
     StatusImmune = 16384,
+    Bind = 32768,
 }
 
 // The base of every skill's main class. The registry makes one instance of each [Skill] class (a parameterless constructor) and sets Info from its attribute.

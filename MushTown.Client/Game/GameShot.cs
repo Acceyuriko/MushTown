@@ -670,6 +670,8 @@ public partial class MushTownGame
             foreach (var z in _zones) TreeUpdate.UpdateObject(z.Owner, ms / 1000f);
             foreach (var s in _summonFx) TreeUpdate.UpdateObject(s.Owner, ms / 1000f);
             foreach (var h in _haze) TreeUpdate.UpdateObject(h.Owner, ms / 1000f);
+            foreach (var m in _mobs.Values) if (!m.Bound && (m.Action == "hit1" || m.Action == "die1") && !m.Owner.Dead) m.Update(ms / 1000f); // a flinch returns to idle and a death plays: nothing else in a shot advances the mob art (a bound mob's aura is advanced in ShotTick)
+            MobArt.CollectDead(_mobs, _world, _markStacks, _mobDots); // a finished death drops the body, like the live tree does
             SpawnImpacts();
             PoolSweep.CollectDead(_balls, _world, _ballPool);
             PoolSweep.CollectDead(_fx, _world, _fxPool);
@@ -725,6 +727,7 @@ public partial class MushTownGame
         }
         ApplyWorldFx(world); // a hit that landed in this step may have started Ignite's wall or armed a blast
         foreach (var mv in ev.Moves) ApplyMove(mv.Uid, mv.X, mv.Y, mv.FacingRight);
+        foreach (var m in _mobs.Values) if (m.Bound) m.Update(ms / 1000f); // the shot runs the world: a bound mob's aura advances (its pose stays frozen)
         ApplySpawns(ev.Spawns);
         foreach (var t in ev.Takes) if (_drops.Remove(t.uid, out var gone)) _world.RemoveChild(gone.Owner);
         return ev.Strikes;

@@ -66,19 +66,20 @@ public partial class FirePoisonCombatTests
         }
     }
 
-    // The bind is always 10 s: the server file answers prop 100 and WZ time 10000 ms (the damage-dependent +100% is not implemented).
+    // The bind is always 10 s: the server file answers prop 100 and fixed 10000 ms (the damage-dependent +100% is not implemented).
     [TestMethod]
-    public void ErdaNova_Stun_IsAlwaysTenSeconds()
+    public void ErdaNova_Bind_IsAlwaysTenSeconds()
     {
         var behavior = ServerSkills.Default.Find(WzSkillData.ErdaNova)!;
-        var (prop, ms) = behavior.Stun(ErdaNovaData());
+        var (prop, ms) = behavior.Bind(ErdaNovaData());
         Assert.AreEqual(100, prop);
         Assert.AreEqual(10_000, ms);
+        Assert.AreEqual((0, 0), behavior.Stun(ErdaNovaData())); // Erda Nova binds, it does not stun
     }
 
-    // Generic box judge: five segments each, at most ten mobs, and every mob hit gets the 10 s stun. Twelve mobs stand in the box.
+    // Generic box judge: five segments each, at most ten mobs, and every mob hit gets the 10 s bind. Twelve mobs stand in the box.
     [TestMethod]
-    public void ErdaNova_BoxHitsAtMostTenMobs_WithFiveSegmentsEach_AndStunsThem()
+    public void ErdaNova_BoxHitsAtMostTenMobs_WithFiveSegmentsEach_AndBindsThem()
     {
         using var assets = new TempAssets();
         assets.AddWzSkill(ErdaNovaData());
@@ -90,7 +91,8 @@ public partial class FirePoisonCombatTests
         Assert.AreEqual(50, hits.Count); // 10 mobs x 5 segments
         var hitUids = hits.Select(h => h.Uid).Distinct().ToArray();
         Assert.AreEqual(10, hitUids.Length);
-        Assert.AreEqual(10, hitUids.Count(uid => world.StatusValue(uid, MobStatusKind.Stun) == WzSkillData.ErdaNova));
+        Assert.AreEqual(10, hitUids.Count(uid => world.StatusValue(uid, MobStatusKind.Bind) == WzSkillData.ErdaNova));
+        Assert.AreEqual(0, hitUids.Count(uid => world.StatusValue(uid, MobStatusKind.Stun) != 0)); // a bind, not a stun
     }
 
     // Will of Erda is a timed buff with the StatusImmune trait; WZ time says 1 s but the text and ticket say 3 s, so the clock is 3000 ms.

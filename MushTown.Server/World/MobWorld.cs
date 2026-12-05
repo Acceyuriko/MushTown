@@ -807,12 +807,14 @@ public sealed class MobWorld
         return best == null ? new List<Mob>() : new List<Mob> { best };
     }
 
-    // One WZ cast on the chosen mobs: one attack of the hit pipeline (a skill hit and, with a dot, the DoT put on the mobs it leaves alive). A skill may stun the mobs it hits (SkillBehavior.Stun).
+    // One WZ cast on the chosen mobs: one attack of the hit pipeline (a skill hit and, with a dot, the DoT put on the mobs it leaves alive). A skill may stun or bind the mobs it hits (SkillBehavior.Stun, SkillBehavior.Bind).
     // A fire hit may start Ignite's wall (IgniteServer, a hit listener).
     internal List<Hit> ResolveWz(List<Mob> targets, int map, Random rng, Build build, WzSkillData wz, AttackElement element, int segments, int pct,
         int attacker, Dot? dot, float casterX, float casterY, Func<Mob, double>? finalPctOf = null)
     {
-        var (stunProp, stunMs) = ServerSkills.Default.Find(wz.SkillId)?.Stun(wz) ?? (0, 0);
+        var behavior = ServerSkills.Default.Find(wz.SkillId);
+        var (stunProp, stunMs) = behavior?.Stun(wz) ?? (0, 0);
+        var (bindProp, bindMs) = behavior?.Bind(wz) ?? (0, 0);
         var hits = _pipeline.Resolve(targets, new HitPipeline.Attack
         {
             Build = build,
@@ -826,6 +828,8 @@ public sealed class MobWorld
             Dot = dot,
             StunProp = stunProp,
             StunMs = stunMs,
+            BindProp = bindProp,
+            BindMs = bindMs,
             IedPct = wz.Common.ContainsKey("ignoreMobpdpR") ? (int)wz.Value("ignoreMobpdpR", build) : 0,
             SkillList = wz.SkillList,
             FinalPctOf = finalPctOf,

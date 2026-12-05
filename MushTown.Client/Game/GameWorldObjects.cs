@@ -89,10 +89,11 @@ public partial class MushTownGame
         });
         _events.On<MobDotEvent>(dot => // a skill's DoT came on a mob or left it (sent to everyone)
         {
-            if (!_mobs.ContainsKey(dot.Uid)) return; // another map's mob, or one that is gone
+            if (!_mobs.TryGetValue(dot.Uid, out var mob)) return; // another map's mob, or one that is gone
             if (!_mobDots.TryGetValue(dot.Uid, out var skills)) _mobDots[dot.Uid] = skills = new List<int>();
             if (dot.On && !skills.Contains(dot.Skill)) skills.Add(dot.Skill);
             else if (!dot.On) skills.Remove(dot.Skill);
+            SyncBound(mob, skills); // a bind locks the mob's pose and draws its aura
         });
         _events.On<DrainEvent>(dr => _drainLayers = dr.Stacks); // my Elemental Drain layers near me (only ever sent to me)
         _events.On<BallEvent>(b =>
@@ -250,6 +251,7 @@ public partial class MushTownGame
     // The tiles of every zone that has started: each element is a looping WZ frame on its WZ origin (see GroundZoneFx).
     private void DrawZones()
     {
+        if (_shot.NoFx) return; // --nofx: the body alone (Flame Haze's mist zone is its skill effect too)
         foreach (var z in _zones)
         {
             if (!z.Started) continue;

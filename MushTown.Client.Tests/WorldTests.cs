@@ -62,6 +62,24 @@ public class WorldTests
     }
 
     [TestMethod]
+    public void MobTick_BoundFreezesOnHit1Frame0_AndComesBackToIdle()
+    {
+        var m = Mob(Data(("stand", 2), ("hit1", 1), ("die1", 1)), "stand");
+        m.SetBound(true);
+        Assert.IsTrue(m.Bound);
+        Assert.AreEqual("hit1", m.Action);
+        Assert.AreEqual(0, m.Frame);
+        m.Update(1f); // a long tick does not advance the bound frame
+        Assert.AreEqual("hit1", m.Action);
+        Assert.AreEqual(0, m.Frame);
+        Assert.AreEqual(0f, m.Timer);
+        m.SetBound(false);
+        Assert.IsFalse(m.Bound);
+        Assert.AreEqual("stand", m.Action);
+        Assert.AreEqual(0, m.Frame);
+    }
+
+    [TestMethod]
     public void MobTick_DeathMarksTheOwnerDeadOnTheLastFrame()
     {
         var m = Mob(Data(("stand", 2), ("hit1", 1), ("die1", 2)), "die1");

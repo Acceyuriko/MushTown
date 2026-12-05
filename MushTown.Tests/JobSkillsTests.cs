@@ -35,7 +35,7 @@ public class JobSkillsTests
     // The page V (index 4) is the job's V skills (the four of the job in slot order, then the two every mage has, then the five common-node V skills of C7, the two of C8, the two of C9 and Erda Shower of C10); all have an effect (none is NoEffectYet):
     // DoT Punisher and Poison Chain are plain, Poison Nova is clouds that Mist Eruption may blow up, Elemental Fury needs Ifrit, Mana Overload is a toggle, Ethereal Form an invincible timed buff; Decent Sharp
     // Eyes, Decent Hyper Body, Decent Advanced Blessing and Decent Speed Infusion are always-on passives, Arcane Overdrive a staged timed buff, Blink a random teleport/float, Maple World Goddess's Blessing a timed buff;
-    // Erda Nova is a box damage skill whose server file stuns, Will of Erda a timed status-immune buff, Erda Shower a box damage skill whose server file cuts its own cooldown.
+    // Erda Nova is a box damage skill whose server file binds (its own status, not a stun), Will of Erda a timed status-immune buff, Erda Shower a box damage skill whose server file cuts its own cooldown.
     [TestMethod]
     public void PageV_IsTheJobVSkills_AllHaveAnEffect()
     {
@@ -59,7 +59,7 @@ public class JobSkillsTests
         Assert.AreEqual(SkillTraits.TimedBuff, registry.Find(WzSkillData.ArcaneOverdrive)!.Traits);
         Assert.AreEqual(SkillTraits.Blink, registry.Find(WzSkillData.Blink)!.Traits);
         Assert.AreEqual(SkillTraits.TimedBuff, registry.Find(WzSkillData.MapleWorldGoddessBlessing)!.Traits);
-        Assert.AreEqual(SkillTraits.None, registry.Find(WzSkillData.ErdaNova)!.Traits);
+        Assert.AreEqual(SkillTraits.Bind, registry.Find(WzSkillData.ErdaNova)!.Traits);
         Assert.AreEqual(SkillTraits.TimedBuff | SkillTraits.StatusImmune, registry.Find(WzSkillData.WillOfErda)!.Traits);
         Assert.AreEqual(SkillTraits.None, registry.Find(WzSkillData.ErdaShower)!.Traits);
     }

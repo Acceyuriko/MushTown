@@ -7,6 +7,22 @@ namespace MushTown.Tests;
 // stun, freeze, darkness or paralysis on a mob yet: the tests put them on the Mob's own status list and drive the pipeline directly. Shares the helpers of FirePoisonCombatTests.
 public partial class FirePoisonCombatTests
 {
+    // A bind (Erda Nova's own status, not a stun) is not a Burning Magic target: WZ lists DoT, stun, freeze, darkness and paralysis, no bind.
+    // It still shows its skill's head icon (a MobDotEvent on and off) and it still stops the mob, like a stun.
+    [TestMethod]
+    public void MobStatuses_Bind_IsNotABurningTarget_ButShowsItsIcon()
+    {
+        var list = new MobStatuses();
+        list.Add(MobStatusKind.Bind, WzSkillData.ErdaNova, 10_000);
+        Assert.IsTrue(list.Has(MobStatusKind.Bind) && list.Immobilized);
+        Assert.IsFalse(list.HasBurningTarget);
+        CollectionAssert.AreEqual(new[] { WzSkillData.ErdaNova }, list.DotSkills().ToArray());
+        CollectionAssert.AreEqual(new[] { (WzSkillData.ErdaNova, true) }, list.TakeDotChanges().ToArray());
+        list.Step(10_000);
+        Assert.IsFalse(list.Has(MobStatusKind.Bind) || list.Immobilized);
+        CollectionAssert.AreEqual(new[] { (WzSkillData.ErdaNova, false) }, list.TakeDotChanges().ToArray());
+    }
+
     // HasBurningTarget is the one question "does Burning Magic count this mob": a DoT or any of the four; Elemental Weakness is not one of them.
     [TestMethod]
     public void MobStatuses_HasBurningTarget_CountsExactlyTheWzStatuses()

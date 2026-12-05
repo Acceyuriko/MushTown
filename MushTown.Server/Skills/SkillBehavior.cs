@@ -32,6 +32,9 @@ internal abstract class SkillBehavior
     // The stun the hits of this skill put on a mob: the chance in percent and the time in ms ((0, 0): no stun).
     public virtual (int Prop, int Ms) Stun(WzSkillData wz) => (0, 0);
 
+    // The bind the hits of this skill put on a mob: the chance in percent and the time in ms ((0, 0): no bind).
+    public virtual (int Prop, int Ms) Bind(WzSkillData wz) => (0, 0);
+
     // The box of this skill judges its own way (the generic box is not used): returns its hits, or null to let the generic box judge. c has the numbers of the cast and, for a skill that
     // picked something in OnCast, the pick (c.Picked). It runs on the judge tick, which must not read files.
     public virtual List<MobWorld.Hit>? OnJudge(CastContext c) => null;

@@ -7,6 +7,8 @@ public enum MobStatusKind
     ElementalWeakness, // value = the extra magic damage taken, in percent
     Dot, // damage over time: kept in the DoT list (Dot, AddDot), never in the kind list; here so Has(Dot) answers like the others
     Stun, // value = the skill that stunned the mob (its head icon): the mob stands still and does not touch (Mob.Step, Mob.TryTouch)
+    Bind, // Erda Nova's bind: its own status, not a stun. value = the skill (its head icon); the mob cannot move or touch, the client locks
+    // its hit1 frame 0 and draws the skill's mob art at its feet. Burning Magic does NOT count it (see BurningKinds).
     Slow, // value = the percent the mob's move speed is cut by, taken at the cast: the mob walks at (100 - value)% of its speed (Mob.Walk)
     Freeze, // no skill puts these three on a mob yet: the names are here so Burning Magic already counts them (WZ: freeze, darkness, paralysis)
     Darkness,
@@ -65,19 +67,21 @@ public sealed class MobStatuses
 
     private readonly List<(int skill, bool on)> _dotChanges = new(); // DoT skills that came on the mob or left it entirely, to report to everyone
 
-    // A stun takes the skill id as its value and shows that skill's head icon (IconOn, like a DoT skill); the others keep their number.
+    // A stun or a bind takes the skill id as its value and shows that skill's head icon (IconOn, like a DoT skill); the others keep their number.
+    private static bool IsHeadIcon(MobStatusKind kind) => kind == MobStatusKind.Stun || kind == MobStatusKind.Bind;
+
     public void Add(MobStatusKind kind, double value, int ms)
     {
-        if (kind != MobStatusKind.Stun)
+        if (!IsHeadIcon(kind))
         {
             _list[kind] = (value, ms);
             return;
         }
         int skill = (int)value;
         bool shown = IconOn(skill);
-        int old = (int)Value(MobStatusKind.Stun); // 0 when not stunned
+        int old = (int)Value(kind); // 0 when this kind is not on the mob
         _list[kind] = (value, ms);
-        if (old != 0 && old != skill && !IconOn(old)) _dotChanges.Add((old, false)); // a new stun from another skill takes over the head icon
+        if (old != 0 && old != skill && !IconOn(old)) _dotChanges.Add((old, false)); // another skill's stun/bind of the same kind takes over the head icon
         if (!shown) _dotChanges.Add((skill, true));
     }
 
@@ -100,15 +104,19 @@ public sealed class MobStatuses
     // Starts the time of an existing DoT again (the zone does this every tick for a mob it already poisoned: no new copy of the numbers, only the time).
     public void RefreshDot(int attacker, int skill, int source, int ms) => _dots[(attacker, skill, source)].MsLeft = ms;
 
-    // Whether the skill shows its head icon on the mob: any source has a DoT of this skill on it, or this skill's stun is on it (the icon is shown once, whoever the sources are).
-    private bool IconOn(int skill) => _dots.Keys.Any(k => k.Skill == skill) || (_list.TryGetValue(MobStatusKind.Stun, out var stun) && (int)stun.value == skill);
+    // Whether the skill shows its head icon on the mob: any source has a DoT of this skill on it, or this skill's stun or bind is on it (the icon is shown once, whoever the sources are).
+    private bool IconOn(int skill) =>
+        _dots.Keys.Any(k => k.Skill == skill)
+        || (_list.TryGetValue(MobStatusKind.Stun, out var stun) && (int)stun.value == skill)
+        || (_list.TryGetValue(MobStatusKind.Bind, out var bind) && (int)bind.value == skill);
 
-    // The skills that show a head icon on the mob now, one entry each: the DoT skills, then the stun skill if it is new (what a map entry tells a newcomer).
+    // The skills that show a head icon on the mob now, one entry each: the DoT skills, then the stun and bind skills if they are new (what a map entry tells a newcomer).
     public IReadOnlyList<int> DotSkills()
     {
-        if (_dots.Count == 0 && !_list.ContainsKey(MobStatusKind.Stun)) return Array.Empty<int>(); // most mobs have none: no allocation per drawn frame
+        if (_dots.Count == 0 && !_list.ContainsKey(MobStatusKind.Stun) && !_list.ContainsKey(MobStatusKind.Bind)) return Array.Empty<int>(); // most mobs have none: no allocation per drawn frame
         var skills = _dots.Keys.Select(k => k.Skill).Distinct().ToList();
-        if (_list.TryGetValue(MobStatusKind.Stun, out var stun) && !skills.Contains((int)stun.value)) skills.Add((int)stun.value);
+        foreach (var kind in new[] { MobStatusKind.Stun, MobStatusKind.Bind })
+            if (_list.TryGetValue(kind, out var s) && !skills.Contains((int)s.value)) skills.Add((int)s.value);
         return skills;
     }
 
@@ -140,6 +148,9 @@ public sealed class MobStatuses
     // The stacks this attacker will have after one more hit: a proc adds one up to the cap, a hit with no proc keeps them (HitMark does the same).
     public int StacksAfterHit(int attacker, int maxStacks, bool proc) =>
         proc ? Math.Min(MarkStacks(attacker) + 1, maxStacks) : MarkStacks(attacker);
+
+    // Whether the mob cannot walk or touch now: a stun or a bind (Mob.Step, Mob.TryTouch).
+    public bool Immobilized => _list.ContainsKey(MobStatusKind.Stun) || _list.ContainsKey(MobStatusKind.Bind);
 
     // Whether the mob has this status now. A DoT is any DoT, from any source: it lives in the DoT list (AddDot), so never Add(Dot, ...).
     public bool Has(MobStatusKind kind) => kind == MobStatusKind.Dot ? _dots.Count > 0 : _list.ContainsKey(kind);
@@ -270,7 +281,7 @@ public sealed class MobStatuses
             }
             int skill = (int)_list[kind].value;
             _list.Remove(kind);
-            if (kind == MobStatusKind.Stun && !IconOn(skill)) _dotChanges.Add((skill, false)); // the stun ran out: its icon goes unless a DoT of the same skill still shows it
+            if (IsHeadIcon(kind) && !IconOn(skill)) _dotChanges.Add((skill, false)); // the stun or bind ran out: its icon goes unless something else still shows it
         }
     }
 }
