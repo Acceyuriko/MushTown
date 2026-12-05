@@ -193,7 +193,8 @@ public partial class MushTownGame
 
     private void DrawTexture(string image, int worldX, int worldY, bool flip, float scale = 1f, Color? tint = null)
     {
-        _spriteBatch.Draw(_textures[image], new Vector2(worldX - _camera.X, worldY - _camera.Y), null, tint ?? Color.White,
+        if (!_textures.TryGet(image, out var texture)) return; // a background load that is not up yet draws nothing this frame
+        _spriteBatch.Draw(texture, new Vector2(worldX - _camera.X, worldY - _camera.Y), null, tint ?? Color.White,
             0f, Vector2.Zero, scale, flip ? SpriteEffects.FlipHorizontally : SpriteEffects.None, 0f);
     }
 
@@ -226,12 +227,16 @@ public partial class MushTownGame
         _textures[image] = LoadTextureFile(image);
     }
 
+    // A texture that can wait: the big chara/skill loops hand it to the background loader instead of blocking LoadContent.
+    internal void SubmitTexture(string image)
+    {
+        if (_shot.Path != null || _textures.ContainsKey(image)) return;
+        _assetLoader!.Submit(image);
+    }
+
     private Texture2D LoadTextureFile(string image)
     {
         string path = Path.Combine(_assetsDir, image);
-        if (!File.Exists(path))
-            throw new FileNotFoundException($"missing exported png: {Path.GetFullPath(path)}", path);
-
         using var stream = File.OpenRead(path);
         return Texture2D.FromStream(GraphicsDevice, stream);
     }

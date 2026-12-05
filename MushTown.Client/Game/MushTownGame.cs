@@ -40,6 +40,8 @@ public partial class MushTownGame : Game
     private readonly Dictionary<(int skin, string action), List<int>> _delays = new();
     private List<int> _layers = null!;
     private readonly TextureCache _textures; // a game loads them up front; a --shot loads each one when it is first read (ShotOptions.Path != null)
+    private AssetLoader? _assetLoader; // the background load of the big chara/skill loops; null in a --shot
+    private Texture2D? _textureFallback; // the transparent 1x1 an asset that is still decoding draws as
     private readonly CameraComp _camera = new();
     private double _timeMs; // shared clock for scrolling backs and idle animations (0 in shot mode: still image)
     internal float TimeMs => (float)_timeMs;
@@ -200,7 +202,7 @@ public partial class MushTownGame : Game
         _world.AddChild(cam);
         _world.AddChild(_audio); // the music player component
         RegisterWorldEvents();
-        Exiting += (_, _) => { SaveChara(); _net?.Dispose(); _server?.Dispose(); };
+        Exiting += (_, _) => { SaveChara(); _assetLoader?.Stop(); _net?.Dispose(); _server?.Dispose(); };
     }
 
     // A game event for the player: it goes to the log file and to the chat
@@ -421,13 +423,21 @@ public partial class MushTownGame : Game
         _blur = new RenderTarget2D(GraphicsDevice, GameWidth / BlurBackdrop.Scale, GameHeight / BlurBackdrop.Scale);
         _fade = new RenderTarget2D(GraphicsDevice, FadeW, FadeH);
 
+        if (_shot.Path == null)
+        {
+            _textureFallback = new Texture2D(GraphicsDevice, 1, 1);
+            _textureFallback.SetData(new[] { Color.Transparent });
+            _textures.Fallback = _textureFallback;
+            _assetLoader = new AssetLoader(_assetsDir, _textures);
+        }
+
         LoadMapTextures();
         foreach (var chara in _charas.Values)
             foreach (var frame in chara.Frames)
-                foreach (var part in frame.Parts) LoadTexture(part.Image);
+                foreach (var part in frame.Parts) SubmitTexture(part.Image);
         foreach (var gear in _gear.Values.Concat(_hairs.Values).Concat(_faces.Values))
             foreach (var frame in gear.Frames)
-                foreach (var part in frame.Parts) LoadTexture(part.Image);
+                foreach (var part in frame.Parts) SubmitTexture(part.Image);
         LoadMenuContent();
         LoadDeathArt();
         _gfx.Blur = _blur; // the frosted glass source for the MENU window
@@ -453,6 +463,7 @@ public partial class MushTownGame : Game
 
     protected override void Update(GameTime gameTime)
     {
+        _assetLoader?.Pump(GraphicsDevice); // upload the finished decodes in this frame's budget
         if (_shot.Path == null && _firstFrameDrawn && !_bgmStarted)
         {
             _bgmStarted = true;

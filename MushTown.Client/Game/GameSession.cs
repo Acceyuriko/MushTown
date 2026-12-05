@@ -13,6 +13,7 @@ public partial class MushTownGame
     {
         if (_ui != null) _ui.Dispose(); // Initialize may have thrown before LoadMenuContent ran
         if (_pixel != null) _pixel.Dispose();
+        _textureFallback?.Dispose();
         _cursorTex?.Dispose();
         foreach (var t in _hoverSet.Tex) t.Dispose();
         foreach (var t in _clickSet.Tex) t.Dispose();

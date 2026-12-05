@@ -1,0 +1,86 @@
+using System.Collections.Concurrent;
+using System.Diagnostics;
+using Microsoft.Xna.Framework.Graphics;
+using StbImageSharp;
+
+namespace MushTown.Client;
+
+// The background half of asset loading: worker threads read and decode pngs to RGBA bytes; the main thread
+// turns the finished ones into Texture2D in a small time slice each frame. A texture that is not up yet is a
+// transparent 1x1 (TextureCache.Fallback), so drawing skips it instead of throwing; the next frames fill it in.
+internal sealed class AssetLoader
+{
+    public const int WorkerCount = 8;
+    public const double UploadBudgetMs = 2.0;
+
+    private const int MaxDecoded = WorkerCount; // backpressure: decoded RGBA bytes waiting for the main thread
+
+    private sealed record Decoded(string Image, int Width, int Height, byte[] Data, Exception? Error);
+
+    private readonly string _root;
+    private readonly TextureCache _textures;
+    private readonly BlockingCollection<string> _requests = new();
+    private readonly ConcurrentQueue<Decoded> _ready = new();
+    private readonly SemaphoreSlim _slots = new(MaxDecoded, MaxDecoded);
+    private readonly HashSet<string> _queued = new(StringComparer.Ordinal);
+    private volatile bool _stopped;
+
+    public AssetLoader(string root, TextureCache textures)
+    {
+        _root = root;
+        _textures = textures;
+        for (int i = 0; i < WorkerCount; i++)
+            new Thread(Work) { IsBackground = true, Name = $"asset-decode-{i}" }.Start();
+    }
+
+    // Main thread only: one request per image; later submissions of the same path are no-ops.
+    public void Submit(string image)
+    {
+        if (!_queued.Add(image)) return;
+        _requests.Add(image);
+    }
+
+    // Main thread only: upload finished decodes for at most UploadBudgetMs (one texture can pass it by itself).
+    public void Pump(GraphicsDevice device)
+    {
+        var watch = Stopwatch.StartNew();
+        while (watch.Elapsed.TotalMilliseconds < UploadBudgetMs && _ready.TryDequeue(out var item))
+        {
+            if (item.Error != null)
+            {
+                _slots.Release();
+                throw new InvalidDataException($"could not decode exported png: {item.Image}", item.Error);
+            }
+            var texture = new Texture2D(device, item.Width, item.Height);
+            texture.SetData(item.Data);
+            _textures[item.Image] = texture;
+            _slots.Release(); // wake one decoder only after the upload is over
+        }
+    }
+
+    public void Stop()
+    {
+        _stopped = true;
+        _requests.CompleteAdding();
+    }
+
+    private void Work()
+    {
+        foreach (string image in _requests.GetConsumingEnumerable())
+        {
+            if (_stopped) return;
+            _slots.Wait();
+            if (_stopped) { _slots.Release(); return; }
+            try
+            {
+                using var stream = File.OpenRead(Path.Combine(_root, image));
+                var result = ImageResult.FromStream(stream, ColorComponents.RedGreenBlueAlpha);
+                _ready.Enqueue(new Decoded(image, result.Width, result.Height, result.Data, null));
+            }
+            catch (Exception ex)
+            {
+                _ready.Enqueue(new Decoded(image, 0, 0, Array.Empty<byte>(), ex));
+            }
+        }
+    }
+}

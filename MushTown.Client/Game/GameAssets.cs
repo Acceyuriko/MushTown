@@ -234,12 +234,12 @@ public partial class MushTownGame
         {
             LoadTexture(wz.Icon);
             LoadTexture(wz.Disabled);
-            foreach (string f in wz.CastFrames) LoadTexture(f);
-            foreach (string f in wz.HitFrames) LoadTexture(f);
-            foreach (string f in wz.BallFrames) LoadTexture(f);
-            foreach (string f in wz.SpecialFrames) LoadTexture(f);
+            foreach (string f in wz.CastFrames) SubmitTexture(f);
+            foreach (string f in wz.HitFrames) SubmitTexture(f);
+            foreach (string f in wz.BallFrames) SubmitTexture(f);
+            foreach (string f in wz.SpecialFrames) SubmitTexture(f);
             foreach (var art in wz.Art.Values.Concat(wz.Children.SelectMany(c => c.Art.Values))) // the slow fall's bubble and end, Elemental Adaptation's second layer
-                foreach (string f in art.Frames) LoadTexture(f);
+                foreach (string f in art.Frames) SubmitTexture(f);
         }
         for (int i = 0; i < MacroBook.Count; i++) LoadTexture($"ui/macro_icon{i}.png"); // the keys and the quick slots draw them
         RoundTopCorners(Tex("hud_stathilong.png"), 2, 3);
