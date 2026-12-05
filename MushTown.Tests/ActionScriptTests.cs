@@ -4,7 +4,7 @@ namespace MushTown.Tests;
 
 // The body action scripts (WZ Character 00002000.img/<action>): Poison Breath (poisonBreath: alert 2 for 180 ms, swingO2 0 for 240 ms, swingO2 2 for 360 ms), and the three
 // of the actions ticket T-20261120212041: Energy Bolt, Poison Mist and Elemental Adaptation, Flame Orb and Explosion of T-20261119195811, Flame Sweep of T-20261119195815,
-// and Mist Eruption of T-20261119195816 (the numbers below are the WZ steps; a negative WZ delay is before the attack frame).
+// and Mist Eruption of T-20261119195816, and Erda Nova of C9 (T-20261201163913) (the numbers below are the WZ steps; a negative WZ delay is before the attack frame).
 [TestClass]
 public class ActionScriptTests
 {
@@ -13,7 +13,7 @@ public class ActionScriptTests
     [TestMethod]
     public void EveryScriptStep_IsAKnownAction()
     {
-        var scripts = new[] { PoisonBreath, EnergyBolt, PoisonMist, ElementalAdaptation, FlameOrb, Explosion, FlameSweep, MistEruption, MeteorShower, MegiddoFlame, DotPunisher, PoisonNova, ElementalFury, PoisonChain, ManaOverload, EtherealForm };
+        var scripts = new[] { PoisonBreath, EnergyBolt, PoisonMist, ElementalAdaptation, FlameOrb, Explosion, FlameSweep, MistEruption, MeteorShower, MegiddoFlame, DotPunisher, PoisonNova, ElementalFury, PoisonChain, ManaOverload, EtherealForm, ErdaNova };
         foreach (var step in scripts.SelectMany(script => script))
         {
             Assert.IsTrue(Net.Actions.Contains(step.Action), step.Action);
@@ -60,6 +60,14 @@ public class ActionScriptTests
         new() { Action = "alert", Frame = 1, DelayMs = 60 },
         new() { Action = "alert", Frame = 0, DelayMs = 60 },
         new() { Action = "swingP1", Frame = 2, DelayMs = 300 },
+    };
+
+    // Erda Nova's 5thEldaNova: alert 2 (600 ms), swingO1 2 (150 ms), alert 0 (150 ms); the attack frame is at 600 ms.
+    private static readonly List<ActionStep> ErdaNova = new()
+    {
+        new() { Action = "alert", Frame = 2, DelayMs = 600 },
+        new() { Action = "swingO1", Frame = 2, DelayMs = 150 },
+        new() { Action = "alert", Frame = 0, DelayMs = 150 },
     };
 
     // Elemental Fury's 5thFuryOfIfrit: three alert frames (120, 180 and 180 ms).

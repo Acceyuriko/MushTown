@@ -19,8 +19,13 @@ public sealed class Fighter : Component
     public int ArcaneStacks; // Arcane Aim's stacks on the player: each adds damage % (0 when the skill is not learned or the time ran out)
     public Dictionary<int, (float LeftMs, float TotalMs)> TimedBuffs = new(); // the timed self buffs that run (SkillTraits.TimedBuff: Epic Adventure): the time left and the whole time, by skill id; a buff is removed when its time is up
 
+    private bool AnyTimedBuff(SkillTraits flag) => TimedBuffs.Keys.Any(id => SkillRegistry.Default.Find(id)!.Traits.HasFlag(flag));
+
     // True while a timed buff that makes the caster invincible runs (SkillTraits.Invincible: Ethereal Form): a touch of a mob does nothing.
-    public bool Invincible => TimedBuffs.Keys.Any(id => SkillRegistry.Default.Find(id)!.Traits.HasFlag(SkillTraits.Invincible));
+    public bool Invincible => AnyTimedBuff(SkillTraits.Invincible);
+
+    // True while a timed buff that makes the caster immune to abnormal statuses runs (SkillTraits.StatusImmune: Will of Erda).
+    public bool StatusImmune => AnyTimedBuff(SkillTraits.StatusImmune);
 
     // The toggle skills that are on (SkillTraits.Toggle: Inferno Aura, Mana Overload), by skill id. Only the player's own client holds it (like the cooldowns and the buffs): the server learns the state of a toggle by its pulses (which are casts) and by the On switch in the Build (WzSkillData.OnKey: Mana Overload).
     public Dictionary<int, ToggleClock> Toggles = new();
@@ -79,7 +84,8 @@ public sealed class Fighter : Component
         if (wz.Traits.HasFlag(SkillTraits.Invincible) && TimedBuffs.Remove(wz.SkillId)) return true;
         if (!cost.Pay(chara, wz, lv, Cooldowns, passives: passives)) return false;
         if (wz.NotIncBuffDuration) durationPct = 0;
-        float ms = (float)wz.Value("time", lv) * 1000f * (100 + durationPct) / 100f;
+        var def = SkillRegistry.Default.Find(wz.SkillId);
+        float ms = def!.TimedBuffMs(wz, lv, durationPct);
         TimedBuffs[wz.SkillId] = (ms, ms);
         return true;
     }
@@ -148,9 +154,22 @@ public sealed class Fighter : Component
         }
     }
 
-    // The entry a status asks before it is put on the player: a layer left and WZ x percent of the max MP in the pool (rounded down) make it
-    // blocked (true): the MP is paid and a layer is spent; the last layer starts the cooldown. No layer, or not enough MP (WZ does not say
-    // what happens then: unverified): not blocked, nothing is paid. No caller yet: no status exists (see IStatusEffect).
+    // The one entry an abnormal status asks before it is put on the player: false = it was blocked (nothing is put on); true = it goes on,
+    // and ms is the time it really lasts. The order is Will of Erda's immunity (no shield layer is spent), then Elemental Adaptation's
+    // shield (TryBlockStatus), then the status resistance cut (StatDisplay.StatusReductionPct: the share the panel shows, not a chance).
+    // This entry keeps no list (no player status exists yet: IStatusEffect).
+    public bool TryApplyStatus(int statusResistance, int baseMs, CharaSlot chara, WzSkillData? shieldWz, int shieldLv, int maxMp, out int ms)
+    {
+        ms = 0;
+        if (StatusImmune) return false;
+        if (shieldWz != null && TryBlockStatus(chara, shieldWz, shieldLv, maxMp)) return false;
+        ms = baseMs * (100 - StatDisplay.StatusReductionPct(statusResistance)) / 100;
+        return true;
+    }
+
+    // The Elemental Adaptation shield layer TryApplyStatus asks for after Will of Erda's immunity: a layer left and WZ x percent of the max MP
+    // in the pool (rounded down) make it blocked (true): the MP is paid and a layer is spent; the last layer starts the cooldown. No layer, or
+    // not enough MP (WZ does not say what happens then: unverified): not blocked, nothing is paid.
     public bool TryBlockStatus(CharaSlot chara, WzSkillData wz, int lv, int maxMp)
     {
         if (StatusShield <= 0) return false;

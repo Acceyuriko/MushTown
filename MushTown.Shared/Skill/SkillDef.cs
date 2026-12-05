@@ -30,6 +30,7 @@ public sealed class SkillAttribute : Attribute
 // Invincible: a TimedBuff that makes the caster invincible while it runs (Ethereal Form): it pays WZ hpCon HP, its time is WZ time (the buff duration % does not lengthen it when WZ says notIncBuffDuration), and the same key again ends it early;
 // a touch of a mob does nothing to him (MushTownGame.ApplyHurt).
 // Blink: a random teleport on the ground; in the air it floats for WZ t seconds instead (BlinkRules, MushTownGame.CastBlink).
+// StatusImmune: a TimedBuff that blocks abnormal statuses while it runs (Will of Erda): Fighter.StatusImmune, asked first by Fighter.TryApplyStatus, so it spends no shield layer.
 [Flags]
 public enum SkillTraits
 {
@@ -48,6 +49,7 @@ public enum SkillTraits
     Clouds = 2048,
     Invincible = 4096,
     Blink = 8192,
+    StatusImmune = 16384,
 }
 
 // The base of every skill's main class. The registry makes one instance of each [Skill] class (a parameterless constructor) and sets Info from its attribute.
@@ -78,6 +80,11 @@ public abstract class SkillDef
     // Body's HP/MP %), read from its WZ node at the level it stands at (the node's level for a V skill). This is the skill body, NOT the node's WZ common passives (VMatrixData.NodePassives): those belong to the node
     // and would be counted twice here. A skill that adds no stat says none.
     public virtual IEnumerable<StatModifier> AlwaysOnStats(WzSkillData wz, int level) => Array.Empty<StatModifier>();
+
+    // The whole time in ms of this skill's timed buff at the level and the buff duration percent the caller passes (Fighter.TryCastTimedBuff).
+    // The default is WZ time seconds; a skill whose WZ time is not the real time (Will of Erda: WZ says 1 s, the text says 3 s) overrides it.
+    public virtual float TimedBuffMs(WzSkillData wz, int level, int durationPct) =>
+        (float)wz.Value("time", level) * 1000f * (100 + durationPct) / 100f;
 
     // The stat records this skill's timed buff gives while it runs (Arcane Overdrive's staged final damage; Maple World Goddess's Blessing's pure-stat share),
     // read at the node's level and the clock's elapsed ms (0 right after the cast). The character is passed for a buff whose numbers stand on the character's

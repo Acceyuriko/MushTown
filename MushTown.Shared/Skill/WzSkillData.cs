@@ -175,6 +175,11 @@ public sealed class WzSkillData
     public const int Blink = 400001007;
     public const int BlinkFloat = 400001052;
     public const int MapleWorldGoddessBlessing = 400001042;
+    // Erda Nova (400001008, common node 10000008): a box damage skill that stuns every mob it hits for WZ time 10 s (its server file
+    // gives the stun; the box is the generic one). Will of Erda (400001009, common node 10000009): a 3 s self buff that blocks
+    // abnormal statuses while it runs (WZ time says 1 s, the text says 3 s: the ticket takes 3 s, 未核实).
+    public const int ErdaNova = 400001008;
+    public const int WillOfErda = 400001009;
     // WZ has Meditation as a buff, the user made it a passive (always on, no cast): the exporter forces its Kind, the client start checks it.
     public static readonly IReadOnlySet<int> UserPassives = new HashSet<int> { Meditation };
     public const int MagicGuard = 2000002;
@@ -260,7 +265,7 @@ public sealed class WzSkillData
         LevelIn(build) is var level and > 0 ? Value(field, level) : throw new InvalidDataException($"skill {SkillId} is at level 0: it has no numbers");
 
     // The skills whose WZ action is played as a script (steps of other actions, see ActionScript): the exporter reads their steps into Script. The other skills still play a plain swing.
-    public static readonly IReadOnlySet<int> ActionScripts = new HashSet<int> { EnergyBolt, FlameOrb, PoisonBreath, Explosion, PoisonMist, ElementalAdaptation, FlameSweep, MistEruption, MeteorShower, MegiddoFlame, DotPunisher, PoisonNova, ElementalFury, PoisonChain, ManaOverload, EtherealForm };
+    public static readonly IReadOnlySet<int> ActionScripts = new HashSet<int> { EnergyBolt, FlameOrb, PoisonBreath, Explosion, PoisonMist, ElementalAdaptation, FlameSweep, MistEruption, MeteorShower, MegiddoFlame, DotPunisher, PoisonNova, ElementalFury, PoisonChain, ManaOverload, EtherealForm, ErdaNova };
 
     // What kind of skill this is: the Traits of its main class (SkillDef.Traits). A ground zone (Poison Mist): the cast puts the lt..rb box on the ground for `time` seconds and the box hits everything inside
     // once each period, instead of judging a single swing; such a skill has no mobCount and no attackCount in its file. A pool totem (Creeping Toxin) puts a totem (SummonUnit) on the ground that makes a pool zone that
