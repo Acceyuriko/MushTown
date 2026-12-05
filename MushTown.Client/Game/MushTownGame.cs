@@ -447,21 +447,25 @@ public partial class MushTownGame : Game
         }
     }
 
-    // Entering the world: the player and the NPCs standing on this map load now (the first frame
-    // must show them whole, and a CLI launch skips the menus that would have loaded the player's look);
-    // the rest of the avatars, NPCs and skills are queued for the background loader.
+    // Entering the world: the player's own worn look (every action) and the NPCs standing on this map load now (the first
+    // frame must show them whole, and a CLI launch skips the menus that would have loaded the player's look); every other
+    // skill frame is queued for the background loader. Other looks (peers, previews) load when something draws them.
     private void LoadWorldAssets()
     {
         var chara = _save?.Slots[_slot];
         AddLookTextures(chara?.Skin ?? 0, chara?.Equips, chara?.CashWorn,
-            chara?.Hair ?? ItemData.DefaultHair, chara?.Face ?? ItemData.DefaultFace, MenuDollActions);
-        foreach (var s in _map.Npcs)
-            foreach (string image in LifeIdle(0, s.NpcId).Images) LoadTexture(image);
+            chara?.Hair ?? ItemData.DefaultHair, chara?.Face ?? ItemData.DefaultFace, Net.Actions);
+        LoadMapNpcTextures();
         LoadMapTextures();
         LoadHotkeySkillFrames(); // the skills on the keys (and Erda Fountain) load before the world shows; the rest is queued below
-        SubmitAllAvatarTextures(); // every look the world can draw: gear changes, peers, cash-shop previews
-        SubmitNpcTextures(); // game-only: the background loader fills them in over the next frames
         SubmitGameSkillTextures(); // the skill frames not loaded above: the background loader fills them in
+    }
+
+    // This map's NPC idle art: their first frame must show whole, and the world map / quest dialog load other NPCs when they draw them.
+    private void LoadMapNpcTextures()
+    {
+        foreach (var s in _map.Npcs)
+            foreach (string image in LifeIdle(0, s.NpcId).Images) LoadTexture(image);
     }
 
     private void LoadMapTextures()
@@ -740,6 +744,7 @@ public partial class MushTownGame : Game
     {
         LoadMapData(mapId);
         LoadMapTextures();
+        LoadMapNpcTextures(); // the new map's NPCs load now (under the map-change beat)
         PlayScreenBgm(); // the new map has its own track
         ClearPeers(); // peers stay on the old map; their live states refill this one
         if (_localWorld != null) RefreshLocalMobs(); // the local world re-lists the new map

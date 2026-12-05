@@ -52,7 +52,10 @@ public sealed class QuestNpcPortrait : Component, IDrawable
     private readonly int _x, _y;
     private readonly bool _faceRight;
     public QuestNpcPortrait(LifeStand stand, int x, int y, bool faceRight = false)
-    { _stand = stand; _x = x; _y = y; _faceRight = faceRight; }
+    {
+        _stand = stand; _x = x; _y = y; _faceRight = faceRight;
+        foreach (string image in stand.Art.Images) stand.Game.LoadTexture(image); // on-demand: this NPC may not stand on this map
+    }
 
     public void Draw(UiGfx gfx)
     {

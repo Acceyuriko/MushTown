@@ -103,8 +103,33 @@ public partial class MushTownGame
     private int DrawAvatar(int feetX, int feetY, string action, int frame, bool facingRight,
         int skin, List<int>? worn, List<int>? cashWorn, int hair, int face, float scale = 1f, Color? tint = null)
     {
-        int centerX = AvatarCenterX(feetX, facingRight, skin);
         var parts = MergeParts(action, frame, skin, worn, cashWorn, hair, face);
+        DrawParts(feetX, feetY, parts, facingRight, scale, tint);
+        return AvatarCenterX(feetX, facingRight, skin);
+    }
+
+    // A peer: its real look once every part is up, otherwise a plain body (the body bake carries the default hair and
+    // face) until the background loader finishes. The fallback body is the local player's skin, which LoadWorldAssets
+    // already loaded for every action, so it is up even before a peer of another skin has any art: a peer's own skin body
+    // is not preloaded any more. The name/HP anchor uses the skin actually drawn, so it stays on the doll during the swap.
+    // A --shot loads on read, so it always draws the real look.
+    private int DrawPeer(int feetX, int feetY, string action, int frame, bool facingRight,
+        int skin, List<int>? worn, List<int>? cashWorn, int hair, int face)
+    {
+        var parts = MergeParts(action, frame, skin, worn, cashWorn, hair, face);
+        int drawnSkin = skin;
+        if (_assetLoader != null && !parts.All(p => _textures.ContainsKey(p.Image)))
+        {
+            drawnSkin = Chara?.Skin ?? 0;
+            DrawParts(feetX, feetY, Body(action, drawnSkin).Frames[frame].Parts, facingRight, 1f, null);
+        }
+        else
+            DrawParts(feetX, feetY, parts, facingRight, 1f, null);
+        return AvatarCenterX(feetX, facingRight, drawnSkin);
+    }
+
+    private void DrawParts(int feetX, int feetY, IReadOnlyList<CharaPart> parts, bool facingRight, float scale, Color? tint)
+    {
         foreach (var part in parts)
         {
             int dx = (int)MathF.Round(part.X * scale);
@@ -120,7 +145,6 @@ public partial class MushTownGame
                 DrawTexture(part.Image, feetX + dx, feetY + dy, false, scale, tint);
             }
         }
-        return centerX;
     }
 
     // The name tag's horizontal anchor: the standing body's center. The stand

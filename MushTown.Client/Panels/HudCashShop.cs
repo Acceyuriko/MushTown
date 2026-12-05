@@ -745,7 +745,12 @@ public sealed class CashShopWindow : UiWindow
         CloseCheckout();
     }
 
-    private void RebuildPreviewChara() => _previewChara = PreviewChara();
+    private void RebuildPreviewChara()
+    {
+        _previewChara = PreviewChara();
+        if (_previewChara is { } c) // the previewed fashion / hair / face may not be worn: load its doll textures now
+            _game.AddLookTextures(c.Skin, c.Equips, c.CashWorn, c.Hair, c.Face, Net.Actions);
+    }
 
     // The temporary character: real equipment stays, previewed Fashion
     // replaces the same body slot, and a previewed hair/face replaces the
@@ -959,6 +964,7 @@ public sealed class CashShopWindow : UiWindow
 
     private void AddBeautyCard(GameObject root, CashShopLook look, Rectangle box, bool face)
     {
+        _game.LoadCosmeticStand1(look.Cosmetic, face); // this card's doll wears the look: load its stand1 art now
         var cell = new GameObject();
         cell.Add(new Rect(box));
         cell.Add(new CardBack(() => _selectedId == look.ItemId));

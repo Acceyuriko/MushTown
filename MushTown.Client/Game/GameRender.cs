@@ -45,7 +45,7 @@ public partial class MushTownGame
             {
                 DrawFloatBubble(r.Bubble, r.X, r.Y, r.FacingRight); // behind the avatar
                 DrawBehindFx(r.Id);
-                int centerX = DrawAvatarFaded(r.Faded, rx, ry, (x, y) => DrawAvatar(x, y, Net.ActionName(r.Action), r.Frame, r.FacingRight,
+                int centerX = DrawAvatarFaded(r.Faded, rx, ry, (x, y) => DrawPeer(x, y, Net.ActionName(r.Action), r.Frame, r.FacingRight,
                     r.Skin, r.Equips, r.CashWorn, r.Hair, r.Face));
                 int hpPct = PartyHpOf(r.Id);
                 if (hpPct >= 0)

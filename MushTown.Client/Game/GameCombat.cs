@@ -83,11 +83,15 @@ public partial class MushTownGame
     }
 
     // Our look, so peers draw our skin, hair, face and worn pieces (CLI
-    // sessions have no chara: skip).
+    // sessions have no chara: skip). Wearing a new piece loads its doll textures now.
     private void PushAppearance()
     {
         var chara = _save?.Slots[_slot];
-        if (chara != null) _net?.SendAppearance(chara);
+        if (chara != null)
+        {
+            _net?.SendAppearance(chara);
+            AddLookTextures(chara.Skin, chara.Equips, chara.CashWorn, chara.Hair, chara.Face, Net.Actions);
+        }
     }
 
     // Our name + plate, so peers draw our tag (CLI sessions have no chara: skip).

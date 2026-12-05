@@ -55,9 +55,14 @@ public partial class MushTownGame
         while (_net!.TryTakeAppearance(out var look))
         {
             _appearances[look.Id] = look;
+            SubmitPeerLook(look); // fill the peer's textures in the background: it draws the plain body until they are up
             if (_remotes.TryGetValue(look.Id, out var p)) p.SetAppearance(look);
         }
     }
+
+    // The doll textures one peer's look needs, handed to the background loader (only what the player's own look did not already load).
+    private void SubmitPeerLook(AppearanceEvent a) =>
+        SubmitLookTextures(Math.Clamp(a.Skin, 0, CharaSlot.SkinCount - 1), a.Equips.ToList(), a.CashWorn.ToList(), a.Hair, a.Face, Net.Actions);
 
     // The character's plate follows the live chara (name + worn ring). Update
     // re-syncs every frame, so equips never go stale; shots sync once after

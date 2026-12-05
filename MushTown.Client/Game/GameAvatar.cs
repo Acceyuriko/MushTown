@@ -44,31 +44,48 @@ public partial class MushTownGame
     private static readonly string[] MenuDollActions = { "stand1", "walk1" };
     private static readonly string[] SetupDollActions = { "stand1" };
 
-    // One look's doll textures for these actions: the body, the worn gear, and the hair / face sets.
-    private void AddLookTextures(int skin, List<int>? worn, List<int>? cashWorn, int hair, int face, string[] actions)
+    // Every doll image one look draws in these actions: the body, the worn gear, and the hair / face sets. The caller decides
+    // whether they load now (the player's own look, a menu page, a preview) or wait for the background loader (a peer arriving).
+    private void EachLookImage(int skin, List<int>? worn, List<int>? cashWorn, int hair, int face, string[] actions, Action<string> add)
     {
-        void Add(string image) => LoadTexture(image);
         foreach (string action in actions)
         {
             void Gear(int id)
             {
                 if (!_gear.TryGetValue((id.ToString("D8"), action), out var art)) return;
                 foreach (var frame in art.Frames)
-                    foreach (var part in frame.Parts) Add(part.Image);
+                    foreach (var part in frame.Parts) add(part.Image);
             }
             foreach (var frame in _charas[(skin, action)].Frames)
-                foreach (var part in frame.Parts) Add(part.Image);
+                foreach (var part in frame.Parts) add(part.Image);
             if (worn != null)
                 foreach (int id in worn) Gear(id);
             if (cashWorn != null)
                 foreach (int id in cashWorn) Gear(id);
             if (_hairs.TryGetValue((hair.ToString("D8"), action), out var hairArt))
                 foreach (var frame in hairArt.Frames)
-                    foreach (var part in frame.Parts) Add(part.Image);
+                    foreach (var part in frame.Parts) add(part.Image);
             if (_faces.TryGetValue((face.ToString("D8"), action), out var faceArt))
                 foreach (var frame in faceArt.Frames)
-                    foreach (var part in frame.Parts) Add(part.Image);
+                    foreach (var part in frame.Parts) add(part.Image);
         }
+    }
+
+    // One look's doll textures loaded now (the player's own look, a menu page, a preview).
+    internal void AddLookTextures(int skin, List<int>? worn, List<int>? cashWorn, int hair, int face, string[] actions)
+        => EachLookImage(skin, worn, cashWorn, hair, face, actions, LoadTexture);
+
+    // The same, handed to the background loader (a peer's look arriving): the peer draws the plain body until they are up.
+    private void SubmitLookTextures(int skin, List<int>? worn, List<int>? cashWorn, int hair, int face, string[] actions)
+        => EachLookImage(skin, worn, cashWorn, hair, face, actions, SubmitTexture);
+
+    // One hair or face coupon's stand1 art: the cash shop's beauty cards each draw a small doll wearing it.
+    internal void LoadCosmeticStand1(int cosmetic, bool face)
+    {
+        var looks = face ? _faces : _hairs;
+        if (!looks.TryGetValue((cosmetic.ToString("D8"), "stand1"), out var art)) return;
+        foreach (var frame in art.Frames)
+            foreach (var part in frame.Parts) LoadTexture(part.Image);
     }
 
     // Menu dolls: the characters on the current page.
@@ -77,18 +94,6 @@ public partial class MushTownGame
         for (int cell = 0; cell < PageSlots; cell++)
             if (_save!.Slots[_page * PageSlots + cell] is { } s)
                 AddLookTextures(s.Skin, s.Equips, s.CashWorn, s.Hair, s.Face, MenuDollActions);
-    }
-
-    // All avatar textures: every skin's body in every action, plus every gear / hair / face part.
-    // Gearing up, meeting a peer or previewing a haircut / face in the cash shop draws looks no save names yet.
-    private void SubmitAllAvatarTextures()
-    {
-        foreach (var chara in _charas.Values)
-            foreach (var frame in chara.Frames)
-                foreach (var part in frame.Parts) SubmitTexture(part.Image);
-        foreach (var gear in _gear.Values.Concat(_hairs.Values).Concat(_faces.Values))
-            foreach (var frame in gear.Frames)
-                foreach (var part in frame.Parts) SubmitTexture(part.Image);
     }
 
     private CharaData LoadBody(string action, int skin)
