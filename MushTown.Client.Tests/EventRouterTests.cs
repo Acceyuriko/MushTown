@@ -36,6 +36,21 @@ public class EventRouterTests
         Assert.ThrowsException<ArgumentException>(() => router.On<ZoneEvent>(_ => { }));
     }
 
+    // The client's CooldownCutEvent handler cuts the player's own cooldown by the ms it carries, never below 0 (Erda Shower's hits).
+    [TestMethod]
+    public void CooldownCutEvent_CutsTheFightersCooldown()
+    {
+        using var game = new MushTownGame(new ShotOptions(), false, null);
+        var fighter = (Fighter)typeof(MushTownGame).GetField("_fighter", BindingFlags.NonPublic | BindingFlags.Instance)!.GetValue(game)!;
+        var router = (EventRouter)typeof(MushTownGame).GetField("_events", BindingFlags.NonPublic | BindingFlags.Instance)!.GetValue(game)!;
+        fighter.Cooldowns[400001036] = 5000;
+        router.Route(new IWorldEvent[] { new CooldownCutEvent(400001036, 2000, 0) });
+        Assert.AreEqual(3000f, fighter.Cooldowns[400001036]);
+        fighter.Cooldowns[400001036] = 1000;
+        router.Route(new IWorldEvent[] { new CooldownCutEvent(400001036, 4000, 0) });
+        Assert.AreEqual(0f, fighter.Cooldowns[400001036]);
+    }
+
     // The game has a handler for every event the NetClient decodes: a type added to the decode table without a handler would throw KeyNotFoundException at run time, when its first frame comes.
     // And the game takes it: a type that is not in NetEvents is decoded into the queue and never taken, so it is dropped quietly and the queue grows.
     // (The handlers are not run: they need the loaded game. The test looks at what the game registered in its router.)
@@ -45,7 +60,7 @@ public class EventRouterTests
         IWorldEvent[] samples =
         {
             new BallEvent(2001008, 0, 1, 2, 3, 4, 390), new OrbSpawnEvent(400021001, 0, new[] { new OrbSpawnEvent.Spawn(1, 2, 3, 4, 5) }), new OrbEvent(400021001, 0, new[] { new OrbEvent.Orb(1, 2, 3, 4, 5, 6) }), new ZoneEvent(1, 2111003, 0, 1, 2, 3, 4, 5), new SummonEvent(2, 2121005, 0, 1, 2, 3, 4), new SummonActEvent(2, 1, 2, true, 1),
-            new PoolBlastEvent(1, 0, 0, 0, false), new ZoneBlastEvent(2121003, 0, 1, 2, 3, 0), new MeteorDropEvent(0, 1, 2, 3), new CooldownResetEvent(2121011, 0), new MarkEvent(4, 3, 0),
+            new PoolBlastEvent(1, 0, 0, 0, false), new ZoneBlastEvent(2121003, 0, 1, 2, 3, 0), new MeteorDropEvent(0, 1, 2, 3), new CooldownResetEvent(2121011, 0), new CooldownCutEvent(400001036, 30000, 0), new MarkEvent(4, 3, 0),
             new MobDotEvent(3, 2111003, true), new DrainEvent(2, 0), new ChainPoisonEvent(3, 2, 1), new ChainCrystalEvent(3, 0, 1, 2, 1),
         };
         var decoders = (Dictionary<byte, Func<BinaryReader, IWorldEvent>>)typeof(NetClient).GetField("WorldEventDecoders", BindingFlags.NonPublic | BindingFlags.Static)!.GetValue(null)!;

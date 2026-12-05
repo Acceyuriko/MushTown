@@ -404,6 +404,9 @@ public sealed class MobWorld
     // The cooldowns a cast ended early since the last call, with the player each belongs to (the caller tells only that player).
     public List<(int attacker, int skill)> TakeCooldownResets() => Events.Take<CooldownResetEvent>().ConvertAll(e => (e.Owner, e.Skill));
 
+    // The cooldown cuts a cast ended early since the last call, with the player each belongs to (the caller tells only that player).
+    public List<(int attacker, int skill, int ms)> TakeCooldownCuts() => Events.Take<CooldownCutEvent>().ConvertAll(e => (e.Owner, e.Skill, e.Ms));
+
     // The DoTs of one caster vanish with the caster: a disconnect, a map change or a cash-shop entry removes every
     // effect he put on a mob. It walks every live mob and removes the ones this source owns (a source stands on one map,
     // so only that map's mobs hold his DoTs, but the loop does not filter by map). His Empirical Knowledge marks go the

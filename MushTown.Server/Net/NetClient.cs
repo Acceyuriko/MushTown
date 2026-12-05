@@ -23,6 +23,7 @@ public sealed class NetClient : IDisposable
         [Net.ZoneBlast] = r => ZoneBlastEvent.Decode(r),
         [Net.MeteorDrop] = r => MeteorDropEvent.Decode(r),
         [Net.CooldownReset] = r => CooldownResetEvent.Decode(r),
+        [Net.CooldownCut] = r => CooldownCutEvent.Decode(r),
         [Net.MarkStack] = r => MarkEvent.Decode(r),
         [Net.MobDot] = r => MobDotEvent.Decode(r),
         [Net.PoisonChain] = r => ChainPoisonEvent.Decode(r),

@@ -13,7 +13,7 @@ public class ActionScriptTests
     [TestMethod]
     public void EveryScriptStep_IsAKnownAction()
     {
-        var scripts = new[] { PoisonBreath, EnergyBolt, PoisonMist, ElementalAdaptation, FlameOrb, Explosion, FlameSweep, MistEruption, MeteorShower, MegiddoFlame, DotPunisher, PoisonNova, ElementalFury, PoisonChain, ManaOverload, EtherealForm, ErdaNova };
+        var scripts = new[] { PoisonBreath, EnergyBolt, PoisonMist, ElementalAdaptation, FlameOrb, Explosion, FlameSweep, MistEruption, MeteorShower, MegiddoFlame, DotPunisher, PoisonNova, ElementalFury, PoisonChain, ManaOverload, EtherealForm, ErdaNova, ErdaShower };
         foreach (var step in scripts.SelectMany(script => script))
         {
             Assert.IsTrue(Net.Actions.Contains(step.Action), step.Action);
@@ -68,6 +68,14 @@ public class ActionScriptTests
         new() { Action = "alert", Frame = 2, DelayMs = 600 },
         new() { Action = "swingO1", Frame = 2, DelayMs = 150 },
         new() { Action = "alert", Frame = 0, DelayMs = 150 },
+    };
+
+    // Erda Shower's 5thErdaShower: swingT1 1 (60 ms), swingT1 0 (420 ms), swingT1 2 (420 ms); the attack frame is at 0 ms.
+    private static readonly List<ActionStep> ErdaShower = new()
+    {
+        new() { Action = "swingT1", Frame = 1, DelayMs = 60 },
+        new() { Action = "swingT1", Frame = 0, DelayMs = 420 },
+        new() { Action = "swingT1", Frame = 2, DelayMs = 420 },
     };
 
     // Elemental Fury's 5thFuryOfIfrit: three alert frames (120, 180 and 180 ms).

@@ -76,6 +76,16 @@ public class WorldEventsTests
         lock (log) return log.Count(l => l.StartsWith("bad message"));
     }
 
+    // Erda Shower's cooldown cut: int skill, int ms, for the caster only; the owner is not on the wire.
+    [TestMethod]
+    public void CooldownCutEvent_RoundTrips_AndIsForTheOwner()
+    {
+        IWorldEvent e = new CooldownCutEvent(WzSkillData.ErdaShower, 30_000, 1);
+        Assert.AreEqual("380C88D71730750000", PayloadHex(e));
+        Assert.AreEqual(1, e.Audience);
+        Assert.AreEqual(new CooldownCutEvent(WzSkillData.ErdaShower, 30_000), CooldownCutEvent.Decode(Reader("380C88D71730750000")));
+    }
+
     // Elemental Fury's modes (SummonMode.Fury 3, FuryEnd 4) go over the wire as the last byte of the act and come back the same.
     [TestMethod]
     public void SummonActEvent_FuryModes_GoOverTheWireAndBack()

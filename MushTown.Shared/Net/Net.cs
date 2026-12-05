@@ -57,6 +57,7 @@ public static class Net
     public const byte ZoneBlast = 46; // server -> client: int skill, int map, float x, float y, int zone, byte index (Mist Eruption: burst number `index` of that zone blows up at X/Y; the blast art starts now, its blank lead-in plays as the wind-up, see ZoneBlastEvent)
     public const byte MeteorDrop = 47; // server -> client (everyone): int map, float x, float y, byte variant (Meteor Shower's passive: a meteor starts to fall on that mob's feet; its damage comes as MobHit when it lands, see MeteorDropEvent)
     public const byte CooldownReset = 48; // server -> client (the owner only): int skill (that skill's cooldown is over now: Mist Eruption reset Flame Haze's)
+    public const byte CooldownCut = 56;   // server -> client (the owner only): int skill, int ms (that skill's cooldown is shorter by ms: Erda Shower cuts its own cooldown for every mob it hits)
     public const byte SummonAct = 49; // server -> client (everyone): int uid, float x, float y, byte facingRight, byte mode (a summon that moves (Ifrit) is there now, doing this: see SummonActEvent)
     public const byte OrbSpawn = 53; // server -> client (everyone): int skill, int map, int count, then per orb int id, float x, float y, int readyMs, int lifeMs (the orbs of one cast that have come up and wait for a mob: see OrbSpawnEvent)
     public const byte Orb = 52; // server -> client (everyone): int skill, int map, int count, then per orb float fromX, fromY, toX, toY, int seed, int delayMs, int targetUid, int id (the orbs of one cast: each comes up at from and flies to to by the AtomFlight of its seed after delayMs, see OrbEvent; its damage comes as MobHit when it lands)
@@ -557,6 +558,22 @@ public readonly record struct CooldownResetEvent(int Skill, int Owner = 0) : IWo
     public void Encode(BinaryWriter w) => w.Write(Skill);
 
     public static CooldownResetEvent Decode(BinaryReader r) => new(r.ReadInt32());
+}
+
+// A skill's cooldown got shorter, sent only to its owner (Erda Shower cuts its own cooldown by x seconds for every mob a cast hits): the client lowers it by Ms, not below 0. Owner is the player it is for (not on the wire).
+public readonly record struct CooldownCutEvent(int Skill, int Ms, int Owner = 0) : IWorldEvent
+{
+    byte IWorldEvent.Type => Net.CooldownCut;
+
+    int IWorldEvent.Audience => Owner;
+
+    public void Encode(BinaryWriter w)
+    {
+        w.Write(Skill);
+        w.Write(Ms);
+    }
+
+    public static CooldownCutEvent Decode(BinaryReader r) => new(r.ReadInt32(), r.ReadInt32());
 }
 
 // One mob step from the server: Uid now stands at X/Y facing right or left.

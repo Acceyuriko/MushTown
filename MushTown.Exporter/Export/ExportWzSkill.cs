@@ -249,9 +249,19 @@ public static partial class Export
     internal static Wz_Node WzSkillNode(WzRoot baseRoot, int id) =>
         baseRoot.Find($"Skill/{SkillImg(id)}/skill/{id:D7}") ?? throw new InvalidDataException($"skill {id} not found");
 
+    // A common V skill can give one row of numbers for each job line (common/attackInfo/<job>). The game plays only Fire/Poison
+    // Arch Mage (212): the row named 212 is the skill's numbers here (Erda Shower: damage, attackCount).
+    private static IEnumerable<Wz_Node> JobAttackInfo(WzRoot baseRoot, int id) =>
+        WzSkillNode(baseRoot, id).Nodes["common"]!.Nodes["attackInfo"]?.Nodes["212"]?.Nodes ?? Enumerable.Empty<Wz_Node>();
+
     // The raw formula text of every number field of common (the String text takes its #names from here).
-    private static Dictionary<string, string> WzSkillValues(WzRoot baseRoot, int id) =>
-        WzSkillNode(baseRoot, id).Nodes["common"]!.Nodes.Where(v => v.Value is not Wz_Vector).ToDictionary(v => v.Text, Text);
+    private static Dictionary<string, string> WzSkillValues(WzRoot baseRoot, int id)
+    {
+        var values = new Dictionary<string, string>();
+        foreach (Wz_Node v in WzSkillNode(baseRoot, id).Nodes["common"]!.Nodes.Concat(JobAttackInfo(baseRoot, id)).Where(v => v.Value is not Wz_Vector && v.Nodes.Count == 0))
+            values[v.Text] = Text(v);
+        return values;
+    }
 
     // One node as the table: no name, icon or text (the caller adds them to a skill of the window).
     private static WzSkillData ReadWzSkill(WzRoot baseRoot, WzRoot chara, int id)
@@ -259,9 +269,9 @@ public static partial class Export
         var node = WzSkillNode(baseRoot, id);
         var common = node.Nodes["common"]!;
         var data = new WzSkillData { SkillId = id, MaxLevel = int.Parse(Text(common.Nodes["maxLevel"]), CultureInfo.InvariantCulture) };
-        foreach (Wz_Node v in common.Nodes)
+        foreach (Wz_Node v in common.Nodes.Concat(JobAttackInfo(baseRoot, id)))
         {
-            if (v.Text == "maxLevel") continue;
+            if (v.Text == "maxLevel" || v.Nodes.Count > 0) continue;
             if (v.Value is Wz_Vector vec) data.Vectors[v.Text] = new[] { vec.X, vec.Y };
             else data.Common[v.Text] = SkillFormula.Levels(Text(v), data.MaxLevel);
         }
