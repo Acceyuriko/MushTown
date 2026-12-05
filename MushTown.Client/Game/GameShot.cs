@@ -104,6 +104,7 @@ public partial class MushTownGame
             // A toggle skill that is still on (Mana Overload): its aura is as old as the whole run (a shot never ticks the toggle clock), so --flyms and the recast steps age the loop.
             int toggleMs = _shot.Flyms + _shot.Steps.Where(s => s.Kind == ShotStepKind.Recast).Sum(s => s.Arg);
             if (buff.Traits.HasFlag(SkillTraits.Toggle) && _fighter.Toggles.TryGetValue(buff.SkillId, out var toggle)) toggle.AgeMs = toggleMs;
+            RefreshStats(); // the stat panel reads the one snapshot: the buff just cast must be in it (shots never run Update)
             ApplyShotBodyPose();
             if (_shot.Peer) ShowCasterAsPeer();
             SnapCamera();

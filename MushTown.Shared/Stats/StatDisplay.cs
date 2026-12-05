@@ -127,6 +127,28 @@ public static class StatDisplay
         _ => "Base",
     };
 
+    // The keys the damage range (row 6) is built from (DamageChain.PanelRange): the main and sub
+    // stats, the attack, damage % and final damage %. A running buff on any of them changes the range.
+    private static readonly StatKey[] DamageRangeKeys =
+    {
+        StatKey.STR, StatKey.DEX, StatKey.INT, StatKey.LUK,
+        StatKey.ATT, StatKey.ATT_PCT, StatKey.MATT, StatKey.MATT_PCT,
+        StatKey.DAMAGE_PCT, StatKey.FINAL_DAMAGE_PCT, StatKey.MASTERY,
+    };
+
+    // Whether a running buff (a StatSource.Buff record) changes this row's number: one of its keys carries a
+    // buff record with a non-neutral value. The damage range row (6) uses the keys it is built from. An
+    // always-on skill is StatSource.Skill, not a buff, so it does not count. The panel only tints the number;
+    // no value changes.
+    public static bool IsBuffed(StatSnapshot s, int row)
+    {
+        var keys = row == 6 ? DamageRangeKeys : Rows[row].Keys;
+        foreach (var m in s.Modifiers)
+            if (m.Source == StatSource.Buff && keys.Contains(m.Key) && (m.Type == StatValueType.MULTIPLIER ? m.Value != 1.0 : m.Value != 0.0))
+                return true;
+        return false;
+    }
+
     // The hover source list of a row. Rows whose sources multiply (final
     // damage, ignore defense) list one line per source; the others list one
     // line per source group that is not 0, in the group order.

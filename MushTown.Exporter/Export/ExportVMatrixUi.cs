@@ -75,6 +75,7 @@ public static partial class Export
             ($"{transform}/backgrnd", "vtransform_bg"),
         })
             if (!UiPng.Save(ui, node, Path.Combine(dir, $"{name}.png"))) return false;
+        CoverTransformWeekText(Path.Combine(dir, "vtransform_bg.png"));
         for (int i = 0; i < VMatrixData.FxFrames; i++) // the burst of the Enhance click: 10 frames, 60 ms each (WZ delay). The frames differ in size and origin, so each goes on one canvas (VMatrixData.FxW x FxH, the largest left/top/right/bottom parts of the 10 frames), the origin at (FxAnchorX, FxAnchorY)
         {
             if (!UiPng.TryRead(ui, "UI", $"{alert}/enforcementEffect/{i}", out var fx, out var fxOrigin)) return false;
@@ -133,6 +134,23 @@ public static partial class Export
             }
         Console.WriteLine($"vmatrix ui: {nodes} node icons");
         return true;
+    }
+
+    // The Convert box's WZ background has the line "Items created by converting V Points are tradable within your account and can be used for 1 week."
+    // baked in. The 7 day expiry is not implemented, so the false "...and can be used for 1 week." tail is painted out with the panel's own colour,
+    // leaving the true first part ("...within your account"). The user approved covering this bit of the official art (2026-12-04). Each row's colour is
+    // copied from the clean right margin, so the panel's shading stays smooth.
+    private static void CoverTransformWeekText(string path)
+    {
+        System.Drawing.Bitmap bg;
+        using (var src = new System.Drawing.Bitmap(path)) bg = new System.Drawing.Bitmap(src);
+        for (int y = 355; y <= 371; y++)
+        {
+            var fill = bg.GetPixel(325, y);
+            for (int x = 160; x <= 314; x++) bg.SetPixel(x, y, fill);
+        }
+        bg.Save(path, System.Drawing.Imaging.ImageFormat.Png);
+        bg.Dispose();
     }
 
     // The open animations of the gemstones (coreGemStoneOpen/open/ani, ani1, ani2, ani3: 25 frames each, no delay in the WZ). The frames differ in size and origin, so each goes on one canvas

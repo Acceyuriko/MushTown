@@ -44,7 +44,7 @@ public partial class MushTownGame
         DrawAuras();
     }
 
-    // The aura of every toggle skill that is on (Inferno Aura, Mana Overload), on the character's feet: its start art plays once, then its repeat art loops; a toggle whose aura is a bare loop (Mana Overload, no start art) repeats from its first picture. The second layer plays with the first.
+    // The aura of every toggle skill that is on (Inferno Aura, Mana Overload), on the character's feet: its start art plays once, then its repeat art loops; a toggle whose aura is a bare loop (Mana Overload, no start art) repeats from its first picture. A loop waits its WZ lead-in (LeadMs) at the start of every cycle first. The second layer plays with the first.
     // A layer with WZ z below 0 (Mana Overload's wings, z -2) is drawn behind the avatar (DrawAuraBehind); the rest here, in front. A dead character shows none.
     // Only his own screen has it: the others are not told that the toggle is on (the pulses reach them as casts).
     private void DrawAuras() => DrawAuraLayers(behind: false);
@@ -63,6 +63,7 @@ public partial class MushTownGame
                 if (!wz.Art.TryGetValue("repeat" + layer, out var loop)) continue; // a toggle with no aura (or no second layer)
                 wz.Art.TryGetValue("start" + layer, out var start);
                 var (art, frame) = AuraFrame(start, loop, clock.AgeMs);
+                if (frame < 0) continue; // the loop's WZ lead-in: the start of the cycle draws nothing
                 if ((art.Z < 0) != behind) continue; // WZ z: below 0 is behind the avatar (Mana Overload's wings)
                 DrawFxFrame(art.Frames[frame], art.Origins[frame], _mover.X, _mover.Y, _mover.FacingRight);
             }
@@ -70,13 +71,20 @@ public partial class MushTownGame
     }
 
     // The art and frame an aura shows at its age: its start art once, then its repeat art looping; an aura with no start art (Mana Overload) repeats from its first picture.
+    // A loop waits out its art's WZ lead-in first (WzArt.LeadMs, the blank frames before the first picture) every cycle, so the cycle is LeadMs + the sum of the frame
+    // delays and its first LeadMs draws nothing (frame -1); Inferno Aura's lead is 0, so it is unchanged.
     internal static (WzArt Art, int Frame) AuraFrame(WzArt? start, WzArt loop, float ageMs)
     {
-        if (start == null) return (loop, FrameAt(loop, ageMs % loop.Delays.Sum()));
-        bool starting = ageMs < start.Delays.Sum();
-        var art = starting ? start : loop;
-        float t = starting ? ageMs : (ageMs - start.Delays.Sum()) % loop.Delays.Sum();
-        return (art, FrameAt(art, t));
+        float lead = loop.LeadMs;
+        float loopMs = lead + loop.Delays.Sum();
+        if (start == null)
+        {
+            float phase = ageMs % loopMs;
+            return (loop, phase < lead ? -1 : FrameAt(loop, phase - lead));
+        }
+        if (ageMs < start.Delays.Sum()) return (start, FrameAt(start, ageMs));
+        float p = (ageMs - start.Delays.Sum()) % loopMs;
+        return (loop, p < lead ? -1 : FrameAt(loop, p - lead));
     }
 
     // A toggle skill's aura goes out (the key, or the MP ran out): its end art plays once on the character's feet, both layers.

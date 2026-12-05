@@ -24,6 +24,27 @@ public class StatDisplayTests
         Assert.AreEqual("1,234,567", StatDisplay.Format(StatFormat.Count, 1234567.9)); // an integer stat shows its game value
     }
 
+    // A running buff (StatSource.Buff) changes a row's number: the row's own keys, and the damage range row (6) built from them. An
+    // always-on skill (StatSource.Skill) is not a running buff, and a neutral buff value (1.0 multiplier) changes nothing.
+    [TestMethod]
+    public void IsBuffed_RowsWithARunningBuffContribution_NotAlwaysOnSkills()
+    {
+        var arcane = Snap(M(StatKey.FINAL_DAMAGE_PCT, StatValueType.MULTIPLIER, 1.21, StatSource.Buff, "Arcane Overdrive"));
+        Assert.IsTrue(StatDisplay.IsBuffed(arcane, StatDisplay.FinalDamageRow));
+        Assert.IsTrue(StatDisplay.IsBuffed(arcane, 6), "the damage range is built from the final damage");
+        Assert.IsFalse(StatDisplay.IsBuffed(arcane, 7));
+
+        var aim = Snap(M(StatKey.DAMAGE_PCT, StatValueType.FLAT, 15, StatSource.Buff, "Arcane Aim"));
+        Assert.IsTrue(StatDisplay.IsBuffed(aim, 7));
+        Assert.IsTrue(StatDisplay.IsBuffed(aim, 6));
+
+        var passive = Snap(M(StatKey.CRIT_RATE, StatValueType.FLAT, 10, StatSource.Skill, "Decent Sharp Eyes"));
+        Assert.IsFalse(StatDisplay.IsBuffed(passive, 13), "an always-on skill is not a running buff");
+
+        var neutral = Snap(M(StatKey.FINAL_DAMAGE_PCT, StatValueType.MULTIPLIER, 1.0, StatSource.Buff));
+        Assert.IsFalse(StatDisplay.IsBuffed(neutral, StatDisplay.FinalDamageRow), "a neutral buff value changes nothing");
+    }
+
     [TestMethod]
     public void Text_RowsShowTheDecimalsOfTheDecision()
     {

@@ -228,10 +228,13 @@ public partial class MushTownGame
         return $"{(long)Math.Floor(lo * factor):#,##0}~{(long)Math.Floor(hi * factor):#,##0}";
     }
 
-    // Elemental Drain raises the damage range (row 6) and the final damage (row 8): those two rows turn magenta while it has layers.
+    // A row turns pink while a running buff changes its number: any StatSource.Buff record on the row's keys
+    // (StatDisplay.IsBuffed), or the Elemental Drain layers, which multiply the damage range (row 6) and the
+    // final damage (row 8) outside the snapshot. Without a buff the row is white. Only the colour changes.
     private Color StatRowColor(int row) =>
-        (row == 6 || row == StatDisplay.FinalDamageRow) && CurrentDrainLayers() > 0 ? DrainMagenta : Color.White;
-    private static readonly Color DrainMagenta = new(255, 90, 255);
+        StatDisplay.IsBuffed(_stats, row) || ((row == 6 || row == StatDisplay.FinalDamageRow) && CurrentDrainLayers() > 0)
+            ? BuffPink : Color.White;
+    private static readonly Color BuffPink = new(255, 128, 190);
 
     // The combat power: the wiki formula of CombatPower, read from the full snapshot (every source, as the panel).
     private long CurrentCombatPower() =>

@@ -13,7 +13,7 @@ public sealed class WzArt
     public int[][] Origins { get; set; } = Array.Empty<int[]>();
     public int[] Delays { get; set; } = Array.Empty<int>();
     public List<string> Frames { get; set; } = new(); // the png paths, only for art that is not in a frame list of its own (Mana Wave's slow fall)
-    public int LeadMs { get; set; } // the delays of the blank frames before the first picture (WZ frames with no origin), kept only as WZ lead-in information: the runtime has no consumer (a looping aura starts at its first picture, so nothing waits for it)
+    public int LeadMs { get; set; } // the delays of the blank frames before the first picture (WZ frames with no origin); the aura loop waits them at the start of every cycle (MushTownGame.AuraFrame: the cycle is LeadMs + the frame delays, the first LeadMs draws nothing)
     public int Z { get; set; } // the WZ z of the art (below 0: behind the avatar); the aura layers use it (Mana Overload's special0 is -2)
 }
 

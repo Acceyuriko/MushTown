@@ -9,8 +9,8 @@ namespace MushTown.Client;
 // you type or step the quantity (1 .. MaxTransform, what the V points can pay), Confirm pays the V points and puts the Nodestones in the USE bag (VMatrixData.TryTransform,
 // saved at once). The three numbers are the WZ's: the V points owned (vector:myVPoint), the V points to spend (vector:costVPointEA) and the Nodestones obtained
 // (vector:coreGemstoneEA). The box art, the two item icons, the arrow and the texts are baked in the background; this draws the numbers, the field and the buttons.
-// The background is the WZ art as it is and keeps its official "...can be used for 1 week." text; this ticket does not implement the 7 day expiry, so the text and
-// the behaviour do not match, and the text stays as the WZ has it (the art is neither changed nor covered).
+// The background is the WZ art; its "...and can be used for 1 week." tail is painted out by the exporter (ExportVMatrixUi.CoverTransformWeekText) because this game does not
+// implement the 7 day expiry (the user approved covering that bit of the official art, 2026-12-04). The rest of the text stays as WZ has it.
 // Modal, draggable by its body, Esc closes it.
 public sealed class VPointTransformWindow : UiWindow
 {
