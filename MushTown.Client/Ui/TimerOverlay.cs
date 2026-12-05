@@ -12,7 +12,7 @@ public readonly record struct SkillTimer(float LeftMs, float TotalMs)
 }
 
 // The countdown look of a skill icon, drawn the same way in the buff bar, the key window, the quick slots and the skill window.
-// A grey mask covers the icon from the bottom up as the time runs out; under 60 s the whole seconds left (rounded down) are yellow in the middle,
+// A grey mask covers the whole icon when the cooldown starts and recedes from the top down as the time runs out; under 60 s the whole seconds left (rounded down) are yellow in the middle,
 // from 60 s on the whole minutes left (rounded down) are white at the bottom left. A number of 0 is not drawn. No countdown draws nothing. The layer count of a layered buff uses the same text code. Every number is in layouts/panel-timer.json.
 public static class TimerOverlay
 {
@@ -24,7 +24,7 @@ public static class TimerOverlay
         if (!timer.Active) return;
         var inner = icon;
         inner.Inflate(-Lay.Get("maskInset", 1), -Lay.Get("maskInset", 1)); // the mask stays inside the outline of the icon
-        int covered = (int)Math.Round(inner.Height * (1 - Math.Min(1f, timer.LeftMs / timer.TotalMs)));
+        int covered = (int)Math.Round(inner.Height * Math.Min(1f, timer.LeftMs / timer.TotalMs));
         gfx.Sb.Draw(gfx.Pixel, new Rectangle(inner.X, inner.Bottom - covered, inner.Width, covered),
             new Color(Lay.Get("maskR", 128), Lay.Get("maskG", 128), Lay.Get("maskB", 128), Lay.Get("maskA", 170)));
         var (number, minutes) = Label(timer.LeftMs);

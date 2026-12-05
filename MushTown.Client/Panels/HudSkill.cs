@@ -325,7 +325,7 @@ public sealed class SkillTip : Component
         int pad = get("tipPad", 12), gap = get("tipLine", 16);
         int textX = pad + frameW + get("tipIconGap", 8);
         int header = view.Level > 0 ? 1 : 0;
-        for (int w = get("tipW", 270); ; w += get("tipWStep", 30))
+        for (int w = get("tipW", 360); ; w += get("tipWStep", 30))
         {
             var desc = view.Desc.SelectMany(t => ui.Wrap(t, w - textX - pad)).ToList();
             var milestones = view.Milestones.ToList(); // one line each: Draw widens the box to the longest

@@ -43,7 +43,7 @@ public class SkillTipTests
     {
         using var ui = new UiText(null!, "no-fonts");
         var box = SkillTip.Measure(ui, View(new[] { "A short text." }, new[] { "MP Cost: 10." }), 66, 66, Defaults);
-        Assert.AreEqual(270, box.W);
+        Assert.AreEqual(360, box.W);
         Assert.IsTrue(box.H < MushTownGame.GameHeight);
     }
 
