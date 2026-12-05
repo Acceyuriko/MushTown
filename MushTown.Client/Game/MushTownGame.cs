@@ -447,18 +447,35 @@ public partial class MushTownGame : Game
         }
     }
 
-    // Entering the world: the player's own worn look (every action) and the NPCs standing on this map load now (the first
-    // frame must show them whole, and a CLI launch skips the menus that would have loaded the player's look); every other
-    // skill frame is queued for the background loader. Other looks (peers, previews) load when something draws them.
+    // A CLI launch (--host/--join) enters the world with no menu and no loading screen: the player's own worn look (every
+    // action), this map's NPCs and the map load now (the first frame must show them whole); every other skill frame is
+    // queued for the background loader. The menu path loads the same set through the loading screen (EntryTextures).
     private void LoadWorldAssets()
     {
-        var chara = _save?.Slots[_slot];
-        AddLookTextures(chara?.Skin ?? 0, chara?.Equips, chara?.CashWorn,
-            chara?.Hair ?? ItemData.DefaultHair, chara?.Face ?? ItemData.DefaultFace, Net.Actions);
-        LoadMapNpcTextures();
-        LoadMapTextures();
-        LoadHotkeySkillFrames(); // the skills on the keys (and Erda Fountain) load before the world shows; the rest is queued below
+        LoadFramesNow(EntryTextures()); // the map, the NPCs and the player's own look: decoded and uploaded now
         SubmitGameSkillTextures(); // the skill frames not loaded above: the background loader fills them in
+    }
+
+    // Every png the first world frame draws: the player's own worn look (all actions), this map's NPCs, this map's back/tile/obj/
+    // portal/minimap, and the hotkey skills (with Erda Fountain). A --shot loads lazily, so this only enumerates. The loading
+    // screen submits these to the background loader; a CLI launch loads them now (LoadWorldAssets).
+    private List<string> EntryTextures()
+    {
+        var seen = new HashSet<string>(StringComparer.Ordinal);
+        var list = new List<string>();
+        void Add(string image) { if (seen.Add(image)) list.Add(image); }
+        var chara = _save?.Slots[_slot];
+        EachLookImage(chara?.Skin ?? 0, chara?.Equips, chara?.CashWorn,
+            chara?.Hair ?? ItemData.DefaultHair, chara?.Face ?? ItemData.DefaultFace, Net.Actions, Add);
+        foreach (var s in _map.Npcs)
+            foreach (string image in LifeIdle(0, s.NpcId).Images) Add(image);
+        foreach (var item in _map.Backs) Add(item.Image);
+        foreach (var item in _map.Tiles) Add(item.Image);
+        foreach (var item in _map.Objs) Add(item.Image);
+        foreach (var item in _map.Portals) foreach (var f in item.Frames) Add(f.Image);
+        Add(_map.MiniMap.Image);
+        foreach (string image in HotkeySkillFrames()) Add(image);
+        return list;
     }
 
     // This map's NPC idle art: their first frame must show whole, and the world map / quest dialog load other NPCs when they draw them.
@@ -771,6 +788,8 @@ public partial class MushTownGame : Game
             if (_cashShopWindow.Show) GraphicsDevice.Clear(Color.Black); // the shop is its own scene
             else DrawScene();
         }
+        else if (_screen == Screen.Loading)
+            DrawLoading();
         else
             DrawMenu();
         if (_screen == Screen.Game)

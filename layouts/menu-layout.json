@@ -15,7 +15,12 @@
   "textGap": 24,
   "cancelSize": 20,
   "cancelDown": 0,
-  "scale": 0.7
+  "scale": 0.7,
+  "loadBarW": 520,
+  "loadBarH": 18,
+  "loadBarY": 560,
+  "loadBarBorder": 2,
+  "loadTextGap": 12
 }
 
 

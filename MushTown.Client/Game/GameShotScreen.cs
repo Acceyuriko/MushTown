@@ -88,6 +88,8 @@ public partial class MushTownGame
         //   vtransform is the Convert box (V points -> Nodestones) on the V Matrix window with V Points 1000 and quantity 7; vtransformshort leaves the V Matrix Convert button grayed (1 V Point).
         //   job / job2 pose the job screen (--job picks the class; job2 the second card page); setup poses the
         //     name confirm box (--job picks the class).
+        //   loading poses the loading screen between the character screen and the world: back/halloween2/37.png as the
+        //     full-bleed background and the progress bar at 53%.
         _screen = shotScreen switch
         {
             null => Screen.Game,
@@ -96,10 +98,16 @@ public partial class MushTownGame
             "chars" or "chars2" or "delete" => Screen.Chars,
             "job" or "job2" => Screen.Job,
             "setup" => Screen.Setup,
+            "loading" => Screen.Loading,
             "inv" or "use" or "cashuserename" or "invscroll" or "stat" or "stat2" or "stat200" or "death" or "equipui" or "equipsetpart" or "decorations" or "damageskins" or "damageskinsempty" or "damageskinsselect" or "damageskinsdeleted" or "damageskinsask" or "dec" or "dropqty" or "dropqtymax" or "hud" or "fashionworn" or "skill" or "skillscroll" or "quest" or "questask" or "questforfeit" or "questpick" or "talk" or "settings" or "shop" or "shopscroll" or "shopnotice" or "minimap" or "minimapbig" or "minimapnpc" or "minimapfilter" or "worldmap" or "worldmapsearch" or "worldmapask" or "worldmapcombo" or "worldmapworld" or "worldmapmaps" or "worldmaproot" or "keys" or "keyskills" or "quickedit" or "quickeditswap" or "quickeditnocap" or "menu" or "guide" or "guidecard" or "macro" or "macrohold" or "macrobind" or "macromove" or "party" or "partysearch" or "partyask" or "cashshop" or "cashshopfashion" or "cashshopfashionoutfits" or "cashshopreset" or "cashshopempty" or "cashshopcart" or "cashshopladder" or "cashshopbeauty" or "cashshopbeautygear" or "cashshopface" or "cashshopfacegear" or "cashshopcheckout" or "cashshopbuyall" or "cashshopnotice" or "vmatrix" or "vmatrixup" or "vmatrixfx" or "vmatrixresult" or "vmatrixreset" or "vmatrixshort" or "vstoneinv" or "vstone" or "vstonemax" or "vstoneresult" or "vstoneunlock" or "vstonefx" or "vstoneunlocked" or "vstoneunlockedpts" or "vmatrixlocked" or "vmatrixopened" or "vmatrixtip" or "vmatrixtip0" or "vtransform" or "vtransformshort" => Screen.Game,
             _ => Screen.Saves,
         };
         _slot = _screen == Screen.Job || _screen == Screen.Setup ? 1 : 0; // job/setup target the empty slot
+        if (shotScreen == "loading") // a posed loading screen: a full-bleed gradient background and a mid-load bar (a shot never runs the loader)
+        {
+            _loadingBg = "back/halloween2/37.png";
+            _loadPct = 0.53f;
+        }
         if (shotScreen == "chars2") _slot = PageSlots; // empty slot: no start/delete on the empty-page shot
         if (shotScreen == "use") // the coupon tooltip shot: one damage skin coupon in the USE tab
             Inventory.Add(_save!.Slots[_slot]!, "use", _items.Values.First(d => d.DamageSkin == 1426).ItemId, 1);

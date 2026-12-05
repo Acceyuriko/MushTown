@@ -59,13 +59,13 @@ public partial class MushTownGame
         if (chara != null) { PushBuild(); PushName(); PushAppearance(); PushQuestSync(); } // CLI sessions skip: the server defaults them to beginner
     }
 
-    // mode: "host" = host here, else join that IP.
+    // mode: "host" = host here, else join that IP. The menu path starts the "loading" screen here: the map data, the
+    // position and the net come up now; the world art goes to the background loader and FinishEnterGame enters the game.
     private void StartGame(string mode)
     {
         var chara = _save!.Slots[_slot]!;
         _questLog.Sync(chara); // slot switches swap the chara: rebuild live states from the save
         if (chara.Map != _mapId) LoadMapData(chara.Map);
-        LoadWorldAssets(); // the map now, the rest in the background
         if (chara.X != null && chara.Y != null)
         {
             _mover.X = chara.X.Value;
@@ -92,16 +92,34 @@ public partial class MushTownGame
             _server = null;
             throw;
         }
-        GameLog($"{chara.Name} entered the game ({mode})");
+        _pendingMode = mode;
+        _loadingBg = PickLoadingBackground();
+        LoadTexture(_loadingBg); // one background image, never the whole list
+        var need = EntryTextures();
+        _assetLoader!.BeginBatch(need); // the progress bar counts this batch (loader done / total)
+        foreach (string image in need) SubmitTexture(image); // the world art decodes on the worker threads
+        _loadElapsedMs = 0;
+        _loadPct = 0f;
+        _loadBeat = 0; // a black map-change beat left over from the game must not black out the loading screen
+        _screen = Screen.Loading;
+    }
+
+    // The loading screen finished (the entry batch is up): enter the world exactly as StartGame used to finish it.
+    private void FinishEnterGame()
+    {
+        var chara = _save!.Slots[_slot]!;
+        GameLog($"{chara.Name} entered the game ({_pendingMode})");
         _localWorld = null; ClearMobs(); ClearDrops(); DropNumbers(); DropFx(); _fighter.Reset(); _hiddenSummons.Clear(); _hurt.Clear(); // net: the server pushes mobs
         var kb = Keyboard.GetState(); // menu trips don't track game keys: seed edges from live state
         _input.Seed(kb);
         ReseedPortalState(); // the arrival spot, not the old one
         RefreshStats(); // a new character's FullPool must be real before the first frame draws (Update only clamps one frame later)
         ClampPoolsToMax();
+        _pendingMode = null;
         _screen = Screen.Game;
         BuildGameScene();
         PlayScreenBgm(); // the map's own track takes over from the login theme
+        SubmitGameSkillTextures(); // every other skill frame: the background loader fills them in
     }
 
     private void ToChars()

@@ -11,7 +11,7 @@ namespace MushTown.Client;
 // white overlay); every string is baked white and tinted at draw time.
 public partial class MushTownGame
 {
-    private enum Screen { Saves, Server, Chars, Job, Setup, Game }
+    private enum Screen { Saves, Server, Chars, Job, Setup, Loading, Game }
 
     private Screen _screen = Screen.Game;
     private SaveStore _store = new();
@@ -148,6 +148,7 @@ public partial class MushTownGame
             case Screen.Chars: UpdateChars(click, held, enter, esc, gx, gy, dtMs); break;
             case Screen.Job: UpdateJob(click, enter, esc, gx, gy, dtMs); break;
             case Screen.Setup: UpdateSetup(click, enter, esc, gx, gy, dtMs); break;
+            case Screen.Loading: UpdateLoading(dtMs); break;
         }
     }
 
@@ -191,6 +192,7 @@ public partial class MushTownGame
             case Screen.Job: BuildJobScene(); _scenes.Show(_menuScene); break;
             case Screen.Setup: BuildSetupScene(); _scenes.Show(_menuScene); break;
             case Screen.Game: BuildGameScene(); break;
+            case Screen.Loading: break; // drawn straight to the render target, no scene tree
             default: break;
         }
     }

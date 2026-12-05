@@ -1,6 +1,6 @@
 # The full --shot suite: one shot per line, "<name> <--shot arguments>" (the png path is added by scripts/shot-batch.py). Lines that start with # are notes.
 # Names must not contain "balloon", "npcbubble", "ladder_top", "guideboss", "hptip", "itemtip" (the client poses those by file name).
-# The bad_* lines are argument lists the client must refuse (exit code 1, no png): the compare script checks their exit code. 17 of the 244 exit with 1: 11 are bad_* lines refused on purpose, 3 are refused by the argument checks (screen_hud_timers, screen_hud_aim, screen_hud_drain) and 3 stop with an error because the map has no ground at the posed place (meteor_standoff900, teleport_up, teleport_rope).
+# The bad_* lines are argument lists the client must refuse (exit code 1, no png): the compare script checks their exit code. 17 of the 245 exit with 1: 11 are bad_* lines refused on purpose, 3 are refused by the argument checks (screen_hud_timers, screen_hud_aim, screen_hud_drain) and 3 stop with an error because the map has no ground at the posed place (meteor_standoff900, teleport_up, teleport_rope).
 # Start: python scripts/shot-batch.py scripts/shot-suite.txt <client exe> <out dir>   Compare two out dirs: python scripts/shot-compare.py <dir A> <dir B>
 # --- every --screen value, plain
 screen_saves --screen saves
@@ -10,6 +10,7 @@ screen_chars2 --screen chars2
 screen_job --screen job
 screen_job2 --screen job2
 screen_setup --screen setup
+screen_loading --screen loading
 screen_delete --screen delete
 screen_inv --screen inv
 screen_use --screen use

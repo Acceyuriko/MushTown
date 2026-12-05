@@ -25,6 +25,11 @@ internal sealed class AssetLoader
     private readonly HashSet<string> _queued = new(StringComparer.Ordinal);
     private volatile bool _stopped;
 
+    // The batch the loading screen waits for: its images (already-loaded ones left out) and how many have uploaded.
+    private readonly HashSet<string> _batch = new(StringComparer.Ordinal);
+    private int _batchTotal;
+    private int _batchDone;
+
     public AssetLoader(string root, TextureCache textures)
     {
         _root = root;
@@ -38,6 +43,19 @@ internal sealed class AssetLoader
     {
         if (!_queued.Add(image)) return;
         _requests.Add(image);
+    }
+
+    // Main thread only: the loading screen's set. Total and Done are what its progress bar reads; Done counts a file when
+    // it lands in the cache, so Done >= Total means the batch is ready to draw. BeginBatch must be called before its Submits.
+    public int BatchTotal => _batchTotal;
+    public int BatchDone => _batchDone;
+    public void BeginBatch(IEnumerable<string> images)
+    {
+        _batch.Clear();
+        foreach (string image in images)
+            if (!_textures.ContainsKey(image)) _batch.Add(image);
+        _batchTotal = _batch.Count;
+        _batchDone = 0;
     }
 
     // Main thread only: upload finished decodes for at most UploadBudgetMs (one texture can pass it by itself).
@@ -54,6 +72,7 @@ internal sealed class AssetLoader
             var texture = new Texture2D(device, item.Width, item.Height);
             texture.SetData(item.Data);
             _textures[item.Image] = texture;
+            if (_batch.Remove(item.Image)) _batchDone++;
             _slots.Release(); // wake one decoder only after the upload is over
         }
     }

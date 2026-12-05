@@ -276,7 +276,7 @@ public partial class MushTownGame
                 foreach (string f in art.Frames) yield return f;
     }
 
-    // Game-only art: the menu never draws skill frames. The hotkey skills are loaded first (LoadHotkeySkillFrames); the paths they
+    // Game-only art: the menu never draws skill frames. The hotkey skills are loaded first (HotkeySkillFrames()); the paths they
     // already hold make SubmitTexture a no-op, so only the rest goes to the background loader.
     private void SubmitGameSkillTextures()
     {
@@ -284,21 +284,21 @@ public partial class MushTownGame
             foreach (string f in SkillFrames(wz)) SubmitTexture(f);
     }
 
-    // The skills on the active preset, and the hidden skills they need (Erda Shower's Erda Fountain), must be on screen before the
-    // world shows or their first cast draws nothing. Decode them through the loader and wait; every other skill frame is submitted
-    // afterwards and fills in the background.
-    private void LoadHotkeySkillFrames()
+    // The pngs of the skills on the active preset, and the hidden skills they need (Erda Shower's Erda Fountain), must be on
+    // screen before the world shows or their first cast draws nothing: EntryTextures/EnterMap load these up front; every other
+    // skill frame goes to the background loader (SubmitGameSkillTextures).
+    private List<string> HotkeySkillFrames()
     {
-        if (Chara is not { } chara) return; // CLI sessions carry no character: no hotkeys
+        var frames = new List<string>();
+        if (Chara is not { } chara) return frames; // CLI sessions carry no character: no hotkeys
         var ids = new HashSet<int>(HotkeySkills(chara.ActivePreset).Keys);
         foreach (int id in ids.ToList())
             if (SkillRegistry.Default.Find(id) is { } def)
                 foreach (int dep in def.ArtDependencies) ids.Add(dep);
-        var frames = new List<string>();
         foreach (int id in ids)
             if (_wzSkills.TryGetValue(id, out var wz))
                 frames.AddRange(SkillFrames(wz));
-        LoadFramesNow(frames);
+        return frames;
     }
 
     // A skill about to draw that the background loader may not have reached yet (one off the keys, a macro, a peer's cast): decode

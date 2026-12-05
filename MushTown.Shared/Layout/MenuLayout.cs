@@ -24,6 +24,12 @@ public static class MenuLayout
     public static int CancelSize = 16; // Cancel row text size in display px
     public static int CancelDown = 3; // Cancel text sits this far below row center
     public static float Scale = 0.7f; // whole board shrinks toward the panel center
+    // Loading screen (between the character screen and the world): the progress bar box in 1366x768 space.
+    public static int LoadBarW = 520;
+    public static int LoadBarH = 18;
+    public static int LoadBarY = 560; // bar top
+    public static int LoadBarBorder = 2; // black panel this far outside the bar box
+    public static int LoadTextGap = 12; // the "Loading... n%" label sits this far above the bar box
 
     public static void Load(string path)
     {
@@ -46,11 +52,17 @@ public static class MenuLayout
         var cancelSize = GetInt(root, "cancelSize", CancelSize);
         var cancelDown = GetInt(root, "cancelDown", CancelDown);
         var scale = GetFloat(root, "scale", Scale);
+        var loadBarW = GetInt(root, "loadBarW", LoadBarW);
+        var loadBarH = GetInt(root, "loadBarH", LoadBarH);
+        var loadBarY = GetInt(root, "loadBarY", LoadBarY);
+        var loadBarBorder = GetInt(root, "loadBarBorder", LoadBarBorder);
+        var loadTextGap = GetInt(root, "loadTextGap", LoadTextGap);
         if (listSize <= 0) throw new JsonException("bad listSize"); // GDI+ throws for 0/negative sizes
         if (cancelSize <= 0) throw new JsonException("bad cancelSize");
         Slice = slice; OverlapTop = overlapTop; BotUp = botUp; RowGap = rowGap; BodyPadTop = bodyPadTop;
         BodyPadBottom = bodyPadBottom; MiddleExtraH = middleExtraH; ServerRowW = serverRowW;
         ServerRowH = serverRowH; TextMargin = textMargin; TextDown = textDown; ListSize = listSize;
         TextGap = textGap; CancelSize = cancelSize; CancelDown = cancelDown; Scale = scale;
+        LoadBarW = loadBarW; LoadBarH = loadBarH; LoadBarY = loadBarY; LoadBarBorder = loadBarBorder; LoadTextGap = loadTextGap;
     }
 }
