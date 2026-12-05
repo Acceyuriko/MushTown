@@ -24,9 +24,8 @@ public sealed class MobArt : Component
     public int Frame;
     public float Timer;
 
-    // The idle is stand, and move when the mob has none or its stand is a single
-    // picture: a still stand would freeze the mob and its tip (the snail only
-    // has one stand frame, its crawl is the move action).
+    // The idle is stand whenever the mob has that action (a single stand picture
+    // stands still), and move only when it has no stand at all.
     public string Idle => Data.Idle;
 
     // One action at a time: the tick and the draw read the same list.

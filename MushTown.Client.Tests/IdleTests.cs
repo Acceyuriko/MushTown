@@ -64,12 +64,12 @@ public class IdleTests
         Assert.AreEqual(2, Idle.Frame("walk1", delays, 500));
     }
 
-    // A stand with a single picture cannot animate: the mob crawls with move
-    // instead (the snail). Two or more stand frames play as stand.
+    // A stand is the idle even with a single picture: a paused mob stands still
+    // (the snail) instead of crawling. Only a mob with no stand falls back to move.
     [TestMethod]
-    public void Idle_StandNeedsMoreThanOneFrame()
+    public void Idle_StandIsUsedEvenWithOneFrame()
     {
-        Assert.AreEqual("move", Mob(("stand", 1), ("move", 3)).Idle);
+        Assert.AreEqual("stand", Mob(("stand", 1), ("move", 3)).Idle);
         Assert.AreEqual("stand", Mob(("stand", 2), ("move", 3)).Idle);
         Assert.AreEqual("move", Mob(("move", 4)).Idle);
     }

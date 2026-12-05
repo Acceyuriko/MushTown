@@ -13,6 +13,11 @@ public sealed class Mob : Component
     private const int ChaseDy = 150; // chase only reaches nearby platforms
     private const int TouchCdMs = 1000; // one touch per mob per second max
     private const float FallV = 700f; // airborne mobs fall at the client MaxFall
+    private const int PauseChancePct = 35; // a wander decision pauses instead of turning
+    private const int PauseMinMs = 500; // a pause must outlast two client ticks to show idle
+    private const int PauseMaxMs = 2500;
+    private const int TurnMinMs = 1500; // wander decision spacing
+    private const int TurnMaxMs = 4000;
 
     public int Uid;
     public int MobId;
@@ -23,6 +28,11 @@ public sealed class Mob : Component
     public float HomeY;
     public int BodyH; // standing frame height (drop source is the body centre)
     public bool FacingRight;
+    public Random Rng = new(0); // this mob's own random source: Plant seeds it with Uid
+    public int StartWaitMs; // spawn delay before it walks (wander only)
+    public int PauseMs; // remaining idle pause (wander only)
+    public int TurnMs = int.MaxValue; // ms until the next wander decision
+    public float SpeedPct = 1f; // this mob's walk speed scale (fixed at spawn)
     public float TouchMs; // ms until this mob may touch again
     public int Level;
     public string ElemAttr = "";
@@ -38,6 +48,17 @@ public sealed class Mob : Component
     public bool Boss;
     public readonly MobStatuses Statuses = new(); // marks and DoTs from skills: they run out on the AI steps
 
+    // Seed this mob's wander state from its Uid: the same body always gets the
+    // same delay, speed scale, first turn time and facing, so two worlds match.
+    public void SeedWander(int uid)
+    {
+        Rng = new Random(uid);
+        StartWaitMs = Rng.Next(0, 1501);
+        SpeedPct = 0.85f + (float)Rng.NextDouble() * 0.3f;
+        TurnMs = Rng.Next(TurnMinMs, TurnMaxMs);
+        FacingRight = Rng.Next(2) == 0;
+    }
+
     // One AI step: run the statuses down, cool the touch down, then walk the line or fall off it. A stunned mob does not walk (it still falls off the line).
     public void Step(int ms, MapData map, List<(int id, int map, float x, float y)> players)
     {
@@ -47,7 +68,7 @@ public sealed class Mob : Component
         if (SceneMath.StepTo(map.Footholds, (int)Math.Floor(X), (int)Math.Floor(Y)) == null)
             Fall(map, dt); // off the line (pushed off, spawn offset): fall
         else if (!Statuses.Has(MobStatusKind.Stun))
-            Walk(map, players, dt);
+            Walk(map, players, dt, ms);
     }
 
     // Touch test for one player: inside the box and cooled down. Sets the
@@ -72,18 +93,26 @@ public sealed class Mob : Component
     // slope joints): a lost edge or a VR wall turns the mob around. A clean
     // walk keeps the float stride (16ms local ticks move 0.64px: truncating
     // to ints would freeze them); only an edge stop plants int feet.
-    private void Walk(MapData map, List<(int id, int map, float x, float y)> players, float dt)
+    private void Walk(MapData map, List<(int id, int map, float x, float y)> players, float dt, int ms)
     {
         float best = float.MaxValue;
+        bool chasing = false;
         foreach (var p in players)
         {
             if (p.map != Map) continue;
             float dx = Math.Abs(p.x - X);
             if (dx > Aggro || Math.Abs(p.y - Y) > ChaseDy || dx >= best) continue;
             best = dx;
+            chasing = true;
             if (p.x != X) FacingRight = p.x > X;
         }
-        float rawX = X + (FacingRight ? 1 : -1) * Speed * SlowFactor() * dt;
+        if (chasing) // a chased mob never waits, idles or turns on its own
+        {
+            StartWaitMs = 0;
+            if (PauseMs > 0) { PauseMs = 0; TurnMs = Rng.Next(TurnMinMs, TurnMaxMs); }
+        }
+        else if (!Wander(ms)) return;
+        float rawX = X + (FacingRight ? 1 : -1) * Speed * SpeedPct * SlowFactor() * dt;
         float nx = Math.Clamp(rawX, map.Info.VrLeft, map.Info.VrRight);
         if (nx != rawX)
         {
@@ -109,6 +138,40 @@ public sealed class Mob : Component
             gx += stepX;
         }
         if (!stopped) X = nx;
+    }
+
+    // The wander clock for a mob with no player in range: wait out the spawn
+    // delay, idle out a pause, then either start one or turn. Returns false when
+    // this tick must not move.
+    private bool Wander(int ms)
+    {
+        if (StartWaitMs > 0)
+        {
+            StartWaitMs = Math.Max(0, StartWaitMs - ms);
+            return false;
+        }
+        if (PauseMs > 0)
+        {
+            PauseMs = Math.Max(0, PauseMs - ms);
+            if (PauseMs == 0) Turn();
+            return false;
+        }
+        TurnMs -= ms;
+        if (TurnMs > 0) return true;
+        if (Rng.Next(100) < PauseChancePct)
+        {
+            PauseMs = Rng.Next(PauseMinMs, PauseMaxMs + 1);
+            return false;
+        }
+        Turn();
+        return false;
+    }
+
+    // A wander turn: flip around and space out the next decision.
+    private void Turn()
+    {
+        FacingRight = !FacingRight;
+        TurnMs = Rng.Next(TurnMinMs, TurnMaxMs);
     }
 
     // One airborne step: pushed-off mobs fall straight down, land on the

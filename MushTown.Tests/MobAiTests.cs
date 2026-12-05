@@ -11,6 +11,155 @@ public class MobAiTests
     private static List<(int id, int map, float x, float y)> Solo(float x) =>
         new() { (1, 7, x, 100) };
 
+    // These old movement tests pin the wander state to the constant-speed,
+    // instant-start body they were written for, so they keep testing walk/edge/touch.
+    private static void PinWander(MobWorld world)
+    {
+        var m = world.Lives.First();
+        m.StartWaitMs = 0;
+        m.PauseMs = 0;
+        m.TurnMs = int.MaxValue;
+        m.SpeedPct = 1f;
+        m.FacingRight = false;
+    }
+
+    private static MapData FlatMap()
+    {
+        var map = new MapData { Info = new MapInfo { VrLeft = -1000, VrRight = 1000 } };
+        map.Footholds.Add(new FootholdItem { X1 = -500, Y1 = 100, X2 = 500, Y2 = 100 });
+        return map;
+    }
+
+    // Two worlds with the same uids give the same wander: the same seed, delay,
+    // speed scale and decisions, tick after tick.
+    [TestMethod]
+    public void Wander_SeededByUid_TwoWorldsMoveAlike()
+    {
+        using var assetsA = new TempAssets();
+        using var assetsB = new TempAssets();
+        foreach (var assets in new[] { assetsA, assetsB })
+        {
+            assets.AddMap(7, """[{"MobId":100000,"X":100,"Cy":100}]""", Flat);
+            assets.AddMob(100000, 40, 0, 35, 5, 40, 200);
+        }
+        var a = new MobWorld(assetsA.Dir);
+        var b = new MobWorld(assetsB.Dir);
+        a.EnterMap(7);
+        b.EnterMap(7);
+
+        int seen = 0;
+        for (int t = 0; t < 120; t++)
+        {
+            var ea = a.Tick(100, Solo(900));
+            var eb = b.Tick(100, Solo(900));
+            CollectionAssert.AreEqual(ea.Moves, eb.Moves, $"moves of tick {t}");
+            seen += ea.Moves.Count;
+        }
+        Assert.IsTrue(seen > 0);
+    }
+
+    // The same uid seeds the same state; different uids give both initial facings.
+    [TestMethod]
+    public void SeedWander_SameUidSameState_DifferentUidsVary()
+    {
+        var a = new Mob();
+        a.SeedWander(7);
+        var b = new Mob();
+        b.SeedWander(7);
+        Assert.AreEqual(a.StartWaitMs, b.StartWaitMs);
+        Assert.AreEqual(a.SpeedPct, b.SpeedPct);
+        Assert.AreEqual(a.TurnMs, b.TurnMs);
+        Assert.AreEqual(a.FacingRight, b.FacingRight);
+
+        bool left = false, right = false;
+        for (int uid = 1; uid <= 20; uid++)
+        {
+            var m = new Mob();
+            m.SeedWander(uid);
+            left |= !m.FacingRight;
+            right |= m.FacingRight;
+        }
+        Assert.IsTrue(left);
+        Assert.IsTrue(right);
+    }
+
+    // The spawn delay holds the body, then the walk starts.
+    [TestMethod]
+    public void Wander_StartDelayHoldsThenWalks()
+    {
+        var mob = new Mob { Map = 7, X = 0, Y = 100, FacingRight = true, Speed = 140, StartWaitMs = 1000, TurnMs = int.MaxValue };
+        mob.Step(400, FlatMap(), Solo(900));
+        Assert.AreEqual(0f, mob.X);
+        Assert.AreEqual(600, mob.StartWaitMs);
+        mob.Step(600, FlatMap(), Solo(900));
+        Assert.AreEqual(0f, mob.X); // the tick that spends the last delay still does not walk
+        mob.Step(100, FlatMap(), Solo(900));
+        Assert.AreEqual(14f, mob.X, 0.01f);
+    }
+
+    // The speed scale is fixed per mob and multiplies the walk.
+    [TestMethod]
+    public void Wander_SpeedScaleMultipliesTheWalk()
+    {
+        var slow = new Mob { Map = 7, X = 0, Y = 100, FacingRight = true, Speed = 140, SpeedPct = 0.5f, TurnMs = int.MaxValue };
+        slow.Step(1000, FlatMap(), Solo(900));
+        Assert.AreEqual(70f, slow.X, 0.01f);
+        var fast = new Mob { Map = 7, X = 0, Y = 100, FacingRight = true, Speed = 140, SpeedPct = 1f, TurnMs = int.MaxValue };
+        fast.Step(1000, FlatMap(), Solo(900));
+        Assert.AreEqual(140f, fast.X, 0.01f);
+    }
+
+    // A due wander decision either starts a pause (seed 1 rolls under the
+    // chance) or turns right away (seed 0 rolls over it); neither walks that tick.
+    [TestMethod]
+    public void Wander_DecisionPausesOrTurns()
+    {
+        var pausing = new Mob { Map = 7, X = 0, Y = 100, FacingRight = false, Speed = 140, TurnMs = 50, Rng = new Random(1) };
+        pausing.Step(100, FlatMap(), Solo(900));
+        Assert.AreEqual(0f, pausing.X);
+        Assert.IsTrue(pausing.PauseMs is >= 500 and <= 2500);
+        Assert.IsFalse(pausing.FacingRight);
+
+        var turning = new Mob { Map = 7, X = 0, Y = 100, FacingRight = false, Speed = 140, TurnMs = 50, Rng = new Random(0) };
+        turning.Step(100, FlatMap(), Solo(900));
+        Assert.AreEqual(0f, turning.X);
+        Assert.AreEqual(0, turning.PauseMs);
+        Assert.IsTrue(turning.FacingRight);
+        Assert.IsTrue(turning.TurnMs is >= 1500 and < 4000);
+    }
+
+    // A pause keeps the feet still; when it ends the mob turns and spaces the next decision.
+    [TestMethod]
+    public void Wander_PauseHoldsTheFeetThenTurns()
+    {
+        var mob = new Mob { Map = 7, X = 0, Y = 100, FacingRight = false, Speed = 140, PauseMs = 800, TurnMs = int.MaxValue };
+        mob.Step(300, FlatMap(), Solo(900));
+        Assert.AreEqual(0f, mob.X);
+        Assert.AreEqual(500, mob.PauseMs);
+        mob.Step(300, FlatMap(), Solo(900));
+        Assert.AreEqual(0f, mob.X);
+        Assert.AreEqual(200, mob.PauseMs);
+        mob.Step(300, FlatMap(), Solo(900));
+        Assert.AreEqual(0f, mob.X);
+        Assert.AreEqual(0, mob.PauseMs);
+        Assert.IsTrue(mob.FacingRight);
+        Assert.IsTrue(mob.TurnMs is >= 1500 and < 4000);
+        mob.Step(100, FlatMap(), Solo(900));
+        Assert.AreEqual(14f, mob.X, 0.01f); // now walks the other way
+    }
+
+    // A player in range overrides a spawn delay and a pause: no idle, no turn, walk straight at him.
+    [TestMethod]
+    public void Wander_ChaseIgnoresDelayPauseAndOwnTurning()
+    {
+        var mob = new Mob { Map = 7, X = 0, Y = 100, FacingRight = false, Speed = 140, Aggro = 200, StartWaitMs = 5000, PauseMs = 5000, TurnMs = 0 };
+        mob.Step(100, FlatMap(), Solo(100));
+        Assert.AreEqual(14f, mob.X, 0.01f);
+        Assert.IsTrue(mob.FacingRight);
+        Assert.AreEqual(0, mob.StartWaitMs);
+        Assert.AreEqual(0, mob.PauseMs);
+    }
+
     // Wander: no player in aggro range, so the mob paces left at 40px/s and
     // turns at the platform edge (last good feet, facing flipped).
     [TestMethod]
@@ -21,6 +170,7 @@ public class MobAiTests
         assets.AddMob(100000, 40, 0, 35, 5, 40, 200);
         var world = new MobWorld(assets.Dir);
         world.EnterMap(7);
+        PinWander(world);
 
         var m1 = world.Tick(1000, Solo(900)).Moves;
         Assert.AreEqual(1, m1.Count);
@@ -43,6 +193,7 @@ public class MobAiTests
         assets.AddMob(100000, 40, 0, 35, 5, 40, 200);
         var world = new MobWorld(assets.Dir);
         world.EnterMap(7);
+        PinWander(world);
 
         var ev = world.Tick(1000, Solo(180));
         Assert.AreEqual(140f, ev.Moves[0].X);
@@ -80,6 +231,7 @@ public class MobAiTests
         assets.AddMob(100000, 40);
         var world = new MobWorld(assets.Dir);
         world.EnterMap(7);
+        PinWander(world);
 
         var ev = world.Tick(1000, new List<(int id, int map, float x, float y)>());
         Assert.AreEqual(0, ev.Moves.Count);
@@ -340,6 +492,7 @@ public class MobAiTests
         assets.AddMob(100000, 40, 0, 35, 5, 40, 200);
         var world = new MobWorld(assets.Dir);
         world.EnterMap(7);
+        PinWander(world);
 
         var hit = world.Tick(1000, Solo(900)).Moves;
         Assert.AreEqual(10f, hit[0].X); // clamped stride (10-40): stayed, turned
@@ -357,6 +510,7 @@ public class MobAiTests
         assets.AddMob(100000, 40, 0, 35, 5, 40, 200);
         var world = new MobWorld(assets.Dir);
         world.EnterMap(7);
+        PinWander(world);
 
         int moves = 0;
         for (int i = 0; i < 60; i++)
@@ -425,6 +579,7 @@ public class MobAiTests
         assets.AddMob(100000, 99999, 0, 35, 5, 40, 200);
         var world = new MobWorld(assets.Dir);
         world.EnterMap(7);
+        PinWander(world);
 
         world.Tick(100, Solo(900)); // wall: turns in place
         Assert.AreEqual(0f, world.MobsOn(7)[0].X);

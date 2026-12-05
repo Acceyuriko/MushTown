@@ -241,10 +241,10 @@ public sealed class MobData
     public bool Boss { get; set; } // v1 boss (Mushmom only): long grave, fat purse, wide touch, HP bar
     public List<MobAction> Actions { get; set; } = new();
 
-    // The idle action: stand when it has more than one frame, else move. A still
-    // stand would freeze the mob and its tip (the snail has only one stand frame).
+    // The idle action: stand whenever the mob has one (a single picture stands
+    // still), else move. A paused mob must not look like it is crawling.
     [JsonIgnore]
-    public string Idle => Actions.FirstOrDefault(a => a.Name == "stand") is { Frames.Count: > 1 } ? "stand" : "move";
+    public string Idle => Actions.FirstOrDefault(a => a.Name == "stand") is { } ? "stand" : "move";
 }
 
 // Drop kinds on the DropSpawn wire shape (mesos pay an amount, items an id+count).

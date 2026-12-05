@@ -150,30 +150,35 @@ public sealed class MobWorld
     }
 
     // One fresh body at the spawn feet (first plant and respawns share it).
-    // Mobs face left until the AI turns them.
-    private static Mob Plant(int uid, int mob, int map, float x, float y, MobStats st) => new()
+    // The wander state is seeded from the uid in the Mob component.
+    private static Mob Plant(int uid, int mob, int map, float x, float y, MobStats st)
     {
-        Uid = uid,
-        MobId = mob,
-        Map = map,
-        X = x,
-        Y = y,
-        HomeX = x,
-        HomeY = y,
-        BodyH = st.BodyH,
-        Level = st.Level,
-        ElemAttr = st.ElemAttr,
-        Hp = st.Hp,
-        MaxHp = st.Hp,
-        Mp = st.MaxMp,
-        MaxMp = st.MaxMp,
-        Def = st.Def,
-        Exp = st.Exp,
-        Touch = st.Touch,
-        Speed = st.Speed,
-        Aggro = st.Aggro,
-        Boss = st.Boss
-    };
+        var m = new Mob
+        {
+            Uid = uid,
+            MobId = mob,
+            Map = map,
+            X = x,
+            Y = y,
+            HomeX = x,
+            HomeY = y,
+            BodyH = st.BodyH,
+            Level = st.Level,
+            ElemAttr = st.ElemAttr,
+            Hp = st.Hp,
+            MaxHp = st.Hp,
+            Mp = st.MaxMp,
+            MaxMp = st.MaxMp,
+            Def = st.Def,
+            Exp = st.Exp,
+            Touch = st.Touch,
+            Speed = st.Speed,
+            Aggro = st.Aggro,
+            Boss = st.Boss
+        };
+        m.SeedWander(uid);
+        return m;
+    }
 
     // A mob joins the Mobs container: its object holds the Mob and its step.
     private void AddMob(Mob m)
@@ -223,8 +228,10 @@ public sealed class MobWorld
     // chases its nearest in-range player or wanders its platform, turns at
     // edges and VR walls, falls when pushed off, and touches what it
     // reaches. Graves re-plant, drops expire. This form takes the players as a list (tests, a local world: the list is the truth for where they stand; only who is dead is read from the world's own players). Moves only cover maps with a
-    // player on them (empty maps sleep: nobody watches). Fully deterministic
-    // (no random turns or pauses): the same ticks always walk the same line.
+    // player on them (empty maps sleep: nobody watches). Each mob has its own
+    // Random seeded from its uid: random turns and pauses are present, but the
+    // same uid with the same tick sequence walks the same way (the determinism
+    // comes from the seed).
     public TickEvents Tick(int ms, List<(int id, int map, float x, float y)> players)
     {
         var strikes = _strikes = new List<(Hit hit, int attacker)>();
