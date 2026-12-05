@@ -61,6 +61,10 @@ public abstract class SkillDef
 
     public virtual SkillTraits Traits => SkillTraits.None;
 
+    // The hidden skills whose frames this skill's own cast needs too (Erda Shower's cast with Down summons Erda Fountain): the client
+    // loads these along with this skill, so the derived skill's first use has its frames. A skill with no derived skill says none.
+    public virtual IReadOnlyList<int> ArtDependencies => Array.Empty<int>();
+
     // A skill whose ball flies a Bezier curve that follows its target instead of a straight line says how (Megiddo Flame); the default is a straight ball.
     public virtual CurveFlight? CurveOf(WzSkillData wz) => null;
 

@@ -261,17 +261,71 @@ public partial class MushTownGame
         _contentLoaded = true;
     }
 
-    // Game-only art: the menu never draws skill frames. Entering the game hands them to the background loader.
+    // Every png a skill's cast can draw: its frame lists, every named art (effect, hit, ball, special, and the art that only a
+    // named entry holds such as Mana Wave's slow fall) and the art of its children (a child's frames live in the child's own
+    // folder: Mana Wave's slow fall, Poison Nova's burst). A repeated path is harmless: Submit/Load skip one already there.
+    private static IEnumerable<string> SkillFrames(WzSkillData wz)
+    {
+        foreach (string f in wz.CastFrames) yield return f;
+        foreach (string f in wz.HitFrames) yield return f;
+        foreach (string f in wz.BallFrames) yield return f;
+        foreach (string f in wz.SpecialFrames) yield return f;
+        foreach (var art in wz.Art.Values) foreach (string f in art.Frames) yield return f;
+        foreach (var child in wz.Children)
+            foreach (var art in child.Art.Values)
+                foreach (string f in art.Frames) yield return f;
+    }
+
+    // Game-only art: the menu never draws skill frames. The hotkey skills are loaded first (LoadHotkeySkillFrames); the paths they
+    // already hold make SubmitTexture a no-op, so only the rest goes to the background loader.
     private void SubmitGameSkillTextures()
     {
         foreach (var wz in _wzSkills.Values)
+            foreach (string f in SkillFrames(wz)) SubmitTexture(f);
+    }
+
+    // The skills on the active preset, and the hidden skills they need (Erda Shower's Erda Fountain), must be on screen before the
+    // world shows or their first cast draws nothing. Decode them through the loader and wait; every other skill frame is submitted
+    // afterwards and fills in the background.
+    private void LoadHotkeySkillFrames()
+    {
+        if (Chara is not { } chara) return; // CLI sessions carry no character: no hotkeys
+        var ids = new HashSet<int>(HotkeySkills(chara.ActivePreset).Keys);
+        foreach (int id in ids.ToList())
+            if (SkillRegistry.Default.Find(id) is { } def)
+                foreach (int dep in def.ArtDependencies) ids.Add(dep);
+        var frames = new List<string>();
+        foreach (int id in ids)
+            if (_wzSkills.TryGetValue(id, out var wz))
+                frames.AddRange(SkillFrames(wz));
+        LoadFramesNow(frames);
+    }
+
+    // A skill about to draw that the background loader may not have reached yet (one off the keys, a macro, a peer's cast): decode
+    // its frames on the spot. A cost only on the first cast; the paths are cached afterwards.
+    private void EnsureSkillFramesLoaded(int skill)
+    {
+        if (_assetLoader == null) return; // shots: their textures load lazily on the first read
+        if (_wzSkills.TryGetValue(skill, out var wz))
+            LoadFramesNow(SkillFrames(wz).ToList());
+    }
+
+    // Decode and upload these pngs through the loader, then wait until every one is in _textures: used where a frame must be ready on
+    // the first draw. Shots (no loader) return: their textures load lazily on the first read.
+    private void LoadFramesNow(List<string> frames)
+    {
+        if (_assetLoader == null) return;
+        var want = frames.Where(f => !_textures.ContainsKey(f)).Distinct().ToList();
+        if (want.Count == 0) return;
+        foreach (string f in want) _assetLoader.Submit(f);
+        while (true)
         {
-            foreach (string f in wz.CastFrames) SubmitTexture(f);
-            foreach (string f in wz.HitFrames) SubmitTexture(f);
-            foreach (string f in wz.BallFrames) SubmitTexture(f);
-            foreach (string f in wz.SpecialFrames) SubmitTexture(f);
-            foreach (var art in wz.Art.Values.Concat(wz.Children.SelectMany(c => c.Art.Values))) // the slow fall's bubble and end, Elemental Adaptation's second layer
-                foreach (string f in art.Frames) SubmitTexture(f);
+            bool missing = false;
+            foreach (string f in want)
+                if (!_textures.ContainsKey(f)) { missing = true; break; }
+            if (!missing) return;
+            _assetLoader.Pump(GraphicsDevice);
+            Thread.Sleep(1);
         }
     }
 }

@@ -21,4 +21,7 @@ namespace MushTown.Skills;
 public sealed class ErdaShower : SkillDef
 {
     public override ExportSpec Export { get; } = new ExportSpec().Kind(WzSkillData.KindActive);
+
+    // The Down key summons Erda Fountain (400001064): it has no key of its own, so its frames must load with this skill.
+    public override IReadOnlyList<int> ArtDependencies => new[] { WzSkillData.ErdaFountain };
 }

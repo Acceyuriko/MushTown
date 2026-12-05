@@ -223,6 +223,7 @@ public partial class MushTownGame
     {
         var view = ClientSkills.Default.For(skill);
         if (!view.ShowsCastFx) return; // Teleport Mastery: always on, a trigger: no effect/effect0 (the local cast and a peer's echo both land here)
+        EnsureSkillFramesLoaded(skill); // a skill the loader has not reached yet: bring its frames up now (a small first-cast hitch)
         if (_wzSkills.TryGetValue(skill, out var shown) && shown.ShowsAtSummon) x = shown.SummonX(x, facingRight); // WZ showFromTheOrigin: the art comes up where the summon does, not at the caster's feet
         List<string> frames;
         int[][]? origins = null;

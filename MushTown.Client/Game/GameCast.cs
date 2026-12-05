@@ -178,6 +178,7 @@ public partial class MushTownGame
         }
         var chara = _save?.Slots[_slot];
         if (!_air.CanFloat || chara == null || !JobSkills.Has(chara.Job, wave.SkillId)) return;
+        EnsureSkillFramesLoaded(WzSkillData.ManaWave); // the slow fall's bubble and end live in the child: bring them up if the loader has not
         var hold = FloatWz;
         int lv = wave.MaxLevel; // the skill stands at its max level; the child has no level of its own to learn
         if (!_skillCost.Pay(chara, hold, lv, _fighter.Cooldowns)) return;

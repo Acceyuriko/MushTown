@@ -458,9 +458,10 @@ public partial class MushTownGame : Game
         foreach (var s in _map.Npcs)
             foreach (string image in LifeIdle(0, s.NpcId).Images) LoadTexture(image);
         LoadMapTextures();
+        LoadHotkeySkillFrames(); // the skills on the keys (and Erda Fountain) load before the world shows; the rest is queued below
         SubmitAllAvatarTextures(); // every look the world can draw: gear changes, peers, cash-shop previews
         SubmitNpcTextures(); // game-only: the background loader fills them in over the next frames
-        SubmitGameSkillTextures();
+        SubmitGameSkillTextures(); // the skill frames not loaded above: the background loader fills them in
     }
 
     private void LoadMapTextures()
