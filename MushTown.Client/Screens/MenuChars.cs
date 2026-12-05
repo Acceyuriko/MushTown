@@ -50,6 +50,7 @@ public partial class MushTownGame
 
     private void BuildCharsScene()
     {
+        LoadMenuAvatarTextures(); // the page's dolls, not every character's art
         _menuScene = new Scene();
         var bg = new GameObject { NoHit = true };
         bg.Add(new Rect(new Rectangle(0, 0, GameWidth, GameHeight)));

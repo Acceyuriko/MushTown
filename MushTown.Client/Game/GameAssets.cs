@@ -234,16 +234,9 @@ public partial class MushTownGame
         {
             LoadTexture(wz.Icon);
             LoadTexture(wz.Disabled);
-            foreach (string f in wz.CastFrames) SubmitTexture(f);
-            foreach (string f in wz.HitFrames) SubmitTexture(f);
-            foreach (string f in wz.BallFrames) SubmitTexture(f);
-            foreach (string f in wz.SpecialFrames) SubmitTexture(f);
-            foreach (var art in wz.Art.Values.Concat(wz.Children.SelectMany(c => c.Art.Values))) // the slow fall's bubble and end, Elemental Adaptation's second layer
-                foreach (string f in art.Frames) SubmitTexture(f);
         }
         for (int i = 0; i < MacroBook.Count; i++) LoadTexture($"ui/macro_icon{i}.png"); // the keys and the quick slots draw them
         RoundTopCorners(Tex("hud_stathilong.png"), 2, 3);
-        LoadNpcTextures(); // NPC stand textures (quest json already loaded in Initialize)
         if (_shot.Path != null && _screen == Screen.Chars)
         {
             // frozen mid-motion: Update never runs in shots
@@ -266,5 +259,19 @@ public partial class MushTownGame
         BuildScreenScene();
         if (_shot.Screen == "delete") OpenDeleteConfirm();
         _contentLoaded = true;
+    }
+
+    // Game-only art: the menu never draws skill frames. Entering the game hands them to the background loader.
+    private void SubmitGameSkillTextures()
+    {
+        foreach (var wz in _wzSkills.Values)
+        {
+            foreach (string f in wz.CastFrames) SubmitTexture(f);
+            foreach (string f in wz.HitFrames) SubmitTexture(f);
+            foreach (string f in wz.BallFrames) SubmitTexture(f);
+            foreach (string f in wz.SpecialFrames) SubmitTexture(f);
+            foreach (var art in wz.Art.Values.Concat(wz.Children.SelectMany(c => c.Art.Values))) // the slow fall's bubble and end, Elemental Adaptation's second layer
+                foreach (string f in art.Frames) SubmitTexture(f);
+        }
     }
 }

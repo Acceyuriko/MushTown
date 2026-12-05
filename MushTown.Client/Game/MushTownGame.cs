@@ -431,13 +431,9 @@ public partial class MushTownGame : Game
             _assetLoader = new AssetLoader(_assetsDir, _textures);
         }
 
-        LoadMapTextures();
-        foreach (var chara in _charas.Values)
-            foreach (var frame in chara.Frames)
-                foreach (var part in frame.Parts) SubmitTexture(part.Image);
-        foreach (var gear in _gear.Values.Concat(_hairs.Values).Concat(_faces.Values))
-            foreach (var frame in gear.Frames)
-                foreach (var part in frame.Parts) SubmitTexture(part.Image);
+        if (_shot.Path == null && _screen == Screen.Game) // a CLI session (--host/--join) goes straight to the world
+            LoadWorldAssets();
+
         LoadMenuContent();
         LoadDeathArt();
         _gfx.Blur = _blur; // the frosted glass source for the MENU window
@@ -449,6 +445,22 @@ public partial class MushTownGame : Game
             SetupShotMobs();
             SyncCharaPlate(); // staging is done (wear/buff/quest all staged the demo); shots skip Update
         }
+    }
+
+    // Entering the world: the player and the NPCs standing on this map load now (the first frame
+    // must show them whole, and a CLI launch skips the menus that would have loaded the player's look);
+    // the rest of the avatars, NPCs and skills are queued for the background loader.
+    private void LoadWorldAssets()
+    {
+        var chara = _save?.Slots[_slot];
+        AddLookTextures(chara?.Skin ?? 0, chara?.Equips, chara?.CashWorn,
+            chara?.Hair ?? ItemData.DefaultHair, chara?.Face ?? ItemData.DefaultFace, MenuDollActions);
+        foreach (var s in _map.Npcs)
+            foreach (string image in LifeIdle(0, s.NpcId).Images) LoadTexture(image);
+        LoadMapTextures();
+        SubmitAllAvatarTextures(); // every look the world can draw: gear changes, peers, cash-shop previews
+        SubmitNpcTextures(); // game-only: the background loader fills them in over the next frames
+        SubmitGameSkillTextures();
     }
 
     private void LoadMapTextures()

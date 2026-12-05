@@ -90,12 +90,13 @@ public partial class MushTownGame
     }
 
     // Quest content pass: every stand frame of every NPC (json already loaded
-    // in Initialize). The world map tip plays them.
-    private void LoadNpcTextures()
+    // in Initialize). The world map tip plays them; the menu never shows NPCs,
+    // so the game hands them to the background loader on entry.
+    private void SubmitNpcTextures()
     {
         foreach (int id in _npcs.Keys)
             foreach (string image in LifeIdle(0, id).Images)
-                LoadTexture(image);
+                SubmitTexture(image);
     }
 
     // Static per map: draw/click read the NPC views (refs into _map.Npcs,

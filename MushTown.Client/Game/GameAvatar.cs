@@ -41,6 +41,56 @@ public partial class MushTownGame
         LoadAvatarParts("face", _faces);
     }
 
+    private static readonly string[] MenuDollActions = { "stand1", "walk1" };
+    private static readonly string[] SetupDollActions = { "stand1" };
+
+    // One look's doll textures for these actions: the body, the worn gear, and the hair / face sets.
+    private void AddLookTextures(int skin, List<int>? worn, List<int>? cashWorn, int hair, int face, string[] actions)
+    {
+        void Add(string image) => LoadTexture(image);
+        foreach (string action in actions)
+        {
+            void Gear(int id)
+            {
+                if (!_gear.TryGetValue((id.ToString("D8"), action), out var art)) return;
+                foreach (var frame in art.Frames)
+                    foreach (var part in frame.Parts) Add(part.Image);
+            }
+            foreach (var frame in _charas[(skin, action)].Frames)
+                foreach (var part in frame.Parts) Add(part.Image);
+            if (worn != null)
+                foreach (int id in worn) Gear(id);
+            if (cashWorn != null)
+                foreach (int id in cashWorn) Gear(id);
+            if (_hairs.TryGetValue((hair.ToString("D8"), action), out var hairArt))
+                foreach (var frame in hairArt.Frames)
+                    foreach (var part in frame.Parts) Add(part.Image);
+            if (_faces.TryGetValue((face.ToString("D8"), action), out var faceArt))
+                foreach (var frame in faceArt.Frames)
+                    foreach (var part in frame.Parts) Add(part.Image);
+        }
+    }
+
+    // Menu dolls: the characters on the current page.
+    private void LoadMenuAvatarTextures()
+    {
+        for (int cell = 0; cell < PageSlots; cell++)
+            if (_save!.Slots[_page * PageSlots + cell] is { } s)
+                AddLookTextures(s.Skin, s.Equips, s.CashWorn, s.Hair, s.Face, MenuDollActions);
+    }
+
+    // All avatar textures: every skin's body in every action, plus every gear / hair / face part.
+    // Gearing up, meeting a peer or previewing a haircut / face in the cash shop draws looks no save names yet.
+    private void SubmitAllAvatarTextures()
+    {
+        foreach (var chara in _charas.Values)
+            foreach (var frame in chara.Frames)
+                foreach (var part in frame.Parts) SubmitTexture(part.Image);
+        foreach (var gear in _gear.Values.Concat(_hairs.Values).Concat(_faces.Values))
+            foreach (var frame in gear.Frames)
+                foreach (var part in frame.Parts) SubmitTexture(part.Image);
+    }
+
     private CharaData LoadBody(string action, int skin)
     {
         string file = skin == 0 ? $"{action}.json" : $"{action}_s{skin}.json";

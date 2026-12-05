@@ -45,6 +45,7 @@ public partial class MushTownGame
         // Shots never run Update, so the doll gets its frame from --frame there.
         _setupFrame = _shot.Path != null ? _shot.Frame : 0;
         _setupMs = 0;
+        AddLookTextures(0, null, null, ItemData.DefaultHair, ItemData.DefaultFace, SetupDollActions); // the default beginner doll this page shows
         _menuScene = new Scene();
         var bg = new GameObject { NoHit = true };
         bg.Add(new Rect(new Rectangle(0, 0, GameWidth, GameHeight)));

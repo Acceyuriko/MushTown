@@ -65,7 +65,7 @@ public partial class MushTownGame
         var chara = _save!.Slots[_slot]!;
         _questLog.Sync(chara); // slot switches swap the chara: rebuild live states from the save
         if (chara.Map != _mapId) LoadMapData(chara.Map);
-        LoadMapTextures(); // always: a failed texture load must retry, not skip into missing art
+        LoadWorldAssets(); // the map now, the rest in the background
         if (chara.X != null && chara.Y != null)
         {
             _mover.X = chara.X.Value;
