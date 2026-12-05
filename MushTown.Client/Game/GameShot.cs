@@ -201,6 +201,17 @@ public partial class MushTownGame
             _frame = 1;
             if (wzSkill)
             {
+                if (_shot.Down) // the real Down + Erda Shower key path: CastFountain (not a direct server cast)
+                {
+                    _downNow = true;
+                    CastSkill(_shot.Skill);
+                    _downNow = false;
+                    RunShotFly(_shot.Flyms);
+                    ApplyShotBodyPose();
+                    if (_shot.Peer) ShowCasterAsPeer();
+                    SnapCamera();
+                    return;
+                }
                 var script = _wzSkills[_shot.Skill].Script;
                 if (script.Count > 0) // an action script is posed at the step --frame names (0-based; default the first)
                 {

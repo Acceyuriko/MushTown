@@ -33,6 +33,7 @@ public sealed record ShotOptions
     public bool HurtPre { get; set; } // --hurtpre: the same stage before the hit
     public bool HurtMiss { get; set; } // --hurtmiss: the touch dodges
     public int Skill { get; set; } // --skill <id>: 0 means no skill pose
+    public bool Down { get; set; } // --down: press Down with the --skill key (Erda Shower places the Erda Fountain)
     public bool Weak { get; set; } // --weak: the --skill cast lands on mobs already marked by Elemental Weakness
     public bool Ignite { get; set; } // --ignite: the --skill cast has Ignite's chance 100% (the wall starts)
     public bool Sturdy { get; set; } // --sturdy: the --skill pose's mobs have 1000 times their HP and the cast has no Ignite and no Meteor Shower chance (a long pose: Poison Chain)

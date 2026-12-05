@@ -15,9 +15,13 @@ public partial class MushTownGame
 
     // One cast's client-side checks: learned, level, MP, cooldown. A skill stands at its max level when the character's job has it.
     // CLI sessions carry no character (no pools), so they cannot cast, like potions.
-    private bool TryPayWzSkill(WzSkillData wz)
+    private bool TryPayWzSkill(WzSkillData wz) => TryPayWzSkill(wz, WzLv(wz), wz.SkillId);
+
+    // The same pay at a level and a cooldown id of their own: Erda Fountain is hidden (no job page), stands at the Erda Shower node level and
+    // shares Erda Shower's cooldown.
+    private bool TryPayWzSkill(WzSkillData wz, int level, int cooldownId)
     {
-        return _skillCost.Pay(_save?.Slots[_slot], wz, WzLv(wz), _fighter.Cooldowns, (int)_stats.IntValue(StatKey.MP_COST_PCT), CharaPassives()); // the passives carry the cooldown cut of the hyper passives
+        return _skillCost.Pay(_save?.Slots[_slot], wz, level, _fighter.Cooldowns, (int)_stats.IntValue(StatKey.MP_COST_PCT), CharaPassives(), cooldownId); // the passives carry the cooldown cut of the hyper passives
     }
 
     private long _skillNoticeAt; // when the last notice of a refused skill ("has no effect yet", "needs Ifrit") was shown
@@ -41,6 +45,9 @@ public partial class MushTownGame
         }
         switch (id)
         {
+            case WzSkillData.ErdaShower when _downNow: // the WZ text: the skill key with the down arrow summons the Erda Fountain
+                CastFountain(_wzSkills[id], _wzSkills[WzSkillData.ErdaFountain]);
+                return;
             case WzSkillData.Teleport:
                 CastTeleport(_wzSkills[id]); // the only skill that may fire during a swing or a cast, and on a ladder or rope (the user's rule)
                 return;
@@ -191,6 +198,33 @@ public partial class MushTownGame
         PlaySfx(SwingKey());
         SpawnCastFx(wz.SkillId, _mover.X, _mover.Y, _mover.FacingRight);
         SendWzCast(wz);
+    }
+
+    // Erda Fountain: the Erda Shower key with Down. It shares Erda Shower's level (the fountain has no node) and cooldown, pays WZ hpCon 100,
+    // plays the same 5thErdaShower body action and sends the fountain's own id: the server puts the fixed summon in front of the caster.
+    private void CastFountain(WzSkillData shower, WzSkillData fountain)
+    {
+        if (_mover.Climb != null || _fighter.AttackLock > 0 || !HasJudge()) return;
+        int level = WzLv(shower);
+        float x = fountain.SummonX(_mover.X, _mover.FacingRight);
+        if (level <= 0 || SceneMath.GroundBelow(_map.Footholds, (int)x, (int)_mover.Y) == null) return;
+        if (!TryPayWzSkill(fountain, level, shower.SkillId)) return;
+        string action = RollSwing();
+        var script = fountain.Script.Count > 0 ? fountain.Script : shower.Script;
+        if (script.Count > 0) _script.Start(script);
+        _fighter.StartAttack(script.Count > 0 ? script.Sum(s => s.DelayMs) : Delays(action, Chara?.Skin ?? 0).Sum(), AttackScale());
+        PlaySfx(SwingKey());
+        SpawnCastFx(fountain.SkillId, _mover.X, _mover.Y, _mover.FacingRight);
+        int pct = (int)fountain.Value("damage", level);
+        if (_net != null && _net.Connected) _net.SendSkillCast(fountain.SkillId, pct);
+        else if (_localWorld != null)
+        {
+            foreach (var h in _localWorld.SkillStrike(_mapId, _mover.X, _mover.Y, _mover.FacingRight, Random.Shared, CurrentBuild(), fountain.SkillId, pct))
+                ApplyHit(h.Uid, h.Damage, h.HpLeft, true, h.Exp, h.Skill, h.Crit, h.Settle, h.MpGain);
+            SpawnLaunches(_localWorld);
+            ApplyWorldFx(_localWorld);
+            DrainDrops(_localWorld);
+        }
     }
 
     // The cast message of a WZ damage skill to the judge: the server (net play) or the local world (the cast, its balls and its hits).

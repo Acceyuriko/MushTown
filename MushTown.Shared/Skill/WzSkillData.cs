@@ -183,6 +183,9 @@ public sealed class WzSkillData
     // Erda Shower (400001036, common node 10000022): a box damage skill. Its Fire/Poison numbers are the common/attackInfo/212 node
     // (damage 507+16*x, attackCount 6); its action 5thErdaShower is a body script.
     public const int ErdaShower = 400001036;
+    // Erda Fountain (400001064): the hidden child of Erda Shower, a fixed summon that attacks by itself. Its numbers are read at the level
+    // of the Erda Shower node (it has no node of its own). WZ invisible=1: no skill window cell.
+    public const int ErdaFountain = 400001064;
     // WZ has Meditation as a buff, the user made it a passive (always on, no cast): the exporter forces its Kind, the client start checks it.
     public static readonly IReadOnlySet<int> UserPassives = new HashSet<int> { Meditation };
     public const int MagicGuard = 2000002;

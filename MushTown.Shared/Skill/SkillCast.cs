@@ -8,17 +8,19 @@ public sealed class SkillCost : Component
     // when the skill has one (Teleport's 480 ms: the user decided). A buff pays its MP only. A skill with no mpCon costs no MP; one with hpCon (Ethereal Form) pays that HP and is refused when the HP is not above it (the cast cannot kill the caster; 未核实).
     // mpCostPct (Element Amplification, percent points) raises the MP of a damage skill only (a buff, Teleport and Mana Wave cost what
     // they cost); the raised cost is rounded down (unverified). passives (the character's passive numbers) carry the cooldown cut of a hyper passive (CooldownMs).
-    public bool Pay(CharaSlot? chara, WzSkillData skill, int lv, IDictionary<int, float> cooldowns, int mpCostPct = 0, PassiveValues passives = default)
+    // cooldownId (0: the skill's own id) is the clock this cast starts and checks: Erda Fountain shares Erda Shower's.
+    public bool Pay(CharaSlot? chara, WzSkillData skill, int lv, IDictionary<int, float> cooldowns, int mpCostPct = 0, PassiveValues passives = default, int cooldownId = 0)
     {
         if (chara == null || lv <= 0) return false;
-        cooldowns.TryGetValue(skill.SkillId, out float left);
+        int cdId = cooldownId != 0 ? cooldownId : skill.SkillId;
+        cooldowns.TryGetValue(cdId, out float left);
         int mp = skill.Common.ContainsKey("mpCon") ? (int)skill.Value("mpCon", lv) : 0;
         int hp = skill.Common.ContainsKey("hpCon") ? (int)skill.Value("hpCon", lv) : 0;
         if (skill.Common.ContainsKey("damage")) mp = mp * (100 + mpCostPct) / 100;
         if (chara.Mp < mp || hp > 0 && chara.Hp <= hp || left > 0) return false;
         chara.Mp -= mp;
         chara.Hp -= hp;
-        if (skill.Kind != WzSkillData.KindBuff || skill.Traits.HasFlag(SkillTraits.TimedBuff)) cooldowns[skill.SkillId] = CooldownMs(skill, lv, passives); // a shield (Elemental Adaptation) starts its cooldown when its layers run out (Fighter.TryBlockStatus); a timed buff (Epic Adventure) at its cast
+        if (skill.Kind != WzSkillData.KindBuff || skill.Traits.HasFlag(SkillTraits.TimedBuff)) cooldowns[cdId] = CooldownMs(skill, lv, passives); // a shield (Elemental Adaptation) starts its cooldown when its layers run out (Fighter.TryBlockStatus); a timed buff (Epic Adventure) at its cast
         return true;
     }
 
