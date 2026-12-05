@@ -34,8 +34,8 @@ public sealed class AirMovementTests
         return (world, air, mover);
     }
 
-    private static PlayerInput Keys(bool jumpHeld = false, bool up = false) =>
-        new() { Walk = PlayerMover.WalkSpeed, Jump = PlayerMover.JumpV0, JumpHeld = jumpHeld, Up = up };
+    private static PlayerInput Keys(bool jumpHeld = false, bool up = false, int dir = 0) =>
+        new() { Walk = PlayerMover.WalkSpeed, Jump = PlayerMover.JumpV0, JumpHeld = jumpHeld, Up = up, Dir = dir };
 
     private static void Run(GameObject world, PlayerMover mover, PlayerInput input, int frames)
     {
@@ -358,6 +358,55 @@ public sealed class AirMovementTests
         Run(world, mover, Keys(jumpHeld: true), 1);
         Assert.IsTrue(mover.Y >= y); // it does not rise another step
         Assert.IsTrue(mover.Vy > 0 && mover.Vy < 1);
+    }
+
+    // Blink's hover: it holds its height at once (the cast's horizontal speed is dropped), the held direction moves it slowly, and letting
+    // that direction go ends it; after the release the plain fall runs.
+    [TestMethod]
+    public void BlinkHover_HoldsItsHeight_MovesWithTheKey_AndEndsOnRelease()
+    {
+        var (world, air, mover) = Rig();
+        mover.Ground = null;
+        mover.Y = 0;
+        mover.Vx = 120; // cast while running: the hover starts still
+        air.Float(3f, 0f, 0f, action: "jump", holdByJump: false, hover: true);
+        Assert.AreEqual(0f, mover.Vx);
+        Assert.IsFalse(air.ShowBubble);
+        float y = mover.Y;
+        Run(world, mover, Keys(), 60);
+        Assert.IsTrue(air.Floating);
+        Assert.AreEqual(y, mover.Y, 0.01f); // no fall while hovering
+        Assert.AreEqual(0f, mover.Vx);
+
+        float x = mover.X;
+        Run(world, mover, Keys(dir: 1), 30);
+        Assert.IsTrue(air.Floating);
+        Assert.IsTrue(mover.X > x + 1); // the held direction drifts it right
+        Assert.AreEqual(y, mover.Y, 0.01f);
+
+        Run(world, mover, Keys(), 1); // the key is let go: the hover ends at once
+        Assert.IsFalse(air.Floating);
+        Assert.AreEqual(FloatEnd.Released, air.EndedBy);
+        Assert.AreEqual(0f, mover.Vx);
+        Run(world, mover, Keys(), 30);
+        Assert.IsTrue(mover.Y > y + 10); // the plain fall is back
+        Assert.IsTrue(mover.Vy > 0);
+    }
+
+    // An idle hover (no direction key ever held) runs on its own clock, then the fall comes back.
+    [TestMethod]
+    public void BlinkHover_Idle_EndsAtItsTime()
+    {
+        var (world, air, mover) = Rig();
+        mover.Ground = null;
+        mover.Y = -1000;
+        air.Float(0.5f, 0f, 0f, action: "jump", holdByJump: false, hover: true);
+        Run(world, mover, Keys(), 20);
+        Assert.IsTrue(air.Floating);
+        Run(world, mover, Keys(), 15);
+        Assert.IsFalse(air.Floating);
+        Assert.AreEqual(FloatEnd.TimedOut, air.EndedBy);
+        Assert.IsTrue(mover.Y > -1000 && mover.Vy > 0);
     }
 
     // Catching a ladder in a slow fall ends it as a landing.

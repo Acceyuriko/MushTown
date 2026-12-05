@@ -13,14 +13,15 @@ namespace MushTown.Skills;
 //   otherwise and GameAssets.cs refuses to start.
 // Rules (SkillTraits.Blink, MushTownGame.CastBlink, BlinkRules):
 //   The cast pays WZ hpCon (100 flat HP: WZ says 100, not the wiki's percent) and starts the cooldown WZ cooltime (20 s). On the ground it teleports to a
-//   random spot on any floor (BlinkRules.RandomLanding: on a foothold, not inside a wall, inside the map). In the air it does not teleport: it floats, up
-//   to the child's WZ time (3000+400*d(x/6) ms: 3 s at level 1, 5 s at 30), slowing the fall (AirMovement.Float; the child's v=250 as the fall cap and
-//   w=30 as its pull are the developer's reading, 未核实: WZ names no unit for them, and z=60 is not used). While floating the normal Left/Right air drift
-//   moves the character slowly. Holding no direction key is not needed: using it in the air floats (the dvg text says so, 未核实 against the wiki line).
+//   random spot on any floor (BlinkRules.RandomLanding: on a foothold, not inside a wall, inside the map). In the air it does not teleport: it hovers
+//   (AirMovement.Float hover): the height is held at once (no fall), the normal Left/Right air drift moves it slowly (the user says the current speed is
+//   fine), and letting a held direction key go ends the hover at once and the fall comes back. Up to the child's WZ time (3000+400*d(x/6) ms: 3 s at
+//   level 1, 5 s at 30), then the fall comes back too (the child's v=250 / w=30 / z=60 are not used by the hover; 未核实, WZ names no unit for them).
 //   Once per airtime (AirMovement). The FloatUsed flag is shared with Mana Wave's slow fall: in one airtime one blocks the other (a known limit, not split now). The float pose is the plain air pose (WZ's child action alert2 is not a net action); it has no Mana Wave bubble.
 // Shot:
-//   --blink <ground|float> --at <x>[,<y>] [--flyms <ms>] poses a Fire/Poison character (--job 210) that casts Blink for real: ground shows the random
-//   landing (the console prints it) and float jumps first, casts in the air and shows the floating pose --flyms ms in (default 1000). (See the ticket's list.)
+//   --blink <ground|float> --at <x>[,<y>] [--hold <ms>] [--flyms <ms>] poses a Fire/Poison character (--job 210) that casts Blink for real: ground shows
+//   the random landing (the console prints it); float jumps first, casts in the air and shows the hover --flyms ms in (default 1000). --hold keeps a
+//   Right key that long: omitting --hold is the still hover, a value under --flyms shows the moving hover then the release (the hover ends and the fall starts).
 [Skill(WzSkillData.Blink, StatTables.FirePoisonMage, Page = 4, Slot = 11)]
 public sealed class Blink : SkillDef
 {

@@ -102,9 +102,10 @@ public partial class MushTownGame
     }
 
     // Blink (WZ 400001007): the usual pay (hpCon 100 HP, cooldown 20 s) and then one of two moves. On the ground: a random spot on any floor
-    // (BlinkRules.RandomLanding; no spot, no pay). In the air: no teleport; it floats for the child's WZ time seconds (AirMovement.Float, not
-    // ended by Jump), slowing the fall (the child's v/w; 未核实, see Blink.cs). It works mid-swing and on a ladder like Teleport (the landing
-    // leaves the ladder). The cast effect is the child's frames, saved as this skill's effect; the server learns the new place first (the others see the effect there).
+    // (BlinkRules.RandomLanding; no spot, no pay). In the air: no teleport; it hovers at once for the child's WZ time seconds
+    // (AirMovement.Float hover: the height is held, the Left/Right drift moves it slowly, and letting a held direction key go ends it;
+    // see Blink.cs). It works mid-swing and on a ladder like Teleport (the landing leaves the ladder). The cast effect is the child's frames,
+    // saved as this skill's effect; the server learns the new place first (the others see the effect there).
     private void CastBlink(WzSkillData wz)
     {
         if (_mover.Ground == null && _mover.Climb == null)
@@ -113,7 +114,7 @@ public partial class MushTownGame
             var child = wz.Children.Single(c => c.SkillId == WzSkillData.BlinkFloat);
             if (!TryPayWzSkill(wz)) return;
             int lv = WzLv(wz);
-            _air.Float(MushTown.Skills.Blink.FloatSeconds(child, lv), (float)child.Value("v", lv), (float)child.Value("w", lv), action: "jump", holdByJump: false);
+            _air.Float(MushTown.Skills.Blink.FloatSeconds(child, lv), 0f, 0f, action: "jump", holdByJump: false, hover: true);
             SpawnCastFx(wz.SkillId, _mover.X, _mover.Y, _mover.FacingRight);
             if (_net != null && _net.Connected) _net.SendSkillCast(wz.SkillId, 0);
             return;

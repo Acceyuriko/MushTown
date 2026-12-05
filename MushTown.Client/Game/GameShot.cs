@@ -382,9 +382,10 @@ public partial class MushTownGame
         SnapCamera();
     }
 
-    // --blink <ground|float> --at <x>[,<y>] [--flyms <ms>]: the character stands as for --teleport and casts Blink through the real key path
-    // (CastBlink: the HP, the cooldown, the effect). ground shows the random landing (the console prints it); float jumps, casts in the air and
-    // runs the float --flyms ms (default 1000), so the shot shows the floating pose and the slower fall.
+    // --blink <ground|float> --at <x>[,<y>] [--hold <ms>] [--flyms <ms>]: the character stands as for --teleport and casts Blink through
+    // the real key path (CastBlink: the HP, the cooldown, the effect). ground shows the random landing (the console prints it); float jumps,
+    // casts in the air and runs the hover --flyms ms (default 1000). --hold keeps a Right key that long: omitting --hold is the still hover,
+    // a value under --flyms shows the moving hover then its release (the hover ends and the fall starts).
     private void PoseBlink()
     {
         _mover.X = _shot.At!.Value.X;
@@ -392,6 +393,7 @@ public partial class MushTownGame
             ?? throw new InvalidDataException($"--blink found no ground at x {_mover.X}");
         _mover.Y = SceneMath.FootholdY(_mover.Ground, (int)_mover.X);
         float standY = _mover.Y;
+        float startX = _mover.X;
         ResetMotion();
         _mover.FacingRight = true;
         _mover.Action = "stand1";
@@ -404,9 +406,11 @@ public partial class MushTownGame
             _mover.Y = standY - 200f; // well above the floor, so the 1 s of the shot stays in the air (a real cast starts in a jump)
             CastBlink(wz);
             int ms = _shot.Flyms > 0 ? _shot.Flyms : 1000;
+            int hold = Math.Min(_shot.HoldMs, ms);
             for (int i = 0; i < ms * 60 / 1000; i++)
             {
-                _mover.Input = new PlayerInput { Dir = 1, Walk = OwnWalk(), Jump = OwnJump() };
+                int dir = i * 1000 / 60 < hold ? 1 : 0; // the held direction, then its release (which ends the hover)
+                _mover.Input = new PlayerInput { Dir = dir, Walk = OwnWalk(), Jump = OwnJump() };
                 _air.Update(1f / 60);
                 _mover.Update(1f / 60);
                 _bubble.Active = _air.Floating && _air.ShowBubble;
@@ -415,7 +419,7 @@ public partial class MushTownGame
                 PoolSweep.CollectDead(_fx, _world, _fxPool);
                 _frame = PoseFrame(_mover.Action, 0);
             }
-            Console.WriteLine($"blink float: {ms} ms in, feet height {_mover.Y:F1} (stand {standY:F0}, so {standY - _mover.Y:F1} px up), floating {_air.Floating}, HP {hpBefore}->{_save!.Slots[_slot]!.Hp}");
+            Console.WriteLine($"blink float: {ms} ms in (hold {hold}), feet height {_mover.Y:F1} (stand {standY:F0}, so {standY - _mover.Y:F1} px up), X {_mover.X:F1} (start {startX:F1}), floating {_air.Floating}, HP {hpBefore}->{_save!.Slots[_slot]!.Hp}");
         }
         else
         {
