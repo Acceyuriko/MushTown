@@ -84,6 +84,7 @@ CultureInfo.CurrentCulture = CultureInfo.InvariantCulture;
 // --aim <1..5> (with --job) puts that many Arcane Aim stacks on the demo, so the buff bar shows its icon with the gold count.
 // --teleport <left|right|up|down> --at <x>[,<y>] [--hold <ms>] [--flyms <ms>] [--teleportpre] [--teleportfrom <rope|swing>] poses a Fire/Poison character (--job 210) that casts Teleport for real (the stands, times and map examples are in Teleport.cs).
 // --manawave <boost|air|float|release|timeout> --at <x>[,<y>] [--hold <ms>] poses a Fire/Poison character (--job 210) that plays Mana Wave for real (the details are in ManaWave.cs).
+// --blink <ground|float> --at <x>[,<y>] [--flyms <ms>] poses a Fire/Poison character (--job 210) that casts Blink for real: ground shows the random landing (the console prints it), float jumps, casts in the air and shows the float (the details are in Blink.cs).
 // --hurt makes the demo take one hit from a mob behind it and shows the knock
 // arc in the normal-colour flash step. --hurtblink is the same arc in the
 // purple flash step. --hurtpre is the same stage before the hit. --hurtmiss makes the
@@ -158,6 +159,7 @@ if (rest.Count >= 2 && rest[0] == "--shot")
         else if (rest[i] == "--lock") { ok = rest[i + 1] is "rope" or "swing"; shot.Lock = rest[i + 1]; i += 2; }
         else if (rest[i] == "--teleportfrom") { ok = rest[i + 1] is "rope" or "swing"; shot.TeleportFrom = rest[i + 1]; i += 2; }
         else if (rest[i] == "--manawave") { ok = rest[i + 1] is "boost" or "air" or "float" or "release" or "timeout"; shot.ManaWave = rest[i + 1]; i += 2; }
+        else if (rest[i] == "--blink") { ok = rest[i + 1] is "ground" or "float"; shot.Blink = rest[i + 1]; i += 2; }
         else if (rest[i] == "--teleport") { ok = rest[i + 1] is "left" or "right" or "up" or "down"; shot.Teleport = rest[i + 1]; i += 2; }
         else if (rest[i] == "--at")
         {
@@ -216,11 +218,11 @@ if (shot.Press && shot.Hover == null) ok = false; // --press holds the button do
 if (shot.WearOnly != null && !shot.Wear) ok = false; // --wear-only narrows --wear
 if (shot.DmgSkin != null && shot.Dmg == 0 && !shot.Hit) ok = false; // --dmgskin draws a --dmg or --hit number
 if (shot.Crit && !shot.Hit && shot.Skill == 0 && shot.Dmg == 0) ok = false; // --crit rides a --dmg, --hit or --skill number
-if ((shot.Teleport != null || shot.ManaWave != null || shot.Lock == "rope") != (shot.At != null)) ok = false; // --teleport, --manawave or --lock rope and --at come together
+if ((shot.Teleport != null || shot.ManaWave != null || shot.Blink != null || shot.Lock == "rope") != (shot.At != null)) ok = false; // --teleport, --manawave, --blink or --lock rope and --at come together
 if (shot.TeleportFrom != null && shot.Teleport == null) ok = false; // --teleportfrom is the stage of the --teleport cast
 if (shot.HoldMs > 0 && shot.ManaWave == null && shot.Teleport is null or "up" or "down") ok = false; // --hold keeps a Left/Right key held after the cast (or with --teleportpre, with no cast), or runs the --manawave move that long
 if (shot.TeleportPre && shot.Teleport == null) ok = false; // --teleportpre is the stage before the --teleport cast
-if ((shot.Hit || shot.Drop || shot.Hurt || shot.Dmg > 0 || shot.Aiticks > 0 || shot.Teleport != null || shot.ManaWave != null || shot.Mark > 0) && shot.Screen != null) ok = false; // poses and AI are plain game shots: no screens
+if ((shot.Hit || shot.Drop || shot.Hurt || shot.Dmg > 0 || shot.Aiticks > 0 || shot.Teleport != null || shot.ManaWave != null || shot.Blink != null || shot.Mark > 0) && shot.Screen != null) ok = false; // poses and AI are plain game shots: no screens
 if (shot.Mark > 0 && shot.Job == 0) ok = false; // --mark poses the character beside the mob: it needs a demo character (--job)
 if (shot.Drain >= 0 && shot.Job == 0) ok = false; // --drain stages the mage's skill numbers: it needs a demo character (--job)
 if (shot.ExpPct >= 0 && shot.Screen != "stat200") ok = false; // --exp sets the EXP of the fresh level 200 character of --screen stat200
@@ -234,7 +236,7 @@ if (shot.Ignite && shot.Skill == 0) ok = false; // --ignite makes the --skill ca
 if (shotIfrit && (shot.Skill == 0 || shot.Skill == WzSkillData.Ifrit)) ok = false; // --ifrit casts Ifrit before another --skill cast
 if (shot.Sturdy && shot.Skill == 0) ok = false; // --sturdy changes the --skill pose's mobs and build
 if (shot.Meteor && shot.Skill == 0) ok = false; // --meteor makes the --skill hits roll Meteor Shower's passive at 100%
-if (shot.Flyms > 0 && shot.Skill == 0 && shot.Teleport == null && shot.Screen is not ("vmatrixfx" or "vstonefx")) ok = false; // --flyms runs the world after the --skill cast (or the --teleport cast); on vmatrixfx it is the burst time
+if (shot.Flyms > 0 && shot.Skill == 0 && shot.Teleport == null && shot.Blink == null && shot.Screen is not ("vmatrixfx" or "vstonefx")) ok = false; // --flyms runs the world after the --skill cast (or the --teleport/--blink cast); on vmatrixfx it is the burst time
 if (shot.Steps.Count > 0 && shot.Skill == 0) ok = false; // the steps are the --skill pose
 if (shot.Steps.Any(s => s.Kind == ShotStepKind.Recast) && shot.Flyms == 0) ok = false; // a recast step casts again after the --flyms run
 if (shot.Steps.Any(s => s.Kind == ShotStepKind.Hop) && (shot.Skill != WzSkillData.Ifrit || shot.Flyms == 0)) ok = false; // a hop step changes map after the --flyms run of the --skill 2121005 cast
@@ -244,13 +246,13 @@ if ((shot.Move || shot.Peer || shot.NoFx || shot.Lock != null) && shot.Skill == 
 if (shot.ComeIn > 0 && (shot.Skill == 0 || shot.Standoff <= 250 || shot.Flyms <= shot.ComeIn)) ok = false; // --comein moves the mobs in after the --skill cast of a caster that stands out of reach, inside the --flyms run
 if (shot.Standoff > 0 && shot.Skill == 0) ok = false; // --standoff places the --skill caster
 if (shot.Skill != 0 && shot.Screen != null && shot.Screen is not ("skill" or "stat200")) ok = false; // --skill rides only with the skill window and the fresh character's stat window (a buff shows in its stats)
-if ((shot.Hit ? 1 : 0) + (shot.Skill != 0 && !shot.Hurt ? 1 : 0) + (shot.Drop ? 1 : 0) + (shot.Dmg > 0 ? 1 : 0) + (shot.Hurt ? 1 : 0) + (shot.Teleport != null ? 1 : 0) + (shot.ManaWave != null ? 1 : 0) + (shot.Mark > 0 ? 1 : 0) > 1) ok = false; // one pose per shot (--hurt takes a --skill beside it: the buff that is cast before the touch)
+if ((shot.Hit ? 1 : 0) + (shot.Skill != 0 && !shot.Hurt ? 1 : 0) + (shot.Drop ? 1 : 0) + (shot.Dmg > 0 ? 1 : 0) + (shot.Hurt ? 1 : 0) + (shot.Teleport != null ? 1 : 0) + (shot.ManaWave != null ? 1 : 0) + (shot.Blink != null ? 1 : 0) + (shot.Mark > 0 ? 1 : 0) > 1) ok = false; // one pose per shot (--hurt takes a --skill beside it: the buff that is cast before the touch)
 if (shot.Screen is not ("skill" or "skillscroll") && shot.SkillTab != 1) ok = false; // --skilltab needs the skill window
 if (shot.VLevel >= 0 && shot.Screen is not ("skill" or "skillscroll") && shot.Skill == 0) ok = false; // --vlevel rides with the skill window or a --skill pose
-if (shot.CLevel >= 0 && shot.Screen is not ("skill" or "skillscroll" or "vmatrix" or "stat" or "stat2" or "stat200") && shot.Skill == 0) ok = false; // --clevel rides with the skill window, the vmatrix screen, the stat window or a --skill pose
+if (shot.CLevel >= 0 && shot.Screen is not ("skill" or "skillscroll" or "vmatrix" or "stat" or "stat2" or "stat200") && shot.Skill == 0 && shot.Blink == null) ok = false; // --clevel rides with the skill window, the vmatrix screen, the stat window or a --skill/--blink pose
 if (shot.BLevel >= 0 && shot.Screen is not ("skill" or "skillscroll" or "vmatrix") && shot.Skill == 0) ok = false; // --blevel rides with the skill window, the vmatrix screen or a --skill pose
 if (shot.Talk != 0 && shot.Screen is not ("talk" or "shop" or "shopscroll" or "shopnotice")) ok = false; // --talk rides only with the talk/shop screens
-if (shot.Job != 0 && shot.Screen is not ("job" or "job2" or "setup" or "stat" or "stat2" or "stat200" or "skill" or "skillscroll" or "keyskills") && !(shot.Screen == null && (shot.Hit || shot.Skill != 0 || shot.Hurt || shot.Teleport != null || shot.ManaWave != null || shot.Mark > 0 || shot.Drain >= 0 || shot.Aim > 0 || shot.Timers >= 0))) ok = false; // --job rides only with the job screens, the stat window, the skill window (also scrolled to its end), the key window with skills and the game poses (--hit, --skill, --hurt, --teleport, --manawave, --mark, --drain, --aim, --timers)
+if (shot.Job != 0 && shot.Screen is not ("job" or "job2" or "setup" or "stat" or "stat2" or "stat200" or "skill" or "skillscroll" or "keyskills") && !(shot.Screen == null && (shot.Hit || shot.Skill != 0 || shot.Hurt || shot.Teleport != null || shot.ManaWave != null || shot.Blink != null || shot.Mark > 0 || shot.Drain >= 0 || shot.Aim > 0 || shot.Timers >= 0))) ok = false; // --job rides only with the job screens, the stat window, the skill window (also scrolled to its end), the key window with skills and the game poses (--hit, --skill, --hurt, --teleport, --manawave, --blink, --mark, --drain, --aim, --timers)
 if (shot.Screen == "talk" && shot.Talk == 0) ok = false; // the talk screen needs its NPC
 if ((shot.Screen is "shop" or "shopscroll" or "shopnotice") && shot.Talk == 0) ok = false; // the shop screens need their keeper
 if (shot.Travel != 0 && shot.Screen is not (null or "worldmap" or "worldmapsearch" or "worldmapask" or "worldmapcombo" or "worldmapworld" or "worldmapmaps" or "worldmaproot" or "minimap" or "minimapbig" or "minimapnpc" or "minimapfilter")) ok = false; // --travel needs the game, the world map or the minimap
@@ -258,6 +260,7 @@ if (!ok)
 {
     Console.WriteLine("usage: MushTown.Client [--host | --join <ip>] | [--shot <file.png | file.jpg> [--skin <0..5>] [--map <id>] [--travel <id>] [--action <name>] [--frame <n 0-based>] [--facing left|right] [--screen saves|server|chars|chars2|job|job2|setup|delete|inv|use|dropqty|dropqtymax|cashuserename|invscroll|stat|stat2|stat200|death|equipui|equipsetpart|decorations|damageskins|damageskinsempty|damageskinsselect|damageskinsdeleted|damageskinsask|dec|hud|fashionworn|skill|skillscroll|quest|questask|questforfeit|questpick|talk|settings|shop|shopscroll|shopnotice|minimap|minimapbig|minimapnpc|minimapfilter|worldmap|worldmapsearch|worldmapask|worldmapcombo|worldmapworld|worldmapmaps|worldmaproot|keys|keyskills|quickedit|quickeditswap|quickeditnocap|menu|guide|guidecard|macro|macrohold|macrobind|macromove|party|partysearch|partyask|cashshop|cashshopfashion|cashshopfashionoutfits|cashshopreset|cashshopempty|cashshopcart|cashshopladder|cashshopbeauty|cashshopbeautygear|cashshopface|cashshopfacegear|cashshopcheckout|cashshopbuyall|cashshopnotice|vmatrix|vmatrixup|vmatrixfx|vmatrixresult|vmatrixreset|vmatrixshort|vstoneinv|vstone|vstonemax|vstoneresult|vstoneunlock|vstonefx|vstoneunlocked|vstoneunlockedpts|vmatrixlocked|vmatrixopened|vmatrixtip|vmatrixtip0|vtransform|vtransformshort] [--skilltab <0|1|2|3|4|5>] [--vlevel <0..30>] [--blevel <0..60>] [--clevel <0..30>] [--talk <npc>] [--job <id>] [--hit | --skill <id> [--weak] [--ignite] [--meteor] [--sturdy] [--ifrit] [--step <cast|fly|recast|hop|die|revive|lift|land|slay>:<n>]... [--flyms <ms> [--recast <ms>] [--hop <map>]] [--blocks <1..11>] [--standoff <px> [--comein <ms>]] [--mp <n>] [--hp <n>] [--move] [--peer] [--nofx] [--lock <swing|rope> [--at <x>,<y>]] | --drop | --mark <1|2|3> | --drain <0..5> | --hurt [--hurtblink | --hurtmiss] | --hurtpre | --teleport <left|right|up|down> --at <x>[,<y>] [--hold <ms>] [--flyms <ms>] [--teleportpre] [--teleportfrom <rope|swing>] | --manawave <boost|air|float|release|timeout> --at <x>[,<y>] [--hold <ms>]] [--dmg <n>] [--dmgskin <id>] [--crit] [--show] [--wear] [--wear-only <slots>] [--aiticks <n>] [--hover <x,y> [--press]] [--exp <0..100>] [--timers <0..239>] [--aim <1..5>]]");
     Console.WriteLine("--shot is headless: no window is ever shown and the focus stays where it is. --show opens the window (full screen, shown until the shot is saved).");
+    Console.WriteLine("--blink <ground|float> --at <x>[,<y>] [--flyms <ms>] casts Blink for real: ground teleports to a random floor (the console prints where), float jumps, casts in the air and shows the floating pose.");
     Console.WriteLine("The picture is always 1366x768 (one file pixel is one game pixel). .png saves a PNG, .jpg and .jpeg save a JPEG, any other extension is refused. --press (with --hover) holds the mouse button down there: the button shows its pressed art.");
     Environment.ExitCode = 1;
     return;

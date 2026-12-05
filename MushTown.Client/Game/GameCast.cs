@@ -34,6 +34,11 @@ public partial class MushTownGame
     // fired; the conditions stay here (the old per-key branches, id-keyed).
     private void CastSkill(int id)
     {
+        if (_wzSkills.TryGetValue(id, out var blink) && blink.Traits.HasFlag(SkillTraits.Blink)) // no skill id in the branch: the trait says it
+        {
+            CastBlink(blink);
+            return;
+        }
         switch (id)
         {
             case WzSkillData.Teleport:
@@ -96,6 +101,34 @@ public partial class MushTownGame
         if (WzLv(_wzSkills[WzSkillData.TeleportMastery]) > 0) CastTeleportMastery();
     }
 
+    // Blink (WZ 400001007): the usual pay (hpCon 100 HP, cooldown 20 s) and then one of two moves. On the ground: a random spot on any floor
+    // (BlinkRules.RandomLanding; no spot, no pay). In the air: no teleport; it floats for the child's WZ time seconds (AirMovement.Float, not
+    // ended by Jump), slowing the fall (the child's v/w; 未核实, see Blink.cs). It works mid-swing and on a ladder like Teleport (the landing
+    // leaves the ladder). The cast effect is the child's frames, saved as this skill's effect; the server learns the new place first (the others see the effect there).
+    private void CastBlink(WzSkillData wz)
+    {
+        if (_mover.Ground == null && _mover.Climb == null)
+        {
+            if (!_air.CanFloat) return;
+            var child = wz.Children.Single(c => c.SkillId == WzSkillData.BlinkFloat);
+            if (!TryPayWzSkill(wz)) return;
+            int lv = WzLv(wz);
+            _air.Float(MushTown.Skills.Blink.FloatSeconds(child, lv), (float)child.Value("v", lv), (float)child.Value("w", lv), action: "jump", holdByJump: false);
+            SpawnCastFx(wz.SkillId, _mover.X, _mover.Y, _mover.FacingRight);
+            if (_net != null && _net.Connected) _net.SendSkillCast(wz.SkillId, 0);
+            return;
+        }
+        var land = BlinkRules.RandomLanding(_map, Random.Shared);
+        if (land is not { } to || !TryPayWzSkill(wz)) return;
+        _mover.Land(to.X, to.Y, to.Ground);
+        SpawnCastFx(wz.SkillId, _mover.X, _mover.Y, _mover.FacingRight);
+        if (_net != null && _net.Connected)
+        {
+            _net.SendState(_mapId, _mover.X, _mover.Y, Net.ActionCode(_mover.Action), (byte)_frame, _mover.FacingRight, OwnFaded);
+            _net.SendSkillCast(wz.SkillId, 0);
+        }
+    }
+
     // Teleport Mastery (WZ 2111007): at the landing, the mobs in its box take its damage, are stunned (WZ subProp, time) and get its DoT. It is a trigger of
     // Teleport: no key, no body pose, no MP of its own (the WZ text says "instead of consuming extra MP"; the extra y MP of its numbers line is not charged, 未核实), no cooldown.
     // The judge is the server (it learns the cast after the new State) or the local world, like every cast. It is always on, so it draws no cast effect (see SpawnCastFx).
@@ -140,7 +173,7 @@ public partial class MushTownGame
         var hold = FloatWz;
         int lv = wave.MaxLevel; // the skill stands at its max level; the child has no level of its own to learn
         if (!_skillCost.Pay(chara, hold, lv, _fighter.Cooldowns)) return;
-        _air.Float((float)hold.Value("time", lv), (float)hold.Value("v", lv), (float)hold.Value("u", lv));
+        _air.Float((float)hold.Value("time", lv), (float)hold.Value("v", lv), (float)hold.Value("u", lv), bubble: true);
     }
 
     // A paid WZ damage cast: the pose is a weapon swing (a skill of WzSkillData.ActionScripts plays its script) and its lock is that

@@ -29,6 +29,7 @@ public sealed class SkillAttribute : Attribute
 // Detonable: the zone of this skill is one that Mist Eruption can blow up (Poison Mist, Poison Nova's clouds; MushTown.Server/Skills/SkillBehavior.cs says how a zone answers). Clouds: the zone is a ring of clouds that fly out from the caster (Poison Nova): the client draws each cloud (GroundZoneFx.StartClouds; the server does not read this trait: the skill's own server class judges the clouds).
 // Invincible: a TimedBuff that makes the caster invincible while it runs (Ethereal Form): it pays WZ hpCon HP, its time is WZ time (the buff duration % does not lengthen it when WZ says notIncBuffDuration), and the same key again ends it early;
 // a touch of a mob does nothing to him (MushTownGame.ApplyHurt).
+// Blink: a random teleport on the ground; in the air it floats for WZ t seconds instead (BlinkRules, MushTownGame.CastBlink).
 [Flags]
 public enum SkillTraits
 {
@@ -46,6 +47,7 @@ public enum SkillTraits
     Detonable = 1024,
     Clouds = 2048,
     Invincible = 4096,
+    Blink = 8192,
 }
 
 // The base of every skill's main class. The registry makes one instance of each [Skill] class (a parameterless constructor) and sets Info from its attribute.
@@ -77,9 +79,10 @@ public abstract class SkillDef
     // and would be counted twice here. A skill that adds no stat says none.
     public virtual IEnumerable<StatModifier> AlwaysOnStats(WzSkillData wz, int level) => Array.Empty<StatModifier>();
 
-    // The stat records this skill's timed buff gives while it runs (Arcane Overdrive's staged final damage), read from its WZ node at the level it stands at and the clock's elapsed ms (0 right after the cast). A skill
-    // that gives no stat says none; Epic Adventure's damage % is read the old way (WzSkillStats.TimedBuffs).
-    public virtual IEnumerable<StatModifier> TimedStats(WzSkillData wz, int level, float elapsedMs) => Array.Empty<StatModifier>();
+    // The stat records this skill's timed buff gives while it runs (Arcane Overdrive's staged final damage; Maple World Goddess's Blessing's pure-stat share),
+    // read at the node's level and the clock's elapsed ms (0 right after the cast). The character is passed for a buff whose numbers stand on the character's
+    // own stats; a buff that needs no character ignores it. A skill that gives no stat says none; Epic Adventure's damage % is read the old way (WzSkillStats.TimedBuffs).
+    public virtual IEnumerable<StatModifier> TimedStats(WzSkillData wz, int level, float elapsedMs, CharaSlot? chara = null) => Array.Empty<StatModifier>();
 
     // The checks of this skill's exported json that the spec cannot say (SkillValidator.Check runs it after the checks of the spec). Throws InvalidDataException.
     public virtual void Validate(WzSkillData wz) { }

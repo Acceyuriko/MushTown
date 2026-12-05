@@ -169,6 +169,12 @@ public sealed class WzSkillData
     public const int AdvancedBlessing = 400000005;
     public const int SpeedInfusion = 400000006;
     public const int ArcaneOverdrive = 400001021;
+    // Blink (400001007, common node 10000007): a random teleport; in the air it floats for WZ t seconds instead. Its float art and its
+    // time/v/w numbers are the child node 400001052 (WZ has no link, see ExportSpec.Child in Blink.cs). Maple World Goddess's Blessing
+    // (400001042, common node 10000025): a 60 s self buff of WZ indieDamR damage % (the damage bucket).
+    public const int Blink = 400001007;
+    public const int BlinkFloat = 400001052;
+    public const int MapleWorldGoddessBlessing = 400001042;
     // WZ has Meditation as a buff, the user made it a passive (always on, no cast): the exporter forces its Kind, the client start checks it.
     public static readonly IReadOnlySet<int> UserPassives = new HashSet<int> { Meditation };
     public const int MagicGuard = 2000002;

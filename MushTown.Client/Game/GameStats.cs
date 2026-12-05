@@ -111,7 +111,7 @@ public partial class MushTownGame
             if (level <= 0) continue;
             foreach (var m in def.AlwaysOnStats(wz, level)) yield return m;
             if (_fighter.TimedBuffs.TryGetValue(id, out var clock))
-                foreach (var m in def.TimedStats(wz, level, clock.TotalMs - clock.LeftMs)) yield return m;
+                foreach (var m in def.TimedStats(wz, level, clock.TotalMs - clock.LeftMs, chara)) yield return m;
         }
     }
 

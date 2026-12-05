@@ -273,6 +273,20 @@ public sealed class AirMovementTests
         Assert.AreEqual(ms, bubble.Ms); // the clock stopped
     }
 
+    // The bubble is the caller's switch (Mana Wave passes true, Blink leaves it false), not a skill id.
+    [TestMethod]
+    public void Float_ShowBubbleComesFromTheCaller()
+    {
+        var (_, mana, manaMover) = Rig();
+        manaMover.Ground = null;
+        mana.Float(FloatSeconds, FloatFall, FloatPull, bubble: true);
+        Assert.IsTrue(mana.ShowBubble);
+        var (_, blink, blinkMover) = Rig();
+        blinkMover.Ground = null;
+        blink.Float(FloatSeconds, FloatFall, FloatPull);
+        Assert.IsFalse(blink.ShowBubble);
+    }
+
     // Timeout: held through the 5 s limit, the bubble ends after 5 s, not before.
     [TestMethod]
     public void Bubble_EndsAtTheFiveSecondLimit()

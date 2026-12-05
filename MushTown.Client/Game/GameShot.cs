@@ -124,6 +124,11 @@ public partial class MushTownGame
             PoseTeleport();
             return;
         }
+        if (_shot.Blink != null)
+        {
+            PoseBlink();
+            return;
+        }
         if (_shot.ManaWave != null)
         {
             PoseManaWave();
@@ -335,7 +340,7 @@ public partial class MushTownGame
                 _mover.Input = new PlayerInput { Up = up, JumpHeld = alt, JumpPressed = fresh && i == 0, Walk = OwnWalk(), Jump = OwnJump() };
                 _air.Update(1f / 60);
                 _mover.Update(1f / 60);
-                _bubble.Active = _air.Floating; // what the tree step and the end of Update do in the game
+                _bubble.Active = _air.Floating && _air.ShowBubble; // what the tree step and the end of Update do in the game
                 _bubble.Update(1f / 60);
                 SpawnFloatEnds();
                 foreach (var f in _fx) f.Update(1f / 60);
@@ -373,6 +378,51 @@ public partial class MushTownGame
                 break;
         }
         Console.WriteLine($"manawave {_shot.ManaWave}: {hold} ms in, feet height {_mover.Y:F1} (stand {standY:F0}, so {standY - _mover.Y:F1} px up), speed {_mover.Vy:F1}, MP {_save!.Slots[_slot]!.Mp}");
+        _shownAction = _mover.Action;
+        SnapCamera();
+    }
+
+    // --blink <ground|float> --at <x>[,<y>] [--flyms <ms>]: the character stands as for --teleport and casts Blink through the real key path
+    // (CastBlink: the HP, the cooldown, the effect). ground shows the random landing (the console prints it); float jumps, casts in the air and
+    // runs the float --flyms ms (default 1000), so the shot shows the floating pose and the slower fall.
+    private void PoseBlink()
+    {
+        _mover.X = _shot.At!.Value.X;
+        _mover.Ground = SceneMath.GroundBelow(_map.Footholds, (int)_mover.X, _shot.At.Value.Y ?? _map.Info.SpawnY)
+            ?? throw new InvalidDataException($"--blink found no ground at x {_mover.X}");
+        _mover.Y = SceneMath.FootholdY(_mover.Ground, (int)_mover.X);
+        float standY = _mover.Y;
+        ResetMotion();
+        _mover.FacingRight = true;
+        _mover.Action = "stand1";
+        _frame = 0;
+        var wz = _wzSkills[WzSkillData.Blink];
+        long hpBefore = _save!.Slots[_slot]!.Hp;
+        if (_shot.Blink == "float")
+        {
+            _mover.Ground = null; // in the air: the float branch of CastBlink
+            _mover.Y = standY - 200f; // well above the floor, so the 1 s of the shot stays in the air (a real cast starts in a jump)
+            CastBlink(wz);
+            int ms = _shot.Flyms > 0 ? _shot.Flyms : 1000;
+            for (int i = 0; i < ms * 60 / 1000; i++)
+            {
+                _mover.Input = new PlayerInput { Dir = 1, Walk = OwnWalk(), Jump = OwnJump() };
+                _air.Update(1f / 60);
+                _mover.Update(1f / 60);
+                _bubble.Active = _air.Floating && _air.ShowBubble;
+                _bubble.Update(1f / 60);
+                foreach (var f in _fx) f.Update(1f / 60);
+                PoolSweep.CollectDead(_fx, _world, _fxPool);
+                _frame = PoseFrame(_mover.Action, 0);
+            }
+            Console.WriteLine($"blink float: {ms} ms in, feet height {_mover.Y:F1} (stand {standY:F0}, so {standY - _mover.Y:F1} px up), floating {_air.Floating}, HP {hpBefore}->{_save!.Slots[_slot]!.Hp}");
+        }
+        else
+        {
+            CastBlink(wz);
+            if (_shot.Flyms > 0) RunShotFly(_shot.Flyms);
+            Console.WriteLine($"blink ground: landed at {_mover.X:F0},{_mover.Y:F0} (stand {_shot.At.Value.X},{standY:F0}), HP {hpBefore}->{_save!.Slots[_slot]!.Hp}, cooldown {_fighter.Cooldowns.GetValueOrDefault(wz.SkillId):F0} ms");
+        }
         _shownAction = _mover.Action;
         SnapCamera();
     }

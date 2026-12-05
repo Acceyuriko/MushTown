@@ -29,7 +29,7 @@ public sealed class ArcaneOverdrive : SkillDef
     public static int Stages(WzSkillData wz, int level, float elapsedMs) =>
         Math.Max(0, (int)wz.Value("x", level) - (int)(elapsedMs / (float)(wz.Value("y", level) * 1000f)));
 
-    public override IEnumerable<StatModifier> TimedStats(WzSkillData wz, int level, float elapsedMs)
+    public override IEnumerable<StatModifier> TimedStats(WzSkillData wz, int level, float elapsedMs, CharaSlot? chara = null)
     {
         int stages = Stages(wz, level, elapsedMs);
         if (stages <= 0) yield break;

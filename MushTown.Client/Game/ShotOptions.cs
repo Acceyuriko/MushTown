@@ -54,6 +54,7 @@ public sealed record ShotOptions
     public bool TeleportPre { get; set; } // --teleportpre: the stage before the cast
     public string? TeleportFrom { get; set; } // --teleportfrom <rope|swing>: the stage the --teleport cast starts from
     public string? ManaWave { get; set; } // --manawave <boost|air|float|release|timeout>: play Mana Wave from --at
+    public string? Blink { get; set; } // --blink <ground|float>: cast Blink from --at (ground: the random landing; float: jump, cast in the air, show the float)
     public int Mark { get; set; } // --mark <1..3>: pose that many Empirical Knowledge stacks on the nearest mob
     public int Drain { get; set; } = -1; // --drain <0..5>: pose that many Elemental Drain layers (the buff icon and the two stat rows)
     public int Aim { get; set; } // --aim <1..5>: pose that many Arcane Aim stacks (the buff bar icon and its gold count)

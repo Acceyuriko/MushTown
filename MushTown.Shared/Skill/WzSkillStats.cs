@@ -28,12 +28,14 @@ public static class WzSkillStats
     }
 
     // The stat records of the timed buffs that run (Fighter.TimedBuffs, SkillTraits.TimedBuff: Epic Adventure): the buff's WZ indieDamR is damage % while it runs. WZ writes indieDamR and the text says "Damage",
-    // not "Final Damage", so it is the damage bucket (DAMAGE_PCT, added with the other damage %), not the final damage.
+    // not "Final Damage", so it is the damage bucket (DAMAGE_PCT, added with the other damage %), not the final damage. A V timed buff is skipped: it is read at its node's level by SkillDef.TimedStats
+    // (WzSkillStats has no Build to know that level; the max-level number would be wrong).
     public static IEnumerable<StatModifier> TimedBuffs(IEnumerable<int> running, IReadOnlyDictionary<int, WzSkillData> skills)
     {
         foreach (int id in running)
         {
             var buff = skills[id];
+            if (buff.VSkill) continue; // a V timed buff's own file reads the level. A V timed buff MUST override SkillDef.TimedStats: the old path skips it, and with no override the new path gives no numbers.
             if (buff.Common.ContainsKey("indieDamR")) // a timed buff that gives no damage (Ethereal Form) gives no record
                 yield return new(StatKey.DAMAGE_PCT, StatValueType.FLAT, buff.Value("indieDamR", buff.MaxLevel), StatSource.Buff, buff.Name);
         }

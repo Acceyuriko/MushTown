@@ -605,7 +605,7 @@ public partial class MushTownGame : Game
         };
         TreeUpdate.UpdateObject(_world, dt);
         EndCastPoseIfCovered();
-        _bubble.Active = _air.Floating;
+        _bubble.Active = _air.Floating && _air.ShowBubble; // only Mana Wave's slow fall has the bubble (Blink floats without it)
         _uiScene.Update(dt); // the NPC bubbles keep their own clock
         // Before the draw: a corpse and a finished effect both sit on
         // Frame == Frames.Count, and the draw reads that frame. A number does
