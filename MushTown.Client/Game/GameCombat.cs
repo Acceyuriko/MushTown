@@ -51,6 +51,7 @@ public partial class MushTownGame
             Die();
             return true;
         }
+        CancelRopeLift(); // a hit drops the rise (the knock below takes over the feet)
         if (_mobs.TryGetValue(mobUid, out var source)
             && HurtGuard.KnocksBack(100 - OwnKnockbackResistance(), _rng.Next(100)))
             _mover.Knock(HurtGuard.KnockDir(_mover.X, source.X));

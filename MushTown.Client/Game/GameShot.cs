@@ -129,6 +129,11 @@ public partial class MushTownGame
             PoseBlink();
             return;
         }
+        if (_shot.Rope)
+        {
+            PoseRopeLift();
+            return;
+        }
         if (_shot.ManaWave != null)
         {
             PoseManaWave();
@@ -440,6 +445,39 @@ public partial class MushTownGame
         }
         _shownAction = _mover.Action;
         SnapCamera();
+    }
+
+    // --rope --at <x>[,<y>] [--flyms <ms>]: the character stands at feet x on the ground nearest below y and casts Rope Lift through CastRopeLift
+    // (the landing rules, the cooldown, the effect); the feet rise and the world runs --flyms ms (default 250). A stand with no platform above (or no
+    // node level) only shows the notice in the chat. The camera is fixed before the cast; it prints the stand and the landing height.
+    private void PoseRopeLift()
+    {
+        _mover.X = _shot.At!.Value.X;
+        _mover.Ground = SceneMath.GroundBelow(_map.Footholds, (int)_mover.X, _shot.At.Value.Y ?? _map.Info.SpawnY)
+            ?? throw new InvalidDataException($"--rope found no ground at x {_mover.X}");
+        _mover.Y = SceneMath.FootholdY(_mover.Ground, (int)_mover.X);
+        float standY = _mover.Y;
+        ResetMotion();
+        _mover.FacingRight = true;
+        _mover.Action = "stand1";
+        _frame = 0;
+        SnapCamera();
+        CastRopeLift(_wzSkills[WzSkillData.RopeLift]);
+        if (!_ropeLift) { Console.WriteLine($"rope lift: no rise at x {_shot.At.Value.X} (no platform above or no node level)"); return; } // the notice is in the chat
+        int ms = _shot.Flyms > 0 ? _shot.Flyms : 250;
+        for (int left = ms; left > 0; left -= 16)
+        {
+            int step = Math.Min(16, left);
+            if (_ropeLift) UpdateRopeLift(step / 1000f);
+            else { _mover.Input = new PlayerInput { Walk = OwnWalk(), Jump = OwnJump() }; _mover.Update(step / 1000f); }
+            foreach (var f in _fx) TreeUpdate.UpdateObject(f.Owner, step / 1000f);
+            foreach (var b in _balls) TreeUpdate.UpdateObject(b.Owner, step / 1000f);
+            PoolSweep.CollectDead(_fx, _world, _fxPool);
+        }
+        _shownAction = _mover.Action;
+        _frame = 0;
+        SnapCamera();
+        Console.WriteLine($"rope lift at x {_shot.At.Value.X}: y {standY:F0} -> {_mover.Y:F0}");
     }
 
     // A WZ damage skill (Energy Bolt, Flame Orb): pay best-effort, let the mobs gather (--aiticks), then run the steps (ShotOptions.Steps; the

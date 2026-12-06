@@ -112,6 +112,7 @@ public static partial class Export
             }
             foreach ((string name, List<string> into) in new[] { ("ball", data.BallFrames), ("special", data.SpecialFrames) })
             {
+                if (name == "ball" && spec.NoBall) continue; // the WZ ball is grouped lists, not a thrown ball (Rope Lift: the cast effect is the whole picture)
                 if (name == "special" && (spec.NoSpecial || spec.SpecialGroups > 0)) continue; // the special is the block art, or groups of lists the spec names
                 if (node.Nodes[name] is not { } frames)
                 {
@@ -288,7 +289,7 @@ public static partial class Export
         foreach (Wz_Node v in node.Nodes["info"]?.Nodes ?? Enumerable.Empty<Wz_Node>()) data.Info[v.Text] = Text(v); // Mana Overload has no info node
         if (node.Nodes["action"] is { } action)
             foreach (Wz_Node v in action.Nodes) data.Actions.Add(Text(v));
-        if (data.Actions.Count > 0 && id is not (WzSkillData.TeleportMastery or WzSkillData.Ifrit)) data.AttackDelayMs = ReadAttackDelay(chara, data.Actions[0]); // Teleport Mastery strikes at once and Ifrit does not strike by its cast: their alert2 has no attack frame
+        if (data.Actions.Count > 0 && id is not (WzSkillData.TeleportMastery or WzSkillData.Ifrit or WzSkillData.RopeLift)) data.AttackDelayMs = ReadAttackDelay(chara, data.Actions[0]); // Teleport Mastery strikes at once, Ifrit does not strike by its cast and Rope Lift plays no body action: their actions have no attack frame
         if (WzSkillData.ActionScripts.Contains(id)) data.Script = ReadActionScript(chara, data.Actions[0]); // the other skills still play a plain swing
         data.ElemAttr = Text(node.Nodes["elemAttr"]);
         data.Invisible = node.Nodes["invisible"] != null;

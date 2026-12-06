@@ -52,6 +52,7 @@ public enum SkillTraits
     Blink = 8192,
     StatusImmune = 16384,
     Bind = 32768,
+    RopeLift = 65536, // a key cast that rises to a platform above (RopeLiftRules, MushTownGame.CastRopeLift): no damage, no body action; its key is press-only (a held key must not cancel the rise)
 }
 
 // The base of every skill's main class. The registry makes one instance of each [Skill] class (a parameterless constructor) and sets Info from its attribute.

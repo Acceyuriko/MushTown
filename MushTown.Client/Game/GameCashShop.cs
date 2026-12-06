@@ -13,6 +13,7 @@ public partial class MushTownGame
     // Called by CashShopWindow.OnShown, after Show is set.
     internal void EnterCashShop()
     {
+        CancelRopeLift(); // a rise stops on entering the shop (the same as a toggle turning off)
         _cashShopScene = true;
         _fighter.Toggles.Clear(); // a toggle skill (Inferno Aura) is turned off by entering the shop (the user's call, 2026-12-01, the same as Ifrit)
         _hand.Return();

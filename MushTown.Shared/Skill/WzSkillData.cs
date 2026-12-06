@@ -171,6 +171,9 @@ public sealed class WzSkillData
     public const int ArcaneOverdrive = 400001021;
     // Decent Combat Orders (400001004, common node 10000004): an always-on passive that raises the effective level of every skill whose WZ node has combatOrders by one while its V Matrix node has a level (CombatOrdersBonus). Its asrR passive is the node's (VMatrixData.NodePassives, only at node level > 0). WZ has no mpCon/hpCon: nothing is cast or paid.
     public const int DecentCombatOrders = 400001004;
+    // Rope Lift (400001000, common node 10000000): an active V skill with no damage and no mpCon that fires a hook to a platform above the caster within
+    // WZ x px (700) and rises to it; the skill key again while it rises cancels (RopeLift.cs). Its all-stat node passive (+x) is VMatrixData.NodePassives.
+    public const int RopeLift = 400001000;
     // Blink (400001007, common node 10000007): a random teleport; in the air it floats for WZ t seconds instead. Its float art and its
     // time/v/w numbers are the child node 400001052 (WZ has no link, see ExportSpec.Child in Blink.cs). Maple World Goddess's Blessing
     // (400001042, common node 10000025): a 60 s self buff of WZ indieDamR damage % (the damage bucket).

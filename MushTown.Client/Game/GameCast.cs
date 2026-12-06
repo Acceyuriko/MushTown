@@ -43,6 +43,11 @@ public partial class MushTownGame
             CastBlink(blink);
             return;
         }
+        if (_wzSkills.TryGetValue(id, out var rope) && rope.Traits.HasFlag(SkillTraits.RopeLift)) // Rope Lift: the trait says it, no id in the branch
+        {
+            CastRopeLift(rope);
+            return;
+        }
         switch (id)
         {
             case WzSkillData.ErdaShower when _downNow: // the WZ text: the skill key with the down arrow summons the Erda Fountain

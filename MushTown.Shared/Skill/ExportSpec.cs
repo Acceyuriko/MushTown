@@ -40,6 +40,7 @@ public sealed class ExportSpec
     public bool HitOptional { get; private set; }
     public bool NoMobIcon { get; private set; }
     public bool NoSpecial { get; private set; }
+    public bool NoBall { get; private set; }
     public int SpecialGroups { get; private set; }
     public bool RequiresBall { get; private set; }
     public int? FrameDelayMs { get; private set; }
@@ -63,6 +64,9 @@ public sealed class ExportSpec
 
     // The mob node is not the DoT head icon (Flame Haze: a 1x1 empty picture), so it is not kept.
     public ExportSpec NoMob() { NoMobIcon = true; return this; }
+
+    // WZ has a ball node but the skill shows no flying ball (Rope Lift: its ball is grouped lists, and the cast effect is the whole picture), so it is not kept.
+    public ExportSpec NoFlightBall() { NoBall = true; return this; }
 
     // The special node is not the generic special art (Elemental Adaptation: it is the block art, kept as a layer).
     public ExportSpec NoGenericSpecial() { NoSpecial = true; return this; }

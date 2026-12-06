@@ -30,6 +30,7 @@ public partial class MushTownGame
     // HP hit 0: stop where we stand, drop the tombstone, ask for the revive.
     private void Die()
     {
+        CancelRopeLift(); // a rise stops where it is: the tombstone drops under it
         _hurt.Clear();
         _net?.SendDied(); // the totems go for good and Ifrit hides: the server tells everyone
         _localWorld?.SetDead(0, true); // the local world too (its gone events are applied by its next tick)

@@ -628,7 +628,7 @@ public partial class MushTownGame : Game
         // order, not in the table's insertion order.
         if (!blocked)
         {
-            if (_input.SkillCasts(id => _wzSkills.TryGetValue(id, out var wz) && wz.TurnedOverByPress) is { } casts)
+            if (_input.SkillCasts(id => _wzSkills.TryGetValue(id, out var wz) && (wz.TurnedOverByPress || wz.Traits.HasFlag(SkillTraits.RopeLift))) is { } casts)
                 foreach (var action in casts) CastSkill(action.Target.Id);
         }
         UpdateMacro(blocked);
@@ -648,11 +648,12 @@ public partial class MushTownGame : Game
             JumpHeld = alt,
             JumpPressed = freshAlt,
             UpPressed = freshUp,
-            Locked = _fighter.AttackLock > 0,
+            Locked = _fighter.AttackLock > 0 || _ropeLift, // a Rope Lift rise holds the keys: no walk, no jump, no ladder grab while it runs
             Walk = OwnWalk(),
             Jump = OwnJump(),
         };
         TreeUpdate.UpdateObject(_world, dt);
+        UpdateRopeLift(dt); // after the mover step: the rise's place is the one drawn
         EndCastPoseIfCovered();
         _bubble.Active = _air.Floating && _air.ShowBubble; // only Mana Wave's slow fall has the bubble (Blink floats without it)
         _uiScene.Update(dt); // the NPC bubbles keep their own clock
@@ -763,6 +764,7 @@ public partial class MushTownGame : Game
     // The map change: the data, the art, the mobs and the peers.
     private void EnterMap(int mapId)
     {
+        CancelRopeLift(); // the rise belongs to the old map
         LoadMapData(mapId);
         LoadMapTextures();
         LoadMapNpcTextures(); // the new map's NPCs load now (under the map-change beat)
