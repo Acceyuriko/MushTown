@@ -19,6 +19,8 @@ public static partial class Export
             ("Enchant.img/common/commonButton/button:close/normal/0", "ench_close.png"),
             // The boxes the pages write their rows in (a page's box art is drawn at -origin).
             ("Enchant.img/starForce/layer:summaryBox", "ench_star_summary.png"),
+            ("Enchant.img/starForce/layer:diffBox", "ench_star_diff.png"),
+            ("Enchant.img/starForce/layer:statBox", "ench_star_stat.png"),
             ("Enchant.img/starForce/layer:probBox", "ench_star_prob.png"),
             ("Enchant.img/starForce/layer:costMesoBox", "ench_star_cost.png"),
             ("Enchant.img/bonusStat/layer:statBox", "ench_flame_stat.png"),
@@ -27,6 +29,7 @@ public static partial class Export
             ("Enchant.img/potential/costMeso/layer:costMesoBox", "ench_pot_cost.png"),
             // The star of a filled and of an empty slot, the flame tier badge digits and the four potential grade bars.
             ("Enchant.img/starForce/summaryStar/normal", "ench_star_n.png"),
+            ("Enchant.img/starForce/summaryStar/blue", "ench_star_b.png"),
             ("Enchant.img/starForce/summaryStar/empty", "ench_star_e.png"),
             ("Enchant.img/starForce/button_protectDestroy/unchecked", "ench_guard_n.png"),
             ("Enchant.img/starForce/button_protectDestroy/checked", "ench_guard_c.png"),

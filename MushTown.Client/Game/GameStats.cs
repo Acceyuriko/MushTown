@@ -75,6 +75,11 @@ public partial class MushTownGame
         if (StatTables.AttackSpeed(CurrentJob().Main == StatKey.INT, WornWeapon(chara)?.AttackSpeed ?? 0) is { } speed)
             mods.Add(speed);
         mods.AddRange(ItemData.EquipModifiers(chara.Equips, _items));
+        // Star Force increments of every worn piece (T-20261114000513): the stars live on the piece's EquipEnhance record.
+        if (chara.Enhance != null)
+            foreach (int id in chara.Equips ?? new List<int>())
+                if (chara.Enhance.TryGetValue(id, out var enh) && enh.Stars > 0 && _items.TryGetValue(id, out var starDef))
+                    mods.AddRange(StarForce.Modifiers(starDef, enh.Stars));
         mods.AddRange(SetRules.Modifiers(_sets, chara.Equips));
 
         mods.AddRange(DefaultPassives.All);

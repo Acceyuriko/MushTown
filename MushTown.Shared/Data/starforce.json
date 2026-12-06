@@ -1,5 +1,5 @@
 {
-  "_help": "Star Force numbers of 140-level gear, one entry per star: Success/Fail/Destroy are the percent odds of the next star, Cost is the meso it takes (GMS; the tables and their sources are in .dsh/research/gmsr-enhancement.md section 3). Entry 0 is 0 star -> 1 star. The enhancement window shows them; the Star Force ticket (T-20261114000513) rolls and spends them. 0 -> 15 stars costs 125,155,500 meso in total.",
+  "_help": "Star Force numbers of 140~300 gear, one entry per star: Success/Fail/Destroy are the percent odds of the next star, Cost is the meso it takes (GMS; the tables and their sources are in .dsh/research/gmsr-enhancement.md section 3). Entry 0 is 0 star -> 1 star. The enhancement window shows them; the Star Force ticket (T-20261114000513) rolls and spends them. 0 -> 15 stars costs 125,155,500 meso in total.",
   "Steps": [
     { "Success": 95, "Fail": 5, "Destroy": 0, "Cost": 110800 },
     { "Success": 90, "Fail": 10, "Destroy": 0, "Cost": 220500 },

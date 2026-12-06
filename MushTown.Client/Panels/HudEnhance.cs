@@ -10,9 +10,12 @@ public enum EnhancePage { Star, Flame, Potential }
 // page per type. This ticket is the shell: the pages show what one worn piece carries (Star Force stars, four flame
 // lines, the potential grade and three lines) and every action button is the official disabled picture with no click.
 // Who fills what next:
-//   - Star Force ticket T-20261114000513: rolls the odds, spends the meso, adds the stats. The odds and the meso shown
-//     here come from StarForceTable for the display only. At 30 stars (the table's max) this page draws no odds box,
-//     rows, cost box or meso line: the 30-star MAX line belongs to T-20261114000513.
+//   - Star Force ticket T-20261114000513: the mid three blocks are drawn here now (the 2x3x5 30-star strip, the
+//     ★NN >>> ★NN+1 box, the six-row bonus table of the piece's star increments); the odds come from StarForceTable,
+//     the meso from StarForce.Cost and the table from StarForce.Gain. At 30 stars (the table's max) the page draws no
+//     odds box, rows, cost box or meso line and no diff box. The Enhance button and the Safeguard switch are wired here:
+//     an attempt pays StarForce.Cost (x3 while Safeguarded), rolls StarForce.Roll and changes the stars locally. The
+//     30-star MAX line and the success/failure full-screen show are still to do.
 //   - Flame ticket T-20261114000514: the reroll. Its flame item and price are not named yet, so the box under the four
 //     lines stays empty.
 //   - Potential ticket T-20261114000515: the cubes. Same: the grade bar and the lines show, the cost box stays empty.
@@ -30,6 +33,8 @@ public sealed class EnhanceWindow : UiWindow
     private readonly MushTownGame _game;
     private EnhancePage _page = EnhancePage.Star;
     private int _wornIndex; // which worn piece the window shows
+    private bool _safeguard; // the Safeguard switch: only usable at 15-17 stars, off everywhere else
+    private readonly Random _rng = new();
 
     public EnhanceWindow(MushTownGame game) : base(HotkeyAction.EnhanceEquip) => _game = game;
 
@@ -113,8 +118,20 @@ public sealed class EnhanceWindow : UiWindow
         icon.Add(new InvItem(() => data.Image, scale: _lay.Get("itemIconScale", 2)));
         page.AddChild(icon);
         int w = _lay.Get("itemNameW", 260);
-        Row(page, _lay.Get("itemNameX", 208) - w / 2, _lay.Get("itemNameY", 160), w, () => data.Name, TextAlign.Center,
-            Color.White, LabelFont.ItemName);
+        // The name sits centred in the rounded name plate the page bakes under the item frame: its box is the plate's
+        // vertical span (itemNameTop/itemNameH), so the cap band centres on the plate instead of a fixed 12px row.
+        var name = new GameObject { NoHit = true };
+        name.Add(new Rect(new Rectangle(_lay.Get("itemNameX", 200) - w / 2, _lay.Get("itemNameTop", 180), w,
+            _lay.Get("itemNameH", 30))));
+        name.Add(new Text
+        {
+            Value = () => data.Name,
+            W = w,
+            Align = TextAlign.Center,
+            Ink = Color.White,
+            Font = LabelFont.ItemName
+        });
+        page.AddChild(name);
     }
 
     // The worn pieces walk in the order of the equipment list; the shot starts at the first.
@@ -141,29 +158,33 @@ public sealed class EnhanceWindow : UiWindow
     private void AddStarPage(GameObject page)
     {
         int stars = Enhance()?.Stars ?? 0;
-        Art(page, _lay.Get("starBoxX", 66), _lay.Get("starBoxY", 242), "ui/ench_star_summary.png");
-        int step = _lay.Get("starStep", 9);
-        for (int i = 0; i < StarForceTable.MaxStars; i++)
-            Art(page, _lay.Get("starX", 74) + i * step, _lay.Get("starY", 255),
-                i < stars ? "ui/ench_star_n.png" : "ui/ench_star_e.png");
+        Art(page, _lay.Get("starBoxX", 66), _lay.Get("starBoxY", 226), "ui/ench_star_summary.png");
+        AddStarStrip(page, stars);
+        if (stars < StarForceTable.MaxStars) AddStarDiff(page, stars);
+        AddStarStatTable(page);
 
-        // The odds of the next star and its meso, straight from the table. The rows sit centred in the box below its
-        // baked title: the odds labels start at x=160, the odds values are right-aligned to the shared 300 line (so the
-        // percent signs line up), and the meso amount shares that line. 30 stars is the top of the table and there is
-        // no next star, so those boxes and rows are not drawn at all.
+        // The odds of the next star and its meso. The rows sit centred in the box below its baked title: the odds labels
+        // start at x=160, the odds values are right-aligned to the shared 300 line (so the percent signs line up), and the
+        // meso amount shares that line. Destroy is hidden while its rate is 0 (low stars show only Success/Failure).
         if (stars < StarForceTable.MaxStars)
         {
             Art(page, _lay.Get("probX", 10), _lay.Get("probY", 465), "ui/ench_star_prob.png");
             var next = StarForceTable.Step(stars);
-            int rowY = _lay.Get("probRowY", 478), rowStep = _lay.Get("probRowStep", 16);
+            int rowStep = _lay.Get("probRowStep", 16);
             int nameX = _lay.Get("probNameX", 160), nameW = _lay.Get("probNameW", 100);
             int valueRight = _lay.Get("probValueRight", 300), valueW = _lay.Get("probValueW", 120);
-            string[] names = { "Success", "Failure", "Destroy" };
-            string[] values = { Percent(next.Success), Percent(next.Fail), Percent(next.Destroy) };
-            for (int i = 0; i < names.Length; i++)
+            var rows = new List<(string Name, string Value)>
             {
-                string name = names[i], value = values[i]; // a per-iteration copy: the row reads it every frame
-                int y = rowY + i * rowStep;
+                ("Success", Percent(next.Success)),
+                ("Failure", Percent(next.Fail)),
+            };
+            if (next.Destroy > 0) rows.Add(("Destroy", Percent(next.Destroy)));
+            int boxCenter = _lay.Get("probY", 465) + _lay.Get("probBoxH", 70) / 2;
+            int firstY = boxCenter - (rows.Count - 1) * rowStep / 2 - 6;
+            for (int i = 0; i < rows.Count; i++)
+            {
+                string name = rows[i].Name, value = rows[i].Value; // a per-iteration copy: the row reads it every frame
+                int y = firstY + i * rowStep;
                 Row(page, nameX, y, nameW, () => name, TextAlign.Left, Grey);
                 Row(page, valueRight - valueW, y, valueW, () => value, TextAlign.Right, Color.White, LabelFont.SmallBold);
             }
@@ -172,16 +193,151 @@ public sealed class EnhanceWindow : UiWindow
             int costY = _lay.Get("costRowY", 556);
             Art(page, _lay.Get("costIconX", 210), _lay.Get("costIconY", 550), "ui/shop_meso.png"); // 12x12, centre (216,556)
             int costRight = _lay.Get("costValueRight", 300), costW = _lay.Get("costValueW", 120);
-            Row(page, costRight - costW, costY, costW, () => next.Cost.ToString("#,##0"), TextAlign.Right,
+            Row(page, costRight - costW, costY, costW, () => AttemptCost().ToString("#,##0"), TextAlign.Right,
                 Color.White, LabelFont.SmallBold);
             Row(page, _lay.Get("costMesosX", 302), costY, _lay.Get("costMesosW", 60), () => "Mesos", TextAlign.Left, Grey);
         }
 
-        // The Safeguard toggle: the official label box and its switch (the dark n art is the official 5-star look; the
-        // bright c art waits for the star force ticket T-20261114000513).
+        // The Safeguard toggle: the official label box and its switch. It can be clicked only at 15-17 stars (the switch's
+        // bright c art is on, the dark n art off); everywhere else it shows off and does nothing.
         Art(page, _lay.Get("guardBoxX", 111), _lay.Get("guardBoxY", 579), "ui/ench_guard_box.png");
-        Art(page, _lay.Get("guardX", 278), _lay.Get("guardY", 584), "ui/ench_guard_n.png");
-        DeadButton(page, "ui/ench_btn_star_d.png");
+        bool canGuard = stars < StarForceTable.MaxStars && StarForce.CanSafeguard(stars);
+        var guard = new GameObject();
+        guard.Add(new Rect(new Rectangle(_lay.Get("guardX", 278), _lay.Get("guardY", 584),
+            _lay.Get("guardW", 25), _lay.Get("guardH", 13))));
+        if (canGuard) guard.Add(new Button { Kind = ButtonKind.Click, OnClick = () => { _safeguard = !_safeguard; Dirty = true; } });
+        guard.Add(new Picture(canGuard && _safeguard ? "ui/ench_guard_c.png" : "ui/ench_guard_n.png", 0, 0));
+        page.AddChild(guard);
+
+        // The Enhance button: enabled when this attempt can run (a piece, below its cap, the meso in hand), else the
+        // official disabled art with no click.
+        bool canEnhance = CanEnhance();
+        var btn = new GameObject();
+        btn.Add(new Rect(new Rectangle(_lay.Get("btnX", 147), _lay.Get("btnY", 675), _lay.Get("btnW", 129), _lay.Get("btnH", 35))));
+        if (canEnhance) btn.Add(new Button { Kind = ButtonKind.Click, OnClick = TryEnhance });
+        btn.Add(new Picture(canEnhance ? "ui/ench_btn_star_n.png" : "ui/ench_btn_star_d.png", 0, 0));
+        page.AddChild(btn);
+    }
+
+    // The meso one attempt costs right now (Safeguard's x3 while it is on and allowed), 0 with no piece.
+    private long AttemptCost()
+    {
+        int id = Piece();
+        if (id == 0) return 0;
+        var item = _game.Items[id];
+        int stars = Enhance()?.Stars ?? 0;
+        return _safeguard && StarForce.CanSafeguard(stars)
+            ? StarForce.SafeguardCost(stars, item.ReqLevel)
+            : StarForce.Cost(stars, item.ReqLevel);
+    }
+
+    private bool CanEnhance()
+    {
+        int id = Piece();
+        if (id == 0) return false;
+        if ((Enhance()?.Stars ?? 0) >= StarForce.MaxStarsFor(_game.Items[id].ReqLevel)) return false;
+        return _game.Meso >= AttemptCost();
+    }
+
+    // One Enhancement attempt, done locally (the ticket's decision, like VMatrix): pay, roll StarForce.Roll, then raise a
+    // star on Success, keep it on Fail, or remove the piece on Destroy (Safeguard turns that into a Fail). Saves the char.
+    private void TryEnhance()
+    {
+        if (!CanEnhance()) return;
+        int id = Piece();
+        var chara = _game.Chara!;
+        int stars = Enhance()?.Stars ?? 0;
+        long cost = AttemptCost();
+        bool guard = _safeguard && StarForce.CanSafeguard(stars);
+        chara.Mesos -= cost;
+        var outcome = StarForce.Roll(_rng.NextDouble(), stars, guard);
+        if (outcome == StarForceOutcome.Success) SetStars(chara, id, stars + 1);
+        else if (outcome == StarForceOutcome.Destroy) DestroyPiece(chara, id);
+        _game.SaveEquipChange();
+        Dirty = true;
+    }
+
+    private static void SetStars(CharaSlot chara, int id, int stars)
+    {
+        chara.Enhance ??= new Dictionary<int, EquipEnhance>();
+        if (chara.Enhance.TryGetValue(id, out var enh)) enh.Stars = stars;
+        else chara.Enhance[id] = new EquipEnhance { Stars = stars };
+    }
+
+    // Destroy = the equipment disappears (the ticket: 破坏时装备消失).
+    private static void DestroyPiece(CharaSlot chara, int id)
+    {
+        chara.Equips!.Remove(id);
+        chara.Enhance!.Remove(id);
+    }
+
+    // The 30 stars: 2 rows x 3 groups x 5, centred in the summary box. A star up to the piece's stars is the gold art, the
+    // next one is the blue art (the star this attempt is for), the rest the empty art.
+    private void AddStarStrip(GameObject page, int stars)
+    {
+        int left = _lay.Get("starLeft", 117), top = _lay.Get("starTop", 247);
+        int step = _lay.Get("starStep", 11), groupStep = 5 * step + _lay.Get("starGroupGap", 9);
+        int rowStep = _lay.Get("starRowStep", 17);
+        for (int i = 0; i < StarForceTable.MaxStars; i++)
+        {
+            int row = i / 15, pos = i % 15, group = pos / 5, within = pos % 5;
+            string art = i < stars ? "ui/ench_star_n.png"
+                : i == stars && stars < StarForceTable.MaxStars ? "ui/ench_star_b.png" : "ui/ench_star_e.png";
+            Art(page, left + group * groupStep + within * step, top + row * rowStep, art);
+        }
+    }
+
+    // The star diff box: the gold "star + NN" for the piece's stars, the ">>>" arrow, then the white "star + NN+1".
+    private void AddStarDiff(GameObject page, int stars)
+    {
+        Art(page, _lay.Get("diffX", 66), _lay.Get("diffY", 282), "ui/ench_star_diff.png");
+        int y = _lay.Get("diffTextY", 289);
+        int before = _lay.Get("diffBeforeX", 154), after = _lay.Get("diffAfterX", 259);
+        DiffSide(page, before, y, stars, Gold);
+        Row(page, (before + after) / 2 - 20, y, 40, () => ">>>", TextAlign.Center, Gold, LabelFont.SmallBold);
+        DiffSide(page, after, y, stars + 1, Color.White);
+    }
+
+    private void DiffSide(GameObject page, int center, int y, int stars, Color ink)
+    {
+        Art(page, center - _lay.Get("diffStarDx", 24), y + 1, "ui/ench_star_n.png");
+        Row(page, center - 20, y, 40, () => stars.ToString("00"), TextAlign.Center, ink, LabelFont.SmallBold);
+    }
+
+    // The bonus table of the NEXT star's increments (the four main stats share one value, Attack is flat, Defense is percent
+    // points). A stat whose next-star increment is 0 gets no row. At the 30-star cap there is no next star, so no table.
+    private void AddStarStatTable(GameObject page)
+    {
+        int stars = Enhance()?.Stars ?? 0;
+        if (stars >= StarForceTable.MaxStars) return;
+        Art(page, _lay.Get("statBoxX", 10), _lay.Get("statBoxY", 311), "ui/ench_star_stat.png");
+        int id = Piece();
+        if (id == 0) return;
+        var item = _game.Items[id];
+        var now = StarForce.Gain(item, stars);
+        var next = StarForce.Gain(item, stars + 1);
+        var rows = new List<(string Name, int Value)>
+        {
+            ("STR", next.MainStat - now.MainStat),
+            ("DEX", next.MainStat - now.MainStat),
+            ("INT", next.MainStat - now.MainStat),
+            ("LUK", next.MainStat - now.MainStat),
+            ("Max HP", next.MaxHp - now.MaxHp),
+            ("Attack", next.Attack - now.Attack),
+        };
+        rows.Add(("Defense", next.DefensePct - now.DefensePct));
+        int nameRight = _lay.Get("statNameRight", 187), nameW = 60;
+        int valueLeft = _lay.Get("statValueLeft", 196), valueW = 80;
+        int rowY = _lay.Get("statRowY", 345), rowStep = _lay.Get("statRowStep", 16);
+        int shown = 0;
+        foreach (var (name, value) in rows)
+        {
+            if (value == 0) continue;
+            int y = rowY + shown * rowStep;
+            Row(page, nameRight - nameW, y, nameW, () => name, TextAlign.Right, Grey);
+            Row(page, valueLeft, y, valueW, () => Signed(value), TextAlign.Left, Grey, LabelFont.SmallBold);
+            shown++;
+        }
     }
 
     private void AddFlamePage(GameObject page)
@@ -254,6 +410,10 @@ public sealed class EnhanceWindow : UiWindow
     }
 
     private static readonly Color Grey = new(190, 208, 211);
+    private static readonly Color Gold = new(255, 216, 79);
+
+    // A star table value: always signed (the table shows "+3").
+    private static string Signed(int value) => "+" + value;
 
     private static string Percent(double pct) => pct.ToString("0.##") + "%";
 
@@ -276,9 +436,10 @@ public sealed class EnhanceWindow : UiWindow
         foreach (string f in new[]
         {
             "ench_bg.png", "ench_page_star.png", "ench_page_flame.png", "ench_page_pot.png", "ench_close.png",
-            "ench_star_summary.png", "ench_star_prob.png", "ench_star_cost.png", "ench_star_n.png", "ench_star_e.png",
-            "ench_guard_box.png", "ench_guard_n.png",
-            "ench_btn_star_d.png", "ench_btn_flame_d.png", "ench_btn_pot_d.png",
+            "ench_star_summary.png", "ench_star_diff.png", "ench_star_stat.png", "ench_star_prob.png", "ench_star_cost.png",
+            "ench_star_n.png", "ench_star_b.png", "ench_star_e.png",
+            "ench_guard_box.png", "ench_guard_n.png", "ench_guard_c.png",
+            "ench_btn_star_n.png", "ench_btn_star_d.png", "ench_btn_flame_d.png", "ench_btn_pot_d.png",
             "ench_flame_stat.png", "ench_flame_cost.png", "ench_pot_stat.png", "ench_pot_cost.png",
             "ench_grade_0.png", "ench_grade_1.png", "ench_grade_2.png", "ench_grade_3.png",
             "ench_gradeicon_0.png", "ench_gradeicon_1.png", "ench_gradeicon_2.png", "ench_gradeicon_3.png",
