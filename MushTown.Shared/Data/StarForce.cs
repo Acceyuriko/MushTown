@@ -5,8 +5,8 @@ namespace MushTown.Shared;
 
 // What one star of Star Force adds to a piece, summed over the stars it already has. Every number is a total of the
 // increments, not a per-star value. MainStat is added to STR, DEX, INT and LUK all (the star page's six-row table shows
-// the four equal); DefensePct is percent points on the piece's defense.
-public readonly record struct StarForceGain(int MainStat, int Attack, int MaxHp, int DefensePct);
+// the four equal); Defense is a flat count of defense points (section 3.13), never a percent.
+public readonly record struct StarForceGain(int MainStat, int Attack, int MaxHp, int Defense);
 
 // What one enhancement attempt did. Safeguard turns a Destroy roll into a Fail.
 public enum StarForceOutcome { Fail, Success, Destroy }
@@ -21,7 +21,6 @@ public static class StarForce
 
     private sealed class Stats
     {
-        public int DefensePctPerStar { get; set; }
         public double WeaponAttackBase { get; set; }
         public int WeaponAttackFlat { get; set; }
         public int[] LowMain { get; set; } = Array.Empty<int>();
@@ -94,19 +93,20 @@ public static class StarForce
     }
 
     // The star increments a piece of this item has after `stars` stars: main stat (to the four stats), attack, MaxHP and
-    // defense percent points. A weapon's attack per star below 16 is floor(baseAttack*0.02+1); a weapon at 26-30 stars
-    // reads 0 because the wiki has no weapon column there (section 3.12).
+    // flat defense points. A weapon's attack per star below 16 is floor(baseAttack*0.02+1); a weapon at 26-30 stars
+    // reads 0 because the wiki has no weapon column there (section 3.12). Defense is the section 3.13 recurrence: each
+    // star adds floor(currentDefense/20)+1 flat points, and currentDefense grows from the piece's own base ItemData.Def,
+    // so it snowballs. A weapon (Wp) adds none.
     public static StarForceGain Gain(ItemData item, int stars)
     {
         int n = Math.Clamp(stars, 0, MaxStarsFor(item.ReqLevel));
-        int main = 0, attack = 0, maxHp = 0, defPct = 0;
+        int main = 0, attack = 0, maxHp = 0, def = 0;
         bool weapon = item.Slot == "Wp";
         int baseAttack = Math.Max(item.Atk, item.Mad);
         int lowWeaponAttack = (int)Math.Floor(baseAttack * Data.WeaponAttackBase + Data.WeaponAttackFlat);
         int[][] high = Bracket(item, weapon);
         for (int s = 1; s <= n; s++)
         {
-            if (!weapon) defPct += Data.DefensePctPerStar;
             if (s <= 15)
             {
                 main += Data.LowMain[s - 1];
@@ -119,11 +119,17 @@ public static class StarForce
                 attack += high[s - 16][1];
             }
         }
-        return new StarForceGain(main, attack, maxHp, defPct);
+        if (!weapon)
+        {
+            int d = item.Def;
+            for (int s = 1; s <= n; s++) d += d / 20 + 1;
+            def = d - item.Def;
+        }
+        return new StarForceGain(main, attack, maxHp, def);
     }
 
     // The aggregator records of a piece's star increments. The four main stats all get MainStat; a weapon's (or a magic
-    // glove's) attack is magic attack when the piece's Mad is above its Atk, else physical attack; defense is a percent.
+    // glove's) attack is magic attack when the piece's Mad is above its Atk, else physical attack; defense is a flat count.
     public static IEnumerable<StatModifier> Modifiers(ItemData item, int stars)
     {
         var g = Gain(item, stars);
@@ -137,7 +143,7 @@ public static class StarForce
         if (g.MaxHp != 0) yield return new(StatKey.MAX_HP, StatValueType.FLAT, g.MaxHp, StatSource.Equipment);
         if (g.Attack != 0)
             yield return new(item.Mad > item.Atk ? StatKey.MATT : StatKey.ATT, StatValueType.FLAT, g.Attack, StatSource.Equipment);
-        if (item.Slot != "Wp" && g.DefensePct != 0) yield return new(StatKey.DEF, StatValueType.PERCENT, g.DefensePct, StatSource.Equipment);
+        if (g.Defense != 0) yield return new(StatKey.DEF, StatValueType.FLAT, g.Defense, StatSource.Equipment);
     }
 
     private static int[][] Bracket(ItemData item, bool weapon)

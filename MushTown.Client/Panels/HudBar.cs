@@ -336,6 +336,7 @@ public partial class MushTownGame
         // click; other held pieces go back and the click runs as usual.
         if (DropBagOnEquip(gx, gy)) { PlaySfx("click"); return; }
         if (DropBagOnCashSlot(gx, gy)) { PlaySfx("click"); return; }
+        if (DropIntoEnhance(gx, gy)) { PlaySfx("click"); return; }
         if (WindowFor(HotkeyAction.Equip) is EquipWindow skins && skins.DropDamageSkin(gx, gy)) { PlaySfx("click"); return; }
         if (DropWornHeld(gx, gy)) return;
         if (WornHeld) { ClearWornHand(); return; } // the click put the worn piece back
@@ -356,6 +357,25 @@ public partial class MushTownGame
         }
         var hit = ClickTree(_uiScene, gx, gy); // one tree: the topmost object by Z takes the click
         if (hit == null && _talkNpc == 0 && !_uiScene.ModalOpen) NpcClick(gx, gy); // no UI took it: the world gets the click (an open modal swallows it)
+    }
+
+    // An equipment piece in hand, dropped on the enhancement window's item slot, goes in: the window shows and enhances
+    // that piece. A worn piece or a bag equip both work (the shared pick-up/drop system); only a front-window slot takes
+    // the drop, and only any non-cash enhanceable equip, any slot, goes in.
+    private bool DropIntoEnhance(int gx, int gy)
+    {
+        if (WindowFor(HotkeyAction.EnhanceEquip) is not EnhanceWindow window || !window.Show) return false;
+        if (RootOf(_uiScene.TopAt(gx, gy)) != window.Host) return false;
+        if (!window.ItemSlotContains(gx, gy)) return false;
+        int id;
+        bool fromBag;
+        if (WornHeld) { if (_wornHeldCash) return false; id = _wornHeldId; fromBag = false; }
+        else if (!_hand.Empty && _hand.Kind == "equip") { id = _hand.Id; fromBag = true; }
+        else return false;
+        if (!window.CanEnhancePiece(id)) return false;
+        window.SelectPiece(id, fromBag);
+        if (WornHeld) ClearWornHand(); else _hand.Return();
+        return true;
     }
 
     // A click or Esc changed what is open: the draw runs right after Update,

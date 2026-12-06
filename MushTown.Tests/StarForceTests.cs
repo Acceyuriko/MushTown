@@ -84,26 +84,64 @@ public class StarForceTests
         Assert.AreEqual(capped, StarForce.Gain(Armor(), 99));
     }
 
-    // The 140 armour stat increments from section 3.3 / 3.9: main stat (the four stats summed once), MaxHP, defense percent
-    // and the flat attack column.
+    // The 140 armour stat increments from section 3.3 / 3.9: main stat (the four stats summed once), MaxHP, flat defense
+    // points and the flat attack column. Armor() has base defense 0, so section 3.13 adds 1 point a star (the count
+    // snowballs to +2 once its running defense passes 20, so 30 stars is 40).
     [TestMethod]
     public void ArmorStatsAtTenFifteenAndThirtyMatchTheReport()
     {
         var ten = StarForce.Gain(Armor(), 10);
         Assert.AreEqual(25, ten.MainStat);   // 1-5:+2, 6-10:+3
         Assert.AreEqual(135, ten.MaxHp);     // 5,5,10,10,10,15,15,20,20,25
-        Assert.AreEqual(50, ten.DefensePct); // 5 per star
+        Assert.AreEqual(10, ten.Defense);    // base 0: floor(0/20)+1 = 1 point per star
 
         var fifteen = StarForce.Gain(Armor(), 15);
         Assert.AreEqual(40, fifteen.MainStat);   // + 5 more stars of +3
         Assert.AreEqual(260, fifteen.MaxHp);
-        Assert.AreEqual(75, fifteen.DefensePct);
+        Assert.AreEqual(15, fifteen.Defense);
 
         var thirty = StarForce.Gain(Armor(), 30);
         Assert.AreEqual(103, thirty.MainStat);   // + 16-22 at +9, 23-30 at 0
         Assert.AreEqual(255, thirty.Attack);     // the armour attack column 16-30
         Assert.AreEqual(260, thirty.MaxHp);      // no MaxHP after 15 star
-        Assert.AreEqual(150, thirty.DefensePct);
+        Assert.AreEqual(40, thirty.Defense);     // base 0: +1 a star to 20 stars, then +2 to 40
+    }
+
+    // Section 3.13: each star adds floor(currentDefense/20)+1 flat points, and currentDefense snowballs from the piece's
+    // own base defense. Oath of Death (base 300) per-star increments and totals, and 6 -> 7 must be +21 (the official
+    // 6-star screenshot).
+    [TestMethod]
+    public void DefenseFollowsTheOathOfDeathTable()
+    {
+        var item = new ItemData { Slot = "Pe", ReqLevel = 250, Def = 300 };
+        int[] increments = { 16, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 27, 28, 29, 31, 32, 34, 36, 37, 39, 41, 43, 45, 48, 50, 53, 55, 58, 61, 64 };
+        int[] totals = { 16, 32, 49, 67, 86, 106, 127, 149, 172, 196, 221, 248, 276, 305, 336, 368, 402, 438, 475, 514, 555, 598, 643, 691, 741, 794, 849, 907, 968, 1032 };
+        int prev = 0;
+        for (int s = 1; s <= 30; s++)
+        {
+            int now = StarForce.Gain(item, s).Defense;
+            Assert.AreEqual(increments[s - 1], now - prev, $"increment at {s} star");
+            Assert.AreEqual(totals[s - 1], now, $"total at {s} star");
+            prev = now;
+        }
+        Assert.AreEqual(21, StarForce.Gain(item, 7).Defense - StarForce.Gain(item, 6).Defense); // 6 -> 7
+    }
+
+    // Section 3.13 total rows for base defense 100: 0 -> 15 = 119, 0 -> 30 = 368.
+    [TestMethod]
+    public void DefenseTotalsForBaseHundredMatchTheReport()
+    {
+        var item = new ItemData { Slot = "So", ReqLevel = 140, Def = 100 };
+        Assert.AreEqual(119, StarForce.Gain(item, 15).Defense);
+        Assert.AreEqual(368, StarForce.Gain(item, 30).Defense);
+    }
+
+    // A weapon (Slot Wp) adds no defense, even though the flat rule would give a point per star on a 0 base.
+    [TestMethod]
+    public void WeaponGainsNoDefense()
+    {
+        foreach (int stars in new[] { 1, 15, 30 })
+            Assert.AreEqual(0, StarForce.Gain(Weapon(100), stars).Defense);
     }
 
     // A weapon's attack below 16 star is floor(baseAttack*0.02+1) every star; a 100-attack weapon gives 3 a star.
@@ -119,7 +157,7 @@ public class StarForceTests
     }
 
     // The aggregator records: a magic weapon's attack goes to MATT, four main stats and MaxHP are flat; only armour gets
-    // the defense percent (a weapon has no DEF).
+    // flat defense (a weapon has no DEF).
     [TestMethod]
     public void ModifiersMapWeaponAttackToMagicWhenMadIsHigher()
     {
@@ -130,6 +168,6 @@ public class StarForceTests
         Assert.IsFalse(mods.Any(m => m.Key == StatKey.DEF)); // a weapon gets no DEF
 
         var armor = StarForce.Modifiers(Armor(), 15).ToList();
-        Assert.IsTrue(armor.Any(m => m.Key == StatKey.DEF && m.Type == StatValueType.PERCENT && m.Value == 75)); // 5% x 15 stars
+        Assert.IsTrue(armor.Any(m => m.Key == StatKey.DEF && m.Type == StatValueType.FLAT && m.Value == 15)); // base 0: 1 point x 15 stars
     }
 }

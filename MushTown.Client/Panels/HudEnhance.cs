@@ -21,8 +21,9 @@ public enum EnhancePage { Star, Flame, Potential }
 //   - Potential ticket T-20261114000515: the cubes. Same: the grade bar and the lines show, the cost box stays empty.
 // Neither ticket has a manual/automatic switch here: the user decided on 2026-12-06 that the window has no automatic
 // enhancement (recorded in this ticket and in T-20261114000513).
-// The piece: the official window takes an item dragged in. This ticket has no drag target, so a click on the item
-// picture walks through the worn pieces (a shot starts at the first one).
+// The piece: the official window takes an item dragged in. The player grabs an equipment piece from the equipment or
+// inventory panel (the shared pick-up/drop system) and drops it on the item slot below; the three pages then show that
+// piece. A click on the slot with an empty hand does nothing.
 public sealed class EnhanceWindow : UiWindow
 {
     private static readonly PanelLayout _lay = PanelLayout.Load(Path.Combine(MushTownGame.LayoutsDir, "panel-enhance.json"));
@@ -32,7 +33,8 @@ public sealed class EnhanceWindow : UiWindow
 
     private readonly MushTownGame _game;
     private EnhancePage _page = EnhancePage.Star;
-    private int _wornIndex; // which worn piece the window shows
+    private int _selectedId; // the piece the window shows; 0 = nothing dropped in yet
+    private bool _selectedFromBag; // the piece came from the bag (not the equipment slots): Destroy removes it there
     private bool _safeguard; // the Safeguard switch: only usable at 15-17 stars, off everywhere else
     private readonly Random _rng = new();
 
@@ -71,9 +73,12 @@ public sealed class EnhanceWindow : UiWindow
         root.AddChild(MapWindowParts.TitleDrag(this, TitleRect()));
         root.AddChild(FixedButton(CloseRect(), "ui/ench_close.png", () => Show = false));
         AddPiece(page);
-        if (_page == EnhancePage.Star) AddStarPage(page);
-        else if (_page == EnhancePage.Flame) AddFlamePage(page);
-        else AddPotentialPage(page);
+        if (Piece() != 0)
+        {
+            if (_page == EnhancePage.Star) AddStarPage(page);
+            else if (_page == EnhancePage.Flame) AddFlamePage(page);
+            else AddPotentialPage(page);
+        }
         Host.AddChild(root);
     }
 
@@ -105,18 +110,19 @@ public sealed class EnhanceWindow : UiWindow
         }
     }
 
-    // The piece on every page: its picture at its native size times the WZ itemIconScale (2: a 33x32 icon is drawn
-    // 66x64, a whole multiple, so the official art is never stretched), centred in the dashed frame, and its name.
+    // The item slot on every page: the dashed frame baked in the page art. It always has a hit box (the drop target the
+    // shared pick-up/drop system uses). With a piece dropped in, its picture sits at its native size times the WZ
+    // itemIconScale (2: a 33x32 icon is drawn 66x64, a whole multiple, so the official art is never stretched) and its
+    // name is centred in the name plate under the frame.
     private void AddPiece(GameObject page)
     {
+        var slot = new GameObject();
+        slot.Add(new Rect(new Rectangle(_lay.Get("itemIconX", 162), _lay.Get("itemIconY", 64), ItemFrame, ItemFrame)));
+        page.AddChild(slot);
         int id = Piece();
         if (id == 0) return;
         var data = _game.Items[id];
-        var icon = new GameObject();
-        icon.Add(new Rect(new Rectangle(_lay.Get("itemIconX", 162), _lay.Get("itemIconY", 64), ItemFrame, ItemFrame)));
-        icon.Add(new Button { Kind = ButtonKind.Click, OnClick = NextPiece });
-        icon.Add(new InvItem(() => data.Image, scale: _lay.Get("itemIconScale", 2)));
-        page.AddChild(icon);
+        slot.Add(new InvItem(() => data.Image, scale: _lay.Get("itemIconScale", 2)));
         int w = _lay.Get("itemNameW", 260);
         // The name sits centred in the rounded name plate the page bakes under the item frame: its box is the plate's
         // vertical span (itemNameTop/itemNameH), so the cap band centres on the plate instead of a fixed 12px row.
@@ -134,19 +140,28 @@ public sealed class EnhanceWindow : UiWindow
         page.AddChild(name);
     }
 
-    // The worn pieces walk in the order of the equipment list; the shot starts at the first.
-    private void NextPiece()
+    // The game dropped a piece in (the shared pick-up/drop system): show it and rebuild the page. fromBag says which
+    // container it came from, so a Destroy removes it from the right one.
+    public void SelectPiece(int id, bool fromBag)
     {
-        _wornIndex++;
+        _selectedId = id;
+        _selectedFromBag = fromBag;
         Dirty = true;
     }
 
-    // The item id of the piece on show, 0 = nothing worn.
-    private int Piece()
-    {
-        var worn = EquipSlots.Worn(_game.Chara!, _game.Items);
-        return worn.Count == 0 ? 0 : worn[_wornIndex % worn.Count].Id;
-    }
+    // The screen box of the item slot: the drop check reads it (the page canvas sits at pageX/pageY inside the frame).
+    private Rectangle ItemSlotBox() => OnScreen(new Rectangle(
+        _lay.Get("pageX", 147) + _lay.Get("itemIconX", 162), _lay.Get("pageY", 0) + _lay.Get("itemIconY", 64),
+        ItemFrame, ItemFrame));
+
+    public bool ItemSlotContains(int gx, int gy) => ItemSlotBox().Contains(gx, gy);
+
+    // The pieces the window takes: any non-cash enhanceable equip, any slot (weapon or armor), never a cash cosmetic.
+    public bool CanEnhancePiece(int id) =>
+        _game.Items.TryGetValue(id, out var data) && data.Slot != null && !data.Cash;
+
+    // The item id of the piece on show, 0 = nothing dropped in yet.
+    private int Piece() => _selectedId;
 
     // What the piece carries, or null when it was never enhanced: every page reads 0 stars and no lines then.
     private EquipEnhance? Enhance()
@@ -209,13 +224,18 @@ public sealed class EnhanceWindow : UiWindow
         guard.Add(new Picture(canGuard && _safeguard ? "ui/ench_guard_c.png" : "ui/ench_guard_n.png", 0, 0));
         page.AddChild(guard);
 
-        // The Enhance button: enabled when this attempt can run (a piece, below its cap, the meso in hand), else the
-        // official disabled art with no click.
+        // The Enhance button: enabled when this attempt can run (a piece, below its cap, the meso in hand), then the
+        // official normal/hover/pressed art (Image picks the state); else the official disabled art with no click.
         bool canEnhance = CanEnhance();
         var btn = new GameObject();
         btn.Add(new Rect(new Rectangle(_lay.Get("btnX", 147), _lay.Get("btnY", 675), _lay.Get("btnW", 129), _lay.Get("btnH", 35))));
-        if (canEnhance) btn.Add(new Button { Kind = ButtonKind.Click, OnClick = TryEnhance });
-        btn.Add(new Picture(canEnhance ? "ui/ench_btn_star_n.png" : "ui/ench_btn_star_d.png", 0, 0));
+        if (canEnhance)
+        {
+            btn.Add(new Button { Kind = ButtonKind.Click, OnClick = TryEnhance });
+            btn.Add(new Image("ui/ench_btn_star"));
+        }
+        else
+            btn.Add(new Picture("ui/ench_btn_star_d.png", 0, 0));
         page.AddChild(btn);
     }
 
@@ -264,11 +284,15 @@ public sealed class EnhanceWindow : UiWindow
         else chara.Enhance[id] = new EquipEnhance { Stars = stars };
     }
 
-    // Destroy = the equipment disappears (the ticket: 破坏时装备消失).
-    private static void DestroyPiece(CharaSlot chara, int id)
+    // Destroy = the equipment disappears (the ticket: 破坏时装备消失). It leaves the container it came from: the
+    // equipment slots or the bag, then the star record goes; the slot goes back to empty.
+    private void DestroyPiece(CharaSlot chara, int id)
     {
-        chara.Equips!.Remove(id);
+        if (_selectedFromBag) Inventory.Remove(chara, "equip", id, 1);
+        else chara.Equips!.Remove(id);
         chara.Enhance!.Remove(id);
+        _selectedId = 0;
+        _selectedFromBag = false;
     }
 
     // The 30 stars: 2 rows x 3 groups x 5, centred in the summary box. A star up to the piece's stars is the gold art, the
@@ -304,7 +328,7 @@ public sealed class EnhanceWindow : UiWindow
         Row(page, center - 20, y, 40, () => stars.ToString("00"), TextAlign.Center, ink, LabelFont.SmallBold);
     }
 
-    // The bonus table of the NEXT star's increments (the four main stats share one value, Attack is flat, Defense is percent
+    // The bonus table of the NEXT star's increments (the four main stats share one value, Attack and Defense are flat
     // points). A stat whose next-star increment is 0 gets no row. At the 30-star cap there is no next star, so no table.
     private void AddStarStatTable(GameObject page)
     {
@@ -325,7 +349,7 @@ public sealed class EnhanceWindow : UiWindow
             ("Max HP", next.MaxHp - now.MaxHp),
             ("Attack", next.Attack - now.Attack),
         };
-        rows.Add(("Defense", next.DefensePct - now.DefensePct));
+        rows.Add(("Defense", next.Defense - now.Defense));
         int nameRight = _lay.Get("statNameRight", 187), nameW = 60;
         int valueLeft = _lay.Get("statValueLeft", 196), valueW = 80;
         int rowY = _lay.Get("statRowY", 345), rowStep = _lay.Get("statRowStep", 16);
@@ -439,7 +463,8 @@ public sealed class EnhanceWindow : UiWindow
             "ench_star_summary.png", "ench_star_diff.png", "ench_star_stat.png", "ench_star_prob.png", "ench_star_cost.png",
             "ench_star_n.png", "ench_star_b.png", "ench_star_e.png",
             "ench_guard_box.png", "ench_guard_n.png", "ench_guard_c.png",
-            "ench_btn_star_n.png", "ench_btn_star_d.png", "ench_btn_flame_d.png", "ench_btn_pot_d.png",
+            "ench_btn_star_n.png", "ench_btn_star_h.png", "ench_btn_star_p.png", "ench_btn_star_d.png",
+            "ench_btn_flame_d.png", "ench_btn_pot_d.png",
             "ench_flame_stat.png", "ench_flame_cost.png", "ench_pot_stat.png", "ench_pot_cost.png",
             "ench_grade_0.png", "ench_grade_1.png", "ench_grade_2.png", "ench_grade_3.png",
             "ench_gradeicon_0.png", "ench_gradeicon_1.png", "ench_gradeicon_2.png", "ench_gradeicon_3.png",

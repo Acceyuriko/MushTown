@@ -72,6 +72,8 @@ public static partial class Export
         })
         {
             files.Add(($"Enchant.img/{page}/button:confirm/normal/0", $"{prefix}_n.png"));
+            files.Add(($"Enchant.img/{page}/button:confirm/mouseOver/0", $"{prefix}_h.png"));
+            files.Add(($"Enchant.img/{page}/button:confirm/pressed/0", $"{prefix}_p.png"));
             files.Add(($"Enchant.img/{page}/button:confirm/disabled/0", $"{prefix}_d.png"));
         }
         foreach ((string node, string file) in files)

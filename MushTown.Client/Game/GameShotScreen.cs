@@ -166,11 +166,13 @@ public partial class MushTownGame
             }
             ShowWindow(HotkeyAction.Equip);
         }
-        if (shotScreen == "enhance") // the enhancement window: --tab picks the page, the first worn piece carries the staged numbers
+        if (shotScreen == "enhance") // the enhancement window: --tab picks the page, --stars picks the star count (default 17) on the first worn piece
         {
-            PoseEnhance();
-            ((EnhanceWindow)WindowFor(HotkeyAction.EnhanceEquip)!).ShowPage(_shot.Tab ?? EnhancePage.Star);
+            var enh = (EnhanceWindow)WindowFor(HotkeyAction.EnhanceEquip)!;
+            int id = PoseEnhance();
+            enh.ShowPage(_shot.Tab ?? EnhancePage.Star);
             ShowWindow(HotkeyAction.EnhanceEquip);
+            if (id != 0) enh.SelectPiece(id, fromBag: false);
         }
         if (shotScreen is "skill" or "skillscroll") { _showSkill = true; _skillTab = _shot.SkillTab; PoseVLevel(); }
         if (shotScreen == "skillscroll") _skillScroll = int.MaxValue; // the beginner list at its end (the build clamps it)
@@ -381,18 +383,18 @@ public partial class MushTownGame
     }
 
     // --screen enhance: the first worn piece of the demo carries the numbers the three pages show (17 stars, a four-line
-    // flame, an Epic potential). They are staged for the picture only: the tickets named in HudEnhance.cs own the real
-    // rolls, and the window reads whatever the piece's record holds.
-    private void PoseEnhance()
+    // flame, an Epic potential; --stars overrides the star count). They are staged for the picture only: the tickets named
+    // in HudEnhance.cs own the real rolls, and the window reads whatever the piece's record holds. Returns the piece id.
+    private int PoseEnhance()
     {
         var chara = _save!.Slots[_slot]!;
         var worn = EquipSlots.Worn(chara, _items);
-        if (worn.Count == 0) return;
+        if (worn.Count == 0) return 0;
         int id = worn[0].Id;
         chara.Enhance ??= new Dictionary<int, EquipEnhance>();
         chara.Enhance[id] = new EquipEnhance
         {
-            Stars = 17,
+            Stars = _shot.Stars >= 0 ? _shot.Stars : 17,
             Grade = PotentialGrade.Epic,
             Flame = new List<EnhanceLine>
             {
@@ -408,5 +410,6 @@ public partial class MushTownGame
                 new(StatKey.MAX_HP, StatValueType.PERCENT, 3, 2),
             },
         };
+        return id;
     }
 }
