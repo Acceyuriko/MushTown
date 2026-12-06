@@ -500,8 +500,8 @@ public partial class MushTownGame : Game
 
     protected override void Update(GameTime gameTime)
     {
-        PerfUpdateStart(); // the live overlay's Update clock (no-op without --perf)
-        PerfPump(); // upload the finished decodes: 2 ms/frame normally, no cap on the loading screen
+        PerfUpdateStart(); // frame clock: the upload budget below and the overlay both need it
+        PerfPump(); // upload the finished decodes: fill the rest of the frame in game, no cap on the loading screen
         if (_shot.Path == null && _firstFrameDrawn && !_bgmStarted)
         {
             _bgmStarted = true;
@@ -823,7 +823,7 @@ public partial class MushTownGame : Game
         {
             BlitScene(GraphicsDevice.PresentationParameters.BackBufferWidth, GraphicsDevice.PresentationParameters.BackBufferHeight);
             base.Draw(gameTime);
-            PerfDrawDone(); // the overlay's Draw time (after the blit, before the present)
+            PerfDrawDone(); // end of this frame's busy time for the next upload budget (after the blit, before the present)
             _firstFrameDrawn = true;
             return;
         }

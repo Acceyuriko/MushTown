@@ -8,14 +8,14 @@ namespace MushTown.Client;
 // The live performance overlay (start with --perf): frame time, FPS, the Update/Draw/AssetLoader.Pump parts and the
 // loader's backlog. It is a measuring view only: it changes no game logic, and with --perf it also records one line a
 // second (the same numbers) to logs/perf-<start time>.log. A --shot never shows or logs it (there is no window and no
-// live frame), and with no --perf its cost is negligible: the drawing entry points return at once, and Pump still adds a
-// few tiny counters worth far less than the upload it times.
+// live frame). Two timestamps (Update top, Draw end) are always taken even without --perf: they are how the in-game pump
+// fills each frame up to 60fps. With no --perf the overlay drawing returns at once.
 public partial class MushTownGame
 {
     private readonly bool _perf; // --perf was given: draw the overlay
     private static readonly PanelLayout _perfLay = PanelLayout.Load(Path.Combine(LayoutsDir, "panel-perf.json"));
 
-    private long _perfUpdateTop; // tick at the top of Update (0 when --perf is off)
+    private long _perfUpdateTop; // tick at the top of Update (always taken: the next frame's upload budget needs it)
     private long _perfDrawTop; // tick at the top of this frame's Draw
     private long _perfPrevDrawTop; // tick at the previous frame's Draw: the frame time is now - this
     private long _perfMaxStartTicks; // when the "max over ~1 s" window began
@@ -23,6 +23,14 @@ public partial class MushTownGame
     private double _perfMaxFrameMs; // the biggest frame time in the last ~1 s
     private double _perfUpdateMs;
     private double _perfDrawMs;
+    private double _perfBusyMs = FrameBudgetMs; // last frame's pure busy time (Update + Draw, pump excluded); start "busy" so frame one uses the floor
+
+    // The upload budget: each frame fills up to 60fps, but keeps a margin so a spike or one big texture cannot push a frame
+    // past 16.7ms (fixed step: a little over drops straight to ~33ms). The 5ms margin leaves it at most about 11ms; the
+    // floor is the old 2ms.
+    private const double FrameBudgetMs = 16.0;
+    private const double UploadMarginMs = 5.0;
+    private const double UploadMinMs = 2.0;
 
     private string[] _perfLines = Array.Empty<string>(); // the baked strings, rebuilt a few times a second
     private double _perfLinesAtMs; // when they are rebuilt next
@@ -34,10 +42,11 @@ public partial class MushTownGame
 
     private static double PerfTicksToMs(long ticks) => ticks * 1000.0 / Stopwatch.Frequency;
 
-    // Top of Update: start the Update clock (and the frame is timed in Draw).
+    // Top of Update: start the Update clock (and the frame is timed in Draw). Always taken, not only with --perf: the
+    // upload budget is computed from the frame's busy time, which normal play needs too.
     private void PerfUpdateStart()
     {
-        if (_perf) _perfUpdateTop = Stopwatch.GetTimestamp();
+        _perfUpdateTop = Stopwatch.GetTimestamp();
     }
 
     // Top of Update: a new frame, so zero the loader's per-frame sums, then its one Pump. Every other Pump of the frame
@@ -47,9 +56,14 @@ public partial class MushTownGame
     {
         _assetLoader?.BeginFrame();
         // No upload budget on the loading screen: it uploads everything decoded so far every frame, which is what the
-        // wait needs. Everywhere else the 2 ms/frame budget keeps the game smooth.
-        _assetLoader?.Pump(GraphicsDevice, _screen == Screen.Loading ? double.PositiveInfinity : AssetLoader.UploadBudgetMs);
+        // wait needs. Everywhere else fill what is left of this frame after the last frame's busy time (see NextUploadBudgetMs).
+        _assetLoader?.Pump(GraphicsDevice, _screen == Screen.Loading ? double.PositiveInfinity : NextUploadBudgetMs());
     }
+
+    // The in-game upload budget for this frame: 16ms minus the previous frame's pure busy time (Update + Draw, pump
+    // excluded so it cannot shrink its own budget and oscillate), minus a 5ms margin; never below 2ms. With ~1ms busy that
+    // is about 10ms, so the Pump stays where it is and the pictures it uploads still show this frame.
+    private double NextUploadBudgetMs() => Math.Max(UploadMinMs, FrameBudgetMs - _perfBusyMs - UploadMarginMs);
 
     // Top of Draw: the frame time (since the last Draw), the max over ~1 s and the Update duration (Update top -> here).
     private void PerfFrameTop()
@@ -78,10 +92,15 @@ public partial class MushTownGame
         _perfDrawTop = now;
     }
 
-    // End of Draw (live): the time the draw itself took.
+    // End of Draw (live), after the blit and before the present: so the gap from the top of Update is only Update + Draw,
+    // with no vsync wait in it. Always measured (not only with --perf): this is next frame's busy time for the budget.
     private void PerfDrawDone()
     {
-        if (_perf) _perfDrawMs = PerfTicksToMs(Stopwatch.GetTimestamp() - _perfDrawTop);
+        long now = Stopwatch.GetTimestamp();
+        if (_perf) _perfDrawMs = PerfTicksToMs(now - _perfDrawTop);
+        // Pure busy time = Update + Draw minus the upload time (Pump runs inside Update): counting the upload would shrink
+        // the next frame's budget, then grow it back, and the budget would swing frame to frame.
+        _perfBusyMs = PerfTicksToMs(now - _perfUpdateTop) - _assetLoader!.PumpMs;
     }
 
     // --perf: open the run's log now, so its name is the start time and it exists before the first game frame.
