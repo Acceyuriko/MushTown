@@ -11,6 +11,7 @@ public static class KeyDefaults
     {
         ["S"] = "Stat",
         ["E"] = "Equip",
+        ["H"] = "EnhanceEquip", // the official KMS table has no default key for it; the window needs one to open
         ["I"] = "Inventory",
         ["K"] = "Skill",
         ["Q"] = "Quest",
@@ -36,17 +37,38 @@ public static class KeyDefaults
 // The table operations, testable without a game instance.
 public static class KeyBindings
 {
-    // A character without a field (the old save) starts from the defaults.
+    // A character without the presets (the old save) starts from the defaults.
+    // A character saved before this ticket has no H key, so Enhance is added once
+    // (KeyDefaultsFilled); nothing else in its table is touched. The flag keeps
+    // that from running every frame, and an H the player removed stays removed.
     public static void Ensure(CharaSlot chara)
     {
-        chara.KeyPresets ??= new List<Dictionary<string, string>>
+        if (chara.KeyPresets == null)
         {
-            KeyDefaults.Table(), KeyDefaults.Table(), KeyDefaults.Table(),
-        };
+            chara.KeyPresets = new List<Dictionary<string, string>>
+            {
+                KeyDefaults.Table(), KeyDefaults.Table(), KeyDefaults.Table(),
+            };
+            chara.KeyDefaultsFilled = true;
+        }
+        else if (!chara.KeyDefaultsFilled)
+        {
+            foreach (var table in chara.KeyPresets) FillEnhanceKey(table);
+            chara.KeyDefaultsFilled = true;
+        }
         chara.QuickKeys ??= new List<List<string>>
         {
             KeyDefaults.QuickKeys(), KeyDefaults.QuickKeys(), KeyDefaults.QuickKeys(),
         };
+    }
+
+    // Add only the H -> EnhanceEquip binding an old save lacks: the one default this ticket adds. A table that already
+    // binds Enhance or already uses H is left alone; every other binding is untouched, so nothing comes back.
+    private static void FillEnhanceKey(Dictionary<string, string> table)
+    {
+        if (table.ContainsValue("EnhanceEquip")) return;
+        if (table.Keys.Any(k => KeyDraft.Parts(k).Contains("H"))) return;
+        table["H"] = "EnhanceEquip";
     }
 
     // The strip: the cell takes the key. A key another cell holds goes to the cell's old key

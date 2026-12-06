@@ -8,6 +8,7 @@
 
   <ItemGroup>
     <EmbeddedResource Include="Stats\default-passives.json" LogicalName="default-passives.json" />
+    <EmbeddedResource Include="Data\starforce.json" LogicalName="starforce.json" />
   </ItemGroup>
 
   <ItemGroup>

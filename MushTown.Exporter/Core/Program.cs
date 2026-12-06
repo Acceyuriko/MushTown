@@ -13,7 +13,7 @@ using MushTown.Exporter;
 //   export   [DataDir] [OutDir]               export map + character assets
 //   sound    [OutDir]                        export only the sounds
 //   vcore    [OutDir]                        export only the V Matrix node table (assets/vmatrix.json)
-//   panel    <name> [OutDir]                  export one panel's art (inventory|stat|skill|passive|quest|map|keys|menu|quickmenu|chat|shop|buff|guide|party|cashshop|loading|vmatrix)
+//   panel    <name> [OutDir]                  export one panel's art (inventory|equip|enhance|stat|skill|passive|quest|map|keys|menu|quickmenu|chat|shop|buff|guide|party|cashshop|loading|vmatrix)
 //   questscan <npcid> [<npcid>...]       list quests starting/ending at these NPCs
 //   pick item <folder> <prefix>          list Character part ids with names
 //   pick hair <out.png> <id,id,...>       contact sheet of the doll per hair
@@ -53,6 +53,9 @@ using MushTown.Exporter;
 //           see ExportLoading.cs). The client stops at start when sets.json is missing. Rerun after a new/edited WorldSelect world.
 //   sound   - once after the decoder changed (every wav is encoded again). It exports only the sounds: the effects, the bgm of
 //             each map and the login theme.
+//   export (or `panel enhance`) - the enhancement window was added: assets/ui/ench_*.png (the frame, the three pages,
+//           their tabs, the boxes, the star, the flame tier digits, the potential grade bars and the three page buttons;
+//           see MushTown.Exporter/Export/ExportEnchantUi.cs). The client stops at start when one is missing.
 //   panel   - exports one panel's art only.
 //           - panel passive exports the default passive skills of the skill window's beginner page (name, text, max-level
 //             numbers, icon) into assets/skill/passive/. Rerun `panel passive` and `panel skill` after DefaultPassiveSkills

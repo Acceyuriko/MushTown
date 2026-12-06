@@ -28,9 +28,23 @@ public class QuickSlotKeyTests
         KeyBindings.Ensure(chara);
         Assert.AreEqual(3, chara.QuickKeys!.Count);
         foreach (var list in chara.QuickKeys) CollectionAssert.AreEqual(KeyDefaults.QuickKeys(), list);
-        Assert.AreSame(table, chara.KeyPresets[0]); // the presets the old save had stay as they were
+        Assert.AreSame(table, chara.KeyPresets[0]); // the old preset object is reused, not replaced
+        Assert.AreEqual("Stat", table["F"]); // the player's own binding stays
+        Assert.AreEqual("EnhanceEquip", table["H"]); // a default the old save lacked is filled in
+        Assert.IsFalse(table.ContainsKey("S")); // Stat is already bound to F, so its default key is not added
         chara.QuickKeys[1][0] = "Z"; // one preset's list is its own
         CollectionAssert.AreEqual(KeyDefaults.QuickKeys(), chara.QuickKeys[0]);
+    }
+
+    // The fill happens once: after it, a default binding the player removed to the
+    // pool stays removed (the flag says the table is already up to date).
+    [TestMethod]
+    public void Ensure_OnceFilled_DoesNotBringBackARemovedDefault()
+    {
+        var table = new Dictionary<string, string> { ["H"] = "EnhanceEquip" }; // the player unbound Inventory
+        var chara = new CharaSlot { KeyPresets = new() { table, new(), new() }, KeyDefaultsFilled = true };
+        KeyBindings.Ensure(chara);
+        Assert.IsFalse(table.ContainsKey("I"));
     }
 
     [TestMethod]

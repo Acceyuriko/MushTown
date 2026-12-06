@@ -32,6 +32,7 @@ public sealed class UiText : IDisposable
     private readonly Font _mid;
     private readonly Font _large;
     private readonly Font _meso;
+    private readonly Font _itemName; // MapleStory Bold 14: the equip name under the item picture
     private Font _list;
     private Font _cancel;
     private Font _setupName;
@@ -41,6 +42,7 @@ public sealed class UiText : IDisposable
     private readonly Dictionary<string, Texture2D> _cacheMid = new();
     private readonly Dictionary<string, Texture2D> _cacheLarge = new();
     private readonly Dictionary<string, Texture2D> _cacheMeso = new();
+    private readonly Dictionary<string, Texture2D> _cacheItemName = new();
     private readonly Dictionary<int, Font> _sized = new(); // px -> font (the balloons ask for theirs)
     private readonly Dictionary<(string text, int px), Texture2D> _cacheSized = new();
     private readonly Dictionary<string, Texture2D> _cacheList = new();
@@ -56,6 +58,7 @@ public sealed class UiText : IDisposable
     public InkBand MidInk { get; } // the same band for the middle font
     public InkBand LargeInk { get; } // the same band for the large font
     public InkBand MesoInk { get; } // the same band for the bold meso font
+    public InkBand ItemNameInk { get; } // the same band for the bold equip-name font
 
     public UiText(GraphicsDevice gd, string fontsDir)
     {
@@ -91,6 +94,10 @@ public sealed class UiText : IDisposable
             ? new Font(_mapleBold, 12, FontStyle.Bold, GraphicsUnit.Pixel)
             : new Font("Arial", 12, FontStyle.Bold, GraphicsUnit.Pixel);
         MesoInk = MeasureBand(_meso);
+        _itemName = _mapleBold != null
+            ? new Font(_mapleBold, 14, FontStyle.Bold, GraphicsUnit.Pixel)
+            : new Font("Arial", 14, FontStyle.Bold, GraphicsUnit.Pixel);
+        ItemNameInk = MeasureBand(_itemName);
         _list = Maple(MenuLayout.ListSize);
         _cancel = Maple(MenuLayout.CancelSize);
         _setupName = Maple(SetupLayout.NameFont);
@@ -155,6 +162,12 @@ public sealed class UiText : IDisposable
 
     // Meso/point numbers in MapleStory Bold 12. Draw tinted #606871.
     public Texture2D GetMeso(string text) => GetFrom(_cacheMeso, _meso, text);
+
+    // A bold 12px value (the odds and the meso of the enhancement window): same face as the meso numbers.
+    public Texture2D GetSmallBold(string text) => GetFrom(_cacheMeso, _meso, text);
+
+    // The equip name under the enhancement window's item picture: MapleStory Bold 14.
+    public Texture2D GetItemName(string text) => GetFrom(_cacheItemName, _itemName, text);
 
     // Server-list rows (baked at display size, stays crisp).
     public Texture2D GetList(string text) => GetFrom(_cacheList, _list, text);
@@ -302,6 +315,7 @@ public sealed class UiText : IDisposable
         _mid.Dispose();
         _large.Dispose();
         _meso.Dispose();
+        _itemName.Dispose();
         _list.Dispose();
         _cancel.Dispose();
         _setupName.Dispose();
@@ -314,6 +328,7 @@ public sealed class UiText : IDisposable
         foreach (var tex in _cacheMid.Values) tex.Dispose();
         foreach (var tex in _cacheLarge.Values) tex.Dispose();
         foreach (var tex in _cacheMeso.Values) tex.Dispose();
+        foreach (var tex in _cacheItemName.Values) tex.Dispose();
         foreach (var tex in _cacheList.Values) tex.Dispose();
         foreach (var tex in _cacheCancel.Values) tex.Dispose();
         foreach (var tex in _cacheSetupName.Values) tex.Dispose();

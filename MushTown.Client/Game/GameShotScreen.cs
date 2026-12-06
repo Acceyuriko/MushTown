@@ -101,7 +101,7 @@ public partial class MushTownGame
             "job" or "job2" => Screen.Job,
             "setup" => Screen.Setup,
             "loading" => Screen.Loading,
-            "inv" or "use" or "cashuserename" or "invscroll" or "stat" or "stat2" or "stat200" or "death" or "equipui" or "equipsetpart" or "decorations" or "damageskins" or "damageskinsempty" or "damageskinsselect" or "damageskinsdeleted" or "damageskinsask" or "dec" or "dropqty" or "dropqtymax" or "hud" or "fashionworn" or "skill" or "skillscroll" or "quest" or "questask" or "questforfeit" or "questpick" or "talk" or "settings" or "shop" or "shopscroll" or "shopnotice" or "minimap" or "minimapbig" or "minimapnpc" or "minimapfilter" or "worldmap" or "worldmapsearch" or "worldmapask" or "worldmapcombo" or "worldmapworld" or "worldmapmaps" or "worldmaproot" or "keys" or "keyskills" or "quickedit" or "quickeditswap" or "quickeditnocap" or "menu" or "guide" or "guidecard" or "macro" or "macrohold" or "macrobind" or "macromove" or "party" or "partysearch" or "partyask" or "cashshop" or "cashshopfashion" or "cashshopfashionoutfits" or "cashshopreset" or "cashshopempty" or "cashshopcart" or "cashshopladder" or "cashshopbeauty" or "cashshopbeautygear" or "cashshopface" or "cashshopfacegear" or "cashshopcheckout" or "cashshopbuyall" or "cashshopnotice" or "vmatrix" or "vmatrixup" or "vmatrixfx" or "vmatrixresult" or "vmatrixreset" or "vmatrixshort" or "vstoneinv" or "vstone" or "vstonemax" or "vstoneresult" or "vstoneunlock" or "vstonefx" or "vstoneunlocked" or "vstoneunlockedpts" or "vmatrixlocked" or "vmatrixopened" or "vmatrixtip" or "vmatrixtip0" or "vtransform" or "vtransformshort" => Screen.Game,
+            "inv" or "use" or "cashuserename" or "invscroll" or "stat" or "stat2" or "stat200" or "death" or "equipui" or "equipsetpart" or "enhance" or "decorations" or "damageskins" or "damageskinsempty" or "damageskinsselect" or "damageskinsdeleted" or "damageskinsask" or "dec" or "dropqty" or "dropqtymax" or "hud" or "fashionworn" or "skill" or "skillscroll" or "quest" or "questask" or "questforfeit" or "questpick" or "talk" or "settings" or "shop" or "shopscroll" or "shopnotice" or "minimap" or "minimapbig" or "minimapnpc" or "minimapfilter" or "worldmap" or "worldmapsearch" or "worldmapask" or "worldmapcombo" or "worldmapworld" or "worldmapmaps" or "worldmaproot" or "keys" or "keyskills" or "quickedit" or "quickeditswap" or "quickeditnocap" or "menu" or "guide" or "guidecard" or "macro" or "macrohold" or "macrobind" or "macromove" or "party" or "partysearch" or "partyask" or "cashshop" or "cashshopfashion" or "cashshopfashionoutfits" or "cashshopreset" or "cashshopempty" or "cashshopcart" or "cashshopladder" or "cashshopbeauty" or "cashshopbeautygear" or "cashshopface" or "cashshopfacegear" or "cashshopcheckout" or "cashshopbuyall" or "cashshopnotice" or "vmatrix" or "vmatrixup" or "vmatrixfx" or "vmatrixresult" or "vmatrixreset" or "vmatrixshort" or "vstoneinv" or "vstone" or "vstonemax" or "vstoneresult" or "vstoneunlock" or "vstonefx" or "vstoneunlocked" or "vstoneunlockedpts" or "vmatrixlocked" or "vmatrixopened" or "vmatrixtip" or "vmatrixtip0" or "vtransform" or "vtransformshort" => Screen.Game,
             _ => Screen.Saves,
         };
         _slot = _screen == Screen.Job || _screen == Screen.Setup ? 1 : 0; // job/setup target the empty slot
@@ -131,7 +131,7 @@ public partial class MushTownGame
             (demo.Str, demo.Dex, demo.Int, demo.Luk) = (fresh.Str, fresh.Dex, fresh.Int, fresh.Luk);
             if (_shot.ExpPct >= 0) demo.Exp = Progression.ExpNext(demo.Level) * _shot.ExpPct / 100;
         }
-        if (shotScreen is "stat" or "stat2" or "stat200" or "equipui" or "equipsetpart" or "decorations" or "hud" || (shotScreen == null && _shot.Job != 0))
+        if (shotScreen is "stat" or "stat2" or "stat200" or "equipui" or "equipsetpart" or "enhance" or "decorations" or "hud" || (shotScreen == null && _shot.Job != 0))
             DressDemoForShot(shotScreen is "equipui" or "decorations");
         if (shotScreen == "equipsetpart") // three of the six set pieces worn: hat, overall, wand
             _save!.Slots[_slot]!.Equips!.RemoveAll(id => id is ItemData.StarterGloves or ItemData.StarterShoes or ItemData.StarterCape);
@@ -165,6 +165,12 @@ public partial class MushTownGame
                 if (shotScreen == "damageskinsask") equip.AskDeleteDamageSkinForShot(2);
             }
             ShowWindow(HotkeyAction.Equip);
+        }
+        if (shotScreen == "enhance") // the enhancement window: --tab picks the page, the first worn piece carries the staged numbers
+        {
+            PoseEnhance();
+            ((EnhanceWindow)WindowFor(HotkeyAction.EnhanceEquip)!).ShowPage(_shot.Tab ?? EnhancePage.Star);
+            ShowWindow(HotkeyAction.EnhanceEquip);
         }
         if (shotScreen is "skill" or "skillscroll") { _showSkill = true; _skillTab = _shot.SkillTab; PoseVLevel(); }
         if (shotScreen == "skillscroll") _skillScroll = int.MaxValue; // the beginner list at its end (the build clamps it)
@@ -372,5 +378,35 @@ public partial class MushTownGame
             foreach (var node in VMatrix.Nodes.Where(n => n.Kind == NodeKind.Common)) Chara!.NodeLevels[node.Id] = _shot.CLevel;
         if (_shot.BLevel >= 0)
             foreach (var node in VMatrix.Nodes.Where(n => n.Kind == NodeKind.Boost)) Chara!.NodeLevels[node.Id] = _shot.BLevel;
+    }
+
+    // --screen enhance: the first worn piece of the demo carries the numbers the three pages show (17 stars, a four-line
+    // flame, an Epic potential). They are staged for the picture only: the tickets named in HudEnhance.cs own the real
+    // rolls, and the window reads whatever the piece's record holds.
+    private void PoseEnhance()
+    {
+        var chara = _save!.Slots[_slot]!;
+        var worn = EquipSlots.Worn(chara, _items);
+        if (worn.Count == 0) return;
+        int id = worn[0].Id;
+        chara.Enhance ??= new Dictionary<int, EquipEnhance>();
+        chara.Enhance[id] = new EquipEnhance
+        {
+            Stars = 17,
+            Grade = PotentialGrade.Epic,
+            Flame = new List<EnhanceLine>
+            {
+                new(StatKey.INT, StatValueType.FLAT, 24, 4),
+                new(StatKey.INT, StatValueType.FLAT, 18, 3),
+                new(StatKey.MAX_HP, StatValueType.FLAT, 180, 5),
+                new(StatKey.MATT, StatValueType.FLAT, 12, 3),
+            },
+            Potential = new List<EnhanceLine>
+            {
+                new(StatKey.INT, StatValueType.PERCENT, 6, 2),
+                new(StatKey.INT, StatValueType.PERCENT, 3, 2),
+                new(StatKey.MAX_HP, StatValueType.PERCENT, 3, 2),
+            },
+        };
     }
 }

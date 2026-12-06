@@ -25,6 +25,7 @@ public enum HotkeyAction
     GuideCard,   // no key: the MENU window opens the small guide
     MacroList,   // no key: the skill window's MACRO NOTIFIER button opens it
     Equip,       // E: the equipment window
+    EnhanceEquip, // H: the equipment enhancement window (Star Force / Flame / Potential)
     CashShop,    // no key: the MENU window opens the cash shop
     VMatrix,     // no key: the MENU window and the skill window's V page open the V Matrix
     VStone,      // no key: a double-clicked V point item opens the Use Nodestones box
@@ -55,7 +56,6 @@ public enum HotkeyAction
     Profession,
     Events,
     BattleAnalysis,
-    EnhanceEquip,
     MonsterCollection,
     SoulWeapon,
     ChangeChannel,

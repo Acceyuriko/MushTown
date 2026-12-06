@@ -188,8 +188,9 @@ public sealed class Picture : Component, IDrawable
     }
 }
 
-// Baked-text sizes a live label or Text can ask for.
-public enum LabelFont { Small, Mid, Large }
+// Baked-text sizes a live label or Text can ask for. SmallBold = 12px bold
+// (values), ItemName = 14px bold (the equip name).
+public enum LabelFont { Small, Mid, Large, SmallBold, ItemName }
 
 // Live baked text at a rect offset (UiText caches by string, so steady
 // text costs one lookup; changing text adds entries like the old draws).
@@ -449,19 +450,26 @@ public sealed class RightLabel : Component, IDrawable
 
 // One inventory item object: its icon is centered in its own box. The cell
 // object owns the click; this child only draws the item (empty reads live).
+// scale = a whole multiple of the native size (the official itemIconScale):
+// it never stretches the art, while fill and maxSize do, so a caller uses one
+// of the two.
 public sealed class InvItem : Component, IDrawable
 {
     private readonly Func<string> _image;
     private readonly int _maxSize;
     private readonly bool _fill;
-    public InvItem(Func<string> image, int maxSize = 0, bool fill = false) { _image = image; _maxSize = maxSize; _fill = fill; }
+    private readonly int _scale;
+    public InvItem(Func<string> image, int maxSize = 0, bool fill = false, int scale = 1)
+    {
+        _image = image; _maxSize = maxSize; _fill = fill; _scale = scale;
+    }
     public void Draw(UiGfx gfx)
     {
         string image = _image();
         if (image == "") return;
         var r = Owner.Get<Rect>()!.Screen;
         var icon = gfx.Tex(image);
-        int w = icon.Width, h = icon.Height;
+        int w = icon.Width * _scale, h = icon.Height * _scale;
         if (_fill)
         {
             float scale = MathF.Min((float)r.Width / w, (float)r.Height / h);

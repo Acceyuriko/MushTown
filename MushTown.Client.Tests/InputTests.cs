@@ -306,6 +306,7 @@ public class InputTests
             ["LeftAlt+RightAlt"] = "Jump",
             ["Space"] = "Talk",
             ["Z"] = "Pickup",
+            ["H"] = "EnhanceEquip", // not a KMS default: the enhancement window has no official key, the project gives it one
         };
         CollectionAssert.AreEquivalent(expected, table);
         foreach (var (key, text) in table)

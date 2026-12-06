@@ -233,9 +233,11 @@ public sealed class CharaSlot
     public List<int>? DamageSkins { get; set; } // saved damage skin ids (null = empty)
     public List<int>? CashWorn { get; set; } // worn decorative cash item ids (Fashion, current hair/face coupons)
     public List<Dictionary<string, string>>? KeyPresets { get; set; } // three key -> target maps (null = defaults)
+    public bool KeyDefaultsFilled { get; set; } // set once the default bindings this table lacked are filled in (KeyBindings.Ensure); old saves have false
     public List<List<string>>? QuickKeys { get; set; } // three lists of the 32 strip key names, row by row, one per preset (null = defaults)
     public int ActivePreset { get; set; } // which of the three is live (0..2)
     public List<int>? Equips { get; set; } // worn equip ids (null = nothing worn)
+    public Dictionary<int, EquipEnhance>? Enhance { get; set; } // item id -> its stars, flame and potential (null = never enhanced)
     public List<List<int>>? Macros { get; set; } // five macros of three skill ids each (0 = empty slot; null = the old save: all empty)
     public List<int> Quests { get; set; } = new(); // accepted quest ids
     public List<int> QuestsDone { get; set; } = new(); // turned-in quest ids

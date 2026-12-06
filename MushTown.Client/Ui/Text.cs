@@ -29,12 +29,16 @@ public sealed class Text : Component, IDrawable
         {
             LabelFont.Large => gfx.Ui.GetLarge(Value()),
             LabelFont.Mid => gfx.Ui.GetMid(Value()),
+            LabelFont.SmallBold => gfx.Ui.GetSmallBold(Value()),
+            LabelFont.ItemName => gfx.Ui.GetItemName(Value()),
             _ => Fit(gfx, Value(), boxW),
         };
         InkBand? band = Font switch
         {
             LabelFont.Large => gfx.Ui.LargeInk,
             LabelFont.Mid => gfx.Ui.MidInk,
+            LabelFont.SmallBold => gfx.Ui.MesoInk,
+            LabelFont.ItemName => gfx.Ui.ItemNameInk,
             _ => null,
         };
         Draw(gfx.Sb, gfx.Ui, t, new Rectangle(r.X + X, r.Y, boxW, r.Height), Ink, Line, Align, band);
