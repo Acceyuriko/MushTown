@@ -88,8 +88,10 @@ public partial class MushTownGame
         //   vtransform is the Convert box (V points -> Nodestones) on the V Matrix window with V Points 1000 and quantity 7; vtransformshort leaves the V Matrix Convert button grayed (1 V Point).
         //   job / job2 pose the job screen (--job picks the class; job2 the second card page); setup poses the
         //     name confirm box (--job picks the class).
-        //   loading poses the loading screen between the character screen and the world: back/halloween2/37.png as the
-        //     full-bleed background and the progress bar at 53%.
+        //   loading poses the loading screen between the character screen and the world: a WorldSelect background set
+        //     full-bleed and the progress bar at 53%. A world named in the file name picks that set (loading_2512_1_f8 ->
+        //     2512_1); a trailing _f<n> picks which animation frame of a multi-frame set (f8 -> frame 8; a still ignores it).
+        //     A shot never runs the loader, so nothing plays: the frame is frozen. No world name -> the first set (default).
         _screen = shotScreen switch
         {
             null => Screen.Game,
@@ -103,9 +105,10 @@ public partial class MushTownGame
             _ => Screen.Saves,
         };
         _slot = _screen == Screen.Job || _screen == Screen.Setup ? 1 : 0; // job/setup target the empty slot
-        if (shotScreen == "loading") // a posed loading screen: a full-bleed gradient background and a mid-load bar (a shot never runs the loader)
+        if (shotScreen == "loading") // a posed loading screen: a WorldSelect set full-bleed and a mid-load bar (a shot never runs the loader)
         {
-            _loadingBg = "back/halloween2/37.png";
+            _loadingSet = PickLoadingSetForShot();
+            _loadingBgFrame = LoadingShotFrame(_loadingSet.Frames.Count);
             _loadPct = 0.53f;
         }
         if (shotScreen == "chars2") _slot = PageSlots; // empty slot: no start/delete on the empty-page shot

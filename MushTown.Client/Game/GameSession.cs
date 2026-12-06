@@ -94,8 +94,10 @@ public partial class MushTownGame
             throw;
         }
         _pendingMode = mode;
-        _loadingBg = PickLoadingBackground();
-        LoadTexture(_loadingBg); // one background image, never the whole list
+        _loadingSet = PickLoadingSet();
+        LoadTexture(_loadingSet.Frames[0]); // the first frame now, so the first loading frame is not blank (one frame for a still)
+        foreach (string f in _loadingSet.Frames) SubmitTexture(f); // the rest upload fast: no upload budget while loading
+        _loadingBgFrame = 0;
         var need = EntryTextures();
         _assetLoader!.BeginBatch(need); // the progress bar counts this batch (loader done / total)
         foreach (string image in need) SubmitTexture(image); // the world art decodes on the worker threads
@@ -117,6 +119,14 @@ public partial class MushTownGame
         RefreshStats(); // a new character's FullPool must be real before the first frame draws (Update only clamps one frame later)
         ClampPoolsToMax();
         _pendingMode = null;
+        // Free the loading background (an animated set holds many full-screen textures) and let its paths be submitted
+        // again next time: a freed file stays in the loader's queued set otherwise, so re-submitting it would be a no-op.
+        foreach (string f in _loadingSet!.Frames)
+        {
+            if (_textures.Remove(f, out var tex)) tex.Dispose();
+            _assetLoader!.Forget(f);
+        }
+        _loadingSet = null;
         _screen = Screen.Game;
         BuildGameScene();
         PlayScreenBgm(); // the map's own track takes over from the login theme

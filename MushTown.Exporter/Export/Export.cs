@@ -60,6 +60,7 @@ public static partial class Export
             "buff" => ExportBuffUi(ui, outDir),
             "party" => ExportPartyUi(ui, outDir),
             "guide" => ExportGuideUi(ui, outDir),
+            "loading" => ExportLoadingBackgrounds(ui, outDir),
             _ => false,
         };
     }
@@ -231,6 +232,11 @@ public static partial class Export
             return;
         }
         if (!ExportUiFrames(ui, outDir))
+        {
+            Environment.ExitCode = 1;
+            return;
+        }
+        if (!ExportLoadingBackgrounds(ui, outDir)) // the loading screen's WorldSelect backgrounds (ui/loadbg)
         {
             Environment.ExitCode = 1;
             return;

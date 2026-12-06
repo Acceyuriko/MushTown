@@ -542,6 +542,21 @@ public sealed class UiFrame
     public int A1 { get; set; } // end alpha (missing means hold A0)
 }
 
+// Loading-screen backgrounds: assets/ui/loadbg/sets.json. One set per WorldSelect subfolder (a different official world
+// each). Frames are the exported full-screen pngs of that set: one frame is a still, more than one is a frame-loop
+// animation. The client keeps only these names and loads just the set it picks.
+public sealed class LoadingSetsData
+{
+    public int FrameMs { get; set; } = 100; // how long each animation frame shows
+    public List<LoadingSetData> Sets { get; set; } = new();
+}
+
+public sealed class LoadingSetData
+{
+    public string Name { get; set; } = ""; // the WorldSelect subfolder name
+    public List<string> Frames { get; set; } = new(); // ui/loadbg/<name>_<n>.png, in play order
+}
+
 // The numbers of one speech balloon style (assets/ui/balloon_{Style}.json,
 // written by the exporter from UI/ChatBalloon.img/<Style>). The art is ten
 // pictures named balloon_{Style}_{piece}.png.

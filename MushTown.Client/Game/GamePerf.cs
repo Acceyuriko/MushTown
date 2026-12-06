@@ -46,7 +46,9 @@ public partial class MushTownGame
     private void PerfPump()
     {
         _assetLoader?.BeginFrame();
-        _assetLoader?.Pump(GraphicsDevice);
+        // No upload budget on the loading screen: it uploads everything decoded so far every frame, which is what the
+        // wait needs. Everywhere else the 2 ms/frame budget keeps the game smooth.
+        _assetLoader?.Pump(GraphicsDevice, _screen == Screen.Loading ? double.PositiveInfinity : AssetLoader.UploadBudgetMs);
     }
 
     // Top of Draw: the frame time (since the last Draw), the max over ~1 s and the Update duration (Update top -> here).

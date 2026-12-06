@@ -51,6 +51,13 @@ internal sealed class AssetLoader
         _requests.Add(image);
     }
 
+    // Main thread only: drop a path from the queued set, so a later Submit of it runs again. Use after freeing its texture
+    // (the loading background), otherwise that path stays queued forever and its next Submit is a no-op.
+    public void Forget(string image)
+    {
+        _queued.Remove(image);
+    }
+
     // Main thread only: the loading screen's set. Total and Done are what its progress bar reads; Done counts a file when
     // it lands in the cache, so Done >= Total means the batch is ready to draw. BeginBatch must be called before its Submits.
     public int BatchTotal => _batchTotal;
@@ -80,11 +87,12 @@ internal sealed class AssetLoader
         _batchDone = 0;
     }
 
-    // Main thread only: upload finished decodes for at most UploadBudgetMs (one texture can pass it by itself).
-    public void Pump(GraphicsDevice device)
+    // Main thread only: upload finished decodes for at most budgetMs (one texture can pass it by itself). The game
+    // passes the default 2 ms/frame; the loading screen passes a huge budget so it uploads everything it can at once.
+    public void Pump(GraphicsDevice device, double budgetMs = UploadBudgetMs)
     {
         var watch = Stopwatch.StartNew();
-        while (watch.Elapsed.TotalMilliseconds < UploadBudgetMs && _ready.TryDequeue(out var item))
+        while (watch.Elapsed.TotalMilliseconds < budgetMs && _ready.TryDequeue(out var item))
         {
             if (item.Error != null)
             {

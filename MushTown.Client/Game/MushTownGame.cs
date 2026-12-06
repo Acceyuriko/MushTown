@@ -229,6 +229,7 @@ public partial class MushTownGame : Game
 
         LoadQuestData(); // NPC/quest json before maps (views validate placements)
         LoadManifest(); // the ship list loads before any scan proves against it
+        LoadLoadingSets(); // the loading screen's WorldSelect backgrounds (names only)
         LoadItemDefs(); // scanned roster before the doll art loop (and before customs validate rewards)
         LoadCashShop(); // the cash shop catalog proves its ids/prices before any window opens
         LoadVMatrix(); // the Matrix window reads the node table
@@ -500,7 +501,7 @@ public partial class MushTownGame : Game
     protected override void Update(GameTime gameTime)
     {
         PerfUpdateStart(); // the live overlay's Update clock (no-op without --perf)
-        PerfPump(); // upload the finished decodes in this frame's budget (timed when --perf is on)
+        PerfPump(); // upload the finished decodes: 2 ms/frame normally, no cap on the loading screen
         if (_shot.Path == null && _firstFrameDrawn && !_bgmStarted)
         {
             _bgmStarted = true;

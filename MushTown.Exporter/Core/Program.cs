@@ -13,7 +13,7 @@ using MushTown.Exporter;
 //   export   [DataDir] [OutDir]               export map + character assets
 //   sound    [OutDir]                        export only the sounds
 //   vcore    [OutDir]                        export only the V Matrix node table (assets/vmatrix.json)
-//   panel    <name> [OutDir]                  export one panel's art (inventory|stat|skill|passive|quest|map|keys|menu|quickmenu|chat|shop|buff|guide|party|cashshop|vmatrix)
+//   panel    <name> [OutDir]                  export one panel's art (inventory|stat|skill|passive|quest|map|keys|menu|quickmenu|chat|shop|buff|guide|party|cashshop|loading|vmatrix)
 //   questscan <npcid> [<npcid>...]       list quests starting/ending at these NPCs
 //   pick item <folder> <prefix>          list Character part ids with names
 //   pick hair <out.png> <id,id,...>       contact sheet of the doll per hair
@@ -49,6 +49,8 @@ using MushTown.Exporter;
 //           see MushTown.Exporter/Export/ExportVMatrixUi.cs). The client stops at start when one is missing.
 //   export (or `panel vmatrix`) - the Matrix window became operable (B4): the upgrade and result boxes, their buttons and the 10 burst frames are new files, and the boost node icons
 //           are now one picture of all the skills they raise (1 icon, 2 cut by a diagonal, 3 in 120 degree sectors). An old assets/ shows the first skill icon only.
+//   export (or `panel loading`) - the loading screen backgrounds: assets/ui/loadbg/ (one set per UI/LoginBack.img/WorldSelect subfolder, its full-screen frames + sets.json;
+//           see ExportLoading.cs). The client stops at start when sets.json is missing. Rerun after a new/edited WorldSelect world.
 //   sound   - once after the decoder changed (every wav is encoded again). It exports only the sounds: the effects, the bgm of
 //             each map and the login theme.
 //   panel   - exports one panel's art only.
@@ -162,7 +164,7 @@ switch (cmd)
     case "panel":
         if (args.Length < 2)
         {
-            Console.WriteLine("usage: panel <inventory|equip|stat|skill|passive|quest|map|keys|menu|quickmenu|chat|shop|buff|guide|party|cashshop|vmatrix> [OutDir]");
+            Console.WriteLine("usage: panel <inventory|equip|stat|skill|passive|quest|map|keys|menu|quickmenu|chat|shop|buff|guide|party|cashshop|loading|vmatrix> [OutDir]");
             Environment.ExitCode = 1;
             return;
         }
