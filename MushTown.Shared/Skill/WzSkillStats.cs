@@ -1,7 +1,7 @@
 namespace MushTown.Shared;
 
 // The always-on stat records of the Fire/Poison skills that only add numbers, read from the WZ table
-// at max level (a skill always stands at max level). Magic Armor adds DEF; MP Boost adds max MP (a rate
+// (a skill stands at its max level; a 4th-job passive also takes Decent Combat Orders' +1: see Modifiers' combatOrdersBonus). Magic Armor adds DEF; MP Boost adds max MP (a rate
 // and a part per character level), one attack speed stage (WZ actionSpeed -1 = stage +1) and the crit
 // rate of the worn weapon (WZ psdWT: a wand gives cr 5, the staff has no entry). Teleport adds speed: WZ psdSpeed
 // is percent points of the base speed (like the equipment incSpeed, a PERCENT record on SPEED) and speedMax is
@@ -66,7 +66,7 @@ public static class WzSkillStats
             (int)(teleport.Value("y", teleport.MaxLevel) + boost.Value("y", boost.MaxLevel)));
     }
 
-    public static IEnumerable<StatModifier> Modifiers(IReadOnlyDictionary<int, WzSkillData> skills, int level, int weaponItemId)
+    public static IEnumerable<StatModifier> Modifiers(IReadOnlyDictionary<int, WzSkillData> skills, int level, int weaponItemId, int combatOrdersBonus = 0)
     {
         var armor = skills[WzSkillData.MagicArmor];
         yield return new(StatKey.DEF, StatValueType.FLAT, armor.Value("pddX", armor.MaxLevel), StatSource.Skill, armor.Name);
@@ -109,19 +109,18 @@ public static class WzSkillStats
         var burning = skills[WzSkillData.BurningMagic];
         yield return new(StatKey.DOT_TIME_PCT, StatValueType.FLAT, burning.Value("x", burning.MaxLevel), StatSource.Skill, burning.Name);
         yield return new(StatKey.DOT_FINAL_PCT, StatValueType.FLAT, burning.Value("z", burning.MaxLevel), StatSource.Skill, burning.Name);
-        // The 4th job passives (212.img), always on. Infinity: final damage (mdR) as a multiplier; Arcane Aim: the share of the
-        // enemy's DEF ignored (ignoreMobpdpR) as an ignore-defense multiplier; Buff Mastery: magic attack, buff time and knockback
-        // resistance; Teleport Mastery: knockback resistance (stanceProp). A table without one of them (a test subset) adds nothing:
-        // the client refuses to start when a page skill has no exported file, so the real game always has them.
+        // The 4th job passives (212.img), always on, read at their effective level (Decent Combat Orders' +1 raises them with the skill): Infinity's mdR,
+        // Arcane Aim's ignoreMobpdpR, Buff Mastery's madX/bufftimeR/stanceProp. Infinity/ArcaneAim/BuffMastery have combatOrders, so LevelAt adds the bonus;
+        // a table without one of them (a test subset) adds nothing: the client refuses to start when a page skill has no exported file, so the real game has them.
         if (skills.TryGetValue(WzSkillData.Infinity, out var infinity))
-            yield return new(StatKey.FINAL_DAMAGE_PCT, StatValueType.MULTIPLIER, 1.0 + infinity.Value("mdR", infinity.MaxLevel) / 100.0, StatSource.Skill, infinity.Name);
+            yield return new(StatKey.FINAL_DAMAGE_PCT, StatValueType.MULTIPLIER, 1.0 + infinity.Value("mdR", infinity.LevelAt(combatOrdersBonus)) / 100.0, StatSource.Skill, infinity.Name);
         if (skills.TryGetValue(WzSkillData.ArcaneAim, out var arcane))
-            yield return new(StatKey.IED_PCT, StatValueType.MULTIPLIER, 1.0 - arcane.Value("ignoreMobpdpR", arcane.MaxLevel) / 100.0, StatSource.Skill, arcane.Name);
+            yield return new(StatKey.IED_PCT, StatValueType.MULTIPLIER, 1.0 - arcane.Value("ignoreMobpdpR", arcane.LevelAt(combatOrdersBonus)) / 100.0, StatSource.Skill, arcane.Name);
         if (skills.TryGetValue(WzSkillData.BuffMastery, out var buffMastery))
         {
-            yield return new(StatKey.MATT, StatValueType.FLAT, buffMastery.Value("madX", buffMastery.MaxLevel), StatSource.Skill, buffMastery.Name);
-            yield return new(StatKey.BUFF_DURATION_PCT, StatValueType.FLAT, buffMastery.Value("bufftimeR", buffMastery.MaxLevel), StatSource.Skill, buffMastery.Name);
-            yield return new(StatKey.KNOCKBACK_RESISTANCE, StatValueType.FLAT, buffMastery.Value("stanceProp", buffMastery.MaxLevel), StatSource.Skill, buffMastery.Name);
+            yield return new(StatKey.MATT, StatValueType.FLAT, buffMastery.Value("madX", buffMastery.LevelAt(combatOrdersBonus)), StatSource.Skill, buffMastery.Name);
+            yield return new(StatKey.BUFF_DURATION_PCT, StatValueType.FLAT, buffMastery.Value("bufftimeR", buffMastery.LevelAt(combatOrdersBonus)), StatSource.Skill, buffMastery.Name);
+            yield return new(StatKey.KNOCKBACK_RESISTANCE, StatValueType.FLAT, buffMastery.Value("stanceProp", buffMastery.LevelAt(combatOrdersBonus)), StatSource.Skill, buffMastery.Name);
         }
         if (skills.TryGetValue(WzSkillData.TeleportMastery, out var teleMastery))
             yield return new(StatKey.KNOCKBACK_RESISTANCE, StatValueType.FLAT, teleMastery.Value("stanceProp", teleMastery.MaxLevel), StatSource.Skill, teleMastery.Name);

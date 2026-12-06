@@ -72,8 +72,10 @@ public partial class MushTownGame
     {
         if (!_wzSkills.TryGetValue(id, out var wz)) return null;
         bool atNode = wz.VSkill || wz.Boost;
-        int level = atNode ? NodeLevelOf(wz) : wz.MaxLevel; // a V skill and a boost skill show the numbers of their node's level, any other skill those of its max level
-        return new SkillView(wz.Name, wz.Icon, wz.MaxLevel, level, wz.Desc, atNode ? SkillText.EffectAt(wz, level) : wz.Effect, id, wz.Kind == WzSkillData.KindPassive) { Milestones = wz.Milestones };
+        // A V skill and a boost skill show the numbers of their node's level; a CombatOrders skill shows its effective level (its max level, or one higher while Decent Combat Orders' V Matrix node has a level); any other skill its max level.
+        bool orders = wz.CombatOrders && _save?.Slots[_slot] is { } chara && CombatOrdersNodeLevel(chara) > 0;
+        int level = atNode ? NodeLevelOf(wz) : wz.LevelAt(orders ? 1 : 0);
+        return new SkillView(wz.Name, wz.Icon, wz.MaxLevel, level, wz.Desc, atNode || wz.CombatOrders ? SkillText.EffectAt(wz, level) : wz.Effect, id, wz.Kind == WzSkillData.KindPassive) { Milestones = wz.Milestones };
     }
 
     // The skill a key or a quick slot binds: its view, null when the cell binds no skill.

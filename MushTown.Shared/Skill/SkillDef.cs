@@ -82,6 +82,9 @@ public abstract class SkillDef
     // A skill that is no passive, or has no number for the hit judge, says none. A skill declares its keys as static readonly PassiveKey fields of its main class.
     public virtual IEnumerable<(PassiveKey Key, int Value)> Passives(WzSkillData wz) => Array.Empty<(PassiveKey, int)>();
 
+    // The same numbers at the skill's effective level: `levelBonus` is the Decent Combat Orders bonus (0 or 1). The base reads the max-level numbers; a passive whose WZ node has combatOrders overrides this and reads its node at WzSkillData.LevelAt(levelBonus) (Meteor Shower's passive, Mist Eruption's). SkillPassives.For passes the character's bonus.
+    public virtual IEnumerable<(PassiveKey Key, int Value)> Passives(WzSkillData wz, int levelBonus) => Passives(wz);
+
     // The stat records this skill's body adds to the stat panel and the Build while the skill is learned (a passive V skill's own effect: Decent Speed Infusion's attack speed, Decent Sharp Eyes' crit, Decent Hyper
     // Body's HP/MP %), read from its WZ node at the level it stands at (the node's level for a V skill). This is the skill body, NOT the node's WZ common passives (VMatrixData.NodePassives): those belong to the node
     // and would be counted twice here. A skill that adds no stat says none.

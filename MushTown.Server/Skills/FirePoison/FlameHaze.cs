@@ -7,7 +7,7 @@ namespace MushTown.Skills;
 // Rules (the code below is where each one lives):
 //   A single-target skill (WZ has no lt/rb box): the generic cast throws a ball at the nearest mob ahead within its range (MobWorld.SingleTargetTargets) and the hit lands when the ball arrives.
 //   Stun (Stun): the one target is stunned always (info mes = stun, the leader's call), for WZ time.
-//   Slow (AfterJudge): WZ x = -20-x (max -50) is the percent the speed is cut by, for WZ time; only the mobs that live. The stun and the slow both last WZ time (30 s): while stunned Mob.Step skips Walk, so
+//   Slow (AfterJudge): WZ x = -20-x (max -50, -51 at the effective level 31 under Decent Combat Orders) is the percent the speed is cut by, for WZ time; only the mobs that live. The stun and the slow both last WZ time (30 s): while stunned Mob.Step skips Walk, so
 //   the -50% walk speed is masked by the equally long stun and cannot be seen in play (a fact of the WZ numbers; the Slow mechanic itself is unit-tested by SlowStatus_SlowsTheWalk_AndRestoresOnExpiry).
 //   Poison Mist (OnCast, T-20261201181801): one zone of Poison Mist's own numbers (WZ of 2111003 at its max level: 270% hit once when it starts, a DoT of its own, its own time and its box lt/rb round
 //   (x, y)), owned by the caster, so it is a PoisonMist zone like a cast one and Mist Eruption can pick and blow it up. The user's rule (2026-12-01): Mist Eruption cast right when Flame Haze's action ends
@@ -31,7 +31,7 @@ internal sealed class FlameHazeServer : SkillBehavior
     public override void AfterJudge(HitContext h)
     {
         var wz = h.Wz;
-        double slowPct = -wz.Value("x", wz.MaxLevel); // WZ stores it negative; the status holds the positive cut
+        double slowPct = -wz.Value("x", wz.LevelIn(h.Build)); // WZ stores it negative; the status holds the positive cut
         int slowMs = (int)(wz.Value("time", wz.MaxLevel) * 1000);
         foreach (var m in h.Targets)
             if (m.Hp > 0) m.Statuses.Add(MobStatusKind.Slow, slowPct, slowMs);

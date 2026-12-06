@@ -35,7 +35,8 @@ public class JobSkillsTests
     // The page V (index 4) is the job's V skills (the four of the job in slot order, then the two every mage has, then the five common-node V skills of C7, the two of C8, the two of C9 and Erda Shower of C10); all have an effect (none is NoEffectYet):
     // DoT Punisher and Poison Chain are plain, Poison Nova is clouds that Mist Eruption may blow up, Elemental Fury needs Ifrit, Mana Overload is a toggle, Ethereal Form an invincible timed buff; Decent Sharp
     // Eyes, Decent Hyper Body, Decent Advanced Blessing and Decent Speed Infusion are always-on passives, Arcane Overdrive a staged timed buff, Blink a random teleport/float, Maple World Goddess's Blessing a timed buff;
-    // Erda Nova is a box damage skill whose server file binds (its own status, not a stun), Will of Erda a timed status-immune buff, Erda Shower a box damage skill whose server file cuts its own cooldown.
+    // Erda Nova is a box damage skill whose server file binds (its own status, not a stun), Will of Erda a timed status-immune buff, Erda Shower a box damage skill whose server file cuts its own cooldown,
+    // Decent Combat Orders an always-on passive whose +1 skill level reaches the 4th-job skills (C12).
     [TestMethod]
     public void PageV_IsTheJobVSkills_AllHaveAnEffect()
     {
@@ -44,6 +45,7 @@ public class JobSkillsTests
             WzSkillData.DotPunisher, WzSkillData.PoisonNova, WzSkillData.ElementalFury, WzSkillData.PoisonChain, WzSkillData.ManaOverload, WzSkillData.EtherealForm,
             WzSkillData.SharpEyes, WzSkillData.HyperBody, WzSkillData.AdvancedBlessing, WzSkillData.SpeedInfusion, WzSkillData.ArcaneOverdrive,
             WzSkillData.Blink, WzSkillData.MapleWorldGoddessBlessing, WzSkillData.ErdaNova, WzSkillData.WillOfErda, WzSkillData.ErdaShower,
+            WzSkillData.DecentCombatOrders,
         }, JobSkills.Pages(StatTables.FirePoisonMage)[4]);
         var registry = SkillRegistry.Default;
         Assert.AreEqual(SkillTraits.None, registry.Find(WzSkillData.DotPunisher)!.Traits);
@@ -62,6 +64,7 @@ public class JobSkillsTests
         Assert.AreEqual(SkillTraits.Bind, registry.Find(WzSkillData.ErdaNova)!.Traits);
         Assert.AreEqual(SkillTraits.TimedBuff | SkillTraits.StatusImmune, registry.Find(WzSkillData.WillOfErda)!.Traits);
         Assert.AreEqual(SkillTraits.None, registry.Find(WzSkillData.ErdaShower)!.Traits);
+        Assert.AreEqual(SkillTraits.None, registry.Find(WzSkillData.DecentCombatOrders)!.Traits);
     }
 
     // A V skill whose node is at level 0 is not listed in the skill window; at level 1 it is. A skill that is no V skill is listed whatever the level function says.
@@ -86,6 +89,7 @@ public class JobSkillsTests
             [WzSkillData.ErdaNova] = new() { SkillId = WzSkillData.ErdaNova, VSkill = true },
             [WzSkillData.WillOfErda] = new() { SkillId = WzSkillData.WillOfErda, VSkill = true },
             [WzSkillData.ErdaShower] = new() { SkillId = WzSkillData.ErdaShower, VSkill = true },
+            [WzSkillData.DecentCombatOrders] = new() { SkillId = WzSkillData.DecentCombatOrders, VSkill = true },
             [WzSkillData.MeteorShower] = new() { SkillId = WzSkillData.MeteorShower },
         };
         CollectionAssert.AreEqual(new[]
@@ -93,8 +97,9 @@ public class JobSkillsTests
             WzSkillData.PoisonNova, WzSkillData.ElementalFury, WzSkillData.PoisonChain, WzSkillData.ManaOverload, WzSkillData.EtherealForm,
             WzSkillData.SharpEyes, WzSkillData.HyperBody, WzSkillData.AdvancedBlessing, WzSkillData.SpeedInfusion, WzSkillData.ArcaneOverdrive,
             WzSkillData.Blink, WzSkillData.MapleWorldGoddessBlessing, WzSkillData.ErdaNova, WzSkillData.WillOfErda, WzSkillData.ErdaShower,
+            WzSkillData.DecentCombatOrders,
         }, JobSkills.Listed(StatTables.FirePoisonMage, 4, wz, v => v.SkillId == WzSkillData.DotPunisher ? 0 : 1).ToArray());
-        Assert.AreEqual(16, JobSkills.Listed(StatTables.FirePoisonMage, 4, wz, _ => 1).Count());
+        Assert.AreEqual(17, JobSkills.Listed(StatTables.FirePoisonMage, 4, wz, _ => 1).Count());
         Assert.IsTrue(JobSkills.Listed(StatTables.FirePoisonMage, 3, wz, _ => 0).Contains(WzSkillData.MeteorShower), "a skill of another page is not a V skill: the level does not hide it");
     }
 

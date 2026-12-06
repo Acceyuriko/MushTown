@@ -169,6 +169,8 @@ public sealed class WzSkillData
     public const int AdvancedBlessing = 400000005;
     public const int SpeedInfusion = 400000006;
     public const int ArcaneOverdrive = 400001021;
+    // Decent Combat Orders (400001004, common node 10000004): an always-on passive that raises the effective level of every skill whose WZ node has combatOrders by one while its V Matrix node has a level (CombatOrdersBonus). Its asrR passive is the node's (VMatrixData.NodePassives, only at node level > 0). WZ has no mpCon/hpCon: nothing is cast or paid.
+    public const int DecentCombatOrders = 400001004;
     // Blink (400001007, common node 10000007): a random teleport; in the air it floats for WZ t seconds instead. Its float art and its
     // time/v/w numbers are the child node 400001052 (WZ has no link, see ExportSpec.Child in Blink.cs). Maple World Goddess's Blessing
     // (400001042, common node 10000025): a 60 s self buff of WZ indieDamR damage % (the damage bucket).
@@ -240,6 +242,9 @@ public sealed class WzSkillData
     // WZ vSkill = 2: a boost skill (a boost node's skill: it has a level, the level of its node, but only adds to other skills: BoostSkill). Its level is VMatrixData.BoostLevel, and the Build carries it under LevelKey (VMatrixData.BoostLevels).
     public bool Boost { get; set; }
 
+    // WZ combatOrders = 1: a skill Decent Combat Orders can push past its max level (the 4th-job actives and passives; Fervent Drain has none). LevelIn adds the Build's CombatOrders bonus to it.
+    public bool CombatOrders { get; set; }
+
     // WZ psdSkill: the skills a boost skill adds to (a boost skill's list; every other skill's is empty). It also names the 6th job skills, which this game does not have.
     public List<int> PsdSkills { get; set; } = new();
 
@@ -261,10 +266,28 @@ public sealed class WzSkillData
     // Where the Build carries that a toggle skill is on (1: on; a toggle that is off is not carried). The server reads it for a cast: Mana Overload's final damage only comes while it is on (SkillDef.JudgeNumbers).
     public static PassiveKey OnKey(int skill) => new(skill, "On");
 
+    // Where the Build carries the skill-level bonus from Decent Combat Orders while its V Matrix node has a level (1 = +1 level). Only a CombatOrders skill adds it (LevelIn).
+    public static PassiveKey CombatOrdersBonusKey => new(DecentCombatOrders, "LevelBonus");
+
+    // The one-element bonus array, shared: CurrentBuild asks every frame and must not allocate.
+    private static readonly (PassiveKey Key, int Value)[] CombatOrdersBonusOne = { (CombatOrdersBonusKey, 1) };
+
+    // The Build's skill-level bonus from Decent Combat Orders (1 = +1 level) while its V Matrix node level is above 0; empty when the node is at level 0 (a node not invested in gives nothing). Only a CombatOrders skill adds it (LevelIn).
+    public static (PassiveKey Key, int Value)[] CombatOrdersBonus(int combatOrdersNodeLevel) =>
+        combatOrdersNodeLevel > 0 ? CombatOrdersBonusOne : Array.Empty<(PassiveKey, int)>();
+
     // The level this skill stands at for the caster of this Build: the node level of a V skill (0: not learned), the max level of any other skill.
-    // This and Value(field, Build) are the one way a V skill reads its numbers for a caster (never MaxLevel); the generic cast path (MobWorld.WzStrike, MakeDot) reads them for every skill, and the other skills still read their max level themselves.
+    // This and Value(field, Build) are the one way a V skill reads its numbers for a caster (never MaxLevel); the generic cast path (MobWorld.WzStrike, MakeDot) reads them for every skill, and the other skills read their own effective level (LevelAt: a 4th-job passive also takes the Decent Combat Orders bonus).
     // Trap: a child of a V skill (400021029, 400021102, 400021103) is not in the Build and its VSkill is False, so child.Value(field, build) silently reads it at its max level. A child must read child.Value(field, parent.LevelIn(build)).
-    public int LevelIn(in Build build) => VSkill ? build.Passive(LevelKey(SkillId)) : MaxLevel;
+    // A CombatOrders skill (a 4th-job skill; WZ never sets combatOrders on a V or boost skill) also takes the Build's Decent Combat Orders bonus: its effective level may pass its max level (30 -> 31).
+    public int LevelIn(in Build build)
+    {
+        int level = VSkill ? build.Passive(LevelKey(SkillId)) : MaxLevel;
+        return CombatOrders ? level + build.Passive(CombatOrdersBonusKey) : level;
+    }
+
+    // The effective level of this skill when its Decent Combat Orders bonus is `levelBonus` (0 or 1): a CombatOrders skill reads one level higher, every other skill stays at its max level. The stat and passive read points that have no Build (WzSkillStats.Modifiers, SkillDef.Passives) use this.
+    public int LevelAt(int levelBonus) => CombatOrders ? MaxLevel + levelBonus : MaxLevel;
 
     // The number of a field at the caster's level. A V skill at level 0 has no numbers: a cast of it is a foreign client's (the client does not cast it, SkillCost.Pay), it fails loud.
     public double Value(string field, in Build build) =>

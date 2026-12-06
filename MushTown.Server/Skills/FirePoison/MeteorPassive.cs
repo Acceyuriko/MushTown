@@ -9,7 +9,7 @@ namespace MushTown.Skills;
 //   A hit may drop a meteor: a Resolved hit listener (Order 20, after Ignite's 10: the order the code has always had), so every WZ hit of the pipeline rolls it (a cast, a Mist Eruption blast, the first
 //   hit of a Poison Mist); a DoT tick and Ignite's wall never do. Each mob the skill hit and left alive rolls its own chance (Build passive MeteorPassive.Prop) for one
 //   meteor. Meteor Shower itself and the passive's own meteor do not roll (no chain), and a skill with NoHitTriggers (Ifrit) rolls none (the user's call, 2026-11-29).
-//   The fall is picked at random (WZ randomHit) and everyone is told at once (MeteorDropEvent); the one hit (WZ damage % at max level) lands on the mob when the fall has run its delayShowDamage
+//   The fall is picked at random (WZ randomHit) and everyone is told at once (MeteorDropEvent); the one hit (WZ damage % at the caster's effective level, 224 at 31) lands on the mob when the fall has run its delayShowDamage
 //   (MeteorFall.Due, from the Meteors container). It is one fire hit through MobWorld.ResolveWz, so Ignite may start its wall, and nothing when the mob is gone by now (the others already saw the fall).
 //   Needs: the passive's node, loaded in the cast when the Build has the passive (a hit that rolls it may land in the tick loop).
 [ServerSkill(WzSkillData.MeteorPassive)]
@@ -43,7 +43,7 @@ internal sealed class MeteorPassiveServer : SkillBehavior, IHitListener
             MsLeft = int.Parse(passive.Info[$"delayShowDamage{variant}"], CultureInfo.InvariantCulture),
             Rng = rng,
             Build = build,
-            Pct = (int)passive.Value("damage", passive.MaxLevel),
+            Pct = (int)passive.Value("damage", passive.LevelIn(build)),
             Attacker = attacker,
             CasterX = casterX,
             CasterY = casterY,

@@ -20,7 +20,7 @@ public sealed class MeteorPassive : SkillDef
     // The chance, in percent, that a mob another skill hit takes a meteor (WZ prop at max level). The meteor's damage and falls are read by the server from the same node.
     public static readonly PassiveKey Prop = new(WzSkillData.MeteorPassive, "prop");
 
-    public override IEnumerable<(PassiveKey Key, int Value)> Passives(WzSkillData wz) => new[] { (Prop, (int)wz.Value("prop", wz.MaxLevel)) };
+    public override IEnumerable<(PassiveKey Key, int Value)> Passives(WzSkillData wz, int levelBonus) => new[] { (Prop, (int)wz.Value("prop", wz.LevelAt(levelBonus))) };
 
     // The six falls link into the active's tile pictures (MeteorShower): kept by its exporter class, MushTown.Exporter/Skills/MeteorPassive.cs.
     // Order of the export: the passive's Slot must be greater than Meteor Shower's Slot (the exporter goes through the page in Slot order), because it points to the pngs the active

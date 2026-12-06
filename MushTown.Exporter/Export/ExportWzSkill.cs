@@ -55,7 +55,7 @@ public static partial class Export
             data.Desc = SkillText.WithoutNotInGame(SkillText.Lines(Fill(coloured >= 0 ? descText[..coloured] : descText, values, data.MaxLevel))); // the lines of a feature the game does not have are left out
             string effectText = exporter?.EffectText ?? Text(strNode.Nodes["h"]);
             bool atNodeLevel = data.VSkill || data.Boost; // a V skill's or a boost skill's text is filled again at the level of its node: it keeps the template
-            if (atNodeLevel) data.EffectTemplate = effectText;
+            if (atNodeLevel || data.CombatOrders) data.EffectTemplate = effectText; // a CombatOrders skill keeps it too: the skill window fills it at the effective level (31) under Decent Combat Orders
             data.Effect = atNodeLevel ? SkillText.EffectAt(data, data.MaxLevel) : SkillText.Lines(Fill(effectText, values, data.MaxLevel)); // filled the way the client does
             if (data.Kind == WzSkillData.KindPassive) data.Desc = data.Desc.Where(l => !l.StartsWith("Can be toggled")).ToList(); // a passive is always on here (the user's rule for always-on skills): no switch line (WZ has it for Ignite and Teleport Mastery)
             exporter?.AdjustText(data);
@@ -269,11 +269,14 @@ public static partial class Export
         var node = WzSkillNode(baseRoot, id);
         var common = node.Nodes["common"]!;
         var data = new WzSkillData { SkillId = id, MaxLevel = int.Parse(Text(common.Nodes["maxLevel"]), CultureInfo.InvariantCulture) };
+        data.CombatOrders = node.Nodes["combatOrders"] is { } orders && orders.GetValueEx<int>(0) != 0;
+        // A CombatOrders skill may stand at max level + 1 under Decent Combat Orders: keep the formula's numbers up to MaxLevel + 2 so level 31 (and a real Combat Orders' 32) can be read.
+        int levels = data.CombatOrders ? data.MaxLevel + 2 : data.MaxLevel;
         foreach (Wz_Node v in common.Nodes.Concat(JobAttackInfo(baseRoot, id)))
         {
             if (v.Text == "maxLevel" || v.Nodes.Count > 0) continue;
             if (v.Value is Wz_Vector vec) data.Vectors[v.Text] = new[] { vec.X, vec.Y };
-            else data.Common[v.Text] = SkillFormula.Levels(Text(v), data.MaxLevel);
+            else data.Common[v.Text] = SkillFormula.Levels(Text(v), levels);
         }
         if (node.Nodes["psdWT"] is { } byWeapon)
             foreach (Wz_Node weapon in byWeapon.Nodes)
