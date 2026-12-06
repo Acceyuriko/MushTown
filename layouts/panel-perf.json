@@ -1,0 +1,9 @@
+{
+  "_help": "The --perf live overlay in 1366x768 game pixels. x,y = the top-left of the first line; lineH = the step between two lines; fontPx = the text size; pad = the black panel's margin around the lines; bgAlpha = the panel's opacity (0..255). DEBUG builds reload this file live on save.",
+  "x": 12,
+  "y": 300,
+  "lineH": 18,
+  "fontPx": 14,
+  "pad": 6,
+  "bgAlpha": 180
+}

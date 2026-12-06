@@ -11,6 +11,7 @@ public partial class MushTownGame
 {
     protected override void UnloadContent()
     {
+        _perfLog?.Dispose(); // --perf: flush and close the run's perf log
         if (_ui != null) _ui.Dispose(); // Initialize may have thrown before LoadMenuContent ran
         if (_pixel != null) _pixel.Dispose();
         _textureFallback?.Dispose();

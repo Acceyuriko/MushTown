@@ -30,6 +30,12 @@ internal sealed class AssetLoader
     private int _batchTotal;
     private int _batchDone;
 
+    // Read-only counts for the live performance overlay (--perf): updating them while the overlay is off costs nothing
+    // worth measuring.
+    private int _totalLoaded; // every texture this loader has uploaded
+    private int _frameUploadCount; // textures uploaded this frame (every Pump of the frame added up)
+    private double _framePumpMs; // ms spent in Pump this frame (every Pump of the frame added up)
+
     public AssetLoader(string root, TextureCache textures)
     {
         _root = root;
@@ -49,6 +55,22 @@ internal sealed class AssetLoader
     // it lands in the cache, so Done >= Total means the batch is ready to draw. BeginBatch must be called before its Submits.
     public int BatchTotal => _batchTotal;
     public int BatchDone => _batchDone;
+
+    // The live performance overlay's numbers: what waits for a worker, what waits for the upload, and how much this
+    // loader has done so far. Count on the collections is thread-safe (the workers touch them).
+    public int PendingDecode => _requests.Count; // items a worker has not taken yet
+    public int PendingUpload => _ready.Count; // decoded RGBA bytes waiting for the main thread's upload
+    public int TotalLoaded => _totalLoaded; // every texture uploaded since the loader started
+    public int FrameUploadCount => _frameUploadCount; // textures this frame's Pumps uploaded, added up
+    public double PumpMs => _framePumpMs; // ms this frame's Pumps spent, added up
+
+    // Frame top (main thread): start this frame's Pump sums at zero. Every Pump of the frame adds to them.
+    public void BeginFrame()
+    {
+        _frameUploadCount = 0;
+        _framePumpMs = 0;
+    }
+
     public void BeginBatch(IEnumerable<string> images)
     {
         _batch.Clear();
@@ -72,9 +94,12 @@ internal sealed class AssetLoader
             var texture = new Texture2D(device, item.Width, item.Height);
             texture.SetData(item.Data);
             _textures[item.Image] = texture;
+            _frameUploadCount++;
+            _totalLoaded++;
             if (_batch.Remove(item.Image)) _batchDone++;
             _slots.Release(); // wake one decoder only after the upload is over
         }
+        _framePumpMs += watch.Elapsed.TotalMilliseconds; // this Pump's whole time, summed into the frame
     }
 
     public void Stop()

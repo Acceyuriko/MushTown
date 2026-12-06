@@ -118,9 +118,10 @@ public partial class MushTownGame : Game
 
     private readonly LayoutReloader _layouts;
 
-    public MushTownGame(ShotOptions shot, bool host, string? joinHost)
+    public MushTownGame(ShotOptions shot, bool host, string? joinHost, bool perf = false)
     {
         _shot = shot;
+        _perf = perf; // --perf: the live performance overlay (GamePerf.cs); a --shot never shows it
         _textures = new TextureCache(shot.Path != null ? LoadTextureFile : null);
         _rng = shot.Path != null ? new Random(1) : Random.Shared;
         _swing = new SwingActions(shot.Path != null ? new Random(1) : new Random());
@@ -130,6 +131,7 @@ public partial class MushTownGame : Game
         _deathHost.Add(new Rect(new Rectangle(0, 0, GameWidth, GameHeight))); // the popup root covers the screen; BuildDeathScene only refills its children
         _panelHosts = new[] { _invHost, _statHost, _skillHost, _questHost, _settingsHost, _shopHost }; // the panel-id order the Z row and the hit lookups use
         _assetsDir = FindAssetsDir();
+        OpenPerfLog(); // --perf: start the run's perf log (no-op without --perf or in a --shot)
         _statDesc = LoadJson<StatDescData>(Path.Combine(_assetsDir, "ui", "stat_desc.json"));
         _bgm = new BgmPlayer(Path.Combine(_assetsDir, "sound"), _shot.Path != null);
         _audio.Add(_bgm);
@@ -497,7 +499,8 @@ public partial class MushTownGame : Game
 
     protected override void Update(GameTime gameTime)
     {
-        _assetLoader?.Pump(GraphicsDevice); // upload the finished decodes in this frame's budget
+        PerfUpdateStart(); // the live overlay's Update clock (no-op without --perf)
+        PerfPump(); // upload the finished decodes in this frame's budget (timed when --perf is on)
         if (_shot.Path == null && _firstFrameDrawn && !_bgmStarted)
         {
             _bgmStarted = true;
@@ -779,6 +782,7 @@ public partial class MushTownGame : Game
 
     protected override void Draw(GameTime gameTime)
     {
+        PerfFrameTop(); // the live overlay's frame/Update clock (no-op without --perf)
         // draw the game at its own size, then blow the image up to the window
         GraphicsDevice.SetRenderTarget(_scene);
         if (_loadBeat > 0)
@@ -818,6 +822,7 @@ public partial class MushTownGame : Game
         {
             BlitScene(GraphicsDevice.PresentationParameters.BackBufferWidth, GraphicsDevice.PresentationParameters.BackBufferHeight);
             base.Draw(gameTime);
+            PerfDrawDone(); // the overlay's Draw time (after the blit, before the present)
             _firstFrameDrawn = true;
             return;
         }

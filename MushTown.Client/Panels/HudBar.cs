@@ -687,6 +687,7 @@ public partial class MushTownGame
         // one tree, one Z order: balloon, HUD, panels, windows, dialog, hand, tips.
         // The shop scene hides the HUD roots below the raise row.
         _uiScene.Draw(_gfx, _cashShopWindow.Show ? RaiseZ : int.MinValue);
+        if (_perf && _shot.Path == null) DrawPerfOverlay(); // --perf: last, so nothing covers it (never in a --shot)
     }
 
     // The art on the cursor: the piece in the inventory hand, or the action or

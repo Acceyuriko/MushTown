@@ -1,0 +1,149 @@
+using System.Diagnostics;
+using Microsoft.Xna.Framework;
+using Microsoft.Xna.Framework.Graphics;
+using MushTown.Shared;
+
+namespace MushTown.Client;
+
+// The live performance overlay (start with --perf): frame time, FPS, the Update/Draw/AssetLoader.Pump parts and the
+// loader's backlog. It is a measuring view only: it changes no game logic, and with --perf it also records one line a
+// second (the same numbers) to logs/perf-<start time>.log. A --shot never shows or logs it (there is no window and no
+// live frame), and with no --perf its cost is negligible: the drawing entry points return at once, and Pump still adds a
+// few tiny counters worth far less than the upload it times.
+public partial class MushTownGame
+{
+    private readonly bool _perf; // --perf was given: draw the overlay
+    private static readonly PanelLayout _perfLay = PanelLayout.Load(Path.Combine(LayoutsDir, "panel-perf.json"));
+
+    private long _perfUpdateTop; // tick at the top of Update (0 when --perf is off)
+    private long _perfDrawTop; // tick at the top of this frame's Draw
+    private long _perfPrevDrawTop; // tick at the previous frame's Draw: the frame time is now - this
+    private long _perfMaxStartTicks; // when the "max over ~1 s" window began
+    private double _perfFrameMs; // the frame time: the gap between two Draws (1000/FPS)
+    private double _perfMaxFrameMs; // the biggest frame time in the last ~1 s
+    private double _perfUpdateMs;
+    private double _perfDrawMs;
+
+    private string[] _perfLines = Array.Empty<string>(); // the baked strings, rebuilt a few times a second
+    private double _perfLinesAtMs; // when they are rebuilt next
+
+    private StreamWriter? _perfLog; // --perf: the run's perf log in logs/, one line a second
+    private double _perfLogAtMs; // when the next log line is due
+
+    private const double PerfTextRefreshMs = 100; // re-bake the numbers this often (a per-frame bake would skew the Draw ms it shows)
+
+    private static double PerfTicksToMs(long ticks) => ticks * 1000.0 / Stopwatch.Frequency;
+
+    // Top of Update: start the Update clock (and the frame is timed in Draw).
+    private void PerfUpdateStart()
+    {
+        if (_perf) _perfUpdateTop = Stopwatch.GetTimestamp();
+    }
+
+    // Top of Update: a new frame, so zero the loader's per-frame sums, then its one Pump. Every other Pump of the frame
+    // (the on-demand one in LoadFramesNow) adds to the same sums, and Draw reads them: the Pump ms and upload/frame are
+    // the whole frame's. The ?. keeps the --perf --shot --show case (Run with no loader) working.
+    private void PerfPump()
+    {
+        _assetLoader?.BeginFrame();
+        _assetLoader?.Pump(GraphicsDevice);
+    }
+
+    // Top of Draw: the frame time (since the last Draw), the max over ~1 s and the Update duration (Update top -> here).
+    private void PerfFrameTop()
+    {
+        if (!_perf) return;
+        long now = Stopwatch.GetTimestamp();
+        if (_perfPrevDrawTop != 0)
+        {
+            _perfFrameMs = PerfTicksToMs(now - _perfPrevDrawTop);
+            if (PerfTicksToMs(now - _perfMaxStartTicks) > 1000)
+            {
+                _perfMaxStartTicks = now;
+                _perfMaxFrameMs = _perfFrameMs;
+            }
+            else
+            {
+                _perfMaxFrameMs = Math.Max(_perfMaxFrameMs, _perfFrameMs);
+            }
+        }
+        else
+        {
+            _perfMaxStartTicks = now;
+        }
+        _perfPrevDrawTop = now;
+        if (_perfUpdateTop != 0) _perfUpdateMs = PerfTicksToMs(now - _perfUpdateTop);
+        _perfDrawTop = now;
+    }
+
+    // End of Draw (live): the time the draw itself took.
+    private void PerfDrawDone()
+    {
+        if (_perf) _perfDrawMs = PerfTicksToMs(Stopwatch.GetTimestamp() - _perfDrawTop);
+    }
+
+    // --perf: open the run's log now, so its name is the start time and it exists before the first game frame.
+    // A --shot never opens it (shot mode never draws the overlay); with no --perf this does nothing.
+    private void OpenPerfLog()
+    {
+        if (!_perf || _shot.Path != null) return;
+        string dir = Path.Combine(Path.GetDirectoryName(_assetsDir)!, "logs");
+        Directory.CreateDirectory(dir);
+        _perfLog = new StreamWriter(Path.Combine(dir, $"perf-{DateTime.Now:yyyyMMdd-HHmmss}-{Environment.ProcessId}.log")) { AutoFlush = true };
+        _perfLog.WriteLine("time\tfps\tframe_ms\tframe_max_1s_ms\tupdate_ms\tdraw_ms\tpump_ms\tdecode_q\tupload_q\tloaded\tupload_frame");
+    }
+
+    // --perf: one log line a second from the same numbers the overlay shows (no second measurement).
+    private void LogPerf()
+    {
+        if (_timeMs < _perfLogAtMs) return;
+        _perfLogAtMs = _timeMs + 1000;
+        var a = _assetLoader!; // the overlay only draws live, where the loader exists
+        double fps = _perfFrameMs > 0 ? 1000.0 / _perfFrameMs : 0;
+        _perfLog!.WriteLine($"{DateTime.Now:yyyy-MM-dd HH:mm:ss}\t{fps:0.0}\t{_perfFrameMs:0.0}\t{_perfMaxFrameMs:0.0}\t{_perfUpdateMs:0.00}\t{_perfDrawMs:0.00}\t{a.PumpMs:0.00}\t{a.PendingDecode}\t{a.PendingUpload}\t{a.TotalLoaded}\t{a.FrameUploadCount}");
+    }
+
+    // The overlay: a black panel and its lines, drawn after the HUD so nothing covers it. Live only.
+    private void DrawPerfOverlay()
+    {
+        if (_timeMs >= _perfLinesAtMs)
+        {
+            _perfLinesAtMs = _timeMs + PerfTextRefreshMs;
+            _perfLines = PerfText();
+        }
+        LogPerf(); // one log line a second, beside the text bake
+
+        int x = _perfLay.Get("x", 12), y = _perfLay.Get("y", 300);
+        int lineH = _perfLay.Get("lineH", 18), fontPx = _perfLay.Get("fontPx", 14);
+        int pad = _perfLay.Get("pad", 6);
+        var bg = new Color(0, 0, 0, _perfLay.Get("bgAlpha", 180));
+
+        var tex = new Texture2D[_perfLines.Length];
+        int w = 0;
+        for (int i = 0; i < _perfLines.Length; i++)
+        {
+            tex[i] = _ui.GetSized(_perfLines[i], fontPx);
+            if (tex[i].Width > w) w = tex[i].Width;
+        }
+        _spriteBatch.Draw(_pixel, new Rectangle(x - pad, y - pad, w + pad * 2, _perfLines.Length * lineH + pad * 2), bg);
+        for (int i = 0; i < _perfLines.Length; i++)
+            _spriteBatch.Draw(tex[i], new Vector2(x, y + i * lineH), Color.White);
+    }
+
+    // The numbers. FPS and the frame time share one source: the gap between two Draws.
+    private string[] PerfText()
+    {
+        double fps = _perfFrameMs > 0 ? 1000.0 / _perfFrameMs : 0;
+        var a = _assetLoader!; // DrawPerfOverlay only runs live, where the loader exists
+        return
+        [
+            $"FPS {fps:0.0}",
+            $"Frame {_perfFrameMs:0.0} ms  max {_perfMaxFrameMs:0.0} ms",
+            $"Update {_perfUpdateMs:0.00} ms",
+            $"Draw {_perfDrawMs:0.00} ms",
+            $"Pump {a.PumpMs:0.00} ms",
+            $"Loader  decodeQ {a.PendingDecode}  uploadQ {a.PendingUpload}",
+            $"loaded {a.TotalLoaded}  upload/frame {a.FrameUploadCount}",
+        ];
+    }
+}
