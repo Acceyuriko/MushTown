@@ -31,6 +31,7 @@ public sealed class MenuWindow : UiWindow
         (0, 0, Feature.Stat),      // Character Info
         (1, 0, Feature.Equip),     // Equipment
         (1, 2, Feature.Inventory), // Inventory
+        (1, 4, Feature.Enhance),   // Enhancement
         (2, 0, Feature.Skill),     // Skills
         (2, 1, Feature.VMatrix),   // V Matrix
         (3, 1, Feature.Quest),     // Quests
@@ -190,6 +191,7 @@ public sealed class MenuWindow : UiWindow
     {
         Feature.Stat => HotkeyAction.Stat,
         Feature.Equip => HotkeyAction.Equip,
+        Feature.Enhance => HotkeyAction.EnhanceEquip,
         Feature.Inventory => HotkeyAction.Inventory,
         Feature.Skill => HotkeyAction.Skill,
         Feature.Quest => HotkeyAction.Quest,

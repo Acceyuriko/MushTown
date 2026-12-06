@@ -9,6 +9,7 @@ internal enum Feature
     None,       // the feature the game does not have yet
     Stat,       // Character Info
     Equip,      // Equipment
+    Enhance,    // Enhancement (the Star Force / Flame / Potential window)
     Inventory,  // Inventory
     Skill,      // Skills
     Quest,      // Quests
@@ -32,6 +33,7 @@ public partial class MushTownGame
         {
             case Feature.Stat: OpenStatWindow(); break;
             case Feature.Equip: ShowWindow(HotkeyAction.Equip); break;
+            case Feature.Enhance: ShowWindow(HotkeyAction.EnhanceEquip); break;
             case Feature.Inventory: OpenInventoryWindow(); break;
             case Feature.Skill: OpenSkillWindow(); break;
             case Feature.Quest: OpenQuestWindow(); break;
