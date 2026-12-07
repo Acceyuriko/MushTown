@@ -93,7 +93,7 @@ public partial class MushTownGame
     {
         for (int cell = 0; cell < PageSlots; cell++)
             if (_save!.Slots[_page * PageSlots + cell] is { } s)
-                AddLookTextures(s.Skin, s.Equips, s.CashWorn, s.Hair, s.Face, MenuDollActions);
+                AddLookTextures(s.Skin, s.WornIds(), s.CashWorn, s.Hair, s.Face, MenuDollActions);
     }
 
     private CharaData LoadBody(string action, int skin)

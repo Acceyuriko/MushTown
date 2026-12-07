@@ -73,5 +73,5 @@ public partial class MushTownGame
 
     // The mop whooshes like a polearm; bare beginner hands swing a sword.
     private string SwingKey() =>
-        _save?.Slots[_slot]?.Equips?.Contains(ItemData.Mop) == true ? "swing_pole" : "swing_sword";
+        _save?.Slots[_slot]?.WornIds().Contains(ItemData.Mop) == true ? "swing_pole" : "swing_sword";
 }

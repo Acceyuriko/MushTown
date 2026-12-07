@@ -85,7 +85,7 @@ public class SaveTests
         Assert.AreEqual(20, chara.Use![ItemData.RedPotion]); // starter kit
         Assert.AreEqual(10, chara.Use[ItemData.BluePotion]);
         Assert.IsNull(chara.X);
-        Assert.AreEqual(StarterSlots.Length, chara.Equips!.Count); // the Fire/Poison starter set
+        Assert.AreEqual(StarterSlots.Length, chara.Gear!.Count); // the Fire/Poison starter set
     }
 
     // The WZ slot of each starter piece and the window box it fills.
@@ -103,11 +103,14 @@ public class SaveTests
     public void CreateChara_WearsThePensalirSet()
     {
         var chara = new SaveStore().CreateChara(0, 0, "mage", 210);
-        CollectionAssert.AreEqual(StarterSlots.Select(x => x.Id).ToArray(), chara.Equips);
+        CollectionAssert.AreEqual(StarterSlots.Select(x => x.Id).ToArray(), chara.WornIds());
+        Assert.IsTrue(chara.Gear!.All(p => p.Enhance == null)); // a new piece has no stars, flame or potential
+        CollectionAssert.AreEqual(Enumerable.Range(1, StarterSlots.Length).ToArray(), chara.Gear!.Select(p => p.Uid).ToArray());
+        Assert.AreEqual(StarterSlots.Length + 1, chara.NextUid);
         var defs = StarterSlots.ToDictionary(x => x.Id, x => new ItemData { ItemId = x.Id, Slot = x.Slot });
         foreach (var (id, _, box) in StarterSlots)
             Assert.IsTrue(EquipSlots.Accepts(box, id, defs), $"{id} fits {box}");
-        Assert.AreEqual(0, chara.EquipBag?.Count ?? 0); // nothing extra goes in the bag
+        Assert.AreEqual(0, chara.GearBag?.Count(p => p != null) ?? 0); // nothing extra goes in the bag
     }
 
     [TestMethod]
@@ -127,7 +130,7 @@ public class SaveTests
             store.CreateChara(0, 0, "mage", 210);
             store.Save(path);
             CollectionAssert.AreEqual(StarterSlots.Select(x => x.Id).ToArray(),
-                SaveStore.Load(path).Saves[0]!.Slots[0]!.Equips);
+                SaveStore.Load(path).Saves[0]!.Slots[0]!.WornIds());
         }
         finally
         {
@@ -185,10 +188,10 @@ public class SaveTests
             var ids = new List<int>(ItemData.StarterEquips);
             ids.AddRange(DemoSlots.All.Select(x => x.Id));
             ids.Add(ItemData.IslandRing);
-            chara.Equips = ids;
+            chara.Wear(ids.ToArray());
             store.Save(path);
             CollectionAssert.AreEqual(ids,
-                SaveStore.Load(path).Saves[0]!.Slots[0]!.Equips);
+                SaveStore.Load(path).Saves[0]!.Slots[0]!.WornIds());
         }
         finally
         {
@@ -289,7 +292,7 @@ public class SaveTests
             {
                 Name = "short",
                 UseOrder = new List<int>(),
-                EquipOrder = new List<int>(),
+                GearBag = new List<EquipPiece?>(),
                 CashOrder = new List<int>(),
                 DecOrder = new List<int>(),
             };
@@ -499,7 +502,7 @@ public class SaveTests
             var loaded = SaveStore.Load(path).Saves[0]!.Slots[0]!;
 
             CollectionAssert.AreEqual(new[] { 1701000, 1040001 }, loaded.CashWorn);
-            CollectionAssert.AreEqual(chara.Equips, loaded.Equips);
+            CollectionAssert.AreEqual(chara.WornIds(), loaded.WornIds());
         }
         finally
         {
@@ -528,7 +531,7 @@ public class SaveTests
             Assert.IsNotNull(loaded.CashWorn);
             Assert.IsNull(store.Saves[1]!.Slots[1]);
             Assert.AreEqual(Inventory.Capacity, loaded.UseOrder!.Count);
-            Assert.AreEqual(Inventory.Capacity, loaded.EquipOrder!.Count);
+            Assert.AreEqual(Inventory.Capacity, loaded.GearBag!.Count);
             Assert.AreEqual(Inventory.Capacity, loaded.CashOrder!.Count);
             Assert.AreEqual(Inventory.Capacity, loaded.DecOrder!.Count);
         }
@@ -544,15 +547,15 @@ public class SaveTests
         string path = Path.Combine(Path.GetTempPath(), $"saves-{Guid.NewGuid():N}.json");
         try
         {
-            File.WriteAllText(path, """{"Version":1,"Saves":null}""");
+            File.WriteAllText(path, """{"Version":2,"Saves":null}""");
             Assert.ThrowsException<InvalidDataException>(() => SaveStore.Load(path));
-            File.WriteAllText(path, """{"Version":1,"Saves":[null,null,null,null]}""");
+            File.WriteAllText(path, """{"Version":2,"Saves":[null,null,null,null]}""");
             Assert.ThrowsException<InvalidDataException>(() => SaveStore.Load(path));
-            File.WriteAllText(path, """{"Version":1,"Saves":[{"Slots":null}]}""");
+            File.WriteAllText(path, """{"Version":2,"Saves":[{"Slots":null}]}""");
             Assert.ThrowsException<InvalidDataException>(() => SaveStore.Load(path));
             // 61 slots breaks the 60 cap (4 nulls would just pad back up)
             string over = string.Join(",", Enumerable.Repeat("null", 61));
-            File.WriteAllText(path, """{"Version":1,"Saves":[{"Slots":[""" + over + """]}]}""");
+            File.WriteAllText(path, """{"Version":2,"Saves":[{"Slots":[""" + over + """]}]}""");
             Assert.ThrowsException<InvalidDataException>(() => SaveStore.Load(path));
         }
         finally
@@ -610,6 +613,7 @@ public class SaveTests
             // number 0 is any file from before the version field; another number is void too
             File.WriteAllText(path, json);
             Assert.IsTrue(SaveStore.Load(path).Saves.All(s => s!.Slots.All(h => h == null)));
+            Assert.AreEqual(json, File.ReadAllText(path + ".old")); // the void file is kept, not lost
             File.WriteAllText(path, json.Replace("\"Version\":0", "\"Version\":" + (SaveStore.FormatVersion + 1)));
             Assert.IsTrue(SaveStore.Load(path).Saves.All(s => s!.Slots.All(h => h == null)));
             File.WriteAllText(path, json.Replace("\"Version\":0,", "")); // no number at all
@@ -621,6 +625,7 @@ public class SaveTests
         finally
         {
             File.Delete(path);
+            File.Delete(path + ".old");
         }
     }
 }

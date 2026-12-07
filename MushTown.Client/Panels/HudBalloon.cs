@@ -58,7 +58,7 @@ public partial class MushTownGame
     private BalloonStyleData BalloonStyle()
     {
         if (_shotBalloonRing) return _balloonStyles[_shot.Path!.Contains("blue") ? 7 : 1]; // *balloonring* poses a chat ring: a shot never equips one
-        return _balloonStyles[ItemData.WornBalloonStyle(_save?.Slots[_slot]?.Equips, _items)];
+        return _balloonStyles[ItemData.WornBalloonStyle(_save?.Slots[_slot]?.WornIds(), _items)];
     }
 
     // The bubble over the head, in the tree (its lines wrap once per message).

@@ -68,19 +68,18 @@ public partial class MushTownGame
         if (chara.Job == StatTables.FirePoisonMage && _fighter.ArcaneStacks > 0 && _wzSkills.ContainsKey(WzSkillData.ArcaneAim))
             mods.Add(new(StatKey.DAMAGE_PCT, StatValueType.FLAT, _fighter.ArcaneStacks * WzSkillStats.ArcaneAim(_wzSkills).perStack, StatSource.Buff, "Arcane Aim"));
 
-        var worn = ItemData.EquipBonus(chara.Equips, _items);
+        var worn = ItemData.EquipBonus(chara.WornIds(), _items);
         _hasWeapon = worn.weapon > 0;
         if (_hasWeapon) mods.Add(new(StatKey.ATT, StatValueType.FLAT, worn.weapon, StatSource.Equipment));
         // A mage has the fixed stage; the others take the stage of the worn weapon (no weapon: no stage).
         if (StatTables.AttackSpeed(CurrentJob().Main == StatKey.INT, WornWeapon(chara)?.AttackSpeed ?? 0) is { } speed)
             mods.Add(speed);
-        mods.AddRange(ItemData.EquipModifiers(chara.Equips, _items));
+        mods.AddRange(ItemData.EquipModifiers(chara.WornIds(), _items));
         // Star Force increments of every worn piece (T-20261114000513): the stars live on the piece's EquipEnhance record.
-        if (chara.Enhance != null)
-            foreach (int id in chara.Equips ?? new List<int>())
-                if (chara.Enhance.TryGetValue(id, out var enh) && enh.Stars > 0 && _items.TryGetValue(id, out var starDef))
-                    mods.AddRange(StarForce.Modifiers(starDef, enh.Stars));
-        mods.AddRange(SetRules.Modifiers(_sets, chara.Equips));
+        foreach (var piece in chara.Gear ?? new List<EquipPiece>())
+            if (piece.Enhance is { Stars: > 0 } enh && _items.TryGetValue(piece.ItemId, out var starDef))
+                mods.AddRange(StarForce.Modifiers(starDef, enh.Stars));
+        mods.AddRange(SetRules.Modifiers(_sets, chara.WornIds()));
 
         mods.AddRange(DefaultPassives.All);
         mods.Add(DefaultPassives.MapleWarrior(StatKey.STR, chara.Str));
@@ -130,9 +129,9 @@ public partial class MushTownGame
     private ItemData? WornWeapon(CharaSlot? chara)
     {
         ItemData? weapon = null;
-        if (chara?.Equips == null) return null;
-        foreach (int id in chara.Equips)
-            if (_items.TryGetValue(id, out var item) && item.Slot == "Wp" && !item.Cash)
+        if (chara?.Gear == null) return null;
+        foreach (var piece in chara.Gear)
+            if (_items.TryGetValue(piece.ItemId, out var item) && item.Slot == "Wp" && !item.Cash)
                 weapon = item;
         return weapon;
     }

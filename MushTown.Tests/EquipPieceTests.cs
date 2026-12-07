@@ -1,0 +1,227 @@
+using MushTown.Shared;
+
+namespace MushTown.Tests;
+
+// One equipment piece = one thing: its own Uid, its own enhancement. Two pieces of one item id never share a record.
+[TestClass]
+public sealed class EquipPieceTests
+{
+    private const int Glove = 1082609; // the same kind twice
+    private const int Sword = 1302000;
+
+    private static Dictionary<int, ItemData> Defs() => new()
+    {
+        [Glove] = new ItemData { ItemId = Glove, Slot = "Gv" },
+        [Sword] = new ItemData { ItemId = Sword, Slot = "Wp" },
+    };
+
+    private static EquipEnhance Rich() => new()
+    {
+        Stars = 7,
+        Grade = PotentialGrade.Epic,
+        Flame = new List<EnhanceLine> { new(StatKey.STR, StatValueType.FLAT, 12, 3) },
+        Potential = new List<EnhanceLine> { new(StatKey.DEX, StatValueType.PERCENT, 6, 2) },
+    };
+
+    // A character with two gloves in the bag; the second one is enhanced.
+    private static (CharaSlot Chara, EquipPiece Plain, EquipPiece Strong) TwoGloves()
+    {
+        var chara = new CharaSlot { Name = "hero" }.Bag(Glove, Glove);
+        var plain = Inventory.PieceAt(chara, 0)!;
+        var strong = Inventory.PieceAt(chara, 1)!;
+        strong.Enhance = new EquipEnhance { Stars = 5 };
+        return (chara, plain, strong);
+    }
+
+    [TestMethod]
+    public void SameKindPieces_EnhancingOneLeavesTheOtherAlone()
+    {
+        var (_, plain, strong) = TwoGloves();
+
+        Assert.AreEqual(Glove, plain.ItemId);
+        Assert.AreEqual(Glove, strong.ItemId);
+        Assert.AreNotEqual(plain.Uid, strong.Uid);
+        Assert.IsNull(plain.Enhance);
+        Assert.AreEqual(5, strong.Enhance!.Stars);
+
+        strong.Enhance.Stars = 9;
+        Assert.IsNull(plain.Enhance);
+    }
+
+    [TestMethod]
+    public void Enhancement_FollowsThePiece_ThroughWearTakeOffMoveAndSort()
+    {
+        var (chara, plain, strong) = TwoGloves();
+        var defs = Defs();
+
+        Assert.IsTrue(Progression.WearPiece(chara, strong.Uid, defs));
+        Assert.AreSame(strong, chara.Gear!.Single());
+        Assert.AreEqual(5, chara.Gear!.Single().Enhance!.Stars);
+        Assert.IsNull(Inventory.FindBagPiece(chara, plain.Uid)!.Enhance);
+
+        Assert.IsTrue(Progression.WearPiece(chara, plain.Uid, defs)); // swaps: the strong one goes back to the bag
+        Assert.AreSame(plain, chara.Gear!.Single());
+        Assert.AreEqual(5, Inventory.FindBagPiece(chara, strong.Uid)!.Enhance!.Stars);
+
+        Assert.IsTrue(Progression.TakeOffPiece(chara, plain.Uid));
+        Assert.AreEqual(0, chara.Gear!.Count);
+        Assert.IsNull(Inventory.FindBagPiece(chara, plain.Uid)!.Enhance);
+        Assert.AreEqual(5, Inventory.FindBagPiece(chara, strong.Uid)!.Enhance!.Stars);
+
+        int cell = Enumerable.Range(0, Inventory.Capacity).First(c => Inventory.PieceAt(chara, c)?.Uid == strong.Uid);
+        Assert.IsTrue(Inventory.Move(chara, "equip", cell, 50));
+        Assert.AreEqual(5, Inventory.PieceAt(chara, 50)!.Enhance!.Stars);
+
+        Inventory.Sort(chara, "equip", defs);
+        Assert.AreEqual(5, Inventory.FindBagPiece(chara, strong.Uid)!.Enhance!.Stars);
+        Assert.IsNull(Inventory.FindBagPiece(chara, plain.Uid)!.Enhance);
+    }
+
+    [TestMethod]
+    public void Uids_AreUniqueAndIncreasing_AcrossEveryWayToMakeAPiece()
+    {
+        var chara = new CharaSlot { Name = "hero", Mesos = 1000 };
+        var made = new List<EquipPiece> { chara.NewPiece(Sword) };
+        Inventory.Add(chara, "equip", Glove, 3);
+        Assert.IsTrue(Shop.Buy(chara, Sword, 10, "equip", 2));
+        chara.Wear(Sword); // a Wear after the rest: still the next number
+        made.AddRange(chara.GearBag!.Where(p => p != null).Select(p => p!));
+        made.AddRange(chara.Gear!);
+
+        var uids = made.Select(p => p.Uid).ToList();
+        CollectionAssert.AreEqual(uids.Distinct().ToList(), uids);
+        Assert.AreEqual(1, uids.Min());
+        Assert.AreEqual(uids.Max() + 1, chara.NextUid);
+        Assert.IsTrue(chara.GearBag!.Where(p => p != null).Select(p => p!.Uid).SequenceEqual(new[] { 2, 3, 4, 5, 6 })); // bag order = making order
+    }
+
+    [TestMethod]
+    public void Uids_AreNotReused_AfterAPieceIsRemoved()
+    {
+        var chara = new CharaSlot().Bag(Glove, Glove);
+        int last = Inventory.PieceAt(chara, 1)!.Uid;
+        Assert.IsTrue(Inventory.RemovePiece(chara, last));
+
+        Inventory.Add(chara, "equip", Glove, 1);
+
+        Assert.IsTrue(chara.GearBag!.Where(p => p != null).Min(p => p!.Uid) < last);
+        Assert.AreEqual(last + 1, chara.GearBag!.Where(p => p != null).Max(p => p!.Uid));
+    }
+
+    [TestMethod]
+    public void Shop_BuyThree_GivesThreeUids_AndSellPieceTakesOnlyThatOne()
+    {
+        var chara = new CharaSlot { Mesos = 1000 };
+        Assert.IsTrue(Shop.Buy(chara, Glove, 100, "equip", 3));
+        var pieces = Enumerable.Range(0, 3).Select(c => Inventory.PieceAt(chara, c)!).ToList();
+        Assert.AreEqual(3, pieces.Select(p => p.Uid).Distinct().Count());
+        pieces[1].Enhance = new EquipEnhance { Stars = 3 };
+
+        Assert.IsTrue(Shop.SellPiece(chara, pieces[0].Uid, 100));
+
+        Assert.AreEqual(750, chara.Mesos); // 1000 - 300 + 50
+        Assert.IsNull(Inventory.FindBagPiece(chara, pieces[0].Uid));
+        Assert.AreSame(pieces[1], Inventory.FindBagPiece(chara, pieces[1].Uid));
+        Assert.AreEqual(3, Inventory.FindBagPiece(chara, pieces[1].Uid)!.Enhance!.Stars);
+        Assert.AreSame(pieces[2], Inventory.FindBagPiece(chara, pieces[2].Uid));
+        Assert.IsFalse(Shop.SellPiece(chara, pieces[0].Uid, 100)); // already gone
+    }
+
+    [TestMethod]
+    public void CarryHand_HoldsAndWearsTheClickedPiece()
+    {
+        var (chara, plain, strong) = TwoGloves();
+        var defs = Defs();
+        var hand = new CarryHand();
+
+        Assert.AreEqual(HandAct.Moved, hand.Click(chara, "equip", Glove, defs, 100, 100, 1000, 1));
+        Assert.AreEqual(strong.Uid, hand.Uid);
+        Assert.AreEqual(HandAct.Wore, hand.Click(chara, "equip", Glove, defs, 100, 100, 1200, 1));
+
+        Assert.AreSame(strong, chara.Gear!.Single());
+        Assert.AreEqual(5, chara.Gear!.Single().Enhance!.Stars);
+        Assert.AreSame(plain, Inventory.PieceAt(chara, 0));
+    }
+
+    [TestMethod]
+    public void CarryHand_TheHeldPieceMovedAway_IsNoLongerThere()
+    {
+        var (chara, _, strong) = TwoGloves();
+        var defs = Defs();
+        var hand = new CarryHand();
+        hand.Click(chara, "equip", Glove, defs, 100, 100, 1000, 1);
+
+        Inventory.Move(chara, "equip", 1, 0); // the two gloves swap cells: cell 1 now holds the other piece
+
+        Assert.IsFalse(hand.StillThere(chara));
+        Assert.AreEqual(strong.Uid, Inventory.PieceAt(chara, 0)!.Uid);
+    }
+
+    [TestMethod]
+    public void SaveLoad_KeepsEveryUidAndEnhancement_AndNextUidNeverGoesBack()
+    {
+        string path = Path.Combine(Path.GetTempPath(), $"saves-pieces-{Guid.NewGuid():N}.json");
+        try
+        {
+            var store = new SaveStore();
+            var chara = store.CreateChara(0, 0, "hero", 210);
+            chara.Bag(Glove, Glove, Sword);
+            Inventory.PieceAt(chara, 1)!.Enhance = Rich();
+            chara.Gear![0].Enhance = new EquipEnhance { Stars = 3 };
+            // the highest Uid goes away: NextUid must still be past it after the round trip
+            int top = Inventory.PieceAt(chara, 2)!.Uid;
+            Assert.IsTrue(Inventory.RemovePiece(chara, top));
+            store.Save(path);
+
+            var loaded = SaveStore.Load(path).Saves[0]!.Slots[0]!;
+
+            CollectionAssert.AreEqual(chara.Gear!.Select(p => p.Uid).ToArray(), loaded.Gear!.Select(p => p.Uid).ToArray());
+            CollectionAssert.AreEqual(chara.Gear!.Select(p => p.ItemId).ToArray(), loaded.Gear!.Select(p => p.ItemId).ToArray());
+            Assert.AreEqual(3, loaded.Gear![0].Enhance!.Stars);
+            Assert.IsNull(loaded.Gear![1].Enhance);
+            for (int c = 0; c < Inventory.Capacity; c++)
+                Assert.AreEqual(Inventory.PieceAt(chara, c)?.Uid, Inventory.PieceAt(loaded, c)?.Uid, $"cell {c}");
+            var rich = Inventory.PieceAt(loaded, 1)!.Enhance!;
+            Assert.AreEqual(7, rich.Stars);
+            Assert.AreEqual(PotentialGrade.Epic, rich.Grade);
+            CollectionAssert.AreEqual(Rich().Flame, rich.Flame);
+            CollectionAssert.AreEqual(Rich().Potential, rich.Potential);
+            Assert.IsNull(Inventory.PieceAt(loaded, 0)!.Enhance);
+            Assert.AreEqual(chara.NextUid, loaded.NextUid);
+            Assert.IsTrue(loaded.NextUid > top);
+            Assert.AreEqual(top + 1, loaded.NewPiece(Sword).Uid); // not the removed Uid again
+        }
+        finally
+        {
+            File.Delete(path);
+        }
+    }
+
+    [TestMethod]
+    public void Load_OldFormatFile_DoesNotThrow_IsKeptAsOld_AndLogsOneLine()
+    {
+        string path = Path.Combine(Path.GetTempPath(), $"saves-oldformat-{Guid.NewGuid():N}.json");
+        string oldPath = path + ".old";
+        try
+        {
+            string old = "{\"Version\":1,\"Saves\":[{\"Slots\":[{\"Name\":\"hero\",\"Equips\":[1004230,1052800],\"EquipBag\":{\"1372207\":2},\"EquipOrder\":[1372207,1372207],\"Enhance\":{\"1004230\":{\"Stars\":5}}}]}]}";
+            File.WriteAllText(path, old);
+            var lines = new List<string>();
+
+            var loaded = SaveStore.Load(path, null, lines.Add);
+
+            Assert.IsTrue(loaded.Saves.All(s => s!.Slots.All(h => h == null)));
+            Assert.AreEqual(SaveStore.MaxSaves, loaded.Saves.Count);
+            Assert.IsFalse(File.Exists(path)); // the old bytes sit in .old
+            Assert.AreEqual(old, File.ReadAllText(oldPath));
+            Assert.AreEqual(1, lines.Count);
+            StringAssert.Contains(lines[0], ".old");
+            loaded.CreateChara(0, 0, "hero", 210); // the slot and the name are free
+        }
+        finally
+        {
+            File.Delete(path);
+            File.Delete(oldPath);
+        }
+    }
+}

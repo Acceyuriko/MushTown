@@ -253,7 +253,7 @@ public partial class MushTownGame
                 DrawAvatar(fx, fy, "walk1", _walkFrame, faceRight, s);
             }
             else DrawAvatar(fx, fy, "stand1", 0, faceRight, s);
-            DrawName(fx, fy + CharLayout.TagDown, s.Name, PlateFor(s.Equips));
+            DrawName(fx, fy + CharLayout.TagDown, s.Name, PlateFor(s.WornIds()));
         }
     }
 }

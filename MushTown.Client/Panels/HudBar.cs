@@ -367,13 +367,12 @@ public partial class MushTownGame
         if (WindowFor(HotkeyAction.EnhanceEquip) is not EnhanceWindow window || !window.Show) return false;
         if (RootOf(_uiScene.TopAt(gx, gy)) != window.Host) return false;
         if (!window.ItemSlotContains(gx, gy)) return false;
-        int id;
-        bool fromBag;
-        if (WornHeld) { if (_wornHeldCash) return false; id = _wornHeldId; fromBag = false; }
-        else if (!_hand.Empty && _hand.Kind == "equip") { id = _hand.Id; fromBag = true; }
+        int id, uid;
+        if (WornHeld) { if (_wornHeldCash) return false; id = _wornHeldId; uid = Chara!.Gear!.First(p => p.ItemId == id).Uid; } // A2: a worn hand knows only the item id, so the first worn piece of it goes in
+        else if (!_hand.Empty && _hand.Kind == "equip") { id = _hand.Id; uid = _hand.Uid; }
         else return false;
         if (!window.CanEnhancePiece(id)) return false;
-        window.SelectPiece(id, fromBag);
+        window.SelectPiece(uid);
         if (WornHeld) ClearWornHand(); else _hand.Return();
         return true;
     }
@@ -481,7 +480,7 @@ public partial class MushTownGame
         _uiScene.Add(held);
         var tips = new GameObject { NoHit = true, Z = TipZ }; // the last thing drawn: no layer can cover a tip
         tips.Add(new TipAnchor());
-        tips.Add(new EquipTip(() => Chara?.Equips, _sets, PanelLayout.Load(Path.Combine(LayoutsDir, "panel-itemtip.json"))));
+        tips.Add(new EquipTip(() => Chara?.WornIds(), _sets, PanelLayout.Load(Path.Combine(LayoutsDir, "panel-itemtip.json"))));
         tips.Add(new Tips(this, () => _hand.Empty && !Holding && !WornHeld, _items, _invLay, _statLay));
         _uiScene.Add(tips);
         SyncLayers(); // shots skip Update: without this the panels and windows draw empty there (first Update no-ops)

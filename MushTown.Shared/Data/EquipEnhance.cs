@@ -9,9 +9,8 @@ public readonly record struct EnhanceLine(StatKey Key, StatValueType Type, int V
 public enum PotentialGrade { None, Rare, Epic, Unique, Legendary }
 
 // What one equipment piece carries beyond its item id: Star Force stars, the flame lines and the potential grade with
-// its lines. A piece that was never enhanced has no record at all, so every reader must treat a missing record as
-// 0 stars and no lines. The key of the record is the item id: the same id twice shares one record (the bag allows two
-// copies of one id; nothing in the game gives two yet).
+// its lines. A piece that was never enhanced has no record at all (EquipPiece.Enhance null), so every reader must treat
+// a missing record as 0 stars and no lines. The record belongs to one piece (EquipPiece), not to its item id.
 public sealed class EquipEnhance
 {
     public const int FlameLines = 4;

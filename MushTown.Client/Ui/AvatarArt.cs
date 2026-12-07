@@ -95,7 +95,7 @@ public partial class MushTownGame
     private int DrawAvatar(int feetX, int feetY, string action, int frame, bool facingRight, CharaSlot? chara = null,
         float scale = 1f, Color? tint = null)
         => DrawAvatar(feetX, feetY, action, frame, facingRight,
-            chara?.Skin ?? 0, chara?.Equips, chara?.CashWorn,
+            chara?.Skin ?? 0, chara?.WornIds(), chara?.CashWorn,
             chara?.Hair ?? ItemData.DefaultHair, chara?.Face ?? ItemData.DefaultFace, scale, tint);
 
     // Remote peers have no CharaSlot: their five look fields come straight

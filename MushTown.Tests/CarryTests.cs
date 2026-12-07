@@ -28,10 +28,10 @@ public sealed class CarryTests
             Hp = 10,
             Mp = 5,
             Use = new Dictionary<int, int> { [Red] = 3 },
-            EquipBag = new Dictionary<int, int> { [Sword] = 1 },
-            Equips = new List<int>(),
+            Gear = new List<EquipPiece>(),
         };
         Inventory.Ensure(chara);
+        Inventory.Add(chara, "equip", Sword, 1);
         return chara;
     }
 
@@ -108,12 +108,12 @@ public sealed class CarryTests
         var c = Chara();
         var hand = new CarryHand();
         Assert.AreEqual(HandAct.Moved, hand.Click(c, "equip", Sword, defs, Progression.MaxHp(c.Level), Progression.MaxMp(c.Level), 1000, 0));
-        Assert.AreEqual(1, c.EquipBag![Sword]);
+        Assert.AreEqual(1, Inventory.Count(c, "equip", Sword));
         Assert.AreEqual(HandAct.Wore, hand.Click(c, "equip", Sword, defs, Progression.MaxHp(c.Level), Progression.MaxMp(c.Level), 1200, 0));
         Assert.IsTrue(hand.Empty);
-        Assert.AreEqual(1, c.Equips!.Count(w => w == Sword));
-        Assert.IsFalse(c.EquipBag.ContainsKey(Sword));
-        Assert.AreEqual(0, c.EquipOrder![0]);
+        Assert.AreEqual(1, c.WornIds().Count(w => w == Sword));
+        Assert.AreEqual(0, Inventory.Count(c, "equip", Sword));
+        Assert.AreEqual(0, Inventory.SlotId(c, "equip", 0));
     }
 
     [TestMethod]
@@ -121,17 +121,14 @@ public sealed class CarryTests
     {
         var defs = Defs();
         var c = Chara();
-        c.EquipBag = new Dictionary<int, int> { [Sword] = 1, [Axe] = 1 };
-        Inventory.Ensure(c);
+        Inventory.Add(c, "equip", Axe, 1);
         var hand = new CarryHand();
 
         Assert.AreEqual(HandAct.Moved, hand.Click(c, "equip", Sword, defs, Progression.MaxHp(c.Level), Progression.MaxMp(c.Level), 1000, 0));
         Assert.AreEqual(HandAct.Moved, hand.Click(c, "equip", Axe, defs, Progression.MaxHp(c.Level), Progression.MaxMp(c.Level), 1100, 1));
         Assert.IsTrue(hand.Empty);
-        Assert.AreEqual(Axe, c.EquipOrder![0]);
-        Assert.AreEqual(Sword, c.EquipOrder[1]);
-        Assert.AreEqual(1, c.EquipBag[Axe]);
-        Assert.AreEqual(1, c.EquipBag[Sword]);
+        Assert.AreEqual(Axe, Inventory.SlotId(c, "equip", 0));
+        Assert.AreEqual(Sword, Inventory.SlotId(c, "equip", 1));
     }
 
     [TestMethod]

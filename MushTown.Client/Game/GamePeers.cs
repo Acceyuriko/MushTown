@@ -73,7 +73,7 @@ public partial class MushTownGame
         if (chara == null) return;
         _charaPlate.HasName = true;
         _charaPlate.Name = chara.Name;
-        _charaPlate.Plate = PlateFor(chara.Equips);
+        _charaPlate.Plate = PlateFor(chara.WornIds());
     }
 
     // One cast of a peer: its effect, or the block art of a shield; Rope Lift also puts the hook and chain up (the caster's place and the target height it sent).

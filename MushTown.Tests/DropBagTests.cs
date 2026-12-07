@@ -8,7 +8,7 @@ namespace MushTown.Tests;
 public sealed class DropBagTests
 {
     [TestMethod]
-    public void EquipSource_GoesToEquipBagAndEquipOrder()
+    public void EquipSource_GoesToTheEquipBag()
     {
         var chara = new CharaSlot();
         var data = new ItemData { ItemId = ItemData.Mop, Slot = "Wp" };
@@ -16,8 +16,8 @@ public sealed class DropBagTests
         string tab = DropBagRule.FromSource("equip", data);
         Assert.AreEqual("equip", tab);
         Assert.IsTrue(Inventory.Add(chara, tab, ItemData.Mop, 1));
-        Assert.AreEqual(1, chara.EquipBag![ItemData.Mop]);
-        Assert.AreEqual(ItemData.Mop, chara.EquipOrder![0]);
+        Assert.AreEqual(1, Inventory.Count(chara, "equip", ItemData.Mop));
+        Assert.AreEqual(ItemData.Mop, Inventory.SlotId(chara, "equip", 0));
     }
 
     [TestMethod]
@@ -73,7 +73,7 @@ public sealed class DropBagTests
         Assert.IsTrue(Inventory.Add(chara, tab, ItemData.LongSword, 1));
         Assert.AreEqual(1, chara.DecBag![ItemData.LongSword]);
         Assert.AreEqual(ItemData.LongSword, chara.DecOrder![0]);
-        Assert.IsNull(chara.EquipBag);
+        Assert.IsNull(chara.GearBag);
     }
 
     [TestMethod]

@@ -31,21 +31,24 @@ public partial class MushTownGame
     // The demo bag's old shop gear goes, so the inventory page keeps the demo
     // ring. The backup coupons and cash armor prove the W5 look in the static
     // shots.
+    private static void DropDemoPiece(CharaSlot chara, int itemId) =>
+        Inventory.RemovePiece(chara, chara.GearBag!.First(p => p?.ItemId == itemId)!.Uid);
+
     private void DressDemoForShot(bool extended = false)
     {
         var chara = _save!.Slots[_slot]!;
-        chara.Equips = new List<int>(ItemData.StarterEquips);
+        chara.Gear = ItemData.StarterEquips.Select(chara.NewPiece).ToList();
         foreach (int id in new[] { ItemData.LongSword, ItemData.LolicoArmor })
-            Inventory.Remove(chara, "equip", id, 1);
+            DropDemoPiece(chara, id);
         if (extended)
         {
-            chara.Equips.Add(ItemData.IslandRing);
-            Inventory.Remove(chara, "equip", ItemData.IslandRing, 1);
+            chara.Gear.Add(chara.NewPiece(ItemData.IslandRing));
+            DropDemoPiece(chara, ItemData.IslandRing);
             foreach (int id in ItemData.DemoSlotGear)
             {
-                if (chara.Equips.Any(worn => _items[worn].Slot == _items[id].Slot)) continue; // the starter kit already fills this slot
-                chara.Equips.Add(id);
-                Inventory.Remove(chara, "equip", id, 1);
+                if (chara.Gear.Any(worn => _items[worn.ItemId].Slot == _items[id].Slot)) continue; // the starter kit already fills this slot
+                chara.Gear.Add(chara.NewPiece(id));
+                DropDemoPiece(chara, id);
             }
         }
         Inventory.Add(chara, "dec", ItemData.LolicoArmor, 1);
@@ -87,13 +90,12 @@ public partial class MushTownGame
             Str = 28,
             Dex = 10,
             Use = new Dictionary<int, int> { { ItemData.RedPotion, 20 }, { ItemData.BluePotion, 10 }, { ItemData.Nodestone, SaveStore.NewCharaNodestones } },
-            Equips = new List<int>(ItemData.StarterEquips),
-            EquipBag = new Dictionary<int, int> { { ItemData.IslandRing, 1 }, { ItemData.LongSword, 1 }, { ItemData.LolicoArmor, 1 } },
             KeyPresets = DemoPresets(),
         };
-        foreach (int id in ItemData.DemoSlotGear) chara.EquipBag[id] = 1;
+        chara.Gear = ItemData.StarterEquips.Select(chara.NewPiece).ToList();
         Inventory.GiveCashDefaults(chara);
         Inventory.Ensure(chara);
+        foreach (int id in new[] { ItemData.IslandRing, ItemData.LongSword, ItemData.LolicoArmor }.Concat(ItemData.DemoSlotGear)) Inventory.Add(chara, "equip", id, 1);
         return chara;
     }
 

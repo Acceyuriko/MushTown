@@ -471,7 +471,7 @@ public partial class MushTownGame : Game
         var list = new List<string>();
         void Add(string image) { if (seen.Add(image)) list.Add(image); }
         var chara = _save?.Slots[_slot];
-        EachLookImage(chara?.Skin ?? 0, chara?.Equips, chara?.CashWorn,
+        EachLookImage(chara?.Skin ?? 0, chara?.WornIds(), chara?.CashWorn,
             chara?.Hair ?? ItemData.DefaultHair, chara?.Face ?? ItemData.DefaultFace, Net.Actions, Add);
         foreach (var s in _map.Npcs)
             foreach (string image in LifeIdle(0, s.NpcId).Images) Add(image);

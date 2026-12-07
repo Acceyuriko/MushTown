@@ -36,7 +36,7 @@ public sealed class EquipSlotsTests
     [TestMethod]
     public void Worn_WeaponFillsWeaponOnly()
     {
-        var chara = new CharaSlot { Equips = new List<int> { 1 } };
+        var chara = new CharaSlot().Wear(1);
 
         CollectionAssert.AreEqual(new[] { ("weapon", 1) }, EquipSlots.Worn(chara, Defs));
     }
@@ -44,7 +44,7 @@ public sealed class EquipSlotsTests
     [TestMethod]
     public void Worn_CoatFillsTopOnly()
     {
-        var chara = new CharaSlot { Equips = new List<int> { 2 } };
+        var chara = new CharaSlot().Wear(2);
 
         CollectionAssert.AreEqual(new[] { ("top", 2) }, EquipSlots.Worn(chara, Defs));
     }
@@ -52,25 +52,25 @@ public sealed class EquipSlotsTests
     [TestMethod]
     public void Worn_OverallFillsTopOnly()
     {
-        var chara = new CharaSlot { Equips = new List<int> { 7 } };
+        var chara = new CharaSlot().Wear(7);
 
         CollectionAssert.AreEqual(new[] { ("top", 7) }, EquipSlots.Worn(chara, Defs));
-        Assert.IsTrue(EquipSlots.BottomLocked(chara.Equips, Defs));
+        Assert.IsTrue(EquipSlots.BottomLocked(chara.WornIds(), Defs));
     }
 
     [TestMethod]
     public void Worn_TopAndPantsDoNotLockBottom()
     {
-        var chara = new CharaSlot { Equips = new List<int> { 2, 8 } };
+        var chara = new CharaSlot().Wear(2, 8);
 
         CollectionAssert.AreEqual(new[] { ("top", 2), ("bottom", 8) }, EquipSlots.Worn(chara, Defs));
-        Assert.IsFalse(EquipSlots.BottomLocked(chara.Equips, Defs));
+        Assert.IsFalse(EquipSlots.BottomLocked(chara.WornIds(), Defs));
     }
 
     [TestMethod]
     public void Worn_PantsAndShoesFillTheirBoxes()
     {
-        var chara = new CharaSlot { Equips = new List<int> { 8, 9 } };
+        var chara = new CharaSlot().Wear(8, 9);
 
         CollectionAssert.AreEqual(new[] { ("bottom", 8), ("shoes", 9) }, EquipSlots.Worn(chara, Defs));
     }
@@ -78,7 +78,7 @@ public sealed class EquipSlotsTests
     [TestMethod]
     public void Worn_EveryExtendedSlotFillsItsBox()
     {
-        var chara = new CharaSlot { Equips = Enumerable.Range(10, 13).ToList() };
+        var chara = new CharaSlot().Wear(Enumerable.Range(10, 13).ToArray());
 
         CollectionAssert.AreEqual(new[]
         {
@@ -93,7 +93,7 @@ public sealed class EquipSlotsTests
     {
         var defs = DemoSlots.All.ToDictionary(
             x => x.Id, x => new ItemData { ItemId = x.Id, Slot = x.Slot });
-        var chara = new CharaSlot { Equips = DemoSlots.All.Select(x => x.Id).ToList() };
+        var chara = new CharaSlot().Wear(DemoSlots.All.Select(x => x.Id).ToArray());
 
         CollectionAssert.AreEqual(
             DemoSlots.All.Select(x => (x.Box, x.Id)).ToArray(),
@@ -116,7 +116,7 @@ public sealed class EquipSlotsTests
     [TestMethod]
     public void Worn_RingFillsRingBox()
     {
-        var chara = new CharaSlot { Equips = new List<int> { 5 } };
+        var chara = new CharaSlot().Wear(5);
 
         CollectionAssert.AreEqual(new[] { ("ring1", 5) }, EquipSlots.Worn(chara, Defs));
     }
@@ -136,7 +136,7 @@ public sealed class EquipSlotsTests
     public void Worn_EmptyOrUnknownIdFillsNothing()
     {
         Assert.AreEqual(0, EquipSlots.Worn(new CharaSlot(), Defs).Count);
-        Assert.AreEqual(0, EquipSlots.Worn(new CharaSlot { Equips = new List<int> { 99 } }, Defs).Count);
+        Assert.AreEqual(0, EquipSlots.Worn(new CharaSlot().Wear(99), Defs).Count);
     }
 
     [TestMethod]

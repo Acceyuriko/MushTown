@@ -713,12 +713,11 @@ public sealed class NetTests
         throw new InvalidOperationException("unreachable");
     }
 
-    private static CharaSlot Look(int skin, int hair, int face, int[] cashWorn, int[] equips) => new()
+    private static CharaSlot Look(int skin, int hair, int face, int[] cashWorn, int[] equips) => new CharaSlot
     {
         Skin = skin,
         Hair = hair,
         Face = face,
         CashWorn = cashWorn.ToList(),
-        Equips = equips.ToList(),
-    };
+    }.Wear(equips);
 }

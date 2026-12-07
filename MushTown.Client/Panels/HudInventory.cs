@@ -150,7 +150,7 @@ public partial class MushTownGame
         if (RootOf(_uiScene.TopAt(gx, gy)) != window.Host) return false;
         if (window.SlotAt(gx, gy) is not { } slot
             || !EquipSlots.Accepts(slot, _hand.Id, _items)) return false;
-        if (Chara is not { } chara || !Progression.WearEquip(chara, _hand.Id, _items)) return false;
+        if (Chara is not { } chara || !Progression.WearPiece(chara, _hand.Uid, _items)) return false;
         FinishWornDrop(window);
         return true;
     }
@@ -191,7 +191,7 @@ public partial class MushTownGame
         if (chara == null) return false;
         int count = Inventory.Count(chara, _hand.Kind!, _hand.Id);
         if (count == 0) return false;
-        if (count == 1)
+        if (count == 1 || _hand.Kind == "equip") // equipment drops one piece at a time: the held one
         {
             DropFromBag(chara, _hand.Kind!, _hand.Id, 1);
             return true;
@@ -230,7 +230,8 @@ public partial class MushTownGame
         bool online = _net != null && _net.Connected;
         if (!online && _localWorld == null) return;
         if (online && !_net!.SendDropItem(id, count, kind)) return; // send failed: bag stays
-        if (!Inventory.Remove(chara, kind, id, count)) return;
+        bool removed = kind == "equip" ? Inventory.RemovePiece(chara, _hand.Uid) : Inventory.Remove(chara, kind, id, count);
+        if (!removed) return;
         _hand.Return();
         if (!online)
         {

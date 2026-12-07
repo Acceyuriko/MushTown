@@ -79,8 +79,8 @@ public partial class MushTownGame
         Window.TextInput += (_, e) => MenuTextInput(e.Character);
         if (_shot.Path == null && !_host && _joinHost == null) // real menu session only: CLI never touches saves
         {
-            _store = SaveStore.Load(_savesPath, InputController.IsSingleKey);
             _rollLog ??= new RollLog(NetLogPath());
+            _store = SaveStore.Load(_savesPath, InputController.IsSingleKey, _rollLog.Write);
             _screen = Screen.Saves; // every launch starts at saves (no session skip)
         }
         if (_shot.Path != null) InitializeShotScreen(shotScreen); // every shot rides on the demo save: the HUD, the name plate and the panels read it

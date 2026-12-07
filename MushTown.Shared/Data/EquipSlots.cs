@@ -62,8 +62,8 @@ public static class EquipSlots
     public static List<(string Slot, int Id)> Worn(CharaSlot chara, IReadOnlyDictionary<int, ItemData> defs)
     {
         var list = new List<(string, int)>();
-        foreach (int id in chara.Equips ?? new List<int>())
-            Add(list, chara, id, defs, cash: false);
+        foreach (var piece in chara.Gear ?? new List<EquipPiece>())
+            Add(list, chara, piece.ItemId, defs, cash: false);
         return list;
     }
 

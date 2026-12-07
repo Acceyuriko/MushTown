@@ -91,7 +91,7 @@ public partial class MushTownGame
         if (chara != null)
         {
             _net?.SendAppearance(chara);
-            AddLookTextures(chara.Skin, chara.Equips, chara.CashWorn, chara.Hair, chara.Face, Net.Actions);
+            AddLookTextures(chara.Skin, chara.WornIds(), chara.CashWorn, chara.Hair, chara.Face, Net.Actions);
         }
     }
 
@@ -99,7 +99,7 @@ public partial class MushTownGame
     private void PushName()
     {
         var chara = _save?.Slots[_slot];
-        if (chara != null) _net?.SendName(chara.Name, PlateFor(chara.Equips));
+        if (chara != null) _net?.SendName(chara.Name, PlateFor(chara.WornIds()));
     }
 
     // Our quest state, so the server judges from its own copy (same skip).

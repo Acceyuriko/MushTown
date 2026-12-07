@@ -134,7 +134,7 @@ public partial class MushTownGame
         if (shotScreen is "stat" or "stat2" or "stat200" or "equipui" or "equipsetpart" or "enhance" or "decorations" or "hud" || (shotScreen == null && _shot.Job != 0))
             DressDemoForShot(shotScreen is "equipui" or "decorations");
         if (shotScreen == "equipsetpart") // three of the six set pieces worn: hat, overall, wand
-            _save!.Slots[_slot]!.Equips!.RemoveAll(id => id is ItemData.StarterGloves or ItemData.StarterShoes or ItemData.StarterCape);
+            _save!.Slots[_slot]!.Gear!.RemoveAll(piece => piece.ItemId is ItemData.StarterGloves or ItemData.StarterShoes or ItemData.StarterCape);
         if (shotScreen == "fashionworn")
         {
             DressDemoForShot();
@@ -169,10 +169,10 @@ public partial class MushTownGame
         if (shotScreen == "enhance") // the enhancement window: --tab picks the page, --stars picks the star count (default 17) on the first worn piece
         {
             var enh = (EnhanceWindow)WindowFor(HotkeyAction.EnhanceEquip)!;
-            int id = PoseEnhance();
+            int uid = PoseEnhance();
             enh.ShowPage(_shot.Tab ?? EnhancePage.Star);
             ShowWindow(HotkeyAction.EnhanceEquip);
-            if (id != 0) enh.SelectPiece(id, fromBag: false);
+            if (uid != 0) enh.SelectPiece(uid);
         }
         if (shotScreen is "skill" or "skillscroll") { _showSkill = true; _skillTab = _shot.SkillTab; PoseVLevel(); }
         if (shotScreen == "skillscroll") _skillScroll = int.MaxValue; // the beginner list at its end (the build clamps it)
@@ -384,15 +384,14 @@ public partial class MushTownGame
 
     // --screen enhance: the first worn piece of the demo carries the numbers the three pages show (17 stars, a four-line
     // flame, an Epic potential; --stars overrides the star count). They are staged for the picture only: the tickets named
-    // in HudEnhance.cs own the real rolls, and the window reads whatever the piece's record holds. Returns the piece id.
+    // in HudEnhance.cs own the real rolls, and the window reads whatever the piece's record holds. Returns the piece's Uid.
     private int PoseEnhance()
     {
         var chara = _save!.Slots[_slot]!;
         var worn = EquipSlots.Worn(chara, _items);
         if (worn.Count == 0) return 0;
-        int id = worn[0].Id;
-        chara.Enhance ??= new Dictionary<int, EquipEnhance>();
-        chara.Enhance[id] = new EquipEnhance
+        var piece = chara.Gear!.First(p => p.ItemId == worn[0].Id);
+        piece.Enhance = new EquipEnhance
         {
             Stars = _shot.Stars >= 0 ? _shot.Stars : 17,
             Grade = PotentialGrade.Epic,
@@ -410,6 +409,6 @@ public partial class MushTownGame
                 new(StatKey.MAX_HP, StatValueType.PERCENT, 3, 2),
             },
         };
-        return id;
+        return piece.Uid;
     }
 }

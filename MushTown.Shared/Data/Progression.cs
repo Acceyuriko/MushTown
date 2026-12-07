@@ -235,26 +235,25 @@ public static class Progression
         return true;
     }
 
-    // Wears one from the EQUIP bag. Same slot replaces same slot; an overall
+    // Wears one piece from the EQUIP bag (by its Uid). Same slot replaces same slot; an overall
     // occupies the top and bottom area, so it swaps out a top and pants, and a
-    // top or pants swaps out an overall. True when worn.
-    public static bool WearEquip(CharaSlot chara, int id, IReadOnlyDictionary<int, ItemData> defs)
+    // top or pants swaps out an overall. The very pieces move (their Uid and enhancement stay), the old ones into the bag.
+    // True when worn; false when no bag cell holds that Uid or the old pieces would not fit.
+    public static bool WearPiece(CharaSlot chara, int uid, IReadOnlyDictionary<int, ItemData> defs)
     {
-        var def = defs[id]; // callers only pass loaded equips (client boot proves their slots)
-        chara.Equips ??= new List<int>();
-        var old = new List<int>();
-        foreach (int worn in chara.Equips)
-            if (defs.TryGetValue(worn, out var wd) && SameBodyArea(wd.Slot, def.Slot))
-                old.Add(worn);
-        // Removing the new item frees one cell; the old pieces need one each.
+        if (Inventory.FindBagPiece(chara, uid) is not { } piece) return false;
+        var def = defs[piece.ItemId]; // callers only pass loaded equips (client boot proves their slots)
+        chara.Gear ??= new List<EquipPiece>();
+        var old = chara.Gear.Where(worn => defs.TryGetValue(worn.ItemId, out var wd) && SameBodyArea(wd.Slot, def.Slot)).ToList();
+        // Removing the new piece frees one cell; the old pieces need one each.
         if (Inventory.Used(chara, "equip") - 1 + old.Count > Inventory.Capacity) return false;
-        if (!Inventory.Remove(chara, "equip", id, 1)) return false;
-        foreach (int oldId in old)
+        Inventory.RemovePiece(chara, uid);
+        foreach (var oldPiece in old)
         {
-            chara.Equips.Remove(oldId);
-            Inventory.Add(chara, "equip", oldId, 1); // the precheck above guarantees room
+            chara.Gear.Remove(oldPiece);
+            Inventory.AddPiece(chara, oldPiece); // the precheck above guarantees room
         }
-        chara.Equips.Add(id);
+        chara.Gear.Add(piece);
         return true;
     }
 
@@ -263,15 +262,14 @@ public static class Progression
         || (b == "MaPn" && a is "Ma" or "Pn")
         || (a == "MaPn" && b is "Ma" or "Pn");
 
-    // Takes one off, back to the bag. Unworn slots do nothing. A hand-made
+    // Takes one piece off (by its Uid), back to the bag with its enhancement. Unworn pieces do nothing. A hand-made
     // save may wear unknown ids (they draw and grant nothing); the tab draws
     // no cell for them, so they sit stuck but harmless.
-    public static bool TakeOffEquip(CharaSlot chara, int id)
+    public static bool TakeOffPiece(CharaSlot chara, int uid)
     {
-        if (chara.Equips == null || !chara.Equips.Contains(id)) return false;
-        if (!Inventory.CanAdd(chara, "equip", id, 1)) return false; // bag full: stay worn
-        chara.Equips.Remove(id);
-        Inventory.Add(chara, "equip", id, 1);
+        if (chara.Gear?.FirstOrDefault(p => p.Uid == uid) is not { } piece) return false;
+        if (!Inventory.AddPiece(chara, piece)) return false; // bag full: stay worn
+        chara.Gear.Remove(piece);
         return true;
     }
 
@@ -379,9 +377,9 @@ public static class Progression
         if (chara?.CashWorn != null)
             foreach (int id in chara.CashWorn)
                 if (defs.TryGetValue(id, out var data) && data.Slot == "Wp") { weapon = data.Attack; break; }
-        if (weapon == null && chara?.Equips != null)
-            foreach (int id in chara.Equips)
-                if (defs.TryGetValue(id, out var data) && data.Slot == "Wp") { weapon = data.Attack; break; }
+        if (weapon == null && chara?.Gear != null)
+            foreach (var piece in chara.Gear)
+                if (defs.TryGetValue(piece.ItemId, out var data) && data.Slot == "Wp") { weapon = data.Attack; break; }
         return SwingPools.GetValueOrDefault(weapon ?? 1, DefaultSwingPool);
     }
 

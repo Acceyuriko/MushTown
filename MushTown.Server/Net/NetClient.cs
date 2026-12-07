@@ -205,7 +205,7 @@ public sealed class NetClient : IDisposable
         if (!Connected) return;
         SendFrame(Net.Encode(Net.Appearance, w =>
             Net.WriteAppearance(w, chara.Skin, chara.Hair, chara.Face,
-                chara.CashWorn ?? new List<int>(), chara.Equips ?? new List<int>())));
+                chara.CashWorn ?? new List<int>(), chara.WornIds())));
     }
 
     // Our name + plate, so peers draw our tag (sent on connect, re-sent on ring change).

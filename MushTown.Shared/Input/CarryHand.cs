@@ -19,7 +19,8 @@ public sealed class CarryHand
 {
     public const double DoubleMs = 500; // two clicks inside this on the same cell = use
     public string? Kind; // null = empty hands; else use/equip/cash/dec
-    public int Id;
+    public int Id; // the item id of the held cell
+    public int Uid; // the piece held from the EQUIP tab (0 for the other tabs): the cell is the same piece while its Uid is
     public int Cell = -1; // source cell
     private string _lastKind = "";
     private int _lastId;
@@ -31,7 +32,7 @@ public sealed class CarryHand
     // The held cell still holds the held item. External bag changes (a sale,
     // a quick-slot drink, a reward) can invalidate the preview.
     public bool StillThere(CharaSlot chara) =>
-        Kind != null && Inventory.SlotId(chara, Kind, Cell) == Id;
+        Kind != null && (Kind == "equip" ? Inventory.PieceAt(chara, Cell)?.Uid == Uid : Inventory.SlotId(chara, Kind, Cell) == Id);
 
     // One slot click. maxHp/maxMp feed the shared drink guard.
     public HandAct Click(CharaSlot chara, string tab, int id, IReadOnlyDictionary<int, ItemData> defs,
@@ -42,6 +43,7 @@ public sealed class CarryHand
             if (id == 0 || Inventory.SlotId(chara, tab, index) != id) return HandAct.None;
             Kind = tab;
             Id = id;
+            Uid = tab == "equip" ? Inventory.PieceAt(chara, index)!.Uid : 0; // the cell holds a piece: SlotId matched above
             Cell = index;
             Arm(tab, id, index, nowMs);
             return HandAct.Moved;
@@ -113,7 +115,7 @@ public sealed class CarryHand
 
     private HandAct WearHeld(CharaSlot chara, IReadOnlyDictionary<int, ItemData> defs)
     {
-        if (!Progression.WearEquip(chara, Id, defs)) return HandAct.None;
+        if (!Progression.WearPiece(chara, Uid, defs)) return HandAct.None;
         return HandAct.Wore;
     }
 

@@ -345,33 +345,26 @@ public class ProgressionTests
     // Wearing swaps the same-slot piece out; wearing the worn id again is a
     // no-op (out and back in); empty bags do nothing.
     [TestMethod]
-    public void WearEquip_SwapsSameSlot()
+    public void WearPiece_SwapsSameSlot()
     {
-        var chara = new CharaSlot
-        {
-            Name = "hero",
-            EquipBag = new Dictionary<int, int> { { ItemData.Mop, 1 } },
-            Equips = new List<int> { 1442000 },
-        };
-        Assert.IsTrue(Progression.WearEquip(chara, ItemData.Mop, EquipDefs()));
-        Assert.AreEqual(1, chara.Equips.Count);
-        Assert.AreEqual(ItemData.Mop, chara.Equips[0]);
-        Assert.AreEqual(1, chara.EquipBag[1442000]); // the axe swapped out
-        Assert.IsFalse(chara.EquipBag.ContainsKey(ItemData.Mop));
+        var chara = new CharaSlot { Name = "hero" }.Wear(1442000).Bag(ItemData.Mop);
+        Assert.IsTrue(chara.WearId(ItemData.Mop, EquipDefs()));
+        CollectionAssert.AreEqual(new[] { ItemData.Mop }, chara.WornIds());
+        Assert.AreEqual(1, chara.BagCount(1442000)); // the axe swapped out
+        Assert.AreEqual(0, chara.BagCount(ItemData.Mop));
 
-        chara.EquipBag[ItemData.Mop] = 1;
-        Assert.IsTrue(Progression.WearEquip(chara, ItemData.Mop, EquipDefs()));
-        Assert.AreEqual(1, chara.Equips.Count);
-        Assert.AreEqual(ItemData.Mop, chara.Equips[0]);
-        Assert.AreEqual(1, chara.EquipBag[ItemData.Mop]); // out and back in
+        chara.Bag(ItemData.Mop);
+        Assert.IsTrue(chara.WearId(ItemData.Mop, EquipDefs()));
+        CollectionAssert.AreEqual(new[] { ItemData.Mop }, chara.WornIds());
+        Assert.AreEqual(1, chara.BagCount(ItemData.Mop)); // out and back in
 
-        chara.EquipBag.Remove(1442000);
-        Assert.IsFalse(Progression.WearEquip(chara, 1442000, EquipDefs())); // not in the bag
+        Assert.IsTrue(Inventory.RemovePiece(chara, chara.GearBag!.First(p => p?.ItemId == 1442000)!.Uid));
+        Assert.IsFalse(chara.WearId(1442000, EquipDefs())); // not in the bag
     }
 
     // Every demo slot uses the same generic one-piece rule as weapons.
     [TestMethod]
-    public void WearEquip_EveryDemoSlotSwapsSameSlot()
+    public void WearPiece_EveryDemoSlotSwapsSameSlot()
     {
         foreach (var (id, slot, _) in DemoSlots.All)
         {
@@ -381,44 +374,35 @@ public class ProgressionTests
                 [id] = new() { ItemId = id, Slot = slot },
                 [oldId] = new() { ItemId = oldId, Slot = slot },
             };
-            var chara = new CharaSlot
-            {
-                Name = "hero",
-                EquipBag = new Dictionary<int, int> { { id, 1 } },
-                Equips = new List<int> { oldId },
-            };
+            var chara = new CharaSlot { Name = "hero" }.Wear(oldId).Bag(id);
 
-            Assert.IsTrue(Progression.WearEquip(chara, id, defs), $"wear {id} ({slot})");
-            CollectionAssert.AreEqual(new[] { id }, chara.Equips, $"{slot} should replace {oldId}");
-            Assert.AreEqual(1, chara.EquipBag![oldId], $"{slot} old item should return to the bag");
-            Assert.IsFalse(chara.EquipBag.ContainsKey(id), $"{slot} new item should leave the bag");
+            Assert.IsTrue(chara.WearId(id, defs), $"wear {id} ({slot})");
+            CollectionAssert.AreEqual(new[] { id }, chara.WornIds(), $"{slot} should replace {oldId}");
+            Assert.AreEqual(1, chara.BagCount(oldId), $"{slot} old item should return to the bag");
+            Assert.AreEqual(0, chara.BagCount(id), $"{slot} new item should leave the bag");
         }
     }
 
     // Rings share one finger: wearing a second swaps the first out, and a
     // ring coexists with the weapon (different slots).
     [TestMethod]
-    public void WearEquip_RingsSwapOneFinger()
+    public void WearPiece_RingsSwapOneFinger()
     {
-        var chara = new CharaSlot
-        {
-            Name = "hero",
-            EquipBag = new Dictionary<int, int> { { ItemData.Mop, 1 }, { ItemData.BambooRing, 1 }, { ItemData.InkRing, 1 } },
-        };
-        Assert.IsTrue(Progression.WearEquip(chara, ItemData.Mop, EquipDefs()));
-        Assert.IsTrue(Progression.WearEquip(chara, ItemData.BambooRing, EquipDefs()));
-        Assert.AreEqual(2, chara.Equips!.Count);
-        Assert.IsTrue(Progression.WearEquip(chara, ItemData.InkRing, EquipDefs()));
-        Assert.AreEqual(2, chara.Equips.Count);
-        Assert.IsTrue(chara.Equips.Contains(ItemData.Mop));
-        Assert.IsTrue(chara.Equips.Contains(ItemData.InkRing));
-        Assert.AreEqual(1, chara.EquipBag[ItemData.BambooRing]); // swapped out
+        var chara = new CharaSlot { Name = "hero" }.Bag(ItemData.Mop, ItemData.BambooRing, ItemData.InkRing);
+        Assert.IsTrue(chara.WearId(ItemData.Mop, EquipDefs()));
+        Assert.IsTrue(chara.WearId(ItemData.BambooRing, EquipDefs()));
+        Assert.AreEqual(2, chara.Gear!.Count);
+        Assert.IsTrue(chara.WearId(ItemData.InkRing, EquipDefs()));
+        Assert.AreEqual(2, chara.Gear.Count);
+        CollectionAssert.Contains(chara.WornIds(), ItemData.Mop);
+        CollectionAssert.Contains(chara.WornIds(), ItemData.InkRing);
+        Assert.AreEqual(1, chara.BagCount(ItemData.BambooRing)); // swapped out
     }
 
     // A top, pants and overall share the body area: an overall takes both
     // boxes and sends the top and pants back to the bag.
     [TestMethod]
-    public void WearEquip_OverallTakesTopAndPants()
+    public void WearPiece_OverallTakesTopAndPants()
     {
         var defs = new Dictionary<int, ItemData>
         {
@@ -426,23 +410,18 @@ public class ProgressionTests
             [2] = new() { ItemId = 2, Slot = "Pn" },
             [3] = new() { ItemId = 3, Slot = "MaPn" },
         };
-        var chara = new CharaSlot
-        {
-            Name = "hero",
-            EquipBag = new Dictionary<int, int> { { 3, 1 } },
-            Equips = new List<int> { 1, 2 },
-        };
+        var chara = new CharaSlot { Name = "hero" }.Wear(1, 2).Bag(3);
 
-        Assert.IsTrue(Progression.WearEquip(chara, 3, defs));
-        CollectionAssert.AreEqual(new[] { 3 }, chara.Equips);
-        Assert.AreEqual(1, chara.EquipBag![1]);
-        Assert.AreEqual(1, chara.EquipBag[2]);
+        Assert.IsTrue(chara.WearId(3, defs));
+        CollectionAssert.AreEqual(new[] { 3 }, chara.WornIds());
+        Assert.AreEqual(1, chara.BagCount(1));
+        Assert.AreEqual(1, chara.BagCount(2));
     }
 
     // A full bag must not eat the second old piece when an overall takes
     // both a top and pants.
     [TestMethod]
-    public void WearEquip_OverallFullBagKeepsOldPieces()
+    public void WearPiece_OverallFullBagKeepsOldPieces()
     {
         var defs = new Dictionary<int, ItemData>
         {
@@ -450,24 +429,20 @@ public class ProgressionTests
             [2] = new() { ItemId = 2, Slot = "Pn" },
             [3] = new() { ItemId = 3, Slot = "MaPn" },
         };
-        var chara = new CharaSlot
-        {
-            Name = "hero",
-            Equips = new List<int> { 1, 2 },
-        };
+        var chara = new CharaSlot { Name = "hero" }.Wear(1, 2);
         Inventory.Ensure(chara);
         for (int i = 0; i < Inventory.Capacity - 1; i++)
             Assert.IsTrue(Inventory.Add(chara, "equip", 1000 + i, 1));
         Assert.IsTrue(Inventory.Add(chara, "equip", 3, 1));
 
-        Assert.IsFalse(Progression.WearEquip(chara, 3, defs));
-        CollectionAssert.AreEqual(new[] { 1, 2 }, chara.Equips);
+        Assert.IsFalse(chara.WearId(3, defs));
+        CollectionAssert.AreEqual(new[] { 1, 2 }, chara.WornIds());
         Assert.AreEqual(1, Inventory.Count(chara, "equip", 3));
     }
 
     // Wearing a top or pants under an overall swaps the overall back out.
     [TestMethod]
-    public void WearEquip_TopAndPantsSwapOutOverall()
+    public void WearPiece_TopAndPantsSwapOutOverall()
     {
         var defs = new Dictionary<int, ItemData>
         {
@@ -475,60 +450,49 @@ public class ProgressionTests
             [2] = new() { ItemId = 2, Slot = "Pn" },
             [3] = new() { ItemId = 3, Slot = "MaPn" },
         };
-        var chara = new CharaSlot
-        {
-            Name = "hero",
-            EquipBag = new Dictionary<int, int> { { 1, 1 }, { 2, 1 } },
-            Equips = new List<int> { 3 },
-        };
+        var chara = new CharaSlot { Name = "hero" }.Wear(3).Bag(1, 2);
 
-        Assert.IsTrue(Progression.WearEquip(chara, 1, defs));
-        CollectionAssert.AreEqual(new[] { 1 }, chara.Equips);
-        Assert.AreEqual(1, chara.EquipBag![3]);
-        Assert.IsTrue(Progression.WearEquip(chara, 2, defs));
-        CollectionAssert.AreEqual(new[] { 1, 2 }, chara.Equips);
-        Assert.AreEqual(1, chara.EquipBag[3]);
+        Assert.IsTrue(chara.WearId(1, defs));
+        CollectionAssert.AreEqual(new[] { 1 }, chara.WornIds());
+        Assert.AreEqual(1, chara.BagCount(3));
+        Assert.IsTrue(chara.WearId(2, defs));
+        CollectionAssert.AreEqual(new[] { 1, 2 }, chara.WornIds());
+        Assert.AreEqual(1, chara.BagCount(3));
     }
 
     // Takeoff returns every demo piece to the bag; unworn slots do nothing.
     [TestMethod]
-    public void TakeOffEquip_EveryDemoSlotReturnsToBag()
+    public void TakeOffPiece_EveryDemoSlotReturnsToBag()
     {
         foreach (var (id, slot, _) in DemoSlots.All)
         {
-            var chara = new CharaSlot { Name = "hero", Equips = new List<int> { id } };
+            var chara = new CharaSlot { Name = "hero" }.Wear(id);
 
-            Assert.IsTrue(Progression.TakeOffEquip(chara, id), $"take off {id} ({slot})");
-            Assert.AreEqual(0, chara.Equips.Count, $"{slot} should be empty");
-            Assert.AreEqual(1, chara.EquipBag![id], $"{slot} should return to the bag");
+            Assert.IsTrue(chara.TakeOffId(id), $"take off {id} ({slot})");
+            Assert.AreEqual(0, chara.Gear!.Count, $"{slot} should be empty");
+            Assert.AreEqual(1, chara.BagCount(id), $"{slot} should return to the bag");
         }
     }
 
     [TestMethod]
-    public void TakeOffEquip_ReturnsToBag()
+    public void TakeOffPiece_ReturnsToBag()
     {
-        var chara = new CharaSlot { Name = "hero", Equips = new List<int> { ItemData.Mop } };
-        Assert.IsFalse(Progression.TakeOffEquip(chara, 1442000)); // not worn
-        Assert.IsTrue(Progression.TakeOffEquip(chara, ItemData.Mop));
-        Assert.AreEqual(0, chara.Equips.Count);
-        Assert.AreEqual(1, chara.EquipBag![ItemData.Mop]);
-        Assert.IsFalse(Progression.TakeOffEquip(chara, ItemData.Mop)); // already off
-        Assert.IsFalse(Progression.WearEquip(new CharaSlot { Name = "nobody" }, ItemData.Mop, EquipDefs())); // no bag
+        var chara = new CharaSlot { Name = "hero" }.Wear(ItemData.Mop);
+        Assert.IsFalse(chara.TakeOffId(1442000)); // not worn
+        Assert.IsTrue(chara.TakeOffId(ItemData.Mop));
+        Assert.AreEqual(0, chara.Gear!.Count);
+        Assert.AreEqual(1, chara.BagCount(ItemData.Mop));
+        Assert.IsFalse(chara.TakeOffId(ItemData.Mop)); // already off
+        Assert.IsFalse(new CharaSlot { Name = "nobody" }.WearId(ItemData.Mop, EquipDefs())); // no bag
     }
 
     [TestMethod]
-    public void TakeOffEquip_FullBag_StaysWorn()
+    public void TakeOffPiece_FullBag_StaysWorn()
     {
-        var chara = new CharaSlot
-        {
-            Name = "hero",
-            Equips = new List<int> { ItemData.Mop },
-            EquipBag = Enumerable.Range(0, Inventory.Capacity).ToDictionary(n => 1300000 + n, _ => 1),
-        };
-        Inventory.Ensure(chara);
+        var chara = new CharaSlot { Name = "hero" }.Wear(ItemData.Mop).Bag(Enumerable.Range(0, Inventory.Capacity).Select(n => 1300000 + n).ToArray());
 
-        Assert.IsFalse(Progression.TakeOffEquip(chara, ItemData.Mop));
-        Assert.AreEqual(1, chara.Equips.Count);
-        Assert.AreEqual(0, chara.EquipBag!.GetValueOrDefault(ItemData.Mop));
+        Assert.IsFalse(chara.TakeOffId(ItemData.Mop));
+        Assert.AreEqual(1, chara.Gear!.Count);
+        Assert.AreEqual(0, chara.BagCount(ItemData.Mop));
     }
 }

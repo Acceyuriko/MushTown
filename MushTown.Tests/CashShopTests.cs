@@ -18,7 +18,7 @@ public class CashShopTests
         Assert.AreEqual(0, chara.Mesos);
         Assert.AreEqual(1, chara.CashBag![5400000]);
         Assert.IsNull(chara.DecBag);
-        Assert.IsNull(chara.EquipBag);
+        Assert.IsNull(chara.GearBag);
     }
 
     [TestMethod]
@@ -29,7 +29,7 @@ public class CashShopTests
         Assert.AreEqual(0, chara.Mesos);
         Assert.AreEqual(1, chara.DecBag![1302007]);
         Assert.IsNull(chara.CashBag);
-        Assert.IsNull(chara.EquipBag);
+        Assert.IsNull(chara.GearBag);
     }
 
     [TestMethod]
@@ -58,7 +58,7 @@ public class CashShopTests
         Assert.AreEqual(299, chara.Mesos);
         Assert.IsNull(chara.CashBag);
         Assert.IsNull(chara.DecBag);
-        Assert.IsNull(chara.EquipBag);
+        Assert.IsNull(chara.GearBag);
     }
 
     [TestMethod]
@@ -110,7 +110,7 @@ public class CashShopTests
         Assert.AreEqual(before, chara.CashBag.Count);
         Assert.IsFalse(chara.CashBag.ContainsKey(999999));
         Assert.IsNull(chara.DecBag);
-        Assert.IsNull(chara.EquipBag);
+        Assert.IsNull(chara.GearBag);
     }
 
     [TestMethod]

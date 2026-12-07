@@ -40,8 +40,9 @@ public partial class MushTownGame
             dead.Hp = 0;
             if (_shot.Wear) // the demo bag has no hat: --wear also puts the Pilgrim Hat on, to prove the head gear stays on the ghost
             {
-                Inventory.Add(dead, "equip", 1000025, 1);
-                Progression.WearEquip(dead, 1000025, _items);
+                var hat = dead.NewPiece(1000025);
+                Inventory.AddPiece(dead, hat);
+                Progression.WearPiece(dead, hat.Uid, _items);
             }
             Die();
             for (int i = 0; i < 5; i++) _death.Tick(1000f); // lands, then rests
@@ -49,19 +50,19 @@ public partial class MushTownGame
             return;
         }
         SetupShotQuests(); // quest/talk screens run the real accept/open path (other shots no-op)
-        if (_shot.Wear) // --wear runs the real WearEquip path on the demo (plain shots grow one, like --skill buffs)
+        if (_shot.Wear) // --wear runs the real WearPiece path on the demo (plain shots grow one, like --skill buffs)
         {
             _save ??= new SaveData();
             var chara = _save.Slots[_slot] ??= DemoChara();
             // The demo bag holds one item per slot: the doll wears them all.
-            var ids = chara.EquipBag!.Keys.AsEnumerable();
+            var pieces = chara.GearBag!.Where(p => p != null).Select(p => p!);
             if (!string.IsNullOrEmpty(_shot.WearOnly))
             {
                 var slots = _shot.WearOnly.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
-                ids = ids.Where(id => _items.TryGetValue(id, out var data) && data.Slot != null && slots.Contains(data.Slot));
+                pieces = pieces.Where(p => _items.TryGetValue(p.ItemId, out var data) && data.Slot != null && slots.Contains(data.Slot));
             }
-            foreach (int id in ids.ToList())
-                Progression.WearEquip(chara, id, _items);
+            foreach (var piece in pieces.ToList())
+                Progression.WearPiece(chara, piece.Uid, _items);
             RefreshStats();
             BuildStatScene(); // the Character Info portrait shows the worn items: bake them in
         }
@@ -706,7 +707,7 @@ public partial class MushTownGame
     {
         var chara = _save!.Slots[_slot]!;
         ApplyRemote(new RemoteEvent(false, 2, _mapId, _mover.X, _mover.Y, Net.ActionCode(_mover.Action), (byte)_frame, _mover.FacingRight, OwnFaded));
-        _remotes[2].SetAppearance(new AppearanceEvent(2, chara.Skin, chara.Hair, chara.Face, chara.CashWorn?.ToArray() ?? [], chara.Equips?.ToArray() ?? []));
+        _remotes[2].SetAppearance(new AppearanceEvent(2, chara.Skin, chara.Hair, chara.Face, chara.CashWorn?.ToArray() ?? [], chara.WornIds().ToArray()));
         var plate = _remotes[2].Owner.Get<PlateArt>()!;
         (plate.HasName, plate.Name) = (true, "peer");
         _fighter.Reset();

@@ -223,7 +223,7 @@ public sealed class EquipWindow : UiWindow
     {
         if (_page is not (EquipPage.Equipment or EquipPage.Outfits)) return false;
         if (_game.Chara is not { } chara) return false;
-        return EquipSlots.BottomLocked(IsDeco ? chara.CashWorn : chara.Equips, _game.Items);
+        return EquipSlots.BottomLocked(IsDeco ? chara.CashWorn : chara.WornIds(), _game.Items);
     }
 
     // An overall shows Top and paints Bottom red with a lock: no pants can go
@@ -659,7 +659,7 @@ public partial class MushTownGame
     internal bool TakeOffWorn(int id, bool cash)
     {
         if (Chara is not { } chara) return false;
-        bool changed = cash ? Progression.TakeOffCashFashion(chara, id, _items) : Progression.TakeOffEquip(chara, id);
+        bool changed = cash ? Progression.TakeOffCashFashion(chara, id, _items) : Progression.TakeOffPiece(chara, chara.Gear!.First(p => p.ItemId == id).Uid); // A2: a worn hand knows only the item id
         if (!changed) return false;
         SaveChara();
         PlaySfx("click");

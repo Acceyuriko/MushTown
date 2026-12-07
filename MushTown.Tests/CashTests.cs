@@ -81,11 +81,11 @@ public sealed class CashTests
     {
         var defs = Defs();
         var chara = Chara();
-        chara.Equips = new List<int> { GearSword };
+        chara.Wear(GearSword);
 
         Assert.IsTrue(Progression.WearCash(chara, CashSword, defs));
 
-        CollectionAssert.AreEqual(new[] { GearSword }, chara.Equips);
+        CollectionAssert.AreEqual(new[] { GearSword }, chara.WornIds());
         CollectionAssert.Contains(chara.CashWorn, CashSword);
     }
 
@@ -200,7 +200,7 @@ public sealed class CashTests
         var defs = Defs();
         var weapon = new ItemData { ItemId = 99, Slot = "Wp" };
         defs[99] = weapon;
-        var chara = new CharaSlot { Equips = new List<int> { 99 } };
+        var chara = new CharaSlot().Wear(99);
         var cases = new (int Code, string[] Pool)[]
         {
             (0, new[] { "swingO1" }), (1, new[] { "swingO1" }), (2, new[] { "swingT1" }), (3, new[] { "swingP1" }),
@@ -220,7 +220,7 @@ public sealed class CashTests
         var chara = Chara();
         CollectionAssert.AreEqual(new[] { "swingO1" }, Progression.SwingPool(chara, defs));
 
-        chara.Equips = new List<int> { GearSword };
+        chara.Wear(GearSword);
         CollectionAssert.AreEqual(new[] { "swingT1" }, Progression.SwingPool(chara, defs));
 
         chara.CashWorn!.Add(CashSword2);

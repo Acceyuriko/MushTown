@@ -749,7 +749,7 @@ public sealed class CashShopWindow : UiWindow
     {
         _previewChara = PreviewChara();
         if (_previewChara is { } c) // the previewed fashion / hair / face may not be worn: load its doll textures now
-            _game.AddLookTextures(c.Skin, c.Equips, c.CashWorn, c.Hair, c.Face, Net.Actions);
+            _game.AddLookTextures(c.Skin, c.WornIds(), c.CashWorn, c.Hair, c.Face, Net.Actions);
     }
 
     // The temporary character: real equipment stays, previewed Fashion
@@ -771,7 +771,7 @@ public sealed class CashShopWindow : UiWindow
             Skin = chara.Skin,
             Hair = _previewHair != 0 ? _previewHair : chara.Hair,
             Face = _previewFace != 0 ? _previewFace : chara.Face,
-            Equips = chara.Equips,
+            Gear = chara.Gear,
             CashWorn = cash,
         };
     }

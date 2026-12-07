@@ -33,8 +33,7 @@ public sealed class EnhanceWindow : UiWindow
 
     private readonly MushTownGame _game;
     private EnhancePage _page = EnhancePage.Star;
-    private int _selectedId; // the piece the window shows; 0 = nothing dropped in yet
-    private bool _selectedFromBag; // the piece came from the bag (not the equipment slots): Destroy removes it there
+    private int _selectedUid; // the Uid of the piece the window shows; 0 = nothing dropped in yet (a piece that left the character since reads as none)
     private bool _safeguard; // the Safeguard switch: only usable at 15-17 stars, off everywhere else
     private readonly Random _rng = new();
 
@@ -140,12 +139,10 @@ public sealed class EnhanceWindow : UiWindow
         page.AddChild(name);
     }
 
-    // The game dropped a piece in (the shared pick-up/drop system): show it and rebuild the page. fromBag says which
-    // container it came from, so a Destroy removes it from the right one.
-    public void SelectPiece(int id, bool fromBag)
+    // The game dropped a piece in (the shared pick-up/drop system): show it and rebuild the page.
+    public void SelectPiece(int uid)
     {
-        _selectedId = id;
-        _selectedFromBag = fromBag;
+        _selectedUid = uid;
         Dirty = true;
     }
 
@@ -160,15 +157,14 @@ public sealed class EnhanceWindow : UiWindow
     public bool CanEnhancePiece(int id) =>
         _game.Items.TryGetValue(id, out var data) && data.Slot != null && !data.Cash;
 
+    // The piece on show (worn or in the bag), null = nothing dropped in yet or it is gone.
+    private EquipPiece? Selected() => _selectedUid == 0 ? null : _game.Chara!.FindPiece(_selectedUid);
+
     // The item id of the piece on show, 0 = nothing dropped in yet.
-    private int Piece() => _selectedId;
+    private int Piece() => Selected()?.ItemId ?? 0;
 
     // What the piece carries, or null when it was never enhanced: every page reads 0 stars and no lines then.
-    private EquipEnhance? Enhance()
-    {
-        int id = Piece();
-        return id == 0 ? null : _game.Chara!.Enhance?.GetValueOrDefault(id);
-    }
+    private EquipEnhance? Enhance() => Selected()?.Enhance;
 
     private void AddStarPage(GameObject page)
     {
@@ -264,35 +260,31 @@ public sealed class EnhanceWindow : UiWindow
     private void TryEnhance()
     {
         if (!CanEnhance()) return;
-        int id = Piece();
+        var piece = Selected()!; // CanEnhance proves one is on show
         var chara = _game.Chara!;
         int stars = Enhance()?.Stars ?? 0;
         long cost = AttemptCost();
         bool guard = _safeguard && StarForce.CanSafeguard(stars);
         chara.Mesos -= cost;
         var outcome = StarForce.Roll(_rng.NextDouble(), stars, guard);
-        if (outcome == StarForceOutcome.Success) SetStars(chara, id, stars + 1);
-        else if (outcome == StarForceOutcome.Destroy) DestroyPiece(chara, id);
+        if (outcome == StarForceOutcome.Success) SetStars(piece, stars + 1);
+        else if (outcome == StarForceOutcome.Destroy) DestroyPiece(chara, piece);
         _game.SaveEquipChange();
         Dirty = true;
     }
 
-    private static void SetStars(CharaSlot chara, int id, int stars)
+    private static void SetStars(EquipPiece piece, int stars)
     {
-        chara.Enhance ??= new Dictionary<int, EquipEnhance>();
-        if (chara.Enhance.TryGetValue(id, out var enh)) enh.Stars = stars;
-        else chara.Enhance[id] = new EquipEnhance { Stars = stars };
+        piece.Enhance ??= new EquipEnhance();
+        piece.Enhance.Stars = stars;
     }
 
-    // Destroy = the equipment disappears (the ticket: 破坏时装备消失). It leaves the container it came from: the
-    // equipment slots or the bag, then the star record goes; the slot goes back to empty.
-    private void DestroyPiece(CharaSlot chara, int id)
+    // Destroy = the equipment disappears (the ticket: 破坏时装备消失). It leaves the container it is in: the
+    // equipment slots or the bag (its record goes with it); the slot goes back to empty.
+    private void DestroyPiece(CharaSlot chara, EquipPiece piece)
     {
-        if (_selectedFromBag) Inventory.Remove(chara, "equip", id, 1);
-        else chara.Equips!.Remove(id);
-        chara.Enhance!.Remove(id);
-        _selectedId = 0;
-        _selectedFromBag = false;
+        if (!chara.Gear!.Remove(piece)) Inventory.RemovePiece(chara, piece.Uid);
+        _selectedUid = 0;
     }
 
     // The 30 stars: 2 rows x 3 groups x 5, centred in the summary box. A star up to the piece's stars is the gold art, the

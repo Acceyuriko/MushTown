@@ -364,7 +364,14 @@ public partial class MushTownGame
         var chara = _save?.Slots[_slot];
         if (chara == null) return false;
         var def = _items[id];
-        if (!Shop.Sell(chara, id, def.Price, tab, count)) return false;
+        if (tab == "equip")
+        {
+            // A shop row groups pieces by item id and has no single piece: it sells the last cells' pieces (A2 makes a row one piece).
+            var uids = chara.GearBag!.Where(p => p?.ItemId == id).Select(p => p!.Uid).TakeLast(count).ToList();
+            if (uids.Count < count) return false;
+            foreach (int uid in uids) Shop.SellPiece(chara, uid, def.Price);
+        }
+        else if (!Shop.Sell(chara, id, def.Price, tab, count)) return false;
         ShopBuyback().Add(id, count, tab);
         ShopClampScroll();
         LogEvent($"sold {def.Name} x{count} for {(long)Shop.SellPrice(def.Price) * count:#,##0} mesos");

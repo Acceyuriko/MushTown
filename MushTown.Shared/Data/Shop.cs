@@ -22,8 +22,18 @@ public static class Shop
         return true;
     }
 
+    // Sells one piece of equipment (by its Uid) out of the EQUIP bag, with its enhancement: the price is the item's, half as always.
+    public static bool SellPiece(CharaSlot chara, int uid, long price)
+    {
+        if (!Inventory.RemovePiece(chara, uid)) return false;
+        chara.Mesos += SellPrice(price);
+        return true;
+    }
+
+    // Sells a count of one item id from a stacking tab. The EQUIP tab sells one piece by its Uid (SellPiece).
     public static bool Sell(CharaSlot chara, int id, long price, string tab, int count = 1)
     {
+        if (tab == "equip") throw new ArgumentException("the equip tab sells one piece by its Uid (SellPiece)");
         if (count <= 0) return false;
         long gain = SellPrice(price) * count;
         if (!Inventory.Remove(chara, tab, id, count)) return false;

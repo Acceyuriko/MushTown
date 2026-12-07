@@ -20,8 +20,8 @@ public sealed class SaveStore
     public const int StartMap = 450001000; // Nameless Town: where a new character (and the host with no save) starts
 
     // The save format number. Files written before it existed have none (0), so they never match.
-    // Raise it whenever an old file must stop loading (the 200-level start did: all old characters are void).
-    public const int FormatVersion = 1;
+    // Raise it whenever an old file must stop loading (the 200-level start did: all old characters are void; so did the equipment pieces, 2).
+    public const int FormatVersion = 2;
 
     // Default 0 is on purpose: a file without this field reads as 0, so it never matches FormatVersion and is void.
     public int Version { get; set; }
@@ -38,9 +38,9 @@ public sealed class SaveStore
     }
 
     // Missing file means first run: start empty. A file of another format version is void: it is
-    // not read, nothing is shown, and the next save overwrites it. Bad JSON fails loud.
+    // not read and nothing is shown, but it is not lost either: it is renamed to <path>.old (an older .old is replaced) and one line goes to log. Bad JSON fails loud.
     // keyNameOk tells whether a strip key name is a real key (the keys live in the client, not here).
-    public static SaveStore Load(string path, Func<string, bool>? keyNameOk = null)
+    public static SaveStore Load(string path, Func<string, bool>? keyNameOk = null, Action<string>? log = null)
     {
         if (!File.Exists(path)) return new SaveStore();
         SaveStore store;
@@ -53,7 +53,12 @@ public sealed class SaveStore
         {
             throw new InvalidDataException($"corrupt save file: {path}", ex);
         }
-        if (store.Version != FormatVersion) return new SaveStore();
+        if (store.Version != FormatVersion)
+        {
+            File.Move(path, path + ".old", true);
+            log?.Invoke($"save file {path} is of format {store.Version}, this build reads {FormatVersion}: kept as {path}.old, starting empty");
+            return new SaveStore();
+        }
         if (store.Saves == null || store.Saves.Count > MaxSaves)
             throw new InvalidDataException($"corrupt save file: {path}");
         Pad(store.Saves, MaxSaves);
@@ -69,8 +74,8 @@ public sealed class SaveStore
             foreach (var chara in save.Slots)
             {
                 if (chara == null) continue;
-                if (chara.UseOrder == null || chara.EquipOrder == null || chara.CashOrder == null || chara.DecOrder == null ||
-                    chara.UseOrder.Count != Inventory.Capacity || chara.EquipOrder.Count != Inventory.Capacity ||
+                if (chara.UseOrder == null || chara.GearBag == null || chara.CashOrder == null || chara.DecOrder == null ||
+                    chara.UseOrder.Count != Inventory.Capacity || chara.GearBag.Count != Inventory.Capacity ||
                     chara.CashOrder.Count != Inventory.Capacity || chara.DecOrder.Count != Inventory.Capacity)
                     throw new InvalidDataException($"save file {path} is from an older version; delete it to start fresh");
                 if (chara.QuickKeys != null) CheckQuickKeys(path, chara, keyNameOk);
@@ -137,8 +142,8 @@ public sealed class SaveStore
             Mesos = NewCharaMesos,
             // Starter kit: the only potion source until W13 drops (no shop until W18).
             Use = new Dictionary<int, int> { { ItemData.RedPotion, 20 }, { ItemData.BluePotion, 10 }, { ItemData.Nodestone, NewCharaNodestones } },
-            Equips = new List<int>(ItemData.StarterEquipsOf(job)),
         };
+        chara.Gear = ItemData.StarterEquipsOf(job).Select(chara.NewPiece).ToList();
         foreach (int gem in NewCharaGemstones) chara.Use[gem] = 1;
         Progression.GiveStartAp(chara, StatTables.Own(job).Main);
         Inventory.GiveCashDefaults(chara);
@@ -191,9 +196,8 @@ public sealed class SaveData
 }
 
 // One character. X/Y null means never played: spawn at the map portal.
-// Equips null means nothing worn; EquipBag null means
-// an empty equip bag.
-// Use null means an empty bag. The four *Order lists hold cell positions;
+// Gear null means nothing worn; GearBag null means an empty equip bag (128 cells, one EquipPiece or null each).
+// Use null means an empty bag. The three *Order lists hold cell positions;
 // null/0 means empty and CreateChara creates them through Inventory.Ensure.
 // CashWorn/DecBag hold the free default coupons and are set on creation.
 public sealed class CharaSlot
@@ -213,11 +217,9 @@ public sealed class CharaSlot
     public long Int { get; set; } = 4;
     public long Luk { get; set; } = 4;
     public Dictionary<int, int>? Use { get; set; } // itemId -> count (USE tab)
-    public Dictionary<int, int>? EquipBag { get; set; } // itemId -> count (EQUIP tab bag; each copy takes one cell)
     public Dictionary<int, int>? CashBag { get; set; } // itemId -> count (CASH tab, non-decorative)
     public Dictionary<int, int>? DecBag { get; set; } // itemId -> count (DEC tab: bought decorations, including coupons not worn)
     public List<int>? UseOrder { get; set; } // one item id per cell, 0 = empty
-    public List<int>? EquipOrder { get; set; }
     public List<int>? CashOrder { get; set; }
     public List<int>? DecOrder { get; set; }
     public const int SkinCount = 6;
@@ -236,8 +238,9 @@ public sealed class CharaSlot
     public bool KeyDefaultsFilled { get; set; } // set once the default bindings this table lacked are filled in (KeyBindings.Ensure); old saves have false
     public List<List<string>>? QuickKeys { get; set; } // three lists of the 32 strip key names, row by row, one per preset (null = defaults)
     public int ActivePreset { get; set; } // which of the three is live (0..2)
-    public List<int>? Equips { get; set; } // worn equip ids (null = nothing worn)
-    public Dictionary<int, EquipEnhance>? Enhance { get; set; } // item id -> its stars, flame and potential (null = never enhanced)
+    public List<EquipPiece>? Gear { get; set; } // the worn equipment pieces (null = nothing worn)
+    public List<EquipPiece?>? GearBag { get; set; } // the EQUIP tab: one cell each (128), null = empty; each copy is its own piece
+    public int NextUid { get; set; } = 1; // the Uid of the next piece made (NewPiece); only ever grows, so a Uid is never used twice
     public List<List<int>>? Macros { get; set; } // five macros of three skill ids each (0 = empty slot; null = the old save: all empty)
     public List<int> Quests { get; set; } = new(); // accepted quest ids
     public List<int> QuestsDone { get; set; } = new(); // turned-in quest ids
@@ -246,4 +249,15 @@ public sealed class CharaSlot
     public int VPoints { get; set; } // V points in hand (the ones put into nodes are not counted: VMatrixData.Total)
     public HashSet<int> OpenedNodes { get; set; } = new(); // the GemOnly V Matrix nodes the character has unlocked with a gem (VNode.GemOnly); every other node is open from the start
     public Dictionary<int, int> NodeLevels { get; set; } = new(); // V Matrix node id -> level; a node that is not here is at its free level (VMatrixData.FreeLevel)
+
+    // The one place a piece of equipment is made: a new Uid, no enhancement (0 stars, no flame, no potential). The starter kit, the shop and the
+    // drops make theirs here (later the flame and potential are rolled here too).
+    public EquipPiece NewPiece(int itemId) => new() { Uid = NextUid++, ItemId = itemId };
+
+    // The item ids of the worn pieces: what the avatar, the name plate, the sets, the stats and the balloon read (they never need the enhancement).
+    public List<int> WornIds() => Gear?.Select(p => p.ItemId).ToList() ?? new List<int>();
+
+    // The piece with this Uid, worn or in the bag; null when this character has none.
+    public EquipPiece? FindPiece(int uid) =>
+        Gear?.FirstOrDefault(p => p.Uid == uid) ?? GearBag?.FirstOrDefault(p => p?.Uid == uid);
 }
