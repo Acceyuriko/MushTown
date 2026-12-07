@@ -34,9 +34,10 @@ public sealed class MobWorld
     // One ground drop: Kind is Mesos (Amount) or Item (Id + Count). Tab is the
     // bag a taken item returns to ("" for mesos). FromX/FromY is where the icon
     // pops from (monster centre or player feet); X/Y is the landing spot.
-    // Fresh false is an entry snapshot: the client shows it at rest.
+    // Fresh false is an entry snapshot: the client shows it at rest. State is the enhancement of a dropped piece (EquipEnhance.Encode, at most 255 bytes;
+    // null = none: a monster's drop, a stack, a piece that was never enhanced).
     public sealed record Drop(int Uid, int Map, float X, float Y, int Kind, int Id, int Count, long Amount,
-        float FromX = 0, float FromY = 0, bool Fresh = true, string Tab = "") : IWorldEvent
+        float FromX = 0, float FromY = 0, bool Fresh = true, string Tab = "", byte[]? State = null) : IWorldEvent
     {
         byte IWorldEvent.Type => Net.DropSpawn;
 
@@ -56,6 +57,8 @@ public sealed class MobWorld
             w.Write(Amount);
             w.Write(Fresh);
             w.Write(DropBagRule.Code(Tab));
+            w.Write((byte)(State?.Length ?? 0));
+            if (State != null) w.Write(State);
         }
     }
 
@@ -214,7 +217,7 @@ public sealed class MobWorld
         var list = new List<Drop>();
         foreach (var d in _drops.Live<GroundDrop>())
             if (d.Map == map)
-                list.Add(new Drop(d.Uid, d.Map, d.X, d.Y, d.Kind, d.Id, d.Count, d.Amount, d.X, d.Y, false, d.Tab));
+                list.Add(new Drop(d.Uid, d.Map, d.X, d.Y, d.Kind, d.Id, d.Count, d.Amount, d.X, d.Y, false, d.Tab, d.State));
         return list;
     }
 
@@ -544,10 +547,10 @@ public sealed class MobWorld
     // already be loaded (a State entered it); tab is the bag it came from
     // ("" for mesos), the icon pops from the feet and lands on the ground below.
     // The caller broadcasts the returned Drop.
-    public Drop DropItem(int map, float x, float y, string tab, int kind, int id, int count, long amount = 0)
+    public Drop DropItem(int map, float x, float y, string tab, int kind, int id, int count, long amount = 0, byte[]? state = null)
     {
         var data = _maps[map];
-        return AddDrop(data, map, x, y, x, y, tab, kind, id, count, amount);
+        return AddDrop(data, map, x, y, x, y, tab, kind, id, count, amount, state);
     }
 
     // Quest-scripted bonus lines per kill: (mob, attacker) -> extra payouts
@@ -1045,7 +1048,7 @@ public sealed class MobWorld
     // picture edge is clamped too. FromX/FromY is the pop-out source; tab is
     // the bag it returns to.
     private Drop AddDrop(MapData data, int map, float x, float y, float fromX, float fromY, string tab,
-        int kind, int id, int count, long amount)
+        int kind, int id, int count, long amount, byte[]? state = null)
     {
         float cx;
         if (kind == DropKind.Mesos)
@@ -1071,13 +1074,14 @@ public sealed class MobWorld
             Count = count,
             Amount = amount,
             Tab = tab,
+            State = state,
             FromX = fromX,
             FromY = fromY,
             MsLeft = DropMs,
             Due = DropExpires,
         };
         _drops.Add(d);
-        var drop = new Drop(d.Uid, d.Map, d.X, d.Y, d.Kind, d.Id, d.Count, d.Amount, d.FromX, d.FromY, true, d.Tab);
+        var drop = new Drop(d.Uid, d.Map, d.X, d.Y, d.Kind, d.Id, d.Count, d.Amount, d.FromX, d.FromY, true, d.Tab, d.State);
         Events.Raise(drop);
         return drop;
     }

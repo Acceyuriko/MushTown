@@ -112,10 +112,18 @@ public static class Inventory
         return true;
     }
 
-    // A picked-up ground drop goes into the bag: the piece it carries goes back as it was (same Uid, same enhancement); a drop that carries none
-    // (a monster drop, another player's) is made new. False when the tab has no room.
-    public static bool TakeIn(CharaSlot chara, string tab, int id, int count, EquipPiece? piece) =>
-        piece != null ? AddPiece(chara, piece) : Add(chara, tab, id, count);
+    // A picked-up ground drop goes into the bag: the piece it carries goes back as it was (same Uid, same enhancement); a piece that came over the wire has
+    // Uid 0 (a Uid means something inside one character only): this character makes it a piece of its own with the same enhancement. A drop that carries
+    // no piece (a monster drop, a piece that was never enhanced) is made new. False when the tab has no room.
+    public static bool TakeIn(CharaSlot chara, string tab, int id, int count, EquipPiece? piece)
+    {
+        if (piece == null) return Add(chara, tab, id, count);
+        if (piece.Uid != 0) return AddPiece(chara, piece);
+        if (!CanAdd(chara, tab, id, 1)) return false;
+        var own = chara.NewPiece(id);
+        own.Enhance = piece.Enhance;
+        return AddPiece(chara, own);
+    }
 
     // Checks room before a caller charges money or takes a drop.
     public static bool CanAdd(CharaSlot chara, string tab, int id, int count)

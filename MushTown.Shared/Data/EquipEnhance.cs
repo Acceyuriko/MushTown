@@ -21,6 +21,36 @@ public sealed class EquipEnhance
     public List<EnhanceLine> Flame { get; set; } = new();
     public List<EnhanceLine> Potential { get; set; } = new();
 
+    // The record as bytes, for a drop on the wire (the server keeps them as they are and never reads them): stars, grade, the number of flame lines, the number
+    // of potential lines, then per line the key, the type, the value (16 bits) and the tier. A line's value is at most a few thousand (a Max HP flame).
+    public byte[] Encode()
+    {
+        using var ms = new MemoryStream();
+        using var w = new BinaryWriter(ms);
+        w.Write((byte)Stars);
+        w.Write((byte)Grade);
+        w.Write((byte)Flame.Count);
+        w.Write((byte)Potential.Count);
+        foreach (var l in Flame.Concat(Potential))
+        {
+            w.Write((byte)l.Key);
+            w.Write((byte)l.Type);
+            w.Write(checked((short)l.Value));
+            w.Write((byte)l.Tier);
+        }
+        return ms.ToArray();
+    }
+
+    public static EquipEnhance Decode(byte[] bytes)
+    {
+        using var r = new BinaryReader(new MemoryStream(bytes));
+        var e = new EquipEnhance { Stars = r.ReadByte(), Grade = (PotentialGrade)r.ReadByte() };
+        int flame = r.ReadByte(), potential = r.ReadByte();
+        for (int i = 0; i < flame + potential; i++)
+            (i < flame ? e.Flame : e.Potential).Add(new EnhanceLine((StatKey)r.ReadByte(), (StatValueType)r.ReadByte(), r.ReadInt16(), r.ReadByte()));
+        return e;
+    }
+
     // The flame and potential lines as aggregator records (Equipment source): a line is points (FLAT) or a percent (PERCENT) of its key.
     public IEnumerable<StatModifier> Modifiers() =>
         Flame.Concat(Potential).Select(l => new StatModifier(l.Key, l.Type, l.Value, StatSource.Equipment));

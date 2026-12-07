@@ -325,4 +325,53 @@ public sealed class EquipPieceTests
         Assert.IsFalse(Inventory.TakeIn(chara, "equip", Glove, 1, new EquipPiece { Uid = 99, ItemId = Glove }));
         Assert.AreEqual(Inventory.Capacity, Inventory.Used(chara, "equip"));
     }
+
+    // The enhancement on the wire (a drop): every number comes back, with and without lines; a plain record is 4 bytes.
+    [TestMethod]
+    public void Enhance_EncodeDecode_RoundTrips()
+    {
+        var rich = new EquipEnhance
+        {
+            Stars = 30,
+            Grade = PotentialGrade.Legendary,
+            Flame = new List<EnhanceLine> { new(StatKey.INT, StatValueType.FLAT, 24, 4), new(StatKey.MAX_HP, StatValueType.FLAT, 2400, 7), new(StatKey.MATT, StatValueType.FLAT, 12, 3), new(StatKey.STR, StatValueType.FLAT, 1, 1) },
+            Potential = new List<EnhanceLine> { new(StatKey.INT, StatValueType.PERCENT, 12, 2), new(StatKey.MATT, StatValueType.PERCENT, 9, 2), new(StatKey.MAX_HP, StatValueType.PERCENT, 9, 2) },
+        };
+        var back = EquipEnhance.Decode(rich.Encode());
+
+        Assert.AreEqual(30, back.Stars);
+        Assert.AreEqual(PotentialGrade.Legendary, back.Grade);
+        CollectionAssert.AreEqual(rich.Flame, back.Flame);
+        CollectionAssert.AreEqual(rich.Potential, back.Potential);
+
+        var plain = new EquipEnhance { Stars = 5 };
+        Assert.AreEqual(4, plain.Encode().Length);
+        var plainBack = EquipEnhance.Decode(plain.Encode());
+        Assert.AreEqual(5, plainBack.Stars);
+        Assert.AreEqual(0, plainBack.Flame.Count + plainBack.Potential.Count);
+        Assert.AreEqual(PotentialGrade.None, plainBack.Grade);
+    }
+
+    // A piece that came over the wire has Uid 0: the character that takes it makes it its own piece (a new Uid) with the same enhancement; a full bag refuses and burns no Uid.
+    [TestMethod]
+    public void TakeIn_APieceFromTheWire_BecomesAPieceOfTheTaker()
+    {
+        var chara = new CharaSlot().Bag(Glove);
+        int next = chara.NextUid;
+        var wire = new EquipPiece { ItemId = Glove, Enhance = Rich() };
+
+        Assert.IsTrue(Inventory.TakeIn(chara, "equip", Glove, 1, wire));
+
+        var own = Inventory.PieceAt(chara, 1)!;
+        Assert.AreEqual(next, own.Uid);
+        Assert.AreEqual(next + 1, chara.NextUid);
+        Assert.AreEqual(7, own.Enhance!.Stars);
+        Assert.AreEqual(1, own.Enhance.Flame.Count);
+        Assert.AreEqual(0, wire.Uid); // the wire piece is left as it was (a failed take can send it again)
+
+        var full = new CharaSlot().Bag(Enumerable.Repeat(Glove, Inventory.Capacity).ToArray());
+        int before = full.NextUid;
+        Assert.IsFalse(Inventory.TakeIn(full, "equip", Glove, 1, wire));
+        Assert.AreEqual(before, full.NextUid);
+    }
 }

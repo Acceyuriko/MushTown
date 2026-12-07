@@ -129,6 +129,7 @@ internal sealed class GroundDrop : SimComponent
     public int Count;
     public long Amount;
     public string Tab = "";
+    public byte[]? State; // a dropped piece's enhancement (EquipEnhance.Encode), kept and sent on as it came: the server never reads it
     public float FromX;
     public float FromY;
     public float MsLeft;

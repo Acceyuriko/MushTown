@@ -20,7 +20,7 @@ public static class Net
     public const byte SkillFx = 10;  // server -> client: int attacker, int skill, int map, float x, float y, byte facing, byte block (1 = a status was blocked: play the block art, not the cast), int arg (the pct of the SkillCast; Rope Lift sends its target height there)
     public const byte MobMove = 11;  // server -> client: int uid, int map, float x, float y, byte facing (10Hz, occupied maps only)
     public const byte Hurt = 12;     // server -> client: int uid, int mob, int map, long damage (sent to the victim only, so no victim id rides along)
-    public const byte DropSpawn = 13; // server -> client: int uid, int map, float x, float y, float fromX, float fromY, int kind, int id, int count, long amount, byte fresh, byte tab
+    public const byte DropSpawn = 13; // server -> client: int uid, int map, float x, float y, float fromX, float fromY, int kind, int id, int count, long amount, byte fresh, byte tab, byte stateLen, stateLen bytes (the dropped piece's EquipEnhance.Encode; 0 = none)
     public const byte DropTake = 14; // server -> client: int uid, int map, int taker, int kind, int id, int count, long amount (taker 0 = expired)
     public const byte Pickup = 15;   // client -> server: int uid (the drop to grab; server checks map + reach)
     public const byte Name = 16;     // client -> server: string name, int plate; relay adds int id first
@@ -46,7 +46,7 @@ public static class Net
     public const byte QuestGone = 34; // server -> client: int quest (the forfeit landed on the server's copy)
     public const byte PartyHp = 35; // client -> server: byte HP percent (0..100)
     public const byte CashShop = 36; // client -> server: no body (the player stepped out of the map; the next State returns)
-    public const byte DropItem = 37; // client -> server: int itemId, int count, byte tab (drop at the last State's map/x/y; tab 4 = mesos, the two ints are a long amount)
+    public const byte DropItem = 37; // client -> server: int itemId, int count, byte tab, byte stateLen, stateLen bytes (drop at the last State's map/x/y; tab 4 = mesos, the two ints are a long amount; state = the dropped piece's EquipEnhance.Encode, 0 bytes for none)
     public const byte Appearance = 38; // client -> server: appearance body; the server relays int id + body to the same map
     public const byte Ball = 39; // server -> client: int skill, int map, float fromX, fromY, toX, toY, int delayMs (the attack-frame delay before the ball; its damage comes as MobHit when it arrives)
     public const byte MarkStack = 40; // server -> client (the owner only): int uid, int stacks (Empirical Knowledge on that mob; 0 = gone)
@@ -674,7 +674,7 @@ public readonly record struct HurtEvent(int Uid, int Mob, int Map, long Damage);
 // false, Tab empty: the client reads the tab from its own drop view). The
 // taker's client claims the loot; taker 0 means expired.
 public readonly record struct DropEvent(
-    bool Spawn, int Uid, int Map, float X, float Y, float FromX, float FromY, int Kind, int Id, int Count, long Amount, int Taker, bool Fresh, string Tab = "");
+    bool Spawn, int Uid, int Map, float X, float Y, float FromX, float FromY, int Kind, int Id, int Count, long Amount, int Taker, bool Fresh, string Tab = "", EquipEnhance? State = null);
 
 // One quest event from the server: a confirmed intent (Kill false, Quest +
 // Completed set) or an authoritative kill counter (Kill true, Quest/Index/Count).

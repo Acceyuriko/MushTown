@@ -307,9 +307,9 @@ public sealed partial class GameServer : IDisposable
             OnPickup(id, BitConverter.ToInt32(payload, 1));
             return;
         }
-        if (payload[0] == Net.DropItem && payload.Length == 10)
+        if (payload[0] == Net.DropItem && payload.Length >= 11 && payload.Length == 11 + payload[10]) // the old 10-byte DropItem (no state length) is not accepted: host and joiners run one build
         {
-            OnDropItem(id, BitConverter.ToInt32(payload, 1), BitConverter.ToInt32(payload, 5), DropBagRule.Name(payload[9]));
+            OnDropItem(id, BitConverter.ToInt32(payload, 1), BitConverter.ToInt32(payload, 5), DropBagRule.Name(payload[9]), payload[10] == 0 ? null : payload[11..]);
             return;
         }
         if (payload[0] == Net.SkillCast && payload.Length == 9)

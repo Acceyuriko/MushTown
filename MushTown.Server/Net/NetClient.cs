@@ -183,10 +183,19 @@ public sealed class NetClient : IDisposable
 
     // Drop one bag stack at our feet. The server uses our last State for the
     // map and position, then broadcasts the spawn. Tab is the bag it came from.
-    public bool SendDropItem(int itemId, int count, string tab)
+    // enhance is the enhancement of the piece when it is a piece of equipment that has one (it rides on the ground drop and comes back to whoever picks it up).
+    public bool SendDropItem(int itemId, int count, string tab, EquipEnhance? enhance = null)
     {
         if (!Connected) return false;
-        return SendFrame(Net.Encode(Net.DropItem, w => { w.Write(itemId); w.Write(count); w.Write(DropBagRule.Code(tab)); }));
+        var state = enhance?.Encode();
+        return SendFrame(Net.Encode(Net.DropItem, w =>
+        {
+            w.Write(itemId);
+            w.Write(count);
+            w.Write(DropBagRule.Code(tab));
+            w.Write((byte)(state?.Length ?? 0));
+            if (state != null) w.Write(state);
+        }));
     }
 
     // Drop mesos at our feet: the empty bag tab tells the server the two ints
@@ -195,7 +204,7 @@ public sealed class NetClient : IDisposable
     {
         if (!Connected) return false;
         var (high, low) = Net.SplitDropAmount(amount);
-        return SendFrame(Net.Encode(Net.DropItem, w => { w.Write(high); w.Write(low); w.Write(DropBagRule.Code("")); }));
+        return SendFrame(Net.Encode(Net.DropItem, w => { w.Write(high); w.Write(low); w.Write(DropBagRule.Code("")); w.Write((byte)0); }));
     }
 
     // Our look, so peers draw our skin, hair, face and worn pieces (sent on
@@ -454,13 +463,22 @@ public sealed class NetClient : IDisposable
             _hurtEvents.Enqueue(new HurtEvent(
                 BitConverter.ToInt32(p, 1), BitConverter.ToInt32(p, 5), BitConverter.ToInt32(p, 9),
                 BitConverter.ToInt64(p, 13)));
-        else if (p[0] == Net.DropSpawn && p.Length == 47)
-            _dropEvents.Enqueue(new DropEvent(true,
-                BitConverter.ToInt32(p, 1), BitConverter.ToInt32(p, 5),
-                BitConverter.ToSingle(p, 9), BitConverter.ToSingle(p, 13),
-                BitConverter.ToSingle(p, 17), BitConverter.ToSingle(p, 21),
-                BitConverter.ToInt32(p, 25), BitConverter.ToInt32(p, 29), BitConverter.ToInt32(p, 33),
-                BitConverter.ToInt64(p, 37), 0, p[45] != 0, DropBagRule.Name(p[46])));
+        else if (p[0] == Net.DropSpawn && p.Length >= 48 && p.Length == 48 + p[47]) // the old 47-byte DropSpawn (no state length) is not accepted: host and joiners run one build
+        {
+            try
+            {
+                _dropEvents.Enqueue(new DropEvent(true,
+                    BitConverter.ToInt32(p, 1), BitConverter.ToInt32(p, 5),
+                    BitConverter.ToSingle(p, 9), BitConverter.ToSingle(p, 13),
+                    BitConverter.ToSingle(p, 17), BitConverter.ToSingle(p, 21),
+                    BitConverter.ToInt32(p, 25), BitConverter.ToInt32(p, 29), BitConverter.ToInt32(p, 33),
+                    BitConverter.ToInt64(p, 37), 0, p[45] != 0, DropBagRule.Name(p[46]), p[47] == 0 ? null : EquipEnhance.Decode(p[48..])));
+            }
+            catch (Exception ex) when (ex is IOException or FormatException) // malformed frames are ignored, never fatal
+            {
+                _log($"bad message (type {p[0]}, {p.Length} bytes), ignored");
+            }
+        }
         else if (p[0] == Net.DropTake && p.Length == 33)
             _dropEvents.Enqueue(new DropEvent(false,
                 BitConverter.ToInt32(p, 1), BitConverter.ToInt32(p, 5), 0, 0, 0, 0,

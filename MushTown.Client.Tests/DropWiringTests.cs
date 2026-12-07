@@ -1,0 +1,224 @@
+using System.Net;
+using System.Net.Sockets;
+using System.Reflection;
+using MushTown.Client;
+using MushTown.Server;
+using MushTown.Shared;
+
+namespace MushTown.Client.Tests;
+
+// The client's own wiring of an enhanced piece on the ground: the real MushTownGame takes the net's drops (ApplyNetDrops), claims the pickup (ApplyDropTake) and drops a piece
+// from the bag (DropFromBag). The host is a bare socket that plays the server's part; the enhancement must survive each step.
+[TestClass]
+public class DropWiringTests
+{
+    private const int Glove = 1082609;
+    private const int MapId = 10000;
+
+    private static EquipEnhance StrongGlove() => new()
+    {
+        Stars = 17,
+        Grade = PotentialGrade.Epic,
+        Flame = new List<EnhanceLine> { new(StatKey.INT, StatValueType.FLAT, 24, 4), new(StatKey.MAX_HP, StatValueType.FLAT, 180, 5) },
+        Potential = new List<EnhanceLine> { new(StatKey.INT, StatValueType.PERCENT, 6, 2), new(StatKey.MAX_HP, StatValueType.PERCENT, 3, 2) },
+    };
+
+    private static T Field<T>(object o, string name) =>
+        (T)typeof(MushTownGame).GetField(name, BindingFlags.NonPublic | BindingFlags.Instance)!.GetValue(o)!;
+
+    private static void SetField(object o, string name, object? value) =>
+        typeof(MushTownGame).GetField(name, BindingFlags.NonPublic | BindingFlags.Instance)!.SetValue(o, value);
+
+    // A game on the map with one character (id 7 is the client's player id) and the glove in its item table. The shot path keeps it silent and off the disk.
+    private static MushTownGame NewGame(CharaSlot chara)
+    {
+        var game = new MushTownGame(new ShotOptions { Path = "drop-wiring.png" }, false, null);
+        var save = new SaveData();
+        save.Slots[0] = chara;
+        SetField(game, "_save", save);
+        SetField(game, "_slot", 0);
+        SetField(game, "_mapId", MapId);
+        Field<Dictionary<int, ItemData>>(game, "_items")[Glove] = new ItemData { ItemId = Glove, Name = "Glove", Slot = "Gv" };
+        return game;
+    }
+
+    // A listener that welcomes the NetClient as player 7 and then lets the test write frames and read what the client sends.
+    private sealed class FakeHost : IDisposable
+    {
+        private readonly TcpListener _listener = new(IPAddress.Loopback, 0);
+        private readonly TcpClient _tcp;
+        public readonly NetworkStream Stream;
+        public readonly NetClient Client = new(_ => { });
+
+        public FakeHost()
+        {
+            _listener.Start();
+            var accepting = _listener.AcceptTcpClientAsync();
+            var connecting = Task.Run(() => Client.Connect("127.0.0.1", ((IPEndPoint)_listener.LocalEndpoint).Port));
+            _tcp = accepting.Result;
+            Stream = _tcp.GetStream();
+            Stream.Write(Net.Encode(Net.Welcome, w => w.Write(7)));
+            connecting.Wait();
+            Stream.ReadTimeout = 5000;
+        }
+
+        public void Spawn(int uid, byte[]? state) =>
+            Stream.Write(Net.Encode(Net.DropSpawn, w => new MobWorld.Drop(uid, MapId, 10, 20, DropKind.Item, Glove, 1, 0, 10, 20, true, "equip", state).Encode(w)));
+
+        public void Take(int uid, int taker) =>
+            Stream.Write(Net.Encode(Net.DropTake, w =>
+            {
+                w.Write(uid);
+                w.Write(MapId);
+                w.Write(taker);
+                w.Write(DropKind.Item);
+                w.Write(Glove);
+                w.Write(1);
+                w.Write(0L);
+            }));
+
+        // The state bytes of the DropItem frame the client sent (null = none).
+        public byte[]? ReadDropItemState()
+        {
+            var head = ReadExactly(4);
+            var p = ReadExactly(BitConverter.ToInt32(head));
+            Assert.AreEqual(Net.DropItem, p[0]);
+            Assert.AreEqual(Glove, BitConverter.ToInt32(p, 1));
+            return p[10] == 0 ? null : p[11..];
+        }
+
+        private byte[] ReadExactly(int n)
+        {
+            var b = new byte[n];
+            for (int got = 0; got < n;) got += Stream.Read(b, got, n - got);
+            return b;
+        }
+
+        public void Dispose()
+        {
+            Client.Dispose();
+            _tcp.Dispose();
+            _listener.Stop();
+        }
+    }
+
+    // Applies the net's drops until the game holds `count` drops.
+    private static void Pump(MushTownGame game, int count)
+    {
+        var drops = Field<Dictionary<int, DropArt>>(game, "_drops");
+        for (int i = 0; i < 500 && drops.Count < count; i++)
+        {
+            game.ApplyNetDrops();
+            Thread.Sleep(10);
+        }
+        Assert.AreEqual(count, drops.Count, "the drop did not reach the game");
+    }
+
+    // Waits until the take has reached the game: the drop is Taken.
+    private static void PumpTake(MushTownGame game, int uid)
+    {
+        var drops = Field<Dictionary<int, DropArt>>(game, "_drops");
+        for (int i = 0; i < 500 && drops[uid].State != DropState.Taken; i++)
+        {
+            game.ApplyNetDrops();
+            Thread.Sleep(10);
+        }
+        Assert.AreEqual(DropState.Taken, drops[uid].State, "the take did not reach the game");
+    }
+
+    // A drop with a 17-star state reaches the game (GamePeers' own loop), we pick it up (ApplyDropTake): the bag holds a 17-star glove with the lines, under our own Uid.
+    [TestMethod]
+    public void NetDrop_WithState_IsPickedUpAsTheSamePiece_UnderOurOwnUid()
+    {
+        var chara = new CharaSlot { Name = "hero" };
+        using var game = NewGame(chara);
+        using var host = new FakeHost();
+        SetField(game, "_net", host.Client);
+
+        host.Spawn(5, StrongGlove().Encode());
+        Pump(game, 1);
+        var onGround = Field<Dictionary<int, DropArt>>(game, "_drops")[5];
+        Assert.AreEqual(0, onGround.Piece!.Uid, "a piece from the wire has no Uid yet");
+        Assert.AreEqual(17, onGround.Piece.Enhance!.Stars);
+
+        host.Take(5, 7);
+        PumpTake(game, 5);
+        var piece = chara.GearBag!.Single(p => p != null)!;
+        Assert.AreNotEqual(0, piece.Uid);
+        Assert.AreEqual(Glove, piece.ItemId);
+        CollectionAssert.AreEqual(StrongGlove().Encode(), piece.Enhance!.Encode());
+    }
+
+    // A drop without a state is still a fresh, plain piece.
+    [TestMethod]
+    public void NetDrop_WithoutState_IsPickedUpAsAPlainPiece()
+    {
+        var chara = new CharaSlot { Name = "hero" };
+        using var game = NewGame(chara);
+        using var host = new FakeHost();
+        SetField(game, "_net", host.Client);
+
+        host.Spawn(5, null);
+        Pump(game, 1);
+        host.Take(5, 7);
+        PumpTake(game, 5);
+        Assert.IsNull(chara.GearBag!.Single(p => p != null)!.Enhance);
+    }
+
+    // A pickup that finds the bag full goes back to the ground with the state it came with.
+    [TestMethod]
+    public void NetDrop_PickedUpWithAFullBag_GoesBackWithTheSameState()
+    {
+        var chara = new CharaSlot { Name = "hero" };
+        for (int i = 0; i < Inventory.Capacity; i++) Assert.IsTrue(Inventory.Add(chara, "equip", 1040015, 1));
+        using var game = NewGame(chara);
+        using var host = new FakeHost();
+        SetField(game, "_net", host.Client);
+
+        host.Spawn(5, StrongGlove().Encode());
+        Pump(game, 1);
+        host.Take(5, 7);
+        PumpTake(game, 5);
+        Assert.AreEqual(0, Inventory.Count(chara, "equip", Glove), "the full bag took nothing");
+        CollectionAssert.AreEqual(StrongGlove().Encode(), host.ReadDropItemState());
+    }
+
+    // Dropping an enhanced piece from the bag sends its state; the piece leaves the bag.
+    [TestMethod]
+    public void DropFromBag_Online_SendsTheEnhancement()
+    {
+        var chara = new CharaSlot { Name = "hero" };
+        var piece = chara.NewPiece(Glove);
+        piece.Enhance = StrongGlove();
+        Assert.IsTrue(Inventory.AddPiece(chara, piece));
+        using var game = NewGame(chara);
+        using var host = new FakeHost();
+        SetField(game, "_net", host.Client);
+
+        game.DropFromBag(chara, "equip", Glove, 1, piece.Uid);
+        CollectionAssert.AreEqual(StrongGlove().Encode(), host.ReadDropItemState());
+        Assert.AreEqual(0, Inventory.Count(chara, "equip", Glove));
+    }
+
+    // Single player: a piece dropped on the ground, then a map change and back (the local world replays its drops) is still the 17-star piece.
+    [TestMethod]
+    public void LocalDrop_KeepsTheEnhancement_AcrossAMapChange()
+    {
+        var chara = new CharaSlot { Name = "hero" };
+        var piece = chara.NewPiece(Glove);
+        piece.Enhance = StrongGlove();
+        Assert.IsTrue(Inventory.AddPiece(chara, piece));
+        using var game = NewGame(chara);
+        typeof(MushTownGame).GetMethod("StartLocalWorld", BindingFlags.NonPublic | BindingFlags.Instance)!.Invoke(game, null);
+
+        game.DropFromBag(chara, "equip", Glove, 1, piece.Uid);
+        var drops = Field<Dictionary<int, DropArt>>(game, "_drops");
+        Assert.AreEqual(1, drops.Count);
+        Assert.AreEqual(piece.Uid, drops.Values.Single().Piece!.Uid, "on the ground it is the same piece");
+
+        typeof(MushTownGame).GetMethod("RefreshLocalMobs", BindingFlags.NonPublic | BindingFlags.Instance)!.Invoke(game, null); // what a map change does
+        var back = drops.Values.Single().Piece!;
+        Assert.AreEqual(17, back.Enhance!.Stars);
+        CollectionAssert.AreEqual(StrongGlove().Encode(), back.Enhance.Encode());
+    }
+}

@@ -22,7 +22,7 @@ public sealed partial class GameServer
 
     // A player drop: the mesos or item leave that client, the server makes the
     // ground drop from the sender's last State and broadcasts it.
-    private void OnDropItem(int id, int itemId, int count, string tab)
+    private void OnDropItem(int id, int itemId, int count, string tab, byte[]? state)
     {
         long amount = tab == "" ? Net.JoinDropAmount(itemId, count) : 0;
         if (tab == "")
@@ -34,7 +34,7 @@ public sealed partial class GameServer
         {
             if (!_mobs.Players.TryGetPos(id, out var p)) return; // no State yet: nothing to drop from
             if (tab == "") _mobs.DropItem(p.map, p.x, p.y, "", DropKind.Mesos, 0, 0, amount);
-            else _mobs.DropItem(p.map, p.x, p.y, tab, DropKind.Item, itemId, count);
+            else _mobs.DropItem(p.map, p.x, p.y, tab, DropKind.Item, itemId, count, state: state);
             SendEvents(DropEvents);
         }
     }

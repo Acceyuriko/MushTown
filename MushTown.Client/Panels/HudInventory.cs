@@ -226,12 +226,12 @@ public partial class MushTownGame
     }
 
     // uid names the one piece of an equipment drop (equipment only goes out one piece at a time, from the hand); the other tabs drop count of id.
-    private void DropFromBag(CharaSlot chara, string kind, int id, int count, int uid = 0)
+    internal void DropFromBag(CharaSlot chara, string kind, int id, int count, int uid = 0)
     {
         bool online = _net != null && _net.Connected;
         if (!online && _localWorld == null) return;
-        if (online && !_net!.SendDropItem(id, count, kind)) return; // send failed: bag stays
         var piece = kind == "equip" ? Inventory.FindBagPiece(chara, uid) : null;
+        if (online && !_net!.SendDropItem(id, count, kind, piece?.Enhance)) return; // send failed: bag stays
         bool removed = kind == "equip" ? Inventory.RemovePiece(chara, uid) : Inventory.Remove(chara, kind, id, count);
         if (!removed) return;
         _hand.Return();

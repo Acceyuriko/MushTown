@@ -24,8 +24,18 @@ public class WorldEventsTests
         (new MarkEvent(4004, 3, 1), "28A40F000003000000"),
         (new DrainEvent(0, 1), "2900"),
         (new BallEvent(2001008, 450001010, 140, 160, 440, 160, 390), "2770881E007278D21A00000C43000020430000DC430000204386010000"),
-        (new MobWorld.Drop(5005, 7, 100.5f, 200.25f, 1, 2000000, 3, 999999999999L, 90.5f, 80.25f, true, "cash"), "0D8D130000070000000000C942004048430000B5420080A0420100000080841E0003000000FF0FA5D4E80000000102"),
+        (new MobWorld.Drop(5005, 7, 100.5f, 200.25f, 1, 2000000, 3, 999999999999L, 90.5f, 80.25f, true, "cash"), "0D8D130000070000000000C942004048430000B5420080A0420100000080841E0003000000FF0FA5D4E8000000010200"), // ends with the state length 0 (a drop with no piece state)
     };
+
+    // A drop that carries a piece's state writes its length (one byte) and the bytes after the bag code.
+    [TestMethod]
+    public void Encode_DropWithState_EndsWithTheStateLengthAndBytes()
+    {
+        var state = new byte[] { 17, 2, 0, 0 };
+        string hex = PayloadHex(new MobWorld.Drop(5005, 7, 100.5f, 200.25f, 1, 2000000, 3, 0, 90.5f, 80.25f, true, "equip", state));
+        Assert.IsTrue(hex.EndsWith("04" + "11020000"), hex);
+        Assert.AreEqual((47 + 1 + 4) * 2, hex.Length);
+    }
 
     private static string PayloadHex(IWorldEvent e) => Convert.ToHexString(Net.Frame(e)[4..]);
 

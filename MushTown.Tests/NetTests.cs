@@ -7,6 +7,8 @@ namespace MushTown.Tests;
 [TestClass]
 public sealed class NetTests
 {
+    public TestContext TestContext { get; set; } = null!;
+
     [TestMethod]
     public void Encode_State_RoundtripsAllFields()
     {
@@ -650,6 +652,181 @@ public sealed class NetTests
         Assert.AreEqual(DropKind.Mesos, drop.Kind);
         Assert.AreEqual(10_000_000_000L, drop.Amount);
         Assert.AreEqual("", drop.Tab);
+    }
+
+    private static EquipEnhance StrongGlove() => new()
+    {
+        Stars = 17,
+        Grade = PotentialGrade.Epic,
+        Flame = new List<EnhanceLine> { new(StatKey.INT, StatValueType.FLAT, 24, 4), new(StatKey.MAX_HP, StatValueType.FLAT, 180, 5) },
+        Potential = new List<EnhanceLine> { new(StatKey.INT, StatValueType.PERCENT, 6, 2), new(StatKey.MAX_HP, StatValueType.PERCENT, 3, 2) },
+    };
+
+    // A dropped piece of equipment carries its enhancement over the server to the other player (the server keeps the bytes as they are): a drop with a state, one without,
+    // and a player who enters the map later gets the state in the entry snapshot too.
+    [TestMethod]
+    public void Loopback_DropWithEnhancement_ReachesPeersAndTheEntrySnapshot()
+    {
+        using var assets = new TempAssets();
+        assets.AddMap(1);
+        using var server = new GameServer(_ => { }, assets.Dir, Net.Port + 91);
+        server.Start();
+        using var a = new NetClient(_ => { });
+        using var b = new NetClient(_ => { });
+        a.Connect("127.0.0.1", Net.Port + 91);
+        b.Connect("127.0.0.1", Net.Port + 91);
+        a.SendState(1, 10, 20, Net.ActStand, 0, false);
+        Assert.AreEqual(a.PlayerId, WaitTake(b).Id);
+
+        Assert.IsTrue(a.SendDropItem(1040012, 1, "equip", StrongGlove()));
+        var strong = WaitDrop(b);
+        Assert.IsTrue(strong.Spawn);
+        Assert.AreEqual(1040012, strong.Id);
+        Assert.AreEqual("equip", strong.Tab);
+        Assert.AreEqual(17, strong.State!.Stars);
+        Assert.AreEqual(PotentialGrade.Epic, strong.State.Grade);
+        CollectionAssert.AreEqual(StrongGlove().Flame, strong.State.Flame);
+        CollectionAssert.AreEqual(StrongGlove().Potential, strong.State.Potential);
+
+        Assert.IsTrue(a.SendDropItem(1040015, 1, "equip")); // never enhanced: no state
+        var plain = WaitDrop(b);
+        Assert.AreEqual(1040015, plain.Id);
+        Assert.IsNull(plain.State);
+
+        Assert.IsTrue(a.SendDropItem(2000002, 5, "use")); // a stack: no state
+        Assert.IsNull(WaitDrop(b).State);
+
+        using var c = new NetClient(_ => { });
+        c.Connect("127.0.0.1", Net.Port + 91);
+        c.SendState(1, 50, 60, Net.ActStand, 0, true);
+        var seen = new Dictionary<int, DropEvent>();
+        for (int i = 0; i < 3; i++)
+        {
+            var d = WaitDrop(c);
+            seen[d.Id] = d;
+        }
+        Assert.IsFalse(seen[1040012].Fresh); // the snapshot
+        Assert.AreEqual(17, seen[1040012].State!.Stars);
+        CollectionAssert.AreEqual(StrongGlove().Flame, seen[1040012].State!.Flame);
+        Assert.IsNull(seen[1040015].State);
+        Assert.IsNull(seen[2000002].State);
+    }
+
+    // The whole trip of the ticket, without the windows: A takes a 17-star glove out of its bag and drops it, B (next to it) picks it up, and B's bag holds a glove of 17 stars with
+    // the flame and the potential, under B's own Uid. A's bag no longer has it. (--host and --join with two windows do the same through the same calls; see the ticket report.)
+    [TestMethod]
+    public void Loopback_ADroppedStrongGlove_IsTheSameStrongGloveInThePickersBag()
+    {
+        const int Glove = 1040012;
+        using var assets = new TempAssets();
+        assets.AddMap(1);
+        using var server = new GameServer(_ => { }, assets.Dir, Net.Port + 92);
+        server.Start();
+        using var a = new NetClient(_ => { });
+        using var b = new NetClient(_ => { });
+        a.Connect("127.0.0.1", Net.Port + 92);
+        b.Connect("127.0.0.1", Net.Port + 92);
+        a.SendState(1, 10, 20, Net.ActStand, 0, false);
+        b.SendState(1, 12, 20, Net.ActStand, 0, false);
+        WaitTake(a);
+        WaitTake(b);
+
+        var charaA = new CharaSlot { Name = "a" }.Bag(Glove, Glove);
+        var piece = Inventory.PieceAt(charaA, 1)!;
+        piece.Enhance = StrongGlove();
+        var charaB = new CharaSlot { Name = "b" };
+        int uidAtA = piece.Uid;
+
+        // A's drop (HudInventory.DropFromBag): send the state, then take the piece out of the bag
+        Assert.IsTrue(a.SendDropItem(Glove, 1, "equip", piece.Enhance));
+        Assert.IsTrue(Inventory.RemovePiece(charaA, piece.Uid));
+        Assert.IsNull(Inventory.FindBagPiece(charaA, uidAtA));
+        Assert.AreEqual(1, Inventory.Used(charaA, "equip")); // the other glove stays
+
+        // B sees the drop (ApplyDropSpawn: the drop holds a piece with Uid 0 and the state), walks to it and picks it up
+        var spawn = WaitDrop(b);
+        var onGround = new EquipPiece { ItemId = spawn.Id, Enhance = spawn.State };
+        b.SendPickup(spawn.Uid);
+        var take = WaitDrop(b);
+        Assert.IsFalse(take.Spawn);
+        Assert.AreEqual(b.PlayerId, take.Taker);
+
+        // B's client claims it (ApplyDropTake)
+        Assert.IsTrue(Inventory.TakeIn(charaB, "equip", take.Id, take.Count, onGround));
+        var got = Inventory.PieceAt(charaB, 0)!;
+        Assert.AreEqual(Glove, got.ItemId);
+        Assert.AreEqual(17, got.Enhance!.Stars);
+        Assert.AreEqual(PotentialGrade.Epic, got.Enhance.Grade);
+        CollectionAssert.AreEqual(StrongGlove().Flame, got.Enhance.Flame);
+        CollectionAssert.AreEqual(StrongGlove().Potential, got.Enhance.Potential);
+        Assert.AreEqual(1, got.Uid); // B's own first piece
+        TestContext.WriteLine($"A dropped uid {uidAtA} ({piece.Enhance.Stars} stars); B picked up uid {got.Uid}: {got.Enhance.Stars} stars, {got.Enhance.Flame.Count} flame lines, {got.Enhance.Grade} potential with {got.Enhance.Potential.Count} lines");
+    }
+
+    // The old fixed 10-byte DropItem (no state length) is not accepted: the host reads the new shape only (host and joiners run one build, Net.cs), and a frame it does not know
+    // closes that connection like any bad message. A raw socket sends the old frame: no drop appears and the host closes the connection.
+    [TestMethod]
+    public void Loopback_TheOldTenByteDropItem_IsNotAccepted()
+    {
+        using var assets = new TempAssets();
+        assets.AddMap(1);
+        using var server = new GameServer(_ => { }, assets.Dir, Net.Port + 93);
+        server.Start();
+        using var b = new NetClient(_ => { });
+        b.Connect("127.0.0.1", Net.Port + 93);
+        b.SendState(1, 10, 20, Net.ActStand, 0, false);
+
+        using var raw = new System.Net.Sockets.TcpClient("127.0.0.1", Net.Port + 93);
+        var stream = raw.GetStream();
+        var welcome = new byte[9];
+        for (int got = 0; got < welcome.Length;) got += stream.Read(welcome, got, welcome.Length - got);
+        int id = BitConverter.ToInt32(welcome, 5);
+        var state = Net.Encode(Net.State, w => { w.Write(id); w.Write(1); w.Write(10f); w.Write(20f); w.Write(Net.ActStand); w.Write((byte)0); w.Write((byte)0); });
+        stream.Write(state);
+        WaitTake(b); // the raw player's State reached the server and B
+
+        stream.Write(Net.Encode(Net.DropItem, w => { w.Write(2000002); w.Write(5); w.Write(DropBagRule.Code("use")); })); // the old shape: 10 bytes
+        AssertNo(() => b.TryTakeDrop(out _));
+
+        stream.ReadTimeout = 3000;
+        try
+        {
+            while (stream.Read(new byte[256]) > 0) { } // the host's own frames first, then the end of the stream
+        }
+        catch (IOException ex) when (ex.InnerException is System.Net.Sockets.SocketException { SocketErrorCode: not System.Net.Sockets.SocketError.TimedOut }) { } // a reset also ends it
+        AssertNo(() => b.TryTakeDrop(out _));
+    }
+
+    // A DropSpawn whose state cannot be decoded is dropped by the receiver; the connection stays and later drops still arrive.
+    [TestMethod]
+    public void Loopback_ABadDropState_IsIgnored_AndTheConnectionStays()
+    {
+        using var assets = new TempAssets();
+        assets.AddMap(1);
+        var log = new List<string>();
+        using var server = new GameServer(_ => { }, assets.Dir, Net.Port + 94);
+        server.Start();
+        using var b = new NetClient(m => { lock (log) log.Add(m); });
+        b.Connect("127.0.0.1", Net.Port + 94);
+        b.SendState(1, 10, 20, Net.ActStand, 0, false);
+
+        using var raw = new System.Net.Sockets.TcpClient("127.0.0.1", Net.Port + 94);
+        var stream = raw.GetStream();
+        var welcome = new byte[9];
+        for (int got = 0; got < welcome.Length;) got += stream.Read(welcome, got, welcome.Length - got);
+        int id = BitConverter.ToInt32(welcome, 5);
+        stream.Write(Net.Encode(Net.State, w => { w.Write(id); w.Write(1); w.Write(10f); w.Write(20f); w.Write(Net.ActStand); w.Write((byte)0); w.Write((byte)0); }));
+        WaitTake(b);
+
+        // 4 state bytes that say 200 flame lines and then end
+        stream.Write(Net.Encode(Net.DropItem, w => { w.Write(1040012); w.Write(1); w.Write(DropBagRule.Code("equip")); w.Write((byte)4); w.Write(new byte[] { 0, 0, 200, 0 }); }));
+        stream.Write(Net.Encode(Net.DropItem, w => { w.Write(2000002); w.Write(5); w.Write(DropBagRule.Code("use")); w.Write((byte)0); }));
+
+        var drop = WaitDrop(b); // the first event is the good one: the bad frame was dropped
+        Assert.AreEqual(2000002, drop.Id);
+        AssertNo(() => b.TryTakeDrop(out _));
+        Assert.IsTrue(b.Connected);
+        lock (log) Assert.IsTrue(log.Any(m => m.StartsWith("bad message (type")));
     }
 
     private static RemoteEvent WaitTake(NetClient client)

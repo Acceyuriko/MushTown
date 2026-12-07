@@ -156,7 +156,7 @@ public sealed class DropArt : Component
     public float BobPhase;
     public int Taker; // the player the take flies to; 0 = expired
     public string Tab = ""; // bag the item returns to
-    public EquipPiece? Piece; // a piece dropped from this game's own bag (local play): the pick-up puts the same piece back, stars and all. Null = a fresh one is made (monster drops, net drops until A3)
+    public EquipPiece? Piece; // a piece dropped from this game's own bag (local play): the pick-up puts the same piece back, stars and all. Uid 0 = it came over the wire (the taker gives it a Uid). Null = a fresh one is made (monster drops, a piece that was never enhanced)
     public int Kind;
     public int Id;
     public int Count;

@@ -85,6 +85,17 @@ public partial class MushTownGame
         if (f.Skill == WzSkillData.RopeLift) TakeRope(f.X, f.Y, f.Arg);
     }
 
+    // The drops that came in: spawns put the drop on the ground (with the enhancement a dropped piece carries), takes play the pickup.
+    internal void ApplyNetDrops()
+    {
+        while (_net!.TryTakeDrop(out var d))
+        {
+            if (d.Map != _mapId) continue; // another map's loot: not shown here
+            if (d.Spawn) ApplyDropSpawn(d.Uid, d.X, d.Y, d.FromX, d.FromY, d.Tab, d.Kind, d.Id, d.Count, d.Amount, d.Fresh, d.State);
+            else ApplyDropTake(d.Uid, d.Taker, d.Taker == _net.PlayerId, d.Kind, d.Id, d.Count, d.Amount);
+        }
+    }
+
     // The net of one frame: send our state, then apply what came in: peers, mobs, moves, hurts, drops, casts and the world events.
     private void PumpNet()
     {
@@ -121,12 +132,7 @@ public partial class MushTownGame
                 while (_net.TryTakeHurt(out _)) { } // died: drop touches judged at the corpse
                 break;
             }
-            while (_net.TryTakeDrop(out var d))
-            {
-                if (d.Map != _mapId) continue; // another map's loot: not shown here
-                if (d.Spawn) ApplyDropSpawn(d.Uid, d.X, d.Y, d.FromX, d.FromY, d.Tab, d.Kind, d.Id, d.Count, d.Amount, d.Fresh);
-                else ApplyDropTake(d.Uid, d.Taker, d.Taker == _net.PlayerId, d.Kind, d.Id, d.Count, d.Amount);
-            }
+            ApplyNetDrops();
             while (_net.TryTakeFx(out var f))
                 ApplyFx(f);
             _events.Route(_net.TakeWorldEvents(NetEvents)); // the events of the world, after the casts they follow (see RegisterWorldEvents)

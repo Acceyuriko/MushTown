@@ -75,8 +75,9 @@ public partial class MushTownGame
             ApplyDropSpawn(d.Uid, d.X, d.Y, d.FromX, d.FromY, d.Tab, d.Kind, d.Id, d.Count, d.Amount, animate);
     }
 
+    // enhance is the enhancement a dropped piece carries on the wire: the drop holds a piece (Uid 0, the taker gives it its own) with it.
     private void ApplyDropSpawn(int uid, float x, float y, float fromX, float fromY, string tab,
-        int kind, int id, int count, long amount, bool animate = true)
+        int kind, int id, int count, long amount, bool animate = true, EquipEnhance? enhance = null)
     {
         var o = new GameObject();
         _drops[uid] = o.Add(new DropArt
@@ -94,6 +95,7 @@ public partial class MushTownGame
             Id = id,
             Count = count,
             Amount = amount,
+            Piece = enhance == null ? null : new EquipPiece { ItemId = id, Enhance = enhance },
         });
         _world.AddChild(o);
     }
@@ -133,7 +135,7 @@ public partial class MushTownGame
             {
                 // A second pickup can arrive before the first bag update:
                 // put the item back on the ground instead of losing it.
-                if (_net != null && _net.Connected) _net.SendDropItem(id, count, tab);
+                if (_net != null && _net.Connected) _net.SendDropItem(id, count, tab, piece?.Enhance);
                 else if (_localWorld != null) DropToGround(tab, id, count, piece);
                 return;
             }
@@ -144,7 +146,7 @@ public partial class MushTownGame
     // One item of this game's own bag on the local ground. A dropped piece stays on its drop, so whoever picks it up gets the same piece back.
     private void DropToGround(string tab, int id, int count, EquipPiece? piece)
     {
-        var drop = _localWorld!.DropItem(_mapId, _mover.X, _mover.Y, tab, DropKind.Item, id, count);
+        var drop = _localWorld!.DropItem(_mapId, _mover.X, _mover.Y, tab, DropKind.Item, id, count, state: piece?.Enhance?.Encode()); // the state is for a replay after a map change
         DrainDrops(_localWorld);
         _drops[drop.Uid].Piece = piece;
     }
