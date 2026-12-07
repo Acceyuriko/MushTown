@@ -1,3 +1,4 @@
+using System.Globalization;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
 using MushTown.Shared;
@@ -5,8 +6,9 @@ using MushTown.Shared;
 namespace MushTown.Client;
 
 // The tooltip of a piece of gear (official art, UIToolTip.img/Item/Equip). The left frame shows the
-// item; when the item belongs to a set, a second frame on its right shows
-// the set. The bag and the equipment window both reach it through Tips.
+// item; when it is not worn and its slot holds a piece, a second frame shows that worn piece; when the item belongs to a set, a last
+// frame shows the set. The left frame carries "Combat Power Increase" (what wearing it changes) or "Currently Equipped" (it is worn),
+// the worn frame "Currently Equipped". The bag and the equipment window both reach it through Tips.
 // Every number is in layouts/panel-itemtip.json.
 // The Required Job is red when the job on show can not wear the item (the old job bar showed the jobs the item is not for in red; it did not
 // compare with the character, and the Required Level never had a red). Gear with no required level (all cash gear) has no star row.
@@ -39,13 +41,40 @@ public sealed class EquipTip : Component
         _lay = lay;
     }
 
-    public void Draw(UiGfx gfx, TipAnchor anchor, ItemData item, EquipPiece? piece)
+    // What a frame shows at the right of its icon: nothing (a piece the compare was not asked for), "Currently Equipped", or the Combat Power Increase.
+    private enum Banner { None, Equipped, Increase }
+
+    // One frame's text, measured: the same for the hovered piece and for the worn piece beside it.
+    private sealed record Body(ItemData Item, EquipPiece? Piece, List<string> Info, List<StatRow> Rows, List<string> Desc, int Height);
+
+    // The frames in a row: the hovered piece, then (when it is not worn and the slot holds one) the worn piece it would replace, then the set pane.
+    // compare = what wearing the hovered piece changes (null: no piece to compare); worn = the piece it pushes off and its item (null: nothing to show).
+    public void Draw(UiGfx gfx, TipAnchor anchor, ItemData item, EquipPiece? piece, EquipCompareResult? compare, (ItemData Item, EquipPiece Piece)? worn)
     {
         var set = SetRules.Of(item, _sets);
         int leftW = gfx.Tex("ui/etip_top.png").Width;
         int setW = set == null ? 0 : gfx.Tex("ui/etip_set_top.png").Width;
-        int gap = set == null ? 0 : _lay.Get("setGap", 4);
+        int gap = _lay.Get("setGap", 4);
 
+        var left = Measure(gfx, item, piece);
+        var other = worn is { } w ? Measure(gfx, w.Item, w.Piece) : null;
+        int h = Math.Max(Math.Max(left.Height, other?.Height ?? 0), set == null ? 0 : SetHeight(gfx, set)); // the frames are as tall as the tallest one
+
+        int total = leftW + (other == null ? 0 : gap + leftW) + (set == null ? 0 : gap + setW);
+        var box = anchor.At(gfx, total, h);
+        int x = box.X;
+        DrawLeft(gfx, x, box.Y, leftW, h, left, compare == null ? Banner.None : compare.Equipped ? Banner.Equipped : Banner.Increase, compare?.PowerDelta ?? 0);
+        x += leftW + gap;
+        if (other != null)
+        {
+            DrawLeft(gfx, x, box.Y, leftW, h, other, Banner.Equipped, 0);
+            x += leftW + gap;
+        }
+        if (set != null) DrawSet(gfx, x, box.Y, h, set);
+    }
+
+    private Body Measure(UiGfx gfx, ItemData item, EquipPiece? piece)
+    {
         var info = new List<string>();
         if (item.Category != "") info.Add("Equipment Category: " + item.Category);
         if (item.AttackSpeed != 0) info.Add("Attack Speed: " + StatTables.AttackSpeedStage(item.AttackSpeed));
@@ -55,18 +84,15 @@ public sealed class EquipTip : Component
         var enhance = piece?.Enhance;
         bool hasPotential = enhance is { Grade: not PotentialGrade.None };
         int potentialH = hasPotential ? _lay.Get("potGap", 8) + _lay.Get("potTitleGap", 8) + (1 + enhance!.Potential.Count) * lineGap : 0;
-        int leftH = _lay.Get("textY", 219) + (info.Count + rows.Count) * lineGap
+        int height = _lay.Get("textY", 219) + (info.Count + rows.Count) * lineGap
             + (desc.Count > 0 ? _lay.Get("descGap", 8) + desc.Count * lineGap : 0)
             + Math.Max(_lay.Get("portraitH", 96), potentialH) + gfx.Tex("ui/etip_btm.png").Height; // the potential block sits in the area kept for the portrait (taller than it: the frame grows)
-        int h = Math.Max(leftH, set == null ? 0 : SetHeight(gfx, set)); // the two frames are as tall as the taller one
-
-        var box = anchor.At(gfx, leftW + gap + setW, h);
-        DrawLeft(gfx, box.X, box.Y, leftW, h, item, piece, info, rows, desc);
-        if (set != null) DrawSet(gfx, box.X + leftW + gap, box.Y, h, set);
+        return new Body(item, piece, info, rows, desc, height);
     }
 
-    private void DrawLeft(UiGfx gfx, int x, int y, int w, int h, ItemData item, EquipPiece? piece, List<string> info, List<StatRow> rows, List<string> desc)
+    private void DrawLeft(UiGfx gfx, int x, int y, int w, int h, Body body, Banner banner, long increase)
     {
+        var (item, piece, info, rows, desc, _) = body;
         Frame(gfx, "etip", x, y, h);
         int margin = _lay.Get("marginX", 15);
 
@@ -96,6 +122,7 @@ public sealed class EquipTip : Component
         int scale = _lay.Get("iconScale", 2);
         gfx.Sb.Draw(art, new Rectangle(ix + (box.Width - art.Width * scale) / 2, iy + (box.Height - art.Height * scale) / 2, art.Width * scale, art.Height * scale), Color.White);
         gfx.Sb.Draw(gfx.Tex("ui/etip_icon_shade.png"), new Vector2(ix, iy), Color.White);
+        if (banner != Banner.None) DrawBanner(gfx, x + w - margin, iy, banner, increase);
 
         // the requirements under the icon
         int vx = x + _lay.Get("reqValueX", 110);
@@ -127,6 +154,32 @@ public sealed class EquipTip : Component
         }
         if (piece?.Enhance is { Grade: not PotentialGrade.None } enhance) DrawPotential(gfx, x, ty, enhance);
         // the blank area under the text is kept for the portrait
+    }
+
+    // At the right of the icon: the gray label, then under it "Currently Equipped" or the signed Combat Power Increase in the art digits (plus: green, minus: red;
+    // 0 has no sign). The numbers have a thousands comma; the comma art hangs lower than the digits (its WZ origin is 0,-14).
+    private void DrawBanner(UiGfx gfx, int right, int iconTop, Banner banner, long increase)
+    {
+        var label = gfx.Ui.GetSmall("Combat Power Increase");
+        gfx.Sb.Draw(label, new Vector2(right - label.Width, iconTop + _lay.Get("cpLabelDy", 4)), Gray);
+        int y = iconTop + _lay.Get("cpValueDy", 24);
+        if (banner == Banner.Equipped)
+        {
+            var word = gfx.Tex("ui/etip_atk_equipped.png");
+            gfx.Sb.Draw(word, new Vector2(right - word.Width, y), Color.White);
+            return;
+        }
+        string kind = increase < 0 ? "minus" : "plus";
+        var glyphs = new List<string>();
+        if (increase != 0) glyphs.Add("sign");
+        foreach (char c in Math.Abs(increase).ToString("N0", CultureInfo.InvariantCulture)) glyphs.Add(c == ',' ? "comma" : c.ToString());
+        var art = glyphs.Select(g => gfx.Tex($"ui/etip_atk_{kind}_{g}.png")).ToList();
+        int x = right - art.Sum(t => t.Width);
+        for (int i = 0; i < art.Count; i++)
+        {
+            gfx.Sb.Draw(art[i], new Vector2(x, glyphs[i] == "comma" ? y + _lay.Get("cpCommaDy", 14) : y), Color.White);
+            x += art[i].Width;
+        }
     }
 
     // The potential block: a divider, a title badge with "Potential : <grade>" in the grade color, then a square and the text of each line.

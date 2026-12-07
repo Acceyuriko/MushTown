@@ -101,7 +101,7 @@ public partial class MushTownGame
             "job" or "job2" => Screen.Job,
             "setup" => Screen.Setup,
             "loading" => Screen.Loading,
-            "inv" or "use" or "cashuserename" or "invscroll" or "stat" or "stat2" or "stat200" or "death" or "equipui" or "equipsetpart" or "enhance" or "decorations" or "damageskins" or "damageskinsempty" or "damageskinsselect" or "damageskinsdeleted" or "damageskinsask" or "dec" or "dropqty" or "dropqtymax" or "hud" or "fashionworn" or "skill" or "skillscroll" or "quest" or "questask" or "questforfeit" or "questpick" or "talk" or "settings" or "shop" or "shopscroll" or "shopnotice" or "minimap" or "minimapbig" or "minimapnpc" or "minimapfilter" or "worldmap" or "worldmapsearch" or "worldmapask" or "worldmapcombo" or "worldmapworld" or "worldmapmaps" or "worldmaproot" or "keys" or "keyskills" or "quickedit" or "quickeditswap" or "quickeditnocap" or "menu" or "guide" or "guidecard" or "macro" or "macrohold" or "macrobind" or "macromove" or "party" or "partysearch" or "partyask" or "cashshop" or "cashshopfashion" or "cashshopfashionoutfits" or "cashshopreset" or "cashshopempty" or "cashshopcart" or "cashshopladder" or "cashshopbeauty" or "cashshopbeautygear" or "cashshopface" or "cashshopfacegear" or "cashshopcheckout" or "cashshopbuyall" or "cashshopnotice" or "vmatrix" or "vmatrixup" or "vmatrixfx" or "vmatrixresult" or "vmatrixreset" or "vmatrixshort" or "vstoneinv" or "vstone" or "vstonemax" or "vstoneresult" or "vstoneunlock" or "vstonefx" or "vstoneunlocked" or "vstoneunlockedpts" or "vmatrixlocked" or "vmatrixopened" or "vmatrixtip" or "vmatrixtip0" or "vtransform" or "vtransformshort" => Screen.Game,
+            "inv" or "use" or "cashuserename" or "invscroll" or "stat" or "stat2" or "stat200" or "death" or "equipui" or "equipsetpart" or "equipcompare" or "enhance" or "decorations" or "damageskins" or "damageskinsempty" or "damageskinsselect" or "damageskinsdeleted" or "damageskinsask" or "dec" or "dropqty" or "dropqtymax" or "hud" or "fashionworn" or "skill" or "skillscroll" or "quest" or "questask" or "questforfeit" or "questpick" or "talk" or "settings" or "shop" or "shopscroll" or "shopnotice" or "minimap" or "minimapbig" or "minimapnpc" or "minimapfilter" or "worldmap" or "worldmapsearch" or "worldmapask" or "worldmapcombo" or "worldmapworld" or "worldmapmaps" or "worldmaproot" or "keys" or "keyskills" or "quickedit" or "quickeditswap" or "quickeditnocap" or "menu" or "guide" or "guidecard" or "macro" or "macrohold" or "macrobind" or "macromove" or "party" or "partysearch" or "partyask" or "cashshop" or "cashshopfashion" or "cashshopfashionoutfits" or "cashshopreset" or "cashshopempty" or "cashshopcart" or "cashshopladder" or "cashshopbeauty" or "cashshopbeautygear" or "cashshopface" or "cashshopfacegear" or "cashshopcheckout" or "cashshopbuyall" or "cashshopnotice" or "vmatrix" or "vmatrixup" or "vmatrixfx" or "vmatrixresult" or "vmatrixreset" or "vmatrixshort" or "vstoneinv" or "vstone" or "vstonemax" or "vstoneresult" or "vstoneunlock" or "vstonefx" or "vstoneunlocked" or "vstoneunlockedpts" or "vmatrixlocked" or "vmatrixopened" or "vmatrixtip" or "vmatrixtip0" or "vtransform" or "vtransformshort" => Screen.Game,
             _ => Screen.Saves,
         };
         _slot = _screen == Screen.Job || _screen == Screen.Setup ? 1 : 0; // job/setup target the empty slot
@@ -131,7 +131,7 @@ public partial class MushTownGame
             (demo.Str, demo.Dex, demo.Int, demo.Luk) = (fresh.Str, fresh.Dex, fresh.Int, fresh.Luk);
             if (_shot.ExpPct >= 0) demo.Exp = Progression.ExpNext(demo.Level) * _shot.ExpPct / 100;
         }
-        if (shotScreen is "stat" or "stat2" or "stat200" or "equipui" or "equipsetpart" or "enhance" or "decorations" or "hud" || (shotScreen == null && _shot.Job != 0))
+        if (shotScreen is "stat" or "stat2" or "stat200" or "equipui" or "equipsetpart" or "equipcompare" or "enhance" or "decorations" or "hud" || (shotScreen == null && _shot.Job != 0))
             DressDemoForShot(shotScreen is "equipui" or "decorations");
         if (shotScreen == "equipsetpart") // three of the six set pieces worn: hat, overall, wand
             _save!.Slots[_slot]!.Gear!.RemoveAll(piece => piece.ItemId is ItemData.StarterGloves or ItemData.StarterShoes or ItemData.StarterCape);
@@ -173,6 +173,21 @@ public partial class MushTownGame
                 if (shotScreen == "damageskinsselect") equip.SelectDamageSkinForShot(2);
                 if (shotScreen == "damageskinsask") equip.AskDeleteDamageSkinForShot(2);
             }
+            ShowWindow(HotkeyAction.Equip);
+        }
+        if (shotScreen == "equipcompare") // the bag and the equipment window at once, two bag gloves (plain, strong); the worn gloves are the opposite of the hovered pair (see Program.cs: --twin)
+        {
+            var chara = _save!.Slots[_slot]!;
+            var strong = StageTwinGloves()[1];
+            if (_shot.Potential != PotentialGrade.None) // --potential <grade>: the strong gloves and the bag ring (no set, its slot is empty: no second frame) carry six lines of that grade (the ring's frame sets its own height)
+            {
+                var ring = chara.GearBag!.First(p => p?.ItemId == ItemData.IslandRing)!;
+                ring.Enhance ??= new EquipEnhance();
+                foreach (var piece in new[] { strong, ring })
+                    (piece.Enhance!.Grade, piece.Enhance.Potential) = (_shot.Potential, StagedPotential().Concat(StagedPotential()).ToList());
+            }
+            if (_shot.Twin == 0) PoseEnhance(chara.Gear!.First(p => p.ItemId == ItemData.StarterGloves));
+            _showInv = true;
             ShowWindow(HotkeyAction.Equip);
         }
         if (shotScreen == "enhance") // the enhancement window: --tab picks the page, --stars picks the star count (default 17) on the first worn piece

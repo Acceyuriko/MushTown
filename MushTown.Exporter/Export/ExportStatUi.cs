@@ -14,6 +14,8 @@ namespace MushTown.Exporter;
 // The potential block (T-20261207093047) uses textIcon/potential/title/<grade> (etip_pot_title_<grade>.png) and detail/<grade> (etip_pot_detail_<grade>.png),
 // four grades each: re-run `panel stat` (or `export`) after pulling this change. Its title color is font/potential/<grade>: rare 66FFFF, epic BB77FF,
 // unique FFCC00, legendary CCFF00 (read once into EquipTip).
+// The compare number of the second frame (T-20261207093139) uses imgFont/atkPow: plus/<0..9, sign, comma> (etip_atk_plus_<c>.png, the green digits), minus/<same>
+// (etip_atk_minus_<c>.png, the red ones) and equipped (etip_atk_equipped.png, the "Currently Equipped" word). Re-run `panel stat` (or `export`) after pulling this change.
 public static partial class Export
 {
     public static bool ExportStatUi(WzRoot ui, string outDir)
@@ -55,6 +57,11 @@ public static partial class Export
             files.Add(($"UIToolTip.img/Item/Equip/textIcon/potential/title/{grade}", $"etip_pot_title_{grade}.png"));
             files.Add(($"UIToolTip.img/Item/Equip/textIcon/potential/detail/{grade}", $"etip_pot_detail_{grade}.png"));
         }
+        // The compare number: the digits, the sign and the thousands comma of both colors, and the "Currently Equipped" word.
+        foreach (string kind in new[] { "plus", "minus" })
+            foreach (string c in new[] { "0", "1", "2", "3", "4", "5", "6", "7", "8", "9", "sign", "," })
+                files.Add(($"UIToolTip.img/Item/Equip/imgFont/atkPow/{kind}/{c}", $"etip_atk_{kind}_{(c == "," ? "comma" : c)}.png"));
+        files.Add(("UIToolTip.img/Item/Equip/imgFont/atkPow/equipped", "etip_atk_equipped.png"));
         foreach ((string node, string file) in files)
             if (!UiPng.Save(ui, node, Path.Combine(outDir, "ui", file)))
                 return false;

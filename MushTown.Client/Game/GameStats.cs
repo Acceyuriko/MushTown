@@ -59,6 +59,16 @@ public partial class MushTownGame
         _stats = SnapshotOf(chara, gear);
     }
 
+    // What wearing a piece of the character's (bag or worn) would change, for the equipment tooltip. The numbers come from SnapshotOf and CombatPower.OfGear: the stat panel's own path.
+    public EquipCompareResult? CompareEquip(EquipPiece piece) =>
+        _save?.Slots[_slot] is { } chara
+            ? EquipCompare.Of(chara.Gear ?? new List<EquipPiece>(), piece, _items, gear =>
+            {
+                var snapshot = SnapshotOf(chara, gear);
+                return new GearReading(snapshot, CombatPower.OfGear(snapshot, chara.Job, gear, _items));
+            })
+            : null;
+
     // The stat snapshot of a character wearing this gear list: the one path of the stat panel (gear = the worn list) and of the
     // equipment compare (gear = the list after a hypothetical wear). Everything but the gear is the character's own and current.
     private StatSnapshot SnapshotOf(CharaSlot chara, IReadOnlyList<EquipPiece> gear)

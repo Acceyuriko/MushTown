@@ -23,7 +23,9 @@ public sealed class EquipCompareTests
     private static EquipPiece Piece(int uid, int itemId, EquipEnhance? enhance = null) => new() { Uid = uid, ItemId = itemId, Enhance = enhance };
 
     // The character's own numbers (no gear), then the gear through the panel's path.
-    private static GearReading Read(IReadOnlyList<EquipPiece> gear)
+    private static GearReading Read(IReadOnlyList<EquipPiece> gear) => Read(gear, new Dictionary<int, SetData>());
+
+    private static GearReading Read(IReadOnlyList<EquipPiece> gear, IReadOnlyDictionary<int, SetData> sets)
     {
         var mods = new List<StatModifier>
         {
@@ -31,7 +33,7 @@ public sealed class EquipCompareTests
             new(StatKey.LUK, StatValueType.FLAT, 100, StatSource.Base),
             new(StatKey.MATT, StatValueType.FLAT, 50, StatSource.Base),
         };
-        mods.AddRange(WornGear.Modifiers(gear, Items, new Dictionary<int, SetData>()));
+        mods.AddRange(WornGear.Modifiers(gear, Items, sets));
         var stats = StatAggregator.Aggregate(mods);
         return new GearReading(stats, CombatPower.OfGear(stats, Mage, gear, Items));
     }
@@ -53,6 +55,29 @@ public sealed class EquipCompareTests
         Assert.AreEqual(15, r.StatDelta[StatKey.MATT]); // 20 - 5
         Assert.AreEqual(5, r.StatDelta[StatKey.INT]); // 10 - 5
         Assert.IsFalse(r.StatDelta.ContainsKey(StatKey.LUK)); // unchanged keys are not in the delta
+    }
+
+    // Wearing the second piece of a set completes its 2-piece tier: the delta holds the set's Magic ATT (the client's read is the
+    // stat panel's SnapshotOf, which passes the sets to WornGear; this read does the same).
+    [TestMethod]
+    public void SetEffect_IsInTheDelta()
+    {
+        var set = new SetData
+        {
+            Id = 1,
+            Parts = { new SetPart { Ids = { 1000001 } }, new SetPart { Ids = { 1040001 } } },
+            Tiers = { new SetTier { Count = 2, Effects = { new SetEffect { Key = "incMAD", Value = 50 } } } },
+        };
+        var sets = new Dictionary<int, SetData> { [1] = set };
+        var hat = Piece(1, 1000001);
+        var top = Piece(2, 1040001);
+
+        var withSet = EquipCompare.Of(new[] { hat }, top, Items, gear => Read(gear, sets));
+        var withoutSet = Compare(new[] { hat }, top);
+
+        Assert.AreEqual(50, withSet.StatDelta[StatKey.MATT]); // the top has no Magic ATT of its own: all of it is the set tier
+        Assert.IsFalse(withoutSet.StatDelta.ContainsKey(StatKey.MATT));
+        Assert.IsTrue(withSet.PowerDelta > withoutSet.PowerDelta);
     }
 
     [TestMethod]
