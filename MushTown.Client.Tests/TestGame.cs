@@ -18,14 +18,14 @@ internal static class TestGame
         typeof(MushTownGame).GetMethod(method, BindingFlags.NonPublic | BindingFlags.Instance)!.Invoke(game, null);
 
     // The character is slot 0 of a fresh save.
-    public static MushTownGame Loaded(string shotName, CharaSlot chara)
+    public static MushTownGame Loaded(string shotName, CharaSlot chara, bool sureEnhance = false, int startStars = 0)
     {
         for (var d = new DirectoryInfo(AppContext.BaseDirectory); ; d = d.Parent!)
         {
             if (File.Exists(Path.Combine(d.FullName, "assets", "ui", "enchfx", "fx.json"))) break;
             if (d.Parent == null) Assert.Inconclusive("no exported assets/ui/enchfx/fx.json above the test output: this check needs the repo (run: dotnet run --project MushTown.Exporter -- panel enhance)");
         }
-        var game = new MushTownGame(new ShotOptions { Path = shotName }, false, null);
+        var game = new MushTownGame(new ShotOptions { Path = shotName }, false, null, false, sureEnhance, startStars);
         var save = new SaveData();
         save.Slots[0] = chara;
         Set(game, "_save", save);

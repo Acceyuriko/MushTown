@@ -12,6 +12,11 @@ CultureInfo.CurrentCulture = CultureInfo.InvariantCulture;
 // --shot never mix (a screenshot has no peers). No argument means menus.
 // --perf draws a live performance overlay over the game (FPS, frame/Update/Draw/Pump ms, AssetLoader backlog). It is
 // for the live game only and never appears in a --shot; without it the overlay costs nothing.
+// --sure-enhance (a test switch for acceptance, any build, this machine only: it is not saved and not sent to peers) makes every Star Force attempt of the enhancement window a success: it still
+// costs the same and adds 1 star, never fails or destroys, and stops at the star cap. The window shows a small "TEST: always success" line on the Star Force page. It also works with --shot.
+// --enhance-start-stars <0..30> (the same kind of test switch, together with --sure-enhance or alone): a piece with no stars that is put into the enhancement window gets that many stars
+// (it really has them from then on, like a piece enhanced that far: stats, save and doll follow). A piece that already has stars is never changed. 0 = off. A number outside 0..30, or none, prints the usage. Use it with level 140 pieces only (a lower level piece has a lower star cap and would get more stars than it can have).
+// The window shows "TEST: start at N stars" on the Star Force page.
 // --shot is headless: no window is ever shown, so no window takes the focus and no black window flashes (the shot is drawn
 // into a render target and saved from there; MushTownGame.RunHidden). --show opens the window instead (full screen, shown
 // until the shot is saved). A shot loads each texture when it is first drawn (TextureCache), not all of them at start-up, and
@@ -158,6 +163,15 @@ int shotHop = 0;
 int shotRecastMs = 0;
 var rest = args.ToList();
 bool perf = rest.Remove("--perf"); // --perf draws the live performance overlay over the game (a --shot never shows it)
+bool sureEnhance = rest.Remove("--sure-enhance"); // --sure-enhance: every Star Force attempt succeeds (acceptance switch, this machine only)
+int startStars = 0; // --enhance-start-stars N: a 0-star piece put into the enhancement window gets N stars (acceptance switch, this machine only)
+bool startOk = true;
+int startAt = rest.IndexOf("--enhance-start-stars");
+if (startAt >= 0)
+{
+    startOk = startAt + 1 < rest.Count && int.TryParse(rest[startAt + 1], out startStars) && startStars is >= 0 and <= 30;
+    rest.RemoveRange(startAt, Math.Min(2, rest.Count - startAt));
+}
 if (rest.Count >= 1 && rest[0] == "--host") { host = true; rest.RemoveAt(0); }
 else if (rest.Count >= 2 && rest[0] == "--join") { join = rest[1]; rest.RemoveRange(0, 2); }
 bool ok = rest.Count == 0;
@@ -307,10 +321,13 @@ if (shot.Job != 0 && shot.Screen is not ("job" or "job2" or "setup" or "stat" or
 if (shot.Screen == "talk" && shot.Talk == 0) ok = false; // the talk screen needs its NPC
 if ((shot.Screen is "shop" or "shopscroll" or "shopnotice") && shot.Talk == 0) ok = false; // the shop screens need their keeper
 if (shot.Travel != 0 && shot.Screen is not (null or "worldmap" or "worldmapsearch" or "worldmapask" or "worldmapcombo" or "worldmapworld" or "worldmapmaps" or "worldmaproot" or "minimap" or "minimapbig" or "minimapnpc" or "minimapfilter")) ok = false; // --travel needs the game, the world map or the minimap
+if (!startOk) ok = false;
 if (!ok)
 {
-    Console.WriteLine("usage: MushTown.Client [--perf] [--host | --join <ip>] | [--shot <file.png | file.jpg> [--skin <0..5>] [--map <id>] [--travel <id>] [--action <name>] [--frame <n 0-based>] [--facing left|right] [--screen saves|server|chars|chars2|job|job2|setup|loading|delete|inv|use|dropqty|dropqtymax|cashuserename|invscroll|stat|stat2|stat200|death|equipui|equipsetpart|equipcompare|enhance|decorations|damageskins|damageskinsempty|damageskinsselect|damageskinsdeleted|damageskinsask|dec|hud|fashionworn|skill|skillscroll|quest|questask|questforfeit|questpick|talk|settings|shop|shopscroll|shopnotice|minimap|minimapbig|minimapnpc|minimapfilter|worldmap|worldmapsearch|worldmapask|worldmapcombo|worldmapworld|worldmapmaps|worldmaproot|keys|keyskills|quickedit|quickeditswap|quickeditnocap|menu|guide|guidecard|macro|macrohold|macrobind|macromove|party|partysearch|partyask|cashshop|cashshopfashion|cashshopfashionoutfits|cashshopreset|cashshopempty|cashshopcart|cashshopladder|cashshopbeauty|cashshopbeautygear|cashshopface|cashshopfacegear|cashshopcheckout|cashshopbuyall|cashshopnotice|vmatrix|vmatrixup|vmatrixfx|vmatrixresult|vmatrixreset|vmatrixshort|vstoneinv|vstone|vstonemax|vstoneresult|vstoneunlock|vstonefx|vstoneunlocked|vstoneunlockedpts|vmatrixlocked|vmatrixopened|vmatrixtip|vmatrixtip0|vtransform|vtransformshort] [--skilltab <0|1|2|3|4|5>] [--tab <star|flame|potential>] [--stars <0..30>] [--fx <success|fail|destroy|protected|fullwait|fullsuccess|fulldestroy>] [--flame] [--potential <rare|epic|unique|legendary>] [--twin <plain|strong>] [--vlevel <0..30>] [--blevel <0..60>] [--clevel <0..30>] [--talk <npc>] [--job <id>] [--hit | --skill <id> [--weak] [--ignite] [--meteor] [--sturdy] [--ifrit] [--down] [--step <cast|fly|recast|hop|die|revive|lift|land|slay>:<n>]... [--flyms <ms> [--recast <ms>] [--hop <map>]] [--blocks <1..11>] [--standoff <px> [--comein <ms>]] [--mp <n>] [--hp <n>] [--move] [--peer] [--nofx] [--lock <swing|rope> [--at <x>,<y>]] | --drop | --mark <1|2|3> | --drain <0..5> | --hurt [--hurtblink | --hurtmiss] | --hurtpre | --teleport <left|right|up|down> --at <x>[,<y>] [--hold <ms>] [--flyms <ms>] [--teleportpre] [--teleportfrom <rope|swing>] | --manawave <boost|air|float|release|timeout> --at <x>[,<y>] [--hold <ms>] | --rope --at <x>[,<y>] [--flyms <ms>] [--peer]] [--dmg <n>] [--dmgskin <id>] [--crit] [--show] [--wear] [--wear-only <slots>] [--aiticks <n>] [--hover <x,y> [--press]] [--exp <0..100>] [--timers <0..239>] [--aim <1..5>]]");
+    Console.WriteLine("usage: MushTown.Client [--perf] [--sure-enhance] [--enhance-start-stars <0..30>] [--host | --join <ip>] | [--shot <file.png | file.jpg> [--skin <0..5>] [--map <id>] [--travel <id>] [--action <name>] [--frame <n 0-based>] [--facing left|right] [--screen saves|server|chars|chars2|job|job2|setup|loading|delete|inv|use|dropqty|dropqtymax|cashuserename|invscroll|stat|stat2|stat200|death|equipui|equipsetpart|equipcompare|enhance|decorations|damageskins|damageskinsempty|damageskinsselect|damageskinsdeleted|damageskinsask|dec|hud|fashionworn|skill|skillscroll|quest|questask|questforfeit|questpick|talk|settings|shop|shopscroll|shopnotice|minimap|minimapbig|minimapnpc|minimapfilter|worldmap|worldmapsearch|worldmapask|worldmapcombo|worldmapworld|worldmapmaps|worldmaproot|keys|keyskills|quickedit|quickeditswap|quickeditnocap|menu|guide|guidecard|macro|macrohold|macrobind|macromove|party|partysearch|partyask|cashshop|cashshopfashion|cashshopfashionoutfits|cashshopreset|cashshopempty|cashshopcart|cashshopladder|cashshopbeauty|cashshopbeautygear|cashshopface|cashshopfacegear|cashshopcheckout|cashshopbuyall|cashshopnotice|vmatrix|vmatrixup|vmatrixfx|vmatrixresult|vmatrixreset|vmatrixshort|vstoneinv|vstone|vstonemax|vstoneresult|vstoneunlock|vstonefx|vstoneunlocked|vstoneunlockedpts|vmatrixlocked|vmatrixopened|vmatrixtip|vmatrixtip0|vtransform|vtransformshort] [--skilltab <0|1|2|3|4|5>] [--tab <star|flame|potential>] [--stars <0..30>] [--fx <success|fail|destroy|protected|fullwait|fullsuccess|fulldestroy>] [--flame] [--potential <rare|epic|unique|legendary>] [--twin <plain|strong>] [--vlevel <0..30>] [--blevel <0..60>] [--clevel <0..30>] [--talk <npc>] [--job <id>] [--hit | --skill <id> [--weak] [--ignite] [--meteor] [--sturdy] [--ifrit] [--down] [--step <cast|fly|recast|hop|die|revive|lift|land|slay>:<n>]... [--flyms <ms> [--recast <ms>] [--hop <map>]] [--blocks <1..11>] [--standoff <px> [--comein <ms>]] [--mp <n>] [--hp <n>] [--move] [--peer] [--nofx] [--lock <swing|rope> [--at <x>,<y>]] | --drop | --mark <1|2|3> | --drain <0..5> | --hurt [--hurtblink | --hurtmiss] | --hurtpre | --teleport <left|right|up|down> --at <x>[,<y>] [--hold <ms>] [--flyms <ms>] [--teleportpre] [--teleportfrom <rope|swing>] | --manawave <boost|air|float|release|timeout> --at <x>[,<y>] [--hold <ms>] | --rope --at <x>[,<y>] [--flyms <ms>] [--peer]] [--dmg <n>] [--dmgskin <id>] [--crit] [--show] [--wear] [--wear-only <slots>] [--aiticks <n>] [--hover <x,y> [--press]] [--exp <0..100>] [--timers <0..239>] [--aim <1..5>]]");
     Console.WriteLine("--shot is headless: no window is ever shown and the focus stays where it is. --show opens the window (full screen, shown until the shot is saved).");
+    Console.WriteLine("--sure-enhance makes every Star Force attempt succeed (a test switch for acceptance: the same cost, +1 star each, up to the cap; this machine only, not saved, not sent to peers). The enhancement window shows TEST: always success.");
+    Console.WriteLine("--enhance-start-stars <0..30> (a test switch for acceptance, alone or with --sure-enhance): a piece with no stars put into the enhancement window gets that many stars; a piece with stars is not changed; 0 = off; outside 0..30 is this usage; level 140 pieces only (a lower level piece has a lower star cap). Window line: TEST: start at N stars.");
     Console.WriteLine("--perf draws a live performance overlay over the game: FPS, frame/Update/Draw/Pump ms, and the AssetLoader backlog. Use it on a live start (--host/--join or menus); a --shot never shows it.");
     Console.WriteLine("--blink <ground|float> --at <x>[,<y>] [--hold <ms>] [--flyms <ms>] casts Blink for real: ground teleports to a random floor (the console prints where), float jumps, casts in the air and shows the hover (--hold holds a direction key that long; releasing it ends the hover).");
     Console.WriteLine("--down (with --skill 400001036) presses Down with the Erda Shower key: the real fountain cast (Erda Fountain); --flyms 1600 shows it standing, 4000 its first attack.");
@@ -321,7 +338,7 @@ if (!ok)
 
 try
 {
-    using var game = new MushTownGame(shot, host, join, perf);
+    using var game = new MushTownGame(shot, host, join, perf, sureEnhance, startStars);
     if (shot.Path != null && !shotShow) game.RunHidden();
     else game.Run();
 }

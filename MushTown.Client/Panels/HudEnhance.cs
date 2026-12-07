@@ -231,6 +231,11 @@ public sealed class EnhanceWindow : UiWindow
     public void SelectPiece(int uid)
     {
         _selectedUid = uid;
+        if (_game.EnhanceStartStars > 0 && _game.Chara!.FindPiece(uid) is { } piece && (piece.Enhance?.Stars ?? 0) == 0)
+        {
+            SetStars(piece, _game.EnhanceStartStars); // --enhance-start-stars: the piece really has these stars from now on
+            _game.GearChanged();
+        }
         Dirty = true;
     }
 
@@ -324,6 +329,8 @@ public sealed class EnhanceWindow : UiWindow
         else
             btn.Add(new Picture("ui/ench_btn_star_d.png", 0, 0));
         page.AddChild(btn);
+        if (_game.EnhanceStartStars > 0) Row(page, _lay.Get("startX", 10), _lay.Get("startY", 646), _lay.Get("startW", 398), () => $"TEST: start at {_game.EnhanceStartStars} stars", TextAlign.Center, Gold, LabelFont.SmallBold);
+        if (_game.SureEnhance) Row(page, _lay.Get("sureX", 10), _lay.Get("sureY", 658), _lay.Get("sureW", 398), () => "TEST: always success", TextAlign.Center, Gold, LabelFont.SmallBold);
     }
 
     // The meso one attempt costs right now (the event discount; Safeguard's extra 200% while it is on and allowed), 0 with no piece.
@@ -352,6 +359,7 @@ public sealed class EnhanceWindow : UiWindow
     private void Attempt(double roll)
     {
         if (!CanEnhance()) return;
+        if (_game.SureEnhance) roll = 0.0; // --sure-enhance: the lowest roll succeeds at every star
         var piece = Selected()!; // CanEnhance proves one is on show
         var chara = _game.Chara!;
         int stars = Enhance()?.Stars ?? 0;

@@ -120,9 +120,17 @@ public partial class MushTownGame : Game
 
     private readonly LayoutReloader _layouts;
 
-    public MushTownGame(ShotOptions shot, bool host, string? joinHost, bool perf = false)
+    // --sure-enhance: every Star Force attempt of the enhancement window succeeds (acceptance switch of this machine; not saved, not sent).
+    internal bool SureEnhance { get; }
+
+    // --enhance-start-stars N: a 0-star piece put into the enhancement window gets N stars (0 = off; acceptance switch of this machine, not saved as a setting, not sent).
+    internal int EnhanceStartStars { get; }
+
+    public MushTownGame(ShotOptions shot, bool host, string? joinHost, bool perf = false, bool sureEnhance = false, int enhanceStartStars = 0)
     {
         _shot = shot;
+        SureEnhance = sureEnhance;
+        EnhanceStartStars = enhanceStartStars;
         _perf = perf; // --perf: the live performance overlay (GamePerf.cs); a --shot never shows it
         _textures = new TextureCache(shot.Path != null ? LoadTextureFile : null);
         _rng = shot.Path != null ? new Random(1) : Random.Shared;
