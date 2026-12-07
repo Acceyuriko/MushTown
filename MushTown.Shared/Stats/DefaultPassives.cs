@@ -44,6 +44,7 @@ public static class DefaultPassives
         })!;
         return table.Modifiers
             .SelectMany(row => row.Keys.Select(key => new StatModifier(key, row.Type, row.Value, row.Category, row.Source)))
+            .Concat(FamiliarBonus.Modifiers) // the Familiar card bonus: its numbers are in FamiliarBonus.cs, not in the json
             .ToList();
     }
 }

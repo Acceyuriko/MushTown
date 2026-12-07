@@ -32,30 +32,30 @@ public class DefaultPassivesTests
     {
         Assert.AreEqual(90, Snap.Flat(StatKey.ATT)); // 60 + the Monster Park Potion 30
         Assert.AreEqual(90, Snap.Flat(StatKey.MATT));
-        Assert.AreEqual(4, Snap.Percent(StatKey.ATT_PCT));
-        Assert.AreEqual(4, Snap.Percent(StatKey.MATT_PCT));
-        Assert.AreEqual(93, DamageChain.TotalAttack(Snap)); // floor(90 * 1.04)
-        Assert.AreEqual(93, DamageChain.TotalAttack(Snap, magic: true));
+        Assert.AreEqual(22, Snap.Percent(StatKey.ATT_PCT)); // Hero's Echo 4 + the Familiar 18
+        Assert.AreEqual(22, Snap.Percent(StatKey.MATT_PCT));
+        Assert.AreEqual(109, DamageChain.TotalAttack(Snap)); // floor(90 * 1.22)
+        Assert.AreEqual(109, DamageChain.TotalAttack(Snap, magic: true));
     }
 
     [TestMethod]
     public void DamageBuckets()
     {
-        Assert.AreEqual(32, Snap.IntValue(StatKey.DAMAGE_PCT));
-        Assert.AreEqual(101, Snap.IntValue(StatKey.BOSS_PCT));
+        Assert.AreEqual(41, Snap.IntValue(StatKey.DAMAGE_PCT)); // 32 + the Familiar 9
+        Assert.AreEqual(221, Snap.IntValue(StatKey.BOSS_PCT)); // 101 + the Familiar 120
         Assert.AreEqual(40, Snap.IntValue(StatKey.NORMAL_PCT));
         Assert.AreEqual(95, Snap.IntValue(StatKey.CRIT_RATE));
-        Assert.AreEqual(50, Snap.IntValue(StatKey.CRIT_DAMAGE));
+        Assert.AreEqual(56, Snap.IntValue(StatKey.CRIT_DAMAGE)); // 50 + the Familiar 6
         Assert.AreEqual(1.35, DamageChain.FinalDamageMultiplier(Snap), 1e-9);
     }
 
     [TestMethod]
     public void IgnoreDefense_SourcesMultiply()
     {
-        // 20, 15, 15, 10, 40 and 12 percent: 1 - 0.8 * 0.85 * 0.85 * 0.9 * 0.6 * 0.88, about 72.5%.
+        // 20, 15, 15, 10, 40, 12 and the Familiar 50 percent: 1 - 0.8 * 0.85 * 0.85 * 0.9 * 0.6 * 0.88 * 0.5, about 86.3%.
         double left = DamageChain.IedMultiplier(Snap);
-        Assert.AreEqual(0.2746656, left, 1e-9);
-        Assert.AreEqual(72.53344, (1 - left) * 100, 1e-6);
+        Assert.AreEqual(0.1373328, left, 1e-9);
+        Assert.AreEqual(86.26672, (1 - left) * 100, 1e-6);
     }
 
     [TestMethod]

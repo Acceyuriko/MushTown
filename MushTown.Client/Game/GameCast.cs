@@ -380,6 +380,13 @@ public partial class MushTownGame
         Progression.RestorePercent(chara, MaxHpNow(), MaxMpNow(), WzSkillStats.Infinity(_wzSkills));
     }
 
+    // The Familiar bonus tick (every job, no skill needed): FamiliarBonus.RegenPct of the own Max HP and Max MP, capped at the max. It adds to Infinity's recovery and to nothing else
+    // (the game has no other recovery over time).
+    private void PayoutFamiliar()
+    {
+        if (_save?.Slots[_slot] is { } chara) Progression.RestorePercent(chara, MaxHpNow(), MaxMpNow(), FamiliarBonus.RegenPct);
+    }
+
     // The character's frame as the WZ poses of Mana Wave show it: the boost is alert frame 2 (in the air alert is only that pose) and the
     // slow fall is fly frame 0, held; Rope Lift's rise holds rope frame 0 (WZ DKropeConnect1). Every other pose keeps its own frame. Peers get this frame in the State message.
     private int PoseFrame(string action, int frame) =>

@@ -32,10 +32,12 @@ public sealed class Fighter : Component
 
     // Outputs, fresh every tick: the Client drains them right after.
     public bool InfinityDue; // Infinity's 5s clock fired: restore 10% of each pool
+    public bool FamiliarDue; // the Familiar bonus clock fired (FamiliarBonus.RegenIntervalMs): restore FamiliarBonus.RegenPct of each pool
     public List<int> PulsesDue = new(); // TickToggles: the toggles whose pulse came due (the Client casts each one)
     public List<int> TogglesEnded = new(); // TickToggles: the toggles that turned themselves off because the MP was short
 
     private float _infinityMs = InfinityTickMs; // ms to the next Infinity recovery
+    private float _familiarMs = FamiliarBonus.RegenIntervalMs; // ms to the next Familiar recovery: it runs on its own, whatever the pools are (full pools waste nothing: the tick just adds nothing)
     private float _arcaneMs; // ms left on the Arcane Aim stacks (0 = none)
 
     // Arcane Aim: a hit adds a stack (up to max) and restarts the 5s clock (a hit at the cap only restarts the clock).
@@ -197,6 +199,13 @@ public sealed class Fighter : Component
         {
             _infinityMs += InfinityTickMs;
             InfinityDue = true;
+        }
+        FamiliarDue = false;
+        _familiarMs -= dtMs;
+        if (_familiarMs <= 0)
+        {
+            _familiarMs += FamiliarBonus.RegenIntervalMs;
+            FamiliarDue = true;
         }
         if (ArcaneStacks > 0)
         {

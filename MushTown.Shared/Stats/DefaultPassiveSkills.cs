@@ -36,6 +36,11 @@ public static class DefaultPassiveSkills
             "Potions from Monster Park. Permanently increases Weapon Speed, Max HP, Max MP, Attack Power and Magic ATT.",
             "Attack Speed: +1\nMax HP: +2000, Max MP: +2000\nAttack Power: +30, Magic ATT: +30",
             ItemIconId: 2023126),
+        // The Familiar card bonus as one permanent passive (no cards, no summoning): its numbers are FamiliarBonus's, the icon is the Snail Familiar card item (2870000) as a stand-in.
+        new(FamiliarBonus.Source, 0,
+            "A full set of Familiar cards, always on. Permanently increases damage, Boss Damage, Ignore Defense, Attack Power, Magic ATT and Critical Damage, and restores HP and MP over time.",
+            $"Boss Damage: +{FamiliarBonus.BossDamagePct}%\nIgnore Defense: +{FamiliarBonus.IgnoreDefensePct}%\nAttack Power: +{FamiliarBonus.AttackPct}%, Magic ATT: +{FamiliarBonus.AttackPct}%\nDamage: +{FamiliarBonus.DamagePct}%\nCritical Damage: +{FamiliarBonus.CritDamagePct}%\nEvery {(int)(FamiliarBonus.RegenIntervalMs / 1000)} sec: restores {FamiliarBonus.RegenPct}% of Max HP and Max MP",
+            ItemIconId: 2870000),
         new("Link: Adventurer's Curiosity (Bowman)", 80002766,
             "Your curiosity and attention to detail grants you a bonus to Critical Rate.",
             "Critical Rate: +#cr%"),

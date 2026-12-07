@@ -54,10 +54,10 @@ public class StatDisplayTests
             Assert.IsTrue(StatDisplay.Text(Defaults, row).EndsWith("%") && StatDisplay.Text(Defaults, row).Contains('.'), row.ToString());
         foreach (int row in new[] { 13, 17, 22, 24, 29, 30, 31, 32 })
             Assert.IsFalse(StatDisplay.Text(Defaults, row).Contains('.'), row.ToString());
-        Assert.AreEqual("32.00%", StatDisplay.Text(Defaults, 7));
-        Assert.AreEqual("101.00%", StatDisplay.Text(Defaults, 9));
+        Assert.AreEqual("41.00%", StatDisplay.Text(Defaults, 7)); // 32 + the Familiar 9
+        Assert.AreEqual("221.00%", StatDisplay.Text(Defaults, 9)); // 101 + the Familiar 120
         Assert.AreEqual("95%", StatDisplay.Text(Defaults, 13));
-        Assert.AreEqual("50.00%", StatDisplay.Text(Defaults, 15));
+        Assert.AreEqual("56.00%", StatDisplay.Text(Defaults, 15)); // 50 + the Familiar 6
         Assert.AreEqual("1,107", StatDisplay.Text(Defaults, 2));
     }
 
@@ -68,7 +68,7 @@ public class StatDisplayTests
         Assert.AreEqual("0.00%", StatDisplay.Text(Snap(), StatDisplay.IedRow));
         Assert.AreEqual("0.00%", StatDisplay.Text(Snap(), 7)); // damage points are already the panel number
         Assert.AreEqual("35.00%", StatDisplay.Text(Defaults, StatDisplay.FinalDamageRow));
-        Assert.AreEqual("72.53%", StatDisplay.Text(Defaults, StatDisplay.IedRow));
+        Assert.AreEqual("86.27%", StatDisplay.Text(Defaults, StatDisplay.IedRow)); // 72.53 and the Familiar 50: 1 - 0.2746656 * 0.5
     }
 
     [TestMethod]
@@ -149,7 +149,7 @@ public class StatDisplayTests
     public void Sources_MultipliedRowsListEverySourceAndNoTotal()
     {
         var lines = StatDisplay.Sources(Defaults, StatDisplay.IedRow);
-        Assert.AreEqual(6, lines.Count); // six sources, no total line
+        Assert.AreEqual(7, lines.Count); // seven sources (the Familiar is the seventh), no total line
         Assert.IsTrue(lines.All(l => l.Label != "Total" && l.Value > 0));
         Assert.AreEqual(20.0, lines.First(l => l.Label.Contains("Light Wash")).Value, 1e-9);
         var final = StatDisplay.Sources(Defaults, StatDisplay.FinalDamageRow);
@@ -163,7 +163,7 @@ public class StatDisplayTests
     {
         var lines = StatDisplay.Sources(Defaults, 15);
         CollectionAssert.AreEqual(new[] { "Skill", "Union Member", "Union Attacker" }, lines.Select(l => l.Label).ToArray());
-        Assert.AreEqual(50.0, lines.Sum(l => l.Value), 1e-9);
+        Assert.AreEqual(56.0, lines.Sum(l => l.Value), 1e-9); // the Skill group holds the Familiar 6
         Assert.AreEqual(0, StatDisplay.Sources(Defaults, 22).Count(l => l.Label == "Skill")); // the Heroic x6 is not a listed source
     }
 

@@ -64,7 +64,8 @@ using MushTown.Exporter;
 //           - panel passive exports the default passive skills of the skill window's beginner page (name, text, max-level
 //             numbers, icon) into assets/skill/passive/. Rerun `panel passive` and `panel skill` after DefaultPassiveSkills
 //             changed (the client fails on a mismatch). Rerun `panel passive` after the Monster Park Potion change (new green
-//             potion icon assets/skill/passive/item2023126.png).
+//             potion icon assets/skill/passive/item2023126.png). Rerun it after the Familiar row was added too (the Snail Familiar card
+//             icon assets/skill/passive/item2870000.png; the row's numbers are MushTown.Shared/Stats/FamiliarBonus.cs).
 //           - panel skill also exports the macro list window and the five macro_*.png icons: rerun it after the macro change.
 //           - panel map also exports the minimap shop NPC triangle icons mini_dot_shop.png and npclist_shop.png: rerun it after
 //             the minimap shop icon change.
