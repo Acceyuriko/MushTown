@@ -565,16 +565,18 @@ public sealed class EnhanceWindow : UiWindow
         int inset = _lay.Get("slotIconInset", 12), inner = size - inset * 2;
         if (FindTrace() is { } trace && _game.Items.TryGetValue(trace.ItemId, out var tdata))
         {
-            var slot = new GameObject { NoHit = true };
+            var slot = new GameObject();
             slot.Add(new Rect(new Rectangle(tx + inset, ty + inset, inner, inner)));
+            slot.Add(new ItemTip(() => trace.ItemId, () => FindTrace())); // hover the item: its equipment tooltip
             slot.Add(new InvItem(() => tdata.Image, fill: true, paint: (gfx, path) => TraceIcon.Get(gfx, path)));
             page.AddChild(slot);
         }
         if (FindRecipient() is { } rec)
         {
             var rdata = _game.Items[rec.ItemId];
-            var slot = new GameObject { NoHit = true };
+            var slot = new GameObject();
             slot.Add(new Rect(new Rectangle(rx + inset, ry + inset, inner, inner)));
+            slot.Add(new ItemTip(() => rec.ItemId, () => FindRecipient())); // hover the item: its equipment tooltip
             slot.Add(new InvItem(() => rdata.Image, fill: true));
             page.AddChild(slot);
         }
