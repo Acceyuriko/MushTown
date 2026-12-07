@@ -151,7 +151,7 @@ public partial class MushTownGame
         if (window.SlotAt(gx, gy) is not { } slot
             || !EquipSlots.Accepts(slot, _hand.Id, _items)) return false;
         if (Chara is not { } chara || !Progression.WearPiece(chara, _hand.Uid, _items)) return false;
-        FinishWornDrop(window);
+        FinishWornDrop();
         return true;
     }
 
@@ -166,20 +166,15 @@ public partial class MushTownGame
         if (window.SlotAt(gx, gy) is not { } slot
             || EquipSlots.CashBox(_hand.Id, _items) != slot) return false;
         if (Chara is not { } chara || !Progression.WearCash(chara, _hand.Id, _items)) return false;
-        FinishWornDrop(window);
+        FinishWornDrop();
         return true;
     }
 
-    // The five steps both bag drops end with: empty the hand, repaint the equip
-    // window, save, and refresh the world and the name tag.
-    private void FinishWornDrop(EquipWindow window)
+    // What both bag drops end with: empty the hand, then the gear change.
+    private void FinishWornDrop()
     {
         _hand.Return();
-        window.Dirty = true;
-        SaveChara();
-        PushBuild();
-        PushName();
-        PushAppearance();
+        GearChanged();
     }
 
     // A bag item clicked into the world leaves the bag. One copy drops at

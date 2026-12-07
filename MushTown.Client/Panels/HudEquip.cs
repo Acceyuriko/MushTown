@@ -654,6 +654,17 @@ public partial class MushTownGame
     // The Damage Skins page changed a saved value: write it to the save file.
     internal void SaveEquipChange() => SaveChara();
 
+    // The character's gear changed (a piece went on, came off, was enhanced or destroyed): repaint the equipment window (its boxes hold the piece they were built
+    // with, a click on a box of a destroyed piece crashed), save, and refresh the stats, the name tag and the doll that the others see.
+    internal void GearChanged()
+    {
+        if (WindowFor(HotkeyAction.Equip) is { } window) window.Dirty = true;
+        SaveChara();
+        PushBuild();
+        PushName();
+        PushAppearance();
+    }
+
     // The bust a coupon draws, or 0 when this build has no exported look.
     internal int CouponBust(int id) =>
         _items.TryGetValue(id, out var data) && data.Cosmetic != 0 && HasLookBust(data.Cosmetic)

@@ -326,7 +326,8 @@ public sealed class EnhanceWindow : UiWindow
         chara.Mesos -= cost;
         if (outcome == StarForceOutcome.Success) SetStars(piece, stars + 1);
         else if (outcome == StarForceOutcome.Destroy) DestroyPiece(chara, piece);
-        _game.SaveEquipChange();
+        if (outcome == StarForceOutcome.Fail) _game.SaveEquipChange(); // only the mesos changed
+        else _game.GearChanged(); // the stars changed the stats, or the piece is gone: the equipment window, the build and the doll follow
     }
 
     private static void SetStars(EquipPiece piece, int stars)

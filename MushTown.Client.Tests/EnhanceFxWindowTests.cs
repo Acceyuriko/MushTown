@@ -24,21 +24,11 @@ public class EnhanceFxWindowTests
     // A game with a character holding one 16-star glove and 10 billion mesos, and the enhancement window showing that glove.
     private static (MushTownGame Game, EnhanceWindow Window, CharaSlot Chara, EquipPiece Piece) Setup()
     {
-        string? fx = null;
-        for (var d = new DirectoryInfo(AppContext.BaseDirectory); d != null; d = d.Parent)
-            if (File.Exists(Path.Combine(d.FullName, "assets", "ui", "enchfx", "fx.json"))) { fx = d.FullName; break; }
-        if (fx == null) Assert.Inconclusive("no exported assets/ui/enchfx/fx.json above the test output: this check needs the repo (run: dotnet run --project MushTown.Exporter -- panel enhance)");
-        var game = new MushTownGame(new ShotOptions { Path = "enhance-fx.png" }, false, null);
         var chara = new CharaSlot { Name = "hero", Mesos = 10_000_000_000L };
         var piece = chara.NewPiece(Glove);
         piece.Enhance = new EquipEnhance { Stars = 16 };
         Assert.IsTrue(Inventory.AddPiece(chara, piece));
-        var save = new SaveData();
-        save.Slots[0] = chara;
-        SetField(game, typeof(MushTownGame), "_save", save);
-        SetField(game, typeof(MushTownGame), "_slot", 0);
-        ((Dictionary<int, ItemData>)typeof(MushTownGame).GetField("_items", BindingFlags.NonPublic | BindingFlags.Instance)!.GetValue(game)!)[Glove] =
-            new ItemData { ItemId = Glove, Name = "Glove", Slot = "Gv", ReqLevel = 140 };
+        var game = TestGame.Loaded("enhance-fx.png", chara);
         var window = UiWindow.List.OfType<EnhanceWindow>().Last(); // the list is static: the windows of earlier games stay in it
         window.SelectPiece(piece.Uid);
         return (game, window, chara, piece);
