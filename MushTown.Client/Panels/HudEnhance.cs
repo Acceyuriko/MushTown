@@ -108,22 +108,28 @@ public sealed class EnhanceWindow : UiWindow
         var o = new GameObject { NoHit = true };
         o.Add(new Rect(new Rectangle(_lay.Get("pageX", 147), _lay.Get("pageY", 0), 1, 1)));
         o.Add(new EnhanceFxLayer(_play!, (_lay.Get("fxItemX", 209), _lay.Get("fxItemY", 114)), (_lay.Get("fxSummaryX", 209), _lay.Get("fxSummaryY", 244)),
-            (_lay.Get("fxTextX", 214), _lay.Get("fxTextY", 359)), EndPlay));
+            (_lay.Get("fxTextX", 214), _lay.Get("fxTextY", 359)), _game.PlayEnhanceSfx, EndPlay));
         return o;
     }
 
-    // Starts the show of one attempt (action: success, fail, destroy or protected; stars: what the attempt started from) over the piece as it is now.
-    // The banner starts at fxTextMs<Action> of the layout: success 1500 ms after the item light (the GIF's pace); fail, destroy and protected 0, with the light
-    // (research enhance-ui-video.md 13.3: the light and the word play together, about 0.7 s; 未核实).
-    // startMs is where the clock starts (a shot poses a later moment).
-    private void StartPlay(string action, int stars, float startMs = 0)
+    // Builds the window-in result show of one attempt (the frames are read the first time, at the click of Enhance).
+    private EnhanceFxShow BuildShow(string action, int stars)
     {
         _fx ??= MushTownGame.LoadJson<EnhanceFxData>(Path.Combine(MushTownGame.AssetsDir, "ui", "enchfx", "fx.json"));
-        var show = new EnhanceFxShow(_fx, stars, action, _lay.Get("fxTextMs" + char.ToUpperInvariant(action[0]) + action[1..], 0), _lay.Get("fxSummaryGapMs", 100), _lay.Get("fxHoldMs", 400));
+        return new EnhanceFxShow(_fx, stars, action, _lay.Get("fxTextMs" + char.ToUpperInvariant(action[0]) + action[1..], 0), _lay.Get("fxSummaryGapMs", 100), _lay.Get("fxHoldMs", 400));
+    }
+
+    // Starts the show of one attempt (the action is success, fail, destroy or protected; stars is what the attempt started from)
+    // over the piece as it is now. The cues are the show's sounds (EnhanceSound.Cues: the try at the click, then each layer where it
+    // starts). The banner starts at fxTextMs<Action> of the layout: success 1500 ms after the item light (the GIF's pace); fail,
+    // destroy and protected 0, with the light (research enhance-ui-video.md 13.3: the light and the word play together, about 0.7 s; 未核实).
+    // startMs is where the clock starts (a shot poses a later moment).
+    private void StartPlay(EnhanceFxShow show, List<(int Ms, string Key)> cues, float startMs = 0)
+    {
         foreach (var clip in show.Clips)
             for (int i = 0; i < clip.Frames.Count; i++)
                 if (!clip.Frames[i].Blank) _game.LoadTexture($"ui/enchfx/{clip.Stem}_{i}.png");
-        _play = new EnhanceFxPlay(show, Selected(), _game.Meso, startMs);
+        _play = new EnhanceFxPlay(show, Selected(), _game.Meso, startMs, cues);
         Dirty = true;
     }
 
@@ -163,7 +169,11 @@ public sealed class EnhanceWindow : UiWindow
     public override void OnClosed() => EndPlay();
 
     // The shot shows a result show of the piece on show (the page keeps its stars as the "before") at a moment of it.
-    public void ShowPlayForShot(string action, float ms) => StartPlay(action, Enhance()?.Stars ?? 0, ms);
+    public void ShowPlayForShot(string action, float ms)
+    {
+        var show = BuildShow(action, Enhance()?.Stars ?? 0);
+        StartPlay(show, EnhanceSound.Cues(show), ms);
+    }
 
     // The shot poses the full-screen show (result: success or destroy) in a phase at a moment of it.
     public void ShowFullForShot(string result, EnhanceFullPhase phase, float ms) =>
@@ -367,8 +377,14 @@ public sealed class EnhanceWindow : UiWindow
         bool guard = _safeguard && StarForce.CanSafeguard(stars);
         var outcome = StarForce.Roll(roll, stars, guard);
         string action = EnhanceFxData.ActionFor(StarForce.Roll(roll, stars, false), guard);
+        // A success or destroy that reaches fullFromStars plays the full-screen show: the window keeps the piece as it was under it,
+        // and this ticket plays no window-in sound for it (T-20261207174532 owns the full-screen sound).
         if (EnhanceFullData.Applies(action, stars, _lay.Get("fullFromStars", 20))) StartFull(action, stars, piece.ItemId);
-        else StartPlay(action, stars); // both copy the piece and the purse as they are before the change
+        else
+        {
+            var show = BuildShow(action, stars);
+            StartPlay(show, EnhanceSound.Cues(show)); // copies the piece and the purse as they are before the change
+        }
         chara.Mesos -= cost;
         if (outcome == StarForceOutcome.Success) SetStars(piece, stars + 1);
         else if (outcome == StarForceOutcome.Destroy) DestroyPiece(chara, piece);

@@ -10,6 +10,7 @@ namespace MushTown.Client;
 public partial class MushTownGame
 {
     private readonly Dictionary<string, SoundEffect> _sfx = new();
+    private readonly Dictionary<string, SoundEffect?> _enhanceSfx = new(); // the enhancement show sounds, read on first use
     private int _sfxVol = 80;
     private string _settingsPath = "";
 
@@ -70,6 +71,30 @@ public partial class MushTownGame
     // The cash shop preview jumps with its own mover: it uses the same sound
     // as the world player without opening PlaySfx to the panels.
     internal void PlayJumpSfx() => PlaySfx("jump");
+
+    // The enhancement window's show sounds (ench_sf_*.wav). They are read the first time one is asked for: about 8 MB is too much to
+    // hold from boot (they are not in SoundKey.Sfx). A missing file plays nothing and logs instead of failing boot like the
+    // preloaded set; a shot stays silent (the same guard as PlaySfx).
+    internal void PlayEnhanceSfx(string key)
+    {
+        if (_shot.Path != null) return;
+        if (!_enhanceSfx.TryGetValue(key, out var effect))
+        {
+            try
+            {
+                effect = Wav.Load(Path.Combine(_assetsDir, "sound", key + ".wav"));
+            }
+            catch (Exception ex) when (ex is IOException or InvalidDataException) // not exported yet: stay silent
+            {
+                GameLog($"missing enhance sound {key}: {ex.Message}");
+                effect = null;
+            }
+            _enhanceSfx[key] = effect;
+        }
+        if (effect == null) return;
+        effect.Play(_sfxVol / 100f, 0f, 0f);
+        GameLog($"sfx: {key}"); // one line per play, so the sound can be checked off inside a quiet room
+    }
 
     // The mop whooshes like a polearm; bare beginner hands swing a sword.
     private string SwingKey() =>

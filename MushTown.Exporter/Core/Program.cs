@@ -53,6 +53,10 @@ using MushTown.Exporter;
 //           see ExportLoading.cs). The client stops at start when sets.json is missing. Rerun after a new/edited WorldSelect world.
 //   sound   - once after the decoder changed (every wav is encoded again). It exports only the sounds: the effects, the bgm of
 //             each map and the login theme.
+//   sound   - the enhancement window's Star Force show sounds were added (assets/sound/ench_sf_*.wav, about 26 files: the try, the
+//             item light, the banner word and the star-strip burst, plus fail / destroy / protected; see SoundExport.cs and
+//             MushTown.Shared/Data/EnhanceSound.cs). Rerun `sound` after adding or changing them. The client reads them on the first
+//             Enhance click and a missing one only plays nothing (it logs), so an old assets/ still runs without them.
 //   export (or `panel enhance`) - the enhancement window was added: assets/ui/ench_*.png (the frame, the three pages,
 //           their tabs, the boxes, the star, the flame tier digits, the potential grade bars and the three page buttons;
 //           see MushTown.Exporter/Export/ExportEnchantUi.cs). The client stops at start when one is missing.

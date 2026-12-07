@@ -11,13 +11,17 @@ public sealed class EnhanceFxPlay
     public readonly EnhanceFxShow? Show; // null = the full-screen show plays over the window: the window only keeps the piece and the purse as they were
     public readonly EquipPiece? Piece;
     public readonly long Meso;
+    public readonly List<(int Ms, string Key)> Cues; // the show's sounds, fired by their ms (empty for the full-screen show)
+    public readonly EnhanceSfx Sfx; // fires Cues on the show clock; it lives here so a window rebuild keeps its cursor (no replay)
     public float Ms;
 
-    public EnhanceFxPlay(EnhanceFxShow? show, EquipPiece? before, long meso, float startMs = 0)
+    public EnhanceFxPlay(EnhanceFxShow? show, EquipPiece? before, long meso, float startMs = 0, List<(int Ms, string Key)>? cues = null)
     {
         Show = show;
         Piece = before == null ? null : new EquipPiece { Uid = before.Uid, ItemId = before.ItemId, Enhance = before.Enhance?.Clone() };
         Meso = meso;
+        Cues = cues ?? new List<(int Ms, string Key)>();
+        Sfx = new EnhanceSfx(Cues);
         Ms = startMs;
     }
 }
@@ -28,21 +32,24 @@ public sealed class EnhanceFxLayer : Component, IDrawable
 {
     private readonly EnhanceFxPlay _play;
     private readonly (int X, int Y) _item, _summary, _text;
+    private readonly Action<string> _playSfx;
     private readonly Action _done;
     private bool _finished;
 
-    public EnhanceFxLayer(EnhanceFxPlay play, (int X, int Y) item, (int X, int Y) summary, (int X, int Y) text, Action done)
+    public EnhanceFxLayer(EnhanceFxPlay play, (int X, int Y) item, (int X, int Y) summary, (int X, int Y) text, Action<string> playSfx, Action done)
     {
         _play = play;
         _item = item;
         _summary = summary;
         _text = text;
+        _playSfx = playSfx;
         _done = done;
     }
 
     public override void Update(float dt)
     {
         _play.Ms += dt * 1000f;
+        _play.Sfx.Tick(_play.Ms, _playSfx); // the try at the click, then each result layer where it starts
         if (_finished || _play.Ms < _play.Show!.TotalMs) return;
         _finished = true;
         _done();

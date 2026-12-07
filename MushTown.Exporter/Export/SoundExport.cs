@@ -36,6 +36,31 @@ public static class SoundExport
         ("buff", @"Game.img\Buff"),
     };
 
+    // The Star Force window-in show sounds (Enchant.img/sound/starForce/...; the leaves point at Sound/Enchant.img). The band an
+    // attempt starts from picks the level of the layered sounds (the try, the item light, the banner word, the star-strip burst);
+    // bands 0..4 are Level 1..5 and the blue band 5 reuses Level 3, so only levels 1..5 are saved (the client maps band -> level,
+    // EnhanceSound.Level). fail / destroy / protected have one file each. See EnhanceSound.Cues for which plays when.
+    private static readonly (string Key, string Path)[] EnhanceSfxFiles = BuildEnhanceSfx();
+
+    private static (string Key, string Path)[] BuildEnhanceSfx()
+    {
+        var list = new List<(string Key, string Path)>();
+        for (int level = 1; level <= 5; level++)
+        {
+            list.Add(($"ench_sf_try_{level}", $@"Enchant.img\Enchant_StarForcce_ItemIcon_Try_Level_{level}"));
+            list.Add(($"ench_sf_succ_item_{level}", $@"Enchant.img\Enchant_Common_ItemIcon_Success_Level_{level}"));
+            list.Add(($"ench_sf_succ_text_{level}", $@"Enchant.img\Enchant_Common_TextEffect_Success_Level_{level}"));
+            list.Add(($"ench_sf_succ_sum_{level}", $@"Enchant.img\Enchant_StarForcce_SummaryIcon_Success_Level_{level}"));
+        }
+        list.Add(("ench_sf_fail_item", @"Enchant.img\Enchant_Common_ItemIcon_Fail"));
+        list.Add(("ench_sf_fail_text", @"Enchant.img\Enchant_Common_TextEffect_Fail"));
+        list.Add(("ench_sf_dest_item", @"Enchant.img\Enchant_Common_ItemIcon_Destroy_Or_MeltDown"));
+        list.Add(("ench_sf_dest_text", @"Enchant.img\Enchant_Common_TextEffect_Destroy"));
+        list.Add(("ench_sf_prot_item", @"Enchant.img\Enchant_Common_ItemIcon_Protected"));
+        list.Add(("ench_sf_prot_text", @"Enchant.img\Enchant_Common_TextEffect_Protected"));
+        return list.ToArray();
+    }
+
     // The theme over the login flow: Sound\BgmUI.img\Title.
     private const string LoginPath = @"BgmUI.img\Title";
 
@@ -46,6 +71,8 @@ public static class SoundExport
     {
         Directory.CreateDirectory(Path.Combine(outDir, "sound"));
         foreach ((string key, string path) in Sfx)
+            if (!Save(root, path, Path.Combine(outDir, "sound", key + ".wav"), true)) return false;
+        foreach ((string key, string path) in EnhanceSfxFiles)
             if (!Save(root, path, Path.Combine(outDir, "sound", key + ".wav"), true)) return false;
         var tracks = new Dictionary<string, string>(); // file key -> the WZ track
         foreach (string bgm in bgms.Distinct().OrderBy(b => b))

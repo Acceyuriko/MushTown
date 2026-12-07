@@ -80,11 +80,15 @@ public sealed class EnhanceFxClip
 public sealed class EnhanceFxShow
 {
     public readonly EnhanceFxClip Item, Summary, Text;
+    public readonly int Band; // the look this show uses (EnhanceFxData.BandFor of the stars)
+    public readonly string Action; // the result: success, fail, destroy or protected
     public readonly int TotalMs;
 
     public EnhanceFxShow(EnhanceFxData data, int stars, string action, int textMs, int summaryGapMs, int holdMs)
     {
         int band = data.BandFor(stars);
+        Band = band;
+        Action = action;
         var a = data.Band[band][action];
         string stem = $"b{band}_{action}";
         Item = new EnhanceFxClip(stem + "_item", 0, a.Item);
