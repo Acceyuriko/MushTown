@@ -375,7 +375,7 @@ public partial class MushTownGame
         else if (!_hand.Empty && _hand.Kind == "equip") { id = _hand.Id; uid = _hand.Uid; }
         else return false;
         if (!window.CanEnhancePiece(id)) return false;
-        window.SelectPiece(uid);
+        if (!window.SelectPiece(uid)) return false;
         if (WornHeld) ClearWornHand(); else _hand.Return();
         return true;
     }

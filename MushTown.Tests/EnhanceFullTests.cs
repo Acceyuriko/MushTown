@@ -28,7 +28,7 @@ public class EnhanceFullTests
             },
             [EnhanceFullData.Destroy] = new EnhanceFullSet
             {
-                Info = { [12] = Pic("destroy_info_12") },
+                Info = { [12] = Pic("destroy_info_12"), [15] = Pic("destroy_info_15") },
                 InfoBlank = Pic("destroy_info_blank"),
                 Clips = { ["end_front"] = Frames(5), ["loop_back"] = Frames(2) },
             },
@@ -105,7 +105,7 @@ public class EnhanceFullTests
     }
 
     [TestMethod]
-    public void InfoBar_FollowsTheRealStars_AndIsBlankForDestroy()
+    public void InfoBar_FollowsTheRealStars_AndUsesTheTraceStarBarForDestroy()
     {
         var wait = new EnhanceFullShow(Data(), EnhanceFullData.Success, 19, 1);
         Assert.AreEqual("wait_info_0", wait.InfoBar!.Stem, "the wait bar is the one baked bar");
@@ -117,9 +117,12 @@ public class EnhanceFullTests
         var none = new EnhanceFullShow(Data(), EnhanceFullData.Success, 25, 1);
         none.Pose(EnhanceFullPhase.Result, 0);
         Assert.IsNull(none.InfoBar, "no baked bar for the star: nothing is drawn in its place (the caller never uses another frame)");
-        var destroy = new EnhanceFullShow(Data(), EnhanceFullData.Destroy, 12, 1);
+        var destroy = new EnhanceFullShow(Data(), EnhanceFullData.Destroy, 19, 1);
         destroy.Pose(EnhanceFullPhase.Result, 0);
-        Assert.AreEqual("destroy_info_blank", destroy.InfoBar!.Stem, "even 12 has a baked bar, but it names a kept trace: the blank bar is used");
+        Assert.AreEqual("destroy_info_12", destroy.InfoBar!.Stem, "a piece broken at 19 restores to 12: the destroy bar names the trace's star");
+        var destroy20 = new EnhanceFullShow(Data(), EnhanceFullData.Destroy, 20, 1);
+        destroy20.Pose(EnhanceFullPhase.Result, 0);
+        Assert.AreEqual("destroy_info_15", destroy20.InfoBar!.Stem, "broken at 20 restores to 15");
     }
 
     // The exported file: the ticket's stage lengths, a baked success bar for every target star 20..30 and the blank destroy bar.

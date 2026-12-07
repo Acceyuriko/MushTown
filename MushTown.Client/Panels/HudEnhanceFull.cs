@@ -79,10 +79,6 @@ public sealed class EnhanceFullLayer : Component, IDrawable
         foreach (var layer in layers.Where(l => l.Clip.EndsWith("_front"))) Frame(gfx, layer);
         if (_show.InfoBar is not { } bar) return;
         Pic(gfx, bar);
-        if (bar != set.InfoBlank) return;
-        var box = gfx.Tex(Dir + bar.Stem + ".png");
-        var at = new Rectangle(_anchor.X - bar.OriginX, _anchor.Y - bar.OriginY, box.Width, box.Height);
-        Text.Draw(sb, gfx.Ui, gfx.Ui.GetMid("Equip item destroyed..."), at, Color.White, TextLine.Middle, TextAlign.Center, gfx.Ui.MidInk);
     }
 
     private void Frame(UiGfx gfx, (string Clip, int Index, EnhanceFxFrame Frame) layer) =>

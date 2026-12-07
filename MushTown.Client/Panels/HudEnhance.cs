@@ -256,9 +256,11 @@ public sealed class EnhanceWindow : UiWindow
         page.AddChild(name);
     }
 
-    // The game dropped a piece in (the shared pick-up/drop system): show it and rebuild the page.
-    public void SelectPiece(int uid)
+    // The game dropped a piece in (the shared pick-up/drop system): show it and rebuild the page. A trace cannot be enhanced,
+    // so it is refused (the hand keeps it) and false comes back.
+    public bool SelectPiece(int uid)
     {
+        if (_game.Chara?.FindPiece(uid) is { IsTrace: true }) return false;
         _selectedUid = uid;
         if (_game.EnhanceStartStars > 0 && _game.Chara!.FindPiece(uid) is { } piece && (piece.Enhance?.Stars ?? 0) == 0)
         {
@@ -266,6 +268,7 @@ public sealed class EnhanceWindow : UiWindow
             _game.GearChanged();
         }
         Dirty = true;
+        return true;
     }
 
     // The screen box of the item slot: the drop check reads it (the page canvas sits at pageX/pageY inside the frame).
@@ -360,6 +363,7 @@ public sealed class EnhanceWindow : UiWindow
         page.AddChild(btn);
         if (_game.EnhanceStartStars > 0) Row(page, _lay.Get("startX", 10), _lay.Get("startY", 646), _lay.Get("startW", 398), () => $"TEST: start at {_game.EnhanceStartStars} stars", TextAlign.Center, Gold, LabelFont.SmallBold);
         if (_game.SureEnhance) Row(page, _lay.Get("sureX", 10), _lay.Get("sureY", 658), _lay.Get("sureW", 398), () => "TEST: always success", TextAlign.Center, Gold, LabelFont.SmallBold);
+        if (BagBlocksEnhance()) Row(page, _lay.Get("bagFullX", 10), _lay.Get("bagFullY", 634), _lay.Get("bagFullW", 398), () => "Bag full: clear an equipment slot first.", TextAlign.Center, Warn);
     }
 
     // The meso one attempt costs right now (the event discount; Safeguard's extra 200% while it is on and allowed), 0 with no piece.
@@ -377,7 +381,20 @@ public sealed class EnhanceWindow : UiWindow
         int id = Piece();
         if (id == 0 || _play != null) return false;
         if ((Enhance()?.Stars ?? 0) >= StarForce.MaxStarsFor(_game.Items[id].ReqLevel)) return false;
+        if (BagBlocksEnhance()) return false; // a break needs an empty equip-bag cell (the trace takes it)
         return _game.Meso >= AttemptCost();
+    }
+
+    // The attempt can destroy the piece: the step's destroy chance is above 0 and Safeguard does not turn it into a fail.
+    private bool CanDestroyThisAttempt(int stars) => StarForce.Step(stars).Destroy > 0 && !(_safeguard && StarForce.CanSafeguard(stars));
+
+    // A destroy leaves a trace that needs one equip-bag cell. Destroying a worn piece frees none (a bagged piece frees its own), so whenever the
+    // attempt can destroy, the bag must already have a free cell: with the bag full the Enhance button is disabled and a line says to clear one.
+    private bool BagBlocksEnhance()
+    {
+        int id = Piece();
+        if (id == 0) return false;
+        return CanDestroyThisAttempt(Enhance()?.Stars ?? 0) && Inventory.Used(_game.Chara!, "equip") >= Inventory.Capacity;
     }
 
     // One Enhancement attempt, done locally (the ticket's decision, like VMatrix): pay, roll StarForce.Roll, then raise a
@@ -417,8 +434,7 @@ public sealed class EnhanceWindow : UiWindow
         piece.Enhance.Stars = stars;
     }
 
-    // Destroy = the equipment disappears (the ticket: 破坏时装备消失). It leaves the container it is in: the
-    // equipment slots or the bag (its record goes with it); the slot goes back to empty.
+    // Destroy = the equipment breaks and a trace of it stays in the equip bag (T-20261207163805); the window's slot goes back to empty.
     private void DestroyPiece(CharaSlot chara, EquipPiece piece)
     {
         chara.DestroyPiece(piece.Uid);
@@ -566,6 +582,7 @@ public sealed class EnhanceWindow : UiWindow
 
     private static readonly Color Grey = new(190, 208, 211);
     private static readonly Color Gold = new(255, 216, 79);
+    private static readonly Color Warn = new(255, 120, 120);
 
     // A star table value: always signed (the table shows "+3").
     private static string Signed(int value) => "+" + value;

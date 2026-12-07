@@ -78,5 +78,7 @@
   "scrollW": 5,
   "scrollH": 368,
   "scrollThumbH": 28,
-  "tipTextW": 180
+  "tipTextW": 180,
+  "traceMarkPct": 33,
+  "traceMarkArgb": -2136989456
 }

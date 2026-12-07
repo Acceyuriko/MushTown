@@ -111,7 +111,8 @@ public sealed class EquipTip : Component
                 gfx.Sb.Draw(first + s < stars ? gold : empty, new Vector2(sx + s * empty.Width + s / StarsPerBlock * blockGap, sy), Color.White);
         }
 
-        Centered(gfx, item.Name, x, w, y + _lay.Get("nameY", 48), White, _lay.Get("nameFont", 14));
+        // A trace names itself "<the piece it broke from>'s Trace" (the game's font has no Chinese; the WZ has no trace item art).
+        Centered(gfx, piece is { IsTrace: true } ? $"{item.Name}'s Trace" : item.Name, x, w, y + _lay.Get("nameY", 48), White, _lay.Get("nameFont", 14));
         Line(gfx, "etip", x, y + _lay.Get("line1Y", 72));
 
         // the icon box, the item icon enlarged inside it, then the box shade

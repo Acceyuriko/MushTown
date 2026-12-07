@@ -261,7 +261,18 @@ public sealed class CharaSlot
     public EquipPiece? FindPiece(int uid) =>
         Gear?.FirstOrDefault(p => p.Uid == uid) ?? GearBag?.FirstOrDefault(p => p?.Uid == uid);
 
-    // The piece is gone for good (a Star Force destroy): it leaves the worn list, or the bag when it is not worn. False when this character has none.
-    public bool DestroyPiece(int uid) =>
-        Gear?.RemoveAll(p => p.Uid == uid) > 0 || Inventory.RemovePiece(this, uid);
+    // The piece is destroyed by a Star Force attempt: it leaves the worn list, or the bag when it is not worn, and a trace of it takes its place in the
+    // equip bag (the enhancement ticket keeps the recovery for T-20261207163806). The trace keeps the piece's ItemId and a copy of its Enhance (the stars
+    // it broke at, its flame and potential); a bag cell is free because the window forbids an attempt that can break a piece while the bag is full, and a
+    // bagged piece frees its own cell as it goes. False when this character has none.
+    public bool DestroyPiece(int uid)
+    {
+        if (FindPiece(uid) is not { } piece) return false;
+        var trace = new EquipPiece { Uid = NextUid++, ItemId = piece.ItemId, TraceOf = piece.ItemId, Enhance = piece.Enhance?.Clone() };
+        if (trace.Enhance is { Grade: PotentialGrade.None }) trace.Enhance.Potential.Clear(); // an unidentified potential (no grade) is not kept
+        bool removed = Gear?.RemoveAll(p => p.Uid == uid) > 0 || Inventory.RemovePiece(this, uid);
+        if (!removed) return false;
+        Inventory.AddPiece(this, trace);
+        return true;
+    }
 }

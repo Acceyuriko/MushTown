@@ -557,6 +557,34 @@ public sealed class LiveTint : Component, IDrawable
     }
 }
 
+// The small solid triangle a destroyed piece's trace shows on its item icon: the WZ has no trace item art, so it is drawn at the icon's
+// bottom-right inner corner. Side = pct percent of the icon, the colour premultiplied by the caller (see HudInventory.TraceMarkColor).
+public sealed class TraceMark : Component, IDrawable
+{
+    private readonly Func<bool> _show;
+    private readonly Func<string> _image;
+    private readonly int _pct;
+    private readonly Color _color;
+    public TraceMark(Func<bool> show, Func<string> image, int pct, Color color)
+    { _show = show; _image = image; _pct = pct; _color = color; }
+
+    public void Draw(UiGfx gfx)
+    {
+        if (!_show()) return;
+        string image = _image();
+        if (image == "") return;
+        var icon = gfx.Tex(image);
+        var r = Owner.Get<Rect>()!.Screen;
+        int x = r.X + (r.Width - icon.Width) / 2, y = r.Y + (r.Height - icon.Height) / 2; // InvItem's spot
+        int side = Math.Max(2, Math.Min(icon.Width, icon.Height) * _pct / 100);
+        for (int j = 0; j < side; j++) // a right triangle, right angle at the bottom-right corner, widest at the bottom edge
+        {
+            int w = j + 1;
+            gfx.Sb.Draw(gfx.Pixel, new Rectangle(x + icon.Width - w, y + icon.Height - side + j, w, 1), _color);
+        }
+    }
+}
+
 // The scroll bar of the chat log (UI/StatusBar3.img/chat/ingame/view/
 // scroll): the track (base_t/base_c/base_b) and the thumb. The up and the
 // down arrow art of this WZ is empty, so there is nothing to draw there.

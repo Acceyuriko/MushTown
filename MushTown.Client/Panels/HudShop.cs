@@ -90,7 +90,7 @@ public partial class MushTownGame
         if (kind == "equip")
         {
             foreach (var piece in chara.GearBag ?? new List<EquipPiece?>())
-                if (piece != null && _items.ContainsKey(piece.ItemId)) rows.Add((piece.ItemId, 1, piece.Uid));
+                if (piece != null && !piece.IsTrace && _items.ContainsKey(piece.ItemId)) rows.Add((piece.ItemId, 1, piece.Uid)); // a trace cannot be sold: no row
             return rows;
         }
         foreach (int id in _potions)

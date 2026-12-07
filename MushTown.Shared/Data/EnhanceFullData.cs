@@ -29,8 +29,13 @@ public sealed class EnhanceFullSet
     public Dictionary<string, List<EnhanceFxFrame>> Clips { get; set; } = new();
     public EnhanceFullPic? InfoBlank { get; set; } // destroy only: the info bar with its text taken out, for the star counts the WZ has no baked bar for
 
-    // The baked info bar for a star count, or null when the WZ has none (the caller draws text on InfoBlank instead of using another frame).
+    // The baked info bar for a star count, or null when the WZ has none (the destroy branch uses InfoForNearest(RestoreStars) to pick a baked frame).
     public EnhanceFullPic? InfoFor(int stars) => Info.TryGetValue(stars, out var pic) ? pic : null;
+
+    // The baked info bar nearest a star count (the destroy set has only 12/15/17/19/20; the restore-star table gives one of exactly those).
+    public EnhanceFullPic? InfoForNearest(int stars) =>
+        Info.TryGetValue(stars, out var pic) ? pic
+        : Info.Count == 0 ? null : Info.OrderBy(kv => Math.Abs(kv.Key - stars)).First().Value;
 
     // The pictures of one stage that run on the clock ms of the stage, back layer first: the clips named "<stage>_back" / "<stage>_front",
     // the frame each shows at ms (a clip past its last frame shows nothing, a looping stage wraps).
@@ -105,13 +110,13 @@ public sealed class EnhanceFullShow
         return Ms < first ? shown : Set.Layers("loop", (int)Ms - first, true);
     }
 
-    // The info bar picture on screen: wait has its one baked bar; success the baked bar of the target star; destroy has no baked bar that fits
-    // this game (it holds only the ones that name stars of a kept trace), so it is always the blank bar with text drawn on it. Null = no bar yet.
+    // The info bar picture on screen: wait has its one baked bar; success the baked bar of the target star; destroy the baked bar of the star the trace
+    // restores to (EquipTrace.RestoreStars, the WZ destroy set has 12/15/17/19/20). Null = no bar yet.
     public EnhanceFullPic? InfoBar => Phase switch
     {
         EnhanceFullPhase.Wait => Set.InfoFor(0),
         _ when Result == EnhanceFullData.Success => Set.InfoFor(From + 1),
-        _ => Set.InfoBlank,
+        _ => Set.InfoForNearest(EquipTrace.RestoreStars(From)) ?? Set.InfoBlank,
     };
 
     public bool CanClick => Phase != EnhanceFullPhase.Closed && Ms >= Set.LengthMs(FirstStage);

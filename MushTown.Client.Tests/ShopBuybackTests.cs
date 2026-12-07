@@ -144,6 +144,7 @@ public class ShopBuybackTests
         Assert.IsNull(chara.FindPiece(first.Uid));
         Assert.AreSame(second, chara.FindPiece(second.Uid));
         Assert.AreEqual(12, second.Enhance!.Stars);
-        Assert.AreEqual(1, Inventory.Used(chara, "equip"));
+        Assert.AreEqual(2, Inventory.Used(chara, "equip"), "the other piece and the trace of the destroyed one");
+        Assert.AreEqual(100, chara.GearBag!.Single(p => p != null && p.IsTrace)!.TraceOf);
     }
 }

@@ -44,7 +44,8 @@ public sealed class Tips : Component, IDrawable
         if (itemId == 0 || !_items.TryGetValue(itemId, out var item)) return; // an empty or unknown cell has nothing to show
         if (item.Slot != null) // gear has its own tooltip (and the set pane)
         {
-            var compare = piece == null ? null : _game.CompareEquip(piece); // a piece the character owns (bag or worn); the shop's buy shelf rows and the cash shop have none, its sell and buy-back rows carry one
+            // A trace cannot be worn, so there is nothing to compare it with: the tip shows its stored numbers alone.
+            var compare = piece is null or { IsTrace: true } ? null : _game.CompareEquip(piece); // a piece the character owns (bag or worn); the shop's buy shelf rows and the cash shop have none, its sell and buy-back rows carry one
             var worn = compare?.Shown is { } shown ? (_items[shown.ItemId], shown) : ((ItemData, EquipPiece)?)null;
             Owner.Get<EquipTip>()!.Draw(gfx, anchor, item, piece, compare, worn);
             return;

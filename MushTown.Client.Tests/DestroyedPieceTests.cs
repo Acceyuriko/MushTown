@@ -95,7 +95,7 @@ public class DestroyedPieceTests
             Assert.IsFalse(rig.Game.TakeOffWorn(), "no piece to take off");
             rig.Game.ClearWornHand();
             Assert.AreEqual(0, rig.Chara.Gear!.Count);
-            Assert.AreEqual(0, Inventory.Used(rig.Chara, "equip") - 1, "only the bagged glove is left");
+            Assert.AreEqual(2, Inventory.Used(rig.Chara, "equip"), "the bagged boots and the trace of the destroyed gloves");
         }
     }
 
@@ -128,6 +128,8 @@ public class DestroyedPieceTests
             rig.Equip.Sync();
             Assert.IsNotNull(rig.Chara.FindPiece(rig.Worn.Uid));
             Assert.AreEqual(1, WornBoxes(rig.Equip).Count);
+            Assert.AreEqual(1, Inventory.Used(rig.Chara, "equip"), "a safeguarded destroy is a fail: the bag still holds only the bagged piece, no trace");
+            Assert.IsFalse(Enumerable.Range(0, Inventory.Capacity).Any(i => Inventory.PieceAt(rig.Chara, i)?.IsTrace == true), "no trace is made");
             WornBoxes(rig.Equip).Single().Get<Button>()!.Press();
             rig.Enhance.Sync(); // the enhancement window rebuilds its page after the show
         }

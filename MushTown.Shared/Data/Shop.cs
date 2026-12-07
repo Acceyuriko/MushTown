@@ -30,9 +30,11 @@ public static class Shop
         return true;
     }
 
-    // Sells one piece of equipment (by its Uid) out of the EQUIP bag, with its enhancement: the price is the item's, half as always.
+    // Sells one piece of equipment (by its Uid) out of the EQUIP bag, with its enhancement: the price is the item's, half as always. An equipment
+    // trace cannot be sold (it would turn a destroyed piece into mesos): it stays put.
     public static bool SellPiece(CharaSlot chara, int uid, long price)
     {
+        if (Inventory.FindBagPiece(chara, uid) is { IsTrace: true }) return false;
         if (!Inventory.RemovePiece(chara, uid)) return false;
         chara.Mesos += SellPrice(price);
         return true;

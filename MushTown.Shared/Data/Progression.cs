@@ -242,6 +242,7 @@ public static class Progression
     public static bool WearPiece(CharaSlot chara, int uid, IReadOnlyDictionary<int, ItemData> defs)
     {
         if (Inventory.FindBagPiece(chara, uid) is not { } piece) return false;
+        if (piece.IsTrace) return false; // an equipment trace cannot be worn: only recovered (T-20261207163806)
         var def = defs[piece.ItemId]; // callers only pass loaded equips (client boot proves their slots)
         chara.Gear ??= new List<EquipPiece>();
         var old = Displaced(chara.Gear, def, defs);

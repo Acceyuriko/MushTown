@@ -184,6 +184,7 @@ public partial class MushTownGame
         if (_hand.Empty) return false;
         var chara = _save?.Slots[_slot];
         if (chara == null) return false;
+        if (_hand.Kind == "equip" && Inventory.FindBagPiece(chara, _hand.Uid) is { IsTrace: true }) return false; // an equipment trace cannot be dropped: the hand keeps it
         int count = Inventory.Count(chara, _hand.Kind!, _hand.Id);
         if (count == 0) return false;
         if (count == 1 || _hand.Kind == "equip") // equipment drops one piece at a time: the held one
@@ -226,6 +227,7 @@ public partial class MushTownGame
         bool online = _net != null && _net.Connected;
         if (!online && _localWorld == null) return;
         var piece = kind == "equip" ? Inventory.FindBagPiece(chara, uid) : null;
+        if (piece is { IsTrace: true }) return; // an equipment trace cannot be dropped (the online path too): bag and hand stay as they are
         if (online && !_net!.SendDropItem(id, count, kind, piece?.Enhance)) return; // send failed: bag stays
         bool removed = kind == "equip" ? Inventory.RemovePiece(chara, uid) : Inventory.Remove(chara, kind, id, count);
         if (!removed) return;
@@ -383,7 +385,14 @@ public partial class MushTownGame
             o.Add(new InvItem(() => CouponBust(liveId()) != 0 ? "" : ItemImage(liveId())));
         }
         else
+        {
             o.Add(new InvItem(() => count() == 0 ? "" : ItemImage(ItemId(itemKind, index()))));
+            if (itemKind == "equip") // a destroyed piece's trace shows the small triangle on its icon
+                o.Add(new TraceMark(
+                    () => _save?.Slots[_slot] is { } chara && Inventory.PieceAt(chara, index()) is { IsTrace: true },
+                    () => count() == 0 ? "" : ItemImage(ItemId(itemKind, index())),
+                    _invLay.Get("traceMarkPct", 33), TraceMarkColor()));
+        }
         if (itemKind != "equip")
         {
             var number = new GameObject { NoHit = true };
@@ -399,6 +408,13 @@ public partial class MushTownGame
     // The icon of an item id; "" for an id this build has no data for
     // (a save may carry an item that was removed from the export).
     private string ItemImage(int id) => _items.TryGetValue(id, out var data) ? data.Image : "";
+
+    // The trace marker's colour: the packed ARGB of the layout (default 50%-transparent #A020F0), premultiplied for the sprite batch.
+    private Color TraceMarkColor()
+    {
+        int argb = _invLay.Get("traceMarkArgb", unchecked((int)0x80A020F0));
+        return Color.FromNonPremultiplied((argb >> 16) & 0xFF, (argb >> 8) & 0xFF, argb & 0xFF, (argb >> 24) & 0xFF);
+    }
 
     // The official gray pill in the small/wide header: used cells / 128. The
     // used number is the white slotNum0 set; the total is the dark slotNum1
