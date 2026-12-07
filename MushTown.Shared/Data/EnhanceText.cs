@@ -18,11 +18,17 @@ public static class EnhanceText
         StatKey.MATT => "Magic ATT",
         StatKey.SPEED => "Speed",
         StatKey.JUMP => "Jump",
+        StatKey.MDD => "Magic Defense",
+        StatKey.ACC => "Accuracy",
+        StatKey.EVA => "Avoidability",
         _ => key.ToString(),
     };
 
+    // The name(s) of a line: "STR", or "STR, DEX" for a double-stat flame.
+    public static string Name(EnhanceLine line) => line.Key2 is { } key2 ? Name(line.Key) + ", " + Name(key2) : Name(line.Key);
+
     // One potential line as the tooltip writes it: "LUK: +12%".
-    public static string Line(EnhanceLine line) => Name(line.Key) + ": " + Amount(line);
+    public static string Line(EnhanceLine line) => Name(line) + ": " + Amount(line);
 
     // One flame or potential line's number, with the percent sign on a percent record.
     public static string Amount(EnhanceLine line) =>

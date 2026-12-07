@@ -244,6 +244,9 @@ public partial class MushTownGame
         _save?.Slots[_slot] is { } chara
             ? CombatPower.OfGear(_stats, chara.Job, chara.Gear ?? new List<EquipPiece>(), _items)
             : CombatPower.Calculate(_stats, CurrentJob(), StatTables.MaxWeaponCoefficient(0));
+
+    // The combat power the enhancement window's Flame page shows: the same number the stat panel shows, same formula.
+    internal long CombatPowerNow() => CurrentCombatPower();
 }
 
 // The character name on the official blue plate: the plate grows with the

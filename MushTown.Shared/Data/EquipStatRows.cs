@@ -21,8 +21,13 @@ public static class EquipStatRows
         var star = new Dictionary<StatKey, int>();
         if (enhance is { Stars: > 0 })
             foreach (var m in StarForce.Modifiers(item, enhance.Stars)) star[m.Key] = star.GetValueOrDefault(m.Key) + (int)m.Value;
-        var flame = (enhance?.Flame ?? new List<EnhanceLine>()).Where(l => l.Type == StatValueType.FLAT)
-            .GroupBy(l => l.Key).ToDictionary(g => g.Key, g => g.Sum(l => l.Value));
+        // A flat flame line may carry a second key (a double stat): its value goes to both keys.
+        var flame = new Dictionary<StatKey, int>();
+        foreach (var line in (enhance?.Flame ?? new List<EnhanceLine>()).Where(l => l.Type == StatValueType.FLAT))
+        {
+            flame[line.Key] = flame.GetValueOrDefault(line.Key) + line.Value;
+            if (line.Key2 is { } key2) flame[key2] = flame.GetValueOrDefault(key2) + line.Value;
+        }
 
         // label, the key that stars and flame lines of this row carry (null = none do), the item's own number
         var table = new (string Label, StatKey? Key, int Base)[]
@@ -30,8 +35,8 @@ public static class EquipStatRows
             (Name(StatKey.STR), StatKey.STR, item.Str), (Name(StatKey.DEX), StatKey.DEX, item.Dex), (Name(StatKey.INT), StatKey.INT, item.Int), (Name(StatKey.LUK), StatKey.LUK, item.Luk),
             (Name(StatKey.ATT), StatKey.ATT, item.Atk), (Name(StatKey.MATT), StatKey.MATT, item.Mad), (Name(StatKey.DEF), StatKey.DEF, item.Def),
             (Name(StatKey.SPEED), StatKey.SPEED, item.Speed),
-            (Name(StatKey.MAX_HP), StatKey.MAX_HP, item.MaxHp), (Name(StatKey.MAX_MP), StatKey.MAX_MP, item.MaxMp), ("Magic Defense", null, item.Mdd),
-            ("Accuracy", null, item.Acc), ("Avoidability", null, item.Eva), (Name(StatKey.JUMP), StatKey.JUMP, item.Jump),
+            (Name(StatKey.MAX_HP), StatKey.MAX_HP, item.MaxHp), (Name(StatKey.MAX_MP), StatKey.MAX_MP, item.MaxMp), (Name(StatKey.MDD), StatKey.MDD, item.Mdd),
+            (Name(StatKey.ACC), StatKey.ACC, item.Acc), (Name(StatKey.EVA), StatKey.EVA, item.Eva), (Name(StatKey.JUMP), StatKey.JUMP, item.Jump),
         };
         var rows = new List<StatRow>();
         foreach (var (label, key, baseValue) in table)

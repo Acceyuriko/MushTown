@@ -28,6 +28,7 @@ public static partial class Export
             ("Enchant.img/starForce/layer:probBox", "ench_star_prob.png"),
             ("Enchant.img/starForce/layer:costMesoBox", "ench_star_cost.png"),
             ("Enchant.img/bonusStat/layer:statBox", "ench_flame_stat.png"),
+            ("Enchant.img/bonusStat/layer:atkPowBox", "ench_flame_atkpow.png"), // the Combat Power row's box
             ("Enchant.img/bonusStat/costItem/layer:costItemBox", "ench_flame_cost.png"),
             ("Enchant.img/potential/layer:statBox", "ench_pot_stat.png"),
             ("Enchant.img/potential/costMeso/layer:costMesoBox", "ench_pot_cost.png"),
@@ -85,6 +86,12 @@ public static partial class Export
         foreach ((string node, string file) in files)
             if (!UiPng.Save(ui, node, Path.Combine(outDir, "ui", file)))
                 return false;
+        // The two Rebirth Flames the Flame page's Material Cost row shows (their item icons, red Powerful and rainbow Eternal):
+        // read from Item.wz/Consume/0204.img (T-20261114000514). A missing one stops the client on that page.
+        var items = WzRoot.LoadCategory(ExporterPaths.DataDir, "Item");
+        if (!UiPng.Save(items, "Item", "Consume/0204.img/02048716/info/icon", Path.Combine(outDir, "ui", "ench_flame_red.png")) ||
+            !UiPng.Save(items, "Item", "Consume/0204.img/02048717/info/icon", Path.Combine(outDir, "ui", "ench_flame_rainbow.png")))
+            return false;
         // The blue dashed slot the Trace Restoration page draws: the page backgrnd is blank, so cut one slot out of the traceTransfer
         // page's onEquip overlay (its Trace and Final slots side by side). Native pixels, no scaling; see layouts/panel-enhance.json.
         if (!UiPng.TryRead(ui, "UI", "Enchant.img/traceTransfer/layer:onEquip", out var slotPng, out _)) return false;

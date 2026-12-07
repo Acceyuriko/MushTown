@@ -57,6 +57,11 @@ public enum StatKey
     MAGIC_DAMAGE_PCT,
     DOT_TIME_PCT,
     DOT_FINAL_PCT,
+    // Flat equipment stats the tooltip shows (Magic Defense, Accuracy, Avoidability). No flame table rolls them; the keys
+    // exist so a tooltip row and a flat line that did share one key (T-20261114000514, B1 note).
+    MDD,
+    ACC,
+    EVA,
 }
 
 // How one source contributes to a key. FLAT first, then PERCENT, then

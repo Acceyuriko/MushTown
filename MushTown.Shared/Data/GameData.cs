@@ -449,6 +449,7 @@ public sealed class ItemData
     public int ChatBalloon { get; set; } // WZ info/chatBalloon: the style of the speech balloon (0 = the plain one)
     public bool HasArt { get; set; } // the exporter wrote doll frames for this equip (rings carry none)
     public bool Cash { get; set; } // WZ info/cash: cash-shop cosmetic or utility, not normal gear or a consumable
+    public bool FlameAdvantaged { get; set; } // a Boss piece: flame tiers +2 and the Advantaged weapon coefficients (gmsr-enhancement.md 4.7); no exported item sets it yet
     public int Cosmetic { get; set; } // WZ spec/cosmetic: the hair/face look a coupon gives (0 = not a coupon)
     public int DamageSkin { get; set; } // the damage skin a coupon gives (Etc/DamageSkin.img id; 0 = not a damage skin coupon)
     public int VPoints { get; set; } // the V points one use gives (Etc/VCore.img coreGemstone vPoint; 0 = not a V point item)

@@ -151,12 +151,13 @@ public partial class MushTownGame
         {
             var equip = (EquipWindow)WindowFor(HotkeyAction.Equip)!;
             if (shotScreen == "decorations") equip.ShowOutfits();
-            if (shotScreen == "equipui" && (_shot.Stars >= 0 || _shot.Flame || _shot.Potential != PotentialGrade.None)) // every worn piece carries the staged numbers the tooltip shows (hover one)
+            if (shotScreen == "equipui" && (_shot.Stars >= 0 || _shot.Flame || _shot.Potential != PotentialGrade.None)) // the worn pieces carry the staged numbers the tooltip shows (hover one)
                 foreach (var worn in _save!.Slots[_slot]!.Gear!)
                     worn.Enhance = new EquipEnhance
                     {
                         Stars = Math.Max(0, _shot.Stars),
-                        Flame = _shot.Flame ? StagedFlame() : new List<EnhanceLine>(),
+                        // A flame only sits on a flameable part: no lines on a cash ring or another no-flame slot.
+                        Flame = _shot.Flame && Flame.CanFlame(_items[worn.ItemId]) ? StagedFlame() : new List<EnhanceLine>(),
                         Grade = _shot.Potential,
                         Potential = _shot.Potential == PotentialGrade.None ? new List<EnhanceLine>() : StagedPotential(),
                     };
@@ -474,13 +475,14 @@ public partial class MushTownGame
         return piece.Uid;
     }
 
-    // The four staged flame lines of the shots (--screen enhance, --flame): flat INT twice, Max HP, Magic Attack.
+    // The four staged flame lines of the shots (--screen enhance, --flame): values the 140 tables produce, one single
+    // (INT 24 at T3), one double (STR, DEX 16 at T4), Max HP (840 at T2) and Magic ATT (3 at T3).
     private static List<EnhanceLine> StagedFlame() => new()
     {
-        new(StatKey.INT, StatValueType.FLAT, 24, 4),
-        new(StatKey.INT, StatValueType.FLAT, 18, 3),
-        new(StatKey.MAX_HP, StatValueType.FLAT, 180, 5),
-        new(StatKey.MATT, StatValueType.FLAT, 12, 3),
+        new(StatKey.INT, StatValueType.FLAT, 24, 3),
+        new(StatKey.STR, StatValueType.FLAT, 16, 4, StatKey.DEX),
+        new(StatKey.MAX_HP, StatValueType.FLAT, 840, 2),
+        new(StatKey.MATT, StatValueType.FLAT, 3, 3),
     };
 
     // The three staged potential lines of the equipui shot (--potential): INT %, Magic ATT %, Max HP %.

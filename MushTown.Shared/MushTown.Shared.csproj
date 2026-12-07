@@ -10,6 +10,7 @@
     <EmbeddedResource Include="Stats\default-passives.json" LogicalName="default-passives.json" />
     <EmbeddedResource Include="Data\starforce.json" LogicalName="starforce.json" />
     <EmbeddedResource Include="Data\starforce_stats.json" LogicalName="starforce_stats.json" />
+    <EmbeddedResource Include="Data\flame.json" LogicalName="flame.json" />
   </ItemGroup>
 
   <ItemGroup>

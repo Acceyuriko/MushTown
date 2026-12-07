@@ -6,10 +6,10 @@ namespace MushTown.Client;
 // Which page of the enhancement window is open: the type entries down the frame's left side.
 public enum EnhancePage { Star, Flame, Potential, Trace }
 
-// The equipment enhancement window (Enchant.img): one 565x720 frame, the list of three types down its left side and one
-// page per type. This ticket is the shell: the pages show what one worn piece carries (Star Force stars, four flame
-// lines, the potential grade and three lines) and every action button is the official disabled picture with no click.
-// Who fills what next:
+// The equipment enhancement window (Enchant.img): one 565x720 frame, the list of types down its left side and one
+// page per type. Each page shows what the piece carries (Star Force stars, four flame lines, the potential grade and
+// three lines) and its own action button: the Star Force and Flame pages are wired and clickable (below), the Potential
+// page's cube button is still the official disabled picture. Who fills what next:
 //   - Star Force ticket T-20261114000513: the mid three blocks are drawn here now (the 2x3x5 30-star strip, the
 //     ★NN >>> ★NN+1 box, the six-row bonus table of the piece's star increments); the odds come from StarForce.Step,
 //     the meso from StarForce.Charge (both with the Sunny Sunday event, StarForceEvent) and the table from StarForce.Gain. At 30 stars (the table's max) the page draws no
@@ -21,8 +21,9 @@ public enum EnhancePage { Star, Flame, Potential, Trace }
 //     fullFromStars) plays the full-screen show instead (T-20261206230355, HudEnhanceFull.cs: it sits over the whole game in a modal root; the window keeps the
 //     piece as it was under it and shows the real state after the second click). The Safeguard label box and switch are drawn only where StarForce.CanSafeguard
 //     is true. The 30-star MAX line is still to do.
-//   - Flame ticket T-20261114000514: the reroll. Its flame item and price are not named yet, so the box under the four
-//     lines stays empty.
+//   - Flame ticket T-20261114000514: the reroll. The four lines, the Combat Power row and the Material Cost row (the two
+//     rebirth flames, each infinite, one picked and its price spent on a reroll) are drawn here; the Enhance button rerolls
+//     the four lines locally and takes the picked flame's meso from the purse.
 //   - Potential ticket T-20261114000515: the cubes. Same: the grade bar and the lines show, the cost box stays empty.
 // Neither ticket has a manual/automatic switch here: the user decided on 2026-12-06 that the window has no automatic
 // enhancement (recorded in this ticket and in T-20261114000513).
@@ -43,6 +44,7 @@ public sealed class EnhanceWindow : UiWindow
     private int _recipientUid;
     private bool _safeguard; // the Safeguard switch: drawn and usable only where StarForce.CanSafeguard is true (16 and 17 stars with the event), off everywhere else
     private readonly Random _rng = new();
+    private RebirthFlame _flameKind = RebirthFlame.Powerful; // the Flame page's Material Cost row: which flame one reroll spends
     private EnhanceFxData? _fx; // the exported result show frames, read when the window first builds
     private EnhanceFxPlay? _play; // the result show that is playing (null = none): the page shows the piece as it was and the clicks are held
     private EnhanceFullData? _fullData; // the exported full-screen show, read when the first one starts
@@ -69,8 +71,8 @@ public sealed class EnhanceWindow : UiWindow
         var root = new GameObject();
         root.Add(new Rect(Rect()));
         root.Add(new Picture("ui/ench_bg.png", _lay.Get("bgX", 0), _lay.Get("bgY", 0)));
-        // The Mesos Owned field the frame bakes at its bottom left: the purse of this character, shown only (no page
-        // spends it in this ticket). The WZ vector:meso (73,701) is the centre of that field.
+        // The Mesos Owned field the frame bakes at its bottom left: the purse of this character; Star Force and the Flame
+        // reroll draw from it. The WZ vector:meso (73,701) is the centre of that field.
         Row(root, _lay.Get("mesoX", 0), _lay.Get("mesoY", 695), _lay.Get("mesoW", 146),
             () => (_play?.Meso ?? _game.Meso).ToString("#,##0"), TextAlign.Center, Color.White, LabelFont.SmallBold);
         int pageX = _lay.Get("pageX", 147), pageY = _lay.Get("pageY", 0);
@@ -672,11 +674,76 @@ public sealed class EnhanceWindow : UiWindow
         {
             var line = flame[i];
             int y = rowY + i * step;
-            Row(page, nameR - nameW, y, nameW, () => EnhanceText.Name(line.Key), TextAlign.Right, Grey);
+            Row(page, nameR - nameW, y, nameW, () => EnhanceText.Name(line), TextAlign.Right, Grey);
             Row(page, _lay.Get("flameValueRight", 300) - valueW, y, valueW, () => EnhanceText.Amount(line), TextAlign.Right, Grey);
         }
+
+        // Combat Power: the stat panel's own number (CombatPower.OfGear, the existing formula) in the box the page art carries.
+        Art(page, _lay.Get("atkPowX", 10), _lay.Get("atkPowY", 415), "ui/ench_flame_atkpow.png");
+        Row(page, _lay.Get("atkPowValueRight", 392) - _lay.Get("atkPowValueW", 110), _lay.Get("atkPowValueY", 427),
+            _lay.Get("atkPowValueW", 110), () => _game.CombatPowerNow().ToString("#,##0"), TextAlign.Right, Color.White, LabelFont.SmallBold);
+
+        // Material Cost: the two flames, each with an infinite count. The box's title is baked in its art. A click picks one;
+        // the picked slot glows gold behind its icon, and the line under the box names it with the meso one reroll spends.
         Art(page, _lay.Get("flameCostX", 11), _lay.Get("flameCostY", 491), "ui/ench_flame_cost.png");
-        DeadButton(page, "ui/ench_btn_flame_d.png");
+        AddFlameSlot(page, 0, RebirthFlame.Powerful, "ui/ench_flame_red.png");
+        AddFlameSlot(page, 1, RebirthFlame.Eternal, "ui/ench_flame_rainbow.png");
+        Row(page, _lay.Get("flameSelectX", 10), _lay.Get("flameSelectY", 608), _lay.Get("flameSelectW", 398),
+            () => "Select which Rebirth Flame to use.", TextAlign.Center, Grey, LabelFont.Small, 14);
+        Row(page, _lay.Get("flamePickX", 10), _lay.Get("flamePickY", 625), _lay.Get("flamePickW", 398),
+            () => FlameName(_flameKind) + "  ·  " + Flame.Price(_flameKind).ToString("#,##0") + " Mesos", TextAlign.Center, Gold, LabelFont.SmallBold, 14);
+
+        // The page button rerolls the four lines with the picked flame and spends its meso (local, like Star Force).
+        var btn = new GameObject();
+        btn.Add(new Rect(new Rectangle(_lay.Get("btnX", 147), _lay.Get("btnY", 675), _lay.Get("btnW", 129), _lay.Get("btnH", 35))));
+        if (CanRerollFlame())
+        {
+            btn.Add(new Button { Kind = ButtonKind.Click, OnClick = TryRerollFlame });
+            btn.Add(new Image("ui/ench_btn_flame"));
+        }
+        else
+            btn.Add(new Picture("ui/ench_btn_flame_d.png", 0, 0));
+        page.AddChild(btn);
+    }
+
+    // One Material Cost slot: its click target, the gold glow behind the picked one, the flame icon and the infinite count.
+    private void AddFlameSlot(GameObject page, int index, RebirthFlame kind, string art)
+    {
+        int w = _lay.Get("flameSlotW", 33), h = _lay.Get("flameSlotH", 41);
+        int x = _lay.Get("flameCostX", 11) + _lay.Get("flameSlotLeft", 8) + index * _lay.Get("flameSlotStep", 41);
+        int y = _lay.Get("flameCostY", 491) + _lay.Get("flameSlotTop", 25);
+        var slot = new GameObject();
+        slot.Add(new Rect(new Rectangle(x, y, w, h)));
+        slot.Add(new Button { Kind = ButtonKind.Click, OnClick = () => { _flameKind = kind; Dirty = true; } });
+        if (_flameKind == kind) slot.Add(new Fill(new Color(255, 216, 79, 110), 0));
+        var icon = new GameObject { NoHit = true };
+        // Drawn a little smaller than native (24x28 instead of 28x33) and at the top, so the count below clears the icon.
+        icon.Add(new Rect(new Rectangle((w - 24) / 2, 1, 24, 28))); // relative to the slot
+        icon.Add(new Picture(art)); // stretch into that box
+        slot.AddChild(icon);
+        page.AddChild(slot);
+        // The infinite count sits in the clear band under the icon, near-black so it reads on the light slot.
+        Row(page, x + 1, y + h - 12, w - 2, () => "∞", TextAlign.Center, new Color(20, 20, 20), LabelFont.SmallBold);
+    }
+
+    private static string FlameName(RebirthFlame flame) =>
+        flame == RebirthFlame.Powerful ? "Powerful Rebirth Flame" : "Eternal Rebirth Flame";
+
+    // The reroll can run: a flameable piece is on show (no result show playing) and its purse holds the picked flame's price.
+    private bool CanRerollFlame() => Piece() != 0 && _play == null && Flame.CanFlame(_game.Items[Piece()]) && _game.Meso >= Flame.Price(_flameKind);
+
+    // One Flame reroll, done locally (the ticket's decision, like Star Force and VMatrix): spend the picked flame's meso,
+    // roll four new lines and save. A worn piece rebuilds the stats, the build and the doll; a bagged one only saves.
+    private void TryRerollFlame()
+    {
+        if (!CanRerollFlame()) return;
+        var piece = Selected()!;
+        piece.Enhance ??= new EquipEnhance();
+        piece.Enhance.Flame = Flame.RollFlame(_game.Items[piece.ItemId], _flameKind, _rng);
+        _game.Chara!.Mesos -= Flame.Price(_flameKind);
+        bool worn = _game.Chara!.Gear?.Any(p => p.Uid == piece.Uid) == true;
+        if (worn) _game.GearChanged(); else _game.SaveEquipChange();
+        Dirty = true;
     }
 
     private void AddPotentialPage(GameObject page)
@@ -749,10 +816,11 @@ public sealed class EnhanceWindow : UiWindow
             "ench_star_n.png", "ench_star_b.png", "ench_star_e.png",
             "ench_guard_box.png", "ench_guard_n.png", "ench_guard_c.png",
             "ench_btn_star_n.png", "ench_btn_star_h.png", "ench_btn_star_p.png", "ench_btn_star_d.png",
-            "ench_btn_flame_d.png", "ench_btn_pot_d.png",
+            "ench_btn_flame_n.png", "ench_btn_flame_h.png", "ench_btn_flame_p.png", "ench_btn_flame_d.png", "ench_btn_pot_d.png",
             "ench_trace_bg.png", "ench_trace_slot.png",
             "ench_trace_btn_n.png", "ench_trace_btn_h.png", "ench_trace_btn_p.png", "ench_trace_btn_d.png",
-            "ench_flame_stat.png", "ench_flame_cost.png", "ench_pot_stat.png", "ench_pot_cost.png",
+            "ench_flame_stat.png", "ench_flame_cost.png", "ench_flame_atkpow.png", "ench_flame_red.png", "ench_flame_rainbow.png",
+            "ench_pot_stat.png", "ench_pot_cost.png",
             "ench_grade_0.png", "ench_grade_1.png", "ench_grade_2.png", "ench_grade_3.png",
             "ench_gradeicon_0.png", "ench_gradeicon_1.png", "ench_gradeicon_2.png", "ench_gradeicon_3.png",
             "shop_meso.png",

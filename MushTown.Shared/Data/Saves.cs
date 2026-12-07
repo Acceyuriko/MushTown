@@ -115,7 +115,10 @@ public sealed class SaveStore
         return kept;
     }
 
-    public CharaSlot CreateChara(int save, int slot, string name, int job)
+    // items = the exported item defs: the starter kit gets its four random flame lines from them (T-20261114000514). Without
+    // them (tests, a bare store) the pieces start unenhanced. No item definition sets FlameAdvantaged yet, so the starter kit
+    // rolls at normal tiers.
+    public CharaSlot CreateChara(int save, int slot, string name, int job, IReadOnlyDictionary<int, ItemData>? items = null, Random? rng = null)
     {
         CheckId(name, "character name");
         if ((uint)save >= MaxSaves)
@@ -144,6 +147,13 @@ public sealed class SaveStore
             Use = new Dictionary<int, int> { { ItemData.RedPotion, 20 }, { ItemData.BluePotion, 10 }, { ItemData.Nodestone, NewCharaNodestones } },
         };
         chara.Gear = ItemData.StarterEquipsOf(job).Select(chara.NewPiece).ToList();
+        if (items != null)
+        {
+            var random = rng ?? new Random();
+            foreach (var piece in chara.Gear)
+                if (items.TryGetValue(piece.ItemId, out var def) && Flame.CanFlame(def))
+                    piece.Enhance = new EquipEnhance { Flame = Flame.RollFlame(def, RebirthFlame.Powerful, random) };
+        }
         foreach (int gem in NewCharaGemstones) chara.Use[gem] = 1;
         Progression.GiveStartAp(chara, StatTables.Own(job).Main);
         Inventory.GiveCashDefaults(chara);
@@ -251,7 +261,8 @@ public sealed class CharaSlot
     public Dictionary<int, int> NodeLevels { get; set; } = new(); // V Matrix node id -> level; a node that is not here is at its free level (VMatrixData.FreeLevel)
 
     // The one place a piece of equipment is made: a new Uid, no enhancement (0 stars, no flame, no potential). The starter kit, the shop and the
-    // drops make theirs here (later the flame and potential are rolled here too).
+    // drops make theirs here; the starter kit's four flame lines are rolled in SaveStore.CreateChara (the shop and drops stay plain until their own
+    // ticket asks otherwise).
     public EquipPiece NewPiece(int itemId) => new() { Uid = NextUid++, ItemId = itemId };
 
     // The item ids of the worn pieces: what the avatar, the name plate, the sets, the stats and the balloon read (they never need the enhancement).

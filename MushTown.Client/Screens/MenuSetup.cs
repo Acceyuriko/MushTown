@@ -152,7 +152,7 @@ public partial class MushTownGame
         bool created = false;
         try
         {
-            _store.CreateChara(_saveSlot, _slot, _name, _jobs[_jobPick].Id);
+            _store.CreateChara(_saveSlot, _slot, _name, _jobs[_jobPick].Id, _items);
             created = true; // from here a failed Save must roll the new slot back out
             _store.Save(_savesPath);
             GameLog($"created {_name}");

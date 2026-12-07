@@ -2,8 +2,9 @@ namespace MushTown.Shared;
 
 // One line of a flame or a potential: the stat it raises, whether the number is points or a percent (the two cases the
 // stat aggregator already knows), how much, and the tier it was rolled at (a flame's T1..T7; a potential line keeps the
-// level of its own table).
-public readonly record struct EnhanceLine(StatKey Key, StatValueType Type, int Value, int Tier);
+// level of its own table). Key2 is the second stat of a double-stat flame (STR&DEX and the like): the same value lands on
+// both keys; null for every other line.
+public readonly record struct EnhanceLine(StatKey Key, StatValueType Type, int Value, int Tier, StatKey? Key2 = null);
 
 // The four potential grades. None = the piece has no potential (no cube was ever used).
 public enum PotentialGrade { None, Rare, Epic, Unique, Legendary }
@@ -25,7 +26,7 @@ public sealed class EquipEnhance
     public EquipEnhance Clone() => new() { Stars = Stars, Grade = Grade, Flame = new List<EnhanceLine>(Flame), Potential = new List<EnhanceLine>(Potential) };
 
     // The record as bytes, for a drop on the wire (the server keeps them as they are and never reads them): stars, grade, the number of flame lines, the number
-    // of potential lines, then per line the key, the type, the value (16 bits) and the tier. A line's value is at most a few thousand (a Max HP flame).
+    // of potential lines, then per line the key, the type, the value (16 bits), the tier and the second key (0 = none, else key + 1). A line's value is at most a few thousand (a Max HP flame).
     public byte[] Encode()
     {
         using var ms = new MemoryStream();
@@ -40,6 +41,7 @@ public sealed class EquipEnhance
             w.Write((byte)l.Type);
             w.Write(checked((short)l.Value));
             w.Write((byte)l.Tier);
+            w.Write(l.Key2 is { } k2 ? (byte)((byte)k2 + 1) : (byte)0);
         }
         return ms.ToArray();
     }
@@ -50,11 +52,25 @@ public sealed class EquipEnhance
         var e = new EquipEnhance { Stars = r.ReadByte(), Grade = (PotentialGrade)r.ReadByte() };
         int flame = r.ReadByte(), potential = r.ReadByte();
         for (int i = 0; i < flame + potential; i++)
-            (i < flame ? e.Flame : e.Potential).Add(new EnhanceLine((StatKey)r.ReadByte(), (StatValueType)r.ReadByte(), r.ReadInt16(), r.ReadByte()));
+        {
+            var key = (StatKey)r.ReadByte();
+            var type = (StatValueType)r.ReadByte();
+            int value = r.ReadInt16();
+            int tier = r.ReadByte();
+            int second = r.ReadByte();
+            (i < flame ? e.Flame : e.Potential).Add(new EnhanceLine(key, type, value, tier, second == 0 ? null : (StatKey)(second - 1)));
+        }
         return e;
     }
 
-    // The flame and potential lines as aggregator records (Equipment source): a line is points (FLAT) or a percent (PERCENT) of its key.
-    public IEnumerable<StatModifier> Modifiers() =>
-        Flame.Concat(Potential).Select(l => new StatModifier(l.Key, l.Type, l.Value, StatSource.Equipment));
+    // The flame and potential lines as aggregator records (Equipment source): a line is points (FLAT) or a percent (PERCENT) of its key;
+    // a double-stat line adds its value to Key2 too.
+    public IEnumerable<StatModifier> Modifiers()
+    {
+        foreach (var l in Flame.Concat(Potential))
+        {
+            yield return new StatModifier(l.Key, l.Type, l.Value, StatSource.Equipment);
+            if (l.Key2 is { } key2) yield return new StatModifier(key2, l.Type, l.Value, StatSource.Equipment);
+        }
+    }
 }
