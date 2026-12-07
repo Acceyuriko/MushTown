@@ -308,6 +308,22 @@ public class WorldTests
         Assert.AreEqual(2, pool.Count);
     }
 
+    // The hook and chain of a Rope Lift cast live as long as the cast (hook flight + rise) and die at its end; a pooled one comes back clean.
+    [TestMethod]
+    public void RopeFx_LivesForTheWholeCastThenDies()
+    {
+        var r = new GameObject().Add(new RopeFx());
+        r.Start(100, 215, -85); // 300 px up: 250 ms of hook + 400 ms of rise
+        Assert.AreEqual(650f, r.TotalMs);
+        r.Update(0.6f);
+        Assert.IsFalse(r.Owner.Dead);
+        r.Update(0.05f); // 650 ms
+        Assert.IsTrue(r.Owner.Dead);
+        r.Start(100, 215, -85);
+        Assert.IsFalse(r.Owner.Dead);
+        Assert.AreEqual(0f, r.AgeMs);
+    }
+
     [TestMethod]
     public void FxTick_PlaysOnceAndDies()
     {

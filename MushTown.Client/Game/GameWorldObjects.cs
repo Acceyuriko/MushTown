@@ -20,12 +20,14 @@ public partial class MushTownGame
 
     private void DropFx()
     {
+        CancelRopeLift(); // our cast's clock is a node of _ropes: dropping it freezes the cast (an exit to the chars, a lost link, the cash shop)
         PoolSweep.DropAll(_fx, _world, _fxPool);
         PoolSweep.DropAll(_balls, _world, _ballPool);
         _perched.Clear();
         PoolSweep.DropAll(_zones, _world, _zonePool);
         PoolSweep.DropAll(_summonFx, _world, _summonPool);
         PoolSweep.DropAll(_haze, _world, _hazePool);
+        PoolSweep.DropAll(_ropes, _world, _ropePool);
         _crystals.Clear(); // their nodes went with _fx
     }
 

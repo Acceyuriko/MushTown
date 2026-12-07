@@ -15,9 +15,9 @@ public static class Net
     public const byte MobSpawn = 6; // server -> client: int uid, int mob, int map, float x, float y, long maxHp, long hp
     public const byte MobHit = 7;  // server -> client: int uid, int map, long damage, long hpLeft (0 = dead), int attacker, long exp, int skill (0 = basic), byte crit, byte settle, int mpGain (MP Eater: MP absorbed from the mob, the attacker's client adds it), byte dot (1 = a tick of a damage-over-time effect: it sets HP and death but plays no flinch and no spark)
     public const byte Build = 8;   // client -> server: Build fields (resent on level-up/learn/buff)
-    public const byte SkillCast = 9; // client -> server: int skill, int pct (cast-time damage pct; buffs send 0)
+    public const byte SkillCast = 9; // client -> server: int skill, int pct (cast-time damage pct; buffs send 0; Rope Lift sends its target height)
     public const int BlockPct = 1;   // the pct a non-damage SkillCast carries when it reports a blocked status (Elemental Adaptation); a plain cast sends 0
-    public const byte SkillFx = 10;  // server -> client: int attacker, int skill, int map, float x, float y, byte facing, byte block (1 = a status was blocked: play the block art, not the cast)
+    public const byte SkillFx = 10;  // server -> client: int attacker, int skill, int map, float x, float y, byte facing, byte block (1 = a status was blocked: play the block art, not the cast), int arg (the pct of the SkillCast; Rope Lift sends its target height there)
     public const byte MobMove = 11;  // server -> client: int uid, int map, float x, float y, byte facing (10Hz, occupied maps only)
     public const byte Hurt = 12;     // server -> client: int uid, int mob, int map, long damage (sent to the victim only, so no victim id rides along)
     public const byte DropSpawn = 13; // server -> client: int uid, int map, float x, float y, float fromX, float fromY, int kind, int id, int count, long amount, byte fresh, byte tab
@@ -299,9 +299,9 @@ public readonly record struct MobEvent(
     int Attacker, long Exp, int Skill, bool Crit = false, bool Settle = true, int MpGain = 0, bool Dot = false);
 
 // One skill effect from the server: Attacker cast Skill at X/Y facing right
-// or left (Block: a blocked status, Elemental Adaptation's block art, not its cast). The caster plays its own effect live and never gets this echo.
+// or left (Block: a blocked status, Elemental Adaptation's block art, not its cast; Arg: the pct the caster sent, Rope Lift's target height). The caster plays its own effect live and never gets this echo.
 // Clients drop effects for other maps, like states.
-public readonly record struct SkillFxEvent(int Attacker, int Skill, int Map, float X, float Y, bool FacingRight, bool Block = false);
+public readonly record struct SkillFxEvent(int Attacker, int Skill, int Map, float X, float Y, bool FacingRight, bool Block = false, int Arg = 0);
 
 // An event of the world that the server tells the clients (one skill's effect, a DoT icon, a stack count): the message number, who gets it, and the bytes. The server's WorldEvents holds them until the
 // GameServer sends them; the client decodes each by its message number (NetClient's table: the Decode of the type). Audience -1 (Everyone) is every client (the ones on other maps drop it); any other number is the

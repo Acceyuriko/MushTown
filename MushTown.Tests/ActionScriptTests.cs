@@ -13,7 +13,7 @@ public class ActionScriptTests
     [TestMethod]
     public void EveryScriptStep_IsAKnownAction()
     {
-        var scripts = new[] { PoisonBreath, EnergyBolt, PoisonMist, ElementalAdaptation, FlameOrb, Explosion, FlameSweep, MistEruption, MeteorShower, MegiddoFlame, DotPunisher, PoisonNova, ElementalFury, PoisonChain, ManaOverload, EtherealForm, ErdaNova, ErdaShower };
+        var scripts = new[] { PoisonBreath, EnergyBolt, PoisonMist, ElementalAdaptation, FlameOrb, Explosion, FlameSweep, MistEruption, MeteorShower, MegiddoFlame, DotPunisher, PoisonNova, ElementalFury, PoisonChain, ManaOverload, EtherealForm, ErdaNova, ErdaShower, RopeLift };
         foreach (var step in scripts.SelectMany(script => script))
         {
             Assert.IsTrue(Net.Actions.Contains(step.Action), step.Action);
@@ -68,6 +68,12 @@ public class ActionScriptTests
         new() { Action = "alert", Frame = 2, DelayMs = 600 },
         new() { Action = "swingO1", Frame = 2, DelayMs = 150 },
         new() { Action = "alert", Frame = 0, DelayMs = 150 },
+    };
+
+    // Rope Lift's DKropeConnect0 (the first of its three names, the hook throw): alert 2 (120 ms). The client holds the pose for the whole hook flight itself.
+    private static readonly List<ActionStep> RopeLift = new()
+    {
+        new() { Action = "alert", Frame = 2, DelayMs = 120 },
     };
 
     // Erda Shower's 5thErdaShower: swingT1 1 (60 ms), swingT1 0 (420 ms), swingT1 2 (420 ms); the attack frame is at 0 ms.

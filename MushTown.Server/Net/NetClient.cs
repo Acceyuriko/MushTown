@@ -427,10 +427,10 @@ public sealed class NetClient : IDisposable
                 BitConverter.ToInt32(p, 1), 0, BitConverter.ToInt32(p, 5), 0, 0, 0,
                 BitConverter.ToInt64(p, 9), BitConverter.ToInt64(p, 17),
                 BitConverter.ToInt32(p, 25), BitConverter.ToInt64(p, 29), BitConverter.ToInt32(p, 37), p[41] != 0, p[42] != 0, BitConverter.ToInt32(p, 43), p[47] != 0));
-        else if (p[0] == Net.SkillFx && p.Length == 23)
+        else if (p[0] == Net.SkillFx && p.Length == 27)
             _fxEvents.Enqueue(new SkillFxEvent(
                 BitConverter.ToInt32(p, 1), BitConverter.ToInt32(p, 5), BitConverter.ToInt32(p, 9),
-                BitConverter.ToSingle(p, 13), BitConverter.ToSingle(p, 17), p[21] != 0, p[22] != 0));
+                BitConverter.ToSingle(p, 13), BitConverter.ToSingle(p, 17), p[21] != 0, p[22] != 0, BitConverter.ToInt32(p, 23)));
         else if (WorldEventDecoders.TryGetValue(p[0], out var decode))
         {
             try

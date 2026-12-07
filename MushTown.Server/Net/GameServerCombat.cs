@@ -77,6 +77,7 @@ public sealed partial class GameServer
                 w.Write(p.y);
                 w.Write(p.facing);
                 w.Write((byte)(skill == WzSkillData.ElementalAdaptation && pct == Net.BlockPct ? 1 : 0)); // only the shield reports a blocked status this way
+                w.Write(pct); // Rope Lift's target height (the others read nothing from it)
             }), id);
             if (!damage) return; // utility/buff: the effect is the whole message
             if (!_mobs.Players.TryGetBuild(id, out var build)) build = Progression.Beginner;

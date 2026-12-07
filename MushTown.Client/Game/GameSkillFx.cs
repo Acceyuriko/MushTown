@@ -42,6 +42,7 @@ public partial class MushTownGame
         DrawFxList(_balls); // the balls first: the explosion sparks cover them
         DrawFxList(_fx);
         DrawAuras();
+        DrawRopes(); // the hook and chain hang in front of everything
     }
 
     // The aura of every toggle skill that is on (Inferno Aura, Mana Overload), on the character's feet: its start art plays once, then its repeat art loops; a toggle whose aura is a bare loop (Mana Overload, no start art) repeats from its first picture. A loop waits its WZ lead-in (LeadMs) at the start of every cycle first. The second layer plays with the first.

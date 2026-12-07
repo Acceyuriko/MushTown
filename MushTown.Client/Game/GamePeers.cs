@@ -76,6 +76,15 @@ public partial class MushTownGame
         _charaPlate.Plate = PlateFor(chara.Equips);
     }
 
+    // One cast of a peer: its effect, or the block art of a shield; Rope Lift also puts the hook and chain up (the caster's place and the target height it sent).
+    private void ApplyFx(SkillFxEvent f)
+    {
+        if (f.Map != _mapId) return; // another map's cast: not shown here
+        if (f.Block) { SpawnBlockFx(_wzSkills[f.Skill], f.X, f.Y, f.FacingRight); return; }
+        SpawnCastFx(f.Skill, f.X, f.Y, f.FacingRight, f.Attacker);
+        if (f.Skill == WzSkillData.RopeLift) TakeRope(f.X, f.Y, f.Arg);
+    }
+
     // The net of one frame: send our state, then apply what came in: peers, mobs, moves, hurts, drops, casts and the world events.
     private void PumpNet()
     {
@@ -119,11 +128,7 @@ public partial class MushTownGame
                 else ApplyDropTake(d.Uid, d.Taker, d.Taker == _net.PlayerId, d.Kind, d.Id, d.Count, d.Amount);
             }
             while (_net.TryTakeFx(out var f))
-            {
-                if (f.Map != _mapId) continue; // another map's cast: not shown here
-                if (f.Block) SpawnBlockFx(_wzSkills[f.Skill], f.X, f.Y, f.FacingRight);
-                else SpawnCastFx(f.Skill, f.X, f.Y, f.FacingRight, f.Attacker);
-            }
+                ApplyFx(f);
             _events.Route(_net.TakeWorldEvents(NetEvents)); // the events of the world, after the casts they follow (see RegisterWorldEvents)
             if (!_net.Connected && _remotes.Count > 0)
                 ClearPeers(); // link lost: peers vanish, the local world takes over

@@ -55,13 +55,91 @@ public class RopeLiftTests
         Assert.IsNull(RopeLiftRules.Target(Map(Fh(-200, 300, 200, 300), Fh(250, 100, 400, 100)), 0, 300, 700));
     }
 
-    // The rise time is the hand-tuned speed, floored at 100 ms.
+    // The rise time is the speed (750 px/s, the video's 700), floored at 100 ms.
     [TestMethod]
-    public void LiftMs_QuickAndNeverZero()
+    public void LiftMs_TheVideosSpeedAndNeverZero()
     {
         Assert.AreEqual(100f, RopeLiftRules.LiftMs(0));
-        Assert.AreEqual(100f, RopeLiftRules.LiftMs(50)); // 33 ms is under the floor
-        Assert.AreEqual(300f, RopeLiftRules.LiftMs(450)); // 450 / 1500 s
+        Assert.AreEqual(100f, RopeLiftRules.LiftMs(50)); // 67 ms is under the floor
+        Assert.AreEqual(400f, RopeLiftRules.LiftMs(300)); // 300 / 750 s
+    }
+
+    // The whole cast is the hook's flight (250 ms) and then the rise.
+    [TestMethod]
+    public void TotalMs_HookThenRise()
+    {
+        Assert.AreEqual(650f, RopeLiftRules.TotalMs(215, -85));
+    }
+
+    // The hook flies first: the feet stay, the hook goes from the hand (its own chain ending there) up to the target and ends on it.
+    [TestMethod]
+    public void At_TheHookFliesFirstAndTheFeetStay()
+    {
+        var first = RopeLiftRules.At(215, -85, 0);
+        Assert.AreEqual(215 - RopeLiftRules.HandDy - RopeLiftRules.HookChain, first.HookY);
+        Assert.AreEqual(215f, first.FeetY);
+        Assert.IsFalse(first.Lifting);
+        var mid = RopeLiftRules.At(215, -85, 125);
+        Assert.AreEqual(-85f + (95f + 85f) / 2, mid.HookY); // half the way from 95 to -85
+        Assert.AreEqual(215f, mid.FeetY);
+    }
+
+    // Then the hook stays on the target and the feet rise straight up to it; the end holds.
+    [TestMethod]
+    public void At_ThenTheFeetRiseToTheTargetAndStayThere()
+    {
+        var start = RopeLiftRules.At(215, -85, 250);
+        Assert.IsTrue(start.Lifting);
+        Assert.AreEqual(-85f, start.HookY);
+        Assert.AreEqual(215f, start.FeetY);
+        Assert.AreEqual(65f, RopeLiftRules.At(215, -85, 450).FeetY); // half of the 400 ms
+        Assert.AreEqual(-85f, RopeLiftRules.At(215, -85, 650).FeetY);
+        Assert.AreEqual(-85f, RopeLiftRules.At(215, -85, 9999).FeetY);
+    }
+
+    // A platform just above the head: the hook never starts above the target.
+    [TestMethod]
+    public void At_ANearTargetDoesNotStartTheHookAboveIt()
+    {
+        Assert.AreEqual(150f, RopeLiftRules.At(215, 150, 0).HookY);
+    }
+
+    // A chain shorter than one link has none; a chain of a few links is links only, from the hook down.
+    [TestMethod]
+    public void Chain_ShortHasNoneAndMediumIsLinksOnly()
+    {
+        var none = RopeLiftRules.Chain(100, 110);
+        Assert.AreEqual(0, none.Links.Count);
+        Assert.IsNull(none.Tail);
+        var medium = RopeLiftRules.Chain(100, 160); // 60 px: under the tail's 64
+        CollectionAssert.AreEqual(new[] { 100, 121, 140 }, medium.Links); // 21 apart, the last one pulled up so it ends on the hand
+        Assert.IsNull(medium.Tail);
+    }
+
+    // A long chain ends in the three-link tail at the hand, and the links end where the tail begins.
+    [TestMethod]
+    public void Chain_LongEndsInTheTailAtTheHand()
+    {
+        var (links, tail) = RopeLiftRules.Chain(100, 300);
+        Assert.AreEqual(300 - RopeLiftRules.TailH, tail);
+        Assert.AreEqual(100, links[0]);
+        Assert.AreEqual(tail - RopeLiftRules.LinkH, links[^1]);
+        for (int i = 1; i < links.Count; i++) Assert.IsTrue(links[i] - links[i - 1] <= RopeLiftRules.LinkStep); // no gap: the links are at most a step apart
+    }
+
+    // A cancel in the hook flight leaves the feet at the ground height with no ground and no speed (CancelRopeLift): the feet land again on that ground (a floor lower down is not
+    // reached), also on a slope.
+    [TestMethod]
+    public void CancelDuringTheHookFlight_TheFeetLandBackOnTheSameGround()
+    {
+        var map = Map(Fh(0, 300, 1000, 300), Fh(0, 500, 1000, 500), Fh(2000, 300, 2100, 310));
+        foreach (var (x, y) in new[] { (100f, 300f), (2050f, 305f) })
+        {
+            var m = new PlayerMover { Map = map, X = x, Y = y, Ground = null, Vx = 0, Vy = 0 };
+            for (int i = 0; i < 60; i++) m.Update(1f / 60f);
+            Assert.IsNotNull(m.Ground);
+            Assert.AreEqual(y, m.Y);
+        }
     }
 
     // The cast pays WZ cooltime 3 s and no MP (no mpCon); the cooldown refuses the next cast.

@@ -10,21 +10,29 @@ namespace MushTown.Skills;
 // Rules (SkillTraits.RopeLift, MushTownGame.CastRopeLift, RopeLiftRules):
 //   On the ground or in the air the cast finds the nearest platform above the caster at the caster's x within WZ x px (700); the feet rise straight up to
 //   it and land there. No platform above within reach: a notice, no MP (there is none), no cooldown. The key is press-only (the cast loop treats RopeLift
-//   like a toggle, InputController.SkillCasts): the key again while the feet rise cancels (they fall). The rise is not a physical boost: the feet are
-//   stepped up over RopeLiftRules.LiftMs (a hand-tuned speed; WZ speed 40 has no unit, 未核实). The pose while rising is the climb pose ("rope"). A hit,
-//   death, a map change and the cash shop cancel it (the Teleport / Ifrit rules). The server relays the cast and reads the moving State of each frame: the
-//   others see the hook and the rise (net).
+//   like a toggle, InputController.SkillCasts): the key again while the feet rise cancels (they fall). The cast has two parts (RopeLiftRules.At, the user's
+//   plan A of 2026-12-06): the hook flies from the hand up to the platform in HookMs (250 ms; the feet stay, pose alert 2) and the chain grows with it; then
+//   the hook stays and the feet rise straight up over RopeLiftRules.LiftMs (750 px/s; the video of the original shows about 700, +-15%; WZ speed 40 has no
+//   unit, 未核实), pose rope 0. 未核实：上升最后约 90 px，钩子自带的链会垂过手；原版这一段怎么画没核实。未核实：手的位置取脚上 30 px（RopeLiftRules.HandDy），没有依据；rope 0 姿势的手可能更高。On the landing the hook and chain are gone at once (no fade, no landing pose alert 0: left out on purpose). The rise is not a
+//   physical boost: the feet are stepped. A hit, death, a map change and the cash shop cancel it (the Teleport / Ifrit rules; the hook and chain go with it).
+//   Online: the cast message carries the target height (SkillCast pct, SkillFx Arg); the peer puts the hook and chain up from it (RopeFx) and sees the feet
+//   rise from the States. A cancel is not told to the peers: their hook stays until the cast time is over (the chain follows the formula, not the peer's feet).
 // Export:
 //   Rope Lift (400001000, page V) has no damage line and no mpCon, so the spec says Kind(KindActive) (the exporter would read it as a passive). It has a
-//   cast effect (effect/0..6, WZ frames of 90 ms) and a ball node, but the ball is grouped lists (not the flat ball of a thrown skill) and is not drawn
-//   (ExportSpec.NoFlightBall): the effect is the whole picture. Its action node (DKropeConnect0..2) is the WZ connect pose (alert frame 2); the body
-//   action is not played, so the exporter reads no AttackDelayMs for it (WZ has no attack frame there). Run `export` after pulling this: the page V id
-//   has no json otherwise and GameAssets.cs refuses to start.
+//   cast effect (effect/0..6, WZ frames of 90 ms) and a ball node: the ball is grouped lists (not the flat ball of a thrown skill), so the plain ball is
+//   skipped (ExportSpec.NoFlightBall) and the three groups are kept as Art["ball0".."ball2"] (LateListGroup): ball0 the hook (4 frames 150/90/90/300 ms, its
+//   WZ origin on the hook's place; below the origin it has 90 px of its own chain), ball1 one chain link (29x20) and ball2 three links (29x64, the bottom fades).
+//   未核实: whether the three groups are one hook + two chain pieces or near/mid/far sets; they are used as the former. Its action node (DKropeConnect0..2)
+//   is read as a script (WzSkillData.ActionScripts: the first name, alert 2, 120 ms); the exporter reads no AttackDelayMs for it (WZ has no attack frame
+//   there). Run `export` after pulling this: the page V id has no json otherwise and GameAssets.cs refuses to start, and an old json has no ball art.
 // Shot:
-//   --rope --at <x>[,<y>] [--flyms <ms>] poses a Fire/Poison character (--job 210, --clevel 1 so the node has a level) standing at feet x on the ground
-//   nearest below y, casts Rope Lift for real (the landing rules, the cooldown, the effect) and runs the world --flyms ms (default 250); it prints the
-//   start and the landing height. On map 1010000 --at 600,215 rises to the platform at y -85 (300 px up), and --at -520,215 has ground but no
-//   platform above (the notice, no rise).
+//   --rope --at <x>[,<y>] [--flyms <ms>] [--peer] poses a Fire/Poison character (--job 210, --clevel 1 so the node has a level) standing at feet x on the
+//   ground nearest below y, casts Rope Lift for real (the landing rules, the cooldown, the effect) and runs the world --flyms ms (default 250); it prints
+//   the start and the landing height. On map 1010000 --at 600,215 rises to the platform at y -85 (300 px up), and --at -520,215 has ground but no
+//   platform above (the notice, no rise). The cast is 650 ms there: --flyms 150 is the hook in the air (the chain already out), --flyms 450 the rise
+//   (the hook on the platform, the chain from it to the hand, the feet halfway), --flyms 800 the landing (nothing left). --peer lets another player
+//   (id 2) cast it instead: the same times, the hook and chain from the relayed cast message (ApplyFx) and the feet from his States, seen from the
+//   character 150 px to his left.
 //   The skill window page V and the V Matrix node tip (the 2026-12-02 rule: both show the current level). --skilltab 5 is page V (tab V), --clevel 1 a
 //   node level, --hover the cell; skillscroll puts page V at its end, so Rope Lift (slot 17) is the last cell of the right column at (546,443):
 //     dotnet run --no-build --project MushTown.Client -- --shot logs/T-20261201165439/rope_skill_pageV.jpg --screen skillscroll --skilltab 5 --job 210 --clevel 1 --hover 546,443
@@ -36,5 +44,5 @@ public sealed class RopeLift : SkillDef
 {
     public override SkillTraits Traits => SkillTraits.RopeLift;
 
-    public override ExportSpec Export { get; } = new ExportSpec().CastAlways().Kind(WzSkillData.KindActive).NoHit().NoFlightBall();
+    public override ExportSpec Export { get; } = new ExportSpec().CastAlways().Kind(WzSkillData.KindActive).NoHit().NoFlightBall().LateListGroup("ball", 3);
 }

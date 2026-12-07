@@ -291,6 +291,33 @@ public sealed class NetTests
         Assert.IsFalse(a.TryTakeFx(out _)); // the caster draws its own effect
     }
 
+    // Rope Lift on the wire: the caster sends its target height as the cast's pct, and the peer's cast message carries it (Arg) so the peer can put the hook there.
+    [TestMethod]
+    public void Loopback_RopeLift_PeerGetsTheTargetHeight()
+    {
+        using var assets = new TempAssets();
+        assets.AddMap(10000);
+        var rope = new WzSkillData { SkillId = WzSkillData.RopeLift, MaxLevel = 1, Kind = WzSkillData.KindActive };
+        assets.AddWzSkill(rope);
+        using var server = new GameServer(_ => { }, assets.Dir, Net.Port + 175);
+        server.Start();
+        using var a = new NetClient(_ => { });
+        using var b = new NetClient(_ => { });
+        a.Connect("127.0.0.1", Net.Port + 175);
+        b.Connect("127.0.0.1", Net.Port + 175);
+
+        a.SendState(10000, 100, 215, Net.ActStand, 0, true);
+        Assert.AreEqual(215f, WaitTake(b).Y);
+        a.SendSkillCast(WzSkillData.RopeLift, -85);
+        SkillFxEvent fx = default;
+        for (int i = 0; i < 500 && !b.TryTakeFx(out fx); i++) Thread.Sleep(10);
+        Assert.AreEqual(WzSkillData.RopeLift, fx.Skill);
+        Assert.AreEqual(100f, fx.X);
+        Assert.AreEqual(215f, fx.Y);
+        Assert.AreEqual(-85, fx.Arg);
+        Assert.IsFalse(a.TryTakeFx(out _)); // the caster draws its own
+    }
+
     // Mana Wave over the net: the boost is a SkillCast (the effect at the caster's place) and the flight and the slow fall are
     // the ordinary State messages of every frame, so a peer sees the feet go up and then come down slowly.
     [TestMethod]

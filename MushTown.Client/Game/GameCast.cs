@@ -381,9 +381,9 @@ public partial class MushTownGame
     }
 
     // The character's frame as the WZ poses of Mana Wave show it: the boost is alert frame 2 (in the air alert is only that pose) and the
-    // slow fall is fly frame 0, held. Every other pose keeps its own frame. Peers get this frame in the State message.
+    // slow fall is fly frame 0, held; Rope Lift's rise holds rope frame 0 (WZ DKropeConnect1). Every other pose keeps its own frame. Peers get this frame in the State message.
     private int PoseFrame(string action, int frame) =>
-        action == "fly" ? 0 : action == "alert" && _mover.Ground == null ? 2 : frame;
+        action == "fly" || action == "rope" && _ropeLift ? 0 : action == "alert" && _mover.Ground == null ? 2 : frame;
 
     // Ctrl is a weapon swing: no weapon in hand means no swing at all.
     // The swing is rolled from the pool of the appearance: cash weapon first, then gear.

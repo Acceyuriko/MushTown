@@ -111,6 +111,8 @@ public partial class MushTownGame : Game
     private readonly Stack<SummonFx> _summonPool = new();
     private readonly List<FlameHazeFx> _haze = new(); // Flame Haze's special: the fire bursts on each mob a ball hit here
     private readonly Stack<FlameHazeFx> _hazePool = new();
+    private readonly List<RopeFx> _ropes = new(); // the hook and chain of each Rope Lift cast on this map (ours and the peers')
+    private readonly Stack<RopeFx> _ropePool = new();
     private readonly Dictionary<int, DmgData> _dmg = new(); // damage skins by key, loaded once each
 
     private readonly Dictionary<int, DropArt> _drops = new();
@@ -670,6 +672,7 @@ public partial class MushTownGame : Game
         PoolSweep.CollectDead(_zones, _world, _zonePool);
         PoolSweep.CollectDead(_summonFx, _world, _summonPool);
         PoolSweep.CollectDead(_haze, _world, _hazePool);
+        PoolSweep.CollectDead(_ropes, _world, _ropePool);
         if (_mover.JumpSfx) PlaySfx("jump");
         if (_mover.Travel != null)
         {

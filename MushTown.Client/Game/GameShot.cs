@@ -462,22 +462,50 @@ public partial class MushTownGame
         _mover.Action = "stand1";
         _frame = 0;
         SnapCamera();
+        if (_shot.Peer) { PoseRopeLiftAsPeer(standY); return; }
         CastRopeLift(_wzSkills[WzSkillData.RopeLift]);
         if (!_ropeLift) { Console.WriteLine($"rope lift: no rise at x {_shot.At.Value.X} (no platform above or no node level)"); return; } // the notice is in the chat
         int ms = _shot.Flyms > 0 ? _shot.Flyms : 250;
         for (int left = ms; left > 0; left -= 16)
         {
             int step = Math.Min(16, left);
+            foreach (var r in _ropes) TreeUpdate.UpdateObject(r.Owner, step / 1000f); // the clock of the cast first, as the game does
             if (_ropeLift) UpdateRopeLift(step / 1000f);
             else { _mover.Input = new PlayerInput { Walk = OwnWalk(), Jump = OwnJump() }; _mover.Update(step / 1000f); }
             foreach (var f in _fx) TreeUpdate.UpdateObject(f.Owner, step / 1000f);
             foreach (var b in _balls) TreeUpdate.UpdateObject(b.Owner, step / 1000f);
             PoolSweep.CollectDead(_fx, _world, _fxPool);
+            PoolSweep.CollectDead(_ropes, _world, _ropePool);
         }
         _shownAction = _mover.Action;
-        _frame = 0;
+        _frame = PoseFrame(_mover.Action, 0);
         SnapCamera();
-        Console.WriteLine($"rope lift at x {_shot.At.Value.X}: y {standY:F0} -> {_mover.Y:F0}");
+        Console.WriteLine($"rope lift at x {_shot.At.Value.X}: y {standY:F0} -> {_mover.Y:F0}, hook and chain on show: {_ropes.Count}");
+    }
+
+    // --rope --peer: the caster is another player (id 2), the cast is the message the server relays (the place, the target height) through ApplyFx, and his feet are the States he would send
+    // (the pose and the height of RopeLiftRules.At), through ApplyRemote. The shot is the screen of the character beside him, 150 px left. The target is the rules' own.
+    private void PoseRopeLiftAsPeer(float standY)
+    {
+        float x = _mover.X;
+        var land = RopeLiftRules.Target(_map, x, standY, 700);
+        if (land is not { } to) { Console.WriteLine($"rope lift peer: no platform above x {x}"); return; }
+        ShowCasterAsPeer();
+        ApplyFx(new SkillFxEvent(2, WzSkillData.RopeLift, _mapId, x, standY, true, false, (int)to.Y));
+        int ms = _shot.Flyms > 0 ? _shot.Flyms : 250;
+        for (int age = 0; age < ms; age += 16)
+        {
+            var at = RopeLiftRules.At(standY, to.Y, age);
+            bool landed = age >= RopeLiftRules.TotalMs(standY, to.Y);
+            string action = landed ? "stand1" : at.Lifting ? "rope" : "alert";
+            ApplyRemote(new RemoteEvent(false, 2, _mapId, x, landed ? to.Y : at.FeetY, Net.ActionCode(action), (byte)(action == "alert" ? 2 : 0), true, false));
+            foreach (var r in _ropes) TreeUpdate.UpdateObject(r.Owner, 0.016f);
+            foreach (var f in _fx) TreeUpdate.UpdateObject(f.Owner, 0.016f);
+            PoolSweep.CollectDead(_ropes, _world, _ropePool);
+            PoolSweep.CollectDead(_fx, _world, _fxPool);
+        }
+        SnapCamera();
+        Console.WriteLine($"rope lift peer at x {x}: y {standY:F0} -> {_remotes[2].Y:F0}, hook and chain on show: {_ropes.Count}");
     }
 
     // A WZ damage skill (Energy Bolt, Flame Orb): pay best-effort, let the mobs gather (--aiticks), then run the steps (ShotOptions.Steps; the
