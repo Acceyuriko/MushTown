@@ -58,6 +58,8 @@ using MushTown.Exporter;
 //           see MushTown.Exporter/Export/ExportEnchantUi.cs). The client stops at start when one is missing.
 //   export (or `panel enhance`) - the result show of a Star Force attempt was added: assets/ui/enchfx/ (fx.json + b<band>_<action>_<layer>_<i>.png, about 1000 pictures: Enchant.img/effect/starForce;
 //           see ExportEnchantFx in ExportEnchantUi.cs). The enhancement window reads fx.json at the first click of Enhance (before anything is paid) and fails when it is missing.
+//   export (or `panel enhance`) - the full-screen show of a 20+ star attempt was added: assets/ui/enchfull/ (fx.json + wait/success/destroy discs, info bars and the cut screen-effect frames: Enchant.img/fullScreen_starForce;
+//           see ExportEnchantFull.cs). The client reads fx.json when a high-star attempt starts and fails when it is missing. The blur and gradient shaders are not exported (a black layer is drawn).
 //   panel   - exports one panel's art only.
 //           - panel passive exports the default passive skills of the skill window's beginner page (name, text, max-level
 //             numbers, icon) into assets/skill/passive/. Rerun `panel passive` and `panel skill` after DefaultPassiveSkills

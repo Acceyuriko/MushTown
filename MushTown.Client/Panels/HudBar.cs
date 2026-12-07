@@ -47,6 +47,7 @@ public partial class MushTownGame
     private readonly GameObject _invHost = new(), _statHost = new(), _skillHost = new();
     private readonly GameObject _questHost = new(), _settingsHost = new(), _shopHost = new();
     private readonly GameObject _deathHost = new() { Modal = true, Z = DeathZ, Enabled = false }; // the revive popup: one modal root
+    private readonly GameObject _fullHost = new() { Modal = true, Z = FullZ, Enabled = false }; // the full-screen enhancement show: one modal root, its body is set by OpenFullScreen
     private readonly GameObject[] _panelHosts; // panel-id order: 0 inventory .. 5 shop (filled by the constructor)
     private readonly CarryHand _hand = new(); // game-level: a panel rebuilds its content, the held piece survives
     private readonly GameObject _talkHost = new() { Modal = true, Z = TalkZ }; // the NPC dialog: one root carries the modal flag
@@ -78,6 +79,7 @@ public partial class MushTownGame
     private const int HudTopZ = 100; // above the HUD roots, under the raise row
     private const int RaiseZ = 200; // panels and windows share one row: the last raised draws last
     private const int TalkZ = 500; // the NPC dialog: above every window, under the hand and the tips
+    private const int FullZ = 520; // the full-screen enhancement show: over the dialog, under the death popup
     private const int DeathZ = 550; // the death popup: over the dialog, under the hand and the tips
     private const int HeldZ = 600;
     private const int TipZ = 700; // the last thing drawn: no layer can cover a tip
@@ -338,6 +340,7 @@ public partial class MushTownGame
         if (DropBagOnCashSlot(gx, gy)) { PlaySfx("click"); return; }
         if (DropIntoEnhance(gx, gy)) { PlaySfx("click"); return; }
         if (WindowFor(HotkeyAction.Equip) is EquipWindow skins && skins.DropDamageSkin(gx, gy)) { PlaySfx("click"); return; }
+        if (WindowFor(HotkeyAction.Equip) is EquipWindow worn && worn.TakeOffByDoubleClick(gx, gy)) return; // a double click on a worn box takes it off
         if (DropWornHeld(gx, gy)) return;
         if (WornHeld) { ClearWornHand(); return; } // the click put the worn piece back
         if (DropBagHeld(gx, gy)) { PlaySfx("click"); return; } // a bag item dropped on a key or slot
@@ -473,6 +476,7 @@ public partial class MushTownGame
         foreach (var host in _panelHosts) _uiScene.Add(host); // the panels ride the same tree: their Z is the whole order
         foreach (var w in UiWindow.List) { w.Scene = _uiScene; _uiScene.Add(w.Host); } // the windows too: one tree, one Z order
         _uiScene.Add(_talkHost); // the modal: clicks outside it blank in Scene.Hit
+        _uiScene.Add(_fullHost);
         BuildDeathScene();
         _uiScene.Add(_deathHost);
         var held = new GameObject { NoHit = true, Z = HeldZ }; // the piece on the cursor: above the modal, under the tips
@@ -588,6 +592,25 @@ public partial class MushTownGame
     {
         if (_menuWindow.Show) _menuWindow.Close();
         RaiseHost(_panelHosts[id]);
+    }
+
+    // The full-screen enhancement show (EnhanceWindow builds the body: it takes every click and draws the show). Close frees the pictures it loaded.
+    internal void OpenFullScreen(GameObject body)
+    {
+        _fullHost.Clear();
+        _fullHost.AddChild(body);
+        _fullHost.Enabled = true;
+    }
+
+    internal void CloseFullScreen()
+    {
+        _fullHost.Enabled = false;
+        _fullHost.Clear();
+    }
+
+    internal void UnloadTexture(string image)
+    {
+        if (_textures.Remove(image, out var tex)) tex.Dispose();
     }
 
     // Panel trees are pure functions of (tab, layout): a drag only moves the

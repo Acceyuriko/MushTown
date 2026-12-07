@@ -7,7 +7,8 @@ namespace MushTown.Exporter;
 // tab (Star Force / Bonus Stats = flame / Potential), the tab art of those three, the boxes the pages write in, the
 // star and the tier badge pictures, the Safeguard toggle and the three page buttons. The file names match
 // MushTown.Client/Panels/HudEnhance.cs. The result show of an attempt (Enchant.img/effect/starForce: 6 bands x 6 actions x item/summary/text
-// frames) goes to assets/ui/enchfx/ with its fx.json (MushTown.Shared/Data/EnhanceFxData.cs); see ExportEnchantFx.
+// frames) goes to assets/ui/enchfx/ with its fx.json (MushTown.Shared/Data/EnhanceFxData.cs); see ExportEnchantFx. The full-screen show of 20+ stars
+// (Enchant.img/fullScreen_starForce) goes to assets/ui/enchfull/; see ExportEnchantFull.cs.
 public static partial class Export
 {
     public static bool ExportEnchantUi(WzRoot ui, string outDir)
@@ -82,7 +83,7 @@ public static partial class Export
             if (!UiPng.Save(ui, node, Path.Combine(outDir, "ui", file)))
                 return false;
         Console.WriteLine($"enchant window: {files.Count} files");
-        return ExportEnchantFx(ui, outDir);
+        return ExportEnchantFx(ui, outDir) && ExportEnchantFull(ui, outDir);
     }
 
     // The whole Enchant.img/effect/starForce: the star-to-band table (type/normal; superior and blue equipment have no use here) and, per band and

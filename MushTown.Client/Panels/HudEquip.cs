@@ -262,11 +262,30 @@ public sealed class EquipWindow : UiWindow
         }
     }
 
-    // A click on a worn item picks it up. Dropping it on the bag takes it off.
+    // A click on a worn item picks it up. Dropping it on the bag takes it off; so does a second click on the same box inside the
+    // double-click window (TakeOffByDoubleClick, the same window and the same take-off the bag drop uses).
     private void ClickWorn(string slot, int id)
     {
         int uid = IsDeco ? 0 : EquipSlots.WornPieces(_game.Chara!, _game.Items).First(x => x.Slot == slot).Piece.Uid; // the piece in this box
         _game.PickUpWorn(id, IsDeco, uid);
+        _wornPickSlot = slot;
+        _wornPickMs = _game.TimeMs;
+    }
+
+    private string _wornPickSlot = "";
+    private double _wornPickMs;
+
+    // The click that follows a worn pick-up: on the same box of this (front) window inside the double-click window it takes the piece off to the bag.
+    // A full bag refuses (the piece stays worn) and the click still puts the piece back in the box.
+    internal bool TakeOffByDoubleClick(int gx, int gy)
+    {
+        if (_page == EquipPage.DamageSkins || !_game.WornHeld || SlotAt(gx, gy) != _wornPickSlot
+            || _game.TimeMs - _wornPickMs > _lay.Get("doubleClickMs", 350)
+            || MushTownGame.RootOf(Scene.TopAt(gx, gy)) != Host) return false;
+        _wornPickSlot = "";
+        _game.TakeOffWorn();
+        _game.ClearWornHand();
+        return true;
     }
 
     // The Damage Skins page: the current skin at the top, then the 7x5
@@ -676,14 +695,8 @@ public partial class MushTownGame
         if (Chara is not { } chara) return false;
         bool changed = _wornHeldCash ? Progression.TakeOffCashFashion(chara, _wornHeldId, _items) : Progression.TakeOffPiece(chara, _wornHeldUid);
         if (!changed) return false;
-        SaveChara();
         PlaySfx("click");
-        if (!_wornHeldCash)
-        {
-            PushBuild(); // gear stats changed
-            PushName(); // the name plate reads the worn gear too
-        }
-        PushAppearance(); // both gear and cash fashion change the doll
+        GearChanged(); // the window, the save, the stats, the name plate and the doll
         return true;
     }
 }

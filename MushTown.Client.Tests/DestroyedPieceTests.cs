@@ -48,7 +48,7 @@ public class DestroyedPieceTests
     {
         var play = Get<EnhanceFxPlay?>(window, "_play")!;
         window.Build();
-        TreeUpdate.UpdateObject(window.Host, (play.Show.TotalMs + 1) / 1000f);
+        TreeUpdate.UpdateObject(window.Host, (play.Show!.TotalMs + 1) / 1000f);
     }
 
     // Every box of the equipment window that holds a piece: what a player can click or hover.

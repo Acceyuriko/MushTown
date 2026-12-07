@@ -39,7 +39,7 @@ public class EnhanceFxWindowTests
     {
         var play = Get<EnhanceFxPlay?>(window, "_play")!;
         window.Build(); // the show's layer is in the built tree
-        TreeUpdate.UpdateObject(window.Host, (play.Show.TotalMs + 1) / 1000f);
+        TreeUpdate.UpdateObject(window.Host, (play.Show!.TotalMs + 1) / 1000f);
     }
 
     private static int StarsOnShow(EnhanceWindow window) => ((EquipEnhance?)Call(window, "Enhance"))?.Stars ?? 0;
@@ -77,7 +77,7 @@ public class EnhanceFxWindowTests
         {
             long before = chara.Mesos;
             Call(window, "Attempt", 0.5);
-            Assert.AreEqual("fail", Get<EnhanceFxPlay>(window, "_play").Show.Item.Stem.Split('_')[1]);
+            Assert.AreEqual("fail", Get<EnhanceFxPlay>(window, "_play").Show!.Item.Stem.Split('_')[1]);
             Assert.IsTrue(chara.Mesos < before);
             RunShowToTheEnd(window);
             Assert.AreEqual(16, piece.Enhance!.Stars);
@@ -92,7 +92,7 @@ public class EnhanceFxWindowTests
         using (game)
         {
             Call(window, "Attempt", 0.999);
-            Assert.AreEqual("destroy", Get<EnhanceFxPlay>(window, "_play").Show.Item.Stem.Split('_')[1]);
+            Assert.AreEqual("destroy", Get<EnhanceFxPlay>(window, "_play").Show!.Item.Stem.Split('_')[1]);
             Assert.IsNull(Inventory.FindBagPiece(chara, piece.Uid), "the piece left the bag at the click");
             Assert.AreEqual(Glove, (int)Call(window, "Piece")!, "the page still shows it while the show plays");
             RunShowToTheEnd(window);
@@ -108,7 +108,7 @@ public class EnhanceFxWindowTests
         {
             SetField(window, typeof(EnhanceWindow), "_safeguard", true);
             Call(window, "Attempt", 0.999);
-            Assert.AreEqual("protected", Get<EnhanceFxPlay>(window, "_play").Show.Item.Stem.Split('_')[1]);
+            Assert.AreEqual("protected", Get<EnhanceFxPlay>(window, "_play").Show!.Item.Stem.Split('_')[1]);
             Assert.IsNotNull(Inventory.FindBagPiece(chara, piece.Uid));
             Assert.AreEqual(16, piece.Enhance!.Stars);
         }

@@ -23,7 +23,7 @@ public sealed record ShotOptions
     public bool Flame { get; set; } // --flame (with --screen equipui): the worn gloves also carry the staged flame lines
     public PotentialGrade Potential { get; set; } // --potential <rare|epic|unique|legendary> (with --screen equipui): every worn piece carries that grade and the three staged potential lines (None: no potential)
     public int Twin { get; set; } = -1; // --twin <plain|strong> (0 plain, 1 strong): the enhancement shot shows one of two same-kind gloves in the bag
-    public string? Fx { get; set; } // --fx <success|fail|destroy|protected> (with --screen enhance): the result show of a Star Force attempt, at the --flyms moment (null = none)
+    public string? Fx { get; set; } // --fx <success|fail|destroy|protected|fullwait|fullsuccess|fulldestroy> (with --screen enhance): the result show of a Star Force attempt, at the --flyms moment (null = none)
     public int Stars { get; set; } = -1; // --stars <0..30>: the enhancement shot's staged star count (default 17)
     public int BLevel { get; set; } = -1; // --blevel <0..60>: the level of every boost node of the shot's character (Matrix boost nodes; -1: they stay at their free level, 0)
     public int CLevel { get; set; } = -1; // --clevel <0..30>: the level of every common V node of the shot's character (Mana Overload, Ethereal Form...; -1: they stay at their free level, 0)

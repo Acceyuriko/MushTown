@@ -8,12 +8,12 @@ namespace MushTown.Client;
 // from the real state. Item and Summary anchors are page-local (the WZ itemIcon origin and the star strip centre), Text is where the banner word sits.
 public sealed class EnhanceFxPlay
 {
-    public readonly EnhanceFxShow Show;
+    public readonly EnhanceFxShow? Show; // null = the full-screen show plays over the window: the window only keeps the piece and the purse as they were
     public readonly EquipPiece? Piece;
     public readonly long Meso;
     public float Ms;
 
-    public EnhanceFxPlay(EnhanceFxShow show, EquipPiece? before, long meso, float startMs = 0)
+    public EnhanceFxPlay(EnhanceFxShow? show, EquipPiece? before, long meso, float startMs = 0)
     {
         Show = show;
         Piece = before == null ? null : new EquipPiece { Uid = before.Uid, ItemId = before.ItemId, Enhance = before.Enhance?.Clone() };
@@ -43,7 +43,7 @@ public sealed class EnhanceFxLayer : Component, IDrawable
     public override void Update(float dt)
     {
         _play.Ms += dt * 1000f;
-        if (_finished || _play.Ms < _play.Show.TotalMs) return;
+        if (_finished || _play.Ms < _play.Show!.TotalMs) return;
         _finished = true;
         _done();
     }
@@ -51,7 +51,7 @@ public sealed class EnhanceFxLayer : Component, IDrawable
     public void Draw(UiGfx gfx)
     {
         var r = Owner.Get<Rect>()!.Screen;
-        Layer(gfx, r, _play.Show.Item, _item);
+        Layer(gfx, r, _play.Show!.Item, _item);
         Layer(gfx, r, _play.Show.Summary, _summary);
         Layer(gfx, r, _play.Show.Text, _text);
     }

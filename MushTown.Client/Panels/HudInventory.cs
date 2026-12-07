@@ -357,7 +357,6 @@ public partial class MushTownGame
             || RootOf(_uiScene.TopAt(gx, gy)) != _invHost) return false;
         if (!TakeOffWorn()) return true;
         ClearWornHand();
-        if (WindowFor(HotkeyAction.Equip) is { } window) window.Dirty = true;
         return true;
     }
 

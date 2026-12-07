@@ -17,8 +17,10 @@ public enum EnhancePage { Star, Flame, Potential }
 //     an attempt pays StarForce.Charge (the event discount, plus 200% of the base while Safeguarded), rolls StarForce.Roll and changes the stars locally. The
 //     result show (T-20261206230334) plays in the window at once after the click: the light around the item, the banner word (SUCCESS! / FAILED /
 //     DESTROYED / PROTECTED) and, on success, the burst on the star strip (HudEnhanceFx.cs). The page keeps showing the piece as it was until the show
-//     ends, then shows the real state. The attempt itself is judged and saved at the click. The full-screen show of 20+ stars and the 30-star MAX
-//     line are still to do.
+//     ends, then shows the real state. The attempt itself is judged and saved at the click. A success or a destroy that goes to 20 stars or more (layout
+//     fullFromStars) plays the full-screen show instead (T-20261206230355, HudEnhanceFull.cs: it sits over the whole game in a modal root; the window keeps the
+//     piece as it was under it and shows the real state after the second click). The Safeguard label box and switch are drawn only where StarForce.CanSafeguard
+//     is true. The 30-star MAX line is still to do.
 //   - Flame ticket T-20261114000514: the reroll. Its flame item and price are not named yet, so the box under the four
 //     lines stays empty.
 //   - Potential ticket T-20261114000515: the cubes. Same: the grade bar and the lines show, the cost box stays empty.
@@ -37,10 +39,12 @@ public sealed class EnhanceWindow : UiWindow
     private readonly MushTownGame _game;
     private EnhancePage _page = EnhancePage.Star;
     private int _selectedUid; // the Uid of the piece the window shows; 0 = nothing dropped in yet (a piece that left the character since reads as none)
-    private bool _safeguard; // the Safeguard switch: only usable at 15-17 stars, off everywhere else
+    private bool _safeguard; // the Safeguard switch: drawn and usable only where StarForce.CanSafeguard is true (16 and 17 stars with the event), off everywhere else
     private readonly Random _rng = new();
     private EnhanceFxData? _fx; // the exported result show frames, read when the window first builds
     private EnhanceFxPlay? _play; // the result show that is playing (null = none): the page shows the piece as it was and the clicks are held
+    private EnhanceFullData? _fullData; // the exported full-screen show, read when the first one starts
+    private EnhanceFullLayer? _fullLayer; // the full-screen show that is playing (it sits in the game's modal root, over every window)
 
     public EnhanceWindow(MushTownGame game) : base(HotkeyAction.EnhanceEquip) => _game = game;
 
@@ -84,7 +88,7 @@ public sealed class EnhanceWindow : UiWindow
             else if (_page == EnhancePage.Flame) AddFlamePage(page);
             else AddPotentialPage(page);
         }
-        if (_play != null) root.AddChild(PlayLayers());
+        if (_play?.Show != null) root.AddChild(PlayLayers());
         Host.AddChild(root);
     }
 
@@ -123,6 +127,32 @@ public sealed class EnhanceWindow : UiWindow
         Dirty = true;
     }
 
+    // Starts the full-screen show (result: success or destroy; stars: what the attempt started from) and keeps the window as it was under it. It takes every
+    // click: the first one after the wait stage shows the result, the next one after the result stage closes it and the window shows the real state.
+    private EnhanceFullShow StartFull(string result, int stars, int itemId)
+    {
+        _fullData ??= MushTownGame.LoadJson<EnhanceFullData>(Path.Combine(MushTownGame.AssetsDir, "ui", "enchfull", "fx.json"));
+        var show = new EnhanceFullShow(_fullData, result, stars, itemId);
+        string icon = _game.Items[itemId].Image;
+        _game.LoadTexture(icon);
+        _play = new EnhanceFxPlay(null, Selected(), _game.Meso);
+        _fullLayer = new EnhanceFullLayer(show, (_lay.Get("fullAnchorX", 683), _lay.Get("fullAnchorY", 384)), icon, _game.LoadTexture, _game.UnloadTexture);
+        var body = new GameObject();
+        body.Add(new Rect(new Rectangle(0, 0, MushTownGame.GameWidth, MushTownGame.GameHeight)));
+        body.Add(new Button { Kind = ButtonKind.Silent, OnClick = () => { if (show.Click() && show.Phase == EnhanceFullPhase.Closed) EndFull(); } });
+        body.Add(_fullLayer);
+        _game.OpenFullScreen(body);
+        Dirty = true;
+        return show;
+    }
+
+    private void EndFull()
+    {
+        _fullLayer!.Release();
+        _game.CloseFullScreen();
+        EndPlay();
+    }
+
     private void EndPlay()
     {
         _play = null;
@@ -134,6 +164,10 @@ public sealed class EnhanceWindow : UiWindow
 
     // The shot shows a result show of the piece on show (the page keeps its stars as the "before") at a moment of it.
     public void ShowPlayForShot(string action, float ms) => StartPlay(action, Enhance()?.Stars ?? 0, ms);
+
+    // The shot poses the full-screen show (result: success or destroy) in a phase at a moment of it.
+    public void ShowFullForShot(string result, EnhanceFullPhase phase, float ms) =>
+        StartFull(result, Enhance()?.Stars ?? 0, Piece()).Pose(phase, ms);
 
     private string PageArt() => _page switch
     {
@@ -264,16 +298,18 @@ public sealed class EnhanceWindow : UiWindow
             Row(page, _lay.Get("costMesosX", 302), costY, _lay.Get("costMesosW", 60), () => "Mesos", TextAlign.Left, Grey);
         }
 
-        // The Safeguard toggle: the official label box and its switch. It can be clicked only at 15-17 stars (the switch's
-        // bright c art is on, the dark n art off); everywhere else it shows off and does nothing.
-        Art(page, _lay.Get("guardBoxX", 111), _lay.Get("guardBoxY", 579), "ui/ench_guard_box.png");
-        bool canGuard = stars < StarForceTable.MaxStars && StarForce.CanSafeguard(stars);
-        var guard = new GameObject();
-        guard.Add(new Rect(new Rectangle(_lay.Get("guardX", 278), _lay.Get("guardY", 584),
-            _lay.Get("guardW", 25), _lay.Get("guardH", 13))));
-        if (canGuard) guard.Add(new Button { Kind = ButtonKind.Click, OnClick = () => { _safeguard = !_safeguard; Dirty = true; } });
-        guard.Add(new Picture(canGuard && _safeguard ? "ui/ench_guard_c.png" : "ui/ench_guard_n.png", 0, 0));
-        page.AddChild(guard);
+        // The Safeguard toggle: the official label box and its switch, drawn only at 16-17 stars (StarForce.CanSafeguard); everywhere else
+        // neither is drawn (the user asked for it hidden when disabled; the label box is the switch's own label, so it goes with it).
+        if (stars < StarForceTable.MaxStars && StarForce.CanSafeguard(stars))
+        {
+            Art(page, _lay.Get("guardBoxX", 111), _lay.Get("guardBoxY", 579), "ui/ench_guard_box.png");
+            var guard = new GameObject();
+            guard.Add(new Rect(new Rectangle(_lay.Get("guardX", 278), _lay.Get("guardY", 584),
+                _lay.Get("guardW", 25), _lay.Get("guardH", 13))));
+            guard.Add(new Button { Kind = ButtonKind.Click, OnClick = () => { _safeguard = !_safeguard; Dirty = true; } });
+            guard.Add(new Picture(_safeguard ? "ui/ench_guard_c.png" : "ui/ench_guard_n.png", 0, 0));
+            page.AddChild(guard);
+        }
 
         // The Enhance button: enabled when this attempt can run (a piece, below its cap, the meso in hand), then the
         // official normal/hover/pressed art (Image picks the state); else the official disabled art with no click.
@@ -322,7 +358,9 @@ public sealed class EnhanceWindow : UiWindow
         long cost = AttemptCost();
         bool guard = _safeguard && StarForce.CanSafeguard(stars);
         var outcome = StarForce.Roll(roll, stars, guard);
-        StartPlay(EnhanceFxData.ActionFor(StarForce.Roll(roll, stars, false), guard), stars); // copies the piece and the purse as they are before the change
+        string action = EnhanceFxData.ActionFor(StarForce.Roll(roll, stars, false), guard);
+        if (EnhanceFullData.Applies(action, stars, _lay.Get("fullFromStars", 20))) StartFull(action, stars, piece.ItemId);
+        else StartPlay(action, stars); // both copy the piece and the purse as they are before the change
         chara.Mesos -= cost;
         if (outcome == StarForceOutcome.Success) SetStars(piece, stars + 1);
         else if (outcome == StarForceOutcome.Destroy) DestroyPiece(chara, piece);
