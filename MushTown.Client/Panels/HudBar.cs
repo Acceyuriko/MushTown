@@ -369,13 +369,16 @@ public partial class MushTownGame
     {
         if (WindowFor(HotkeyAction.EnhanceEquip) is not EnhanceWindow window || !window.Show) return false;
         if (RootOf(_uiScene.TopAt(gx, gy)) != window.Host) return false;
-        if (!window.ItemSlotContains(gx, gy)) return false;
+        bool traceSlot = window.TraceSlotContains(gx, gy), recSlot = window.RecipientSlotContains(gx, gy), itemSlot = window.ItemSlotContains(gx, gy);
+        if (!traceSlot && !recSlot && !itemSlot) return false;
         int id, uid;
         if (WornHeld) { if (_wornHeldCash || _wornHeldUid == 0) return false; id = _wornHeldId; uid = _wornHeldUid; }
         else if (!_hand.Empty && _hand.Kind == "equip") { id = _hand.Id; uid = _hand.Uid; }
         else return false;
-        if (!window.CanEnhancePiece(id)) return false;
-        if (!window.SelectPiece(uid)) return false;
+        bool taken = traceSlot ? window.SelectTrace(uid)
+            : recSlot ? window.SelectRecipient(uid)
+            : window.CanEnhancePiece(id) && window.SelectPiece(uid);
+        if (!taken) return false;
         if (WornHeld) ClearWornHand(); else _hand.Return();
         return true;
     }

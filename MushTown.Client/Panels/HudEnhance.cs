@@ -3,8 +3,8 @@ using MushTown.Shared;
 
 namespace MushTown.Client;
 
-// Which page of the enhancement window is open: the three type entries down the frame's left side.
-public enum EnhancePage { Star, Flame, Potential }
+// Which page of the enhancement window is open: the type entries down the frame's left side.
+public enum EnhancePage { Star, Flame, Potential, Trace }
 
 // The equipment enhancement window (Enchant.img): one 565x720 frame, the list of three types down its left side and one
 // page per type. This ticket is the shell: the pages show what one worn piece carries (Star Force stars, four flame
@@ -39,6 +39,8 @@ public sealed class EnhanceWindow : UiWindow
     private readonly MushTownGame _game;
     private EnhancePage _page = EnhancePage.Star;
     private int _selectedUid; // the Uid of the piece the window shows; 0 = nothing dropped in yet (a piece that left the character since reads as none)
+    private int _traceUid; // the Trace Restoration page: the trace in the top slot (0 = none), and the recipient below it
+    private int _recipientUid;
     private bool _safeguard; // the Safeguard switch: drawn and usable only where StarForce.CanSafeguard is true (16 and 17 stars with the event), off everywhere else
     private readonly Random _rng = new();
     private EnhanceFxData? _fx; // the exported result show frames, read when the window first builds
@@ -82,12 +84,17 @@ public sealed class EnhanceWindow : UiWindow
         if (_play != null) root.AddChild(PlayCover());
         root.AddChild(MapWindowParts.TitleDrag(this, TitleRect()));
         root.AddChild(FixedButton(CloseRect(), "ui/ench_close.png", () => { OnClosed(); Show = false; }));
-        AddPiece(page);
-        if (Piece() != 0)
+        if (_page == EnhancePage.Trace)
+            AddTracePage(page);
+        else
         {
-            if (_page == EnhancePage.Star) AddStarPage(page);
-            else if (_page == EnhancePage.Flame) AddFlamePage(page);
-            else AddPotentialPage(page);
+            AddPiece(page);
+            if (Piece() != 0)
+            {
+                if (_page == EnhancePage.Star) AddStarPage(page);
+                else if (_page == EnhancePage.Flame) AddFlamePage(page);
+                else AddPotentialPage(page);
+            }
         }
         if (_play?.Show != null) root.AddChild(PlayLayers());
         Host.AddChild(root);
@@ -202,6 +209,7 @@ public sealed class EnhanceWindow : UiWindow
     {
         EnhancePage.Flame => "ui/ench_page_flame.png",
         EnhancePage.Potential => "ui/ench_page_pot.png",
+        EnhancePage.Trace => "ui/ench_trace_bg.png",
         _ => "ui/ench_page_star.png",
     };
 
@@ -214,6 +222,7 @@ public sealed class EnhanceWindow : UiWindow
         foreach ((EnhancePage page, string stem, int i) in new[]
         {
             (EnhancePage.Star, "ench_tab_star", 0), (EnhancePage.Flame, "ench_tab_flame", 1), (EnhancePage.Potential, "ench_tab_pot", 2),
+            (EnhancePage.Trace, "ench_tab_trace", 3),
         })
         {
             var o = new GameObject();
@@ -271,12 +280,44 @@ public sealed class EnhanceWindow : UiWindow
         return true;
     }
 
+    // The Trace Restoration page takes a trace in its top slot (refused when the piece is not a trace) and any real equip in the
+    // recipient slot (worn or bag; a trace is refused there too). The transfer itself is checked by TransferNote.
+    public bool SelectTrace(int uid)
+    {
+        if (_game.Chara?.FindPiece(uid) is not { IsTrace: true }) return false;
+        _traceUid = uid;
+        Dirty = true;
+        return true;
+    }
+
+    public bool SelectRecipient(int uid)
+    {
+        if (_game.Chara?.FindPiece(uid) is not { IsTrace: false } piece) return false;
+        if (!CanEnhancePiece(piece.ItemId)) return false;
+        _recipientUid = uid;
+        Dirty = true;
+        return true;
+    }
+
     // The screen box of the item slot: the drop check reads it (the page canvas sits at pageX/pageY inside the frame).
     private Rectangle ItemSlotBox() => OnScreen(new Rectangle(
         _lay.Get("pageX", 147) + _lay.Get("itemIconX", 162), _lay.Get("pageY", 0) + _lay.Get("itemIconY", 64),
         ItemFrame, ItemFrame));
 
-    public bool ItemSlotContains(int gx, int gy) => ItemSlotBox().Contains(gx, gy);
+    public bool ItemSlotContains(int gx, int gy) => _page != EnhancePage.Trace && ItemSlotBox().Contains(gx, gy);
+
+    // The Trace Restoration page's two dashed slots (page-local, the same page canvas as every other page).
+    private Rectangle TraceSlotBox() => OnScreen(new Rectangle(
+        _lay.Get("pageX", 147) + _lay.Get("traceSlotX", 148), _lay.Get("pageY", 0) + _lay.Get("traceSlotY", 40),
+        _lay.Get("slotSize", 122), _lay.Get("slotSize", 122)));
+
+    private Rectangle RecipientSlotBox() => OnScreen(new Rectangle(
+        _lay.Get("pageX", 147) + _lay.Get("recSlotX", 148), _lay.Get("pageY", 0) + _lay.Get("recSlotY", 224),
+        _lay.Get("slotSize", 122), _lay.Get("slotSize", 122)));
+
+    public bool IsTracePage => _page == EnhancePage.Trace;
+    public bool TraceSlotContains(int gx, int gy) => IsTracePage && TraceSlotBox().Contains(gx, gy);
+    public bool RecipientSlotContains(int gx, int gy) => IsTracePage && RecipientSlotBox().Contains(gx, gy);
 
     // The pieces the window takes: any non-cash enhanceable equip, any slot (weapon or armor), never a cash cosmetic.
     public bool CanEnhancePiece(int id) =>
@@ -511,6 +552,113 @@ public sealed class EnhanceWindow : UiWindow
         }
     }
 
+    // The Trace Restoration page: a trace slot (top), a drawn "+", a recipient slot, a drawn double chevron, the two notes, the
+    // recipient note and the Transfer button. The slots are the official blue dashed art cut from the traceTransfer page; the
+    // trace's icon is drawn like a trace in the bag (the original icon, tinted pale blue). Only the Transfer button clicks.
+    private void AddTracePage(GameObject page)
+    {
+        int size = _lay.Get("slotSize", 122);
+        int tx = _lay.Get("traceSlotX", 148), ty = _lay.Get("traceSlotY", 40);
+        int rx = _lay.Get("recSlotX", 148), ry = _lay.Get("recSlotY", 224);
+        Art(page, tx, ty, "ui/ench_trace_slot.png");
+        Art(page, rx, ry, "ui/ench_trace_slot.png");
+        int inset = _lay.Get("slotIconInset", 12), inner = size - inset * 2;
+        if (FindTrace() is { } trace && _game.Items.TryGetValue(trace.ItemId, out var tdata))
+        {
+            var slot = new GameObject { NoHit = true };
+            slot.Add(new Rect(new Rectangle(tx + inset, ty + inset, inner, inner)));
+            slot.Add(new InvItem(() => tdata.Image, fill: true, paint: (gfx, path) => TraceIcon.Get(gfx, path)));
+            page.AddChild(slot);
+        }
+        if (FindRecipient() is { } rec)
+        {
+            var rdata = _game.Items[rec.ItemId];
+            var slot = new GameObject { NoHit = true };
+            slot.Add(new Rect(new Rectangle(rx + inset, ry + inset, inner, inner)));
+            slot.Add(new InvItem(() => rdata.Image, fill: true));
+            page.AddChild(slot);
+        }
+        else
+        {
+            // The empty recipient slot shows the white down arrow that says "drop the item here" (as the reference does).
+            int aw = _lay.Get("arrowW", 44), ah = _lay.Get("arrowH", 48);
+            var arrow = new GameObject { NoHit = true };
+            arrow.Add(new Rect(new Rectangle(rx + (size - aw) / 2, ry + (size - ah) / 2, aw, ah)));
+            arrow.Add(new DownArrow(new Color(235, 240, 250, 190)));
+            page.AddChild(arrow);
+        }
+        Row(page, tx, ty + size + _lay.Get("slotLabelGap", 4), size, () => "Trace", TextAlign.Center, Color.White, LabelFont.SmallBold, _lay.Get("slotLabelH", 16));
+        Row(page, rx, ry + size + _lay.Get("slotLabelGap", 4), size, () => "Recipient", TextAlign.Center, Color.White, LabelFont.SmallBold, _lay.Get("slotLabelH", 16));
+        Row(page, tx, _lay.Get("plusY", 190), size, () => "+", TextAlign.Center, Color.White, LabelFont.Large, _lay.Get("plusH", 30));
+        var chev = new GameObject { NoHit = true };
+        chev.Add(new Rect(new Rectangle(_lay.Get("chevX", 189), _lay.Get("chevY", 384), _lay.Get("chevW", 40), _lay.Get("chevH", 34))));
+        chev.Add(new DoubleChevron(_lay.Get("chevGap", 8), Color.White));
+        page.AddChild(chev);
+        int paraX = _lay.Get("noteX", 10), paraW = _lay.Get("noteW", 398);
+        Row(page, paraX, _lay.Get("note1Y", 430), paraW, () => "Once the trace and recipient are chosen,", TextAlign.Center, Grey, LabelFont.Small, 14);
+        Row(page, paraX, _lay.Get("note1bY", 446), paraW, () => "the resulting item's information will appear.", TextAlign.Center, Grey, LabelFont.Small, 14);
+        Row(page, paraX, _lay.Get("note2Y", 472), paraW, () => "The recipient will vanish after the transfer.", TextAlign.Center, Grey, LabelFont.Small, 14);
+        var note = TransferNote();
+        if (note is { } n)
+            Row(page, paraX, _lay.Get("noteY", 508), paraW, () => n.Text, TextAlign.Center, n.Ink, LabelFont.Small, 14);
+
+        bool can = note is null;
+        var btn = new GameObject();
+        btn.Add(new Rect(new Rectangle(_lay.Get("btnX", 147), _lay.Get("btnY", 675), _lay.Get("btnW", 129), _lay.Get("btnH", 35))));
+        if (can)
+        {
+            btn.Add(new Button { Kind = ButtonKind.Click, OnClick = TryTransfer });
+            btn.Add(new Image("ui/ench_trace_btn"));
+        }
+        else
+            btn.Add(new Picture("ui/ench_trace_btn_d.png", 0, 0));
+        page.AddChild(btn);
+    }
+
+    // The slot uids are only ever set by SelectTrace / SelectRecipient, which already checked the kind, so resolving them needs no
+    // second check here.
+    private EquipPiece? FindTrace() => _traceUid != 0 ? _game.Chara?.FindPiece(_traceUid) : null;
+
+    private EquipPiece? FindRecipient() => _recipientUid != 0 ? _game.Chara?.FindPiece(_recipientUid) : null;
+
+    // The line under the notes: what still has to be done, or why the chosen pair cannot transfer. Null means the transfer can run,
+    // so the Transfer button is enabled on the same answer (the checks live here only, not in a second copy).
+    private (string Text, Color Ink)? TransferNote()
+    {
+        if (FindRecipient() is not { } rec) return ("Select an item to be the recipient of the transfer.", Grey);
+        if (FindTrace() is not { } trace) return ("Drop a trace into the top slot.", Grey);
+        if (rec.ItemId != trace.TraceOf) return ("The two items must be the same piece.", Warn);
+        if ((rec.Enhance?.Stars ?? 0) > EquipTrace.RestoreStars(trace.Enhance!.Stars)) return ("The recipient's stars are higher than the trace can restore.", Warn);
+        return null;
+    }
+
+    // Transfer: the recipient takes the trace's potential and flame and the table's stars; the trace is used up. A worn recipient
+    // rebuilds the equipment window, the stats and the appearance the peers see.
+    private void TryTransfer()
+    {
+        if (TransferNote() != null) return;
+        var chara = _game.Chara!;
+        var trace = FindTrace()!;
+        var rec = FindRecipient()!;
+        var enh = trace.Enhance!.Clone();
+        enh.Stars = EquipTrace.RestoreStars(trace.Enhance!.Stars);
+        rec.Enhance = enh;
+        Inventory.RemovePiece(chara, trace.Uid);
+        _traceUid = 0;
+        _recipientUid = 0;
+        bool worn = chara.Gear?.Any(p => p.Uid == rec.Uid) == true;
+        if (worn) _game.GearChanged(); else _game.SaveEquipChange();
+        Dirty = true;
+    }
+
+    // The shot poses the page after a transfer: the trace is gone and the recipient (now restored) is shown again.
+    public void RunTransferForShot()
+    {
+        int rec = _recipientUid;
+        TryTransfer();
+        if (_game.Chara?.FindPiece(rec) is { } r) SelectRecipient(r.Uid);
+    }
+
     private void AddFlamePage(GameObject page)
     {
         var flame = Enhance()?.Flame ?? new List<EnhanceLine>();
@@ -571,11 +719,12 @@ public sealed class EnhanceWindow : UiWindow
         page.AddChild(o);
     }
 
+    // A text line in a box: the enhancement page's rows, labels and notes.
     private static void Row(GameObject page, int x, int y, int w, Func<string> text, TextAlign align,
-        Color ink, LabelFont font = LabelFont.Small)
+        Color ink, LabelFont font = LabelFont.Small, int h = 12)
     {
         var o = new GameObject { NoHit = true };
-        o.Add(new Rect(new Rectangle(x, y, w, 12)));
+        o.Add(new Rect(new Rectangle(x, y, w, h)));
         o.Add(new Text { Value = text, W = w, Align = align, Ink = ink, Font = font });
         page.AddChild(o);
     }
@@ -599,13 +748,15 @@ public sealed class EnhanceWindow : UiWindow
             "ench_guard_box.png", "ench_guard_n.png", "ench_guard_c.png",
             "ench_btn_star_n.png", "ench_btn_star_h.png", "ench_btn_star_p.png", "ench_btn_star_d.png",
             "ench_btn_flame_d.png", "ench_btn_pot_d.png",
+            "ench_trace_bg.png", "ench_trace_slot.png",
+            "ench_trace_btn_n.png", "ench_trace_btn_h.png", "ench_trace_btn_p.png", "ench_trace_btn_d.png",
             "ench_flame_stat.png", "ench_flame_cost.png", "ench_pot_stat.png", "ench_pot_cost.png",
             "ench_grade_0.png", "ench_grade_1.png", "ench_grade_2.png", "ench_grade_3.png",
             "ench_gradeicon_0.png", "ench_gradeicon_1.png", "ench_gradeicon_2.png", "ench_gradeicon_3.png",
             "shop_meso.png",
         })
             _game.LoadTexture("ui/" + f);
-        foreach (string stem in new[] { "ench_tab_star", "ench_tab_flame", "ench_tab_pot" })
+        foreach (string stem in new[] { "ench_tab_star", "ench_tab_flame", "ench_tab_pot", "ench_tab_trace" })
             foreach (string s in new[] { "n", "s" })
                 _game.LoadTexture($"ui/{stem}_{s}.png");
     }

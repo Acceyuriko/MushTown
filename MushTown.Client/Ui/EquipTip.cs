@@ -119,7 +119,7 @@ public sealed class EquipTip : Component
         int ix = x + _lay.Get("iconX", 15), iy = y + _lay.Get("iconY", 82);
         var box = gfx.Tex("ui/etip_icon_base.png");
         gfx.Sb.Draw(box, new Vector2(ix, iy), Color.White);
-        var art = gfx.Tex(item.Image);
+        var art = piece is { IsTrace: true } ? TraceIcon.Get(gfx, item.Image) : gfx.Tex(item.Image);
         int scale = _lay.Get("iconScale", 2);
         gfx.Sb.Draw(art, new Rectangle(ix + (box.Width - art.Width * scale) / 2, iy + (box.Height - art.Height * scale) / 2, art.Width * scale, art.Height * scale), Color.White);
         gfx.Sb.Draw(gfx.Tex("ui/etip_icon_shade.png"), new Vector2(ix, iy), Color.White);

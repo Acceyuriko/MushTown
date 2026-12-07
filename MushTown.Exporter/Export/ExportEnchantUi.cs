@@ -19,6 +19,7 @@ public static partial class Export
             ("Enchant.img/starForce/backgrnd", "ench_page_star.png"),
             ("Enchant.img/bonusStat/backgrnd", "ench_page_flame.png"),
             ("Enchant.img/potential/backgrnd", "ench_page_pot.png"),
+            ("Enchant.img/traceTransfer/backgrnd", "ench_trace_bg.png"), // the Trace Restoration page: the blank 418x720 frame, TRACE TRANSFER baked
             ("Enchant.img/common/commonButton/button:close/normal/0", "ench_close.png"),
             // The boxes the pages write their rows in (a page's box art is drawn at -origin).
             ("Enchant.img/starForce/layer:summaryBox", "ench_star_summary.png"),
@@ -61,6 +62,7 @@ public static partial class Export
             ("starForce", "ench_tab_star"),
             ("bonusStat", "ench_tab_flame"),
             ("potential", "ench_tab_pot"),
+            ("traceTransfer", "ench_tab_trace"),
         })
         {
             files.Add(($"Enchant.img/{page}/tab/normal/0", $"{prefix}_n.png"));
@@ -72,6 +74,7 @@ public static partial class Export
             ("starForce", "ench_btn_star"),
             ("bonusStat", "ench_btn_flame"),
             ("potential", "ench_btn_pot"),
+            ("traceTransfer", "ench_trace_btn"),
         })
         {
             files.Add(($"Enchant.img/{page}/button:confirm/normal/0", $"{prefix}_n.png"));
@@ -82,7 +85,11 @@ public static partial class Export
         foreach ((string node, string file) in files)
             if (!UiPng.Save(ui, node, Path.Combine(outDir, "ui", file)))
                 return false;
-        Console.WriteLine($"enchant window: {files.Count} files");
+        // The blue dashed slot the Trace Restoration page draws: the page backgrnd is blank, so cut one slot out of the traceTransfer
+        // page's onEquip overlay (its Trace and Final slots side by side). Native pixels, no scaling; see layouts/panel-enhance.json.
+        if (!UiPng.TryRead(ui, "UI", "Enchant.img/traceTransfer/layer:onEquip", out var slotPng, out _)) return false;
+        WzNodeUtil.SavePng(slotPng!, Path.Combine(outDir, "ui", "ench_trace_slot.png"), new System.Drawing.Rectangle(54, 18, 122, 122));
+        Console.WriteLine($"enchant window: {files.Count + 1} files");
         return ExportEnchantFx(ui, outDir) && ExportEnchantFull(ui, outDir);
     }
 

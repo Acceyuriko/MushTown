@@ -386,12 +386,11 @@ public partial class MushTownGame
         }
         else
         {
-            o.Add(new InvItem(() => count() == 0 ? "" : ItemImage(ItemId(itemKind, index()))));
-            if (itemKind == "equip") // a destroyed piece's trace shows the small triangle on its icon
-                o.Add(new TraceMark(
-                    () => _save?.Slots[_slot] is { } chara && Inventory.PieceAt(chara, index()) is { IsTrace: true },
-                    () => count() == 0 ? "" : ItemImage(ItemId(itemKind, index())),
-                    _invLay.Get("traceMarkPct", 33), TraceMarkColor()));
+            // A destroyed piece's trace draws its item icon recoloured pale periwinkle (the same look as the Trace Restoration page).
+            Func<UiGfx, string, Texture2D>? paint = itemKind == "equip"
+                ? (gfx, path) => _save?.Slots[_slot] is { } chara && Inventory.PieceAt(chara, index()) is { IsTrace: true } ? TraceIcon.Get(gfx, path) : gfx.Tex(path)
+                : null;
+            o.Add(new InvItem(() => count() == 0 ? "" : ItemImage(ItemId(itemKind, index())), paint: paint));
         }
         if (itemKind != "equip")
         {
@@ -408,13 +407,6 @@ public partial class MushTownGame
     // The icon of an item id; "" for an id this build has no data for
     // (a save may carry an item that was removed from the export).
     private string ItemImage(int id) => _items.TryGetValue(id, out var data) ? data.Image : "";
-
-    // The trace marker's colour: the packed ARGB of the layout (default 50%-transparent #A020F0), premultiplied for the sprite batch.
-    private Color TraceMarkColor()
-    {
-        int argb = _invLay.Get("traceMarkArgb", unchecked((int)0x80A020F0));
-        return Color.FromNonPremultiplied((argb >> 16) & 0xFF, (argb >> 8) & 0xFF, argb & 0xFF, (argb >> 24) & 0xFF);
-    }
 
     // The official gray pill in the small/wide header: used cells / 128. The
     // used number is the white slotNum0 set; the total is the dark slotNum1

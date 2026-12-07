@@ -67,4 +67,13 @@ public static class WzNodeUtil
         Directory.CreateDirectory(Path.GetDirectoryName(filePath)!);
         bitmap.Save(filePath, System.Drawing.Imaging.ImageFormat.Png);
     }
+
+    // Saves one rectangle cut out of a WZ png (the trace-transfer slot is drawn inside a bigger page overlay). Native pixels, no scaling.
+    public static void SavePng(Wz_Png png, string filePath, System.Drawing.Rectangle crop)
+    {
+        using var bitmap = png.ExtractPng();
+        using var part = bitmap.Clone(crop, bitmap.PixelFormat);
+        Directory.CreateDirectory(Path.GetDirectoryName(filePath)!);
+        part.Save(filePath, System.Drawing.Imaging.ImageFormat.Png);
+    }
 }

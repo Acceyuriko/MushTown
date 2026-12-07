@@ -465,16 +465,17 @@ public sealed class InvItem : Component, IDrawable
     private readonly int _maxSize;
     private readonly bool _fill;
     private readonly int _scale;
-    public InvItem(Func<string> image, int maxSize = 0, bool fill = false, int scale = 1)
+    private readonly Func<UiGfx, string, Texture2D>? _paint;
+    public InvItem(Func<string> image, int maxSize = 0, bool fill = false, int scale = 1, Func<UiGfx, string, Texture2D>? paint = null)
     {
-        _image = image; _maxSize = maxSize; _fill = fill; _scale = scale;
+        _image = image; _maxSize = maxSize; _fill = fill; _scale = scale; _paint = paint;
     }
     public void Draw(UiGfx gfx)
     {
         string image = _image();
         if (image == "") return;
         var r = Owner.Get<Rect>()!.Screen;
-        var icon = gfx.Tex(image);
+        var icon = _paint != null ? _paint(gfx, image) : gfx.Tex(image);
         int w = icon.Width * _scale, h = icon.Height * _scale;
         if (_fill)
         {
@@ -557,30 +558,90 @@ public sealed class LiveTint : Component, IDrawable
     }
 }
 
-// The small solid triangle a destroyed piece's trace shows on its item icon: the WZ has no trace item art, so it is drawn at the icon's
-// bottom-right inner corner. Side = pct percent of the icon, the colour premultiplied by the caller (see HudInventory.TraceMarkColor).
-public sealed class TraceMark : Component, IDrawable
+// How a destroyed piece's trace draws its item icon: the WZ has no trace item art, so the original icon is recoloured to a pale
+// periwinkle (the shape and the light/dark detail kept) and made about 70% see-through (the user's rule, matching the official
+// slot). Each source icon is recoloured once and cached. The batch blends straight alpha (BlendState.NonPremultiplied), so the
+// recoloured pixels keep a straight colour with its alpha (the batch multiplies it once).
+public static class TraceIcon
 {
-    private readonly Func<bool> _show;
-    private readonly Func<string> _image;
-    private readonly int _pct;
+    private static readonly Dictionary<string, Texture2D> Cache = new();
+
+    public static Texture2D Get(UiGfx gfx, string image)
+    {
+        if (Cache.TryGetValue(image, out var cached)) return cached;
+        var src = gfx.Tex(image);
+        int w = src.Width, h = src.Height;
+        var px = new Color[w * h];
+        src.GetData(px);
+        var outPx = new Color[px.Length];
+        for (int i = 0; i < px.Length; i++)
+        {
+            var c = px[i];
+            int a = c.A;
+            if (a == 0) continue; // transparent stays transparent
+            // The loaded pixels are premultiplied: put the straight colour back before reading its brightness.
+            float r = Math.Min(255f, c.R * 255f / a), g = Math.Min(255f, c.G * 255f / a), b = Math.Min(255f, c.B * 255f / a);
+            float lum = Math.Clamp((0.299f * r + 0.587f * g + 0.114f * b) / 255f, 0f, 1f);
+            // Light periwinkle with the source's own light/dark detail kept but lifted (a dark icon still reads pale blue), then
+            // about 70% opacity. Straight alpha, not premultiplied: the NonPremultiplied batch multiplies it once.
+            float t = 0.66f + 0.34f * lum;
+            int nr = (int)MathF.Round(68 + (195 - 68) * t);
+            int ng = (int)MathF.Round(88 + (212 - 88) * t);
+            int nb = (int)MathF.Round(162 + (255 - 162) * t);
+            int na = (int)(a * 0.72f);
+            outPx[i] = new Color((byte)nr, (byte)ng, (byte)nb, (byte)na);
+        }
+        var tex = new Texture2D(gfx.Sb.GraphicsDevice, w, h);
+        tex.SetData(outPx);
+        Cache[image] = tex;
+        return tex;
+    }
+}
+
+// The double chevron the Trace Restoration page draws under the recipient slot (the WZ has no chevron art). Two downward chevrons,
+// each a pair of thick diagonal lines, centred in the owner's box.
+public sealed class DoubleChevron : Component, IDrawable
+{
+    private readonly int _gap;
     private readonly Color _color;
-    public TraceMark(Func<bool> show, Func<string> image, int pct, Color color)
-    { _show = show; _image = image; _pct = pct; _color = color; }
+    public DoubleChevron(int gap, Color color) { _gap = gap; _color = color; }
 
     public void Draw(UiGfx gfx)
     {
-        if (!_show()) return;
-        string image = _image();
-        if (image == "") return;
-        var icon = gfx.Tex(image);
         var r = Owner.Get<Rect>()!.Screen;
-        int x = r.X + (r.Width - icon.Width) / 2, y = r.Y + (r.Height - icon.Height) / 2; // InvItem's spot
-        int side = Math.Max(2, Math.Min(icon.Width, icon.Height) * _pct / 100);
-        for (int j = 0; j < side; j++) // a right triangle, right angle at the bottom-right corner, widest at the bottom edge
+        int half = Math.Max(4, r.Width / 2), thick = Math.Max(3, r.Width / 10);
+        int step = Math.Max(4, (r.Height - _gap) / 2); // the two chevrons split the box height, one gap between them
+        for (int row = 0; row < 2; row++)
         {
-            int w = j + 1;
-            gfx.Sb.Draw(gfx.Pixel, new Rectangle(x + icon.Width - w, y + icon.Height - side + j, w, 1), _color);
+            int top = r.Y + row * (step + _gap);
+            for (int i = 0; i <= step; i++) // the two arms start at the outer top and meet at the centre, so each chevron points down
+            {
+                int xo = half * i / step;
+                gfx.Sb.Draw(gfx.Pixel, new Rectangle(r.X + r.Width / 2 - half + xo, top + i, thick, thick), _color);
+                gfx.Sb.Draw(gfx.Pixel, new Rectangle(r.X + r.Width / 2 + half - xo, top + i, thick, thick), _color);
+            }
+        }
+    }
+}
+
+// The white down arrow the empty recipient slot draws (the WZ has no arrow art): a shaft with a two-arm head, centred in the
+// owner's box.
+public sealed class DownArrow : Component, IDrawable
+{
+    private readonly Color _color;
+    public DownArrow(Color color) { _color = color; }
+    public void Draw(UiGfx gfx)
+    {
+        var r = Owner.Get<Rect>()!.Screen;
+        int thick = Math.Max(3, r.Width / 9);
+        int cx = r.X + r.Width / 2, top = r.Y + r.Height / 12, bottom = r.Y + r.Height * 11 / 12;
+        gfx.Sb.Draw(gfx.Pixel, new Rectangle(cx - thick / 2, top, thick, bottom - top), _color); // the shaft
+        int half = r.Width * 7 / 16, rise = r.Height * 5 / 12;
+        for (int i = 0; i <= rise; i++) // two arms from the tip up to the sides
+        {
+            int xo = half * i / rise;
+            gfx.Sb.Draw(gfx.Pixel, new Rectangle(cx - xo - thick / 2, bottom - i, thick, thick), _color);
+            gfx.Sb.Draw(gfx.Pixel, new Rectangle(cx + xo - thick / 2, bottom - i, thick, thick), _color);
         }
     }
 }

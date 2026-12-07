@@ -62,9 +62,10 @@ using MushTown.Exporter;
 //             SoundExport.cs and EnhanceSound.FullWaitStart / EnhanceFullSfx). Rerun `sound` after adding or changing them. The client
 //             reads them when a 20+ star show starts (lazily) and drops the loops when it closes; a missing one only plays nothing (it
 //             logs). Never preload them: the four loops are 30-59 s of PCM (about 30 MB).
-//   export (or `panel enhance`) - the enhancement window was added: assets/ui/ench_*.png (the frame, the three pages,
-//           their tabs, the boxes, the star, the flame tier digits, the potential grade bars and the three page buttons;
-//           see MushTown.Exporter/Export/ExportEnchantUi.cs). The client stops at start when one is missing.
+//   export (or `panel enhance`) - the enhancement window was added: assets/ui/ench_*.png (the frame, the four pages,
+//           their tabs, the boxes, the star, the flame tier digits, the potential grade bars and the page buttons;
+//           see MushTown.Exporter/Export/ExportEnchantUi.cs). The Trace Restoration page adds the traceTransfer frame, tab,
+//           Transfer button and the blue dashed slot (cut from the traceTransfer onEquip overlay). The client stops at start when one is missing.
 //   export (or `panel enhance`) - the result show of a Star Force attempt was added: assets/ui/enchfx/ (fx.json + b<band>_<action>_<layer>_<i>.png, about 1000 pictures: Enchant.img/effect/starForce;
 //           see ExportEnchantFx in ExportEnchantUi.cs). The enhancement window reads fx.json at the first click of Enhance (before anything is paid) and fails when it is missing.
 //   export (or `panel enhance`) - the full-screen show of a 20+ star attempt was added: assets/ui/enchfull/ (fx.json + wait/success/destroy discs, info bars and the cut screen-effect frames: Enchant.img/fullScreen_starForce;
