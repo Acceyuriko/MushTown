@@ -11,10 +11,10 @@ public enum EnhancePage { Star, Flame, Potential }
 // lines, the potential grade and three lines) and every action button is the official disabled picture with no click.
 // Who fills what next:
 //   - Star Force ticket T-20261114000513: the mid three blocks are drawn here now (the 2x3x5 30-star strip, the
-//     ★NN >>> ★NN+1 box, the six-row bonus table of the piece's star increments); the odds come from StarForceTable,
-//     the meso from StarForce.Cost and the table from StarForce.Gain. At 30 stars (the table's max) the page draws no
+//     ★NN >>> ★NN+1 box, the six-row bonus table of the piece's star increments); the odds come from StarForce.Step,
+//     the meso from StarForce.Charge (both with the Sunny Sunday event, StarForceEvent) and the table from StarForce.Gain. At 30 stars (the table's max) the page draws no
 //     odds box, rows, cost box or meso line and no diff box. The Enhance button and the Safeguard switch are wired here:
-//     an attempt pays StarForce.Cost (x3 while Safeguarded), rolls StarForce.Roll and changes the stars locally. The
+//     an attempt pays StarForce.Charge (the event discount, plus 200% of the base while Safeguarded), rolls StarForce.Roll and changes the stars locally. The
 //     30-star MAX line and the success/failure full-screen show are still to do.
 //   - Flame ticket T-20261114000514: the reroll. Its flame item and price are not named yet, so the box under the four
 //     lines stays empty.
@@ -180,7 +180,7 @@ public sealed class EnhanceWindow : UiWindow
         if (stars < StarForceTable.MaxStars)
         {
             Art(page, _lay.Get("probX", 10), _lay.Get("probY", 465), "ui/ench_star_prob.png");
-            var next = StarForceTable.Step(stars);
+            var next = StarForce.Step(stars); // the odds with the Sunny Sunday event (StarForceEvent)
             int rowStep = _lay.Get("probRowStep", 16);
             int nameX = _lay.Get("probNameX", 160), nameW = _lay.Get("probNameW", 100);
             int valueRight = _lay.Get("probValueRight", 300), valueW = _lay.Get("probValueW", 120);
@@ -235,16 +235,14 @@ public sealed class EnhanceWindow : UiWindow
         page.AddChild(btn);
     }
 
-    // The meso one attempt costs right now (Safeguard's x3 while it is on and allowed), 0 with no piece.
+    // The meso one attempt costs right now (the event discount; Safeguard's extra 200% while it is on and allowed), 0 with no piece.
     private long AttemptCost()
     {
         int id = Piece();
         if (id == 0) return 0;
         var item = _game.Items[id];
         int stars = Enhance()?.Stars ?? 0;
-        return _safeguard && StarForce.CanSafeguard(stars)
-            ? StarForce.SafeguardCost(stars, item.ReqLevel)
-            : StarForce.Cost(stars, item.ReqLevel);
+        return StarForce.Charge(stars, item.ReqLevel, _safeguard);
     }
 
     private bool CanEnhance()

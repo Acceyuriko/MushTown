@@ -37,15 +37,89 @@ public class StarForceTests
         Assert.AreEqual(1231353100L, Sum(300));
     }
 
+    // Safeguard is offered at 15-17 stars, but 15 is a sure success in the event: no switch there, nothing charged for it.
     [TestMethod]
-    public void SafeguardTriplesTheCostAndIsOnlyAt15To17()
+    public void SafeguardIsAt16And17AndNotAtTheSureSuccessStar15()
     {
-        Assert.AreEqual(StarForce.Cost(15, 140) * 3, StarForce.SafeguardCost(15, 140));
-        Assert.IsTrue(StarForce.CanSafeguard(15));
+        Assert.IsFalse(StarForce.CanSafeguard(15));
         Assert.IsTrue(StarForce.CanSafeguard(16));
         Assert.IsTrue(StarForce.CanSafeguard(17));
         Assert.IsFalse(StarForce.CanSafeguard(14));
         Assert.IsFalse(StarForce.CanSafeguard(18));
+    }
+
+    // The event discount is 30% of the base cost (rounded to 100 meso); Safeguard adds 200% of the BASE cost, not discounted
+    // (base*0.7 + base*2, not base*3*0.7); a sure-success star pays no Safeguard fee.
+    [TestMethod]
+    public void ChargeIsSeventyPercentAndSafeguardsExtraIsNotDiscounted()
+    {
+        Assert.AreEqual(StarForceEvent.CostDiscountPct, 30);
+        long Seventy(long cost) => (cost * 70 + 5000) / 10000 * 100; // whole numbers, .5 up
+        foreach (int level in new[] { 140, 200, 250, 300 })
+            foreach (int stars in new[] { 0, 4, 10, 14, 16, 17, 20, 29 })
+            {
+                long cost = StarForce.Cost(stars, level);
+                Assert.AreEqual(Seventy(cost), StarForce.Charge(stars, level, false), $"{level} level {stars} stars");
+                Assert.AreEqual(0, StarForce.Charge(stars, level, false) % 100);
+            }
+        Assert.AreEqual(77600L, StarForce.Charge(0, 140, false)); // 110800 * 0.7 = 77560 -> 77600
+        // the .5 points (a banker's rounding would differ at 1500: 1050 -> 1000): .5 goes up
+        Assert.AreEqual(1100L, StarForce.Discounted(1500));
+        Assert.AreEqual(400L, StarForce.Discounted(500)); // 350
+        Assert.AreEqual(1800L, StarForce.Discounted(2500)); // 1750
+        Assert.AreEqual(100L, StarForce.Discounted(100)); // 70 -> 100
+        Assert.AreEqual(0L, StarForce.Discounted(0));
+        Assert.AreEqual(Seventy(28812500) + 28812500 * 2, StarForce.Charge(16, 140, true)); // 16 stars: 20,168,800 + 57,625,000
+        Assert.AreEqual(Seventy(44826900) + 44826900 * 2, StarForce.Charge(17, 140, true));
+        Assert.AreEqual(StarForce.Charge(15, 140, false), StarForce.Charge(15, 140, true)); // 15 is a sure success: the switch does nothing
+        Assert.AreEqual(StarForce.Charge(0, 140, false), StarForce.Charge(0, 140, true)); // not at 0 stars either
+    }
+
+    // The event: 5, 10, 15 and 20 stars always succeed; every other star below the cut line keeps its success chance.
+    [TestMethod]
+    public void GuaranteedStarsAlwaysSucceedAndTheOthersKeepTheirOdds()
+    {
+        CollectionAssert.AreEqual(new[] { 5, 10, 15, 20 }, StarForceEvent.GuaranteedAt.ToArray());
+        for (int stars = 0; stars < StarForce.MaxStars; stars++)
+        {
+            var step = StarForce.Step(stars);
+            if (StarForceEvent.IsGuaranteed(stars))
+            {
+                Assert.AreEqual(100, step.Success, $"{stars} stars");
+                Assert.AreEqual(0, step.Fail);
+                Assert.AreEqual(0, step.Destroy);
+                Assert.AreEqual(StarForceOutcome.Success, StarForce.Roll(0.999999, stars, false));
+            }
+            else
+                Assert.AreEqual(StarForceTable.Step(stars).Success, step.Success, $"{stars} stars");
+        }
+    }
+
+    // The destroy chance is 70% of the table's below 21 stars and the table's from 21 on; the cut part goes to Failure;
+    // every step adds up to 100.
+    [TestMethod]
+    public void DestroyChanceIsCutBelow21AndTheCutPartIsAFail()
+    {
+        for (int stars = 0; stars < StarForce.MaxStars; stars++)
+        {
+            var step = StarForce.Step(stars);
+            var table = StarForceTable.Step(stars);
+            Assert.AreEqual(100, step.Success + step.Fail + step.Destroy, 1e-9, $"{stars} stars");
+            if (StarForceEvent.IsGuaranteed(stars)) continue;
+            if (stars < 21)
+            {
+                Assert.AreEqual(table.Destroy * 0.7, step.Destroy, 1e-9, $"{stars} stars");
+                Assert.AreEqual(table.Fail + table.Destroy * 0.3, step.Fail, 1e-9, $"{stars} stars");
+            }
+            else
+            {
+                Assert.AreEqual(table.Destroy, step.Destroy, $"{stars} stars");
+                Assert.AreEqual(table.Fail, step.Fail, $"{stars} stars");
+            }
+        }
+        Assert.AreEqual(0, StarForce.Step(20).Destroy); // 20 is a sure success: no destroy at all
+        Assert.AreEqual(8.5 * 0.7, StarForce.Step(19).Destroy, 1e-9);
+        Assert.AreEqual(12.75, StarForce.Step(21).Destroy); // 21 -> 22 is not cut (GMS reading)
     }
 
     // 0 -> 1 star: 95 / 5 / 0. A roll in the fail band is a fail; destroy cannot happen because the destroy chance is 0.
@@ -57,16 +131,17 @@ public class StarForceTests
         Assert.AreEqual(StarForceOutcome.Fail, StarForce.Roll(0.999, 0, false)); // no destroy zone at 0 stars
     }
 
-    // 15 -> 16 star is the first step with a destroy chance (30 / 67.9 / 2.1): all three outcomes are reachable.
+    // 16 -> 17 star is the first step with a destroy chance that is not a sure success (30 / 68.53 / 1.47 with the event: the
+    // table's 2.1 destroy is cut 30%): all three outcomes are reachable.
     [TestMethod]
     public void FirstStepWithDestroyChanceGivesAllThreeOutcomes()
     {
-        Assert.AreEqual(StarForceOutcome.Success, StarForce.Roll(0.10, 15, false));
-        Assert.AreEqual(StarForceOutcome.Fail, StarForce.Roll(0.80, 15, false));
-        Assert.AreEqual(StarForceOutcome.Destroy, StarForce.Roll(0.995, 15, false));
+        Assert.AreEqual(StarForceOutcome.Success, StarForce.Roll(0.10, 16, false));
+        Assert.AreEqual(StarForceOutcome.Fail, StarForce.Roll(0.80, 16, false));
+        Assert.AreEqual(StarForceOutcome.Destroy, StarForce.Roll(0.995, 16, false));
     }
 
-    // 17 -> 18 star has a 6.8% destroy chance: the top of the roll is destroy, and Safeguard turns it into a fail.
+    // 17 -> 18 star has a 4.76% destroy chance (the table's 6.8% cut 30%): the top of the roll is destroy, and Safeguard turns it into a fail.
     [TestMethod]
     public void DestroyRollsAndSafeguardTurnsItIntoAFail()
     {
@@ -145,9 +220,10 @@ public class StarForceTests
             Assert.AreEqual(0, StarForce.Gain(Weapon(100), stars).Defense);
     }
 
-    // A weapon's attack below 16 star is floor(baseAttack*0.02+1) every star; a 100-attack weapon gives 3 a star.
+    // A weapon's attack below 16 star is floor(currentAttack/50)+1 a star; a 100-attack weapon gives 3 a star (its attack stays below 150
+    // for 15 stars, so the snowball does not show here: see WeaponAttackSnowballs).
     [TestMethod]
-    public void WeaponAttackUsesTheBaseAttackFormula()
+    public void WeaponAttackUsesTheCurrentAttackFormula()
     {
         var ten = StarForce.Gain(Weapon(100), 10);
         Assert.AreEqual(30, ten.Attack);
@@ -194,5 +270,71 @@ public class StarForceTests
         var mods = StarForce.Modifiers(Armor(), 17).ToList();
         Assert.AreEqual(17, mods.Single(m => m.Key == StatKey.ATT).Value);
         Assert.AreEqual(17, mods.Single(m => m.Key == StatKey.MATT).Value);
+    }
+
+    // A weapon's star attack below 16 star snowballs: each star adds floor(current/50)+1, the current attack being the base plus
+    // the stars before. The Utgard Wand (Atk 93, Mad 153; checked by a separate script): attack 11 / 26 / 41 and magic 20 / 40 / 63
+    // at 5 / 10 / 15 stars; 16 and 17 stars add the 138 bracket's 7 and 8 (the corrected 17 star cell).
+    [TestMethod]
+    public void WeaponAttackSnowballs()
+    {
+        var wand = Weapon(atk: 93, mad: 153);
+        foreach (var (stars, attack, magic) in new[] { (1, 2, 4), (5, 11, 20), (10, 26, 40), (15, 41, 63), (16, 48, 70), (17, 56, 78) })
+        {
+            var gain = StarForce.Gain(wand, stars);
+            Assert.AreEqual(attack, gain.Attack, $"attack at {stars} stars");
+            Assert.AreEqual(magic, gain.MagicAttack, $"magic at {stars} stars");
+        }
+        // the example of the biligame wiki: 99 total attack gives +2 on the first star, then 101 gives +3
+        Assert.AreEqual(2, StarForce.Gain(Weapon(99), 1).Attack);
+        Assert.AreEqual(5, StarForce.Gain(Weapon(99), 2).Attack);
+    }
+
+    // The flame is not in the snowball's base: the same weapon at 17 stars, with and without a +60 attack flame line (enough to cross a /50
+    // step if it were counted), through the worn-gear path: the attack differs by exactly the flame line.
+    [TestMethod]
+    public void WeaponSnowballIgnoresTheFlame()
+    {
+        var wand = new ItemData { ItemId = 1372207, Slot = "Wp", ReqLevel = 140, Atk = 93, Mad = 153 };
+        var items = new Dictionary<int, ItemData> { [wand.ItemId] = wand };
+        double Attack(EquipEnhance enhance) => StatAggregator.Aggregate(WornGear.Modifiers(
+            new[] { new EquipPiece { Uid = 1, ItemId = wand.ItemId, Enhance = enhance } }, items, new Dictionary<int, SetData>())).Value(StatKey.ATT);
+
+        double plain = Attack(new EquipEnhance { Stars = 17 });
+        double flamed = Attack(new EquipEnhance { Stars = 17, Flame = new List<EnhanceLine> { new(StatKey.ATT, StatValueType.FLAT, 60, 5) } });
+        Assert.AreEqual(93 + 56, plain); // the base and the 17 star attack
+        Assert.AreEqual(60, flamed - plain);
+    }
+
+    // The 17 star attack of the 138 and 150 weapon brackets is one more than the wiki's increment table (8 and 9); 160 and 200 are unchanged (9 and 13).
+    [TestMethod]
+    public void SeventeenStarWeaponCellsOfTheTwoLowBrackets()
+    {
+        int Step17(int level) => StarForce.Gain(Weapon(100, reqLevel: level), 17).Attack - StarForce.Gain(Weapon(100, reqLevel: level), 16).Attack;
+        Assert.AreEqual(8, Step17(140));
+        Assert.AreEqual(9, Step17(150));
+        Assert.AreEqual(9, Step17(160));
+        Assert.AreEqual(13, Step17(200));
+    }
+
+    // A glove gets +1 attack and +1 magic attack at the stars 5, 7, 9, 11, 13, 14 and 15 (7 in all), on top of the table (nothing below 16 for armour);
+    // a piece that is not a glove does not.
+    [TestMethod]
+    public void GlovesGetOneExtraAttackAndMagicAttackAtSevenStars()
+    {
+        var glove = new ItemData { Slot = "Gv", ReqLevel = 140 };
+        int[] expected = { 0, 0, 0, 0, 1, 1, 2, 2, 3, 3, 4, 4, 5, 6, 7 };
+        for (int stars = 1; stars <= 15; stars++)
+        {
+            var gain = StarForce.Gain(glove, stars);
+            Assert.AreEqual(expected[stars - 1], gain.Attack, $"attack at {stars} stars");
+            Assert.AreEqual(expected[stars - 1], gain.MagicAttack, $"magic at {stars} stars");
+        }
+        // 16 stars on use the table (8, then 9): 15 stars carry 7, 17 stars 7 + 17
+        Assert.AreEqual(24, StarForce.Gain(glove, 17).Attack);
+        Assert.AreEqual(24, StarForce.Gain(glove, 17).MagicAttack);
+        Assert.AreEqual(5, StarForce.Gain(glove, 13).Attack); // falling back to 13 stars loses the 14 and 15 star bonus
+        foreach (string slot in new[] { "Cp", "MaPn", "So", "Sr" })
+            Assert.AreEqual(0, StarForce.Gain(new ItemData { Slot = slot, ReqLevel = 140 }, 15).Attack, slot);
     }
 }

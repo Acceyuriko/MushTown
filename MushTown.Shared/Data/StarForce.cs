@@ -22,8 +22,6 @@ public static class StarForce
 
     private sealed class Stats
     {
-        public double WeaponAttackBase { get; set; }
-        public int WeaponAttackFlat { get; set; }
         public int[] LowMain { get; set; } = Array.Empty<int>();
         public int[] LowMaxHp { get; set; } = Array.Empty<int>();
         public Dictionary<string, int[][]> Weapon { get; set; } = new();
@@ -44,10 +42,18 @@ public static class StarForce
         _ => 5,
     };
 
-    // The odds of the next star (level-independent). Clamped to the table.
-    public static StarForceStep Step(int stars) => StarForceTable.Step(stars);
+    // The odds of the next star (level-independent), with the Sunny Sunday event on (StarForceEvent): a guaranteed star is a sure
+    // success; below the cut line the destroy chance is lower and the cut part is a fail instead. Clamped to the table.
+    public static StarForceStep Step(int stars)
+    {
+        var step = StarForceTable.Step(stars);
+        if (StarForceEvent.IsGuaranteed(stars)) return step with { Success = 100, Fail = 0, Destroy = 0 };
+        if (stars >= StarForceEvent.DestroyCutBelow) return step;
+        double destroy = step.Destroy * (100 - StarForceEvent.DestroyCutPct) / 100;
+        return step with { Fail = step.Fail + step.Destroy - destroy, Destroy = destroy };
+    }
 
-    // The meso one attempt costs (stars -> stars+1) for a piece of this requirement level. Four rounds to 100 meso.
+    // The base meso of one attempt (stars -> stars+1) for a piece of this requirement level (no event). Four rounds to 100 meso.
     public static long Cost(int stars, int reqLevel)
     {
         int s = Math.Clamp(stars, 0, MaxStars - 1);
@@ -75,11 +81,21 @@ public static class StarForce
     // x^2.7 of the §3.10 cost formula.
     private static double Pow(int n) => Math.Pow(n, 2.7);
 
-    // The cost of one Safeguard attempt: the base cost times 3 (section 3.11). Safeguard is only allowed at 15-17 stars.
-    public static long SafeguardCost(int stars, int reqLevel) => Cost(stars, reqLevel) * 3;
+    // The meso one attempt really takes: the base cost with the event discount (rounded to 100 meso), plus, when Safeguard is on and
+    // allowed, 200% of the base cost (not discounted: base*0.7 + base*2, section 3.11 and the event report 1.2).
+    public static long Charge(int stars, int reqLevel, bool safeguard)
+    {
+        long cost = Cost(stars, reqLevel);
+        long discounted = Discounted(cost);
+        return safeguard && CanSafeguard(stars) ? discounted + cost * 2 : discounted;
+    }
 
-    // Safeguard is offered at 15, 16 and 17 stars (the 15->16, 16->17 and 17->18 attempts).
-    public static bool CanSafeguard(int stars) => stars is 15 or 16 or 17;
+    // A cost with the event discount, rounded to 100 meso with .5 up, in whole numbers (see StarForceEvent.CostDiscountPct).
+    public static long Discounted(long cost) => (cost * (100 - StarForceEvent.CostDiscountPct) + 5000) / 10000 * 100;
+
+    // Safeguard is offered at 15, 16 and 17 stars (the 15->16, 16->17 and 17->18 attempts), except where the event makes the
+    // attempt a sure success (it can not destroy, so the switch is off and nothing is charged for it).
+    public static bool CanSafeguard(int stars) => stars is 15 or 16 or 17 && !StarForceEvent.IsGuaranteed(stars);
 
     // One roll of the next star. Roll is a uniform value in [0, 1). Destroy is impossible while the step has no destroy
     // chance; Safeguard turns the destroy outcome into a fail (section 3.11).
@@ -93,10 +109,16 @@ public static class StarForce
         return safeguard ? StarForceOutcome.Fail : StarForceOutcome.Destroy;
     }
 
+    // The stars of a glove (not Superior: this game has none) that add 1 attack and 1 magic attack on top of the table: 5, 7, 9, 11,
+    // 13, 14 and 15, 7 in all (maplestorywiki Stat Tables, .dsh/research/starforce-glove-weapon-snowball.md 1.1). Unverified (未核实):
+    // namu has one line "attack or magic" that may mean only one of the two is added.
+    private static readonly int[] GloveBonusStars = { 5, 7, 9, 11, 13, 14, 15 };
+
     // The star increments a piece of this item has after `stars` stars: main stat (to the four stats), attack, magic attack,
     // MaxHP and flat defense points. Any piece that is not a weapon gets the same attack and magic attack, whatever its own
-    // Atk and Mad are. A weapon gets attack only when its own Atk is not 0 and magic attack only when its own Mad is not 0;
-    // each one per star below 16 is floor(ownBase*0.02+1). A weapon at 26-30 stars
+    // Atk and Mad are (a glove also gets the GloveBonusStars). A weapon gets attack only when its own Atk is not 0 and magic attack
+    // only when its own Mad is not 0; each one per star below 16 is floor(currentAttack/50)+1, where the current attack is its base
+    // plus the star attack of the stars before (it snowballs; the flame is not in it: Gain reads only the item and the star count, and scrolls do not exist here). A weapon at 26-30 stars
     // reads 0 because the wiki has no weapon column there (section 3.12). Defense is the section 3.13 recurrence: each
     // star adds floor(currentDefense/20)+1 flat points, and currentDefense grows from the piece's own base ItemData.Def,
     // so it snowballs. A weapon (Wp) adds none.
@@ -106,8 +128,7 @@ public static class StarForce
         int main = 0, attack = 0, magic = 0, maxHp = 0, def = 0;
         bool weapon = item.Slot == "Wp";
         bool giveAttack = !weapon || item.Atk != 0, giveMagic = !weapon || item.Mad != 0;
-        int lowWeaponAttack = (int)Math.Floor(item.Atk * Data.WeaponAttackBase + Data.WeaponAttackFlat);
-        int lowWeaponMagic = (int)Math.Floor(item.Mad * Data.WeaponAttackBase + Data.WeaponAttackFlat);
+        int currentAttack = item.Atk, currentMagic = item.Mad;
         int[][] high = Bracket(item, weapon);
         for (int s = 1; s <= n; s++)
         {
@@ -115,8 +136,9 @@ public static class StarForce
             {
                 main += Data.LowMain[s - 1];
                 maxHp += Data.LowMaxHp[s - 1];
-                if (weapon && giveAttack) attack += lowWeaponAttack;
-                if (weapon && giveMagic) magic += lowWeaponMagic;
+                if (weapon && giveAttack) { int add = currentAttack / 50 + 1; attack += add; currentAttack += add; }
+                if (weapon && giveMagic) { int add = currentMagic / 50 + 1; magic += add; currentMagic += add; }
+                if (item.Slot == "Gv" && Array.IndexOf(GloveBonusStars, s) >= 0) { attack++; magic++; }
             }
             else if (s - 16 < high.Length)
             {
