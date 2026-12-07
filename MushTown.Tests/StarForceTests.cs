@@ -103,6 +103,7 @@ public class StarForceTests
         var thirty = StarForce.Gain(Armor(), 30);
         Assert.AreEqual(103, thirty.MainStat);   // + 16-22 at +9, 23-30 at 0
         Assert.AreEqual(255, thirty.Attack);     // the armour attack column 16-30
+        Assert.AreEqual(255, thirty.MagicAttack); // magic attack is the same number, whatever the piece's own Mad is
         Assert.AreEqual(260, thirty.MaxHp);      // no MaxHP after 15 star
         Assert.AreEqual(40, thirty.Defense);     // base 0: +1 a star to 20 stars, then +2 to 40
     }
@@ -150,24 +151,48 @@ public class StarForceTests
     {
         var ten = StarForce.Gain(Weapon(100), 10);
         Assert.AreEqual(30, ten.Attack);
+        Assert.AreEqual(0, ten.MagicAttack); // a weapon with no Mad gets no magic attack
         Assert.AreEqual(25, ten.MainStat);
 
         var fifteen = StarForce.Gain(Weapon(100), 15);
         Assert.AreEqual(45, fifteen.Attack);
+        Assert.AreEqual(0, fifteen.MagicAttack);
     }
 
-    // The aggregator records: a magic weapon's attack goes to MATT, four main stats and MaxHP are flat; only armour gets
-    // flat defense (a weapon has no DEF).
+    // The aggregator records: a weapon with both Atk and Mad gets an ATT record and a MATT record, each from its own base
+    // (Atk 10: 1 a star, Mad 100: 3 a star); four main stats and MaxHP are flat; only armour gets flat defense (a weapon has no DEF).
     [TestMethod]
-    public void ModifiersMapWeaponAttackToMagicWhenMadIsHigher()
+    public void ModifiersGiveAWeaponWithBothAttacksAnAttRecordAndAMattRecord()
     {
         var mods = StarForce.Modifiers(Weapon(atk: 10, mad: 100), 15).ToList();
+        Assert.IsTrue(mods.Any(m => m.Key == StatKey.ATT && m.Type == StatValueType.FLAT && m.Value == 15));
         Assert.IsTrue(mods.Any(m => m.Key == StatKey.MATT && m.Type == StatValueType.FLAT && m.Value == 45));
-        Assert.IsFalse(mods.Any(m => m.Key == StatKey.ATT));
         Assert.AreEqual(4, mods.Count(m => m.Key is StatKey.STR or StatKey.DEX or StatKey.INT or StatKey.LUK));
         Assert.IsFalse(mods.Any(m => m.Key == StatKey.DEF)); // a weapon gets no DEF
 
         var armor = StarForce.Modifiers(Armor(), 15).ToList();
         Assert.IsTrue(armor.Any(m => m.Key == StatKey.DEF && m.Type == StatValueType.FLAT && m.Value == 15)); // base 0: 1 point x 15 stars
+    }
+
+    // A dagger (Atk only) gets no magic attack record; a wand with both gets both.
+    [TestMethod]
+    public void ModifiersGiveAWeaponOnlyTheAttacksItOwns()
+    {
+        var dagger = StarForce.Modifiers(Weapon(atk: 100), 17).ToList();
+        Assert.IsTrue(dagger.Any(m => m.Key == StatKey.ATT));
+        Assert.IsFalse(dagger.Any(m => m.Key == StatKey.MATT));
+
+        var staff = StarForce.Modifiers(Weapon(atk: 0, mad: 100), 17).ToList();
+        Assert.IsFalse(staff.Any(m => m.Key == StatKey.ATT));
+        Assert.IsTrue(staff.Any(m => m.Key == StatKey.MATT));
+    }
+
+    // A mage hat (Atk 0, Mad 0) at 17 stars gets attack and magic attack, both 17 (the armour column 16-17: 8 + 9).
+    [TestMethod]
+    public void ModifiersGiveAnArmourWithNoOwnAttackBothAttacks()
+    {
+        var mods = StarForce.Modifiers(Armor(), 17).ToList();
+        Assert.AreEqual(17, mods.Single(m => m.Key == StatKey.ATT).Value);
+        Assert.AreEqual(17, mods.Single(m => m.Key == StatKey.MATT).Value);
     }
 }

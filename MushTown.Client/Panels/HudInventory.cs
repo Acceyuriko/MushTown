@@ -380,7 +380,8 @@ public partial class MushTownGame
         var o = new GameObject();
         o.Add(new Rect(r));
         o.Add(new Slot { OnClick = () => ClickSlot(itemKind, index()) });
-        o.Add(new ItemTip(() => count() == 0 ? 0 : ItemId(itemKind, index()))); // the empty cell shows no tip
+        o.Add(new ItemTip(() => count() == 0 ? 0 : ItemId(itemKind, index()), // the empty cell shows no tip
+            itemKind == "equip" ? () => _save?.Slots[_slot] is { } chara ? Inventory.PieceAt(chara, index()) : null : null)); // an equip cell is one piece
         Func<int> liveId = () => count() == 0 ? 0 : ItemId(itemKind, index());
         if (itemKind == "dec")
         {

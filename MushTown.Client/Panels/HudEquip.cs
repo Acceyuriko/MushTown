@@ -249,7 +249,7 @@ public sealed class EquipWindow : UiWindow
             o.Add(new Rect(box));
             o.Add(new Button { OnClick = () => ClickWorn(slot, id) });
             o.Add(new Grab(() => true));
-            o.Add(new ItemTip(() => id));
+            o.Add(new ItemTip(() => id, IsDeco ? null : () => EquipSlots.WornPieces(_game.Chara!, _game.Items).FirstOrDefault(x => x.Slot == slot).Piece)); // the worn piece in this box
             int cosmetic = _game.CouponBust(id);
             if (cosmetic != 0)
                 o.Add(new LookBust(() => cosmetic, (gfx, rect, c) => _game.DrawLookBust(gfx, rect, c)));

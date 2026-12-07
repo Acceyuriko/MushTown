@@ -470,7 +470,7 @@ public partial class MushTownGame
     }
 
     // key names the row for selection and the double-click: the item id of a stacking row, the piece's Uid of an equipment row.
-    private GameObject ShopRow(Rectangle rect, bool inv, int id, int key, string name, int count, string price, string legacyId, string tab, Action act)
+    private GameObject ShopRow(Rectangle rect, bool inv, int id, int key, string name, int count, string price, string legacyId, string tab, Action act, EquipPiece? piece = null)
     {
         var o = PanelButton(rect, legacyId, () => ShopRowClicked(key, inv, tab, act), ButtonKind.Click);
         o.Add(new ShopRowArt(() => inv ? _shopInvSelId == key : _shopSelId == key && _shopSelTab == tab,
@@ -496,7 +496,7 @@ public partial class MushTownGame
         }
         o.Add(new ShopPriceLine(inv ? "Sell" : "", price, _shopLay.Get("priceX", 56),
             _shopLay.Get("priceY", 24), _shopLay.Get("priceH", 14)));
-        o.Add(new ItemTip(() => id));
+        o.Add(new ItemTip(() => id, piece == null ? null : () => piece)); // an equipment row is one piece: its tip shows that piece
         return o;
     }
 
@@ -617,7 +617,7 @@ public partial class MushTownGame
                         if (piece != null) BuyBackPieceFromShop(piece); // one piece, one row: no quantity
                         else if (count > 1) OpenQuantityPopup(false, id, tab, back: true);
                         else BuyBackFromShop(id, tab, 1);
-                    }), i, false));
+                    }, piece), i, false));
             }
         }
         body.AddChild(ShopScrollBar(false));
@@ -630,9 +630,10 @@ public partial class MushTownGame
         {
             var (id, count, uid) = bag[i];
             var def = _items[id];
+            var piece = uid == 0 ? null : _save?.Slots[_slot] is { } chara ? Inventory.FindBagPiece(chara, uid) : null;
             body.AddChild(ShopScrollRow(ShopRow(ShopInvRowRect(0), true, id, uid != 0 ? uid : id, def.Name, count,
                 $"{Shop.SellPrice(def.Price):#,##0}", "shopinvsell" + i, "",
-                () => { if (uid != 0) SellPieceToShop(uid); else OpenQuantityPopup(true, id, kind); }), i, true));
+                () => { if (uid != 0) SellPieceToShop(uid); else OpenQuantityPopup(true, id, kind); }, piece), i, true));
         }
         body.AddChild(ShopScrollBar(true));
 

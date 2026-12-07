@@ -390,11 +390,17 @@ public sealed class HoverTip : Component
 
 // The item tooltip of one cell: the game draws the box of whichever cell the
 // mouse is on, so a bag slot and a quickslot share the same component. The cell
-// only says which item it holds (0 = empty, no tip).
+// says which item it holds (0 = empty, no tip) and, for a piece of equipment, which piece
+// (null = no piece: a shop shelf, a cash item; the tip then shows the item alone).
 public sealed class ItemTip : Component
 {
     private readonly Func<int> _id;
-    public ItemTip(Func<int> id) => _id = id;
+    public Func<EquipPiece?>? Piece { get; }
+    public ItemTip(Func<int> id, Func<EquipPiece?>? piece = null)
+    {
+        _id = id;
+        Piece = piece;
+    }
     public int Id() => _id();
 }
 

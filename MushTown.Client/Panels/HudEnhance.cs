@@ -320,7 +320,7 @@ public sealed class EnhanceWindow : UiWindow
         Row(page, center - 20, y, 40, () => stars.ToString("00"), TextAlign.Center, ink, LabelFont.SmallBold);
     }
 
-    // The bonus table of the NEXT star's increments (the four main stats share one value, Attack and Defense are flat
+    // The bonus table of the NEXT star's increments (the four main stats share one value, Attack, Magic Attack and Defense are flat
     // points). A stat whose next-star increment is 0 gets no row. At the 30-star cap there is no next star, so no table.
     private void AddStarStatTable(GameObject page)
     {
@@ -334,15 +334,16 @@ public sealed class EnhanceWindow : UiWindow
         var next = StarForce.Gain(item, stars + 1);
         var rows = new List<(string Name, int Value)>
         {
-            ("STR", next.MainStat - now.MainStat),
-            ("DEX", next.MainStat - now.MainStat),
-            ("INT", next.MainStat - now.MainStat),
-            ("LUK", next.MainStat - now.MainStat),
-            ("Max HP", next.MaxHp - now.MaxHp),
-            ("Attack", next.Attack - now.Attack),
+            (EnhanceText.Name(StatKey.STR), next.MainStat - now.MainStat),
+            (EnhanceText.Name(StatKey.DEX), next.MainStat - now.MainStat),
+            (EnhanceText.Name(StatKey.INT), next.MainStat - now.MainStat),
+            (EnhanceText.Name(StatKey.LUK), next.MainStat - now.MainStat),
+            (EnhanceText.Name(StatKey.MAX_HP), next.MaxHp - now.MaxHp),
+            (EnhanceText.Name(StatKey.ATT), next.Attack - now.Attack),
+            (EnhanceText.Name(StatKey.MATT), next.MagicAttack - now.MagicAttack),
         };
-        rows.Add(("Defense", next.Defense - now.Defense));
-        int nameRight = _lay.Get("statNameRight", 187), nameW = 60;
+        rows.Add((EnhanceText.Name(StatKey.DEF), next.Defense - now.Defense));
+        int nameRight = _lay.Get("statNameRight", 187), nameW = _lay.Get("statNameW", 110);
         int valueLeft = _lay.Get("statValueLeft", 196), valueW = 80;
         int rowY = _lay.Get("statRowY", 345), rowStep = _lay.Get("statRowStep", 16);
         int shown = 0;
@@ -367,8 +368,8 @@ public sealed class EnhanceWindow : UiWindow
         {
             var line = flame[i];
             int y = rowY + i * step;
-            Row(page, nameR - nameW, y, nameW, () => KeyName(line.Key), TextAlign.Right, Grey);
-            Row(page, _lay.Get("flameValueRight", 300) - valueW, y, valueW, () => Amount(line), TextAlign.Right, Grey);
+            Row(page, nameR - nameW, y, nameW, () => EnhanceText.Name(line.Key), TextAlign.Right, Grey);
+            Row(page, _lay.Get("flameValueRight", 300) - valueW, y, valueW, () => EnhanceText.Amount(line), TextAlign.Right, Grey);
         }
         Art(page, _lay.Get("flameCostX", 11), _lay.Get("flameCostY", 491), "ui/ench_flame_cost.png");
         DeadButton(page, "ui/ench_btn_flame_d.png");
@@ -390,7 +391,7 @@ public sealed class EnhanceWindow : UiWindow
             int y = rowY + i * step;
             if (grade != PotentialGrade.None)
                 Art(page, iconX, y + 1, $"ui/ench_gradeicon_{(int)grade - 1}.png"); // 10x10 badge, level with the line
-            Row(page, textX, y, textW, () => KeyName(line.Key) + " " + Amount(line), TextAlign.Left, Grey);
+            Row(page, textX, y, textW, () => EnhanceText.Name(line.Key) + " " + EnhanceText.Amount(line), TextAlign.Left, Grey);
         }
         Art(page, _lay.Get("potCostX", 10), _lay.Get("potCostY", 460), "ui/ench_pot_cost.png");
         DeadButton(page, "ui/ench_btn_pot_d.png");
@@ -432,20 +433,6 @@ public sealed class EnhanceWindow : UiWindow
     private static string Signed(int value) => "+" + value;
 
     private static string Percent(double pct) => pct.ToString("0.##") + "%";
-
-    // One flame or potential line's number, with the percent sign on a percent record.
-    private static string Amount(EnhanceLine line) =>
-        (line.Value >= 0 ? "+" : "") + line.Value + (line.Type == StatValueType.PERCENT ? "%" : "");
-
-    // The names a flame or a potential line shows. Only the stat keys this ticket's demo lines carry have a short name;
-    // the flame ticket (T-20261114000514) and the potential ticket (T-20261114000515) add the rest with their own tables.
-    private static string KeyName(StatKey key) => key switch
-    {
-        StatKey.INT => "INT",
-        StatKey.MAX_HP => "Max HP",
-        StatKey.MATT => "Magic ATT",
-        _ => key.ToString(),
-    };
 
     private void LoadArt()
     {

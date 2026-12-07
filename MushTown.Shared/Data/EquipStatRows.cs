@@ -1,0 +1,46 @@
+namespace MushTown.Shared;
+
+// One stat row of an equipment tooltip: the total and where it comes from. Base is the item's own number, Star the Star Force increments of
+// the piece, Flame the flame lines of the piece. Percent rows (a percent flame line) have no base or star.
+public readonly record struct StatRow(string Label, bool Percent, int Base, int Star, int Flame)
+{
+    public int Total => Base + Star + Flame;
+}
+
+// The stat rows of one piece, in tooltip order. The names and the first rows follow the reference picture (equip-tooltip-reference-gms.png):
+// STR, DEX, INT, LUK, Attack Power, Magic ATT, Defense, Speed. The stats the picture does not show come after them, in this order: Max HP,
+// Max MP, Magic Defense, Accuracy, Avoidability, Jump (the order and the names are UNVERIFIED). Then a row per percent flame line.
+// A row is there when any of its three parts is not 0. A piece that was never enhanced (Enhance null) reads 0 stars and no lines.
+// The star part is StarForce.Modifiers, the same records the stat snapshot adds, so the tooltip and the panel agree.
+public static class EquipStatRows
+{
+    private static string Name(StatKey key) => EnhanceText.Name(key);
+
+    public static List<StatRow> Of(ItemData item, EquipEnhance? enhance)
+    {
+        var star = new Dictionary<StatKey, int>();
+        if (enhance is { Stars: > 0 })
+            foreach (var m in StarForce.Modifiers(item, enhance.Stars)) star[m.Key] = star.GetValueOrDefault(m.Key) + (int)m.Value;
+        var flame = (enhance?.Flame ?? new List<EnhanceLine>()).Where(l => l.Type == StatValueType.FLAT)
+            .GroupBy(l => l.Key).ToDictionary(g => g.Key, g => g.Sum(l => l.Value));
+
+        // label, the key that stars and flame lines of this row carry (null = none do), the item's own number
+        var table = new (string Label, StatKey? Key, int Base)[]
+        {
+            (Name(StatKey.STR), StatKey.STR, item.Str), (Name(StatKey.DEX), StatKey.DEX, item.Dex), (Name(StatKey.INT), StatKey.INT, item.Int), (Name(StatKey.LUK), StatKey.LUK, item.Luk),
+            (Name(StatKey.ATT), StatKey.ATT, item.Atk), (Name(StatKey.MATT), StatKey.MATT, item.Mad), (Name(StatKey.DEF), StatKey.DEF, item.Def),
+            (Name(StatKey.SPEED), StatKey.SPEED, item.Speed),
+            (Name(StatKey.MAX_HP), StatKey.MAX_HP, item.MaxHp), (Name(StatKey.MAX_MP), StatKey.MAX_MP, item.MaxMp), ("Magic Defense", null, item.Mdd),
+            ("Accuracy", null, item.Acc), ("Avoidability", null, item.Eva), (Name(StatKey.JUMP), StatKey.JUMP, item.Jump),
+        };
+        var rows = new List<StatRow>();
+        foreach (var (label, key, baseValue) in table)
+        {
+            int s = key is { } k1 ? star.GetValueOrDefault(k1) : 0, f = key is { } k2 ? flame.GetValueOrDefault(k2) : 0;
+            if (baseValue != 0 || s != 0 || f != 0) rows.Add(new StatRow(label, false, baseValue, s, f));
+        }
+        foreach (var group in (enhance?.Flame ?? new List<EnhanceLine>()).Where(l => l.Type == StatValueType.PERCENT).GroupBy(l => l.Key))
+            rows.Add(new StatRow(EnhanceText.Name(group.Key), true, 0, 0, group.Sum(l => l.Value)));
+        return rows;
+    }
+}

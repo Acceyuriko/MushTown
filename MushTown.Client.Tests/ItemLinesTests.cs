@@ -37,4 +37,16 @@ public class ItemLinesTests
         var potion = new ItemData { Hp = 50, Mp = 0 }; // a potion's own description says what it restores
         Assert.AreEqual(0, ItemLines.Detail(potion).Count);
     }
+
+    [TestMethod]
+    public void JobAllows_ReadsTheFirstJobClassOfTheJobId()
+    {
+        var mageGear = new ItemData { ReqJob = 2 };
+        Assert.IsTrue(ItemLines.JobAllows(mageGear, 210)); // Fire/Poison Mage
+        Assert.IsFalse(ItemLines.JobAllows(mageGear, 110)); // Hero
+        Assert.IsFalse(ItemLines.JobAllows(mageGear, 510)); // a pirate
+        Assert.IsTrue(ItemLines.JobAllows(new ItemData { ReqJob = 0 }, 110)); // Shared: every job
+        Assert.IsTrue(ItemLines.JobAllows(new ItemData { ReqJob = 1 | 2 }, 210));
+        Assert.IsTrue(ItemLines.JobAllows(mageGear, 0)); // job 0: no character on show, no red
+    }
 }

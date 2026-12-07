@@ -8,6 +8,9 @@ namespace MushTown.Exporter;
 // art with the names baked in). The item tooltip frame (UIToolTip.img) is the
 // box a hovered item opens. The file names must match the client
 // (MushTown.Client/Panels/HudStat.cs).
+// The equipment tooltip's star row (T-20261207093046) uses two stars from UIToolTip.img/Item/Equip/textIcon/starForce: `empty` (etip_star_empty.png)
+// and `star` (etip_star.png, the gold one). Re-run `panel stat` (or `export`) after pulling this change. The tooltip's text colors are WZ values
+// read once into EquipTip (UIToolTip.img/Item/Equip/font): starForce/normal FFCC00 for the star part, bonusStat/normal 0AE3AD for the flame part.
 public static partial class Export
 {
     public static bool ExportStatUi(WzRoot ui, string outDir)
@@ -34,16 +37,15 @@ public static partial class Export
         foreach (string piece in new[] { "nw", "ne", "sw", "se", "n", "s", "w", "e", "c" })
             files.Add(($"UIToolTip.img/Default/frame/flexible/{piece}", $"tip_{piece}.png"));
         // The equipment tooltip (UIToolTip.img/Item/Equip): the left frame, the set frame on the right,
-        // the category bar (the job row), the icon box and the empty star.
+        // the icon box and the stars.
         foreach (string part in new[] { "top", "mid", "btm", "line" })
             files.Add(($"UIToolTip.img/Item/Equip/frame/common/{part}", $"etip_{part}.png"));
-        foreach (string part in new[] { "w", "c", "e" })
-            files.Add(($"UIToolTip.img/Item/Equip/frame/common/category/{part}", $"etip_cat_{part}.png"));
         foreach (string part in new[] { "top", "mid", "btm", "line" })
             files.Add(($"UIToolTip.img/Item/Equip/frame/set/{part}", $"etip_set_{part}.png"));
         files.Add(("UIToolTip.img/Item/Equip/itemIcon/base", "etip_icon_base.png"));
         files.Add(("UIToolTip.img/Item/Equip/itemIcon/shade", "etip_icon_shade.png"));
         files.Add(("UIToolTip.img/Item/Equip/textIcon/starForce/empty", "etip_star_empty.png"));
+        files.Add(("UIToolTip.img/Item/Equip/textIcon/starForce/star", "etip_star.png"));
         foreach ((string node, string file) in files)
             if (!UiPng.Save(ui, node, Path.Combine(outDir, "ui", file)))
                 return false;

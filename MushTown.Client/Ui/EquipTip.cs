@@ -8,6 +8,8 @@ namespace MushTown.Client;
 // item; when the item belongs to a set, a second frame on its right shows
 // the set. The bag and the equipment window both reach it through Tips.
 // Every number is in layouts/panel-itemtip.json.
+// The Required Job is red when the job on show can not wear the item (the old job bar showed the jobs the item is not for in red; it did not
+// compare with the character, and the Required Level never had a red). Gear with no required level (all cash gear) has no star row.
 public sealed class EquipTip : Component
 {
     // The tooltip text colors (UIToolTip.img/Item/Equip/font/common).
@@ -15,61 +17,66 @@ public sealed class EquipTip : Component
     private static readonly Color Gray = new(183, 191, 197);
     private static readonly Color Dark = new(133, 145, 159);
     private static readonly Color Emphasis = new(255, 204, 0);
-    private static readonly Color Red = new(205, 12, 12); // the job bar's unwearable jobs: the color of the reference picture (the WZ font "red" is orange)
+    private static readonly Color Flame = new(10, 227, 173); // the flame part of a stat (font/bonusStat/normal 0AE3AD)
+    private static readonly Color Red = new(205, 12, 12); // a job the item is not for: the color of the reference picture (the WZ font "red" is orange)
 
     private const int StarsPerBlock = 5;
+    private const int StarsPerRow = 15; // three groups of five
 
     private readonly Func<IReadOnlyCollection<int>?> _worn;
+    private readonly Func<int> _job; // the job id of the character on show
     private readonly IReadOnlyDictionary<int, SetData> _sets;
     private readonly PanelLayout _lay;
 
-    public EquipTip(Func<IReadOnlyCollection<int>?> worn, IReadOnlyDictionary<int, SetData> sets, PanelLayout lay)
+    public EquipTip(Func<IReadOnlyCollection<int>?> worn, Func<int> job, IReadOnlyDictionary<int, SetData> sets, PanelLayout lay)
     {
         _worn = worn;
+        _job = job;
         _sets = sets;
         _lay = lay;
     }
 
-    public void Draw(UiGfx gfx, TipAnchor anchor, ItemData item)
+    public void Draw(UiGfx gfx, TipAnchor anchor, ItemData item, EquipPiece? piece)
     {
         var set = SetRules.Of(item, _sets);
         int leftW = gfx.Tex("ui/etip_top.png").Width;
         int setW = set == null ? 0 : gfx.Tex("ui/etip_set_top.png").Width;
         int gap = set == null ? 0 : _lay.Get("setGap", 4);
 
-        var stats = new List<string>();
-        if (item.Category != "") stats.Add("Equipment Category: " + item.Category);
-        if (item.AttackSpeed != 0) stats.Add("Attack Speed: " + StatTables.AttackSpeedStage(item.AttackSpeed));
-        stats.AddRange(ItemLines.Bonuses(item));
+        var info = new List<string>();
+        if (item.Category != "") info.Add("Equipment Category: " + item.Category);
+        if (item.AttackSpeed != 0) info.Add("Attack Speed: " + StatTables.AttackSpeedStage(item.AttackSpeed));
+        var rows = EquipStatRows.Of(item, piece?.Enhance);
         var desc = item.Desc.Length == 0 ? new List<string>() : gfx.Ui.Wrap(item.Desc, _lay.Get("descW", 290));
         int lineGap = _lay.Get("lineGap", 16);
-        int leftH = _lay.Get("textY", 216) + stats.Count * lineGap
+        int leftH = _lay.Get("textY", 219) + (info.Count + rows.Count) * lineGap
             + (desc.Count > 0 ? _lay.Get("descGap", 8) + desc.Count * lineGap : 0)
             + _lay.Get("portraitH", 96) + gfx.Tex("ui/etip_btm.png").Height;
         int h = Math.Max(leftH, set == null ? 0 : SetHeight(gfx, set)); // the two frames are as tall as the taller one
 
         var box = anchor.At(gfx, leftW + gap + setW, h);
-        DrawLeft(gfx, box.X, box.Y, leftW, h, item, stats, desc);
+        DrawLeft(gfx, box.X, box.Y, leftW, h, item, piece, info, rows, desc);
         if (set != null) DrawSet(gfx, box.X + leftW + gap, box.Y, h, set);
     }
 
-    private void DrawLeft(UiGfx gfx, int x, int y, int w, int h, ItemData item, List<string> stats, List<string> desc)
+    private void DrawLeft(UiGfx gfx, int x, int y, int w, int h, ItemData item, EquipPiece? piece, List<string> info, List<StatRow> rows, List<string> desc)
     {
         Frame(gfx, "etip", x, y, h);
         int margin = _lay.Get("marginX", 15);
 
-        // 25 empty stars: three blocks of five, then two (the star force is not a system here)
-        var star = gfx.Tex("ui/etip_star_empty.png");
-        int block = StarsPerBlock * star.Width, blockGap = _lay.Get("starBlockGap", 10);
-        int rowGap = _lay.Get("starRowGap", 8);
-        for (int row = 0; row < 2; row++)
+        // the star row: groups of five, three groups a row (two rows for a 30-star piece, fewer for a lower cap); the gold ones are the stars it has.
+        // Gear with no required level can not be enhanced: no stars. (Every cash gear piece in assets/item has ReqLevel 0, so this covers cash gear.)
+        int stars = piece?.Enhance?.Stars ?? 0, max = item.ReqLevel == 0 ? 0 : StarForce.MaxStarsFor(item.ReqLevel);
+        var empty = gfx.Tex("ui/etip_star_empty.png");
+        var gold = gfx.Tex("ui/etip_star.png");
+        int blockGap = _lay.Get("starBlockGap", 10), rowGap = _lay.Get("starRowGap", 8);
+        for (int row = 0, first = 0; first < max; row++, first += StarsPerRow)
         {
-            int blocks = row == 0 ? 3 : 2;
-            int sx = x + (w - (blocks * block + (blocks - 1) * blockGap)) / 2;
-            int sy = y + _lay.Get("starsY", 10) + row * (star.Height + rowGap);
-            for (int b = 0; b < blocks; b++)
-                for (int s = 0; s < StarsPerBlock; s++)
-                    gfx.Sb.Draw(star, new Vector2(sx + b * (block + blockGap) + s * star.Width, sy), Color.White);
+            int count = Math.Min(StarsPerRow, max - first), blocks = (count + StarsPerBlock - 1) / StarsPerBlock;
+            int sx = x + (w - (count * empty.Width + (blocks - 1) * blockGap)) / 2;
+            int sy = y + _lay.Get("starsY", 10) + row * (empty.Height + rowGap);
+            for (int s = 0; s < count; s++)
+                gfx.Sb.Draw(first + s < stars ? gold : empty, new Vector2(sx + s * empty.Width + s / StarsPerBlock * blockGap, sy), Color.White);
         }
 
         Centered(gfx, item.Name, x, w, y + _lay.Get("nameY", 48), White, _lay.Get("nameFont", 14));
@@ -84,32 +91,26 @@ public sealed class EquipTip : Component
         gfx.Sb.Draw(art, new Rectangle(ix + (box.Width - art.Width * scale) / 2, iy + (box.Height - art.Height * scale) / 2, art.Width * scale, art.Height * scale), Color.White);
         gfx.Sb.Draw(gfx.Tex("ui/etip_icon_shade.png"), new Vector2(ix, iy), Color.White);
 
-        // the requirements next to the icon
-        int rx = x + _lay.Get("reqX", 111), rx2 = rx + _lay.Get("reqCol2X", 96);
-        Text(gfx, $"REQ LV : {item.ReqLevel}", rx, y + _lay.Get("reqLvY", 92), Emphasis);
-        int r1 = y + _lay.Get("reqRow1Y", 114), r2 = y + _lay.Get("reqRow2Y", 132);
-        Text(gfx, $"REQ STR : {item.ReqStr:000}", rx, r1, Gray);
-        Text(gfx, $"REQ DEX : {item.ReqDex:000}", rx2, r1, Gray);
-        Text(gfx, $"REQ LUK : {item.ReqLuk:000}", rx, r2, Gray);
-        Text(gfx, $"REQ INT : {item.ReqInt:000}", rx2, r2, Gray);
-
-        // the job bar: five names, the ones that can wear the item lit
-        int by = y + _lay.Get("jobY", 176);
-        int bw = w - margin * 2;
-        JobBar(gfx, new Rectangle(x + margin, by, bw, gfx.Tex("ui/etip_cat_c.png").Height));
-        var names = ItemLines.JobBar.Select(gfx.Ui.GetSmall).ToList(); // the free width is shared evenly between the names
-        int free = bw - names.Sum(t => t.Width), used = 0;
-        for (int i = 0; i < names.Count; i++)
+        // the requirements under the icon
+        int vx = x + _lay.Get("reqValueX", 110);
+        Text(gfx, "Required Job", x + margin, y + _lay.Get("reqJobY", 172), Gray);
+        Text(gfx, ItemLines.JobText(item), vx, y + _lay.Get("reqJobY", 172), ItemLines.JobAllows(item, _job()) ? White : Red); // red: this character's job can not wear it
+        if (item.ReqLevel > 0) // no required level: no row (not "Lv. 0")
         {
-            gfx.Sb.Draw(names[i], new Vector2(x + margin + used + free * (i + 1) / (names.Count + 1), by + _lay.Get("jobTextY", 1)), ItemLines.JobLit(item, i) ? White : Red);
-            used += names[i].Width;
+            Text(gfx, "Required Level", x + margin, y + _lay.Get("reqLevelY", 188), Gray);
+            Text(gfx, $"Lv. {item.ReqLevel}", vx, y + _lay.Get("reqLevelY", 188), White);
         }
-        Line(gfx, "etip", x, y + _lay.Get("line2Y", 206));
+        Line(gfx, "etip", x, y + _lay.Get("line2Y", 209));
 
-        int ty = y + _lay.Get("textY", 216), lineGap = _lay.Get("lineGap", 16);
-        foreach (string text in stats)
+        int ty = y + _lay.Get("textY", 219), lineGap = _lay.Get("lineGap", 16);
+        foreach (string text in info)
         {
             Text(gfx, text, x + margin, ty, White);
+            ty += lineGap;
+        }
+        foreach (var row in rows)
+        {
+            DrawStatRow(gfx, x, ty, row);
             ty += lineGap;
         }
         if (desc.Count > 0) ty += _lay.Get("descGap", 8);
@@ -119,6 +120,20 @@ public sealed class EquipTip : Component
             ty += lineGap;
         }
         // the blank area under the text is kept for the portrait
+    }
+
+    // "STR      +172 (5 +103 +64)": the label, the total in white, then the parts in brackets: the item's own number white, the star
+    // part gold, the flame part blue. A part that is 0 is left out, the item's own number never is.
+    private void DrawStatRow(UiGfx gfx, int x, int y, StatRow row)
+    {
+        Text(gfx, row.Label, x + _lay.Get("marginX", 15), y, Gray);
+        string unit = row.Percent ? "%" : "";
+        int tx = x + _lay.Get("statValueX", 115);
+        tx += Text(gfx, $"+{row.Total}{unit}", tx, y, White) + _lay.Get("statGap", 4);
+        tx += Text(gfx, $"({row.Base}{unit}", tx, y, White);
+        if (row.Star != 0) tx += Text(gfx, $" +{row.Star}{unit}", tx, y, Emphasis);
+        if (row.Flame != 0) tx += Text(gfx, $" +{row.Flame}{unit}", tx, y, Flame);
+        Text(gfx, ")", tx - _lay.Get("statCloseTrim", 5), y, White);
     }
 
     private int SetHeight(UiGfx gfx, SetData set)
@@ -173,18 +188,13 @@ public sealed class EquipTip : Component
     private static void Line(UiGfx gfx, string stem, int x, int y) =>
         gfx.Sb.Draw(gfx.Tex($"ui/{stem}_line.png"), new Vector2(x, y), Color.White);
 
-    // The job bar art: a left end, a repeated middle, a right end.
-    private static void JobBar(UiGfx gfx, Rectangle r)
+    // Draws one run of text; returns its width, so the next run of the row starts after it.
+    private static int Text(UiGfx gfx, string text, int x, int y, Color color)
     {
-        var w = gfx.Tex("ui/etip_cat_w.png");
-        var e = gfx.Tex("ui/etip_cat_e.png");
-        gfx.Sb.Draw(w, new Vector2(r.X, r.Y), Color.White);
-        gfx.Sb.Draw(gfx.Tex("ui/etip_cat_c.png"), new Rectangle(r.X + w.Width, r.Y, r.Width - w.Width - e.Width, r.Height), Color.White);
-        gfx.Sb.Draw(e, new Vector2(r.Right - e.Width, r.Y), Color.White);
+        var tex = gfx.Ui.GetSmall(text);
+        gfx.Sb.Draw(tex, new Vector2(x, y), color);
+        return tex.Width;
     }
-
-    private static void Text(UiGfx gfx, string text, int x, int y, Color color) =>
-        gfx.Sb.Draw(gfx.Ui.GetSmall(text), new Vector2(x, y), color);
 
     // px 0 is the small tip font, the others a sized font.
     private static void Centered(UiGfx gfx, string text, int x, int w, int y, Color color, int px)

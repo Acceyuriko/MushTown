@@ -151,6 +151,13 @@ public partial class MushTownGame
         {
             var equip = (EquipWindow)WindowFor(HotkeyAction.Equip)!;
             if (shotScreen == "decorations") equip.ShowOutfits();
+            if (shotScreen == "equipui" && (_shot.Stars >= 0 || _shot.Flame)) // every worn piece carries the staged numbers the tooltip shows (hover one)
+                foreach (var worn in _save!.Slots[_slot]!.Gear!)
+                    worn.Enhance = new EquipEnhance
+                    {
+                        Stars = Math.Max(0, _shot.Stars),
+                        Flame = _shot.Flame ? StagedFlame() : new List<EnhanceLine>(),
+                    };
             if (shotScreen is "damageskins" or "damageskinsempty" or "damageskinsselect" or "damageskinsdeleted" or "damageskinsask")
             {
                 if (shotScreen != "damageskinsempty")
@@ -392,13 +399,7 @@ public partial class MushTownGame
         {
             Stars = _shot.Stars >= 0 ? _shot.Stars : 17,
             Grade = PotentialGrade.Epic,
-            Flame = new List<EnhanceLine>
-            {
-                new(StatKey.INT, StatValueType.FLAT, 24, 4),
-                new(StatKey.INT, StatValueType.FLAT, 18, 3),
-                new(StatKey.MAX_HP, StatValueType.FLAT, 180, 5),
-                new(StatKey.MATT, StatValueType.FLAT, 12, 3),
-            },
+            Flame = StagedFlame(),
             Potential = new List<EnhanceLine>
             {
                 new(StatKey.INT, StatValueType.PERCENT, 6, 2),
@@ -408,6 +409,15 @@ public partial class MushTownGame
         };
         return piece.Uid;
     }
+
+    // The four staged flame lines of the shots (--screen enhance, --flame): flat INT twice, Max HP, Magic Attack.
+    private static List<EnhanceLine> StagedFlame() => new()
+    {
+        new(StatKey.INT, StatValueType.FLAT, 24, 4),
+        new(StatKey.INT, StatValueType.FLAT, 18, 3),
+        new(StatKey.MAX_HP, StatValueType.FLAT, 180, 5),
+        new(StatKey.MATT, StatValueType.FLAT, 12, 3),
+    };
 
     // --twin: two gloves of one kind in the bag, the numbers on the second only; returns the Uid of the one the window shows.
     private int PoseTwinGloves() => StageTwinGloves()[_shot.Twin].Uid;

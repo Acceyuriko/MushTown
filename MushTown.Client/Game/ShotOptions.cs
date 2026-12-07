@@ -18,6 +18,7 @@ public sealed record ShotOptions
     public int Job { get; set; } // --job <id>: which class the shot poses (stat and skill shots: the demo plays it)
     public int SkillTab { get; set; } = 1; // --skilltab: which tab the skill window opens on (0 beginner, 1 Warrior, ...)
     public EnhancePage? Tab { get; set; } // --tab <star|flame|potential>: which page the enhancement window opens on (null = Star Force)
+    public bool Flame { get; set; } // --flame (with --screen equipui): the worn gloves also carry the staged flame lines
     public int Twin { get; set; } = -1; // --twin <plain|strong> (0 plain, 1 strong): the enhancement shot shows one of two same-kind gloves in the bag
     public int Stars { get; set; } = -1; // --stars <0..30>: the enhancement shot's staged star count (default 17)
     public int BLevel { get; set; } = -1; // --blevel <0..60>: the level of every boost node of the shot's character (Matrix boost nodes; -1: they stay at their free level, 0)

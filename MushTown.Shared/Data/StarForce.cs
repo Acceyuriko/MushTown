@@ -5,8 +5,9 @@ namespace MushTown.Shared;
 
 // What one star of Star Force adds to a piece, summed over the stars it already has. Every number is a total of the
 // increments, not a per-star value. MainStat is added to STR, DEX, INT and LUK all (the star page's six-row table shows
-// the four equal); Defense is a flat count of defense points (section 3.13), never a percent.
-public readonly record struct StarForceGain(int MainStat, int Attack, int MaxHp, int Defense);
+// the four equal); Defense is a flat count of defense points (section 3.13), never a percent. Attack and MagicAttack are
+// separate numbers (.dsh/research/starforce-attack-attribution.md).
+public readonly record struct StarForceGain(int MainStat, int Attack, int MagicAttack, int MaxHp, int Defense);
 
 // What one enhancement attempt did. Safeguard turns a Destroy roll into a Fail.
 public enum StarForceOutcome { Fail, Success, Destroy }
@@ -92,18 +93,21 @@ public static class StarForce
         return safeguard ? StarForceOutcome.Fail : StarForceOutcome.Destroy;
     }
 
-    // The star increments a piece of this item has after `stars` stars: main stat (to the four stats), attack, MaxHP and
-    // flat defense points. A weapon's attack per star below 16 is floor(baseAttack*0.02+1); a weapon at 26-30 stars
+    // The star increments a piece of this item has after `stars` stars: main stat (to the four stats), attack, magic attack,
+    // MaxHP and flat defense points. Any piece that is not a weapon gets the same attack and magic attack, whatever its own
+    // Atk and Mad are. A weapon gets attack only when its own Atk is not 0 and magic attack only when its own Mad is not 0;
+    // each one per star below 16 is floor(ownBase*0.02+1). A weapon at 26-30 stars
     // reads 0 because the wiki has no weapon column there (section 3.12). Defense is the section 3.13 recurrence: each
     // star adds floor(currentDefense/20)+1 flat points, and currentDefense grows from the piece's own base ItemData.Def,
     // so it snowballs. A weapon (Wp) adds none.
     public static StarForceGain Gain(ItemData item, int stars)
     {
         int n = Math.Clamp(stars, 0, MaxStarsFor(item.ReqLevel));
-        int main = 0, attack = 0, maxHp = 0, def = 0;
+        int main = 0, attack = 0, magic = 0, maxHp = 0, def = 0;
         bool weapon = item.Slot == "Wp";
-        int baseAttack = Math.Max(item.Atk, item.Mad);
-        int lowWeaponAttack = (int)Math.Floor(baseAttack * Data.WeaponAttackBase + Data.WeaponAttackFlat);
+        bool giveAttack = !weapon || item.Atk != 0, giveMagic = !weapon || item.Mad != 0;
+        int lowWeaponAttack = (int)Math.Floor(item.Atk * Data.WeaponAttackBase + Data.WeaponAttackFlat);
+        int lowWeaponMagic = (int)Math.Floor(item.Mad * Data.WeaponAttackBase + Data.WeaponAttackFlat);
         int[][] high = Bracket(item, weapon);
         for (int s = 1; s <= n; s++)
         {
@@ -111,12 +115,14 @@ public static class StarForce
             {
                 main += Data.LowMain[s - 1];
                 maxHp += Data.LowMaxHp[s - 1];
-                if (weapon) attack += lowWeaponAttack;
+                if (weapon && giveAttack) attack += lowWeaponAttack;
+                if (weapon && giveMagic) magic += lowWeaponMagic;
             }
             else if (s - 16 < high.Length)
             {
                 main += high[s - 16][0];
-                attack += high[s - 16][1];
+                if (giveAttack) attack += high[s - 16][1];
+                if (giveMagic) magic += high[s - 16][1];
             }
         }
         if (!weapon)
@@ -125,11 +131,11 @@ public static class StarForce
             for (int s = 1; s <= n; s++) d += d / 20 + 1;
             def = d - item.Def;
         }
-        return new StarForceGain(main, attack, maxHp, def);
+        return new StarForceGain(main, attack, magic, maxHp, def);
     }
 
-    // The aggregator records of a piece's star increments. The four main stats all get MainStat; a weapon's (or a magic
-    // glove's) attack is magic attack when the piece's Mad is above its Atk, else physical attack; defense is a flat count.
+    // The aggregator records of a piece's star increments. The four main stats all get MainStat; attack goes to ATT and
+    // magic attack to MATT, each one as its own record (see Gain for who gets which); defense is a flat count.
     public static IEnumerable<StatModifier> Modifiers(ItemData item, int stars)
     {
         var g = Gain(item, stars);
@@ -141,8 +147,8 @@ public static class StarForce
             yield return new(StatKey.LUK, StatValueType.FLAT, g.MainStat, StatSource.Equipment);
         }
         if (g.MaxHp != 0) yield return new(StatKey.MAX_HP, StatValueType.FLAT, g.MaxHp, StatSource.Equipment);
-        if (g.Attack != 0)
-            yield return new(item.Mad > item.Atk ? StatKey.MATT : StatKey.ATT, StatValueType.FLAT, g.Attack, StatSource.Equipment);
+        if (g.Attack != 0) yield return new(StatKey.ATT, StatValueType.FLAT, g.Attack, StatSource.Equipment);
+        if (g.MagicAttack != 0) yield return new(StatKey.MATT, StatValueType.FLAT, g.MagicAttack, StatSource.Equipment);
         if (g.Defense != 0) yield return new(StatKey.DEF, StatValueType.FLAT, g.Defense, StatSource.Equipment);
     }
 

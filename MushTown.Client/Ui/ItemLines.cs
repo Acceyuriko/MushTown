@@ -13,12 +13,14 @@ public static class ItemLines
         (1, "Warrior"), (2, "Magician"), (4, "Bowman"), (8, "Thief"), (16, "Pirate"),
     };
 
-    // The five jobs of the equipment tooltip's job bar (no Beginner), one per reqJob bit. A job lights up when
-    // the item asks for it; reqJob 0 means every job.
-    public static readonly string[] JobBar = Array.ConvertAll(Jobs, j => j.Name);
+    // The equipment tooltip's Required Job: "Shared" when any job can wear it, else the job names the item asks for.
+    public static string JobText(ItemData data) =>
+        data.ReqJob == 0 ? "Shared" : string.Join(", ", Jobs.Where(j => (data.ReqJob & j.Bit) != 0).Select(j => j.Name));
 
-    public static bool JobLit(ItemData data, int i) =>
-        data.ReqJob == 0 || (data.ReqJob & Jobs[i].Bit) != 0;
+    // Whether the job (a class id such as 210) can wear the item: the first digit of the id is the first-job class, one reqJob bit each.
+    // Job 0 means no character on show (the tip is drawn without one): nothing is flagged, so the answer is yes.
+    public static bool JobAllows(ItemData data, int jobId) =>
+        jobId == 0 || data.ReqJob == 0 || (data.ReqJob & (1 << (jobId / 100 - 1))) != 0;
 
     // A potion's own String.wz description already says what it restores, so
     // only a worn equip's max HP/MP (Hp/Mp are the potion heal) gets a line.

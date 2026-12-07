@@ -30,7 +30,7 @@ public sealed class Tips : Component, IDrawable
         var anchor = Owner.Get<TipAnchor>()!; // the tip layer carries it: every tip lands the same way
         if (gfx.Hovered?.Get<LifeTip>() is LifeTip life) life.DrawAt(gfx, anchor);
         if (gfx.Hovered?.Get<HoverTip>() is HoverTip text) text.DrawAt(gfx, anchor); // Scene.Draw fills gfx.Hovered first
-        if (_cursorFree() && gfx.Hovered?.Get<ItemTip>() is ItemTip item) DrawItem(gfx, anchor, item.Id());
+        if (_cursorFree() && gfx.Hovered?.Get<ItemTip>() is ItemTip item) DrawItem(gfx, anchor, item.Id(), item.Piece?.Invoke());
         if (_cursorFree() && gfx.Hovered?.Get<StatTip>() is StatTip stat) stat.DrawAt(gfx, anchor, _statLay);
         if (_cursorFree() && gfx.Hovered?.Get<SkillTip>() is SkillTip skill) skill.DrawAt(gfx, anchor);
         if (_cursorFree() && gfx.Hovered?.Get<NodeTip>() is NodeTip node) node.DrawAt(gfx, anchor);
@@ -39,12 +39,12 @@ public sealed class Tips : Component, IDrawable
     // The item tooltip: the icon, the name, the bonuses and the description of
     // the cell whose ItemTip is hovered. It reuses the official box and the
     // detail pane of the stat window, sized to the text.
-    private void DrawItem(UiGfx gfx, TipAnchor anchor, int itemId)
+    private void DrawItem(UiGfx gfx, TipAnchor anchor, int itemId, EquipPiece? piece)
     {
         if (itemId == 0 || !_items.TryGetValue(itemId, out var item)) return; // an empty or unknown cell has nothing to show
         if (item.Slot != null) // gear has its own tooltip (and the set pane)
         {
-            Owner.Get<EquipTip>()!.Draw(gfx, anchor, item);
+            Owner.Get<EquipTip>()!.Draw(gfx, anchor, item, piece);
             return;
         }
         var name = gfx.Ui.GetSmall(item.Name);
