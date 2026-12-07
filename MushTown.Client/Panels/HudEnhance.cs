@@ -283,7 +283,7 @@ public sealed class EnhanceWindow : UiWindow
     // equipment slots or the bag (its record goes with it); the slot goes back to empty.
     private void DestroyPiece(CharaSlot chara, EquipPiece piece)
     {
-        if (!chara.Gear!.Remove(piece)) Inventory.RemovePiece(chara, piece.Uid);
+        chara.DestroyPiece(piece.Uid);
         _selectedUid = 0;
     }
 

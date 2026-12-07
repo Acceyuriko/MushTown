@@ -1,4 +1,5 @@
 using MushTown.Client;
+using MushTown.Shared;
 
 namespace MushTown.Client.Tests;
 
@@ -56,5 +57,93 @@ public class ShopBuybackTests
         list.Add(100, 1, "cash");
         list.Take(100, "cash");
         Assert.AreEqual(0, list.Count);
+    }
+
+    [TestMethod]
+    public void EquipPieces_AreOneRowEach_AndKeepTheirPiece()
+    {
+        var plain = new EquipPiece { Uid = 1, ItemId = 100 };
+        var strong = new EquipPiece { Uid = 2, ItemId = 100, Enhance = new EquipEnhance { Stars = 5 } };
+        var list = new ShopBuybackList();
+        list.AddPiece(plain);
+        list.AddPiece(strong);
+        list.Add(100, 2, "use"); // a stacking row of the same item id stays apart from the pieces
+
+        Assert.AreEqual(3, list.Count);
+        Assert.AreSame(plain, list.Rows[0].piece);
+        Assert.AreSame(strong, list.Rows[1].piece);
+        Assert.AreEqual(1, list.Rows[1].count);
+        Assert.AreEqual("equip", list.Rows[1].tab);
+
+        list.Take(plain);
+
+        Assert.AreEqual(2, list.Count);
+        Assert.AreSame(strong, list.Rows[0].piece);
+        Assert.AreEqual(2, list.Rows[1].count);
+    }
+
+    [TestMethod]
+    public void SellThenBuyBack_AnEnhancedPiece_ComesBackWithItsUidAndStars()
+    {
+        var chara = new CharaSlot { Mesos = 1000 };
+        Inventory.Add(chara, "equip", 100, 2);
+        var plain = Inventory.PieceAt(chara, 0)!;
+        var strong = Inventory.PieceAt(chara, 1)!;
+        strong.Enhance = new EquipEnhance { Stars = 17 };
+        var list = new ShopBuybackList();
+
+        Assert.IsTrue(Shop.SellPiece(chara, strong.Uid, 100)); // the sell row's path
+        list.AddPiece(strong);
+        Assert.IsNull(Inventory.FindBagPiece(chara, strong.Uid));
+
+        var row = list.Rows.Single(); // the buy-back row's path
+        Assert.IsTrue(Shop.BuyBack(chara, row.piece!, 100));
+        list.Take(row.piece!);
+
+        Assert.AreEqual(0, list.Count);
+        var back = Inventory.FindBagPiece(chara, strong.Uid)!;
+        Assert.AreSame(strong, back);
+        Assert.AreEqual(17, back.Enhance!.Stars);
+        Assert.IsNull(Inventory.FindBagPiece(chara, plain.Uid)!.Enhance);
+    }
+
+    // The enhancement window's destroy is CharaSlot.DestroyPiece: the piece leaves the worn list, or the bag when it is not worn.
+    [TestMethod]
+    public void Destroy_ByUid_RemovesOnlyThatPiece_WornOrBagged()
+    {
+        var chara = new CharaSlot();
+        chara.Gear = new List<EquipPiece> { chara.NewPiece(100) };
+        Inventory.Add(chara, "equip", 100, 1);
+        var worn = chara.Gear[0];
+        var bagged = Inventory.PieceAt(chara, 0)!;
+        worn.Enhance = new EquipEnhance { Stars = 5 };
+        bagged.Enhance = new EquipEnhance { Stars = 9 };
+
+        Assert.IsTrue(chara.DestroyPiece(worn.Uid)); // the worn one
+        Assert.AreEqual(0, chara.Gear.Count);
+        Assert.AreSame(bagged, Inventory.FindBagPiece(chara, bagged.Uid));
+        Assert.AreEqual(9, bagged.Enhance.Stars);
+
+        Assert.IsTrue(chara.DestroyPiece(bagged.Uid)); // the bagged one
+        Assert.IsFalse(chara.DestroyPiece(bagged.Uid)); // already gone
+        Assert.IsNull(chara.FindPiece(bagged.Uid));
+        Assert.IsNull(chara.FindPiece(worn.Uid));
+    }
+
+    [TestMethod]
+    public void Destroy_OneOfTwoBaggedPieces_LeavesTheOtherWithItsStars()
+    {
+        var chara = new CharaSlot();
+        Inventory.Add(chara, "equip", 100, 2);
+        var first = Inventory.PieceAt(chara, 0)!;
+        var second = Inventory.PieceAt(chara, 1)!;
+        second.Enhance = new EquipEnhance { Stars = 12 };
+
+        Assert.IsTrue(chara.DestroyPiece(first.Uid));
+
+        Assert.IsNull(chara.FindPiece(first.Uid));
+        Assert.AreSame(second, chara.FindPiece(second.Uid));
+        Assert.AreEqual(12, second.Enhance!.Stars);
+        Assert.AreEqual(1, Inventory.Used(chara, "equip"));
     }
 }

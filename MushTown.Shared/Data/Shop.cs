@@ -22,6 +22,14 @@ public static class Shop
         return true;
     }
 
+    // Buys a sold piece back: the same piece (same Uid, same enhancement) goes into the EQUIP bag, at the item price. A short purse or a full bag: no change.
+    public static bool BuyBack(CharaSlot chara, EquipPiece piece, long price)
+    {
+        if (chara.Mesos < price || !Inventory.AddPiece(chara, piece)) return false;
+        chara.Mesos -= price;
+        return true;
+    }
+
     // Sells one piece of equipment (by its Uid) out of the EQUIP bag, with its enhancement: the price is the item's, half as always.
     public static bool SellPiece(CharaSlot chara, int uid, long price)
     {

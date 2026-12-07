@@ -368,7 +368,7 @@ public partial class MushTownGame
         if (RootOf(_uiScene.TopAt(gx, gy)) != window.Host) return false;
         if (!window.ItemSlotContains(gx, gy)) return false;
         int id, uid;
-        if (WornHeld) { if (_wornHeldCash) return false; id = _wornHeldId; uid = Chara!.Gear!.First(p => p.ItemId == id).Uid; } // A2: a worn hand knows only the item id, so the first worn piece of it goes in
+        if (WornHeld) { if (_wornHeldCash || _wornHeldUid == 0) return false; id = _wornHeldId; uid = _wornHeldUid; }
         else if (!_hand.Empty && _hand.Kind == "equip") { id = _hand.Id; uid = _hand.Uid; }
         else return false;
         if (!window.CanEnhancePiece(id)) return false;

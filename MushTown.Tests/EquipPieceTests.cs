@@ -224,4 +224,105 @@ public sealed class EquipPieceTests
             File.Delete(oldPath);
         }
     }
+
+    [TestMethod]
+    public void DropAndPickUp_PutsTheSamePieceBack()
+    {
+        var (chara, _, strong) = TwoGloves();
+
+        Assert.IsTrue(Inventory.RemovePiece(chara, strong.Uid)); // dropped: the piece leaves the bag (the ground drop keeps it)
+        Assert.IsNull(Inventory.FindBagPiece(chara, strong.Uid));
+        Assert.IsTrue(Inventory.AddPiece(chara, strong)); // picked up
+
+        var back = Inventory.FindBagPiece(chara, strong.Uid)!;
+        Assert.AreSame(strong, back);
+        Assert.AreEqual(5, back.Enhance!.Stars);
+        Assert.AreEqual(2, Inventory.Used(chara, "equip"));
+    }
+
+    [TestMethod]
+    public void BuyBack_ReturnsTheSoldPiecesAsTheyWere_AtTheItemPrice()
+    {
+        var (chara, plain, strong) = TwoGloves();
+        chara.Mesos = 1000;
+        Assert.IsTrue(Shop.SellPiece(chara, strong.Uid, 100));
+        Assert.AreEqual(1050, chara.Mesos);
+
+        Assert.IsTrue(Shop.BuyBack(chara, strong, 100));
+
+        Assert.AreEqual(950, chara.Mesos);
+        Assert.AreSame(strong, Inventory.FindBagPiece(chara, strong.Uid));
+        Assert.AreEqual(5, strong.Enhance!.Stars);
+        Assert.IsNull(plain.Enhance);
+    }
+
+    [TestMethod]
+    public void BuyBack_ShortPurseOrFullBag_ChangesNothing()
+    {
+        var chara = new CharaSlot { Mesos = 99 };
+        var piece = chara.NewPiece(Glove);
+        Assert.IsFalse(Shop.BuyBack(chara, piece, 100));
+        Assert.AreEqual(99, chara.Mesos);
+        Assert.AreEqual(0, Inventory.Used(chara, "equip"));
+
+        chara.Mesos = 1000;
+        chara.Bag(Enumerable.Repeat(Sword, Inventory.Capacity).ToArray());
+        Assert.IsFalse(Shop.BuyBack(chara, piece, 100));
+        Assert.AreEqual(1000, chara.Mesos);
+        Assert.AreEqual(Inventory.Capacity, Inventory.Used(chara, "equip"));
+    }
+
+    [TestMethod]
+    public void WornPieces_NamesThePieceInEachBox()
+    {
+        var chara = new CharaSlot().Wear(Glove, Sword);
+        var defs = Defs();
+
+        var worn = EquipSlots.WornPieces(chara, defs);
+
+        CollectionAssert.AreEqual(new[] { "gloves", "weapon" }, worn.Select(x => x.Slot).ToArray());
+        Assert.AreSame(chara.Gear![0], worn[0].Piece);
+        Assert.AreSame(chara.Gear![1], worn[1].Piece);
+        CollectionAssert.AreEqual(EquipSlots.Worn(chara, defs), worn.Select(x => (x.Slot, x.Piece.ItemId)).ToList());
+    }
+
+    [TestMethod]
+    public void WearAndTakeOff_AnEnhancedPiece_KeepsItsStars()
+    {
+        var (chara, _, strong) = TwoGloves();
+
+        Assert.IsTrue(Progression.WearPiece(chara, strong.Uid, Defs()));
+        Assert.AreEqual(5, chara.Gear!.Single().Enhance!.Stars);
+        Assert.IsTrue(Progression.TakeOffPiece(chara, strong.Uid));
+
+        Assert.AreEqual(5, Inventory.FindBagPiece(chara, strong.Uid)!.Enhance!.Stars);
+    }
+
+    [TestMethod]
+    public void TakeIn_ADropThatCarriesAPiece_PutsThatPieceBack()
+    {
+        var (chara, _, strong) = TwoGloves();
+        Inventory.RemovePiece(chara, strong.Uid); // dropped
+
+        Assert.IsTrue(Inventory.TakeIn(chara, "equip", Glove, 1, strong));
+
+        Assert.AreSame(strong, Inventory.FindBagPiece(chara, strong.Uid));
+        Assert.AreEqual(5, strong.Enhance!.Stars);
+    }
+
+    [TestMethod]
+    public void TakeIn_ADropWithoutAPiece_MakesANewOne_AndAFullBagRefuses()
+    {
+        var chara = new CharaSlot();
+
+        Assert.IsTrue(Inventory.TakeIn(chara, "equip", Sword, 1, null));
+        var made = Inventory.PieceAt(chara, 0)!;
+        Assert.AreEqual(Sword, made.ItemId);
+        Assert.IsNull(made.Enhance);
+
+        chara.Bag(Enumerable.Repeat(Glove, Inventory.Capacity - 1).ToArray());
+        Assert.IsFalse(Inventory.TakeIn(chara, "equip", Sword, 1, null));
+        Assert.IsFalse(Inventory.TakeIn(chara, "equip", Glove, 1, new EquipPiece { Uid = 99, ItemId = Glove }));
+        Assert.AreEqual(Inventory.Capacity, Inventory.Used(chara, "equip"));
+    }
 }

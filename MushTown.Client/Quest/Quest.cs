@@ -279,6 +279,20 @@ public partial class MushTownGame
                 _shopScroll.SetLeft(0, _shopScroll.LeftMax(_shopStock.Count));
                 _shopSelId = _shopStock[_shopScroll.Left(0)];
             }
+            else if (shotName.Contains("equiptwin")) // two gloves of one kind in the bag (the second staged with stars): the Equip tab lists a row per piece
+            {
+                var twins = StageTwinGloves();
+                _shopInvTab = 0;
+                if (shotName.Contains("buyback")) // the strong one is sold through the real path and waits on the buy-back list
+                {
+                    SellPieceToShop(twins[1].Uid);
+                    _shopTab = 1;
+                    _shopSelId = twins[1].Uid;
+                    _shopSelTab = "equip";
+                }
+                else _shopInvSelId = twins[1].Uid;
+                _shopScroll.SetInv(0, _shopScroll.InvMax(ShopInvRows())); // the gloves are the last rows of the Equip list: scroll to them
+            }
             else if (shotName.Contains("invuse"))
             {
                 _shopInvTab = 1;

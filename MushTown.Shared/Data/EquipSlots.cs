@@ -59,11 +59,19 @@ public static class EquipSlots
 
     // The worn gear: every known slot fills its box; an overall fills Top and
     // locks Bottom so no pants can be worn under it.
-    public static List<(string Slot, int Id)> Worn(CharaSlot chara, IReadOnlyDictionary<int, ItemData> defs)
+    public static List<(string Slot, int Id)> Worn(CharaSlot chara, IReadOnlyDictionary<int, ItemData> defs) =>
+        WornPieces(chara, defs).Select(x => (x.Slot, x.Piece.ItemId)).ToList();
+
+    // The same list with the piece in each box, for the callers that must name the piece (pick it up, take it off).
+    public static List<(string Slot, EquipPiece Piece)> WornPieces(CharaSlot chara, IReadOnlyDictionary<int, ItemData> defs)
     {
-        var list = new List<(string, int)>();
+        var list = new List<(string, EquipPiece)>();
         foreach (var piece in chara.Gear ?? new List<EquipPiece>())
-            Add(list, chara, piece.ItemId, defs, cash: false);
+        {
+            var one = new List<(string Slot, int Id)>();
+            Add(one, chara, piece.ItemId, defs, cash: false);
+            foreach (var (slot, _) in one) list.Add((slot, piece));
+        }
         return list;
     }
 

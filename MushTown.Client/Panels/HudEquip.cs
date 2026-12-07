@@ -247,7 +247,7 @@ public sealed class EquipWindow : UiWindow
             var data = items[id];
             var o = new GameObject();
             o.Add(new Rect(box));
-            o.Add(new Button { OnClick = () => ClickWorn(id) });
+            o.Add(new Button { OnClick = () => ClickWorn(slot, id) });
             o.Add(new Grab(() => true));
             o.Add(new ItemTip(() => id));
             int cosmetic = _game.CouponBust(id);
@@ -263,9 +263,10 @@ public sealed class EquipWindow : UiWindow
     }
 
     // A click on a worn item picks it up. Dropping it on the bag takes it off.
-    private void ClickWorn(int id)
+    private void ClickWorn(string slot, int id)
     {
-        _game.PickUpWorn(id, IsDeco);
+        int uid = IsDeco ? 0 : EquipSlots.WornPieces(_game.Chara!, _game.Items).First(x => x.Slot == slot).Piece.Uid; // the piece in this box
+        _game.PickUpWorn(id, IsDeco, uid);
     }
 
     // The Damage Skins page: the current skin at the top, then the 7x5
@@ -622,6 +623,7 @@ public sealed class EquipWindow : UiWindow
 public partial class MushTownGame
 {
     private int _wornHeldId;
+    private int _wornHeldUid; // the worn piece in hand (0 for a cash item or a damage skin, which are no pieces)
     private bool _wornHeldCash;
 
     internal bool WornHeld => _wornHeldId != 0;
@@ -629,10 +631,11 @@ public partial class MushTownGame
     // A worn item can be picked up while neither hand holds anything. Any
     // later click is a drop or puts the piece back (HudBar handles that
     // before a button can run).
-    internal void PickUpWorn(int id, bool cash)
+    internal void PickUpWorn(int id, bool cash, int uid = 0)
     {
         if (!_hand.Empty || Holding) return;
         _wornHeldId = id;
+        _wornHeldUid = uid;
         _wornHeldCash = cash;
     }
 
@@ -643,6 +646,7 @@ public partial class MushTownGame
         // the popup it just grabbed and the drag would end at once.
         bool held = WornHeld;
         _wornHeldId = 0;
+        _wornHeldUid = 0;
         _wornHeldCash = false;
         if (held && WindowFor(HotkeyAction.Equip) is { } window) window.Dirty = true; // a picked-up skin cell loses its highlight
     }
@@ -656,14 +660,14 @@ public partial class MushTownGame
             ? data.Cosmetic
             : 0;
 
-    internal bool TakeOffWorn(int id, bool cash)
+    internal bool TakeOffWorn()
     {
         if (Chara is not { } chara) return false;
-        bool changed = cash ? Progression.TakeOffCashFashion(chara, id, _items) : Progression.TakeOffPiece(chara, chara.Gear!.First(p => p.ItemId == id).Uid); // A2: a worn hand knows only the item id
+        bool changed = _wornHeldCash ? Progression.TakeOffCashFashion(chara, _wornHeldId, _items) : Progression.TakeOffPiece(chara, _wornHeldUid);
         if (!changed) return false;
         SaveChara();
         PlaySfx("click");
-        if (!cash)
+        if (!_wornHeldCash)
         {
             PushBuild(); // gear stats changed
             PushName(); // the name plate reads the worn gear too

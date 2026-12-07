@@ -169,7 +169,7 @@ public partial class MushTownGame
         if (shotScreen == "enhance") // the enhancement window: --tab picks the page, --stars picks the star count (default 17) on the first worn piece
         {
             var enh = (EnhanceWindow)WindowFor(HotkeyAction.EnhanceEquip)!;
-            int uid = PoseEnhance();
+            int uid = _shot.Twin >= 0 ? PoseTwinGloves() : PoseEnhance(EquipSlots.WornPieces(_save!.Slots[_slot]!, _items).FirstOrDefault().Piece);
             enh.ShowPage(_shot.Tab ?? EnhancePage.Star);
             ShowWindow(HotkeyAction.EnhanceEquip);
             if (uid != 0) enh.SelectPiece(uid);
@@ -385,12 +385,9 @@ public partial class MushTownGame
     // --screen enhance: the first worn piece of the demo carries the numbers the three pages show (17 stars, a four-line
     // flame, an Epic potential; --stars overrides the star count). They are staged for the picture only: the tickets named
     // in HudEnhance.cs own the real rolls, and the window reads whatever the piece's record holds. Returns the piece's Uid.
-    private int PoseEnhance()
+    private int PoseEnhance(EquipPiece? piece)
     {
-        var chara = _save!.Slots[_slot]!;
-        var worn = EquipSlots.Worn(chara, _items);
-        if (worn.Count == 0) return 0;
-        var piece = chara.Gear!.First(p => p.ItemId == worn[0].Id);
+        if (piece == null) return 0;
         piece.Enhance = new EquipEnhance
         {
             Stars = _shot.Stars >= 0 ? _shot.Stars : 17,
@@ -410,5 +407,18 @@ public partial class MushTownGame
             },
         };
         return piece.Uid;
+    }
+
+    // --twin: two gloves of one kind in the bag, the numbers on the second only; returns the Uid of the one the window shows.
+    private int PoseTwinGloves() => StageTwinGloves()[_shot.Twin].Uid;
+
+    // Two gloves of one kind in the bag (plain, strong); the staged numbers sit on the strong one only.
+    private List<EquipPiece> StageTwinGloves()
+    {
+        var chara = _save!.Slots[_slot]!;
+        Inventory.Add(chara, "equip", ItemData.StarterGloves, 2);
+        var gloves = chara.GearBag!.Where(p => p?.ItemId == ItemData.StarterGloves).Select(p => p!).TakeLast(2).ToList();
+        PoseEnhance(gloves[1]);
+        return gloves;
     }
 }

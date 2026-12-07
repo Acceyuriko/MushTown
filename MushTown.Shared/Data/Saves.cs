@@ -260,4 +260,8 @@ public sealed class CharaSlot
     // The piece with this Uid, worn or in the bag; null when this character has none.
     public EquipPiece? FindPiece(int uid) =>
         Gear?.FirstOrDefault(p => p.Uid == uid) ?? GearBag?.FirstOrDefault(p => p?.Uid == uid);
+
+    // The piece is gone for good (a Star Force destroy): it leaves the worn list, or the bag when it is not worn. False when this character has none.
+    public bool DestroyPiece(int uid) =>
+        Gear?.RemoveAll(p => p.Uid == uid) > 0 || Inventory.RemovePiece(this, uid);
 }

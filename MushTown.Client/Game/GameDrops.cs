@@ -128,20 +128,25 @@ public partial class MushTownGame
         else // the server only drops known ids
         {
             string tab = DropBagRule.FromSource(gone?.Tab ?? "", _items[id]);
-            if (!Inventory.Add(chara, tab, id, count))
+            var piece = gone?.Piece;
+            if (!Inventory.TakeIn(chara, tab, id, count, piece))
             {
                 // A second pickup can arrive before the first bag update:
                 // put the item back on the ground instead of losing it.
                 if (_net != null && _net.Connected) _net.SendDropItem(id, count, tab);
-                else if (_localWorld != null)
-                {
-                    _localWorld.DropItem(_mapId, _mover.X, _mover.Y, tab, DropKind.Item, id, count);
-                    DrainDrops(_localWorld);
-                }
+                else if (_localWorld != null) DropToGround(tab, id, count, piece);
                 return;
             }
             LogEvent($"picked up {_items[id].Name} x{count}");
         }
+    }
+
+    // One item of this game's own bag on the local ground. A dropped piece stays on its drop, so whoever picks it up gets the same piece back.
+    private void DropToGround(string tab, int id, int count, EquipPiece? piece)
+    {
+        var drop = _localWorld!.DropItem(_mapId, _mover.X, _mover.Y, tab, DropKind.Item, id, count);
+        DrainDrops(_localWorld);
+        _drops[drop.Uid].Piece = piece;
     }
 
     // A pickup only goes out when the bag can take it: the ground drop stays
