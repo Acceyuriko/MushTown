@@ -21,6 +21,9 @@ public sealed class EquipEnhance
     public List<EnhanceLine> Flame { get; set; } = new();
     public List<EnhanceLine> Potential { get; set; } = new();
 
+    // A copy that shares nothing with this record (the lines are values).
+    public EquipEnhance Clone() => new() { Stars = Stars, Grade = Grade, Flame = new List<EnhanceLine>(Flame), Potential = new List<EnhanceLine>(Potential) };
+
     // The record as bytes, for a drop on the wire (the server keeps them as they are and never reads them): stars, grade, the number of flame lines, the number
     // of potential lines, then per line the key, the type, the value (16 bits) and the tier. A line's value is at most a few thousand (a Max HP flame).
     public byte[] Encode()

@@ -15,7 +15,10 @@ public enum EnhancePage { Star, Flame, Potential }
 //     the meso from StarForce.Charge (both with the Sunny Sunday event, StarForceEvent) and the table from StarForce.Gain. At 30 stars (the table's max) the page draws no
 //     odds box, rows, cost box or meso line and no diff box. The Enhance button and the Safeguard switch are wired here:
 //     an attempt pays StarForce.Charge (the event discount, plus 200% of the base while Safeguarded), rolls StarForce.Roll and changes the stars locally. The
-//     30-star MAX line and the success/failure full-screen show are still to do.
+//     result show (T-20261206230334) plays in the window at once after the click: the light around the item, the banner word (SUCCESS! / FAILED /
+//     DESTROYED / PROTECTED) and, on success, the burst on the star strip (HudEnhanceFx.cs). The page keeps showing the piece as it was until the show
+//     ends, then shows the real state. The attempt itself is judged and saved at the click. The full-screen show of 20+ stars and the 30-star MAX
+//     line are still to do.
 //   - Flame ticket T-20261114000514: the reroll. Its flame item and price are not named yet, so the box under the four
 //     lines stays empty.
 //   - Potential ticket T-20261114000515: the cubes. Same: the grade bar and the lines show, the cost box stays empty.
@@ -36,6 +39,8 @@ public sealed class EnhanceWindow : UiWindow
     private int _selectedUid; // the Uid of the piece the window shows; 0 = nothing dropped in yet (a piece that left the character since reads as none)
     private bool _safeguard; // the Safeguard switch: only usable at 15-17 stars, off everywhere else
     private readonly Random _rng = new();
+    private EnhanceFxData? _fx; // the exported result show frames, read when the window first builds
+    private EnhanceFxPlay? _play; // the result show that is playing (null = none): the page shows the piece as it was and the clicks are held
 
     public EnhanceWindow(MushTownGame game) : base(HotkeyAction.EnhanceEquip) => _game = game;
 
@@ -60,7 +65,7 @@ public sealed class EnhanceWindow : UiWindow
         // The Mesos Owned field the frame bakes at its bottom left: the purse of this character, shown only (no page
         // spends it in this ticket). The WZ vector:meso (73,701) is the centre of that field.
         Row(root, _lay.Get("mesoX", 0), _lay.Get("mesoY", 695), _lay.Get("mesoW", 146),
-            () => _game.Meso.ToString("#,##0"), TextAlign.Center, Color.White, LabelFont.SmallBold);
+            () => (_play?.Meso ?? _game.Meso).ToString("#,##0"), TextAlign.Center, Color.White, LabelFont.SmallBold);
         int pageX = _lay.Get("pageX", 147), pageY = _lay.Get("pageY", 0);
         root.Add(new Picture(PageArt(), pageX, pageY));
         AddTabs(root);
@@ -69,8 +74,9 @@ public sealed class EnhanceWindow : UiWindow
         var page = new GameObject();
         page.Add(new Rect(new Rectangle(pageX, pageY, 418, 720))); // page-local coords below, exactly as the WZ vectors give them
         root.AddChild(page);
+        if (_play != null) root.AddChild(PlayCover());
         root.AddChild(MapWindowParts.TitleDrag(this, TitleRect()));
-        root.AddChild(FixedButton(CloseRect(), "ui/ench_close.png", () => Show = false));
+        root.AddChild(FixedButton(CloseRect(), "ui/ench_close.png", () => { OnClosed(); Show = false; }));
         AddPiece(page);
         if (Piece() != 0)
         {
@@ -78,8 +84,56 @@ public sealed class EnhanceWindow : UiWindow
             else if (_page == EnhancePage.Flame) AddFlamePage(page);
             else AddPotentialPage(page);
         }
+        if (_play != null) root.AddChild(PlayLayers());
         Host.AddChild(root);
     }
+
+    // While a show plays, a silent cover over the tabs and the page takes the clicks (the title bar and the close button stay on top of it).
+    private GameObject PlayCover()
+    {
+        var cover = new GameObject();
+        cover.Add(new Rect(new Rectangle(0, 0, Rect().Width, Rect().Height)));
+        cover.Add(new Button { Kind = ButtonKind.Silent });
+        return cover;
+    }
+
+    // The show's three layers, on top of everything. The anchors are page-local: the item light on the WZ itemIcon origin (209,114), the burst on the centre of the
+    // star strip, the banner word 115 below the strip centre (the WZ vector:textScreenOffset is 214,115; relative to what is 未核实, the official picture of an attempt has the word over the stat rows).
+    private GameObject PlayLayers()
+    {
+        var o = new GameObject { NoHit = true };
+        o.Add(new Rect(new Rectangle(_lay.Get("pageX", 147), _lay.Get("pageY", 0), 1, 1)));
+        o.Add(new EnhanceFxLayer(_play!, (_lay.Get("fxItemX", 209), _lay.Get("fxItemY", 114)), (_lay.Get("fxSummaryX", 209), _lay.Get("fxSummaryY", 244)),
+            (_lay.Get("fxTextX", 214), _lay.Get("fxTextY", 359)), EndPlay));
+        return o;
+    }
+
+    // Starts the show of one attempt (action: success, fail, destroy or protected; stars: what the attempt started from) over the piece as it is now.
+    // The banner starts at fxTextMs<Action> of the layout: success 1500 ms after the item light (the GIF's pace); fail, destroy and protected 0, with the light
+    // (research enhance-ui-video.md 13.3: the light and the word play together, about 0.7 s; 未核实).
+    // startMs is where the clock starts (a shot poses a later moment).
+    private void StartPlay(string action, int stars, float startMs = 0)
+    {
+        _fx ??= MushTownGame.LoadJson<EnhanceFxData>(Path.Combine(MushTownGame.AssetsDir, "ui", "enchfx", "fx.json"));
+        var show = new EnhanceFxShow(_fx, stars, action, _lay.Get("fxTextMs" + char.ToUpperInvariant(action[0]) + action[1..], 0), _lay.Get("fxSummaryGapMs", 100), _lay.Get("fxHoldMs", 400));
+        foreach (var clip in show.Clips)
+            for (int i = 0; i < clip.Frames.Count; i++)
+                if (!clip.Frames[i].Blank) _game.LoadTexture($"ui/enchfx/{clip.Stem}_{i}.png");
+        _play = new EnhanceFxPlay(show, Selected(), _game.Meso, startMs);
+        Dirty = true;
+    }
+
+    private void EndPlay()
+    {
+        _play = null;
+        Dirty = true;
+    }
+
+    // Closing the window drops a show that is playing: the attempt was judged and paid at the click, so only the show is lost.
+    public override void OnClosed() => EndPlay();
+
+    // The shot shows a result show of the piece on show (the page keeps its stars as the "before") at a moment of it.
+    public void ShowPlayForShot(string action, float ms) => StartPlay(action, Enhance()?.Stars ?? 0, ms);
 
     private string PageArt() => _page switch
     {
@@ -158,7 +212,8 @@ public sealed class EnhanceWindow : UiWindow
         _game.Items.TryGetValue(id, out var data) && data.Slot != null && !data.Cash;
 
     // The piece on show (worn or in the bag), null = nothing dropped in yet or it is gone.
-    private EquipPiece? Selected() => _selectedUid == 0 ? null : _game.Chara!.FindPiece(_selectedUid);
+    // While a result show plays this is the copy of the piece from before the attempt.
+    private EquipPiece? Selected() => _play != null ? _play.Piece : _selectedUid == 0 ? null : _game.Chara!.FindPiece(_selectedUid);
 
     // The item id of the piece on show, 0 = nothing dropped in yet.
     private int Piece() => Selected()?.ItemId ?? 0;
@@ -248,14 +303,17 @@ public sealed class EnhanceWindow : UiWindow
     private bool CanEnhance()
     {
         int id = Piece();
-        if (id == 0) return false;
+        if (id == 0 || _play != null) return false;
         if ((Enhance()?.Stars ?? 0) >= StarForce.MaxStarsFor(_game.Items[id].ReqLevel)) return false;
         return _game.Meso >= AttemptCost();
     }
 
     // One Enhancement attempt, done locally (the ticket's decision, like VMatrix): pay, roll StarForce.Roll, then raise a
     // star on Success, keep it on Fail, or remove the piece on Destroy (Safeguard turns that into a Fail). Saves the char.
-    private void TryEnhance()
+    private void TryEnhance() => Attempt(_rng.NextDouble());
+
+    // roll is the uniform [0, 1) value of the attempt (a test fixes it).
+    private void Attempt(double roll)
     {
         if (!CanEnhance()) return;
         var piece = Selected()!; // CanEnhance proves one is on show
@@ -263,12 +321,12 @@ public sealed class EnhanceWindow : UiWindow
         int stars = Enhance()?.Stars ?? 0;
         long cost = AttemptCost();
         bool guard = _safeguard && StarForce.CanSafeguard(stars);
+        var outcome = StarForce.Roll(roll, stars, guard);
+        StartPlay(EnhanceFxData.ActionFor(StarForce.Roll(roll, stars, false), guard), stars); // copies the piece and the purse as they are before the change
         chara.Mesos -= cost;
-        var outcome = StarForce.Roll(_rng.NextDouble(), stars, guard);
         if (outcome == StarForceOutcome.Success) SetStars(piece, stars + 1);
         else if (outcome == StarForceOutcome.Destroy) DestroyPiece(chara, piece);
         _game.SaveEquipChange();
-        Dirty = true;
     }
 
     private static void SetStars(EquipPiece piece, int stars)

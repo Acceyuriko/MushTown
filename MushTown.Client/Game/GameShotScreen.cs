@@ -197,6 +197,7 @@ public partial class MushTownGame
             enh.ShowPage(_shot.Tab ?? EnhancePage.Star);
             ShowWindow(HotkeyAction.EnhanceEquip);
             if (uid != 0) enh.SelectPiece(uid);
+            if (_shot.Fx != null) enh.ShowPlayForShot(_shot.Fx, _shot.Flyms); // --fx: the result show of an attempt on that piece, at the --flyms moment
         }
         if (shotScreen is "skill" or "skillscroll") { _showSkill = true; _skillTab = _shot.SkillTab; PoseVLevel(); }
         if (shotScreen == "skillscroll") _skillScroll = int.MaxValue; // the beginner list at its end (the build clamps it)

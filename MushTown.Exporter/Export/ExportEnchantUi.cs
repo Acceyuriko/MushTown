@@ -1,3 +1,4 @@
+using MushTown.Shared;
 using WzComparerR2.WzLib;
 
 namespace MushTown.Exporter;
@@ -5,7 +6,8 @@ namespace MushTown.Exporter;
 // The equipment enhancement window art (Enchant.img): the 565x720 frame with its left type list, one 418x720 page per
 // tab (Star Force / Bonus Stats = flame / Potential), the tab art of those three, the boxes the pages write in, the
 // star and the tier badge pictures, the Safeguard toggle and the three page buttons. The file names match
-// MushTown.Client/Panels/HudEnhance.cs.
+// MushTown.Client/Panels/HudEnhance.cs. The result show of an attempt (Enchant.img/effect/starForce: 6 bands x 6 actions x item/summary/text
+// frames) goes to assets/ui/enchfx/ with its fx.json (MushTown.Shared/Data/EnhanceFxData.cs); see ExportEnchantFx.
 public static partial class Export
 {
     public static bool ExportEnchantUi(WzRoot ui, string outDir)
@@ -80,6 +82,66 @@ public static partial class Export
             if (!UiPng.Save(ui, node, Path.Combine(outDir, "ui", file)))
                 return false;
         Console.WriteLine($"enchant window: {files.Count} files");
+        return ExportEnchantFx(ui, outDir);
+    }
+
+    // The whole Enchant.img/effect/starForce: the star-to-band table (type/normal; superior and blue equipment have no use here) and, per band and
+    // action, the frames of itemIcon/front (the light around the item), summaryIcon (the burst on the star strip) and textScreen (the banner word).
+    // itemIcon/back is only delays, with no pictures: not exported. A frame node with no picture (protected's front has some) is written Blank, so its time
+    // still counts. Each picture is saved as it is (its own size) as b<band>_<action>_<layer>_<i>.png; the origin and delay go to fx.json.
+    private static bool ExportEnchantFx(WzRoot ui, string outDir)
+    {
+        const string root = "Enchant.img/effect/starForce";
+        string dir = Path.Combine(outDir, "ui", "enchfx");
+        Directory.CreateDirectory(dir);
+        var data = new EnhanceFxData();
+        var normal = UiPng.Node(ui, $"{root}/type/normal");
+        if (normal == null) { Console.WriteLine($"node not found: {root}/type/normal"); return false; }
+        data.Normal = normal.Nodes.OrderBy(n => int.Parse(n.Text)).Select(n => n.GetValueEx<int>(0)).ToArray();
+        int pictures = 0;
+        for (int band = 0; band < EnhanceFxData.Bands; band++)
+        {
+            var actions = new Dictionary<string, EnhanceFxAction>();
+            foreach (string action in EnhanceFxData.Actions)
+            {
+                string path = $"{root}/{band}/{action}";
+                var a = new EnhanceFxAction
+                {
+                    Item = FxFrames(ui, $"{path}/itemIcon/front", Path.Combine(dir, $"b{band}_{action}_item"), ref pictures),
+                    Summary = FxFrames(ui, $"{path}/summaryIcon", Path.Combine(dir, $"b{band}_{action}_summary"), ref pictures),
+                    Text = FxFrames(ui, $"{path}/textScreen", Path.Combine(dir, $"b{band}_{action}_text"), ref pictures),
+                };
+                actions[action] = a;
+            }
+            data.Band.Add(actions);
+        }
+        if (pictures == 0) return false;
+        WriteJson(Path.Combine(dir, "fx.json"), data);
+        Console.WriteLine($"enchant result show: {pictures} pictures in {dir}");
         return true;
+    }
+
+    // The numbered frames of one layer (none when the layer is not there). stemPath is the file path without "_<i>.png".
+    private static List<EnhanceFxFrame> FxFrames(WzRoot ui, string nodePath, string stemPath, ref int pictures)
+    {
+        var frames = new List<EnhanceFxFrame>();
+        var layer = UiPng.Node(ui, nodePath);
+        if (layer == null) return frames;
+        foreach (var node in layer.Nodes.Where(n => int.TryParse(n.Text, out _)).OrderBy(n => int.Parse(n.Text)))
+        {
+            var frame = new EnhanceFxFrame { DelayMs = Int(node, "delay", 60) };
+            if (node.Nodes["origin"] == null)
+                frame.Blank = true;
+            else
+            {
+                if (!UiPng.TryRead(ui, "UI", $"{nodePath}/{node.Text}", out var png, out var origin)) throw new InvalidDataException($"no picture at {nodePath}/{node.Text}");
+                WzNodeUtil.SavePng(png, $"{stemPath}_{node.Text}.png");
+                frame.OriginX = origin?.X ?? 0;
+                frame.OriginY = origin?.Y ?? 0;
+                pictures++;
+            }
+            frames.Add(frame);
+        }
+        return frames;
     }
 }
