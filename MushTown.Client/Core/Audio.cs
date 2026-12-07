@@ -11,6 +11,7 @@ public partial class MushTownGame
 {
     private readonly Dictionary<string, SoundEffect> _sfx = new();
     private readonly Dictionary<string, SoundEffect?> _enhanceSfx = new(); // the enhancement show sounds, read on first use
+    private readonly Dictionary<string, (SoundEffect Effect, SoundEffectInstance Instance)> _enhanceLoops = new(); // the full-screen loops, held only while a show runs
     private int _sfxVol = 80;
     private string _settingsPath = "";
 
@@ -94,6 +95,42 @@ public partial class MushTownGame
         if (effect == null) return;
         effect.Play(_sfxVol / 100f, 0f, 0f);
         GameLog($"sfx: {key}"); // one line per play, so the sound can be checked off inside a quiet room
+    }
+
+    // A full-screen show's looped track (ench_fs_*_loop*.wav): read now, not held from boot or after the show (the 52-59 s tracks are
+    // some 10 MB of PCM). Harmless overlap with the map BGM: the show does not pause or lower it (the user decided both play). A shot and
+    // a missing file stay silent (the same guard and log as PlayEnhanceSfx).
+    internal void PlayEnhanceLoop(string key)
+    {
+        if (_shot.Path != null) return;
+        SoundEffect effect;
+        try
+        {
+            effect = Wav.Load(Path.Combine(_assetsDir, "sound", key + ".wav"));
+        }
+        catch (Exception ex) when (ex is IOException or InvalidDataException)
+        {
+            GameLog($"missing enhance loop {key}: {ex.Message}");
+            return;
+        }
+        var instance = effect.CreateInstance();
+        instance.IsLooped = true;
+        instance.Volume = _sfxVol / 100f;
+        instance.Play();
+        _enhanceLoops[key] = (effect, instance);
+        GameLog($"loop: {key}");
+    }
+
+    // Stops and releases every full-screen loop (the show is over).
+    internal void StopEnhanceLoops()
+    {
+        foreach (var (effect, instance) in _enhanceLoops.Values)
+        {
+            instance.Stop();
+            instance.Dispose();
+            effect.Dispose(); // the instance does not own its buffer: drop it too
+        }
+        _enhanceLoops.Clear();
     }
 
     // The mop whooshes like a polearm; bare beginner hands swing a sword.

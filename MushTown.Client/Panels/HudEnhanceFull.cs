@@ -17,20 +17,23 @@ public sealed class EnhanceFullLayer : Component, IDrawable
     private readonly (int X, int Y) _anchor;
     private readonly string _icon; // texture key of the piece's icon
     private readonly Action<string> _load, _unload;
+    private readonly EnhanceFullSfx? _sfx; // the show's sounds (null for a posed shot layer): its phase switch rides this clock
     private readonly HashSet<string> _held = new();
 
-    public EnhanceFullLayer(EnhanceFullShow show, (int X, int Y) anchor, string icon, Action<string> load, Action<string> unload)
+    public EnhanceFullLayer(EnhanceFullShow show, (int X, int Y) anchor, string icon, Action<string> load, Action<string> unload, EnhanceFullSfx? sfx = null)
     {
         _show = show;
         _anchor = anchor;
         _icon = icon;
         _load = load;
         _unload = unload;
+        _sfx = sfx;
     }
 
     public override void Update(float dt)
     {
         _show.Advance(dt);
+        _sfx?.Tick(); // a click moved the phase on: switch the loop and the result one-shot
         if (_show.Phase == EnhanceFullPhase.Closed) return;
         string set = _show.SetName;
         var wanted = new List<string> { Dir + set + "_bg.png" };

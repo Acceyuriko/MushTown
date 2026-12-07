@@ -43,6 +43,14 @@ public static class EnhanceSound
         if (show.Summary.Frames.Count > 0) cues.Add((show.Summary.StartMs, Summary(show.Band)));
         return cues;
     }
+
+    // The full-screen high-star show (EnhanceFullShow, T-20261207174532): one one-shot intro per phase and one looped track per phase. The
+    // wait phase has two loop tracks; the window picks one at random when the show starts (the official rule is 未核实; the user chose
+    // random on 2026-12-07). fail / protected never reach this show, so only success and destroy have result pairs.
+    public const string FullWaitStart = "ench_fs_wait_start";
+    public static string FullWaitLoop(int index) => $"ench_fs_wait_loop_{index}";
+    public static string FullResultEnd(string result) => result == EnhanceFullData.Success ? "ench_fs_succ_end" : "ench_fs_dest_end";
+    public static string FullResultLoop(string result) => result == EnhanceFullData.Success ? "ench_fs_succ_loop" : "ench_fs_dest_loop";
 }
 
 // Fires a cue list on a clock: each cue once, the first tick the clock reaches it. The show layer feeds it the show's clock and
@@ -57,5 +65,65 @@ public sealed class EnhanceSfx
     public void Tick(float ms, Action<string> play)
     {
         while (_next < _cues.Count && ms >= _cues[_next].Ms) play(_cues[_next++].Key);
+    }
+}
+
+// Plays one full-screen show's sounds on the show's own phase changes: the wait intro and one wait loop when it starts; at the first click
+// (Wait -> Result) the wait loop stops, the result end one-shot plays and the result loop starts; at the finish (End, the second click or a
+// closed window) the loop stops and is released. The loops are loaded only here and dropped at the end, so the 52-59 s tracks live only
+// during the show. The wait loop track (0 or 1) is picked once at the start by the injected picker.
+public sealed class EnhanceFullSfx
+{
+    private readonly EnhanceFullShow _show;
+    private readonly Action<string> _play;
+    private readonly Action<string> _startLoop;
+    private readonly Action _stopLoop;
+    private readonly Func<int> _pickWaitLoop;
+    private readonly string _result;
+    private EnhanceFullPhase _seen;
+    private bool _active;
+
+    public EnhanceFullSfx(EnhanceFullShow show, Action<string> play, Action<string> startLoop, Action stopLoop, Func<int> pickWaitLoop)
+    {
+        _show = show;
+        _play = play;
+        _startLoop = startLoop;
+        _stopLoop = stopLoop;
+        _pickWaitLoop = pickWaitLoop;
+        _result = show.Result;
+    }
+
+    public void Begin()
+    {
+        _active = true;
+        _seen = EnhanceFullPhase.Wait;
+        _play(EnhanceSound.FullWaitStart);
+        _startLoop(EnhanceSound.FullWaitLoop(_pickWaitLoop()));
+    }
+
+    // Called each frame after the show advanced: a click moved the phase on, so switch the sound once.
+    public void Tick()
+    {
+        if (!_active || _show.Phase == _seen) return;
+        if (_show.Phase == EnhanceFullPhase.Result)
+        {
+            _stopLoop();
+            _play(EnhanceSound.FullResultEnd(_result));
+            _startLoop(EnhanceSound.FullResultLoop(_result));
+        }
+        else
+        {
+            _stopLoop();
+            _active = false;
+        }
+        _seen = _show.Phase;
+    }
+
+    // The show is over (the second click or a closed window): stop and release the loop.
+    public void End()
+    {
+        if (!_active) return;
+        _stopLoop();
+        _active = false;
     }
 }

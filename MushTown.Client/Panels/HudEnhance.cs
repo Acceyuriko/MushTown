@@ -45,6 +45,7 @@ public sealed class EnhanceWindow : UiWindow
     private EnhanceFxPlay? _play; // the result show that is playing (null = none): the page shows the piece as it was and the clicks are held
     private EnhanceFullData? _fullData; // the exported full-screen show, read when the first one starts
     private EnhanceFullLayer? _fullLayer; // the full-screen show that is playing (it sits in the game's modal root, over every window)
+    private EnhanceFullSfx? _fullSfx; // the full-screen show's sounds (wait loop, result end + loop), dropped when the show ends
 
     public EnhanceWindow(MushTownGame game) : base(HotkeyAction.EnhanceEquip) => _game = game;
 
@@ -142,18 +143,31 @@ public sealed class EnhanceWindow : UiWindow
         string icon = _game.Items[itemId].Image;
         _game.LoadTexture(icon);
         _play = new EnhanceFxPlay(null, Selected(), _game.Meso);
-        _fullLayer = new EnhanceFullLayer(show, (_lay.Get("fullAnchorX", 683), _lay.Get("fullAnchorY", 384)), icon, _game.LoadTexture, _game.UnloadTexture);
+        _fullSfx = new EnhanceFullSfx(show, _game.PlayEnhanceSfx, _game.PlayEnhanceLoop, _game.StopEnhanceLoops, () => _rng.Next(2));
+        _fullSfx.Begin(); // the wait intro + one wait loop (the loop track is picked at random here)
+        _fullLayer = new EnhanceFullLayer(show, (_lay.Get("fullAnchorX", 683), _lay.Get("fullAnchorY", 384)), icon, _game.LoadTexture, _game.UnloadTexture, _fullSfx);
         var body = new GameObject();
         body.Add(new Rect(new Rectangle(0, 0, MushTownGame.GameWidth, MushTownGame.GameHeight)));
-        body.Add(new Button { Kind = ButtonKind.Silent, OnClick = () => { if (show.Click() && show.Phase == EnhanceFullPhase.Closed) EndFull(); } });
+        body.Add(new Button { Kind = ButtonKind.Silent, OnClick = () => ClickFull(show) });
         body.Add(_fullLayer);
         _game.OpenFullScreen(body);
         Dirty = true;
         return show;
     }
 
+    // The full-screen show's one click button: the first click that the show takes moves Wait -> Result (the wait loop stops, the result
+    // end sound plays and the result loop starts); the next one closes it (EndFull stops and releases the loop).
+    private void ClickFull(EnhanceFullShow show)
+    {
+        if (!show.Click()) return;
+        if (show.Phase == EnhanceFullPhase.Result) _fullSfx?.Tick();
+        else if (show.Phase == EnhanceFullPhase.Closed) EndFull();
+    }
+
     private void EndFull()
     {
+        _fullSfx?.End();
+        _fullSfx = null;
         _fullLayer!.Release();
         _game.CloseFullScreen();
         EndPlay();
@@ -166,7 +180,12 @@ public sealed class EnhanceWindow : UiWindow
     }
 
     // Closing the window drops a show that is playing: the attempt was judged and paid at the click, so only the show is lost.
-    public override void OnClosed() => EndPlay();
+    // The full-screen show may still be running (Esc or CloseAllWindows); that must end it (stops the loop, closes the modal) first.
+    public override void OnClosed()
+    {
+        if (_fullSfx != null) EndFull();
+        else EndPlay();
+    }
 
     // The shot shows a result show of the piece on show (the page keeps its stars as the "before") at a moment of it.
     public void ShowPlayForShot(string action, float ms)

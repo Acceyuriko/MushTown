@@ -61,6 +61,20 @@ public static class SoundExport
         return list.ToArray();
     }
 
+    // The full-screen high-star show sounds (Enchant.img/sound/fullScreen_starForce; the leaves point at Sound/Enchant.img). The three
+    // one-shots (wait start, success end, destroy end) are trimmed like the other effects; the four loop tracks (wait type 0 and 1,
+    // success loop, destroy loop) are written untrimmed so their loop seam stays exact. See EnhanceSound.FullWaitStart and EnhanceFullSfx.
+    private static readonly (string Key, string Path, bool Trim)[] FullScreenSfx = new[]
+    {
+        ("ench_fs_wait_start", @"Enchant.img\Enchant_FullScreen_Starforce_Wait_Start", true),
+        ("ench_fs_wait_loop_0", @"Enchant.img\Enchant_FullScreen_Starforce_Wait_Loop_Type_0", false),
+        ("ench_fs_wait_loop_1", @"Enchant.img\Enchant_FullScreen_Starforce_Wait_Loop_Type_1", false),
+        ("ench_fs_succ_end", @"Enchant.img\Enchant_FullScreen_Starforce_Success_End", true),
+        ("ench_fs_succ_loop", @"Enchant.img\Enchant_FullScreen_Starforce_Success_Loop", false),
+        ("ench_fs_dest_end", @"Enchant.img\Enchant_FullScreen_Starforce_Destroy_End", true),
+        ("ench_fs_dest_loop", @"Enchant.img\Enchant_FullScreen_Starforce_Destroy_Loop", false),
+    };
+
     // The theme over the login flow: Sound\BgmUI.img\Title.
     private const string LoginPath = @"BgmUI.img\Title";
 
@@ -74,6 +88,8 @@ public static class SoundExport
             if (!Save(root, path, Path.Combine(outDir, "sound", key + ".wav"), true)) return false;
         foreach ((string key, string path) in EnhanceSfxFiles)
             if (!Save(root, path, Path.Combine(outDir, "sound", key + ".wav"), true)) return false;
+        foreach ((string key, string path, bool trim) in FullScreenSfx)
+            if (!Save(root, path, Path.Combine(outDir, "sound", key + ".wav"), trim)) return false;
         var tracks = new Dictionary<string, string>(); // file key -> the WZ track
         foreach (string bgm in bgms.Distinct().OrderBy(b => b))
         {

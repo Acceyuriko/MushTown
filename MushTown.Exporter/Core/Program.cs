@@ -57,6 +57,11 @@ using MushTown.Exporter;
 //             item light, the banner word and the star-strip burst, plus fail / destroy / protected; see SoundExport.cs and
 //             MushTown.Shared/Data/EnhanceSound.cs). Rerun `sound` after adding or changing them. The client reads them on the first
 //             Enhance click and a missing one only plays nothing (it logs), so an old assets/ still runs without them.
+//   sound   - the full-screen high-star show sounds were added (assets/sound/ench_fs_*.wav, 7 files: the wait start and its two loop
+//             tracks, the success end + loop, the destroy end + loop; the loops are written untrimmed so their seam stays exact; see
+//             SoundExport.cs and EnhanceSound.FullWaitStart / EnhanceFullSfx). Rerun `sound` after adding or changing them. The client
+//             reads them when a 20+ star show starts (lazily) and drops the loops when it closes; a missing one only plays nothing (it
+//             logs). Never preload them: the four loops are 30-59 s of PCM (about 30 MB).
 //   export (or `panel enhance`) - the enhancement window was added: assets/ui/ench_*.png (the frame, the three pages,
 //           their tabs, the boxes, the star, the flame tier digits, the potential grade bars and the three page buttons;
 //           see MushTown.Exporter/Export/ExportEnchantUi.cs). The client stops at start when one is missing.
