@@ -114,13 +114,14 @@ public static class DamageChain
     // Steps 1, 3 and 4 live here so the panel and the Build chain cannot drift.
     private static long StatValue(long main, long sub) => 4L * main + sub;
 
-    // Step 2: floor(base attack * (1 + attack% / 100)) + final attack.
-    public static long TotalAttack(StatSnapshot stats, bool magic = false)
+    // Step 2: floor(base attack * (1 + attack% / 100)) + final attack. flatAdjust is added to the base attack before the percent
+    // (the Combat Power's reference weapon correction; the damage never passes one).
+    public static long TotalAttack(StatSnapshot stats, bool magic = false, double flatAdjust = 0)
     {
         StatKey key = magic ? StatKey.MATT : StatKey.ATT;
         StatKey pctKey = magic ? StatKey.MATT_PCT : StatKey.ATT_PCT;
         double pct = stats.Percent(key) + stats.Percent(pctKey);
-        return (long)Math.Floor(stats.Flat(key) * (100.0 + pct) / 100.0)
+        return (long)Math.Floor((stats.Flat(key) + flatAdjust) * (100.0 + pct) / 100.0)
             + (long)Math.Floor(stats.FinalFlat(key));
     }
 

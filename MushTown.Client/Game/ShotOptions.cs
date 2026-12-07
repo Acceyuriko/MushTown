@@ -1,3 +1,5 @@
+using MushTown.Shared;
+
 namespace MushTown.Client;
 
 // What one --shot asks for. Program.cs parses the command line into this record and checks it; MushTownGame reads it.
@@ -19,6 +21,7 @@ public sealed record ShotOptions
     public int SkillTab { get; set; } = 1; // --skilltab: which tab the skill window opens on (0 beginner, 1 Warrior, ...)
     public EnhancePage? Tab { get; set; } // --tab <star|flame|potential>: which page the enhancement window opens on (null = Star Force)
     public bool Flame { get; set; } // --flame (with --screen equipui): the worn gloves also carry the staged flame lines
+    public PotentialGrade Potential { get; set; } // --potential <rare|epic|unique|legendary> (with --screen equipui): every worn piece carries that grade and the three staged potential lines (None: no potential)
     public int Twin { get; set; } = -1; // --twin <plain|strong> (0 plain, 1 strong): the enhancement shot shows one of two same-kind gloves in the bag
     public int Stars { get; set; } = -1; // --stars <0..30>: the enhancement shot's staged star count (default 17)
     public int BLevel { get; set; } = -1; // --blevel <0..60>: the level of every boost node of the shot's character (Matrix boost nodes; -1: they stay at their free level, 0)

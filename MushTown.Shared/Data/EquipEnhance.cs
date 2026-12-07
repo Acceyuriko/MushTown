@@ -20,4 +20,8 @@ public sealed class EquipEnhance
     public PotentialGrade Grade { get; set; }
     public List<EnhanceLine> Flame { get; set; } = new();
     public List<EnhanceLine> Potential { get; set; } = new();
+
+    // The flame and potential lines as aggregator records (Equipment source): a line is points (FLAT) or a percent (PERCENT) of its key.
+    public IEnumerable<StatModifier> Modifiers() =>
+        Flame.Concat(Potential).Select(l => new StatModifier(l.Key, l.Type, l.Value, StatSource.Equipment));
 }

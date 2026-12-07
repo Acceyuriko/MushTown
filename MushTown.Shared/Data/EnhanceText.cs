@@ -21,6 +21,9 @@ public static class EnhanceText
         _ => key.ToString(),
     };
 
+    // One potential line as the tooltip writes it: "LUK: +12%".
+    public static string Line(EnhanceLine line) => Name(line.Key) + ": " + Amount(line);
+
     // One flame or potential line's number, with the percent sign on a percent record.
     public static string Amount(EnhanceLine line) =>
         (line.Value >= 0 ? "+" : "") + line.Value + (line.Type == StatValueType.PERCENT ? "%" : "");

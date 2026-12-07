@@ -41,6 +41,8 @@ public partial class MushTownGame
             "tip_nw.png", "tip_ne.png", "tip_sw.png", "tip_se.png", "tip_n.png", "tip_s.png",
             "tip_w.png", "tip_e.png", "tip_c.png",
             "etip_top.png", "etip_mid.png", "etip_btm.png", "etip_line.png", "etip_icon_base.png", "etip_icon_shade.png", "etip_star_empty.png", "etip_star.png",
+            "etip_pot_title_rare.png", "etip_pot_title_epic.png", "etip_pot_title_unique.png", "etip_pot_title_legendary.png",
+            "etip_pot_detail_rare.png", "etip_pot_detail_epic.png", "etip_pot_detail_unique.png", "etip_pot_detail_legendary.png",
             "etip_set_top.png", "etip_set_mid.png", "etip_set_btm.png", "etip_set_line.png",
         })
             LoadTexture("ui/" + f);
@@ -236,9 +238,11 @@ public partial class MushTownGame
             ? BuffPink : Color.White;
     private static readonly Color BuffPink = new(255, 128, 190);
 
-    // The combat power: the wiki formula of CombatPower, read from the full snapshot (every source, as the panel).
+    // The combat power: the wiki formula of CombatPower, read from the full snapshot (every source, as the panel), with the reference weapon correction.
     private long CurrentCombatPower() =>
-        CombatPower.Calculate(_stats, CurrentJob(), StatTables.MaxWeaponCoefficient(_save?.Slots[_slot]?.Job ?? 0));
+        _save?.Slots[_slot] is { } chara
+            ? CombatPower.OfGear(_stats, chara.Job, chara.Gear ?? new List<EquipPiece>(), _items)
+            : CombatPower.Calculate(_stats, CurrentJob(), StatTables.MaxWeaponCoefficient(0));
 }
 
 // The character name on the official blue plate: the plate grows with the

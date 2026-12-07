@@ -151,12 +151,14 @@ public partial class MushTownGame
         {
             var equip = (EquipWindow)WindowFor(HotkeyAction.Equip)!;
             if (shotScreen == "decorations") equip.ShowOutfits();
-            if (shotScreen == "equipui" && (_shot.Stars >= 0 || _shot.Flame)) // every worn piece carries the staged numbers the tooltip shows (hover one)
+            if (shotScreen == "equipui" && (_shot.Stars >= 0 || _shot.Flame || _shot.Potential != PotentialGrade.None)) // every worn piece carries the staged numbers the tooltip shows (hover one)
                 foreach (var worn in _save!.Slots[_slot]!.Gear!)
                     worn.Enhance = new EquipEnhance
                     {
                         Stars = Math.Max(0, _shot.Stars),
                         Flame = _shot.Flame ? StagedFlame() : new List<EnhanceLine>(),
+                        Grade = _shot.Potential,
+                        Potential = _shot.Potential == PotentialGrade.None ? new List<EnhanceLine>() : StagedPotential(),
                     };
             if (shotScreen is "damageskins" or "damageskinsempty" or "damageskinsselect" or "damageskinsdeleted" or "damageskinsask")
             {
@@ -417,6 +419,14 @@ public partial class MushTownGame
         new(StatKey.INT, StatValueType.FLAT, 18, 3),
         new(StatKey.MAX_HP, StatValueType.FLAT, 180, 5),
         new(StatKey.MATT, StatValueType.FLAT, 12, 3),
+    };
+
+    // The three staged potential lines of the equipui shot (--potential): INT %, Magic ATT %, Max HP %.
+    private static List<EnhanceLine> StagedPotential() => new()
+    {
+        new(StatKey.INT, StatValueType.PERCENT, 12, 2),
+        new(StatKey.MATT, StatValueType.PERCENT, 9, 2),
+        new(StatKey.MAX_HP, StatValueType.PERCENT, 9, 2),
     };
 
     // --twin: two gloves of one kind in the bag, the numbers on the second only; returns the Uid of the one the window shows.

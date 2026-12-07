@@ -18,6 +18,9 @@ public sealed class EquipTip : Component
     private static readonly Color Dark = new(133, 145, 159);
     private static readonly Color Emphasis = new(255, 204, 0);
     private static readonly Color Flame = new(10, 227, 173); // the flame part of a stat (font/bonusStat/normal 0AE3AD)
+    // The potential grade colors (UIToolTip.img/Item/Equip/font/potential/<grade>): the title text of the block.
+    private static readonly Color[] PotentialColor = { new(102, 255, 255), new(187, 119, 255), new(255, 204, 0), new(204, 255, 0) }; // rare, epic, unique, legendary
+    private static readonly string[] PotentialArt = { "rare", "epic", "unique", "legendary" };
     private static readonly Color Red = new(205, 12, 12); // a job the item is not for: the color of the reference picture (the WZ font "red" is orange)
 
     private const int StarsPerBlock = 5;
@@ -49,9 +52,12 @@ public sealed class EquipTip : Component
         var rows = EquipStatRows.Of(item, piece?.Enhance);
         var desc = item.Desc.Length == 0 ? new List<string>() : gfx.Ui.Wrap(item.Desc, _lay.Get("descW", 290));
         int lineGap = _lay.Get("lineGap", 16);
+        var enhance = piece?.Enhance;
+        bool hasPotential = enhance is { Grade: not PotentialGrade.None };
+        int potentialH = hasPotential ? _lay.Get("potGap", 8) + _lay.Get("potTitleGap", 8) + (1 + enhance!.Potential.Count) * lineGap : 0;
         int leftH = _lay.Get("textY", 219) + (info.Count + rows.Count) * lineGap
             + (desc.Count > 0 ? _lay.Get("descGap", 8) + desc.Count * lineGap : 0)
-            + _lay.Get("portraitH", 96) + gfx.Tex("ui/etip_btm.png").Height;
+            + Math.Max(_lay.Get("portraitH", 96), potentialH) + gfx.Tex("ui/etip_btm.png").Height; // the potential block sits in the area kept for the portrait (taller than it: the frame grows)
         int h = Math.Max(leftH, set == null ? 0 : SetHeight(gfx, set)); // the two frames are as tall as the taller one
 
         var box = anchor.At(gfx, leftW + gap + setW, h);
@@ -119,7 +125,26 @@ public sealed class EquipTip : Component
             Text(gfx, text, x + margin, ty, Gray);
             ty += lineGap;
         }
+        if (piece?.Enhance is { Grade: not PotentialGrade.None } enhance) DrawPotential(gfx, x, ty, enhance);
         // the blank area under the text is kept for the portrait
+    }
+
+    // The potential block: a divider, a title badge with "Potential : <grade>" in the grade color, then a square and the text of each line.
+    private void DrawPotential(UiGfx gfx, int x, int y, EquipEnhance enhance)
+    {
+        int margin = _lay.Get("marginX", 15), lineGap = _lay.Get("lineGap", 16);
+        int g = (int)enhance.Grade - 1, ty = y + _lay.Get("potGap", 8);
+        Line(gfx, "etip", x, ty);
+        ty += _lay.Get("potTitleGap", 8);
+        int iconDy = _lay.Get("potIconDy", 2), textX = x + margin + _lay.Get("potTextX", 14);
+        gfx.Sb.Draw(gfx.Tex($"ui/etip_pot_title_{PotentialArt[g]}.png"), new Vector2(x + margin, ty + iconDy), Color.White);
+        Text(gfx, "Potential : " + enhance.Grade, textX, ty, PotentialColor[g]);
+        foreach (var line in enhance.Potential)
+        {
+            ty += lineGap;
+            gfx.Sb.Draw(gfx.Tex($"ui/etip_pot_detail_{PotentialArt[g]}.png"), new Vector2(x + margin, ty + iconDy), Color.White);
+            Text(gfx, EnhanceText.Line(line), textX, ty, White);
+        }
     }
 
     // "STR      +172 (5 +103 +64)": the label, the total in white, then the parts in brackets: the item's own number white, the star

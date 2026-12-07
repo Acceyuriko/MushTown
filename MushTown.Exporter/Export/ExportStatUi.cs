@@ -11,6 +11,9 @@ namespace MushTown.Exporter;
 // The equipment tooltip's star row (T-20261207093046) uses two stars from UIToolTip.img/Item/Equip/textIcon/starForce: `empty` (etip_star_empty.png)
 // and `star` (etip_star.png, the gold one). Re-run `panel stat` (or `export`) after pulling this change. The tooltip's text colors are WZ values
 // read once into EquipTip (UIToolTip.img/Item/Equip/font): starForce/normal FFCC00 for the star part, bonusStat/normal 0AE3AD for the flame part.
+// The potential block (T-20261207093047) uses textIcon/potential/title/<grade> (etip_pot_title_<grade>.png) and detail/<grade> (etip_pot_detail_<grade>.png),
+// four grades each: re-run `panel stat` (or `export`) after pulling this change. Its title color is font/potential/<grade>: rare 66FFFF, epic BB77FF,
+// unique FFCC00, legendary CCFF00 (read once into EquipTip).
 public static partial class Export
 {
     public static bool ExportStatUi(WzRoot ui, string outDir)
@@ -46,6 +49,12 @@ public static partial class Export
         files.Add(("UIToolTip.img/Item/Equip/itemIcon/shade", "etip_icon_shade.png"));
         files.Add(("UIToolTip.img/Item/Equip/textIcon/starForce/empty", "etip_star_empty.png"));
         files.Add(("UIToolTip.img/Item/Equip/textIcon/starForce/star", "etip_star.png"));
+        // The potential block (T-20261207093047): per grade, the title badge (the grade letter box) and the small square before each line.
+        foreach (string grade in new[] { "rare", "epic", "unique", "legendary" })
+        {
+            files.Add(($"UIToolTip.img/Item/Equip/textIcon/potential/title/{grade}", $"etip_pot_title_{grade}.png"));
+            files.Add(($"UIToolTip.img/Item/Equip/textIcon/potential/detail/{grade}", $"etip_pot_detail_{grade}.png"));
+        }
         foreach ((string node, string file) in files)
             if (!UiPng.Save(ui, node, Path.Combine(outDir, "ui", file)))
                 return false;

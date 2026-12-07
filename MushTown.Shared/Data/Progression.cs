@@ -244,7 +244,7 @@ public static class Progression
         if (Inventory.FindBagPiece(chara, uid) is not { } piece) return false;
         var def = defs[piece.ItemId]; // callers only pass loaded equips (client boot proves their slots)
         chara.Gear ??= new List<EquipPiece>();
-        var old = chara.Gear.Where(worn => defs.TryGetValue(worn.ItemId, out var wd) && SameBodyArea(wd.Slot, def.Slot)).ToList();
+        var old = Displaced(chara.Gear, def, defs);
         // Removing the new piece frees one cell; the old pieces need one each.
         if (Inventory.Used(chara, "equip") - 1 + old.Count > Inventory.Capacity) return false;
         Inventory.RemovePiece(chara, uid);
@@ -256,6 +256,10 @@ public static class Progression
         chara.Gear.Add(piece);
         return true;
     }
+
+    // The worn pieces that wearing an item of this kind takes off (same slot; an overall takes a top and pants, a top or pants takes an overall).
+    public static List<EquipPiece> Displaced(IReadOnlyList<EquipPiece> gear, ItemData def, IReadOnlyDictionary<int, ItemData> defs) =>
+        gear.Where(worn => defs.TryGetValue(worn.ItemId, out var wd) && SameBodyArea(wd.Slot, def.Slot)).ToList();
 
     public static bool SameBodyArea(string? a, string? b) =>
         a == b

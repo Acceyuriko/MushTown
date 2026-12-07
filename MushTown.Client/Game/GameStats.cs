@@ -46,40 +46,42 @@ public partial class MushTownGame
 
     private void RefreshStats()
     {
-        _weaponType = DetectWeaponType();
-        var mods = new List<StatModifier>();
         var chara = _save?.Slots[_slot];
+        _weaponType = DetectWeaponType(chara?.Gear);
         if (chara == null)
         {
             _stats = BeginnerSnapshot();
             _hasWeapon = true;
             return;
         }
+        var gear = chara.Gear ?? new List<EquipPiece>();
+        _hasWeapon = ItemData.EquipBonus(chara.WornIds(), _items).weapon > 0;
+        _stats = SnapshotOf(chara, gear);
+    }
+
+    // The stat snapshot of a character wearing this gear list: the one path of the stat panel (gear = the worn list) and of the
+    // equipment compare (gear = the list after a hypothetical wear). Everything but the gear is the character's own and current.
+    private StatSnapshot SnapshotOf(CharaSlot chara, IReadOnlyList<EquipPiece> gear)
+    {
+        var mods = new List<StatModifier>();
 
         mods.Add(new(StatKey.STR, StatValueType.FLAT, chara.Str, StatSource.Base));
         mods.Add(new(StatKey.DEX, StatValueType.FLAT, chara.Dex, StatSource.Base));
         mods.Add(new(StatKey.INT, StatValueType.FLAT, chara.Int, StatSource.Base));
         mods.Add(new(StatKey.LUK, StatValueType.FLAT, chara.Luk, StatSource.Base));
         mods.AddRange(StatTables.Vitals(chara.Job, chara.Level)); // base vitals and the job skills that scale with the level
-        if (chara.Job == StatTables.FirePoisonMage) mods.AddRange(WzSkillStats.Modifiers(_wzSkills, chara.Level, WornWeapon(chara)?.ItemId ?? 0, CombatOrdersNodeLevel(chara) > 0 ? 1 : 0)); // Magic Armor, MP Boost (and its wand crit), and the 4th-job passives at their effective level (Decent Combat Orders adds 1 while its node has a level)
+        if (chara.Job == StatTables.FirePoisonMage) mods.AddRange(WzSkillStats.Modifiers(_wzSkills, chara.Level, WornWeapon(gear)?.ItemId ?? 0, CombatOrdersNodeLevel(chara) > 0 ? 1 : 0)); // Magic Armor, MP Boost (and its wand crit), and the 4th-job passives at their effective level (Decent Combat Orders adds 1 while its node has a level)
         // The timed buffs that run (Epic Adventure): the damage % of their WZ indieDamR.
         mods.AddRange(WzSkillStats.TimedBuffs(_fighter.TimedBuffs.Keys, _wzSkills));
         // Arcane Aim: each stack on the player adds damage % (the stack clock lives in Fighter; the panel and Build read it here).
         if (chara.Job == StatTables.FirePoisonMage && _fighter.ArcaneStacks > 0 && _wzSkills.ContainsKey(WzSkillData.ArcaneAim))
             mods.Add(new(StatKey.DAMAGE_PCT, StatValueType.FLAT, _fighter.ArcaneStacks * WzSkillStats.ArcaneAim(_wzSkills).perStack, StatSource.Buff, "Arcane Aim"));
 
-        var worn = ItemData.EquipBonus(chara.WornIds(), _items);
-        _hasWeapon = worn.weapon > 0;
-        if (_hasWeapon) mods.Add(new(StatKey.ATT, StatValueType.FLAT, worn.weapon, StatSource.Equipment));
         // A mage has the fixed stage; the others take the stage of the worn weapon (no weapon: no stage).
-        if (StatTables.AttackSpeed(CurrentJob().Main == StatKey.INT, WornWeapon(chara)?.AttackSpeed ?? 0) is { } speed)
+        if (StatTables.AttackSpeed(StatTables.Job(chara.Job).Main == StatKey.INT, WornWeapon(gear)?.AttackSpeed ?? 0) is { } speed)
             mods.Add(speed);
-        mods.AddRange(ItemData.EquipModifiers(chara.WornIds(), _items));
-        // Star Force increments of every worn piece (T-20261114000513): the stars live on the piece's EquipEnhance record.
-        foreach (var piece in chara.Gear ?? new List<EquipPiece>())
-            if (piece.Enhance is { Stars: > 0 } enh && _items.TryGetValue(piece.ItemId, out var starDef))
-                mods.AddRange(StarForce.Modifiers(starDef, enh.Stars));
-        mods.AddRange(SetRules.Modifiers(_sets, chara.WornIds()));
+        // The worn gear: the weapon's attack, the pieces' numbers, Star Force, flame, potential and the set effects (WornGear).
+        mods.AddRange(WornGear.Modifiers(gear, _items, _sets));
 
         mods.AddRange(DefaultPassives.All);
         mods.Add(DefaultPassives.MapleWarrior(StatKey.STR, chara.Str));
@@ -100,7 +102,7 @@ public partial class MushTownGame
         var total = StatAggregator.Aggregate(mods);
         mods.Add(new(StatKey.DEF, StatValueType.FLAT,
             StatTables.BaseDefense(total.IntValue(StatKey.STR), total.IntValue(StatKey.DEX), total.IntValue(StatKey.LUK)), StatSource.Base));
-        _stats = StatAggregator.Aggregate(mods);
+        return StatAggregator.Aggregate(mods);
     }
 
     // The stat records of the body of every V skill the character has, each at its node's level: the always-on passives (SkillDef.AlwaysOnStats: Decent Sharp Eyes' crit, Decent Hyper Body's HP/MP %, Decent Speed
@@ -121,20 +123,13 @@ public partial class MushTownGame
 
     private WeaponType _weaponType = WeaponType.Default;
 
-    private WeaponType DetectWeaponType() => WornWeapon(_save?.Slots[_slot]) is { } weapon
+    private WeaponType DetectWeaponType(IReadOnlyList<EquipPiece>? gear) => WornWeapon(gear) is { } weapon
         ? StatTables.WeaponTypeOf(weapon.ItemId)
         : WeaponType.Default;
 
-    // The worn real weapon (a cash weapon is only a look), or null.
-    private ItemData? WornWeapon(CharaSlot? chara)
-    {
-        ItemData? weapon = null;
-        if (chara?.Gear == null) return null;
-        foreach (var piece in chara.Gear)
-            if (_items.TryGetValue(piece.ItemId, out var item) && item.Slot == "Wp" && !item.Cash)
-                weapon = item;
-        return weapon;
-    }
+    // The real weapon of a worn list (a cash weapon is only a look), or null.
+    private ItemData? WornWeapon(IReadOnlyList<EquipPiece>? gear) =>
+        gear != null && WornGear.WeaponPiece(gear, _items) is { } piece ? _items[piece.ItemId] : null;
 
     // The current class and weapon profile. A saved character with no
     // recognised weapon falls back to the job's table row.
