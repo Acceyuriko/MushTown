@@ -82,6 +82,13 @@ using MushTown.Exporter;
 //           - panel skill also exports the macro list window and the five macro_*.png icons: rerun it after the macro change.
 //           - panel map also exports the minimap shop NPC triangle icons mini_dot_shop.png and npclist_shop.png: rerun it after
 //             the minimap shop icon change.
+//           - panel arc exports the Arcane Equipment window (UI/UIArcaneForce.img/ArcEquip): the frame, the star field, the two
+//             content bands and the cap, the symbol card and its MAX Lv plate, the ENHANCE button's four states, the ARC / main
+//             stat labels, the "+" and the two digit sets (see ExportArcUi.cs). Rerun it after any of those arts changes; the
+//             window's numbers are in layouts/arc.json.
+//   export (or `panel equip`) - the equipment window's SYMBOL button (UIEquip.img/Equip/EquipTab/button:symbol, T-20261114000522):
+//           assets/ui/equip_symbol_n/_h/_p.png. The button opens the Arcane Equipment window and is never disabled; the
+//           equipment page fails when one of the three is missing.
 string cmd = args.Length > 0 ? args[0] : "smoke";
 
 switch (cmd)
@@ -189,7 +196,7 @@ switch (cmd)
     case "panel":
         if (args.Length < 2)
         {
-            Console.WriteLine("usage: panel <inventory|equip|stat|skill|passive|quest|map|keys|menu|quickmenu|chat|shop|buff|guide|party|cashshop|loading|vmatrix> [OutDir]");
+            Console.WriteLine("usage: panel <inventory|equip|stat|skill|passive|quest|map|keys|menu|quickmenu|chat|shop|buff|guide|party|cashshop|death|damageskin|loading|vmatrix|arc> [OutDir]");
             Environment.ExitCode = 1;
             return;
         }

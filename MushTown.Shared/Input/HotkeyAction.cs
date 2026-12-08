@@ -26,6 +26,7 @@ public enum HotkeyAction
     MacroList,   // no key: the skill window's MACRO NOTIFIER button opens it
     Equip,       // E: the equipment window
     EnhanceEquip, // H: the equipment enhancement window (Star Force / Flame / Potential)
+    Arcane,      // no key: the equipment window's SYMBOL button opens the Arcane Equipment window
     CashShop,    // no key: the MENU window opens the cash shop
     VMatrix,     // no key: the MENU window and the skill window's V page open the V Matrix
     VStone,      // no key: a double-clicked V point item opens the Use Nodestones box

@@ -57,6 +57,24 @@ public partial class MushTownGame
         Progression.WearCash(chara, ItemData.FaceCouponAlt, _items);
     }
 
+    // The --screen arc shot: the Arcane Equipment window with a symbol in every slot (a level 20 one for its MAX Lv plate),
+    // the bag holding 80 of each area and 50 million mesos, so the first card's next level is paid for and the ENHANCE
+    // button is live. The card is picked: its cost lines show the level step, the symbols and the mesos.
+    private void PoseArcShot()
+    {
+        var chara = _save!.Slots[_slot]!;
+        chara.Mesos = 50_000_000;
+        int[] levels = { 7, 20, 3, 15, 12, 1 };
+        for (int area = 0; area < ArcaneLoadout.Slots; area++)
+        {
+            int id = ArcaneSymbol.ItemIds[area];
+            ArcaneLoadout.Owned(chara).Add(new ArcaneSymbolSlot { ItemId = id, Level = levels[area] });
+            Inventory.Add(chara, "use", id, 80);
+        }
+        if (WindowFor(HotkeyAction.Arcane) is ArcWindow window) window.PickForShot(0);
+        ShowWindow(HotkeyAction.Arcane);
+    }
+
     // The shot dummy: Astra holds the Lv.7 character plus a mage, Blackveil is empty.
     private static SaveStore DemoStore(int skin = 0)
     {

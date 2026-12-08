@@ -158,6 +158,13 @@ public sealed class EquipWindow : UiWindow
             new Rectangle(_lay.Get("closeX", 343), _lay.Get("closeY", 12),
                 _lay.Get("closeW", 11), _lay.Get("closeH", 11)),
             "ui/equip_close.png", CloseEquipWindow));
+        // The SYMBOL button at the bottom right of the Equipment page opens the Arcane Equipment window (T-20261114000522):
+        // the official way in (UIEquip.img/Equip/EquipTab/button:symbol, its origin -255,-414).
+        if (_page == EquipPage.Equipment)
+            root.AddChild(ImageButton(
+                new Rectangle(_lay.Get("symbolX", 255), _lay.Get("symbolY", 414),
+                    _lay.Get("symbolW", 101), _lay.Get("symbolH", 23)),
+                "ui/equip_symbol", _game.ToggleArcWindow));
         if (_dmgDeleteAsk) root.AddChild(DamageSkinDeleteAsk());
         else if (_dmgNotice != "") root.AddChild(DamageSkinNotice());
         Host.AddChild(root);
@@ -622,6 +629,7 @@ public sealed class EquipWindow : UiWindow
             "equip_bg.png", "deco_bg.png", "equip_panel.png", "equip_pet.png",
             "deco_panel.png", "deco_android.png", "deco_damage.png",
             "equip_deco.png", "deco_equip.png", "equip_close.png", "equip_disabled.png",
+            "equip_symbol_n.png", "equip_symbol_h.png", "equip_symbol_p.png",
             "deco_dmg_activated.png", "deco_dmg_disabled.png",
             "deco_dmg_regist_n.png", "deco_dmg_regist_h.png", "deco_dmg_regist_p.png",
             "deco_dmg_regist_d.png", "deco_dmg_gather_d.png", "deco_dmg_faq_d.png",

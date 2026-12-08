@@ -65,7 +65,14 @@ public static partial class Export
             })
                 files.Add(($"UIEquip.img/Deco/DamageSkinTab/{button}/{state}/0", $"{file}{suffix}.png"));
         }
-        // DamageSkinTab/scroll:list only points at Basic.img/VScr22 (path node).
+        // The DamageSkinTab/scroll:list only points at Basic.img/VScr22 (path node).
+        // The SYMBOL button at the bottom right of the page opens the Arcane Equipment window (T-20261114000522). It is never
+        // disabled, so its disabled art is not exported.
+        foreach ((string state, string suffix) in new[]
+        {
+            ("normal", "_n"), ("mouseOver", "_h"), ("pressed", "_p"),
+        })
+            files.Add(($"UIEquip.img/Equip/EquipTab/button:symbol/{state}/0", $"equip_symbol{suffix}.png"));
         files.Add(("Basic.img/VScr22/enabled/base", "deco_dmg_scroll_base.png"));
         for (int t = 0; t < 3; t++)
             files.Add(($"Basic.img/VScr22/enabled/thumb{t}", $"deco_dmg_scroll_thumb{t}.png"));

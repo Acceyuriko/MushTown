@@ -684,6 +684,11 @@ public partial class MushTownGame
             if (WindowFor(HotkeyAction.Equip) is { } equipWindow) equipWindow.Dirty = true;
             PlaySfx("click");
         }
+        else if (act == HandAct.SymbolWorn)
+        {
+            PlaySfx("click");
+            SymbolSetChanged(); // the save, the new ARC and the Arcane Equipment window's cards
+        }
     }
 
     // CASH tab double-click: Character Name Change opens the input popup.

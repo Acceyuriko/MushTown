@@ -66,6 +66,8 @@ public static class Net
     public const byte PoisonChain = 54; // server -> client (everyone): int uid, byte layers, byte blast (Poison Chain's poison on that mob has this many layers now, 0 = it is gone; blast 1 = it just exploded, 2 = the additional explosion when the explosions are used up, 3 = the poison just spread to it: see ChainPoisonEvent)
     public const byte PoisonCrystal = 55; // server -> client (everyone): int uid, int map, float x, float y, byte state (a Poison Chain crystal: 1 = it comes up there, 2 = it spread to a mob and goes, 0 = its time is over or the poison was wiped and it goes: see ChainCrystalEvent)
     public const byte MobDot = 43; // server -> client (everyone): int uid, int skill, byte on (a skill's DoT is on that mob = 1, or has left it = 0: the client draws that skill's own head icon)
+    // 57 and 58 were SymbolUpgrade and SymbolOk (an Arcane Symbol upgrade the server judged, T-20261114000522). The upgrade is
+    // the client's now, so both numbers are free on the wire and must stay unused.
 
     // A meso drop rides DropItem with tab 4: itemId holds the high 32 bits and
     // count the low 32, so the amount stays one long without a new command.
