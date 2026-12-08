@@ -188,6 +188,52 @@ public sealed class Picture : Component, IDrawable
     }
 }
 
+// A show of numbered frames (an enhance burst): stem + index + ".png", advanced by the frame time from the start value, the last
+// frame held until total seconds, then done runs once. The frames sit on the Owner rect, which is a point; a centre show ignores
+// their origins and draws each one around its own middle.
+public sealed class FrameShow : Component, IDrawable
+{
+    private readonly string _stem;
+    private readonly int _frames, _originX, _originY;
+    private readonly float _frameTime, _total;
+    private readonly bool _center;
+    private readonly Action _done;
+    private float _time;
+    private bool _finished;
+
+    // On the frames' own WZ origin (a burst drawn where the official client puts it).
+    public FrameShow(string stem, int frames, int originX, int originY, float start, float frameTime, float total, Action done)
+    {
+        _stem = stem; _frames = frames; _originX = originX; _originY = originY;
+        _time = start; _frameTime = frameTime; _total = total; _done = done;
+    }
+
+    // Around each frame's middle (a burst whose WZ gives no position).
+    public FrameShow(string stem, int frames, float start, float frameTime, float total, Action done)
+    {
+        _stem = stem; _frames = frames; _center = true;
+        _time = start; _frameTime = frameTime; _total = total; _done = done;
+    }
+
+    public override void Update(float dt)
+    {
+        _time += dt;
+        if (_finished || _time < _total) return;
+        _finished = true;
+        _done();
+    }
+
+    public void Draw(UiGfx gfx)
+    {
+        var r = Owner.Get<Rect>()!.Screen;
+        int frame = Math.Min((int)(_time / _frameTime), _frames - 1);
+        var tex = gfx.Tex($"{_stem}{frame}.png");
+        gfx.Sb.Draw(tex, _center
+            ? new Vector2(r.X - tex.Width / 2, r.Y - tex.Height / 2)
+            : new Vector2(r.X - _originX, r.Y - _originY), Color.White);
+    }
+}
+
 // Baked-text sizes a live label or Text can ask for. SmallBold = 12px bold
 // (values), ItemName = 14px bold (the equip name).
 public enum LabelFont { Small, Mid, Large, SmallBold, ItemName }

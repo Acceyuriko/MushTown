@@ -186,7 +186,7 @@ public sealed class VStoneWindow : UiWindow
         {
             var fx = new GameObject { NoHit = true };
             fx.Add(new Rect(new Rectangle(0, 0, 1, 1)));
-            fx.Add(new VMatrixBurst($"ui/vgem_fx{Item.GemAnim}_", VMatrixData.GemFxFrames, (VMatrixData.GemFxAnchorX, VMatrixData.GemFxAnchorY), _fxStart,
+            fx.Add(new FrameShow($"ui/vgem_fx{Item.GemAnim}_", VMatrixData.GemFxFrames, VMatrixData.GemFxAnchorX, VMatrixData.GemFxAnchorY, _fxStart,
                 _lay.Get("fxFrameMs", 60) / 1000f, _lay.Get("fxTotalMs", 1500) / 1000f, () => SetStage(Stage.Result)));
             o.AddChild(fx);
             var cover = new GameObject();

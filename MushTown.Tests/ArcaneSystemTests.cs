@@ -202,9 +202,10 @@ public class ArcaneSystemTests
         Assert.IsTrue(world.DropsOn(450001010).Any(d => d.Kind == DropKind.Item && d.Id == 1712001));
     }
 
-    // The exported def of a symbol: the level 1 numbers of the formula, no slot (so a monster drop lands in the USE bag).
+    // The exported def of a symbol: the level 1 numbers of the formula, no slot (a pickup goes by AreaOf into the matching ARC
+    // slot).
     [TestMethod]
-    public void SymbolDef_HasTheNumbersOfTheFormula_AndGoesToTheUseBag()
+    public void SymbolDef_HasTheNumbersOfTheFormula_AndNoSlot()
     {
         string file = Path.Combine(Root, "assets", "item", "1712001.json");
         if (!File.Exists(file))
@@ -215,7 +216,7 @@ public class ArcaneSystemTests
         var def = ServerAssets.LoadJson<ItemData>(file);
         Assert.IsNull(def.Slot);
         Assert.AreEqual(ArcaneSymbol.Arc(1), def.Arc);
-        Assert.AreEqual("use", DropBagRule.ForMonster(def));
+        Assert.AreEqual(0, ArcaneSymbol.AreaOf(def.ItemId));
     }
 
     // One area of the drop table: Vanishing Journey's symbol on the 450001 maps, with the 1x chance given.

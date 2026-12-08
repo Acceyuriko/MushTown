@@ -57,21 +57,26 @@ public partial class MushTownGame
         Progression.WearCash(chara, ItemData.FaceCouponAlt, _items);
     }
 
-    // The --screen arc shot: the Arcane Equipment window with a symbol in every slot (a level 20 one for its MAX Lv plate),
-    // the bag holding 80 of each area and 50 million mesos, so the first card's next level is paid for and the ENHANCE
-    // button is live. The card is picked: its cost lines show the level step, the symbols and the mesos.
-    private void PoseArcShot()
+    // The --screen arc shot: the Arcane Equipment window with a symbol in every slot, so the six cards show every state: a half
+    // filled exp bar (level 7), a nearly full one (level 12, one point short, so it still shows the bar), an empty one (level 3
+    // and level 1), the MAX Lv plate (level 20) and a live ENHANCE button (level 19 with its exp full and enough mesos to pay).
+    // The bag holds no symbol: they never go in it. --screen arcask also opens the level 19 card's question, and arcfx plays the
+    // upgrade show at --flyms.
+    private void PoseArcShot(string screen)
     {
         var chara = _save!.Slots[_slot]!;
-        chara.Mesos = 50_000_000;
-        int[] levels = { 7, 20, 3, 15, 12, 1 };
+        chara.Mesos = 200_000_000;
+        int[] levels = { 7, 20, 3, 19, 12, 1 };
         for (int area = 0; area < ArcaneLoadout.Slots; area++)
+            ArcaneLoadout.Owned(chara).Add(new ArcaneSymbolSlot { ItemId = ArcaneSymbol.ItemIds[area], Level = levels[area] });
+        ArcaneLoadout.InSlot(chara, 0)!.Exp = 30; // half of the 60 level 7 takes
+        ArcaneLoadout.InSlot(chara, 3)!.Exp = ArcaneSymbol.NextLevelCost(19); // full: the card shows ENHANCE
+        ArcaneLoadout.InSlot(chara, 4)!.Exp = ArcaneSymbol.NextLevelCost(12) - 1; // one point short of full, so it still shows the bar
+        if (WindowFor(HotkeyAction.Arcane) is ArcWindow window)
         {
-            int id = ArcaneSymbol.ItemIds[area];
-            ArcaneLoadout.Owned(chara).Add(new ArcaneSymbolSlot { ItemId = id, Level = levels[area] });
-            Inventory.Add(chara, "use", id, 80);
+            if (screen == "arcask") window.AskForShot(3);
+            if (screen == "arcfx") window.ShowFxForShot(_shot.Flyms / 1000f);
         }
-        if (WindowFor(HotkeyAction.Arcane) is ArcWindow window) window.PickForShot(0);
         ShowWindow(HotkeyAction.Arcane);
     }
 

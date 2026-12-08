@@ -61,7 +61,7 @@ public partial class MushTownGame
         GameLog($"bgm: {(_cashShopScene ? "Sound/BgmUI.img/CashShop" : inGame ? _map.Info.Bgm : "Sound/BgmUI.img/Title")}");
     }
 
-    private void PlaySfx(string key)
+    internal void PlaySfx(string key)
     {
         if (_shot.Path != null) return; // shots pose silent: no sfx blast (the music is guarded in the player)
         _sfx[key].Play(_sfxVol / 100f, 0f, 0f);

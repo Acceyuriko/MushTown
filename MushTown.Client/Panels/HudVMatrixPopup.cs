@@ -244,7 +244,7 @@ public sealed partial class VMatrixWindow
     {
         var o = new GameObject { NoHit = true };
         o.Add(new Rect(new Rectangle(_lay.Get("fxX", 175), _lay.Get("fxY", 92), 1, 1)));
-        o.Add(new VMatrixBurst("ui/vmatrix_fx_", VMatrixData.FxFrames, (VMatrixData.FxAnchorX, VMatrixData.FxAnchorY), _fxStart, _lay.Get("fxFrameMs", 60) / 1000f, _lay.Get("fxTotalMs", 1000) / 1000f, () => SetStage(Stage.Result)));
+        o.Add(new FrameShow("ui/vmatrix_fx_", VMatrixData.FxFrames, VMatrixData.FxAnchorX, VMatrixData.FxAnchorY, _fxStart, _lay.Get("fxFrameMs", 60) / 1000f, _lay.Get("fxTotalMs", 1000) / 1000f, () => SetStage(Stage.Result)));
         return o;
     }
 
@@ -300,36 +300,5 @@ public sealed class PopRank : Component, IDrawable
         var number = gfx.Ui.GetSized(_level().ToString(), _numPx);
         gfx.Sb.Draw(number, new Vector2(r.X + _x, r.Y + _y), _ink);
         gfx.Sb.Draw(gfx.Ui.GetSized("Rank", _gradePx), new Vector2(r.X + _x + number.Width + _gap, r.Y + _y + _gradeDy), _ink);
-    }
-}
-
-// A burst of frames (one canvas each, the origin at one spot): the Enhance burst (10 WZ frames) and the gem open animation, one frame per frameTime, the last one held until total seconds; then done runs once.
-// The frame art is stem + index + ".png" and every canvas has the same anchor.
-public sealed class VMatrixBurst : Component, IDrawable
-{
-    private readonly string _stem;
-    private readonly int _frames, _anchorX, _anchorY;
-    private readonly float _frameTime, _total;
-    private readonly Action _done;
-    private float _time;
-    private bool _finished;
-    public VMatrixBurst(string stem, int frames, (int X, int Y) anchor, float start, float frameTime, float total, Action done)
-    {
-        _stem = stem; _frames = frames; (_anchorX, _anchorY) = anchor; _time = start; _frameTime = frameTime; _total = total; _done = done;
-    }
-
-    public override void Update(float dt)
-    {
-        _time += dt;
-        if (_finished || _time < _total) return;
-        _finished = true;
-        _done();
-    }
-
-    public void Draw(UiGfx gfx)
-    {
-        var r = Owner.Get<Rect>()!.Screen;
-        int frame = Math.Min((int)(_time / _frameTime), _frames - 1);
-        gfx.Sb.Draw(gfx.Tex($"{_stem}{frame}.png"), new Vector2(r.X - _anchorX, r.Y - _anchorY), Color.White);
     }
 }

@@ -3,50 +3,93 @@ namespace MushTown.Tests;
 using MushTown.Server;
 using MushTown.Shared;
 
-// T-20261114000522: the Arcane Equipment window's rules. The gold and the symbol counts of one upgrade, the six slots with
-// one symbol per area, the level riding on the symbol, and the save that keeps both. The upgrade is the client's: nothing
-// goes over the net, so a click pays once and no answer can pay again.
+// T-20261208224304: the Arcane Symbols' exp. A symbol picked up off the ground goes straight into its area's slot (never into
+// the bag), each further one adds a point of exp, a full bar offers the ENHANCE button, and the upgrade pays mesos from the
+// purse and starts the exp over. The upgrade is the client's: nothing goes over the net, so a click pays once.
 [TestClass]
 public class ArcaneEquipTests
 {
     private static CharaSlot NewChara() => new() { Level = 200, Hp = 1000, Mp = 1000, Mesos = 1_000_000_000 };
 
-    // The gold of one upgrade: 10,000 x floor((area coefficient + 0.1 x level) x the symbols that level takes).
+    // The gold of one upgrade: 10,000 x floor((area coefficient + 0.1 x level) x the exp that level takes / 10).
     [TestMethod]
     public void Meso_IsTheAreaCoefficientAndTheLevel()
     {
-        Assert.AreEqual(970_000, ArcaneSymbol.Meso(0, 1));        // Vanishing Journey, 1 -> 2: 12 symbols
+        Assert.AreEqual(970_000, ArcaneSymbol.Meso(0, 1));        // Vanishing Journey, 1 -> 2: 12 exp
         Assert.AreEqual(2_170_000, ArcaneSymbol.Meso(5, 1));      // Esfera: coefficient 18
         Assert.AreEqual(36_820_000, ArcaneSymbol.Meso(0, 19));    // 99 x 372 / 10 = 3682 (the fraction is dropped)
         Assert.AreEqual(5_220_000, ArcaneSymbol.Meso(0, 7));      // 87 x 60 / 10 = 522
     }
 
-    // Level 1 to 20 in Vanishing Journey: 2,679 symbols and 252,470,000 mesos (the ticket's acceptance numbers).
+    // Level 1 to 20 in Vanishing Journey: 2,679 exp and 252,470,000 mesos (the acceptance numbers of the previous ticket).
     [TestMethod]
-    public void OneToTwenty_Costs2679SymbolsAnd252470000Mesos()
+    public void OneToTwenty_Takes2679ExpAnd252470000Mesos()
     {
-        int symbols = 0;
+        int exp = 0;
         long gold = 0;
         for (int level = 1; level < ArcaneSymbol.MaxLevel; level++)
         {
-            symbols += ArcaneSymbol.NextLevelCost(level);
+            exp += ArcaneSymbol.NextLevelCost(level);
             gold += ArcaneSymbol.Meso(0, level);
         }
-        Assert.AreEqual(2_679, symbols);
+        Assert.AreEqual(2_679, exp);
         Assert.AreEqual(252_470_000, gold);
     }
 
-    // What the ENHANCE button asks: a symbol in the slot, below the cap, the bag holding the symbols the next level takes and
-    // the purse the mesos it costs (1 -> 2 takes 12 symbols and 970,000 in Vanishing Journey).
+    // The first symbol of an area fills the slot at level 1 with no exp; the other areas stay empty. An item that is no
+    // symbol is refused and makes no entry (it belongs in the bag).
     [TestMethod]
-    public void CanUpgrade_NeedsASymbolUnderTheCap_TheSymbolsAndTheMesos()
+    public void Gain_PutsTheFirstSymbolInItsSlot_AndRefusesWhatIsNoSymbol()
     {
         var chara = NewChara();
-        Inventory.Add(chara, "use", 1712001, 12);
+        Assert.IsTrue(ArcaneLoadout.Gain(chara, 1712001));
+        Assert.AreEqual(1, ArcaneLoadout.InSlot(chara, 0)!.Level);
+        Assert.AreEqual(0, ArcaneLoadout.InSlot(chara, 0)!.Exp);
+        Assert.IsNull(ArcaneLoadout.InSlot(chara, 1));
+
+        Assert.IsFalse(ArcaneLoadout.Gain(chara, 1712000)); // the temporary 5th job symbol
+        Assert.AreEqual(1, ArcaneLoadout.Owned(chara).Count);
+    }
+
+    // Each further symbol of the area adds one point of exp, and the exp of a level stops where the next level begins (level 1
+    // takes 12).
+    [TestMethod]
+    public void Gain_AddsOneExp_AndStopsAtWhatTheLevelTakes()
+    {
+        var chara = NewChara();
+        ArcaneLoadout.Gain(chara, 1712001); // the slot is filled first: a pickup that fills it earns no exp
+        for (int i = 0; i < 12; i++) ArcaneLoadout.Gain(chara, 1712001);
+        Assert.AreEqual(12, ArcaneLoadout.InSlot(chara, 0)!.Exp);
+        Assert.IsTrue(ArcaneLoadout.Gain(chara, 1712001));
+        Assert.AreEqual(12, ArcaneLoadout.InSlot(chara, 0)!.Exp); // full is full
+        Assert.AreEqual(1, ArcaneLoadout.InSlot(chara, 0)!.Level); // a pickup never levels the symbol up by itself
+    }
+
+    // A level 20 symbol is taken off the ground all the same (it is a symbol, so it must not land in the bag) and has no room
+    // for exp.
+    [TestMethod]
+    public void Gain_OnALevelTwentySymbol_AddsNoExp()
+    {
+        var chara = NewChara();
+        ArcaneLoadout.Gain(chara, 1712001);
+        ArcaneLoadout.InSlot(chara, 0)!.Level = ArcaneSymbol.MaxLevel;
+        Assert.IsTrue(ArcaneLoadout.Gain(chara, 1712001));
+        Assert.AreEqual(0, ArcaneLoadout.InSlot(chara, 0)!.Exp);
+        Assert.AreEqual(ArcaneSymbol.MaxLevel, ArcaneLoadout.InSlot(chara, 0)!.Level);
+    }
+
+    // What the ENHANCE button asks: a symbol in the slot, its exp full, and the purse holding the mesos (1 -> 2 costs 970,000
+    // in Vanishing Journey).
+    [TestMethod]
+    public void CanUpgrade_NeedsFullExpAndTheMesos()
+    {
+        var chara = NewChara();
         Assert.IsFalse(ArcaneLoadout.CanUpgrade(chara, 0)); // the slot is empty
-        Assert.IsTrue(ArcaneLoadout.Equip(chara, 1712001)); // 11 left in the bag
+        ArcaneLoadout.Gain(chara, 1712001);
+        Assert.IsFalse(ArcaneLoadout.CanUpgrade(chara, 0)); // no exp yet
+        ArcaneLoadout.InSlot(chara, 0)!.Exp = ArcaneSymbol.NextLevelCost(1) - 1;
         Assert.IsFalse(ArcaneLoadout.CanUpgrade(chara, 0));
-        Inventory.Add(chara, "use", 1712001, 1);
+        ArcaneLoadout.InSlot(chara, 0)!.Exp = ArcaneSymbol.NextLevelCost(1);
         Assert.IsTrue(ArcaneLoadout.CanUpgrade(chara, 0));
         chara.Mesos = 969_999;
         Assert.IsFalse(ArcaneLoadout.CanUpgrade(chara, 0)); // the purse is short
@@ -56,84 +99,54 @@ public class ArcaneEquipTests
         Assert.IsFalse(ArcaneLoadout.CanUpgrade(chara, 0)); // level 20 is the cap
     }
 
-    // A fresh symbol comes out of the bag at level 1 and fills its area's slot; the same area never takes a second one.
+    // One upgrade: the symbol takes the next level, its exp starts over, and the purse pays what the old level costs (level
+    // 2 -> 3 is 1,230,000 mesos).
     [TestMethod]
-    public void Equip_FillsTheSlot_OnePerArea()
+    public void ApplyUpgrade_TakesTheLevel_ClearsTheExp_AndPays()
     {
         var chara = NewChara();
-        Inventory.Add(chara, "use", 1712001, 2);
-        Assert.IsTrue(ArcaneLoadout.Equip(chara, 1712001));
-        Assert.AreEqual(1, Inventory.Count(chara, "use", 1712001));
-        Assert.AreEqual(1, ArcaneLoadout.InSlot(chara, 0)!.Level);
-        Assert.IsNull(ArcaneLoadout.InSlot(chara, 1)); // the other areas are empty
-        Assert.IsFalse(ArcaneLoadout.Equip(chara, 1712001)); // the slot already holds one
-        Assert.AreEqual(1, Inventory.Count(chara, "use", 1712001));
-    }
-
-    // An item that is no symbol has no area: it stays in the bag and no entry is made.
-    [TestMethod]
-    public void Equip_RefusesAnItemThatIsNoSymbol()
-    {
-        var chara = NewChara();
-        Inventory.Add(chara, "use", 1712000, 3); // the temporary 5th job symbol
-        Assert.IsFalse(ArcaneLoadout.Equip(chara, 1712000));
-        Assert.AreEqual(3, Inventory.Count(chara, "use", 1712000));
-        Assert.AreEqual(0, ArcaneLoadout.Owned(chara).Count);
-    }
-
-    // One upgrade: the symbol takes the new level, and the bag and the purse pay what the old one costs (level 2 -> 3 takes
-    // 15 symbols and 1,230,000 mesos: 82 x 15 / 10 = 123).
-    [TestMethod]
-    public void ApplyUpgrade_PaysTheSymbolsAndTheMesos()
-    {
-        var chara = NewChara();
-        Inventory.Add(chara, "use", 1712001, 17);
-        Assert.IsTrue(ArcaneLoadout.Equip(chara, 1712001)); // 16 left in the bag
-        ArcaneLoadout.InSlot(chara, 0)!.Level = 2;
-        Assert.AreEqual(16, ArcaneLoadout.BagCount(chara, 0));
+        ArcaneLoadout.Gain(chara, 1712001);
+        var symbol = ArcaneLoadout.InSlot(chara, 0)!;
+        symbol.Level = 2;
+        symbol.Exp = ArcaneSymbol.NextLevelCost(2);
 
         ArcaneLoadout.ApplyUpgrade(chara, 0);
 
-        Assert.AreEqual(3, ArcaneLoadout.InSlot(chara, 0)!.Level);
-        Assert.AreEqual(1, ArcaneLoadout.BagCount(chara, 0));
+        Assert.AreEqual(3, symbol.Level);
+        Assert.AreEqual(0, symbol.Exp);
         Assert.AreEqual(1_000_000_000 - 1_230_000, chara.Mesos);
     }
 
-    // Two clicks in a row are two upgrades, each paid for: 1 -> 2 and then 2 -> 3 (the case an answer in flight used to
-    // double-charge, which no longer exists).
+    // Two upgrades in a row are two levels, each paid for: 1 -> 2 (970,000) and 2 -> 3 (1,230,000).
     [TestMethod]
     public void ApplyUpgrade_Twice_TakesTwoLevelsAndPaysTwice()
     {
         var chara = NewChara();
-        Inventory.Add(chara, "use", 1712001, 1 + 12 + 15);
-        Assert.IsTrue(ArcaneLoadout.Equip(chara, 1712001));
-        Assert.AreEqual(27, ArcaneLoadout.BagCount(chara, 0));
+        ArcaneLoadout.Gain(chara, 1712001);
+        var symbol = ArcaneLoadout.InSlot(chara, 0)!;
+        symbol.Exp = ArcaneSymbol.NextLevelCost(1);
 
-        ArcaneLoadout.ApplyUpgrade(chara, 0); // 12 symbols and 970,000
-        ArcaneLoadout.ApplyUpgrade(chara, 0); // 15 symbols and 1,230,000
+        ArcaneLoadout.ApplyUpgrade(chara, 0);
+        symbol.Exp = ArcaneSymbol.NextLevelCost(2);
+        ArcaneLoadout.ApplyUpgrade(chara, 0);
 
-        Assert.AreEqual(3, ArcaneLoadout.InSlot(chara, 0)!.Level);
-        Assert.AreEqual(0, ArcaneLoadout.BagCount(chara, 0));
+        Assert.AreEqual(3, symbol.Level);
+        Assert.AreEqual(0, symbol.Exp);
         Assert.AreEqual(1_000_000_000 - 970_000 - 1_230_000, chara.Mesos);
     }
 
-    // The in-game way in: a double click on a symbol in the USE bag puts it in its slot (HandAct.SymbolWorn, which the client
-    // turns into a save and a new ARC), and a second one on the same area does nothing because the slot is taken.
+    // A symbol can no longer be put on by hand: one that sits in an old save's bag drinks nothing and adds no entry.
     [TestMethod]
-    public void DoubleClickInTheBag_EquipsTheSymbol()
+    public void DoubleClickInTheBag_DoesNothing()
     {
         var chara = NewChara();
         Inventory.Add(chara, "use", 1712001, 2);
         var defs = new Dictionary<int, ItemData> { [1712001] = new() { ItemId = 1712001, Arc = 30, Image = "item/1712001.png" } };
         var hand = new CarryHand();
         Assert.AreEqual(HandAct.Moved, hand.Click(chara, "use", 1712001, defs, 1000, 1000, 0, 0));
-        Assert.AreEqual(HandAct.SymbolWorn, hand.Click(chara, "use", 1712001, defs, 1000, 1000, 100, 0));
-        Assert.AreEqual(1, ArcaneLoadout.InSlot(chara, 0)!.Level);
-        Assert.AreEqual(1, Inventory.Count(chara, "use", 1712001));
-
-        Assert.AreEqual(HandAct.Moved, hand.Click(chara, "use", 1712001, defs, 1000, 1000, 1000, 0));
-        Assert.AreEqual(HandAct.None, hand.Click(chara, "use", 1712001, defs, 1000, 1000, 1100, 0));
-        Assert.AreEqual(1, Inventory.Count(chara, "use", 1712001)); // the second symbol stays in the bag
+        Assert.AreEqual(HandAct.None, hand.Click(chara, "use", 1712001, defs, 1000, 1000, 100, 0));
+        Assert.IsNull(ArcaneLoadout.InSlot(chara, 0)); // no slot was made
+        Assert.AreEqual(2, Inventory.Count(chara, "use", 1712001)); // nothing was drunk or moved
     }
 
     // The stat panel adds the symbols of every area.
@@ -151,7 +164,7 @@ public class ArcaneEquipTests
         Assert.AreEqual(ArcaneSymbol.MainStat(2) + ArcaneSymbol.MainStat(5), stats.IntValue(job.Main));
     }
 
-    // The save keeps each symbol's item and level (the acceptance's fifth line).
+    // The save keeps each symbol's item, level and exp.
     [TestMethod]
     public void SaveLoad_RoundTripsTheSymbols()
     {
@@ -160,15 +173,17 @@ public class ArcaneEquipTests
         {
             var store = new SaveStore();
             var chara = store.CreateChara(0, 0, "hero", 210);
-            ArcaneLoadout.Owned(chara).Add(new ArcaneSymbolSlot { ItemId = 1712001, Level = 8 });
+            ArcaneLoadout.Owned(chara).Add(new ArcaneSymbolSlot { ItemId = 1712001, Level = 8, Exp = 41 });
             ArcaneLoadout.Owned(chara).Add(new ArcaneSymbolSlot { ItemId = 1712004, Level = 20 });
 
             store.Save(path);
             var loaded = SaveStore.Load(path).Saves[0]!.Slots[0]!;
 
             Assert.AreEqual(8, ArcaneLoadout.InSlot(loaded, 0)!.Level);
+            Assert.AreEqual(41, ArcaneLoadout.InSlot(loaded, 0)!.Exp);
             Assert.AreEqual(1712004, ArcaneLoadout.InSlot(loaded, 3)!.ItemId);
             Assert.AreEqual(20, ArcaneLoadout.InSlot(loaded, 3)!.Level);
+            Assert.AreEqual(0, ArcaneLoadout.InSlot(loaded, 3)!.Exp);
         }
         finally
         {
@@ -178,7 +193,7 @@ public class ArcaneEquipTests
 
     // The acceptance case end to end: Vanishing Journey's barrier map asks for ARC 30, one level 1 symbol gives exactly 30,
     // and the same hit stops being cut (with no symbol it keeps the 10% floor). These are the numbers the stat panel shows
-    // and the Build carries, so equipping one symbol is enough to see the change in the game.
+    // and the Build carries, so one symbol picked up is enough to see the change in the game.
     [TestMethod]
     public void OneLevelOneSymbol_LiftsTheBarrierOf450001010()
     {

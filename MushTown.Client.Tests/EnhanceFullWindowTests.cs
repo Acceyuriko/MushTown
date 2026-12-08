@@ -27,7 +27,7 @@ public class EnhanceFullWindowTests
         var game = TestGame.Loaded("enhance-full.png", chara);
         for (var d = new DirectoryInfo(AppContext.BaseDirectory); !File.Exists(Path.Combine(d.FullName, "assets", "ui", "enchfull", "fx.json")); d = d.Parent!)
             if (d.Parent == null) Assert.Inconclusive("no exported assets/ui/enchfull/fx.json above the test output (run: dotnet run --project MushTown.Exporter -- panel enhance)");
-        var window = UiWindow.List.OfType<EnhanceWindow>().Last(); // the list is static: the windows of earlier games stay in it
+        var window = UiWindow.List.OfType<EnhanceWindow>().Last(); // TestGame cleared the list, so this is this game's window
         window.SelectPiece(piece.Uid);
         return (game, window, chara, piece);
     }

@@ -22,7 +22,6 @@ public class EquipDoubleClickTests
         chara.Gear = new List<EquipPiece> { worn };
         var game = TestGame.Loaded("equip-double-click.png", chara);
         var equip = UiWindow.List.OfType<EquipWindow>().Last();
-        UiWindow.List.RemoveAll(w => w is EquipWindow && w != equip); // the list is static and the game's WindowFor takes the first: only this game's window may be left
         equip.Show = true;
         equip.Sync();
         var scene = TestGame.Get<Scene>(game, "_uiScene"); // the game puts the windows in this scene when it builds its HUD; a test game does not

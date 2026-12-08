@@ -35,7 +35,7 @@ public class DestroyedPieceTests
         bagged.Enhance = new EquipEnhance { Stars = 16 };
         Assert.IsTrue(Inventory.AddPiece(chara, bagged));
         var game = TestGame.Loaded("destroyed-piece.png", chara);
-        var equip = UiWindow.List.OfType<EquipWindow>().Last(); // the list is static: the windows of earlier games stay in it
+        var equip = UiWindow.List.OfType<EquipWindow>().Last(); // TestGame cleared the list, so these are this game's windows
         var enhance = UiWindow.List.OfType<EnhanceWindow>().Last();
         equip.Show = true;
         equip.Sync(); // built with the worn glove in its box

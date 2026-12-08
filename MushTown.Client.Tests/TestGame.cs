@@ -14,8 +14,13 @@ internal static class TestGame
     public static void Set(MushTownGame game, string field, object? value) =>
         typeof(MushTownGame).GetField(field, BindingFlags.NonPublic | BindingFlags.Instance)!.SetValue(game, value);
 
-    public static void Call(MushTownGame game, string method) =>
-        typeof(MushTownGame).GetMethod(method, BindingFlags.NonPublic | BindingFlags.Instance)!.Invoke(game, null);
+    public static object? Call(object o, string method, params object[] args) =>
+        o.GetType().GetMethod(method, BindingFlags.NonPublic | BindingFlags.Instance)!.Invoke(o, args);
+
+    // One item taken off the ground: the claim a client makes when the take reaches it (the drop of uid 9, taken by this
+    // client, of DropKind.Item).
+    public static void TakeSymbol(MushTownGame game, int id) =>
+        Call(game, "ApplyDropTake", 9, -1, true, DropKind.Item, id, 1, 0L);
 
     // The character is slot 0 of a fresh save.
     public static MushTownGame Loaded(string shotName, CharaSlot chara, bool sureEnhance = false, int startStars = 0)
@@ -25,6 +30,9 @@ internal static class TestGame
             if (File.Exists(Path.Combine(d.FullName, "assets", "ui", "enchfx", "fx.json"))) break;
             if (d.Parent == null) Assert.Inconclusive("no exported assets/ui/enchfx/fx.json above the test output: this check needs the repo (run: dotnet run --project MushTown.Exporter -- panel enhance)");
         }
+        // A game owns the windows: the list is static, and WindowFor reads the first window of an action, so a game made after
+        // another one would answer with the dead game's windows.
+        UiWindow.List.Clear();
         var game = new MushTownGame(new ShotOptions { Path = shotName }, false, null, false, sureEnhance, startStars);
         var save = new SaveData();
         save.Slots[0] = chara;

@@ -129,6 +129,14 @@ public partial class MushTownGame
         }
         else // the server only drops known ids
         {
+            // An Arcane Symbol never enters the bag (T-20261208224304): it goes straight into its area's slot, or adds a point
+            // of exp to the symbol already there, wherever the pickup happened.
+            if (ArcaneLoadout.Gain(chara, id))
+            {
+                LogEvent($"picked up {_items[id].Name}");
+                SymbolSetChanged();
+                return;
+            }
             string tab = DropBagRule.FromSource(gone?.Tab ?? "", _items[id]);
             var piece = gone?.Piece;
             if (!Inventory.TakeIn(chara, tab, id, count, piece, _items, _rng))
@@ -152,10 +160,11 @@ public partial class MushTownGame
     }
 
     // A pickup only goes out when the bag can take it: the ground drop stays
-    // put on a full tab.
+    // put on a full tab. An Arcane Symbol needs no bag room: its slot takes it.
     private bool CanTakeDrop(DropArt d, CharaSlot chara)
     {
         if (d.Kind == DropKind.Mesos) return true;
+        if (ArcaneSymbol.AreaOf(d.Id) >= 0) return true;
         return Inventory.CanAdd(chara, d.Tab, d.Id, d.Count);
     }
 }

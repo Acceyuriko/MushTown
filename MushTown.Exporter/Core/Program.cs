@@ -83,9 +83,9 @@ using MushTown.Exporter;
 //           - panel map also exports the minimap shop NPC triangle icons mini_dot_shop.png and npclist_shop.png: rerun it after
 //             the minimap shop icon change.
 //           - panel arc exports the Arcane Equipment window (UI/UIArcaneForce.img/ArcEquip): the frame, the star field, the two
-//             content bands and the cap, the symbol card and its MAX Lv plate, the ENHANCE button's four states, the ARC / main
-//             stat labels, the "+" and the two digit sets (see ExportArcUi.cs). Rerun it after any of those arts changes; the
-//             window's numbers are in layouts/arc.json.
+//             content bands and the cap, the symbol card and its MAX Lv plate, the exp bar's track and gold fill, the ENHANCE
+//             button's four states, the ARC / main stat labels, the "+", the two digit sets and the upgrade show's 12 frames
+//             (see ExportArcUi.cs). Rerun it after any of those arts changes; the window's numbers are in layouts/arc.json.
 //   export (or `panel equip`) - the equipment window's SYMBOL button (UIEquip.img/Equip/EquipTab/button:symbol, T-20261114000522):
 //           assets/ui/equip_symbol_n/_h/_p.png. The button opens the Arcane Equipment window and is never disabled; the
 //           equipment page fails when one of the three is missing.

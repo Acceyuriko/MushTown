@@ -34,6 +34,7 @@ public static class SoundExport
         ("shopbuy", @"UI.img\BuyShopItem"),
         ("questclear", @"Game.img\QuestClear"),
         ("buff", @"Game.img\Buff"),
+        ("symbol_enchant", @"UI.img\SymbolEnchant"),
     };
 
     // The Star Force window-in show sounds (Enchant.img/sound/starForce/...; the leaves point at Sound/Enchant.img). The band an

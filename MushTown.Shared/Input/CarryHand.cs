@@ -10,7 +10,6 @@ public enum HandAct
     Used, // cash-tab item: the client runs its Utility effect
     SkinChanged, // a damage skin coupon was used: the client saves and repaints the equip window
     VStoneOpen, // a V point item (a gemstone) was double-clicked: nothing is used yet, the client opens the Use Nodestones box
-    SymbolWorn, // an Arcane Symbol was put in its slot of the Arcane Equipment window: the client saves, pushes the new ARC and repaints that window
 }
 
 // One item in the hand (MapleStory pick-up/drop, not press-drag).
@@ -99,15 +98,16 @@ public sealed class CarryHand
         return act;
     }
 
-    // A USE item is a potion, an Arcane Symbol, a damage skin coupon or a V point item. The symbol goes into its slot of the
-    // Arcane Equipment window (T-20261114000522: one symbol per area, and it stays on). The coupon path leaves the hand empty
-    // only when it really applied (a full storage keeps the coupon in hand and in the bag).
+    // A USE item is a potion, a damage skin coupon or a V point item. An Arcane Symbol is none of them: one picked up off the
+    // ground goes into its slot by itself (T-20261208224304), so it never sits in the bag and a double click does nothing (an
+    // old save that still holds one keeps it). The coupon path leaves the hand empty only when it really applied (a full
+    // storage keeps the coupon in hand and in the bag).
     private HandAct UseHeld(CharaSlot chara, IReadOnlyDictionary<int, ItemData> defs,
         long maxHp, long maxMp)
     {
         var item = defs[Id];
         if (item.Arc != 0)
-            return ArcaneLoadout.Equip(chara, Id) ? HandAct.SymbolWorn : HandAct.None;
+            return HandAct.None;
         if (item.DamageSkin != 0)
             return Progression.UseDamageSkinCoupon(chara, item) ? HandAct.SkinChanged : HandAct.None;
         if (item.VPoints != 0)

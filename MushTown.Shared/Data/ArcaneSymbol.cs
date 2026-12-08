@@ -1,13 +1,15 @@
 namespace MushTown.Shared;
 
-// One Arcane Symbol the character owns: the item and the level it grew to. The level belongs to the symbol, not to the slot
-// (research/character-stats.md 9.5). The area is the item itself (ArcaneSymbol.AreaOf), so nothing here can disagree with the
-// item it is. The "Slot" in the name is history: this type has no slot field. The ARC window (T-20261114000522) puts them on
-// and upgrades them.
+// One Arcane Symbol the character owns: the item, the level it grew to and the exp it has banked toward the next level (0 at
+// a new level). The level belongs to the symbol, not to the slot (research/character-stats.md 9.5). The area is the item itself
+// (ArcaneSymbol.AreaOf), so nothing here can disagree with the item it is. The "Slot" in the name is history: this type has no
+// slot field. Every symbol picked up on the ground lands in its area's slot (T-20261208224304), and each further one adds a
+// point of exp.
 public sealed class ArcaneSymbolSlot
 {
     public int ItemId { get; set; }
     public int Level { get; set; } = 1;
+    public int Exp { get; set; }
 }
 
 // The six Arcane Symbols (T-20261114000523): the numbers of .dsh/research/character-stats.md section 9, and nothing that
@@ -17,6 +19,12 @@ public sealed class ArcaneSymbolSlot
 public static class ArcaneSymbol
 {
     public const int MaxLevel = 20;
+
+    // The upgrade show of the window (assets/ui/arc_fx_0..11.png): WZ UIArcaneForce.img/ArcEquip/effect_enchant has exactly 12
+    // children (0..11) and no position node; each frame carries its own origin (its centre, e.g. frame 3 at 78,76) and z = 0, so
+    // the client plays them on the window's middle. The exporter writes this many frames and the client draws them, so the count
+    // lives here once.
+    public const int FxFrames = 12;
 
     // The six symbols in area order, Vanishing Journey .. Esfera (Character.wz/ArcaneForce 01712001..01712006.img).
     public static readonly int[] ItemIds = { 1712001, 1712002, 1712003, 1712004, 1712005, 1712006 };
@@ -31,10 +39,11 @@ public static class ArcaneSymbol
 
     public static int MainStat(int level) => 100 * level + 200;
 
-    // One upgrade from level to level + 1 feeds level x level + 11 symbols of the same area (1 -> 2 needs 12, 19 -> 20 needs 372).
+    // One level takes level x level + 11 exp (1 -> 2 needs 12, 19 -> 20 needs 372). The number is the old symbol count: a symbol
+    // earns exp now (T-20261208224304).
     public static int NextLevelCost(int level) => level * level + 11;
 
-    // The mesos one upgrade costs: 10,000 x floor((area coefficient + 0.1 x level) x symbols of the next level).
+    // The mesos one upgrade costs: 10,000 x floor((area coefficient + 0.1 x level) x exp of the next level).
     // Integer math on purpose: (8 + 0.1 x 2) x 15 is 123, but 0.1 comes out as 0.1000000000000000055, 8.2 as
     // 8.199999999999999289 and that product floors to 122.
     public static long Meso(int area, int level) => 10_000L * ((10L * GoldCoef[area] + level) * NextLevelCost(level) / 10);

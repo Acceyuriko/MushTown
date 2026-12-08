@@ -3,11 +3,12 @@ using MushTown.Shared;
 
 namespace MushTown.Client;
 
-// The Arcane Equipment window (UIArcaneForce.img/ArcEquip, T-20261114000522): the official frame with its title, the star
-// field of the top area (the ARC and main stat the symbols give, and what the picked symbol's next level costs) and the six
-// symbol cards in two rows of three, one per Arcane River area. A click picks a card and the ENHANCE button upgrades it from
-// the bag and the purse. A symbol goes on by double clicking it in the USE page, and it stays on. The equipment window's
-// SYMBOL button opens this window. Every number of the window lives in layouts/arc.json.
+// The Arcane Equipment window (UIArcaneForce.img/ArcEquip, T-20261208224304): the official frame with its title, the star
+// field of the top area (the ARC and the main stat the six symbols give) and the six symbol cards in two rows of three, one
+// per Arcane River area. Each card shows its symbol, its level and its exp: a bar that fills with the symbols of that area
+// picked up, the "MAX Lv" plate at level 20, and the ENHANCE button once the exp is full. ENHANCE asks first (the system
+// popup) and then pays the mesos and plays the upgrade show. The equipment window's SYMBOL button opens this window. Every
+// number of the window lives in layouts/arc.json.
 public sealed class ArcWindow : UiWindow
 {
     private readonly MushTownGame _game;
@@ -15,7 +16,8 @@ public sealed class ArcWindow : UiWindow
 
     private static readonly PanelLayout _lay = PanelLayout.Load(Path.Combine(MushTownGame.LayoutsDir, "arc.json"));
 
-    private int _picked = -1; // the card the ENHANCE button acts on
+    private int _ask = -1; // the card whose ENHANCE question is open (-1 = none)
+    private FrameShow? _fx; // the upgrade show (null = none): a rebuild puts the same one back, so the frames go on instead of starting over
 
     public override Rectangle Rect() => new(0, 0, _lay.Get("w", 189), _lay.Get("h", 320));
     public override Rectangle TitleRect() => new(0, 0, Rect().Width, _lay.Get("titleH", 22));
@@ -23,13 +25,34 @@ public sealed class ArcWindow : UiWindow
 
     private CharaSlot? Chara => _game.Chara;
 
-    // The --screen arc shot poses the window with a card picked, so the cost lines have something to say.
-    internal void PickForShot(int area) => _picked = area;
+    // The --screen arcask shot opens one card's question, so the popup can be photographed.
+    internal void AskForShot(int area)
+    {
+        _ask = area;
+        Dirty = true;
+    }
 
-    // The symbol the picked card holds, or null (no card, or an empty one).
-    private ArcaneSymbolSlot? Picked => Chara is { } chara && _picked >= 0 ? ArcaneLoadout.InSlot(chara, _picked) : null;
+    // The --screen arcfx shot plays the upgrade show up to a time, so its frames can be photographed.
+    internal void ShowFxForShot(float seconds)
+    {
+        _fx = NewFx(seconds);
+        Dirty = true;
+    }
 
-    public override void OnClosed() => _picked = -1;
+    // Esc closes the question first: the game calls this before it closes a window.
+    internal bool EscAsk()
+    {
+        if (_ask < 0) return false;
+        _ask = -1;
+        Dirty = true;
+        return true;
+    }
+
+    public override void OnClosed()
+    {
+        _ask = -1;
+        _fx = null;
+    }
 
     public override void Build()
     {
@@ -49,13 +72,13 @@ public sealed class ArcWindow : UiWindow
         int cols = _lay.Get("cols", 3), w = _lay.Get("slotW", 48), h = _lay.Get("slotH", 84);
         for (int area = 0; area < ArcaneLoadout.Slots; area++)
             root.AddChild(Card(area, x0 + area % cols * w, y0 + area / cols * h));
-        AddCost(root);
-        root.AddChild(EnhanceButton());
+        if (_fx is { } fx) root.AddChild(Fx(fx));
+        if (_ask >= 0) root.AddChild(ModalPopup(AskBox()));
         root.AddChild(MapWindowParts.TitleDrag(this, TitleRect()));
         Host.AddChild(root);
     }
 
-    // The top area: the ARC the symbols give, the job's main stat they give, and the picked symbol's next level.
+    // The top area: the ARC the symbols give and the job's main stat they give.
     private void AddTotals(GameObject root)
     {
         if (Chara is not { } chara) return;
@@ -69,80 +92,116 @@ public sealed class ArcWindow : UiWindow
         root.Add(new ArcDigits(() => stat.ToString(), "ui/arc_plus.png", right, _lay.Get("statNumY", 60), small: false, center: false));
     }
 
-    // The picked symbol's level and what its next level costs: how many of the area's symbols the bag holds out of how many
-    // the upgrade takes, and the mesos. Three lines under the totals (text, the digit art has no separators).
-    private void AddCost(GameObject root)
-    {
-        int x = _lay.Get("infoX", 12), y = _lay.Get("infoY", 80), step = _lay.Get("infoStep", 13);
-        var ink = new Color(240, 240, 248);
-        root.Add(new LiveLabel(() => CostLevel, x, y, ink));
-        root.Add(new LiveLabel(() => CostSymbols, x, y + step, ink));
-        root.Add(new LiveLabel(() => CostMesos, x, y + step * 2, ink));
-    }
-
-    private string CostLevel => Picked is { } symbol
-        ? symbol.Level >= ArcaneSymbol.MaxLevel ? $"Level {symbol.Level} (max)" : $"Level {symbol.Level} to {symbol.Level + 1}"
-        : _picked < 0 ? "Pick a symbol" : "Empty slot";
-
-    private string CostSymbols
-    {
-        get
-        {
-            if (Picked is not { } symbol || symbol.Level >= ArcaneSymbol.MaxLevel) return "";
-            return $"{ArcaneLoadout.BagCount(Chara!, _picked)}/{ArcaneSymbol.NextLevelCost(symbol.Level)} symbols";
-        }
-    }
-
-    private string CostMesos => Picked is { } symbol && symbol.Level < ArcaneSymbol.MaxLevel
-        ? $"{ArcaneSymbol.Meso(_picked, symbol.Level):#,##0} mesos"
-        : "";
-
-    // One card: its frame, the symbol it holds (icon, Lv. row or MAX Lv plate), its click and the picked outline.
+    // One card: its frame, the symbol it holds, its level, and the exp bar, the MAX Lv plate or the ENHANCE button under it.
     private GameObject Card(int area, int x, int y)
     {
         var card = new GameObject();
         card.Add(new Rect(new Rectangle(x, y, _lay.Get("slotW", 48), _lay.Get("slotH", 84))));
-        card.Add(new Button { Kind = ButtonKind.Click, OnClick = () => ClickCard(area) });
         card.Add(new Picture("ui/arc_slot.png", 0, 0));
         if (Chara is { } chara && ArcaneLoadout.InSlot(chara, area) is { } symbol)
         {
             card.Add(new Picture(_game.Items[symbol.ItemId].Image, _lay.Get("iconX", 7), _lay.Get("iconY", 6)));
+            card.Add(new ArcDigits(() => symbol.Level.ToString(), "ui/arc_lv.png",
+                _lay.Get("lvX", 24), _lay.Get("lvY", 48), small: true, center: true, gap: _lay.Get("lvGap", 2)));
             if (symbol.Level >= ArcaneSymbol.MaxLevel)
                 card.Add(new Picture("ui/arc_max.png", _lay.Get("maxX", 1), _lay.Get("maxY", 63)));
+            else if (ArcaneLoadout.ExpFull(symbol))
+                card.AddChild(Enhance(area));
             else
-                card.Add(new ArcDigits(() => symbol.Level.ToString(), "ui/arc_lv.png",
-                    _lay.Get("lvX", 24), _lay.Get("lvY", 48), small: true, center: true, gap: _lay.Get("lvGap", 2)));
+                ExpBar(card, symbol);
         }
-        card.Add(new PickedBox(() => _picked == area));
         return card;
     }
 
-    // The ENHANCE button is live only when the next level can be paid for.
-    private GameObject EnhanceButton()
+    // The card's exp bar: the dark track (the two caps and the middle of the gauge art, centred in the plate's box) with the gold
+    // plate (arc_base) over it, cut to the share of the level's exp it holds.
+    private void ExpBar(GameObject card, ArcaneSymbolSlot symbol)
     {
-        var box = new Rectangle(_lay.Get("btnX", 141), _lay.Get("btnY", 300), _lay.Get("btnW", 40), _lay.Get("btnH", 16));
-        if (CanUpgrade) return ImageButton(box, "ui/arc_btn", Upgrade);
+        var bar = BarBox();
+        int gaugeH = _lay.Get("gaugeH", 11);
+        var track = new GameObject();
+        track.Add(new Rect(new Rectangle(bar.X, bar.Y + (bar.Height - gaugeH) / 2, bar.Width, gaugeH)));
+        track.Add(new PanelH("ui/arc_gauge_l.png", "ui/arc_gauge_m.png", "ui/arc_gauge_r.png"));
+        card.AddChild(track);
+        var plate = new GameObject();
+        plate.Add(new Rect(bar));
+        plate.Add(new FillPicture("ui/arc_base.png", 0, 0, () => (symbol.Exp, ArcaneSymbol.NextLevelCost(symbol.Level))));
+        card.AddChild(plate);
+    }
+
+    // The upgrade show, over the whole window (a frame is wider than a card): the WZ gives its frames no position node, so they
+    // play on the window's middle. Added after the cards, so they do not cut it.
+    private GameObject Fx(FrameShow show)
+    {
+        var node = new GameObject { NoHit = true };
+        node.Add(new Rect(new Rectangle(_lay.Get("fxX", 94), _lay.Get("fxY", 160), 1, 1)));
+        node.Add(show);
+        return node;
+    }
+
+    private FrameShow NewFx(float start)
+    {
+        int frameMs = _lay.Get("fxFrameMs", 60);
+        return new FrameShow("ui/arc_fx_", ArcaneSymbol.FxFrames, start, frameMs / 1000f, ArcaneSymbol.FxFrames * frameMs / 1000f, FxDone);
+    }
+
+    private Rectangle BarBox() =>
+        new(_lay.Get("barX", 3), _lay.Get("barY", 63), _lay.Get("barW", 42), _lay.Get("barH", 13));
+
+    // The card's ENHANCE button: live when the purse covers the upgrade, the disabled art when the exp is full but the mesos
+    // are not.
+    private GameObject Enhance(int area)
+    {
+        var box = new Rectangle(_lay.Get("btnX", 4), _lay.Get("btnY", 62), _lay.Get("btnW", 40), _lay.Get("btnH", 16));
+        if (ArcaneLoadout.CanUpgrade(Chara!, area)) return ImageButton(box, "ui/arc_btn", () => Ask(area));
         var off = new GameObject();
         off.Add(new Rect(box));
         off.Add(new Picture("ui/arc_btn_d.png", 0, 0));
         return off;
     }
 
-    private bool CanUpgrade => Chara is { } chara && ArcaneLoadout.CanUpgrade(chara, _picked);
-
-    // The upgrade: one level, paid from the bag and the purse. Nothing goes over the net: a request in flight could pay twice
-    // for the same level, and the save it would be judged against is this client's anyway.
-    private void Upgrade()
+    private void Ask(int area)
     {
-        ArcaneLoadout.ApplyUpgrade(Chara!, _picked);
+        _ask = area;
+        Dirty = true;
+    }
+
+    // The question the button asks, in the system popup: the upgrade, and what it costs.
+    private GameObject AskBox()
+    {
+        var symbol = ArcaneLoadout.InSlot(Chara!, _ask)!;
+        var lines = new List<string>
+        {
+            "Arcane Symbol Enhancement",
+            $"Lv. {symbol.Level} > Lv. {symbol.Level + 1}",
+            $"{ArcaneSymbol.Meso(_ask, symbol.Level):#,##0} mesos required",
+            "Enhance?",
+        };
+        var box = new Rectangle(_lay.Get("askX", -64), _lay.Get("askY", 60), _lay.Get("askW", 318), _lay.Get("askH", 160));
+        return ModalPopup(SysPopUi.Build(box, lines, ConfirmAsk, CancelAsk, _lay, _lay.Get("askTextY", 34)));
+    }
+
+    // Yes: one level, paid from the purse, then the show over the window.
+    private void ConfirmAsk()
+    {
+        int area = _ask;
+        _ask = -1;
+        Dirty = true;
+        ArcaneLoadout.ApplyUpgrade(Chara!, area);
+        _fx = NewFx(0f); // a new show from its first frame
+        _game.PlaySfx("symbol_enchant");
         _game.SymbolSetChanged();
     }
 
-    // One card click picks the card: the ENHANCE button acts on it and the three lines say what its next level costs. The
-    // symbols themselves go on from the bag, by double clicking one in the USE page.
-    private void ClickCard(int area)
+    private void CancelAsk()
     {
-        _picked = area;
+        _ask = -1;
+        Dirty = true;
+    }
+
+    private void FxDone()
+    {
+        _fx = null;
         Dirty = true;
     }
 
@@ -158,9 +217,11 @@ public sealed class ArcWindow : UiWindow
         {
             "arc_bg", "arc_star", "arc_band", "arc_bottom", "arc_slot", "arc_max", "arc_lv", "arc_plus",
             "arc_btn_n", "arc_btn_h", "arc_btn_p", "arc_btn_d",
-            "arc_arcane", "arc_str", "arc_int",
+            "arc_arcane", "arc_str", "arc_int", "arc_base", "arc_gauge_l", "arc_gauge_m", "arc_gauge_r",
         })
             _game.LoadTexture($"ui/{art}.png");
+        for (int i = 0; i < ArcaneSymbol.FxFrames; i++)
+            _game.LoadTexture($"ui/arc_fx_{i}.png");
         for (int d = 0; d <= 9; d++)
         {
             _game.LoadTexture($"ui/arc_d{d}.png");
@@ -213,25 +274,6 @@ public sealed class ArcDigits : Component, IDrawable
             gfx.Sb.Draw(d, new Vector2(x, bottom - d.Height), Color.White);
             x += d.Width;
         }
-    }
-}
-
-// The picked card's box, one pixel outside the card so the gold frame of the art still shows. The official window has no
-// "picked" art for a symbol card, so the outline says which one the ENHANCE button acts on (the card art never changes).
-public sealed class PickedBox : Component, IDrawable
-{
-    private readonly Func<bool> _on;
-    public PickedBox(Func<bool> on) => _on = on;
-
-    public void Draw(UiGfx gfx)
-    {
-        if (!_on()) return;
-        var r = Owner.Get<Rect>()!.Screen;
-        var box = new Rectangle(r.X - 1, r.Y - 1, r.Width + 2, r.Height + 2);
-        gfx.Sb.Draw(gfx.Pixel, new Rectangle(box.X, box.Y, box.Width, 2), Color.White);
-        gfx.Sb.Draw(gfx.Pixel, new Rectangle(box.X, box.Bottom - 2, box.Width, 2), Color.White);
-        gfx.Sb.Draw(gfx.Pixel, new Rectangle(box.X, box.Y, 2, box.Height), Color.White);
-        gfx.Sb.Draw(gfx.Pixel, new Rectangle(box.Right - 2, box.Y, 2, box.Height), Color.White);
     }
 }
 

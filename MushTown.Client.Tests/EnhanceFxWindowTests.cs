@@ -29,7 +29,7 @@ public class EnhanceFxWindowTests
         piece.Enhance = new EquipEnhance { Stars = 16 };
         Assert.IsTrue(Inventory.AddPiece(chara, piece));
         var game = TestGame.Loaded("enhance-fx.png", chara);
-        var window = UiWindow.List.OfType<EnhanceWindow>().Last(); // the list is static: the windows of earlier games stay in it
+        var window = UiWindow.List.OfType<EnhanceWindow>().Last(); // TestGame cleared the list, so this is this game's window
         window.SelectPiece(piece.Uid);
         return (game, window, chara, piece);
     }
