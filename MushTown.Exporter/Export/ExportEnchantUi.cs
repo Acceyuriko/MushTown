@@ -31,7 +31,8 @@ public static partial class Export
             ("Enchant.img/bonusStat/layer:atkPowBox", "ench_flame_atkpow.png"), // the Combat Power row's box
             ("Enchant.img/bonusStat/costItem/layer:costItemBox", "ench_flame_cost.png"),
             ("Enchant.img/potential/layer:statBox", "ench_pot_stat.png"),
-            ("Enchant.img/potential/costMeso/layer:costMesoBox", "ench_pot_cost.png"),
+            ("Enchant.img/potential/layer:atkPowBox", "ench_pot_atkpow.png"), // the Combat Power row's box
+            ("Enchant.img/potential/costItem/layer:costItemBox", "ench_pot_costitem.png"), // the Material Cost panel the cubes sit in
             // The star of a filled and of an empty slot, the flame tier badge digits and the four potential grade bars.
             ("Enchant.img/starForce/summaryStar/normal", "ench_star_n.png"),
             ("Enchant.img/starForce/summaryStar/blue", "ench_star_b.png"),
@@ -88,9 +89,14 @@ public static partial class Export
                 return false;
         // The two Rebirth Flames the Flame page's Material Cost row shows (their item icons, red Powerful and rainbow Eternal):
         // read from Item.wz/Consume/0204.img (T-20261114000514). A missing one stops the client on that page.
+        // The two cubes the Potential page shows: Bright is Karma Bright Cube 2710054. The Karma Glowing Cube item node (2710061)
+        // is not in this WZ (String has its name, Item/Consume/0271.img has no 02710061): its own official picture is the art of
+        // the Glowing Cube Coupon 2434563, which is the same cyan cube, so that is what the slot shows (T-20261114000515).
         var items = WzRoot.LoadCategory(ExporterPaths.DataDir, "Item");
         if (!UiPng.Save(items, "Item", "Consume/0204.img/02048716/info/icon", Path.Combine(outDir, "ui", "ench_flame_red.png")) ||
-            !UiPng.Save(items, "Item", "Consume/0204.img/02048717/info/icon", Path.Combine(outDir, "ui", "ench_flame_rainbow.png")))
+            !UiPng.Save(items, "Item", "Consume/0204.img/02048717/info/icon", Path.Combine(outDir, "ui", "ench_flame_rainbow.png")) ||
+            !UiPng.Save(items, "Item", "Consume/0243.img/02434563/info/icon", Path.Combine(outDir, "ui", "ench_cube_glowing.png")) ||
+            !UiPng.Save(items, "Item", "Consume/0271.img/02710054/info/icon", Path.Combine(outDir, "ui", "ench_cube_bright.png")))
             return false;
         // The blue dashed slot the Trace Restoration page draws: the page backgrnd is blank, so cut one slot out of the traceTransfer
         // page's onEquip overlay (its Trace and Final slots side by side). Native pixels, no scaling; see layouts/panel-enhance.json.

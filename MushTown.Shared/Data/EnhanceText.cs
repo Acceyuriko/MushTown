@@ -21,6 +21,14 @@ public static class EnhanceText
         StatKey.MDD => "Magic Defense",
         StatKey.ACC => "Accuracy",
         StatKey.EVA => "Avoidability",
+        StatKey.ATT_PCT => "Attack Power",
+        StatKey.MATT_PCT => "Magic ATT",
+        StatKey.DAMAGE_PCT => "Damage",
+        StatKey.BOSS_PCT => "Boss Damage",
+        StatKey.IED_PCT => "Ignore Defense",
+        StatKey.CRIT_RATE => "Critical Rate",
+        StatKey.CRIT_DAMAGE => "Critical Damage",
+        StatKey.CDR_SECONDS => "Cooldown",
         _ => key.ToString(),
     };
 
@@ -30,7 +38,13 @@ public static class EnhanceText
     // One potential line as the tooltip writes it: "LUK: +12%".
     public static string Line(EnhanceLine line) => Name(line) + ": " + Amount(line);
 
-    // One flame or potential line's number, with the percent sign on a percent record.
-    public static string Amount(EnhanceLine line) =>
-        (line.Value >= 0 ? "+" : "") + line.Value + (line.Type == StatValueType.PERCENT ? "%" : "");
+    // One flame or potential line's number, with the percent sign on a percent record (a MULTIPLIER line keeps its percent
+    // points too: Ignore Defense 30 is "+30%"), and the two special displays the potential table needs: critical damage is points
+    // but the stat panel shows it with a percent, and cooldown is seconds taken off ("-1 sec", the report's own wording).
+    public static string Amount(EnhanceLine line)
+    {
+        if (line.Key == StatKey.CDR_SECONDS) return "-" + line.Value + " sec";
+        bool pct = line.Type is StatValueType.PERCENT or StatValueType.MULTIPLIER || line.Key == StatKey.CRIT_DAMAGE;
+        return (line.Value >= 0 ? "+" : "") + line.Value + (pct ? "%" : "");
+    }
 }

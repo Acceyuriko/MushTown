@@ -20,7 +20,8 @@ public sealed class EquipTip : Component
     private static readonly Color Dark = new(133, 145, 159);
     private static readonly Color Emphasis = new(255, 204, 0);
     private static readonly Color Flame = new(10, 227, 173); // the flame part of a stat (font/bonusStat/normal 0AE3AD)
-    // The potential grade colors (UIToolTip.img/Item/Equip/font/potential/<grade>): the title text of the block.
+    // The potential grade colors (UIToolTip.img/Item/Equip/font/potential/<grade>): the title text of the block and the
+    // potential part of a stat, both in the piece's own grade color.
     private static readonly Color[] PotentialColor = { new(102, 255, 255), new(187, 119, 255), new(255, 204, 0), new(204, 255, 0) }; // rare, epic, unique, legendary
     private static readonly string[] PotentialArt = { "rare", "epic", "unique", "legendary" };
     private static readonly Color Red = new(205, 12, 12); // a job the item is not for: the color of the reference picture (the WZ font "red" is orange)
@@ -144,7 +145,7 @@ public sealed class EquipTip : Component
         }
         foreach (var row in rows)
         {
-            DrawStatRow(gfx, x, ty, row);
+            DrawStatRow(gfx, x, ty, row, piece?.Enhance?.Grade ?? PotentialGrade.None);
             ty += lineGap;
         }
         if (desc.Count > 0) ty += _lay.Get("descGap", 8);
@@ -202,16 +203,18 @@ public sealed class EquipTip : Component
     }
 
     // "STR      +172 (5 +103 +64)": the label, the total in white, then the parts in brackets: the item's own number white, the star
-    // part gold, the flame part blue. A part that is 0 is left out, the item's own number never is.
-    private void DrawStatRow(UiGfx gfx, int x, int y, StatRow row)
+    // part gold, the flame part blue, the potential part in the piece's own grade color. A part that is 0 is left out, the item's own
+    // number never is. A row with Plus false (the cooldown row) writes its total with no sign.
+    private void DrawStatRow(UiGfx gfx, int x, int y, StatRow row, PotentialGrade grade)
     {
         Text(gfx, row.Label, x + _lay.Get("marginX", 15), y, Gray);
         string unit = row.Percent ? "%" : "";
         int tx = x + _lay.Get("statValueX", 115);
-        tx += Text(gfx, $"+{row.Total}{unit}", tx, y, White) + _lay.Get("statGap", 4);
+        tx += Text(gfx, $"{(row.Plus ? "+" : "")}{row.Total}{unit}", tx, y, White) + _lay.Get("statGap", 4);
         tx += Text(gfx, $"({row.Base}{unit}", tx, y, White);
         if (row.Star != 0) tx += Text(gfx, $" +{row.Star}{unit}", tx, y, Emphasis);
         if (row.Flame != 0) tx += Text(gfx, $" +{row.Flame}{unit}", tx, y, Flame);
+        if (row.Potential != 0) tx += Text(gfx, $" +{row.Potential}{unit}", tx, y, PotentialColor[(int)grade - 1]);
         Text(gfx, ")", tx - _lay.Get("statCloseTrim", 5), y, White);
     }
 

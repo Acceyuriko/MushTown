@@ -159,7 +159,8 @@ public partial class MushTownGame
                         // A flame only sits on a flameable part: no lines on a cash ring or another no-flame slot.
                         Flame = _shot.Flame && Flame.CanFlame(_items[worn.ItemId]) ? StagedFlame() : new List<EnhanceLine>(),
                         Grade = _shot.Potential,
-                        Potential = _shot.Potential == PotentialGrade.None ? new List<EnhanceLine>() : StagedPotential(),
+                        Potential = _shot.Potential == PotentialGrade.None ? new List<EnhanceLine>()
+                            : worn.ItemId == ItemData.StarterHat ? HatPotential() : StagedPotential(),
                     };
             if (shotScreen is "damageskins" or "damageskinsempty" or "damageskinsselect" or "damageskinsdeleted" or "damageskinsask")
             {
@@ -193,6 +194,7 @@ public partial class MushTownGame
         }
         if (shotScreen == "enhance") // the enhancement window: --tab picks the page, --stars picks the star count (default 17) on the first worn piece
         {
+            if (_shot.Mesos >= 0) _save!.Slots[_slot]!.Mesos = _shot.Mesos; // --mesos: the purse the page's price lines and its live button read
             var enh = (EnhanceWindow)WindowFor(HotkeyAction.EnhanceEquip)!;
             int uid = _shot.Twin >= 0 ? PoseTwinGloves() : PoseEnhance(EquipSlots.WornPieces(_save!.Slots[_slot]!, _items).FirstOrDefault().Piece);
             enh.ShowPage(_shot.Tab ?? EnhancePage.Star);
@@ -467,9 +469,9 @@ public partial class MushTownGame
             Flame = StagedFlame(),
             Potential = new List<EnhanceLine>
             {
-                new(StatKey.INT, StatValueType.PERCENT, 6, 2),
-                new(StatKey.INT, StatValueType.PERCENT, 3, 2),
-                new(StatKey.MAX_HP, StatValueType.PERCENT, 3, 2),
+                new(StatKey.INT, StatValueType.PERCENT, 6, 2), // line 1 at the piece's Epic grade
+                new(StatKey.INT, StatValueType.PERCENT, 3, 1), // lines 2 and 3 one grade lower (Rare), as the roll gives them
+                new(StatKey.MAX_HP, StatValueType.PERCENT, 3, 1),
             },
         };
         return piece.Uid;
@@ -485,12 +487,22 @@ public partial class MushTownGame
         new(StatKey.MATT, StatValueType.FLAT, 3, 3),
     };
 
-    // The three staged potential lines of the equipui shot (--potential): INT %, Magic ATT %, Max HP %.
+    // The three staged potential lines of the equipui shot (--potential): the 140 table's Epic/Rare values, line 1 Epic.
     private static List<EnhanceLine> StagedPotential() => new()
     {
-        new(StatKey.INT, StatValueType.PERCENT, 12, 2),
-        new(StatKey.MATT, StatValueType.PERCENT, 9, 2),
-        new(StatKey.MAX_HP, StatValueType.PERCENT, 9, 2),
+        new(StatKey.INT, StatValueType.PERCENT, 6, 2),
+        new(StatKey.MATT, StatValueType.PERCENT, 3, 1),
+        new(StatKey.MAX_HP, StatValueType.PERCENT, 3, 1),
+    };
+
+    // The hat's staged lines instead (--potential legendary): a cooldown line and two Ignore Defense lines, all Legendary (the
+    // only grade that rolls them). They are the two rows the tooltip writes its own way: "Cooldown (sec) 2" with no plus, and
+    // two Ignore Defense lines combined the official way, 1-(1-a)(1-b), 35 and 40 = 61%, one hover showing both.
+    private static List<EnhanceLine> HatPotential() => new()
+    {
+        new(StatKey.CDR_SECONDS, StatValueType.FLAT, 2, 4),
+        new(StatKey.IED_PCT, StatValueType.MULTIPLIER, 35, 4),
+        new(StatKey.IED_PCT, StatValueType.MULTIPLIER, 40, 4),
     };
 
     // --twin: two gloves of one kind in the bag, the numbers on the second only; returns the Uid of the one the window shows.

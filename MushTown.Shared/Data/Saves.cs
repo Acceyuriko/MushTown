@@ -115,9 +115,9 @@ public sealed class SaveStore
         return kept;
     }
 
-    // items = the exported item defs: the starter kit gets its four random flame lines from them (T-20261114000514). Without
-    // them (tests, a bare store) the pieces start unenhanced. No item definition sets FlameAdvantaged yet, so the starter kit
-    // rolls at normal tiers.
+    // items = the exported item defs: every starter piece gets the default enhancement every source gives it (an Epic
+    // potential and four random flame lines, EquipDefaults; T-20261114000515). Without them (tests, a bare store) the pieces
+    // start plain.
     public CharaSlot CreateChara(int save, int slot, string name, int job, IReadOnlyDictionary<int, ItemData>? items = null, Random? rng = null)
     {
         CheckId(name, "character name");
@@ -146,14 +146,11 @@ public sealed class SaveStore
             // Starter kit: the only potion source until W13 drops (no shop until W18).
             Use = new Dictionary<int, int> { { ItemData.RedPotion, 20 }, { ItemData.BluePotion, 10 }, { ItemData.Nodestone, NewCharaNodestones } },
         };
-        chara.Gear = ItemData.StarterEquipsOf(job).Select(chara.NewPiece).ToList();
-        if (items != null)
-        {
-            var random = rng ?? new Random();
-            foreach (var piece in chara.Gear)
-                if (items.TryGetValue(piece.ItemId, out var def) && Flame.CanFlame(def))
-                    piece.Enhance = new EquipEnhance { Flame = Flame.RollFlame(def, RebirthFlame.Powerful, random) };
-        }
+        // Without the defs (tests, a bare store) there is nothing to roll, so a Random on its own does nothing; with the defs but
+        // no Random, a fresh one rolls the default enhancement.
+        Random? random = null;
+        if (items != null) random = rng ?? new Random();
+        chara.Gear = ItemData.StarterEquipsOf(job).Select(id => chara.NewPiece(id, EquipDefaults.Defaults(items?.GetValueOrDefault(id), random))).ToList();
         foreach (int gem in NewCharaGemstones) chara.Use[gem] = 1;
         Progression.GiveStartAp(chara, StatTables.Own(job).Main);
         Inventory.GiveCashDefaults(chara);
@@ -260,10 +257,16 @@ public sealed class CharaSlot
     public HashSet<int> OpenedNodes { get; set; } = new(); // the GemOnly V Matrix nodes the character has unlocked with a gem (VNode.GemOnly); every other node is open from the start
     public Dictionary<int, int> NodeLevels { get; set; } = new(); // V Matrix node id -> level; a node that is not here is at its free level (VMatrixData.FreeLevel)
 
-    // The one place a piece of equipment is made: a new Uid, no enhancement (0 stars, no flame, no potential). The starter kit, the shop and the
-    // drops make theirs here; the starter kit's four flame lines are rolled in SaveStore.CreateChara (the shop and drops stay plain until their own
-    // ticket asks otherwise).
-    public EquipPiece NewPiece(int itemId) => new() { Uid = NextUid++, ItemId = itemId };
+    // The one place a piece of equipment is made: a new Uid and, when the item def and a random are at hand, the default
+    // enhancement every source gives it (EquipDefaults: an Epic potential and four flame lines). The starter kit, the shop and
+    // the drops all come through here (T-20261114000515); without a def (tests, a bare store) the piece is plain. The def and the
+    // random go as one pair: a def on its own would quietly make a plain piece.
+    public EquipPiece NewPiece(int itemId, (ItemData Def, Random Rng)? defaults = null)
+    {
+        var piece = new EquipPiece { Uid = NextUid++, ItemId = itemId };
+        if (defaults is { } d) EquipDefaults.Apply(piece, d.Def, d.Rng);
+        return piece;
+    }
 
     // The item ids of the worn pieces: what the avatar, the name plate, the sets, the stats and the balloon read (they never need the enhancement).
     public List<int> WornIds() => Gear?.Select(p => p.ItemId).ToList() ?? new List<int>();

@@ -25,6 +25,7 @@ public sealed record ShotOptions
     public int Twin { get; set; } = -1; // --twin <plain|strong> (0 plain, 1 strong): the enhancement shot shows one of two same-kind gloves in the bag
     public string? Fx { get; set; } // --fx <success|fail|destroy|protected|fullwait|fullsuccess|fulldestroy> (with --screen enhance): the result show of a Star Force attempt, at the --flyms moment (null = none)
     public int Stars { get; set; } = -1; // --stars <0..30>: the enhancement shot's staged star count (default 17)
+    public long Mesos { get; set; } = -1; // --mesos <n> (with --screen enhance): the purse of the shot's character (-1 = the saved one)
     public int BLevel { get; set; } = -1; // --blevel <0..60>: the level of every boost node of the shot's character (Matrix boost nodes; -1: they stay at their free level, 0)
     public int CLevel { get; set; } = -1; // --clevel <0..30>: the level of every common V node of the shot's character (Mana Overload, Ethereal Form...; -1: they stay at their free level, 0)
     public int VLevel { get; set; } = -1; // --vlevel <0..30>: the level of the DoT Punisher node of the shot's character (the other V nodes stay at their free level); -1: all at the free level

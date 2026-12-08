@@ -1,9 +1,10 @@
 namespace MushTown.Shared;
 
-// One line of a flame or a potential: the stat it raises, whether the number is points or a percent (the two cases the
-// stat aggregator already knows), how much, and the tier it was rolled at (a flame's T1..T7; a potential line keeps the
-// level of its own table). Key2 is the second stat of a double-stat flame (STR&DEX and the like): the same value lands on
-// both keys; null for every other line.
+// One line of a flame or a potential: the stat it raises, how its number is read (the four cases the stat aggregator already
+// knows), how much, and the tier it was rolled at (a flame's T1..T7; a potential line keeps the level of its own table). A
+// MULTIPLIER line keeps its percent points in Value (Ignore Defense +30%: 30 here, 0.7 in the aggregator), the way the source
+// tables write it. Key2 is the second stat of a double-stat flame (STR&DEX and the like): the same value lands on both keys;
+// null for every other line.
 public readonly record struct EnhanceLine(StatKey Key, StatValueType Type, int Value, int Tier, StatKey? Key2 = null);
 
 // The four potential grades. None = the piece has no potential (no cube was ever used).
@@ -63,14 +64,16 @@ public sealed class EquipEnhance
         return e;
     }
 
-    // The flame and potential lines as aggregator records (Equipment source): a line is points (FLAT) or a percent (PERCENT) of its key;
-    // a double-stat line adds its value to Key2 too.
+    // The flame and potential lines as aggregator records (Equipment source): a line is points (FLAT), percent points (PERCENT),
+    // or a share left (MULTIPLIER: the line's percent points become 1 - v/100, so Ignore Defense 30 on the line is 0.7 here and
+    // two such lines multiply); a double-stat line adds its value to Key2 too.
     public IEnumerable<StatModifier> Modifiers()
     {
         foreach (var l in Flame.Concat(Potential))
         {
-            yield return new StatModifier(l.Key, l.Type, l.Value, StatSource.Equipment);
-            if (l.Key2 is { } key2) yield return new StatModifier(key2, l.Type, l.Value, StatSource.Equipment);
+            double value = l.Type == StatValueType.MULTIPLIER ? 1 - l.Value / 100.0 : l.Value;
+            yield return new StatModifier(l.Key, l.Type, value, StatSource.Equipment);
+            if (l.Key2 is { } key2) yield return new StatModifier(key2, l.Type, value, StatSource.Equipment);
         }
     }
 }

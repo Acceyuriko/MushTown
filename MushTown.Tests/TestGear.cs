@@ -8,7 +8,7 @@ internal static class TestGear
 {
     public static CharaSlot Wear(this CharaSlot chara, params int[] itemIds)
     {
-        chara.Gear = itemIds.Select(chara.NewPiece).ToList();
+        chara.Gear = itemIds.Select(id => chara.NewPiece(id)).ToList();
         return chara;
     }
 

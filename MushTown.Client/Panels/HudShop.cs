@@ -231,7 +231,7 @@ public partial class MushTownGame
             _shopNotice = "Your bag is full.";
             return;
         }
-        if (Shop.Buy(chara, id, def.Price, tab, count))
+        if (Shop.Buy(chara, id, def.Price, tab, count, _items, _rng))
         {
             _shopNotice = "";
             LogEvent($"bought {def.Name} x{count} for {total:#,##0} mesos");
@@ -418,7 +418,7 @@ public partial class MushTownGame
         if (chara == null) return;
         var def = _items[id];
         long total = (long)def.Price * count;
-        if (!Shop.Buy(chara, id, def.Price, tab, count))
+        if (!Shop.Buy(chara, id, def.Price, tab, count, _items, _rng))
         {
             _shopNotice = $"Not enough mesos.\nYou need {total:#,##0} mesos.";
             return;

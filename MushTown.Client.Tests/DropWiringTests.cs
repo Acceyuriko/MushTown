@@ -149,9 +149,10 @@ public class DropWiringTests
         CollectionAssert.AreEqual(StrongGlove().Encode(), piece.Enhance!.Encode());
     }
 
-    // A drop without a state is still a fresh, plain piece.
+    // A drop without a state is a brand-new piece: it gets the default enhancement every source gives a new piece
+    // (an Epic potential and four flame lines, T-20261114000515).
     [TestMethod]
-    public void NetDrop_WithoutState_IsPickedUpAsAPlainPiece()
+    public void NetDrop_WithoutState_IsPickedUpWithTheDefaultEnhancement()
     {
         var chara = new CharaSlot { Name = "hero" };
         using var game = NewGame(chara);
@@ -162,7 +163,10 @@ public class DropWiringTests
         Pump(game, 1);
         host.Take(5, 7);
         PumpTake(game, 5);
-        Assert.IsNull(chara.GearBag!.Single(p => p != null)!.Enhance);
+        var piece = chara.GearBag!.Single(p => p != null)!;
+        Assert.AreEqual(PotentialGrade.Epic, piece.Enhance?.Grade);
+        Assert.AreEqual(EquipEnhance.PotentialLines, piece.Enhance?.Potential.Count ?? 0);
+        Assert.AreEqual(Flame.MaxLines, piece.Enhance?.Flame.Count ?? 0);
     }
 
     // A pickup that finds the bag full goes back to the ground with the state it came with.

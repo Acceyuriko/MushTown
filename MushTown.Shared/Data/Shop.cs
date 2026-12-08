@@ -13,11 +13,13 @@ public static class Shop
         def.Cash ? (def.Slot != null || def.Cosmetic != 0 ? "dec" : "cash")
             : def.Slot != null ? "equip" : "use";
 
-    public static bool Buy(CharaSlot chara, int id, long price, string tab, int count = 1)
+    // items/rng: the item defs let a bought equipment piece carry the default potential and flame (EquipDefaults), like every
+    // other new piece.
+    public static bool Buy(CharaSlot chara, int id, long price, string tab, int count = 1, IReadOnlyDictionary<int, ItemData>? items = null, Random? rng = null)
     {
         long total = price * count;
         if (chara.Mesos < total) return false;
-        if (!Inventory.Add(chara, tab, id, count)) return false; // full bag: no charge
+        if (!Inventory.Add(chara, tab, id, count, items, rng)) return false; // full bag: no charge
         chara.Mesos -= total;
         return true;
     }

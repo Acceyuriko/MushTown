@@ -8,8 +8,7 @@ public enum EnhancePage { Star, Flame, Potential, Trace }
 
 // The equipment enhancement window (Enchant.img): one 565x720 frame, the list of types down its left side and one
 // page per type. Each page shows what the piece carries (Star Force stars, four flame lines, the potential grade and
-// three lines) and its own action button: the Star Force and Flame pages are wired and clickable (below), the Potential
-// page's cube button is still the official disabled picture. Who fills what next:
+// three lines) and its own action button: all pages except Trace are wired and clickable (below).
 //   - Star Force ticket T-20261114000513: the mid three blocks are drawn here now (the 2x3x5 30-star strip, the
 //     ★NN >>> ★NN+1 box, the six-row bonus table of the piece's star increments); the odds come from StarForce.Step,
 //     the meso from StarForce.Charge (both with the Sunny Sunday event, StarForceEvent) and the table from StarForce.Gain. At 30 stars (the table's max) the page draws no
@@ -24,8 +23,14 @@ public enum EnhancePage { Star, Flame, Potential, Trace }
 //   - Flame ticket T-20261114000514: the reroll. The four lines, the Combat Power row and the Material Cost row (the two
 //     rebirth flames, each infinite, one picked and its price spent on a reroll) are drawn here; the Enhance button rerolls
 //     the four lines locally and takes the picked flame's meso from the purse.
-//   - Potential ticket T-20261114000515: the cubes. Same: the grade bar and the lines show, the cost box stays empty.
-// Neither ticket has a manual/automatic switch here: the user decided on 2026-12-06 that the window has no automatic
+//   - Potential ticket T-20261114000515: the grade bar, the three typed lines with their own grade badges, the Combat Power
+//     row and the Material Cost row (Glowing and Bright cubes, each infinite, one picked and its price spent). Reset spends
+//     the picked cube's meso, lifts the grade with the cube's chance (PotentialEvent doubles it) and rerolls three lines
+//     locally; a Bright result is applied at once (the keep/replace screen is T-20261208094915).
+// The Material Cost cells of both rows are one shared renderer (AddCostSlot, the page's layout prefix tells them apart): the art
+// at native size in the middle of the cell, the count at the count spot the ItemNo digits use; an infinite count is the game
+// font's "∞" there, white inside the four-way 1px black outline those digits have.
+// Neither page has a manual/automatic switch here: the user decided on 2026-12-06 that the window has no automatic
 // enhancement (recorded in this ticket and in T-20261114000513).
 // The piece: the official window takes an item dragged in. The player grabs an equipment piece from the equipment or
 // inventory panel (the shared pick-up/drop system) and drops it on the item slot below; the three pages then show that
@@ -45,6 +50,7 @@ public sealed class EnhanceWindow : UiWindow
     private bool _safeguard; // the Safeguard switch: drawn and usable only where StarForce.CanSafeguard is true (16 and 17 stars with the event), off everywhere else
     private readonly Random _rng = new();
     private RebirthFlame _flameKind = RebirthFlame.Powerful; // the Flame page's Material Cost row: which flame one reroll spends
+    private PotentialCube _potCube = PotentialCube.Glowing; // the Potential page's Material Cost row: which cube one reset spends
     private EnhanceFxData? _fx; // the exported result show frames, read when the window first builds
     private EnhanceFxPlay? _play; // the result show that is playing (null = none): the page shows the piece as it was and the clicks are held
     private EnhanceFullData? _fullData; // the exported full-screen show, read when the first one starts
@@ -685,9 +691,10 @@ public sealed class EnhanceWindow : UiWindow
 
         // Material Cost: the two flames, each with an infinite count. The box's title is baked in its art. A click picks one;
         // the picked slot glows gold behind its icon, and the line under the box names it with the meso one reroll spends.
-        Art(page, _lay.Get("flameCostX", 11), _lay.Get("flameCostY", 491), "ui/ench_flame_cost.png");
-        AddFlameSlot(page, 0, RebirthFlame.Powerful, "ui/ench_flame_red.png");
-        AddFlameSlot(page, 1, RebirthFlame.Eternal, "ui/ench_flame_rainbow.png");
+        int costX = _lay.Get("flameCostX", 11), costY = _lay.Get("flameCostY", 491);
+        Art(page, costX, costY, "ui/ench_flame_cost.png");
+        AddCostSlot(page, costX, costY, "flame", 0, "ui/ench_flame_red.png", _flameKind == RebirthFlame.Powerful, () => _flameKind = RebirthFlame.Powerful);
+        AddCostSlot(page, costX, costY, "flame", 1, "ui/ench_flame_rainbow.png", _flameKind == RebirthFlame.Eternal, () => _flameKind = RebirthFlame.Eternal);
         Row(page, _lay.Get("flameSelectX", 10), _lay.Get("flameSelectY", 608), _lay.Get("flameSelectW", 398),
             () => "Select which Rebirth Flame to use.", TextAlign.Center, Grey, LabelFont.Small, 14);
         Row(page, _lay.Get("flamePickX", 10), _lay.Get("flamePickY", 625), _lay.Get("flamePickW", 398),
@@ -704,26 +711,6 @@ public sealed class EnhanceWindow : UiWindow
         else
             btn.Add(new Picture("ui/ench_btn_flame_d.png", 0, 0));
         page.AddChild(btn);
-    }
-
-    // One Material Cost slot: its click target, the gold glow behind the picked one, the flame icon and the infinite count.
-    private void AddFlameSlot(GameObject page, int index, RebirthFlame kind, string art)
-    {
-        int w = _lay.Get("flameSlotW", 33), h = _lay.Get("flameSlotH", 41);
-        int x = _lay.Get("flameCostX", 11) + _lay.Get("flameSlotLeft", 8) + index * _lay.Get("flameSlotStep", 41);
-        int y = _lay.Get("flameCostY", 491) + _lay.Get("flameSlotTop", 25);
-        var slot = new GameObject();
-        slot.Add(new Rect(new Rectangle(x, y, w, h)));
-        slot.Add(new Button { Kind = ButtonKind.Click, OnClick = () => { _flameKind = kind; Dirty = true; } });
-        if (_flameKind == kind) slot.Add(new Fill(new Color(255, 216, 79, 110), 0));
-        var icon = new GameObject { NoHit = true };
-        // Drawn a little smaller than native (24x28 instead of 28x33) and at the top, so the count below clears the icon.
-        icon.Add(new Rect(new Rectangle((w - 24) / 2, 1, 24, 28))); // relative to the slot
-        icon.Add(new Picture(art)); // stretch into that box
-        slot.AddChild(icon);
-        page.AddChild(slot);
-        // The infinite count sits in the clear band under the icon, near-black so it reads on the light slot.
-        Row(page, x + 1, y + h - 12, w - 2, () => "∞", TextAlign.Center, new Color(20, 20, 20), LabelFont.SmallBold);
     }
 
     private static string FlameName(RebirthFlame flame) =>
@@ -760,23 +747,100 @@ public sealed class EnhanceWindow : UiWindow
         {
             var line = lines[i];
             int y = rowY + i * step;
-            if (grade != PotentialGrade.None)
-                Art(page, iconX, y + 1, $"ui/ench_gradeicon_{(int)grade - 1}.png"); // 10x10 badge, level with the line
-            Row(page, textX, y, textW, () => EnhanceText.Name(line.Key) + " " + EnhanceText.Amount(line), TextAlign.Left, Grey);
+            if (line.Tier is >= 1 and <= 4)
+                Art(page, iconX, y + 1, $"ui/ench_gradeicon_{line.Tier - 1}.png"); // the line's own grade badge, 10x10, level with it
+            Row(page, textX, y, textW, () => EnhanceText.Name(line) + " " + EnhanceText.Amount(line), TextAlign.Left, Grey);
         }
-        Art(page, _lay.Get("potCostX", 10), _lay.Get("potCostY", 460), "ui/ench_pot_cost.png");
-        DeadButton(page, "ui/ench_btn_pot_d.png");
+
+        // Combat Power: the same live number the flame page shows (CombatPower.OfGear), in the page's own box.
+        Art(page, _lay.Get("potAtkPowX", 10), _lay.Get("potAtkPowY", 395), "ui/ench_pot_atkpow.png");
+        Row(page, _lay.Get("potAtkPowValueX", 209), _lay.Get("potAtkPowValueY", 409), _lay.Get("potAtkPowValueW", 180),
+            () => _game.CombatPowerNow().ToString("#,##0"), TextAlign.Left, Color.White, LabelFont.SmallBold);
+
+        // Material Cost: the two cubes, each drawn like an inventory cell (art centred, the count at the inventory count spot)
+        // and each infinite. A click picks one; the picked slot glows gold, and the line under the box names it with the meso
+        // one reset spends.
+        int costX = _lay.Get("potCostX", 11), costY = _lay.Get("potCostY", 461);
+        Art(page, costX, costY, "ui/ench_pot_costitem.png");
+        AddCostSlot(page, costX, costY, "pot", 0, "ui/ench_cube_glowing.png", _potCube == PotentialCube.Glowing, () => _potCube = PotentialCube.Glowing);
+        AddCostSlot(page, costX, costY, "pot", 1, "ui/ench_cube_bright.png", _potCube == PotentialCube.Bright, () => _potCube = PotentialCube.Bright);
+        Row(page, _lay.Get("potSelectX", 10), _lay.Get("potSelectY", 579), _lay.Get("potSelectW", 398),
+            () => "Select which Cube to use.", TextAlign.Center, Grey, LabelFont.Small, 14);
+        Row(page, _lay.Get("potPickX", 10), _lay.Get("potPickY", 596), _lay.Get("potPickW", 398),
+            () => CubeName(_potCube) + "  ·  " + Potential.Price(_potCube).ToString("#,##0") + " Mesos", TextAlign.Center, Gold, LabelFont.SmallBold, 14);
+
+        // The page button rerolls the three lines with the picked cube, may lift the grade, and spends its meso (local, like Star
+        // Force and the Flame page). A Bright result is applied at once: the keep/replace screen is T-20261208094915.
+        var btn = new GameObject();
+        btn.Add(new Rect(new Rectangle(_lay.Get("btnX", 147), _lay.Get("btnY", 675), _lay.Get("btnW", 129), _lay.Get("btnH", 35))));
+        if (CanRerollPotential())
+        {
+            btn.Add(new Button { Kind = ButtonKind.Click, OnClick = TryRerollPotential });
+            btn.Add(new Image("ui/ench_btn_pot"));
+        }
+        else
+            btn.Add(new Picture("ui/ench_btn_pot_d.png", 0, 0));
+        page.AddChild(btn);
     }
 
-    // The page button is the official disabled picture with no Button component: it cannot be clicked until its own
-    // ticket takes it over.
-    private void DeadButton(GameObject page, string art)
+    private static string CubeName(PotentialCube cube) => cube == PotentialCube.Glowing ? "Glowing Cube" : "Bright Cube";
+
+    // The reset can run: a piece with potential is on show (no result show playing) and its purse holds the picked cube's price.
+    private bool CanRerollPotential() => Piece() != 0 && _play == null && Potential.CanRoll(_game.Items[Piece()]) && _game.Meso >= Potential.Price(_potCube);
+
+    // One Potential reset, done locally: spend the picked cube's meso, roll the grade up (or not), roll three new lines and save.
+    // The roll is taken at once (keep false): the Bright Cube's keep/replace screen is T-20261208094915. A worn piece rebuilds the
+    // stats, the build and the doll; a bagged one only saves.
+    private void TryRerollPotential()
     {
-        var o = new GameObject();
-        o.Add(new Rect(new Rectangle(_lay.Get("btnX", 147), _lay.Get("btnY", 675),
-            _lay.Get("btnW", 129), _lay.Get("btnH", 35))));
-        o.Add(new Picture(art, 0, 0));
-        page.AddChild(o);
+        if (!CanRerollPotential()) return;
+        var piece = Selected()!;
+        piece.Enhance ??= new EquipEnhance();
+        var grade = Potential.Upgrade(piece.Enhance.Grade, _potCube, _rng);
+        var lines = Potential.Roll(_game.Items[piece.ItemId], grade, _potCube, _rng);
+        Potential.Apply(piece.Enhance, grade, lines, keep: false);
+        _game.Chara!.Mesos -= Potential.Price(_potCube);
+        bool worn = _game.Chara!.Gear?.Any(p => p.Uid == piece.Uid) == true;
+        if (worn) _game.GearChanged(); else _game.SaveEquipChange();
+        Dirty = true;
+    }
+
+    // One Material Cost cell of either page, drawn the way an inventory cell draws its item (T-20261114000515): the art at its
+    // native size in the middle of the cell, the count at the inventory count spot (Enchant.img/potential/costItem/inven/
+    // vector:numInvenCnt = 0,25 inside the 38x38 cell; the digits are 11 tall there, left-aligned). keys is the page's layout
+    // prefix (flame… / pot…) for the cell's own numbers, boxX/boxY the box the cell sits in. A Material Cost cell is infinite:
+    // the game font's "∞" at that spot (ItemNo has no ∞ glyph), white inside a four-way 1px black outline, the way the ItemNo
+    // digits read on bright and dark art alike.
+    private void AddCostSlot(GameObject page, int boxX, int boxY, string keys, int index, string art, bool picked, Action onClick)
+    {
+        int x = boxX + _lay.Get(keys + "SlotLeft", 9) + index * _lay.Get(keys + "SlotStep", 41);
+        int y = boxY + _lay.Get(keys + "SlotTop", 26);
+        int w = _lay.Get(keys + "SlotW", 38), h = _lay.Get(keys + "SlotH", 38);
+        var slot = new GameObject();
+        slot.Add(new Rect(new Rectangle(x, y, w, h)));
+        slot.Add(new Button { Kind = ButtonKind.Click, OnClick = () => { onClick(); Dirty = true; } });
+        if (picked) slot.Add(new Fill(new Color(255, 216, 79, 110), 0));
+        var icon = new GameObject { NoHit = true };
+        icon.Add(new Rect(new Rectangle(0, 0, w, h)));
+        icon.Add(new InvItem(() => art));
+        slot.AddChild(icon);
+        int dx = _lay.Get("materialCountX", 0), dy = _lay.Get("materialCountY", 25), shadow = _lay.Get("materialCountShadow", 1);
+        InfiniteCount(slot, dx - shadow, dy, w, Color.Black);
+        InfiniteCount(slot, dx + shadow, dy, w, Color.Black);
+        InfiniteCount(slot, dx, dy - shadow, w, Color.Black);
+        InfiniteCount(slot, dx, dy + shadow, w, Color.Black);
+        InfiniteCount(slot, dx, dy, w, Color.White);
+        page.AddChild(slot);
+    }
+
+    // The infinite count's glyph in one child of the Material Cost cell: left-aligned, its ink bottom on the count spot's own
+    // height below it (the same box the ItemNo digits fill).
+    private void InfiniteCount(GameObject parent, int x, int y, int w, Color ink)
+    {
+        var o = new GameObject { NoHit = true };
+        o.Add(new Rect(new Rectangle(x, y, w, _lay.Get("materialCountH", 11))));
+        o.Add(new Text { Value = () => "∞", Align = TextAlign.Left, Line = TextLine.Bottom, Ink = ink, Font = LabelFont.Large });
+        parent.AddChild(o);
     }
 
     // A picture at its own spot: the art is never stretched, so the rect is only a box for the swallow test.
@@ -816,11 +880,13 @@ public sealed class EnhanceWindow : UiWindow
             "ench_star_n.png", "ench_star_b.png", "ench_star_e.png",
             "ench_guard_box.png", "ench_guard_n.png", "ench_guard_c.png",
             "ench_btn_star_n.png", "ench_btn_star_h.png", "ench_btn_star_p.png", "ench_btn_star_d.png",
-            "ench_btn_flame_n.png", "ench_btn_flame_h.png", "ench_btn_flame_p.png", "ench_btn_flame_d.png", "ench_btn_pot_d.png",
+            "ench_btn_flame_n.png", "ench_btn_flame_h.png", "ench_btn_flame_p.png", "ench_btn_flame_d.png",
+            "ench_btn_pot_n.png", "ench_btn_pot_h.png", "ench_btn_pot_p.png", "ench_btn_pot_d.png",
             "ench_trace_bg.png", "ench_trace_slot.png",
             "ench_trace_btn_n.png", "ench_trace_btn_h.png", "ench_trace_btn_p.png", "ench_trace_btn_d.png",
             "ench_flame_stat.png", "ench_flame_cost.png", "ench_flame_atkpow.png", "ench_flame_red.png", "ench_flame_rainbow.png",
-            "ench_pot_stat.png", "ench_pot_cost.png",
+            "ench_pot_stat.png", "ench_pot_atkpow.png", "ench_pot_costitem.png",
+            "ench_cube_glowing.png", "ench_cube_bright.png",
             "ench_grade_0.png", "ench_grade_1.png", "ench_grade_2.png", "ench_grade_3.png",
             "ench_gradeicon_0.png", "ench_gradeicon_1.png", "ench_gradeicon_2.png", "ench_gradeicon_3.png",
             "shop_meso.png",

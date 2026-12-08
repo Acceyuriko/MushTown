@@ -131,7 +131,7 @@ public partial class MushTownGame
         {
             string tab = DropBagRule.FromSource(gone?.Tab ?? "", _items[id]);
             var piece = gone?.Piece;
-            if (!Inventory.TakeIn(chara, tab, id, count, piece))
+            if (!Inventory.TakeIn(chara, tab, id, count, piece, _items, _rng))
             {
                 // A second pickup can arrive before the first bag update:
                 // put the item back on the ground instead of losing it.

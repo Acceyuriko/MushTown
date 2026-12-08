@@ -93,13 +93,14 @@ public static class Inventory
 
     // Adds a count to one bag. False when the tab has no room; a stackable
     // item already in the bag takes no new cell.
-    // In the EQUIP tab this makes count new pieces of that item (CharaSlot.NewPiece), each in its own cell.
-    public static bool Add(CharaSlot chara, string tab, int id, int count)
+    // In the EQUIP tab this makes count new pieces of that item (CharaSlot.NewPiece), each in its own cell; with the item defs
+    // and a random they carry the default potential and flame (EquipDefaults), like every other new piece.
+    public static bool Add(CharaSlot chara, string tab, int id, int count, IReadOnlyDictionary<int, ItemData>? items = null, Random? rng = null)
     {
         if (tab == "equip")
         {
             if (Used(chara, tab) + count > Capacity) return false;
-            for (int n = 0; n < count; n++) AddPiece(chara, chara.NewPiece(id));
+            for (int n = 0; n < count; n++) AddPiece(chara, chara.NewPiece(id, EquipDefaults.Defaults(items?.GetValueOrDefault(id), rng)));
             return true;
         }
         EnsureTab(chara, tab);
@@ -113,15 +114,16 @@ public static class Inventory
     }
 
     // A picked-up ground drop goes into the bag: the piece it carries goes back as it was (same Uid, same enhancement); a piece that came over the wire has
-    // Uid 0 (a Uid means something inside one character only): this character makes it a piece of its own with the same enhancement. A drop that carries
-    // no piece (a monster drop, a piece that was never enhanced) is made new. False when the tab has no room.
-    public static bool TakeIn(CharaSlot chara, string tab, int id, int count, EquipPiece? piece)
+    // Uid 0 (a Uid means something inside one character only): this character makes it a piece of its own with the same enhancement, so no default roll is
+    // made for it (the sender's record would overwrite the roll at once). A drop that carries no piece (a monster drop) is made new, with the default
+    // potential and flame when the defs are at hand. False when the tab has no room.
+    public static bool TakeIn(CharaSlot chara, string tab, int id, int count, EquipPiece? piece, IReadOnlyDictionary<int, ItemData>? items = null, Random? rng = null)
     {
-        if (piece == null) return Add(chara, tab, id, count);
+        if (piece == null) return Add(chara, tab, id, count, items, rng);
         if (piece.Uid != 0) return AddPiece(chara, piece);
         if (!CanAdd(chara, tab, id, 1)) return false;
-        var own = chara.NewPiece(id);
-        own.Enhance = piece.Enhance;
+        var own = chara.NewPiece(id); // no defaults here: the next line writes the sender's record over them
+        own.Enhance = piece.Enhance; // the taker keeps the record the sender had, a plain piece stays plain
         return AddPiece(chara, own);
     }
 

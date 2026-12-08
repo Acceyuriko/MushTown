@@ -116,6 +116,21 @@ public sealed class EquipStatRowsTests
         Assert.AreEqual((0, 0, 7), (dex.Base, dex.Star, dex.Flame));
     }
 
+    // Two Ignore Defense potential lines on one piece combine the official way and round half away from zero: 30 and 35 are
+    // 54.5%, shown as 55, the whole number nearest the stat panel's 54.50%.
+    [TestMethod]
+    public void Potential_TwoIgnoreDefenseLines_CombineAndRoundHalfUp()
+    {
+        var rows = EquipStatRows.Of(Gloves(), new EquipEnhance
+        {
+            Potential = new List<EnhanceLine> { new(StatKey.IED_PCT, StatValueType.MULTIPLIER, 30, 3), new(StatKey.IED_PCT, StatValueType.MULTIPLIER, 35, 4) },
+        });
+
+        var ied = Row(rows, "Ignore Defense");
+        Assert.IsTrue(ied.Percent);
+        Assert.AreEqual(55, ied.Potential);
+    }
+
     [TestMethod]
     public void EnhanceText_NamesAndAmounts()
     {

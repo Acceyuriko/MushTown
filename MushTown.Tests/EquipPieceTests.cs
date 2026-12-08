@@ -352,6 +352,19 @@ public sealed class EquipPieceTests
         Assert.AreEqual(PotentialGrade.None, plainBack.Grade);
     }
 
+    // A piece from the wire that carries no record stays a plain piece: sending a white piece to a friend does not make it
+    // stronger, so the taker does not fill in the default enhancement a brand-new piece gets (EquipDefaults).
+    [TestMethod]
+    public void TakeIn_APlainPieceFromTheWire_StaysPlain()
+    {
+        var chara = new CharaSlot().Bag(Glove);
+        var items = new Dictionary<int, ItemData> { [Glove] = new ItemData { ItemId = Glove, Slot = "Gv", ReqLevel = 140 } };
+
+        Assert.IsTrue(Inventory.TakeIn(chara, "equip", Glove, 1, new EquipPiece { ItemId = Glove }, items, new Random(1)));
+
+        Assert.IsNull(Inventory.PieceAt(chara, 1)!.Enhance);
+    }
+
     // A piece that came over the wire has Uid 0: the character that takes it makes it its own piece (a new Uid) with the same enhancement; a full bag refuses and burns no Uid.
     [TestMethod]
     public void TakeIn_APieceFromTheWire_BecomesAPieceOfTheTaker()
