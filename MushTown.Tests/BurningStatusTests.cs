@@ -60,7 +60,7 @@ public partial class FirePoisonCombatTests
         var heavy = Mage with { DmgPct = 100 }; // DmgPct 100: the damage zone and the final zone give different numbers
         var trained = heavy with { DotFinalPct = 15 };
         var mob = new Mob { Uid = 1, Map = 7, Level = 200, Def = 0.1, Hp = 1_000_000_000_000, MaxHp = 1_000_000_000_000 };
-        var pipeline = new HitPipeline(_ => throw new InvalidOperationException("no file"), new List<Mob> { mob }, (_, _, _) => { }, _ => { });
+        var pipeline = new HitPipeline(_ => throw new InvalidOperationException("no file"), new List<Mob> { mob }, (_, _, _) => { }, _ => { }, _ => 0);
         long Hit(Build build, int seed, int pct, bool magic, bool tick = false) => pipeline.Resolve(new[] { mob }, new HitPipeline.Attack
         {
             Build = build,

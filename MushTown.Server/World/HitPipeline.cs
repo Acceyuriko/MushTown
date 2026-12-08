@@ -10,8 +10,9 @@ namespace MushTown.Server;
 //      Empirical Knowledge stack, the stun) are drawn here, a DoT is checked against the mob's element immunity. A tick of a DoT counts as a mob that has the DoT
 //      (a tick rolls nothing and adds nothing, but reads the statuses already there, the marks of its source included).
 //   2. Collect the bonuses: the damage % (additive bucket: Weakness, Element Amplification, the mark's damage) and the final damage (own
-//      zone: Elemental Drain and Burning Magic multiply), plus the DEF ignored by the mark. The numbers of the build (panel and skill)
-//      are in the Build itself; DamageChain.Prepare joins them with what is collected here into one result (DamageChain.HitBase). It is
+//      zone: Elemental Drain and Burning Magic multiply), the DEF ignored by the mark, and the Arcane Power map multiplier (the map's
+//      barrierArc against the build's ARC). The numbers of the build (panel and skill) are in the Build itself; DamageChain.Prepare joins
+//      them with what is collected here into one result (DamageChain.HitBase). It is
 //      worked out ONCE for one target and one attack (Step2Count counts them), whatever the number of segments.
 //   3. Calculate the damage of each segment: only the two dice multiply that result (DamageChain.Roll), nothing is worked out again.
 //   4. Calculate the total of the segments.
@@ -73,6 +74,7 @@ public sealed class HitPipeline
     private readonly IEnumerable<Mob> _lives;
     private readonly Action<Mob, Random, int> _kill; // the mob left the world: remove it, its grave and its drops
     private readonly Action<Mob> _flushMarks; // the mark changes of the mob go to their owners
+    private readonly Func<int, int> _barrierArc; // a map's Arcane Power requirement (MapInfo.BarrierArc; 0 = no force)
 
     private double _weakPct; // Elemental Weakness: the damage % it adds (WZ x) and its time (WZ time), read by Prepare
     private int _weakMs;
@@ -82,12 +84,14 @@ public sealed class HitPipeline
     private double _markDamagePct; // the damage %, per stack (WZ common y)
     private double _markIedPct; // the DEF-ignored %, per stack (WZ common w)
 
-    public HitPipeline(Func<int, WzSkillData> wz, IEnumerable<Mob> lives, Action<Mob, Random, int> kill, Action<Mob> flushMarks)
+    public HitPipeline(Func<int, WzSkillData> wz, IEnumerable<Mob> lives, Action<Mob, Random, int> kill, Action<Mob> flushMarks,
+        Func<int, int> barrierArc)
     {
         _wz = wz;
         _lives = lives;
         _kill = kill;
         _flushMarks = flushMarks;
+        _barrierArc = barrierArc;
     }
 
     // The numbers the statuses of this build need, read from the WZ files now, in the cast: the tick loop that lands a ball must not read
@@ -159,7 +163,8 @@ public sealed class HitPipeline
             // tick (Ignite's wall) the hit's), DEF ignored is one more factor with the skill's own (CombineIedPct: every source multiplies), crit rate points join the build's (a direct tick crits).
             double extraFinal = FinalBonus(FinalBonus(FinalBonus(FinalBonus(drain, f.Burning ? build.DotFinalPct : 0), a.FinalPctOf?.Invoke(m) ?? 0), SkillBoost.GetNode(build, a.Skill, a.Tick && !a.Direct ? SkillBoost.DamRFinalDot : SkillBoost.DamRFinal)), toggled);
             var step2 = DamageChain.Prepare(build, m.Def, m.Level, m.ElemAttr, a.Element, a.Pct, m.Boss, extraDmg, extraFinal,
-                DamageChain.CombineIedPct(f.MarkIed, a.IedPct, SkillBoost.Get(build, a.Skill, SkillBoost.IgnoreMobpdpR), SkillBoost.GetNode(build, a.Skill, SkillBoost.IgnoreMobpdpR)), SkillBoost.GetNode(build, a.Skill, SkillBoost.Cr));
+                DamageChain.CombineIedPct(f.MarkIed, a.IedPct, SkillBoost.Get(build, a.Skill, SkillBoost.IgnoreMobpdpR), SkillBoost.GetNode(build, a.Skill, SkillBoost.IgnoreMobpdpR)), SkillBoost.GetNode(build, a.Skill, SkillBoost.Cr),
+                barrierArc: _barrierArc(a.Map), playerArc: build.Arc);
             Step2Count++;
             // 3. each segment: the dice only (a tick has no crit roll, 1.0 never crits, unless it is a direct tick)
             var rolls = new List<(long damage, bool crit)>();

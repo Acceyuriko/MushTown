@@ -410,6 +410,51 @@ public static partial class Export
         return defs;
     }
 
+    // The six Arcane Symbols (T-20261114000523): Character.wz/ArcaneForce, not Item.wz. Arc is info/incARC at level 1 (the
+    // growth is ArcaneSymbol's formula); the name and text are the Eqp ones. They are USE-bag items until the ARC window
+    // (T-20261114000522) equips them.
+    private static bool ExportSymbols(WzRoot chara, WzRoot str, string outDir)
+    {
+        foreach (int id in ArcaneSymbol.ItemIds)
+        {
+            string key = id.ToString("D8"); // 01712001
+            string path = $"ArcaneForce/{key}.img";
+            var info = chara.Find($"{path}/info");
+            if (info == null)
+            {
+                Console.WriteLine($"symbol {id} has no info");
+                return false;
+            }
+            string name = str.Find($@"Eqp.img\Eqp\ArcaneForce\{id}\name")?.GetValueEx<string>("") ?? "";
+            if (name == "")
+            {
+                Console.WriteLine($"symbol {id} has no String name");
+                return false;
+            }
+            var data = new ItemData
+            {
+                ItemId = id,
+                Name = name,
+                Image = $"item/{id}.png",
+                Price = Int(info, "price"),
+                ReqLevel = Int(info, "reqLevel"),
+                Arc = Int(info, "incARC"),
+                Desc = CleanDesc(str.Find($@"Eqp.img\Eqp\ArcaneForce\{id}\desc")?.GetValueEx<string>("") ?? "", "").Replace("\\r", ""),
+                IconW = UiPng.Width(chara, "Character", $"{path}/info/icon"),
+            };
+            if (data.Arc <= 0 || data.Price <= 0 || data.IconW <= 0)
+            {
+                Console.WriteLine($"symbol {id} has bad numbers (arc {data.Arc}, price {data.Price}, icon {data.IconW})");
+                return false;
+            }
+            if (!UiPng.Save(chara, "Character", $"{path}/info/icon", Path.Combine(outDir, data.Image)))
+                return false;
+            WriteJson(Path.Combine(outDir, "item", $"{id}.json"), data);
+        }
+        Console.WriteLine($"symbols: {string.Join(" ", ArcaneSymbol.ItemIds)}");
+        return true;
+    }
+
     private static bool WriteEquips(List<(string Gear, ItemData Data, string Icon)> defs, WzRoot chara, string outDir)
     {
         foreach (var (gear, data, icon) in defs)

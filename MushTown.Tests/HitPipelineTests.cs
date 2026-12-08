@@ -163,7 +163,7 @@ public partial class FirePoisonCombatTests
         mark.Common["time"] = SkillFormula.Levels("10", 9);
         mark.Common["y"] = SkillFormula.Levels("5", 9);
         mark.Common["w"] = SkillFormula.Levels("5", 9);
-        var pipeline = new HitPipeline(id => id == WzSkillData.ElementalWeakness ? WeaknessData() : mark, mobs, kill, _ => { });
+        var pipeline = new HitPipeline(id => id == WzSkillData.ElementalWeakness ? WeaknessData() : mark, mobs, kill, _ => { }, _ => 0);
         pipeline.Prepare(build);
         return pipeline;
     }
@@ -241,7 +241,7 @@ public partial class FirePoisonCombatTests
         var mobs = new List<Mob> { NewMob(1, 0.1), NewMob(2, 0.3) };
         mobs[0].Statuses.Add(MobStatusKind.Stun, 0, 60_000); // a status Burning Magic counts: the first target has +15% final damage
         var build = Mage with { DmgPct = 100, MagicDmgPct = 50, DotFinalPct = 15, CritPct = 50 };
-        var pipeline = new HitPipeline(_ => throw new InvalidOperationException("no file"), mobs, (_, _, _) => { }, _ => { });
+        var pipeline = new HitPipeline(_ => throw new InvalidOperationException("no file"), mobs, (_, _, _) => { }, _ => { }, _ => 0);
         var hits = pipeline.Resolve(mobs, new HitPipeline.Attack
         {
             Build = build,

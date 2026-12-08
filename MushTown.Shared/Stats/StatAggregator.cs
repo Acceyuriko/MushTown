@@ -91,6 +91,7 @@ public enum StatSource
     HyperStat,
     Trait,
     VMatrix, // the always-on passives of the V Matrix common nodes (VMatrixData.NodePassives); the record's label is the node's name, but the stat panel hover merges them into a single "V Matrix" line (FLAT does not split by label)
+    Symbol, // the equipped Arcane Symbols (T-20261114000523): their ARC and main stat
 }
 
 // One modifier record. Label names the single source (the hover lists it for

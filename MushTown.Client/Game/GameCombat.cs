@@ -15,9 +15,9 @@ public partial class MushTownGame
     // The player id the world knows this player by: the server's, or 0 in the local world.
     private int MyId => _net != null && _net.Connected ? _net.PlayerId : 0;
 
-    // The player's Arcane Force. The ARC system (T-20261114000523) is not made, so this is 0 for now
-    // (so a map with a barrierArc is the hardest tier, x2.8); read the real value here when it exists.
-    private static int PlayerArc => 0;
+    // The player's Arcane Force: the ARC the equipped symbols give (the stat snapshot's ARCANE_POWER, T-20261114000523).
+    // A map with a barrierArc then scales the touch damage by it (MobTouch.ArcaneForce).
+    private int PlayerArc => (int)_stats.IntValue(StatKey.ARCANE_POWER);
 
     // One touch that landed on us: the mob's attack goes through DEF (MobTouch) and the damage-taken
     // zone, the number shows what got through, death respawns at the map spawn with full pools (buffs

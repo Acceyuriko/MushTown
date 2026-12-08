@@ -215,10 +215,10 @@ public static class Net
         return count;
     }
 
-    // The Build body: the stats (three 8 byte numbers and 14 ints), then the passive numbers as a count and that many (skill, name, value). The client writes it, the server reads it.
+    // The Build body: the stats (three 8 byte numbers and 15 ints), then the passive numbers as a count and that many (skill, name, value). The client writes it, the server reads it.
     // The two sides must be the same version: there is no field list to match, the layout is the code of these two methods.
     // A Build is held to NetReader.MaxFrame (2048 bytes). The V skills and the boost skills put their levels in it (a number each, 14 bytes), not the numbers they give: those are worked out from the levels by the judge (BoostSkill.Expand).
-    // The worst Fire/Poison Build (a real export: 20 own passive numbers, the 23 V skills at max level, the 14 boost skills at 60) is 947 bytes: it fits 1024 with 77 bytes to spare only, and the margin line is two thirds of the limit (682 of 1024 is too low), so the limit is 2048 (a test keeps the Build under two thirds of it).
+    // The worst Fire/Poison Build (a real export: 20 own passive numbers, the 23 V skills at max level, the 14 boost skills at 60) is 951 bytes: it fits 1024 with 73 bytes to spare only, and the margin line is two thirds of the limit (682 of 1024 is too low), so the limit is 2048 (a test keeps the Build under two thirds of it).
     public static void WriteBuild(BinaryWriter w, Build build)
     {
         w.Write(build.Str);
@@ -238,6 +238,7 @@ public static class Net
         w.Write(build.MagicDmgPct);
         w.Write(build.DotTimePct);
         w.Write(build.DotFinalPct);
+        w.Write(build.Arc);
         w.Write(build.Passives.Items.Count);
         foreach (var (key, value) in build.Passives.Items)
         {
@@ -252,6 +253,7 @@ public static class Net
         long str = r.ReadInt64(), dex = r.ReadInt64(), weaponAtk = r.ReadInt64();
         int dmgPct = r.ReadInt32(), critPct = r.ReadInt32(), bossPct = r.ReadInt32(), normalPct = r.ReadInt32(), finalDamagePct = r.ReadInt32(), critDamage = r.ReadInt32(), iedPct = r.ReadInt32();
         int level = r.ReadInt32(), weaponType = r.ReadInt32(), skillMasteryPct = r.ReadInt32(), ignoreElemPct = r.ReadInt32(), magicDmgPct = r.ReadInt32(), dotTimePct = r.ReadInt32(), dotFinalPct = r.ReadInt32();
+        int arc = r.ReadInt32();
         int count = r.ReadInt32();
         var items = new List<(PassiveKey, int)>();
         for (int i = 0; i < count; i++)
@@ -260,7 +262,7 @@ public static class Net
             string name = r.ReadString();
             items.Add((new PassiveKey(skill, name), r.ReadInt32()));
         }
-        return new Build(str, dex, weaponAtk, dmgPct, critPct, bossPct, normalPct, finalDamagePct, critDamage, iedPct, level, weaponType, skillMasteryPct, ignoreElemPct, magicDmgPct, dotTimePct, dotFinalPct,
+        return new Build(str, dex, weaponAtk, dmgPct, critPct, bossPct, normalPct, finalDamagePct, critDamage, iedPct, level, weaponType, skillMasteryPct, ignoreElemPct, magicDmgPct, dotTimePct, dotFinalPct, arc,
             PassiveValues.From(items));
     }
 

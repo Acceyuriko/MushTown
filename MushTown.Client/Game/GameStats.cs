@@ -104,6 +104,9 @@ public partial class MushTownGame
             mods.Add(speed);
         // The worn gear: the weapon's attack, the pieces' numbers, Star Force, flame, potential and the set effects (WornGear).
         mods.AddRange(WornGear.Modifiers(gear, _items, _sets));
+        // The equipped Arcane Symbols (T-20261114000523): their ARC and their main stat (SymbolStats).
+        if (chara.Arcane is { Count: > 0 } symbols)
+            mods.AddRange(SymbolStats.Modifiers(symbols, StatTables.Job(chara.Job)));
 
         mods.AddRange(DefaultPassives.All);
         mods.Add(DefaultPassives.MapleWarrior(StatKey.STR, chara.Str));
@@ -190,7 +193,8 @@ public partial class MushTownGame
             (int)_stats.IntValue(StatKey.MAGIC_DAMAGE_PCT), // Element Amplification
             (int)_stats.IntValue(StatKey.DOT_TIME_PCT), // Burning Magic
             (int)_stats.IntValue(StatKey.DOT_FINAL_PCT),
-            PassiveValues.From(CharaPassives().With(SummonLife.SummonDurationPct, (int)_stats.IntValue(StatKey.SUMMON_DURATION_PCT)).Items.Concat(VMatrix.SkillLevels(chara)).Concat(VMatrix.BoostLevels(chara)).Concat(_fighter.Toggles.Keys.Select(id => (WzSkillData.OnKey(id), 1))).Concat(WzSkillData.CombatOrdersBonus(CombatOrdersNodeLevel(chara))))); // the passives' numbers: each skill says its own (SkillDef.Passives); the summon duration is the panel number; the V skills' levels and the boost skills' levels are the levels of their V Matrix nodes (they change with the Matrix, so they are not in the per-job cache); the toggle skills that are on; Decent Combat Orders' +1 skill level while its node has a level
+            Arc: (int)_stats.IntValue(StatKey.ARCANE_POWER), // the map's Arcane Force multiplier (the equipped symbols)
+            Passives: PassiveValues.From(CharaPassives().With(SummonLife.SummonDurationPct, (int)_stats.IntValue(StatKey.SUMMON_DURATION_PCT)).Items.Concat(VMatrix.SkillLevels(chara)).Concat(VMatrix.BoostLevels(chara)).Concat(_fighter.Toggles.Keys.Select(id => (WzSkillData.OnKey(id), 1))).Concat(WzSkillData.CombatOrdersBonus(CombatOrdersNodeLevel(chara))))); // the passives' numbers: each skill says its own (SkillDef.Passives); the summon duration is the panel number; the V skills' levels and the boost skills' levels are the levels of their V Matrix nodes (they change with the Matrix, so they are not in the per-job cache); the toggle skills that are on; Decent Combat Orders' +1 skill level while its node has a level
     }
 
     // The passive numbers of the character's job: read once for a job (the panel asks every frame), and read again when the Decent Combat Orders node level changes (its +1 raises a 4th-job passive's numbers), never every frame.

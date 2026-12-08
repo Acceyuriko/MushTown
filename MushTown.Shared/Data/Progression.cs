@@ -430,6 +430,7 @@ public readonly record struct Build(
     int MagicDmgPct = 0,
     int DotTimePct = 0,
     int DotFinalPct = 0,
+    int Arc = 0, // the player's Arcane Power: the map's Arcane Force multiplier reads it (DamageChain.MapMultiplier)
     PassiveValues Passives = default)
 {
     public int Passive(PassiveKey key) => Passives.Get(key);

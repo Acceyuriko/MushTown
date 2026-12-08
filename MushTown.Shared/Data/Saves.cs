@@ -245,6 +245,7 @@ public sealed class CharaSlot
     public bool KeyDefaultsFilled { get; set; } // set once the default bindings this table lacked are filled in (KeyBindings.Ensure); old saves have false
     public List<List<string>>? QuickKeys { get; set; } // three lists of the 32 strip key names, row by row, one per preset (null = defaults)
     public int ActivePreset { get; set; } // which of the three is live (0..2)
+    public List<ArcaneSymbolSlot>? Arcane { get; set; } // the equipped Arcane Symbols (null = none); the ARC window (T-20261114000522) equips them
     public List<EquipPiece>? Gear { get; set; } // the worn equipment pieces (null = nothing worn)
     public List<EquipPiece?>? GearBag { get; set; } // the EQUIP tab: one cell each (128), null = empty; each copy is its own piece
     public int NextUid { get; set; } = 1; // the Uid of the next piece made (NewPiece); only ever grows, so a Uid is never used twice

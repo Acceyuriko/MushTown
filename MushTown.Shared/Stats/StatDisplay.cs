@@ -124,6 +124,7 @@ public static class StatDisplay
         StatSource.HyperStat => "Hyper Stat",
         StatSource.Trait => "Trait",
         StatSource.VMatrix => "V Matrix",
+        StatSource.Symbol => "Arcane Symbol",
         _ => "Base",
     };
 

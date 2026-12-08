@@ -86,7 +86,7 @@ public partial class MushTownGame
             var item = LoadJson<ItemData>(f);
             _items[item.ItemId] = item;
         }
-        _potions = _items.Values.Where(d => d.Slot == null && !d.Cash && d.DamageSkin == 0 && d.VPoints == 0).Select(d => d.ItemId).OrderBy(id => id).ToList();
+        _potions = _items.Values.Where(d => d.Slot == null && !d.Cash && d.DamageSkin == 0 && d.VPoints == 0 && d.Arc == 0).Select(d => d.ItemId).OrderBy(id => id).ToList(); // an Arcane Symbol is not a potion
         _equips = _items.Values.Where(d => d.Slot != null && !d.Cash).Select(d => d.ItemId).OrderBy(id => id).ToList();
         foreach (int id in _manifest.Potions.Concat(_manifest.VStones).Concat(_manifest.Equips).Concat(_manifest.CashItems)) // the ship list proves complete: listed but unscanned fails here
             if (!_items.ContainsKey(id))
@@ -97,6 +97,9 @@ public partial class MushTownGame
         foreach (int id in ItemData.StarterEquips) // the starter kit must be exported: an old assets/ lacks it
             if (!_items.ContainsKey(id))
                 throw new InvalidDataException($"starter equip {id} has no exported def (rerun export)");
+        foreach (int id in ArcaneSymbol.ItemIds) // the six Arcane Symbols (T-20261114000523): the drop needs their defs
+            if (!_items.ContainsKey(id))
+                throw new InvalidDataException($"Arcane Symbol {id} has no exported def (rerun: dotnet run --project MushTown.Exporter -- symbols)");
         foreach (int skin in _manifest.DamageSkins) // a listed skin needs its numbers and a coupon that gives it
         {
             if (!File.Exists(Path.Combine(_assetsDir, "effect", $"dmg{skin}.json")))

@@ -26,6 +26,7 @@ public readonly record struct DamageResult(
     double DefenseMultiplier,
     double ElementMultiplier,
     double LevelMultiplier,
+    double MapMultiplier,
     long TotalDamage);
 
 // The mob touch numbers (a mob hits the player), all in one place.
@@ -63,25 +64,11 @@ public static class MobTouch
         _ => 0.5,
     };
 
-    // Arcane Force map modifier by the force met, in whole percent (the page says "rounded down"; the formula
-    // player ARC / map barrierArc x 100 is our reading, not the page's). A map with no barrierArc has no force: x1.
-    public static double ArcaneForce(int barrierArc, int playerArc)
-    {
-        if (barrierArc <= 0) return 1.0;
-        long pct = (long)playerArc * 100 / barrierArc;
-        return pct switch
-        {
-            < 10 => 2.8,
-            < 30 => 2.4,
-            < 50 => 1.8,
-            < 70 => 1.6,
-            < 100 => 1.4,
-            < 110 => 1.0,
-            < 130 => 0.8,
-            < 150 => 0.4,
-            _ => 0.0, // 150% and more: the mob does the minimum
-        };
-    }
+    // Arcane Force map modifier by the force met (ArcanePower.Tier): this is the damage a touch deals to the player.
+    // DamageChain.MapMultiplier is the same tier for the damage the player deals to the mobs.
+    private static readonly double[] ForceByTier = { 2.8, 2.4, 1.8, 1.6, 1.4, 1.0, 0.8, 0.4, 0.0 }; // 0-9% .. 150%
+
+    public static double ArcaneForce(int barrierArc, int playerArc) => ForceByTier[ArcanePower.Tier(barrierArc, playerArc)];
 
     public const double MaxDodgePct = 90.0;
 
@@ -104,6 +91,31 @@ public static class MobTouch
         double min = a * (MinAtkShare * mobAtk - Math.Min(b * def, MinDefCap * mobAtk));
         double max = a * (mobAtk - Math.Min(b * def, MaxDefCap * mobAtk));
         return Math.Max(1L, (long)Math.Floor(min + (max - min) * roll01 + 1e-9)); // 1e-9: 0.85 x 12720 must not land on 10811.999...
+    }
+}
+
+// The Arcane Power tier of one map and one player, the one place the nine bands are written. Two tables read it: the damage a
+// touch deals to the player (MobTouch.ArcaneForce) and the damage the player deals to the mobs (DamageChain.MapMultiplier).
+// The share met is floor(player ARC x 100 / map barrierArc) whole percent (the formula is our reading, not the page's).
+// A map with no barrier has no force: tier 5, the x1 row of both tables.
+public static class ArcanePower
+{
+    public static int Tier(int barrierArc, int playerArc)
+    {
+        if (barrierArc <= 0) return 5;
+        long pct = (long)playerArc * 100 / barrierArc;
+        return pct switch
+        {
+            < 10 => 0,  // 0%..9%
+            < 30 => 1,  // 10%..29%
+            < 50 => 2,  // 30%..49%
+            < 70 => 3,  // 50%..69%
+            < 100 => 4, // 70%..99%
+            < 110 => 5, // 100%..109%
+            < 130 => 6, // 110%..129%
+            < 150 => 7, // 130%..149%
+            _ => 8,     // 150% and more
+        };
     }
 }
 
@@ -210,6 +222,12 @@ public static class DamageChain
         return 0.50 - 0.025 * (-20 - d); // -21..-39: 0.475 -> 0.025
     }
 
+    // The Arcane Power map multiplier (research/character-stats.md 3.13): the same tier as MobTouch.ArcaneForce, the other
+    // table. That one is what a touch of the map's mobs deals to the player; this one scales the damage the player deals.
+    private static readonly double[] MultiplierByTier = { 0.1, 0.3, 0.6, 0.7, 0.8, 1.0, 1.1, 1.3, 1.5 }; // -90% .. +50%
+
+    public static double MapMultiplier(int barrierArc, int playerArc) => MultiplierByTier[ArcanePower.Tier(barrierArc, playerArc)];
+
     // Everything of one hit that the two dice (the damage roll and the crit roll) do not change: the result of step 2 of the hit pipeline for
     // one target and one attack. It is worked out once (Prepare); each segment then only multiplies it by its own dice (Roll).
     public readonly record struct HitBase(
@@ -224,7 +242,8 @@ public static class DamageChain
         double CritDamage,
         double DefenseMultiplier,
         double ElementMultiplier,
-        double LevelMultiplier);
+        double LevelMultiplier,
+        double MapMultiplier);
 
     // Enemy DEF ignored from independent sources (the user's rule, 2026-12-04: every DEF ignored is its own factor): each leaves (1 - x%) of the DEF, so the rest is the product and the total is 1 - that
     // product (30% and 20% make 44%, not 50%). The sources of one hit (the mark's, the skill's, the hyper passive's, the boost node's) go through this and come out as one extraIedPct.
@@ -243,13 +262,15 @@ public static class DamageChain
     public static DamageResult Calculate(Build build, double roll01, double crit01, double mobDef,
         int mobLevel, string mobElemAttr = "", AttackElement element = AttackElement.Physical,
         int skillPct = 100, bool boss = false, double extraDmgPct = 0, double extraFinalPct = 0,
-        double extraIedPct = 0) =>
-        Roll(Prepare(build, mobDef, mobLevel, mobElemAttr, element, skillPct, boss, extraDmgPct, extraFinalPct, extraIedPct), roll01, crit01);
+        double extraIedPct = 0, int barrierArc = 0, int playerArc = 0) =>
+        Roll(Prepare(build, mobDef, mobLevel, mobElemAttr, element, skillPct, boss, extraDmgPct, extraFinalPct, extraIedPct,
+            barrierArc: barrierArc, playerArc: playerArc), roll01, crit01);
 
     // The part of the chain that does not depend on the dice (the panel range, the damage and final zones, the skill percent, DEF, element, level).
+    // barrierArc/playerArc are the map's Arcane Power requirement and the attacker's ARC (MapMultiplier; 0 barrier = no map force).
     public static HitBase Prepare(Build build, double mobDef, int mobLevel, string mobElemAttr = "",
         AttackElement element = AttackElement.Physical, int skillPct = 100, bool boss = false, double extraDmgPct = 0,
-        double extraFinalPct = 0, double extraIedPct = 0, double extraCritPct = 0)
+        double extraFinalPct = 0, double extraIedPct = 0, double extraCritPct = 0, int barrierArc = 0, int playerArc = 0)
     {
         var weapon = StatTables.Weapon((WeaponType)build.WeaponType);
         long statValue = StatValue(build.Str, build.Dex);
@@ -264,7 +285,7 @@ public static class DamageChain
         double level = mobLevel <= 0 ? 1.0 : LevelMultiplier(build.Level, mobLevel);
         double elemMult = string.IsNullOrEmpty(mobElemAttr) ? 1.0 : MobElemAttr.Multiplier(mobElemAttr, element, build.IgnoreElemPct);
         return new HitBase(statValue, minActual, maxActual, minPanel, maxPanel, minSkill, maxSkill,
-            Math.Clamp(build.CritPct + extraCritPct, 0.0, 100.0), build.CritDamage, defense, elemMult, level);
+            Math.Clamp(build.CritPct + extraCritPct, 0.0, 100.0), build.CritDamage, defense, elemMult, level, MapMultiplier(barrierArc, playerArc));
     }
 
     // One segment: only the two dice are used (roll01 picks the point between min and max, crit01 decides the crit).
@@ -273,9 +294,10 @@ public static class DamageChain
         double actual = b.MinSkill + (b.MaxSkill - b.MinSkill) * Math.Clamp(roll01, 0.0, 1.0);
         bool crit = crit01 * 100.0 < b.CritPct;
         double critMult = CritMultiplier(crit, b.CritDamage);
-        double after = actual * critMult * b.DefenseMultiplier * b.ElementMultiplier * b.LevelMultiplier;
+        double after = actual * critMult * b.DefenseMultiplier * b.ElementMultiplier * b.LevelMultiplier * b.MapMultiplier;
         long perHit = Math.Max(1L, (long)Math.Floor(after));
         return new DamageResult(b.StatValue, b.MinActual, b.MaxActual,
-            b.MinPanel, b.MaxPanel, b.MinSkill, b.MaxSkill, critMult, b.DefenseMultiplier, b.ElementMultiplier, b.LevelMultiplier, perHit);
+            b.MinPanel, b.MaxPanel, b.MinSkill, b.MaxSkill, critMult, b.DefenseMultiplier, b.ElementMultiplier, b.LevelMultiplier,
+            b.MapMultiplier, perHit);
     }
 }

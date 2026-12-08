@@ -14,6 +14,7 @@ public partial class MushTownGame
     private readonly Dictionary<string, (SoundEffect Effect, SoundEffectInstance Instance)> _enhanceLoops = new(); // the full-screen loops, held only while a show runs
     private int _sfxVol = 80;
     private string _settingsPath = "";
+    private GameSettings _settings = new(); // the file as read: a save writes it back with the two volumes, so the other fields (ExpRate) survive
 
     private void LoadAudio()
     {
@@ -27,8 +28,9 @@ public partial class MushTownGame
     {
         try
         {
-            var json = JsonSerializer.Deserialize<Settings>(File.ReadAllText(_settingsPath));
+            var json = JsonSerializer.Deserialize<GameSettings>(File.ReadAllText(_settingsPath));
             if (json == null) return;
+            _settings = json;
             _bgm.Volume = json.Bgm;
             _sfxVol = Math.Clamp(json.Sfx, 0, 100);
         }
@@ -38,13 +40,9 @@ public partial class MushTownGame
     private void SaveSettings()
     {
         Directory.CreateDirectory(Path.GetDirectoryName(_settingsPath)!); // fresh checkouts have no data/ yet (SaveStore.Save does the same)
-        File.WriteAllText(_settingsPath, JsonSerializer.Serialize(new Settings { Bgm = _bgm.Volume, Sfx = _sfxVol }));
-    }
-
-    private sealed class Settings
-    {
-        public int Bgm { get; set; } = 80;
-        public int Sfx { get; set; } = 80;
+        _settings.Bgm = _bgm.Volume;
+        _settings.Sfx = _sfxVol;
+        File.WriteAllText(_settingsPath, JsonSerializer.Serialize(_settings));
     }
 
     private bool _firstFrameDrawn; // the first Draw has run (its frame is shown when the loop presents it)

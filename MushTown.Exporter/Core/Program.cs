@@ -13,6 +13,7 @@ using MushTown.Exporter;
 //   export   [DataDir] [OutDir]               export map + character assets
 //   sound    [OutDir]                        export only the sounds
 //   vcore    [OutDir]                        export only the V Matrix node table (assets/vmatrix.json)
+//   symbols  [OutDir]                        export only the six Arcane Symbols (assets/item/1712001..6.json + icons)
 //   panel    <name> [OutDir]                  export one panel's art (inventory|equip|enhance|stat|skill|passive|quest|map|keys|menu|quickmenu|chat|shop|buff|guide|party|cashshop|loading|vmatrix)
 //   questscan <npcid> [<npcid>...]       list quests starting/ending at these NPCs
 //   pick item <folder> <prefix>          list Character part ids with names
@@ -38,6 +39,8 @@ using MushTown.Exporter;
 //             an old mob json has MaxMp 0.
 //   export  - the V point items were added (lists/vstones.json: the Nodestone and the gemstones, 15 ids): item/<id>.json, their icons and manifest.VStones are new; an old assets/ lacks them.
 //           Rerun export after the list changed.
+//   export (or `symbols`) - the six Arcane Symbols were added (T-20261114000523): item/1712001..6.json (Arc from WZ info/incARC) and their icons.
+//           The client stops at start when one is missing (GameAssets reads the six ids).
 //   export  - the gems that open a node (C3b): item/<id>.json got OpenCore and GemAnim, and vmatrix.json (also `vcore`) got GemOnly and LockedDesc on the nodes; an old assets/ has no GemOnly node and
 //           Mirror World and Mitra's would only give V points. Rerun `export` (or `vcore` for the nodes, `export` for the items) and `panel vmatrix` (the next line).
 //   export (or `panel vmatrix`) - C3b: the gem open animations assets/ui/vgem_fx<0..3>_<0..24>.png (100 frames, one canvas each), vgem_res_unlock.png and vgem_res_cover.png (the unlock result page).
@@ -97,6 +100,10 @@ switch (cmd)
 
     case "vcore":
         Environment.ExitCode = Export.RunVCore(Arg(1, ExporterPaths.OutDir)) ? 0 : 1;
+        return;
+
+    case "symbols":
+        Environment.ExitCode = Export.RunSymbols(Arg(1, ExporterPaths.OutDir)) ? 0 : 1;
         return;
 
     case "dump":

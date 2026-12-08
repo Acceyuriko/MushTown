@@ -104,6 +104,7 @@ public sealed class MobWorld
     private HashSet<int> _onMap = new(); // the maps with a player on them this tick
 
     private readonly HitPipeline _pipeline; // every hit on a mob (swing, skill hit, DoT tick) is calculated here, in one order
+    private readonly SymbolDrops _symbols; // the Arcane Symbols a kill can drop (T-20261114000523)
 
     public MobWorld(string assetsDir)
     {
@@ -121,7 +122,9 @@ public sealed class MobWorld
         _drops = _world.Drops;
         _world.Dots.Run = DotPass;
         _lives = new LiveOf<Mob>(_mobs);
-        _pipeline = new HitPipeline(_assets.Wz, _lives, (m, rng, attacker) => { _mobs.Remove(m); Bury(m, rng, attacker); }, FlushMarks);
+        _symbols = new SymbolDrops(assetsDir);
+        _pipeline = new HitPipeline(_assets.Wz, _lives, (m, rng, attacker) => { _mobs.Remove(m); Bury(m, rng, attacker); }, FlushMarks,
+            map => _maps[map].Info.BarrierArc);
     }
 
     // What the skills of MushTown.Server/Skills (their behaviors, the parts they add to a summon) read and write of the world: the object tree, the mobs that live, this tick's players and the events they raise.
@@ -994,6 +997,9 @@ public sealed class MobWorld
     {
         var payouts = _assets.DropTable(m.MobId).Roll(rng);
         if (BonusDrops != null) payouts.AddRange(BonusDrops(m.MobId, attacker));
+        // The Arcane Symbol of the map's area (T-20261114000523): at most one a kill, on the six Arcane River areas only.
+        int symbol = _symbols.Roll(m.Map, rng);
+        if (symbol > 0) payouts.Add((DropKind.Item, symbol, 1, 0));
         PlacePayouts(m, payouts, rng);
     }
 

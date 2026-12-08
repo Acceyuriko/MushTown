@@ -98,13 +98,15 @@ public sealed class CarryHand
         return act;
     }
 
-    // A USE item is a potion, a damage skin coupon or a V point item. The coupon path
-    // leaves the hand empty only when it really applied (a full storage keeps
-    // the coupon in hand and in the bag).
+    // A USE item is a potion, a damage skin coupon or a V point item. An Arcane Symbol is none of them: the ARC window
+    // (T-20261114000522) equips it, so a double click here does nothing. The coupon path leaves the hand empty only when it
+    // really applied (a full storage keeps the coupon in hand and in the bag).
     private HandAct UseHeld(CharaSlot chara, IReadOnlyDictionary<int, ItemData> defs,
         long maxHp, long maxMp)
     {
         var item = defs[Id];
+        if (item.Arc != 0)
+            return HandAct.None;
         if (item.DamageSkin != 0)
             return Progression.UseDamageSkinCoupon(chara, item) ? HandAct.SkinChanged : HandAct.None;
         if (item.VPoints != 0)

@@ -19,6 +19,23 @@ public sealed class TempAssets : IDisposable
         // Tests that place drops use these ids without a real export.
         foreach (int id in new[] { 2000000, 2000002, 2000003, 2000006, 1040012, 1040015, 1302007, 1442004, 1040039 })
             AddItem(id);
+        AddSymbolDrops("""{"Areas":[]}"""); // no Arcane Symbol drops unless a test asks for them (T-20261114000523)
+    }
+
+    // The Arcane Symbol table beside assets/ (drops/symbols/arcane.json), as the server reads it.
+    public void AddSymbolDrops(string json)
+    {
+        string dir = Path.Combine(Path.GetDirectoryName(Dir)!, "drops", "symbols");
+        Directory.CreateDirectory(dir);
+        File.WriteAllText(Path.Combine(dir, "arcane.json"), json);
+    }
+
+    // data/settings.json (ExpRate), beside assets/ too.
+    public void AddSettings(string json)
+    {
+        string dir = Path.Combine(Path.GetDirectoryName(Dir)!, "data");
+        Directory.CreateDirectory(dir);
+        File.WriteAllText(Path.Combine(dir, "settings.json"), json);
     }
 
     public void AddItem(int id, int iconW = 24) =>

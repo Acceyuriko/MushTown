@@ -14,6 +14,10 @@ public static partial class Export
     internal static bool BakeCharacter(WzRoot baseRoot, WzRoot chara, string outDir, string action, string hairImg) =>
         ExportCharacter(baseRoot, chara, outDir, action, hair: hairImg);
 
+    // The six Arcane Symbols only (T-20261114000523): assets/item/1712001..6.json + icons, no other step.
+    public static bool RunSymbols(string outDir) =>
+        ExportSymbols(WzRoot.LoadCategory(ExporterPaths.DataDir, "Character"), WzRoot.LoadCategory(ExporterPaths.DataDir, "String"), outDir);
+
     // One panel's art export: the workers use it to get their art fast,
     // without the full export.
     public static bool RunPanel(string name, string outDir)
@@ -176,7 +180,7 @@ public static partial class Export
             Environment.ExitCode = 1;
             return;
         }
-        if (!ExportPotions(item, str, outDir) || !ExportVStones(etc, item, str, outDir) || !ExportMesoIcons(item, outDir))
+        if (!ExportPotions(item, str, outDir) || !ExportVStones(etc, item, str, outDir) || !ExportMesoIcons(item, outDir) || !ExportSymbols(chara, str, outDir))
         {
             Environment.ExitCode = 1;
             return;

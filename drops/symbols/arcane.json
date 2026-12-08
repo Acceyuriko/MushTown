@@ -1,0 +1,10 @@
+{
+  "Areas": [
+    { "Name": "Vanishing Journey", "Symbol": 1712001, "MapPrefix": 450001, "BaseChance1x": 0.006828 },
+    { "Name": "Chu Chu Island", "Symbol": 1712002, "MapPrefix": 450002, "BaseChance1x": 0.005281 },
+    { "Name": "Lachelein", "Symbol": 1712003, "MapPrefix": 450003, "BaseChance1x": 0.006361 },
+    { "Name": "Arcana", "Symbol": 1712004, "MapPrefix": 450005, "BaseChance1x": 0.005141 },
+    { "Name": "Morass", "Symbol": 1712005, "MapPrefix": 450006, "BaseChance1x": 0.004018 },
+    { "Name": "Esfera", "Symbol": 1712006, "MapPrefix": 450007, "BaseChance1x": 0.001400 }
+  ]
+}
