@@ -369,6 +369,7 @@ public partial class MushTownGame
         if (WindowFor(HotkeyAction.Equip) is EquipWindow equipWindow && equipWindow.EscNotice()) { _uiScene.ClearHover(); PlaySfx("click"); return; } // the Damage Skins notice closes before its window
         if (WindowFor(HotkeyAction.VMatrix) is VMatrixWindow matrixWindow && matrixWindow.EscPopup()) { _uiScene.ClearHover(); PlaySfx("click"); return; } // the V Matrix notice, question, upgrade and result box close before the window
         if (KeyWindow is { QuickKeyWaiting: true } quickWindow) { quickWindow.ClearQuickSelect(); _uiScene.ClearHover(); PlaySfx("click"); return; } // a picked cell: Esc only drops the pick, the window and the draft stay
+        if (WindowFor(HotkeyAction.EnhanceEquip) is EnhanceWindow { ChoiceOpen: true } choiceWindow) { choiceWindow.EndChoice(apply: false); _uiScene.ClearHover(); PlaySfx("click"); return; } // the keep/replace screen first: it draws over the window, so Esc keeps what the piece had
         if (EscCloseFront()) { _uiScene.ClearHover(); PlaySfx("click"); return; } // one layer per press: the top of the raise row
         // nothing open: Esc rests (exit lives in the menu)
     }

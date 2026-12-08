@@ -51,6 +51,18 @@ public static class EnhanceSound
     public static string FullWaitLoop(int index) => $"ench_fs_wait_loop_{index}";
     public static string FullResultEnd(string result) => result == EnhanceFullData.Success ? "ench_fs_succ_end" : "ench_fs_dest_end";
     public static string FullResultLoop(string result) => result == EnhanceFullData.Success ? "ench_fs_succ_loop" : "ench_fs_dest_loop";
+
+    // The full-screen keep/replace screen of a Bright Cube reset (PotentialChoiceShow, T-20261208094915): the flip when the cards
+    // come in and, when the grade went up, the burst the new card plays. The WZ has rank-up bursts for Epic and up only, so a roll
+    // that lands on Rare plays the flip and no burst (the empty key).
+    public const string ChoiceFlip = "ench_pc_flip";
+    public static string ChoiceRank(PotentialGrade grade) => grade switch
+    {
+        PotentialGrade.Epic => "ench_pc_rank_epic",
+        PotentialGrade.Unique => "ench_pc_rank_unique",
+        PotentialGrade.Legendary => "ench_pc_rank_legendary",
+        _ => "",
+    };
 }
 
 // Fires a cue list on a clock: each cue once, the first tick the clock reaches it. The show layer feeds it the show's clock and

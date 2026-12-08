@@ -202,6 +202,13 @@ public partial class MushTownGame
             if (uid != 0) enh.SelectPiece(uid);
             if (_shot.Fx is "fullwait" or "fullsuccess" or "fulldestroy") // --fx full*: the full-screen show of a 20+ star attempt, at the --flyms moment of its phase
                 enh.ShowFullForShot(_shot.Fx == "fulldestroy" ? EnhanceFullData.Destroy : EnhanceFullData.Success, _shot.Fx == "fullwait" ? EnhanceFullPhase.Wait : EnhanceFullPhase.Result, _shot.Flyms);
+            else if (_shot.Fx is "potchoice" or "potchoiceflip" or "potchoicerank") // --fx potchoice*: the Bright Cube keep/replace screen, at the --flyms moment (none: the settled cards)
+                enh.ShowChoiceForShot(PotentialGrade.Unique, _shot.Fx switch
+                {
+                    "potchoiceflip" => _shot.Flyms > 0 ? _shot.Flyms : 540,
+                    "potchoicerank" => _shot.Flyms > 0 ? _shot.Flyms : 1380,
+                    _ => -1,
+                });
             else if (_shot.Fx != null) enh.ShowPlayForShot(_shot.Fx, _shot.Flyms); // --fx: the result show of an attempt on that piece, at the --flyms moment
         }
         if (shotScreen == "invtrace") // a destroyed piece's trace in the equip bag, its tooltip open (the WZ has no trace art: the item icon, tinted pale blue)

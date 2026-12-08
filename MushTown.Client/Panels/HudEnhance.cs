@@ -26,7 +26,8 @@ public enum EnhancePage { Star, Flame, Potential, Trace }
 //   - Potential ticket T-20261114000515: the grade bar, the three typed lines with their own grade badges, the Combat Power
 //     row and the Material Cost row (Glowing and Bright cubes, each infinite, one picked and its price spent). Reset spends
 //     the picked cube's meso, lifts the grade with the cube's chance (PotentialEvent doubles it) and rerolls three lines
-//     locally; a Bright result is applied at once (the keep/replace screen is T-20261208094915).
+//     locally. A Glowing result is applied at once; a Bright result goes to the full-screen keep/replace screen
+//     (T-20261208094915, HudEnhanceChoice.cs): the piece keeps what it had until the player picks the new card.
 // The Material Cost cells of both rows are one shared renderer (AddCostSlot, the page's layout prefix tells them apart): the art
 // at native size in the middle of the cell, the count at the count spot the ItemNo digits use; an infinite count is the game
 // font's "∞" there, white inside the four-way 1px black outline those digits have.
@@ -56,6 +57,9 @@ public sealed class EnhanceWindow : UiWindow
     private EnhanceFullData? _fullData; // the exported full-screen show, read when the first one starts
     private EnhanceFullLayer? _fullLayer; // the full-screen show that is playing (it sits in the game's modal root, over every window)
     private EnhanceFullSfx? _fullSfx; // the full-screen show's sounds (wait loop, result end + loop), dropped when the show ends
+    private PotentialChoiceData? _choiceData; // the exported Bright Cube keep/replace screen, read when the first one opens
+    private PotentialChoiceLayer? _choiceLayer; // the keep/replace screen that is open (the game's modal root holds it)
+    private Action? _choicePick; // what the "new" card does when it is clicked (null = no screen open): the roll taken at the Reset click
 
     public EnhanceWindow(MushTownGame game) : base(HotkeyAction.EnhanceEquip) => _game = game;
 
@@ -196,9 +200,11 @@ public sealed class EnhanceWindow : UiWindow
 
     // Closing the window drops a show that is playing: the attempt was judged and paid at the click, so only the show is lost.
     // The full-screen show may still be running (Esc or CloseAllWindows); that must end it (stops the loop, closes the modal) first.
+    // The keep/replace screen ends as "keep": the new roll was taken but not written, so the piece stays as it was.
     public override void OnClosed()
     {
-        if (_fullSfx != null) EndFull();
+        if (_choicePick != null) EndChoice(apply: false);
+        else if (_fullSfx != null) EndFull();
         else EndPlay();
     }
 
@@ -212,6 +218,17 @@ public sealed class EnhanceWindow : UiWindow
     // The shot poses the full-screen show (result: success or destroy) in a phase at a moment of it.
     public void ShowFullForShot(string result, EnhanceFullPhase phase, float ms) =>
         StartFull(result, Enhance()?.Stars ?? 0, Piece()).Pose(phase, ms);
+
+    // The shot poses the Bright Cube keep/replace screen of the piece on show (T-20261208094915): Before is the piece's own roll,
+    // After a roll of that grade taken with a fixed random (so every run of the shot is the same picture). ms is the moment of the
+    // screen; a negative one poses the moment it has shown everything (the settled cards).
+    public void ShowChoiceForShot(PotentialGrade grade, float ms)
+    {
+        if (Selected() is not { } piece) return;
+        var lines = Potential.Roll(_game.Items[piece.ItemId], grade, PotentialCube.Bright, new Random(7));
+        var show = StartChoice(piece, grade, lines);
+        show.Pose(ms < 0 ? show.SettleMs : ms);
+    }
 
     private string PageArt() => _page switch
     {
@@ -770,7 +787,8 @@ public sealed class EnhanceWindow : UiWindow
             () => CubeName(_potCube) + "  ·  " + Potential.Price(_potCube).ToString("#,##0") + " Mesos", TextAlign.Center, Gold, LabelFont.SmallBold, 14);
 
         // The page button rerolls the three lines with the picked cube, may lift the grade, and spends its meso (local, like Star
-        // Force and the Flame page). A Bright result is applied at once: the keep/replace screen is T-20261208094915.
+        // Force and the Flame page). A Glowing result is written at once; a Bright one waits for the keep/replace screen
+        // (T-20261208094915), which writes it only if the player picks the new card.
         var btn = new GameObject();
         btn.Add(new Rect(new Rectangle(_lay.Get("btnX", 147), _lay.Get("btnY", 675), _lay.Get("btnW", 129), _lay.Get("btnH", 35))));
         if (CanRerollPotential())
@@ -788,9 +806,9 @@ public sealed class EnhanceWindow : UiWindow
     // The reset can run: a piece with potential is on show (no result show playing) and its purse holds the picked cube's price.
     private bool CanRerollPotential() => Piece() != 0 && _play == null && Potential.CanRoll(_game.Items[Piece()]) && _game.Meso >= Potential.Price(_potCube);
 
-    // One Potential reset, done locally: spend the picked cube's meso, roll the grade up (or not), roll three new lines and save.
-    // The roll is taken at once (keep false): the Bright Cube's keep/replace screen is T-20261208094915. A worn piece rebuilds the
-    // stats, the build and the doll; a bagged one only saves.
+    // One Potential reset, done locally: spend the picked cube's meso, roll the grade up (or not) and roll three new lines. The Glowing
+    // Cube writes the new roll at once. The Bright Cube opens the keep/replace screen instead (T-20261208094915): the roll waits there and
+    // only the new card writes it, so the piece keeps what it had while the screen is up (the meso is spent either way).
     private void TryRerollPotential()
     {
         if (!CanRerollPotential()) return;
@@ -798,10 +816,79 @@ public sealed class EnhanceWindow : UiWindow
         piece.Enhance ??= new EquipEnhance();
         var grade = Potential.Upgrade(piece.Enhance.Grade, _potCube, _rng);
         var lines = Potential.Roll(_game.Items[piece.ItemId], grade, _potCube, _rng);
-        Potential.Apply(piece.Enhance, grade, lines, keep: false);
         _game.Chara!.Mesos -= Potential.Price(_potCube);
+        if (_potCube == PotentialCube.Bright)
+        {
+            _game.SaveEquipChange(); // the purse is spent now; the potential waits for the pick
+            StartChoice(piece, grade, lines);
+            return;
+        }
+        Potential.Apply(piece.Enhance, grade, lines);
+        SavePotentialChange(piece);
+    }
+
+    // The new potential is in the piece: a worn piece rebuilds the stats, the build and the doll; a bagged one only saves.
+    private void SavePotentialChange(EquipPiece piece)
+    {
         bool worn = _game.Chara!.Gear?.Any(p => p.Uid == piece.Uid) == true;
         if (worn) _game.GearChanged(); else _game.SaveEquipChange();
+        Dirty = true;
+    }
+
+    // The keep/replace screen is up. It draws over the window (the screen's black layer is above every window), so Esc looks the
+    // screen up by this instead of closing the window behind it (Input.cs).
+    internal bool ChoiceOpen => _choicePick != null;
+
+    // The Bright Cube's keep/replace screen (T-20261208094915): the piece keeps the roll it has (the Before card) and the roll just
+    // taken waits in _choicePick for the After card. The screen sits in the game's modal root like the full-screen star show, so it
+    // draws over the window and takes every click; the old card, and closing the window, keep what the piece had.
+    private PotentialChoiceShow StartChoice(EquipPiece piece, PotentialGrade grade, List<EnhanceLine> lines)
+    {
+        _choiceData ??= MushTownGame.LoadJson<PotentialChoiceData>(Path.Combine(MushTownGame.AssetsDir, "ui", "potchoice", "fx.json"));
+        var enh = piece.Enhance!;
+        var after = enh.Clone();
+        after.Grade = grade;
+        after.Potential = lines;
+        var show = new PotentialChoiceShow(_choiceData, enh.Grade, enh.Potential.ToList(), grade, lines)
+        {
+            CombatPowerChange = _game.CombatPowerWith(piece, after) - _game.CombatPowerWith(piece, enh),
+        };
+        _choicePick = () =>
+        {
+            Potential.Apply(enh, grade, lines);
+            SavePotentialChange(piece);
+        };
+        _choiceLayer = new PotentialChoiceLayer(show, _lay, _game.Items[piece.ItemId].Image, _game.PlayEnhanceSfx, _game.LoadTexture, _game.UnloadTexture);
+        var body = new GameObject();
+        body.Add(new Rect(new Rectangle(0, 0, MushTownGame.GameWidth, MushTownGame.GameHeight)));
+        body.Add(new Button { Kind = ButtonKind.Silent }); // a click anywhere else picks nothing
+        body.Add(_choiceLayer);
+        body.AddChild(CardButton(_choiceLayer.BeforeRect(), () => EndChoice(apply: false)));
+        body.AddChild(CardButton(_choiceLayer.AfterRect(), () => EndChoice(apply: true)));
+        _game.OpenFullScreen(body);
+        return show;
+    }
+
+    // The click target of one card: the layer draws it, the button is the pick.
+    private static GameObject CardButton(Rectangle rect, Action onClick)
+    {
+        var o = new GameObject();
+        o.Add(new Rect(rect));
+        o.Add(new Button { Kind = ButtonKind.Click, OnClick = onClick });
+        return o;
+    }
+
+    // Ends the keep/replace screen: the new card writes the roll (apply), anything else keeps what the piece had. The pictures go back
+    // and the window shows whatever the piece now has. Esc hands here (Input.cs): it counts as keeping, so the screen never falls
+    // through to the window behind it.
+    internal void EndChoice(bool apply)
+    {
+        var pick = _choicePick;
+        _choicePick = null;
+        _choiceLayer!.Release();
+        _choiceLayer = null;
+        _game.CloseFullScreen();
+        if (apply) pick!();
         Dirty = true;
     }
 
@@ -863,7 +950,7 @@ public sealed class EnhanceWindow : UiWindow
     }
 
     private static readonly Color Grey = new(190, 208, 211);
-    private static readonly Color Gold = new(255, 216, 79);
+    internal static readonly Color Gold = new(255, 216, 79); // the potential keep/replace screen shows it too
     private static readonly Color Warn = new(255, 120, 120);
 
     // A star table value: always signed (the table shows "+3").

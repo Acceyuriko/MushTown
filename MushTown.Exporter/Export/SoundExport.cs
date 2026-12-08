@@ -75,6 +75,17 @@ public static class SoundExport
         ("ench_fs_dest_loop", @"Enchant.img\Enchant_FullScreen_Starforce_Destroy_Loop", false),
     };
 
+    // The Bright Cube keep/replace screen's sounds (T-20261208094915; the leaves point at Sound/Enchant.img). One file for the flip
+    // the cards come in with and one per grade for the rank-up burst (the new card's own). All one-shots, trimmed like the others;
+    // the WZ's Flip_Loop track is not used (the screen plays the flip once). See EnhanceSound.ChoiceFlip / ChoiceRank.
+    private static readonly (string Key, string Path)[] ChoiceSfx = new[]
+    {
+        ("ench_pc_flip", @"Enchant.img\Enchant_FullScreen_Potential_Flip_Appear"),
+        ("ench_pc_rank_epic", @"Enchant.img\Enchant_FullScreen_Potential_RankUp_Epic"),
+        ("ench_pc_rank_unique", @"Enchant.img\Enchant_FullScreen_Potential_RankUp_Unique"),
+        ("ench_pc_rank_legendary", @"Enchant.img\Enchant_FullScreen_Potential_RankUp_Legendary"),
+    };
+
     // The theme over the login flow: Sound\BgmUI.img\Title.
     private const string LoginPath = @"BgmUI.img\Title";
 
@@ -90,6 +101,8 @@ public static class SoundExport
             if (!Save(root, path, Path.Combine(outDir, "sound", key + ".wav"), true)) return false;
         foreach ((string key, string path, bool trim) in FullScreenSfx)
             if (!Save(root, path, Path.Combine(outDir, "sound", key + ".wav"), trim)) return false;
+        foreach ((string key, string path) in ChoiceSfx)
+            if (!Save(root, path, Path.Combine(outDir, "sound", key + ".wav"), true)) return false;
         var tracks = new Dictionary<string, string>(); // file key -> the WZ track
         foreach (string bgm in bgms.Distinct().OrderBy(b => b))
         {

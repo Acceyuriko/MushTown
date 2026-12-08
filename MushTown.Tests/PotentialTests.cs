@@ -125,23 +125,18 @@ public class PotentialTests
         }
     }
 
-    // The Bright Cube has two outcomes (its keep/replace screen is T-20261208094915): keep leaves the piece's grade and its three
-    // lines as they were, no keep writes the rolled ones. The window passes keep false, so a reset shows the new roll at once.
+    // The Bright Cube's keep/replace screen (T-20261208094915) takes the roll here only when the player picks the new card: Apply
+    // writes the rolled grade and its three lines into the piece, and nothing calls it while the screen is still up.
     [TestMethod]
-    public void Apply_KeepLeavesTheOldRoll_NoKeepTakesTheNewOne()
+    public void Apply_WritesTheRolledGradeAndLines()
     {
         var old = new List<EnhanceLine> { new(StatKey.INT, StatValueType.PERCENT, 6, 2) };
         var rolled = new List<EnhanceLine> { new(StatKey.LUK, StatValueType.PERCENT, 9, 3) };
 
-        var kept = new EquipEnhance { Grade = PotentialGrade.Epic, Potential = old };
-        Potential.Apply(kept, PotentialGrade.Unique, rolled, keep: true);
-        Assert.AreEqual(PotentialGrade.Epic, kept.Grade, "keep: the old grade");
-        CollectionAssert.AreEqual(old, kept.Potential, "keep: the old lines");
-
         var taken = new EquipEnhance { Grade = PotentialGrade.Epic, Potential = old };
-        Potential.Apply(taken, PotentialGrade.Unique, rolled, keep: false);
-        Assert.AreEqual(PotentialGrade.Unique, taken.Grade, "no keep: the rolled grade");
-        CollectionAssert.AreEqual(rolled, taken.Potential, "no keep: the rolled lines");
+        Potential.Apply(taken, PotentialGrade.Unique, rolled);
+        Assert.AreEqual(PotentialGrade.Unique, taken.Grade, "the rolled grade");
+        CollectionAssert.AreEqual(rolled, taken.Potential, "the rolled lines");
     }
 
     // Section 5.9: optionType 10 is the weapon, the secondary weapon and the emblem, so this build's attack pool is the weapon

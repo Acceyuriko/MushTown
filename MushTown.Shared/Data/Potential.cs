@@ -4,7 +4,8 @@ using System.Text.Json;
 namespace MushTown.Shared;
 
 // The two cubes this game offers (T-20261114000515). Glowing (the cube the ticket called Shining; GMS's old Red Cube) costs
-// 12,000,000 meso and applies the new lines at once; Bright Cube (22,000,000; the keep/replace screen is T-20261208094915).
+// 12,000,000 meso and applies the new lines at once; Bright Cube (22,000,000; the keep/replace screen is T-20261208094915) applies
+// them only when the player picks the AFTER card.
 public enum PotentialCube { Glowing, Bright }
 
 // The potential numbers a level 140-300 piece uses: the two-column value table of .dsh/research/gmsr-enhancement.md section
@@ -64,11 +65,10 @@ public static class Potential
         return lines;
     }
 
-    // The piece's grade and lines after one cube: the rolled ones, or (keep) the ones it already had. The Bright Cube's
-    // keep/replace screen is T-20261208094915, so the window passes keep false and takes the roll at once.
-    public static void Apply(EquipEnhance enh, PotentialGrade grade, List<EnhanceLine> lines, bool keep)
+    // The piece's grade and lines after one cube: the rolled ones are written into the piece. Called only when the player takes
+    // them: the Glowing Cube's Reset, or the Bright Cube's AFTER card on its keep/replace screen (T-20261208094915).
+    public static void Apply(EquipEnhance enh, PotentialGrade grade, List<EnhanceLine> lines)
     {
-        if (keep) return;
         enh.Grade = grade;
         enh.Potential = lines;
     }
