@@ -181,6 +181,25 @@ public class ArcaneEquipTests
         Assert.AreEqual(ArcaneSymbol.MainStat(2) + ArcaneSymbol.MainStat(5), stats.IntValue(job.Main));
     }
 
+    // A new character starts with one level 1 Vanishing Journey symbol in its slot: ARC 30 and 300 main stat, the numbers the
+    // stat panel shows and the ARC 30 barrier of the first mob map reads (T-20261114000926).
+    [TestMethod]
+    public void NewChara_StartsWithOneLevelOneSymbol()
+    {
+        var chara = new SaveStore().CreateChara(0, 0, "hero", StatTables.FirePoisonMage);
+        Assert.AreEqual(1, ArcaneLoadout.Owned(chara).Count);
+        var symbol = ArcaneLoadout.InSlot(chara, 0)!;
+        Assert.AreEqual(ArcaneSymbol.ItemIds[0], symbol.ItemId);
+        Assert.AreEqual(1, symbol.Level);
+        Assert.AreEqual(0, symbol.Exp);
+        Assert.IsNull(ArcaneLoadout.InSlot(chara, 1)); // the other five areas start empty
+
+        var job = StatTables.Job(StatTables.FirePoisonMage);
+        var stats = StatAggregator.Aggregate(SymbolStats.Modifiers(ArcaneLoadout.Owned(chara), job));
+        Assert.AreEqual(30, stats.IntValue(StatKey.ARCANE_POWER));
+        Assert.AreEqual(300, stats.IntValue(job.Main));
+    }
+
     // The save keeps each symbol's item, level and exp.
     [TestMethod]
     public void SaveLoad_RoundTripsTheSymbols()
@@ -190,7 +209,9 @@ public class ArcaneEquipTests
         {
             var store = new SaveStore();
             var chara = store.CreateChara(0, 0, "hero", 210);
-            ArcaneLoadout.Owned(chara).Add(new ArcaneSymbolSlot { ItemId = 1712001, Level = 8, Exp = 41 });
+            var starter = ArcaneLoadout.InSlot(chara, 0)!; // the level 1 Vanishing Journey of the starter kit
+            starter.Level = 8;
+            starter.Exp = 41;
             ArcaneLoadout.Owned(chara).Add(new ArcaneSymbolSlot { ItemId = 1712004, Level = 20 });
 
             store.Save(path);

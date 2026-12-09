@@ -27,11 +27,6 @@ public static class ArcaneSymbol
     // count lives here once.
     public const int FxFrames = 12;
 
-    // The six first-job classes of a symbol's tooltip job row, in the game's order: the art is assets/ui/arc_job_<job>.png (lit)
-    // and arc_job_<job>_d.png (dim), exported from UIWindow.img/ToolTip/Equip/Can and Cannot. The window preloads these and the
-    // tooltip draws them, so the names live here once.
-    public static readonly string[] JobLabels = { "beginner", "warrior", "magician", "bowman", "thief", "pirate" };
-
     // The six symbols in area order, Vanishing Journey .. Esfera (Character.wz/ArcaneForce 01712001..01712006.img).
     public static readonly int[] ItemIds = { 1712001, 1712002, 1712003, 1712004, 1712005, 1712006 };
 

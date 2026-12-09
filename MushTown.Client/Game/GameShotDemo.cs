@@ -57,14 +57,20 @@ public partial class MushTownGame
         Progression.WearCash(chara, ItemData.FaceCouponAlt, _items);
     }
 
-    // The --screen arc shot: the Arcane Equipment window with a symbol in every slot, so the six cards show every state: a half
-    // filled exp bar (level 7), a nearly full one (level 12, one point short, so it still shows the bar), an empty one (level 3
-    // and level 1), the MAX Lv plate (level 20) and a live ENHANCE button (level 19 with its exp full and enough mesos to pay).
-    // The bag holds no symbol: they never go in it. --screen arcask also opens the level 19 card's question, and arcfx plays the
-    // upgrade show at --flyms.
+    // The --screen arc shot: the Arcane Equipment window as a new character sees it, one level 1 Vanishing Journey symbol in the
+    // first slot (30 ARC, +300 main stat; T-20261114000926), how it hangs on the ARC 30 barrier of the first mob map.
+    // --screen arcask also opens a card's question and arcfx plays the upgrade show at --flyms: those two pose a symbol in all
+    // six slots instead, so every card state can be photographed (a half filled exp bar at level 7, the MAX Lv plate at level
+    // 20, a live ENHANCE button at level 19, a nearly full bar at level 12, an empty one at level 3 and level 1).
     private void PoseArcShot(string screen)
     {
         var chara = _save!.Slots[_slot]!;
+        if (screen == "arc")
+        {
+            ArcaneLoadout.Gain(chara, ArcaneSymbol.ItemIds[0]);
+            ShowWindow(HotkeyAction.Arcane);
+            return;
+        }
         chara.Mesos = 200_000_000;
         int[] levels = { 7, 20, 3, 19, 12, 1 };
         for (int area = 0; area < ArcaneLoadout.Slots; area++)

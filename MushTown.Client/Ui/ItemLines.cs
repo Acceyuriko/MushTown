@@ -22,6 +22,10 @@ public static class ItemLines
     public static bool JobAllows(ItemData data, int jobId) =>
         jobId == 0 || data.ReqJob == 0 || (data.ReqJob & (1 << (jobId / 100 - 1))) != 0;
 
+    // The job family of a class id (only the 100..500 first-job ids), spelled the way the Required Job row spells it
+    // (210 -> "Magician"). The Arcane Symbol's tooltip writes the family of the job wearing it (T-20261114000926).
+    public static string JobFamily(int jobId) => Jobs[jobId / 100 - 1].Name;
+
     // A potion's own String.wz description already says what it restores, so
     // only a worn equip's max HP/MP (Hp/Mp are the potion heal) gets a line.
     public static List<string> Detail(ItemData data)

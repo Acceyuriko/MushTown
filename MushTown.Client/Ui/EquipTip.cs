@@ -253,7 +253,7 @@ public sealed class EquipTip : Component
     }
 
     // The tooltip of an Arcane Symbol (T-20261208224305): the same frame and text as a piece of gear, with the growth of the
-    // symbol in place of the stat rows. The job row lights the first-job class of the character on show.
+    // symbol in place of the stat rows. The job row is one text line like the gear's Required Job (T-20261114000926).
     public void DrawSymbol(UiGfx gfx, TipAnchor anchor, ItemData item, ArcaneSymbolSlot symbol)
     {
         int w = gfx.Tex("ui/etip_top.png").Width, margin = _lay.Get("marginX", 15);
@@ -285,14 +285,10 @@ public sealed class EquipTip : Component
         Req(gfx, x + margin, ry + 2 * lineGap, $"REQ DEX : {item.ReqDex:000}");
         Req(gfx, colX, ry + 2 * lineGap, $"REQ INT : {item.ReqInt:000}");
 
-        // the job row: the six first-job labels, the character's own class lit
-        int jobClass = _job() / 100, jx = x + margin, jy = y + _lay.Get("tipJobY", 230), gap = _lay.Get("tipJobGap", 6);
-        for (int i = 0; i < ArcaneSymbol.JobLabels.Length; i++)
-        {
-            var label = gfx.Tex($"ui/arc_job_{ArcaneSymbol.JobLabels[i]}{(i == jobClass ? "" : "_d")}.png");
-            gfx.Sb.Draw(label, new Vector2(jx, jy), Color.White);
-            jx += label.Width + gap;
-        }
+        // the job row: one text line, the same label and value columns as a piece of gear's Required Job
+        int jy = y + _lay.Get("tipJobY", 230);
+        Text(gfx, "Required Job", x + margin, jy, Gray);
+        Text(gfx, ItemLines.JobFamily(_job()), x + _lay.Get("reqValueX", 110), jy, White);
 
         // the growth of the symbol under a second divider
         Line(gfx, "etip", x, y + _lay.Get("tipLine2Y", 264));

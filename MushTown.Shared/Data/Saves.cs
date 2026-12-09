@@ -117,7 +117,7 @@ public sealed class SaveStore
 
     // items = the exported item defs: every starter piece gets the default enhancement every source gives it (an Epic
     // potential and four random flame lines, EquipDefaults; T-20261114000515). Without them (tests, a bare store) the pieces
-    // start plain.
+    // start plain. The character also starts with one level 1 Vanishing Journey symbol in its slot (T-20261114000926).
     public CharaSlot CreateChara(int save, int slot, string name, int job, IReadOnlyDictionary<int, ItemData>? items = null, Random? rng = null)
     {
         CheckId(name, "character name");
@@ -151,6 +151,9 @@ public sealed class SaveStore
         Random? random = null;
         if (items != null) random = rng ?? new Random();
         chara.Gear = ItemData.StarterEquipsOf(job).Select(id => chara.NewPiece(id, EquipDefaults.Defaults(items?.GetValueOrDefault(id), random))).ToList();
+        // The starter Arcane Symbol: a level 1 Vanishing Journey, straight in its area's slot (30 ARC, +300 main stat), so the
+        // first mob map's ARC 30 barrier already lets the damage through.
+        ArcaneLoadout.Gain(chara, ArcaneSymbol.ItemIds[0]);
         foreach (int gem in NewCharaGemstones) chara.Use[gem] = 1;
         Progression.GiveStartAp(chara, StatTables.Own(job).Main);
         Inventory.GiveCashDefaults(chara);

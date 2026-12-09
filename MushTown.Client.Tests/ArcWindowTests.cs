@@ -73,24 +73,6 @@ public class ArcWindowTests
         Assert.AreEqual(210, ArcaneSymbol.Arc(19));
     }
 
-    // The exporter writes one lit and one dim art file per job in ArcaneSymbol.JobLabels, and the window preloads and the tooltip
-    // draws those same names: a file renamed or missing on disk shows here (a --shot loads on demand and would not).
-    [TestMethod]
-    public void JobLabels_AreTheTwelveArtFilesTheExportWrites()
-    {
-        var dir = new DirectoryInfo(AppContext.BaseDirectory);
-        while (!File.Exists(Path.Combine(dir.FullName, "assets", "ui", "arc_slot.png")))
-        {
-            if (dir.Parent == null) Assert.Inconclusive("no assets/ui above the test output: this check needs the repo");
-            dir = dir.Parent;
-        }
-        foreach (string job in ArcaneSymbol.JobLabels)
-        {
-            Assert.IsTrue(File.Exists(Path.Combine(dir.FullName, "assets", "ui", $"arc_job_{job}.png")), job);
-            Assert.IsTrue(File.Exists(Path.Combine(dir.FullName, "assets", "ui", $"arc_job_{job}_d.png")), job);
-        }
-    }
-
     // The question the window builds for the open card: the modal root, its silent blocker and the popup.
     private static GameObject Question(ArcWindow window) => (GameObject)TestGame.Call(window, "AskBox")!;
 

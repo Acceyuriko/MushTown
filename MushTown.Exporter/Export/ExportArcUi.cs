@@ -49,14 +49,6 @@ public static partial class Export
             files.Add(($"UIArcaneForce.img/ArcEquip/textDown/{d}", $"arc_n{d}.png"));
         }
         files.Add(("UIArcaneForce.img/ArcEquip/textDown/lv", "arc_lv.png")); // the small "Lv." of a card
-        // The job row of a symbol's tooltip: one label per first-job class, lit for the character's and dim for the rest
-        // (UIWindow.img/ToolTip/Equip/Can and Cannot; those nodes also carry "percent" and "max", which this window does not
-        // draw).
-        foreach (string job in ArcaneSymbol.JobLabels)
-        {
-            files.Add(($"UIWindow.img/ToolTip/Equip/Can/{job}", $"arc_job_{job}.png"));
-            files.Add(($"UIWindow.img/ToolTip/Equip/Cannot/{job}", $"arc_job_{job}_d.png"));
-        }
         foreach ((string node, string file) in files)
             if (!UiPng.Save(ui, node, Path.Combine(outDir, "ui", file)))
                 return false;

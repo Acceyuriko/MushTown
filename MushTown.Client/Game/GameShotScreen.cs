@@ -129,6 +129,7 @@ public partial class MushTownGame
             var demo = _save!.Slots[0]!;
             (demo.Job, demo.Level, demo.Exp, demo.Hp, demo.Mp) = (fresh.Job, fresh.Level, fresh.Exp, fresh.Hp, fresh.Mp);
             (demo.Str, demo.Dex, demo.Int, demo.Luk) = (fresh.Str, fresh.Dex, fresh.Int, fresh.Luk);
+            demo.Arcane = fresh.Arcane; // the starter Arcane Symbol too: its ARC and main stat ride on the panel (T-20261114000926)
             if (_shot.ExpPct >= 0) demo.Exp = Progression.ExpNext(demo.Level) * _shot.ExpPct / 100;
         }
         if (shotScreen is "stat" or "stat2" or "stat200" or "equipui" or "equipsetpart" or "equipcompare" or "enhance" or "enhancebagfull" or "tracetransfer" or "tracetransferempty" or "tracetransferdone" or "tracetransferreject" or "decorations" or "hud" || (shotScreen == null && _shot.Job != 0))

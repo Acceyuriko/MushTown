@@ -261,12 +261,6 @@ public sealed class ArcWindow : UiWindow
         }
         foreach (int id in ArcaneSymbol.ItemIds)
             _game.LoadTexture(_game.Items[id].Image);
-        // The job row of the symbol tooltip, lit and dim (EquipTip.DrawSymbol draws the same list).
-        foreach (string job in ArcaneSymbol.JobLabels)
-        {
-            _game.LoadTexture($"ui/arc_job_{job}.png");
-            _game.LoadTexture($"ui/arc_job_{job}_d.png");
-        }
     }
 }
 
