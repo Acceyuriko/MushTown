@@ -108,6 +108,13 @@ public abstract class UiWindow
     // The game closed the window (Esc). A window with a draft throws it away.
     public virtual void OnClosed() { }
 
+    // Close the window: the content hook first, then the flag. (A window that writes the two steps itself does the same thing.)
+    public void Hide() { OnClosed(); Show = false; }
+
+    // A part of the window that drags on its own (the Hyper Stats level up popup): the game calls it every frame, with the mouse
+    // button in held, next to the title drag.
+    public virtual void DragPart(bool held, int gx, int gy) { }
+
     // Start a title drag: the game moves the window while the mouse is held.
     public void StartDrag() => Drag = new Point(Scene.LastClick.X - Pos.X, Scene.LastClick.Y - Pos.Y);
 

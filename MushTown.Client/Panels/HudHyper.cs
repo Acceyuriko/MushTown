@@ -5,10 +5,13 @@ namespace MushTown.Client;
 
 // The Hyper Stats window (UICharacterInfo.img/local/detailStat/HyperStat, T-20261209142849): the official 212x479 frame with the
 // title, the 17 row names and every row's Lv. baked in, the level digits, a plus per row and the points left in the POINT strip.
-// A plus opens the 212x230 level up popup over the window (modal): current level > the level one more click reaches, the points
-// left, what that level costs, and the plus / minus / MAX buttons that spend and refund the points right away. RESET asks in the
-// system popup and then pays 10,000,000 mesos to put every term back to 0. The Character Info window's Hyper Stats button opens
-// this window. Every number of it lives in layouts/panel-hyper.json; the points and the costs are HyperStat's.
+// A plus opens the 212x230 level up popup over the window (modal): the term's name in its green bar, the level now and the level
+// Level Up would reach, the points in hand and what that target costs, the minus / plus / MAX buttons that only move the target,
+// and the big Level Up button that applies it (the save follows, the popup closes). The popup's green bar drags it; its X, Esc and
+// closing the window drop the target without writing. RESET asks in the system popup and then pays 10,000,000 mesos to put every
+// term back to 0. The Character Info window's Hyper Stats button opens this window and its own X (the stat window's 11x11 art, the
+// WZ frame has no close node) closes it. Every number of it lives in layouts/panel-hyper.json; the points and the costs are
+// HyperStat's.
 public sealed class HyperStatWindow : UiWindow
 {
     private readonly MushTownGame _game;
@@ -17,32 +20,75 @@ public sealed class HyperStatWindow : UiWindow
     private static readonly PanelLayout _lay = PanelLayout.Load(Path.Combine(MushTownGame.LayoutsDir, "panel-hyper.json"));
 
     private int _open = -1; // the row whose level up popup is open (-1 = none)
+    private int _target; // the level its Level Up would apply
     private bool _resetAsk; // the reset question is open
+    private Point? _popAt; // the popup's spot relative to the window (null = the layout spot)
+    private Point? _popGrab; // the grab offset while the popup's green bar is held
 
     public override Rectangle Rect() => new(0, 0, _lay.Get("w", 212), _lay.Get("h", 479));
     public override Rectangle TitleRect() => new(0, 0, Rect().Width, _lay.Get("titleH", 22));
-    public override Point LayoutPos() => new(_lay.Get("x", 1095), _lay.Get("y", 29));
+    public override Point LayoutPos() => new(_lay.Get("x", 235), _lay.Get("y", 259));
 
     private CharaSlot? Chara => _game.Chara;
 
-    // The --screen hyperpop and hyperreset shots open one popup, so it can be photographed.
-    internal void OpenRowForShot(int row) { _open = row; Dirty = true; }
+    private Point PopAt => _popAt ?? new Point(_lay.Get("popX", 0), _lay.Get("popY", -230));
+
+    // The popup stays on the screen: a window dragged to an edge would otherwise open it out of sight, where no click reaches it.
+    // The layout spot is inside the limits, so the default spot is unchanged.
+    private Point KeepOnScreen(Point at) => new(
+        Math.Clamp(at.X, -Pos.X, MushTownGame.GameWidth - _lay.Get("popW", 212) - Pos.X),
+        Math.Clamp(at.Y, -Pos.Y, MushTownGame.GameHeight - _lay.Get("popH", 230) - Pos.Y));
+
+    // The --screen hyperpop / hyperpopdrag / hyperup shots pose the popup, so it can be photographed.
+    internal void OpenRowForShot(int row, int target)
+    {
+        if (Chara is { } chara) OpenRow(row, chara);
+        _target = target;
+        Dirty = true;
+    }
+
+    // The hyperpopdrag shot: the popup picked up by its green bar and put down away from the window.
+    internal void DragPopupForShot(Point at)
+    {
+        _popAt = at;
+        Dirty = true;
+    }
+
+    // The hyperup shot: the target is applied the way the Level Up button applies it.
+    internal void ApplyForShot(int row, int target)
+    {
+        _open = row;
+        _target = target;
+        LevelUp();
+    }
+
     internal void AskResetForShot() { _resetAsk = true; Dirty = true; }
 
     // Esc closes the popup first: the game calls this before it closes the window.
     internal bool EscPopup()
     {
         if (_open < 0 && !_resetAsk) return false;
-        _open = -1;
         _resetAsk = false;
-        Dirty = true;
+        ClosePopup();
         return true;
     }
 
     public override void OnClosed()
     {
-        _open = -1;
         _resetAsk = false;
+        ClosePopup();
+    }
+
+    // The popup's green bar drags the popup on its own: the window stays where it is, and the popup keeps its own spot until it is
+    // opened again.
+    public override void DragPart(bool held, int gx, int gy)
+    {
+        if (!_popGrab.HasValue) return;
+        if (!held) { _popGrab = null; return; }
+        var at = KeepOnScreen(new Point(gx - Pos.X - _popGrab.Value.X, gy - Pos.Y - _popGrab.Value.Y));
+        if (at == PopAt) return;
+        _popAt = at;
+        Dirty = true;
     }
 
     // The row top: the layout file lists all 17 (the official origins are not exactly 22 apart).
@@ -61,27 +107,33 @@ public sealed class HyperStatWindow : UiWindow
             root.AddChild(Points(chara));
             root.AddChild(ResetButton(chara));
             root.AddChild(MapWindowParts.TitleDrag(this, TitleRect())); // the top strip drags the window
+            // The window's own X: the WZ frame has no close node, so it is the stat window's art; added after the title strip so a
+            // click on it closes the window instead of starting a drag.
+            root.AddChild(FixedButton(CloseBox(), "ui/stat_x.png", Hide));
             if (_open >= 0) root.AddChild(ModalPopup(Popup(_open, chara)));
             if (_resetAsk) root.AddChild(ModalPopup(ResetAsk()));
         }
         Host.AddChild(root);
     }
 
+    private Rectangle CloseBox() =>
+        new(_lay.Get("closeX", 190), _lay.Get("closeY", 11), _lay.Get("closeSize", 11), _lay.Get("closeSize", 11));
+
     // One row: its level digits (right of the baked Lv.) and its plus, which opens the popup; a row that cannot go up draws the
     // greyed plus and takes no click.
     private GameObject Row(int row, CharaSlot chara)
     {
         int id = HyperStat.Terms[row];
-        int y = RowY(row);
         var o = new GameObject();
-        o.Add(new Rect(new Rectangle(0, y, Rect().Width, _lay.Get("rowH", 20))));
+        o.Add(new Rect(new Rectangle(0, RowY(row), Rect().Width, _lay.Get("rowH", 20))));
         var digits = new GameObject { NoHit = true };
-        digits.Add(new Rect(new Rectangle(_lay.Get("lvX", 176), _lay.Get("lvY", 3), _lay.Get("lvW", 24), _lay.Get("textH", 12))));
+        // The baked Lv. of a row sits on its own 22px grid, which the row origins do not follow, so each row's offset is listed.
+        digits.Add(new Rect(new Rectangle(_lay.Get("lvX", 176), _lay.Get($"lvY{row}", 2), _lay.Get("lvW", 24), _lay.Get("textH", 12))));
         digits.Add(new Text { Value = () => HyperStat.LevelOf(chara, id).ToString(), Line = TextLine.Top });
         o.AddChild(digits);
         var plus = new Rectangle(_lay.Get("plusX", 138), _lay.Get("plusY", -1),
             _lay.Get("plusSize", 16), _lay.Get("plusSize", 16));
-        o.AddChild(PopButton(plus, "ui/hyper_plus", HyperStat.CanUp(chara, id), () => { _open = row; Dirty = true; }));
+        o.AddChild(PopButton(plus, "ui/hyper_plus", HyperStat.CanUp(chara, id), () => OpenRow(row, chara)));
         return o;
     }
 
@@ -89,7 +141,7 @@ public sealed class HyperStatWindow : UiWindow
     private GameObject Points(CharaSlot chara)
     {
         var o = new GameObject { NoHit = true };
-        o.Add(new Rect(new Rectangle(_lay.Get("pointX", 60), _lay.Get("pointY", 456), _lay.Get("pointW", 120), _lay.Get("textH", 12))));
+        o.Add(new Rect(new Rectangle(_lay.Get("pointX", 60), _lay.Get("pointY", 455), _lay.Get("pointW", 120), _lay.Get("textH", 12))));
         o.Add(new Text { Value = () => HyperStat.Left(chara).ToString(), Line = TextLine.Top });
         return o;
     }
@@ -101,43 +153,87 @@ public sealed class HyperStatWindow : UiWindow
         return PopButton(box, "ui/hyper_reset", HyperStat.CanReset(chara), () => { _resetAsk = true; Dirty = true; });
     }
 
-    // The level up popup of one row. Every click spends or refunds the points right away, so the popup always shows the row as it
-    // stands: its level, the level one more click reaches, the points left and the cost of that level.
+    // A row's plus: the popup opens at the row's own level.
+    private void OpenRow(int row, CharaSlot chara)
+    {
+        _open = row;
+        _target = HyperStat.LevelOf(chara, HyperStat.Terms[row]);
+        _popAt = null;
+        Dirty = true;
+    }
+
+    // The level up popup of one row: the term's name in the green bar, the level now and the level Level Up would reach, the points
+    // in hand and what the target costs, the three buttons that move only the target, and the big Level Up button that applies it.
     private GameObject Popup(int row, CharaSlot chara)
     {
         int id = HyperStat.Terms[row];
         int level = HyperStat.LevelOf(chara, id);
-        int boxX = _lay.Get("popX", 0), boxY = _lay.Get("popY", 124);
+        int max = HyperStat.MaxTo(chara, id);
         int w = _lay.Get("popW", 212), h = _lay.Get("popH", 230);
+        var at = KeepOnScreen(PopAt);
         var o = new GameObject();
-        o.Add(new Rect(new Rectangle(boxX, boxY, w, h)));
+        o.Add(new Rect(new Rectangle(at.X, at.Y, w, h)));
         o.Add(new Picture("ui/hyper_pop.png", 0, 0));
+        o.AddChild(PopupDrag(w)); // its title row and green bar drag it
         int close = _lay.Get("popCloseSize", 11);
         o.AddChild(FixedButton(new Rectangle(_lay.Get("popCloseX", 191), _lay.Get("popCloseY", 10), close, close),
-            "ui/hyper_x.png", () => { _open = -1; Dirty = true; }));
-        // The Lv. bar: the level now, and the level the next plus reaches (15 at 15, so the right side never reads empty).
+            "ui/hyper_x.png", ClosePopup));
+        // The green bar's name: the art has the bar empty, the WZ draws the name at run time (vector:namePos).
+        string name = TermName(id);
+        var title = new GameObject { NoHit = true };
+        title.Add(new Rect(new Rectangle(_lay.Get("popNameLeftX", 12),
+            _lay.Get("popNameY", 41), _lay.Get("popNameW", 186), _lay.Get("popNameH", 14))));
+        title.Add(new Text { Value = () => name, Align = TextAlign.Center, Line = TextLine.Middle });
+        o.AddChild(title);
+        // The Lv. bar: the level now, and the level Level Up reaches (its own y: the WZ vectors of these two do not match the art).
         o.AddChild(Number(level.ToString(), _lay.Get("popLvX", 65), _lay.Get("popLvY", 79),
             _lay.Get("popLvW", 30), TextAlign.Left, BarInk));
-        o.AddChild(Number(Math.Min(level + 1, HyperStat.MaxLevel).ToString(), _lay.Get("popLvRightX", 162), _lay.Get("popLvY", 79),
+        o.AddChild(Number(_target.ToString(), _lay.Get("popLvRightX", 162), _lay.Get("popLvY", 79),
             _lay.Get("popLvW", 30), TextAlign.Left, BarInk));
-        // Current Points (the points left) and Required Points (the cost of the next level, a dash at 15); both end at the same right edge.
+        // The points in hand (#9CADB3, the WZ font:remainPoint colour) and what the target costs; both end at the same right edge.
+        // At the row's own level the cost is a dash: a 0 there reads like a part that was not drawn (the second review's P2-4).
         int right = _lay.Get("popPointRightX", 192);
         int numW = _lay.Get("popNumW", 60);
-        o.AddChild(Number(HyperStat.Left(chara).ToString(), right - numW, _lay.Get("popPointY", 137), numW, TextAlign.Right));
-        o.AddChild(Number(level < HyperStat.MaxLevel ? HyperStat.Cost[level].ToString() : "-",
-            right - numW, _lay.Get("popRequireY", 162), numW, TextAlign.Right));
+        int cost = HyperStat.CostTo(_target) - HyperStat.CostTo(level);
+        o.AddChild(Number(HyperStat.Left(chara).ToString(), right - numW, _lay.Get("popPointY", 137), numW, TextAlign.Right, HeldInk));
+        o.AddChild(Number(cost == 0 ? "-" : cost.ToString(), right - numW, _lay.Get("popRequireY", 162), numW, TextAlign.Right));
         int btnY = _lay.Get("popActY", 104), btnH = _lay.Get("popActH", 20);
         o.AddChild(PopButton(new Rectangle(_lay.Get("popMinusX", 13), btnY, _lay.Get("popMinusW", 45), btnH),
-            "ui/hyper_pop_minus", level > 0, () => { HyperStat.Down(chara, id); Changed(); }));
+            "ui/hyper_pop_minus", _target > level, () => { _target--; Dirty = true; }));
         o.AddChild(PopButton(new Rectangle(_lay.Get("popPlusX", 60), btnY, _lay.Get("popPlusW", 45), btnH),
-            "ui/hyper_pop_plus", HyperStat.CanUp(chara, id), () => { HyperStat.Up(chara, id); Changed(); }));
+            "ui/hyper_pop_plus", _target < max, () => { _target++; Dirty = true; }));
         o.AddChild(PopButton(new Rectangle(_lay.Get("popMaxX", 107), btnY, _lay.Get("popMaxW", 92), btnH),
-            "ui/hyper_pop_max", HyperStat.MaxTo(chara, id) > level, () => { HyperStat.SetLevel(chara, id, HyperStat.MaxTo(chara, id)); Changed(); }));
+            "ui/hyper_pop_max", max > _target, () => { _target = max; Dirty = true; }));
+        o.AddChild(PopButton(new Rectangle(_lay.Get("lvUpX", 10), _lay.Get("lvUpY", 185), _lay.Get("lvUpW", 194),
+            _lay.Get("lvUpH", 36)), "ui/hyper_pop_lvup", _target > level, LevelUp));
+        return o;
+    }
+
+    // The popup's header strip (its title row and the green name bar): holding it moves the popup, the same way a window's title
+    // strip moves the window.
+    private GameObject PopupDrag(int w)
+    {
+        var o = new GameObject();
+        o.Add(new Rect(new Rectangle(0, 0, w, _lay.Get("popDragH", 62))));
+        o.Add(new Button
+        {
+            Kind = ButtonKind.Silent, // a drag, not a click: no click sound and no click action
+            // The grab is read off the spot the popup is drawn at, not the layout spot: near an edge the clamp moves it, and a grab
+            // taken from the unclamped spot would make the popup jump by that difference on the first move.
+            OnClick = () =>
+            {
+                var at = KeepOnScreen(PopAt);
+                _popGrab = new Point(Scene.LastClick.X - Pos.X - at.X, Scene.LastClick.Y - Pos.Y - at.Y);
+            },
+        });
         return o;
     }
 
     // The ink of the baked Lv. bar: the official digits there are dark on the light plate.
     private static readonly Color BarInk = new(62, 74, 90);
+
+    // The points in hand: the WZ gives font:remainPoint this grey blue.
+    private static readonly Color HeldInk = new(156, 173, 179);
 
     private static GameObject Number(string value, int x, int y, int w, TextAlign align, Color? ink = null)
     {
@@ -157,11 +253,29 @@ public sealed class HyperStatWindow : UiWindow
         return o;
     }
 
-    // One point went in or came back: the window rebuilds and the save follows. The stats do not move yet (T-20261114000518).
-    private void Changed()
+    // The 17 term names (assets/ui/hyper_terms.json), the same rows as HyperStat.Terms.
+    private static HyperTermData? _termFile;
+    private static HyperTermData Terms => _termFile ??=
+        MushTownGame.LoadJson<HyperTermData>(Path.Combine(MushTownGame.AssetsDir, "ui", "hyper_terms.json"));
+
+    private static string TermName(int id) => Terms.Rows.First(r => r.Id == id).Name;
+
+    // Level Up: the target becomes the row's level now, so the points are spent and the save follows; the popup closes and the
+    // window redraws. The stats do not move yet (T-20261114000518).
+    private void LevelUp()
     {
-        Dirty = true;
+        HyperStat.SetLevel(Chara!, HyperStat.Terms[_open], _target);
+        ClosePopup();
         _game.HyperChanged();
+    }
+
+    // The popup closes and its target is dropped (Level Up has already written it).
+    private void ClosePopup()
+    {
+        _open = -1;
+        _popAt = null;
+        _popGrab = null;
+        Dirty = true;
     }
 
     // The reset question, in the system popup.
@@ -182,8 +296,7 @@ public sealed class HyperStatWindow : UiWindow
     private void ConfirmReset()
     {
         _resetAsk = false;
-        _open = -1;
-        Dirty = true;
+        ClosePopup();
         if (Chara is { } chara) HyperStat.Reset(chara);
         _game.HyperChanged();
     }
@@ -198,9 +311,10 @@ public sealed class HyperStatWindow : UiWindow
     {
         foreach (string art in new[]
         {
-            "hyper_bg", "hyper_pop", "hyper_x",
+            "hyper_bg", "hyper_pop", "hyper_x", "stat_x",
             "hyper_plus_n", "hyper_plus_h", "hyper_plus_p", "hyper_plus_d",
             "hyper_reset_n", "hyper_reset_h", "hyper_reset_p", "hyper_reset_d",
+            "hyper_pop_lvup_n", "hyper_pop_lvup_h", "hyper_pop_lvup_p", "hyper_pop_lvup_d",
             "hyper_pop_plus_n", "hyper_pop_plus_h", "hyper_pop_plus_p", "hyper_pop_plus_d",
             "hyper_pop_minus_n", "hyper_pop_minus_h", "hyper_pop_minus_p", "hyper_pop_minus_d",
             "hyper_pop_max_n", "hyper_pop_max_h", "hyper_pop_max_p", "hyper_pop_max_d",

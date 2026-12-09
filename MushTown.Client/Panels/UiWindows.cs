@@ -27,7 +27,7 @@ public partial class MushTownGame
         var w = WindowFor(action);
         if (w == null) return;
         if (!w.Show) { ShowWindow(action); return; } // fresh content, on top of the ones already open
-        if (FrontHost() == w.Host) { w.OnClosed(); w.Show = false; return; }
+        if (FrontHost() == w.Host) { w.Hide(); return; }
         if (!Pinned(w)) Raise(w);
     }
 
@@ -50,6 +50,7 @@ public partial class MushTownGame
         foreach (var w in UiWindow.List)
         {
             if (!w.Show) { w.Drag = null; continue; }
+            w.DragPart(held, gx, gy); // a part that drags on its own (the Hyper Stats popup)
             if (!w.Drag.HasValue) continue;
             if (!held) { w.Drag = null; continue; }
             // the box bottom, not the height: a window whose rect starts under its own top (the folded chat) stays on the screen
@@ -93,7 +94,7 @@ public partial class MushTownGame
         if (WindowOf(host) is UiWindow w)
         {
             if (Pinned(w)) return false; // only pinned windows are open: nothing to close
-            w.OnClosed(); w.Show = false; return true;
+            w.Hide(); return true;
         }
         HidePanel(PanelOf(host));
         return true;

@@ -95,7 +95,7 @@ public sealed class EnhanceWindow : UiWindow
         root.AddChild(page);
         if (_play != null) root.AddChild(PlayCover());
         root.AddChild(MapWindowParts.TitleDrag(this, TitleRect()));
-        root.AddChild(FixedButton(CloseRect(), "ui/ench_close.png", () => { OnClosed(); Show = false; }));
+        root.AddChild(FixedButton(CloseRect(), "ui/ench_close.png", Hide));
         if (_page == EnhancePage.Trace)
             AddTracePage(page);
         else

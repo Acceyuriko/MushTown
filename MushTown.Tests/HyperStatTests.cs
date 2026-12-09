@@ -58,20 +58,20 @@ public class HyperStatTests
     }
 
     [TestMethod]
-    public void Up_SpendsTheStepAndDownGivesItBack()
+    public void SetLevel_SpendsTheStepAndZeroGivesItBack()
     {
         var chara = Chara(200);
         int id = HyperStat.Terms[3];
         Assert.IsTrue(HyperStat.CanUp(chara, id));
-        Assert.AreEqual(1, HyperStat.Up(chara, id));
+        Assert.AreEqual(1, HyperStat.SetLevel(chara, id, 1));
         Assert.AreEqual(1, HyperStat.Spent(chara));
         Assert.AreEqual(338, HyperStat.Left(chara));
-        Assert.AreEqual(2, HyperStat.Up(chara, id));
+        Assert.AreEqual(2, HyperStat.SetLevel(chara, id, 2));
         Assert.AreEqual(3, HyperStat.Spent(chara));
-        Assert.AreEqual(1, HyperStat.Down(chara, id));
+        Assert.AreEqual(1, HyperStat.SetLevel(chara, id, 1));
         Assert.AreEqual(1, HyperStat.Spent(chara));
-        Assert.AreEqual(0, HyperStat.Down(chara, id));
-        Assert.AreEqual(0, HyperStat.Down(chara, id), "level 0 stays 0");
+        Assert.AreEqual(0, HyperStat.SetLevel(chara, id, 0));
+        Assert.AreEqual(0, HyperStat.LevelOf(chara, id), "level 0 stays 0");
         Assert.AreEqual(339, HyperStat.Left(chara));
         Assert.IsNull(chara.Hyper, "a term back at 0 is not saved");
     }
@@ -81,25 +81,13 @@ public class HyperStatTests
     {
         var chara = Chara(140); // 3 points
         int id = HyperStat.Terms[5];
-        HyperStat.Up(chara, id);
-        HyperStat.Up(chara, id); // 1 + 2 = 3 points: nothing left
+        HyperStat.SetLevel(chara, id, 1);
+        HyperStat.SetLevel(chara, id, 2); // 1 + 2 = 3 points: nothing left
         Assert.AreEqual(2, HyperStat.LevelOf(chara, id));
         Assert.AreEqual(0, HyperStat.Left(chara));
         Assert.IsFalse(HyperStat.CanUp(chara, id), "the next step costs 4 and there are 0");
         Assert.IsFalse(HyperStat.CanUp(chara, HyperStat.Terms[6]), "a fresh term costs 1 too");
-        Assert.AreEqual(2, HyperStat.Up(chara, id), "the plus does nothing without the points");
-    }
-
-    [TestMethod]
-    public void Up_StopsAtFifteenLevels()
-    {
-        var chara = Chara(250); // 894 points
-        int id = HyperStat.Terms[2];
-        for (int i = 0; i < 20; i++) HyperStat.Up(chara, id);
-        Assert.AreEqual(15, HyperStat.LevelOf(chara, id));
-        Assert.AreEqual(550, HyperStat.Spent(chara));
-        Assert.AreEqual(344, HyperStat.Left(chara));
-        Assert.IsFalse(HyperStat.CanUp(chara, id));
+        Assert.AreEqual(2, HyperStat.SetLevel(chara, id, 3), "a target past the points stops where they end");
     }
 
     [TestMethod]
@@ -119,6 +107,9 @@ public class HyperStatTests
     {
         var rich = Chara(250);
         Assert.AreEqual(15, HyperStat.SetLevel(rich, HyperStat.Terms[0], 99), "no term goes past 15");
+        Assert.AreEqual(550, HyperStat.Spent(rich), "15 levels cost 550 points");
+        Assert.AreEqual(344, HyperStat.Left(rich));
+        Assert.IsFalse(HyperStat.CanUp(rich, HyperStat.Terms[0]), "a term at 15 has no plus");
         var poor = Chara(140); // 3 points
         Assert.AreEqual(2, HyperStat.SetLevel(poor, HyperStat.Terms[1], 15), "a target past the points stops at what they cover");
         Assert.AreEqual(0, HyperStat.SetLevel(poor, HyperStat.Terms[1], -5), "a target below 0 goes to 0");

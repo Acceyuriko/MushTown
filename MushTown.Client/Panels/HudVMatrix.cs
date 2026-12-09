@@ -79,7 +79,7 @@ public sealed partial class VMatrixWindow : UiWindow
     internal static int PointsOf(CharaSlot? chara) => chara?.VPoints ?? 0;
     internal static int LevelOf(CharaSlot? chara, VNode node) => chara == null ? 0 : VMatrixData.Level(chara, node);
 
-    private void Close() { OnClosed(); Show = false; }
+    private void Close() => Hide();
 
     private GameObject Cell(VNode node, Point at)
     {

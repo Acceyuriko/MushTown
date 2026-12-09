@@ -57,12 +57,6 @@ public static class HyperStat
     public static bool CanUp(CharaSlot chara, int id) =>
         LevelOf(chara, id) < MaxLevel && Left(chara) >= Cost[LevelOf(chara, id)];
 
-    // The level the term reaches after putting one more point in (unchanged when CanUp is false).
-    public static int Up(CharaSlot chara, int id) => SetLevel(chara, id, LevelOf(chara, id) + 1);
-
-    // One level back: its points come back. Level 0 stays 0.
-    public static int Down(CharaSlot chara, int id) => SetLevel(chara, id, Math.Max(0, LevelOf(chara, id) - 1));
-
     // The highest level that term can reach with the points in hand (the MAX button): what the term already spent comes back
     // first, so a term above its own budget is lowered to what the rest of the points cover.
     public static int MaxTo(CharaSlot chara, int id)
@@ -103,4 +97,18 @@ public static class HyperStat
         chara.Hyper = null;
         return true;
     }
+}
+
+// The 17 terms' names, in the row order of HyperStat.Terms (assets/ui/hyper_terms.json): the level up popup's green bar draws the
+// name of the row it was opened for (T-20261209231854). Most come from String.wz/Skill.img/<id>/name; the four whose WZ name is longer
+// than the row's own short name use that short name, so the bar reads the same word as the row under it.
+public sealed class HyperTermData
+{
+    public List<HyperTermRow> Rows { get; set; } = new();
+}
+
+public sealed class HyperTermRow
+{
+    public int Id { get; set; }
+    public string Name { get; set; } = "";
 }

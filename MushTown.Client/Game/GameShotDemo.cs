@@ -1,3 +1,4 @@
+using Microsoft.Xna.Framework;
 using MushTown.Shared;
 
 namespace MushTown.Client;
@@ -87,9 +88,11 @@ public partial class MushTownGame
         ShowWindow(HotkeyAction.Arcane);
     }
 
-    // The --screen hyper shots (T-20261209142849): the demo character levelled to 200 (339 hyper points) with a purse that covers
-    // a reset, and the Hyper Stats window open. hyperlv also stages two terms (one at the 15 level cap, so its plus is grey, and one
-    // at 12 levels); hyperpop opens a row's level up popup, hyperreset its reset question.
+    // The --screen hyper shots (T-20261209142849 / T-20261209231854): the demo character levelled to 200 (339 hyper points) with a
+    // purse that covers a reset, and the Hyper Stats window open. hyperlv also stages two terms (one at the 15 level cap, so its
+    // plus is grey, and one at 12 levels); hyperpop opens the Ignore Defense row's level up popup with a target two levels up,
+    // hyperpopdrag the same popup dragged up and right of the window, hyperup the same two levels applied by Level Up, hyperreset the
+    // reset question.
     private void PoseHyperShot(string screen)
     {
         var chara = _save!.Slots[_slot]!;
@@ -100,11 +103,20 @@ public partial class MushTownGame
             chara.Level = 250;
             chara.Hyper = new Dictionary<int, int> { [HyperStat.Terms[2]] = HyperStat.MaxLevel, [HyperStat.Terms[7]] = 12 };
         }
-        if (screen == "hyperpop") chara.Hyper = new Dictionary<int, int> { [HyperStat.Terms[2]] = 3 }; // 3 levels spent (7 points): 3 > 4, 332 left, the step costs 8
+        if (screen is "hyperpop" or "hyperpopdrag" or "hyperup")
+            chara.Hyper = new Dictionary<int, int> { [HyperStat.Terms[9]] = 3 }; // 3 levels spent (7 points): 332 in hand
         ShowWindow(HotkeyAction.HyperStat);
         if (WindowFor(HotkeyAction.HyperStat) is not HyperStatWindow window) return;
-        if (screen == "hyperpop") window.OpenRowForShot(2);
-        if (screen == "hyperreset") window.AskResetForShot();
+        switch (screen)
+        {
+            case "hyperpop": window.OpenRowForShot(9, 5); break; // two plus clicks: the target is 5 and costs 18 (25 - 7)
+            case "hyperpopdrag": // picked up by the green bar and put down right of the window
+                window.OpenRowForShot(9, 5);
+                window.DragPopupForShot(new Point(260, -210));
+                break;
+            case "hyperup": window.ApplyForShot(9, 5); break; // Level Up applied: the row reads 5 and the points 314
+            case "hyperreset": window.AskResetForShot(); break;
+        }
     }
 
     // The shot dummy: Astra holds the Lv.7 character plus a mage, Blackveil is empty.
