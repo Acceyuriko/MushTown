@@ -17,8 +17,9 @@ public static class ArcaneLoadout
         Owned(chara).FirstOrDefault(s => ArcaneSymbol.AreaOf(s.ItemId) == area);
 
     // One symbol picked up: its area's slot is empty, so the symbol goes on at level 1, else a symbol below the cap takes one
-    // more point of exp (never past what the next level takes). False = the id is no Arcane Symbol, so it belongs in the bag;
-    // a level 20 symbol is a symbol all the same and is taken (it just has no room for exp).
+    // more point of exp (it may pass what the next level takes: the rest stays for the level after). False = the id is no
+    // Arcane Symbol, so it belongs in the bag; a level 20 symbol is a symbol all the same and is taken (it just has no room for
+    // exp).
     public static bool Gain(CharaSlot chara, int itemId)
     {
         int area = ArcaneSymbol.AreaOf(itemId);
@@ -28,8 +29,7 @@ public static class ArcaneLoadout
             Owned(chara).Add(new ArcaneSymbolSlot { ItemId = itemId });
             return true;
         }
-        if (symbol.Level < ArcaneSymbol.MaxLevel)
-            symbol.Exp = Math.Min(symbol.Exp + 1, ArcaneSymbol.NextLevelCost(symbol.Level));
+        if (symbol.Level < ArcaneSymbol.MaxLevel) symbol.Exp++;
         return true;
     }
 
@@ -43,13 +43,13 @@ public static class ArcaneLoadout
     public static bool CanUpgrade(CharaSlot chara, int area) =>
         InSlot(chara, area) is { } symbol && ExpFull(symbol) && chara.Mesos >= ArcaneSymbol.Meso(area, symbol.Level);
 
-    // One upgrade: the symbol takes the next level, its exp starts over and the purse pays. The window offers it only when
-    // CanUpgrade says the mesos are there.
+    // One upgrade: the symbol takes the next level, the exp that level took is spent (what passes it stays for the level after)
+    // and the purse pays. The window offers it only when CanUpgrade says the mesos are there.
     public static void ApplyUpgrade(CharaSlot chara, int area)
     {
         var symbol = InSlot(chara, area)!;
         chara.Mesos -= ArcaneSymbol.Meso(area, symbol.Level);
+        symbol.Exp -= ArcaneSymbol.NextLevelCost(symbol.Level);
         symbol.Level++;
-        symbol.Exp = 0;
     }
 }

@@ -31,6 +31,8 @@ public sealed class Tips : Component, IDrawable
         if (gfx.Hovered?.Get<LifeTip>() is LifeTip life) life.DrawAt(gfx, anchor);
         if (gfx.Hovered?.Get<HoverTip>() is HoverTip text) text.DrawAt(gfx, anchor); // Scene.Draw fills gfx.Hovered first
         if (_cursorFree() && gfx.Hovered?.Get<ItemTip>() is ItemTip item) DrawItem(gfx, anchor, item.Id(), item.Piece?.Invoke());
+        if (_cursorFree() && gfx.Hovered?.Get<SymbolTip>() is SymbolTip tip)
+            Owner.Get<EquipTip>()!.DrawSymbol(gfx, anchor, _items[tip.Symbol.ItemId], tip.Symbol);
         if (_cursorFree() && gfx.Hovered?.Get<StatTip>() is StatTip stat) stat.DrawAt(gfx, anchor, _statLay);
         if (_cursorFree() && gfx.Hovered?.Get<SkillTip>() is SkillTip skill) skill.DrawAt(gfx, anchor);
         if (_cursorFree() && gfx.Hovered?.Get<NodeTip>() is NodeTip node) node.DrawAt(gfx, anchor);

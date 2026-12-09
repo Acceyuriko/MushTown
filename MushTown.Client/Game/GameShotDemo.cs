@@ -75,7 +75,7 @@ public partial class MushTownGame
         if (WindowFor(HotkeyAction.Arcane) is ArcWindow window)
         {
             if (screen == "arcask") window.AskForShot(3);
-            if (screen == "arcfx") window.ShowFxForShot(_shot.Flyms / 1000f);
+            if (screen == "arcfx") window.ShowFxForShot(3, _shot.Flyms / 1000f);
         }
         ShowWindow(HotkeyAction.Arcane);
     }

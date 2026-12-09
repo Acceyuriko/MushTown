@@ -18,6 +18,7 @@ public sealed class ArcWindow : UiWindow
 
     private int _ask = -1; // the card whose ENHANCE question is open (-1 = none)
     private FrameShow? _fx; // the upgrade show (null = none): a rebuild puts the same one back, so the frames go on instead of starting over
+    private int _fxArea;    // the card the show plays over (its icon's middle)
 
     public override Rectangle Rect() => new(0, 0, _lay.Get("w", 189), _lay.Get("h", 320));
     public override Rectangle TitleRect() => new(0, 0, Rect().Width, _lay.Get("titleH", 22));
@@ -32,9 +33,10 @@ public sealed class ArcWindow : UiWindow
         Dirty = true;
     }
 
-    // The --screen arcfx shot plays the upgrade show up to a time, so its frames can be photographed.
-    internal void ShowFxForShot(float seconds)
+    // The --screen arcfx shot plays one card's upgrade show up to a time, so its frames can be photographed.
+    internal void ShowFxForShot(int area, float seconds)
     {
+        _fxArea = area;
         _fx = NewFx(seconds);
         Dirty = true;
     }
@@ -84,15 +86,16 @@ public sealed class ArcWindow : UiWindow
         if (Chara is not { } chara) return;
         var symbols = ArcaneLoadout.Owned(chara);
         int arc = ArcaneSymbol.TotalArc(symbols), stat = ArcaneSymbol.TotalMainStat(symbols);
-        int labelX = _lay.Get("labelX", 24), arcY = _lay.Get("arcY", 28), statY = _lay.Get("statY", 58);
+        int labelX = _lay.Get("labelX", 24), arcY = _lay.Get("arcY", 52), statY = _lay.Get("statY", 75);
         int right = _lay.Get("numberRight", 168);
         root.Add(new Picture("ui/arc_arcane.png", labelX, arcY));
         root.Add(new Picture(StatArt(StatTables.Job(chara.Job).Main), labelX, statY));
-        root.Add(new ArcDigits(() => arc.ToString(), "ui/arc_plus.png", right, _lay.Get("arcNumY", 30), small: false, center: false));
-        root.Add(new ArcDigits(() => stat.ToString(), "ui/arc_plus.png", right, _lay.Get("statNumY", 60), small: false, center: false));
+        root.Add(new ArcDigits(() => arc.ToString(), "ui/arc_plus.png", right, _lay.Get("arcNumY", 53), small: false, center: false));
+        root.Add(new ArcDigits(() => stat.ToString(), "ui/arc_plus.png", right, _lay.Get("statNumY", 76), small: false, center: false));
     }
 
-    // One card: its frame, the symbol it holds, its level, and the exp bar, the MAX Lv plate or the ENHANCE button under it.
+    // One card: its frame, the symbol it holds, its level, and the exp bar, the MAX Lv plate or the ENHANCE button under it. The
+    // icon carries the symbol's tooltip; the bar (or the plate, or the button) carries the exp line.
     private GameObject Card(int area, int x, int y)
     {
         var card = new GameObject();
@@ -100,17 +103,31 @@ public sealed class ArcWindow : UiWindow
         card.Add(new Picture("ui/arc_slot.png", 0, 0));
         if (Chara is { } chara && ArcaneLoadout.InSlot(chara, area) is { } symbol)
         {
-            card.Add(new Picture(_game.Items[symbol.ItemId].Image, _lay.Get("iconX", 7), _lay.Get("iconY", 6)));
+            var icon = new GameObject();
+            icon.Add(new Rect(new Rectangle(_lay.Get("iconX", 7), _lay.Get("iconY", 6), _lay.Get("iconW", 34), _lay.Get("iconH", 34))));
+            icon.Add(new Picture(_game.Items[symbol.ItemId].Image, 0, 0));
+            icon.Add(new SymbolTip(symbol));
+            card.AddChild(icon);
             card.Add(new ArcDigits(() => symbol.Level.ToString(), "ui/arc_lv.png",
                 _lay.Get("lvX", 24), _lay.Get("lvY", 48), small: true, center: true, gap: _lay.Get("lvGap", 2)));
             if (symbol.Level >= ArcaneSymbol.MaxLevel)
-                card.Add(new Picture("ui/arc_max.png", _lay.Get("maxX", 1), _lay.Get("maxY", 63)));
+                card.AddChild(MaxPlate());
             else if (ArcaneLoadout.ExpFull(symbol))
-                card.AddChild(Enhance(area));
+                card.AddChild(Enhance(area, symbol));
             else
                 ExpBar(card, symbol);
         }
         return card;
+    }
+
+    // The MAX Lv plate of a level 20 card, with its exp line (a maxed symbol has no next level, so the line says MAX).
+    private GameObject MaxPlate()
+    {
+        var plate = new GameObject();
+        plate.Add(new Rect(new Rectangle(_lay.Get("maxX", 1), _lay.Get("maxY", 66), _lay.Get("maxW", 46), _lay.Get("maxH", 13))));
+        plate.Add(new Picture("ui/arc_max.png"));
+        plate.Add(new HoverTip(() => "MAX"));
+        return plate;
     }
 
     // The card's exp bar: the dark track (the two caps and the middle of the gauge art, centred in the plate's box) with the gold
@@ -126,37 +143,51 @@ public sealed class ArcWindow : UiWindow
         var plate = new GameObject();
         plate.Add(new Rect(bar));
         plate.Add(new FillPicture("ui/arc_base.png", 0, 0, () => (symbol.Exp, ArcaneSymbol.NextLevelCost(symbol.Level))));
+        plate.Add(new HoverTip(() => EquipTip.ExpText(symbol)));
         card.AddChild(plate);
     }
 
-    // The upgrade show, over the whole window (a frame is wider than a card): the WZ gives its frames no position node, so they
-    // play on the window's middle. Added after the cards, so they do not cut it.
+    // The upgrade show, over the card it upgraded: the WZ gives its frames no position node, so they play on that card's icon.
+    // Added after the cards, so they do not cut it.
     private GameObject Fx(FrameShow show)
     {
         var node = new GameObject { NoHit = true };
-        node.Add(new Rect(new Rectangle(_lay.Get("fxX", 94), _lay.Get("fxY", 160), 1, 1)));
+        var at = CardIcon(_fxArea);
+        node.Add(new Rect(new Rectangle(at.X, at.Y, 1, 1)));
         node.Add(show);
         return node;
     }
 
+    // The middle of one card's symbol icon, in the window's own box: where the upgrade show is centred.
+    private Point CardIcon(int area) =>
+        new(_lay.Get("slotX", 20) + area % _lay.Get("cols", 3) * _lay.Get("slotW", 48) + _lay.Get("iconX", 7) + _lay.Get("iconW", 34) / 2,
+            _lay.Get("slot0Y", 126) + area / _lay.Get("cols", 3) * _lay.Get("slotH", 84) + _lay.Get("iconY", 6) + _lay.Get("iconH", 34) / 2);
+
     private FrameShow NewFx(float start)
     {
-        int frameMs = _lay.Get("fxFrameMs", 60);
-        return new FrameShow("ui/arc_fx_", ArcaneSymbol.FxFrames, start, frameMs / 1000f, ArcaneSymbol.FxFrames * frameMs / 1000f, FxDone);
+        var ms = new int[ArcaneSymbol.FxFrames];
+        for (int i = 0; i < ms.Length; i++) ms[i] = _lay.Get($"fxMs{i}", 60);
+        return new FrameShow("ui/arc_fx_", ArcaneSymbol.FxFrames, start, ms, FxDone);
     }
 
     private Rectangle BarBox() =>
-        new(_lay.Get("barX", 3), _lay.Get("barY", 63), _lay.Get("barW", 42), _lay.Get("barH", 13));
+        new(_lay.Get("barX", 3), _lay.Get("barY", 66), _lay.Get("barW", 42), _lay.Get("barH", 13));
 
     // The card's ENHANCE button: live when the purse covers the upgrade, the disabled art when the exp is full but the mesos
-    // are not.
-    private GameObject Enhance(int area)
+    // are not. Both carry the card's exp line.
+    private GameObject Enhance(int area, ArcaneSymbolSlot symbol)
     {
-        var box = new Rectangle(_lay.Get("btnX", 4), _lay.Get("btnY", 62), _lay.Get("btnW", 40), _lay.Get("btnH", 16));
-        if (ArcaneLoadout.CanUpgrade(Chara!, area)) return ImageButton(box, "ui/arc_btn", () => Ask(area));
+        var box = new Rectangle(_lay.Get("btnX", 4), _lay.Get("btnY", 64), _lay.Get("btnW", 40), _lay.Get("btnH", 16));
+        if (ArcaneLoadout.CanUpgrade(Chara!, area))
+        {
+            var live = ImageButton(box, "ui/arc_btn", () => Ask(area));
+            live.Add(new HoverTip(() => EquipTip.ExpText(symbol)));
+            return live;
+        }
         var off = new GameObject();
         off.Add(new Rect(box));
         off.Add(new Picture("ui/arc_btn_d.png", 0, 0));
+        off.Add(new HoverTip(() => EquipTip.ExpText(symbol)));
         return off;
     }
 
@@ -181,13 +212,14 @@ public sealed class ArcWindow : UiWindow
         return ModalPopup(SysPopUi.Build(box, lines, ConfirmAsk, CancelAsk, _lay, _lay.Get("askTextY", 34)));
     }
 
-    // Yes: one level, paid from the purse, then the show over the window.
+    // Yes: one level, paid from the purse, then the show over that card.
     private void ConfirmAsk()
     {
         int area = _ask;
         _ask = -1;
         Dirty = true;
         ArcaneLoadout.ApplyUpgrade(Chara!, area);
+        _fxArea = area;
         _fx = NewFx(0f); // a new show from its first frame
         _game.PlaySfx("symbol_enchant");
         _game.SymbolSetChanged();
@@ -229,6 +261,12 @@ public sealed class ArcWindow : UiWindow
         }
         foreach (int id in ArcaneSymbol.ItemIds)
             _game.LoadTexture(_game.Items[id].Image);
+        // The job row of the symbol tooltip, lit and dim (EquipTip.DrawSymbol draws the same list).
+        foreach (string job in ArcaneSymbol.JobLabels)
+        {
+            _game.LoadTexture($"ui/arc_job_{job}.png");
+            _game.LoadTexture($"ui/arc_job_{job}_d.png");
+        }
     }
 }
 

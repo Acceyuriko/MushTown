@@ -196,6 +196,7 @@ public sealed class FrameShow : Component, IDrawable
     private readonly string _stem;
     private readonly int _frames, _originX, _originY;
     private readonly float _frameTime, _total;
+    private readonly float[]? _frameTimes; // each frame's own time, when the show's WZ gives them different delays
     private readonly bool _center;
     private readonly Action _done;
     private float _time;
@@ -208,11 +209,14 @@ public sealed class FrameShow : Component, IDrawable
         _time = start; _frameTime = frameTime; _total = total; _done = done;
     }
 
-    // Around each frame's middle (a burst whose WZ gives no position).
-    public FrameShow(string stem, int frames, float start, float frameTime, float total, Action done)
+    // Around each frame's middle, each frame held for its own delay (frameMs, one per frame): the total is their sum.
+    public FrameShow(string stem, int frames, float start, int[] frameMs, Action done)
     {
         _stem = stem; _frames = frames; _center = true;
-        _time = start; _frameTime = frameTime; _total = total; _done = done;
+        _frameTimes = new float[frames];
+        float total = 0;
+        for (int i = 0; i < frames; i++) { _frameTimes[i] = frameMs[i] / 1000f; total += _frameTimes[i]; }
+        _time = start; _total = total; _done = done;
     }
 
     public override void Update(float dt)
@@ -226,11 +230,21 @@ public sealed class FrameShow : Component, IDrawable
     public void Draw(UiGfx gfx)
     {
         var r = Owner.Get<Rect>()!.Screen;
-        int frame = Math.Min((int)(_time / _frameTime), _frames - 1);
+        int frame = Index();
         var tex = gfx.Tex($"{_stem}{frame}.png");
         gfx.Sb.Draw(tex, _center
             ? new Vector2(r.X - tex.Width / 2, r.Y - tex.Height / 2)
             : new Vector2(r.X - _originX, r.Y - _originY), Color.White);
+    }
+
+    // The frame on show at _time: the last one is held until the total.
+    private int Index()
+    {
+        if (_frameTimes is null) return Math.Min((int)(_time / _frameTime), _frames - 1);
+        float t = _time;
+        int frame = 0;
+        while (frame < _frames - 1 && t >= _frameTimes[frame]) { t -= _frameTimes[frame]; frame++; }
+        return frame;
     }
 }
 
@@ -448,6 +462,13 @@ public sealed class ItemTip : Component
         Piece = piece;
     }
     public int Id() => _id();
+}
+
+// The Arcane Symbol tooltip of one card's icon: the window draws the box of whichever card the mouse is on (EquipTip.DrawSymbol).
+public sealed class SymbolTip : Component
+{
+    public SymbolTip(ArcaneSymbolSlot symbol) { Symbol = symbol; }
+    public ArcaneSymbolSlot Symbol { get; }
 }
 
 // Fullscreen dim (matches DrawDim). Needs no rect.

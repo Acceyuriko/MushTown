@@ -149,9 +149,11 @@ CultureInfo.CurrentCulture = CultureInfo.InvariantCulture;
 // top area shows the ARC and main stat those symbols give, and each card its symbol, level and exp bar (the second is at
 // level 20, so it shows the MAX Lv plate; the fourth is at level 19 with its exp full, so it shows the ENHANCE button;
 // the first is half way). Every symbol is picked up off the ground straight into its slot, and a click on a card's ENHANCE
-// asks first (--screen arcask opens that question) and then pays the mesos and plays the upgrade show on the window's middle
-// (--screen arcfx poses that show at --flyms <ms>). In the game the equipment window's SYMBOL button opens it
-// (MushTown.Client/Panels/HudArc.cs).
+// asks first (--screen arcask opens that question) and then pays the mesos and plays the upgrade show on that card
+// (--screen arcfx poses that show at --flyms <ms>; it poses the show only, the card there is not really upgraded). In the
+// game the equipment window's SYMBOL button opens it (MushTown.Client/Panels/HudArc.cs). With --hover the window's two tips
+// show: over a card's symbol icon (the level 19 card's is at 961,278) the Arcane Symbol tooltip, the same frame and text as a
+// piece of gear; over the exp bar (the first card's is at 961,243) that card's line "x / y ( z% )", and "MAX" on a level 20 card.
 // --screen equipui --stars <n> [--flame] [--potential <rare|epic|unique|legendary>] --hover <x,y>: every worn piece carries n stars (and with --flame the four staged flame lines) and the hover
 // over a box opens the equipment tooltip of that piece (stars row, the stat brackets white + gold + blue); the gloves box is at 817,327, the hat box (Pensalir Mage Sallet, no base
 // magic attack: its Magic ATT row is all star) is at 772,282; without --stars the pieces are unenhanced.

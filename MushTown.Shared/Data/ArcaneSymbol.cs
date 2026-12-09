@@ -1,10 +1,10 @@
 namespace MushTown.Shared;
 
 // One Arcane Symbol the character owns: the item, the level it grew to and the exp it has banked toward the next level (0 at
-// a new level). The level belongs to the symbol, not to the slot (research/character-stats.md 9.5). The area is the item itself
-// (ArcaneSymbol.AreaOf), so nothing here can disagree with the item it is. The "Slot" in the name is history: this type has no
-// slot field. Every symbol picked up on the ground lands in its area's slot (T-20261208224304), and each further one adds a
-// point of exp.
+// a new level; it may pass what that level takes, and the extra stays for the level after). The level belongs to the symbol,
+// not to the slot (research/character-stats.md 9.5). The area is the item itself (ArcaneSymbol.AreaOf), so nothing here can
+// disagree with the item it is. The "Slot" in the name is history: this type has no slot field. Every symbol picked up on the
+// ground lands in its area's slot (T-20261208224304), and each further one adds a point of exp.
 public sealed class ArcaneSymbolSlot
 {
     public int ItemId { get; set; }
@@ -21,10 +21,16 @@ public static class ArcaneSymbol
     public const int MaxLevel = 20;
 
     // The upgrade show of the window (assets/ui/arc_fx_0..11.png): WZ UIArcaneForce.img/ArcEquip/effect_enchant has exactly 12
-    // children (0..11) and no position node; each frame carries its own origin (its centre, e.g. frame 3 at 78,76) and z = 0, so
-    // the client plays them on the window's middle. The exporter writes this many frames and the client draws them, so the count
-    // lives here once.
+    // children (0..11) and no position node; each frame carries its own origin and its own delay (60 ms for 0..2, 90 for 3..5,
+    // 60 for 6..11). The client draws them centred on the upgraded card's icon, so it uses the frames and their times
+    // (layouts/arc.json fxMs0..11) and not the origins. The exporter writes this many frames and the client draws them, so the
+    // count lives here once.
     public const int FxFrames = 12;
+
+    // The six first-job classes of a symbol's tooltip job row, in the game's order: the art is assets/ui/arc_job_<job>.png (lit)
+    // and arc_job_<job>_d.png (dim), exported from UIWindow.img/ToolTip/Equip/Can and Cannot. The window preloads these and the
+    // tooltip draws them, so the names live here once.
+    public static readonly string[] JobLabels = { "beginner", "warrior", "magician", "bowman", "thief", "pirate" };
 
     // The six symbols in area order, Vanishing Journey .. Esfera (Character.wz/ArcaneForce 01712001..01712006.img).
     public static readonly int[] ItemIds = { 1712001, 1712002, 1712003, 1712004, 1712005, 1712006 };

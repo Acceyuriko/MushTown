@@ -5,7 +5,8 @@ using MushTown.Shared;
 
 // T-20261208224304: the Arcane Symbols' exp. A symbol picked up off the ground goes straight into its area's slot (never into
 // the bag), each further one adds a point of exp, a full bar offers the ENHANCE button, and the upgrade pays mesos from the
-// purse and starts the exp over. The upgrade is the client's: nothing goes over the net, so a click pays once.
+// purse and spends the exp of that level (what passed it stays). The upgrade is the client's: nothing goes over the net, so a
+// click pays once.
 [TestClass]
 public class ArcaneEquipTests
 {
@@ -51,17 +52,17 @@ public class ArcaneEquipTests
         Assert.AreEqual(1, ArcaneLoadout.Owned(chara).Count);
     }
 
-    // Each further symbol of the area adds one point of exp, and the exp of a level stops where the next level begins (level 1
-    // takes 12).
+    // Each further symbol of the area adds one point of exp, and the exp of a level may pass what that level takes: the extra
+    // stays for the level after (level 1 takes 12).
     [TestMethod]
-    public void Gain_AddsOneExp_AndStopsAtWhatTheLevelTakes()
+    public void Gain_AddsOneExp_AndMayPassWhatTheLevelTakes()
     {
         var chara = NewChara();
         ArcaneLoadout.Gain(chara, 1712001); // the slot is filled first: a pickup that fills it earns no exp
         for (int i = 0; i < 12; i++) ArcaneLoadout.Gain(chara, 1712001);
         Assert.AreEqual(12, ArcaneLoadout.InSlot(chara, 0)!.Exp);
         Assert.IsTrue(ArcaneLoadout.Gain(chara, 1712001));
-        Assert.AreEqual(12, ArcaneLoadout.InSlot(chara, 0)!.Exp); // full is full
+        Assert.AreEqual(13, ArcaneLoadout.InSlot(chara, 0)!.Exp); // the bar is full, the pickup still counts
         Assert.AreEqual(1, ArcaneLoadout.InSlot(chara, 0)!.Level); // a pickup never levels the symbol up by itself
     }
 
@@ -99,10 +100,10 @@ public class ArcaneEquipTests
         Assert.IsFalse(ArcaneLoadout.CanUpgrade(chara, 0)); // level 20 is the cap
     }
 
-    // One upgrade: the symbol takes the next level, its exp starts over, and the purse pays what the old level costs (level
-    // 2 -> 3 is 1,230,000 mesos).
+    // One upgrade: the symbol takes the next level, the exp of that level is spent, and the purse pays what the old level costs
+    // (level 2 -> 3 is 1,230,000 mesos).
     [TestMethod]
-    public void ApplyUpgrade_TakesTheLevel_ClearsTheExp_AndPays()
+    public void ApplyUpgrade_TakesTheLevel_SpendsTheExp_AndPays()
     {
         var chara = NewChara();
         ArcaneLoadout.Gain(chara, 1712001);
@@ -115,6 +116,22 @@ public class ArcaneEquipTests
         Assert.AreEqual(3, symbol.Level);
         Assert.AreEqual(0, symbol.Exp);
         Assert.AreEqual(1_000_000_000 - 1_230_000, chara.Mesos);
+    }
+
+    // Only the exp the level took is spent: what passed it stays for the level after (level 1 takes 12, so 3 of the 15 stay).
+    [TestMethod]
+    public void ApplyUpgrade_KeepsTheExpPastWhatTheLevelTook()
+    {
+        var chara = NewChara();
+        ArcaneLoadout.Gain(chara, 1712001);
+        var symbol = ArcaneLoadout.InSlot(chara, 0)!;
+        symbol.Exp = ArcaneSymbol.NextLevelCost(1) + 3;
+
+        ArcaneLoadout.ApplyUpgrade(chara, 0);
+
+        Assert.AreEqual(2, symbol.Level);
+        Assert.AreEqual(3, symbol.Exp);
+        Assert.IsFalse(ArcaneLoadout.ExpFull(symbol)); // 3 of the 15 level 2 takes
     }
 
     // Two upgrades in a row are two levels, each paid for: 1 -> 2 (970,000) and 2 -> 3 (1,230,000).

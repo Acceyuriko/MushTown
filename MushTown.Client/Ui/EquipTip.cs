@@ -25,6 +25,7 @@ public sealed class EquipTip : Component
     private static readonly Color[] PotentialColor = { new(102, 255, 255), new(187, 119, 255), new(255, 204, 0), new(204, 255, 0) }; // rare, epic, unique, legendary
     private static readonly string[] PotentialArt = { "rare", "epic", "unique", "legendary" };
     private static readonly Color Red = new(205, 12, 12); // a job the item is not for: the color of the reference picture (the WZ font "red" is orange)
+    private static readonly Color SymbolName = new(255, 64, 96); // an Arcane Symbol's name (the reference picture's crimson)
 
     private const int StarsPerBlock = 5;
     private const int StarsPerRow = 15; // three groups of five
@@ -118,12 +119,7 @@ public sealed class EquipTip : Component
 
         // the icon box, the item icon enlarged inside it, then the box shade
         int ix = x + _lay.Get("iconX", 15), iy = y + _lay.Get("iconY", 82);
-        var box = gfx.Tex("ui/etip_icon_base.png");
-        gfx.Sb.Draw(box, new Vector2(ix, iy), Color.White);
-        var art = piece is { IsTrace: true } ? TraceIcon.Get(gfx, item.Image) : gfx.Tex(item.Image);
-        int scale = _lay.Get("iconScale", 2);
-        gfx.Sb.Draw(art, new Rectangle(ix + (box.Width - art.Width * scale) / 2, iy + (box.Height - art.Height * scale) / 2, art.Width * scale, art.Height * scale), Color.White);
-        gfx.Sb.Draw(gfx.Tex("ui/etip_icon_shade.png"), new Vector2(ix, iy), Color.White);
+        DrawIconBox(gfx, ix, iy, piece is { IsTrace: true } ? TraceIcon.Get(gfx, item.Image) : gfx.Tex(item.Image));
         if (banner != Banner.None) DrawBanner(gfx, x + w - margin, iy, banner, increase);
 
         // the requirements under the icon
@@ -255,6 +251,87 @@ public sealed class EquipTip : Component
             ty += _lay.Get("setTierGap", 8);
         }
     }
+
+    // The tooltip of an Arcane Symbol (T-20261208224305): the same frame and text as a piece of gear, with the growth of the
+    // symbol in place of the stat rows. The job row lights the first-job class of the character on show.
+    public void DrawSymbol(UiGfx gfx, TipAnchor anchor, ItemData item, ArcaneSymbolSlot symbol)
+    {
+        int w = gfx.Tex("ui/etip_top.png").Width, margin = _lay.Get("marginX", 15);
+        int lineGap = _lay.Get("lineGap", 16);
+        var desc = gfx.Ui.Wrap(item.Desc, _lay.Get("tipDescW", 294));
+        int h = _lay.Get("tipDescY", 346) + desc.Count * lineGap + _lay.Get("tipPadBottom", 14) + gfx.Tex("ui/etip_btm.png").Height;
+        var box = anchor.At(gfx, w, h);
+        int x = box.X, y = box.Y;
+        Frame(gfx, "etip", x, y, h);
+
+        Text(gfx, item.Name, x + margin, y + _lay.Get("tipNameY", 40), SymbolName);
+        var untradable = gfx.Ui.GetSmall("Untradable");
+        gfx.Sb.Draw(untradable, new Vector2(x + w - margin - untradable.Width, y + _lay.Get("tipUntradableY", 58)), Emphasis);
+        Line(gfx, "etip", x, y + _lay.Get("tipLineY", 78));
+
+        // the icon box, the symbol icon enlarged inside it, then the box shade; at the right the ATT INCREASE and its big 0
+        int ix = x + _lay.Get("iconX", 15), iy = y + _lay.Get("tipIconY", 86);
+        DrawIconBox(gfx, ix, iy, gfx.Tex(item.Image));
+        var att = gfx.Ui.GetSmall("ATT INCREASE");
+        gfx.Sb.Draw(att, new Vector2(x + w - margin - att.Width, iy + _lay.Get("tipAttLabelDy", 6)), Gray);
+        var zero = gfx.Tex("ui/etip_atk_plus_0.png");
+        gfx.Sb.Draw(zero, new Vector2(x + w - margin - zero.Width, iy + _lay.Get("tipAttValueDy", 26)), Color.White);
+
+        // the requirements: the level first, then the four stats two a row, each after a square bullet
+        int ry = y + _lay.Get("tipReqY", 176), colX = x + _lay.Get("tipReqColX", 168);
+        Req(gfx, x + margin, ry, $"REQ LEV : {item.ReqLevel:000}");
+        Req(gfx, x + margin, ry + lineGap, $"REQ STR : {item.ReqStr:000}");
+        Req(gfx, colX, ry + lineGap, $"REQ LUK : {item.ReqLuk:000}");
+        Req(gfx, x + margin, ry + 2 * lineGap, $"REQ DEX : {item.ReqDex:000}");
+        Req(gfx, colX, ry + 2 * lineGap, $"REQ INT : {item.ReqInt:000}");
+
+        // the job row: the six first-job labels, the character's own class lit
+        int jobClass = _job() / 100, jx = x + margin, jy = y + _lay.Get("tipJobY", 230), gap = _lay.Get("tipJobGap", 6);
+        for (int i = 0; i < ArcaneSymbol.JobLabels.Length; i++)
+        {
+            var label = gfx.Tex($"ui/arc_job_{ArcaneSymbol.JobLabels[i]}{(i == jobClass ? "" : "_d")}.png");
+            gfx.Sb.Draw(label, new Vector2(jx, jy), Color.White);
+            jx += label.Width + gap;
+        }
+
+        // the growth of the symbol under a second divider
+        Line(gfx, "etip", x, y + _lay.Get("tipLine2Y", 264));
+        int gy = y + _lay.Get("tipGrowthY", 274);
+        Text(gfx, $"Growth Level: {symbol.Level}", x + margin, gy, White);
+        Text(gfx, "Item EXP: " + (symbol.Level >= ArcaneSymbol.MaxLevel ? "MAX" : ExpText(symbol)), x + margin, gy + lineGap, White);
+        Text(gfx, $"INT : +{ArcaneSymbol.MainStat(symbol.Level)}", x + margin, gy + 2 * lineGap, White);
+        Text(gfx, $"ARC : +{ArcaneSymbol.Arc(symbol.Level)}", x + margin, gy + 3 * lineGap, White);
+
+        int ty = y + _lay.Get("tipDescY", 346);
+        foreach (string text in desc)
+        {
+            Text(gfx, text, x + margin, ty, Gray);
+            ty += lineGap;
+        }
+    }
+
+    // The icon box: its frame art, the item icon enlarged inside it, then the box shade.
+    private void DrawIconBox(UiGfx gfx, int x, int y, Texture2D art)
+    {
+        var box = gfx.Tex("ui/etip_icon_base.png");
+        gfx.Sb.Draw(box, new Vector2(x, y), Color.White);
+        int scale = _lay.Get("iconScale", 2);
+        gfx.Sb.Draw(art, new Rectangle(x + (box.Width - art.Width * scale) / 2, y + (box.Height - art.Height * scale) / 2, art.Width * scale, art.Height * scale), Color.White);
+        gfx.Sb.Draw(gfx.Tex("ui/etip_icon_shade.png"), new Vector2(x, y), Color.White);
+    }
+
+    // One requirement line, after a small square bullet.
+    private void Req(UiGfx gfx, int x, int y, string text)
+    {
+        var tex = gfx.Ui.GetSmall(text);
+        gfx.Sb.Draw(gfx.Pixel, new Rectangle(x, y + tex.Height / 2 + _lay.Get("tipReqDotDy", -2),
+            _lay.Get("tipReqDotW", 4), _lay.Get("tipReqDotH", 4)), new Color(170, 220, 60));
+        Text(gfx, text, x + _lay.Get("tipReqTextX", 8), y, White);
+    }
+
+    // The exp of a symbol as "x / y ( z% )" (the bar's tip and the tooltip's Item EXP line): the share is a whole percent, cut.
+    public static string ExpText(ArcaneSymbolSlot symbol) =>
+        $"{symbol.Exp} / {ArcaneSymbol.NextLevelCost(symbol.Level)} ( {symbol.Exp * 100 / ArcaneSymbol.NextLevelCost(symbol.Level)}% )";
 
     // The frame art: a top, a stretched middle, a bottom.
     private static void Frame(UiGfx gfx, string stem, int x, int y, int h)

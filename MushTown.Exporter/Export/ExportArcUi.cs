@@ -27,7 +27,7 @@ public static partial class Export
             ("UIArcaneForce.img/ArcEquip/guage/2", "arc_gauge_r.png"),  // its right cap
             ("UIArcaneForce.img/ArcEquip/base", "arc_base.png"),        // 42x13: the gold fill of the exp bar
         };
-        // The upgrade show: one frame of each, played on the window's middle (the WZ gives it no position node).
+        // The upgrade show: one frame of each, played on the upgraded card's icon (the WZ gives it no position node).
         for (int i = 0; i < ArcaneSymbol.FxFrames; i++)
             files.Add(($"UIArcaneForce.img/ArcEquip/effect_enchant/{i}", $"arc_fx_{i}.png"));
         // The ENHANCE button; the client draws the disabled state when the upgrade cannot run.
@@ -49,6 +49,14 @@ public static partial class Export
             files.Add(($"UIArcaneForce.img/ArcEquip/textDown/{d}", $"arc_n{d}.png"));
         }
         files.Add(("UIArcaneForce.img/ArcEquip/textDown/lv", "arc_lv.png")); // the small "Lv." of a card
+        // The job row of a symbol's tooltip: one label per first-job class, lit for the character's and dim for the rest
+        // (UIWindow.img/ToolTip/Equip/Can and Cannot; those nodes also carry "percent" and "max", which this window does not
+        // draw).
+        foreach (string job in ArcaneSymbol.JobLabels)
+        {
+            files.Add(($"UIWindow.img/ToolTip/Equip/Can/{job}", $"arc_job_{job}.png"));
+            files.Add(($"UIWindow.img/ToolTip/Equip/Cannot/{job}", $"arc_job_{job}_d.png"));
+        }
         foreach ((string node, string file) in files)
             if (!UiPng.Save(ui, node, Path.Combine(outDir, "ui", file)))
                 return false;
