@@ -105,9 +105,10 @@ public class FlameTests
         }
     }
 
-    // The starter kit is made with its four flame lines (CreateChara with the item defs).
+    // The starter kit (the six Pensalir / Utgard pieces and the five no-boss-drop pieces) is made with its Epic potential,
+    // and with flame lines only on the parts that take them (CreateChara with the item defs).
     [TestMethod]
-    public void StarterKitGetsFourFlameLines()
+    public void StarterKitGetsFlamesOnThePartsThatTakeThem()
     {
         var items = new Dictionary<int, ItemData>
         {
@@ -117,10 +118,19 @@ public class FlameTests
             [ItemData.StarterShoes] = new() { ItemId = ItemData.StarterShoes, Slot = "So", ReqLevel = 140 },
             [ItemData.StarterCape] = new() { ItemId = ItemData.StarterCape, Slot = "Sr", ReqLevel = 140 },
             [ItemData.StarterWand] = Wand(),
+            [ItemData.StarterEmblem] = new() { ItemId = ItemData.StarterEmblem, Slot = "Em", ReqLevel = 100 },
+            [ItemData.StarterMedal] = new() { ItemId = ItemData.StarterMedal, Slot = "Me" },
+            [ItemData.StarterSecondary] = new() { ItemId = ItemData.StarterSecondary, Slot = "Si", ReqLevel = 130 },
+            [ItemData.StarterHeart] = new() { ItemId = ItemData.StarterHeart, Slot = "Hc", ReqLevel = 100 },
+            [ItemData.StarterBadge] = new() { ItemId = ItemData.StarterBadge, Slot = "Ba", ReqLevel = 200 },
         };
         var chara = new SaveStore().CreateChara(0, 0, "hero", StatTables.FirePoisonMage, items, new Random(7));
-        Assert.AreEqual(6, chara.Gear!.Count);
-        foreach (var piece in chara.Gear!) Assert.AreEqual(Flame.MaxLines, piece.Enhance?.Flame.Count ?? 0, $"piece {piece.ItemId}");
+        Assert.AreEqual(ItemData.StarterEquips.Length, chara.Gear!.Count);
+        foreach (var piece in chara.Gear!)
+        {
+            int lines = Flame.CanFlame(items[piece.ItemId]) ? Flame.MaxLines : 0; // the shield, the medal and the badge take none
+            Assert.AreEqual(lines, piece.Enhance?.Flame.Count ?? 0, $"piece {piece.ItemId}");
+        }
     }
 
     // A double-stat line adds its value to both keys, in the aggregator and in the tooltip's rows.

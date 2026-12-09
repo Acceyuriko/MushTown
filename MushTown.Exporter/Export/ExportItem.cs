@@ -81,9 +81,14 @@ public static partial class Export
         new GearRow(@"Accessory\01182000.img", null, false),
         new GearRow(@"Accessory\01152196.img", null, false),
         // The emblem and the heart of T-20261208115319: icon-only, so the two new boxes can show a piece.
-        // The rest of the free pieces of the same slot work come with T-20261208115323.
         new GearRow(@"Accessory\01190301.img", null, false),
         new GearRow(@"Android\01672079.img", null, false),
+        // The rest of the starter pieces of T-20261208115323: the medal, the secondary weapon (a shield, so it has doll art)
+        // and the badge. The medal's price is 0 in Nexon's data, not because it is a gift, so the price check exempts it by
+        // ItemData.PriceIsFree (the same list the client reads).
+        new GearRow(@"Accessory\01142100.img", null, false),
+        new GearRow(@"Shield\01092089.img", null, true),
+        new GearRow(@"Accessory\01182306.img", null, false),
     };
 
     // The four free default hair/face coupons: the icon node they link to.
@@ -394,7 +399,7 @@ public static partial class Export
                 Cash = Int(info, "cash") != 0,
                 IconW = UiPng.Width(chara, "Character", $@"{row.gear}\{icon}"),
             };
-            if (data.Price <= 0 && !data.Cash && !ItemData.BeginnerKit.Contains(id) && !ItemData.DemoSlotGear.Contains(id)) // cash gear, the old beginner kit and demo samples are free
+            if (data.Price <= 0 && !data.Cash && !ItemData.PriceIsFree(id)) // cash gear and the free pieces are 0 on purpose
             {
                 Console.WriteLine($"equip {id} has a bad price {data.Price}");
                 return null;

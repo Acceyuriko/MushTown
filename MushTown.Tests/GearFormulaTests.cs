@@ -3,14 +3,20 @@ using MushTown.Shared;
 
 namespace MushTown.Tests;
 
-// The six Pensalir / Utgard pieces of a new Fire/Poison Mage, read from the exported defs (assets/item), against
-// the numbers of the local WZ (info keys incINT, incLUK, incSTR, incDEX, incPDD, incMAD, incMHP, incMMP, incSpeed, incJump):
+// The starter kit of a new Fire/Poison Mage, read from the exported defs (assets/item), against the numbers of the local WZ
+// (info keys incINT, incLUK, incSTR, incDEX, incPDD, incMAD, incMHP, incMMP, incSpeed, incJump):
 //   1004230 hat    INT 16 LUK 15 PDD 110 MDD 150 ACC 100 EVA 50 MHP 150 MMP 150
 //   1052800 robe   INT 20 LUK 20 PDD 150 MDD 150 MAD 1 MMP 60
 //   1082609 gloves INT 11 LUK 11 PDD 40 MDD 40 MAD 2 MHP 200
 //   1072968 shoes  INT 11 LUK 10 PDD 50 MDD 70 MAD 1 Speed 5
 //   1102719 cape   STR/DEX/INT/LUK 4 PDD 150 MDD 80 Jump 4
 //   1372207 wand   PAD 93 MAD 153 (attackSpeed 6)
+// plus the five pieces no boss drops (T-20261208115323):
+//   1190301 emblem STR/DEX/INT/LUK 10 PAD 2 MAD 2
+//   1142100 medal  STR/DEX/INT/LUK 4
+//   1092089 shield INT 10 PDD 71 MDD 130 (tuc 8)
+//   1672079 heart  MHP 100
+//   1182306 badge  STR/DEX/INT/LUK 15 PAD 10 MAD 10 ACC 50 EVA 50 Speed 10 Jump 10
 [TestClass]
 public class GearFormulaTests
 {
@@ -35,19 +41,19 @@ public class GearFormulaTests
     private static readonly List<int> All = ItemData.StarterEquips.ToList();
 
     [TestMethod]
-    public void EquipModifiers_SumTheSixPieces_PerKey()
+    public void EquipModifiers_SumTheStarterKit_PerKey()
     {
         var s = Worn(All);
-        Assert.AreEqual(4, s.Value(StatKey.STR));   // cape
-        Assert.AreEqual(4, s.Value(StatKey.DEX));   // cape
-        Assert.AreEqual(62, s.Value(StatKey.INT));  // 16 + 20 + 11 + 11 + 4
-        Assert.AreEqual(60, s.Value(StatKey.LUK));  // 15 + 20 + 11 + 10 + 4
-        Assert.AreEqual(350, s.Value(StatKey.MAX_HP)); // 150 + 200
+        Assert.AreEqual(33, s.Value(StatKey.STR));  // cape 4 + medal 4 + badge 15 + emblem 10
+        Assert.AreEqual(33, s.Value(StatKey.DEX));  // the same four pieces
+        Assert.AreEqual(101, s.Value(StatKey.INT)); // 16 + 20 + 11 + 11 + 4 + 10 (shield) + 4 + 15 + 10
+        Assert.AreEqual(89, s.Value(StatKey.LUK));  // 15 + 20 + 11 + 10 + 4 + 4 + 15 + 10
+        Assert.AreEqual(450, s.Value(StatKey.MAX_HP)); // 150 + 200 + the heart's 100
         Assert.AreEqual(210, s.Value(StatKey.MAX_MP)); // 150 + 60
-        Assert.AreEqual(500, s.Value(StatKey.DEF));    // 110 + 150 + 40 + 50 + 150
-        Assert.AreEqual(157, s.Value(StatKey.MATT));   // 1 + 2 + 1 + the wand's 153
-        Assert.AreEqual(5, s.Percent(StatKey.SPEED));  // shoes
-        Assert.AreEqual(4, s.Percent(StatKey.JUMP));   // cape
+        Assert.AreEqual(571, s.Value(StatKey.DEF));    // 110 + 150 + 40 + 50 + 150 + the shield's 71
+        Assert.AreEqual(169, s.Value(StatKey.MATT));   // 1 + 2 + 1 + the wand's 153 + emblem 2 + badge 10
+        Assert.AreEqual(15, s.Percent(StatKey.SPEED)); // shoes 5 + badge 10
+        Assert.AreEqual(14, s.Percent(StatKey.JUMP));  // cape 4 + badge 10
         Assert.IsTrue(s.Modifiers.All(m => m.Source == StatSource.Equipment)); // one hover group: Equipment
     }
 
@@ -77,7 +83,7 @@ public class GearFormulaTests
         Assert.AreEqual(4, cape.Value(StatKey.STR));
     }
 
-    // Walk speed and jump are percent points of the base value: +5% and +4%.
+    // Walk speed and jump are percent points of the base value: +15% and +14% with the badge.
     [TestMethod]
     public void SpeedAndJump_ArePercentOfTheBase()
     {
@@ -87,8 +93,8 @@ public class GearFormulaTests
             new StatModifier(StatKey.JUMP, StatValueType.FLAT, PlayerMover.JumpV0, StatSource.Base),
         });
         var s = StatAggregator.Aggregate(mods);
-        Assert.AreEqual(105.0, s.SpeedPercent, 1e-9);
-        Assert.AreEqual(104.0, s.JumpPercent, 1e-9);
+        Assert.AreEqual(115.0, s.SpeedPercent, 1e-9);
+        Assert.AreEqual(114.0, s.JumpPercent, 1e-9);
     }
 
     // The wand crit rate is not a weapon number any more: it is MP Boost's (WzSkillStats, WzSkillTests).
@@ -118,7 +124,7 @@ public class GearFormulaTests
 
         var dressed = Dressed(All, 10);
         var (_, max) = DamageChain.PanelRange(dressed, job);
-        Assert.AreEqual((long)(1.2 * (4 * 1062 + 160) * 207 / 100.0), max); // INT 1062, LUK 160, MATT 50 + 157
+        Assert.AreEqual((long)(1.2 * (4 * 1101 + 189) * 219 / 100.0), max); // INT 1101, LUK 189, MATT 50 + 169
         Assert.IsTrue(max > nakedMax * 4);
 
         var (_, maxMoreAtt) = DamageChain.PanelRange(Dressed(All, 999), job);
@@ -130,18 +136,18 @@ public class GearFormulaTests
     public void MageHit_GearRaisesTheDamageRange()
     {
         var before = new Build(1000, 100, 50, 0, 0, Level: 200, WeaponType: (int)WeaponType.ShortStaff);
-        var after = new Build(1062, 160, 207, 0, 0, Level: 200, WeaponType: (int)WeaponType.ShortStaff);
+        var after = new Build(1101, 189, 219, 0, 0, Level: 200, WeaponType: (int)WeaponType.ShortStaff);
         var b = DamageChain.Calculate(before, 0.5, 0.99, 0.0, 100);
         var a = DamageChain.Calculate(after, 0.5, 0.99, 0.0, 100);
         Assert.AreEqual(4100, b.StatValue);
-        Assert.AreEqual(4408, a.StatValue);
+        Assert.AreEqual(4593, a.StatValue);
         Assert.IsTrue(a.MaxPanel > b.MaxPanel * 4);
         Assert.IsTrue(a.TotalDamage > b.TotalDamage * 4);
     }
 
-    // The six pieces raise the mage's combat power: INT, LUK and magic attack all go up.
+    // The starter kit raises the mage's combat power: INT, LUK and magic attack all go up.
     [TestMethod]
-    public void CombatPower_RisesWithTheSixPieces()
+    public void CombatPower_RisesWithTheStarterKit()
     {
         var job = StatTables.Job(StatTables.FirePoisonMage);
         long Cp(IEnumerable<int> ids) => CombatPower.Calculate(StatAggregator.Aggregate(ItemData.EquipModifiers(ids.ToList(), Defs).Concat(new[]
@@ -151,6 +157,6 @@ public class GearFormulaTests
             new StatModifier(StatKey.MATT, StatValueType.FLAT, 50, StatSource.Base),
         })), job, 1.2);
         Assert.AreEqual((long)Math.Floor(0.01 * 4100 * 1.35 * 50), Cp(Array.Empty<int>()));      // INT 1000, LUK 100, MATT 50
-        Assert.AreEqual((long)Math.Floor(0.01 * 4408 * 1.35 * 207), Cp(All));                    // INT 1062, LUK 160, MATT 207
+        Assert.AreEqual((long)Math.Floor(0.01 * 4593 * 1.35 * 219), Cp(All));                    // INT 1101, LUK 189, MATT 219
     }
 }

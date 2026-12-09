@@ -17,6 +17,11 @@ public class PotentialTests
         [ItemData.StarterShoes] = new() { ItemId = ItemData.StarterShoes, Slot = "So", ReqLevel = 140 },
         [ItemData.StarterCape] = new() { ItemId = ItemData.StarterCape, Slot = "Sr", ReqLevel = 140 },
         [ItemData.StarterWand] = new() { ItemId = ItemData.StarterWand, Slot = "Wp", ReqLevel = 140, Atk = 93, Mad = 153 },
+        [ItemData.StarterEmblem] = new() { ItemId = ItemData.StarterEmblem, Slot = "Em", ReqLevel = 100 },
+        [ItemData.StarterMedal] = new() { ItemId = ItemData.StarterMedal, Slot = "Me" },
+        [ItemData.StarterSecondary] = new() { ItemId = ItemData.StarterSecondary, Slot = "Si", ReqLevel = 130 },
+        [ItemData.StarterHeart] = new() { ItemId = ItemData.StarterHeart, Slot = "Hc", ReqLevel = 100 },
+        [ItemData.StarterBadge] = new() { ItemId = ItemData.StarterBadge, Slot = "Ba", ReqLevel = 200 },
     };
 
     private static readonly Dictionary<string, int[][]> Band140 = new()
@@ -183,18 +188,20 @@ public class PotentialTests
         Assert.AreEqual(22_000_000, Potential.Price(PotentialCube.Bright));
     }
 
-    // Every starter piece: an Epic potential of three lines (the first Epic) and the four flame lines.
+    // Every starter piece: an Epic potential of three lines (the first Epic) and, where the slot takes flames, the four flame lines.
     [TestMethod]
     public void StarterKitGetsEpicPotentialAndFlame()
     {
-        var chara = new SaveStore().CreateChara(0, 0, "hero", StatTables.FirePoisonMage, Items(), new Random(7));
-        Assert.AreEqual(6, chara.Gear!.Count);
+        var items = Items();
+        var chara = new SaveStore().CreateChara(0, 0, "hero", StatTables.FirePoisonMage, items, new Random(7));
+        Assert.AreEqual(ItemData.StarterEquips.Length, chara.Gear!.Count);
         foreach (var piece in chara.Gear!)
         {
             Assert.AreEqual(PotentialGrade.Epic, piece.Enhance?.Grade, $"piece {piece.ItemId}");
             Assert.AreEqual(EquipEnhance.PotentialLines, piece.Enhance?.Potential.Count ?? 0, $"piece {piece.ItemId}: three lines");
             Assert.AreEqual((int)PotentialGrade.Epic, piece.Enhance!.Potential[0].Tier, $"piece {piece.ItemId}: line 1 is Epic");
-            Assert.AreEqual(Flame.MaxLines, piece.Enhance.Flame.Count, $"piece {piece.ItemId}: four flame lines");
+            int flames = Flame.CanFlame(items[piece.ItemId]) ? Flame.MaxLines : 0; // the shield, the medal and the badge take none
+            Assert.AreEqual(flames, piece.Enhance.Flame.Count, $"piece {piece.ItemId}: flame lines");
         }
     }
 

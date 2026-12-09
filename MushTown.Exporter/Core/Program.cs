@@ -22,7 +22,7 @@ using MushTown.Exporter;
 // so their first argument is their own.
 //
 // Rerun after you pull a change (the client stops at start when a file is missing or old):
-//   export  - the start gear changed (the start gear is the six Finsaliel pieces).
+//   export  - the start gear changed (the start gear is the eleven-piece starter kit).
 //           - the equipment tooltip was reworked (the set table assets/set/448.json; the required stats, the category and the
 //             set number in the equip json; the ui/etip_*.png art; `panel stat` exports the etip art too).
 //           - the swing actions changed (body, hair, face and all exported gear got swingO2 and swingO3).

@@ -97,10 +97,16 @@ public class SaveTests
         (1072968, "So", "shoes"),
         (1102719, "Sr", "cape"),
         (1372207, "Wp", "weapon"),
+        (1190301, "Em", "emblem"),
+        (1142100, "Me", "medal"),
+        (1092089, "Si", "secondary"),
+        (1672079, "Hc", "heart"),
+        (1182306, "Ba", "badge"),
     };
 
+    // The kit is the six Pensalir / Utgard pieces plus the five no-boss-drop pieces of T-20261208115323.
     [TestMethod]
-    public void CreateChara_WearsThePensalirSet()
+    public void CreateChara_WearsTheStarterKit()
     {
         var chara = new SaveStore().CreateChara(0, 0, "mage", 210);
         CollectionAssert.AreEqual(StarterSlots.Select(x => x.Id).ToArray(), chara.WornIds());
@@ -113,15 +119,27 @@ public class SaveTests
         Assert.AreEqual(0, chara.GearBag?.Count(p => p != null) ?? 0); // nothing extra goes in the bag
     }
 
+    // A job with no kit throws instead of starting with nothing worn; the one playable class gets the whole kit. 110 is a
+    // real job id (Hero) without a kit; a job that is not a job at all is the next test.
     [TestMethod]
-    public void CreateChara_ClassWithoutATableRow_Throws()
+    public void StarterKitOf_OtherClass_Throws()
+    {
+        CollectionAssert.AreEqual(ItemData.StarterEquips, ItemData.StarterEquipsOf(StatTables.FirePoisonMage));
+        Assert.ThrowsException<NotSupportedException>(() => ItemData.StarterEquipsOf(110));
+    }
+
+    // A job with no table row has no stats: StatTables.Own throws, and CreateChara on the same job throws too (its kit
+    // lookup comes first, so that is the guard that fires there).
+    [TestMethod]
+    public void JobWithoutATableRow_Throws()
     {
         var store = new SaveStore();
+        Assert.ThrowsException<NotSupportedException>(() => StatTables.Own(230));
         Assert.ThrowsException<NotSupportedException>(() => store.CreateChara(0, 1, "bishop", 230));
     }
 
     [TestMethod]
-    public void Save_Load_KeepsThePensalirSet()
+    public void Save_Load_KeepsTheStarterKit()
     {
         string path = Path.Combine(Path.GetTempPath(), $"saves-starter-{Guid.NewGuid():N}.json");
         try
@@ -186,7 +204,7 @@ public class SaveTests
             var store = new SaveStore();
             var chara = store.CreateChara(0, 0, "hero", 210);
             var ids = new List<int>(ItemData.StarterEquips);
-            ids.AddRange(DemoSlots.All.Select(x => x.Id));
+            ids.AddRange(DemoSlots.All.Select(x => x.Id).Where(id => !ItemData.StarterEquips.Contains(id)));
             ids.Add(ItemData.IslandRing);
             chara.Wear(ids.ToArray());
             store.Save(path);

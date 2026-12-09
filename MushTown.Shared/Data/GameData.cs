@@ -305,21 +305,43 @@ public sealed class ItemData
     public static readonly int[] BeginnerKit = { 1302000, 1040002, 1060026, 1072833 };
 
     // The starter kit of the Fire/Poison Mage: the 140-level Pensalir
-    // Magician set (setItemID 448), six pieces with base stats only. The
-    // other classes are not playable yet and start with nothing worn.
+    // Magician set (setItemID 448), six pieces with base stats only, plus the
+    // five pieces no boss drops (T-20261208115323): the emblem, the medal, the
+    // secondary weapon, the heart and the badge. All eleven carry the default
+    // Epic potential (EquipDefaults); flame lines only on the parts that take
+    // them (the shield, the medal and the badge take none).
     public const int StarterHat = 1004230; // Pensalir Mage Sallet (Cp)
     public const int StarterOverall = 1052800; // Pensalir Robe (MaPn)
     public const int StarterGloves = 1082609; // Pensalir Gloves (Gv)
     public const int StarterShoes = 1072968; // Pensalir Boots (So)
     public const int StarterCape = 1102719; // Pensalir Cape (Sr)
     public const int StarterWand = 1372207; // Utgard Wand (Wp, short staff)
-    public static readonly int[] StarterEquips = { StarterHat, StarterOverall, StarterGloves, StarterShoes, StarterCape, StarterWand };
+    public const int StarterEmblem = 1190301; // Gold Maple Leaf Emblem (Em), icon-only
+    public const int StarterMedal = 1142100; // Maple Lover (Me), icon-only, worth 0 in the WZ
+    public const int StarterSecondary = 1092089; // Deimos Sage Shield (Si), INT +10, tuc 8
+    public const int StarterHeart = 1672079; // Fairy Heart (Hc), icon-only
+    public const int StarterBadge = 1182306; // Shackles of Resentment (Ba), icon-only
+    public static readonly int[] StarterEquips =
+    {
+        StarterHat, StarterOverall, StarterGloves, StarterShoes, StarterCape, StarterWand,
+        StarterEmblem, StarterMedal, StarterSecondary, StarterHeart, StarterBadge,
+    };
 
-    public static int[] StarterEquipsOf(int job) => job == StatTables.FirePoisonMage ? StarterEquips : Array.Empty<int>();
+    // What a new character of this job wears. Only the Fire/Poison Mage has a kit; any other class throws, so a new class
+    // has to bring its own case instead of silently starting with nothing worn (T-20261208115323).
+    public static int[] StarterEquipsOf(int job) => job switch
+    {
+        StatTables.FirePoisonMage => StarterEquips,
+        _ => throw new NotSupportedException($"job {job} has no starter kit"),
+    };
 
-    // Demo/test gear for every extended slot: the demo bag wears these in
-    // --wear, and the tests use the same ids. Some have only icons in this
-    // WZ version; their boxes show the icon and the doll draws no art.
+    // Demo/test gear for the extended slots: in --wear the demo bag fills the
+    // slots the starter kit leaves empty with these, and the tests use the same
+    // ids to cover every extended slot. The kit already fills Cp, Gv, Sr, Em,
+    // Me, Si, Hc and Ba, so DemoHat, DemoGloves, DemoCape, DemoMedal, DemoShield
+    // and DemoBadge are no longer worn; StarterEmblem and StarterHeart stay in
+    // the table so every extended slot keeps one row. Some have only icons in
+    // this WZ version; their boxes show the icon and the doll draws no art.
     public const int DemoHat = 1000025; // Pilgrim Hat (Cp)
     public const int DemoGloves = 1082000; // Steel Fingerless Gloves (Gv)
     public const int DemoCape = 1103725; // Challenger Cape (Sr), wide enough to see beside the body
@@ -333,13 +355,15 @@ public sealed class ItemData
     public const int DemoPocket = 1162000; // Pocket (Po), icon-only
     public const int DemoBadge = 1182000; // Badge (Ba), icon-only
     public const int DemoShoulder = 1152196; // Arcane Umbra Knight Shoulder (Sh), icon-only
-    public const int DemoEmblem = 1190301; // Gold Maple Leaf Emblem (Em), icon-only
-    public const int DemoHeart = 1672079; // Fairy Heart (Hc), icon-only
     public static readonly int[] DemoSlotGear =
     {
         DemoHat, DemoGloves, DemoCape, DemoShield, DemoFace, DemoEye, DemoEarring,
-        DemoPendant, DemoBelt, DemoMedal, DemoPocket, DemoBadge, DemoShoulder, DemoEmblem, DemoHeart,
+        DemoPendant, DemoBelt, DemoMedal, DemoPocket, DemoBadge, DemoShoulder, StarterEmblem, StarterHeart,
     };
+
+    // Gear whose WZ price really is 0: the old beginner kit, the demo samples and the medal every new character gets (a gift,
+    // T-20261208115323). The exporter and the client both read this, so neither calls such a piece a bad price.
+    public static bool PriceIsFree(int id) => BeginnerKit.Contains(id) || DemoSlotGear.Contains(id) || id == StarterMedal;
 
     // The four free default hair/face coupons (Cash/0515.img). They are all
     // ordinary items now: no gender decides which pair a new character gets.

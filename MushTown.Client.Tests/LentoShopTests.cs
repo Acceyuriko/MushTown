@@ -4,15 +4,27 @@ using MushTown.Shared;
 
 namespace MushTown.Client.Tests;
 
-// T-20261207172102: Lento (3003100, the Vanishing Journey shop) sells the six level 140 pieces of the 8th Magician set at their WZ price (shops/3003100.json: ids only,
-// the price is the item def's). Bought through the shop's own BuyFromShop: the price comes off the purse and one new piece lands in the bag.
+// T-20261207172102: Lento (3003100, the Vanishing Journey shop) sells the eleven starter pieces at their WZ price (shops/3003100.json:
+// ids only, the price is the item def's). Bought through the shop's own BuyFromShop: the price comes off the purse, one new piece
+// lands in the bag with the default Epic potential and the flame lines its slot takes.
+// T-20261208115323 adds the five starter pieces no boss drops to the same shelf, so a destroyed one can be replaced.
 [TestClass]
 public class LentoShopTests
 {
     private const int Lento = 3003100;
-    private static readonly (int Id, int Price)[] Gear =
+    private static readonly (int Id, int Price, string Slot, int Flames, int ReqLevel)[] Starter =
     {
-        (1004230, 23_000), (1052800, 47_000), (1082609, 45_000), (1072968, 36_000), (1102719, 40_000), (1372207, 64_000),
+        (ItemData.StarterHat, 23_000, "Cp", Flame.MaxLines, 140),
+        (ItemData.StarterOverall, 47_000, "MaPn", Flame.MaxLines, 140),
+        (ItemData.StarterGloves, 45_000, "Gv", Flame.MaxLines, 140),
+        (ItemData.StarterShoes, 36_000, "So", Flame.MaxLines, 140),
+        (ItemData.StarterCape, 40_000, "Sr", Flame.MaxLines, 140),
+        (ItemData.StarterWand, 64_000, "Wp", Flame.MaxLines, 140),
+        (ItemData.StarterEmblem, 1, "Em", Flame.MaxLines, 100),
+        (ItemData.StarterMedal, 0, "Me", 0, 0),
+        (ItemData.StarterSecondary, 38_000, "Si", 0, 130),
+        (ItemData.StarterHeart, 1, "Hc", Flame.MaxLines, 100),
+        (ItemData.StarterBadge, 1, "Ba", 0, 200),
     };
 
     private static MushTownGame Game(CharaSlot chara)
@@ -28,28 +40,29 @@ public class LentoShopTests
         typeof(MushTownGame).GetMethod("BuyFromShop", BindingFlags.NonPublic | BindingFlags.Instance)!.Invoke(game, new object[] { id, 1 });
 
     [TestMethod]
-    public void TheShopStocksTheSixLevel140Pieces_AtTheirWzPrice()
+    public void TheShopStocksTheStarterKit_AtItsWzPrice()
     {
         using var game = Game(new CharaSlot { Name = "hero", Mesos = 1 });
         var stock = TestGame.Get<Dictionary<int, ShopData>>(game, "_shops")[Lento].Stock;
         var items = TestGame.Get<Dictionary<int, ItemData>>(game, "_items");
-        foreach (var (id, price) in Gear)
+        foreach (var (id, price, slot, _, reqLevel) in Starter)
         {
             Assert.IsTrue(stock.Contains(id), $"{id} is on the shelf");
-            Assert.AreEqual(140, items[id].ReqLevel);
+            Assert.AreEqual(reqLevel, items[id].ReqLevel);
+            Assert.AreEqual(slot, items[id].Slot, $"{id}: the exported slot");
             Assert.AreEqual(price, items[id].Price, $"{items[id].Name}: the WZ price");
         }
-        Assert.AreEqual(5, stock.Count(i => !Gear.Any(g => g.Id == i)), "the five potions are still there");
+        Assert.AreEqual(5, stock.Count(i => !Starter.Any(g => g.Id == i)), "the five potions are still there");
     }
 
     [TestMethod]
-    public void BuyingEachPiece_TakesItsPrice_AndPutsOnePieceInTheBag()
+    public void BuyingEachStarterPiece_TakesItsPrice_AndPutsOnePieceInTheBag()
     {
         var chara = new CharaSlot { Name = "hero", Mesos = 1_000_000 };
         using var game = Game(chara);
         long mesos = chara.Mesos;
         var stock = TestGame.Get<Dictionary<int, ShopData>>(game, "_shops")[Lento].Stock;
-        foreach (var (id, price) in Gear)
+        foreach (var (id, price, _, flames, _) in Starter)
         {
             Assert.IsTrue(stock.Contains(id), $"{id} is on Lento's shelf");
             int before = Inventory.Count(chara, "equip", id);
@@ -57,6 +70,10 @@ public class LentoShopTests
             mesos -= price;
             Assert.AreEqual(mesos, chara.Mesos, $"{id}: the price is taken");
             Assert.AreEqual(before + 1, Inventory.Count(chara, "equip", id), $"{id}: one piece arrived");
+            var piece = chara.GearBag!.Last(p => p?.ItemId == id)!;
+            Assert.AreEqual(PotentialGrade.Epic, piece.Enhance?.Grade, $"{id}: Epic potential");
+            Assert.AreEqual(EquipEnhance.PotentialLines, piece.Enhance?.Potential.Count ?? 0, $"{id}: three potential lines");
+            Assert.AreEqual(flames, piece.Enhance!.Flame.Count, $"{id}: flame lines");
         }
     }
 

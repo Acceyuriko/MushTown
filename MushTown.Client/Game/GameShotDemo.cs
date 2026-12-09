@@ -26,8 +26,9 @@ public partial class MushTownGame
     }
 
     // The character info and the equipment window show the starter kit every
-    // new character gets: the six Pensalir pieces. The extended demo gear
-    // fills the other slots of the equipment window only; the stat and hud shots wear the six alone.
+    // new character gets: the eleven pieces (the Pensalir set and the five
+    // gifts). The extended demo gear fills the other slots of the equipment
+    // window only; the stat and hud shots wear the kit alone.
     // The demo bag's old shop gear goes, so the inventory page keeps the demo
     // ring. The backup coupons and cash armor prove the W5 look in the static
     // shots.

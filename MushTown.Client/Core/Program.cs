@@ -112,7 +112,7 @@ CultureInfo.CurrentCulture = CultureInfo.InvariantCulture;
 // questpick selects 90001 and shows its detail panel.
 // --screen talk needs --talk <npc> and opens that NPC's menu. Talk shots are
 // game shots only. --screen shopscroll also needs --talk: it opens the shop
-// with twelve stock rows scrolled to the bottom and the six bag tabs.
+// scrolled to its last row (Lento now has 16 stock rows) with the six bag tabs.
 // --screen shopnotice also needs --talk: it opens the shop with the "Not enough mesos" notice.
 // A shop shot whose file name contains "equiptwin" (e.g. shop-equiptwin.jpg, with --screen shop --talk <keeper>) puts two gloves of
 // one kind in the bag (the second with the staged 17 stars) and opens the Equip tab: one sell row per piece, the second selected.
