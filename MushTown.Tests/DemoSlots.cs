@@ -21,5 +21,7 @@ internal static class DemoSlots
         (ItemData.DemoPocket, "Po", "pocket"),
         (ItemData.DemoBadge, "Ba", "badge"),
         (ItemData.DemoShoulder, "Sh", "shoulder"),
+        (ItemData.DemoEmblem, "Em", "emblem"),
+        (ItemData.DemoHeart, "Hc", "heart"),
     };
 }

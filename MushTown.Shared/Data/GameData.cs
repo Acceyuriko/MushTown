@@ -333,10 +333,12 @@ public sealed class ItemData
     public const int DemoPocket = 1162000; // Pocket (Po), icon-only
     public const int DemoBadge = 1182000; // Badge (Ba), icon-only
     public const int DemoShoulder = 1152196; // Arcane Umbra Knight Shoulder (Sh), icon-only
+    public const int DemoEmblem = 1190301; // Gold Maple Leaf Emblem (Em), icon-only
+    public const int DemoHeart = 1672079; // Fairy Heart (Hc), icon-only
     public static readonly int[] DemoSlotGear =
     {
         DemoHat, DemoGloves, DemoCape, DemoShield, DemoFace, DemoEye, DemoEarring,
-        DemoPendant, DemoBelt, DemoMedal, DemoPocket, DemoBadge, DemoShoulder,
+        DemoPendant, DemoBelt, DemoMedal, DemoPocket, DemoBadge, DemoShoulder, DemoEmblem, DemoHeart,
     };
 
     // The four free default hair/face coupons (Cash/0515.img). They are all

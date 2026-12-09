@@ -76,7 +76,7 @@ public sealed class EquipSlotsTests
     }
 
     [TestMethod]
-    public void Worn_EveryExtendedSlotFillsItsBox()
+    public void Worn_ExtendedSlotsFillTheirBoxes()
     {
         var chara = new CharaSlot().Wear(Enumerable.Range(10, 13).ToArray());
 
@@ -106,7 +106,7 @@ public sealed class EquipSlotsTests
         var expected = new[]
         {
             "Wp", "Ma", "MaPn", "Pn", "So", "Cp", "Gv", "Sr", "Si",
-            "Af", "Ay", "Ae", "Ri", "Pe", "Be", "Sh", "Me", "Po", "Ba",
+            "Af", "Ay", "Ae", "Ri", "Pe", "Be", "Sh", "Me", "Po", "Ba", "Em", "Hc",
         };
 
         CollectionAssert.AreEquivalent(expected, EquipSlots.KnownSlots.ToArray());
@@ -119,6 +119,20 @@ public sealed class EquipSlotsTests
         var chara = new CharaSlot().Wear(5);
 
         CollectionAssert.AreEqual(new[] { ("ring1", 5) }, EquipSlots.Worn(chara, Defs));
+    }
+
+    // The WZ islot is shared, so the id prefix decides the slot (T-20261208115319).
+    [TestMethod]
+    public void SlotOf_PrefixWinsOverTheSharedIslot()
+    {
+        Assert.AreEqual("Em", EquipSlots.SlotOf(1190301, "Si")); // an emblem says Si like a shield
+        Assert.AreEqual("Hc", EquipSlots.SlotOf(1672079, "Tm")); // a heart says Tm like an android
+        Assert.AreEqual("Si", EquipSlots.SlotOf(1092089, "Si")); // a shield keeps Si
+        Assert.AreEqual("Po", EquipSlots.SlotOf(1162025, "Po")); // a pocket keeps Po
+        Assert.AreEqual("Wp", EquipSlots.SlotOf(1372207, "Wp"));
+        // The tooltip Category line of the two new slots.
+        Assert.AreEqual("Emblem", ItemCategory.Of(1190301, EquipSlots.SlotOf(1190301, "Si")));
+        Assert.AreEqual("Heart", ItemCategory.Of(1672079, EquipSlots.SlotOf(1672079, "Tm")));
     }
 
     [TestMethod]

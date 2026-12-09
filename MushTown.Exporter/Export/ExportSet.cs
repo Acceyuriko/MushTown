@@ -51,7 +51,7 @@ public static partial class Export
                     Console.WriteLine($"set {id} item {itemId} is in no Character folder of EquipDirs");
                     return false;
                 }
-                string slot = Str(chara.Find($@"{dir}\{itemId:D8}.img\info"), "islot");
+                string slot = EquipSlots.SlotOf(itemId, Str(chara.Find($@"{dir}\{itemId:D8}.img\info"), "islot"));
                 if (!ItemCategory.Slots.TryGetValue(slot, out string? label))
                 {
                     Console.WriteLine($"set {id} item {itemId} has slot '{slot}', which ItemCategory does not name");

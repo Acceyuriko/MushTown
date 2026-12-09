@@ -103,8 +103,8 @@ public static class Potential
         return new EnhanceLine(key, type, value, (int)grade);
     }
 
-    // The parts that use the attack pool: the weapon and the secondary weapon (a shield). The emblem slot is not in this build
-    // yet, so it is not here (it comes with the ticket that wires the slot).
+    // The parts that use the attack pool: the weapon and the secondary weapon (a shield). The emblem slot arrived in
+    // T-20261208115319, but its attack pool opens with T-20261208161122, so UsesAttackPool is still only Wp / Si.
     private static bool UsesAttackPool(ItemData def) => def.Slot is "Wp" or "Si";
 
     // The words a part can roll: section 5.9's optionType groups. Flat attack is optionType 11 (non-weapon too); attack %,

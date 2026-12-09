@@ -9,8 +9,9 @@ public static class EquipSlots
     // boxes. The codes are the WZ islot values: "Cp" hat, "Gv" gloves, "Sr"
     // cape, "Si" shield, "Af" face accessory, "Ay" eye accessory, "Ae"
     // earring, "Ri" ring, "Pe" pendant, "Be" belt, "Sh" shoulder, "Me" medal,
-    // "Po" pocket, "Ba" badge. "Ma" is a top, "Pn" is pants, "MaPn" is an
-    // overall: it shows in Top and locks Bottom.
+    // "Po" pocket, "Ba" badge. "Em" emblem and "Hc" heart are not islots: the
+    // id prefix picks them (see SlotPrefixes below). "Ma" is a top, "Pn" is
+    // pants, "MaPn" is an overall: it shows in Top and locks Bottom.
     private static readonly Dictionary<string, string[]> Boxes = new()
     {
         ["Wp"] = new[] { "weapon" },
@@ -32,7 +33,26 @@ public static class EquipSlots
         ["Me"] = new[] { "medal" },
         ["Po"] = new[] { "pocket" },
         ["Ba"] = new[] { "badge" },
+        ["Em"] = new[] { "emblem" },
+        ["Hc"] = new[] { "heart" },
     };
+
+    // The id prefixes whose items wear another slot than the WZ islot says: the field is shared, so a
+    // prefix is the only way to tell them apart (T-20261208115319). "0119" emblems say Si like a shield,
+    // "0167" hearts say Tm like an android. The prefix is the id's first four digits (id / 10000).
+    private static readonly (int Prefix, string Slot)[] SlotPrefixes =
+    {
+        (119, "Em"),
+        (167, "Hc"),
+    };
+
+    // The real slot of an equip: the id prefix first, the WZ islot for everything else.
+    public static string SlotOf(int id, string islot)
+    {
+        foreach (var (prefix, slot) in SlotPrefixes)
+            if (id / 10_000 == prefix) return slot;
+        return islot;
+    }
 
     // The one slot table: item validation and the exporter use these keys.
     // Equipment-window display does not hardcode Wp/Ma; attack and nametag

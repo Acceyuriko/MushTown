@@ -140,7 +140,8 @@ public class PotentialTests
     }
 
     // Section 5.9: optionType 10 is the weapon, the secondary weapon and the emblem, so this build's attack pool is the weapon
-    // (Wp) and the shield (Si); no piece carries an emblem yet. Armour such as the hat never rolls it.
+    // (Wp) and the shield (Si). The emblem's slot is in (T-20261208115319) but its attack pool opens with T-20261208161122;
+    // armour such as the hat never rolls it.
     [TestMethod]
     public void TheAttackPoolIsTheWeaponAndTheShield()
     {
