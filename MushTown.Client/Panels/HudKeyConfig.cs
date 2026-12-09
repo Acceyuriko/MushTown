@@ -49,7 +49,8 @@ public sealed class KeyConfigWindow : UiWindow
     // in its icon order. An action with no window behind it is still here on
     // purpose: pressing its key does nothing, and the pool then tells the
     // player (and us) what is not built yet. GuideCard, MacroList, VMatrix, VStone, PartySearch, PartyAsk,
-    // PartyHp and Settings have no icon of their own, so they are not in the pool.
+    // PartyHp, HyperStat and Settings have no icon of their own, so they are not in the pool; HyperStat does have a
+    // window, it just stays out of the pool on purpose.
     private static readonly (HotkeyAction Action, int Icon)[] Actions =
     {
         (HotkeyAction.Equip, 0),

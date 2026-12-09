@@ -87,6 +87,26 @@ public partial class MushTownGame
         ShowWindow(HotkeyAction.Arcane);
     }
 
+    // The --screen hyper shots (T-20261209142849): the demo character levelled to 200 (339 hyper points) with a purse that covers
+    // a reset, and the Hyper Stats window open. hyperlv also stages two terms (one at the 15 level cap, so its plus is grey, and one
+    // at 12 levels); hyperpop opens a row's level up popup, hyperreset its reset question.
+    private void PoseHyperShot(string screen)
+    {
+        var chara = _save!.Slots[_slot]!;
+        chara.Level = Progression.StartLevel;
+        chara.Mesos = 20_000_000;
+        if (screen == "hyperlv") // a level 250 character has the 894 points a full term (550) and a level 12 one (265) need
+        {
+            chara.Level = 250;
+            chara.Hyper = new Dictionary<int, int> { [HyperStat.Terms[2]] = HyperStat.MaxLevel, [HyperStat.Terms[7]] = 12 };
+        }
+        if (screen == "hyperpop") chara.Hyper = new Dictionary<int, int> { [HyperStat.Terms[2]] = 3 }; // 3 levels spent (7 points): 3 > 4, 332 left, the step costs 8
+        ShowWindow(HotkeyAction.HyperStat);
+        if (WindowFor(HotkeyAction.HyperStat) is not HyperStatWindow window) return;
+        if (screen == "hyperpop") window.OpenRowForShot(2);
+        if (screen == "hyperreset") window.AskResetForShot();
+    }
+
     // The shot dummy: Astra holds the Lv.7 character plus a mage, Blackveil is empty.
     private static SaveStore DemoStore(int skin = 0)
     {

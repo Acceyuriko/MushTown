@@ -1,4 +1,5 @@
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using MushTown.Shared;
 
 namespace MushTown.Tests;
@@ -644,6 +645,53 @@ public class SaveTests
         {
             File.Delete(path);
             File.Delete(path + ".old");
+        }
+    }
+
+    [TestMethod]
+    public void Save_RoundtripsTheHyperLevels()
+    {
+        string path = Path.Combine(Path.GetTempPath(), $"saves-{Guid.NewGuid():N}.json");
+        try
+        {
+            var store = new SaveStore();
+            var chara = store.CreateChara(0, 0, "hero", 210);
+            chara.Level = 250; // 894 points cover the 610 the two levels cost
+            chara.Hyper = new Dictionary<int, int> { [HyperStat.Terms[2]] = 7, [HyperStat.Terms[13]] = 15 };
+            store.Save(path);
+            var loaded = SaveStore.Load(path).Saves[0]!.Slots[0]!;
+            Assert.AreEqual(2, loaded.Hyper!.Count);
+            Assert.AreEqual(7, HyperStat.LevelOf(loaded, HyperStat.Terms[2]));
+            Assert.AreEqual(15, HyperStat.LevelOf(loaded, HyperStat.Terms[13]));
+        }
+        finally
+        {
+            File.Delete(path);
+        }
+    }
+
+    [TestMethod]
+    public void Load_OldSaveWithoutHyper_HasEveryTermAtZero()
+    {
+        string path = Path.Combine(Path.GetTempPath(), $"saves-{Guid.NewGuid():N}.json");
+        try
+        {
+            var store = new SaveStore();
+            var chara = store.CreateChara(0, 0, "hero", 210);
+            chara.Hyper = new Dictionary<int, int> { [HyperStat.Terms[0]] = 3 };
+            store.Save(path);
+            // a file from before the field: the property is simply not there
+            var node = JsonNode.Parse(File.ReadAllText(path))!.AsObject();
+            node["Saves"]![0]!["Slots"]![0]!.AsObject().Remove("Hyper");
+            File.WriteAllText(path, node.ToJsonString());
+            var loaded = SaveStore.Load(path).Saves[0]!.Slots[0]!; // FormatVersion does not change: the field is additive
+            Assert.IsNull(loaded.Hyper);
+            Assert.AreEqual(0, HyperStat.LevelOf(loaded, HyperStat.Terms[0]));
+            Assert.AreEqual(HyperStat.Points(loaded.Level), HyperStat.Left(loaded));
+        }
+        finally
+        {
+            File.Delete(path);
         }
     }
 }

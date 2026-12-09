@@ -260,6 +260,7 @@ public sealed class CharaSlot
     public int VPoints { get; set; } // V points in hand (the ones put into nodes are not counted: VMatrixData.Total)
     public HashSet<int> OpenedNodes { get; set; } = new(); // the GemOnly V Matrix nodes the character has unlocked with a gem (VNode.GemOnly); every other node is open from the start
     public Dictionary<int, int> NodeLevels { get; set; } = new(); // V Matrix node id -> level; a node that is not here is at its free level (VMatrixData.FreeLevel)
+    public Dictionary<int, int>? Hyper { get; set; } // Hyper Stat: WZ term id (HyperStat.Terms) -> level; null = an old save = every term at 0 (T-20261209142849)
 
     // The one place a piece of equipment is made: a new Uid and, when the item def and a random are at hand, the default
     // enhancement every source gives it (EquipDefaults: an Epic potential and four flame lines). The starter kit, the shop and

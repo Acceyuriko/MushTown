@@ -38,6 +38,13 @@ public static partial class Export
             ("UICharacterInfo.img/common/detailStat/canvas:utilityFont", "stat_label_utility.png"),
             ("UICharacterInfo.img/common/detailStat/canvas:defenseFont", "stat_label_defense.png"), // page 2: defense, speed, knockback resistance
         };
+        // The window's hyper button (T-20261209142849): it opens the Hyper Stats window and is never disabled, so its disabled art
+        // is not exported. It sits in the stats page's bottom-left corner (origin 1,-410).
+        foreach ((string state, string suffix) in new[]
+        {
+            ("normal", "_n"), ("mouseOver", "_h"), ("pressed", "_p"),
+        })
+            files.Add(($"UICharacterInfo.img/common/detailStat/button:hyper/{state}/0", $"hyper_btn{suffix}.png"));
         // The item tooltip frame: four corners, four edges, one center.
         foreach (string piece in new[] { "nw", "ne", "sw", "se", "n", "s", "w", "e", "c" })
             files.Add(($"UIToolTip.img/Default/frame/flexible/{piece}", $"tip_{piece}.png"));

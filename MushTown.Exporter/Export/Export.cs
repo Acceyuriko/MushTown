@@ -54,6 +54,7 @@ public static partial class Export
             "inventory" => ExportInventoryUi(ui, outDir),
             "equip" => ExportEquipUi(ui, outDir),
             "arc" => ExportArcUi(ui, outDir),
+            "hyper" => ExportHyperUi(ui, outDir),
             "enhance" => ExportEnchantUi(ui, outDir),
             "stat" => ExportStatUi(ui, outDir),
             "skill" => ExportSkillUi(ui, WzRoot.LoadCategory(ExporterPaths.DataDir, "Skill"), WzRoot.LoadBase(ExporterPaths.DataDir, packs: true), outDir),
@@ -258,7 +259,7 @@ public static partial class Export
             return;
         }
         // The game panels: one export step per panel.
-        if (!ExportInventoryUi(ui, outDir) || !ExportEquipUi(ui, outDir) || !ExportArcUi(ui, outDir) || !ExportEnchantUi(ui, outDir) || !ExportStatUi(ui, outDir) || !ExportSkillUi(ui, skill, baseRoot, outDir)
+        if (!ExportInventoryUi(ui, outDir) || !ExportEquipUi(ui, outDir) || !ExportArcUi(ui, outDir) || !ExportHyperUi(ui, outDir) || !ExportEnchantUi(ui, outDir) || !ExportStatUi(ui, outDir) || !ExportSkillUi(ui, skill, baseRoot, outDir)
             || !ExportQuestUi(ui, outDir) || !ExportMapUi(ui, baseRoot, str, outDir) || !ExportWorldMap(ui, baseRoot, str, outDir) || !ExportKeyUi(ui, outDir)
             || !ExportMenuUi(ui, outDir) || !ExportQuickMenuUi(ui, outDir) || !ExportChatUi(ui, outDir)
             || !ExportShopUi(ui, outDir) || !ExportBuffUi(ui, outDir)
