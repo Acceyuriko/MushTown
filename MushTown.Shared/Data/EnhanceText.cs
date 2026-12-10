@@ -29,6 +29,7 @@ public static class EnhanceText
         StatKey.CRIT_RATE => "Critical Rate",
         StatKey.CRIT_DAMAGE => "Critical Damage",
         StatKey.CDR_SECONDS => "Cooldown",
+        StatKey.ALL_STATS_PCT => "All Stats",
         _ => key.ToString(),
     };
 
@@ -40,11 +41,11 @@ public static class EnhanceText
 
     // One flame or potential line's number, with the percent sign on a percent record (a MULTIPLIER line keeps its percent
     // points too: Ignore Defense 30 is "+30%"), and the two special displays the potential table needs: critical damage is points
-    // but the stat panel shows it with a percent, and cooldown is seconds taken off ("-1 sec", the report's own wording).
+    // but the stat panel shows it with a percent (so are critical rate, damage and boss damage points: a flame line and a potential line keep them as FLAT), and cooldown is seconds taken off ("-1 sec", the report's own wording).
     public static string Amount(EnhanceLine line)
     {
         if (line.Key == StatKey.CDR_SECONDS) return "-" + line.Value + " sec";
-        bool pct = line.Type is StatValueType.PERCENT or StatValueType.MULTIPLIER || line.Key == StatKey.CRIT_DAMAGE;
+        bool pct = line.Type is StatValueType.PERCENT or StatValueType.MULTIPLIER || line.Key is StatKey.CRIT_DAMAGE or StatKey.CRIT_RATE or StatKey.DAMAGE_PCT or StatKey.BOSS_PCT;
         return (line.Value >= 0 ? "+" : "") + line.Value + (pct ? "%" : "");
     }
 }

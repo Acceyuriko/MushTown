@@ -20,6 +20,8 @@ public sealed record ShotOptions
     public int Job { get; set; } // --job <id>: which class the shot poses (stat and skill shots: the demo plays it)
     public int SkillTab { get; set; } = 1; // --skilltab: which tab the skill window opens on (0 beginner, 1 Warrior, ...)
     public EnhancePage? Tab { get; set; } // --tab <star|flame|potential|trace>: which page the enhancement window opens on (null = Star Force)
+    public bool Weapon { get; set; } // --weapon (with --screen enhance): the posed piece is the worn weapon, not the first worn piece
+    public bool FlamePct { get; set; } // --flamepct (with --screen equipui or enhance): the staged flame lines are the percent set (All Stats, Boss Damage, Damage, Speed, Jump, Max MP) instead of the point set
     public bool Flame { get; set; } // --flame (with --screen equipui): the worn gloves also carry the staged flame lines
     public PotentialGrade Potential { get; set; } // --potential <rare|epic|unique|legendary> (with --screen equipui): every worn piece carries that grade and the three staged potential lines (None: no potential)
     public int Twin { get; set; } = -1; // --twin <plain|strong> (0 plain, 1 strong): the enhancement shot shows one of two same-kind gloves in the bag

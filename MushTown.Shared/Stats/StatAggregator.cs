@@ -66,6 +66,9 @@ public enum StatKey
     // reader yet: there is no Demon or Zero class, so the records wait for that class (T-20261114000518).
     DF,
     TF,
+    // Pseudo key of a flame line (All Stats +6%): no aggregator record carries it, EquipEnhance.Modifiers turns it into a PERCENT record
+    // on each of STR, DEX, INT and LUK. Kept last: saves store the key as a number.
+    ALL_STATS_PCT,
 }
 
 // How one source contributes to a key. FLAT first, then PERCENT, then

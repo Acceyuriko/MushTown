@@ -17,6 +17,7 @@ public sealed class EquipEnhance
 {
     public const int FlameLines = 4;
     public const int PotentialLines = 3;
+    private static readonly StatKey[] MainStats = { StatKey.STR, StatKey.DEX, StatKey.INT, StatKey.LUK };
 
     public int Stars { get; set; }
     public PotentialGrade Grade { get; set; }
@@ -66,12 +67,18 @@ public sealed class EquipEnhance
 
     // The flame and potential lines as aggregator records (Equipment source): a line is points (FLAT), percent points (PERCENT),
     // or a share left (MULTIPLIER: the line's percent points become 1 - v/100, so Ignore Defense 30 on the line is 0.7 here and
-    // two such lines multiply); a double-stat line adds its value to Key2 too.
+    // two such lines multiply); a double-stat line adds its value to Key2 too; an All Stats line adds its value to each of the four main stats.
+    // A Speed or Jump flame line is a PERCENT line (percent points of the base, like the item's own speed), so it passes as it is.
     public IEnumerable<StatModifier> Modifiers()
     {
         foreach (var l in Flame.Concat(Potential))
         {
             double value = l.Type == StatValueType.MULTIPLIER ? 1 - l.Value / 100.0 : l.Value;
+            if (l.Key == StatKey.ALL_STATS_PCT)
+            {
+                foreach (var stat in MainStats) yield return new StatModifier(stat, l.Type, value, StatSource.Equipment);
+                continue;
+            }
             yield return new StatModifier(l.Key, l.Type, value, StatSource.Equipment);
             if (l.Key2 is { } key2) yield return new StatModifier(key2, l.Type, value, StatSource.Equipment);
         }

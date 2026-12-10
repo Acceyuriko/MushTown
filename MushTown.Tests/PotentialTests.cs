@@ -308,6 +308,10 @@ public class PotentialTests
         Assert.AreEqual(0, EquipStatRows.Of(items[ItemData.StarterHat], hat.Enhance).Count, "cooldown has no stat row");
         CollectionAssert.AreEquivalent(new[] { "Attack Power", "Magic ATT" }, EquipStatRows.Of(items[ItemData.StarterWand], weapon.Enhance).Select(r => r.Label).ToArray(),
             "the weapon's own two stats only: its Boss Damage, Damage and Critical Rate lines have no row");
+        Assert.AreEqual("Boss Damage: +30%", EnhanceText.Line(weapon.Enhance.Potential[0]), "a FLAT Boss line shows its percent points with one percent sign");
+        Assert.AreEqual("Damage: +12%", EnhanceText.Line(weapon.Enhance.Potential[1]));
+        Assert.AreEqual("Critical Rate: +8%", EnhanceText.Line(weapon.Enhance.Potential[2]));
+        Assert.AreEqual("Critical Damage: +8%", EnhanceText.Line(gloves.Enhance.Potential[0]));
         Assert.AreEqual("Cooldown: -2 sec", EnhanceText.Line(hat.Enhance.Potential[0]));
         Assert.AreEqual("Ignore Defense: +30%", EnhanceText.Line(ied.Enhance.Potential[0]), "a MULTIPLIER line still shows its percent points");
     }
