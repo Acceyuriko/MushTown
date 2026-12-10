@@ -106,7 +106,7 @@ public sealed class EquipSlotsTests
         var expected = new[]
         {
             "Wp", "Ma", "MaPn", "Pn", "So", "Cp", "Gv", "Sr", "Si",
-            "Af", "Ay", "Ae", "Ri", "Pe", "Be", "Sh", "Me", "Po", "Ba", "Em", "Hc",
+            "Af", "Ay", "Ae", "Ri", "Pe", "Be", "Sh", "Me", "Po", "Ba", "Em", "Hc", "To",
         };
 
         CollectionAssert.AreEquivalent(expected, EquipSlots.KnownSlots.ToArray());

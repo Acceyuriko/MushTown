@@ -37,6 +37,7 @@ public static class ItemCategory
         ["Ba"] = "Badge",
         ["Em"] = "Emblem",
         ["Hc"] = "Heart",
+        ["To"] = "Totem",
     };
 
     // Null when the id or slot is not known (the exporter then refuses the item).

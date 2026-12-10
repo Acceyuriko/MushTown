@@ -150,7 +150,7 @@ public partial class MushTownGame
         if (RootOf(_uiScene.TopAt(gx, gy)) != window.Host) return false;
         if (window.SlotAt(gx, gy) is not { } slot
             || !EquipSlots.Accepts(slot, _hand.Id, _items)) return false;
-        if (Chara is not { } chara || !Progression.WearPiece(chara, _hand.Uid, _items)) return false;
+        if (Chara is not { } chara || !Progression.WearPiece(chara, _hand.Uid, _items, EquipSlots.TotemNumber(slot))) return false; // a totem goes into the box it was dropped on
         FinishWornDrop();
         return true;
     }

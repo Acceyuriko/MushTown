@@ -152,6 +152,7 @@ public sealed class SaveStore
         Random? random = null;
         if (items != null) random = rng ?? new Random();
         chara.Gear = ItemData.StarterEquipsOf(job).Select(id => chara.NewPiece(id, EquipDefaults.Defaults(items?.GetValueOrDefault(id), random))).ToList();
+        EquipSlots.SeatTotems(chara.Gear);
         // The starter Arcane Symbol: a level 1 Vanishing Journey, straight in its area's slot (30 ARC, +300 main stat), so the
         // first mob map's ARC 30 barrier already lets the damage through.
         ArcaneLoadout.Gain(chara, ArcaneSymbol.ItemIds[0]);

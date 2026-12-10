@@ -103,9 +103,12 @@ public class SaveTests
         (1092089, "Si", "secondary"),
         (1672079, "Hc", "heart"),
         (1182306, "Ba", "badge"),
+        (1202326, "To", "totem1"),
+        (1202327, "To", "totem2"),
+        (1202328, "To", "totem3"),
     };
 
-    // The kit is the six Pensalir / Utgard pieces plus the five no-boss-drop pieces of T-20261208115323.
+    // The kit is the six Pensalir / Utgard pieces, the five no-boss-drop pieces of T-20261208115323 and the three Red Beryl totems of T-20261208121122.
     [TestMethod]
     public void CreateChara_WearsTheStarterKit()
     {

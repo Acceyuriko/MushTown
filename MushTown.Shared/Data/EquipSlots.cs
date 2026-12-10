@@ -9,8 +9,8 @@ public static class EquipSlots
     // boxes. The codes are the WZ islot values: "Cp" hat, "Gv" gloves, "Sr"
     // cape, "Si" shield, "Af" face accessory, "Ay" eye accessory, "Ae"
     // earring, "Ri" ring, "Pe" pendant, "Be" belt, "Sh" shoulder, "Me" medal,
-    // "Po" pocket, "Ba" badge. "Em" emblem and "Hc" heart are not islots: the
-    // id prefix picks them (see SlotPrefixes below). "Ma" is a top, "Pn" is
+    // "Po" pocket, "Ba" badge. "Em" emblem, "Hc" heart and "To" totem are not islots: the
+    // id prefix picks them (see SlotPrefixes below). A totem fills one of the three totem boxes: the piece says which (EquipPiece.TotemBox). "Ma" is a top, "Pn" is
     // pants, "MaPn" is an overall: it shows in Top and locks Bottom.
     private static readonly Dictionary<string, string[]> Boxes = new()
     {
@@ -35,16 +35,34 @@ public static class EquipSlots
         ["Ba"] = new[] { "badge" },
         ["Em"] = new[] { "emblem" },
         ["Hc"] = new[] { "heart" },
+        ["To"] = new[] { "totem1", "totem2", "totem3" },
     };
+
+    // The three boxes of the totem window, in order: a worn totem's TotemBox (1 to 3) names one of them.
+    public static IReadOnlyList<string> TotemBoxes => Boxes["To"];
+
+    // The number (1 to 3) of a totem box, 0 for any other box.
+    public static int TotemNumber(string box) => Array.IndexOf(Boxes["To"], box) + 1;
 
     // The id prefixes whose items wear another slot than the WZ islot says: the field is shared, so a
     // prefix is the only way to tell them apart (T-20261208115319). "0119" emblems say Si like a shield,
-    // "0167" hearts say Tm like an android. The prefix is the id's first four digits (id / 10000).
+    // "0167" hearts say Tm like an android, "0120" totems say Po like a pocket (T-20261208121122). The prefix is the id's first four digits (id / 10000).
     private static readonly (int Prefix, string Slot)[] SlotPrefixes =
     {
         (119, "Em"),
         (167, "Hc"),
+        (120, "To"),
     };
+
+    // A totem by its id alone (no item table needed): the prefix table's answer.
+    public static bool IsTotem(int id) => SlotOf(id, "") == "To";
+
+    // The totems of a freshly dressed kit sit in boxes 1, 2, 3, in the order they are listed (a worn totem must say its box: WornPieces reads it).
+    public static void SeatTotems(IEnumerable<EquipPiece> gear)
+    {
+        int box = 0;
+        foreach (var piece in gear.Where(p => IsTotem(p.ItemId))) piece.TotemBox = ++box;
+    }
 
     // The real slot of an equip: the id prefix first, the WZ islot for everything else.
     public static string SlotOf(int id, string islot)
@@ -88,6 +106,11 @@ public static class EquipSlots
         var list = new List<(string, EquipPiece)>();
         foreach (var piece in chara.Gear ?? new List<EquipPiece>())
         {
+            if (IsTotem(piece.ItemId)) // the piece names its own box
+            {
+                list.Add((Boxes["To"][piece.TotemBox - 1], piece));
+                continue;
+            }
             var one = new List<(string Slot, int Id)>();
             Add(one, chara, piece.ItemId, defs, cash: false);
             foreach (var (slot, _) in one) list.Add((slot, piece));

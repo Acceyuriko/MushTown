@@ -299,12 +299,15 @@ public class FlameTests
             [ItemData.StarterSecondary] = new() { ItemId = ItemData.StarterSecondary, Slot = "Si", ReqLevel = 130 },
             [ItemData.StarterHeart] = new() { ItemId = ItemData.StarterHeart, Slot = "Hc", ReqLevel = 100 },
             [ItemData.StarterBadge] = new() { ItemId = ItemData.StarterBadge, Slot = "Ba", ReqLevel = 200 },
+            [ItemData.StarterTotem1] = new() { ItemId = ItemData.StarterTotem1, Slot = "To", ReqLevel = 100 },
+            [ItemData.StarterTotem2] = new() { ItemId = ItemData.StarterTotem2, Slot = "To", ReqLevel = 100 },
+            [ItemData.StarterTotem3] = new() { ItemId = ItemData.StarterTotem3, Slot = "To", ReqLevel = 100 },
         };
         var chara = new SaveStore().CreateChara(0, 0, "hero", StatTables.FirePoisonMage, items, new Random(7));
         Assert.AreEqual(ItemData.StarterEquips.Length, chara.Gear!.Count);
         foreach (var piece in chara.Gear!)
         {
-            int lines = Flame.CanFlame(items[piece.ItemId]) ? Flame.MaxLines : 0; // the shield, the medal and the badge take none
+            int lines = Flame.CanFlame(items[piece.ItemId]) ? Flame.MaxLines : 0; // the shield, the medal, the badge and the totems take none
             Assert.AreEqual(lines, piece.Enhance?.Flame.Count ?? 0, $"piece {piece.ItemId}");
         }
     }

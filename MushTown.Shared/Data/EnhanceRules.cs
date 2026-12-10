@@ -13,6 +13,7 @@ public static class EnhanceRules
         public int[] PotentialPieces { get; set; } = Array.Empty<int>();
         public string[] NoFlameSlots { get; set; } = Array.Empty<string>();
         public string[] NoStarSlots { get; set; } = Array.Empty<string>();
+        public string[] NoEnhanceSlots { get; set; } = Array.Empty<string>();
     }
 
     private static readonly Data D = Load();
@@ -23,6 +24,9 @@ public static class EnhanceRules
     public static bool NoFlame(ItemData def) => def.Slot != null && D.NoFlameSlots.Contains(def.Slot);
 
     public static bool NoStar(ItemData def) => def.Slot != null && D.NoStarSlots.Contains(def.Slot);
+
+    // The piece does not go into the enhancement window at all (the totem).
+    public static bool NoEnhance(ItemData def) => def.Slot != null && D.NoEnhanceSlots.Contains(def.Slot);
 
     private static Data Load()
     {

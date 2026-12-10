@@ -44,6 +44,11 @@ public static partial class Export
             ("UIEquip.img/Equip/EquipTab/SlotName/28", "equip_slot_heart.png"),
             ("UIEquip.img/Equip/EquipTab/SlotName/29", "equip_slot_badge.png"),
             ("UIEquip.img/Equip/EquipTab/SlotName/30", "equip_slot_emblem.png"),
+            // The totem window (T-20261208121122): its 198x127 canvas (the TOTEM title and three empty cells baked in) and the part-name art of the three cells.
+            ("UIEquip.img/Equip/EquipTab/totemEquip/canvas:totem", "equip_totem.png"),
+            ("UIEquip.img/Equip/EquipTab/totemEquip/SlotName/5000", "equip_slot_totem1.png"),
+            ("UIEquip.img/Equip/EquipTab/totemEquip/SlotName/5001", "equip_slot_totem2.png"),
+            ("UIEquip.img/Equip/EquipTab/totemEquip/SlotName/5002", "equip_slot_totem3.png"),
             ("UIEquip.img/Deco/CoordiTab/SlotName/hair", "equip_slot_hair.png"),
             ("UIEquip.img/Deco/CoordiTab/SlotName/face", "equip_slot_face.png"),
             ("UIEquip.img/Deco/CoordiTab/SlotName/skin", "equip_slot_skin.png"),

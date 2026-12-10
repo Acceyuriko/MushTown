@@ -16,6 +16,7 @@ public sealed class EquipPiece
     public int Uid { get; set; }
     public int ItemId { get; set; }
     public EquipEnhance? Enhance { get; set; }
+    public int TotemBox { get; set; } // a worn totem: the totem box it sits in (1 to 3); 0 for every piece that is not a worn totem. The field is new: an old save has no totem, so it reads 0
     public int TraceOf { get; set; } // 0 = a real piece; else the ItemId this equipment trace was destroyed from
 
     [JsonIgnore] // derived from TraceOf: never written to a save (an old save reads TraceOf 0)

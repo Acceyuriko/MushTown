@@ -91,6 +91,10 @@ public static partial class Export
         new GearRow(@"Accessory\01142100.img", null, false),
         new GearRow(@"Shield\01092089.img", null, true),
         new GearRow(@"Accessory\01182306.img", null, false),
+        // The Red Beryl Totem Set of T-20261208121122, icon-only: the three totems a new character wears (the totem window).
+        new GearRow(@"Totem\01202326.img", null, false),
+        new GearRow(@"Totem\01202327.img", null, false),
+        new GearRow(@"Totem\01202328.img", null, false),
     };
 
     // The four free default hair/face coupons: the icon node they link to.
@@ -347,7 +351,7 @@ public static partial class Export
             {
                 // Demo icon rows only need the icon; their combat stats are
                 // not part of the v1 gear model.
-                if (c.Text.StartsWith("inc") && c.Text is not ("incPAD" or "incPDD" or "incSTR" or "incDEX" or "incMHP" or "incMMP" or "incINT" or "incLUK" or "incMAD" or "incMDD" or "incACC" or "incEVA" or "incSpeed" or "incJump") &&
+                if (c.Text.StartsWith("inc") && c.Text is not ("incPAD" or "incPDD" or "incSTR" or "incDEX" or "incMHP" or "incMMP" or "incINT" or "incLUK" or "incMAD" or "incMDD" or "incACC" or "incEVA" or "incSpeed" or "incJump" or "incARC" or "incAUT") &&
                     !ItemData.DemoSlotGear.Contains(id))
                 {
                     Console.WriteLine($"equip {id} has unsupported stat {c.Text}");
@@ -355,6 +359,7 @@ public static partial class Export
                 }
             }
             string cat = row.gear.Split('\\')[0]; // Coat/Weapon/Ring: the Eqp.img shelf matches the Character folder
+            if (cat == "Totem") cat = "Accessory"; // except the totems: their names sit on the Accessory shelf (there is no Totem shelf, T-20261208121122)
             string name = str.Find($@"Eqp.img\Eqp\{cat}\{id}\name")?.GetValueEx<string>("") ?? "";
             if (name == "")
             {
@@ -426,6 +431,8 @@ public static partial class Export
                 Category = ItemCategory.Of(id, slot) ?? "",
                 MaxHp = Int(info, "incMHP"),
                 MaxMp = Int(info, "incMMP"),
+                Arc = Int(info, "incARC"),
+                Aut = Int(info, "incAUT"),
                 Price = price ?? 0, // PriceMissing below stops a missing node
                 NoPotential = Int(info, "noPotential") != 0,
                 FixedPotential = Int(info, "fixedPotential") != 0,

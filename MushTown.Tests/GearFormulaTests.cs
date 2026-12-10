@@ -17,6 +17,8 @@ namespace MushTown.Tests;
 //   1092089 shield INT 10 PDD 71 MDD 130 (tuc 8)
 //   1672079 heart  MHP 100
 //   1182306 badge  STR/DEX/INT/LUK 15 PAD 10 MAD 10 ACC 50 EVA 50 Speed 10 Jump 10
+// plus the three totems (T-20261208121122), each STR/DEX/INT/LUK 30 PAD 15 MAD 15 (ARC 20 and AUT 10 are not summed yet):
+//   1202326 Arthur, 1202327 Flash, 1202328 Red Beryl
 [TestClass]
 public class GearFormulaTests
 {
@@ -44,14 +46,14 @@ public class GearFormulaTests
     public void EquipModifiers_SumTheStarterKit_PerKey()
     {
         var s = Worn(All);
-        Assert.AreEqual(33, s.Value(StatKey.STR));  // cape 4 + medal 4 + badge 15 + emblem 10
-        Assert.AreEqual(33, s.Value(StatKey.DEX));  // the same four pieces
-        Assert.AreEqual(101, s.Value(StatKey.INT)); // 16 + 20 + 11 + 11 + 4 + 10 (shield) + 4 + 15 + 10
-        Assert.AreEqual(89, s.Value(StatKey.LUK));  // 15 + 20 + 11 + 10 + 4 + 4 + 15 + 10
+        Assert.AreEqual(123, s.Value(StatKey.STR)); // cape 4 + medal 4 + badge 15 + emblem 10 + the three totems' 30 each
+        Assert.AreEqual(123, s.Value(StatKey.DEX)); // the same pieces
+        Assert.AreEqual(191, s.Value(StatKey.INT)); // 16 + 20 + 11 + 11 + 4 + 10 (shield) + 4 + 15 + 10 + 90 (totems)
+        Assert.AreEqual(179, s.Value(StatKey.LUK)); // 15 + 20 + 11 + 10 + 4 + 4 + 15 + 10 + 90 (totems)
         Assert.AreEqual(450, s.Value(StatKey.MAX_HP)); // 150 + 200 + the heart's 100
         Assert.AreEqual(210, s.Value(StatKey.MAX_MP)); // 150 + 60
         Assert.AreEqual(571, s.Value(StatKey.DEF));    // 110 + 150 + 40 + 50 + 150 + the shield's 71
-        Assert.AreEqual(169, s.Value(StatKey.MATT));   // 1 + 2 + 1 + the wand's 153 + emblem 2 + badge 10
+        Assert.AreEqual(214, s.Value(StatKey.MATT));   // 1 + 2 + 1 + the wand's 153 + emblem 2 + badge 10 + the totems' 15 each
         Assert.AreEqual(15, s.Percent(StatKey.SPEED)); // shoes 5 + badge 10
         Assert.AreEqual(14, s.Percent(StatKey.JUMP));  // cape 4 + badge 10
         Assert.IsTrue(s.Modifiers.All(m => m.Source == StatSource.Equipment)); // one hover group: Equipment
@@ -124,7 +126,7 @@ public class GearFormulaTests
 
         var dressed = Dressed(All, 10);
         var (_, max) = DamageChain.PanelRange(dressed, job);
-        Assert.AreEqual((long)(1.2 * (4 * 1101 + 189) * 219 / 100.0), max); // INT 1101, LUK 189, MATT 50 + 169
+        Assert.AreEqual((long)(1.2 * (4 * 1191 + 279) * 264 / 100.0), max); // INT 1191, LUK 279, MATT 50 + 214
         Assert.IsTrue(max > nakedMax * 4);
 
         var (_, maxMoreAtt) = DamageChain.PanelRange(Dressed(All, 999), job);
@@ -157,6 +159,6 @@ public class GearFormulaTests
             new StatModifier(StatKey.MATT, StatValueType.FLAT, 50, StatSource.Base),
         })), job, 1.2);
         Assert.AreEqual((long)Math.Floor(0.01 * 4100 * 1.35 * 50), Cp(Array.Empty<int>()));      // INT 1000, LUK 100, MATT 50
-        Assert.AreEqual((long)Math.Floor(0.01 * 4593 * 1.35 * 219), Cp(All));                    // INT 1101, LUK 189, MATT 219
+        Assert.AreEqual((long)Math.Floor(0.01 * 5043 * 1.35 * 264), Cp(All));                    // INT 1191, LUK 279, MATT 264
     }
 }

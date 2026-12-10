@@ -321,10 +321,15 @@ public sealed class ItemData
     public const int StarterSecondary = 1092089; // Deimos Sage Shield (Si), INT +10, tuc 8
     public const int StarterHeart = 1672079; // Fairy Heart (Hc), icon-only
     public const int StarterBadge = 1182306; // Shackles of Resentment (Ba), icon-only
+    // The three totems of the Red Beryl Totem Set (T-20261208121122): in GMS an event rents them; here a new character wears them. Each is +30 on the four stats, +15 attack and +15 Magic ATT.
+    public const int StarterTotem1 = 1202326; // Arthur Totem (To)
+    public const int StarterTotem2 = 1202327; // Flash Totem (To)
+    public const int StarterTotem3 = 1202328; // Red Beryl Totem (To)
     public static readonly int[] StarterEquips =
     {
         StarterHat, StarterOverall, StarterGloves, StarterShoes, StarterCape, StarterWand,
         StarterEmblem, StarterMedal, StarterSecondary, StarterHeart, StarterBadge,
+        StarterTotem1, StarterTotem2, StarterTotem3,
     };
 
     // What a new character of this job wears. Only the Fire/Poison Mage has a kit; any other class throws, so a new class
@@ -478,7 +483,9 @@ public sealed class ItemData
     public int DamageSkin { get; set; } // the damage skin a coupon gives (Etc/DamageSkin.img id; 0 = not a damage skin coupon)
     public int VPoints { get; set; } // the V points one use gives (Etc/VCore.img coreGemstone vPoint; 0 = not a V point item)
     public int HonorExp { get; set; } // the Honor EXP one pickup gives (a Medal of Honor: used on pickup, never in the bag; the wiki's number, the WZ has none; 0 = not a medal)
-    public int Arc { get; set; } // WZ info/incARC: an Arcane Symbol gives this much Arcane Power at level 1 (0 = not a symbol)
+    public int Arc { get; set; } // WZ info/incARC: an Arcane Symbol gives this much Arcane Power at level 1 (0 = not a symbol); a totem has it too (read by no formula yet, T-20261208121122)
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] // not written for the many pieces that have none: their jsons stay as they were
+    public int Aut { get; set; } // WZ info/incAUT: a totem's Authentic Power (shown by no formula yet, T-20261208121122)
     public int OpenCore { get; set; } // the common node the first use unlocks (coreGemstone openCore; 0 = none): it then gives no V points, the rest of the uses do
     public int GemAnim { get; set; } // which open animation the box plays (coreGemstone animationID: 0 ani, 1 ani1, 2 ani2, 3 ani3)
 }

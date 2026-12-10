@@ -95,6 +95,13 @@ public sealed class EquipWindow : UiWindow
     private bool IsDeco => _page is EquipPage.Outfits or EquipPage.Android or EquipPage.DamageSkins;
 
     public override Rectangle Rect() => new(0, 0, _lay.Get("w", 366), _lay.Get("h", 444));
+
+    // The totem window hangs out on the left of the frame on the Equipment page: the frame stops that far from the left edge, so the three cells stay on the screen.
+    public override Point ClampPos(Point p)
+    {
+        var q = base.ClampPos(p);
+        return _page == EquipPage.Equipment ? new Point(Math.Max(q.X, -_lay.Get("totemX", -210)), q.Y) : q;
+    }
     public override Rectangle TitleRect() => new(0, 0, Rect().Width, _lay.Get("titleH", 31));
     public override Point LayoutPos() => new(_lay.Get("x", 500), _lay.Get("y", 162));
 
@@ -128,6 +135,7 @@ public sealed class EquipWindow : UiWindow
             var occupied = slots.Select(s => s.Slot).ToHashSet();
             bool bottomLocked = BottomLocked();
             if (bottomLocked) occupied.Add("bottom");
+            if (_page == EquipPage.Equipment) AddTotemWindow(root);
             AddSlotNames(root, occupied);
             AddWorn(root, slots);
             if (bottomLocked) AddLockedBottom(root);
@@ -191,10 +199,30 @@ public sealed class EquipWindow : UiWindow
         root.AddChild(o);
     }
 
+    // The totem window (T-20261208121122): its own box on the left of the window, top aligned, drawn on the Equipment page only. The canvas carries the title and
+    // the three empty cells; the boxes are drawn and hit by SlotBox like the grid ones.
+    private void AddTotemWindow(GameObject root)
+    {
+        var o = new GameObject();
+        o.Add(new Rect(new Rectangle(_lay.Get("totemX", -210), _lay.Get("totemY", -8), _lay.Get("totemW", 198), _lay.Get("totemH", 127))));
+        o.Add(new Picture("ui/equip_totem.png", 0, 0));
+        root.AddChild(o);
+    }
+
     // Every empty box carries its part name; worn items draw over them.
     private void AddSlotNames(GameObject root, HashSet<string> occupied)
     {
         if (_page is not (EquipPage.Equipment or EquipPage.Outfits)) return;
+        if (_page == EquipPage.Equipment)
+            foreach (string box in EquipSlots.TotemBoxes)
+            {
+                if (occupied.Contains(box)) continue;
+                _game.LoadTexture($"ui/equip_slot_{box}.png");
+                var t = new GameObject { NoHit = true };
+                t.Add(new Rect(SlotBox(box)));
+                t.Add(new Picture($"ui/equip_slot_{box}.png", 0, 0));
+                root.AddChild(t);
+            }
         foreach (var (slot, cell) in (IsDeco ? DecoBoxes : EquipBoxes))
         {
             if (occupied.Contains(slot)) continue;
@@ -586,14 +614,37 @@ public sealed class EquipWindow : UiWindow
         if (_page is not (EquipPage.Equipment or EquipPage.Outfits)) return null;
         foreach (var (slot, cell) in IsDeco ? DecoBoxes : EquipBoxes)
             if (OnScreen(SlotBox(cell)).Contains(gx, gy)) return slot;
+        if (_page == EquipPage.Equipment)
+            foreach (string box in EquipSlots.TotemBoxes)
+                if (OnScreen(SlotBox(box)).Contains(gx, gy)) return box;
         return null;
+    }
+
+    // A worn totem in hand dropped on a totem box of this (front) window moves there; the totem that sits there takes its old box. A drop on its own box, or anywhere else, is not this: false.
+    internal bool DropTotem(int gx, int gy)
+    {
+        if (_page != EquipPage.Equipment || !_game.WornHeld || _game.Chara is not { } chara
+            || SlotAt(gx, gy) is not { } box || MushTownGame.RootOf(Scene.TopAt(gx, gy)) != Host
+            || !Progression.MoveTotem(chara, _game.WornHeldUid, EquipSlots.TotemNumber(box))) return false; // MoveTotem refuses box 0 (a box that is no totem box)
+        _game.ClearWornHand();
+        _game.GearChanged();
+        return true;
     }
 
     internal bool EquipmentPage => _page == EquipPage.Equipment;
     internal bool CashPage => IsDeco;
 
     // The box of one window slot: the page's table names its grid cell.
-    private Rectangle SlotBox(string slot) => SlotBox((IsDeco ? DecoBoxes : EquipBoxes)[slot]);
+    private Rectangle SlotBox(string slot) =>
+        EquipSlots.TotemNumber(slot) is > 0 and var totem ? TotemBox(totem) : SlotBox((IsDeco ? DecoBoxes : EquipBoxes)[slot]);
+
+    // The box of totem 1 to 3: in the totem window, so it hangs left of the window (a negative x).
+    private Rectangle TotemBox(int number)
+    {
+        int size = _lay.Get("slotSize", 42);
+        return new Rectangle(_lay.Get("totemX", -210) + _lay.Get("totemSlotX", 33) + (number - 1) * _lay.Get("totemSlotPitch", 45),
+            _lay.Get("totemY", -8) + _lay.Get("totemSlotY", 46), size, size);
+    }
 
     private Rectangle SlotBox(SlotCell cell)
     {
@@ -616,6 +667,7 @@ public sealed class EquipWindow : UiWindow
         if (_page == page) return;
         _game.ClearWornHand();
         _page = page;
+        Pos = ClampPos(Pos); // back on the Equipment page the totem window must fit
         _dmgSelCell = -1;
         _dmgDeleteIndex = -1;
         _dmgDeleteAsk = false;
@@ -626,7 +678,7 @@ public sealed class EquipWindow : UiWindow
     {
         foreach (string f in new[]
         {
-            "equip_bg.png", "deco_bg.png", "equip_panel.png", "equip_pet.png",
+            "equip_bg.png", "deco_bg.png", "equip_totem.png", "equip_panel.png", "equip_pet.png",
             "deco_panel.png", "deco_android.png", "deco_damage.png",
             "equip_deco.png", "deco_equip.png", "equip_close.png", "equip_disabled.png",
             "equip_symbol_n.png", "equip_symbol_h.png", "equip_symbol_p.png",
@@ -654,6 +706,7 @@ public partial class MushTownGame
     private bool _wornHeldCash;
 
     internal bool WornHeld => _wornHeldId != 0;
+    internal int WornHeldUid => _wornHeldUid;
 
     // A worn item can be picked up while neither hand holds anything. Any
     // later click is a drop or puts the piece back (HudBar handles that

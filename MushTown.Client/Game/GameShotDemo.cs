@@ -40,6 +40,7 @@ public partial class MushTownGame
     {
         var chara = _save!.Slots[_slot]!;
         chara.Gear = ItemData.StarterEquips.Select(id => chara.NewPiece(id)).ToList();
+        EquipSlots.SeatTotems(chara.Gear);
         foreach (int id in new[] { ItemData.LongSword, ItemData.LolicoArmor })
             DropDemoPiece(chara, id);
         if (extended)
@@ -221,6 +222,7 @@ public partial class MushTownGame
             KeyPresets = DemoPresets(),
         };
         chara.Gear = ItemData.StarterEquips.Select(id => chara.NewPiece(id)).ToList();
+        EquipSlots.SeatTotems(chara.Gear);
         Inventory.GiveCashDefaults(chara);
         Inventory.Ensure(chara);
         foreach (int id in new[] { ItemData.IslandRing, ItemData.LongSword, ItemData.LolicoArmor }.Concat(ItemData.DemoSlotGear)) Inventory.Add(chara, "equip", id, 1);

@@ -239,28 +239,58 @@ public static class Progression
     // occupies the top and bottom area, so it swaps out a top and pants, and a
     // top or pants swaps out an overall. The very pieces move (their Uid and enhancement stay), the old ones into the bag.
     // True when worn; false when no bag cell holds that Uid or the old pieces would not fit.
-    public static bool WearPiece(CharaSlot chara, int uid, IReadOnlyDictionary<int, ItemData> defs)
+    // totemBox (1 to 3) is the totem box the piece was dropped on; 0 = no box named (a double click): the first free one. A totem takes off only the piece in its box.
+    public static bool WearPiece(CharaSlot chara, int uid, IReadOnlyDictionary<int, ItemData> defs, int totemBox = 0)
     {
         if (Inventory.FindBagPiece(chara, uid) is not { } piece) return false;
         if (piece.IsTrace) return false; // an equipment trace cannot be worn: only recovered (T-20261207163806)
         var def = defs[piece.ItemId]; // callers only pass loaded equips (client boot proves their slots)
         chara.Gear ??= new List<EquipPiece>();
-        var old = Displaced(chara.Gear, def, defs);
+        int box = def.Slot == "To" ? TotemTarget(chara.Gear, totemBox) : 0;
+        var old = Displaced(chara.Gear, def, defs, box);
         // Removing the new piece frees one cell; the old pieces need one each.
         if (Inventory.Used(chara, "equip") - 1 + old.Count > Inventory.Capacity) return false;
         Inventory.RemovePiece(chara, uid);
         foreach (var oldPiece in old)
         {
             chara.Gear.Remove(oldPiece);
+            oldPiece.TotemBox = 0; // in the bag a totem has no box
             Inventory.AddPiece(chara, oldPiece); // the precheck above guarantees room
         }
+        piece.TotemBox = box;
         chara.Gear.Add(piece);
         return true;
     }
 
+    // The totem box (1 to 3) a new totem goes to: the asked one, else the first free one, else the first.
+    public static int TotemTarget(IReadOnlyList<EquipPiece> gear, int asked)
+    {
+        if (asked is >= 1 and <= 3) return asked;
+        for (int box = 1; box <= 3; box++)
+            if (!gear.Any(p => p.TotemBox == box && EquipSlots.IsTotem(p.ItemId))) return box;
+        return 1;
+    }
+
     // The worn pieces that wearing an item of this kind takes off (same slot; an overall takes a top and pants, a top or pants takes an overall).
-    public static List<EquipPiece> Displaced(IReadOnlyList<EquipPiece> gear, ItemData def, IReadOnlyDictionary<int, ItemData> defs) =>
-        gear.Where(worn => defs.TryGetValue(worn.ItemId, out var wd) && SameBodyArea(wd.Slot, def.Slot)).ToList();
+    // A totem takes off only the totem in its box (totemBox 0 = the first free box, or the first when all are full).
+    public static List<EquipPiece> Displaced(IReadOnlyList<EquipPiece> gear, ItemData def, IReadOnlyDictionary<int, ItemData> defs, int totemBox = 0)
+    {
+        if (def.Slot == "To")
+        {
+            int box = TotemTarget(gear, totemBox);
+            return gear.Where(worn => EquipSlots.IsTotem(worn.ItemId) && worn.TotemBox == box).ToList();
+        }
+        return gear.Where(worn => defs.TryGetValue(worn.ItemId, out var wd) && SameBodyArea(wd.Slot, def.Slot)).ToList();
+    }
+
+    // A worn totem goes to another totem box; the totem that sits there (if any) takes its old box.
+    public static bool MoveTotem(CharaSlot chara, int uid, int box)
+    {
+        if (chara.Gear?.FirstOrDefault(p => p.Uid == uid) is not { } piece || !EquipSlots.IsTotem(piece.ItemId) || box is < 1 or > 3 || piece.TotemBox == box) return false;
+        if (chara.Gear.FirstOrDefault(p => p != piece && EquipSlots.IsTotem(p.ItemId) && p.TotemBox == box) is { } other) other.TotemBox = piece.TotemBox;
+        piece.TotemBox = box;
+        return true;
+    }
 
     public static bool SameBodyArea(string? a, string? b) =>
         a == b
@@ -275,6 +305,7 @@ public static class Progression
         if (chara.Gear?.FirstOrDefault(p => p.Uid == uid) is not { } piece) return false;
         if (!Inventory.AddPiece(chara, piece)) return false; // bag full: stay worn
         chara.Gear.Remove(piece);
+        piece.TotemBox = 0;
         return true;
     }
 

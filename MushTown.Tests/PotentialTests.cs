@@ -22,6 +22,9 @@ public class PotentialTests
         [ItemData.StarterSecondary] = new() { ItemId = ItemData.StarterSecondary, Slot = "Si", ReqLevel = 130 },
         [ItemData.StarterHeart] = new() { ItemId = ItemData.StarterHeart, Slot = "Hc", ReqLevel = 100 },
         [ItemData.StarterBadge] = new() { ItemId = ItemData.StarterBadge, Slot = "Ba", ReqLevel = 200 },
+        [ItemData.StarterTotem1] = new() { ItemId = ItemData.StarterTotem1, Slot = "To", ReqLevel = 100 },
+        [ItemData.StarterTotem2] = new() { ItemId = ItemData.StarterTotem2, Slot = "To", ReqLevel = 100 },
+        [ItemData.StarterTotem3] = new() { ItemId = ItemData.StarterTotem3, Slot = "To", ReqLevel = 100 },
     };
 
     private static readonly Dictionary<string, int[][]> Band140 = new()
@@ -200,7 +203,7 @@ public class PotentialTests
         Assert.AreEqual(ItemData.StarterEquips.Length, chara.Gear!.Count);
         foreach (var piece in chara.Gear!)
         {
-            if (piece.ItemId == ItemData.StarterMedal) // the medal takes no potential
+            if (piece.ItemId == ItemData.StarterMedal || EquipSlots.IsTotem(piece.ItemId)) // the medal and the totems take no potential (nor flame)
             {
                 Assert.IsNull(piece.Enhance, $"piece {piece.ItemId}");
                 continue;

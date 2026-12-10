@@ -1,7 +1,8 @@
 {
-  "_help": "Which equipment slots can not take potential, a flame or Star Force (T-20261208161122). The WZ has no field for flame or Star Force, and for potential only the per-piece fields noPotential / fixedPotential (ItemData.NoPotential / FixedPotential), so the rest is a table here, by slot key (EquipSlots), with the pieces that break their slot's rule named by id. NoPotentialSlots: medal, pocket (and the totems, also Po), badge. PotentialPieces: the badges that do take potential in GMS (Ghost Ship Exorcist, Sengoku Hakase Badge, Shackles of Resentment x2, Inspector's Mapae; .dsh/research/badge.md 10.3). NoFlameSlots: secondary weapon, badge, medal, ring, shoulder, emblem, heart. NoStarSlots: emblem, medal (a badge is NOT here: a badge with potential takes stars).",
-  "NoPotentialSlots": [ "Me", "Po", "Ba" ],
+  "_help": "Which equipment slots can not take potential, a flame or Star Force (T-20261208161122). The WZ has no field for flame or Star Force, and for potential only the per-piece fields noPotential / fixedPotential (ItemData.NoPotential / FixedPotential), so the rest is a table here, by slot key (EquipSlots), with the pieces that break their slot's rule named by id. NoPotentialSlots: medal, pocket, badge and the totem (To: the totems are not pockets, the id prefix 0120 says so, T-20261208121122). PotentialPieces: the badges that do take potential in GMS (Ghost Ship Exorcist, Sengoku Hakase Badge, Shackles of Resentment x2, Inspector's Mapae; .dsh/research/badge.md 10.3). NoFlameSlots: secondary weapon, badge, medal, ring, shoulder, emblem, heart. NoStarSlots: emblem, medal, totem (a badge is NOT here: a badge with potential takes stars). NoEnhanceSlots: the pieces of these slots do not go into the enhancement window at all (the totem takes none of the three).",
+  "NoPotentialSlots": [ "Me", "Po", "Ba", "To" ],
   "PotentialPieces": [ 1182060, 1182273, 1182306, 1182307, 1182311 ],
-  "NoFlameSlots": [ "Si", "Ba", "Me", "Ri", "Sh", "Em", "Hc" ],
-  "NoStarSlots": [ "Em", "Me" ]
+  "NoFlameSlots": [ "Si", "Ba", "Me", "Ri", "Sh", "Em", "Hc", "To" ],
+  "NoStarSlots": [ "Em", "Me", "To" ],
+  "NoEnhanceSlots": [ "To" ]
 }

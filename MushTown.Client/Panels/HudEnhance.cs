@@ -419,9 +419,9 @@ public sealed class EnhanceWindow : UiWindow
     public bool TraceSlotContains(int gx, int gy) => IsTracePage && TraceSlotBox().Contains(gx, gy);
     public bool RecipientSlotContains(int gx, int gy) => IsTracePage && RecipientSlotBox().Contains(gx, gy);
 
-    // The pieces the window takes: any non-cash enhanceable equip, any slot (weapon or armor), never a cash cosmetic.
+    // The pieces the window takes: any non-cash equip, any slot (weapon or armor), never a cash cosmetic and never a totem.
     public bool CanEnhancePiece(int id) =>
-        _game.Items.TryGetValue(id, out var data) && data.Slot != null && !data.Cash;
+        _game.Items.TryGetValue(id, out var data) && data.Slot != null && !data.Cash && !EnhanceRules.NoEnhance(data);
 
     // The piece on show (worn or in the bag), null = nothing dropped in yet or it is gone.
     // While a result show plays this is the copy of the piece from before the attempt.
