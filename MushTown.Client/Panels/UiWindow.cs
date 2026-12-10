@@ -77,6 +77,16 @@ public abstract class UiWindow
         return o;
     }
 
+    // A one-line text that takes no click: its box (x, y, w, h, local to the parent), the alignment and the ink (white by default). The Hyper
+    // Stats and Inner Ability windows write their numbers and words with it.
+    internal static GameObject TextBox(string value, int x, int y, int w, int h, TextAlign align, Color? ink = null)
+    {
+        var o = new GameObject { NoHit = true };
+        o.Add(new Rect(new Rectangle(x, y, w, h)));
+        o.Add(new Text { Value = () => value, X = 0, W = w, Line = TextLine.Top, Align = align, Ink = ink ?? Color.White });
+        return o;
+    }
+
     // The same with one fixed picture (art is the whole png name, like Picture takes it).
     internal static GameObject FixedButton(Rectangle box, string art, Action onClick)
     {

@@ -65,6 +65,22 @@ public static class InnerAbility
         [AbilityKind.CooldownSkip] = new (int, int)?[] { null, null, (5, 10), (15, 20) },
     };
 
+    // The words a line shows: the name and the unit after the number (the format is 未核实: the wiki words, not a WZ string; the WZ has no
+    // Inner Ability text). A new word needs only its row here and in Ranges (and its stat records in Modifiers); the window reads LineText.
+    private static readonly Dictionary<AbilityKind, (string Name, string Unit)> Words = new()
+    {
+        [AbilityKind.Int] = ("INT", ""),
+        [AbilityKind.AllStats] = ("All Stats", ""),
+        [AbilityKind.Matt] = ("Magic ATT", ""),
+        [AbilityKind.Boss] = ("Boss Monster Damage", "%"),
+        [AbilityKind.CritRate] = ("Critical Rate", "%"),
+        [AbilityKind.BuffDuration] = ("Buff Duration", "%"),
+        [AbilityKind.CooldownSkip] = ("Cooldown Skip Chance", "%"),
+    };
+
+    // One line as the page writes it: "INT +15", "Boss Monster Damage +7%".
+    public static string LineText(AbilityLine line) => $"{Words[line.Kind].Name} +{line.Value}{Words[line.Kind].Unit}";
+
     public static (int Min, int Max)? Range(AbilityKind kind, PotentialGrade grade) => Ranges[kind][(int)grade - 1];
 
     // The words a line of that grade can carry.

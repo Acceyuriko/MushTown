@@ -242,13 +242,8 @@ public sealed class HyperStatWindow : UiWindow
     // The points in hand: the WZ gives font:remainPoint this grey blue.
     private static readonly Color HeldInk = new(156, 173, 179);
 
-    private static GameObject Number(string value, int x, int y, int w, TextAlign align, Color? ink = null)
-    {
-        var o = new GameObject { NoHit = true };
-        o.Add(new Rect(new Rectangle(x, y, w, _lay.Get("textH", 12))));
-        o.Add(new Text { Value = () => value, X = 0, W = w, Line = TextLine.Top, Align = align, Ink = ink ?? Color.White });
-        return o;
-    }
+    private static GameObject Number(string value, int x, int y, int w, TextAlign align, Color? ink = null) =>
+        TextBox(value, x, y, w, _lay.Get("textH", 12), align, ink);
 
     // A button that is only usable while live: its art and its click then, the greyed art (<stem>_d.png) and no click when not.
     private static GameObject PopButton(Rectangle box, string stem, bool live, Action onClick)

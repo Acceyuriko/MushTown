@@ -294,6 +294,24 @@ public class InnerAbilityTests
         Assert.AreEqual(1.0, DamageChain.DamageMultiplier(snap, boss: false), 1e-9, "Boss damage does not touch a normal monster");
     }
 
+    // The page's one text table (T-20261210094713): every word has a row (a new word without one throws here), and a % word ends with a %.
+    [TestMethod]
+    public void LineText_EveryWordHasItsFormat()
+    {
+        var expect = new Dictionary<AbilityKind, string>
+        {
+            [AbilityKind.Int] = "INT +15",
+            [AbilityKind.AllStats] = "All Stats +15",
+            [AbilityKind.Matt] = "Magic ATT +15",
+            [AbilityKind.Boss] = "Boss Monster Damage +15%",
+            [AbilityKind.CritRate] = "Critical Rate +15%",
+            [AbilityKind.BuffDuration] = "Buff Duration +15%",
+            [AbilityKind.CooldownSkip] = "Cooldown Skip Chance +15%",
+        };
+        foreach (var kind in Enum.GetValues<AbilityKind>())
+            Assert.AreEqual(expect[kind], InnerAbility.LineText(L(kind, 15, PotentialGrade.Epic)), kind.ToString());
+    }
+
     // Each word's bucket and key (one source of numbers: the line's own Value).
     [TestMethod]
     public void Modifiers_EachWordGivesItsRecordsInItsBucket()

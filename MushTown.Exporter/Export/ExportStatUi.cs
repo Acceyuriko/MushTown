@@ -45,6 +45,13 @@ public static partial class Export
             ("normal", "_n"), ("mouseOver", "_h"), ("pressed", "_p"),
         })
             files.Add(($"UICharacterInfo.img/common/detailStat/button:hyper/{state}/0", $"hyper_btn{suffix}.png"));
+        // The Ability button (T-20261210094713): it opens the Inner Ability page; it is greyed only below level 50 (the WZ tip "Abilities
+        // unlock at Lv. 50."), and this game starts at 200, so its disabled art is not exported either. Origin 343,-410.
+        foreach ((string state, string suffix) in new[]
+        {
+            ("normal", "_n"), ("mouseOver", "_h"), ("pressed", "_p"),
+        })
+            files.Add(($"UICharacterInfo.img/common/detailStat/button:ability/{state}/0", $"ability_btn{suffix}.png"));
         // The item tooltip frame: four corners, four edges, one center.
         foreach (string piece in new[] { "nw", "ne", "sw", "se", "n", "s", "w", "e", "c" })
             files.Add(($"UIToolTip.img/Default/frame/flexible/{piece}", $"tip_{piece}.png"));

@@ -224,11 +224,12 @@ public partial class MushTownGame
     }
 
     // A reroll changed the Inner Ability lines or the Honor EXP: they live in the save, and their stat records (InnerAbility.Modifiers)
-    // change the snapshot, so the Build is sent again like after HyperChanged (T-20261210094712). The windows are in the next tickets.
+    // change the snapshot, so the Build is sent again like after HyperChanged (T-20261210094712). The Inner Ability page redraws; the reroll window is the next ticket.
     internal void AbilityChanged()
     {
         SaveChara();
         PushBuild();
+        if (WindowFor(HotkeyAction.Ability) is { } window) window.Dirty = true;
     }
 
     // The final damage % the current snapshot gives (what the Build carries). It drops when an Arcane Overdrive stage drops: the timed buff count stays the same, so the count alone cannot tell the judge.

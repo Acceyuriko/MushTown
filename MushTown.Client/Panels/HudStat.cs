@@ -38,7 +38,7 @@ public partial class MushTownGame
         {
             "charinfo_main.png", "stat_win.png", "stat_statbar.png", "stat_name.png", "stat_x.png", "stat_page.png",
             "stat_label_main.png", "stat_label_mp.png", "stat_label_attack.png", "stat_label_utility.png", "stat_label_defense.png",
-            "hyper_btn_n.png", "hyper_btn_h.png", "hyper_btn_p.png",
+            "hyper_btn_n.png", "hyper_btn_h.png", "hyper_btn_p.png", "ability_btn_n.png", "ability_btn_h.png", "ability_btn_p.png",
             "tip_nw.png", "tip_ne.png", "tip_sw.png", "tip_se.png", "tip_n.png", "tip_s.png",
             "tip_w.png", "tip_e.png", "tip_c.png",
             "etip_top.png", "etip_mid.png", "etip_btm.png", "etip_line.png", "etip_icon_base.png", "etip_icon_shade.png", "etip_star_empty.png", "etip_star.png",
@@ -123,6 +123,10 @@ public partial class MushTownGame
         // (UICharacterInfo.img/common/detailStat/button:hyper, its origin 1,-410).
         body.AddChild(UiWindow.ImageButton(new Rectangle(bx + _statLay.Get("hyperX", -1), by + _statLay.Get("hyperY", 410),
             _statLay.Get("hyperW", 106), _statLay.Get("hyperH", 24)), "ui/hyper_btn", ToggleHyperWindow));
+        // The Ability button at the bottom-right of the page (T-20261210094713): it opens the Inner Ability page
+        // (UICharacterInfo.img/common/detailStat/button:ability, its origin 343,-410).
+        body.AddChild(UiWindow.ImageButton(new Rectangle(bx + _statLay.Get("abilityX", 343), by + _statLay.Get("abilityY", 410),
+            _statLay.Get("abilityW", 106), _statLay.Get("abilityH", 24)), "ui/ability_btn", ToggleAbilityWindow));
     }
 
     // One stat column: the hover box (x, w) and the number spot (vx).

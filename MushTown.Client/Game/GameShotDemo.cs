@@ -123,6 +123,28 @@ public partial class MushTownGame
         }
     }
 
+    // The --screen inner / innerlegendary shots: the Inner Ability page on a level 200 character. inner shows what a new character has
+    // (Epic total, All Stats +15 / +5 / +5, 1,000,000 Honor EXP); innerlegendary stages a Legendary total with a Unique and an Epic
+    // line below it and a used-up Honor EXP, so the title bar and the line bars show the other grade colors and the % words show.
+    private void PoseInnerShot(string screen)
+    {
+        var chara = _save!.Slots[_slot]!;
+        chara.Level = Progression.StartLevel;
+        InnerAbility.EnsureDefaults(chara); // the demo slot is hand-made and has no Inner Ability: only these shots give it the defaults a new character gets, so every other shot stays as it was
+        if (screen == "innerlegendary")
+        {
+            chara.AbilityGrade = PotentialGrade.Legendary;
+            chara.AbilityLines = new List<AbilityLine>
+            {
+                new() { Kind = AbilityKind.Boss, Value = 18, Grade = PotentialGrade.Legendary },
+                new() { Kind = AbilityKind.CritRate, Value = 17, Grade = PotentialGrade.Unique },
+                new() { Kind = AbilityKind.Matt, Value = 9, Grade = PotentialGrade.Epic },
+            };
+            chara.Honor = 987_654;
+        }
+        ShowWindow(HotkeyAction.Ability);
+    }
+
     // The shot dummy: Astra holds the Lv.7 character plus a mage, Blackveil is empty.
     private static SaveStore DemoStore(int skin = 0)
     {

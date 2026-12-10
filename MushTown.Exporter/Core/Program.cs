@@ -14,7 +14,7 @@ using MushTown.Exporter;
 //   sound    [OutDir]                        export only the sounds
 //   vcore    [OutDir]                        export only the V Matrix node table (assets/vmatrix.json)
 //   symbols  [OutDir]                        export only the six Arcane Symbols (assets/item/1712001..6.json + icons)
-//   panel    <name> [OutDir]                  export one panel's art (inventory|equip|hyper|enhance|stat|skill|passive|quest|map|keys|menu|quickmenu|chat|shop|buff|guide|party|cashshop|loading|vmatrix)
+//   panel    <name> [OutDir]                  export one panel's art (inventory|equip|hyper|ability|enhance|stat|skill|passive|quest|map|keys|menu|quickmenu|chat|shop|buff|guide|party|cashshop|loading|vmatrix)
 //   questscan <npcid> [<npcid>...]       list quests starting/ending at these NPCs
 //   pick item <folder> <prefix>          list Character part ids with names
 //   pick hair <out.png> <id,id,...>       contact sheet of the doll per hair
@@ -93,6 +93,11 @@ using MushTown.Exporter;
 //             a row's plus button and the reset button in four states, the 212x230 level up popup with its Level Up (194x36) and
 //             plus / minus / MAX buttons, the popup's close X, and the 17 terms' names, descriptions and next-level sentences from
 //             String.wz/Skill.img (ui/hyper_desc.json; see ExportHyperUi.cs). Its way in, the stat window's hyper button, rides with `panel stat`.
+//           - panel ability exports the Inner Ability page (UI/UICharacterInfo.img/local/detailStat/ability, T-20261210094713): the
+//             246x191 frame, the four grade title bars, the four grade line bars, the Reset button in four states and the close X
+//             in three (ui/ability_*.png, 16 files; see ExportAbilityUi.cs). Its way in, the stat window's Ability button
+//             (ui/ability_btn_n/_h/_p.png), rides with `panel stat`. After pulling the ticket run `panel ability` and `panel stat`
+//             (or `export`); the Inner Ability page and the stat window's Ability button fail when one of them is missing.
 //   export (or `panel equip`) - the equipment window's SYMBOL button (UIEquip.img/Equip/EquipTab/button:symbol, T-20261114000522):
 //           assets/ui/equip_symbol_n/_h/_p.png. The button opens the Arcane Equipment window and is never disabled; the
 //           equipment page fails when one of the three is missing.
@@ -203,7 +208,7 @@ switch (cmd)
     case "panel":
         if (args.Length < 2)
         {
-            Console.WriteLine("usage: panel <inventory|equip|hyper|stat|skill|passive|quest|map|keys|menu|quickmenu|chat|shop|buff|guide|party|cashshop|death|damageskin|loading|vmatrix|arc> [OutDir]");
+            Console.WriteLine("usage: panel <inventory|equip|hyper|ability|stat|skill|passive|quest|map|keys|menu|quickmenu|chat|shop|buff|guide|party|cashshop|death|damageskin|loading|vmatrix|arc> [OutDir]");
             Environment.ExitCode = 1;
             return;
         }
