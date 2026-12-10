@@ -20,6 +20,7 @@ public sealed record ShotOptions
     public int Job { get; set; } // --job <id>: which class the shot poses (stat and skill shots: the demo plays it)
     public int SkillTab { get; set; } = 1; // --skilltab: which tab the skill window opens on (0 beginner, 1 Warrior, ...)
     public EnhancePage? Tab { get; set; } // --tab <star|flame|potential|trace>: which page the enhancement window opens on (null = Star Force)
+    public bool FlameTiers { get; set; } // --flametiers (with --screen equipui or enhance): the staged flame lines are four lines of tiers T4, T5, T6 and T7, in an unsorted order (the page and the Black flame's screen sort them by name and color them by tier)
     public int FlameRoll { get; set; } = -1; // --flameroll <seed> (with --screen equipui or enhance): the flame lines are a real Flame.RollFlame of that seed, per piece (-1 = staged lines)
     public bool Weapon { get; set; } // --weapon (with --screen enhance): the posed piece is the worn weapon, not the first worn piece
     public bool FlamePct { get; set; } // --flamepct (with --screen equipui or enhance): the staged flame lines are the percent set (All Stats, Boss Damage, Damage, Speed, Jump, Max MP) instead of the point set

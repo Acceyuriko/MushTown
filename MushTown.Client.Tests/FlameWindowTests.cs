@@ -262,6 +262,90 @@ public class FlameWindowTests
         }
     }
 
+    // T-20261208093339: the Flame page shows the lines sorted by name, each in the color of its tier (T4..T7 the Rare, Epic, Unique and Legendary potential colors, T1..T3 the page's plain grey); the piece
+    // keeps the lines as they were rolled.
+    [TestMethod]
+    public void FlamePage_ShowsTheLinesSortedByName_InTheirTierColors()
+    {
+        var (game, window, _, piece) = Setup(100_000_000);
+        using (game)
+        {
+            var rolled = new List<EnhanceLine>
+            {
+                new(StatKey.STR, StatValueType.FLAT, 20, 5, StatKey.DEX), new(StatKey.MAX_HP, StatValueType.FLAT, 2520, 6), new(StatKey.MATT, StatValueType.FLAT, 7, 7),
+                new(StatKey.INT, StatValueType.FLAT, 32, 4), new(StatKey.DEX, StatValueType.FLAT, 16, 2),
+            };
+            piece.Enhance!.Flame = rolled.ToList();
+            window.ShowPage(EnhancePage.Flame);
+            window.Sync();
+
+            var names = new[] { "DEX", "INT", "Magic ATT", "Max HP", "STR, DEX" };
+            var rows = Nodes(window.Host.Children[0]).Where(o => o.Get<Text>() is { } t && names.Contains(t.Value())).OrderBy(o => o.Get<Rect>()!.Screen.Y).ToList();
+            CollectionAssert.AreEqual(names, rows.Select(o => o.Get<Text>()!.Value()).ToArray(), "sorted by name, top to bottom");
+            var grey = new Microsoft.Xna.Framework.Color(190, 208, 211);
+            CollectionAssert.AreEqual(new[] { grey, PotentialInk.Grade[0], PotentialInk.Grade[3], PotentialInk.Grade[2], PotentialInk.Grade[1] },
+                rows.Select(o => o.Get<Text>()!.Ink).ToArray(), "T2 grey, T4 Rare, T7 Legendary, T6 Unique, T5 Epic");
+            CollectionAssert.AreEqual(rolled, piece.Enhance.Flame, "the piece keeps its own order");
+        }
+    }
+
+    // The tier to color table: T4, T5, T6, T7 are the four potential grade colors (the tooltip's own), T1..T3 the plain color that is passed in.
+    [TestMethod]
+    public void FlameTierInk_T4ToT7ArePotentialGradeColors_BelowIsPlain()
+    {
+        var plain = new Microsoft.Xna.Framework.Color(1, 2, 3);
+        foreach (int tier in new[] { 1, 2, 3 }) Assert.AreEqual(plain, PotentialInk.OfFlameTier(tier, plain), $"T{tier}");
+        Assert.AreEqual(4, PotentialInk.Grade.Length);
+        for (int tier = 4; tier <= 7; tier++) Assert.AreEqual(PotentialInk.Grade[tier - 4], PotentialInk.OfFlameTier(tier, plain), $"T{tier}");
+        Assert.AreEqual(new Microsoft.Xna.Framework.Color(102, 255, 255), PotentialInk.Grade[0], "Rare");
+        Assert.AreEqual(new Microsoft.Xna.Framework.Color(204, 255, 0), PotentialInk.Grade[3], "Legendary");
+    }
+
+    // The Black flame's screen shows both cards sorted by name; the roll the right card writes keeps the order it was rolled in.
+    [TestMethod]
+    public void BlackFlameScreen_ShowsBothCardsSorted_AndTheWriteKeepsTheRolledOrder()
+    {
+        var (game, window, _, piece) = Setup(100_000_000);
+        using (game)
+        {
+            var oldLines = new List<EnhanceLine> { new(StatKey.STR, StatValueType.FLAT, 24, 3), new(StatKey.DEX, StatValueType.FLAT, 24, 3), new(StatKey.DAMAGE_PCT, StatValueType.FLAT, 2, 2), new(StatKey.ALL_STATS_PCT, StatValueType.PERCENT, 3, 3) };
+            var rolled = new List<EnhanceLine> { new(StatKey.MAX_HP, StatValueType.FLAT, 840, 2), new(StatKey.MATT, StatValueType.FLAT, 3, 3), new(StatKey.INT, StatValueType.FLAT, 32, 4), new(StatKey.STR, StatValueType.FLAT, 16, 4, StatKey.DEX) };
+            piece.Enhance!.Flame = oldLines.ToList();
+
+            var show = (PotentialChoiceShow)Call(window, "StartFlameChoice", piece, rolled)!;
+
+            CollectionAssert.AreEqual(new[] { "All Stats", "DEX", "Damage", "STR" }, show.BeforeLines.Select(EnhanceText.Name).ToArray());
+            CollectionAssert.AreEqual(new[] { "INT", "Magic ATT", "Max HP", "STR, DEX" }, show.AfterLines.Select(EnhanceText.Name).ToArray());
+            CollectionAssert.AreEqual(oldLines, piece.Enhance.Flame, "nothing is written by showing it");
+            window.EndChoice(apply: true);
+            CollectionAssert.AreEqual(rolled, piece.Enhance.Flame, "the new card writes the roll as rolled, not sorted");
+        }
+    }
+
+    // The window cannot be closed while a flame show plays (Esc, the key, the icon); the Black flame's screen opens when the show ends and Esc keeps the old lines.
+    [TestMethod]
+    public void Hide_DoesNothingWhileTheShowPlays()
+    {
+        foreach (var flame in new[] { RebirthFlame.Eternal, RebirthFlame.Black })
+        {
+            var (game, window, _, _) = Setup(100_000_000);
+            using (game)
+            {
+                Set(window, "_flameKind", flame);
+                window.Show = true;
+                Call(window, "TryRerollFlame");
+                window.Hide();
+                Assert.IsTrue(window.Show, flame + ": still open");
+                Assert.IsNotNull(Get<EnhanceFxPlay>(window, "_play"), "the show goes on");
+                window.Sync();
+                EndShow(window);
+                if (flame == RebirthFlame.Black) window.EndChoice(apply: false);
+                window.Hide();
+                Assert.IsFalse(window.Show, flame + ": closes after the show");
+            }
+        }
+    }
+
     private static GameObject FullHost(MushTownGame game) => TestGame.Get<GameObject>(game, "_fullHost");
 
     private static string PickLine(EnhanceWindow window) =>

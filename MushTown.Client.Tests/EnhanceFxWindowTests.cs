@@ -114,6 +114,24 @@ public class EnhanceFxWindowTests
         }
     }
 
+    // The window cannot be closed while the Star Force show plays (Hide is what Esc, the key and the icon call); after it ended it closes.
+    [TestMethod]
+    public void Hide_DoesNothingWhileTheShowPlays()
+    {
+        var (game, window, _, _) = Setup();
+        using (game)
+        {
+            window.Show = true;
+            Call(window, "Attempt", 0.0);
+            window.Hide();
+            Assert.IsTrue(window.Show);
+            Assert.IsNotNull(Get<EnhanceFxPlay?>(window, "_play"), "the show goes on");
+            RunShowToTheEnd(window);
+            window.Hide();
+            Assert.IsFalse(window.Show);
+        }
+    }
+
     [TestMethod]
     public void ClosingTheWindow_DropsTheShow_ButNotTheResult()
     {

@@ -58,6 +58,13 @@ public static class EnhanceSound
         return cues;
     }
 
+    // The sounds of a Trace Restoration transfer (T-20261208093339, Enchant.img/sound/traceTransfer/keep): the item light's charge at the click, and the common success banner word sound where the banner starts.
+    public static List<(int Ms, string Key)> TraceCues(EnhanceFxShow show) => new()
+    {
+        (0, "ench_tt_item_keep"),
+        (show.Text.StartMs, Text(show.Band, "success")),
+    };
+
     // The full-screen high-star show (EnhanceFullShow, T-20261207174532): one one-shot intro per phase and one looped track per phase. The
     // wait phase has two loop tracks; the window picks one at random when the show starts (the official rule is 未核实; the user chose
     // random on 2026-12-07). fail / protected never reach this show, so only success and destroy have result pairs.

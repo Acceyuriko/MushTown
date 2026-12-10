@@ -152,13 +152,13 @@ public partial class MushTownGame
         {
             var equip = (EquipWindow)WindowFor(HotkeyAction.Equip)!;
             if (shotScreen == "decorations") equip.ShowOutfits();
-            if (shotScreen == "equipui" && (_shot.Stars >= 0 || _shot.Flame || _shot.FlamePct || _shot.FlameRoll >= 0 || _shot.Potential != PotentialGrade.None)) // the worn pieces carry the staged numbers the tooltip shows (hover one)
+            if (shotScreen == "equipui" && (_shot.Stars >= 0 || _shot.Flame || _shot.FlamePct || _shot.FlameRoll >= 0 || _shot.FlameTiers || _shot.Potential != PotentialGrade.None)) // the worn pieces carry the staged numbers the tooltip shows (hover one)
                 foreach (var worn in _save!.Slots[_slot]!.Gear!)
                     worn.Enhance = new EquipEnhance
                     {
                         Stars = Math.Max(0, _shot.Stars),
                         // A flame only sits on a flameable part: no lines on a cash ring or another no-flame slot.
-                        Flame = (_shot.Flame || _shot.FlamePct || _shot.FlameRoll >= 0) && Flame.CanFlame(_items[worn.ItemId]) ? StagedFlameOf(_items[worn.ItemId]) : new List<EnhanceLine>(),
+                        Flame = (_shot.Flame || _shot.FlamePct || _shot.FlameRoll >= 0 || _shot.FlameTiers) && Flame.CanFlame(_items[worn.ItemId]) ? StagedFlameOf(_items[worn.ItemId]) : new List<EnhanceLine>(),
                         Grade = _shot.Potential,
                         Potential = _shot.Potential == PotentialGrade.None ? new List<EnhanceLine>()
                             : worn.ItemId == ItemData.StarterHat ? HatPotential() : StagedPotential(_shot.Potential),
@@ -261,6 +261,7 @@ public partial class MushTownGame
                 enh.SelectRecipient(rec.Uid);
             }
             if (shotScreen == "tracetransferdone") enh.RunTransferForShot();
+            else if (_shot.Fx == "transfer") enh.ShowTransferForShot(_shot.Flyms); // --fx transfer: the show of the transfer over the pair, at the --flyms moment
         }
         if (_shot.PassiveLv) _save!.Slots[_slot]!.AbilityLines = new List<AbilityLine> { new() { Kind = AbilityKind.PassiveLevel, Value = 1, Grade = PotentialGrade.Legendary } }; // --passivelv: Passive Skills +Level, read by the skill window
         if (shotScreen is "skill" or "skillscroll") { _showSkill = true; _skillTab = _shot.SkillTab; PoseVLevel(); }
@@ -509,7 +510,16 @@ public partial class MushTownGame
 
     // The flame lines a shot puts on a piece: a real roll of the --flameroll seed, the percent set (--flamepct) or the point set (the default).
     private List<EnhanceLine> StagedFlameOf(ItemData item) =>
-        _shot.FlameRoll >= 0 ? Flame.RollFlame(item, new Random(_shot.FlameRoll)) : _shot.FlamePct ? StagedPctFlame(item) : StagedFlame();
+        _shot.FlameRoll >= 0 ? Flame.RollFlame(item, new Random(_shot.FlameRoll)) : _shot.FlameTiers ? StagedTierFlame() : _shot.FlamePct ? StagedPctFlame(item) : StagedFlame();
+
+    // The staged lines of --flametiers: one line of each tier T4..T7, the values of the 140 tables, in an order that sorting by name changes (it gives INT, Magic ATT, Max HP, STR + DEX).
+    private static List<EnhanceLine> StagedTierFlame() => new()
+    {
+        new(StatKey.STR, StatValueType.FLAT, 20, 5, StatKey.DEX),
+        new(StatKey.MAX_HP, StatValueType.FLAT, 2520, 6),
+        new(StatKey.MATT, StatValueType.FLAT, 7, 7),
+        new(StatKey.INT, StatValueType.FLAT, 32, 4),
+    };
 
     // The staged percent flame lines (--flamepct): what a percent roll would give, with the values of the tier tables of the report (All Stats T x 1%, Boss Damage T x 2%, Damage T x 1%, Speed and Jump T x 1, Max MP as Max HP).
     // A weapon has Boss Damage and Damage, any other piece Speed and Jump.

@@ -41,6 +41,28 @@ public class EnhanceFullWindowTests
 
     private static int StarsOnShow(EnhanceWindow window) => ((EquipEnhance?)Call(window, "Enhance"))?.Stars ?? 0;
 
+    // The window cannot be closed while the full-screen show plays; after the show it closes.
+    [TestMethod]
+    public void Hide_DoesNothingWhileTheFullScreenShowPlays()
+    {
+        var (game, window, _, _) = Setup(19);
+        using (game)
+        {
+            window.Show = true;
+            Call(window, "Attempt", 0.0);
+            window.Hide();
+            Assert.IsTrue(window.Show);
+            Assert.IsTrue(FullHost(game).Enabled, "the show goes on");
+            Wait(game, 1.3f);
+            ClickShow(game);
+            Wait(game, 2.1f);
+            ClickShow(game);
+            Assert.IsFalse(FullHost(game).Enabled);
+            window.Hide();
+            Assert.IsFalse(window.Show);
+        }
+    }
+
     [TestMethod]
     public void SuccessTo20_PlaysTheFullScreenShow_AndTheWindowShowsTheRealStarsAfterIt()
     {

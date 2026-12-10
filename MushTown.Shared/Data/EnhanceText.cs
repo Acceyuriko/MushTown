@@ -33,6 +33,10 @@ public static class EnhanceText
         _ => key.ToString(),
     };
 
+    // The lines in the order the flame page and the Black flame's keep/replace screen show them (T-20261208093339): by the whole display name, case-sensitive ordinal (a capital before a small letter:
+    // "DEX" before "Damage"; "STR" before "STR, DEX"). Display only: the piece keeps its lines in the order they were rolled (RollFlame, the save), and the tooltip and the potential lines are not sorted.
+    public static List<EnhanceLine> Sorted(IEnumerable<EnhanceLine> lines) => lines.OrderBy(Name, StringComparer.Ordinal).ToList();
+
     // The name(s) of a line: "STR", or "STR, DEX" for a double-stat flame.
     public static string Name(EnhanceLine line) => line.Key2 is { } key2 ? Name(line.Key) + ", " + Name(key2) : Name(line.Key);
 

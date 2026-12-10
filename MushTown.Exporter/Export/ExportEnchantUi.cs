@@ -143,6 +143,8 @@ public static partial class Export
         }
         foreach (string flame in new[] { "eternal", "black" })
             data.Flame[flame] = FxFrames(ui, $"Enchant.img/effect/bonusStat/{flame}/try/itemIcon/front", Path.Combine(dir, $"f_{flame}_item"), ref pictures);
+        // The Trace Restoration transfer's light around the item (effect/traceTransfer/keep/itemIcon, 18 frames, t_keep_item_<i>.png, T-20261208093339); its banner word is the band 2 success word above.
+        data.TraceKeep = FxFrames(ui, "Enchant.img/effect/traceTransfer/keep/itemIcon", Path.Combine(dir, "t_keep_item"), ref pictures);
         // The Potential rerolls' lights (effect/potential/<grade>: try and success/2, each itemIcon/front, 12 frames, p_<grade>_<try|rank>_item_<i>.png) and the rank-up banner word (success/2/textScreen, 10 frames,
         // p_<grade>_rank_text_<i>.png: the grades have their own colours of the word). Legendary has no success/2. success/0 and success/1 are not exported: a plain reroll plays only the try (T-20261209163457).
         foreach (string grade in new[] { "rare", "epic", "unique", "legendary" })

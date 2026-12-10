@@ -129,8 +129,16 @@ public abstract class UiWindow
     // The game closed the window (Esc). A window with a draft throws it away.
     public virtual void OnClosed() { }
 
-    // Close the window: the content hook first, then the flag. (A window that writes the two steps itself does the same thing.)
-    public void Hide() { OnClosed(); Show = false; }
+    // Whether Hide may close the window now (Esc, the key and the menu icon all close through Hide). A window that must not be closed in the middle of something says no.
+    public virtual bool CanClose => true;
+
+    // Close the window: the content hook first, then the flag. (A window that writes the two steps itself does the same thing.) Does nothing while CanClose is false.
+    public void Hide()
+    {
+        if (!CanClose) return;
+        OnClosed();
+        Show = false;
+    }
 
     // A part of the window that drags on its own (the Hyper Stats level up popup): the game calls it every frame, with the mouse
     // button in held, next to the title drag.

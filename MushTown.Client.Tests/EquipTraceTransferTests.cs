@@ -16,6 +16,21 @@ public class EquipTraceTransferTests
     private static object? Call(object o, string method, params object[] args) =>
         o.GetType().GetMethod(method, BindingFlags.NonPublic | BindingFlags.Instance)!.Invoke(o, args);
 
+    // A Transfer click plays the show first and does the transfer when it ends: this clicks, then lets the show run out (the layer's clock jumps past its end).
+    private static void Transfer(EnhanceWindow window)
+    {
+        Call(window, "TryTransfer");
+        window.Sync();
+        Nodes(window.Host.Children[0]).Select(o => o.Get<EnhanceFxLayer>()).Single(l => l != null)!.Update(5f);
+    }
+
+    private static List<GameObject> Nodes(GameObject o)
+    {
+        var found = new List<GameObject> { o };
+        foreach (var child in o.Children) found.AddRange(Nodes(child));
+        return found;
+    }
+
     // The window's own answer for "can the two chosen pieces transfer": its note is null when yes.
     private static bool CanTransfer(EnhanceWindow window) => Call(window, "TransferNote") is null;
 
@@ -65,7 +80,7 @@ public class EquipTraceTransferTests
             using (rig.Game)
             {
                 Assert.IsTrue(CanTransfer(rig.Window), $"{breakStars} stars can transfer");
-                Call(rig.Window, "TryTransfer");
+                Transfer(rig.Window);
                 Assert.AreEqual(expected, rig.Recipient.Enhance!.Stars, $"a {breakStars}-star break restores to {expected}");
             }
         }
@@ -78,7 +93,7 @@ public class EquipTraceTransferTests
         var rig = Setup(22, recStars: 10);
         using (rig.Game)
         {
-            Call(rig.Window, "TryTransfer");
+            Transfer(rig.Window);
 
             Assert.AreEqual(PotentialGrade.Epic, rig.Recipient.Enhance!.Grade, "the trace's grade wins");
             CollectionAssert.AreEqual(Potential(9), rig.Recipient.Enhance.Potential, "the trace's potential wins");
@@ -86,6 +101,73 @@ public class EquipTraceTransferTests
             Assert.AreEqual(17, rig.Recipient.Enhance.Stars, "and the table's stars");
             Assert.IsNull(Inventory.FindBagPiece(rig.Chara, rig.Trace.Uid), "the trace is gone from the bag");
             Assert.AreEqual(1, Inventory.Used(rig.Chara, "equip"), "the bag keeps only the recipient");
+        }
+    }
+
+    // T-20261208093339: the click starts the show (the light and the success word, their two sounds), holds the clicks (the pair cannot be changed) and changes nothing yet; when the show ends the trace
+    // is used up and the recipient is restored.
+    [TestMethod]
+    public void Transfer_PlaysTheShowFirst_HoldsTheClicks_AndDoesTheTransferAtTheEnd()
+    {
+        var rig = Setup(22, recStars: 10);
+        using (rig.Game)
+        {
+            Call(rig.Window, "TryTransfer");
+
+            var play = (EnhanceFxPlay)typeof(EnhanceWindow).GetField("_play", BindingFlags.NonPublic | BindingFlags.Instance)!.GetValue(rig.Window)!;
+            Assert.IsNotNull(play.Show, "the show plays");
+            CollectionAssert.AreEqual(new[] { "ench_tt_item_keep", "ench_sf_succ_text_3" }, play.Cues.Select(c => c.Key).ToArray(), "the light's charge, then the success word");
+            Assert.AreEqual(10, rig.Recipient.Enhance!.Stars, "nothing is changed while it plays");
+            Assert.IsNotNull(Inventory.FindBagPiece(rig.Chara, rig.Trace.Uid), "the trace is still there");
+            Assert.IsFalse(rig.Window.SelectTrace(rig.Trace.Uid), "the pair cannot be changed during the show");
+            Assert.IsFalse(rig.Window.SelectRecipient(rig.Recipient.Uid));
+            rig.Window.Sync();
+            Assert.IsTrue(Nodes(rig.Window.Host.Children[0]).Any(o => o.Get<Button>() is { Kind: ButtonKind.Silent } && o.Get<Rect>()!.Size.X == rig.Window.Rect().Width), "a silent cover takes the clicks");
+
+            Nodes(rig.Window.Host.Children[0]).Select(o => o.Get<EnhanceFxLayer>()).Single(l => l != null)!.Update(5f);
+
+            Assert.AreEqual(17, rig.Recipient.Enhance.Stars, "the show ended: the transfer is done");
+            Assert.IsNull(Inventory.FindBagPiece(rig.Chara, rig.Trace.Uid), "the trace is used up");
+        }
+    }
+
+    // The window cannot be closed while the show plays (Esc, the key and the icon all close through Hide): it stays open, the show goes on and the transfer is done at its end; then it closes.
+    [TestMethod]
+    public void Transfer_TheWindowCannotBeClosedDuringTheShow_TheTransferIsStillDone()
+    {
+        var rig = Setup(22, recStars: 10);
+        using (rig.Game)
+        {
+            rig.Window.Show = true;
+            Call(rig.Window, "TryTransfer");
+
+            rig.Window.Hide();
+
+            Assert.IsTrue(rig.Window.Show, "still open");
+            Assert.AreEqual(10, rig.Recipient.Enhance!.Stars, "the show goes on: nothing done yet");
+            rig.Window.Sync();
+            Nodes(rig.Window.Host.Children[0]).Select(o => o.Get<EnhanceFxLayer>()).Single(l => l != null)!.Update(5f);
+            Assert.AreEqual(17, rig.Recipient.Enhance.Stars, "the transfer is done at the end");
+            rig.Window.Hide();
+            Assert.IsFalse(rig.Window.Show, "after the show it closes");
+        }
+    }
+
+    // The bag is not held during the show: if the recipient is dropped or sold meanwhile, the show ends without a crash, nothing is transferred and the trace stays.
+    [TestMethod]
+    public void Transfer_RecipientGoneDuringTheShow_DoesNothing()
+    {
+        var rig = Setup(22, recStars: 10);
+        using (rig.Game)
+        {
+            Call(rig.Window, "TryTransfer");
+            Inventory.RemovePiece(rig.Chara, rig.Recipient.Uid);
+
+            rig.Window.Sync();
+            Nodes(rig.Window.Host.Children[0]).Select(o => o.Get<EnhanceFxLayer>()).Single(l => l != null)!.Update(5f);
+
+            Assert.IsNotNull(Inventory.FindBagPiece(rig.Chara, rig.Trace.Uid), "the trace is still there");
+            Assert.AreEqual(10, rig.Recipient.Enhance!.Stars, "nothing was written");
         }
     }
 
@@ -132,7 +214,7 @@ public class EquipTraceTransferTests
             Assert.IsTrue(rig.Chara.Gear!.Contains(rig.Recipient), "the recipient is worn");
             Assert.AreEqual(5, WornPieceStars(equip), "the built box shows the old stars");
 
-            Call(rig.Window, "TryTransfer");
+            Transfer(rig.Window);
 
             Assert.AreEqual(17, rig.Recipient.Enhance!.Stars, "the worn recipient takes the table's stars");
             Assert.IsNull(Inventory.FindBagPiece(rig.Chara, rig.Trace.Uid), "the trace is gone");

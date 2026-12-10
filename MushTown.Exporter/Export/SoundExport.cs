@@ -62,6 +62,8 @@ public static class SoundExport
         // The Flame reroll's try (Enchant.img/sound/bonusStat/<flame>/try/itemIcon, T-20261208094042), the only sound of a flame reroll (T-20261209163457). See EnhanceSound.FlameCues.
         list.Add(("ench_bs_try_eternal", @"Enchant.img\Enchant_BonusStat_ItemIcon_Try_Eternal"));
         list.Add(("ench_bs_try_black", @"Enchant.img\Enchant_BonusStat_ItemIcon_Try_Black"));
+        // The Trace Restoration transfer's light charge (Enchant.img/sound/traceTransfer/keep/itemIcon, T-20261208093339); its banner word is the common one (ench_sf_succ_text_3). See EnhanceSound.TraceCues.
+        list.Add(("ench_tt_item_keep", @"Enchant.img\Enchant_TraceTransfer_ItemIcon_Keep_Try"));
         // The Potential reroll's try (one per grade) and rank-up light (the grade it reaches), Enchant.img/sound/potential/<grade> (T-20261208094043); the banner word of a rank-up is the common one above (ench_sf_succ_text_3). A plain reroll plays only its try (T-20261209163457). See EnhanceSound.PotentialCues.
         foreach (string grade in new[] { "Rare", "Epic", "Unique", "Legendary" })
             list.Add(($"ench_pt_try_{grade.ToLowerInvariant()}", $@"Enchant.img\Enchant_Potential_ItemIcon_Try_{grade}"));

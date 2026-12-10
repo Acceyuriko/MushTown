@@ -115,7 +115,8 @@ public sealed class PotentialChoiceLayer : Component, IDrawable
             int y = card.Y + d.RowTop + i * d.RowStep;
             gfx.Sb.Draw(gfx.Tex($"{d.BadgeStem}{lines[i].Tier - d.BadgeFirst}.png"), new Vector2(card.X + d.RowLeft, y + _lay.Get("choiceIconDy", 2)), ink);
             var text = gfx.Ui.GetSmall(EnhanceText.Name(lines[i]) + " " + EnhanceText.Amount(lines[i]));
-            gfx.Sb.Draw(text, new Vector2(card.X + d.RowLeft + _lay.Get("choiceTextGap", 16), y), ink);
+            // A flame card (no grade) colors each line by its tier (T4..T7 = the potential grade colors); a potential card's lines stay white.
+            gfx.Sb.Draw(text, new Vector2(card.X + d.RowLeft + _lay.Get("choiceTextGap", 16), y), grade == PotentialGrade.None ? PotentialInk.OfFlameTier(lines[i].Tier, Color.White) * alpha : ink);
         }
         string change = (combatPowerChange >= 0 ? "+" : "") + combatPowerChange.ToString("#,##0");
         var number = gfx.Ui.GetSmall(change);

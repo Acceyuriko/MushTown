@@ -135,6 +135,33 @@ public sealed class EquipStatRowsTests
         CollectionAssert.AreEqual(plain, rows);
     }
 
+    // T-20261208093339: the flame page and the Black flame's screen show the lines sorted by the whole display name, case-sensitive ordinal. Display only: the sort makes a new list, and the
+    // roll (the order the piece keeps and the save stores) is not sorted.
+    [TestMethod]
+    public void EnhanceText_Sorted_IsOrdinalByTheWholeName_AndLeavesTheInputAlone()
+    {
+        var lines = new List<EnhanceLine>
+        {
+            new(StatKey.DAMAGE_PCT, StatValueType.FLAT, 5, 5), new(StatKey.DEX, StatValueType.FLAT, 24, 3), new(StatKey.STR, StatValueType.FLAT, 16, 4, StatKey.DEX),
+            new(StatKey.STR, StatValueType.FLAT, 24, 3), new(StatKey.MAX_HP, StatValueType.FLAT, 840, 2), new(StatKey.ALL_STATS_PCT, StatValueType.PERCENT, 3, 3), new(StatKey.MATT, StatValueType.FLAT, 3, 3),
+        };
+        var before = lines.ToList();
+
+        var sorted = EnhanceText.Sorted(lines);
+
+        CollectionAssert.AreEqual(new[] { "All Stats", "DEX", "Damage", "Magic ATT", "Max HP", "STR", "STR, DEX" }, sorted.Select(EnhanceText.Name).ToArray(),
+            "a capital before a small letter (DEX before Damage); STR before STR, DEX");
+        CollectionAssert.AreEqual(before, lines, "the input is not reordered");
+
+        var item = new ItemData { ItemId = 1004230, Slot = "Cp", ReqLevel = 140 };
+        bool someRollIsUnsorted = Enumerable.Range(0, 20).Any(seed =>
+        {
+            var rolled = Flame.RollFlame(item, new Random(seed));
+            return !rolled.SequenceEqual(EnhanceText.Sorted(rolled));
+        });
+        Assert.IsTrue(someRollIsUnsorted, "RollFlame still gives the lines in the order they were rolled");
+    }
+
     [TestMethod]
     public void EnhanceText_NamesAndAmounts()
     {

@@ -22,7 +22,6 @@ public sealed class EquipTip : Component
     private static readonly Color Flame = new(10, 227, 173); // the flame part of a stat (font/bonusStat/normal 0AE3AD)
     // The potential grade colors (UIToolTip.img/Item/Equip/font/potential/<grade>): the title text of the block and the
     // potential part of a stat, both in the piece's own grade color.
-    private static readonly Color[] PotentialColor = { new(102, 255, 255), new(187, 119, 255), new(255, 204, 0), new(204, 255, 0) }; // rare, epic, unique, legendary
     private static readonly string[] PotentialArt = { "rare", "epic", "unique", "legendary" };
     private static readonly Color Red = new(205, 12, 12); // a job the item is not for: the color of the reference picture (the WZ font "red" is orange)
     private static readonly Color SymbolName = new(255, 64, 96); // an Arcane Symbol's name (the reference picture's crimson)
@@ -190,7 +189,7 @@ public sealed class EquipTip : Component
         ty += _lay.Get("potTitleGap", 8);
         int iconDy = _lay.Get("potIconDy", 2), textX = x + margin + _lay.Get("potTextX", 14);
         gfx.Sb.Draw(gfx.Tex($"ui/etip_pot_title_{PotentialArt[g]}.png"), new Vector2(x + margin, ty + iconDy), Color.White);
-        Text(gfx, "Potential : " + enhance.Grade, textX, ty, PotentialColor[g]);
+        Text(gfx, "Potential : " + enhance.Grade, textX, ty, PotentialInk.Grade[g]);
         foreach (var line in enhance.Potential)
         {
             ty += lineGap;

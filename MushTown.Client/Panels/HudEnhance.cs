@@ -144,9 +144,12 @@ public sealed class EnhanceWindow : UiWindow
     {
         var o = new GameObject { NoHit = true };
         o.Add(new Rect(new Rectangle(_lay.Get("pageX", 147), _lay.Get("pageY", 0), 1, 1)));
-        var item = (_lay.Get("fxItemX", 209), _lay.Get("fxItemY", 114));
-        o.Add(new EnhanceFxLayer(_play!, item, _play!.Show!.SummaryOnItem ? item : (_lay.Get("fxSummaryX", 209), _lay.Get("fxSummaryY", 244)),
-            (_lay.Get("fxTextX", 214), _lay.Get("fxTextY", 359)), _game.PlayEnhanceSfx, EndShow));
+        // The Trace Restoration page's show sits on the recipient slot (the light) and above it (the word); the other pages' on the item and the strip. The anchor of the light (-81,194) was found by
+        // eye, not read from the WZ: the origins of these frames are near 0 and negative, and this spot puts the light's ball at 540 ms on the centre of the recipient slot (209,309); the official anchor is 未核实.
+        bool trace = _page == EnhancePage.Trace;
+        var item = trace ? (_lay.Get("traceFxItemX", -81), _lay.Get("traceFxItemY", 194)) : (_lay.Get("fxItemX", 209), _lay.Get("fxItemY", 114));
+        var text = trace ? (_lay.Get("traceFxTextX", 214), _lay.Get("traceFxTextY", 225)) : (_lay.Get("fxTextX", 214), _lay.Get("fxTextY", 359));
+        o.Add(new EnhanceFxLayer(_play!, item, _play!.Show!.SummaryOnItem ? item : (_lay.Get("fxSummaryX", 209), _lay.Get("fxSummaryY", 244)), text, _game.PlayEnhanceSfx, EndShow));
         return o;
     }
 
@@ -232,7 +235,11 @@ public sealed class EnhanceWindow : UiWindow
         next?.Invoke();
     }
 
-    // Closing the window drops a show that is playing: the attempt was judged and paid at the click, so only the show is lost.
+    // A show (the window show, the full-screen show, the transfer) is not interrupted: Esc, the key and the menu icon close the window only after it ended (T-20261208093339).
+    // CloseAllWindows (leaving the game) does not ask: OnClosed then drops the show.
+    public override bool CanClose => _play == null;
+
+    // OnClosed drops a show that is playing (only CloseAllWindows and the tests reach it with a show up): the attempt was judged and paid at the click, so only the show is lost.
     // The full-screen show may still be running (Esc or CloseAllWindows); that must end it (stops the loop, closes the modal) first.
     // The keep/replace screen ends as "keep the old" (EndChoice without the pick): a roll waiting for the new card is never written, so the piece stays as it was.
     public override void OnClosed()
@@ -377,7 +384,7 @@ public sealed class EnhanceWindow : UiWindow
     // recipient slot (worn or bag; a trace is refused there too). The transfer itself is checked by TransferNote.
     public bool SelectTrace(int uid)
     {
-        if (_game.Chara?.FindPiece(uid) is not { IsTrace: true }) return false;
+        if (_play != null || _game.Chara?.FindPiece(uid) is not { IsTrace: true }) return false; // a transfer show holds the pair
         _traceUid = uid;
         Dirty = true;
         return true;
@@ -385,7 +392,7 @@ public sealed class EnhanceWindow : UiWindow
 
     public bool SelectRecipient(int uid)
     {
-        if (_game.Chara?.FindPiece(uid) is not { IsTrace: false } piece) return false;
+        if (_play != null || _game.Chara?.FindPiece(uid) is not { IsTrace: false } piece) return false;
         if (!CanEnhancePiece(piece.ItemId)) return false;
         _recipientUid = uid;
         Dirty = true;
@@ -727,14 +734,27 @@ public sealed class EnhanceWindow : UiWindow
         return null;
     }
 
-    // Transfer: the recipient takes the trace's potential and flame and the table's stars; the trace is used up. A worn recipient
-    // rebuilds the equipment window, the stats and the appearance the peers see.
+    // Transfer: a show plays first (the light around the recipient and the success word, the clicks held, the window still showing the pair), then the transfer is done (ApplyTransfer) and the page
+    // shows the real state. A show that is dropped (the window closed) does no transfer: nothing was spent. The pair is the one at the click.
     private void TryTransfer()
     {
         if (TransferNote() != null) return;
+        int traceUid = _traceUid, recUid = _recipientUid;
+        var show = BuildTraceShow();
+        StartPlay(show, EnhanceSound.TraceCues(show));
+        _afterShow = () => ApplyTransfer(traceUid, recUid);
+    }
+
+    // The window-in show of one transfer (keep variant).
+    private EnhanceFxShow BuildTraceShow() => new(Fx(), _lay.Get("traceFxTextMs", 540), _lay.Get("fxHoldMs", 400));
+
+    // The recipient takes the trace's potential and flame and the table's stars; the trace is used up. A worn recipient
+    // rebuilds the equipment window, the stats and the appearance the peers see.
+    private void ApplyTransfer(int traceUid, int recUid)
+    {
         var chara = _game.Chara!;
-        var trace = FindTrace()!;
-        var rec = FindRecipient()!;
+        // The bag and the shop are not held during the show: a piece may have been dropped or sold meanwhile. Then nothing is transferred and nothing is spent.
+        if (chara.FindPiece(traceUid) is not { } trace || chara.FindPiece(recUid) is not { } rec) return;
         var enh = trace.Enhance!.Clone();
         enh.Stars = EquipTrace.RestoreStars(trace.Enhance!.Stars);
         rec.Enhance = enh;
@@ -750,13 +770,20 @@ public sealed class EnhanceWindow : UiWindow
     public void RunTransferForShot()
     {
         int rec = _recipientUid;
-        TryTransfer();
+        ApplyTransfer(_traceUid, rec);
         if (_game.Chara?.FindPiece(rec) is { } r) SelectRecipient(r.Uid);
+    }
+
+    // The shot poses the show of a transfer over the page's pair at a moment of it.
+    public void ShowTransferForShot(float ms)
+    {
+        var show = BuildTraceShow();
+        StartPlay(show, EnhanceSound.TraceCues(show), ms);
     }
 
     private void AddFlamePage(GameObject page)
     {
-        var flame = Enhance()?.Flame ?? new List<EnhanceLine>();
+        var flame = EnhanceText.Sorted(Enhance()?.Flame ?? new List<EnhanceLine>()); // shown by name (the piece keeps its own order)
         Art(page, _lay.Get("flameBoxX", 10), _lay.Get("flameBoxY", 271), "ui/ench_flame_stat.png");
         int rowY = _lay.Get("flameRowY", 306), step = _lay.Get("flameRowStep", 19);
         int nameW = _lay.Get("flameNameW", 150), nameR = _lay.Get("flameNameAlignR", 205);
@@ -765,8 +792,9 @@ public sealed class EnhanceWindow : UiWindow
         {
             var line = flame[i];
             int y = rowY + i * step;
-            Row(page, nameR - nameW, y, nameW, () => EnhanceText.Name(line), TextAlign.Right, Grey);
-            Row(page, _lay.Get("flameValueRight", 300) - valueW, y, valueW, () => EnhanceText.Amount(line), TextAlign.Right, Grey);
+            var ink = PotentialInk.OfFlameTier(line.Tier, Grey); // T4..T7 in the potential grade colors, T1..T3 the page's grey
+            Row(page, nameR - nameW, y, nameW, () => EnhanceText.Name(line), TextAlign.Right, ink);
+            Row(page, _lay.Get("flameValueRight", 300) - valueW, y, valueW, () => EnhanceText.Amount(line), TextAlign.Right, ink);
         }
 
         // Combat Power Change: what the four flame lines add to the character's Combat Power (PowerChange), in the box the page art carries.
@@ -958,7 +986,7 @@ public sealed class EnhanceWindow : UiWindow
         var enh = piece.Enhance!;
         var after = enh.Clone();
         after.Flame = lines;
-        var show = new PotentialChoiceShow(data, PotentialGrade.None, enh.Flame.ToList(), PotentialGrade.None, lines)
+        var show = new PotentialChoiceShow(data, PotentialGrade.None, EnhanceText.Sorted(enh.Flame), PotentialGrade.None, EnhanceText.Sorted(lines)) // the cards show them by name; the pick writes `lines` as rolled
         {
             CombatPowerChange = _game.CombatPowerWith(piece, after) - _game.CombatPowerWith(piece, enh),
         };

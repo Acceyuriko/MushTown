@@ -51,6 +51,51 @@ public class PotentialWindowTests
         Nodes(window.Host.Children[0]).Select(o => o.Get<EnhanceFxLayer>()).Single(l => l != null)!.Update(5f);
     }
 
+    // The window cannot be closed while a Potential show plays (Esc, the key, the icon), a rank-up show included; after the show it closes.
+    [TestMethod]
+    public void Hide_DoesNothingWhileTheShowPlays()
+    {
+        foreach (bool lifts in new[] { false, true })
+        {
+            var (game, window, _, _) = Setup(PotentialCube.Glowing);
+            using (game)
+            {
+                Set(window, "_rng", Seed(lifts));
+                window.Show = true;
+                Call(window, "TryRerollPotential");
+                window.Hide();
+                Assert.IsTrue(window.Show, "still open, lifts=" + lifts);
+                Assert.IsNotNull(Get<EnhanceFxPlay>(window, "_play"), "the show goes on");
+                EndShow(window);
+                window.Hide();
+                Assert.IsFalse(window.Show, "closes after the show, lifts=" + lifts);
+            }
+        }
+    }
+
+    // T-20261208093339: only the flame lines are sorted by name; the potential page and the Bright Cube's screen keep the order of the lines (it means something there).
+    [TestMethod]
+    public void PotentialPageAndScreen_KeepTheOrderOfTheLines()
+    {
+        var (game, window, _, piece) = Setup(PotentialCube.Bright);
+        using (game)
+        {
+            var lines = new List<EnhanceLine> { new(StatKey.MAX_HP, StatValueType.PERCENT, 9, 2), new(StatKey.INT, StatValueType.PERCENT, 12, 2), new(StatKey.MATT, StatValueType.PERCENT, 9, 2) };
+            piece.Enhance!.Potential = lines.ToList();
+            window.Sync();
+            window.Sync();
+            var texts = new[] { "Max HP +9%", "INT +12%", "Magic ATT +9%" };
+            var rows = Nodes(window.Host.Children[0]).Where(o => o.Get<Text>() is { } t && texts.Contains(t.Value())).OrderBy(o => o.Get<Rect>()!.Screen.Y).ToList();
+            CollectionAssert.AreEqual(texts, rows.Select(o => o.Get<Text>()!.Value()).ToArray(), "the page lists them as they are (not sorted)");
+
+            var show = (PotentialChoiceShow)Call(window, "StartChoice", piece, PotentialGrade.Epic, lines.AsEnumerable().Reverse().ToList())!;
+
+            CollectionAssert.AreEqual(lines, show.BeforeLines, "the old card in the piece's order");
+            CollectionAssert.AreEqual(lines.AsEnumerable().Reverse().ToList(), show.AfterLines, "the new card in the rolled order");
+            window.EndChoice(apply: false);
+        }
+    }
+
     private static GameObject FullHost(MushTownGame game) => TestGame.Get<GameObject>(game, "_fullHost");
 
     private static List<GameObject> Nodes(GameObject o)

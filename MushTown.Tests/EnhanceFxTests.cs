@@ -105,6 +105,28 @@ public class EnhanceFxTests
         Assert.AreEqual(1500 + 120 + 400, show.TotalMs);
     }
 
+    // T-20261208093339, the show of a Trace Restoration transfer (keep): the item light (18 frames of 60 ms, 1080 ms) from the click and the Star Force band 2 success word (15 frames of 60 ms, 900 ms) textMs
+    // later, ending holdMs after the last frame (about 1.8 s); the sounds are the light's charge at the click and the common banner word sound where the word starts.
+    [TestMethod]
+    public void TransferShow_LightThenTheBannerWord_WithTheTwoSounds()
+    {
+        var data = Data();
+        data.TraceKeep = Frames(Enumerable.Repeat(60, 18).ToArray());
+        data.Band[EnhanceFxData.TraceTextBand]["success"].Text = Frames(Enumerable.Repeat(60, 15).ToArray());
+        var show = new EnhanceFxShow(data, 540, 400);
+        Assert.AreEqual("t_keep_item", show.Item.Stem);
+        Assert.AreEqual(0, show.Item.StartMs);
+        Assert.AreEqual(1080, show.Item.EndMs);
+        Assert.AreEqual("b2_success_text", show.Text.Stem, "the Star Force band 2 success word, not exported again");
+        Assert.AreEqual(540, show.Text.StartMs);
+        Assert.AreEqual(0, show.Summary.Frames.Count);
+        Assert.AreEqual(540 + 900 + 400, show.TotalMs);
+        Assert.IsTrue(show.TotalMs is >= 1000 and <= 2000, "about 1 to 2 seconds");
+
+        var cues = EnhanceSound.TraceCues(show);
+        CollectionAssert.AreEqual(new[] { (0, "ench_tt_item_keep"), (540, "ench_sf_succ_text_3") }, cues);
+    }
+
     // T-20261209163457, the show of a Flame reroll: the flame's own light (12 frames of 60 ms) and nothing else; it ends with the light, and the only sound is the flame's try at the click.
     [TestMethod]
     public void FlameShow_IsTheTryLightOnly_WithTheTryAsItsOnlySound()
