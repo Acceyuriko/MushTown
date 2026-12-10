@@ -1,3 +1,6 @@
+using System.Globalization;
+using System.Text.RegularExpressions;
+using MushTown.Server;
 using MushTown.Shared;
 
 namespace MushTown.Tests;
@@ -138,5 +141,97 @@ public class HyperStatTests
         Assert.IsFalse(HyperStat.Reset(chara));
         Assert.AreEqual(HyperStat.ResetMesos - 1, chara.Mesos);
         Assert.AreEqual(5, HyperStat.LevelOf(chara, HyperStat.Terms[0]));
+    }
+
+    // The sums the six terms with WZ sentences (String.wz/Skill.img/<id>/h1..h15) give at levels 1..15 (research hyper-window-fix.md 2.3).
+    private static readonly (int Id, double[] Sums)[] Wz =
+    {
+        (80000409, new double[] { 1, 2, 3, 4, 5, 7, 9, 11, 13, 15, 17, 19, 21, 23, 25 }),
+        (80000414, new double[] { 3, 6, 9, 12, 15, 19, 23, 27, 31, 35, 39, 43, 47, 51, 55 }),
+        (80000416, new double[] { 1, 2, 3, 4, 5, 7, 9, 11, 13, 15, 17, 19, 21, 23, 25 }),
+        (80000420, new[] { 0.5, 1.0, 1.5, 2.0, 2.5, 3.0, 3.5, 4.0, 4.5, 5.0, 6.0, 7.0, 8.0, 9.0, 10.0 }),
+        (80000421, new double[] { 5, 10, 15, 20, 25, 30, 35, 40, 45, 50, 60, 70, 80, 90, 100 }),
+        (80000422, new double[] { 3, 6, 9, 12, 15, 19, 23, 27, 31, 35, 39, 43, 47, 51, 55 }),
+    };
+
+    [TestMethod]
+    public void Value_MatchesTheWzSentencesOfTheSixTerms()
+    {
+        foreach (var (id, sums) in Wz)
+            for (int level = 1; level <= HyperStat.MaxLevel; level++)
+                Assert.AreEqual(sums[level - 1], HyperStat.Value(id, level), 1e-9, $"term {id} level {level}");
+    }
+
+    [TestMethod]
+    public void Value_OfTheElevenTemplateTerms_IsTheWikiStepTimesTheLevel()
+    {
+        Assert.AreEqual(0, HyperStat.Value(80000412, 0));
+        Assert.AreEqual(3, HyperStat.Value(80000412, 1), "Ignore Defense +3% a level");
+        Assert.AreEqual(45, HyperStat.Value(80000412, 15));
+        Assert.AreEqual(150, HyperStat.Value(80000402, 5), "INT +30 a level");
+        Assert.AreEqual(450, HyperStat.Value(80000400, 15));
+        Assert.AreEqual(8, HyperStat.Value(80000404, 4), "Max HP +2% a level");
+        Assert.AreEqual(30, HyperStat.Value(80000405, 15));
+        Assert.AreEqual(15, HyperStat.Value(80000410, 15), "Critical Damage +1% a level");
+        Assert.AreEqual(45, HyperStat.Value(80000413, 15), "Damage +3% a level");
+        Assert.AreEqual(45, HyperStat.Value(80000419, 15), "ATT / MATT +3 a level");
+        Assert.AreEqual(100, HyperStat.Value(80000406, 10), "DF/TF +10 a level");
+    }
+
+    [TestMethod]
+    public void Value_StopsAtLevel15()
+    {
+        foreach (int id in HyperStat.Terms)
+        {
+            Assert.AreEqual(HyperStat.Value(id, 15), HyperStat.Value(id, 16), $"term {id}");
+            Assert.AreEqual(HyperStat.Value(id, 15), HyperStat.Value(id, 99), $"term {id}");
+        }
+    }
+
+    [TestMethod]
+    public void Desc_HasTheSeventeenTerms()
+    {
+        string file = Path.Combine(AppContext.BaseDirectory, "..", "..", "..", "..", "assets", "ui", "hyper_desc.json");
+        if (!File.Exists(file))
+        {
+            Assert.Inconclusive("needs exported assets (run: dotnet run --project MushTown.Exporter -- panel hyper)");
+            return;
+        }
+        var data = ServerAssets.LoadJson<HyperDescData>(file);
+        Assert.AreEqual(17, data.Rows.Count);
+        CollectionAssert.AreEqual(HyperStat.Terms, data.Rows.Select(r => r.Id).ToArray(), "the rows follow the window's rows");
+        foreach (var row in data.Rows)
+        {
+            Assert.IsTrue(row.Name != "" && row.Short != "", $"term {row.Id} name");
+            Assert.AreEqual(HyperStat.MaxLevel, row.MaxLevel, $"term {row.Id} max level");
+            Assert.IsTrue(row.Desc.Count > 0 && row.Desc.All(l => l != ""), $"term {row.Id} desc");
+            Assert.IsTrue(row.Next.Count is 1 or 15 && row.Next.All(l => l != ""), $"term {row.Id} next sentences");
+            for (int level = 1; level <= HyperStat.MaxLevel; level++)
+            {
+                string text = row.NextText(level);
+                Assert.IsTrue(text != "" && !text.Contains('#'), $"term {row.Id} level {level}: {text}");
+            }
+        }
+        Assert.AreEqual(6, data.Rows.Count(r => r.Next.Count == 15), "the six WZ-sentence terms");
+        Assert.AreEqual("DEF Ignored: +9%", data.Rows.Single(r => r.Id == 80000412).NextText(3), "a template term fills in the table's value");
+        Assert.AreEqual("Critical Rate: +17%", data.Rows.Single(r => r.Id == 80000409).NextText(11), "a WZ-sentence term keeps its sentence");
+    }
+
+    [TestMethod]
+    public void Desc_WzSentencesCarryTheTableValues()
+    {
+        string file = Path.Combine(AppContext.BaseDirectory, "..", "..", "..", "..", "assets", "ui", "hyper_desc.json");
+        if (!File.Exists(file))
+        {
+            Assert.Inconclusive("needs exported assets (run: dotnet run --project MushTown.Exporter -- panel hyper)");
+            return;
+        }
+        var data = ServerAssets.LoadJson<HyperDescData>(file);
+        foreach (var row in data.Rows.Where(r => r.Next.Count == 15))
+            for (int level = 1; level <= 15; level++)
+            {
+                double number = double.Parse(Regex.Match(row.Next[level - 1], @"\d+(\.\d+)?").Value, CultureInfo.InvariantCulture);
+                Assert.AreEqual(number, HyperStat.Value(row.Id, level), 1e-9, $"term {row.Id} level {level}: {row.Next[level - 1]}");
+            }
     }
 }

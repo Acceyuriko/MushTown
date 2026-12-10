@@ -1,3 +1,6 @@
+using System.Globalization;
+using System.Text.RegularExpressions;
+
 namespace MushTown.Shared;
 
 // The Hyper Stats (T-20261209142849): the 17 rows of the official window in its own order, what one level costs, how many
@@ -37,6 +40,34 @@ public static class HyperStat
         for (int l = 140; l <= level; l++) total += 3 + (l - 140) / 10;
         return total;
     }
+
+    // What a term gives in total at that level (the whole sum, not the last step), the one table the tooltip and the stat
+    // aggregator (T-20261114000518) both read; a level past 15 gives what 15 gives. Verified against the WZ h1..h15 sentences
+    // (String.wz/Skill.img/<id>): 409 / 414 / 416 / 420 / 421 / 422. The other 11 only have a template with a placeholder in the
+    // WZ (the numbers are not in it), so their per-level steps come from the wiki and are 未核实: STR / DEX / INT / LUK +30,
+    // HP / MP +2%, Critical Damage +1%, Ignore Defense / Damage +3%, ATT / MATT +3. DF/TF +10 per level is 未核实 too, and the
+    // wiki stops it at 10 levels where the window (and MaxLevel) allows 15.
+    public static double Value(int id, int level)
+    {
+        level = Math.Min(level, MaxLevel);
+        return id switch
+        {
+            80000400 or 80000401 or 80000402 or 80000403 => 30 * level,
+            80000404 or 80000405 => 2 * level,
+            80000406 => 10 * level,
+            80000410 => level,
+            80000412 or 80000413 or 80000419 => 3 * level,
+            80000409 or 80000416 => Ramp(level, 1, 5, 2),
+            80000414 or 80000422 => Ramp(level, 3, 5, 4),
+            80000420 => Ramp(level, 0.5, 10, 1),
+            80000421 => Ramp(level, 5, 10, 10),
+            _ => throw new ArgumentOutOfRangeException(nameof(id), id, "not a hyper stat term"),
+        };
+    }
+
+    // The first levels (up to upTo) each give `first`, every level after gives `then`.
+    private static double Ramp(int level, double first, int upTo, double then) =>
+        first * Math.Min(level, upTo) + then * Math.Max(level - upTo, 0);
 
     // The level of one term (0 when the character never put a point there).
     public static int LevelOf(CharaSlot chara, int id) => chara.Hyper?.GetValueOrDefault(id) ?? 0;
@@ -99,16 +130,29 @@ public static class HyperStat
     }
 }
 
-// The 17 terms' names, in the row order of HyperStat.Terms (assets/ui/hyper_terms.json): the level up popup's green bar draws the
-// name of the row it was opened for (T-20261209231854). Most come from String.wz/Skill.img/<id>/name; the four whose WZ name is longer
-// than the row's own short name use that short name, so the bar reads the same word as the row under it.
-public sealed class HyperTermData
+// The 17 terms' texts, in the row order of HyperStat.Terms (assets/ui/hyper_desc.json, from String.wz/Skill.img/<id>): the level up
+// popup's green bar draws the Short name of the row it was opened for (T-20261209231854), the row hover (T-20261209234603) the
+// WZ Name, the Desc lines and the next level's sentence. Short is the WZ name, except for the four whose WZ name is longer than
+// the row's own short name: the bar then reads the same word as the row under it.
+public sealed class HyperDescData
 {
-    public List<HyperTermRow> Rows { get; set; } = new();
+    public List<HyperDescRow> Rows { get; set; } = new();
 }
 
-public sealed class HyperTermRow
+public sealed class HyperDescRow
 {
     public int Id { get; set; }
     public string Name { get; set; } = "";
+    public string Short { get; set; } = "";
+    public int MaxLevel { get; set; }
+    public List<string> Desc { get; set; } = new();
+
+    // The next-level sentence: 15 sentences (one per level, the WZ h1..h15) or one template (the WZ h, with #placeholders).
+    public List<string> Next { get; set; } = new();
+
+    // The sentence of that level (1..MaxLevel): the WZ sentence, or the template with HyperStat.Value filled into its placeholder.
+    public string NextText(int level) =>
+        Next.Count == 1
+            ? Regex.Replace(Next[0], @"#\w+", _ => HyperStat.Value(Id, level).ToString("0.#", CultureInfo.InvariantCulture))
+            : Next[level - 1];
 }

@@ -88,8 +88,8 @@ using MushTown.Exporter;
 //             (see ExportArcUi.cs). Rerun it after any of those arts changes; the window's numbers are in layouts/arc.json.
 //           - panel hyper exports the Hyper Stats window (UI/UICharacterInfo.img/local/detailStat/HyperStat): the 212x479 frame,
 //             a row's plus button and the reset button in four states, the 212x230 level up popup with its Level Up (194x36) and
-//             plus / minus / MAX buttons, the popup's close X, and the 17 term names from String.wz/Skill.img (ui/hyper_terms.json;
-//             see ExportHyperUi.cs). Its way in, the stat window's hyper button, rides with `panel stat`.
+//             plus / minus / MAX buttons, the popup's close X, and the 17 terms' names, descriptions and next-level sentences from
+//             String.wz/Skill.img (ui/hyper_desc.json; see ExportHyperUi.cs). Its way in, the stat window's hyper button, rides with `panel stat`.
 //   export (or `panel equip`) - the equipment window's SYMBOL button (UIEquip.img/Equip/EquipTab/button:symbol, T-20261114000522):
 //           assets/ui/equip_symbol_n/_h/_p.png. The button opens the Arcane Equipment window and is never disabled; the
 //           equipment page fails when one of the three is missing.

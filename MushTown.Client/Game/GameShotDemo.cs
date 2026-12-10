@@ -92,13 +92,15 @@ public partial class MushTownGame
     // purse that covers a reset, and the Hyper Stats window open. hyperlv also stages two terms (one at the 15 level cap, so its
     // plus is grey, and one at 12 levels); hyperpop opens the Ignore Defense row's level up popup with a target two levels up,
     // hyperpopdrag the same popup dragged up and right of the window, hyperup the same two levels applied by Level Up, hyperreset the
-    // reset question.
+    // reset question. hyperhover parks the mouse on the Ignore Defense row of the window with every term at 0 (the row tip: name, max
+    // level, description, next level 1); hyperhovermax stages the hyperlv terms and parks it on the INT row at the 15 level cap (the tip
+    // ends with "Max Level reached."). An explicit --hover wins over both.
     private void PoseHyperShot(string screen)
     {
         var chara = _save!.Slots[_slot]!;
         chara.Level = Progression.StartLevel;
         chara.Mesos = 20_000_000;
-        if (screen == "hyperlv") // a level 250 character has the 894 points a full term (550) and a level 12 one (265) need
+        if (screen is "hyperlv" or "hyperhovermax") // a level 250 character has the 894 points a full term (550) and a level 12 one (265) need
         {
             chara.Level = 250;
             chara.Hyper = new Dictionary<int, int> { [HyperStat.Terms[2]] = HyperStat.MaxLevel, [HyperStat.Terms[7]] = 12 };
@@ -116,6 +118,8 @@ public partial class MushTownGame
                 break;
             case "hyperup": window.ApplyForShot(9, 5); break; // Level Up applied: the row reads 5 and the points 314
             case "hyperreset": window.AskResetForShot(); break;
+            case "hyperhover": _shot.Hover ??= window.RowSpotForShot(9); break;
+            case "hyperhovermax": _shot.Hover ??= window.RowSpotForShot(2); break;
         }
     }
 

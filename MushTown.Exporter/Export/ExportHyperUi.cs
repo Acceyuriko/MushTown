@@ -7,7 +7,7 @@ namespace MushTown.Exporter;
 // the 17 row names, every row's "Lv." and the bottom PRESETS / POINT strips baked in; the row's plus button and the reset button in
 // their four states; the 212x230 level up popup with its plus / minus / MAX buttons, the big Level Up button (T-20261209231854) and
 // the close X. The numbers are drawn with the game's own font, so no digit art is exported; the popup's green bar carries no name,
-// so the 17 names come from String.wz/Skill.img/<id>/name into ui/hyper_terms.json. The stat window's way in (hyper_btn_*) rides with
+// so the 17 names come from String.wz/Skill.img/<id> into ui/hyper_desc.json, together with each term's description and next-level sentence (the row hover, T-20261209234603). The stat window's way in (hyper_btn_*) rides with
 // `panel stat`, since it is the stat window's own button. The file names must match MushTown.Client/Panels/HudHyper.cs.
 // Re-run `panel hyper` (or `export`) after pulling this change.
 public static partial class Export
@@ -38,26 +38,49 @@ public static partial class Export
         foreach ((string node, string file) in files)
             if (!UiPng.Save(ui, node, Path.Combine(outDir, "ui", file)))
                 return false;
-        if (!ExportHyperTerms(str, outDir)) return false;
+        if (!ExportHyperDesc(str, outDir)) return false;
         Console.WriteLine($"hyper: {files.Count} files");
         return true;
     }
 
-    // The 17 terms' names (String.wz/Skill.img/<id>/name), in the row order of HyperStat.Terms: the level up popup's green bar draws
-    // the name of the row it opened for. Writes assets/ui/hyper_terms.json.
-    private static bool ExportHyperTerms(WzRoot str, string outDir)
+    // The 17 terms' texts (String.wz/Skill.img/<id>), in the row order of HyperStat.Terms: name, desc lines and the next-level
+    // sentence (the 6 terms with h1..h15 keep their 15 sentences, the 11 with only h keep that template and its #placeholders; the
+    // numbers are HyperStat.Value's). The popup's green bar and the row hover both read it. Writes assets/ui/hyper_desc.json.
+    private static bool ExportHyperDesc(WzRoot str, string outDir)
     {
-        var data = new HyperTermData();
+        var data = new HyperDescData();
         foreach (int id in HyperStat.Terms)
         {
-            if (str.Find($"Skill.img/{id}")?.Nodes["name"]?.Value is not string name)
+            var node = str.Find($"Skill.img/{id}");
+            if (node?.Nodes["name"]?.Value is not string name || node.Nodes["desc"]?.Value is not string desc)
             {
-                Console.WriteLine($"node not found: String.wz/Skill.img/{id}/name");
+                Console.WriteLine($"node not found: String.wz/Skill.img/{id} name/desc");
                 return false;
             }
-            data.Rows.Add(new HyperTermRow { Id = id, Name = ShortNames.GetValueOrDefault(id, name) });
+            // The WZ desc carries the two characters backslash-n as a line break and #c marks (same cleaning as the stat rows).
+            var row = new HyperDescRow
+            {
+                Id = id,
+                Name = name,
+                Short = ShortNames.GetValueOrDefault(id, name),
+                MaxLevel = HyperStat.MaxLevel,
+                Desc = desc.Replace(@"\r\n", "\n").Replace(@"\n", "\n").Replace("\r\n", "\n")
+                    .Replace("#c", "").Replace("#", "").Split('\n').Select(l => l.Trim()).ToList(),
+            };
+            if (node.Nodes["h"]?.Value is string template) row.Next.Add(template);
+            else
+                for (int level = 1; level <= HyperStat.MaxLevel; level++)
+                {
+                    if (node.Nodes[$"h{level}"]?.Value is not string sentence)
+                    {
+                        Console.WriteLine($"node not found: String.wz/Skill.img/{id}/h{level}");
+                        return false;
+                    }
+                    row.Next.Add(sentence);
+                }
+            data.Rows.Add(row);
         }
-        WriteJson(Path.Combine(outDir, "ui", "hyper_terms.json"), data);
+        WriteJson(Path.Combine(outDir, "ui", "hyper_desc.json"), data);
         return true;
     }
 

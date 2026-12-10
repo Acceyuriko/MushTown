@@ -1,4 +1,5 @@
 using Microsoft.Xna.Framework;
+using Microsoft.Xna.Framework.Graphics;
 using MushTown.Shared;
 
 namespace MushTown.Client;
@@ -62,6 +63,9 @@ public sealed class HyperStatWindow : UiWindow
         LevelUp();
     }
 
+    // The hyperhover shots: a point on the name of that row, where the mouse is parked.
+    internal (int X, int Y) RowSpotForShot(int row) => (Pos.X + 60, Pos.Y + RowY(row) + _lay.Get("rowH", 20) / 2);
+
     internal void AskResetForShot() { _resetAsk = true; Dirty = true; }
 
     // Esc closes the popup first: the game calls this before it closes the window.
@@ -120,7 +124,7 @@ public sealed class HyperStatWindow : UiWindow
         new(_lay.Get("closeX", 190), _lay.Get("closeY", 11), _lay.Get("closeSize", 11), _lay.Get("closeSize", 11));
 
     // One row: its level digits (right of the baked Lv.) and its plus, which opens the popup; a row that cannot go up draws the
-    // greyed plus and takes no click.
+    // greyed plus and takes no click. Hovering anywhere on the row (the plus too) shows the row's tooltip.
     private GameObject Row(int row, CharaSlot chara)
     {
         int id = HyperStat.Terms[row];
@@ -133,7 +137,10 @@ public sealed class HyperStatWindow : UiWindow
         o.AddChild(digits);
         var plus = new Rectangle(_lay.Get("plusX", 138), _lay.Get("plusY", -1),
             _lay.Get("plusSize", 16), _lay.Get("plusSize", 16));
-        o.AddChild(PopButton(plus, "ui/hyper_plus", HyperStat.CanUp(chara, id), () => OpenRow(row, chara)));
+        var plusButton = PopButton(plus, "ui/hyper_plus", HyperStat.CanUp(chara, id), () => OpenRow(row, chara));
+        plusButton.Add(new HyperTip(() => TipFor(id, chara))); // the plus is part of the row: the hover stays on it
+        o.AddChild(plusButton);
+        o.Add(new HyperTip(() => TipFor(id, chara)));
         return o;
     }
 
@@ -179,7 +186,7 @@ public sealed class HyperStatWindow : UiWindow
         o.AddChild(FixedButton(new Rectangle(_lay.Get("popCloseX", 191), _lay.Get("popCloseY", 10), close, close),
             "ui/hyper_x.png", ClosePopup));
         // The green bar's name: the art has the bar empty, the WZ draws the name at run time (vector:namePos).
-        string name = TermName(id);
+        string name = Desc(id).Short;
         var title = new GameObject { NoHit = true };
         title.Add(new Rect(new Rectangle(_lay.Get("popNameLeftX", 12),
             _lay.Get("popNameY", 41), _lay.Get("popNameW", 186), _lay.Get("popNameH", 14))));
@@ -253,12 +260,23 @@ public sealed class HyperStatWindow : UiWindow
         return o;
     }
 
-    // The 17 term names (assets/ui/hyper_terms.json), the same rows as HyperStat.Terms.
-    private static HyperTermData? _termFile;
-    private static HyperTermData Terms => _termFile ??=
-        MushTownGame.LoadJson<HyperTermData>(Path.Combine(MushTownGame.AssetsDir, "ui", "hyper_terms.json"));
+    // The 17 terms' texts (assets/ui/hyper_desc.json), the same rows as HyperStat.Terms.
+    private static HyperDescData? _descFile;
+    private static HyperDescData Descs => _descFile ??=
+        MushTownGame.LoadJson<HyperDescData>(Path.Combine(MushTownGame.AssetsDir, "ui", "hyper_desc.json"));
 
-    private static string TermName(int id) => Terms.Rows.First(r => r.Id == id).Name;
+    private static HyperDescRow Desc(int id) => Descs.Rows.First(r => r.Id == id);
+
+    // What the hover of one row shows: the term's name, its max level and description, then the next level's sentence (or, at the
+    // cap, that there is no next level).
+    private static HyperTipView TipFor(int id, CharaSlot chara)
+    {
+        var desc = Desc(id);
+        int level = HyperStat.LevelOf(chara, id);
+        bool max = level >= desc.MaxLevel;
+        return new HyperTipView(desc.Name, $"[Max Level: {desc.MaxLevel}]", desc.Desc,
+            max ? null : $"[Next Level {level + 1}]", max ? "Max Level reached." : desc.NextText(level + 1));
+    }
 
     // Level Up: the target becomes the row's level now, so the points are spent and the save follows; the popup closes and the
     // window redraws. The stats do not move yet (T-20261114000518).
@@ -320,6 +338,46 @@ public sealed class HyperStatWindow : UiWindow
             "hyper_pop_max_n", "hyper_pop_max_h", "hyper_pop_max_p", "hyper_pop_max_d",
         })
             _game.LoadTexture($"ui/{art}.png");
+    }
+}
+
+// What a row hover shows (T-20261209234603): the term's name, the max level line and description, then the next level's header
+// (null at the cap) and its sentence.
+public sealed record HyperTipView(string Name, string MaxHead, List<string> Desc, string? NextHead, string Next);
+
+// The hover box of a Hyper Stats row, in the stat row tooltip's frame (the official Default tooltip: the nine-slice "tip", its pad,
+// line gap and width from panel-stat.json) at the cursor's TipAnchor: the name on top, then the max level and the description, a
+// divider, and the next level. The tip layer draws it next to the cursor.
+public sealed class HyperTip : Component
+{
+    private static readonly Color Body = new(214, 216, 222);
+    private readonly Func<HyperTipView> _view;
+    public HyperTip(Func<HyperTipView> view) => _view = view;
+
+    public void DrawAt(UiGfx gfx, TipAnchor anchor, PanelLayout lay)
+    {
+        var view = _view();
+        int pad = lay.Get("statTipPad", 8), gap = lay.Get("statTipLineGap", 16);
+        int textW = lay.Get("statTipW", 260) - pad * 2;
+        var title = gfx.Ui.GetSmall(view.Name);
+        var rows = new List<(Texture2D? Tex, Color Ink)> { (gfx.Ui.GetSmall(view.MaxHead), Color.White) }; // a null Tex = the divider row
+        foreach (string wrapped in view.Desc.SelectMany(l => gfx.Ui.Wrap(l, textW)))
+            rows.Add((gfx.Ui.GetSmall(wrapped), Body));
+        rows.Add((null, Color.White));
+        if (view.NextHead != null) rows.Add((gfx.Ui.GetSmall(view.NextHead), Color.White));
+        foreach (string wrapped in gfx.Ui.Wrap(view.Next, textW))
+            rows.Add((gfx.Ui.GetSmall(wrapped), Body));
+        int w = Math.Max(title.Width, rows.Max(r => r.Tex?.Width ?? 0)) + pad * 2;
+        var box = anchor.At(gfx, w, pad * 2 + (2 + rows.Count) * gap); // the name, a blank row, then the rows
+        NineSlice.Draw(gfx, "tip", box);
+        gfx.Sb.Draw(title, new Vector2(box.X + (w - title.Width) / 2, box.Y + pad), Color.White);
+        int y = box.Y + pad + gap * 2;
+        foreach (var (tex, ink) in rows)
+        {
+            if (tex == null) gfx.Sb.Draw(gfx.Pixel, new Rectangle(box.X + pad, y + gap / 2, w - pad * 2, 1), new Color(105, 110, 120));
+            else gfx.Sb.Draw(tex, new Vector2(box.X + pad, y), ink);
+            y += gap;
+        }
     }
 }
 
