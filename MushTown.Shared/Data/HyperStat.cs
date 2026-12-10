@@ -6,7 +6,7 @@ namespace MushTown.Shared;
 // The Hyper Stats (T-20261209142849): the 17 rows of the official window in its own order, what one level costs, how many
 // points a character's level has earned, and the spend, refund and reset of one character. A character keeps only its levels
 // (CharaSlot.Hyper: WZ term id -> level); the points in hand are never saved, they are Points(level) minus what the levels cost.
-// What each term does to the stats (and the stat keys it feeds) is T-20261114000518.
+// What each term does to the stats is Modifiers below (T-20261114000518).
 public static class HyperStat
 {
     public const int MaxLevel = 15; // one term stops at 15 levels
@@ -68,6 +68,45 @@ public static class HyperStat
     // The first levels (up to upTo) each give `first`, every level after gives `then`.
     private static double Ramp(int level, double first, int upTo, double then) =>
         first * Math.Min(level, upTo) + then * Math.Max(level - upTo, 0);
+
+    // The stat keys each term feeds and the bucket the value goes in (the numbers are Value's). Strength, Dexterity, Intelligence and Luck
+    // are final fixed values (no percent touches them); Max HP / MP are percent; the attack term writes ATT and MATT both; Ignore Defense
+    // is a multiplier (a source's own factor, like Potential and the sets: 1 - value / 100); the damage terms, Critical Rate / Damage, Status
+    // Resistance, EXP and Arcane Power add to their key. DF/TF feeds the two hidden keys DF and TF (no consumer yet).
+    private static readonly Dictionary<int, (StatKey[] Keys, StatValueType Type)> Feeds = new()
+    {
+        [80000400] = (new[] { StatKey.STR }, StatValueType.FINAL_FLAT),
+        [80000401] = (new[] { StatKey.DEX }, StatValueType.FINAL_FLAT),
+        [80000402] = (new[] { StatKey.INT }, StatValueType.FINAL_FLAT),
+        [80000403] = (new[] { StatKey.LUK }, StatValueType.FINAL_FLAT),
+        [80000404] = (new[] { StatKey.MAX_HP }, StatValueType.PERCENT),
+        [80000405] = (new[] { StatKey.MAX_MP }, StatValueType.PERCENT),
+        [80000406] = (new[] { StatKey.DF, StatKey.TF }, StatValueType.FINAL_FLAT),
+        [80000409] = (new[] { StatKey.CRIT_RATE }, StatValueType.FLAT),
+        [80000410] = (new[] { StatKey.CRIT_DAMAGE }, StatValueType.FLAT),
+        [80000412] = (new[] { StatKey.IED_PCT }, StatValueType.MULTIPLIER),
+        [80000413] = (new[] { StatKey.DAMAGE_PCT }, StatValueType.FLAT),
+        [80000414] = (new[] { StatKey.BOSS_PCT }, StatValueType.FLAT),
+        [80000422] = (new[] { StatKey.NORMAL_PCT }, StatValueType.FLAT),
+        [80000416] = (new[] { StatKey.STATUS_RESISTANCE }, StatValueType.FLAT),
+        [80000419] = (new[] { StatKey.ATT, StatKey.MATT }, StatValueType.FINAL_FLAT),
+        [80000420] = (new[] { StatKey.EXP_PCT }, StatValueType.FLAT),
+        [80000421] = (new[] { StatKey.ARCANE_POWER }, StatValueType.FLAT),
+    };
+
+    // The stat records of the character's Hyper Stat levels: each raised term gives one record for each key it feeds, at Value's number
+    // (a term with no level gives none). The stat panel and the Build read them through the one snapshot.
+    public static IEnumerable<StatModifier> Modifiers(CharaSlot chara)
+    {
+        if (chara.Hyper is not { } levels) yield break;
+        foreach (var (id, level) in levels)
+        {
+            double value = Value(id, level);
+            var (keys, type) = Feeds[id];
+            foreach (var key in keys)
+                yield return new(key, type, type == StatValueType.MULTIPLIER ? 1.0 - value / 100.0 : value, StatSource.HyperStat, "Hyper Stat");
+        }
+    }
 
     // The level of one term (0 when the character never put a point there).
     public static int LevelOf(CharaSlot chara, int id) => chara.Hyper?.GetValueOrDefault(id) ?? 0;

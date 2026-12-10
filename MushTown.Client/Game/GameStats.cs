@@ -29,21 +29,6 @@ public partial class MushTownGame
         new StatModifier(StatKey.JUMP, StatValueType.FLAT, PlayerMover.JumpV0, StatSource.Base),
     });
 
-    // Hyper Stats are not built yet (T-20261114000518). Every key they will
-    // touch already has a neutral record of its own group, so the hover lists
-    // the group as soon as a level gives it a value.
-    private static readonly StatModifier[] HyperStats = Array.ConvertAll(new (StatKey Key, StatValueType Type)[]
-    {
-        (StatKey.STR, StatValueType.FINAL_FLAT), (StatKey.DEX, StatValueType.FINAL_FLAT),
-        (StatKey.INT, StatValueType.FINAL_FLAT), (StatKey.LUK, StatValueType.FINAL_FLAT),
-        (StatKey.MAX_HP, StatValueType.PERCENT), (StatKey.MAX_MP, StatValueType.PERCENT),
-        (StatKey.ATT, StatValueType.FINAL_FLAT), (StatKey.MATT, StatValueType.FINAL_FLAT),
-        (StatKey.CRIT_RATE, StatValueType.FLAT), (StatKey.CRIT_DAMAGE, StatValueType.FLAT),
-        (StatKey.IED_PCT, StatValueType.MULTIPLIER),
-        (StatKey.DAMAGE_PCT, StatValueType.FLAT), (StatKey.BOSS_PCT, StatValueType.FLAT), (StatKey.NORMAL_PCT, StatValueType.FLAT),
-        (StatKey.STATUS_RESISTANCE, StatValueType.FLAT), (StatKey.EXP_PCT, StatValueType.FLAT), (StatKey.ARCANE_POWER, StatValueType.FLAT),
-    }, slot => new StatModifier(slot.Key, slot.Type, slot.Type == StatValueType.MULTIPLIER ? 1.0 : 0.0, StatSource.HyperStat, "Hyper Stat"));
-
     private void RefreshStats()
     {
         var chara = _save?.Slots[_slot];
@@ -113,7 +98,7 @@ public partial class MushTownGame
         mods.Add(DefaultPassives.MapleWarrior(StatKey.DEX, chara.Dex));
         mods.Add(DefaultPassives.MapleWarrior(StatKey.INT, chara.Int));
         mods.Add(DefaultPassives.MapleWarrior(StatKey.LUK, chara.Luk));
-        mods.AddRange(HyperStats);
+        mods.AddRange(HyperStat.Modifiers(chara)); // the Hyper Stat levels (a term with no level gives no record)
         // The always-on passives of the V Matrix common nodes (the node's WZ common fields at its level): data-driven, no skill id (VMatrixData.NodePassives). They change with the node levels, so they are read here every frame.
         mods.AddRange(VMatrix.NodePassives(chara));
         // The body of the V skills the character has, at their node levels: the always-on passives (Decent Sharp Eyes' crit, Decent Hyper Body's HP/MP %, Decent Speed Infusion's attack speed) and the timed buffs that

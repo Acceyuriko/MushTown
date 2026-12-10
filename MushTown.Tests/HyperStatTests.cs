@@ -6,7 +6,7 @@ using MushTown.Shared;
 namespace MushTown.Tests;
 
 // The numbers behind the Hyper Stats window (T-20261209142849): the cost table, the points a level has earned, and the spend,
-// refund, cap and reset of one character. What a term does to the stats is T-20261114000518.
+// refund, cap and reset of one character. What a term does to the stats (the records) is tested below too (T-20261114000518).
 [TestClass]
 public class HyperStatTests
 {
@@ -233,5 +233,128 @@ public class HyperStatTests
                 double number = double.Parse(Regex.Match(row.Next[level - 1], @"\d+(\.\d+)?").Value, CultureInfo.InvariantCulture);
                 Assert.AreEqual(number, HyperStat.Value(row.Id, level), 1e-9, $"term {row.Id} level {level}: {row.Next[level - 1]}");
             }
+    }
+
+    // The stat records of a character with these term levels (T-20261114000518).
+    private static List<StatModifier> Records(params (int Id, int Level)[] levels)
+    {
+        var chara = Chara(250);
+        chara.Hyper = levels.ToDictionary(l => l.Id, l => l.Level);
+        return HyperStat.Modifiers(chara).ToList();
+    }
+
+    [TestMethod]
+    public void Modifiers_NoLevels_NoRecords()
+    {
+        Assert.AreEqual(0, HyperStat.Modifiers(Chara(200)).Count());
+        Assert.AreEqual(0, Records((HyperStat.Terms[3], 4)).Count(m => m.Key != StatKey.LUK), "a term with no level gives nothing");
+    }
+
+    // Every term at level 7 gives its own records: the keys and the bucket of the table, the number of Value.
+    [TestMethod]
+    public void Modifiers_EveryTermFeedsItsKeysInItsBucket()
+    {
+        var expect = new (int Id, StatKey[] Keys, StatValueType Type)[]
+        {
+            (80000400, new[] { StatKey.STR }, StatValueType.FINAL_FLAT),
+            (80000401, new[] { StatKey.DEX }, StatValueType.FINAL_FLAT),
+            (80000402, new[] { StatKey.INT }, StatValueType.FINAL_FLAT),
+            (80000403, new[] { StatKey.LUK }, StatValueType.FINAL_FLAT),
+            (80000404, new[] { StatKey.MAX_HP }, StatValueType.PERCENT),
+            (80000405, new[] { StatKey.MAX_MP }, StatValueType.PERCENT),
+            (80000406, new[] { StatKey.DF, StatKey.TF }, StatValueType.FINAL_FLAT),
+            (80000409, new[] { StatKey.CRIT_RATE }, StatValueType.FLAT),
+            (80000410, new[] { StatKey.CRIT_DAMAGE }, StatValueType.FLAT),
+            (80000412, new[] { StatKey.IED_PCT }, StatValueType.MULTIPLIER),
+            (80000413, new[] { StatKey.DAMAGE_PCT }, StatValueType.FLAT),
+            (80000414, new[] { StatKey.BOSS_PCT }, StatValueType.FLAT),
+            (80000422, new[] { StatKey.NORMAL_PCT }, StatValueType.FLAT),
+            (80000416, new[] { StatKey.STATUS_RESISTANCE }, StatValueType.FLAT),
+            (80000419, new[] { StatKey.ATT, StatKey.MATT }, StatValueType.FINAL_FLAT),
+            (80000420, new[] { StatKey.EXP_PCT }, StatValueType.FLAT),
+            (80000421, new[] { StatKey.ARCANE_POWER }, StatValueType.FLAT),
+        };
+        CollectionAssert.AreEquivalent(HyperStat.Terms, expect.Select(e => e.Id).ToArray(), "all 17 terms");
+        foreach (var (id, keys, type) in expect)
+        {
+            var records = Records((id, 7));
+            CollectionAssert.AreEquivalent(keys, records.Select(m => m.Key).ToArray(), $"term {id} keys");
+            double value = HyperStat.Value(id, 7);
+            foreach (var m in records)
+            {
+                Assert.AreEqual(type, m.Type, $"term {id}");
+                Assert.AreEqual(StatSource.HyperStat, m.Source);
+                Assert.AreEqual(type == StatValueType.MULTIPLIER ? 1.0 - value / 100.0 : value, m.Value, 1e-9, $"term {id}");
+            }
+        }
+    }
+
+    [TestMethod]
+    public void Modifiers_IgnoreDefense_IsTheMultiplierOneMinusThreeNOverHundred()
+    {
+        foreach (int n in new[] { 1, 5, 15 })
+        {
+            var m = Records((80000412, n)).Single();
+            Assert.AreEqual(StatValueType.MULTIPLIER, m.Type);
+            Assert.AreEqual(1.0 - 3 * n / 100.0, m.Value, 1e-9);
+        }
+    }
+
+    [TestMethod]
+    public void Modifiers_AttackGivesBothAttackAndMagicAttack_DfTfGiveBoth()
+    {
+        var att = Records((80000419, 4));
+        Assert.AreEqual(12, att.Single(m => m.Key == StatKey.ATT).Value);
+        Assert.AreEqual(12, att.Single(m => m.Key == StatKey.MATT).Value);
+        var df = Records((80000406, 4));
+        Assert.AreEqual(40, df.Single(m => m.Key == StatKey.DF).Value);
+        Assert.AreEqual(40, df.Single(m => m.Key == StatKey.TF).Value);
+    }
+
+    // The records reach the numbers the stat panel shows and the damage chain reads, through the one aggregator.
+    [TestMethod]
+    public void Modifiers_ReachThePanelAndTheDamageChain()
+    {
+        var chara = Chara(250);
+        chara.Hyper = new Dictionary<int, int>
+        {
+            [80000402] = 5,
+            [80000404] = 10,
+            [80000405] = 3,
+            [80000419] = 4,
+            [80000413] = 6,
+            [80000414] = 8,
+            [80000422] = 7,
+            [80000412] = 5,
+            [80000409] = 9,
+            [80000410] = 12,
+        };
+        var basis = new[]
+        {
+            new StatModifier(StatKey.INT, StatValueType.FLAT, 1000, StatSource.Base),
+            new StatModifier(StatKey.MAX_HP, StatValueType.FLAT, 10_000, StatSource.Base),
+            new StatModifier(StatKey.MAX_MP, StatValueType.FLAT, 10_000, StatSource.Base),
+            new StatModifier(StatKey.MATT, StatValueType.FLAT, 100, StatSource.Base),
+        };
+        var bare = StatAggregator.Aggregate(basis);
+        var snap = StatAggregator.Aggregate(basis.Concat(HyperStat.Modifiers(chara)));
+        Assert.AreEqual(1150, snap.IntValue(StatKey.INT), "INT +30 x 5, final fixed");
+        Assert.AreEqual(1150, StatDisplay.Number(snap, 4), "the INT panel row");
+        Assert.AreEqual(12_000, snap.IntValue(StatKey.MAX_HP), "Max HP +2% x 10");
+        Assert.AreEqual(12_000, StatDisplay.Number(snap, 0), "the HP panel row");
+        Assert.AreEqual(10_600, StatDisplay.Number(snap, 1), "the MP panel row: +2% x 3");
+        Assert.AreEqual(100, DamageChain.TotalAttack(bare, magic: true));
+        Assert.AreEqual(112, DamageChain.TotalAttack(snap, magic: true), "MATT +3 x 4 after the percent");
+        Assert.AreEqual(112, StatDisplay.Number(snap, 14), "the Magic ATT panel row");
+        Assert.AreEqual(18, StatDisplay.Number(snap, 7), "Damage +3% x 6 (panel row)");
+        Assert.AreEqual(1.0 + (18 + 27) / 100.0, DamageChain.DamageMultiplier(snap, boss: true), 1e-9, "Damage 18 + Boss level 8 (27)");
+        Assert.AreEqual(1.0 + (18 + 23) / 100.0, DamageChain.DamageMultiplier(snap, boss: false), 1e-9, "Damage 18 + Normal level 7 (23)");
+        Assert.AreEqual(1.0, DamageChain.DamageMultiplier(bare, boss: true));
+        Assert.AreEqual(0.85, DamageChain.IedMultiplier(snap), 1e-9, "Ignore Defense level 5: 15% ignored");
+        Assert.AreEqual(15.0, StatDisplay.Number(snap, StatDisplay.IedRow), 1e-9, "the Ignore Defense panel row");
+        Assert.AreEqual(13, StatDisplay.Number(snap, 13), 1e-9, "Critical Rate 1x5 + 2x4 (panel row)");
+        Assert.AreEqual(13, snap.IntValue(StatKey.CRIT_RATE));
+        Assert.AreEqual(12, StatDisplay.Number(snap, 15), 1e-9, "Critical Damage +1% x 12 (panel row)");
+        Assert.AreEqual(1.0 + (50.0 + 12) / 100.0, DamageChain.CritMultiplier(true, snap.Value(StatKey.CRIT_DAMAGE)), 1e-9);
     }
 }

@@ -279,7 +279,7 @@ public sealed class HyperStatWindow : UiWindow
     }
 
     // Level Up: the target becomes the row's level now, so the points are spent and the save follows; the popup closes and the
-    // window redraws. The stats do not move yet (T-20261114000518).
+    // window redraws. The levels are stat records (HyperStat.Modifiers), so the snapshot and the judge's Build follow (HyperChanged).
     private void LevelUp()
     {
         HyperStat.SetLevel(Chara!, HyperStat.Terms[_open], _target);
@@ -388,11 +388,12 @@ public partial class MushTownGame
     // The Character Info window's Hyper Stats button opens the window, and closes it again.
     internal void ToggleHyperWindow() => ToggleWindow(HotkeyAction.HyperStat);
 
-    // A point went in or came back, or the reset ran: the levels live in the save. The stats and the damage do not change yet
-    // (T-20261114000518).
+    // A point went in or came back, or the reset ran: the levels live in the save, and the stat records they give (HyperStat.Modifiers)
+    // change the snapshot: the Build the judge keeps is sent again, like after a V Matrix change.
     internal void HyperChanged()
     {
         SaveChara();
+        PushBuild();
         if (WindowFor(HotkeyAction.HyperStat) is { } window) window.Dirty = true;
     }
 }

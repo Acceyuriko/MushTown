@@ -163,8 +163,8 @@ CultureInfo.CurrentCulture = CultureInfo.InvariantCulture;
 // level now and the level Level Up reaches, the points in hand and what the target costs, the minus / plus / MAX buttons and the
 // big Level Up button (nothing applied yet: those three buttons only move the target). hyperpopdrag is that popup dragged away from
 // the window (its green bar drags it). hyperup is the same two levels applied by Level Up: the row's level and the POINT number
-// follow. hyperreset opens the reset question (10,000,000 mesos). RESET pays and puts every term back to 0; the stats themselves do
-// not move yet (T-20261114000518). In the game the Character Info window's Hyper Stats button opens it (MushTown.Client/Panels/HudHyper.cs).
+// follow. hyperreset opens the reset question (10,000,000 mesos). RESET pays and puts every term back to 0; the levels are real stat records
+// (HyperStat.Modifiers), so the stat panel and the damage follow them. In the game the Character Info window's Hyper Stats button opens it (MushTown.Client/Panels/HudHyper.cs).
 // hyperhover is the window with the mouse parked on its Ignore Defense row (every term at 0): the row tooltip in the stat row tip's frame, the term's name, [Max Level: 15], its
 // description, a divider and [Next Level 1] with the sentence of that level; hyperhovermax is the hyperlv window with the mouse on the INT row at the 15 level cap: its last block reads
 // "Max Level reached.". An explicit --hover <x,y> moves the mouse for either (hyperlv --hover shows the next level of a term already raised).

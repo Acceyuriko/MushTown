@@ -62,6 +62,10 @@ public enum StatKey
     MDD,
     ACC,
     EVA,
+    // Hidden keys of the Hyper Stat DF/TF term (Max Demon Fury for a Demon, Max Time Force for a Zero). No stat panel row and no
+    // reader yet: there is no Demon or Zero class, so the records wait for that class (T-20261114000518).
+    DF,
+    TF,
 }
 
 // How one source contributes to a key. FLAT first, then PERCENT, then
