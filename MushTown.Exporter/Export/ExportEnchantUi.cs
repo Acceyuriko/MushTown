@@ -85,6 +85,8 @@ public static partial class Export
             files.Add(($"Enchant.img/{page}/button:confirm/pressed/0", $"{prefix}_p.png"));
             files.Add(($"Enchant.img/{page}/button:confirm/disabled/0", $"{prefix}_d.png"));
         }
+        for (int i = 0; i < 10; i++)
+            files.Add(($"Enchant.img/bonusStat/statIcon/{i}", $"ench_flameicon_{i}.png")); // the flame's tier number squares (the Black flame's screen draws them before its lines)
         foreach ((string node, string file) in files)
             if (!UiPng.Save(ui, node, Path.Combine(outDir, "ui", file)))
                 return false;

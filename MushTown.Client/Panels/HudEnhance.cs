@@ -61,7 +61,9 @@ public sealed class EnhanceWindow : UiWindow
     private EnhanceFullSfx? _fullSfx; // the full-screen show's sounds (wait loop, result end + loop), dropped when the show ends
     private PotentialChoiceData? _choiceData; // the exported Bright Cube keep/replace screen, read when the first one opens
     private PotentialChoiceLayer? _choiceLayer; // the keep/replace screen that is open (the game's modal root holds it)
-    private Action? _choicePick; // what the "new" card does when it is clicked (null = no screen open): the roll taken at the Reset click
+    private PotentialChoiceData? _flameChoiceData; // the exported Black Rebirth Flame keep/replace screen, read when the first one opens
+    private Action? _flameChoice; // the Black flame's keep/replace screen waiting for the window show to end (null = none): the roll is already written, the screen can put the old four lines back
+    private Action? _choicePick; // what the picked card does (null = no screen open): the roll taken at the Reset click for a cube's "new" card, the old four lines for a Black flame's "old" card
 
     public EnhanceWindow(MushTownGame game) : base(HotkeyAction.EnhanceEquip) => _game = game;
 
@@ -130,7 +132,7 @@ public sealed class EnhanceWindow : UiWindow
         var o = new GameObject { NoHit = true };
         o.Add(new Rect(new Rectangle(_lay.Get("pageX", 147), _lay.Get("pageY", 0), 1, 1)));
         o.Add(new EnhanceFxLayer(_play!, (_lay.Get("fxItemX", 209), _lay.Get("fxItemY", 114)), (_lay.Get("fxSummaryX", 209), _lay.Get("fxSummaryY", 244)),
-            (_lay.Get("fxTextX", 214), _lay.Get("fxTextY", 359)), _game.PlayEnhanceSfx, EndPlay));
+            (_lay.Get("fxTextX", 214), _lay.Get("fxTextY", 359)), _game.PlayEnhanceSfx, EndShow));
         return o;
     }
 
@@ -207,11 +209,21 @@ public sealed class EnhanceWindow : UiWindow
         Dirty = true;
     }
 
+    // The window show ran its course: the page shows the real state, and a Black flame's keep/replace screen opens over it.
+    private void EndShow()
+    {
+        EndPlay();
+        var next = _flameChoice;
+        _flameChoice = null;
+        next?.Invoke();
+    }
+
     // Closing the window drops a show that is playing: the attempt was judged and paid at the click, so only the show is lost.
     // The full-screen show may still be running (Esc or CloseAllWindows); that must end it (stops the loop, closes the modal) first.
-    // The keep/replace screen ends as "keep": the new roll was taken but not written, so the piece stays as it was.
+    // The keep/replace screen ends as "keep" (EndChoice without the pick): a cube's roll was taken but not written, so the piece stays as it was; a Black flame's new lines are written already, so they stay.
     public override void OnClosed()
     {
+        _flameChoice = null; // a show that is dropped opens no screen: the new lines stay
         if (_choicePick != null) EndChoice(apply: false);
         else if (_fullSfx != null) EndFull();
         else EndPlay();
@@ -231,6 +243,23 @@ public sealed class EnhanceWindow : UiWindow
         _flameKind = flame;
         var show = BuildFlameShow();
         StartPlay(show, EnhanceSound.FlameCues(show, flame), ms);
+    }
+
+    // The shot poses the Black Rebirth Flame's keep/replace screen over the piece on show: the piece's own four lines are the Before card, a flame roll taken
+    // with a fixed random the After (the piece then holds it, as at the real Reset click). ms is the moment of the screen; a negative one poses the settled cards.
+    // keepOld true / false makes the pick (the left / the right card) and poses the window after it.
+    public void ShowFlameChoiceForShot(float ms, bool? keepOld = null)
+    {
+        _page = EnhancePage.Flame;
+        _flameKind = RebirthFlame.Black;
+        var piece = Selected()!;
+        piece.Enhance ??= new EquipEnhance();
+        var old = piece.Enhance.Flame;
+        piece.Enhance.Flame = Flame.RollFlame(_game.Items[piece.ItemId], new Random(7));
+        var show = StartFlameChoice(piece, old);
+        show.Pose(ms < 0 ? show.SettleMs : ms);
+        if (keepOld is { } pickLeft) EndChoice(apply: pickLeft); // the pick is made: the window under the screen shows what the piece holds now
+        Dirty = true;
     }
 
     // The shot poses the full-screen show (result: success or destroy) in a phase at a moment of it.
@@ -761,15 +790,17 @@ public sealed class EnhanceWindow : UiWindow
     private void TryRerollFlame()
     {
         if (!CanRerollFlame()) return;
+        if (_flameKind == RebirthFlame.Black) FlameChoiceData(); // read before anything is paid: a missing exported screen stops here, not after the meso is gone
         var piece = Selected()!; // the real piece: while the show plays Selected() is the copy the page keeps as the "before"
         var show = BuildFlameShow();
         StartPlay(show, EnhanceSound.FlameCues(show, _flameKind));
         piece.Enhance ??= new EquipEnhance();
+        var old = piece.Enhance.Flame;
         piece.Enhance.Flame = Flame.RollFlame(_game.Items[piece.ItemId], _rng);
         _game.Chara!.Mesos -= Flame.Price(_flameKind);
-        bool worn = _game.Chara!.Gear?.Any(p => p.Uid == piece.Uid) == true;
-        if (worn) _game.GearChanged(); else _game.SaveEquipChange();
-        Dirty = true;
+        SavePieceChange(piece);
+        // The Black flame's screen (T-20261208095253) comes after the show: the new lines are written already (and saved), the screen only gives the old ones back on request.
+        if (_flameKind == RebirthFlame.Black) _flameChoice = () => StartFlameChoice(piece, old);
     }
 
     private void AddPotentialPage(GameObject page)
@@ -846,11 +877,11 @@ public sealed class EnhanceWindow : UiWindow
             return;
         }
         Potential.Apply(piece.Enhance, grade, lines);
-        SavePotentialChange(piece);
+        SavePieceChange(piece);
     }
 
-    // The new potential is in the piece: a worn piece rebuilds the stats, the build and the doll; a bagged one only saves.
-    private void SavePotentialChange(EquipPiece piece)
+    // The piece's potential or flame lines changed (a cube's pick, a flame reroll or its old lines given back): a worn piece rebuilds the stats, the build and the doll; a bagged one only saves.
+    private void SavePieceChange(EquipPiece piece)
     {
         bool worn = _game.Chara!.Gear?.Any(p => p.Uid == piece.Uid) == true;
         if (worn) _game.GearChanged(); else _game.SaveEquipChange();
@@ -878,17 +909,49 @@ public sealed class EnhanceWindow : UiWindow
         _choicePick = () =>
         {
             Potential.Apply(enh, grade, lines);
-            SavePotentialChange(piece);
+            SavePieceChange(piece);
         };
+        OpenChoice(show, piece, pickOnBefore: false);
+        return show;
+    }
+
+    private PotentialChoiceData FlameChoiceData() =>
+        _flameChoiceData ??= MushTownGame.LoadJson<PotentialChoiceData>(Path.Combine(MushTownGame.AssetsDir, "ui", "flamechoice", "fx.json"));
+
+    // The Black Rebirth Flame's keep/replace screen (T-20261208095253, assets/ui/flamechoice, the same layer as the cube's): the left card is the four lines the piece
+    // had (oldLines), the right one the four it has now. The roll was written and saved at the Reset click, so the screen only gives the old lines back: the left card
+    // writes them (_choicePick), the right card and Esc / closing the window keep what the piece has. The screen opens after the window show (EndShow).
+    private PotentialChoiceShow StartFlameChoice(EquipPiece piece, List<EnhanceLine> oldLines)
+    {
+        var data = FlameChoiceData();
+        var enh = piece.Enhance!;
+        var before = enh.Clone();
+        before.Flame = oldLines;
+        var show = new PotentialChoiceShow(data, PotentialGrade.None, oldLines, PotentialGrade.None, enh.Flame.ToList())
+        {
+            CombatPowerChange = _game.CombatPowerWith(piece, enh) - _game.CombatPowerWith(piece, before),
+        };
+        _choicePick = () =>
+        {
+            enh.Flame = oldLines;
+            SavePieceChange(piece);
+        };
+        OpenChoice(show, piece, pickOnBefore: true);
+        return show;
+    }
+
+    // Puts a keep/replace screen over the game: the layer draws it, the two card buttons end it (EndChoice runs _choicePick for the card that picks it, pickOnBefore says
+    // which card that is), and a silent button under them takes every other click.
+    private void OpenChoice(PotentialChoiceShow show, EquipPiece piece, bool pickOnBefore)
+    {
         _choiceLayer = new PotentialChoiceLayer(show, _lay, _game.Items[piece.ItemId].Image, _game.PlayEnhanceSfx, _game.LoadTexture, _game.UnloadTexture);
         var body = new GameObject();
         body.Add(new Rect(new Rectangle(0, 0, MushTownGame.GameWidth, MushTownGame.GameHeight)));
         body.Add(new Button { Kind = ButtonKind.Silent }); // a click anywhere else picks nothing
         body.Add(_choiceLayer);
-        body.AddChild(CardButton(_choiceLayer.BeforeRect(), () => EndChoice(apply: false)));
-        body.AddChild(CardButton(_choiceLayer.AfterRect(), () => EndChoice(apply: true)));
+        body.AddChild(CardButton(_choiceLayer.BeforeRect(), () => EndChoice(apply: pickOnBefore)));
+        body.AddChild(CardButton(_choiceLayer.AfterRect(), () => EndChoice(apply: !pickOnBefore)));
         _game.OpenFullScreen(body);
-        return show;
     }
 
     // The click target of one card: the layer draws it, the button is the pick.
@@ -900,7 +963,7 @@ public sealed class EnhanceWindow : UiWindow
         return o;
     }
 
-    // Ends the keep/replace screen: the new card writes the roll (apply), anything else keeps what the piece had. The pictures go back
+    // Ends the keep/replace screen: the card that picks writes its roll (apply: a cube's new card, a Black flame's old card), anything else keeps what the piece has. The pictures go back
     // and the window shows whatever the piece now has. Esc hands here (Input.cs): it counts as keeping, so the screen never falls
     // through to the window behind it.
     internal void EndChoice(bool apply)
@@ -998,6 +1061,7 @@ public sealed class EnhanceWindow : UiWindow
             "ench_cube_glowing.png", "ench_cube_bright.png",
             "ench_grade_0.png", "ench_grade_1.png", "ench_grade_2.png", "ench_grade_3.png",
             "ench_gradeicon_0.png", "ench_gradeicon_1.png", "ench_gradeicon_2.png", "ench_gradeicon_3.png",
+            "ench_flameicon_1.png", "ench_flameicon_2.png", "ench_flameicon_3.png", "ench_flameicon_4.png", "ench_flameicon_5.png", "ench_flameicon_6.png", "ench_flameicon_7.png",
             "shop_meso.png",
         })
             _game.LoadTexture("ui/" + f);

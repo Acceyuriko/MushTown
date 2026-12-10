@@ -12,7 +12,6 @@ namespace MushTown.Client;
 // origin on the top left corner of the card it plays over (the WZ draws the card silhouette inside the frame at that corner).
 public sealed class PotentialChoiceLayer : Component, IDrawable
 {
-    private const string Dir = "ui/potchoice/";
     private readonly PotentialChoiceShow _show;
     private readonly PanelLayout _lay;
     private readonly string _icon; // texture key of the piece's icon
@@ -20,6 +19,8 @@ public sealed class PotentialChoiceLayer : Component, IDrawable
     private readonly Action<string> _play;
     private readonly Action<string> _load, _unload; // the pictures are read the first time they draw and dropped at the end (--shot only skips the preload: gfx.Tex reads them from the disk then)
     private readonly HashSet<string> _held = new();
+
+    private string Dir => _show.Data.Dir;
 
     public PotentialChoiceLayer(PotentialChoiceShow show, PanelLayout lay, string icon, Action<string> play, Action<string> load, Action<string> unload)
     {
@@ -112,8 +113,7 @@ public sealed class PotentialChoiceLayer : Component, IDrawable
         for (int i = 0; i < lines.Count; i++)
         {
             int y = card.Y + d.RowTop + i * d.RowStep;
-            gfx.Sb.Draw(gfx.Tex($"ui/ench_gradeicon_{lines[i].Tier - 1}.png"),
-                new Vector2(card.X + d.RowLeft, y + _lay.Get("choiceIconDy", 2)), ink);
+            gfx.Sb.Draw(gfx.Tex($"{d.BadgeStem}{lines[i].Tier - d.BadgeFirst}.png"), new Vector2(card.X + d.RowLeft, y + _lay.Get("choiceIconDy", 2)), ink);
             var text = gfx.Ui.GetSmall(EnhanceText.Name(lines[i]) + " " + EnhanceText.Amount(lines[i]));
             gfx.Sb.Draw(text, new Vector2(card.X + d.RowLeft + _lay.Get("choiceTextGap", 16), y), ink);
         }

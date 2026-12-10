@@ -128,6 +128,48 @@ public class PotentialChoiceTests
         Assert.AreEqual(0, data.LengthMs("rank_epic_front"));
     }
 
+    // The Black Rebirth Flame's screen (T-20261208095253) is the same data with no grades: no Title, no rank clip, no line badge, and two cards that are never "ranked".
+    [TestMethod]
+    public void FlameScreen_HasNoGrades_SoNeverRanked_AndAsksForTheFlipAlone()
+    {
+        var data = Data();
+        data.Dir = "ui/flamechoice/";
+        data.BadgeStem = "ui/ench_flameicon_";
+        data.BadgeFirst = 0;
+        var show = new PotentialChoiceShow(data, PotentialGrade.None, Lines(2), PotentialGrade.None, Lines(3));
+        Assert.IsFalse(show.Ranked);
+        Assert.IsFalse(show.RankPlaying);
+        Assert.AreEqual(show.FlipMs, show.SettleMs);
+        CollectionAssert.AreEqual(new[] { (0, EnhanceSound.ChoiceFlip) }, show.Cues());
+    }
+
+    // The exported flame screen: the WZ numbers of fullScreen_bonusStat (a taller card than the potential one) and where its pictures are.
+    [TestMethod]
+    public void ExportedFlameFile_HasTheWzNumbersAndBothCards()
+    {
+        string? dir = null;
+        for (var d = new DirectoryInfo(AppContext.BaseDirectory); d != null && dir == null; d = d.Parent)
+            if (File.Exists(Path.Combine(d.FullName, "assets", "ui", "flamechoice", "fx.json"))) dir = Path.Combine(d.FullName, "assets", "ui", "flamechoice");
+        if (dir == null) { Assert.Inconclusive("needs exported assets (run: dotnet run --project MushTown.Exporter -- panel enhance)"); return; }
+        var data = JsonSerializer.Deserialize<PotentialChoiceData>(File.ReadAllText(Path.Combine(dir, "fx.json")), new JsonSerializerOptions { PropertyNameCaseInsensitive = true })!;
+        Assert.AreEqual("ui/flamechoice/", data.Dir);
+        Assert.AreEqual("ui/ench_flameicon_", data.BadgeStem);
+        Assert.AreEqual(0, data.BadgeFirst, "the badge of a line is the number square of its tier");
+        Assert.AreEqual(128, data.GradientAlpha);
+        Assert.AreEqual(2, data.IconScale, "fullScreen_bonusStat/item/itemIconScale");
+        Assert.AreEqual(10, data.CardGap, "choiceBox/spaceX");
+        Assert.AreEqual(-195, data.CardTop, "choiceBox/posY");
+        Assert.AreEqual(360, data.BoxAppearMs, "flip/appear/boxAppearTiming");
+        Assert.AreEqual(234, data.CardW);
+        Assert.AreEqual(410, data.CardH);
+        Assert.AreEqual(0, data.Title.Count, "no grade bar over a flame card");
+        Assert.IsTrue(data.LengthMs("flip_front") >= data.BoxAppearMs);
+        for (int tier = 1; tier <= 7; tier++) // T1..T7: the squares the lines of the screen can ask for
+            Assert.IsTrue(File.Exists(Path.Combine(dir, "..", $"ench_flameicon_{tier - data.BadgeFirst}.png")), $"badge of T{tier}");
+        foreach (var pic in new[] { data.Before, data.After, data.Over, data.InfoTop, data.InfoBtm, data.ItemFrame })
+            Assert.IsTrue(File.Exists(Path.Combine(dir, pic.Stem + ".png")), pic.Stem);
+    }
+
     // The exported file: the WZ numbers and the pictures the screen reads.
     [TestMethod]
     public void ExportedFile_HasTheWzNumbersAndBothCards()

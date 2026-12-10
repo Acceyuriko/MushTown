@@ -9,8 +9,15 @@ namespace MushTown.Shared;
 // light burst (the clips "flip_front"/"flip_back"); a grade that went up plays its own burst over the new card (the clips
 // "rank_<grade>_front"/"rank_<grade>_back"). Every effect frame is cut to its pixels, so its origin is the spot of it that
 // sits on the anchor (the origin is adjusted by the cut).
+//
+// The Black Rebirth Flame's keep/replace screen (T-20261208095253, Enchant.img/fullScreen_bonusStat, assets/ui/flamechoice) is the same shape of data: Dir says where its
+// pictures are, the badge before a line is the number square of the flame's tier (BadgeStem, BadgeFirst), and it has no grade bars (Title) and no rank-up clips; its two cards
+// show the piece's old four lines (Before) and the new four (After) with no grade (PotentialGrade.None on both sides, so Ranked is false).
 public sealed class PotentialChoiceData
 {
+    public string Dir { get; set; } = "ui/potchoice/"; // where the pictures are (an assets/ written before the flame screen has no Dir: the potential one)
+    public string BadgeStem { get; set; } = "ui/ench_gradeicon_"; // the small badge before a line: <BadgeStem><the line's Tier - BadgeFirst>.png (the potential grade letters; the flame's tier numbers)
+    public int BadgeFirst { get; set; } = 1;
     public int GradientAlpha { get; set; } // the black layer under the screen (the WZ gradient shader's begin colour alpha)
     public int IconScale { get; set; } // the piece's icon over the item frame (WZ fullScreen_potential/item/itemIconScale)
     public int CardGap { get; set; } // WZ choiceBox/spaceX: the space between the two cards
@@ -50,7 +57,7 @@ public sealed class PotentialChoiceData
     public int LengthMs(string clip) => Clips.TryGetValue(clip, out var frames) ? frames.Sum(f => f.DelayMs) : 0;
 }
 
-// One picture of the screen: its file stem (ui/potchoice/<Stem>.png), its size and the spot of it that sits on the given
+// One picture of the screen: its file stem (<Dir><Stem>.png), its size and the spot of it that sits on the given
 // anchor (a card's top left for the cards, the screen centre for the bars and the frame).
 public sealed class PotentialChoicePic
 {

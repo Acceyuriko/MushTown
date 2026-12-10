@@ -153,6 +153,86 @@ public class FlameWindowTests
         }
     }
 
+    // The Black flame opens its keep/replace screen when the window show has ended, not before; the Eternal flame opens none (T-20261208095253).
+    [TestMethod]
+    public void BlackFlame_OpensTheScreenAfterTheShow_EternalOpensNone()
+    {
+        foreach ((RebirthFlame flame, bool screen) in new[] { (RebirthFlame.Black, true), (RebirthFlame.Eternal, false) })
+        {
+            var (game, window, _, _) = Setup(100_000_000);
+            using (game)
+            {
+                Set(window, "_flameKind", flame);
+                Call(window, "TryRerollFlame");
+                Assert.IsFalse(window.ChoiceOpen, flame + ": not while the show plays");
+                Assert.IsFalse(FullHost(game).Enabled);
+                window.Sync();
+                Nodes(window.Host.Children[0]).Select(o => o.Get<EnhanceFxLayer>()).Single(l => l != null)!.Update(5f); // the show ends
+                Assert.AreEqual(screen, window.ChoiceOpen, flame.ToString());
+                Assert.AreEqual(screen, FullHost(game).Enabled, flame + ": the modal root holds the screen");
+            }
+        }
+    }
+
+    // The screen takes every click (a silent button under the two card buttons): the pick is the left card (the old four lines come back) or the right card (the new ones stay).
+    [TestMethod]
+    public void TheScreen_TakesTheClicks_AndThePickIsTheOldOrTheNewLines()
+    {
+        foreach (bool pickOld in new[] { true, false })
+        {
+            var (game, window, chara, piece) = Setup(100_000_000);
+            using (game)
+            {
+                var oldLines = new List<EnhanceLine> { new(StatKey.INT, StatValueType.FLAT, 24, 4), new(StatKey.MAX_HP, StatValueType.FLAT, 840, 3) };
+                piece.Enhance!.Flame = oldLines;
+                Set(window, "_flameKind", RebirthFlame.Black);
+                Call(window, "TryRerollFlame");
+                var rolled = piece.Enhance.Flame.ToList();
+                Assert.AreNotSame(oldLines, piece.Enhance.Flame);
+                window.Sync();
+                Nodes(window.Host.Children[0]).Select(o => o.Get<EnhanceFxLayer>()).Single(l => l != null)!.Update(5f);
+                var body = FullHost(game).Children.Single();
+                Assert.IsTrue(body.Get<Button>() is { Kind: ButtonKind.Silent }, "a click anywhere else picks nothing");
+                Assert.AreEqual(2, body.Children.Count(c => c.Get<Button>() is { Kind: ButtonKind.Click }), "the two cards");
+                var cards = body.Children.Where(c => c.Get<Button>() is { Kind: ButtonKind.Click }).OrderBy(c => c.Get<Rect>()!.Offset.X).ToList();
+                Assert.IsTrue(cards[0].Get<Rect>()!.Size.Y == 410 && cards[1].Get<Rect>()!.Offset.X > cards[0].Get<Rect>()!.Offset.X, "left card, right card, 234x410");
+                cards[pickOld ? 0 : 1].Get<Button>()!.Press();
+                Assert.IsFalse(window.ChoiceOpen, "the screen is gone");
+                Assert.IsFalse(FullHost(game).Enabled);
+                CollectionAssert.AreEqual(pickOld ? oldLines : rolled, piece.Enhance.Flame, pickOld ? "the old four lines are back" : "the new lines stay");
+                Assert.AreEqual(100_000_000 - 22_000_000, chara.Mesos, "the price is paid either way");
+            }
+        }
+    }
+
+    // Esc (EndChoice without the pick) and closing the window while the show plays both keep the new lines, and a dropped show opens no screen.
+    [TestMethod]
+    public void Esc_AndClosingTheWindow_KeepTheNewLines()
+    {
+        var (game, window, _, piece) = Setup(100_000_000);
+        using (game)
+        {
+            var oldLines = piece.Enhance!.Flame;
+            Set(window, "_flameKind", RebirthFlame.Black);
+            Call(window, "TryRerollFlame");
+            var rolled = piece.Enhance.Flame.ToList();
+            window.Sync();
+            Nodes(window.Host.Children[0]).Select(o => o.Get<EnhanceFxLayer>()).Single(l => l != null)!.Update(5f);
+            window.EndChoice(apply: false); // Esc
+            CollectionAssert.AreEqual(rolled, piece.Enhance.Flame);
+            Set(window, "_flameKind", RebirthFlame.Black);
+            Call(window, "TryRerollFlame");
+            var rolled2 = piece.Enhance.Flame.ToList();
+            window.OnClosed(); // closed during the show
+            Assert.IsFalse(window.ChoiceOpen);
+            Assert.IsFalse(FullHost(game).Enabled, "no screen opens for a show that was dropped");
+            CollectionAssert.AreEqual(rolled2, piece.Enhance.Flame);
+            Assert.AreNotSame(oldLines, piece.Enhance.Flame);
+        }
+    }
+
+    private static GameObject FullHost(MushTownGame game) => TestGame.Get<GameObject>(game, "_fullHost");
+
     private static string PickLine(EnhanceWindow window) =>
         Nodes(window.Host.Children[0]).Select(o => o.Get<Text>()?.Value()).First(t => t != null && t.Contains("Rebirth Flame  ·"))!;
 
