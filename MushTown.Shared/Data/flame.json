@@ -1,5 +1,5 @@
 {
-  "_help": "Flame (Bonus Stats) tables of .dsh/research/gmsr-enhancement.md sections 4.5 and 4.6. Single/Double/MaxHp are points; Weapon values are the multiplier of the weapon's base attack (add = base x (value - 1)). Keys are the band's start level. Read by MushTown.Shared/Data/Flame.cs; embedded in the Shared assembly.",
+  "_help": "Flame (Bonus Stats) tables of .dsh/research/gmsr-enhancement.md sections 4.5 and 4.6. Single/Double/MaxHp are points (Max MP uses the MaxHp table); Fixed rows do not change with the level (All Stats, Boss, Damage, Speed and Jump are percent points); Weapon values are the multiplier of the weapon's base attack (add = base x (value - 1)). Keys are the band's start level. Read by MushTown.Shared/Data/Flame.cs; embedded in the Shared assembly.",
   "Single": {
     "140": [8, 16, 24, 32, 40, 48, 56],
     "160": [9, 18, 27, 36, 45, 54, 63],
@@ -34,6 +34,11 @@
     "250": { "Normal": [1.0700, 1.1540, 1.2541, 1.3727, 1.5124], "Advantaged": [1.2100, 1.3080, 1.4235, 1.5590, 1.7174] }
   },
   "Fixed": {
-    "Attack": [1, 2, 3, 4, 5, 6, 7]
+    "Attack": [1, 2, 3, 4, 5, 6, 7],
+    "AllStats": [1, 2, 3, 4, 5, 6, 7],
+    "Boss": [2, 4, 6, 8, 10, 12, 14],
+    "Damage": [1, 2, 3, 4, 5, 6, 7],
+    "Speed": [1, 2, 3, 4, 5, 6, 7],
+    "Jump": [1, 2, 3, 4, 5, 6, 7]
   }
 }

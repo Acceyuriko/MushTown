@@ -152,13 +152,13 @@ public partial class MushTownGame
         {
             var equip = (EquipWindow)WindowFor(HotkeyAction.Equip)!;
             if (shotScreen == "decorations") equip.ShowOutfits();
-            if (shotScreen == "equipui" && (_shot.Stars >= 0 || _shot.Flame || _shot.FlamePct || _shot.Potential != PotentialGrade.None)) // the worn pieces carry the staged numbers the tooltip shows (hover one)
+            if (shotScreen == "equipui" && (_shot.Stars >= 0 || _shot.Flame || _shot.FlamePct || _shot.FlameRoll >= 0 || _shot.Potential != PotentialGrade.None)) // the worn pieces carry the staged numbers the tooltip shows (hover one)
                 foreach (var worn in _save!.Slots[_slot]!.Gear!)
                     worn.Enhance = new EquipEnhance
                     {
                         Stars = Math.Max(0, _shot.Stars),
                         // A flame only sits on a flameable part: no lines on a cash ring or another no-flame slot.
-                        Flame = (_shot.Flame || _shot.FlamePct) && Flame.CanFlame(_items[worn.ItemId]) ? (_shot.FlamePct ? StagedPctFlame(_items[worn.ItemId]) : StagedFlame()) : new List<EnhanceLine>(),
+                        Flame = (_shot.Flame || _shot.FlamePct || _shot.FlameRoll >= 0) && Flame.CanFlame(_items[worn.ItemId]) ? StagedFlameOf(_items[worn.ItemId]) : new List<EnhanceLine>(),
                         Grade = _shot.Potential,
                         Potential = _shot.Potential == PotentialGrade.None ? new List<EnhanceLine>()
                             : worn.ItemId == ItemData.StarterHat ? HatPotential() : StagedPotential(_shot.Potential),
@@ -486,7 +486,7 @@ public partial class MushTownGame
         {
             Stars = _shot.Stars >= 0 ? _shot.Stars : 17,
             Grade = PotentialGrade.Epic,
-            Flame = _shot.FlamePct ? StagedPctFlame(_items[piece.ItemId]) : StagedFlame(),
+            Flame = StagedFlameOf(_items[piece.ItemId]),
             Potential = new List<EnhanceLine>
             {
                 new(StatKey.INT, StatValueType.PERCENT, 6, 2), // line 1 at the piece's Epic grade
@@ -506,6 +506,10 @@ public partial class MushTownGame
         new(StatKey.MAX_HP, StatValueType.FLAT, 840, 2),
         new(StatKey.MATT, StatValueType.FLAT, 3, 3),
     };
+
+    // The flame lines a shot puts on a piece: a real roll of the --flameroll seed, the percent set (--flamepct) or the point set (the default).
+    private List<EnhanceLine> StagedFlameOf(ItemData item) =>
+        _shot.FlameRoll >= 0 ? Flame.RollFlame(item, new Random(_shot.FlameRoll)) : _shot.FlamePct ? StagedPctFlame(item) : StagedFlame();
 
     // The staged percent flame lines (--flamepct): what a percent roll would give, with the values of the tier tables of the report (All Stats T x 1%, Boss Damage T x 2%, Damage T x 1%, Speed and Jump T x 1, Max MP as Max HP).
     // A weapon has Boss Damage and Damage, any other piece Speed and Jump.
