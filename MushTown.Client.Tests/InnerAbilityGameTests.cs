@@ -94,4 +94,59 @@ public class InnerAbilityGameTests
         Assert.AreEqual(StatDisplay.Number(before, 20) + 9, StatDisplay.Number(last, 20), "the Abnormal Status damage row");
         Assert.IsTrue(StatDisplay.Number(last, 0) > StatDisplay.Number(before, 0), "Max HP +20% shows on the HP row");
     }
+
+    // T-20261210111042: the two words reach a fight. The Abnormal Status damage goes to the server in the Build's passives; the Cooldown Skip is the chance
+    // every cast passes with the client's dice (client side only, it is not in the Build).
+    [TestMethod]
+    public void StatusDamageAndCooldownSkip_ReachTheFight()
+    {
+        var chara = Chara();
+        using var game = Game(chara);
+        Snap(game);
+        Assert.AreEqual(0, ((Build)TestGame.Call(game, "CurrentBuild")!).Passive(StatusDamage.Pct));
+        Assert.AreEqual(0, ((CooldownSkip)TestGame.Call(game, "Skip")!).Pct);
+        chara.AbilityLines = new List<AbilityLine> { L(AbilityKind.StatusDamage, 9), L(AbilityKind.CooldownSkip, 20) };
+        Snap(game);
+        Assert.AreEqual(9, ((Build)TestGame.Call(game, "CurrentBuild")!).Passive(StatusDamage.Pct));
+        var skip = (CooldownSkip)TestGame.Call(game, "Skip")!;
+        Assert.AreEqual(20, skip.Pct);
+        Assert.IsNotNull(skip.Rng);
+    }
+
+    // Every cast the game makes passes the Cooldown Skip chance: with 100% each of the four paths (a paid cast, a timed buff, a toggle, the shield's last layer) leaves its cooldown at 0; with 0% each starts the
+    // WZ 20 s. A path that forgets Skip() fails the 100% half. The skills are the exported ones with the cooldown set to 20 s and none of them V or hyper: the cast
+    // of a mob-hitting skill itself (the swing and the server) is not run, TryPayWzSkill is the pay every damage cast goes through. Mana Wave and Rope Lift (the other two Pay callers) are not tested. The shield's last layer (the cooldown starts when it is spent) is spent by BlockStatus.
+    [TestMethod]
+    [DataRow(100, 0f)]
+    [DataRow(0, 20_000f)]
+    public void EveryCastPath_PassesTheCooldownSkip(int pct, float cooldown)
+    {
+        var chara = Chara(pct > 0 ? new[] { L(AbilityKind.CooldownSkip, pct) } : Array.Empty<AbilityLine>());
+        chara.Mp = 1_000_000;
+        using var game = Game(chara);
+        var skills = TestGame.Get<Dictionary<int, WzSkillData>>(game, "_wzSkills");
+        Snap(game);
+        WzSkillData Test(int id, bool v) // the exported skill with a 20 s cooldown (and a V skill made a 4th job one: a V skill is never skipped)
+        {
+            var wz = skills[id];
+            wz.VSkill = v;
+            wz.Common["cooltime"] = SkillFormula.Levels("20", wz.MaxLevel);
+            return wz;
+        }
+        var pay = Test(WzSkillData.EnergyBolt, false);
+        var buff = Test(WzSkillData.ArcaneOverdrive, false);
+        var toggle = Test(WzSkillData.ManaOverload, false);
+        var shield = Test(WzSkillData.ElementalAdaptation, false);
+        TestGame.Set(game, "_mapId", 2000000);
+        TestGame.Call(game, "StartLocalWorld"); // a toggle is turned on only with a judge
+        var fighter = TestGame.Get<Fighter>(game, "_fighter");
+        fighter.Cooldowns.Clear();
+        Assert.IsTrue((bool)typeof(MushTownGame).GetMethod("TryPayWzSkill", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance, new[] { typeof(WzSkillData), typeof(int), typeof(int) })!.Invoke(game, new object[] { pay, pay.MaxLevel, pay.SkillId })!); // the overload with a level and a cooldown id
+        TestGame.Call(game, "CastTimedBuff", buff);
+        TestGame.Call(game, "ToggleSkill", toggle);
+        fighter.StatusShield = 1;
+        Assert.IsTrue((bool)TestGame.Call(game, "BlockStatus")!);
+        foreach (var wz in new[] { pay, buff, toggle, shield })
+            Assert.AreEqual(cooldown, fighter.Cooldowns.GetValueOrDefault(wz.SkillId, -1f), $"{wz.SkillId}");
+    }
 }

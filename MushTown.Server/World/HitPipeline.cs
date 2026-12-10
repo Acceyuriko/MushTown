@@ -9,7 +9,7 @@ namespace MushTown.Server;
 //   1. Collect the statuses of each target, the ones this attack is about to add included: the status rolls (Elemental Weakness mark,
 //      Empirical Knowledge stack, the stun) are drawn here, a DoT is checked against the mob's element immunity. A tick of a DoT counts as a mob that has the DoT
 //      (a tick rolls nothing and adds nothing, but reads the statuses already there, the marks of its source included).
-//   2. Collect the bonuses: the damage % (additive bucket: Weakness, Element Amplification, the mark's damage) and the final damage (own
+//   2. Collect the bonuses: the damage % (additive bucket: Weakness, Element Amplification, the mark's damage, the Inner Ability's Abnormal Status damage on a mob with a status) and the final damage (own
 //      zone: Elemental Drain and Burning Magic multiply), the DEF ignored by the mark, and the Arcane Power map multiplier (the map's
 //      barrierArc against the build's ARC). The numbers of the build (panel and skill) are in the Build itself; DamageChain.Prepare joins
 //      them with what is collected here into one result (DamageChain.HitBase). It is
@@ -158,7 +158,7 @@ public sealed class HitPipeline
         {
             var m = f.M;
             // The hyper passives of the skill (SkillBoost): damR joins the damage % (a tick too: the DoT is the skill's damage) and ignoreMobpdpR the DEF ignored by this skill.
-            double extraDmg = (a.Magic ? f.WeaknessPct + build.MagicDmgPct : 0) + f.MarkDmg + (m.Boss ? 0 : a.NormalPct) + SkillBoost.Get(build, a.Skill, SkillBoost.DamR);
+            double extraDmg = (a.Magic ? f.WeaknessPct + build.MagicDmgPct : 0) + f.MarkDmg + (m.Boss ? 0 : a.NormalPct) + (f.Burning ? build.Passive(StatusDamage.Pct) : 0) + SkillBoost.Get(build, a.Skill, SkillBoost.DamR);
             // The boost nodes of the skill (SkillBoost.Node: made from the node levels by BoostSkill.Expand at the cast): final damage is its own factor with the other final damage sources (a tick takes the DoT number, a direct
             // tick (Ignite's wall) the hit's), DEF ignored is one more factor with the skill's own (CombineIedPct: every source multiplies), crit rate points join the build's (a direct tick crits).
             double extraFinal = FinalBonus(FinalBonus(FinalBonus(FinalBonus(drain, f.Burning ? build.DotFinalPct : 0), a.FinalPctOf?.Invoke(m) ?? 0), SkillBoost.GetNode(build, a.Skill, a.Tick && !a.Direct ? SkillBoost.DamRFinalDot : SkillBoost.DamRFinal)), toggled);

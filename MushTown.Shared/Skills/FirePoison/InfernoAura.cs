@@ -25,7 +25,7 @@ namespace MushTown.Skills;
 [Skill(WzSkillData.InfernoAura, StatTables.FirePoisonMage, Page = 3, Slot = 21)]
 public sealed class InfernoAura : SkillDef
 {
-    public override SkillTraits Traits => SkillTraits.Toggle | SkillTraits.NoHitTriggers;
+    public override SkillTraits Traits => SkillTraits.Toggle | SkillTraits.NoHitTriggers | SkillTraits.NoCooldownSkip;
 
     public override ExportSpec Export { get; } = new ExportSpec().Effect("special").NoGenericSpecial().Layer("special0", "effect0")
         .Layer("start", "start").Layer("repeat", "repeat").Layer("end", "end")

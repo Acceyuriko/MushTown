@@ -29,6 +29,7 @@ namespace MushTown.Skills;
 //   icon counts down, and is gone at 0; the block plays the barrier flash, pays 2% of the max MP, and the cooldown starts with the last layer).
 //   With --timers above 0 the shield is cast and spent for real (10 blocks) and its cooldown is aged until that many seconds are left. Its resistances are always on, cast or not
 //   (--screen stat2 with --job 210: the status resistance row shows the share of the status duration it cuts).
+//   --cdskip 100 with --timers (--screen keyskills): the Cooldown Skip word skips that cooldown, so the icon is not grey (T-20261210111042; the last layer starts the cooldown through SkillCost.Cooldown).
 [Skill(WzSkillData.ElementalAdaptation, StatTables.FirePoisonMage, Page = 2, Slot = 7)]
 public sealed class ElementalAdaptation : SkillDef
 {

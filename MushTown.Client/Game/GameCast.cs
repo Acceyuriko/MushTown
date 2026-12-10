@@ -21,8 +21,11 @@ public partial class MushTownGame
     // shares Erda Shower's cooldown.
     private bool TryPayWzSkill(WzSkillData wz, int level, int cooldownId)
     {
-        return _skillCost.Pay(_save?.Slots[_slot], wz, level, _fighter.Cooldowns, (int)_stats.IntValue(StatKey.MP_COST_PCT), CharaPassives(), cooldownId); // the passives carry the cooldown cut of the hyper passives
+        return _skillCost.Pay(_save?.Slots[_slot], wz, level, _fighter.Cooldowns, (int)_stats.IntValue(StatKey.MP_COST_PCT), CharaPassives(), cooldownId, Skip()); // the passives carry the cooldown cut of the hyper passives
     }
+
+    // The Inner Ability's Cooldown Skip chance of the character with the client's dice (a fixed seed in a --shot): every cast that starts a cooldown passes it on.
+    private CooldownSkip Skip() => new((int)_stats.IntValue(StatKey.COOLDOWN_SKIP_PCT), _rng);
 
     private long _skillNoticeAt; // when the last notice of a refused skill ("has no effect yet", "needs Ifrit") was shown
 
@@ -186,7 +189,7 @@ public partial class MushTownGame
         EnsureSkillFramesLoaded(WzSkillData.ManaWave); // the slow fall's bubble and end live in the child: bring them up if the loader has not
         var hold = FloatWz;
         int lv = wave.MaxLevel; // the skill stands at its max level; the child has no level of its own to learn
-        if (!_skillCost.Pay(chara, hold, lv, _fighter.Cooldowns)) return;
+        if (!_skillCost.Pay(chara, hold, lv, _fighter.Cooldowns, skip: Skip())) return;
         _air.Float((float)hold.Value("time", lv), (float)hold.Value("v", lv), (float)hold.Value("u", lv), bubble: true);
     }
 
@@ -263,7 +266,7 @@ public partial class MushTownGame
     {
         bool wasOn = _fighter.Toggles.ContainsKey(wz.SkillId);
         if (_death.Dead || !wasOn && !HasJudge()) return;
-        if (!_fighter.Toggle(_save?.Slots[_slot], wz, WzLv(wz)))
+        if (!_fighter.Toggle(_save?.Slots[_slot], wz, WzLv(wz), Skip()))
         {
             if (!wasOn && WzLv(wz) > 0 && _fighter.Cooldowns.GetValueOrDefault(wz.SkillId) > 0) SkillNotice($"{wz.Name} cannot be turned on while it is cooling down."); // the cooldown is the only reason a learned toggle is refused
             return;
@@ -306,7 +309,7 @@ public partial class MushTownGame
     private void CastTimedBuff(WzSkillData wz)
     {
         var chara = _save?.Slots[_slot];
-        if (!_fighter.TryCastTimedBuff(_skillCost, chara, wz, WzLv(wz), CharaPassives(), (int)_stats.IntValue(StatKey.BUFF_DURATION_PCT)))
+        if (!_fighter.TryCastTimedBuff(_skillCost, chara, wz, WzLv(wz), CharaPassives(), (int)_stats.IntValue(StatKey.BUFF_DURATION_PCT), Skip()))
         {
             if (WzLv(wz) > 0 && chara != null && _fighter.Cooldowns.GetValueOrDefault(wz.SkillId) <= 0 && wz.Common.ContainsKey("hpCon") && chara.Hp <= wz.Value("hpCon", WzLv(wz))) SkillNotice($"{wz.Name} needs more than {wz.Value("hpCon", WzLv(wz))} HP."); // a timed buff that costs HP is refused with the HP not above its cost
             return;
@@ -360,7 +363,7 @@ public partial class MushTownGame
     private bool BlockStatus()
     {
         var wz = _wzSkills[WzSkillData.ElementalAdaptation];
-        if (_save?.Slots[_slot] is not { } chara || !_fighter.TryBlockStatus(chara, wz, WzLv(wz), (int)MaxMpNow())) return false;
+        if (_save?.Slots[_slot] is not { } chara || !_fighter.TryBlockStatus(chara, wz, WzLv(wz), (int)MaxMpNow(), Skip())) return false;
         SpawnBlockFx(wz, _mover.X, _mover.Y, _mover.FacingRight);
         if (_net != null && _net.Connected) _net.SendSkillCast(wz.SkillId, Net.BlockPct);
         return true;

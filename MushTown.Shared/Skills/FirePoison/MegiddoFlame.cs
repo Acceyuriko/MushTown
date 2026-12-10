@@ -33,6 +33,8 @@ namespace MushTown.Skills;
 [Skill(WzSkillData.MegiddoFlame, StatTables.FirePoisonMage, Page = 3, Slot = 20)]
 public sealed class MegiddoFlame : SkillDef
 {
+    public override SkillTraits Traits => SkillTraits.NoCooldownSkip;
+
     // The three flame starts (WZ SecondAtom pos) and the atom's search box come from the exporter class (Etc.wz), the wait before they fly too.
     public override ExportSpec Export { get; } = new ExportSpec().Ball().Layer("effect0", "effect0").RequireInfo("enableDelay", "createDelay", "expire", "splitCreateDelay", "splitEnableDelay").RequireVector("flame0", "flame1", "flame2", "atomLt", "atomRb");
 

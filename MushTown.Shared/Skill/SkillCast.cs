@@ -1,5 +1,9 @@
 namespace MushTown.Shared;
 
+// The Inner Ability's Cooldown Skip (StatKey.COOLDOWN_SKIP_PCT) for one cast: the chance in percent that the cast starts no cooldown, and the dice
+// that roll it. default = no chance and no dice (a caller that has no Cooldown Skip passes nothing).
+public readonly record struct CooldownSkip(int Pct, Random? Rng);
+
 // Live skill casting: the MP and cooldown a cast pays. Authority unchanged: net mode still sends the
 // cast to the server, which judges with its own random; local mode runs its own world.
 public sealed class SkillCost : Component
@@ -9,7 +13,7 @@ public sealed class SkillCost : Component
     // mpCostPct (Element Amplification, percent points) raises the MP of a damage skill only (a buff, Teleport and Mana Wave cost what
     // they cost); the raised cost is rounded down (unverified). passives (the character's passive numbers) carry the cooldown cut of a hyper passive (CooldownMs).
     // cooldownId (0: the skill's own id) is the clock this cast starts and checks: Erda Fountain shares Erda Shower's.
-    public bool Pay(CharaSlot? chara, WzSkillData skill, int lv, IDictionary<int, float> cooldowns, int mpCostPct = 0, PassiveValues passives = default, int cooldownId = 0)
+    public bool Pay(CharaSlot? chara, WzSkillData skill, int lv, IDictionary<int, float> cooldowns, int mpCostPct = 0, PassiveValues passives = default, int cooldownId = 0, CooldownSkip skip = default)
     {
         if (chara == null || lv <= 0) return false;
         int cdId = cooldownId != 0 ? cooldownId : skill.SkillId;
@@ -20,9 +24,16 @@ public sealed class SkillCost : Component
         if (chara.Mp < mp || hp > 0 && chara.Hp <= hp || left > 0) return false;
         chara.Mp -= mp;
         chara.Hp -= hp;
-        if (skill.Kind != WzSkillData.KindBuff || skill.Traits.HasFlag(SkillTraits.TimedBuff)) cooldowns[cdId] = CooldownMs(skill, lv, passives); // a shield (Elemental Adaptation) starts its cooldown when its layers run out (Fighter.TryBlockStatus); a timed buff (Epic Adventure) at its cast
+        if (skill.Kind != WzSkillData.KindBuff || skill.Traits.HasFlag(SkillTraits.TimedBuff)) cooldowns[cdId] = Cooldown(skill, CooldownMs(skill, lv, passives), skip); // a shield (Elemental Adaptation) starts its cooldown when its layers run out (Fighter.TryBlockStatus); a timed buff (Epic Adventure) at its cast
         return true;
     }
+
+    // The cooldown a cast really starts: ms, or 0 when the character's Cooldown Skip chance rolls (the Inner Ability word, wiki: "% chance to skip cooldowns"). The one
+    // place that says it: Pay, Fighter.Toggle and Fighter.TryBlockStatus all start their cooldown through it. No dice are rolled for a cast with no cooldown, for no chance, or
+    // for a skill that is not skipped: a V skill (5th job; WZ vSkill) and a hyper skill (SkillTraits.NoCooldownSkip). Passives never start a cooldown, and the project has no ring.
+    // 未核实: which skills are excluded comes from one fan guide (ayumilove, 2021); there is no cap on the chance (the Inner Ability gives at most 20).
+    public static float Cooldown(WzSkillData skill, float ms, CooldownSkip skip) =>
+        ms > 0 && skip.Pct > 0 && !skill.VSkill && !skill.Traits.HasFlag(SkillTraits.NoCooldownSkip) && skip.Rng!.NextDouble() * 100 < skip.Pct ? 0f : ms;
 
     // The MP of a pool blast of Creeping Toxin (the child skill, level lv): mpCon of the level, raised by the MP percent of the damage skills (Element Amplification) and rounded down,
     // the same as Pay. Not enough MP does not stop a blast: the caster pays what he has (the MP goes to 0 at the least; the user agreed).

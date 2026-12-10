@@ -38,7 +38,7 @@ public enum AbilityResult { Ok, NotEnoughHonor, CannotLock }
 //     bigger one. A word is never drawn twice in one reroll (the wiki does not say; the other words then share the chance again).
 //     After a grade-up, lines 2 and 3 are drawn with the NEW grade's spread. MAX HP / MAX MP flat is in the FLAT bucket, the
 //     ATT / STR / DEX / LUK words are final fixed values like INT. The words' on-screen format (not a WZ string; the WZ has no text).
-//   not a bug: Cooldown Skip and the Abnormal Status damage have no reader in a fight yet (the next ticket); ATT adds nothing for the
+//   not a bug: ATT adds nothing for the
 //     mage (its damage reads MATT), it only shows on the panel.
 //   decided by the user: the grade-up chances (Epic 2%, Unique 1%), the start grade, the 1,000,000 Honor EXP.
 public static class InnerAbility

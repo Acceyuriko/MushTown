@@ -70,6 +70,7 @@ public sealed record ShotOptions
     public int Drain { get; set; } = -1; // --drain <0..5>: pose that many Elemental Drain layers (the buff icon and the two stat rows)
     public int Aim { get; set; } // --aim <1..5>: pose that many Arcane Aim stacks (the buff bar icon and its gold count)
     public int ExpPct { get; set; } = -1; // --exp <0..100>: the character of --screen stat200 has this share of the EXP the level needs (the EXP bar and its tip)
+    public int CdSkip { get; set; } // --cdskip <1..100>: the demo character has a Cooldown Skip Inner Ability line of this percent (0: none)
     public int Timers { get; set; } = -1; // --timers <0..239>: stage the countdowns (0 stages nothing; above 0 the shield is spent and its cooldown aged to that many seconds left)
 }
 

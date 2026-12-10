@@ -31,6 +31,7 @@ public sealed class SkillAttribute : Attribute
 // a touch of a mob does nothing to him (MushTownGame.ApplyHurt).
 // Blink: a random teleport on the ground; in the air it floats for WZ t seconds instead (BlinkRules, MushTownGame.CastBlink).
 // StatusImmune: a TimedBuff that blocks abnormal statuses while it runs (Will of Erda): Fighter.StatusImmune, asked first by Fighter.TryApplyStatus, so it spends no shield layer.
+// NoCooldownSkip: a hyper skill (Epic Adventure, Megiddo Flame, Inferno Aura): the Inner Ability's Cooldown Skip never skips its cooldown (SkillCost.Cooldown). A new hyper skill (Fire/Poison page IV, slot 19 and after) with a cooldown must set it: a test checks.
 // Bind: the hits of this skill bind the mobs (MobStatusKind.Bind); the client locks their hit1 frame 0 and draws the skill's mob art at their feet, and Burning Magic does not count a bind.
 [Flags]
 public enum SkillTraits
@@ -53,6 +54,7 @@ public enum SkillTraits
     StatusImmune = 16384,
     Bind = 32768,
     RopeLift = 65536, // a key cast that rises to a platform above (RopeLiftRules, MushTownGame.CastRopeLift): no damage, no body action; its key is press-only (a held key must not cancel the rise)
+    NoCooldownSkip = 131072, // a hyper skill with a cooldown (Epic Adventure, Megiddo Flame, Inferno Aura): the Inner Ability's Cooldown Skip chance does not skip its cooldown (SkillCost.Cooldown; 未核实: one fan guide)
 }
 
 // The base of every skill's main class. The registry makes one instance of each [Skill] class (a parameterless constructor) and sets Info from its attribute.

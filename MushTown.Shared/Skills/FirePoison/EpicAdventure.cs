@@ -17,7 +17,7 @@ namespace MushTown.Skills;
 [Skill(WzSkillData.EpicAdventure, StatTables.FirePoisonMage, Page = 3, Slot = 19)]
 public sealed class EpicAdventure : SkillDef
 {
-    public override SkillTraits Traits => SkillTraits.TimedBuff;
+    public override SkillTraits Traits => SkillTraits.TimedBuff | SkillTraits.NoCooldownSkip;
 
     public override ExportSpec Export { get; } = new ExportSpec().CastAlways().NoHit().Kind(WzSkillData.KindBuff).Layer("effect0", "effect0");
 }

@@ -16,6 +16,7 @@ public partial class MushTownGame
     {
         StartLocalWorld();
         if (_shot.Job != 0) { _save ??= new SaveData(); (_save.Slots[_slot] ??= DemoChara()).Job = _shot.Job; } // --job on a stat shot: the demo plays that class
+        if (_shot.CdSkip > 0) _save!.Slots[_slot]!.AbilityLines = new List<AbilityLine> { new() { Kind = AbilityKind.CooldownSkip, Value = _shot.CdSkip, Grade = PotentialGrade.Legendary } };
         PoseVLevel();
         if (_shot.Aim > 0) _fighter.ArcaneStacks = _shot.Aim; // the demo stack count shows in the buff bar (no hit needed)
         RefreshStats();
@@ -685,7 +686,7 @@ public partial class MushTownGame
                 throw new InvalidDataException("--timers cannot cast the shield: the demo needs the job (--job 210)");
             for (int i = 0; i < 10; i++) BlockStatus();
             RunShotFly(2500);
-            _fighter.Tick(_fighter.Cooldowns[wz.SkillId] - _shot.Timers * 1000f);
+            _fighter.Tick(Math.Max(0, _fighter.Cooldowns[wz.SkillId] - _shot.Timers * 1000f)); // a skipped cooldown is 0 already
         }
     }
 
