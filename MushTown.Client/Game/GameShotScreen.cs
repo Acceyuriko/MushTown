@@ -256,6 +256,7 @@ public partial class MushTownGame
             }
             if (shotScreen == "tracetransferdone") enh.RunTransferForShot();
         }
+        if (_shot.PassiveLv) _save!.Slots[_slot]!.AbilityLines = new List<AbilityLine> { new() { Kind = AbilityKind.PassiveLevel, Value = 1, Grade = PotentialGrade.Legendary } }; // --passivelv: Passive Skills +Level, read by the skill window
         if (shotScreen is "skill" or "skillscroll") { _showSkill = true; _skillTab = _shot.SkillTab; PoseVLevel(); }
         if (shotScreen == "skillscroll") _skillScroll = int.MaxValue; // the beginner list at its end (the build clamps it)
         if (shotScreen is "quest" or "questask" or "questforfeit" or "questpick") _showQuest = true;

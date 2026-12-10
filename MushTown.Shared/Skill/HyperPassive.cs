@@ -32,6 +32,13 @@ public static class SkillBoost
     public static PassiveKey Node(int skill, string field) => new(skill, "node." + field);
 
     public static int GetNode(Build build, int skill, string field) => build.Passive(Node(skill, field));
+
+    // The Inner Ability's multi-target +1 (InnerAbility Total of AbilityKind.MultiTarget; it belongs to no skill, so skill 0): the client puts it in the Build's passives, TargetCount reads it.
+    public static readonly PassiveKey AbilityTargets = new(0, "AbilityTargets");
+
+    // How many mobs a skill's cast takes at most: its WZ mobCount (`baseCount`) + the boost node's targetPlus_5th + the Inner Ability's multi-target +1. Every read of a skill's mobCount goes through here.
+    // The Inner Ability's +1 is only for a multi-target skill (baseCount above 1; the official wording "multi-target skill", 未核实): a single-target skill, and a zone with no cap (mobCount 0), do not get it.
+    public static int TargetCount(Build build, int skill, int baseCount) => baseCount + GetNode(build, skill, TargetPlus) + (baseCount > 1 ? build.Passive(AbilityTargets) : 0);
 }
 
 // The base of a hyper passive (a 4th job passive (listed on page IV) that changes one number of one skill). The skill's own class names the boosted skill (Target) and the field; the number is the

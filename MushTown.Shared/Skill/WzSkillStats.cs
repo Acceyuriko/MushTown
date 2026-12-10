@@ -66,7 +66,7 @@ public static class WzSkillStats
             (int)(teleport.Value("y", teleport.MaxLevel) + boost.Value("y", boost.MaxLevel)));
     }
 
-    public static IEnumerable<StatModifier> Modifiers(IReadOnlyDictionary<int, WzSkillData> skills, int level, int weaponItemId, int combatOrdersBonus = 0)
+    public static IEnumerable<StatModifier> Modifiers(IReadOnlyDictionary<int, WzSkillData> skills, int level, int weaponItemId, int combatOrdersBonus = 0, int passiveLevels = 0)
     {
         var armor = skills[WzSkillData.MagicArmor];
         yield return new(StatKey.DEF, StatValueType.FLAT, armor.Value("pddX", armor.MaxLevel), StatSource.Skill, armor.Name);
@@ -113,14 +113,14 @@ public static class WzSkillStats
         // Arcane Aim's ignoreMobpdpR, Buff Mastery's madX/bufftimeR/stanceProp. Infinity/ArcaneAim/BuffMastery have combatOrders, so LevelAt adds the bonus;
         // a table without one of them (a test subset) adds nothing: the client refuses to start when a page skill has no exported file, so the real game has them.
         if (skills.TryGetValue(WzSkillData.Infinity, out var infinity))
-            yield return new(StatKey.FINAL_DAMAGE_PCT, StatValueType.MULTIPLIER, 1.0 + infinity.Value("mdR", infinity.LevelAt(combatOrdersBonus)) / 100.0, StatSource.Skill, infinity.Name);
+            yield return new(StatKey.FINAL_DAMAGE_PCT, StatValueType.MULTIPLIER, 1.0 + infinity.Value("mdR", infinity.LevelAt(combatOrdersBonus, passiveLevels)) / 100.0, StatSource.Skill, infinity.Name);
         if (skills.TryGetValue(WzSkillData.ArcaneAim, out var arcane))
-            yield return new(StatKey.IED_PCT, StatValueType.MULTIPLIER, 1.0 - arcane.Value("ignoreMobpdpR", arcane.LevelAt(combatOrdersBonus)) / 100.0, StatSource.Skill, arcane.Name);
+            yield return new(StatKey.IED_PCT, StatValueType.MULTIPLIER, 1.0 - arcane.Value("ignoreMobpdpR", arcane.LevelAt(combatOrdersBonus, passiveLevels)) / 100.0, StatSource.Skill, arcane.Name);
         if (skills.TryGetValue(WzSkillData.BuffMastery, out var buffMastery))
         {
-            yield return new(StatKey.MATT, StatValueType.FLAT, buffMastery.Value("madX", buffMastery.LevelAt(combatOrdersBonus)), StatSource.Skill, buffMastery.Name);
-            yield return new(StatKey.BUFF_DURATION_PCT, StatValueType.FLAT, buffMastery.Value("bufftimeR", buffMastery.LevelAt(combatOrdersBonus)), StatSource.Skill, buffMastery.Name);
-            yield return new(StatKey.KNOCKBACK_RESISTANCE, StatValueType.FLAT, buffMastery.Value("stanceProp", buffMastery.LevelAt(combatOrdersBonus)), StatSource.Skill, buffMastery.Name);
+            yield return new(StatKey.MATT, StatValueType.FLAT, buffMastery.Value("madX", buffMastery.LevelAt(combatOrdersBonus, passiveLevels)), StatSource.Skill, buffMastery.Name);
+            yield return new(StatKey.BUFF_DURATION_PCT, StatValueType.FLAT, buffMastery.Value("bufftimeR", buffMastery.LevelAt(combatOrdersBonus, passiveLevels)), StatSource.Skill, buffMastery.Name);
+            yield return new(StatKey.KNOCKBACK_RESISTANCE, StatValueType.FLAT, buffMastery.Value("stanceProp", buffMastery.LevelAt(combatOrdersBonus, passiveLevels)), StatSource.Skill, buffMastery.Name);
         }
         if (skills.TryGetValue(WzSkillData.TeleportMastery, out var teleMastery))
             yield return new(StatKey.KNOCKBACK_RESISTANCE, StatValueType.FLAT, teleMastery.Value("stanceProp", teleMastery.MaxLevel), StatSource.Skill, teleMastery.Name);

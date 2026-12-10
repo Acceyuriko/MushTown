@@ -54,7 +54,7 @@ internal sealed class ErdaFountainServer : SkillBehavior
             Pct = (int)wz.Value("damage", build),
             PeriodMs = (int)wz.Value("attackDelay", build),
             AttackAfterMs = int.Parse(wz.Info["attackAfter"], CultureInfo.InvariantCulture),
-            MobCount = int.Parse(wz.Info["mobCount"], CultureInfo.InvariantCulture),
+            MobCount = SkillBoost.TargetCount(build, wz.SkillId, int.Parse(wz.Info["mobCount"], CultureInfo.InvariantCulture)),
             Segments = int.Parse(wz.Info["attackCount"], CultureInfo.InvariantCulture),
         });
         w.Events.Raise(new SummonEvent(unit.Uid, wz.SkillId, c.Map, unit.X, unit.Y, unit.LifeMs, 0, false, c.Attacker));

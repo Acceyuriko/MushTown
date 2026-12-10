@@ -87,6 +87,25 @@ public partial class FirePoisonCombatTests
         Assert.AreEqual(31, flagged.LevelIn(WithOrders(Mage)));
     }
 
+    // T-20261210111043: the Inner Ability's Passive Skills +Level (the Build's PassiveLevelKey) raises a PASSIVE 4th job skill (Infinity, Buff Mastery) and no active one (Ifrit, Flame Sweep); Decent Combat Orders'
+    // +1 raises both, and the two add on a passive (2 levels). LevelAt (the stats, the casts, the skill window) and LevelIn (the Build, the server) say the same.
+    [TestMethod]
+    public void PassiveLevelWord_RaisesOnlyAPassive_AndAddsToDecentCombatOrders()
+    {
+        var passive = Passive(WzSkillData.BuffMastery, 10, ("madX", "30+3*x"));
+        var active = OrdersSkill(2121005, "150");
+        foreach (var (orders, word, passiveLevel, activeLevel) in new[] { (0, 0, 10, 30), (1, 0, 11, 31), (0, 1, 11, 30), (1, 1, 12, 31) })
+        {
+            var build = Mage.WithPassive(WzSkillData.CombatOrdersBonusKey, orders).WithPassive(WzSkillData.PassiveLevelKey, word);
+            Assert.AreEqual(passiveLevel, passive.LevelIn(build), $"orders {orders}, word {word}: a passive");
+            Assert.AreEqual(passiveLevel, passive.LevelAt(orders, word), $"orders {orders}, word {word}: a passive, the stats and the skill window");
+            Assert.AreEqual(activeLevel, active.LevelIn(build), $"orders {orders}, word {word}: an active");
+            Assert.AreEqual(activeLevel, active.LevelAt(orders, word), $"orders {orders}, word {word}: an active, the stats and the skill window");
+        }
+        var drain = new WzSkillData { SkillId = 2120014, MaxLevel = 1, Kind = WzSkillData.KindPassive };
+        Assert.AreEqual(1, drain.LevelIn(Mage.WithPassive(WzSkillData.PassiveLevelKey, 1)), "a passive with no combatOrders flag does not change");
+    }
+
     // The bonus is not free: it exists only while the DCO V Matrix node has a level (> 0). A node at level 0 gives no +1.
     [TestMethod]
     public void CombatOrdersBonus_OnlyWhileTheNodeHasALevel()

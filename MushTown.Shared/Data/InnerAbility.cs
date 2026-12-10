@@ -1,8 +1,9 @@
 namespace MushTown.Shared;
 
-// The words an Inner Ability line can carry: the first seven came with T-20261210094712, the rest with T-20261210111041 (the wiki's whole
-// list, except Mesos Obtained and Drop Rate, which the user left out, and the words that need a new mechanism: AP conversion, +1 every X
-// levels, Passive Skills +Level, multi-target +1, Final Damage +% of DEF; a later ticket adds them at the end). There is no general Damage
+// The words an Inner Ability line can carry: the first seven came with T-20261210094712, the next ones with T-20261210111041 (the wiki's whole
+// list, except Mesos Obtained and Drop Rate, which the user left out, and the words that need a new mechanism: AP conversion, Final Damage
+// +% of DEF; a later ticket adds them at the end), the last four with T-20261210111043 (ATT / Magic ATT +1 every X levels, Passive Skills
+// +Level, multi-target +1). There is no general Damage
 // word (the user's decision, 2026-12-10). The order is the save format (the save writes the number): a new word may only be added at the
 // end. The twelve pairs (StrDex .. LukInt) are in the wiki's order: the first stat takes the main value, the second the smaller one.
 public enum AbilityKind
@@ -11,6 +12,7 @@ public enum AbilityKind
     Str, Dex, Luk,
     StrDex, StrInt, StrLuk, DexInt, DexLuk, IntLuk, DexStr, IntStr, LukStr, IntDex, LukDex, LukInt,
     MaxHp, MaxMp, MaxHpPct, MaxMpPct, Att, NormalDamage, StatusDamage, AttackSpeed,
+    AttLevel, MattLevel, PassiveLevel, MultiTarget,
 }
 
 // One of the three lines: its word, its number and its own grade (Rare..Legendary, the PotentialGrade names; None is never used).
@@ -76,9 +78,10 @@ public static class InnerAbility
 
     // One word: its on-screen name and unit, its chance by grade (percent of the Line Type table, 0 = the word does not come at that
     // grade), the shape and the numbers of each grade (null = does not come), and the stat records it gives. A dual stat also has its
-    // second stat and the second number of each slot.
+    // second stat and the second number of each slot. Text is the line's own format ({0} = the number) for a word that does not read "name +number";
+    // PerLevel: the number is X and the record is floor(character level / X) (ATT / Magic ATT +1 every X levels). A word with no keys gives no record: its effect is read from the lines (Total).
     private sealed record Def(string Name, string Unit, double[] Weight, int[] Shape, int[]?[] Values, StatKey[] Keys, StatValueType Type,
-        string? SubName = null, StatKey? SubKey = null, int[][]? Subs = null);
+        string? SubName = null, StatKey? SubKey = null, int[][]? Subs = null, string? Text = null, bool PerLevel = false);
 
     // The numbers of a six-slot word from grade `from` on: first + grade steps of gradeStep + slot steps of `step`.
     private static int[]?[] Grades(int from, int first, int gradeStep, int step = 1) =>
@@ -130,6 +133,17 @@ public static class InnerAbility
         d[AbilityKind.CooldownSkip] = new Def("Cooldown Skip Chance", "%", new[] { 0, 0, 1.8779, 1.8501 }, Six, Grades(2, 5, 10), new[] { StatKey.COOLDOWN_SKIP_PCT }, StatValueType.FLAT);
         var buff = new int[]?[] { new[] { 7, 8, 9, 10, 12, 13 }, new[] { 19, 20, 22, 23, 24, 25 }, new[] { 32, 33, 34, 35, 37, 38 }, new[] { 44, 45, 47, 48, 49, 50 } };
         d[AbilityKind.BuffDuration] = new Def("Buff Duration", "%", new[] { 3.4602, 1.3902, 0.9390, 0.9251 }, Six, buff, new[] { StatKey.BUFF_DURATION_PCT }, StatValueType.FLAT);
+        // T-20261210111043, Legendary only. +1 ATT / Magic ATT every X levels: the number of the line is X (16 at 20%, 14 at 40%, 12 at 30%, 10 at 10%) and Modifiers gives
+        // floor(level / X) (the bucket, FINAL_FLAT like the other ATT words, is 未核实). Passive Skills +Level and multi-target +1 are +1 (100%); they give no record:
+        // the game reads them with Total (the passives' level bonus, SkillBoost.TargetCount).
+        var every = new[] { 20, 40, 30, 10 };
+        var levelX = new int[]?[] { null, null, null, new[] { 16, 14, 12, 10 } };
+        var legendary = new[] { 0, 0, 0, 2.3127 };
+        d[AbilityKind.AttLevel] = new Def("ATT", "", legendary, every, levelX, new[] { StatKey.ATT }, StatValueType.FINAL_FLAT, Text: "ATT +1 every {0} Levels", PerLevel: true);
+        d[AbilityKind.MattLevel] = new Def("Magic ATT", "", legendary, every, levelX, new[] { StatKey.MATT }, StatValueType.FINAL_FLAT, Text: "Magic ATT +1 every {0} Levels", PerLevel: true);
+        var one = new int[]?[] { null, null, null, new[] { 1 } };
+        d[AbilityKind.PassiveLevel] = new Def("Passive Skills", "", new[] { 0, 0, 0, 0.7401 }, One, one, Array.Empty<StatKey>(), StatValueType.FLAT, Text: "Passive Skills +{0} Level");
+        d[AbilityKind.MultiTarget] = new Def("Multi-target", "", new[] { 0, 0, 0, 0.7401 }, One, one, Array.Empty<StatKey>(), StatValueType.FLAT, Text: "Multi-target Hit Count +{0}");
         return d;
     }
 
@@ -137,6 +151,7 @@ public static class InnerAbility
     public static string LineText(AbilityLine line)
     {
         var def = Defs[line.Kind];
+        if (def.Text != null) return string.Format(def.Text, line.Value);
         string text = $"{def.Name} +{line.Value}{def.Unit}";
         return def.SubName == null ? text : $"{text}, {def.SubName} +{SubValue(line)}";
     }
@@ -247,10 +262,14 @@ public static class InnerAbility
         return rng.Next(100) < lowPct ? low : high;
     }
 
+    // The sum of the numbers of the character's lines of one word (0 for an old save): the words with no stat record are read from here.
+    public static int Total(CharaSlot chara, AbilityKind kind) => chara.AbilityLines?.Where(l => l.Kind == kind).Sum(l => l.Value) ?? 0;
+
     // The stat records of the character's lines (none for an old save before the defaults are filled), each in the bucket of its Def row:
     // the attributes, ATT and Magic ATT are final fixed values like the Hyper Stats; Max HP / MP are fixed (FLAT) or percent (PERCENT); the
     // damage words (Boss, normal monsters, Abnormal Status), Critical Rate, Buff Duration, Cooldown Skip and Attack Speed (+1 stage) add to
-    // their key (FLAT). A dual stat gives two records, the second stat with the smaller number.
+    // their key (FLAT). A dual stat gives two records, the second stat with the smaller number. ATT / Magic ATT +1 every X levels give floor(level / X)
+    // (read again every time the stats are, so a level up changes it).
     public static IEnumerable<StatModifier> Modifiers(CharaSlot chara)
     {
         if (chara.AbilityLines is not { } lines) yield break;
@@ -258,7 +277,7 @@ public static class InnerAbility
         {
             var def = Defs[line.Kind];
             foreach (var key in def.Keys)
-                yield return new(key, def.Type, line.Value, StatSource.InnerAbility, "Inner Ability");
+                yield return new(key, def.Type, def.PerLevel ? chara.Level / line.Value : line.Value, StatSource.InnerAbility, "Inner Ability");
             if (def.SubKey is { } sub)
                 yield return new(sub, def.Type, SubValue(line), StatSource.InnerAbility, "Inner Ability");
         }

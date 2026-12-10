@@ -77,7 +77,8 @@ public partial class MushTownGame
         mods.Add(new(StatKey.INT, StatValueType.FLAT, chara.Int, StatSource.Base));
         mods.Add(new(StatKey.LUK, StatValueType.FLAT, chara.Luk, StatSource.Base));
         mods.AddRange(StatTables.Vitals(chara.Job, chara.Level)); // base vitals and the job skills that scale with the level
-        if (chara.Job == StatTables.FirePoisonMage) mods.AddRange(WzSkillStats.Modifiers(_wzSkills, chara.Level, WornWeapon(gear)?.ItemId ?? 0, CombatOrdersNodeLevel(chara) > 0 ? 1 : 0)); // Magic Armor, MP Boost (and its wand crit), and the 4th-job passives at their effective level (Decent Combat Orders adds 1 while its node has a level)
+        var (orders, passiveLevels) = LevelBonuses(chara);
+        if (chara.Job == StatTables.FirePoisonMage) mods.AddRange(WzSkillStats.Modifiers(_wzSkills, chara.Level, WornWeapon(gear)?.ItemId ?? 0, orders, passiveLevels)); // Magic Armor, MP Boost (and its wand crit), and the 4th-job passives at their effective level (Decent Combat Orders adds 1 while its node has a level)
         // The timed buffs that run (Epic Adventure): the damage % of their WZ indieDamR.
         mods.AddRange(WzSkillStats.TimedBuffs(_fighter.TimedBuffs.Keys, _wzSkills));
         // Arcane Aim: each stack on the player adds damage % (the stack clock lives in Fighter; the panel and Build read it here).
@@ -180,26 +181,32 @@ public partial class MushTownGame
             (int)_stats.IntValue(StatKey.DOT_TIME_PCT), // Burning Magic
             (int)_stats.IntValue(StatKey.DOT_FINAL_PCT),
             Arc: (int)_stats.IntValue(StatKey.ARCANE_POWER), // the map's Arcane Force multiplier (the equipped symbols)
-            Passives: PassiveValues.From(CharaPassives().With(SummonLife.SummonDurationPct, (int)_stats.IntValue(StatKey.SUMMON_DURATION_PCT)).With(StatusDamage.Pct, (int)_stats.IntValue(StatKey.STATUS_DAMAGE_PCT)).Items.Concat(VMatrix.SkillLevels(chara)).Concat(VMatrix.BoostLevels(chara)).Concat(_fighter.Toggles.Keys.Select(id => (WzSkillData.OnKey(id), 1))).Concat(WzSkillData.CombatOrdersBonus(CombatOrdersNodeLevel(chara))))); // the passives' numbers: each skill says its own (SkillDef.Passives); the summon duration is the panel number; the V skills' levels and the boost skills' levels are the levels of their V Matrix nodes (they change with the Matrix, so they are not in the per-job cache); the toggle skills that are on; Decent Combat Orders' +1 skill level while its node has a level
+            Passives: PassiveValues.From(CharaPassives().With(SummonLife.SummonDurationPct, (int)_stats.IntValue(StatKey.SUMMON_DURATION_PCT)).With(StatusDamage.Pct, (int)_stats.IntValue(StatKey.STATUS_DAMAGE_PCT)).With(SkillBoost.AbilityTargets, InnerAbility.Total(chara, AbilityKind.MultiTarget)).With(WzSkillData.PassiveLevelKey, InnerAbility.Total(chara, AbilityKind.PassiveLevel)).Items.Concat(VMatrix.SkillLevels(chara)).Concat(VMatrix.BoostLevels(chara)).Concat(_fighter.Toggles.Keys.Select(id => (WzSkillData.OnKey(id), 1))).Concat(WzSkillData.CombatOrdersBonus(CombatOrdersNodeLevel(chara))))); // the passives' numbers: each skill says its own (SkillDef.Passives); the summon duration is the panel number; the V skills' levels and the boost skills' levels are the levels of their V Matrix nodes (they change with the Matrix, so they are not in the per-job cache); the toggle skills that are on; Decent Combat Orders' +1 skill level while its node has a level
     }
 
     // The passive numbers of the character's job: read once for a job (the panel asks every frame), and read again when the Decent Combat Orders node level changes (its +1 raises a 4th-job passive's numbers), never every frame.
     private PassiveValues _charaPassives;
     private int _charaPassivesJob = -1;
     private int _charaPassivesOrders = -1;
+    private int _charaPassivesLevels = -1;
 
     private PassiveValues CharaPassives()
     {
         if (_save?.Slots[_slot] is not { } chara) return default;
-        int orders = CombatOrdersNodeLevel(chara) > 0 ? 1 : 0;
-        if (_charaPassivesJob != chara.Job || _charaPassivesOrders != orders)
+        var (orders, levels) = LevelBonuses(chara);
+        if (_charaPassivesJob != chara.Job || _charaPassivesOrders != orders || _charaPassivesLevels != levels)
         {
-            _charaPassives = SkillPassives.For(chara.Job, _wzSkills, orders);
+            _charaPassives = SkillPassives.For(chara.Job, _wzSkills, orders, levels);
             _charaPassivesJob = chara.Job;
             _charaPassivesOrders = orders;
+            _charaPassivesLevels = levels;
         }
         return _charaPassives;
     }
+
+    // The two skill-level bonuses of the character, the one place that reads them: Decent Combat Orders' +1 (its V Matrix node has a level) and the Inner Ability's Passive Skills +Level. The stats, the casts and the skill
+    // window pass both to WzSkillData.LevelAt; the Build carries them under CombatOrdersBonusKey and PassiveLevelKey.
+    private (int Orders, int Passive) LevelBonuses(CharaSlot chara) => (CombatOrdersNodeLevel(chara) > 0 ? 1 : 0, InnerAbility.Total(chara, AbilityKind.PassiveLevel));
 
     // The level of the character's Decent Combat Orders V Matrix node (0: not invested, so its +1, its display and its asrR are off).
     private int CombatOrdersNodeLevel(CharaSlot chara) => VMatrix.SkillLevel(chara, WzSkillData.DecentCombatOrders);

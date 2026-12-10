@@ -76,7 +76,7 @@ internal sealed class PoisonNovaServer : SkillBehavior
         var nova = z.Cast.Wz;
         var child = nova.Children.Single(k => k.SkillId == WzSkillData.PoisonNovaBurst);
         int level = nova.LevelIn(c.Build); // the child has no level of its own: it reads the node's (WzSkillData.LevelIn)
-        int pct = (int)child.Value("damage", level), segments = (int)child.Value("attackCount", level), mobCap = (int)child.Value("mobCount", level), each = (int)nova.Value("u", level);
+        int pct = (int)child.Value("damage", level), segments = (int)child.Value("attackCount", level), mobCap = SkillBoost.TargetCount(c.Build, nova.SkillId, (int)child.Value("mobCount", level)), each = (int)nova.Value("u", level);
         var taken = new Dictionary<Mob, int>(); // the explosions each mob has taken, over all the clouds
         var hits = new List<MobWorld.Hit>();
         foreach (var (_, cx, cy) in z.Owner.Get<NovaClouds>()!.Frozen!)

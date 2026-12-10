@@ -149,4 +149,50 @@ public class InnerAbilityGameTests
         foreach (var wz in new[] { pay, buff, toggle, shield })
             Assert.AreEqual(cooldown, fighter.Cooldowns.GetValueOrDefault(wz.SkillId, -1f), $"{wz.SkillId}");
     }
+    // T-20261210111043: Passive Skills +Level raises a 4th job passive one level in the three places that read it: the stats (Buff Mastery's numbers), the cast level (WzLv) and the skill window's level, and
+    // the Build carries the bonus (the server's LevelIn); an active 4th job skill (Mist Eruption) and a skill with no combatOrders flag (Magic Armor) stay. The multi-target +1 goes to the Build under SkillBoost.AbilityTargets.
+    [TestMethod]
+    public void PassiveLevelAndMultiTarget_ReachTheGame()
+    {
+        var chara = Chara();
+        using var game = Game(chara);
+        var skills = TestGame.Get<Dictionary<int, WzSkillData>>(game, "_wzSkills");
+        var mastery = skills[WzSkillData.BuffMastery];
+        var armor = skills[WzSkillData.MagicArmor];
+        var eruption = skills[WzSkillData.MistEruption];
+        int ViewLevel(WzSkillData wz) => (int)TestGame.Call(game, "SkillViewOf", wz.SkillId)!.GetType().GetProperty("Level")!.GetValue(TestGame.Call(game, "SkillViewOf", wz.SkillId))!;
+        var before = Snap(game);
+        var buildBefore = (Build)TestGame.Call(game, "CurrentBuild")!;
+        Assert.AreEqual(mastery.MaxLevel, ViewLevel(mastery));
+        Assert.AreEqual(mastery.MaxLevel, (int)TestGame.Call(game, "WzLv", mastery)!);
+        Assert.AreEqual(0, buildBefore.Passive(SkillBoost.AbilityTargets));
+
+        chara.AbilityLines = new List<AbilityLine> { L(AbilityKind.PassiveLevel, 1), L(AbilityKind.MultiTarget, 1) };
+        var after = Snap(game);
+        var build = (Build)TestGame.Call(game, "CurrentBuild")!;
+        Assert.AreEqual(mastery.MaxLevel + 1, ViewLevel(mastery), "the skill window");
+        Assert.AreEqual(mastery.MaxLevel + 1, (int)TestGame.Call(game, "WzLv", mastery)!, "the cast level");
+        Assert.AreEqual(mastery.MaxLevel + 1, mastery.LevelIn(build), "the Build, as the server reads it");
+        Assert.AreEqual(armor.MaxLevel, ViewLevel(armor), "a skill with no combatOrders does not change");
+        Assert.AreEqual((eruption.MaxLevel, eruption.MaxLevel, eruption.MaxLevel), (ViewLevel(eruption), (int)TestGame.Call(game, "WzLv", eruption)!, eruption.LevelIn(build)), "an active 4th job skill does not change");
+        Assert.AreEqual(before.Value(StatKey.MATT) + mastery.Value("madX", mastery.MaxLevel + 1) - mastery.Value("madX", mastery.MaxLevel), after.Value(StatKey.MATT), 1e-9, "Buff Mastery's Magic ATT at the next level");
+        Assert.AreEqual(1, build.Passive(SkillBoost.AbilityTargets));
+    }
+    // T-20261210111043: +1 Magic ATT every X levels goes through the game's stat path, and a level up changes it (the snapshot is made again from the character's level; nothing is cached).
+    [TestMethod]
+    public void EveryXLevels_FollowsALevelUp()
+    {
+        var chara = Chara(L(AbilityKind.MattLevel, 16));
+        chara.Level = 159;
+        using var game = Game(chara);
+        double Matt() => Snap(game).FinalFlat(StatKey.MATT);
+        double at159 = Matt();
+        TestGame.Call(game, "GainExp", Progression.ExpNext(159)); // a real level up (the game's kill path), no refresh called by the test
+        Assert.AreEqual(160, chara.Level);
+        Assert.AreEqual(at159 + 1, TestGame.Get<StatSnapshot>(game, "_stats").FinalFlat(StatKey.MATT), "the level up refreshes the snapshot");
+        chara.Level = 160;
+        Assert.AreEqual(at159 + 1, Matt(), "159 / 16 = 9, 160 / 16 = 10");
+        chara.AbilityLines = new List<AbilityLine> { L(AbilityKind.MattLevel, 10) };
+        Assert.AreEqual(at159 + 16 - 9, Matt(), "X 10 at level 160 is 16");
+    }
 }

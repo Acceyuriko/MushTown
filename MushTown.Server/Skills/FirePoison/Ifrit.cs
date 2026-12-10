@@ -190,7 +190,7 @@ internal sealed class IfritBrain : SimComponent
             Build = build,
             Wz = wz,
             Element = element,
-            MobCount = (int)wz.Value("mobCount", wz.LevelIn(build)),
+            MobCount = SkillBoost.TargetCount(build, wz.SkillId, (int)wz.Value("mobCount", wz.LevelIn(build))),
             Segments = (int)wz.Value("attackCount", wz.LevelIn(build)),
             Pct = pct,
             Attacker = u.Attacker,

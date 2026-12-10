@@ -354,6 +354,10 @@ public class InnerAbilityTests
             [AbilityKind.NormalDamage] = "Normal Monster Damage +15%",
             [AbilityKind.StatusDamage] = "Abnormal Status Damage +15%",
             [AbilityKind.AttackSpeed] = "Attack Speed +15",
+            [AbilityKind.AttLevel] = "ATT +1 every 15 Levels",
+            [AbilityKind.MattLevel] = "Magic ATT +1 every 15 Levels",
+            [AbilityKind.PassiveLevel] = "Passive Skills +15 Level",
+            [AbilityKind.MultiTarget] = "Multi-target Hit Count +15",
         };
         foreach (var kind in Enum.GetValues<AbilityKind>().Where(k => k < AbilityKind.StrDex || k > AbilityKind.LukInt))
             Assert.AreEqual(expect[kind], InnerAbility.LineText(L(kind, 15, PotentialGrade.Epic)), kind.ToString());
@@ -427,7 +431,7 @@ public class InnerAbilityTests
         Assert.AreEqual(AbilityKind.LukInt, AbilityKind.StrDex + 11);
     }
 
-    // The save writes the number of a word, so every number is pinned: the enum only grows at the end (30 words now).
+    // The save writes the number of a word, so every number is pinned: the enum only grows at the end (34 words now).
     [TestMethod]
     public void TheEnum_KeepsItsNumbers()
     {
@@ -436,6 +440,7 @@ public class InnerAbilityTests
             "Int", "AllStats", "Matt", "Boss", "CritRate", "BuffDuration", "CooldownSkip", "Str", "Dex", "Luk",
             "StrDex", "StrInt", "StrLuk", "DexInt", "DexLuk", "IntLuk", "DexStr", "IntStr", "LukStr", "IntDex", "LukDex", "LukInt",
             "MaxHp", "MaxMp", "MaxHpPct", "MaxMpPct", "Att", "NormalDamage", "StatusDamage", "AttackSpeed",
+            "AttLevel", "MattLevel", "PassiveLevel", "MultiTarget",
         };
         Assert.AreEqual(names.Length, Enum.GetValues<AbilityKind>().Length);
         for (int i = 0; i < names.Length; i++)
@@ -443,8 +448,7 @@ public class InnerAbilityTests
     }
 
     // The table against the wiki's column sums: in each grade column the chances of the words in Defs plus the chances of the words the
-    // wiki lists that are not in Defs (Mesos, Drop Rate, the four AP conversions, Attack / Magic Attack +1 every X levels, Passive Skills
-    // +Level, multi-target +1, Final Damage +% of DEF: numbers from the wiki's Line Type table, .dsh/research/inner-ability-pool.md 1.2)
+    // wiki lists that are not in Defs (Mesos, Drop Rate, the four AP conversions, Final Damage +% of DEF: numbers from the wiki's Line Type table, .dsh/research/inner-ability-pool.md 1.2)
     // add up to 100. A wrong number in a Defs row (or a row missing) breaks the sum.
     [TestMethod]
     public void TheChances_PlusTheWordsNotInTheTable_AddUpTo100()
@@ -457,11 +461,7 @@ public class InnerAbilityTests
             new[] { 2.5952, 2.7804, 2.8169, 2.3127 }, // DEX to STR
             new[] { 2.5952, 2.7804, 2.8169, 2.3127 }, // INT to LUK
             new[] { 2.5952, 2.7804, 2.8169, 2.3127 }, // LUK to DEX
-            new[] { 0, 0, 0, 2.3127 }, // Attack +1 every X levels
-            new[] { 0, 0, 0, 2.3127 }, // Magic Attack +1 every X levels
             new[] { 0, 0, 1.8779, 1.8501 }, // Final Damage +% of DEF
-            new[] { 0, 0, 0, 0.7401 }, // Passive Skills +Level
-            new[] { 0, 0, 0, 0.7401 }, // multi-target +1
         };
         for (int g = 0; g < 4; g++)
         {
@@ -596,5 +596,55 @@ public class InnerAbilityTests
         var fast = StatAggregator.Aggregate(basis.Concat(InnerAbility.Modifiers(Lines(L(AbilityKind.AttackSpeed, 1, g)))));
         Assert.IsTrue(StatTables.DelayScale(fast.Value(StatKey.ATTACK_SPEED)) < StatTables.DelayScale(bare.Value(StatKey.ATTACK_SPEED)), "a faster swing");
         Assert.AreEqual(1.0 + 10 / 100.0, DamageChain.DamageMultiplier(StatAggregator.Aggregate(basis.Concat(InnerAbility.Modifiers(Lines(L(AbilityKind.NormalDamage, 10, g))))), boss: false), 1e-9, "normal monster damage reaches the damage chain");
+    }
+    // T-20261210111043, ATT / Magic ATT +1 every X levels: Legendary only, X is 16 / 14 / 12 / 10 at 20 / 40 / 30 / 10 percent, and the record is floor(level / X) in FINAL_FLAT.
+    [TestMethod]
+    public void EveryXLevels_TheNumbersAndTheChances()
+    {
+        foreach (var kind in new[] { AbilityKind.AttLevel, AbilityKind.MattLevel })
+        {
+            CollectionAssert.AreEqual(new[] { (16, 20), (14, 40), (12, 30), (10, 10) }, InnerAbility.Slots(kind, PotentialGrade.Legendary));
+            Assert.AreEqual(2.3127, InnerAbility.Weight(kind, PotentialGrade.Legendary));
+            foreach (var grade in new[] { PotentialGrade.Rare, PotentialGrade.Epic, PotentialGrade.Unique })
+            {
+                Assert.IsNull(InnerAbility.Slots(kind, grade), grade.ToString());
+                CollectionAssert.DoesNotContain(InnerAbility.Pool(grade), kind);
+            }
+            CollectionAssert.Contains(InnerAbility.Pool(PotentialGrade.Legendary), kind);
+        }
+        foreach (var kind in new[] { AbilityKind.PassiveLevel, AbilityKind.MultiTarget })
+        {
+            CollectionAssert.AreEqual(new[] { (1, 100) }, InnerAbility.Slots(kind, PotentialGrade.Legendary));
+            Assert.AreEqual(0.7401, InnerAbility.Weight(kind, PotentialGrade.Legendary));
+            Assert.AreEqual(0.0, InnerAbility.Weight(kind, PotentialGrade.Unique));
+        }
+    }
+
+    [TestMethod]
+    public void EveryXLevels_GivesFloorLevelOverX_AndAFollowsTheLevel()
+    {
+        foreach (var (x, level, want) in new[] { (16, 200, 12), (14, 200, 14), (12, 200, 16), (10, 200, 20), (16, 15, 0), (16, 16, 1), (10, 99, 9), (10, 100, 10) })
+        {
+            var chara = new CharaSlot { Level = level, AbilityLines = new List<AbilityLine> { L(AbilityKind.AttLevel, x, PotentialGrade.Legendary), L(AbilityKind.MattLevel, x, PotentialGrade.Legendary) } };
+            var mods = InnerAbility.Modifiers(chara).ToList();
+            CollectionAssert.AreEqual(new[] { StatKey.ATT, StatKey.MATT }, mods.Select(m => m.Key).ToArray());
+            Assert.IsTrue(mods.All(m => m.Type == StatValueType.FINAL_FLAT && m.Value == want && m.Source == StatSource.InnerAbility), $"X {x} at level {level}");
+        }
+        // The records are worked out from the character's level each time: the same lines at the next level give the next number.
+        var hero = new CharaSlot { Level = 159, AbilityLines = new List<AbilityLine> { L(AbilityKind.AttLevel, 16, PotentialGrade.Legendary) } };
+        Assert.AreEqual(9, InnerAbility.Modifiers(hero).Single().Value);
+        hero.Level = 160;
+        Assert.AreEqual(10, InnerAbility.Modifiers(hero).Single().Value);
+    }
+
+    // Passive Skills +Level and multi-target +1 give no stat record: the game reads them with Total.
+    [TestMethod]
+    public void PassiveLevelAndMultiTarget_GiveNoRecord_AndTotalReadsThem()
+    {
+        var chara = new CharaSlot { Level = 200, AbilityLines = new List<AbilityLine> { L(AbilityKind.PassiveLevel, 1, PotentialGrade.Legendary), L(AbilityKind.Boss, 18, PotentialGrade.Legendary) } };
+        CollectionAssert.AreEqual(new[] { StatKey.BOSS_PCT }, InnerAbility.Modifiers(chara).Select(m => m.Key).ToArray());
+        Assert.AreEqual(1, InnerAbility.Total(chara, AbilityKind.PassiveLevel));
+        Assert.AreEqual(0, InnerAbility.Total(chara, AbilityKind.MultiTarget));
+        Assert.AreEqual(0, InnerAbility.Total(new CharaSlot(), AbilityKind.PassiveLevel), "an old save");
     }
 }

@@ -48,14 +48,14 @@ public readonly struct PassiveValues : IEquatable<PassiveValues>
 // This is the only place that gathers them: the client Build and the panel read it, nothing lists the passives one by one.
 public static class SkillPassives
 {
-    public static PassiveValues For(int job, IReadOnlyDictionary<int, WzSkillData> skills, int levelBonus = 0) => For(SkillRegistry.Default, job, skills, levelBonus);
+    public static PassiveValues For(int job, IReadOnlyDictionary<int, WzSkillData> skills, int levelBonus = 0, int passiveLevels = 0) => For(SkillRegistry.Default, job, skills, levelBonus, passiveLevels);
 
-    public static PassiveValues For(SkillRegistry registry, int job, IReadOnlyDictionary<int, WzSkillData> skills, int levelBonus = 0)
+    public static PassiveValues For(SkillRegistry registry, int job, IReadOnlyDictionary<int, WzSkillData> skills, int levelBonus = 0, int passiveLevels = 0)
     {
         var items = new List<(PassiveKey Key, int Value)>();
         foreach (var (id, wz) in skills)
             if (registry.Find(id) is { } def && (def.Info.Job == 0 || def.Info.Job == job))
-                items.AddRange(def.Passives(wz, levelBonus));
+                items.AddRange(def.Passives(wz, wz.LevelBonusFor(levelBonus, passiveLevels)));
         return PassiveValues.From(items);
     }
 }

@@ -72,9 +72,15 @@ public partial class MushTownGame
     {
         if (!_wzSkills.TryGetValue(id, out var wz)) return null;
         bool atNode = wz.VSkill || wz.Boost;
-        // A V skill and a boost skill show the numbers of their node's level; a CombatOrders skill shows its effective level (its max level, or one higher while Decent Combat Orders' V Matrix node has a level); any other skill its max level.
-        bool orders = wz.CombatOrders && _save?.Slots[_slot] is { } chara && CombatOrdersNodeLevel(chara) > 0;
-        int level = atNode ? NodeLevelOf(wz) : wz.LevelAt(orders ? 1 : 0);
+        // A V skill and a boost skill show the numbers of their node's level; a CombatOrders skill shows its effective level (its max level, one higher while Decent Combat Orders' V Matrix node has a level, and one more for a passive with the Inner Ability's Passive Skills +Level); any other skill its max level.
+        int level;
+        if (atNode) level = NodeLevelOf(wz);
+        else if (_save?.Slots[_slot] is { } chara)
+        {
+            var (orders, passive) = LevelBonuses(chara);
+            level = wz.LevelAt(orders, passive);
+        }
+        else level = wz.MaxLevel;
         return new SkillView(wz.Name, wz.Icon, wz.MaxLevel, level, wz.Desc, atNode || wz.CombatOrders ? SkillText.EffectAt(wz, level) : wz.Effect, id, wz.Kind == WzSkillData.KindPassive) { Milestones = wz.Milestones };
     }
 

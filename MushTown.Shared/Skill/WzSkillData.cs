@@ -279,6 +279,13 @@ public sealed class WzSkillData
     public static (PassiveKey Key, int Value)[] CombatOrdersBonus(int combatOrdersNodeLevel) =>
         combatOrdersNodeLevel > 0 ? CombatOrdersBonusOne : Array.Empty<(PassiveKey, int)>();
 
+    // Where the Build carries the Inner Ability's Passive Skills +Level (InnerAbility.Total of AbilityKind.PassiveLevel: 0 or 1; it belongs to no skill, so skill 0). Only a CombatOrders skill that is a passive adds it (LevelIn, LevelBonusFor).
+    public static readonly PassiveKey PassiveLevelKey = new(0, "PassiveLevel");
+
+    // The levels this skill is raised by: Decent Combat Orders' `orders` (0 or 1), and the Inner Ability's `passiveLevels` (0 or 1) only for a passive. Every read of the bonus goes through here, so the two add (max +2; 未核实:
+    // the official range of Passive Skills +Level and whether it adds to Decent Combat Orders; the flag is the 4th job skills' CombatOrders: the passives are Infinity, Arcane Aim, Buff Mastery and Meteor Shower's passive). Numbers a passive reads at its max level (the stack chances of Arcane Aim, Infinity's s...) stay there: the same as Decent Combat Orders.
+    public int LevelBonusFor(int orders, int passiveLevels) => orders + (Kind == KindPassive ? passiveLevels : 0);
+
     // The level this skill stands at for the caster of this Build: the node level of a V skill (0: not learned), the max level of any other skill.
     // This and Value(field, Build) are the one way a V skill reads its numbers for a caster (never MaxLevel); the generic cast path (MobWorld.WzStrike, MakeDot) reads them for every skill, and the other skills read their own effective level (LevelAt: a 4th-job passive also takes the Decent Combat Orders bonus).
     // Trap: a child of a V skill (400021029, 400021102, 400021103) is not in the Build and its VSkill is False, so child.Value(field, build) silently reads it at its max level. A child must read child.Value(field, parent.LevelIn(build)).
@@ -286,11 +293,11 @@ public sealed class WzSkillData
     public int LevelIn(in Build build)
     {
         int level = VSkill ? build.Passive(LevelKey(SkillId)) : MaxLevel;
-        return CombatOrders ? level + build.Passive(CombatOrdersBonusKey) : level;
+        return CombatOrders ? level + LevelBonusFor(build.Passive(CombatOrdersBonusKey), build.Passive(PassiveLevelKey)) : level;
     }
 
-    // The effective level of this skill when its Decent Combat Orders bonus is `levelBonus` (0 or 1): a CombatOrders skill reads one level higher, every other skill stays at its max level. The stat and passive read points that have no Build (WzSkillStats.Modifiers, SkillDef.Passives) use this.
-    public int LevelAt(int levelBonus) => CombatOrders ? MaxLevel + levelBonus : MaxLevel;
+    // The effective level of this skill when its Decent Combat Orders bonus is `levelBonus` (0 or 1) and the Inner Ability's `passiveLevels` (0 or 1: LevelBonusFor): a CombatOrders skill reads that many levels higher, every other skill stays at its max level. The stat and passive read points that have no Build (WzSkillStats.Modifiers, SkillDef.Passives) use this. A caller that already has the value LevelBonusFor added up (SkillDef.Passives) passes it as `levelBonus` and 0 as `passiveLevels`.
+    public int LevelAt(int levelBonus, int passiveLevels = 0) => CombatOrders ? MaxLevel + LevelBonusFor(levelBonus, passiveLevels) : MaxLevel;
 
     // The number of a field at the caster's level. A V skill at level 0 has no numbers: a cast of it is a foreign client's (the client does not cast it, SkillCost.Pay), it fails loud.
     public double Value(string field, in Build build) =>
