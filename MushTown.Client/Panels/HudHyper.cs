@@ -245,16 +245,6 @@ public sealed class HyperStatWindow : UiWindow
     private static GameObject Number(string value, int x, int y, int w, TextAlign align, Color? ink = null) =>
         TextBox(value, x, y, w, _lay.Get("textH", 12), align, ink);
 
-    // A button that is only usable while live: its art and its click then, the greyed art (<stem>_d.png) and no click when not.
-    private static GameObject PopButton(Rectangle box, string stem, bool live, Action onClick)
-    {
-        if (live) return ImageButton(box, stem, onClick);
-        var o = new GameObject();
-        o.Add(new Rect(box));
-        o.Add(new Picture(stem + "_d.png", 0, 0));
-        return o;
-    }
-
     // The 17 terms' texts (assets/ui/hyper_desc.json), the same rows as HyperStat.Terms.
     private static HyperDescData? _descFile;
     private static HyperDescData Descs => _descFile ??=

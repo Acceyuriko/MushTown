@@ -106,6 +106,10 @@ public static class InnerAbility
         chara.Honor ??= StartHonor;
     }
 
+    // Whether a line can be locked now: it is Unique or Legendary (a Rare or Epic line never can) and fewer than two lines are locked
+    // already (lockedCount does not count this line). Reroll and the reroll window both ask here.
+    public static bool CanLock(AbilityLine line, int lockedCount) => line.Grade >= PotentialGrade.Unique && lockedCount < MaxLocks;
+
     // One reroll. locked[i] keeps line i (word, number and grade) as it is. It fails, changing nothing, when more than two lines are
     // locked or a locked line is Rare or Epic (CannotLock), or the Honor EXP does not cover the cost (NotEnoughHonor). Otherwise the
     // cost comes off; with no line locked the total grade may climb one step (UpgradePct); line 1 takes the total grade, lines 2 and 3
@@ -115,7 +119,7 @@ public static class InnerAbility
     {
         var old = chara.AbilityLines!;
         int count = locked.Count(l => l);
-        if (count > MaxLocks || Enumerable.Range(0, Lines).Any(i => locked[i] && old[i].Grade < PotentialGrade.Unique))
+        if (Enumerable.Range(0, Lines).Any(i => locked[i] && !CanLock(old[i], count - 1)))
             return AbilityResult.CannotLock;
         var grade = chara.AbilityGrade!.Value;
         long cost = RerollCost(grade, count);

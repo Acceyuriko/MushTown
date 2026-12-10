@@ -145,6 +145,28 @@ public partial class MushTownGame
         ShowWindow(HotkeyAction.Ability);
     }
 
+    // The --screen innerreset / innerresetlock / innerresetpoor shots: the reroll window. innerreset is the new character's Epic total;
+    // the other two stage the Legendary total of innerlegendary. lock locks its Legendary Boss line; poor leaves 5,000 Honor EXP (the cost is 8,000).
+    private void PoseInnerResetShot(string screen)
+    {
+        var chara = _save!.Slots[_slot]!;
+        chara.Level = Progression.StartLevel;
+        InnerAbility.EnsureDefaults(chara);
+        if (screen != "innerreset")
+        {
+            chara.AbilityGrade = PotentialGrade.Legendary;
+            chara.AbilityLines = new List<AbilityLine>
+            {
+                new() { Kind = AbilityKind.Boss, Value = 18, Grade = PotentialGrade.Legendary },
+                new() { Kind = AbilityKind.CritRate, Value = 17, Grade = PotentialGrade.Unique },
+                new() { Kind = AbilityKind.Matt, Value = 9, Grade = PotentialGrade.Epic },
+            };
+            chara.Honor = screen == "innerresetpoor" ? 5_000 : 987_654;
+        }
+        ShowWindow(HotkeyAction.AbilityReset);
+        if (screen == "innerresetlock" && WindowFor(HotkeyAction.AbilityReset) is AbilityResetWindow window) window.LockForShot(0);
+    }
+
     // The shot dummy: Astra holds the Lv.7 character plus a mage, Blackveil is empty.
     private static SaveStore DemoStore(int skin = 0)
     {

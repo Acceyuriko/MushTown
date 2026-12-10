@@ -28,7 +28,7 @@ public class AbilityWindowTests
         (string Key, int Want)[] expect =
         {
             ("w", 246), ("h", 191), ("titleX", 12), ("titleY", 34), ("lineX", 13), ("line0Y", 66), ("line1Y", 86), ("line2Y", 106),
-            ("textX", 17), ("text0Y", 70), ("text1Y", 90), ("text2Y", 110), ("pointX", 115), ("pointY", 165),
+            ("textX", 17), ("text0Y", 70), ("text1Y", 90), ("text2Y", 110), ("pointX", 115), ("pointBoxY", 162), ("pointBoxH", 21),
             ("resetX", 172), ("resetY", 161), ("resetW", 66), ("resetH", 24), ("closeX", 225), ("closeY", 11), ("closeSize", 11),
         };
         foreach (var (key, want) in expect) Assert.AreEqual(want, lay.Get(key, -9999), key);
@@ -61,7 +61,8 @@ public class AbilityWindowTests
         CollectionAssert.AreEqual(new[] { new Point(17, 70), new Point(17, 90), new Point(17, 110) }, texts.Take(3).Select(o => o.Get<Rect>()!.Offset).ToArray());
         var honor = texts[3].Get<Rect>()!;
         Assert.AreEqual(115, honor.Offset.X + honor.Size.X / 2, "the number is centered on the WZ spot");
-        Assert.AreEqual(165, honor.Offset.Y);
+        Assert.AreEqual(TextLine.Middle, texts[3].Get<Text>()!.Line, "the number is centered down in its bar");
+        Assert.AreEqual(162 + 10, honor.Offset.Y + honor.Size.Y / 2, "the box is centered on the bar rows 162..182 (the middle row is 172)");
     }
 
     // A change (a reroll) goes through AbilityChanged: the page is rebuilt, so a grade that moved changes the bars.
@@ -80,20 +81,26 @@ public class AbilityWindowTests
         Assert.IsTrue(Nodes(window.Host).Any(o => o.Get<Text>() is { } t && t.Value() == "Boss Monster Damage +8%"));
     }
 
-    // The Reset button is the greyed art and takes no click (the reroll window is the next ticket); the X is the only click button.
+    // The Reset button opens the reroll window (and closes it again); the X closes the page.
     [TestMethod]
-    public void Reset_IsGreyed_AndTheXCloses()
+    public void ResetOpensTheRerollWindow_AndTheXCloses()
     {
         using var game = TestGame.Loaded("ability-x.png", new SaveStore().CreateChara(0, 0, "hero", StatTables.FirePoisonMage));
         var window = Window();
         window.Sync();
         var root = window.Host.Children[0];
-        Assert.IsTrue(Nodes(root).SelectMany(Pictures).Any(p => p.Art == "ui/ability_reset_d.png"));
         var clicks = Nodes(root).Where(o => o.Get<Button>() is { Kind: ButtonKind.Click }).ToList();
-        Assert.AreEqual(1, clicks.Count, "only the X takes a click");
-        Assert.AreEqual(new Point(225, 11), clicks[0].Get<Rect>()!.Offset);
+        Assert.AreEqual(2, clicks.Count, "the Reset and the X take a click");
+        var reset = clicks.Single(o => o.Get<Rect>()!.Offset == new Point(172, 161));
+        var x = clicks.Single(o => o.Get<Rect>()!.Offset == new Point(225, 11));
+        var rerollWindow = UiWindow.List.OfType<AbilityResetWindow>().Last();
+        Assert.IsFalse(rerollWindow.Show);
+        reset.Get<Button>()!.Press();
+        Assert.IsTrue(rerollWindow.Show, "Reset opens the reroll window");
+        reset.Get<Button>()!.Press();
+        Assert.IsFalse(rerollWindow.Show, "and closes it again");
         window.Show = true;
-        clicks[0].Get<Button>()!.Press();
+        x.Get<Button>()!.Press();
         Assert.IsFalse(window.Show);
     }
 

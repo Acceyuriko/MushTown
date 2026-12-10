@@ -94,8 +94,10 @@ using MushTown.Exporter;
 //             plus / minus / MAX buttons, the popup's close X, and the 17 terms' names, descriptions and next-level sentences from
 //             String.wz/Skill.img (ui/hyper_desc.json; see ExportHyperUi.cs). Its way in, the stat window's hyper button, rides with `panel stat`.
 //           - panel ability exports the Inner Ability page (UI/UICharacterInfo.img/local/detailStat/ability, T-20261210094713): the
-//             246x191 frame, the four grade title bars, the four grade line bars, the Reset button in four states and the close X
-//             in three (ui/ability_*.png, 16 files; see ExportAbilityUi.cs). Its way in, the stat window's Ability button
+//             246x191 frame, the four grade title bars, the four grade line bars, the Reset button in three states and the close X
+//             in three (ui/ability_*.png, 15 files), and the reroll window (UI/UIWindow4.img/AbilitySetting, T-20261210094714): the 248x408 frame,
+//             the grade title bars and lock layer, the grade line bars, the line lock / unlock overlays and the Use button in four states, the close X
+//             in three (ui/abset_*.png, 25 files; see ExportAbilityUi.cs). Its way in, the stat window's Ability button
 //             (ui/ability_btn_n/_h/_p.png), rides with `panel stat`. After pulling the ticket run `panel ability` and `panel stat`
 //             (or `export`); the Inner Ability page and the stat window's Ability button fail when one of them is missing.
 //   export (or `panel equip`) - the equipment window's SYMBOL button (UIEquip.img/Equip/EquipTab/button:symbol, T-20261114000522):

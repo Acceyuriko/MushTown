@@ -5,8 +5,8 @@ namespace MushTown.Client;
 
 // The Inner Ability page (UICharacterInfo.img/local/detailStat/ability, T-20261210094713): the official 246x191 frame with the title
 // and the Honor EXP label baked in, the grade title bar (it changes with the total grade), three line bars (each takes the color of its
-// own line's grade) with one line of words each (InnerAbility.LineText), and the Honor EXP in hand. The Reset button is the greyed art
-// until the reroll window exists (the next ticket). It only shows: the lines and the Honor EXP are CharaSlot's, changed by
+// own line's grade) with one line of words each (InnerAbility.LineText), and the Honor EXP in hand, centered up and down in its bar. The
+// Reset button opens the reroll window (HudAbilityReset.cs). It only shows: the lines and the Honor EXP are CharaSlot's, changed by
 // InnerAbility.Reroll. The Character Info window's Ability button opens it and its own X closes it. Every number of it lives in
 // layouts/panel-ability.json.
 public sealed class AbilityWindow : UiWindow
@@ -38,12 +38,13 @@ public sealed class AbilityWindow : UiWindow
                 root.Add(new Picture($"ui/ability_line_{Name(line.Grade)}.png", _lay.Get("lineX", 13), _lay.Get($"line{i}Y", 66 + i * 20)));
                 root.AddChild(Words(InnerAbility.LineText(line), _lay.Get("textX", 17), _lay.Get($"text{i}Y", 70 + i * 20), _lay.Get("textW", 210), TextAlign.Left));
             }
-            int pointW = _lay.Get("pointW", 106); // the number is centered on the WZ spot (115), in the strip right of the baked label
-            root.AddChild(Words(honor.ToString("#,##0"), _lay.Get("pointX", 115) - pointW / 2, _lay.Get("pointY", 165), pointW, TextAlign.Center));
-            var reset = new GameObject(); // the greyed Reset: no click until the reroll window is built
-            reset.Add(new Rect(new Rectangle(_lay.Get("resetX", 172), _lay.Get("resetY", 161), _lay.Get("resetW", 66), _lay.Get("resetH", 24))));
-            reset.Add(new Picture("ui/ability_reset_d.png", 0, 0));
-            root.AddChild(reset);
+            // The number is centered across on the WZ spot (115, the middle of the strip right of the baked label) and down on the bar the art
+            // draws (pointBoxY / pointBoxH are that bar's rows: the WZ spot is the top of a text box, not the middle of the bar).
+            int pointW = _lay.Get("pointW", 106);
+            root.AddChild(TextBox(honor.ToString("#,##0"), _lay.Get("pointX", 115) - pointW / 2, _lay.Get("pointBoxY", 162), pointW,
+                _lay.Get("pointBoxH", 21), TextAlign.Center, line: TextLine.Middle));
+            root.AddChild(ImageButton(new Rectangle(_lay.Get("resetX", 172), _lay.Get("resetY", 161), _lay.Get("resetW", 66), _lay.Get("resetH", 24)),
+                "ui/ability_reset", _game.ToggleAbilityResetWindow));
             root.AddChild(MapWindowParts.TitleDrag(this, TitleRect())); // the top strip drags the window
             int close = _lay.Get("closeSize", 11); // added after the title strip so a click on it closes the window instead of starting a drag
             root.AddChild(ImageButton(new Rectangle(_lay.Get("closeX", 225), _lay.Get("closeY", 11), close, close), "ui/ability_x", Hide));
@@ -58,7 +59,7 @@ public sealed class AbilityWindow : UiWindow
     {
         foreach (string art in new[]
         {
-            "ability_bg", "ability_reset_d",
+            "ability_bg", "ability_reset_n", "ability_reset_h", "ability_reset_p",
             "ability_title_rare", "ability_title_epic", "ability_title_unique", "ability_title_legendary",
             "ability_line_rare", "ability_line_epic", "ability_line_unique", "ability_line_legendary",
             "ability_x_n", "ability_x_h", "ability_x_p",
@@ -72,4 +73,7 @@ public partial class MushTownGame
 {
     // The Character Info window's Ability button opens the page, and closes it again.
     internal void ToggleAbilityWindow() => ToggleWindow(HotkeyAction.Ability);
+
+    // The Inner Ability page's Reset button opens the reroll window, and closes it again.
+    internal void ToggleAbilityResetWindow() => ToggleWindow(HotkeyAction.AbilityReset);
 }

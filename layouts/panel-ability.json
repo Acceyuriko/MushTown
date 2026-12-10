@@ -1,5 +1,5 @@
 {
-  "_help": "The Inner Ability page (official art, UICharacterInfo.img/local/detailStat/ability, T-20261210094713). x/y = the window top-left in 1366x768 game pixels: its left edge touches the stat window's right edge (919 = 447 + 472), level with the Hyper Stats window's top; w/h = the 246x191 frame, drawn at its own size. titleH = the top strip that drags the window. Every other number is a WZ origin with the sign flipped: titleX/titleY = the grade title bar (abilityTitle origin -12,-34; 222x30); line0Y/line1Y/line2Y = the top of each line bar (metierLine/activated/0..2, origins -13,-66 / -86 / -106; lineX = 13; 220x18); text0Y/text1Y/text2Y with textX = the line words (vector:OptionPos1..3, 17,70 / 90 / 110); textW = the width the word may use (the line bar's inside, a longer word is cut with two dots); pointX/pointY/pointW = the Honor EXP number: pointX is the CENTER of the number (vector:pointPos, 115,165, the middle of the strip right of the baked 'Honor EXP' label), pointW the width of its box; textH = the height of a text box; resetX/resetY/resetW/resetH = the Reset button (button:reset, origin -172,-161; 66x24; greyed until the reroll window exists); closeX/closeY/closeSize = the X (button:close, origin -225,-11; 11x11). DEBUG builds reload this file live on save.",
+  "_help": "The Inner Ability page (official art, UICharacterInfo.img/local/detailStat/ability, T-20261210094713). x/y = the window top-left in 1366x768 game pixels: its left edge touches the stat window's right edge (919 = 447 + 472), level with the Hyper Stats window's top; w/h = the 246x191 frame, drawn at its own size. titleH = the top strip that drags the window. Every other number is a WZ origin with the sign flipped: titleX/titleY = the grade title bar (abilityTitle origin -12,-34; 222x30); line0Y/line1Y/line2Y = the top of each line bar (metierLine/activated/0..2, origins -13,-66 / -86 / -106; lineX = 13; 220x18); text0Y/text1Y/text2Y with textX = the line words (vector:OptionPos1..3, 17,70 / 90 / 110); textW = the width the word may use (the line bar's inside, a longer word is cut with two dots); pointX/pointW = the Honor EXP number: pointX is the CENTER of the number across (vector:pointPos 115, the middle of the strip right of the baked 'Honor EXP' label), pointW the width of its box; pointBoxY/pointBoxH = the rows of the bar it sits in (the art's bar is rows 162..182: a dark top row, 19 fill rows, a light bottom row; the WZ vector y 165 is the top of a text box, not the middle of the bar), the number is centered down in that box; textH = the height of a text box; resetX/resetY/resetW/resetH = the Reset button (button:reset, origin -172,-161; 66x24; it opens the reroll window); closeX/closeY/closeSize = the X (button:close, origin -225,-11; 11x11). DEBUG builds reload this file live on save.",
   "x": 919,
   "y": 259,
   "w": 246,
@@ -18,7 +18,8 @@
   "textW": 210,
   "textH": 12,
   "pointX": 115,
-  "pointY": 165,
+  "pointBoxY": 162,
+  "pointBoxH": 21,
   "pointW": 106,
   "resetX": 172,
   "resetY": 161,

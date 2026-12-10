@@ -3,7 +3,7 @@ namespace MushTown.Shared;
 // Every action a key can open. The key window lists every official icon of
 // the KeyConfig art, implemented or not: an action with no window behind it
 // simply does nothing when its key fires, so the pool doubles as the list of
-// what is still missing. PartySearch, PartyAsk, PartyHp, GuideCard, MacroList, VMatrix, VStone, HyperStat, Ability and
+// what is still missing. PartySearch, PartyAsk, PartyHp, GuideCard, MacroList, VMatrix, VStone, HyperStat, Ability, AbilityReset and
 // Settings have no icon of their own, so the pool has no cell for them.
 public enum HotkeyAction
 {
@@ -29,6 +29,7 @@ public enum HotkeyAction
     Arcane,      // no key: the equipment window's SYMBOL button opens the Arcane Equipment window
     HyperStat,   // no key: the character info window's Hyper Stats button opens the Hyper Stats window
     Ability,     // no key: the character info window's Ability button opens the Inner Ability page
+    AbilityReset, // no key: the Inner Ability page's Reset button opens the reroll window
     CashShop,    // no key: the MENU window opens the cash shop
     VMatrix,     // no key: the MENU window and the skill window's V page open the V Matrix
     VStone,      // no key: a double-clicked V point item opens the Use Nodestones box

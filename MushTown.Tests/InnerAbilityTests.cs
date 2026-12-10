@@ -26,6 +26,38 @@ public class InnerAbilityTests
 
     private static readonly bool[] None = { false, false, false };
 
+    // At most two lines can be locked: with three Unique or Legendary lines, locking all three fails and changes nothing; two is fine.
+    [TestMethod]
+    public void Reroll_ThreeLocks_AreRefused_TwoAreFine()
+    {
+        var chara = new CharaSlot
+        {
+            AbilityGrade = PotentialGrade.Legendary,
+            Honor = 100_000_000,
+            AbilityLines = new List<AbilityLine>
+            {
+                L(AbilityKind.Boss, 18, PotentialGrade.Legendary), L(AbilityKind.CritRate, 17, PotentialGrade.Unique), L(AbilityKind.Matt, 9, PotentialGrade.Unique),
+            },
+        };
+        var before = chara.AbilityLines.ToList();
+        Assert.AreEqual(AbilityResult.CannotLock, InnerAbility.Reroll(chara, new[] { true, true, true }, new Random(1)));
+        Assert.AreEqual(100_000_000, chara.Honor);
+        CollectionAssert.AreEqual(before, chara.AbilityLines, "the same line objects, in the same order");
+        Assert.AreEqual(AbilityResult.Ok, InnerAbility.Reroll(chara, new[] { true, true, false }, new Random(1)));
+        Assert.AreEqual(100_000_000 - InnerAbility.RerollCost(PotentialGrade.Legendary, 2), chara.Honor);
+    }
+
+    // CanLock: Unique and Legendary lines only, and only while fewer than two lines are locked.
+    [TestMethod]
+    public void CanLock_NeedsUniqueOrLegendary_AndFewerThanTwoLocked()
+    {
+        Assert.IsFalse(InnerAbility.CanLock(L(AbilityKind.Int, 5, PotentialGrade.Rare), 0));
+        Assert.IsFalse(InnerAbility.CanLock(L(AbilityKind.Int, 5, PotentialGrade.Epic), 0));
+        Assert.IsTrue(InnerAbility.CanLock(L(AbilityKind.Int, 5, PotentialGrade.Unique), 0));
+        Assert.IsTrue(InnerAbility.CanLock(L(AbilityKind.Int, 5, PotentialGrade.Legendary), 1));
+        Assert.IsFalse(InnerAbility.CanLock(L(AbilityKind.Int, 5, PotentialGrade.Legendary), 2));
+    }
+
     [TestMethod]
     public void NewChara_HasThreeLines_EpicTotal_PlusTwentyFiveAllStats()
     {

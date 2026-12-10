@@ -77,13 +77,24 @@ public abstract class UiWindow
         return o;
     }
 
-    // A one-line text that takes no click: its box (x, y, w, h, local to the parent), the alignment and the ink (white by default). The Hyper
-    // Stats and Inner Ability windows write their numbers and words with it.
-    internal static GameObject TextBox(string value, int x, int y, int w, int h, TextAlign align, Color? ink = null)
+    // A one-line text that takes no click: its box (x, y, w, h, local to the parent), the alignment, the ink (white by default) and where the
+    // line sits in the box down (Top by default; Middle centers it on the font's cap band, for a number in a bar). The Hyper Stats and Inner
+    // Ability windows write their numbers and words with it.
+    internal static GameObject TextBox(string value, int x, int y, int w, int h, TextAlign align, Color? ink = null, TextLine line = TextLine.Top)
     {
         var o = new GameObject { NoHit = true };
         o.Add(new Rect(new Rectangle(x, y, w, h)));
-        o.Add(new Text { Value = () => value, X = 0, W = w, Line = TextLine.Top, Align = align, Ink = ink ?? Color.White });
+        o.Add(new Text { Value = () => value, X = 0, W = w, Line = line, Align = align, Ink = ink ?? Color.White });
+        return o;
+    }
+
+    // A button that is only usable while live: its art and its click then, the greyed art (<stem>_d.png) and no click when not.
+    internal static GameObject PopButton(Rectangle box, string stem, bool live, Action onClick)
+    {
+        if (live) return ImageButton(box, stem, onClick);
+        var o = new GameObject();
+        o.Add(new Rect(box));
+        o.Add(new Picture(stem + "_d.png", 0, 0));
         return o;
     }
 
