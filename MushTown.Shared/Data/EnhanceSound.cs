@@ -55,6 +55,20 @@ public static class EnhanceSound
         (show.Text.StartMs, Text(show.Band, show.Action)),
     };
 
+    // The sounds of a Potential reroll (T-20261208094043, Enchant.img/sound/potential/<grade>, the grade the piece had): the grade's try at the click, then at the success layers the
+    // success light (the common Level 1..4 for Rare..Legendary; for a reroll that lifts the grade the rank-up one of the grade it reaches, which takes that light's place) and the
+    // banner word (the common one). The WZ's success/1 variant is not played (the ticket: no good/bad split yet).
+    public static List<(int Ms, string Key)> PotentialCues(EnhanceFxShow show)
+    {
+        string item = show.RankUp ? $"ench_pt_rank_{(PotentialGrade)((int)show.Grade + 1)}".ToLowerInvariant() : $"ench_sf_succ_item_{(int)show.Grade}";
+        return new()
+        {
+            (0, $"ench_pt_try_{show.Grade}".ToLowerInvariant()),
+            (show.Summary.StartMs, item),
+            (show.Text.StartMs, Text(show.Band, show.Action)),
+        };
+    }
+
     // The full-screen high-star show (EnhanceFullShow, T-20261207174532): one one-shot intro per phase and one looped track per phase. The
     // wait phase has two loop tracks; the window picks one at random when the show starts (the official rule is 未核实; the user chose
     // random on 2026-12-07). fail / protected never reach this show, so only success and destroy have result pairs.

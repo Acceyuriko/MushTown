@@ -62,6 +62,11 @@ public static class SoundExport
         // The Flame reroll's try (Enchant.img/sound/bonusStat/<flame>/try/itemIcon, T-20261208094042); its success light and banner word are the common ones above (Level 3). See EnhanceSound.FlameCues.
         list.Add(("ench_bs_try_eternal", @"Enchant.img\Enchant_BonusStat_ItemIcon_Try_Eternal"));
         list.Add(("ench_bs_try_black", @"Enchant.img\Enchant_BonusStat_ItemIcon_Try_Black"));
+        // The Potential reroll's try (one per grade) and rank-up light (the grade it reaches), Enchant.img/sound/potential/<grade> (T-20261208094043); the success light and the banner word are the common ones above. See EnhanceSound.PotentialCues.
+        foreach (string grade in new[] { "Rare", "Epic", "Unique", "Legendary" })
+            list.Add(($"ench_pt_try_{grade.ToLowerInvariant()}", $@"Enchant.img\Enchant_Potential_ItemIcon_Try_{grade}"));
+        foreach (string grade in new[] { "Epic", "Unique", "Legendary" })
+            list.Add(($"ench_pt_rank_{grade.ToLowerInvariant()}", $@"Enchant.img\Enchant_Potential_ItemIcon_RankUp_{grade}"));
         return list.ToArray();
     }
 
