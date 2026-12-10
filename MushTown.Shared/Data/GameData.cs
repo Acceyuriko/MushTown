@@ -477,6 +477,7 @@ public sealed class ItemData
     public int Cosmetic { get; set; } // WZ spec/cosmetic: the hair/face look a coupon gives (0 = not a coupon)
     public int DamageSkin { get; set; } // the damage skin a coupon gives (Etc/DamageSkin.img id; 0 = not a damage skin coupon)
     public int VPoints { get; set; } // the V points one use gives (Etc/VCore.img coreGemstone vPoint; 0 = not a V point item)
+    public int HonorExp { get; set; } // the Honor EXP one pickup gives (a Medal of Honor: used on pickup, never in the bag; the wiki's number, the WZ has none; 0 = not a medal)
     public int Arc { get; set; } // WZ info/incARC: an Arcane Symbol gives this much Arcane Power at level 1 (0 = not a symbol)
     public int OpenCore { get; set; } // the common node the first use unlocks (coreGemstone openCore; 0 = none): it then gives no V points, the rest of the uses do
     public int GemAnim { get; set; } // which open animation the box plays (coreGemstone animationID: 0 ani, 1 ani1, 2 ani2, 3 ani3)

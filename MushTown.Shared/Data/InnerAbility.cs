@@ -2,8 +2,8 @@ namespace MushTown.Shared;
 
 // The words an Inner Ability line can carry: the first seven came with T-20261210094712, the next ones with T-20261210111041 (the wiki's whole
 // list, except Mesos Obtained and Drop Rate, which the user left out, and the words that need a new mechanism: AP conversion, Final Damage
-// +% of DEF; a later ticket adds them at the end), the last four with T-20261210111043 (ATT / Magic ATT +1 every X levels, Passive Skills
-// +Level, multi-target +1). There is no general Damage
+// +% of DEF; a later ticket adds them at the end), four with T-20261210111043 (ATT / Magic ATT +1 every X levels, Passive Skills
+// +Level, multi-target +1) and the last four with T-20261210111044 (the AP conversions). There is no general Damage
 // word (the user's decision, 2026-12-10). The order is the save format (the save writes the number): a new word may only be added at the
 // end. The twelve pairs (StrDex .. LukInt) are in the wiki's order: the first stat takes the main value, the second the smaller one.
 public enum AbilityKind
@@ -13,6 +13,7 @@ public enum AbilityKind
     StrDex, StrInt, StrLuk, DexInt, DexLuk, IntLuk, DexStr, IntStr, LukStr, IntDex, LukDex, LukInt,
     MaxHp, MaxMp, MaxHpPct, MaxMpPct, Att, NormalDamage, StatusDamage, AttackSpeed,
     AttLevel, MattLevel, PassiveLevel, MultiTarget,
+    ApStrDex, ApDexStr, ApIntLuk, ApLukDex,
 }
 
 // One of the three lines: its word, its number and its own grade (Rare..Legendary, the PotentialGrade names; None is never used).
@@ -49,6 +50,7 @@ public static class InnerAbility
     public const int Lines = 3;
     private const int MaxLocks = 2; // the cost table has 0, 1 and 2 locked lines
     private const AbilityKind FirstPair = AbilityKind.StrDex;
+    private const int BaseStat = 4; // every stat of a new character (CharaSlot): the AP put on a stat is the stat minus this
 
     // The reroll cost [grade - 1][locked lines]: Etc.wz/InnerAbility.img/OptionRequirePoint/{rare,epic,unique,legendary}/{0,1,2}.
     public static readonly long[][] Cost =
@@ -79,9 +81,9 @@ public static class InnerAbility
     // One word: its on-screen name and unit, its chance by grade (percent of the Line Type table, 0 = the word does not come at that
     // grade), the shape and the numbers of each grade (null = does not come), and the stat records it gives. A dual stat also has its
     // second stat and the second number of each slot. Text is the line's own format ({0} = the number) for a word that does not read "name +number";
-    // PerLevel: the number is X and the record is floor(character level / X) (ATT / Magic ATT +1 every X levels). A word with no keys gives no record: its effect is read from the lines (Total).
+    // PerLevel: the number is X and the record is floor(character level / X) (ATT / Magic ATT +1 every X levels). ApFrom: an AP conversion, the record is floor((AP put on this stat) x number / 100) on the key of the word. A word with no keys gives no record: its effect is read from the lines (Total).
     private sealed record Def(string Name, string Unit, double[] Weight, int[] Shape, int[]?[] Values, StatKey[] Keys, StatValueType Type,
-        string? SubName = null, StatKey? SubKey = null, int[][]? Subs = null, string? Text = null, bool PerLevel = false);
+        string? SubName = null, StatKey? SubKey = null, int[][]? Subs = null, string? Text = null, bool PerLevel = false, StatKey? ApFrom = null);
 
     // The numbers of a six-slot word from grade `from` on: first + grade steps of gradeStep + slot steps of `step`.
     private static int[]?[] Grades(int from, int first, int gradeStep, int step = 1) =>
@@ -144,6 +146,12 @@ public static class InnerAbility
         var one = new int[]?[] { null, null, null, new[] { 1 } };
         d[AbilityKind.PassiveLevel] = new Def("Passive Skills", "", new[] { 0, 0, 0, 0.7401 }, One, one, Array.Empty<StatKey>(), StatValueType.FLAT, Text: "Passive Skills +{0} Level");
         d[AbilityKind.MultiTarget] = new Def("Multi-target", "", new[] { 0, 0, 0, 0.7401 }, One, one, Array.Empty<StatKey>(), StatValueType.FLAT, Text: "Multi-target Hit Count +{0}");
+        // T-20261210111044, the four AP conversions (all grades, 2 3 / 4 5 5 / 7 7 8 / 9 10 10 percent, the table of the normal monster damage): floor((the AP put on the first stat) x percent / 100) is added to the second
+        // stat (FINAL_FLAT; the line reads "N% of AP in STR added to DEX", the wiki's "assigned to" does not fit the line box). The mage puts every AP on INT, so only INT to LUK ever gives a number: the other three are 0 (shown, no effect). 未核实: whether the AP counted is the stat minus the 4 every stat starts with.
+        var ap = new[] { 2.5952, 2.7804, 2.8169, 2.3127 };
+        var apPairs = new[] { (AbilityKind.ApStrDex, StatKey.STR, StatKey.DEX, "STR", "DEX"), (AbilityKind.ApDexStr, StatKey.DEX, StatKey.STR, "DEX", "STR"), (AbilityKind.ApIntLuk, StatKey.INT, StatKey.LUK, "INT", "LUK"), (AbilityKind.ApLukDex, StatKey.LUK, StatKey.DEX, "LUK", "DEX") };
+        foreach (var (kind, from, to, fromName, toName) in apPairs)
+            d[kind] = new Def(fromName, "", ap, Three, monster, new[] { to }, StatValueType.FINAL_FLAT, Text: "{0}% of AP in " + fromName + " added to " + toName, ApFrom: from);
         return d;
     }
 
@@ -265,10 +273,13 @@ public static class InnerAbility
     // The sum of the numbers of the character's lines of one word (0 for an old save): the words with no stat record are read from here.
     public static int Total(CharaSlot chara, AbilityKind kind) => chara.AbilityLines?.Where(l => l.Kind == kind).Sum(l => l.Value) ?? 0;
 
+    // A Medal of Honor picked up (an old save with no Honor yet starts from the default first).
+    public static void AddHonor(CharaSlot chara, long points) => chara.Honor = (chara.Honor ?? StartHonor) + points;
+
     // The stat records of the character's lines (none for an old save before the defaults are filled), each in the bucket of its Def row:
     // the attributes, ATT and Magic ATT are final fixed values like the Hyper Stats; Max HP / MP are fixed (FLAT) or percent (PERCENT); the
     // damage words (Boss, normal monsters, Abnormal Status), Critical Rate, Buff Duration, Cooldown Skip and Attack Speed (+1 stage) add to
-    // their key (FLAT). A dual stat gives two records, the second stat with the smaller number. ATT / Magic ATT +1 every X levels give floor(level / X)
+    // their key (FLAT). An AP conversion gives floor((the stat's AP) x number / 100), the AP being the stat minus the 4 it starts with. A dual stat gives two records, the second stat with the smaller number. ATT / Magic ATT +1 every X levels give floor(level / X)
     // (read again every time the stats are, so a level up changes it).
     public static IEnumerable<StatModifier> Modifiers(CharaSlot chara)
     {
@@ -277,7 +288,7 @@ public static class InnerAbility
         {
             var def = Defs[line.Kind];
             foreach (var key in def.Keys)
-                yield return new(key, def.Type, def.PerLevel ? chara.Level / line.Value : line.Value, StatSource.InnerAbility, "Inner Ability");
+                yield return new(key, def.Type, def.PerLevel ? chara.Level / line.Value : def.ApFrom is { } from ? (Progression.StatValue(chara, from) - BaseStat) * line.Value / 100 : line.Value, StatSource.InnerAbility, "Inner Ability");
             if (def.SubKey is { } sub)
                 yield return new(sub, def.Type, SubValue(line), StatSource.InnerAbility, "Inner Ability");
         }

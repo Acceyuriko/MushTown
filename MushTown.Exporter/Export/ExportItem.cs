@@ -9,6 +9,7 @@ public static partial class Export
 {
     private static readonly int[] PotionIds = ExportList.Load("potions");
     private static readonly int[] VStoneIds = ExportList.Load("vstones");
+    private static readonly Dictionary<int, int> HonorMedals = ExportList.LoadHonor();
 
     // One gear row: the img path, the beginner doll part it replaces (null =
     // no beginner part), and whether the exporter writes doll frames. A row
@@ -289,6 +290,37 @@ public static partial class Export
             WriteJson(Path.Combine(outDir, "item", $"{id}.json"), data);
         }
         Console.WriteLine($"v stones: {string.Join(" ", VStoneIds)}");
+        return true;
+    }
+
+    // The Medals of Honor of lists/honor.json (T-20261210111044): Item.wz Consume, runOnPickup items. HonorExp is the list's number (the WZ has none); the name, text and icon are the item's own WZ nodes.
+    private static bool ExportHonorMedals(WzRoot item, WzRoot str, string outDir)
+    {
+        foreach (var (id, honor) in HonorMedals)
+        {
+            string key = id.ToString("D8");
+            string path = $"Consume/{key[..4]}.img/{key}";
+            var info = item.Find($"{path}/info");
+            string name = str.Find($@"Consume.img\{id}\name")?.GetValueEx<string>("") ?? "";
+            var data = new ItemData
+            {
+                ItemId = id,
+                Name = name,
+                Image = $"item/{id}.png",
+                HonorExp = honor,
+                Desc = CleanDesc(str.Find($@"Consume.img\{id}\desc")?.GetValueEx<string>("") ?? "", ""),
+                IconW = info == null ? 0 : UiPng.Width(item, "Item", $"{path}/info/icon"),
+            };
+            if (name == "" || data.IconW <= 0 || honor <= 0)
+            {
+                Console.WriteLine($"medal {id} has no name, no icon width or no honor number");
+                return false;
+            }
+            if (!UiPng.Save(item, "Item", $"{path}/info/icon", Path.Combine(outDir, data.Image)))
+                return false;
+            WriteJson(Path.Combine(outDir, "item", $"{id}.json"), data);
+        }
+        Console.WriteLine($"medals: {string.Join(" ", HonorMedals.Keys)}");
         return true;
     }
 

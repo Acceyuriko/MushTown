@@ -22,7 +22,8 @@ public sealed class DropTable : Component
         foreach (var d in Def.Items)
         {
             if (rng.NextDouble() >= d.Chance) continue;
-            list.Add((DropKind.Item, d.Item, d.Count, 0));
+            int times = d.TimesMax > d.Times ? rng.Next(d.Times, d.TimesMax + 1) : d.Times; // no random number is spent on a row with a fixed number of drops
+            for (int i = 0; i < times; i++) list.Add((DropKind.Item, d.Item, d.Count, 0));
         }
         return list;
     }

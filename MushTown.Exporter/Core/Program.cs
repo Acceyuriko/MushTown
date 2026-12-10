@@ -14,6 +14,7 @@ using MushTown.Exporter;
 //   sound    [OutDir]                        export only the sounds
 //   vcore    [OutDir]                        export only the V Matrix node table (assets/vmatrix.json)
 //   symbols  [OutDir]                        export only the six Arcane Symbols (assets/item/1712001..6.json + icons)
+//   medals   [OutDir]                        export only the two Medals of Honor (assets/item/2431174.json, 2433103.json + icons; the list is Export/lists/honor.json)
 //   panel    <name> [OutDir]                  export one panel's art (inventory|equip|hyper|ability|enhance|stat|skill|passive|quest|map|keys|menu|quickmenu|chat|shop|buff|guide|party|cashshop|loading|vmatrix)
 //   questscan <npcid> [<npcid>...]       list quests starting/ending at these NPCs
 //   pick item <folder> <prefix>          list Character part ids with names
@@ -44,6 +45,8 @@ using MushTown.Exporter;
 //           Rerun export after the list changed.
 //   export (or `symbols`) - the six Arcane Symbols were added (T-20261114000523): item/1712001..6.json (Arc from WZ info/incARC) and their icons.
 //           The client stops at start when one is missing (GameAssets reads the six ids).
+//   export (or `medals`) - the two Medals of Honor were added (T-20261210111044, lists/honor.json): item/2431174.json and 2433103.json (HonorExp is the list's number, the wiki's 10 and 150) and their icons.
+//           The client stops at start when a drop table names one and it is missing (GameAssets.ValidateDropTables).
 //   export  - the gems that open a node (C3b): item/<id>.json got OpenCore and GemAnim, and vmatrix.json (also `vcore`) got GemOnly and LockedDesc on the nodes; an old assets/ has no GemOnly node and
 //           Mirror World and Mitra's would only give V points. Rerun `export` (or `vcore` for the nodes, `export` for the items) and `panel vmatrix` (the next line).
 //   export (or `panel vmatrix`) - C3b: the gem open animations assets/ui/vgem_fx<0..3>_<0..24>.png (100 frames, one canvas each), vgem_res_unlock.png and vgem_res_cover.png (the unlock result page).
@@ -126,6 +129,10 @@ switch (cmd)
 
     case "symbols":
         Environment.ExitCode = Export.RunSymbols(Arg(1, ExporterPaths.OutDir)) ? 0 : 1;
+        return;
+
+    case "medals":
+        Environment.ExitCode = Export.RunMedals(Arg(1, ExporterPaths.OutDir)) ? 0 : 1;
         return;
 
     case "dump":

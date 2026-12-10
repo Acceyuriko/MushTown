@@ -14,6 +14,10 @@ public static partial class Export
     internal static bool BakeCharacter(WzRoot baseRoot, WzRoot chara, string outDir, string action, string hairImg) =>
         ExportCharacter(baseRoot, chara, outDir, action, hair: hairImg);
 
+    // The two Medals of Honor only (T-20261210111044): assets/item/2431174.json, 2433103.json + icons.
+    public static bool RunMedals(string outDir) =>
+        ExportHonorMedals(WzRoot.LoadCategory(ExporterPaths.DataDir, "Item"), WzRoot.LoadCategory(ExporterPaths.DataDir, "String"), outDir);
+
     // The six Arcane Symbols only (T-20261114000523): assets/item/1712001..6.json + icons, no other step.
     public static bool RunSymbols(string outDir) =>
         ExportSymbols(WzRoot.LoadCategory(ExporterPaths.DataDir, "Character"), WzRoot.LoadCategory(ExporterPaths.DataDir, "String"), outDir);
@@ -183,7 +187,7 @@ public static partial class Export
             Environment.ExitCode = 1;
             return;
         }
-        if (!ExportPotions(item, str, outDir) || !ExportVStones(etc, item, str, outDir) || !ExportMesoIcons(item, outDir) || !ExportSymbols(chara, str, outDir))
+        if (!ExportPotions(item, str, outDir) || !ExportVStones(etc, item, str, outDir) || !ExportHonorMedals(item, str, outDir) || !ExportMesoIcons(item, outDir) || !ExportSymbols(chara, str, outDir))
         {
             Environment.ExitCode = 1;
             return;

@@ -27,6 +27,16 @@ public static class ExportList
             ?? throw new InvalidDataException($"export list {path} holds no damage skin rows");
     }
 
+    // The Medals of Honor: item id to the Honor EXP one pickup gives. The WZ has no number for them (runOnPickup, the points are in the server): these are the wiki's 10 and 150, not verified.
+    public static Dictionary<int, int> LoadHonor()
+    {
+        string path = Path.Combine(AppContext.BaseDirectory, "Export", "lists", "honor.json");
+        if (!File.Exists(path))
+            throw new FileNotFoundException($"missing export list: {path}", path);
+        return JsonSerializer.Deserialize<Dictionary<int, int>>(File.ReadAllText(path))
+            ?? throw new InvalidDataException($"export list {path} holds no honor table");
+    }
+
     public static CashShopCatalog LoadCashShop()
     {
         string path = Path.Combine(AppContext.BaseDirectory, "Export", "lists", "cashshop.json");

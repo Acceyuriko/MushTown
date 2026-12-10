@@ -358,6 +358,10 @@ public class InnerAbilityTests
             [AbilityKind.MattLevel] = "Magic ATT +1 every 15 Levels",
             [AbilityKind.PassiveLevel] = "Passive Skills +15 Level",
             [AbilityKind.MultiTarget] = "Multi-target Hit Count +15",
+            [AbilityKind.ApStrDex] = "15% of AP in STR added to DEX",
+            [AbilityKind.ApDexStr] = "15% of AP in DEX added to STR",
+            [AbilityKind.ApIntLuk] = "15% of AP in INT added to LUK",
+            [AbilityKind.ApLukDex] = "15% of AP in LUK added to DEX",
         };
         foreach (var kind in Enum.GetValues<AbilityKind>().Where(k => k < AbilityKind.StrDex || k > AbilityKind.LukInt))
             Assert.AreEqual(expect[kind], InnerAbility.LineText(L(kind, 15, PotentialGrade.Epic)), kind.ToString());
@@ -431,7 +435,7 @@ public class InnerAbilityTests
         Assert.AreEqual(AbilityKind.LukInt, AbilityKind.StrDex + 11);
     }
 
-    // The save writes the number of a word, so every number is pinned: the enum only grows at the end (34 words now).
+    // The save writes the number of a word, so every number is pinned: the enum only grows at the end (38 words now).
     [TestMethod]
     public void TheEnum_KeepsItsNumbers()
     {
@@ -440,7 +444,7 @@ public class InnerAbilityTests
             "Int", "AllStats", "Matt", "Boss", "CritRate", "BuffDuration", "CooldownSkip", "Str", "Dex", "Luk",
             "StrDex", "StrInt", "StrLuk", "DexInt", "DexLuk", "IntLuk", "DexStr", "IntStr", "LukStr", "IntDex", "LukDex", "LukInt",
             "MaxHp", "MaxMp", "MaxHpPct", "MaxMpPct", "Att", "NormalDamage", "StatusDamage", "AttackSpeed",
-            "AttLevel", "MattLevel", "PassiveLevel", "MultiTarget",
+            "AttLevel", "MattLevel", "PassiveLevel", "MultiTarget", "ApStrDex", "ApDexStr", "ApIntLuk", "ApLukDex",
         };
         Assert.AreEqual(names.Length, Enum.GetValues<AbilityKind>().Length);
         for (int i = 0; i < names.Length; i++)
@@ -448,7 +452,7 @@ public class InnerAbilityTests
     }
 
     // The table against the wiki's column sums: in each grade column the chances of the words in Defs plus the chances of the words the
-    // wiki lists that are not in Defs (Mesos, Drop Rate, the four AP conversions, Final Damage +% of DEF: numbers from the wiki's Line Type table, .dsh/research/inner-ability-pool.md 1.2)
+    // wiki lists that are not in Defs (Mesos, Drop Rate, Final Damage +% of DEF: numbers from the wiki's Line Type table, .dsh/research/inner-ability-pool.md 1.2)
     // add up to 100. A wrong number in a Defs row (or a row missing) breaks the sum.
     [TestMethod]
     public void TheChances_PlusTheWordsNotInTheTable_AddUpTo100()
@@ -457,10 +461,6 @@ public class InnerAbilityTests
         {
             new[] { 3.4602, 2.7804, 1.8779, 1.8501 }, // Item Drop Rate
             new[] { 3.4602, 2.7804, 1.8779, 1.8501 }, // Mesos Obtained
-            new[] { 2.5952, 2.7804, 2.8169, 2.3127 }, // AP conversion STR to DEX
-            new[] { 2.5952, 2.7804, 2.8169, 2.3127 }, // DEX to STR
-            new[] { 2.5952, 2.7804, 2.8169, 2.3127 }, // INT to LUK
-            new[] { 2.5952, 2.7804, 2.8169, 2.3127 }, // LUK to DEX
             new[] { 0, 0, 1.8779, 1.8501 }, // Final Damage +% of DEF
         };
         for (int g = 0; g < 4; g++)
@@ -506,7 +506,7 @@ public class InnerAbilityTests
         // The pool of each grade: no Meso or Drop Rate (not in the enum), nothing of the later tickets.
         CollectionAssert.Contains(InnerAbility.Pool(PotentialGrade.Legendary), AbilityKind.AttackSpeed);
         Assert.IsFalse(InnerAbility.Pool(PotentialGrade.Rare).Contains(AbilityKind.AttackSpeed));
-        Assert.AreEqual(4 + 12 + 1 + 2 + 1 + 2, InnerAbility.Pool(PotentialGrade.Rare).Length, "Rare: 4 single, 12 pairs, All Stats, Max HP / MP, Buff Duration, normal / Abnormal Status damage");
+        Assert.AreEqual(4 + 12 + 1 + 2 + 1 + 2 + 4, InnerAbility.Pool(PotentialGrade.Rare).Length, "Rare: 4 single, 12 pairs, All Stats, Max HP / MP, Buff Duration, normal / Abnormal Status damage, 4 AP conversions");
     }
 
     // A hundred thousand draws of a line's word at each grade, fixed seed: every word's share is its wiki chance among the words in the table
@@ -635,6 +635,52 @@ public class InnerAbilityTests
         Assert.AreEqual(9, InnerAbility.Modifiers(hero).Single().Value);
         hero.Level = 160;
         Assert.AreEqual(10, InnerAbility.Modifiers(hero).Single().Value);
+    }
+
+    // T-20261210111044, the four AP conversions: the chances are the wiki's, the numbers are 2 2 3 / 4 5 5 / 7 7 8 / 9 10 10 percent, and the record is floor((stat - 4) x percent / 100) on the second stat (FINAL_FLAT).
+    [TestMethod]
+    public void ApConversion_TheNumbersAndTheChances()
+    {
+        foreach (var kind in new[] { AbilityKind.ApStrDex, AbilityKind.ApDexStr, AbilityKind.ApIntLuk, AbilityKind.ApLukDex })
+        {
+            Assert.AreEqual(2.5952, InnerAbility.Weight(kind, PotentialGrade.Rare));
+            Assert.AreEqual(2.3127, InnerAbility.Weight(kind, PotentialGrade.Legendary));
+            CollectionAssert.AreEqual(new[] { (9, 40), (10, 35), (10, 25) }, InnerAbility.Slots(kind, PotentialGrade.Legendary));
+            CollectionAssert.AreEqual(new[] { (2, 40), (2, 35), (3, 25) }, InnerAbility.Slots(kind, PotentialGrade.Rare));
+        }
+    }
+
+    // INT to LUK 5 percent on a mage with 1004 INT: LUK +floor(1000 x 5 / 100) = 50; the other three words give 0 (the mage has 4 in every other stat) and no error.
+    [TestMethod]
+    public void ApConversion_IntToLuk_GivesFloorOfTheAp_TheOtherThreeGiveZero()
+    {
+        var chara = new CharaSlot { Int = 1004, Luk = 4, AbilityLines = new List<AbilityLine> { L(AbilityKind.ApIntLuk, 5, PotentialGrade.Legendary) } };
+        var mod = InnerAbility.Modifiers(chara).Single();
+        Assert.AreEqual((StatKey.LUK, StatValueType.FINAL_FLAT, 50.0), (mod.Key, mod.Type, (double)mod.Value));
+        chara.Int = 1003; // 999 x 5 / 100 = 49.95
+        Assert.AreEqual(49, InnerAbility.Modifiers(chara).Single().Value);
+        foreach (var kind in new[] { AbilityKind.ApStrDex, AbilityKind.ApDexStr, AbilityKind.ApLukDex })
+        {
+            chara.AbilityLines = new List<AbilityLine> { L(kind, 10, PotentialGrade.Legendary) };
+            var none = StatAggregator.Aggregate(InnerAbility.Modifiers(chara));
+            foreach (var key in new[] { StatKey.STR, StatKey.DEX, StatKey.INT, StatKey.LUK })
+                Assert.AreEqual(0, none.FinalFlat(key), kind + " " + key);
+        }
+        chara.Str = 1004; // STR to DEX does have a number once there is AP on STR
+        chara.AbilityLines = new List<AbilityLine> { L(AbilityKind.ApStrDex, 10, PotentialGrade.Legendary) };
+        Assert.AreEqual(100, StatAggregator.Aggregate(InnerAbility.Modifiers(chara)).FinalFlat(StatKey.DEX));
+    }
+
+    // Honor EXP picked up: added to the save; an old save with no Honor starts from the default.
+    [TestMethod]
+    public void AddHonor_AddsToTheSave_AnOldSaveStartsFromTheDefault()
+    {
+        var chara = new CharaSlot { Honor = 100 };
+        InnerAbility.AddHonor(chara, 150);
+        Assert.AreEqual(250, chara.Honor);
+        var old = new CharaSlot();
+        InnerAbility.AddHonor(old, 10);
+        Assert.AreEqual(InnerAbility.StartHonor + 10, old.Honor);
     }
 
     // Passive Skills +Level and multi-target +1 give no stat record: the game reads them with Total.

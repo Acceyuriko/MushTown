@@ -137,6 +137,14 @@ public partial class MushTownGame
                 SymbolSetChanged();
                 return;
             }
+            // A Medal of Honor never enters the bag either (T-20261210111044): the pickup adds its Honor EXP at once. The open reroll window and the ability page redraw (AbilityChanged).
+            if (_items[id].HonorExp > 0)
+            {
+                InnerAbility.AddHonor(chara, _items[id].HonorExp * count);
+                LogEvent($"You have gained Honor EXP (+{_items[id].HonorExp * count})");
+                AbilityChanged();
+                return;
+            }
             string tab = DropBagRule.FromSource(gone?.Tab ?? "", _items[id]);
             var piece = gone?.Piece;
             if (!Inventory.TakeIn(chara, tab, id, count, piece, _items, _rng))
@@ -160,11 +168,11 @@ public partial class MushTownGame
     }
 
     // A pickup only goes out when the bag can take it: the ground drop stays
-    // put on a full tab. An Arcane Symbol needs no bag room: its slot takes it.
+    // put on a full tab. An Arcane Symbol and a Medal of Honor need no bag room: neither enters the bag.
     private bool CanTakeDrop(DropArt d, CharaSlot chara)
     {
         if (d.Kind == DropKind.Mesos) return true;
-        if (ArcaneSymbol.AreaOf(d.Id) >= 0) return true;
+        if (ArcaneSymbol.AreaOf(d.Id) >= 0 || _items[d.Id].HonorExp > 0) return true;
         return Inventory.CanAdd(chara, d.Tab, d.Id, d.Count);
     }
 }

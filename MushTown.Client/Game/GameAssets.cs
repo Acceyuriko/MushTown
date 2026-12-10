@@ -86,7 +86,7 @@ public partial class MushTownGame
             var item = LoadJson<ItemData>(f);
             _items[item.ItemId] = item;
         }
-        _potions = _items.Values.Where(d => d.Slot == null && !d.Cash && d.DamageSkin == 0 && d.VPoints == 0 && d.Arc == 0).Select(d => d.ItemId).OrderBy(id => id).ToList(); // an Arcane Symbol is not a potion
+        _potions = _items.Values.Where(d => d.Slot == null && !d.Cash && d.DamageSkin == 0 && d.VPoints == 0 && d.Arc == 0 && d.HonorExp == 0).Select(d => d.ItemId).OrderBy(id => id).ToList(); // an Arcane Symbol is not a potion
         _equips = _items.Values.Where(d => d.Slot != null && !d.Cash).Select(d => d.ItemId).OrderBy(id => id).ToList();
         foreach (int id in _manifest.Potions.Concat(_manifest.VStones).Concat(_manifest.Equips).Concat(_manifest.CashItems)) // the ship list proves complete: listed but unscanned fails here
             if (!_items.ContainsKey(id))
@@ -146,7 +146,7 @@ public partial class MushTownGame
             var table = LoadJson<DropData>(f);
             foreach (var d in table.Items)
                 if (!_items.ContainsKey(d.Item))
-                    throw new InvalidDataException($"drop table {table.MobId} names item {d.Item} with no exported def");
+                    throw new InvalidDataException($"drop table {table.MobId} names item {d.Item} with no exported def (rerun export, or: MushTown.Exporter -- medals)");
         }
     }
 
