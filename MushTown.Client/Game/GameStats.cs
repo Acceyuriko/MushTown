@@ -99,6 +99,7 @@ public partial class MushTownGame
         mods.Add(DefaultPassives.MapleWarrior(StatKey.INT, chara.Int));
         mods.Add(DefaultPassives.MapleWarrior(StatKey.LUK, chara.Luk));
         mods.AddRange(HyperStat.Modifiers(chara)); // the Hyper Stat levels (a term with no level gives no record)
+        mods.AddRange(InnerAbility.Modifiers(chara)); // the three Inner Ability lines
         // The always-on passives of the V Matrix common nodes (the node's WZ common fields at its level): data-driven, no skill id (VMatrixData.NodePassives). They change with the node levels, so they are read here every frame.
         mods.AddRange(VMatrix.NodePassives(chara));
         // The body of the V skills the character has, at their node levels: the always-on passives (Decent Sharp Eyes' crit, Decent Hyper Body's HP/MP %, Decent Speed Infusion's attack speed) and the timed buffs that
@@ -220,6 +221,14 @@ public partial class MushTownGame
     {
         RefreshStats(); // buff edges change the snapshot outside the frame start
         _net?.SendBuild(CurrentBuild());
+    }
+
+    // A reroll changed the Inner Ability lines or the Honor EXP: they live in the save, and their stat records (InnerAbility.Modifiers)
+    // change the snapshot, so the Build is sent again like after HyperChanged (T-20261210094712). The windows are in the next tickets.
+    internal void AbilityChanged()
+    {
+        SaveChara();
+        PushBuild();
     }
 
     // The final damage % the current snapshot gives (what the Build carries). It drops when an Arcane Overdrive stage drops: the timed buff count stays the same, so the count alone cannot tell the judge.

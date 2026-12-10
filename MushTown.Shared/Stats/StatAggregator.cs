@@ -93,6 +93,7 @@ public enum StatSource
     UnionArtifact, // the Legion Artifact crystals (Summon Duration): the wiki value, 未核实
     UnionCorsair, // the Union Corsair block (Summon Duration): the wiki value, 未核实
     HyperStat,
+    InnerAbility, // the three Inner Ability lines (InnerAbility.Modifiers)
     Trait,
     VMatrix, // the always-on passives of the V Matrix common nodes (VMatrixData.NodePassives); the record's label is the node's name, but the stat panel hover merges them into a single "V Matrix" line (FLAT does not split by label)
     Symbol, // the equipped Arcane Symbols (T-20261114000523): their ARC and main stat

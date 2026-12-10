@@ -79,6 +79,7 @@ public sealed class SaveStore
                     chara.CashOrder.Count != Inventory.Capacity || chara.DecOrder.Count != Inventory.Capacity)
                     throw new InvalidDataException($"save file {path} is from an older version; delete it to start fresh");
                 if (chara.QuickKeys != null) CheckQuickKeys(path, chara, keyNameOk);
+                InnerAbility.EnsureDefaults(chara); // an old save has no Inner Ability: the defaults go in (T-20261210094712)
             }
         }
         return store;
@@ -158,6 +159,7 @@ public sealed class SaveStore
         Progression.GiveStartAp(chara, StatTables.Own(job).Main);
         Inventory.GiveCashDefaults(chara);
         Inventory.Ensure(chara);
+        InnerAbility.EnsureDefaults(chara);
         charas[slot] = chara;
         return chara;
     }
@@ -261,6 +263,9 @@ public sealed class CharaSlot
     public HashSet<int> OpenedNodes { get; set; } = new(); // the GemOnly V Matrix nodes the character has unlocked with a gem (VNode.GemOnly); every other node is open from the start
     public Dictionary<int, int> NodeLevels { get; set; } = new(); // V Matrix node id -> level; a node that is not here is at its free level (VMatrixData.FreeLevel)
     public Dictionary<int, int>? Hyper { get; set; } // Hyper Stat: WZ term id (HyperStat.Terms) -> level; null = an old save = every term at 0 (T-20261209142849)
+    public List<AbilityLine>? AbilityLines { get; set; } // Inner Ability: the three lines; null = an old save, filled with the defaults on load (InnerAbility.EnsureDefaults, T-20261210094712)
+    public PotentialGrade? AbilityGrade { get; set; } // Inner Ability: the total grade (line 1 has the same); null = an old save
+    public long? Honor { get; set; } // Honor EXP in hand (the reroll's price); null = an old save
 
     // The one place a piece of equipment is made: a new Uid and, when the item def and a random are at hand, the default
     // enhancement every source gives it (EquipDefaults: an Epic potential and four flame lines). The starter kit, the shop and

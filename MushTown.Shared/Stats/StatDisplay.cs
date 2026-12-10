@@ -122,6 +122,7 @@ public static class StatDisplay
         StatSource.UnionArtifact => "Union Artifact (unverified)", // wiki value, 未核实
         StatSource.UnionCorsair => "Union Corsair (unverified)", // wiki value, 未核实
         StatSource.HyperStat => "Hyper Stat",
+        StatSource.InnerAbility => "Inner Ability",
         StatSource.Trait => "Trait",
         StatSource.VMatrix => "V Matrix",
         StatSource.Symbol => "Arcane Symbol",
