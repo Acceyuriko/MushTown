@@ -116,19 +116,23 @@ public sealed class EquipStatRowsTests
         Assert.AreEqual((0, 0, 7), (dex.Base, dex.Star, dex.Flame));
     }
 
-    // Two Ignore Defense potential lines on one piece combine the official way and round half away from zero: 30 and 35 are
-    // 54.5%, shown as 55, the whole number nearest the stat panel's 54.50%.
+    // The potential lines are not in the stat rows (T-20261209163457): the tooltip shows them in its own potential block, so the rows are the same with or without them.
     [TestMethod]
-    public void Potential_TwoIgnoreDefenseLines_CombineAndRoundHalfUp()
+    public void Potential_LinesAreNotInTheStatRows()
     {
+        var plain = EquipStatRows.Of(Gloves(), new EquipEnhance { Stars = 5 });
         var rows = EquipStatRows.Of(Gloves(), new EquipEnhance
         {
-            Potential = new List<EnhanceLine> { new(StatKey.IED_PCT, StatValueType.MULTIPLIER, 30, 3), new(StatKey.IED_PCT, StatValueType.MULTIPLIER, 35, 4) },
+            Stars = 5,
+            Grade = PotentialGrade.Legendary,
+            Potential = new List<EnhanceLine>
+            {
+                new(StatKey.IED_PCT, StatValueType.MULTIPLIER, 30, 3), new(StatKey.INT, StatValueType.PERCENT, 12, 4), new(StatKey.DEX, StatValueType.FLAT, 40, 4),
+                new(StatKey.CRIT_DAMAGE, StatValueType.FLAT, 8, 4),
+            },
         });
 
-        var ied = Row(rows, "Ignore Defense");
-        Assert.IsTrue(ied.Percent);
-        Assert.AreEqual(55, ied.Potential);
+        CollectionAssert.AreEqual(plain, rows);
     }
 
     [TestMethod]

@@ -13,14 +13,12 @@ public sealed class EnhanceFxData
     public int[] Normal { get; set; } = Array.Empty<int>(); // band by the stars the attempt starts from (0..30)
     public List<Dictionary<string, EnhanceFxAction>> Band { get; set; } = new(); // [band][action]
     // The light around the item of a Flame reroll (T-20261208094042), by flame (eternal, black): Enchant.img/effect/bonusStat/<flame>/try/itemIcon/front, the
-    // files ui/enchfx/f_<flame>_item_<i>.png. The banner word of a flame show is the Star Force success one of band BannerBand (the bonusStat one has its own copy that has not been compared;
-    // of the potential banners only the Rare one points at it).
-    // BannerBand is also the band the Potential shows name for their sound level (EnhanceSound.Level 3, the common banner word sound).
+    // files ui/enchfx/f_<flame>_item_<i>.png. A flame reroll plays only this light (T-20261209163457: a reroll cannot fail, so there is no SUCCESS word).
     public Dictionary<string, List<EnhanceFxFrame>> Flame { get; set; } = new();
-    public const int BannerBand = 5;
+    public const int BannerBand = 5; // the band whose sound level a Potential rank-up banner takes (EnhanceSound.Level 3, the common banner word sound)
     // The lights and the banner words of a Potential reroll (T-20261208094043), by the grade the piece had before it (rare, epic, unique, legendary): Enchant.img/effect/potential/<grade>.
-    // Each grade has its own colour of the SUCCESS! word (the WZ points them at other effects' pictures: Rare blue, Epic purple, Unique yellow, Legendary green, as the exported pictures show);
-    // a reroll that lifts the grade has the word of the grade it reaches.
+    // A plain reroll plays the try light only; a reroll that lifts the grade also plays the rank-up light and word. The word has a colour per grade (the WZ points them at other effects'
+    // pictures: Epic purple, Unique yellow, Legendary green, as the exported pictures show); the word of a rank-up is the one of the grade it reaches.
     public Dictionary<string, EnhanceFxPotential> Potential { get; set; } = new();
 
     public int BandFor(int stars) => Normal[stars];
@@ -35,14 +33,12 @@ public sealed class EnhanceFxData
     };
 }
 
-// The layers of one grade's Potential reroll: three lights on the item, the try (the charge), the success one (success/0) and the rank-up one (success/2; Legendary has none, it cannot go up),
-// and the banner word of the success and of the rank-up. The files are ui/enchfx/p_<grade>_<try|succ|rank>_<item|text>_<i>.png. success/1 (the WZ does not say what it is) is not exported: nothing plays it.
+// The layers of one grade's Potential reroll: the try light (the charge) on the item, and for a rank-up (success/2; Legendary has none, it cannot go up) its light and banner word.
+// The files are ui/enchfx/p_<grade>_<try|rank>_item_<i>.png and p_<grade>_rank_text_<i>.png. success/0 and success/1 (a plain "success") are not exported: nothing plays them.
 public sealed class EnhanceFxPotential
 {
     public List<EnhanceFxFrame> Try { get; set; } = new();
-    public List<EnhanceFxFrame> Success { get; set; } = new();
     public List<EnhanceFxFrame> Rank { get; set; } = new();
-    public List<EnhanceFxFrame> SuccessText { get; set; } = new();
     public List<EnhanceFxFrame> RankText { get; set; } = new();
 }
 
@@ -102,7 +98,7 @@ public sealed class EnhanceFxShow
 {
     public readonly EnhanceFxClip Item, Summary, Text;
     public readonly int Band; // the look this show uses (EnhanceFxData.BandFor of the stars)
-    public readonly string Action; // the result: success, fail, destroy or protected
+    public readonly string Action = ""; // the result: success, fail, destroy or protected (a Star Force show only; the Flame and Potential shows have none)
     public readonly int TotalMs;
 
     public EnhanceFxShow(EnhanceFxData data, int stars, string action, int textMs, int summaryGapMs, int holdMs)
@@ -118,34 +114,31 @@ public sealed class EnhanceFxShow
         TotalMs = new[] { Item.EndMs, Text.EndMs, Summary.EndMs }.Max() + holdMs;
     }
 
-    // The show of one Flame reroll: the flame's item light, then the Star Force success banner textMs after the light starts; no burst on the star strip. The show ends holdMs after the banner.
-    public EnhanceFxShow(EnhanceFxData data, RebirthFlame flame, int textMs, int holdMs)
+    // The show of one Flame reroll: the flame's item light (the try) and nothing else; it ends with the light. A reroll cannot fail, so no result word (T-20261209163457).
+    public EnhanceFxShow(EnhanceFxData data, RebirthFlame flame)
     {
         string key = flame.ToString().ToLowerInvariant();
-        Band = EnhanceFxData.BannerBand;
-        Action = "success";
         Item = new EnhanceFxClip($"f_{key}_item", 0, data.Flame[key]);
-        Text = new EnhanceFxClip($"b{Band}_success_text", textMs, data.Band[Band]["success"].Text);
         Summary = new EnhanceFxClip("", 0, new List<EnhanceFxFrame>());
-        TotalMs = Math.Max(Item.EndMs, Text.EndMs) + holdMs;
+        Text = new EnhanceFxClip("", 0, new List<EnhanceFxFrame>());
+        TotalMs = Item.EndMs;
     }
 
-    // The show of one Potential reroll from a piece of that grade: the try light, then the success light and the banner word together textMs after it starts (a reroll that lifts
-    // the grade shows the rank-up light and its own word). Both lights sit on the item, so the success one takes the Summary slot and the window anchors it there (SummaryOnItem).
-    // The show ends holdMs after the last frame.
+    // The show of one Potential reroll from a piece of that grade: the try light and nothing else (it ends with the light). A reroll that lifts the grade goes on with the rank-up
+    // light and its own banner word together, textMs after the try starts, and ends holdMs after the last frame. Both lights sit on the item, so the rank-up one takes the Summary slot
+    // and the window anchors it there (SummaryOnItem).
     public EnhanceFxShow(EnhanceFxData data, PotentialGrade grade, bool rankUp, int textMs, int holdMs)
     {
         string key = grade.ToString().ToLowerInvariant();
         var p = data.Potential[key];
         Band = EnhanceFxData.BannerBand;
-        Action = "success";
         Grade = grade;
         RankUp = rankUp;
         SummaryOnItem = true;
         Item = new EnhanceFxClip($"p_{key}_try_item", 0, p.Try);
-        Summary = rankUp ? new EnhanceFxClip($"p_{key}_rank_item", textMs, p.Rank) : new EnhanceFxClip($"p_{key}_succ_item", textMs, p.Success);
-        Text = rankUp ? new EnhanceFxClip($"p_{key}_rank_text", textMs, p.RankText) : new EnhanceFxClip($"p_{key}_succ_text", textMs, p.SuccessText);
-        TotalMs = new[] { Item.EndMs, Summary.EndMs, Text.EndMs }.Max() + holdMs;
+        Summary = rankUp ? new EnhanceFxClip($"p_{key}_rank_item", textMs, p.Rank) : new EnhanceFxClip("", 0, new List<EnhanceFxFrame>());
+        Text = rankUp ? new EnhanceFxClip($"p_{key}_rank_text", textMs, p.RankText) : new EnhanceFxClip("", 0, new List<EnhanceFxFrame>());
+        TotalMs = rankUp ? new[] { Item.EndMs, Summary.EndMs, Text.EndMs }.Max() + holdMs : Item.EndMs;
     }
 
     public readonly PotentialGrade Grade; // a Potential show: the grade the piece had (None for the others)

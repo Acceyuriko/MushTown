@@ -161,7 +161,7 @@ public partial class MushTownGame
                         Flame = _shot.Flame && Flame.CanFlame(_items[worn.ItemId]) ? StagedFlame() : new List<EnhanceLine>(),
                         Grade = _shot.Potential,
                         Potential = _shot.Potential == PotentialGrade.None ? new List<EnhanceLine>()
-                            : worn.ItemId == ItemData.StarterHat ? HatPotential() : StagedPotential(),
+                            : worn.ItemId == ItemData.StarterHat ? HatPotential() : StagedPotential(_shot.Potential),
                     };
             if (shotScreen is "damageskins" or "damageskinsempty" or "damageskinsselect" or "damageskinsdeleted" or "damageskinsask")
             {
@@ -187,7 +187,7 @@ public partial class MushTownGame
                 var ring = chara.GearBag!.First(p => p?.ItemId == ItemData.IslandRing)!;
                 ring.Enhance ??= new EquipEnhance();
                 foreach (var piece in new[] { strong, ring })
-                    (piece.Enhance!.Grade, piece.Enhance.Potential) = (_shot.Potential, StagedPotential().Concat(StagedPotential()).ToList());
+                    (piece.Enhance!.Grade, piece.Enhance.Potential) = (_shot.Potential, StagedPotential(_shot.Potential).Concat(StagedPotential(_shot.Potential)).ToList());
             }
             if (_shot.Twin == 0) PoseEnhance(chara.Gear!.First(p => p.ItemId == ItemData.StarterGloves));
             _showInv = true;
@@ -223,7 +223,7 @@ public partial class MushTownGame
             var chara = _save!.Slots[_slot]!;
             var trace = chara.NewPiece(ItemData.StarterGloves);
             trace.TraceOf = trace.ItemId;
-            trace.Enhance = new EquipEnhance { Stars = 19, Grade = PotentialGrade.Epic, Flame = StagedFlame(), Potential = StagedPotential() };
+            trace.Enhance = new EquipEnhance { Stars = 19, Grade = PotentialGrade.Epic, Flame = StagedFlame(), Potential = StagedPotential(PotentialGrade.Epic) };
             Inventory.AddPiece(chara, trace);
             int cell = chara.GearBag!.IndexOf(trace);
             InvPlaceFirst();
@@ -248,7 +248,7 @@ public partial class MushTownGame
             var enh = (EnhanceWindow)WindowFor(HotkeyAction.EnhanceEquip)!;
             var trace = chara.NewPiece(ItemData.StarterGloves);
             trace.TraceOf = trace.ItemId;
-            trace.Enhance = new EquipEnhance { Stars = 22, Grade = PotentialGrade.Unique, Flame = StagedFlame(), Potential = StagedPotential() };
+            trace.Enhance = new EquipEnhance { Stars = 22, Grade = PotentialGrade.Unique, Flame = StagedFlame(), Potential = StagedPotential(PotentialGrade.Unique) };
             Inventory.AddPiece(chara, trace);
             enh.ShowPage(EnhancePage.Trace);
             ShowWindow(HotkeyAction.EnhanceEquip);
@@ -507,17 +507,21 @@ public partial class MushTownGame
         new(StatKey.MATT, StatValueType.FLAT, 3, 3),
     };
 
-    // The three staged potential lines of the equipui shot (--potential): the 140 table's Epic/Rare values, line 1 Epic.
-    private static List<EnhanceLine> StagedPotential() => new()
+    // The three staged potential lines of the equipui shot (--potential): the 140 table's Epic/Rare values; line 1 is at the piece's grade, lines 2 and 3 one grade lower
+    // (Rare stays Rare), like a real roll, so the tooltip's squares show the grades (a Unique piece: a yellow square and two purple).
+    private static List<EnhanceLine> StagedPotential(PotentialGrade grade)
     {
-        new(StatKey.INT, StatValueType.PERCENT, 6, 2),
-        new(StatKey.MATT, StatValueType.PERCENT, 3, 1),
-        new(StatKey.MAX_HP, StatValueType.PERCENT, 3, 1),
-    };
+        int low = Math.Max(1, (int)grade - 1);
+        return new()
+        {
+            new(StatKey.INT, StatValueType.PERCENT, 6, (int)grade),
+            new(StatKey.MATT, StatValueType.PERCENT, 3, low),
+            new(StatKey.MAX_HP, StatValueType.PERCENT, 3, low),
+        };
+    }
 
     // The hat's staged lines instead (--potential legendary): a cooldown line and two Ignore Defense lines, all Legendary (the
-    // only grade that rolls them). They are the two rows the tooltip writes its own way: "Cooldown (sec) 2" with no plus, and
-    // two Ignore Defense lines combined the official way, 1-(1-a)(1-b), 35 and 40 = 61%, one hover showing both.
+    // only grade that rolls them).
     private static List<EnhanceLine> HatPotential() => new()
     {
         new(StatKey.CDR_SECONDS, StatValueType.FLAT, 2, 4),

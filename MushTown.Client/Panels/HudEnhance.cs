@@ -23,13 +23,14 @@ public enum EnhancePage { Star, Flame, Potential, Trace }
 //   - Flame ticket T-20261114000514: the reroll. The four lines, the Combat Power row and the Material Cost row (the two
 //     rebirth flames, each infinite, one picked and its price spent on a reroll) are drawn here; the Enhance button rerolls
 //     the four lines locally and takes the picked flame's meso from the purse. The flames are the Eternal (12,000,000) and the Black (22,000,000) one
-//     (T-20261208094042). A reroll plays a show in the window (the flame's light around the item, then the Star Force success banner, with the flame's
-//     try sound, HudEnhanceFx.cs): the page keeps the piece as it was and the clicks are held until it ends.
+//     (T-20261208094042). A reroll plays a show in the window (the flame's light around the item and its try sound only: a reroll cannot fail, so no
+//     SUCCESS word, T-20261209163457; HudEnhanceFx.cs): the page keeps the piece as it was and the clicks are held until it ends. Its Combat Power row is the Combat Power Change
+//     the four lines make (PowerChange).
 //   - Potential ticket T-20261114000515: the grade bar, the three typed lines with their own grade badges, the Combat Power
 //     row and the Material Cost row (Glowing and Bright cubes, each infinite, one picked and its price spent). Reset spends
 //     the picked cube's meso, lifts the grade with the cube's chance (PotentialEvent doubles it) and rerolls three lines
-//     locally. A reset plays a show in the window first (T-20261208094043: the grade's light around the item, then the success light and the banner word, with the grade's try sound; a reset that lifts the
-//     grade shows the rank-up light and word and its sound; the page keeps the piece as it was and the clicks are held until it ends). Then a Glowing result is applied; a Bright result goes to the
+//     locally. A reset plays a show in the window first (T-20261208094043: the grade's light around the item and its try sound only; a reset that lifts the
+//     grade goes on with the rank-up light, word and sound; the page keeps the piece as it was and the clicks are held until it ends). The Combat Power row is the Combat Power Change the grade and lines make. Then a Glowing result is applied; a Bright result goes to the
 //     full-screen keep/replace screen (T-20261208094915, HudEnhanceChoice.cs): the piece keeps what it had until the player picks the new card.
 // The Material Cost cells of both rows are one shared renderer (AddCostSlot, the page's layout prefix tells them apart): the art
 // at native size in the middle of the cell, the count at the count spot the ItemNo digits use; an infinite count is the game
@@ -86,17 +87,28 @@ public sealed class EnhanceWindow : UiWindow
         var root = new GameObject();
         root.Add(new Rect(Rect()));
         root.Add(new Picture("ui/ench_bg.png", _lay.Get("bgX", 0), _lay.Get("bgY", 0)));
-        // The Mesos Owned field the frame bakes at its bottom left: the purse of this character; Star Force and the Flame
+        int pageX = _lay.Get("pageX", 147), pageY = _lay.Get("pageY", 0);
+        root.Add(new Picture(PageArt(), pageX, pageY));
+        // The page art is 90% opaque (alpha 230) and the frame 97% (alpha 248), so the HUD key hints and the map showed through them (T-20261209163457). The same art drawn once more over
+        // itself is 99% / 99.9% opaque with the same colours, which hides them without a new base picture or a change of the window layers.
+        var pageRect = new Rectangle(pageX, pageY, 418, 720);
+        var solid = new GameObject { NoHit = true };
+        solid.Add(new Rect(pageRect));
+        solid.Add(new Picture(PageArt(), 0, 0));
+        root.AddChild(solid);
+        var frameSolid = new GameObject { NoHit = true }; // the frame and the type list (ench_bg.png) are 97% opaque: the same once more
+        frameSolid.Add(new Rect(Rect()));
+        frameSolid.Add(new Picture("ui/ench_bg.png", _lay.Get("bgX", 0), _lay.Get("bgY", 0)));
+        root.AddChild(frameSolid);
+        // The Mesos Owned number goes after the frame's second layer, so that layer does not cover it. The Mesos Owned field the frame bakes at its bottom left: the purse of this character; Star Force and the Flame
         // reroll draw from it. The WZ vector:meso (73,701) is the centre of that field.
         Row(root, _lay.Get("mesoX", 0), _lay.Get("mesoY", 695), _lay.Get("mesoW", 146),
             () => (_play?.Meso ?? _game.Meso).ToString("#,##0"), TextAlign.Center, Color.White, LabelFont.SmallBold);
-        int pageX = _lay.Get("pageX", 147), pageY = _lay.Get("pageY", 0);
-        root.Add(new Picture(PageArt(), pageX, pageY));
         AddTabs(root);
         // The page container holds the whole page's Rect, so it must sit under the title drag bar and the close button:
         // add it first, then those two, or its full rect catches the click and the X never gets it.
         var page = new GameObject();
-        page.Add(new Rect(new Rectangle(pageX, pageY, 418, 720))); // page-local coords below, exactly as the WZ vectors give them
+        page.Add(new Rect(pageRect)); // page-local coords below, exactly as the WZ vectors give them
         root.AddChild(page);
         if (_play != null) root.AddChild(PlayCover());
         root.AddChild(MapWindowParts.TitleDrag(this, TitleRect()));
@@ -142,7 +154,7 @@ public sealed class EnhanceWindow : UiWindow
     private EnhanceFxData Fx() => _fx ??= MushTownGame.LoadJson<EnhanceFxData>(Path.Combine(MushTownGame.AssetsDir, "ui", "enchfx", "fx.json"));
 
     // The window-in show of one Flame reroll with the picked flame.
-    private EnhanceFxShow BuildFlameShow() => new(Fx(), _flameKind, _lay.Get("fxTextMsFlame", 720), _lay.Get("fxHoldMs", 400));
+    private EnhanceFxShow BuildFlameShow() => new(Fx(), _flameKind);
 
     // The window-in show of one Potential reset from a piece of that grade (rankUp: the reset lifts the grade).
     private EnhanceFxShow BuildPotentialShow(PotentialGrade grade, bool rankUp) =>
@@ -162,7 +174,7 @@ public sealed class EnhanceWindow : UiWindow
         foreach (var clip in show.Clips)
             for (int i = 0; i < clip.Frames.Count; i++)
                 if (!clip.Frames[i].Blank) _game.LoadTexture($"ui/enchfx/{clip.Stem}_{i}.png");
-        _play = new EnhanceFxPlay(show, Selected(), _game.Meso, startMs, cues, _game.CombatPowerNow());
+        _play = new EnhanceFxPlay(show, Selected(), _game.Meso, startMs, cues);
         Dirty = true;
     }
 
@@ -244,7 +256,7 @@ public sealed class EnhanceWindow : UiWindow
         _page = EnhancePage.Flame;
         _flameKind = flame;
         var show = BuildFlameShow();
-        StartPlay(show, EnhanceSound.FlameCues(show, flame), ms);
+        StartPlay(show, EnhanceSound.FlameCues(flame), ms);
     }
 
     // The shot poses the show of a Potential reset of the piece on show (its grade is the one the show starts from; rankUp: the reset lifts it) at a moment of it.
@@ -757,10 +769,9 @@ public sealed class EnhanceWindow : UiWindow
             Row(page, _lay.Get("flameValueRight", 300) - valueW, y, valueW, () => EnhanceText.Amount(line), TextAlign.Right, Grey);
         }
 
-        // Combat Power: the stat panel's own number (CombatPower.OfGear, the existing formula) in the box the page art carries.
+        // Combat Power Change: what the four flame lines add to the character's Combat Power (PowerChange), in the box the page art carries.
         Art(page, _lay.Get("atkPowX", 10), _lay.Get("atkPowY", 415), "ui/ench_flame_atkpow.png");
-        Row(page, _lay.Get("atkPowValueRight", 392) - _lay.Get("atkPowValueW", 110), _lay.Get("atkPowValueY", 427),
-            _lay.Get("atkPowValueW", 110), () => (_play?.Power ?? _game.CombatPowerNow()).ToString("#,##0"), TextAlign.Right, Color.White, LabelFont.SmallBold);
+        PowerChangeRow(page, _lay.Get("atkPowValueRight", 392) - _lay.Get("atkPowValueW", 110), _lay.Get("atkPowValueY", 427), _lay.Get("atkPowValueW", 110), TextAlign.Right, flame: true);
 
         // Material Cost: the two flames, each with an infinite count. The box's title is baked in its art. A click picks one;
         // the picked slot glows gold behind its icon, and the line under the box names it with the meso one reroll spends.
@@ -795,15 +806,14 @@ public sealed class EnhanceWindow : UiWindow
     // One Flame reroll, done locally (the ticket's decision, like Star Force and VMatrix): spend the picked flame's meso,
     // roll four new lines and save. A worn piece rebuilds the stats, the build and the doll; a bagged one only saves.
     // The Eternal flame writes the roll; the Black one (T-20261208095253) only pays and keeps the roll for its keep/replace screen, which writes it when the new card is picked.
-    // The show (T-20261208094042: the flame's light around the item, then the success banner, with the try and success sounds)
-    // starts first, so it keeps the piece and the purse as they were; the page shows the real state when it ends and the clicks are held until then.
+    // The show (T-20261208094042: the flame's light around the item and its try sound) starts first, so it keeps the piece and the purse as they were; the page shows the real state when it ends and the clicks are held until then.
     private void TryRerollFlame()
     {
         if (!CanRerollFlame()) return;
         if (_flameKind == RebirthFlame.Black) FlameChoiceData(); // read before anything is paid: a missing exported screen stops here, not after the meso is gone
         var piece = Selected()!; // the real piece: while the show plays Selected() is the copy the page keeps as the "before"
         var show = BuildFlameShow();
-        StartPlay(show, EnhanceSound.FlameCues(show, _flameKind));
+        StartPlay(show, EnhanceSound.FlameCues(_flameKind));
         piece.Enhance ??= new EquipEnhance();
         var lines = Flame.RollFlame(_game.Items[piece.ItemId], _rng);
         _game.Chara!.Mesos -= Flame.Price(_flameKind);
@@ -836,10 +846,9 @@ public sealed class EnhanceWindow : UiWindow
             Row(page, textX, y, textW, () => EnhanceText.Name(line) + " " + EnhanceText.Amount(line), TextAlign.Left, Grey);
         }
 
-        // Combat Power: the same live number the flame page shows (CombatPower.OfGear), in the page's own box.
+        // Combat Power Change: what the grade and the three lines add to the character's Combat Power, in the page's own box.
         Art(page, _lay.Get("potAtkPowX", 10), _lay.Get("potAtkPowY", 395), "ui/ench_pot_atkpow.png");
-        Row(page, _lay.Get("potAtkPowValueX", 209), _lay.Get("potAtkPowValueY", 409), _lay.Get("potAtkPowValueW", 180),
-            () => (_play?.Power ?? _game.CombatPowerNow()).ToString("#,##0"), TextAlign.Left, Color.White, LabelFont.SmallBold);
+        PowerChangeRow(page, _lay.Get("potAtkPowValueX", 209), _lay.Get("potAtkPowValueY", 409), _lay.Get("potAtkPowValueW", 180), TextAlign.Left, flame: false);
 
         // Material Cost: the two cubes, each drawn like an inventory cell (art centred, the count at the inventory count spot)
         // and each infinite. A click picks one; the picked slot glows gold, and the line under the box names it with the meso
@@ -1056,7 +1065,30 @@ public sealed class EnhanceWindow : UiWindow
         page.AddChild(o);
     }
 
+    // The Combat Power Change of the piece on show (a flame page's four lines, a potential page's grade and three lines): the character's Combat Power with the piece as it is minus the
+    // same piece with those lines taken away (the stat panel's own snapshot and formula, CombatPowerWith; a bagged piece is counted as worn, in the place of what it would push off, like the
+    // equipment tooltip's compare). While a show plays, Selected() is the piece as it was, so the number is the old one until the show ends. The window is rebuilt (Dirty) whenever the piece
+    // changes, so the sign colour and the text are read once per build.
+    private long PowerChange(bool flame)
+    {
+        var piece = Selected()!;
+        var with = piece.Enhance ?? new EquipEnhance();
+        var without = with.Clone();
+        if (flame) without.Flame = new List<EnhanceLine>();
+        else (without.Grade, without.Potential) = (PotentialGrade.None, new List<EnhanceLine>());
+        return _game.CombatPowerWith(piece, with) - _game.CombatPowerWith(piece, without);
+    }
+
+    // A positive change reads "+1,234" in green, a negative one "-1,234" in red, zero "0" in white.
+    private void PowerChangeRow(GameObject page, int x, int y, int w, TextAlign align, bool flame)
+    {
+        long change = PowerChange(flame);
+        string text = (change > 0 ? "+" : change < 0 ? "-" : "") + Math.Abs(change).ToString("#,##0");
+        Row(page, x, y, w, () => text, align, change > 0 ? Gain : change < 0 ? Warn : Color.White, LabelFont.SmallBold);
+    }
+
     private static readonly Color Grey = new(190, 208, 211);
+    private static readonly Color Gain = new(120, 230, 130);
     internal static readonly Color Gold = new(255, 216, 79); // the potential keep/replace screen shows it too
     private static readonly Color Warn = new(255, 120, 120);
 

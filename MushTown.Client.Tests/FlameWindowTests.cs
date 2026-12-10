@@ -60,9 +60,9 @@ public class FlameWindowTests
         }
     }
 
-    // The sounds of the show: the flame's try at the click, then the success light and the banner word.
+    // The sound and length of the show (T-20261209163457): the flame's try at the click and nothing else, and it ends with the light (about 0.7 s): no success light sound, no word sound.
     [TestMethod]
-    public void Reroll_PlaysTheFlamesTry_ThenTheSuccessLightAndBanner()
+    public void Reroll_PlaysOnlyTheFlamesTry()
     {
         foreach ((RebirthFlame flame, string key) in new[] { (RebirthFlame.Eternal, "eternal"), (RebirthFlame.Black, "black") })
         {
@@ -74,9 +74,10 @@ public class FlameWindowTests
                 var play = Get<EnhanceFxPlay>(window, "_play");
                 var played = new List<string>();
                 new EnhanceSfx(play.Cues).Tick(1_000_000f, played.Add);
-                CollectionAssert.AreEqual(new[] { $"ench_bs_try_{key}", "ench_sf_succ_item_3", "ench_sf_succ_text_3" }, played);
+                CollectionAssert.AreEqual(new[] { $"ench_bs_try_{key}" }, played);
                 Assert.AreEqual(0, play.Cues[0].Ms);
-                Assert.IsTrue(play.Show!.TotalMs is >= 1000 and <= 2000, "about 1 to 2 seconds");
+                Assert.AreEqual(0, play.Show!.Text.Frames.Count, "no SUCCESS word");
+                Assert.IsTrue(play.Show.TotalMs is >= 600 and <= 900, "about 0.7 seconds");
             }
         }
     }
@@ -108,24 +109,39 @@ public class FlameWindowTests
         }
     }
 
-    // The Combat Power row reads the live number, which is the new roll's at once: while the show plays it shows the number at the start (like the four lines), and after it the new one.
+    // The Combat Power row is the change the four flame lines make (T-20261209163457): the character's Combat Power with the piece as it is minus the same piece without its flame lines,
+    // written with a sign (+ green, - red). While the show plays the page keeps the piece as it was, so it shows the old change (the one of the lines before the roll); after it, the new one.
     [TestMethod]
-    public void CombatPower_ShowsTheOldNumberWhileTheShowPlays_AndTheNewOneAfter()
+    public void CombatPower_IsTheSignedChange_OldWhileTheShowPlays_NewAfter()
     {
-        var (game, window, _, _) = Setup(100_000_000, worn: true);
+        var (game, window, _, piece) = Setup(100_000_000, worn: true);
         using (game)
         {
-            long before = (long)TestGame.Call(game, "CombatPowerNow")!;
+            var oldLines = new List<EnhanceLine> { new(StatKey.INT, StatValueType.FLAT, 24, 4), new(StatKey.MAX_HP, StatValueType.FLAT, 840, 3) };
+            piece.Enhance!.Flame = oldLines;
+            string before = Change(game, piece);
+            Assert.IsTrue(before.StartsWith('+'), "the old lines add power: " + before);
             Call(window, "TryRerollFlame");
-            long after = (long)TestGame.Call(game, "CombatPowerNow")!;
-            Assert.AreNotEqual(before, after, "the roll changed the live number");
+            string after = Change(game, piece);
+            Assert.AreNotEqual(before, after, "the roll changed the change");
             window.Sync();
-            Assert.IsTrue(HasText(window, before.ToString("#,##0")), "the old number while the show plays");
-            Assert.IsFalse(HasText(window, after.ToString("#,##0")));
+            Assert.IsTrue(HasText(window, before), "the old change while the show plays");
+            Assert.IsFalse(HasText(window, after));
             Nodes(window.Host.Children[0]).Select(o => o.Get<EnhanceFxLayer>()).Single(l => l != null)!.Update(5f);
             window.Sync();
-            Assert.IsTrue(HasText(window, after.ToString("#,##0")), "the new number after it");
+            Assert.IsTrue(HasText(window, after), "the new change after it");
+            var ink = Nodes(window.Host.Children[0]).Select(o => o.Get<Text>()).First(t => t != null && t.Value() == after)!.Ink;
+            Assert.IsTrue(after.StartsWith('+') ? ink.G > ink.R : after.StartsWith('-') ? ink.R > ink.G : ink == Microsoft.Xna.Framework.Color.White, "green for +, red for -, white for 0");
         }
+    }
+
+    // The change of the piece's flame lines as the window writes it: with the lines minus without them, the sign first, thousands commas.
+    private static string Change(MushTownGame game, EquipPiece piece)
+    {
+        var without = piece.Enhance!.Clone();
+        without.Flame = new List<EnhanceLine>();
+        long change = (long)TestGame.Call(game, "CombatPowerWith", piece, piece.Enhance)! - (long)TestGame.Call(game, "CombatPowerWith", piece, without)!;
+        return (change > 0 ? "+" : change < 0 ? "-" : "") + Math.Abs(change).ToString("#,##0");
     }
 
     private static bool HasText(EnhanceWindow window, string text) =>

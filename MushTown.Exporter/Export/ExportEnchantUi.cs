@@ -143,17 +143,15 @@ public static partial class Export
         }
         foreach (string flame in new[] { "eternal", "black" })
             data.Flame[flame] = FxFrames(ui, $"Enchant.img/effect/bonusStat/{flame}/try/itemIcon/front", Path.Combine(dir, $"f_{flame}_item"), ref pictures);
-        // The Potential rerolls' lights (effect/potential/<grade>: try, success/0 and success/2, each itemIcon/front, 12 frames, p_<grade>_<try|succ|rank>_item_<i>.png) and the banner words (success/0 and success/2
-        // textScreen, 10 frames, p_<grade>_<succ|rank>_text_<i>.png: the grades have their own colours of the word). Legendary has no success/2. success/1 is not exported (T-20261208094043).
+        // The Potential rerolls' lights (effect/potential/<grade>: try and success/2, each itemIcon/front, 12 frames, p_<grade>_<try|rank>_item_<i>.png) and the rank-up banner word (success/2/textScreen, 10 frames,
+        // p_<grade>_rank_text_<i>.png: the grades have their own colours of the word). Legendary has no success/2. success/0 and success/1 are not exported: a plain reroll plays only the try (T-20261209163457).
         foreach (string grade in new[] { "rare", "epic", "unique", "legendary" })
         {
             string g = $"Enchant.img/effect/potential/{grade}";
             data.Potential[grade] = new EnhanceFxPotential
             {
                 Try = FxFrames(ui, $"{g}/try/itemIcon/front", Path.Combine(dir, $"p_{grade}_try_item"), ref pictures),
-                Success = FxFrames(ui, $"{g}/success/0/itemIcon/front", Path.Combine(dir, $"p_{grade}_succ_item"), ref pictures),
                 Rank = FxFrames(ui, $"{g}/success/2/itemIcon/front", Path.Combine(dir, $"p_{grade}_rank_item"), ref pictures),
-                SuccessText = FxFrames(ui, $"{g}/success/0/textScreen", Path.Combine(dir, $"p_{grade}_succ_text"), ref pictures),
                 RankText = FxFrames(ui, $"{g}/success/2/textScreen", Path.Combine(dir, $"p_{grade}_rank_text"), ref pictures),
             };
         }

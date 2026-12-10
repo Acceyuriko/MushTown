@@ -141,7 +141,7 @@ public sealed class EquipTip : Component
         }
         foreach (var row in rows)
         {
-            DrawStatRow(gfx, x, ty, row, piece?.Enhance?.Grade ?? PotentialGrade.None);
+            DrawStatRow(gfx, x, ty, row);
             ty += lineGap;
         }
         if (desc.Count > 0) ty += _lay.Get("descGap", 8);
@@ -180,7 +180,8 @@ public sealed class EquipTip : Component
         }
     }
 
-    // The potential block: a divider, a title badge with "Potential : <grade>" in the grade color, then a square and the text of each line.
+    // The potential block: a divider, a title badge with "Potential : <grade>" in the grade color, then a square and the text of each line. A line's square is
+    // the one of the line's own grade (a Unique line has the yellow one even on an Epic piece).
     private void DrawPotential(UiGfx gfx, int x, int y, EquipEnhance enhance)
     {
         int margin = _lay.Get("marginX", 15), lineGap = _lay.Get("lineGap", 16);
@@ -193,24 +194,23 @@ public sealed class EquipTip : Component
         foreach (var line in enhance.Potential)
         {
             ty += lineGap;
-            gfx.Sb.Draw(gfx.Tex($"ui/etip_pot_detail_{PotentialArt[g]}.png"), new Vector2(x + margin, ty + iconDy), Color.White);
+            gfx.Sb.Draw(gfx.Tex($"ui/etip_pot_detail_{PotentialArt[line.Tier - 1]}.png"), new Vector2(x + margin, ty + iconDy), Color.White);
             Text(gfx, EnhanceText.Line(line), textX, ty, White);
         }
     }
 
     // "STR      +172 (5 +103 +64)": the label, the total in white, then the parts in brackets: the item's own number white, the star
-    // part gold, the flame part blue, the potential part in the piece's own grade color. A part that is 0 is left out, the item's own
-    // number never is. A row with Plus false (the cooldown row) writes its total with no sign.
-    private void DrawStatRow(UiGfx gfx, int x, int y, StatRow row, PotentialGrade grade)
+    // part gold, the flame part blue. A part that is 0 is left out, the item's own number never is. The potential is not a part here
+    // (it has its own block below).
+    private void DrawStatRow(UiGfx gfx, int x, int y, StatRow row)
     {
         Text(gfx, row.Label, x + _lay.Get("marginX", 15), y, Gray);
         string unit = row.Percent ? "%" : "";
         int tx = x + _lay.Get("statValueX", 115);
-        tx += Text(gfx, $"{(row.Plus ? "+" : "")}{row.Total}{unit}", tx, y, White) + _lay.Get("statGap", 4);
+        tx += Text(gfx, $"+{row.Total}{unit}", tx, y, White) + _lay.Get("statGap", 4);
         tx += Text(gfx, $"({row.Base}{unit}", tx, y, White);
         if (row.Star != 0) tx += Text(gfx, $" +{row.Star}{unit}", tx, y, Emphasis);
         if (row.Flame != 0) tx += Text(gfx, $" +{row.Flame}{unit}", tx, y, Flame);
-        if (row.Potential != 0) tx += Text(gfx, $" +{row.Potential}{unit}", tx, y, PotentialColor[(int)grade - 1]);
         Text(gfx, ")", tx - _lay.Get("statCloseTrim", 5), y, White);
     }
 

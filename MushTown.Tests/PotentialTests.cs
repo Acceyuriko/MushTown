@@ -231,9 +231,9 @@ public class PotentialTests
         Assert.AreEqual(Flame.MaxLines, dropped.Enhance?.Flame.Count ?? 0, "drop: four flame lines");
     }
 
-    // A potential line reaches the stat panel's path (WornGear.Modifiers -> StatAggregator) and the tooltip's rows.
+    // A potential line reaches the stat panel's path (WornGear.Modifiers -> StatAggregator) but not the tooltip's stat rows (T-20261209163457): the tooltip shows it in its own potential block.
     [TestMethod]
-    public void PotentialLinesReachTheStatsAndTheTooltip()
+    public void PotentialLinesReachTheStats_ButNotTheTooltipStatRows()
     {
         var items = new Dictionary<int, ItemData> { [ItemData.StarterHat] = new() { ItemId = ItemData.StarterHat, Slot = "Cp", ReqLevel = 140, Int = 100 } };
         var line = new EnhanceLine(StatKey.INT, StatValueType.PERCENT, 6, 2);
@@ -242,17 +242,14 @@ public class PotentialTests
         Assert.AreEqual(106, snapshot.IntValue(StatKey.INT));
 
         var rows = EquipStatRows.Of(items[ItemData.StarterHat], piece.Enhance);
-        var row = rows.Single(r => r.Label == "INT" && r.Percent);
-        Assert.IsTrue(row.Percent);
-        Assert.AreEqual(6, row.Potential);
-        Assert.AreEqual(6, row.Total);
+        Assert.IsFalse(rows.Any(r => r.Percent), "no percent row for a potential line");
+        Assert.AreEqual(100, rows.Single(r => r.Label == "INT").Total, "the INT row is the item's own 100: the potential's 6% is not in it");
     }
 
     // The four combat words reach the buckets the damage chain reads (review M1). Boss, Damage, Critical Rate and Critical
     // Damage are percentage points (FLAT), so another source of the same key adds up (the Familiar's 120 Boss makes 150).
-    // Ignore Defense is a MULTIPLIER, so another source of it multiplies (50% and 30% leave 35%). Review M2: critical damage
-    // and cooldown also get a tooltip row (the cooldown one is display only: no skill cooldown reads CDR_SECONDS yet), and round 4
-    // added the three other combat words (Boss Damage, Damage, Critical Rate) so no word of this kind is missing its row.
+    // Ignore Defense is a MULTIPLIER, so another source of it multiplies (50% and 30% leave 35%). None of the words has a tooltip stat row
+    // (T-20261209163457): the potential block of the tooltip shows the lines.
     [TestMethod]
     public void CombatWordsReachTheDamageBucketsAndTheTooltip()
     {
@@ -307,15 +304,10 @@ public class PotentialTests
         Assert.AreEqual(8, StatAggregator.Aggregate(WornGear.Modifiers(new[] { gloves }, items, new Dictionary<int, SetData>())).IntValue(StatKey.CRIT_DAMAGE),
             "critical damage is percentage points, the key the combat power's critical zone reads");
 
-        var crit = EquipStatRows.Of(items[ItemData.StarterGloves], gloves.Enhance).Single(r => r.Label == "Critical Damage");
-        Assert.IsTrue(crit.Percent, "critical damage shows with a percent");
-        Assert.AreEqual(8, crit.Total);
-        var cooldown = EquipStatRows.Of(items[ItemData.StarterHat], hat.Enhance).Single(r => r.Label == "Cooldown (sec)");
-        Assert.IsFalse(cooldown.Percent);
-        Assert.IsFalse(cooldown.Plus, "the cooldown row writes its total with no plus");
-        Assert.AreEqual(2, cooldown.Total);
-        var words = EquipStatRows.Of(items[ItemData.StarterWand], weapon.Enhance).Where(r => r.Potential != 0).Select(r => $"{r.Label} {r.Total}%");
-        CollectionAssert.AreEquivalent(new[] { "Boss Damage 30%", "Damage 12%", "Critical Rate 8%" }, words.ToArray(), "each of the three words has its own fixed row");
+        Assert.AreEqual(0, EquipStatRows.Of(items[ItemData.StarterGloves], gloves.Enhance).Count, "critical damage has no stat row");
+        Assert.AreEqual(0, EquipStatRows.Of(items[ItemData.StarterHat], hat.Enhance).Count, "cooldown has no stat row");
+        CollectionAssert.AreEquivalent(new[] { "Attack Power", "Magic ATT" }, EquipStatRows.Of(items[ItemData.StarterWand], weapon.Enhance).Select(r => r.Label).ToArray(),
+            "the weapon's own two stats only: its Boss Damage, Damage and Critical Rate lines have no row");
         Assert.AreEqual("Cooldown: -2 sec", EnhanceText.Line(hat.Enhance.Potential[0]));
         Assert.AreEqual("Ignore Defense: +30%", EnhanceText.Line(ied.Enhance.Potential[0]), "a MULTIPLIER line still shows its percent points");
     }

@@ -59,10 +59,10 @@ public static class SoundExport
         list.Add(("ench_sf_dest_text", @"Enchant.img\Enchant_Common_TextEffect_Destroy"));
         list.Add(("ench_sf_prot_item", @"Enchant.img\Enchant_Common_ItemIcon_Protected"));
         list.Add(("ench_sf_prot_text", @"Enchant.img\Enchant_Common_TextEffect_Protected"));
-        // The Flame reroll's try (Enchant.img/sound/bonusStat/<flame>/try/itemIcon, T-20261208094042); its success light and banner word are the common ones above (Level 3). See EnhanceSound.FlameCues.
+        // The Flame reroll's try (Enchant.img/sound/bonusStat/<flame>/try/itemIcon, T-20261208094042), the only sound of a flame reroll (T-20261209163457). See EnhanceSound.FlameCues.
         list.Add(("ench_bs_try_eternal", @"Enchant.img\Enchant_BonusStat_ItemIcon_Try_Eternal"));
         list.Add(("ench_bs_try_black", @"Enchant.img\Enchant_BonusStat_ItemIcon_Try_Black"));
-        // The Potential reroll's try (one per grade) and rank-up light (the grade it reaches), Enchant.img/sound/potential/<grade> (T-20261208094043); the success light and the banner word are the common ones above. See EnhanceSound.PotentialCues.
+        // The Potential reroll's try (one per grade) and rank-up light (the grade it reaches), Enchant.img/sound/potential/<grade> (T-20261208094043); the banner word of a rank-up is the common one above (ench_sf_succ_text_3). A plain reroll plays only its try (T-20261209163457). See EnhanceSound.PotentialCues.
         foreach (string grade in new[] { "Rare", "Epic", "Unique", "Legendary" })
             list.Add(($"ench_pt_try_{grade.ToLowerInvariant()}", $@"Enchant.img\Enchant_Potential_ItemIcon_Try_{grade}"));
         foreach (string grade in new[] { "Epic", "Unique", "Legendary" })

@@ -186,8 +186,8 @@ CultureInfo.CurrentCulture = CultureInfo.InvariantCulture;
 // over a box opens the equipment tooltip of that piece (stars row, the stat brackets white + gold + blue); the gloves box is at 817,327, the hat box (Pensalir Mage Sallet, no base
 // magic attack: its Magic ATT row is all star) is at 772,282; without --stars the pieces are unenhanced.
 // --potential <grade> (with --screen equipui) gives every worn piece that grade and three staged potential lines (INT +6%, Magic ATT +3%, Max HP +3%, line 1 at the grade, lines 2 and 3 one
-// grade lower; the hat gets a cooldown line and two Ignore Defense lines instead, so --potential legendary --hover 772,282 shows the "Cooldown (sec)" row and the combined Ignore Defense row): the tooltip
-// then shows its potential block (a divider, the grade badge and "Potential : <grade>" in the grade color, a square and the text of each line); it combines with
+// grade lower; the hat gets a cooldown line and two Ignore Defense lines instead): the tooltip
+// then shows its potential block (a divider, the grade badge and "Potential : <grade>" in the grade color, a square of each line's own grade and the text of each line; the stat rows above it do not carry the potential, T-20261209163457); it combines with
 // --stars and --flame. The numbers are staged for the picture; the Potential page's button rolls real lines (Potential.Roll).
 // The same tooltip from the other hover paths: --screen inv --hover 1255,165 (the bag's Brown Lolico Armor, a Warrior item: the Required Job shows red for the Magician demo),
 // --screen inv --hover 1165,258 (the Frost Fiends Mask, Lv. 0: no star row), --screen shop --talk 11000 --map 1000000 --hover 1050,660 on a shot named shop-equiptwin-*.jpg
@@ -197,9 +197,10 @@ CultureInfo.CurrentCulture = CultureInfo.InvariantCulture;
 // burst on the star strip after it; no --flyms = the first frame). The page keeps showing the piece as it was before the attempt.
 // flamechoice|flamekeepold|flamekeepnew pose the Black Rebirth Flame's full-screen keep/replace screen (T-20261208095253, assets/ui/flamechoice; the Flame page opens by itself): the piece's own four lines on the left card, a fixed roll on the right one;
 // --flyms is the moment of the flip (none: the settled cards); flamekeepold / flamekeepnew make the pick (the left / the right card) and show the window after it, with the lines the piece holds now.
-// potshow|potrankup pose the show of a Potential reset of the piece on show (T-20261208094043; the Potential page opens by itself, the piece's own grade is the one the show starts from, Epic by default): the grade's try light
-// around the item from 0, then the success light and the banner word together from 720 ms (--flyms 0..~1840); potrankup is a reset that lifts the grade (the rank-up light and word). The page keeps the piece as it was.
-// flameeternal|flameblack pose the show of a Flame reroll with that flame (T-20261208094042; the Flame page opens by itself): the flame's light around the item from 0, the success banner word from 720 ms (--flyms 0..~1360; --stars does not matter).
+// potshow|potrankup pose the show of a Potential reset of the piece on show (T-20261208094043; the Potential page opens by itself, the piece's own grade is the one the show starts from, Epic by default):
+// potshow = a plain reset, the grade's try light around the item and nothing else (--flyms 0..~720; no SUCCESS word, T-20261209163457); potrankup = a reset that lifts the grade: the try light, then from 720 ms the rank-up
+// light and the banner word of the grade reached (--flyms 0..~1840). The page keeps the piece as it was.
+// flameeternal|flameblack pose the show of a Flame reroll with that flame (T-20261208094042; the Flame page opens by itself): the flame's light around the item and nothing else (--flyms 0..~720; --stars does not matter).
 // fullwait|fullsuccess|fulldestroy pose the full-screen show of a 20+ star attempt instead (assets/ui/enchfull, MushTown.Client/Panels/HudEnhanceFull.cs): fullwait = the wait stage (--flyms 0..1200 the start frames, then the loop; the
 // info bar is the baked "Click to view..."), fullsuccess / fulldestroy = the result stage at --flyms (the end frames 0..1800 / 0..1980, then the loop). --stars is the stars it started from (19 > 20 is the lowest; the
 // success bar names the target star; the destroy bar has the words drawn). The piece in the window is the one on show.

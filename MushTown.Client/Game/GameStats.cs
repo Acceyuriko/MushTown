@@ -54,14 +54,17 @@ public partial class MushTownGame
             })
             : null;
 
-    // The combat power the character would have if that worn piece carried this enhancement (the Bright Cube keep/replace screen shows
-    // the change): the panel's own snapshot and formula, with the one piece swapped. A bagged piece changes nothing.
+    // The combat power the character would have if that piece carried this enhancement (the keep/replace screens and the enhancement window's Combat Power Change use the difference):
+    // the panel's own snapshot and formula, with the one piece swapped. A bagged piece is counted as worn, in the place of what it would push off (the equipment compare's rule), so its
+    // enhancement still counts.
     internal long CombatPowerWith(EquipPiece piece, EquipEnhance enhance)
     {
         if (_save?.Slots[_slot] is not { } chara) return 0;
-        var gear = (chara.Gear ?? new List<EquipPiece>())
-            .Select(p => p.Uid == piece.Uid ? new EquipPiece { Uid = p.Uid, ItemId = p.ItemId, Enhance = enhance } : p)
-            .ToList();
+        var worn = chara.Gear ?? new List<EquipPiece>();
+        var wearing = new EquipPiece { Uid = piece.Uid, ItemId = piece.ItemId, Enhance = enhance };
+        var gear = worn.Any(p => p.Uid == piece.Uid)
+            ? worn.Select(p => p.Uid == piece.Uid ? wearing : p).ToList()
+            : worn.Except(Progression.Displaced(worn, _items[piece.ItemId], _items)).Append(wearing).ToList();
         var snapshot = SnapshotOf(chara, gear);
         return CombatPower.OfGear(snapshot, chara.Job, gear, _items);
     }

@@ -44,29 +44,18 @@ public static class EnhanceSound
         return cues;
     }
 
-    // The sounds of a Flame reroll (T-20261208094042, Enchant.img/sound/bonusStat/<flame>): the flame's own try at the click, then the success light and the banner word
-    // where the banner starts. The WZ's success light of both flames is Level 3 of the common one, and the banner word the common one.
-    private static string FlameTry(RebirthFlame flame) => $"ench_bs_try_{flame.ToString().ToLowerInvariant()}";
+    // The sound of a Flame reroll (T-20261208094042, Enchant.img/sound/bonusStat/<flame>): the flame's own try at the click. Nothing after it: the reroll plays no success (T-20261209163457).
+    public static List<(int Ms, string Key)> FlameCues(RebirthFlame flame) => new() { (0, $"ench_bs_try_{flame.ToString().ToLowerInvariant()}") };
 
-    public static List<(int Ms, string Key)> FlameCues(EnhanceFxShow show, RebirthFlame flame) => new()
-    {
-        (0, FlameTry(flame)),
-        (show.Text.StartMs, Item(show.Band, show.Action)),
-        (show.Text.StartMs, Text(show.Band, show.Action)),
-    };
-
-    // The sounds of a Potential reroll (T-20261208094043, Enchant.img/sound/potential/<grade>, the grade the piece had): the grade's try at the click, then at the success layers the
-    // success light (the common Level 1..4 for Rare..Legendary; for a reroll that lifts the grade the rank-up one of the grade it reaches, which takes that light's place) and the
-    // banner word (the common one). The WZ's success/1 variant is not played (the ticket: no good/bad split yet).
+    // The sounds of a Potential reroll (T-20261208094043, Enchant.img/sound/potential/<grade>, the grade the piece had): the grade's try at the click and nothing else (no success,
+    // T-20261209163457). A reroll that lifts the grade goes on, where the rank-up layers start, with the rank-up sound of the grade it reaches and the common banner word sound.
     public static List<(int Ms, string Key)> PotentialCues(EnhanceFxShow show)
     {
-        string item = show.RankUp ? $"ench_pt_rank_{(PotentialGrade)((int)show.Grade + 1)}".ToLowerInvariant() : $"ench_sf_succ_item_{(int)show.Grade}";
-        return new()
-        {
-            (0, $"ench_pt_try_{show.Grade}".ToLowerInvariant()),
-            (show.Summary.StartMs, item),
-            (show.Text.StartMs, Text(show.Band, show.Action)),
-        };
+        var cues = new List<(int Ms, string Key)> { (0, $"ench_pt_try_{show.Grade}".ToLowerInvariant()) };
+        if (!show.RankUp) return cues;
+        cues.Add((show.Summary.StartMs, $"ench_pt_rank_{(PotentialGrade)((int)show.Grade + 1)}".ToLowerInvariant()));
+        cues.Add((show.Text.StartMs, Text(show.Band, "success")));
+        return cues;
     }
 
     // The full-screen high-star show (EnhanceFullShow, T-20261207174532): one one-shot intro per phase and one looped track per phase. The

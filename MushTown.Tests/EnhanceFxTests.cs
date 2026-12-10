@@ -105,28 +105,58 @@ public class EnhanceFxTests
         Assert.AreEqual(1500 + 120 + 400, show.TotalMs);
     }
 
-    // T-20261208094042, the show of a Flame reroll: the flame's own light (12 frames of 60 ms), then the Star Force band 5 success banner after textMs; no burst layer.
-    // The success light and the banner word play where the banner starts, the flame's try at the click.
+    // T-20261209163457, the show of a Flame reroll: the flame's own light (12 frames of 60 ms) and nothing else; it ends with the light, and the only sound is the flame's try at the click.
     [TestMethod]
-    public void FlameShow_TheLightThenTheBannerOfBand5_WithItsCues()
+    public void FlameShow_IsTheTryLightOnly_WithTheTryAsItsOnlySound()
     {
         var data = Data();
         data.Flame["eternal"] = Frames(Enumerable.Repeat(60, 12).ToArray());
         data.Flame["black"] = Frames(Enumerable.Repeat(60, 12).ToArray());
         foreach (var flame in new[] { RebirthFlame.Eternal, RebirthFlame.Black })
         {
-            var show = new EnhanceFxShow(data, flame, textMs: 720, holdMs: 400);
+            var show = new EnhanceFxShow(data, flame);
             string key = flame == RebirthFlame.Eternal ? "eternal" : "black";
             Assert.AreEqual($"f_{key}_item", show.Item.Stem);
-            Assert.AreEqual("b5_success_text", show.Text.Stem);
             Assert.AreEqual(0, show.Item.StartMs);
-            Assert.AreEqual(720, show.Text.StartMs);
-            Assert.AreEqual(0, show.Summary.Frames.Count, "no burst on the star strip");
-            Assert.AreEqual(720 + 240 + 400, show.TotalMs);
+            Assert.AreEqual(0, show.Text.Frames.Count, "no SUCCESS word");
+            Assert.AreEqual(0, show.Summary.Frames.Count, "no second light");
+            Assert.AreEqual(720, show.TotalMs, "it ends with the light");
             var played = new List<string>();
-            new EnhanceSfx(EnhanceSound.FlameCues(show, flame)).Tick(1_000_000f, played.Add);
-            CollectionAssert.AreEqual(new[] { $"ench_bs_try_{key}", "ench_sf_succ_item_3", "ench_sf_succ_text_3" }, played);
-            Assert.AreEqual(0, EnhanceSound.FlameCues(show, flame)[0].Ms, "the try is at the click");
+            new EnhanceSfx(EnhanceSound.FlameCues(flame)).Tick(1_000_000f, played.Add);
+            CollectionAssert.AreEqual(new[] { $"ench_bs_try_{key}" }, played);
+            Assert.AreEqual(0, EnhanceSound.FlameCues(flame)[0].Ms, "the try is at the click");
         }
+    }
+
+    // T-20261209163457, the show of a Potential reroll: a plain one is the grade's try light and its try sound only; one that lifts the grade goes on with the rank-up light and its banner
+    // word at textMs (on the item), the rank-up sound of the grade it reaches and the common banner sound, and ends holdMs after the last frame.
+    [TestMethod]
+    public void PotentialShow_PlainIsTheTryOnly_RankUpAddsItsLightWordAndSounds()
+    {
+        var data = Data();
+        data.Potential["epic"] = new EnhanceFxPotential
+        {
+            Try = Frames(Enumerable.Repeat(60, 12).ToArray()),
+            Rank = Frames(Enumerable.Repeat(60, 12).ToArray()),
+            RankText = Frames(Enumerable.Repeat(60, 10).ToArray()),
+        };
+        var plain = new EnhanceFxShow(data, PotentialGrade.Epic, rankUp: false, textMs: 720, holdMs: 400);
+        Assert.AreEqual("p_epic_try_item", plain.Item.Stem);
+        Assert.AreEqual(0, plain.Summary.Frames.Count + plain.Text.Frames.Count, "no success light, no word");
+        Assert.AreEqual(720, plain.TotalMs);
+        var played = new List<string>();
+        new EnhanceSfx(EnhanceSound.PotentialCues(plain)).Tick(1_000_000f, played.Add);
+        CollectionAssert.AreEqual(new[] { "ench_pt_try_epic" }, played);
+
+        var rank = new EnhanceFxShow(data, PotentialGrade.Epic, rankUp: true, textMs: 720, holdMs: 400);
+        Assert.AreEqual("p_epic_rank_item", rank.Summary.Stem);
+        Assert.AreEqual("p_epic_rank_text", rank.Text.Stem);
+        Assert.AreEqual(720, rank.Summary.StartMs);
+        Assert.AreEqual(720, rank.Text.StartMs);
+        Assert.IsTrue(rank.SummaryOnItem);
+        Assert.AreEqual(720 + 720 + 400, rank.TotalMs, "the rank-up light is the longest layer");
+        played.Clear();
+        new EnhanceSfx(EnhanceSound.PotentialCues(rank)).Tick(1_000_000f, played.Add);
+        CollectionAssert.AreEqual(new[] { "ench_pt_try_epic", "ench_pt_rank_unique", "ench_sf_succ_text_3" }, played);
     }
 }

@@ -60,7 +60,7 @@ public class PotentialWindowTests
         return found;
     }
 
-    // A Glowing reset plays the show at the click: the grade's try, then the success light and the banner word; it pays, holds the clicks, and the page shows the piece as it
+    // A Glowing reset plays the show at the click: the grade's try light and its try sound, no SUCCESS (T-20261209163457); it pays, holds the clicks, and the page shows the piece as it
     // was until the show ends, then the new lines.
     [TestMethod]
     public void GlowingReset_PlaysTheShow_AndWritesTheLinesAtTheEnd()
@@ -77,8 +77,9 @@ public class PotentialWindowTests
             Assert.AreEqual(100_000_000, play.Meso);
             var played = new List<string>();
             new EnhanceSfx(play.Cues).Tick(1_000_000f, played.Add);
-            CollectionAssert.AreEqual(new[] { "ench_pt_try_epic", "ench_sf_succ_item_2", "ench_sf_succ_text_3" }, played);
-            Assert.IsTrue(play.Show!.TotalMs is >= 1000 and <= 2500, "about 1 to 2 seconds");
+            CollectionAssert.AreEqual(new[] { "ench_pt_try_epic" }, played, "the try only: no success light sound, no word sound");
+            Assert.AreEqual(0, play.Show!.Summary.Frames.Count + play.Show.Text.Frames.Count, "no success light, no word");
+            Assert.IsTrue(play.Show.TotalMs is >= 600 and <= 900, "about 0.7 seconds");
             Assert.IsFalse((bool)Call(window, "CanRerollPotential")!, "no second reset while the show plays");
             window.Sync();
             Assert.AreEqual(1, Nodes(window.Host.Children[0]).Count(o => o.Get<Button>() is { Kind: ButtonKind.Silent } && o.Get<Rect>()!.Size == new Microsoft.Xna.Framework.Point(window.Rect().Width, window.Rect().Height)), "the cover takes the clicks");
@@ -114,7 +115,7 @@ public class PotentialWindowTests
         }
     }
 
-    // A Legendary piece cannot go up: its show is the plain one, with the Legendary try and the success light of level 4.
+    // A Legendary piece cannot go up: its show is the plain one, the Legendary try only.
     [TestMethod]
     public void ALegendaryPiece_PlaysThePlainShow()
     {
@@ -126,11 +127,11 @@ public class PotentialWindowTests
             Assert.IsFalse(play.Show!.RankUp);
             var played = new List<string>();
             new EnhanceSfx(play.Cues).Tick(1_000_000f, played.Add);
-            CollectionAssert.AreEqual(new[] { "ench_pt_try_legendary", "ench_sf_succ_item_4", "ench_sf_succ_text_3" }, played);
+            CollectionAssert.AreEqual(new[] { "ench_pt_try_legendary" }, played);
         }
     }
 
-    // Every show of every grade has its 12 + 12 light frames and 10 banner frames on disk, and every sound its cues name is exported.
+    // Every show of every grade has its 12 try frames (and, for a rank-up, 12 rank-up light frames and 10 banner frames) on disk, and every sound its cues name is exported.
     [TestMethod]
     public void EveryGrade_HasItsFramesAndSounds()
     {
@@ -141,7 +142,7 @@ public class PotentialWindowTests
                 foreach (bool rank in grade == PotentialGrade.Legendary ? new[] { false } : new[] { false, true })
                 {
                     var show = (EnhanceFxShow)Call(window, "BuildPotentialShow", grade, rank)!;
-                    Assert.IsTrue(show.Item.Frames.Count == 12 && show.Summary.Frames.Count == 12 && show.Text.Frames.Count == 10, $"{grade} {rank}");
+                    Assert.IsTrue(show.Item.Frames.Count == 12 && show.Summary.Frames.Count == (rank ? 12 : 0) && show.Text.Frames.Count == (rank ? 10 : 0), $"{grade} {rank}");
                     foreach (var clip in show.Clips)
                         for (int i = 0; i < clip.Frames.Count; i++)
                             if (!clip.Frames[i].Blank) Assert.IsTrue(File.Exists(Path.Combine(MushTownGame.AssetsDir, "ui", "enchfx", $"{clip.Stem}_{i}.png")), $"{clip.Stem}_{i}");
@@ -149,6 +150,44 @@ public class PotentialWindowTests
                         Assert.IsTrue(File.Exists(Path.Combine(MushTownGame.AssetsDir, "sound", key + ".wav")), key);
                 }
         }
+    }
+
+    // The Combat Power row is the change the grade and lines make (T-20261209163457): with the piece as it is minus the piece with no potential, signed. While the show plays it is the
+    // old change, after it the new one. A bagged piece counts too (it is put in the place of what it would push off).
+    [TestMethod]
+    public void CombatPower_IsTheSignedChange_OldWhileTheShowPlays_NewAfter()
+    {
+        var (game, window, chara, piece) = Setup(PotentialCube.Glowing);
+        using (game)
+        {
+            Assert.IsNull(chara.Gear?.FirstOrDefault(p => p.Uid == piece.Uid), "the piece is in the bag");
+            Set(window, "_rng", Seed(lifts: false));
+            string before = Change(game, piece);
+            Assert.IsTrue(before.StartsWith('+'), "the potential adds power even for a bagged piece: " + before);
+            Call(window, "TryRerollPotential");
+            string after = Change(game, piece);
+            Assert.AreNotEqual(before, after);
+            window.Sync();
+            Assert.IsTrue(HasText(window, before), "the old change while the show plays");
+            Assert.IsFalse(HasText(window, after));
+            EndShow(window);
+            window.Sync();
+            Assert.IsTrue(HasText(window, after), "the new change after it");
+            var ink = Nodes(window.Host.Children[0]).Select(o => o.Get<Text>()).First(t => t != null && t.Value() == after)!.Ink;
+            Assert.IsTrue(after.StartsWith('+') ? ink.G > ink.R : ink.R > ink.G, "green for +, red for -");
+        }
+    }
+
+    private static bool HasText(EnhanceWindow window, string text) =>
+        Nodes(window.Host.Children[0]).Any(o => o.Get<Text>()?.Value() == text);
+
+    // The change of the piece's grade and lines as the window writes it: with them minus without them, the sign first, thousands commas.
+    private static string Change(MushTownGame game, EquipPiece piece)
+    {
+        var without = piece.Enhance!.Clone();
+        (without.Grade, without.Potential) = (PotentialGrade.None, new List<EnhanceLine>());
+        long change = (long)TestGame.Call(game, "CombatPowerWith", piece, piece.Enhance)! - (long)TestGame.Call(game, "CombatPowerWith", piece, without)!;
+        return (change > 0 ? "+" : change < 0 ? "-" : "") + Math.Abs(change).ToString("#,##0");
     }
 
     // A Bright reset pays at the click and plays the show first; the screen opens after it, and the piece keeps its grade and lines until the new card is picked.
