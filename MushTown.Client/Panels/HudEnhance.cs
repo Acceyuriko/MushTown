@@ -446,7 +446,7 @@ public sealed class EnhanceWindow : UiWindow
     {
         int id = Piece();
         if (id == 0 || _play != null) return false;
-        if ((Enhance()?.Stars ?? 0) >= StarForce.MaxStarsFor(_game.Items[id].ReqLevel)) return false;
+        if (!StarForce.CanStar(_game.Items[id]) || (Enhance()?.Stars ?? 0) >= StarForce.MaxStarsFor(_game.Items[id].ReqLevel)) return false;
         if (BagBlocksEnhance()) return false; // a break needs an empty equip-bag cell (the trace takes it)
         return _game.Meso >= AttemptCost();
     }
@@ -804,7 +804,7 @@ public sealed class EnhanceWindow : UiWindow
     private static string CubeName(PotentialCube cube) => cube == PotentialCube.Glowing ? "Glowing Cube" : "Bright Cube";
 
     // The reset can run: a piece with potential is on show (no result show playing) and its purse holds the picked cube's price.
-    private bool CanRerollPotential() => Piece() != 0 && _play == null && Potential.CanRoll(_game.Items[Piece()]) && _game.Meso >= Potential.Price(_potCube);
+    private bool CanRerollPotential() => Piece() != 0 && _play == null && Potential.CanReroll(_game.Items[Piece()]) && _game.Meso >= Potential.Price(_potCube);
 
     // One Potential reset, done locally: spend the picked cube's meso, roll the grade up (or not) and roll three new lines. The Glowing
     // Cube writes the new roll at once. The Bright Cube opens the keep/replace screen instead (T-20261208094915): the roll waits there and

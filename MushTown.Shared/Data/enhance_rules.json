@@ -1,0 +1,7 @@
+{
+  "_help": "Which equipment slots can not take potential, a flame or Star Force (T-20261208161122). The WZ has no field for flame or Star Force, and for potential only the per-piece fields noPotential / fixedPotential (ItemData.NoPotential / FixedPotential), so the rest is a table here, by slot key (EquipSlots), with the pieces that break their slot's rule named by id. NoPotentialSlots: medal, pocket (and the totems, also Po), badge. PotentialPieces: the badges that do take potential in GMS (Ghost Ship Exorcist, Sengoku Hakase Badge, Shackles of Resentment x2, Inspector's Mapae; .dsh/research/badge.md 10.3). NoFlameSlots: secondary weapon, badge, medal, ring, shoulder, emblem, heart. NoStarSlots: emblem, medal (a badge is NOT here: a badge with potential takes stars).",
+  "NoPotentialSlots": [ "Me", "Po", "Ba" ],
+  "PotentialPieces": [ 1182060, 1182273, 1182306, 1182307, 1182311 ],
+  "NoFlameSlots": [ "Si", "Ba", "Me", "Ri", "Sh", "Em", "Hc" ],
+  "NoStarSlots": [ "Em", "Me" ]
+}

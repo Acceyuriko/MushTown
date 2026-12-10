@@ -84,13 +84,11 @@ public static class Flame
         (StatKey.DEX, StatKey.INT), (StatKey.DEX, StatKey.LUK), (StatKey.INT, StatKey.LUK),
     };
 
-    // The parts a flame can not sit on (section 4.10): a sub-weapon (shield Si), badge (Ba), medal (Me), ring (Ri),
-    // shoulder (Sh). Such pieces exist in the exported data (an Arcane Umbra Knight Shoulder, a Spiegelmann badge, and
-    // so on), and CanEnhancePiece lets any non-cash equip into the window, so CanFlame is what stops an illegal flame.
-    private static readonly string[] NoFlameSlots = { "Si", "Ba", "Me", "Ri", "Sh" };
-
+    // The parts a flame can not sit on (section 4.10, and the emblem and heart): the slots of enhance_rules.json (EnhanceRules). Such
+    // pieces exist in the exported data (an Arcane Umbra Knight Shoulder, a Spiegelmann badge, and so on), and CanEnhancePiece lets any
+    // non-cash equip into the window, so CanFlame is what stops an illegal flame.
     public static bool CanFlame(ItemData item) =>
-        item.Slot != null && !item.Cash && Array.IndexOf(NoFlameSlots, item.Slot) < 0;
+        item.Slot != null && !item.Cash && !EnhanceRules.NoFlame(item);
 
     // Rolls the four flame lines of one piece (the ticket's 4-line maximum; the piece's own level, base attack and Flame
     // Advantaged flag decide the numbers). Stat kinds are drawn without repeats (a single and a double of the same stat may

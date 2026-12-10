@@ -33,8 +33,13 @@ public static class Potential
 
     public static long Price(PotentialCube cube) => D.Cubes[cube.ToString()].Price;
 
-    // A gear piece takes potential unless it is a cash item (cosmetics carry none).
-    public static bool CanRoll(ItemData def) => def.Slot != null && !def.Cash;
+    // A gear piece takes potential unless it is a cash item (cosmetics carry none), the WZ says noPotential, or its slot takes none
+    // (the medal, the pocket and the badge: EnhanceRules, with the badges that do take it named by id).
+    public static bool CanRoll(ItemData def) => def.Slot != null && !def.Cash && !def.NoPotential && !EnhanceRules.NoPotential(def);
+
+    // The cube may reroll its lines: it takes potential and the WZ does not say fixedPotential (those lines are given and stay; the
+    // piece still shows them).
+    public static bool CanReroll(ItemData def) => CanRoll(def) && !def.FixedPotential;
 
     // 140~150 uses the "140" column and 151~300 the "151" one (section 5.7: L14 = L15, L16..L20 are all the same). This game
     // only makes 140 gear, so anything below 140 uses the 140 column too, the same simplification the flame makes.
@@ -103,9 +108,9 @@ public static class Potential
         return new EnhanceLine(key, type, value, (int)grade);
     }
 
-    // The parts that use the attack pool: the weapon and the secondary weapon (a shield). The emblem slot arrived in
-    // T-20261208115319, but its attack pool opens with T-20261208161122, so UsesAttackPool is still only Wp / Si.
-    private static bool UsesAttackPool(ItemData def) => def.Slot is "Wp" or "Si";
+    // The parts that use the attack pool: the weapon, the secondary weapon (a shield) and the emblem (the WZ gives the six attack words
+    // optionType 10, shared by those three).
+    private static bool UsesAttackPool(ItemData def) => def.Slot is "Wp" or "Si" or "Em";
 
     // The words a part can roll: section 5.9's optionType groups. Flat attack is optionType 11 (non-weapon too); attack %,
     // damage, Boss, IED and critical rate are optionType 10 (the weapon, the secondary weapon and the emblem); critical damage

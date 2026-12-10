@@ -14,7 +14,9 @@ public static partial class Export
     // no beginner part), and whether the exporter writes doll frames. A row
     // with art but no beginner is an extra slot (hat, cape, ...). A row with
     // no art is still an item def: its icon shows in the equipment window.
-    private readonly record struct GearRow(string gear, string? beginner, bool art, string? group = null);
+    // noPriceNode: the WZ item has no price node at all (the beginner shoes), so the row says its price is 0 by hand; any other piece
+    // with no price node fails the export (a price of 0 in the WZ is fine, a price that was never read is not).
+    private readonly record struct GearRow(string gear, string? beginner, bool art, string? group = null, bool noPriceNode = false);
 
     private static readonly GearRow[] Gears = new[]
     {
@@ -23,7 +25,7 @@ public static partial class Export
         new GearRow(@"Weapon\01302000.img", BeginnerSword, true),
         new GearRow(@"Coat\01040002.img", BeginnerLongcoat, true),
         new GearRow(@"Pants\01060026.img", BeginnerBoxers, true),
-        new GearRow(@"Shoes\01072833.img", BeginnerShoes, true),
+        new GearRow(@"Shoes\01072833.img", BeginnerShoes, true, noPriceNode: true),
         // The starter kit of the Fire/Poison Mage: the 140-level Pensalir
         // Magician set, base stats only.
         new GearRow(@"Weapon\01372207.img", BeginnerSword, true),
@@ -84,8 +86,7 @@ public static partial class Export
         new GearRow(@"Accessory\01190301.img", null, false),
         new GearRow(@"Android\01672079.img", null, false),
         // The rest of the starter pieces of T-20261208115323: the medal, the secondary weapon (a shield, so it has doll art)
-        // and the badge. The medal's price is 0 in Nexon's data, not because it is a gift, so the price check exempts it by
-        // ItemData.PriceIsFree (the same list the client reads).
+        // and the badge. The medal's price node says 0 (a free piece: a price of 0 passes, a missing price node does not).
         new GearRow(@"Accessory\01142100.img", null, false),
         new GearRow(@"Shield\01092089.img", null, true),
         new GearRow(@"Accessory\01182306.img", null, false),
@@ -207,6 +208,7 @@ public static partial class Export
                 Console.WriteLine($"potion {id} has no String name");
                 return false;
             }
+            long? price = PriceOf(pinfo);
             var data = new ItemData
             {
                 ItemId = id,
@@ -214,13 +216,13 @@ public static partial class Export
                 Image = $"item/{id}.png",
                 Hp = Int(spec, "hp"),
                 Mp = Int(spec, "mp"),
-                Price = Int(pinfo, "price"),
+                Price = price ?? 0, // PriceMissing below stops a missing node
                 Desc = (str.Find($@"Consume.img\{id}\desc")?.GetValueEx<string>("") ?? "").Replace("\\n", "\n"),
                 IconW = UiPng.Width(item, "Item", $"Consume/0200.img/{key}/info/icon"),
             };
-            if (data.Price <= 0)
+            if (PriceMissing(price, false, false))
             {
-                Console.WriteLine($"potion {id} has a bad price {data.Price}");
+                Console.WriteLine($"potion {id} has no price node");
                 return false;
             }
             if (data.IconW <= 0)
@@ -341,6 +343,7 @@ public static partial class Export
             // Cash gear often ships only iconRaw; the ordinary gear has icon.
             string icon = info.Nodes["icon"] != null ? "info/icon" : "info/iconRaw";
             int tag = Int(info, "nameTag");
+            long? price = PriceOf(info);
             if (!EquipSlots.KnownSlots.Contains(slot))
             {
                 Console.WriteLine($"equip {id} has slot {slot}, which the doll does not know");
@@ -391,7 +394,9 @@ public static partial class Export
                 Category = ItemCategory.Of(id, slot) ?? "",
                 MaxHp = Int(info, "incMHP"),
                 MaxMp = Int(info, "incMMP"),
-                Price = Int(info, "price"),
+                Price = price ?? 0, // PriceMissing below stops a missing node
+                NoPotential = Int(info, "noPotential") != 0,
+                FixedPotential = Int(info, "fixedPotential") != 0,
                 ReqLevel = Int(info, "reqLevel"),
                 NameTag = tag,
                 ChatBalloon = Int(info, "chatBalloon"),
@@ -399,9 +404,9 @@ public static partial class Export
                 Cash = Int(info, "cash") != 0,
                 IconW = UiPng.Width(chara, "Character", $@"{row.gear}\{icon}"),
             };
-            if (data.Price <= 0 && !data.Cash && !ItemData.PriceIsFree(id)) // cash gear and the free pieces are 0 on purpose
+            if (PriceMissing(price, data.Cash, row.noPriceNode)) // every piece but cash gear says its price (0 = free)
             {
-                Console.WriteLine($"equip {id} has a bad price {data.Price}");
+                Console.WriteLine($"equip {id} has no price node");
                 return null;
             }
             if (data.IconW <= 0)

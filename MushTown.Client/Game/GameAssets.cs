@@ -122,8 +122,6 @@ public partial class MushTownGame
                 if (ItemData.BeginnerImgs.ContainsKey(item.Slot) && !item.HasArt)
                     throw new InvalidDataException($"equip {id} has no art");
             }
-            if (item.Price <= 0 && !item.Cash && item.VPoints == 0 && item.NameTag == 0 && item.ChatBalloon == 0 && !ItemData.PriceIsFree(id)) // stale jsons price 0, except cash items, V point items (the Ultimate Nodestone is not for sale), rings and the free pieces
-                throw new InvalidDataException($"item {id} has a bad price");
             if (item.Name == "") // pre-name jsons would print blank labels
                 throw new InvalidDataException($"item {id} has no name");
         }

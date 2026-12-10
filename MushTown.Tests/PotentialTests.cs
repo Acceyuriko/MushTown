@@ -144,12 +144,15 @@ public class PotentialTests
         CollectionAssert.AreEqual(rolled, taken.Potential, "the rolled lines");
     }
 
-    // Section 5.9: optionType 10 is the weapon, the secondary weapon and the emblem, so this build's attack pool is the weapon
-    // (Wp) and the shield (Si). The emblem's slot is in (T-20261208115319) but its attack pool opens with T-20261208161122;
-    // armour such as the hat never rolls it.
+    // Section 5.9: optionType 10 is the weapon, the secondary weapon and the emblem, so the attack pool is Wp, Si and Em
+    // (T-20261208161122); armour such as the hat never rolls it.
     [TestMethod]
-    public void TheAttackPoolIsTheWeaponAndTheShield()
+    public void TheAttackPoolIsTheWeaponTheShieldAndTheEmblem()
     {
+        var emblem = Items()[ItemData.StarterEmblem];
+        foreach (string kind in new[] { "BOSS_PCT", "DAMAGE_PCT", "CRIT_PCT" })
+            CollectionAssert.Contains(Rolled(emblem), kind, $"the emblem never rolled {kind}");
+
         var swordShield = new ItemData { ItemId = 1, Slot = "Si", ReqLevel = 140, Atk = 20 };
         var mageShield = new ItemData { ItemId = 2, Slot = "Si", ReqLevel = 140, Mad = 20 };
         var hat = Items()[ItemData.StarterHat];
@@ -197,10 +200,15 @@ public class PotentialTests
         Assert.AreEqual(ItemData.StarterEquips.Length, chara.Gear!.Count);
         foreach (var piece in chara.Gear!)
         {
+            if (piece.ItemId == ItemData.StarterMedal) // the medal takes no potential
+            {
+                Assert.IsNull(piece.Enhance, $"piece {piece.ItemId}");
+                continue;
+            }
             Assert.AreEqual(PotentialGrade.Epic, piece.Enhance?.Grade, $"piece {piece.ItemId}");
             Assert.AreEqual(EquipEnhance.PotentialLines, piece.Enhance?.Potential.Count ?? 0, $"piece {piece.ItemId}: three lines");
             Assert.AreEqual((int)PotentialGrade.Epic, piece.Enhance!.Potential[0].Tier, $"piece {piece.ItemId}: line 1 is Epic");
-            int flames = Flame.CanFlame(items[piece.ItemId]) ? Flame.MaxLines : 0; // the shield, the medal and the badge take none
+            int flames = Flame.CanFlame(items[piece.ItemId]) ? Flame.MaxLines : 0; // the shield, the emblem, the heart and the badge take none
             Assert.AreEqual(flames, piece.Enhance.Flame.Count, $"piece {piece.ItemId}: flame lines");
         }
     }

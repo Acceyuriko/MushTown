@@ -20,10 +20,10 @@ public class LentoShopTests
         (ItemData.StarterShoes, 36_000, "So", Flame.MaxLines, 140),
         (ItemData.StarterCape, 40_000, "Sr", Flame.MaxLines, 140),
         (ItemData.StarterWand, 64_000, "Wp", Flame.MaxLines, 140),
-        (ItemData.StarterEmblem, 1, "Em", Flame.MaxLines, 100),
+        (ItemData.StarterEmblem, 1, "Em", 0, 100),
         (ItemData.StarterMedal, 0, "Me", 0, 0),
         (ItemData.StarterSecondary, 38_000, "Si", 0, 130),
-        (ItemData.StarterHeart, 1, "Hc", Flame.MaxLines, 100),
+        (ItemData.StarterHeart, 1, "Hc", 0, 100),
         (ItemData.StarterBadge, 1, "Ba", 0, 200),
     };
 
@@ -71,6 +71,11 @@ public class LentoShopTests
             Assert.AreEqual(mesos, chara.Mesos, $"{id}: the price is taken");
             Assert.AreEqual(before + 1, Inventory.Count(chara, "equip", id), $"{id}: one piece arrived");
             var piece = chara.GearBag!.Last(p => p?.ItemId == id)!;
+            if (id == ItemData.StarterMedal) // a medal takes no potential (enhance_rules.json): a plain piece
+            {
+                Assert.IsNull(piece.Enhance, $"{id}: no enhancement");
+                continue;
+            }
             Assert.AreEqual(PotentialGrade.Epic, piece.Enhance?.Grade, $"{id}: Epic potential");
             Assert.AreEqual(EquipEnhance.PotentialLines, piece.Enhance?.Potential.Count ?? 0, $"{id}: three potential lines");
             Assert.AreEqual(flames, piece.Enhance!.Flame.Count, $"{id}: flame lines");

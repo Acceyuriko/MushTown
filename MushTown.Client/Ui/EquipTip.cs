@@ -100,7 +100,7 @@ public sealed class EquipTip : Component
 
         // the star row: groups of five, three groups a row (two rows for a 30-star piece, fewer for a lower cap); the gold ones are the stars it has.
         // Gear with no required level can not be enhanced: no stars. (Every cash gear piece in assets/item has ReqLevel 0, so this covers cash gear.)
-        int stars = piece?.Enhance?.Stars ?? 0, max = item.ReqLevel == 0 ? 0 : StarForce.MaxStarsFor(item.ReqLevel);
+        int stars = piece?.Enhance?.Stars ?? 0, max = item.ReqLevel == 0 || !StarForce.CanStar(item) ? 0 : StarForce.MaxStarsFor(item.ReqLevel);
         var empty = gfx.Tex("ui/etip_star_empty.png");
         var gold = gfx.Tex("ui/etip_star.png");
         int blockGap = _lay.Get("starBlockGap", 10), rowGap = _lay.Get("starRowGap", 8);

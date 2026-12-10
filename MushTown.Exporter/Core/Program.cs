@@ -22,6 +22,9 @@ using MushTown.Exporter;
 // so their first argument is their own.
 //
 // Rerun after you pull a change (the client stops at start when a file is missing or old):
+//   export  - the equip json got NoPotential / FixedPotential (WZ info/noPotential, info/fixedPotential), and a piece with no price node
+//             now fails the export (price 0 is fine; the client no longer checks the price). An old assets/item/*.json lacks the two fields
+//             (T-20261208161122): the client reads them as false, so the potential rules go wrong until you rerun.
 //   export  - the start gear changed (the start gear is the eleven-piece starter kit).
 //           - the equipment tooltip was reworked (the set table assets/set/448.json; the required stats, the category and the
 //             set number in the equip json; the ui/etip_*.png art; `panel stat` exports the etip art too).

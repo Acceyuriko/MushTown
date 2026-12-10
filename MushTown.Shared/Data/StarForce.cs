@@ -30,6 +30,10 @@ public static class StarForce
 
     private static readonly Stats Data = Load();
 
+    // The piece can take stars at all: gear (not cash) whose slot is not in enhance_rules.json (the emblem and the medal). A badge can:
+    // a badge with potential takes stars, so Ba is not in the table.
+    public static bool CanStar(ItemData def) => def.Slot != null && !def.Cash && !EnhanceRules.NoStar(def);
+
     // The most stars a piece can reach: 138 and up is 30. Below that the wiki's lower caps apply; this game only enhances
     // 140-300 gear, so those rows are here for completeness only.
     public static int MaxStarsFor(int reqLevel) => reqLevel switch

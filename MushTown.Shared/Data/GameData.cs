@@ -361,10 +361,6 @@ public sealed class ItemData
         DemoPendant, DemoBelt, DemoMedal, DemoPocket, DemoBadge, DemoShoulder, StarterEmblem, StarterHeart,
     };
 
-    // Gear whose WZ price really is 0: the old beginner kit, the demo samples and the medal every new character gets (a gift,
-    // T-20261208115323). The exporter and the client both read this, so neither calls such a piece a bad price.
-    public static bool PriceIsFree(int id) => BeginnerKit.Contains(id) || DemoSlotGear.Contains(id) || id == StarterMedal;
-
     // The four free default hair/face coupons (Cash/0515.img). They are all
     // ordinary items now: no gender decides which pair a new character gets.
     public const int HairCoupon = 5157257; // Messy Hair Coupon, cosmetic 30020
@@ -445,7 +441,9 @@ public sealed class ItemData
     public int IconW { get; set; } // width of the info/icon PNG, px (the drop row layout uses it)
     public long Hp { get; set; }
     public long Mp { get; set; }
-    public long Price { get; set; } // WZ info/price: what the shop charges (sell pays half, min 1)
+    public long Price { get; set; } // WZ info/price: what the shop charges (sell pays half, min 1); 0 = free (the exporter refuses a piece with no price node)
+    public bool NoPotential { get; set; } // WZ info/noPotential: this piece can never carry potential
+    public bool FixedPotential { get; set; } // WZ info/fixedPotential: its potential lines are given and the cube can not reroll them
     public int ReqLevel { get; set; } // WZ info/reqLevel: the level it asks for (0 = none, and v1 does not enforce it)
     public string? Slot { get; set; } // equip slot (WZ islot); null = consumable
     public int Atk { get; set; } // WZ incPAD
