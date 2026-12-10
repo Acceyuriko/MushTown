@@ -88,14 +88,15 @@ public static partial class Export
         foreach ((string node, string file) in files)
             if (!UiPng.Save(ui, node, Path.Combine(outDir, "ui", file)))
                 return false;
-        // The two Rebirth Flames the Flame page's Material Cost row shows (their item icons, red Powerful and rainbow Eternal):
-        // read from Item.wz/Consume/0204.img (T-20261114000514). A missing one stops the client on that page.
+        // The two Rebirth Flames the Flame page's Material Cost row shows (their item icons, rainbow Eternal 2048717 and Black 2048753): read from
+        // Item.wz/Consume/0204.img (T-20261114000514, T-20261208094042). 2048718, which the ticket named, is the Critical Adventure Ring flame; three items are named
+        // Black Rebirth Flame (2048753, 2048755, 2048767) and carry the same grade weights, 2048753 is the one that is not account-sharable. A missing icon stops the client on that page.
         // The two cubes the Potential page shows: Bright is Karma Bright Cube 2710054. The Karma Glowing Cube item node (2710061)
         // is not in this WZ (String has its name, Item/Consume/0271.img has no 02710061): its own official picture is the art of
         // the Glowing Cube Coupon 2434563, which is the same cyan cube, so that is what the slot shows (T-20261114000515).
         var items = WzRoot.LoadCategory(ExporterPaths.DataDir, "Item");
-        if (!UiPng.Save(items, "Item", "Consume/0204.img/02048716/info/icon", Path.Combine(outDir, "ui", "ench_flame_red.png")) ||
-            !UiPng.Save(items, "Item", "Consume/0204.img/02048717/info/icon", Path.Combine(outDir, "ui", "ench_flame_rainbow.png")) ||
+        if (!UiPng.Save(items, "Item", "Consume/0204.img/02048717/info/icon", Path.Combine(outDir, "ui", "ench_flame_rainbow.png")) ||
+            !UiPng.Save(items, "Item", "Consume/0204.img/02048753/info/icon", Path.Combine(outDir, "ui", "ench_flame_black.png")) ||
             !UiPng.Save(items, "Item", "Consume/0243.img/02434563/info/icon", Path.Combine(outDir, "ui", "ench_cube_glowing.png")) ||
             !UiPng.Save(items, "Item", "Consume/0271.img/02710054/info/icon", Path.Combine(outDir, "ui", "ench_cube_bright.png")))
             return false;
@@ -111,6 +112,7 @@ public static partial class Export
     // action, the frames of itemIcon/front (the light around the item), summaryIcon (the burst on the star strip) and textScreen (the banner word).
     // itemIcon/back is only delays, with no pictures: not exported. A frame node with no picture (protected's front has some) is written Blank, so its time
     // still counts. Each picture is saved as it is (its own size) as b<band>_<action>_<layer>_<i>.png; the origin and delay go to fx.json.
+    // The Flame rerolls' light around the item (effect/bonusStat/<eternal|black>/try/itemIcon/front, 12 frames each, f_<flame>_item_<i>.png) goes into the same fx.json (T-20261208094042).
     private static bool ExportEnchantFx(WzRoot ui, string outDir)
     {
         const string root = "Enchant.img/effect/starForce";
@@ -137,6 +139,8 @@ public static partial class Export
             }
             data.Band.Add(actions);
         }
+        foreach (string flame in new[] { "eternal", "black" })
+            data.Flame[flame] = FxFrames(ui, $"Enchant.img/effect/bonusStat/{flame}/try/itemIcon/front", Path.Combine(dir, $"f_{flame}_item"), ref pictures);
         if (pictures == 0) return false;
         WriteJson(Path.Combine(dir, "fx.json"), data);
         Console.WriteLine($"enchant result show: {pictures} pictures in {dir}");

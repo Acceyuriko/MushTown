@@ -210,6 +210,8 @@ public partial class MushTownGame
                     "potchoicerank" => _shot.Flyms > 0 ? _shot.Flyms : 1380,
                     _ => -1,
                 });
+            else if (_shot.Fx is "flameeternal" or "flameblack") // --fx flame*: the show of a Flame reroll with that flame on the Flame page, at the --flyms moment
+                enh.ShowFlameForShot(_shot.Fx == "flameblack" ? RebirthFlame.Black : RebirthFlame.Eternal, _shot.Flyms);
             else if (_shot.Fx != null) enh.ShowPlayForShot(_shot.Fx, _shot.Flyms); // --fx: the result show of an attempt on that piece, at the --flyms moment
         }
         if (shotScreen == "invtrace") // a destroyed piece's trace in the equip bag, its tooltip open (the WZ has no trace art: the item icon, tinted pale blue)

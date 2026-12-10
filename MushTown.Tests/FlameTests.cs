@@ -45,13 +45,13 @@ public class FlameTests
         var item = Armor();
         for (int seed = 0; seed < 40; seed++)
         {
-            var lines = Flame.RollFlame(item, RebirthFlame.Powerful, new Random(seed));
+            var lines = Flame.RollFlame(item, new Random(seed));
             Assert.AreEqual(Flame.MaxLines, lines.Count, $"seed {seed}: four lines");
             var kinds = new List<string>();
             foreach (var line in lines)
             {
                 Assert.AreEqual(StatValueType.FLAT, line.Type);
-                Assert.IsTrue(line.Tier is >= 1 and <= 4, $"seed {seed}: Powerful normal tier {line.Tier}");
+                Assert.IsTrue(line.Tier is >= 2 and <= 5, $"seed {seed}: normal tier {line.Tier}");
                 Assert.AreEqual(Expected(line), line.Value, $"seed {seed}: {line.Key}/{line.Key2} T{line.Tier}");
                 kinds.Add(line.Key2 is { } k2 ? line.Key + "&" + k2 : line.Key.ToString());
             }
@@ -76,7 +76,7 @@ public class FlameTests
         var item = Wand();
         for (int seed = 0; seed < 200; seed++)
         {
-            foreach (var line in Flame.RollFlame(item, RebirthFlame.Powerful, new Random(seed)))
+            foreach (var line in Flame.RollFlame(item, new Random(seed)))
             {
                 if (line.Key != StatKey.MATT) continue;
                 Assert.IsNull(line.Key2);
@@ -87,22 +87,29 @@ public class FlameTests
         Assert.Fail("no Magic ATT line in 200 rolls");
     }
 
-    // A flame's tier stays in its own range (section 4.8: Powerful T1..T4 / FA T3..T6, Eternal T2..T5 / FA T4..T7).
+    // The tier of a line stays in the range of both flames (section 4.8: T2..T5, FA T4..T7; the Black flame rolls like the Eternal one).
     [TestMethod]
     public void TierStaysInTheFlameRange()
     {
-        foreach (var (flame, advantaged, low, high) in new[]
-        {
-            (RebirthFlame.Powerful, false, 1, 4), (RebirthFlame.Powerful, true, 3, 6),
-            (RebirthFlame.Eternal, false, 2, 5), (RebirthFlame.Eternal, true, 4, 7),
-        })
+        foreach (var (advantaged, low, high) in new[] { (false, 2, 5), (true, 4, 7) })
         {
             var item = Armor();
             item.FlameAdvantaged = advantaged;
             for (int seed = 0; seed < 200; seed++)
-                foreach (var line in Flame.RollFlame(item, flame, new Random(seed)))
-                    Assert.IsTrue(line.Tier >= low && line.Tier <= high, $"{flame} adv={advantaged}: T{line.Tier} outside {low}..{high}");
+                foreach (var line in Flame.RollFlame(item, new Random(seed)))
+                    Assert.IsTrue(line.Tier >= low && line.Tier <= high, $"adv={advantaged}: T{line.Tier} outside {low}..{high}");
         }
+    }
+
+    // The two flames and their prices (T-20261208094042): the same as the Glowing and Bright Cubes. The red flame is gone.
+    [TestMethod]
+    public void TwoFlames_Eternal12M_Black22M()
+    {
+        CollectionAssert.AreEqual(new[] { "Eternal", "Black" }, Enum.GetNames<RebirthFlame>());
+        Assert.AreEqual(12_000_000L, Flame.Price(RebirthFlame.Eternal));
+        Assert.AreEqual(22_000_000L, Flame.Price(RebirthFlame.Black));
+        Assert.AreEqual(Potential.Price(PotentialCube.Glowing), Flame.Price(RebirthFlame.Eternal));
+        Assert.AreEqual(Potential.Price(PotentialCube.Bright), Flame.Price(RebirthFlame.Black));
     }
 
     // The starter kit (the six Pensalir / Utgard pieces and the five no-boss-drop pieces) is made with its Epic potential,

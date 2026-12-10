@@ -12,6 +12,11 @@ public sealed class EnhanceFxData
 
     public int[] Normal { get; set; } = Array.Empty<int>(); // band by the stars the attempt starts from (0..30)
     public List<Dictionary<string, EnhanceFxAction>> Band { get; set; } = new(); // [band][action]
+    // The light around the item of a Flame reroll (T-20261208094042), by flame (eternal, black): Enchant.img/effect/bonusStat/<flame>/try/itemIcon/front, the
+    // files ui/enchfx/f_<flame>_item_<i>.png. The banner word of a flame show is the Star Force success one of band FlameBannerBand (the WZ points the potential banners
+    // there too; the bonusStat one has its own copy that has not been compared).
+    public Dictionary<string, List<EnhanceFxFrame>> Flame { get; set; } = new();
+    public const int FlameBannerBand = 5;
 
     public int BandFor(int stars) => Normal[stars];
 
@@ -95,6 +100,18 @@ public sealed class EnhanceFxShow
         Text = new EnhanceFxClip(stem + "_text", textMs, a.Text);
         Summary = new EnhanceFxClip(stem + "_summary", Text.EndMs + summaryGapMs, a.Summary);
         TotalMs = new[] { Item.EndMs, Text.EndMs, Summary.EndMs }.Max() + holdMs;
+    }
+
+    // The show of one Flame reroll: the flame's item light, then the Star Force success banner textMs after the light starts; no burst on the star strip. The show ends holdMs after the banner.
+    public EnhanceFxShow(EnhanceFxData data, RebirthFlame flame, int textMs, int holdMs)
+    {
+        string key = flame.ToString().ToLowerInvariant();
+        Band = EnhanceFxData.FlameBannerBand;
+        Action = "success";
+        Item = new EnhanceFxClip($"f_{key}_item", 0, data.Flame[key]);
+        Text = new EnhanceFxClip($"b{Band}_success_text", textMs, data.Band[Band]["success"].Text);
+        Summary = new EnhanceFxClip("", 0, new List<EnhanceFxFrame>());
+        TotalMs = Math.Max(Item.EndMs, Text.EndMs) + holdMs;
     }
 
     public IEnumerable<EnhanceFxClip> Clips => new[] { Item, Summary, Text };

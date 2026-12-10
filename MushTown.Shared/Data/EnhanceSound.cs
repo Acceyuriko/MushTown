@@ -44,6 +44,17 @@ public static class EnhanceSound
         return cues;
     }
 
+    // The sounds of a Flame reroll (T-20261208094042, Enchant.img/sound/bonusStat/<flame>): the flame's own try at the click, then the success light and the banner word
+    // where the banner starts. The WZ's success light of both flames is Level 3 of the common one, and the banner word the common one.
+    private static string FlameTry(RebirthFlame flame) => $"ench_bs_try_{flame.ToString().ToLowerInvariant()}";
+
+    public static List<(int Ms, string Key)> FlameCues(EnhanceFxShow show, RebirthFlame flame) => new()
+    {
+        (0, FlameTry(flame)),
+        (show.Text.StartMs, Item(show.Band, show.Action)),
+        (show.Text.StartMs, Text(show.Band, show.Action)),
+    };
+
     // The full-screen high-star show (EnhanceFullShow, T-20261207174532): one one-shot intro per phase and one looped track per phase. The
     // wait phase has two loop tracks; the window picks one at random when the show starts (the official rule is 未核实; the user chose
     // random on 2026-12-07). fail / protected never reach this show, so only success and destroy have result pairs.

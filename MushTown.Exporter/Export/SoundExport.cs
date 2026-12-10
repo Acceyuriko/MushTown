@@ -59,6 +59,9 @@ public static class SoundExport
         list.Add(("ench_sf_dest_text", @"Enchant.img\Enchant_Common_TextEffect_Destroy"));
         list.Add(("ench_sf_prot_item", @"Enchant.img\Enchant_Common_ItemIcon_Protected"));
         list.Add(("ench_sf_prot_text", @"Enchant.img\Enchant_Common_TextEffect_Protected"));
+        // The Flame reroll's try (Enchant.img/sound/bonusStat/<flame>/try/itemIcon, T-20261208094042); its success light and banner word are the common ones above (Level 3). See EnhanceSound.FlameCues.
+        list.Add(("ench_bs_try_eternal", @"Enchant.img\Enchant_BonusStat_ItemIcon_Try_Eternal"));
+        list.Add(("ench_bs_try_black", @"Enchant.img\Enchant_BonusStat_ItemIcon_Try_Black"));
         return list.ToArray();
     }
 

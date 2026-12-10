@@ -77,6 +77,9 @@ using MushTown.Exporter;
 //           Transfer button and the blue dashed slot (cut from the traceTransfer onEquip overlay). The client stops at start when one is missing.
 //   export (or `panel enhance`) - the result show of a Star Force attempt was added: assets/ui/enchfx/ (fx.json + b<band>_<action>_<layer>_<i>.png, about 1000 pictures: Enchant.img/effect/starForce;
 //           see ExportEnchantFx in ExportEnchantUi.cs). The enhancement window reads fx.json at the first click of Enhance (before anything is paid) and fails when it is missing.
+//   export (or `panel enhance`) - the Flame page's two flames changed (T-20261208094042: the red flame is gone, the Black one is new): assets/ui/ench_flame_black.png (Item.wz 2048753) and the light around the item of the two
+//           flame rerolls, assets/ui/enchfx/f_eternal_item_<0..11>.png / f_black_item_<0..11>.png and the Flame table of enchfx/fx.json. An old assets/ stops the Flame page (no black icon) and the reroll show (no Flame table).
+//   sound   - the Flame reroll's two try sounds were added (T-20261208094042): assets/sound/ench_bs_try_eternal.wav and ench_bs_try_black.wav. A missing one is only logged: the reroll plays without it.
 //   export (or `panel enhance`) - the full-screen show of a 20+ star attempt was added: assets/ui/enchfull/ (fx.json + wait/success/destroy discs, info bars and the cut screen-effect frames: Enchant.img/fullScreen_starForce;
 //           see ExportEnchantFull.cs). The client reads fx.json when a high-star attempt starts and fails when it is missing. The blur and gradient shaders are not exported (a black layer is drawn).
 //   panel   - exports one panel's art only.

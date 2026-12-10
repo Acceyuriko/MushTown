@@ -104,4 +104,29 @@ public class EnhanceFxTests
         Assert.AreEqual(0, show.Summary.EndMs);
         Assert.AreEqual(1500 + 120 + 400, show.TotalMs);
     }
+
+    // T-20261208094042, the show of a Flame reroll: the flame's own light (12 frames of 60 ms), then the Star Force band 5 success banner after textMs; no burst layer.
+    // The success light and the banner word play where the banner starts, the flame's try at the click.
+    [TestMethod]
+    public void FlameShow_TheLightThenTheBannerOfBand5_WithItsCues()
+    {
+        var data = Data();
+        data.Flame["eternal"] = Frames(Enumerable.Repeat(60, 12).ToArray());
+        data.Flame["black"] = Frames(Enumerable.Repeat(60, 12).ToArray());
+        foreach (var flame in new[] { RebirthFlame.Eternal, RebirthFlame.Black })
+        {
+            var show = new EnhanceFxShow(data, flame, textMs: 720, holdMs: 400);
+            string key = flame == RebirthFlame.Eternal ? "eternal" : "black";
+            Assert.AreEqual($"f_{key}_item", show.Item.Stem);
+            Assert.AreEqual("b5_success_text", show.Text.Stem);
+            Assert.AreEqual(0, show.Item.StartMs);
+            Assert.AreEqual(720, show.Text.StartMs);
+            Assert.AreEqual(0, show.Summary.Frames.Count, "no burst on the star strip");
+            Assert.AreEqual(720 + 240 + 400, show.TotalMs);
+            var played = new List<string>();
+            new EnhanceSfx(EnhanceSound.FlameCues(show, flame)).Tick(1_000_000f, played.Add);
+            CollectionAssert.AreEqual(new[] { $"ench_bs_try_{key}", "ench_sf_succ_item_3", "ench_sf_succ_text_3" }, played);
+            Assert.AreEqual(0, EnhanceSound.FlameCues(show, flame)[0].Ms, "the try is at the click");
+        }
+    }
 }

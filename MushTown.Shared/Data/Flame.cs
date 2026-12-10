@@ -3,10 +3,12 @@ using System.Text.Json;
 
 namespace MushTown.Shared;
 
-// The two flames this game offers (T-20261114000514). Powerful is the NPC-sold red flame (WZ 2048716, 9,500,000 meso);
-// Eternal is the rainbow one the NPC does not sell, so its 18,000,000 is the user's own number (2026-12-06). The price is
-// what one reroll spends.
-public enum RebirthFlame { Powerful, Eternal }
+// The two flames this game offers (T-20261208094042). Eternal is the rainbow one (WZ 2048717) and Black is the Black Rebirth Flame (WZ 2048753; two more
+// items carry the same name, 2048755 and 2048767). Both roll the same tiers (the WZ exGradeWeight of the items is the same, so RollFlame has no flame
+// argument); the Black one will only differ in the keep/replace choice, which is not here yet (T-20261208095253). Neither has an NPC price: 12,000,000
+// and 22,000,000 are the user's own numbers (2026-12-08), the prices of the Glowing and Bright Cubes (Potential.Price). The price is what one reroll
+// spends. The red flame was taken out the same day.
+public enum RebirthFlame { Eternal, Black }
 
 // The flame (Bonus Stats) numbers a level 140-300 piece uses: the T1..T7 tables of .dsh/research/gmsr-enhancement.md
 // sections 4.5 and 4.6 (flame.json) and the pure roll of one piece. A line adds points (FLAT) to its key; a double stat
@@ -17,7 +19,7 @@ public static class Flame
 {
     public const int MaxLines = 4;
 
-    public static long Price(RebirthFlame flame) => flame == RebirthFlame.Powerful ? 9_500_000L : 18_000_000L;
+    public static long Price(RebirthFlame flame) => flame == RebirthFlame.Eternal ? 12_000_000L : 22_000_000L;
 
     private sealed class WeaponRow
     {
@@ -94,7 +96,7 @@ public static class Flame
     // Advantaged flag decide the numbers). Stat kinds are drawn without repeats (a single and a double of the same stat may
     // both appear); the official per-stat weights are not in the report, so the kind is uniform. Each line's tier is rolled
     // from the flame's weights (section 4.8), +2 for a Flame Advantaged piece.
-    public static List<EnhanceLine> RollFlame(ItemData item, RebirthFlame flame, Random rng)
+    public static List<EnhanceLine> RollFlame(ItemData item, Random rng)
     {
         int level = item.ReqLevel;
         bool weapon = item.Slot == "Wp";
@@ -118,22 +120,23 @@ public static class Flame
         }
         var lines = new List<EnhanceLine>();
         foreach (var kind in kinds.OrderBy(_ => rng.Next()).Take(MaxLines))
-            lines.Add(kind(Tier(flame, item.FlameAdvantaged, rng)));
+            lines.Add(kind(Tier(item.FlameAdvantaged, rng)));
         return lines;
     }
 
-    // A flame's set tier (1..5) drawn by its weights (section 4.8), then +2 when the piece is Flame Advantaged (so a Boss
-    // piece reads T3..T7). Powerful's 5th weight is 0, so it never passes T4 (T6 on a Boss piece).
-    private static int Tier(RebirthFlame flame, bool advantaged, Random rng)
+    // The set tier (1..5) of a line, drawn by the weights of both flames (section 4.8: T2..T5), then +2 when the piece is Flame Advantaged (so a Boss
+    // piece reads T4..T7).
+    private static readonly int[] TierWeights = { 0, 29, 45, 25, 1 };
+
+    private static int Tier(bool advantaged, Random rng)
     {
-        int[] weights = flame == RebirthFlame.Powerful ? new[] { 20, 30, 36, 14, 0 } : new[] { 0, 29, 45, 25, 1 };
-        int total = weights.Sum();
+        int total = TierWeights.Sum();
         int roll = rng.Next(total);
         int set = 1;
-        for (int i = 0; i < weights.Length; i++)
+        for (int i = 0; i < TierWeights.Length; i++)
         {
-            if (roll < weights[i]) { set = i + 1; break; }
-            roll -= weights[i];
+            if (roll < TierWeights[i]) { set = i + 1; break; }
+            roll -= TierWeights[i];
         }
         return set + (advantaged ? 2 : 0);
     }

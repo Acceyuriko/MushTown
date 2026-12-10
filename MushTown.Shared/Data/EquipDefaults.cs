@@ -16,7 +16,7 @@ public static class EquipDefaults
         {
             Grade = PotentialGrade.Epic,
             Potential = Potential.Roll(def, PotentialGrade.Epic, PotentialCube.Glowing, rng),
-            Flame = Flame.CanFlame(def) ? Flame.RollFlame(def, RebirthFlame.Eternal, rng) : new List<EnhanceLine>(),
+            Flame = Flame.CanFlame(def) ? Flame.RollFlame(def, rng) : new List<EnhanceLine>(),
         };
     }
 }

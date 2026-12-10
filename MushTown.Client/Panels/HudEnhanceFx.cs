@@ -11,15 +11,17 @@ public sealed class EnhanceFxPlay
     public readonly EnhanceFxShow? Show; // null = the full-screen show plays over the window: the window only keeps the piece and the purse as they were
     public readonly EquipPiece? Piece;
     public readonly long Meso;
+    public readonly long Power; // the Combat Power number the Flame page shows while the show plays: the one at its start (the live one is already the new roll's)
     public readonly List<(int Ms, string Key)> Cues; // the show's sounds, fired by their ms (empty for the full-screen show)
     public readonly EnhanceSfx Sfx; // fires Cues on the show clock; it lives here so a window rebuild keeps its cursor (no replay)
     public float Ms;
 
-    public EnhanceFxPlay(EnhanceFxShow? show, EquipPiece? before, long meso, float startMs = 0, List<(int Ms, string Key)>? cues = null)
+    public EnhanceFxPlay(EnhanceFxShow? show, EquipPiece? before, long meso, float startMs = 0, List<(int Ms, string Key)>? cues = null, long power = 0)
     {
         Show = show;
         Piece = before == null ? null : new EquipPiece { Uid = before.Uid, ItemId = before.ItemId, Enhance = before.Enhance?.Clone() };
         Meso = meso;
+        Power = power;
         Cues = cues ?? new List<(int Ms, string Key)>();
         Sfx = new EnhanceSfx(Cues);
         Ms = startMs;
