@@ -167,6 +167,24 @@ public partial class MushTownGame
         if (screen == "innerresetlock" && WindowFor(HotkeyAction.AbilityReset) is AbilityResetWindow window) window.LockForShot(0);
     }
 
+    // The --screen innerwords shot: the page and the reroll window together on a Unique total with a dual stat, Normal Monster Damage and
+    // Abnormal Status Damage (the longest name), so the words of the added pool and the grade bars of Unique show.
+    private void PoseInnerWordsShot()
+    {
+        var chara = _save!.Slots[_slot]!;
+        chara.Level = Progression.StartLevel;
+        InnerAbility.EnsureDefaults(chara);
+        chara.AbilityGrade = PotentialGrade.Unique;
+        chara.AbilityLines = new List<AbilityLine>
+        {
+            new() { Kind = AbilityKind.LukDex, Value = 29, Grade = PotentialGrade.Unique },
+            new() { Kind = AbilityKind.NormalDamage, Value = 5, Grade = PotentialGrade.Epic },
+            new() { Kind = AbilityKind.StatusDamage, Value = 3, Grade = PotentialGrade.Rare },
+        };
+        ShowWindow(HotkeyAction.Ability);
+        ShowWindow(HotkeyAction.AbilityReset);
+    }
+
     // The shot dummy: Astra holds the Lv.7 character plus a mage, Blackveil is empty.
     private static SaveStore DemoStore(int skin = 0)
     {

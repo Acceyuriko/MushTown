@@ -81,8 +81,9 @@ public sealed class AbilityResetWindow : UiWindow
         }
         else
             o.Add(new Picture(stem + "_d.png", 0, 0));
-        int w = _lay.Get("textW", 214);
-        o.AddChild(TextBox(InnerAbility.LineText(line), _lay.Get("textX", 14) - x, _lay.Get($"text{i}Y", 196 + i * 21) - y, w, _lay.Get("textH", 12), TextAlign.Left));
+        // The words are centered up and down on the bar: the box is the bar's own rows (the WZ OptionPos y is the top of a text box, 2 rows
+        // above the middle of an 18 row bar); across they start at the WZ OptionPos x.
+        o.AddChild(TextBox(InnerAbility.LineText(line), _lay.Get("textX", 14) - x, 0, _lay.Get("textW", 214), _lay.Get("barH", 18), TextAlign.Left, line: TextLine.Middle));
         return o;
     }
 

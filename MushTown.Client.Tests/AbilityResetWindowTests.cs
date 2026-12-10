@@ -34,7 +34,7 @@ public class AbilityResetWindowTests
         (string Key, int Want)[] expect =
         {
             ("w", 248), ("h", 408), ("gradeX", 9), ("gradeY", 162), ("barX", 9), ("barW", 230), ("barH", 18), ("bar0Y", 194), ("bar1Y", 215), ("bar2Y", 236),
-            ("textX", 14), ("text0Y", 196), ("text1Y", 217), ("text2Y", 238), ("pointRight", 227), ("costRight", 227),
+            ("textX", 14), ("pointRight", 227), ("costRight", 227),
             ("useX", 10), ("useY", 363), ("useW", 228), ("useH", 36), ("closeX", 227), ("closeY", 10), ("closeSize", 11),
         };
         foreach (var (key, want) in expect) Assert.AreEqual(want, lay.Get(key, -9999), key);
@@ -75,6 +75,26 @@ public class AbilityResetWindowTests
         Assert.AreEqual(317 + 10, cost.Offset.Y + cost.Size.Y / 2);
         Assert.AreEqual(227, owned.Offset.X + owned.Size.X);
         Assert.AreEqual(227, cost.Offset.X + cost.Size.X);
+    }
+
+    // The three line words are centered up and down on their bars (T-20261210111041): each Text sits in a box that is the bar's own 18 rows
+    // and starts at the WZ OptionPos x (14); the WZ OptionPos y is a text top, 2 rows above the middle of the bar.
+    [TestMethod]
+    public void TheLineWords_AreCenteredUpAndDownOnTheirBars()
+    {
+        using var game = TestGame.Loaded("abset-linecenter.png", Legendary(987_654));
+        var window = Window();
+        window.Sync();
+        foreach (var bar in Bars(window))
+        {
+            var word = bar.Children.Single(o => o.Get<Text>() != null);
+            Assert.AreEqual(TextLine.Middle, word.Get<Text>()!.Line);
+            var barRect = bar.Get<Rect>()!;
+            var wordRect = word.Get<Rect>()!;
+            Assert.AreEqual(0, wordRect.Offset.Y, "the box starts at the top row of the bar");
+            Assert.AreEqual(barRect.Size.Y, wordRect.Size.Y, "and is as tall as the bar");
+            Assert.AreEqual(14, barRect.Offset.X + wordRect.Offset.X, "across: the WZ OptionPos x");
+        }
     }
 
     // A Rare or Epic line can not be locked: it shows the greyed overlay and takes no click.

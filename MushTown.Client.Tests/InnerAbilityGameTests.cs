@@ -71,4 +71,27 @@ public class InnerAbilityGameTests
         var build = (Build)TestGame.Call(game, "CurrentBuild")!;
         Assert.AreEqual(before.BossPct + 20, build.BossPct);
     }
+
+    // The words of T-20261210111041 through the game's own stat path: the panel rows, and Attack Speed +1 makes the swing faster (a smaller
+    // delay scale in the cast), a pair raises both its stats.
+    [TestMethod]
+    public void TheNewWords_ReachThePanel_AndAttackSpeedSpeedsUpTheSwing()
+    {
+        var chara = Chara();
+        using var game = Game(chara);
+        var before = Snap(game);
+        float scaleBefore = (float)TestGame.Call(game, "AttackScale")!;
+        chara.AbilityLines = new List<AbilityLine> { L(AbilityKind.AttackSpeed, 1), L(AbilityKind.StrLuk, 38), L(AbilityKind.NormalDamage, 10) };
+        var after = Snap(game);
+        Assert.AreEqual(StatDisplay.Number(before, 33) + 1, StatDisplay.Number(after, 33), "the Attack Speed row");
+        Assert.IsTrue((float)TestGame.Call(game, "AttackScale")! < scaleBefore, "the swing is faster");
+        Assert.AreEqual(StatDisplay.Number(before, 2) + 38, StatDisplay.Number(after, 2), "the pair's STR");
+        Assert.AreEqual(StatDisplay.Number(before, 5) + 19, StatDisplay.Number(after, 5), "the pair's LUK");
+        Assert.AreEqual(StatDisplay.Number(before, 11) + 10, StatDisplay.Number(after, 11), "the normal monster damage row");
+        chara.AbilityLines = new List<AbilityLine> { L(AbilityKind.Att, 30), L(AbilityKind.StatusDamage, 9), L(AbilityKind.MaxHpPct, 20) };
+        var last = Snap(game);
+        Assert.AreEqual(StatDisplay.Number(before, 12) + 30, StatDisplay.Number(last, 12), "the ATT row");
+        Assert.AreEqual(StatDisplay.Number(before, 20) + 9, StatDisplay.Number(last, 20), "the Abnormal Status damage row");
+        Assert.IsTrue(StatDisplay.Number(last, 0) > StatDisplay.Number(before, 0), "Max HP +20% shows on the HP row");
+    }
 }

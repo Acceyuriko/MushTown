@@ -97,7 +97,8 @@ using MushTown.Exporter;
 //             246x191 frame, the four grade title bars, the four grade line bars, the Reset button in three states and the close X
 //             in three (ui/ability_*.png, 15 files), and the reroll window (UI/UIWindow4.img/AbilitySetting, T-20261210094714): the 248x408 frame,
 //             the grade title bars and lock layer, the grade line bars, the line lock / unlock overlays and the Use button in four states, the close X
-//             in three (ui/abset_*.png, 25 files; see ExportAbilityUi.cs). Its way in, the stat window's Ability button
+//             in three (ui/abset_*.png, 25 files; see ExportAbilityUi.cs). The eight grade title bars (ability_title_*, abset_grade_*) are not the raw WZ pixels: the bookmark icon is moved down 1 row so it is centered on the words
+//             (T-20261210111041; rerun `panel ability` after pulling that ticket). Its way in, the stat window's Ability button
 //             (ui/ability_btn_n/_h/_p.png), rides with `panel stat`. After pulling the ticket run `panel ability` and `panel stat`
 //             (or `export`); the Inner Ability page and the stat window's Ability button fail when one of them is missing.
 //   export (or `panel equip`) - the equipment window's SYMBOL button (UIEquip.img/Equip/EquipTab/button:symbol, T-20261114000522):

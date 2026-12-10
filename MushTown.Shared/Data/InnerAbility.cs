@@ -1,8 +1,17 @@
 namespace MushTown.Shared;
 
-// The seven words an Inner Ability line can carry (T-20261210094712). There is no Damage word (the user's decision, 2026-12-10).
-// The order is the save format (the save writes the number): a new word may only be added at the end.
-public enum AbilityKind { Int, AllStats, Matt, Boss, CritRate, BuffDuration, CooldownSkip }
+// The words an Inner Ability line can carry: the first seven came with T-20261210094712, the rest with T-20261210111041 (the wiki's whole
+// list, except Mesos Obtained and Drop Rate, which the user left out, and the words that need a new mechanism: AP conversion, +1 every X
+// levels, Passive Skills +Level, multi-target +1, Final Damage +% of DEF; a later ticket adds them at the end). There is no general Damage
+// word (the user's decision, 2026-12-10). The order is the save format (the save writes the number): a new word may only be added at the
+// end. The twelve pairs (StrDex .. LukInt) are in the wiki's order: the first stat takes the main value, the second the smaller one.
+public enum AbilityKind
+{
+    Int, AllStats, Matt, Boss, CritRate, BuffDuration, CooldownSkip,
+    Str, Dex, Luk,
+    StrDex, StrInt, StrLuk, DexInt, DexLuk, IntLuk, DexStr, IntStr, LukStr, IntDex, LukDex, LukInt,
+    MaxHp, MaxMp, MaxHpPct, MaxMpPct, Att, NormalDamage, StatusDamage, AttackSpeed,
+}
 
 // One of the three lines: its word, its number and its own grade (Rare..Legendary, the PotentialGrade names; None is never used).
 public sealed class AbilityLine
@@ -21,15 +30,23 @@ public enum AbilityResult { Ok, NotEnoughHonor, CannotLock }
 // What is verified and what is not (the same words are in the ticket report):
 //   verified (Etc.wz/InnerAbility.img/OptionRequirePoint): the cost table.
 //   verified (WZ UIWindow4.img/AbilitySetting art): a Rare or Epic line can not be locked.
-//   未核实 (wiki, maplestorywiki.net/w/Inner_Ability): the number ranges and the grade each word first appears at.
-//   未核实 (nothing says): each word is equally likely, each integer of the range is equally likely.
-//   未核实 (the wiki does not say): after a grade-up, lines 2 and 3 are drawn with the NEW grade's spread.
+//   wiki (maplestorywiki.net/w/Inner_Ability, read 2026-12-10 twice, the tables summed to 100% in each grade column): the grade each word
+//     first appears at, the chance of each word (Line Type Probability) and the chance of each number (Line Value Probability), all in
+//     the one Defs table below. That is the wiki, not the game: the wiki page itself is not checked against a client.
+//   未核实 (the wiki does not say): the Line Type table has a row "Damage" with the numbers of "Attack" and no value row; it is read as
+//     Magic ATT (the Attack row is ATT). The dual stats' two numbers (the page does not say which is which): the first stat takes the
+//     bigger one. A word is never drawn twice in one reroll (the wiki does not say; the other words then share the chance again).
+//     After a grade-up, lines 2 and 3 are drawn with the NEW grade's spread. MAX HP / MAX MP flat is in the FLAT bucket, the
+//     ATT / STR / DEX / LUK words are final fixed values like INT. The words' on-screen format (not a WZ string; the WZ has no text).
+//   not a bug: Cooldown Skip and the Abnormal Status damage have no reader in a fight yet (the next ticket); ATT adds nothing for the
+//     mage (its damage reads MATT), it only shows on the panel.
 //   decided by the user: the grade-up chances (Epic 2%, Unique 1%), the start grade, the 1,000,000 Honor EXP.
 public static class InnerAbility
 {
     public const long StartHonor = 1_000_000;
     public const int Lines = 3;
     private const int MaxLocks = 2; // the cost table has 0, 1 and 2 locked lines
+    private const AbilityKind FirstPair = AbilityKind.StrDex;
 
     // The reroll cost [grade - 1][locked lines]: Etc.wz/InnerAbility.img/OptionRequirePoint/{rare,epic,unique,legendary}/{0,1,2}.
     public static readonly long[][] Cost =
@@ -53,38 +70,120 @@ public static class InnerAbility
         (PotentialGrade.Epic, 85, PotentialGrade.Unique),
     };
 
-    // The number range of each word at Rare / Epic / Unique / Legendary; null = the word does not come at that grade (未核实: wiki).
-    private static readonly Dictionary<AbilityKind, (int Min, int Max)?[]> Ranges = new()
+    // How the numbers of a word are chosen: the chance (percent) of each slot. The wiki's value tables have six slots at 20/20/20/15/15/10
+    // (some repeat a number: Attack 6, 6, 9, 9, 9, 12 is 6 at 40%, 9 at 50%, 12 at 10%), three at 40/35/25, or one.
+    private static readonly int[] Six = { 20, 20, 20, 15, 15, 10 }, Three = { 40, 35, 25 }, One = { 100 };
+
+    // One word: its on-screen name and unit, its chance by grade (percent of the Line Type table, 0 = the word does not come at that
+    // grade), the shape and the numbers of each grade (null = does not come), and the stat records it gives. A dual stat also has its
+    // second stat and the second number of each slot.
+    private sealed record Def(string Name, string Unit, double[] Weight, int[] Shape, int[]?[] Values, StatKey[] Keys, StatValueType Type,
+        string? SubName = null, StatKey? SubKey = null, int[][]? Subs = null);
+
+    // The numbers of a six-slot word from grade `from` on: first + grade steps of gradeStep + slot steps of `step`.
+    private static int[]?[] Grades(int from, int first, int gradeStep, int step = 1) =>
+        Enumerable.Range(0, 4).Select(g => g < from ? null : Enumerable.Range(0, 6).Select(i => first + (g - from) * gradeStep + i * step).ToArray()).ToArray();
+
+    // The one table of the words (T-20261210111041): the wiki's Line Type Probability (Weight, Rare / Epic / Unique / Legendary) and Line Value
+    // Probability (Shape and Values), in the wiki's order. A new word needs only its row here.
+    private static readonly Dictionary<AbilityKind, Def> Defs = BuildDefs();
+
+    private static Dictionary<AbilityKind, Def> BuildDefs()
     {
-        [AbilityKind.Int] = new (int, int)?[] { (5, 10), (15, 20), (25, 30), (35, 40) },
-        [AbilityKind.AllStats] = new (int, int)?[] { (5, 10), (15, 20), (25, 30), (35, 40) },
-        [AbilityKind.Matt] = new (int, int)?[] { null, (6, 12), (15, 21), (27, 30) },
-        [AbilityKind.Boss] = new (int, int)?[] { null, null, (5, 10), (15, 20) },
-        [AbilityKind.CritRate] = new (int, int)?[] { null, (5, 10), (15, 20), (25, 30) },
-        [AbilityKind.BuffDuration] = new (int, int)?[] { (7, 13), (19, 25), (32, 38), (44, 50) },
-        [AbilityKind.CooldownSkip] = new (int, int)?[] { null, null, (5, 10), (15, 20) },
-    };
+        var d = new Dictionary<AbilityKind, Def>();
+        var stats = new[] { (AbilityKind.Str, StatKey.STR, "STR"), (AbilityKind.Dex, StatKey.DEX, "DEX"), (AbilityKind.Int, StatKey.INT, "INT"), (AbilityKind.Luk, StatKey.LUK, "LUK") };
+        var single = new[] { 3.8927, 4.1705, 4.2254, 4.1628 };
+        foreach (var (kind, key, name) in stats)
+            d[kind] = new Def(name, "", single, Six, Grades(0, 5, 10), new[] { key }, StatValueType.FINAL_FLAT);
+        // The twelve pairs: every ordered pair of two different stats, the first stat of the pair takes the main number. The wiki lists them
+        // as STR,DEX STR,INT STR,LUK DEX,INT DEX,LUK INT,LUK and then the same six reversed.
+        var pairs = new List<(int First, int Second)>();
+        for (int a = 0; a < 4; a++) for (int b = a + 1; b < 4; b++) pairs.Add((a, b));
+        pairs.AddRange(pairs.Select(p => (p.Second, p.First)).ToList());
+        var dual = new[] { 3.8927, 3.8925, 3.7559, 3.2377 };
+        var subs = Enumerable.Range(0, 4).Select(g => Enumerable.Range(0, 6).Select(i => 3 + g * 5 + i / 2).ToArray()).ToArray(); // 3 3 4 4 5 5, 8 8 9 9 10 10, ...
+        for (int i = 0; i < pairs.Count; i++)
+        {
+            var (first, second) = (stats[pairs[i].First], stats[pairs[i].Second]);
+            d[FirstPair + i] = new Def(first.Item3, "", dual, Six, Grades(0, 5, 10), new[] { first.Item2 }, StatValueType.FINAL_FLAT, second.Item3, second.Item2, subs);
+        }
+        d[AbilityKind.AllStats] = new Def("All Stats", "", new[] { 3.4602, 2.7804, 1.8779, 1.8501 }, Six, Grades(0, 5, 10),
+            new[] { StatKey.STR, StatKey.DEX, StatKey.INT, StatKey.LUK }, StatValueType.FINAL_FLAT);
+        var hp = new[] { 3.7197, 2.7804, 2.3474, 1.8501 };
+        d[AbilityKind.MaxHp] = new Def("Max HP", "", hp, Six, Grades(0, 75, 150, 15), new[] { StatKey.MAX_HP }, StatValueType.FLAT);
+        d[AbilityKind.MaxMp] = new Def("Max MP", "", hp, Six, Grades(0, 75, 150, 15), new[] { StatKey.MAX_MP }, StatValueType.FLAT);
+        var hpPct = new[] { 0, 0, 1.8779, 1.8501 };
+        d[AbilityKind.MaxHpPct] = new Def("Max HP", "%", hpPct, Six, Grades(2, 5, 10), new[] { StatKey.MAX_HP }, StatValueType.PERCENT);
+        d[AbilityKind.MaxMpPct] = new Def("Max MP", "%", hpPct, Six, Grades(2, 5, 10), new[] { StatKey.MAX_MP }, StatValueType.PERCENT);
+        // Attack and Magic ATT: Epic 6 6 9 9 9 12, Unique 15 18 18 18 21 21, Legendary 27 27 27 30 30 30 (the wiki's slots).
+        var attack = new int[]?[] { null, new[] { 6, 6, 9, 9, 9, 12 }, new[] { 15, 18, 18, 18, 21, 21 }, new[] { 27, 27, 27, 30, 30, 30 } };
+        var attackW = new[] { 0, 1.8536, 1.4085, 2.3127 };
+        d[AbilityKind.Att] = new Def("ATT", "", attackW, Six, attack, new[] { StatKey.ATT }, StatValueType.FINAL_FLAT);
+        d[AbilityKind.Matt] = new Def("Magic ATT", "", attackW, Six, attack, new[] { StatKey.MATT }, StatValueType.FINAL_FLAT);
+        d[AbilityKind.CritRate] = new Def("Critical Rate", "%", new[] { 0, 0.9268, 0.4695, 0.4625 }, Six, Grades(1, 5, 10), new[] { StatKey.CRIT_RATE }, StatValueType.FLAT);
+        d[AbilityKind.AttackSpeed] = new Def("Attack Speed", "", new[] { 0, 0, 0, 0.4625 }, One, new int[]?[] { null, null, null, new[] { 1 } }, new[] { StatKey.ATTACK_SPEED }, StatValueType.FLAT);
+        d[AbilityKind.Boss] = new Def("Boss Monster Damage", "%", new[] { 0, 0, 0.9390, 2.3127 }, Six, Grades(2, 5, 10), new[] { StatKey.BOSS_PCT }, StatValueType.FLAT);
+        var monster = new int[]?[] { new[] { 2, 2, 3 }, new[] { 4, 5, 5 }, new[] { 7, 7, 8 }, new[] { 9, 10, 10 } }; // 2 at 75%, 3 at 25%, ...
+        var monsterW = new[] { 3.02768, 2.7804, 1.8779, 1.8501 };
+        d[AbilityKind.NormalDamage] = new Def("Normal Monster Damage", "%", monsterW, Three, monster, new[] { StatKey.NORMAL_PCT }, StatValueType.FLAT);
+        d[AbilityKind.StatusDamage] = new Def("Abnormal Status Damage", "%", monsterW, Three, monster, new[] { StatKey.STATUS_DAMAGE_PCT }, StatValueType.FLAT);
+        d[AbilityKind.CooldownSkip] = new Def("Cooldown Skip Chance", "%", new[] { 0, 0, 1.8779, 1.8501 }, Six, Grades(2, 5, 10), new[] { StatKey.COOLDOWN_SKIP_PCT }, StatValueType.FLAT);
+        var buff = new int[]?[] { new[] { 7, 8, 9, 10, 12, 13 }, new[] { 19, 20, 22, 23, 24, 25 }, new[] { 32, 33, 34, 35, 37, 38 }, new[] { 44, 45, 47, 48, 49, 50 } };
+        d[AbilityKind.BuffDuration] = new Def("Buff Duration", "%", new[] { 3.4602, 1.3902, 0.9390, 0.9251 }, Six, buff, new[] { StatKey.BUFF_DURATION_PCT }, StatValueType.FLAT);
+        return d;
+    }
 
-    // The words a line shows: the name and the unit after the number (the format is 未核实: the wiki words, not a WZ string; the WZ has no
-    // Inner Ability text). A new word needs only its row here and in Ranges (and its stat records in Modifiers); the window reads LineText.
-    private static readonly Dictionary<AbilityKind, (string Name, string Unit)> Words = new()
+    // One line as the page writes it: "INT +15", "Boss Monster Damage +7%", "STR +10, DEX +5".
+    public static string LineText(AbilityLine line)
     {
-        [AbilityKind.Int] = ("INT", ""),
-        [AbilityKind.AllStats] = ("All Stats", ""),
-        [AbilityKind.Matt] = ("Magic ATT", ""),
-        [AbilityKind.Boss] = ("Boss Monster Damage", "%"),
-        [AbilityKind.CritRate] = ("Critical Rate", "%"),
-        [AbilityKind.BuffDuration] = ("Buff Duration", "%"),
-        [AbilityKind.CooldownSkip] = ("Cooldown Skip Chance", "%"),
-    };
+        var def = Defs[line.Kind];
+        string text = $"{def.Name} +{line.Value}{def.Unit}";
+        return def.SubName == null ? text : $"{text}, {def.SubName} +{SubValue(line)}";
+    }
 
-    // One line as the page writes it: "INT +15", "Boss Monster Damage +7%".
-    public static string LineText(AbilityLine line) => $"{Words[line.Kind].Name} +{line.Value}{Words[line.Kind].Unit}";
+    // The numbers a word can take at a grade, with the chance (percent) of each slot; null = the word does not come at that grade.
+    public static (int Value, int Pct)[]? Slots(AbilityKind kind, PotentialGrade grade) =>
+        Defs[kind].Values[(int)grade - 1]?.Zip(Defs[kind].Shape, (value, pct) => (value, pct)).ToArray();
 
-    public static (int Min, int Max)? Range(AbilityKind kind, PotentialGrade grade) => Ranges[kind][(int)grade - 1];
+    // The chance of a word at a grade, in percent of the whole Line Type table (the words that are not in this table are missing from the
+    // sum, so a draw shares the chance among the words that are).
+    public static double Weight(AbilityKind kind, PotentialGrade grade) => Defs[kind].Weight[(int)grade - 1];
 
     // The words a line of that grade can carry.
-    public static AbilityKind[] Pool(PotentialGrade grade) => Ranges.Keys.Where(k => Range(k, grade) != null).ToArray();
+    public static AbilityKind[] Pool(PotentialGrade grade) => Defs.Keys.Where(k => Weight(k, grade) > 0).ToArray();
+
+    // The second number of a dual stat: the slot of the main number gives it (this needs the main numbers of one grade to be all different, which they are).
+    private static int SubValue(AbilityLine line)
+    {
+        var def = Defs[line.Kind];
+        return def.Subs![(int)line.Grade - 1][Array.IndexOf(def.Values[(int)line.Grade - 1]!, line.Value)];
+    }
+
+    // A weighted draw: the index of the item the roll lands on.
+    private static int Pick(IReadOnlyList<double> weights, Random rng)
+    {
+        double roll = rng.NextDouble() * weights.Sum();
+        for (int i = 0; i < weights.Count - 1; i++)
+        {
+            roll -= weights[i];
+            if (roll < 0) return i;
+        }
+        return weights.Count - 1;
+    }
+
+    // The word of a line: by the Line Type chances of that grade, without the words in `used` (the rest share the chance again).
+    internal static AbilityKind DrawKind(PotentialGrade grade, ISet<AbilityKind> used, Random rng)
+    {
+        var pool = Pool(grade).Where(k => !used.Contains(k)).ToArray();
+        return pool[Pick(pool.Select(k => Weight(k, grade)).ToArray(), rng)];
+    }
+
+    // The number of a line: by the Line Value chances of that word at that grade.
+    internal static int DrawValue(AbilityKind kind, PotentialGrade grade, Random rng)
+    {
+        var slots = Slots(kind, grade)!;
+        return slots[Pick(slots.Select(slot => (double)slot.Pct).ToArray(), rng)].Value;
+    }
 
     // What a reroll costs: by the total grade and how many lines are locked.
     public static long RerollCost(PotentialGrade grade, int locked) => Cost[(int)grade - 1][locked];
@@ -98,9 +197,9 @@ public static class InnerAbility
             chara.AbilityGrade = PotentialGrade.Epic;
             chara.AbilityLines = new List<AbilityLine>
             {
-                new() { Kind = AbilityKind.AllStats, Value = Range(AbilityKind.AllStats, PotentialGrade.Epic)!.Value.Min, Grade = PotentialGrade.Epic },
-                new() { Kind = AbilityKind.AllStats, Value = Range(AbilityKind.AllStats, PotentialGrade.Rare)!.Value.Min, Grade = PotentialGrade.Rare },
-                new() { Kind = AbilityKind.AllStats, Value = Range(AbilityKind.AllStats, PotentialGrade.Rare)!.Value.Min, Grade = PotentialGrade.Rare },
+                new() { Kind = AbilityKind.AllStats, Value = Slots(AbilityKind.AllStats, PotentialGrade.Epic)![0].Value, Grade = PotentialGrade.Epic },
+                new() { Kind = AbilityKind.AllStats, Value = Slots(AbilityKind.AllStats, PotentialGrade.Rare)![0].Value, Grade = PotentialGrade.Rare },
+                new() { Kind = AbilityKind.AllStats, Value = Slots(AbilityKind.AllStats, PotentialGrade.Rare)![0].Value, Grade = PotentialGrade.Rare },
             };
         }
         chara.Honor ??= StartHonor;
@@ -113,8 +212,8 @@ public static class InnerAbility
     // One reroll. locked[i] keeps line i (word, number and grade) as it is. It fails, changing nothing, when more than two lines are
     // locked or a locked line is Rare or Epic (CannotLock), or the Honor EXP does not cover the cost (NotEnoughHonor). Otherwise the
     // cost comes off; with no line locked the total grade may climb one step (UpgradePct); line 1 takes the total grade, lines 2 and 3
-    // the grade of its spread; each free line draws a word of its grade that no other line of this reroll has (the locked lines
-    // count), then a number of the word's range. The characters must have been through EnsureDefaults.
+    // the grade of its spread; each free line draws a word of its grade by the wiki's chances that no other line of this reroll has
+    // (the locked lines count), then a number of the word by the wiki's chances. The characters must have been through EnsureDefaults.
     public static AbilityResult Reroll(CharaSlot chara, bool[] locked, Random rng)
     {
         var old = chara.AbilityLines!;
@@ -132,11 +231,9 @@ public static class InnerAbility
         {
             if (locked[i]) { lines.Add(old[i]); continue; }
             var lineGrade = i == 0 ? grade : LineGrade(grade, rng);
-            var pool = Pool(lineGrade).Where(k => !used.Contains(k)).ToArray();
-            var kind = pool[rng.Next(pool.Length)];
+            var kind = DrawKind(lineGrade, used, rng);
             used.Add(kind);
-            var (min, max) = Range(kind, lineGrade)!.Value;
-            lines.Add(new AbilityLine { Kind = kind, Value = rng.Next(min, max + 1), Grade = lineGrade });
+            lines.Add(new AbilityLine { Kind = kind, Value = DrawValue(kind, lineGrade, rng), Grade = lineGrade });
         }
         chara.Honor -= cost;
         chara.AbilityGrade = grade;
@@ -150,28 +247,20 @@ public static class InnerAbility
         return rng.Next(100) < lowPct ? low : high;
     }
 
-    // The stat records of the character's lines (none for an old save before the defaults are filled). Intelligence, All Stats (one record
-    // for each of the four stats; there is no All Stats key) and Magic ATT are final fixed values like the Hyper Stats; Boss damage, Critical
-    // Rate, Buff Duration and Cooldown Skip add to their key (FLAT). Cooldown Skip has no reader in the fight yet (not a bug).
+    // The stat records of the character's lines (none for an old save before the defaults are filled), each in the bucket of its Def row:
+    // the attributes, ATT and Magic ATT are final fixed values like the Hyper Stats; Max HP / MP are fixed (FLAT) or percent (PERCENT); the
+    // damage words (Boss, normal monsters, Abnormal Status), Critical Rate, Buff Duration, Cooldown Skip and Attack Speed (+1 stage) add to
+    // their key (FLAT). A dual stat gives two records, the second stat with the smaller number.
     public static IEnumerable<StatModifier> Modifiers(CharaSlot chara)
     {
         if (chara.AbilityLines is not { } lines) yield break;
         foreach (var line in lines)
         {
-            StatKey[] keys;
-            var type = StatValueType.FLAT;
-            switch (line.Kind)
-            {
-                case AbilityKind.Int: keys = new[] { StatKey.INT }; type = StatValueType.FINAL_FLAT; break;
-                case AbilityKind.AllStats: keys = new[] { StatKey.STR, StatKey.DEX, StatKey.INT, StatKey.LUK }; type = StatValueType.FINAL_FLAT; break;
-                case AbilityKind.Matt: keys = new[] { StatKey.MATT }; type = StatValueType.FINAL_FLAT; break;
-                case AbilityKind.Boss: keys = new[] { StatKey.BOSS_PCT }; break;
-                case AbilityKind.CritRate: keys = new[] { StatKey.CRIT_RATE }; break;
-                case AbilityKind.BuffDuration: keys = new[] { StatKey.BUFF_DURATION_PCT }; break;
-                default: keys = new[] { StatKey.COOLDOWN_SKIP_PCT }; break;
-            }
-            foreach (var key in keys)
-                yield return new(key, type, line.Value, StatSource.InnerAbility, "Inner Ability");
+            var def = Defs[line.Kind];
+            foreach (var key in def.Keys)
+                yield return new(key, def.Type, line.Value, StatSource.InnerAbility, "Inner Ability");
+            if (def.SubKey is { } sub)
+                yield return new(sub, def.Type, SubValue(line), StatSource.InnerAbility, "Inner Ability");
         }
     }
 }
