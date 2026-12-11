@@ -14,7 +14,7 @@ namespace MushTown.Server;
 // The server also owns the mobs (a MobWorld): clients entering a map get its
 // spawns, and each Attack is judged from the sender's last State and
 // broadcast as MobHit (clients drop hits for other maps, like states).
-// All socket work runs on background tasks; the host only calls Start/Dispose.
+// Accepting peers, reading packets and ticking run on background tasks.
 public sealed partial class GameServer : IDisposable
 {
     private sealed class Client
@@ -27,6 +27,9 @@ public sealed partial class GameServer : IDisposable
     private readonly int _port;
     private readonly Action<Exception> _onFatal;
     private readonly MobWorld _mobs;
+    private readonly string _settingsPath;
+    private readonly object _rateSaveLock = new(); // saves and publishes rates without waiting for any socket
+    private volatile WorldRates _savedRates; // host display; the world applies this only under _mobLock
     private readonly object _mobLock = new(); // guards _names/_questLogs and the MobWorld, which holds the players too (their place, away flag and combat stats per client: missing = beginner default) (read loops run per client)
     private TcpListener? _listener;
     private CancellationTokenSource? _cts;
@@ -41,9 +44,40 @@ public sealed partial class GameServer : IDisposable
         _log = log;
         _onFatal = onFatal ?? (ex => ExceptionDispatchInfo.Capture(ex).Throw());
         _port = port;
-        _mobs = new MobWorld(assetsDir);
+        _settingsPath = Path.Combine(Path.GetDirectoryName(assetsDir)!, "data", "settings.json");
+        _mobs = new MobWorld(assetsDir, GameSettings.Load(_settingsPath).Rates);
+        _savedRates = _mobs.Rates;
         LoadQuestDefs(assetsDir);
     }
+
+    public WorldRates Rates => _savedRates;
+
+    // Only the client that owns this in-process server can call this. There is no peer message to set rates.
+    public void SetWorldRates(WorldRates rates)
+    {
+        lock (_rateSaveLock)
+        {
+            if (rates == _savedRates) return;
+            GameSettings.Save(_settingsPath, settings => settings.Rates = rates);
+            _savedRates = rates;
+        }
+    }
+
+    // Called at world boundaries under _mobLock. A kill and its rewards use the same rates.
+    private void ApplySavedRates()
+    {
+        var rates = _savedRates;
+        if (rates == _mobs.Rates) return;
+        _mobs.Rates = rates;
+        Broadcast(RatesFrame(rates));
+    }
+
+    private static byte[] RatesFrame(WorldRates rates) => Net.Encode(Net.WorldRates, w =>
+    {
+        w.Write((byte)rates.Meso);
+        w.Write((byte)rates.Exp);
+        w.Write((byte)rates.Drop);
+    });
 
     public void Start()
     {
@@ -70,6 +104,7 @@ public sealed partial class GameServer : IDisposable
                 await Task.Delay(TickMs, ct);
                 lock (_mobLock)
                 {
+                    ApplySavedRates();
                     var players = _mobs.Players.Snapshot();
                     var ev = _mobs.Tick(TickMs, players);
                     foreach (var s in ev.Strikes) // the balls that arrived: their damage lands now
@@ -130,17 +165,29 @@ public sealed partial class GameServer : IDisposable
                 continue;
             }
             tcp.NoDelay = true;
+            using var closeWhenCancelled = ct.Register(tcp.Close);
             int id = Interlocked.Increment(ref _nextId);
             var client = new Client { Tcp = tcp };
-            _clients[id] = client;
             _log($"client {id} connected");
-            Send(client, Net.Encode(Net.Welcome, w => w.Write(id)));
-            lock (_mobLock) // the newcomer needs its peers' tags (states carry no names)
+            lock (_mobLock) // the new peer gets its initial rates before a later change can broadcast
+            {
+                if (ct.IsCancellationRequested) break;
+                ApplySavedRates();
+                if (ct.IsCancellationRequested) break;
+                if (!Send(client, Net.Encode(Net.Welcome, w => w.Write(id))) ||
+                    !Send(client, RatesFrame(_mobs.Rates)))
+                {
+                    tcp.Close();
+                    continue;
+                }
+                _clients[id] = client;
                 foreach (var kv in _names)
                     Send(client, NameFrame(kv.Key, kv.Value.name, kv.Value.plate));
+            }
             // the newcomer's map is unknown until its first State; live states
             // fill peers in within a frame, so no history is sent here
-            _ = Task.Run(() => ReadLoop(id, client, ct), ct);
+            // Run cleanup even if shutdown happened while the reader was being handed off.
+            _ = Task.Run(() => ReadLoop(id, client, ct));
         }
     }
 

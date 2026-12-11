@@ -47,6 +47,7 @@ public sealed partial class GameServer
             if (!_mobs.Players.TryGetPos(id, out var p)) return; // no State yet: nothing to judge from
             if (!_mobs.Players.TryGetBuild(id, out var build)) build = Progression.Beginner;
             if (build.WeaponAtk <= 0) return; // empty hand: the swing was a client bug or a foreign client
+            ApplySavedRates();
             foreach (var h in _mobs.Strike(p.map, p.x, p.y, p.facing, Random.Shared, build, id))
                 BroadcastHit(h, id);
             SendEvents(SwingEvents);
@@ -81,6 +82,7 @@ public sealed partial class GameServer
             }), id);
             if (!damage) return; // utility/buff: the effect is the whole message
             if (!_mobs.Players.TryGetBuild(id, out var build)) build = Progression.Beginner;
+            ApplySavedRates();
             foreach (var h in _mobs.SkillStrike(p.map, p.x, p.y, p.facing, Random.Shared, build, skill, pct, id))
                 BroadcastHit(h, id);
             SendEvents(CastEvents);

@@ -308,7 +308,11 @@ public partial class MushTownGame
             var aim = WzSkillStats.ArcaneAim(_wzSkills);
             if (_rng.NextDouble() * 100 < aim.prop) _fighter.AddArcaneStack(aim.maxStacks);
         }
-        if (settle && hpLeft == 0 && mine) { GainExp(exp); if (!QuestServer()) BumpQuestKills(m.Mob); } // net kills come back as QuestKill deltas
+        if (settle && hpLeft == 0 && mine)
+        {
+            GainExp(_localWorld?.KillExp(exp, CurrentBuild()) ?? exp);
+            if (!QuestServer()) BumpQuestKills(m.Mob); // net kills come back as QuestKill deltas
+        }
     }
 
     // One AI step: snap the pose, face along. hit1/die1 own the pose until
@@ -346,7 +350,8 @@ public partial class MushTownGame
     // then re-list the view (map switches re-list; kills re-plant on timers).
     private void StartLocalWorld()
     {
-        _localWorld = new MobWorld(_assetsDir);
+        _settings.Rates = GameSettings.Load(_settingsPath).Rates;
+        _localWorld = new MobWorld(_assetsDir, _settings.Rates);
         RefreshLocalMobs();
     }
 

@@ -257,7 +257,7 @@ public class MobAiTests
         Assert.AreEqual(100f, world.MobsOn(7)[0].Y);
     }
 
-    // A kill plants a grave and mesos (10-30, always). The grave re-plants a
+    // A kill plants a grave and mesos (600-1800 at the default rates). The grave re-plants a
     // fresh body at home after 10s, under a new uid.
     [TestMethod]
     public void Kill_DropsMesosAndRespawnsAfter10s()
@@ -273,7 +273,7 @@ public class MobAiTests
         var fresh = world.TakeDrops();
         Assert.IsTrue(fresh.Count >= 1);
         Assert.AreEqual(DropKind.Mesos, fresh[0].Kind);
-        Assert.IsTrue(fresh[0].Amount is >= 10 and <= 30);
+        Assert.IsTrue(fresh[0].Amount is >= 600 and <= 1_800);
         Assert.AreEqual(1, fresh[0].Count);
         Assert.AreEqual(7, fresh[0].Map);
         Assert.AreEqual(0, world.TakeDrops().Count); // drained: second take is empty
@@ -287,8 +287,8 @@ public class MobAiTests
         Assert.AreEqual(1, spawns[0].Hp);
     }
 
-    // Boss kill: a fat purse (150-300 mesos, 2 reds, 1 blue, the mop) and
-    // a 5-min grave (normals pay 10-30 and re-plant in 10s).
+    // Boss kill: a fat purse (9000-18000 mesos, 2 reds, 1 blue, the mop) and
+    // a 5-min grave (normals re-plant in 10s).
     [TestMethod]
     public void Boss_KillDropsPurseAndRespawnsAfter5Min()
     {
@@ -303,7 +303,7 @@ public class MobAiTests
         var fresh = world.TakeDrops();
         Assert.AreEqual(4, fresh.Count);
         Assert.AreEqual(DropKind.Mesos, fresh[0].Kind);
-        Assert.IsTrue(fresh[0].Amount is >= 150 and <= 300);
+        Assert.IsTrue(fresh[0].Amount is >= 9_000 and <= 18_000);
         Assert.AreEqual(DropKind.Item, fresh[1].Kind);
         Assert.AreEqual(ItemData.RedPotion, fresh[1].Id);
         Assert.AreEqual(2, fresh[1].Count);
@@ -469,6 +469,7 @@ public class MobAiTests
             using var assets = new TempAssets();
             assets.AddMap(7, """[{"MobId":100000,"X":100,"Cy":100}]""", Flat);
             assets.AddMob(100000, 1);
+            assets.AddDrops(100000, """[{"Item":2000000,"Chance":0.01,"Count":1},{"Item":2000003,"Chance":0.004,"Count":1}]"""); // 10% and 4% at the default Drop rate
             var world = new MobWorld(assets.Dir);
             world.EnterMap(7);
             world.Strike(7, 60, 100, true, new Random(seed), Progression.Beginner);

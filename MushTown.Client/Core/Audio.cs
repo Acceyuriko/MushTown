@@ -1,4 +1,3 @@
-using System.Text.Json;
 using Microsoft.Xna.Framework.Audio;
 using MushTown.Shared;
 
@@ -13,12 +12,11 @@ public partial class MushTownGame
     private readonly Dictionary<string, SoundEffect?> _enhanceSfx = new(); // the enhancement show sounds, read on first use
     private readonly Dictionary<string, (SoundEffect Effect, SoundEffectInstance Instance)> _enhanceLoops = new(); // the full-screen loops, held only while a show runs
     private int _sfxVol = 80;
-    private string _settingsPath = "";
-    private GameSettings _settings = new(); // the file as read: a save writes it back with the two volumes, so the other fields (ExpRate) survive
+    private readonly string _settingsPath;
+    private GameSettings _settings = new();
 
     private void LoadAudio()
     {
-        _settingsPath = Path.Combine(Path.GetDirectoryName(_savesPath)!, "settings.json");
         LoadSettings();
         foreach (string key in SoundKey.Sfx)
             _sfx[key] = Wav.Load(Path.Combine(_assetsDir, "sound", key + ".wav"));
@@ -26,23 +24,18 @@ public partial class MushTownGame
 
     private void LoadSettings()
     {
-        try
-        {
-            var json = JsonSerializer.Deserialize<GameSettings>(File.ReadAllText(_settingsPath));
-            if (json == null) return;
-            _settings = json;
-            _bgm.Volume = json.Bgm;
-            _sfxVol = Math.Clamp(json.Sfx, 0, 100);
-        }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException) { }
+        _settings = GameSettings.Load(_settingsPath);
+        _bgm.Volume = _settings.Bgm;
+        _sfxVol = Math.Clamp(_settings.Sfx, 0, 100);
     }
 
     private void SaveSettings()
     {
-        Directory.CreateDirectory(Path.GetDirectoryName(_settingsPath)!); // fresh checkouts have no data/ yet (SaveStore.Save does the same)
-        _settings.Bgm = _bgm.Volume;
-        _settings.Sfx = _sfxVol;
-        File.WriteAllText(_settingsPath, JsonSerializer.Serialize(_settings));
+        GameSettings.Save(_settingsPath, settings =>
+        {
+            settings.Bgm = _bgm.Volume;
+            settings.Sfx = _sfxVol;
+        });
     }
 
     private bool _firstFrameDrawn; // the first Draw has run (its frame is shown when the loop presents it)

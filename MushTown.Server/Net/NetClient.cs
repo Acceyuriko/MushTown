@@ -53,7 +53,9 @@ public sealed class NetClient : IDisposable
 
     public int PlayerId { get; private set; }
     private volatile bool _connected; // written by the read task, read by the game loop
+    private volatile WorldRates? _rates;
     public bool Connected { get => _connected; private set => _connected = value; }
+    public WorldRates? Rates => _rates;
 
     public NetClient(Action<string> log)
     {
@@ -419,6 +421,11 @@ public sealed class NetClient : IDisposable
 
     private void Enqueue(byte[] p)
     {
+        if (p[0] == Net.WorldRates && p.Length == 4)
+        {
+            _rates = new WorldRates(p[1], p[2], p[3]);
+            return;
+        }
         if (p[0] == Net.State && p.Length == 20 && p[17] < Net.Actions.Length)
             _events.Enqueue(new RemoteEvent(false,
                 BitConverter.ToInt32(p, 1), BitConverter.ToInt32(p, 5),

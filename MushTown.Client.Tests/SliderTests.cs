@@ -72,7 +72,7 @@ public class SliderTests
     // A slider on a track whose left edge is at x, in a scene so Rect.Screen has a value.
     private static Slider Build(Scene scene, int x, Func<int> volume, Action<int> set, Action released)
     {
-        var slider = new Slider(volume, set, released);
+        var slider = new Slider(() => volume(), set, released);
         var track = new GameObject();
         track.Add(new Rect(new Rectangle(x, 0, TrackW, 22)));
         track.Add(slider);

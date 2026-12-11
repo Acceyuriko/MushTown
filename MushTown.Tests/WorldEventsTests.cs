@@ -168,7 +168,11 @@ public class WorldEventsTests
     private static (TcpClient Client, int Id) Connect(int port)
     {
         var raw = new TcpClient("127.0.0.1", port) { ReceiveTimeout = 5000 };
-        return (raw, BitConverter.ToInt32(ReadFrame(raw.GetStream()), 1));
+        var stream = raw.GetStream();
+        var welcome = ReadFrame(stream);
+        Assert.AreEqual(Net.Welcome, welcome[0]);
+        Assert.AreEqual(Net.WorldRates, ReadFrame(stream)[0]);
+        return (raw, BitConverter.ToInt32(welcome, 1));
     }
 
     private const System.Reflection.BindingFlags Priv = System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static;

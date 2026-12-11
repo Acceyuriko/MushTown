@@ -105,9 +105,12 @@ public sealed class MobWorld
 
     private readonly HitPipeline _pipeline; // every hit on a mob (swing, skill hit, DoT tick) is calculated here, in one order
     private readonly SymbolDrops _symbols; // the Arcane Symbols a kill can drop (T-20261114000523)
+    private volatile WorldRates _rates;
+    public WorldRates Rates { get => _rates; set => _rates = value; }
 
-    public MobWorld(string assetsDir)
+    public MobWorld(string assetsDir, WorldRates? rates = null)
     {
+        _rates = rates ?? GameSettings.Load(Path.Combine(Path.GetDirectoryName(assetsDir)!, "data", "settings.json")).Rates;
         _ = ServerSkills.Default; // the table of the server skills is built here: a bad one (two skills with one id, two listeners with one order) fails when the world is made, not at the first cast
         _world = new World(assetsDir);
         _uids = _world.Uids;
@@ -123,7 +126,7 @@ public sealed class MobWorld
         _world.Dots.Run = DotPass;
         _lives = new LiveOf<Mob>(_mobs);
         _symbols = new SymbolDrops(assetsDir);
-        _pipeline = new HitPipeline(_assets.Wz, _lives, (m, rng, attacker) => { _mobs.Remove(m); Bury(m, rng, attacker); }, FlushMarks,
+        _pipeline = new HitPipeline(_assets.Wz, _lives, (m, rng, attacker, build) => { _mobs.Remove(m); Bury(m, rng, attacker, build); }, FlushMarks,
             map => _maps[map].Info.BarrierArc);
     }
 
@@ -982,23 +985,35 @@ public sealed class MobWorld
         foreach (var (attacker, stacks) in changes) Events.Raise(new MarkEvent(m.Uid, stacks, attacker));
     }
 
+    public long KillExp(long baseExp, Build build) => ExpWithBonus(WorldExp(baseExp), build);
+
+    internal decimal WorldExp(long baseExp) => (decimal)baseExp * Rates.Exp;
+
+    internal static long ExpWithBonus(decimal worldExp, Build build) =>
+        RewardStats.Amount(worldExp * RewardStats.Factor(build, RewardStats.ExpPct));
+
     // One death's aftermath (swings and skills share it): a grave at home
     // for the respawn timer, plus the kill's drops.
-    private void Bury(Mob m, Random rng, int attacker)
+    private void Bury(Mob m, Random rng, int attacker, Build build)
     {
         _graves.Add(new Grave { Map = m.Map, Mob = m.MobId, X = m.HomeX, Y = m.HomeY, MsLeft = m.Boss ? BossRespawnMs : RespawnMs, Due = GraveReplants });
-        DropKill(m, rng, attacker);
+        DropKill(m, rng, attacker, build);
     }
 
     // One kill's loot (the Loot act): the table rolls once, bonus lines
     // append, then the whole payout lays out as one row around the corpse
     // (EnterMap loads every spawned mob's table; lives only exist after it).
-    private void DropKill(Mob m, Random rng, int attacker)
+    private void DropKill(Mob m, Random rng, int attacker, Build build)
     {
-        var payouts = _assets.DropTable(m.MobId).Roll(rng);
+        const int heroicMeso = 6;
+        if (Players.TryGetBuild(attacker, out var latest)) build = latest;
+        var rates = Rates;
+        decimal mesoFactor = rates.Meso * RewardStats.Factor(build, RewardStats.MesoPct) * heroicMeso;
+        double dropFactor = rates.Drop * (double)RewardStats.Factor(build, RewardStats.DropPct);
+        var payouts = _assets.DropTable(m.MobId).Roll(rng, mesoFactor, dropFactor, rates.Exp);
         if (BonusDrops != null) payouts.AddRange(BonusDrops(m.MobId, attacker));
         // The Arcane Symbol of the map's area (T-20261114000523): at most one a kill, on the six Arcane River areas only.
-        int symbol = _symbols.Roll(m.Map, rng);
+        int symbol = _symbols.Roll(m.Map, rng, rates.Exp);
         if (symbol > 0) payouts.Add((DropKind.Item, symbol, 1, 0));
         PlacePayouts(m, payouts, rng);
     }

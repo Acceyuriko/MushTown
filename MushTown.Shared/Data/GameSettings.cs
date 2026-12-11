@@ -1,12 +1,75 @@
+using System.Text.Json;
+using System.Text.Json.Serialization;
+
 namespace MushTown.Shared;
 
-// data/settings.json: the player's settings. Bgm/Sfx are the two volumes; ExpRate is the EXP multiplier the Arcane
-// Symbol drop rate scales with (T-20261114000523; the settings window that edits it is a later ticket). The game plays at
-// 1x EXP today (Progression.ApplyExp adds a mob's EXP as it is), so ExpRate is 1; the ticket that turns the EXP rate on
-// sets it to 10. A field the file does not have keeps its default, so an old file still reads.
+// data/settings.json keeps local volume preferences and the rates for a world hosted on this machine.
 public sealed class GameSettings
 {
+    private static readonly Mutex SaveLock = new(false, "MushTown.GameSettings");
+
     public int Bgm { get; set; } = 80;
     public int Sfx { get; set; } = 80;
-    public int ExpRate { get; set; } = 1;
+    public int MesoRate { get; set; } = WorldRates.DefaultRate;
+    public int ExpRate { get; set; } = WorldRates.DefaultRate;
+    public int DropRate { get; set; } = WorldRates.DefaultRate;
+
+    [JsonIgnore]
+    public WorldRates Rates
+    {
+        get => new(MesoRate, ExpRate, DropRate);
+        set => (MesoRate, ExpRate, DropRate) = (value.Meso, value.Exp, value.Drop);
+    }
+
+    public static GameSettings Load(string path)
+    {
+        try
+        {
+            using var input = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+            using var json = JsonDocument.Parse(input);
+            var settings = json.RootElement.Deserialize<GameSettings>() ?? new GameSettings();
+            if (settings.ExpRate == 1 && !json.RootElement.TryGetProperty(nameof(MesoRate), out _) &&
+                !json.RootElement.TryGetProperty(nameof(DropRate), out _))
+                settings.ExpRate = WorldRates.DefaultRate; // the first Symbol drop settings saved the old 1x default
+            settings.Rates = settings.Rates;
+            return settings;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException)
+        {
+            return new GameSettings();
+        }
+    }
+
+    // A host and its guests can run on the same PC. Each write retains the fields last saved by the other process.
+    public static GameSettings Save(string path, Action<GameSettings> change)
+    {
+        try { SaveLock.WaitOne(); }
+        catch (AbandonedMutexException) { } // the previous writer exited; the old file is still safe
+        try
+        {
+            var settings = Load(path);
+            change(settings);
+            Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+            string temp = path + ".tmp";
+            File.WriteAllText(temp, JsonSerializer.Serialize(settings));
+            File.Move(temp, path, overwrite: true);
+            return settings;
+        }
+        finally { SaveLock.ReleaseMutex(); }
+    }
+}
+
+public sealed record WorldRates
+{
+    public const int Min = 5, Max = 100, Step = 5, DefaultRate = 10;
+    public static WorldRates Default { get; } = new(DefaultRate, DefaultRate, DefaultRate);
+
+    public int Meso { get; }
+    public int Exp { get; }
+    public int Drop { get; }
+
+    public WorldRates(int meso, int exp, int drop) =>
+        (Meso, Exp, Drop) = (Snap(meso), Snap(exp), Snap(drop));
+
+    private static int Snap(int value) => (Math.Clamp(value, Min, Max) + Step / 2) / Step * Step;
 }

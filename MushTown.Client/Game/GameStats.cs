@@ -184,7 +184,7 @@ public partial class MushTownGame
             (int)_stats.IntValue(StatKey.DOT_TIME_PCT), // Burning Magic
             (int)_stats.IntValue(StatKey.DOT_FINAL_PCT),
             Arc: (int)_stats.IntValue(StatKey.ARCANE_POWER), // the map's Arcane Force multiplier (the equipped symbols and the worn gear's ARC)
-            Passives: PassiveValues.From(CharaPassives().With(SummonLife.SummonDurationPct, (int)_stats.IntValue(StatKey.SUMMON_DURATION_PCT)).With(StatusDamage.Pct, (int)_stats.IntValue(StatKey.STATUS_DAMAGE_PCT)).With(SkillBoost.AbilityTargets, InnerAbility.Total(chara, AbilityKind.MultiTarget)).With(WzSkillData.PassiveLevelKey, InnerAbility.Total(chara, AbilityKind.PassiveLevel)).Items.Concat(VMatrix.SkillLevels(chara)).Concat(VMatrix.BoostLevels(chara)).Concat(_fighter.Toggles.Keys.Select(id => (WzSkillData.OnKey(id), 1))).Concat(WzSkillData.CombatOrdersBonus(CombatOrdersNodeLevel(chara))))); // the passives' numbers: each skill says its own (SkillDef.Passives); the summon duration is the panel number; the V skills' levels and the boost skills' levels are the levels of their V Matrix nodes (they change with the Matrix, so they are not in the per-job cache); the toggle skills that are on; Decent Combat Orders' +1 skill level while its node has a level
+            Passives: PassiveValues.From(CharaPassives().With(SummonLife.SummonDurationPct, (int)_stats.IntValue(StatKey.SUMMON_DURATION_PCT)).With(StatusDamage.Pct, (int)_stats.IntValue(StatKey.STATUS_DAMAGE_PCT)).With(SkillBoost.AbilityTargets, InnerAbility.Total(chara, AbilityKind.MultiTarget)).With(WzSkillData.PassiveLevelKey, InnerAbility.Total(chara, AbilityKind.PassiveLevel)).Items.Concat(VMatrix.SkillLevels(chara)).Concat(VMatrix.BoostLevels(chara)).Concat(_fighter.Toggles.Keys.Select(id => (WzSkillData.OnKey(id), 1))).Concat(WzSkillData.CombatOrdersBonus(CombatOrdersNodeLevel(chara))).Concat(RewardStats.From(_stats)))); // the client sends only the character's attributes; the world rates belong to the server.
     }
 
     // The passive numbers of the character's job: read once for a job (the panel asks every frame), and read again when the Decent Combat Orders node level changes (its +1 raises a 4th-job passive's numbers), never every frame.
@@ -230,7 +230,8 @@ public partial class MushTownGame
     private void PushBuild()
     {
         RefreshStats(); // buff edges change the snapshot outside the frame start
-        _net?.SendBuild(CurrentBuild());
+        if (_localWorld != null) _localWorld.Players.SetBuild(0, CurrentBuild());
+        else _net?.SendBuild(CurrentBuild());
     }
 
     // A reroll changed the Inner Ability lines or the Honor EXP: they live in the save, and their stat records (InnerAbility.Modifiers)

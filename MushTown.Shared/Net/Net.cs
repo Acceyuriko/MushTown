@@ -68,6 +68,7 @@ public static class Net
     public const byte MobDot = 43; // server -> client (everyone): int uid, int skill, byte on (a skill's DoT is on that mob = 1, or has left it = 0: the client draws that skill's own head icon)
     // 57 and 58 were SymbolUpgrade and SymbolOk (an Arcane Symbol upgrade the server judged, T-20261114000522). The upgrade is
     // the client's now, so both numbers are free on the wire and must stay unused.
+    public const byte WorldRates = 59; // server -> client: byte meso, byte exp, byte drop
 
     // A meso drop rides DropItem with tab 4: itemId holds the high 32 bits and
     // count the low 32, so the amount stays one long without a new command.

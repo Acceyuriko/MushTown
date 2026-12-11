@@ -131,7 +131,7 @@ public class CooldownSkipTests
         Assert.AreEqual(20, sent.Passive(StatusDamage.Pct));
 
         var mob = new Mob { Uid = 1, Map = 7, Level = 200, Def = 0.1, Hp = 1_000_000_000_000, MaxHp = 1_000_000_000_000 };
-        var pipeline = new HitPipeline(_ => throw new InvalidOperationException("no file"), new List<Mob> { mob }, (_, _, _) => { }, _ => { }, _ => 0);
+        var pipeline = new HitPipeline(_ => throw new InvalidOperationException("no file"), new List<Mob> { mob }, (_, _, _, _) => { }, _ => { }, _ => 0);
         long Hit(Build b, int seed) => pipeline.Resolve(new[] { mob }, new HitPipeline.Attack { Build = b, Rng = new Random(seed), Pct = 78, Magic = true, Element = AttackElement.Poison })[0].Damage;
         long Expected(Build b, int seed, double extra, bool asFinal = false)
         {

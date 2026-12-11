@@ -4,7 +4,7 @@ using MushTown.Shared;
 namespace MushTown.Client;
 
 // The options window: the official option art with the two volume
-// sliders and the button that opens the key settings.
+// sliders, the world rates and the button that opens the key settings.
 public partial class MushTownGame
 {
     private const int SettingsW = 460; // the option window art is 460 wide
@@ -14,7 +14,40 @@ public partial class MushTownGame
     private static readonly PanelLayout _settingsLay = PanelLayout.Load(Path.Combine(MushTownGame.LayoutsDir, "panel-settings.json"));
 
     private int _bgmAtOpen, _sfxAtOpen; // the volumes when the window opened
-    private readonly List<Slider> _sliders = new(); // the volume sliders: each owns its own drag
+    private readonly List<Slider> _sliders = new(); // each slider owns its own drag
+    private bool _ratesSaveFailed;
+
+    private bool CanChangeWorldRates => _server != null || _net?.Connected != true;
+    private WorldRates? CurrentWorldRates => _server?.Rates ??
+        (_net?.Connected == true ? _net.Rates : _localWorld?.Rates ?? _settings.Rates);
+
+    private void SetWorldRates(WorldRates rates)
+    {
+        if (!CanChangeWorldRates || rates == CurrentWorldRates) return;
+        try
+        {
+            if (_server != null)
+            {
+                _server.SetWorldRates(rates);
+                _settings.Rates = rates;
+            }
+            else _settings = GameSettings.Save(_settingsPath, settings => settings.Rates = rates);
+            if (_localWorld != null) _localWorld.Rates = rates;
+            _ratesSaveFailed = false;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            if (!_ratesSaveFailed) GameLog($"world rates save failed: {ex.Message}");
+            _ratesSaveFailed = true;
+        }
+    }
+
+    private string WorldRatesHint()
+    {
+        if (CurrentWorldRates == null) return "Loading…";
+        if (!CanChangeWorldRates) return "Host only";
+        return _ratesSaveFailed ? "Save failed" : "5×–100×";
+    }
 
     // Open the options window. The volumes are snapshotted here, so Cancel
     // can put them back even after the window moved.
@@ -68,6 +101,7 @@ public partial class MushTownGame
 
         AddVolumeSlider(body, true);
         AddVolumeSlider(body, false);
+        AddWorldRateSliders(body);
 
         // The key settings button opens the key window.
         var keyBtn = new GameObject();
@@ -97,6 +131,54 @@ public partial class MushTownGame
         body.AddChild(x);
 
         _settingsHost.AddChild(body);
+    }
+
+    private void AddWorldRateSliders(GameObject body)
+    {
+        var card = new GameObject();
+        card.Add(new Rect(new Rectangle(_settingsLay.Get("ratesX", 21), _settingsLay.Get("ratesY", 205),
+            _settingsLay.Get("ratesW", 109), _settingsLay.Get("ratesH", 214))));
+        card.Add(new Round(_settingsLay.Get("ratesRadius", 4), new Color(235, 235, 235)));
+        var ink = new Color(54, 54, 60);
+        int left = _settingsLay.Get("ratesInset", 9);
+        card.Add(new Label("World Rates", left, _settingsLay.Get("ratesTitleY", 9)) { Tint = ink });
+        card.Add(new LiveTint(() => (WorldRatesHint(), ink), left, _settingsLay.Get("ratesHintY", 26)));
+
+        int y = _settingsLay.Get("ratesFirstY", 49), step = _settingsLay.Get("ratesRowH", 50);
+        Add("Meso", y, r => r.Meso, (r, value) => new WorldRates(value, r.Exp, r.Drop));
+        Add("EXP", y + step, r => r.Exp, (r, value) => new WorldRates(r.Meso, value, r.Drop));
+        Add("Drop", y + step * 2, r => r.Drop, (r, value) => new WorldRates(r.Meso, r.Exp, value));
+        body.AddChild(card);
+
+        void Add(string label, int top, Func<WorldRates, int> read, Func<WorldRates, int, WorldRates> edit)
+        {
+            const int range = WorldRates.Max - WorldRates.Min;
+            int trackW = _settingsLay.Get("ratesTrackW", 91);
+            card.Add(new Label(label, left, top) { Tint = ink });
+            card.Add(new LiveTint(() => (CurrentWorldRates is { } rates ? $"{read(rates)}×" : "—", ink),
+                _settingsLay.Get("ratesValueX", 65), top));
+            var slider = new Slider(
+                () => CurrentWorldRates is { } rates ? (int)Math.Round((read(rates) - WorldRates.Min) * 100.0 / range) : null,
+                position =>
+                {
+                    if (CurrentWorldRates is { } rates)
+                        SetWorldRates(edit(rates, WorldRates.Min + (int)Math.Round(position * range / 100.0)));
+                },
+                () => { });
+            _sliders.Add(slider);
+
+            int trackY = top + _settingsLay.Get("ratesKnobY", 15);
+            var line = new GameObject();
+            line.Add(new Rect(new Rectangle(left, trackY + _settingsLay.Get("ratesLineY", 9), trackW, _settingsLay.Get("ratesLineH", 3))));
+            line.Add(new Fill(new Color(85, 85, 90), 0));
+            card.AddChild(line);
+
+            var track = new GameObject();
+            track.Add(new Rect(new Rectangle(left, trackY, trackW, _settingsLay.Get("ratesHitH", 22))));
+            track.Add(new Button { OnClick = () => { if (CanChangeWorldRates) slider.Grab(_uiScene.LastClick.X); } });
+            track.Add(slider);
+            card.AddChild(track);
+        }
     }
 
     // One volume slider: the object's Rect is the knob's box (as wide as the track,

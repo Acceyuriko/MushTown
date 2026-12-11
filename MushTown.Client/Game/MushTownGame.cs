@@ -141,6 +141,7 @@ public partial class MushTownGame : Game
         _deathHost.Add(new Rect(new Rectangle(0, 0, GameWidth, GameHeight))); // the popup root covers the screen; BuildDeathScene only refills its children
         _panelHosts = new[] { _invHost, _statHost, _skillHost, _questHost, _settingsHost, _shopHost }; // the panel-id order the Z row and the hit lookups use
         _assetsDir = FindAssetsDir();
+        _settingsPath = Path.Combine(Path.GetDirectoryName(_assetsDir)!, "data", "settings.json");
         OpenPerfLog(); // --perf: start the run's perf log (no-op without --perf or in a --shot)
         _statDesc = LoadJson<StatDescData>(Path.Combine(_assetsDir, "ui", "stat_desc.json"));
         _bgm = new BgmPlayer(Path.Combine(_assetsDir, "sound"), _shot.Path != null);
@@ -336,7 +337,7 @@ public partial class MushTownGame : Game
         }
 
         InitializeMenu(_shot.Screen);
-        LoadAudio(); // sounds last: needs the save dir (settings)
+        LoadAudio();
         PlayScreenBgm(); // the login theme over the menus, the map track in the game
         base.Initialize();
     }

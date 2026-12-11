@@ -225,14 +225,21 @@ public sealed partial class GameServer
     // award. The recipients are picked once, so a member that leaves in the
     // middle never eats a share. A share that cannot be sent goes back to
     // the killer: the exp must not vanish.
-    private long ShareKillExp(long exp, int killer, int map)
+    private long ShareKillExp(long baseExp, int killer, int map)
     {
+        decimal worldExp = _mobs.WorldExp(baseExp);
+        long Award(int player, decimal share)
+        {
+            _mobs.Players.TryGetBuild(player, out var build);
+            return MobWorld.ExpWithBonus(share, build);
+        }
+
         var (party, members) = _party.PartyAndMembers(killer);
-        if (party == 0) return exp;
-        var sharing = new List<Client>();
+        if (party == 0) return Award(killer, worldExp);
+        var sharing = new List<(int Id, Client Client)>();
         lock (_mobLock)
         {
-            if (!_questLogs.TryGetValue(killer, out var killerLog)) return exp; // no level yet
+            if (!_questLogs.TryGetValue(killer, out var killerLog)) return Award(killer, worldExp); // no level yet
             // the levels are the server's copy: a level-up reaches the server
             // with the quest sync, so the floor is one round trip behind
             int floor = killerLog.chara.Level - LevelGate;
@@ -242,16 +249,18 @@ public sealed partial class GameServer
                 if (!_clients.TryGetValue(m, out var c)) continue; // gone already
                 if (!_mobs.Players.TryGetPos(m, out var p) || p.map != map) continue;
                 if (!_questLogs.TryGetValue(m, out var q) || q.chara.Level < floor) continue;
-                sharing.Add(c);
+                sharing.Add((m, c));
             }
         }
-        if (sharing.Count == 0) return exp;
-        long each = exp / (sharing.Count + 1);
-        if (each == 0) return exp; // too small to split
-        var frame = Net.Encode(Net.ExpShare, w => w.Write(each));
+        if (sharing.Count == 0) return Award(killer, worldExp);
+        decimal each = decimal.Floor(worldExp / (sharing.Count + 1));
+        if (each == 0) return Award(killer, worldExp); // too small to split
         int sent = 0;
-        foreach (var c in sharing)
-            if (Send(c, frame)) sent++;
-        return exp - each * sent; // the rest stays with the killer
+        foreach (var (id, client) in sharing)
+        {
+            var frame = Net.Encode(Net.ExpShare, w => w.Write(Award(id, each)));
+            if (Send(client, frame)) sent++;
+        }
+        return Award(killer, worldExp - each * sent); // the rest stays with the killer
     }
 }

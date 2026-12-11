@@ -72,7 +72,7 @@ public sealed class HitPipeline
 
     private readonly Func<int, WzSkillData> _wz;
     private readonly IEnumerable<Mob> _lives;
-    private readonly Action<Mob, Random, int> _kill; // the mob left the world: remove it, its grave and its drops
+    private readonly Action<Mob, Random, int, Build> _kill; // the mob left the world: remove it, its grave and its drops
     private readonly Action<Mob> _flushMarks; // the mark changes of the mob go to their owners
     private readonly Func<int, int> _barrierArc; // a map's Arcane Power requirement (MapInfo.BarrierArc; 0 = no force)
 
@@ -84,7 +84,7 @@ public sealed class HitPipeline
     private double _markDamagePct; // the damage %, per stack (WZ common y)
     private double _markIedPct; // the DEF-ignored %, per stack (WZ common w)
 
-    public HitPipeline(Func<int, WzSkillData> wz, IEnumerable<Mob> lives, Action<Mob, Random, int> kill, Action<Mob> flushMarks,
+    public HitPipeline(Func<int, WzSkillData> wz, IEnumerable<Mob> lives, Action<Mob, Random, int, Build> kill, Action<Mob> flushMarks,
         Func<int, int> barrierArc)
     {
         _wz = wz;
@@ -189,7 +189,7 @@ public sealed class HitPipeline
                 mpGain = (int)amount;
             }
             m.Hp = Math.Max(0, m.Hp - total);
-            if (m.Hp == 0) _kill(m, a.Rng, a.Attacker);
+            if (m.Hp == 0) _kill(m, a.Rng, a.Attacker, build);
             else if (!a.Tick) Land(f, a);
             for (int i = 0; i < a.Segments; i++)
                 hits.Add(new MobWorld.Hit(m.Uid, m.Map, rolls[i].damage, m.Hp, m.Exp, a.Skill, m.MobId, rolls[i].crit,

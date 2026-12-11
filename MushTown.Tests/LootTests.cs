@@ -19,7 +19,7 @@ public sealed class LootTests
         using var assets = new TempAssets();
         assets.AddMap(7, """[{"MobId":100000,"X":100,"Cy":100}]""", Flat);
         assets.AddMob(100000, 1);
-        assets.AddDrops(100000, "[]");
+        assets.AddDrops(100000, "[]", 1, 1);
         var world = new MobWorld(assets.Dir);
         world.EnterMap(7);
         world.BonusDrops = (_, _) => new List<(int kind, int id, int count, long amount)>
@@ -185,7 +185,7 @@ public sealed class LootTests
         using var assets = new TempAssets();
         assets.AddMap(7, """[{"MobId":100000,"X":100,"Cy":100}]""", Flat);
         assets.AddMob(100000, 1);
-        assets.AddDrops(100000, "[]");
+        assets.AddDrops(100000, "[]", 1, 1);
         assets.AddItem(2000002, 20);
         assets.AddItem(2000006, 30);
         var world = new MobWorld(assets.Dir);
@@ -208,7 +208,7 @@ public sealed class LootTests
         using var assets = new TempAssets();
         assets.AddMap(7, """[{"MobId":100000,"X":10,"Cy":100}]""", Flat, vrLeft: 0, vrRight: 1000);
         assets.AddMob(100000, 1);
-        assets.AddDrops(100000, "[]");
+        assets.AddDrops(100000, "[]", 1, 1);
         assets.AddItem(2000002, 20);
         assets.AddItem(2000006, 30);
         var world = new MobWorld(assets.Dir);
@@ -233,7 +233,7 @@ public sealed class LootTests
         using var assets = new TempAssets();
         assets.AddMap(7, """[{"MobId":100000,"X":1000,"Cy":100}]""", vrLeft: 0, vrRight: 1000);
         assets.AddMob(100000, 1);
-        assets.AddDrops(100000, "[]");
+        assets.AddDrops(100000, "[]", 1, 1);
         assets.AddItem(2000002, 20);
         var world = new MobWorld(assets.Dir);
         world.EnterMap(7);

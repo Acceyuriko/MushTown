@@ -110,7 +110,7 @@ public class ArcaneSystemTests
         long Hit(int barrier, int arc)
         {
             var mob = new Mob { Uid = 2, Map = 7, Level = 200, Def = 0.1, Hp = 1_000_000_000_000, MaxHp = 1_000_000_000_000 };
-            var pipeline = new HitPipeline(_ => throw new InvalidOperationException("no file"), new List<Mob> { mob }, (_, _, _) => { }, _ => { },
+            var pipeline = new HitPipeline(_ => throw new InvalidOperationException("no file"), new List<Mob> { mob }, (_, _, _, _) => { }, _ => { },
                 _ => barrier);
             var attack = new HitPipeline.Attack { Build = build with { Arc = arc }, Rng = new Random(8), Skill = 1000, Pct = 100, Segments = 1 };
             return pipeline.Resolve(new[] { mob }, attack)[0].Damage;
@@ -160,25 +160,19 @@ public class ArcaneSystemTests
         Assert.AreEqual(1.0, SymbolDrops.Chance(0.5, 10), 1e-9);
     }
 
-    // The EXP rate comes from data/settings.json; the roll picks the symbol of the map's area and nothing off the six areas.
+    // The roll picks the map's area and uses the world's current EXP rate.
     [TestMethod]
     public void SymbolRoll_UsesTheAreaOfTheMap_AndTheExpRate()
     {
-        using var slow = new TempAssets();
-        slow.AddSymbolDrops(OneArea(0.05));
-        slow.AddSettings("""{"Bgm":10,"Sfx":12,"ExpRate":1}""");
-        var one = new SymbolDrops(slow.Dir);
-        Assert.AreEqual(1712001, one.Roll(450001010, new FixedRandom(0.0)));
-        Assert.AreEqual(1712001, one.Roll(450001999, new FixedRandom(0.049)));
-        Assert.AreEqual(0, one.Roll(450001010, new FixedRandom(0.05)));
-        Assert.AreEqual(0, one.Roll(100000000, new FixedRandom(0.0)));
-
-        using var fast = new TempAssets();
-        fast.AddSymbolDrops(OneArea(0.05));
-        fast.AddSettings("""{"Bgm":10,"Sfx":12,"ExpRate":10}""");
-        var ten = new SymbolDrops(fast.Dir);
-        Assert.AreEqual(1712001, ten.Roll(450001010, new FixedRandom(0.49))); // 50%: ten times the kills land one
-        Assert.AreEqual(0, ten.Roll(450001010, new FixedRandom(0.5)));
+        using var assets = new TempAssets();
+        assets.AddSymbolDrops(OneArea(0.05));
+        var symbols = new SymbolDrops(assets.Dir);
+        Assert.AreEqual(1712001, symbols.Roll(450001010, new FixedRandom(0.0), 5));
+        Assert.AreEqual(1712001, symbols.Roll(450001999, new FixedRandom(0.24), 5));
+        Assert.AreEqual(0, symbols.Roll(450001010, new FixedRandom(0.25), 5));
+        Assert.AreEqual(0, symbols.Roll(100000000, new FixedRandom(0.0), 5));
+        Assert.AreEqual(1712001, symbols.Roll(450001010, new FixedRandom(0.49), 10));
+        Assert.AreEqual(0, symbols.Roll(450001010, new FixedRandom(0.5), 10));
     }
 
     // The whole path: one kill on a map of an area drops that area's symbol into the world's ground drops (the server judges
@@ -187,18 +181,22 @@ public class ArcaneSystemTests
     public void Kill_OnAnAreaMap_DropsItsSymbol()
     {
         using var assets = new TempAssets();
-        assets.AddSymbolDrops(OneArea(0.5));
-        assets.AddSettings("""{"Bgm":10,"Sfx":12,"ExpRate":10}"""); // 0.5 x 10, cut at 1: every kill
+        assets.AddSymbolDrops(OneArea(0.05));
+        assets.AddSettings("""{"Bgm":10,"Sfx":12,"ExpRate":5,"DropRate":100}""");
         assets.AddStrikeSkill(1000);
         assets.AddItem(1712001); // the drop layout reads the icon width
-        assets.AddMap(450001010, """[{"MobId":100000,"X":100,"Cy":100}]""", """[{"X1":-1000,"Y1":100,"X2":1000,"Y2":100,"Layer":0}]""");
+        assets.AddMap(450001010, """[{"MobId":100000,"X":100,"Cy":100},{"MobId":100000,"X":500,"Cy":100}]""", """[{"X1":-1000,"Y1":100,"X2":1000,"Y2":100,"Layer":0}]""");
         assets.AddMob(100000, 1, 0, 0, speed: 1, level: 200);
         var world = new MobWorld(assets.Dir);
         world.EnterMap(450001010);
         var build = new Build(1000, 0, 200, 0, 0, Level: 200);
-        var hits = world.SkillStrike(450001010, 0, 100, true, new Random(4), build, 1000, 100);
+        var hits = world.SkillStrike(450001010, 0, 100, true, new FixedRandom(0.4), build, 1000, 100);
         Assert.AreEqual(1, hits.Count);
         Assert.AreEqual(0, hits[0].HpLeft);
+        Assert.IsFalse(world.DropsOn(450001010).Any(d => d.Id == 1712001), "100x Drop does not apply to symbols");
+        world.Rates = new WorldRates(10, 10, 5);
+        hits = world.SkillStrike(450001010, 400, 100, true, new FixedRandom(0.4), build, 1000, 100);
+        Assert.AreEqual(0, hits.Single().HpLeft);
         Assert.IsTrue(world.DropsOn(450001010).Any(d => d.Kind == DropKind.Item && d.Id == 1712001));
     }
 

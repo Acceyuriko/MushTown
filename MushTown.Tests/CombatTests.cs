@@ -255,7 +255,7 @@ public class CombatTests
         Assert.IsFalse(hit.Spawn);
         Assert.AreEqual(0, hit.HpLeft);
         Assert.AreEqual(a.PlayerId, hit.Attacker);
-        Assert.AreEqual(35, hit.Exp);
+        Assert.AreEqual(350, hit.Exp);
         Assert.IsTrue(hit.Crit); // the wire carries the crit flag
     }
 

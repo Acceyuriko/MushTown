@@ -67,7 +67,7 @@ public sealed class VanishingJourneyTests
     [TestMethod]
     public void HappyErda_SpawnsDiesAndPaysMesos()
     {
-        var world = new MobWorld(Path.Combine(Root, "assets"));
+        var world = new MobWorld(Path.Combine(Root, "assets"), WorldRates.Default);
         world.EnterMap(Field);
         var mobs = world.MobsOn(Field);
         Assert.AreEqual(22, mobs.Count);
@@ -88,7 +88,7 @@ public sealed class VanishingJourneyTests
             left = world.Strike(Field, mobs[0].X, mobs[0].Y, true, rng, big).First(h => h.Uid == mobs[0].Uid).HpLeft;
         Assert.AreEqual(0, left);
         var pay = world.TakeDrops().First(d => d.Kind == DropKind.Mesos);
-        Assert.IsTrue(pay.Amount >= 1200 && pay.Amount <= 1800);
+        Assert.IsTrue(pay.Amount is >= 72_000 and <= 108_000);
     }
 
     // The Nodestone row has its own test (NodestoneTests).

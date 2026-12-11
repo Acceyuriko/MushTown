@@ -754,6 +754,7 @@ public sealed class PartyTests
         AddSnailMap(assets);
         assets.AddMob(100000, 40, 0, 101);
         using var server = new GameServer(_ => { }, assets.Dir, Net.Port + 43);
+        server.SetWorldRates(new WorldRates(10, 5, 10));
         server.Start();
         using var a = new NetClient(_ => { });
         using var b = new NetClient(_ => { });
@@ -764,15 +765,17 @@ public sealed class PartyTests
         a.SendQuestSync(new CharaSlot { Name = "hero", Level = 42 });
         b.SendQuestSync(new CharaSlot { Name = "friend", Level = 42 });
         Assert.IsTrue(WaitTakeMob(a).Spawn);
+        Assert.IsTrue(WaitTakeMob(b).Spawn);
+        b.SendBuild(Progression.Beginner.WithPassive(RewardStats.ExpPct, 5000));
         Join(a, b);
 
-        a.SendBuild(new Build(99, 99, 99, 0, 0)); // one swing kills the mob
+        a.SendBuild(new Build(99, 99, 99, 0, 0).WithPassive(RewardStats.ExpPct, 2000));
         a.SendAttack();
         var hit = WaitTakeMob(a);
         Assert.IsFalse(hit.Spawn);
         Assert.AreEqual(0, hit.HpLeft);
-        Assert.AreEqual(51, hit.Exp); // the killer's half plus the rest
-        Assert.AreEqual(50, WaitTakeExp(b)); // the teammate's half
+        Assert.AreEqual(303, hit.Exp); // 253 base for the killer, then +20%
+        Assert.AreEqual(378, WaitTakeExp(b)); // 252 base for the teammate, then +50%
         AssertNo(() => a.TryTakeExp(out _)); // the killer gets no share frame: the exp is not made
     }
 
@@ -802,8 +805,8 @@ public sealed class PartyTests
         b.SendAttack();
         var hit = WaitTakeMob(b);
         Assert.AreEqual(0, hit.HpLeft);
-        Assert.AreEqual(50, hit.Exp); // the guest's half
-        Assert.AreEqual(50, WaitTakeExp(a)); // the leader's half
+        Assert.AreEqual(500, hit.Exp); // the guest's half
+        Assert.AreEqual(500, WaitTakeExp(a)); // the leader's half
         AssertNo(() => b.TryTakeExp(out _)); // the killer gets no share frame: the exp is not made
     }
 
@@ -838,7 +841,7 @@ public sealed class PartyTests
         a.SendAttack();
         var hit = WaitTakeMob(a);
         Assert.AreEqual(0, hit.HpLeft);
-        Assert.AreEqual(100, hit.Exp); // the whole award stays with the killer
+        Assert.AreEqual(1000, hit.Exp); // the whole award stays with the killer
         AssertNo(() => b.TryTakeExp(out _));
     }
 
@@ -861,7 +864,7 @@ public sealed class PartyTests
         a.SendAttack();
         var hit = WaitTakeMob(a);
         Assert.AreEqual(0, hit.HpLeft);
-        Assert.AreEqual(100, hit.Exp);
+        Assert.AreEqual(1000, hit.Exp);
     }
 
     // A member more than five levels below the killer gets no share (the
@@ -889,7 +892,7 @@ public sealed class PartyTests
         a.SendAttack();
         var hit = WaitTakeMob(a);
         Assert.AreEqual(0, hit.HpLeft);
-        Assert.AreEqual(100, hit.Exp); // the whole award stays with the killer
+        Assert.AreEqual(1000, hit.Exp); // the whole award stays with the killer
         AssertNo(() => b.TryTakeExp(out _));
     }
 
@@ -918,8 +921,8 @@ public sealed class PartyTests
         a.SendAttack();
         var hit = WaitTakeMob(a);
         Assert.AreEqual(0, hit.HpLeft);
-        Assert.AreEqual(50, hit.Exp);
-        Assert.AreEqual(50, WaitTakeExp(b));
+        Assert.AreEqual(500, hit.Exp);
+        Assert.AreEqual(500, WaitTakeExp(b));
     }
 
     // A killer without a level (no quest sync yet) shares nothing: the whole
@@ -946,7 +949,7 @@ public sealed class PartyTests
         a.SendAttack();
         var hit = WaitTakeMob(a);
         Assert.AreEqual(0, hit.HpLeft);
-        Assert.AreEqual(100, hit.Exp); // the whole award stays with the killer
+        Assert.AreEqual(1000, hit.Exp); // the whole award stays with the killer
         AssertNo(() => b.TryTakeExp(out _));
     }
 
@@ -973,14 +976,13 @@ public sealed class PartyTests
         a.SendAttack();
         var hit = WaitTakeMob(a);
         Assert.AreEqual(0, hit.HpLeft);
-        Assert.AreEqual(100, hit.Exp);
+        Assert.AreEqual(1000, hit.Exp);
         AssertNo(() => b.TryTakeExp(out _));
     }
 
-    // An award too small to split (one exp between two) stays with the
-    // killer: nobody gets a share of zero.
+    // Even one base EXP becomes large enough to split after the world rate.
     [TestMethod]
-    public void Loopback_ASmallExpIsNotSplit()
+    public void Loopback_TheWorldRateAppliesBeforeSplittingSmallExp()
     {
         using var assets = new TempAssets();
         AddSnailMap(assets);
@@ -996,14 +998,15 @@ public sealed class PartyTests
         a.SendQuestSync(new CharaSlot { Name = "hero", Level = 42 });
         b.SendQuestSync(new CharaSlot { Name = "friend", Level = 42 });
         Assert.IsTrue(WaitTakeMob(a).Spawn);
+        Assert.IsTrue(WaitTakeMob(b).Spawn);
         Join(a, b);
 
         a.SendBuild(new Build(99, 99, 99, 0, 0));
         a.SendAttack();
         var hit = WaitTakeMob(a);
         Assert.AreEqual(0, hit.HpLeft);
-        Assert.AreEqual(1, hit.Exp);
-        AssertNo(() => b.TryTakeExp(out _));
+        Assert.AreEqual(5, hit.Exp);
+        Assert.AreEqual(5, WaitTakeExp(b));
     }
 
     // A member that left the game does not eat a share: the killer keeps
@@ -1036,7 +1039,7 @@ public sealed class PartyTests
         a.SendAttack();
         var hit = WaitTakeMob(a);
         Assert.AreEqual(0, hit.HpLeft);
-        Assert.AreEqual(100, hit.Exp);
+        Assert.AreEqual(1000, hit.Exp);
     }
 
     private static long WaitTakeExp(NetClient client)

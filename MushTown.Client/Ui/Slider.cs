@@ -13,13 +13,13 @@ public sealed class Slider : Component, IDrawable
     public const int KnobW = 20; // the knob art
     public const string KnobArt = "ui/opt_knob.png";
 
-    private readonly Func<int> _volume; // the value, 0-100
+    private readonly Func<int?> _volume; // the value, 0-100, or null before a read-only value arrives
     private readonly Action<int> _set;  // ask for a new value
     private readonly Action _released;  // the gesture changed the value: the game saves it once
     private bool _dragging;
-    private int _startVolume; // the value when the drag started
+    private int? _startVolume; // the value when the drag started
 
-    public Slider(Func<int> volume, Action<int> set, Action released)
+    public Slider(Func<int?> volume, Action<int> set, Action released)
     {
         _volume = volume;
         _set = set;
@@ -77,7 +77,8 @@ public sealed class Slider : Component, IDrawable
 
     public void Draw(UiGfx gfx)
     {
+        if (_volume() is not int volume) return;
         var s = Owner.Get<Rect>()!.Screen;
-        gfx.Sb.Draw(gfx.Tex(KnobArt), new Vector2(s.X + KnobX(_volume(), s.Width), s.Y), Color.White);
+        gfx.Sb.Draw(gfx.Tex(KnobArt), new Vector2(s.X + KnobX(volume, s.Width), s.Y), Color.White);
     }
 }
