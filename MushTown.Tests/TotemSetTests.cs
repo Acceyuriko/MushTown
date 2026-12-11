@@ -62,13 +62,13 @@ public sealed class TotemSetTests
         var mods = SetRules.Modifiers(Sets, Totems).ToList();
         Assert.AreEqual(2, mods.Count, "one tier, two lines, once");
         var three = Worn(Totems);
-        Assert.AreEqual(15, three.Value(StatKey.ATT), "the set's incPAD; the totems' own PAD is not summed for a non-weapon piece");
+        Assert.AreEqual(3 * 15 + 15, three.Value(StatKey.ATT), "the totems' own PAD 3 x 15 (every piece's attack is summed) and the set's incPAD 15");
         Assert.AreEqual(3 * 15 + 15, three.Value(StatKey.MATT), "the totems' own MAD 3 x 15 and the set's 15");
 
         foreach (var two in new[] { Totems.Take(2), Totems.Skip(1) })
         {
             var s = Worn(two.ToArray());
-            Assert.AreEqual(0, s.Value(StatKey.ATT));
+            Assert.AreEqual(2 * 15, s.Value(StatKey.ATT), "the two totems' own PAD, no set");
             Assert.AreEqual(2 * 15, s.Value(StatKey.MATT));
             Assert.AreEqual(0, SetRules.Modifiers(Sets, two.ToList()).Count());
         }
@@ -93,10 +93,10 @@ public sealed class TotemSetTests
         Assert.IsTrue(three.Modifiers.Where(m => m.Key is StatKey.ARCANE_POWER or StatKey.SACRED_POWER).All(m => m.Source == StatSource.Equipment));
     }
 
-    // The combat does not read the totems' ARC: the Arcane Force a new character has on the ARC 30 map 450001010 is the same with the three totems on or off, while the stat
-    // panel's Arcane Power (the whole snapshot) is 60 higher with them.
+    // The totems' ARC shows in the panel and counts in the combat (the user decided, T-20261211095050): the Arcane Force a new character has on the ARC 30 map 450001010 is the
+    // symbol's 30 (100%, x1.0) without the totems and 90 (300%, x1.5) with them. The combat reads the whole ARCANE_POWER (GameCombat.PlayerArc, GameStats.CurrentBuild).
     [TestMethod]
-    public void TotemArc_ShowsInThePanel_ButNotInTheCombat()
+    public void TotemArc_ShowsInThePanel_AndInTheCombat()
     {
         string mapFile = Path.Combine(Root, "assets", "maps", "450001010.json");
         if (!File.Exists(mapFile)) Assert.Inconclusive("needs exported assets (run: dotnet run --project MushTown.Exporter -- export)");
@@ -114,10 +114,9 @@ public sealed class TotemSetTests
         var dressed = Stats(3);
         Assert.AreEqual(30, bare.IntValue(StatKey.ARCANE_POWER), "the new character's symbol");
         Assert.AreEqual(90, dressed.IntValue(StatKey.ARCANE_POWER), "the panel adds the totems' 60");
-        Assert.AreEqual(30, SymbolStats.CombatArc(bare));
-        Assert.AreEqual(30, SymbolStats.CombatArc(dressed), "the combat's ARC does not move");
-        Assert.AreEqual(DamageChain.MapMultiplier(map.Info.BarrierArc, SymbolStats.CombatArc(bare)), DamageChain.MapMultiplier(map.Info.BarrierArc, SymbolStats.CombatArc(dressed)), 1e-9);
-        Assert.AreEqual(1.0, DamageChain.MapMultiplier(map.Info.BarrierArc, SymbolStats.CombatArc(dressed)), 1e-9, "the barrier tier stays the symbol's");
+        Assert.AreEqual(30, map.Info.BarrierArc);
+        Assert.AreEqual(1.0, DamageChain.MapMultiplier(map.Info.BarrierArc, (int)bare.IntValue(StatKey.ARCANE_POWER)), 1e-9, "the symbol alone: 100%");
+        Assert.AreEqual(1.5, DamageChain.MapMultiplier(map.Info.BarrierArc, (int)dressed.IntValue(StatKey.ARCANE_POWER)), 1e-9, "with the three totems: 300%");
     }
 
     // The 8th Magician Set is as it was: six parts, the weapon part still a choose-one part of many ids, the six tiers.

@@ -17,6 +17,14 @@ public partial class MushTownGame
         StartLocalWorld();
         if (_shot.Job != 0) { _save ??= new SaveData(); (_save.Slots[_slot] ??= DemoChara()).Job = _shot.Job; } // --job on a stat shot: the demo plays that class
         if (_shot.CdSkip > 0) _save!.Slots[_slot]!.AbilityLines = new List<AbilityLine> { new() { Kind = AbilityKind.CooldownSkip, Value = _shot.CdSkip, Grade = PotentialGrade.Legendary } };
+        if (_shot.Cdr > 0) // --cdr: a hat with a Cooldown -N sec line (the demo bag has no hat)
+        {
+            var chara = _save!.Slots[_slot]!;
+            var hat = chara.NewPiece(ItemData.StarterHat);
+            hat.Enhance = new EquipEnhance { Grade = PotentialGrade.Legendary, Potential = new() { new(StatKey.CDR_SECONDS, StatValueType.FLAT, _shot.Cdr, 4) } };
+            Inventory.AddPiece(chara, hat);
+            Progression.WearPiece(chara, hat.Uid, _items);
+        }
         PoseVLevel();
         if (_shot.Aim > 0) _fighter.ArcaneStacks = _shot.Aim; // the demo stack count shows in the buff bar (no hit needed)
         RefreshStats();

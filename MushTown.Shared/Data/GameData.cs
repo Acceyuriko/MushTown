@@ -420,11 +420,11 @@ public sealed class ItemData
         return (weapon, str, dex, def, hp, mp);
     }
 
-    // The Equipment records of the worn gear (the weapon's physical attack is not here: the client adds it
-    // when a real weapon is worn). Every number is a sum over the worn pieces. WZ incSpeed / incJump are
+    // The Equipment records of the worn gear, the weapon's physical attack too (T-20261211095050: ATT is summed over every piece like MATT, so a totem's or a badge's
+    // attack counts; WornGear no longer adds the weapon alone). Every number is a sum over the worn pieces. WZ incSpeed / incJump are
     // percent points of the base value, so they are PERCENT records; the rest are FLAT.
-    // incMDD / incACC / incEVA are not here: no stat key or formula reads them yet. incARC / incAUT (the totems') go to Arcane Power and Sacred Power
-    // (an Arcane Symbol has no slot, so it is not summed here: SymbolStats gives its ARC).
+    // incMDD / incACC / incEVA are not here: no stat key or formula reads them yet. incARC / incAUT (the totems') go to Arcane Power and Sacred Power, and the combat
+    // reads them too (the map's Arcane Force; the user decided 2026-12-11). An Arcane Symbol has no slot, so it is not summed here: SymbolStats gives its ARC.
     public static IEnumerable<StatModifier> EquipModifiers(List<int>? worn, IReadOnlyDictionary<int, ItemData> defs)
     {
         var gear = (worn ?? new List<int>()).Select(id => defs.GetValueOrDefault(id)).Where(d => d?.Slot != null).Select(d => d!).ToList();
@@ -435,6 +435,7 @@ public sealed class ItemData
         yield return new(StatKey.MAX_HP, StatValueType.FLAT, gear.Sum(d => d.MaxHp), StatSource.Equipment);
         yield return new(StatKey.MAX_MP, StatValueType.FLAT, gear.Sum(d => d.MaxMp), StatSource.Equipment);
         yield return new(StatKey.DEF, StatValueType.FLAT, gear.Sum(d => d.Def), StatSource.Equipment);
+        yield return new(StatKey.ATT, StatValueType.FLAT, gear.Sum(d => d.Atk), StatSource.Equipment);
         yield return new(StatKey.MATT, StatValueType.FLAT, gear.Sum(d => d.Mad), StatSource.Equipment);
         yield return new(StatKey.SPEED, StatValueType.PERCENT, gear.Sum(d => d.Speed), StatSource.Equipment);
         yield return new(StatKey.JUMP, StatValueType.PERCENT, gear.Sum(d => d.Jump), StatSource.Equipment);

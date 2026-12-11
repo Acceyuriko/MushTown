@@ -17,7 +17,7 @@ namespace MushTown.Tests;
 //   1092089 shield INT 10 PDD 71 MDD 130 (tuc 8)
 //   1672079 heart  MHP 100
 //   1182306 badge  STR/DEX/INT/LUK 15 PAD 10 MAD 10 ACC 50 EVA 50 Speed 10 Jump 10
-// plus the three totems (T-20261208121122), each STR/DEX/INT/LUK 30 PAD 15 MAD 15 (ARC 20 and AUT 10 are not summed yet):
+// plus the three totems (T-20261208121122), each STR/DEX/INT/LUK 30 PAD 15 MAD 15 ARC 20 AUT 10 (all of it is summed: EquipModifiers sums attack, magic attack, ARC and AUT over every piece, T-20261211095050):
 //   1202326 Arthur, 1202327 Flash, 1202328 Red Beryl
 [TestClass]
 public class GearFormulaTests
@@ -53,6 +53,9 @@ public class GearFormulaTests
         Assert.AreEqual(450, s.Value(StatKey.MAX_HP)); // 150 + 200 + the heart's 100
         Assert.AreEqual(210, s.Value(StatKey.MAX_MP)); // 150 + 60
         Assert.AreEqual(571, s.Value(StatKey.DEF));    // 110 + 150 + 40 + 50 + 150 + the shield's 71
+        Assert.AreEqual(150, s.Value(StatKey.ATT));    // the wand's 93 + emblem 2 + badge 10 + the totems' 15 each: every piece's attack, the weapon once
+        Assert.AreEqual(60, s.Value(StatKey.ARCANE_POWER)); // the totems' ARC 20 each
+        Assert.AreEqual(30, s.Value(StatKey.SACRED_POWER)); // the totems' AUT 10 each
         Assert.AreEqual(214, s.Value(StatKey.MATT));   // 1 + 2 + 1 + the wand's 153 + emblem 2 + badge 10 + the totems' 15 each
         Assert.AreEqual(15, s.Percent(StatKey.SPEED)); // shoes 5 + badge 10
         Assert.AreEqual(14, s.Percent(StatKey.JUMP));  // cape 4 + badge 10
@@ -63,10 +66,20 @@ public class GearFormulaTests
     public void EquipModifiers_NothingWornAddsNothing()
     {
         var s = StatAggregator.Aggregate(ItemData.EquipModifiers(null, Defs));
-        foreach (var key in new[] { StatKey.STR, StatKey.DEX, StatKey.INT, StatKey.LUK, StatKey.MAX_HP, StatKey.MAX_MP, StatKey.DEF, StatKey.MATT })
+        foreach (var key in new[] { StatKey.STR, StatKey.DEX, StatKey.INT, StatKey.LUK, StatKey.MAX_HP, StatKey.MAX_MP, StatKey.DEF, StatKey.ATT, StatKey.MATT, StatKey.ARCANE_POWER, StatKey.SACRED_POWER })
             Assert.AreEqual(0, s.Value(key), key.ToString());
         Assert.AreEqual(0, s.Percent(StatKey.SPEED));
         Assert.AreEqual(0, s.Percent(StatKey.JUMP));
+    }
+
+    // The stat panel's path (WornGear.Modifiers) gives a weapon's attack once: the wand's 93 and nothing more (no second, separate weapon line).
+    [TestMethod]
+    public void WornGearModifiers_OneWeapon_GivesItsAtkExactlyOnce()
+    {
+        var piece = new EquipPiece { Uid = 1, ItemId = ItemData.StarterWand };
+        var s = StatAggregator.Aggregate(WornGear.Modifiers(new[] { piece }, Defs, new Dictionary<int, SetData>()));
+        Assert.AreEqual(Defs[ItemData.StarterWand].Atk, s.IntValue(StatKey.ATT));
+        Assert.AreEqual(93, s.IntValue(StatKey.ATT));
     }
 
     // Each piece gives only its own keys, so a half-dressed mage gets part of the numbers.

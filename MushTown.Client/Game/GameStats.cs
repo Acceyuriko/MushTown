@@ -91,7 +91,7 @@ public partial class MushTownGame
         // A mage has the fixed stage; the others take the stage of the worn weapon (no weapon: no stage).
         if (StatTables.AttackSpeed(StatTables.Job(chara.Job).Main == StatKey.INT, WornWeapon(gear)?.AttackSpeed ?? 0) is { } speed)
             mods.Add(speed);
-        // The worn gear: the weapon's attack, the pieces' numbers, Star Force, flame, potential and the set effects (WornGear).
+        // The worn gear: every piece's numbers (its attack too, the weapon's as well), Star Force, flame, potential and the set effects (WornGear).
         mods.AddRange(WornGear.Modifiers(gear, _items, _sets));
         // The equipped Arcane Symbols (T-20261114000523): their ARC and their main stat (SymbolStats).
         if (chara.Arcane is { Count: > 0 } symbols)
@@ -183,7 +183,7 @@ public partial class MushTownGame
             (int)_stats.IntValue(StatKey.MAGIC_DAMAGE_PCT), // Element Amplification
             (int)_stats.IntValue(StatKey.DOT_TIME_PCT), // Burning Magic
             (int)_stats.IntValue(StatKey.DOT_FINAL_PCT),
-            Arc: SymbolStats.CombatArc(_stats), // the map's Arcane Force multiplier (the equipped symbols; the worn gear's ARC stays out of combat until the ARC system ticket decides)
+            Arc: (int)_stats.IntValue(StatKey.ARCANE_POWER), // the map's Arcane Force multiplier (the equipped symbols and the worn gear's ARC)
             Passives: PassiveValues.From(CharaPassives().With(SummonLife.SummonDurationPct, (int)_stats.IntValue(StatKey.SUMMON_DURATION_PCT)).With(StatusDamage.Pct, (int)_stats.IntValue(StatKey.STATUS_DAMAGE_PCT)).With(SkillBoost.AbilityTargets, InnerAbility.Total(chara, AbilityKind.MultiTarget)).With(WzSkillData.PassiveLevelKey, InnerAbility.Total(chara, AbilityKind.PassiveLevel)).Items.Concat(VMatrix.SkillLevels(chara)).Concat(VMatrix.BoostLevels(chara)).Concat(_fighter.Toggles.Keys.Select(id => (WzSkillData.OnKey(id), 1))).Concat(WzSkillData.CombatOrdersBonus(CombatOrdersNodeLevel(chara))))); // the passives' numbers: each skill says its own (SkillDef.Passives); the summon duration is the panel number; the V skills' levels and the boost skills' levels are the levels of their V Matrix nodes (they change with the Matrix, so they are not in the per-job cache); the toggle skills that are on; Decent Combat Orders' +1 skill level while its node has a level
     }
 

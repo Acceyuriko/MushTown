@@ -78,6 +78,7 @@ public sealed record ShotOptions
     public int ExpPct { get; set; } = -1; // --exp <0..100>: the character of --screen stat200 has this share of the EXP the level needs (the EXP bar and its tip)
     public bool PassiveLv { get; set; } // --passivelv: the demo character has a Passive Skills +Level Inner Ability line (only with --screen skill)
     public int CdSkip { get; set; } // --cdskip <1..100>: the demo character has a Cooldown Skip Inner Ability line of this percent (0: none)
+    public int Cdr { get; set; } // --cdr <1..30>: the demo character wears a hat with a Cooldown -N sec potential line (0: no hat)
     public int Timers { get; set; } = -1; // --timers <0..239>: stage the countdowns (0 stages nothing; above 0 the shield is spent and its cooldown aged to that many seconds left)
 }
 

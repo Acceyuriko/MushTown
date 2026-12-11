@@ -10,9 +10,4 @@ public static class SymbolStats
         yield return new(StatKey.ARCANE_POWER, StatValueType.FLAT, ArcaneSymbol.TotalArc(symbols), StatSource.Symbol, "Arcane Symbol");
         yield return new(job.Main, StatValueType.FINAL_FLAT, ArcaneSymbol.TotalMainStat(symbols), StatSource.Symbol, "Arcane Symbol");
     }
-
-    // The Arcane Power the combat reads (the map's Arcane Force, the touch damage): the snapshot's ARC without the worn gear's share (the totems' incARC).
-    // The stat panel shows the gear's ARC; whether it counts in combat is left to the ARC system ticket.
-    public static int CombatArc(StatSnapshot stats) =>
-        (int)stats.IntValue(StatKey.ARCANE_POWER) - (int)stats.Modifiers.Where(m => m.Key == StatKey.ARCANE_POWER && m.Source == StatSource.Equipment).Sum(m => m.Value);
 }

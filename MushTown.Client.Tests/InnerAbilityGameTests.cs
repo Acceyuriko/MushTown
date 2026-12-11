@@ -149,6 +149,50 @@ public class InnerAbilityGameTests
         foreach (var wz in new[] { pay, buff, toggle, shield })
             Assert.AreEqual(cooldown, fighter.Cooldowns.GetValueOrDefault(wz.SkillId, -1f), $"{wz.SkillId}");
     }
+    // T-20261211095050: a worn piece with Cooldown -2 sec (a potential line) cuts the cooldown of every cast path by 2 seconds (SkillCost.CutMs) and the countdown's whole time (TimerOf) is the same number,
+    // so the grey cover's share is right. The paths are the four of EveryCastPath_PassesTheCooldownSkip; each skill has a 60 s cooldown (and none is V or hyper).
+    [TestMethod]
+    public void CooldownReductionSeconds_CutEveryCastPath_AndTheCountdownTotal()
+    {
+        var chara = Chara();
+        var hat = chara.NewPiece(ItemData.StarterHat);
+        hat.Enhance = new EquipEnhance { Grade = PotentialGrade.Legendary, Potential = new List<EnhanceLine> { new(StatKey.CDR_SECONDS, StatValueType.FLAT, 2, 4) } };
+        chara.Gear = new List<EquipPiece> { hat };
+        chara.Mp = 1_000_000;
+        using var game = Game(chara);
+        var skills = TestGame.Get<Dictionary<int, WzSkillData>>(game, "_wzSkills");
+        var stats = Snap(game);
+        Assert.AreEqual(2, stats.IntValue(StatKey.CDR_SECONDS), "the hat's line is on the panel");
+        Assert.AreEqual(2, ((CooldownSkip)TestGame.Call(game, "Skip")!).CutSec);
+        WzSkillData Test(int id)
+        {
+            var wz = skills[id];
+            wz.VSkill = false;
+            wz.Common["cooltime"] = SkillFormula.Levels("60", wz.MaxLevel);
+            return wz;
+        }
+        var pay = Test(WzSkillData.EnergyBolt);
+        var buff = Test(WzSkillData.ArcaneOverdrive);
+        var toggle = Test(WzSkillData.ManaOverload);
+        var shield = Test(WzSkillData.ElementalAdaptation);
+        TestGame.Set(game, "_mapId", 2000000);
+        TestGame.Call(game, "StartLocalWorld");
+        var fighter = TestGame.Get<Fighter>(game, "_fighter");
+        fighter.Cooldowns.Clear();
+        Assert.IsTrue((bool)typeof(MushTownGame).GetMethod("TryPayWzSkill", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance, new[] { typeof(WzSkillData), typeof(int), typeof(int) })!.Invoke(game, new object[] { pay, pay.MaxLevel, pay.SkillId })!);
+        TestGame.Call(game, "CastTimedBuff", buff);
+        TestGame.Call(game, "ToggleSkill", toggle);
+        fighter.StatusShield = 1;
+        Assert.IsTrue((bool)TestGame.Call(game, "BlockStatus")!);
+        foreach (var wz in new[] { pay, buff, toggle, shield })
+        {
+            Assert.AreEqual(58_000f, fighter.Cooldowns.GetValueOrDefault(wz.SkillId, -1f), $"{wz.SkillId}: the started cooldown");
+            var timer = (SkillTimer)TestGame.Call(game, "TimerOf", wz.SkillId)!;
+            Assert.AreEqual(58_000f, timer.TotalMs, $"{wz.SkillId}: the countdown's whole time is the started cooldown");
+            Assert.AreEqual(58_000f, timer.LeftMs, $"{wz.SkillId}: nothing has run yet");
+        }
+    }
+
     // T-20261210111043: Passive Skills +Level raises a 4th job passive one level in the three places that read it: the stats (Buff Mastery's numbers), the cast level (WzLv) and the skill window's level, and
     // the Build carries the bonus (the server's LevelIn); an active 4th job skill (Mist Eruption) and a skill with no combatOrders flag (Magic Armor) stay. The multi-target +1 goes to the Build under SkillBoost.AbilityTargets.
     [TestMethod]

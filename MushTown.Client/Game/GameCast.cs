@@ -25,7 +25,10 @@ public partial class MushTownGame
     }
 
     // The Inner Ability's Cooldown Skip chance of the character with the client's dice (a fixed seed in a --shot): every cast that starts a cooldown passes it on.
-    private CooldownSkip Skip() => new((int)_stats.IntValue(StatKey.COOLDOWN_SKIP_PCT), _rng);
+    private CooldownSkip Skip() => new((int)_stats.IntValue(StatKey.COOLDOWN_SKIP_PCT), _rng, CdrSeconds);
+
+    // The Cooldown Reduction seconds of the panel: every cooldown a cast starts is cut by them (SkillCost.CutMs), and the countdown's whole time with it (HudSkill.TimerOf).
+    private int CdrSeconds => (int)_stats.IntValue(StatKey.CDR_SECONDS);
 
     private long _skillNoticeAt; // when the last notice of a refused skill ("has no effect yet", "needs Ifrit") was shown
 
