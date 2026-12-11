@@ -31,6 +31,29 @@ public class SliderTests
     }
 
     [TestMethod]
+    [DataRow(14, 22)]
+    [DataRow(28, 28)]
+    public void CustomKnobSizeControlsItsBoundsAndWhereClicksMoveIt(int knobSize, int trackHeight)
+    {
+        const int x = 30;
+        int volume = 70;
+        var scene = new Scene();
+        var slider = Build(scene, x, () => volume, value => volume = value, () => { }, knobSize, trackHeight);
+        scene.Layout();
+
+        int y = (trackHeight - knobSize) / 2;
+        Assert.AreEqual(new Rectangle(x, y, knobSize, knobSize), slider.KnobBounds(0));
+        Assert.AreEqual(new Rectangle(x + TrackW - knobSize, y, knobSize, knobSize), slider.KnobBounds(100));
+
+        slider.Grab(slider.KnobBounds(70).Center.X);
+        Assert.AreEqual(70, volume);
+        slider.Drag(true, x);
+        Assert.AreEqual(0, volume);
+        slider.Drag(false, x + TrackW - 1);
+        Assert.AreEqual(100, volume);
+    }
+
+    [TestMethod]
     public void Drag_MovesOnlyTheSliderThatWasPressed_AndSavesOnceWhenLetGo()
     {
         int bgm = 50, sfx = 50, saves = 0, sets = 0;
@@ -70,11 +93,12 @@ public class SliderTests
     }
 
     // A slider on a track whose left edge is at x, in a scene so Rect.Screen has a value.
-    private static Slider Build(Scene scene, int x, Func<int> volume, Action<int> set, Action released)
+    private static Slider Build(Scene scene, int x, Func<int> volume, Action<int> set, Action released,
+        int knobSize = Slider.KnobW, int trackHeight = 22)
     {
-        var slider = new Slider(() => volume(), set, released);
+        var slider = new Slider(() => volume(), set, released, knobSize);
         var track = new GameObject();
-        track.Add(new Rect(new Rectangle(x, 0, TrackW, 22)));
+        track.Add(new Rect(new Rectangle(x, 0, TrackW, trackHeight)));
         track.Add(slider);
         scene.Add(track);
         return slider;

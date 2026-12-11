@@ -3,19 +3,23 @@ using MushTown.Shared;
 
 namespace MushTown.Client;
 
-// The options window: the official option art with the two volume
-// sliders, the world rates and the button that opens the key settings.
+// The settings window keeps its frame, categories and footer while the right page changes.
 public partial class MushTownGame
 {
-    private const int SettingsW = 460; // the option window art is 460 wide
-    private const int SettingsBodyH = 633 - 16; // the art under the title strip
-
-    // Every position of this window lives in layouts/panel-settings.json.
+    private enum SettingsPage { Sound, WorldRates }
     private static readonly PanelLayout _settingsLay = PanelLayout.Load(Path.Combine(MushTownGame.LayoutsDir, "panel-settings.json"));
+    private static int SettingsW => _settingsLay.Get("w", 530);
+    private static int SettingsH => _settingsLay.Get("h", 344);
+    private static readonly Color SettingsInk = new(27, 52, 44);
+    private static readonly Color SettingsMuted = new(64, 83, 74);
+    private static readonly Color SettingsLight = new(236, 247, 237);
 
-    private int _bgmAtOpen, _sfxAtOpen; // the volumes when the window opened
-    private readonly List<Slider> _sliders = new(); // each slider owns its own drag
+    private int _bgmAtOpen, _sfxAtOpen;
+    private readonly List<Slider> _sliders = new();
     private bool _ratesSaveFailed;
+    private SettingsPage _settingsPage;
+    private readonly GameObject _settingsContent = new();
+    private GameObject _settingsSelection = new();
 
     private bool CanChangeWorldRates => _server != null || _net?.Connected != true;
     private WorldRates? CurrentWorldRates => _server?.Rates ??
@@ -49,102 +53,166 @@ public partial class MushTownGame
         return _ratesSaveFailed ? "Save failed" : "5×–100×";
     }
 
-    // Open the options window. The volumes are snapshotted here, so Cancel
-    // can put them back even after the window moved.
     internal void OpenSettings()
     {
         _showSettings = true;
         _dragSettings = null;
+        SelectSettingsPage(SettingsPage.Sound);
         RaisePanel(PanelId(Feature.Settings));
         _bgmAtOpen = _bgm.Volume;
         _sfxAtOpen = _sfxVol;
     }
 
-    // Close the options window.
     internal void CloseSettings()
     {
-        foreach (var slider in _sliders) slider.Release(); // a drag dies with the window
+        foreach (var slider in _sliders) slider.Release();
         _showSettings = false;
         _dragSettings = null;
     }
 
-    // The key settings window (the game made it, the window list keeps it).
+    private void CancelSettings()
+    {
+        bool changed = _bgm.Volume != _bgmAtOpen || _sfxVol != _sfxAtOpen;
+        SetVolume(true, _bgmAtOpen);
+        SetVolume(false, _sfxAtOpen);
+        if (changed) SaveSettings(); // the sliders save on let go, so save the restored values
+        CloseSettings();
+    }
 
-    private Rectangle SettingsRect() => new(0, 0, SettingsW, _settingsLay.Get("titleH", 16) + SettingsBodyH);
+    private void SelectSettingsPage(SettingsPage page)
+    {
+        if (_settingsPage == page) return;
+        _settingsPage = page;
+        if (_settingsBuilt) BuildSettingsContent();
+    }
 
-    private Rectangle SettingsTitleRect() => new(0, 0, SettingsW, _settingsLay.Get("titleH", 16));
-    private Rectangle SettingsXRect() => new(_settingsLay.Get("closeX", 443), _settingsLay.Get("closeY", 3), 11, 11);
+    internal static Point SettingsLayoutPos() => new(_settingsLay.Get("x", 418), _settingsLay.Get("y", 190));
 
-    // The spot the layout file gives the options window.
-    // Static so the field initialiser can use it too.
-    internal static Point SettingsLayoutPos() => new(_settingsLay.Get("x", 453), _settingsLay.Get("y", 67));
+    private void UpdateSettingsDrag(bool held, int gx, int gy)
+    {
+        if (_dragSettings is Point grab)
+        {
+            if (held) _settingsPos = ClampPanel(new Point(gx, gy) - grab, SettingsW);
+            else _dragSettings = null;
+        }
+        foreach (var slider in _sliders) slider.Drag(held, gx);
+    }
+
+    private void SyncSettings()
+    {
+        _settingsHost.Enabled = _showSettings;
+        if (!_settingsBuilt)
+        {
+            BuildSettingsScene();
+            _settingsBuilt = true;
+        }
+        PlaceHost(_settingsHost, _settingsPos, SettingsW, SettingsH);
+    }
 
     private void BuildSettingsScene()
     {
-        LoadTexture("ui/opt_bg.png");
-        LoadTexture("ui/opt_sound.png");
-        LoadTexture("ui/opt_tab.png");
-        LoadTexture(Slider.KnobArt);
-        LoadTexture("ui/opt_shortcut.png");
-        LoadTexture("ui/hud_statx.png");
-        foreach (string stem in new[] { "ui/opt_ok", "ui/opt_cancel" })
-            foreach (string state in new[] { "_n.png", "_h.png", "_p.png" })
-                LoadTexture(stem + state);
-
+        _sliders.Clear(); // A full layout rebuild drops a drag without saving it.
         _settingsHost.Clear();
-        _sliders.Clear(); // the rebuild makes new ones
-        var body = new GameObject();
-        body.Add(new Rect(SettingsRect()));
-        body.Add(new Picture("ui/opt_bg.png")); // the official option window
-        body.Add(new Picture("ui/opt_sound.png", _settingsLay.Get("soundX", 139), _settingsLay.Get("soundY", 67)));
-        body.Add(new Picture("ui/opt_tab.png", _settingsLay.Get("tabX", 21), _settingsLay.Get("tabY", 153)));
+        int radius = _settingsLay.Get("frameRadius", 12);
+        int border = _settingsLay.Get("frameBorder", 1);
+        int titleH = _settingsLay.Get("titleH", 54);
+        int buttonRadius = _settingsLay.Get("buttonRadius", 7);
+        var body = SettingsBox(new Rectangle(0, 0, SettingsW, SettingsH), radius, new Color(89, 118, 101));
+        body.AddChild(SettingsBox(new Rectangle(border, border, SettingsW - 2 * border, SettingsH - 2 * border), radius, new Color(22, 42, 36)));
+        body.AddChild(SettingsBox(new Rectangle(border, border, SettingsW - 2 * border, titleH), radius, new Color(32, 59, 50)));
+        var title = PanelButton(new Rectangle(0, 0, SettingsW, titleH), "", () => _dragSettings = _uiScene.LastClick - _settingsPos);
+        title.Add(new Label("Settings", _settingsLay.Get("titleX", 20), _settingsLay.Get("titleY", 11),
+            _settingsLay.Get("titlePx", 22))
+        { Tint = SettingsLight });
+        body.AddChild(title);
+        var close = PanelButton(new Rectangle(_settingsLay.Get("closeX", 478), _settingsLay.Get("closeY", 10),
+            _settingsLay.Get("closeW", 34), _settingsLay.Get("closeH", 34)), "x4", CloseSettings, ButtonKind.Click);
+        close.Add(new Round(buttonRadius, new Color(53, 79, 69)));
+        close.Add(new Label("×", _settingsLay.Get("closeLabelX", 3), _settingsLay.Get("closeLabelY", 5),
+            _settingsLay.Get("closePx", 22))
+        { Tint = SettingsLight });
+        body.AddChild(close);
 
-        AddVolumeSlider(body, true);
-        AddVolumeSlider(body, false);
-        AddWorldRateSliders(body);
+        var navIdle = new Color(33, 57, 49);
+        body.AddChild(SettingsBox(SettingsTabRect(SettingsPage.Sound), buttonRadius, navIdle));
+        body.AddChild(SettingsBox(SettingsTabRect(SettingsPage.WorldRates), buttonRadius, navIdle));
+        _settingsSelection = SettingsBox(SettingsTabRect(_settingsPage), buttonRadius, new Color(65, 109, 87));
+        body.AddChild(_settingsSelection);
+        AddTab(SettingsPage.Sound, "Sound");
+        AddTab(SettingsPage.WorldRates, "World Rates");
+        body.AddChild(_settingsContent);
 
-        // The key settings button opens the key window.
-        var keyBtn = new GameObject();
-        keyBtn.Add(new Rect(new Rectangle(_settingsLay.Get("keyX", 21), _settingsLay.Get("keyY", 580), 54, 34)));
-        keyBtn.Add(new Button { Kind = ButtonKind.Click, OnClick = () => KeyWindow?.Open() });
-        keyBtn.Add(new Picture("ui/opt_shortcut.png"));
-        body.AddChild(keyBtn);
-        body.Add(new Label("KEY SETTINGS", _settingsLay.Get("keyLabelX", 82), _settingsLay.Get("keyLabelY", 589))
-        {
-            Tint = new Color(60, 60, 70),
-        });
-
-        // Confirm keeps the volumes, Cancel puts them back and saves the old ones.
-        body.AddChild(SettingsArtButton("ui/opt_ok", _settingsLay.Get("okX", 144), _settingsLay.Get("okY", 584), 83, 26, CloseSettings));
-        body.AddChild(SettingsArtButton("ui/opt_cancel", _settingsLay.Get("cancelX", 233), _settingsLay.Get("cancelY", 584), 83, 26, () =>
-        {
-            bool changed = _bgm.Volume != _bgmAtOpen || _sfxVol != _sfxAtOpen;
-            SetVolume(true, _bgmAtOpen);
-            SetVolume(false, _sfxAtOpen);
-            if (changed) SaveSettings(); // the sliders save on let go; Cancel undoes and saves that undo
-            CloseSettings();
-        }));
-
-        body.AddChild(PanelButton(SettingsTitleRect(), "", () => _dragSettings = _uiScene.LastClick - _settingsPos)); // silent, like legacy
-        var x = PanelButton(SettingsXRect(), "x4", CloseSettings, ButtonKind.Click);
-        x.Add(new Picture("ui/hud_statx.png"));
-        body.AddChild(x);
-
+        int footerY = _settingsLay.Get("footerY", 287), footerH = _settingsLay.Get("footerH", 36);
+        var secondary = (new Color(53, 79, 69), new Color(74, 108, 94), new Color(40, 62, 54));
+        AddFooter("Key Bindings", "key", 18, 128, 19, secondary, SettingsLight, OpenKeyWindow);
+        AddFooter("Confirm", "ok", 316, 92, 20,
+            (new Color(155, 206, 127), new Color(182, 224, 155), new Color(123, 174, 96)), SettingsInk, CloseSettings);
+        AddFooter("Cancel", "cancel", 420, 92, 23, secondary, SettingsLight, CancelSettings);
         _settingsHost.AddChild(body);
+        BuildSettingsContent();
+
+        void AddTab(SettingsPage page, string label)
+        {
+            var tab = PanelButton(SettingsTabRect(page), "", () => SelectSettingsPage(page), ButtonKind.Click);
+            tab.Add(new Label(label, _settingsLay.Get("tabLabelX", 13), _settingsLay.Get("tabLabelY", 8),
+                _settingsLay.Get("buttonPx", 14))
+            { Tint = SettingsLight });
+            body.AddChild(tab);
+        }
+
+        void AddFooter(string text, string key, int x, int w, int dx,
+            (Color Normal, Color Hover, Color Pressed) fill, Color ink, Action onClick)
+        {
+            var button = PanelButton(new Rectangle(_settingsLay.Get(key + "X", x), footerY, _settingsLay.Get(key + "W", w), footerH),
+                "", onClick, ButtonKind.Click);
+            button.Add(new Round(buttonRadius, fill.Normal, fill.Hover, fill.Pressed));
+            button.Add(new Label(text, _settingsLay.Get(key + "LabelX", dx), _settingsLay.Get("footerLabelY", 7),
+                _settingsLay.Get("buttonPx", 14))
+            { Tint = ink });
+            body.AddChild(button);
+        }
+    }
+
+    private static Rectangle SettingsTabRect(SettingsPage page) =>
+        new(_settingsLay.Get("tabX", 18), _settingsLay.Get("tabY", 66) + (int)page * _settingsLay.Get("tabStep", 46),
+            _settingsLay.Get("tabW", 128), _settingsLay.Get("tabH", 38));
+
+    private static GameObject SettingsBox(Rectangle r, int radius, Color color)
+    {
+        var box = new GameObject();
+        box.Add(new Rect(r));
+        box.Add(new Round(radius, color));
+        return box;
+    }
+
+    private static GameObject SettingsCard() => SettingsBox(
+        new Rectangle(_settingsLay.Get("pageX", 164), _settingsLay.Get("pageY", 66),
+            _settingsLay.Get("pageW", 348), _settingsLay.Get("pageH", 202)),
+        _settingsLay.Get("pageRadius", 10), new Color(239, 244, 233));
+
+    private void BuildSettingsContent()
+    {
+        foreach (var slider in _sliders) slider.Release();
+        _sliders.Clear();
+        _settingsContent.Clear();
+        var tab = SettingsTabRect(_settingsPage);
+        PlaceHost(_settingsSelection, tab.Location, tab.Width, tab.Height);
+        if (_settingsPage == SettingsPage.WorldRates) AddWorldRateSliders(_settingsContent);
+        else AddVolumeSliders(_settingsContent);
     }
 
     private void AddWorldRateSliders(GameObject body)
     {
-        var card = new GameObject();
-        card.Add(new Rect(new Rectangle(_settingsLay.Get("ratesX", 21), _settingsLay.Get("ratesY", 205),
-            _settingsLay.Get("ratesW", 109), _settingsLay.Get("ratesH", 214))));
-        card.Add(new Round(_settingsLay.Get("ratesRadius", 4), new Color(235, 235, 235)));
-        var ink = new Color(54, 54, 60);
-        int left = _settingsLay.Get("ratesInset", 9);
-        card.Add(new Label("World Rates", left, _settingsLay.Get("ratesTitleY", 9)) { Tint = ink });
-        card.Add(new LiveTint(() => (WorldRatesHint(), ink), left, _settingsLay.Get("ratesHintY", 26)));
+        var card = SettingsCard();
+        int left = _settingsLay.Get("pageInset", 18);
+        card.Add(new LiveTint(() => (WorldRatesHint(), _ratesSaveFailed && CanChangeWorldRates ? new Color(141, 49, 34) : SettingsMuted),
+            left, _settingsLay.Get("pageHeadingY", 11), px: _settingsLay.Get("notePx", 12)));
+        card.Add(new LiveTint(() => (CanChangeWorldRates && CurrentWorldRates != null && !_ratesSaveFailed
+            ? "Rates save now. Cancel only restores sound."
+            : "Cancel only restores sound.", SettingsMuted), left,
+            _settingsLay.Get("ratesNoteY", 174), px: _settingsLay.Get("notePx", 12)));
 
-        int y = _settingsLay.Get("ratesFirstY", 49), step = _settingsLay.Get("ratesRowH", 50);
+        int y = _settingsLay.Get("ratesFirstY", 34), step = _settingsLay.Get("ratesRowH", 45);
         Add("Meso", y, r => r.Meso, (r, value) => new WorldRates(value, r.Exp, r.Drop));
         Add("EXP", y + step, r => r.Exp, (r, value) => new WorldRates(r.Meso, value, r.Drop));
         Add("Drop", y + step * 2, r => r.Drop, (r, value) => new WorldRates(r.Meso, r.Exp, value));
@@ -153,66 +221,61 @@ public partial class MushTownGame
         void Add(string label, int top, Func<WorldRates, int> read, Func<WorldRates, int, WorldRates> edit)
         {
             const int range = WorldRates.Max - WorldRates.Min;
-            int trackW = _settingsLay.Get("ratesTrackW", 91);
-            card.Add(new Label(label, left, top) { Tint = ink });
-            card.Add(new LiveTint(() => (CurrentWorldRates is { } rates ? $"{read(rates)}×" : "—", ink),
-                _settingsLay.Get("ratesValueX", 65), top));
-            var slider = new Slider(
+            AddSettingsSlider(card, label, top,
+                () => CurrentWorldRates is { } rates ? $"{read(rates)}×" : "—",
                 () => CurrentWorldRates is { } rates ? (int)Math.Round((read(rates) - WorldRates.Min) * 100.0 / range) : null,
                 position =>
                 {
                     if (CurrentWorldRates is { } rates)
                         SetWorldRates(edit(rates, WorldRates.Min + (int)Math.Round(position * range / 100.0)));
                 },
-                () => { });
-            _sliders.Add(slider);
-
-            int trackY = top + _settingsLay.Get("ratesKnobY", 15);
-            var line = new GameObject();
-            line.Add(new Rect(new Rectangle(left, trackY + _settingsLay.Get("ratesLineY", 9), trackW, _settingsLay.Get("ratesLineH", 3))));
-            line.Add(new Fill(new Color(85, 85, 90), 0));
-            card.AddChild(line);
-
-            var track = new GameObject();
-            track.Add(new Rect(new Rectangle(left, trackY, trackW, _settingsLay.Get("ratesHitH", 22))));
-            track.Add(new Button { OnClick = () => { if (CanChangeWorldRates) slider.Grab(_uiScene.LastClick.X); } });
-            track.Add(slider);
-            card.AddChild(track);
+                () => { }, () => CanChangeWorldRates);
         }
     }
 
-    // One volume slider: the object's Rect is the knob's box (as wide as the track,
-    // starting at knobDy), so it is the hit box; the component draws and drags.
-    private void AddVolumeSlider(GameObject body, bool bgm)
+    private void AddVolumeSliders(GameObject body)
     {
-        int tx = bgm ? _settingsLay.Get("bgmX", 225) : _settingsLay.Get("sfxX", 225);
-        int ty = (bgm ? _settingsLay.Get("bgmY", 208) : _settingsLay.Get("sfxY", 273)) + _settingsLay.Get("knobDy", -9);
-        int tw = bgm ? _settingsLay.Get("bgmW", 193) : _settingsLay.Get("sfxW", 193);
-        var slider = new Slider(() => bgm ? _bgm.Volume : _sfxVol, value => SetVolume(bgm, value), SaveSettings);
-        _sliders.Add(slider);
-        var track = new GameObject();
-        track.Add(new Rect(new Rectangle(tx, ty, tw, 22)));
-        track.Add(new Button { Kind = ButtonKind.Click, OnClick = () => slider.Grab(_uiScene.LastClick.X) });
-        track.Add(slider);
-        body.AddChild(track);
+        var card = SettingsCard();
+        card.Add(new Label("Volume", _settingsLay.Get("pageInset", 18), _settingsLay.Get("pageHeadingY", 11),
+            _settingsLay.Get("headingPx", 17))
+        { Tint = SettingsInk });
+        Add("BGM", _settingsLay.Get("bgmY", 54), true);
+        Add("Normal SFX", _settingsLay.Get("sfxY", 116), false);
+        body.AddChild(card);
+
+        void Add(string label, int top, bool bgm)
+        {
+            int Volume() => bgm ? _bgm.Volume : _sfxVol;
+            AddSettingsSlider(card, label, top, () => $"{Volume()}%", () => Volume(), value => SetVolume(bgm, value), SaveSettings);
+        }
     }
 
-    // The options window slider sets the volume (0-100: the caller passes a clamped
-    // value). The save waits for the slider to be let go, or a drag would write the
-    // file once per step.
+    private void AddSettingsSlider(GameObject card, string label, int top, Func<string> text,
+        Func<int?> value, Action<int> set, Action released, Func<bool>? editable = null)
+    {
+        int left = _settingsLay.Get("pageInset", 18), px = _settingsLay.Get("rowPx", 14);
+        card.Add(new Label(label, left, top, px) { Tint = SettingsInk });
+        card.Add(new LiveTint(() => (text(), SettingsInk), _settingsLay.Get("valueX", 285), top, px: px));
+        int knobSize = _settingsLay.Get("knobSize", 14);
+        var slider = new Slider(value, set, released, knobSize);
+        _sliders.Add(slider);
+        int w = _settingsLay.Get("trackW", 312), h = Math.Max(_settingsLay.Get("trackHitH", 22), knobSize);
+        int y = top + _settingsLay.Get("trackY", 18), lineH = _settingsLay.Get("trackLineH", 4);
+        card.AddChild(SettingsBox(new Rectangle(left, y + (h - lineH) / 2, w, lineH), lineH / 2, new Color(128, 149, 133)));
+        var track = new GameObject();
+        track.Add(new Rect(new Rectangle(left, y, w, h)));
+        track.Add(new Button
+        {
+            Kind = editable == null ? ButtonKind.Click : ButtonKind.Silent,
+            OnClick = () => { if (editable?.Invoke() != false) slider.Grab(_uiScene.LastClick.X); },
+        });
+        track.Add(slider);
+        card.AddChild(track);
+    }
+
     private void SetVolume(bool bgm, int value)
     {
         if (bgm) _bgm.Volume = value;
         else _sfxVol = value;
-    }
-
-    // One art button (the art has normal, hover and pressed states).
-    private GameObject SettingsArtButton(string stem, int dx, int dy, int w, int h, Action onClick)
-    {
-        var o = new GameObject();
-        o.Add(new Rect(new Rectangle(dx, dy, w, h)));
-        o.Add(new Button { Kind = ButtonKind.Click, OnClick = onClick });
-        o.Add(new Image(stem));
-        return o;
     }
 }

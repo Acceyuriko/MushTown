@@ -15,6 +15,7 @@ public partial class MushTownGame
     private void SetupShotMobs()
     {
         StartLocalWorld();
+        if (_shot.Screen == "settingsrates") _localWorld!.Rates = WorldRates.Default;
         if (_shot.Job != 0) { _save ??= new SaveData(); (_save.Slots[_slot] ??= DemoChara()).Job = _shot.Job; } // --job on a stat shot: the demo plays that class
         if (_shot.CdSkip > 0) _save!.Slots[_slot]!.AbilityLines = new List<AbilityLine> { new() { Kind = AbilityKind.CooldownSkip, Value = _shot.CdSkip, Grade = PotentialGrade.Legendary } };
         if (_shot.Cdr > 0) // --cdr: a hat with a Cooldown -N sec line (the demo bag has no hat)

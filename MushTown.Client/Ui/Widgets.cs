@@ -354,12 +354,14 @@ public sealed class Label : Component, IDrawable
 {
     private readonly string _text;
     private readonly int _dx, _dy;
+    private readonly int _px;
     public Color Tint = Color.White;
-    public Label(string text, int dx, int dy) { _text = text; _dx = dx; _dy = dy; }
+    public Label(string text, int dx, int dy, int px = 0) { _text = text; _dx = dx; _dy = dy; _px = px; }
     public void Draw(UiGfx gfx)
     {
         var r = Owner.Get<Rect>()!.Screen;
-        gfx.Sb.Draw(gfx.Ui.GetSmall(_text), new Vector2(r.X + _dx, r.Y + _dy), Tint);
+        var text = _px > 0 ? gfx.Ui.GetSized(_text, _px) : gfx.Ui.GetSmall(_text);
+        gfx.Sb.Draw(text, new Vector2(r.X + _dx, r.Y + _dy), Tint);
     }
 }
 
@@ -378,13 +380,24 @@ public sealed class CenterText : Component, IDrawable
     }
 }
 
-// Rounded fill over the Owner rect (matches DrawRound).
+// Rounded fill over the owner's rect, with optional button colors.
 public sealed class Round : Component, IDrawable
 {
     private readonly int _radius;
     private readonly Color _color;
-    public Round(int radius, Color color) { _radius = radius; _color = color; }
-    public void Draw(UiGfx gfx) => Fill(gfx, Owner.Get<Rect>()!.Screen, _radius, _color);
+    private readonly Color? _hover, _pressed;
+    public Round(int radius, Color color, Color? hover = null, Color? pressed = null)
+    {
+        _radius = radius;
+        _color = color;
+        _hover = hover;
+        _pressed = pressed;
+    }
+    public void Draw(UiGfx gfx)
+    {
+        var color = gfx.Hovered == Owner ? (gfx.Pressed ? _pressed : _hover) ?? _color : _color;
+        Fill(gfx, Owner.Get<Rect>()!.Screen, _radius, color);
+    }
     public static void Fill(UiGfx gfx, Rectangle r, int radius, Color color)
     {
         for (int y = 0; y < r.Height; y++)
@@ -611,13 +624,14 @@ public sealed class LiveTint : Component, IDrawable
     private readonly Func<(string Text, Color Ink)> _row;
     private readonly int _dx, _dy;
     private readonly bool _underline;
-    public LiveTint(Func<(string Text, Color Ink)> row, int dx, int dy, bool underline = false)
-    { _row = row; _dx = dx; _dy = dy; _underline = underline; }
+    private readonly int _px;
+    public LiveTint(Func<(string Text, Color Ink)> row, int dx, int dy, bool underline = false, int px = 0)
+    { _row = row; _dx = dx; _dy = dy; _underline = underline; _px = px; }
     public void Draw(UiGfx gfx)
     {
         var r = Owner.Get<Rect>()!.Screen;
         var (text, ink) = _row();
-        var t = gfx.Ui.GetSmall(text);
+        var t = _px > 0 ? gfx.Ui.GetSized(text, _px) : gfx.Ui.GetSmall(text);
         int x = r.X + _dx, y = r.Y + _dy;
         gfx.Sb.Draw(t, new Vector2(x, y), ink);
         if (_underline && gfx.Hovered == Owner)

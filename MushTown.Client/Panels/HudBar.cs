@@ -213,14 +213,7 @@ public partial class MushTownGame
             if (!held) _dragQuest = null;
             else { _questDragged = true; _questPos = ClampPanel(new Point(gx - _dragQuest.Value.X, gy - _dragQuest.Value.Y), QuestW, QuestH); }
         }
-        if (_dragSettings.HasValue)
-        {
-            if (!held) _dragSettings = null;
-            else _settingsPos = ClampPanel(new Point(gx - _dragSettings.Value.X, gy - _dragSettings.Value.Y), SettingsW);
-        }
-        // The sliders follow the mouse while it is held. Closing the window lets go
-        // through CloseSettings, without moving the knob to where the mouse is.
-        foreach (var slider in _sliders) slider.Drag(held, gx);
+        UpdateSettingsDrag(held, gx, gy);
         UpdateInvWheel(gx, gy); // the wheel scrolls the open inventory under the mouse
         UpdateSkillWheel(); // the wheel scrolls the beginner list of the skill window
         if (_showSkill) _skillBar?.Drag(held, gy); else _skillBar?.Release();
@@ -654,7 +647,7 @@ public partial class MushTownGame
     private void SyncPanels()
     {
         _invHost.Enabled = _showInv; _statHost.Enabled = _showStat; _skillHost.Enabled = _showSkill; // a hidden panel stays in the tree, it just stops drawing and hitting
-        _questHost.Enabled = _showQuest; _settingsHost.Enabled = _showSettings; _shopHost.Enabled = _showShop;
+        _questHost.Enabled = _showQuest; _shopHost.Enabled = _showShop;
         if (!_showQuest && _questConfirm != QuestConfirmKind.None) CloseQuestConfirm(); // a hidden window never keeps its question
         _talkHost.Enabled = _talkNpc != 0; // the dialog root is in the tree: showing it is all it takes
         _deathHost.Enabled = _death.Dead;
@@ -671,7 +664,7 @@ public partial class MushTownGame
             string key = QuestWindowKey();
             if (!_questBuilt || key != _questBuiltKey) { BuildQuestScene(); _questBuilt = true; _questBuiltKey = key; }
         }
-        if (!_settingsBuilt) { BuildSettingsScene(); _settingsBuilt = true; }
+        SyncSettings();
         if (_showShop && _shopStock != null)
         {
             ShopClampScroll(); // a sold row can shorten the list
@@ -704,7 +697,6 @@ public partial class MushTownGame
         PlaceHost(_statHost, _statPos, StatW, StatH);
         PlaceHost(_skillHost, _skillPos, SkillW, SkillBodyH);
         PlaceHost(_questHost, _questPos, QuestW, QuestH);
-        PlaceHost(_settingsHost, _settingsPos, SettingsW, _settingsLay.Get("titleH", 16) + SettingsBodyH);
         PlaceHost(_shopHost, _shopPos, ShopW, ShopH);
     }
 

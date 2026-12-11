@@ -3,44 +3,44 @@ using MushTown.Shared;
 
 namespace MushTown.Client;
 
-// One slider: the owner's rect is the knob's box, so the knob draws at its top-left
-// and the rect is the hit box. The knob shows the value.
+// The owner's rect is the track's hit box. The knob stays inside it and shows the value.
 // The object owns its own drag: pressed on the track, the knob follows the mouse
 // until the button is let go. It reads the value every frame, so a move shows
 // without a rebuild.
 public sealed class Slider : Component, IDrawable
 {
-    public const int KnobW = 20; // the knob art
-    public const string KnobArt = "ui/opt_knob.png";
+    public const int KnobW = 20; // room for the knob at each end of the track
 
     private readonly Func<int?> _volume; // the value, 0-100, or null before a read-only value arrives
     private readonly Action<int> _set;  // ask for a new value
     private readonly Action _released;  // the gesture changed the value: the game saves it once
+    private readonly int _knobSize;
     private bool _dragging;
     private int? _startVolume; // the value when the drag started
 
-    public Slider(Func<int?> volume, Action<int> set, Action released)
+    public Slider(Func<int?> volume, Action<int> set, Action released, int knobSize = KnobW)
     {
         _volume = volume;
         _set = set;
         _released = released;
+        _knobSize = knobSize;
     }
 
     // How far the knob may move: the track minus the knob.
-    private static int Travel(int trackW) => trackW - KnobW;
+    private static int Travel(int trackW, int knobSize) => trackW - knobSize;
 
     // The knob's left edge for a volume (truncated, like the draw).
-    public static int KnobX(int volume, int trackW) => volume * Travel(trackW) / 100;
+    public static int KnobX(int volume, int trackW, int knobSize = KnobW) => volume * Travel(trackW, knobSize) / 100;
 
     // The volume a click asks for, clickX counted from the track's left edge. The
     // knob is drawn with a truncated offset, so the click is read the same way: a
     // click on the knob's own center gives its own volume back, and the knob stays
-    // put. Exact while the travel is wider than 100 (the 193px track here); a
-    // narrower track can put two volumes on one knob spot.
-    public static int VolumeAt(int clickX, int trackW)
+    // put. Exact while the travel is wider than 100; a narrower track can put two
+    // volumes on one knob spot.
+    public static int VolumeAt(int clickX, int trackW, int knobSize = KnobW)
     {
-        int left = clickX - KnobW / 2; // the knob's left edge under the click
-        return Math.Clamp((left + 1) * 100 / Travel(trackW), 0, 100); // the +1 undoes the truncated draw
+        int left = clickX - knobSize / 2; // the knob's left edge under the click
+        return Math.Clamp((left + 1) * 100 / Travel(trackW, knobSize), 0, 100); // the +1 undoes the truncated draw
     }
 
     // A press on the track: grab the knob and jump to the click.
@@ -72,13 +72,19 @@ public sealed class Slider : Component, IDrawable
     private void Follow(int gx)
     {
         var s = Owner.Get<Rect>()!.Screen;
-        _set(VolumeAt(gx - s.X, s.Width));
+        _set(VolumeAt(gx - s.X, s.Width, _knobSize));
+    }
+
+    internal Rectangle KnobBounds(int volume)
+    {
+        var s = Owner.Get<Rect>()!.Screen;
+        return new Rectangle(s.X + KnobX(volume, s.Width, _knobSize),
+            s.Y + (s.Height - _knobSize) / 2, _knobSize, _knobSize);
     }
 
     public void Draw(UiGfx gfx)
     {
         if (_volume() is not int volume) return;
-        var s = Owner.Get<Rect>()!.Screen;
-        gfx.Sb.Draw(gfx.Tex(KnobArt), new Vector2(s.X + KnobX(volume, s.Width), s.Y), Color.White);
+        Round.Fill(gfx, KnobBounds(volume), _knobSize / 2, new Color(45, 104, 77));
     }
 }

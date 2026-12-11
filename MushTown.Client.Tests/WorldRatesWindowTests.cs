@@ -12,6 +12,9 @@ namespace MushTown.Client.Tests;
 [TestClass]
 public class WorldRatesWindowTests
 {
+    private const string SoundCancelNote = "Cancel only restores sound.";
+    private const string RatesSaveNote = "Rates save now. " + SoundCancelNote;
+
     [TestMethod]
     public void SettingsSlidersSaveAtOnceAndKeepTheValuesAfterReopeningAndRestart()
     {
@@ -78,7 +81,7 @@ public class WorldRatesWindowTests
             Click(game, track, high: true);
             Assert.AreEqual(WorldRates.Default, CurrentRates(game));
             Assert.AreEqual(WorldRates.Default, GameSettings.Load(path).Rates);
-            CollectionAssert.AreEqual(new[] { "Save failed", "10×", "10×", "10×" }, RateText(card));
+            CollectionAssert.AreEqual(new[] { "Save failed", SoundCancelNote, "10×", "10×", "10×" }, RateText(card));
             if (peer != null)
             {
                 peer.ReceiveTimeout = 300;
@@ -91,7 +94,7 @@ public class WorldRatesWindowTests
             var saved = new WorldRates(100, 10, 10);
             Assert.AreEqual(saved, CurrentRates(game));
             Assert.AreEqual(saved, GameSettings.Load(path).Rates);
-            CollectionAssert.AreEqual(new[] { "5×–100×", "100×", "10×", "10×" }, RateText(card));
+            CollectionAssert.AreEqual(new[] { "5×–100×", RatesSaveNote, "100×", "10×", "10×" }, RateText(card));
             if (peer != null) Assert.AreEqual(saved, ReadRates(peer.GetStream()));
         }
         finally { Directory.Delete(root, recursive: true); }
@@ -173,14 +176,14 @@ public class WorldRatesWindowTests
         var tracks = Tracks(card);
         Assert.IsTrue(guest.Connected);
         Assert.IsNull(CurrentRates(game));
-        CollectionAssert.AreEqual(new[] { "Loading…", "—", "—", "—" }, RateText(card));
+        CollectionAssert.AreEqual(new[] { "Loading…", SoundCancelNote, "—", "—", "—" }, RateText(card));
         Click(game, tracks[0], high: true);
         Assert.IsNull(CurrentRates(game));
 
         var hostRates = new WorldRates(15, 25, 35);
         SendRates(server, guest, hostRates);
         Assert.AreEqual(hostRates, CurrentRates(game));
-        CollectionAssert.AreEqual(new[] { "Host only", "15×", "25×", "35×" }, RateText(card));
+        CollectionAssert.AreEqual(new[] { "Host only", SoundCancelNote, "15×", "25×", "35×" }, RateText(card));
         Click(game, tracks[0], high: true);
         Click(game, tracks[1], high: false);
         Click(game, tracks[2], high: true);
@@ -205,7 +208,7 @@ public class WorldRatesWindowTests
             TestGame.Set(game, "_net", guest);
             SendRates(server, guest, new WorldRates(50, 75, 100));
             var card = BuildRates(game);
-            CollectionAssert.AreEqual(new[] { "Host only", "50×", "75×", "100×" }, RateText(card));
+            CollectionAssert.AreEqual(new[] { "Host only", SoundCancelNote, "50×", "75×", "100×" }, RateText(card));
 
             var saved = new WorldRates(5, 100, 25);
             GameSettings.Save(path, settings => settings.Rates = saved);
@@ -214,7 +217,7 @@ public class WorldRatesWindowTests
             TestGame.Call(game, "PumpNet");
 
             Assert.AreEqual(saved, CurrentRates(game));
-            CollectionAssert.AreEqual(new[] { "5×–100×", "5×", "100×", "25×" }, RateText(card));
+            CollectionAssert.AreEqual(new[] { "5×–100×", RatesSaveNote, "5×", "100×", "25×" }, RateText(card));
             var local = TestGame.Get<MobWorld>(game, "_localWorld");
             Assert.AreEqual(saved, local.Rates);
             Assert.AreEqual(10_000L, local.KillExp(100, Progression.Beginner));
