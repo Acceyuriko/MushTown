@@ -134,6 +134,7 @@ public partial class MushTownGame
         }
         if (shotScreen is "stat" or "stat2" or "stat200" or "equipui" or "equipsetpart" or "equipcompare" or "enhance" or "enhancebagfull" or "tracetransfer" or "tracetransferempty" or "tracetransferdone" or "tracetransferreject" or "decorations" or "hud" || (shotScreen == null && _shot.Job != 0))
             DressDemoForShot(shotScreen is "equipui" or "decorations");
+        if (_shot.Totems >= 0) _save!.Slots[_slot]!.Gear!.RemoveAll(piece => EquipSlots.IsTotem(piece.ItemId) && piece.TotemBox > _shot.Totems);
         if (shotScreen == "equipsetpart") // three of the six set pieces worn: hat, overall, wand
             _save!.Slots[_slot]!.Gear!.RemoveAll(piece => piece.ItemId is ItemData.StarterGloves or ItemData.StarterShoes or ItemData.StarterCape);
         if (shotScreen == "fashionworn")

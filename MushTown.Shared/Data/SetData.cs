@@ -14,7 +14,7 @@ public sealed class SetData
 // weapons of the 8th Magician Set): wearing any of them counts as one piece.
 public sealed class SetPart
 {
-    public string Slot { get; set; } = ""; // WZ islot
+    public string Slot { get; set; } = ""; // WZ islot, or the slot the id prefix gives (EquipSlots.SlotOf: a totem is "To", the WZ says Po)
     public string Label { get; set; } = ""; // the slot name the tooltip prints in brackets
     public string Name { get; set; } = ""; // the item name, or for a choose-one part the WZ Desc line
     public List<int> Ids { get; set; } = new();

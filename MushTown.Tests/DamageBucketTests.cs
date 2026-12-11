@@ -272,7 +272,7 @@ public partial class FirePoisonCombatTests
         Assert.AreEqual(0.5 * 1.15, Damage.SkillResult(0.5, 1.0, 0.1, Mage with { IgnoreElemPct = 15 }, 100, 200, "S2", AttackElement.Poison).ElementMultiplier, 1e-9);
     }
 
-    // Equipment: one piece that carries every field EquipModifiers reads. The records are the stats, HP/MP, DEF, magic attack, speed and jump;
+    // Equipment: one piece that carries every field EquipModifiers reads. The records are the stats, HP/MP, DEF, magic attack, speed, jump, Arcane Power and Sacred Power;
     // none of them is a damage bucket (DAMAGE, FINAL, BOSS, NORMAL, STATUS, IED) or a crit key. Gear has no damage line in WZ.
     [TestMethod]
     public void Equipment_EveryField_WritesNoDamageBucket()
@@ -295,6 +295,8 @@ public partial class FirePoisonCombatTests
             Mdd = 8,
             Acc = 9,
             Eva = 10, // shown only: no record
+            Arc = 20,
+            Aut = 10,
         };
         var mods = ItemData.EquipModifiers(new List<int> { 1 }, new Dictionary<int, ItemData> { [1] = piece }).ToList();
         var expected = new Dictionary<StatKey, double>
@@ -309,6 +311,8 @@ public partial class FirePoisonCombatTests
             [StatKey.MAX_MP] = 90,
             [StatKey.SPEED] = 5,
             [StatKey.JUMP] = 6,
+            [StatKey.ARCANE_POWER] = 20,
+            [StatKey.SACRED_POWER] = 10,
         };
         CollectionAssert.AreEquivalent(expected.Keys.ToList(), mods.Select(m => m.Key).ToList());
         foreach (var m in mods) Assert.AreEqual(expected[m.Key], m.Value, m.Key.ToString());

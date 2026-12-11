@@ -358,8 +358,7 @@ public static partial class Export
                     return null;
                 }
             }
-            string cat = row.gear.Split('\\')[0]; // Coat/Weapon/Ring: the Eqp.img shelf matches the Character folder
-            if (cat == "Totem") cat = "Accessory"; // except the totems: their names sit on the Accessory shelf (there is no Totem shelf, T-20261208121122)
+            string cat = NameShelf(row.gear.Split('\\')[0]); // Coat/Weapon/Ring: the Eqp.img shelf matches the Character folder
             string name = str.Find($@"Eqp.img\Eqp\{cat}\{id}\name")?.GetValueEx<string>("") ?? "";
             if (name == "")
             {

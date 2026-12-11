@@ -11,10 +11,13 @@ public static partial class Export
     // The sets the tooltip supports. Another set has other effect fields and
     // Option nodes (the Frost Fiend and Challenger sets), so its pieces keep
     // SetId 0 and show no set pane until it is added here and in SetRules.
-    private static readonly int[] SetIds = { 448 }; // 8th Magician Set: the starter kit
+    private static readonly int[] SetIds = { 448, 1116 }; // 8th Magician Set: the starter kit; Red Beryl Totem Set: the three totems
 
     // The Character.wz folders that hold equipment (the Eqp.img shelf has the same name).
-    private static readonly string[] EquipDirs = { "Accessory", "Cap", "Cape", "Coat", "Glove", "Longcoat", "Pants", "Ring", "Shield", "Shoes", "Weapon" };
+    private static readonly string[] EquipDirs = { "Accessory", "Cap", "Cape", "Coat", "Glove", "Longcoat", "Pants", "Ring", "Shield", "Shoes", "Totem", "Weapon" };
+
+    // The Eqp.img name shelf of a Character folder: the same name, except the totems, whose names sit on the Accessory shelf (there is no Totem shelf).
+    private static string NameShelf(string dir) => dir == "Totem" ? "Accessory" : dir;
 
     private static string? EquipDir(WzRoot chara, int id) =>
         EquipDirs.FirstOrDefault(d => chara.Find($@"{d}\{id:D8}.img") != null);
@@ -35,7 +38,8 @@ public static partial class Export
                 Console.WriteLine($"set {id} has no name");
                 return false;
             }
-            // The parts: the ItemID children in key order, grouped by slot.
+            // The parts: the ItemID children in key order, grouped by slot. A totem is never grouped: the three totem slots each take their own piece,
+            // so each totem is a part of its own (the client counts a part by item id).
             var ids = node.Nodes["ItemID"];
             if (ids == null)
             {
@@ -57,7 +61,7 @@ public static partial class Export
                     Console.WriteLine($"set {id} item {itemId} has slot '{slot}', which ItemCategory does not name");
                     return false;
                 }
-                var part = data.Parts.FirstOrDefault(p => p.Slot == slot);
+                var part = slot == "To" ? null : data.Parts.FirstOrDefault(p => p.Slot == slot);
                 if (part == null)
                     data.Parts.Add(part = new SetPart { Slot = slot, Label = label });
                 part.Ids.Add(itemId);
@@ -67,7 +71,7 @@ public static partial class Export
                 if (part.Ids.Count == 1)
                 {
                     int itemId = part.Ids[0];
-                    part.Name = str.Find($@"Eqp.img\Eqp\{EquipDir(chara, itemId)}\{itemId}\name")?.GetValueEx<string>("") ?? "";
+                    part.Name = str.Find($@"Eqp.img\Eqp\{NameShelf(EquipDir(chara, itemId)!)}\{itemId}\name")?.GetValueEx<string>("") ?? "";
                 }
                 else
                 {

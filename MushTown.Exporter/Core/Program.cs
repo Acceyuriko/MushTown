@@ -119,6 +119,8 @@ using MushTown.Exporter;
 //           (the 198x127 canvas) and assets/ui/equip_slot_totem1/2/3.png (the part names of the three cells); the Equipment page fails when one is missing.
 //   export - the three Red Beryl totems (Character.wz/Totem/01202326, 01202327, 01202328; names from String/Eqp.img/Eqp/Accessory, not a Totem shelf): assets/item/<id>.json
 //           and .png, with the new incARC (Arc) and incAUT (Aut) fields; the new character's kit and the totem boxes need them. Rerun `export` (items only: the other item jsons do not change).
+//   export - the Red Beryl Totem Set (Etc.wz SetItemInfo.img/1116, T-20261208121126): assets/set/1116.json (three parts, one per totem, and the one 3 piece tier of incPAD 15 + incMAD 15),
+//           and the three totem jsons now carry SetId 1116. Rerun `export` (the client refuses a totem that names set 1116 with no set/1116.json). assets/set/448.json and the other item jsons do not change.
 //   export (or `panel equip`) - the equipment window's SYMBOL button (UIEquip.img/Equip/EquipTab/button:symbol, T-20261114000522):
 //           assets/ui/equip_symbol_n/_h/_p.png. The button opens the Arcane Equipment window and is never disabled; the
 //           equipment page fails when one of the three is missing.

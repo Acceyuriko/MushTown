@@ -73,6 +73,7 @@ public sealed record ShotOptions
     public int Mark { get; set; } // --mark <1..3>: pose that many Empirical Knowledge stacks on the nearest mob
     public int Drain { get; set; } = -1; // --drain <0..5>: pose that many Elemental Drain layers (the buff icon and the two stat rows)
     public int Aim { get; set; } // --aim <1..5>: pose that many Arcane Aim stacks (the buff bar icon and its gold count)
+    public int Totems { get; set; } = -1; // --totems <0..3>: the demo wears only this many totems (boxes 1 up); -1 = all three
     public int ExpPct { get; set; } = -1; // --exp <0..100>: the character of --screen stat200 has this share of the EXP the level needs (the EXP bar and its tip)
     public bool PassiveLv { get; set; } // --passivelv: the demo character has a Passive Skills +Level Inner Ability line (only with --screen skill)
     public int CdSkip { get; set; } // --cdskip <1..100>: the demo character has a Cooldown Skip Inner Ability line of this percent (0: none)

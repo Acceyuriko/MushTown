@@ -423,7 +423,8 @@ public sealed class ItemData
     // The Equipment records of the worn gear (the weapon's physical attack is not here: the client adds it
     // when a real weapon is worn). Every number is a sum over the worn pieces. WZ incSpeed / incJump are
     // percent points of the base value, so they are PERCENT records; the rest are FLAT.
-    // incMDD / incACC / incEVA are not here: no stat key or formula reads them yet.
+    // incMDD / incACC / incEVA are not here: no stat key or formula reads them yet. incARC / incAUT (the totems') go to Arcane Power and Sacred Power
+    // (an Arcane Symbol has no slot, so it is not summed here: SymbolStats gives its ARC).
     public static IEnumerable<StatModifier> EquipModifiers(List<int>? worn, IReadOnlyDictionary<int, ItemData> defs)
     {
         var gear = (worn ?? new List<int>()).Select(id => defs.GetValueOrDefault(id)).Where(d => d?.Slot != null).Select(d => d!).ToList();
@@ -437,6 +438,8 @@ public sealed class ItemData
         yield return new(StatKey.MATT, StatValueType.FLAT, gear.Sum(d => d.Mad), StatSource.Equipment);
         yield return new(StatKey.SPEED, StatValueType.PERCENT, gear.Sum(d => d.Speed), StatSource.Equipment);
         yield return new(StatKey.JUMP, StatValueType.PERCENT, gear.Sum(d => d.Jump), StatSource.Equipment);
+        yield return new(StatKey.ARCANE_POWER, StatValueType.FLAT, gear.Sum(d => d.Arc), StatSource.Equipment);
+        yield return new(StatKey.SACRED_POWER, StatValueType.FLAT, gear.Sum(d => d.Aut), StatSource.Equipment);
     }
 
     public int ItemId { get; set; }
@@ -483,9 +486,9 @@ public sealed class ItemData
     public int DamageSkin { get; set; } // the damage skin a coupon gives (Etc/DamageSkin.img id; 0 = not a damage skin coupon)
     public int VPoints { get; set; } // the V points one use gives (Etc/VCore.img coreGemstone vPoint; 0 = not a V point item)
     public int HonorExp { get; set; } // the Honor EXP one pickup gives (a Medal of Honor: used on pickup, never in the bag; the wiki's number, the WZ has none; 0 = not a medal)
-    public int Arc { get; set; } // WZ info/incARC: an Arcane Symbol gives this much Arcane Power at level 1 (0 = not a symbol); a totem has it too (read by no formula yet, T-20261208121122)
+    public int Arc { get; set; } // WZ info/incARC: an Arcane Symbol gives this much Arcane Power at level 1 (0 = not a symbol); a worn totem gives it as it is (EquipModifiers)
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] // not written for the many pieces that have none: their jsons stay as they were
-    public int Aut { get; set; } // WZ info/incAUT: a totem's Authentic Power (shown by no formula yet, T-20261208121122)
+    public int Aut { get; set; } // WZ info/incAUT: a totem's Authentic Power, summed into Sacred Power by EquipModifiers
     public int OpenCore { get; set; } // the common node the first use unlocks (coreGemstone openCore; 0 = none): it then gives no V points, the rest of the uses do
     public int GemAnim { get; set; } // which open animation the box plays (coreGemstone animationID: 0 ani, 1 ani1, 2 ani2, 3 ani3)
 }
