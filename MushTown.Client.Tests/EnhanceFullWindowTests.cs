@@ -1,12 +1,13 @@
 using System.Reflection;
+using Microsoft.Xna.Framework;
+using Microsoft.Xna.Framework.Input;
 using MushTown.Client;
 using MushTown.Shared;
 
 namespace MushTown.Client.Tests;
 
 // The enhancement window starts the full-screen show for a success or a destroy that goes to 20 stars or more (T-20261206230355), and the window show below that.
-// The attempt is paid and judged at the click; the full-screen show sits in the game's modal root, the window keeps the piece as it was under it, and the second
-// click after the result stage closes it. The roll is fixed (Attempt takes it): a roll of 0.0 succeeds, 0.999 destroys.
+// The attempt is paid and judged at the click. The window keeps the old piece visible until the second phase ends.
 [TestClass]
 public class EnhanceFullWindowTests
 {
@@ -34,12 +35,142 @@ public class EnhanceFullWindowTests
 
     private static GameObject FullHost(MushTownGame game) => TestGame.Get<GameObject>(game, "_fullHost");
 
-    // A click on the show: the silent cover over the whole screen.
-    private static void ClickShow(MushTownGame game) => FullHost(game).Children.Single().Get<Button>()!.Press();
-
+    private static void FinishStage(MushTownGame game, EnhanceWindow window)
+    {
+        var show = Get<EnhanceFullLayer>(window, "_fullLayer").Show;
+        Wait(game, (show.Set.LengthMs(show.FirstStage) + show.Set.LengthMs("loop") + 1) / 1000f);
+        window.FinishFullStage();
+    }
     private static void Wait(MushTownGame game, float seconds) => TreeUpdate.UpdateObject(FullHost(game), seconds);
 
     private static int StarsOnShow(EnhanceWindow window) => ((EquipEnhance?)Call(window, "Enhance"))?.Stars ?? 0;
+
+    [TestMethod]
+    public void OrdinaryShowPausesQueuedMacroAndResumesFromTheNextSkill()
+    {
+        var (game, window, _, _) = Setup(18);
+        using (game)
+        {
+            var run = TestGame.Get<MacroRun>(game, "_macro");
+            var cast = new List<int>();
+            run.Start(new[] { -1, -2 });
+            run.Step(() => cast.Count > 0, cast.Add);
+            CollectionAssert.AreEqual(new[] { -1 }, cast);
+
+            Call(window, "Attempt", 0.0);
+            for (int frame = 0; frame < 2; frame++) TestGame.Call(game, "UpdateMacro", true);
+            CollectionAssert.AreEqual(new[] { -1, -2 }, Get<int[]>(run, "_skills"));
+            Assert.AreEqual(1, Get<int>(run, "_next"));
+
+            Call(window, "EndShow");
+            TestGame.Call(game, "UpdateMacro", false);
+            Assert.AreEqual(2, Get<int>(run, "_next"), "the world update advances the queued second entry");
+            Assert.IsNull(Get<int[]?>(run, "_skills"));
+        }
+    }
+
+    [TestMethod]
+    [DataRow("death")]
+    [DataRow("modal")]
+    [DataRow("full-screen")]
+    public void ExistingMacroCancelConditionsStillApplyDuringEnhancement(string cause)
+    {
+        var (game, window, _, _) = Setup(cause == "full-screen" ? 19 : 18);
+        using (game)
+        {
+            var run = TestGame.Get<MacroRun>(game, "_macro");
+            run.Start(new[] { -1 });
+            Call(window, "Attempt", 0.0);
+            var scene = TestGame.Get<Scene>(game, "_uiScene");
+            switch (cause)
+            {
+                case "death": TestGame.Get<DeathState>(game, "_death").Die(0, 0); break;
+                case "modal": scene.Add(new GameObject { Modal = true }); break;
+                case "full-screen": scene.Add(FullHost(game)); break;
+            }
+
+            TestGame.Call(game, "UpdateMacro", true);
+            Assert.IsNull(Get<int[]?>(run, "_skills"));
+        }
+    }
+
+    [TestMethod]
+    [DataRow(0.0, EnhanceFullData.Success)]
+    [DataRow(0.999, EnhanceFullData.Destroy)]
+    public void FirstResultFrameHasEveryTextureReady(double roll, string result)
+    {
+        var (game, window, _, _) = Setup(19);
+        using (game)
+        {
+            Call(window, "Attempt", roll);
+            FinishStage(game, window);
+            var layer = Get<EnhanceFullLayer>(window, "_fullLayer");
+            var show = layer.Show;
+            Assert.AreEqual(EnhanceFullPhase.Result, show.Phase);
+            Assert.AreEqual(result, show.SetName);
+            Assert.AreEqual(0f, show.Ms);
+
+            // These are the texture keys Draw reads, before any second scene tick.
+            var keys = show.Layers().Select(f => $"ui/enchfull/{result}_{f.Clip}_{f.Index}.png").ToList();
+            keys.Add($"ui/enchfull/{show.Set.Background.Stem}.png");
+            keys.Add($"ui/enchfull/{show.InfoBar!.Stem}.png");
+            CollectionAssert.AreEquivalent(keys, Get<HashSet<string>>(layer, "_held").ToArray());
+        }
+    }
+
+    [TestMethod]
+    [DataRow(18)]
+    [DataRow(19)]
+    public void ShowConsumesKeyboardAndMouseBeforeHudAndWorld(int stars)
+    {
+        var (game, window, _, _) = Setup(stars);
+        using (game)
+        {
+            Call(window, "Attempt", 0.0);
+            game.Input.Install(new() { ["D1"] = $"Item:{ItemData.RedPotion}" });
+            game.Input.Poll(default, new Point(10, 20), false, false, 120);
+            var kb = new KeyboardState(Keys.Right, Keys.Escape, Keys.D1);
+            var ms = new MouseState(600, 500, 480, ButtonState.Pressed, ButtonState.Released,
+                ButtonState.Pressed, ButtonState.Released, ButtonState.Released);
+            var frameType = typeof(MushTownGame).GetNestedType("FrameInput", BindingFlags.NonPublic)!;
+            object[] args = { new GameTime(), kb, ms, Activator.CreateInstance(frameType)! };
+            Assert.AreEqual(true, TestGame.Call(game, "UpdateInput", args));
+            Assert.AreEqual(true, frameType.GetField("Blocked")!.GetValue(args[3]));
+            Assert.AreEqual(default(KeyboardState), frameType.GetField("Kb")!.GetValue(args[3]));
+            Assert.IsFalse(game.Input.Click);
+            Assert.IsFalse(game.Input.Held);
+            Assert.IsFalse(game.Input.Actions.Single().Fire);
+            Assert.AreEqual(120, game.Input.Wheel);
+            Assert.AreEqual(new Point(10, 20), game.Input.Mouse);
+            Assert.IsTrue(TestGame.Get<bool>(game, "_mouseWasDown"));
+            Assert.IsTrue(TestGame.Get<bool>(game, "_rightWasDown"));
+
+            TestGame.Set(game, "_loadBeat", 2);
+            var bubbles = TestGame.Get<GameObject>(game, "_npcSayLayer");
+            TestGame.Call(game, "UpdateHudFrame", args[0], args[3]);
+            Assert.AreEqual(1, TestGame.Get<int>(game, "_loadBeat"), "one HUD frame advances the black beat once during the show");
+            Assert.IsFalse(bubbles.Enabled);
+            TestGame.Call(game, "UpdateHudFrame", args[0], args[3]);
+            Assert.AreEqual(0, TestGame.Get<int>(game, "_loadBeat"));
+            Assert.IsTrue(bubbles.Enabled, "the bubbles return when the black beat ends");
+
+            if (stars == 19)
+            {
+                FinishStage(game, window);
+                FinishStage(game, window);
+            }
+            else Call(window, "EndShow");
+            Assert.IsFalse(window.Playing);
+            game.Input.Capture = false;
+            game.Input.Poll(kb, Point.Zero, false, false, 480);
+            Assert.IsFalse(game.Input.Actions.Single().Fire, "a key held beyond the show waits for release");
+            Assert.AreEqual(120, game.Input.Wheel);
+            game.Input.Poll(default, Point.Zero, false, false, 480);
+            game.Input.Poll(new KeyboardState(Keys.D1), Point.Zero, false, false, 600);
+            Assert.IsTrue(game.Input.Actions.Single().Fire);
+            Assert.AreEqual(240, game.Input.Wheel);
+        }
+    }
 
     // The window cannot be closed while the full-screen show plays; after the show it closes.
     [TestMethod]
@@ -53,10 +184,8 @@ public class EnhanceFullWindowTests
             window.Hide();
             Assert.IsTrue(window.Show);
             Assert.IsTrue(FullHost(game).Enabled, "the show goes on");
-            Wait(game, 1.3f);
-            ClickShow(game);
-            Wait(game, 2.1f);
-            ClickShow(game);
+            FinishStage(game, window);
+            FinishStage(game, window);
             Assert.IsFalse(FullHost(game).Enabled);
             window.Hide();
             Assert.IsFalse(window.Show);
@@ -77,15 +206,13 @@ public class EnhanceFullWindowTests
             Assert.IsTrue(chara.Mesos < before, "and paid");
             Assert.AreEqual(19, StarsOnShow(window), "the window keeps the stars from before under the show");
 
-            ClickShow(game); // too early: the start stage has not played
+            window.FinishFullStage();
             Assert.IsTrue(FullHost(game).Enabled);
-            Wait(game, 1.3f);
-            ClickShow(game); // the result
+            FinishStage(game, window);
             Assert.IsTrue(FullHost(game).Enabled);
-            ClickShow(game); // too early: the end stage has not played
+            window.FinishFullStage();
             Assert.IsTrue(FullHost(game).Enabled);
-            Wait(game, 2.1f);
-            ClickShow(game); // close
+            FinishStage(game, window);
             Assert.IsFalse(FullHost(game).Enabled, "closed");
             Assert.IsNull(Get<EnhanceFxPlay?>(window, "_play"), "the window left its frozen state");
             Assert.AreEqual(20, StarsOnShow(window), "the window shows the real stars");
@@ -102,10 +229,8 @@ public class EnhanceFullWindowTests
             Assert.IsTrue(FullHost(game).Enabled);
             Assert.IsNull(Inventory.FindBagPiece(chara, piece.Uid), "gone at the click");
             Assert.AreEqual(Glove, (int)Call(window, "Piece")!, "the window still holds it under the show");
-            Wait(game, 1.3f);
-            ClickShow(game);
-            Wait(game, 2.1f);
-            ClickShow(game);
+            FinishStage(game, window);
+            FinishStage(game, window);
             Assert.IsFalse(FullHost(game).Enabled);
             Assert.AreEqual(0, (int)Call(window, "Piece")!, "after the show the slot is empty");
             window.Sync();

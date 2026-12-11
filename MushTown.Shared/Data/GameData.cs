@@ -289,6 +289,7 @@ public sealed class ItemData
     // name is unfit.)
     public const int RedPotion = 2000000; // +50 HP (spec hp)
     public const int BluePotion = 2000003; // +100 MP (spec mp)
+    public const int PowerElixir = 2000005;
     public const int Nodestone = 2439869; // Nodestone (Use): double-click gives 1 V point; every new character starts with SaveStore.NewCharaNodestones
     public const int Mop = 1442004; // Janitor's Mop (Wp, PAD 47): Mushmom purse
     public const int Sergeant = 1040039; // Red Sergeant (Ma, DEX 1/PDD 25): orange rare
@@ -450,6 +451,10 @@ public sealed class ItemData
     public int IconW { get; set; } // width of the info/icon PNG, px (the drop row layout uses it)
     public long Hp { get; set; }
     public long Mp { get; set; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public int HpR { get; set; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public int MpR { get; set; }
     public long Price { get; set; } // WZ info/price: what the shop charges (sell pays half, min 1); 0 = free (the exporter refuses a piece with no price node)
     public bool NoPotential { get; set; } // WZ info/noPotential: this piece can never carry potential
     public bool FixedPotential { get; set; } // WZ info/fixedPotential: its potential lines are given and the cube can not reroll them

@@ -108,7 +108,7 @@ public class EnhanceFullTests
     public void InfoBar_FollowsTheRealStars_AndUsesTheTraceStarBarForDestroy()
     {
         var wait = new EnhanceFullShow(Data(), EnhanceFullData.Success, 19, 1);
-        Assert.AreEqual("wait_info_0", wait.InfoBar!.Stem, "the wait bar is the one baked bar");
+        Assert.IsNull(wait.InfoBar, "the wait phase has no info bar");
         wait.Pose(EnhanceFullPhase.Result, 0);
         Assert.AreEqual("success_info_20", wait.InfoBar!.Stem, "19 > 20 shows the bar of the target star 20");
         var next = new EnhanceFullShow(Data(), EnhanceFullData.Success, 20, 1);

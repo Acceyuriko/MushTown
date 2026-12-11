@@ -90,6 +90,12 @@ public partial class MushTownGame
     // A bound macro key runs its macro; every frame the run casts what is next.
     private void UpdateMacro(bool blocked)
     {
+        if (EnhancementInputLocked)
+        {
+            // An ordinary show pauses the run. Death and existing modals still cancel it.
+            if (WorldInputBlocked) _macro.Stop();
+            return;
+        }
         if (blocked) { _macro.Stop(); return; }
         if (Chara is { } chara && _input.MacroStarts(macro => chara.Macros?[macro].Any(skill => _wzSkills.TryGetValue(skill, out var wz) && wz.TurnedOverByPress) == true) is { } starts)
             foreach (var action in starts)

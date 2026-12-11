@@ -1,4 +1,8 @@
 using System.Reflection;
+using System.Runtime.CompilerServices;
+using Microsoft.Xna.Framework;
+using Microsoft.Xna.Framework.Graphics;
+using Microsoft.Xna.Framework.Input;
 using MushTown.Client;
 using MushTown.Shared;
 
@@ -56,7 +60,94 @@ public class LentoShopTests
             Assert.AreEqual(slot, items[id].Slot, $"{id}: the exported slot");
             Assert.AreEqual(price, items[id].Price, $"{items[id].Name}: the WZ price");
         }
-        Assert.AreEqual(5, stock.Count(i => !Starter.Any(g => g.Id == i)), "the five potions are still there");
+        CollectionAssert.AreEqual(new[] { ItemData.PowerElixir }, stock.Where(i => !Starter.Any(g => g.Id == i)).ToArray());
+    }
+
+    [TestMethod]
+    public void PioAndLentoSellPowerElixirInsteadOfStarterPotions()
+    {
+        var chara = new CharaSlot { Name = "hero", Mesos = 5000 };
+        using var game = Game(chara);
+        var shops = TestGame.Get<Dictionary<int, ShopData>>(game, "_shops");
+        CollectionAssert.AreEqual(new[] { ItemData.PowerElixir, 1112200, 1112205 }, shops[10000].Stock);
+        foreach (int npc in new[] { Lento, 10000 })
+        {
+            TestGame.Call(game, "OpenShop", npc);
+            Buy(game, ItemData.PowerElixir);
+        }
+        Assert.AreEqual(0L, chara.Mesos);
+        Assert.AreEqual(2, Inventory.Count(chara, "use", ItemData.PowerElixir));
+    }
+
+    [TestMethod]
+    [DataRow(Lento, true)]
+    [DataRow(11000, true)]
+    [DataRow(21000, true)]
+    [DataRow(10000, false)]
+    public void ShopInteractionUsesTheKeeperFlag(int npc, bool direct)
+    {
+        foreach (bool byMouse in new[] { true, false })
+        {
+            using var game = Game(new CharaSlot { Name = "hero" });
+            Interact(game, npc, byMouse);
+            Assert.AreEqual(direct, TestGame.Get<bool>(game, "_showShop"));
+            Assert.AreEqual(direct ? 0 : npc, TestGame.Get<int>(game, "_talkNpc"));
+        }
+    }
+
+    [TestMethod]
+    [DataRow(false, false, true)]
+    [DataRow(true, false, false)]
+    [DataRow(true, true, true)]
+    public void DirectKeeperShowsDialogueOnlyForReadyQuests(bool accepted, bool completed, bool dialogue)
+    {
+        foreach (bool byMouse in new[] { true, false })
+        {
+            var chara = new CharaSlot { Name = "hero", Level = 7 };
+            using var game = Game(chara);
+            var quests = TestGame.Get<Dictionary<int, QuestData>>(game, "_quests");
+            quests.Add(1, new QuestData { QuestId = 1, Npc0 = Lento, Npc1 = Lento, Kills = { new QuestKill { Mob = 100000, Count = 1 } } });
+            var log = new QuestLog(quests);
+            TestGame.Set(game, "_questLog", log);
+            if (accepted) Assert.IsTrue(log.Accept(chara, 1));
+            if (completed) log.BumpKills(chara, 100000);
+            Interact(game, Lento, byMouse);
+            Assert.AreEqual(!dialogue, TestGame.Get<bool>(game, "_showShop"));
+            Assert.AreEqual(dialogue ? Lento : 0, TestGame.Get<int>(game, "_talkNpc"));
+        }
+    }
+
+    private static void Interact(MushTownGame game, int npc, bool byMouse)
+    {
+        var obj = new GameObject();
+        obj.Add(new LifeStand { Game = game, Kind = 0, Id = npc });
+        var spawn = new NpcSpawn { NpcId = npc };
+        TestGame.Get<List<NpcArt>>(game, "_npcArts").Add(obj.Add(new NpcArt { Spawn = spawn }));
+        // NPC hit testing only reads the image dimensions. Supply those without a graphics device.
+        var type = typeof(Texture2D);
+        var texture = (Texture2D)RuntimeHelpers.GetUninitializedObject(type);
+        GC.SuppressFinalize(texture);
+        type.GetField("width", BindingFlags.Instance | BindingFlags.NonPublic)!.SetValue(texture, 32);
+        type.GetField("height", BindingFlags.Instance | BindingFlags.NonPublic)!.SetValue(texture, 32);
+        TestGame.Get<TextureCache>(game, "_textures")[$"npc/{npc}.png"] = texture;
+        TestGame.Get<Dictionary<int, NpcData>>(game, "_npcs").Add(npc, new NpcData { NpcId = npc, StandDelays = { 100 }, StandOrigins = { new Origin(16, 32) } });
+        if (byMouse)
+        {
+            TestGame.Call(game, "NpcClick", 0, -16);
+            return;
+        }
+
+        var keys = new KeyboardState(Keys.Space);
+        var mouse = new Point(100, 100);
+        TestGame.Get<MinimapWindow>(game, "_minimap").Show = false; // this fixture has no map for the minimap to draw
+        game.Input.Install(KeyDefaults.Table());
+        game.Input.Poll(keys, mouse, false, false, 0);
+        var frameType = typeof(MushTownGame).GetNestedType("FrameInput", BindingFlags.NonPublic)!;
+        var frame = Activator.CreateInstance(frameType)!;
+        frameType.GetField("Kb")!.SetValue(frame, keys);
+        frameType.GetField("Mx")!.SetValue(frame, mouse.X);
+        frameType.GetField("My")!.SetValue(frame, mouse.Y);
+        TestGame.Call(game, "UpdateHudFrame", new GameTime(), frame);
     }
 
     [TestMethod]

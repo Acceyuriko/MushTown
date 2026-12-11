@@ -152,19 +152,15 @@ public class PotentialTests
     [TestMethod]
     public void TheAttackPoolIsTheWeaponTheShieldAndTheEmblem()
     {
-        var emblem = Items()[ItemData.StarterEmblem];
-        foreach (string kind in new[] { "BOSS_PCT", "DAMAGE_PCT", "CRIT_PCT" })
-            CollectionAssert.Contains(Rolled(emblem), kind, $"the emblem never rolled {kind}");
-
+        var items = Items();
         var swordShield = new ItemData { ItemId = 1, Slot = "Si", ReqLevel = 140, Atk = 20 };
-        var mageShield = new ItemData { ItemId = 2, Slot = "Si", ReqLevel = 140, Mad = 20 };
-        var hat = Items()[ItemData.StarterHat];
-        CollectionAssert.Contains(Rolled(swordShield), "ATT_PCT");
-        CollectionAssert.Contains(Rolled(mageShield), "MATT_PCT");
-        CollectionAssert.Contains(Rolled(swordShield), "BOSS_PCT");
-        CollectionAssert.Contains(Rolled(mageShield), "BOSS_PCT");
+        var hat = Rolled(items[ItemData.StarterHat]);
         foreach (string kind in new[] { "ATT_PCT", "MATT_PCT", "DAMAGE_PCT", "BOSS_PCT", "IED_PCT", "CRIT_PCT" })
-            CollectionAssert.DoesNotContain(Rolled(hat), kind, $"a hat rolled {kind}");
+        {
+            foreach (var def in new[] { items[ItemData.StarterWand], swordShield, items[ItemData.StarterEmblem] })
+                CollectionAssert.Contains(Rolled(def), kind, $"{def.Slot} never rolled {kind}");
+            CollectionAssert.DoesNotContain(hat, kind, $"a hat rolled {kind}");
+        }
 
         // 60 seeds at Legendary: three lines each, so every word of the pool comes up at least once.
         static List<string> Rolled(ItemData def) =>

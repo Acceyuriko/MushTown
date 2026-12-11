@@ -3,8 +3,6 @@
   "MesoMin": 32,
   "MesoMax": 48,
   "Items": [
-    { "Item": 2000002, "Chance": 0.1, "Count": 1 },
-    { "Item": 2000006, "Chance": 0.1, "Count": 1 },
     { "Item": 1040012, "Chance": 0.02, "Count": 1 }
   ]
 }

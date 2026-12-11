@@ -119,7 +119,9 @@ CultureInfo.CurrentCulture = CultureInfo.InvariantCulture;
 // questpick selects 90001 and shows its detail panel.
 // --screen talk needs --talk <npc> and opens that NPC's menu. Talk shots are
 // game shots only. --screen shopscroll also needs --talk: it opens the shop
-// scrolled to its last row (Lento now has 16 stock rows) with the six bag tabs.
+// scrolled to its last row with the six bag tabs.
+// shopelixir-before.jpg and shopelixir-after.jpg (with --screen shop --talk <keeper>) buy one elixir and show the USE bag.
+// Both start with low HP/MP. The after shot drinks it through the same path as the quick slot.
 // --screen shopnotice also needs --talk: it opens the shop with the "Not enough mesos" notice.
 // A shop shot whose file name contains "equiptwin" (e.g. shop-equiptwin.jpg, with --screen shop --talk <keeper>) puts two gloves of
 // one kind in the bag (the second with the staged 17 stars) and opens the Equip tab: one sell row per piece, the second selected.
@@ -213,8 +215,8 @@ CultureInfo.CurrentCulture = CultureInfo.InvariantCulture;
 // potshow = a plain reset, the grade's try light around the item and nothing else (--flyms 0..~720; no SUCCESS word, T-20261209163457); potrankup = a reset that lifts the grade: the try light, then from 720 ms the rank-up
 // light and the banner word of the grade reached (--flyms 0..~1840). The page keeps the piece as it was.
 // flameeternal|flameblack pose the show of a Flame reroll with that flame (T-20261208094042; the Flame page opens by itself): the flame's light around the item and nothing else (--flyms 0..~720; --stars does not matter).
-// fullwait|fullsuccess|fulldestroy pose the full-screen show of a 20+ star attempt instead (assets/ui/enchfull, MushTown.Client/Panels/HudEnhanceFull.cs): fullwait = the wait stage (--flyms 0..1200 the start frames, then the loop; the
-// info bar is the baked "Click to view..."), fullsuccess / fulldestroy = the result stage at --flyms (the end frames 0..1800 / 0..1980, then the loop). --stars is the stars it started from (19 > 20 is the lowest; the
+// fullwait|fullsuccess|fulldestroy pose the full-screen show of a 20+ star attempt instead (assets/ui/enchfull, MushTown.Client/Panels/HudEnhanceFull.cs): fullwait = the wait stage (--flyms 0..1200 the start frames, then the loop).
+// fullsuccess / fulldestroy = the result stage at --flyms (the end frames 0..1800 / 0..1980, then the loop). --stars is the stars it started from (19 > 20 is the lowest; the
 // success bar names the target star; the destroy bar has the words drawn). The piece in the window is the one on show.
 // potchoice|potchoiceflip|potchoicerank pose the Bright Cube keep/replace screen instead (the Potential page, assets/ui/potchoice,
 // MushTown.Client/Panels/HudEnhanceChoice.cs): potchoice = the settled comparison (the piece's own Epic roll on the Before card, a

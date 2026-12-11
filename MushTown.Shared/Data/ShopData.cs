@@ -4,5 +4,6 @@ namespace MushTown.Shared;
 public sealed class ShopData
 {
     public int Npc { get; set; }
+    public bool Direct { get; set; }
     public List<int> Stock { get; set; } = new();
 }

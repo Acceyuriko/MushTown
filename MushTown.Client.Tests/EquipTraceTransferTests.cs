@@ -1,4 +1,6 @@
 using System.Reflection;
+using Microsoft.Xna.Framework;
+using Microsoft.Xna.Framework.Input;
 using MushTown.Client;
 using MushTown.Shared;
 
@@ -112,6 +114,15 @@ public class EquipTraceTransferTests
         var rig = Setup(22, recStars: 10);
         using (rig.Game)
         {
+            var frameType = typeof(MushTownGame).GetNestedType("FrameInput", BindingFlags.NonPublic)!;
+            var pressed = new MouseState(600, 500, 0, ButtonState.Pressed, ButtonState.Released,
+                ButtonState.Released, ButtonState.Released, ButtonState.Released);
+            void UpdateInput(MouseState mouse)
+            {
+                object[] args = { new GameTime(), new KeyboardState(), mouse, Activator.CreateInstance(frameType)! };
+                Assert.AreEqual(true, TestGame.Call(rig.Game, "UpdateInput", args));
+            }
+
             Call(rig.Window, "TryTransfer");
 
             var play = (EnhanceFxPlay)typeof(EnhanceWindow).GetField("_play", BindingFlags.NonPublic | BindingFlags.Instance)!.GetValue(rig.Window)!;
@@ -121,13 +132,23 @@ public class EquipTraceTransferTests
             Assert.IsNotNull(Inventory.FindBagPiece(rig.Chara, rig.Trace.Uid), "the trace is still there");
             Assert.IsFalse(rig.Window.SelectTrace(rig.Trace.Uid), "the pair cannot be changed during the show");
             Assert.IsFalse(rig.Window.SelectRecipient(rig.Recipient.Uid));
+            UpdateInput(pressed);
+            Assert.IsFalse(rig.Game.Input.Click, "the input step blocks the click during transfer");
             rig.Window.Sync();
-            Assert.IsTrue(Nodes(rig.Window.Host.Children[0]).Any(o => o.Get<Button>() is { Kind: ButtonKind.Silent } && o.Get<Rect>()!.Size.X == rig.Window.Rect().Width), "a silent cover takes the clicks");
 
             Nodes(rig.Window.Host.Children[0]).Select(o => o.Get<EnhanceFxLayer>()).Single(l => l != null)!.Update(5f);
 
             Assert.AreEqual(17, rig.Recipient.Enhance.Stars, "the show ended: the transfer is done");
             Assert.IsNull(Inventory.FindBagPiece(rig.Chara, rig.Trace.Uid), "the trace is used up");
+            // Normal input converts the mouse position using the back buffer. Create it without running the game loop.
+            var graphics = TestGame.Get<GraphicsDeviceManager>(rig.Game, "_graphics");
+            graphics.IsFullScreen = false;
+            ((IGraphicsDeviceManager)graphics).CreateDevice();
+            UpdateInput(pressed);
+            Assert.IsFalse(rig.Game.Input.Click, "holding the same button across the end does not click");
+            UpdateInput(default);
+            UpdateInput(pressed);
+            Assert.IsTrue(rig.Game.Input.Click, "a new press clicks after transfer");
         }
     }
 

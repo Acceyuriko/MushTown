@@ -669,14 +669,13 @@ public sealed class WorldMapWindow : UiWindow
     // The wheel scrolls the result list.
     public void UpdateWheel()
     {
-        var ms = Mouse.GetState();
-        int delta = ms.ScrollWheelValue - _wheel;
-        _wheel = ms.ScrollWheelValue;
+        int wheel = _game.Input.Wheel;
+        int delta = wheel - _wheel;
+        _wheel = wheel;
         if (!Show || !_state.Search || delta == 0 || _hits.Count <= Lay.Get("sRows", 8)) return;
-        var (gx, gy) = _game.MouseGamePos(ms);
         var list = new Rectangle(Pos.X + Lay.Get("ww", 852) - 1 + Lay.Get("sListX", 17),
             Pos.Y + Lay.Get("sListY", 150), Lay.Get("sRowW", 146), Lay.Get("sRows", 8) * Lay.Get("sRowH", 20));
-        if (!list.Contains(gx, gy)) return;
+        if (!list.Contains(_game.Input.Mouse)) return;
         int want = Math.Clamp(_scroll - delta / 120, 0, _hits.Count - Lay.Get("sRows", 8));
         if (want == _scroll) return;
         _scroll = want;

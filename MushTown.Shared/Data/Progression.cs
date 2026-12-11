@@ -146,6 +146,14 @@ public static class Progression
         return ups;
     }
 
+    public static bool UsePotion(CharaSlot chara, ItemData item, long maxHp, long maxMp)
+    {
+        const long recoveryLimit = 999_999;
+        long healHp = item.Hp + Math.Min(maxHp * item.HpR / 100, recoveryLimit);
+        long healMp = item.Mp + Math.Min(maxMp * item.MpR / 100, recoveryLimit);
+        return UsePotion(chara, item.ItemId, healHp, healMp, maxHp, maxMp);
+    }
+
     // Drinks one potion: needs a bottle in the bag and a pool that is not
     // full. Returns false when nothing happens (empty or already full).
     public static bool UsePotion(CharaSlot chara, int itemId, long healHp, long healMp, long maxHp, long maxMp)

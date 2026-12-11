@@ -110,11 +110,11 @@ public sealed class EnhanceFullShow
         return Ms < first ? shown : Set.Layers("loop", (int)Ms - first, true);
     }
 
-    // The info bar picture on screen: wait has its one baked bar; success the baked bar of the target star; destroy the baked bar of the star the trace
-    // restores to (EquipTrace.RestoreStars, the WZ destroy set has 12/15/17/19/20). Null = no bar yet.
+    // The wait phase has no info bar. Success shows the target star; destroy shows the star the trace restores to
+    // (EquipTrace.RestoreStars, the WZ destroy set has 12/15/17/19/20).
     public EnhanceFullPic? InfoBar => Phase switch
     {
-        EnhanceFullPhase.Wait => Set.InfoFor(0),
+        EnhanceFullPhase.Wait => null,
         _ when Result == EnhanceFullData.Success => Set.InfoFor(From + 1),
         _ => Set.InfoForNearest(EquipTrace.RestoreStars(From)) ?? Set.InfoBlank,
     };

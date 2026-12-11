@@ -110,7 +110,6 @@ public sealed class EnhanceWindow : UiWindow
         var page = new GameObject();
         page.Add(new Rect(pageRect)); // page-local coords below, exactly as the WZ vectors give them
         root.AddChild(page);
-        if (_play != null) root.AddChild(PlayCover());
         root.AddChild(MapWindowParts.TitleDrag(this, TitleRect()));
         root.AddChild(FixedButton(CloseRect(), "ui/ench_close.png", Hide));
         if (_page == EnhancePage.Trace)
@@ -127,15 +126,6 @@ public sealed class EnhanceWindow : UiWindow
         }
         if (_play?.Show != null) root.AddChild(PlayLayers());
         Host.AddChild(root);
-    }
-
-    // While a show plays, a silent cover over the tabs and the page takes the clicks (the title bar and the close button stay on top of it).
-    private GameObject PlayCover()
-    {
-        var cover = new GameObject();
-        cover.Add(new Rect(new Rectangle(0, 0, Rect().Width, Rect().Height)));
-        cover.Add(new Button { Kind = ButtonKind.Silent });
-        return cover;
     }
 
     // The show's three layers, on top of everything. The anchors are page-local: the item light on the WZ itemIcon origin (209,114), the burst on the centre of the
@@ -181,8 +171,7 @@ public sealed class EnhanceWindow : UiWindow
         Dirty = true;
     }
 
-    // Starts the full-screen show (result: success or destroy; stars: what the attempt started from) and keeps the window as it was under it. It takes every
-    // click: the first one after the wait stage shows the result, the next one after the result stage closes it and the window shows the real state.
+    // Starts the full-screen show and keeps the old item on the page until the result ends.
     private EnhanceFullShow StartFull(string result, int stars, int itemId)
     {
         _fullData ??= MushTownGame.LoadJson<EnhanceFullData>(Path.Combine(MushTownGame.AssetsDir, "ui", "enchfull", "fx.json"));
@@ -195,19 +184,24 @@ public sealed class EnhanceWindow : UiWindow
         _fullLayer = new EnhanceFullLayer(show, (_lay.Get("fullAnchorX", 683), _lay.Get("fullAnchorY", 384)), icon, _game.LoadTexture, _game.UnloadTexture, _fullSfx);
         var body = new GameObject();
         body.Add(new Rect(new Rectangle(0, 0, MushTownGame.GameWidth, MushTownGame.GameHeight)));
-        body.Add(new Button { Kind = ButtonKind.Silent, OnClick = () => ClickFull(show) });
         body.Add(_fullLayer);
         _game.OpenFullScreen(body);
         Dirty = true;
         return show;
     }
 
-    // The full-screen show's one click button: the first click that the show takes moves Wait -> Result (the wait loop stops, the result
-    // end sound plays and the result loop starts); the next one closes it (EndFull stops and releases the loop).
-    private void ClickFull(EnhanceFullShow show)
+    // Each phase plays its intro and one loop. Run after the scene tick, which owns the clock.
+    internal void FinishFullStage()
     {
+        if (_fullLayer == null) return;
+        var show = _fullLayer.Show;
+        if (show.Ms < show.Set.LengthMs(show.FirstStage) + show.Set.LengthMs("loop")) return;
         if (!show.Click()) return;
-        if (show.Phase == EnhanceFullPhase.Result) _fullSfx?.Tick();
+        if (show.Phase == EnhanceFullPhase.Result)
+        {
+            _fullLayer.PrepareFrame(); // Draw reads the new phase before the next scene tick.
+            _fullSfx?.Tick();
+        }
         else if (show.Phase == EnhanceFullPhase.Closed) EndFull();
     }
 
@@ -216,6 +210,7 @@ public sealed class EnhanceWindow : UiWindow
         _fullSfx?.End();
         _fullSfx = null;
         _fullLayer!.Release();
+        _fullLayer = null;
         _game.CloseFullScreen();
         EndPlay();
     }
@@ -237,7 +232,8 @@ public sealed class EnhanceWindow : UiWindow
 
     // A show (the window show, the full-screen show, the transfer) is not interrupted: Esc, the key and the menu icon close the window only after it ended (T-20261208093339).
     // CloseAllWindows (leaving the game) does not ask: OnClosed then drops the show.
-    public override bool CanClose => _play == null;
+    internal bool Playing => _play != null;
+    public override bool CanClose => !Playing;
 
     // OnClosed drops a show that is playing (only CloseAllWindows and the tests reach it with a show up): the attempt was judged and paid at the click, so only the show is lost.
     // The full-screen show may still be running (Esc or CloseAllWindows); that must end it (stops the loop, closes the modal) first.
@@ -753,7 +749,6 @@ public sealed class EnhanceWindow : UiWindow
     private void ApplyTransfer(int traceUid, int recUid)
     {
         var chara = _game.Chara!;
-        // The bag and the shop are not held during the show: a piece may have been dropped or sold meanwhile. Then nothing is transferred and nothing is spent.
         if (chara.FindPiece(traceUid) is not { } trace || chara.FindPiece(recUid) is not { } rec) return;
         var enh = trace.Enhance!.Clone();
         enh.Stars = EquipTrace.RestoreStars(trace.Enhance!.Stars);

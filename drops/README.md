@@ -4,13 +4,14 @@
 
 - `MesoMin` / `MesoMax`：金币范围，按 W7 的设计值。
 - `Items[].Chance`：**MushTown 的设计值，不是官方掉率**。wiki 没有公布掉率（见 `.dsh/research/drop-tables.md` 的 W3）。
-  - 消耗品：10%
   - 装备：2%
 - `Items[].Count`：每次掉落的数量，当前都是 1。
 
 数据来源只有两个：`.dsh/research/drop-tables.md` 的「Wiki 掉落数据（2026-11-14）」和 WZ。WZ 本身没有掉落表。
 
-`8641000`（Happy Erda）写金币、两种药水（与其他怪相同的设计值）、普通勋章和 Nodestone（`2439869`，掉率按下面的公式算）。神秘球的掉落不在这里，见下面的 `symbols/arcane.json`。
+新手药水和超级药水都不从怪物身上掉落。
+
+`8641000`（Happy Erda）掉金币、普通勋章和 Nodestone（`2439869`，掉率按下面的公式算）。神秘球的掉落见下面的 `symbols/arcane.json`。
 
 ## 荣誉勋章（T-20261210111044，设计值，非官方）
 

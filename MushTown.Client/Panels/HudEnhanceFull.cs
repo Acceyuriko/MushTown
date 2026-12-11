@@ -14,6 +14,7 @@ public sealed class EnhanceFullLayer : Component, IDrawable
 {
     private const string Dir = "ui/enchfull/";
     private readonly EnhanceFullShow _show;
+    internal EnhanceFullShow Show => _show;
     private readonly (int X, int Y) _anchor;
     private readonly string _icon; // texture key of the piece's icon
     private readonly Action<string> _load, _unload;
@@ -33,10 +34,15 @@ public sealed class EnhanceFullLayer : Component, IDrawable
     public override void Update(float dt)
     {
         _show.Advance(dt);
-        _sfx?.Tick(); // a click moved the phase on: switch the loop and the result one-shot
+        _sfx?.Tick();
+        PrepareFrame();
+    }
+
+    internal void PrepareFrame()
+    {
         if (_show.Phase == EnhanceFullPhase.Closed) return;
         string set = _show.SetName;
-        var wanted = new List<string> { Dir + set + "_bg.png" };
+        var wanted = new List<string> { Dir + _show.Set.Background.Stem + ".png" };
         if (_show.InfoBar is { } bar) wanted.Add(Dir + bar.Stem + ".png");
         foreach (var (clip, index, _) in _show.Layers()) wanted.Add($"{Dir}{set}_{clip}_{index}.png");
         // A one-time frame (start, end) goes as the next one shows; a loop frame of this set stays (the second round decodes nothing). When the set changes

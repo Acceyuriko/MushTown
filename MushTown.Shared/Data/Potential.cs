@@ -120,7 +120,7 @@ public static class Potential
     private static List<string> Kinds(ItemData def)
     {
         var ids = new List<string> { "STAT_PCT", "STAT_FLAT", "MAXHP_PCT", "MAXMP_PCT", "MAXHP_FLAT", "ATT_FLAT" };
-        if (UsesAttackPool(def)) ids.AddRange(new[] { def.Mad > def.Atk ? "MATT_PCT" : "ATT_PCT", "DAMAGE_PCT", "BOSS_PCT", "IED_PCT", "CRIT_PCT" });
+        if (UsesAttackPool(def)) ids.AddRange(new[] { "ATT_PCT", "MATT_PCT", "DAMAGE_PCT", "BOSS_PCT", "IED_PCT", "CRIT_PCT" });
         if (def.Slot == "Gv") ids.Add("CRITDMG_PCT");
         if (def.Slot == "Cp") ids.Add("CD_SEC");
         return ids;

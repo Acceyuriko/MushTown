@@ -91,14 +91,14 @@ public sealed class VanishingJourneyTests
         Assert.IsTrue(pay.Amount >= 1200 && pay.Amount <= 1800);
     }
 
-    // The table also pays potions (the same design chance as the other mobs) and the Medal of Honor (T-20261210111044); the Nodestone row has its own test (NodestoneTests).
+    // The Nodestone row has its own test (NodestoneTests).
     [TestMethod]
-    public void HappyErda_TablePaysPotionsAndTheMedal()
+    public void HappyErda_TableKeepsTheMedalAfterRemovingPotions()
     {
         var data = JsonSerializer.Deserialize<DropData>(File.ReadAllText(Path.Combine(Root, "drops", $"{HappyErda}.json")))!;
         var table = new DropTable(data);
         var ids = Enumerable.Range(0, 200).SelectMany(seed => table.Roll(new Random(seed)))
             .Where(d => d.kind == DropKind.Item && d.id != ItemData.Nodestone).Select(d => d.id).Distinct().ToList();
-        CollectionAssert.AreEquivalent(new[] { 2000002, 2000006, 2431174 }, ids);
+        CollectionAssert.AreEquivalent(new[] { 2431174 }, ids);
     }
 }

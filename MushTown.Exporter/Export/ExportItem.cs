@@ -187,68 +187,85 @@ public static partial class Export
     private static bool ExportPotions(WzRoot item, WzRoot str, string outDir)
     {
         foreach (int id in PotionIds)
-        {
-            string key = id.ToString("D8"); // 02000000
-            var node = item.Find($"Consume/0200.img/{key}");
-            if (node == null)
-            {
-                Console.WriteLine($"potion {id} not found");
-                return false;
-            }
-            var spec = node.Nodes["spec"];
-            if (spec == null)
-            {
-                Console.WriteLine($"potion {id} has no spec");
-                return false;
-            }
-            var pinfo = node.Nodes["info"];
-            if (pinfo == null)
-            {
-                Console.WriteLine($"potion {id} has no info");
-                return false;
-            }
-            string name = str.Find($@"Consume.img\{id}\name")?.GetValueEx<string>("") ?? "";
-            if (name == "")
-            {
-                Console.WriteLine($"potion {id} has no String name");
-                return false;
-            }
-            long? price = PriceOf(pinfo);
-            var data = new ItemData
-            {
-                ItemId = id,
-                Name = name,
-                Image = $"item/{id}.png",
-                Hp = Int(spec, "hp"),
-                Mp = Int(spec, "mp"),
-                Price = price ?? 0, // PriceMissing below stops a missing node
-                Desc = (str.Find($@"Consume.img\{id}\desc")?.GetValueEx<string>("") ?? "").Replace("\\n", "\n"),
-                IconW = UiPng.Width(item, "Item", $"Consume/0200.img/{key}/info/icon"),
-            };
-            if (PriceMissing(price, false, false))
-            {
-                Console.WriteLine($"potion {id} has no price node");
-                return false;
-            }
-            if (data.IconW <= 0)
-            {
-                Console.WriteLine($"potion {id} has no icon width");
-                return false;
-            }
-            // A potion that restores no flat hp and no flat mp is not a
-            // potion for us: the official elixirs heal by percent (hpR/mpR),
-            // which v1 does not do.
-            if (data.Hp <= 0 && data.Mp <= 0)
-            {
-                Console.WriteLine($"potion {id} restores no flat hp and no flat mp " +
-                    $"(take it out of MushTown.Exporter/Export/lists/potions.json)");
-                return false;
-            }
-            if (!UiPng.Save(item, "Item", $"Consume/0200.img/{key}/info/icon", Path.Combine(outDir, data.Image)))
-                return false;
-            WriteJson(Path.Combine(outDir, "item", $"{id}.json"), data);
-        }
+            if (!ExportPotion(item, str, outDir, id)) return false;
         Console.WriteLine($"potions: {string.Join(" ", PotionIds)}");
+        return true;
+    }
+
+    private static bool ExportPotion(WzRoot item, WzRoot str, string outDir, int id)
+    {
+        string key = id.ToString("D8"); // 02000000
+        var node = item.Find($"Consume/0200.img/{key}");
+        if (node == null)
+        {
+            Console.WriteLine($"potion {id} not found");
+            return false;
+        }
+        var spec = node.Nodes["spec"];
+        if (spec == null)
+        {
+            Console.WriteLine($"potion {id} has no spec");
+            return false;
+        }
+        var pinfo = node.Nodes["info"];
+        if (pinfo == null)
+        {
+            Console.WriteLine($"potion {id} has no info");
+            return false;
+        }
+        string name = str.Find($@"Consume.img\{id}\name")?.GetValueEx<string>("") ?? "";
+        if (name == "")
+        {
+            Console.WriteLine($"potion {id} has no String name");
+            return false;
+        }
+        long? price = PriceOf(pinfo);
+        string icon = $"Consume/0200.img/{key}/info/icon";
+        string? originalIcon = id == ItemData.PowerElixir
+            ? Path.Combine(AppContext.BaseDirectory, "Export", "art", $"{id}.png")
+            : null;
+        int iconWidth;
+        if (originalIcon != null)
+        {
+            using var image = System.Drawing.Image.FromFile(originalIcon);
+            iconWidth = image.Width;
+        }
+        else iconWidth = UiPng.Width(item, "Item", icon);
+        var data = new ItemData
+        {
+            ItemId = id,
+            Name = name,
+            Image = $"item/{id}.png",
+            Hp = Int(spec, "hp"),
+            Mp = Int(spec, "mp"),
+            HpR = Int(spec, "hpR"),
+            MpR = Int(spec, "mpR"),
+            Price = price ?? 0, // PriceMissing below stops a missing node
+            Desc = id == ItemData.PowerElixir
+                ? $"Restores {Int(spec, "hpR")}% HP and {Int(spec, "mpR")}% MP. Recovers up to 999,999 of each per use."
+                : (str.Find($@"Consume.img\{id}\desc")?.GetValueEx<string>("") ?? "").Replace("\\n", "\n"),
+            IconW = iconWidth,
+        };
+        if (PriceMissing(price, false, false))
+        {
+            Console.WriteLine($"potion {id} has no price node");
+            return false;
+        }
+        if (data.IconW <= 0)
+        {
+            Console.WriteLine($"potion {id} has no icon width");
+            return false;
+        }
+        if (data.Hp <= 0 && data.Mp <= 0 && data.HpR <= 0 && data.MpR <= 0)
+        {
+            Console.WriteLine($"potion {id} restores no HP or MP " +
+                $"(take it out of MushTown.Exporter/Export/lists/potions.json)");
+            return false;
+        }
+        string iconOut = Path.Combine(outDir, data.Image);
+        if (originalIcon != null) File.Copy(originalIcon, iconOut, overwrite: true);
+        else if (!UiPng.Save(item, "Item", icon, iconOut)) return false;
+        WriteJson(Path.Combine(outDir, "item", $"{id}.json"), data);
         return true;
     }
 

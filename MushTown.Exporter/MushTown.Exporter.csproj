@@ -14,6 +14,7 @@
 
   <ItemGroup>
     <Content Include="Export\lists\*.json" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="..\art\item\2000005.png" Link="Export\art\2000005.png" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
   <PropertyGroup>

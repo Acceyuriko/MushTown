@@ -12,6 +12,19 @@ namespace MushTown.Client.Tests;
 [TestClass]
 public class DropWiringTests
 {
+    [TestMethod]
+    public void RealDropsDoNotContainAnyOfTheShopPotions()
+    {
+        string dir = Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "..", "..", "..", "..", "drops"));
+        var files = Directory.GetFiles(dir, "*.json");
+        Assert.IsTrue(files.Length > 0);
+        foreach (string file in files)
+        {
+            var drop = System.Text.Json.JsonSerializer.Deserialize<DropData>(File.ReadAllText(file))!;
+            Assert.IsFalse(drop.Items.Any(item => item.Item is 2000000 or 2000001 or 2000002 or 2000003 or 2000006 or ItemData.PowerElixir), file);
+        }
+    }
+
     private const int Glove = 1082609;
     private const int MapId = 10000;
 

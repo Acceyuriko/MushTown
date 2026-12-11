@@ -64,12 +64,17 @@ public partial class MushTownGame
     // picks only a near NPC.
     private void OpenTalk(int npcId, bool byMouse = false)
     {
+        PlaySfx("click");
+        if (_shops.TryGetValue(npcId, out var shop) && shop.Direct && NpcQuestIcon(npcId) is not (0 or 2))
+        {
+            OpenShop(npcId);
+            return;
+        }
         _talkNpc = npcId;
         _talkQuest = 0;
         _talkReward = 0;
         _talkPage = 0;
         _talkByMouse = byMouse;
-        PlaySfx("click");
     }
 
     // The NPC under the mouse: the topmost sprite by draw order. The whole

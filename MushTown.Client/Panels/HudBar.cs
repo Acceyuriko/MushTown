@@ -115,9 +115,24 @@ public partial class MushTownGame
 
     private Texture2D Tex(string file) => _textures["ui/" + file];
 
+    private bool WorldInputBlocked => _menuWindow.Show || _uiScene.ModalOpen || _shopQtyId != 0 || _death.Dead;
+
     // The HUD step of a game frame: the panels and the hotkeys, then Talk, then the modals that stop the character.
     private void UpdateHudFrame(GameTime gameTime, ref FrameInput f)
     {
+        float dtMs = (float)gameTime.ElapsedGameTime.TotalMilliseconds;
+        UpdateHudInput(dtMs, ref f);
+        if (_loadBeat > 0) _loadBeat--;
+        _npcSayLayer.Enabled = _loadBeat == 0; // the black beat covers the world: the bubbles hide with it
+    }
+
+    private void UpdateHudInput(float dtMs, ref FrameInput f)
+    {
+        if (f.Blocked)
+        {
+            UpdateBarAnim(dtMs);
+            return;
+        }
         var kb = f.Kb;
         var ms = f.Ms;
         bool click = f.Click;
@@ -125,14 +140,21 @@ public partial class MushTownGame
         int mx = f.Mx;
         int my = f.My;
         if (RightEdge(ms) && HandFull) { _hand.Return(); ClearHeld(); PlaySfx("click"); } // the other way to put the piece back
-        UpdateHud(kb, click, held, mx, my, (float)gameTime.ElapsedGameTime.TotalMilliseconds);
+        UpdateHud(kb, click, held, mx, my, dtMs);
+        if (EnhancementInputLocked) // the click in this frame can start the show
+        {
+            _uiScene.ClearHover();
+            f.Kb = new KeyboardState();
+            f.Blocked = true;
+            return;
+        }
         // The MENU window and a confirmation box are modal for the character:
         // while either is open the character ignores the keys. The key window
         // is not: editing keys still leaves the saved preset live, so the
         // character keeps acting (MapleStory does the same), and Save swaps
         // the table at the next Update. The draft never reaches the live table
         // before Save.
-        bool blocked = _menuWindow.Show || _uiScene.ModalOpen || _shopQtyId != 0 || _death.Dead; // the dead stand still: no keys, no swings
+        bool blocked = WorldInputBlocked;
         // A talk dialog is modal for the mouse but not for the feet: Space-opened
         // talk must close when the player walks out of reach. Only the other
         // modals take the movement keys.
@@ -141,9 +163,7 @@ public partial class MushTownGame
         // (the HUD's guards see _talkNpc still 0; a modal window blocks Talk).
         if (_talkNpc == 0 && !blocked && !Holding && !_uiScene.ModalOpen && _input.Fresh(HotkeyAction.Talk)) TalkNearest(); // a piece in hand would float over the dialog; a confirmation box owns the screen
         if (movementBlocked) kb = new KeyboardState();
-        SyncCursorState((float)gameTime.ElapsedGameTime.TotalMilliseconds);
-        if (_loadBeat > 0) _loadBeat--;
-        _npcSayLayer.Enabled = _loadBeat == 0; // the black beat covers the world: the bubbles hide with it
+        SyncCursorState(dtMs);
         f.Kb = kb;
         f.Blocked = blocked;
     }

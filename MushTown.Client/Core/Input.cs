@@ -54,6 +54,7 @@ public sealed class InputController
     public bool Click { get; private set; }
     public bool Held { get; private set; }
     public int Wheel { get; private set; }
+    private int _rawWheel;
 
     // Rebuild the actions from a key -> target table. The table is small
     // (the keyboard size), never the skill or item count.
@@ -69,12 +70,13 @@ public sealed class InputController
     }
 
     // Once a frame, with the keyboard and mouse the game already read.
-    public void Poll(KeyboardState keyboard, Point mouse, bool click, bool held, int wheel)
+    public void Poll(KeyboardState keyboard, Point mouse, bool click, bool held, int wheel, bool discardWheel = false)
     {
         Mouse = mouse;
         Click = click;
         Held = held;
-        Wheel = wheel;
+        if (!discardWheel) Wheel += wheel - _rawWheel;
+        _rawWheel = wheel;
         foreach (var key in _keyWait.Keys)
             if (_keyWait[key] > 0) _keyWait[key]--;
         _last.Clear();
@@ -244,6 +246,9 @@ public partial class MushTownGame
     // instead of asking the devices again.
     internal InputController Input => _input;
 
+    private EnhanceWindow? EnhancementWindow => WindowFor(HotkeyAction.EnhanceEquip) as EnhanceWindow;
+    private bool EnhancementInputLocked => EnhancementWindow is { Playing: true };
+
     // What the input step hands to the next steps of one frame.
     private struct FrameInput
     {
@@ -256,9 +261,19 @@ public partial class MushTownGame
 
     // The input step of a game frame: the Esc layer, then the mouse and the key poll, then the typing modes (a popup, the chat, a
     // search field) that take the keys from the character. Returns false when an Esc closed a layer: the frame ends there.
-    private bool UpdateInput(GameTime gameTime, ref FrameInput f)
+    private bool UpdateInput(GameTime gameTime, KeyboardState kb, MouseState ms, ref FrameInput f)
     {
-        var kb = Keyboard.GetState();
+        if (EnhancementInputLocked)
+        {
+            // Consume physical edges so a button held past the show is not a new click.
+            FreshKey(kb, Keys.Escape, ref _escWasDown);
+            ClickEdge(ms);
+            RightEdge(ms);
+            _input.Capture = true;
+            _input.Poll(kb, _input.Mouse, false, false, ms.ScrollWheelValue, discardWheel: true);
+            f = new FrameInput { Blocked = true };
+            return true;
+        }
         // One layer per press: the edge is taken here, before the chat sees the
         // keys. The chat keeps its own Esc (it leaves the input), so the layer
         // below runs only while the chat does not have the input.
@@ -271,7 +286,6 @@ public partial class MushTownGame
             CloseEscLayer();
             return false;
         }
-        var ms = Mouse.GetState(); // the click edge and the game coordinates of this frame
         bool click = ClickEdge(ms);
         var (mx, my) = MouseGamePos(ms);
         bool held = ms.LeftButton == ButtonState.Pressed;
@@ -328,7 +342,7 @@ public partial class MushTownGame
             _cashShopWindow.UpdateKeys(kb, (float)gameTime.ElapsedGameTime.TotalMilliseconds);
             kb = new KeyboardState();
         }
-        if (_cashShopWindow.Show) _cashShopWindow.UpdateWheel(ms.ScrollWheelValue);
+        if (_cashShopWindow.Show) _cashShopWindow.UpdateWheel(_input.Wheel);
         // Talk opened by Space needs presence: walking out of reach closes it.
         // A mouse-opened dialog has no distance rule and stays.
         if (_talkNpc != 0 && !_talkByMouse && !_npcArts.Any(a => a.Spawn.NpcId == _talkNpc && InTalkReach(a)))

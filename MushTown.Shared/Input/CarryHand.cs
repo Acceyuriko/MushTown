@@ -112,7 +112,7 @@ public sealed class CarryHand
             return Progression.UseDamageSkinCoupon(chara, item) ? HandAct.SkinChanged : HandAct.None;
         if (item.VPoints != 0)
             return HandAct.VStoneOpen;
-        Progression.UsePotion(chara, Id, item.Hp, item.Mp, maxHp, maxMp);
+        Progression.UsePotion(chara, item, maxHp, maxMp);
         return HandAct.Drank;
     }
 

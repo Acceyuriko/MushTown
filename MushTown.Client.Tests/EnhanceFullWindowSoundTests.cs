@@ -32,8 +32,13 @@ public class EnhanceFullWindowSoundTests
     }
 
     private static GameObject FullHost(MushTownGame game) => TestGame.Get<GameObject>(game, "_fullHost");
-    private static void ClickShow(MushTownGame game) => FullHost(game).Children.Single().Get<Button>()!.Press();
-    private static void Wait(MushTownGame game, float seconds) => TreeUpdate.UpdateObject(FullHost(game), seconds);
+    private static void FinishStage(MushTownGame game, EnhanceWindow window)
+    {
+        var show = Get<EnhanceFullLayer>(window, "_fullLayer").Show;
+        float seconds = (show.Set.LengthMs(show.FirstStage) + show.Set.LengthMs("loop") + 1) / 1000f;
+        TreeUpdate.UpdateObject(FullHost(game), seconds);
+        window.FinishFullStage();
+    }
 
     [TestMethod]
     public void FullShow_CreatesTheSoundPlayer_AndDropsItOnClose()
@@ -46,12 +51,10 @@ public class EnhanceFullWindowSoundTests
             Call(window, "Attempt", 0.0); // 19 -> 20 is a full-screen success
             Assert.IsNotNull(Get<EnhanceFullSfx?>(window, "_fullSfx"), "the full-screen show started its sound player");
 
-            Wait(game, 1.3f);
-            ClickShow(game); // result: the sound player switches to the result pair
+            FinishStage(game, window); // the sound player switches to the result pair
             Assert.IsNotNull(Get<EnhanceFullSfx?>(window, "_fullSfx"), "still playing the result");
 
-            Wait(game, 2.1f);
-            ClickShow(game); // close
+            FinishStage(game, window); // closes automatically
             Assert.IsNull(Get<EnhanceFullSfx?>(window, "_fullSfx"), "the sound player is dropped when the show ends");
         }
     }

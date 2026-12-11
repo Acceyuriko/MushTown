@@ -263,11 +263,24 @@ public partial class MushTownGame
             _talkQuest = 90002;
             CompleteQuest(90002);
         }
-        if (_shot.Screen is "shop" or "shopscroll" or "shopnotice") // the same call the talk entry makes (non-keepers fail loud)
+        if (_shot.Screen is "shop" or "shopscroll" or "shopnotice")
         {
             if (!NpcHasShop(npc.NpcId))
                 throw new InvalidDataException($"NPC {_shot.Talk} keeps no shop");
-            OpenShop(npc.NpcId);
+            OpenTalk(npc.NpcId, byMouse: true);
+            if (!_showShop) OpenShop(npc.NpcId); // select Shop from the dialog when required
+            if (_shot.Screen == "shop" && shotName.StartsWith("shopelixir-", StringComparison.Ordinal))
+            {
+                BuyFromShop(ItemData.PowerElixir);
+                HidePanel(5);
+                chara.Hp = MaxHpNow() / 3;
+                chara.Mp = MaxMpNow() / 3;
+                if (shotName == "shopelixir-after") DrinkItem(ItemData.PowerElixir);
+                _showInv = true;
+                _invTab = 1;
+                RaisePanel(0);
+                return;
+            }
             if (_shot.Screen == "shopnotice") _shopNotice = "Not enough mesos.\nYou need 1,000 mesos.";
             else if (_shot.Screen == "shopscroll")
             {

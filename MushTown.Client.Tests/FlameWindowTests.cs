@@ -82,10 +82,10 @@ public class FlameWindowTests
         }
     }
 
-    // While the show plays the page shows the piece and the purse as they were, the Reset button is not live, a silent cover takes the clicks, and when the show
+    // While the show plays the page shows the piece and the purse as they were, Reset and Close are held, and when the show
     // ends the window draws the real state (the new lines, the paid purse).
     [TestMethod]
-    public void WhileTheShowPlays_ClicksAreHeld_AndTheRealStateComesAtTheEnd()
+    public void WhileTheShowPlays_ResetAndCloseAreHeld_AndTheRealStateComesAtTheEnd()
     {
         var (game, window, chara, piece) = Setup(100_000_000);
         using (game)
@@ -94,8 +94,7 @@ public class FlameWindowTests
             Call(window, "TryRerollFlame");
             window.Sync();
             Assert.IsFalse((bool)Call(window, "CanRerollFlame")!, "no second reroll while the show plays");
-            var cover = Nodes(window.Host.Children[0]).Where(o => o.Get<Button>() is { Kind: ButtonKind.Silent } && o.Get<Rect>()!.Size == new Microsoft.Xna.Framework.Point(window.Rect().Width, window.Rect().Height)).ToList();
-            Assert.AreEqual(1, cover.Count, "the cover takes the clicks");
+            Assert.IsFalse(window.CanClose, "the window stays open during the show");
             Assert.AreEqual(100_000_000, Get<EnhanceFxPlay>(window, "_play").Meso, "the page keeps the purse as it was");
             Assert.AreEqual(before.Count, Get<EnhanceFxPlay>(window, "_play").Piece!.Enhance!.Flame.Count);
             // the layer's own clock ends the show
@@ -104,7 +103,8 @@ public class FlameWindowTests
             Assert.IsNull(Get<EnhanceFxPlay>(window, "_play"), "the show is over");
             Assert.IsTrue(window.Dirty);
             window.Sync();
-            Assert.IsTrue((bool)Call(window, "CanRerollFlame")!, "the clicks are back");
+            Assert.IsTrue((bool)Call(window, "CanRerollFlame")!, "Reset is back");
+            Assert.IsTrue(window.CanClose, "the window can close after the show");
             Assert.AreEqual(88_000_000, chara.Mesos);
         }
     }

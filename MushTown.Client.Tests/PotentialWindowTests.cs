@@ -127,14 +127,15 @@ public class PotentialWindowTests
             Assert.IsTrue(play.Show.TotalMs is >= 600 and <= 900, "about 0.7 seconds");
             Assert.IsFalse((bool)Call(window, "CanRerollPotential")!, "no second reset while the show plays");
             window.Sync();
-            Assert.AreEqual(1, Nodes(window.Host.Children[0]).Count(o => o.Get<Button>() is { Kind: ButtonKind.Silent } && o.Get<Rect>()!.Size == new Microsoft.Xna.Framework.Point(window.Rect().Width, window.Rect().Height)), "the cover takes the clicks");
+            Assert.IsFalse(window.CanClose, "the window stays open during the show");
             EndShow(window);
             Assert.IsNull(Get<EnhanceFxPlay>(window, "_play"), "the show is over");
             Assert.IsFalse(window.ChoiceOpen, "a Glowing reset has no screen");
             Assert.AreEqual(PotentialGrade.Epic, piece.Enhance.Grade);
             Assert.AreEqual(3, piece.Enhance.Potential.Count);
             window.Sync();
-            Assert.IsTrue((bool)Call(window, "CanRerollPotential")!, "the clicks are back");
+            Assert.IsTrue((bool)Call(window, "CanRerollPotential")!, "Reset is back");
+            Assert.IsTrue(window.CanClose, "the window can close after the show");
         }
     }
 
