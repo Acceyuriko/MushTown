@@ -77,7 +77,7 @@ public partial class FirePoisonCombatTests
         Assert.AreEqual((31.0, 45.0, 60.0), (blast.Value("u", 1), blast.Value("u", 15), blast.Value("u", 30)));
         Assert.AreEqual((1000.0, 25.0, 2.0, 4.0, 20.0, 5.0, 9.0, 17.0), (data.Value("mpCon", 30), data.Value("cooltime", 30), data.Value("mobCount", 30), data.Value("attackCount", 30), data.Value("y", 30), data.Value("z", 30), data.Value("w", 30), data.Value("u", 30)));
         Assert.AreEqual(SkillTraits.None, SkillRegistry.Default.Find(Chain)!.Traits);
-        Assert.IsTrue(WzSkillData.ActionScripts.Contains(Chain), "the body plays the WZ action");
+        Assert.IsTrue(SkillRegistry.Default.Find(Chain)!.Export.HasActionScript, "the body plays the WZ action");
     }
 
     // One explosion's damage %: the base and one bonus for each layer after the first; a mob has 1 layer at first, one more after each explosion, at most z.

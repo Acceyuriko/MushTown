@@ -20,7 +20,7 @@ internal sealed class Ignite : SkillExporter
             return false;
         }
         for (int i = 0; i < WzSkillData.WallTiles; i++)
-            if (!Export.SaveLayer(ctx, canvas, meta, data, $"tile/{i}", $"tile{i}")) return false;
+            if (!Export.SaveLayer(ctx, canvas, meta, data, $"tile/{i}", WzSkillData.GroundTile(i))) return false;
         data.Art["hit"] = Export.ReadWzArt(meta.Nodes["hit"]!.Nodes["0"]!);
         return Export.SaveSkillFrames(ctx, canvas.Nodes["hit"]!.Nodes["0"]!, $"skill/wz/{id}/hit", data.HitFrames, id);
     }

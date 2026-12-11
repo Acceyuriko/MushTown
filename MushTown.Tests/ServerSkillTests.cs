@@ -140,7 +140,7 @@ public class ServerSkillTests
     // summoned, stand and die, the server reads attack1 (and the attack box lt, rb and the info attackAfter, createDelay); move is what makes a summon follow its owner (WzSkillData.Follows).
     private static (string[] Art, string[] Vectors, string[] Info) RuntimeReads(SkillTraits trait) => trait switch
     {
-        SkillTraits.GroundZone => (Enumerable.Range(0, WzSkillData.ZoneTiles).Select(i => $"tile{i}").ToArray(), Array.Empty<string>(), Array.Empty<string>()),
+        SkillTraits.GroundZone => (Enumerable.Range(0, WzSkillData.ZoneTiles).Select(WzSkillData.GroundTile).ToArray(), Array.Empty<string>(), Array.Empty<string>()),
         SkillTraits.PoolTotem => (new[] { "summoned", "stand", "die", "blast" }.Concat(
             from k in Enumerable.Range(0, WzSkillData.ToxinTileKinds)
             from phase in WzSkillData.ToxinPhases

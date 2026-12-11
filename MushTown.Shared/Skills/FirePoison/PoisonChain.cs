@@ -6,7 +6,7 @@ namespace MushTown.Skills;
 // The server side is MushTown.Server/Skills/FirePoison/PoisonChain.cs (its rules, with every number and what is 未核实); the research is .dsh/research/poison-chain-visual.md.
 // Export (the user must run `export` again after T-20261201161937: the crystal art (Art crystal, crystalStart, crystalEnd, crystalEnd2, from Etc SecondAtom 38) is new, and an old export makes the client stop at start (Require); a full `export` takes 12 to 15 minutes;
 //   the older A4a art needs no new run):
-//   assets/skill/wz/400021101.json and its art under assets/skill/wz/400021101/: the common numbers, the String text, the action 5thPoisonChain (read as a script, WzSkillData.ActionScripts: alert 2, 1, 0, then swingP1; the attack
+//   assets/skill/wz/400021101.json and its art under assets/skill/wz/400021101/: the common numbers, the String text, the action 5thPoisonChain (read as a script, ExportSpec.ActionScript(): alert 2, 1, 0, then swingP1; the attack
 //   frame is at 360 ms), effect (the cast art on the caster, 10 pictures; WZ effect/0 is a 360 ms blank wind-up with no picture, MushTown.Exporter/Skills/PoisonChain.cs adds its time to the first picture), effect0 (the back layer, 16 frames,
 //   plays with effect) and hit (the spark on each mob the cast hits, 8 frames; WZ randomHitOrigin 25 is not used). The WZ node effectFlash (a white or black screen flash for the caster only) is not exported.
 //   Child 400021102 (the poison on a mob; Children): its numbers (time 20, y 1800 = the ms between two explosions, x 3 and range 330 = the spread, u 9, subTime, v, z, q...), mob0..mob9 (the mark over a mob's head: the art
@@ -70,7 +70,7 @@ namespace MushTown.Skills;
 [Skill(WzSkillData.PoisonChain, StatTables.FirePoisonMage, Page = 4, Slot = 3)]
 public sealed class PoisonChain : SkillDef
 {
-    public override ExportSpec Export { get; } = new ExportSpec().Layer("effect0", "effect0").Require("crystal", "crystalStart", "crystalEnd", "crystalEnd2")
+    public override ExportSpec Export { get; } = new ExportSpec().ActionScript().Layer("effect0", "effect0").Require("crystal", "crystalStart", "crystalEnd", "crystalEnd2")
         .Child(WzSkillData.PoisonChainMark, new ExportSpec().LateListGroup("mob", 10).Layer("effect", "effect"))
         .Child(WzSkillData.PoisonChainBlast, new ExportSpec().LateList("hit/0", "hit0").LateList("hit/1", "hit1").LateInfo("hit/0/delayShowDamage", "delayShowDamage0").LateInfo("hit/1/delayShowDamage", "delayShowDamage1"));
 }

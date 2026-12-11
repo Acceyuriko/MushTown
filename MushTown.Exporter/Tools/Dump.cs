@@ -30,7 +30,7 @@ public static class Dump
         bool found = false;
         foreach (Wz_Node hit in root.FindAll(name, partial))
         {
-            Console.WriteLine($"{hit.FullPath} = {Describe(hit.Value)}");
+            Console.WriteLine($"{root.FindPath(hit)} = {Describe(hit.Value)}");
             found = true;
         }
         if (!found) Console.WriteLine($"NOT FOUND: {name}");

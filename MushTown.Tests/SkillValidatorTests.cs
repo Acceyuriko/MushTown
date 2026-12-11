@@ -48,7 +48,7 @@ public class SkillValidatorTests
         }
         if (spec.RequiresBall || spec.SpecialGroups > 0) wz.BallFrames.Add("ball.png");
         if (spec.RequiresBall) wz.SpecialFrames.Add("special.png");
-        if (WzSkillData.ActionScripts.Contains(wz.SkillId)) wz.Script.Add(new ActionStep { Action = Net.Actions[0], DelayMs = 100 });
+        if (spec.HasActionScript) wz.Script.Add(new ActionStep { Action = Net.Actions[0], DelayMs = 100 });
         wz.HitFrames.AddRange(Art().Frames);
         wz.Art["hit"] = Art(); // Ignite's Validate asks for it
         Fill(wz, spec);

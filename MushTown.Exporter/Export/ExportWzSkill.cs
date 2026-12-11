@@ -40,7 +40,8 @@ public static partial class Export
         {
             int id = def.Info.Id;
             var exporter = SkillExporters.Find(id);
-            var data = ReadWzSkill(baseRoot, chara, id);
+            var spec = def.Export;
+            var data = ReadWzSkill(baseRoot, chara, id, spec);
             var strNode = str.Find($"Skill.img/{id:D7}");
             if (strNode == null)
             {
@@ -64,10 +65,10 @@ public static partial class Export
             if (!SavePassiveIcon(baseRoot, skill, id, Path.Combine(outDir, data.Icon))
                 || !SavePassiveIcon(baseRoot, skill, id, Path.Combine(outDir, data.Disabled), "iconDisabled"))
                 return false;
-            if (!SaveSkillArt(ctx, def.Export, data) || exporter != null && !exporter.ExportExtra(ctx, data)) return false;
-            foreach (var (childId, childSpec) in def.Export.Children) // a skill node that another skill owns (WZ has no link between them)
+            if (!SaveSkillArt(ctx, spec, data) || exporter != null && !exporter.ExportExtra(ctx, data)) return false;
+            foreach (var (childId, childSpec) in spec.Children) // a skill node that another skill owns (WZ has no link between them)
             {
-                var child = ReadWzSkill(baseRoot, chara, childId);
+                var child = ReadWzSkill(baseRoot, chara, childId, childSpec);
                 if (!SaveParts(ctx, childSpec, childSpec.Early.Concat(childSpec.Late), child)) return false;
                 data.Children.Add(child);
             }
@@ -265,7 +266,7 @@ public static partial class Export
     }
 
     // One node as the table: no name, icon or text (the caller adds them to a skill of the window).
-    private static WzSkillData ReadWzSkill(WzRoot baseRoot, WzRoot chara, int id)
+    private static WzSkillData ReadWzSkill(WzRoot baseRoot, WzRoot chara, int id, ExportSpec spec)
     {
         var node = WzSkillNode(baseRoot, id);
         var common = node.Nodes["common"]!;
@@ -289,8 +290,8 @@ public static partial class Export
         foreach (Wz_Node v in node.Nodes["info"]?.Nodes ?? Enumerable.Empty<Wz_Node>()) data.Info[v.Text] = Text(v); // Mana Overload has no info node
         if (node.Nodes["action"] is { } action)
             foreach (Wz_Node v in action.Nodes) data.Actions.Add(Text(v));
-        if (data.Actions.Count > 0 && id is not (WzSkillData.TeleportMastery or WzSkillData.Ifrit or WzSkillData.RopeLift)) data.AttackDelayMs = ReadAttackDelay(chara, data.Actions[0]); // Teleport Mastery strikes at once, Ifrit does not strike by its cast and Rope Lift plays no body action: their actions have no attack frame
-        if (WzSkillData.ActionScripts.Contains(id)) data.Script = ReadActionScript(chara, data.Actions[0]); // the other skills still play a plain swing
+        if (data.Actions.Count > 0 && !spec.SkipAttackDelay) data.AttackDelayMs = ReadAttackDelay(chara, data.Actions[0]);
+        if (spec.HasActionScript) data.Script = ReadActionScript(chara, data.Actions[0]);
         data.ElemAttr = Text(node.Nodes["elemAttr"]);
         data.Invisible = node.Nodes["invisible"] != null;
         data.VSkill = Text(node.Nodes["vSkill"]) == "1"; // WZ vSkill 1 is a V skill that has levels; 2 is a boost skill (BoostSkill: a boost node adds to other skills): it has the level of its node but none in the Build
@@ -299,11 +300,10 @@ public static partial class Export
         if (node.Nodes["skillList"] is { } linked) data.SkillList = linked.Nodes.Select(n => int.Parse(Text(n), CultureInfo.InvariantCulture)).ToList(); // the skills it is linked to (Mana Overload is named by the skills it gives final damage to)
         data.NotIncBuffDuration = node.Nodes["notIncBuffDuration"] != null;
         // No mpCon: always on (passive). info.type 10: a timed self effect (buff). Else cast for an effect.
-        // Meditation is the exception: WZ has it as a buff, the user made it a passive (always-on magic attack, no cast). A spec that names a kind (ExportSpec.Kind) wins, below.
-        data.Kind = !data.Common.ContainsKey("mpCon") || WzSkillData.UserPassives.Contains(id) ? WzSkillData.KindPassive
+        // The skill spec overrides the WZ kind when the game uses the skill differently.
+        data.Kind = spec.RequiredKind ?? (!data.Common.ContainsKey("mpCon") ? WzSkillData.KindPassive
             : data.Info.GetValueOrDefault("type") == "10" ? WzSkillData.KindBuff
-            : WzSkillData.KindActive;
-        if (SkillRegistry.Default.Find(id)?.Export.RequiredKind is { } kind) data.Kind = kind; // the skill's spec says its kind when WZ's info type does not (Epic Adventure: a party buff, type 50)
+            : WzSkillData.KindActive);
         return data;
     }
 

@@ -6,7 +6,7 @@ namespace MushTown.Skills;
 // The server side is MushTown.Server/Skills/FirePoison/PoisonNova.cs (its rules, with every number and what is 未核实); Mist Eruption's blow-up of the clouds is asked of it (MistEruption.cs).
 // Export:
 //   Poison Nova (400021028, page V) keeps (assets/skill/wz/400021028.json, its icons and its art under assets/skill/wz/400021028/): the common numbers, the String text, the action 5thPoisonNova (read as a script,
-//   WzSkillData.ActionScripts), effect (the cast art, 18 frames on the caster), hit (the spark on each struck mob), mob (the DoT head icon), and the art of the clouds, the shootobj layerList (7 of them, each kept as
+//   ExportSpec.ActionScript()), effect (the cast art, 18 frames on the caster), hit (the spark on each struck mob), mob (the DoT head icon), and the art of the clouds, the shootobj layerList (7 of them, each kept as
 //   Art["s1"]..Art["c3"]; what they are comes from the video, .dsh/research/poison-nova-visual.md): s1 and b1 are the teal cloud (s1 grows over 6 frames of 90 ms, b1 loops 11 frames of 120 ms), c1 and c2 the yellow
 //   cloud that can be blown up (c1 grows, c2 loops), c3 the yellow cloud's blow-up (frames 0 to 6, 660 ms, the cloud, then frames 7 to 15, 1080 ms, the burst), s2 and b2 a green variant (not drawn: 未核实). The flight comes
 //   from the shootobj node too: info/start (Vectors["start"], the chest, 0,-170), info/bodyWH (Vectors["bodyWH"], the box of a cloud, 120 x 120) and moveList p1..p15, each the end of one cloud (Vectors["p<n>"], from the
@@ -43,7 +43,7 @@ public sealed class PoisonNova : SkillDef
 
     private static ExportSpec Build()
     {
-        var spec = new ExportSpec();
+        var spec = new ExportSpec().ActionScript();
         foreach (string layer in new[] { "s1", "s2", "b1", "b2", "c1", "c2", "c3" }) spec.List($"shootobj/layerList/{layer}", layer);
         spec.LateVector("shootobj/info/start", "start").LateVector("shootobj/info/bodyWH", "bodyWH");
         for (int n = 1; n <= NovaFlight.Clouds; n++) spec.LateVector($"shootobj/moveList/p{n}/1/pos", $"p{n}").LateInfo($"shootobj/moveList/p{n}/1/v", $"p{n}v");

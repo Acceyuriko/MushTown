@@ -23,7 +23,7 @@ namespace MushTown.Skills;
 //   skipped (ExportSpec.NoFlightBall) and the three groups are kept as Art["ball0".."ball2"] (LateListGroup): ball0 the hook (4 frames 150/90/90/300 ms, its
 //   WZ origin on the hook's place; below the origin it has 90 px of its own chain), ball1 one chain link (29x20) and ball2 three links (29x64, the bottom fades).
 //   未核实: whether the three groups are one hook + two chain pieces or near/mid/far sets; they are used as the former. Its action node (DKropeConnect0..2)
-//   is read as a script (WzSkillData.ActionScripts: the first name, alert 2, 120 ms); the exporter reads no AttackDelayMs for it (WZ has no attack frame
+//   is read as a script (ExportSpec.ActionScript(): the first name, alert 2, 120 ms); the exporter reads no AttackDelayMs for it (WZ has no attack frame
 //   there). Run `export` after pulling this: the page V id has no json otherwise and GameAssets.cs refuses to start, and an old json has no ball art.
 // Shot:
 //   --rope --at <x>[,<y>] [--flyms <ms>] [--peer] poses a Fire/Poison character (--job 210, --clevel 1 so the node has a level) standing at feet x on the
@@ -44,5 +44,5 @@ public sealed class RopeLift : SkillDef
 {
     public override SkillTraits Traits => SkillTraits.RopeLift;
 
-    public override ExportSpec Export { get; } = new ExportSpec().CastAlways().Kind(WzSkillData.KindActive).NoHit().NoFlightBall().LateListGroup("ball", 3);
+    public override ExportSpec Export { get; } = new ExportSpec().ActionScript().NoAttackDelay().CastAlways().Kind(WzSkillData.KindActive).NoHit().NoFlightBall().LateListGroup("ball", 3);
 }

@@ -14,8 +14,15 @@ public static class ExporterPaths
 public sealed class WzRoot
 {
     public Wz_Structure Structure { get; }
+    private readonly Wz_Node? _findScope;
+    private readonly string? _findCategoryFile;
 
-    private WzRoot(Wz_Structure structure) => Structure = structure;
+    private WzRoot(Wz_Structure structure, Wz_Node? findScope = null, string? findCategoryFile = null)
+    {
+        Structure = structure;
+        _findScope = findScope;
+        _findCategoryFile = findCategoryFile;
+    }
 
     public static WzRoot LoadBase(string dataDir, bool packs = false)
     {
@@ -42,11 +49,44 @@ public sealed class WzRoot
         return new WzRoot(structure);
     }
 
+    // For find only: some category images are in Packs. Merge just that
+    // category's packs in the same order as LoadBase(packs: true).
+    internal static WzRoot LoadFindCategory(string dataDir, string category)
+    {
+        string dir = Path.Combine(dataDir, "Packs");
+        if (!Directory.Exists(dir)) return LoadCategory(dataDir, category);
+
+        string prefix = category + "_";
+        var packs = Directory.GetFiles(dir, "*.ms").Where(path =>
+        {
+            string name = Path.GetFileNameWithoutExtension(path);
+            return name.StartsWith(prefix, StringComparison.OrdinalIgnoreCase)
+                && name.Length > prefix.Length && name[prefix.Length..].All(char.IsAsciiDigit);
+        }).ToArray();
+        if (packs.Length == 0) return LoadCategory(dataDir, category);
+
+        var root = LoadBase(dataDir);
+        foreach (string pack in packs) root.Structure.LoadMsFile(pack);
+        var scope = root.Structure.WzNode.FindNodeByPath(false, true, category)
+            ?? throw new InvalidDataException($"missing {category} in the merged WZ tree");
+        return new WzRoot(root.Structure, scope, category + ".wz");
+    }
+
     // Paths may use '/' or '\' as separator.
     public Wz_Node? Find(string path) =>
         Structure.WzNode.FindNodeByPath(true, path.Split('/', '\\'));
 
-    public IEnumerable<Wz_Node> FindAll(string name, bool partial = false) => FindAll(Structure.WzNode, name, partial);
+    public IEnumerable<Wz_Node> FindAll(string name, bool partial = false) => FindAll(_findScope ?? Structure.WzNode, name, partial);
+
+    internal string FindPath(Wz_Node node)
+    {
+        string path = node.FullPath;
+        if (_findScope == null) return path;
+
+        // Nodes inside an extracted .img have their own relative paths.
+        string prefix = _findScope.FullPath + "\\";
+        return path.StartsWith(prefix, StringComparison.Ordinal) ? _findCategoryFile + "\\" + path[prefix.Length..] : path;
+    }
 
     // Pre-order search by node name, for trees not wrapped in a WzRoot.
     public static IEnumerable<Wz_Node> FindAll(Wz_Node node, string name, bool partial = false) =>

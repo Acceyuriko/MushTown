@@ -4,7 +4,7 @@ namespace MushTown.Skills;
 
 // PoisonMist (211.img 2111003).
 // Export:
-//   Energy Bolt (2001008), Poison Mist (2111003) and Elemental Adaptation (2111011) got a body action script (WzSkillData.ActionScripts: the
+//   Energy Bolt (2001008), Poison Mist (2111003) and Elemental Adaptation (2111011) got a body action script (ExportSpec.ActionScript(): the
 //   json has Script, like Poison Breath's). An old json has none and GameAssets.cs refuses it: run `export`.
 //   Poison Mist was added (assets/skill/wz/2111003.json, its icons and its art under assets/skill/wz/2111003/: effect, hit, effect1 (the second
 //   cast layer) and tile0..tile8 (the looping puffs of the ground zone), all in Art with origins and delays). The skill window's page III lists it;
@@ -30,8 +30,8 @@ public sealed class PoisonMist : SkillDef
 
     private static ExportSpec Build()
     {
-        var spec = new ExportSpec().Layer("effect1", "effect1");
-        for (int i = 0; i < WzSkillData.ZoneTiles; i++) spec.Layer($"tile/{i}", $"tile{i}");
+        var spec = new ExportSpec().ActionScript().Layer("effect1", "effect1");
+        for (int i = 0; i < WzSkillData.ZoneTiles; i++) spec.Layer($"tile/{i}", WzSkillData.GroundTile(i));
         return spec.Require("mob");
     }
 }

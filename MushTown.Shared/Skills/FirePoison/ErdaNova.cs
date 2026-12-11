@@ -6,7 +6,7 @@ namespace MushTown.Skills;
 // A V skill stands at the level of its V Matrix node (0 to 30; WzSkillData.LevelIn).
 // Export:
 //   Erda Nova (400001008, page V) is a damage skill: the default spec keeps its cast effect (effect) and hit spark (hit/0), and the exporter
-//   reads its action 5thEldaNova into Script because 400001008 is in WzSkillData.ActionScripts (the action already exists in
+//   reads its action 5thEldaNova into Script as requested by ExportSpec.ActionScript() (the action already exists in
 //   Character/00002000.img, 3 frames). WZ has no mpCon (the cast costs HP: hpCon), so the exporter would read it as a passive: the spec says
 //   Kind(KindActive). Run `export` (the full run) after pulling this: the page V id has no json otherwise and GameAssets.cs refuses to start.
 //   The hit node has 5 groups (0..4) and randomHit=1; the exporter keeps only hit/0 (the generic rule), so which group each
@@ -40,5 +40,5 @@ public sealed class ErdaNova : SkillDef
 {
     public override SkillTraits Traits => SkillTraits.Bind;
 
-    public override ExportSpec Export { get; } = new ExportSpec().NoMob().DefaultDelay(90).LateList("mob/0", "mob").Kind(WzSkillData.KindActive);
+    public override ExportSpec Export { get; } = new ExportSpec().ActionScript().NoMob().DefaultDelay(90).LateList("mob/0", "mob").Kind(WzSkillData.KindActive);
 }

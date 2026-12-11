@@ -15,5 +15,5 @@ public sealed class TeleportMastery : SkillDef
 {
     public override SkillTraits Traits => SkillTraits.JudgedLikeActive;
 
-    public override ExportSpec Export { get; } = new ExportSpec().Layer("effect0", "effect0").Require("mob");
+    public override ExportSpec Export { get; } = new ExportSpec().NoAttackDelay().Layer("effect0", "effect0").Require("mob");
 }

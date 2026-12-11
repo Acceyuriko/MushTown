@@ -64,7 +64,7 @@ public partial class MushTownGame : Game
     private int _frame;
     private float _frameMs; // the shown action's clock: Idle.Frame reads it
     private readonly Fighter _fighter = new(); // combat clocks, ticked at frame-top (never in the world step)
-    private readonly ActionScript _script = new(); // the body pose of a skill whose WZ action is a script (WzSkillData.ActionScripts), while its cast lock runs
+    private readonly ActionScript _script = new(); // the body pose of a skill whose WZ action is a script, while its cast lock runs
     private readonly ActionScript _castPose = new(); // the body pose of a cast that does not lock (a buff of a script: Mana Overload, Ethereal Form): it plays once on the plain time and walking or a jump covers it (Mover.PoseAction)
     private RenderTarget2D _fade = null!; // the avatar alone, drawn see-through onto the scene (DrawAvatarFaded)
     private readonly Random _rng; // the client's dice outside the world step (a hurt roll, Arcane Aim, the haze bursts, the meteor places): shared in the game, a fixed seed in a --shot, so the shot is the same every run

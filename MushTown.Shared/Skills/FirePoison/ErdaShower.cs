@@ -7,7 +7,7 @@ namespace MushTown.Skills;
 // Export:
 //   The Fire/Poison numbers are common/attackInfo/212 (damage 507+16*x, attackCount 6): the exporter copies the 212 row into Common for
 //   the game's one Fire/Poison Arch Mage job. common gives mobCount 15, cooltime 40 and x 2. WZ has no mpCon (the cast costs HP: hpCon 100),
-//   so the spec says Kind(KindActive). The action 5thErdaShower is in WzSkillData.ActionScripts; the exporter reads its script.
+//   so the spec says Kind(KindActive). The action 5thErdaShower is read as a script by ExportSpec.ActionScript().
 //   Run `export` (the full run) after pulling this: the page V id has no json otherwise and GameAssets.cs refuses to start.
 //   The common time and y are the Erda Fountain part (C11); this file does not make the fountain. WZ notCooltimeReset is not recorded;
 //   its meaning is 未核实.
@@ -20,7 +20,7 @@ namespace MushTown.Skills;
 [Skill(WzSkillData.ErdaShower, StatTables.FirePoisonMage, Page = 4, Slot = 15)]
 public sealed class ErdaShower : SkillDef
 {
-    public override ExportSpec Export { get; } = new ExportSpec().Kind(WzSkillData.KindActive);
+    public override ExportSpec Export { get; } = new ExportSpec().ActionScript().Kind(WzSkillData.KindActive);
 
     // The Down key summons Erda Fountain (400001064): it has no key of its own, so its frames must load with this skill.
     public override IReadOnlyList<int> ArtDependencies => new[] { WzSkillData.ErdaFountain };

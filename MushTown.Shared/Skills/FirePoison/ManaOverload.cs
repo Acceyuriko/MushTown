@@ -9,7 +9,7 @@ namespace MushTown.Skills;
 //   (WzSkillData.SkillList) and WZ notIncBuffDuration (NotIncBuffDuration), so run `export` (the full run: every skill json gets them; an old json has an empty skillList and Mana Overload would give no skill anything). WZ has no mpCon
 //   and no info type 10 (so the exporter would read it as a passive): the spec says Kind(KindBuff). WZ has four art lists: effect (the emblem, in front) and effect0 (the light column, behind) play once when it is turned on or off;
 //   special (the swirl and sparkles, 14 pictures of 90 ms, in front) and special0 (the wings, 8 pictures of 90 ms, behind, z -2) loop on the character while it is on (see Rules). The exporter keeps special and special0 as Art["repeat"] and Art["repeat0"]
-//   (the user confirmed, 2026-12-04, that they are a looping aura; the blank WZ frames before the first picture give WzArt.LeadMs, which the loop now waits every cycle: T-20261205101924), so `export` (the full run) must be run again for them. The tip text leaves out the WZ line "Right-click to lock activation effect." (the game has no such lock: SkillText.WithoutNotInGame). The body action 5thOverloadMana (alert 120 ms, then swingT1 360 ms) is read as a script (WzSkillData.ActionScripts: Script), so `export` (the full run) must be run again for it: an old json has no Script and the client stops at its start.
+//   (the user confirmed, 2026-12-04, that they are a looping aura; the blank WZ frames before the first picture give WzArt.LeadMs, which the loop now waits every cycle: T-20261205101924), so `export` (the full run) must be run again for them. The tip text leaves out the WZ line "Right-click to lock activation effect." (the game has no such lock: SkillText.WithoutNotInGame). The body action 5thOverloadMana (alert 120 ms, then swingT1 360 ms) is read as a script (ExportSpec.ActionScript()), so `export` (the full run) must be run again for it: an old json has no Script and the client stops at its start.
 // Rules (SkillTraits.Toggle without mpCon or subTime: it pays nothing every second and pulses nothing):
 //   A swing (AttackLock > 0) drops the key, on and off alike (the user's rule, 2026-12-04, the same as every buff: Fighter.SwingDrops, CastSkill): nothing changes, no MP, no cooldown, no pose, no effect; a macro waits for the swing instead.
 //   The key turns it on and off (the same key path as Inferno Aura). Turning it on needs the cooldown to be over and starts the cooldown, WZ cooltime 60-x seconds (30 s at level 30; 未核实: WZ does not say whether the cooldown starts when it is turned on or off; turning it off
@@ -49,7 +49,7 @@ public sealed class ManaOverload : SkillDef
 {
     public override SkillTraits Traits => SkillTraits.Toggle;
 
-    public override ExportSpec Export { get; } = new ExportSpec().CastAlways().NoHit().NoGenericSpecial().Kind(WzSkillData.KindBuff).Layer("effect0", "effect0").Layer("special", "repeat").Layer("special0", "repeat0");
+    public override ExportSpec Export { get; } = new ExportSpec().ActionScript().CastAlways().NoHit().NoGenericSpecial().Kind(WzSkillData.KindBuff).Layer("effect0", "effect0").Layer("special", "repeat").Layer("special0", "repeat0");
 
     // While it is on, the final damage of WZ z at the node's level, under the key of this skill (SkillBoost.ToggleFinal): HitPipeline adds it for the skills that list this one.
     public override IEnumerable<(PassiveKey Key, int Value)> JudgeNumbers(Build build, Func<int, WzSkillData> wz) =>

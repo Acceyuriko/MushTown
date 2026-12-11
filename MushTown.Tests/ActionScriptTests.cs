@@ -19,7 +19,7 @@ public class ActionScriptTests
             Assert.IsTrue(Net.Actions.Contains(step.Action), step.Action);
             Assert.AreEqual(step.Action, Net.ActionName(Net.ActionCode(step.Action)));
         }
-        Assert.AreEqual(WzSkillData.ActionScripts.Count, scripts.Length);
+        Assert.AreEqual(scripts.Length, SkillRegistry.Default.All.Count(def => def.Export.HasActionScript));
     }
 
     // DoT Punisher's 5thDotPunisher: a wind-up (alert, 360 ms) and the swing (swingT1, 150 ms).

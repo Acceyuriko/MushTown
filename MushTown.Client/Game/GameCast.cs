@@ -196,7 +196,7 @@ public partial class MushTownGame
         _air.Float((float)hold.Value("time", lv), (float)hold.Value("v", lv), (float)hold.Value("u", lv), bubble: true);
     }
 
-    // A paid WZ damage cast: the pose is a weapon swing (a skill of WzSkillData.ActionScripts plays its script) and its lock is that
+    // A paid WZ damage cast: the pose is a weapon swing (a skill with Script plays its steps) and its lock is that
     // pose's time x the attack speed scale, like a basic swing. The cast-time pct is the skill's damage at its level. The judge is the
     // local world or the server (rectangle and segments, MobWorld.WzStrike). A skill with a ball judges when the
     // ball arrives: the local world hands the ball out here and the hits later through its tick; the server sends
@@ -323,7 +323,7 @@ public partial class MushTownGame
         if (_net != null && _net.Connected) _net.SendSkillCast(wz.SkillId, 0);
     }
 
-    // The WZ body action of a buff that does not lock (WZ 5thOverloadMana, 5thEtherealForm: a skill of WzSkillData.ActionScripts, its Script): it plays once, on the plain time (no attack speed),
+    // The WZ body action of a buff that does not lock (WZ 5thOverloadMana, 5thEtherealForm: from the skill's Script): it plays once, on the plain time (no attack speed),
     // in the place of the stand only (standing on the ground with no Left/Right held): a direction key, a jump, a rope or ladder (still or climbing), prone and a swing cover it, and the feet are never held (no AttackLock). The State carries the action and the frame, so the others see it.
     private void StartCastPose(WzSkillData wz)
     {

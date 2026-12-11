@@ -21,7 +21,7 @@ namespace MushTown.Skills;
 //   A flame flies a Bezier curve that follows its target and hits as long after it goes as the curve is long at MegiddoFlame.SpeedPxPerSec (the constants below; WZ has no number): about 0.5 s, the same as a DoT Punisher orb.
 //   A flame that would hit after the atoms expire does not go (it keeps waiting). The cap x (11) is reached on one mob now (the flames are faster): 3 + 3 + 3 + 2 flames; the video's 3rd round came and the 4th never, which this
 //   does not match any more (未核实: the video's flames were slower, 1250 ms, T-20261201215022; the user asked for the faster flight, T-20261202235512). The WZ expire of the split atom itself is not read (未核实).
-//   WZ prop 20, y 80, v 180, u2 5000 (the same as the atom's expire), w 1410 and w2 900 are not read: 未核实. The skill's own lt/rb are not read either; the search box is atomLt/atomRb (未核实: whether that is the flame's own search range). The action is WZ HY212megiddoFlame (a script, WzSkillData.ActionScripts); MP 500 and the cooldown 50 s are WZ's.
+//   WZ prop 20, y 80, v 180, u2 5000 (the same as the atom's expire), w 1410 and w2 900 are not read: 未核实. The skill's own lt/rb are not read either; the search box is atomLt/atomRb (未核实: whether that is the flame's own search range). The action is WZ HY212megiddoFlame (a script, ExportSpec.ActionScript()); MP 500 and the cooldown 50 s are WZ's.
 //   Known limit: after the caster leaves the map (or disconnects) the standing flames already drawn on the other clients stay until their life ends (about 5 s). It is only a picture left over: the server has cancelled them and no damage comes.
 // Shot:
 //   --skill 2121052 --job 210 casts it at the posed mobs: --flyms 600 the cast, 1000 the three flames standing above the caster (in sight from 420 ms, they may go from 720 ms, the first tick after it), 1300 they are on their
@@ -36,7 +36,7 @@ public sealed class MegiddoFlame : SkillDef
     public override SkillTraits Traits => SkillTraits.NoCooldownSkip;
 
     // The three flame starts (WZ SecondAtom pos) and the atom's search box come from the exporter class (Etc.wz), the wait before they fly too.
-    public override ExportSpec Export { get; } = new ExportSpec().Ball().Layer("effect0", "effect0").RequireInfo("enableDelay", "createDelay", "expire", "splitCreateDelay", "splitEnableDelay").RequireVector("flame0", "flame1", "flame2", "atomLt", "atomRb");
+    public override ExportSpec Export { get; } = new ExportSpec().ActionScript().Ball().Layer("effect0", "effect0").RequireInfo("enableDelay", "createDelay", "expire", "splitCreateDelay", "splitEnableDelay").RequireVector("flame0", "flame1", "flame2", "atomLt", "atomRb");
 
     // The speed is DoT Punisher's: 1300 px a second along the curve, which makes a flame set off from the same starts as a DoT Punisher orb fly about as long (about 0.5 s on average; a test compares them), and it was 1250 ms
     // for every flame before (T-20261202235512, the user: "Megiddo's ball is slow, make it as fast as DoT Punisher's"). WZ has no number for it (the numbers of ForceAtomInfo 28 are DoT Punisher's, 40 to 45 px a tick of 30 ms

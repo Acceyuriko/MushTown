@@ -12,7 +12,7 @@ namespace MushTown.Skills;
 //   SecondAtom layers). The correspondence skill -> forceAtom 28 was found by comparing the art with the video, WZ does not write it (对应关系靠美术比对推出，WZ 没有明写): the pictures, the 720 ms of preEff and of startDelay
 //   and the 540 ms of endEff match the video, nothing in the skill node names ForceAtom 28. endEff2 (the same size, not frame-checked) and the CharacterEff info (35..50, 5..7) are not used; the flight reads ForceAtomInfo 28
 //   (first impact 40..45, second 3..5, angle 0..360, WzSkillData.Motion). The skill has no cast effect and no hit spark (the spec says CastNever).
-//   Its action 5thDotPunisher is read as a script (WzSkillData.ActionScripts): alert 360 ms, then swingT1 150 ms. The vectors lt2/rb2 and lt3/rb3 and the field range of WZ common are kept in the json (Vectors, Common).
+//   Its action 5thDotPunisher is read as a script: alert 360 ms, then swingT1 150 ms. The vectors lt2/rb2 and lt3/rb3 and the field range of WZ common are kept in the json (Vectors, Common).
 //   An old export makes the client stop at start (no wz def for the page V ids, GameAssets.cs refuses it): run `export` (also for the three skills of the page V that follow).
 // Rules (the server side is MushTown.Server/Skills/FirePoison/DotPunisher.cs):
 //   A cast makes WZ x (15) flame orbs and one more for every WZ y (1) of the caster's DoT stacks on the mobs of the box lt..rb (up to WZ z, 25). Each orb picks a target, the boss with the most HP first, and hits it
@@ -53,5 +53,5 @@ namespace MushTown.Skills;
 [Skill(WzSkillData.DotPunisher, StatTables.FirePoisonMage, Page = 4, Slot = 0)]
 public sealed class DotPunisher : SkillDef
 {
-    public override ExportSpec Export { get; } = new ExportSpec().CastNever().Ball().Require("pre", "ball", "start", "special").RequireInfo("firstImpactMin", "firstImpactMax", "secondImpactMin", "secondImpactMax", "angleMin", "angleMax", "startDelayMin");
+    public override ExportSpec Export { get; } = new ExportSpec().ActionScript().CastNever().Ball().Require("pre", "ball", "start", "special").RequireInfo("firstImpactMin", "firstImpactMax", "secondImpactMin", "secondImpactMax", "angleMin", "angleMax", "startDelayMin");
 }

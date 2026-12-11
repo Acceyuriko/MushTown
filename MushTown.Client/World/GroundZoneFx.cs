@@ -261,7 +261,7 @@ public sealed class GroundZoneFx : Component
         float rx = EllipseOverBox * boxW / 2;
         float ry = EllipseOverBox * boxH / 2;
         var rng = new Random(Seed);
-        float step = Step * 2 * wz.Art[$"tile{rng.Next(WzSkillData.ZoneTiles)}"].Origins[0][0];
+        float step = Step * 2 * wz.Art[WzSkillData.GroundTile(rng.Next(WzSkillData.ZoneTiles))].Origins[0][0];
         Count = 0;
         for (float y = -ry; y <= ry; y += step)
             for (float x = -rx; x <= rx; x += step)
@@ -271,7 +271,7 @@ public sealed class GroundZoneFx : Component
                 int tile = rng.Next(WzSkillData.ZoneTiles);
                 if (px * px / (rx * rx) + py * py / (ry * ry) > 1) continue;
                 int i = Count++;
-                Arts[i] = wz.Art[$"tile{tile}"];
+                Arts[i] = wz.Art[WzSkillData.GroundTile(tile)];
                 X[i] = cx + px;
                 Y[i] = cy + py;
                 Frame[i] = i % Arts[i]!.Frames.Count;
@@ -290,7 +290,7 @@ public sealed class GroundZoneFx : Component
         foreach (var (tile, dx) in new[] { (2, 0), (1, -WallSideDx), (0, WallSideDx) })
         {
             int i = Count++;
-            Arts[i] = wz.Art[$"tile{tile}"];
+            Arts[i] = wz.Art[WzSkillData.GroundTile(tile)];
             X[i] = cx + dx;
             Y[i] = e.Y;
             Frame[i] = i % Arts[i]!.Frames.Count;

@@ -4,7 +4,7 @@ namespace MushTown.Skills;
 
 // ElementalAdaptation (211.img 2111011).
 // Export:
-//   Energy Bolt (2001008), Poison Mist (2111003) and Elemental Adaptation (2111011) got a body action script (WzSkillData.ActionScripts: the
+//   Energy Bolt (2001008), Poison Mist (2111003) and Elemental Adaptation (2111011) got a body action script (ExportSpec.ActionScript(): the
 //   json has Script, like Poison Breath's). An old json has none and GameAssets.cs refuses it: run `export`.
 //   the WZ number icons of Elemental Drain and Elemental Adaptation are no longer exported (the client draws the layer count in
 //   gold digits itself): the folders assets/skill/wz/2100009/num and assets/skill/wz/2111011/num are not used any more, delete them
@@ -33,7 +33,7 @@ namespace MushTown.Skills;
 [Skill(WzSkillData.ElementalAdaptation, StatTables.FirePoisonMage, Page = 2, Slot = 7)]
 public sealed class ElementalAdaptation : SkillDef
 {
-    public override ExportSpec Export { get; } = new ExportSpec().CastAlways().NoHit().NoGenericSpecial().Kind(WzSkillData.KindBuff)
+    public override ExportSpec Export { get; } = new ExportSpec().ActionScript().CastAlways().NoHit().NoGenericSpecial().Kind(WzSkillData.KindBuff)
         .Layer("effect0", "effect0")
         .Layer("special", "block"); // the block art: WZ special is not the generic special art
 }

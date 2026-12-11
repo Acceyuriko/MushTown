@@ -22,8 +22,11 @@ public static class SkillValidator
     {
         var spec = def?.Export ?? ExportSpec.Default;
         int id = wz.SkillId;
+        // Direct callers may omit the definition. The kind check for user
+        // passives and the script check have always applied to those calls too.
+        var declared = def == null ? SkillRegistry.Default.Find(id)?.Export : spec;
         bool damage = wz.Common.ContainsKey("damage");
-        if (WzSkillData.UserPassives.Contains(id) && wz.Kind != WzSkillData.KindPassive)
+        if (declared?.RequiredKind == WzSkillData.KindPassive && wz.Kind != WzSkillData.KindPassive)
             throw new InvalidDataException($"skill {id} is not a passive{Rerun}");
         if (spec.RequiredKind is { } kind && wz.Kind != kind)
             throw new InvalidDataException($"skill {id} is not of kind {kind}{Rerun}");
@@ -37,7 +40,7 @@ public static class SkillValidator
             throw new InvalidDataException($"skill {id} has no ball art{Rerun}");
         if (spec.SpecialGroups == 0 && (wz.BallFrames.Count > 0 || wz.SpecialFrames.Count > 0) && (wz.BallFrames.Count == 0 || wz.SpecialFrames.Count == 0)) // a ball skill has both its ball and its special (a target box with no ball, Poison Breath, has neither)
             throw new InvalidDataException($"skill {id} throws a ball but has no ball or special art{Rerun}");
-        if (WzSkillData.ActionScripts.Contains(id) && wz.Script.Count == 0)
+        if (declared?.HasActionScript == true && wz.Script.Count == 0)
             throw new InvalidDataException($"skill {id} has no action script{Rerun}");
         if (wz.Script.Any(step => !Net.Actions.Contains(step.Action)))
             throw new InvalidDataException($"skill {id} has an action script step with an unknown action");

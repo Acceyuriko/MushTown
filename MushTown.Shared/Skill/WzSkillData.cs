@@ -47,6 +47,7 @@ public sealed class WzSkillData
     public const int Explosion = 2111002;
     public const int PoisonMist = 2111003;
     public const int ZoneTiles = 9; // a ground zone's looping art: Art["tile0"]..Art["tile8"]
+    public static string GroundTile(int index) => $"tile{index}"; // the shared art key for a fire wall or ground zone
     public const int ElementalAdaptation = 2111011;
     // Creeping Toxin: a summon (a totem) that makes a pool of poison. Its art is the summon node (Art["summoned"], Art["stand"], Art["die"]) and the pool tiles
     // Art["tile<kind>_<phase>_<layer>"]: ToxinTileKinds kinds, each with the phases of ToxinPhases, each phase with ToxinLayers lists that play together.
@@ -191,8 +192,6 @@ public sealed class WzSkillData
     // Erda Fountain (400001064): the hidden child of Erda Shower, a fixed summon that attacks by itself. Its numbers are read at the level
     // of the Erda Shower node (it has no node of its own). WZ invisible=1: no skill window cell.
     public const int ErdaFountain = 400001064;
-    // WZ has Meditation as a buff, the user made it a passive (always on, no cast): the exporter forces its Kind, the client start checks it.
-    public static readonly IReadOnlySet<int> UserPassives = new HashSet<int> { Meditation };
     public const int MagicGuard = 2000002;
     public const int MagicArmor = 2000010;
     public const int MpBoost = 2000006;
@@ -217,7 +216,7 @@ public sealed class WzSkillData
     public List<string> Desc { get; set; } = new();   // String.wz desc
     public List<string> Effect { get; set; } = new(); // String.wz h, the numbers filled at max level
     public List<string> Actions { get; set; } = new(); // action/0.. names; the first names the body action for AttackDelayMs
-    public List<ActionStep> Script { get; set; } = new(); // the body action as steps, only for a skill of ActionScripts; empty: a plain swing
+    public List<ActionStep> Script { get; set; } = new(); // the body action as steps when the export spec asks for them; empty: a plain swing
     public int AttackDelayMs { get; set; } // from the action start to its attack frame, from Character.wz (ms)
     public List<string> CastFrames { get; set; } = new(); // the cast effect art (png paths), only for a damage skill
     public List<string> HitFrames { get; set; } = new();  // the hit spark art (hit/0), only for a damage skill
@@ -302,9 +301,6 @@ public sealed class WzSkillData
     // The number of a field at the caster's level. A V skill at level 0 has no numbers: a cast of it is a foreign client's (the client does not cast it, SkillCost.Pay), it fails loud.
     public double Value(string field, in Build build) =>
         LevelIn(build) is var level and > 0 ? Value(field, level) : throw new InvalidDataException($"skill {SkillId} is at level 0: it has no numbers");
-
-    // The skills whose WZ action is played as a script (steps of other actions, see ActionScript): the exporter reads their steps into Script. The other skills still play a plain swing.
-    public static readonly IReadOnlySet<int> ActionScripts = new HashSet<int> { EnergyBolt, FlameOrb, PoisonBreath, Explosion, PoisonMist, ElementalAdaptation, FlameSweep, MistEruption, MeteorShower, MegiddoFlame, DotPunisher, PoisonNova, ElementalFury, PoisonChain, ManaOverload, EtherealForm, ErdaNova, ErdaShower, RopeLift };
 
     // What kind of skill this is: the Traits of its main class (SkillDef.Traits). A ground zone (Poison Mist): the cast puts the lt..rb box on the ground for `time` seconds and the box hits everything inside
     // once each period, instead of judging a single swing; such a skill has no mobCount and no attackCount in its file. A pool totem (Creeping Toxin) puts a totem (SummonUnit) on the ground that makes a pool zone that

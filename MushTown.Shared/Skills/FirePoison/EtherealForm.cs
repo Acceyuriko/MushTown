@@ -6,7 +6,7 @@ namespace MushTown.Skills;
 // level of its V Matrix node (1 to 30; WzSkillData.LevelIn).
 // Export:
 //   Ethereal Form (400021060, page V) was added (assets/skill/wz/400021060.json, its icons and its art under assets/skill/wz/400021060/: effect and effect1, the cast layers). The exporter reads WZ notIncBuffDuration (NotIncBuffDuration): run `export`
-//   (the full run). WZ has no mpCon (it costs HP: hpCon), so the exporter would read it as a passive: the spec says Kind(KindBuff). The body action 5thEtherealForm (alert, three frames of 90 ms) is read as a script (WzSkillData.ActionScripts: Script): an old json has none and the client stops at its start, so run `export` again.
+//   (the full run). WZ has no mpCon (it costs HP: hpCon), so the exporter would read it as a passive: the spec says Kind(KindBuff). The body action 5thEtherealForm (alert, three frames of 90 ms) is read as a script (ExportSpec.ActionScript()): an old json has none and the client stops at its start, so run `export` again.
 // Rules (SkillTraits.TimedBuff | Invincible, Fighter.TryCastTimedBuff and Fighter.Invincible):
 //   A key press is one cast (WzSkillData.TurnedOverByPress, InputController.SkillCasts): a skill key fires on every frame it is held, so a press of a few frames would cast on the first frame and return on the second ("the same key again"), and the
 //   buff would end at once (a cast effect and no buff icon: found on a real run, T-20261201161943). The return needs a new press, after the key went up.
@@ -52,5 +52,5 @@ public sealed class EtherealForm : SkillDef
 {
     public override SkillTraits Traits => SkillTraits.TimedBuff | SkillTraits.Invincible;
 
-    public override ExportSpec Export { get; } = new ExportSpec().CastAlways().NoHit().Kind(WzSkillData.KindBuff).Layer("effect1", "effect1");
+    public override ExportSpec Export { get; } = new ExportSpec().ActionScript().CastAlways().NoHit().Kind(WzSkillData.KindBuff).Layer("effect1", "effect1");
 }

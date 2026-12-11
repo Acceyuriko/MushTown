@@ -15,4 +15,7 @@ namespace MushTown.Skills;
 // Shot:
 //   Meditation (2101001) is a passive: its magic attack is always on (--screen stat200 with --job 210 shows it in the stat window).
 [Skill(WzSkillData.Meditation, StatTables.FirePoisonMage, Page = 1, Slot = 5)]
-public sealed class Meditation : SkillDef { }
+public sealed class Meditation : SkillDef
+{
+    public override ExportSpec Export { get; } = new ExportSpec().Kind(WzSkillData.KindPassive);
+}

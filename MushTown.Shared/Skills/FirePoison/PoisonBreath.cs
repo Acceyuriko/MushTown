@@ -15,4 +15,7 @@ namespace MushTown.Skills;
 //   A DoT skill (Poison Breath 2101005) puts its real DoT on the mobs it hits (MobWorld.WzHits): with --flyms <ms> the world runs and each
 //   tick (every dotInterval) shows its number on the mob's head; the numbers stop after dotTime (10 s at max level).
 [Skill(WzSkillData.PoisonBreath, StatTables.FirePoisonMage, Page = 1, Slot = 7)]
-public sealed class PoisonBreath : SkillDef { }
+public sealed class PoisonBreath : SkillDef
+{
+    public override ExportSpec Export { get; } = new ExportSpec().ActionScript();
+}

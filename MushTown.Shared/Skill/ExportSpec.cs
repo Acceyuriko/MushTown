@@ -45,6 +45,8 @@ public sealed class ExportSpec
     public bool RequiresBall { get; private set; }
     public int? FrameDelayMs { get; private set; }
     public int? RequiredKind { get; private set; }
+    public bool HasActionScript { get; private set; }
+    public bool SkipAttackDelay { get; private set; }
     public List<ExportPart> Early { get; } = new();
     public List<ExportPart> Late { get; } = new();
     public List<(int Id, ExportSpec Spec)> Children { get; } = new();
@@ -87,6 +89,12 @@ public sealed class ExportSpec
 
     // The skill has to be of this kind (WzSkillData.KindBuff...).
     public ExportSpec Kind(int kind) { RequiredKind = kind; return this; }
+
+    // Read the body action as timed steps instead of a plain swing.
+    public ExportSpec ActionScript() { HasActionScript = true; return this; }
+
+    // The WZ action has no attack frame.
+    public ExportSpec NoAttackDelay() { SkipAttackDelay = true; return this; }
 
     public ExportSpec Layer(string path, string key) { Early.Add(new LayerPart(path, key)); return this; }
 

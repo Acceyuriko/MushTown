@@ -5,7 +5,7 @@ namespace MushTown.Skills;
 // ElementalFury (40002.img 400021066, a V skill: "Elemental Fury", the V page of the skill window (page V, slot 2)). A V skill stands at the level of its V Matrix node. The server side is
 // MushTown.Server/Skills/FirePoison/ElementalFury.cs (the start) and Ifrit.cs (the storm: Ifrit's brain makes the volleys); the exporter class is MushTown.Exporter/Skills/ElementalFury.cs.
 // Export:
-//   Elemental Fury (400021066, page V) keeps the common numbers, the String text, the action 5thFuryOfIfrit (read as a script, WzSkillData.ActionScripts), its cast effect (WZ effect, 18 frames of 60 ms: Art["effect"],
+//   Elemental Fury (400021066, page V) keeps the common numbers, the String text, the action 5thFuryOfIfrit (read as a script, ExportSpec.ActionScript()), its cast effect (WZ effect, 18 frames of 60 ms: Art["effect"],
 //   CastFrames), the hit spark it plants on each mob (the WZ skill has none: it is Ifrit's storm spark, 2121005 summon/attack2/info/hit, 7 frames of 90 ms: Art["hit"], HitFrames) and the box Vectors lt/rb = 2121005
 //   summon/attack2/info/range (-375,-540)..(425,15). The storm art of the spirit is in Ifrit's json (Art["attack2"], Art["attack2Special"], Info stormAttackAfter, stormGap, repeat: see Ifrit.cs). An old export makes the client
 //   stop at start (no art): run `export`.
@@ -43,6 +43,6 @@ public sealed class ElementalFury : SkillDef
 {
     public override SkillTraits Traits => SkillTraits.NeedsIfrit;
 
-    public override ExportSpec Export { get; } = new ExportSpec().NoHit()
+    public override ExportSpec Export { get; } = new ExportSpec().ActionScript().NoHit()
         .LateVector("summon/attack2/info/range/lt", "lt", WzSkillData.Ifrit).LateVector("summon/attack2/info/range/rb", "rb", WzSkillData.Ifrit);
 }

@@ -28,7 +28,7 @@ public sealed class Ignite : SkillDef
     private static ExportSpec Build()
     {
         var spec = new ExportSpec().CastNever();
-        for (int i = 0; i < WzSkillData.WallTiles; i++) spec.Require($"tile{i}");
+        for (int i = 0; i < WzSkillData.WallTiles; i++) spec.Require(WzSkillData.GroundTile(i));
         return spec;
     }
 

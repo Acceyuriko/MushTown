@@ -10,7 +10,7 @@ namespace MushTown.Skills;
 //   Mist Eruption (212.img, page IV) is a poison damage skill with no ball: effect (the cast sigil) and hit/0 (the spark on each mob) are the generic art; WZ also
 //   has effect2, the big explosion, saved as Art["blast"]: the client plays it at the middle of every Poison Mist the cast blows up, not on the caster (its first
 //   frame is a 360 ms blank lead-in: the cast plays from frame 0 so the blank frames act as the wind-up, see GameCombat).
-//   Its action mistEruption is read as a script (WzSkillData.ActionScripts); Re-run `export` after pulling this: an old export has no 2121003 json or art.
+//   Its action mistEruption is read as a script; Re-run `export` after pulling this: an old export has no 2121003 json or art.
 // Hyper passives (page IV; HyperPassive.cs, SkillBoost): Reinforce (2120049, damR +10: damage %), Guardbreaker (2120050, ignoreMobpdpR +20, added to the skill's own 40) and Cooldown Cutter (2120051, coolTimeR 50: the
 //   cooldown 10 s becomes 5 s). They are numbers of the Build's passive block that HitPipeline (damR, ignoreMobpdpR) and SkillCost.CooldownMs (coolTimeR) add for the skill they work on: this skill has no branch for them.
 // Shot:
@@ -27,5 +27,5 @@ public sealed class MistEruption : SkillDef
 
     public override IEnumerable<(PassiveKey Key, int Value)> Passives(WzSkillData wz, int levelBonus) => new[] { (PoisonMistDot, (int)wz.Value("x", wz.LevelAt(levelBonus))) };
 
-    public override ExportSpec Export { get; } = new ExportSpec().List("effect2", "blast");
+    public override ExportSpec Export { get; } = new ExportSpec().ActionScript().List("effect2", "blast");
 }

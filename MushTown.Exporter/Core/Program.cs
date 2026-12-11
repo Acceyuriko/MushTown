@@ -186,7 +186,7 @@ switch (cmd)
         }
         // the category is optional: without it the whole Base tree is searched
         var findRoot = args.Length > 2
-            ? WzRoot.LoadCategory(ExporterPaths.DataDir, args[2])
+            ? WzRoot.LoadFindCategory(ExporterPaths.DataDir, args[2])
             : WzRoot.LoadBase(ExporterPaths.DataDir);
         Environment.ExitCode = Dump.Find(findRoot, args[1], args.Length > 3 && args[3] == "partial") ? 0 : 1;
         return;
