@@ -149,9 +149,11 @@ public abstract class UiWindow
 
     // Rebuild the content when the state changed. A move only repoints the
     // host rect: the children ride it, so the tree is not rebuilt.
-    public void Sync()
+    // Returns true when it built again: the buttons are new objects, so the hover the scene holds points at dead ones.
+    public bool Sync()
     {
-        if (!_built || Dirty)
+        bool built = !_built || Dirty;
+        if (built)
         {
             Dirty = false; // the flag is cleared first: a build that wants a new build says so
             Build();
@@ -159,5 +161,6 @@ public abstract class UiWindow
         }
         var box = Rect(); // the folded chat sits at the bottom of its open box: the host follows the rect
         Place(Host, Pos + box.Location, HitSize());
+        return built;
     }
 }

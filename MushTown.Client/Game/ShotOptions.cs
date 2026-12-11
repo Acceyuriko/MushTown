@@ -73,6 +73,8 @@ public sealed record ShotOptions
     public int Mark { get; set; } // --mark <1..3>: pose that many Empirical Knowledge stacks on the nearest mob
     public int Drain { get; set; } = -1; // --drain <0..5>: pose that many Elemental Drain layers (the buff icon and the two stat rows)
     public int Aim { get; set; } // --aim <1..5>: pose that many Arcane Aim stacks (the buff bar icon and its gold count)
+    public string? EquipPage { get; set; } // --equippage <pet|android>: --screen equipui opens that page instead of Equipment
+    public bool ArcWin { get; set; } // --arcwin: the Arcane window is open beside --screen equipui
     public bool TotemWin { get; set; } // --totemwin: the totem window of --screen equipui is open (it is closed by default, like the game)
     public int Totems { get; set; } = -1; // --totems <0..3>: the demo wears only this many totems (boxes 1 up); -1 = all three. On --screen equipui the change shows in the totem window only with --totemwin too
     public int ExpPct { get; set; } = -1; // --exp <0..100>: the character of --screen stat200 has this share of the EXP the level needs (the EXP bar and its tip)

@@ -77,6 +77,9 @@ public sealed class ArcWindow : UiWindow
         if (_fx is { } fx) root.AddChild(Fx(fx));
         if (_ask >= 0) root.AddChild(ModalPopup(AskBox()));
         root.AddChild(MapWindowParts.TitleDrag(this, TitleRect()));
+        // The window's own X: the WZ frame has no close node (UIArcaneForce.img/ArcEquip), so it is the equipment window's dark-frame X (UIEquip.img/Equip/main/button:close, 11x11,
+        // three states), added after the title strip so a click on it closes the window instead of starting a drag.
+        root.AddChild(ImageButton(new Rectangle(_lay.Get("closeX", 166), _lay.Get("closeY", 5), _lay.Get("closeSize", 11), _lay.Get("closeSize", 11)), "ui/equip_close", Hide));
         Host.AddChild(root);
     }
 
@@ -252,6 +255,8 @@ public sealed class ArcWindow : UiWindow
             "arc_arcane", "arc_str", "arc_int", "arc_base", "arc_gauge_l", "arc_gauge_m", "arc_gauge_r",
         })
             _game.LoadTexture($"ui/{art}.png");
+        foreach (string s in new[] { "n", "h", "p" })
+            _game.LoadTexture($"ui/equip_close_{s}.png");
         for (int i = 0; i < ArcaneSymbol.FxFrames; i++)
             _game.LoadTexture($"ui/arc_fx_{i}.png");
         for (int d = 0; d <= 9; d++)
@@ -313,8 +318,15 @@ public sealed class ArcDigits : Component, IDrawable
 // (T-20261114000522).
 public partial class MushTownGame
 {
-    // The equipment window's SYMBOL button opens the Arcane Equipment window, and closes it again.
-    internal void ToggleArcWindow() => ToggleWindow(HotkeyAction.Arcane);
+    // The equipment window's SYMBOL button opens the Arcane Equipment window and closes it again: a plain switch (the hotkey's ToggleWindow only raises a window that is open
+    // behind another one, and the click on SYMBOL has just put the equipment window in front). ArcWindowShown tells the button to wear its pressed art meanwhile.
+    internal void SwitchArcWindow()
+    {
+        if (ArcWindowShown) WindowFor(HotkeyAction.Arcane)!.Hide();
+        else ShowWindow(HotkeyAction.Arcane);
+    }
+
+    internal bool ArcWindowShown => WindowFor(HotkeyAction.Arcane)!.Show;
 
     // A symbol went on or a level went up: the save, the ARC the stat panel and the Build read, and the window's own cards.
     internal void SymbolSetChanged()

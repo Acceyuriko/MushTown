@@ -229,7 +229,7 @@ public partial class MushTownGame
         _uiScene.Drag(held, gx, gy); // a system popup follows the mouse while it is held
         DragWindows(held, gx, gy); // the new windows move by their title
         _worldMapWindow.UpdateWheel(); // the wheel scrolls the search results: after the drag, so it uses this frame position
-        SyncWindows(); // a window rebuilds when its state changed (a drag only moves the root)
+        SyncWindowsAt(new Point(gx, gy)); // a window rebuilds when its state changed (a drag only moves the root); a rebuilt one takes the hover of this mouse
         if (!click) return;
         UpdateHudClick(gx, gy); // click sounds play by Button Kind inside ClickTree (the flag funnel is gone)
     }
@@ -391,11 +391,21 @@ public partial class MushTownGame
     // what changed after it (net, map, death) and the shots, which never run
     // Update. A third, deliberate early write lives where the walk-away closes
     // the dialog: the hover and the click of that frame read the modal first.
-    private void SyncLayers()
+    // The three syncs of a frame; the mouse is for SyncWindowsAt (windows only, see there).
+    private void SyncLayers(Point? mouse = null)
     {
         SyncPanels();
-        SyncWindows();
+        SyncWindowsAt(mouse);
         SyncQuestHelper();
+    }
+
+    // The windows' sync. A window that was built again (a click turned its page, opened its totem window) holds new buttons, and the scene's hover still points at the dead ones:
+    // without a fresh hover the button under the mouse would draw its normal art for this one frame (a flash). So when one was built, the hover is read again at the mouse (the
+    // draw passes it; the shots pose their own hover and pass none). The hover sound is not played here (UpdateHudHover does that, from the buttons' own ids): nothing sounds twice.
+    // It covers the windows only: the panels (the bag, the skills, the stats, the shop, SyncPanels) are not read again here.
+    internal void SyncWindowsAt(Point? mouse)
+    {
+        if (SyncWindows() && mouse is { } at) _uiScene.Hover(at.X, at.Y);
     }
 
     // The panel id a hit object belongs to, or -1 (HUD, window, world).

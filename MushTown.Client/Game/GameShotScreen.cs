@@ -153,6 +153,9 @@ public partial class MushTownGame
         {
             var equip = (EquipWindow)WindowFor(HotkeyAction.Equip)!;
             if (shotScreen == "decorations") equip.ShowOutfits();
+            if (_shot.ArcWin) { ArcaneLoadout.Gain(_save!.Slots[_slot]!, ArcaneSymbol.ItemIds[0]); ShowWindow(HotkeyAction.Arcane); }
+            if (_shot.EquipPage == "pet") equip.ShowPet();
+            if (_shot.EquipPage == "android") equip.ShowAndroid();
             if (_shot.TotemWin) equip.ToggleTotem();
             if (shotScreen == "equipui" && (_shot.Stars >= 0 || _shot.Flame || _shot.FlamePct || _shot.FlameRoll >= 0 || _shot.FlameTiers || _shot.Potential != PotentialGrade.None)) // the worn pieces carry the staged numbers the tooltip shows (hover one)
                 foreach (var worn in _save!.Slots[_slot]!.Gear!)

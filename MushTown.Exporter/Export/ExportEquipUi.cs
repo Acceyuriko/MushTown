@@ -4,7 +4,7 @@ namespace MushTown.Exporter;
 
 // The equipment window art (UIEquip.img): the two 366x444 frames, the
 // Equipment / Pet tabs, the Decoration tabs, the five page canvases and the
-// three buttons. The file names match MushTown.Client/Panels/HudEquip.cs.
+// buttons. The file names match MushTown.Client/Panels/HudEquip.cs.
 public static partial class Export
 {
     public static bool ExportEquipUi(WzRoot ui, string outDir)
@@ -82,6 +82,33 @@ public static partial class Export
             files.Add(($"UIEquip.img/Deco/CoordiTab/button:EquipUI/{state}/0", $"deco_equip{suffix}.png"));
             files.Add(($"UIEquip.img/Equip/main/button:close/{state}/0", $"equip_close{suffix}.png"));
             files.Add(($"UIEquip.img/Equip/EquipTab/button:totem/{state}/0", $"equip_totem_btn{suffix}.png"));
+        }
+        // The buttons the pages have in the WZ and the project gives no job (T-20261211110132): they draw and change with the mouse, a click does nothing. The names match
+        // the keys of layouts/panel-equip.json (<name>X/Y/W/H) and the art equip_btn_<name>_n/_h/_p.png; the three preset buttons also carry the checked art (_c). The Pet page's
+        // PetCureClose shares PetCureOpen's place (one or the other) and is not exported. The disabled art is not exported.
+        foreach ((string node, string name) in new[]
+        {
+            ("Equip/EquipTab/button:titleSkin", "titleSkin"),
+            ("Equip/EquipTab/button:preset1", "preset1"),
+            ("Equip/EquipTab/button:preset2", "preset2"),
+            ("Equip/EquipTab/button:preset3", "preset3"),
+            ("Equip/EquipTab/button:presetApplication", "presetApply"),
+            ("Equip/PetTab/button:Exception", "petPouch"),
+            ("Equip/PetTab/button:HpUP", "hpUp"),
+            ("Equip/PetTab/button:HpDown", "hpDown"),
+            ("Equip/PetTab/button:MpUP", "mpUp"),
+            ("Equip/PetTab/button:MpDown", "mpDown"),
+            ("Equip/PetTab/button:PetCureOpen", "petCure"),
+            ("Deco/CoordiTab/button:CoordiPreset", "coordiPreset"),
+            ("Deco/CoordiTab/button:BeautyRoom", "beautySalon"),
+            ("Deco/CoordiTab/button:EffectSetting", "effectSetting"),
+            ("Deco/AndroidTab/button:Shop", "androidShop"),
+        })
+        {
+            foreach ((string state, string suffix) in new[] { ("normal", "_n"), ("mouseOver", "_h"), ("pressed", "_p") })
+                files.Add(($"UIEquip.img/{node}/{state}/0", $"equip_btn_{name}{suffix}.png"));
+            if (name.StartsWith("preset") && name != "presetApply")
+                files.Add(($"UIEquip.img/{node}/checked/0", $"equip_btn_{name}_c.png"));
         }
         files.Add(("Basic.img/VScr22/enabled/base", "deco_dmg_scroll_base.png"));
         for (int t = 0; t < 3; t++)

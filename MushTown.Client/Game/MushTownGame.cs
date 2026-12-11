@@ -818,7 +818,8 @@ public partial class MushTownGame : Game
             DrawMenu();
         if (_screen == Screen.Game)
         {
-            SyncLayers(); // whatever this frame changed (click, Esc, net, map, death) lands in the tree before the draw
+            if (_shot.Path == null) { var (hx, hy) = MouseGamePos(Mouse.GetState()); SyncLayers(new Point(hx, hy)); } // whatever this frame changed (click, Esc, net, map, death) lands in the tree before the draw
+            else SyncLayers();
             if (_menuWindow.Show) UpdateBlur(); // the frosted glass source, before the windows draw
             _spriteBatch.Begin(blendState: BlendState.NonPremultiplied);
             if (_shot.Path == null)

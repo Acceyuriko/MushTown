@@ -59,13 +59,15 @@ public partial class MushTownGame
     }
 
     // Build the visible windows (the Z is the raise row's, see RenumberRow).
-    private void SyncWindows()
+    private bool SyncWindows()
     {
+        bool built = false;
         foreach (var w in UiWindow.List)
         {
             w.Host.Enabled = w.Show;
-            if (w.Show) w.Sync();
+            if (w.Show) built |= w.Sync();
         }
+        return built;
     }
 
     // A click brings the window to the front: the same row the panels ride.

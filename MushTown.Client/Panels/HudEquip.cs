@@ -119,6 +119,8 @@ public sealed class EquipWindow : UiWindow
 
     // The screenshot opens the decoration page directly.
     public void ShowOutfits() => SetPage(EquipPage.Outfits);
+    public void ShowPet() => SetPage(EquipPage.Pet);
+    public void ShowAndroid() => SetPage(EquipPage.Android);
     public void ShowDamageSkins() => SetPage(EquipPage.DamageSkins);
 
     public override void Build()
@@ -166,12 +168,12 @@ public sealed class EquipWindow : UiWindow
         root.AddChild(MapWindowParts.TitleDrag(this, TitleRect()));
         if (_page == EquipPage.Equipment)
             root.AddChild(ImageButton(
-                new Rectangle(_lay.Get("switchX", 251), _lay.Get("switchYEquip", 72),
+                new Rectangle(_lay.Get("switchX", 251), _lay.Get("switchY", 72),
                     _lay.Get("switchW", 89), _lay.Get("switchH", 22)),
                 "ui/equip_deco", () => SetPage(EquipPage.Outfits)));
         else if (_page == EquipPage.Outfits)
             root.AddChild(ImageButton(
-                new Rectangle(_lay.Get("switchX", 251), _lay.Get("switchYDeco", 74),
+                new Rectangle(_lay.Get("switchX", 251), _lay.Get("switchY", 72),
                     _lay.Get("switchW", 89), _lay.Get("switchH", 22)),
                 "ui/deco_equip", () => SetPage(EquipPage.Equipment)));
         root.AddChild(ImageButton(
@@ -185,17 +187,35 @@ public sealed class EquipWindow : UiWindow
             root.AddChild(ImageButton(
                 new Rectangle(_lay.Get("symbolX", 255), _lay.Get("symbolY", 414),
                     _lay.Get("symbolW", 101), _lay.Get("symbolH", 23)),
-                "ui/equip_symbol", _game.ToggleArcWindow));
+                "ui/equip_symbol", _game.SwitchArcWindow, () => _game.ArcWindowShown)); // a plain switch, and the pressed art while the window is open
             // The totem button (UIEquip.img/Equip/EquipTab/button:totem, origin -98,-414; the art says VALUABLE): it shows its pressed art while the totem window is open.
             root.AddChild(ImageButton(
                 new Rectangle(_lay.Get("totemBtnX", 98), _lay.Get("totemBtnY", 414),
                     _lay.Get("totemBtnW", 84), _lay.Get("totemBtnH", 23)),
                 "ui/equip_totem_btn", ToggleTotem, () => _totemOpen));
         }
+        if (NoJobButtons.TryGetValue(_page, out var names))
+            foreach (string name in names)
+                root.AddChild(ImageButton(
+                    new Rectangle(_lay.Get(name + "X", 0), _lay.Get(name + "Y", 0), _lay.Get(name + "W", 0), _lay.Get(name + "H", 0)),
+                    "ui/equip_btn_" + name, () => { }));
         if (_dmgDeleteAsk) root.AddChild(DamageSkinDeleteAsk());
         else if (_dmgNotice != "") root.AddChild(DamageSkinNotice());
         Host.AddChild(root);
     }
+
+    // The official buttons of each page that the window draws but gives no job (T-20261211110132; no preset, title, beauty salon, effect or pet setting is built): they change art
+    // with the mouse and a click does nothing. Their boxes are <name>X/Y/W/H in layouts/panel-equip.json, their art ui/equip_btn_<name>_n/_h/_p. The three preset buttons also
+    // have a checked art (_c) that is not drawn: no preset is ever the chosen one. presetSelected (UIEquip.img/Equip/EquipTab, 23x37, origin 11,18) is the ring a chosen preset
+    // wears (20x21 opaque, centred on the button), not a state of the button, so it is not drawn either. The skill ring, the Dragon and Mechanic buttons, the Union Roid button
+    // and symbolAni are not drawn (job only, or the same place as SYMBOL).
+    private static readonly Dictionary<EquipPage, string[]> NoJobButtons = new()
+    {
+        [EquipPage.Equipment] = new[] { "titleSkin", "preset1", "preset2", "preset3", "presetApply" },
+        [EquipPage.Pet] = new[] { "petPouch", "hpUp", "hpDown", "mpUp", "mpDown", "petCure" },
+        [EquipPage.Outfits] = new[] { "coordiPreset", "beautySalon", "effectSetting" },
+        [EquipPage.Android] = new[] { "androidShop" },
+    };
 
     private string PageArt() => _page switch
     {
@@ -703,6 +723,9 @@ public sealed class EquipWindow : UiWindow
             "wm_pop_no_n.png", "wm_pop_no_h.png", "wm_pop_no_p.png",
         })
             _game.LoadTexture("ui/" + f);
+        foreach (string name in NoJobButtons.Values.SelectMany(n => n))
+            foreach (string s in new[] { "n", "h", "p" })
+                _game.LoadTexture($"ui/equip_btn_{name}_{s}.png");
         for (int t = 0; t < 2; t++)
             foreach (string s in new[] { "n", "s" })
                 _game.LoadTexture($"ui/equip_tab_{s}{t}.png");

@@ -330,7 +330,7 @@ public class TotemWindowTests
             Assert.IsTrue(rig.Equip.CashPage, "the Outfits page");
             rig.Equip.Sync();
             scene(rig).Layout();
-            ButtonAt(rig, 251, 74).Get<Button>()!.Press(); // Equipment
+            ButtonAt(rig, 251, 72).Get<Button>()!.Press(); // Equipment
             Assert.IsTrue(rig.Equip.EquipmentPage, "back on the Equipment page");
             rig.Equip.Sync();
             scene(rig).Layout();

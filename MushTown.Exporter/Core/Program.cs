@@ -120,6 +120,10 @@ using MushTown.Exporter;
 //   export (or `panel equip`) - the equipment window's buttons with three states (T-20261211092222): assets/ui/equip_totem_btn_n/_h/_p.png (UIEquip.img/Equip/EquipTab/button:totem, the art says VALUABLE; it opens the totem window),
 //           equip_deco_n/_h/_p.png (button:DecoUI), deco_equip_n/_h/_p.png (Deco/CoordiTab/button:EquipUI) and equip_close_n/_h/_p.png (Equip/main/button:close, the Deco page uses it too). The old single files
 //           equip_deco.png, deco_equip.png and equip_close.png are no longer read: rerun `panel equip` (the Equipment page fails when a new file is missing).
+//   export (or `panel equip`) - the equipment window's buttons that have no job (T-20261211110132): assets/ui/equip_btn_<name>_n/_h/_p.png for 15 buttons of UIEquip.img: Equip/EquipTab/button:titleSkin (titleSkin), button:preset1/2/3 (preset1..3),
+//           button:presetApplication (presetApply); Equip/PetTab/button:Exception (petPouch), HpUP (hpUp), HpDown (hpDown), MpUP (mpUp), MpDown (mpDown), PetCureOpen (petCure); Deco/CoordiTab/button:CoordiPreset (coordiPreset),
+//           BeautyRoom (beautySalon), EffectSetting (effectSetting); Deco/AndroidTab/button:Shop (androidShop); and equip_btn_preset1/2/3_c.png (the checked art, not drawn yet). The Arcane Equipment window's X reuses
+//           equip_close_n/_h/_p.png, so after pulling this change rerun `panel equip` (not only `panel arc`): the equipment window and the Arcane window fail when a file is missing.
 //   export - the three Red Beryl totems (Character.wz/Totem/01202326, 01202327, 01202328; names from String/Eqp.img/Eqp/Accessory, not a Totem shelf): assets/item/<id>.json
 //           and .png, with the new incARC (Arc) and incAUT (Aut) fields; the new character's kit and the totem boxes need them. Rerun `export` (items only: the other item jsons do not change).
 //   export - the Red Beryl Totem Set (Etc.wz SetItemInfo.img/1116, T-20261208121126): assets/set/1116.json (three parts, one per totem, and the one 3 piece tier of incPAD 15 + incMAD 15),
