@@ -18,9 +18,6 @@ public static partial class Export
             ("UIEquip.img/Deco/CoordiTab/canvas:coordi", "deco_panel.png"),
             ("UIEquip.img/Deco/AndroidTab/canvas:and", "deco_android.png"),
             ("UIEquip.img/Deco/DamageSkinTab/canvas:and", "deco_damage.png"),
-            ("UIEquip.img/Equip/EquipTab/button:DecoUI/normal/0", "equip_deco.png"),
-            ("UIEquip.img/Deco/CoordiTab/button:EquipUI/normal/0", "deco_equip.png"),
-            ("UIEquip.img/Equip/main/button:close/normal/0", "equip_close.png"),
             ("UIEquip.img/Equip/EquipTab/canvas:disabled", "equip_disabled.png"), // the red lock over a blocked Bottom box
             // The part-name art on every empty slot (42x42, same cell art).
             ("UIEquip.img/Equip/EquipTab/SlotName/1", "equip_slot_hat.png"),
@@ -77,7 +74,15 @@ public static partial class Export
         {
             ("normal", "_n"), ("mouseOver", "_h"), ("pressed", "_p"),
         })
+        {
             files.Add(($"UIEquip.img/Equip/EquipTab/button:symbol/{state}/0", $"equip_symbol{suffix}.png"));
+            // The other buttons have the three states too (T-20261211092222): the Decorations / Equipment switch and the close X (the Deco page shares the Equip close art: the WZ
+            // files are byte for byte the same), and the totem button (the art says VALUABLE). The disabled art is not exported.
+            files.Add(($"UIEquip.img/Equip/EquipTab/button:DecoUI/{state}/0", $"equip_deco{suffix}.png"));
+            files.Add(($"UIEquip.img/Deco/CoordiTab/button:EquipUI/{state}/0", $"deco_equip{suffix}.png"));
+            files.Add(($"UIEquip.img/Equip/main/button:close/{state}/0", $"equip_close{suffix}.png"));
+            files.Add(($"UIEquip.img/Equip/EquipTab/button:totem/{state}/0", $"equip_totem_btn{suffix}.png"));
+        }
         files.Add(("Basic.img/VScr22/enabled/base", "deco_dmg_scroll_base.png"));
         for (int t = 0; t < 3; t++)
             files.Add(($"Basic.img/VScr22/enabled/thumb{t}", $"deco_dmg_scroll_thumb{t}.png"));

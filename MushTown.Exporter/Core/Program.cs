@@ -117,6 +117,9 @@ using MushTown.Exporter;
 //             (or `export`); the Inner Ability page and the stat window's Ability button fail when one of them is missing.
 //   export (or `panel equip`) - the equipment window's totem window (UIEquip.img/Equip/EquipTab/totemEquip, T-20261208121122): assets/ui/equip_totem.png
 //           (the 198x127 canvas) and assets/ui/equip_slot_totem1/2/3.png (the part names of the three cells); the Equipment page fails when one is missing.
+//   export (or `panel equip`) - the equipment window's buttons with three states (T-20261211092222): assets/ui/equip_totem_btn_n/_h/_p.png (UIEquip.img/Equip/EquipTab/button:totem, the art says VALUABLE; it opens the totem window),
+//           equip_deco_n/_h/_p.png (button:DecoUI), deco_equip_n/_h/_p.png (Deco/CoordiTab/button:EquipUI) and equip_close_n/_h/_p.png (Equip/main/button:close, the Deco page uses it too). The old single files
+//           equip_deco.png, deco_equip.png and equip_close.png are no longer read: rerun `panel equip` (the Equipment page fails when a new file is missing).
 //   export - the three Red Beryl totems (Character.wz/Totem/01202326, 01202327, 01202328; names from String/Eqp.img/Eqp/Accessory, not a Totem shelf): assets/item/<id>.json
 //           and .png, with the new incARC (Arc) and incAUT (Aut) fields; the new character's kit and the totem boxes need them. Rerun `export` (items only: the other item jsons do not change).
 //   export - the Red Beryl Totem Set (Etc.wz SetItemInfo.img/1116, T-20261208121126): assets/set/1116.json (three parts, one per totem, and the one 3 piece tier of incPAD 15 + incMAD 15),

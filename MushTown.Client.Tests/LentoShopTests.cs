@@ -4,10 +4,11 @@ using MushTown.Shared;
 
 namespace MushTown.Client.Tests;
 
-// T-20261207172102: Lento (3003100, the Vanishing Journey shop) sells the eleven starter pieces at their WZ price (shops/3003100.json:
+// T-20261207172102: Lento (3003100, the Vanishing Journey shop) sells the starter pieces at their WZ price (now all 14 of ItemData.StarterEquips) (shops/3003100.json:
 // ids only, the price is the item def's). Bought through the shop's own BuyFromShop: the price comes off the purse, one new piece
 // lands in the bag with the default Epic potential and the flame lines its slot takes.
 // T-20261208115323 adds the five starter pieces no boss drops to the same shelf, so a destroyed one can be replaced.
+// T-20261211092222 adds the three Red Beryl totems (free: the WZ price is 0), the last of the 14 starter pieces; EveryStarterEquip_IsOnTheShelf keeps the shelf and the kit together.
 [TestClass]
 public class LentoShopTests
 {
@@ -25,6 +26,9 @@ public class LentoShopTests
         (ItemData.StarterSecondary, 38_000, "Si", 0, 130),
         (ItemData.StarterHeart, 1, "Hc", 0, 100),
         (ItemData.StarterBadge, 1, "Ba", 0, 200),
+        (ItemData.StarterTotem1, 0, "To", 0, 100), // the three Red Beryl totems (T-20261211092222): the WZ price is 0, so they are free
+        (ItemData.StarterTotem2, 0, "To", 0, 100),
+        (ItemData.StarterTotem3, 0, "To", 0, 100),
     };
 
     private static MushTownGame Game(CharaSlot chara)
@@ -71,7 +75,7 @@ public class LentoShopTests
             Assert.AreEqual(mesos, chara.Mesos, $"{id}: the price is taken");
             Assert.AreEqual(before + 1, Inventory.Count(chara, "equip", id), $"{id}: one piece arrived");
             var piece = chara.GearBag!.Last(p => p?.ItemId == id)!;
-            if (id == ItemData.StarterMedal) // a medal takes no potential (enhance_rules.json): a plain piece
+            if (id == ItemData.StarterMedal || EquipSlots.IsTotem(id)) // a medal and a totem take no potential (enhance_rules.json): a plain piece
             {
                 Assert.IsNull(piece.Enhance, $"{id}: no enhancement");
                 continue;
@@ -80,6 +84,27 @@ public class LentoShopTests
             Assert.AreEqual(EquipEnhance.PotentialLines, piece.Enhance?.Potential.Count ?? 0, $"{id}: three potential lines");
             Assert.AreEqual(flames, piece.Enhance!.Flame.Count, $"{id}: flame lines");
         }
+    }
+
+    // Every piece a new character starts with can be bought here, so a destroyed one can be replaced (a new default piece must be put on the shelf).
+    [TestMethod]
+    public void EveryStarterEquip_IsOnTheShelf()
+    {
+        string file = Path.Combine(AppContext.BaseDirectory, "..", "..", "..", "..", "shops", "3003100.json");
+        var stock = System.Text.Json.JsonSerializer.Deserialize<ShopData>(File.ReadAllText(file))!.Stock;
+        foreach (int id in ItemData.StarterEquips) Assert.IsTrue(stock.Contains(id), $"starter equip {id} is on Lento's shelf");
+    }
+
+    // A bought totem goes on like any other: into the first free totem box.
+    [TestMethod]
+    public void ABoughtTotem_Wears()
+    {
+        var chara = new CharaSlot { Name = "hero", Mesos = 1 };
+        using var game = Game(chara);
+        Buy(game, ItemData.StarterTotem1);
+        var piece = chara.GearBag!.Single(p => p?.ItemId == ItemData.StarterTotem1)!;
+        Assert.IsTrue(Progression.WearPiece(chara, piece.Uid, game.Items));
+        Assert.AreEqual(1, chara.Gear!.Single().TotemBox);
     }
 
     [TestMethod]

@@ -153,6 +153,7 @@ public partial class MushTownGame
         {
             var equip = (EquipWindow)WindowFor(HotkeyAction.Equip)!;
             if (shotScreen == "decorations") equip.ShowOutfits();
+            if (_shot.TotemWin) equip.ToggleTotem();
             if (shotScreen == "equipui" && (_shot.Stars >= 0 || _shot.Flame || _shot.FlamePct || _shot.FlameRoll >= 0 || _shot.FlameTiers || _shot.Potential != PotentialGrade.None)) // the worn pieces carry the staged numbers the tooltip shows (hover one)
                 foreach (var worn in _save!.Slots[_slot]!.Gear!)
                     worn.Enhance = new EquipEnhance

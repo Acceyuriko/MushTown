@@ -96,11 +96,23 @@ public sealed class EquipWindow : UiWindow
 
     public override Rectangle Rect() => new(0, 0, _lay.Get("w", 366), _lay.Get("h", 444));
 
-    // The totem window hangs out on the left of the frame on the Equipment page: the frame stops that far from the left edge, so the three cells stay on the screen.
+    // The totem window (T-20261211092222): closed by default, the VALUABLE button on the Equipment page opens and closes it. The state is kept while the window lives
+    // (a page change or a close of the equipment window does not reset it) and is not saved. It only shows on the Equipment page.
+    private bool _totemOpen;
+    internal bool TotemShown => _page == EquipPage.Equipment && _totemOpen;
+
+    public void ToggleTotem()
+    {
+        _totemOpen = !_totemOpen;
+        Pos = ClampPos(Pos); // opening may push the window right: the totem window must fit
+        Dirty = true;
+    }
+
+    // The totem window hangs out on the left of the frame while it shows: the frame stops that far from the left edge, so the three cells stay on the screen.
     public override Point ClampPos(Point p)
     {
         var q = base.ClampPos(p);
-        return _page == EquipPage.Equipment ? new Point(Math.Max(q.X, -_lay.Get("totemX", -210)), q.Y) : q;
+        return TotemShown ? new Point(Math.Max(q.X, -_lay.Get("totemX", -198)), q.Y) : q;
     }
     public override Rectangle TitleRect() => new(0, 0, Rect().Width, _lay.Get("titleH", 31));
     public override Point LayoutPos() => new(_lay.Get("x", 500), _lay.Get("y", 162));
@@ -135,7 +147,7 @@ public sealed class EquipWindow : UiWindow
             var occupied = slots.Select(s => s.Slot).ToHashSet();
             bool bottomLocked = BottomLocked();
             if (bottomLocked) occupied.Add("bottom");
-            if (_page == EquipPage.Equipment) AddTotemWindow(root);
+            if (TotemShown) AddTotemWindow(root);
             AddSlotNames(root, occupied);
             AddWorn(root, slots);
             if (bottomLocked) AddLockedBottom(root);
@@ -153,26 +165,33 @@ public sealed class EquipWindow : UiWindow
         }
         root.AddChild(MapWindowParts.TitleDrag(this, TitleRect()));
         if (_page == EquipPage.Equipment)
-            root.AddChild(PictureButton(
+            root.AddChild(ImageButton(
                 new Rectangle(_lay.Get("switchX", 251), _lay.Get("switchYEquip", 72),
                     _lay.Get("switchW", 89), _lay.Get("switchH", 22)),
-                "ui/equip_deco.png", () => SetPage(EquipPage.Outfits)));
+                "ui/equip_deco", () => SetPage(EquipPage.Outfits)));
         else if (_page == EquipPage.Outfits)
-            root.AddChild(PictureButton(
+            root.AddChild(ImageButton(
                 new Rectangle(_lay.Get("switchX", 251), _lay.Get("switchYDeco", 74),
                     _lay.Get("switchW", 89), _lay.Get("switchH", 22)),
-                "ui/deco_equip.png", () => SetPage(EquipPage.Equipment)));
-        root.AddChild(PictureButton(
+                "ui/deco_equip", () => SetPage(EquipPage.Equipment)));
+        root.AddChild(ImageButton(
             new Rectangle(_lay.Get("closeX", 343), _lay.Get("closeY", 12),
                 _lay.Get("closeW", 11), _lay.Get("closeH", 11)),
-            "ui/equip_close.png", CloseEquipWindow));
+            "ui/equip_close", CloseEquipWindow));
         // The SYMBOL button at the bottom right of the Equipment page opens the Arcane Equipment window (T-20261114000522):
         // the official way in (UIEquip.img/Equip/EquipTab/button:symbol, its origin -255,-414).
         if (_page == EquipPage.Equipment)
+        {
             root.AddChild(ImageButton(
                 new Rectangle(_lay.Get("symbolX", 255), _lay.Get("symbolY", 414),
                     _lay.Get("symbolW", 101), _lay.Get("symbolH", 23)),
                 "ui/equip_symbol", _game.ToggleArcWindow));
+            // The totem button (UIEquip.img/Equip/EquipTab/button:totem, origin -98,-414; the art says VALUABLE): it shows its pressed art while the totem window is open.
+            root.AddChild(ImageButton(
+                new Rectangle(_lay.Get("totemBtnX", 98), _lay.Get("totemBtnY", 414),
+                    _lay.Get("totemBtnW", 84), _lay.Get("totemBtnH", 23)),
+                "ui/equip_totem_btn", ToggleTotem, () => _totemOpen));
+        }
         if (_dmgDeleteAsk) root.AddChild(DamageSkinDeleteAsk());
         else if (_dmgNotice != "") root.AddChild(DamageSkinNotice());
         Host.AddChild(root);
@@ -199,12 +218,12 @@ public sealed class EquipWindow : UiWindow
         root.AddChild(o);
     }
 
-    // The totem window (T-20261208121122): its own box on the left of the window, top aligned, drawn on the Equipment page only. The canvas carries the title and
+    // The totem window (T-20261208121122): its own box on the left of the window, drawn while the totem window is open (TotemShown). The canvas carries the title and
     // the three empty cells; the boxes are drawn and hit by SlotBox like the grid ones.
     private void AddTotemWindow(GameObject root)
     {
         var o = new GameObject();
-        o.Add(new Rect(new Rectangle(_lay.Get("totemX", -210), _lay.Get("totemY", -8), _lay.Get("totemW", 198), _lay.Get("totemH", 127))));
+        o.Add(new Rect(new Rectangle(_lay.Get("totemX", -198), _lay.Get("totemY", -8), _lay.Get("totemW", 198), _lay.Get("totemH", 127))));
         o.Add(new Picture("ui/equip_totem.png", 0, 0));
         root.AddChild(o);
     }
@@ -213,7 +232,7 @@ public sealed class EquipWindow : UiWindow
     private void AddSlotNames(GameObject root, HashSet<string> occupied)
     {
         if (_page is not (EquipPage.Equipment or EquipPage.Outfits)) return;
-        if (_page == EquipPage.Equipment)
+        if (TotemShown)
             foreach (string box in EquipSlots.TotemBoxes)
             {
                 if (occupied.Contains(box)) continue;
@@ -241,7 +260,8 @@ public sealed class EquipWindow : UiWindow
         if (_page == EquipPage.DamageSkins) return DamageSkinSlots();
         if (_page is not (EquipPage.Equipment or EquipPage.Outfits)) return new();
         if (_game.Chara is not { } chara) return new();
-        return IsDeco ? EquipSlots.Cash(chara, _game.Items) : EquipSlots.Worn(chara, _game.Items);
+        if (IsDeco) return EquipSlots.Cash(chara, _game.Items);
+        return EquipSlots.Worn(chara, _game.Items).Where(s => TotemShown || EquipSlots.TotemNumber(s.Slot) == 0).ToList(); // a closed totem window draws no totem
     }
 
     private List<(string Slot, int Id)> DamageSkinSlots()
@@ -614,7 +634,7 @@ public sealed class EquipWindow : UiWindow
         if (_page is not (EquipPage.Equipment or EquipPage.Outfits)) return null;
         foreach (var (slot, cell) in IsDeco ? DecoBoxes : EquipBoxes)
             if (OnScreen(SlotBox(cell)).Contains(gx, gy)) return slot;
-        if (_page == EquipPage.Equipment)
+        if (TotemShown)
             foreach (string box in EquipSlots.TotemBoxes)
                 if (OnScreen(SlotBox(box)).Contains(gx, gy)) return box;
         return null;
@@ -623,7 +643,7 @@ public sealed class EquipWindow : UiWindow
     // A worn totem in hand dropped on a totem box of this (front) window moves there; the totem that sits there takes its old box. A drop on its own box, or anywhere else, is not this: false.
     internal bool DropTotem(int gx, int gy)
     {
-        if (_page != EquipPage.Equipment || !_game.WornHeld || _game.Chara is not { } chara
+        if (!TotemShown || !_game.WornHeld || _game.Chara is not { } chara
             || SlotAt(gx, gy) is not { } box || MushTownGame.RootOf(Scene.TopAt(gx, gy)) != Host
             || !Progression.MoveTotem(chara, _game.WornHeldUid, EquipSlots.TotemNumber(box))) return false; // MoveTotem refuses box 0 (a box that is no totem box)
         _game.ClearWornHand();
@@ -642,7 +662,7 @@ public sealed class EquipWindow : UiWindow
     private Rectangle TotemBox(int number)
     {
         int size = _lay.Get("slotSize", 42);
-        return new Rectangle(_lay.Get("totemX", -210) + _lay.Get("totemSlotX", 33) + (number - 1) * _lay.Get("totemSlotPitch", 45),
+        return new Rectangle(_lay.Get("totemX", -198) + _lay.Get("totemSlotX", 33) + (number - 1) * _lay.Get("totemSlotPitch", 45),
             _lay.Get("totemY", -8) + _lay.Get("totemSlotY", 46), size, size);
     }
 
@@ -651,15 +671,6 @@ public sealed class EquipWindow : UiWindow
         int size = _lay.Get("slotSize", 42);
         return new Rectangle(_lay.Get("slotX", 27) + cell.Col * _lay.Get("slotPitchX", 45),
             _lay.Get("slotY", 100) + cell.Row * _lay.Get("slotPitchY", 45), size, size);
-    }
-
-    private GameObject PictureButton(Rectangle r, string art, Action onClick)
-    {
-        var o = new GameObject();
-        o.Add(new Rect(r));
-        o.Add(new Button { Kind = ButtonKind.Click, OnClick = onClick });
-        o.Add(new Picture(art, 0, 0));
-        return o;
     }
 
     private void SetPage(EquipPage page)
@@ -680,7 +691,9 @@ public sealed class EquipWindow : UiWindow
         {
             "equip_bg.png", "deco_bg.png", "equip_totem.png", "equip_panel.png", "equip_pet.png",
             "deco_panel.png", "deco_android.png", "deco_damage.png",
-            "equip_deco.png", "deco_equip.png", "equip_close.png", "equip_disabled.png",
+            "equip_deco_n.png", "equip_deco_h.png", "equip_deco_p.png", "deco_equip_n.png", "deco_equip_h.png", "deco_equip_p.png",
+            "equip_close_n.png", "equip_close_h.png", "equip_close_p.png", "equip_disabled.png",
+            "equip_totem_btn_n.png", "equip_totem_btn_h.png", "equip_totem_btn_p.png",
             "equip_symbol_n.png", "equip_symbol_h.png", "equip_symbol_p.png",
             "deco_dmg_activated.png", "deco_dmg_disabled.png",
             "deco_dmg_regist_n.png", "deco_dmg_regist_h.png", "deco_dmg_regist_p.png",
