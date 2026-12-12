@@ -11,7 +11,7 @@ public partial class MushTownGame
     private bool _hasWeapon = true; // a worn weapon; the default passives give ATT too, so the snapshot cannot tell
     private int _arcaneStacksSeen; // the Arcane Aim stack count the last Build carried
     private int _timedBuffsSeen; // the number of timed buffs (Epic Adventure) the last Build carried
-    private int _finalDamageSeen; // the final damage % the last Build carried (an Arcane Overdrive stage drops while the timed buff count stays)
+    private double _finalDamageSeen; // the final damage % the last Build carried (an Arcane Overdrive stage drops while the timed buff count stays)
     private readonly HashSet<int> _togglesSeen = new(); // the toggle skills that were on in the last Build
 
     // CLI sessions have no saved character: the old beginner values, but
@@ -173,9 +173,9 @@ public partial class MushTownGame
             (int)_stats.IntValue(StatKey.CRIT_RATE),
             (int)_stats.IntValue(StatKey.BOSS_PCT),
             (int)_stats.IntValue(StatKey.NORMAL_PCT),
-            (int)Math.Round((DamageChain.FinalDamageMultiplier(_stats) - 1) * 100),
+            FinalDamagePct(),
             (int)_stats.IntValue(StatKey.CRIT_DAMAGE),
-            (int)Math.Round((1 - DamageChain.IedMultiplier(_stats)) * 100),
+            NormalizePct((1 - DamageChain.IedMultiplier(_stats)) * 100),
             chara.Level,
             (int)job.Weapon,
             (int)_stats.IntValue(StatKey.MASTERY),
@@ -244,8 +244,16 @@ public partial class MushTownGame
             if (WindowFor(action) is { } window) window.Dirty = true;
     }
 
+    // Remove floating-point noise only when the percentage is within a few machine steps of an integer.
+    private static double NormalizePct(double value)
+    {
+        double integer = Math.Round(value);
+        double tolerance = 8 * (Math.BitIncrement(1.0) - 1.0) * Math.Max(1.0, Math.Abs(value));
+        return Math.Abs(value - integer) <= tolerance ? integer : value;
+    }
+
     // The final damage % the current snapshot gives (what the Build carries). It drops when an Arcane Overdrive stage drops: the timed buff count stays the same, so the count alone cannot tell the judge.
-    private int FinalDamagePct() => (int)Math.Round((DamageChain.FinalDamageMultiplier(_stats) - 1) * 100);
+    private double FinalDamagePct() => NormalizePct((DamageChain.FinalDamageMultiplier(_stats) - 1) * 100);
 
     // Arcane Aim stacks, the timed buffs and the toggle skills change what the judge needs (the damage %, the switch of Mana Overload): refresh the snapshot and resend the Build when any number it carries changed. A
     // running timed buff whose final damage drops (Arcane Overdrive, one stage every WZ y seconds) sends a new Build at each drop, not only at the cast (the panel reads the snapshot every frame anyway; a solo session
@@ -263,6 +271,6 @@ public partial class MushTownGame
 
     // The Build the judge keeps must be resent when a number it reads changed: the Arcane Aim stacks, the running timed buffs (their count, or the final damage they give: an Arcane Overdrive stage drops while the
     // count stays) or the set of toggles that are on. Pure, so a test can prove a stage drop resends the Build without a server.
-    internal static bool BuildNeedsSend(int stacks, int stacksSeen, int timedBuffs, int timedBuffsSeen, bool sameToggles, int finalDamagePct, int finalDamageSeen)
+    internal static bool BuildNeedsSend(int stacks, int stacksSeen, int timedBuffs, int timedBuffsSeen, bool sameToggles, double finalDamagePct, double finalDamageSeen)
         => stacks != stacksSeen || timedBuffs != timedBuffsSeen || !sameToggles || finalDamagePct != finalDamageSeen;
 }

@@ -39,4 +39,9 @@ public class BuildSyncTests
         Assert.IsTrue(MushTownGame.BuildNeedsSend(0, 0, 2, 1, true, 14, 14), "a new timed buff");
         Assert.IsTrue(MushTownGame.BuildNeedsSend(0, 0, 1, 1, false, 14, 14), "a toggle changed");
     }
+    [TestMethod]
+    public void BuildNeedsSend_ResendsFractionalChange()
+    {
+        Assert.IsTrue(MushTownGame.BuildNeedsSend(0, 0, 1, 1, true, 14.1, 14.2));
+    }
 }

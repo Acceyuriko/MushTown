@@ -267,8 +267,8 @@ public sealed class NetTests
         using var a = new NetClient(_ => { });
         a.Connect("127.0.0.1", Net.Port + 122);
         var build = new Build(
-            Str: 1_000_000_001L, Dex: 2_000_000_002L, WeaponAtk: 3_000_000_003L, DmgPct: 4, CritPct: 5, BossPct: 6, NormalPct: 7, FinalDamagePct: 8,
-            CritDamage: 9, IedPct: 10, Level: 11, WeaponType: 12, SkillMasteryPct: 14, IgnoreElemPct: 21, MagicDmgPct: 22, DotTimePct: 23, DotFinalPct: 24)
+            Str: 1_000_000_001L, Dex: 2_000_000_002L, WeaponAtk: 3_000_000_003L, DmgPct: 4, CritPct: 5, BossPct: 6, NormalPct: 7, FinalDamagePct: 8.25,
+            CritDamage: 9, IedPct: 10.75, Level: 11, WeaponType: 12, SkillMasteryPct: 14, IgnoreElemPct: 21, MagicDmgPct: 22, DotTimePct: 23, DotFinalPct: 24)
             .WithPassive(ElementalWeakness.Prop, 13).WithPassive(MpEater.Prop, 15).WithPassive(MpEater.Pct, 16).WithPassive(MpEater.BossPct, 17).WithPassive(ElementalDrain.Pct, 18)
             .WithPassive(ElementalDrain.Max, 19).WithPassive(EmpiricalKnowledge.Prop, 20).WithPassive(MushTown.Skills.Ignite.Prop, 25).WithPassive(FerventDrain.Pct, 26)
             .WithPassive(MistEruption.PoisonMistDot, 27).WithPassive(MeteorPassive.Prop, 28);
@@ -284,6 +284,12 @@ public sealed class NetTests
             Thread.Sleep(10);
         }
         Assert.AreEqual(build, got);
+        var localCombat = build with { Str = 1000, Dex = 500, WeaponAtk = 1000 };
+        var serverCombat = got with { Str = 1000, Dex = 500, WeaponAtk = 1000 };
+        var localDamage = DamageChain.Calculate(localCombat, 0.7, 0.4, 0.9, 11);
+        Assert.AreEqual(localDamage, DamageChain.Calculate(serverCombat, 0.7, 0.4, 0.9, 11));
+        var rounded = localCombat with { FinalDamagePct = 8, IedPct = 11 };
+        Assert.AreNotEqual(localDamage.TotalDamage, DamageChain.Calculate(rounded, 0.7, 0.4, 0.9, 11).TotalDamage);
         // every passive number arrives with the value it was sent with
         CollectionAssert.AreEqual(
             new[] { 13, 15, 16, 17, 18, 19, 20, 25, 26, 27, 28 },
@@ -292,6 +298,36 @@ public sealed class NetTests
                 got.Passive(ElementalWeakness.Prop), got.Passive(MpEater.Prop), got.Passive(MpEater.Pct), got.Passive(MpEater.BossPct), got.Passive(ElementalDrain.Pct), got.Passive(ElementalDrain.Max),
                 got.Passive(EmpiricalKnowledge.Prop), got.Passive(MushTown.Skills.Ignite.Prop), got.Passive(FerventDrain.Pct), got.Passive(MistEruption.PoisonMistDot), got.Passive(MeteorPassive.Prop),
             });
+    }
+
+    // Both combat paths have the same fixed damage range: their separate random rolls cannot affect the result.
+    [TestMethod]
+    public void Loopback_FractionalBuild_LocalAndServerSwingsMatch()
+    {
+        using var assets = new TempAssets();
+        assets.AddMap(9, """[{"MobId":100000,"X":0,"Cy":100}]""", """[{"X1":-300,"Y1":100,"X2":300,"Y2":100,"Layer":0}]""");
+        assets.AddMob(100000, 1_000_000, 0.5, speed: 1, level: 200);
+        var build = new Build(1, 1, 1667, 0, 0, FinalDamagePct: 41.45, IedPct: 52.75, Level: 200, SkillMasteryPct: 79);
+        var prepared = DamageChain.Prepare(build, 0.5, 200);
+        Assert.AreEqual(prepared.MinPanel, prepared.MaxPanel);
+        Assert.IsTrue(prepared.MaxPanel > 0);
+
+        var local = new MobWorld(assets.Dir);
+        local.EnterMap(9);
+        var localHit = local.Strike(9, -50, 100, true, new Random(1), build).Single();
+
+        using var server = new GameServer(_ => { }, assets.Dir, Net.Port + 176);
+        server.Start();
+        using var client = new NetClient(_ => { });
+        client.Connect("127.0.0.1", Net.Port + 176);
+        client.SendBuild(build);
+        client.SendState(9, -50, 100, Net.ActStand, 0, true);
+        Assert.IsTrue(WaitTakeMob(client).Spawn);
+        client.SendAttack();
+        var serverHit = WaitTakeMob(client);
+        Assert.IsFalse(serverHit.Spawn);
+        Assert.AreEqual(localHit.Damage, serverHit.Damage);
+        Assert.AreEqual(118L, serverHit.Damage);
     }
 
     // Teleport on the wire: the caster sends its new place (State) and then the cast. The position the peer receives

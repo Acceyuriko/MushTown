@@ -219,10 +219,10 @@ public static class Net
         return count;
     }
 
-    // The Build body: the stats (three 8 byte numbers and 15 ints), then the passive numbers as a count and that many (skill, name, value). The client writes it, the server reads it.
+    // The Build body: the stats (five 8 byte numbers and 13 ints), then the passive numbers as a count and that many (skill, name, value). The client writes it, the server reads it.
     // The two sides must be the same version: there is no field list to match, the layout is the code of these two methods.
     // A Build is held to NetReader.MaxFrame (2048 bytes). The V skills and the boost skills put their levels in it (a number each, 14 bytes), not the numbers they give: those are worked out from the levels by the judge (BoostSkill.Expand).
-    // The worst Fire/Poison Build (a real export: 20 own passive numbers, the 23 V skills at max level, the 14 boost skills at 60) is 951 bytes: it fits 1024 with 73 bytes to spare only, and the margin line is two thirds of the limit (682 of 1024 is too low), so the limit is 2048 (a test keeps the Build under two thirds of it).
+    // The worst Fire/Poison Build (a real export: 20 own passive numbers, the 23 V skills at max level, the 14 boost skills at 60) is 959 bytes: it fits 1024 with 65 bytes to spare only, and the margin line is two thirds of the limit (682 of 1024 is too low), so the limit is 2048 (a test keeps the Build under two thirds of it).
     public static void WriteBuild(BinaryWriter w, Build build)
     {
         w.Write(build.Str);
@@ -255,7 +255,10 @@ public static class Net
     public static Build ReadBuild(BinaryReader r)
     {
         long str = r.ReadInt64(), dex = r.ReadInt64(), weaponAtk = r.ReadInt64();
-        int dmgPct = r.ReadInt32(), critPct = r.ReadInt32(), bossPct = r.ReadInt32(), normalPct = r.ReadInt32(), finalDamagePct = r.ReadInt32(), critDamage = r.ReadInt32(), iedPct = r.ReadInt32();
+        int dmgPct = r.ReadInt32(), critPct = r.ReadInt32(), bossPct = r.ReadInt32(), normalPct = r.ReadInt32();
+        double finalDamagePct = r.ReadDouble();
+        int critDamage = r.ReadInt32();
+        double iedPct = r.ReadDouble();
         int level = r.ReadInt32(), weaponType = r.ReadInt32(), skillMasteryPct = r.ReadInt32(), ignoreElemPct = r.ReadInt32(), magicDmgPct = r.ReadInt32(), dotTimePct = r.ReadInt32(), dotFinalPct = r.ReadInt32();
         int arc = r.ReadInt32();
         int count = r.ReadInt32();
