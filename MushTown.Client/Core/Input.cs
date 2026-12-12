@@ -265,7 +265,7 @@ public partial class MushTownGame
     {
         if (EnhancementInputLocked)
         {
-            _lifeTipScroll.Reset(ms.ScrollWheelValue);
+            _tipScroll.Reset(ms.ScrollWheelValue);
             // Consume physical edges so a button held past the show is not a new click.
             FreshKey(kb, Keys.Escape, ref _escWasDown);
             ClickEdge(ms);
@@ -284,7 +284,7 @@ public partial class MushTownGame
         // must not eat the click or the key the player pressed with it.
         if (esc && _shopQtyId == 0 && !DropQtyOpen && !_chatWindow.Focused && !_worldMapWindow.SearchFocused)
         {
-            _lifeTipScroll.Reset(ms.ScrollWheelValue);
+            _tipScroll.Reset(ms.ScrollWheelValue);
             CloseEscLayer();
             return false;
         }
@@ -300,8 +300,8 @@ public partial class MushTownGame
         bool dropPopupOpen = DropQtyOpen;
         bool quickKeyWaiting = KeyWindow is { QuickKeyWaiting: true }; // a strip cell waits for its new key: the key is not an action, not a step
         _input.Capture = quickKeyWaiting || _chatWindow.Focused || _worldMapWindow.SearchFocused || _cashShopWindow.SearchFocused || shopPopupOpen || dropPopupOpen || _cashUseId != 0 || _vstoneWindow.Show || _vpointWindow.Show; // typing must not fire the actions the same keys bind
-        var lifeTip = _uiScene.TopAt(mx, my)?.Get<LifeTip>();
-        bool tipTakesWheel = _lifeTipScroll.Update(lifeTip, _gfx, ms.ScrollWheelValue,
+        // The tip under the mouse (a life row, an item cell, a symbol) takes the wheel when it is taller or wider than the screen.
+        bool tipTakesWheel = _tips.UpdateWheel(_gfx, _uiScene.TopAt(mx, my), ms.ScrollWheelValue,
             kb.IsKeyDown(Keys.LeftShift) || kb.IsKeyDown(Keys.RightShift));
         _input.Poll(kb, new Point(mx, my), click, held, ms.ScrollWheelValue, discardWheel: tipTakesWheel);
         _chatWindow.UpdateFrame(); // see the filtered wheel before any other panel reads it

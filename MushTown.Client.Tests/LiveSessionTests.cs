@@ -136,7 +136,7 @@ public class LiveSessionTests
     }
 
     [TestMethod]
-    public void LifeTipScrollUsesCurrentHoveredRowAndReleasesTheWheel()
+    public void TipScrollUsesCurrentHoveredRowAndReleasesTheWheel()
     {
         const int longId = 9900001, wideId = 9900002, shortId = 9900003, wideOnlyId = 9900004;
         string dir = NewData();
@@ -189,6 +189,7 @@ public class LiveSessionTests
                     return row;
                 }
                 var longRow = Row(100, longId);
+                Row(600, longId); // the same tip on a second row: another object, the very same text
                 var wideRow = Row(200, wideId);
                 Row(300, shortId);
                 var wideOnlyRow = Row(400, wideOnlyId);
@@ -205,7 +206,7 @@ public class LiveSessionTests
                         () => new MouseState(mx, my, wheel, ButtonState.Released, ButtonState.Released, ButtonState.Released, ButtonState.Released, ButtonState.Released));
                 }
                 FrameAt(110, 110);
-                var scroll = game.LifeTipScroll;
+                var scroll = game.TipScroll;
                 var longTip = longRow.Get<LifeTip>()!;
                 var longLayout = longTip.Measure(gfx);
                 Assert.IsTrue(longLayout.Titles.Count > 1);
@@ -235,10 +236,10 @@ public class LiveSessionTests
                 Assert.AreEqual(70, scroll.Y);
                 Assert.AreEqual(originalWheel, game.Input.Wheel, "other wheel readers must see no movement");
                 FrameAt(110, 110, -120 * 10);
-                Assert.IsTrue(scroll.Y > 70 && scroll.Y < longLayout.Height - scroll.ViewHeight(longLayout));
+                Assert.IsTrue(scroll.Y > 70 && scroll.Y < longLayout.Height - scroll.ViewHeight(longLayout.Size));
                 Shot("long-middle", longTip);
                 FrameAt(110, 110, -120 * 1000);
-                Assert.AreEqual(longLayout.Height - scroll.ViewHeight(longLayout), scroll.Y);
+                Assert.AreEqual(longLayout.Height - scroll.ViewHeight(longLayout.Size), scroll.Y);
                 Shot("long-end", longTip);
                 FrameAt(110, 110, 120 * 1000);
                 Assert.AreEqual(0, scroll.Y);
@@ -300,7 +301,7 @@ public class LiveSessionTests
                 var wideOnlyTip = wideOnlyRow.Get<LifeTip>()!;
                 var wideOnlyLayout = wideOnlyTip.Measure(gfx);
                 Assert.IsTrue(wideOnlyLayout.Height > 734 && wideOnlyLayout.Height <= MushTownGame.GameHeight);
-                Assert.AreEqual(MushTownGame.GameHeight, scroll.ViewHeight(wideOnlyLayout));
+                Assert.AreEqual(MushTownGame.GameHeight, scroll.ViewHeight(wideOnlyLayout.Size));
                 Shot("wide-near-screen-start", wideOnlyTip);
                 before = game.Input.Wheel;
                 FrameAt(410, 110, -120);
@@ -332,6 +333,10 @@ public class LiveSessionTests
                 FrameAt(500, 500);
                 Assert.AreEqual(0, scroll.X);
                 Assert.AreEqual(0, scroll.Y);
+                FrameAt(110, 110, -120);
+                Assert.AreEqual(70, scroll.Y);
+                FrameAt(610, 110);
+                Assert.AreEqual(0, scroll.Y, "the same text on another row starts at the top again");
                 Assert.AreEqual(new Rectangle(0, 0, 2000, 1000), new TipAnchor().At(gfx, 2000, 1000));
 
                 void Shot(string name, LifeTip tip)
@@ -359,6 +364,186 @@ public class LiveSessionTests
             holds.Remove((0, longId)); holds.Remove((0, wideId)); holds.Remove((0, shortId)); holds.Remove((0, wideOnlyId));
             Directory.Delete(dir, true);
         }
+    }
+
+    [TestMethod]
+    public void ItemTipScrollCoversGearSetSymbolAndPlainTips()
+    {
+        const int plainId = 9900101, wideId = 9900102, potionId = 2000005, symbolId = 1712001;
+        string dir = NewData();
+        try
+        {
+            using var game = Open(dir);
+            try
+            {
+                Call(game, "PickSave", 0);
+                Call(game, "StartGame", "host");
+                FinishLoading(game);
+                var scene = Field<Scene>(game, "_uiScene");
+                var items = Field<Dictionary<int, ItemData>>(game, "_items");
+                var gfx = Field<UiGfx>(game, "_gfx");
+                var chara = Field<CharaSession>(game, "_session").Save!.Slots[0]!;
+                var scroll = game.TipScroll;
+                var tips = game.TipLayer;
+                string Long() => string.Join(" ", Enumerable.Repeat("A long description that must stay readable in full through the tooltip scroll.", 40));
+                // A long description on the worn hat: the gear tip grows past the screen, and the set pane keeps it three columns.
+                var hat = items[1004230];
+                string hatDesc = hat.Desc;
+                string symbolDesc = items[symbolId].Desc;
+                hat.Desc = Long();
+                items[plainId] = new ItemData { ItemId = plainId, Name = "DEMO long description", Image = hat.Image, Desc = Long(), Price = 1 };
+                items[wideId] = new ItemData { ItemId = wideId, Name = "DEMO " + string.Join(" ", Enumerable.Repeat("wide", 60)), Image = hat.Image, Price = 1 };
+                var piece = chara.NewPiece(1004230, EquipDefaults.Defaults(hat, new Random(7))); // a second hat in the bag: the worn one is its second frame
+                var symbol = new ArcaneSymbolSlot { ItemId = symbolId, Level = 5, Exp = 3 };
+                var host = new GameObject { Z = 50000 };
+                void Cell(int x, Component tip)
+                {
+                    var cell = new GameObject();
+                    cell.Add(new Rect(new Rectangle(x, 100, 40, 40)));
+                    cell.Add(tip);
+                    host.AddChild(cell);
+                }
+                Cell(100, new ItemTip(() => 1004230, () => piece));
+                Cell(200, new ItemTip(() => plainId));
+                Cell(300, new ItemTip(() => wideId));
+                Cell(400, new SymbolTip(symbol));
+                Cell(500, new ItemTip(() => potionId));
+                scene.Add(host);
+                int wheel = 0;
+                void FrameAt(int x, int y, int change = 0, bool shift = false, Keys key = Keys.None)
+                {
+                    wheel += change;
+                    var pp = game.GraphicsDevice.PresentationParameters;
+                    var (bx, by, width, height) = SceneMath.BlitRect(pp.BackBufferWidth, pp.BackBufferHeight, MushTownGame.GameWidth, MushTownGame.GameHeight);
+                    int mx = bx + x * width / MushTownGame.GameWidth, my = by + y * height / MushTownGame.GameHeight;
+                    game.UpdateFrame(new GameTime(TimeSpan.Zero, TimeSpan.FromMilliseconds(16)),
+                        () => key != Keys.None ? new KeyboardState(key) : shift ? new KeyboardState(Keys.LeftShift) : new KeyboardState(),
+                        () => new MouseState(mx, my, wheel, ButtonState.Released, ButtonState.Released, ButtonState.Released, ButtonState.Released, ButtonState.Released));
+                }
+                TipSize SizeAt(int x, int y) => tips.SizeOf(gfx, scene.TopAt(x, y)!.Get<ItemTip>()!)!.Value;
+                void Shot(string name, int x, int y)
+                {
+                    string? folder = Environment.GetEnvironmentVariable("MUSHTOWN_TIP_SHOTS");
+                    if (folder == null) return;
+                    Directory.CreateDirectory(folder);
+                    using var target = new RenderTarget2D(game.GraphicsDevice, MushTownGame.GameWidth, MushTownGame.GameHeight);
+                    var old = game.GraphicsDevice.GetRenderTargets();
+                    game.GraphicsDevice.SetRenderTarget(target);
+                    game.GraphicsDevice.Clear(Color.CornflowerBlue);
+                    gfx.Mouse = new Point(500, 250);
+                    gfx.Hovered = scene.TopAt(x, y);
+                    gfx.Sb.Begin(blendState: BlendState.NonPremultiplied);
+                    tips.Draw(gfx);
+                    gfx.Sb.End();
+                    game.GraphicsDevice.SetRenderTargets(old);
+                    using var stream = File.Create(Path.Combine(folder, name + ".png"));
+                    target.SaveAsPng(stream, target.Width, target.Height);
+                }
+
+                // The gear tip: three columns (the piece, the worn hat, the set), taller than the screen. They scroll as one row.
+                FrameAt(120, 120);
+                var gear = SizeAt(120, 120);
+                Assert.IsTrue(gear.Height > MushTownGame.GameHeight);
+                Assert.AreEqual(MushTownGame.GameHeight - 34, scroll.ViewHeight(gear));
+                Assert.IsTrue(gear.Width > 900 && gear.Width < MushTownGame.GameWidth, "three columns fit the width");
+                Shot("gear3-start", 120, 120);
+                int before = game.Input.Wheel;
+                for (int i = 0; i < 4; i++) FrameAt(120, 120, -30);
+                Assert.AreEqual(70, scroll.Y, "four small vertical deltas equal one full notch");
+                Assert.AreEqual(before, game.Input.Wheel, "the world and the panels see no wheel while the tip takes it");
+                FrameAt(120, 120, -120 * 3);
+                Assert.IsTrue(scroll.Y > 70 && scroll.Y < gear.Height - scroll.ViewHeight(gear));
+                Shot("gear3-middle", 120, 120);
+                FrameAt(120, 120, -120 * 1000);
+                Assert.AreEqual(gear.Height - scroll.ViewHeight(gear), scroll.Y, "the last line is reachable");
+                Shot("gear3-end", 120, 120);
+                before = game.Input.Wheel;
+                FrameAt(120, 120, -120, true);
+                Assert.AreEqual(before - 120, game.Input.Wheel, "a three column tip fits the width: Shift + wheel passes through");
+                Assert.AreEqual(0, scroll.X);
+                FrameAt(120, 120, 120 * 1000);
+                Assert.AreEqual(0, scroll.Y);
+
+                // The plain item: a long description makes it tall; switching cells starts again at the top.
+                FrameAt(220, 120);
+                Assert.AreEqual(0, scroll.Y, "another cell starts at the top");
+                var plain = SizeAt(220, 120);
+                Assert.IsTrue(plain.Height > MushTownGame.GameHeight);
+                FrameAt(220, 120, -120);
+                Assert.AreEqual(70, scroll.Y);
+                FrameAt(220, 120, -120 * 1000);
+                Assert.AreEqual(plain.Height - scroll.ViewHeight(plain), scroll.Y);
+                Shot("plain-end", 220, 120);
+                FrameAt(220, 120, 120 * 1000);
+                Shot("plain-start", 220, 120);
+
+                // A long name makes a plain item wider than the screen: only Shift + wheel moves it, the vertical wheel passes.
+                FrameAt(320, 120);
+                Assert.AreEqual(0, scroll.Y);
+                var wide = SizeAt(320, 120);
+                Assert.IsTrue(wide.Width > MushTownGame.GameWidth);
+                Assert.IsTrue(wide.Height <= MushTownGame.GameHeight);
+                before = game.Input.Wheel;
+                FrameAt(320, 120, -120);
+                Assert.AreEqual(before - 120, game.Input.Wheel, "the vertical wheel passes when only the width overflows");
+                Assert.AreEqual(0, scroll.Y);
+                Shot("wide-start", 320, 120);
+                FrameAt(320, 120, -120, true);
+                Assert.AreEqual(70, scroll.X);
+                Shot("wide-middle", 320, 120);
+                FrameAt(320, 120, -120 * 1000, true);
+                Assert.AreEqual(wide.Width - MushTownGame.GameWidth, scroll.X, "the last column of text is reachable");
+                Shot("wide-end", 320, 120);
+                FrameAt(320, 120, 120 * 1000, true);
+                Assert.AreEqual(0, scroll.X);
+
+                // The Arcane Symbol: the real description fits, so its wheel passes; a longer one scrolls the same way.
+                FrameAt(420, 120);
+                Assert.AreEqual(0, scroll.Y);
+                before = game.Input.Wheel;
+                FrameAt(420, 120, -120);
+                Assert.AreEqual(before - 120, game.Input.Wheel, "a short rune tip leaves the wheel to the world");
+                Assert.AreEqual(0, scroll.Y);
+                Shot("symbol-short", 420, 120);
+                items[symbolId].Desc = Long();
+                FrameAt(420, 120, -120);
+                Assert.AreEqual(70, scroll.Y, "a long rune tip scrolls");
+                Shot("symbol-tall", 420, 120);
+                var rune = tips.Owner!.Get<EquipTip>()!.MeasureSymbol(gfx, items[symbolId], symbol).Size;
+                FrameAt(420, 120, -120 * 1000);
+                Assert.AreEqual(rune.Height - scroll.ViewHeight(rune), scroll.Y, "the last line of the rune description is reachable");
+                Shot("symbol-end", 420, 120);
+                items[symbolId].Desc = symbolDesc;
+
+                // A short item tip is unchanged: no box, and the wheel reaches the world.
+                FrameAt(520, 120);
+                Assert.AreEqual(0, scroll.Y);
+                before = game.Input.Wheel;
+                FrameAt(520, 120, -120);
+                Assert.AreEqual(before - 120, game.Input.Wheel, "a short item tip leaves the wheel to the world");
+                Assert.AreEqual(0, scroll.Y);
+                Shot("plain-short", 520, 120);
+
+                // Nothing under the mouse: both offsets go back to the start.
+                FrameAt(120, 120, -120);
+                Assert.AreEqual(70, scroll.Y);
+                FrameAt(700, 400);
+                Assert.AreEqual(0, scroll.X);
+                Assert.AreEqual(0, scroll.Y);
+
+                // Esc closes one layer: the offset goes back to the start with it, so the next tip of that layer opens at the top.
+                FrameAt(120, 120, -120);
+                Assert.AreEqual(70, scroll.Y);
+                FrameAt(120, 120, 0, false, Keys.Escape);
+                Assert.AreEqual(0, scroll.Y, "closing the layer starts the tip at the top again");
+
+                hat.Desc = hatDesc;
+                items.Remove(plainId);
+                items.Remove(wideId);
+            }
+            finally { game.ExitSession(); }
+        }
+        finally { Directory.Delete(dir, true); }
     }
     private sealed class LiveGame : MushTownGame
     {

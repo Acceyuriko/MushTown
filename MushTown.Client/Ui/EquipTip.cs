@@ -46,32 +46,48 @@ public sealed class EquipTip : Component
     private enum Banner { None, Equipped, Increase }
 
     // One frame's text, measured: the same for the hovered piece and for the worn piece beside it.
-    private sealed record Body(ItemData Item, EquipPiece? Piece, List<string> Info, List<StatRow> Rows, List<string> Desc, int Height);
+    internal sealed record Body(ItemData Item, EquipPiece? Piece, List<string> Info, List<StatRow> Rows, List<string> Desc, int Height);
 
-    // The frames in a row: the hovered piece, then (when it is not worn and the slot holds one) the worn piece it would replace, then the set pane.
-    // compare = what wearing the hovered piece changes (null: no piece to compare); worn = the piece it pushes off and its item (null: nothing to show).
-    public void Draw(UiGfx gfx, TipAnchor anchor, ItemData item, EquipPiece? piece, EquipCompareResult? compare, (ItemData Item, EquipPiece Piece)? worn)
+    // The frames in a row, measured: the hovered piece, the worn piece it would replace (null: none) and the set pane (null: none),
+    // as tall as the tallest frame. Key names what is drawn, so another item or another worn piece starts the scroll again. Compare
+    // is what wearing the hovered piece changes (null: no piece to compare): the left frame's banner reads it.
+    internal sealed record Panel(Body Left, Body? Other, SetData? Set, EquipCompareResult? Compare, int Width, int Height, string Key)
+    {
+        public TipSize Size => new(Key, Width, Height);
+    }
+
+    // What the tip shows, measured: the frames of the hovered piece, the worn piece it would replace (null: none) and the set pane
+    // (null: none), and what wearing the hovered piece changes. The input step measures it once and the draw of the same frame draws it.
+    internal Panel Layout(UiGfx gfx, ItemData item, EquipPiece? piece, EquipCompareResult? compare, (ItemData Item, EquipPiece Piece)? worn)
     {
         var set = SetRules.Of(item, _sets);
         int leftW = gfx.Tex("ui/etip_top.png").Width;
         int setW = set == null ? 0 : gfx.Tex("ui/etip_set_top.png").Width;
         int gap = _lay.Get("setGap", 4);
-
         var left = Measure(gfx, item, piece);
         var other = worn is { } w ? Measure(gfx, w.Item, w.Piece) : null;
         int h = Math.Max(Math.Max(left.Height, other?.Height ?? 0), set == null ? 0 : SetHeight(gfx, set)); // the frames are as tall as the tallest one
+        int width = leftW + (other == null ? 0 : gap + leftW) + (set == null ? 0 : gap + setW);
+        string key = $"{item.ItemId}:{piece?.Uid}:{compare?.Shown?.Uid}:{width}x{h}"; // the geometry too: a changed piece or a changed line count starts the offset again
+        return new Panel(left, other, set, compare, width, h, key);
+    }
 
-        int total = leftW + (other == null ? 0 : gap + leftW) + (set == null ? 0 : gap + setW);
-        var box = anchor.At(gfx, total, h);
+    // The panel is what the input step measured, so nothing is measured here.
+    internal void Draw(UiGfx gfx, TipAnchor anchor, Panel panel, TipScroll scroll)
+    {
+        var compare = panel.Compare;
+        var box = scroll.Box(gfx, anchor, panel.Size);
+        int gap = _lay.Get("setGap", 4), leftW = gfx.Tex("ui/etip_top.png").Width;
         int x = box.X;
-        DrawLeft(gfx, x, box.Y, leftW, h, left, compare == null ? Banner.None : compare.Equipped ? Banner.Equipped : Banner.Increase, compare?.PowerDelta ?? 0);
+        DrawLeft(gfx, x, box.Y, leftW, box.Height, panel.Left, compare == null ? Banner.None : compare.Equipped ? Banner.Equipped : Banner.Increase, compare?.PowerDelta ?? 0);
         x += leftW + gap;
-        if (other != null)
+        if (panel.Other is { } other)
         {
-            DrawLeft(gfx, x, box.Y, leftW, h, other, Banner.Equipped, 0);
+            DrawLeft(gfx, x, box.Y, leftW, box.Height, other, Banner.Equipped, 0);
             x += leftW + gap;
         }
-        if (set != null) DrawSet(gfx, x, box.Y, h, set);
+        if (panel.Set is { } set) DrawSet(gfx, x, box.Y, box.Height, set);
+        scroll.DrawHint(gfx, panel.Size, box);
     }
 
     private Body Measure(UiGfx gfx, ItemData item, EquipPiece? piece)
@@ -251,17 +267,28 @@ public sealed class EquipTip : Component
         }
     }
 
-    // The tooltip of an Arcane Symbol (T-20261208224305): the same frame and text as a piece of gear, with the growth of the
-    // symbol in place of the stat rows. The job row is one text line like the gear's Required Job (T-20261114000926).
-    public void DrawSymbol(UiGfx gfx, TipAnchor anchor, ItemData item, ArcaneSymbolSlot symbol)
+    // The growth block and the description of a symbol, measured: the text lines and the box they need.
+    internal sealed record SymbolBody(List<string> Desc, TipSize Size);
+
+    // What the symbol tip shows, measured: the input step measures it once and the draw of the same frame draws these lines.
+    internal SymbolBody MeasureSymbol(UiGfx gfx, ItemData item, ArcaneSymbolSlot symbol)
     {
-        int w = gfx.Tex("ui/etip_top.png").Width, margin = _lay.Get("marginX", 15);
         int lineGap = _lay.Get("lineGap", 16);
         var desc = gfx.Ui.Wrap(item.Desc, _lay.Get("tipDescW", 294));
         int h = _lay.Get("tipDescY", 346) + desc.Count * lineGap + _lay.Get("tipPadBottom", 14) + gfx.Tex("ui/etip_btm.png").Height;
-        var box = anchor.At(gfx, w, h);
+        return new SymbolBody(desc, new TipSize($"symbol:{item.ItemId}:{symbol.Level}:{symbol.Exp}:{h}", gfx.Tex("ui/etip_top.png").Width, h));
+    }
+
+    // The tooltip of an Arcane Symbol (T-20261208224305): the same frame and text as a piece of gear, with the growth of the
+    // symbol in place of the stat rows. The job row is one text line like the gear's Required Job (T-20261114000926).
+    internal void DrawSymbol(UiGfx gfx, TipAnchor anchor, ItemData item, ArcaneSymbolSlot symbol, SymbolBody body, TipScroll scroll)
+    {
+        int w = gfx.Tex("ui/etip_top.png").Width, margin = _lay.Get("marginX", 15);
+        int lineGap = _lay.Get("lineGap", 16);
+        var (desc, size) = body;
+        var box = scroll.Box(gfx, anchor, size);
         int x = box.X, y = box.Y;
-        Frame(gfx, "etip", x, y, h);
+        Frame(gfx, "etip", x, y, size.Height);
 
         Text(gfx, item.Name, x + margin, y + _lay.Get("tipNameY", 40), SymbolName);
         var untradable = gfx.Ui.GetSmall("Untradable");
@@ -303,6 +330,7 @@ public sealed class EquipTip : Component
             Text(gfx, text, x + margin, ty, Gray);
             ty += lineGap;
         }
+        scroll.DrawHint(gfx, size, box);
     }
 
     // The icon box: its frame art, the item icon enlarged inside it, then the box shade.

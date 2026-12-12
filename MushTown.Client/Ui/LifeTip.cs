@@ -51,17 +51,18 @@ public sealed class LifeTip : Component
         return new LifeTipLayout(titles, rows, inner + pad * 2, height, minX, minY, tall, key);
     }
 
-    public void DrawAt(UiGfx gfx, TipAnchor anchor, LifeTipScroll scroll)
+    public void DrawAt(UiGfx gfx, TipAnchor anchor, TipScroll scroll)
     {
+        // The input step already measured this tip to know whether it scrolls; the draw measures it again for its own numbers. That
+        // was so before the scroll, and this layer keeps it: the life tip is measured twice a frame.
         var layout = Measure(gfx);
+        var size = layout.Size;
         int pad = MapLay.Lay.Get("tipPad", 7), gap = MapLay.Lay.Get("tipGap", 4);
         int rowH = MapLay.Lay.Get("tipRowH", 14), artGap = MapLay.Lay.Get("tipArtGap", 2);
         var idle = Stand.Art;
         int frame = Stand.IndexAt();
         var art = gfx.Tex(idle.Images[frame]);
-        var box = anchor.At(gfx, layout.Width, layout.Height);
-        if (layout.Width > MushTownGame.GameWidth) box.X = -scroll.XFor(this, layout);
-        if (scroll.ViewHeight(layout) < layout.Height) box.Y = -scroll.YFor(this, layout);
+        var box = scroll.Box(gfx, anchor, size);
         NineSlice.Draw(gfx, "tip", box);
         int y = box.Y + pad;
         foreach (var title in layout.Titles)
@@ -82,22 +83,7 @@ public sealed class LifeTip : Component
             Text.Draw(gfx.Sb, gfx.Ui, row, new Rectangle(box.X + pad, y, box.Width - pad * 2, rowH), MapInk);
             y += rowH;
         }
-        if (layout.Width > MushTownGame.GameWidth || layout.Height > scroll.ViewHeight(layout))
-        {
-            string hint = layout.Width > MushTownGame.GameWidth && layout.Height > scroll.ViewHeight(layout)
-                ? "Wheel: up/down   Shift + wheel: left/right"
-                : layout.Width > MushTownGame.GameWidth ? "Shift + wheel: left/right" : "Wheel: up/down";
-            int x = MapLay.Lay.Get("tipScrollHintX", 8), hy = MapLay.Lay.Get("tipScrollHintY", 740);
-            int w = MapLay.Lay.Get("tipScrollHintW", 340), h = MapLay.Lay.Get("tipScrollHintH", 22);
-            // A wide but screen-height tip has no spare strip. Move the hint to the
-            // opposite side after scrolling, so neither side stays hidden by it.
-            if (layout.Width > MushTownGame.GameWidth && layout.Height <= MushTownGame.GameHeight
-                && box.Bottom > hy && scroll.XFor(this, layout) == 0)
-                x = MushTownGame.GameWidth - x - w;
-            HoverTip.DrawBox(gfx, new Rectangle(x, hy, w, h));
-            var text = gfx.Ui.GetSized(hint, MapLay.Lay.Get("tipScrollHintFont", 12));
-            Text.Draw(gfx.Sb, gfx.Ui, text, new Rectangle(x, hy, w, h), Color.White, align: TextAlign.Center);
-        }
+        scroll.DrawHint(gfx, size, box);
     }
 
     // The head every tip of the world map shares: the box, the name and the grey
@@ -119,64 +105,7 @@ public sealed class LifeTip : Component
 }
 
 internal sealed record LifeTipLayout(List<Texture2D> Titles, List<Texture2D> Rows, int Width, int Height,
-    int MinX, int MinY, int ArtHeight, string Key);
-
-// Input owns the offset. The tip never takes a mouse hit itself.
-public sealed class LifeTipScroll
+    int MinX, int MinY, int ArtHeight, string Key)
 {
-    private LifeTip? _source;
-    private string _key = "";
-    private int _rawWheel;
-    private long _fractionX, _fractionY;
-    internal int X { get; private set; }
-    internal int Y { get; private set; }
-
-    public void Reset(int wheel)
-    {
-        _source = null;
-        _key = "";
-        X = Y = 0;
-        _fractionX = _fractionY = 0;
-        _rawWheel = wheel;
-    }
-
-    internal int ViewHeight(LifeTipLayout layout) =>
-        layout.Height > MushTownGame.GameHeight
-            ? MapLay.Lay.Get("tipScrollViewH", 734) : MushTownGame.GameHeight;
-
-    internal int XFor(LifeTip tip, LifeTipLayout layout) => _source == tip && _key == layout.Key ? X : 0;
-    internal int YFor(LifeTip tip, LifeTipLayout layout) => _source == tip && _key == layout.Key ? Y : 0;
-
-    public bool Update(LifeTip? tip, UiGfx gfx, int wheel, bool shift)
-    {
-        int delta = wheel - _rawWheel;
-        _rawWheel = wheel;
-        if (tip == null) { Reset(wheel); return false; }
-        var layout = tip.Measure(gfx);
-        if (_source != tip || _key != layout.Key)
-        {
-            _source = tip;
-            _key = layout.Key;
-            X = Y = 0;
-            _fractionX = _fractionY = 0;
-        }
-        int maxX = Math.Max(0, layout.Width - MushTownGame.GameWidth);
-        int maxY = Math.Max(0, layout.Height - ViewHeight(layout));
-        X = Math.Clamp(X, 0, maxX);
-        Y = Math.Clamp(Y, 0, maxY);
-        int step = MapLay.Lay.Get("tipScrollStep", 70);
-        if (maxX == 0) _fractionX = 0;
-        if (maxY == 0) _fractionY = 0;
-        if (shift && maxX > 0) X = Move(X, delta, step, maxX, ref _fractionX);
-        else if (!shift && maxY > 0) Y = Move(Y, delta, step, maxY, ref _fractionY);
-        return delta != 0 && (shift ? maxX > 0 : maxY > 0);
-    }
-
-    private static int Move(int position, int delta, int step, int max, ref long fraction)
-    {
-        long amount = fraction - (long)delta * step;
-        int result = (int)Math.Clamp(position + amount / 120, 0, max);
-        fraction = result == 0 && amount < 0 || result == max && amount > 0 ? 0 : amount % 120;
-        return result;
-    }
+    public TipSize Size => new(Key, Width, Height);
 }

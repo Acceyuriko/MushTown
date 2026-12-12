@@ -61,8 +61,10 @@ public partial class MushTownGame
     private bool _talkBuiltChoices;
     private string _talkBuiltButtons = "", _talkBuiltEntries = "";
     private UiGfx _gfx = null!;
-    private readonly LifeTipScroll _lifeTipScroll = new();
-    internal LifeTipScroll LifeTipScroll => _lifeTipScroll;
+    private readonly TipScroll _tipScroll = new(); // the offset of the tip under the mouse: every tip shares it, the tips layer reads it
+    internal TipScroll TipScroll => _tipScroll;
+    private readonly Tips _tips; // the tip layer's content: the input step asks it what the hovered tip measures, so it exists before the HUD is built
+    internal Tips TipLayer => _tips;
     private bool _contentLoaded; // the scene build needs textures (popup height reads them)
     private readonly Dictionary<int, ShopData> _shops = new(); // keeper stocks (LoadShops)
     private List<int> _shopStock = null!; // the open shop's stock (OpenShop snapshots it: talk state clears)
@@ -515,7 +517,7 @@ public partial class MushTownGame
         var tips = new GameObject { NoHit = true, Z = TipZ }; // the last thing drawn: no layer can cover a tip
         tips.Add(new TipAnchor());
         tips.Add(new EquipTip(() => Chara?.WornIds(), () => Chara?.Job ?? 0, _sets, PanelLayout.Load(Path.Combine(LayoutsDir, "panel-itemtip.json"))));
-        tips.Add(new Tips(this, () => _hand.Empty && !Holding && !WornHeld, _items, _invLay, _statLay));
+        tips.Add(_tips);
         _uiScene.Add(tips);
         SyncLayers(); // shots skip Update: without this the panels and windows draw empty there (first Update no-ops)
     }
