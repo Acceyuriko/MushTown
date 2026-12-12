@@ -117,6 +117,16 @@ public partial class MushTownGame
         if (shotScreen == "vstoneinv") // every gemstone of the game in the USE tab, a few of each
             foreach (var gem in _items.Values.Where(d => d.VPoints != 0).OrderBy(d => d.ItemId))
                 Inventory.Add(_save!.Slots[_slot]!, "use", gem.ItemId, 3);
+        if (shotScreen == "inv" && Path.GetFileNameWithoutExtension(_shot.Path) == "cashpets-demo")
+        {
+            const int pet = 5002197, petEquip = 1802771;
+            _items[pet] = new ItemData { ItemId = pet, Name = "Demo Dusk", Cash = true, Image = "demo/pet.png" };
+            _items[petEquip] = new ItemData { ItemId = petEquip, Name = "Demo Pet Equipment", Cash = true, Image = "demo/pet-equip.png" };
+            var chara = _save!.Slots[_slot]!;
+            Inventory.Add(chara, "cash", pet, 3);
+            Inventory.Add(chara, "cash", petEquip, 3);
+            _invTab = 4;
+        }
         if (shotScreen == "dec") _invTab = 5; // the DEC bag only: no equipment window
         if (shotScreen == "cashuserename") PoseCashUse(5400000);
         if (shotScreen is "dropqty" or "dropqtymax") PoseDropQuantity(shotScreen == "dropqtymax");

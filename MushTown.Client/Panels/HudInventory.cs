@@ -184,6 +184,7 @@ public partial class MushTownGame
         if (_hand.Empty) return false;
         var chara = _save?.Slots[_slot];
         if (chara == null) return false;
+        if (_hand.Kind == "cash" && Inventory.IsCashPiece(_hand.Id)) return false;
         if (_hand.Kind == "equip" && Inventory.FindBagPiece(chara, _hand.Uid) is { IsTrace: true }) return false; // an equipment trace cannot be dropped: the hand keeps it
         int count = Inventory.Count(chara, _hand.Kind!, _hand.Id);
         if (count == 0) return false;
@@ -224,6 +225,7 @@ public partial class MushTownGame
     // uid names the one piece of an equipment drop (equipment only goes out one piece at a time, from the hand); the other tabs drop count of id.
     internal void DropFromBag(CharaSlot chara, string kind, int id, int count, int uid = 0)
     {
+        if (kind == "cash" && Inventory.IsCashPiece(id)) return;
         bool online = _network.Client != null && _network.Client.Connected;
         if (!online && _localWorld == null) return;
         var piece = kind == "equip" ? Inventory.FindBagPiece(chara, uid) : null;
@@ -461,6 +463,8 @@ public partial class MushTownGame
         var body = new GameObject();
         body.Add(new Rect(InvRect())); // no Button: the body swallows, like the legacy fallthrough
         body.Add(new Picture(_invWide ? "ui/invw_backgrnd.png" : "ui/inv_backgrnd.png"));
+        if (Path.GetFileNameWithoutExtension(_shot.Path) == "cashpets-demo")
+            body.Add(new Label("DEMO DATA", _invLay.Get("demoLabelX", 0), _invLay.Get("demoLabelY", 0), _invLay.Get("demoLabelPx", 0)) { Tint = Color.Yellow });
         string kind = TabKind(_invTab);
         var grid = new GameObject(); // the official slot grid: cell rects are local to it
         grid.Add(new Rect(InvGridRect()));
@@ -476,6 +480,7 @@ public partial class MushTownGame
                 var chara = _save?.Slots[_slot];
                 return kind == "" || chara == null || (!_showHeldDropCell && _hand.Kind == kind && _hand.Cell == i)
                     ? 0
+                    : kind == "cash" && Inventory.CashPieceAt(chara, i) != null ? 1
                     : Inventory.Count(chara, kind, ItemId(kind, i));
             }));
         }

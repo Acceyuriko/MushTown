@@ -128,6 +128,7 @@ CultureInfo.CurrentCulture = CultureInfo.InvariantCulture;
 // one kind in the bag (the second with the staged 17 stars) and opens the Equip tab: one sell row per piece, the second selected.
 // With "buyback" in the name too (shop-equiptwin-buyback.jpg) the second glove is sold through the real path first and the
 // Buy Back tab shows its own row (the buy-back row keeps the piece, stars and all).
+// --screen inv with the filename cashpets-demo shows three demo pets and three demo pet equipment pieces in CASH. Create assets/demo first; extract WZ icons with the exporter: uipng Item Pet/5002197.img/info/icon assets/demo/pet.png and uipng Character PetEquip/01802771.img/info/icon assets/demo/pet-equip.png.
 // --screen invscroll fills the demo USE tab with 40 cells and scrolls the
 // small window to its bottom. --screen cashuserename opens the
 // CASH rename popup over the inventory. --screen equipui opens

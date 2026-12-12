@@ -38,6 +38,7 @@ public sealed class CarryHand
     public HandAct Click(CharaSlot chara, string tab, int id, IReadOnlyDictionary<int, ItemData> defs,
         long maxHp, long maxMp, double nowMs, int index)
     {
+        if (tab == "cash" && Inventory.CashPieceAt(chara, index) != null) return HandAct.None; // interaction for individual pets is not implemented
         if (Kind == null)
         {
             if (id == 0 || Inventory.SlotId(chara, tab, index) != id) return HandAct.None;

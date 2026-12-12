@@ -5,9 +5,23 @@ namespace MushTown.Shared;
 // The EQUIP tab is the exception: it has no dictionary and no order list. It is 128 cells of EquipPiece (CharaSlot.GearBag), every copy its own piece
 // with its own Uid and enhancement, and it never stacks. The functions below take the item id (SlotId, Count, Add, Remove) so the callers
 // that only know the kind keep working; the ones that must name one piece take its Uid (PieceAt, FindBagPiece, AddPiece, RemovePiece).
+// CASH keeps its ordinary stacks in CashBag; individual pets and pet equipment share CashOrder with the stacks and are recorded in CashPieces.
 public static class Inventory
 {
     public const int Capacity = 128;
+
+    // Item families: pets (500xxxx) and pet equipment (180xxxx) each occupy their own CASH cell.
+    public static bool IsCashPiece(int id) => id / 10000 is 500 or 180;
+
+    public static CashPiece? CashPieceAt(CharaSlot chara, int cell) => chara.CashPieces?.FirstOrDefault(p => p.Cell == cell);
+
+    public static bool RemoveCashPiece(CharaSlot chara, int uid)
+    {
+        if (chara.CashPieces?.FirstOrDefault(p => p.Uid == uid) is not { } piece) return false;
+        chara.CashOrder![piece.Cell] = 0;
+        chara.CashPieces.Remove(piece);
+        return true;
+    }
 
     private static readonly string[] Tabs = { "use", "equip", "cash", "dec" };
 
@@ -65,7 +79,9 @@ public static class Inventory
 
     // How many are in the tab; in the EQUIP tab the pieces of that item id.
     public static int Count(CharaSlot chara, string tab, int id) =>
-        tab == "equip" ? Cells(chara).Count(p => p?.ItemId == id) : Bag(chara, tab).GetValueOrDefault(id);
+        tab == "equip" ? Cells(chara).Count(p => p?.ItemId == id)
+        : tab == "cash" && IsCashPiece(id) ? chara.CashPieces?.Count(p => p.ItemId == id) ?? 0
+        : Bag(chara, tab).GetValueOrDefault(id);
 
     // Occupied cells of one tab, for the used/total line.
     public static int Used(CharaSlot chara, string tab) =>
@@ -91,7 +107,7 @@ public static class Inventory
         return true;
     }
 
-    // Adds a count to one bag. False when the tab has no room; a stackable
+    // Adds a count to one bag. CASH pets and pet equipment each take a cell. False when the tab has no room; a stackable
     // item already in the bag takes no new cell.
     // In the EQUIP tab this makes count new pieces of that item (CharaSlot.NewPiece), each in its own cell; with the item defs
     // and a random they carry the default potential and flame (EquipDefaults), like every other new piece.
@@ -104,6 +120,19 @@ public static class Inventory
             return true;
         }
         EnsureTab(chara, tab);
+        if (tab == "cash" && IsCashPiece(id))
+        {
+            if (Used(chara, tab) + count > Capacity) return false;
+            var pieces = chara.CashPieces ??= new List<CashPiece>();
+            var cashOrder = Order(chara, tab);
+            for (int n = 0; n < count; n++)
+            {
+                int cell = cashOrder.IndexOf(0);
+                cashOrder[cell] = id;
+                pieces.Add(new CashPiece { Uid = chara.NextCashUid++, ItemId = id, Cell = cell });
+            }
+            return true;
+        }
         var bag = Bag(chara, tab);
         int cells = bag.GetValueOrDefault(id) > 0 ? 0 : 1;
         if (Used(chara, tab) + cells > Capacity) return false;
@@ -119,6 +148,7 @@ public static class Inventory
     // potential and flame when the defs are at hand. False when the tab has no room.
     public static bool TakeIn(CharaSlot chara, string tab, int id, int count, EquipPiece? piece, IReadOnlyDictionary<int, ItemData>? items = null, Random? rng = null)
     {
+        if (tab == "cash" && IsCashPiece(id)) return false; // world pickup is not implemented for these instances
         if (piece == null) return Add(chara, tab, id, count, items, rng);
         if (piece.Uid != 0) return AddPiece(chara, piece);
         if (!CanAdd(chara, tab, id, 1)) return false;
@@ -132,7 +162,7 @@ public static class Inventory
     {
         if (tab == "equip") return Used(chara, tab) + count <= Capacity;
         EnsureTab(chara, tab);
-        int cells = Bag(chara, tab).GetValueOrDefault(id) > 0 ? 0 : 1;
+        int cells = tab == "cash" && IsCashPiece(id) ? count : Bag(chara, tab).GetValueOrDefault(id) > 0 ? 0 : 1;
         return Used(chara, tab) + cells <= Capacity;
     }
 
@@ -143,7 +173,8 @@ public static class Inventory
         if (tab == "equip") return Used(chara, tab) + items.Sum(i => i.Count) <= Capacity;
         EnsureTab(chara, tab);
         var bag = Bag(chara, tab);
-        int cells = items.Where(i => bag.GetValueOrDefault(i.Id) <= 0).Select(i => i.Id).Distinct().Count();
+        int pieces = tab == "cash" ? items.Where(i => IsCashPiece(i.Id)).Sum(i => i.Count) : 0;
+        int cells = pieces + items.Where(i => !(tab == "cash" && IsCashPiece(i.Id)) && bag.GetValueOrDefault(i.Id) <= 0).Select(i => i.Id).Distinct().Count();
         return Used(chara, tab) + cells <= Capacity;
     }
 
@@ -159,6 +190,7 @@ public static class Inventory
             (cells[from], cells[to]) = (cells[to], cells[from]);
             return true;
         }
+        if (tab == "cash" && (CashPieceAt(chara, from) != null || CashPieceAt(chara, to) != null)) return false;
         var order = Order(chara, tab);
         int fromId = order[from];
         int toId = order[to];
@@ -181,7 +213,7 @@ public static class Inventory
     }
 
     // Sort the current tab by type, then item id, from the first cell.
-    // A stackable item fills one cell; every equipment piece fills its own (the same item by Uid).
+    // A stackable item fills one cell; every equipment piece fills its own (the same item by Uid). CASH pieces stay in place; only stacks are sorted around them.
     public static void Sort(CharaSlot chara, string tab, IReadOnlyDictionary<int, ItemData> defs)
     {
         if (tab == "equip")
@@ -203,14 +235,26 @@ public static class Inventory
             int tb = TypeRank(defs, b);
             return ta != tb ? ta.CompareTo(tb) : a.CompareTo(b);
         });
-        for (int i = 0; i < Capacity; i++) order[i] = i < ids.Count ? ids[i] : 0;
+        int next = 0;
+        for (int i = 0; i < Capacity; i++)
+        {
+            if (tab == "cash" && CashPieceAt(chara, i) != null) continue; // these pieces stay in their own cells
+            order[i] = next < ids.Count ? ids[next++] : 0;
+        }
     }
 
-    // Remove a count from one bag; a stackable cell goes at zero. The EQUIP tab has no counts: it takes the piece by Uid (RemovePiece).
+    // Remove a count from one bag; a stackable cell goes at zero. CASH pieces can also be removed by Uid. The EQUIP tab takes a piece by Uid (RemovePiece).
     public static bool Remove(CharaSlot chara, string tab, int id, int count)
     {
         if (tab == "equip") throw new ArgumentException("the equip tab removes one piece by its Uid (RemovePiece)");
         EnsureTab(chara, tab);
+        if (tab == "cash" && IsCashPiece(id))
+        {
+            var pieces = chara.CashPieces?.Where(p => p.ItemId == id).Take(count).ToArray() ?? Array.Empty<CashPiece>();
+            if (pieces.Length < count) return false;
+            foreach (var piece in pieces) RemoveCashPiece(chara, piece.Uid);
+            return true;
+        }
         var bag = Bag(chara, tab);
         if (!bag.TryGetValue(id, out int have) || have < count) return false;
         if (have == count) bag.Remove(id);
@@ -245,7 +289,10 @@ public static class Inventory
         while (order.Count < Capacity) order.Add(0);
         if (order.Count > Capacity) order.RemoveRange(Capacity, order.Count - Capacity);
         for (int i = 0; i < order.Count; i++)
-            if (order[i] > 0 && bag.GetValueOrDefault(order[i]) <= 0) order[i] = 0;
+        {
+            if (tab == "cash" && CashPieceAt(chara, i) is { } piece) order[i] = piece.ItemId;
+            else if (order[i] > 0 && bag.GetValueOrDefault(order[i]) <= 0) order[i] = 0;
+        }
         foreach (var (id, count) in bag)
         {
             if (count <= 0 || order.Contains(id)) continue;

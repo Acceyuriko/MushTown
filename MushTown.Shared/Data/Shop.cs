@@ -10,7 +10,7 @@ public static class Shop
     public static long SellPrice(long price) => price <= 0 ? 0 : Math.Max(1, price / 2); // a 0-price item (cash gear) sells for nothing
 
     public static string BagFor(ItemData def) =>
-        def.Cash ? (def.Slot != null || def.Cosmetic != 0 ? "dec" : "cash")
+        def.Cash ? (Inventory.IsCashPiece(def.ItemId) ? "cash" : def.Slot != null || def.Cosmetic != 0 ? "dec" : "cash")
             : def.Slot != null ? "equip" : "use";
 
     // items/rng: the item defs let a bought equipment piece carry the default potential and flame (EquipDefaults), like every
@@ -46,6 +46,7 @@ public static class Shop
     public static bool Sell(CharaSlot chara, int id, long price, string tab, int count = 1)
     {
         if (tab == "equip") throw new ArgumentException("the equip tab sells one piece by its Uid (SellPiece)");
+        if (tab == "cash" && Inventory.IsCashPiece(id)) return false; // selling individual pets and pet equipment is not implemented
         if (count <= 0) return false;
         long gain = SellPrice(price) * count;
         if (!Inventory.Remove(chara, tab, id, count)) return false;

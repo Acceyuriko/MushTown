@@ -236,6 +236,8 @@ public sealed class CharaSlot
     public Dictionary<int, int>? DecBag { get; set; } // itemId -> count (DEC tab: bought decorations, including coupons not worn)
     public List<int>? UseOrder { get; set; } // one item id per cell, 0 = empty
     public List<int>? CashOrder { get; set; }
+    public List<CashPiece>? CashPieces { get; set; } // individual pets and pet equipment; Cell indexes CashOrder
+    public int NextCashUid { get; set; } = 1;
     public List<int>? DecOrder { get; set; }
     public const int SkinCount = 6;
     // The official WZ2_skin head ids; every skin shares one body outline,
