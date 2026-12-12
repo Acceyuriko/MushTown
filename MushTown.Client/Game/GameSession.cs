@@ -94,15 +94,12 @@ public partial class MushTownGame
             throw;
         }
         _pendingMode = mode;
-        _loadingSet = PickLoadingSet();
-        LoadTexture(_loadingSet.Frames[0]); // the first frame now, so the first loading frame is not blank (one frame for a still)
-        foreach (string f in _loadingSet.Frames) SubmitTexture(f); // the rest upload fast: no upload budget while loading
-        _loadingBgFrame = 0;
+        _loading.StartRandom();
+        LoadTexture(_loading.Current!.Frames[0]); // the first frame now, so the first loading frame is not blank (one frame for a still)
+        foreach (string f in _loading.Current!.Frames) SubmitTexture(f); // the rest upload fast: no upload budget while loading
         var need = EntryTextures();
         _assetLoader!.BeginBatch(need); // the progress bar counts this batch (loader done / total)
         foreach (string image in need) SubmitTexture(image); // the world art decodes on the worker threads
-        _loadElapsedMs = 0;
-        _loadPct = 0f;
         _loadBeat = 0; // a black map-change beat left over from the game must not black out the loading screen
         _screen = Screen.Loading;
     }
@@ -121,12 +118,12 @@ public partial class MushTownGame
         _pendingMode = null;
         // Free the loading background (an animated set holds many full-screen textures) and let its paths be submitted
         // again next time: a freed file stays in the loader's queued set otherwise, so re-submitting it would be a no-op.
-        foreach (string f in _loadingSet!.Frames)
+        foreach (string f in _loading.Current!.Frames)
         {
             if (_textures.Remove(f, out var tex)) tex.Dispose();
             _assetLoader!.Forget(f);
         }
-        _loadingSet = null;
+        _loading.Clear();
         _screen = Screen.Game;
         BuildGameScene();
         PlayScreenBgm(); // the map's own track takes over from the login theme

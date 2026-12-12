@@ -51,6 +51,8 @@ public partial class MushTownGame : Game
 
     // The sim world: one root holding the player, the camera, the map
     // furniture, the mob/drop/peer views and the damage numbers.
+    private readonly GameObject _flow = new(); // explicitly driven flow components
+    private readonly LoadingScreen _loading = new();
     private readonly GameObject _world = new();
     private GameObject _mapObj = new(); // rebuilt per map load: portal + NPC children
     private readonly PlayerMover _mover = new();
@@ -209,6 +211,7 @@ public partial class MushTownGame : Game
         // (portals), the mobs and the pooled numbers and skill effects, all of
         // them children of the world root, ticked in this order (the pooled ones
         // in spawn order). Camera and audio ride the tree but do not tick.
+        _flow.Add(_loading);
         var player = new GameObject();
         player.Add(_air); // before the mover: its fall cap is set before the feet fall
         player.Add(_mover);

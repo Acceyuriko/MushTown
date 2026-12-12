@@ -107,9 +107,7 @@ public partial class MushTownGame
         _slot = _screen == Screen.Job || _screen == Screen.Setup ? 1 : 0; // job/setup target the empty slot
         if (shotScreen == "loading") // a posed loading screen: a WorldSelect set full-bleed and a mid-load bar (a shot never runs the loader)
         {
-            _loadingSet = PickLoadingSetForShot();
-            _loadingBgFrame = LoadingShotFrame(_loadingSet.Frames.Count);
-            _loadPct = 0.53f;
+            _loading.Pose(_shot.Path!);
         }
         if (shotScreen == "chars2") _slot = PageSlots; // empty slot: no start/delete on the empty-page shot
         if (shotScreen == "use") // the coupon tooltip shot: one damage skin coupon in the USE tab
