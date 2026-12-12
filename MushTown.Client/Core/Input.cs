@@ -265,6 +265,7 @@ public partial class MushTownGame
     {
         if (EnhancementInputLocked)
         {
+            _lifeTipScroll.Reset(ms.ScrollWheelValue);
             // Consume physical edges so a button held past the show is not a new click.
             FreshKey(kb, Keys.Escape, ref _escWasDown);
             ClickEdge(ms);
@@ -283,6 +284,7 @@ public partial class MushTownGame
         // must not eat the click or the key the player pressed with it.
         if (esc && _shopQtyId == 0 && !DropQtyOpen && !_chatWindow.Focused && !_worldMapWindow.SearchFocused)
         {
+            _lifeTipScroll.Reset(ms.ScrollWheelValue);
             CloseEscLayer();
             return false;
         }
@@ -290,7 +292,6 @@ public partial class MushTownGame
         var (mx, my) = MouseGamePos(ms);
         bool held = ms.LeftButton == ButtonState.Pressed;
         InstallPendingKeys(); // a key window Save/Apply waits for this frame's poll
-        _chatWindow.UpdateFrame(); // the wheel and a fold a click asked for last frame: that click already reached the open window
         if (_worldMapWindow.SearchFocused && click && !_worldMapWindow.SearchPanelAt(new Point(mx, my)))
             _worldMapWindow.UnfocusSearch(); // the field must not keep the keyboard while the player clicks elsewhere
         if (_cashShopWindow.SearchFocused && click && !_cashShopWindow.SearchPanelAt(new Point(mx, my)))
@@ -299,7 +300,11 @@ public partial class MushTownGame
         bool dropPopupOpen = DropQtyOpen;
         bool quickKeyWaiting = KeyWindow is { QuickKeyWaiting: true }; // a strip cell waits for its new key: the key is not an action, not a step
         _input.Capture = quickKeyWaiting || _chatWindow.Focused || _worldMapWindow.SearchFocused || _cashShopWindow.SearchFocused || shopPopupOpen || dropPopupOpen || _cashUseId != 0 || _vstoneWindow.Show || _vpointWindow.Show; // typing must not fire the actions the same keys bind
-        _input.Poll(kb, new Point(mx, my), click, held, ms.ScrollWheelValue);
+        var lifeTip = _uiScene.TopAt(mx, my)?.Get<LifeTip>();
+        bool tipTakesWheel = _lifeTipScroll.Update(lifeTip, _gfx, ms.ScrollWheelValue,
+            kb.IsKeyDown(Keys.LeftShift) || kb.IsKeyDown(Keys.RightShift));
+        _input.Poll(kb, new Point(mx, my), click, held, ms.ScrollWheelValue, discardWheel: tipTakesWheel);
+        _chatWindow.UpdateFrame(); // see the filtered wheel before any other panel reads it
         if (quickKeyWaiting)
         {
             foreach (var key in kb.GetPressedKeys())

@@ -61,6 +61,8 @@ public partial class MushTownGame
     private bool _talkBuiltChoices;
     private string _talkBuiltButtons = "", _talkBuiltEntries = "";
     private UiGfx _gfx = null!;
+    private readonly LifeTipScroll _lifeTipScroll = new();
+    internal LifeTipScroll LifeTipScroll => _lifeTipScroll;
     private bool _contentLoaded; // the scene build needs textures (popup height reads them)
     private readonly Dictionary<int, ShopData> _shops = new(); // keeper stocks (LoadShops)
     private List<int> _shopStock = null!; // the open shop's stock (OpenShop snapshots it: talk state clears)

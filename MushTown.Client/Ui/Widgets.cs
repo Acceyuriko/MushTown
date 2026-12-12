@@ -423,8 +423,8 @@ public sealed class TipAnchor : Component
         int x = m.X + 24;
         if (x + w > MushTownGame.GameWidth) x = m.X - w;
         int y = above || m.Y + 25 + h > MushTownGame.GameHeight ? m.Y - h - 6 : m.Y + 25;
-        x = Math.Clamp(x, 0, MushTownGame.GameWidth - w);
-        y = Math.Clamp(y, 0, MushTownGame.GameHeight - h);
+        x = Math.Clamp(x, 0, Math.Max(0, MushTownGame.GameWidth - w));
+        y = Math.Clamp(y, 0, Math.Max(0, MushTownGame.GameHeight - h));
         return new Rectangle(x, y, w, h);
     }
 }

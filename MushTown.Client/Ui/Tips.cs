@@ -28,7 +28,7 @@ public sealed class Tips : Component, IDrawable
     public void Draw(UiGfx gfx)
     {
         var anchor = Owner.Get<TipAnchor>()!; // the tip layer carries it: every tip lands the same way
-        if (gfx.Hovered?.Get<LifeTip>() is LifeTip life) life.DrawAt(gfx, anchor);
+        if (gfx.Hovered?.Get<LifeTip>() is LifeTip life) life.DrawAt(gfx, anchor, _game.LifeTipScroll);
         if (gfx.Hovered?.Get<HoverTip>() is HoverTip text) text.DrawAt(gfx, anchor); // Scene.Draw fills gfx.Hovered first
         if (_cursorFree() && gfx.Hovered?.Get<ItemTip>() is ItemTip item) DrawItem(gfx, anchor, item.Id(), item.Piece?.Invoke());
         if (_cursorFree() && gfx.Hovered?.Get<SymbolTip>() is SymbolTip tip)

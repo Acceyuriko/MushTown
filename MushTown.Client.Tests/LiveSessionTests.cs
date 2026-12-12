@@ -2,6 +2,7 @@ using System.Net;
 using System.Net.Sockets;
 using System.Reflection;
 using Microsoft.Xna.Framework;
+using Microsoft.Xna.Framework.Graphics;
 using Microsoft.Xna.Framework.Input;
 using MushTown.Shared;
 
@@ -10,6 +11,231 @@ namespace MushTown.Client.Tests;
 [TestClass]
 public class LiveSessionTests
 {
+    [TestMethod]
+    public void LifeTipScrollUsesCurrentHoveredRowAndReleasesTheWheel()
+    {
+        const int longId = 9900001, wideId = 9900002, shortId = 9900003, wideOnlyId = 9900004;
+        string dir = NewData();
+        var holds = (Dictionary<(int, int), List<string>>)typeof(WorldMapUi)
+            .GetField("_holds", BindingFlags.Static | BindingFlags.NonPublic)!.GetValue(null)!;
+        try
+        {
+            using var game = Open(dir);
+            try
+            {
+                Call(game, "PickSave", 0);
+                Call(game, "StartGame", "host");
+                FinishLoading(game);
+                var scene = Field<Scene>(game, "_uiScene");
+                var npcs = Field<Dictionary<int, NpcData>>(game, "_npcs");
+                var idle = Field<Dictionary<int, IdleArt>>(game, "_npcIdle");
+                var source = npcs.Values.First(n => n.StandDelays.Count > 0);
+                var normalArt = game.LifeIdle(0, source.NpcId);
+                var resources = Field<TextureResources>(game, "_resources");
+                var gfx = Field<UiGfx>(game, "_gfx");
+                foreach (string image in normalArt.Images) game.LoadTexture(image);
+                using var huge = new Texture2D(game.GraphicsDevice, 1500, 850);
+                var pixels = new Color[1500 * 850];
+                for (int y = 0; y < 850; y++)
+                    for (int x = 0; x < 1500; x++)
+                        pixels[y * 1500 + x] = new Color((byte)(x * 255 / 1499), (byte)(y * 255 / 849), 120);
+                huge.SetData(pixels);
+                resources.Textures["test/life-huge.png"] = huge;
+                using var wideOnly = new Texture2D(game.GraphicsDevice, 1500, 700);
+                wideOnly.SetData(Enumerable.Repeat(Color.Coral, 1500 * 700).ToArray());
+                resources.Textures["test/life-wide.png"] = wideOnly;
+                foreach (int id in new[] { longId, wideId, shortId, wideOnlyId })
+                    npcs[id] = new NpcData { NpcId = id, Name = id == longId ? "DEMO: A very long name that must wrap in the life tooltip without losing any words" : "DEMO short" };
+                idle[longId] = normalArt;
+                idle[shortId] = normalArt;
+                idle[wideId] = new IdleArt(["test/life-huge.png"], [100], [new Origin(0, 0)]);
+                idle[wideOnlyId] = new IdleArt(["test/life-wide.png"], [100], [new Origin(0, 0)]);
+                holds[(0, longId)] = Enumerable.Range(0, 100).Select(i => $"Map {i:D3} with a long name that wraps onto another line").ToList();
+                holds[(0, wideId)] = ["Wide map"];
+                holds[(0, shortId)] = ["Short map"];
+                holds[(0, wideOnlyId)] = ["Short map"];
+                var host = new GameObject { Z = 50000 };
+                GameObject Row(int x, int id)
+                {
+                    var row = new GameObject();
+                    row.Add(new Rect(new Rectangle(x, 100, 80, 30)));
+                    row.Add(new LifeStand { Game = game, Kind = 0, Id = id });
+                    row.Add(new LifeTip());
+                    host.AddChild(row);
+                    return row;
+                }
+                var longRow = Row(100, longId);
+                var wideRow = Row(200, wideId);
+                Row(300, shortId);
+                var wideOnlyRow = Row(400, wideOnlyId);
+                scene.Add(host);
+                int wheel = 0;
+                void FrameAt(int x, int y, int change = 0, bool shift = false)
+                {
+                    wheel += change;
+                    var pp = game.GraphicsDevice.PresentationParameters;
+                    var (bx, by, width, height) = SceneMath.BlitRect(pp.BackBufferWidth, pp.BackBufferHeight, MushTownGame.GameWidth, MushTownGame.GameHeight);
+                    int mx = bx + x * width / MushTownGame.GameWidth, my = by + y * height / MushTownGame.GameHeight;
+                    game.UpdateFrame(new GameTime(TimeSpan.Zero, TimeSpan.FromMilliseconds(16)),
+                        () => shift ? new KeyboardState(Keys.LeftShift) : new KeyboardState(),
+                        () => new MouseState(mx, my, wheel, ButtonState.Released, ButtonState.Released, ButtonState.Released, ButtonState.Released, ButtonState.Released));
+                }
+                FrameAt(110, 110);
+                var scroll = game.LifeTipScroll;
+                var longTip = longRow.Get<LifeTip>()!;
+                var longLayout = longTip.Measure(gfx);
+                Assert.IsTrue(longLayout.Titles.Count > 1);
+                Assert.IsTrue(longLayout.Rows.Count > 100);
+                Assert.IsTrue(longLayout.Height > MushTownGame.GameHeight);
+                Shot("long-start", longTip);
+                int originalWheel = game.Input.Wheel;
+                for (int i = 0; i < 4; i++) FrameAt(110, 110, -30);
+                Assert.AreEqual(70, scroll.Y, "four small vertical deltas equal one full notch");
+                Assert.AreEqual(originalWheel, game.Input.Wheel);
+                for (int i = 0; i < 4; i++) FrameAt(110, 110, 30);
+                Assert.AreEqual(0, scroll.Y);
+                FrameAt(110, 110, -1); // less than one pixel remains on this row
+                Assert.AreEqual(0, scroll.Y);
+                FrameAt(210, 110, -1); // a new row must not inherit that remainder
+                Assert.AreEqual(0, scroll.Y);
+                FrameAt(110, 110, -1);
+                Assert.AreEqual(0, scroll.Y, "switching rows clears the fractional remainder");
+                FrameAt(500, 500);
+                FrameAt(110, 110, -1);
+                Assert.AreEqual(0, scroll.Y, "leaving clears the fractional remainder");
+                FrameAt(310, 110, -1);
+                Assert.AreEqual(originalWheel - 1, game.Input.Wheel, "wheel reaches the next short tip immediately");
+                FrameAt(110, 110);
+                originalWheel = game.Input.Wheel;
+                FrameAt(110, 110, -120);
+                Assert.AreEqual(70, scroll.Y);
+                Assert.AreEqual(originalWheel, game.Input.Wheel, "other wheel readers must see no movement");
+                FrameAt(110, 110, -120 * 10);
+                Assert.IsTrue(scroll.Y > 70 && scroll.Y < longLayout.Height - scroll.ViewHeight(longLayout));
+                Shot("long-middle", longTip);
+                FrameAt(110, 110, -120 * 1000);
+                Assert.AreEqual(longLayout.Height - scroll.ViewHeight(longLayout), scroll.Y);
+                Shot("long-end", longTip);
+                FrameAt(110, 110, 120 * 1000);
+                Assert.AreEqual(0, scroll.Y);
+                FrameAt(110, 110, -120, true);
+                Assert.AreEqual(originalWheel - 120, game.Input.Wheel, "horizontal wheel passes through when only height overflows");
+                FrameAt(210, 110);
+                var wideTip = wideRow.Get<LifeTip>()!;
+                var wideLayout = wideTip.Measure(gfx);
+                Assert.AreEqual(0, scroll.Y);
+                Assert.IsTrue(wideLayout.Width > MushTownGame.GameWidth);
+                Shot("wide-start", wideTip);
+                int before = game.Input.Wheel;
+                for (int i = 0; i < 4; i++) FrameAt(210, 110, -30, true);
+                Assert.AreEqual(70, scroll.X, "four small horizontal deltas equal one full notch");
+                Assert.AreEqual(before, game.Input.Wheel);
+                for (int i = 0; i < 4; i++) FrameAt(210, 110, 30, true);
+                Assert.AreEqual(0, scroll.X);
+                FrameAt(210, 110, -1, true);
+                FrameAt(410, 110, -1, true);
+                Assert.AreEqual(0, scroll.X, "switching rows clears the horizontal remainder");
+                FrameAt(500, 500);
+                FrameAt(210, 110, -1, true);
+                Assert.AreEqual(0, scroll.X, "leaving clears the horizontal remainder");
+                FrameAt(500, 500);
+                FrameAt(210, 110);
+                FrameAt(210, 110, -120, true);
+                Assert.AreEqual(70, scroll.X);
+                Assert.AreEqual(before, game.Input.Wheel);
+                Shot("wide-middle", wideTip);
+                FrameAt(210, 110, -120 * 100, true);
+                Assert.AreEqual(wideLayout.Width - MushTownGame.GameWidth, scroll.X);
+                Shot("wide-end", wideTip);
+                FrameAt(210, 110, -120);
+                Assert.AreEqual(70, scroll.Y);
+                holds[(0, wideId)].Add("Changed content");
+                FrameAt(210, 110);
+                Assert.AreEqual(0, scroll.X);
+                Assert.AreEqual(0, scroll.Y);
+                FrameAt(110, 110, -120);
+                Assert.AreEqual(70, scroll.Y);
+                var modal = new GameObject { Modal = true, Z = 60000 };
+                modal.Add(new Rect(new Rectangle(600, 100, 100, 100)));
+                scene.Add(modal);
+                FrameAt(110, 110);
+                Assert.AreEqual(0, scroll.Y);
+                modal.Enabled = false;
+                FrameAt(110, 110, -120);
+                Assert.AreEqual(70, scroll.Y);
+                host.Enabled = false;
+                FrameAt(110, 110);
+                Assert.AreEqual(0, scroll.Y);
+                host.Enabled = true;
+                FrameAt(310, 110);
+                Shot("short", scene.TopAt(310, 110)!.Get<LifeTip>()!);
+                before = game.Input.Wheel;
+                FrameAt(310, 110, -120);
+                Assert.AreEqual(before - 120, game.Input.Wheel);
+                FrameAt(410, 110);
+                var wideOnlyTip = wideOnlyRow.Get<LifeTip>()!;
+                var wideOnlyLayout = wideOnlyTip.Measure(gfx);
+                Assert.IsTrue(wideOnlyLayout.Height > 734 && wideOnlyLayout.Height <= MushTownGame.GameHeight);
+                Assert.AreEqual(MushTownGame.GameHeight, scroll.ViewHeight(wideOnlyLayout));
+                Shot("wide-near-screen-start", wideOnlyTip);
+                before = game.Input.Wheel;
+                FrameAt(410, 110, -120);
+                Assert.AreEqual(before - 120, game.Input.Wheel, "vertical wheel passes through when only width overflows");
+                Assert.AreEqual(0, scroll.Y);
+                FrameAt(410, 110, -120, true);
+                Assert.AreEqual(70, scroll.X);
+                Assert.AreEqual(before - 120, game.Input.Wheel);
+                Shot("wide-near-screen-middle", wideOnlyTip);
+                FrameAt(410, 110, -120 * 100, true);
+                Assert.AreEqual(wideOnlyLayout.Width - MushTownGame.GameWidth, scroll.X);
+                Shot("wide-near-screen-end", wideOnlyTip);
+
+                // Put the near-screen-height row over the real chat log. A normal
+                // wheel reaches chat; Shift + wheel belongs to the wide tip.
+                wideOnlyRow.Get<Rect>()!.Offset = new Point(50, 620);
+                var chat = Field<ChatWindow>(game, "_chatWindow");
+                for (int i = 0; i < 30; i++) chat.AddSystem($"Test line {i}");
+                var chatLog = (ChatLog)typeof(ChatWindow).GetField("_log", BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(chat)!;
+                TestGame.Call(chatLog, "FillVisible");
+                TestGame.Call(chatLog, "WrapRows", gfx, 6);
+                Assert.IsTrue(chatLog.Scrollable);
+                FrameAt(60, 630);
+                Assert.AreEqual(1f, chatLog.ScrollPos());
+                FrameAt(60, 630, 120, true);
+                Assert.AreEqual(1f, chatLog.ScrollPos(), "chat does not move while the tip takes the wheel");
+                FrameAt(60, 630, 120);
+                Assert.IsTrue(chatLog.ScrollPos() < 1f, "chat gets the vertical wheel immediately");
+                FrameAt(500, 500);
+                Assert.AreEqual(0, scroll.X);
+                Assert.AreEqual(0, scroll.Y);
+                Assert.AreEqual(new Rectangle(0, 0, 2000, 1000), new TipAnchor().At(gfx, 2000, 1000));
+
+                void Shot(string name, LifeTip tip)
+                {
+                    string? folder = Environment.GetEnvironmentVariable("MUSHTOWN_LIFETIP_SHOTS");
+                    if (folder == null) return;
+                    Directory.CreateDirectory(folder);
+                    using var target = new RenderTarget2D(game.GraphicsDevice, MushTownGame.GameWidth, MushTownGame.GameHeight);
+                    var old = game.GraphicsDevice.GetRenderTargets();
+                    game.GraphicsDevice.SetRenderTarget(target);
+                    game.GraphicsDevice.Clear(Color.CornflowerBlue);
+                    gfx.Mouse = new Point(500, 250);
+                    gfx.Sb.Begin(blendState: BlendState.NonPremultiplied);
+                    tip.DrawAt(gfx, new TipAnchor(), scroll);
+                    gfx.Sb.End();
+                    game.GraphicsDevice.SetRenderTargets(old);
+                    using var stream = File.Create(Path.Combine(folder, name + ".png"));
+                    target.SaveAsPng(stream, target.Width, target.Height);
+                }
+            }
+            finally { game.ExitSession(); }
+        }
+        finally
+        {
+            holds.Remove((0, longId)); holds.Remove((0, wideId)); holds.Remove((0, shortId)); holds.Remove((0, wideOnlyId));
+            Directory.Delete(dir, true);
+        }
+    }
     private sealed class LiveGame : MushTownGame
     {
         public LiveGame(string dataDir, bool host = false, ShotOptions? shot = null)
