@@ -39,14 +39,27 @@ public partial class MushTownGame
         ));
         foreach (var r in _remotes.Values.OrderBy(r => r.Id)) // peers draw their synced look, or the plain body until it arrives
         {
-            int rx = (int)Math.Floor(r.X), ry = (int)Math.Floor(r.Y);
+            int rx = (int)Math.Floor(r.Death.Dead ? r.Death.X : r.X);
+            int ry = (int)Math.Floor(r.Death.Dead ? r.Death.GroundY : r.Y);
             var plate = r.Owner.Get<PlateArt>()!; // spawn always hangs one
             draws.Add((ry, ActorLayer.Avatar, () =>
             {
-                DrawFloatBubble(r.Bubble, r.X, r.Y, r.FacingRight); // behind the avatar
-                DrawBehindFx(r.Id);
-                int centerX = DrawAvatarFaded(r.Faded, rx, ry, (x, y) => DrawPeer(x, y, Net.ActionName(r.Action), r.Frame, r.FacingRight,
-                    r.Skin, r.Equips, r.CashWorn, r.Hair, r.Face));
+                int centerX;
+                if (r.Death.Dead)
+                {
+                    DrawTomb(r.Death);
+                    float bob = MathF.Sin(TimeMs / 400f) * _deathLay.Get("ghostBob", 4);
+                    int gy = (int)(r.Death.GroundY - _deathLay.Get("ghostLiftY", 0) + bob);
+                    centerX = DrawPeer(rx, gy, "ghoststand", IdleFrame("ghoststand", r.Skin), r.FacingRight,
+                        r.Skin, r.Equips, r.CashWorn, r.Hair, r.Face);
+                }
+                else
+                {
+                    DrawFloatBubble(r.Bubble, r.X, r.Y, r.FacingRight); // behind the avatar
+                    DrawBehindFx(r.Id);
+                    centerX = DrawAvatarFaded(r.Faded, rx, ry, (x, y) => DrawPeer(x, y, Net.ActionName(r.Action), r.Frame, r.FacingRight,
+                        r.Skin, r.Equips, r.CashWorn, r.Hair, r.Face));
+                }
                 int hpPct = PartyHpOf(r.Id);
                 if (hpPct >= 0)
                     DrawPartyHeadHp(centerX - _camera.X, ry - _camera.Y, hpPct);

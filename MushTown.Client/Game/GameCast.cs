@@ -113,7 +113,7 @@ public partial class MushTownGame
         SpawnCastFx(wz.SkillId, _mover.X, _mover.Y, _mover.FacingRight);
         if (_network.Client != null && _network.Client.Connected)
         {
-            _network.SendState(_mapId, _mover.X, _mover.Y, Net.ActionCode(_mover.Action), (byte)_frame, _mover.FacingRight, OwnFaded);
+            _network.SendState(_mapId, _mover.X, _mover.Y, Net.ActionCode(_mover.Action), (byte)_frame, _mover.FacingRight, OwnFaded, _death.Dead);
             _network.SendSkillCast(wz.SkillId, 0);
         }
         if (WzLv(_wzSkills[WzSkillData.TeleportMastery]) > 0) CastTeleportMastery();
@@ -143,7 +143,7 @@ public partial class MushTownGame
         SpawnCastFx(wz.SkillId, _mover.X, _mover.Y, _mover.FacingRight);
         if (_network.Client != null && _network.Client.Connected)
         {
-            _network.SendState(_mapId, _mover.X, _mover.Y, Net.ActionCode(_mover.Action), (byte)_frame, _mover.FacingRight, OwnFaded);
+            _network.SendState(_mapId, _mover.X, _mover.Y, Net.ActionCode(_mover.Action), (byte)_frame, _mover.FacingRight, OwnFaded, _death.Dead);
             _network.SendSkillCast(wz.SkillId, 0);
         }
     }

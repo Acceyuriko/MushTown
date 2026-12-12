@@ -47,7 +47,7 @@ public partial class MushTownGame
             ClearDrops();
             DropNumbers();
             DropFx();
-            _network.SendState(_mapId, _mover.X, _mover.Y, Net.ActStand, 0, _mover.FacingRight, OwnFaded);
+            _network.SendState(_mapId, _mover.X, _mover.Y, Net.ActStand, 0, _mover.FacingRight, OwnFaded, _death.Dead);
         }
         PlayScreenBgm();
     }

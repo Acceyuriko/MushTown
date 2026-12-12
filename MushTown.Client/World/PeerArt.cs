@@ -5,8 +5,8 @@ namespace MushTown.Client;
 // Peer pose + name plates, one per live peer (moved to tree children in
 // S7; the character's plate rides the player object). Plates stay sibling
 // components, not child objects: the tree has no transforms, so the
-// anchor math lives in Draw. No Update overrides: peers snap on net
-// events, plates fill on Name events, the character plate syncs once per
+// anchor math lives in Draw. Peers snap on net events and advance their
+// death animation each frame. Plates fill on Name events, and the character plate syncs once per
 // frame (live-derived from worn gear). The game removes the Owner
 // alongside the dict.
 public sealed class PeerArt : Component
@@ -30,6 +30,8 @@ public sealed class PeerArt : Component
     public int Face = ItemData.DefaultFace;
     public List<int>? CashWorn;
     public List<int>? Equips;
+    public DeathState Death => Owner.Get<DeathState>()!;
+    public override void Update(float dt) => Death.Tick(dt * 1000f);
     public FloatBubble Bubble => Owner.Get<FloatBubble>()!; // the slow fall's bubble: spawn always hangs one
 
     // A look can arrive before the first State: the table entry is applied to

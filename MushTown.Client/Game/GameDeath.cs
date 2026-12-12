@@ -85,19 +85,24 @@ public partial class MushTownGame
     private void DrawDeath(CharaSlot? chara)
     {
         int x = (int)_death.X;
-        var t = _deathTomb.Frames[TombFrame()];
-        DrawTexture(t.Image, x - t.Ox, (int)_death.TombY - t.Oy, false);
+        DrawTomb(_death);
         float bob = MathF.Sin(TimeMs / 400f) * _deathLay.Get("ghostBob", 4);
         int gy = (int)(_death.GroundY - _deathLay.Get("ghostLiftY", 0) + bob);
         DrawAvatar(x, gy, "ghoststand", IdleFrame("ghoststand", chara?.Skin ?? 0), _mover.FacingRight, chara);
     }
 
+    private void DrawTomb(DeathState death)
+    {
+        var t = _deathTomb.Frames[TombFrame(death)];
+        DrawTexture(t.Image, (int)death.X - t.Ox, (int)death.TombY - t.Oy, false);
+    }
+
     // Falling: the first twelve frames loop. Landed: the dust frames play
     // once, then the tombstone rests.
-    private int TombFrame()
+    private int TombFrame(DeathState death)
     {
-        if (!_death.Landed) return (int)(_death.FallMs / _deathTomb.Frames[0].Delay) % TombFallFrames;
-        float ms = _death.LandedMs;
+        if (!death.Landed) return (int)(death.FallMs / _deathTomb.Frames[0].Delay) % TombFallFrames;
+        float ms = death.LandedMs;
         for (int i = TombFallFrames; i < TombRestFrame; i++)
         {
             ms -= _deathTomb.Frames[i].Delay;

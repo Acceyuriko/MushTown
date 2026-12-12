@@ -35,14 +35,22 @@ public partial class MushTownGame
             p = o.Add(new PeerArt(e.Id, _appearances));
             var plate = o.Add(new PlateArt());
             o.Add(new FloatBubble());
+            o.Add(new DeathState());
             _world.AddChild(o);
             _remotes[e.Id] = p;
             if (_names.TryGetValue(e.Id, out var n)) { plate.HasName = true; plate.Name = n.Name; plate.Plate = n.Plate; }
         }
+        if (e.Dead && !p.Death.Dead)
+        {
+            var ground = SceneMath.GroundBelow(_map.Footholds, (int)e.X, (int)e.Y);
+            p.Death.Die(e.X, ground != null ? SceneMath.FootholdY(ground, (int)e.X) : e.Y);
+        }
+        else if (!e.Dead && p.Death.Dead)
+            p.Death.Revive();
         p.X = e.X;
         p.Y = e.Y;
         p.Action = e.Action;
-        p.Bubble.Active = e.Action == Net.ActFly; // the pose is all a peer sends of the slow fall
+        p.Bubble.Active = !e.Dead && e.Action == Net.ActFly; // the pose is all a peer sends of the slow fall
         p.Frame = e.Frame;
         p.FacingRight = e.FacingRight;
         p.Faded = e.Faded;
@@ -104,7 +112,7 @@ public partial class MushTownGame
         if (_network.Client != null)
         {
             if (_network.Client.Connected)
-                _network.SendState(_mapId, _mover.X, _mover.Y, Net.ActionCode(_mover.Action), (byte)_frame, _mover.FacingRight, OwnFaded); // Ethereal Form: the others draw us see-through
+                _network.SendState(_mapId, _mover.X, _mover.Y, Net.ActionCode(_mover.Action), (byte)_frame, _mover.FacingRight, OwnFaded, _death.Dead); // Ethereal Form: the others draw us see-through
             DrainAppearances(); // before states: a new PeerArt takes its look from the table
             while (_network.TryTake(out var e))
                 if (e.Gone)

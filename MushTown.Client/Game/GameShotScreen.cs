@@ -42,7 +42,7 @@ public partial class MushTownGame
         //     ground, air = a jump, then Up and Jump together in the air, float = a boost, then Jump pressed again and held (the
         //     slow fall), release / timeout = the slow fall ended by letting Jump go / by the 5 s limit (the end effect shows).
         //     The shot is <ms> after the move starts; the feet height and speed are printed. See Program.cs.
-        //   death poses the death scene: the tombstone landed, the ghost with its head, the name, the revive popup.
+        //   death poses the tombstone and ghost; --flyms gives the death age, --peer shows a remote death instead.
         //   fashionworn poses a world character wearing cash fashion. settings and settingsrates pose the settings pages.
         //   shop (with --talk) poses the shop.
         //   skill poses the skill window; skillscroll poses the beginner page scrolled to its end (needs --skilltab 0).

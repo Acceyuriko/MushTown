@@ -47,15 +47,30 @@ public partial class MushTownGame
             _save ??= new SaveData();
             _save.Slots[_slot] ??= DemoChara();
             var dead = _save.Slots[_slot]!;
-            dead.Hp = 0;
+            if (!_shot.Peer) dead.Hp = 0;
             if (_shot.Wear) // the demo bag has no hat: --wear also puts the Pilgrim Hat on, to prove the head gear stays on the ghost
             {
                 var hat = dead.NewPiece(1000025);
                 Inventory.AddPiece(dead, hat);
                 Progression.WearPiece(dead, hat.Uid, _items);
             }
-            Die();
-            for (int i = 0; i < 5; i++) _death.Tick(1000f); // lands, then rests
+            int age = _shot.Flyms > 0 ? _shot.Flyms : 5000;
+            if (_shot.Peer)
+            {
+                ShowCasterAsPeer();
+                var peer = _remotes[2];
+                ApplyRemote(new RemoteEvent(false, 2, _mapId, peer.X, peer.Y, peer.Action, peer.Frame, peer.FacingRight, Dead: true));
+                for (int left = age; left > 0; left -= 16) peer.Update(Math.Min(16, left) / 1000f);
+            }
+            else
+            {
+                Die();
+                if (_shot.Flyms == 0)
+                    for (int i = 0; i < 5; i++) _death.Tick(1000f); // keep the original resting pose
+                else
+                    for (int left = age; left > 0; left -= 16) _death.Tick(Math.Min(16, left));
+            }
+            if (_shot.Flyms > 0) _timeMs = age;
             SnapCamera();
             return;
         }

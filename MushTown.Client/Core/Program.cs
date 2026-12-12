@@ -385,14 +385,14 @@ if (shot.Ignite && shot.Skill == 0) ok = false; // --ignite makes the --skill ca
 if (shotIfrit && (shot.Skill == 0 || shot.Skill == WzSkillData.Ifrit)) ok = false; // --ifrit casts Ifrit before another --skill cast
 if (shot.Sturdy && shot.Skill == 0) ok = false; // --sturdy changes the --skill pose's mobs and build
 if (shot.Meteor && shot.Skill == 0) ok = false; // --meteor makes the --skill hits roll Meteor Shower's passive at 100%
-if (shot.Flyms > 0 && shot.Skill == 0 && shot.Teleport == null && shot.Blink == null && !shot.Rope && shot.Screen is not ("vmatrixfx" or "vstonefx" or "arcfx") && shot.Fx == null) ok = false; // --flyms runs the world after the --skill cast (or the --teleport/--blink/--rope cast); on vmatrixfx it is the burst time, with --fx the time of the result show; on vstonefx and arcfx it is the time of the show
+if (shot.Flyms > 0 && shot.Skill == 0 && shot.Teleport == null && shot.Blink == null && !shot.Rope && shot.Screen is not ("vmatrixfx" or "vstonefx" or "arcfx" or "death") && shot.Fx == null) ok = false; // --flyms runs the world after the --skill cast (or the --teleport/--blink/--rope cast); on vmatrixfx it is the burst time, with --fx the time of the result show; on vstonefx and arcfx it is the time of the show
 if (shot.Steps.Count > 0 && shot.Skill == 0) ok = false; // the steps are the --skill pose
 if (shot.Steps.Any(s => s.Kind == ShotStepKind.Recast) && shot.Flyms == 0) ok = false; // a recast step casts again after the --flyms run
 if (shot.Steps.Any(s => s.Kind == ShotStepKind.Hop) && (shot.Skill != WzSkillData.Ifrit || shot.Flyms == 0)) ok = false; // a hop step changes map after the --flyms run of the --skill 2121005 cast
 if (shot.Mp > 0 && shot.Skill == 0) ok = false; // --mp sets the MP of the --skill caster
 if (shot.Hp > 0 && shot.Skill == 0) ok = false; // --hp sets the HP of the --skill caster
 if (shot.Down && shot.Skill != WzSkillData.ErdaShower) ok = false; // --down places the fountain with the Erda Shower key
-if ((shot.Move || shot.Peer && !shot.Rope || shot.NoFx || shot.Lock != null) && shot.Skill == 0) ok = false; // --move, --peer, --nofx and --lock are poses of the --skill buff (--lock rope also needs --at: the check above; --peer also rides --rope)
+if ((shot.Move || shot.Peer && !shot.Rope && shot.Screen != "death" || shot.NoFx || shot.Lock != null) && shot.Skill == 0) ok = false; // --move, --peer, --nofx and --lock are poses of the --skill buff (--lock rope also needs --at: the check above; --peer also rides --rope)
 if (shot.ComeIn > 0 && (shot.Skill == 0 || shot.Standoff <= 250 || shot.Flyms <= shot.ComeIn)) ok = false; // --comein moves the mobs in after the --skill cast of a caster that stands out of reach, inside the --flyms run
 if (shot.Standoff > 0 && shot.Skill == 0) ok = false; // --standoff places the --skill caster
 if (shot.Skill != 0 && shot.Screen != null && shot.Screen is not ("skill" or "stat200")) ok = false; // --skill rides only with the skill window and the fresh character's stat window (a buff shows in its stats)
@@ -429,6 +429,7 @@ if (!ok)
     Console.WriteLine("--blink <ground|float> --at <x>[,<y>] [--hold <ms>] [--flyms <ms>] casts Blink for real: ground teleports to a random floor (the console prints where), float jumps, casts in the air and shows the hover (--hold holds a direction key that long; releasing it ends the hover).");
     Console.WriteLine("--down (with --skill 400001036) presses Down with the Erda Shower key: the real fountain cast (Erda Fountain); --flyms 1600 shows it standing, 4000 its first attack.");
     Console.WriteLine("--totemwin (only with --screen equipui) opens the totem window of the equipment window (closed by default). --totems <0..3> (with --screen stat, stat2 or equipui) keeps that many worn totems; to see the change in the small window give --totemwin too.");
+    Console.WriteLine("--screen death --flyms <ms> poses the tombstone at that age; add --peer to show another player's death instead. Without --flyms it shows the resting tombstone.");
     Console.WriteLine("The picture is always 1366x768 (one file pixel is one game pixel). .png saves a PNG, .jpg and .jpeg save a JPEG, any other extension is refused. --press (with --hover) holds the mouse button down there: the button shows its pressed art.");
     Environment.ExitCode = 1;
     return;

@@ -135,6 +135,37 @@ public sealed class NetTests
     // The see-through flag (Ethereal Form) rides the State, beside the facing: the peer gets both, in every combination, and the server still reads the facing of a State that carries the flag.
     // The State is sent every frame, so a flag that changes (Ethereal over, or the key again) reaches the peer with the next State.
     [TestMethod]
+    public void Loopback_StateFlags_DeadFadedAndFacingRemainIndependent()
+    {
+        using var assets = new TempAssets();
+        assets.AddMap(10000);
+        using var server = new GameServer(_ => { }, assets.Dir, Net.Port + 181);
+        server.Start();
+        using var sender = new NetClient(_ => { });
+        using var receiver = new NetClient(_ => { });
+        sender.Connect("127.0.0.1", Net.Port + 181);
+        receiver.Connect("127.0.0.1", Net.Port + 181);
+        foreach (bool dead in new[] { false, true })
+            foreach (bool faded in new[] { false, true })
+                foreach (bool facing in new[] { false, true })
+                {
+                    sender.SendState(10000, 10, 20, Net.ActJump, 0, facing, faded, dead);
+                    var state = WaitTake(receiver);
+                    Assert.AreEqual(dead, state.Dead);
+                    Assert.AreEqual(faded, state.Faded);
+                    Assert.AreEqual(facing, state.FacingRight);
+                }
+        byte[] frame = Net.Encode(Net.State, w =>
+        {
+            w.Write(sender.PlayerId); w.Write(10000); w.Write(10f); w.Write(20f);
+            w.Write(Net.ActJump); w.Write((byte)0); w.Write((byte)(Net.StateFacing | Net.StateFaded | Net.StateDead));
+        });
+        Assert.AreEqual(24, frame.Length);
+        Assert.AreEqual(20, BitConverter.ToInt32(frame, 0));
+        Assert.AreEqual(7, frame[^1]);
+    }
+
+    [TestMethod]
     public void Loopback_StateFlags_FadedRidesWithTheFacing()
     {
         using var assets = new TempAssets();
