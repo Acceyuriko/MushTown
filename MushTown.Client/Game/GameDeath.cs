@@ -32,7 +32,7 @@ public partial class MushTownGame
     {
         CancelRopeLift(); // a rise stops where it is: the tombstone drops under it
         _hurt.Clear();
-        _net?.SendDied(); // the totems go for good and Ifrit hides: the server tells everyone
+        _network.SendDied(); // the totems go for good and Ifrit hides: the server tells everyone
         _localWorld?.SetDead(0, true); // the local world too (its gone events are applied by its next tick)
         ResetMotion();
         var ground = SceneMath.GroundBelow(_map.Footholds, (int)_mover.X, (int)_mover.Y);
@@ -52,7 +52,7 @@ public partial class MushTownGame
             chara.Mp = MaxMpNow();
         }
         _death.Revive();
-        _net?.SendRevived(); // Ifrit comes back with the time it has left
+        _network.SendRevived(); // Ifrit comes back with the time it has left
         _localWorld?.SetDead(0, false);
         if (town != _mapId) TravelTo(town);
         else

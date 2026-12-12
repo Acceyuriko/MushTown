@@ -171,7 +171,7 @@ public class WorldRatesWindowTests
         using var game = TestGame.Loaded("guest-world-rates.png", new CharaSlot());
         using var guest = new NetClient(_ => { });
         using var server = ConnectGuest(guest);
-        TestGame.Set(game, "_net", guest);
+        TestGame.Get<NetworkSession>(game, "_network").Client = guest;
         var card = BuildRates(game);
         var tracks = Tracks(card);
         Assert.IsTrue(guest.Connected);
@@ -205,7 +205,7 @@ public class WorldRatesWindowTests
             TestGame.Call(game, "SetVolume", true, 31);
             TestGame.Call(game, "SetVolume", false, 43);
             TestGame.Set(game, "_mapId", 450001000); // a town without mobs or sprite loading
-            TestGame.Set(game, "_net", guest);
+            TestGame.Get<NetworkSession>(game, "_network").Client = guest;
             SendRates(server, guest, new WorldRates(50, 75, 100));
             var card = BuildRates(game);
             CollectionAssert.AreEqual(new[] { "Host only", SoundCancelNote, "50×", "75×", "100×" }, RateText(card));
@@ -238,7 +238,7 @@ public class WorldRatesWindowTests
         string symbols = Directory.CreateDirectory(Path.Combine(root, "drops", "symbols")).FullName;
         File.WriteAllText(Path.Combine(symbols, "arcane.json"), """{"Areas":[]}""");
         var server = new GameServer(log, assets, port);
-        TestGame.Set(game, "_server", server);
+        TestGame.Get<NetworkSession>(game, "_network").Server = server;
         return server;
     }
 

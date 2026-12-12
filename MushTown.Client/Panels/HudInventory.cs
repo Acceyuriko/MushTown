@@ -224,11 +224,11 @@ public partial class MushTownGame
     // uid names the one piece of an equipment drop (equipment only goes out one piece at a time, from the hand); the other tabs drop count of id.
     internal void DropFromBag(CharaSlot chara, string kind, int id, int count, int uid = 0)
     {
-        bool online = _net != null && _net.Connected;
+        bool online = _network.Client != null && _network.Client.Connected;
         if (!online && _localWorld == null) return;
         var piece = kind == "equip" ? Inventory.FindBagPiece(chara, uid) : null;
         if (piece is { IsTrace: true }) return; // an equipment trace cannot be dropped (the online path too): bag and hand stay as they are
-        if (online && !_net!.SendDropItem(id, count, kind, piece?.Enhance)) return; // send failed: bag stays
+        if (online && !_network.SendDropItem(id, count, kind, piece?.Enhance)) return; // send failed: bag stays
         bool removed = kind == "equip" ? Inventory.RemovePiece(chara, uid) : Inventory.Remove(chara, kind, id, count);
         if (!removed) return;
         _hand.Return();
@@ -241,10 +241,10 @@ public partial class MushTownGame
     // is client-owned, so the ground pile is the copy everyone can see.
     private void DropMesos(CharaSlot chara, long amount)
     {
-        bool online = _net != null && _net.Connected;
+        bool online = _network.Client != null && _network.Client.Connected;
         if (!online && _localWorld == null) return;
         if (chara.Mesos < amount) return;
-        if (online && !_net!.SendDropMesos(amount)) return; // send failed: purse stays
+        if (online && !_network.SendDropMesos(amount)) return; // send failed: purse stays
         chara.Mesos -= amount;
         if (!online)
         {

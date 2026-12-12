@@ -61,7 +61,7 @@ public partial class MushTownGame
     // a remote taker missing from this map ends at the drop point instead.
     private (float X, float Y) TakerPos(DropArt d)
     {
-        if (d.Taker > 0 && d.Taker != _net?.PlayerId)
+        if (d.Taker > 0 && d.Taker != _network.Client?.PlayerId)
             return _remotes.TryGetValue(d.Taker, out var r) ? (r.X, r.Y) : (d.X, d.Y);
         return (_mover.X, _mover.Y);
     }
@@ -151,7 +151,7 @@ public partial class MushTownGame
             {
                 // A second pickup can arrive before the first bag update:
                 // put the item back on the ground instead of losing it.
-                if (_net != null && _net.Connected) _net.SendDropItem(id, count, tab, piece?.Enhance);
+                if (_network.Client != null && _network.Client.Connected) _network.SendDropItem(id, count, tab, piece?.Enhance);
                 else if (_localWorld != null) DropToGround(tab, id, count, piece);
                 return;
             }

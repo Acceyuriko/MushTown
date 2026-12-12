@@ -11,7 +11,7 @@ public partial class MushTownGame
 
     // Swings and damaging casts need a judge: net play sends, the local
     // world strikes right here. The disconnect frame has neither yet.
-    private bool HasJudge() => (_net != null && _net.Connected) || _localWorld != null;
+    private bool HasJudge() => (_network.Client != null && _network.Client.Connected) || _localWorld != null;
 
     // One cast's client-side checks: learned, level, MP, cooldown. A skill stands at its max level when the character's job has it.
     // CLI sessions carry no character (no pools), so they cannot cast, like potions.
@@ -111,10 +111,10 @@ public partial class MushTownGame
         if (_mover.Climb != null && !_upNow && !_downNow) _mover.FacingRight = _dirNow > 0; // the facing does not follow the keys on a ladder: turn to the cast
         _mover.Land(to.X, to.Y, to.Ground);
         SpawnCastFx(wz.SkillId, _mover.X, _mover.Y, _mover.FacingRight);
-        if (_net != null && _net.Connected)
+        if (_network.Client != null && _network.Client.Connected)
         {
-            _net.SendState(_mapId, _mover.X, _mover.Y, Net.ActionCode(_mover.Action), (byte)_frame, _mover.FacingRight, OwnFaded);
-            _net.SendSkillCast(wz.SkillId, 0);
+            _network.SendState(_mapId, _mover.X, _mover.Y, Net.ActionCode(_mover.Action), (byte)_frame, _mover.FacingRight, OwnFaded);
+            _network.SendSkillCast(wz.SkillId, 0);
         }
         if (WzLv(_wzSkills[WzSkillData.TeleportMastery]) > 0) CastTeleportMastery();
     }
@@ -134,17 +134,17 @@ public partial class MushTownGame
             int lv = WzLv(wz);
             _air.Float(MushTown.Skills.Blink.FloatSeconds(child, lv), 0f, 0f, action: "jump", holdByJump: false, hover: true);
             SpawnCastFx(wz.SkillId, _mover.X, _mover.Y, _mover.FacingRight);
-            if (_net != null && _net.Connected) _net.SendSkillCast(wz.SkillId, 0);
+            if (_network.Client != null && _network.Client.Connected) _network.SendSkillCast(wz.SkillId, 0);
             return;
         }
         var land = BlinkRules.RandomLanding(_map, Random.Shared);
         if (land is not { } to || !TryPayWzSkill(wz)) return;
         _mover.Land(to.X, to.Y, to.Ground);
         SpawnCastFx(wz.SkillId, _mover.X, _mover.Y, _mover.FacingRight);
-        if (_net != null && _net.Connected)
+        if (_network.Client != null && _network.Client.Connected)
         {
-            _net.SendState(_mapId, _mover.X, _mover.Y, Net.ActionCode(_mover.Action), (byte)_frame, _mover.FacingRight, OwnFaded);
-            _net.SendSkillCast(wz.SkillId, 0);
+            _network.SendState(_mapId, _mover.X, _mover.Y, Net.ActionCode(_mover.Action), (byte)_frame, _mover.FacingRight, OwnFaded);
+            _network.SendSkillCast(wz.SkillId, 0);
         }
     }
 
@@ -155,7 +155,7 @@ public partial class MushTownGame
     {
         var wz = _wzSkills[WzSkillData.TeleportMastery];
         int pct = (int)wz.Value("damage", wz.MaxLevel);
-        if (_net != null && _net.Connected) _net.SendSkillCast(wz.SkillId, pct);
+        if (_network.Client != null && _network.Client.Connected) _network.SendSkillCast(wz.SkillId, pct);
         else if (_localWorld != null)
         {
             foreach (var h in _localWorld.SkillStrike(_mapId, _mover.X, _mover.Y, _mover.FacingRight, Random.Shared, CurrentBuild(), wz.SkillId, pct))
@@ -184,7 +184,7 @@ public partial class MushTownGame
             _air.Boost((float)wave.Value("y", wave.MaxLevel));
             PlaySfx("jump");
             SpawnCastFx(wave.SkillId, _mover.X, _mover.Y, _mover.FacingRight);
-            if (_net != null && _net.Connected) _net.SendSkillCast(wave.SkillId, 0);
+            if (_network.Client != null && _network.Client.Connected) _network.SendSkillCast(wave.SkillId, 0);
             return;
         }
         var chara = _save?.Slots[_slot];
@@ -228,7 +228,7 @@ public partial class MushTownGame
         PlaySfx(SwingKey());
         SpawnCastFx(fountain.SkillId, _mover.X, _mover.Y, _mover.FacingRight);
         int pct = (int)fountain.Value("damage", level);
-        if (_net != null && _net.Connected) _net.SendSkillCast(fountain.SkillId, pct);
+        if (_network.Client != null && _network.Client.Connected) _network.SendSkillCast(fountain.SkillId, pct);
         else if (_localWorld != null)
         {
             foreach (var h in _localWorld.SkillStrike(_mapId, _mover.X, _mover.Y, _mover.FacingRight, Random.Shared, CurrentBuild(), fountain.SkillId, pct))
@@ -243,7 +243,7 @@ public partial class MushTownGame
     private void SendWzCast(WzSkillData wz)
     {
         int pct = (int)wz.Value("damage", CurrentBuild()); // the level of the caster's Build (a V skill: its node's level)
-        if (_net != null && _net.Connected) _net.SendSkillCast(wz.SkillId, pct);
+        if (_network.Client != null && _network.Client.Connected) _network.SendSkillCast(wz.SkillId, pct);
         else if (_localWorld != null)
         {
             foreach (var h in _localWorld.SkillStrike(_mapId, _mover.X, _mover.Y, _mover.FacingRight, Random.Shared, CurrentBuild(), wz.SkillId, pct))
@@ -280,7 +280,7 @@ public partial class MushTownGame
         if (!wz.Common.ContainsKey("subTime")) // a toggle with no pulse (Mana Overload) shows its cast effect when it is turned on and again when it is turned off (未核实: WZ does not say which art is for off; the same set plays, see ManaOverload.cs), and the others see it
         {
             SpawnCastFx(wz.SkillId, _mover.X, _mover.Y, _mover.FacingRight);
-            if (_net != null && _net.Connected) _net.SendSkillCast(wz.SkillId, 0);
+            if (_network.Client != null && _network.Client.Connected) _network.SendSkillCast(wz.SkillId, 0);
         }
         SyncArcaneBuild(); // the judge learns the switch: the Build carries it
     }
@@ -320,7 +320,7 @@ public partial class MushTownGame
         PlaySfx("buff");
         StartCastPose(wz); // a cast and a return both pose
         SpawnCastFx(wz.SkillId, _mover.X, _mover.Y, _mover.FacingRight);
-        if (_net != null && _net.Connected) _net.SendSkillCast(wz.SkillId, 0);
+        if (_network.Client != null && _network.Client.Connected) _network.SendSkillCast(wz.SkillId, 0);
     }
 
     // The WZ body action of a buff that does not lock (WZ 5thOverloadMana, 5thEtherealForm: from the skill's Script): it plays once, on the plain time (no attack speed),
@@ -358,7 +358,7 @@ public partial class MushTownGame
         _fighter.StartAttack(wz.Script.Sum(s => s.DelayMs), AttackScale());
         PlaySfx("buff");
         SpawnCastFx(wz.SkillId, _mover.X, _mover.Y, _mover.FacingRight);
-        if (_net != null && _net.Connected) _net.SendSkillCast(wz.SkillId, 0);
+        if (_network.Client != null && _network.Client.Connected) _network.SendSkillCast(wz.SkillId, 0);
     }
 
     // A status was put on the character: the shield blocks it when it has a layer and the MP (no game caller yet: no status exists; the
@@ -368,7 +368,7 @@ public partial class MushTownGame
         var wz = _wzSkills[WzSkillData.ElementalAdaptation];
         if (_save?.Slots[_slot] is not { } chara || !_fighter.TryBlockStatus(chara, wz, WzLv(wz), (int)MaxMpNow(), Skip())) return false;
         SpawnBlockFx(wz, _mover.X, _mover.Y, _mover.FacingRight);
-        if (_net != null && _net.Connected) _net.SendSkillCast(wz.SkillId, Net.BlockPct);
+        if (_network.Client != null && _network.Client.Connected) _network.SendSkillCast(wz.SkillId, Net.BlockPct);
         return true;
     }
 

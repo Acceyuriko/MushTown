@@ -231,7 +231,7 @@ public partial class MushTownGame
     {
         RefreshStats(); // buff edges change the snapshot outside the frame start
         if (_localWorld != null) _localWorld.Players.SetBuild(0, CurrentBuild());
-        else _net?.SendBuild(CurrentBuild());
+        else if (_network.Client != null) _network.SendBuild(CurrentBuild());
     }
 
     // A reroll changed the Inner Ability lines or the Honor EXP: they live in the save, and their stat records (InnerAbility.Modifiers)

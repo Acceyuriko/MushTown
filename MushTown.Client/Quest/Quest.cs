@@ -397,7 +397,7 @@ public partial class MushTownGame
     {
         var chara = _save?.Slots[_slot];
         if (chara == null || !_questLog.CanAccept(chara, quest)) return;
-        if (QuestServer()) _net!.SendQuestAccept(quest);
+        if (QuestServer()) _network.SendQuestAccept(quest);
         else if (_questLog.Accept(chara, quest)) ApplyQuestAccepted(quest);
     }
 
@@ -407,7 +407,7 @@ public partial class MushTownGame
     {
         var chara = _save?.Slots[_slot];
         if (chara == null || !_questLog.IsComplete(chara, quest) || !_questLog.CanTurnIn(chara, quest)) return;
-        if (QuestServer()) _net!.SendQuestComplete(quest);
+        if (QuestServer()) _network.SendQuestComplete(quest);
         else if (_questLog.Complete(chara, quest)) ApplyQuestCompleted(chara, quest);
     }
 
@@ -417,7 +417,7 @@ public partial class MushTownGame
     {
         var chara = _save?.Slots[_slot];
         if (chara == null || !chara.Quests.Contains(quest)) return;
-        if (QuestServer()) _net!.SendQuestAbandon(quest);
+        if (QuestServer()) _network.SendQuestAbandon(quest);
         else if (_questLog.Abandon(chara, quest)) ApplyQuestAbandoned(quest);
     }
 

@@ -309,10 +309,10 @@ public partial class MushTownGame
 
     // The local player leads the party when it is the first member of the
     // list. Alone (no server) the player leads it.
-    internal bool PartyLeader => _net == null || (PartyMembers.Length > 0 && PartyMembers[0].Id == _net.PlayerId);
+    internal bool PartyLeader => _network.Client == null || (PartyMembers.Length > 0 && PartyMembers[0].Id == _network.Client.PlayerId);
 
     // The game talks to a server: the party needs one.
-    internal bool HasServer => _net != null && _net.Connected;
+    internal bool HasServer => _network.Client != null && _network.Client.Connected;
 
     // The name of the player who asked for a party.
     internal string PartyAskName() => PartyAsk?.Name ?? "";
@@ -322,15 +322,15 @@ public partial class MushTownGame
     internal string HoverId => _hoverId;
 
     // The party actions the windows call.
-    internal void PartyMake() => _net?.SendPartyMake();
-    internal void PartyInvite(int id) => _net?.SendPartyInvite(id);
+    internal void PartyMake() => _network.SendPartyMake();
+    internal void PartyInvite(int id) => _network.SendPartyInvite(id);
     internal void PartyAnswer(bool accept)
     {
-        _net?.SendPartyAnswer(accept);
+        _network.SendPartyAnswer(accept);
         PartyAsk = null;
         _partyAskWindow.Show = false;
     }
-    internal void PartyLeave() => _net?.SendPartyLeave();
+    internal void PartyLeave() => _network.SendPartyLeave();
 
     // The Show Member HP switch: the panel follows it while a party exists.
     internal void SetPartyHpVisible(bool on)
@@ -345,14 +345,14 @@ public partial class MushTownGame
     // server stores it and sends the party list again.
     private void SendPartyHpIfChanged()
     {
-        if (_net == null || !_net.Connected || PartyMembers.Length == 0) return;
+        if (_network.Client == null || !_network.Client.Connected || PartyMembers.Length == 0) return;
         var chara = _save?.Slots[_slot];
         if (chara == null) return;
         long maxHp = MaxHpNow();
         int pct = (int)(chara.Hp * 100 / maxHp);
         if (_sentPartyHp >= 0 && Math.Abs(pct - _sentPartyHp) <= 5) return;
         _sentPartyHp = pct;
-        _net.SendPartyHp(pct);
+        _network.SendPartyHp(pct);
     }
 
     // The HP percent of one party member, or -1 when the player is not in
@@ -368,7 +368,7 @@ public partial class MushTownGame
     internal void OpenPartySearch()
     {
         PartyPlayers = Array.Empty<PartyMember>(); // the old list is stale
-        _net?.SendPartyList();
+        _network.SendPartyList();
         ShowWindow(HotkeyAction.PartySearch);
     }
 

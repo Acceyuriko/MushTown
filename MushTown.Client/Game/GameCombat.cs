@@ -13,7 +13,7 @@ public partial class MushTownGame
     private bool OwnFaded => _fighter.Invincible && !_death.Dead;
 
     // The player id the world knows this player by: the server's, or 0 in the local world.
-    private int MyId => _net != null && _net.Connected ? _net.PlayerId : 0;
+    private int MyId => _network.Client != null && _network.Client.Connected ? _network.Client.PlayerId : 0;
 
     // The player's Arcane Force: the stat snapshot's ARCANE_POWER (the equipped symbols' ARC and the worn gear's: the totems, T-20261114000523, T-20261211095050).
     // A map with a barrierArc then scales the touch damage by it (MobTouch.ArcaneForce).
@@ -72,7 +72,7 @@ public partial class MushTownGame
 
     // The server owns quests only on a live link (dropped links go solo and
     // trust the save again, like movement and drops).
-    private bool QuestServer() => _net != null && _net.Connected && _localWorld == null;
+    private bool QuestServer() => _network.Client != null && _network.Client.Connected && _localWorld == null;
 
     // One fresh edge for a key (Esc, the MENU arrows).
     private static bool FreshKey(KeyboardState kb, Keys key, ref bool was)
@@ -90,7 +90,7 @@ public partial class MushTownGame
         var chara = _save?.Slots[_slot];
         if (chara != null)
         {
-            _net?.SendAppearance(chara);
+            _network.SendAppearance(chara);
             AddLookTextures(chara.Skin, chara.WornIds(), chara.CashWorn, chara.Hair, chara.Face, Net.Actions);
         }
     }
@@ -99,14 +99,14 @@ public partial class MushTownGame
     private void PushName()
     {
         var chara = _save?.Slots[_slot];
-        if (chara != null) _net?.SendName(chara.Name, PlateFor(chara.WornIds()));
+        if (chara != null && _network.Client != null) _network.SendName(chara.Name, PlateFor(chara.WornIds()));
     }
 
     // Our quest state, so the server judges from its own copy (same skip).
     private void PushQuestSync()
     {
         var chara = _save?.Slots[_slot];
-        if (chara != null) _net?.SendQuestSync(chara);
+        if (chara != null) _network.SendQuestSync(chara);
     }
 
     // A kill we landed (net or local): claim the EXP. A level-up pushes our

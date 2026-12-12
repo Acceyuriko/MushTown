@@ -146,7 +146,7 @@ public class DropWiringTests
         var chara = new CharaSlot { Name = "hero" };
         using var game = NewGame(chara);
         using var host = new FakeHost();
-        SetField(game, "_net", host.Client);
+        Field<NetworkSession>(game, "_network").Client = host.Client;
 
         host.Spawn(5, StrongGlove().Encode());
         Pump(game, 1);
@@ -170,7 +170,7 @@ public class DropWiringTests
         var chara = new CharaSlot { Name = "hero" };
         using var game = NewGame(chara);
         using var host = new FakeHost();
-        SetField(game, "_net", host.Client);
+        Field<NetworkSession>(game, "_network").Client = host.Client;
 
         host.Spawn(5, null);
         Pump(game, 1);
@@ -190,7 +190,7 @@ public class DropWiringTests
         for (int i = 0; i < Inventory.Capacity; i++) Assert.IsTrue(Inventory.Add(chara, "equip", 1040015, 1));
         using var game = NewGame(chara);
         using var host = new FakeHost();
-        SetField(game, "_net", host.Client);
+        Field<NetworkSession>(game, "_network").Client = host.Client;
 
         host.Spawn(5, StrongGlove().Encode());
         Pump(game, 1);
@@ -210,7 +210,7 @@ public class DropWiringTests
         Assert.IsTrue(Inventory.AddPiece(chara, piece));
         using var game = NewGame(chara);
         using var host = new FakeHost();
-        SetField(game, "_net", host.Client);
+        Field<NetworkSession>(game, "_network").Client = host.Client;
 
         game.DropFromBag(chara, "equip", Glove, 1, piece.Uid);
         CollectionAssert.AreEqual(StrongGlove().Encode(), host.ReadDropItemState());

@@ -21,9 +21,9 @@ public partial class MushTownGame
         _uiScene.ClearHover();
         if (_shot.Path != null) return; // shots have no world/session to leave
 
-        if (_net != null && _net.Connected)
+        if (_network.Client != null && _network.Client.Connected)
         {
-            _net.SendCashShop();
+            _network.SendCashShop();
             ClearPeers(); // the peer states are map events: idle while away
             ClearMobs();
             ClearDrops();
@@ -40,14 +40,14 @@ public partial class MushTownGame
     {
         if (!_cashShopScene) return;
         _cashShopScene = false;
-        if (_shot.Path == null && _net != null && _net.Connected)
+        if (_shot.Path == null && _network.Client != null && _network.Client.Connected)
         {
             ClearPeers();
             ClearMobs();
             ClearDrops();
             DropNumbers();
             DropFx();
-            _net.SendState(_mapId, _mover.X, _mover.Y, Net.ActStand, 0, _mover.FacingRight, OwnFaded);
+            _network.SendState(_mapId, _mover.X, _mover.Y, Net.ActStand, 0, _mover.FacingRight, OwnFaded);
         }
         PlayScreenBgm();
     }
@@ -56,11 +56,11 @@ public partial class MushTownGame
     // discard map events, and tick the solo world without a player.
     private void UpdateCashShop(float dt, int dtMs, GameTime gameTime)
     {
-        if (_net != null)
+        if (_network.Client != null)
         {
             DrainSocialNet();
             DiscardMapNet();
-            if (!_net.Connected)
+            if (!_network.Client.Connected)
             {
                 ClearPeers();
                 ClearParty();
@@ -81,7 +81,7 @@ public partial class MushTownGame
     private void DrainSocialNet()
     {
         DrainAppearances();
-        while (_net!.TryTakeName(out var n))
+        while (_network.TryTakeName(out var n))
         {
             _names[n.Id] = n;
             if (_remotes.TryGetValue(n.Id, out var p))
@@ -92,11 +92,11 @@ public partial class MushTownGame
                 plate.Plate = n.Plate;
             }
         }
-        while (_net.TryTakeChat(out var chat)) _chatWindow.AddLine(chat.Name, chat.Text);
-        while (_net.TryTakeParty(out var party)) SetPartyMembers(party.Members);
-        while (_net.TryTakePartyPlayers(out var players)) SetPartyPlayers(players.Players);
-        while (_net.TryTakePartyAsk(out var ask)) SetPartyAsk(ask);
-        while (_net.TryTakeExp(out long exp))
+        while (_network.TryTakeChat(out var chat)) _chatWindow.AddLine(chat.Name, chat.Text);
+        while (_network.TryTakeParty(out var party)) SetPartyMembers(party.Members);
+        while (_network.TryTakePartyPlayers(out var players)) SetPartyPlayers(players.Players);
+        while (_network.TryTakePartyAsk(out var ask)) SetPartyAsk(ask);
+        while (_network.TryTakeExp(out long exp))
         {
             LogEvent($"party share +{exp} exp");
             GainExp(exp);
@@ -104,7 +104,7 @@ public partial class MushTownGame
         // Quest events drain before mob hits: a level-up inside ApplyHit
         // re-syncs, and the sync must carry the counters this frame's kills
         // pushed (not wipe them on the server's copy).
-        while (_net.TryTakeQuest(out var q))
+        while (_network.TryTakeQuest(out var q))
         {
             if (q.Kill) ApplyQuestKill(q);
             else ApplyQuestOk(q);
@@ -113,13 +113,13 @@ public partial class MushTownGame
 
     private void DiscardMapNet()
     {
-        while (_net!.TryTake(out _)) { }
-        while (_net.TryTakeMob(out _)) { }
-        while (_net.TryTakeMove(out _)) { }
-        while (_net.TryTakeHurt(out _)) { }
-        while (_net.TryTakeDrop(out _)) { }
-        while (_net.TryTakeFx(out _)) { }
-        _net.TakeWorldEvents(ShopDiscardedEvents);
+        while (_network.TryTake(out _)) { }
+        while (_network.TryTakeMob(out _)) { }
+        while (_network.TryTakeMove(out _)) { }
+        while (_network.TryTakeHurt(out _)) { }
+        while (_network.TryTakeDrop(out _)) { }
+        while (_network.TryTakeFx(out _)) { }
+        _network.TakeWorldEvents(ShopDiscardedEvents);
     }
 
     // The local world's one step. The shop calls it with no player: mobs keep

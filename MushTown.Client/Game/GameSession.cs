@@ -41,21 +41,7 @@ public partial class MushTownGame
         // net play often runs two instances on one PC; keep the unfocused one at full speed
         InactiveSleepTime = TimeSpan.Zero;
         _rollLog ??= new RollLog(NetLogPath());
-        if (host)
-        {
-            _server = new GameServer(GameLog, _assetsDir, onFatal: ex => { CrashFile.Write(ex); Environment.Exit(1); }); // a tick that throws ends the whole host: a crash file, then out
-            try
-            {
-                _server.Start();
-            }
-            catch (Exception ex)
-            {
-                _server = null;
-                throw new IOException($"cannot host: port {Net.Port} busy? ({ex.Message})", ex);
-            }
-        }
-        _net = new NetClient(GameLog);
-        _net.Connect(host ? "127.0.0.1" : joinHost!);
+        _network.Start(host, joinHost, GameLog, _assetsDir);
         var chara = _save?.Slots[_slot];
         if (chara != null) { PushBuild(); PushName(); PushAppearance(); PushQuestSync(); } // CLI sessions skip: the server defaults them to beginner
     }
@@ -87,10 +73,7 @@ public partial class MushTownGame
         }
         catch
         {
-            _net?.Dispose(); // failed join/host must not leak a half server
-            _server?.Dispose();
-            _net = null;
-            _server = null;
+            _network.Clear(); // failed join/host must not leak a half server
             throw;
         }
         _pendingMode = mode;
@@ -137,10 +120,7 @@ public partial class MushTownGame
             SaveChara();
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { _error = ex.Message; } // disk full: say so on the menu, still step out
-        _net?.Dispose();
-        _server?.Dispose();
-        _net = null;
-        _server = null;
+        _network.Clear();
         ClearPeers();
         ClearParty(); // the party dies with the session (the members, the ask and the chat target)
         _localWorld = null;

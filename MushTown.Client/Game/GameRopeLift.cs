@@ -31,7 +31,7 @@ public partial class MushTownGame
         _mover.Vy = 0;
         StartCastPose(wz);
         SpawnCastFx(wz.SkillId, _mover.X, _mover.Y, _mover.FacingRight);
-        if (_net != null && _net.Connected) _net.SendSkillCast(wz.SkillId, (int)to.Y); // the others need the target height to put the hook there
+        if (_network.Client != null && _network.Client.Connected) _network.SendSkillCast(wz.SkillId, (int)to.Y); // the others need the target height to put the hook there
     }
 
     // One hook and chain enters the tree and the list (the cast of ours, or of a peer).

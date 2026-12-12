@@ -76,8 +76,7 @@ public partial class MushTownGame : Game
     private int _dirNow; // this frame's Left/Right keys: -1, 0 or 1 (same use)
 
     // Net peers, keyed by server id. Empty in shot mode and after a dropped link.
-    private GameServer? _server;
-    private NetClient? _net;
+    private readonly NetworkSession _network = new();
     private ChatWindow _chatWindow = null!; // the chat is always on screen
     private GuideWindow _guideWindow = null!; // the contents guide window
     private GuideCardWindow _guideCardWindow = null!; // the small guide popup
@@ -155,12 +154,12 @@ public partial class MushTownGame : Game
         // player) the line stays in the chat.
         _chatWindow = new ChatWindow(this, text =>
         {
-            if (_net != null && _net.Connected)
+            if (_network.Client != null && _network.Client.Connected)
             {
                 // the chat target decides where the line goes: the world or
                 // the party
-                if (_chatWindow.PartyTarget) _net.SendPartyChat(text);
-                else _net.SendChat(text);
+                if (_chatWindow.PartyTarget) _network.SendPartyChat(text);
+                else _network.SendChat(text);
                 return;
             }
             _chatWindow.AddLine(_save?.Slots[_slot]?.Name ?? "Me", text);
@@ -212,6 +211,7 @@ public partial class MushTownGame : Game
         // in spawn order). Camera and audio ride the tree but do not tick.
         _flow.Add(_loading);
         _flow.Add(_resources);
+        _flow.Add(_network);
         var player = new GameObject();
         player.Add(_air); // before the mover: its fall cap is set before the feet fall
         player.Add(_mover);
@@ -223,7 +223,7 @@ public partial class MushTownGame : Game
         _world.AddChild(cam);
         _world.AddChild(_audio); // the music player component
         RegisterWorldEvents();
-        Exiting += (_, _) => { SaveChara(); _resources.Stop(); _net?.Dispose(); _server?.Dispose(); };
+        Exiting += (_, _) => { SaveChara(); _resources.Stop(); _network.Dispose(); };
     }
 
     // A game event for the player: it goes to the log file and to the chat
@@ -597,7 +597,7 @@ public partial class MushTownGame : Game
             string attackAction = RollSwing();
             _fighter.StartAttack(Delays(attackAction, Chara?.Skin ?? 0).Sum(), AttackScale());
             PlaySfx(SwingKey());
-            if (_net != null && _net.Connected) _net.SendAttack();
+            if (_network.Client != null && _network.Client.Connected) _network.SendAttack();
             else if (_localWorld != null)
             {
                 foreach (var h in _localWorld.Strike(_mapId, _mover.X, _mover.Y, _mover.FacingRight, Random.Shared, CurrentBuild()))
@@ -628,7 +628,7 @@ public partial class MushTownGame : Game
             if (best != 0)
             {
                 _pickupSent.Add(best);
-                if (_net != null && _net.Connected) _net.SendPickup(best);
+                if (_network.Client != null && _network.Client.Connected) _network.SendPickup(best);
                 else if (_localWorld != null)
                 {
                     var d = _localWorld.Pickup(best, _mapId, _mover.X, _mover.Y);

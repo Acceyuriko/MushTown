@@ -21,18 +21,18 @@ public partial class MushTownGame
     private readonly GameObject _settingsContent = new();
     private GameObject _settingsSelection = new();
 
-    private bool CanChangeWorldRates => _server != null || _net?.Connected != true;
-    private WorldRates? CurrentWorldRates => _server?.Rates ??
-        (_net?.Connected == true ? _net.Rates : _localWorld?.Rates ?? _settings.Rates);
+    private bool CanChangeWorldRates => _network.Server != null || _network.Client?.Connected != true;
+    private WorldRates? CurrentWorldRates => _network.Server?.Rates ??
+        (_network.Client?.Connected == true ? _network.Client.Rates : _localWorld?.Rates ?? _settings.Rates);
 
     private void SetWorldRates(WorldRates rates)
     {
         if (!CanChangeWorldRates || rates == CurrentWorldRates) return;
         try
         {
-            if (_server != null)
+            if (_network.Server != null)
             {
-                _server.SetWorldRates(rates);
+                _network.Server.SetWorldRates(rates);
                 _settings.Rates = rates;
             }
             else _settings = GameSettings.Save(_settingsPath, settings => settings.Rates = rates);
