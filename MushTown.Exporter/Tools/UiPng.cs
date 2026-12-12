@@ -39,14 +39,22 @@ public static class UiPng
     public static bool TryRead(WzRoot root, string category, string nodePath,
         [NotNullWhen(true)] out Wz_Png? png, out Wz_Vector? origin)
     {
-        png = null;
-        origin = null;
         Wz_Node? node = Node(root, nodePath);
         if (node == null)
         {
             Console.WriteLine($"node not found: {nodePath}");
+            png = null;
+            origin = null;
             return false;
         }
+
+        return TryRead(root, category, node, out png, out origin);
+    }
+
+    public static bool TryRead(WzRoot root, string category, Wz_Node node,
+        [NotNullWhen(true)] out Wz_Png? png, out Wz_Vector? origin)
+    {
+        node = WzNodeUtil.ResolveUol(node)!;
 
         // Canvases are 1x1 placeholders; the real bytes live in _Canvas
         // behind an _outlink like "<Category>/_Canvas/...". Links are absolute
@@ -69,7 +77,7 @@ public static class UiPng
         png = target?.Value as Wz_Png;
         if (png == null)
         {
-            Console.WriteLine($"no image at: {nodePath}");
+            Console.WriteLine($"no image at: {node.FullPath}");
             return false;
         }
         return true;

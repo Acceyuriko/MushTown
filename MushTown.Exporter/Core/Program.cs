@@ -15,6 +15,7 @@ using MushTown.Exporter;
 //   vcore    [OutDir]                        export only the V Matrix node table (assets/vmatrix.json)
 //   symbols  [OutDir]                        export only the six Arcane Symbols (assets/item/1712001..6.json + icons)
 //   medals   [OutDir]                        export only the two Medals of Honor (assets/item/2431174.json, 2433103.json + icons; the list is Export/lists/honor.json)
+//   petart   [OutDir]                        export nine pets and their pet equipment animation frames
 //   panel    <name> [OutDir]                  export one panel's art (inventory|equip|hyper|ability|enhance|stat|skill|passive|quest|map|keys|menu|quickmenu|chat|shop|buff|guide|party|cashshop|loading|vmatrix)
 //   questscan <npcid> [<npcid>...]       list quests starting/ending at these NPCs
 //   pick item <folder> <prefix>          list Character part ids with names
@@ -162,6 +163,10 @@ switch (cmd)
         Environment.ExitCode = Export.RunMedals(Arg(1, ExporterPaths.OutDir)) ? 0 : 1;
         return;
 
+    case "petart":
+        Environment.ExitCode = Export.RunPetArt(Arg(1, ExporterPaths.OutDir)) ? 0 : 1;
+        return;
+
     case "dump":
         if (!TryOptionalInt(2, 3, "depth", out int dumpDepth)) return;
         Environment.ExitCode = Dump.Run(WzRoot.LoadBase(ExporterPaths.DataDir, packs: true), Arg(1, ""), dumpDepth) ? 0 : 1;
@@ -279,7 +284,7 @@ switch (cmd)
 
     default:
         Console.WriteLine($"unknown command: {cmd}");
-        Console.WriteLine("usage: smoke [DataDir] | dump <path> [depth] | catdump <Category> <path> [depth] | find <name> | cat <Category> <path> | raw <Category> <path> <out> | spine <skel-file> [bone] | spinebake [id|all] | uipng [Category] <node-path> <out.png> | export [DataDir] [OutDir] | sound [OutDir] | questscan <npcid> [<npcid>...] | pick item <folder> <prefix> | pick hair <out.png> <id,id,...>");
+        Console.WriteLine("usage: smoke [DataDir] | dump <path> [depth] | catdump <Category> <path> [depth] | find <name> | cat <Category> <path> | raw <Category> <path> <out> | spine <skel-file> [bone] | spinebake [id|all] | uipng [Category] <node-path> <out.png> | export [DataDir] [OutDir] | sound [OutDir] | petart [OutDir] | questscan <npcid> [<npcid>...] | pick item <folder> <prefix> | pick hair <out.png> <id,id,...>");
         Environment.ExitCode = 1;
         return;
 }
