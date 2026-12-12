@@ -75,6 +75,103 @@ public class LiveSessionTests
     }
 
     [TestMethod]
+    public void PetShopCheckoutSavesSeparateCopiesAndReportsFailures()
+    {
+        string dir = NewData();
+        try
+        {
+            using var game = Open(dir);
+            try
+            {
+                Call(game, "PickSave", 0);
+                Call(game, "StartGame", "host");
+                FinishLoading(game);
+                var chara = Field<CharaSession>(game, "_session").Save!.Slots[0]!;
+                chara.Mesos = 3_000_000_000;
+                var window = UiWindow.List.OfType<CashShopWindow>().Last();
+                var catalog = Field<CashShopCatalog>(game, "_cashShop");
+                var pet = catalog.Items.Single(i => i.Id == 5002197);
+                var equip = catalog.Items.Single(i => i.Id == 1802771);
+                void Buy(CashShopItem item)
+                {
+                    TestGame.Call(window, "OpenCheckout", item);
+                    TestGame.Call(window, "BuySingle");
+                }
+                string Notice() => (string)typeof(CashShopWindow).GetField("_noticeText", BindingFlags.NonPublic | BindingFlags.Instance)!.GetValue(window)!;
+                Buy(pet);
+                Buy(pet);
+                Buy(equip);
+                var saved = SaveStore.Load(Path.Combine(dir, "saves.json")).Saves[0]!.Slots[0]!;
+                Assert.AreEqual(950_000_000L, saved.Mesos);
+                Assert.AreEqual(3, saved.CashPieces!.Count);
+                Assert.AreEqual(3, saved.CashPieces.Select(p => p.Uid).Distinct().Count());
+                Buy(pet);
+                Assert.AreEqual("You don't have enough mesos.", Notice());
+                Assert.AreEqual(950_000_000L, chara.Mesos);
+                while (Inventory.CanAdd(chara, "cash", equip.Id, 1)) Assert.IsTrue(Inventory.Add(chara, "cash", equip.Id, 1));
+                int count = chara.CashPieces!.Count;
+                Buy(equip);
+                Assert.AreEqual("Your bag is full.", Notice());
+                Assert.AreEqual(950_000_000L, chara.Mesos);
+                Assert.AreEqual(count, chara.CashPieces.Count);
+            }
+            finally { game.ExitSession(); }
+        }
+        finally { Directory.Delete(dir, true); }
+    }
+
+    [TestMethod]
+    public void PetShopPurchasesKeepSeparateCellsAfterReopeningSession()
+    {
+        string dir = NewData();
+        try
+        {
+            (int Uid, int ItemId, int Cell)[] purchased;
+            using (var game = Open(dir))
+            {
+                try
+                {
+                    Call(game, "PickSave", 0);
+                    Call(game, "StartGame", "host");
+                    FinishLoading(game);
+                    var chara = Field<CharaSession>(game, "_session").Save!.Slots[0]!;
+                    chara.Mesos = 3_000_000_000;
+                    var window = UiWindow.List.OfType<CashShopWindow>().Last();
+                    var catalog = Field<CashShopCatalog>(game, "_cashShop");
+                    foreach (int id in new[] { 5002197, 5002197, 1802771, 1802771 })
+                    {
+                        TestGame.Call(window, "OpenCheckout", catalog.Items.Single(i => i.Id == id));
+                        TestGame.Call(window, "BuySingle");
+                    }
+                    Assert.AreEqual(900_000_000L, chara.Mesos);
+                    purchased = chara.CashPieces!.Select(p => (p.Uid, p.ItemId, p.Cell)).OrderBy(p => p.Uid).ToArray();
+                    Assert.AreEqual(4, purchased.Length);
+                    Assert.AreEqual(4, purchased.Select(p => p.Uid).Distinct().Count());
+                    Assert.AreEqual(4, purchased.Select(p => p.Cell).Distinct().Count());
+                }
+                finally { game.ExitSession(); }
+            }
+            using (var game = Open(dir))
+            {
+                try
+                {
+                    Call(game, "PickSave", 0);
+                    Call(game, "StartGame", "host");
+                    FinishLoading(game);
+                    var chara = Field<CharaSession>(game, "_session").Save!.Slots[0]!;
+                    Assert.AreEqual(900_000_000L, chara.Mesos);
+                    var reopened = chara.CashPieces!.Select(p => (p.Uid, p.ItemId, p.Cell)).OrderBy(p => p.Uid).ToArray();
+                    CollectionAssert.AreEqual(purchased, reopened);
+                    foreach (var piece in reopened)
+                        Assert.AreEqual(piece.Uid, Inventory.CashPieceAt(chara, piece.Cell)!.Uid);
+                }
+                finally { game.ExitSession(); }
+            }
+        }
+        finally { Directory.Delete(dir, true); }
+    }
+
+    [TestMethod]
     public void MenuEntryLoadsAndReturnAndExitSaveRealPosition()
     {
         // The character starts on the flat platform in the neighbouring map, not the default town.

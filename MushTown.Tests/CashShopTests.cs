@@ -10,6 +10,44 @@ public class CashShopTests
     private static ItemData Def(int id, string? slot = null) =>
         new() { ItemId = id, Price = 0, Slot = slot };
 
+    [DataTestMethod]
+    [DataRow(5002197, 1_000_000_000)]
+    [DataRow(1802771, 50_000_000)]
+    public void Buy_PetOrEquipment_UsesSeparateCellsAndChecksFundsAndSpace(int id, int price)
+    {
+        var chara = Chara(3L * price);
+        Assert.IsTrue(CashShop.Buy(chara, id, price, Def(id), 1, false));
+        Assert.IsTrue(CashShop.Buy(chara, id, price, Def(id), 1, false));
+        Assert.AreEqual((long)price, chara.Mesos);
+        Assert.AreEqual(2, chara.CashPieces!.Count);
+        Assert.AreNotEqual(chara.CashPieces[0].Uid, chara.CashPieces[1].Uid);
+        Assert.AreNotEqual(chara.CashPieces[0].Cell, chara.CashPieces[1].Cell);
+        chara.Mesos = price - 1L;
+        Assert.IsFalse(CashShop.Buy(chara, id, price, Def(id), 1, false));
+        Assert.AreEqual(price - 1L, chara.Mesos);
+        Assert.AreEqual(2, chara.CashPieces.Count);
+        chara.Mesos = price;
+        while (Inventory.CanAdd(chara, "cash", id, 1)) Assert.IsTrue(Inventory.Add(chara, "cash", id, 1));
+        int count = chara.CashPieces.Count;
+        Assert.IsFalse(CashShop.Buy(chara, id, price, Def(id), 1, false));
+        Assert.AreEqual((long)price, chara.Mesos);
+        Assert.AreEqual(count, chara.CashPieces.Count);
+    }
+
+    [TestMethod]
+    public void Buy_PetEquipmentFortyEightTimes_FitsWithInitialBalance()
+    {
+        const int id = 1802771, price = 50_000_000;
+        var chara = Chara(10_000_000_000);
+        for (int i = 0; i < 48; i++)
+            Assert.IsTrue(CashShop.Buy(chara, id, price, Def(id), 1, false));
+        Assert.AreEqual(7_600_000_000L, chara.Mesos);
+        Assert.AreEqual(48, chara.CashPieces!.Count);
+        Assert.AreEqual(48, chara.CashPieces.Select(p => p.Uid).Distinct().Count());
+        Assert.AreEqual(48, chara.CashPieces.Select(p => p.Cell).Distinct().Count());
+        Assert.IsTrue(Inventory.CanAdd(chara, "cash", id, 1));
+    }
+
     [TestMethod]
     public void Buy_Utility_Ok_ChargesAndUsesCashBag()
     {

@@ -51,7 +51,7 @@ public static partial class Export
         {
             var item = WzRoot.LoadCategory(ExporterPaths.DataDir, "Item");
             var str = WzRoot.LoadCategory(ExporterPaths.DataDir, "String");
-            return ExportCashShopUi(ui, item, str, outDir);
+            return ExportCashShopUi(ui, item, WzRoot.LoadCategory(ExporterPaths.DataDir, "Character"), str, outDir);
         }
         return name switch
         {
@@ -220,7 +220,7 @@ public static partial class Export
             return;
         }
         var ui = WzRoot.LoadCategory(dataDir, "UI");
-        if (!ExportCashShopUi(ui, item, str, outDir))
+        if (!ExportCashShopUi(ui, item, chara, str, outDir))
         {
             Environment.ExitCode = 1;
             return;

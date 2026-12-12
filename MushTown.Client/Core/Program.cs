@@ -61,6 +61,7 @@ CultureInfo.CurrentCulture = CultureInfo.InvariantCulture;
 // --passivelv (only with --screen skill and --job) gives the demo character an Inner Ability line of Passive Skills +Level (+1 level for the 4th job passives): --skilltab 3 shows Infinity, Arcane Aim and Buff Mastery at level 31 of 30 (Buff Mastery 11 of 10).
 // --cdskip <1..100> (only with --screen keyskills and --timers above 0) gives the demo character an Inner Ability line of Cooldown Skip with that percent (the lines are shown through the new character's page): with 100 the ten blocks of Elemental Adaptation start no cooldown, so its icon in the key window, the quick slots and the skill window is not grey (without it: grey with the time left).
 // --arcwin (only with --screen equipui) opens the Arcane Equipment window beside the equipment window, so the SYMBOL button shows its pressed art (T-20261211110132).
+// --screen cashshop with filename pets-store or pet-equip-store shows that Utility category; --screen cashshopcheckout with filename pets-checkout or pet-equip-checkout shows its purchase.
 // --equippage <pet|android> (only with --screen equipui) opens that page of the equipment window. The shot named pet-thresholds shows HP 100%, MP 37%; the normal Pet shot shows both at 0. --screen decorations is the Outfits page.
 // --cdr <1..30> (only with --screen keyskills and --timers above 0) makes the demo character wear a hat with a Cooldown -N sec potential line (T-20261211095050): Elemental Adaptation starts its 240 s cooldown N s shorter, so with --timers 239 the icons show 239 without the hat and 240 - N with it.
 // A WZ skill (Fire/Poison, ids 20xxxxx) follows --facing: left poses the caster
@@ -128,7 +129,7 @@ CultureInfo.CurrentCulture = CultureInfo.InvariantCulture;
 // one kind in the bag (the second with the staged 17 stars) and opens the Equip tab: one sell row per piece, the second selected.
 // With "buyback" in the name too (shop-equiptwin-buyback.jpg) the second glove is sold through the real path first and the
 // Buy Back tab shows its own row (the buy-back row keeps the piece, stars and all).
-// --screen inv with cashpets-demo shows six demo items, cashpets-held holds the second pet, and cashpets-scroll fills 48 cells and scrolls to the bottom. --screen shop with cashpets-shop or cashpets-buyback shows the second demo pet selected or sold to buy-back. Create assets/demo first; extract WZ icons with the exporter: uipng Item Pet/5002197.img/info/icon assets/demo/pet.png and uipng Character PetEquip/01802771.img/info/icon assets/demo/pet-equip.png.
+// --screen inv with cashpets-demo shows six demo items, cashpets-held holds the second pet, and cashpets-scroll fills 48 cells and scrolls to the bottom. --screen shop with cashpets-shop or cashpets-buyback shows the second demo pet selected or sold to buy-back. Run panel cashshop first; the demo uses the exported items and WZ icons.
 // --screen invscroll fills the demo USE tab with 40 cells and scrolls the
 // small window to its bottom. --screen cashuserename opens the
 // CASH rename popup over the inventory. --screen equipui opens

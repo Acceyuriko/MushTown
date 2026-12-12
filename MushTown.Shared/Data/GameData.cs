@@ -486,6 +486,30 @@ public sealed class ItemData
     public int NameTag { get; set; } // WZ info/nameTag: UI NameTag.img node (0 = plain black box)
     public int ChatBalloon { get; set; } // WZ info/chatBalloon: the style of the speech balloon (0 = the plain one)
     public bool HasArt { get; set; } // the exporter wrote doll frames for this equip (rings carry none)
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public int PetSetId { get; set; } // WZ Pet info/setItemID, separate from equipment sets
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public int PetNameTag { get; set; } // pet name tag, not the character's ring
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public int PetChatBalloon { get; set; } // pet speech balloon, not the character's ring
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public List<int>? CompatiblePets { get; set; } // numeric pet animation nodes of Character/PetEquip; null for other items
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public int PetUpgradeSlots { get; set; } // WZ info/tuc
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool PetitEquip { get; set; } // WZ info/petitEqp
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool NoPetEquipStatMove { get; set; } // WZ info/noPetEquipStatMoveItem
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public int PetWonderGrade { get; set; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool PetSweepForDrop { get; set; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool PetPickupItem { get; set; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool PetMultiPet { get; set; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool PetAutoBuff { get; set; }
     public bool Cash { get; set; } // WZ info/cash: cash-shop cosmetic or utility, not normal gear or a consumable
     public bool FlameAdvantaged { get; set; } // a Boss piece: flame tiers +2 and the Advantaged weapon coefficients (gmsr-enhancement.md 4.7); no exported item sets it yet
     public int Cosmetic { get; set; } // WZ spec/cosmetic: the hair/face look a coupon gives (0 = not a coupon)

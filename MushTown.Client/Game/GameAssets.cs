@@ -130,6 +130,8 @@ public partial class MushTownGame
     private void LoadCashShop()
     {
         _cashShop = LoadJson<CashShopCatalog>(Path.Combine(_assetsDir, "cashshop", "catalog.json"));
+        if (_cashShop.Version != CashShopCatalog.CurrentVersion)
+            throw new InvalidDataException("cash shop catalog is old (rerun: dotnet run --project MushTown.Exporter -- panel cashshop)");
         if (!_cashShop.Validate(_items, out string error))
             throw new InvalidDataException(error);
     }

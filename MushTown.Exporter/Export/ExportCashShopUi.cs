@@ -7,7 +7,7 @@ namespace MushTown.Exporter;
 // names must match MushTown.Client/Panels/HudCashShop.cs.
 public static partial class Export
 {
-    public static bool ExportCashShopUi(WzRoot ui, WzRoot item, WzRoot str, string outDir)
+    public static bool ExportCashShopUi(WzRoot ui, WzRoot item, WzRoot chara, WzRoot str, string outDir)
     {
         var catalog = ExportList.LoadCashShop();
         if (!catalog.ValidateShape(out string shapeError))
@@ -124,6 +124,10 @@ public static partial class Export
                     Console.WriteLine($"cashshop damage skin coupon {entry.Id} has no exported item json");
                     return false;
                 }
+            }
+            else if (entry.Group == "Utility" && entry.Tab is "Pets" or "Pet Equip")
+            {
+                if (!ExportPetShopItem(entry, item, chara, str, outDir)) return false;
             }
             else if (entry.Group == "Utility")
             {

@@ -121,8 +121,9 @@ public partial class MushTownGame
         if (shotScreen is "inv" or "shop" && cashDemo.StartsWith("cashpets-", StringComparison.Ordinal))
         {
             const int pet = 5002197, petEquip = 1802771;
-            _items[pet] = new ItemData { ItemId = pet, Name = "Demo Dusk", Cash = true, Image = "demo/pet.png", Price = 1000 };
-            _items[petEquip] = new ItemData { ItemId = petEquip, Name = "Demo Pet Equipment", Cash = true, Image = "demo/pet-equip.png", Price = 100 };
+            // The normal exporter supplies these exact definitions and their WZ icons.
+            if (!_items.ContainsKey(pet) || !_items.ContainsKey(petEquip))
+                throw new InvalidDataException("cash pet demo needs panel cashshop export");
             var chara = _save!.Slots[_slot]!;
             Inventory.Add(chara, "cash", pet, cashDemo == "cashpets-scroll" ? 40 : 3);
             Inventory.Add(chara, "cash", petEquip, cashDemo == "cashpets-scroll" ? 8 : 3);
@@ -457,6 +458,8 @@ public partial class MushTownGame
         }
         if (shotScreen is "cashshop" or "cashshopfashion" or "cashshopfashionoutfits" or "cashshopreset" or "cashshopempty" or "cashshopcart" or "cashshopladder" or "cashshopbeauty" or "cashshopbeautygear" or "cashshopface" or "cashshopfacegear" or "cashshopcheckout" or "cashshopbuyall" or "cashshopnotice")
         {
+            if (shotScreen == "cashshop" && cashDemo is "pets-store" or "pet-equip-store")
+                _cashShopWindow.PosePets(cashDemo == "pet-equip-store");
             if (shotScreen == "cashshopfashion") _cashShopWindow.PoseFashion();
             if (shotScreen == "cashshopbeauty") _cashShopWindow.PoseBeauty();
             if (shotScreen == "cashshopface") _cashShopWindow.PoseFace();
@@ -468,7 +471,11 @@ public partial class MushTownGame
             if (shotScreen == "cashshopfacegear") _cashShopWindow.PoseFaceGear();
             if (shotScreen == "cashshopcart") _cashShopWindow.PoseCart();
             if (shotScreen == "cashshopladder") _cashShopWindow.PoseLadder();
-            if (shotScreen == "cashshopcheckout") _cashShopWindow.PoseCheckout();
+            if (shotScreen == "cashshopcheckout")
+            {
+                if (cashDemo is "pets-checkout" or "pet-equip-checkout") _cashShopWindow.PosePetCheckout(cashDemo == "pet-equip-checkout");
+                else _cashShopWindow.PoseCheckout();
+            }
             if (shotScreen == "cashshopbuyall") _cashShopWindow.PoseBuyAll();
             if (shotScreen == "cashshopnotice") _cashShopWindow.PoseNotice();
         }

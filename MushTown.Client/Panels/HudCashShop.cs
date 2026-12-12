@@ -5,6 +5,19 @@ using MushTown.Shared;
 
 namespace MushTown.Client;
 
+// Draw the row art without its printed NX label; pet prices use mesos.
+internal sealed class PetCheckoutArt(int cutY, int cutW) : Component, IDrawable
+{
+    public void Draw(UiGfx gfx)
+    {
+        var rect = Owner.Get<Rect>()!.Screen;
+        var texture = gfx.Tex("ui/cashshop_checkout_entity.png");
+        gfx.Sb.Draw(texture, new Rectangle(rect.X, rect.Y, rect.Width, cutY), new Rectangle(0, 0, rect.Width, cutY), Color.White);
+        gfx.Sb.Draw(texture, new Rectangle(rect.X, rect.Y + cutY, cutW, rect.Height - cutY),
+            new Rectangle(0, cutY, cutW, rect.Height - cutY), Color.White);
+    }
+}
+
 // Which cash shop page the player is on. Beauty uses one state per preview.
 public enum CashShopPage { Utility, Fashion, BeautyHair, BeautyFace }
 
@@ -105,6 +118,21 @@ public sealed class CashShopWindow : UiWindow
         _tab = 0;
         _selectedId = 0;
         Dirty = true;
+    }
+
+    // Screenshot pose for the actual Utility/Pets and Utility/Pet Equip catalogs.
+    public void PosePets(bool equipment)
+    {
+        _page = CashShopPage.Utility;
+        _tab = equipment ? 4 : 3;
+        _selectedId = 0;
+        Dirty = true;
+    }
+
+    public void PosePetCheckout(bool equipment)
+    {
+        PosePets(equipment);
+        OpenCheckout(_game.CashShop.Items.First(i => i.Group == "Utility" && i.Tab == (equipment ? "Pet Equip" : "Pets")));
     }
 
     // The shot pose: Beauty opens on Hair.
@@ -645,8 +673,19 @@ public sealed class CashShopWindow : UiWindow
 
     private void CheckoutRow(GameObject panel, CashShopItem item, int y)
     {
-        CheckoutPicture(panel, "cashshop_checkout_entity.png", L("checkoutEntityX"), y,
-            L("checkoutEntityW"), L("checkoutEntityH"));
+        bool pet = item.Group == "Utility" && item.Tab is "Pets" or "Pet Equip";
+        if (pet)
+        {
+            var art = new GameObject { NoHit = true };
+            art.Add(new Rect(new Rectangle(L("checkoutEntityX"), y, L("checkoutEntityW"), L("checkoutEntityH"))));
+            art.Add(new PetCheckoutArt(L("checkoutEntityCutY"), L("checkoutEntityCutW")));
+            panel.AddChild(art);
+            CheckoutText(panel, () => "meso", L("checkoutUnitX"), y + L("checkoutUnitY"),
+                L("checkoutUnitW"), L("checkoutUnitH"), TextInk, TextAlign.Left, L("checkoutUnitFont"));
+        }
+        else
+            CheckoutPicture(panel, "cashshop_checkout_entity.png", L("checkoutEntityX"), y,
+                L("checkoutEntityW"), L("checkoutEntityH"));
         CheckoutPicture(panel, "cashshop_checkout_icon_bg.png", L("checkoutIconX"), y + L("checkoutIconY"),
             L("checkoutIconW"), L("checkoutIconH"));
         var icon = new GameObject { NoHit = true };
@@ -700,10 +739,13 @@ public sealed class CashShopWindow : UiWindow
         var item = CatalogItem(_checkoutId);
         var chara = _game.Chara;
         if (item == null || chara == null) return;
-        if (!CashShop.Buy(chara, item.Id, item.Price, _game.Items[item.Id], item.Count, item.Group != "Utility"))
+        var def = _game.Items[item.Id];
+        string tab = def.DamageSkin != 0 ? "use" : item.Group == "Utility" ? "cash" : "dec";
+        if (!CashShop.Buy(chara, item.Id, item.Price, def, item.Count, item.Group != "Utility"))
         {
+            bool full = chara.Mesos >= item.Price * item.Count && !Inventory.CanAdd(chara, tab, item.Id, item.Count);
             CloseCheckout();
-            _noticeText = "You don't have enough mesos.";
+            _noticeText = full ? "Your bag is full." : "You don't have enough mesos.";
             Dirty = true;
             return;
         }

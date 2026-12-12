@@ -4,6 +4,8 @@ namespace MushTown.Shared;
 // Prices are meso; Count is how many pieces one purchase gives.
 public sealed class CashShopCatalog
 {
+    public const int CurrentVersion = 1;
+    public int Version { get; set; }
     public List<CashShopItem> Items { get; set; } = new();
     public List<CashShopLook> Hairs { get; set; } = new();
     public List<CashShopLook> Faces { get; set; } = new();
