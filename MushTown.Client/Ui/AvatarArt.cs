@@ -118,7 +118,7 @@ public partial class MushTownGame
     {
         var parts = MergeParts(action, frame, skin, worn, cashWorn, hair, face);
         int drawnSkin = skin;
-        if (_assetLoader != null && !parts.All(p => _textures.ContainsKey(p.Image)))
+        if (_resources.Loader != null && !parts.All(p => _textures.ContainsKey(p.Image)))
         {
             drawnSkin = Chara?.Skin ?? 0;
             DrawParts(feetX, feetY, Body(action, drawnSkin).Frames[frame].Parts, facingRight, 1f, null);

@@ -219,25 +219,8 @@ public partial class MushTownGame
     // A texture that LoadTexture has loaded (the minimap hover boxes read the dot sizes).
     internal Texture2D Texture(string image) => _textures[image];
 
-    // Load a texture now. A --shot loads nothing here: _textures loads it when it is first read (LoadTextureFile), so a shot pays only for the textures it draws.
-    internal void LoadTexture(string image)
-    {
-        if (_shot.Path != null || _textures.ContainsKey(image)) return;
+    // Keep the existing call sites; the resource component owns the cache and loader.
+    internal void LoadTexture(string image) => _resources.Load(image);
 
-        _textures[image] = LoadTextureFile(image);
-    }
-
-    // A texture that can wait: the big chara/skill loops hand it to the background loader instead of blocking LoadContent.
-    internal void SubmitTexture(string image)
-    {
-        if (_shot.Path != null || _textures.ContainsKey(image)) return;
-        _assetLoader!.Submit(image);
-    }
-
-    private Texture2D LoadTextureFile(string image)
-    {
-        string path = Path.Combine(_assetsDir, image);
-        using var stream = File.OpenRead(path);
-        return Texture2D.FromStream(GraphicsDevice, stream);
-    }
+    internal void SubmitTexture(string image) => _resources.Submit(image);
 }

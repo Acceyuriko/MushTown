@@ -54,10 +54,10 @@ public partial class MushTownGame
     // the whole frame's. The ?. keeps the --perf --shot --show case (Run with no loader) working.
     private void PerfPump()
     {
-        _assetLoader?.BeginFrame();
+        _resources.Loader?.BeginFrame();
         // No upload budget on the loading screen: it uploads everything decoded so far every frame, which is what the
         // wait needs. Everywhere else fill what is left of this frame after the last frame's busy time (see NextUploadBudgetMs).
-        _assetLoader?.Pump(GraphicsDevice, _screen == Screen.Loading ? double.PositiveInfinity : NextUploadBudgetMs());
+        _resources.Loader?.Pump(GraphicsDevice, _screen == Screen.Loading ? double.PositiveInfinity : NextUploadBudgetMs());
     }
 
     // The in-game upload budget for this frame: 16ms minus the previous frame's pure busy time (Update + Draw, pump
@@ -100,7 +100,7 @@ public partial class MushTownGame
         if (_perf) _perfDrawMs = PerfTicksToMs(now - _perfDrawTop);
         // Pure busy time = Update + Draw minus the upload time (Pump runs inside Update): counting the upload would shrink
         // the next frame's budget, then grow it back, and the budget would swing frame to frame.
-        _perfBusyMs = PerfTicksToMs(now - _perfUpdateTop) - _assetLoader!.PumpMs;
+        _perfBusyMs = PerfTicksToMs(now - _perfUpdateTop) - _resources.Loader!.PumpMs;
     }
 
     // --perf: open the run's log now, so its name is the start time and it exists before the first game frame.
@@ -119,7 +119,7 @@ public partial class MushTownGame
     {
         if (_timeMs < _perfLogAtMs) return;
         _perfLogAtMs = _timeMs + 1000;
-        var a = _assetLoader!; // the overlay only draws live, where the loader exists
+        var a = _resources.Loader!; // the overlay only draws live, where the loader exists
         double fps = _perfFrameMs > 0 ? 1000.0 / _perfFrameMs : 0;
         _perfLog!.WriteLine($"{DateTime.Now:yyyy-MM-dd HH:mm:ss}\t{fps:0.0}\t{_perfFrameMs:0.0}\t{_perfMaxFrameMs:0.0}\t{_perfUpdateMs:0.00}\t{_perfDrawMs:0.00}\t{a.PumpMs:0.00}\t{a.PendingDecode}\t{a.PendingUpload}\t{a.TotalLoaded}\t{a.FrameUploadCount}");
     }
@@ -155,7 +155,7 @@ public partial class MushTownGame
     private string[] PerfText()
     {
         double fps = _perfFrameMs > 0 ? 1000.0 / _perfFrameMs : 0;
-        var a = _assetLoader!; // DrawPerfOverlay only runs live, where the loader exists
+        var a = _resources.Loader!; // DrawPerfOverlay only runs live, where the loader exists
         return
         [
             $"FPS {fps:0.0}",

@@ -19,7 +19,7 @@ public partial class MushTownGame
     private void UpdateLoading(float dtMs)
     {
         _hoverId = ""; // the chars screen's hover does not carry onto the loading screen
-        _loading.Advance(dtMs, _assetLoader!.BatchDone, _assetLoader.BatchTotal, FinishEnterGame);
+        _loading.Advance(dtMs, _resources.Loader!.BatchDone, _resources.Loader.BatchTotal, FinishEnterGame);
     }
 
     private void DrawLoading()

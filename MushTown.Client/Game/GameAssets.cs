@@ -306,27 +306,11 @@ public partial class MushTownGame
     // its frames on the spot. A cost only on the first cast; the paths are cached afterwards.
     private void EnsureSkillFramesLoaded(int skill)
     {
-        if (_assetLoader == null) return; // shots: their textures load lazily on the first read
+        if (_resources.Loader == null) return; // shots: their textures load lazily on the first read
         if (_wzSkills.TryGetValue(skill, out var wz))
             LoadFramesNow(SkillFrames(wz).ToList());
     }
 
-    // Decode and upload these pngs through the loader, then wait until every one is in _textures: used where a frame must be ready on
-    // the first draw. Shots (no loader) return: their textures load lazily on the first read.
-    private void LoadFramesNow(List<string> frames)
-    {
-        if (_assetLoader == null) return;
-        var want = frames.Where(f => !_textures.ContainsKey(f)).Distinct().ToList();
-        if (want.Count == 0) return;
-        foreach (string f in want) _assetLoader.Submit(f);
-        while (true)
-        {
-            bool missing = false;
-            foreach (string f in want)
-                if (!_textures.ContainsKey(f)) { missing = true; break; }
-            if (!missing) return;
-            _assetLoader.Pump(GraphicsDevice);
-            Thread.Sleep(1);
-        }
-    }
+    // Wait for assets needed on the first draw; screenshots load on first read.
+    private void LoadFramesNow(List<string> frames) => _resources.LoadFramesNow(frames);
 }

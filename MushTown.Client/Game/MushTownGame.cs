@@ -39,9 +39,8 @@ public partial class MushTownGame : Game
     private readonly Dictionary<(string img, string action), CharaData> _faces = new();
     private readonly Dictionary<(int skin, string action), List<int>> _delays = new();
     private List<int> _layers = null!;
-    private readonly TextureCache _textures; // a game loads them up front; a --shot loads each one when it is first read (ShotOptions.Path != null)
-    private AssetLoader? _assetLoader; // the background load of the big chara/skill loops; null in a --shot
-    private Texture2D? _textureFallback; // the transparent 1x1 an asset that is still decoding draws as
+    private readonly TextureResources _resources;
+    private TextureCache _textures => _resources.Textures;
     private readonly CameraComp _camera = new();
     private double _timeMs; // shared clock for scrolling backs and idle animations (0 in shot mode: still image)
     internal float TimeMs => (float)_timeMs;
@@ -134,7 +133,6 @@ public partial class MushTownGame : Game
         SureEnhance = sureEnhance;
         EnhanceStartStars = enhanceStartStars;
         _perf = perf; // --perf: the live performance overlay (GamePerf.cs); a --shot never shows it
-        _textures = new TextureCache(shot.Path != null ? LoadTextureFile : null);
         _rng = shot.Path != null ? new Random(1) : Random.Shared;
         _swing = new SwingActions(shot.Path != null ? new Random(1) : new Random());
         _host = host;
@@ -143,6 +141,7 @@ public partial class MushTownGame : Game
         _deathHost.Add(new Rect(new Rectangle(0, 0, GameWidth, GameHeight))); // the popup root covers the screen; BuildDeathScene only refills its children
         _panelHosts = new[] { _invHost, _statHost, _skillHost, _questHost, _settingsHost, _shopHost }; // the panel-id order the Z row and the hit lookups use
         _assetsDir = FindAssetsDir();
+        _resources = new TextureResources(_assetsDir, shot.Path != null, () => GraphicsDevice);
         _settingsPath = Path.Combine(Path.GetDirectoryName(_assetsDir)!, "data", "settings.json");
         OpenPerfLog(); // --perf: start the run's perf log (no-op without --perf or in a --shot)
         _statDesc = LoadJson<StatDescData>(Path.Combine(_assetsDir, "ui", "stat_desc.json"));
@@ -212,6 +211,7 @@ public partial class MushTownGame : Game
         // them children of the world root, ticked in this order (the pooled ones
         // in spawn order). Camera and audio ride the tree but do not tick.
         _flow.Add(_loading);
+        _flow.Add(_resources);
         var player = new GameObject();
         player.Add(_air); // before the mover: its fall cap is set before the feet fall
         player.Add(_mover);
@@ -223,7 +223,7 @@ public partial class MushTownGame : Game
         _world.AddChild(cam);
         _world.AddChild(_audio); // the music player component
         RegisterWorldEvents();
-        Exiting += (_, _) => { SaveChara(); _assetLoader?.Stop(); _net?.Dispose(); _server?.Dispose(); };
+        Exiting += (_, _) => { SaveChara(); _resources.Stop(); _net?.Dispose(); _server?.Dispose(); };
     }
 
     // A game event for the player: it goes to the log file and to the chat
@@ -446,12 +446,7 @@ public partial class MushTownGame : Game
         _fade = new RenderTarget2D(GraphicsDevice, FadeW, FadeH);
 
         if (_shot.Path == null)
-        {
-            _textureFallback = new Texture2D(GraphicsDevice, 1, 1);
-            _textureFallback.SetData(new[] { Color.Transparent });
-            _textures.Fallback = _textureFallback;
-            _assetLoader = new AssetLoader(_assetsDir, _textures);
-        }
+            _resources.Start();
 
         if (_shot.Path == null && _screen == Screen.Game) // a CLI session (--host/--join) goes straight to the world
             LoadWorldAssets();

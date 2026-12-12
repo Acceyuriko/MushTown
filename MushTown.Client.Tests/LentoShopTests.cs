@@ -129,7 +129,7 @@ public class LentoShopTests
         GC.SuppressFinalize(texture);
         type.GetField("width", BindingFlags.Instance | BindingFlags.NonPublic)!.SetValue(texture, 32);
         type.GetField("height", BindingFlags.Instance | BindingFlags.NonPublic)!.SetValue(texture, 32);
-        TestGame.Get<TextureCache>(game, "_textures")[$"npc/{npc}.png"] = texture;
+        TestGame.Get<TextureResources>(game, "_resources").Textures[$"npc/{npc}.png"] = texture;
         TestGame.Get<Dictionary<int, NpcData>>(game, "_npcs").Add(npc, new NpcData { NpcId = npc, StandDelays = { 100 }, StandOrigins = { new Origin(16, 32) } });
         if (byMouse)
         {

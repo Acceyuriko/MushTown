@@ -14,7 +14,7 @@ public partial class MushTownGame
         _perfLog?.Dispose(); // --perf: flush and close the run's perf log
         if (_ui != null) _ui.Dispose(); // Initialize may have thrown before LoadMenuContent ran
         if (_pixel != null) _pixel.Dispose();
-        _textureFallback?.Dispose();
+        _resources.DisposeFallback();
         _cursorTex?.Dispose();
         foreach (var t in _hoverSet.Tex) t.Dispose();
         foreach (var t in _clickSet.Tex) t.Dispose();
@@ -98,7 +98,7 @@ public partial class MushTownGame
         LoadTexture(_loading.Current!.Frames[0]); // the first frame now, so the first loading frame is not blank (one frame for a still)
         foreach (string f in _loading.Current!.Frames) SubmitTexture(f); // the rest upload fast: no upload budget while loading
         var need = EntryTextures();
-        _assetLoader!.BeginBatch(need); // the progress bar counts this batch (loader done / total)
+        _resources.Loader!.BeginBatch(need); // the progress bar counts this batch (loader done / total)
         foreach (string image in need) SubmitTexture(image); // the world art decodes on the worker threads
         _loadBeat = 0; // a black map-change beat left over from the game must not black out the loading screen
         _screen = Screen.Loading;
@@ -121,7 +121,7 @@ public partial class MushTownGame
         foreach (string f in _loading.Current!.Frames)
         {
             if (_textures.Remove(f, out var tex)) tex.Dispose();
-            _assetLoader!.Forget(f);
+            _resources.Loader!.Forget(f);
         }
         _loading.Clear();
         _screen = Screen.Game;
