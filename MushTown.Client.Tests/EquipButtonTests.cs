@@ -109,7 +109,7 @@ public class EquipButtonTests
             var pages = new (Action Show, (string Name, int X, int Y, int W, int H)[] Buttons)[]
             {
                 (() => { }, new[] { ("titleSkin", 11, 414, 84, 23), ("preset1", 184, 379, 18, 18), ("preset2", 214, 379, 18, 18), ("preset3", 244, 379, 18, 18), ("presetApply", 282, 376, 58, 25) }),
-                (rig.Equip.ShowPet, new[] { ("petPouch", 27, 389, 190, 29), ("hpUp", 258, 388, 21, 23), ("hpDown", 235, 388, 21, 23), ("mpUp", 317, 388, 21, 23), ("mpDown", 294, 388, 21, 23), ("petCure", 320, 276, 24, 16) }),
+                (rig.Equip.ShowPet, new[] { ("petPouch", 27, 389, 190, 29), ("petCure", 320, 276, 24, 16) }),
                 (rig.Equip.ShowOutfits, new[] { ("coordiPreset", 255, 414, 101, 23), ("beautySalon", 11, 414, 101, 23), ("effectSetting", 248, 376, 92, 25) }),
                 (rig.Equip.ShowAndroid, new[] { ("androidShop", 255, 414, 101, 23) }),
             };

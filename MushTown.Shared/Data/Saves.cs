@@ -225,6 +225,8 @@ public sealed class CharaSlot
     public long Mesos { get; set; }
     public long Hp { get; set; } = Progression.MaxHp(1);
     public long Mp { get; set; } = Progression.MaxMp(1);
+    public int PetHpThreshold { get; set; } // 0..100 percent; old saves default to 0
+    public int PetMpThreshold { get; set; }
     public long Str { get; set; } = 4;
     public long Dex { get; set; } = 4;
     public long Int { get; set; } = 4;

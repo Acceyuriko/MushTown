@@ -6,7 +6,7 @@ namespace MushTown.Client;
 // The equipment window (UIEquip.img): the Equipment/Pet pages share one
 // 366x444 frame, the Outfits/Android/Damage Skin pages share the other.
 // The Equipment page shows the worn gear, the Outfits page the worn cash
-// items, the Damage Skins page its saved skins; Pet and Android stay empty.
+// items, the Damage Skins page its saved skins; the Pet page sets potion thresholds.
 public sealed class EquipWindow : UiWindow
 {
     private readonly MushTownGame _game;
@@ -67,6 +67,7 @@ public sealed class EquipWindow : UiWindow
     private enum EquipPage { Equipment, Pet, Outfits, Android, DamageSkins }
 
     private EquipPage _page = EquipPage.Equipment;
+    private readonly List<Slider> _petSliders = new();
 
     // Damage Skins page: the notice, the picked-up storage cell (delete) and
     // the double-click state. The picked-up cell is not the current skin; it
@@ -79,6 +80,7 @@ public sealed class EquipWindow : UiWindow
 
     public override void OnClosed()
     {
+        ReleasePetSliders();
         _game.ClearWornHand();
         _dmgNotice = "";
         _dmgSelCell = -1;
@@ -125,6 +127,8 @@ public sealed class EquipWindow : UiWindow
 
     public override void Build()
     {
+        ReleasePetSliders();
+        _petSliders.Clear();
         LoadArt();
         Host.Clear();
         var root = new GameObject();
@@ -199,12 +203,13 @@ public sealed class EquipWindow : UiWindow
                 root.AddChild(ImageButton(
                     new Rectangle(_lay.Get(name + "X", 0), _lay.Get(name + "Y", 0), _lay.Get(name + "W", 0), _lay.Get(name + "H", 0)),
                     "ui/equip_btn_" + name, () => { }));
+        if (_page == EquipPage.Pet && _game.Chara != null) AddPetThresholds(root);
         if (_dmgDeleteAsk) root.AddChild(DamageSkinDeleteAsk());
         else if (_dmgNotice != "") root.AddChild(DamageSkinNotice());
         Host.AddChild(root);
     }
 
-    // The official buttons of each page that the window draws but gives no job (T-20261211110132; no preset, title, beauty salon, effect or pet setting is built): they change art
+    // The official buttons of each page that the window draws but gives no job (no preset, title, beauty salon, effect, pet pouch or pet cure): they change art
     // with the mouse and a click does nothing. Their boxes are <name>X/Y/W/H in layouts/panel-equip.json, their art ui/equip_btn_<name>_n/_h/_p. The three preset buttons also
     // have a checked art (_c) that is not drawn: no preset is ever the chosen one. presetSelected (UIEquip.img/Equip/EquipTab, 23x37, origin 11,18) is the ring a chosen preset
     // wears (20x21 opaque, centred on the button), not a state of the button, so it is not drawn either. The skill ring, the Dragon and Mechanic buttons, the Union Roid button
@@ -212,10 +217,68 @@ public sealed class EquipWindow : UiWindow
     private static readonly Dictionary<EquipPage, string[]> NoJobButtons = new()
     {
         [EquipPage.Equipment] = new[] { "titleSkin", "preset1", "preset2", "preset3", "presetApply" },
-        [EquipPage.Pet] = new[] { "petPouch", "hpUp", "hpDown", "mpUp", "mpDown", "petCure" },
+        [EquipPage.Pet] = new[] { "petPouch", "petCure" },
         [EquipPage.Outfits] = new[] { "coordiPreset", "beautySalon", "effectSetting" },
         [EquipPage.Android] = new[] { "androidShop" },
     };
+
+    private static readonly string[] PetThresholdButtons = { "hpUp", "hpDown", "mpUp", "mpDown" };
+
+    private void ReleasePetSliders()
+    {
+        foreach (var slider in _petSliders) slider.Release();
+    }
+
+    public override void DragPart(bool held, int gx, int gy)
+    {
+        foreach (var slider in _petSliders) slider.Drag(held, gx);
+    }
+
+    private void AddPetThresholds(GameObject root)
+    {
+        var chara = _game.Chara!;
+        foreach (bool hp in new[] { true, false })
+        {
+            string prefix = hp ? "hp" : "mp";
+            int Value() => hp ? chara.PetHpThreshold : chara.PetMpThreshold;
+            void Set(int value)
+            {
+                if (hp) chara.PetHpThreshold = value;
+                else chara.PetMpThreshold = value;
+            }
+            void Adjust(int amount)
+            {
+                int before = Value();
+                Set(Math.Clamp(before + amount, 0, 100));
+                if (before != Value()) _game.SaveEquipChange();
+            }
+
+            foreach (var (suffix, amount) in new[] { ("Up", 1), ("Down", -1) })
+            {
+                string name = prefix + suffix;
+                root.AddChild(ImageButton(new Rectangle(_lay.Get(name + "X", 0), _lay.Get(name + "Y", 0),
+                    _lay.Get(name + "W", 0), _lay.Get(name + "H", 0)), "ui/equip_btn_" + name, () => Adjust(amount)));
+            }
+            var number = new GameObject { NoHit = true };
+            number.Add(new Rect(new Rectangle(_lay.Get(prefix + "ValueX", 0), _lay.Get("petValueY", 0),
+                _lay.Get("petValueW", 0), _lay.Get("petValueH", 0))));
+            number.Add(new Text { Value = () => Value().ToString(), Align = TextAlign.Center, Ink = new Color(45, 55, 57) });
+            root.AddChild(number);
+
+            int x = _lay.Get(prefix + "SliderX", 0), y = _lay.Get("petSliderY", 0);
+            int w = _lay.Get("petSliderW", 0), h = _lay.Get("petSliderH", 0), knob = _lay.Get("petSliderKnob", 0);
+            var line = new GameObject { NoHit = true };
+            line.Add(new Rect(new Rectangle(x, y + (h - _lay.Get("petSliderLineH", 0)) / 2, w, _lay.Get("petSliderLineH", 0))));
+            line.Add(new Round(_lay.Get("petSliderLineH", 0) / 2, new Color(128, 149, 133)));
+            root.AddChild(line);
+            var track = new GameObject();
+            track.Add(new Rect(new Rectangle(x, y, w, h)));
+            var slider = track.Add(new Slider(() => Value(), Set, _game.SaveEquipChange, knob));
+            track.Add(new Button { Kind = ButtonKind.Click, OnClick = () => slider.Grab(Scene.LastClick.X) });
+            _petSliders.Add(slider);
+            root.AddChild(track);
+        }
+    }
 
     private string PageArt() => _page switch
     {
@@ -696,6 +759,7 @@ public sealed class EquipWindow : UiWindow
     private void SetPage(EquipPage page)
     {
         if (_page == page) return;
+        ReleasePetSliders();
         _game.ClearWornHand();
         _page = page;
         Pos = ClampPos(Pos); // back on the Equipment page the totem window must fit
@@ -723,7 +787,7 @@ public sealed class EquipWindow : UiWindow
             "wm_pop_no_n.png", "wm_pop_no_h.png", "wm_pop_no_p.png",
         })
             _game.LoadTexture("ui/" + f);
-        foreach (string name in NoJobButtons.Values.SelectMany(n => n))
+        foreach (string name in NoJobButtons.Values.SelectMany(n => n).Concat(PetThresholdButtons))
             foreach (string s in new[] { "n", "h", "p" })
                 _game.LoadTexture($"ui/equip_btn_{name}_{s}.png");
         for (int t = 0; t < 2; t++)

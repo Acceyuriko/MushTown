@@ -221,16 +221,7 @@ public static partial class Export
         }
         long? price = PriceOf(pinfo);
         string icon = $"Consume/0200.img/{key}/info/icon";
-        string? originalIcon = id == ItemData.PowerElixir
-            ? Path.Combine(AppContext.BaseDirectory, "Export", "art", $"{id}.png")
-            : null;
-        int iconWidth;
-        if (originalIcon != null)
-        {
-            using var image = System.Drawing.Image.FromFile(originalIcon);
-            iconWidth = image.Width;
-        }
-        else iconWidth = UiPng.Width(item, "Item", icon);
+        int iconWidth = UiPng.Width(item, "Item", icon);
         var data = new ItemData
         {
             ItemId = id,
@@ -263,8 +254,7 @@ public static partial class Export
             return false;
         }
         string iconOut = Path.Combine(outDir, data.Image);
-        if (originalIcon != null) File.Copy(originalIcon, iconOut, overwrite: true);
-        else if (!UiPng.Save(item, "Item", icon, iconOut)) return false;
+        if (!UiPng.Save(item, "Item", icon, iconOut)) return false;
         WriteJson(Path.Combine(outDir, "item", $"{id}.json"), data);
         return true;
     }

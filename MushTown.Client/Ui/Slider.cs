@@ -72,7 +72,10 @@ public sealed class Slider : Component, IDrawable
     private void Follow(int gx)
     {
         var s = Owner.Get<Rect>()!.Screen;
-        _set(VolumeAt(gx - s.X, s.Width, _knobSize));
+        int next = VolumeAt(gx - s.X, s.Width, _knobSize);
+        // A short track shares one knob position between several values. Grabbing that position must not change the exact value set by +/-.
+        if (_volume() is int current && gx - s.X == KnobX(current, s.Width, _knobSize) + _knobSize / 2) return;
+        _set(next);
     }
 
     internal Rectangle KnobBounds(int volume)

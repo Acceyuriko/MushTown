@@ -145,6 +145,43 @@ public class LiveSessionTests
     }
 
     [TestMethod]
+    public void PetThresholds_SaveOnButtonAndDragInLiveSession()
+    {
+        string dir = NewData();
+        try
+        {
+            using var game = Open(dir);
+            try
+            {
+                Call(game, "PickSave", 0);
+                Call(game, "StartGame", "host");
+                FinishLoading(game);
+                var scene = Field<Scene>(game, "_uiScene");
+                var equip = UiWindow.List.OfType<EquipWindow>().Last();
+                equip.Scene = scene;
+                equip.Pos = new Point(500, 162);
+                equip.Show = true;
+                equip.ShowPet();
+                scene.Move(equip.Host, 10000);
+                equip.Host.Enabled = true;
+                equip.Sync();
+                scene.Layout();
+                scene.Click(500 + 268, 162 + 398); // HP +: saves immediately
+                var saved = SaveStore.Load(Path.Combine(dir, "saves.json")).Saves[0]!.Slots[0]!;
+                Assert.AreEqual(1, saved.PetHpThreshold);
+                Assert.AreEqual(0, saved.PetMpThreshold);
+                scene.Click(500 + 294, 162 + 419);
+                equip.DragPart(false, 500 + 600, 0); // MP to 100: saves on release
+                saved = SaveStore.Load(Path.Combine(dir, "saves.json")).Saves[0]!.Slots[0]!;
+                Assert.AreEqual(1, saved.PetHpThreshold);
+                Assert.AreEqual(100, saved.PetMpThreshold);
+            }
+            finally { game.ExitSession(); }
+        }
+        finally { Directory.Delete(dir, true); }
+    }
+
+    [TestMethod]
     public void OccupiedPortLeavesCharsWithErrorAndEnterCanRetry()
     {
         string dir = NewData();

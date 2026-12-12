@@ -24,9 +24,12 @@ public class PotionExportTests
             var elixir = Exported(ItemData.PowerElixir);
             Assert.AreEqual((100, 100, 0L, 0L, 2500L), (elixir.HpR, elixir.MpR, elixir.Hp, elixir.Mp, elixir.Price));
             Assert.AreEqual("item/2000005.png", elixir.Image);
-            Assert.AreEqual(28, elixir.IconW);
-            byte[] original = File.ReadAllBytes(Path.Combine(AppContext.BaseDirectory, "Export", "art", "2000005.png"));
-            CollectionAssert.AreEqual(original, File.ReadAllBytes(Path.Combine(output.FullName, elixir.Image)));
+            Assert.AreEqual(32, elixir.IconW);
+            string wzIcon = Path.Combine(output.FullName, "wz-elixir.png");
+            Assert.IsTrue(UiPng.Save(items, "Item", "Consume/0200.img/02000005/info/icon", wzIcon));
+            byte[] elixirPng = File.ReadAllBytes(Path.Combine(output.FullName, elixir.Image));
+            CollectionAssert.AreEqual(File.ReadAllBytes(wzIcon), elixirPng);
+            Assert.AreEqual(32, BinaryPrimitives.ReadInt32BigEndian(elixirPng.AsSpan(20, 4)));
 
             var red = Exported(ItemData.RedPotion);
             Assert.AreEqual((50L, 0L, 0, 0, 3L), (red.Hp, red.Mp, red.HpR, red.MpR, red.Price));
