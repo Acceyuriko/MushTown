@@ -161,7 +161,7 @@ public class SettingsWindowTests
         var game = TestGame.Loaded("settings-window.png", new CharaSlot());
         if (path != null)
         {
-            TestGame.Set(game, "_settingsPath", path);
+            TestGame.Get<CharaSession>(game, "_session").SettingsPath = path;
             TestGame.Call(game, "LoadSettings");
         }
         SceneOf(game).Add(Host(game));

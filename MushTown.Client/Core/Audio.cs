@@ -12,7 +12,7 @@ public partial class MushTownGame
     private readonly Dictionary<string, SoundEffect?> _enhanceSfx = new(); // the enhancement show sounds, read on first use
     private readonly Dictionary<string, (SoundEffect Effect, SoundEffectInstance Instance)> _enhanceLoops = new(); // the full-screen loops, held only while a show runs
     private int _sfxVol = 80;
-    private readonly string _settingsPath;
+    private string _settingsPath { get => _session.SettingsPath; set => _session.SettingsPath = value; }
     private GameSettings _settings = new();
 
     private void LoadAudio()

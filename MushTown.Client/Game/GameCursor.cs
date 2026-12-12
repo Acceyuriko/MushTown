@@ -101,7 +101,7 @@ public partial class MushTownGame
     // picked up) keeps the grab anywhere.
     private void SyncCursorState(float dtMs)
     {
-        bool pressed = Mouse.GetState().LeftButton == ButtonState.Pressed;
+        bool pressed = _readMouse().LeftButton == ButtonState.Pressed;
         int want = CursorAnim.Select(_hoverId, _hoverGrab, CursorFree, pressed, _hoverNpc);
         if (_cursor.Tick(want, CursorData(want), dtMs)) ApplyCursor();
     }

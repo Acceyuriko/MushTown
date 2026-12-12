@@ -11,7 +11,7 @@ namespace MushTown.Client;
 // submits just the one set it picked.
 public partial class MushTownGame
 {
-    private string? _pendingMode; // "host" or the join IP, kept until the loading screen finishes
+    private string? _pendingMode { get => _session.PendingMode; set => _session.PendingMode = value; }
 
     private void LoadLoadingSets() =>
         _loading.Sets = LoadJson<LoadingSetsData>(Path.Combine(_assetsDir, "ui", "loadbg", "sets.json"));

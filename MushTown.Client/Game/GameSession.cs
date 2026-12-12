@@ -22,6 +22,13 @@ public partial class MushTownGame
         base.UnloadContent();
     }
 
+    internal void ExitSession()
+    {
+        SaveChara();
+        _resources.Stop();
+        _network.Dispose();
+    }
+
     // One sink for the log files. Socket threads call it too, so a dead disk
     // must never throw here: the write is best-effort.
     private void GameLog(string line)
@@ -93,7 +100,7 @@ public partial class MushTownGame
         var chara = _save!.Slots[_slot]!;
         GameLog($"{chara.Name} entered the game ({_pendingMode})");
         _localWorld = null; ClearMobs(); ClearDrops(); DropNumbers(); DropFx(); _fighter.Reset(); _hiddenSummons.Clear(); _hurt.Clear(); // net: the server pushes mobs
-        var kb = Keyboard.GetState(); // menu trips don't track game keys: seed edges from live state
+        var kb = _readKeyboard(); // menu trips don't track game keys: seed edges from live state
         _input.Seed(kb);
         ReseedPortalState(); // the arrival spot, not the old one
         RefreshStats(); // a new character's FullPool must be real before the first frame draws (Update only clamps one frame later)
@@ -148,7 +155,7 @@ public partial class MushTownGame
         DropFx();
         _fighter.Reset(); _hiddenSummons.Clear();
         ZeroCamera(); // no map behind the select screen anymore
-        var kb = Keyboard.GetState(); // held Enter/Back must not fall through as a fresh press
+        var kb = _readKeyboard(); // held Enter/Back must not fall through as a fresh press
         _enterWasDown = kb.IsKeyDown(Keys.Enter);
         _backWasDown = kb.IsKeyDown(Keys.Back);
         _backTimer = 0;

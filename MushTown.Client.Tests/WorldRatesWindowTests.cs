@@ -23,7 +23,7 @@ public class WorldRatesWindowTests
         {
             using (var game = TestGame.Loaded("world-rates.png", new CharaSlot()))
             {
-                TestGame.Set(game, "_settingsPath", path);
+                TestGame.Get<CharaSession>(game, "_session").SettingsPath = path;
                 TestGame.Call(game, "LoadSettings");
                 var tracks = Tracks(BuildRates(game));
                 Click(game, tracks[0], high: false);
@@ -36,7 +36,7 @@ public class WorldRatesWindowTests
                 Assert.AreEqual(expected, CurrentRates(game));
             }
             using var restarted = TestGame.Loaded("world-rates-restarted.png", new CharaSlot());
-            TestGame.Set(restarted, "_settingsPath", path);
+            TestGame.Get<CharaSession>(restarted, "_session").SettingsPath = path;
             TestGame.Call(restarted, "LoadSettings");
             restarted.OpenSettings();
             Assert.AreEqual(new WorldRates(5, 100, 5), CurrentRates(restarted));
@@ -70,7 +70,7 @@ public class WorldRatesWindowTests
             }
             else
             {
-                TestGame.Set(game, "_settingsPath", path);
+                TestGame.Get<CharaSession>(game, "_session").SettingsPath = path;
                 TestGame.Set(game, "_mapId", 450001000);
                 TestGame.Call(game, "StartLocalWorld");
             }
@@ -200,7 +200,7 @@ public class WorldRatesWindowTests
             using var game = TestGame.Loaded("disconnected-world-rates.png", new CharaSlot());
             using var guest = new NetClient(_ => { });
             using var server = ConnectGuest(guest);
-            TestGame.Set(game, "_settingsPath", path);
+            TestGame.Get<CharaSession>(game, "_session").SettingsPath = path;
             TestGame.Call(game, "LoadSettings");
             TestGame.Call(game, "SetVolume", true, 31);
             TestGame.Call(game, "SetVolume", false, 43);

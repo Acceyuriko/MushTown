@@ -21,6 +21,10 @@ public partial class MushTownGame : Game
 
     private readonly GraphicsDeviceManager _graphics;
     private readonly string _assetsDir;
+    private readonly string _dataDir;
+    private readonly CharaSession _session = new();
+    private Func<KeyboardState> _readKeyboard = Keyboard.GetState;
+    private Func<MouseState> _readMouse = Mouse.GetState;
     private readonly ShotOptions _shot; // what the --shot asks for (Path null: no shot)
     private bool _shotDone; // the shot is saved: RunHidden stops
     private readonly bool _host;
@@ -127,6 +131,9 @@ public partial class MushTownGame : Game
     internal int EnhanceStartStars { get; }
 
     public MushTownGame(ShotOptions shot, bool host, string? joinHost, bool perf = false, bool sureEnhance = false, int enhanceStartStars = 0)
+        : this(shot, host, joinHost, perf, sureEnhance, enhanceStartStars, null) { }
+
+    internal MushTownGame(ShotOptions shot, bool host, string? joinHost, bool perf, bool sureEnhance, int enhanceStartStars, string? dataDir)
     {
         _shot = shot;
         SureEnhance = sureEnhance;
@@ -140,8 +147,9 @@ public partial class MushTownGame : Game
         _deathHost.Add(new Rect(new Rectangle(0, 0, GameWidth, GameHeight))); // the popup root covers the screen; BuildDeathScene only refills its children
         _panelHosts = new[] { _invHost, _statHost, _skillHost, _questHost, _settingsHost, _shopHost }; // the panel-id order the Z row and the hit lookups use
         _assetsDir = FindAssetsDir();
+        _dataDir = dataDir ?? Path.Combine(Path.GetDirectoryName(_assetsDir)!, "data");
         _resources = new TextureResources(_assetsDir, shot.Path != null, () => GraphicsDevice);
-        _settingsPath = Path.Combine(Path.GetDirectoryName(_assetsDir)!, "data", "settings.json");
+        _settingsPath = Path.Combine(_dataDir, "settings.json");
         OpenPerfLog(); // --perf: start the run's perf log (no-op without --perf or in a --shot)
         _statDesc = LoadJson<StatDescData>(Path.Combine(_assetsDir, "ui", "stat_desc.json"));
         _bgm = new BgmPlayer(Path.Combine(_assetsDir, "sound"), _shot.Path != null);
@@ -212,6 +220,7 @@ public partial class MushTownGame : Game
         _flow.Add(_loading);
         _flow.Add(_resources);
         _flow.Add(_network);
+        _flow.Add(_session);
         var player = new GameObject();
         player.Add(_air); // before the mover: its fall cap is set before the feet fall
         player.Add(_mover);
@@ -223,7 +232,7 @@ public partial class MushTownGame : Game
         _world.AddChild(cam);
         _world.AddChild(_audio); // the music player component
         RegisterWorldEvents();
-        Exiting += (_, _) => { SaveChara(); _resources.Stop(); _network.Dispose(); };
+        Exiting += (_, _) => ExitSession();
     }
 
     // A game event for the player: it goes to the log file and to the chat
@@ -512,8 +521,12 @@ public partial class MushTownGame : Game
         LoadTexture(_map.MiniMap.Image);
     }
 
-    protected override void Update(GameTime gameTime)
+    protected override void Update(GameTime gameTime) => UpdateFrame(gameTime, Keyboard.GetState, Mouse.GetState);
+
+    internal void UpdateFrame(GameTime gameTime, Func<KeyboardState> readKeyboard, Func<MouseState> readMouse)
     {
+        _readKeyboard = readKeyboard;
+        _readMouse = readMouse;
         PerfUpdateStart(); // frame clock: the upload budget below and the overlay both need it
         PerfPump(); // upload the finished decodes: fill the rest of the frame in game, no cap on the loading screen
         if (_shot.Path == null && _firstFrameDrawn && !_bgmStarted)
@@ -539,7 +552,7 @@ public partial class MushTownGame : Game
 
         RefreshStats(); // one snapshot per frame: panels, movement and damage all read it
         var frame = new FrameInput();
-        if (!UpdateInput(gameTime, Keyboard.GetState(), Mouse.GetState(), ref frame)) { base.Update(gameTime); return; } // an Esc closed a layer: nothing else runs this frame
+        if (!UpdateInput(gameTime, _readKeyboard(), _readMouse(), ref frame)) { base.Update(gameTime); return; } // an Esc closed a layer: nothing else runs this frame
         UpdateHudFrame(gameTime, ref frame);
 
         _timeMs = gameTime.TotalGameTime.TotalMilliseconds;

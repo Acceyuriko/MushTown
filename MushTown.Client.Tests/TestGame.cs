@@ -36,8 +36,8 @@ internal static class TestGame
         var game = new MushTownGame(new ShotOptions { Path = shotName }, false, null, false, sureEnhance, startStars);
         var save = new SaveData();
         save.Slots[0] = chara;
-        Set(game, "_save", save);
-        Set(game, "_slot", 0);
+        Get<CharaSession>(game, "_session").Save = save;
+        Get<CharaSession>(game, "_session").Slot = 0;
         Call(game, "LoadManifest");
         Call(game, "LoadItemDefs");
         Call(game, "LoadSkillDefs");

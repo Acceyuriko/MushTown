@@ -14,11 +14,11 @@ public partial class MushTownGame
     private enum Screen { Saves, Server, Chars, Job, Setup, Loading, Game }
 
     private Screen _screen = Screen.Game;
-    private SaveStore _store = new();
-    private string _savesPath = "";
-    private SaveData? _save;
-    private int _saveSlot;
-    private int _slot;
+    private SaveStore _store { get => _session.Store; set => _session.Store = value; }
+    private string _savesPath { get => _session.SavesPath; set => _session.SavesPath = value; }
+    private SaveData? _save { get => _session.Save; set => _session.Save = value; }
+    private int _saveSlot { get => _session.SaveSlot; set => _session.SaveSlot = value; }
+    private int _slot { get => _session.Slot; set => _session.Slot = value; }
     private string? _hostPick; // null = this PC (host here), else the LAN IP to join
     private Task<List<FoundHost>>? _scanTask; // a running LAN scan (UpdateServer collects it; shots never start one)
     private List<FoundHost> _hosts = new();
@@ -74,8 +74,7 @@ public partial class MushTownGame
             throw new InvalidDataException("save names/buttons drifted from MaxSaves");
         if (PageSlots * Pages != SaveStore.MaxCharas)
             throw new InvalidDataException("char pages drifted from MaxCharas");
-        string dataDir = Path.Combine(Path.GetDirectoryName(_assetsDir)!, "data");
-        _savesPath = Path.Combine(dataDir, "saves.json");
+        _savesPath = Path.Combine(_dataDir, "saves.json");
         Window.TextInput += (_, e) => MenuTextInput(e.Character);
         if (_shot.Path == null && !_host && _joinHost == null) // real menu session only: CLI never touches saves
         {
@@ -117,12 +116,12 @@ public partial class MushTownGame
     {
         _hoverGrab = false; // menus have nothing to pick up
         _hoverNpc = false; // the game's NPC hover ends with the game
-        var ms = Mouse.GetState();
+        var ms = _readMouse();
         var (gx, gy) = MouseGamePos(ms);
         bool click = ClickEdge(ms);
         bool held = ms.LeftButton == ButtonState.Pressed;
 
-        var kb = Keyboard.GetState();
+        var kb = _readKeyboard();
         bool enter = kb.IsKeyDown(Keys.Enter) && !_enterWasDown;
         _enterWasDown = kb.IsKeyDown(Keys.Enter);
         bool esc = kb.IsKeyDown(Keys.Escape) && !_escWasDown;

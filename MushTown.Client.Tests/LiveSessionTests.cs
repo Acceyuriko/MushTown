@@ -1,0 +1,244 @@
+using System.Net;
+using System.Net.Sockets;
+using System.Reflection;
+using Microsoft.Xna.Framework;
+using Microsoft.Xna.Framework.Input;
+using MushTown.Shared;
+
+namespace MushTown.Client.Tests;
+
+[TestClass]
+public class LiveSessionTests
+{
+    private sealed class LiveGame : MushTownGame
+    {
+        public LiveGame(string dataDir, bool host = false, ShotOptions? shot = null)
+            : base(shot ?? new ShotOptions(), host, null, false, false, 0, dataDir) { }
+        protected override void Update(GameTime gameTime) { }
+        protected override void Draw(GameTime gameTime) { }
+    }
+
+    private static object? Call(MushTownGame game, string name, params object?[] args) =>
+        typeof(MushTownGame).GetMethod(name, BindingFlags.Instance | BindingFlags.NonPublic)!.Invoke(game, args);
+
+    private static T Field<T>(MushTownGame game, string name) =>
+        (T)typeof(MushTownGame).GetField(name, BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(game)!;
+
+    private static string Screen(MushTownGame game) => Field<object>(game, "_screen").ToString()!;
+
+    private static string NewData(int map = SaveStore.StartMap, int x = 10, int y = 20)
+    {
+        string dir = Path.Combine(Path.GetTempPath(), "mushtown-live-" + Guid.NewGuid());
+        Directory.CreateDirectory(dir);
+        var store = new SaveStore();
+        var chara = store.CreateChara(0, 0, "TestMage", StatTables.FirePoisonMage);
+        chara.Map = map;
+        chara.X = x;
+        chara.Y = y;
+        store.Save(Path.Combine(dir, "saves.json"));
+        GameSettings.Save(Path.Combine(dir, "settings.json"), settings => { settings.Bgm = 31; settings.Sfx = 43; });
+        return dir;
+    }
+
+    private static LiveGame Open(string dataDir, bool host = false, ShotOptions? shot = null)
+    {
+        UiWindow.List.Clear();
+        var game = new LiveGame(dataDir, host, shot);
+        game.RunOneFrame();
+        return game;
+    }
+
+    private static void Frame(LiveGame game, params Keys[] keys) =>
+        game.UpdateFrame(new GameTime(TimeSpan.Zero, TimeSpan.FromMilliseconds(16)), () => new KeyboardState(keys), () => new MouseState());
+
+    private static void FinishLoading(LiveGame game, bool firstEntry = true)
+    {
+        var resources = Field<TextureResources>(game, "_resources");
+        var loader = resources.Loader!;
+        if (firstEntry)
+        {
+            Assert.IsTrue(loader.BatchTotal > 0);
+            Assert.AreEqual(0, loader.BatchDone);
+        }
+        Call(game, "UpdateLoading", 399f);
+        Assert.AreEqual("Loading", Screen(game));
+        var timeout = System.Diagnostics.Stopwatch.StartNew();
+        while (loader.BatchDone < loader.BatchTotal && timeout.Elapsed < TimeSpan.FromMinutes(3))
+        {
+            Call(game, "PerfPump");
+            Thread.Yield();
+        }
+        Assert.AreEqual(loader.BatchTotal, loader.BatchDone, "entry textures did not upload");
+        Assert.AreEqual("Loading", Screen(game));
+        Call(game, "UpdateLoading", 1f);
+        Assert.AreEqual("Game", Screen(game));
+    }
+
+    [TestMethod]
+    public void MenuEntryLoadsAndReturnAndExitSaveRealPosition()
+    {
+        // The character starts on the flat platform in the neighbouring map, not the default town.
+        const int savedMap = 450001010;
+        const int savedX = -255, savedY = 47;
+        string dir = NewData(savedMap, savedX, savedY);
+        try
+        {
+            using var game = Open(dir);
+            bool exited = false;
+            try
+            {
+                Assert.AreEqual("Saves", Screen(game));
+                Assert.AreEqual(31, Field<BgmPlayer>(game, "_bgm").Volume);
+                Assert.AreEqual(43, Field<int>(game, "_sfxVol"));
+                Call(game, "PickSave", 0);
+                var loaded = Field<CharaSession>(game, "_session").Save!.Slots[0]!;
+                Assert.AreEqual(savedMap, loaded.Map);
+                Assert.AreEqual(savedX, loaded.X);
+                Assert.AreEqual(savedY, loaded.Y);
+                Call(game, "StartGame", "host");
+                Assert.AreEqual("Loading", Screen(game));
+                Assert.AreEqual(savedMap, Field<int>(game, "_mapId"));
+                var mover = Field<PlayerMover>(game, "_mover");
+                Assert.AreEqual((float)savedX, mover.X);
+                Assert.AreEqual((float)savedY, mover.Y);
+                FinishLoading(game);
+                Assert.AreEqual(savedMap, Field<int>(game, "_mapId"));
+                Assert.AreEqual((float)savedX, mover.X);
+                Assert.AreEqual((float)savedY, mover.Y);
+                using (var peer = new MushTown.Server.NetClient(_ => { }))
+                {
+                    peer.Connect("127.0.0.1");
+                    Frame(game);
+                    RemoteEvent state = default;
+                    int playerId = Field<NetworkSession>(game, "_network").Client!.PlayerId;
+                    Assert.IsTrue(SpinWait.SpinUntil(() => peer.TryTake(out state) && !state.Gone && state.Id == playerId, 5000));
+                    Assert.AreEqual(savedMap, state.Map);
+                    Assert.AreEqual(mover.X, state.X);
+                    Assert.AreEqual(mover.Y, state.Y);
+                }
+                mover.X = -220;
+                mover.Y = 47;
+                Call(game, "ToChars");
+                Assert.AreEqual("Chars", Screen(game));
+                var saved = SaveStore.Load(Path.Combine(dir, "saves.json")).Saves[0]!.Slots[0]!;
+                Assert.AreEqual(savedMap, saved.Map);
+                Assert.AreEqual(-220, saved.X);
+                Assert.AreEqual(47, saved.Y);
+                Call(game, "StartGame", "host");
+                Assert.AreEqual(savedMap, Field<int>(game, "_mapId"));
+                Assert.AreEqual(-220f, mover.X);
+                Assert.AreEqual(47f, mover.Y);
+                FinishLoading(game, firstEntry: false);
+                mover.X = -200;
+                mover.Y = 47;
+                game.ExitSession();
+                exited = true;
+                saved = SaveStore.Load(Path.Combine(dir, "saves.json")).Saves[0]!.Slots[0]!;
+                Assert.AreEqual(savedMap, saved.Map);
+                Assert.AreEqual(-200, saved.X);
+                Assert.AreEqual(47, saved.Y);
+                Assert.IsTrue(SpinWait.SpinUntil(() => !Field<NetworkSession>(game, "_network").Client!.Connected, 5000));
+            }
+            finally { if (!exited) game.ExitSession(); }
+        }
+        finally { Directory.Delete(dir, true); }
+    }
+
+    [TestMethod]
+    public void OccupiedPortLeavesCharsWithErrorAndEnterCanRetry()
+    {
+        string dir = NewData();
+        try
+        {
+            using var game = Open(dir);
+            try
+            {
+                Call(game, "PickSave", 0);
+                Call(game, "EnterChars", (object?)null);
+                var listener = new TcpListener(IPAddress.Any, Net.Port) { ExclusiveAddressUse = true };
+                listener.Start();
+                try
+                {
+                    Frame(game);
+                    Frame(game, Keys.Enter);
+                    Assert.AreEqual("Chars", Screen(game));
+                    string error = Field<string>(game, "_error");
+                    StringAssert.Contains(error, "cannot host");
+                    var menu = Field<Scene>(game, "_menuScene");
+                    Assert.AreSame(menu, Field<SceneManager>(game, "_scenes").Current);
+                    var roots = (List<GameObject>)typeof(Scene).GetField("_roots", BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(menu)!;
+                    var textField = typeof(CenterText).GetField("_text", BindingFlags.Instance | BindingFlags.NonPublic)!;
+                    Assert.IsTrue(roots.SelectMany(root => root.Components).OfType<CenterText>()
+                        .Any(text => ((Func<string>)textField.GetValue(text)!)() == error));
+                    var network = Field<NetworkSession>(game, "_network");
+                    Assert.IsNull(network.Client);
+                    Assert.IsNull(network.Server);
+                }
+                finally { listener.Stop(); }
+                Frame(game);
+                Frame(game, Keys.Enter);
+                Assert.AreEqual("Loading", Screen(game));
+                FinishLoading(game);
+            }
+            finally { game.ExitSession(); }
+        }
+        finally { Directory.Delete(dir, true); }
+    }
+
+    [TestMethod]
+    public void CliPortFailureAndMissingMapKeepTheirOriginalErrors()
+    {
+        string dir = NewData();
+        try
+        {
+            var listener = new TcpListener(IPAddress.Any, Net.Port) { ExclusiveAddressUse = true };
+            listener.Start();
+            try
+            {
+                UiWindow.List.Clear();
+                using var cli = new LiveGame(dir, host: true);
+                var error = Assert.ThrowsException<IOException>(() => cli.RunOneFrame());
+                StringAssert.Contains(error.Message, "cannot host");
+            }
+            finally { listener.Stop(); }
+
+            using var menu = Open(dir);
+            try
+            {
+                Call(menu, "PickSave", 0);
+                Call(menu, "EnterChars", (object?)null);
+                Field<CharaSession>(menu, "_session").Save!.Slots[0]!.Map = int.MaxValue;
+                Frame(menu);
+                Assert.ThrowsException<FileNotFoundException>(() => Frame(menu, Keys.Enter));
+            }
+            finally { menu.ExitSession(); }
+        }
+        finally { Directory.Delete(dir, true); }
+    }
+
+    [TestMethod]
+    public void CliHostEntersWithoutSaveAndShotNeverWritesSave()
+    {
+        string dir = NewData();
+        try
+        {
+            string path = Path.Combine(dir, "saves.json");
+            byte[] before = File.ReadAllBytes(path);
+            using (var game = Open(dir, host: true))
+            {
+                Assert.AreEqual("Game", Screen(game));
+                Assert.IsTrue(Field<NetworkSession>(game, "_network").Client!.Connected);
+                Assert.IsNull(Field<CharaSession>(game, "_session").Save);
+                game.ExitSession();
+            }
+            CollectionAssert.AreEqual(before, File.ReadAllBytes(path));
+            using (var shot = Open(dir, shot: new ShotOptions { Path = Path.Combine(dir, "hud.png"), Screen = "hud" }))
+            {
+                Call(shot, "SaveChara");
+                shot.ExitSession();
+            }
+            CollectionAssert.AreEqual(before, File.ReadAllBytes(path));
+        }
+        finally { Directory.Delete(dir, true); }
+    }
+}

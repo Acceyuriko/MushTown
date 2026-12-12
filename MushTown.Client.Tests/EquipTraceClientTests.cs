@@ -27,8 +27,8 @@ public class EquipTraceClientTests
         var game = new MushTownGame(new ShotOptions { Path = "equip-trace.png" }, false, null);
         var save = new SaveData();
         save.Slots[0] = chara;
-        SetField(game, "_save", save);
-        SetField(game, "_slot", 0);
+        TestGame.Get<CharaSession>(game, "_session").Save = save;
+        TestGame.Get<CharaSession>(game, "_session").Slot = 0;
         SetField(game, "_mapId", MapId);
         Field<Dictionary<int, ItemData>>(game, "_items")[Glove] = new ItemData { ItemId = Glove, Name = "Glove", Slot = "Gv", ReqLevel = 140 };
         return game;
