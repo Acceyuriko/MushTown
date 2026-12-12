@@ -143,6 +143,7 @@ public partial class MushTownGame
         _shopBuybacks.Clear(); // the next character must not see this one's sold items
         _shopQtyId = 0;
         _shopNotice = "";
+        _petSlotsNotice = false;
         _shopQtyField.Unfocus();
         _shopBuilt = false;
         // In-game windows never survive the exit: a map list left open would

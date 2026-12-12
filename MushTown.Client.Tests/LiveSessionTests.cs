@@ -12,6 +12,130 @@ namespace MushTown.Client.Tests;
 public class LiveSessionTests
 {
     [TestMethod]
+    public void PetSlotsDoubleClickPersistAndRefuseAFullBag()
+    {
+        const int pet = 5002197, gear = 1802771;
+        string dir = NewData();
+        try
+        {
+            int[] uids;
+            using (var game = Open(dir))
+            {
+                try
+                {
+                    Call(game, "PickSave", 0);
+                    Call(game, "StartGame", "host");
+                    FinishLoading(game);
+                    var chara = Field<CharaSession>(game, "_session").Save!.Slots[0]!;
+                    Assert.IsTrue(Inventory.Add(chara, "cash", pet, 4));
+                    uids = chara.CashPieces!.Where(p => p.ItemId == pet).Select(p => p.Uid).ToArray();
+                    TestGame.Set(game, "_showInv", true);
+                    TestGame.Set(game, "_invTab", 4);
+                    Call(game, "SyncLayers", (object?)null);
+                    Point bag = Field<Point>(game, "_invPos");
+                    void ClickBag(int cell, double time)
+                    {
+                        TestGame.Set(game, "_timeMs", time);
+                        Call(game, "UpdateHudClick", bag.X + 28 + cell * 46 + 10, bag.Y + 101 + 10);
+                        Call(game, "SyncLayers", (object?)null);
+                    }
+                    for (int i = 0; i < 3; i++)
+                    {
+                        ClickBag(i, 1000 + i * 1000);
+                        ClickBag(i, 1100 + i * 1000);
+                        Assert.AreEqual(uids[i], PetEquipment.At(chara, i)!.Uid);
+                        Assert.IsNull(Inventory.FindCashPiece(chara, uids[i]));
+                    }
+                    ClickBag(3, 4000);
+                    ClickBag(3, 4100);
+                    Assert.IsTrue(Field<bool>(game, "_petSlotsNotice"));
+                    Assert.IsNotNull(Inventory.FindCashPiece(chara, uids[3]));
+                    Call(game, "ClosePetSlotsNotice");
+                    Call(game, "SortInv");
+                    CollectionAssert.AreEqual(uids.Take(3).ToArray(), chara.PetSlots!.Select(p => p!.Uid).ToArray());
+                    Assert.IsFalse(Shop.SellCashPiece(chara, uids[0], 100));
+                    Call(game, "DropFromBag", chara, "cash", pet, 1, uids[0]);
+                    Assert.AreEqual(uids[0], PetEquipment.At(chara, 0)!.Uid);
+                }
+                finally { game.ExitSession(); }
+            }
+            using (var game = Open(dir))
+            {
+                try
+                {
+                    Call(game, "PickSave", 0);
+                    Call(game, "StartGame", "host");
+                    FinishLoading(game);
+                    var chara = Field<CharaSession>(game, "_session").Save!.Slots[0]!;
+                    CollectionAssert.AreEqual(uids.Take(3).ToArray(), chara.PetSlots!.Select(p => p!.Uid).ToArray());
+                    Assert.IsNotNull(Inventory.FindCashPiece(chara, uids[3]));
+                    Assert.IsTrue(Inventory.Add(chara, "cash", gear, Inventory.Capacity - Inventory.Used(chara, "cash")));
+                    var equip = UiWindow.List.OfType<EquipWindow>().Last();
+                    equip.Show = true;
+                    equip.ShowPet();
+                    equip.Pos = new Point(500, 162);
+                    Call(game, "SyncLayers", (object?)null);
+                    void ClickPet(int slot, double time)
+                    {
+                        TestGame.Set(game, "_timeMs", time);
+                        Call(game, "UpdateHudClick", 500 + 31 + slot * 108 + 10, 162 + 114 + 10);
+                        Call(game, "SyncLayers", (object?)null);
+                    }
+                    var scene = Field<Scene>(game, "_uiScene");
+                    Assert.AreEqual(pet, scene.TopAt(541, 286)!.Get<ItemTip>()!.Id());
+                    ClickPet(0, 3000);
+                    TestGame.Set(game, "_timeMs", 3100d);
+                    Call(game, "UpdateHudClick", 500 + 200, 162 + 200);
+                    Call(game, "SyncLayers", (object?)null);
+                    ClickPet(0, 3200);
+                    Assert.AreEqual(uids[0], PetEquipment.At(chara, 0)!.Uid, "a click elsewhere breaks the double click");
+                    Assert.AreEqual("", (string)typeof(EquipWindow).GetField("_dmgNotice", BindingFlags.NonPublic | BindingFlags.Instance)!.GetValue(equip)!);
+                    ClickPet(0, 5000);
+                    ClickPet(0, 5100);
+                    Assert.AreEqual(uids[0], PetEquipment.At(chara, 0)!.Uid);
+                    Assert.AreEqual("Your CASH bag is full.", (string)typeof(EquipWindow).GetField("_dmgNotice", BindingFlags.NonPublic | BindingFlags.Instance)!.GetValue(equip)!);
+                    Assert.IsTrue(equip.EscNotice());
+                    Assert.IsTrue(Inventory.RemoveCashPiece(chara, chara.CashPieces!.First(p => p.ItemId == gear).Uid));
+                    Call(game, "SyncLayers", (object?)null);
+                    ClickPet(0, 6000);
+                    ClickPet(0, 6100);
+                    Assert.IsNull(PetEquipment.At(chara, 0));
+                    Assert.IsNotNull(Inventory.FindCashPiece(chara, uids[0]));
+                    Assert.IsTrue(Shop.SellCashPiece(chara, uids[0], 100));
+                    Assert.IsNull(PetEquipment.At(chara, 0));
+                    Assert.AreEqual(uids[1], PetEquipment.At(chara, 1)!.Uid);
+                    ClickPet(1, 7000);
+                    ClickPet(1, 7100);
+                    Assert.IsNull(PetEquipment.At(chara, 1));
+                    Assert.IsNotNull(Inventory.FindCashPiece(chara, uids[1]));
+                    Call(game, "DropFromBag", chara, "cash", pet, 1, uids[1]);
+                    Assert.IsNull(Inventory.FindCashPiece(chara, uids[1]));
+                    Assert.IsNull(PetEquipment.At(chara, 1));
+                }
+                finally { game.ExitSession(); }
+            }
+            using (var game = Open(dir))
+            {
+                try
+                {
+                    Call(game, "PickSave", 0);
+                    Call(game, "StartGame", "host");
+                    FinishLoading(game);
+                    var chara = Field<CharaSession>(game, "_session").Save!.Slots[0]!;
+                    Assert.IsNull(PetEquipment.At(chara, 0));
+                    Assert.IsNull(PetEquipment.At(chara, 1));
+                    Assert.AreEqual(uids[2], PetEquipment.At(chara, 2)!.Uid);
+                    Assert.IsNull(Inventory.FindCashPiece(chara, uids[0]));
+                    Assert.IsNull(Inventory.FindCashPiece(chara, uids[1]));
+                    Assert.IsNotNull(Inventory.FindCashPiece(chara, uids[3]));
+                }
+                finally { game.ExitSession(); }
+            }
+        }
+        finally { Directory.Delete(dir, true); }
+    }
+
+    [TestMethod]
     public void LifeTipScrollUsesCurrentHoveredRowAndReleasesTheWheel()
     {
         const int longId = 9900001, wideId = 9900002, shortId = 9900003, wideOnlyId = 9900004;
@@ -622,6 +746,11 @@ public class LiveSessionTests
                 Assert.AreEqual("Game", Screen(game));
                 Assert.IsTrue(Field<NetworkSession>(game, "_network").Client!.Connected);
                 Assert.IsNull(Field<CharaSession>(game, "_session").Save);
+                var equip = UiWindow.List.OfType<EquipWindow>().Last();
+                equip.Show = true;
+                equip.ShowPet();
+                Call(game, "SyncLayers", (object?)null);
+                Assert.IsTrue(equip.Show);
                 game.ExitSession();
             }
             CollectionAssert.AreEqual(before, File.ReadAllBytes(path));

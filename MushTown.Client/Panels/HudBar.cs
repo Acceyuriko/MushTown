@@ -344,6 +344,7 @@ public partial class MushTownGame
 
     private void UpdateHudClick(int gx, int gy)
     {
+        if (WindowFor(HotkeyAction.Equip) is EquipWindow petWindow) petWindow.BeforePetClick(gx, gy);
         if (_save?.Slots[_slot] is { } heldChara && !_hand.Empty && !_hand.StillThere(heldChara))
             _hand.Return(); // an external bag change invalidated the preview
         // A click while something is in hand is a drop: a key of the key

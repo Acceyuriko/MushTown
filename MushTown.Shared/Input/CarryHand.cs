@@ -10,6 +10,8 @@ public enum HandAct
     Used, // cash-tab item: the client runs its Utility effect
     SkinChanged, // a damage skin coupon was used: the client saves and repaints the equip window
     VStoneOpen, // a V point item (a gemstone) was double-clicked: nothing is used yet, the client opens the Use Nodestones box
+    PetWore, // one pet moved from CASH to the Pet page
+    PetFull, // all three pet slots are occupied
 }
 
 // One item in the hand (MapleStory pick-up/drop, not press-drag).
@@ -90,7 +92,9 @@ public sealed class CarryHand
             "use" => UseHeld(chara, defs, maxHp, maxMp),
             "equip" => WearHeld(chara, defs),
             "dec" => Progression.WearCash(chara, Id, defs) ? HandAct.Wore : HandAct.None,
-            "cash" => Uid == 0 ? HandAct.Used : HandAct.None,
+            "cash" => Uid == 0 ? HandAct.Used : Id / 10000 == 500
+                ? PetEquipment.Full(chara) ? HandAct.PetFull : PetEquipment.Wear(chara, Uid) ? HandAct.PetWore : HandAct.None
+                : HandAct.None,
             _ => HandAct.None,
         };
         if (act == HandAct.None) return act;

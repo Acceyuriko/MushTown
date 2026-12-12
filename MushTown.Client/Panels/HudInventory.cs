@@ -21,6 +21,7 @@ public partial class MushTownGame
     private readonly TextField _cashUseField = new(_cashLay) { Limit = 12, Ink = new Color(48, 48, 48) };
     private int _cashUseId;
     private string _cashUseNotice = "";
+    private bool _petSlotsNotice;
 
     // Player drop quantity: the hand's bag kind/id, or mesos, while the popup is open.
     private readonly TextField _dropQtyField = new(_shopLay) { DigitsOnly = true, Limit = 11, Ink = Color.Black };
@@ -469,7 +470,8 @@ public partial class MushTownGame
         var body = new GameObject();
         body.Add(new Rect(InvRect())); // no Button: the body swallows, like the legacy fallthrough
         body.Add(new Picture(_invWide ? "ui/invw_backgrnd.png" : "ui/inv_backgrnd.png"));
-        if (Path.GetFileNameWithoutExtension(_shot.Path)?.StartsWith("cashpets-", StringComparison.Ordinal) == true)
+        string shotName = Path.GetFileNameWithoutExtension(_shot.Path) ?? "";
+        if (shotName.StartsWith("cashpets-", StringComparison.Ordinal) || shotName is "pet-slots" or "pet-slots-full" or "pet-slots-bagfull")
             body.Add(new Label("DEMO DATA", _invLay.Get("demoLabelX", 0), _invLay.Get("demoLabelY", 0), _invLay.Get("demoLabelPx", 0)) { Tint = Color.Yellow });
         string kind = TabKind(_invTab);
         var grid = new GameObject(); // the official slot grid: cell rects are local to it
@@ -532,6 +534,7 @@ public partial class MushTownGame
         _invHost.AddChild(body);
         if (_cashUseId != 0) _invHost.AddChild(CashUsePopup());
         if (DropQtyOpen) _invHost.AddChild(DropQuantityPopup());
+        if (_petSlotsNotice) _invHost.AddChild(PetSlotsNotice());
         _invBuiltTab = _invTab;
     }
 
@@ -695,6 +698,37 @@ public partial class MushTownGame
             if (WindowFor(HotkeyAction.Equip) is { } equipWindow) equipWindow.Dirty = true;
             PlaySfx("click");
         }
+        else if (act == HandAct.PetWore)
+        {
+            SaveChara();
+            if (WindowFor(HotkeyAction.Equip) is { } equipWindow) equipWindow.Dirty = true;
+            PlaySfx("click");
+        }
+        else if (act == HandAct.PetFull)
+        {
+            _petSlotsNotice = true;
+            BuildInvScene();
+            PlaySfx("click");
+        }
+    }
+
+    private GameObject PetSlotsNotice()
+    {
+        int w = _invLay.Get("petNoticeW", 318), h = _invLay.Get("petNoticeH", 160);
+        var box = new Rectangle((GameWidth - w) / 2 - _invPos.X, (GameHeight - h) / 2 - _invPos.Y, w, h);
+        var popup = SysPopUi.BuildOk(box, Ui.Wrap("You can equip up to three pets.", _invLay.Get("petNoticeTextW", 286)),
+            ClosePetSlotsNotice, _invLay.Get("petNoticeTextY", 34), _invLay.Get("petNoticeLineStep", 17),
+            _invLay.Get("petNoticeTextPad", 32), _invLay.Get("petNoticeOkY", 115), _invLay.Get("petNoticeFontPx", 12), _invLay);
+        var root = new GameObject { Modal = true };
+        root.AddChild(PanelButton(new Rectangle(-_invPos.X, -_invPos.Y, GameWidth, GameHeight), "petnoticeblock", () => { }, ButtonKind.Silent));
+        root.AddChild(popup);
+        return root;
+    }
+
+    private void ClosePetSlotsNotice()
+    {
+        _petSlotsNotice = false;
+        BuildInvScene();
     }
 
     // CASH tab double-click: Character Name Change opens the input popup.

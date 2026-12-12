@@ -68,6 +68,8 @@ public sealed class EquipWindow : UiWindow
 
     private EquipPage _page = EquipPage.Equipment;
     private readonly List<Slider> _petSliders = new();
+    private int _petClickUid;
+    private double _petClickMs;
 
     // Damage Skins page: the notice, the picked-up storage cell (delete) and
     // the double-click state. The picked-up cell is not the current skin; it
@@ -86,6 +88,7 @@ public sealed class EquipWindow : UiWindow
         _dmgSelCell = -1;
         _dmgDeleteIndex = -1;
         _dmgDeleteAsk = false;
+        _petClickUid = 0;
     }
 
     private void CloseEquipWindow()
@@ -122,6 +125,7 @@ public sealed class EquipWindow : UiWindow
     // The screenshot opens the decoration page directly.
     public void ShowOutfits() => SetPage(EquipPage.Outfits);
     public void ShowPet() => SetPage(EquipPage.Pet);
+    internal void PosePetBagFull() { _dmgNotice = "Your CASH bag is full."; Dirty = true; }
     public void ShowAndroid() => SetPage(EquipPage.Android);
     public void ShowDamageSkins() => SetPage(EquipPage.DamageSkins);
 
@@ -203,7 +207,7 @@ public sealed class EquipWindow : UiWindow
                 root.AddChild(ImageButton(
                     new Rectangle(_lay.Get(name + "X", 0), _lay.Get(name + "Y", 0), _lay.Get(name + "W", 0), _lay.Get(name + "H", 0)),
                     "ui/equip_btn_" + name, () => { }));
-        if (_page == EquipPage.Pet && _game.Chara != null) AddPetThresholds(root);
+        if (_page == EquipPage.Pet && _game.Chara != null) { AddPets(root); AddPetThresholds(root); }
         if (_dmgDeleteAsk) root.AddChild(DamageSkinDeleteAsk());
         else if (_dmgNotice != "") root.AddChild(DamageSkinNotice());
         Host.AddChild(root);
@@ -278,6 +282,57 @@ public sealed class EquipWindow : UiWindow
             _petSliders.Add(slider);
             root.AddChild(track);
         }
+    }
+
+    private void AddPets(GameObject root)
+    {
+        var chara = _game.Chara!;
+        for (int i = 0; i < PetEquipment.Capacity; i++)
+        {
+            int slot = i;
+            if (PetEquipment.At(chara, slot) is not { } piece || !_game.Items.TryGetValue(piece.ItemId, out var data)) continue;
+            var cell = new GameObject();
+            cell.Add(new Rect(PetSlotBox(slot)));
+            cell.Add(new Button { Kind = ButtonKind.Click, OnClick = () => ClickPet(slot, piece.Uid) });
+            cell.Add(new ItemTip(() => piece.ItemId));
+            _game.LoadTexture(data.Image);
+            cell.Add(new InvItem(() => data.Image));
+            root.AddChild(cell);
+            var name = new GameObject { NoHit = true };
+            name.Add(new Rect(new Rectangle(_lay.Get("contentX", 12) + _lay.Get("petNameX", 17) + slot * _lay.Get("petSlotPitch", 108),
+                _lay.Get("contentY", 61) + _lay.Get("petNameY", 104), _lay.Get("petNameW", 92), _lay.Get("petNameH", 17))));
+            name.Add(new Text { Value = () => data.Name, Ink = Color.White, Align = TextAlign.Center });
+            root.AddChild(name);
+        }
+    }
+
+    private Rectangle PetSlotBox(int slot) => new(
+        _lay.Get("contentX", 12) + _lay.Get("petSlotX", 19) + slot * _lay.Get("petSlotPitch", 108),
+        _lay.Get("contentY", 61) + _lay.Get("petSlotY", 53),
+        _lay.Get("petSlotSize", 42), _lay.Get("petSlotSize", 42));
+
+    internal void BeforePetClick(int gx, int gy)
+    {
+        if (_petClickUid == 0) return;
+        if (_page != EquipPage.Pet || !Show || _game.Chara is not { } chara
+            || MushTownGame.RootOf(Scene.TopAt(gx, gy)) != Host
+            || !Enumerable.Range(0, PetEquipment.Capacity).Any(i => PetEquipment.At(chara, i)?.Uid == _petClickUid
+                && OnScreen(PetSlotBox(i)).Contains(gx, gy))) _petClickUid = 0;
+    }
+
+    private void ClickPet(int slot, int uid)
+    {
+        if (_game.PetHandBusy) { _petClickUid = 0; return; }
+        if (_petClickUid == uid && _game.TimeMs - _petClickMs <= _lay.Get("doubleClickMs", 350))
+        {
+            _petClickUid = 0;
+            if (!PetEquipment.TakeOff(_game.Chara!, slot)) _dmgNotice = "Your CASH bag is full.";
+            else _game.SaveEquipChange();
+            Dirty = true;
+            return;
+        }
+        _petClickUid = uid;
+        _petClickMs = _game.TimeMs;
     }
 
     private string PageArt() => _page switch
@@ -761,6 +816,7 @@ public sealed class EquipWindow : UiWindow
         if (_page == page) return;
         ReleasePetSliders();
         _game.ClearWornHand();
+        _petClickUid = 0;
         _page = page;
         Pos = ClampPos(Pos); // back on the Equipment page the totem window must fit
         _dmgSelCell = -1;
@@ -801,6 +857,7 @@ public sealed class EquipWindow : UiWindow
 
 public partial class MushTownGame
 {
+    internal bool PetHandBusy => HandFull;
     private int _wornHeldId;
     private int _wornHeldUid; // the worn piece in hand (0 for a cash item or a damage skin, which are no pieces)
     private bool _wornHeldCash;

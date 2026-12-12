@@ -27,7 +27,7 @@ public static partial class Export
             ItemId = entry.Id,
             Name = name,
             Desc = CleanDesc(str.Find(stringPath + @"\desc")?.GetValueEx<string>("") ?? "", "").Replace("\\r", "").Trim()
-                + "\nPet summoning and pet equipment are not available yet.",
+                + "\nPets do not appear in the world or grant effects yet; pet equipment cannot be worn yet.",
             Image = $"cashitem/{entry.Id}.png",
             IconW = UiPng.Width(root, category, iconPath),
             Cash = Int(info, "cash") != 0,

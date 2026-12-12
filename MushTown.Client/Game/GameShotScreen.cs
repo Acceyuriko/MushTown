@@ -118,6 +118,21 @@ public partial class MushTownGame
             foreach (var gem in _items.Values.Where(d => d.VPoints != 0).OrderBy(d => d.ItemId))
                 Inventory.Add(_save!.Slots[_slot]!, "use", gem.ItemId, 3);
         string cashDemo = Path.GetFileNameWithoutExtension(_shot.Path) ?? "";
+        if (shotScreen == "equipui" && cashDemo is "pet-slots" or "pet-slots-full" or "pet-slots-bagfull")
+        {
+            var chara = _save!.Slots[_slot]!;
+            foreach (int id in new[] { 5002197, 5002561, 5002665 })
+            {
+                Inventory.Add(chara, "cash", id, 1);
+                PetEquipment.Wear(chara, chara.CashPieces!.Last().Uid);
+            }
+            Inventory.Add(chara, "cash", 5002197, 1);
+            if (cashDemo == "pet-slots-bagfull") Inventory.Add(chara, "cash", 1802771, Inventory.Capacity - 1);
+            _showInv = true;
+            _invTab = 4;
+            _shot.EquipPage = "pet";
+            if (cashDemo == "pet-slots-full") _petSlotsNotice = true;
+        }
         if (shotScreen is "inv" or "shop" && cashDemo.StartsWith("cashpets-", StringComparison.Ordinal))
         {
             const int pet = 5002197, petEquip = 1802771;
@@ -172,6 +187,7 @@ public partial class MushTownGame
             if (_shot.EquipPage == "pet")
             {
                 equip.ShowPet();
+                if (cashDemo == "pet-slots-bagfull") equip.PosePetBagFull();
                 if (Path.GetFileNameWithoutExtension(_shot.Path) == "pet-thresholds")
                 {
                     _save!.Slots[_slot]!.PetHpThreshold = 100;
@@ -205,6 +221,7 @@ public partial class MushTownGame
                 if (shotScreen == "damageskinsask") equip.AskDeleteDamageSkinForShot(2);
             }
             ShowWindow(HotkeyAction.Equip);
+            if (cashDemo == "pet-slots-full") RaisePanel(0);
         }
         if (shotScreen == "equipcompare") // the bag and the equipment window at once, two bag gloves (plain, strong); the worn gloves are the opposite of the hovered pair (see Program.cs: --twin)
         {

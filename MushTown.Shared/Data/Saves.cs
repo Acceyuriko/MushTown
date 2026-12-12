@@ -237,6 +237,7 @@ public sealed class CharaSlot
     public List<int>? UseOrder { get; set; } // one item id per cell, 0 = empty
     public List<int>? CashOrder { get; set; }
     public List<CashPiece>? CashPieces { get; set; } // individual pets and pet equipment; Cell indexes CashOrder
+    public List<CashPiece?>? PetSlots { get; set; } // three equipped pets; null for older saves
     public int NextCashUid { get; set; } = 1;
     public List<int>? DecOrder { get; set; }
     public const int SkinCount = 6;
