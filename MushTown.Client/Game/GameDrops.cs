@@ -10,6 +10,7 @@ public partial class MushTownGame
 {
     // Ground meso art: the four tiers and their WZ origins live in MesoArt (Shared).
     private static readonly string[] MesoImages = Enumerable.Range(0, MesoArt.Ids.Length).Select(MesoArt.Image).ToArray();
+    private readonly Dictionary<int, CashPiece> _localCashDrops = new();
 
     private void ClearDrops()
     {
@@ -96,6 +97,7 @@ public partial class MushTownGame
             Count = count,
             Amount = amount,
             Piece = enhance == null ? null : new EquipPiece { ItemId = id, Enhance = enhance },
+            CashPiece = _localCashDrops.GetValueOrDefault(uid),
         });
         _world.AddChild(o);
     }
@@ -119,6 +121,7 @@ public partial class MushTownGame
                 gone.Taker = taker;
             }
         }
+        _localCashDrops.Remove(uid);
         var chara = _save?.Slots[_slot];
         if (!mine || chara == null) return;
         PlaySfx("pickup");
@@ -147,14 +150,21 @@ public partial class MushTownGame
             }
             string tab = DropBagRule.FromSource(gone?.Tab ?? "", _items[id]);
             var piece = gone?.Piece;
-            if (!Inventory.TakeIn(chara, tab, id, count, piece, _items, _rng))
+            var cashPiece = gone?.CashPiece;
+            bool added = cashPiece != null ? Inventory.AddCashPiece(chara, cashPiece) : Inventory.TakeIn(chara, tab, id, count, piece, _items, _rng);
+            if (!added)
             {
                 // A second pickup can arrive before the first bag update:
                 // put the item back on the ground instead of losing it.
                 if (_network.Client != null && _network.Client.Connected) _network.SendDropItem(id, count, tab, piece?.Enhance);
-                else if (_localWorld != null) DropToGround(tab, id, count, piece);
+                else if (_localWorld != null)
+                {
+                    if (cashPiece != null) DropCashToGround(cashPiece);
+                    else DropToGround(tab, id, count, piece);
+                }
                 return;
             }
+            if (tab == "cash" && Inventory.IsCashPiece(id)) SaveChara();
             LogEvent($"picked up {_items[id].Name} x{count}");
         }
     }
@@ -165,6 +175,13 @@ public partial class MushTownGame
         var drop = _localWorld!.DropItem(_mapId, _mover.X, _mover.Y, tab, DropKind.Item, id, count, state: piece?.Enhance?.Encode()); // the state is for a replay after a map change
         DrainDrops(_localWorld);
         _drops[drop.Uid].Piece = piece;
+    }
+
+    private void DropCashToGround(CashPiece piece)
+    {
+        var drop = _localWorld!.DropItem(_mapId, _mover.X, _mover.Y, "cash", DropKind.Item, piece.ItemId, 1);
+        _localCashDrops[drop.Uid] = piece;
+        DrainDrops(_localWorld);
     }
 
     // A pickup only goes out when the bag can take it: the ground drop stays

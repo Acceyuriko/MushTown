@@ -106,26 +106,59 @@ public class CashPieceInventoryTests
             Assert.IsTrue(Inventory.Add(chara, "cash", Pet, 1));
             Assert.AreEqual(2, chara.CashPieces!.Last().Cell);
             Assert.IsTrue(chara.CashPieces!.Last().Uid > expected.Max(p => p.Uid));
+            Assert.IsTrue(Inventory.Move(chara, "cash", 2, 7));
+            Inventory.Sort(chara, "cash", new Dictionary<int, ItemData>());
+            var afterSort = chara.CashPieces!.Select(p => (p.Uid, p.ItemId, p.Cell)).OrderBy(p => p.Uid).ToArray();
+            store.Save(path);
+            chara = SaveStore.Load(path).Saves[0]!.Slots[0]!;
+            CollectionAssert.AreEqual(afterSort, chara.CashPieces!.Select(p => (p.Uid, p.ItemId, p.Cell)).OrderBy(p => p.Uid).ToArray());
+            Assert.AreEqual(4, Inventory.Count(chara, "cash", Coupon));
         }
         finally { File.Delete(path); }
     }
 
     [TestMethod]
-    public void UnimplementedActions_DoNotCorruptIndividualCells()
+    public void HandMovesTheSelectedCopy_AndSortKeepsCopiesSeparate()
     {
         var chara = Chara();
         Inventory.Add(chara, "cash", Coupon, 2);
-        Inventory.Add(chara, "cash", Pet, 2);
-        Inventory.Add(chara, "cash", 5300000, 1);
-        var ids = chara.CashPieces!.Select(p => (p.Uid, p.Cell)).ToArray();
-        Assert.IsFalse(Inventory.Move(chara, "cash", 1, 2));
-        Assert.IsFalse(Inventory.Move(chara, "cash", 0, 1));
-        Inventory.Sort(chara, "cash", new Dictionary<int, ItemData>());
-        CollectionAssert.AreEqual(ids, chara.CashPieces!.Select(p => (p.Uid, p.Cell)).ToArray());
-        Assert.AreEqual(5300000, Inventory.SlotId(chara, "cash", 0));
+        Inventory.Add(chara, "cash", Pet, 3);
+        int first = Inventory.CashPieceAt(chara, 1)!.Uid;
+        int second = Inventory.CashPieceAt(chara, 2)!.Uid;
+        int third = Inventory.CashPieceAt(chara, 3)!.Uid;
+        var hand = new CarryHand();
+        var defs = new Dictionary<int, ItemData>();
+        Assert.AreEqual(HandAct.Moved, hand.Click(chara, "cash", Pet, defs, 1, 1, 0, 2));
+        Assert.AreEqual(second, hand.Uid);
+        Assert.AreEqual(HandAct.Moved, hand.Click(chara, "cash", 0, defs, 1, 1, 1000, 7));
+        Assert.AreEqual(second, Inventory.CashPieceAt(chara, 7)!.Uid);
+        Assert.AreEqual(first, Inventory.CashPieceAt(chara, 1)!.Uid);
+        Assert.AreEqual(HandAct.Moved, hand.Click(chara, "cash", Pet, defs, 1, 1, 2000, 7));
+        Assert.AreEqual(HandAct.Moved, hand.Click(chara, "cash", Pet, defs, 1, 1, 3000, 1));
+        Assert.AreEqual(second, Inventory.CashPieceAt(chara, 1)!.Uid);
+        Assert.AreEqual(first, Inventory.CashPieceAt(chara, 7)!.Uid);
+        Assert.IsTrue(Inventory.Move(chara, "cash", 0, 3)); // stack swaps with third piece
+        Assert.AreEqual(third, Inventory.CashPieceAt(chara, 0)!.Uid);
         Assert.AreEqual(Coupon, Inventory.SlotId(chara, "cash", 3));
-        Assert.AreEqual(HandAct.None, new CarryHand().Click(chara, "cash", Pet, new Dictionary<int, ItemData>(), 1, 1, 0, 1));
-        Assert.IsFalse(Inventory.TakeIn(chara, "cash", Pet, 1, null));
-        Assert.IsFalse(Shop.Sell(chara, Pet, 100, "cash"));
+        Inventory.Sort(chara, "cash", defs);
+        Assert.AreEqual(3, Inventory.Count(chara, "cash", Pet));
+        CollectionAssert.AreEquivalent(new[] { first, second, third }, chara.CashPieces!.Select(p => p.Uid).ToArray());
+        Assert.AreEqual(4, Inventory.Used(chara, "cash"));
+        Assert.AreEqual(2, Inventory.Count(chara, "cash", Coupon));
+    }
+
+    [TestMethod]
+    public void HandRejectsAReplacedCopyEvenWhenItemIdMatches()
+    {
+        var chara = Chara();
+        Inventory.Add(chara, "cash", Pet, 2);
+        var hand = new CarryHand();
+        var defs = new Dictionary<int, ItemData>();
+        hand.Click(chara, "cash", Pet, defs, 1, 1, 0, 0);
+        int held = hand.Uid;
+        Assert.IsTrue(Inventory.RemoveCashPiece(chara, held));
+        Assert.IsTrue(Inventory.Move(chara, "cash", 1, 0));
+        Assert.IsFalse(hand.StillThere(chara));
+        Assert.AreNotEqual(held, Inventory.CashPieceAt(chara, 0)!.Uid);
     }
 }

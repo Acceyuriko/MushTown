@@ -71,7 +71,7 @@ public partial class MushTownGame
         return list;
     }
 
-    // The right list's rows. A stacking tab has one row per item id (uid 0); the equipment tab has one row per piece (count 1, its Uid).
+    // The right list's rows. A stack has one row per item id (uid 0); each equipment or CASH piece has one row (count 1, its Uid).
     private List<(int id, int count, int uid)> ShopBagRows(int tab)
     {
         var rows = new List<(int, int, int)>();
@@ -82,9 +82,12 @@ public partial class MushTownGame
         if (kind is "cash" or "dec")
         {
             var bag = kind == "cash" ? chara.CashBag : chara.DecBag;
-            if (bag == null) return rows;
-            foreach (var (id, count) in bag.OrderBy(kv => kv.Key))
-                if (count > 0 && _items.ContainsKey(id)) rows.Add((id, count, 0));
+            if (bag != null)
+                foreach (var (id, count) in bag.OrderBy(kv => kv.Key))
+                    if (count > 0 && _items.ContainsKey(id)) rows.Add((id, count, 0));
+            if (kind == "cash" && chara.CashPieces != null)
+                foreach (var piece in chara.CashPieces.OrderBy(p => p.Cell))
+                    if (_items.ContainsKey(piece.ItemId)) rows.Add((piece.ItemId, 1, piece.Uid));
             return rows;
         }
         if (kind == "equip")
@@ -307,7 +310,7 @@ public partial class MushTownGame
     // The field always shows the number that will be bought or sold: at least
     // 1, at most the cap.
     private int ShopQuantityMax() => _shopQtySelling ? ShopBagCount(_shopQtyTab, _shopQtyId)
-        : _shopQtyBack ? ShopBuyback().Rows.First(r => r.id == _shopQtyId && r.tab == _shopQtyTab && r.piece == null).count
+        : _shopQtyBack ? ShopBuyback().Rows.First(r => r.id == _shopQtyId && r.tab == _shopQtyTab && r.piece == null && r.cashPiece == null).count
         : MaxBuyQuantity;
 
     private void ClampQuantity()
@@ -412,6 +415,41 @@ public partial class MushTownGame
         PlaySfx("shopbuy");
     }
 
+    private void SellCashPieceToShop(int uid)
+    {
+        var chara = _save?.Slots[_slot];
+        var piece = chara == null ? null : Inventory.FindCashPiece(chara, uid);
+        if (piece == null) return;
+        var def = _items[piece.ItemId];
+        if (!Shop.SellCashPiece(chara!, uid, def.Price)) return;
+        ShopBuyback().AddCashPiece(piece);
+        ShopClampScroll();
+        SaveChara();
+        LogEvent($"sold {def.Name} for {Shop.SellPrice(def.Price):#,##0} mesos");
+    }
+
+    private void BuyBackCashPieceFromShop(CashPiece piece)
+    {
+        var chara = _save?.Slots[_slot];
+        if (chara == null) return;
+        var def = _items[piece.ItemId];
+        if (!Inventory.CanAdd(chara, "cash", piece.ItemId, 1))
+        {
+            _shopNotice = "Your bag is full.";
+            return;
+        }
+        if (!Shop.BuyBack(chara, piece, def.Price))
+        {
+            _shopNotice = $"Not enough mesos.\nYou need {def.Price:#,##0} mesos.";
+            return;
+        }
+        ShopBuyback().Take(piece);
+        _shopNotice = "";
+        SaveChara();
+        LogEvent($"bought back {def.Name} for {def.Price:#,##0} mesos");
+        PlaySfx("shopbuy");
+    }
+
     private void BuyBackFromShop(int id, string tab, int count)
     {
         var chara = _save?.Slots[_slot];
@@ -435,7 +473,7 @@ public partial class MushTownGame
     {
         string bag = string.Join("/", Enumerable.Range(0, 6).Select(tab =>
             string.Join("|", ShopBagRows(tab).Select(r => $"{r.id}:{r.count}:{r.uid}"))));
-        string buyback = string.Join("|", ShopBuyback().Rows.Select(r => $"{r.id}:{r.count}:{r.tab}:{r.piece?.Uid}"));
+        string buyback = string.Join("|", ShopBuyback().Rows.Select(r => $"{r.id}:{r.count}:{r.tab}:{r.piece?.Uid}:{r.cashPiece?.Uid}"));
         return $"{_shopTab}:{_shopInvTab}:{ShopNpc()}:{_shopNotice}:{_shopQtyId}:{_shopQtySelling}:{_shopQtyBack}:{_shopStock?.Count}|{bag}|{buyback}";
     }
 
@@ -469,7 +507,7 @@ public partial class MushTownGame
         foreach (string s in new[] { "n", "h", "p" }) LoadTexture($"ui/shop_max_{s}.png");
     }
 
-    // key names the row for selection and the double-click: the item id of a stacking row, the piece's Uid of an equipment row.
+    // key names the row for selection and the double-click: the item id of a stacking row, the Uid of an individual piece.
     private GameObject ShopRow(Rectangle rect, bool inv, int id, int key, string name, int count, string price, string legacyId, string tab, Action act, EquipPiece? piece = null)
     {
         var o = PanelButton(rect, legacyId, () => ShopRowClicked(key, inv, tab, act), ButtonKind.Click);
@@ -567,6 +605,8 @@ public partial class MushTownGame
         body.Add(new Rect(ShopRect()));
         body.Add(new Picture("ui/shop_backgrnd.png", 0, 0));
         body.Add(new Picture("ui/shop_inv_backgrnd.png", ShopLeftW, 0));
+        if (Path.GetFileNameWithoutExtension(_shot.Path)?.StartsWith("cashpets-", StringComparison.Ordinal) == true)
+            body.Add(new Label("DEMO DATA", _shopLay.Get("demoLabelX", 0), _shopLay.Get("demoLabelY", 0), _shopLay.Get("demoLabelPx", 0)) { Tint = Color.Yellow });
 
         string title = NpcName(ShopNpc());
         body.Add(new LiveLabel(() => title, _shopLay.Get("titleX", 139),
@@ -608,13 +648,14 @@ public partial class MushTownGame
             var list = ShopBuyback().Rows;
             for (int i = 0; i < list.Count; i++)
             {
-                var (id, count, tab, piece) = list[i];
+                var (id, count, tab, piece, cashPiece) = list[i];
                 var def = _items[id];
-                body.AddChild(ShopScrollRow(ShopRow(ShopRowRect(0), false, id, piece?.Uid ?? id, def.Name, count,
+                body.AddChild(ShopScrollRow(ShopRow(ShopRowRect(0), false, id, piece?.Uid ?? cashPiece?.Uid ?? id, def.Name, count,
                     $"{def.Price:#,##0}", "shopbuyback" + i, tab,
                     () =>
                     {
                         if (piece != null) BuyBackPieceFromShop(piece); // one piece, one row: no quantity
+                        else if (cashPiece != null) BuyBackCashPieceFromShop(cashPiece);
                         else if (count > 1) OpenQuantityPopup(false, id, tab, back: true);
                         else BuyBackFromShop(id, tab, 1);
                     }, piece), i, false));
@@ -630,10 +671,10 @@ public partial class MushTownGame
         {
             var (id, count, uid) = bag[i];
             var def = _items[id];
-            var piece = uid == 0 ? null : _save?.Slots[_slot] is { } chara ? Inventory.FindBagPiece(chara, uid) : null;
+            var piece = uid == 0 || kind != "equip" ? null : _save?.Slots[_slot] is { } chara ? Inventory.FindBagPiece(chara, uid) : null;
             body.AddChild(ShopScrollRow(ShopRow(ShopInvRowRect(0), true, id, uid != 0 ? uid : id, def.Name, count,
                 $"{Shop.SellPrice(def.Price):#,##0}", "shopinvsell" + i, "",
-                () => { if (uid != 0) SellPieceToShop(uid); else OpenQuantityPopup(true, id, kind); }, piece), i, true));
+                () => { if (uid != 0 && kind == "cash") SellCashPieceToShop(uid); else if (uid != 0) SellPieceToShop(uid); else OpenQuantityPopup(true, id, kind); }, piece), i, true));
         }
         body.AddChild(ShopScrollBar(true));
 
@@ -770,29 +811,32 @@ public sealed class ShopPriceLine : Component, IDrawable
 }
 
 // One keeper's buy-back rows. A stacking row's key is id + tab, so the same item sold
-// from two bags stays two rows. An equipment piece is its own row and keeps the piece itself (same Uid, same enhancement).
+// from two bags stays two rows. Equipment and CASH pieces each keep their own row and identity.
 public sealed class ShopBuybackList
 {
-    private readonly List<(int id, int count, string tab, EquipPiece? piece)> _rows = new();
+    private readonly List<(int id, int count, string tab, EquipPiece? piece, CashPiece? cashPiece)> _rows = new();
 
     public int Count => _rows.Count;
-    public IReadOnlyList<(int id, int count, string tab, EquipPiece? piece)> Rows => _rows;
+    public IReadOnlyList<(int id, int count, string tab, EquipPiece? piece, CashPiece? cashPiece)> Rows => _rows;
 
     public void Add(int id, int count, string tab)
     {
-        int at = _rows.FindIndex(r => r.id == id && r.tab == tab && r.piece == null);
-        if (at >= 0) _rows[at] = (id, _rows[at].count + count, tab, null);
-        else _rows.Add((id, count, tab, null));
+        int at = _rows.FindIndex(r => r.id == id && r.tab == tab && r.piece == null && r.cashPiece == null);
+        if (at >= 0) _rows[at] = (id, _rows[at].count + count, tab, null, null);
+        else _rows.Add((id, count, tab, null, null));
     }
 
-    public void AddPiece(EquipPiece piece) => _rows.Add((piece.ItemId, 1, "equip", piece));
+    public void AddPiece(EquipPiece piece) => _rows.Add((piece.ItemId, 1, "equip", piece, null));
+
+    public void AddCashPiece(CashPiece piece) => _rows.Add((piece.ItemId, 1, "cash", null, piece));
 
     public void Take(int id, string tab, int count = 1)
     {
-        int at = _rows.FindIndex(r => r.id == id && r.tab == tab && r.piece == null);
+        int at = _rows.FindIndex(r => r.id == id && r.tab == tab && r.piece == null && r.cashPiece == null);
         if (_rows[at].count <= count) _rows.RemoveAt(at);
-        else _rows[at] = (id, _rows[at].count - count, tab, null);
+        else _rows[at] = (id, _rows[at].count - count, tab, null, null);
     }
 
     public void Take(EquipPiece piece) => _rows.RemoveAll(r => r.piece == piece);
+    public void Take(CashPiece piece) => _rows.RemoveAll(r => r.cashPiece == piece);
 }

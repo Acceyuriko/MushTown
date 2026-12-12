@@ -90,6 +90,26 @@ public class DropWiringTests
                 w.Write(0L);
             }));
 
+        public void SpawnCash(int uid, int itemId) =>
+            Stream.Write(Net.Encode(Net.DropSpawn, w => new MobWorld.Drop(uid, MapId, 10, 20, DropKind.Item, itemId, 1, 0, 10, 20, true, "cash").Encode(w)));
+
+        public void TakeCash(int uid, int itemId) =>
+            Stream.Write(Net.Encode(Net.DropTake, w =>
+            {
+                w.Write(uid); w.Write(MapId); w.Write(7); w.Write(DropKind.Item); w.Write(itemId); w.Write(1); w.Write(0L);
+            }));
+
+        public void ReadCashDrop(int itemId)
+        {
+            var head = ReadExactly(4);
+            var p = ReadExactly(BitConverter.ToInt32(head));
+            Assert.AreEqual(Net.DropItem, p[0]);
+            Assert.AreEqual(itemId, BitConverter.ToInt32(p, 1));
+            Assert.AreEqual(1, BitConverter.ToInt32(p, 5));
+            Assert.AreEqual(DropBagRule.Code("cash"), p[9]);
+            Assert.AreEqual(0, p[10]);
+        }
+
         // The state bytes of the DropItem frame the client sent (null = none).
         public byte[]? ReadDropItemState()
         {
@@ -238,4 +258,96 @@ public class DropWiringTests
         Assert.AreEqual(17, back.Enhance!.Stars);
         CollectionAssert.AreEqual(StrongGlove().Encode(), back.Enhance.Encode());
     }
+    [TestMethod]
+    public void CashDropAndPickup_Local_UseTheSelectedCopyAndKeepItsUid()
+    {
+        const int pet = 5002197;
+        var chara = new CharaSlot { Name = "hero" };
+        Inventory.Add(chara, "cash", pet, 3);
+        int first = Inventory.CashPieceAt(chara, 0)!.Uid;
+        int selected = Inventory.CashPieceAt(chara, 1)!.Uid;
+        using var game = NewGame(chara);
+        Field<Dictionary<int, ItemData>>(game, "_items")[pet] = new ItemData { ItemId = pet, Name = "Pet", Cash = true };
+        TestGame.Call(game, "StartLocalWorld");
+        game.DropFromBag(chara, "cash", pet, 1, selected);
+        Assert.AreEqual(2, Inventory.Count(chara, "cash", pet));
+        Assert.IsNull(Inventory.FindCashPiece(chara, selected));
+        Assert.IsNotNull(Inventory.FindCashPiece(chara, first));
+        var drop = Field<Dictionary<int, DropArt>>(game, "_drops").Single();
+        Assert.AreEqual(selected, drop.Value.CashPiece!.Uid);
+        TestGame.Call(game, "RefreshLocalMobs"); // returning to the map recreates the ground view
+        drop = Field<Dictionary<int, DropArt>>(game, "_drops").Single();
+        Assert.AreEqual(selected, drop.Value.CashPiece!.Uid);
+        var world = Field<MobWorld>(game, "_localWorld");
+        var taken = world.Pickup(drop.Key, MapId, drop.Value.X, drop.Value.Y);
+        Assert.IsNotNull(taken);
+        TestGame.Call(game, "ApplyDropTake", drop.Key, -1, true, DropKind.Item, pet, 1, 0L);
+        Assert.AreEqual(3, Inventory.Count(chara, "cash", pet));
+        Assert.IsNotNull(Inventory.FindCashPiece(chara, selected));
+    }
+
+    [TestMethod]
+    public void CashPickup_WhenBagFillsAfterRequest_RedropsTheSameCopy()
+    {
+        const int pet = 5002197;
+        var chara = new CharaSlot { Name = "hero" };
+        Inventory.Add(chara, "cash", pet, 1);
+        int selected = Inventory.CashPieceAt(chara, 0)!.Uid;
+        using var game = NewGame(chara);
+        Field<Dictionary<int, ItemData>>(game, "_items")[pet] = new ItemData { ItemId = pet, Name = "Pet", Cash = true };
+        TestGame.Call(game, "StartLocalWorld");
+        game.DropFromBag(chara, "cash", pet, 1, selected);
+        var drops = Field<Dictionary<int, DropArt>>(game, "_drops");
+        int uid = drops.Single().Key;
+        Inventory.Add(chara, "cash", pet, Inventory.Capacity);
+        Assert.IsFalse((bool)TestGame.Call(game, "CanTakeDrop", drops[uid], chara)!);
+        var world = Field<MobWorld>(game, "_localWorld");
+        Assert.IsNotNull(world.Pickup(uid, MapId, drops[uid].X, drops[uid].Y));
+        TestGame.Call(game, "ApplyDropTake", uid, -1, true, DropKind.Item, pet, 1, 0L);
+        Assert.AreEqual(Inventory.Capacity, Inventory.Count(chara, "cash", pet));
+        Assert.AreEqual(selected, drops.Values.Single(d => d.State != DropState.Taken).CashPiece!.Uid);
+    }
+
+    [TestMethod]
+    public void CashDropAndPickup_Online_SendsOneCopyAndMakesLocalUid()
+    {
+        const int pet = 5002197;
+        var chara = new CharaSlot { Name = "hero" };
+        Inventory.Add(chara, "cash", pet, 3);
+        int selected = Inventory.CashPieceAt(chara, 1)!.Uid;
+        using var game = NewGame(chara);
+        Field<Dictionary<int, ItemData>>(game, "_items")[pet] = new ItemData { ItemId = pet, Name = "Pet", Cash = true };
+        using var host = new FakeHost();
+        Field<NetworkSession>(game, "_network").Client = host.Client;
+        game.DropFromBag(chara, "cash", pet, 1, selected);
+        host.ReadCashDrop(pet);
+        Assert.AreEqual(2, Inventory.Count(chara, "cash", pet));
+        Assert.IsNull(Inventory.FindCashPiece(chara, selected));
+        host.SpawnCash(5, pet);
+        Pump(game, 1);
+        host.TakeCash(5, pet);
+        PumpTake(game, 5);
+        Assert.AreEqual(3, Inventory.Count(chara, "cash", pet));
+        Assert.IsNull(Inventory.FindCashPiece(chara, selected)); // the wire carries no per-piece state
+        Assert.AreEqual(3, chara.CashPieces!.Select(p => p.Uid).Distinct().Count());
+    }
+
+    [TestMethod]
+    public void CashPickup_OnlineRaceWithFullBag_ReturnsOneItemToGround()
+    {
+        const int pet = 5002197;
+        var chara = new CharaSlot { Name = "hero" };
+        Inventory.Add(chara, "cash", pet, Inventory.Capacity);
+        using var game = NewGame(chara);
+        Field<Dictionary<int, ItemData>>(game, "_items")[pet] = new ItemData { ItemId = pet, Name = "Pet", Cash = true };
+        using var host = new FakeHost();
+        Field<NetworkSession>(game, "_network").Client = host.Client;
+        host.SpawnCash(5, pet);
+        Pump(game, 1);
+        host.TakeCash(5, pet);
+        PumpTake(game, 5);
+        host.ReadCashDrop(pet);
+        Assert.AreEqual(Inventory.Capacity, Inventory.Count(chara, "cash", pet));
+    }
+
 }

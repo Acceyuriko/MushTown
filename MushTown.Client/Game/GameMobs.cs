@@ -350,6 +350,7 @@ public partial class MushTownGame
     // then re-list the view (map switches re-list; kills re-plant on timers).
     private void StartLocalWorld()
     {
+        _localCashDrops.Clear();
         _settings.Rates = GameSettings.Load(_settingsPath).Rates;
         _localWorld = new MobWorld(_assetsDir, _settings.Rates);
         RefreshLocalMobs();

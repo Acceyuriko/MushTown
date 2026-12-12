@@ -15,6 +15,21 @@ public static class Inventory
 
     public static CashPiece? CashPieceAt(CharaSlot chara, int cell) => chara.CashPieces?.FirstOrDefault(p => p.Cell == cell);
 
+    public static CashPiece? FindCashPiece(CharaSlot chara, int uid) => chara.CashPieces?.FirstOrDefault(p => p.Uid == uid);
+
+    // Restore this character's piece after a local drop or a buy-back, without changing its identity.
+    public static bool AddCashPiece(CharaSlot chara, CashPiece piece)
+    {
+        EnsureTab(chara, "cash");
+        var order = Order(chara, "cash");
+        int cell = order.IndexOf(0);
+        if (cell < 0) return false;
+        piece.Cell = cell;
+        order[cell] = piece.ItemId;
+        (chara.CashPieces ??= new List<CashPiece>()).Add(piece);
+        return true;
+    }
+
     public static bool RemoveCashPiece(CharaSlot chara, int uid)
     {
         if (chara.CashPieces?.FirstOrDefault(p => p.Uid == uid) is not { } piece) return false;
@@ -148,7 +163,6 @@ public static class Inventory
     // potential and flame when the defs are at hand. False when the tab has no room.
     public static bool TakeIn(CharaSlot chara, string tab, int id, int count, EquipPiece? piece, IReadOnlyDictionary<int, ItemData>? items = null, Random? rng = null)
     {
-        if (tab == "cash" && IsCashPiece(id)) return false; // world pickup is not implemented for these instances
         if (piece == null) return Add(chara, tab, id, count, items, rng);
         if (piece.Uid != 0) return AddPiece(chara, piece);
         if (!CanAdd(chara, tab, id, 1)) return false;
@@ -190,8 +204,20 @@ public static class Inventory
             (cells[from], cells[to]) = (cells[to], cells[from]);
             return true;
         }
-        if (tab == "cash" && (CashPieceAt(chara, from) != null || CashPieceAt(chara, to) != null)) return false;
         var order = Order(chara, tab);
+        if (tab == "cash")
+        {
+            var fromPiece = CashPieceAt(chara, from);
+            var toPiece = CashPieceAt(chara, to);
+            if (fromPiece != null || toPiece != null)
+            {
+                if (order[from] == 0) return false;
+                (order[from], order[to]) = (order[to], order[from]);
+                if (fromPiece != null) fromPiece.Cell = to;
+                if (toPiece != null) toPiece.Cell = from;
+                return true;
+            }
+        }
         int fromId = order[from];
         int toId = order[to];
         if (fromId == 0) return false;
@@ -213,7 +239,7 @@ public static class Inventory
     }
 
     // Sort the current tab by type, then item id, from the first cell.
-    // A stackable item fills one cell; every equipment piece fills its own (the same item by Uid). CASH pieces stay in place; only stacks are sorted around them.
+    // A stackable item fills one cell; every equipment or CASH piece fills its own (the same item by Uid).
     public static void Sort(CharaSlot chara, string tab, IReadOnlyDictionary<int, ItemData> defs)
     {
         if (tab == "equip")
@@ -226,6 +252,18 @@ public static class Inventory
         EnsureTab(chara, tab);
         var bag = Bag(chara, tab);
         var order = Order(chara, tab);
+        if (tab == "cash")
+        {
+            var entries = bag.Keys.Select(id => (Id: id, Piece: (CashPiece?)null))
+                .Concat((chara.CashPieces ?? new List<CashPiece>()).Select(p => (Id: p.ItemId, Piece: (CashPiece?)p)))
+                .OrderBy(e => TypeRank(defs, e.Id)).ThenBy(e => e.Id).ThenBy(e => e.Piece?.Uid ?? 0).ToList();
+            for (int i = 0; i < Capacity; i++)
+            {
+                order[i] = i < entries.Count ? entries[i].Id : 0;
+                if (i < entries.Count && entries[i].Piece is { } piece) piece.Cell = i;
+            }
+            return;
+        }
         var ids = new List<int>();
         foreach (int id in bag.Keys)
             if (ids.Count < Capacity) ids.Add(id);
@@ -235,12 +273,7 @@ public static class Inventory
             int tb = TypeRank(defs, b);
             return ta != tb ? ta.CompareTo(tb) : a.CompareTo(b);
         });
-        int next = 0;
-        for (int i = 0; i < Capacity; i++)
-        {
-            if (tab == "cash" && CashPieceAt(chara, i) != null) continue; // these pieces stay in their own cells
-            order[i] = next < ids.Count ? ids[next++] : 0;
-        }
+        for (int i = 0; i < Capacity; i++) order[i] = i < ids.Count ? ids[i] : 0;
     }
 
     // Remove a count from one bag; a stackable cell goes at zero. CASH pieces can also be removed by Uid. The EQUIP tab takes a piece by Uid (RemovePiece).

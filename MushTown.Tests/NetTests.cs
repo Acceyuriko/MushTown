@@ -830,6 +830,43 @@ public sealed class NetTests
         TestContext.WriteLine($"A dropped uid {uidAtA} ({piece.Enhance.Stars} stars); B picked up uid {got.Uid}: {got.Enhance.Stars} stars, {got.Enhance.Flame.Count} flame lines, {got.Enhance.Grade} potential with {got.Enhance.Potential.Count} lines");
     }
 
+    [TestMethod]
+    public void Loopback_CashPiece_DropsOneAndAnotherPlayerPicksItUp()
+    {
+        const int pet = 5002197;
+        using var assets = new TempAssets();
+        assets.AddMap(1);
+        using var server = new GameServer(_ => { }, assets.Dir, Net.Port + 177);
+        server.Start();
+        using var a = new NetClient(_ => { });
+        using var b = new NetClient(_ => { });
+        a.Connect("127.0.0.1", Net.Port + 177);
+        b.Connect("127.0.0.1", Net.Port + 177);
+        a.SendState(1, 10, 20, Net.ActStand, 0, false);
+        b.SendState(1, 12, 20, Net.ActStand, 0, false);
+        WaitTake(a);
+        WaitTake(b);
+        var owner = new CharaSlot();
+        var taker = new CharaSlot();
+        Inventory.Add(owner, "cash", pet, 3);
+        int selected = Inventory.CashPieceAt(owner, 1)!.Uid;
+        Assert.IsTrue(a.SendDropItem(pet, 1, "cash"));
+        Assert.IsTrue(Inventory.RemoveCashPiece(owner, selected));
+        var spawn = WaitDrop(b);
+        Assert.AreEqual("cash", spawn.Tab);
+        Assert.AreEqual(1, spawn.Count);
+        Assert.IsNull(spawn.State);
+        b.SendPickup(spawn.Uid);
+        var take = WaitDrop(b);
+        Assert.IsFalse(take.Spawn);
+        Assert.AreEqual(b.PlayerId, take.Taker);
+        Assert.IsTrue(Inventory.TakeIn(taker, spawn.Tab, take.Id, take.Count, null));
+        Assert.AreEqual(2, Inventory.Count(owner, "cash", pet));
+        Assert.IsNull(Inventory.FindCashPiece(owner, selected));
+        Assert.AreEqual(1, Inventory.Count(taker, "cash", pet));
+        Assert.IsNotNull(Inventory.CashPieceAt(taker, 0));
+    }
+
     // The old fixed 10-byte DropItem (no state length) is not accepted: the host reads the new shape only (host and joiners run one build, Net.cs), and a frame it does not know
     // closes that connection like any bad message. A raw socket sends the old frame: no drop appears and the host closes the connection.
     [TestMethod]

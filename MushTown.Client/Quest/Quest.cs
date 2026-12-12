@@ -269,6 +269,20 @@ public partial class MushTownGame
                 throw new InvalidDataException($"NPC {_shot.Talk} keeps no shop");
             OpenTalk(npc.NpcId, byMouse: true);
             if (!_showShop) OpenShop(npc.NpcId); // select Shop from the dialog when required
+            if (_shot.Screen == "shop" && shotName.StartsWith("cashpets-", StringComparison.Ordinal))
+            {
+                _shopInvTab = 4;
+                var second = chara.CashPieces!.Where(p => p.ItemId == 5002197).Skip(1).First();
+                _shopInvSelId = second.Uid;
+                if (shotName == "cashpets-buyback")
+                {
+                    SellCashPieceToShop(second.Uid);
+                    _shopTab = 1;
+                    _shopSelId = second.Uid;
+                    _shopSelTab = "cash";
+                }
+                return;
+            }
             if (_shot.Screen == "shop" && shotName.StartsWith("shopelixir-", StringComparison.Ordinal))
             {
                 BuyFromShop(ItemData.PowerElixir);

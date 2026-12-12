@@ -182,6 +182,39 @@ public class LiveSessionTests
     }
 
     [TestMethod]
+    public void CashPieceSaleAndBuyback_SaveSelectedCopyInLiveSession()
+    {
+        const int pet = 5002197;
+        string dir = NewData();
+        try
+        {
+            using var game = Open(dir);
+            try
+            {
+                Call(game, "PickSave", 0);
+                Call(game, "StartGame", "host");
+                FinishLoading(game);
+                var chara = Field<CharaSession>(game, "_session").Save!.Slots[0]!;
+                Inventory.Add(chara, "cash", pet, 3);
+                int selected = Inventory.CashPieceAt(chara, 1)!.Uid;
+                Field<Dictionary<int, ItemData>>(game, "_items")[pet] = new ItemData { ItemId = pet, Name = "Pet", Cash = true, Price = 100 };
+                TestGame.Set(game, "_shopStock", new List<int>());
+                Call(game, "SellCashPieceToShop", selected);
+                var saved = SaveStore.Load(Path.Combine(dir, "saves.json")).Saves[0]!.Slots[0]!;
+                Assert.AreEqual(2, Inventory.Count(saved, "cash", pet));
+                Assert.IsNull(Inventory.FindCashPiece(saved, selected));
+                var list = (ShopBuybackList)Call(game, "ShopBuyback")!;
+                Call(game, "BuyBackCashPieceFromShop", list.Rows.Single().cashPiece!);
+                saved = SaveStore.Load(Path.Combine(dir, "saves.json")).Saves[0]!.Slots[0]!;
+                Assert.AreEqual(3, Inventory.Count(saved, "cash", pet));
+                Assert.IsNotNull(Inventory.FindCashPiece(saved, selected));
+            }
+            finally { game.ExitSession(); }
+        }
+        finally { Directory.Delete(dir, true); }
+    }
+
+    [TestMethod]
     public void OccupiedPortLeavesCharsWithErrorAndEnterCanRetry()
     {
         string dir = NewData();

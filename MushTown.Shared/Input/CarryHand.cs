@@ -20,7 +20,7 @@ public sealed class CarryHand
     public const double DoubleMs = 500; // two clicks inside this on the same cell = use
     public string? Kind; // null = empty hands; else use/equip/cash/dec
     public int Id; // the item id of the held cell
-    public int Uid; // the piece held from the EQUIP tab (0 for the other tabs): the cell is the same piece while its Uid is
+    public int Uid; // the individual equipment or CASH piece (0 for stacks)
     public int Cell = -1; // source cell
     private string _lastKind = "";
     private int _lastId;
@@ -32,19 +32,20 @@ public sealed class CarryHand
     // The held cell still holds the held item. External bag changes (a sale,
     // a quick-slot drink, a reward) can invalidate the preview.
     public bool StillThere(CharaSlot chara) =>
-        Kind != null && (Kind == "equip" ? Inventory.PieceAt(chara, Cell)?.Uid == Uid : Inventory.SlotId(chara, Kind, Cell) == Id);
+        Kind != null && (Kind == "equip" ? Inventory.PieceAt(chara, Cell)?.Uid == Uid
+            : Kind == "cash" && Uid != 0 ? Inventory.CashPieceAt(chara, Cell)?.Uid == Uid
+            : Inventory.SlotId(chara, Kind, Cell) == Id);
 
     // One slot click. maxHp/maxMp feed the shared drink guard.
     public HandAct Click(CharaSlot chara, string tab, int id, IReadOnlyDictionary<int, ItemData> defs,
         long maxHp, long maxMp, double nowMs, int index)
     {
-        if (tab == "cash" && Inventory.CashPieceAt(chara, index) != null) return HandAct.None; // interaction for individual pets is not implemented
         if (Kind == null)
         {
             if (id == 0 || Inventory.SlotId(chara, tab, index) != id) return HandAct.None;
             Kind = tab;
             Id = id;
-            Uid = tab == "equip" ? Inventory.PieceAt(chara, index)!.Uid : 0; // the cell holds a piece: SlotId matched above
+            Uid = tab == "equip" ? Inventory.PieceAt(chara, index)!.Uid : tab == "cash" ? Inventory.CashPieceAt(chara, index)?.Uid ?? 0 : 0;
             Cell = index;
             Arm(tab, id, index, nowMs);
             return HandAct.Moved;
@@ -89,7 +90,7 @@ public sealed class CarryHand
             "use" => UseHeld(chara, defs, maxHp, maxMp),
             "equip" => WearHeld(chara, defs),
             "dec" => Progression.WearCash(chara, Id, defs) ? HandAct.Wore : HandAct.None,
-            "cash" => HandAct.Used,
+            "cash" => Uid == 0 ? HandAct.Used : HandAct.None,
             _ => HandAct.None,
         };
         if (act == HandAct.None) return act;

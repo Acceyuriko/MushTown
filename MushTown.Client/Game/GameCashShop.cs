@@ -139,6 +139,10 @@ public partial class MushTownGame
             if (ApplyHurt(h.Damage, h.Uid, h.Mob))
                 break;
         ApplySpawns(ev.Spawns);
-        foreach (var t in ev.Takes) if (_drops.Remove(t.uid, out var gone)) _world.RemoveChild(gone.Owner);
+        foreach (var t in ev.Takes)
+        {
+            _localCashDrops.Remove(t.uid);
+            if (_drops.Remove(t.uid, out var gone)) _world.RemoveChild(gone.Owner);
+        }
     }
 }

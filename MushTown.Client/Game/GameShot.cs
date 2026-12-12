@@ -821,7 +821,11 @@ public partial class MushTownGame
         foreach (var mv in ev.Moves) ApplyMove(mv.Uid, mv.X, mv.Y, mv.FacingRight);
         foreach (var m in _mobs.Values) if (m.Bound) m.Update(ms / 1000f); // the shot runs the world: a bound mob's aura advances (its pose stays frozen)
         ApplySpawns(ev.Spawns);
-        foreach (var t in ev.Takes) if (_drops.Remove(t.uid, out var gone)) _world.RemoveChild(gone.Owner);
+        foreach (var t in ev.Takes)
+        {
+            _localCashDrops.Remove(t.uid);
+            if (_drops.Remove(t.uid, out var gone)) _world.RemoveChild(gone.Owner);
+        }
         return ev.Strikes;
     }
 }

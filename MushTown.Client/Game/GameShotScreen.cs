@@ -117,15 +117,21 @@ public partial class MushTownGame
         if (shotScreen == "vstoneinv") // every gemstone of the game in the USE tab, a few of each
             foreach (var gem in _items.Values.Where(d => d.VPoints != 0).OrderBy(d => d.ItemId))
                 Inventory.Add(_save!.Slots[_slot]!, "use", gem.ItemId, 3);
-        if (shotScreen == "inv" && Path.GetFileNameWithoutExtension(_shot.Path) == "cashpets-demo")
+        string cashDemo = Path.GetFileNameWithoutExtension(_shot.Path) ?? "";
+        if (shotScreen is "inv" or "shop" && cashDemo.StartsWith("cashpets-", StringComparison.Ordinal))
         {
             const int pet = 5002197, petEquip = 1802771;
-            _items[pet] = new ItemData { ItemId = pet, Name = "Demo Dusk", Cash = true, Image = "demo/pet.png" };
-            _items[petEquip] = new ItemData { ItemId = petEquip, Name = "Demo Pet Equipment", Cash = true, Image = "demo/pet-equip.png" };
+            _items[pet] = new ItemData { ItemId = pet, Name = "Demo Dusk", Cash = true, Image = "demo/pet.png", Price = 1000 };
+            _items[petEquip] = new ItemData { ItemId = petEquip, Name = "Demo Pet Equipment", Cash = true, Image = "demo/pet-equip.png", Price = 100 };
             var chara = _save!.Slots[_slot]!;
-            Inventory.Add(chara, "cash", pet, 3);
-            Inventory.Add(chara, "cash", petEquip, 3);
-            _invTab = 4;
+            Inventory.Add(chara, "cash", pet, cashDemo == "cashpets-scroll" ? 40 : 3);
+            Inventory.Add(chara, "cash", petEquip, cashDemo == "cashpets-scroll" ? 8 : 3);
+            if (shotScreen == "inv")
+            {
+                _invTab = 4;
+                if (cashDemo == "cashpets-scroll") _invScroll[4] = 4;
+                if (cashDemo == "cashpets-held") _hand.Click(chara, "cash", pet, _items, 0, 0, 0, 1);
+            }
         }
         if (shotScreen == "dec") _invTab = 5; // the DEC bag only: no equipment window
         if (shotScreen == "cashuserename") PoseCashUse(5400000);

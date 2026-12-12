@@ -184,11 +184,10 @@ public partial class MushTownGame
         if (_hand.Empty) return false;
         var chara = _save?.Slots[_slot];
         if (chara == null) return false;
-        if (_hand.Kind == "cash" && Inventory.IsCashPiece(_hand.Id)) return false;
         if (_hand.Kind == "equip" && Inventory.FindBagPiece(chara, _hand.Uid) is { IsTrace: true }) return false; // an equipment trace cannot be dropped: the hand keeps it
         int count = Inventory.Count(chara, _hand.Kind!, _hand.Id);
         if (count == 0) return false;
-        if (count == 1 || _hand.Kind == "equip") // equipment drops one piece at a time: the held one
+        if (count == 1 || _hand.Kind == "equip" || (_hand.Kind == "cash" && _hand.Uid != 0)) // equipment drops one piece at a time: the held one
         {
             DropFromBag(chara, _hand.Kind!, _hand.Id, 1, _hand.Uid);
             return true;
@@ -222,19 +221,26 @@ public partial class MushTownGame
         _invBuilt = true;
     }
 
-    // uid names the one piece of an equipment drop (equipment only goes out one piece at a time, from the hand); the other tabs drop count of id.
+    // uid names the one equipment or CASH piece from the hand; stacks drop a count of id.
     internal void DropFromBag(CharaSlot chara, string kind, int id, int count, int uid = 0)
     {
-        if (kind == "cash" && Inventory.IsCashPiece(id)) return;
         bool online = _network.Client != null && _network.Client.Connected;
         if (!online && _localWorld == null) return;
         var piece = kind == "equip" ? Inventory.FindBagPiece(chara, uid) : null;
+        var cashPiece = kind == "cash" && Inventory.IsCashPiece(id) ? Inventory.FindCashPiece(chara, uid) : null;
+        if (kind == "cash" && Inventory.IsCashPiece(id) && (cashPiece == null || cashPiece.ItemId != id)) return;
+        if (cashPiece != null) count = 1;
         if (piece is { IsTrace: true }) return; // an equipment trace cannot be dropped (the online path too): bag and hand stay as they are
         if (online && !_network.SendDropItem(id, count, kind, piece?.Enhance)) return; // send failed: bag stays
-        bool removed = kind == "equip" ? Inventory.RemovePiece(chara, uid) : Inventory.Remove(chara, kind, id, count);
+        bool removed = kind == "equip" ? Inventory.RemovePiece(chara, uid)
+            : cashPiece != null ? Inventory.RemoveCashPiece(chara, uid) : Inventory.Remove(chara, kind, id, count);
         if (!removed) return;
         _hand.Return();
-        if (!online) DropToGround(kind, id, count, piece);
+        if (!online)
+        {
+            if (cashPiece != null) DropCashToGround(cashPiece);
+            else DropToGround(kind, id, count, piece);
+        }
         SaveChara();
         LogEvent($"dropped {_items[id].Name} x{count}");
     }
@@ -463,7 +469,7 @@ public partial class MushTownGame
         var body = new GameObject();
         body.Add(new Rect(InvRect())); // no Button: the body swallows, like the legacy fallthrough
         body.Add(new Picture(_invWide ? "ui/invw_backgrnd.png" : "ui/inv_backgrnd.png"));
-        if (Path.GetFileNameWithoutExtension(_shot.Path) == "cashpets-demo")
+        if (Path.GetFileNameWithoutExtension(_shot.Path)?.StartsWith("cashpets-", StringComparison.Ordinal) == true)
             body.Add(new Label("DEMO DATA", _invLay.Get("demoLabelX", 0), _invLay.Get("demoLabelY", 0), _invLay.Get("demoLabelPx", 0)) { Tint = Color.Yellow });
         string kind = TabKind(_invTab);
         var grid = new GameObject(); // the official slot grid: cell rects are local to it

@@ -42,6 +42,21 @@ public static class Shop
         return true;
     }
 
+    // A CASH piece is sold and bought back by its Uid, not by the shared item id.
+    public static bool SellCashPiece(CharaSlot chara, int uid, long price)
+    {
+        if (!Inventory.RemoveCashPiece(chara, uid)) return false;
+        chara.Mesos += SellPrice(price);
+        return true;
+    }
+
+    public static bool BuyBack(CharaSlot chara, CashPiece piece, long price)
+    {
+        if (chara.Mesos < price || !Inventory.AddCashPiece(chara, piece)) return false;
+        chara.Mesos -= price;
+        return true;
+    }
+
     // Sells a count of one item id from a stacking tab. The EQUIP tab sells one piece by its Uid (SellPiece).
     public static bool Sell(CharaSlot chara, int id, long price, string tab, int count = 1)
     {
