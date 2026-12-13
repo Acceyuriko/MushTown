@@ -63,6 +63,10 @@ CultureInfo.CurrentCulture = CultureInfo.InvariantCulture;
 // --arcwin (only with --screen equipui) opens the Arcane Equipment window beside the equipment window, so the SYMBOL button shows its pressed art (T-20261211110132).
 // --screen cashshop with filename pets-store or pet-equip-store shows that Utility category; --screen cashshopcheckout with filename pets-checkout or pet-equip-checkout shows its purchase.
 // --screen equipui with filename pet-slots shows three equipped pets and one in CASH; pet-slots-full shows the three-pet limit notice; pet-slots-bagfull shows the full-bag notice.
+// --screen equipui with a filename that starts pet-gear shows the same three pets, each wearing the piece the export lists for it, with one spare piece in CASH: pet-gear-worn
+// shows the tip of the last pet's piece, pet-gear-pet-hover the tip of a pet, pet-gear-empty the middle pet with an empty box (the arrow over it), pet-gear-bagfull the CASH
+// bag at 128 of 128 and the full-bag notice, pet-gear-page-all the three pets and their three pieces with the mouse away. The rest of the name is free (pet-gear-worn-3 is the
+// same pose); every pet-gear shot carries the DEMO DATA mark.
 // --equippage <pet|android> (only with --screen equipui) opens that page of the equipment window. The shot named pet-thresholds shows HP 100%, MP 37%; the normal Pet shot shows both at 0. --screen decorations is the Outfits page.
 // --cdr <1..30> (only with --screen keyskills and --timers above 0) makes the demo character wear a hat with a Cooldown -N sec potential line (T-20261211095050): Elemental Adaptation starts its 240 s cooldown N s shorter, so with --timers 239 the icons show 239 without the hat and 240 - N with it.
 // A WZ skill (Fire/Poison, ids 20xxxxx) follows --facing: left poses the caster

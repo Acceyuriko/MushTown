@@ -131,7 +131,29 @@ public partial class MushTownGame
             _showInv = true;
             _invTab = 4;
             _shot.EquipPage = "pet";
-            if (cashDemo == "pet-slots-full") _petSlotsNotice = true;
+            if (cashDemo == "pet-slots-full") _petNotice = PetSlotsFullText;
+        }
+        if (shotScreen == "equipui" && cashDemo.StartsWith("pet-gear", StringComparison.Ordinal))
+        {
+            // Three pets, each wearing its own piece (the export lists the pets each piece fits); pet-gear-empty leaves the middle
+            // pet bare so the hover can show the arrow over an empty box. One spare piece sits in the CASH bag.
+            var chara = _save!.Slots[_slot]!;
+            int[] pets = { 5002197, 5002561, 5002665 };
+            int[] gear = { 1802771, 1802969, 1803035 };
+            for (int i = 0; i < pets.Length; i++)
+            {
+                Inventory.Add(chara, "cash", pets[i], 1);
+                PetEquipment.Wear(chara, chara.CashPieces!.Last().Uid);
+                if (cashDemo.StartsWith("pet-gear-empty", StringComparison.Ordinal) && i == 1) continue;
+                Inventory.Add(chara, "cash", gear[i], 1);
+                if (!PetEquipment.WearGear(chara, i, chara.CashPieces!.Last().Uid, _items))
+                    throw new InvalidDataException("pet-gear shot needs the exported compatibility");
+            }
+            Inventory.Add(chara, "cash", 1802653, 1);
+            if (cashDemo.StartsWith("pet-gear-bagfull", StringComparison.Ordinal)) Inventory.Add(chara, "cash", 1802653, Inventory.Capacity - Inventory.Used(chara, "cash"));
+            _showInv = true;
+            _invTab = 4;
+            _shot.EquipPage = "pet";
         }
         if (shotScreen is "inv" or "shop" && cashDemo.StartsWith("cashpets-", StringComparison.Ordinal))
         {
@@ -187,7 +209,7 @@ public partial class MushTownGame
             if (_shot.EquipPage == "pet")
             {
                 equip.ShowPet();
-                if (cashDemo == "pet-slots-bagfull") equip.PosePetBagFull();
+                if (cashDemo is "pet-slots-bagfull" || cashDemo.StartsWith("pet-gear-bagfull", StringComparison.Ordinal)) equip.PosePetBagFull();
                 if (Path.GetFileNameWithoutExtension(_shot.Path) == "pet-thresholds")
                 {
                     _save!.Slots[_slot]!.PetHpThreshold = 100;

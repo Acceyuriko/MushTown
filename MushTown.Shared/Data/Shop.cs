@@ -42,10 +42,13 @@ public static class Shop
         return true;
     }
 
-    // A CASH piece is sold and bought back by its Uid, not by the shared item id.
+    // A CASH piece is sold and bought back by its Uid, not by the shared item id. A pet's equipment comes off to the bag first,
+    // so the pet never leaves with it; a bag with no room keeps the pet.
     public static bool SellCashPiece(CharaSlot chara, int uid, long price)
     {
-        if (!Inventory.RemoveCashPiece(chara, uid)) return false;
+        if (Inventory.FindCashPiece(chara, uid) is not { } piece) return false;
+        if (!PetEquipment.TakeOffGear(chara, piece)) return false;
+        Inventory.RemoveCashPiece(chara, uid);
         chara.Mesos += SellPrice(price);
         return true;
     }

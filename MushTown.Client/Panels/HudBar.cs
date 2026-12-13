@@ -356,6 +356,7 @@ public partial class MushTownGame
         // click; other held pieces go back and the click runs as usual.
         if (DropBagOnEquip(gx, gy)) { PlaySfx("click"); return; }
         if (DropBagOnCashSlot(gx, gy)) { PlaySfx("click"); return; }
+        if (DropBagOnPetGear(gx, gy)) { PlaySfx("click"); return; } // a pet equipment piece dropped on a pet's box
         if (DropIntoEnhance(gx, gy)) { PlaySfx("click"); return; }
         if (WindowFor(HotkeyAction.Equip) is EquipWindow skins && skins.DropDamageSkin(gx, gy)) { PlaySfx("click"); return; }
         if (WindowFor(HotkeyAction.Equip) is EquipWindow totem && totem.DropTotem(gx, gy)) { PlaySfx("click"); return; } // a worn totem dropped on another totem box moves there

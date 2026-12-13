@@ -25,7 +25,8 @@ using MushTown.Exporter;
 //
 // Rerun after you pull a change (the client stops at start when a file is missing or old):
 //   panel cashshop - refresh pet descriptions after the Pet slots were added (pets are not yet visible in the world).
-//   panel cashshop - exports the nine Luna Petit pets, seven pet equips and their WZ icons and compatibility; rerun after this change.
+//   panel cashshop - exports the nine Luna Petit pets, seven pet equips and their WZ icons and compatibility; its description now
+//                   says the equipment goes on a pet but changes no appearance or stats yet (T-20261212142744). Rerun after this change.
 //   export  - Lento and Pio stock Power Elixir (T-20261211110133). Rerun to generate assets/item/2000005.json
 //             and its 32 px WZ icon assets/item/2000005.png (replaces the old art override). An old assets/ has no item definition and the client stops at startup.
 //   export  - the equip json got NoPotential / FixedPotential (WZ info/noPotential, info/fixedPotential), and a piece with no price node

@@ -421,7 +421,7 @@ public partial class MushTownGame
         var piece = chara == null ? null : Inventory.FindCashPiece(chara, uid);
         if (piece == null) return;
         var def = _items[piece.ItemId];
-        if (!Shop.SellCashPiece(chara!, uid, def.Price)) return;
+        if (!Shop.SellCashPiece(chara!, uid, def.Price)) { _shopNotice = CashBagFullText; return; } // the pet's equipment stays with the character; no room keeps the pet
         ShopBuyback().AddCashPiece(piece);
         ShopClampScroll();
         SaveChara();

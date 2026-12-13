@@ -385,7 +385,7 @@ public partial class MushTownGame
         if (_cashShopWindow.EscLayer()) { _uiScene.ClearHover(); PlaySfx("click"); return; } // CHECK OUT and its notice close before the shop
         if (_cashShopWindow.SearchFocused) { _cashShopWindow.UnfocusSearch(); _uiScene.ClearHover(); PlaySfx("click"); return; } // search next: the next Esc closes the shop
         if (_cashUseId != 0) { EscCashUse(); _uiScene.ClearHover(); PlaySfx("click"); return; } // the CASH Utility popup closes before its inventory
-        if (_petSlotsNotice) { ClosePetSlotsNotice(); _uiScene.ClearHover(); PlaySfx("click"); return; }
+        if (_petNotice != "") { ClosePetNotice(); _uiScene.ClearHover(); PlaySfx("click"); return; }
         if (WindowFor(HotkeyAction.Equip) is EquipWindow equipWindow && equipWindow.EscNotice()) { _uiScene.ClearHover(); PlaySfx("click"); return; } // the Damage Skins notice closes before its window
         if (WindowFor(HotkeyAction.Arcane) is ArcWindow arcWindow && arcWindow.EscAsk()) { _uiScene.ClearHover(); PlaySfx("click"); return; } // the ENHANCE question closes before its window
         if (WindowFor(HotkeyAction.HyperStat) is HyperStatWindow hyperWindow && hyperWindow.EscPopup()) { _uiScene.ClearHover(); PlaySfx("click"); return; } // the level up popup and the reset question close before their window

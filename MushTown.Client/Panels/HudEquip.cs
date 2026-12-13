@@ -70,6 +70,8 @@ public sealed class EquipWindow : UiWindow
     private readonly List<Slider> _petSliders = new();
     private int _petClickUid;
     private double _petClickMs;
+    private int _petGearUid;
+    private double _petGearMs;
 
     // Damage Skins page: the notice, the picked-up storage cell (delete) and
     // the double-click state. The picked-up cell is not the current skin; it
@@ -89,6 +91,7 @@ public sealed class EquipWindow : UiWindow
         _dmgDeleteIndex = -1;
         _dmgDeleteAsk = false;
         _petClickUid = 0;
+        _petGearUid = 0;
     }
 
     private void CloseEquipWindow()
@@ -125,7 +128,7 @@ public sealed class EquipWindow : UiWindow
     // The screenshot opens the decoration page directly.
     public void ShowOutfits() => SetPage(EquipPage.Outfits);
     public void ShowPet() => SetPage(EquipPage.Pet);
-    internal void PosePetBagFull() { _dmgNotice = "Your CASH bag is full."; Dirty = true; }
+    internal void PosePetBagFull() { _dmgNotice = MushTownGame.CashBagFullText; Dirty = true; }
     public void ShowAndroid() => SetPage(EquipPage.Android);
     public void ShowDamageSkins() => SetPage(EquipPage.DamageSkins);
 
@@ -294,6 +297,7 @@ public sealed class EquipWindow : UiWindow
             var cell = new GameObject();
             cell.Add(new Rect(PetSlotBox(slot)));
             cell.Add(new Button { Kind = ButtonKind.Click, OnClick = () => ClickPet(slot, piece.Uid) });
+            cell.Add(new Grab(() => true)); // the grab hand over a pet, like every box that holds something
             cell.Add(new ItemTip(() => piece.ItemId));
             _game.LoadTexture(data.Image);
             cell.Add(new InvItem(() => data.Image));
@@ -303,6 +307,17 @@ public sealed class EquipWindow : UiWindow
                 _lay.Get("contentY", 61) + _lay.Get("petNameY", 104), _lay.Get("petNameW", 92), _lay.Get("petNameH", 17))));
             name.Add(new Text { Value = () => data.Name, Ink = Color.White, Align = TextAlign.Center });
             root.AddChild(name);
+            // The equipment the pet wears sits in its own box beside it (UIEquip.img/Equip/PetTab/Slots/114). An empty box shows
+            // only the official art, so the grab hand never answers where there is nothing to take off.
+            if (piece.Gear is not { } gear || !_game.Items.TryGetValue(gear.ItemId, out var gearData)) continue;
+            var gearCell = new GameObject();
+            gearCell.Add(new Rect(PetGearBox(slot)));
+            gearCell.Add(new Button { Kind = ButtonKind.Click, OnClick = () => ClickPetGear(slot, gear.Uid) });
+            gearCell.Add(new Grab(() => true));
+            gearCell.Add(new ItemTip(() => gear.ItemId));
+            _game.LoadTexture(gearData.Image);
+            gearCell.Add(new InvItem(() => gearData.Image));
+            root.AddChild(gearCell);
         }
     }
 
@@ -311,28 +326,68 @@ public sealed class EquipWindow : UiWindow
         _lay.Get("contentY", 61) + _lay.Get("petSlotY", 53),
         _lay.Get("petSlotSize", 42), _lay.Get("petSlotSize", 42));
 
+    // The pet's equipment box: the right box of the same panel row (the WZ origin -77,-114 against the contents canvas at 12,61).
+    private Rectangle PetGearBox(int slot) => new(
+        _lay.Get("contentX", 12) + _lay.Get("petGearX", 65) + slot * _lay.Get("petSlotPitch", 108),
+        _lay.Get("contentY", 61) + _lay.Get("petSlotY", 53),
+        _lay.Get("petSlotSize", 42), _lay.Get("petSlotSize", 42));
+
+    // The pet whose equipment box holds a point (null: none), for a pet equipment piece dropped on it.
+    internal int? PetGearSlotAt(int gx, int gy)
+    {
+        if (_page != EquipPage.Pet || _game.Chara is not { } chara) return null;
+        for (int i = 0; i < PetEquipment.Capacity; i++)
+            if (PetEquipment.At(chara, i) != null && OnScreen(PetGearBox(i)).Contains(gx, gy)) return i;
+        return null;
+    }
+
     internal void BeforePetClick(int gx, int gy)
     {
-        if (_petClickUid == 0) return;
         if (_page != EquipPage.Pet || !Show || _game.Chara is not { } chara
-            || MushTownGame.RootOf(Scene.TopAt(gx, gy)) != Host
-            || !Enumerable.Range(0, PetEquipment.Capacity).Any(i => PetEquipment.At(chara, i)?.Uid == _petClickUid
-                && OnScreen(PetSlotBox(i)).Contains(gx, gy))) _petClickUid = 0;
+            || MushTownGame.RootOf(Scene.TopAt(gx, gy)) != Host)
+        {
+            _petClickUid = 0;
+            _petGearUid = 0;
+            return;
+        }
+        if (_petClickUid != 0 && !Enumerable.Range(0, PetEquipment.Capacity).Any(i => PetEquipment.At(chara, i)?.Uid == _petClickUid
+            && OnScreen(PetSlotBox(i)).Contains(gx, gy))) _petClickUid = 0;
+        if (_petGearUid != 0 && !Enumerable.Range(0, PetEquipment.Capacity).Any(i => PetEquipment.GearAt(chara, i)?.Uid == _petGearUid
+            && OnScreen(PetGearBox(i)).Contains(gx, gy))) _petGearUid = 0;
     }
 
     private void ClickPet(int slot, int uid)
     {
         if (_game.PetHandBusy) { _petClickUid = 0; return; }
-        if (_petClickUid == uid && _game.TimeMs - _petClickMs <= _lay.Get("doubleClickMs", 350))
+        if (!SecondClick(uid, ref _petClickUid, ref _petClickMs)) return;
+        if (!PetEquipment.TakeOff(_game.Chara!, slot)) _dmgNotice = MushTownGame.CashBagFullText;
+        else _game.SaveEquipChange();
+        Dirty = true;
+    }
+
+    // A click on a pet's equipment: a second click on the same box inside the window takes the piece off to the CASH bag. A full
+    // bag refuses and the piece stays on the pet.
+    private void ClickPetGear(int slot, int uid)
+    {
+        if (_game.PetHandBusy) { _petGearUid = 0; return; }
+        if (!SecondClick(uid, ref _petGearUid, ref _petGearMs)) return;
+        if (!PetEquipment.TakeOffGear(_game.Chara!, slot)) _dmgNotice = MushTownGame.CashBagFullText;
+        else _game.SaveEquipChange();
+        Dirty = true;
+    }
+
+    // The second click on the same box inside the double-click window: true, and the remembered box is cleared (the next click
+    // starts over). A first click only remembers the box and its time.
+    private bool SecondClick(int uid, ref int lastUid, ref double lastMs)
+    {
+        if (lastUid == uid && _game.TimeMs - lastMs <= _lay.Get("doubleClickMs", 350))
         {
-            _petClickUid = 0;
-            if (!PetEquipment.TakeOff(_game.Chara!, slot)) _dmgNotice = "Your CASH bag is full.";
-            else _game.SaveEquipChange();
-            Dirty = true;
-            return;
+            lastUid = 0;
+            return true;
         }
-        _petClickUid = uid;
-        _petClickMs = _game.TimeMs;
+        lastUid = uid;
+        lastMs = _game.TimeMs;
+        return false;
     }
 
     private string PageArt() => _page switch

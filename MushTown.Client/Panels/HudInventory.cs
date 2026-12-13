@@ -21,7 +21,11 @@ public partial class MushTownGame
     private readonly TextField _cashUseField = new(_cashLay) { Limit = 12, Ink = new Color(48, 48, 48) };
     private int _cashUseId;
     private string _cashUseNotice = "";
-    private bool _petSlotsNotice;
+    // The one-modal notice of the pet paths: the three-pet limit, or a CASH bag with no room for a pet's equipment. Both the
+    // drop and the sale of a pet say the same thing, so the text lives here.
+    internal const string CashBagFullText = "Your CASH bag is full.";
+    private const string PetSlotsFullText = "You can equip up to three pets.";
+    private string _petNotice = "";
 
     // Player drop quantity: the hand's bag kind/id, or mesos, while the popup is open.
     private readonly TextField _dropQtyField = new(_shopLay) { DigitsOnly = true, Limit = 11, Ink = Color.Black };
@@ -171,6 +175,19 @@ public partial class MushTownGame
         return true;
     }
 
+    // Pet equipment dropped on a pet's equipment box goes on that pet (the export lists the pets the piece fits). What the pet
+    // wore returns to the CASH bag, so the swap never needs a free cell. The box must be the front window.
+    private bool DropBagOnPetGear(int gx, int gy)
+    {
+        if (_hand.Empty || _hand.Kind != "cash") return false;
+        if (WindowFor(HotkeyAction.Equip) is not EquipWindow window || !window.Show) return false;
+        if (RootOf(_uiScene.TopAt(gx, gy)) != window.Host) return false;
+        if (window.PetGearSlotAt(gx, gy) is not { } slot) return false;
+        if (Chara is not { } chara || !PetEquipment.WearGear(chara, slot, _hand.Uid, _items)) return false;
+        FinishWornDrop();
+        return true;
+    }
+
     // What both bag drops end with: empty the hand, then the gear change.
     private void FinishWornDrop()
     {
@@ -232,10 +249,19 @@ public partial class MushTownGame
         if (kind == "cash" && Inventory.IsCashPiece(id) && (cashPiece == null || cashPiece.ItemId != id)) return;
         if (cashPiece != null) count = 1;
         if (piece is { IsTrace: true }) return; // an equipment trace cannot be dropped (the online path too): bag and hand stay as they are
+        if (cashPiece is { Gear: { } gear } && !Inventory.CanAdd(chara, "cash", gear.ItemId, 1)) // no room for the equipment
+        {
+            _hand.Return();
+            _petNotice = CashBagFullText;
+            BuildInvScene();
+            PlaySfx("click");
+            return;
+        }
         if (online && !_network.SendDropItem(id, count, kind, piece?.Enhance)) return; // send failed: bag stays
         bool removed = kind == "equip" ? Inventory.RemovePiece(chara, uid)
             : cashPiece != null ? Inventory.RemoveCashPiece(chara, uid) : Inventory.Remove(chara, kind, id, count);
         if (!removed) return;
+        if (cashPiece != null) PetEquipment.TakeOffGear(chara, cashPiece); // the pet leaves alone: its equipment stays with the character
         _hand.Return();
         if (!online)
         {
@@ -471,7 +497,8 @@ public partial class MushTownGame
         body.Add(new Rect(InvRect())); // no Button: the body swallows, like the legacy fallthrough
         body.Add(new Picture(_invWide ? "ui/invw_backgrnd.png" : "ui/inv_backgrnd.png"));
         string shotName = Path.GetFileNameWithoutExtension(_shot.Path) ?? "";
-        if (shotName.StartsWith("cashpets-", StringComparison.Ordinal) || shotName is "pet-slots" or "pet-slots-full" or "pet-slots-bagfull")
+        if (shotName.StartsWith("cashpets-", StringComparison.Ordinal) || shotName.StartsWith("pet-gear", StringComparison.Ordinal)
+            || shotName is "pet-slots" or "pet-slots-full" or "pet-slots-bagfull")
             body.Add(new Label("DEMO DATA", _invLay.Get("demoLabelX", 0), _invLay.Get("demoLabelY", 0), _invLay.Get("demoLabelPx", 0)) { Tint = Color.Yellow });
         string kind = TabKind(_invTab);
         var grid = new GameObject(); // the official slot grid: cell rects are local to it
@@ -534,7 +561,7 @@ public partial class MushTownGame
         _invHost.AddChild(body);
         if (_cashUseId != 0) _invHost.AddChild(CashUsePopup());
         if (DropQtyOpen) _invHost.AddChild(DropQuantityPopup());
-        if (_petSlotsNotice) _invHost.AddChild(PetSlotsNotice());
+        if (_petNotice != "") _invHost.AddChild(PetNotice());
         _invBuiltTab = _invTab;
     }
 
@@ -706,18 +733,18 @@ public partial class MushTownGame
         }
         else if (act == HandAct.PetFull)
         {
-            _petSlotsNotice = true;
+            _petNotice = PetSlotsFullText;
             BuildInvScene();
             PlaySfx("click");
         }
     }
 
-    private GameObject PetSlotsNotice()
+    private GameObject PetNotice()
     {
         int w = _invLay.Get("petNoticeW", 318), h = _invLay.Get("petNoticeH", 160);
         var box = new Rectangle((GameWidth - w) / 2 - _invPos.X, (GameHeight - h) / 2 - _invPos.Y, w, h);
-        var popup = SysPopUi.BuildOk(box, Ui.Wrap("You can equip up to three pets.", _invLay.Get("petNoticeTextW", 286)),
-            ClosePetSlotsNotice, _invLay.Get("petNoticeTextY", 34), _invLay.Get("petNoticeLineStep", 17),
+        var popup = SysPopUi.BuildOk(box, Ui.Wrap(_petNotice, _invLay.Get("petNoticeTextW", 286)),
+            ClosePetNotice, _invLay.Get("petNoticeTextY", 34), _invLay.Get("petNoticeLineStep", 17),
             _invLay.Get("petNoticeTextPad", 32), _invLay.Get("petNoticeOkY", 115), _invLay.Get("petNoticeFontPx", 12), _invLay);
         var root = new GameObject { Modal = true };
         root.AddChild(PanelButton(new Rectangle(-_invPos.X, -_invPos.Y, GameWidth, GameHeight), "petnoticeblock", () => { }, ButtonKind.Silent));
@@ -725,9 +752,9 @@ public partial class MushTownGame
         return root;
     }
 
-    private void ClosePetSlotsNotice()
+    private void ClosePetNotice()
     {
-        _petSlotsNotice = false;
+        _petNotice = "";
         BuildInvScene();
     }
 
