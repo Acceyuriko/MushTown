@@ -92,7 +92,7 @@ public class PetEquipmentTests
     }
 
     [TestMethod]
-    public void SameIdPetEquipmentStaysApartAndFollowsItsPet()
+    public void SameIdPetEquipmentStaysApartAndGoesToItsOwnCellOnTakeOff()
     {
         const int pet = 5002197, other = 5002199, only = 1802771, every = 1802653;
         var items = new Dictionary<int, ItemData>
@@ -127,17 +127,17 @@ public class PetEquipmentTests
         Assert.IsNull(Inventory.FindCashPiece(chara, onlyUids[1]), "the replaced piece is the one worn now");
         Assert.AreEqual(1, chara.CashPieces!.Count(p => p.ItemId == only));
 
-        // Taken off the pet slot and worn again: the equipment rides on its own pet.
+        // Taken off the pet slot: the pair gets a cell each, and summoning the pet again leaves the equipment in the bag.
         Assert.IsTrue(PetEquipment.TakeOff(chara, 0));
-        var carried = Inventory.FindCashPiece(chara, petUid)!;
-        Assert.AreEqual(onlyUids[1], carried.Gear!.Uid);
+        Assert.IsNull(Inventory.FindCashPiece(chara, petUid)!.Gear, "a bagged pet carries no equipment");
+        Assert.IsNotNull(Inventory.FindCashPiece(chara, onlyUids[1]), "the equipment has a cell of its own");
         Assert.IsTrue(PetEquipment.Wear(chara, petUid));
-        Assert.AreEqual(onlyUids[1], PetEquipment.GearAt(chara, 0)!.Uid, "a take-off and a summon keep the pair together");
+        Assert.IsNull(PetEquipment.GearAt(chara, 0), "the equipment stays in the bag");
 
         var loaded = JsonSerializer.Deserialize<CharaSlot>(JsonSerializer.Serialize(chara))!;
-        Assert.AreEqual(onlyUids[1], loaded.PetSlots![0]!.Gear!.Uid);
+        Assert.IsNull(loaded.PetSlots![0]!.Gear);
         Assert.AreEqual(everyUid, loaded.PetSlots[1]!.Gear!.Uid);
-        Assert.AreEqual(1, loaded.CashPieces!.Count(p => p.ItemId == only));
+        Assert.AreEqual(2, loaded.CashPieces!.Count(p => p.ItemId == only), "one copy is worn, the other sits in the bag");
     }
 
     [TestMethod]
@@ -158,8 +158,11 @@ public class PetEquipmentTests
         int gearUid = chara.CashPieces!.First(p => p.ItemId == gear).Uid;
         Assert.IsTrue(PetEquipment.WearGear(chara, 0, gearUid, items));
         Assert.IsTrue(PetEquipment.TakeOff(chara, 0));
+        Assert.IsNotNull(Inventory.FindCashPiece(chara, gearUid), "a take-off gives the pair a cell each");
+        // An old save still carries the equipment on a pet in the bag: the drop and the sale take it off first.
+        Assert.IsTrue(Inventory.RemoveCashPiece(chara, gearUid));
         var bagPet = Inventory.FindCashPiece(chara, petUid)!;
-        Assert.AreEqual(gearUid, bagPet.Gear!.Uid);
+        bagPet.Gear = new CashPiece { Uid = gearUid, ItemId = gear, Cell = -1 };
 
         Assert.IsTrue(Inventory.Add(chara, "cash", filler, Inventory.Capacity - Inventory.Used(chara, "cash")));
         Assert.IsFalse(PetEquipment.TakeOffGear(chara, bagPet), "no room: the equipment stays on the pet");
@@ -171,5 +174,118 @@ public class PetEquipmentTests
         Assert.IsNull(Inventory.FindCashPiece(chara, petUid));
         Assert.IsNotNull(Inventory.FindCashPiece(chara, gearUid), "the equipment stayed with the character");
         Assert.AreEqual(Shop.SellPrice(100), chara.Mesos);
+    }
+
+    [TestMethod]
+    public void WearAtFillsTheChosenBoxAndATakenBoxRefuses()
+    {
+        const int pet = 5002197;
+        var chara = new CharaSlot();
+        Assert.IsTrue(Inventory.Add(chara, "cash", pet, 2));
+        int[] uids = chara.CashPieces!.Select(p => p.Uid).ToArray();
+        Assert.IsTrue(PetEquipment.WearAt(chara, uids[0], 2));
+        Assert.AreEqual(uids[0], PetEquipment.At(chara, 2)!.Uid);
+        Assert.IsNull(PetEquipment.At(chara, 0), "the other boxes stay empty");
+        Assert.IsFalse(PetEquipment.WearAt(chara, uids[1], 2), "a taken box refuses");
+        Assert.IsNotNull(Inventory.FindCashPiece(chara, uids[1]), "the refused pet stays in the bag");
+        Assert.IsTrue(PetEquipment.WearAt(chara, uids[1], 0));
+        Assert.AreEqual(uids[1], PetEquipment.At(chara, 0)!.Uid);
+        Assert.AreEqual(0, Inventory.Used(chara, "cash"), "both pets left the grid");
+        Assert.IsFalse(PetEquipment.WearAt(chara, uids[0], 1), "a pet in a box is not in the bag");
+    }
+
+    [TestMethod]
+    public void TakeOffToPutsThePetInThatCellAndItsEquipmentInAnother()
+    {
+        const int pet = 5002197, gear = 1802771;
+        var items = new Dictionary<int, ItemData>
+        {
+            [pet] = new() { ItemId = pet, Cash = true },
+            [gear] = new() { ItemId = gear, Cash = true, CompatiblePets = [pet] },
+        };
+        var chara = new CharaSlot();
+        Assert.IsTrue(Inventory.Add(chara, "cash", pet, 1));
+        int petUid = chara.CashPieces!.Single().Uid;
+        Assert.IsTrue(PetEquipment.Wear(chara, petUid));
+        Assert.IsTrue(Inventory.Add(chara, "cash", gear, 1));
+        int gearUid = chara.CashPieces!.First(p => p.ItemId == gear).Uid;
+        Assert.IsTrue(PetEquipment.WearGear(chara, 0, gearUid, items));
+        Assert.IsTrue(PetEquipment.TakeOffTo(chara, 0, 5));
+        Assert.AreEqual(petUid, Inventory.CashPieceAt(chara, 5)!.Uid, "the pet takes the cell it was dropped on");
+        Assert.AreNotEqual(5, Inventory.FindCashPiece(chara, gearUid)!.Cell, "the equipment takes a cell of its own");
+        Assert.IsNull(PetEquipment.At(chara, 0));
+        var loaded = JsonSerializer.Deserialize<CharaSlot>(JsonSerializer.Serialize(chara))!;
+        Assert.AreEqual(petUid, Inventory.CashPieceAt(loaded, 5)!.Uid, "the cell and the Uid survive a save");
+
+        // A taken cell and a bag with no room for the pair both refuse: the pet stays on the page.
+        Assert.IsTrue(PetEquipment.Wear(chara, petUid));
+        Assert.IsFalse(PetEquipment.TakeOffTo(chara, 0, Inventory.FindCashPiece(chara, gearUid)!.Cell), "that cell holds the equipment");
+        Assert.AreEqual(petUid, PetEquipment.At(chara, 0)!.Uid);
+        Assert.IsTrue(Inventory.Add(chara, "cash", 1802653, Inventory.FreeCells(chara)));
+        Assert.IsFalse(PetEquipment.TakeOffTo(chara, 0, 0), "no room for the equipment");
+        Assert.AreEqual(petUid, PetEquipment.At(chara, 0)!.Uid);
+    }
+
+    [TestMethod]
+    public void TakeOffToTheSmallestFreeCellPutsThePetThereAndItsEquipmentAfterIt()
+    {
+        const int pet = 5002197, gear = 1802771;
+        var items = new Dictionary<int, ItemData>
+        {
+            [pet] = new() { ItemId = pet, Cash = true },
+            [gear] = new() { ItemId = gear, Cash = true, CompatiblePets = [pet] },
+        };
+        var chara = new CharaSlot();
+        Assert.IsTrue(Inventory.Add(chara, "cash", pet, 1));
+        int petUid = chara.CashPieces!.Single().Uid;
+        Assert.IsTrue(PetEquipment.WearAt(chara, petUid, 0));
+        Assert.IsTrue(Inventory.Add(chara, "cash", gear, 1));
+        int gearUid = chara.CashPieces!.First(p => p.ItemId == gear).Uid;
+        Assert.IsTrue(PetEquipment.WearGear(chara, 0, gearUid, items));
+        Assert.AreEqual(0, Inventory.Used(chara, "cash"), "the bag is empty before the take-off");
+
+        // The smallest free cell is 0. The equipment must not take it first, or the pet has nowhere to land and is lost.
+        Assert.IsTrue(PetEquipment.TakeOffTo(chara, 0, 0));
+        Assert.AreEqual(petUid, Inventory.CashPieceAt(chara, 0)!.Uid, "the pet takes the cell that was clicked");
+        Assert.AreEqual(gearUid, Inventory.CashPieceAt(chara, 1)!.Uid, "the equipment takes the next free cell");
+        Assert.AreEqual(2, Inventory.Used(chara, "cash"), "the pair takes two cells");
+        Assert.IsNull(PetEquipment.At(chara, 0));
+    }
+
+    [TestMethod]
+    public void WearGearFirstPicksTheFirstPetThatFits()
+    {
+        const int pet = 5002197, other = 5002199, fitsOther = 1802771, every = 1802653, fitsNone = 1802969;
+        var items = new Dictionary<int, ItemData>
+        {
+            [pet] = new() { ItemId = pet, Cash = true },
+            [other] = new() { ItemId = other, Cash = true },
+            [fitsOther] = new() { ItemId = fitsOther, Cash = true, CompatiblePets = [other] },
+            [every] = new() { ItemId = every, Cash = true, CompatiblePets = [pet, other] },
+            [fitsNone] = new() { ItemId = fitsNone, Cash = true, CompatiblePets = [5002561] },
+        };
+        var chara = new CharaSlot();
+        Assert.IsTrue(Inventory.Add(chara, "cash", fitsNone, 1));
+        Assert.IsFalse(PetEquipment.WearGearFirst(chara, chara.CashPieces!.Single().Uid, items), "no pet on the page at all");
+        Assert.IsTrue(Inventory.Add(chara, "cash", pet, 1));
+        Assert.IsTrue(Inventory.Add(chara, "cash", other, 1));
+        Assert.IsTrue(PetEquipment.WearAt(chara, chara.CashPieces!.First(p => p.ItemId == pet).Uid, 0));
+        Assert.IsTrue(PetEquipment.WearAt(chara, chara.CashPieces!.First(p => p.ItemId == other).Uid, 1));
+        Assert.IsTrue(Inventory.Add(chara, "cash", fitsOther, 1));
+        Assert.IsTrue(Inventory.Add(chara, "cash", every, 1));
+
+        // Only the second pet fits it: the page order skips the first.
+        Assert.IsTrue(PetEquipment.WearGearFirst(chara, chara.CashPieces!.First(p => p.ItemId == fitsOther).Uid, items));
+        Assert.IsNull(PetEquipment.GearAt(chara, 0));
+        Assert.AreEqual(fitsOther, PetEquipment.GearAt(chara, 1)!.ItemId);
+
+        // Both fit it: the first pet of the page takes it.
+        Assert.IsTrue(PetEquipment.WearGearFirst(chara, chara.CashPieces!.First(p => p.ItemId == every).Uid, items));
+        Assert.AreEqual(every, PetEquipment.GearAt(chara, 0)!.ItemId);
+
+        // No pet of the page fits it: nothing moves and the piece stays in the bag.
+        int noneUid = chara.CashPieces!.First(p => p.ItemId == fitsNone).Uid;
+        Assert.IsFalse(PetEquipment.WearGearFirst(chara, noneUid, items));
+        Assert.IsNotNull(Inventory.FindCashPiece(chara, noneUid));
     }
 }

@@ -175,6 +175,21 @@ public partial class MushTownGame
         return true;
     }
 
+    // A CASH bag pet dropped on an empty pet box of the Pet page goes there (the bag keeps its individual UID). A box that
+    // already holds a pet refuses and the hand keeps the pet. The box must be the front window.
+    private bool DropBagOnPetSlot(int gx, int gy)
+    {
+        if (_hand.Empty || _hand.Kind != "cash" || _hand.Uid == 0 || _hand.Id / 10000 != 500) return false;
+        if (WindowFor(HotkeyAction.Equip) is not EquipWindow window || !window.Show) return false;
+        if (RootOf(_uiScene.TopAt(gx, gy)) != window.Host) return false;
+        if (window.PetSlotAt(gx, gy) is not { } slot) return false;
+        if (Chara is not { } chara || !PetEquipment.WearAt(chara, _hand.Uid, slot)) return false;
+        _hand.Return();
+        SaveChara();
+        window.Dirty = true;
+        return true;
+    }
+
     // Pet equipment dropped on a pet's equipment box goes on that pet (the export lists the pets the piece fits). What the pet
     // wore returns to the CASH bag, so the swap never needs a free cell. The box must be the front window.
     private bool DropBagOnPetGear(int gx, int gy)
@@ -443,15 +458,13 @@ public partial class MushTownGame
                 : null;
             o.Add(new InvItem(() => count() == 0 ? "" : ItemImage(ItemId(itemKind, index())), paint: paint));
         }
-        if (itemKind != "equip")
-        {
-            var number = new GameObject { NoHit = true };
-            number.Add(new Rect(new Rectangle(
-                _invLay.Get("countItemX", 0), _invLay.Get("countItemY", 28),
-                _invLay.Get("countItemW", 42), _invLay.Get("countItemH", 11))));
-            number.Add(new InvNumber(count, false, "ui/item_num"));
-            o.AddChild(number);
-        }
+        var number = new GameObject { NoHit = true }; // always added: the cell content and the scroll row are read when it draws
+        number.Add(new Rect(new Rectangle(
+            _invLay.Get("countItemX", 0), _invLay.Get("countItemY", 28),
+            _invLay.Get("countItemW", 42), _invLay.Get("countItemH", 11))));
+        // 0 draws nothing: an equip cell, and an individual pet or pet equipment in CASH, show no count
+        number.Add(new InvNumber(() => itemKind == "equip" || (itemKind == "cash" && CashPieceId(index()) != 0) ? 0 : count(), false, "ui/item_num"));
+        o.AddChild(number);
         return o;
     }
 
@@ -502,6 +515,9 @@ public partial class MushTownGame
         return _items.ContainsKey(id) ? id : 0;
     }
 
+    // The pet or pet equipment in that CASH cell (0 = none): an individual piece carries no count.
+    private int CashPieceId(int index) => _save?.Slots[_slot] is { } chara ? Inventory.CashPieceAt(chara, index)?.ItemId ?? 0 : 0;
+
     private void BuildInvScene()
     {
         LoadInvArt();
@@ -514,7 +530,7 @@ public partial class MushTownGame
         body.Add(new Picture(_invWide ? "ui/invw_backgrnd.png" : "ui/inv_backgrnd.png"));
         string shotName = Path.GetFileNameWithoutExtension(_shot.Path) ?? "";
         if (shotName.StartsWith("cashpets-", StringComparison.Ordinal) || shotName.StartsWith("pet-gear", StringComparison.Ordinal)
-            || shotName.StartsWith("pet-potion", StringComparison.Ordinal)
+            || shotName.StartsWith("pet-potion", StringComparison.Ordinal) || shotName.StartsWith("pet-pickup", StringComparison.Ordinal)
             || shotName is "pet-slots" or "pet-slots-full" or "pet-slots-bagfull")
             body.Add(new Label("DEMO DATA", _invLay.Get("demoLabelX", 0), _invLay.Get("demoLabelY", 0), _invLay.Get("demoLabelPx", 0)) { Tint = Color.Yellow });
         string kind = TabKind(_invTab);
@@ -742,10 +758,16 @@ public partial class MushTownGame
             if (WindowFor(HotkeyAction.Equip) is { } equipWindow) equipWindow.Dirty = true;
             PlaySfx("click");
         }
-        else if (act == HandAct.PetWore)
+        else if (act is HandAct.PetWore or HandAct.PetGearWore or HandAct.PetTakenBack)
         {
             SaveChara();
             if (WindowFor(HotkeyAction.Equip) is { } equipWindow) equipWindow.Dirty = true;
+            PlaySfx("click");
+        }
+        else if (act == HandAct.PetBagFull)
+        {
+            _petNotice = CashBagFullText;
+            BuildInvScene();
             PlaySfx("click");
         }
         else if (act == HandAct.PetFull)

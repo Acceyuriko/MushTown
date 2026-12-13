@@ -105,7 +105,7 @@ public class EquipDoubleClickTests
         {
             TestGame.Set(rig.Game, "_timeMs", 1000.0);
             rig.Box.Get<Button>()!.Press();
-            TestGame.Set(rig.Game, "_timeMs", 1400.0); // the window is 350 ms
+            TestGame.Set(rig.Game, "_timeMs", 1600.0); // the window is 500 ms
             Assert.IsFalse(SecondClick(rig));
             Assert.AreEqual(1, rig.Chara.Gear!.Count);
         }

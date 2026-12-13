@@ -88,6 +88,7 @@ public sealed class EquipWindow : UiWindow
     {
         ReleasePetSliders();
         _game.ClearWornHand();
+        if (_game.HandPetUid != 0) _game.DropHand(); // a pet carried off the page is still in its box: put it back
         _dmgNotice = "";
         _dmgSelCell = -1;
         _dmgDeleteIndex = -1;
@@ -297,6 +298,8 @@ public sealed class EquipWindow : UiWindow
         {
             int slot = i;
             if (PetEquipment.At(chara, slot) is not { } piece || !_game.Items.TryGetValue(piece.ItemId, out var data)) continue;
+            // A pet carried off the page keeps drawing its box: it is still in PetSlots, and the same box ends the carry (click)
+            // or takes it back to CASH with the equipment it wears (double click).
             var cell = new GameObject();
             cell.Add(new Rect(PetSlotBox(slot)));
             cell.Add(new Button { Kind = ButtonKind.Click, OnClick = () => ClickPet(slot, piece.Uid) });
@@ -341,6 +344,15 @@ public sealed class EquipWindow : UiWindow
         if (_page != EquipPage.Pet || _game.Chara is not { } chara) return null;
         for (int i = 0; i < PetEquipment.Capacity; i++)
             if (PetEquipment.At(chara, i) != null && OnScreen(PetGearBox(i)).Contains(gx, gy)) return i;
+        return null;
+    }
+
+    // The empty pet box under a point (null: none), for a pet dropped from the CASH bag. A box that holds a pet refuses.
+    internal int? PetSlotAt(int gx, int gy)
+    {
+        if (_page != EquipPage.Pet || _game.Chara is not { } chara) return null;
+        for (int i = 0; i < PetEquipment.Capacity; i++)
+            if (PetEquipment.At(chara, i) == null && OnScreen(PetSlotBox(i)).Contains(gx, gy)) return i;
         return null;
     }
 
@@ -408,12 +420,24 @@ public sealed class EquipWindow : UiWindow
         if (_petPotionUid != 0 && PetPotionAt(gx, gy) != (_petPotionUid == 1)) _petPotionUid = 0;
     }
 
+    // A click on an equipped pet: the first click takes it into the hand (its box keeps it until it lands in a CASH cell), a
+    // second click puts it back, and a double click sends it to the CASH bag with the equipment it wears.
     private void ClickPet(int slot, int uid)
     {
-        if (_game.PetHandBusy) { _petClickUid = 0; return; }
-        if (!SecondClick(uid, ref _petClickUid, ref _petClickMs)) return;
-        if (!PetEquipment.TakeOff(_game.Chara!, slot)) _dmgNotice = MushTownGame.CashBagFullText;
-        else _game.SaveEquipChange();
+        if (_game.HandPetUid == uid) // this pet is in hand: the click ends the carry
+        {
+            bool toBag = SecondClick(uid, ref _petClickUid, ref _petClickMs);
+            _game.DropHand();
+            if (!toBag) return; // put back
+            if (!PetEquipment.TakeOff(_game.Chara!, slot)) _dmgNotice = MushTownGame.CashBagFullText;
+            else _game.SaveEquipChange();
+            Dirty = true;
+            return;
+        }
+        if (_game.PetHandBusy) { _petClickUid = 0; return; } // the hand carries something else: the click is not ours
+        _game.PickPet(slot);
+        _petClickUid = uid;
+        _petClickMs = _game.TimeMs;
         Dirty = true;
     }
 
@@ -432,7 +456,7 @@ public sealed class EquipWindow : UiWindow
     // starts over). A first click only remembers the box and its time.
     private bool SecondClick(int uid, ref int lastUid, ref double lastMs)
     {
-        if (lastUid == uid && _game.TimeMs - lastMs <= _lay.Get("doubleClickMs", 350))
+        if (lastUid == uid && _game.TimeMs - lastMs <= _lay.Get("doubleClickMs", 500))
         {
             lastUid = 0;
             return true;
@@ -580,7 +604,7 @@ public sealed class EquipWindow : UiWindow
     internal bool TakeOffByDoubleClick(int gx, int gy)
     {
         if (_page == EquipPage.DamageSkins || !_game.WornHeld || SlotAt(gx, gy) != _wornPickSlot
-            || _game.TimeMs - _wornPickMs > _lay.Get("doubleClickMs", 350)
+            || _game.TimeMs - _wornPickMs > _lay.Get("doubleClickMs", 500)
             || MushTownGame.RootOf(Scene.TopAt(gx, gy)) != Host) return false;
         _wornPickSlot = "";
         _game.TakeOffWorn();
@@ -753,7 +777,7 @@ public sealed class EquipWindow : UiWindow
             _dmgDeleteAsk = true;
             _dmgNotice = "";
         }
-        else if (SlotAt(gx, gy) == $"dmg{index}" && _game.TimeMs - _dmgLastMs <= _lay.Get("doubleClickMs", 350))
+        else if (SlotAt(gx, gy) == $"dmg{index}" && _game.TimeMs - _dmgLastMs <= _lay.Get("doubleClickMs", 500))
         {
             _dmgSelCell = -1;
             SwitchDamageSkin(index);
@@ -923,6 +947,7 @@ public sealed class EquipWindow : UiWindow
         if (_page == page) return;
         ReleasePetSliders();
         _game.ClearWornHand();
+        if (_game.HandPetUid != 0) _game.DropHand(); // a pet carried off the page is still in its box: put it back
         _petClickUid = 0;
         _petPotionUid = 0;
         _page = page;
@@ -966,6 +991,19 @@ public sealed class EquipWindow : UiWindow
 public partial class MushTownGame
 {
     internal bool PetHandBusy => HandFull;
+
+    // The pet the hand carries off the Pet page (0 = none).
+    internal int HandPetUid => _hand.PetUid;
+
+    // Takes an equipped pet into the hand: its box keeps it until it lands in a CASH cell.
+    internal void PickPet(int slot)
+    {
+        if (Chara is not { } chara || PetEquipment.At(chara, slot) is not { } pet) return;
+        _hand.Carry(pet.ItemId, pet.Uid);
+    }
+
+    internal void DropHand() => _hand.Return();
+
     private int _wornHeldId;
     private int _wornHeldUid; // the worn piece in hand (0 for a cash item or a damage skin, which are no pieces)
     private bool _wornHeldCash;

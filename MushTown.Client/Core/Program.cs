@@ -70,6 +70,11 @@ CultureInfo.CurrentCulture = CultureInfo.InvariantCulture;
 // --screen equipui with a filename that starts pet-potion shows three pets and the two auto-potion boxes with the USE bag open: pet-potion-hpmp holds a Red Potion in HP and a
 // Blue Potion in MP (hover the HP box for its tip), pet-potion-same one Power Elixir in both boxes (hover the MP box), pet-potion-empty the same with none left in the bag (the
 // boxes keep their registration). The rest of the name is free (pet-potion-hpmp-2 is the same pose); every pet-potion shot carries the DEMO DATA mark.
+// --screen equipui with a filename that starts pet-pickup shows the Pet page and the CASH bag: pet-pickup-empty the page with no pet (the bag holds four pets and an
+// ordinary CASH stack of 3: the stack keeps its count, the pets show none), pet-pickup-filled three pets with the last one wearing its piece, pet-pickup-cancel the page
+// after the shot itself took that pet back with PetEquipment.TakeOff (not a double click: the pet and its piece sit in a cell each), pet-pickup-bagfull the same with a
+// full CASH bag and the notice, pet-pickup-wide the wide bag with the window moved right so every piece shows, pet-pickup-scroll the small bag scrolled to the rows that
+// hold the pets (the pets and their pieces show no count, the ordinary stack of 3 among them does). Every pet-pickup shot carries the DEMO DATA mark.
 // --equippage <pet|android> (only with --screen equipui) opens that page of the equipment window. The shot named pet-thresholds shows HP 100%, MP 37%; the normal Pet shot shows both at 0. --screen decorations is the Outfits page.
 // --cdr <1..30> (only with --screen keyskills and --timers above 0) makes the demo character wear a hat with a Cooldown -N sec potential line (T-20261211095050): Elemental Adaptation starts its 240 s cooldown N s shorter, so with --timers 239 the icons show 239 without the hat and 240 - N with it.
 // A WZ skill (Fire/Poison, ids 20xxxxx) follows --facing: left poses the caster

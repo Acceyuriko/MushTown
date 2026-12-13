@@ -12,6 +12,9 @@ public enum HandAct
     VStoneOpen, // a V point item (a gemstone) was double-clicked: nothing is used yet, the client opens the Use Nodestones box
     PetWore, // one pet moved from CASH to the Pet page
     PetFull, // all three pet slots are occupied
+    PetGearWore, // pet equipment moved from CASH onto the first pet that fits it
+    PetTakenBack, // the pet and the equipment it wore went back to CASH, a cell each
+    PetBagFull, // no CASH room for the pet and the equipment it wears
 }
 
 // One item in the hand (MapleStory pick-up/drop, not press-drag).
@@ -31,10 +34,24 @@ public sealed class CarryHand
 
     public bool Empty => Kind == null;
 
+    // The pet this hand carries off the Pet page (0 = none): a CASH piece with no bag cell, its box keeps it.
+    public int PetUid => Kind == "cash" && Cell < 0 ? Uid : 0;
+
+    // Takes a piece off the Pet page into the hand without a bag cell.
+    public void Carry(int id, int uid)
+    {
+        Kind = "cash";
+        Id = id;
+        Uid = uid;
+        Cell = -1;
+        Disarm();
+    }
+
     // The held cell still holds the held item. External bag changes (a sale,
     // a quick-slot drink, a reward) can invalidate the preview.
     public bool StillThere(CharaSlot chara) =>
         Kind != null && (Kind == "equip" ? Inventory.PieceAt(chara, Cell)?.Uid == Uid
+            : Kind == "cash" && PetUid != 0 ? PetEquipment.SlotOf(chara, Uid) != null
             : Kind == "cash" && Uid != 0 ? Inventory.CashPieceAt(chara, Cell)?.Uid == Uid
             : Inventory.SlotId(chara, Kind, Cell) == Id);
 
@@ -51,6 +68,16 @@ public sealed class CarryHand
             Cell = index;
             Arm(tab, id, index, nowMs);
             return HandAct.Moved;
+        }
+        if (PetUid != 0) // a pet carried off the Pet page: a click on a CASH cell puts it there
+        {
+            if (tab != "cash") { Disarm(); return HandAct.None; }
+            if (PetEquipment.SlotOf(chara, Uid) is not { } slot) { Return(); return HandAct.None; }
+            if (!PetEquipment.CanTakeOff(chara, slot)) return HandAct.PetBagFull;
+            if (!PetEquipment.TakeOffTo(chara, slot, index)) return HandAct.None; // that cell holds something
+            Return();
+            Disarm();
+            return HandAct.PetTakenBack;
         }
         if (Kind != tab) { Disarm(); return HandAct.None; }
         if (!StillThere(chara))
@@ -94,7 +121,7 @@ public sealed class CarryHand
             "dec" => Progression.WearCash(chara, Id, defs) ? HandAct.Wore : HandAct.None,
             "cash" => Uid == 0 ? HandAct.Used : Id / 10000 == 500
                 ? PetEquipment.Full(chara) ? HandAct.PetFull : PetEquipment.Wear(chara, Uid) ? HandAct.PetWore : HandAct.None
-                : HandAct.None,
+                : PetEquipment.WearGearFirst(chara, Uid, defs) ? HandAct.PetGearWore : HandAct.None,
             _ => HandAct.None,
         };
         if (act == HandAct.None) return act;

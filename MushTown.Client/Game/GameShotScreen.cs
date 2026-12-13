@@ -185,6 +185,64 @@ public partial class MushTownGame
             _invTab = 1;
             _shot.EquipPage = "pet";
         }
+        if (shotScreen == "equipui" && cashDemo.StartsWith("pet-pickup", StringComparison.Ordinal))
+        {
+            // The Pet page and the CASH bag together: a pet dropped from the bag takes the box it lands on, and a double click
+            // sends a pet back with the equipment it wears, the pair taking a cell each. pet-pickup-empty leaves the page bare,
+            // pet-pickup-cancel is the page after such a take-off, pet-pickup-bagfull the refusal notice, pet-pickup-wide the wide bag.
+            var chara = _save!.Slots[_slot]!;
+            int[] pets = { 5002197, 5002561, 5002665 };
+            int[] gear = { 1802771, 1802969, 1803035 };
+            bool empty = cashDemo.StartsWith("pet-pickup-empty", StringComparison.Ordinal);
+            bool cancel = cashDemo.StartsWith("pet-pickup-cancel", StringComparison.Ordinal);
+            bool wide = cashDemo.StartsWith("pet-pickup-wide", StringComparison.Ordinal);
+            bool scroll = cashDemo.StartsWith("pet-pickup-scroll", StringComparison.Ordinal);
+            if (!scroll) Inventory.Add(chara, "cash", 5400000, 3); // an ordinary CASH stack: its count still shows beside the pieces
+            if (scroll) // the small bag scrolled to the rows that hold the pets: they show no count, the stack among them does
+            {
+                Inventory.Add(chara, "cash", pets[0], 32); // the rows the scan skips
+                Inventory.Add(chara, "cash", pets[1], 4);
+                Inventory.Add(chara, "cash", 5400000, 3); // cell 36: the ordinary stack that keeps its count on the same screen
+                foreach (int id in new[] { gear[0], pets[2], gear[1], pets[0], gear[2] }) Inventory.Add(chara, "cash", id, 1);
+                Inventory.Add(chara, "cash", pets[1], 21); // the rows under the scan: the bag is long enough to scroll this far
+                if (Inventory.SlotId(chara, "cash", 36) != 5400000 || Inventory.Used(chara, "cash") != 63)
+                    throw new InvalidDataException("pet-pickup-scroll shot needs the stack at cell 36 and 63 cells");
+                _invScroll[4] = 8; // the first row of the scan: rows 8 to 15 are cells 32 to 63
+            }
+            else if (wide) // an individual pet and piece show no count whatever the bag form
+            {
+                foreach (int id in new[] { gear[0], pets[0], pets[1], gear[1], pets[2], gear[2] }) Inventory.Add(chara, "cash", id, 1);
+            }
+            else
+            {
+                for (int i = 0; i < pets.Length; i++)
+                {
+                    Inventory.Add(chara, "cash", pets[i], 1);
+                    if (!empty) PetEquipment.Wear(chara, chara.CashPieces!.Last().Uid);
+                }
+                if (!empty)
+                {
+                    Inventory.Add(chara, "cash", gear[2], 1);
+                    if (!PetEquipment.WearGear(chara, 2, chara.CashPieces!.Last().Uid, _items))
+                        throw new InvalidDataException("pet-pickup shot needs the exported compatibility");
+                }
+                // The pet and the piece it wore, a cell each.
+                if (cancel && !PetEquipment.TakeOff(chara, 2)) throw new InvalidDataException("pet-pickup shot needs two free CASH cells");
+                Inventory.Add(chara, "cash", 5002197, 1); // one more pet, waiting in the grid
+                if (cashDemo.StartsWith("pet-pickup-bagfull", StringComparison.Ordinal)
+                    && !Inventory.Add(chara, "cash", 1802653, Inventory.Capacity - Inventory.Used(chara, "cash")))
+                    throw new InvalidDataException("pet-pickup-bagfull shot needs a filler that fills the bag");
+            }
+            _showInv = true;
+            _invTab = 4;
+            _shot.EquipPage = "pet";
+            if (wide)
+            {
+                _invWide = true;
+                _invPlaced = true;
+                _invPos = new Point(_invLay.Get("xExpanded", 283), _invLay.Get("yExpanded", 111));
+            }
+        }
         if (shotScreen is "inv" or "shop" && cashDemo.StartsWith("cashpets-", StringComparison.Ordinal))
         {
             const int pet = 5002197, petEquip = 1802771;
@@ -239,7 +297,10 @@ public partial class MushTownGame
             if (_shot.EquipPage == "pet")
             {
                 equip.ShowPet();
-                if (cashDemo is "pet-slots-bagfull" || cashDemo.StartsWith("pet-gear-bagfull", StringComparison.Ordinal)) equip.PosePetBagFull();
+                // The wide bag reaches x 1083: the window moves right so it covers none of the six pieces.
+                if (cashDemo.StartsWith("pet-pickup-wide", StringComparison.Ordinal)) equip.Pos = new Point(990, 162);
+                if (cashDemo is "pet-slots-bagfull" || cashDemo.StartsWith("pet-gear-bagfull", StringComparison.Ordinal)
+                    || cashDemo.StartsWith("pet-pickup-bagfull", StringComparison.Ordinal)) equip.PosePetBagFull();
                 if (Path.GetFileNameWithoutExtension(_shot.Path) == "pet-thresholds")
                 {
                     _save!.Slots[_slot]!.PetHpThreshold = 100;

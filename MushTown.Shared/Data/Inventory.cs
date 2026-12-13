@@ -21,14 +21,23 @@ public static class Inventory
     public static bool AddCashPiece(CharaSlot chara, CashPiece piece)
     {
         EnsureTab(chara, "cash");
+        return PutCashPieceAt(chara, piece, Order(chara, "cash").IndexOf(0));
+    }
+
+    // Puts a piece in that exact cell (false: the tab is full or the cell is taken).
+    public static bool PutCashPieceAt(CharaSlot chara, CashPiece piece, int cell)
+    {
+        EnsureTab(chara, "cash");
         var order = Order(chara, "cash");
-        int cell = order.IndexOf(0);
-        if (cell < 0) return false;
+        if (cell < 0 || cell >= Capacity || order[cell] != 0) return false;
         piece.Cell = cell;
         order[cell] = piece.ItemId;
         (chara.CashPieces ??= new List<CashPiece>()).Add(piece);
         return true;
     }
+
+    // The empty cells a new piece can take.
+    public static int FreeCells(CharaSlot chara) => Order(chara, "cash").Count(id => id == 0);
 
     public static bool RemoveCashPiece(CharaSlot chara, int uid)
     {

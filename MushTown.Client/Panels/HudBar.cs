@@ -356,6 +356,7 @@ public partial class MushTownGame
         // click; other held pieces go back and the click runs as usual.
         if (DropBagOnEquip(gx, gy)) { PlaySfx("click"); return; }
         if (DropBagOnCashSlot(gx, gy)) { PlaySfx("click"); return; }
+        if (DropBagOnPetSlot(gx, gy)) { PlaySfx("click"); return; } // a pet dropped on an empty pet box goes there
         if (DropBagOnPetGear(gx, gy)) { PlaySfx("click"); return; } // a pet equipment piece dropped on a pet's box
         if (DropBagOnPetPotion(gx, gy)) { PlaySfx("click"); return; } // a potion dropped on a pet page auto-potion box
         if (DropIntoEnhance(gx, gy)) { PlaySfx("click"); return; }
