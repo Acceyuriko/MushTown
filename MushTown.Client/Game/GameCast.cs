@@ -110,6 +110,7 @@ public partial class MushTownGame
         if (land is not { } to || !TryPayWzSkill(wz)) return;
         if (_mover.Climb != null && !_upNow && !_downNow) _mover.FacingRight = _dirNow > 0; // the facing does not follow the keys on a ladder: turn to the cast
         _mover.Land(to.X, to.Y, to.Ground);
+        RecoverPets(); // a Teleport leaves the pets behind: they are put beside him where he lands
         SpawnCastFx(wz.SkillId, _mover.X, _mover.Y, _mover.FacingRight);
         if (_network.Client != null && _network.Client.Connected)
         {
@@ -140,6 +141,7 @@ public partial class MushTownGame
         var land = BlinkRules.RandomLanding(_map, Random.Shared);
         if (land is not { } to || !TryPayWzSkill(wz)) return;
         _mover.Land(to.X, to.Y, to.Ground);
+        RecoverPets(); // a Blink leaves the pets behind: they are put beside him where he lands
         SpawnCastFx(wz.SkillId, _mover.X, _mover.Y, _mover.FacingRight);
         if (_network.Client != null && _network.Client.Connected)
         {

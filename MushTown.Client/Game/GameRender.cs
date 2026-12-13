@@ -17,8 +17,8 @@ public partial class MushTownGame
 
         DrawMapBack();
 
-        // the player, each peer, each mob, drop, NPC and summon: current frames, actors
-        // by feet height (lower feet draw in front); on one line by layer (ActorOrder: drop, mob, character, NPC, summon)
+        // the player, each peer, each mob, pet, drop, NPC and summon: current frames, actors
+        // by feet height (lower feet draw in front); on one line by layer (ActorOrder: drop, mob, pet, character, NPC, summon)
         int feetX = (int)Math.Floor(_mover.X), feetY = (int)Math.Floor(_mover.Y);
         var draws = new List<(int y, ActorLayer layer, Action draw)>();
         var chara = _save?.Slots[_slot];
@@ -73,6 +73,8 @@ public partial class MushTownGame
             var m = _mobs[uid];
             draws.Add(((int)Math.Floor(m.Y), ActorLayer.Mob, () => DrawMob(uid, m)));
         }
+        foreach (var pet in _pets) // behind the characters: a pet on his back sits under the doll, where a back pet belongs
+            draws.Add((ActorOrder.Line(pet.Y), ActorLayer.Pet, () => DrawPet(pet)));
         foreach (int uid in _drops.Keys.OrderBy(u => u))
         {
             var d = _drops[uid];

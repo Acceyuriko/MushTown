@@ -1,0 +1,136 @@
+using Microsoft.Xna.Framework;
+using Microsoft.Xna.Framework.Graphics;
+using MushTown.Shared;
+
+namespace MushTown.Client;
+
+// The pets beside the player (T-20261212142742): one view per Pet page box, the art of its kind read once, the list the scene draws,
+// and the shots that pose them. The pets are the local player's own; showing them to other players is T-20261212142743.
+public partial class MushTownGame
+{
+    private readonly List<PetView> _pets = new(); // the live views, in the order they went on, pressed together by list position
+    private readonly Dictionary<int, PetArt> _petArts = new();
+
+    // The player as a pet sees him this frame: the feet, which way he faces, the ground he stands on, whether he is on a rope or ladder.
+    internal PetOwner OwnerNow => new(_mover.X, _mover.Y, _mover.FacingRight, _mover.Ground, _mover.Climb != null);
+
+    // One view per equipped pet, in the order they went on and pressed together by list position. It runs every frame, so a pet taken
+    // back, a swap, another character and a relog leave no view behind: the Pet page is the only truth. Only call this outside the tree
+    // step (it adds and removes nodes).
+    private void SyncPets()
+    {
+        var slots = Chara?.PetSlots;
+        for (int i = _pets.Count - 1; i >= 0; i--)
+            if (slots == null || slots[_pets[i].Slot] is not { } piece || piece.Uid != _pets[i].Uid || piece.ItemId != _pets[i].ItemId)
+                DropPet(_pets[i]);
+        if (slots == null) return;
+        for (int slot = 0; slot < PetEquipment.Capacity; slot++)
+            if (slots[slot] is { } pet && !_pets.Any(p => p.Slot == slot))
+                AddPet(slot, pet);
+        for (int i = 0; i < _pets.Count; i++) _pets[i].Index = i; // the order they went on, pressed together: an empty box moves the rest up
+    }
+
+    private void AddPet(int slot, CashPiece piece)
+    {
+        var art = PetArtOf(piece.ItemId);
+        var o = new GameObject();
+        var view = o.Add(new PetView { Game = this, Slot = slot, Index = _pets.Count, Uid = piece.Uid, ItemId = piece.ItemId, Data = art });
+        view.Place(OwnerNow); // beside the player at once: it never walks in from the corner of the map
+        _world.AddChild(o);
+        _pets.Add(view);
+        foreach (var frames in art.Actions.Values)
+            foreach (var frame in frames) LoadTexture(frame.Image);
+    }
+
+    private void DropPet(PetView view)
+    {
+        _world.RemoveChild(view.Owner);
+        _pets.Remove(view);
+    }
+
+    private void DropPets()
+    {
+        foreach (var view in _pets.ToList()) DropPet(view);
+    }
+
+    // The pets are put beside the player at once: a new map, his Teleport, a respawn, and the moment one is equipped. A pet that
+    // walked after him keeps its place (the walk and the 700 px rule are PetView's own).
+    private void RecoverPets()
+    {
+        var owner = OwnerNow;
+        foreach (var view in _pets) view.Place(owner);
+    }
+
+    // The art of one pet kind, read once (a pet is a few KB of frames and the game shows three at a time).
+    private PetArt PetArtOf(int itemId)
+    {
+        if (_petArts.TryGetValue(itemId, out var art)) return art;
+        art = LoadJson<PetArt>(Path.Combine(_assetsDir, "pet", itemId.ToString(), "art.json"));
+        foreach (string action in PetView.Actions)
+            if (!art.Actions.ContainsKey(action)) throw new InvalidDataException($"pet {itemId} has no {action} art");
+        _petArts[itemId] = art;
+        return art;
+    }
+
+    // One pet: the frame that plays, on its WZ origin at its feet (the raw art faces left; FacingRight mirrors it, like the doll).
+    private void DrawPet(PetView view)
+    {
+        var f = view.Now;
+        var tex = _textures[f.Image];
+        float ox = view.FacingRight ? tex.Width - f.OriginX : f.OriginX;
+        _spriteBatch.Draw(tex, new Vector2(MathF.Round(view.X) - _camera.X, MathF.Round(view.Y) - _camera.Y), null, Color.White, 0f,
+            new Vector2(ox, f.OriginY), 1f, view.FacingRight ? SpriteEffects.FlipHorizontally : SpriteEffects.None, 0f);
+    }
+
+    // The pet shots (a --shot whose file name starts with pet-follow): the demo wears three pets of three sets through the real Pet
+    // page path and they stand beside him from the first picture. A shot never steps the world, so the pose the rest of the name asks
+    // for is made here by the real code: -walk steps the feet and the pets with their own Update, -rope hangs the player on the map's
+    // rope and steps the pets once (they go to his back).
+    private void PosePetShot(string name)
+    {
+        var chara = _save!.Slots[_slot]!;
+        foreach (int id in new[] { 5002197, 5002561, 5002665 })
+        {
+            Inventory.Add(chara, "cash", id, 1);
+            PetEquipment.Wear(chara, chara.CashPieces!.Last().Uid);
+        }
+        SyncPets(); // three views, each beside the player already
+        if (!name.EndsWith("-walk") && !name.EndsWith("-rope"))
+        {
+            // A shot steps no world, so the pets are stepped here: a spot past the end of the player's platform is put back on its edge, and
+            // this walks them the last few px out over the same floor (the floor is cut into 90 px pieces, which the walk crosses).
+            for (int i = 0; i < 20; i++)
+                foreach (var view in _pets) view.Update(1f / 60);
+            return;
+        }
+        if (name.EndsWith("-walk"))
+        {
+            _mover.Input = new PlayerInput { Dir = 1, Walk = OwnWalk(), Jump = OwnJump() };
+            for (int i = 0; i < 20; i++)
+            {
+                _mover.Update(1f / 60);
+                foreach (var view in _pets) view.Update(1f / 60);
+            }
+            _shownAction = _mover.Action;
+            _frame = 2; // the walk cycle is a stride on 0 and 2 and the feet together on 1 and 3
+            SnapCamera();
+            return;
+        }
+        if (!name.EndsWith("-rope")) return;
+        var rope = _map.Ladders.FirstOrDefault(l => !l.Ladder) ?? throw new InvalidDataException($"{name} needs a map with a rope");
+        _mover.X = rope.X;
+        _mover.Y = (rope.Y1 + rope.Y2) / 2;
+        _mover.Climb = rope;
+        _mover.Ground = null;
+        _mover.ClimbMoving = false;
+        _mover.FacingRight = true;
+        _shownAction = _mover.Action = "rope";
+        _frame = 0;
+        foreach (var view in _pets) view.Update(0f);
+        SnapCamera();
+    }
+}
+
+// The player as a pet sees him this frame (PetView reads it every step): the feet, which way he faces, the ground he stands on, and
+// whether he is on a rope or ladder (a pet on his back instead of the ground).
+internal readonly record struct PetOwner(float X, float Y, bool FacingRight, FootholdItem? Ground, bool OnRope);

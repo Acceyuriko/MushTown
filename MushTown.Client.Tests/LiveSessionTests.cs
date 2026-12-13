@@ -623,6 +623,141 @@ public class LiveSessionTests
         finally { Directory.Delete(dir, true); }
     }
 
+    // The pets in the world (T-20261212142742): a pet on the Pet page stands beside the player, walks after him and turns, rides on his
+    // back while he is on a rope, is put back beside him by a 700 px gap and by a map change, and leaves no view when it is taken back.
+    [TestMethod]
+    public void PetsStandBesideThePlayerFollowHimAndRideOnHisBack()
+    {
+        const int first = 5002197, second = 5002561, third = 5002665, swapped = 5002562;
+        string dir = NewData();
+        try
+        {
+            using var game = Open(dir);
+            try
+            {
+                Call(game, "PickSave", 0);
+                Call(game, "StartGame", "host");
+                FinishLoading(game);
+                Call(game, "Spawn"); // the saved start point is in the air: stand on the map's own spawn ground
+                var chara = Field<CharaSession>(game, "_session").Save!.Slots[0]!;
+                var mover = Field<PlayerMover>(game, "_mover");
+                var pets = Field<List<PetView>>(game, "_pets");
+                Frame(game);
+                Assert.AreEqual(0, pets.Count, "no pet on the page, no pet in the world");
+
+                // The saved start point is 22 px from the right end of its slope: step back so both sides of the player have room, else the
+                // spot on his right is past the edge and the pet is pulled back onto the edge itself.
+                for (int i = 0; i < 20; i++) Frame(game, Keys.Left);
+
+                foreach (int id in new[] { first, second, third })
+                {
+                    Assert.IsTrue(Inventory.Add(chara, "cash", id, 1));
+                    Assert.IsTrue(PetEquipment.Wear(chara, chara.CashPieces!.Last().Uid));
+                }
+                Frame(game);
+                Assert.AreEqual(3, pets.Count, "one view per equipped pet");
+                var left = pets.Single(p => p.Slot == 0);
+                var right = pets.Single(p => p.Slot == 1);
+                var far = pets.Single(p => p.Slot == 2);
+                Assert.AreEqual(game.PlayerX - PetFollow.SideGap, left.X, 0.01f, "the first pet stands on his left");
+                Assert.AreEqual(game.PlayerX + PetFollow.SideGap, right.X, 0.01f, "the second on his right");
+                Assert.AreEqual(game.PlayerX - PetFollow.SideGap - PetFollow.SideStep, far.X, 0.01f, "the third further out on the left");
+                Assert.AreEqual("stand1", left.Action, "a pet that stands plays its standing art");
+                Assert.IsNotNull(left.Ground, "a pet stands on the ground, not in the air");
+                Assert.AreEqual(SceneMath.FootholdY(left.Ground!, (int)left.X), (int)left.Y, "its feet are on the ground");
+
+                // A pet swapped into the same box is a new piece: the box shows the new one and the old view is gone.
+                int wasUid = right.Uid;
+                Assert.IsTrue(PetEquipment.TakeOff(chara, 1));
+                Assert.IsTrue(Inventory.Add(chara, "cash", swapped, 1));
+                Assert.IsTrue(PetEquipment.Wear(chara, chara.CashPieces!.Last().Uid));
+                Frame(game);
+                Assert.AreEqual(3, pets.Count, "the swap keeps one view per equipped pet");
+                var inBox = pets.Single(p => p.Slot == 1);
+                Assert.AreEqual(swapped, inBox.ItemId, "the box shows the pet that was swapped in");
+                Assert.AreNotEqual(wasUid, inBox.Uid, "and it is a new view");
+
+                float wasPlayer = game.PlayerX, wasPet = left.X;
+                for (int i = 0; i < 30; i++) Frame(game, Keys.Left); // left of the spawn: the floor runs on there
+                Assert.IsTrue(game.PlayerX < wasPlayer - 40, "the player walked left");
+                Assert.IsTrue(left.X < wasPet - 30, "the pet walks after him");
+                Assert.AreEqual("move", left.Action, "a pet on the move plays its move art");
+                Assert.IsFalse(left.FacingRight, "it faces the way it walks");
+                Assert.AreEqual(SceneMath.FootholdY(left.Ground!, (int)left.X), (int)left.Y, "its feet follow the ground");
+
+                for (int i = 0; i < 30; i++) Frame(game);
+                Assert.AreEqual("stand1", left.Action, "it catches up and stands again");
+                Assert.AreEqual(game.PlayerX - PetFollow.SideGap, left.X, 0.01f);
+
+                // A climbing player carries his pets: the start map's ladder (the mover is put on it as the real grab does).
+                var ladder = game.GameMap.Ladders[0];
+                mover.X = ladder.X;
+                mover.Y = (ladder.Y1 + ladder.Y2) / 2f;
+                mover.Climb = ladder;
+                mover.Ground = null;
+                mover.FacingRight = true; // behind him is his left: the walk above left him facing the other way
+                Frame(game);
+                Assert.IsTrue(pets.All(p => p.Action == "hang"), "a pet of a climbing player wears its hang art");
+                Assert.IsNull(left.Ground, "on his back it is not on the ground");
+                // One pet at a time, so a change to any of the four numbers shows here: the three overlap on purpose, and none may be
+                // squashed onto the one in front or pushed over his head.
+                Assert.AreEqual(mover.X - 16, left.X, 0.01f, "the first: 16 px behind him");
+                Assert.AreEqual(mover.X - 28, pets[1].X, 0.01f, "the second: 28 px behind");
+                Assert.AreEqual(mover.X - 40, pets[2].X, 0.01f, "the third: 40 px behind");
+                Assert.AreEqual(mover.Y - 12, left.Y, 0.01f, "the first: 12 px above his feet");
+                Assert.AreEqual(mover.Y - 20, pets[1].Y, 0.01f, "the second: 20 px above");
+                Assert.AreEqual(mover.Y - 28, pets[2].Y, 0.01f, "the third: 28 px above");
+
+                mover.FacingRight = false; // facing left: behind him is his right
+                Frame(game);
+                Assert.AreEqual(mover.X + 16, left.X, 0.01f, "facing left, the first hangs on his right");
+                Assert.AreEqual(mover.X + 28, pets[1].X, 0.01f, "the second too");
+                Assert.AreEqual(mover.X + 40, pets[2].X, 0.01f, "and the third");
+                Assert.AreEqual(mover.Y - 12, left.Y, 0.01f, "the height does not change with the way he faces");
+                Assert.AreEqual(mover.Y - 28, pets[2].Y, 0.01f);
+                mover.FacingRight = true;
+                Frame(game);
+
+                // A pet taken back leaves the world at once.
+                Assert.IsTrue(PetEquipment.TakeOff(chara, 1));
+                Frame(game);
+                Assert.AreEqual(2, pets.Count, "a pet taken back leaves no view behind");
+                Assert.IsNull(pets.FirstOrDefault(p => p.Slot == 1));
+
+                // Off the rope, a straight line just under 700 px is walked, and one over it puts the pet back beside him.
+                mover.Climb = null;
+                Frame(game);
+                Assert.IsNotNull(left.Ground, "back on the ground it stands again");
+                float home = mover.X;
+                void BringTo(float x) // as far as only a Teleport would go: the feet on the ground under the new x
+                {
+                    mover.X = x;
+                    mover.Ground = SceneMath.ArrivalGround(game.GameMap.Footholds, (int)mover.X, (int)mover.Y);
+                    mover.Y = SceneMath.FootholdY(mover.Ground!, (int)mover.X);
+                }
+                BringTo(home - 720); // the pet stands 40 px out: a 680 px straight line
+                Frame(game);
+                Assert.AreEqual("move", left.Action, "under 700 px it walks");
+                Assert.IsTrue(left.X > mover.X + PetFollow.SideGap + 20, "and it does not jump to him");
+                BringTo(home - 780); // now 740 px
+                Frame(game);
+                Assert.AreEqual(mover.X - PetFollow.SideGap, left.X, 0.01f, "700 px or more: it is back beside him");
+                Assert.AreEqual(SceneMath.FootholdY(left.Ground!, (int)left.X), (int)left.Y);
+                Call(game, "TravelTo", 1000000);
+                Frame(game);
+                Assert.AreEqual(2, pets.Count, "the new map shows the same pets");
+                Assert.AreEqual(mover.X - PetFollow.SideGap, left.X, 0.01f, "a new map: it stands beside him there");
+                CollectionAssert.Contains(game.GameMap.Footholds, left.Ground, "on the new map's own ground");
+
+                Call(game, "ToChars"); // back to the character list (the same path a relog takes): no pet is left behind
+                Frame(game);
+                Assert.AreEqual(0, pets.Count, "leaving the world leaves no pet behind");
+            }
+            finally { game.ExitSession(); }
+        }
+        finally { Directory.Delete(dir, true); }
+    }
+
     [TestMethod]
     public void PetPotionsRegisterFromTheBagDrinkAndStopAtTheirOwnRules()
     {
@@ -1664,6 +1799,8 @@ public class LiveSessionTests
                 Assert.AreEqual("Game", Screen(game));
                 Assert.IsTrue(Field<NetworkSession>(game, "_network").Client!.Connected);
                 Assert.IsNull(Field<CharaSession>(game, "_session").Save);
+                Frame(game);
+                Assert.AreEqual(0, Field<List<PetView>>(game, "_pets").Count, "no save, no Pet page: no pet in the world");
                 var equip = UiWindow.List.OfType<EquipWindow>().Last();
                 equip.Show = true;
                 equip.ShowPet();

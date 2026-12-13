@@ -431,6 +431,7 @@ public partial class MushTownGame : Game
         _mover.Ground = _spawnGround;
         _mover.Y = SceneMath.FootholdY(_mover.Ground, _map.Info.SpawnX);
         ResetMotion();
+        RecoverPets(); // the pets stand beside him on the new ground
     }
 
     // Stop all motion: still speeds, no ladder, no drop-through, no swing.
@@ -496,6 +497,11 @@ public partial class MushTownGame : Game
             chara?.Hair ?? ItemData.DefaultHair, chara?.Face ?? ItemData.DefaultFace, Net.Actions, Add);
         foreach (var s in _map.Npcs)
             foreach (string image in LifeIdle(0, s.NpcId).Images) Add(image);
+        if (chara?.PetSlots != null) // the pets stand beside him from the first frame
+            foreach (var pet in chara.PetSlots)
+                if (pet != null)
+                    foreach (var frames in PetArtOf(pet.ItemId).Actions.Values)
+                        foreach (var frame in frames) Add(frame.Image);
         foreach (var item in _map.Backs) Add(item.Image);
         foreach (var item in _map.Tiles) Add(item.Image);
         foreach (var item in _map.Objs) Add(item.Image);
@@ -682,6 +688,7 @@ public partial class MushTownGame : Game
             Walk = OwnWalk(),
             Jump = OwnJump(),
         };
+        SyncPets(); // one view per equipped pet: the tree steps them right after the feet
         TreeUpdate.UpdateObject(_world, dt);
         UpdateRopeLift(dt); // after the mover step: the rise's place is the one drawn
         EndCastPoseIfCovered();
@@ -776,6 +783,7 @@ public partial class MushTownGame : Game
         _fighter.AttackLock = 0;
         SnapCamera();
         ReseedPortalState(); // the arrival spot, not the old one
+        RecoverPets(); // a new map: the pets stand beside him here, whatever ground they stood on before
     }
 
     // The world map: travel to another map and land on its spawn point.

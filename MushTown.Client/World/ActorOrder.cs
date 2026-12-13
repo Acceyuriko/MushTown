@@ -1,8 +1,8 @@
 namespace MushTown.Client;
 
-// What an actor is, in the order the scene draws it on one line (the user's call: drops at the back, then mobs, then characters, then summons in front). The NPC keeps the place it had: in front of
-// the characters, mobs and drops, behind the summons.
-public enum ActorLayer { Drop, Mob, Avatar, Npc, Summon }
+// What an actor is, in the order the scene draws it on one line (the user's call: drops at the back, then mobs, then the pets, then characters, then summons in front). The NPC keeps the place it had: in front of
+// the characters, mobs, drops and pets, behind the summons. A pet is behind the character on purpose: the one on the back of a climbing player sits under the doll.
+public enum ActorLayer { Drop, Mob, Pet, Avatar, Npc, Summon }
 
 public static class ActorOrder
 {

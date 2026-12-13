@@ -135,6 +135,7 @@ public partial class MushTownGame
         ClearMobs();
         ClearDrops();
         DropNumbers();
+        DropPets(); // the pets go with the character: they stand beside whoever enters next, not where this one left
         _talkNpc = 0; _talkQuest = 0; _talkPage = 0; // modals never survive the exit (same map skips the reload that clears them)
         CloseQuestConfirm(); // a stale teleport/forfeit question must not follow the character out
         _showShop = false; // NPC-bound like talk

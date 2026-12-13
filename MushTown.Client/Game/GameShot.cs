@@ -297,6 +297,10 @@ public partial class MushTownGame
                 DrainDrops(world, animate: false);
             }
         }
+        // pet-follow*: the demo wears three pets through the Pet page, so they stand beside him from the first frame; -walk and -rope
+        // pose the rest with the real code (GamePets.PosePetShot).
+        string shotName = Path.GetFileNameWithoutExtension(_shot.Path) ?? "";
+        if (shotName.StartsWith("pet-follow", StringComparison.Ordinal)) PosePetShot(shotName);
         RunShotAi();
         SnapCamera();
     }
