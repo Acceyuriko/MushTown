@@ -155,6 +155,36 @@ public partial class MushTownGame
             _invTab = 4;
             _shot.EquipPage = "pet";
         }
+        if (shotScreen == "equipui" && cashDemo.StartsWith("pet-potion", StringComparison.Ordinal))
+        {
+            // Three pets and the two auto-potion boxes: HP holds a Red Potion and MP a Blue Potion. pet-potion-same puts one
+            // Power Elixir (it restores both pools) in the two boxes; pet-potion-empty registers and then empties the bag, so the
+            // boxes keep their registration with nothing left to drink. The thresholds sit mid-track so the numbers read.
+            var chara = _save!.Slots[_slot]!;
+            foreach (int pet in new[] { 5002197, 5002561, 5002665 })
+            {
+                Inventory.Add(chara, "cash", pet, 1);
+                PetEquipment.Wear(chara, chara.CashPieces!.Last().Uid);
+            }
+            bool same = cashDemo.StartsWith("pet-potion-same", StringComparison.Ordinal) || cashDemo.StartsWith("pet-potion-empty", StringComparison.Ordinal);
+            int hpId = same ? ItemData.PowerElixir : ItemData.RedPotion;
+            int mpId = same ? ItemData.PowerElixir : ItemData.BluePotion;
+            if (!_items.ContainsKey(hpId) || !_items.ContainsKey(mpId)) throw new InvalidDataException("pet-potion shot needs the exported potions");
+            if (!PetPotion.Register(chara, true, _items[hpId]) || !PetPotion.Register(chara, false, _items[mpId]))
+                throw new InvalidDataException("pet-potion shot needs a potion that restores its pool");
+            bool empty = cashDemo.StartsWith("pet-potion-empty", StringComparison.Ordinal);
+            if (empty) Inventory.Remove(chara, "use", hpId, Inventory.Count(chara, "use", hpId)); // no bottle left to drink
+            else
+            {
+                Inventory.Add(chara, "use", hpId, 10);
+                if (mpId != hpId) Inventory.Add(chara, "use", mpId, 10);
+            }
+            chara.PetHpThreshold = 40;
+            chara.PetMpThreshold = 30;
+            _showInv = true;
+            _invTab = 1;
+            _shot.EquipPage = "pet";
+        }
         if (shotScreen is "inv" or "shop" && cashDemo.StartsWith("cashpets-", StringComparison.Ordinal))
         {
             const int pet = 5002197, petEquip = 1802771;

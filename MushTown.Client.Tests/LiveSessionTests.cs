@@ -351,6 +351,251 @@ public class LiveSessionTests
     }
 
     [TestMethod]
+    public void PetPotionsRegisterFromTheBagDrinkAndStopAtTheirOwnRules()
+    {
+        const int pet = 5002197;
+        const int red = ItemData.RedPotion, blue = ItemData.BluePotion, elixir = ItemData.PowerElixir;
+        string dir = NewData();
+        try
+        {
+            using var game = Open(dir);
+            try
+            {
+                Call(game, "PickSave", 0);
+                Call(game, "StartGame", "host");
+                FinishLoading(game);
+                var chara = Field<CharaSession>(game, "_session").Save!.Slots[0]!;
+                var items = Field<Dictionary<int, ItemData>>(game, "_items");
+                var hand = Field<CarryHand>(game, "_hand");
+                Assert.IsTrue(Inventory.Add(chara, "use", elixir, 3));
+                Assert.IsTrue(Inventory.Add(chara, "cash", pet, 1));
+                int petUid = chara.CashPieces!.Last().Uid;
+                Assert.IsTrue(PetEquipment.Wear(chara, petUid));
+                var equip = UiWindow.List.OfType<EquipWindow>().Last();
+                equip.Show = true;
+                equip.ShowPet();
+                equip.Pos = new Point(500, 162);
+                Call(game, "SyncLayers", (object?)null);
+                void ClickBox(bool hp, double time)
+                {
+                    TestGame.Set(game, "_timeMs", time);
+                    Call(game, "UpdateHudClick", 500 + (hp ? 236 : 295) + 10, 162 + 306 + 10);
+                    Call(game, "SyncLayers", (object?)null);
+                }
+                long maxHp = (long)Call(game, "MaxHpNow")!, maxMp = (long)Call(game, "MaxMpNow")!;
+                chara.PetHpThreshold = 50;
+                chara.PetMpThreshold = 50;
+
+                // A red potion dragged out of the USE bag onto the HP box registers there and costs no bottle.
+                hand.Click(chara, "use", red, items, 0, 0, 1000, chara.UseOrder!.IndexOf(red));
+                ClickBox(true, 1000);
+                Assert.AreEqual(red, chara.PetHpPotion);
+                Assert.AreEqual(0, chara.PetMpPotion, "the MP box stays empty");
+                Assert.AreEqual(20, Inventory.Count(chara, "use", red), "registering costs no bottle");
+                Assert.IsTrue(hand.Empty);
+
+                // A blue potion on the HP box refuses and stays in hand; on the MP box it registers.
+                hand.Click(chara, "use", blue, items, 0, 0, 2000, chara.UseOrder!.IndexOf(blue));
+                ClickBox(true, 2000);
+                Assert.AreEqual(red, chara.PetHpPotion, "a blue potion is no HP potion");
+                Assert.AreEqual(blue, hand.Id, "the refused potion stays in hand");
+                ClickBox(false, 2100);
+                Assert.AreEqual(blue, chara.PetMpPotion);
+                Assert.IsTrue(hand.Empty);
+
+                // Below both thresholds: two different potions go in the same frame, each with its own bottle.
+                chara.Hp = maxHp / 4;
+                chara.Mp = maxMp / 4;
+                TestGame.Set(game, "_timeMs", 10_000d);
+                Call(game, "PetPotionTick");
+                Assert.AreEqual(maxHp / 4 + 50, chara.Hp);
+                Assert.AreEqual(maxMp / 4 + 100, chara.Mp);
+                Assert.AreEqual(19, Inventory.Count(chara, "use", red));
+                Assert.AreEqual(9, Inventory.Count(chara, "use", blue));
+
+                // Half a second later the potions keep their second: nothing is drunk.
+                chara.Hp = maxHp / 4;
+                chara.Mp = maxMp / 4;
+                TestGame.Set(game, "_timeMs", 10_500d);
+                Call(game, "PetPotionTick");
+                Assert.AreEqual(maxHp / 4, chara.Hp, "the red potion waits out its second");
+                Assert.AreEqual(19, Inventory.Count(chara, "use", red));
+                Assert.AreEqual(9, Inventory.Count(chara, "use", blue));
+
+                // One second after the drink both go again: the two cooldowns are apart.
+                TestGame.Set(game, "_timeMs", 11_000d);
+                Call(game, "PetPotionTick");
+                Assert.AreEqual(18, Inventory.Count(chara, "use", red));
+                Assert.AreEqual(8, Inventory.Count(chara, "use", blue));
+
+                // Replacement through the real drop path: a Power Elixir dragged from the bag onto the HP box (which already holds the
+                // red potion) registers there, costs no bottle and is not read as the second click of a double click.
+                hand.Click(chara, "use", elixir, items, 0, 0, 12_000, chara.UseOrder!.IndexOf(elixir));
+                ClickBox(true, 12_000);
+                Assert.AreEqual(elixir, chara.PetHpPotion, "the elixir replaced the red potion on the HP box");
+                Assert.AreEqual(3, Inventory.Count(chara, "use", elixir), "replacing costs no bottle");
+                Assert.IsTrue(hand.Empty);
+
+                // One Power Elixir in both boxes: a single bottle for the two pools (they share its second), and it raises both.
+                Assert.IsTrue(PetPotion.Register(chara, false, items[elixir])); // the HP box took it through the drop above
+                chara.Hp = maxHp / 4;
+                chara.Mp = maxMp / 4;
+                TestGame.Set(game, "_timeMs", 20_000d);
+                Call(game, "PetPotionTick");
+                Assert.AreEqual(2, Inventory.Count(chara, "use", elixir), "one bottle for the two boxes");
+                Assert.IsTrue(chara.Hp > maxHp / 4, "the elixir raised HP");
+                Assert.IsTrue(chara.Mp > maxMp / 4, "the elixir raised MP");
+
+                // Out of elixir: the boxes keep it, nothing is drunk and nothing switches to another potion.
+                Assert.IsTrue(Inventory.Remove(chara, "use", elixir, Inventory.Count(chara, "use", elixir)));
+                chara.Hp = maxHp / 4;
+                TestGame.Set(game, "_timeMs", 30_000d);
+                Call(game, "PetPotionTick");
+                Assert.AreEqual(elixir, chara.PetHpPotion, "an empty potion stays registered");
+                Assert.AreEqual(elixir, chara.PetMpPotion);
+                Assert.AreEqual(maxHp / 4, chara.Hp, "nothing is drunk and nothing else is picked");
+
+                // No pet out: nothing drinks, even with a potion registered and in the bag.
+                Assert.IsTrue(PetPotion.Register(chara, true, items[red]));
+                Assert.IsTrue(PetEquipment.TakeOff(chara, 0));
+                chara.Hp = maxHp / 4;
+                TestGame.Set(game, "_timeMs", 40_000d);
+                Call(game, "PetPotionTick");
+                Assert.AreEqual(maxHp / 4, chara.Hp);
+                Assert.AreEqual(18, Inventory.Count(chara, "use", red), "no bottle is used");
+
+                // A dead character drinks nothing; back alive the pet drinks again.
+                Assert.IsTrue(PetEquipment.Wear(chara, petUid));
+                var death = Field<DeathState>(game, "_death");
+                death.Die(0, 0);
+                chara.Hp = maxHp / 4;
+                TestGame.Set(game, "_timeMs", 50_000d);
+                Call(game, "PetPotionTick");
+                Assert.AreEqual(maxHp / 4, chara.Hp, "a dead character drinks nothing");
+                death.Revive();
+                TestGame.Set(game, "_timeMs", 51_000d);
+                Call(game, "PetPotionTick");
+                Assert.AreEqual(maxHp / 4 + 50, chara.Hp, "back alive the pet drinks again");
+
+                // A double click on the HP box clears it; the bag keeps its bottles.
+                ClickBox(true, 60_000);
+                ClickBox(true, 60_100);
+                Assert.AreEqual(0, chara.PetHpPotion, "the double click cleared the HP box");
+                Assert.AreEqual(elixir, chara.PetMpPotion, "the MP box stays registered");
+                Assert.AreEqual(17, Inventory.Count(chara, "use", red), "clearing costs no bottle");
+
+                // The registrations and the thresholds survive a save and a reload.
+                Assert.IsTrue(PetPotion.Register(chara, true, items[red]));
+                Call(game, "SaveChara");
+                var reloaded = SaveStore.Load(Path.Combine(dir, "saves.json")).Saves[0]!.Slots[0]!;
+                Assert.AreEqual(red, reloaded.PetHpPotion);
+                Assert.AreEqual(elixir, reloaded.PetMpPotion);
+                Assert.AreEqual(50, reloaded.PetHpThreshold, "the thresholds ride along");
+            }
+            finally { game.ExitSession(); }
+        }
+        finally { Directory.Delete(dir, true); }
+    }
+
+    [TestMethod]
+    public void PetPotionRefusedDropsInARowKeepTheRegisteredPotion()
+    {
+        const int pet = 5002197, red = ItemData.RedPotion, blue = ItemData.BluePotion;
+        string dir = NewData();
+        try
+        {
+            using var game = Open(dir);
+            try
+            {
+                Call(game, "PickSave", 0);
+                Call(game, "StartGame", "host");
+                FinishLoading(game);
+                var chara = Field<CharaSession>(game, "_session").Save!.Slots[0]!;
+                var items = Field<Dictionary<int, ItemData>>(game, "_items");
+                var hand = Field<CarryHand>(game, "_hand");
+                Assert.IsTrue(Inventory.Add(chara, "cash", pet, 1));
+                Assert.IsTrue(PetEquipment.Wear(chara, chara.CashPieces!.Last().Uid));
+                var equip = UiWindow.List.OfType<EquipWindow>().Last();
+                equip.Show = true;
+                equip.ShowPet();
+                equip.Pos = new Point(500, 162);
+                Call(game, "SyncLayers", (object?)null);
+                void ClickBox(bool hp, double time)
+                {
+                    TestGame.Set(game, "_timeMs", time);
+                    Call(game, "UpdateHudClick", 500 + (hp ? 236 : 295) + 10, 162 + 306 + 10);
+                    Call(game, "SyncLayers", (object?)null);
+                }
+
+                hand.Click(chara, "use", red, items, 0, 0, 1000, chara.UseOrder!.IndexOf(red));
+                ClickBox(true, 1000);
+                Assert.AreEqual(red, chara.PetHpPotion);
+                Assert.IsTrue(hand.Empty);
+
+                // A blue potion dropped twice in a row on the HP box: both drops refuse, and neither may count as the first click of
+                // a double click (then the second would read as one and clear the red potion).
+                hand.Click(chara, "use", blue, items, 0, 0, 2000, chara.UseOrder!.IndexOf(blue));
+                ClickBox(true, 2000);
+                ClickBox(true, 2100);
+                Assert.AreEqual(red, chara.PetHpPotion, "two refused drops leave the HP box alone");
+                Assert.AreEqual(blue, hand.Id, "the refused potion stays in hand");
+                Assert.AreEqual(20, Inventory.Count(chara, "use", red), "no bottle is used");
+            }
+            finally { game.ExitSession(); }
+        }
+        finally { Directory.Delete(dir, true); }
+    }
+
+    [TestMethod]
+    public void APotionInBothBoxesDrinksOneBottlePerSecond()
+    {
+        const int pet = 5002197, both = 9900201;
+        string dir = NewData();
+        try
+        {
+            using var game = Open(dir);
+            try
+            {
+                Call(game, "PickSave", 0);
+                Call(game, "StartGame", "host");
+                FinishLoading(game);
+                var chara = Field<CharaSession>(game, "_session").Save!.Slots[0]!;
+                var items = Field<Dictionary<int, ItemData>>(game, "_items");
+                // A potion that restores a little of both pools, so one bottle leaves both still under their thresholds: a cooldown
+                // per pool would drink a second bottle in the same frame.
+                items[both] = new ItemData { ItemId = both, Name = "DEMO both potion", Image = items[ItemData.RedPotion].Image, Hp = 10, Mp = 10, Price = 1 };
+                Assert.IsTrue(Inventory.Add(chara, "cash", pet, 1));
+                Assert.IsTrue(PetEquipment.Wear(chara, chara.CashPieces!.Last().Uid));
+                Assert.IsTrue(Inventory.Add(chara, "use", both, 5));
+                Assert.IsTrue(PetPotion.Register(chara, true, items[both]));
+                Assert.IsTrue(PetPotion.Register(chara, false, items[both]));
+                long maxHp = (long)Call(game, "MaxHpNow")!, maxMp = (long)Call(game, "MaxMpNow")!;
+                chara.PetHpThreshold = 50;
+                chara.PetMpThreshold = 50;
+                chara.Hp = maxHp / 4;
+                chara.Mp = maxMp / 4;
+                TestGame.Set(game, "_timeMs", 10_000d);
+                Call(game, "PetPotionTick");
+                Assert.AreEqual(4, Inventory.Count(chara, "use", both), "one bottle for the two boxes, not one each");
+                Assert.AreEqual(maxHp / 4 + 10, chara.Hp);
+                Assert.AreEqual(maxMp / 4 + 10, chara.Mp);
+                Assert.IsTrue(PetPotion.Under(chara, true, maxHp, maxMp), "one bottle leaves HP under its threshold");
+                Assert.IsTrue(PetPotion.Under(chara, false, maxHp, maxMp), "one bottle leaves MP under its threshold");
+
+                // The two boxes share that bottle's second; one second later both drink again.
+                TestGame.Set(game, "_timeMs", 10_500d);
+                Call(game, "PetPotionTick");
+                Assert.AreEqual(4, Inventory.Count(chara, "use", both), "the shared second holds both boxes");
+                TestGame.Set(game, "_timeMs", 11_000d);
+                Call(game, "PetPotionTick");
+                Assert.AreEqual(3, Inventory.Count(chara, "use", both));
+            }
+            finally { game.ExitSession(); }
+        }
+        finally { Directory.Delete(dir, true); }
+    }
+
+    [TestMethod]
     public void TipScrollUsesCurrentHoveredRowAndReleasesTheWheel()
     {
         const int longId = 9900001, wideId = 9900002, shortId = 9900003, wideOnlyId = 9900004;

@@ -72,6 +72,8 @@ public sealed class EquipWindow : UiWindow
     private double _petClickMs;
     private int _petGearUid;
     private double _petGearMs;
+    private int _petPotionUid; // the auto-potion box clicked last: 1 HP, 2 MP
+    private double _petPotionMs;
 
     // Damage Skins page: the notice, the picked-up storage cell (delete) and
     // the double-click state. The picked-up cell is not the current skin; it
@@ -92,6 +94,7 @@ public sealed class EquipWindow : UiWindow
         _dmgDeleteAsk = false;
         _petClickUid = 0;
         _petGearUid = 0;
+        _petPotionUid = 0;
     }
 
     private void CloseEquipWindow()
@@ -210,7 +213,7 @@ public sealed class EquipWindow : UiWindow
                 root.AddChild(ImageButton(
                     new Rectangle(_lay.Get(name + "X", 0), _lay.Get(name + "Y", 0), _lay.Get(name + "W", 0), _lay.Get(name + "H", 0)),
                     "ui/equip_btn_" + name, () => { }));
-        if (_page == EquipPage.Pet && _game.Chara != null) { AddPets(root); AddPetThresholds(root); }
+        if (_page == EquipPage.Pet && _game.Chara != null) { AddPets(root); AddPetPotions(root); AddPetThresholds(root); }
         if (_dmgDeleteAsk) root.AddChild(DamageSkinDeleteAsk());
         else if (_dmgNotice != "") root.AddChild(DamageSkinNotice());
         Host.AddChild(root);
@@ -341,6 +344,53 @@ public sealed class EquipWindow : UiWindow
         return null;
     }
 
+    // The two auto-potion boxes (UIEquip.img/Equip/PetTab/Slots 200 HP and 201 MP, titled "Pet Auto-Potion"): one
+    // registration per pool for all three pets. A USE potion dropped on one (HudInventory) registers there; a double click
+    // empties it and the bottles stay in the bag.
+    private void AddPetPotions(GameObject root)
+    {
+        var chara = _game.Chara!;
+        foreach (bool hp in new[] { true, false })
+        {
+            int id = PetPotion.Of(chara, hp);
+            if (id == 0 || !_game.Items.TryGetValue(id, out var data)) continue;
+            var box = new GameObject();
+            box.Add(new Rect(PetPotionBox(hp)));
+            box.Add(new Button { Kind = ButtonKind.Click, OnClick = () => ClickPetPotion(hp) });
+            box.Add(new Grab(() => true)); // the grab hand over a registered potion, like every box that holds something
+            box.Add(new ItemTip(() => PetPotion.Of(_game.Chara!, hp)));
+            _game.LoadTexture(data.Image);
+            box.Add(new InvItem(() => data.Image));
+            root.AddChild(box);
+        }
+    }
+
+    // The box of one auto-potion (the two boxes above the threshold numbers): the canvas offsets below plus contentX/contentY,
+    // like the pet and equipment boxes above; the WZ origins are -236,-306 and -295,-306.
+    private Rectangle PetPotionBox(bool hp) => new(
+        _lay.Get("contentX", 12) + _lay.Get(hp ? "petHpPotionX" : "petMpPotionX", 224),
+        _lay.Get("contentY", 61) + _lay.Get("petPotionY", 245),
+        _lay.Get("petPotionSize", 42), _lay.Get("petPotionSize", 42));
+
+    // The auto-potion box under a point: true = HP, false = MP, null = neither.
+    internal bool? PetPotionAt(int gx, int gy)
+    {
+        if (_page != EquipPage.Pet || !Show) return null;
+        if (OnScreen(PetPotionBox(true)).Contains(gx, gy)) return true;
+        if (OnScreen(PetPotionBox(false)).Contains(gx, gy)) return false;
+        return null;
+    }
+
+    // A click on an auto-potion box: a second click inside the window clears that registration.
+    private void ClickPetPotion(bool hp)
+    {
+        if (_game.PetHandBusy) { _petPotionUid = 0; return; }
+        if (!SecondClick(hp ? 1 : 2, ref _petPotionUid, ref _petPotionMs)) return;
+        PetPotion.Clear(_game.Chara!, hp);
+        _game.SaveEquipChange();
+        Dirty = true;
+    }
+
     internal void BeforePetClick(int gx, int gy)
     {
         if (_page != EquipPage.Pet || !Show || _game.Chara is not { } chara
@@ -348,12 +398,14 @@ public sealed class EquipWindow : UiWindow
         {
             _petClickUid = 0;
             _petGearUid = 0;
+            _petPotionUid = 0;
             return;
         }
         if (_petClickUid != 0 && !Enumerable.Range(0, PetEquipment.Capacity).Any(i => PetEquipment.At(chara, i)?.Uid == _petClickUid
             && OnScreen(PetSlotBox(i)).Contains(gx, gy))) _petClickUid = 0;
         if (_petGearUid != 0 && !Enumerable.Range(0, PetEquipment.Capacity).Any(i => PetEquipment.GearAt(chara, i)?.Uid == _petGearUid
             && OnScreen(PetGearBox(i)).Contains(gx, gy))) _petGearUid = 0;
+        if (_petPotionUid != 0 && PetPotionAt(gx, gy) != (_petPotionUid == 1)) _petPotionUid = 0;
     }
 
     private void ClickPet(int slot, int uid)
@@ -872,6 +924,7 @@ public sealed class EquipWindow : UiWindow
         ReleasePetSliders();
         _game.ClearWornHand();
         _petClickUid = 0;
+        _petPotionUid = 0;
         _page = page;
         Pos = ClampPos(Pos); // back on the Equipment page the totem window must fit
         _dmgSelCell = -1;

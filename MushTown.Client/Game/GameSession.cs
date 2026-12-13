@@ -144,6 +144,7 @@ public partial class MushTownGame
         _shopQtyId = 0;
         _shopNotice = "";
         _petNotice = "";
+        _petPotionAt.Clear(); // the next character starts with every potion ready
         _shopQtyField.Unfocus();
         _shopBuilt = false;
         // In-game windows never survive the exit: a map list left open would

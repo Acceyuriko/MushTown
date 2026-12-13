@@ -188,6 +188,22 @@ public partial class MushTownGame
         return true;
     }
 
+    // A bag USE potion dropped on a pet page auto-potion box registers there (the pets drink it below their threshold).
+    // The registration costs nothing: the bottle stays in the bag. A potion of the wrong pool refuses and the hand keeps it.
+    // The box must be the front window.
+    private bool DropBagOnPetPotion(int gx, int gy)
+    {
+        if (_hand.Empty || _hand.Kind != "use") return false;
+        if (WindowFor(HotkeyAction.Equip) is not EquipWindow window || !window.Show) return false;
+        if (RootOf(_uiScene.TopAt(gx, gy)) != window.Host) return false;
+        if (window.PetPotionAt(gx, gy) is not { } hp) return false;
+        if (Chara is not { } chara || !_items.TryGetValue(_hand.Id, out var item) || !PetPotion.Register(chara, hp, item)) return false;
+        _hand.Return();
+        SaveChara();
+        window.Dirty = true;
+        return true;
+    }
+
     // What both bag drops end with: empty the hand, then the gear change.
     private void FinishWornDrop()
     {
@@ -498,6 +514,7 @@ public partial class MushTownGame
         body.Add(new Picture(_invWide ? "ui/invw_backgrnd.png" : "ui/inv_backgrnd.png"));
         string shotName = Path.GetFileNameWithoutExtension(_shot.Path) ?? "";
         if (shotName.StartsWith("cashpets-", StringComparison.Ordinal) || shotName.StartsWith("pet-gear", StringComparison.Ordinal)
+            || shotName.StartsWith("pet-potion", StringComparison.Ordinal)
             || shotName is "pet-slots" or "pet-slots-full" or "pet-slots-bagfull")
             body.Add(new Label("DEMO DATA", _invLay.Get("demoLabelX", 0), _invLay.Get("demoLabelY", 0), _invLay.Get("demoLabelPx", 0)) { Tint = Color.Yellow });
         string kind = TabKind(_invTab);

@@ -227,6 +227,8 @@ public sealed class CharaSlot
     public long Mp { get; set; } = Progression.MaxMp(1);
     public int PetHpThreshold { get; set; } // 0..100 percent; old saves default to 0
     public int PetMpThreshold { get; set; }
+    public int PetHpPotion { get; set; } // the USE item the pets drink for HP below the threshold (0 = none); old saves default to 0
+    public int PetMpPotion { get; set; }
     public long Str { get; set; } = 4;
     public long Dex { get; set; } = 4;
     public long Int { get; set; } = 4;
