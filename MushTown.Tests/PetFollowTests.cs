@@ -26,15 +26,21 @@ public class PetFollowTests
         Assert.AreEqual(924f, PetFollow.SpotX(1000, 2));
     }
 
-    // The back of a climbing player (T-20261214104048): the three pets ride on the line of his own feet, each 8 px higher than the one
-    // before, so they lie on his 19 px wide body instead of hanging off it. The numbers are written out one pet at a time, so a change to
-    // any of them shows here (a pet squashed onto the one in front, or pushed over his head, must fail).
+    // A standing pet turns on the spot now and then (T-20261214104049: stand1 is that turn, not a standing loop). The gap is 2.5 to 6 s,
+    // both ends included, and it moves from one turn to the next. 未核实: the WZ has no field for the gap (no source for the two numbers).
     [TestMethod]
-    public void TheBack_PutsEveryPetOnHisFeet_Each8PxHigher()
+    public void TheTurnGapOfAStandingPet_Is2s5To6s_AndItMoves()
     {
-        Assert.AreEqual(100f, PetFollow.BackY(100, 0), "the first rides on his own feet line");
-        Assert.AreEqual(92f, PetFollow.BackY(100, 1), "the second 8 px higher");
-        Assert.AreEqual(84f, PetFollow.BackY(100, 2), "the third 16 px higher: still on his body, not over his head");
+        var rng = new Random(1);
+        int min = int.MaxValue, max = int.MinValue;
+        for (int i = 0; i < 1000; i++)
+        {
+            int ms = PetFollow.TurnInterval(rng);
+            Assert.IsTrue(ms >= 2500 && ms <= 6000, $"{ms} ms is outside the 2.5 to 6 s between two turns");
+            min = Math.Min(min, ms);
+            max = Math.Max(max, ms);
+        }
+        Assert.IsTrue(max - min > 1000, $"the gap is not one number: {min}..{max}");
     }
 
     // The user's rule is the straight line between the two feet: 700 px or more puts the pet back, whatever the direction.

@@ -82,10 +82,10 @@ public partial class MushTownGame
             new Vector2(ox, f.OriginY), 1f, view.FacingRight ? SpriteEffects.FlipHorizontally : SpriteEffects.None, 0f);
     }
 
-    // The pet shots (a --shot whose file name starts with pet-follow): the demo wears three pets of three sets through the real Pet
-    // page path and they stand beside him from the first picture. A shot never steps the world, so the pose the rest of the name asks
-    // for is made here by the real code: -walk steps the feet and the pets with their own Update, -rope hangs the player on the map's
-    // rope and steps the pets once (they go to his back).
+    // The pet shots (a --shot whose file name starts with pet-): the demo wears three pets of three sets through the real Pet page path
+    // and they stand beside him from the first picture. A shot never steps the world, so the pose the rest of the name asks for is made
+    // here by the real code: -walk steps the feet and the pets with their own Update, -turn makes the player turn round and steps the pets
+    // to the back-of-the-head frame of their turn, -rope hangs the player on the map's rope and steps the pets once (they go to his back).
     private void PosePetShot(string name)
     {
         var chara = _save!.Slots[_slot]!;
@@ -95,12 +95,26 @@ public partial class MushTownGame
             PetEquipment.Wear(chara, chara.CashPieces!.Last().Uid);
         }
         SyncPets(); // three views, each beside the player already
-        if (!name.EndsWith("-walk") && !name.EndsWith("-rope"))
+        // A shot steps no world, so the pets are stepped here: a spot past the end of the player's platform is put back on its edge, and
+        // this walks them the last few px out over the same floor (the floor is cut into 90 px pieces, which the walk crosses).
+        void Settle()
         {
-            // A shot steps no world, so the pets are stepped here: a spot past the end of the player's platform is put back on its edge, and
-            // this walks them the last few px out over the same floor (the floor is cut into 90 px pieces, which the walk crosses).
             for (int i = 0; i < 20; i++)
                 foreach (var view in _pets) view.Update(1f / 60);
+        }
+        if (name.EndsWith("-turn"))
+        {
+            // Each pet turns where it stands, held on the frame that shows the back of its head (the frame the mirror swaps on).
+            Settle();
+            _mover.FacingRight = !_mover.FacingRight;
+            foreach (var view in _pets) view.FacingRight = !_mover.FacingRight; // they all looked the old way, so every one turns
+            foreach (var view in _pets)
+                for (int i = 0; i < 150 && !(view.Action == "stand1" && view.Frame >= PetView.TurnFlipFrame); i++) view.Update(1f / 60);
+            return;
+        }
+        if (!name.EndsWith("-walk") && !name.EndsWith("-rope"))
+        {
+            Settle();
             return;
         }
         if (name.EndsWith("-walk"))

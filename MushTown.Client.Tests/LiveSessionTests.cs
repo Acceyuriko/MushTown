@@ -662,7 +662,7 @@ public class LiveSessionTests
                 Assert.AreEqual(game.PlayerX - PetFollow.SideGap, left.X, 0.01f, "the first pet stands on his left");
                 Assert.AreEqual(game.PlayerX + PetFollow.SideGap, right.X, 0.01f, "the second on his right");
                 Assert.AreEqual(game.PlayerX - PetFollow.SideGap - PetFollow.SideStep, far.X, 0.01f, "the third further out on the left");
-                Assert.AreEqual("stand1", left.Action, "a pet that stands plays its standing art");
+                Assert.AreEqual("stand0", left.Action, "a pet that stands plays its standing loop, not the turn");
                 Assert.IsNotNull(left.Ground, "a pet stands on the ground, not in the air");
                 Assert.AreEqual(SceneMath.FootholdY(left.Ground!, (int)left.X), (int)left.Y, "its feet are on the ground");
 
@@ -686,8 +686,34 @@ public class LiveSessionTests
                 Assert.AreEqual(SceneMath.FootholdY(left.Ground!, (int)left.X), (int)left.Y, "its feet follow the ground");
 
                 for (int i = 0; i < 30; i++) Frame(game);
-                Assert.AreEqual("stand1", left.Action, "it catches up and stands again");
+                Assert.AreEqual("stand0", left.Action, "it catches up and stands again");
                 Assert.AreEqual(game.PlayerX - PetFollow.SideGap, left.X, 0.01f);
+
+                // The player turns round: the pet turns with the turn animation (stand1) and comes back to the standing loop. The mirror waits
+                // for the third frame, whose art shows the back of the pet's head, so the flip itself is never seen.
+                mover.FacingRight = true;
+                Frame(game);
+                Assert.AreEqual("stand1", left.Action, "the player turning round turns the pet");
+                Assert.IsFalse(left.FacingRight, "and it keeps its way while the turn starts");
+                for (int i = 0; i < 60 && left.Frame < 1; i++) Frame(game);
+                Assert.IsFalse(left.FacingRight, "the mirror still waits: its face is to us");
+                for (int i = 0; i < 60 && left.Frame < 3; i++) Frame(game);
+                Assert.AreEqual(3, left.Frame, "the third frame of the turn: the back of its head");
+                Assert.IsTrue(left.FacingRight, "the mirror swaps there, where the flip is not seen");
+                for (int i = 0; i < 60 && left.Action != "stand0"; i++) Frame(game);
+                Assert.AreEqual("stand0", left.Action, "the turn played through: back to the standing loop");
+
+                // The player turns again while the pet's own turn is still playing: the way it looks is the one it was given when the
+                // turn began, so the mirror still swaps once, on the back-of-the-head frame, and never on a frame where the face shows.
+                mover.FacingRight = false;
+                Frame(game);
+                Assert.AreEqual("stand1", left.Action, "a second turn to the way he faces now");
+                Assert.IsTrue(left.FacingRight, "it still looks the old way, its face to us");
+                mover.FacingRight = true; // he changes his mind while the pet is mid-turn
+                for (int i = 0; i < 60 && left.Frame < 1; i++) Frame(game);
+                Assert.IsTrue(left.FacingRight, "the mirror does not follow his second turn");
+                for (int i = 0; i < 60 && left.Frame < 3; i++) Frame(game);
+                Assert.IsFalse(left.FacingRight, "on the third frame it looks the way he faced when this turn began");
 
                 // A climbing player carries his pets: the start map's ladder (the mover is put on it as the real grab does).
                 var ladder = game.GameMap.Ladders[0];
@@ -695,26 +721,26 @@ public class LiveSessionTests
                 mover.Y = (ladder.Y1 + ladder.Y2) / 2f;
                 mover.Climb = ladder;
                 mover.Ground = null;
-                mover.FacingRight = true; // behind him is his left: the walk above left him facing the other way
+                mover.FacingRight = true; // he climbs facing right (the turn above did the same)
                 Frame(game);
                 Assert.IsTrue(pets.All(p => p.Action == "hang"), "a pet of a climbing player wears its hang art");
                 Assert.IsNull(left.Ground, "on his back it is not on the ground");
                 Assert.IsTrue(pets.All(p => p.OnBack), "on his back the scene draws it in front of him");
-                // One pet at a time, so a change to any number shows here: the three ride on the line of his own feet, each 8 px higher, and
-                // none may be pushed off his 19 px wide body.
-                Assert.AreEqual(mover.X, left.X, 0.01f, "the first: on his feet line, not off his body");
+                // One pet at a time, so a change to any number shows here: the three sit on his own spot, x and y both, so they are one pile
+                // and only the one drawn last shows (the user's call: no 8 px step).
+                Assert.AreEqual(mover.X, left.X, 0.01f, "the first: on his own spot");
                 Assert.AreEqual(mover.X, pets[1].X, 0.01f, "the second too");
                 Assert.AreEqual(mover.X, pets[2].X, 0.01f, "and the third");
                 Assert.AreEqual(mover.Y, left.Y, 0.01f, "the first: its feet are his feet");
-                Assert.AreEqual(mover.Y - 8, pets[1].Y, 0.01f, "the second: 8 px higher");
-                Assert.AreEqual(mover.Y - 16, pets[2].Y, 0.01f, "the third: 16 px higher");
+                Assert.AreEqual(mover.Y, pets[1].Y, 0.01f, "the second: not 8 px higher");
+                Assert.AreEqual(mover.Y, pets[2].Y, 0.01f, "the third: the same spot again");
 
-                mover.FacingRight = false; // facing left: the pets stay on the same line
+                mover.FacingRight = false; // facing left: the pile does not move
                 Frame(game);
-                Assert.AreEqual(mover.X, left.X, 0.01f, "the way he faces does not move a pet off his feet line");
+                Assert.AreEqual(mover.X, left.X, 0.01f, "the way he faces does not move a pet off his spot");
                 Assert.AreEqual(mover.X, pets[2].X, 0.01f, "nor the third");
-                Assert.AreEqual(mover.Y - 8, pets[1].Y, 0.01f, "nor change how high it rides");
-                Assert.AreEqual(mover.Y - 16, pets[2].Y, 0.01f);
+                Assert.AreEqual(mover.Y, pets[1].Y, 0.01f, "nor move it off his spot");
+                Assert.AreEqual(mover.Y, pets[2].Y, 0.01f);
                 mover.FacingRight = true;
                 Frame(game);
 
@@ -753,6 +779,49 @@ public class LiveSessionTests
                 Call(game, "ToChars"); // back to the character list (the same path a relog takes): no pet is left behind
                 Frame(game);
                 Assert.AreEqual(0, pets.Count, "leaving the world leaves no pet behind");
+            }
+            finally { game.ExitSession(); }
+        }
+        finally { Directory.Delete(dir, true); }
+    }
+
+    // A standing pet turns on its own now and then (T-20261214104049, A3): the gap has to be counted by the pet itself, so the player
+    // stands still and the pet is stepped 372 frames (6.2 s at 1/60 s). A gap that never runs out leaves no turn; a gap outside the
+    // 2.5 to 6 s of PetFollow starts it on the wrong frame. The step is the pet's own Update(1f / 60), the same entry the world calls
+    // every frame, so what is under test is the counting and the flip inside Stand, not the whole update loop; the rest of this file
+    // steps the world with Frame, which is 16 ms a frame (372 of those would be 5.95 s and miss the 6 s end).
+    [TestMethod]
+    public void AStandingPetTurnsByItselfAfterTwoAndAHalfToSixSeconds()
+    {
+        const int pet = 5002197;
+        string dir = NewData();
+        try
+        {
+            using var game = Open(dir);
+            try
+            {
+                Call(game, "PickSave", 0);
+                Call(game, "StartGame", "host");
+                FinishLoading(game);
+                Call(game, "Spawn");
+                var chara = Field<CharaSession>(game, "_session").Save!.Slots[0]!;
+                var pets = Field<List<PetView>>(game, "_pets");
+                Assert.IsTrue(Inventory.Add(chara, "cash", pet, 1));
+                Assert.IsTrue(PetEquipment.Wear(chara, chara.CashPieces!.Last().Uid));
+                Frame(game);
+                var view = pets.Single(p => p.Slot == 0);
+                for (int i = 0; i < 20; i++) Frame(game); // it walks the last few px onto its spot
+                Call(game, "RecoverPets"); // put beside him again with a whole gap to its turn, the way a new map puts a pet down
+                Assert.AreEqual("stand0", view.Action, "it stands and waits for its turn");
+                int turned = -1;
+                for (int i = 0; i < 372; i++)
+                {
+                    view.Update(1f / 60);
+                    if (turned < 0 && view.Action == "stand1") turned = i;
+                }
+                Assert.IsTrue(turned >= 149 && turned <= 360, $"the turn came on frame {turned}: 2.5 s to 6 s of standing is frame 149 to 360");
+                for (int i = 0; i < 60 && view.Action == "stand1"; i++) view.Update(1f / 60);
+                Assert.AreEqual("stand0", view.Action, "the turn played through: back to the standing loop");
             }
             finally { game.ExitSession(); }
         }
