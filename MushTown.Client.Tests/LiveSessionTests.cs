@@ -785,6 +785,156 @@ public class LiveSessionTests
         finally { Directory.Delete(dir, true); }
     }
 
+    // A pet that cannot walk to the player's platform crosses to it (T-20261212142949): up a 60 px step with a jump, over the edge and
+    // down when he is lower, and it waits where it stands when his platform is out of the jump's reach. The stairs of 1010000 are 60 px
+    // apart, so the real map drives it. The feet are moved the way a Teleport's land moves them, with no RecoverPets: the pet has to
+    // walk back by itself after one, which is what dropping the two calls in GameCast buys.
+    [TestMethod]
+    public void PetsJumpUpA60PxStep_DropBackDown_AndWaitWhenHeIsTooHigh()
+    {
+        const int pet = 5002197;
+        string dir = NewData(1010000);
+        try
+        {
+            using var game = Open(dir);
+            try
+            {
+                Call(game, "PickSave", 0);
+                Call(game, "StartGame", "host");
+                FinishLoading(game);
+                Call(game, "Spawn");
+                var chara = Field<CharaSession>(game, "_session").Save!.Slots[0]!;
+                var mover = Field<PlayerMover>(game, "_mover");
+                var pets = Field<List<PetView>>(game, "_pets");
+                void StandOn(float x, float y) // the feet on the ground under that point: what a Teleport's Land does
+                {
+                    var g = SceneMath.GroundBelow(game.GameMap.Footholds, (int)x, (int)y)!;
+                    mover.Land(x, SceneMath.FootholdY(g, (int)x), g);
+                }
+                StandOn(360, 215);
+                Assert.IsTrue(Inventory.Add(chara, "cash", pet, 1));
+                Assert.IsTrue(PetEquipment.Wear(chara, chara.CashPieces!.Last().Uid));
+                Frame(game);
+                var view = pets.Single(p => p.Slot == 0);
+                Call(game, "RecoverPets"); // beside him on the 215 floor
+                for (int i = 0; i < 20; i++) Frame(game);
+                Assert.AreEqual((int)mover.Y, (int)view.Y, "it stands on his own floor");
+                Assert.IsNotNull(view.Ground, "the feet are on a line, not in an air step");
+
+                // He goes up one step (60 px up, as a Teleport up does): the pet walks to the edge and jumps to his platform.
+                StandOn(280, 155);
+                bool jumped = false;
+                for (int i = 0; i < 240 && !(jumped && view.Action == "stand0"); i++)
+                {
+                    Frame(game);
+                    jumped |= view.Action == "jump";
+                }
+                Assert.IsTrue(jumped, "it jumped up there, it was not put there");
+                Assert.AreEqual("stand0", view.Action, "landed, it stands beside him again");
+                Assert.AreEqual(mover.Y, view.Y, 0.01f, "its feet are on his own step, not still on the floor below");
+                Assert.AreEqual(155, SceneMath.FootholdY(view.Ground!, (int)view.X), "the ground under it is the step above, not the 215 floor");
+
+                // He drops to the floor below: the pet follows over the edge and falls, it does not jump, and it comes down under the
+                // edge it walked to instead of drifting off it toward its spot.
+                StandOn(420, 215);
+                float wasY = view.Y, fellAt = float.NaN;
+                bool airborne = false, rose = false;
+                for (int i = 0; i < 240 && !(airborne && view.Action == "stand0"); i++)
+                {
+                    Frame(game);
+                    if (view.Action != "jump") continue;
+                    airborne = true;
+                    rose |= view.Y < wasY - 1;
+                    if (float.IsNaN(fellAt)) fellAt = view.X;
+                    else Assert.AreEqual(fellAt, view.X, 0.01f, "it falls straight down from the edge, it does not drift toward its spot");
+                }
+                Assert.IsTrue(airborne, "it went over the edge");
+                Assert.IsFalse(rose, "it dropped: it never went up");
+                Assert.AreEqual("stand0", view.Action, "landed, it stands again");
+                Assert.AreEqual(215, SceneMath.FootholdY(view.Ground!, (int)view.X), "the ground under it is the 215 floor below");
+                Assert.AreEqual(mover.Y, view.Y, 0.01f, "its feet are on his floor");
+
+                // Two steps up (120 px) is over the jump's reach: the pet waits at the edge of its own platform instead of hopping.
+                StandOn(280, 95);
+                for (int i = 0; i < 60; i++) Frame(game); // it walks to the edge and stops there
+                float edge = view.X;
+                Assert.AreEqual(310f, edge, 0.01f, "1 px before the cliff at the left end of the 215 floor");
+                for (int i = 0; i < 120; i++) Frame(game);
+                Assert.AreNotEqual((int)mover.Y, (int)view.Y, "it did not reach him");
+                Assert.AreEqual(edge, view.X, 0.01f, "it waits where it stands");
+                Assert.AreEqual("stand0", view.Action, "standing on its own platform, not in the air");
+
+                // A Teleport across the same floor does not put the pets beside him: they walk the 190 px over.
+                StandOn(620, 215);
+                for (int i = 0; i < 240 && view.X != 580; i++) Frame(game);
+                Assert.AreEqual(580f, view.X, 0.01f, "beside him before the teleport");
+                StandOn(430, 215); // the same floor, 190 px left
+                Frame(game);
+                Assert.IsTrue(view.X > 560, "it was left where it stood, not placed beside him");
+                Assert.AreEqual("move", view.Action, "and it walks after him");
+                for (int i = 0; i < 120 && view.X != 390; i++) Frame(game);
+                Assert.AreEqual(390f, view.X, 0.01f, "it walks back to its spot on its own");
+                Frame(game);
+                Assert.AreEqual("stand0", view.Action, "and stands there again");
+            }
+            finally { game.ExitSession(); }
+        }
+        finally { Directory.Delete(dir, true); }
+    }
+
+    // The pet on the player's right below the stairs (T-20261212142949 round 2, P0-1): 1010000's 155 floor ends at 309 on a cliff, so
+    // the second pet's spot (310) is one pixel past it. A jump that aims at that spot goes straight up, comes down on the 215 floor it
+    // took off from and jumps again, forever. It has to fly to the column his floor does reach and stand on his step.
+    [TestMethod]
+    public void TheSecondPetClimbsTheStairsInsteadOfHoppingAtTheCliff()
+    {
+        const int first = 5002197, second = 5002561;
+        string dir = NewData(1010000);
+        try
+        {
+            using var game = Open(dir);
+            try
+            {
+                Call(game, "PickSave", 0);
+                Call(game, "StartGame", "host");
+                FinishLoading(game);
+                Call(game, "Spawn");
+                var chara = Field<CharaSession>(game, "_session").Save!.Slots[0]!;
+                var mover = Field<PlayerMover>(game, "_mover");
+                var pets = Field<List<PetView>>(game, "_pets");
+                var start = SceneMath.GroundBelow(game.GameMap.Footholds, 360, 215)!;
+                mover.Land(360, SceneMath.FootholdY(start, 360), start);
+                foreach (int id in new[] { first, second })
+                {
+                    Assert.IsTrue(Inventory.Add(chara, "cash", id, 1));
+                    Assert.IsTrue(PetEquipment.Wear(chara, chara.CashPieces!.Last().Uid));
+                }
+                Frame(game);
+                var right = pets.Single(p => p.Index == 1);
+                Call(game, "RecoverPets"); // beside him on the 215 floor: 400 for the second pet, 320 for the first
+                for (int i = 0; i < 20; i++) Frame(game);
+                Assert.AreEqual(400f, right.X, 0.01f, "the second pet starts on the 215 floor, 40 px to his right");
+                Assert.AreEqual(215, SceneMath.FootholdY(right.Ground!, (int)right.X));
+
+                // He goes up the stair (his feet move as a Teleport's land does) and stands at the end of the 155 floor.
+                var up = SceneMath.GroundBelow(game.GameMap.Footholds, 270, 155)!;
+                mover.Land(270, SceneMath.FootholdY(up, 270), up);
+                bool jumped = false;
+                for (int i = 0; i < 240 && !(jumped && right.Action == "stand0"); i++)
+                {
+                    Frame(game);
+                    jumped |= right.Action == "jump";
+                }
+                Assert.IsTrue(jumped, "it jumped up to him, it was not put there");
+                Assert.AreEqual("stand0", right.Action, "it is not hopping in place at the cliff");
+                Assert.AreEqual(155, SceneMath.FootholdY(right.Ground!, (int)right.X), "it stands on the 155 floor, not on the 215 one");
+                Assert.AreEqual(mover.Y, right.Y, 0.01f, "its feet are on his step");
+            }
+            finally { game.ExitSession(); }
+        }
+        finally { Directory.Delete(dir, true); }
+    }
+
     // A standing pet turns on its own now and then (T-20261214104049, A3): the gap has to be counted by the pet itself, so the player
     // stands still and the pet is stepped 372 frames (6.2 s at 1/60 s). A gap that never runs out leaves no turn; a gap outside the
     // 2.5 to 6 s of PetFollow starts it on the wrong frame. The step is the pet's own Update(1f / 60), the same entry the world calls

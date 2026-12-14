@@ -298,8 +298,9 @@ public partial class MushTownGame
             }
         }
         // pet-*: the demo wears three pets through the Pet page, so they stand beside him from the first frame; -walk, -turn and -rope
-        // pose the rest with the real code (GamePets.PosePetShot). A --screen shot keeps its own stage: the pet page shots show no pet
-        // in the world (pet-pickup-empty is the empty page).
+        // pose those three with the real code (-jump, -drop, -wait and -back wear one pet and move his feet so that one crosses to him:
+        // GamePets.PosePetShot). A --screen shot keeps its own stage: the pet page shots show no pet in the world (pet-pickup-empty is
+        // the empty page).
         string shotName = Path.GetFileNameWithoutExtension(_shot.Path) ?? "";
         if (_shot.Screen == null && shotName.StartsWith("pet-", StringComparison.Ordinal)) PosePetShot(shotName);
         RunShotAi();
