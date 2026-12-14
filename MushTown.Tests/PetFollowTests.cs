@@ -19,6 +19,20 @@ public class PetFollowTests
     private static PetFollow.PetCross Move(MapData map, FootholdItem? ground, FootholdItem? his, float x, float y, float ownerX, float ownerY)
         => PetFollow.Cross(map, ground, his, x, y, ownerX, ownerY).Cross;
 
+    // A jump flown with the pet's own air rules (PetFollow.Fly) until it lands: its landing x and feet, the ground, and the highest
+    // point its feet reach. dt is the caller's frame (1/30 s, 1/60 s); the air rounds it to its fixed steps.
+    private static (float X, float Y, FootholdItem? Ground, float Top) Jump(MapData map, float x, float y, int dir, float dt = 1f / 60f)
+    {
+        float vx = dir * PetFollow.WalkSpeed, vy = PetFollow.JumpV0, rest = 0f, top = y;
+        FootholdItem? ground = null;
+        for (int i = 0; i < 600 && ground == null; i++)
+        {
+            (x, y, vx, vy, ground) = PetFollow.Fly(map, x, y, vx, vy, dir, dt, ref rest);
+            top = Math.Min(top, y);
+        }
+        return (x, y, ground, top);
+    }
+
     [TestMethod]
     public void TheSpots_SitOnBothSides_AndTheThirdGoesOutAgain()
     {
@@ -168,10 +182,12 @@ public class PetFollowTests
     }
 
     // A pet that cannot walk any further on its platform crosses to the player's own platform (T-20261212142949): up a step the jump
-    // clears, over the edge when his feet are lower, and it waits when the platform is out of reach, not over this column, or when he
-    // is on its own floor (a wall, or the same floor cut into pieces).
+    // clears, over the edge when his feet are lower, and it tries the jump toward his platform even when it cannot land there
+    // (T-20261214230020). It waits when it has no ground or he has none (he is in the air), when he is on its own floor and the walk
+    // reaches him (a floor cut into pieces, no wall), and when his feet are below it and neither end of its platform has a floor to
+    // drop onto (the edge looks out on a pit); a wall on its floor is jumped at, as the test below shows.
     [TestMethod]
-    public void TheCross_JumpsUpA60PxStep_AndWaitsWhenThePlatformIsOutOfReach()
+    public void TheCross_JumpsUpA60PxStep_TriesWhatItCannotReach_AndWaitsOnItsOwnFloor()
     {
         var low = Fh(0, 200, 200, 200);
         var step = Fh(0, 140, 200, 140);        // 60 px up, over the same columns
@@ -179,8 +195,9 @@ public class PetFollowTests
         var toTheSide = Fh(300, 140, 400, 140); // a step up, but not over this column
         var map = Map(low, step, tooHigh, toTheSide);
         Assert.AreEqual(PetFollow.PetCross.Jump, Move(map, low, step, 90, 200, 120, 140));
-        Assert.AreEqual(PetFollow.PetCross.Wait, Move(map, low, tooHigh, 90, 200, 120, 80), "120 px is over the jump");
-        Assert.AreEqual(PetFollow.PetCross.Wait, Move(map, low, toTheSide, 90, 200, 350, 140), "his platform is not over this column");
+        Assert.AreEqual(PetFollow.PetCross.TryJump, Move(map, low, tooHigh, 90, 200, 120, 80), "120 px is over the jump: it tries");
+        Assert.AreEqual(PetFollow.PetCross.TryJump, Move(Map(low, toTheSide), low, toTheSide, 90, 200, 350, 140),
+            "his platform is not over this column: it tries toward it");
         Assert.AreEqual(PetFollow.PetCross.Wait, Move(map, low, low, 90, 200, 130, 200), "the same floor: it waits");
         Assert.AreEqual(PetFollow.PetCross.Wait, Move(map, null, step, 90, 200, 120, 140), "a pet with no ground waits");
         // his feet are lower and the floor below reaches past the edge of this one: over it goes
@@ -188,6 +205,111 @@ public class PetFollowTests
         var below = Fh(-100, 200, 200, 200);
         var down = Map(ledge, below);
         Assert.AreEqual(PetFollow.PetCross.Drop, Move(down, ledge, below, 100, 140, 140, 200), "his feet are below: over the edge");
+    }
+
+    // The pet's jump is the player's own jump: the constants of PlayerMover, so the high point is his 75.1 px and not the old 81 px.
+    [TestMethod]
+    public void TheJump_IsThePlayersNormalJump_AndItsTopIs75Px1()
+    {
+        Assert.AreEqual(PlayerMover.JumpV0, PetFollow.JumpV0, "the player's take-off speed");
+        Assert.AreEqual(PlayerMover.Gravity, PetFollow.Gravity, "the player's gravity");
+        Assert.AreEqual(75.111f, PetFollow.JumpUp, 0.001f, "520² / (2 * 1800)");
+        var low = Fh(0, 200, 200, 200);
+        var (_, _, ground, top) = Jump(Map(low), 90, 200, 0);
+        Assert.AreSame(low, ground);
+        // The top is read at the frame's edge, a little under the exact top between two frames of the flight.
+        Assert.AreEqual(PetFollow.JumpUp, 200 - top, 0.05f, "the feet rise the player's normal jump, not 81 px");
+    }
+
+    // A diagonal jump: his platform is above and to the right, the pet takes off at its walk speed toward him and comes down on his
+    // platform, not back on its own. The judge must say Jump here, and the flight it judged lands there.
+    [TestMethod]
+    public void TheCross_JumpsDiagonally_AndLandsOnHisPlatform()
+    {
+        var low = Fh(0, 200, 100, 200);
+        var his = Fh(160, 140, 400, 140); // 60 px up, 60 px to the right of the edge
+        var map = Map(low, his);
+        var (move, to) = PetFollow.Cross(map, low, his, 100, 200, 220, 140);
+        Assert.AreEqual(PetFollow.PetCross.Jump, move);
+        Assert.AreEqual(220f, to, "it heads for his x");
+        var (x, y, ground, top) = Jump(map, 100, 200, 1);
+        Assert.AreSame(his, ground, "his platform catches it");
+        Assert.AreEqual(140f, y);
+        Assert.IsTrue(x > 160f, $"it came down to the right of the take-off: {x}");
+        Assert.AreEqual(PetFollow.JumpUp, 200 - top, 0.05f);
+    }
+
+    // The same step height and the same horizontal distance at 1/30 s and 1/60 s: the fixed air step runs the same steps, so the two
+    // frame rates land on the very same x, and both land on his platform. The judge says Jump for that jump.
+    [TestMethod]
+    public void TheJump_LandsOnTheSameXAt1Over30And1Over60()
+    {
+        var low = Fh(0, 200, 100, 200);
+        var his = Fh(160, 140, 400, 140);
+        var map = Map(low, his);
+        Assert.AreEqual(PetFollow.PetCross.Jump, Move(map, low, his, 100, 200, 220, 140));
+        var (x30, y30, g30, _) = Jump(map, 100, 200, 1, 1f / 30f);
+        var (x60, y60, g60, _) = Jump(map, 100, 200, 1, 1f / 60f);
+        Assert.AreEqual(x30, x60, 1e-4f, "the landing x is the same at both frame rates");
+        Assert.AreEqual(y30, y60);
+        Assert.AreSame(his, g30);
+        Assert.AreSame(his, g60, "both land on his platform");
+    }
+
+    // The user's rule (T-20261214230020): when the jump cannot land on his platform the pet jumps anyway, comes down on its own floor,
+    // walks back to its spot and tries again, without the owner moving. A 275 px step is out of the 75.1 px jump; the pet is not put
+    // beside him either (275 px is under the 700 px rule).
+    [TestMethod]
+    public void TheCross_KeepsTryingAfterEveryLanding_WithoutTheOwnerMoving()
+    {
+        var low = Fh(0, 400, 200, 400);
+        var high = Fh(0, 125, 200, 125); // 275 px up
+        var map = Map(low, high);
+        Assert.AreEqual(PetFollow.PetCross.TryJump, Move(map, low, high, 80, 400, 120, 125));
+        var (x1, y1, g1, _) = Jump(map, 80, 400, 1);
+        Assert.AreSame(low, g1, "the first try lands back on its own floor");
+        Assert.AreEqual(400f, y1);
+        float wx = x1, wy = y1;
+        var wg = g1;
+        for (int i = 0; i < 120 && wx != 80; i++) (wx, wy, wg) = PetFollow.Walk(map, wx, wy, wg, 80, 1f / 60);
+        Assert.AreEqual(80f, wx, "it walks back to its spot");
+        Assert.AreEqual(PetFollow.PetCross.TryJump, Move(map, wg, high, wx, wy, 120, 125), "at its spot it tries again, with him still there");
+        var (_, y2, g2, _) = Jump(map, wx, wy, 1);
+        Assert.AreSame(low, g2, "the second try lands back on its own floor again");
+        Assert.AreEqual(400f, y2);
+        Assert.IsFalse(PetFollow.Away(80, 400, 120, 125), "275 px is under 700: it is not put back beside him");
+    }
+
+    // The three kinds of a jump that cannot land on his platform: a vertical step too high, his platform not over the pet's column,
+    // and an intermediate platform that catches it on the way (1010000's cases in the live test). Each one is TryJump, and the flight
+    // that the judge saw is the one that lands back below, not on his platform.
+    [TestMethod]
+    public void TheCross_TriesTheJump_WhenItIsTooHigh_ToTheSide_OrCaughtByAStep()
+    {
+        // too high: 180 px, more than the 75.1 px jump
+        var low = Fh(0, 200, 400, 200);
+        var high = Fh(0, 20, 400, 20);
+        var tooHigh = Map(low, high);
+        Assert.AreEqual(PetFollow.PetCross.TryJump, Move(tooHigh, low, high, 100, 200, 120, 20));
+        var (_, _, back, _) = Jump(tooHigh, 100, 200, 1);
+        Assert.AreSame(low, back);
+        // to the side: his platform is 400..600 at 140, the pet's column 100 is not under it (300 px right)
+        var side = Fh(400, 140, 600, 140);
+        var toTheSide = Map(low, side);
+        Assert.AreEqual(PetFollow.PetCross.TryJump, Move(toTheSide, low, side, 100, 200, 450, 140));
+        var (sideX, _, sideGround, _) = Jump(toTheSide, 100, 200, 1);
+        Assert.AreSame(low, sideGround, "it lands back on its own long floor");
+        Assert.IsTrue(sideX < 400f, "it never reaches his platform's column");
+        // an intermediate platform: 60 px above the pet, his 200 px above the pet
+        var mid = Fh(0, 140, 400, 140);
+        var top = Fh(0, 0, 400, 0);
+        var stepped = Map(low, mid, top);
+        Assert.AreEqual(PetFollow.PetCross.TryJump, Move(stepped, low, top, 100, 200, 120, 0));
+        var (_, midY, midGround, _) = Jump(stepped, 100, 200, 1);
+        Assert.AreSame(mid, midGround, "the intermediate platform catches it, not his");
+        Assert.AreEqual(140f, midY);
+        Assert.AreEqual(PetFollow.PetCross.TryJump, Move(stepped, midGround, top, 100, 140, 120, 0),
+            "from the intermediate platform it still cannot land on his, so it tries again");
     }
 
     // Over that edge there is nothing to come down on: it waits at the edge instead of falling into the pit, where the 700 px rule would
@@ -214,22 +336,17 @@ public class PetFollowTests
         Assert.AreEqual(301f, PetFollow.Walk(map, 380, 200, low, 240, 1f).X, "it stops 1 px before the cliff");
         var (move, to) = PetFollow.Cross(map, low, step, 301, 200, 280, 140);
         Assert.AreEqual(PetFollow.PetCross.Jump, move, "the step is 60 px up, 1 px past its column");
-        Assert.AreEqual(300f, to, "it flies to the column the step reaches");
-        float x = 301, y = 200, vy = PetFollow.JumpV0, top = y;
-        FootholdItem? ground = null;
-        for (int i = 0; i < 200 && ground == null; i++)
-        {
-            (x, y, vy, ground) = PetFollow.Fly(map, x, y, vy, to, 1f / 60);
-            top = Math.Min(top, y);
-        }
+        Assert.AreEqual(280f, to, "it heads for his x");
+        var (x, y, ground, top) = Jump(map, 301, 200, -1);
         Assert.AreSame(step, ground, "the step catches it");
         Assert.AreEqual(140f, y);
         Assert.IsTrue(top <= 140f, $"the feet came over the step's line: {top}");
+        Assert.IsTrue(x <= 300f, $"it came down on the step: {x}");
     }
 
     // The 1010000 stairs: his floor ends at 309 on a cliff and the second pet stands 1 px past it on the 215 floor, its spot 1 px out
-    // again. Aiming the flight at that spot made it jump straight up, come down on the floor it left and jump again, forever (round 2,
-    // P0-1). It flies to the column his floor does reach and comes down on his own floor.
+    // again. The judge flies the pet's own jump: it heads for his x, rises over the cliff's top and comes down on his own floor. The old
+    // judge aimed at its own spot and made it hop forever (round 2, P0-1).
     [TestMethod]
     public void TheCross_OfAStepOnePixelPastTheCliff_LandsOnHisFloor()
     {
@@ -239,25 +356,26 @@ public class PetFollowTests
         var map = Map(low, cliff, his);
         var (move, to) = PetFollow.Cross(map, low, his, 310, 215, 270, 155);
         Assert.AreEqual(PetFollow.PetCross.Jump, move, "60 px up, 1 px past his floor");
-        Assert.AreEqual(309f, to, "the column his floor reaches, not its own spot");
-        float x = 310, y = 215, vy = PetFollow.JumpV0;
-        FootholdItem? ground = null;
-        for (int i = 0; i < 200 && ground == null; i++) (x, y, vy, ground) = PetFollow.Fly(map, x, y, vy, to, 1f / 60);
+        Assert.AreEqual(270f, to, "it heads for his x");
+        var (x, y, ground, _) = Jump(map, 310, 215, -1);
         Assert.AreSame(his, ground, "his floor catches it, not the one it took off from");
         Assert.AreEqual(155f, y);
         Assert.IsTrue(x <= 309, $"it came down on his floor: {x}");
     }
 
-    // That 1 px drift is the only way onto his platform: a wall under his edge that rises higher than the jump pins the pet where it
-    // took off, and it would come down there and jump again. It waits instead.
+    // A wall under his edge that rises higher than the jump pins the pet where it took off: the jump comes back down on its own floor
+    // and it tries again (T-20261214230020). It no longer waits for a situation to change. The step ends at 299, short of the wall at
+    // 300, so the pet's feet, held against the wall at column 300, do not come down on the step's line.
     [TestMethod]
-    public void TheCross_WaitsWhenAWallUnderHisEdgeIsHigherThanTheJump()
+    public void TheCross_TriesWhenAWallUnderHisEdgeIsHigherThanTheJump()
     {
         var low = Fh(300, 200, 500, 200);
         var tall = Fh(300, 40, 300, 200); // 160 px above the floor: the jump does not clear it
-        var step = Fh(100, 140, 300, 140);
+        var step = Fh(100, 140, 299, 140);
         var map = Map(low, tall, step);
-        Assert.AreEqual(PetFollow.PetCross.Wait, Move(map, low, step, 301, 200, 280, 140), "the wall is over the jump: it waits");
+        Assert.AreEqual(PetFollow.PetCross.TryJump, Move(map, low, step, 301, 200, 280, 140), "the wall is over the jump: it still tries");
+        var (_, _, ground, _) = Jump(map, 301, 200, -1);
+        Assert.AreSame(low, ground, "the wall holds it and it lands back on its own floor");
     }
 
     // The end it drops from is one it can walk to and that has a floor under it: a fence in the middle of its own platform rules out the
@@ -279,49 +397,43 @@ public class PetFollowTests
         Assert.AreEqual(PetFollow.PetCross.Wait, Move(pit, ledge, pit.Footholds[1], 60, 140, 40, 200), "neither end has a floor");
     }
 
-    // A vertical Teleport of 275 px is out of the jump's reach: the pet waits where it stands, and under 700 px the pet is not put beside
-    // him either. Both are the rules of R1 and R5; following him up there would need the pet's own teleport (T-20261214104050).
+    // A vertical Teleport of 275 px is out of the jump's reach: the pet still jumps toward his platform, and under 700 px the pet is not
+    // put beside him either. It keeps trying (T-20261214230020); following him up there would need the pet's own teleport (T-20261214104050).
     [TestMethod]
-    public void TheCross_OfAVerticalTeleportOverTheJump_Waits_AndThe700RuleLeavesItThere()
+    public void TheCross_OfAVerticalTeleportOverTheJump_Tries_AndThe700RuleLeavesItThere()
     {
         var low = Fh(0, 400, 200, 400);
         var high = Fh(0, 125, 200, 125); // 275 px up
         var map = Map(low, high);
-        Assert.AreEqual(PetFollow.PetCross.Wait, Move(map, low, high, 90, 400, 120, 125), "275 px is over the jump: it waits");
+        Assert.AreEqual(PetFollow.PetCross.TryJump, Move(map, low, high, 90, 400, 120, 125), "275 px is over the jump: it tries");
         Assert.IsFalse(PetFollow.Away(90, 400, 120, 125), "and 275 px is under 700: it is not put back beside him");
     }
 
-    // The flight is the exact step of the pull, so its top is JumpUp at any frame rate and not a little under it: a step of 79 or 80 px
-    // up is reached and landed on, 82 px is out of reach (a half-step integration only got 76.5 px up at 1/60 s and the pet hopped
-    // against a 77..81 px step forever).
+    // The jump's top is the player's normal jump, 75.1 px: a 75 px step is reached and landed on, a 76 px step is out of reach, and
+    // the pet still tries it and comes down on its own floor (T-20261214230020). The 75.1 px comes from the player's own take-off
+    // and gravity, not the old pet 81 px.
     [TestMethod]
-    public void TheCross_TakesAStep80PxUp_AndWaitsOnePxHigher()
+    public void TheCross_TakesAStep75PxUp_AndTriesOnePxHigher()
     {
-        foreach (int rise in new[] { 79, 80 })
-        {
-            var low = Fh(0, 200, 200, 200);
-            var up = Fh(0, 200 - rise, 200, 200 - rise);
-            var map = Map(low, up);
-            Assert.AreEqual(PetFollow.PetCross.Jump, Move(map, low, up, 90, 200, 120, 200 - rise), $"{rise} px up is reachable");
-            float x = 90, y = 200, vy = PetFollow.JumpV0, top = y;
-            FootholdItem? ground = null;
-            for (int i = 0; i < 200 && ground == null; i++)
-            {
-                (x, y, vy, ground) = PetFollow.Fly(map, x, y, vy, 90, 1f / 60);
-                top = Math.Min(top, y);
-            }
-            Assert.AreSame(up, ground, $"{rise} px up: it lands on the step");
-            Assert.AreEqual(200 - rise, (int)y);
-            Assert.IsTrue(200 - top >= 80.9f, $"the feet get the whole jump up: {200 - top} px");
-        }
-        var floor = Fh(0, 200, 200, 200);
-        var tooHigh = Fh(0, 118, 200, 118); // 82 px up
-        Assert.AreEqual(PetFollow.PetCross.Wait, Move(Map(floor, tooHigh), floor, tooHigh, 90, 200, 120, 118), "82 px is over the jump");
+        var low = Fh(0, 200, 200, 200);
+        var up = Fh(0, 125, 200, 125); // 75 px up
+        Assert.AreEqual(PetFollow.PetCross.Jump, Move(Map(low, up), low, up, 90, 200, 120, 125), "75 px up is reachable");
+        var (x, y, ground, top) = Jump(Map(low, up), 90, 200, 1);
+        Assert.AreSame(up, ground, "75 px up: it lands on the step");
+        Assert.AreEqual(125f, y);
+        Assert.IsTrue(x > 90f, "it drifts toward him while it flies");
+        Assert.AreEqual(PetFollow.JumpUp, 200 - top, 0.05f, "the feet get the player's whole jump up");
+        var tooHigh = Fh(0, 124, 200, 124); // 76 px up
+        Assert.AreEqual(PetFollow.PetCross.TryJump, Move(Map(low, tooHigh), low, tooHigh, 90, 200, 120, 124),
+            "76 px is over the jump: it tries");
+        var (_, backY, back, _) = Jump(Map(low, tooHigh), 90, 200, 1);
+        Assert.AreSame(low, back, "the try lands back on its own floor");
+        Assert.AreEqual(200f, backY);
     }
 
     // The same floor is the floor the walk reaches: a ramp cut into pieces, a second piece of a flat floor and a rise of 1 px all count
-    // as his own platform, so a pet beside him on a ramp never steps off it. A wall between them on that same floor stops its walk: the
-    // pet stands against the wall and waits, it does not jump or drop.
+    // as his own platform, so a pet beside him on a ramp never steps off it. A wall between them on that same floor stops the walk and
+    // the jump judge sends it trying toward him (T-20261214230020): the pet stands against the wall and jumps, it does not wait.
     [TestMethod]
     public void TheCross_CountsARampAndAPieceOfTheSameFloor_AsHisOwnPlatform()
     {
@@ -334,7 +446,25 @@ public class PetFollowTests
         Assert.AreEqual(44f, PetFollow.Walk(map, 10, 200, flat, 85, 1f).X, "the fence stops its walk 1 px before it");
         Assert.AreEqual(PetFollow.PetCross.Wait, Move(map, ramp, next, 60, 240, 110, 273), "his own ramp, 50 px on");
         Assert.AreEqual(PetFollow.PetCross.Wait, Move(map, flat, flat2, 60, 200, 110, 200), "the same flat floor, next piece");
-        Assert.AreEqual(PetFollow.PetCross.Wait, Move(map, flat, flat, 10, 200, 85, 200), "the same floor, a wall between them");
+        Assert.AreEqual(PetFollow.PetCross.TryJump, Move(map, flat, flat, 10, 200, 85, 200), "the same floor, a wall between them: it tries");
+    }
+
+    // A wall on its own floor: it jumps toward him, the wall stops the jump and it lands back on that floor, then it tries the same jump
+    // again with him still there (T-20261214230020). It does not wait at the wall.
+    [TestMethod]
+    public void TheCross_AgainstAWallOnItsOwnFloor_JumpsTowardHim_AndTriesAgainAfterLanding()
+    {
+        var floor = Fh(0, 200, 200, 200);
+        var fence = Fh(80, 120, 80, 200); // a wall standing on the floor, between the pet and the player
+        var map = Map(floor, fence);
+        Assert.AreEqual(PetFollow.PetCross.TryJump, Move(map, floor, floor, 40, 200, 120, 200), "the same floor, a wall between them");
+        var (x, y, ground, _) = Jump(map, 40, 200, 1); // the pet's jump toward him, to the right
+        Assert.AreSame(floor, ground, "the wall stops it and it lands back on its own floor");
+        Assert.AreEqual(200f, y);
+        Assert.IsTrue(x > 40f, $"it jumps toward him before the wall: {x}");
+        Assert.IsTrue(x < 80f, $"the wall holds it: {x}");
+        Assert.AreEqual(PetFollow.PetCross.TryJump, Move(map, ground, floor, x, y, 120, 200),
+            "at its landing it tries the jump again, with him still there");
     }
 
     // The jump lifts the feet over a 60 px step and comes down on it, not back on the platform it left.
@@ -344,17 +474,10 @@ public class PetFollowTests
         var low = Fh(0, 200, 200, 200);
         var step = Fh(0, 140, 200, 140);
         var map = Map(low, step);
-        float x = 90, y = 200, vy = PetFollow.JumpV0, top = y;
-        FootholdItem? ground = null;
-        for (int i = 0; i < 200 && ground == null; i++)
-        {
-            (x, y, vy, ground) = PetFollow.Fly(map, x, y, vy, 90, 1f / 60);
-            top = Math.Min(top, y);
-        }
+        var (_, y, ground, top) = Jump(map, 90, 200, 0);
         Assert.AreSame(step, ground, "it lands on the step, not back below");
         Assert.AreEqual(140f, y);
-        Assert.IsTrue(200 - top >= 60, $"the jump has to clear the step: it rose {200 - top} px");
-        Assert.IsTrue(200 - top < 120, $"and not a whole platform more: it rose {200 - top} px");
+        Assert.AreEqual(PetFollow.JumpUp, 200 - top, 0.05f, "it rises the player's normal jump");
     }
 
     // Off the edge it falls: the feet only go down, and the lower floor catches it under that same column. It does not drift toward its
@@ -368,9 +491,10 @@ public class PetFollowTests
         var (move, to) = PetFollow.Cross(map, ledge, floor, 100, 140, 140, 200);
         Assert.AreEqual(PetFollow.PetCross.Drop, move);
         Assert.AreEqual(100f, to, "it drops off the edge it stands on");
-        float x = 100, y = 140, vy = 0;
+        float x = 100, y = 140, vx = 0, vy = 0, rest = 0;
         FootholdItem? ground = null;
-        for (int i = 0; i < 200 && ground == null; i++) (x, y, vy, ground) = PetFollow.Fly(map, x, y, vy, to, 1f / 60);
+        for (int i = 0; i < 200 && ground == null; i++)
+            (x, y, vx, vy, ground) = PetFollow.Fly(map, x, y, vx, vy, 0, 1f / 60, ref rest);
         Assert.AreSame(floor, ground, "the floor below catches it");
         Assert.AreEqual(200f, y);
         Assert.AreEqual(100f, x, "straight down from the edge");
@@ -382,9 +506,12 @@ public class PetFollowTests
     {
         var wall = Fh(120, 0, 120, 300);
         var map = Map(wall);
-        float x = 100, y = 200, vy = 0;
-        for (int i = 0; i < 10; i++) (x, y, vy, _) = PetFollow.Fly(map, x, y, vy, 300, 1f / 60);
-        Assert.AreEqual(119f, x, 0.01f, "the feet stop 1 px before the wall");
+        float x = 100, y = 200, vx = PetFollow.WalkSpeed, vy = 0, rest = 0;
+        for (int i = 0; i < 10; i++) (x, y, vx, vy, _) = PetFollow.Fly(map, x, y, vx, vy, 1, 1f / 60, ref rest);
+        // The feet stop where the last fixed air step leaves them, so the spot depends on the step's size; they never pass through the
+        // wall.
+        Assert.IsTrue(x < 120f, $"the feet stop before the wall: {x}");
+        Assert.IsTrue(x >= 119f, $"the feet come right up to the wall: {x}");
     }
 
     // The player stands at the end of his platform, so the spot of his first pet is past the edge: it is pulled back to the edge of his own

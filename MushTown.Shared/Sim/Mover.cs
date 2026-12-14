@@ -28,12 +28,12 @@ public sealed class PlayerMover : Component
     public const float JumpV0 = -520f; // take-off velocity, px per second
     public const float Gravity = 1800f; // pull-down, px per second squared
     public const float MaxFall = 700f; // terminal velocity: long drops stop speeding up here
-    private const float AirAccel = 100f; // weak air drift: a full jump shifts vx by ~60
+    public const float AirAccel = 100f; // weak air drift: a full jump shifts vx by ~60; PetFollow uses the same pull and cap rule
     private const float ClimbSpeed = 120f; // ladder/rope slide, px per second
     private const int DropFrames = 3; // down+jump ignores landings for ~3 frames: just enough to clear the dropped line
     private const int PortalCooldown = 30; // frames after travel during which Up cannot travel again (~0.5s)
     private const int GrabCooldown = 20; // frames after leaving a ladder during which Up/Down cannot re-grab (~0.33s)
-    private const int WalkStepUp = 1; // a wall this low or lower is a seam in the floor, not a wall: the walk already climbs 1 px per pixel (SceneMath.StepTo)
+    public const int WalkStepUp = 1; // a wall this low or lower is a seam in the floor, not a wall: the walk already climbs 1 px per pixel (SceneMath.StepTo); PetFollow walks and flies against walls with the same step
     public const int LadderTopDrop = 120; // a ladder may end above its platform: step onto a top platform within this drop
 
     // Feet position, horizontal/vertical speed, and the foothold stood on

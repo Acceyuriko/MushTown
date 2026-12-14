@@ -785,12 +785,13 @@ public class LiveSessionTests
         finally { Directory.Delete(dir, true); }
     }
 
-    // A pet that cannot walk to the player's platform crosses to it (T-20261212142949): up a 60 px step with a jump, over the edge and
-    // down when he is lower, and it waits where it stands when his platform is out of the jump's reach. The stairs of 1010000 are 60 px
-    // apart, so the real map drives it. The feet are moved the way a Teleport's land moves them, with no RecoverPets: the pet has to
-    // walk back by itself after one, which is what dropping the two calls in GameCast buys.
+    // A pet that cannot walk to the player's platform crosses to it (T-20261212142949, T-20261214230020): up a 60 px step with a jump
+    // (the player's own jump, diagonally), over the edge and down when he is lower, and up two steps by two jumps, the 155 floor between:
+    // it does not wait when his platform is out of one jump's reach. The stairs of 1010000 are 60 px apart, so the real map drives it.
+    // The feet are moved the way a Teleport's land moves them, with no RecoverPets: the pet has to walk back by itself after one, which
+    // is what dropping the two calls in GameCast buys.
     [TestMethod]
-    public void PetsJumpUpA60PxStep_DropBackDown_AndWaitWhenHeIsTooHigh()
+    public void PetsJumpUpA60PxStep_DropBackDown_AndClimbTwoStepsByTrying()
     {
         const int pet = 5002197;
         string dir = NewData(1010000);
@@ -854,15 +855,31 @@ public class LiveSessionTests
                 Assert.AreEqual(215, SceneMath.FootholdY(view.Ground!, (int)view.X), "the ground under it is the 215 floor below");
                 Assert.AreEqual(mover.Y, view.Y, 0.01f, "its feet are on his floor");
 
-                // Two steps up (120 px) is over the jump's reach: the pet waits at the edge of its own platform instead of hopping.
+                // Two steps up (120 px) is over one jump's reach, so the pet climbs the 155 floor between with two jumps and reaches him
+                // instead of waiting below: 215 -> 155 is an attempt, 155 -> 95 lands on his own floor.
                 StandOn(280, 95);
-                for (int i = 0; i < 60; i++) Frame(game); // it walks to the edge and stops there
-                float edge = view.X;
-                Assert.AreEqual(310f, edge, 0.01f, "1 px before the cliff at the left end of the 215 floor");
-                for (int i = 0; i < 120; i++) Frame(game);
-                Assert.AreNotEqual((int)mover.Y, (int)view.Y, "it did not reach him");
-                Assert.AreEqual(edge, view.X, 0.01f, "it waits where it stands");
-                Assert.AreEqual("stand0", view.Action, "standing on its own platform, not in the air");
+                int jumps = 0;
+                bool onGround = view.Ground != null;
+                float takeoffX = 0f, landedAt95 = float.NaN;
+                for (int i = 0; i < 240 && !(jumps >= 2 && view.Action == "stand0"); i++)
+                {
+                    Frame(game);
+                    if (onGround && view.Ground == null)
+                    {
+                        jumps++;
+                        if (jumps == 2) takeoffX = view.X;
+                    }
+                    if (!onGround && view.Ground != null && SceneMath.FootholdY(view.Ground, (int)view.X) == 95)
+                        landedAt95 = view.X;
+                    onGround = view.Ground != null;
+                }
+                Assert.IsTrue(jumps >= 2, "it climbed the 155 floor and then his 95 floor with two jumps");
+                Assert.AreEqual("stand0", view.Action, "landed on the 95 floor, it stands beside him again");
+                Assert.AreEqual(mover.Y, view.Y, 0.01f, "its feet are on his own floor, two steps up");
+                Assert.AreEqual(95, SceneMath.FootholdY(view.Ground!, (int)view.X), "the ground under it is the 95 floor");
+                Assert.AreEqual(240f, view.X, 0.01f, "it walked to its spot 40 px left of him");
+                Assert.AreEqual(240f, takeoffX, 0.01f, "the second jump starts at its spot on the 155 floor");
+                Assert.IsTrue(landedAt95 > 280f, $"it landed diagonally on the 95 floor, right of his 280: {landedAt95}");
 
                 // A Teleport across the same floor does not put the pets beside him: they walk the 190 px over.
                 StandOn(620, 215);
@@ -882,9 +899,150 @@ public class LiveSessionTests
         finally { Directory.Delete(dir, true); }
     }
 
-    // The pet on the player's right below the stairs (T-20261212142949 round 2, P0-1): 1010000's 155 floor ends at 309 on a cliff, so
-    // the second pet's spot (310) is one pixel past it. A jump that aims at that spot goes straight up, comes down on the 215 floor it
-    // took off from and jumps again, forever. It has to fly to the column his floor does reach and stand on his step.
+    // The user's rule (T-20261214230020): when the pet cannot walk or jump to the player's platform, and the player is under 700 px away, it
+    // keeps trying. After every landing it walks back to its spot and jumps toward him again, without him moving; the three cases are the
+    // 1010000 shapes of the ticket: a vertical step too high (95 -> -85, 180 px; the map has no 275 px pair), his platform not over the
+    // pet's column (the -85 floor begins at 231, the pet at 191), and an intermediate 95 floor that catches it on the way. It never stops.
+    [TestMethod]
+    public void PetsKeepJumpingTowardThePlayersPlatform_AfterEveryLanding()
+    {
+        const int pet = 5002197;
+        string dir = NewData(1010000);
+        try
+        {
+            using var game = Open(dir);
+            try
+            {
+                Call(game, "PickSave", 0);
+                Call(game, "StartGame", "host");
+                FinishLoading(game);
+                Call(game, "Spawn");
+                var chara = Field<CharaSession>(game, "_session").Save!.Slots[0]!;
+                var mover = Field<PlayerMover>(game, "_mover");
+                var pets = Field<List<PetView>>(game, "_pets");
+                void StandOn(float x, float y)
+                {
+                    var g = SceneMath.GroundBelow(game.GameMap.Footholds, (int)x, (int)y)!;
+                    mover.Land(x, SceneMath.FootholdY(g, (int)x), g);
+                }
+                Assert.IsTrue(Inventory.Add(chara, "cash", pet, 1));
+                Assert.IsTrue(PetEquipment.Wear(chara, chara.CashPieces!.Last().Uid));
+                Frame(game);
+                var view = pets.Single(p => p.Slot == 0);
+                void Reset(float x, float y)
+                {
+                    StandOn(x, y);
+                    Call(game, "RecoverPets");
+                    for (int i = 0; i < 20; i++) Frame(game);
+                }
+
+                // 1. He is on the -85 floor, 180 px above the pet's 95 floor: the pet's jump (75.1 px) cannot land on his floor. It jumps
+                // from its spot, comes down on the 95 floor, walks back and jumps again; he does not move during the whole count.
+                Reset(310, 95);
+                StandOn(310, -85);
+                int jumps = 0, landings = 0;
+                var floors = new HashSet<int>();
+                bool onGround = view.Ground != null;
+                for (int i = 0; i < 240; i++)
+                {
+                    Frame(game);
+                    if (onGround && view.Ground == null)
+                    {
+                        jumps++;
+                        Assert.AreEqual("jump", view.Action, "the next attempt is a jump");
+                    }
+                    if (!onGround && view.Ground != null)
+                    {
+                        landings++;
+                        floors.Add(SceneMath.FootholdY(view.Ground, (int)view.X));
+                    }
+                    onGround = view.Ground != null;
+                }
+                Assert.IsTrue(jumps >= 2, "it jumps again after landing, with him still 180 px above");
+                Assert.IsTrue(landings >= 2, "every attempt comes back down");
+                Assert.IsTrue(floors.Count == 1 && floors.Contains(95), "every landing is back on its own 95 floor, not on his -85 floor");
+                Assert.AreEqual(310f, mover.X, 0.01f, "he did not move");
+                Assert.AreEqual(-85, (int)mover.Y, "he did not move");
+
+                // 2. His platform is not over the pet's column: the -85 floor starts at 231, the pet's spot is 191 on the 155 floor, 240 px
+                // below the -85 floor. The first jump starts on its own column, not under his platform; the 95 floor between (60 px above
+                // the 155 floor) catches it at about 258, so it climbs there and keeps jumping at that floor's edge (231). It never gets
+                // to the 155 floor's old spot again, but it does not stop either.
+                Reset(231, 155);
+                StandOn(231, -85);
+                jumps = 0;
+                landings = 0;
+                floors.Clear();
+                var starts = new List<float>();
+                onGround = view.Ground != null;
+                for (int i = 0; i < 240; i++)
+                {
+                    Frame(game);
+                    if (onGround && view.Ground == null)
+                    {
+                        jumps++;
+                        starts.Add(view.X);
+                        Assert.AreEqual("jump", view.Action, "the next attempt is a jump");
+                    }
+                    if (!onGround && view.Ground != null)
+                    {
+                        landings++;
+                        floors.Add(SceneMath.FootholdY(view.Ground, (int)view.X));
+                    }
+                    onGround = view.Ground != null;
+                }
+                Assert.IsTrue(jumps >= 2, "it jumps again after landing, toward his platform");
+                Assert.IsTrue(landings >= 2, "every attempt comes back down");
+                Assert.IsTrue(starts.Count == jumps, "every take-off is counted");
+                Assert.IsTrue(starts[0] < 231f, "the first try starts on its own column, not under his -85 platform");
+                Assert.IsTrue(floors.Contains(95), "that try lands on the 95 floor between, not on his -85 floor");
+                Assert.AreEqual(231f, mover.X, 0.01f, "he did not move");
+                Assert.AreEqual(-85, (int)mover.Y, "he did not move");
+
+                // 3. An intermediate platform: he is on the -85 floor, the pet climbs from the 155 floor onto the 95 floor (60 px up) with
+                // its first jump, and from there it jumps toward him again; it falls to the 215 floor and keeps trying from there. It does
+                // not land on the -85 floor.
+                Reset(309, 155);
+                StandOn(350, -85);
+                jumps = 0;
+                landings = 0;
+                var landedOn = new HashSet<int>();
+                bool jumpedFromMid = false;
+                int groundLine = 155;
+                onGround = view.Ground != null;
+                for (int i = 0; i < 240; i++)
+                {
+                    Frame(game);
+                    if (onGround && view.Ground == null)
+                    {
+                        jumps++;
+                        if (groundLine == 95) jumpedFromMid = true;
+                        Assert.AreEqual("jump", view.Action, "the next attempt is a jump");
+                    }
+                    if (!onGround && view.Ground != null)
+                    {
+                        landings++;
+                        groundLine = SceneMath.FootholdY(view.Ground, (int)view.X);
+                        landedOn.Add(groundLine);
+                    }
+                    onGround = view.Ground != null;
+                }
+                Assert.IsTrue(landedOn.Contains(95), "the intermediate 95 floor caught it");
+                Assert.IsTrue(jumpedFromMid, "after landing on the 95 floor it jumped again toward his -85 platform");
+                Assert.IsTrue(jumps >= 3, "it keeps trying below him, not once");
+                Assert.IsTrue(landings >= 3, "every attempt comes back down");
+                Assert.IsFalse(landedOn.Contains(-85), "it never lands on his -85 floor, so it keeps trying below");
+                Assert.AreEqual(350f, mover.X, 0.01f, "he did not move");
+                Assert.AreEqual(-85, (int)mover.Y, "he did not move");
+            }
+            finally { game.ExitSession(); }
+        }
+        finally { Directory.Delete(dir, true); }
+    }
+
+    // The pet on the player's right below the stairs (T-20261212142949 round 2, P0-1, T-20261214230020): 1010000's 155 floor ends at 309
+    // on a cliff, so the second pet's spot (310) is one pixel past it. Its jump heads for his x, rises over the cliff's top and comes
+    // down on the 155 floor; the old aim at its own spot made it come down on the 215 floor and hop there forever.
     [TestMethod]
     public void TheSecondPetClimbsTheStairsInsteadOfHoppingAtTheCliff()
     {

@@ -87,12 +87,13 @@ public partial class MushTownGame
     // and they stand beside him from the first picture. A shot never steps the world, so the pose the rest of the name asks for is made
     // here by the real code: -walk steps the feet and the pets with their own Update, -turn makes the player turn round and steps the pets
     // to the back-of-the-head frame of their turn, -rope hangs the player on the map's rope and steps the pets once (they go to his back),
-    // and -jump / -drop / -wait / -back move the player's feet (as a Teleport's land does) and step the pet until the picture shows the
-    // jump up, the drop off the edge, the wait on the platform out of reach or the walk back after a Teleport (T-20261212142949).
+    // and -jump / -drop / -try / -back move the player's feet (as a Teleport's land does) and step the pet until the picture shows the
+    // diagonal jump up, the drop off the edge, the jump toward a platform out of reach (it falls back and tries again) or the walk back
+    // after a Teleport (T-20261212142949, T-20261214230020).
     private void PosePetShot(string name)
     {
         var chara = _save!.Slots[_slot]!;
-        bool cross = name.EndsWith("-jump") || name.EndsWith("-drop") || name.EndsWith("-wait") || name.EndsWith("-back");
+        bool cross = name.EndsWith("-jump") || name.EndsWith("-drop") || name.EndsWith("-try") || name.EndsWith("-back");
         foreach (int id in cross ? new[] { 5002197 } : new[] { 5002197, 5002561, 5002665 }) // one pet reads: which one is in the air
         {
             Inventory.Add(chara, "cash", id, 1);
@@ -114,29 +115,36 @@ public partial class MushTownGame
         }
         if (cross)
         {
-            // The player's feet are moved and the pet crosses to them by itself: 1010000's stairs are 60 px apart, so its own jump reaches
-            // the step above and two steps up (120 px) are out of reach; the -85 floor is 300 px above the 215 floor below, and the drop
-            // starts right of its middle (600), so the nearer end (669, 69 px away against 369 px) is the one it takes. Both ends can
-            // be dropped from: the 95 floor lies 180 px under the left end, the 215 floor under the right one. The last one walks on the
-            // town floor (1000000) after a Teleport.
-            (float StartX, float StartY, float EndX, float EndY) spots = name.EndsWith("-jump") ? (360, 215, 230, 155)
+            // The player's feet are moved and the pet crosses to them by itself (T-20261214230020). In 1010000 the 95 floor is 60 px above
+            // the 155 floor and runs 231..399; its right segment is 321..399. -jump the pet walks to the 155 floor's right edge (309) and
+            // jumps 67 px right onto the 95 floor, toward him at 399. The 95 floor is 120 px above the 215 floor at column 399, and the 155
+            // floor ends at 309, so nothing is between them at that column: over the 75.1 px jump, -try the pet jumps toward it, falls back
+            // and jumps again, and the shot catches it 50 px up. The -85 floor is 300 px above the 215 floor, and the drop: the pet's spot
+            // (660) is 9 px from the right end (669) against 429 px from the left (231); both ends can be dropped from: the 95 floor lies
+            // 180 px under the left end, the 215 floor 300 px under the right. The last one walks on the town floor (1000000) after a
+            // Teleport.
+            (float StartX, float StartY, float EndX, float EndY) spots = name.EndsWith("-jump") ? (309, 155, 399, 95)
                 : name.EndsWith("-drop") ? (600, -85, 700, 215)
-                : name.EndsWith("-wait") ? (360, 215, 280, 95)
+                : name.EndsWith("-try") ? (399, 215, 399, 95)
                 : (620, 274, 430, 274);
             MoveTo(spots.StartX, spots.StartY);
             Settle();
             RecoverPets(); // the walk is what catches up here, not a placing: start it exactly on its spot
             MoveTo(spots.EndX, spots.EndY);
             var view = _pets[0];
-            // The two air shots stop on the height the picture needs (on the way up, part way down); the other two on the frame count.
-            bool byFrames = name.EndsWith("-wait") || name.EndsWith("-back");
-            for (int i = 0; i < (byFrames ? (name.EndsWith("-wait") ? 40 : 30) : 240); i++)
+            // The air shots stop on the height the picture needs (on the way up, 50 px up on the way to a floor out of reach, part way
+            // down); -back stops on the frame count.
+            bool byFrames = name.EndsWith("-back");
+            for (int i = 0; i < (byFrames ? 30 : 240); i++)
             {
                 view.Update(1f / 60);
                 if (byFrames) continue;
                 if (view.Action != "jump") continue;
                 // The jump shot stops above the player's platform line; the drop shot half way down, in the open air.
-                if (name.EndsWith("-jump") ? view.Y < spots.EndY - 14 : view.Y > (spots.StartY + spots.EndY) / 2) break;
+                bool atHeight = name.EndsWith("-jump") ? view.Y < spots.EndY - 14
+                    : name.EndsWith("-try") ? view.Y < spots.StartY - 50
+                    : view.Y > (spots.StartY + spots.EndY) / 2;
+                if (atHeight) break;
             }
             SnapCamera();
             return;

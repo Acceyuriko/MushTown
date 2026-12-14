@@ -4,8 +4,9 @@ namespace MushTown.Client;
 
 // One pet beside the player (T-20261212142742): the Pet page box it comes from, the art of its kind, its feet and the frame that plays.
 // The game keeps one view per equipped pet (GamePets.SyncPets) and the tree steps it: the walk after the player, the jump up to his
-// platform and the drop off an edge (T-20261212142949), the turn, the back of a climbing player and the frame all happen here, so the
-// draw after the step reads the place it has walked to. The rules themselves are PetFollow's (shared, tested headless).
+// platform (the player's own jump, diagonal, tried again after every landing when it cannot land there) and the drop off an edge
+// (T-20261212142949, T-20261214230020), the turn, the back of a climbing player and the frame all happen here, so the draw after the
+// step reads the place it has walked to. The rules themselves are PetFollow's (shared, tested headless).
 public sealed class PetView : Component
 {
     // The five actions a pet needs: its standing loop, the turn it makes on the spot, its walk, its one air frame and the pose on the
@@ -35,8 +36,11 @@ public sealed class PetView : Component
     private float _untilTurn; // ms of standing left before it turns on its own
     private bool _turnFacesRight; // the way it looks when the turn is over, kept from the frame the turn began
     private bool _air;        // in the air by its own jump or a drop off an edge: the fly step runs and Ground is null
+    private float _vx;        // px per second, positive right: only read while it is in the air
     private float _vy;        // px per second, positive falls: only read while it is in the air
-    private float? _cross;    // the x a crossing pet goes to: the edge it walks to and drops from, or the column it jumps to (null: its spot)
+    private int _airDir;      // the direction it holds in the air (the player holds his): 0 for a drop
+    private float _airTime;   // seconds of air left over from the last frame for the fixed air step
+    private float? _cross;    // the edge a dropping pet walks to and falls from; null otherwise (its spot)
 
     public PetArtFrame Now => Data.Actions[Action][Frame];
 
@@ -54,20 +58,24 @@ public sealed class PetView : Component
             FacingRight = owner.FacingRight;
             _turnLeft = 0f;
             _air = false;
+            _vx = 0f;
+            _vy = 0f;
+            _airDir = 0;
+            _airTime = 0f;
             Play("hang", dt);
             return;
         }
         OnBack = false;
         if ((!_air && Ground == null) || PetFollow.Away(X, Y, owner.X, owner.Y)) Place(owner); // no ground yet, or a straight line of 700 px: back beside him
-        // A crossing pet goes to the column its jump or drop was judged on; a walking one goes to its spot.
-        float to = _cross ?? PetFollow.SpotX(owner.X, Index);
         if (_air)
         {
-            (X, Y, _vy, Ground) = PetFollow.Fly(Game.GameMap, X, Y, _vy, to, dt);
+            (X, Y, _vx, _vy, Ground) = PetFollow.Fly(Game.GameMap, X, Y, _vx, _vy, _airDir, dt, ref _airTime);
             if (Ground == null) Play("jump", 0f);     // the only air art there is: one frame, held until it comes down
-            else { _air = false; _cross = null; }     // it lands: the next step walks to its spot (Stand re-arms the turn gap)
+            else { _air = false; _cross = null; _vx = 0f; _airDir = 0; _airTime = 0f; } // it lands: the next step walks to its spot (Stand re-arms the turn gap)
             return;
         }
+        // A dropping pet goes to the edge its drop was judged at; a walking one goes to its spot.
+        float to = _cross ?? PetFollow.SpotX(owner.X, Index);
         float from = X;
         (X, Y, Ground) = PetFollow.Walk(Game.GameMap, X, Y, Ground, to, dt);
         if (X != from)
@@ -77,25 +85,29 @@ public sealed class PetView : Component
             Play("move", dt);
             return;
         }
-        Cross(owner); // stuck: up a step to his platform, over the edge, or it waits where it stands
+        Cross(owner); // stuck: it jumps toward his platform, goes over the edge, or waits where it stands
         if (_air) return;
         Stand(owner.FacingRight, dt);
     }
 
-    // It cannot walk any further on its own platform: jump up to the player's, or go over the edge when his feet are lower (PetFollow.Cross
-    // decides; a wall or a platform out of reach means it waits where it is). It keeps the x of that decision for the whole crossing: a drop
-    // walks to that edge and comes down from it, a jump flies to that column, and the pet lands on the platform the judge looked at.
+    // It cannot walk any further on its own platform: jump toward the player's, or go over the edge when his feet are lower (PetFollow.Cross
+    // decides; his own floor with no wall between, no ground or no drop edge means it waits where it is; a platform or a wall it cannot get
+    // past is still tried, and tried again after every landing). A drop keeps the edge to walk to; a jump keeps its direction for the whole
+    // flight, as the player holds his direction button, and takes off at its walk speed, as the player takes off at his.
     private void Cross(PetOwner owner)
     {
         var (move, to) = PetFollow.Cross(Game.GameMap, Ground, owner.Ground, X, Y, owner.X, owner.Y);
         if (move == PetFollow.PetCross.Wait) { _cross = null; return; }
-        _cross = to;
+        _cross = move == PetFollow.PetCross.Drop ? to : null;
         if (move == PetFollow.PetCross.Drop && X != to) return; // walk to the edge first
         _air = true;
-        _vy = move == PetFollow.PetCross.Jump ? PetFollow.JumpV0 : 0f; // a drop starts from rest: gravity does the rest
+        _airDir = move == PetFollow.PetCross.Drop ? 0 : Math.Sign(to - X);
+        _vx = _airDir * PetFollow.WalkSpeed;
+        _vy = move == PetFollow.PetCross.Drop ? 0f : PetFollow.JumpV0; // a drop starts from rest: gravity does the rest
+        _airTime = 0f;
         Ground = null;
         // it looks the way it jumps; a drop keeps the way it walked to the edge (its spot is the edge by then, not a direction)
-        if (move == PetFollow.PetCross.Jump) FacingRight = to > X;
+        if (_airDir != 0) FacingRight = _airDir > 0;
         _turnLeft = 0f;
         Play("jump", 0f);
     }
@@ -134,7 +146,10 @@ public sealed class PetView : Component
         _turnLeft = 0f;
         _untilTurn = PetFollow.TurnInterval(_rng);
         _air = false;
+        _vx = 0f;
         _vy = 0f;
+        _airDir = 0;
+        _airTime = 0f;
         _cross = null;
         Play("stand0", 0f);
     }

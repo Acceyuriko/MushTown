@@ -3,8 +3,9 @@ namespace MushTown.Shared;
 // Where a pet stands beside its owner and how it gets there (T-20261212142742, the user's rules of 2026-12-12): up to three pets
 // stand beside the player's feet on the platform he walks on, a straight line of 700 px to him puts a pet back beside him, and a
 // player on a rope or ladder carries his pets on his back, all three on his own spot. A pet that cannot walk to its spot jumps up or
-// drops off the edge to his platform (T-20261212142949). Pure numbers in, numbers out, plus a Random for the turn gap: the client asks
-// every frame and draws the answer, and the tests drive the same code headless.
+// drops off the edge to his platform (T-20261212142949). Its jump is the player's own jump, it can jump diagonally, and when it cannot
+// land on the player's platform it jumps anyway and tries again after every landing (T-20261214230020). Pure numbers in, numbers out,
+// plus a Random for the turn gap: the client asks every frame and draws the answer, and the tests drive the same code headless.
 public static class PetFollow
 {
     // The user's rule: the straight line from the pet's feet to the player's feet. Not the path and not the platform.
@@ -46,15 +47,19 @@ public static class PetFollow
     }
 
     // A pet that cannot reach its spot on the platform it stands on crosses to the player's own platform (T-20261212142949): it jumps
-    // up a step with its own reach (81 px, a little above the player's 75.1 px), or it steps off the edge when his feet are lower.
-    // 未核实: the WZ has no jump figure for a pet (jump is one frame and no number); the gravity is the player's and the take-off is
-    // a little faster, so a 60 px step is always cleared and the arc looks like his. 81 px up, 0.6 s in the air.
-    public const float JumpV0 = -540f;                           // take-off velocity, px per second
-    public const float Gravity = PlayerMover.Gravity;            // pull-down on the fall: the player's gravity, not a second number
-    public const float JumpUp = JumpV0 * JumpV0 / (2 * Gravity); // how high the feet get: 81 px, at any frame rate
+    // up toward it or steps off the edge when his feet are lower (T-20261214230020: the jump is the player's own jump, and a jump that
+    // cannot land on his platform is still tried, again and again). Take-off, gravity, air drift, fall cap and wall step are the ones
+    // in PlayerMover, so the high point is the player's normal jump (JumpV0² / 2 Gravity = 75.1 px). The walk speed stays the pet's
+    // own 160, a little above the player's 140, and the air's cap is that same walk speed. 未核实: the WZ has no pet jump figure; the
+    // user's rule is that the pet jumps as the player does.
+    public const float JumpV0 = PlayerMover.JumpV0;
+    public const float Gravity = PlayerMover.Gravity;
+    public const float JumpUp = JumpV0 * JumpV0 / (2 * Gravity); // 75.1 px, at any frame rate
+    private const float AirStep = 1f / 240f; // 未核实: the 240 is ours, not the WZ's; fixed steps make 1/30 s and 1/60 s land on the same x
 
-    // What a stuck pet does next: jump up to the player's platform, step off the edge, or wait where it is.
-    public enum PetCross { Wait, Jump, Drop }
+    // What a stuck pet does next: jump up to the player's platform, try that jump when it cannot land there (it jumps all the same and
+    // tries again after every landing), step off the edge, or wait where it is.
+    public enum PetCross { Wait, Jump, TryJump, Drop }
 
     // The line a platform runs at another column: walking from `col` along the platform whose line is `line` there, one column at a
     // time (the same step the walk takes). Null when the platform ends before the walk gets there: a gap, a wall, another platform.
@@ -72,7 +77,8 @@ public static class PetFollow
 
     // Whether the player's feet are on the pet's own platform: walking from its column toward his, one column at a time at the pet's
     // own line, the floor holds all the way and ends at his height. A ramp, a slope or a floor cut into pieces says yes; a platform
-    // above or below him says no.
+    // above or below him says no. The floor line does not see walls (StepTo follows floors only); the caller checks StopBeforeWall where
+    // a wall changes the wait or the jump.
     private static bool OnItsPlatform(MapData map, FootholdItem ground, float x, float ownerX, float ownerY)
     {
         int from = (int)Math.Floor(x);
@@ -110,68 +116,107 @@ public static class PetFollow
         {
             // its own floor is at its feet, so only a line strictly below them is a landing; falling into a pit would end at the 700 px rule
             var g = SceneMath.GroundBelow(map.Footholds, end, (int)Math.Ceiling(y) + 1);
-            return SceneMath.StopBeforeWall(map.Footholds, x, end, y, 1) == end && g != null && SceneMath.FootholdY(g, end) >= y + 2;
+            return SceneMath.StopBeforeWall(map.Footholds, x, end, y, PlayerMover.WalkStepUp) == end && g != null && SceneMath.FootholdY(g, end) >= y + 2;
         }
         bool leftOk = CanDrop(left), rightOk = CanDrop(right);
         if (leftOk && rightOk) return x - left <= right - x ? left : right;
         return leftOk ? left : rightOk ? right : null;
     }
 
-    // The move of a pet that cannot walk any further on its own platform, and the x it flies to. His feet are on that same platform ->
-    // it is a wall or the end of a shared floor, and it waits. His feet are lower -> over an edge it goes, and To is that edge: it walks
-    // there and comes down from the column whose floor was checked. Higher -> a jump, and To is the column it has to reach, its own or
-    // the one 1 px toward him (a stair's cliff stops the pet 1 px before the wall that holds his platform's edge up, and the drift of the
-    // jump carries it over that pixel). The judge and the flight use that one column, so a pet never judges a jump it then comes down
-    // from and jumps again: 1010000, his floor ends at 309, its spot is past that, and aiming at the spot made it hop in place forever.
-    // Wait leaves To at the feet. The 1 px back from the jump's top keeps a step of 80 px (the tallest the exported maps have) reachable.
+    // The move of a pet that cannot walk any further on its own platform, and the x it flies to. His feet are on that same platform and
+    // the walk reaches him without a wall -> it waits (the end of a shared floor, or a wall so low it is a seam). A wall between them on
+    // that floor is not a wait: the jump judge below decides. His feet are lower -> over an edge it goes, and To is that edge: it walks
+    // there and comes down from the column whose floor was checked. Higher -> it jumps toward him (To is his x): Jump when the flight
+    // lands on his platform and the walk from the landing reaches him, TryJump when it does not. The judge runs the very flight the pet
+    // will fly, with the same take-off and the same air, so a Jump always lands on his platform and can walk to him; a TryJump is only
+    // an attempt, and after the landing the pet walks or jumps toward him again. A pet does not stop because an attempt failed: the user's
+    // rule is that trying again is what it does.
     public static (PetCross Cross, float To) Cross(MapData map, FootholdItem? ground, FootholdItem? his, float x, float y, float ownerX, float ownerY)
     {
         if (ground == null || his == null) return (PetCross.Wait, x);
-        if (OnItsPlatform(map, ground, x, ownerX, ownerY)) return (PetCross.Wait, x);
+        if (OnItsPlatform(map, ground, x, ownerX, ownerY)
+            && SceneMath.StopBeforeWall(map.Footholds, x, ownerX, y, PlayerMover.WalkStepUp) == ownerX)
+            return (PetCross.Wait, x);
         if (ownerY > y + 2)
         {
             var edge = DropEnd(map, ground, x, y);
             return edge == null ? (PetCross.Wait, x) : (PetCross.Drop, edge.Value);
         }
-        int col = (int)Math.Floor(x), hisCol = (int)Math.Floor(ownerX), hisLine = SceneMath.FootholdY(his, hisCol), to = col;
-        var line = LineAt(map, hisCol, hisLine, col);
-        if (line == null)
-        {
-            to = col + Math.Sign(hisCol - col);
-            line = LineAt(map, hisCol, hisLine, to);
-        }
-        // and no wall taller than the jump stands in the way of that 1 px: pinned against one, it would come down where it left and jump again
-        bool open = SceneMath.StopBeforeWall(map.Footholds, x, to, y, (int)JumpUp) == to;
-        return line != null && y - line.Value <= JumpUp - 1 && open ? (PetCross.Jump, to) : (PetCross.Wait, x);
+        if (y - ownerY > JumpUp) return (PetCross.TryJump, ownerX);
+        int dir = Math.Sign(ownerX - x);
+        var (landingX, landed) = Landing(map, x, y, dir, y + 2);
+        if (landed == null || !OnItsPlatform(map, landed, landingX, ownerX, ownerY)) return (PetCross.TryJump, ownerX);
+        int landingY = SceneMath.FootholdY(landed, (int)Math.Floor(landingX));
+        return SceneMath.StopBeforeWall(map.Footholds, landingX, ownerX, landingY, PlayerMover.WalkStepUp) == ownerX
+            ? (PetCross.Jump, ownerX)
+            : (PetCross.TryJump, ownerX);
     }
 
-    // One step of a pet in the air: toward toX at the walk speed, gravity pulls it down, a wall ahead stops the drift, and it lands
-    // like the player does (a platform catches it only on the way down, never pushes it up through the line). The ground it lands on
-    // is returned with a vy of 0; null while it still flies.
-    public static (float X, float Y, float Vy, FootholdItem? Ground) Fly(MapData map, float x, float y, float vy, float toX, float dt)
+    // The first landing of a jump from (x, y), with the pet holding dir toward him the whole way: the flight PetView flies, one fixed
+    // air step at a time, until the feet come down on a platform. lowest is the height past which a pet that hits nothing has fallen
+    // below the step it started on; then there is no landing. The landing x is the feet's x on that step.
+    private static (float X, FootholdItem? Ground) Landing(MapData map, float x, float y, int dir, float lowest)
     {
-        float nx = SceneMath.StopBeforeWall(map.Footholds, x, StepX(x, toX, dt), y);
-        float ny = y + vy * dt + Gravity * dt * dt / 2f; // the exact step of a constant pull: the top is JumpUp at every frame rate
-        vy += Gravity * dt;
-        if (vy > 0)
+        float vx = dir * WalkSpeed, vy = JumpV0, rest = 0f;
+        while (y <= lowest)
         {
-            int ix = (int)Math.Floor(nx);
-            var g = SceneMath.GroundBelow(map.Footholds, ix, (int)Math.Ceiling(y));
-            // A one-way platform catches the feet only on the way down through its line: a pet that steps off the edge falls past the
-            // platform it stood on (its feet start exactly on that line), and a lower one catches it.
-            if (g != null && y < SceneMath.FootholdY(g, ix) && ny >= SceneMath.FootholdY(g, ix)) return (nx, SceneMath.FootholdY(g, ix), 0f, g);
+            var (nx, ny, nvx, nvy, g) = Fly(map, x, y, vx, vy, dir, AirStep, ref rest);
+            x = nx;
+            y = ny;
+            vx = nvx;
+            vy = nvy;
+            if (g != null) return (x, g);
         }
-        return (nx, ny, vy, null);
+        return (x, null);
+    }
+
+    // One step of a pet in the air, with the player's own air rules (PlayerMover.Update): weak drift toward dir up to the pet's walk
+    // speed 160 (the air's cap is the pet's own walk speed), no Vr clamp (the pet's walk does not clamp one either), a wall ahead
+    // stops the drift and kills vx, and the feet land as the player's do (a platform catches them only on the way down, never pushes
+    // them up through its line). The vertical move is the exact step of a constant pull, so the top is the player's JumpV0² / 2
+    // Gravity = 75.1 px. The air runs in fixed AirStep steps and the seconds left over wait in rest for the next call, so any frame
+    // rate runs the same steps and lands on the same x. The ground it lands on is returned with a vy of 0; null while it flies.
+    public static (float X, float Y, float Vx, float Vy, FootholdItem? Ground) Fly(MapData map, float x, float y, float vx, float vy, int dir, float dt, ref float rest)
+    {
+        int steps = (int)((rest + dt + AirStep * 1e-3f) / AirStep);
+        rest += dt - steps * AirStep;
+        if (rest < 0f) rest = 0f;
+        for (int i = 0; i < steps; i++)
+        {
+            vx = Math.Clamp(vx + dir * PlayerMover.AirAccel * AirStep, -WalkSpeed, WalkSpeed);
+            float rawX = x + vx * AirStep;
+            float nx = SceneMath.StopBeforeWall(map.Footholds, x, rawX, y, PlayerMover.WalkStepUp);
+            if (nx != rawX) vx = 0f; // hit a wall: momentum dies here, as it does for the player
+            float nvy = Math.Min(vy + Gravity * AirStep, PlayerMover.MaxFall);
+            float ny = y + (vy + nvy) * 0.5f * AirStep;
+            if (nvy > 0)
+            {
+                int ix = (int)Math.Floor(nx);
+                var g = SceneMath.GroundBelow(map.Footholds, ix, (int)Math.Ceiling(y));
+                // A one-way platform catches the feet only on the way down through its line: a pet that steps off the edge falls past
+                // the platform it stood on (its feet start exactly on that line), and a lower one catches it.
+                if (g != null && y < SceneMath.FootholdY(g, ix) && ny >= SceneMath.FootholdY(g, ix))
+                {
+                    rest = 0f;
+                    return (nx, SceneMath.FootholdY(g, ix), vx, 0f, g);
+                }
+            }
+            x = nx;
+            y = ny;
+            vy = nvy;
+        }
+        return (x, y, vx, vy, null);
     }
 
     // One step of the walk toward the pet's spot on its own platform: the feet follow the slope at every pixel column, and the pet
-    // stops on the last column of its platform instead of walking off it (PetView asks Cross there: up a step, down an edge, or waits).
-    // A wall ahead stops it 1 px before the wall, as it stops the player, and a 1 px seam in the floor is no wall (PlayerMover.WalkStepUp).
+    // stops on the last column of its platform instead of walking off it (PetView asks Cross there: up toward him, down an edge, or
+    // waits). A wall ahead stops it 1 px before the wall, as it stops the player, and a 1 px seam in the floor is no wall
+    // (PlayerMover.WalkStepUp, the rule both use).
     public static (float X, float Y, FootholdItem? Ground) Walk(MapData map, float x, float y, FootholdItem? ground, float toX, float dt)
     {
         if (ground == null) return (x, y, null);
         // always the wall, even when it is the column the pet already stands on: the next step would walk through it otherwise
-        float nx = SceneMath.StopBeforeWall(map.Footholds, x, StepX(x, toX, dt), y, 1);
+        float nx = SceneMath.StopBeforeWall(map.Footholds, x, StepX(x, toX, dt), y, PlayerMover.WalkStepUp);
         // the columns from here to there, one by one: a 2.7 px stride would skip the joint pixel of a slope (the mover walks 1 px at a time too)
         int gx = (int)Math.Floor(x), tx = (int)Math.Floor(nx), dir = Math.Sign(tx - gx);
         for (int c = gx; c != tx; c += dir)

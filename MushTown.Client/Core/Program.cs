@@ -79,10 +79,11 @@ CultureInfo.CurrentCulture = CultureInfo.InvariantCulture;
 // A world shot (no --screen) whose filename starts pet- wears three pets through the real Pet page and shows them in the world (T-20261212142742,
 // T-20261214104049): pet-follow-three them standing beside the demo, pet-follow-walk him walking with them after him, pet-follow-turn the player
 // turned round and the pets on the back-of-the-head frame of their turn, pet-on-rope (--map 1010000: the default map has no rope) him on the rope
-// with the three pets piled on his back. The pets crossing to him after his feet moved (T-20261212142949) wear one pet and --map 1010000 (or
-// 1000000 for pet-back): pet-jump the pet in the air on its way up to the step above, pet-drop it falling off the -85 floor toward him (--map
-// 1010000), pet-wait it standing on the floor two steps (120 px) below him, pet-back (--map 1000000) it walking after a Teleport across the town
-// floor. The rest of the name is free; the poses are made by the real pet Update, not by the picture.
+// with the three pets piled on his back. The pets crossing to him after his feet moved (T-20261212142949, T-20261214230020) wear one pet and
+// --map 1010000 (or 1000000 for pet-back): pet-jump the pet in the air on its diagonal way from the 155 floor to the 95 floor, pet-drop it
+// falling off the -85 floor toward him (--map 1010000), pet-try it jumping toward the 95 floor 120 px above the 215 floor (out of the
+// 75.1 px jump) and falling back to try again, pet-back (--map 1000000) it walking after a Teleport across the town floor. The rest of the
+// name is free; the poses are made by the real pet Update, not by the picture.
 // --cdr <1..30> (only with --screen keyskills and --timers above 0) makes the demo character wear a hat with a Cooldown -N sec potential line (T-20261211095050): Elemental Adaptation starts its 240 s cooldown N s shorter, so with --timers 239 the icons show 239 without the hat and 240 - N with it.
 // A WZ skill (Fire/Poison, ids 20xxxxx) follows --facing: left poses the caster
 // right of the first mob, facing left. It stands 250 px from the first mob (the other poses 50), so a ball has room to fly. With --job (a game pose shot, no --screen) the demo is a fresh
