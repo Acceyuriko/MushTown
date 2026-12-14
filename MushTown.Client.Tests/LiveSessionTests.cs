@@ -699,22 +699,22 @@ public class LiveSessionTests
                 Frame(game);
                 Assert.IsTrue(pets.All(p => p.Action == "hang"), "a pet of a climbing player wears its hang art");
                 Assert.IsNull(left.Ground, "on his back it is not on the ground");
-                // One pet at a time, so a change to any of the four numbers shows here: the three overlap on purpose, and none may be
-                // squashed onto the one in front or pushed over his head.
-                Assert.AreEqual(mover.X - 16, left.X, 0.01f, "the first: 16 px behind him");
-                Assert.AreEqual(mover.X - 28, pets[1].X, 0.01f, "the second: 28 px behind");
-                Assert.AreEqual(mover.X - 40, pets[2].X, 0.01f, "the third: 40 px behind");
-                Assert.AreEqual(mover.Y - 12, left.Y, 0.01f, "the first: 12 px above his feet");
-                Assert.AreEqual(mover.Y - 20, pets[1].Y, 0.01f, "the second: 20 px above");
-                Assert.AreEqual(mover.Y - 28, pets[2].Y, 0.01f, "the third: 28 px above");
+                Assert.IsTrue(pets.All(p => p.OnBack), "on his back the scene draws it in front of him");
+                // One pet at a time, so a change to any number shows here: the three ride on the line of his own feet, each 8 px higher, and
+                // none may be pushed off his 19 px wide body.
+                Assert.AreEqual(mover.X, left.X, 0.01f, "the first: on his feet line, not off his body");
+                Assert.AreEqual(mover.X, pets[1].X, 0.01f, "the second too");
+                Assert.AreEqual(mover.X, pets[2].X, 0.01f, "and the third");
+                Assert.AreEqual(mover.Y, left.Y, 0.01f, "the first: its feet are his feet");
+                Assert.AreEqual(mover.Y - 8, pets[1].Y, 0.01f, "the second: 8 px higher");
+                Assert.AreEqual(mover.Y - 16, pets[2].Y, 0.01f, "the third: 16 px higher");
 
-                mover.FacingRight = false; // facing left: behind him is his right
+                mover.FacingRight = false; // facing left: the pets stay on the same line
                 Frame(game);
-                Assert.AreEqual(mover.X + 16, left.X, 0.01f, "facing left, the first hangs on his right");
-                Assert.AreEqual(mover.X + 28, pets[1].X, 0.01f, "the second too");
-                Assert.AreEqual(mover.X + 40, pets[2].X, 0.01f, "and the third");
-                Assert.AreEqual(mover.Y - 12, left.Y, 0.01f, "the height does not change with the way he faces");
-                Assert.AreEqual(mover.Y - 28, pets[2].Y, 0.01f);
+                Assert.AreEqual(mover.X, left.X, 0.01f, "the way he faces does not move a pet off his feet line");
+                Assert.AreEqual(mover.X, pets[2].X, 0.01f, "nor the third");
+                Assert.AreEqual(mover.Y - 8, pets[1].Y, 0.01f, "nor change how high it rides");
+                Assert.AreEqual(mover.Y - 16, pets[2].Y, 0.01f);
                 mover.FacingRight = true;
                 Frame(game);
 
@@ -728,6 +728,7 @@ public class LiveSessionTests
                 mover.Climb = null;
                 Frame(game);
                 Assert.IsNotNull(left.Ground, "back on the ground it stands again");
+                Assert.IsFalse(left.OnBack, "and the scene draws it behind him again");
                 float home = mover.X;
                 void BringTo(float x) // as far as only a Teleport would go: the feet on the ground under the new x
                 {

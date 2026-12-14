@@ -20,6 +20,7 @@ public sealed class PetView : Component
 
     public float X, Y; // the feet
     public FootholdItem? Ground;
+    public bool OnBack; // on the back of a climbing player this frame: the scene draws it in front of him
     public bool FacingRight;
     public string Action = "stand1";
     public int Frame;
@@ -34,15 +35,17 @@ public sealed class PetView : Component
         var owner = Game.OwnerNow;
         if (owner.OnRope)
         {
-            // The pet does not climb (the user's rule): it rides on the player's back, behind him, whichever way he faces. The three
-            // overlap on purpose (the game's own do too): they stay on his body, ~12 px of each shows past the one in front.
+            // The pet does not climb (the user's rule): it rides on the player's back, its feet on the player's own feet line and each
+            // further pet 8 px higher, so the three are stacked on his 19 px wide body and their hang art covers it.
             Ground = null;
-            X = PetFollow.BackX(owner.X, owner.FacingRight, Index);
+            OnBack = true;
+            X = owner.X;
             Y = PetFollow.BackY(owner.Y, Index);
             FacingRight = owner.FacingRight;
             Play("hang", dt);
             return;
         }
+        OnBack = false;
         if (Ground == null || PetFollow.Away(X, Y, owner.X, owner.Y)) Place(owner); // no ground yet, or a straight line of 700 px: back beside him
         float from = X;
         (X, Y, Ground) = PetFollow.Walk(Game.GameMap, X, Y, Ground, PetFollow.SpotX(owner.X, Index), dt);

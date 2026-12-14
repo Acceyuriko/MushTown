@@ -11,12 +11,10 @@ public static class PetFollow
     public const int SideGap = 40;   // how far the first pet stands from the player's feet
     public const int SideStep = 36;  // a second pet on the same side stands this much further out (a pet is about 46 px wide, so the two do not cover each other)
     public const float WalkSpeed = 160f; // px per second: a little more than the player's own walk (PlayerMover.WalkSpeed 140), so it catches up
-    // On the back of a climbing player, by the pet's place among the pets (0..2): the feet sit RopeUp above his feet and RopeGap behind
-    // him, each further pet RopeStepX further back and RopeStepY higher. The three overlap on purpose (the game's own pets do too, and a
-    // player is 72 px high while a pet is 42..54), so none is moved off his body to make it countable.
-    public const int RopeUp = 12;
-    public const int RopeGap = 16;
-    public const int RopeStepX = 12;
+    // On the back of a climbing player (T-20261214104048): pet `index` (0..2) rides with its feet on the player's own feet line, each further
+    // pet RopeStepY higher, so the three lie on his body instead of hanging off it (his climbing body is 19 px wide, x -8..11). The three
+    // overlap on purpose: they are stacked on one spot, and the hang art of each covers the one behind it. 未核实: the official offset is not
+    // in the WZ (every pet frame carries z = 0 and no field is relative to the player), so this comes from the hang art (36..52 px above the pet's feet).
     public const int RopeStepY = 8;
     // Most exported pet frames carry their own delay in ms (5002561 180, 5002562/63 210); the six pets 5002197/98/99 and 5002665/66/67
     // carry none, and their frames play at this fixed step. 未核实: no source for the 100; by eye.
@@ -29,11 +27,9 @@ public static class PetFollow
     // The x a pet stands at when it is beside the player.
     public static float SpotX(float ownerX, int index) => ownerX + Side(index) * (SideGap + index / 2 * SideStep);
 
-    // The back of a climbing player: where the feet of pet `index` ride, behind him (his left while he faces right) and above his feet.
-    public static float BackX(float ownerX, bool facingRight, int index) =>
-        ownerX + (facingRight ? -1 : 1) * (RopeGap + index * RopeStepX);
-
-    public static float BackY(float ownerY, int index) => ownerY - (RopeUp + index * RopeStepY);
+    // The back of a climbing player: the feet of pet `index` ride this high above his feet (the first on the line of his feet). It keeps
+    // his x, whichever way he faces: his back is 19 px wide, so any sideways offset would put a pet off his body.
+    public static float BackY(float ownerY, int index) => ownerY - index * RopeStepY;
 
     // Whether the straight line is 700 px or more: the pet is put back beside the player.
     public static bool Away(float x, float y, float ownerX, float ownerY)

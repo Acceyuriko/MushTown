@@ -18,7 +18,7 @@ public partial class MushTownGame
         DrawMapBack();
 
         // the player, each peer, each mob, pet, drop, NPC and summon: current frames, actors
-        // by feet height (lower feet draw in front); on one line by layer (ActorOrder: drop, mob, pet, character, NPC, summon)
+        // by feet height (lower feet draw in front); on one line by layer (ActorOrder: drop, mob, pet, character, pet on his back, NPC, summon)
         int feetX = (int)Math.Floor(_mover.X), feetY = (int)Math.Floor(_mover.Y);
         var draws = new List<(int y, ActorLayer layer, Action draw)>();
         var chara = _save?.Slots[_slot];
@@ -73,8 +73,14 @@ public partial class MushTownGame
             var m = _mobs[uid];
             draws.Add(((int)Math.Floor(m.Y), ActorLayer.Mob, () => DrawMob(uid, m)));
         }
-        foreach (var pet in _pets) // behind the characters: a pet on his back sits under the doll, where a back pet belongs
-            draws.Add((ActorOrder.Line(pet.Y), ActorLayer.Pet, () => DrawPet(pet)));
+        // on the ground behind the characters on its own line; on his back on his line and in front of him (PetOnBack). Walked back to
+        // front, because the three on his back share one line: the pet added last draws in front, and the first pet (nearest him) is last.
+        for (int i = _pets.Count - 1; i >= 0; i--)
+        {
+            var pet = _pets[i];
+            draws.Add(pet.OnBack ? (feetY, ActorLayer.PetOnBack, () => DrawPet(pet))
+                                 : (ActorOrder.Line(pet.Y), ActorLayer.Pet, () => DrawPet(pet)));
+        }
         foreach (int uid in _drops.Keys.OrderBy(u => u))
         {
             var d = _drops[uid];

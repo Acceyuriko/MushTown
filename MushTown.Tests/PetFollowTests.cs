@@ -26,22 +26,15 @@ public class PetFollowTests
         Assert.AreEqual(924f, PetFollow.SpotX(1000, 2));
     }
 
-    // The back of a climbing player: the numbers are written out one pet at a time, so a change to any of them shows here (a pet squashed
-    // onto the one in front, or pushed over the player's head, must fail).
+    // The back of a climbing player (T-20261214104048): the three pets ride on the line of his own feet, each 8 px higher than the one
+    // before, so they lie on his 19 px wide body instead of hanging off it. The numbers are written out one pet at a time, so a change to
+    // any of them shows here (a pet squashed onto the one in front, or pushed over his head, must fail).
     [TestMethod]
-    public void TheBack_KeepsEveryPetOnTheBody_BothWays()
+    public void TheBack_PutsEveryPetOnHisFeet_Each8PxHigher()
     {
-        Assert.AreEqual(484f, PetFollow.BackX(500, true, 0), "facing right, behind him is his left");
-        Assert.AreEqual(472f, PetFollow.BackX(500, true, 1));
-        Assert.AreEqual(460f, PetFollow.BackX(500, true, 2));
-        Assert.AreEqual(88f, PetFollow.BackY(100, 0), "the feet ride above his feet");
-        Assert.AreEqual(80f, PetFollow.BackY(100, 1));
-        Assert.AreEqual(72f, PetFollow.BackY(100, 2));
-        Assert.AreEqual(516f, PetFollow.BackX(500, false, 0), "facing left, behind him is his right");
-        Assert.AreEqual(528f, PetFollow.BackX(500, false, 1));
-        Assert.AreEqual(540f, PetFollow.BackX(500, false, 2));
-        Assert.AreEqual(88f, PetFollow.BackY(100, 0), "the way he faces does not change the height");
-        Assert.AreEqual(72f, PetFollow.BackY(100, 2));
+        Assert.AreEqual(100f, PetFollow.BackY(100, 0), "the first rides on his own feet line");
+        Assert.AreEqual(92f, PetFollow.BackY(100, 1), "the second 8 px higher");
+        Assert.AreEqual(84f, PetFollow.BackY(100, 2), "the third 16 px higher: still on his body, not over his head");
     }
 
     // The user's rule is the straight line between the two feet: 700 px or more puts the pet back, whatever the direction.
