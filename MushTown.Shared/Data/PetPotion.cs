@@ -1,8 +1,8 @@
 namespace MushTown.Shared;
 
 // The pets' auto-potions: one registration per pool (HP, MP), shared by the three pets. A registration is only the
-// potion's item id and costs nothing (the bottles stay in the USE bag). A potion that runs out stays registered and
-// stops working: nothing switches to another potion.
+// potion's item id and costs nothing (the bottles stay in the USE bag). When the last bottle is gone the client clears
+// that registration: nothing switches to another potion.
 public static class PetPotion
 {
     public const int CooldownMs = 1000; // per potion: two pools holding the same potion share it

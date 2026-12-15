@@ -208,7 +208,7 @@ public partial class MushTownGame
     // The box must be the front window.
     private bool DropBagOnPetPotion(int gx, int gy)
     {
-        if (_hand.Empty || _hand.Kind != "use") return false;
+        if (_hand.Empty || _hand.Kind != "use" || _hand.PetPotionBox != 0) return false; // a carried registration is not a bag drop
         if (WindowFor(HotkeyAction.Equip) is not EquipWindow window || !window.Show) return false;
         if (RootOf(_uiScene.TopAt(gx, gy)) != window.Host) return false;
         if (window.PetPotionAt(gx, gy) is not { } hp) return false;
@@ -216,6 +216,20 @@ public partial class MushTownGame
         _hand.Return();
         SaveChara();
         window.Dirty = true;
+        return true;
+    }
+
+    // A carried auto-potion dropped outside its box or on the bag cancels the registration; the bottles stay in the bag.
+    // A click on the equipment window stays with that window (its own box puts the potion back; X and a page switch return
+    // it with the registration kept), and a bag cell is left to the hand click below.
+    private bool DropPetPotion(int gx, int gy)
+    {
+        if (_hand.PetPotionBox == 0) return false;
+        bool hp = _hand.PetPotionBox == 1;
+        if (WindowFor(HotkeyAction.Equip) is EquipWindow window && window.Show
+            && RootOf(_uiScene.TopAt(gx, gy)) == window.Host) return false;
+        if (_showInv && InvGridScreenRect().Contains(gx, gy) && RootOf(_uiScene.TopAt(gx, gy)) == _invHost) return false;
+        ClearPetPotion(hp);
         return true;
     }
 
@@ -530,7 +544,7 @@ public partial class MushTownGame
         body.Add(new Picture(_invWide ? "ui/invw_backgrnd.png" : "ui/inv_backgrnd.png"));
         string shotName = Path.GetFileNameWithoutExtension(_shot.Path) ?? "";
         if (shotName.StartsWith("cashpets-", StringComparison.Ordinal) || shotName.StartsWith("pet-gear", StringComparison.Ordinal)
-            || shotName.StartsWith("pet-potion", StringComparison.Ordinal) || shotName.StartsWith("pet-pickup", StringComparison.Ordinal)
+            || shotName.StartsWith("pet-labels", StringComparison.Ordinal) || shotName.StartsWith("pet-potion", StringComparison.Ordinal) || shotName.StartsWith("pet-pickup", StringComparison.Ordinal)
             || shotName is "pet-slots" or "pet-slots-full" or "pet-slots-bagfull")
             body.Add(new Label("DEMO DATA", _invLay.Get("demoLabelX", 0), _invLay.Get("demoLabelY", 0), _invLay.Get("demoLabelPx", 0)) { Tint = Color.Yellow });
         string kind = TabKind(_invTab);
@@ -727,7 +741,7 @@ public partial class MushTownGame
     private void ClickSlot(string kind, int index)
     {
         var chara = _save?.Slots[_slot];
-        if (chara == null || kind == "") return; // CLI sessions carry no bag
+        if (chara == null || (kind == "" && _hand.PetPotionBox == 0)) return; // CLI sessions carry no bag; a carried potion still reaches its hand branch
         int id = ItemId(kind, index);
         var act = _hand.Click(chara, kind, id, _items, MaxHpNow(), MaxMpNow(), _timeMs, index);
         if (act == HandAct.Wore)
@@ -758,7 +772,7 @@ public partial class MushTownGame
             if (WindowFor(HotkeyAction.Equip) is { } equipWindow) equipWindow.Dirty = true;
             PlaySfx("click");
         }
-        else if (act is HandAct.PetWore or HandAct.PetGearWore or HandAct.PetTakenBack or HandAct.PetGearTakenBack)
+        else if (act is HandAct.PetWore or HandAct.PetGearWore or HandAct.PetTakenBack or HandAct.PetGearTakenBack or HandAct.PetPotionCleared)
         {
             SaveChara();
             if (WindowFor(HotkeyAction.Equip) is { } equipWindow) equipWindow.Dirty = true;

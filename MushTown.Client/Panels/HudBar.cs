@@ -359,6 +359,7 @@ public partial class MushTownGame
         if (DropBagOnPetSlot(gx, gy)) { PlaySfx("click"); return; } // a pet dropped on an empty pet box goes there
         if (DropBagOnPetGear(gx, gy)) { PlaySfx("click"); return; } // a pet equipment piece dropped on a pet's box
         if (DropBagOnPetPotion(gx, gy)) { PlaySfx("click"); return; } // a potion dropped on a pet page auto-potion box
+        if (DropPetPotion(gx, gy)) { PlaySfx("click"); return; } // a carried auto-potion dropped outside its box cancels
         if (DropIntoEnhance(gx, gy)) { PlaySfx("click"); return; }
         if (WindowFor(HotkeyAction.Equip) is EquipWindow skins && skins.DropDamageSkin(gx, gy)) { PlaySfx("click"); return; }
         if (WindowFor(HotkeyAction.Equip) is EquipWindow totem && totem.DropTotem(gx, gy)) { PlaySfx("click"); return; } // a worn totem dropped on another totem box moves there

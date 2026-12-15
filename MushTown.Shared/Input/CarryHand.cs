@@ -6,6 +6,7 @@ public enum HandOrigin
     Bag,
     PetBox,
     PetGear,
+    PetPotion, // a registered auto-potion carried off its box; the box keeps it
     Worn, // not carried through this hand yet (the next ticket moves the worn set in)
 }
 
@@ -25,6 +26,7 @@ public enum HandAct
     PetTakenBack, // the pet and the equipment it wore went back to CASH, a cell each
     PetBagFull, // no CASH room for the held pet or its equipment
     PetGearTakenBack, // the pet's equipment came off into the CASH cell that was clicked
+    PetPotionCleared, // a carried auto-potion was dropped on the bag: registration cleared, the bottle count unchanged
 }
 
 // One item in the hand (MapleStory pick-up/drop, not press-drag).
@@ -57,6 +59,21 @@ public sealed class CarryHand
     // Takes pet equipment off the Pet page into the hand without a bag cell.
     public void CarryGear(int id, int uid) => Carry(HandOrigin.PetGear, id, uid);
 
+    // The auto-potion box this hand carries off the Pet page (0 = none, 1 = HP, 2 = MP).
+    public int PetPotionBox { get; private set; }
+
+    // Takes a registered auto-potion off its box: the registration and the bottles stay.
+    public void CarryPotion(bool hp, int id)
+    {
+        Kind = "use";
+        Id = id;
+        Uid = 0;
+        Cell = -1;
+        Origin = HandOrigin.PetPotion;
+        PetPotionBox = hp ? 1 : 2;
+        Disarm();
+    }
+
     private void Carry(HandOrigin origin, int id, int uid)
     {
         Kind = "cash";
@@ -70,7 +87,8 @@ public sealed class CarryHand
     // The held cell still holds the held item. External bag changes (a sale,
     // a quick-slot drink, a reward) can invalidate the preview.
     public bool StillThere(CharaSlot chara) =>
-        Kind != null && (Kind == "equip" ? Inventory.PieceAt(chara, Cell)?.Uid == Uid
+        Kind != null && (PetPotionBox != 0 ? PetPotion.Of(chara, PetPotionBox == 1) == Id
+            : Kind == "equip" ? Inventory.PieceAt(chara, Cell)?.Uid == Uid
             : PetUid != 0 ? PetEquipment.SlotOf(chara, Uid) != null
             : PetGearUid != 0 ? PetEquipment.SlotOfGear(chara, Uid) != null
             : Kind == "cash" && Uid != 0 ? Inventory.CashPieceAt(chara, Cell)?.Uid == Uid
@@ -90,6 +108,13 @@ public sealed class CarryHand
             Origin = HandOrigin.Bag;
             Arm(tab, id, index, nowMs);
             return HandAct.Moved;
+        }
+        if (PetPotionBox != 0) // a carried auto-potion dropped on the bag clears its registration, not a bottle
+        {
+            PetPotion.Clear(chara, PetPotionBox == 1);
+            Return();
+            Disarm();
+            return HandAct.PetPotionCleared;
         }
         if (PetUid != 0) // a pet carried off the Pet page: a click on a CASH cell puts it there
         {
@@ -141,6 +166,7 @@ public sealed class CarryHand
     {
         Kind = null;
         Cell = -1;
+        PetPotionBox = 0;
         Origin = HandOrigin.Bag;
     }
 

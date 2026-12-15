@@ -160,11 +160,41 @@ public partial class MushTownGame
             _invTab = 4;
             _shot.EquipPage = "pet";
         }
+        if (shotScreen == "equipui" && cashDemo.StartsWith("pet-labels", StringComparison.Ordinal))
+        {
+            // The Pet page labels and the two PET SKILL icons. pet-labels-empty is the bare page (all 12 labels);
+            // pet-labels-mixed has one pet wearing its gear with both icons and a registered HP potion, with the other two pet
+            // cells empty and the MP box empty; pet-labels-skills has one pet with both icons. The CASH bag is open for the
+            // DEMO DATA mark.
+            var chara = _save!.Slots[_slot]!;
+            bool empty = cashDemo.StartsWith("pet-labels-empty", StringComparison.Ordinal);
+            bool skills = cashDemo.StartsWith("pet-labels-skills", StringComparison.Ordinal);
+            if (!empty)
+            {
+                Inventory.Add(chara, "cash", 5002197, 1);
+                PetEquipment.Wear(chara, chara.CashPieces!.Last().Uid);
+                if (PetEquipment.At(chara, 0) is not { } pet) throw new InvalidDataException("pet-labels shot needs an equipped pet");
+                pet.PetSkillAutoHp = true;
+                pet.PetSkillLongRange = true;
+                if (!skills)
+                {
+                    if (!Inventory.Add(chara, "cash", 1802771, 1) || !PetEquipment.WearGear(chara, 0, chara.CashPieces!.Last().Uid, _items))
+                        throw new InvalidDataException("pet-labels shot needs the exported pet equipment");
+                    if (!_items.TryGetValue(ItemData.RedPotion, out var red) || !PetPotion.Register(chara, true, red))
+                        throw new InvalidDataException("pet-labels shot needs the exported Red Potion");
+                    Inventory.Add(chara, "use", ItemData.RedPotion, 10);
+                }
+            }
+            _showInv = true;
+            _invTab = 4;
+            _shot.EquipPage = "pet";
+        }
         if (shotScreen == "equipui" && cashDemo.StartsWith("pet-potion", StringComparison.Ordinal))
         {
             // Three pets and the two auto-potion boxes: HP holds a Red Potion and MP a Blue Potion. pet-potion-same puts one
-            // Power Elixir (it restores both pools) in the two boxes; pet-potion-empty registers and then empties the bag, so the
-            // boxes keep their registration with nothing left to drink. The thresholds sit mid-track so the numbers read.
+            // Power Elixir (it restores both pools) in the two boxes; pet-potion-empty registers then removes every bottle and
+            // runs the normal tick, so the empty registrations clear and both boxes go back to empty. pet-potion-picked carries
+            // the HP potion in the hand. The thresholds sit mid-track so the numbers read.
             var chara = _save!.Slots[_slot]!;
             foreach (int pet in new[] { 5002197, 5002561, 5002665 })
             {
@@ -178,6 +208,7 @@ public partial class MushTownGame
             if (!PetPotion.Register(chara, true, _items[hpId]) || !PetPotion.Register(chara, false, _items[mpId]))
                 throw new InvalidDataException("pet-potion shot needs a potion that restores its pool");
             bool empty = cashDemo.StartsWith("pet-potion-empty", StringComparison.Ordinal);
+            bool picked = cashDemo.StartsWith("pet-potion-picked", StringComparison.Ordinal);
             if (empty) Inventory.Remove(chara, "use", hpId, Inventory.Count(chara, "use", hpId)); // no bottle left to drink
             else
             {
@@ -186,6 +217,12 @@ public partial class MushTownGame
             }
             chara.PetHpThreshold = 40;
             chara.PetMpThreshold = 30;
+            if (empty) PetPotionTick(); // the normal tick clears an empty registration
+            if (picked)
+            {
+                PickPetPotion(true);
+                _shot.Hover ??= (640, 620);
+            }
             _showInv = true;
             _invTab = 1;
             _shot.EquipPage = "pet";

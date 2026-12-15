@@ -69,9 +69,13 @@ CultureInfo.CurrentCulture = CultureInfo.InvariantCulture;
 // piece off its box with the cursor at 640,620 (over the bottom Jump key hint; --hover overrides it), pet-gear-pickup-cell carries it with the cursor on CASH cell 7, and
 // pet-gear-pickup-bagfull has it in hand with the CASH bag at 128 of 128 and the full-bag notice. The rest of the name is free (pet-gear-worn-3 is the
 // same pose); every pet-gear shot carries the DEMO DATA mark.
+// --screen equipui with a filename that starts pet-labels shows the Pet page's empty-slot labels: pet-labels-empty has no pet (all 12 labels show),
+// pet-labels-mixed has one pet wearing its gear with both PET SKILL icons and a registered HP potion (the other two pet cells and the MP box are empty),
+// pet-labels-skills has one pet with both icons. The CASH bag is open for the DEMO DATA mark; every pet-labels shot carries it.
 // --screen equipui with a filename that starts pet-potion shows three pets and the two auto-potion boxes with the USE bag open: pet-potion-hpmp holds a Red Potion in HP and a
 // Blue Potion in MP (hover the HP box for its tip), pet-potion-same one Power Elixir in both boxes (hover the MP box), pet-potion-empty the same with none left in the bag (the
-// boxes keep their registration). The rest of the name is free (pet-potion-hpmp-2 is the same pose); every pet-potion shot carries the DEMO DATA mark.
+// shot removes every bottle, so the empty registrations clear and both boxes return empty; adding bottles again does not register it), pet-potion-picked carries the HP potion
+// off its box (the cursor at 640,620; --hover overrides it). The rest of the name is free (pet-potion-hpmp-2 is the same pose); every pet-potion shot carries the DEMO DATA mark.
 // --screen equipui with a filename that starts pet-pickup shows the Pet page and the CASH bag: pet-pickup-empty the page with no pet (the bag holds four pets and an
 // ordinary CASH stack of 3: the stack keeps its count, the pets show none), pet-pickup-filled three pets with the last one wearing its piece, pet-pickup-cancel the page
 // after the shot itself took that pet back with PetEquipment.TakeOff (not a double click: the pet and its piece sit in a cell each), pet-pickup-bagfull the same with a

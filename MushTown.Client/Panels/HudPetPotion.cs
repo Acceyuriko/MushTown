@@ -11,10 +11,32 @@ public partial class MushTownGame
 
     private void PetPotionTick()
     {
-        if (_save?.Slots[_slot] is not { } chara || _death.Dead || !PetPotion.Summoned(chara)) return;
+        if (_save?.Slots[_slot] is not { } chara) return;
+        ClearEmptyPetPotions(chara);
+        if (_death.Dead || !PetPotion.Summoned(chara)) return;
         long maxHp = MaxHpNow(), maxMp = MaxMpNow();
         DrinkPetPotion(chara, true, maxHp, maxMp);
         DrinkPetPotion(chara, false, maxHp, maxMp); // after the HP bottle: a potion that restores both has raised MP already
+        ClearEmptyPetPotions(chara); // the last bottle may have just gone
+    }
+
+    // A registration whose bottle is no longer in the bag returns the box to empty. Filling the bag again does not
+    // register it again; only a new drop on the box does.
+    private void ClearEmptyPetPotions(CharaSlot chara)
+    {
+        bool changed = false;
+        foreach (bool hp in new[] { true, false })
+        {
+            int id = PetPotion.Of(chara, hp);
+            if (id != 0 && Inventory.Count(chara, "use", id) == 0)
+            {
+                PetPotion.Clear(chara, hp);
+                changed = true;
+            }
+        }
+        if (!changed) return;
+        if (WindowFor(HotkeyAction.Equip) is { } window) window.Dirty = true;
+        SaveCharaKeepHand();
     }
 
     private void DrinkPetPotion(CharaSlot chara, bool hp, long maxHp, long maxMp)

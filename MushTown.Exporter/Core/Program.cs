@@ -140,6 +140,13 @@ using MushTown.Exporter;
 //   export (or `panel equip`) - the equipment window's SYMBOL button (UIEquip.img/Equip/EquipTab/button:symbol, T-20261114000522):
 //           assets/ui/equip_symbol_n/_h/_p.png. The button opens the Arcane Equipment window and is never disabled; the
 //           equipment page fails when one of the three is missing.
+//   export (or `panel equip`) - the Pet page's empty-slot labels (T-20261213165804): assets/ui/equip_petlabel_pet.png
+//           (PET), equip_petlabel_acc.png (PET ACC), equip_petlabel_skill.png (PET SKILL) from
+//           UIEquip.img/Equip/PetTab/SlotName/{Pet1,114,Skill1_1} (42x42; the 14 nodes share these three pictures). The
+//           HP/MP boxes have no label. Rerun `panel equip`; the Pet page fails when one is missing.
+//   export (or `panel equip`) - the Pet page's two skill icons (T-20261213165804): assets/ui/equip_petskill_autohp.png
+//           and equip_petskill_longrange.png from Item/Cash/0519.img/{05190001,05190002}/info/icon (32x32, drawn at
+//           +5,+5 in the two PET SKILL cells). Rerun `panel equip`; the Pet page fails when one is missing.
 string cmd = args.Length > 0 ? args[0] : "smoke";
 
 switch (cmd)

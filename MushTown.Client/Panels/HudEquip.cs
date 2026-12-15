@@ -88,7 +88,7 @@ public sealed class EquipWindow : UiWindow
     {
         ReleasePetSliders();
         _game.ClearWornHand();
-        if (_game.HandPetUid != 0 || _game.HandGearUid != 0) _game.DropHand(); // a pet or its equipment carried off the page is still in its box: put it back
+        if (_game.HandPetUid != 0 || _game.HandGearUid != 0 || _game.HandPetPotion) _game.DropHand(); // a carried pet, equipment or auto-potion stays in its box: put it back
         _dmgNotice = "";
         _dmgSelCell = -1;
         _dmgDeleteIndex = -1;
@@ -214,7 +214,14 @@ public sealed class EquipWindow : UiWindow
                 root.AddChild(ImageButton(
                     new Rectangle(_lay.Get(name + "X", 0), _lay.Get(name + "Y", 0), _lay.Get(name + "W", 0), _lay.Get(name + "H", 0)),
                     "ui/equip_btn_" + name, () => { }));
-        if (_page == EquipPage.Pet && _game.Chara != null) { AddPets(root); AddPetPotions(root); AddPetThresholds(root); }
+        if (_page == EquipPage.Pet && _game.Chara != null)
+        {
+            AddPetLabels(root);
+            AddPets(root);
+            AddPetSkills(root);
+            AddPetPotions(root);
+            AddPetThresholds(root);
+        }
         if (_dmgDeleteAsk) root.AddChild(DamageSkinDeleteAsk());
         else if (_dmgNotice != "") root.AddChild(DamageSkinNotice());
         Host.AddChild(root);
@@ -338,6 +345,77 @@ public sealed class EquipWindow : UiWindow
         _lay.Get("contentY", 61) + _lay.Get("petSlotY", 53),
         _lay.Get("petSlotSize", 42), _lay.Get("petSlotSize", 42));
 
+    // The two PET SKILL boxes of a pet: auto HP potion (left) and expanded pickup range (right). Their art is 32x32 at +5,+5
+    // in the 42x42 box (WZ PetTab/vector:skillIconRelPos = 5,5).
+    private Rectangle PetSkillBox(int slot, bool autoHp) => new(
+        _lay.Get("contentX", 12) + _lay.Get(autoHp ? "petSlotX" : "petGearX", autoHp ? 19 : 65) + slot * _lay.Get("petSlotPitch", 108),
+        _lay.Get("contentY", 61) + _lay.Get("petSkillY", 139),
+        _lay.Get("petSlotSize", 42), _lay.Get("petSlotSize", 42));
+
+    // The empty boxes' official part names: PET, PET ACC, and two PET SKILL per pet. The two auto-potion boxes have HP / MP
+    // baked into the canvas, so they get no label. A filled box hides only its own label; clearing it brings the label back.
+    private void AddPetLabels(GameObject root)
+    {
+        var chara = _game.Chara!;
+        for (int i = 0; i < PetEquipment.Capacity; i++)
+        {
+            var pet = PetEquipment.At(chara, i);
+            if (pet == null) AddPetLabel(root, PetSlotBox(i), "ui/equip_petlabel_pet.png");
+            if (pet?.Gear == null) AddPetLabel(root, PetGearBox(i), "ui/equip_petlabel_acc.png");
+            if (pet?.PetSkillAutoHp != true) AddPetLabel(root, PetSkillBox(i, true), "ui/equip_petlabel_skill.png");
+            if (pet?.PetSkillLongRange != true) AddPetLabel(root, PetSkillBox(i, false), "ui/equip_petlabel_skill.png");
+        }
+    }
+
+    private void AddPetLabel(GameObject root, Rectangle box, string art)
+    {
+        _game.LoadTexture(art);
+        var o = new GameObject { NoHit = true };
+        o.Add(new Rect(box));
+        o.Add(new Picture(art, 0, 0));
+        root.AddChild(o);
+    }
+
+    // The two PET SKILL boxes of each pet: a click toggles one fixed icon. Only the icon is registered; the pet already has
+    // both effects (auto HP potion and its pickup radius). Unverified: the official client may not show a pet's built-in
+    // skills in these cells; this placement is the user's requested behavior, not an official restoration.
+    // WZ has no node that says whether the official client shows a pet's built-in skills in these cells.
+    private void AddPetSkills(GameObject root)
+    {
+        var chara = _game.Chara!;
+        for (int i = 0; i < PetEquipment.Capacity; i++)
+        {
+            if (PetEquipment.At(chara, i) is not { } pet) continue;
+            foreach (bool autoHp in new[] { true, false })
+            {
+                int slot = i;
+                bool hp = autoHp;
+                bool on = autoHp ? pet.PetSkillAutoHp : pet.PetSkillLongRange;
+                if (on)
+                {
+                    var icon = new GameObject { NoHit = true };
+                    icon.Add(new Rect(PetSkillBox(slot, hp)));
+                    icon.Add(new Picture(autoHp ? "ui/equip_petskill_autohp.png" : "ui/equip_petskill_longrange.png", 5, 5));
+                    root.AddChild(icon);
+                }
+                var cell = new GameObject();
+                cell.Add(new Rect(PetSkillBox(slot, hp)));
+                cell.Add(new Button { Kind = ButtonKind.Click, OnClick = () => ClickPetSkill(slot, hp) });
+                root.AddChild(cell);
+            }
+        }
+    }
+
+    private void ClickPetSkill(int slot, bool autoHp)
+    {
+        if (_game.PetHandBusy) return;
+        if (_game.Chara is not { } chara || PetEquipment.At(chara, slot) is not { } pet) return;
+        if (autoHp) pet.PetSkillAutoHp = !pet.PetSkillAutoHp;
+        else pet.PetSkillLongRange = !pet.PetSkillLongRange;
+        _game.SaveEquipChange();
+        Dirty = true;
+    }
+
     // The pet whose equipment box holds a point (null: none), for a pet equipment piece dropped on it.
     internal int? PetGearSlotAt(int gx, int gy)
     {
@@ -357,8 +435,9 @@ public sealed class EquipWindow : UiWindow
     }
 
     // The two auto-potion boxes (UIEquip.img/Equip/PetTab/Slots 200 HP and 201 MP, titled "Pet Auto-Potion"): one
-    // registration per pool for all three pets. A USE potion dropped on one (HudInventory) registers there; a double click
-    // empties it and the bottles stay in the bag.
+    // registration per pool for all three pets. A USE potion dropped on one (HudInventory) registers there; a click picks
+    // the registered potion up, a second click puts it back, and a double click or a drop outside the box clears it. The
+    // bottles always stay in the bag.
     private void AddPetPotions(GameObject root)
     {
         var chara = _game.Chara!;
@@ -393,14 +472,25 @@ public sealed class EquipWindow : UiWindow
         return null;
     }
 
-    // A click on an auto-potion box: a second click inside the window clears that registration.
+    // A click on an auto-potion box: the first click takes the registered potion into the hand (the box keeps it), a later
+    // click puts it back, and a double click inside the window clears that registration. The bottles stay in the bag.
     private void ClickPetPotion(bool hp)
     {
+        if (_game.HandPetPotion)
+        {
+            if (_game.HandPetPotionHp != hp) return;
+            bool toBag = SecondClick(hp ? 1 : 2, ref _petPotionUid, ref _petPotionMs);
+            _game.DropHand();
+            if (!toBag) return; // put back: the registration stays
+            PetPotion.Clear(_game.Chara!, hp);
+            _game.SaveEquipChange();
+            Dirty = true;
+            return;
+        }
         if (_game.PetHandBusy) { _petPotionUid = 0; return; }
-        if (!SecondClick(hp ? 1 : 2, ref _petPotionUid, ref _petPotionMs)) return;
-        PetPotion.Clear(_game.Chara!, hp);
-        _game.SaveEquipChange();
-        Dirty = true;
+        _game.PickPetPotion(hp);
+        _petPotionUid = hp ? 1 : 2;
+        _petPotionMs = _game.TimeMs;
     }
 
     internal void BeforePetClick(int gx, int gy)
@@ -957,7 +1047,7 @@ public sealed class EquipWindow : UiWindow
         if (_page == page) return;
         ReleasePetSliders();
         _game.ClearWornHand();
-        if (_game.HandPetUid != 0 || _game.HandGearUid != 0) _game.DropHand(); // a pet or its equipment carried off the page is still in its box: put it back
+        if (_game.HandPetUid != 0 || _game.HandGearUid != 0 || _game.HandPetPotion) _game.DropHand(); // a carried pet, equipment or auto-potion stays in its box: put it back
         _petClickUid = 0;
         _petPotionUid = 0;
         _page = page;
@@ -973,6 +1063,8 @@ public sealed class EquipWindow : UiWindow
         foreach (string f in new[]
         {
             "equip_bg.png", "deco_bg.png", "equip_totem.png", "equip_panel.png", "equip_pet.png",
+            "equip_petlabel_pet.png", "equip_petlabel_acc.png", "equip_petlabel_skill.png",
+            "equip_petskill_autohp.png", "equip_petskill_longrange.png",
             "deco_panel.png", "deco_android.png", "deco_damage.png",
             "equip_deco_n.png", "equip_deco_h.png", "equip_deco_p.png", "deco_equip_n.png", "deco_equip_h.png", "deco_equip_p.png",
             "equip_close_n.png", "equip_close_h.png", "equip_close_p.png", "equip_disabled.png",
@@ -1007,6 +1099,29 @@ public partial class MushTownGame
 
     // The pet equipment the hand carries off the Pet page (0 = none).
     internal int HandGearUid => _hand.PetGearUid;
+
+    // A registered auto-potion carried off its box (its box keeps the registration).
+    internal bool HandPetPotion => _hand.PetPotionBox != 0;
+
+    internal bool HandPetPotionHp => _hand.PetPotionBox == 1;
+
+    // Takes a registered auto-potion into the hand: its box and the bag bottles stay untouched.
+    internal void PickPetPotion(bool hp)
+    {
+        if (Chara is not { } chara) return;
+        int id = PetPotion.Of(chara, hp);
+        if (id != 0) _hand.CarryPotion(hp, id);
+    }
+
+    // Clears one auto-potion registration (a carried potion dropped outside its box): the bottles stay in the bag.
+    internal void ClearPetPotion(bool hp)
+    {
+        if (Chara is not { } chara) return;
+        PetPotion.Clear(chara, hp);
+        _hand.Return();
+        if (WindowFor(HotkeyAction.Equip) is { } window) window.Dirty = true;
+        SaveChara();
+    }
 
     // Takes an equipped pet into the hand: its box keeps it until it lands in a CASH cell.
     internal void PickPet(int slot)

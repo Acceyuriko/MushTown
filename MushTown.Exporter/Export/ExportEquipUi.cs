@@ -15,6 +15,10 @@ public static partial class Export
             ("UIEquip.img/Deco/main/backgrnd", "deco_bg.png"),
             ("UIEquip.img/Equip/EquipTab/canvas:equip", "equip_panel.png"),
             ("UIEquip.img/Equip/PetTab/canvas:pet", "equip_pet.png"),
+            // The Pet page's three empty-slot parts (42x42; the 14 SlotName nodes share these three pictures).
+            ("UIEquip.img/Equip/PetTab/SlotName/Pet1", "equip_petlabel_pet.png"),
+            ("UIEquip.img/Equip/PetTab/SlotName/114", "equip_petlabel_acc.png"),
+            ("UIEquip.img/Equip/PetTab/SlotName/Skill1_1", "equip_petlabel_skill.png"),
             ("UIEquip.img/Deco/CoordiTab/canvas:coordi", "deco_panel.png"),
             ("UIEquip.img/Deco/AndroidTab/canvas:and", "deco_android.png"),
             ("UIEquip.img/Deco/DamageSkinTab/canvas:and", "deco_damage.png"),
@@ -126,7 +130,12 @@ public static partial class Export
         foreach ((string node, string file) in files)
             if (!UiPng.Save(ui, node, Path.Combine(outDir, "ui", file)))
                 return false;
-        Console.WriteLine($"equipment: {files.Count} files");
+        // The two pet skill icons shown in the two PET SKILL cells (Item/Cash/0519.img, 32x32, drawn at +5,+5).
+        var items = WzRoot.LoadCategory(ExporterPaths.DataDir, "Item");
+        if (!UiPng.Save(items, "Item", "Cash/0519.img/05190001/info/icon", Path.Combine(outDir, "ui", "equip_petskill_autohp.png")) ||
+            !UiPng.Save(items, "Item", "Cash/0519.img/05190002/info/icon", Path.Combine(outDir, "ui", "equip_petskill_longrange.png")))
+            return false;
+        Console.WriteLine($"equipment: {files.Count + 2} files");
         return true;
     }
 }

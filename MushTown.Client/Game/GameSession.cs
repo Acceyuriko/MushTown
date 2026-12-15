@@ -180,7 +180,12 @@ public partial class MushTownGame
 
     // Write the character snapshot at the current position. The key window's
     // Save uses it too: a preset cannot be written without the whole file.
-    private void SaveChara()
+    private void SaveChara() => SaveCharaState(returnHand: true);
+
+    // The same save without putting down what the hand carries: a pet potion box that empties must not clear the hand.
+    private void SaveCharaKeepHand() => SaveCharaState(returnHand: false);
+
+    private void SaveCharaState(bool returnHand)
     {
         // CLI bypass has no save; menus never entered the game either:
         // saving menu-time coordinates would wipe the real saved position.
@@ -188,7 +193,7 @@ public partial class MushTownGame
         // would wipe the player's real saves file.
         if (_shot.Path != null || _save == null || _screen != Screen.Game) return;
         var chara = _save.Slots[_slot]!;
-        _hand.Return(); // the held cell preview clears; bag counts never moved (the hand is never saved)
+        if (returnHand) _hand.Return(); // the held cell preview clears; bag counts never moved (the hand is never saved)
         chara.Map = _mapId;
         chara.X = (int)Math.Floor(_mover.X);
         chara.Y = (int)Math.Floor(_mover.Y);
