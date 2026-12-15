@@ -758,7 +758,7 @@ public partial class MushTownGame
             if (WindowFor(HotkeyAction.Equip) is { } equipWindow) equipWindow.Dirty = true;
             PlaySfx("click");
         }
-        else if (act is HandAct.PetWore or HandAct.PetGearWore or HandAct.PetTakenBack)
+        else if (act is HandAct.PetWore or HandAct.PetGearWore or HandAct.PetTakenBack or HandAct.PetGearTakenBack)
         {
             SaveChara();
             if (WindowFor(HotkeyAction.Equip) is { } equipWindow) equipWindow.Dirty = true;

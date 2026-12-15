@@ -20,6 +20,13 @@ public static class PetEquipment
         return slot < 0 ? null : slot;
     }
 
+    // The slot whose pet wears this equipment (null: not on a pet of the page).
+    public static int? SlotOfGear(CharaSlot chara, int uid)
+    {
+        int slot = chara.PetSlots?.FindIndex(p => p?.Gear?.Uid == uid) ?? -1;
+        return slot < 0 ? null : slot;
+    }
+
     // Whether a piece fits a pet: the export lists every pet id the piece goes on (CompatiblePets).
     private static bool Fits(ItemData gear, int petId) => gear.CompatiblePets?.Contains(petId) == true;
 
@@ -40,6 +47,10 @@ public static class PetEquipment
     // Whether the CASH bag has room for the pet and for the equipment it wears (a cell each).
     public static bool CanTakeOff(CharaSlot chara, int slot) =>
         Inventory.FreeCells(chara) >= (GearAt(chara, slot) != null ? 2 : 1);
+
+    // Whether this pet's equipment can come off alone: it has to be there and the bag needs one free cell.
+    public static bool CanTakeOffGear(CharaSlot chara, int slot) =>
+        GearAt(chara, slot) != null && Inventory.FreeCells(chara) >= 1;
 
     // Takes the pet back to the CASH bag: the pet lands first (in `cell`, or the first free cell when cell < 0), then the
     // equipment it wears, each in a cell of its own. False when the cell is taken or the bag cannot hold both: nothing moves.
@@ -84,6 +95,14 @@ public static class PetEquipment
 
     // Takes the pet's equipment off to the CASH bag. False when the bag is full.
     public static bool TakeOffGear(CharaSlot chara, int slot) => At(chara, slot) is { } pet && TakeOffGear(chara, pet);
+
+    // Takes the pet's equipment off into that CASH cell. False when that cell is taken or the pet wears nothing: nothing moves.
+    public static bool TakeOffGearTo(CharaSlot chara, int slot, int cell)
+    {
+        if (GearAt(chara, slot) is not { } gear || !Inventory.PutCashPieceAt(chara, gear, cell)) return false;
+        At(chara, slot)!.Gear = null;
+        return true;
+    }
 
     // The equipment of a pet that leaves (dropped or sold) goes back to the CASH bag first. False when the bag is full: the pet stays.
     // Only an old save still has equipment on a pet in the bag; a take-off gives the pair its own cells.

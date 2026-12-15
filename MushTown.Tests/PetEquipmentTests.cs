@@ -253,6 +253,39 @@ public class PetEquipmentTests
     }
 
     [TestMethod]
+    public void TakeOffGearToPutsThePieceInThatCell()
+    {
+        const int pet = 5002197, gear = 1802771, filler = 1802653;
+        var items = new Dictionary<int, ItemData>
+        {
+            [pet] = new() { ItemId = pet, Cash = true },
+            [gear] = new() { ItemId = gear, Cash = true, CompatiblePets = [pet] },
+        };
+        var chara = new CharaSlot();
+        Assert.IsTrue(Inventory.Add(chara, "cash", pet, 1));
+        Assert.IsTrue(PetEquipment.Wear(chara, chara.CashPieces!.Single().Uid));
+        Assert.IsTrue(Inventory.Add(chara, "cash", gear, 1));
+        int gearUid = chara.CashPieces!.First(p => p.ItemId == gear).Uid;
+        Assert.IsTrue(PetEquipment.WearGear(chara, 0, gearUid, items));
+
+        Assert.IsTrue(PetEquipment.TakeOffGearTo(chara, 0, 7));
+        Assert.AreEqual(gearUid, Inventory.CashPieceAt(chara, 7)!.Uid, "the equipment takes the clicked cell");
+        Assert.IsNull(PetEquipment.GearAt(chara, 0), "the pet no longer wears it");
+        Assert.AreEqual(7, Inventory.FindCashPiece(chara, gearUid)!.Cell);
+        var loaded = JsonSerializer.Deserialize<CharaSlot>(JsonSerializer.Serialize(chara))!;
+        Assert.AreEqual(gearUid, Inventory.CashPieceAt(loaded, 7)!.Uid, "the cell and the Uid survive a save");
+        Assert.IsNull(PetEquipment.GearAt(loaded, 0));
+
+        // Put it back on and occupy cell 7: the take-off refuses and the pet keeps its equipment.
+        Assert.IsTrue(PetEquipment.WearGear(chara, 0, gearUid, items));
+        Assert.IsTrue(Inventory.Add(chara, "cash", filler, 8));
+        Assert.AreNotEqual(0, Inventory.SlotId(chara, "cash", 7));
+        Assert.IsFalse(PetEquipment.TakeOffGearTo(chara, 0, 7));
+        Assert.AreEqual(gearUid, PetEquipment.GearAt(chara, 0)!.Uid);
+        Assert.IsNull(Inventory.FindCashPiece(chara, gearUid), "a refused take-off leaves the equipment on the pet");
+    }
+
+    [TestMethod]
     public void WearGearFirstPicksTheFirstPetThatFits()
     {
         const int pet = 5002197, other = 5002199, fitsOther = 1802771, every = 1802653, fitsNone = 1802969;

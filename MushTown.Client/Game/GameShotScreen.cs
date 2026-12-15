@@ -118,6 +118,9 @@ public partial class MushTownGame
             foreach (var gem in _items.Values.Where(d => d.VPoints != 0).OrderBy(d => d.ItemId))
                 Inventory.Add(_save!.Slots[_slot]!, "use", gem.ItemId, 3);
         string cashDemo = Path.GetFileNameWithoutExtension(_shot.Path) ?? "";
+        bool gearPickupHeld = cashDemo.StartsWith("pet-gear-pickup-held", StringComparison.Ordinal);
+        bool gearPickupCell = cashDemo.StartsWith("pet-gear-pickup-cell", StringComparison.Ordinal);
+        bool gearPickupFull = cashDemo.StartsWith("pet-gear-pickup-bagfull", StringComparison.Ordinal);
         if (shotScreen == "equipui" && cashDemo is "pet-slots" or "pet-slots-full" or "pet-slots-bagfull")
         {
             var chara = _save!.Slots[_slot]!;
@@ -136,7 +139,8 @@ public partial class MushTownGame
         if (shotScreen == "equipui" && cashDemo.StartsWith("pet-gear", StringComparison.Ordinal))
         {
             // Three pets, each wearing its own piece (the export lists the pets each piece fits); pet-gear-empty leaves the middle
-            // pet bare so the hover can show the arrow over an empty box. One spare piece sits in the CASH bag.
+            // pet bare so the hover can show the arrow over an empty box. One spare piece sits in the CASH bag. The pickup poses
+            // take the second pet's piece off its box after the page switch and park the cursor where the held icon shows.
             var chara = _save!.Slots[_slot]!;
             int[] pets = { 5002197, 5002561, 5002665 };
             int[] gear = { 1802771, 1802969, 1803035 };
@@ -150,7 +154,8 @@ public partial class MushTownGame
                     throw new InvalidDataException("pet-gear shot needs the exported compatibility");
             }
             Inventory.Add(chara, "cash", 1802653, 1);
-            if (cashDemo.StartsWith("pet-gear-bagfull", StringComparison.Ordinal)) Inventory.Add(chara, "cash", 1802653, Inventory.Capacity - Inventory.Used(chara, "cash"));
+            if (gearPickupFull || cashDemo.StartsWith("pet-gear-bagfull", StringComparison.Ordinal))
+                Inventory.Add(chara, "cash", 1802653, Inventory.Capacity - Inventory.Used(chara, "cash"));
             _showInv = true;
             _invTab = 4;
             _shot.EquipPage = "pet";
@@ -300,7 +305,20 @@ public partial class MushTownGame
                 // The wide bag reaches x 1083: the window moves right so it covers none of the six pieces.
                 if (cashDemo.StartsWith("pet-pickup-wide", StringComparison.Ordinal)) equip.Pos = new Point(990, 162);
                 if (cashDemo is "pet-slots-bagfull" || cashDemo.StartsWith("pet-gear-bagfull", StringComparison.Ordinal)
+                    || gearPickupFull
                     || cashDemo.StartsWith("pet-pickup-bagfull", StringComparison.Ordinal)) equip.PosePetBagFull();
+                if (gearPickupHeld || gearPickupCell || gearPickupFull)
+                {
+                    PickPetGear(1);
+                    if (gearPickupCell)
+                    {
+                        InvPlaceFirst();
+                        var rc = InvCell(7);
+                        _shot.Hover ??= (_invPos.X + _invLay.Get("gridX", 28) + rc.X + 6,
+                                         _invPos.Y + _invLay.Get("gridY", 101) + rc.Y + 6);
+                    }
+                    else _shot.Hover ??= (640, 620);
+                }
                 if (Path.GetFileNameWithoutExtension(_shot.Path) == "pet-thresholds")
                 {
                     _save!.Slots[_slot]!.PetHpThreshold = 100;

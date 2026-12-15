@@ -65,7 +65,9 @@ CultureInfo.CurrentCulture = CultureInfo.InvariantCulture;
 // --screen equipui with filename pet-slots shows three equipped pets and one in CASH; pet-slots-full shows the three-pet limit notice; pet-slots-bagfull shows the full-bag notice.
 // --screen equipui with a filename that starts pet-gear shows the same three pets, each wearing the piece the export lists for it, with one spare piece in CASH: pet-gear-worn
 // shows the tip of the last pet's piece, pet-gear-pet-hover the tip of a pet, pet-gear-empty the middle pet with an empty box (the arrow over it), pet-gear-bagfull the CASH
-// bag at 128 of 128 and the full-bag notice, pet-gear-page-all the three pets and their three pieces with the mouse away. The rest of the name is free (pet-gear-worn-3 is the
+// bag at 128 of 128 and the full-bag notice, pet-gear-page-all the three pets and their three pieces with the mouse away. pet-gear-pickup-held carries the second pet's
+// piece off its box with the cursor at 640,620 (over the bottom Jump key hint; --hover overrides it), pet-gear-pickup-cell carries it with the cursor on CASH cell 7, and
+// pet-gear-pickup-bagfull has it in hand with the CASH bag at 128 of 128 and the full-bag notice. The rest of the name is free (pet-gear-worn-3 is the
 // same pose); every pet-gear shot carries the DEMO DATA mark.
 // --screen equipui with a filename that starts pet-potion shows three pets and the two auto-potion boxes with the USE bag open: pet-potion-hpmp holds a Red Potion in HP and a
 // Blue Potion in MP (hover the HP box for its tip), pet-potion-same one Power Elixir in both boxes (hover the MP box), pet-potion-empty the same with none left in the bag (the
