@@ -770,9 +770,12 @@ public class LiveSessionTests
                 Frame(game);
                 Assert.AreEqual(mover.X - PetFollow.SideGap, left.X, 0.01f, "700 px or more: it is back beside him");
                 Assert.AreEqual(SceneMath.FootholdY(left.Ground!, (int)left.X), (int)left.Y);
+                for (int i = 0; i < 29; i++) Frame(game);
+                Assert.IsFalse(left.Teleport.Playing, "the 700 px burst has played out");
                 Call(game, "TravelTo", 1000000);
                 Frame(game);
                 Assert.AreEqual(2, pets.Count, "the new map shows the same pets");
+                Assert.IsTrue(left.Teleport.Playing, "a new map puts it down with the teleport burst");
                 Assert.AreEqual(mover.X - PetFollow.SideGap, left.X, 0.01f, "a new map: it stands beside him there");
                 CollectionAssert.Contains(game.GameMap.Footholds, left.Ground, "on the new map's own ground");
 
@@ -1033,6 +1036,394 @@ public class LiveSessionTests
                 Assert.IsTrue(landings >= 3, "every attempt comes back down");
                 Assert.IsFalse(landedOn.Contains(-85), "it never lands on his -85 floor, so it keeps trying below");
                 Assert.AreEqual(350f, mover.X, 0.01f, "he did not move");
+                Assert.AreEqual(-85, (int)mover.Y, "he did not move");
+            }
+            finally { game.ExitSession(); }
+        }
+        finally { Directory.Delete(dir, true); }
+    }
+
+    // The pet's teleport burst and the stops that do not use it (T-20261214104050). The 700 px recall, the rope (up and down) and a new map
+    // are true teleports: the pet appears at its new spot and the five-frame burst (460 ms) plays at its feet, once. The player's own
+    // Teleport is not: the pet walks to him on the same floor, and across floors it jumps and keeps trying, both without a burst.
+    [TestMethod]
+    public void PetTeleportEffect_PlaysOnThe700PxRecall_AndLasts460Ms()
+    {
+        const int pet = 5002197;
+        string dir = NewData(1000000);
+        try
+        {
+            using var game = Open(dir);
+            try
+            {
+                Call(game, "PickSave", 0);
+                Call(game, "StartGame", "host");
+                FinishLoading(game);
+                Call(game, "Spawn");
+                var chara = Field<CharaSession>(game, "_session").Save!.Slots[0]!;
+                var mover = Field<PlayerMover>(game, "_mover");
+                var pets = Field<List<PetView>>(game, "_pets");
+                void StandOn(float x, float y)
+                {
+                    var g = SceneMath.GroundBelow(game.GameMap.Footholds, (int)x, (int)y)!;
+                    mover.Land(x, SceneMath.FootholdY(g, (int)x), g);
+                }
+                StandOn(620, 274);
+                Assert.IsTrue(Inventory.Add(chara, "cash", pet, 1));
+                Assert.IsTrue(PetEquipment.Wear(chara, chara.CashPieces!.Last().Uid));
+                Frame(game);
+                var view = pets.Single(p => p.Slot == 0);
+                Assert.AreEqual(580f, view.X, 0.01f, "it stands beside him at 620");
+                Assert.IsFalse(view.Teleport.Playing, "being equipped is not a teleport");
+                StandOn(-130, 274); // 710 px away: the 700 px recall
+                Frame(game);
+                Assert.AreEqual(-170f, view.X, 0.01f, "it is put at its new spot beside him");
+                Assert.IsTrue(view.Teleport.Playing, "the burst starts at its feet");
+                for (int i = 0; i < 28; i++) Frame(game);
+                Assert.IsTrue(view.Teleport.Playing, "still on at 448 ms");
+                Frame(game);
+                Assert.IsFalse(view.Teleport.Playing, "off at 464 ms");
+                for (int i = 0; i < 10; i++) Frame(game);
+                Assert.IsFalse(view.Teleport.Playing, "it does not replay");
+                Assert.AreEqual(-170f, view.X, 0.01f, "the recall put it down once; it does not move after");
+            }
+            finally { game.ExitSession(); }
+        }
+        finally { Directory.Delete(dir, true); }
+    }
+
+    // Going onto the rope's back is a true teleport: the burst starts once, stays while the player keeps climbing, and is gone after 460 ms.
+    [TestMethod]
+    public void PetTeleportEffect_PlaysGoingOntoARope_AndNotWhileStayingOnIt()
+    {
+        const int pet = 5002197;
+        string dir = NewData(1010000);
+        try
+        {
+            using var game = Open(dir);
+            try
+            {
+                Call(game, "PickSave", 0);
+                Call(game, "StartGame", "host");
+                FinishLoading(game);
+                Call(game, "Spawn");
+                var chara = Field<CharaSession>(game, "_session").Save!.Slots[0]!;
+                var mover = Field<PlayerMover>(game, "_mover");
+                var pets = Field<List<PetView>>(game, "_pets");
+                var rope = game.GameMap.Ladders.First(l => !l.Ladder);
+                var ground = SceneMath.GroundBelow(game.GameMap.Footholds, (int)rope.X, 215)!;
+                mover.Land(rope.X, SceneMath.FootholdY(ground, (int)rope.X), ground);
+                Assert.IsTrue(Inventory.Add(chara, "cash", pet, 1));
+                Assert.IsTrue(PetEquipment.Wear(chara, chara.CashPieces!.Last().Uid));
+                Frame(game);
+                var view = pets.Single(p => p.Slot == 0);
+                Assert.IsFalse(view.Teleport.Playing, "on the ground it is no burst");
+                mover.X = rope.X;
+                mover.Y = (rope.Y1 + rope.Y2) / 2;
+                mover.Climb = rope;
+                mover.Ground = null;
+                mover.ClimbMoving = false;
+                mover.FacingRight = true;
+                Frame(game);
+                Assert.IsTrue(view.OnBack, "the player took the rope: the pet rides on his back");
+                Assert.IsTrue(view.Teleport.Playing, "going onto his back starts the burst at its feet");
+                for (int i = 0; i < 28; i++) Frame(game);
+                Assert.IsTrue(view.Teleport.Playing, "still on at 448 ms");
+                Frame(game);
+                Assert.IsFalse(view.Teleport.Playing, "off at 464 ms");
+                for (int i = 0; i < 10; i++) Frame(game);
+                Assert.IsFalse(view.Teleport.Playing, "climbing on does not start it again");
+                Assert.IsTrue(view.OnBack, "still on his back");
+            }
+            finally { game.ExitSession(); }
+        }
+        finally { Directory.Delete(dir, true); }
+    }
+
+    // The player hangs on a rope and the pet is equipped there for the first time: being equipped is not a teleport, so the pet goes straight
+    // onto his back and plays hang with no burst (T-20261214104050).
+    [TestMethod]
+    public void PetEquippedOnARope_RidesOnHisBackWithoutABurst()
+    {
+        const int pet = 5002197;
+        string dir = NewData(1010000);
+        try
+        {
+            using var game = Open(dir);
+            try
+            {
+                Call(game, "PickSave", 0);
+                Call(game, "StartGame", "host");
+                FinishLoading(game);
+                Call(game, "Spawn");
+                var chara = Field<CharaSession>(game, "_session").Save!.Slots[0]!;
+                var mover = Field<PlayerMover>(game, "_mover");
+                var pets = Field<List<PetView>>(game, "_pets");
+                var rope = game.GameMap.Ladders.First(l => !l.Ladder);
+                mover.X = rope.X;
+                mover.Y = (rope.Y1 + rope.Y2) / 2;
+                mover.Climb = rope;
+                mover.Ground = null;
+                mover.ClimbMoving = false;
+                mover.FacingRight = true;
+                Frame(game); // he hangs on the rope with no pet yet
+                Assert.IsTrue(Inventory.Add(chara, "cash", pet, 1));
+                Assert.IsTrue(PetEquipment.Wear(chara, chara.CashPieces!.Last().Uid));
+                Frame(game); // the first pet step happens on the rope
+                var view = pets.Single(p => p.Slot == 0);
+                Assert.IsTrue(view.OnBack, "the new pet is put on his back");
+                Assert.AreEqual("hang", view.Action, "and plays the hang art there");
+                Assert.AreEqual(mover.X, view.X, 0.01f, "on his spot");
+                Assert.AreEqual(mover.Y, view.Y, 0.01f, "on his spot");
+                Assert.IsFalse(view.Teleport.Playing, "equipping is not a teleport");
+                for (int i = 0; i < 10; i++) Frame(game);
+                Assert.IsFalse(view.Teleport.Playing, "no burst starts later while he hangs");
+                Assert.IsTrue(view.OnBack, "still on his back");
+            }
+            finally { game.ExitSession(); }
+        }
+        finally { Directory.Delete(dir, true); }
+    }
+
+    // Coming off the rope is a true teleport to the ground: the pet is put beside the player and its burst starts there.
+    [TestMethod]
+    public void PetTeleportEffect_PlaysComingOffARope()
+    {
+        const int pet = 5002197;
+        string dir = NewData(1010000);
+        try
+        {
+            using var game = Open(dir);
+            try
+            {
+                Call(game, "PickSave", 0);
+                Call(game, "StartGame", "host");
+                FinishLoading(game);
+                Call(game, "Spawn");
+                var chara = Field<CharaSession>(game, "_session").Save!.Slots[0]!;
+                var mover = Field<PlayerMover>(game, "_mover");
+                var pets = Field<List<PetView>>(game, "_pets");
+                var rope = game.GameMap.Ladders.First(l => !l.Ladder);
+                var ground = SceneMath.GroundBelow(game.GameMap.Footholds, (int)rope.X, 215)!;
+                mover.Land(rope.X, SceneMath.FootholdY(ground, (int)rope.X), ground);
+                Assert.IsTrue(Inventory.Add(chara, "cash", pet, 1));
+                Assert.IsTrue(PetEquipment.Wear(chara, chara.CashPieces!.Last().Uid));
+                Frame(game);
+                var view = pets.Single(p => p.Slot == 0);
+                mover.X = rope.X;
+                mover.Y = (rope.Y1 + rope.Y2) / 2;
+                mover.Climb = rope;
+                mover.Ground = null;
+                mover.ClimbMoving = false;
+                mover.FacingRight = true;
+                Frame(game);
+                Assert.IsTrue(view.Teleport.Playing, "going onto the rope starts the burst");
+                for (int i = 0; i < 29; i++) Frame(game);
+                Assert.IsFalse(view.Teleport.Playing, "the rope-up burst has played out");
+                mover.Climb = null; // the player steps off the rope onto the same floor
+                mover.Land(rope.X, SceneMath.FootholdY(ground, (int)rope.X), ground);
+                Frame(game);
+                Assert.IsFalse(view.OnBack, "off the rope it is put on the ground");
+                Assert.IsNotNull(view.Ground, "on the player's floor");
+                Assert.IsTrue(view.Teleport.Playing, "the burst starts when it is put down");
+                Assert.AreEqual(mover.X - PetFollow.SideGap, view.X, 0.01f, "beside him on the floor");
+                for (int i = 0; i < 28; i++) Frame(game);
+                Assert.IsTrue(view.Teleport.Playing, "still on at 448 ms");
+                Frame(game);
+                Assert.IsFalse(view.Teleport.Playing, "off at 464 ms");
+            }
+            finally { game.ExitSession(); }
+        }
+        finally { Directory.Delete(dir, true); }
+    }
+
+    // Casting Teleport while the player hangs on a rope is a true teleport, like stepping off it (T-20261214104050): the pet on his back
+    // is put beside him on the landing ground and the burst starts once.
+    [TestMethod]
+    public void PetTeleportEffect_PlaysOnTeleportCastFromARope()
+    {
+        const int pet = 5002197;
+        string dir = NewData(1010000);
+        try
+        {
+            using var game = Open(dir);
+            try
+            {
+                Call(game, "PickSave", 0);
+                Call(game, "StartGame", "host");
+                FinishLoading(game);
+                Call(game, "Spawn");
+                var chara = Field<CharaSession>(game, "_session").Save!.Slots[0]!;
+                var mover = Field<PlayerMover>(game, "_mover");
+                var pets = Field<List<PetView>>(game, "_pets");
+                var rope = game.GameMap.Ladders.First(l => !l.Ladder);
+                mover.X = rope.X;
+                mover.Y = (rope.Y1 + rope.Y2) / 2;
+                mover.Climb = rope;
+                mover.Ground = null;
+                mover.ClimbMoving = false;
+                mover.FacingRight = true;
+                Assert.IsTrue(Inventory.Add(chara, "cash", pet, 1));
+                Assert.IsTrue(PetEquipment.Wear(chara, chara.CashPieces!.Last().Uid));
+                Frame(game);
+                var view = pets.Single(p => p.Slot == 0);
+                Assert.IsTrue(view.OnBack, "the pet rides on his back on the rope");
+                Assert.IsFalse(view.Teleport.Playing, "equipping on the rope is not a teleport");
+                var teleport = Field<Dictionary<int, WzSkillData>>(game, "_wzSkills")[WzSkillData.Teleport];
+                TestGame.Set(game, "_upNow", false);
+                TestGame.Set(game, "_downNow", true);
+                TestGame.Set(game, "_dirNow", 0);
+                Call(game, "CastTeleport", teleport);
+                Assert.IsNull(mover.Climb, "the cast left the rope");
+                Frame(game);
+                Assert.IsFalse(view.OnBack, "off the rope it is put on the landing ground");
+                Assert.AreSame(mover.Ground, view.Ground, "on his landing ground");
+                Assert.AreEqual(mover.X - PetFollow.SideGap, view.X, 0.01f, "beside him on the landing ground");
+                Assert.IsTrue(view.Teleport.Playing, "the cast starts the burst");
+                for (int i = 0; i < 28; i++) Frame(game);
+                Assert.IsTrue(view.Teleport.Playing, "still on at 448 ms");
+                Frame(game);
+                Assert.IsFalse(view.Teleport.Playing, "off at 464 ms");
+                for (int i = 0; i < 10; i++) Frame(game);
+                Assert.IsFalse(view.Teleport.Playing, "it plays once, not again");
+            }
+            finally { game.ExitSession(); }
+        }
+        finally { Directory.Delete(dir, true); }
+    }
+
+    // A respawn is a true teleport: the equipped pet is put on the map's spawn ground beside the player and its burst starts
+    // (T-20261214104050).
+    [TestMethod]
+    public void PetTeleportEffect_PlaysOnRespawn()
+    {
+        const int pet = 5002197;
+        string dir = NewData(1000000);
+        try
+        {
+            using var game = Open(dir);
+            try
+            {
+                Call(game, "PickSave", 0);
+                Call(game, "StartGame", "host");
+                FinishLoading(game);
+                Call(game, "Spawn");
+                var chara = Field<CharaSession>(game, "_session").Save!.Slots[0]!;
+                var mover = Field<PlayerMover>(game, "_mover");
+                var pets = Field<List<PetView>>(game, "_pets");
+                var oldGround = SceneMath.GroundBelow(game.GameMap.Footholds, 700, 274)!;
+                mover.Land(700, SceneMath.FootholdY(oldGround, 700), oldGround);
+                Assert.IsTrue(Inventory.Add(chara, "cash", pet, 1));
+                Assert.IsTrue(PetEquipment.Wear(chara, chara.CashPieces!.Last().Uid));
+                Frame(game);
+                var view = pets.Single(p => p.Slot == 0);
+                Assert.AreSame(oldGround, view.Ground, "it stood on his 700 spot");
+                Call(game, "Die");
+                Call(game, "Revive");
+                Assert.AreEqual((float)game.GameMap.Info.SpawnX, mover.X, 0.01f, "the revive put him at the map's spawn");
+                Assert.AreEqual(mover.X - PetFollow.SideGap, view.X, 0.01f, "the pet is beside him");
+                Assert.IsNotNull(view.Ground, "on a ground");
+                Assert.AreSame(mover.Ground, view.Ground, "on his new ground");
+                Assert.AreNotSame(oldGround, view.Ground, "not the ground it stood on before");
+                Assert.AreEqual(SceneMath.FootholdY(view.Ground!, (int)view.X), (int)view.Y, "its feet are on that ground");
+                Assert.IsTrue(view.Teleport.Playing, "the respawn plays the burst");
+            }
+            finally { game.ExitSession(); }
+        }
+        finally { Directory.Delete(dir, true); }
+    }
+
+    // The player's Teleport landing (T-20261214104050): a pet on his new floor is not put down; it walks to its spot with no burst.
+    [TestMethod]
+    public void PetAfterThePlayersTeleport_SameGround_WalksWithoutPlacingOrBurst()
+    {
+        const int pet = 5002197;
+        string dir = NewData(1010000);
+        try
+        {
+            using var game = Open(dir);
+            try
+            {
+                Call(game, "PickSave", 0);
+                Call(game, "StartGame", "host");
+                FinishLoading(game);
+                Call(game, "Spawn");
+                var chara = Field<CharaSession>(game, "_session").Save!.Slots[0]!;
+                var mover = Field<PlayerMover>(game, "_mover");
+                var pets = Field<List<PetView>>(game, "_pets");
+                var ground = SceneMath.GroundBelow(game.GameMap.Footholds, 500, 215)!;
+                mover.Land(500, SceneMath.FootholdY(ground, 500), ground);
+                Assert.IsTrue(Inventory.Add(chara, "cash", pet, 1));
+                Assert.IsTrue(PetEquipment.Wear(chara, chara.CashPieces!.Last().Uid));
+                Frame(game);
+                var view = pets.Single(p => p.Slot == 0);
+                Assert.AreEqual(460f, view.X, 0.01f, "beside him on the 215 floor");
+                Assert.IsFalse(view.Teleport.Playing, "no burst");
+                var left = SceneMath.GroundBelow(game.GameMap.Footholds, 350, 215)!;
+                mover.Land(350, SceneMath.FootholdY(left, 350), left); // his Teleport lands 150 px left on the same floor
+                Frame(game);
+                Assert.AreEqual("move", view.Action, "it walks toward him");
+                Assert.IsTrue(view.X > 455f && view.X < 460f, "it starts walking from its old spot, not put at 310");
+                Assert.IsFalse(view.Teleport.Playing, "no burst");
+                for (int i = 0; i < 120 && view.X > mover.X - PetFollow.SideGap + 0.01f; i++)
+                {
+                    Frame(game);
+                    Assert.IsFalse(view.Teleport.Playing, "no burst while it walks");
+                }
+                for (int i = 0; i < 10; i++) Frame(game);
+                Assert.AreEqual(mover.X - PetFollow.SideGap, view.X, 0.01f, "it walked to its spot beside him");
+                Assert.AreEqual("stand0", view.Action, "and stands again");
+                Assert.IsFalse(view.Teleport.Playing, "nothing put it down");
+            }
+            finally { game.ExitSession(); }
+        }
+        finally { Directory.Delete(dir, true); }
+    }
+
+    // The player's Teleport to another floor (T-20261214104050): the pet is not put beside him, wears no burst, and keeps jumping toward his
+    // platform after every landing (T-20261214230020).
+    [TestMethod]
+    public void PetAfterThePlayersTeleport_AcrossGround_KeepsTryingWithoutPlacingOrBurst()
+    {
+        const int pet = 5002197;
+        string dir = NewData(1010000);
+        try
+        {
+            using var game = Open(dir);
+            try
+            {
+                Call(game, "PickSave", 0);
+                Call(game, "StartGame", "host");
+                FinishLoading(game);
+                Call(game, "Spawn");
+                var chara = Field<CharaSession>(game, "_session").Save!.Slots[0]!;
+                var mover = Field<PlayerMover>(game, "_mover");
+                var pets = Field<List<PetView>>(game, "_pets");
+                var ground = SceneMath.GroundBelow(game.GameMap.Footholds, 231, 155)!;
+                mover.Land(231, SceneMath.FootholdY(ground, 231), ground);
+                Assert.IsTrue(Inventory.Add(chara, "cash", pet, 1));
+                Assert.IsTrue(PetEquipment.Wear(chara, chara.CashPieces!.Last().Uid));
+                Frame(game);
+                var view = pets.Single(p => p.Slot == 0);
+                Assert.AreEqual(191f, view.X, 0.01f, "beside him on the 155 floor");
+                Assert.IsFalse(view.Teleport.Playing, "no burst");
+                var upper = SceneMath.GroundBelow(game.GameMap.Footholds, 231, -85)!;
+                mover.Land(231, SceneMath.FootholdY(upper, 231), upper); // his Teleport lands on the -85 floor
+                int jumps = 0, landings = 0;
+                bool onGround = view.Ground != null;
+                for (int i = 0; i < 240; i++)
+                {
+                    Frame(game);
+                    Assert.IsFalse(view.Teleport.Playing, "his Teleport does not play the pet's burst");
+                    Assert.IsTrue(view.Y > -84f, "it is never put on his -85 floor");
+                    if (i == 0) Assert.IsTrue(view.Y > 154f, "first frame after his Teleport: still at its 155 take-off");
+                    if (onGround && view.Ground == null) jumps++;
+                    if (!onGround && view.Ground != null) landings++;
+                    onGround = view.Ground != null;
+                }
+                Assert.IsTrue(jumps >= 2, "it keeps jumping toward his platform");
+                Assert.IsTrue(landings >= 2, "every attempt comes back down");
+                Assert.AreEqual(231f, mover.X, 0.01f, "he did not move");
                 Assert.AreEqual(-85, (int)mover.Y, "he did not move");
             }
             finally { game.ExitSession(); }

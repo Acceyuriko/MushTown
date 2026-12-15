@@ -16,7 +16,7 @@ using MushTown.Exporter;
 //   symbols  [OutDir]                        export only the six Arcane Symbols (assets/item/1712001..6.json + icons)
 //   medals   [OutDir]                        export only the two Medals of Honor (assets/item/2431174.json, 2433103.json + icons; the list is Export/lists/honor.json)
 //   petart   [OutDir]                        export nine pets and their pet equipment animation frames
-//   panel    <name> [OutDir]                  export one panel's art (inventory|equip|hyper|ability|enhance|stat|skill|passive|quest|map|keys|menu|quickmenu|chat|shop|buff|guide|party|cashshop|loading|vmatrix)
+//   panel    <name> [OutDir]                  export one panel's art (inventory|equip|hyper|ability|enhance|stat|skill|passive|quest|map|keys|menu|quickmenu|chat|shop|buff|guide|party|cashshop|loading|vmatrix|petteleport)
 //   questscan <npcid> [<npcid>...]       list quests starting/ending at these NPCs
 //   pick item <folder> <prefix>          list Character part ids with names
 //   pick hair <out.png> <id,id,...>       contact sheet of the doll per hair
@@ -105,6 +105,9 @@ using MushTown.Exporter;
 //           - panel skill also exports the macro list window and the five macro_*.png icons: rerun it after the macro change.
 //           - panel map also exports the minimap shop NPC triangle icons mini_dot_shop.png and npclist_shop.png: rerun it after
 //             the minimap shop icon change.
+//           - panel petteleport exports the pet's teleport effect, Effect/PetEff.img/Basic/Teleport's five frames
+//             (assets/effect/petteleport.json and assets/effect/petteleport/0..4.png; see ExportPetTeleport.cs). Rerun it after
+//             pulling the pet teleport change; the client reads them when a pet teleports.
 //           - panel arc exports the Arcane Equipment window (UI/UIArcaneForce.img/ArcEquip): the frame, the star field, the two
 //             content bands and the cap, the symbol card and its MAX Lv plate, the exp bar's track and gold fill, the ENHANCE
 //             button's four states, the ARC / main stat labels, the "+", the two digit sets and the upgrade show's 12 frames
@@ -252,7 +255,7 @@ switch (cmd)
     case "panel":
         if (args.Length < 2)
         {
-            Console.WriteLine("usage: panel <inventory|equip|hyper|ability|stat|skill|passive|quest|map|keys|menu|quickmenu|chat|shop|buff|guide|party|cashshop|death|damageskin|loading|vmatrix|arc> [OutDir]");
+            Console.WriteLine("usage: panel <inventory|equip|hyper|ability|stat|skill|passive|quest|map|keys|menu|quickmenu|chat|shop|buff|guide|party|cashshop|death|damageskin|loading|vmatrix|arc|petteleport> [OutDir]");
             Environment.ExitCode = 1;
             return;
         }

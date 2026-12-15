@@ -16,6 +16,7 @@ public sealed class PetView : Component
     internal const int TurnFlipFrame = 3;
 
     public required MushTownGame Game { get; init; }
+    public required PetTeleportFx Teleport { get; init; }
     public required int Slot { get; init; } // the Pet page box it comes from (which piece it shows)
     public int Index; // its place among the equipped pets this frame (0..2): which side it stands on
     public int Uid; // the pet piece it shows (a take-off or a swap makes a new view)
@@ -50,7 +51,9 @@ public sealed class PetView : Component
         if (owner.OnRope)
         {
             // The pet does not climb (the user's rule): it rides on the player's own spot, so the three are one pile there and the hang art
-            // of the one drawn last covers the others (only that one shows, which is what the user asked for).
+            // of the one drawn last covers the others (only that one shows, which is what the user asked for). Going onto him is a
+            // teleport like the 700 px recall (T-20261214104050); staying on his back while he climbs is not, so only the first frame starts it.
+            if (!OnBack) Teleport.Start();
             Ground = null;
             OnBack = true;
             X = owner.X;
@@ -65,8 +68,11 @@ public sealed class PetView : Component
             Play("hang", dt);
             return;
         }
+        bool wasOnBack = OnBack;
         OnBack = false;
-        if ((!_air && Ground == null) || PetFollow.Away(X, Y, owner.X, owner.Y)) Place(owner); // no ground yet, or a straight line of 700 px: back beside him
+        bool away = PetFollow.Away(X, Y, owner.X, owner.Y);
+        // no ground yet, or a straight line of 700 px: back beside him. Coming off the rope is a teleport too; having no ground is not.
+        if ((!_air && Ground == null) || away) Place(owner, wasOnBack || away);
         if (_air)
         {
             (X, Y, _vx, _vy, Ground) = PetFollow.Fly(Game.GameMap, X, Y, _vx, _vy, _airDir, dt, ref _airTime);
@@ -137,10 +143,14 @@ public sealed class PetView : Component
         Play("stand0", dt);
     }
 
-    // Beside the player at once: on his ground (the safe landing of a new map, his Teleport, a respawn, and the moment the pet is equipped).
-    // A pet with no ground is put there every frame, so the standing loop keeps playing instead of being held on its first frame.
-    internal void Place(PetOwner owner)
+    // Beside the player at once: on his ground (the safe landing of a new map, a respawn, the 700 px recall, the moment a pet is equipped,
+    // and the moment it comes off the rope). teleport starts the Teleport effect at its feet (T-20261214104050); any other placement stops
+    // a burst still playing: being equipped and having no ground yet are no teleport. A pet with no ground is put there every frame, so the
+    // standing loop keeps playing instead of being held on its first frame.
+    internal void Place(PetOwner owner, bool teleport)
     {
+        if (teleport) Teleport.Start();
+        else Teleport.Stop();
         (X, Y, Ground) = PetFollow.Place(Game.GameMap, owner.X, owner.Y, Index, owner.Ground);
         FacingRight = owner.FacingRight;
         _turnLeft = 0f;

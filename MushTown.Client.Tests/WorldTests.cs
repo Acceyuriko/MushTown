@@ -388,4 +388,26 @@ public class WorldTests
         MushTownGame.AddGearParts(parts, 999999, "stand1", 0, new Dictionary<(string, string), CharaData>());
         Assert.AreEqual(0, parts.Count);
     }
+
+    // The pet's teleport burst (T-20261214104050): Effect/PetEff.img/Basic/Teleport's five frames at the WZ's 80/80/90/100/110 ms. The
+    // component is on for exactly those 460 ms and then off; it plays once, not until the next teleport.
+    [TestMethod]
+    public void PetTeleportFx_LastsTheFiveWzFramesAndThenGoes()
+    {
+        var art = MushTownGame.LoadJson<UiFramesData>(Path.Combine(MushTownGame.AssetsDir, "effect", "petteleport.json"));
+        CollectionAssert.AreEqual(new[] { 80, 80, 90, 100, 110 }, art.Frames.Select(f => f.Delay).ToArray(), "the WZ frame delays");
+        Assert.AreEqual(PetTeleportFx.TotalMs, (float)art.Frames.Sum(f => f.Delay), "the five frames add up to 460 ms");
+        var fx = new GameObject().Add(new PetTeleportFx());
+        Assert.IsFalse(fx.Playing, "it waits until a teleport starts it");
+        fx.Start();
+        fx.Update(0.459f);
+        Assert.IsTrue(fx.Playing, "the last frame still shows at 459 ms");
+        fx.Update(0.001f);
+        Assert.IsFalse(fx.Playing, "it is gone at 460 ms");
+        fx.Start();
+        fx.Update(0.1f);
+        Assert.IsTrue(fx.Playing, "a new burst plays");
+        fx.Stop();
+        Assert.IsFalse(fx.Playing, "a placement that is not a teleport stops it");
+    }
 }

@@ -47,6 +47,8 @@ public static partial class Export
                     WzRoot.LoadCategory(ExporterPaths.DataDir, "String"), outDir);
         if (name == "death")
             return ExportDeath(WzRoot.LoadCategory(ExporterPaths.DataDir, "Effect"), outDir);
+        if (name == "petteleport")
+            return ExportPetTeleport(WzRoot.LoadCategory(ExporterPaths.DataDir, "Effect"), outDir);
         if (name == "cashshop")
         {
             var item = WzRoot.LoadCategory(ExporterPaths.DataDir, "Item");

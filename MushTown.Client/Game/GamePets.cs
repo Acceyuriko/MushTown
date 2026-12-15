@@ -10,6 +10,7 @@ public partial class MushTownGame
 {
     private readonly List<PetView> _pets = new(); // the live views, in the order they went on, pressed together by list position
     private readonly Dictionary<int, PetArt> _petArts = new();
+    private UiFramesData? _petTeleport;
 
     // The player as a pet sees him this frame: the feet, which way he faces, the ground he stands on, whether he is on a rope or ladder.
     internal PetOwner OwnerNow => new(_mover.X, _mover.Y, _mover.FacingRight, _mover.Ground, _mover.Climb != null);
@@ -34,8 +35,16 @@ public partial class MushTownGame
     {
         var art = PetArtOf(piece.ItemId);
         var o = new GameObject();
-        var view = o.Add(new PetView { Game = this, Slot = slot, Index = _pets.Count, Uid = piece.Uid, ItemId = piece.ItemId, Data = art });
-        view.Place(OwnerNow); // beside the player at once: it never walks in from the corner of the map
+        var fx = o.Add(new PetTeleportFx()); // stepped before the view, so a teleport started this frame still draws its first frame
+        var view = o.Add(new PetView { Game = this, Teleport = fx, Slot = slot, Index = _pets.Count, Uid = piece.Uid, ItemId = piece.ItemId, Data = art });
+        var owner = OwnerNow;
+        view.Place(owner, false); // beside the player at once: it never walks in from the corner of the map, and is not a teleport
+        if (owner.OnRope)
+        {
+            view.OnBack = true; // equipped on a rope: straight onto his back, so the first Update does not start a burst
+            view.X = owner.X;
+            view.Y = owner.Y;
+        }
         _world.AddChild(o);
         _pets.Add(view);
         foreach (var frames in art.Actions.Values)
@@ -53,13 +62,13 @@ public partial class MushTownGame
         foreach (var view in _pets.ToList()) DropPet(view);
     }
 
-    // The pets are put beside the player at once: a new map, a respawn, and the moment one is equipped. A pet that walked after him keeps
-    // its place (the walk, the jump and the 700 px rule are PetView's own), and a Teleport or a Blink leaves the pets on their platform:
-    // they walk, jump or drop their way back to him (T-20261212142949).
+    // A new map and a respawn put the pets beside the player and play the teleport burst; equipping one is not a teleport. A pet that
+    // walked after him keeps its place (the walk, the jump and the 700 px rule are PetView's own), and a Teleport or a Blink leaves the
+    // pets on their platform: they walk, jump or drop their way back to him (T-20261212142949).
     private void RecoverPets()
     {
         var owner = OwnerNow;
-        foreach (var view in _pets) view.Place(owner);
+        foreach (var view in _pets) view.Place(owner, true);
     }
 
     // The art of one pet kind, read once (a pet is a few KB of frames and the game shows three at a time).
@@ -73,7 +82,8 @@ public partial class MushTownGame
         return art;
     }
 
-    // One pet: the frame that plays, on its WZ origin at its feet (the raw art faces left; FacingRight mirrors it, like the doll).
+    // One pet: the frame that plays, on its WZ origin at its feet (the raw art faces left; FacingRight mirrors it, like the doll), and the
+    // teleport burst at the same feet, drawn right after it on the same layer (T-20261214104050).
     private void DrawPet(PetView view)
     {
         var f = view.Now;
@@ -81,20 +91,46 @@ public partial class MushTownGame
         float ox = view.FacingRight ? tex.Width - f.OriginX : f.OriginX;
         _spriteBatch.Draw(tex, new Vector2(MathF.Round(view.X) - _camera.X, MathF.Round(view.Y) - _camera.Y), null, Color.White, 0f,
             new Vector2(ox, f.OriginY), 1f, view.FacingRight ? SpriteEffects.FlipHorizontally : SpriteEffects.None, 0f);
+        DrawPetTeleport(view);
+    }
+
+    // The teleport burst's frame for the age it is in, anchored on the pet's feet; the art is loaded the first time it is drawn.
+    private void DrawPetTeleport(PetView view)
+    {
+        if (!view.Teleport.Playing) return;
+        if (_petTeleport == null)
+        {
+            _petTeleport = LoadJson<UiFramesData>(Path.Combine(_assetsDir, "effect", "petteleport.json"));
+            foreach (var frame in _petTeleport.Frames) LoadTexture(frame.Image);
+        }
+        float age = view.Teleport.AgeMs;
+        var f = _petTeleport.Frames[0];
+        foreach (var frame in _petTeleport.Frames)
+        {
+            f = frame;
+            if (age < frame.Delay) break;
+            age -= frame.Delay;
+        }
+        _spriteBatch.Draw(_textures[f.Image], new Vector2(MathF.Round(view.X) - _camera.X, MathF.Round(view.Y) - _camera.Y), null, Color.White, 0f,
+            new Vector2(f.Ox, f.Oy), 1f, SpriteEffects.None, 0f);
     }
 
     // The pet shots (a --shot whose file name starts with pet-): the demo wears three pets of three sets through the real Pet page path
     // and they stand beside him from the first picture. A shot never steps the world, so the pose the rest of the name asks for is made
     // here by the real code: -walk steps the feet and the pets with their own Update, -turn makes the player turn round and steps the pets
-    // to the back-of-the-head frame of their turn, -rope hangs the player on the map's rope and steps the pets once (they go to his back),
-    // and -jump / -drop / -try / -back move the player's feet (as a Teleport's land does) and step the pet until the picture shows the
+    // to the back-of-the-head frame of their turn, -rope hangs the player on the map's rope, steps the pets once (they go to his back) and
+    // clears the burst so that older shot stays burst-free, -jump / -drop / -try / -back move the player's feet (as a Teleport's land does)
+    // and step the pet until the picture shows the
     // diagonal jump up, the drop off the edge, the jump toward a platform out of reach (it falls back and tries again) or the walk back
-    // after a Teleport (T-20261212142949, T-20261214230020).
+    // after a Teleport (T-20261212142949, T-20261214230020). -teleport steps the pet onto the rope's back until the teleport burst is on its
+    // middle frame; -recall moves the player 670 px along the town floor, leaving the pet 710 px behind, and steps the pet until its 700 px
+    // recall burst is on the middle frame (T-20261214104050).
     private void PosePetShot(string name)
     {
         var chara = _save!.Slots[_slot]!;
         bool cross = name.EndsWith("-jump") || name.EndsWith("-drop") || name.EndsWith("-try") || name.EndsWith("-back");
-        foreach (int id in cross ? new[] { 5002197 } : new[] { 5002197, 5002561, 5002665 }) // one pet reads: which one is in the air
+        bool onePet = cross || name.EndsWith("-teleport") || name.EndsWith("-recall");
+        foreach (int id in onePet ? new[] { 5002197 } : new[] { 5002197, 5002561, 5002665 }) // one pet reads: which one is in the air or the burst
         {
             Inventory.Add(chara, "cash", id, 1);
             PetEquipment.Wear(chara, chara.CashPieces!.Last().Uid);
@@ -105,13 +141,26 @@ public partial class MushTownGame
         void Settle()
         {
             for (int i = 0; i < 20; i++)
-                foreach (var view in _pets) view.Update(1f / 60);
+                foreach (var view in _pets) TreeUpdate.UpdateObject(view.Owner, 1f / 60);
         }
         // The feet on the ground under that point, the way a Teleport's land moves them.
         void MoveTo(float x, float y)
         {
             var ground = SceneMath.GroundBelow(_map.Footholds, (int)x, (int)y) ?? throw new InvalidDataException($"{name} needs the ground under {x}, {y} of its map");
             _mover.Land(x, SceneMath.FootholdY(ground, (int)x), ground);
+        }
+        // The player hangs on the map's rope, the way the game puts him on it; the next pet step takes the pets to his back.
+        void HangOnRope()
+        {
+            var rope = _map.Ladders.FirstOrDefault(l => !l.Ladder) ?? throw new InvalidDataException($"{name} needs a map with a rope");
+            _mover.X = rope.X;
+            _mover.Y = (rope.Y1 + rope.Y2) / 2;
+            _mover.Climb = rope;
+            _mover.Ground = null;
+            _mover.ClimbMoving = false;
+            _mover.FacingRight = true;
+            _shownAction = _mover.Action = "rope";
+            _frame = 0;
         }
         if (cross)
         {
@@ -129,7 +178,7 @@ public partial class MushTownGame
                 : (620, 274, 430, 274);
             MoveTo(spots.StartX, spots.StartY);
             Settle();
-            RecoverPets(); // the walk is what catches up here, not a placing: start it exactly on its spot
+            foreach (var pet in _pets) pet.Place(OwnerNow, false); // the walk is what catches up here: start it exactly on its spot, with no burst
             MoveTo(spots.EndX, spots.EndY);
             var view = _pets[0];
             // The air shots stop on the height the picture needs (on the way up, 50 px up on the way to a floor out of reach, part way
@@ -137,7 +186,7 @@ public partial class MushTownGame
             bool byFrames = name.EndsWith("-back");
             for (int i = 0; i < (byFrames ? 30 : 240); i++)
             {
-                view.Update(1f / 60);
+                TreeUpdate.UpdateObject(view.Owner, 1f / 60);
                 if (byFrames) continue;
                 if (view.Action != "jump") continue;
                 // The jump shot stops above the player's platform line; the drop shot half way down, in the open air.
@@ -149,6 +198,30 @@ public partial class MushTownGame
             SnapCamera();
             return;
         }
+        if (name.EndsWith("-teleport"))
+        {
+            // Going onto the rope is a teleport: the burst starts at the pet's feet at age 0; stop on its middle frame (160..250 ms).
+            HangOnRope();
+            foreach (var pet in _pets) TreeUpdate.UpdateObject(pet.Owner, 0f);
+            var view = _pets[0];
+            for (int i = 0; i < 120 && !(view.Teleport.Playing && view.Teleport.AgeMs >= 160f); i++)
+                TreeUpdate.UpdateObject(view.Owner, 1f / 60);
+            SnapCamera();
+            return;
+        }
+        if (name.EndsWith("-recall"))
+        {
+            // 700 px is a teleport: start at -130 on the town floor with the pet on its spot at -170, move the player to 540 (710 px away),
+            // and stop on the burst's middle frame (160..250 ms).
+            MoveTo(-130, 274);
+            _pets[0].Place(OwnerNow, false); // exactly on its spot; this placing is not a teleport
+            MoveTo(540, 274);
+            var view = _pets[0];
+            for (int i = 0; i < 120 && !(view.Teleport.Playing && view.Teleport.AgeMs >= 160f); i++)
+                TreeUpdate.UpdateObject(view.Owner, 1f / 60);
+            SnapCamera();
+            return;
+        }
         if (name.EndsWith("-turn"))
         {
             // Each pet turns where it stands, held on the frame that shows the back of its head (the frame the mirror swaps on).
@@ -156,7 +229,8 @@ public partial class MushTownGame
             _mover.FacingRight = !_mover.FacingRight;
             foreach (var view in _pets) view.FacingRight = !_mover.FacingRight; // they all looked the old way, so every one turns
             foreach (var view in _pets)
-                for (int i = 0; i < 150 && !(view.Action == "stand1" && view.Frame >= PetView.TurnFlipFrame); i++) view.Update(1f / 60);
+                for (int i = 0; i < 150 && !(view.Action == "stand1" && view.Frame >= PetView.TurnFlipFrame); i++)
+                    TreeUpdate.UpdateObject(view.Owner, 1f / 60);
             return;
         }
         if (!name.EndsWith("-walk") && !name.EndsWith("-rope"))
@@ -170,7 +244,7 @@ public partial class MushTownGame
             for (int i = 0; i < 20; i++)
             {
                 _mover.Update(1f / 60);
-                foreach (var view in _pets) view.Update(1f / 60);
+                foreach (var view in _pets) TreeUpdate.UpdateObject(view.Owner, 1f / 60);
             }
             _shownAction = _mover.Action;
             _frame = 2; // the walk cycle is a stride on 0 and 2 and the feet together on 1 and 3
@@ -178,16 +252,9 @@ public partial class MushTownGame
             return;
         }
         if (!name.EndsWith("-rope")) return;
-        var rope = _map.Ladders.FirstOrDefault(l => !l.Ladder) ?? throw new InvalidDataException($"{name} needs a map with a rope");
-        _mover.X = rope.X;
-        _mover.Y = (rope.Y1 + rope.Y2) / 2;
-        _mover.Climb = rope;
-        _mover.Ground = null;
-        _mover.ClimbMoving = false;
-        _mover.FacingRight = true;
-        _shownAction = _mover.Action = "rope";
-        _frame = 0;
-        foreach (var view in _pets) view.Update(0f);
+        HangOnRope();
+        foreach (var view in _pets) TreeUpdate.UpdateObject(view.Owner, 0f);
+        foreach (var view in _pets) view.Teleport.Stop(); // the older rope shot keeps its pets without a burst
         SnapCamera();
     }
 }
