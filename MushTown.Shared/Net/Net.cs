@@ -21,7 +21,7 @@ public static class Net
     public const byte SkillFx = 10;  // server -> client: int attacker, int skill, int map, float x, float y, byte facing, byte block (1 = a status was blocked: play the block art, not the cast), int arg (the pct of the SkillCast; Rope Lift sends its target height there)
     public const byte MobMove = 11;  // server -> client: int uid, int map, float x, float y, byte facing (10Hz, occupied maps only)
     public const byte Hurt = 12;     // server -> client: int uid, int mob, int map, long damage (sent to the victim only, so no victim id rides along)
-    public const byte DropSpawn = 13; // server -> client: int uid, int map, float x, float y, float fromX, float fromY, int kind, int id, int count, long amount, byte fresh, byte tab, byte stateLen, stateLen bytes (the dropped piece's EquipEnhance.Encode; 0 = none)
+    public const byte DropSpawn = 13; // server -> client: int uid, int map, float x, float y, float fromX, float fromY, int kind, int id, int count, long amount, byte fresh, byte tab, int owner, byte stateLen, stateLen bytes (the dropped piece's EquipEnhance.Encode; 0 = none), owner = -1 for a player's drop
     public const byte DropTake = 14; // server -> client: int uid, int map, int taker, int kind, int id, int count, long amount (taker 0 = expired)
     public const byte Pickup = 15;   // client -> server: int uid (the drop to grab; server checks map + reach)
     public const byte Name = 16;     // client -> server: string name, int plate; relay adds int id first
@@ -70,6 +70,7 @@ public static class Net
     // 57 and 58 were SymbolUpgrade and SymbolOk (an Arcane Symbol upgrade the server judged, T-20261114000522). The upgrade is
     // the client's now, so both numbers are free on the wire and must stay unused.
     public const byte WorldRates = 59; // server -> client: byte meso, byte exp, byte drop
+    public const byte PetPickup = 60; // client -> server: int uid, float petX, float petY (the pet's view; server checks the drop and the widest legal box)
 
     // A meso drop rides DropItem with tab 4: itemId holds the high 32 bits and
     // count the low 32, so the amount stays one long without a new command.
@@ -681,9 +682,10 @@ public readonly record struct HurtEvent(int Uid, int Mob, int Map, long Damage);
 // One drop event: a spawn (Spawn true, Kind/Id/Count/Amount, From, and the
 // return bag Tab set; Fresh false is a map-entry snapshot) or a take (Spawn
 // false, Tab empty: the client reads the tab from its own drop view). The
-// taker's client claims the loot; taker 0 means expired.
+// taker's client claims the loot; taker 0 means expired. Owner is the killer
+// (0 = local play), -1 = a player's own drop.
 public readonly record struct DropEvent(
-    bool Spawn, int Uid, int Map, float X, float Y, float FromX, float FromY, int Kind, int Id, int Count, long Amount, int Taker, bool Fresh, string Tab = "", EquipEnhance? State = null);
+    bool Spawn, int Uid, int Map, float X, float Y, float FromX, float FromY, int Kind, int Id, int Count, long Amount, int Taker, bool Fresh, string Tab = "", EquipEnhance? State = null, int Owner = -1);
 
 // One quest event from the server: a confirmed intent (Kill false, Quest +
 // Completed set) or an authoritative kill counter (Kill true, Quest/Index/Count).

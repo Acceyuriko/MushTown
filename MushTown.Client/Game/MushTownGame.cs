@@ -585,6 +585,7 @@ public partial class MushTownGame : Game
         if (_fighter.InfinityDue && !_death.Dead) PayoutInfinity(); // Infinity's 5 s recovery
         if (_fighter.FamiliarDue && !_death.Dead) PayoutFamiliar(); // the Familiar bonus recovery
         PetPotionTick(); // the pets' registered potions (a dead character drinks nothing)
+        PetPickupTick(); // before the tree step: a drop still falling this frame waits for the next scan
         SyncArcaneBuild(); // Arcane Aim stacks changed: refresh the snapshot and the Build
         ClampPoolsToMax(); // learn/expire shrinks the pool, a new character's full pool lands here: clamp, never heal
         SendPartyHpIfChanged();

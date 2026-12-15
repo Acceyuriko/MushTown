@@ -1,3 +1,6 @@
+using System.Net;
+using System.Net.Sockets;
+using System.Reflection;
 using MushTown.Server;
 using MushTown.Shared;
 using MushTown.Skills;
@@ -721,6 +724,102 @@ public sealed class NetTests
         Assert.AreEqual("", drop.Tab);
     }
 
+    // The client's pet pickup: another player's pet and a far pet get no reply; the owner's pet takes a drop at its widest box,
+    // and a manual pickup and a pet pickup of one drop together give one DropTake.
+    [TestMethod]
+    public void Loopback_PetPickup_ChecksOwnerAndBox_AndOneTake()
+    {
+        using var assets = new TempAssets();
+        assets.AddMap(1, """[{"MobId":100000,"X":100,"Cy":100},{"MobId":100000,"X":150,"Cy":100}]""",
+            """[{"X1":0,"Y1":100,"X2":200,"Y2":100,"Layer":0}]""");
+        assets.AddMob(100000, 1);
+        assets.AddDrops(100000, "[]", 1, 1);
+        using var server = new GameServer(_ => { }, assets.Dir, Net.Port + 64);
+        server.Start();
+        using var a = new NetClient(_ => { });
+        using var b = new NetClient(_ => { });
+        a.Connect("127.0.0.1", Net.Port + 64);
+        b.Connect("127.0.0.1", Net.Port + 64);
+        a.SendState(1, 10, 20, Net.ActStand, 0, false);
+        b.SendState(1, 12, 20, Net.ActStand, 0, false);
+        WaitTake(a);
+        WaitTake(b);
+        a.SendPartyMake();
+        Assert.AreEqual(1, WaitParty(a).Members.Length);
+        a.SendPartyInvite(b.PlayerId);
+        WaitAsk(b);
+        b.SendPartyAnswer(true);
+        Assert.AreEqual(2, WaitParty(a).Members.Length);
+        Assert.AreEqual(2, WaitParty(b).Members.Length);
+
+        var mobs = (MobWorld)typeof(GameServer).GetField("_mobs", BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(server)!;
+        object mobLock = typeof(GameServer).GetField("_mobLock", BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(server)!;
+        lock (mobLock)
+        {
+            mobs.Strike(1, 100, 100, true, new Random(0), Progression.Beginner, attacker: a.PlayerId);
+            mobs.Strike(1, 150, 100, true, new Random(0), Progression.Beginner, attacker: a.PlayerId);
+        }
+        var d1 = WaitDrop(a);
+        var d2 = WaitDrop(a);
+        Assert.IsTrue(d1.Spawn && d2.Spawn);
+        Assert.AreEqual(a.PlayerId, d1.Owner);
+        Assert.AreEqual(a.PlayerId, d2.Owner);
+        var b1 = WaitDrop(b);
+        var b2 = WaitDrop(b);
+        Assert.IsTrue(b1.Spawn && b2.Spawn);
+
+        b.SendPetPickup(d1.Uid, d1.X, d1.Y);
+        AssertNo(() => b.TryTakeDrop(out _));
+        AssertNo(() => a.TryTakeDrop(out _));
+        a.SendPetPickup(d2.Uid, d2.X + 301, d2.Y);
+        AssertNo(() => b.TryTakeDrop(out _));
+        AssertNo(() => a.TryTakeDrop(out _));
+        a.SendPetPickup(d2.Uid, d2.X + 300, d2.Y);
+        var taken = WaitDrop(b);
+        Assert.IsFalse(taken.Spawn);
+        Assert.AreEqual(a.PlayerId, taken.Taker);
+        Assert.AreEqual(d2.Uid, taken.Uid);
+        WaitDrop(a);
+        AssertNo(() => b.TryTakeDrop(out _));
+        AssertNo(() => a.TryTakeDrop(out _));
+
+        a.SendState(1, d1.X, d1.Y, Net.ActStand, 0, false);
+        WaitTake(b);
+        a.SendPickup(d1.Uid);
+        a.SendPetPickup(d1.Uid, d1.X, d1.Y);
+        var race = WaitDrop(b);
+        Assert.IsFalse(race.Spawn);
+        Assert.AreEqual(a.PlayerId, race.Taker);
+        Assert.AreEqual(d1.Uid, race.Uid);
+        WaitDrop(a);
+        AssertNo(() => b.TryTakeDrop(out _));
+        AssertNo(() => a.TryTakeDrop(out _));
+    }
+
+    // The client refuses the old 48-byte DropSpawn (no owner) and reads the new one with its owner.
+    [TestMethod]
+    public void NetClient_RejectsOld48ByteDropSpawn_AndReadsTheOwner()
+    {
+        var listener = new TcpListener(IPAddress.Loopback, Net.Port + 62);
+        listener.Start();
+        var log = new List<string>();
+        using var client = new NetClient(line => { lock (log) log.Add(line); });
+        var accept = listener.AcceptTcpClientAsync();
+        var connect = Task.Run(() => client.Connect("127.0.0.1", Net.Port + 62));
+        using var server = accept.Result;
+        var stream = server.GetStream();
+        stream.Write(Net.Encode(Net.Welcome, w => w.Write(1)));
+        connect.Wait();
+        stream.Write(Net.Frame(Convert.FromHexString("0D8D130000070000000000C942004048430000B5420080A0420100000080841E0003000000FF0FA5D4E8000000010200")));
+        stream.Write(Net.Frame(new MobWorld.Drop(5006, 7, 100.5f, 200.25f, 1, 2000002, 3, 0, 90.5f, 80.25f, true, "use", Owner: 7)));
+        var drop = WaitDrop(client);
+        Assert.AreEqual(5006, drop.Uid);
+        Assert.AreEqual(7, drop.Owner);
+        AssertNo(() => client.TryTakeDrop(out _));
+        lock (log) Assert.IsTrue(log.Any(m => m.StartsWith("bad message (type 13")));
+        listener.Stop();
+    }
+
     private static EquipEnhance StrongGlove() => new()
     {
         Stars = 17,
@@ -931,6 +1030,28 @@ public sealed class NetTests
         AssertNo(() => b.TryTakeDrop(out _));
         Assert.IsTrue(b.Connected);
         lock (log) Assert.IsTrue(log.Any(m => m.StartsWith("bad message (type")));
+    }
+
+    private static PartyEvent WaitParty(NetClient client)
+    {
+        for (int i = 0; i < 500; i++)
+        {
+            if (client.TryTakeParty(out var e)) return e;
+            Thread.Sleep(10);
+        }
+        Assert.Fail("timed out waiting for a party event");
+        throw new InvalidOperationException("unreachable");
+    }
+
+    private static PartyAskEvent WaitAsk(NetClient client)
+    {
+        for (int i = 0; i < 500; i++)
+        {
+            if (client.TryTakePartyAsk(out var e)) return e;
+            Thread.Sleep(10);
+        }
+        Assert.Fail("timed out waiting for a party invite");
+        throw new InvalidOperationException("unreachable");
     }
 
     private static RemoteEvent WaitTake(NetClient client)

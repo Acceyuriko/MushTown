@@ -86,7 +86,9 @@ CultureInfo.CurrentCulture = CultureInfo.InvariantCulture;
 // falling off the -85 floor toward him (--map 1010000), pet-try it jumping toward the 95 floor 120 px above the 215 floor (out of the
 // 75.1 px jump) and falling back to try again, pet-back (--map 1000000) it walking after a Teleport across the town floor; pet-follow-teleport
 // (--map 1010000) it going onto the rope's back with its teleport burst on the middle frame, pet-follow-recall (--map 1000000) it recalled
-// beside the player 710 px away with the same burst. The rest of the name is free; the poses are made by the real pet Update, not by the picture.
+// beside the player 710 px away with the same burst. The exact name pet-pickup poses the three pets with three drops resting on the demo's
+// ground and the bag open for the DEMO DATA mark (T-20261215142552); the automatic pickup is proved by the frame-step tests, not by this picture.
+// The rest of the name is free; the poses are made by the real pet Update, not by the picture.
 // --cdr <1..30> (only with --screen keyskills and --timers above 0) makes the demo character wear a hat with a Cooldown -N sec potential line (T-20261211095050): Elemental Adaptation starts its 240 s cooldown N s shorter, so with --timers 239 the icons show 239 without the hat and 240 - N with it.
 // A WZ skill (Fire/Poison, ids 20xxxxx) follows --facing: left poses the caster
 // right of the first mob, facing left. It stands 250 px from the first mob (the other poses 50), so a ball has room to fly. With --job (a game pose shot, no --screen) the demo is a fresh

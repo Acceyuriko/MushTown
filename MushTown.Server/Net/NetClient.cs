@@ -183,6 +183,14 @@ public sealed class NetClient : IDisposable
         SendFrame(Net.Encode(Net.Pickup, w => w.Write(uid)));
     }
 
+    // One pet's pickup: the drop uid and the pet's view. The server checks the drop, its owner and the widest legal box;
+    // a miss answers nothing, a take comes back as the usual DropTake.
+    public void SendPetPickup(int uid, float petX, float petY)
+    {
+        if (!Connected) return;
+        SendFrame(Net.Encode(Net.PetPickup, w => { w.Write(uid); w.Write(petX); w.Write(petY); }));
+    }
+
     // Drop one bag stack at our feet. The server uses our last State for the
     // map and position, then broadcasts the spawn. Tab is the bag it came from.
     // enhance is the enhancement of the piece when it is a piece of equipment that has one (it rides on the ground drop and comes back to whoever picks it up).
@@ -470,7 +478,7 @@ public sealed class NetClient : IDisposable
             _hurtEvents.Enqueue(new HurtEvent(
                 BitConverter.ToInt32(p, 1), BitConverter.ToInt32(p, 5), BitConverter.ToInt32(p, 9),
                 BitConverter.ToInt64(p, 13)));
-        else if (p[0] == Net.DropSpawn && p.Length >= 48 && p.Length == 48 + p[47]) // the old 47-byte DropSpawn (no state length) is not accepted: host and joiners run one build
+        else if (p[0] == Net.DropSpawn && p.Length >= 52 && p.Length == 52 + p[51]) // the old 48-byte DropSpawn (no owner) is not accepted: host and joiners run one build
         {
             try
             {
@@ -479,7 +487,8 @@ public sealed class NetClient : IDisposable
                     BitConverter.ToSingle(p, 9), BitConverter.ToSingle(p, 13),
                     BitConverter.ToSingle(p, 17), BitConverter.ToSingle(p, 21),
                     BitConverter.ToInt32(p, 25), BitConverter.ToInt32(p, 29), BitConverter.ToInt32(p, 33),
-                    BitConverter.ToInt64(p, 37), 0, p[45] != 0, DropBagRule.Name(p[46]), p[47] == 0 ? null : EquipEnhance.Decode(p[48..])));
+                    BitConverter.ToInt64(p, 37), 0, p[45] != 0, DropBagRule.Name(p[46]),
+                    p[51] == 0 ? null : EquipEnhance.Decode(p[52..]), BitConverter.ToInt32(p, 47)));
             }
             catch (Exception ex) when (ex is IOException or FormatException) // malformed frames are ignored, never fatal
             {

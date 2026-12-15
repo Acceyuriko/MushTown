@@ -130,6 +130,7 @@ internal sealed class GroundDrop : SimComponent
     public long Amount;
     public string Tab = "";
     public byte[]? State; // a dropped piece's enhancement (EquipEnhance.Encode), kept and sent on as it came: the server never reads it
+    public int OwnerId; // the player whose pet may take it: the killer (0 = local play), -1 = a player's own drop
     public float FromX;
     public float FromY;
     public float MsLeft;

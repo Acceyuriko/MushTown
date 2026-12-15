@@ -35,9 +35,10 @@ public sealed class MobWorld
     // bag a taken item returns to ("" for mesos). FromX/FromY is where the icon
     // pops from (monster centre or player feet); X/Y is the landing spot.
     // Fresh false is an entry snapshot: the client shows it at rest. State is the enhancement of a dropped piece (EquipEnhance.Encode, at most 255 bytes;
-    // null = none: a monster's drop, a stack, a piece that was never enhanced).
+    // null = none: a monster's drop, a stack, a piece that was never enhanced). Owner is the killer's player id (0 = local play),
+    // -1 = a player's own drop; it never expires and no pet takes a player's drop.
     public sealed record Drop(int Uid, int Map, float X, float Y, int Kind, int Id, int Count, long Amount,
-        float FromX = 0, float FromY = 0, bool Fresh = true, string Tab = "", byte[]? State = null) : IWorldEvent
+        float FromX = 0, float FromY = 0, bool Fresh = true, string Tab = "", byte[]? State = null, int Owner = -1) : IWorldEvent
     {
         byte IWorldEvent.Type => Net.DropSpawn;
 
@@ -57,6 +58,7 @@ public sealed class MobWorld
             w.Write(Amount);
             w.Write(Fresh);
             w.Write(DropBagRule.Code(Tab));
+            w.Write(Owner);
             w.Write((byte)(State?.Length ?? 0));
             if (State != null) w.Write(State);
         }
@@ -223,7 +225,7 @@ public sealed class MobWorld
         var list = new List<Drop>();
         foreach (var d in _drops.Live<GroundDrop>())
             if (d.Map == map)
-                list.Add(new Drop(d.Uid, d.Map, d.X, d.Y, d.Kind, d.Id, d.Count, d.Amount, d.X, d.Y, false, d.Tab, d.State));
+                list.Add(new Drop(d.Uid, d.Map, d.X, d.Y, d.Kind, d.Id, d.Count, d.Amount, d.X, d.Y, false, d.Tab, d.State, d.OwnerId));
         return list;
     }
 
@@ -544,7 +546,22 @@ public sealed class MobWorld
             if (d.Map != map || Math.Abs(x - d.X) > PickDx || Math.Abs(y - d.Y) > PickDy)
                 return null;
             _drops.Remove(d);
-            return new Drop(d.Uid, d.Map, d.X, d.Y, d.Kind, d.Id, d.Count, d.Amount, d.FromX, d.FromY, true, d.Tab);
+            return new Drop(d.Uid, d.Map, d.X, d.Y, d.Kind, d.Id, d.Count, d.Amount, d.FromX, d.FromY, true, d.Tab, d.State, d.OwnerId);
+        }
+        return null;
+    }
+
+    // One pet's pickup: the same check with the pet's view as the centre and its own (widest legal) box, and only for a monster drop
+    // owned by that player. The server is told no set or pet slot, so it judges the largest box the client may use.
+    public Drop? PickupPet(int uid, int map, float petX, float petY, int owner)
+    {
+        foreach (var d in _drops.Live<GroundDrop>())
+        {
+            if (d.Uid != uid) continue;
+            if (d.Map != map || !PetPickup.Mine(d.OwnerId, owner) || !PetPickup.Inside(petX, petY, d.X, d.Y, true))
+                return null;
+            _drops.Remove(d);
+            return new Drop(d.Uid, d.Map, d.X, d.Y, d.Kind, d.Id, d.Count, d.Amount, d.FromX, d.FromY, true, d.Tab, d.State, d.OwnerId);
         }
         return null;
     }
@@ -1015,13 +1032,14 @@ public sealed class MobWorld
         // The Arcane Symbol of the map's area (T-20261114000523): at most one a kill, on the six Arcane River areas only.
         int symbol = _symbols.Roll(m.Map, rng, rates.Exp);
         if (symbol > 0) payouts.Add((DropKind.Item, symbol, 1, 0));
-        PlacePayouts(m, payouts, rng);
+        PlacePayouts(m, payouts, rng, attacker);
     }
 
     // One kill's payouts: icons left-to-right with no gap, the row centred on
     // the corpse. A row wider than the map VR puts every icon at a random x
     // inside the VR (overlap allowed). Each icon lands on the ground below.
-    private void PlacePayouts(Mob m, List<(int kind, int id, int count, long amount)> payouts, Random rng)
+    // The killer (0 = local play) owns every monster drop.
+    private void PlacePayouts(Mob m, List<(int kind, int id, int count, long amount)> payouts, Random rng, int attacker)
     {
         var data = _maps[m.Map];
         float width = 0;
@@ -1035,7 +1053,7 @@ public sealed class MobWorld
             foreach (var p in payouts)
             {
                 float x = vrLeft + (float)rng.NextDouble() * (vrRight - vrLeft);
-                AddDrop(data, m.Map, x, m.Y, m.X, m.Y - m.BodyH / 2f, DropBag(p.kind, p.id), p.kind, p.id, p.count, p.amount);
+                AddDrop(data, m.Map, x, m.Y, m.X, m.Y - m.BodyH / 2f, DropBag(p.kind, p.id), p.kind, p.id, p.count, p.amount, owner: attacker);
             }
             return;
         }
@@ -1047,7 +1065,7 @@ public sealed class MobWorld
             // Meso art is placed by its WZ origin; shift its anchor so the art
             // fills its slot and the next item starts after the picture.
             float x = p.kind == DropKind.Mesos ? cursor + MesoOriginX(p.amount) : cursor + w / 2f;
-            AddDrop(data, m.Map, x, m.Y, m.X, m.Y - m.BodyH / 2f, DropBag(p.kind, p.id), p.kind, p.id, p.count, p.amount);
+            AddDrop(data, m.Map, x, m.Y, m.X, m.Y - m.BodyH / 2f, DropBag(p.kind, p.id), p.kind, p.id, p.count, p.amount, owner: attacker);
             cursor += w;
         }
     }
@@ -1069,7 +1087,7 @@ public sealed class MobWorld
     // picture edge is clamped too. FromX/FromY is the pop-out source; tab is
     // the bag it returns to.
     private Drop AddDrop(MapData data, int map, float x, float y, float fromX, float fromY, string tab,
-        int kind, int id, int count, long amount, byte[]? state = null)
+        int kind, int id, int count, long amount, byte[]? state = null, int owner = -1)
     {
         float cx;
         if (kind == DropKind.Mesos)
@@ -1096,13 +1114,14 @@ public sealed class MobWorld
             Amount = amount,
             Tab = tab,
             State = state,
+            OwnerId = owner,
             FromX = fromX,
             FromY = fromY,
             MsLeft = DropMs,
             Due = DropExpires,
         };
         _drops.Add(d);
-        var drop = new Drop(d.Uid, d.Map, d.X, d.Y, d.Kind, d.Id, d.Count, d.Amount, d.FromX, d.FromY, true, d.Tab, d.State);
+        var drop = new Drop(d.Uid, d.Map, d.X, d.Y, d.Kind, d.Id, d.Count, d.Amount, d.FromX, d.FromY, true, d.Tab, d.State, d.OwnerId);
         Events.Raise(drop);
         return drop;
     }

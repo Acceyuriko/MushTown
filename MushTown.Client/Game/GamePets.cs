@@ -162,6 +162,25 @@ public partial class MushTownGame
             _shownAction = _mover.Action = "rope";
             _frame = 0;
         }
+        if (name == "pet-pickup")
+        {
+            // Three pets beside the demo, three drops resting on his ground, and the bag open for the DEMO DATA mark
+            // (T-20261215142552). The pets do not take them in a shot: this picture only shows the pieces; the frame-step
+            // tests prove the automatic pickup.
+            Settle();
+            _showInv = true;
+            float DropY(float x)
+            {
+                var ground = SceneMath.GroundBelow(_map.Footholds, (int)x, (int)_mover.Y) ?? throw new InvalidDataException($"{name} needs the ground under {x}, {_mover.Y} of its map");
+                return SceneMath.FootholdY(ground, (int)x);
+            }
+            float x1 = _mover.X + 70f, x2 = _mover.X + 125f, x3 = _mover.X + 180f;
+            ApplyDropSpawn(9001, x1, DropY(x1), x1, _mover.Y, "", DropKind.Mesos, 0, 1, 2500, false, null, 0);
+            ApplyDropSpawn(9002, x2, DropY(x2), x2, _mover.Y, "use", DropKind.Item, 2000002, 1, 0, false, null, 0);
+            ApplyDropSpawn(9003, x3, DropY(x3), x3, _mover.Y, "equip", DropKind.Item, 1040012, 1, 0, false, null, 0);
+            SnapCamera();
+            return;
+        }
         if (cross)
         {
             // The player's feet are moved and the pet crosses to them by itself (T-20261214230020). In 1010000 the 95 floor is 60 px above

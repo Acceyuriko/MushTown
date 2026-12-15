@@ -20,6 +20,19 @@ public sealed partial class GameServer
         }
     }
 
+    // One pet's pickup: only a monster drop owned by this player, on the player's map, inside the widest legal box. The client
+    // keeps its own interval and pet slots; a miss is silent.
+    private void OnPetPickup(int id, int uid, float petX, float petY)
+    {
+        lock (_mobLock)
+        {
+            if (!_mobs.Players.TryGetPos(id, out var p)) return;
+            var d = _mobs.PickupPet(uid, p.map, petX, petY, id);
+            if (d == null) return;
+            BroadcastDropTake(d.Uid, d.Map, id, d.Kind, d.Id, d.Count, d.Amount);
+        }
+    }
+
     // A player drop: the mesos or item leave that client, the server makes the
     // ground drop from the sender's last State and broadcasts it.
     private void OnDropItem(int id, int itemId, int count, string tab, byte[]? state)

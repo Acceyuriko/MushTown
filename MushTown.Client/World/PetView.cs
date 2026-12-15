@@ -30,6 +30,7 @@ public sealed class PetView : Component
     public string Action = "stand0";
     public int Frame;
     public float Timer;
+    public double NextPickupMs; // the earliest shared-clock ms this pet may try again; 0 = ready (a new view is usable at once)
 
     private readonly Dictionary<string, List<int>> _delays = new();
     private readonly Random _rng = new();

@@ -73,12 +73,12 @@ public partial class MushTownGame
     private void DrainDrops(MobWorld world, bool animate = true)
     {
         foreach (var d in world.TakeDrops())
-            ApplyDropSpawn(d.Uid, d.X, d.Y, d.FromX, d.FromY, d.Tab, d.Kind, d.Id, d.Count, d.Amount, animate);
+            ApplyDropSpawn(d.Uid, d.X, d.Y, d.FromX, d.FromY, d.Tab, d.Kind, d.Id, d.Count, d.Amount, animate, null, d.Owner);
     }
 
     // enhance is the enhancement a dropped piece carries on the wire: the drop holds a piece (Uid 0, the taker gives it its own) with it.
     private void ApplyDropSpawn(int uid, float x, float y, float fromX, float fromY, string tab,
-        int kind, int id, int count, long amount, bool animate = true, EquipEnhance? enhance = null)
+        int kind, int id, int count, long amount, bool animate = true, EquipEnhance? enhance = null, int owner = -1)
     {
         var o = new GameObject();
         _drops[uid] = o.Add(new DropArt
@@ -91,6 +91,7 @@ public partial class MushTownGame
             State = animate ? DropState.Falling : DropState.Resting,
             Rotation = 0,
             BobPhase = uid * 0.73f,
+            OwnerId = owner,
             Tab = tab,
             Kind = kind,
             Id = id,

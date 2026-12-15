@@ -5,12 +5,12 @@ using MushTown.Shared;
 
 namespace MushTown.Tests;
 
-// R8 (T-20261129214143): the events of the world. The bytes of each event are the bytes the old encoders of GameServer wrote (taken from the old code, logs/T-20261129214143/old-bytes.txt, and kept here);
+// R8 (T-20261129214143): the events of the world. The bytes of each event are its baseline bytes (Drop one is updated to the new protocol with the owner; the others were written by the old encoders of GameServer, taken from the old code, logs/T-20261129214143/old-bytes.txt, and kept here);
 // the WorldEvents component keeps them by type; the GameServer sends them type by type in the order of each place that sends, to each audience; the NetClient decodes them by message number.
 [TestClass]
 public class WorldEventsTests
 {
-    // One sample of each event and the payload (the type byte and the body, no length header) the old encoder wrote for it.
+    // One sample of each event and its baseline payload (the type byte and the body, no length header); Drop is the new protocol with the owner.
     private static readonly (IWorldEvent Event, string Hex)[] Samples =
     {
         (new ZoneEvent(1001, 2111003, 7, -123.5f, 456.25f, 78.75f, 60000, 540, true, 12.5f, 1500, 2500), "2AE90300001B362000070000000000F7C20020E44300809D4260EA00001C0200000100004841DC050000C4090000"),
@@ -24,7 +24,7 @@ public class WorldEventsTests
         (new MarkEvent(4004, 3, 1), "28A40F000003000000"),
         (new DrainEvent(0, 1), "2900"),
         (new BallEvent(2001008, 450001010, 140, 160, 440, 160, 390), "2770881E007278D21A00000C43000020430000DC430000204386010000"),
-        (new MobWorld.Drop(5005, 7, 100.5f, 200.25f, 1, 2000000, 3, 999999999999L, 90.5f, 80.25f, true, "cash"), "0D8D130000070000000000C942004048430000B5420080A0420100000080841E0003000000FF0FA5D4E8000000010200"), // ends with the state length 0 (a drop with no piece state)
+        (new MobWorld.Drop(5005, 7, 100.5f, 200.25f, 1, 2000000, 3, 999999999999L, 90.5f, 80.25f, true, "cash"), "0D8D130000070000000000C942004048430000B5420080A0420100000080841E0003000000FF0FA5D4E80000000102FFFFFFFF00"), // ends with owner -1 and the state length 0 (a drop with no piece state)
     };
 
     // A drop that carries a piece's state writes its length (one byte) and the bytes after the bag code.
@@ -34,13 +34,48 @@ public class WorldEventsTests
         var state = new byte[] { 17, 2, 0, 0 };
         string hex = PayloadHex(new MobWorld.Drop(5005, 7, 100.5f, 200.25f, 1, 2000000, 3, 0, 90.5f, 80.25f, true, "equip", state));
         Assert.IsTrue(hex.EndsWith("04" + "11020000"), hex);
-        Assert.AreEqual((47 + 1 + 4) * 2, hex.Length);
+        Assert.AreEqual((51 + 1 + 4) * 2, hex.Length);
+    }
+
+    // Owner rides just before the state length: 52 bytes plus the state, and the state still ends the frame.
+    [TestMethod]
+    public void DropSpawn_OwnerRidesBeforeStateLength()
+    {
+        var state = new byte[] { 17, 2, 0, 0 };
+        var frame = Net.Frame(new MobWorld.Drop(5005, 7, 100.5f, 200.25f, 1, 2000000, 3, 0, 90.5f, 80.25f, true, "equip", state, 7));
+        var body = frame[4..];
+        Assert.AreEqual(52 + state.Length, body.Length);
+        Assert.AreEqual(Net.DropSpawn, body[0]);
+        Assert.AreEqual(7, BitConverter.ToInt32(body, 47));
+        Assert.AreEqual((byte)state.Length, body[51]);
+        CollectionAssert.AreEqual(state, body[52..]);
+        Assert.AreEqual(52, Net.Frame(new MobWorld.Drop(5006, 7, 100.5f, 200.25f, 1, 2000000, 3, 0)).Length - 4);
+    }
+
+    [TestMethod]
+    public void DropTake_Stays33Bytes()
+    {
+        var body = Net.Encode(Net.DropTake, w =>
+        {
+            w.Write(5005);
+            w.Write(7);
+            w.Write(9);
+            w.Write(DropKind.Item);
+            w.Write(2000002);
+            w.Write(3);
+            w.Write(123L);
+        })[4..];
+        Assert.AreEqual(33, body.Length);
+        Assert.AreEqual(Net.DropTake, body[0]);
+        Assert.AreEqual(5005, BitConverter.ToInt32(body, 1));
+        Assert.AreEqual(9, BitConverter.ToInt32(body, 9));
+        Assert.AreEqual(123L, BitConverter.ToInt64(body, 25));
     }
 
     private static string PayloadHex(IWorldEvent e) => Convert.ToHexString(Net.Frame(e)[4..]);
 
     [TestMethod]
-    public void Encode_EachEvent_GivesTheBytesOfTheOldEncoder()
+    public void Encode_EachEvent_GivesTheBaselineBytes()
     {
         foreach (var (e, hex) in Samples)
             Assert.AreEqual(hex, PayloadHex(e), e.GetType().Name);

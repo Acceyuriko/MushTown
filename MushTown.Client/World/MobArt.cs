@@ -155,6 +155,7 @@ public sealed class DropArt : Component
     public float Rotation;
     public float BobPhase;
     public int Taker; // the player the take flies to; 0 = expired
+    public int OwnerId = -1; // the killer whose pet may take it (0 = local play); -1 = a player's drop
     public string Tab = ""; // bag the item returns to
     public CashPiece? CashPiece; // the local player's own dropped CASH piece; network drops have no per-piece state
     public EquipPiece? Piece; // a piece dropped from this game's own bag (local play): the pick-up puts the same piece back, stars and all. Uid 0 = it came over the wire (the taker gives it a Uid). Null = a fresh one is made (monster drops, a piece that was never enhanced)

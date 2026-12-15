@@ -99,7 +99,7 @@ public partial class MushTownGame
         while (_network.TryTakeDrop(out var d))
         {
             if (d.Map != _mapId) continue; // another map's loot: not shown here
-            if (d.Spawn) ApplyDropSpawn(d.Uid, d.X, d.Y, d.FromX, d.FromY, d.Tab, d.Kind, d.Id, d.Count, d.Amount, d.Fresh, d.State);
+            if (d.Spawn) ApplyDropSpawn(d.Uid, d.X, d.Y, d.FromX, d.FromY, d.Tab, d.Kind, d.Id, d.Count, d.Amount, d.Fresh, d.State, d.Owner);
             else ApplyDropTake(d.Uid, d.Taker, d.Taker == _network.Client!.PlayerId, d.Kind, d.Id, d.Count, d.Amount);
         }
     }

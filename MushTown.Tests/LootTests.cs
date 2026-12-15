@@ -98,6 +98,40 @@ public sealed class LootTests
 
         world.Strike(7, 60, 100, true, new Random(0), Progression.Beginner);
         Assert.AreEqual(0, heard);
+        Assert.IsTrue(world.TakeDrops().All(d => d.Owner == 0));
+    }
+
+    // Every monster drop carries the last-hit attacker: the table's mesos and items, BonusDrops, and the map's Arcane Symbol.
+    [TestMethod]
+    public void KillDrops_AllCarryTheAttackerAsOwner()
+    {
+        using var assets = new TempAssets();
+        assets.AddSymbolDrops("""{"Areas":[{"Name":"A","Symbol":1712001,"MapPrefix":450001,"BaseChance1x":0.05}]}""");
+        assets.AddMap(450001010, """[{"MobId":100000,"X":100,"Cy":100}]""", Flat);
+        assets.AddMob(100000, 1, 0, 0, speed: 1, level: 200);
+        assets.AddDrops(100000, """[{"Item":2000002,"Chance":1,"Count":1}]""", 10, 10);
+        assets.AddItem(1712001);
+        assets.AddStrikeSkill(1000);
+        var world = new MobWorld(assets.Dir);
+        world.EnterMap(450001010);
+        world.Rates = new WorldRates(10, 10, 5);
+        world.BonusDrops = (_, _) => new List<(int kind, int id, int count, long amount)> { (DropKind.Item, 2000003, 1, 0) };
+
+        world.SkillStrike(450001010, 100, 100, true, new FixedRandom(0.4), new Build(1000, 0, 200, 0, 0, Level: 200), 1000, 100, attacker: 7);
+
+        var drops = world.DropsOn(450001010);
+        Assert.IsTrue(drops.Any(d => d.Kind == DropKind.Mesos));
+        Assert.IsTrue(drops.Any(d => d.Id == 2000002));
+        Assert.IsTrue(drops.Any(d => d.Id == 2000003));
+        Assert.IsTrue(drops.Any(d => d.Id == 1712001));
+        Assert.IsTrue(drops.All(d => d.Owner == 7));
+        Assert.IsTrue(world.TakeDrops().All(d => d.Owner == 7), "the fresh events keep the owner too");
+        Assert.IsTrue(world.DropsOn(450001010).All(d => d.Owner == 7), "the map-entry snapshot keeps the owner too");
+    }
+
+    private sealed class FixedRandom(double value) : Random
+    {
+        public override double NextDouble() => value;
     }
 
     // A player drop uses the same ground path: one uid, one count, at the feet.
@@ -109,6 +143,7 @@ public sealed class LootTests
         var world = new MobWorld(assets.Dir);
         world.EnterMap(7);
         var drop = world.DropItem(7, 100, 120, "use", DropKind.Item, 2000002, 5);
+        Assert.AreEqual(-1, drop.Owner);
         Assert.AreEqual(100f, drop.X);
         Assert.AreEqual(120f, drop.Y); // no foothold: lands at the feet height
         Assert.AreEqual(100f, drop.FromX);
@@ -128,6 +163,7 @@ public sealed class LootTests
         var world = new MobWorld(assets.Dir);
         world.EnterMap(7);
         var drop = world.DropItem(7, 100, 120, "", DropKind.Mesos, 0, 0, 10_000_000_000L);
+        Assert.AreEqual(-1, drop.Owner);
         Assert.AreEqual(DropKind.Mesos, drop.Kind);
         Assert.AreEqual(10_000_000_000L, drop.Amount);
         Assert.AreEqual("", drop.Tab);
