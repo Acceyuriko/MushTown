@@ -136,6 +136,22 @@ public partial class MushTownGame
             _shot.EquipPage = "pet";
             if (cashDemo == "pet-slots-full") _petNotice = PetSlotsFullText;
         }
+        if (shotScreen == "stat200" && cashDemo.StartsWith("pet-stat", StringComparison.Ordinal))
+        {
+            // The same three pets and their own pieces as the pet-look shots, on the character's stat window (T-20261212142948): the set total
+            // is 8 + 8 + 8 (three sets of one pet each) and the pieces add 10 + 10 + 10 to ATT and Magic ATT.
+            var chara = _save!.Slots[_slot]!;
+            int[] pets = { 5002197, 5002561, 5002665 };
+            int[] gear = { 1802771, 1802969, 1803035 };
+            for (int i = 0; i < pets.Length; i++)
+            {
+                Inventory.Add(chara, "cash", pets[i], 1);
+                PetEquipment.Wear(chara, chara.CashPieces!.Last().Uid);
+                Inventory.Add(chara, "cash", gear[i], 1);
+                if (!PetEquipment.WearGear(chara, i, chara.CashPieces!.Last().Uid, _items))
+                    throw new InvalidDataException("pet-stat shot needs the exported compatibility");
+            }
+        }
         if (shotScreen == "equipui" && cashDemo.StartsWith("pet-gear", StringComparison.Ordinal))
         {
             // Three pets, each wearing its own piece (the export lists the pets each piece fits); pet-gear-empty leaves the middle

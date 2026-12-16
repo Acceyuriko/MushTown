@@ -24,6 +24,8 @@ internal sealed class PetView : Component
     public int Uid; // the pet piece it shows (a take-off or a swap makes a new view)
     public int ItemId;
     public PetArt Data = null!;
+    public int GearId; // the pet equipment it wears (0 = none): GamePets.SyncPets follows the Pet page, so a wear or a take-off shows at once
+    public PetArt? Gear; // that equipment's frames on this pet: the same five actions, frame for frame, each with its own origin
 
     public float X, Y; // the feet
     public FootholdItem? Ground;

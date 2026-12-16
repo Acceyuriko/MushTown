@@ -98,6 +98,15 @@ CultureInfo.CurrentCulture = CultureInfo.InvariantCulture;
 // (--map 1010000) it going onto the rope's back with its teleport burst on the middle frame, pet-follow-recall (--map 1000000) it recalled
 // beside the player 710 px away with the same burst. The exact name pet-pickup poses the three pets with three drops resting on the demo's
 // ground and the bag open for the DEMO DATA mark (T-20261215142552); the automatic pickup is proved by the frame-step tests, not by this picture.
+// --screen stat200 with a filename that starts pet-stat wears the same three pets with their own pieces: the stat window shows their set total (three sets of one
+// pet each: 8 + 8 + 8) and the pieces (10 + 10 + 10) in ATT and Magic ATT; any other stat200 name shows the character without pets (T-20261212142948).
+// The panel numbers are scaled up by the character's attack percent: the raw increase is 54 (8 x 3 + 10 x 3). That 1, 2 and 3 different pets of one set give 8, 18 and 36
+// is proved by PetStatsTests, not by this picture.
+// A world shot whose filename starts pet-look- shows the three pets (Dusk, Mazurka, Florian: one of each set) wearing pet equipment through the real Pet
+// page path (T-20261212142948): each one wears the piece of its own set (1802771, 1802969, 1803035), and pet-look-generic- ... the Luna Crystal Key
+// (1802653) on all three. The generic piece and the set's own piece have byte-for-byte the same pictures and origins in the WZ, so a generic picture that equals the
+// own-piece picture is correct; the generic path is proved by the test EighteenGearArtGroups_LineUpFrameForFrameWithTheirPets. The pose is the last part of the name: pet-look-stand / pet-look-generic-stand them standing (stand0), -walk him walking
+// with them after him (move), -turn the back-of-the-head frame of their turn (stand1), -rope (--map 1010000) the pets on his back (hang).
 // The rest of the name is free; the poses are made by the real pet Update, not by the picture.
 // --cdr <1..30> (only with --screen keyskills and --timers above 0) makes the demo character wear a hat with a Cooldown -N sec potential line (T-20261211095050): Elemental Adaptation starts its 240 s cooldown N s shorter, so with --timers 239 the icons show 239 without the hat and 240 - N with it.
 // A WZ skill (Fire/Poison, ids 20xxxxx) follows --facing: left poses the caster

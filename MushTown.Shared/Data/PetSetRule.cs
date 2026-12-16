@@ -1,9 +1,25 @@
 namespace MushTown.Shared;
 
-// The pet sets on the Pet page: how many different pet kinds of one set are out (T-20261215142552; the same count is reused by
-// the 8/18/36 set bonus ticket). Repeated copies of one pet count once; an unknown or set-less pet counts for no set.
+// The pet sets on the Pet page: how many different pet kinds of one set are out (T-20261215142552; the same count gives the
+// 8/18/36 attack bonus, T-20261212142948). Repeated copies of one pet count once; an unknown or set-less pet counts for no set.
 public static class PetSetRule
 {
+    // Weapon ATT and Magic ATT the set gives for 1, 2 and 3 different pets of it: the totals, not steps (WZ writes the steps 8, 10, 18).
+    private static readonly int[] AttackByCount = [0, 8, 18, 36];
+
+    public static int AttackBonus(int count) => AttackByCount[count];
+
+    // The bonus of every set that has a pet out: each set counts by its own different pets, and the sets add up (the user decided on
+    // 2026-12-16: different sets each count on their own, then add). The pickup range is another rule (PetPickup): it takes the best set.
+    public static int AttackBonus(CharaSlot chara, IReadOnlyDictionary<int, ItemData> items)
+    {
+        if (chara.PetSlots == null) return 0;
+        var sets = new HashSet<int>();
+        foreach (var pet in chara.PetSlots)
+            if (pet != null && items.TryGetValue(pet.ItemId, out var def) && def.PetSetId != 0) sets.Add(def.PetSetId);
+        return sets.Sum(set => AttackBonus(Count(chara, set, items)));
+    }
+
     public static int Count(CharaSlot chara, int setId, IReadOnlyDictionary<int, ItemData> items)
     {
         if (setId == 0 || chara.PetSlots == null) return 0;

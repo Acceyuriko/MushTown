@@ -25,6 +25,8 @@ using MushTown.Exporter;
 //
 // Rerun after you pull a change (the client stops at start when a file is missing or old):
 //   panel cashshop - refresh pet descriptions after the Pet slots were added (pets are not yet visible in the world).
+//   panel cashshop - the pet and pet equipment descriptions now say what the set bonus (+8/+18/+36) and the worn equipment give, and that the equipment
+//                   shows on its pet (T-20261212142948). Rerun after this change. The worn equipment is drawn from assets/pet/equip/<equip>/<pet>/art.json (the `petart` command); its art did not change.
 //   panel cashshop - exports the nine Luna Petit pets, seven pet equips and their WZ icons and compatibility; its description now
 //                   says the equipment goes on a pet but changes no appearance or stats yet (T-20261212142744). Rerun after this change.
 //   export  - Lento and Pio stock Power Elixir (T-20261211110133). Rerun to generate assets/item/2000005.json

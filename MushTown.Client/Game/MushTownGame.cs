@@ -587,6 +587,7 @@ public partial class MushTownGame : Game
         PetPotionTick(); // the pets' registered potions (a dead character drinks nothing)
         PetPickupTick(); // before the tree step: a drop still falling this frame waits for the next scan
         SyncArcaneBuild(); // Arcane Aim stacks changed: refresh the snapshot and the Build
+        SyncPetBuild(); // a pet or its equipment went on or off: the Build carries their numbers
         ClampPoolsToMax(); // learn/expire shrinks the pool, a new character's full pool lands here: clamp, never heal
         SendPartyHpIfChanged();
 

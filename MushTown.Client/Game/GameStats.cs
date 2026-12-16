@@ -93,6 +93,8 @@ public partial class MushTownGame
             mods.Add(speed);
         // The worn gear: every piece's numbers (its attack too, the weapon's as well), Star Force, flame, potential and the set effects (WornGear).
         mods.AddRange(WornGear.Modifiers(gear, _items, _sets));
+        // The summoned pets (T-20261212142948): the numbers of the equipment they wear and their set bonus (PetStats).
+        mods.AddRange(PetStats.Modifiers(chara, _items));
         // The equipped Arcane Symbols (T-20261114000523): their ARC and their main stat (SymbolStats).
         if (chara.Arcane is { Count: > 0 } symbols)
             mods.AddRange(SymbolStats.Modifiers(symbols, StatTables.Job(chara.Job)));
@@ -227,9 +229,12 @@ public partial class MushTownGame
     private float OwnJump() => (float)_stats.DoubleValue(StatKey.JUMP);
     private bool HasWeapon() => _hasWeapon;
 
+    private (int Att, int Mad) _petBuildSeen; // what the pets gave in the last Build
+
     private void PushBuild()
     {
         RefreshStats(); // buff edges change the snapshot outside the frame start
+        if (_save?.Slots[_slot] is { } owner) _petBuildSeen = PetStats.Total(owner, _items);
         if (_localWorld != null) _localWorld.Players.SetBuild(0, CurrentBuild());
         else if (_network.Client != null) _network.SendBuild(CurrentBuild());
     }
@@ -254,6 +259,13 @@ public partial class MushTownGame
 
     // The final damage % the current snapshot gives (what the Build carries). It drops when an Arcane Overdrive stage drops: the timed buff count stays the same, so the count alone cannot tell the judge.
     private double FinalDamagePct() => NormalizePct((DamageChain.FinalDamageMultiplier(_stats) - 1) * 100);
+
+    // The pets change what the Build carries when one is summoned, taken back or swapped, or its equipment goes on or off (the Pet page,
+    // the CASH bag and a drop or a sale can each do it): the judge gets the Build again as soon as the pets' numbers differ from the last one sent.
+    private void SyncPetBuild()
+    {
+        if (_save?.Slots[_slot] is { } chara && PetStats.Total(chara, _items) != _petBuildSeen) PushBuild();
+    }
 
     // Arcane Aim stacks, the timed buffs and the toggle skills change what the judge needs (the damage %, the switch of Mana Overload): refresh the snapshot and resend the Build when any number it carries changed. A
     // running timed buff whose final damage drops (Arcane Overdrive, one stage every WZ y seconds) sends a new Build at each drop, not only at the cast (the panel reads the snapshot every frame anyway; a solo session

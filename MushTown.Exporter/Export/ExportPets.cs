@@ -27,8 +27,8 @@ public static partial class Export
             ItemId = entry.Id,
             Name = name,
             Desc = CleanDesc(str.Find(stringPath + @"\desc")?.GetValueEx<string>("") ?? "", "").Replace("\\r", "").Trim()
-                + (pet ? "\nPets do not appear in the world or grant effects yet."
-                    : "\nPet equipment goes on a pet but changes no appearance or stats yet, and other players do not see it."),
+                + (pet ? "\nDifferent pets of one set give you Attack and Magic Attack while they are summoned: 1 pet +8, 2 pets +18, 3 pets +36. Other players do not see them."
+                    : "\nPet equipment goes on a pet and shows on it. While the pet is summoned it adds its Attack and Magic Attack to you. Other players do not see it."),
             Image = $"cashitem/{entry.Id}.png",
             IconW = UiPng.Width(root, category, iconPath),
             Cash = Int(info, "cash") != 0,

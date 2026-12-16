@@ -10,6 +10,7 @@ public partial class MushTownGame
 {
     private readonly List<PetView> _pets = new(); // the live views, in the order they went on, pressed together by list position
     private readonly Dictionary<int, PetArt> _petArts = new();
+    private readonly Dictionary<(int Gear, int Pet), PetArt> _petGearArts = new();
     private UiFramesData? _petTeleport;
 
     // The player as a pet sees him this frame: the feet, which way he faces, the ground he stands on, whether he is on a rope or ladder.
@@ -29,6 +30,16 @@ public partial class MushTownGame
             if (slots[slot] is { } pet && !_pets.Any(p => p.Slot == slot))
                 AddPet(slot, pet);
         for (int i = 0; i < _pets.Count; i++) _pets[i].Index = i; // the order they went on, pressed together: an empty box moves the rest up
+        foreach (var view in _pets) // the equipment on the page shows on its pet at once, and a take-off clears it (the view itself stays where it walks)
+        {
+            int gearId = slots![view.Slot]!.Gear?.ItemId ?? 0;
+            if (gearId == view.GearId) continue;
+            view.GearId = gearId;
+            view.Gear = gearId == 0 ? null : PetGearArtOf(gearId, view.ItemId);
+            if (view.Gear != null)
+                foreach (var frames in view.Gear.Actions.Values)
+                    foreach (var frame in frames) LoadTexture(frame.Image);
+        }
     }
 
     private void AddPet(int slot, CashPiece piece)
@@ -100,17 +111,34 @@ public partial class MushTownGame
         return art;
     }
 
-    // One pet: the frame that plays, on its WZ origin at its feet (the raw art faces left; FacingRight mirrors it, like the doll), and the
+    // The frames of one pet equipment on one pet, read once (T-20261212142948). They line up with the pet's own art (the same five
+    // actions with the same number of frames, because the equipment plays the frame the pet plays): the test
+    // EighteenGearArtGroups_LineUpFrameForFrameWithTheirPets proves it for every pair the game has.
+    private PetArt PetGearArtOf(int gearId, int petId)
+    {
+        if (_petGearArts.TryGetValue((gearId, petId), out var art)) return art;
+        art = LoadJson<PetArt>(Path.Combine(_assetsDir, "pet", "equip", gearId.ToString(), petId.ToString(), "art.json"));
+        _petGearArts[(gearId, petId)] = art;
+        return art;
+    }
+
+    // One pet: the frame that plays, on its WZ origin at its feet (the raw art faces left; FacingRight mirrors it, like the doll), then the
+    // frame of its equipment on the same feet with the equipment's own origin (drawn over the pet: the frame numbers line up), and the
     // teleport burst at the same feet, drawn right after it on the same layer (T-20261214104050). (camX, camY) is the map point at the
     // screen's top-left: the world passes its camera, the cash shop preview its own (T-20261212200505).
     private void DrawPet(PetView view, int camX, int camY)
     {
-        var f = view.Now;
+        DrawPetFrame(view, view.Now, camX, camY);
+        if (view.Gear != null) DrawPetFrame(view, view.Gear.Actions[view.Action][view.Frame], camX, camY);
+        DrawPetTeleport(view, camX, camY);
+    }
+
+    private void DrawPetFrame(PetView view, PetArtFrame f, int camX, int camY)
+    {
         var tex = _textures[f.Image];
         float ox = view.FacingRight ? tex.Width - f.OriginX : f.OriginX;
         _spriteBatch.Draw(tex, new Vector2(MathF.Round(view.X) - camX, MathF.Round(view.Y) - camY), null, Color.White, 0f,
             new Vector2(ox, f.OriginY), 1f, view.FacingRight ? SpriteEffects.FlipHorizontally : SpriteEffects.None, 0f);
-        DrawPetTeleport(view, camX, camY);
     }
 
     // The teleport burst's frame for the age it is in, anchored on the pet's feet; the art is loaded the first time it is drawn.
@@ -143,7 +171,7 @@ public partial class MushTownGame
     // diagonal jump up, the drop off the edge, the jump toward a platform out of reach (it falls back and tries again) or the walk back
     // after a Teleport (T-20261212142949, T-20261214230020). -teleport steps the pet onto the rope's back until the teleport burst is on its
     // middle frame; -recall moves the player 670 px along the town floor, leaving the pet 710 px behind, and steps the pet until its 700 px
-    // recall burst is on the middle frame (T-20261214104050).
+    // recall burst is on the middle frame (T-20261214104050). pet-look-* wears the pet equipment on the same three pets (T-20261212142948).
     private void PosePetShot(string name)
     {
         var chara = _save!.Slots[_slot]!;
@@ -155,6 +183,20 @@ public partial class MushTownGame
             PetEquipment.Wear(chara, chara.CashPieces!.Last().Uid);
         }
         SyncPets(); // three views, each beside the player already
+        if (name.StartsWith("pet-look-", StringComparison.Ordinal))
+        {
+            // The equipment goes on through the real Pet page path (T-20261212142948): each pet wears the piece of its own set, or all three
+            // wear the Luna Crystal Key (-generic). A piece that does not fit its pet is a broken pose, not a picture without equipment.
+            int[] own = { 1802771, 1802969, 1803035 };
+            for (int slot = 0; slot < PetEquipment.Capacity; slot++)
+            {
+                int gearId = name.Contains("-generic", StringComparison.Ordinal) ? 1802653 : own[slot];
+                Inventory.Add(chara, "cash", gearId, 1);
+                if (!PetEquipment.WearGear(chara, slot, chara.CashPieces!.Last().Uid, _items))
+                    throw new InvalidDataException($"{name}: piece {gearId} does not fit the pet in box {slot}");
+            }
+            SyncPets();
+        }
         // A shot steps no world, so the pets are stepped here: a spot past the end of the player's platform is put back on its edge, and
         // this walks them the last few px out over the same floor (the floor is cut into 90 px pieces, which the walk crosses).
         void Settle()
