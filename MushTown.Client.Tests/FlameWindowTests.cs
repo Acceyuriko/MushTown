@@ -121,6 +121,7 @@ public class FlameWindowTests
             piece.Enhance!.Flame = oldLines;
             string before = Change(game, piece);
             Assert.IsTrue(before.StartsWith('+'), "the old lines add power: " + before);
+            Set(window, "_rng", new Random(1)); // a fixed roll: the real dice can give the same change as the old lines, which the next assert forbids (the roll is the window's own _rng)
             Call(window, "TryRerollFlame");
             string after = Change(game, piece);
             Assert.AreNotEqual(before, after, "the roll changed the change");

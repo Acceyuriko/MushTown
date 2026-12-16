@@ -90,8 +90,8 @@ public class LentoShopTests
         {
             using var game = Game(new CharaSlot { Name = "hero" });
             Interact(game, npc, byMouse);
-            Assert.AreEqual(direct, TestGame.Get<bool>(game, "_showShop"));
-            Assert.AreEqual(direct ? 0 : npc, TestGame.Get<int>(game, "_talkNpc"));
+            Assert.AreEqual(direct, TestGame.Get<bool>(game, "_showShop"), $"npc {npc}, byMouse {byMouse}: _showShop");
+            Assert.AreEqual(direct ? 0 : npc, TestGame.Get<int>(game, "_talkNpc"), $"npc {npc}, byMouse {byMouse}: _talkNpc");
         }
     }
 
@@ -112,8 +112,8 @@ public class LentoShopTests
             if (accepted) Assert.IsTrue(log.Accept(chara, 1));
             if (completed) log.BumpKills(chara, 100000);
             Interact(game, Lento, byMouse);
-            Assert.AreEqual(!dialogue, TestGame.Get<bool>(game, "_showShop"));
-            Assert.AreEqual(dialogue ? Lento : 0, TestGame.Get<int>(game, "_talkNpc"));
+            Assert.AreEqual(!dialogue, TestGame.Get<bool>(game, "_showShop"), $"byMouse {byMouse}, accepted {accepted}, completed {completed}: _showShop");
+            Assert.AreEqual(dialogue ? Lento : 0, TestGame.Get<int>(game, "_talkNpc"), $"byMouse {byMouse}, accepted {accepted}, completed {completed}: _talkNpc");
         }
     }
 
@@ -124,6 +124,7 @@ public class LentoShopTests
         var spawn = new NpcSpawn { NpcId = npc };
         TestGame.Get<List<NpcArt>>(game, "_npcArts").Add(obj.Add(new NpcArt { Spawn = spawn }));
         // NPC hit testing only reads the image dimensions. Supply those without a graphics device.
+        // Texture2D keeps its size in private fields; there is no graphics device, so an uninitialized object stands in and GC.SuppressFinalize turns its finalizer off.
         var type = typeof(Texture2D);
         var texture = (Texture2D)RuntimeHelpers.GetUninitializedObject(type);
         GC.SuppressFinalize(texture);
