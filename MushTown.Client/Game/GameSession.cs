@@ -164,7 +164,7 @@ public partial class MushTownGame
         _backWasDown = kb.IsKeyDown(Keys.Back);
         _backTimer = 0;
         _focus = "";
-        _escWasDown = true; // the held Esc must not fall through into menu nav
+        _hud.EscWasDown = true; // the held Esc must not fall through into menu nav
         _screen = Screen.Chars;
         BuildCharsScene();
         _scenes.Show(_menuScene);

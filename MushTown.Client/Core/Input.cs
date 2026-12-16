@@ -240,24 +240,14 @@ public sealed class InputController
 
 public partial class MushTownGame
 {
-    private readonly InputController _input = new();
+    private InputController _input => _hud.Input;
 
     // The one poll of the keyboard and the mouse: the panels read this copy
     // instead of asking the devices again.
-    internal InputController Input => _input;
+    internal InputController Input => _hud.Input;
 
     private EnhanceWindow? EnhancementWindow => WindowFor(HotkeyAction.EnhanceEquip) as EnhanceWindow;
     private bool EnhancementInputLocked => EnhancementWindow is { Playing: true };
-
-    // What the input step hands to the next steps of one frame.
-    private struct FrameInput
-    {
-        public KeyboardState Kb; // the keys the character may see: a typing mode or a modal has emptied it
-        public MouseState Ms;
-        public bool Click, Held;
-        public int Mx, My; // the mouse in game pixels
-        public bool Blocked; // a modal window or the death stops the keys and the swings
-    }
 
     // The input step of a game frame: the Esc layer, then the mouse and the key poll, then the typing modes (a popup, the chat, a
     // search field) that take the keys from the character. Returns false when an Esc closed a layer: the frame ends there.
@@ -266,19 +256,13 @@ public partial class MushTownGame
         if (EnhancementInputLocked)
         {
             _tipScroll.Reset(ms.ScrollWheelValue);
-            // Consume physical edges so a button held past the show is not a new click.
-            FreshKey(kb, Keys.Escape, ref _escWasDown);
-            ClickEdge(ms);
-            RightEdge(ms);
-            _input.Capture = true;
-            _input.Poll(kb, _input.Mouse, false, false, ms.ScrollWheelValue, discardWheel: true);
-            f = new FrameInput { Blocked = true };
+            f = _hud.TakeLockedFrame(kb, ms);
             return true;
         }
         // One layer per press: the edge is taken here, before the chat sees the
         // keys. The chat keeps its own Esc (it leaves the input), so the layer
         // below runs only while the chat does not have the input.
-        bool esc = FreshKey(kb, Keys.Escape, ref _escWasDown);
+        bool esc = _hud.EscEdge(kb);
         // Esc closes one layer. The chat keeps its own Esc (it leaves the input),
         // so the layer runs here, before the poll: a frame that closes a window
         // must not eat the click or the key the player pressed with it.
@@ -288,7 +272,7 @@ public partial class MushTownGame
             CloseEscLayer();
             return false;
         }
-        bool click = ClickEdge(ms);
+        bool click = _hud.ClickEdge(ms);
         var (mx, my) = MouseGamePos(ms);
         bool held = ms.LeftButton == ButtonState.Pressed;
         InstallPendingKeys(); // a key window Save/Apply waits for this frame's poll

@@ -3911,4 +3911,195 @@ public class LiveSessionTests
         }
         finally { Directory.Delete(dir, true); }
     }
+
+    // T-20261212103423: the HUD input step of a live host session, in fixed 16 ms frames. A frame that runs the HUD and the world sets _timeMs from the clock it is given; an Esc frame ends before the poll, the HUD, the world and the net.
+    private static void TimedFrame(LiveGame game, int totalMs, params Keys[] keys) =>
+        game.UpdateFrame(new GameTime(TimeSpan.FromMilliseconds(totalMs), TimeSpan.FromMilliseconds(16)), () => new KeyboardState(keys), () => new MouseState());
+
+    [TestMethod]
+    public void Esc_WithALayerOrWithout_EndsTheFrameBeforeThePollTheHudAndTheWorld()
+    {
+        string dir = NewData();
+        try
+        {
+            using var game = Open(dir);
+            try
+            {
+                Call(game, "PickSave", 0);
+                Call(game, "StartGame", "host");
+                FinishLoading(game);
+                var mover = Field<PlayerMover>(game, "_mover");
+                double Time() => Field<double>(game, "_timeMs");
+                void AssertEscFrame(int totalMs, double timeBefore, float xBefore, string what)
+                {
+                    TimedFrame(game, totalMs, Keys.Escape, Keys.Right);
+                    Assert.AreEqual(timeBefore, Time(), what + ": the HUD step did not run");
+                    Assert.AreEqual(xBefore, mover.X, what + ": the world step did not run (Right is held)");
+                    Assert.IsFalse(game.Input.Fresh(Keys.Escape), what + ": the keys were not polled");
+                }
+
+                float x = mover.X;
+                TimedFrame(game, 100, Keys.Right); // an ordinary frame: the poll, the HUD and the world run
+                Assert.AreEqual(100.0, Time());
+                Assert.IsTrue(mover.X > x, "the world walked");
+
+                // A layer is open: Esc closes it and the frame ends there.
+                Call(game, "OpenFeature", Feature.Inventory);
+                Assert.IsTrue(Field<bool>(game, "_showInv"));
+                x = mover.X;
+                AssertEscFrame(116, 100.0, x, "layer");
+                Assert.IsFalse(Field<bool>(game, "_showInv"), "Esc closed the layer");
+
+                TimedFrame(game, 132, Keys.Right); // the Esc is up: the next frame is ordinary again
+                Assert.AreEqual(132.0, Time());
+                Assert.IsTrue(mover.X > x);
+
+                // Nothing is open: Esc rests, and the frame still ends there.
+                x = mover.X;
+                AssertEscFrame(148, 132.0, x, "no layer");
+                Assert.IsFalse(Field<bool>(game, "_showInv"));
+                TimedFrame(game, 164, Keys.Right);
+                Assert.AreEqual(164.0, Time());
+            }
+            finally { game.ExitSession(); }
+        }
+        finally { Directory.Delete(dir, true); }
+    }
+
+    // The cash shop is closed by Esc: the close callback (LeaveCashShop) sends the State of the place the player left at, and the frame ends right there (no frame of the world ran, so no other State can be the one the peer gets).
+    [TestMethod]
+    public void EscClosingTheCashShop_SendsTheStateFromTheCallback_AndEndsTheFrame()
+    {
+        string dir = NewData();
+        try
+        {
+            using var game = Open(dir);
+            try
+            {
+                Call(game, "PickSave", 0);
+                Call(game, "StartGame", "host");
+                FinishLoading(game);
+                using var peer = new MushTown.Server.NetClient(_ => { });
+                peer.Connect("127.0.0.1");
+                Frame(game);
+                int playerId = Field<NetworkSession>(game, "_network").Client!.PlayerId;
+                var mover = Field<PlayerMover>(game, "_mover");
+                var shop = Field<CashShopWindow>(game, "_cashShopWindow");
+                MarkStates(peer, playerId, game, () => TimedFrame(game, 100), 77, (int)mover.Y); // the queue is empty of States from here on
+
+                Call(game, "ShowWindow", HotkeyAction.CashShop);
+                Assert.IsTrue(shop.Show);
+                Assert.IsTrue(Field<bool>(game, "_cashShopScene"));
+                StandAt(game, 55, (int)mover.Y); // a place no frame used: only the leave callback can send it
+                TimedFrame(game, 116, Keys.Escape);
+                Assert.IsFalse(shop.Show, "Esc closed the shop");
+                Assert.IsFalse(Field<bool>(game, "_cashShopScene"));
+                Assert.AreEqual(100.0, Field<double>(game, "_timeMs"), "the frame ended before the HUD step");
+                var state = FirstState(peer, playerId);
+                Assert.AreEqual(55, state.X, "the callback sent the place the player left at");
+                Assert.AreEqual(Net.ActStand, state.Action);
+            }
+            finally { game.ExitSession(); }
+        }
+        finally { Directory.Delete(dir, true); }
+    }
+
+    // A key the key window saved waits for the next frame and is installed before the poll: that frame already reads the new key.
+    [TestMethod]
+    public void ASavedKey_IsInstalledBeforeThePollOfTheNextFrame()
+    {
+        string dir = NewData();
+        try
+        {
+            using var game = Open(dir);
+            try
+            {
+                Call(game, "PickSave", 0);
+                Call(game, "StartGame", "host");
+                FinishLoading(game);
+                TimedFrame(game, 100, Keys.F);
+                TimedFrame(game, 108);
+                Assert.IsFalse(Field<bool>(game, "_showInv"), "F has nothing yet");
+                Assert.IsNull(game.Input.TargetOf(Keys.F));
+                game.BindLive(Keys.F, BindTarget.Ui(HotkeyAction.Inventory));
+                Assert.IsTrue(Field<bool>(game, "_keysDirty"));
+                Assert.IsNull(game.Input.TargetOf(Keys.F), "the table is replaced at the next frame, not now");
+                TimedFrame(game, 116, Keys.F); // the first press after the save
+                Assert.IsFalse(Field<bool>(game, "_keysDirty"));
+                Assert.AreEqual(BindTarget.Ui(HotkeyAction.Inventory), game.Input.TargetOf(Keys.F));
+                Assert.IsTrue(game.Input.Fire(HotkeyAction.Inventory), "Poll worked out the Fire of the new key: the table was installed before the poll");
+                Assert.IsTrue(Field<bool>(game, "_showInv"), "and the HUD step of that same frame fired it");
+                Call(game, "HidePanel", 0);
+                TimedFrame(game, 132);
+                TimedFrame(game, 148, Keys.I);
+                Assert.IsFalse(Field<bool>(game, "_showInv"), "I no longer opens the inventory");
+            }
+            finally { game.ExitSession(); }
+        }
+        finally { Directory.Delete(dir, true); }
+    }
+
+    // The MENU window is modal for the character: while it is open the keys do not walk the feet; closed, the same key walks.
+    [TestMethod]
+    public void AnOpenMenu_StopsTheFeet_AndTheSameKeyWalksOnceItIsClosed()
+    {
+        string dir = NewData();
+        try
+        {
+            using var game = Open(dir);
+            try
+            {
+                Call(game, "PickSave", 0);
+                Call(game, "StartGame", "host");
+                FinishLoading(game);
+                var mover = Field<PlayerMover>(game, "_mover");
+                var menu = Field<MenuWindow>(game, "_menuWindow");
+                TimedFrame(game, 100);
+                float x = mover.X;
+                Call(game, "ShowWindow", HotkeyAction.Menu);
+                Assert.IsTrue(menu.Show);
+                TimedFrame(game, 116, Keys.Right);
+                TimedFrame(game, 132, Keys.Right);
+                Assert.AreEqual(x, mover.X, "the menu holds the keys");
+                menu.Close();
+                TimedFrame(game, 148, Keys.Right);
+                Assert.IsTrue(mover.X > x, "the same key walks");
+            }
+            finally { game.ExitSession(); }
+        }
+        finally { Directory.Delete(dir, true); }
+    }
+
+    // Space opens the talk of the NPC in reach (the page does not turn on the frame that opens it); walking out of reach closes a talk the key opened.
+    [TestMethod]
+    public void TalkOpenedBySpace_KeepsItsFirstPage_AndClosesWhenThePlayerWalksAway()
+    {
+        const int map = 450001000, npcId = 9010022;
+        string dir = NewData(map, 1229, 60);
+        try
+        {
+            using var game = Open(dir);
+            try
+            {
+                Call(game, "PickSave", 0);
+                Call(game, "StartGame", "host");
+                FinishLoading(game);
+                var npc = Field<MapSession>(game, "_mapSession").NpcArts.First(a => a.Spawn.NpcId == npcId).Spawn;
+                var mover = Field<PlayerMover>(game, "_mover");
+                StandAt(game, npc.X, npc.Cy);
+                TimedFrame(game, 100);
+                Assert.AreEqual(0, Field<int>(game, "_talkNpc"));
+                TimedFrame(game, 116, Keys.Space);
+                Assert.AreEqual(npcId, Field<int>(game, "_talkNpc"), "the Talk key opened the dialog");
+                Assert.AreEqual(0, Field<int>(game, "_talkPage"));
+                TimedFrame(game, 132, Keys.Space);
+                Assert.AreEqual(0, Field<int>(game, "_talkPage"), "the held key does not turn the page at once");
+                StandAt(game, npc.X + 600, npc.Cy);
+                TimedFrame(game, 148);
+                Assert.AreEqual(0, Field<int>(game, "_talkNpc"), "out of reach: the dialog closed");
+            }
+            finally { game.ExitSession(); }
+        }
+        finally { Directory.Delete(dir, true); }
+    }
 }

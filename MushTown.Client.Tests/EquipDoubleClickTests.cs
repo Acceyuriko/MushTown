@@ -304,11 +304,12 @@ public class EquipDoubleClickTests
     // One HUD input step with the right button going down at the right edge: the put-back HudBar does for a right click.
     private static void RightClickFrame(MushTownGame game)
     {
-        var frameType = typeof(MushTownGame).GetNestedType("FrameInput", BindingFlags.NonPublic)!;
-        object frame = Activator.CreateInstance(frameType)!;
-        frameType.GetField("Ms")!.SetValue(frame, new MouseState(600, 500, 0, ButtonState.Released, ButtonState.Released, ButtonState.Pressed, ButtonState.Released, ButtonState.Released));
-        frameType.GetField("Mx")!.SetValue(frame, 600);
-        frameType.GetField("My")!.SetValue(frame, 500);
+        var frame = new FrameInput
+        {
+            Ms = new MouseState(600, 500, 0, ButtonState.Released, ButtonState.Released, ButtonState.Pressed, ButtonState.Released, ButtonState.Released),
+            Mx = 600,
+            My = 500,
+        };
         object[] args = { 16f, frame };
         // The put-back is the first thing the step does; the HUD sync after it needs window textures a test game does not load.
         try { TestGame.Call(game, "UpdateHudInput", args); }

@@ -143,11 +143,7 @@ public class LentoShopTests
         TestGame.Get<MinimapWindow>(game, "_minimap").Show = false; // this fixture has no map for the minimap to draw
         game.Input.Install(KeyDefaults.Table());
         game.Input.Poll(keys, mouse, false, false, 0);
-        var frameType = typeof(MushTownGame).GetNestedType("FrameInput", BindingFlags.NonPublic)!;
-        var frame = Activator.CreateInstance(frameType)!;
-        frameType.GetField("Kb")!.SetValue(frame, keys);
-        frameType.GetField("Mx")!.SetValue(frame, mouse.X);
-        frameType.GetField("My")!.SetValue(frame, mouse.Y);
+        var frame = new FrameInput { Kb = keys, Mx = mouse.X, My = mouse.Y };
         TestGame.Call(game, "UpdateHudFrame", new GameTime(), frame);
     }
 

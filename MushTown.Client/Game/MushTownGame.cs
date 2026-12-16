@@ -69,6 +69,7 @@ public partial class MushTownGame : Game
     private int _frame { get => _combat.Frame; set => _combat.Frame = value; }
     private float _frameMs { get => _combat.FrameMs; set => _combat.FrameMs = value; } // the shown action's clock: Idle.Frame reads it
     private readonly CombatSession _combat;
+    private readonly HudSession _hud = new();
     private Fighter _fighter => _combat.Fighter;
     private ActionScript _script => _combat.Script;
     private ActionScript _castPose => _combat.CastPose;
@@ -197,9 +198,9 @@ public partial class MushTownGame : Game
         _partyAskWindow = new PartyAskWindow(this); // the invite popup raises itself when it opens
         // One raise row for everything that can come to the front: pinned
         // windows at the bottom, then the panels, then the other windows.
-        foreach (var w in UiWindow.List) if (Pinned(w)) _raiseRow.Add(w.Host);
-        _raiseRow.AddRange(_panelHosts);
-        foreach (var w in UiWindow.List) if (!Pinned(w)) _raiseRow.Add(w.Host);
+        foreach (var w in UiWindow.List) if (Pinned(w)) _hud.Row.Add(w.Host);
+        _hud.Row.AddRange(_panelHosts);
+        foreach (var w in UiWindow.List) if (!Pinned(w)) _hud.Row.Add(w.Host);
         RenumberRow();
         if (_shot.Path == null) _rollLog ??= new RollLog(NetLogPath()); // the first reload below must be able to log a bad file
         _layouts.TryReload();
@@ -225,6 +226,7 @@ public partial class MushTownGame : Game
         _flow.Add(_session);
         _flow.Add(_mapSession);
         _flow.Add(_combat);
+        _flow.Add(_hud);
         var player = new GameObject();
         player.Add(_air); // before the mover: its fall cap is set before the feet fall
         player.Add(_mover);

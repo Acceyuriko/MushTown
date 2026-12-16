@@ -77,7 +77,6 @@ public partial class MushTownGame
     private Point _invPos = new(0, 0), _statPos = new(0, 0);
     private Point _skillPos = new(0, 0); // the skill window takes its spot from layouts/panel-skill.json
     private Point? _dragInv, _dragStat, _dragSkill, _dragQuest, _dragSettings, _dragShop; // title grab offsets while held
-    private readonly List<GameObject> _raiseRow = new(); // every layer that can be raised (panels and windows): back to front
     // The Z bands: every layer keeps its own range, so one int decides draw and hit.
     private const int BalloonZ = -10;
     private const int HudTopZ = 100; // above the HUD roots, under the raise row
@@ -143,7 +142,7 @@ public partial class MushTownGame
         bool held = f.Held;
         int mx = f.Mx;
         int my = f.My;
-        if (RightEdge(ms) && HandFull) { ClearHeld(); _hand.Return(); PlaySfx("click"); } // the other way to put the piece back
+        if (_hud.RightEdge(ms) && HandFull) { ClearHeld(); _hand.Return(); PlaySfx("click"); } // the other way to put the piece back
         UpdateHud(kb, click, held, mx, my, dtMs);
         if (EnhancementInputLocked) // the click in this frame can start the show
         {
@@ -286,14 +285,11 @@ public partial class MushTownGame
     // The front layer of the raise row: the last one that is on screen.
     private GameObject? FrontHost()
     {
-        for (int i = _raiseRow.Count - 1; i >= 0; i--)
+        return _hud.Front(host =>
         {
-            var host = _raiseRow[i];
             int id = PanelOf(host);
-            if (id >= 0) { if (PanelOn(id)) return host; continue; }
-            if (WindowOf(host) is UiWindow w && w.Show) return host;
-        }
-        return null;
+            return id >= 0 ? PanelOn(id) : WindowOf(host) is UiWindow { Show: true };
+        });
     }
 
     // Hide one panel; hiding mid-drag drops the grab.
@@ -601,20 +597,12 @@ public partial class MushTownGame
         return chara == null ? (0, 1) : (chara.Exp, Progression.ExpNext(chara.Level));
     }
 
-    // The raise row: panels and windows, back to front. The row index is the
+    // The raise row (HudSession): panels and windows, back to front. The row index is the
     // whole Z of that band, so one list decides draw and hit.
-    private void RenumberRow()
-    {
-        for (int i = 0; i < _raiseRow.Count; i++) SetRootZ(_raiseRow[i], RaiseZ + i);
-    }
+    private void RenumberRow() => _hud.Renumber(RaiseZ, SetRootZ);
 
     // Put a layer on top of the row (a click, a hotkey or a window opening).
-    private void RaiseHost(GameObject host)
-    {
-        _raiseRow.Remove(host);
-        _raiseRow.Add(host);
-        RenumberRow();
-    }
+    private void RaiseHost(GameObject host) => _hud.Raise(host, RaiseZ, SetRootZ);
 
     // Repoint a root only when its Z moved: every Move is a remove + insert.
     private void SetRootZ(GameObject host, int z)

@@ -114,12 +114,11 @@ public class EquipTraceTransferTests
         var rig = Setup(22, recStars: 10);
         using (rig.Game)
         {
-            var frameType = typeof(MushTownGame).GetNestedType("FrameInput", BindingFlags.NonPublic)!;
             var pressed = new MouseState(600, 500, 0, ButtonState.Pressed, ButtonState.Released,
                 ButtonState.Released, ButtonState.Released, ButtonState.Released);
             void UpdateInput(MouseState mouse)
             {
-                object[] args = { new GameTime(), new KeyboardState(), mouse, Activator.CreateInstance(frameType)! };
+                object[] args = { new GameTime(), new KeyboardState(), mouse, new FrameInput() };
                 Assert.AreEqual(true, TestGame.Call(rig.Game, "UpdateInput", args));
             }
 

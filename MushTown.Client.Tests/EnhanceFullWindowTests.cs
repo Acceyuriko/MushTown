@@ -132,18 +132,19 @@ public class EnhanceFullWindowTests
             var kb = new KeyboardState(Keys.Right, Keys.Escape, Keys.D1);
             var ms = new MouseState(600, 500, 480, ButtonState.Pressed, ButtonState.Released,
                 ButtonState.Pressed, ButtonState.Released, ButtonState.Released);
-            var frameType = typeof(MushTownGame).GetNestedType("FrameInput", BindingFlags.NonPublic)!;
-            object[] args = { new GameTime(), kb, ms, Activator.CreateInstance(frameType)! };
+            object[] args = { new GameTime(), kb, ms, new FrameInput() };
             Assert.AreEqual(true, TestGame.Call(game, "UpdateInput", args));
-            Assert.AreEqual(true, frameType.GetField("Blocked")!.GetValue(args[3]));
-            Assert.AreEqual(default(KeyboardState), frameType.GetField("Kb")!.GetValue(args[3]));
+            Assert.IsTrue(((FrameInput)args[3]).Blocked);
+            Assert.AreEqual(default(KeyboardState), ((FrameInput)args[3]).Kb);
             Assert.IsFalse(game.Input.Click);
             Assert.IsFalse(game.Input.Held);
             Assert.IsFalse(game.Input.Actions.Single().Fire);
             Assert.AreEqual(120, game.Input.Wheel);
             Assert.AreEqual(new Point(10, 20), game.Input.Mouse);
-            Assert.IsTrue(TestGame.Get<bool>(game, "_mouseWasDown"));
-            Assert.IsTrue(TestGame.Get<bool>(game, "_rightWasDown"));
+            var hud = TestGame.Get<HudSession>(game, "_hud");
+            Assert.IsTrue(hud.MouseWasDown);
+            Assert.IsTrue(hud.RightWasDown);
+            Assert.IsTrue(hud.EscWasDown);
 
             TestGame.Set(game, "_loadBeat", 2);
             var bubbles = TestGame.Get<GameObject>(game, "_npcSayLayer");

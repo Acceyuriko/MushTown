@@ -1,5 +1,6 @@
 using System.Reflection;
 using MushTown.Client;
+using Microsoft.Xna.Framework.Input;
 using MushTown.Shared;
 
 namespace MushTown.Client.Tests;
@@ -34,6 +35,8 @@ internal static class TestGame
         // another one would answer with the dead game's windows.
         UiWindow.List.Clear();
         var game = new MushTownGame(new ShotOptions { Path = shotName }, false, null, false, sureEnhance, startStars);
+        Set(game, "_readMouse", (Func<MouseState>)(() => new MouseState())); // the real mouse must not reach a headless frame: a held left button turns the cursor to the click hand
+        Set(game, "_readKeyboard", (Func<KeyboardState>)(() => new KeyboardState())); // the same for the keyboard: a key held on the real one would be read as a press
         var save = new SaveData();
         save.Slots[0] = chara;
         Get<CharaSession>(game, "_session").Save = save;

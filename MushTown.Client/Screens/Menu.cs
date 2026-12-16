@@ -29,7 +29,7 @@ public partial class MushTownGame
     private string _focus = "";
     private string _name = "";
     private string _error = "";
-    private bool _mouseWasDown, _rightWasDown, _enterWasDown, _escWasDown, _backWasDown;
+    private bool _enterWasDown, _backWasDown;
     private float _backTimer;
     private UiText _ui = null!;
     private Texture2D _pixel = null!;
@@ -97,35 +97,19 @@ public partial class MushTownGame
         return ((int)Math.Floor((ms.X - bx) * (float)GameWidth / w), (int)Math.Floor((ms.Y - by) * (float)GameHeight / h));
     }
 
-    // One click edge: remembers the button state and reports the press that
-    // starts a click.
-    private static bool Edge(bool down, ref bool was)
-    {
-        bool edge = down && !was;
-        was = down;
-        return edge;
-    }
-
-    // One left-click edge for menu and game updates (both share _mouseWasDown).
-    private bool ClickEdge(MouseState ms) => Edge(ms.LeftButton == ButtonState.Pressed, ref _mouseWasDown);
-
-    // One right-click edge (the click puts a piece back with it).
-    private bool RightEdge(MouseState ms) => Edge(ms.RightButton == ButtonState.Pressed, ref _rightWasDown);
-
     private void UpdateMenu(float dtMs)
     {
         _hoverGrab = false; // menus have nothing to pick up
         _hoverNpc = false; // the game's NPC hover ends with the game
         var ms = _readMouse();
         var (gx, gy) = MouseGamePos(ms);
-        bool click = ClickEdge(ms);
+        bool click = _hud.ClickEdge(ms); // the edge state is shared with the game frames
         bool held = ms.LeftButton == ButtonState.Pressed;
 
         var kb = _readKeyboard();
         bool enter = kb.IsKeyDown(Keys.Enter) && !_enterWasDown;
         _enterWasDown = kb.IsKeyDown(Keys.Enter);
-        bool esc = kb.IsKeyDown(Keys.Escape) && !_escWasDown;
-        _escWasDown = kb.IsKeyDown(Keys.Escape);
+        bool esc = _hud.EscEdge(kb);
         bool r = kb.IsKeyDown(Keys.R) && !_scanWasDown;
         _scanWasDown = kb.IsKeyDown(Keys.R);
         if (click || enter || esc || r) _error = ""; // old errors die on the next click, key, or Esc
