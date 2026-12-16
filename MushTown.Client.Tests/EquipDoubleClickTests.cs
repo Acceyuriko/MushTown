@@ -1,4 +1,6 @@
 using System.Reflection;
+using Microsoft.Xna.Framework;
+using Microsoft.Xna.Framework.Input;
 using MushTown.Client;
 using MushTown.Shared;
 
@@ -39,6 +41,9 @@ public class EquipDoubleClickTests
         foreach (var c in o.Children) if (FindBox(c) is { } found) return found;
         return null;
     }
+
+    // A damage skin coupon taken into the hand (the Damage Skins page's own pick-up).
+    private static void PickSkin(MushTownGame game, int couponId) => game.PickUpSkin(couponId);
 
     // What HudBar does with the second click: the window gets the point.
     private static bool SecondClick(Rig rig) => rig.Equip.TakeOffByDoubleClick(rig.X, rig.Y);
@@ -123,5 +128,190 @@ public class EquipDoubleClickTests
             Assert.IsFalse(rig.Equip.TakeOffByDoubleClick(rig.X + 150, rig.Y));
             Assert.AreEqual(1, rig.Chara.Gear!.Count);
         }
+    }
+
+    // T-20261213205909: the worn piece is carried by the shared hand (HandOrigin.Worn). It is a piece in hand like the others for the
+    // hand's own rules, and it keeps what it kept before: a click anywhere else puts it back and the click is eaten.
+    [TestMethod]
+    public void WornPieceInTheSharedHand_CarriesTheKindAndTheUid_AndAnyOtherClickPutsItBack()
+    {
+        var rig = Setup();
+        using (rig.Game)
+        {
+            var hand = TestGame.Get<CarryHand>(rig.Game, "_hand");
+            rig.Box.Get<Button>()!.Press();
+            Assert.IsTrue(rig.Game.WornHeld);
+            Assert.AreEqual(HandOrigin.Worn, hand.Origin);
+            Assert.AreEqual("worn", hand.Kind);
+            Assert.AreEqual(rig.Worn.Uid, rig.Game.WornHeldUid);
+            Assert.AreEqual(Glove, (int)TestGame.Call(rig.Game, "HeldItemId")!, "the cursor carries the piece");
+
+            typeof(MushTownGame).GetMethod("UpdateHudClick", BindingFlags.NonPublic | BindingFlags.Instance)!.Invoke(rig.Game, new object[] { 5, 5 });
+            Assert.IsFalse(rig.Game.WornHeld, "a click on nothing puts it back");
+            Assert.IsTrue(hand.Empty);
+            Assert.AreEqual(1, rig.Chara.Gear!.Count, "and it is still worn");
+            Assert.AreEqual(0, (int)TestGame.Call(rig.Game, "HeldItemId")!);
+        }
+    }
+
+    // T-20261213205909 (the old rules, asserted on the code before and after the merge): what a click does with a worn item in hand.
+    private static void Click(Rig rig, int x, int y) =>
+        typeof(MushTownGame).GetMethod("UpdateHudClick", BindingFlags.NonPublic | BindingFlags.Instance)!.Invoke(rig.Game, new object[] { x, y });
+
+    [TestMethod]
+    public void WornInHand_AClickOnAnEquipBoxOutsideTheDoubleClickWindow_PutsItBackAndNothingElseHappens()
+    {
+        var rig = Setup();
+        using (rig.Game)
+        {
+            TestGame.Set(rig.Game, "_timeMs", 1000.0);
+            rig.Box.Get<Button>()!.Press();
+            Assert.IsTrue(rig.Game.WornHeld);
+            TestGame.Set(rig.Game, "_timeMs", 2000.0); // far past the double-click window: not a take-off
+            rig.Equip.Dirty = false;
+            Click(rig, rig.X, rig.Y);
+            Assert.IsFalse(rig.Game.WornHeld, "the click put it back");
+            Assert.AreEqual(1, rig.Chara.Gear!.Count, "it is still worn");
+            Assert.AreEqual(0, Inventory.Used(rig.Chara, "equip"), "nothing went to the bag");
+            Assert.IsTrue(rig.Equip.Dirty, "the equipment window repaints");
+        }
+    }
+
+    [TestMethod]
+    public void WornInHand_AClickOnAPetPageBox_PutsItBackAndNoPetIsWorn()
+    {
+        var rig = Setup();
+        using (rig.Game)
+        {
+            rig.Equip.ShowPet();
+            TestGame.Get<Scene>(rig.Game, "_uiScene").Layout();
+            rig.Game.PickUpWorn(Glove, false, rig.Worn.Uid);
+            Assert.IsTrue(rig.Game.WornHeld);
+            rig.Equip.Dirty = false;
+            Click(rig, rig.Equip.Pos.X + 31 + 20, rig.Equip.Pos.Y + 114 + 20); // the first pet box (empty)
+            Assert.IsFalse(rig.Game.WornHeld);
+            Assert.AreEqual(1, rig.Chara.Gear!.Count, "it is still worn");
+            Assert.IsTrue(rig.Chara.PetSlots == null || rig.Chara.PetSlots.All(p => p == null), "nothing was worn on the Pet page");
+            Assert.IsTrue(rig.Equip.Dirty);
+        }
+    }
+
+    [TestMethod]
+    public void SkinAndWornCashItemInHand_AClickOnNothingPutsThemBack()
+    {
+        var rig = Setup();
+        using (rig.Game)
+        {
+            rig.Chara.CashWorn = new List<int> { 1042000 };
+            rig.Game.PickUpWorn(1042000, true); // a worn cash item
+            Assert.IsTrue(rig.Game.WornHeld);
+            Assert.AreEqual(0, rig.Game.WornHeldUid);
+            rig.Equip.Dirty = false;
+            Click(rig, 5, 5);
+            Assert.IsFalse(rig.Game.WornHeld);
+            CollectionAssert.AreEqual(new[] { 1042000 }, rig.Chara.CashWorn, "still worn");
+            Assert.IsTrue(rig.Equip.Dirty);
+
+            PickSkin(rig.Game, 2431965); // a damage skin coupon
+            Assert.IsTrue(rig.Game.WornHeld);
+            Assert.AreEqual(0, rig.Game.WornHeldUid, "a skin is no worn piece");
+            rig.Equip.Dirty = false;
+            Click(rig, 5, 5);
+            Assert.IsFalse(rig.Game.WornHeld, "the skin is back where it was");
+            Assert.IsTrue(rig.Equip.Dirty);
+        }
+    }
+
+    [TestMethod]
+    public void EnteringTheCashShop_PutsAWornItemBackAndTheEquipmentWindowRepaints()
+    {
+        var rig = Setup();
+        using (rig.Game)
+        {
+            foreach (bool skin in new[] { false, true })
+            {
+                if (skin) PickSkin(rig.Game, 2431965); else rig.Game.PickUpWorn(Glove, false, rig.Worn.Uid);
+                Assert.IsTrue(rig.Game.WornHeld);
+                rig.Equip.Dirty = false;
+                TestGame.Call(rig.Game, "EnterCashShop");
+                Assert.IsFalse(rig.Game.WornHeld, "the hand is empty");
+                Assert.IsTrue(rig.Equip.Dirty, "the equipment window repaints");
+                Assert.AreEqual(1, rig.Chara.Gear!.Count);
+            }
+        }
+    }
+
+    // T-20261213205909 round 2: the potion key is not a click, so nothing swallows it. A worn piece or a damage skin in hand never blocked it (they were not in the bag hand);
+    // a bag item in hand still does ("the bag hand owns the next click").
+    private static int DrinkWith(Action<MushTownGame, CharaSlot, Rig> fillHand)
+    {
+        var rig = Setup();
+        using (rig.Game)
+        {
+            rig.Chara.Use = new Dictionary<int, int> { [ItemData.RedPotion] = 3 };
+            rig.Chara.Hp = 1;
+            Inventory.Ensure(rig.Chara);
+            TestGame.Call(rig.Game, "PushBuild"); // the max HP the potion heals against
+            fillHand(rig.Game, rig.Chara, rig);
+            rig.Game.Input.Install(new() { ["D1"] = $"Item:{ItemData.RedPotion}" });
+            rig.Game.Input.Poll(default, Point.Zero, false, false, 0);
+            rig.Game.Input.Poll(new KeyboardState(Keys.D1), Point.Zero, false, false, 600);
+            TestGame.Call(rig.Game, "ItemHeld", true);
+            return rig.Chara.Use![ItemData.RedPotion];
+        }
+    }
+
+    [TestMethod]
+    public void PotionKey_StillDrinksWhileAWornPieceOrASkinIsInHand()
+    {
+        Assert.AreEqual(2, DrinkWith((game, _, rig) => game.PickUpWorn(Glove, false, rig.Worn.Uid)), "a worn piece in hand");
+        Assert.AreEqual(2, DrinkWith((game, _, _) => game.PickUpWorn(Glove, true)), "a worn cash item in hand");
+        Assert.AreEqual(2, DrinkWith((game, _, _) => PickSkin(game, 2431965)), "a damage skin in hand");
+        Assert.AreEqual(2, DrinkWith((_, _, _) => { }), "empty hands");
+    }
+
+    [TestMethod]
+    public void PotionKey_DoesNotDrinkWhileABagItemIsInHand()
+    {
+        int left = DrinkWith((game, chara, _) =>
+        {
+            var hand = TestGame.Get<CarryHand>(game, "_hand");
+            hand.Click(chara, "use", ItemData.RedPotion, game.Items, 1000, 1000, 0, 0);
+            Assert.AreEqual(HandOrigin.Bag, hand.Origin);
+        });
+        Assert.AreEqual(3, left);
+    }
+
+    [TestMethod]
+    public void WornInHand_EscAndRightClickPutItBack_AndTheEquipmentWindowRepaints()
+    {
+        var rig = Setup();
+        using (rig.Game)
+        {
+            foreach (bool esc in new[] { true, false })
+            {
+                rig.Game.PickUpWorn(Glove, false, rig.Worn.Uid);
+                Assert.IsTrue(rig.Game.WornHeld);
+                rig.Equip.Dirty = false;
+                if (esc) TestGame.Call(rig.Game, "CloseEscLayer");
+                else RightClickFrame(rig.Game);
+                Assert.IsFalse(rig.Game.WornHeld, "the hand is empty");
+                Assert.IsTrue(rig.Equip.Dirty, "the equipment window repaints");
+                Assert.AreEqual(1, rig.Chara.Gear!.Count);
+            }
+        }
+    }
+    // One HUD input step with the right button going down at the right edge: the put-back HudBar does for a right click.
+    private static void RightClickFrame(MushTownGame game)
+    {
+        var frameType = typeof(MushTownGame).GetNestedType("FrameInput", BindingFlags.NonPublic)!;
+        object frame = Activator.CreateInstance(frameType)!;
+        frameType.GetField("Ms")!.SetValue(frame, new MouseState(600, 500, 0, ButtonState.Released, ButtonState.Released, ButtonState.Pressed, ButtonState.Released, ButtonState.Released));
+        frameType.GetField("Mx")!.SetValue(frame, 600);
+        frameType.GetField("My")!.SetValue(frame, 500);
+        object[] args = { 16f, frame };
+        // The put-back is the first thing the step does; the HUD sync after it needs window textures a test game does not load.
+        try { TestGame.Call(game, "UpdateHudInput", args); }
+        catch (TargetInvocationException e) when (e.InnerException is NullReferenceException) { }
     }
 }

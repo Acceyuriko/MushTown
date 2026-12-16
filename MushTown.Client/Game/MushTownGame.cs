@@ -146,7 +146,7 @@ public partial class MushTownGame : Game
         _shotBalloonRing = shot.Path != null && Path.GetFileNameWithoutExtension(shot.Path).Contains("balloonring");
         _deathHost.Add(new Rect(new Rectangle(0, 0, GameWidth, GameHeight))); // the popup root covers the screen; BuildDeathScene only refills its children
         _panelHosts = new[] { _invHost, _statHost, _skillHost, _questHost, _settingsHost, _shopHost }; // the panel-id order the Z row and the hit lookups use
-        _tips = new Tips(this, () => _hand.Empty && !Holding && !WornHeld, _items, _invLay, _statLay, _tipScroll); // the input step asks the tip layer what the hovered tip measures, so it exists before the HUD does
+        _tips = new Tips(this, () => _hand.Empty && !Holding, _items, _invLay, _statLay, _tipScroll); // the input step asks the tip layer what the hovered tip measures, so it exists before the HUD does
         _assetsDir = FindAssetsDir();
         _dataDir = dataDir ?? Path.Combine(Path.GetDirectoryName(_assetsDir)!, "data");
         _resources = new TextureResources(_assetsDir, shot.Path != null, () => GraphicsDevice);

@@ -32,10 +32,10 @@ public partial class MushTownGame
     private int _dropQtyId;
     private bool _dropQtyMeso;
     private bool DropQtyOpen => _dropQtyMeso || _dropQtyId != 0;
-    private bool CursorFree => (DropQtyOpen || _hand.Empty) && !Holding && !WornHeld;
+    private bool CursorFree => (DropQtyOpen || _hand.Empty) && !Holding;
 
     // Something rides the mouse: a held bag cell, a worn piece or skin, or a picked-up target.
-    private bool HandFull => !_hand.Empty || Holding || WornHeld;
+    private bool HandFull => !_hand.Empty || Holding;
     private string _dropQtyKind = "";
     private int _dropWheel;
     private bool _showHeldDropCell; // staging only: keep the held stack visible in the bag

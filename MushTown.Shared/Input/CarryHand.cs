@@ -7,7 +7,7 @@ public enum HandOrigin
     PetBox,
     PetGear,
     PetPotion, // a registered auto-potion carried off its box; the box keeps it
-    Worn, // not carried through this hand yet (the next ticket moves the worn set in)
+    Worn, // a worn piece, a worn cash item or a damage skin taken off the Equipment window: its box keeps it (Kind worn / worndec / skin)
 }
 
 // What one slot click did (the client maps this to sound + doll rebuild).
@@ -35,7 +35,7 @@ public enum HandAct
 public sealed class CarryHand
 {
     public const double DoubleMs = 500; // two clicks inside this on the same cell = use
-    public string? Kind; // null = empty hands; else use/equip/cash/dec
+    public string? Kind; // null = empty hands; else use/equip/cash/dec, or worn/worndec/skin (HandOrigin.Worn)
     public int Id; // the item id of the held cell
     public int Uid; // the individual equipment or CASH piece (0 for stacks)
     public int Cell = -1; // source cell
@@ -53,11 +53,20 @@ public sealed class CarryHand
     // The pet equipment this hand carries off the Pet page (0 = none): its box keeps it.
     public int PetGearUid => Kind == "cash" && Origin == HandOrigin.PetGear ? Uid : 0;
 
+    // A worn item, a worn cash item or a damage skin is in the hand (taken off the Equipment window): its box keeps it until a drop takes it off.
+    public bool IsWorn => Kind != null && Origin == HandOrigin.Worn;
+
+    // The worn piece in the hand (0 for a worn cash item or a damage skin: those are no pieces).
+    public int WornUid => Kind == "worn" ? Uid : 0;
+
     // Takes a pet off the Pet page into the hand without a bag cell.
-    public void CarryPet(int id, int uid) => Carry(HandOrigin.PetBox, id, uid);
+    public void CarryPet(int id, int uid) => Carry(HandOrigin.PetBox, "cash", id, uid);
 
     // Takes pet equipment off the Pet page into the hand without a bag cell.
-    public void CarryGear(int id, int uid) => Carry(HandOrigin.PetGear, id, uid);
+    public void CarryGear(int id, int uid) => Carry(HandOrigin.PetGear, "cash", id, uid);
+
+    // Takes a worn piece (kind "worn", uid = the piece), a worn cash item ("worndec") or a damage skin coupon ("skin") off the Equipment window into the hand without a bag cell.
+    public void CarryWorn(string kind, int id, int uid = 0) => Carry(HandOrigin.Worn, kind, id, uid);
 
     // The auto-potion box this hand carries off the Pet page (0 = none, 1 = HP, 2 = MP).
     public int PetPotionBox { get; private set; }
@@ -74,9 +83,9 @@ public sealed class CarryHand
         Disarm();
     }
 
-    private void Carry(HandOrigin origin, int id, int uid)
+    private void Carry(HandOrigin origin, string kind, int id, int uid)
     {
-        Kind = "cash";
+        Kind = kind;
         Id = id;
         Uid = uid;
         Cell = -1;
@@ -88,11 +97,20 @@ public sealed class CarryHand
     // a quick-slot drink, a reward) can invalidate the preview.
     public bool StillThere(CharaSlot chara) =>
         Kind != null && (PetPotionBox != 0 ? PetPotion.Of(chara, PetPotionBox == 1) == Id
+            : Origin == HandOrigin.Worn ? WornThere(chara)
             : Kind == "equip" ? Inventory.PieceAt(chara, Cell)?.Uid == Uid
             : PetUid != 0 ? PetEquipment.SlotOf(chara, Uid) != null
             : PetGearUid != 0 ? PetEquipment.SlotOfGear(chara, Uid) != null
             : Kind == "cash" && Uid != 0 ? Inventory.CashPieceAt(chara, Cell)?.Uid == Uid
             : Inventory.SlotId(chara, Kind, Cell) == Id);
+
+    // A worn piece is still on the character, a worn cash item still worn; a damage skin coupon has no bag cell to lose.
+    private bool WornThere(CharaSlot chara) => Kind switch
+    {
+        "worn" => chara.FindPiece(Uid) != null,
+        "worndec" => chara.CashWorn?.Contains(Id) == true,
+        _ => true,
+    };
 
     // One slot click. maxHp/maxMp feed the shared drink guard.
     public HandAct Click(CharaSlot chara, string tab, int id, IReadOnlyDictionary<int, ItemData> defs,

@@ -377,7 +377,7 @@ public partial class MushTownGame
     // something ends the frame's input here: the caller stops the frame after it. Nothing open: Esc rests.
     private void CloseEscLayer()
     {
-        if (HandFull) { _hand.Return(); ClearHeld(); PlaySfx("click"); return; } // hands first: a held bag cell, worn piece, skin or picked-up target goes back and this Esc is eaten, no window closes
+        if (HandFull) { ClearHeld(); _hand.Return(); PlaySfx("click"); return; } // hands first: a held bag cell, worn piece, skin or picked-up target goes back and this Esc is eaten, no window closes
         if (_worldMapWindow.EscLayer()) { _uiScene.ClearHover(); PlaySfx("click"); return; } // the world map closes its dialog and search board first
         if (_showQuest && _questConfirm != QuestConfirmKind.None) { CloseQuestConfirm(); _uiScene.ClearHover(); PlaySfx("click"); return; } // the quest question first
         if (_talkNpc != 0) { _talkNpc = 0; _talkQuest = 0; _talkPage = 0; _uiScene.ClearHover(); return; } // modal first: Esc closes talk before panels

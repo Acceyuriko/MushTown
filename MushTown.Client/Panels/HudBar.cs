@@ -143,7 +143,7 @@ public partial class MushTownGame
         bool held = f.Held;
         int mx = f.Mx;
         int my = f.My;
-        if (RightEdge(ms) && HandFull) { _hand.Return(); ClearHeld(); PlaySfx("click"); } // the other way to put the piece back
+        if (RightEdge(ms) && HandFull) { ClearHeld(); _hand.Return(); PlaySfx("click"); } // the other way to put the piece back
         UpdateHud(kb, click, held, mx, my, dtMs);
         if (EnhancementInputLocked) // the click in this frame can start the show
         {
@@ -302,8 +302,8 @@ public partial class MushTownGame
         switch (i)
         {
             case 0:
+                ClearWornHand(); // a worn piece in hand goes back (and the window repaints)
                 if (!_hand.Empty) _hand.Return(); // the hidden panel cannot drop the preview back
-                ClearWornHand();
                 _showInv = false; _dragInv = null;
                 break;
             case 1: _showStat = false; _dragStat = null; break;
@@ -338,7 +338,7 @@ public partial class MushTownGame
     // hand is empty (a full hand refuses the pick).
     private bool Grabbable(GameObject? o)
     {
-        if (!_hand.Empty || WornHeld || Holding) return false;
+        if (!_hand.Empty || Holding) return false;
         for (; o != null; o = o.Parent)
             if (o.Get<Grab>() is { Can: true }) return true;
         return false;
@@ -395,7 +395,7 @@ public partial class MushTownGame
         bool traceSlot = window.TraceSlotContains(gx, gy), recSlot = window.RecipientSlotContains(gx, gy), itemSlot = window.ItemSlotContains(gx, gy);
         if (!traceSlot && !recSlot && !itemSlot) return false;
         int id, uid;
-        if (WornHeld) { if (_wornHeldCash || _wornHeldUid == 0) return false; id = _wornHeldId; uid = _wornHeldUid; }
+        if (WornHeld) { if (_hand.Kind == "worndec" || WornHeldUid == 0) return false; id = _hand.Id; uid = WornHeldUid; }
         else if (!_hand.Empty && _hand.Kind == "equip") { id = _hand.Id; uid = _hand.Uid; }
         else return false;
         bool taken = traceSlot ? window.SelectTrace(uid)
@@ -776,13 +776,12 @@ public partial class MushTownGame
         return Held is { } target ? TargetArt(target) : "";
     }
 
-    // The item the cursor carries: a worn piece, or the bag item in hand while
-    // it is still in the bag. 0 means no item; the action or skill target is
+    // The item the cursor carries: the item in hand (a worn piece too) while it is
+    // still where it was taken from. 0 means no item; the action or skill target is
     // not an item and stays with HeldArt / HeldBust.
     private int HeldItemId()
     {
         if (DropQtyOpen) return 0; // the popup owns the screen: the hand stays in data only
-        if (WornHeld) return _wornHeldId;
         if (_hand.Empty) return 0;
         var chara = _save?.Slots[_slot];
         return chara != null && _hand.StillThere(chara) ? _hand.Id : 0;

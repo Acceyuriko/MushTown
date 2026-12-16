@@ -170,4 +170,67 @@ public sealed class CarryTests
         Assert.AreEqual(Red, c.UseOrder![0]);
         Assert.AreEqual(3, c.Use![Red]);
     }
+
+    // T-20261213205909: the worn set rides the same hand (HandOrigin.Worn): a worn piece, a worn cash item and a damage skin are three kinds of it.
+    [TestMethod]
+    public void Worn_ThreeKindsRideTheSameHand_AndReturnEmptiesIt()
+    {
+        var hand = new CarryHand();
+        Assert.IsFalse(hand.IsWorn);
+
+        hand.CarryWorn("worn", Sword, 7);
+        Assert.IsTrue(hand.IsWorn);
+        Assert.AreEqual(HandOrigin.Worn, hand.Origin);
+        Assert.AreEqual((Sword, 7), (hand.Id, hand.WornUid), "a worn piece carries its Uid");
+        Assert.IsFalse(hand.Empty);
+        hand.Return();
+        Assert.IsTrue(hand.Empty);
+        Assert.IsFalse(hand.IsWorn);
+        Assert.AreEqual(HandOrigin.Bag, hand.Origin);
+
+        hand.CarryWorn("worndec", 1042000);
+        Assert.IsTrue(hand.IsWorn);
+        Assert.AreEqual(0, hand.WornUid, "a worn cash item is no piece");
+        hand.Return();
+
+        hand.CarryWorn("skin", 2431965);
+        Assert.IsTrue(hand.IsWorn);
+        Assert.AreEqual(0, hand.WornUid, "a damage skin is no worn piece");
+        Assert.AreEqual("skin", hand.Kind);
+    }
+
+    [TestMethod]
+    public void Worn_StillThereFollowsThePieceAndTheCashItem_ASkinHasNothingToLose()
+    {
+        var c = Chara();
+        c.Gear!.Add(new EquipPiece { Uid = 50, ItemId = Axe });
+        c.CashWorn = new List<int> { 1042000 };
+        var hand = new CarryHand();
+
+        hand.CarryWorn("worn", Axe, 50);
+        Assert.IsTrue(hand.StillThere(c));
+        c.Gear.Clear(); // the piece is gone (destroyed, taken off elsewhere)
+        Assert.IsFalse(hand.StillThere(c));
+
+        hand.CarryWorn("worndec", 1042000);
+        Assert.IsTrue(hand.StillThere(c));
+        c.CashWorn.Clear();
+        Assert.IsFalse(hand.StillThere(c));
+
+        hand.CarryWorn("skin", 2431965);
+        Assert.IsTrue(hand.StillThere(c));
+    }
+
+    [TestMethod]
+    public void Worn_ABagCellClickDoesNotMoveOrDropIt_TheClientDecidesTheDrop()
+    {
+        var defs = Defs();
+        var c = Chara();
+        c.Gear!.Add(new EquipPiece { Uid = 50, ItemId = Axe });
+        var hand = new CarryHand();
+        hand.CarryWorn("worn", Axe, 50);
+        Assert.AreEqual(HandAct.None, hand.Click(c, "equip", Sword, defs, 100, 100, 0, 0), "a worn piece never takes the bag's cell paths");
+        Assert.AreEqual(1, Inventory.Used(c, "equip"), "the bag did not change");
+        Assert.AreEqual(1, c.Gear.Count);
+    }
 }

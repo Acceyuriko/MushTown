@@ -221,7 +221,7 @@ public partial class MushTownGame
     private void DrinkItem(int id)
     {
         var chara = _save?.Slots[_slot];
-        if (chara == null || !_hand.Empty) return; // the bag hand owns the next click
+        if (chara == null || (!_hand.Empty && !_hand.IsWorn)) return; // the bag hand owns the next click; a worn piece or skin in hand never blocked the key
         if (!_items.TryGetValue(id, out var item)) return;
         Progression.UsePotion(chara, item, MaxHpNow(), MaxMpNow());
     }

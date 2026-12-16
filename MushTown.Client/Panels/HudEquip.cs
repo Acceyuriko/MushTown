@@ -856,7 +856,7 @@ public sealed class EquipWindow : UiWindow
     {
         _dmgSelCell = index;
         _dmgLastMs = _game.TimeMs;
-        _game.PickUpWorn(couponId, false);
+        _game.PickUpSkin(couponId);
         Dirty = true;
     }
 
@@ -963,7 +963,7 @@ public sealed class EquipWindow : UiWindow
     internal void SelectDamageSkinForShot(int index)
     {
         _dmgSelCell = index;
-        _game.PickUpWorn(DamageSkinSlots().First(s => s.Slot == $"dmg{index}").Id, false);
+        _game.PickUpSkin(DamageSkinSlots().First(s => s.Slot == $"dmg{index}").Id);
         Dirty = true;
     }
 
@@ -1139,12 +1139,9 @@ public partial class MushTownGame
 
     internal void DropHand() => _hand.Return();
 
-    private int _wornHeldId;
-    private int _wornHeldUid; // the worn piece in hand (0 for a cash item or a damage skin, which are no pieces)
-    private bool _wornHeldCash;
-
-    internal bool WornHeld => _wornHeldId != 0;
-    internal int WornHeldUid => _wornHeldUid;
+    // The worn set is carried through the shared hand (HandOrigin.Worn): a worn piece, a worn cash item or a damage skin.
+    internal bool WornHeld => _hand.IsWorn;
+    internal int WornHeldUid => _hand.WornUid;
 
     // A worn item can be picked up while neither hand holds anything. Any
     // later click is a drop or puts the piece back (HudBar handles that
@@ -1152,9 +1149,14 @@ public partial class MushTownGame
     internal void PickUpWorn(int id, bool cash, int uid = 0)
     {
         if (!_hand.Empty || Holding) return;
-        _wornHeldId = id;
-        _wornHeldUid = uid;
-        _wornHeldCash = cash;
+        _hand.CarryWorn(cash ? "worndec" : "worn", id, uid);
+    }
+
+    // A damage skin coupon of the Damage Skins page: not a worn piece, its own kind in the hand.
+    internal void PickUpSkin(int couponId)
+    {
+        if (!_hand.Empty || Holding) return;
+        _hand.CarryWorn("skin", couponId);
     }
 
     internal void ClearWornHand()
@@ -1162,11 +1164,9 @@ public partial class MushTownGame
         // ClearHeld runs on every click that hit nothing else: only an actual drop
         // may rebuild the window, or a click on the delete popup would replace
         // the popup it just grabbed and the drag would end at once.
-        bool held = WornHeld;
-        _wornHeldId = 0;
-        _wornHeldUid = 0;
-        _wornHeldCash = false;
-        if (held && WindowFor(HotkeyAction.Equip) is { } window) window.Dirty = true; // a picked-up skin cell loses its highlight
+        if (!WornHeld) return;
+        _hand.Return();
+        if (WindowFor(HotkeyAction.Equip) is { } window) window.Dirty = true; // a picked-up skin cell loses its highlight
     }
 
     // The Damage Skins page changed a saved value: write it to the save file.
@@ -1192,7 +1192,7 @@ public partial class MushTownGame
     internal bool TakeOffWorn()
     {
         if (Chara is not { } chara) return false;
-        bool changed = _wornHeldCash ? Progression.TakeOffCashFashion(chara, _wornHeldId, _items) : Progression.TakeOffPiece(chara, _wornHeldUid);
+        bool changed = _hand.Kind == "worndec" ? Progression.TakeOffCashFashion(chara, _hand.Id, _items) : Progression.TakeOffPiece(chara, _hand.WornUid);
         if (!changed) return false;
         PlaySfx("click");
         GearChanged(); // the window, the save, the stats, the name plate and the doll

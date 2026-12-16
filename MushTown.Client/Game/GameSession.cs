@@ -193,7 +193,7 @@ public partial class MushTownGame
         // would wipe the player's real saves file.
         if (_shot.Path != null || _save == null || _screen != Screen.Game) return;
         var chara = _save.Slots[_slot]!;
-        if (returnHand) _hand.Return(); // the held cell preview clears; bag counts never moved (the hand is never saved)
+        if (returnHand && !WornHeld) _hand.Return(); // the held cell preview clears (a worn piece in hand stays: its box keeps it, a save changes nothing about it); bag counts never moved (the hand is never saved)
         chara.Map = _mapId;
         chara.X = (int)Math.Floor(_mover.X);
         chara.Y = (int)Math.Floor(_mover.Y);
