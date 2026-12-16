@@ -24,6 +24,7 @@ public partial class MushTownGame
     // The one-modal notice of the pet paths: the three-pet limit, or a CASH bag with no room for a pet's equipment. Both the
     // drop and the sale of a pet say the same thing, so the text lives here.
     internal const string CashBagFullText = "Your CASH bag is full.";
+    internal const string BagFullText = "Your bag is full."; // a worn piece or fashion has no room in EQUIP / DEC
     private const string PetSlotsFullText = "You can equip up to three pets.";
     private string _petNotice = "";
 
@@ -430,16 +431,48 @@ public partial class MushTownGame
         return o;
     }
 
-    // A worn item dropped on the bag grid comes off. The bag decides where it
-    // lands: a full bag refuses the drop and the item stays in hand.
+    // A worn item dropped on the bag grid comes off. A worn piece dropped on a cell of the EQUIP tab lands in that cell (a taken
+    // cell refuses and the piece stays in hand); anywhere else on the grid it takes the first empty cell. A full bag shows the
+    // notice and the item goes back to its box.
     private bool DropWornHeld(int gx, int gy)
     {
         if (!WornHeld) return false;
         if (!_showInv || !InvGridScreenRect().Contains(gx, gy)
             || RootOf(_uiScene.TopAt(gx, gy)) != _invHost) return false;
-        if (!TakeOffWorn()) return true;
-        ClearWornHand();
+        DropWornOnCell(_hand.Kind == "worn" && TabKind(_invTab) == "equip" ? BagCellAt(gx, gy) : -1);
         return true;
+    }
+
+    // The held worn item comes off into that EQUIP cell (-1: the first empty cell). A taken cell refuses and keeps the item in the hand. A full bag shows the
+    // notice and puts the item back (it never left the doll), like the double click in the equipment window: the notice closes with one click.
+    private void DropWornOnCell(int cell)
+    {
+        if (!TakeOffWorn(cell))
+        {
+            if (WornBagFull())
+            {
+                _petNotice = BagFullText;
+                RaisePanel(PanelId(Feature.Inventory)); // the notice is the bag's: it must not hide behind the equipment window
+                BuildInvScene();
+                PlaySfx("click");
+                ClearWornHand();
+            }
+            return;
+        }
+        ClearWornHand();
+    }
+
+    // The bag cell (the real index, scroll included) under a screen point on the grid; -1 between cells.
+    private int BagCellAt(int gx, int gy)
+    {
+        var grid = InvGridScreenRect();
+        for (int s = 0; s < InvVisible; s++)
+        {
+            var c = InvCell(s);
+            if (new Rectangle(grid.X + c.X, grid.Y + c.Y, c.Width, c.Height).Contains(gx, gy))
+                return InventoryScroll.CellIndex(_invWide ? 0 : _invScroll[_invTab], InvCols, s);
+        }
+        return -1;
     }
 
     private static string TabKind(int tab) => tab switch
@@ -545,7 +578,7 @@ public partial class MushTownGame
         string shotName = Path.GetFileNameWithoutExtension(_shot.Path) ?? "";
         if (shotName.StartsWith("cashpets-", StringComparison.Ordinal) || shotName.StartsWith("pet-gear", StringComparison.Ordinal)
             || shotName.StartsWith("pet-labels", StringComparison.Ordinal) || shotName.StartsWith("pet-potion", StringComparison.Ordinal) || shotName.StartsWith("pet-pickup", StringComparison.Ordinal)
-            || shotName is "pet-slots" or "pet-slots-full" or "pet-slots-bagfull" or "shop-pet-bag")
+            || shotName is "worn-bagfull" or "pet-slots" or "pet-slots-full" or "pet-slots-bagfull" or "shop-pet-bag")
             body.Add(new Label("DEMO DATA", _invLay.Get("demoLabelX", 0), _invLay.Get("demoLabelY", 0), _invLay.Get("demoLabelPx", 0)) { Tint = Color.Yellow });
         string kind = TabKind(_invTab);
         var grid = new GameObject(); // the official slot grid: cell rects are local to it
@@ -852,6 +885,20 @@ public partial class MushTownGame
         root.AddChild(PanelButton(new Rectangle(-_invPos.X, -_invPos.Y, GameWidth, GameHeight), "cashuseblock", () => { }, ButtonKind.Silent));
         root.AddChild(popup);
         return root;
+    }
+
+    // The full-bag take-off shot (T-20261213205906): the EQUIP bag at 128 of 128 (DEMO DATA), and the notice a refused drop (DropWornOnCell) shows. The piece stays worn and the hand is empty.
+    internal void PoseWornBagFull()
+    {
+        var chara = _save!.Slots[_slot]!;
+        while (Inventory.AddPiece(chara, chara.NewPiece(1072968))) { }
+        _showInv = true;
+        _invTab = 0;
+        InvPlaceFirst();
+        _invBuilt = false;
+        RaisePanel(PanelId(Feature.Inventory));
+        _petNotice = BagFullText; // the state a refused drop leaves (the scene is built after the pose: the text box needs the UI font, so the bag is built again later)
+        _shot.Hover ??= (640, 620);
     }
 
     // --screen cashuserename: open the popup over the CASH tab.

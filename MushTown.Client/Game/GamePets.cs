@@ -33,12 +33,7 @@ public partial class MushTownGame
         foreach (var view in _pets) // the equipment on the page shows on its pet at once, and a take-off clears it (the view itself stays where it walks)
         {
             int gearId = slots![view.Slot]!.Gear?.ItemId ?? 0;
-            if (gearId == view.GearId) continue;
-            view.GearId = gearId;
-            view.Gear = gearId == 0 ? null : PetGearArtOf(gearId, view.ItemId);
-            if (view.Gear != null)
-                foreach (var frames in view.Gear.Actions.Values)
-                    foreach (var frame in frames) LoadTexture(frame.Image);
+            if (gearId != view.GearId) SetPetGear(view, gearId);
         }
     }
 
@@ -83,6 +78,16 @@ public partial class MushTownGame
         foreach (var frames in art.Actions.Values)
             foreach (var frame in frames) LoadTexture(frame.Image);
         return view;
+    }
+
+    // Puts one equipment (0 = none) on a pet view, with its frames loaded.
+    internal void SetPetGear(PetView view, int gearId)
+    {
+        view.GearId = gearId;
+        view.Gear = gearId == 0 ? null : PetGearArtOf(gearId, view.ItemId);
+        if (view.Gear != null)
+            foreach (var frames in view.Gear.Actions.Values)
+                foreach (var frame in frames) LoadTexture(frame.Image);
     }
 
     // A pet in a UI tree: the map point (mapX, mapY) is drawn at feetX/feetY on the screen.

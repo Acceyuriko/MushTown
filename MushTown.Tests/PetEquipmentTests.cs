@@ -321,4 +321,20 @@ public class PetEquipmentTests
         Assert.IsFalse(PetEquipment.WearGearFirst(chara, noneUid, items));
         Assert.IsNotNull(Inventory.FindCashPiece(chara, noneUid));
     }
+
+    // T-20261213205906: the cash shop previews a piece on the pet in preview, by the export's compatibility list.
+    [TestMethod]
+    public void PreviewOn_NeedsAPet_AndAPetTheGearFits()
+    {
+        var generic = new ItemData { ItemId = 1802653, CompatiblePets = [5002197, 5002198, 5002561] };
+        var specific = new ItemData { ItemId = 1802969, CompatiblePets = [5002561] };
+
+        Assert.AreEqual(GearPreview.NoPet, PetEquipment.PreviewOn(generic, 0));
+        Assert.AreEqual(GearPreview.NoPet, PetEquipment.PreviewOn(specific, 0));
+        Assert.AreEqual(GearPreview.Ok, PetEquipment.PreviewOn(generic, 5002197));
+        Assert.AreEqual(GearPreview.Ok, PetEquipment.PreviewOn(generic, 5002561));
+        Assert.AreEqual(GearPreview.Ok, PetEquipment.PreviewOn(specific, 5002561));
+        Assert.AreEqual(GearPreview.WrongPet, PetEquipment.PreviewOn(specific, 5002197));
+        Assert.AreEqual(GearPreview.WrongPet, PetEquipment.PreviewOn(new ItemData { ItemId = 1802772 }, 5002197)); // no list: fits nothing
+    }
 }

@@ -317,6 +317,17 @@ public static class Progression
         return true;
     }
 
+    // TakeOffPiece into one chosen EQUIP cell: the piece lands there first and leaves the doll only on success (false: the cell is taken
+    // or out of range, the piece stays worn).
+    public static bool TakeOffPieceTo(CharaSlot chara, int uid, int cell)
+    {
+        if (chara.Gear?.FirstOrDefault(p => p.Uid == uid) is not { } piece) return false;
+        if (!Inventory.PutPieceAt(chara, piece, cell)) return false;
+        chara.Gear.Remove(piece);
+        piece.TotemBox = 0;
+        return true;
+    }
+
     // Wears one decoration from DEC. A fashion swaps out the same body area;
     // a hair or face coupon swaps out the coupon matching the current look.
     // Returns false when the bag has no copy or there is no room for the old

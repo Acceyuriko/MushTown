@@ -495,4 +495,43 @@ public class ProgressionTests
         Assert.AreEqual(1, chara.Gear!.Count);
         Assert.AreEqual(0, chara.BagCount(ItemData.Mop));
     }
+
+    // T-20261213205906: a worn piece lands in the EQUIP cell asked for, and leaves the doll only when it landed.
+    [TestMethod]
+    public void TakeOffPieceTo_ChosenCell_Succeeds()
+    {
+        var chara = new CharaSlot { Name = "hero" }.Wear(ItemData.Mop);
+        int uid = chara.Gear!.Single().Uid;
+
+        Assert.IsTrue(Progression.TakeOffPieceTo(chara, uid, 17));
+        Assert.AreEqual(0, chara.Gear!.Count);
+        Assert.AreEqual(uid, Inventory.PieceAt(chara, 17)!.Uid);
+        Assert.AreEqual(1, Inventory.Used(chara, "equip"));
+    }
+
+    [TestMethod]
+    public void TakeOffPieceTo_TakenCellOrBadCell_StaysWorn()
+    {
+        var chara = new CharaSlot { Name = "hero" }.Wear(ItemData.Mop).Bag(1300000);
+        int uid = chara.Gear!.Single().Uid;
+        int taken = Enumerable.Range(0, Inventory.Capacity).First(i => Inventory.PieceAt(chara, i) != null);
+
+        Assert.IsFalse(Progression.TakeOffPieceTo(chara, uid, taken));
+        Assert.IsFalse(Progression.TakeOffPieceTo(chara, uid, -1));
+        Assert.IsFalse(Progression.TakeOffPieceTo(chara, uid, Inventory.Capacity));
+        Assert.AreEqual(1, chara.Gear!.Count);
+        Assert.AreEqual(1300000, Inventory.PieceAt(chara, taken)!.ItemId);
+        Assert.AreEqual(1, Inventory.Used(chara, "equip"));
+    }
+
+    [TestMethod]
+    public void TakeOffPieceTo_FullBag_StaysWorn()
+    {
+        var chara = new CharaSlot { Name = "hero" }.Wear(ItemData.Mop).Bag(Enumerable.Range(0, Inventory.Capacity).Select(n => 1300000 + n).ToArray());
+        int uid = chara.Gear!.Single().Uid;
+
+        for (int cell = 0; cell < Inventory.Capacity; cell++) Assert.IsFalse(Progression.TakeOffPieceTo(chara, uid, cell));
+        Assert.AreEqual(1, chara.Gear!.Count);
+        Assert.AreEqual(Inventory.Capacity, Inventory.Used(chara, "equip"));
+    }
 }

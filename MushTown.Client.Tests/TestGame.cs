@@ -14,7 +14,7 @@ internal static class TestGame
     public static void Set(MushTownGame game, string field, object? value) =>
         typeof(MushTownGame).GetField(field, BindingFlags.NonPublic | BindingFlags.Instance)!.SetValue(game, value);
 
-    public static object? Call(object o, string method, params object[] args) =>
+    public static object? Call(object o, string method, params object?[] args) =>
         o.GetType().GetMethod(method, BindingFlags.NonPublic | BindingFlags.Instance)!.Invoke(o, args);
 
     // One item taken off the ground: the claim a client makes when the take reaches it (the drop of uid 9, taken by this

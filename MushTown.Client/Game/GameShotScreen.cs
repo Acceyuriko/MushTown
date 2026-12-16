@@ -413,6 +413,7 @@ public partial class MushTownGame
             }
             ShowWindow(HotkeyAction.Equip);
             if (cashDemo == "pet-slots-full") RaisePanel(0);
+            if (shotScreen == "equipui" && cashDemo == "worn-bagfull") PoseWornBagFull();
         }
         if (shotScreen == "equipcompare") // the bag and the equipment window at once, two bag gloves (plain, strong); the worn gloves are the opposite of the hovered pair (see Program.cs: --twin)
         {
@@ -668,7 +669,7 @@ public partial class MushTownGame
         {
             bool petPreview = shotScreen == "cashshop" && cashDemo.StartsWith("shop-pet-", StringComparison.Ordinal);
             if (shotScreen == "cashshop" && (cashDemo is "pets-store" or "pet-equip-store" || petPreview))
-                _cashShopWindow.PosePets(cashDemo == "pet-equip-store");
+                _cashShopWindow.PosePets(cashDemo == "pet-equip-store" || cashDemo.StartsWith("shop-pet-gear-", StringComparison.Ordinal));
             if (shotScreen == "cashshopfashion") _cashShopWindow.PoseFashion();
             if (shotScreen == "cashshopbeauty") _cashShopWindow.PoseBeauty();
             if (shotScreen == "cashshopface") _cashShopWindow.PoseFace();

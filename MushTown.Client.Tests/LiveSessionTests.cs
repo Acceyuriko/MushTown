@@ -428,6 +428,246 @@ public class LiveSessionTests
         finally { Directory.Delete(dir, true); }
     }
 
+    // T-20261213205906: a worn piece in the hand lands on the bag cell that is clicked (a taken cell refuses and keeps it in the hand); a full bag
+    // shows the notice instead of swallowing the click, and the piece stays worn.
+    [TestMethod]
+    public void WornPieceDropsOnTheChosenBagCell_AndAFullBagShowsTheNotice()
+    {
+        string dir = NewData();
+        try
+        {
+            using var game = Open(dir);
+            try
+            {
+                Call(game, "PickSave", 0);
+                Call(game, "StartGame", "host");
+                FinishLoading(game);
+                var chara = Field<CharaSession>(game, "_session").Save!.Slots[0]!;
+                Assert.IsTrue(Inventory.AddPiece(chara, chara.NewPiece(1072968))); // a taken cell to click
+                int taken = Enumerable.Range(0, Inventory.Capacity).First(i => Inventory.PieceAt(chara, i) != null);
+                int target = Enumerable.Range(0, 16).Last(i => Inventory.PieceAt(chara, i) == null);
+                var equip = UiWindow.List.OfType<EquipWindow>().Last();
+                equip.Show = true;
+                equip.Pos = new Point(500, 162);
+                TestGame.Set(game, "_showInv", true);
+                TestGame.Set(game, "_invTab", 0);
+                Call(game, "SyncLayers", (object?)null);
+                Point bag = Field<Point>(game, "_invPos");
+                void ClickCell(int cell, double time)
+                {
+                    TestGame.Set(game, "_timeMs", time);
+                    Call(game, "UpdateHudClick", bag.X + 28 + cell % 4 * 46 + 10, bag.Y + 101 + cell / 4 * 46 + 10);
+                    Call(game, "SyncLayers", (object?)null);
+                }
+                GameObject? Box(GameObject o) => o.Get<ItemTip>() != null && o.Get<Button>() != null ? o : o.Children.Select(Box).FirstOrDefault(c => c != null);
+                void PickWorn(double time)
+                {
+                    TestGame.Set(game, "_timeMs", time);
+                    Box(equip.Host)!.Get<Button>()!.Press();
+                    Assert.IsTrue(game.WornHeld, "a worn piece is in the hand");
+                }
+
+                PickWorn(1000);
+                int uid = game.WornHeldUid;
+                int worn = chara.Gear!.Count;
+                ClickCell(taken, 3000);
+                Assert.IsTrue(game.WornHeld, "a taken cell keeps the piece in the hand");
+                Assert.AreEqual(worn, chara.Gear!.Count, "and it stays worn");
+                Assert.AreEqual("", Field<string>(game, "_petNotice"), "the bag has room: no notice");
+                ClickCell(target, 3100);
+                Assert.IsFalse(game.WornHeld);
+                Assert.AreEqual(uid, Inventory.PieceAt(chara, target)!.Uid, "the piece took the clicked cell");
+                Assert.AreEqual(worn - 1, chara.Gear!.Count);
+
+                // A full bag: the notice shows (in the bag), the piece stays worn and goes back (the hand is empty, like the double click path).
+                while (Inventory.AddPiece(chara, chara.NewPiece(1072968))) { }
+                PickWorn(5000);
+                worn = chara.Gear!.Count;
+                ClickCell(target, 6000);
+                Assert.AreEqual(MushTownGame.BagFullText, Field<string>(game, "_petNotice"));
+                Assert.AreEqual(worn, chara.Gear!.Count, "still worn");
+                Assert.IsFalse(game.WornHeld, "the hand is empty");
+                // One click on Yes closes the notice (the real click path), and a click on a cell afterwards shows nothing again.
+                TestGame.Set(game, "_timeMs", 6500d);
+                Call(game, "UpdateHudClick", 683, 425);
+                Call(game, "SyncLayers", (object?)null);
+                Assert.AreEqual("", Field<string>(game, "_petNotice"), "one click closes the notice");
+                ClickCell(target, 7000);
+                Assert.AreEqual("", Field<string>(game, "_petNotice"), "no worn piece in hand: no second notice");
+                Field<CarryHand>(game, "_hand").Return(); // that click picked up the bag piece on the cell
+
+                // The double click on the worn box of the equipment window shows the notice in that window.
+                TestGame.Set(game, "_showInv", false); // the bag window must not cover the box
+                Call(game, "SyncLayers", (object?)null);
+                TestGame.Get<Scene>(game, "_uiScene").Layout(); // the boxes get their screen rects
+                var box = Box(equip.Host)!;
+                var r = box.Get<Rect>()!.Screen;
+                TestGame.Set(game, "_timeMs", 8000d);
+                box.Get<Button>()!.Press();
+                TestGame.Set(game, "_timeMs", 8200d);
+                Assert.IsTrue(equip.TakeOffByDoubleClick(r.X + r.Width / 2, r.Y + r.Height / 2));
+                Assert.AreEqual(MushTownGame.BagFullText, (string)typeof(EquipWindow).GetField("_dmgNotice", BindingFlags.NonPublic | BindingFlags.Instance)!.GetValue(equip)!);
+                Assert.AreEqual(worn, chara.Gear!.Count);
+                // One click on that notice's Yes closes it.
+                Call(game, "SyncLayers", (object?)null);
+                TestGame.Set(game, "_timeMs", 9000d);
+                Call(game, "UpdateHudClick", 500 + 24 + 159, 162 + 142 + 115 + 10);
+                Call(game, "SyncLayers", (object?)null);
+                Assert.AreEqual("", (string)typeof(EquipWindow).GetField("_dmgNotice", BindingFlags.NonPublic | BindingFlags.Instance)!.GetValue(equip)!, "one click closes the equipment window notice");
+            }
+            finally { game.ExitSession(); }
+        }
+        finally { Directory.Delete(dir, true); }
+    }
+
+    // T-20261213205906: the chosen cell is the real bag cell under the click: with the bag scrolled down, and in the wide window (16 columns, no scroll).
+    [TestMethod]
+    public void WornPieceDrop_UsesTheRealCellWhenScrolledAndInTheWideBag()
+    {
+        string dir = NewData();
+        try
+        {
+            using var game = Open(dir);
+            try
+            {
+                Call(game, "PickSave", 0);
+                Call(game, "StartGame", "host");
+                FinishLoading(game);
+                var chara = Field<CharaSession>(game, "_session").Save!.Slots[0]!;
+                Assert.IsTrue(Inventory.PutPieceAt(chara, chara.NewPiece(1072968), 100)); // the bag has rows far below, so it can scroll
+                var equip = UiWindow.List.OfType<EquipWindow>().Last();
+                equip.Show = true;
+                equip.Pos = new Point(500, 162);
+                TestGame.Set(game, "_showInv", true);
+                TestGame.Set(game, "_invTab", 0);
+                Call(game, "SyncLayers", (object?)null);
+                GameObject? Box(GameObject o) => o.Get<ItemTip>() != null && o.Get<Button>() != null ? o : o.Children.Select(Box).FirstOrDefault(c => c != null);
+                void DropOnScreenCell(int screenCell, int realCell, double time)
+                {
+                    Assert.IsNull(Inventory.PieceAt(chara, realCell), "the target cell is empty");
+                    TestGame.Set(game, "_timeMs", time);
+                    Box(equip.Host)!.Get<Button>()!.Press();
+                    Assert.IsTrue(game.WornHeld);
+                    int uid = game.WornHeldUid;
+                    var grid = (Rectangle)Call(game, "InvGridScreenRect")!;
+                    var cell = (Rectangle)Call(game, "InvCell", screenCell)!;
+                    Call(game, "UpdateHudClick", grid.X + cell.X + 10, grid.Y + cell.Y + 10);
+                    Call(game, "SyncLayers", (object?)null);
+                    Assert.IsFalse(game.WornHeld);
+                    Assert.AreEqual(uid, Inventory.PieceAt(chara, realCell)?.Uid, $"screen cell {screenCell} is bag cell {realCell}");
+                }
+
+                // Scrolled two rows down (4 columns): the first screen cell is bag cell 8.
+                Field<int[]>(game, "_invScroll")[0] = 2;
+                Call(game, "SyncLayers", (object?)null);
+                Assert.AreEqual(2, Field<int[]>(game, "_invScroll")[0], "the bag really is scrolled");
+                DropOnScreenCell(0, 8, 1000);
+
+                // The wide bag: 16 columns in four pages, no scroll. Screen cell 21 (row 1, column 5, the second page) is bag cell 21.
+                TestGame.Set(game, "_invWide", true);
+                Call(game, "BuildInvScene");
+                Call(game, "SyncLayers", (object?)null);
+                Assert.AreEqual(16, (int)typeof(MushTownGame).GetProperty("InvCols", BindingFlags.NonPublic | BindingFlags.Instance)!.GetValue(game)!, "the bag is wide");
+                DropOnScreenCell(21, 21, 3000);
+            }
+            finally { game.ExitSession(); }
+        }
+        finally { Directory.Delete(dir, true); }
+    }
+
+    // T-20261213205906: a worn fashion in the hand cannot come off into a full DEC bag: the notice shows, the fashion stays worn and in the hand.
+    [TestMethod]
+    public void WornFashionInHand_FullDecBag_ShowsTheNoticeAndStaysWorn()
+    {
+        string dir = NewData();
+        try
+        {
+            using var game = Open(dir);
+            try
+            {
+                Call(game, "PickSave", 0);
+                Call(game, "StartGame", "host");
+                FinishLoading(game);
+                var chara = Field<CharaSession>(game, "_session").Save!.Slots[0]!;
+                var equip = UiWindow.List.OfType<EquipWindow>().Last();
+                equip.Show = true;
+                equip.ShowOutfits();
+                equip.Pos = new Point(500, 162);
+                TestGame.Set(game, "_showInv", true);
+                TestGame.Set(game, "_invTab", 5);
+                Call(game, "SyncLayers", (object?)null);
+                GameObject? Box(GameObject o) => o.Get<ItemTip>() != null && o.Get<Button>() != null ? o : o.Children.Select(Box).FirstOrDefault(c => c != null);
+                TestGame.Set(game, "_timeMs", 1000d);
+                Box(equip.Host)!.Get<Button>()!.Press();
+                Assert.IsTrue(game.WornHeld, "a worn fashion is in the hand");
+                var hand = Field<CarryHand>(game, "_hand");
+                Assert.AreEqual("worndec", hand.Kind);
+                int id = hand.Id;
+                for (int n = 0; Inventory.CanAdd(chara, "dec", 1700000 + n, 1); n++) Assert.IsTrue(Inventory.Add(chara, "dec", 1700000 + n, 1));
+                int worn = chara.CashWorn!.Count;
+                Point bag = Field<Point>(game, "_invPos");
+                TestGame.Set(game, "_timeMs", 3000d);
+                Call(game, "UpdateHudClick", bag.X + 28 + 10, bag.Y + 101 + 10);
+                Assert.AreEqual(MushTownGame.BagFullText, Field<string>(game, "_petNotice"));
+                Assert.AreEqual(worn, chara.CashWorn!.Count, "still worn");
+                Assert.IsTrue(chara.CashWorn!.Contains(id));
+                Assert.IsFalse(game.WornHeld, "and the hand is empty (the fashion went back)");
+            }
+            finally { game.ExitSession(); }
+        }
+        finally { Directory.Delete(dir, true); }
+    }
+
+    // T-20261213205906: a page change forgets the last click on a pet's equipment box, so coming back at once starts over.
+    [TestMethod]
+    public void PetGearBox_PageChangeClearsItsDoubleClickTimer()
+    {
+        const int pet = 5002197, gear = 1802771;
+        string dir = NewData();
+        try
+        {
+            using var game = Open(dir);
+            try
+            {
+                Call(game, "PickSave", 0);
+                Call(game, "StartGame", "host");
+                FinishLoading(game);
+                var chara = Field<CharaSession>(game, "_session").Save!.Slots[0]!;
+                var items = Field<Dictionary<int, ItemData>>(game, "_items");
+                Assert.IsTrue(Inventory.Add(chara, "cash", pet, 1));
+                Assert.IsTrue(PetEquipment.Wear(chara, chara.CashPieces!.Single().Uid));
+                Assert.IsTrue(Inventory.Add(chara, "cash", gear, 1));
+                int gearUid = chara.CashPieces!.Single().Uid;
+                Assert.IsTrue(PetEquipment.WearGear(chara, 0, gearUid, items));
+                var equip = UiWindow.List.OfType<EquipWindow>().Last();
+                equip.Show = true;
+                equip.ShowPet();
+                equip.Pos = new Point(500, 162);
+                Call(game, "SyncLayers", (object?)null);
+                int PetGearUid() => (int)typeof(EquipWindow).GetField("_petGearUid", BindingFlags.NonPublic | BindingFlags.Instance)!.GetValue(equip)!;
+                void ClickGear(double time)
+                {
+                    TestGame.Set(game, "_timeMs", time);
+                    Call(game, "UpdateHudClick", 500 + 77 + 10, 162 + 114 + 10);
+                    Call(game, "SyncLayers", (object?)null);
+                }
+
+                ClickGear(1000);
+                Assert.AreEqual(gearUid, game.HandGearUid);
+                Assert.AreEqual(gearUid, PetGearUid(), "the first click is remembered");
+                equip.ShowOutfits();
+                Assert.AreEqual(0, PetGearUid(), "a page change forgets it");
+                equip.ShowPet();
+                Call(game, "SyncLayers", (object?)null);
+                ClickGear(1100);
+                Assert.AreEqual(gearUid, game.HandGearUid, "coming back at once picks the piece up again");
+                Assert.AreEqual(gearUid, PetEquipment.GearAt(chara, 0)!.Uid, "and it is not taken off");
+            }
+            finally { game.ExitSession(); }
+        }
+        finally { Directory.Delete(dir, true); }
+    }
+
     [TestMethod]
     public void PetWearingGearCannotBeDroppedIntoAFullBag()
     {
@@ -2867,6 +3107,90 @@ public class LiveSessionTests
                 }
                 finally { game.ExitSession(); }
             }
+        }
+        finally { Directory.Delete(dir, true); }
+    }
+
+    // T-20261213205906: the shop previews pet equipment on the previewed pet. No pet: a notice and nothing changes. A generic piece goes on any pet it
+    // fits; a specific piece only on its own set; the Pet page is never touched; the piece follows a pet swap only when it fits the new pet.
+    [TestMethod]
+    public void PetGearPreview_NeedsAPet_FitsBySet_AndNeverTouchesThePetPage()
+    {
+        const int dusk = 5002197, mazurka = 5002561, generic = 1802653, mazurkaOwn = 1802969;
+        string dir = NewData();
+        try
+        {
+            using var game = Open(dir);
+            try
+            {
+                Call(game, "PickSave", 0);
+                Call(game, "StartGame", "host");
+                FinishLoading(game);
+                var chara = Field<CharaSession>(game, "_session").Save!.Slots[0]!;
+                var window = UiWindow.List.OfType<CashShopWindow>().Last();
+                TestGame.Call(window, "ResetPreview");
+                T Get<T>(string name) => (T)typeof(CashShopWindow).GetField(name, BindingFlags.NonPublic | BindingFlags.Instance)!.GetValue(window)!;
+                List<int> Cart() => Get<List<int>>("_cart");
+                PetView? View() => Get<PetView?>("_previewPet");
+                void Double(int id)
+                {
+                    TestGame.Call(window, "OnCardClick", id);
+                    TestGame.Call(window, "OnCardClick", id);
+                }
+
+                Double(generic); // no pet in preview
+                Assert.AreEqual("Preview a pet first.", Get<string>("_noticeText"));
+                Assert.AreEqual(0, Get<int>("_previewGear"));
+                Assert.AreEqual(0, Cart().Count, "nothing enters the cart");
+
+                Double(dusk);
+                Double(generic); // a generic piece goes on any pet
+                Assert.AreEqual(generic, View()!.GearId);
+                Assert.IsNotNull(View()!.Gear, "its art is on the pet");
+                CollectionAssert.AreEqual(new[] { dusk, generic }, Cart());
+
+                Double(mazurkaOwn); // it fits another set, not Dusk
+                Assert.AreEqual("This equipment does not fit the pet in preview.", Get<string>("_noticeText"));
+                Assert.AreEqual(generic, View()!.GearId, "the old piece stays");
+                CollectionAssert.AreEqual(new[] { dusk, generic }, Cart());
+
+                Double(mazurka); // the generic piece fits the new pet too and stays on it
+                Assert.AreEqual(mazurka, View()!.ItemId);
+                Assert.AreEqual(generic, View()!.GearId);
+                Assert.IsNotNull(View()!.Gear);
+                Double(mazurkaOwn); // its own set: it takes the old piece's place
+                Assert.AreEqual(mazurkaOwn, View()!.GearId);
+                CollectionAssert.AreEqual(new[] { mazurka, mazurkaOwn }, Cart());
+
+                Double(dusk); // Dusk does not fit it: the piece leaves the preview and the cart
+                Assert.AreEqual(dusk, View()!.ItemId);
+                Assert.AreEqual(0, View()!.GearId);
+                Assert.IsNull(View()!.Gear);
+                Assert.AreEqual(0, Get<int>("_previewGear"));
+                CollectionAssert.AreEqual(new[] { dusk }, Cart());
+
+                Double(generic);
+                Double(generic); // the same piece again takes it off
+                Assert.AreEqual(0, View()!.GearId);
+                CollectionAssert.AreEqual(new[] { dusk }, Cart());
+
+                Double(generic);
+                Double(dusk); // the pet leaves: its piece goes too
+                Assert.IsNull(View());
+                Assert.AreEqual(0, Get<int>("_previewGear"));
+                CollectionAssert.AreEqual(Array.Empty<int>(), Cart());
+
+                Double(dusk);
+                Double(generic);
+                CollectionAssert.AreEqual(new[] { dusk, generic }, Cart());
+                TestGame.Call(window, "ClearPreview"); // Revert / Remove All
+                Assert.AreEqual(0, Get<int>("_previewGear"));
+                Assert.IsNull(View());
+                CollectionAssert.AreEqual(Array.Empty<int>(), Cart());
+
+                Assert.IsTrue(chara.PetSlots?.All(p => p == null) ?? true, "the Pet page wears nothing: the preview never touches it");
+            }
+            finally { game.ExitSession(); }
         }
         finally { Directory.Delete(dir, true); }
     }

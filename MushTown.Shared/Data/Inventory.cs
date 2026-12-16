@@ -121,6 +121,15 @@ public static class Inventory
         return true;
     }
 
+    // Puts a piece that already exists into that exact EQUIP cell. False when the cell is out of range or taken.
+    public static bool PutPieceAt(CharaSlot chara, EquipPiece piece, int cell)
+    {
+        var cells = Cells(chara);
+        if (cell < 0 || cell >= Capacity || cells[cell] != null) return false;
+        cells[cell] = piece;
+        return true;
+    }
+
     // Takes this piece out of its cell. False when no cell holds it.
     public static bool RemovePiece(CharaSlot chara, int uid)
     {

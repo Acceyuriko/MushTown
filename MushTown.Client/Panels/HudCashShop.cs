@@ -83,6 +83,7 @@ public sealed class CashShopWindow : UiWindow
     private int _previewFace;
     // The one pet beside the preview actor (T-20261212200505): another pet replaces it, the same pet again takes it away.
     private PetView? _previewPet;
+    private int _previewGear; // the pet equipment on the previewed pet (0 = none); it comes from the shop, never from the Pet page
     private int _lastClickId;
     private float _lastClickMs;
     private readonly SwingActions _swing = new(new Random()); // the preview's swing
@@ -148,6 +149,17 @@ public sealed class CashShopWindow : UiWindow
         {
             OnCardClick(id);
             OnCardClick(id);
+        }
+        if (name.StartsWith("shop-pet-gear-", StringComparison.Ordinal))
+        {
+            // The pet equipment preview (T-20261213205906), on Utility / Pet Equip: -nopet double clicks the generic Luna Crystal Key 1802653 with no pet in
+            // preview (the notice), -generic previews Dusk (5002197) and then 1802653, -specific previews Mazurka (5002561) and then its own 1802969,
+            // -wrong previews Dusk and then 1802969 (the notice: it fits another set).
+            if (name is not ("shop-pet-gear-nopet" or "shop-pet-gear-generic" or "shop-pet-gear-specific" or "shop-pet-gear-wrong"))
+                throw new InvalidDataException($"unknown cash shop pet shot {name}");
+            if (name != "shop-pet-gear-nopet") Double(name == "shop-pet-gear-specific" ? 5002561 : 5002197);
+            Double(name == "shop-pet-gear-generic" || name == "shop-pet-gear-nopet" ? 1802653 : 1802969);
+            return;
         }
         if (name is not ("shop-pet-preview" or "shop-pet-mix" or "shop-pet-swap" or "shop-pet-off" or "shop-pet-single" or "shop-pet-buyall"
             or "shop-pet-bought" or "shop-pet-removeall" or "shop-pet-poor" or "shop-pet-full"))
@@ -524,6 +536,11 @@ public sealed class CashShopWindow : UiWindow
             TogglePet(id);
             return;
         }
+        if (CatalogItem(id)?.Tab == "Pet Equip")
+        {
+            TogglePetGear(id);
+            return;
+        }
         if (_cart.Contains(id) || _previewFashion.Contains(id))
         {
             _cart.Remove(id);
@@ -574,6 +591,7 @@ public sealed class CashShopWindow : UiWindow
         {
             if (oldIndex >= 0 && _cart[oldIndex] == id) _cart.RemoveAt(oldIndex);
             _previewPet = null;
+            DropGearPreview();
             _noticeText = "";
             Dirty = true;
             return;
@@ -587,8 +605,53 @@ public sealed class CashShopWindow : UiWindow
         }
         else _cart.Add(id);
         _previewPet = _game.PreviewPet(id, PreviewOwner, () => _previewMap!);
+        if (_previewGear != 0 && PetEquipment.PreviewOn(_game.Items[_previewGear], id) == GearPreview.Ok) _game.SetPetGear(_previewPet, _previewGear); // the piece fits the new pet too
+        else DropGearPreview();
         _selectedId = id;
         Dirty = true;
+    }
+
+    // A double click on a pet equipment piece: it goes on the pet in preview. The same piece again takes it off (and out of the cart); another
+    // piece takes the old one's place. No pet in preview, or a pet the piece does not fit, refuses with a notice and changes nothing.
+    private void TogglePetGear(int id)
+    {
+        int oldIndex = _cart.FindIndex(x => CatalogItem(x)?.Tab == "Pet Equip");
+        if (_previewGear == id)
+        {
+            if (oldIndex >= 0 && _cart[oldIndex] == id) _cart.RemoveAt(oldIndex);
+            DropGearPreview();
+            _noticeText = "";
+            Dirty = true;
+            return;
+        }
+        var fit = PetEquipment.PreviewOn(_game.Items[id], _previewPet?.ItemId ?? 0);
+        if (fit != GearPreview.Ok)
+        {
+            _noticeText = fit == GearPreview.NoPet ? "Preview a pet first." : "This equipment does not fit the pet in preview.";
+            Dirty = true;
+            return;
+        }
+        if (oldIndex >= 0) _cart[oldIndex] = id;
+        else if (_cart.Count >= L("cartSlots"))
+        {
+            _noticeText = "The cart is full.";
+            Dirty = true;
+            return;
+        }
+        else _cart.Add(id);
+        _previewGear = id;
+        _game.SetPetGear(_previewPet!, id);
+        _selectedId = id;
+        Dirty = true;
+    }
+
+    // The previewed pet loses its equipment (a bought piece leaves the cart on its own, so only a cart row of a still-previewed piece goes).
+    private void DropGearPreview()
+    {
+        if (_previewGear == 0) return;
+        _cart.Remove(_previewGear);
+        _previewGear = 0;
+        if (_previewPet != null) _game.SetPetGear(_previewPet, 0);
     }
 
     private PetOwner PreviewOwner() => new(_preview.X, _preview.Y, _preview.FacingRight, _preview.Ground, _preview.Climb != null);
@@ -609,6 +672,7 @@ public sealed class CashShopWindow : UiWindow
         _previewHair = 0;
         _previewFace = 0;
         _previewPet = null;
+        _previewGear = 0;
         _noticeText = "";
         _dialog = CashShopDialog.None;
         _checkoutId = 0;

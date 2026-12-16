@@ -556,7 +556,7 @@ public sealed class EquipWindow : UiWindow
     // starts over). A first click only remembers the box and its time.
     private bool SecondClick(int uid, ref int lastUid, ref double lastMs)
     {
-        if (lastUid == uid && _game.TimeMs - lastMs <= _lay.Get("doubleClickMs", 500))
+        if (lastUid == uid && _game.TimeMs - lastMs <= CarryHand.DoubleMs)
         {
             lastUid = 0;
             return true;
@@ -691,7 +691,7 @@ public sealed class EquipWindow : UiWindow
     private void ClickWorn(string slot, int id)
     {
         int uid = IsDeco ? 0 : EquipSlots.WornPieces(_game.Chara!, _game.Items).First(x => x.Slot == slot).Piece.Uid; // the piece in this box
-        _game.PickUpWorn(id, IsDeco, uid);
+        if (_game.PickUpWorn(id, IsDeco, uid)) _game.PlaySfx("click"); // a refused pick-up (the hand holds something else) stays silent
         _wornPickSlot = slot;
         _wornPickMs = _game.TimeMs;
     }
@@ -704,10 +704,10 @@ public sealed class EquipWindow : UiWindow
     internal bool TakeOffByDoubleClick(int gx, int gy)
     {
         if (_page == EquipPage.DamageSkins || !_game.WornHeld || SlotAt(gx, gy) != _wornPickSlot
-            || _game.TimeMs - _wornPickMs > _lay.Get("doubleClickMs", 500)
+            || _game.TimeMs - _wornPickMs > CarryHand.DoubleMs
             || MushTownGame.RootOf(Scene.TopAt(gx, gy)) != Host) return false;
         _wornPickSlot = "";
-        _game.TakeOffWorn();
+        if (!_game.TakeOffWorn() && _game.WornBagFull()) _dmgNotice = MushTownGame.BagFullText;
         _game.ClearWornHand();
         return true;
     }
@@ -877,7 +877,7 @@ public sealed class EquipWindow : UiWindow
             _dmgDeleteAsk = true;
             _dmgNotice = "";
         }
-        else if (SlotAt(gx, gy) == $"dmg{index}" && _game.TimeMs - _dmgLastMs <= _lay.Get("doubleClickMs", 500))
+        else if (SlotAt(gx, gy) == $"dmg{index}" && _game.TimeMs - _dmgLastMs <= CarryHand.DoubleMs)
         {
             _dmgSelCell = -1;
             SwitchDamageSkin(index);
@@ -1049,7 +1049,9 @@ public sealed class EquipWindow : UiWindow
         _game.ClearWornHand();
         if (_game.HandPetUid != 0 || _game.HandGearUid != 0 || _game.HandPetPotion) _game.DropHand(); // a carried pet, equipment or auto-potion stays in its box: put it back
         _petClickUid = 0;
+        _petGearUid = 0;
         _petPotionUid = 0;
+        _dmgLastMs = -CarryHand.DoubleMs * 2; // a skin cell clicked just before the change is not half of a double click
         _page = page;
         Pos = ClampPos(Pos); // back on the Equipment page the totem window must fit
         _dmgSelCell = -1;
@@ -1146,10 +1148,11 @@ public partial class MushTownGame
     // A worn item can be picked up while neither hand holds anything. Any
     // later click is a drop or puts the piece back (HudBar handles that
     // before a button can run).
-    internal void PickUpWorn(int id, bool cash, int uid = 0)
+    internal bool PickUpWorn(int id, bool cash, int uid = 0)
     {
-        if (!_hand.Empty || Holding) return;
+        if (!_hand.Empty || Holding) return false;
         _hand.CarryWorn(cash ? "worndec" : "worn", id, uid);
+        return true;
     }
 
     // A damage skin coupon of the Damage Skins page: not a worn piece, its own kind in the hand.
@@ -1189,10 +1192,23 @@ public partial class MushTownGame
             ? data.Cosmetic
             : 0;
 
-    internal bool TakeOffWorn()
+    // The held worn piece or fashion has no room in its bag tab (so a failed take-off is the full-bag case, not another refusal).
+    internal bool WornBagFull() =>
+        Chara is { } chara && _hand.Kind switch
+        {
+            "worndec" => !Inventory.CanAdd(chara, "dec", _hand.Id, 1),
+            "worn" => !Inventory.CanAdd(chara, "equip", _hand.Id, 1),
+            _ => false, // a damage skin has no bag cell
+        };
+
+    // Takes the held worn item off into the bag. A worn piece goes to the EQUIP cell asked for (cell >= 0), or the first empty one; a worn
+    // fashion has no cell (DEC stacks).
+    internal bool TakeOffWorn(int cell = -1)
     {
         if (Chara is not { } chara) return false;
-        bool changed = _hand.Kind == "worndec" ? Progression.TakeOffCashFashion(chara, _hand.Id, _items) : Progression.TakeOffPiece(chara, _hand.WornUid);
+        bool changed = _hand.Kind == "worndec" ? Progression.TakeOffCashFashion(chara, _hand.Id, _items)
+            : cell >= 0 ? Progression.TakeOffPieceTo(chara, _hand.WornUid, cell)
+            : Progression.TakeOffPiece(chara, _hand.WornUid);
         if (!changed) return false;
         PlaySfx("click");
         GearChanged(); // the window, the save, the stats, the name plate and the doll

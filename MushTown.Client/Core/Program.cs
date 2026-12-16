@@ -68,6 +68,11 @@ CultureInfo.CurrentCulture = CultureInfo.InvariantCulture;
 // of the cart, -bought buys the cart, -removeall presses Remove All, -poor leaves 1,000 mesos and buys the cart (the not-enough notice), -full
 // fills the CASH bag with pet equipment and buys the cart (the full-bag notice). --screen inv / dec with filename shop-pet-bag buy the same
 // cart by the shop's rule before the shot and show the CASH tab / the DEC bag (DEMO DATA).
+// --screen cashshop with filename shop-pet-gear-<step> opens Utility / Pet Equip and previews pet equipment by the real double click (T-20261213205906):
+// -nopet double clicks the generic Luna Crystal Key 1802653 with no pet in preview (the "Preview a pet first." notice), -generic previews Dusk (5002197)
+// and then 1802653 (the key is drawn on Dusk), -specific previews Mazurka (5002561) and then its own 1802969, -wrong previews Dusk and then 1802969 (the
+// "does not fit" notice, nothing changes).
+// --screen equipui with filename worn-bagfull fills the EQUIP bag to 128 of 128 (DEMO DATA), shows the notice a worn piece dropped on a bag cell gets (the piece stays worn, the hand is empty) (T-20261213205906).
 // --screen equipui with filename pet-slots shows three equipped pets and one in CASH; pet-slots-full shows the three-pet limit notice; pet-slots-bagfull shows the full-bag notice.
 // --screen equipui with a filename that starts pet-gear shows the same three pets, each wearing the piece the export lists for it, with one spare piece in CASH: pet-gear-worn
 // shows the tip of the last pet's piece, pet-gear-pet-hover the tip of a pet, pet-gear-empty the middle pet with an empty box (the arrow over it), pet-gear-bagfull the CASH

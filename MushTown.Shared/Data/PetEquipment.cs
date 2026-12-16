@@ -1,5 +1,13 @@
 namespace MushTown.Shared;
 
+// What the cash shop preview of a pet equipment piece may do (PetEquipment.PreviewOn).
+public enum GearPreview
+{
+    Ok,
+    NoPet, // no pet is in preview
+    WrongPet, // the pet in preview is not one the piece fits
+}
+
 // Equipped pets leave the CASH bag but retain their individual identity. Taking a pet back gives it and the equipment it
 // wears their own CASH cells: a pet in the bag carries no equipment.
 public static class PetEquipment
@@ -29,6 +37,11 @@ public static class PetEquipment
 
     // Whether a piece fits a pet: the export lists every pet id the piece goes on (CompatiblePets).
     private static bool Fits(ItemData gear, int petId) => gear.CompatiblePets?.Contains(petId) == true;
+
+    // The cash shop preview of a pet equipment piece: it goes on the pet in preview (petId, 0 = none). A generic piece fits any pet it lists,
+    // a specific one only the pet of its own set; the piece never reads the Pet page.
+    public static GearPreview PreviewOn(ItemData gear, int petId) =>
+        petId == 0 ? GearPreview.NoPet : Fits(gear, petId) ? GearPreview.Ok : GearPreview.WrongPet;
 
     // Wears the bag pet in the first empty box: false when all three are taken or the piece is no pet.
     public static bool Wear(CharaSlot chara, int uid) => WearAt(chara, uid, chara.PetSlots?.IndexOf(null) ?? 0);
