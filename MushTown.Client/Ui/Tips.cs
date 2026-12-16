@@ -10,7 +10,7 @@ namespace MushTown.Client;
 // cursor covers it, so the item tooltip waits. A tip taller or wider than the
 // screen scrolls (TipScroll): the input step asks this layer what the hovered tip
 // measures, and the draw of the same frame reads that measurement: the item
-// tooltip and the symbol tip are measured once. The life tip measures again in
+// tooltip, the symbol tip, the skill tip and the node tip are measured once. The life tip measures again in
 // DrawAt: it always did, and this layer does not change it.
 public sealed class Tips : Component, IDrawable
 {
@@ -29,6 +29,8 @@ public sealed class Tips : Component, IDrawable
     private ItemBody? _measuredBody;
     private EquipTip.Panel? _measuredPanel;
     private EquipTip.SymbolBody? _measuredSymbol;
+    private SkillTip.Body? _measuredSkill;
+    private NodeTip.Body? _measuredNode;
 
     public Tips(MushTownGame game, Func<bool> cursorFree, Dictionary<int, ItemData> items, PanelLayout invLay, PanelLayout statLay, TipScroll scroll)
     {
@@ -49,13 +51,27 @@ public sealed class Tips : Component, IDrawable
         TipSize? size = null;
         if (hovered?.Get<LifeTip>() is LifeTip life) size = life.Measure(gfx).Size;
         else if (_cursorFree() && hovered?.Get<ItemTip>() is ItemTip cell) size = SizeOf(gfx, cell);
-        else if (_cursorFree() && hovered?.Get<SymbolTip>() is SymbolTip symbol)
+        // A quick slot cell carries an item tip and a skill tip: the one that shows something takes the wheel.
+        if (size == null && _cursorFree() && hovered?.Get<SymbolTip>() is SymbolTip symbol)
         {
             var item = _items[symbol.Symbol.ItemId];
             var body = Owner.Get<EquipTip>()!.MeasureSymbol(gfx, item, symbol.Symbol);
             _measuredTip = symbol;
             _measuredSymbol = body;
             size = body.Size;
+        }
+        if (size == null && _cursorFree() && hovered?.Get<SkillTip>() is SkillTip skill && skill.Layout(gfx) is { } skillBody)
+        {
+            _measuredTip = skill;
+            _measuredSkill = skillBody;
+            size = skillBody.Size;
+        }
+        if (size == null && _cursorFree() && hovered?.Get<NodeTip>() is NodeTip node)
+        {
+            var nodeBody = node.Layout(gfx);
+            _measuredTip = node;
+            _measuredNode = nodeBody;
+            size = nodeBody.Size;
         }
         return _scroll.Update(hovered, size, wheel, shift);
     }
@@ -75,8 +91,18 @@ public sealed class Tips : Component, IDrawable
         }
         if (_cursorFree() && gfx.Hovered?.Get<StatTip>() is StatTip stat) stat.DrawAt(gfx, anchor, _statLay);
         if (_cursorFree() && gfx.Hovered?.Get<HyperTip>() is HyperTip hyper) hyper.DrawAt(gfx, anchor, _statLay); // the Hyper Stats row tip: the stat row tip's frame
-        if (_cursorFree() && gfx.Hovered?.Get<SkillTip>() is SkillTip skill) skill.DrawAt(gfx, anchor);
-        if (_cursorFree() && gfx.Hovered?.Get<NodeTip>() is NodeTip node) node.DrawAt(gfx, anchor);
+        if (_cursorFree() && gfx.Hovered?.Get<SkillTip>() is SkillTip skill)
+        {
+            var body = skill == _measuredTip ? _measuredSkill : skill.Layout(gfx);
+            _measuredTip = null;
+            if (body != null) SkillTip.Draw(gfx, anchor, body, _scroll);
+        }
+        if (_cursorFree() && gfx.Hovered?.Get<NodeTip>() is NodeTip node)
+        {
+            var body = node == _measuredTip ? _measuredNode! : node.Layout(gfx);
+            _measuredTip = null;
+            node.Draw(gfx, anchor, body, _scroll);
+        }
     }
 
     // A plain item's tip as measured: the name, the bonus lines and the description, and the box they need. The draw and the input

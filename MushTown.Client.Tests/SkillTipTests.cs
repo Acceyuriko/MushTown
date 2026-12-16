@@ -64,4 +64,17 @@ public class SkillTipTests
         var tallRows = SkillTip.Measure(ui, withRows with { Desc = new[] { "x", "x", "x" } }, 40, 40, Defaults);
         Assert.AreEqual(16 * (1 + 2), tallRows.LineY - tall.LineY, "an empty row and two rows");
     }
+
+    // A text that is too tall at every width does not measure for ever: the width stops at tipMaxW and the box is taller than the screen (it scrolls).
+    [TestMethod]
+    public void HugeText_StopsAtTheMaxWidth()
+    {
+        using var ui = new UiText(null!, "no-fonts");
+        var huge = Enumerable.Repeat(ChainDesc[0], 8).ToArray();
+        var box = SkillTip.Measure(ui, View(huge, huge), 66, 66, Defaults);
+        Assert.AreEqual(900, box.W);
+        Assert.IsTrue(box.H > MushTownGame.GameHeight);
+        var narrow = SkillTip.Measure(ui, View(huge, huge), 66, 66, (key, def) => key == "tipMaxW" ? 500 : def);
+        Assert.AreEqual(500, narrow.W, "the limit comes from the layout key");
+    }
 }

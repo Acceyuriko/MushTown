@@ -2384,24 +2384,7 @@ public class LiveSessionTests
                         () => new MouseState(mx, my, wheel, ButtonState.Released, ButtonState.Released, ButtonState.Released, ButtonState.Released, ButtonState.Released));
                 }
                 TipSize SizeAt(int x, int y) => tips.SizeOf(gfx, scene.TopAt(x, y)!.Get<ItemTip>()!)!.Value;
-                void Shot(string name, int x, int y)
-                {
-                    string? folder = Environment.GetEnvironmentVariable("MUSHTOWN_TIP_SHOTS");
-                    if (folder == null) return;
-                    Directory.CreateDirectory(folder);
-                    using var target = new RenderTarget2D(game.GraphicsDevice, MushTownGame.GameWidth, MushTownGame.GameHeight);
-                    var old = game.GraphicsDevice.GetRenderTargets();
-                    game.GraphicsDevice.SetRenderTarget(target);
-                    game.GraphicsDevice.Clear(Color.CornflowerBlue);
-                    gfx.Mouse = new Point(500, 250);
-                    gfx.Hovered = scene.TopAt(x, y);
-                    gfx.Sb.Begin(blendState: BlendState.NonPremultiplied);
-                    tips.Draw(gfx);
-                    gfx.Sb.End();
-                    game.GraphicsDevice.SetRenderTargets(old);
-                    using var stream = File.Create(Path.Combine(folder, name + ".png"));
-                    target.SaveAsPng(stream, target.Width, target.Height);
-                }
+                void Shot(string name, int x, int y) => SaveTipShot(game, scene, gfx, tips, name, x, y);
 
                 // The gear tip: three columns (the piece, the worn hat, the set), taller than the screen. They scroll as one row.
                 FrameAt(120, 120);
@@ -2508,6 +2491,225 @@ public class LiveSessionTests
         }
         finally { Directory.Delete(dir, true); }
     }
+
+    [TestMethod]
+    public void SkillAndNodeTipScrollCoversLongTextLockedAndUsableNodes()
+    {
+        string dir = NewData();
+        try
+        {
+            using var game = Open(dir);
+            try
+            {
+                Call(game, "PickSave", 0);
+                Call(game, "StartGame", "host");
+                FinishLoading(game);
+                var scene = Field<Scene>(game, "_uiScene");
+                var gfx = Field<UiGfx>(game, "_gfx");
+                var icon = Field<Dictionary<int, WzSkillData>>(game, "_wzSkills").Values.First(w => w.Icon != "").Icon;
+                foreach (string art in new[] { icon, "ui/skill_tip_iconbg.png", "ui/skill_tip_dotw.png", "ui/skill_tip_dotc.png", "ui/skill_tip_dote.png" }) game.LoadTexture(art);
+                var scroll = game.TipScroll;
+                var tips = game.TipLayer;
+                var anchor = tips.Owner!.Get<TipAnchor>()!;
+                string Long(int times) => string.Join(" ", Enumerable.Repeat("A long sentence that must stay readable in full through the tooltip scroll.", times));
+                // A skill with a long title, a long description, a milestone row wider than the screen and many effect rows.
+                var longView = new SkillView("Skill " + string.Join(" ", Enumerable.Repeat("title", 40)), icon, 30, 15, new[] { Long(30) },
+                    Enumerable.Range(1, 25).Select(i => $"Effect {i}: " + Long(2)).ToList(), 1, false)
+                {
+                    Milestones = new[] { "Lv. 5 - " + Long(3), "Lv. 10 - Max Targets: +1" },
+                };
+                var shortView = new SkillView("Short skill", icon, 30, 15, new[] { "A short text." }, new[] { "MP Cost: 10." }, 2, false);
+                var titleView = shortView with { Name = "Title " + string.Join(" ", Enumerable.Repeat("only", 80)) }; // only the title is long
+                string next = "Next Rank: 2 V Points";
+                var lockedNode = new VNode { Name = "Locked node", Desc = "never shown", LockedDesc = Long(60) };
+                var plainNode = new VNode { Name = "Plain node " + string.Join(" ", Enumerable.Repeat("name", 50)), Desc = Long(60) };
+                var skillNode = new VNode { Name = "Skill node" };
+                var host = new GameObject { Z = 50000 };
+                void Cell(int x, params Component[] tip)
+                {
+                    var cell = new GameObject();
+                    cell.Add(new Rect(new Rectangle(x, 100, 40, 40)));
+                    foreach (var one in tip) cell.Add(one);
+                    host.AddChild(cell);
+                }
+                Cell(100, new SkillTip(() => longView));
+                Cell(200, new SkillTip(() => shortView));
+                Cell(300, new SkillTip(() => longView)); // another cell, the very same text
+                Cell(400, new SkillTip(() => titleView));
+                Cell(500, new NodeTip(skillNode, () => next, () => false, () => longView with { Effect = longView.Effect.Take(20).ToList() })); // a usable skill node
+                Cell(600, new NodeTip(lockedNode, () => next, () => true, () => longView)); // a locked node never shows the skill
+                Cell(700, new NodeTip(plainNode, () => next, () => false, () => null)); // a node with no skill effect
+                Cell(800, new NodeTip(new VNode { Name = "Short node", Desc = "A short text." }, () => next, () => false, () => null));
+                Cell(900, new ItemTip(() => 0), new SkillTip(() => longView)); // a quick slot cell: an empty item tip and a skill tip
+                scene.Add(host);
+                int wheel = 0;
+                void FrameAt(int x, int y, int change = 0, bool shift = false)
+                {
+                    wheel += change;
+                    var pp = game.GraphicsDevice.PresentationParameters;
+                    var (bx, by, width, height) = SceneMath.BlitRect(pp.BackBufferWidth, pp.BackBufferHeight, MushTownGame.GameWidth, MushTownGame.GameHeight);
+                    int mx = bx + x * width / MushTownGame.GameWidth, my = by + y * height / MushTownGame.GameHeight;
+                    game.UpdateFrame(new GameTime(TimeSpan.Zero, TimeSpan.FromMilliseconds(16)),
+                        () => shift ? new KeyboardState(Keys.LeftShift) : new KeyboardState(),
+                        () => new MouseState(mx, my, wheel, ButtonState.Released, ButtonState.Released, ButtonState.Released, ButtonState.Released, ButtonState.Released));
+                }
+                TipSize SizeAt(int x)
+                {
+                    var hit = scene.TopAt(x + 10, 110)!;
+                    return hit.Get<SkillTip>() is { } skill ? skill.Layout(gfx)!.Size : hit.Get<NodeTip>()!.Layout(gfx).Size;
+                }
+                void Shot(string name, int x) => SaveTipShot(game, scene, gfx, tips, name, x + 10, 110);
+                int before;
+
+                // A long skill tip is taller and wider than the screen: both wheels move it, and nothing under it sees the wheel.
+                FrameAt(110, 110);
+                var tall = SizeAt(100);
+                Assert.IsTrue(tall.Height > MushTownGame.GameHeight, $"height {tall.Height}");
+                Assert.IsTrue(tall.Width > MushTownGame.GameWidth, $"width {tall.Width}");
+                Shot("skill-start", 100);
+                before = game.Input.Wheel;
+                for (int i = 0; i < 4; i++) FrameAt(110, 110, -30);
+                Assert.AreEqual(70, scroll.Y, "four small vertical deltas equal one full notch");
+                Assert.AreEqual(before, game.Input.Wheel, "the world and the panels see no wheel while the tip takes it");
+                for (int i = 0; i < 4; i++) FrameAt(110, 110, -30, true);
+                Assert.AreEqual(70, scroll.X, "four small horizontal deltas equal one full notch");
+                Assert.AreEqual(70, scroll.Y, "Shift + wheel does not move the other axis");
+                Assert.AreEqual(before, game.Input.Wheel);
+                Shot("skill-middle", 100);
+                FrameAt(110, 110, -120 * 1000);
+                FrameAt(110, 110, -120 * 1000, true);
+                Assert.AreEqual(tall.Height - scroll.ViewHeight(tall), scroll.Y, "the last row is reachable");
+                Assert.AreEqual(tall.Width - MushTownGame.GameWidth, scroll.X, "the last column is reachable");
+                Assert.AreEqual(MushTownGame.GameWidth, scroll.Box(gfx, anchor, tall).Right, "the right edge of the box reaches the screen edge: no text is lost");
+                Assert.AreEqual(scroll.ViewHeight(tall), scroll.Box(gfx, anchor, tall).Bottom);
+                Shot("skill-end", 100);
+                FrameAt(110, 110, 120 * 1000);
+                Assert.AreEqual(0, scroll.Y);
+                Shot("skill-right", 100); // the top right: the end of the milestone row and the title
+
+                // A changed content or another cell starts at the top left again, even with the same text.
+                longView = longView with { Level = 16, Effect = longView.Effect.Append("Effect 26: one more row").ToList() };
+                FrameAt(110, 110);
+                Assert.AreEqual(0, scroll.X, "the content changed: the offset starts again");
+                Assert.AreEqual(0, scroll.Y);
+                FrameAt(110, 110, -120);
+                FrameAt(110, 110, -120, true);
+                Assert.AreEqual(70, scroll.Y);
+                Assert.AreEqual(70, scroll.X);
+                FrameAt(310, 110);
+                Assert.AreEqual(0, scroll.X, "another cell with the same text starts again");
+                Assert.AreEqual(0, scroll.Y);
+                FrameAt(310, 110, -120);
+                Assert.AreEqual(70, scroll.Y);
+                FrameAt(700, 600); // nothing under the mouse
+                Assert.AreEqual(0, scroll.Y);
+
+                // A short skill tip keeps the wheel for the world.
+                FrameAt(210, 110);
+                before = game.Input.Wheel;
+                FrameAt(210, 110, -120);
+                Assert.AreEqual(before - 120, game.Input.Wheel);
+                Assert.AreEqual(0, scroll.Y);
+                var small = SizeAt(200);
+                Assert.IsTrue(small.Width < MushTownGame.GameWidth && small.Height < MushTownGame.GameHeight);
+                Shot("skill-short", 200);
+
+                // A long title alone makes the tip wider than the screen, not taller: only Shift + wheel moves it.
+                FrameAt(410, 110);
+                var title = SizeAt(400);
+                Assert.IsTrue(title.Width > MushTownGame.GameWidth && title.Height <= MushTownGame.GameHeight);
+                before = game.Input.Wheel;
+                FrameAt(410, 110, -120);
+                Assert.AreEqual(before - 120, game.Input.Wheel);
+                FrameAt(410, 110, -120 * 1000, true);
+                Assert.AreEqual(title.Width - MushTownGame.GameWidth, scroll.X);
+                Assert.AreEqual(MushTownGame.GameWidth, scroll.Box(gfx, anchor, title).Right, "the whole title is reachable");
+                Shot("skill-title-end", 400);
+
+                // A usable node shows the skill tip with the next rank as its last row; a change of the rank starts the scroll again.
+                FrameAt(510, 110);
+                var usable = SizeAt(500);
+                Assert.IsTrue(usable.Height > MushTownGame.GameHeight);
+                FrameAt(510, 110, -120 * 1000);
+                Assert.AreEqual(usable.Height - scroll.ViewHeight(usable), scroll.Y);
+                Shot("node-usable-end", 500);
+                next = "Next Rank: 3 V Points";
+                FrameAt(510, 110);
+                Assert.AreEqual(0, scroll.Y, "the node's rank changed: the offset starts again");
+                Shot("node-usable-start", 500);
+                FrameAt(510, 110, -120);
+                Assert.AreEqual(70, scroll.Y);
+                Shot("node-usable-middle", 500);
+
+                // A locked node shows its desc_disabled text and no skill, however long.
+                FrameAt(610, 110);
+                Assert.AreEqual(0, scroll.Y);
+                var locked = SizeAt(600);
+                Assert.IsTrue(locked.Height > MushTownGame.GameHeight);
+                FrameAt(610, 110, -120 * 1000);
+                Assert.AreEqual(locked.Height - scroll.ViewHeight(locked), scroll.Y);
+                Shot("node-locked-end", 600);
+                FrameAt(610, 110, 120 * 1000);
+                Shot("node-locked-start", 600);
+
+                // A node with no skill effect: a long name makes it wider, its description taller.
+                FrameAt(710, 110);
+                var plain = SizeAt(700);
+                Assert.IsTrue(plain.Width > MushTownGame.GameWidth && plain.Height > MushTownGame.GameHeight);
+                FrameAt(710, 110, -120 * 1000);
+                FrameAt(710, 110, -120 * 1000, true);
+                Assert.AreEqual(plain.Width - MushTownGame.GameWidth, scroll.X);
+                Assert.AreEqual(plain.Height - scroll.ViewHeight(plain), scroll.Y);
+                Shot("node-plain-corner", 700); // the bottom right: only the end of the description's column is there, the text is on the left
+                FrameAt(710, 110, 120 * 1000);
+                Shot("node-plain-right", 700); // the top right: the end of the long name
+                FrameAt(710, 110, 120 * 1000, true);
+                Assert.AreEqual(0, scroll.X);
+                FrameAt(710, 110, -120 * 1000);
+                Assert.AreEqual(plain.Height - scroll.ViewHeight(plain), scroll.Y);
+                Shot("node-plain-end", 700); // the bottom left: the end of the description and the Next Rank row
+
+                // A short node tip keeps the wheel for the world and looks as before.
+                FrameAt(810, 110);
+                before = game.Input.Wheel;
+                FrameAt(810, 110, -120);
+                Assert.AreEqual(before - 120, game.Input.Wheel);
+                Assert.AreEqual(0, scroll.Y);
+                Shot("node-short", 800);
+
+                // A quick slot cell carries an empty item tip and a skill tip: the item tip shows nothing, so the long skill tip takes the wheel.
+                FrameAt(910, 110);
+                Assert.AreEqual(0, scroll.Y);
+                before = game.Input.Wheel;
+                FrameAt(910, 110, -120);
+                Assert.AreEqual(70, scroll.Y, "the skill tip scrolls although the cell also carries an item tip");
+                Assert.AreEqual(before, game.Input.Wheel, "the wheel is taken");
+            }
+            finally { game.ExitSession(); }
+        }
+        finally { Directory.Delete(dir, true); }
+    }
+
+    // Draws the tip layer for the object at (x, y) into MUSHTOWN_TIP_SHOTS/<name>.png (nothing when the variable is not set).
+    private static void SaveTipShot(MushTownGame game, Scene scene, UiGfx gfx, Tips tips, string name, int x, int y)
+    {
+        string? folder = Environment.GetEnvironmentVariable("MUSHTOWN_TIP_SHOTS");
+        if (folder == null) return;
+        Directory.CreateDirectory(folder);
+        using var target = new RenderTarget2D(game.GraphicsDevice, MushTownGame.GameWidth, MushTownGame.GameHeight);
+        var old = game.GraphicsDevice.GetRenderTargets();
+        game.GraphicsDevice.SetRenderTarget(target);
+        game.GraphicsDevice.Clear(Color.CornflowerBlue);
+        gfx.Mouse = new Point(500, 250);
+        gfx.Hovered = scene.TopAt(x, y);
+        gfx.Sb.Begin(blendState: BlendState.NonPremultiplied);
+        tips.Draw(gfx);
+        gfx.Sb.End();
+        game.GraphicsDevice.SetRenderTargets(old);
+        using var stream = File.Create(Path.Combine(folder, name + ".png"));
+        target.SaveAsPng(stream, target.Width, target.Height);
+    }
+
     private sealed class LiveGame : MushTownGame
     {
         public LiveGame(string dataDir, bool host = false, ShotOptions? shot = null)

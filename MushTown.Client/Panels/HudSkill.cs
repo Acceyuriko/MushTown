@@ -317,13 +317,12 @@ public sealed class SkillTip : Component
     private readonly Func<SkillView?> _view;
     public SkillTip(Func<SkillView?> view) => _view = view;
 
-    public void DrawAt(UiGfx gfx, TipAnchor anchor)
-    {
-        if (_view() is { } view) Draw(gfx, anchor, view);
-    }
+    // The tip of this cell as measured (null: the cell shows no skill now). The tip layer's input step asks it to know whether the tip
+    // scrolls, and the draw of the same frame draws that measurement.
+    internal Body? Layout(UiGfx gfx) => _view() is { } view ? Build(gfx, view) : null;
 
-    // The size of the box of one view and the lines of its text. The width starts at tipW and grows by tipWStep until the box is not taller than the screen: a long text
-    // (Poison Chain's is 30 lines beside the icon at 270 px) would make the box taller than the screen, and the anchor cannot put such a box anywhere. Tops: topY = the icon row, lineY = the dotted
+    // The size of the box of one view and the lines of its text. The width starts at tipW and grows by tipWStep until the box is not taller than the screen, but never past tipMaxW: a long text
+    // (Poison Chain's is 30 lines beside the icon at 270 px) widens the box, and a text that is still too tall at tipMaxW stops there and scrolls (TipScroll) instead of measuring wider for ever. Tops: topY = the icon row, lineY = the dotted
     // line, levelY = the first row of the current level and the effect. Header 1 = the "[Current Level]" row is drawn: a V skill at level 0 has no current level and no effect, so no row
     // (the leader's call: the reference picture has no such case). Milestones: the orange rows, one line each (never wrapped: the box grows to the longest); they follow the description after one empty row.
     internal readonly record struct TipBox(int W, List<string> Desc, List<string> Milestones, List<string> Effect, int TopY, int LineY, int LevelY, int Header, int H);
@@ -333,7 +332,8 @@ public sealed class SkillTip : Component
         int pad = get("tipPad", 12), gap = get("tipLine", 16);
         int textX = pad + frameW + get("tipIconGap", 8);
         int header = view.Level > 0 ? 1 : 0;
-        for (int w = get("tipW", 360); ; w += get("tipWStep", 30))
+        int maxW = get("tipMaxW", 900);
+        for (int w = Math.Min(get("tipW", 360), maxW); ; w = Math.Min(w + get("tipWStep", 30), maxW))
         {
             var desc = view.Desc.SelectMany(t => ui.Wrap(t, w - textX - pad)).ToList();
             var milestones = view.Milestones.ToList(); // one line each: Draw widens the box to the longest
@@ -342,15 +342,23 @@ public sealed class SkillTip : Component
             int topY = pad + gap + get("tipTitleGap", 6), lineY = topY + topH + get("tipSectionGap", 8);
             int levelY = lineY + get("tipLineGap", 3) + get("tipSectionGap", 8);
             int h = levelY + (header + effect.Count) * gap + pad;
-            if (h <= MushTownGame.GameHeight) return new TipBox(w, desc, milestones, effect, topY, lineY, levelY, header, h);
+            if (h <= MushTownGame.GameHeight || w == maxW) return new TipBox(w, desc, milestones, effect, topY, lineY, levelY, header, h);
         }
     }
 
-    // The box of one view: the skill window and the V Matrix node tip draw it the same way.
-    internal static void Draw(UiGfx gfx, TipAnchor anchor, SkillView view)
+    // Everything one skill tip draws, measured: the box numbers, the text pictures and the size the tip needs on the screen. Key is the
+    // content (the skill, its level and every line), so a changed skill or text starts the scroll again.
+    internal sealed record Body(SkillView View, TipBox M, Texture2D Frame, Texture2D Title, List<(Texture2D? Tex, Color Ink)> Side,
+        List<Texture2D> Effect, int TextX, int W, string Key)
+    {
+        public TipSize Size => new(Key, W, M.H);
+    }
+
+    // The tip of one view as measured: the skill window and the V Matrix node tip build it the same way.
+    internal static Body Build(UiGfx gfx, SkillView view)
     {
         var lay = MushTownGame._skillLay;
-        int pad = lay.Get("tipPad", 12), gap = lay.Get("tipLine", 16);
+        int pad = lay.Get("tipPad", 12);
         var frame = gfx.Tex("ui/skill_tip_iconbg.png");
         var m = Measure(gfx.Ui, view, frame.Width, frame.Height, lay.Get);
         int textX = pad + frame.Width + lay.Get("tipIconGap", 8);
@@ -362,10 +370,21 @@ public sealed class SkillTip : Component
         foreach (string wrapped in m.Milestones)
             side.Add((gfx.Ui.GetSmall(wrapped), MilestoneInk));
         var effect = m.Effect.Select(gfx.Ui.GetSmall).ToList();
-        // The wrap measures a little narrower than the drawn text: the box grows to the widest line.
+        // The wrap measures a little narrower than the drawn text: the box grows to the widest line, the title included.
         int w = Math.Max(m.W, Math.Max(textX + side.Max(l => l.Tex?.Width ?? 0) + pad, effect.Count == 0 ? 0 : effect.Max(t => t.Width) + pad * 2));
+        w = Math.Max(w, pad + lay.Get("tipTitleX", 10) + title.Width + pad);
+        string key = $"skill:{view.SkillId}:{view.Level}:{view.Name}\n{string.Join("\n", view.Desc)}\n{string.Join("\n", view.Milestones)}\n{string.Join("\n", view.Effect)}";
+        return new Body(view, m, frame, title, side, effect, textX, w, key);
+    }
+
+    // Draws a measured tip at the pointer's corner, moved by the scroll offset when it is taller or wider than the screen.
+    internal static void Draw(UiGfx gfx, TipAnchor anchor, Body body, TipScroll scroll)
+    {
+        var lay = MushTownGame._skillLay;
+        int pad = lay.Get("tipPad", 12), gap = lay.Get("tipLine", 16);
+        var (view, m, frame, title, side, effect, textX, w, _) = body;
         int titleY = pad, topY = m.TopY, lineY = m.LineY, levelY = m.LevelY, header = m.Header;
-        var box = anchor.At(gfx, w, m.H);
+        var box = scroll.Box(gfx, anchor, body.Size);
         NineSlice.Draw(gfx, "skill_tip", box);
         int dot = lay.Get("tipDot", 5);
         gfx.Sb.Draw(gfx.Pixel, new Rectangle(box.X + pad, box.Y + titleY + lay.Get("tipDotY", 5), dot, dot), new Color(90, 200, 240)); // the dot before the name
@@ -393,5 +412,6 @@ public sealed class SkillTip : Component
             gfx.Sb.Draw(tex, new Vector2(box.X + pad, y), Color.White);
             y += gap;
         }
+        scroll.DrawHint(gfx, body.Size, box);
     }
 }

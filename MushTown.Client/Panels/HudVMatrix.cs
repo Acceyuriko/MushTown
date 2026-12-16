@@ -1,4 +1,5 @@
 using Microsoft.Xna.Framework;
+using Microsoft.Xna.Framework.Graphics;
 using MushTown.Shared;
 
 namespace MushTown.Client;
@@ -193,23 +194,42 @@ public sealed class NodeTip : Component
     private readonly Func<SkillView?> _skill;
     public NodeTip(VNode node, Func<string> next, Func<bool> locked, Func<SkillView?> skill) { _node = node; _next = next; _locked = locked; _skill = skill; }
 
-    public void DrawAt(UiGfx gfx, TipAnchor anchor)
+    // What one node tip draws, measured: a skill tip (a usable skill node), or the plain box (every other node, locked or not). Key is
+    // the content, so another node, another rank or another text starts the scroll again. When Skill is set, the other fields are unused.
+    internal sealed record Body(SkillTip.Body? Skill, List<Texture2D> Rows, bool Locked, int W, int H, string Key)
     {
-        if (!_locked() && _skill() is { } view)
+        public TipSize Size => Skill?.Size ?? new TipSize(Key, W, H);
+    }
+
+    internal Body Layout(UiGfx gfx)
+    {
+        bool locked = _locked();
+        if (!locked && _skill() is { } view)
+            return new Body(SkillTip.Build(gfx, view with { Effect = view.Effect.Append(_next()).ToList() }), new List<Texture2D>(), false, 0, 0, ""); // the reference tip has no next-rank row; B4's next-rank row stays as its last line
+        int pad = _lay.Get("tipPad", 6), line = _lay.Get("tipLine", 16), px = _lay.Get("tipPx", 12);
+        var rows = new List<Texture2D> { gfx.Ui.GetSized(_node.Name, px) };
+        string desc = locked ? _node.LockedDesc : _node.Desc;
+        foreach (string text in gfx.Ui.Wrap(desc, _lay.Get("tipW", 250) - pad * 2, px)) rows.Add(gfx.Ui.GetSized(text, px));
+        string next = locked ? "" : _next();
+        if (!locked) rows.Add(gfx.Ui.GetSized(next, px));
+        int w = rows.Max(t => t.Width) + pad * 2, h = rows.Count * line + pad * 2;
+        return new Body(null, rows, locked, w, h, $"node:{_node.Name}:{locked}\n{desc}\n{next}");
+    }
+
+    internal void Draw(UiGfx gfx, TipAnchor anchor, Body body, TipScroll scroll)
+    {
+        if (body.Skill is { } skill)
         {
-            SkillTip.Draw(gfx, anchor, view with { Effect = view.Effect.Append(_next()).ToList() }); // the reference tip has no next-rank row; B4's next-rank row stays as its last line
+            SkillTip.Draw(gfx, anchor, skill, scroll);
             return;
         }
-        int pad = _lay.Get("tipPad", 6), line = _lay.Get("tipLine", 16), px = _lay.Get("tipPx", 12);
-        var rows = new List<Microsoft.Xna.Framework.Graphics.Texture2D> { gfx.Ui.GetSized(_node.Name, px) };
-        bool locked = _locked();
-        foreach (string text in gfx.Ui.Wrap(locked ? _node.LockedDesc : _node.Desc, _lay.Get("tipW", 250) - pad * 2, px)) rows.Add(gfx.Ui.GetSized(text, px));
-        if (!locked) rows.Add(gfx.Ui.GetSized(_next(), px));
-        int w = rows.Max(t => t.Width) + pad * 2, h = rows.Count * line + pad * 2;
-        var box = anchor.At(gfx, w, h);
+        int pad = _lay.Get("tipPad", 6), line = _lay.Get("tipLine", 16);
+        var rows = body.Rows;
+        var box = scroll.Box(gfx, anchor, body.Size);
         HoverTip.DrawBox(gfx, box);
         for (int i = 0; i < rows.Count; i++)
-            gfx.Sb.Draw(rows[i], new Vector2(box.X + pad, box.Y + pad + i * line), i == 0 ? Color.White : i == rows.Count - 1 && !locked ? Cyan : new Color(214, 216, 222));
+            gfx.Sb.Draw(rows[i], new Vector2(box.X + pad, box.Y + pad + i * line), i == 0 ? Color.White : i == rows.Count - 1 && !body.Locked ? Cyan : new Color(214, 216, 222));
+        scroll.DrawHint(gfx, body.Size, box);
     }
 }
 
