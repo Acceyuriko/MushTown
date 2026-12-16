@@ -1,7 +1,7 @@
 namespace MushTown.Shared;
 
 // Where a pet stands beside its owner and how it gets there (T-20261212142742, the user's rules of 2026-12-12): up to three pets
-// stand beside the player's feet on the platform he walks on, a straight line of 700 px to him puts a pet back beside him, and a
+// stand beside the player's feet on the platform he walks on, a straight line of 400 px to him puts a pet back beside him, and a
 // player on a rope or ladder carries his pets on his back, all three on his own spot. A pet that cannot walk to its spot jumps up or
 // drops off the edge to his platform (T-20261212142949). Its jump is the player's own jump, it can jump diagonally, and when it cannot
 // land on the player's platform it jumps anyway and tries again after every landing (T-20261214230020). Pure numbers in, numbers out,
@@ -9,7 +9,7 @@ namespace MushTown.Shared;
 public static class PetFollow
 {
     // The user's rule: the straight line from the pet's feet to the player's feet. Not the path and not the platform.
-    public const int TeleportDist = 700;
+    public const int TeleportDist = 400; // the user cut it down on 2026-12-16 (too wide before). The pets other players see run this same rule on their own screen
     public const int SideGap = 40;   // how far the first pet stands from the player's feet
     public const int SideStep = 36;  // a second pet on the same side stands this much further out (a pet is about 46 px wide, so the two do not cover each other)
     public const float WalkSpeed = 160f; // px per second: a little more than the player's own walk (PlayerMover.WalkSpeed 140), so it catches up
@@ -32,11 +32,21 @@ public static class PetFollow
     // The gap to the next turn of a standing pet, both ends included (Random.Next does not reach its upper bound).
     public static int TurnInterval(Random rng) => rng.Next(TurnMinMs, TurnMaxMs + 1);
 
-    // Whether the straight line is 700 px or more: the pet is put back beside the player.
+    // Whether the straight line is 400 px (TeleportDist) or more: the pet is put back beside the player.
     public static bool Away(float x, float y, float ownerX, float ownerY)
     {
         float dx = ownerX - x, dy = ownerY - y;
         return dx * dx + dy * dy >= (float)TeleportDist * TeleportDist;
+    }
+
+    // The ground another player stands on, read from his State (T-20261212142743): a pet that follows a player on another screen has only his
+    // feet to go by, not his mover. His feet are on a foothold when that foothold's line at his column is within a pixel of his height; in the
+    // air (a jump, a fall, a hop) there is no ground, as it is for the mover himself, and a pet then waits and walks to the ground under its spot.
+    public static FootholdItem? OwnerGround(MapData map, float x, float y)
+    {
+        int col = (int)Math.Floor(x);
+        var ground = SceneMath.GroundBelow(map.Footholds, col, (int)Math.Floor(y) - 1);
+        return ground != null && Math.Abs(SceneMath.FootholdY(ground, col) - y) <= 1f ? ground : null;
     }
 
     // One step toward toX: at most WalkSpeed * dt, and it stops on the spot (no step past it, so a settled pet does not shake).
@@ -114,7 +124,7 @@ public static class PetFollow
         var (left, right) = Ends(map, ground, x);
         bool CanDrop(int end)
         {
-            // its own floor is at its feet, so only a line strictly below them is a landing; falling into a pit would end at the 700 px rule
+            // its own floor is at its feet, so only a line strictly below them is a landing; falling into a pit would end at the 400 px rule
             var g = SceneMath.GroundBelow(map.Footholds, end, (int)Math.Ceiling(y) + 1);
             return SceneMath.StopBeforeWall(map.Footholds, x, end, y, PlayerMover.WalkStepUp) == end && g != null && SceneMath.FootholdY(g, end) >= y + 2;
         }
@@ -228,7 +238,7 @@ public static class PetFollow
         return (nx, SceneMath.FootholdY(ground, tx), ground);
     }
 
-    // The safe place for a pet that has to be put beside its owner again (a new map, the player's respawn, the 700 px rule, the moment
+    // The safe place for a pet that has to be put beside its owner again (a new map, the player's respawn, the 400 px rule, the moment
     // a pet is equipped): its spot, on the ground the owner stands on. A spot past the end of his platform is pulled back to that end,
     // so the pet starts on his own platform rather than on another one; only a player in the air has no ground of his own, and then the
     // pet takes the ground under the spot.

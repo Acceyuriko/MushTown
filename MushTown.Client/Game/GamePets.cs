@@ -5,7 +5,7 @@ using MushTown.Shared;
 namespace MushTown.Client;
 
 // The pets beside the player (T-20261212142742): one view per Pet page box, the art of its kind read once, the list the scene draws,
-// and the shots that pose them. The pets are the local player's own; showing them to other players is T-20261212142743.
+// and the shots that pose them. These are the local player's own; the pets of the other players are GamePeerPets (T-20261212142743).
 public partial class MushTownGame
 {
     private readonly List<PetView> _pets = new(); // the live views, in the order they went on, pressed together by list position
@@ -45,21 +45,30 @@ public partial class MushTownGame
     private void AddPet(int slot, CashPiece piece)
     {
         var art = PetArtOf(piece.ItemId);
+        var view = NewPetView(art, piece.ItemId, () => OwnerNow, slot, piece.Uid, _pets.Count);
+        _world.AddChild(view.Owner);
+        _pets.Add(view);
+        foreach (var frames in art.Actions.Values)
+            foreach (var frame in frames) LoadTexture(frame.Image);
+    }
+
+    // One pet view beside the player the master gives (the local player, or a peer: GamePeerPets), on this map, with its burst: put beside him at once
+    // (it never walks in from the corner of the map, and that is not a teleport), straight onto his back when he is on a rope, so the first Update does
+    // not start a burst. The caller adds its object to the tree.
+    private PetView NewPetView(PetArt art, int itemId, Func<PetOwner> master, int slot, int uid, int index)
+    {
         var o = new GameObject();
         var fx = o.Add(new PetTeleportFx()); // stepped before the view, so a teleport started this frame still draws its first frame
-        var view = o.Add(new PetView { Master = () => OwnerNow, Map = () => _map, Teleport = fx, Slot = slot, Index = _pets.Count, Uid = piece.Uid, ItemId = piece.ItemId, Data = art });
-        var owner = OwnerNow;
-        view.Place(owner, false); // beside the player at once: it never walks in from the corner of the map, and is not a teleport
+        var view = o.Add(new PetView { Master = master, Map = () => _map, Teleport = fx, Slot = slot, Index = index, Uid = uid, ItemId = itemId, Data = art });
+        var owner = master();
+        view.Place(owner, false);
         if (owner.OnRope)
         {
             view.OnBack = true; // equipped on a rope: straight onto his back, so the first Update does not start a burst
             view.X = owner.X;
             view.Y = owner.Y;
         }
-        _world.AddChild(o);
-        _pets.Add(view);
-        foreach (var frames in art.Actions.Values)
-            foreach (var frame in frames) LoadTexture(frame.Image);
+        return view;
     }
 
     // A pet beside the cash shop's preview actor (T-20261212200505): the same view and rules as a world pet, but it follows the given
@@ -92,12 +101,13 @@ public partial class MushTownGame
     }
 
     // A new map and a respawn put the pets beside the player and play the teleport burst; equipping one is not a teleport. A pet that
-    // walked after him keeps its place (the walk, the jump and the 700 px rule are PetView's own), and a Teleport or a Blink leaves the
+    // walked after him keeps its place (the walk, the jump and the 400 px rule are PetView's own), and a Teleport or a Blink leaves the
     // pets on their platform: they walk, jump or drop their way back to him (T-20261212142949).
     private void RecoverPets()
     {
         var owner = OwnerNow;
         foreach (var view in _pets) view.Place(owner, true);
+        _petWarp = (_petWarp + 1) % 256; // the peers put our pets beside us with the burst too (PetState carries the count)
     }
 
     // The art of one pet kind, read once (a pet is a few KB of frames and the game shows three at a time).
@@ -129,7 +139,10 @@ public partial class MushTownGame
     private void DrawPet(PetView view, int camX, int camY)
     {
         DrawPetFrame(view, view.Now, camX, camY);
-        if (view.Gear != null) DrawPetFrame(view, view.Gear.Actions[view.Action][view.Frame], camX, camY);
+        // This guard only matters for the pets of other players: their equipment comes from their message and this machine's export, which may lack a frame
+        // (a network input). The equipment of our own pets lines up frame for frame, which the test EighteenGearArtGroups_LineUpFrameForFrameWithTheirPets proves.
+        if (view.Gear != null && view.Gear.Actions.TryGetValue(view.Action, out var gearFrames) && view.Frame < gearFrames.Count)
+            DrawPetFrame(view, gearFrames[view.Frame], camX, camY);
         DrawPetTeleport(view, camX, camY);
     }
 
@@ -182,8 +195,67 @@ public partial class MushTownGame
     // and step the pet until the picture shows the
     // diagonal jump up, the drop off the edge, the jump toward a platform out of reach (it falls back and tries again) or the walk back
     // after a Teleport (T-20261212142949, T-20261214230020). -teleport steps the pet onto the rope's back until the teleport burst is on its
-    // middle frame; -recall moves the player 670 px along the town floor, leaving the pet 710 px behind, and steps the pet until its 700 px
+    // middle frame; -recall moves the player 670 px along the town floor, leaving the pet 710 px behind (over the 400 px rule), and steps the pet until its 400 px
     // recall burst is on the middle frame (T-20261214104050). pet-look-* wears the pet equipment on the same three pets (T-20261212142948).
+    // pet-peer-*: the pets of ANOTHER player on our screen (T-20261212142743). The demo above wore them (the owner's side: his Pet page, the real wear
+    // path). Here his list goes through the wire format (the frame the server relays, read back by the reader NetClient uses), the pets leave this
+    // player, and he becomes peer 2 standing where he stood, with us 150 px to his left; his State goes through ApplyRemote and the list through
+    // ApplyPetState, so every pet in the picture came from the net path and the follow rules of the screen that looks (the owner's screen and
+    // this one are one process here, and the net between them is only the bytes). -stand and -look (-look-generic) stand beside him,
+    // -walk walks him 20 frames (as -walk does for his own pets), -rope hangs him on the rope (the pets go to his back, no burst: the older picture),
+    // -recall puts him 450 px away in one State (his pet stands 40 px behind him: a 490 px line, over the 400 px rule) and steps the pet until its burst is on the middle frame.
+    private void PosePeerPets(string name, Action<float, float> moveTo, Action hangOnRope)
+    {
+        var chara = _save!.Slots[_slot]!;
+        bool rope = name.EndsWith("-rope", StringComparison.Ordinal), recall = name.EndsWith("-recall", StringComparison.Ordinal), walk = name.EndsWith("-walk", StringComparison.Ordinal);
+        if (recall) moveTo(0, 274);
+        if (rope) hangOnRope();
+        byte[] frame = Net.PetStateFrame(new PetStateEvent(2, _petWarp, PetSnapshot().ToArray())); // as the server relays it
+        PetStateEvent heard;
+        using (var ms = new MemoryStream(frame, 5, frame.Length - 5)) // the length header and the type byte, then what NetClient reads
+        using (var r = new BinaryReader(ms))
+            heard = Net.ReadPetState(r, r.ReadInt32());
+        DropPets();
+        for (int i = 0; i < chara.PetSlots!.Count; i++) chara.PetSlots[i] = null; // nothing of ours may bring a pet back into the picture
+        ShowCasterAsPeer(); // peer 2 at the demo's feet, we stand 150 px to his left
+        var peer = _remotes[2];
+        ApplyPetState(heard);
+        var views = peer.Owner.Get<PeerPets>()!.Views;
+        if (views.Count != heard.Pets.Length) throw new InvalidDataException($"{name}: {views.Count} pets came up for a list of {heard.Pets.Length}");
+        void Step(int frames)
+        {
+            for (int i = 0; i < frames; i++) TreeUpdate.UpdateObject(peer.Owner, 1f / 60);
+        }
+        void Send(float x, float y, byte action, byte animFrame) =>
+            ApplyRemote(new RemoteEvent(false, 2, _mapId, x, y, action, animFrame, true));
+        if (rope)
+        {
+            Step(1); // onto his back
+            foreach (var view in views) view.Teleport.Stop();
+        }
+        else if (recall)
+        {
+            moveTo(300, 274); // we stand 150 px to the left of where he lands
+            Send(450, peer.Y, Net.ActStand, 0);
+            for (int i = 0; i < 120 && !(views[0].Teleport.Playing && views[0].Teleport.AgeMs >= 160f); i++) Step(1);
+        }
+        else if (walk)
+        {
+            float x = peer.X;
+            for (int i = 0; i < 20; i++)
+            {
+                x += 140f / 60;
+                var ground = SceneMath.GroundBelow(_map.Footholds, (int)x, (int)peer.Y - 2) ?? throw new InvalidDataException($"{name} needs the ground under {x}");
+                Send(x, SceneMath.FootholdY(ground, (int)x), Net.ActWalk, (byte)(i / 6 % 4));
+                Step(1);
+            }
+            Send(peer.X, peer.Y, Net.ActWalk, 2);
+            moveTo(peer.X - 150, peer.Y);
+        }
+        else Step(20); // a spot past the end of his platform is put back on its edge, and this walks them the last few px out
+        SnapCamera();
+    }
+
     private void PosePetShot(string name)
     {
         var chara = _save!.Slots[_slot]!;
@@ -197,7 +269,7 @@ public partial class MushTownGame
             PetEquipment.Wear(chara, chara.CashPieces!.Last().Uid);
         }
         SyncPets(); // three views, each beside the player already
-        if (name.StartsWith("pet-look-", StringComparison.Ordinal))
+        if (name.StartsWith("pet-look-", StringComparison.Ordinal) || name.StartsWith("pet-peer-look", StringComparison.Ordinal))
         {
             // The equipment goes on through the real Pet page path (T-20261212142948): each pet wears the piece of its own set, or all three
             // wear the Luna Crystal Key (-generic). A piece that does not fit its pet is a broken pose, not a picture without equipment.
@@ -236,6 +308,11 @@ public partial class MushTownGame
             _mover.FacingRight = true;
             _shownAction = _mover.Action = "rope";
             _frame = 0;
+        }
+        if (name.StartsWith("pet-peer-", StringComparison.Ordinal))
+        {
+            PosePeerPets(name, MoveTo, HangOnRope);
+            return;
         }
         if (name.StartsWith("pet-pickup-fly", StringComparison.Ordinal))
         {
@@ -336,7 +413,7 @@ public partial class MushTownGame
         }
         if (name.EndsWith("-recall"))
         {
-            // 700 px is a teleport: start at -130 on the town floor with the pet on its spot at -170, move the player to 540 (710 px away),
+            // 400 px or more is a teleport: start at -130 on the town floor with the pet on its spot at -170, move the player to 540 (710 px away),
             // and stop on the burst's middle frame (160..250 ms).
             MoveTo(-130, 274);
             _pets[0].Place(OwnerNow, false); // exactly on its spot; this placing is not a teleport

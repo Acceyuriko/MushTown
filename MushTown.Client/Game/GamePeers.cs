@@ -36,6 +36,7 @@ public partial class MushTownGame
             var plate = o.Add(new PlateArt());
             o.Add(new FloatBubble());
             o.Add(new DeathState());
+            o.Add(new PeerPets());
             _world.AddChild(o);
             _remotes[e.Id] = p;
             if (_names.TryGetValue(e.Id, out var n)) { plate.HasName = true; plate.Name = n.Name; plate.Plate = n.Plate; }
@@ -112,7 +113,10 @@ public partial class MushTownGame
         if (_network.Client != null)
         {
             if (_network.Client.Connected)
+            {
                 _network.SendState(_mapId, _mover.X, _mover.Y, Net.ActionCode(_mover.Action), (byte)_frame, _mover.FacingRight, OwnFaded, _death.Dead); // Ethereal Form: the others draw us see-through
+                SendPetState(); // after our State: the server places the list by it
+            }
             DrainAppearances(); // before states: a new PeerArt takes its look from the table
             while (_network.TryTake(out var e))
                 if (e.Gone)
@@ -121,6 +125,8 @@ public partial class MushTownGame
                     RemovePeer(e.Id); // peer on another map: not shown here
                 else if (e.Frame < _charas[(0, Net.ActionName(e.Action))].Frames.Count)
                     ApplyRemote(e); // bad frame: not ours, drop it
+            while (_network.TryTakePetState(out var pets))
+                ApplyPetState(pets); // after the States: a list for a peer that has none yet is dropped, and his next one follows
             DrainSocialNet();
             while (_network.TryTakeMob(out var m))
             {

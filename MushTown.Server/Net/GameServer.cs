@@ -259,7 +259,7 @@ public sealed partial class GameServer : IDisposable
         if (had) Broadcast(Net.Encode(Net.Leave, w => w.Write(id)));
     }
 
-    // Clients send State, Attack, Build, SkillCast, Pickup, Name, Appearance,
+    // Clients send State, Attack, Build, SkillCast, Pickup, Name, Appearance, PetState,
     // Chat, CashShop, Died, Revived, the quest trio (Sync/Accept/Complete) and the party
     // messages; anything else means a foreign client.
     // The map id only detects switches (each client filters by its own map).
@@ -327,6 +327,11 @@ public sealed partial class GameServer : IDisposable
         if (payload[0] == Net.Appearance)
         {
             OnAppearance(id, payload);
+            return;
+        }
+        if (payload[0] == Net.PetState)
+        {
+            OnPetState(id, payload);
             return;
         }
         if (payload[0] == Net.Chat)

@@ -41,6 +41,7 @@ public sealed class NetClient : IDisposable
     private readonly ConcurrentQueue<DropEvent> _dropEvents = new();
     private readonly ConcurrentQueue<NameEvent> _nameEvents = new();
     private readonly ConcurrentQueue<AppearanceEvent> _appearanceEvents = new();
+    private readonly ConcurrentQueue<PetStateEvent> _petStateEvents = new();
     private readonly ConcurrentQueue<QuestEvent> _questEvents = new();
     private readonly ConcurrentQueue<ChatEvent> _chatEvents = new();
     private readonly ConcurrentQueue<PartyEvent> _partyEvents = new();
@@ -227,6 +228,14 @@ public sealed class NetClient : IDisposable
                 chara.CashWorn ?? new List<int>(), chara.WornIds())));
     }
 
+    // Our pets (T-20261212142743): which ones are out and what they wear, in the order they went on; warp counts our teleports of them. The peers
+    // run the follow rules themselves, so no place goes with it (see PetStateSync for when it is sent).
+    public void SendPetState(int warp, IReadOnlyList<PetStateEntry> pets)
+    {
+        if (!Connected) return;
+        SendFrame(Net.Encode(Net.PetState, w => Net.WritePetState(w, warp, pets)));
+    }
+
     // Our name + plate, so peers draw our tag (sent on connect, re-sent on ring change).
     public void SendName(string name, int plate)
     {
@@ -391,6 +400,8 @@ public sealed class NetClient : IDisposable
 
     public bool TryTakeAppearance(out AppearanceEvent e) => _appearanceEvents.TryDequeue(out e);
 
+    public bool TryTakePetState(out PetStateEvent e) => _petStateEvents.TryDequeue(out e);
+
     public bool TryTakeQuest(out QuestEvent e) => _questEvents.TryDequeue(out e);
 
     public bool TryTakeChat(out ChatEvent e) => _chatEvents.TryDequeue(out e);
@@ -529,6 +540,22 @@ public sealed class NetClient : IDisposable
                 using var r = new BinaryReader(ms);
                 int id = r.ReadInt32();
                 _appearanceEvents.Enqueue(Net.ReadAppearance(r, id));
+            }
+            catch (Exception ex) when (ex is IOException or FormatException) // malformed frames are ignored, never fatal
+            {
+                _log($"bad message (type {p[0]}, {p.Length} bytes), ignored");
+            }
+        }
+        else if (p[0] == Net.PetState)
+        {
+            try
+            {
+                using var ms = new MemoryStream(p, 1, p.Length - 1);
+                using var r = new BinaryReader(ms);
+                int id = r.ReadInt32();
+                var state = Net.ReadPetState(r, id);
+                if (ms.Position != ms.Length) throw new FormatException("bytes left after the pets");
+                _petStateEvents.Enqueue(state);
             }
             catch (Exception ex) when (ex is IOException or FormatException) // malformed frames are ignored, never fatal
             {

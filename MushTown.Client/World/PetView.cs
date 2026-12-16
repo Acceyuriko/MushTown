@@ -57,7 +57,7 @@ internal sealed class PetView : Component
         {
             // The pet does not climb (the user's rule): it rides on the player's own spot, so the three are one pile there and the hang art
             // of the one drawn last covers the others (only that one shows, which is what the user asked for). Going onto him is a
-            // teleport like the 700 px recall (T-20261214104050); staying on his back while he climbs is not, so only the first frame starts it.
+            // teleport like the 400 px recall (T-20261214104050); staying on his back while he climbs is not, so only the first frame starts it.
             if (!OnBack) Teleport.Start();
             Ground = null;
             OnBack = true;
@@ -76,7 +76,7 @@ internal sealed class PetView : Component
         bool wasOnBack = OnBack;
         OnBack = false;
         bool away = PetFollow.Away(X, Y, owner.X, owner.Y);
-        // no ground yet, or a straight line of 700 px: back beside him. Coming off the rope is a teleport too; having no ground is not.
+        // no ground yet, or a straight line of 400 px: back beside him. Coming off the rope is a teleport too; having no ground is not.
         if ((!_air && Ground == null) || away) Place(owner, wasOnBack || away);
         if (_air)
         {
@@ -148,7 +148,7 @@ internal sealed class PetView : Component
         Play("stand0", dt);
     }
 
-    // Beside the player at once: on his ground (the safe landing of a new map, a respawn, the 700 px recall, the moment a pet is equipped,
+    // Beside the player at once: on his ground (the safe landing of a new map, a respawn, the 400 px recall, the moment a pet is equipped,
     // and the moment it comes off the rope). teleport starts the Teleport effect at its feet (T-20261214104050); any other placement stops
     // a burst still playing: being equipped and having no ground yet are no teleport. A pet with no ground is put there every frame, so the
     // standing loop keeps playing instead of being held on its first frame.

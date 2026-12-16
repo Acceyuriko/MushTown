@@ -3,7 +3,7 @@ using MushTown.Shared;
 namespace MushTown.Tests;
 
 // Where a pet stands beside the player, how it walks there and when it is put back (PetFollow, T-20261212142742): the sides, the
-// 700 px straight line, the slope, the end of the platform, and the safe spot of a new map or a Teleport.
+// 400 px straight line, the slope, the end of the platform, and the safe spot of a new map or a Teleport.
 [TestClass]
 public class PetFollowTests
 {
@@ -61,16 +61,18 @@ public class PetFollowTests
         Assert.IsTrue(max - min > 1000, $"the gap is not one number: {min}..{max}");
     }
 
-    // The user's rule is the straight line between the two feet: 700 px or more puts the pet back, whatever the direction.
+    // The user's rule is the straight line between the two feet: 400 px or more puts the pet back, whatever the direction (the user cut the old, wider
+    // range down to 400 on 2026-12-16).
     [TestMethod]
-    public void TheDistance_IsTheStraightLine_And700PutsThePetBack()
+    public void TheDistance_IsTheStraightLine_And400PutsThePetBack()
     {
-        Assert.IsFalse(PetFollow.Away(0, 0, 699, 0));
-        Assert.IsTrue(PetFollow.Away(0, 0, 700, 0));
-        Assert.IsTrue(PetFollow.Away(0, 0, -700, 0));
-        Assert.IsTrue(PetFollow.Away(0, 0, 0, 700), "the height alone counts");
-        Assert.IsFalse(PetFollow.Away(0, 0, 490, 490)); // 693 px
-        Assert.IsTrue(PetFollow.Away(0, 0, 500, 500));  // 707 px
+        Assert.AreEqual(400, PetFollow.TeleportDist);
+        Assert.IsFalse(PetFollow.Away(0, 0, 399, 0));
+        Assert.IsTrue(PetFollow.Away(0, 0, 400, 0));
+        Assert.IsTrue(PetFollow.Away(0, 0, -400, 0));
+        Assert.IsTrue(PetFollow.Away(0, 0, 0, 400), "the height alone counts");
+        Assert.IsFalse(PetFollow.Away(0, 0, 280, 280)); // 396 px
+        Assert.IsTrue(PetFollow.Away(0, 0, 290, 290));  // 410 px
     }
 
     [TestMethod]
@@ -258,7 +260,7 @@ public class PetFollowTests
 
     // The user's rule (T-20261214230020): when the jump cannot land on his platform the pet jumps anyway, comes down on its own floor,
     // walks back to its spot and tries again, without the owner moving. A 275 px step is out of the 75.1 px jump; the pet is not put
-    // beside him either (275 px is under the 700 px rule).
+    // beside him either (275 px is under the 400 px rule).
     [TestMethod]
     public void TheCross_KeepsTryingAfterEveryLanding_WithoutTheOwnerMoving()
     {
@@ -277,7 +279,7 @@ public class PetFollowTests
         var (_, y2, g2, _) = Jump(map, wx, wy, 1);
         Assert.AreSame(low, g2, "the second try lands back on its own floor again");
         Assert.AreEqual(400f, y2);
-        Assert.IsFalse(PetFollow.Away(80, 400, 120, 125), "275 px is under 700: it is not put back beside him");
+        Assert.IsFalse(PetFollow.Away(80, 400, 120, 125), "275 px is under 400: it is not put back beside him");
     }
 
     // The three kinds of a jump that cannot land on his platform: a vertical step too high, his platform not over the pet's column,
@@ -312,7 +314,7 @@ public class PetFollowTests
             "from the intermediate platform it still cannot land on his, so it tries again");
     }
 
-    // Over that edge there is nothing to come down on: it waits at the edge instead of falling into the pit, where the 700 px rule would
+    // Over that edge there is nothing to come down on: it waits at the edge instead of falling into the pit, where the 400 px rule would
     // put it back beside the player, which is the placing the ticket takes out. The floor below covers the middle of the ledge only, so
     // neither end has a landing.
     [TestMethod]
@@ -397,16 +399,16 @@ public class PetFollowTests
         Assert.AreEqual(PetFollow.PetCross.Wait, Move(pit, ledge, pit.Footholds[1], 60, 140, 40, 200), "neither end has a floor");
     }
 
-    // A vertical Teleport of 275 px is out of the jump's reach: the pet still jumps toward his platform, and under 700 px the pet is not
+    // A vertical Teleport of 275 px is out of the jump's reach: the pet still jumps toward his platform, and under 400 px the pet is not
     // put beside him either. It keeps trying (T-20261214230020); following him up there would need the pet's own teleport (T-20261214104050).
     [TestMethod]
-    public void TheCross_OfAVerticalTeleportOverTheJump_Tries_AndThe700RuleLeavesItThere()
+    public void TheCross_OfAVerticalTeleportOverTheJump_Tries_AndThe400RuleLeavesItThere()
     {
         var low = Fh(0, 400, 200, 400);
         var high = Fh(0, 125, 200, 125); // 275 px up
         var map = Map(low, high);
         Assert.AreEqual(PetFollow.PetCross.TryJump, Move(map, low, high, 90, 400, 120, 125), "275 px is over the jump: it tries");
-        Assert.IsFalse(PetFollow.Away(90, 400, 120, 125), "and 275 px is under 700: it is not put back beside him");
+        Assert.IsFalse(PetFollow.Away(90, 400, 120, 125), "and 275 px is under 400: it is not put back beside him");
     }
 
     // The jump's top is the player's normal jump, 75.1 px: a 75 px step is reached and landed on, a 76 px step is out of reach, and

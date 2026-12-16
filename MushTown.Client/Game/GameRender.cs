@@ -42,6 +42,7 @@ public partial class MushTownGame
             int rx = (int)Math.Floor(r.Death.Dead ? r.Death.X : r.X);
             int ry = (int)Math.Floor(r.Death.Dead ? r.Death.GroundY : r.Y);
             var plate = r.Owner.Get<PlateArt>()!; // spawn always hangs one
+            AddPetDraws(draws, r.Owner.Get<PeerPets>()!.Views, ry); // his pets follow his feet (T-20261212142743)
             draws.Add((ry, ActorLayer.Avatar, () =>
             {
                 int centerX;
@@ -73,14 +74,7 @@ public partial class MushTownGame
             var m = _mobs[uid];
             draws.Add(((int)Math.Floor(m.Y), ActorLayer.Mob, () => DrawMob(uid, m)));
         }
-        // on the ground behind the characters on its own line; on his back on his line and in front of him (PetOnBack). Walked back to
-        // front, because the three on his back share one line: the pet added last draws in front, and the first pet (nearest him) is last.
-        for (int i = _pets.Count - 1; i >= 0; i--)
-        {
-            var pet = _pets[i];
-            draws.Add(pet.OnBack ? (feetY, ActorLayer.PetOnBack, () => DrawPet(pet, _camera.X, _camera.Y))
-                                 : (ActorOrder.Line(pet.Y), ActorLayer.Pet, () => DrawPet(pet, _camera.X, _camera.Y)));
-        }
+        AddPetDraws(draws, _pets, feetY); // ours; the pets of each peer are added with him above
         foreach (int uid in _drops.Keys.OrderBy(u => u))
         {
             var d = _drops[uid];

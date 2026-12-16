@@ -71,6 +71,13 @@ public static class Net
     // the client's now, so both numbers are free on the wire and must stay unused.
     public const byte WorldRates = 59; // server -> client: byte meso, byte exp, byte drop
     public const byte PetPickup = 60; // client -> server: int uid, float petX, float petY (the pet's view; server checks the drop and the widest legal box)
+    // PetState (T-20261212142743), client -> server: byte warp, byte count (0..3), then count * (int petItemId, int gearItemId). The server adds int id first and relays it to the
+    // same map, and stores nothing. It says which pets the player has out and what they wear. Where they stand and how they move is not sent: every client that sees the owner
+    // runs the pets' follow rules on his State (PetFollow).
+    // The owner sends it when the list changes, and again every PetStateSync.KeepAliveMs while he has a pet (a newcomer, or a peer back from another map, gets the list within
+    // that time). Count 0 = all taken back, sent once.
+    // warp counts the owner's teleports of his pets (a new map, a respawn): the other end puts the pets beside him with the burst when it changes.
+    public const byte PetState = 61;
 
     // A meso drop rides DropItem with tab 4: itemId holds the high 32 bits and
     // count the low 32, so the amount stays one long without a new command.
@@ -274,6 +281,37 @@ public static class Net
             PassiveValues.From(items));
     }
 
+    // The PetState body, without a player id: the owner writes it, the server reads it, prepends the id and relays it. Pet ids are item ids (the pet), gear 0 = none.
+    public static void WritePetState(BinaryWriter w, int warp, IReadOnlyList<PetStateEntry> pets)
+    {
+        w.Write((byte)warp);
+        w.Write((byte)pets.Count);
+        foreach (var pet in pets)
+        {
+            w.Write(pet.Pet);
+            w.Write(pet.Gear);
+        }
+    }
+
+    // The body must be read to its end: the caller checks the reader has no bytes left. A count over PetEquipment.Capacity fails before anything allocates.
+    public static PetStateEvent ReadPetState(BinaryReader r, int id)
+    {
+        int warp = r.ReadByte();
+        int count = r.ReadByte();
+        if (count > PetEquipment.Capacity) throw new FormatException($"bad pet count {count}");
+        var pets = new PetStateEntry[count];
+        for (int i = 0; i < count; i++) pets[i] = new PetStateEntry(r.ReadInt32(), r.ReadInt32());
+        return new PetStateEvent(id, warp, pets);
+    }
+
+    // The frame as the server relays it: the owner's id, then the body. (The client sends the body alone: NetClient.SendPetState.)
+    public static byte[] PetStateFrame(PetStateEvent e) =>
+        Encode(PetState, w =>
+        {
+            w.Write(e.Id);
+            WritePetState(w, e.Warp, e.Pets);
+        });
+
     // The relayed frame: the sender id, then the same body.
     public static byte[] AppearanceFrame(AppearanceEvent a) =>
         Encode(Appearance, w =>
@@ -296,6 +334,12 @@ public readonly record struct NameEvent(int Id, string Name, int Plate);
 // it on connect and after every look change; the server relays it with the
 // sender id. Missing lists are empty, never null.
 public readonly record struct AppearanceEvent(int Id, int Skin, int Hair, int Face, int[] CashWorn, int[] Equips);
+
+// One pet an owner has out: its item id and the pet equipment it wears (0 = none).
+public readonly record struct PetStateEntry(int Pet, int Gear);
+
+// One peer's pets for the game loop (T-20261212142743): in the order they went on beside him, and the warp count of his teleports of them. Missing = no pets.
+public readonly record struct PetStateEvent(int Id, int Warp, PetStateEntry[] Pets);
 
 // One mob event from the server: a spawn (Spawn true, Mob/MaxHp set, HpLeft
 // is the live HP) or a hit (Spawn false, Damage/HpLeft set, HpLeft 0 means dead).

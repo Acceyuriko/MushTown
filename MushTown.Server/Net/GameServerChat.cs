@@ -3,7 +3,7 @@ using MushTown.Shared;
 namespace MushTown.Server;
 
 // The chat line, the name tags and the looks of the clients: what the server stores for each client (name and plate, look) so a newcomer and a map entry can replay them, and what it relays
-// (a chat line to every client, a look to the same map).
+// (a chat line to every client, a look and the pets to the same map; the pets are not stored).
 public sealed partial class GameServer
 {
     private readonly Dictionary<int, (string name, int plate)> _names = new(); // name tags per client (missing = CLI session)
@@ -29,6 +29,31 @@ public sealed partial class GameServer
         lock (_mobLock)
         {
             _appearances[id] = look;
+            if (_mobs.Players.TryGetPos(id, out var p)) SendToMap(p.map, frame, id);
+        }
+    }
+
+    // A client's pets (T-20261212142743): the list is relayed with the sender's id to the others on its map, and stored nowhere, so a client that
+    // leaves, switches map or drops needs nothing cleaned here (the others clear its pets with the peer). A client that has not sent a State yet has
+    // no map: its list is dropped, and the next one (it resends every PetStateSync.KeepAliveMs) arrives after the State. A body that is not exactly
+    // the layout (a bad count, a cut or a longer body) is a foreign client or another version: the connection is dropped, like a bad look.
+    private void OnPetState(int id, byte[] payload)
+    {
+        PetStateEvent state;
+        try
+        {
+            using var ms = new MemoryStream(payload, 1, payload.Length - 1);
+            using var r = new BinaryReader(ms);
+            state = Net.ReadPetState(r, id);
+            if (ms.Position != ms.Length) throw new FormatException("bytes left after the pets");
+        }
+        catch (Exception ex) when (ex is IOException or FormatException)
+        {
+            throw new InvalidDataException($"bad pet state from {id} ({ex.Message})");
+        }
+        byte[] frame = Net.PetStateFrame(state);
+        lock (_mobLock)
+        {
             if (_mobs.Players.TryGetPos(id, out var p)) SendToMap(p.map, frame, id);
         }
     }

@@ -748,7 +748,7 @@ public class LiveSessionTests
     }
 
     // The pets in the world (T-20261212142742): a pet on the Pet page stands beside the player, walks after him and turns, rides on his
-    // back while he is on a rope, is put back beside him by a 700 px gap and by a map change, and leaves no view when it is taken back.
+    // back while he is on a rope, is put back beside him by a 400 px gap and by a map change, and leaves no view when it is taken back.
     [TestMethod]
     public void PetsStandBesideThePlayerFollowHimAndRideOnHisBack()
     {
@@ -874,7 +874,7 @@ public class LiveSessionTests
                 Assert.AreEqual(2, pets.Count, "a pet taken back leaves no view behind");
                 Assert.IsNull(pets.FirstOrDefault(p => p.Slot == 1));
 
-                // Off the rope, a straight line just under 700 px is walked, and one over it puts the pet back beside him.
+                // Off the rope, a straight line just under 400 px is walked, and one over it puts the pet back beside him.
                 mover.Climb = null;
                 Frame(game);
                 Assert.IsNotNull(left.Ground, "back on the ground it stands again");
@@ -886,16 +886,16 @@ public class LiveSessionTests
                     mover.Ground = SceneMath.ArrivalGround(game.GameMap.Footholds, (int)mover.X, (int)mover.Y);
                     mover.Y = SceneMath.FootholdY(mover.Ground!, (int)mover.X);
                 }
-                BringTo(home - 720); // the pet stands 40 px out: a 680 px straight line
+                BringTo(home - 420); // the pet stands 40 px out: a 380 px straight line
                 Frame(game);
-                Assert.AreEqual("move", left.Action, "under 700 px it walks");
+                Assert.AreEqual("move", left.Action, "under 400 px it walks");
                 Assert.IsTrue(left.X > mover.X + PetFollow.SideGap + 20, "and it does not jump to him");
-                BringTo(home - 780); // now 740 px
+                BringTo(home - 480); // now 440 px
                 Frame(game);
-                Assert.AreEqual(mover.X - PetFollow.SideGap, left.X, 0.01f, "700 px or more: it is back beside him");
+                Assert.AreEqual(mover.X - PetFollow.SideGap, left.X, 0.01f, "400 px or more: it is back beside him");
                 Assert.AreEqual(SceneMath.FootholdY(left.Ground!, (int)left.X), (int)left.Y);
                 for (int i = 0; i < 29; i++) Frame(game);
-                Assert.IsFalse(left.Teleport.Playing, "the 700 px burst has played out");
+                Assert.IsFalse(left.Teleport.Playing, "the 400 px burst has played out");
                 Call(game, "TravelTo", 1000000);
                 Frame(game);
                 Assert.AreEqual(2, pets.Count, "the new map shows the same pets");
@@ -1026,7 +1026,7 @@ public class LiveSessionTests
         finally { Directory.Delete(dir, true); }
     }
 
-    // The user's rule (T-20261214230020): when the pet cannot walk or jump to the player's platform, and the player is under 700 px away, it
+    // The user's rule (T-20261214230020): when the pet cannot walk or jump to the player's platform, and the player is under 400 px away, it
     // keeps trying. After every landing it walks back to its spot and jumps toward him again, without him moving; the three cases are the
     // 1010000 shapes of the ticket: a vertical step too high (95 -> -85, 180 px; the map has no 275 px pair), his platform not over the
     // pet's column (the -85 floor begins at 231, the pet at 191), and an intermediate 95 floor that catches it on the way. It never stops.
@@ -1167,11 +1167,11 @@ public class LiveSessionTests
         finally { Directory.Delete(dir, true); }
     }
 
-    // The pet's teleport burst and the stops that do not use it (T-20261214104050). The 700 px recall, the rope (up and down) and a new map
+    // The pet's teleport burst and the stops that do not use it (T-20261214104050). The 400 px recall, the rope (up and down) and a new map
     // are true teleports: the pet appears at its new spot and the five-frame burst (460 ms) plays at its feet, once. The player's own
     // Teleport is not: the pet walks to him on the same floor, and across floors it jumps and keeps trying, both without a burst.
     [TestMethod]
-    public void PetTeleportEffect_PlaysOnThe700PxRecall_AndLasts460Ms()
+    public void PetTeleportEffect_PlaysOnThe400PxRecall_AndLasts460Ms()
     {
         const int pet = 5002197;
         string dir = NewData(1000000);
@@ -1199,7 +1199,7 @@ public class LiveSessionTests
                 var view = pets.Single(p => p.Slot == 0);
                 Assert.AreEqual(580f, view.X, 0.01f, "it stands beside him at 620");
                 Assert.IsFalse(view.Teleport.Playing, "being equipped is not a teleport");
-                StandOn(-130, 274); // 710 px away: the 700 px recall
+                StandOn(-130, 274); // 710 px away: over the 400 px recall
                 Frame(game);
                 Assert.AreEqual(-170f, view.X, 0.01f, "it is put at its new spot beside him");
                 Assert.IsTrue(view.Teleport.Playing, "the burst starts at its feet");

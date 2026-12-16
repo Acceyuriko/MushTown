@@ -24,7 +24,9 @@ using MushTown.Exporter;
 // so their first argument is their own.
 //
 // Rerun after you pull a change (the client stops at start when a file is missing or old):
-//   panel cashshop - refresh pet descriptions after the Pet slots were added (pets are not yet visible in the world).
+//   panel cashshop - the pet and pet equipment descriptions now say that other players see the pets and the worn equipment and do not get the Attack bonus (T-20261212142743:
+//                   pets are shown to the other players). Rerun after this change; it only rewrites the descriptions in assets/item/<pet and pet equipment id>.json.
+//   panel cashshop - refresh pet descriptions after the Pet slots were added.
 //   panel cashshop - the pet and pet equipment descriptions now say what the set bonus (+8/+18/+36) and the worn equipment give, and that the equipment
 //                   shows on its pet (T-20261212142948). Rerun after this change. The worn equipment is drawn from assets/pet/equip/<equip>/<pet>/art.json (the `petart` command); its art did not change.
 //   panel cashshop - exports the nine Luna Petit pets, seven pet equips and their WZ icons and compatibility; its description now

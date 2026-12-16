@@ -96,8 +96,15 @@ CultureInfo.CurrentCulture = CultureInfo.InvariantCulture;
 // falling off the -85 floor toward him (--map 1010000), pet-try it jumping toward the 95 floor 120 px above the 215 floor (out of the
 // 75.1 px jump) and falling back to try again, pet-back (--map 1000000) it walking after a Teleport across the town floor; pet-follow-teleport
 // (--map 1010000) it going onto the rope's back with its teleport burst on the middle frame, pet-follow-recall (--map 1000000) it recalled
-// beside the player 710 px away with the same burst. The exact name pet-pickup poses the three pets with three drops resting on the demo's
+// beside the player 710 px away (over the 400 px rule) with the same burst. The exact name pet-pickup poses the three pets with three drops resting on the demo's
 // ground and the bag open for the DEMO DATA mark (T-20261215142552); the automatic pickup is proved by the frame-step tests, not by this picture.
+// A world shot whose filename starts pet-peer- shows the pets of ANOTHER player on our screen (T-20261212142743; --shot never touches the net, so his list goes through the real
+// frame instead): the demo wears the pets through the Pet page, his list is encoded as the frame the server relays and read back by the reader NetClient uses, the pets leave the
+// demo, and the demo becomes peer 2 (150 px to the left of us, plate "peer") whose State goes through ApplyRemote and whose list goes through ApplyPetState, so every pet in the picture
+// came from the net path and runs the follow rules of the screen that looks. pet-peer-stand the three pets (Dusk, Mazurka, Florian) standing beside him, pet-peer-walk him walking
+// 20 frames with them after him, pet-peer-look (-generic) the same three wearing their own pieces (the Luna Crystal Key), pet-peer-rope (--map 1010000) him on the rope with the pets
+// on his back, pet-peer-recall (--map 1000000) him 450 px away in one State: one pet (Dusk) is put beside him with its teleport burst on the middle frame (the 400 px rule, T-20261212142743).
+// The place of a pet on another player's screen can differ from the owner's own screen: only the list of pets and what they wear is sent, not where they stand.
 // --screen stat200 with a filename that starts pet-stat wears the same three pets with their own pieces: the stat window shows their set total (three sets of one
 // pet each: 8 + 8 + 8) and the pieces (10 + 10 + 10) in ATT and Magic ATT; any other stat200 name shows the character without pets (T-20261212142948).
 // The panel numbers are scaled up by the character's attack percent: the raw increase is 54 (8 x 3 + 10 x 3). That 1, 2 and 3 different pets of one set give 8, 18 and 36

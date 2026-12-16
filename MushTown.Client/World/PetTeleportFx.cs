@@ -3,7 +3,7 @@ using MushTown.Shared;
 namespace MushTown.Client;
 
 // The teleport burst of a pet (T-20261214104050): the five frames of Effect/PetEff.img/Basic/Teleport, 80/80/90/100/110 ms = 460 ms, at
-// the pet's feet when a teleport puts it at a new place (the 700 px recall, onto or off the rope's back, a new map, a respawn). 未核实: the
+// the pet's feet when a teleport puts it at a new place (the 400 px recall, onto or off the rope's back, a new map, a respawn). 未核实: the
 // WZ has no field that says these frames are the pet's teleport, no z ordering, and no foot anchor beyond the origin; that reading of the
 // art is ours (the origin (25,42)..(36,53) sits at the pet's feet). Drawn by GamePets.DrawPet right after the pet's frame, on the pet's
 // own layer (Pet, or PetOnBack on a climbing player); on the ground the character layer still covers it.
