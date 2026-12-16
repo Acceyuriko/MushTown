@@ -362,8 +362,8 @@ public sealed class EquipWindow : UiWindow
             var pet = PetEquipment.At(chara, i);
             if (pet == null) AddPetLabel(root, PetSlotBox(i), "ui/equip_petlabel_pet.png");
             if (pet?.Gear == null) AddPetLabel(root, PetGearBox(i), "ui/equip_petlabel_acc.png");
-            if (pet?.PetSkillAutoHp != true) AddPetLabel(root, PetSkillBox(i, true), "ui/equip_petlabel_skill.png");
-            if (pet?.PetSkillLongRange != true) AddPetLabel(root, PetSkillBox(i, false), "ui/equip_petlabel_skill.png");
+            if (pet == null || pet.PetSkillAutoHpHidden) AddPetLabel(root, PetSkillBox(i, true), "ui/equip_petlabel_skill.png");
+            if (pet == null || pet.PetSkillLongRangeHidden) AddPetLabel(root, PetSkillBox(i, false), "ui/equip_petlabel_skill.png");
         }
     }
 
@@ -376,7 +376,7 @@ public sealed class EquipWindow : UiWindow
         root.AddChild(o);
     }
 
-    // The two PET SKILL boxes of each pet: a click toggles one fixed icon. Only the icon is registered; the pet already has
+    // The two PET SKILL boxes of each pet: both fixed icons show by default, and a click hides or shows one again. The pet already has
     // both effects (auto HP potion and its pickup radius). Unverified: the official client may not show a pet's built-in
     // skills in these cells; this placement is the user's requested behavior, not an official restoration.
     // WZ has no node that says whether the official client shows a pet's built-in skills in these cells.
@@ -390,7 +390,7 @@ public sealed class EquipWindow : UiWindow
             {
                 int slot = i;
                 bool hp = autoHp;
-                bool on = autoHp ? pet.PetSkillAutoHp : pet.PetSkillLongRange;
+                bool on = !(autoHp ? pet.PetSkillAutoHpHidden : pet.PetSkillLongRangeHidden);
                 if (on)
                 {
                     var icon = new GameObject { NoHit = true };
@@ -410,8 +410,8 @@ public sealed class EquipWindow : UiWindow
     {
         if (_game.PetHandBusy) return;
         if (_game.Chara is not { } chara || PetEquipment.At(chara, slot) is not { } pet) return;
-        if (autoHp) pet.PetSkillAutoHp = !pet.PetSkillAutoHp;
-        else pet.PetSkillLongRange = !pet.PetSkillLongRange;
+        if (autoHp) pet.PetSkillAutoHpHidden = !pet.PetSkillAutoHpHidden;
+        else pet.PetSkillLongRangeHidden = !pet.PetSkillLongRangeHidden;
         _game.SaveEquipChange();
         Dirty = true;
     }

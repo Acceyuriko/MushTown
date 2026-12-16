@@ -122,10 +122,10 @@ public class PetPageTests
         {
             AddPet(rig);
             Rebuild(rig);
-            AssertLabels(rig, 2, 3, 6);
+            AssertLabels(rig, 2, 3, 4); // the pet's two PET SKILL boxes hold their default icons
             AddGear(rig);
             Rebuild(rig);
-            AssertLabels(rig, 2, 2, 6);
+            AssertLabels(rig, 2, 2, 4);
 
             Assert.IsTrue(PetEquipment.TakeOff(rig.Chara, 0));
             Rebuild(rig);
@@ -152,37 +152,36 @@ public class PetPageTests
     }
 
     [TestMethod]
-    public void PetSkillIconsToggleHideOnlyTheirLabelAndStayInTheSave()
+    public void PetSkillIconsShowByDefault_AClickHidesOrShowsOneAgain_AndTheChoiceStaysInTheSave()
     {
         var rig = Setup();
         using (rig.Game)
         {
             AddPet(rig);
             Rebuild(rig);
-            AssertLabels(rig, 2, 3, 6);
-            Assert.AreEqual(0, Paints(rig).Count(p => p.Art.StartsWith("ui/equip_petskill_", StringComparison.Ordinal)));
-
-            ClickSkill(rig, autoHp: true);
+            // Both icons are there the moment the pet is on the page: no click, and no PET SKILL label for the pet's own two boxes.
+            AssertLabels(rig, 2, 3, 4);
             var pet = PetEquipment.At(rig.Chara, 0)!;
-            Assert.IsTrue(pet.PetSkillAutoHp, "the click registered auto HP potion");
-            Assert.IsFalse(pet.PetSkillLongRange);
-            AssertLabels(rig, 2, 3, 5);
             var autoIcons = Paints(rig).Where(p => p.Art == "ui/equip_petskill_autohp.png").ToList();
             Assert.AreEqual(1, autoIcons.Count);
             Assert.AreEqual(new Rectangle(PetX, SkillY, Size, Size), autoIcons[0].Box);
             Assert.AreEqual(5, autoIcons[0].X, "the 32x32 icon draws at +5 in the box");
             Assert.AreEqual(5, autoIcons[0].Y);
-
-            ClickSkill(rig, autoHp: false);
-            Assert.IsTrue(pet.PetSkillLongRange, "the click registered expanded pickup range");
-            AssertLabels(rig, 2, 3, 4);
             var longIcons = Paints(rig).Where(p => p.Art == "ui/equip_petskill_longrange.png").ToList();
             Assert.AreEqual(1, longIcons.Count);
             Assert.AreEqual(new Rectangle(GearX, SkillY, Size, Size), longIcons[0].Box);
             Assert.AreEqual(5, longIcons[0].X);
             Assert.AreEqual(5, longIcons[0].Y);
 
-            // Both flags save and load with the pet's own CASH piece.
+            // A click hides one icon and brings back only that cell's label.
+            ClickSkill(rig, autoHp: true);
+            Assert.IsTrue(pet.PetSkillAutoHpHidden);
+            Assert.IsFalse(pet.PetSkillLongRangeHidden);
+            AssertLabels(rig, 2, 3, 5);
+            Assert.AreEqual(0, Paints(rig).Count(p => p.Art == "ui/equip_petskill_autohp.png"));
+            Assert.AreEqual(1, Paints(rig).Count(p => p.Art == "ui/equip_petskill_longrange.png"));
+
+            // The choice saves and loads with the pet's own CASH piece.
             string path = Path.Combine(Path.GetTempPath(), $"mushtown-pet-skill-{Guid.NewGuid():N}.json");
             try
             {
@@ -190,18 +189,34 @@ public class PetPageTests
                 store.Saves[0]!.Slots[0] = rig.Chara;
                 store.Save(path);
                 var loaded = SaveStore.Load(path).Saves[0]!.Slots[0]!;
-                Assert.IsTrue(loaded.PetSlots![0]!.PetSkillAutoHp);
-                Assert.IsTrue(loaded.PetSlots[0]!.PetSkillLongRange);
+                Assert.IsTrue(loaded.PetSlots![0]!.PetSkillAutoHpHidden);
+                Assert.IsFalse(loaded.PetSlots[0]!.PetSkillLongRangeHidden);
             }
             finally { File.Delete(path); }
 
-            // Clicking an on icon removes it and brings back only that cell's label.
+            // A second click shows it again.
             ClickSkill(rig, autoHp: true);
-            Assert.IsFalse(pet.PetSkillAutoHp);
-            Assert.IsTrue(pet.PetSkillLongRange);
+            Assert.IsFalse(pet.PetSkillAutoHpHidden);
+            AssertLabels(rig, 2, 3, 4);
+            Assert.AreEqual(1, Paints(rig).Count(p => p.Art == "ui/equip_petskill_autohp.png"));
+
+            // The other cell hides and shows on its own.
+            ClickSkill(rig, autoHp: false);
+            Assert.IsTrue(pet.PetSkillLongRangeHidden);
+            Assert.IsFalse(pet.PetSkillAutoHpHidden);
             AssertLabels(rig, 2, 3, 5);
-            Assert.AreEqual(0, Paints(rig).Count(p => p.Art == "ui/equip_petskill_autohp.png"));
-            Assert.AreEqual(1, Paints(rig).Count(p => p.Art == "ui/equip_petskill_longrange.png"));
+            ClickSkill(rig, autoHp: false);
+            AssertLabels(rig, 2, 3, 4);
         }
+    }
+
+    [TestMethod]
+    public void AnOldSaveThatWroteTheOldSkillKeys_ShowsBothIcons()
+    {
+        // Before T-20261216115107 a pet saved PetSkillAutoHp / PetSkillLongRange (false = no icon). The keys are gone: a pet read from such a save shows both icons.
+        var pet = System.Text.Json.JsonSerializer.Deserialize<CashPiece>(
+            "{\"Uid\":1,\"ItemId\":5002197,\"Cell\":-1,\"Gear\":null,\"PetSkillAutoHp\":false,\"PetSkillLongRange\":false}")!;
+        Assert.IsFalse(pet.PetSkillAutoHpHidden);
+        Assert.IsFalse(pet.PetSkillLongRangeHidden);
     }
 }

@@ -102,6 +102,12 @@ CultureInfo.CurrentCulture = CultureInfo.InvariantCulture;
 // pet each: 8 + 8 + 8) and the pieces (10 + 10 + 10) in ATT and Magic ATT; any other stat200 name shows the character without pets (T-20261212142948).
 // The panel numbers are scaled up by the character's attack percent: the raw increase is 54 (8 x 3 + 10 x 3). That 1, 2 and 3 different pets of one set give 8, 18 and 36
 // is proved by PetStatsTests, not by this picture.
+// A world shot whose filename starts pet-setbuff- wears pets through the real Pet page and shows the top right Buff bar's pet set icons (T-20261216115107): -1, -2 and -3 wear
+// that many different pets of the Lil Glowy Butterfly set (5002197..9: the icon is the set skill of that count, the tip says Attack Power / Magic ATT +8, +18, +36), -mix two of that
+// set and one Lil Time pet (two icons), -sets one pet of each set (three icons). Park --hover on an icon (the rightmost stands at 1340,20, the next 32 px left) to see its tip.
+// A world shot whose filename starts pet-pickup-fly (with --drop and a map that has a mob, e.g. --map 20000) shows pets taking drops (T-20261216115107): the demo's three pets stand
+// by the drops of his own kill; the shot runs the real pet pickup scan once, steps the taken drops 100 ms into their 200 ms flight and draws them on their way to their own pet.
+// A Z pickup keeps flying to the player: that is proved by the test PetPickupFly_AZPickupStillFliesToThePlayer, not by a picture.
 // A world shot whose filename starts pet-look- shows the three pets (Dusk, Mazurka, Florian: one of each set) wearing pet equipment through the real Pet
 // page path (T-20261212142948): each one wears the piece of its own set (1802771, 1802969, 1803035), and pet-look-generic- ... the Luna Crystal Key
 // (1802653) on all three. The generic piece and the set's own piece have byte-for-byte the same pictures and origins in the WZ, so a generic picture that equals the

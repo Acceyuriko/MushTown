@@ -162,6 +162,18 @@ public partial class MushTownGame
             new Vector2(f.Ox, f.Oy), 1f, SpriteEffects.None, 0f);
     }
 
+    // The pets of a pet-setbuff-* shot (T-20261216115107): -1, -2 and -3 wear that many different pets of the Lil Glowy Butterfly set (5002197..9),
+    // -mix two of that set and one Lil Time pet, -sets one pet of each of the three sets.
+    private static int[] SetBuffPets(string name) => name.Split('-')[^1] switch
+    {
+        "1" => new[] { 5002197 },
+        "2" => new[] { 5002197, 5002198 },
+        "3" => new[] { 5002197, 5002198, 5002199 },
+        "mix" => new[] { 5002197, 5002198, 5002561 },
+        "sets" => new[] { 5002197, 5002561, 5002665 },
+        _ => throw new InvalidDataException($"{name}: a pet-setbuff shot ends with -1, -2, -3, -mix or -sets"),
+    };
+
     // The pet shots (a --shot whose file name starts with pet-): the demo wears three pets of three sets through the real Pet page path
     // and they stand beside him from the first picture. A shot never steps the world, so the pose the rest of the name asks for is made
     // here by the real code: -walk steps the feet and the pets with their own Update, -turn makes the player turn round and steps the pets
@@ -177,7 +189,9 @@ public partial class MushTownGame
         var chara = _save!.Slots[_slot]!;
         bool cross = name.EndsWith("-jump") || name.EndsWith("-drop") || name.EndsWith("-try") || name.EndsWith("-back");
         bool onePet = cross || name.EndsWith("-teleport") || name.EndsWith("-recall");
-        foreach (int id in onePet ? new[] { 5002197 } : new[] { 5002197, 5002561, 5002665 }) // one pet reads: which one is in the air or the burst
+        int[] pets = name.StartsWith("pet-setbuff-", StringComparison.Ordinal) ? SetBuffPets(name)
+            : onePet ? new[] { 5002197 } : new[] { 5002197, 5002561, 5002665 }; // one pet reads: which one is in the air or the burst
+        foreach (int id in pets)
         {
             Inventory.Add(chara, "cash", id, 1);
             PetEquipment.Wear(chara, chara.CashPieces!.Last().Uid);
@@ -222,6 +236,37 @@ public partial class MushTownGame
             _mover.FacingRight = true;
             _shownAction = _mover.Action = "rope";
             _frame = 0;
+        }
+        if (name.StartsWith("pet-pickup-fly", StringComparison.Ordinal))
+        {
+            // The demo stands clear of his own kill's drops (--drop), on their left. Three drops spread across the kill's row (the left, the middle and the
+            // right one) are the ones taken, one pet each by the real scan (the local world judges it, ApplyDropTake starts the flight), one pet at a
+            // time with the other drops held out of its reach: pet i is put on the right of its drop, 160, 200 and 240 px away, so the player is on the
+            // other side. The taken drops then fly 100 ms of their 200 ms, so the picture shows each one halfway to its pet; the drops no pet took are taken off the ground (T-20261216115107).
+            if (!_shot.Drop) throw new InvalidDataException($"{name} needs --drop: the drops are the kill's");
+            Settle();
+            DropNumbers(); // the kill's damage number would cover the flights
+            var row = _drops.Values.Where(d => d.State == DropState.Resting).OrderBy(d => d.X).ToList();
+            if (row.Count < _pets.Count) throw new InvalidDataException($"{name}: the kill left fewer drops than pets");
+            for (int i = 0; i < _pets.Count; i++)
+            {
+                var target = row[i * (row.Count - 1) / (_pets.Count - 1)];
+                float x = target.X + 160f + 40f * i;
+                var ground = SceneMath.GroundBelow(_map.Footholds, (int)x, (int)target.Y - 200) ?? throw new InvalidDataException($"{name} needs the ground under {x} of its map");
+                _pets[i].X = x;
+                _pets[i].Y = SceneMath.FootholdY(ground, (int)x);
+                _pets[i].Ground = ground;
+                foreach (var pet in _pets) pet.NextPickupMs = pet == _pets[i] ? 0 : double.MaxValue; // only this pet scans now
+                foreach (var d in row.Where(d => d != target && d.State == DropState.Resting)) d.State = DropState.Falling; // out of its reach for this scan
+                PetPickupTick();
+                foreach (var d in row.Where(d => d != target && d.State == DropState.Falling)) d.State = DropState.Resting;
+            }
+            foreach (var (uid, d) in _drops.ToList())
+            {
+                if (d.State == DropState.Taken) d.Update(0.1f);
+                else { _drops.Remove(uid); _world.RemoveChild(d.Owner); } // the drops no pet could reach would crowd the flights: the picture shows only the three taken
+            }
+            return;
         }
         if (name == "pet-pickup")
         {

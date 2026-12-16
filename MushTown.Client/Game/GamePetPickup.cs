@@ -7,6 +7,10 @@ namespace MushTown.Client;
 // every pet's box. Local play takes from the local world; net play asks the server (which checks the widest legal box).
 public partial class MushTownGame
 {
+    // A pet's ask marks the drop for one pickup interval (the answer comes within it): Z leaves the drop alone and a take flies to that pet. The mark
+    // is gone when the pet is gone (taken back, swapped, a new map) or the interval ran out with no answer (the server said no, or the frame was lost).
+    private bool PetAskLive(DropArt d) => d.PetPicker != null && _pets.Contains(d.PetPicker) && _timeMs < d.PetAskMs + PetPickup.IntervalMs;
+
     private void PetPickupTick()
     {
         if (_death.Dead || !HasJudge()) return;
@@ -24,6 +28,7 @@ public partial class MushTownGame
             {
                 var d = kv.Value;
                 if (d.State != DropState.Resting || claimed.Contains(kv.Key)) continue;
+                if (_pickupSent.Contains(kv.Key)) continue; // Z asked for it already: it flies to the player
                 if (!PetPickup.Mine(d.OwnerId, MyId)) continue;
                 if (!PetPickup.Inside(pet.X, pet.Y, d.X, d.Y, wide)) continue;
                 if (!CanTakeDrop(d, chara)) continue;
@@ -33,6 +38,7 @@ public partial class MushTownGame
             }
             if (best == 0) continue;
             claimed.Add(best);
+            if (!PetAskLive(_drops[best])) { _drops[best].PetPicker = pet; _drops[best].PetAskMs = _timeMs; } // the first live ask stays: it is the one the server answers
             pet.NextPickupMs = _timeMs + PetPickup.IntervalMs;
             if (_network.Client != null && _network.Client.Connected) _network.SendPetPickup(best, pet.X, pet.Y);
             else if (_localWorld != null)

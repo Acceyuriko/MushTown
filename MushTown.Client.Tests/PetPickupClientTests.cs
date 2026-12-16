@@ -388,6 +388,8 @@ public sealed class PetPickupClientTests
         Scan(game);
         Assert.AreEqual(12345, chara.Mesos);
         Assert.AreEqual(DropState.Taken, meso.State);
+        Assert.AreSame(pet, meso.PetPicker, "the pet that took it is the one it flies to");
+        Assert.AreEqual((pet.X, pet.Y), ((float, float))TestGame.Call(game, "TakerPos", meso)!, "the take ends at the pet, not at the player");
 
         pet.X = item.X;
         pet.Y = item.Y;
@@ -659,5 +661,186 @@ public sealed class PetPickupClientTests
         chara.PetSlots[0] = PetPiece(PetB, 2);
         Scan(game);
         AssertNoPetPickup(host, 200, "the slot holds another pet before SyncPets");
+    }
+
+    // T-20261216115107: a drop a pet takes flies to that pet; a take by hand (Z) or by another player does not.
+    private static (float X, float Y) FlyTo(MushTownGame game, DropArt d) => ((float, float))TestGame.Call(game, "TakerPos", d)!;
+
+    [TestMethod]
+    public void PetPickupFly_EachPetTakesItsOwnDrop_AndEachDropFliesToItsOwnPet()
+    {
+        var chara = new CharaSlot { Name = "hero" };
+        using var host = new FakeHost();
+        using var game = OnlineGame(chara, host, PetA, PetSetB);
+        var pets = Pets(game);
+        pets[0].X = 1000; pets[0].Y = 200;
+        pets[1].X = 1250; pets[1].Y = 190;
+        host.Spawn(1, 1000, 200, owner: 7);
+        host.Spawn(2, 1250, 200, owner: 7);
+        WaitDrop(game, 1);
+        WaitDrop(game, 2);
+        Time(game, 0);
+        Scan(game);
+        var first = ReadPetPickup(host);
+        var second = ReadPetPickup(host);
+        CollectionAssert.AreEquivalent(new[] { 1, 2 }, new[] { first.Uid, second.Uid }, "both pets took one drop");
+        host.Take(1, 7, DropKind.Item, 2000002, 1, 0);
+        host.Take(2, 7, DropKind.Item, 2000002, 1, 0);
+        WaitTaken(game, 1);
+        WaitTaken(game, 2);
+        var drops = TestGame.Get<Dictionary<int, DropArt>>(game, "_drops");
+        Assert.AreEqual((pets[0].X, pets[0].Y), FlyTo(game, drops[1]), "drop 1 flies to the first pet");
+        Assert.AreEqual((pets[1].X, pets[1].Y), FlyTo(game, drops[2]), "drop 2 flies to the second pet");
+
+        // The pet walks on during the flight: the end is where the pet is now.
+        pets[1].X += 40;
+        Assert.AreEqual((pets[1].X, pets[1].Y), FlyTo(game, drops[2]));
+    }
+
+    [TestMethod]
+    public void PetPickupFly_AZPickupStillFliesToThePlayer()
+    {
+        var chara = new CharaSlot { Name = "hero" };
+        using var host = new FakeHost();
+        using var game = OnlineGame(chara, host, PetA);
+        Park(game, 1000, 200); // the pet is far from the drop: no pet asks for it
+        var mover = TestGame.Get<PlayerMover>(game, "_mover");
+        mover.X = 3000; mover.Y = 200;
+        host.Spawn(5, 3000, 200, owner: 7);
+        WaitDrop(game, 5);
+        Time(game, 0);
+        Scan(game);
+        AssertNoPetPickup(host, 200, "the drop is out of the pet's box");
+        Assert.AreEqual(5, ZTarget(game), "Z takes the nearest drop in reach");
+        TestGame.Get<HashSet<int>>(game, "_pickupSent").Add(5); // what the Update does when it sends the Z request
+        host.Take(5, 7, DropKind.Item, 2000002, 1, 0);
+        WaitTaken(game, 5);
+        var drop = Drop(game, 5);
+        Assert.IsNull(drop.PetPicker);
+        Assert.AreEqual((mover.X, mover.Y), FlyTo(game, drop), "a Z pickup flies to the character");
+    }
+
+    [TestMethod]
+    public void PetPickupFly_WhenAnotherPlayerWinsTheRace_ItFliesToThatPlayerNotToOurPet()
+    {
+        var chara = new CharaSlot { Name = "hero" };
+        using var host = new FakeHost();
+        using var game = OnlineGame(chara, host, PetA);
+        Park(game, 1000, 200);
+        host.Spawn(6, 1000, 200, owner: 7);
+        WaitDrop(game, 6);
+        Time(game, 0);
+        Scan(game);
+        ReadPetPickup(host); // our pet asked
+        var drop = TestGame.Get<Dictionary<int, DropArt>>(game, "_drops")[6];
+        Assert.IsNotNull(drop.PetPicker, "the ask marks the drop with the pet");
+        host.Take(6, 9, DropKind.Item, 2000002, 1, 0); // player 9 got there first
+        WaitTaken(game, 6);
+        Assert.IsNull(drop.PetPicker);
+        Assert.AreEqual((drop.X, drop.Y), FlyTo(game, drop), "the other player is not on this map: it ends at the drop point");
+    }
+
+    private static DropArt Drop(MushTownGame game, int uid) => TestGame.Get<Dictionary<int, DropArt>>(game, "_drops")[uid];
+    private static int ZTarget(MushTownGame game) => (int)TestGame.Call(game, "ZPickupTarget")!;
+
+    [TestMethod]
+    public void PetPickupFly_ZAskedFirst_ThePetLeavesTheDropAlone_AndItFliesToThePlayer()
+    {
+        var chara = new CharaSlot { Name = "hero" };
+        using var host = new FakeHost();
+        using var game = OnlineGame(chara, host, PetA);
+        var mover = TestGame.Get<PlayerMover>(game, "_mover");
+        mover.X = 1000; mover.Y = 200;
+        Park(game, 1000, 200); // the drop is inside the pet's box and inside the player's
+        host.Spawn(7, 1000, 200, owner: 7);
+        WaitDrop(game, 7);
+        Assert.AreEqual(7, ZTarget(game), "Z would take it");
+        TestGame.Get<HashSet<int>>(game, "_pickupSent").Add(7); // Z asked (the request itself is sent by the Update)
+        Time(game, 0);
+        Scan(game);
+        AssertNoPetPickup(host, 300, "Z asked first: the pet does not ask again");
+        Assert.IsNull(Drop(game, 7).PetPicker);
+        host.Take(7, 7, DropKind.Item, 2000002, 1, 0);
+        WaitTaken(game, 7);
+        Assert.AreEqual((mover.X, mover.Y), FlyTo(game, Drop(game, 7)), "it flies to the player");
+    }
+
+    [TestMethod]
+    public void PetPickupFly_ThePetAskedFirst_ZLeavesTheDropAlone_AndItFliesToThePet_UntilTheAskGoesUnanswered()
+    {
+        var chara = new CharaSlot { Name = "hero" };
+        using var host = new FakeHost();
+        using var game = OnlineGame(chara, host, PetA);
+        var mover = TestGame.Get<PlayerMover>(game, "_mover");
+        mover.X = 1000; mover.Y = 200;
+        var pet = Pets(game).Single();
+        Park(game, 1000, 200);
+        host.Spawn(8, 1000, 200, owner: 7);
+        WaitDrop(game, 8);
+        Time(game, 0);
+        Scan(game);
+        ReadPetPickup(host);
+        Assert.AreSame(pet, Drop(game, 8).PetPicker);
+        Assert.AreEqual(0, ZTarget(game), "the pet asked first: Z does not ask for it");
+        host.Take(8, 7, DropKind.Item, 2000002, 1, 0);
+        WaitTaken(game, 8);
+        Assert.AreEqual((pet.X, pet.Y), FlyTo(game, Drop(game, 8)), "it flies to the pet");
+
+        // A second drop whose ask is never answered (the server said no): the mark holds for one pickup interval, then Z may take it.
+        host.Spawn(9, 1000, 200, owner: 7);
+        WaitDrop(game, 9);
+        Time(game, 200);
+        Scan(game);
+        ReadPetPickup(host);
+        Assert.AreSame(pet, Drop(game, 9).PetPicker);
+        Time(game, 399);
+        Assert.AreEqual(0, ZTarget(game), "the ask is 199 ms old: still the pet's");
+        Time(game, 400);
+        Assert.AreEqual(9, ZTarget(game), "the ask is 200 ms old with no answer: Z may take it");
+    }
+
+    [TestMethod]
+    public void PetPickupFly_ThePetIsTakenBackAfterAsking_ZTakesTheDropAtOnce_AndALateTakeEndsAtThePlayer()
+    {
+        var chara = new CharaSlot { Name = "hero" };
+        using var host = new FakeHost();
+        using var game = OnlineGame(chara, host, PetA);
+        var mover = TestGame.Get<PlayerMover>(game, "_mover");
+        mover.X = 1000; mover.Y = 200;
+        Park(game, 1000, 200);
+        host.Spawn(10, 1000, 200, owner: 7);
+        WaitDrop(game, 10);
+        Time(game, 0);
+        Scan(game);
+        ReadPetPickup(host); // the ask is out, nothing answers
+        Assert.AreEqual(0, ZTarget(game), "the pet's ask is live");
+        chara.PetSlots![0] = null; // the pet is taken back
+        TestGame.Call(game, "SyncPets");
+        Assert.AreEqual(0, Pets(game).Count);
+        Assert.AreEqual(10, ZTarget(game), "the pet is gone: its mark no longer holds the drop");
+        host.Take(10, 7, DropKind.Item, 2000002, 1, 0); // an answer that still comes
+        WaitTaken(game, 10);
+        Assert.IsNull(Drop(game, 10).PetPicker);
+        Assert.AreEqual((mover.X, mover.Y), FlyTo(game, Drop(game, 10)), "no pet to fly to: it ends at the player");
+    }
+
+    [TestMethod]
+    public void PetPickupFly_ATakeThatComesAfterTheIntervalDoesNotFlyToThePet()
+    {
+        var chara = new CharaSlot { Name = "hero" };
+        using var host = new FakeHost();
+        using var game = OnlineGame(chara, host, PetA);
+        var mover = TestGame.Get<PlayerMover>(game, "_mover");
+        mover.X = 1000; mover.Y = 200;
+        Park(game, 1000, 200);
+        host.Spawn(11, 1000, 200, owner: 7);
+        WaitDrop(game, 11);
+        Time(game, 0);
+        Scan(game);
+        ReadPetPickup(host);
+        Time(game, 250); // the answer is late: another source took it (Z), the pet's mark is over
+        host.Take(11, 7, DropKind.Item, 2000002, 1, 0);
+        WaitTaken(game, 11);
+        Assert.AreEqual((mover.X, mover.Y), FlyTo(game, Drop(game, 11)));
     }
 }

@@ -238,6 +238,9 @@ public partial class MushTownGame
             LoadTexture(wz.Icon);
             LoadTexture(wz.Disabled);
         }
+        _petSets = LoadJson<PetSetsData>(Path.Combine(_assetsDir, "pet", "set", "sets.json")).Sets; // the Buff bar's pet set icons
+        foreach (var set in _petSets)
+            foreach (int skill in set.Skills) LoadTexture($"pet/set/{skill}.png");
         for (int i = 0; i < MacroBook.Count; i++) LoadTexture($"ui/macro_icon{i}.png"); // the keys and the quick slots draw them
         RoundTopCorners(Tex("hud_stathilong.png"), 2, 3);
         if (_shot.Path != null && _screen == Screen.Chars)

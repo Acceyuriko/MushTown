@@ -58,10 +58,11 @@ public partial class MushTownGame
         }
     }
 
-    // The live feet of the player a take flies to. Our own takes fly to us;
+    // The live feet of the player a take flies to. Our own takes fly to us, or to the pet that took it;
     // a remote taker missing from this map ends at the drop point instead.
     private (float X, float Y) TakerPos(DropArt d)
     {
+        if (d.PetPicker is { } pet && _pets.Contains(pet)) return (pet.X, pet.Y); // a pet taken back during the flight: it ends at the player
         if (d.Taker > 0 && d.Taker != _network.Client?.PlayerId)
             return _remotes.TryGetValue(d.Taker, out var r) ? (r.X, r.Y) : (d.X, d.Y);
         return (_mover.X, _mover.Y);
@@ -120,6 +121,7 @@ public partial class MushTownGame
                 gone.SpawnMs = 0;
                 gone.Rotation = 0;
                 gone.Taker = taker;
+                if (!mine || !PetAskLive(gone)) gone.PetPicker = null; // another player won the race, or no live ask of our pet: it flies to him / to us
             }
         }
         _localCashDrops.Remove(uid);
@@ -183,6 +185,29 @@ public partial class MushTownGame
         var drop = _localWorld!.DropItem(_mapId, _mover.X, _mover.Y, "cash", DropKind.Item, piece.ItemId, 1);
         _localCashDrops[drop.Uid] = piece;
         DrainDrops(_localWorld);
+    }
+
+    // The drop Z asks for: the nearest resting one inside the judge box that the bag can take (a full bag leaves it on the ground; the client
+    // pre-filters the box, so a nearer-but-out drop never blocks one), and 0 for none. A drop already asked for while Z is held, or one that a
+    // pet asked for first (it flies to that pet), is not asked for again.
+    private int ZPickupTarget()
+    {
+        _pickupSent.RemoveWhere(uid => !_drops.ContainsKey(uid));
+        var chara = _save?.Slots[_slot];
+        int best = 0;
+        float bestD2 = float.MaxValue;
+        foreach (var kv in _drops)
+        {
+            if (kv.Value.State != DropState.Resting) continue;
+            if (_pickupSent.Contains(kv.Key)) continue; // one request per drop
+            if (PetAskLive(kv.Value)) continue; // a pet asked for it first: it stays the pet's
+            float dx = kv.Value.X - _mover.X, dy = kv.Value.Y - _mover.Y;
+            if (Math.Abs(dx) > MobWorld.PickDx || Math.Abs(dy) > MobWorld.PickDy) continue;
+            if (chara != null && !CanTakeDrop(kv.Value, chara)) continue;
+            float d2 = dx * dx + dy * dy;
+            if (d2 < bestD2) { bestD2 = d2; best = kv.Key; }
+        }
+        return best;
     }
 
     // A pickup only goes out when the bag can take it: the ground drop stays

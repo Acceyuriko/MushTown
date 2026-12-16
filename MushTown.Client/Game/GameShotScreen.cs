@@ -189,9 +189,7 @@ public partial class MushTownGame
             {
                 Inventory.Add(chara, "cash", 5002197, 1);
                 PetEquipment.Wear(chara, chara.CashPieces!.Last().Uid);
-                if (PetEquipment.At(chara, 0) is not { } pet) throw new InvalidDataException("pet-labels shot needs an equipped pet");
-                pet.PetSkillAutoHp = true;
-                pet.PetSkillLongRange = true;
+                if (PetEquipment.At(chara, 0) == null) throw new InvalidDataException("pet-labels shot needs an equipped pet");
                 if (!skills)
                 {
                     if (!Inventory.Add(chara, "cash", 1802771, 1) || !PetEquipment.WearGear(chara, 0, chara.CashPieces!.Last().Uid, _items))

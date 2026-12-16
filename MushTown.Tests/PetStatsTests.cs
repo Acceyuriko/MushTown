@@ -50,6 +50,26 @@ public sealed class PetStatsTests
     }
 
     [TestMethod]
+    public void Standings_ListEverySetWithAPetOutBySetId_AndTheirBonusesAddUpToTheTotal()
+    {
+        Assert.AreEqual(0, PetSetRule.Standings(Charas(), Items).Count, "no pet, no set");
+        Assert.AreEqual(0, PetSetRule.Standings(Charas(NoSet), Items).Count, "a set-less pet is in no set");
+        Assert.AreEqual(0, PetSetRule.Standings(new CharaSlot(), Items).Count, "an old save has no Pet page");
+
+        var two = PetSetRule.Standings(Charas(DuskA, DuskB), Items);
+        CollectionAssert.AreEqual(new[] { new PetSetRule.Standing(812, 2, 18) }, two);
+
+        // The sets come by set id, whatever the order of the boxes; a repeated pet counts once.
+        var mixed = PetSetRule.Standings(Charas(TimeA, DuskA, DuskB, DuskA), Items);
+        Assert.AreEqual(2, mixed.Count);
+        Assert.AreEqual(new PetSetRule.Standing(812, 2, 18), mixed[0]);
+        Assert.AreEqual(new PetSetRule.Standing(940, 1, 8), mixed[1]);
+        Assert.AreEqual(PetSetRule.AttackBonus(Charas(TimeA, DuskA, DuskB), Items), mixed.Sum(s => s.Bonus));
+        Assert.AreEqual(26, mixed.Sum(s => s.Bonus));
+        Assert.AreEqual(36, PetSetRule.Standings(Charas(DuskA, DuskB, DuskC), Items).Single().Bonus);
+    }
+
+    [TestMethod]
     public void SetBonus_DifferentSetsCountEachOnTheirOwn_AndASetLessPetGivesNone()
     {
         Assert.AreEqual((16, 16), PetStats.Total(Charas(DuskA, TimeA), Items), "two sets of one pet each: 8 + 8");

@@ -34,32 +34,33 @@ public partial class MushTownGame
             int p = place; // its own copy for the closure
             var cell = new GameObject { Enabled = false };
             cell.Add(new Rect(new Rectangle(box.Right - BuffIconSize - p * pitch, box.Y, BuffIconSize, BuffIconSize)));
-            cell.Add(new SkillTip(() => BuffIdAt(p) is { } id ? SkillViewOf(id) : null));
+            cell.Add(new SkillTip(() => BuffViewAt(p)));
             root.AddChild(cell);
             cells.Add(cell);
         }
-        _buffCells = root.Add(new BuffCells(cells, () => BuffIds().Count));
+        _buffCells = root.Add(new BuffCells(cells, () => BuffViews().Count));
         return root;
     }
 
     private BuffCells? _buffCells;
 
-    // The skill ids of the icons on the bar, left to right: the layered buffs first, then the timed buffs in id order (the order BuffBarArt draws).
-    private readonly List<int> _buffIds = new();
+    // The tooltips of the icons on the bar, left to right: the layered buffs first, then the timed buffs in id order (the order BuffBarArt draws).
+    // A pet set's icon carries its own view; any other buff is a skill.
+    private readonly List<SkillView?> _buffViews = new();
 
-    private List<int> BuffIds()
+    private List<SkillView?> BuffViews()
     {
-        _buffIds.Clear();
-        foreach (var c in CountedIcons()) _buffIds.Add(c.Id);
-        foreach (var b in LiveBuffs()) _buffIds.Add(b.id);
-        return _buffIds;
+        _buffViews.Clear();
+        foreach (var c in CountedIcons()) _buffViews.Add(c.Tip ?? SkillViewOf(c.Id));
+        foreach (var b in LiveBuffs()) _buffViews.Add(SkillViewOf(b.id));
+        return _buffViews;
     }
 
-    // The buff whose icon stands the given place from the right edge (0 = the rightmost), null when no icon stands there.
-    private int? BuffIdAt(int place)
+    // The tooltip of the icon that stands the given place from the right edge (0 = the rightmost), null when no icon stands there.
+    private SkillView? BuffViewAt(int place)
     {
-        var ids = BuffIds();
-        return place < ids.Count ? ids[ids.Count - 1 - place] : null;
+        var views = BuffViews();
+        return place < views.Count ? views[views.Count - 1 - place] : null;
     }
 
     // The buffs the bar shows by layers (no time): Elemental Drain's layers (gold digits top right) and Elemental Adaptation's shield (bottom right).
@@ -73,7 +74,28 @@ public partial class MushTownGame
         AddCounted(WzSkillData.ElementalAdaptation, _fighter.StatusShield, top: false);
         AddCounted(WzSkillData.ArcaneAim, _fighter.ArcaneStacks, top: true); // Arcane Aim's stacks: icon + gold count, gone at 0
         foreach (int id in _fighter.Toggles.Keys) _countedIcons.Add(new BuffCount(_wzSkills[id].Icon, 0, true, id)); // a toggle skill that is on: its icon, no count and no time
+        if (_save?.Slots[_slot] is { } chara)
+            foreach (var standing in PetSetRule.Standings(chara, _items)) // a pet set with a pet out: one icon, no count and no time (T-20261216115107)
+            {
+                var (icon, view) = PetSetBuff(standing);
+                _countedIcons.Add(new BuffCount(icon, 0, true, 0) { Tip = view });
+            }
         return _countedIcons;
+    }
+
+    private List<PetSetEntry> _petSets = new(); // the pet sets' names and set skills (assets/pet/set/sets.json)
+    private readonly Dictionary<(int set, int count), (string icon, SkillView view)> _petSetBuffs = new();
+
+    // The icon and the tooltip of a pet set at its count (the official Buff bar shows these set skill icons; one per set, the tier follows the count): the set skill of that count (1 pet = the first, 3 = the third) and the totals it gives.
+    private (string Icon, SkillView View) PetSetBuff(PetSetRule.Standing standing)
+    {
+        if (_petSetBuffs.TryGetValue((standing.SetId, standing.Count), out var cached)) return cached;
+        var set = _petSets.First(s => s.Id == standing.SetId);
+        string icon = $"pet/set/{set.Skills[standing.Count - 1]}.png";
+        var view = new SkillView(set.Name, icon, 3, standing.Count,
+            ["Different pets of this set are summoned: Attack and Magic ATT go up."],
+            [$"Attack Power: +{standing.Bonus}, Magic ATT: +{standing.Bonus}"], 0, true);
+        return _petSetBuffs[(standing.SetId, standing.Count)] = (icon, view);
     }
 
     private void AddCounted(int id, int layers, bool top)
@@ -131,7 +153,10 @@ public sealed class HiddenSummons
 }
 
 // A layered buff on the bar: the skill icon and the layer count drawn on it in gold (TimerOverlay.DrawCount), at the top right or the bottom right (0 layers: the icon alone, a toggle skill that is on).
-public readonly record struct BuffCount(string Icon, int Layers, bool Top, int Id);
+public readonly record struct BuffCount(string Icon, int Layers, bool Top, int Id)
+{
+    public SkillView? Tip { get; init; } // the tooltip of a buff that is no skill (a pet set); null = the tooltip of skill Id
+}
 
 // Turns the hover cells of the buff bar on for the places that hold an icon, and off for the rest.
 public sealed class BuffCells : Component

@@ -634,20 +634,7 @@ public partial class MushTownGame : Game
         // pre-filters the judge box, so a nearer-but-out drop never blocks one.
         if (pickupFire && HasJudge())
         {
-            _pickupSent.RemoveWhere(uid => !_drops.ContainsKey(uid));
-            var chara = _save?.Slots[_slot];
-            int best = 0;
-            float bestD2 = float.MaxValue;
-            foreach (var kv in _drops)
-            {
-                if (kv.Value.State != DropState.Resting) continue;
-                if (_pickupSent.Contains(kv.Key)) continue; // one request per drop
-                float dx = kv.Value.X - _mover.X, dy = kv.Value.Y - _mover.Y;
-                if (Math.Abs(dx) > MobWorld.PickDx || Math.Abs(dy) > MobWorld.PickDy) continue;
-                if (chara != null && !CanTakeDrop(kv.Value, chara)) continue; // full bag: leave it on the ground
-                float d2 = dx * dx + dy * dy;
-                if (d2 < bestD2) { bestD2 = d2; best = kv.Key; }
-            }
+            int best = ZPickupTarget();
             if (best != 0)
             {
                 _pickupSent.Add(best);
