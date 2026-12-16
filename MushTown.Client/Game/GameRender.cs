@@ -78,8 +78,8 @@ public partial class MushTownGame
         for (int i = _pets.Count - 1; i >= 0; i--)
         {
             var pet = _pets[i];
-            draws.Add(pet.OnBack ? (feetY, ActorLayer.PetOnBack, () => DrawPet(pet))
-                                 : (ActorOrder.Line(pet.Y), ActorLayer.Pet, () => DrawPet(pet)));
+            draws.Add(pet.OnBack ? (feetY, ActorLayer.PetOnBack, () => DrawPet(pet, _camera.X, _camera.Y))
+                                 : (ActorOrder.Line(pet.Y), ActorLayer.Pet, () => DrawPet(pet, _camera.X, _camera.Y)));
         }
         foreach (int uid in _drops.Keys.OrderBy(u => u))
         {

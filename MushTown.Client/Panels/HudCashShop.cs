@@ -5,8 +5,8 @@ using MushTown.Shared;
 
 namespace MushTown.Client;
 
-// Draw the row art without its printed NX label; pet prices use mesos.
-internal sealed class PetCheckoutArt(int cutY, int cutW) : Component, IDrawable
+// The art of every CHECK OUT row: drawn without its printed NX label, because every price is in mesos (CheckoutRow writes "meso" there).
+internal sealed class CheckoutRowArt(int cutY, int cutW) : Component, IDrawable
 {
     public void Draw(UiGfx gfx)
     {
@@ -81,6 +81,8 @@ public sealed class CashShopWindow : UiWindow
     private MapData? _previewMap;
     private int _previewHair;
     private int _previewFace;
+    // The one pet beside the preview actor (T-20261212200505): another pet replaces it, the same pet again takes it away.
+    private PetView? _previewPet;
     private int _lastClickId;
     private float _lastClickMs;
     private readonly SwingActions _swing = new(new Random()); // the preview's swing
@@ -133,6 +135,39 @@ public sealed class CashShopWindow : UiWindow
     {
         PosePets(equipment);
         OpenCheckout(_game.CashShop.Items.First(i => i.Group == "Utility" && i.Tab == (equipment ? "Pet Equip" : "Pets")));
+    }
+
+    // The pet preview shots (T-20261212200505), set after ShowWindow on Utility / Pets: each step is the real double click on a card
+    // (two clicks at the same time), the real CHECK OUT or the real Remove All. shop-pet-preview previews Dusk (5002197) alone; every
+    // other name previews the Fashion weapon 1701000 first and Dusk second (shop-pet-mix stops there). -swap then double clicks
+    // 5002561, -off double clicks Dusk again, -single buys Dusk alone, -buyall opens the CHECK OUT of the cart, -bought buys the cart,
+    // -removeall presses Remove All, -poor leaves 1,000 mesos and buys the cart, -full fills the CASH bag and buys the cart.
+    public void PosePetShot(string name)
+    {
+        void Double(int id)
+        {
+            OnCardClick(id);
+            OnCardClick(id);
+        }
+        if (name is not ("shop-pet-preview" or "shop-pet-mix" or "shop-pet-swap" or "shop-pet-off" or "shop-pet-single" or "shop-pet-buyall"
+            or "shop-pet-bought" or "shop-pet-removeall" or "shop-pet-poor" or "shop-pet-full"))
+            throw new InvalidDataException($"unknown cash shop pet shot {name}");
+        var chara = _game.Chara!;
+        if (name != "shop-pet-preview") Double(1701000);
+        Double(5002197);
+        if (name == "shop-pet-swap") Double(5002561);
+        if (name == "shop-pet-off") Double(5002197);
+        if (name == "shop-pet-single")
+        {
+            OpenCheckout(CatalogItem(5002197)!);
+            BuySingle();
+        }
+        if (name == "shop-pet-poor") chara.Mesos = 1000;
+        if (name == "shop-pet-full")
+            while (Inventory.CanAdd(chara, "cash", 1802771, 1)) Inventory.Add(chara, "cash", 1802771, 1);
+        if (name is "shop-pet-buyall" or "shop-pet-bought" or "shop-pet-poor" or "shop-pet-full") OpenBuyAll();
+        if (name is "shop-pet-bought" or "shop-pet-poor" or "shop-pet-full") BuyAll();
+        if (name == "shop-pet-removeall") ClearPreview();
     }
 
     // The shot pose: Beauty opens on Hair.
@@ -324,7 +359,7 @@ public sealed class CashShopWindow : UiWindow
 
     private void BuildPreviewButtons(GameObject root)
     {
-        if (_previewFashion.Count > 0 || _previewHair != 0 || _previewFace != 0)
+        if (_previewFashion.Count > 0 || _previewHair != 0 || _previewFace != 0 || _previewPet != null)
             AddStateButton(root, "cashshop_defaultavatar", "defaultAvatarX", "defaultAvatarY", "defaultAvatarW", "defaultAvatarH", ClearPreview);
         else
             AddDisabled(root, "cashshop_defaultavatar_disabled.png", "defaultAvatarX", "defaultAvatarY", "defaultAvatarW", "defaultAvatarH");
@@ -484,6 +519,11 @@ public sealed class CashShopWindow : UiWindow
 
     private void TogglePreview(int id)
     {
+        if (CatalogItem(id)?.Tab == "Pets")
+        {
+            TogglePet(id);
+            return;
+        }
         if (_cart.Contains(id) || _previewFashion.Contains(id))
         {
             _cart.Remove(id);
@@ -525,6 +565,34 @@ public sealed class CashShopWindow : UiWindow
         Dirty = true;
     }
 
+    // A double click on a pet: the same pet again leaves the preview and the cart; another pet takes the old pet's place in both (the
+    // cart row of the old pet, or a new row when it was bought already); the other rows stay.
+    private void TogglePet(int id)
+    {
+        int oldIndex = _cart.FindIndex(x => CatalogItem(x)?.Tab == "Pets");
+        if (_previewPet?.ItemId == id)
+        {
+            if (oldIndex >= 0 && _cart[oldIndex] == id) _cart.RemoveAt(oldIndex);
+            _previewPet = null;
+            _noticeText = "";
+            Dirty = true;
+            return;
+        }
+        if (oldIndex >= 0) _cart[oldIndex] = id;
+        else if (_cart.Count >= L("cartSlots"))
+        {
+            _noticeText = "The cart is full.";
+            Dirty = true;
+            return;
+        }
+        else _cart.Add(id);
+        _previewPet = _game.PreviewPet(id, PreviewOwner, () => _previewMap!);
+        _selectedId = id;
+        Dirty = true;
+    }
+
+    private PetOwner PreviewOwner() => new(_preview.X, _preview.Y, _preview.FacingRight, _preview.Ground, _preview.Climb != null);
+
     private void ClearPreview()
     {
         ClearCartState();
@@ -540,6 +608,7 @@ public sealed class CashShopWindow : UiWindow
         _previewFashion.Clear();
         _previewHair = 0;
         _previewFace = 0;
+        _previewPet = null;
         _noticeText = "";
         _dialog = CashShopDialog.None;
         _checkoutId = 0;
@@ -673,19 +742,13 @@ public sealed class CashShopWindow : UiWindow
 
     private void CheckoutRow(GameObject panel, CashShopItem item, int y)
     {
-        bool pet = item.Group == "Utility" && item.Tab is "Pets" or "Pet Equip";
-        if (pet)
-        {
-            var art = new GameObject { NoHit = true };
-            art.Add(new Rect(new Rectangle(L("checkoutEntityX"), y, L("checkoutEntityW"), L("checkoutEntityH"))));
-            art.Add(new PetCheckoutArt(L("checkoutEntityCutY"), L("checkoutEntityCutW")));
-            panel.AddChild(art);
-            CheckoutText(panel, () => "meso", L("checkoutUnitX"), y + L("checkoutUnitY"),
-                L("checkoutUnitW"), L("checkoutUnitH"), TextInk, TextAlign.Left, L("checkoutUnitFont"));
-        }
-        else
-            CheckoutPicture(panel, "cashshop_checkout_entity.png", L("checkoutEntityX"), y,
-                L("checkoutEntityW"), L("checkoutEntityH"));
+        // every row is priced in mesos (the user's call, T-20261212200505): the art's printed NX is cut off and "meso" written instead
+        var art = new GameObject { NoHit = true };
+        art.Add(new Rect(new Rectangle(L("checkoutEntityX"), y, L("checkoutEntityW"), L("checkoutEntityH"))));
+        art.Add(new CheckoutRowArt(L("checkoutEntityCutY"), L("checkoutEntityCutW")));
+        panel.AddChild(art);
+        CheckoutText(panel, () => "meso", L("checkoutUnitX"), y + L("checkoutUnitY"),
+            L("checkoutUnitW"), L("checkoutUnitH"), TextInk, TextAlign.Left, L("checkoutUnitFont"));
         CheckoutPicture(panel, "cashshop_checkout_icon_bg.png", L("checkoutIconX"), y + L("checkoutIconY"),
             L("checkoutIconW"), L("checkoutIconH"));
         var icon = new GameObject { NoHit = true };
@@ -739,9 +802,9 @@ public sealed class CashShopWindow : UiWindow
         var item = CatalogItem(_checkoutId);
         var chara = _game.Chara;
         if (item == null || chara == null) return;
-        var def = _game.Items[item.Id];
-        string tab = def.DamageSkin != 0 ? "use" : item.Group == "Utility" ? "cash" : "dec";
-        if (!CashShop.Buy(chara, item.Id, item.Price, def, item.Count, item.Group != "Utility"))
+        var row = CashShop.Row(item, _game.Items[item.Id]);
+        string tab = CashShop.Tab(row.Def, row.Decorative);
+        if (!CashShop.Buy(chara, item.Id, item.Price, row.Def, item.Count, row.Decorative))
         {
             bool full = chara.Mesos >= item.Price * item.Count && !Inventory.CanAdd(chara, tab, item.Id, item.Count);
             CloseCheckout();
@@ -759,29 +822,18 @@ public sealed class CashShopWindow : UiWindow
     {
         var chara = _game.Chara;
         if (chara == null || _cart.Count == 0) return;
-        var items = new List<CashShopItem>();
-        var adds = new List<(int Id, int Count)>();
-        long total = 0;
-        foreach (int id in _cart)
-        {
-            var item = CatalogItem(id);
-            if (item == null) continue;
-            items.Add(item);
-            adds.Add((item.Id, item.Count));
-            total += (long)item.Price * item.Count;
-        }
-        if (total > chara.Mesos || !Inventory.CanAddAll(chara, "dec", adds))
+        // a pet (Utility) goes into CASH, fashion and hair / face coupons into DEC; all or nothing
+        var items = _cart.Select(CatalogItem).OfType<CashShopItem>().ToList();
+        var result = CashShop.BuyAll(chara, items.Select(i => CashShop.Row(i, _game.Items[i.Id])).ToList());
+        if (result != CashShop.BuyResult.Ok)
         {
             CloseCheckout();
-            _noticeText = "You don't have enough mesos.";
+            _noticeText = result == CashShop.BuyResult.BagFull ? "Your bag is full." : "You don't have enough mesos.";
             Dirty = true;
             return;
         }
         foreach (var item in items)
-        {
-            CashShop.Buy(chara, item.Id, item.Price, _game.Items[item.Id], item.Count, true);
             _game.CashShopLog($"bought {_game.Items[item.Id].Name} x{item.Count} for {(long)item.Price * item.Count:#,##0} mesos");
-        }
         _cart.Clear();
         _game.CashShopSave();
         CloseCheckout();
@@ -838,6 +890,7 @@ public sealed class CashShopWindow : UiWindow
                 _preview.Input.Locked = false;
                 _preview.Action = "stand1";
             }
+            if (_previewPet != null) TreeUpdate.UpdateObject(_previewPet.Owner, dtMs / 1000f);
             AdvancePreviewFrame(dtMs, false);
             _previewWas = kb;
             return;
@@ -870,6 +923,7 @@ public sealed class CashShopWindow : UiWindow
             Jump = PlayerMover.JumpV0,
         };
         _preview.Update(dtMs / 1000f);
+        if (_previewPet != null) TreeUpdate.UpdateObject(_previewPet.Owner, dtMs / 1000f); // after the actor: it follows this frame's feet
         AdvancePreviewFrame(dtMs, _preview.ClimbMoving);
         if (_preview.JumpSfx) _game.PlayJumpSfx();
         _previewWas = kb;
@@ -1264,9 +1318,15 @@ public sealed class CashShopWindow : UiWindow
             var chara = _owner._previewChara;
             string action = _owner._preview.Action;
             int skin = chara?.Skin ?? 0;
+            var pet = _owner._previewPet;
+            // the pet stands behind the actor, as in the world; on the back of a climbing actor it is drawn over him
+            if (pet is { OnBack: false }) DrawPet(pet, r);
             _owner._game.DrawAvatarOnScreen(r.X, r.Y, action, _owner.PreviewFrame(action, skin),
                 _owner._preview.FacingRight, chara);
+            if (pet is { OnBack: true }) DrawPet(pet, r);
         }
+
+        private void DrawPet(PetView pet, Rectangle feet) => _owner._game.DrawPetOnScreen(pet, feet.X, feet.Y, _owner._preview.X, _owner._preview.Y);
     }
 
     private sealed class CardBack : Component, IDrawable

@@ -62,6 +62,12 @@ CultureInfo.CurrentCulture = CultureInfo.InvariantCulture;
 // --cdskip <1..100> (only with --screen keyskills and --timers above 0) gives the demo character an Inner Ability line of Cooldown Skip with that percent (the lines are shown through the new character's page): with 100 the ten blocks of Elemental Adaptation start no cooldown, so its icon in the key window, the quick slots and the skill window is not grey (without it: grey with the time left).
 // --arcwin (only with --screen equipui) opens the Arcane Equipment window beside the equipment window, so the SYMBOL button shows its pressed art (T-20261211110132).
 // --screen cashshop with filename pets-store or pet-equip-store shows that Utility category; --screen cashshopcheckout with filename pets-checkout or pet-equip-checkout shows its purchase.
+// --screen cashshop with filename shop-pet-<step> opens Utility / Pets and makes the pet preview steps by the real double click (T-20261212200505):
+// shop-pet-preview previews Dusk (5002197) alone; every other step previews the Fashion weapon 1701000 first and Dusk second (shop-pet-mix stops
+// there); -swap then previews 5002561 in Dusk's place, -off double clicks Dusk again, -single buys Dusk alone, -buyall opens the CHECK OUT
+// of the cart, -bought buys the cart, -removeall presses Remove All, -poor leaves 1,000 mesos and buys the cart (the not-enough notice), -full
+// fills the CASH bag with pet equipment and buys the cart (the full-bag notice). --screen inv / dec with filename shop-pet-bag buy the same
+// cart by the shop's rule before the shot and show the CASH tab / the DEC bag (DEMO DATA).
 // --screen equipui with filename pet-slots shows three equipped pets and one in CASH; pet-slots-full shows the three-pet limit notice; pet-slots-bagfull shows the full-bag notice.
 // --screen equipui with a filename that starts pet-gear shows the same three pets, each wearing the piece the export lists for it, with one spare piece in CASH: pet-gear-worn
 // shows the tip of the last pet's piece, pet-gear-pet-hover the tip of a pet, pet-gear-empty the middle pet with an empty box (the arrow over it), pet-gear-bagfull the CASH

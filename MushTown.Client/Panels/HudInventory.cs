@@ -545,7 +545,7 @@ public partial class MushTownGame
         string shotName = Path.GetFileNameWithoutExtension(_shot.Path) ?? "";
         if (shotName.StartsWith("cashpets-", StringComparison.Ordinal) || shotName.StartsWith("pet-gear", StringComparison.Ordinal)
             || shotName.StartsWith("pet-labels", StringComparison.Ordinal) || shotName.StartsWith("pet-potion", StringComparison.Ordinal) || shotName.StartsWith("pet-pickup", StringComparison.Ordinal)
-            || shotName is "pet-slots" or "pet-slots-full" or "pet-slots-bagfull")
+            || shotName is "pet-slots" or "pet-slots-full" or "pet-slots-bagfull" or "shop-pet-bag")
             body.Add(new Label("DEMO DATA", _invLay.Get("demoLabelX", 0), _invLay.Get("demoLabelY", 0), _invLay.Get("demoLabelPx", 0)) { Tint = Color.Yellow });
         string kind = TabKind(_invTab);
         var grid = new GameObject(); // the official slot grid: cell rects are local to it

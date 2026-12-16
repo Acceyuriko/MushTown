@@ -226,4 +226,50 @@ public class CashShopTests
         Assert.AreEqual(4999, chara.Mesos);
         Assert.IsNull(chara.Use);
     }
+
+    // T-20261212200505: a mixed cart, a pet (Utility) and a fashion weapon, bought as one.
+    private static List<(int Id, long Price, int Count, ItemData Def, bool Decorative)> PetAndFashion() => new()
+    {
+        (1302007, 300, 1, Def(1302007, "Wp"), true),
+        (5002197, 1_000_000_000, 1, Def(5002197), false),
+    };
+
+    [TestMethod]
+    public void BuyAll_PetAndFashion_GoToCashAndDec()
+    {
+        var chara = Chara(1_000_000_500);
+        Assert.AreEqual(CashShop.BuyResult.Ok, CashShop.BuyAll(chara, PetAndFashion()));
+        Assert.AreEqual(200L, chara.Mesos);
+        Assert.AreEqual(1, chara.DecBag![1302007]);
+        Assert.AreEqual(5002197, chara.CashPieces!.Single().ItemId);
+        Assert.IsFalse(chara.CashBag?.ContainsKey(1302007) ?? false);
+    }
+
+    [TestMethod]
+    public void BuyAll_OneMesoShort_ChangesNothing()
+    {
+        var chara = Chara(1_000_000_299);
+        Assert.AreEqual(CashShop.BuyResult.NoMesos, CashShop.BuyAll(chara, PetAndFashion()));
+        Assert.AreEqual(1_000_000_299L, chara.Mesos);
+        Assert.IsNull(chara.DecBag);
+        Assert.IsNull(chara.CashPieces);
+    }
+
+    [DataTestMethod]
+    [DataRow("cash")]
+    [DataRow("dec")]
+    public void BuyAll_EitherBagFull_ChangesNothing(string full)
+    {
+        var chara = Chara(2_000_000_000);
+        if (full == "cash") Inventory.Add(chara, "cash", 1802771, Inventory.Capacity);
+        else for (int id = 0; id < Inventory.Capacity; id++) Inventory.Add(chara, "dec", 1040000 + id, 1);
+        int pieces = chara.CashPieces?.Count ?? 0;
+        int decCells = Inventory.Used(chara, "dec");
+        Assert.AreEqual(CashShop.BuyResult.BagFull, CashShop.BuyAll(chara, PetAndFashion()));
+        Assert.AreEqual(2_000_000_000L, chara.Mesos);
+        Assert.AreEqual(pieces, chara.CashPieces?.Count ?? 0);
+        Assert.AreEqual(decCells, Inventory.Used(chara, "dec"));
+        Assert.IsFalse(chara.DecBag?.ContainsKey(1302007) ?? false);
+        Assert.IsFalse(chara.CashPieces?.Any(p => p.ItemId == 5002197) ?? false);
+    }
 }

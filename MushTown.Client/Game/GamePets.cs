@@ -36,7 +36,7 @@ public partial class MushTownGame
         var art = PetArtOf(piece.ItemId);
         var o = new GameObject();
         var fx = o.Add(new PetTeleportFx()); // stepped before the view, so a teleport started this frame still draws its first frame
-        var view = o.Add(new PetView { Game = this, Teleport = fx, Slot = slot, Index = _pets.Count, Uid = piece.Uid, ItemId = piece.ItemId, Data = art });
+        var view = o.Add(new PetView { Master = () => OwnerNow, Map = () => _map, Teleport = fx, Slot = slot, Index = _pets.Count, Uid = piece.Uid, ItemId = piece.ItemId, Data = art });
         var owner = OwnerNow;
         view.Place(owner, false); // beside the player at once: it never walks in from the corner of the map, and is not a teleport
         if (owner.OnRope)
@@ -50,6 +50,24 @@ public partial class MushTownGame
         foreach (var frames in art.Actions.Values)
             foreach (var frame in frames) LoadTexture(frame.Image);
     }
+
+    // A pet beside the cash shop's preview actor (T-20261212200505): the same view and rules as a world pet, but it follows the given
+    // player on the given map and lives outside the world tree; the shop steps it (TreeUpdate.UpdateObject on its Owner) and draws it.
+    internal PetView PreviewPet(int itemId, Func<PetOwner> master, Func<MapData> map)
+    {
+        var art = PetArtOf(itemId);
+        var o = new GameObject();
+        var fx = o.Add(new PetTeleportFx());
+        var view = o.Add(new PetView { Master = master, Map = map, Teleport = fx, Slot = 0, ItemId = itemId, Data = art });
+        view.Place(master(), false);
+        foreach (var frames in art.Actions.Values)
+            foreach (var frame in frames) LoadTexture(frame.Image);
+        return view;
+    }
+
+    // A pet in a UI tree: the map point (mapX, mapY) is drawn at feetX/feetY on the screen.
+    internal void DrawPetOnScreen(PetView view, int feetX, int feetY, float mapX, float mapY) =>
+        DrawPet(view, (int)mapX - feetX, (int)mapY - feetY);
 
     private void DropPet(PetView view)
     {
@@ -83,19 +101,20 @@ public partial class MushTownGame
     }
 
     // One pet: the frame that plays, on its WZ origin at its feet (the raw art faces left; FacingRight mirrors it, like the doll), and the
-    // teleport burst at the same feet, drawn right after it on the same layer (T-20261214104050).
-    private void DrawPet(PetView view)
+    // teleport burst at the same feet, drawn right after it on the same layer (T-20261214104050). (camX, camY) is the map point at the
+    // screen's top-left: the world passes its camera, the cash shop preview its own (T-20261212200505).
+    private void DrawPet(PetView view, int camX, int camY)
     {
         var f = view.Now;
         var tex = _textures[f.Image];
         float ox = view.FacingRight ? tex.Width - f.OriginX : f.OriginX;
-        _spriteBatch.Draw(tex, new Vector2(MathF.Round(view.X) - _camera.X, MathF.Round(view.Y) - _camera.Y), null, Color.White, 0f,
+        _spriteBatch.Draw(tex, new Vector2(MathF.Round(view.X) - camX, MathF.Round(view.Y) - camY), null, Color.White, 0f,
             new Vector2(ox, f.OriginY), 1f, view.FacingRight ? SpriteEffects.FlipHorizontally : SpriteEffects.None, 0f);
-        DrawPetTeleport(view);
+        DrawPetTeleport(view, camX, camY);
     }
 
     // The teleport burst's frame for the age it is in, anchored on the pet's feet; the art is loaded the first time it is drawn.
-    private void DrawPetTeleport(PetView view)
+    private void DrawPetTeleport(PetView view, int camX, int camY)
     {
         if (!view.Teleport.Playing) return;
         if (_petTeleport == null)
@@ -111,7 +130,7 @@ public partial class MushTownGame
             if (age < frame.Delay) break;
             age -= frame.Delay;
         }
-        _spriteBatch.Draw(_textures[f.Image], new Vector2(MathF.Round(view.X) - _camera.X, MathF.Round(view.Y) - _camera.Y), null, Color.White, 0f,
+        _spriteBatch.Draw(_textures[f.Image], new Vector2(MathF.Round(view.X) - camX, MathF.Round(view.Y) - camY), null, Color.White, 0f,
             new Vector2(f.Ox, f.Oy), 1f, SpriteEffects.None, 0f);
     }
 

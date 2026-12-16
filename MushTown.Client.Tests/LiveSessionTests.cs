@@ -2669,6 +2669,127 @@ public class LiveSessionTests
         finally { Directory.Delete(dir, true); }
     }
 
+    // T-20261212200505: one previewed pet at a time beside the preview actor, a mixed cart of a pet and fashion, the single and the
+    // whole purchase, Remove All, the failures that change nothing, and the bought pet and weapon after the session is opened again.
+    [TestMethod]
+    public void PetPreviewCartAndMixedPurchaseSurviveReopening()
+    {
+        const int fan = 1701000, dusk = 5002197, mazurka = 5002561, gear = 1802771;
+        string dir = NewData();
+        try
+        {
+            int duskUid;
+            using (var game = Open(dir))
+            {
+                try
+                {
+                    Call(game, "PickSave", 0);
+                    Call(game, "StartGame", "host");
+                    FinishLoading(game);
+                    var chara = Field<CharaSession>(game, "_session").Save!.Slots[0]!;
+                    chara.Mesos = 3_000_000_000;
+                    var window = UiWindow.List.OfType<CashShopWindow>().Last();
+                    var catalog = Field<CashShopCatalog>(game, "_cashShop");
+                    TestGame.Call(window, "ResetPreview");
+                    T Get<T>(string name) => (T)typeof(CashShopWindow).GetField(name, BindingFlags.NonPublic | BindingFlags.Instance)!.GetValue(window)!;
+                    List<int> Cart() => Get<List<int>>("_cart");
+                    int? Pet() => typeof(CashShopWindow).GetField("_previewPet", BindingFlags.NonPublic | BindingFlags.Instance)!.GetValue(window) is { } v
+                        ? (int)v.GetType().GetField("ItemId")!.GetValue(v)! : null;
+                    void Double(int id)
+                    {
+                        TestGame.Call(window, "OnCardClick", id);
+                        TestGame.Call(window, "OnCardClick", id);
+                    }
+                    void BuyAll()
+                    {
+                        TestGame.Call(window, "OpenBuyAll");
+                        TestGame.Call(window, "BuyAll");
+                    }
+
+                    Double(fan);
+                    Double(dusk);
+                    CollectionAssert.AreEqual(new[] { fan, dusk }, Cart());
+                    Assert.AreEqual(dusk, Pet());
+                    Double(mazurka); // another pet takes the old one's place in the preview and the cart
+                    CollectionAssert.AreEqual(new[] { fan, mazurka }, Cart());
+                    Assert.AreEqual(mazurka, Pet());
+                    CollectionAssert.AreEqual(new[] { fan }, Get<List<int>>("_previewFashion"));
+                    Double(mazurka); // the same pet again: out of the preview and the cart
+                    CollectionAssert.AreEqual(new[] { fan }, Cart());
+                    Assert.IsNull(Pet());
+                    Double(dusk);
+
+                    TestGame.Call(window, "OpenCheckout", catalog.Items.Single(i => i.Id == dusk));
+                    TestGame.Call(window, "BuySingle");
+                    CollectionAssert.AreEqual(new[] { fan }, Cart());
+                    Assert.AreEqual(dusk, Pet()); // a bought pet stays in the preview
+                    Assert.AreEqual(dusk, chara.CashPieces!.Single().ItemId);
+                    Assert.AreEqual(2_000_000_000L, chara.Mesos);
+                    duskUid = chara.CashPieces!.Single().Uid;
+                    Double(dusk); // only the preview is left of the bought pet: the same pet again ends the preview, the cart stays
+                    CollectionAssert.AreEqual(new[] { fan }, Cart());
+                    Assert.IsNull(Pet());
+
+                    Double(mazurka); // the old pet is no longer in the cart: the new one takes a new row
+                    CollectionAssert.AreEqual(new[] { fan, mazurka }, Cart());
+                    chara.Mesos = 1_000_000_299;
+                    BuyAll();
+                    Assert.AreEqual("You don't have enough mesos.", Get<string>("_noticeText"));
+                    Assert.AreEqual(1_000_000_299L, chara.Mesos);
+                    Assert.AreEqual(1, chara.CashPieces!.Count);
+                    Assert.IsFalse(chara.DecBag?.ContainsKey(fan) ?? false);
+                    chara.Mesos = 2_000_000_000;
+                    while (Inventory.CanAdd(chara, "cash", gear, 1)) Assert.IsTrue(Inventory.Add(chara, "cash", gear, 1));
+                    BuyAll();
+                    Assert.AreEqual("Your bag is full.", Get<string>("_noticeText"));
+                    Assert.AreEqual(2_000_000_000L, chara.Mesos);
+                    Assert.IsFalse(chara.DecBag?.ContainsKey(fan) ?? false);
+                    CollectionAssert.AreEqual(new[] { fan, mazurka }, Cart());
+                    foreach (var piece in chara.CashPieces.Where(p => p.ItemId == gear).ToList()) Assert.IsTrue(Inventory.RemoveCashPiece(chara, piece.Uid));
+                    BuyAll();
+                    Assert.AreEqual(0, Cart().Count);
+                    Assert.AreEqual(mazurka, Pet()); // Buy All keeps the preview
+                    CollectionAssert.AreEqual(new[] { fan }, Get<List<int>>("_previewFashion"));
+                    Assert.AreEqual(999_999_700L, chara.Mesos);
+                    Assert.AreEqual(1, chara.DecBag![fan]);
+                    Assert.IsTrue(chara.CashPieces.Any(p => p.ItemId == mazurka));
+
+                    Double(dusk);
+                    TestGame.Call(window, "ClearPreview"); // Remove All
+                    Assert.AreEqual(0, Cart().Count);
+                    Assert.IsNull(Pet());
+                    Assert.AreEqual(0, Get<List<int>>("_previewFashion").Count);
+
+                    // a full cart with no pet row: a new pet is refused with the notice, no preview and no row
+                    var fashion = catalog.Items.Where(i => i.Group == "Fashion").Select(i => i.Id).ToList();
+                    for (int n = 0; n < 6; n++) Cart().Add(fashion[n % fashion.Count]);
+                    var full = Cart().ToList();
+                    Double(dusk);
+                    Assert.AreEqual("The cart is full.", Get<string>("_noticeText"));
+                    Assert.IsNull(Pet());
+                    CollectionAssert.AreEqual(full, Cart());
+                }
+                finally { game.ExitSession(); }
+            }
+            using (var game = Open(dir))
+            {
+                try
+                {
+                    Call(game, "PickSave", 0);
+                    Call(game, "StartGame", "host");
+                    FinishLoading(game);
+                    var chara = Field<CharaSession>(game, "_session").Save!.Slots[0]!;
+                    Assert.AreEqual(999_999_700L, chara.Mesos);
+                    Assert.AreEqual(1, chara.DecBag![fan]);
+                    CollectionAssert.AreEquivalent(new[] { dusk, mazurka }, chara.CashPieces!.Select(p => p.ItemId).ToArray());
+                    Assert.IsTrue(chara.CashPieces!.Any(p => p.Uid == duskUid));
+                }
+                finally { game.ExitSession(); }
+            }
+        }
+        finally { Directory.Delete(dir, true); }
+    }
+
     [TestMethod]
     public void MenuEntryLoadsAndReturnAndExitSaveRealPosition()
     {

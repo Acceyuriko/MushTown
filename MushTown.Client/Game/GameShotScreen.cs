@@ -301,6 +301,15 @@ public partial class MushTownGame
                 if (cashDemo == "cashpets-held") _hand.Click(chara, "cash", pet, _items, 0, 0, 0, 1);
             }
         }
+        if (shotScreen is "inv" or "dec" && cashDemo == "shop-pet-bag")
+        {
+            // The mixed cart Dusk + 1701000 bought by the cash shop's own rule (T-20261212200505): the pet lands in CASH, the weapon in DEC.
+            var rows = new[] { 5002197, 1701000 }.Select(id => _cashShop.Items.Single(i => i.Id == id))
+                .Select(i => Shared.CashShop.Row(i, _items[i.Id])).ToList();
+            if (Shared.CashShop.BuyAll(_save!.Slots[_slot]!, rows) != Shared.CashShop.BuyResult.Ok)
+                throw new InvalidDataException("shop-pet-bag could not buy its cart");
+            _invTab = 4;
+        }
         if (shotScreen == "dec") _invTab = 5; // the DEC bag only: no equipment window
         if (shotScreen == "cashuserename") PoseCashUse(5400000);
         if (shotScreen is "dropqty" or "dropqtymax") PoseDropQuantity(shotScreen == "dropqtymax");
@@ -643,7 +652,8 @@ public partial class MushTownGame
         }
         if (shotScreen is "cashshop" or "cashshopfashion" or "cashshopfashionoutfits" or "cashshopreset" or "cashshopempty" or "cashshopcart" or "cashshopladder" or "cashshopbeauty" or "cashshopbeautygear" or "cashshopface" or "cashshopfacegear" or "cashshopcheckout" or "cashshopbuyall" or "cashshopnotice")
         {
-            if (shotScreen == "cashshop" && cashDemo is "pets-store" or "pet-equip-store")
+            bool petPreview = shotScreen == "cashshop" && cashDemo.StartsWith("shop-pet-", StringComparison.Ordinal);
+            if (shotScreen == "cashshop" && (cashDemo is "pets-store" or "pet-equip-store" || petPreview))
                 _cashShopWindow.PosePets(cashDemo == "pet-equip-store");
             if (shotScreen == "cashshopfashion") _cashShopWindow.PoseFashion();
             if (shotScreen == "cashshopbeauty") _cashShopWindow.PoseBeauty();
@@ -652,6 +662,7 @@ public partial class MushTownGame
             if (shotScreen is "cashshopreset" or "cashshopempty")
                 _cashShopWindow.PoseSearch(shotScreen == "cashshopreset" ? "reset" : "zzz");
             ShowWindow(HotkeyAction.CashShop);
+            if (petPreview) _cashShopWindow.PosePetShot(cashDemo);
             if (shotScreen == "cashshopbeautygear") _cashShopWindow.PoseBeautyGear();
             if (shotScreen == "cashshopfacegear") _cashShopWindow.PoseFaceGear();
             if (shotScreen == "cashshopcart") _cashShopWindow.PoseCart();

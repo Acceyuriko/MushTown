@@ -7,7 +7,7 @@ namespace MushTown.Client;
 // platform (the player's own jump, diagonal, tried again after every landing when it cannot land there) and the drop off an edge
 // (T-20261212142949, T-20261214230020), the turn, the back of a climbing player and the frame all happen here, so the draw after the
 // step reads the place it has walked to. The rules themselves are PetFollow's (shared, tested headless).
-public sealed class PetView : Component
+internal sealed class PetView : Component
 {
     // The five actions a pet needs: its standing loop, the turn it makes on the spot, its walk, its one air frame and the pose on the
     // back of a climbing player.
@@ -15,7 +15,9 @@ public sealed class PetView : Component
     // The frame of stand1 whose art shows the back of the pet's head on all nine pets: the mirror is safe to swap there, the flip is not seen.
     internal const int TurnFlipFrame = 3;
 
-    public required MushTownGame Game { get; init; }
+    // The player it follows and the map it walks: the world's (GamePets) or the cash shop preview's own (T-20261212200505).
+    public required Func<PetOwner> Master { get; init; }
+    public required Func<MapData> Map { get; init; }
     public required PetTeleportFx Teleport { get; init; }
     public required int Slot { get; init; } // the Pet page box it comes from (which piece it shows)
     public int Index; // its place among the equipped pets this frame (0..2): which side it stands on
@@ -48,7 +50,7 @@ public sealed class PetView : Component
 
     public override void Update(float dt)
     {
-        var owner = Game.OwnerNow;
+        var owner = Master();
         if (owner.OnRope)
         {
             // The pet does not climb (the user's rule): it rides on the player's own spot, so the three are one pile there and the hang art
@@ -76,7 +78,7 @@ public sealed class PetView : Component
         if ((!_air && Ground == null) || away) Place(owner, wasOnBack || away);
         if (_air)
         {
-            (X, Y, _vx, _vy, Ground) = PetFollow.Fly(Game.GameMap, X, Y, _vx, _vy, _airDir, dt, ref _airTime);
+            (X, Y, _vx, _vy, Ground) = PetFollow.Fly(Map(), X, Y, _vx, _vy, _airDir, dt, ref _airTime);
             if (Ground == null) Play("jump", 0f);     // the only air art there is: one frame, held until it comes down
             else { _air = false; _cross = null; _vx = 0f; _airDir = 0; _airTime = 0f; } // it lands: the next step walks to its spot (Stand re-arms the turn gap)
             return;
@@ -84,7 +86,7 @@ public sealed class PetView : Component
         // A dropping pet goes to the edge its drop was judged at; a walking one goes to its spot.
         float to = _cross ?? PetFollow.SpotX(owner.X, Index);
         float from = X;
-        (X, Y, Ground) = PetFollow.Walk(Game.GameMap, X, Y, Ground, to, dt);
+        (X, Y, Ground) = PetFollow.Walk(Map(), X, Y, Ground, to, dt);
         if (X != from)
         {
             FacingRight = X > from; // a pet on the move looks the way it walks
@@ -103,7 +105,7 @@ public sealed class PetView : Component
     // flight, as the player holds his direction button, and takes off at its walk speed, as the player takes off at his.
     private void Cross(PetOwner owner)
     {
-        var (move, to) = PetFollow.Cross(Game.GameMap, Ground, owner.Ground, X, Y, owner.X, owner.Y);
+        var (move, to) = PetFollow.Cross(Map(), Ground, owner.Ground, X, Y, owner.X, owner.Y);
         if (move == PetFollow.PetCross.Wait) { _cross = null; return; }
         _cross = move == PetFollow.PetCross.Drop ? to : null;
         if (move == PetFollow.PetCross.Drop && X != to) return; // walk to the edge first
@@ -152,7 +154,7 @@ public sealed class PetView : Component
     {
         if (teleport) Teleport.Start();
         else Teleport.Stop();
-        (X, Y, Ground) = PetFollow.Place(Game.GameMap, owner.X, owner.Y, Index, owner.Ground);
+        (X, Y, Ground) = PetFollow.Place(Map(), owner.X, owner.Y, Index, owner.Ground);
         FacingRight = owner.FacingRight;
         _turnLeft = 0f;
         _untilTurn = PetFollow.TurnInterval(_rng);
