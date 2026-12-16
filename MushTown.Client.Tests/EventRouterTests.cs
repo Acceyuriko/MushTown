@@ -41,7 +41,7 @@ public class EventRouterTests
     public void CooldownCutEvent_CutsTheFightersCooldown()
     {
         using var game = new MushTownGame(new ShotOptions(), false, null);
-        var fighter = (Fighter)typeof(MushTownGame).GetField("_fighter", BindingFlags.NonPublic | BindingFlags.Instance)!.GetValue(game)!;
+        var fighter = TestGame.Get<CombatSession>(game, "_combat").Fighter;
         var router = (EventRouter)typeof(MushTownGame).GetField("_events", BindingFlags.NonPublic | BindingFlags.Instance)!.GetValue(game)!;
         fighter.Cooldowns[400001036] = 5000;
         router.Route(new IWorldEvent[] { new CooldownCutEvent(400001036, 2000, 0) });

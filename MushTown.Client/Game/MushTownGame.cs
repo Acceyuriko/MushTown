@@ -68,14 +68,15 @@ public partial class MushTownGame : Game
     private string _shownAction = "stand1"; // last action the frames advanced on (resets the frame on change)
     private int _frame;
     private float _frameMs; // the shown action's clock: Idle.Frame reads it
-    private readonly Fighter _fighter = new(); // combat clocks, ticked at frame-top (never in the world step)
-    private readonly ActionScript _script = new(); // the body pose of a skill whose WZ action is a script, while its cast lock runs
-    private readonly ActionScript _castPose = new(); // the body pose of a cast that does not lock (a buff of a script: Mana Overload, Ethereal Form): it plays once on the plain time and walking or a jump covers it (Mover.PoseAction)
+    private readonly CombatSession _combat;
+    private Fighter _fighter => _combat.Fighter;
+    private ActionScript _script => _combat.Script;
+    private ActionScript _castPose => _combat.CastPose;
     private RenderTarget2D _fade = null!; // the avatar alone, drawn see-through onto the scene (DrawAvatarFaded)
     private readonly Random _rng; // the client's dice outside the world step (a hurt roll, Arcane Aim, the haze bursts, the meteor places): shared in the game, a fixed seed in a --shot, so the shot is the same every run
-    private readonly SwingActions _swing; // the swing of the basic attack and the casts (a fixed seed in a --shot)
-    private readonly DeathState _death = new(); // dead from HP 0 to the revive click
-    private readonly HurtGuard _hurt = new(); // player hurt state: 60 frames, one timer with the invincibility
+    private SwingActions _swing => _combat.Swing;
+    private DeathState _death => _combat.Death;
+    private HurtGuard _hurt => _combat.Hurt;
     private bool _upNow, _downNow; // this frame's Up and Down keys, stored before the cast loop (Teleport reads them; _mover.Input is written after the casts)
     private int _dirNow; // this frame's Left/Right keys: -1, 0 or 1 (same use)
 
@@ -140,7 +141,7 @@ public partial class MushTownGame : Game
         EnhanceStartStars = enhanceStartStars;
         _perf = perf; // --perf: the live performance overlay (GamePerf.cs); a --shot never shows it
         _rng = shot.Path != null ? new Random(1) : Random.Shared;
-        _swing = new SwingActions(shot.Path != null ? new Random(1) : new Random());
+        _combat = new CombatSession(shot.Path != null ? new Random(1) : new Random());
         _host = host;
         _joinHost = joinHost;
         _shotBalloonRing = shot.Path != null && Path.GetFileNameWithoutExtension(shot.Path).Contains("balloonring");
@@ -223,6 +224,7 @@ public partial class MushTownGame : Game
         _flow.Add(_network);
         _flow.Add(_session);
         _flow.Add(_mapSession);
+        _flow.Add(_combat);
         var player = new GameObject();
         player.Add(_air); // before the mover: its fall cap is set before the feet fall
         player.Add(_mover);
@@ -555,11 +557,7 @@ public partial class MushTownGame : Game
     // The world step of a game frame: the fighter, the keys of the character, the feet, the pose, the camera, the net and the local world.
     private void UpdateWorld(float dt, float dtMs, KeyboardState kb, bool blocked)
     {
-        _fighter.Tick(dtMs);
-        _hiddenSummons.Tick(dtMs);
-        if (!_death.Dead) UpdateToggles(dtMs); // a dead character pays and pulses nothing: the toggles keep their state and go on when he is back
-        _hurt.Tick();
-        _death.Tick(dtMs);
+        _combat.Tick(dtMs, UpdateToggles); // the fighter, the hidden summons, the toggles (a dead character pays and pulses nothing), the hurt frames, the death fall
         if (_fighter.InfinityDue && !_death.Dead) PayoutInfinity(); // Infinity's 5 s recovery
         if (_fighter.FamiliarDue && !_death.Dead) PayoutFamiliar(); // the Familiar bonus recovery
         PetPotionTick(); // the pets' registered potions (a dead character drinks nothing)
@@ -596,7 +594,7 @@ public partial class MushTownGame : Game
         if (!blocked && _input.Fire(HotkeyAction.Attack) && _mover.Climb == null && _fighter.AttackLock <= 0 && HasJudge() && HasWeapon())
         {
             string attackAction = RollSwing();
-            _fighter.StartAttack(Delays(attackAction, Chara?.Skin ?? 0).Sum(), AttackScale());
+            _combat.StartLock(Array.Empty<ActionStep>(), () => Delays(attackAction, Chara?.Skin ?? 0).Sum(), AttackScale());
             PlaySfx(SwingKey());
             if (_network.Client != null && _network.Client.Connected) _network.SendAttack();
             else if (_localWorld != null)
@@ -630,18 +628,14 @@ public partial class MushTownGame : Game
         // is bound to one. Two skills on the same frame cast in ascending id
         // order, not in the table's insertion order.
         if (!blocked)
-        {
-            if (_input.SkillCasts(id => _wzSkills.TryGetValue(id, out var wz) && (wz.TurnedOverByPress || wz.Traits.HasFlag(SkillTraits.RopeLift))) is { } casts)
-                foreach (var action in casts) CastSkill(action.Target.Id);
-        }
+            CombatSession.CastBound(_input.SkillCasts(id => _wzSkills.TryGetValue(id, out var wz) && (wz.TurnedOverByPress || wz.Traits.HasFlag(SkillTraits.RopeLift))), CastSkill);
         UpdateMacro(blocked);
 
         // The feet step in Shared: snapshot in, outputs drained after. Skills
         // above already poked the state (leaps, dashes); travel and respawn
         // land after the step, same frame.
         UpdateManaWave(freshAlt, up);
-        if (_fighter.AttackLock > 0 && _script.Active) _script.Tick(dtMs / _fighter.AttackScale); // the script runs as long as the lock, like a swing
-        _mover.AttackAction = _script.Active ? _script.Current.Action : _swing.Current;
+        _mover.AttackAction = _combat.AttackAction(dtMs); // a script runs as long as the lock, like a swing
         StepCastPose(dtMs);
         _mover.Input = new PlayerInput
         {

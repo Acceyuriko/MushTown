@@ -51,7 +51,7 @@ public class EnhanceFullWindowTests
         var (game, window, _, _) = Setup(18);
         using (game)
         {
-            var run = TestGame.Get<MacroRun>(game, "_macro");
+            var run = TestGame.Get<CombatSession>(game, "_combat").Macro;
             var cast = new List<int>();
             run.Start(new[] { -1, -2 });
             run.Step(() => cast.Count > 0, cast.Add);
@@ -78,13 +78,13 @@ public class EnhanceFullWindowTests
         var (game, window, _, _) = Setup(cause == "full-screen" ? 19 : 18);
         using (game)
         {
-            var run = TestGame.Get<MacroRun>(game, "_macro");
+            var run = TestGame.Get<CombatSession>(game, "_combat").Macro;
             run.Start(new[] { -1 });
             Call(window, "Attempt", 0.0);
             var scene = TestGame.Get<Scene>(game, "_uiScene");
             switch (cause)
             {
-                case "death": TestGame.Get<DeathState>(game, "_death").Die(0, 0); break;
+                case "death": TestGame.Get<CombatSession>(game, "_combat").Death.Die(0, 0); break;
                 case "modal": scene.Add(new GameObject { Modal = true }); break;
                 case "full-screen": scene.Add(FullHost(game)); break;
             }

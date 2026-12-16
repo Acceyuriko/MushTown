@@ -14,7 +14,7 @@ public partial class MushTownGame
     public const int BuffIconSize = 32;
     // The live buffs: the skill id and its time, in id order.
     private readonly List<(int id, SkillTimer timer)> _liveBuffs = new();
-    private readonly HiddenSummons _hiddenSummons = new(); // the summons of the character that the server hid because he is dead: only their buff icon is left
+    private HiddenSummons _hiddenSummons => _combat.HiddenSummons;
 
     // The buff bar object. The HUD chain puts it in the game scene. The art is one object that the clicks go through; over it lie
     // maxCount hover cells (one for each place an icon can stand, counted from the right edge), each with the skill window's tooltip of

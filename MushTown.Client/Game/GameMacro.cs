@@ -37,7 +37,7 @@ public sealed class MacroRun : Component
 // The macros of the character: the list window edits them, a bound key runs one.
 public partial class MushTownGame
 {
-    private readonly MacroRun _macro = new();
+    private MacroRun _macro => _combat.Macro;
     private (int Macro, int Slot)? _heldMacroSlot; // the macro slot the skill in hand came from: a click on the world clears it
 
     private MacroWindow _macroWindow = null!;
@@ -88,19 +88,12 @@ public partial class MushTownGame
     }
 
     // A bound macro key runs its macro; every frame the run casts what is next.
+    // An ordinary enhancement show pauses the run. Death and existing modals still cancel it.
     private void UpdateMacro(bool blocked)
     {
-        if (EnhancementInputLocked)
-        {
-            // An ordinary show pauses the run. Death and existing modals still cancel it.
-            if (WorldInputBlocked) _macro.Stop();
-            return;
-        }
-        if (blocked) { _macro.Stop(); return; }
-        if (Chara is { } chara && _input.MacroStarts(macro => chara.Macros?[macro].Any(skill => _wzSkills.TryGetValue(skill, out var wz) && wz.TurnedOverByPress) == true) is { } starts)
-            foreach (var action in starts)
-                if (!MacroBook.IsEmpty(chara, action.Target.Id))
-                    _macro.Start(chara.Macros![action.Target.Id]);
-        _macro.Step(() => _fighter.AttackLock > 0, CastSkill);
+        bool paused = EnhancementInputLocked;
+        _combat.StepMacro(paused, paused ? WorldInputBlocked : blocked, Chara,
+            chara => _input.MacroStarts(macro => chara.Macros?[macro].Any(skill => _wzSkills.TryGetValue(skill, out var wz) && wz.TurnedOverByPress) == true),
+            CastSkill);
     }
 }

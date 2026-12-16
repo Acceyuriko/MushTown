@@ -2014,7 +2014,7 @@ public class LiveSessionTests
 
                 // A dead character drinks nothing; back alive the pet drinks again.
                 Assert.IsTrue(PetEquipment.Wear(chara, petUid));
-                var death = Field<DeathState>(game, "_death");
+                var death = Field<CombatSession>(game, "_combat").Death;
                 death.Die(0, 0);
                 chara.Hp = maxHp / 4;
                 TestGame.Set(game, "_timeMs", 50_000d);
@@ -3787,6 +3787,46 @@ public class LiveSessionTests
                 Assert.AreEqual(townMobs, mobs.Count, "and the views list them again");
                 Call(game, "ToChars");
                 Assert.IsNull(maps.Local, "leaving the session puts the local world away");
+            }
+            finally { game.ExitSession(); }
+        }
+        finally { Directory.Delete(dir, true); }
+    }
+
+    // T-20261212103421: the fight clocks and the basic attack of a live session, in fixed 16 ms frames.
+    [TestMethod]
+    public void FixedFrames_ClocksTickOncePerFrame_AndOneAttackKeyLocksTheSwingOnce()
+    {
+        string dir = NewData();
+        try
+        {
+            using var game = Open(dir);
+            try
+            {
+                Call(game, "PickSave", 0);
+                Call(game, "StartGame", "host");
+                FinishLoading(game);
+                var combat = Field<CombatSession>(game, "_combat");
+                Frame(game);
+                combat.Fighter.AttackLock = 1000;
+                combat.Fighter.Cooldowns[7] = 500;
+                combat.Hurt.Dodge();
+                int hurtLeft = combat.Hurt.LeftFrames;
+                Frame(game);
+                Assert.AreEqual(984f, combat.Fighter.AttackLock, "one 16 ms frame: the lock clock ran once");
+                Assert.AreEqual(484f, combat.Fighter.Cooldowns[7]);
+                Assert.AreEqual(hurtLeft - 1, combat.Hurt.LeftFrames);
+
+                // One press of the attack key: one swing and one lock; the held key does not start a second one while the lock runs.
+                combat.Fighter.AttackLock = 0;
+                combat.Script.Start(new[] { new ActionStep { Action = "old", Frame = 0, DelayMs = 500 } }); // the script of an earlier cast
+                Frame(game, Keys.LeftControl);
+                Assert.IsFalse(combat.Script.Active, "the new swing rolled: the old script is over");
+                float locked = combat.Fighter.AttackLock;
+                Assert.IsTrue(locked > 0, "the attack key locked the swing");
+                Assert.IsTrue(combat.Swing.Pool.Contains(combat.Swing.Current));
+                Frame(game, Keys.LeftControl);
+                Assert.AreEqual(locked - 16f, combat.Fighter.AttackLock, "the second frame only ticked the lock: no second swing");
             }
             finally { game.ExitSession(); }
         }

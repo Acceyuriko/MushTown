@@ -139,7 +139,7 @@ public class InnerAbilityGameTests
         var shield = Test(WzSkillData.ElementalAdaptation, false);
         TestGame.Get<MapSession>(game, "_mapSession").Id = 2000000;
         TestGame.Call(game, "StartLocalWorld"); // a toggle is turned on only with a judge
-        var fighter = TestGame.Get<Fighter>(game, "_fighter");
+        var fighter = TestGame.Get<CombatSession>(game, "_combat").Fighter;
         fighter.Cooldowns.Clear();
         Assert.IsTrue((bool)typeof(MushTownGame).GetMethod("TryPayWzSkill", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance, new[] { typeof(WzSkillData), typeof(int), typeof(int) })!.Invoke(game, new object[] { pay, pay.MaxLevel, pay.SkillId })!); // the overload with a level and a cooldown id
         TestGame.Call(game, "CastTimedBuff", buff);
@@ -177,7 +177,7 @@ public class InnerAbilityGameTests
         var shield = Test(WzSkillData.ElementalAdaptation);
         TestGame.Get<MapSession>(game, "_mapSession").Id = 2000000;
         TestGame.Call(game, "StartLocalWorld");
-        var fighter = TestGame.Get<Fighter>(game, "_fighter");
+        var fighter = TestGame.Get<CombatSession>(game, "_combat").Fighter;
         fighter.Cooldowns.Clear();
         Assert.IsTrue((bool)typeof(MushTownGame).GetMethod("TryPayWzSkill", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance, new[] { typeof(WzSkillData), typeof(int), typeof(int) })!.Invoke(game, new object[] { pay, pay.MaxLevel, pay.SkillId })!);
         TestGame.Call(game, "CastTimedBuff", buff);

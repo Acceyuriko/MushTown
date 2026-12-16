@@ -205,8 +205,7 @@ public partial class MushTownGame
     {
         PayToggleCast(wz);
         string action = RollSwing();
-        if (wz.Script.Count > 0) _script.Start(wz.Script);
-        _fighter.StartAttack(wz.Script.Count > 0 ? wz.Script.Sum(s => s.DelayMs) : Delays(action, Chara?.Skin ?? 0).Sum(), AttackScale());
+        _combat.StartLock(wz.Script, () => Delays(action, Chara?.Skin ?? 0).Sum(), AttackScale());
         PlaySfx(SwingKey());
         SpawnCastFx(wz.SkillId, _mover.X, _mover.Y, _mover.FacingRight);
         SendWzCast(wz);
@@ -223,8 +222,7 @@ public partial class MushTownGame
         if (!TryPayWzSkill(fountain, level, shower.SkillId)) return;
         string action = RollSwing();
         var script = fountain.Script.Count > 0 ? fountain.Script : shower.Script;
-        if (script.Count > 0) _script.Start(script);
-        _fighter.StartAttack(script.Count > 0 ? script.Sum(s => s.DelayMs) : Delays(action, Chara?.Skin ?? 0).Sum(), AttackScale());
+        _combat.StartLock(script, () => Delays(action, Chara?.Skin ?? 0).Sum(), AttackScale());
         PlaySfx(SwingKey());
         SpawnCastFx(fountain.SkillId, _mover.X, _mover.Y, _mover.FacingRight);
         int pct = (int)fountain.Value("damage", level);
@@ -407,7 +405,6 @@ public partial class MushTownGame
     // The swing is rolled from the pool of the appearance: cash weapon first, then gear.
     private string RollSwing()
     {
-        _script.Clear(); // a swing or a cast that plays a script starts it right after
-        return _swing.Roll(Progression.SwingPool(Chara, _items));
+        return _combat.RollSwing(Progression.SwingPool(Chara, _items));
     }
 }

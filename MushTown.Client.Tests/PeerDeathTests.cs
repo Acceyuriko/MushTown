@@ -66,14 +66,14 @@ public class PeerDeathTests
         Assert.IsFalse(peer.Death.Dead);
         character.Hp = 0;
         TestGame.Call(senderGame, "Die");
-        Assert.IsTrue(TestGame.Get<DeathState>(senderGame, "_death").Dead);
+        Assert.IsTrue(TestGame.Get<CombatSession>(senderGame, "_combat").Death.Dead);
         TestGame.Call(senderGame, "PumpNet");
         PumpUntil(receiverGame, () => peer.Death.Dead);
         Assert.AreEqual(100f, peer.Death.GroundY);
         Assert.AreEqual(0f, peer.Death.FallMs);
 
         TestGame.Call(senderGame, "Revive");
-        Assert.IsFalse(TestGame.Get<DeathState>(senderGame, "_death").Dead);
+        Assert.IsFalse(TestGame.Get<CombatSession>(senderGame, "_combat").Death.Dead);
         TestGame.Call(senderGame, "PumpNet");
         PumpUntil(receiverGame, () => !peer.Death.Dead);
         Assert.AreEqual(senderMover.X, peer.X);

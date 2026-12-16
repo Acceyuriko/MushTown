@@ -350,7 +350,7 @@ public sealed class PetPickupClientTests
         host.Spawn(1, 1000, 200, owner: 7);
         WaitDrop(game, 1);
         Time(game, 0);
-        var death = TestGame.Get<DeathState>(game, "_death");
+        var death = TestGame.Get<CombatSession>(game, "_combat").Death;
         death.Die(0, 0);
         Scan(game);
         AssertNoPetPickup(host, 200, "a dead character's pet does not pick");
