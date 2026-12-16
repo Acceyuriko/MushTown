@@ -99,7 +99,7 @@ public partial class MushTownGame
     {
         var chara = _save!.Slots[_slot]!;
         GameLog($"{chara.Name} entered the game ({_pendingMode})");
-        _localWorld = null; _localCashDrops.Clear(); ClearMobs(); ClearDrops(); DropNumbers(); DropFx(); _fighter.Reset(); _hiddenSummons.Clear(); _hurt.Clear(); // net: the server pushes mobs
+        _mapSession.Local = null; _localCashDrops.Clear(); ClearMobs(); ClearDrops(); DropNumbers(); DropFx(); _fighter.Reset(); _hiddenSummons.Clear(); _hurt.Clear(); // net: the server pushes mobs
         var kb = _readKeyboard(); // menu trips don't track game keys: seed edges from live state
         _input.Seed(kb);
         ReseedPortalState(); // the arrival spot, not the old one
@@ -130,7 +130,7 @@ public partial class MushTownGame
         _network.Clear();
         ClearPeers();
         ClearParty(); // the party dies with the session (the members, the ask and the chat target)
-        _localWorld = null;
+        _mapSession.Local = null;
         _localCashDrops.Clear();
         ClearMobs();
         ClearDrops();

@@ -34,9 +34,9 @@ public class PeerDeathTests
         using var receiverGame = TestGame.Loaded("death-receiver.png", new CharaSlot());
         foreach (var game in new[] { senderGame, receiverGame })
         {
-            TestGame.Set(game, "_mapId", mapId);
-            TestGame.Set(game, "_map", map);
-            TestGame.Set(game, "_spawnGround", ground);
+            TestGame.Get<MapSession>(game, "_mapSession").Id = mapId;
+            TestGame.Get<MapSession>(game, "_mapSession").Map = map;
+            TestGame.Get<MapSession>(game, "_mapSession").SpawnGround = ground;
             var charas = TestGame.Get<Dictionary<(int skin, string action), CharaData>>(game, "_charas");
             charas[(0, "stand1")].Frames.Add(new CharaFrame());
         }
@@ -85,8 +85,8 @@ public class PeerDeathTests
     {
         using var game = TestGame.Loaded("peer-death-test.png", new CharaSlot());
         const int map = SaveStore.StartMap;
-        TestGame.Set(game, "_mapId", map);
-        TestGame.Set(game, "_map", new MapData { Footholds = [new FootholdItem { X1 = 0, Y1 = 100, X2 = 100, Y2 = 100 }] });
+        TestGame.Get<MapSession>(game, "_mapSession").Id = map;
+        TestGame.Get<MapSession>(game, "_mapSession").Map = new MapData { Footholds = [new FootholdItem { X1 = 0, Y1 = 100, X2 = 100, Y2 = 100 }] };
         var charas = TestGame.Get<Dictionary<(int skin, string action), CharaData>>(game, "_charas");
         charas[(0, "stand1")].Frames.Add(new CharaFrame());
         charas[(0, "jump")].Frames.Add(new CharaFrame());
@@ -152,8 +152,8 @@ public class PeerDeathTests
         using var late = new NetClient(_ => { });
         late.Connect("127.0.0.1", port);
         using var lateGame = TestGame.Loaded("late-peer-death-test.png", new CharaSlot());
-        TestGame.Set(lateGame, "_mapId", map);
-        TestGame.Set(lateGame, "_map", new MapData { Footholds = [new FootholdItem { X1 = 0, Y1 = 100, X2 = 100, Y2 = 100 }] });
+        TestGame.Get<MapSession>(lateGame, "_mapSession").Id = map;
+        TestGame.Get<MapSession>(lateGame, "_mapSession").Map = new MapData { Footholds = [new FootholdItem { X1 = 0, Y1 = 100, X2 = 100, Y2 = 100 }] };
         var lateCharas = TestGame.Get<Dictionary<(int skin, string action), CharaData>>(lateGame, "_charas");
         lateCharas[(0, "stand1")].Frames.Add(new CharaFrame());
         lateCharas[(0, "jump")].Frames.Add(new CharaFrame());
@@ -199,6 +199,6 @@ public class PeerDeathTests
         TestGame.Call(game, "PumpNet");
         Assert.AreEqual(0, peers.Count, "losing our link clears every peer");
         Assert.IsNull(beforeDisconnect.Owner.Parent);
-        Assert.IsNotNull(TestGame.Get<MobWorld>(game, "_localWorld"));
+        Assert.IsNotNull(TestGame.Get<MapSession>(game, "_mapSession").Local);
     }
 }

@@ -97,7 +97,7 @@ public sealed class PeerPetsTests
 
     // The peer's State as the server relays it: his feet (on the town floor at x), the pose and which way he faces.
     private static void Peer(MushTownGame game, float x, byte action = Net.ActStand, bool right = true, float? y = null) =>
-        TestGame.Call(game, "ApplyRemote", new RemoteEvent(false, PeerId, TestGame.Get<int>(game, "_mapId"), x, y ?? GroundY(game, x), action, 0, right));
+        TestGame.Call(game, "ApplyRemote", new RemoteEvent(false, PeerId, TestGame.Get<MapSession>(game, "_mapSession").Id, x, y ?? GroundY(game, x), action, 0, right));
 
     private static PeerArt PeerOf(MushTownGame game) => TestGame.Get<Dictionary<int, PeerArt>>(game, "_remotes")[PeerId];
     private static List<PetView> PetsOf(MushTownGame game) => PeerOf(game).Owner.Get<PeerPets>()!.Views;
@@ -459,10 +459,10 @@ public sealed class PeerPetsTests
         using var receiverGame = TestGame.Loaded("pets-receiver.png", new CharaSlot());
         foreach (var game in new[] { senderGame, receiverGame })
         {
-            TestGame.Set(game, "_mapId", mapId);
-            TestGame.Set(game, "_map", map);
+            TestGame.Get<MapSession>(game, "_mapSession").Id = mapId;
+            TestGame.Get<MapSession>(game, "_mapSession").Map = map;
             TestGame.Get<PlayerMover>(game, "_mover").Map = map;
-            TestGame.Set(game, "_spawnGround", ground);
+            TestGame.Get<MapSession>(game, "_mapSession").SpawnGround = ground;
             var charas = TestGame.Get<Dictionary<(int skin, string action), CharaData>>(game, "_charas");
             charas[(0, "stand1")].Frames.Add(new CharaFrame());
         }

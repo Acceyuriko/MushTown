@@ -366,7 +366,7 @@ public sealed class PetPickupClientTests
     {
         var chara = new CharaSlot { Name = "hero", Mesos = 0 };
         using var game = LocalGame(chara, PetA);
-        var world = TestGame.Get<MobWorld>(game, "_localWorld");
+        var world = TestGame.Get<MapSession>(game, "_mapSession").Local!;
         world.BonusDrops = (_, _) => new List<(int kind, int id, int count, long amount)>
         {
             (DropKind.Mesos, 0, 1, 12345),

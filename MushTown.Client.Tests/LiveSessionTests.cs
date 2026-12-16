@@ -3339,12 +3339,12 @@ public class LiveSessionTests
                 Assert.AreEqual(savedY, loaded.Y);
                 Call(game, "StartGame", "host");
                 Assert.AreEqual("Loading", Screen(game));
-                Assert.AreEqual(savedMap, Field<int>(game, "_mapId"));
+                Assert.AreEqual(savedMap, Field<MapSession>(game, "_mapSession").Id);
                 var mover = Field<PlayerMover>(game, "_mover");
                 Assert.AreEqual((float)savedX, mover.X);
                 Assert.AreEqual((float)savedY, mover.Y);
                 FinishLoading(game);
-                Assert.AreEqual(savedMap, Field<int>(game, "_mapId"));
+                Assert.AreEqual(savedMap, Field<MapSession>(game, "_mapSession").Id);
                 Assert.AreEqual((float)savedX, mover.X);
                 Assert.AreEqual((float)savedY, mover.Y);
                 using (var peer = new MushTown.Server.NetClient(_ => { }))
@@ -3367,7 +3367,7 @@ public class LiveSessionTests
                 Assert.AreEqual(-220, saved.X);
                 Assert.AreEqual(47, saved.Y);
                 Call(game, "StartGame", "host");
-                Assert.AreEqual(savedMap, Field<int>(game, "_mapId"));
+                Assert.AreEqual(savedMap, Field<MapSession>(game, "_mapSession").Id);
                 Assert.AreEqual(-220f, mover.X);
                 Assert.AreEqual(47f, mover.Y);
                 FinishLoading(game, firstEntry: false);
@@ -3557,6 +3557,238 @@ public class LiveSessionTests
                 shot.ExitSession();
             }
             CollectionAssert.AreEqual(before, File.ReadAllBytes(path));
+        }
+        finally { Directory.Delete(dir, true); }
+    }
+
+    // T-20261212103420: the map and the local world live in MapSession; these cases run the real frames of a live host session on the portals and the world map.
+    private static GameObject? FindButton(GameObject o, string id) =>
+        o.Get<Button>()?.LegacyId == id ? o : o.Children.Select(c => FindButton(c, id)).FirstOrDefault(c => c != null);
+
+    private static void StandAt(MushTownGame game, int x, int y)
+    {
+        var map = Field<MapSession>(game, "_mapSession").Map;
+        var ground = SceneMath.ArrivalGround(map.Footholds, x, y)!;
+        Field<PlayerMover>(game, "_mover").Land(x, SceneMath.FootholdY(ground, x), ground);
+    }
+
+    // One frame with the mouse at a game pixel: the back buffer maps it the way MouseGamePos undoes it.
+    private static void MouseFrame(LiveGame game, int gx, int gy, bool down)
+    {
+        var device = game.GraphicsDevice.PresentationParameters;
+        var (bx, by, w, h) = SceneMath.BlitRect(device.BackBufferWidth, device.BackBufferHeight, MushTownGame.GameWidth, MushTownGame.GameHeight);
+        int sx = bx + (int)Math.Ceiling(gx * (double)w / MushTownGame.GameWidth), sy = by + (int)Math.Ceiling(gy * (double)h / MushTownGame.GameHeight);
+        game.UpdateFrame(new GameTime(TimeSpan.Zero, TimeSpan.FromMilliseconds(16)), () => new KeyboardState(), () => new MouseState(sx, sy, 0, down ? ButtonState.Pressed : ButtonState.Released, ButtonState.Released, ButtonState.Released, ButtonState.Released, ButtonState.Released));
+    }
+
+    // The player stands at a place no earlier frame used, one frame runs, and the peer waits for that State. The network keeps the order,
+    // so every State sent before it has arrived and is dropped: what the peer takes next comes from a later frame.
+    private static void MarkStates(MushTown.Server.NetClient peer, int playerId, MushTownGame game, Action frame, int x, int y)
+    {
+        StandAt(game, x, y);
+        frame();
+        Assert.IsTrue(SpinWait.SpinUntil(() =>
+        {
+            while (peer.TryTake(out var e))
+                if (!e.Gone && e.Id == playerId && e.X == x) return true;
+            return false;
+        }, 5000), "the marker State did not arrive");
+    }
+
+    // The first State of the player that reaches the peer after MarkStates: with one frame run in between, it is the State of that frame.
+    private static RemoteEvent FirstState(MushTown.Server.NetClient peer, int playerId)
+    {
+        RemoteEvent first = default;
+        Assert.IsTrue(SpinWait.SpinUntil(() =>
+        {
+            while (peer.TryTake(out var e))
+                if (!e.Gone && e.Id == playerId) { first = e; return true; }
+            return false;
+        }, 5000), "the frame sent no State");
+        return first;
+    }
+
+    [TestMethod]
+    public void PortalsInAFixedSession_SameMapKeepsTheMap_CrossMapSwapsItAndTheBeat_AndTheStateLeavesTheSameFrame()
+    {
+        const int town = 450001010, other = 450001000;
+        string dir = NewData(town, -255, 47);
+        try
+        {
+            using var game = Open(dir);
+            try
+            {
+                Call(game, "PickSave", 0);
+                Call(game, "StartGame", "host");
+                FinishLoading(game);
+                using var peer = new MushTown.Server.NetClient(_ => { });
+                peer.Connect("127.0.0.1");
+                Frame(game);
+                int playerId = Field<NetworkSession>(game, "_network").Client!.PlayerId;
+                var maps = Field<MapSession>(game, "_mapSession");
+                var mover = Field<PlayerMover>(game, "_mover");
+                var world = Field<GameObject>(game, "_world");
+                Assert.AreEqual(town, maps.Id);
+                Assert.AreSame(maps.Map, mover.Map);
+                Assert.AreEqual(0, Field<int>(game, "_loadBeat"));
+
+                // A portal to the same map: the map, its furniture and the beat stay; the player lands on the named portal.
+                var oldMap = maps.Map;
+                var oldFurniture = maps.Furniture;
+                var from = oldMap.Portals.First(p => p.Pn == "PH00");
+                var to = oldMap.Portals.First(p => p.Pn == "PH01");
+                StandAt(game, from.X, from.Y);
+                Frame(game); // no keys: standing in the portal travels nothing
+                Assert.AreEqual(from.X, mover.X);
+                MarkStates(peer, playerId, game, () => Frame(game), from.X - 7, from.Y);
+                StandAt(game, from.X, from.Y);
+                Frame(game, Keys.Up);
+                var state = FirstState(peer, playerId); // the State of the landing frame itself
+                Assert.AreEqual(town, state.Map);
+                Assert.AreEqual(to.X, state.X, "the first State after the trigger already names the landing place");
+                Assert.AreEqual(town, maps.Id);
+                Assert.AreSame(oldMap, maps.Map);
+                Assert.AreSame(oldFurniture, maps.Furniture);
+                Assert.AreEqual(0, Field<int>(game, "_loadBeat"), "same map: no black beat");
+                Assert.AreEqual((float)to.X, mover.X);
+                Assert.AreEqual(mover.Y, state.Y, "the State of the landing frame carries the landing place");
+
+                // A portal to another map: the data swaps under the beat, and the State that frame already names the new map.
+                var back = oldMap.Portals.First(p => p.Pn == "PV00");
+                StandAt(game, back.X, back.Y);
+                for (int i = 0; i < 40; i++) Frame(game); // the travel cool-down (about half a second) runs out, standing in the portal
+                MarkStates(peer, playerId, game, () => Frame(game), back.X - 7, back.Y);
+                StandAt(game, back.X, back.Y);
+                Frame(game, Keys.Up);
+                state = FirstState(peer, playerId);
+                Assert.AreEqual(other, state.Map, "the first State after the trigger already names the new map");
+                Assert.AreEqual(other, maps.Id);
+                Assert.AreNotSame(oldMap, maps.Map);
+                Assert.AreSame(maps.Map, mover.Map, "the feet read the new map");
+                Assert.AreNotSame(oldFurniture, maps.Furniture);
+                Assert.IsFalse(world.Children.Contains(oldFurniture), "the old furniture left");
+                Assert.IsTrue(world.Children.Contains(maps.Furniture));
+                Assert.AreEqual(maps.Map.Portals.Count + maps.Map.Npcs.Count, maps.Furniture.Children.Count);
+                Assert.AreEqual(maps.Map.Portals.Count, maps.Portals.Count);
+                Assert.AreEqual(maps.Map.Npcs.Count, maps.NpcArts.Count);
+                Assert.AreEqual(10, Field<int>(game, "_loadBeat"), "the portal sits after the HUD step: the first draw reads the whole beat");
+                var land = maps.Map.Portals.First(p => p.Pn == "PV02");
+                Assert.AreEqual((float)land.X, mover.X);
+                Assert.AreEqual(land.X, state.X);
+                Assert.AreEqual(mover.Y, state.Y);
+
+                // The next frame spends one beat; an Esc frame ends early and spends none.
+                Frame(game);
+                Assert.AreEqual(9, Field<int>(game, "_loadBeat"));
+                Frame(game, Keys.Escape);
+                Assert.AreEqual(9, Field<int>(game, "_loadBeat"), "Esc ends the frame before the HUD step");
+            }
+            finally { game.ExitSession(); }
+        }
+        finally { Directory.Delete(dir, true); }
+    }
+
+    [TestMethod]
+    public void WorldMapTravelInAFixedSession_LandsOnTheSpawnAndTheBeatIsSpentOnceThatFrame()
+    {
+        const int town = 450001010, other = 450001000;
+        string dir = NewData(town, -255, 47);
+        try
+        {
+            using var game = Open(dir);
+            try
+            {
+                Call(game, "PickSave", 0);
+                Call(game, "StartGame", "host");
+                FinishLoading(game);
+                using var peer = new MushTown.Server.NetClient(_ => { });
+                peer.Connect("127.0.0.1");
+                Frame(game);
+                int playerId = Field<NetworkSession>(game, "_network").Client!.PlayerId;
+                var maps = Field<MapSession>(game, "_mapSession");
+                var mover = Field<PlayerMover>(game, "_mover");
+                Call(game, "ShowWindow", HotkeyAction.WorldMap);
+                var window = Field<WorldMapWindow>(game, "_worldMapWindow");
+                window.OpenConfirm();
+                typeof(WorldMapWindow).GetField("_confirmMapId", BindingFlags.NonPublic | BindingFlags.Instance)!.SetValue(window, other);
+                window.Dirty = true;
+                Call(game, "SyncLayers", (object?)null);
+                Field<Scene>(game, "_uiScene").Layout();
+                var yes = FindButton(window.Host, "ui/wm_pop_yes")!.Get<Rect>()!.Screen;
+                int gx = yes.X + yes.Width / 2, gy = yes.Y + yes.Height / 2;
+                var oldMap = maps.Map;
+                MouseFrame(game, gx, gy, false);
+                Assert.AreEqual(town, maps.Id, "the dialog is open: nothing travelled");
+                MarkStates(peer, playerId, game, () => MouseFrame(game, gx, gy, false), -220, 47);
+                MouseFrame(game, gx, gy, true); // the click edge: the HUD step runs the world map's Yes
+                var state = FirstState(peer, playerId); // the State of the click frame itself
+                Assert.AreEqual(other, state.Map, "the first State after the click already names the new map");
+                Assert.AreEqual(other, maps.Id);
+                Assert.AreNotSame(oldMap, maps.Map);
+                Assert.AreSame(maps.Map, mover.Map);
+                Assert.AreEqual(9, Field<int>(game, "_loadBeat"), "the click is in the HUD step: the same frame spends one beat");
+                Assert.AreEqual((float)maps.Map.Info.SpawnX, mover.X, "the spawn of the new map");
+                Assert.AreEqual(maps.Map.Info.SpawnX, state.X);
+                Assert.AreEqual(mover.Y, state.Y);
+            }
+            finally { game.ExitSession(); }
+        }
+        finally { Directory.Delete(dir, true); }
+    }
+
+    [TestMethod]
+    public void ABadMapKeepsTheOldMapAndTheBeat_AndTheLocalWorldRelistsTheNewOne()
+    {
+        const int town = 450001010, other = 450001000;
+        string dir = NewData(town, -255, 47);
+        try
+        {
+            using var game = Open(dir);
+            try
+            {
+                Call(game, "PickSave", 0);
+                Call(game, "StartGame", "host");
+                FinishLoading(game);
+                var maps = Field<MapSession>(game, "_mapSession");
+                var mover = Field<PlayerMover>(game, "_mover");
+                var world = Field<GameObject>(game, "_world");
+                var oldMap = maps.Map;
+                var oldFurniture = maps.Furniture;
+                var oldPortals = maps.Portals;
+                var oldNpcs = maps.NpcArts;
+                var ex = Assert.ThrowsException<TargetInvocationException>(() => Call(game, "TravelTo", 987654321));
+                Assert.IsInstanceOfType(ex.InnerException, typeof(FileNotFoundException));
+                Assert.AreEqual(town, maps.Id);
+                Assert.AreSame(oldMap, maps.Map);
+                Assert.AreSame(oldMap, mover.Map);
+                Assert.AreSame(oldFurniture, maps.Furniture);
+                Assert.AreSame(oldPortals, maps.Portals);
+                Assert.AreSame(oldNpcs, maps.NpcArts);
+                Assert.IsTrue(world.Children.Contains(oldFurniture));
+                Assert.AreEqual(0, Field<int>(game, "_loadBeat"), "a failed change never starts the beat");
+
+                // No server in the way: the local world takes over and lists the map it is on.
+                Assert.IsNull(maps.Local);
+                Call(game, "StartLocalWorld");
+                Assert.IsNotNull(maps.Local);
+                var mobs = Field<Dictionary<int, MobArt>>(game, "_mobs");
+                int townMobs = maps.Local.MobsOn(town).Count;
+                Assert.IsTrue(townMobs > 0, "the start map has mobs");
+                Assert.AreEqual(townMobs, mobs.Count, "the views list what the local world holds on this map");
+                Call(game, "TravelTo", other);
+                Assert.AreEqual(other, maps.Id);
+                Assert.AreEqual(10, Field<int>(game, "_loadBeat"), "one counter: the same 10 that a portal sets");
+                Assert.AreEqual(maps.Map.Info.SpawnX, mover.X);
+                Assert.IsNotNull(maps.Local, "the world map keeps the local world");
+                Assert.AreEqual(0, maps.Local.MobsOn(other).Count);
+                Assert.AreEqual(0, mobs.Count, "the old map's mobs are gone from the views");
+                Call(game, "TravelTo", town);
+                Assert.AreEqual(townMobs, maps.Local.MobsOn(town).Count, "coming back keeps the bodies");
+                Assert.AreEqual(townMobs, mobs.Count, "and the views list them again");
+                Call(game, "ToChars");
+                Assert.IsNull(maps.Local, "leaving the session puts the local world away");
+            }
+            finally { game.ExitSession(); }
         }
         finally { Directory.Delete(dir, true); }
     }

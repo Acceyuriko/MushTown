@@ -1,0 +1,77 @@
+using MushTown.Server;
+using MushTown.Shared;
+
+namespace MushTown.Client;
+
+// The map the player stands on, and the local world that runs it when no server does.
+// The game calls it at the same points as before: the checked map is committed here, the views of the map stay in the game.
+internal sealed class MapSession : Component
+{
+    internal MapData Map = null!;
+    internal int Id;
+    internal List<int> Layers = null!;
+    internal FootholdItem SpawnGround = null!;
+    internal List<PortalComp> Portals = new(); // the draw list, aligned with Map.Portals: the anim state lives in the comps
+    internal List<NpcArt> NpcArts = new(); // live NPC views, one per spawn
+    internal GameObject Furniture = new(); // rebuilt per map: portal + NPC children
+    internal MobWorld? Local; // shots and dropped links drive it; net play applies server events
+
+    // The checked map takes the place of the old one all at once: a bad map threw in MapLoader before this runs.
+    internal void Commit(MapLoader.LoadedMap loaded, int mapId, GameObject world, PlayerMover mover, Func<int, LifeStand> standOf)
+    {
+        var map = loaded.Map;
+        Id = mapId;
+        Map = map;
+        mover.Map = map; // the feet read the same ground
+        Layers = loaded.Layers;
+        SpawnGround = loaded.SpawnGround;
+        world.RemoveChild(Furniture); // old furniture leaves with the old map (first load: never added, false)
+        Furniture = new GameObject();
+        Portals = new List<PortalComp>();
+        NpcArts = new List<NpcArt>();
+        for (int i = 0; i < map.Portals.Count; i++)
+        {
+            var o = new GameObject();
+            Portals.Add(o.Add(new PortalComp { Portal = map.Portals[i], Delays = loaded.PortalDelays[i] }));
+            Furniture.AddChild(o);
+        }
+        foreach (var s in map.Npcs)
+        {
+            var o = new GameObject();
+            NpcArts.Add(o.Add(new NpcArt { Spawn = s }));
+            o.Add(standOf(s.NpcId)); // the stand animation, same as the world map tip
+            Furniture.AddChild(o);
+        }
+        world.AddChild(Furniture);
+    }
+
+    // The ground a portal of this map puts the player on.
+    // The exporter already proved the portal and its ground exist, so a miss here means hand-edited assets.
+    internal (PortalItem Portal, FootholdItem Ground) Landing(int mapId, string portal)
+    {
+        var land = Map.Portals.FirstOrDefault(p => p.Pn == portal)
+            ?? throw new InvalidDataException($"map {mapId} has no portal '{portal}'");
+        var ground = SceneMath.ArrivalGround(Map.Footholds, land.X, land.Y)
+            ?? throw new InvalidDataException($"map {mapId} portal '{portal}' has no ground below");
+        return (land, ground);
+    }
+
+    internal void StartLocal(string assetsDir, WorldRates rates) => Local = new MobWorld(assetsDir, rates);
+
+    // The local world re-lists the current map: what the old map left in the air or on the ground does not cross.
+    // The drop of the views (mobs, drops, numbers, fx) runs before this, in the game.
+    internal void EnterLocalMap()
+    {
+        Local!.CancelBalls(0); // the balls in the air did not cross the map change (DropFx took their art)
+        Local.CancelDoTs(0); // and the DoTs the player left on the old map do not tick
+        Local.CancelZones(0); // and its zones are gone (DropFx took their look)
+        Local.TakeZones(); // the gone events have nobody to tell
+        Local.CancelSummons(0, keepFollowers: true); // and so are its summons, except the ones that follow the player: the next tick carries those to the new map
+        Local.TakeSummons();
+        Local.TakeSummonActs();
+        Local.TakePoolBlasts();
+        Local.TakeZoneBlasts();
+        Local.TakeMeteorDrops(); // the meteors of the old map are not shown
+        Local.EnterMap(Id);
+    }
+}

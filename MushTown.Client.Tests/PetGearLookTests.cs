@@ -65,7 +65,7 @@ public sealed class PetGearLookTests
 
     private static Build BuildSent(MushTownGame game)
     {
-        Assert.IsTrue(TestGame.Get<MushTown.Server.MobWorld>(game, "_localWorld").Players.TryGetBuild(0, out var build));
+        Assert.IsTrue(TestGame.Get<MapSession>(game, "_mapSession").Local!.Players.TryGetBuild(0, out var build));
         return build;
     }
 
@@ -266,7 +266,7 @@ public sealed class PetGearLookTests
         var sent = BuildSent(game);
         Assert.AreEqual(DamageChain.TotalAttack(panel, magic: true), sent.WeaponAtk, "the judge's Build");
         Assert.IsTrue(sent.WeaponAtk > buildNone.WeaponAtk);
-        TestGame.Get<MushTown.Server.MobWorld>(game, "_localWorld").Players.SetBuild(0, buildNone); // a marker: a second sync must not send again
+        TestGame.Get<MapSession>(game, "_mapSession").Local!.Players.SetBuild(0, buildNone); // a marker: a second sync must not send again
         TestGame.Call(game, "SyncPetBuild");
         Assert.AreEqual(buildNone, BuildSent(game), "nothing changed: nothing is sent");
 

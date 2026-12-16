@@ -71,7 +71,7 @@ public class WorldRatesWindowTests
             else
             {
                 TestGame.Get<CharaSession>(game, "_session").SettingsPath = path;
-                TestGame.Set(game, "_mapId", 450001000);
+                TestGame.Get<MapSession>(game, "_mapSession").Id = 450001000;
                 TestGame.Call(game, "StartLocalWorld");
             }
             var card = BuildRates(game);
@@ -204,7 +204,7 @@ public class WorldRatesWindowTests
             TestGame.Call(game, "LoadSettings");
             TestGame.Call(game, "SetVolume", true, 31);
             TestGame.Call(game, "SetVolume", false, 43);
-            TestGame.Set(game, "_mapId", 450001000); // a town without mobs or sprite loading
+            TestGame.Get<MapSession>(game, "_mapSession").Id = 450001000; // a town without mobs or sprite loading
             TestGame.Get<NetworkSession>(game, "_network").Client = guest;
             SendRates(server, guest, new WorldRates(50, 75, 100));
             var card = BuildRates(game);
@@ -218,7 +218,7 @@ public class WorldRatesWindowTests
 
             Assert.AreEqual(saved, CurrentRates(game));
             CollectionAssert.AreEqual(new[] { "5×–100×", RatesSaveNote, "5×", "100×", "25×" }, RateText(card));
-            var local = TestGame.Get<MobWorld>(game, "_localWorld");
+            var local = TestGame.Get<MapSession>(game, "_mapSession").Local!;
             Assert.AreEqual(saved, local.Rates);
             Assert.AreEqual(10_000L, local.KillExp(100, Progression.Beginner));
             Assert.AreEqual(31, TestGame.Get<BgmPlayer>(game, "_bgm").Volume);

@@ -352,7 +352,7 @@ public partial class MushTownGame
     {
         _localCashDrops.Clear();
         _settings.Rates = GameSettings.Load(_settingsPath).Rates;
-        _localWorld = new MobWorld(_assetsDir, _settings.Rates);
+        _mapSession.StartLocal(_assetsDir, _settings.Rates);
         RefreshLocalMobs();
     }
 
@@ -362,17 +362,7 @@ public partial class MushTownGame
         ClearDrops();
         DropNumbers();
         DropFx();
-        _localWorld!.CancelBalls(0); // the balls in the air did not cross the map change (DropFx took their art)
-        _localWorld!.CancelDoTs(0); // and the DoTs the player left on the old map do not tick
-        _localWorld.CancelZones(0); // and its zones are gone (DropFx took their look)
-        _localWorld.TakeZones(); // the gone events have nobody to tell
-        _localWorld.CancelSummons(0, keepFollowers: true); // and so are its summons, except the ones that follow the player: the next tick carries those to the new map
-        _localWorld.TakeSummons();
-        _localWorld.TakeSummonActs();
-        _localWorld.TakePoolBlasts();
-        _localWorld.TakeZoneBlasts();
-        _localWorld.TakeMeteorDrops(); // the meteors of the old map are not shown
-        _localWorld.EnterMap(_mapId);
+        _mapSession.EnterLocalMap();
         foreach (var s in _localWorld.MobsOn(_mapId))
             ApplySpawn(s.Uid, s.Mob, s.X, s.Y, s.MaxHp, s.Hp);
         foreach (var d in _localWorld.DropsOn(_mapId))

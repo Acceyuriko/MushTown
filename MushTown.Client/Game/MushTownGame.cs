@@ -35,36 +35,36 @@ public partial class MushTownGame : Game
     private RenderTarget2D _scene = null!;
     private RenderTarget2D _blur = null!; // the screen at 1/4 size: the frosted glass source
 
-    private MapData _map = null!;
-    private int _mapId;
+    private readonly MapSession _mapSession = new();
+    private MapData _map => _mapSession.Map;
+    private int _mapId => _mapSession.Id;
     private readonly Dictionary<(int skin, string action), CharaData> _charas = new();
     private readonly Dictionary<(string img, string action), CharaData> _gear = new();
     private readonly Dictionary<(string img, string action), CharaData> _hairs = new();
     private readonly Dictionary<(string img, string action), CharaData> _faces = new();
     private readonly Dictionary<(int skin, string action), List<int>> _delays = new();
-    private List<int> _layers = null!;
+    private List<int> _layers => _mapSession.Layers;
     private readonly TextureResources _resources;
     private TextureCache _textures => _resources.Textures;
     private readonly CameraComp _camera = new();
     private double _timeMs; // shared clock for scrolling backs and idle animations (0 in shot mode: still image)
     internal float TimeMs => (float)_timeMs;
     private int _loadBeat;
-    private List<PortalComp> _portals = new(); // the draw list, aligned with _map.Portals: the anim state lives in the comps
-    private List<NpcArt> _npcArts = new(); // live NPC views, one per spawn
+    private List<PortalComp> _portals => _mapSession.Portals;
+    private List<NpcArt> _npcArts => _mapSession.NpcArts;
 
     // The sim world: one root holding the player, the camera, the map
     // furniture, the mob/drop/peer views and the damage numbers.
     private readonly GameObject _flow = new(); // explicitly driven flow components
     private readonly LoadingScreen _loading = new();
     private readonly GameObject _world = new();
-    private GameObject _mapObj = new(); // rebuilt per map load: portal + NPC children
     private readonly PlayerMover _mover = new();
     private readonly AirMovement _air = new(); // Mana Wave's boost and slow fall: once per airtime each
     private readonly FloatBubble _bubble = new(); // the slow fall's bubble on the character (a peer has its own)
     // The audio object: the music player is its component.
     private readonly GameObject _audio = new();
     private readonly BgmPlayer _bgm;
-    private FootholdItem _spawnGround = null!;
+    private FootholdItem _spawnGround => _mapSession.SpawnGround;
     private string _shownAction = "stand1"; // last action the frames advanced on (resets the frame on change)
     private int _frame;
     private float _frameMs; // the shown action's clock: Idle.Frame reads it
@@ -92,7 +92,7 @@ public partial class MushTownGame : Game
 
     // Mobs, keyed by server uid. Shot mode and dropped links drive a local
     // MobWorld; net play applies server events.
-    private MobWorld? _localWorld;
+    private MobWorld? _localWorld => _mapSession.Local;
     private readonly Dictionary<int, MobArt> _mobs = new();
     private readonly Dictionary<int, int> _markStacks = new(); // mob uid -> my Empirical Knowledge stacks (net play; local reads the world)
     private int _drainLayers; // my Elemental Drain layers near me (net play: the server sends them; local reads the world)
@@ -222,6 +222,7 @@ public partial class MushTownGame : Game
         _flow.Add(_resources);
         _flow.Add(_network);
         _flow.Add(_session);
+        _flow.Add(_mapSession);
         var player = new GameObject();
         player.Add(_air); // before the mover: its fall cap is set before the feet fall
         player.Add(_mover);
@@ -266,8 +267,7 @@ public partial class MushTownGame : Game
         ValidateDropTables(); // after item defs (drop ids prove against them)
         LoadShops(); // keeper stocks prove against the same defs
         LoadSkillDefs();
-        _mapId = _shot.Path != null ? _shot.Map : SpawnMapId;
-        LoadMapData(_mapId);
+        LoadMapData(_shot.Path != null ? _shot.Map : SpawnMapId);
         var artGears = _items.Values.Where(d => d.HasArt && d.Slot != null)
             .Select(d => d.ItemId).OrderBy(id => id).ToList();
         LoadDollAssets(artGears);
@@ -372,34 +372,12 @@ public partial class MushTownGame : Game
     // every map switch; textures load separately (see LoadMapTextures).
     private void LoadMapData(int mapId)
     {
-        var (map, layers, spawnGround, portalDelays) = MapLoader.Load(_assetsDir, mapId); // a bad map throws here: nothing below has run
+        var loaded = MapLoader.Load(_assetsDir, mapId); // a bad map throws here: nothing below has run
         // all checks passed: commit everything at once, so a bad map leaves
         // the old map untouched and the menu can retry cleanly
-        _mapId = mapId;
-        _map = map;
-        _mover.Map = map; // the feet read the same ground
+        _mapSession.Commit(loaded, mapId, _world, _mover, id => new LifeStand { Game = this, Kind = 0, Id = id });
         // the minimap window is sized by this map and shows its mark: rebuild it
         _minimap.Dirty = true;
-        _layers = layers;
-        _spawnGround = spawnGround;
-        _world.RemoveChild(_mapObj); // old furniture leaves with the old map (first load: never added, false)
-        _mapObj = new GameObject();
-        _portals = new List<PortalComp>();
-        _npcArts = new List<NpcArt>();
-        for (int i = 0; i < map.Portals.Count; i++)
-        {
-            var o = new GameObject();
-            _portals.Add(o.Add(new PortalComp { Portal = map.Portals[i], Delays = portalDelays[i] }));
-            _mapObj.AddChild(o);
-        }
-        foreach (var s in map.Npcs)
-        {
-            var o = new GameObject();
-            _npcArts.Add(o.Add(new NpcArt { Spawn = s }));
-            o.Add(new LifeStand { Game = this, Kind = 0, Id = s.NpcId }); // the stand animation, same as the world map tip
-            _mapObj.AddChild(o);
-        }
-        _world.AddChild(_mapObj);
         EndTalkAndCheckNpcs(); // NPCs are static per map (talk ends with the map)
         // one object per NPC: its quest mark, and its own bubble when it has lines
         var npcs = new List<(int, NpcQuestMark, NpcBalloon?)>();
@@ -762,11 +740,9 @@ public partial class MushTownGame : Game
     {
         PlaySfx("portal");
         if (tm != _mapId) EnterMap(tm);
-        var land = _map.Portals.FirstOrDefault(p => p.Pn == tn)
-            ?? throw new InvalidDataException($"map {tm} has no portal '{tn}'");
+        var (land, ground) = _mapSession.Landing(tm, tn);
         _mover.X = land.X;
-        _mover.Ground = SceneMath.ArrivalGround(_map.Footholds, land.X, land.Y)
-            ?? throw new InvalidDataException($"map {tm} portal '{tn}' has no ground below");
+        _mover.Ground = ground;
         _mover.Y = SceneMath.FootholdY(_mover.Ground, land.X);
         _mover.OnTravel();
         _fighter.AttackLock = 0;

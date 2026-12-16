@@ -122,7 +122,7 @@ public class LentoShopTests
         var obj = new GameObject();
         obj.Add(new LifeStand { Game = game, Kind = 0, Id = npc });
         var spawn = new NpcSpawn { NpcId = npc };
-        TestGame.Get<List<NpcArt>>(game, "_npcArts").Add(obj.Add(new NpcArt { Spawn = spawn }));
+        TestGame.Get<MapSession>(game, "_mapSession").NpcArts.Add(obj.Add(new NpcArt { Spawn = spawn }));
         // NPC hit testing only reads the image dimensions. Supply those without a graphics device.
         // Texture2D keeps its size in private fields; there is no graphics device, so an uninitialized object stands in and GC.SuppressFinalize turns its finalizer off.
         var type = typeof(Texture2D);

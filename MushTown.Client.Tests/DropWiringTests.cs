@@ -50,7 +50,7 @@ public class DropWiringTests
         save.Slots[0] = chara;
         TestGame.Get<CharaSession>(game, "_session").Save = save;
         TestGame.Get<CharaSession>(game, "_session").Slot = 0;
-        SetField(game, "_mapId", MapId);
+        TestGame.Get<MapSession>(game, "_mapSession").Id = MapId;
         Field<Dictionary<int, ItemData>>(game, "_items")[Glove] = new ItemData { ItemId = Glove, Name = "Glove", Slot = "Gv" };
         return game;
     }
@@ -278,7 +278,7 @@ public class DropWiringTests
         TestGame.Call(game, "RefreshLocalMobs"); // returning to the map recreates the ground view
         drop = Field<Dictionary<int, DropArt>>(game, "_drops").Single();
         Assert.AreEqual(selected, drop.Value.CashPiece!.Uid);
-        var world = Field<MobWorld>(game, "_localWorld");
+        var world = TestGame.Get<MapSession>(game, "_mapSession").Local!;
         var taken = world.Pickup(drop.Key, MapId, drop.Value.X, drop.Value.Y);
         Assert.IsNotNull(taken);
         TestGame.Call(game, "ApplyDropTake", drop.Key, -1, true, DropKind.Item, pet, 1, 0L);
@@ -301,7 +301,7 @@ public class DropWiringTests
         int uid = drops.Single().Key;
         Inventory.Add(chara, "cash", pet, Inventory.Capacity);
         Assert.IsFalse((bool)TestGame.Call(game, "CanTakeDrop", drops[uid], chara)!);
-        var world = Field<MobWorld>(game, "_localWorld");
+        var world = TestGame.Get<MapSession>(game, "_mapSession").Local!;
         Assert.IsNotNull(world.Pickup(uid, MapId, drops[uid].X, drops[uid].Y));
         TestGame.Call(game, "ApplyDropTake", uid, -1, true, DropKind.Item, pet, 1, 0L);
         Assert.AreEqual(Inventory.Capacity, Inventory.Count(chara, "cash", pet));
