@@ -273,7 +273,7 @@ public partial class MushTownGame
             return;
         }
         PlaySfx("buff");
-        StartCastPose(wz); // turning it on and turning it off both pose
+        _combat.StartCastPose(wz.Script); // turning it on and turning it off both pose
         if (wasOn) SpawnAuraEnd(wz);
         if (!wz.Common.ContainsKey("subTime")) // a toggle with no pulse (Mana Overload) shows its cast effect when it is turned on and again when it is turned off (未核实: WZ does not say which art is for off; the same set plays, see ManaOverload.cs), and the others see it
         {
@@ -316,33 +316,9 @@ public partial class MushTownGame
             return;
         }
         PlaySfx("buff");
-        StartCastPose(wz); // a cast and a return both pose
+        _combat.StartCastPose(wz.Script); // a cast and a return both pose
         SpawnCastFx(wz.SkillId, _mover.X, _mover.Y, _mover.FacingRight);
         if (_network.Client != null && _network.Client.Connected) _network.SendSkillCast(wz.SkillId, 0);
-    }
-
-    // The WZ body action of a buff that does not lock (WZ 5thOverloadMana, 5thEtherealForm: from the skill's Script): it plays once, on the plain time (no attack speed),
-    // in the place of the stand only (standing on the ground with no Left/Right held): a direction key, a jump, a rope or ladder (still or climbing), prone and a swing cover it, and the feet are never held (no AttackLock). The State carries the action and the frame, so the others see it.
-    private void StartCastPose(WzSkillData wz)
-    {
-        if (wz.Script.Count > 0) _castPose.Start(wz.Script);
-    }
-
-    // Before the mover steps: the pose runs on, and the mover is told the action to show in the place of the stand.
-    private void StepCastPose(float dtMs)
-    {
-        if (_castPose.Active)
-        {
-            _castPose.Tick(dtMs);
-            if (_castPose.Done) _castPose.Clear();
-        }
-        _mover.PoseAction = _castPose.Active ? _castPose.Current.Action : null;
-    }
-
-    // After the mover stepped: it showed something else than the pose (a step, a jump, a swing...): the pose is over for good, standing again does not bring it back.
-    private void EndCastPoseIfCovered()
-    {
-        if (_castPose.Active && _mover.Action != _castPose.Current.Action) _castPose.Clear();
     }
 
     // Elemental Adaptation (the WZ buff): a paid cast gives the shield its layers (WZ y: how many statuses it blocks), refused while layers
@@ -352,8 +328,7 @@ public partial class MushTownGame
     {
         var chara = _save?.Slots[_slot];
         if (!_fighter.TryCastShield(_skillCost, chara, wz, WzLv(wz))) return;
-        _script.Start(wz.Script); // the cast poses WZ elementalAdaptingFP and locks the character for it, like a swing
-        _fighter.StartAttack(wz.Script.Sum(s => s.DelayMs), AttackScale());
+        _combat.StartScriptLock(wz.Script, AttackScale()); // the cast poses WZ elementalAdaptingFP and locks the character for it, like a swing
         PlaySfx("buff");
         SpawnCastFx(wz.SkillId, _mover.X, _mover.Y, _mover.FacingRight);
         if (_network.Client != null && _network.Client.Connected) _network.SendSkillCast(wz.SkillId, 0);

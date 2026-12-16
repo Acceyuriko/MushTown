@@ -65,9 +65,9 @@ public partial class MushTownGame : Game
     private readonly GameObject _audio = new();
     private readonly BgmPlayer _bgm;
     private FootholdItem _spawnGround => _mapSession.SpawnGround;
-    private string _shownAction = "stand1"; // last action the frames advanced on (resets the frame on change)
-    private int _frame;
-    private float _frameMs; // the shown action's clock: Idle.Frame reads it
+    private string _shownAction { get => _combat.ShownAction; set => _combat.ShownAction = value; } // last action the frames advanced on (resets the frame on change)
+    private int _frame { get => _combat.Frame; set => _combat.Frame = value; }
+    private float _frameMs { get => _combat.FrameMs; set => _combat.FrameMs = value; } // the shown action's clock: Idle.Frame reads it
     private readonly CombatSession _combat;
     private Fighter _fighter => _combat.Fighter;
     private ActionScript _script => _combat.Script;
@@ -594,7 +594,7 @@ public partial class MushTownGame : Game
         if (!blocked && _input.Fire(HotkeyAction.Attack) && _mover.Climb == null && _fighter.AttackLock <= 0 && HasJudge() && HasWeapon())
         {
             string attackAction = RollSwing();
-            _combat.StartLock(Array.Empty<ActionStep>(), () => Delays(attackAction, Chara?.Skin ?? 0).Sum(), AttackScale());
+            _fighter.StartAttack(Delays(attackAction, Chara?.Skin ?? 0).Sum(), AttackScale());
             PlaySfx(SwingKey());
             if (_network.Client != null && _network.Client.Connected) _network.SendAttack();
             else if (_localWorld != null)
@@ -636,7 +636,7 @@ public partial class MushTownGame : Game
         // land after the step, same frame.
         UpdateManaWave(freshAlt, up);
         _mover.AttackAction = _combat.AttackAction(dtMs); // a script runs as long as the lock, like a swing
-        StepCastPose(dtMs);
+        _mover.PoseAction = _combat.StepCastPose(dtMs); // a buff pose plays in the place of the stand
         _mover.Input = new PlayerInput
         {
             Dir = dirNow,
@@ -651,10 +651,37 @@ public partial class MushTownGame : Game
         };
         SyncPets(); // one view per equipped pet: the tree steps them right after the feet
         TreeUpdate.UpdateObject(_world, dt);
+        StepAfterTree(dt);
+        SweepAndLand();
+        // the pose frame and the camera are final here: the State below carries them (and the new map, if a portal fired)
+        _combat.StepFrame(_mover, dtMs, HurtFrame(), action => Delays(action, Chara?.Skin ?? 0), PoseFrame);
+
+        var (targetX, targetY) = CameraTarget();
+        _camera.Follow(dt, targetX, targetY);
+
+        PumpNet();
+
+        SpawnFloatEnds(); // after the peer states: a float that ended this frame plays its end where the actor stands
+
+        // Local AI (dropped links tick it live; shots pose it frozen and
+        // never reach Update): the world steps every frame and we apply its
+        // events like net ones.
+        TickLocalWorld((int)dtMs, withPlayer: true);
+        SyncCharaPlate();
+    }
+
+    // After the tree step, in this order: the Rope Lift rise (it sets the action of the feet), the cast pose that action covers, the slow fall's bubble, then the UI tree.
+    private void StepAfterTree(float dt)
+    {
         UpdateRopeLift(dt); // after the mover step: the rise's place is the one drawn
-        EndCastPoseIfCovered();
+        _combat.EndCastPoseIfCovered(_mover.Action);
         _bubble.Active = _air.Floating && _air.ShowBubble; // only Mana Wave's slow fall has the bubble (Blink floats without it)
         _uiScene.Update(dt); // the NPC bubbles keep their own clock
+    }
+
+    // Before the pose frame, the camera and the net State: the enhancement show's end, the arrivals, the sweep of what ended, then the portal or the fall.
+    private void SweepAndLand()
+    {
         EnhancementWindow?.FinishFullStage();
         // Before the draw: a corpse and a finished effect both sit on
         // Frame == Frames.Count, and the draw reads that frame. A number does
@@ -681,45 +708,6 @@ public partial class MushTownGame : Game
             Spawn();
             SnapCamera(); // teleport: snap, don't swoosh across the map
         }
-
-        // The hurt state swaps the default stand for alert; any other
-        // action (walk, climb, prone, a swing) keeps its own pose.
-        bool hurtPose = _hurt.HitShown && _mover.Action == "stand1"; // in the air the jump pose stays
-        if (hurtPose)
-        {
-            _mover.Action = "alert";
-            _shownAction = _mover.Action;
-            _frame = HurtFrame();
-            _frameMs = 0;
-        }
-        else if (_mover.Action != _shownAction)
-        {
-            _shownAction = _mover.Action;
-            _frame = 0;
-            _frameMs = 0;
-        }
-        // A moving pose advances; a still ladder holds its frame.
-        if (!hurtPose && (_mover.Climb == null || _mover.ClimbMoving))
-        {
-            _frameMs += _fighter.AttackLock > 0 ? dtMs / _fighter.AttackScale : dtMs; // a locked swing plays as long as its lock
-            _frame = Idle.Frame(_shownAction, Delays(_shownAction, Chara?.Skin ?? 0), _frameMs);
-        }
-        _frame = PoseFrame(_shownAction, _frame);
-        if (_fighter.AttackLock > 0 && _script.Active) _frame = _script.Current.Frame; // a script names its frame itself
-        else if (_castPose.Active) _frame = _castPose.Current.Frame; // so does the pose of a cast that does not lock
-
-        var (targetX, targetY) = CameraTarget();
-        _camera.Follow(dt, targetX, targetY);
-
-        PumpNet();
-
-        SpawnFloatEnds(); // after the peer states: a float that ended this frame plays its end where the actor stands
-
-        // Local AI (dropped links tick it live; shots pose it frozen and
-        // never reach Update): the world steps every frame and we apply its
-        // events like net ones.
-        TickLocalWorld((int)dtMs, withPlayer: true);
-        SyncCharaPlate();
     }
 
     // character around 70% down the screen, clamped to map bounds

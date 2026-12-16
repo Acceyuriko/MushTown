@@ -3832,4 +3832,83 @@ public class LiveSessionTests
         }
         finally { Directory.Delete(dir, true); }
     }
+
+    // T-20261212103422: this proves only the order inside StepAfterTree: the Rope Lift rise runs first, so the action it sets covers the cast pose in the same step.
+    // (The order of the steps around it is not tested here; the State test below covers the pose and the move before the State.)
+    [TestMethod]
+    public void StepAfterTree_TheRopeRiseRunsBeforeTheCastPoseIsChecked()
+    {
+        string dir = NewData();
+        try
+        {
+            using var game = Open(dir);
+            try
+            {
+                Call(game, "PickSave", 0);
+                Call(game, "StartGame", "host");
+                FinishLoading(game);
+                var combat = Field<CombatSession>(game, "_combat");
+                var mover = Field<PlayerMover>(game, "_mover");
+                Frame(game);
+                combat.StartCastPose(new[] { new ActionStep { Action = "pose", Frame = 3, DelayMs = 5000 } });
+                mover.Action = "pose"; // the feet show the pose, so a check alone would keep it
+                typeof(MushTownGame).GetField("_ropeLift", BindingFlags.Instance | BindingFlags.NonPublic)!.SetValue(game, true);
+                typeof(MushTownGame).GetField("_ropeGround", BindingFlags.Instance | BindingFlags.NonPublic)!.SetValue(game, mover.Ground);
+                typeof(MushTownGame).GetField("_ropeFx", BindingFlags.Instance | BindingFlags.NonPublic)!.SetValue(game, Call(game, "TakeRope", mover.X, mover.Y, mover.Y - 200f));
+                Call(game, "StepAfterTree", 0.016f);
+                Assert.AreEqual("alert", mover.Action, "the rise's action");
+                Assert.IsFalse(combat.CastPose.Active, "the rise covered the pose in the same step");
+                Call(game, "CancelRopeLift");
+            }
+            finally { game.ExitSession(); }
+        }
+        finally { Directory.Delete(dir, true); }
+    }
+
+    // T-20261212103422: the State of a frame is sent after the feet moved and the pose frame was chosen: the first State after the trigger carries that frame's final action, frame and place.
+    [TestMethod]
+    public void TheStateOfAFrame_CarriesTheMovedPlaceAndTheFinalPose()
+    {
+        string dir = NewData();
+        try
+        {
+            using var game = Open(dir);
+            try
+            {
+                Call(game, "PickSave", 0);
+                Call(game, "StartGame", "host");
+                FinishLoading(game);
+                using var peer = new MushTown.Server.NetClient(_ => { });
+                peer.Connect("127.0.0.1");
+                Frame(game);
+                int playerId = Field<NetworkSession>(game, "_network").Client!.PlayerId;
+                var combat = Field<CombatSession>(game, "_combat");
+                var mover = Field<PlayerMover>(game, "_mover");
+                int x = (int)mover.X - 40;
+
+                // The pose: a hit shows the alert pose in the place of the stand, chosen after the feet stepped.
+                MarkStates(peer, playerId, game, () => Frame(game), x, (int)mover.Y);
+                Assert.AreEqual("stand1", mover.Action);
+                combat.Hurt.Apply(new CharaSlot { Hp = 100 }, 1);
+                Frame(game);
+                var state = FirstState(peer, playerId);
+                Assert.AreEqual("alert", mover.Action);
+                Assert.AreEqual(Net.ActionCode("alert"), state.Action, "the State names the pose of the end of the frame");
+                Assert.AreEqual((byte)combat.Frame, state.Frame, "and its frame");
+                Assert.AreNotEqual(Net.ActionCode("stand1"), state.Action);
+
+                // The move: Right held for one frame; the State already has the new place.
+                combat.Hurt.Clear();
+                MarkStates(peer, playerId, game, () => Frame(game), x + 1, (int)mover.Y); // a new X: the marker of the first part cannot be taken for this one
+                Frame(game, Keys.Right);
+                state = FirstState(peer, playerId);
+                Assert.IsTrue(mover.X > x, "the feet moved");
+                Assert.AreEqual(mover.X, state.X, "the State carries the moved place");
+                Assert.AreEqual(Net.ActionCode(mover.Action), state.Action);
+                Assert.AreEqual((byte)combat.Frame, state.Frame, "and the frame of the end of the frame");
+            }
+            finally { game.ExitSession(); }
+        }
+        finally { Directory.Delete(dir, true); }
+    }
 }

@@ -29,7 +29,7 @@ public partial class MushTownGame
         _mover.Ground = null;
         _mover.Vx = 0;
         _mover.Vy = 0;
-        StartCastPose(wz);
+        _combat.StartCastPose(wz.Script);
         SpawnCastFx(wz.SkillId, _mover.X, _mover.Y, _mover.FacingRight);
         if (_network.Client != null && _network.Client.Connected) _network.SendSkillCast(wz.SkillId, (int)to.Y); // the others need the target height to put the hook there
     }

@@ -181,4 +181,98 @@ public class CombatSessionTests
         combat.StepMacro(false, false, null, _ => null, cast.Add);
         CollectionAssert.AreEqual(new[] { 11 }, cast, "a run that is going still steps without a character");
     }
+
+    [TestMethod]
+    public void StartScriptLock_LocksForTheStepsScaled_AndStartsTheScript()
+    {
+        var combat = New();
+        combat.StartScriptLock(Script(("a", 100), ("b", 50)), 2f);
+        Assert.AreEqual(300f, combat.Fighter.AttackLock);
+        Assert.AreEqual(2f, combat.Fighter.AttackScale);
+        Assert.IsTrue(combat.Script.Active);
+    }
+
+    [TestMethod]
+    public void CastPose_PlaysOnTheStepsAndEnds_AndAnEmptyScriptPosesNothing()
+    {
+        var combat = New();
+        combat.StartCastPose(Array.Empty<ActionStep>());
+        Assert.IsNull(combat.StepCastPose(16f), "no script: no pose action");
+        combat.StartCastPose(Script(("first", 100), ("second", 100)));
+        Assert.AreEqual("first", combat.StepCastPose(50f));
+        Assert.AreEqual("second", combat.StepCastPose(60f));
+        Assert.AreEqual("second", combat.StepCastPose(80f)); // 190 ms of 200
+        Assert.IsNull(combat.StepCastPose(20f), "the time is used up: the pose is over");
+        Assert.IsFalse(combat.CastPose.Active);
+    }
+
+    [TestMethod]
+    public void EndCastPoseIfCovered_KeepsAPoseTheFeetShow_AndEndsOneTheyCover()
+    {
+        var combat = New();
+        combat.StartCastPose(Script(("pose", 500)));
+        combat.EndCastPoseIfCovered("pose");
+        Assert.IsTrue(combat.CastPose.Active, "the feet show the pose");
+        combat.EndCastPoseIfCovered("walk");
+        Assert.IsFalse(combat.CastPose.Active, "a step covered it: standing again does not bring it back");
+        combat.EndCastPoseIfCovered("stand1");
+        Assert.IsFalse(combat.CastPose.Active);
+    }
+
+    private static IReadOnlyList<int> Delays(string _) => new[] { 100, 100, 100 };
+
+    [TestMethod]
+    public void StepFrame_ANewActionResetsTheFrame_AndAMovingPoseAdvancesByTheClock()
+    {
+        var combat = New();
+        var mover = new PlayerMover { Action = "walk1" };
+        combat.StepFrame(mover, 0f, 0, Delays, (_, f) => f);
+        Assert.AreEqual(("walk1", 0, 0f), (combat.ShownAction, combat.Frame, combat.FrameMs));
+        combat.StepFrame(mover, 150f, 0, Delays, (_, f) => f);
+        Assert.AreEqual(("walk1", 1, 150f), (combat.ShownAction, combat.Frame, combat.FrameMs));
+        mover.Action = "stand1";
+        combat.StepFrame(mover, 0f, 0, Delays, (_, f) => f);
+        Assert.AreEqual(("stand1", 0, 0f), (combat.ShownAction, combat.Frame, combat.FrameMs), "the action changed: the frame and its clock start over");
+    }
+
+    [TestMethod]
+    public void StepFrame_ALockedSwingPlaysByItsScale_AndAScriptNamesItsOwnFrame()
+    {
+        var combat = New();
+        var mover = new PlayerMover { Action = "swingO1" };
+        combat.Fighter.StartAttack(1000, 0.5f); // lock 500 ms, scale 0.5
+        combat.StepFrame(mover, 0f, 0, Delays, (_, f) => f);
+        combat.StepFrame(mover, 100f, 0, Delays, (_, f) => f);
+        Assert.AreEqual(200f, combat.FrameMs, "a locked swing runs 1/scale as fast: it plays as long as its lock");
+        combat.Script.Start(new[] { new ActionStep { Action = "swingO1", Frame = 7, DelayMs = 500 } });
+        combat.StepFrame(mover, 16f, 0, Delays, (_, f) => f);
+        Assert.AreEqual(7, combat.Frame, "the script's frame wins while the lock runs");
+        combat.Fighter.AttackLock = 0;
+        combat.StepFrame(mover, 16f, 0, Delays, (_, f) => f);
+        Assert.AreNotEqual(7, combat.Frame, "the lock is over: the clock frame again");
+        combat.Script.Clear();
+        combat.StartCastPose(new[] { new ActionStep { Action = "swingO1", Frame = 5, DelayMs = 500 } });
+        combat.StepFrame(mover, 16f, 0, Delays, (_, f) => f);
+        Assert.AreEqual(5, combat.Frame, "so does the pose of a cast that does not lock");
+    }
+
+    [TestMethod]
+    public void StepFrame_AHurtStandBecomesAlertWithTheHurtFrame_AndAStillLadderHoldsItsFrame()
+    {
+        var combat = New();
+        var mover = new PlayerMover { Action = "stand1" };
+        combat.Hurt.Apply(new CharaSlot { Hp = 100 }, 1); // a real hit: the window opens with the hit shown
+        combat.StepFrame(mover, 16f, 1, Delays, (_, f) => f);
+        Assert.AreEqual("alert", mover.Action);
+        Assert.AreEqual(("alert", 1, 0f), (combat.ShownAction, combat.Frame, combat.FrameMs), "the hurt frame, the clock stays at 0");
+
+        var ladder = New();
+        var climber = new PlayerMover { Action = "ladder", Climb = new LadderItem(), ClimbMoving = false };
+        ladder.StepFrame(climber, 0f, 0, Delays, (_, f) => f);
+        ladder.StepFrame(climber, 500f, 0, Delays, (_, f) => f);
+        Assert.AreEqual(0f, ladder.FrameMs, "a still ladder holds its frame");
+        climber.ClimbMoving = true;
+        ladder.StepFrame(climber, 150f, 0, Delays, (_, f) => f);
+        Assert.AreEqual(150f, ladder.FrameMs, "sliding: it advances");
+    }
 }

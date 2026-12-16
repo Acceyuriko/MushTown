@@ -724,10 +724,10 @@ public partial class MushTownGame
     // The body of a buff shot as one real frame would leave it: the cast pose (a buff that does not lock) stands in the place of the stand, and a walk (--move) covers it. A shot never runs Update.
     private void ApplyShotBodyPose()
     {
-        StepCastPose(0);
+        _mover.PoseAction = _combat.StepCastPose(0);
         if (!_shot.Move) _mover.Input = new PlayerInput { Walk = OwnWalk(), Jump = OwnJump(), Locked = _fighter.AttackLock > 0 };
         _mover.Update(1f / 60);
-        EndCastPoseIfCovered();
+        _combat.EndCastPoseIfCovered(_mover.Action);
         _shownAction = _mover.Action;
         _frame = _castPose.Active ? _castPose.Current.Frame : 0;
     }
@@ -761,7 +761,7 @@ public partial class MushTownGame
         for (int left = totalMs; left > 0; left -= 16)
         {
             int ms = Math.Min(16, left);
-            StepCastPose(ms); // the pose of a buff that does not lock runs with the world
+            _mover.PoseAction = _combat.StepCastPose(ms); // the pose of a buff that does not lock runs with the world
             foreach (var f in _balls) TreeUpdate.UpdateObject(f.Owner, ms / 1000f);
             foreach (var f in _fx) TreeUpdate.UpdateObject(f.Owner, ms / 1000f);
             foreach (var n in _numbers) TreeUpdate.UpdateObject(n.Owner, ms / 1000f);
