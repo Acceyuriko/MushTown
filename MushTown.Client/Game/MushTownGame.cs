@@ -32,6 +32,7 @@ public partial class MushTownGame : Game
 
     private SpriteBatch _spriteBatch = null!;
     private readonly ScenePresenter _presenter = new();
+    private readonly SkillEffects _effects; // the effect nodes and their pools (Rope Lift's cancel, the event handlers and the draws stay here)
 
     private readonly MapSession _mapSession = new();
     private readonly Dictionary<(int skin, string action), CharaData> _charas = new();
@@ -191,8 +192,10 @@ public partial class MushTownGame : Game
         _flow.Add(_session);
         _flow.Add(_mapSession);
         _flow.Add(_combat);
+        _effects = new SkillEffects(_world, _wzSkills, _mobs, _rng);
         _flow.Add(_hud);
         _flow.Add(_presenter);
+        _flow.Add(_effects);
         var player = new GameObject();
         player.Add(_air); // before the mover: its fall cap is set before the feet fall
         player.Add(_mover);
@@ -660,12 +663,7 @@ public partial class MushTownGame : Game
         MobArt.CollectDead(_mobs, _world, _markStacks, _mobDots);
         DropArt.CollectDead(_drops, _world);
         PoolSweep.CollectDead(_numbers, _world, _numberPool);
-        PoolSweep.CollectDead(_fx, _world, _fxPool);
-        PoolSweep.CollectDead(_balls, _world, _ballPool);
-        PoolSweep.CollectDead(_zones, _world, _zonePool);
-        PoolSweep.CollectDead(_summonFx, _world, _summonPool);
-        PoolSweep.CollectDead(_haze, _world, _hazePool);
-        PoolSweep.CollectDead(_ropes, _world, _ropePool);
+        _effects.CollectDead();
         if (_mover.JumpSfx) PlaySfx("jump");
         if (_mover.Travel != null)
         {

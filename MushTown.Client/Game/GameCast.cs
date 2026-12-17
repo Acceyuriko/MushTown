@@ -70,7 +70,7 @@ public partial class MushTownGame
                         SkillNotice($"{wz.Name} has no effect yet.");
                         return;
                     }
-                    if (wz.Traits.HasFlag(SkillTraits.NeedsIfrit) && !_summonFx.Any(s => s.Attacker == MyId && s.Skill == WzSkillData.Ifrit && !s.Owner.Dead)) // Elemental Fury: no Ifrit up, no cast, no MP, no cooldown
+                    if (wz.Traits.HasFlag(SkillTraits.NeedsIfrit) && !_effects.Summons.Any(s => s.Attacker == MyId && s.Skill == WzSkillData.Ifrit && !s.Owner.Dead)) // Elemental Fury: no Ifrit up, no cast, no MP, no cooldown
                     {
                         SkillNotice($"{wz.Name} can only be used when Ifrit is summoned.");
                         return;

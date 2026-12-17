@@ -25,23 +25,13 @@ public partial class MushTownGame
         _mover.Climb = null; // the rise is no climb: a cancel must not pull the feet back to the ladder
         _mover.ClimbMoving = false;
         _ropeGround = to.Ground;
-        _ropeFx = TakeRope(_mover.X, _mover.Y, to.Y);
+        _ropeFx = _effects.TakeRope(_mover.X, _mover.Y, to.Y);
         _mover.Ground = null;
         _mover.Vx = 0;
         _mover.Vy = 0;
         _combat.StartCastPose(wz.Script);
         SpawnCastFx(wz.SkillId, _mover.X, _mover.Y, _mover.FacingRight);
         if (_network.Client != null && _network.Client.Connected) _network.SendSkillCast(wz.SkillId, (int)to.Y); // the others need the target height to put the hook there
-    }
-
-    // One hook and chain enters the tree and the list (the cast of ours, or of a peer).
-    private RopeFx TakeRope(float x, float startY, float targetY)
-    {
-        var r = _ropePool.TryPop(out var p) ? p : new GameObject().Add(new RopeFx());
-        r.Start(x, startY, targetY);
-        _world.AddChild(r.Owner);
-        _ropes.Add(r);
-        return r;
     }
 
     // The cast of one frame: the feet where RopeLiftRules.At says (they stay while the hook flies, then rise straight up to the target), then land. Runs after the mover
@@ -81,12 +71,12 @@ public partial class MushTownGame
     // the hook's own chain down to the hand, and the three-link tail (ball2) at the hand. No flip and no turn (the art is not mirrored: it hangs straight).
     private void DrawRopes()
     {
-        if (_ropes.Count == 0) return;
+        if (_effects.Ropes.Count == 0) return;
         var wz = _wzSkills[WzSkillData.RopeLift];
         var hook = wz.Art["ball0"];
         var link = wz.Art["ball1"];
         var tail = wz.Art["ball2"];
-        foreach (var r in _ropes)
+        foreach (var r in _effects.Ropes)
         {
             var at = RopeLiftRules.At(r.StartY, r.TargetY, r.AgeMs);
             int h = FrameAt(hook, r.AgeMs);

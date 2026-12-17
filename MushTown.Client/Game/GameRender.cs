@@ -82,7 +82,7 @@ public partial class MushTownGame
         }
         foreach (var a in _mapSession.NpcArts)
             draws.Add((a.Spawn.Cy, ActorLayer.Npc, () => DrawNpc(a)));
-        foreach (var s in _summonFx)
+        foreach (var s in _effects.Summons)
             draws.Add((ActorOrder.Line(s.Y), ActorLayer.Summon, () => DrawSummon(s)));
         foreach (var draw in ActorOrder.BackToFront(draws))
             draw();

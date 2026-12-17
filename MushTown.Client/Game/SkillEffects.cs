@@ -1,0 +1,243 @@
+using System.Diagnostics.CodeAnalysis;
+using MushTown.Server;
+using MushTown.Shared;
+
+namespace MushTown.Client;
+
+// The live effect nodes of the skills and their freelists: casts, hit sparks, landing specials, balls and orbs, ground zones, summons, Flame Haze's bursts, Rope Lift's hooks and Poison Chain's crystals.
+// The pools are private: the outside reads the lists (read-only) and spawns and drops through the methods here. Every node is a child of the game's world root, added at its end, so the tree step ticks it in spawn order.
+// The game calls it at the same points as before (spawns from the handlers of the events, DropAll when the map goes, CollectDead in SweepAndLand); it does not tick by itself.
+// Not here: the damage numbers (GameDamageNumbers), the event handlers that mix in game state, the draws.
+internal sealed class SkillEffects : Component
+{
+    private readonly GameObject _world;
+    private readonly Dictionary<int, WzSkillData> _wzSkills;
+    private readonly Dictionary<int, MobArt> _mobs;
+    private readonly Random _rng;
+
+    private readonly List<SkillFx> _fx = new(); // skill effects in flight: casts, hit sparks, landing specials
+    private readonly Stack<SkillFx> _fxPool = new();
+    private readonly Dictionary<int, SkillFx> _crystals = new(); // Poison Chain's crystals that stand, by the server's number: the looping art of each
+    private readonly List<SkillFx> _balls = new(); // balls in the air (Energy Bolt): each node holds a Projectile and a SkillFx
+    private readonly Stack<SkillFx> _ballPool = new();
+    private readonly Dictionary<int, SkillFx> _perched = new(); // the orbs that stand and wait for a mob (OrbSpawnEvent), by the id the server gave them; an OrbEvent with the id sets one going
+    private readonly List<GroundZoneFx> _zones = new(); // ground zones on this map (Poison Mist): the looks the server's zones have here
+    private readonly Stack<GroundZoneFx> _zonePool = new();
+    private readonly List<SummonFx> _summonFx = new(); // summons on this map (Creeping Toxin's totem): the looks the server's summons have here
+    private readonly Stack<SummonFx> _summonPool = new();
+    private readonly List<FlameHazeFx> _haze = new(); // Flame Haze's special: the fire bursts on each mob a ball hit here
+    private readonly Stack<FlameHazeFx> _hazePool = new();
+    private readonly List<RopeFx> _ropes = new(); // the hook and chain of each Rope Lift cast on this map (ours and the peers')
+    private readonly Stack<RopeFx> _ropePool = new();
+
+    internal SkillEffects(GameObject world, Dictionary<int, WzSkillData> wzSkills, Dictionary<int, MobArt> mobs, Random rng)
+    {
+        _world = world;
+        _wzSkills = wzSkills;
+        _mobs = mobs;
+        _rng = rng;
+    }
+
+    internal IReadOnlyList<SkillFx> Fx => _fx;
+    internal IReadOnlyList<SkillFx> Balls => _balls;
+    internal IReadOnlyList<GroundZoneFx> Zones => _zones;
+    internal IReadOnlyList<SummonFx> Summons => _summonFx;
+    internal IReadOnlyList<FlameHazeFx> Haze => _haze;
+    internal IReadOnlyList<RopeFx> Ropes => _ropes;
+    internal IReadOnlyDictionary<int, SkillFx> Perched => _perched;
+
+    // Plays the frames of one WZ art (hit, ball, special) with the origins and delays the WZ gives it.
+    internal static List<string> ArtFrames(WzSkillData wz, string art) =>
+        art switch { "ball" => wz.BallFrames, "special" => wz.SpecialFrames, "pre" or "start" => wz.Art[art].Frames, _ => wz.HitFrames };
+
+    internal static void UseArt(SkillFx fx, WzSkillData wz, string art)
+    {
+        fx.Frames = ArtFrames(wz, art);
+        fx.Origins = wz.Art[art].Origins;
+        fx.Delays = wz.Art[art].Delays;
+    }
+
+    // Same contract as the numbers' pool: the node enters the tree and the list here.
+    internal SkillFx TakeFx()
+    {
+        var f = _fxPool.TryPop(out var p) ? p : new GameObject().Add(new SkillFx());
+        f.Reset();
+        _world.AddChild(f.Owner);
+        _fx.Add(f);
+        return f;
+    }
+
+    // One art plays once, centred on a place.
+    internal void Plant(WzArt art, float x, float y)
+    {
+        var fx = TakeFx();
+        fx.Frames = art.Frames;
+        fx.Origins = art.Origins;
+        fx.Delays = art.Delays;
+        fx.X = x;
+        fx.Y = y;
+        fx.FacingRight = true;
+    }
+
+    internal void SpawnOnce(WzSkillData wz, string art, float x, float y, int waitMs)
+    {
+        var fx = TakeFx();
+        UseArt(fx, wz, art);
+        fx.X = x; fx.Y = y; fx.FacingRight = false; fx.WaitMs = waitMs;
+    }
+
+    // A ball node with its art, in the world and in the list of balls.
+    internal SkillFx TakeBall(int skill)
+    {
+        if (!_ballPool.TryPop(out var fx))
+        {
+            var o = new GameObject();
+            var flight = o.Add(new Projectile());
+            fx = o.Add(new SkillFx());
+            fx.Flight = flight;
+        }
+        fx.Reset();
+        _world.AddChild(fx.Owner);
+        _balls.Add(fx);
+        fx.Skill = skill;
+        fx.Loop = true;
+        UseArt(fx, _wzSkills[skill], "ball");
+        return fx;
+    }
+
+    // A ball in the air: one node with a Projectile (the attack-frame delay and flight) and a SkillFx (the looping art
+    // that follows it). Our own cast, a peer's cast and the shots all come through here (the local world or the Ball message).
+    internal SkillFx SpawnBall(int skill, float fromX, float fromY, float toX, float toY, int delayMs, (float X, float Y)[]? path = null, int seed = 0, SkillFx? parked = null)
+    {
+        var fx = parked ?? TakeBall(skill);
+        fx.FacingRight = toX >= fromX;
+        fx.Flight!.Launch(fromX, fromY, toX, toY, delayMs, _wzSkills[skill].Curve, path, seed);
+        var wz = _wzSkills[skill];
+        if (!wz.Art.ContainsKey("pre")) return fx;
+        // A skill whose orb comes up and goes with a flash (DoT Punisher): the ring plays where the orb comes up, in the last startDelay ms of the wait (an orb sent on at once has no ring; a parked orb had its ring when it came
+        // up), the flash where it sets off. Neither is flipped: the flame streak of the flash lies flat whatever way the orb goes.
+        int rise = wz.Motion.StartDelayMs;
+        if (parked == null && delayMs >= rise) SpawnOnce(wz, "pre", fromX, fromY, delayMs - rise);
+        SpawnOnce(wz, "start", fromX, fromY, delayMs);
+        return fx;
+    }
+
+    // The orbs of one OrbSpawnEvent: each stands where it came up (a skill with a ring plays the ring there first), shows when it may leave, and is gone when its life runs out unless an OrbEvent sets it going.
+    internal void SpawnPerches(OrbSpawnEvent e)
+    {
+        var wz = _wzSkills[e.Skill];
+        foreach (var id in _perched.Where(p => p.Value.Owner.Dead || !p.Value.Flight!.Parked).Select(p => p.Key).ToList()) _perched.Remove(id); // the orbs whose life ran out (or that went) are not waited for any more
+        foreach (var o in e.Orbs)
+        {
+            var fx = TakeBall(e.Skill);
+            fx.Flight!.Perch(o.X, o.Y, o.ReadyMs, o.LifeMs, wz.Curve, o.Id);
+            _perched[o.Id] = fx;
+            if (wz.Art.ContainsKey("pre") && o.ReadyMs >= wz.Motion.StartDelayMs) SpawnOnce(wz, "pre", o.X, o.Y, o.ReadyMs - wz.Motion.StartDelayMs);
+        }
+    }
+
+    // The orbs of one OrbEvent: each flies the AtomFlight path of its seed, the same one the server counted the landing time of; a skill with a curve (Megiddo Flame) flies the Bezier curve of its seed, and the end of it
+    // follows the mob the orb was sent for (it keeps the offset the event aimed at, the body centre over the mob's feet; a mob that is gone leaves the end where it was).
+    internal void SpawnOrbs(OrbEvent e)
+    {
+        var wz = _wzSkills[e.Skill];
+        foreach (var o in e.Orbs)
+        {
+            SkillFx? parked = o.Id != 0 && _perched.Remove(o.Id, out var p) && p.Flight!.Parked && p.Flight.PerchId == o.Id ? p : null; // the orb that waited for this one (gone by now: a new one)
+            if (wz.Curve == null)
+            {
+                SpawnBall(e.Skill, o.FromX, o.FromY, o.ToX, o.ToY, o.DelayMs, AtomFlight.Path(wz.Motion, o.FromX, o.FromY, o.ToX, o.ToY, o.Seed), 0, parked);
+                continue;
+            }
+            var fx = SpawnBall(e.Skill, o.FromX, o.FromY, o.ToX, o.ToY, o.DelayMs, null, o.Seed, parked);
+            if (!_mobs.TryGetValue(o.TargetUid, out var aimed)) continue; // not on this client (yet): the ball goes to the place it was aimed at
+            float dx = o.ToX - aimed.X, dy = o.ToY - aimed.Y;
+            fx.Flight!.Chase = () => _mobs.TryGetValue(o.TargetUid, out var mob) ? (mob.X + dx, mob.Y + dy) : null;
+        }
+    }
+
+    // One zone event of this map: a new zone (or the rest of one that runs, listed on entry) gets its look (the one with the same id is replaced); a gone one takes the look away.
+    // Only call this outside the tree step (it adds nodes).
+    internal void StartZone(ZoneEvent e)
+    {
+        for (int i = _zones.Count - 1; i >= 0; i--)
+        {
+            if (_zones[i].Uid != e.Uid) continue;
+            _world.RemoveChild(_zones[i].Owner);
+            _zonePool.Push(_zones[i]);
+            _zones.RemoveAt(i);
+        }
+        if (e.Gone) return;
+        var z = _zonePool.TryPop(out var p) ? p : new GameObject().Add(new GroundZoneFx());
+        z.Start(e, _wzSkills[e.Skill]);
+        _world.AddChild(z.Owner);
+        _zones.Add(z);
+    }
+
+    // A new summon gets its look. A summon this client already shows keeps its look (the same summon told twice: when its owner changed map, the broadcast and the entry list both carry it).
+    // Only call this outside the tree step (it adds nodes).
+    internal void StartSummon(SummonEvent e)
+    {
+        if (_summonFx.Any(s => s.Uid == e.Uid)) return;
+        var s = _summonPool.TryPop(out var p) ? p : new GameObject().Add(new SummonFx());
+        s.Start(e, _wzSkills[e.Skill]);
+        _world.AddChild(s.Owner);
+        _summonFx.Add(s);
+    }
+
+    internal void RemoveSummon(SummonFx fx)
+    {
+        _world.RemoveChild(fx.Owner);
+        _summonPool.Push(fx);
+        _summonFx.Remove(fx);
+    }
+
+    // One hook and chain enters the tree and the list (the cast of ours, or of a peer).
+    internal RopeFx TakeRope(float x, float startY, float targetY)
+    {
+        var r = _ropePool.TryPop(out var p) ? p : new GameObject().Add(new RopeFx());
+        r.Start(x, startY, targetY);
+        _world.AddChild(r.Owner);
+        _ropes.Add(r);
+        return r;
+    }
+
+    // The fire bursts of Flame Haze on a mob: its body is halfW wide on each side of the middle and bodyH high. The haze rolls its places with the game's dice.
+    internal void StartHaze(WzSkillData wz, float centerX, float feetY, float halfW, int bodyH)
+    {
+        var haze = _hazePool.TryPop(out var p) ? p : new GameObject().Add(new FlameHazeFx());
+        haze.Start(wz, centerX, feetY, halfW, bodyH, _rng);
+        _world.AddChild(haze.Owner);
+        _haze.Add(haze);
+    }
+
+    // Poison Chain's crystal that stands (its node is in Fx): the next state of the same number takes it away.
+    internal void StandCrystal(int uid, SkillFx stand) => _crystals[uid] = stand;
+
+    internal bool TakeCrystal(int uid, [MaybeNullWhen(false)] out SkillFx stand) => _crystals.Remove(uid, out stand);
+
+    // Every pool, when the map goes. The order is the order the game had: the balls before the orbs that point at them, the crystals (they point at nodes of the effects) last.
+    // Rope Lift's own cast must be cancelled before this (its clock is a node of the ropes): the game does that first.
+    internal void DropAll()
+    {
+        PoolSweep.DropAll(_fx, _world, _fxPool);
+        PoolSweep.DropAll(_balls, _world, _ballPool);
+        _perched.Clear();
+        PoolSweep.DropAll(_zones, _world, _zonePool);
+        PoolSweep.DropAll(_summonFx, _world, _summonPool);
+        PoolSweep.DropAll(_haze, _world, _hazePool);
+        PoolSweep.DropAll(_ropes, _world, _ropePool);
+        _crystals.Clear(); // their nodes went with _fx
+    }
+
+    // The dead nodes of every pool, after the tree step. The damage numbers are swept by the game before this.
+    internal void CollectDead()
+    {
+        PoolSweep.CollectDead(_fx, _world, _fxPool);
+        PoolSweep.CollectDead(_balls, _world, _ballPool);
+        PoolSweep.CollectDead(_zones, _world, _zonePool);
+        PoolSweep.CollectDead(_summonFx, _world, _summonPool);
+        PoolSweep.CollectDead(_haze, _world, _hazePool);
+        PoolSweep.CollectDead(_ropes, _world, _ropePool);
+    }
+}

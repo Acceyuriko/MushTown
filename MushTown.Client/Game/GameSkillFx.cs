@@ -8,28 +8,17 @@ namespace MushTown.Client;
 // The skill effects: the cast effects, the landing specials, the effect layers of an actor, Flame Haze's bursts and Meteor Shower's meteors, and the draws of them.
 public partial class MushTownGame
 {
-    // Plays the frames of one WZ art (hit, ball, special) with the origins and delays the WZ gives it.
-    private static List<string> ArtFrames(WzSkillData wz, string art) =>
-        art switch { "ball" => wz.BallFrames, "special" => wz.SpecialFrames, "pre" or "start" => wz.Art[art].Frames, _ => wz.HitFrames };
-
-    private static void UseArt(SkillFx fx, WzSkillData wz, string art)
-    {
-        fx.Frames = ArtFrames(wz, art);
-        fx.Origins = wz.Art[art].Origins;
-        fx.Delays = wz.Art[art].Delays;
-    }
-
     // The landing special of every ball that arrived this step: one explosion at the end point (also when
     // nothing was there). The damage numbers come from the judge in the same step or later, never before.
     // Only call this outside the tree step (it adds nodes).
     private void SpawnImpacts()
     {
-        foreach (var b in _balls)
+        foreach (var b in _effects.Balls)
         {
             if (!b.Flight!.Arrived) continue;
             if (ClientSkills.Default.For(b.Skill).Landed(this, b.Flight.ToX, b.Flight.ToY)) continue; // the skill shows its own landing (Flame Haze's bursts)
-            var spark = TakeFx();
-            UseArt(spark, _wzSkills[b.Skill], "special");
+            var spark = _effects.TakeFx();
+            SkillEffects.UseArt(spark, _wzSkills[b.Skill], "special");
             spark.X = b.Flight.ToX; spark.Y = b.Flight.ToY; spark.FacingRight = true;
         }
     }
@@ -39,8 +28,8 @@ public partial class MushTownGame
     private void DrawFx()
     {
         if (_shot.NoFx) return; // --nofx: the body alone
-        DrawFxList(_balls); // the balls first: the explosion sparks cover them
-        DrawFxList(_fx);
+        DrawFxList(_effects.Balls); // the balls first: the explosion sparks cover them
+        DrawFxList(_effects.Fx);
         DrawAuras();
         DrawRopes(); // the hook and chain hang in front of everything
     }
@@ -95,7 +84,7 @@ public partial class MushTownGame
         foreach (string layer in new[] { "end", "end0" })
         {
             var art = wz.Art[layer];
-            var fx = TakeFx();
+            var fx = _effects.TakeFx();
             fx.Frames = art.Frames;
             fx.Origins = art.Origins;
             fx.Delays = art.Delays;
@@ -107,7 +96,7 @@ public partial class MushTownGame
     private void DrawBehindFx(int actor)
     {
         if (_shot.NoFx) return;
-        foreach (var f in _fx)
+        foreach (var f in _effects.Fx)
             if (f.Behind && f.WaitMs <= 0 && f.Actor == actor)
             {
                 var (x, y) = FxAnchor(f);
@@ -115,7 +104,7 @@ public partial class MushTownGame
             }
     }
 
-    private void DrawFxList(List<SkillFx> list)
+    private void DrawFxList(IReadOnlyList<SkillFx> list)
     {
         foreach (var f in list)
         {
@@ -154,7 +143,7 @@ public partial class MushTownGame
     private void DrawHaze()
     {
         if (_shot.NoFx) return; // --nofx: the body alone (the stunned mob is visible under the fire)
-        foreach (var h in _haze)
+        foreach (var h in _effects.Haze)
             foreach (var b in h.Bursts)
             {
                 var art = h.GroupArt(b.Group);
@@ -200,7 +189,7 @@ public partial class MushTownGame
     {
         foreach (var art in FloatWz.FloatArt("special"))
         {
-            var fx = TakeFx();
+            var fx = _effects.TakeFx();
             fx.Frames = art.Frames;
             fx.Origins = art.Origins;
             fx.Delays = art.Delays;
@@ -242,18 +231,18 @@ public partial class MushTownGame
         else return;
         if (frames.Count == 0) return;
         bool follow = wz!.Kind == WzSkillData.KindBuff; // a buff's cast layer moves with the caster; a damage skill's effect stays where it was cast
-        var fx = TakeFx();
+        var fx = _effects.TakeFx();
         fx.Frames = frames;
         fx.Origins = origins;
         fx.Delays = delays;
         fx.X = x; fx.Y = origins == null ? y - SkillFx.CastDy : y; fx.FacingRight = facingRight;
         fx.Actor = actor; fx.Follow = follow;
-        view.AfterCastFx(this, wz!, x, y, facingRight); // after the cast effect: the shots pose that one (_fx[0]) (Meteor Shower's meteors)
+        view.AfterCastFx(this, wz!, x, y, facingRight); // after the cast effect: the shots pose that one (_effects.Fx[0]) (Meteor Shower's meteors)
         // A second cast layer that plays together with the first (Elemental Adaptation's effect0; WZ z -2): drawn behind the caster's avatar,
         // so the column wraps the character (the first layer is in front).
         if (wz != null && wz.Art.TryGetValue("effect1", out var front)) // a second layer in front (Poison Mist's effect1), plays together with the first
         {
-            var top = TakeFx();
+            var top = _effects.TakeFx();
             top.Frames = front.Frames;
             top.Origins = front.Origins;
             top.Delays = front.Delays;
@@ -262,7 +251,7 @@ public partial class MushTownGame
         }
         if (wz!.Art.TryGetValue("effect0", out var second))
         {
-            var back = TakeFx();
+            var back = _effects.TakeFx();
             back.Frames = second.Frames;
             back.Origins = second.Origins;
             back.Delays = second.Delays;
@@ -277,7 +266,7 @@ public partial class MushTownGame
     {
         if (e.Map != _mapSession.Id) return; // another map's meteor: not shown here
         var art = _wzSkills[WzSkillData.MeteorPassive].Art[$"drop{e.Variant}"];
-        var fx = TakeFx();
+        var fx = _effects.TakeFx();
         fx.Frames = art.Frames;
         fx.Origins = art.Origins;
         fx.Delays = art.Delays;
@@ -288,7 +277,7 @@ public partial class MushTownGame
     private void SpawnBlockFx(WzSkillData wz, float x, float y, bool facingRight)
     {
         var art = wz.Art["block"];
-        var fx = TakeFx();
+        var fx = _effects.TakeFx();
         fx.Frames = art.Frames;
         fx.Origins = art.Origins;
         fx.Delays = art.Delays;

@@ -27,10 +27,7 @@ public partial class MushTownGame
     {
         if (MobAt(x, y) is not { } m) return;
         var sf = m.Data.Actions.First(a => a.Name == m.Idle).Frames[0]; // the idle (stand) frame, not the hit1 the ball caught it in
-        var haze = _hazePool.TryPop(out var p) ? p : new GameObject().Add(new FlameHazeFx());
-        haze.Start(_wzSkills[WzSkillData.FlameHaze], m.X, m.Y, _textures[sf.Image].Width / 2f, sf.OriginY, _rng);
-        _world.AddChild(haze.Owner);
-        _haze.Add(haze);
+        _effects.StartHaze(_wzSkills[WzSkillData.FlameHaze], m.X, m.Y, _textures[sf.Image].Width / 2f, sf.OriginY);
     }
 
     // The mob whose body middle is nearest a world point, within 150 px (Flame Haze's landing is the mob body middle: WzStrike sends the ball there), or null.

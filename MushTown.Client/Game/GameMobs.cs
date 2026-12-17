@@ -293,11 +293,11 @@ public partial class MushTownGame
         // A skill with a ball plays its special once at the landing (SpawnImpacts); each mob it hits gets its hit art.
         // Another WZ skill plants its hit art on each mob.
         _wzSkills.TryGetValue(skill, out var wz);
-        var hitArt = skill == 0 || wz == null ? null : ArtFrames(wz, "hit");
+        var hitArt = skill == 0 || wz == null ? null : SkillEffects.ArtFrames(wz, "hit");
         if (hitArt is { Count: > 0 } && firstOfMob && (!dot || skill == WzSkillData.Ignite)) // a DoT tick plants no spark, but the fire wall's hit does (its WZ hit art)
         {
-            var spark = TakeFx();
-            if (wz != null) UseArt(spark, wz, "hit");
+            var spark = _effects.TakeFx();
+            if (wz != null) SkillEffects.UseArt(spark, wz, "hit");
             else spark.Frames = hitArt;
             spark.X = m.X; spark.Y = m.Y - bodyH / 2; spark.FacingRight = true;
         }

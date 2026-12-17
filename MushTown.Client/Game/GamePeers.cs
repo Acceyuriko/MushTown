@@ -91,7 +91,7 @@ public partial class MushTownGame
         if (f.Map != _mapSession.Id) return; // another map's cast: not shown here
         if (f.Block) { SpawnBlockFx(_wzSkills[f.Skill], f.X, f.Y, f.FacingRight); return; }
         SpawnCastFx(f.Skill, f.X, f.Y, f.FacingRight, f.Attacker);
-        if (f.Skill == WzSkillData.RopeLift) TakeRope(f.X, f.Y, f.Arg);
+        if (f.Skill == WzSkillData.RopeLift) _effects.TakeRope(f.X, f.Y, f.Arg);
     }
 
     // The drops that came in: spawns put the drop on the ground (with the enhancement a dropped piece carries), takes play the pickup.

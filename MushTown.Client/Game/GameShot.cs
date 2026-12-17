@@ -353,7 +353,7 @@ public partial class MushTownGame
         if (!_shot.TeleportPre) // --teleportpre --hold only walks: no cast
         {
             CastTeleport(_wzSkills[WzSkillData.Teleport]);
-            foreach (var f in _fx) f.Frame = 3;
+            foreach (var f in _effects.Fx) f.Frame = 3;
             if (_shot.Flyms > 0) RunShotFly(_shot.Flyms); // the world runs on: Teleport Mastery's numbers and the stun icon age
         }
         if (_shot.TeleportFrom != null) // one step: the pose of the new place (a swing keeps its pose, a rope character stands now)
@@ -391,8 +391,8 @@ public partial class MushTownGame
                 _bubble.Active = _air.Floating && _air.ShowBubble; // what the tree step and the end of Update do in the game
                 _bubble.Update(1f / 60);
                 SpawnFloatEnds();
-                foreach (var f in _fx) f.Update(1f / 60);
-                PoolSweep.CollectDead(_fx, _world, _fxPool); // a finished effect leaves, as in the game
+                foreach (var f in _effects.Fx) f.Update(1f / 60);
+                _effects.CollectDead(); // a finished effect leaves, as in the game
                 _combat.Frame = PoseFrame(_mover.Action, 0);
             }
         }
@@ -463,8 +463,8 @@ public partial class MushTownGame
                 _mover.Update(1f / 60);
                 _bubble.Active = _air.Floating && _air.ShowBubble;
                 _bubble.Update(1f / 60);
-                foreach (var f in _fx) f.Update(1f / 60);
-                PoolSweep.CollectDead(_fx, _world, _fxPool);
+                foreach (var f in _effects.Fx) f.Update(1f / 60);
+                _effects.CollectDead();
                 _combat.Frame = PoseFrame(_mover.Action, 0);
             }
             Console.WriteLine($"blink float: {ms} ms in (hold {hold}), feet height {_mover.Y:F1} (stand {standY:F0}, so {standY - _mover.Y:F1} px up), X {_mover.X:F1} (start {startX:F1}), floating {_air.Floating}, HP {hpBefore}->{_save!.Slots[_slot]!.Hp}");
@@ -501,18 +501,17 @@ public partial class MushTownGame
         for (int left = ms; left > 0; left -= 16)
         {
             int step = Math.Min(16, left);
-            foreach (var r in _ropes) TreeUpdate.UpdateObject(r.Owner, step / 1000f); // the clock of the cast first, as the game does
+            foreach (var r in _effects.Ropes) TreeUpdate.UpdateObject(r.Owner, step / 1000f); // the clock of the cast first, as the game does
             if (_ropeLift) UpdateRopeLift(step / 1000f);
             else { _mover.Input = new PlayerInput { Walk = OwnWalk(), Jump = OwnJump() }; _mover.Update(step / 1000f); }
-            foreach (var f in _fx) TreeUpdate.UpdateObject(f.Owner, step / 1000f);
-            foreach (var b in _balls) TreeUpdate.UpdateObject(b.Owner, step / 1000f);
-            PoolSweep.CollectDead(_fx, _world, _fxPool);
-            PoolSweep.CollectDead(_ropes, _world, _ropePool);
+            foreach (var f in _effects.Fx) TreeUpdate.UpdateObject(f.Owner, step / 1000f);
+            foreach (var b in _effects.Balls) TreeUpdate.UpdateObject(b.Owner, step / 1000f);
+            _effects.CollectDead();
         }
         _combat.ShownAction = _mover.Action;
         _combat.Frame = PoseFrame(_mover.Action, 0);
         SnapCamera();
-        Console.WriteLine($"rope lift at x {_shot.At.Value.X}: y {standY:F0} -> {_mover.Y:F0}, hook and chain on show: {_ropes.Count}");
+        Console.WriteLine($"rope lift at x {_shot.At.Value.X}: y {standY:F0} -> {_mover.Y:F0}, hook and chain on show: {_effects.Ropes.Count}");
     }
 
     // --rope --peer: the caster is another player (id 2), the cast is the message the server relays (the place, the target height) through ApplyFx, and his feet are the States he would send
@@ -531,13 +530,12 @@ public partial class MushTownGame
             bool landed = age >= RopeLiftRules.TotalMs(standY, to.Y);
             string action = landed ? "stand1" : at.Lifting ? "rope" : "alert";
             ApplyRemote(new RemoteEvent(false, 2, _mapSession.Id, x, landed ? to.Y : at.FeetY, Net.ActionCode(action), (byte)(action == "alert" ? 2 : 0), true, false));
-            foreach (var r in _ropes) TreeUpdate.UpdateObject(r.Owner, 0.016f);
-            foreach (var f in _fx) TreeUpdate.UpdateObject(f.Owner, 0.016f);
-            PoolSweep.CollectDead(_ropes, _world, _ropePool);
-            PoolSweep.CollectDead(_fx, _world, _fxPool);
+            foreach (var r in _effects.Ropes) TreeUpdate.UpdateObject(r.Owner, 0.016f);
+            foreach (var f in _effects.Fx) TreeUpdate.UpdateObject(f.Owner, 0.016f);
+            _effects.CollectDead();
         }
         SnapCamera();
-        Console.WriteLine($"rope lift peer at x {x}: y {standY:F0} -> {_remotes[2].Y:F0}, hook and chain on show: {_ropes.Count}");
+        Console.WriteLine($"rope lift peer at x {x}: y {standY:F0} -> {_remotes[2].Y:F0}, hook and chain on show: {_effects.Ropes.Count}");
     }
 
     // A WZ damage skill (Energy Bolt, Flame Orb): pay best-effort, let the mobs gather (--aiticks), then run the steps (ShotOptions.Steps; the
@@ -658,7 +656,7 @@ public partial class MushTownGame
         }
         if (wz.Traits.HasFlag(SkillTraits.Toggle) && _combat.Fighter.Toggle(_save?.Slots[_slot], wz, WzLv(wz))) _combat.Fighter.Toggles[wz.SkillId].AgeMs = _shot.Flyms; // a toggle skill is on, its aura as old as the run
         SpawnCastFx(wz.SkillId, _mover.X, _mover.Y, _mover.FacingRight);
-        if (_shot.Flyms == 0) _fx[0].Frame = 5; // mid-effect: the small first frames prove nothing
+        if (_shot.Flyms == 0) _effects.Fx[0].Frame = 5; // mid-effect: the small first frames prove nothing
         foreach (var h in world.SkillStrike(_mapSession.Id, _mover.X, _mover.Y, _mover.FacingRight, new Random(0), build, wz.SkillId, pct))
             ApplyHit(h.Uid, h.Damage, h.HpLeft, true, h.Exp, h.Skill, h.Crit, h.Settle, h.MpGain);
         SpawnLaunches(world);
@@ -670,7 +668,7 @@ public partial class MushTownGame
             return;
         }
         RunShotFly(_shot.ComeIn);
-        float orbsX = _perched.Values.Average(p => p.Flight!.X); // every mob moves so that the first stands under the middle of the orbs that wait
+        float orbsX = _effects.Perched.Values.Average(p => p.Flight!.X); // every mob moves so that the first stands under the middle of the orbs that wait
         world.ShiftMobs(_mapSession.Id, orbsX - world.MobsOn(_mapSession.Id).First().X);
         RunShotFly(_shot.Flyms - _shot.ComeIn);
     }
@@ -752,7 +750,7 @@ public partial class MushTownGame
         _combat.ShownAction = "stand1";
         _combat.Frame = 0;
         // A buff's cast layer follows its caster. Here the caster is peer 2 (still at the original feet), not the local observer we just moved 150 px left, so re-anchor those layers to him.
-        foreach (var f in _fx)
+        foreach (var f in _effects.Fx)
             if (f.Follow && f.Actor == SkillFx.LocalActor) f.Actor = 2;
     }
 
@@ -762,21 +760,17 @@ public partial class MushTownGame
         {
             int ms = Math.Min(16, left);
             _mover.PoseAction = _combat.StepCastPose(ms); // the pose of a buff that does not lock runs with the world
-            foreach (var f in _balls) TreeUpdate.UpdateObject(f.Owner, ms / 1000f);
-            foreach (var f in _fx) TreeUpdate.UpdateObject(f.Owner, ms / 1000f);
+            foreach (var f in _effects.Balls) TreeUpdate.UpdateObject(f.Owner, ms / 1000f);
+            foreach (var f in _effects.Fx) TreeUpdate.UpdateObject(f.Owner, ms / 1000f);
             foreach (var n in _numbers) TreeUpdate.UpdateObject(n.Owner, ms / 1000f);
-            foreach (var z in _zones) TreeUpdate.UpdateObject(z.Owner, ms / 1000f);
-            foreach (var s in _summonFx) TreeUpdate.UpdateObject(s.Owner, ms / 1000f);
-            foreach (var h in _haze) TreeUpdate.UpdateObject(h.Owner, ms / 1000f);
+            foreach (var z in _effects.Zones) TreeUpdate.UpdateObject(z.Owner, ms / 1000f);
+            foreach (var s in _effects.Summons) TreeUpdate.UpdateObject(s.Owner, ms / 1000f);
+            foreach (var h in _effects.Haze) TreeUpdate.UpdateObject(h.Owner, ms / 1000f);
             foreach (var m in _mobs.Values) if (!m.Bound && (m.Action == "hit1" || m.Action == "die1") && !m.Owner.Dead) m.Update(ms / 1000f); // a flinch returns to idle and a death plays: nothing else in a shot advances the mob art (a bound mob's aura is advanced in ShotTick)
             MobArt.CollectDead(_mobs, _world, _markStacks, _mobDots); // a finished death drops the body, like the live tree does
             SpawnImpacts();
-            PoolSweep.CollectDead(_balls, _world, _ballPool);
-            PoolSweep.CollectDead(_fx, _world, _fxPool);
             PoolSweep.CollectDead(_numbers, _world, _numberPool);
-            PoolSweep.CollectDead(_zones, _world, _zonePool);
-            PoolSweep.CollectDead(_summonFx, _world, _summonPool);
-            PoolSweep.CollectDead(_haze, _world, _hazePool);
+            _effects.CollectDead();
             ShotTick(ms, showStrikes);
         }
     }

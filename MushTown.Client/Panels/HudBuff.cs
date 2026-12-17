@@ -107,7 +107,7 @@ public partial class MushTownGame
     {
         _liveBuffs.Clear();
         foreach (var (skill, clock) in _combat.Fighter.TimedBuffs) _liveBuffs.Add((skill, new SkillTimer(clock.LeftMs, clock.TotalMs)));
-        foreach (var s in _summonFx)
+        foreach (var s in _effects.Summons)
             if (s.Attacker == MyId && !s.Owner.Dead) _liveBuffs.Add((s.Skill, new SkillTimer(s.LifeMs, s.TotalMs)));
         foreach (var h in _combat.HiddenSummons.Entries) _liveBuffs.Add((h.Skill, new SkillTimer(h.LeftMs, h.TotalMs))); // Ifrit while its owner is dead: no look, the icon and the time stay
         _liveBuffs.Sort((a, b) => a.id.CompareTo(b.id));

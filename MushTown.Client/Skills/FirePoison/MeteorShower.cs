@@ -26,7 +26,7 @@ public partial class MushTownGame
             var art = wz.Art[$"tile{i}"];
             var tex = _textures[art.Frames[WzSkillData.MeteorImpactFrame]];
             var (ax, ay) = MeteorLayout.Anchor(art.Origins[WzSkillData.MeteorImpactFrame], tex.Width, tex.Height, targets[i].X, targets[i].Y, facingRight);
-            var meteor = TakeFx();
+            var meteor = _effects.TakeFx();
             meteor.Frames = art.Frames;
             meteor.Origins = art.Origins;
             meteor.Delays = art.Delays;
