@@ -123,8 +123,8 @@ Example, old exe against new exe (only when the leader asks for it):
 ```sh
 # 1. Build the old commit in its own folder (git archive + dotnet build), then the new code in the repo.
 # 2. Shoot the whole suite with each exe.
-python scripts/shot-batch.py scripts/shot-suite.txt <old dir>/MushTown.Client/bin/Debug/net8.0-windows/MushTown.Client.exe logs/<ticket>/old
-python scripts/shot-batch.py scripts/shot-suite.txt MushTown.Client/bin/Debug/net8.0-windows/MushTown.Client.exe logs/<ticket>/new
+python scripts/shot-batch.py scripts/shot-suite.txt <old dir>/MushTown.Client/bin/Debug/net10.0-windows/MushTown.Client.exe logs/<ticket>/old
+python scripts/shot-batch.py scripts/shot-suite.txt MushTown.Client/bin/Debug/net10.0-windows/MushTown.Client.exe logs/<ticket>/new
 # 3. Compare. Every line must say SAME.
 python scripts/shot-compare.py logs/<ticket>/old logs/<ticket>/new
 # Only some shots: FILTER='^screen_hud' python scripts/shot-batch.py ...

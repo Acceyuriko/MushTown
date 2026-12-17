@@ -176,8 +176,8 @@ git diff --check
 
 $ErrorActionPreference = 'Stop'
 $ticketLog = (Resolve-Path 'logs/<票号>').Path
-$oldBuild = '<旧版 checkout 的 MushTown.Client/bin/Debug/net8.0-windows>'
-$newBuild = '<新版 checkout 的 MushTown.Client/bin/Debug/net8.0-windows>'
+$oldBuild = '<旧版 checkout 的 MushTown.Client/bin/Debug/net10.0-windows>'
+$newBuild = '<新版 checkout 的 MushTown.Client/bin/Debug/net10.0-windows>'
 $stage = Join-Path $ticketLog ('client-bins-' + [Guid]::NewGuid())
 New-Item -ItemType Directory -Path $stage | Out-Null
 Copy-Item -LiteralPath $oldBuild -Destination (Join-Path $stage 'before') -Recurse

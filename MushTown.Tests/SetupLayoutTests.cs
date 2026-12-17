@@ -1,4 +1,3 @@
-using System.Text.Json;
 using MushTown.Shared;
 
 namespace MushTown.Tests;
@@ -60,13 +59,17 @@ public class SetupLayoutTests
         string path = WriteTemp(Full);
         try
         {
-            SetupLayout.Load(path);
-            File.WriteAllText(path, """{"_help":"ignored","nameFont":20,"className":[100,200]}""");
-            SetupLayout.Load(path);
-            Assert.AreEqual(20, SetupLayout.NameFont);
-            Assert.AreEqual((100, 200), SetupLayout.ClassName);
-            Assert.AreEqual((1, 2), SetupLayout.Panel);
-            Assert.AreEqual((23, 24), SetupLayout.ClassNameSize);
+            LayoutContract.AssertPartialFileKeepsMissing(
+                SetupLayout.Load,
+                path,
+                """{"_help":"ignored","nameFont":20,"className":[100,200]}""",
+                () =>
+                {
+                    Assert.AreEqual(20, SetupLayout.NameFont);
+                    Assert.AreEqual((100, 200), SetupLayout.ClassName);
+                    Assert.AreEqual((1, 2), SetupLayout.Panel);
+                    Assert.AreEqual((23, 24), SetupLayout.ClassNameSize);
+                });
         }
         finally { File.Delete(path); }
     }
@@ -87,16 +90,16 @@ public class SetupLayoutTests
                 """{"avatar":[100,200],"nameFeild":[1,2]}""",
                 """{"avatar":[100,200],"classTint":[300,0,0]}""",
             ];
-            foreach (string json in bad)
-            {
-                SetupLayout.Load(path);
-                File.WriteAllText(path, json);
-                try { SetupLayout.Load(path); Assert.Fail($"expected a JsonException for {json}"); }
-                catch (JsonException) { }
-                Assert.AreEqual((1, 2), SetupLayout.Panel, json);
-                Assert.AreEqual((3, 4), SetupLayout.Avatar, json);
-                File.WriteAllText(path, Full);
-            }
+            LayoutContract.AssertBadValuesThrowAndKeepOld(
+                SetupLayout.Load,
+                path,
+                Full,
+                bad,
+                json =>
+                {
+                    Assert.AreEqual((1, 2), SetupLayout.Panel, json);
+                    Assert.AreEqual((3, 4), SetupLayout.Avatar, json);
+                });
         }
         finally { File.Delete(path); }
     }
@@ -105,7 +108,7 @@ public class SetupLayoutTests
     public void Load_MissingFile_Throws()
     {
         string path = Path.Combine(Path.GetTempPath(), $"setup-layout-nope-{Guid.NewGuid():N}.json");
-        Assert.ThrowsException<FileNotFoundException>(() => SetupLayout.Load(path));
+        LayoutContract.AssertMissingFileThrows(SetupLayout.Load, path);
     }
 
     private static string WriteTemp(string json)

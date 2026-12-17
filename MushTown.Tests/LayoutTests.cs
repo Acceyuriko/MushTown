@@ -1,4 +1,3 @@
-using System.Text.Json;
 using MushTown.Shared;
 
 namespace MushTown.Tests;
@@ -40,15 +39,19 @@ public class LayoutTests
         string path = WriteTemp(Full);
         try
         {
-            Layout.Load(path);
-            File.WriteAllText(path, """{"_help":"ignored","qslot":[100,200]}""");
-            Layout.Load(path);
-            Assert.AreEqual((100, 200), Layout.Qslot);
-            Assert.AreEqual((5, 6), Layout.Plate);
-            Assert.AreEqual((7, 8), Layout.HpMp);
-            Assert.AreEqual((3, 4), Layout.QslotCap);
-            Assert.AreEqual((36, 37), Layout.QslotPitch);
-            Assert.AreEqual((-3, -4), Layout.QslotSelect);
+            LayoutContract.AssertPartialFileKeepsMissing(
+                Layout.Load,
+                path,
+                """{"_help":"ignored","qslot":[100,200]}""",
+                () =>
+                {
+                    Assert.AreEqual((100, 200), Layout.Qslot);
+                    Assert.AreEqual((5, 6), Layout.Plate);
+                    Assert.AreEqual((7, 8), Layout.HpMp);
+                    Assert.AreEqual((3, 4), Layout.QslotCap);
+                    Assert.AreEqual((36, 37), Layout.QslotPitch);
+                    Assert.AreEqual((-3, -4), Layout.QslotSelect);
+                });
         }
         finally { File.Delete(path); }
     }
@@ -60,16 +63,16 @@ public class LayoutTests
         try
         {
             string[] bad = ["{\"qslot\":[100,200],\"plate\":[1]}", "{\"qslot\":[100,200],\"plate\":\"bad\"}", "{\"qslot\":[100,200],\"hpmp\":[1.5,2]}", "{\"qslot\":[100,200],\"plate\":[1,2,3]}"];
-            foreach (string json in bad)
-            {
-                Layout.Load(path);
-                File.WriteAllText(path, json);
-                try { Layout.Load(path); Assert.Fail($"expected a JsonException for {json}"); }
-                catch (JsonException) { }
-                Assert.AreEqual((13, 14), Layout.Qslot, json);
-                Assert.AreEqual((7, 8), Layout.HpMp, json);
-                File.WriteAllText(path, Full);
-            }
+            LayoutContract.AssertBadValuesThrowAndKeepOld(
+                Layout.Load,
+                path,
+                Full,
+                bad,
+                json =>
+                {
+                    Assert.AreEqual((13, 14), Layout.Qslot, json);
+                    Assert.AreEqual((7, 8), Layout.HpMp, json);
+                });
         }
         finally { File.Delete(path); }
     }
@@ -80,8 +83,7 @@ public class LayoutTests
         string path = WriteTemp("{oops");
         try
         {
-            try { Layout.Load(path); Assert.Fail("expected a JsonException"); }
-            catch (JsonException) { } // the runtime subtype is internal; the base type is the contract
+            LayoutContract.AssertBadJsonThrows(Layout.Load, path);
         }
         finally { File.Delete(path); }
     }
@@ -90,7 +92,7 @@ public class LayoutTests
     public void Load_MissingFile_Throws()
     {
         string path = Path.Combine(Path.GetTempPath(), $"layout-nope-{Guid.NewGuid():N}.json");
-        Assert.ThrowsException<FileNotFoundException>(() => Layout.Load(path));
+        LayoutContract.AssertMissingFileThrows(Layout.Load, path);
     }
 
     private static string WriteTemp(string json)

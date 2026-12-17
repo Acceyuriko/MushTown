@@ -1,7 +1,7 @@
 """Run a list of --shot commands, several at a time.
 Usage (repo root):  python scripts/shot-batch.py [-j N] <list file> <client exe> <out dir>
   list file  one shot per line: "<name> <--shot arguments>" (no quotes; lines that start with # and empty lines are skipped). scripts/shot-suite.txt is the full suite.
-  client exe the exe to run, e.g. MushTown.Client/bin/Debug/net8.0-windows/MushTown.Client.exe (an old build for an old-against-new compare)
+  client exe the exe to run, e.g. MushTown.Client/bin/Debug/net10.0-windows/MushTown.Client.exe (an old build for an old-against-new compare)
   out dir    gets <name>.png, <name>.log (the output of the exe), times.txt ("<name> <milliseconds> <exit code>", sorted by name) and summary.txt.
              A png of an earlier run of the same name is deleted first, so a shot that crashes cannot leave an old png behind.
   -j N       how many exes run at the same time. Default: a quarter of the CPU threads, at most 8. The pngs do not depend on it.

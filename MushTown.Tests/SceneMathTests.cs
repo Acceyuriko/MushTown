@@ -223,75 +223,35 @@ public class SceneMathTests
         Assert.AreEqual(100, SceneMath.ClampCamera(9999, 100, 500, ViewW));
     }
 
-    [TestMethod]
-    public void BlitRect_SameSize_FillsScreen()
+    [DataTestMethod]
+    [DataRow(ViewW, ViewH, 0, 0, ViewW, ViewH, "same size fills the screen")]
+    [DataRow(1920, 1080, 0, 0, 1920, 1079, "full hd leaves one pixel bottom bar")]
+    [DataRow(3840, 2160, 0, 1, 3840, 2158, "4k centers the image")]
+    [DataRow(2560, 1080, 320, 0, 1920, 1080, "ultrawide leaves side bars")]
+    public void BlitRect_ScalesAndCenters(int screenW, int screenH, int x, int y, int w, int h, string label)
     {
-        Assert.AreEqual((0, 0, ViewW, ViewH), SceneMath.BlitRect(ViewW, ViewH, ViewW, ViewH));
+        Assert.AreEqual((x, y, w, h), SceneMath.BlitRect(screenW, screenH, ViewW, ViewH), label);
     }
 
-    [TestMethod]
-    public void BlitRect_FullHd_LeavesOnePixelBottomBar()
+    [DataTestMethod]
+    [DataRow(new[] { 0, -146, 1400, -146, 600, 334, 800, 334, 0, 500, 1400, 500 }, 698, 297, 334, "picks the covering foothold below the portal")]
+    [DataRow(new[] { 0, 500, 100, 500 }, 698, 297, null, "no covering foothold returns null")]
+    [DataRow(new[] { 0, 0, 100, 100 }, 25, -10, 25, "sloped foothold interpolates y")]
+    [DataRow(new[] { 698, 0, 698, 500 }, 698, 297, null, "vertical foothold is ignored")]
+    [DataRow(new[] { 600, 300, 698, 300 }, 698, 297, 300, "edge x counts as covering")]
+    [DataRow(new[] { 600, 297, 800, 297 }, 698, 297, 297, "ground at the portal y counts as ground")]
+    public void SpawnGroundY_PicksCoveringFoothold(int[] footholds, int x, int portalY, int? expected, string label)
     {
-        Assert.AreEqual((0, 0, 1920, 1079), SceneMath.BlitRect(1920, 1080, ViewW, ViewH));
-    }
-
-    [TestMethod]
-    public void BlitRect_4k_CentersImage()
-    {
-        Assert.AreEqual((0, 1, 3840, 2158), SceneMath.BlitRect(3840, 2160, ViewW, ViewH));
-    }
-
-    [TestMethod]
-    public void BlitRect_Ultrawide_LeavesSideBars()
-    {
-        Assert.AreEqual((320, 0, 1920, 1080), SceneMath.BlitRect(2560, 1080, ViewW, ViewH));
-    }
-
-    [TestMethod]
-    public void SpawnGroundY_PicksCoveringFootholdBelowPortal()
-    {
-        List<FootholdItem> fs =
-        [
-            new() { X1 = 0, Y1 = -146, X2 = 1400, Y2 = -146 }, // above the portal: skip
-            new() { X1 = 600, Y1 = 334, X2 = 800, Y2 = 334 },  // the ground
-            new() { X1 = 0, Y1 = 500, X2 = 1400, Y2 = 500 },   // further down: skip
-        ];
-        Assert.AreEqual(334, SceneMath.SpawnGroundY(fs, 698, 297));
-    }
-
-    [TestMethod]
-    public void SpawnGroundY_NoCoveringFoothold_ReturnsNull()
-    {
-        List<FootholdItem> fs = [new() { X1 = 0, Y1 = 500, X2 = 100, Y2 = 500 }];
-        Assert.IsNull(SceneMath.SpawnGroundY(fs, 698, 297));
-    }
-
-    [TestMethod]
-    public void SpawnGroundY_SlopedFoothold_InterpolatesY()
-    {
-        List<FootholdItem> fs = [new() { X1 = 0, Y1 = 0, X2 = 100, Y2 = 100 }];
-        Assert.AreEqual(25, SceneMath.SpawnGroundY(fs, 25, -10));
-    }
-
-    [TestMethod]
-    public void SpawnGroundY_VerticalFoothold_Ignored()
-    {
-        List<FootholdItem> fs = [new() { X1 = 698, Y1 = 0, X2 = 698, Y2 = 500 }];
-        Assert.IsNull(SceneMath.SpawnGroundY(fs, 698, 297));
-    }
-
-    [TestMethod]
-    public void SpawnGroundY_EdgeX_CountsAsCovering()
-    {
-        List<FootholdItem> fs = [new() { X1 = 600, Y1 = 300, X2 = 698, Y2 = 300 }];
-        Assert.AreEqual(300, SceneMath.SpawnGroundY(fs, 698, 297));
-    }
-
-    [TestMethod]
-    public void SpawnGroundY_GroundAtPortalY_CountsAsGround()
-    {
-        List<FootholdItem> fs = [new() { X1 = 600, Y1 = 297, X2 = 800, Y2 = 297 }];
-        Assert.AreEqual(297, SceneMath.SpawnGroundY(fs, 698, 297));
+        List<FootholdItem> fs = Enumerable.Range(0, footholds.Length / 4)
+            .Select(i => new FootholdItem
+            {
+                X1 = footholds[i * 4],
+                Y1 = footholds[i * 4 + 1],
+                X2 = footholds[i * 4 + 2],
+                Y2 = footholds[i * 4 + 3],
+            })
+            .ToList();
+        Assert.AreEqual(expected, SceneMath.SpawnGroundY(fs, x, portalY), label);
     }
 
     [TestMethod]
@@ -349,26 +309,15 @@ public class SceneMathTests
         Assert.IsTrue(SceneMath.PartVisible("mail", true, 0, false, false, 0, false));
     }
 
-    [TestMethod]
-    public void FootholdY_Flat_ReturnsLineY()
+    [DataTestMethod]
+    [DataRow(0, 100, 50, 100, 25, 100, "flat returns the line y")]
+    [DataRow(0, 0, 10, 10, 3, 3, "slope interpolates at x 3")]
+    [DataRow(0, 0, 10, 10, 5, 5, "slope interpolates at x 5")]
+    [DataRow(0, 0, 4, 1, 2, 0, "half rounds to even, kept from the original")]
+    public void FootholdY_LineAtX(int x1, int y1, int x2, int y2, int x, int expected, string label)
     {
-        var f = new FootholdItem { X1 = 0, Y1 = 100, X2 = 50, Y2 = 100 };
-        Assert.AreEqual(100, SceneMath.FootholdY(f, 25));
-    }
-
-    [TestMethod]
-    public void FootholdY_Slope_Interpolates()
-    {
-        var f = new FootholdItem { X1 = 0, Y1 = 0, X2 = 10, Y2 = 10 };
-        Assert.AreEqual(3, SceneMath.FootholdY(f, 3));
-        Assert.AreEqual(5, SceneMath.FootholdY(f, 5));
-    }
-
-    [TestMethod]
-    public void FootholdY_Half_RoundsToEven()
-    {
-        var f = new FootholdItem { X1 = 0, Y1 = 0, X2 = 4, Y2 = 1 };
-        Assert.AreEqual(0, SceneMath.FootholdY(f, 2)); // 0.5 -> 0, kept from the original
+        var f = new FootholdItem { X1 = x1, Y1 = y1, X2 = x2, Y2 = y2 };
+        Assert.AreEqual(expected, SceneMath.FootholdY(f, x), label);
     }
 
     [TestMethod]
@@ -400,22 +349,13 @@ public class SceneMathTests
         Assert.AreSame(a, SceneMath.GroundBelow(fs, 50, 50));
     }
 
-    [TestMethod]
-    public void AdvanceFrame_TimerBelowDelay_Stays()
+    [DataTestMethod]
+    [DataRow(0, 0, 100, new[] { 180, 180 }, 0, 100, "timer below the delay stays")]
+    [DataRow(1, 170, 20, new[] { 180, 180 }, 0, 10, "timer past the delay advances and loops")]
+    [DataRow(0, 0, 500, new[] { 180, 180, 180, 180 }, 2, 140, "big dt advances many frames")]
+    public void AdvanceFrame_AddsTimeAndLoops(int frame, int timer, int dt, int[] delays, int expectedFrame, int expectedTimer, string label)
     {
-        Assert.AreEqual((0, 100f), SceneMath.AdvanceFrame(0, 0, 100, [180, 180]));
-    }
-
-    [TestMethod]
-    public void AdvanceFrame_TimerPastDelay_AdvancesAndLoops()
-    {
-        Assert.AreEqual((0, 10f), SceneMath.AdvanceFrame(1, 170, 20, [180, 180]));
-    }
-
-    [TestMethod]
-    public void AdvanceFrame_BigDt_AdvancesMany()
-    {
-        Assert.AreEqual((2, 140f), SceneMath.AdvanceFrame(0, 0, 500, [180, 180, 180, 180]));
+        Assert.AreEqual((expectedFrame, (float)expectedTimer), SceneMath.AdvanceFrame(frame, timer, dt, delays.ToList()), label);
     }
 
     [TestMethod]
@@ -442,105 +382,51 @@ public class SceneMathTests
         Assert.AreEqual((500, 220), SceneMath.NpcAnchor(500, 300, true, plain, i => plainW[i])); // mirrored: 500-(-30)-60+30
     }
 
-    [TestMethod]
-    public void StepTo_SameLevel_PicksIt()
+    [DataTestMethod]
+    [DataRow(new[] { 100 }, 0, "same level picks it")]
+    [DataRow(new[] { 99 }, 0, "one pixel rise picks it")]
+    [DataRow(new[] { 98, 110 }, -1, "two pixel rise returns null")]
+    [DataRow(new[] { 101 }, 0, "one pixel drop picks it")]
+    [DataRow(new[] { 101, 100 }, 1, "same beats drop")]
+    [DataRow(new[] { 101, 99 }, 1, "rise beats drop")]
+    [DataRow(new[] { 99, 100 }, 1, "same beats rise")]
+    [DataRow(new[] { 100, 100 }, 0, "tie keeps the first")]
+    public void StepTo_NearbyRanks(int[] ys, int expected, string label)
     {
-        var same = new FootholdItem { X1 = 90, Y1 = 100, X2 = 200, Y2 = 100 };
-        List<FootholdItem> fs = [same];
-        Assert.AreSame(same, SceneMath.StepTo(fs, 95, 100));
+        List<FootholdItem> fs = ys.Select(y => new FootholdItem { X1 = 90, Y1 = y, X2 = 200, Y2 = y }).ToList();
+        var step = SceneMath.StepTo(fs, 95, 100);
+        if (expected < 0) Assert.IsNull(step, label);
+        else Assert.AreSame(fs[expected], step, label);
     }
 
-    [TestMethod]
-    public void StepTo_OnePixelRise_PicksIt()
+    [DataTestMethod]
+    [DataRow(0, 0, 100, true, "first step moves toward the target")]
+    [DataRow(100, 0, 100, false, "holds still at the target")]
+    public void SpringStep_FirstStepOrStill(float x, float v, float target, bool moves, string label)
     {
-        var rise = new FootholdItem { X1 = 90, Y1 = 99, X2 = 200, Y2 = 99 };
-        List<FootholdItem> fs = [rise];
-        Assert.AreSame(rise, SceneMath.StepTo(fs, 95, 100));
+        var (nx, nv) = SceneMath.SpringStep(x, v, target, 1f / 60);
+        if (moves)
+        {
+            Assert.IsTrue(nx > 0 && nx < 100, label);
+            Assert.IsTrue(nv > 0, label);
+        }
+        else
+        {
+            Assert.AreEqual(100, nx, label);
+            Assert.AreEqual(0, nv, label);
+        }
     }
 
-    [TestMethod]
-    public void StepTo_TwoPixelRise_ReturnsNull()
+    [DataTestMethod]
+    [DataRow(100, 0L, 55L, 0, "empty: no fill drawn")]
+    [DataRow(100, 55L, 55L, 100, "full")]
+    [DataRow(100, 1L, 4L, 25, "quarter")]
+    [DataRow(10, 1L, 3L, 3, "integer cut, not float round")]
+    [DataRow(100, 6_000_000_000L, 10_000_000_000L, 60, "values above int max")]
+    [DataRow(100, 10_000_000_000L, 10_000_000_000L, 100, "values above int max full")]
+    public void BarWidth_Exact(int fillW, long value, long max, int expected, string label)
     {
-        var rise = new FootholdItem { X1 = 90, Y1 = 98, X2 = 200, Y2 = 98 };
-        var below = new FootholdItem { X1 = 90, Y1 = 110, X2 = 200, Y2 = 110 };
-        List<FootholdItem> fs = [rise, below];
-        Assert.IsNull(SceneMath.StepTo(fs, 95, 100));
-    }
-
-    [TestMethod]
-    public void StepTo_OnePixelDrop_PicksIt()
-    {
-        var drop = new FootholdItem { X1 = 90, Y1 = 101, X2 = 200, Y2 = 101 };
-        List<FootholdItem> fs = [drop];
-        Assert.AreSame(drop, SceneMath.StepTo(fs, 95, 100));
-    }
-
-    [TestMethod]
-    public void StepTo_SameBeatsDrop()
-    {
-        var drop = new FootholdItem { X1 = 90, Y1 = 101, X2 = 200, Y2 = 101 };
-        var same = new FootholdItem { X1 = 90, Y1 = 100, X2 = 200, Y2 = 100 };
-        List<FootholdItem> fs = [drop, same];
-        Assert.AreSame(same, SceneMath.StepTo(fs, 95, 100));
-    }
-
-    [TestMethod]
-    public void StepTo_RiseBeatsDrop()
-    {
-        var drop = new FootholdItem { X1 = 90, Y1 = 101, X2 = 200, Y2 = 101 };
-        var rise = new FootholdItem { X1 = 90, Y1 = 99, X2 = 200, Y2 = 99 };
-        List<FootholdItem> fs = [drop, rise];
-        Assert.AreSame(rise, SceneMath.StepTo(fs, 95, 100));
-    }
-
-    [TestMethod]
-    public void StepTo_SameBeatsRise()
-    {
-        var rise = new FootholdItem { X1 = 90, Y1 = 99, X2 = 200, Y2 = 99 };
-        var same = new FootholdItem { X1 = 90, Y1 = 100, X2 = 200, Y2 = 100 };
-        List<FootholdItem> fs = [rise, same];
-        Assert.AreSame(same, SceneMath.StepTo(fs, 95, 100));
-    }
-
-    [TestMethod]
-    public void StepTo_Tie_KeepsFirst()
-    {
-        var a = new FootholdItem { X1 = 90, Y1 = 100, X2 = 200, Y2 = 100 };
-        var b = new FootholdItem { X1 = 90, Y1 = 100, X2 = 200, Y2 = 100 };
-        List<FootholdItem> fs = [a, b];
-        Assert.AreSame(a, SceneMath.StepTo(fs, 95, 100));
-    }
-
-    [TestMethod]
-    public void SpringStep_FirstStep_MovesTowardTarget()
-    {
-        var (x, v) = SceneMath.SpringStep(0, 0, 100, 1f / 60);
-        Assert.IsTrue(x > 0 && x < 100);
-        Assert.IsTrue(v > 0);
-    }
-
-    [TestMethod]
-    public void SpringStep_HoldsStill_AtTarget()
-    {
-        var (x, v) = SceneMath.SpringStep(100, 0, 100, 1f / 60);
-        Assert.AreEqual(100, x);
-        Assert.AreEqual(0, v);
-    }
-
-    [TestMethod]
-    public void BarWidth_Exact()
-    {
-        Assert.AreEqual(0, SceneMath.BarWidth(100, 0, 55)); // empty: no fill drawn
-        Assert.AreEqual(100, SceneMath.BarWidth(100, 55, 55)); // full
-        Assert.AreEqual(25, SceneMath.BarWidth(100, 1, 4)); // quarter
-        Assert.AreEqual(3, SceneMath.BarWidth(10, 1, 3)); // integer cut, not float round
-    }
-
-    [TestMethod]
-    public void BarWidth_ValuesAboveIntMax()
-    {
-        Assert.AreEqual(60, SceneMath.BarWidth(100, 6_000_000_000L, 10_000_000_000L));
-        Assert.AreEqual(100, SceneMath.BarWidth(100, 10_000_000_000L, 10_000_000_000L));
+        Assert.AreEqual(expected, SceneMath.BarWidth(fillW, value, max), label);
     }
 
     [TestMethod]

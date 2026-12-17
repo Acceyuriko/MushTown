@@ -1,4 +1,3 @@
-using System.Text.Json;
 using MushTown.Shared;
 
 namespace MushTown.Tests;
@@ -56,13 +55,17 @@ public class CharLayoutTests
         string path = WriteTemp(Full);
         try
         {
-            CharLayout.Load(path);
-            File.WriteAllText(path, """{"_help":"ignored","slotTopY":100}""");
-            CharLayout.Load(path);
-            Assert.AreEqual(100, CharLayout.SlotTopY);
-            Assert.AreEqual(14, CharLayout.SlotBotY);
-            CollectionAssert.AreEqual(new[] { 1, 2, 3, 4, 5, 6 }, CharLayout.SlotTopX);
-            Assert.AreEqual((33, 34), CharLayout.Select);
+            LayoutContract.AssertPartialFileKeepsMissing(
+                CharLayout.Load,
+                path,
+                """{"_help":"ignored","slotTopY":100}""",
+                () =>
+                {
+                    Assert.AreEqual(100, CharLayout.SlotTopY);
+                    Assert.AreEqual(14, CharLayout.SlotBotY);
+                    CollectionAssert.AreEqual(new[] { 1, 2, 3, 4, 5, 6 }, CharLayout.SlotTopX);
+                    Assert.AreEqual((33, 34), CharLayout.Select);
+                });
         }
         finally { File.Delete(path); }
     }
@@ -74,16 +77,16 @@ public class CharLayoutTests
         try
         {
             string[] bad = ["{\"slotTopY\":100,\"slotTopX\":[1,2]}", "{\"slotTopY\":100,\"slotTopX\":[1,\"a\",3,4,5,6]}", "{\"slotTopY\":100,\"select\":[1]}", "{\"slotTopY\":\"bad\"}", "{\"slotTopY\":100,\"select\":[\"a\",1]}"];
-            foreach (string json in bad)
-            {
-                CharLayout.Load(path);
-                File.WriteAllText(path, json);
-                try { CharLayout.Load(path); Assert.Fail($"expected a JsonException for {json}"); }
-                catch (JsonException) { }
-                Assert.AreEqual(13, CharLayout.SlotTopY, json);
-                Assert.AreEqual((33, 34), CharLayout.Select, json);
-                File.WriteAllText(path, Full);
-            }
+            LayoutContract.AssertBadValuesThrowAndKeepOld(
+                CharLayout.Load,
+                path,
+                Full,
+                bad,
+                json =>
+                {
+                    Assert.AreEqual(13, CharLayout.SlotTopY, json);
+                    Assert.AreEqual((33, 34), CharLayout.Select, json);
+                });
         }
         finally { File.Delete(path); }
     }
@@ -94,8 +97,7 @@ public class CharLayoutTests
         string path = WriteTemp("{oops");
         try
         {
-            try { CharLayout.Load(path); Assert.Fail("expected a JsonException"); }
-            catch (JsonException) { } // the runtime subtype is internal; the base type is the contract
+            LayoutContract.AssertBadJsonThrows(CharLayout.Load, path);
         }
         finally { File.Delete(path); }
     }
@@ -104,7 +106,7 @@ public class CharLayoutTests
     public void Load_MissingFile_Throws()
     {
         string path = Path.Combine(Path.GetTempPath(), $"charselect-layout-nope-{Guid.NewGuid():N}.json");
-        Assert.ThrowsException<FileNotFoundException>(() => CharLayout.Load(path));
+        LayoutContract.AssertMissingFileThrows(CharLayout.Load, path);
     }
 
     private static string WriteTemp(string json)

@@ -33,59 +33,37 @@ public sealed class EquipSlotsTests
         [ItemData.FaceCoupon] = new ItemData { ItemId = ItemData.FaceCoupon, Cosmetic = 20000 },
     };
 
-    [TestMethod]
-    public void Worn_WeaponFillsWeaponOnly()
+    // lockCheck: 0 = not checked, 1 = bottom locked, 2 = bottom not locked
+    public static IEnumerable<object[]> WornCases =>
+    [
+        [new[] { 1 }, new[] { "weapon" }, 0],
+        [new[] { 2 }, new[] { "top" }, 0],
+        [new[] { 7 }, new[] { "top" }, 1],
+        [new[] { 2, 8 }, new[] { "top", "bottom" }, 2],
+        [new[] { 8, 9 }, new[] { "bottom", "shoes" }, 0],
+        [new[] { 5 }, new[] { "ring1" }, 0],
+        [
+            Enumerable.Range(10, 13).ToArray(),
+            new[]
+            {
+                "hat", "gloves", "cape", "secondary",
+                "face_acc", "eye_acc", "earrings", "pendant1",
+                "belt", "shoulder", "medal", "pocket", "badge",
+            },
+            0,
+        ],
+    ];
+
+    [DataTestMethod]
+    [DynamicData(nameof(WornCases))]
+    public void Worn_PiecesFillTheirBoxes(int[] ids, string[] boxes, int lockCheck)
     {
-        var chara = new CharaSlot().Wear(1);
+        var chara = new CharaSlot().Wear(ids);
 
-        CollectionAssert.AreEqual(new[] { ("weapon", 1) }, EquipSlots.Worn(chara, Defs));
-    }
-
-    [TestMethod]
-    public void Worn_CoatFillsTopOnly()
-    {
-        var chara = new CharaSlot().Wear(2);
-
-        CollectionAssert.AreEqual(new[] { ("top", 2) }, EquipSlots.Worn(chara, Defs));
-    }
-
-    [TestMethod]
-    public void Worn_OverallFillsTopOnly()
-    {
-        var chara = new CharaSlot().Wear(7);
-
-        CollectionAssert.AreEqual(new[] { ("top", 7) }, EquipSlots.Worn(chara, Defs));
-        Assert.IsTrue(EquipSlots.BottomLocked(chara.WornIds(), Defs));
-    }
-
-    [TestMethod]
-    public void Worn_TopAndPantsDoNotLockBottom()
-    {
-        var chara = new CharaSlot().Wear(2, 8);
-
-        CollectionAssert.AreEqual(new[] { ("top", 2), ("bottom", 8) }, EquipSlots.Worn(chara, Defs));
-        Assert.IsFalse(EquipSlots.BottomLocked(chara.WornIds(), Defs));
-    }
-
-    [TestMethod]
-    public void Worn_PantsAndShoesFillTheirBoxes()
-    {
-        var chara = new CharaSlot().Wear(8, 9);
-
-        CollectionAssert.AreEqual(new[] { ("bottom", 8), ("shoes", 9) }, EquipSlots.Worn(chara, Defs));
-    }
-
-    [TestMethod]
-    public void Worn_ExtendedSlotsFillTheirBoxes()
-    {
-        var chara = new CharaSlot().Wear(Enumerable.Range(10, 13).ToArray());
-
-        CollectionAssert.AreEqual(new[]
-        {
-            ("hat", 10), ("gloves", 11), ("cape", 12), ("secondary", 13),
-            ("face_acc", 14), ("eye_acc", 15), ("earrings", 16), ("pendant1", 17),
-            ("belt", 18), ("shoulder", 19), ("medal", 20), ("pocket", 21), ("badge", 22),
-        }, EquipSlots.Worn(chara, Defs));
+        CollectionAssert.AreEqual(
+            boxes.Zip(ids, (box, id) => (box, id)).ToArray(),
+            EquipSlots.Worn(chara, Defs));
+        if (lockCheck != 0) Assert.AreEqual(lockCheck == 1, EquipSlots.BottomLocked(chara.WornIds(), Defs));
     }
 
     [TestMethod]
@@ -111,14 +89,6 @@ public sealed class EquipSlotsTests
 
         CollectionAssert.AreEquivalent(expected, EquipSlots.KnownSlots.ToArray());
         CollectionAssert.AreEquivalent(ItemData.DemoSlotGear, DemoSlots.All.Select(x => x.Id).ToArray());
-    }
-
-    [TestMethod]
-    public void Worn_RingFillsRingBox()
-    {
-        var chara = new CharaSlot().Wear(5);
-
-        CollectionAssert.AreEqual(new[] { ("ring1", 5) }, EquipSlots.Worn(chara, Defs));
     }
 
     // The WZ islot is shared, so the id prefix decides the slot (T-20261208115319).

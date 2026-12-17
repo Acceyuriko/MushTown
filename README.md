@@ -1,6 +1,6 @@
 # MushTown
 
-局域网复刻 MapleStory（冒险岛）的自用项目。.NET 8 + MonoGame，服务端与客户端在同一进程内
+局域网复刻 MapleStory（冒险岛）的自用项目。.NET 10 + MonoGame，服务端与客户端在同一进程内
 （星露谷式：本机开房 / 加入主机）。
 
 完整技术选型、里程碑与按周切块计划见
@@ -20,7 +20,7 @@
 
 ## 前置条件
 
-- .NET 8 SDK
+- .NET 10 SDK
 - 本机装有 MapleStory 客户端（冒烟测试默认指向 `E:\game\maplestory\appdata\Data`，
   可用命令行参数指定别的路径）
 - `git clone --recurse-submodules` 拉取子模块

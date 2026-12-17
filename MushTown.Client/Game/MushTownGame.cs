@@ -865,7 +865,7 @@ public partial class MushTownGame : Game
 
     private static string FindAssetsDir()
     {
-        // run from bin/Debug/net8.0 -> walk up to the repo root (where MushTown.sln is)
+        // run from bin/Debug/net10.0-windows -> walk up to the repo root (where MushTown.sln is)
         var dir = new DirectoryInfo(AppContext.BaseDirectory);
         while (dir != null)
         {

@@ -1,4 +1,3 @@
-using System.Text.Json;
 using MushTown.Shared;
 
 namespace MushTown.Tests;
@@ -50,12 +49,16 @@ public class MenuLayoutTests
         string path = WriteTemp(Full);
         try
         {
-            MenuLayout.Load(path);
-            File.WriteAllText(path, """{"_help":"ignored","slice":100}""");
-            MenuLayout.Load(path);
-            Assert.AreEqual(100, MenuLayout.Slice);
-            Assert.AreEqual(2, MenuLayout.OverlapTop);
-            Assert.AreEqual(12, MenuLayout.ListSize);
+            LayoutContract.AssertPartialFileKeepsMissing(
+                MenuLayout.Load,
+                path,
+                """{"_help":"ignored","slice":100}""",
+                () =>
+                {
+                    Assert.AreEqual(100, MenuLayout.Slice);
+                    Assert.AreEqual(2, MenuLayout.OverlapTop);
+                    Assert.AreEqual(12, MenuLayout.ListSize);
+                });
         }
         finally { File.Delete(path); }
     }
@@ -67,16 +70,16 @@ public class MenuLayoutTests
         try
         {
             string[] bad = ["{\"slice\":100,\"listSize\":0}", "{\"slice\":100,\"cancelSize\":-2}", "{\"slice\":\"bad\"}", "{\"slice\":100,\"scale\":\"bad\"}"];
-            foreach (string json in bad)
-            {
-                MenuLayout.Load(path);
-                File.WriteAllText(path, json);
-                try { MenuLayout.Load(path); Assert.Fail($"expected a JsonException for {json}"); }
-                catch (JsonException) { }
-                Assert.AreEqual(1, MenuLayout.Slice, json);
-                Assert.AreEqual(12, MenuLayout.ListSize, json);
-                File.WriteAllText(path, Full);
-            }
+            LayoutContract.AssertBadValuesThrowAndKeepOld(
+                MenuLayout.Load,
+                path,
+                Full,
+                bad,
+                json =>
+                {
+                    Assert.AreEqual(1, MenuLayout.Slice, json);
+                    Assert.AreEqual(12, MenuLayout.ListSize, json);
+                });
         }
         finally { File.Delete(path); }
     }
@@ -87,8 +90,7 @@ public class MenuLayoutTests
         string path = WriteTemp("{oops");
         try
         {
-            try { MenuLayout.Load(path); Assert.Fail("expected a JsonException"); }
-            catch (JsonException) { } // the runtime subtype is internal; the base type is the contract
+            LayoutContract.AssertBadJsonThrows(MenuLayout.Load, path);
         }
         finally { File.Delete(path); }
     }
@@ -97,7 +99,7 @@ public class MenuLayoutTests
     public void Load_MissingFile_Throws()
     {
         string path = Path.Combine(Path.GetTempPath(), $"menu-layout-nope-{Guid.NewGuid():N}.json");
-        Assert.ThrowsException<FileNotFoundException>(() => MenuLayout.Load(path));
+        LayoutContract.AssertMissingFileThrows(MenuLayout.Load, path);
     }
 
     private static string WriteTemp(string json)

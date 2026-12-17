@@ -1,4 +1,3 @@
-using System.Text.Json;
 using MushTown.Shared;
 
 namespace MushTown.Tests;
@@ -50,12 +49,16 @@ public class JobLayoutTests
         string path = WriteTemp(Full);
         try
         {
-            JobLayout.Load(path);
-            File.WriteAllText(path, """{"_help":"ignored","stat":[100,200]}""");
-            JobLayout.Load(path);
-            Assert.AreEqual((100, 200), JobLayout.Stat);
-            Assert.AreEqual((3, 4), JobLayout.List);
-            Assert.AreEqual(15, JobLayout.DescLine);
+            LayoutContract.AssertPartialFileKeepsMissing(
+                JobLayout.Load,
+                path,
+                """{"_help":"ignored","stat":[100,200]}""",
+                () =>
+                {
+                    Assert.AreEqual((100, 200), JobLayout.Stat);
+                    Assert.AreEqual((3, 4), JobLayout.List);
+                    Assert.AreEqual(15, JobLayout.DescLine);
+                });
         }
         finally { File.Delete(path); }
     }
@@ -67,16 +70,16 @@ public class JobLayoutTests
         try
         {
             string[] bad = ["{\"stat\":[100,200],\"list\":[1]}", "{\"stat\":[100,200],\"name\":[\"a\",1]}", "{\"stat\":[100,200],\"listGlass\":\"bad\"}"];
-            foreach (string json in bad)
-            {
-                JobLayout.Load(path);
-                File.WriteAllText(path, json);
-                try { JobLayout.Load(path); Assert.Fail($"expected a JsonException for {json}"); }
-                catch (JsonException) { }
-                Assert.AreEqual((18, 19), JobLayout.Stat, json);
-                Assert.AreEqual((3, 4), JobLayout.List, json);
-                File.WriteAllText(path, Full);
-            }
+            LayoutContract.AssertBadValuesThrowAndKeepOld(
+                JobLayout.Load,
+                path,
+                Full,
+                bad,
+                json =>
+                {
+                    Assert.AreEqual((18, 19), JobLayout.Stat, json);
+                    Assert.AreEqual((3, 4), JobLayout.List, json);
+                });
         }
         finally { File.Delete(path); }
     }
@@ -85,7 +88,7 @@ public class JobLayoutTests
     public void Load_MissingFile_Throws()
     {
         string path = Path.Combine(Path.GetTempPath(), $"jobselect-layout-nope-{Guid.NewGuid():N}.json");
-        Assert.ThrowsException<FileNotFoundException>(() => JobLayout.Load(path));
+        LayoutContract.AssertMissingFileThrows(JobLayout.Load, path);
     }
 
     private static string WriteTemp(string json)
