@@ -61,7 +61,7 @@ public sealed class VStoneWindow : UiWindow
         _unlocks = _game.VMatrix.Unlocks(Chara, Item);
         _center = new Point(_lay.Get("cx", 683), _lay.Get("cy", 384));
         SetCount(1);
-        _field.Focus(Keyboard.GetState());
+        _field.Focus(_game.ReadKeyboard());
         _game.ShowWindow(HotkeyAction.VStone);
     }
 

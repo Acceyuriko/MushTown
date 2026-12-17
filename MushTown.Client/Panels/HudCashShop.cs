@@ -407,7 +407,7 @@ public sealed class CashShopWindow : UiWindow
     private void ResetPreview()
     {
         ClearCartState();
-        _previewWas = Keyboard.GetState();
+        _previewWas = _game.ReadKeyboard();
 
         _previewMap = new MapData
         {
@@ -938,7 +938,7 @@ public sealed class CashShopWindow : UiWindow
     // share feet. The shop update calls it every frame while the shop is open.
     internal void UpdatePreview(float dtMs)
     {
-        var kb = Keyboard.GetState();
+        var kb = _game.ReadKeyboard();
         if (_dialog != CashShopDialog.None || _noticeText != "")
         {
             _previewWas = kb;
@@ -1233,11 +1233,11 @@ public sealed class CashShopWindow : UiWindow
         _searchField = new TextField(_lay) { Ink = TextInk };
         _searchField.SetText(_search);
         field.Add(_searchField);
-        field.Add(new Button { Kind = ButtonKind.Silent, OnClick = () => _searchField.Focus(Keyboard.GetState()) });
+        field.Add(new Button { Kind = ButtonKind.Silent, OnClick = () => _searchField.Focus(_game.ReadKeyboard()) });
         root.AddChild(field);
 
         AddButton(root, "cashshop_search.png", "searchButtonX", "searchButtonY", "searchButtonW", "searchButtonH",
-            () => _searchField.Focus(Keyboard.GetState()));
+            () => _searchField.Focus(_game.ReadKeyboard()));
 
         AddText(root, () => $"Mesos {_game.Meso:#,##0}", "cashValueX", "cashValueY", "cashValueW", "cashValueH");
         AddText(root, () => "0", "mapleValueX", "mapleValueY", "mapleValueW", "mapleValueH");

@@ -1,5 +1,3 @@
-using System.Net;
-using System.Net.Sockets;
 using MushTown.Server;
 using MushTown.Shared;
 
@@ -46,12 +44,9 @@ public class PeerDeathTests
         senderMover.Y = 50;
         senderMover.FacingRight = true;
 
-        using var probe = new TcpListener(IPAddress.Loopback, 0);
-        probe.Start();
-        int port = ((IPEndPoint)probe.LocalEndpoint).Port;
-        probe.Stop();
-        using var server = new GameServer(_ => { }, TestGame.Get<string>(senderGame, "_assetsDir"), port);
+        using var server = new GameServer(_ => { }, TestGame.Get<string>(senderGame, "_assetsDir"), 0); // port 0: the system gives a free one, nothing can take it between the choice and the listen
         server.Start();
+        int port = server.Port;
         using var sender = new NetClient(_ => { });
         using var receiver = new NetClient(_ => { });
         sender.Connect("127.0.0.1", port);
@@ -92,12 +87,9 @@ public class PeerDeathTests
         charas[(0, "jump")].Frames.Add(new CharaFrame());
         TestGame.Call(game, "LoadDeathArt");
 
-        using var probe = new TcpListener(IPAddress.Loopback, 0);
-        probe.Start();
-        int port = ((IPEndPoint)probe.LocalEndpoint).Port;
-        probe.Stop();
-        using var server = new GameServer(_ => { }, TestGame.Get<string>(game, "_assetsDir"), port);
+        using var server = new GameServer(_ => { }, TestGame.Get<string>(game, "_assetsDir"), 0); // port 0: the system gives a free one, nothing can take it between the choice and the listen
         server.Start();
+        int port = server.Port;
         using var sender = new NetClient(_ => { });
         using var receiver = new NetClient(_ => { });
         sender.Connect("127.0.0.1", port);

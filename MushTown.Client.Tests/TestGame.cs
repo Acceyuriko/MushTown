@@ -23,6 +23,9 @@ internal static class TestGame
     public static void TakeSymbol(MushTownGame game, int id) =>
         Call(game, "ApplyDropTake", 9, -1, true, DropKind.Item, id, 1, 0L);
 
+    // The real keyboard and mouse must not reach a test: a held left button turns the cursor to the click hand, a key held on the real keyboard would be read as a press.
+    public static void EmptyInput(MushTownGame game) => game.UseInput(() => new KeyboardState(), () => new MouseState());
+
     // The character is slot 0 of a fresh save.
     public static MushTownGame Loaded(string shotName, CharaSlot chara, bool sureEnhance = false, int startStars = 0)
     {
@@ -35,8 +38,7 @@ internal static class TestGame
         // another one would answer with the dead game's windows.
         UiWindow.List.Clear();
         var game = new MushTownGame(new ShotOptions { Path = shotName }, false, null, false, sureEnhance, startStars);
-        Set(game, "_readMouse", (Func<MouseState>)(() => new MouseState())); // the real mouse must not reach a headless frame: a held left button turns the cursor to the click hand
-        Set(game, "_readKeyboard", (Func<KeyboardState>)(() => new KeyboardState())); // the same for the keyboard: a key held on the real one would be read as a press
+        EmptyInput(game);
         var save = new SaveData();
         save.Slots[0] = chara;
         Get<CharaSession>(game, "_session").Save = save;

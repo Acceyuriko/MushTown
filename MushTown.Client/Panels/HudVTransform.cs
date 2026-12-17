@@ -43,7 +43,7 @@ public sealed class VPointTransformWindow : UiWindow
     {
         _center = new Point(_lay.Get("cx", 683), _lay.Get("cy", 384));
         SetCount(1);
-        _field.Focus(Keyboard.GetState());
+        _field.Focus(_game.ReadKeyboard());
     }
 
     public override void OnClosed() => _field.Unfocus();

@@ -262,7 +262,7 @@ public partial class MushTownGame
         _dropWheel = _hud.Input.Wheel;
         _dropQtyField.SetText("1");
         _dropQtyField.ReplaceOnType = true;
-        _dropQtyField.Focus(Keyboard.GetState());
+        _dropQtyField.Focus(_readKeyboard());
         BuildInvScene();
         _invBuilt = true;
         return true;
@@ -280,7 +280,7 @@ public partial class MushTownGame
         _dropWheel = _hud.Input.Wheel;
         _dropQtyField.SetText("1");
         _dropQtyField.ReplaceOnType = true;
-        _dropQtyField.Focus(Keyboard.GetState());
+        _dropQtyField.Focus(_readKeyboard());
         BuildInvScene();
         _invBuilt = true;
     }
@@ -419,7 +419,7 @@ public partial class MushTownGame
         block.Add(new Button { Kind = ButtonKind.Silent, OnClick = () => { } });
         root.AddChild(block);
         root.AddChild(SysPopUi.BuildQuantity(DropPopupRect(), () => "How many do you want to drop?",
-            _dropQtyField, DropQuantityMax, ConfirmDropQuantity, CloseDropQuantity, _shopLay));
+            _dropQtyField, DropQuantityMax, ConfirmDropQuantity, CloseDropQuantity, _shopLay, ReadKeyboard));
         return root;
     }
 
@@ -852,7 +852,7 @@ public partial class MushTownGame
         _cashUseId = id;
         _cashUseNotice = "";
         _cashUseField.SetText(_save?.Slots[_slot]?.Name ?? "");
-        _cashUseField.Focus(Keyboard.GetState());
+        _cashUseField.Focus(_readKeyboard());
         BuildInvScene();
         _invBuilt = true;
     }

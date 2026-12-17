@@ -22,14 +22,14 @@ public class NetworkSessionTests
         var guest = new NetworkSession();
         try
         {
-            host.Start(true, null, lines.Enqueue, assets);
+            host.Start(true, null, lines.Enqueue, assets, 0);
             Assert.IsNotNull(host.Server);
             Assert.IsTrue(host.Client!.Connected);
             var logs = lines.ToArray();
             int listening = Array.FindIndex(logs, line => line.Contains("server listening"));
             int connected = Array.FindIndex(logs, line => line.Contains("connected to"));
             Assert.IsTrue(listening >= 0 && connected > listening);
-            guest.Start(false, "127.0.0.1", _ => { }, assets);
+            guest.Start(false, "127.0.0.1", _ => { }, assets, host.Server.Port);
             Assert.IsNull(guest.Server);
             Assert.IsTrue(guest.Client!.Connected);
             Assert.AreNotEqual(host.Client.PlayerId, guest.Client.PlayerId);
@@ -49,12 +49,13 @@ public class NetworkSessionTests
     {
         using var game = TestGame.Loaded("network-busy.png", new CharaSlot());
         var session = new NetworkSession();
-        var listener = new TcpListener(IPAddress.Any, Net.Port) { ExclusiveAddressUse = true };
+        var listener = new TcpListener(IPAddress.Any, 0) { ExclusiveAddressUse = true };
         listener.Start();
+        int busy = ((IPEndPoint)listener.LocalEndpoint).Port;
         try
         {
-            var error = Assert.ThrowsException<IOException>(() => session.Start(true, null, _ => { }, TestGame.Get<string>(game, "_assetsDir")));
-            StringAssert.Contains(error.Message, $"cannot host: port {Net.Port}");
+            var error = Assert.ThrowsException<IOException>(() => session.Start(true, null, _ => { }, TestGame.Get<string>(game, "_assetsDir"), busy));
+            StringAssert.Contains(error.Message, $"cannot host: port {busy}");
             Assert.IsNull(session.Server);
             Assert.IsNull(session.Client);
         }

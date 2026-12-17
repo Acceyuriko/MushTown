@@ -9,11 +9,11 @@ internal sealed class NetworkSession : Component
     internal GameServer? Server;
     internal NetClient? Client;
 
-    internal void Start(bool host, string? joinHost, Action<string> log, string assetsDir)
+    internal void Start(bool host, string? joinHost, Action<string> log, string assetsDir, int port = Net.Port)
     {
         if (host)
         {
-            Server = new GameServer(log, assetsDir, onFatal: ex => { CrashFile.Write(ex); Environment.Exit(1); });
+            Server = new GameServer(log, assetsDir, port, onFatal: ex => { CrashFile.Write(ex); Environment.Exit(1); });
             try
             {
                 Server.Start();
@@ -21,11 +21,11 @@ internal sealed class NetworkSession : Component
             catch (Exception ex)
             {
                 Server = null;
-                throw new IOException($"cannot host: port {Net.Port} busy? ({ex.Message})", ex);
+                throw new IOException($"cannot host: port {port} busy? ({ex.Message})", ex);
             }
         }
         Client = new NetClient(log);
-        Client.Connect(host ? "127.0.0.1" : joinHost!);
+        Client.Connect(host ? "127.0.0.1" : joinHost!, host ? Server!.Port : port);
     }
 
     // Transport methods keep the original call order in the game frame.

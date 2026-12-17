@@ -56,13 +56,12 @@ public class WorldRatesWindowTests
         {
             using var game = TestGame.Loaded("world-rates-save.png", new CharaSlot());
             GameSettings.Save(path, settings => settings.Rates = WorldRates.Default);
-            const int port = Net.Port + 232;
-            using var server = host ? MakeServer(game, root, port, _ => { }) : null;
+            using var server = host ? MakeServer(game, root, 0, _ => { }) : null;
             using var peer = host ? new TcpClient() : null;
             if (server != null)
             {
                 server.Start();
-                peer!.Connect("127.0.0.1", port);
+                peer!.Connect("127.0.0.1", server.Port);
                 peer.ReceiveTimeout = 5000;
                 var stream = peer.GetStream();
                 Assert.AreEqual(Net.Welcome, ReadFrame(stream)[0]);
@@ -109,10 +108,9 @@ public class WorldRatesWindowTests
         {
             using var game = TestGame.Loaded("host-world-rates.png", new CharaSlot());
             using var lateAccepted = new ManualResetEventSlim();
-            const int port = Net.Port + 233;
-            using var server = MakeServer(game, root, port, line => { if (line == "client 2 connected") lateAccepted.Set(); });
+            using var server = MakeServer(game, root, 0, line => { if (line == "client 2 connected") lateAccepted.Set(); });
             server.Start();
-            using var peer = new TcpClient("127.0.0.1", port) { ReceiveTimeout = 5000 };
+            using var peer = new TcpClient("127.0.0.1", server.Port) { ReceiveTimeout = 5000 };
             using var late = new TcpClient { ReceiveTimeout = 5000 };
             var stream = peer.GetStream();
             Assert.AreEqual(Net.Welcome, ReadFrame(stream)[0]);
@@ -138,7 +136,7 @@ public class WorldRatesWindowTests
                     Monitor.Exit(mobLock);
                     return false;
                 }, 5000), "the tick has entered the send");
-                late.Connect("127.0.0.1", port);
+                late.Connect("127.0.0.1", server.Port);
                 Assert.IsTrue(lateAccepted.Wait(5000), "the new connection is waiting to receive its first snapshot");
                 Task.Run(() =>
                 {

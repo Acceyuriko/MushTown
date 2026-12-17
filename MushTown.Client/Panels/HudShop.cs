@@ -258,7 +258,7 @@ public partial class MushTownGame
         _shopQtyField.SetText("1");
         _shopQtyField.ReplaceOnType = true;
         _shopQtyField.Ink = Color.Black;
-        _shopQtyField.Focus(Keyboard.GetState());
+        _shopQtyField.Focus(_readKeyboard());
     }
 
     private void CloseQuantityPopup()
@@ -573,7 +573,7 @@ public partial class MushTownGame
         var popup = SysPopUi.BuildQuantity(ShopPopupRect(),
             () => _shopQtySelling ? "How many do you want to sell?" : _shopQtyBack ? "How many do you want to buy back?" : "How many do you want to buy?",
             _shopQtyField, () => ShopQuantityMax(), ConfirmQuantity,
-            CloseQuantityPopup, _shopLay);
+            CloseQuantityPopup, _shopLay, ReadKeyboard);
 
         var root = new GameObject { Modal = true };
         root.AddChild(PanelButton(ShopRect(), "shopquantityblock", () => { }, ButtonKind.Silent));

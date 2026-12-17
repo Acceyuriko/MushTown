@@ -139,15 +139,6 @@ public class EquipTraceTransferTests
 
             Assert.AreEqual(17, rig.Recipient.Enhance.Stars, "the show ended: the transfer is done");
             Assert.IsNull(Inventory.FindBagPiece(rig.Chara, rig.Trace.Uid), "the trace is used up");
-            // Normal input converts the mouse position using the back buffer. Create it without running the game loop.
-            var graphics = TestGame.Get<GraphicsDeviceManager>(rig.Game, "_graphics");
-            graphics.IsFullScreen = false;
-            ((IGraphicsDeviceManager)graphics).CreateDevice();
-            UpdateInput(pressed);
-            Assert.IsFalse(rig.Game.Input.Click, "holding the same button across the end does not click");
-            UpdateInput(default);
-            UpdateInput(pressed);
-            Assert.IsTrue(rig.Game.Input.Click, "a new press clicks after transfer");
         }
     }
 

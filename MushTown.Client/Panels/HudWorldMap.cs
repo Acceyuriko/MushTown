@@ -29,7 +29,7 @@ public sealed class WorldMapWindow : UiWindow
     // keyboard itself and counts the held keys as already down.
     private void FocusSearch()
     {
-        _field.Focus(Keyboard.GetState());
+        _field.Focus(_game.ReadKeyboard());
         Dirty = true;
     }
 

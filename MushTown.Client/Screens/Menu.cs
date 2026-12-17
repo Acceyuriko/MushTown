@@ -183,7 +183,7 @@ public partial class MushTownGame
     {
         GraphicsDevice.Clear(_screen == Screen.Chars ? new Color(120, 170, 210) : _screen == Screen.Job ? new Color(16, 24, 64) : new Color(20, 24, 48));
         _spriteBatch.Begin(blendState: BlendState.NonPremultiplied);
-        var ms0 = Mouse.GetState();
+        var ms0 = _readMouse();
         var (gx, gy) = MouseGamePos(ms0);
         bool down = ms0.LeftButton == ButtonState.Pressed;
 

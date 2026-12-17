@@ -64,7 +64,7 @@ public static class SysPopUi
     // inventory for dropping a stack. The caller wraps it in its own modal
     // screen blocker when the popup must stop clicks behind it.
     public static GameObject BuildQuantity(Rectangle box, Func<string> title, TextField field,
-        Func<long> max, Action confirm, Action cancel, PanelLayout lay)
+        Func<long> max, Action confirm, Action cancel, PanelLayout lay, Func<KeyboardState> readKeyboard)
     {
         var o = new GameObject();
         o.Add(new Rect(box));
@@ -86,7 +86,7 @@ public static class SysPopUi
             {
                 field.SetText(max().ToString());
                 field.ReplaceOnType = true;
-                field.Focus(Keyboard.GetState());
+                field.Focus(readKeyboard());
             }));
         o.AddChild(ButtonAt("ui/wm_pop_yes", lay.Get("qtyYesX", 73), lay.Get("qtyYesY", 105), confirm, lay));
         o.AddChild(ButtonAt("ui/wm_pop_no", lay.Get("qtyNoX", 162), lay.Get("qtyNoY", 105), cancel, lay));

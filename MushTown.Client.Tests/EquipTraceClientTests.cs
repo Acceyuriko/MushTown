@@ -25,6 +25,7 @@ public class EquipTraceClientTests
     private static MushTownGame NewGame(CharaSlot chara)
     {
         var game = new MushTownGame(new ShotOptions { Path = "equip-trace.png" }, false, null);
+        TestGame.EmptyInput(game);
         var save = new SaveData();
         save.Slots[0] = chara;
         TestGame.Get<CharaSession>(game, "_session").Save = save;

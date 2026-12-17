@@ -23,7 +23,7 @@ public partial class MushTownGame : Game
     private readonly string _assetsDir;
     private readonly string _dataDir;
     private readonly CharaSession _session = new();
-    private Func<KeyboardState> _readKeyboard = Keyboard.GetState;
+    private Func<KeyboardState> _readKeyboard = Keyboard.GetState; // every read of the keyboard and the mouse goes through these two; only Update reads the devices, and hands them in (a test puts empty ones here)
     private Func<MouseState> _readMouse = Mouse.GetState;
     private readonly ShotOptions _shot; // what the --shot asks for (Path null: no shot)
     private readonly bool _host;
@@ -473,10 +473,17 @@ public partial class MushTownGame : Game
 
     protected override void Update(GameTime gameTime) => UpdateFrame(gameTime, Keyboard.GetState, Mouse.GetState);
 
-    internal void UpdateFrame(GameTime gameTime, Func<KeyboardState> readKeyboard, Func<MouseState> readMouse)
+    internal KeyboardState ReadKeyboard() => _readKeyboard();
+
+    internal void UseInput(Func<KeyboardState> readKeyboard, Func<MouseState> readMouse)
     {
         _readKeyboard = readKeyboard;
         _readMouse = readMouse;
+    }
+
+    internal void UpdateFrame(GameTime gameTime, Func<KeyboardState> readKeyboard, Func<MouseState> readMouse)
+    {
+        UseInput(readKeyboard, readMouse);
         PerfUpdateStart(); // frame clock: the upload budget below and the overlay both need it
         PerfPump(); // upload the finished decodes: fill the rest of the frame in game, no cap on the loading screen
         if (_shot.Path == null && _firstFrameDrawn && !_bgmStarted)
@@ -774,7 +781,7 @@ public partial class MushTownGame : Game
     // The tree's layers and the HUD over the world: a live frame reads the window mouse, a shot the posed one (shots never run Update).
     private void DrawGameLayers()
     {
-        if (_shot.Path == null && !EnhancementInputLocked) { var (hx, hy) = MouseGamePos(Mouse.GetState()); SyncLayers(new Point(hx, hy)); } // whatever this frame changed (click, Esc, net, map, death) lands in the tree before the draw
+        if (_shot.Path == null && !EnhancementInputLocked) { var (hx, hy) = MouseGamePos(_readMouse()); SyncLayers(new Point(hx, hy)); } // whatever this frame changed (click, Esc, net, map, death) lands in the tree before the draw
         else SyncLayers();
         if (_menuWindow.Show) _presenter.CaptureBlur(GraphicsDevice, _spriteBatch); // the frosted glass source, before the windows draw
         _spriteBatch.Begin(blendState: BlendState.NonPremultiplied);
@@ -783,7 +790,7 @@ public partial class MushTownGame : Game
             if (EnhancementInputLocked) DrawHud(_hud.Input.Mouse.X, _hud.Input.Mouse.Y, false);
             else
             {
-                var ms = Mouse.GetState();
+                var ms = _readMouse();
                 var (gx, gy) = MouseGamePos(ms);
                 DrawHud(gx, gy, ms.LeftButton == ButtonState.Pressed);
             }

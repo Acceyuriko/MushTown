@@ -24,7 +24,7 @@ public sealed partial class GameServer : IDisposable
     }
 
     private readonly Action<string> _log;
-    private readonly int _port;
+    private int _port; // 0 = any free port: Start puts the real one here (Port)
     private readonly Action<Exception> _onFatal;
     private readonly MobWorld _mobs;
     private readonly string _settingsPath;
@@ -51,6 +51,9 @@ public sealed partial class GameServer : IDisposable
     }
 
     public WorldRates Rates => _savedRates;
+
+    // The port the server listens on: the one asked for, or after Start the free one the system gave for port 0.
+    public int Port => _port;
 
     // Only the client that owns this in-process server can call this. There is no peer message to set rates.
     public void SetWorldRates(WorldRates rates)
@@ -84,6 +87,7 @@ public sealed partial class GameServer : IDisposable
         _cts = new CancellationTokenSource();
         _listener = new TcpListener(IPAddress.Any, _port);
         _listener.Start();
+        _port = ((IPEndPoint)_listener.LocalEndpoint).Port;
         _responder = new DiscoverResponder(tcpPort: _port);
         _log($"server listening on port {_port}");
         _ = Task.Run(() => AcceptLoop(_cts.Token));
