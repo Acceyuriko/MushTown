@@ -118,7 +118,7 @@ public partial class MushTownGame
 
     private Texture2D Tex(string file) => _textures["ui/" + file];
 
-    private bool WorldInputBlocked => _menuWindow.Show || _uiScene.ModalOpen || _shopQtyId != 0 || _death.Dead;
+    private bool WorldInputBlocked => _menuWindow.Show || _uiScene.ModalOpen || _shopQtyId != 0 || _combat.Death.Dead;
 
     // The HUD step of a game frame: the panels and the hotkeys, then Talk, then the modals that stop the character.
     private void UpdateHudFrame(GameTime gameTime, ref FrameInput f)
@@ -161,10 +161,10 @@ public partial class MushTownGame
         // A talk dialog is modal for the mouse but not for the feet: Space-opened
         // talk must close when the player walks out of reach. Only the other
         // modals take the movement keys.
-        bool movementBlocked = _menuWindow.Show || _shopQtyId != 0 || (_uiScene.ModalOpen && _talkNpc == 0) || _death.Dead;
+        bool movementBlocked = _menuWindow.Show || _shopQtyId != 0 || (_uiScene.ModalOpen && _talkNpc == 0) || _combat.Death.Dead;
         // Talk runs after the HUD: a same-frame panel key and Talk both fire
         // (the HUD's guards see _talkNpc still 0; a modal window blocks Talk).
-        if (_talkNpc == 0 && !blocked && !Holding && !_uiScene.ModalOpen && _input.Fresh(HotkeyAction.Talk)) TalkNearest(); // a piece in hand would float over the dialog; a confirmation box owns the screen
+        if (_talkNpc == 0 && !blocked && !Holding && !_uiScene.ModalOpen && _hud.Input.Fresh(HotkeyAction.Talk)) TalkNearest(); // a piece in hand would float over the dialog; a confirmation box owns the screen
         if (movementBlocked) kb = new KeyboardState();
         SyncCursorState(dtMs);
         f.Kb = kb;
@@ -188,7 +188,7 @@ public partial class MushTownGame
             bool any = false;
             foreach (var action in UiHotkeyOrder)
             {
-                if (!_input.Fire(action)) continue;
+                if (!_hud.Input.Fire(action)) continue;
                 HandleHotkey(action, kb);
                 any = true;
                 if (action != HotkeyAction.Menu) _menuWindow.Close();
@@ -647,7 +647,7 @@ public partial class MushTownGame
         _questHost.Enabled = _showQuest; _shopHost.Enabled = _showShop;
         if (!_showQuest && _questConfirm != QuestConfirmKind.None) CloseQuestConfirm(); // a hidden window never keeps its question
         _talkHost.Enabled = _talkNpc != 0; // the dialog root is in the tree: showing it is all it takes
-        _deathHost.Enabled = _death.Dead;
+        _deathHost.Enabled = _combat.Death.Dead;
         InvClampScroll(); // a count change can make the remembered row too far
         if (!_invBuilt || _invTab != _invBuiltTab)
         {

@@ -86,7 +86,7 @@ public partial class MushTownGame
     private BindTarget? SlotTarget(int cell)
     {
         var keyWin = DraftWindow;
-        return keyWin == null ? _input.TargetOf(SlotKey(cell)) : keyWin.DraftOn(SlotName(cell));
+        return keyWin == null ? _hud.Input.TargetOf(SlotKey(cell)) : keyWin.DraftOn(SlotName(cell));
     }
 
     // A click on a cell with something to pick up: the action, skill or item
@@ -214,7 +214,7 @@ public partial class MushTownGame
     private void ItemHeld(bool canDrink)
     {
         if (!canDrink) return;
-        foreach (var action in _input.Actions)
+        foreach (var action in _hud.Input.Actions)
             if (action.Target.Kind == BindKind.Item && action.Fire) DrinkItem(action.Target.Id);
     }
 

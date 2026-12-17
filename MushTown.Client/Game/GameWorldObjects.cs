@@ -8,6 +8,26 @@ namespace MushTown.Client;
 // The world objects of the skills: the pools of the effect nodes, the events of the world that put them in (the handlers of the router) and the nodes themselves (balls, zones, summons).
 public partial class MushTownGame
 {
+    // The live effect nodes and their freelists (spawn pops, removal pushes, live order untouched). They stay with the game and not with a
+    // component: the spawn code is the skills' (ClientSkills views take the game), the node trees hang under _world, and the frame order
+    // (SpawnImpacts runs in SweepAndLand, before the sweep and the net State; SpawnFloatEnds runs after the peer states) is the game's.
+    private readonly List<FloatingNumber> _numbers = new();
+    private readonly List<SkillFx> _fx = new(); // skill effects in flight: casts, hit sparks, landing specials
+    private readonly Stack<FloatingNumber> _numberPool = new(); // freelists: spawn pops, removal pushes, live order untouched
+    private readonly Stack<SkillFx> _fxPool = new();
+    private readonly Dictionary<int, SkillFx> _crystals = new(); // Poison Chain's crystals that stand, by the server's number: the looping art of each
+    private readonly List<SkillFx> _balls = new(); // balls in the air (Energy Bolt): each node holds a Projectile and a SkillFx
+    private readonly Stack<SkillFx> _ballPool = new();
+    private readonly Dictionary<int, SkillFx> _perched = new(); // the orbs that stand and wait for a mob (OrbSpawnEvent), by the id the server gave them; an OrbEvent with the id sets one going
+    private readonly List<GroundZoneFx> _zones = new(); // ground zones on this map (Poison Mist): the looks the server's zones have here
+    private readonly Stack<GroundZoneFx> _zonePool = new();
+    private readonly List<SummonFx> _summonFx = new(); // summons on this map (Creeping Toxin's totem): the looks the server's summons have here
+    private readonly Stack<SummonFx> _summonPool = new();
+    private readonly List<FlameHazeFx> _haze = new(); // Flame Haze's special: the fire bursts on each mob a ball hit here
+    private readonly Stack<FlameHazeFx> _hazePool = new();
+    private readonly List<RopeFx> _ropes = new(); // the hook and chain of each Rope Lift cast on this map (ours and the peers')
+    private readonly Stack<RopeFx> _ropePool = new();
+
     // Same contract as TakeNumber: the node enters the tree and the list here.
     private SkillFx TakeFx()
     {
@@ -36,13 +56,13 @@ public partial class MushTownGame
     // Only call this outside the tree step (it adds nodes).
     private void ApplySummon(SummonEvent e)
     {
-        if (!e.Gone) _hiddenSummons.Show(e.Uid); // the summon is up again (the revive, or a map change): its look comes back and the icon is the look's again
+        if (!e.Gone) _combat.HiddenSummons.Show(e.Uid); // the summon is up again (the revive, or a map change): its look comes back and the icon is the look's again
         for (int i = _summonFx.Count - 1; i >= 0; i--)
         {
             if (_summonFx[i].Uid != e.Uid) continue;
             if (!e.Gone) return;
             var fx = _summonFx[i];
-            if (_death.Dead && fx.Attacker == MyId && _wzSkills[e.Skill].Follows) _hiddenSummons.Hide(fx.Uid, fx.Skill, fx.LifeMs, fx.TotalMs); // hidden by the death: the buff bar keeps it
+            if (_combat.Death.Dead && fx.Attacker == MyId && _wzSkills[e.Skill].Follows) _combat.HiddenSummons.Hide(fx.Uid, fx.Skill, fx.LifeMs, fx.TotalMs); // hidden by the death: the buff bar keeps it
             _world.RemoveChild(_summonFx[i].Owner);
             _summonPool.Push(_summonFx[i]);
             _summonFx.RemoveAt(i);
@@ -100,23 +120,23 @@ public partial class MushTownGame
         _events.On<DrainEvent>(dr => _drainLayers = dr.Stacks); // my Elemental Drain layers near me (only ever sent to me)
         _events.On<BallEvent>(b =>
         {
-            if (b.Map == _mapId) SpawnBall(b.Skill, b.FromX, b.FromY, b.ToX, b.ToY, b.DelayMs); // another map's ball: not shown here
+            if (b.Map == _mapSession.Id) SpawnBall(b.Skill, b.FromX, b.FromY, b.ToX, b.ToY, b.DelayMs); // another map's ball: not shown here
         });
         _events.On<OrbSpawnEvent>(o =>
         {
-            if (o.Map == _mapId) SpawnPerches(o); // another map's orbs: not shown here
+            if (o.Map == _mapSession.Id) SpawnPerches(o); // another map's orbs: not shown here
         });
         _events.On<OrbEvent>(o =>
         {
-            if (o.Map == _mapId) SpawnOrbs(o); // another map's orbs: not shown here
+            if (o.Map == _mapSession.Id) SpawnOrbs(o); // another map's orbs: not shown here
         });
         _events.On<ZoneEvent>(z =>
         {
-            if (z.Map == _mapId) ApplyZone(z); // another map's zone: not shown here
+            if (z.Map == _mapSession.Id) ApplyZone(z); // another map's zone: not shown here
         });
         _events.On<SummonEvent>(s =>
         {
-            if (s.Map == _mapId) ApplySummon(s); // another map's summon: not shown here
+            if (s.Map == _mapSession.Id) ApplySummon(s); // another map's summon: not shown here
         });
         _events.On<SummonActEvent>(ApplySummonAct);
         _events.On<PoolBlastEvent>(ApplyPoolBlast);
@@ -124,8 +144,8 @@ public partial class MushTownGame
         _events.On<MeteorDropEvent>(ApplyMeteorDrop);
         _events.On<ChainPoisonEvent>(ApplyChainPoison);
         _events.On<ChainCrystalEvent>(ApplyChainCrystal);
-        _events.On<CooldownResetEvent>(cr => _fighter.Cooldowns[cr.Skill] = 0); // my own cooldown, ended by my Mist Eruption (only ever sent to me)
-        _events.On<CooldownCutEvent>(cc => _fighter.Cooldowns[cc.Skill] = Math.Max(0, _fighter.Cooldowns.GetValueOrDefault(cc.Skill) - cc.Ms)); // my own cooldown cut by Erda Shower's hits (only ever sent to me)
+        _events.On<CooldownResetEvent>(cr => _combat.Fighter.Cooldowns[cr.Skill] = 0); // my own cooldown, ended by my Mist Eruption (only ever sent to me)
+        _events.On<CooldownCutEvent>(cc => _combat.Fighter.Cooldowns[cc.Skill] = Math.Max(0, _combat.Fighter.Cooldowns.GetValueOrDefault(cc.Skill) - cc.Ms)); // my own cooldown cut by Erda Shower's hits (only ever sent to me)
     }
 
     // One pool of a zone blew up: the pool plays its end2 art, the blast art (Art["blast"], the effect of the child skill 2111014 of Creeping Toxin) plays once where it stood, and the
@@ -139,7 +159,7 @@ public partial class MushTownGame
             // The level of the character (WzLv: a skill of his own job stands at its max level, no skill points). Not enough MP: the blast still happens and the MP goes to 0 (the user agreed).
             chara.Mp = Math.Max(0, chara.Mp - SkillCost.BlastMp(child, WzLv(wz), (int)_stats.IntValue(StatKey.MP_COST_PCT)));
         }
-        if (e.Map != _mapId) return;
+        if (e.Map != _mapSession.Id) return;
         var zone = _zones.Find(z => z.Uid == e.Zone);
         if (zone == null) return;
         zone.Explode(e.Index);
@@ -182,7 +202,7 @@ public partial class MushTownGame
     // next tick (~520 ms). Only call this outside the tree step (it adds nodes).
     private void ApplyZoneBlast(ZoneBlastEvent e)
     {
-        if (e.Map != _mapId) return;
+        if (e.Map != _mapSession.Id) return;
         var blast = _wzSkills[e.Skill];
         bool cloud = blast.Traits.HasFlag(SkillTraits.Clouds);
         var art = blast.Art[cloud ? "c3" : "blast"]; // a cloud plays its own c3: the yellow cloud for 660 ms, then the burst (the video)
@@ -227,7 +247,7 @@ public partial class MushTownGame
     // fits how: it spread to a mob (state 2) or its time was over (state 0). Another map's crystal is not here. Only call this outside the tree step (it adds nodes).
     private void ApplyChainCrystal(ChainCrystalEvent e)
     {
-        if (e.Map != _mapId) return;
+        if (e.Map != _mapSession.Id) return;
         var wz = _wzSkills[WzSkillData.PoisonChain];
         if (e.State == 1)
         {

@@ -31,12 +31,12 @@ public partial class MushTownGame
     private void Die()
     {
         CancelRopeLift(); // a rise stops where it is: the tombstone drops under it
-        _hurt.Clear();
+        _combat.Hurt.Clear();
         _network.SendDied(); // the totems go for good and Ifrit hides: the server tells everyone
-        _localWorld?.SetDead(0, true); // the local world too (its gone events are applied by its next tick)
+        _mapSession.Local?.SetDead(0, true); // the local world too (its gone events are applied by its next tick)
         ResetMotion();
-        var ground = SceneMath.GroundBelow(_map.Footholds, (int)_mover.X, (int)_mover.Y);
-        _death.Die(_mover.X, ground != null ? SceneMath.FootholdY(ground, (int)_mover.X) : _mover.Y);
+        var ground = SceneMath.GroundBelow(_mapSession.Map.Footholds, (int)_mover.X, (int)_mover.Y);
+        _combat.Death.Die(_mover.X, ground != null ? SceneMath.FootholdY(ground, (int)_mover.X) : _mover.Y);
         _talkNpc = 0; _talkQuest = 0; _talkReward = 0; _talkPage = 0; // the keys are off: end any talk here
         _showShop = false; _shopQtyId = 0; _shopNotice = ""; _shopQtyField.Unfocus(); // and the NPC-bound shop
         LogEvent("you died");
@@ -45,16 +45,16 @@ public partial class MushTownGame
     // The OK button: full pools, the town the map belongs to.
     private void Revive()
     {
-        int town = DeathState.ReviveMap(_map.Info); // first: a bad map must leave the character dead, not half healed
+        int town = DeathState.ReviveMap(_mapSession.Map.Info); // first: a bad map must leave the character dead, not half healed
         if (_save?.Slots[_slot] is CharaSlot chara)
         {
             chara.Hp = MaxHpNow();
             chara.Mp = MaxMpNow();
         }
-        _death.Revive();
+        _combat.Death.Revive();
         _network.SendRevived(); // Ifrit comes back with the time it has left
-        _localWorld?.SetDead(0, false);
-        if (town != _mapId) TravelTo(town);
+        _mapSession.Local?.SetDead(0, false);
+        if (town != _mapSession.Id) TravelTo(town);
         else
         {
             Spawn();
@@ -84,10 +84,10 @@ public partial class MushTownGame
     // The tombstone first, the ghost doll in front of it.
     private void DrawDeath(CharaSlot? chara)
     {
-        int x = (int)_death.X;
-        DrawTomb(_death);
+        int x = (int)_combat.Death.X;
+        DrawTomb(_combat.Death);
         float bob = MathF.Sin(TimeMs / 400f) * _deathLay.Get("ghostBob", 4);
-        int gy = (int)(_death.GroundY - _deathLay.Get("ghostLiftY", 0) + bob);
+        int gy = (int)(_combat.Death.GroundY - _deathLay.Get("ghostLiftY", 0) + bob);
         DrawAvatar(x, gy, "ghoststand", IdleFrame("ghoststand", chara?.Skin ?? 0), _mover.FacingRight, chara);
     }
 

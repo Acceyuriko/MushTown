@@ -26,32 +26,25 @@ public partial class MushTownGame : Game
     private Func<KeyboardState> _readKeyboard = Keyboard.GetState;
     private Func<MouseState> _readMouse = Mouse.GetState;
     private readonly ShotOptions _shot; // what the --shot asks for (Path null: no shot)
-    private bool _shotDone; // the shot is saved: RunHidden stops
     private readonly bool _host;
     private readonly string? _joinHost;
     private readonly bool _shotBalloonRing; // *balloonring*: the balloon is posed with the chat ring's style
 
     private SpriteBatch _spriteBatch = null!;
-    private RenderTarget2D _scene = null!;
-    private RenderTarget2D _blur = null!; // the screen at 1/4 size: the frosted glass source
+    private readonly ScenePresenter _presenter = new();
 
     private readonly MapSession _mapSession = new();
-    private MapData _map => _mapSession.Map;
-    private int _mapId => _mapSession.Id;
     private readonly Dictionary<(int skin, string action), CharaData> _charas = new();
     private readonly Dictionary<(string img, string action), CharaData> _gear = new();
     private readonly Dictionary<(string img, string action), CharaData> _hairs = new();
     private readonly Dictionary<(string img, string action), CharaData> _faces = new();
     private readonly Dictionary<(int skin, string action), List<int>> _delays = new();
-    private List<int> _layers => _mapSession.Layers;
     private readonly TextureResources _resources;
     private TextureCache _textures => _resources.Textures;
     private readonly CameraComp _camera = new();
     private double _timeMs; // shared clock for scrolling backs and idle animations (0 in shot mode: still image)
     internal float TimeMs => (float)_timeMs;
     private int _loadBeat;
-    private List<PortalComp> _portals => _mapSession.Portals;
-    private List<NpcArt> _npcArts => _mapSession.NpcArts;
 
     // The sim world: one root holding the player, the camera, the map
     // furniture, the mob/drop/peer views and the damage numbers.
@@ -64,20 +57,9 @@ public partial class MushTownGame : Game
     // The audio object: the music player is its component.
     private readonly GameObject _audio = new();
     private readonly BgmPlayer _bgm;
-    private FootholdItem _spawnGround => _mapSession.SpawnGround;
-    private string _shownAction { get => _combat.ShownAction; set => _combat.ShownAction = value; } // last action the frames advanced on (resets the frame on change)
-    private int _frame { get => _combat.Frame; set => _combat.Frame = value; }
-    private float _frameMs { get => _combat.FrameMs; set => _combat.FrameMs = value; } // the shown action's clock: Idle.Frame reads it
     private readonly CombatSession _combat;
     private readonly HudSession _hud = new();
-    private Fighter _fighter => _combat.Fighter;
-    private ActionScript _script => _combat.Script;
-    private ActionScript _castPose => _combat.CastPose;
-    private RenderTarget2D _fade = null!; // the avatar alone, drawn see-through onto the scene (DrawAvatarFaded)
     private readonly Random _rng; // the client's dice outside the world step (a hurt roll, Arcane Aim, the haze bursts, the meteor places): shared in the game, a fixed seed in a --shot, so the shot is the same every run
-    private SwingActions _swing => _combat.Swing;
-    private DeathState _death => _combat.Death;
-    private HurtGuard _hurt => _combat.Hurt;
     private bool _upNow, _downNow; // this frame's Up and Down keys, stored before the cast loop (Teleport reads them; _mover.Input is written after the casts)
     private int _dirNow; // this frame's Left/Right keys: -1, 0 or 1 (same use)
 
@@ -94,7 +76,6 @@ public partial class MushTownGame : Game
 
     // Mobs, keyed by server uid. Shot mode and dropped links drive a local
     // MobWorld; net play applies server events.
-    private MobWorld? _localWorld => _mapSession.Local;
     private readonly Dictionary<int, MobArt> _mobs = new();
     private readonly Dictionary<int, int> _markStacks = new(); // mob uid -> my Empirical Knowledge stacks (net play; local reads the world)
     private int _drainLayers; // my Elemental Drain layers near me (net play: the server sends them; local reads the world)
@@ -103,22 +84,6 @@ public partial class MushTownGame : Game
     private IdleArt?[]? _chainMarkArt; // the loops of Poison Chain's mark (child 400021102 mob0..mob9: x1 to x10), built once
     private IdleArt?[]? _markArt; // the mob/0, mob/1, mob/2 loops (1/2/3 stacks), built once from the exported skill
     private readonly Dictionary<int, MobData> _mobData = new();
-    private readonly List<FloatingNumber> _numbers = new();
-    private readonly List<SkillFx> _fx = new(); // skill effects in flight: casts, hit sparks, landing specials
-    private readonly Stack<FloatingNumber> _numberPool = new(); // freelists: spawn pops, removal pushes, live order untouched
-    private readonly Stack<SkillFx> _fxPool = new();
-    private readonly Dictionary<int, SkillFx> _crystals = new(); // Poison Chain's crystals that stand, by the server's number: the looping art of each
-    private readonly List<SkillFx> _balls = new(); // balls in the air (Energy Bolt): each node holds a Projectile and a SkillFx
-    private readonly Stack<SkillFx> _ballPool = new();
-    private readonly Dictionary<int, SkillFx> _perched = new(); // the orbs that stand and wait for a mob (OrbSpawnEvent), by the id the server gave them; an OrbEvent with the id sets one going
-    private readonly List<GroundZoneFx> _zones = new(); // ground zones on this map (Poison Mist): the looks the server's zones have here
-    private readonly Stack<GroundZoneFx> _zonePool = new();
-    private readonly List<SummonFx> _summonFx = new(); // summons on this map (Creeping Toxin's totem): the looks the server's summons have here
-    private readonly Stack<SummonFx> _summonPool = new();
-    private readonly List<FlameHazeFx> _haze = new(); // Flame Haze's special: the fire bursts on each mob a ball hit here
-    private readonly Stack<FlameHazeFx> _hazePool = new();
-    private readonly List<RopeFx> _ropes = new(); // the hook and chain of each Rope Lift cast on this map (ours and the peers')
-    private readonly Stack<RopeFx> _ropePool = new();
     private readonly Dictionary<int, DmgData> _dmg = new(); // damage skins by key, loaded once each
 
     private readonly Dictionary<int, DropArt> _drops = new();
@@ -227,6 +192,7 @@ public partial class MushTownGame : Game
         _flow.Add(_mapSession);
         _flow.Add(_combat);
         _flow.Add(_hud);
+        _flow.Add(_presenter);
         var player = new GameObject();
         player.Add(_air); // before the mover: its fall cap is set before the feet fall
         player.Add(_mover);
@@ -254,7 +220,7 @@ public partial class MushTownGame : Game
     // creation to exit; the shot is drawn into a render target and saved from there. --show uses Run() instead.
     internal void RunHidden()
     {
-        while (!_shotDone) RunOneFrame();
+        while (!_presenter.ShotDone) RunOneFrame();
     }
 
     protected override void Initialize()
@@ -294,15 +260,15 @@ public partial class MushTownGame : Game
             if (_shot.Screen is not ("job" or "job2") && _shot.Frame >= _charas[(_shot.Skin ?? 0, shotChar)].Frames.Count)
                 throw new InvalidDataException($"action {shotChar} has no frame {_shot.Frame}");
             _mover.Action = _shot.Action;
-            _frame = _shot.Frame;
+            _combat.Frame = _shot.Frame;
             _mover.FacingRight = _shot.FacingRight;
             // a shot never types, so a shot named *balloon* shows a sample line
             if (Path.GetFileNameWithoutExtension(_shot.Path)!.Contains("balloon"))
                 ShowBalloon("Hi! I am going to Southperry now, see you soon!");
             // *npcbubble* stands next to the nearest NPC and makes it say a line (a shot never runs Update)
-            if (Path.GetFileNameWithoutExtension(_shot.Path)!.Contains("npcbubble") && _npcArts.Count > 0)
+            if (Path.GetFileNameWithoutExtension(_shot.Path)!.Contains("npcbubble") && _mapSession.NpcArts.Count > 0)
             {
-                var near = _npcArts.OrderBy(a => Math.Abs(a.Spawn.X - _mover.X)).FirstOrDefault(a => _npcSay.Has(a.Spawn.NpcId));
+                var near = _mapSession.NpcArts.OrderBy(a => Math.Abs(a.Spawn.X - _mover.X)).FirstOrDefault(a => _npcSay.Has(a.Spawn.NpcId));
                 if (near != null)
                 {
                     _mover.X = near.Spawn.X + 20;
@@ -320,7 +286,7 @@ public partial class MushTownGame : Game
             string shotName = Path.GetFileNameWithoutExtension(_shot.Path)!;
             if (shotName.Contains("ladder_top") || shotName.Contains("ladder_center"))
             {
-                var ladder = _map.Ladders.FirstOrDefault(l => l.Ladder) ?? _map.Ladders.FirstOrDefault();
+                var ladder = _mapSession.Map.Ladders.FirstOrDefault(l => l.Ladder) ?? _mapSession.Map.Ladders.FirstOrDefault();
                 if (ladder != null)
                 {
                     _mover.X = ladder.X;
@@ -332,14 +298,14 @@ public partial class MushTownGame : Game
                     _mover.ClimbMoving = false;
                     _mover.Action = "ladder";
                     _mover.FacingRight = true;
-                    if (shotName.Contains("ladder_top") && PlayerMover.LadderTopPlatform(_map, ladder) is { } top)
+                    if (shotName.Contains("ladder_top") && PlayerMover.LadderTopPlatform(_mapSession.Map, ladder) is { } top)
                     {
                         _mover.Climb = null;
                         _mover.Ground = top;
                         _mover.Y = SceneMath.FootholdY(top, ladder.X);
                         _mover.Action = "stand1";
                     }
-                    _frame = 0;
+                    _combat.Frame = 0;
                     SnapCamera();
                 }
             }
@@ -385,7 +351,7 @@ public partial class MushTownGame : Game
         EndTalkAndCheckNpcs(); // NPCs are static per map (talk ends with the map)
         // one object per NPC: its quest mark, and its own bubble when it has lines
         var npcs = new List<(int, NpcQuestMark, NpcBalloon?)>();
-        foreach (var a in _npcArts)
+        foreach (var a in _mapSession.NpcArts)
         {
             var s = a.Spawn;
             var mark = new NpcQuestMark { Icon = () => NpcQuestIcon(s.NpcId), Head = () => NpcHead(a), Lay = _balloonLay, Data = QuestMark };
@@ -409,9 +375,9 @@ public partial class MushTownGame : Game
     // Stand on this map's spawn ground.
     private void Spawn()
     {
-        _mover.X = _map.Info.SpawnX;
-        _mover.Ground = _spawnGround;
-        _mover.Y = SceneMath.FootholdY(_mover.Ground, _map.Info.SpawnX);
+        _mover.X = _mapSession.Map.Info.SpawnX;
+        _mover.Ground = _mapSession.SpawnGround;
+        _mover.Y = SceneMath.FootholdY(_mover.Ground, _mapSession.Map.Info.SpawnX);
         ResetMotion();
         RecoverPets(); // the pets stand beside him on the new ground
     }
@@ -420,7 +386,7 @@ public partial class MushTownGame : Game
     private void ResetMotion()
     {
         _mover.Reset();
-        _fighter.AttackLock = 0;
+        _combat.Fighter.AttackLock = 0;
     }
 
     // The baked text, once the fonts are up: a window that sizes itself by a
@@ -431,12 +397,7 @@ public partial class MushTownGame : Game
     protected override void LoadContent()
     {
         _spriteBatch = new SpriteBatch(GraphicsDevice);
-        // PreserveContents: the blur copy leaves the scene for a moment, and a
-        // plain render target is wiped every time it is bound again
-        _scene = new RenderTarget2D(GraphicsDevice, GameWidth, GameHeight, false,
-            SurfaceFormat.Color, DepthFormat.Depth16, 0, RenderTargetUsage.PreserveContents);
-        _blur = new RenderTarget2D(GraphicsDevice, GameWidth / BlurBackdrop.Scale, GameHeight / BlurBackdrop.Scale);
-        _fade = new RenderTarget2D(GraphicsDevice, FadeW, FadeH);
+        _presenter.CreateTargets(GraphicsDevice, FadeW, FadeH);
 
         if (_shot.Path == null)
             _resources.Start();
@@ -446,7 +407,7 @@ public partial class MushTownGame : Game
 
         LoadMenuContent();
         LoadDeathArt();
-        _gfx.Blur = _blur; // the frosted glass source for the MENU window
+        _gfx.Blur = _presenter.Blur; // the frosted glass source for the MENU window
         bool gameShot = _shot.Screen is null or "inv" or "invtrace" or "use" or "cashuserename" or "invscroll" or "stat" or "stat2" or "stat200" or "death" or "equipui" or "equipsetpart" or "equipcompare" or "enhance" or "enhancebagfull" or "tracetransfer" or "tracetransferempty" or "tracetransferdone" or "tracetransferreject" or "decorations" or "arc" or "arcask" or "arcfx" or "hyper" or "hyperlv" or "hyperpop" or "hyperpopdrag" or "hyperup" or "hyperreset" or "hyperhover" or "hyperhovermax" or "inner" or "innerlegendary" or "innerreset" or "innerresetlock" or "innerresetpoor" or "innerwords" or "damageskins" or "damageskinsempty" or "damageskinsselect" or "damageskinsdeleted" or "damageskinsask" or "dec" or "dropqty" or "dropqtymax" or "hud" or "fashionworn" or "skill" or "skillscroll" or "quest" or "questask" or "questforfeit" or "questpick" or "talk" or "settings" or "settingsrates" or "shop" or "shopscroll" or "shopnotice" or "minimap" or "minimapbig" or "minimapnpc" or "minimapfilter" or "worldmap" or "worldmapsearch" or "worldmapask" or "worldmapcombo" or "worldmapworld" or "worldmapmaps" or "worldmaproot" or "keys" or "keyskills" or "quickedit" or "quickeditswap" or "quickeditnocap" or "menu" or "guide" or "guidecard" or "macro" or "macrohold" or "macrobind" or "macromove" or "party" or "partysearch" or "partyask" or "cashshop" or "cashshopfashion" or "cashshopfashionoutfits" or "cashshopreset" or "cashshopempty" or "cashshopcart" or "cashshopladder" or "cashshopbeauty" or "cashshopbeautygear" or "cashshopface" or "cashshopfacegear" or "cashshopcheckout" or "cashshopbuyall" or "cashshopnotice" or "vmatrix" or "vmatrixup" or "vmatrixfx" or "vmatrixresult" or "vmatrixreset" or "vmatrixshort" or "vstoneinv" or "vstone" or "vstonemax" or "vstoneresult" or "vstoneunlock" or "vstonefx" or "vstoneunlocked" or "vstoneunlockedpts" or "vmatrixlocked" or "vmatrixopened" or "vmatrixtip" or "vmatrixtip0" or "vtransform" or "vtransformshort";
         if (_shot.Wear && !gameShot)
             throw new InvalidDataException("--wear needs a game shot (menu screens have no demo to dress)");
@@ -477,18 +438,18 @@ public partial class MushTownGame : Game
         var chara = _save?.Slots[_slot];
         EachLookImage(chara?.Skin ?? 0, chara?.WornIds(), chara?.CashWorn,
             chara?.Hair ?? ItemData.DefaultHair, chara?.Face ?? ItemData.DefaultFace, Net.Actions, Add);
-        foreach (var s in _map.Npcs)
+        foreach (var s in _mapSession.Map.Npcs)
             foreach (string image in LifeIdle(0, s.NpcId).Images) Add(image);
         if (chara?.PetSlots != null) // the pets stand beside him from the first frame
             foreach (var pet in chara.PetSlots)
                 if (pet != null)
                     foreach (var frames in PetArtOf(pet.ItemId).Actions.Values)
                         foreach (var frame in frames) Add(frame.Image);
-        foreach (var item in _map.Backs) Add(item.Image);
-        foreach (var item in _map.Tiles) Add(item.Image);
-        foreach (var item in _map.Objs) Add(item.Image);
-        foreach (var item in _map.Portals) foreach (var f in item.Frames) Add(f.Image);
-        Add(_map.MiniMap.Image);
+        foreach (var item in _mapSession.Map.Backs) Add(item.Image);
+        foreach (var item in _mapSession.Map.Tiles) Add(item.Image);
+        foreach (var item in _mapSession.Map.Objs) Add(item.Image);
+        foreach (var item in _mapSession.Map.Portals) foreach (var f in item.Frames) Add(f.Image);
+        Add(_mapSession.Map.MiniMap.Image);
         foreach (string image in HotkeySkillFrames()) Add(image);
         return list;
     }
@@ -496,18 +457,18 @@ public partial class MushTownGame : Game
     // This map's NPC idle art: their first frame must show whole, and the world map / quest dialog load other NPCs when they draw them.
     private void LoadMapNpcTextures()
     {
-        foreach (var s in _map.Npcs)
+        foreach (var s in _mapSession.Map.Npcs)
             foreach (string image in LifeIdle(0, s.NpcId).Images) LoadTexture(image);
     }
 
     private void LoadMapTextures()
     {
         // textures stay cached across maps (the map list is small, bounded); nothing unloads
-        foreach (var item in _map.Backs) LoadTexture(item.Image);
-        foreach (var item in _map.Tiles) LoadTexture(item.Image);
-        foreach (var item in _map.Objs) LoadTexture(item.Image);
-        foreach (var item in _map.Portals) foreach (var f in item.Frames) LoadTexture(f.Image);
-        LoadTexture(_map.MiniMap.Image);
+        foreach (var item in _mapSession.Map.Backs) LoadTexture(item.Image);
+        foreach (var item in _mapSession.Map.Tiles) LoadTexture(item.Image);
+        foreach (var item in _mapSession.Map.Objs) LoadTexture(item.Image);
+        foreach (var item in _mapSession.Map.Portals) foreach (var f in item.Frames) LoadTexture(f.Image);
+        LoadTexture(_mapSession.Map.MiniMap.Image);
     }
 
     protected override void Update(GameTime gameTime) => UpdateFrame(gameTime, Keyboard.GetState, Mouse.GetState);
@@ -560,8 +521,8 @@ public partial class MushTownGame : Game
     private void UpdateWorld(float dt, float dtMs, KeyboardState kb, bool blocked)
     {
         _combat.Tick(dtMs, UpdateToggles); // the fighter, the hidden summons, the toggles (a dead character pays and pulses nothing), the hurt frames, the death fall
-        if (_fighter.InfinityDue && !_death.Dead) PayoutInfinity(); // Infinity's 5 s recovery
-        if (_fighter.FamiliarDue && !_death.Dead) PayoutFamiliar(); // the Familiar bonus recovery
+        if (_combat.Fighter.InfinityDue && !_combat.Death.Dead) PayoutInfinity(); // Infinity's 5 s recovery
+        if (_combat.Fighter.FamiliarDue && !_combat.Death.Dead) PayoutFamiliar(); // the Familiar bonus recovery
         PetPotionTick(); // the pets' registered potions (a dead character drinks nothing)
         PetPickupTick(); // before the tree step: a drop still falling this frame waits for the next scan
         SyncArcaneBuild(); // Arcane Aim stacks changed: refresh the snapshot and the Build
@@ -571,39 +532,39 @@ public partial class MushTownGame : Game
 
         // Held keys repeat; the portal and the ladder leap/drop-through are
         // one-shot presses.
-        bool alt = !blocked && _input.Down(HotkeyAction.Jump);
-        bool freshAlt = alt && _input.Fresh(HotkeyAction.Jump);
+        bool alt = !blocked && _hud.Input.Down(HotkeyAction.Jump);
+        bool freshAlt = alt && _hud.Input.Fresh(HotkeyAction.Jump);
         bool up = kb.IsKeyDown(Keys.Up);
-        bool freshUp = up && _input.Fresh(Keys.Up); // a portal is entered once, not every frame
+        bool freshUp = up && _hud.Input.Fresh(Keys.Up); // a portal is entered once, not every frame
         bool down = kb.IsKeyDown(Keys.Down);
         _upNow = up;
         _downNow = down;
         // The pickup is a bindable action like the attack; a modal window
         // takes the keys, so Z does not pick a drop up there. Releasing Z
         // lets the next press retry a drop the server missed.
-        if (!_input.Down(HotkeyAction.Pickup)) _pickupSent.Clear();
-        bool pickupFire = !blocked && _input.Fire(HotkeyAction.Pickup);
+        if (!_hud.Input.Down(HotkeyAction.Pickup)) _pickupSent.Clear();
+        bool pickupFire = !blocked && _hud.Input.Fire(HotkeyAction.Pickup);
 
         // Face the held direction before skills strike: same-frame turn+act
         // uses the new facing (the in-step update then agrees).
         int dirNow = (kb.IsKeyDown(Keys.Right) ? 1 : 0) - (kb.IsKeyDown(Keys.Left) ? 1 : 0);
         _dirNow = dirNow;
-        if (_fighter.AttackLock <= 0 && dirNow != 0 && _mover.Climb == null) _mover.FacingRight = dirNow > 0;
+        if (_combat.Fighter.AttackLock <= 0 && dirNow != 0 && _mover.Climb == null) _mover.FacingRight = dirNow > 0;
 
         // Ctrl swings the weapon (not on a ladder): the swing locks movement
         // for one playthrough; net play sends it, the local world judges it right here.
         // No swing without a judge (the disconnect frame has neither yet).
-        if (!blocked && _input.Fire(HotkeyAction.Attack) && _mover.Climb == null && _fighter.AttackLock <= 0 && HasJudge() && HasWeapon())
+        if (!blocked && _hud.Input.Fire(HotkeyAction.Attack) && _mover.Climb == null && _combat.Fighter.AttackLock <= 0 && HasJudge() && HasWeapon())
         {
             string attackAction = RollSwing();
-            _fighter.StartAttack(Delays(attackAction, Chara?.Skin ?? 0).Sum(), AttackScale());
+            _combat.Fighter.StartAttack(Delays(attackAction, Chara?.Skin ?? 0).Sum(), AttackScale());
             PlaySfx(SwingKey());
             if (_network.Client != null && _network.Client.Connected) _network.SendAttack();
-            else if (_localWorld != null)
+            else if (_mapSession.Local != null)
             {
-                foreach (var h in _localWorld.Strike(_mapId, _mover.X, _mover.Y, _mover.FacingRight, Random.Shared, CurrentBuild()))
+                foreach (var h in _mapSession.Local.Strike(_mapSession.Id, _mover.X, _mover.Y, _mover.FacingRight, Random.Shared, CurrentBuild()))
                     ApplyHit(h.Uid, h.Damage, h.HpLeft, true, h.Exp, h.Skill, h.Crit, h.Settle, h.MpGain);
-                DrainDrops(_localWorld);
+                DrainDrops(_mapSession.Local);
             }
         }
 
@@ -617,9 +578,9 @@ public partial class MushTownGame : Game
             {
                 _pickupSent.Add(best);
                 if (_network.Client != null && _network.Client.Connected) _network.SendPickup(best);
-                else if (_localWorld != null)
+                else if (_mapSession.Local != null)
                 {
-                    var d = _localWorld.Pickup(best, _mapId, _mover.X, _mover.Y);
+                    var d = _mapSession.Local.Pickup(best, _mapSession.Id, _mover.X, _mover.Y);
                     if (d != null) ApplyDropTake(d.Uid, -1, true, d.Kind, d.Id, d.Count, d.Amount);
                 }
             }
@@ -630,7 +591,7 @@ public partial class MushTownGame : Game
         // is bound to one. Two skills on the same frame cast in ascending id
         // order, not in the table's insertion order.
         if (!blocked)
-            CombatSession.CastBound(_input.SkillCasts(id => _wzSkills.TryGetValue(id, out var wz) && (wz.TurnedOverByPress || wz.Traits.HasFlag(SkillTraits.RopeLift))), CastSkill);
+            CombatSession.CastBound(_hud.Input.SkillCasts(id => _wzSkills.TryGetValue(id, out var wz) && (wz.TurnedOverByPress || wz.Traits.HasFlag(SkillTraits.RopeLift))), CastSkill);
         UpdateMacro(blocked);
 
         // The feet step in Shared: snapshot in, outputs drained after. Skills
@@ -647,7 +608,7 @@ public partial class MushTownGame : Game
             JumpHeld = alt,
             JumpPressed = freshAlt,
             UpPressed = freshUp,
-            Locked = _fighter.AttackLock > 0 || _ropeLift, // a Rope Lift rise holds the keys: no walk, no jump, no ladder grab while it runs
+            Locked = _combat.Fighter.AttackLock > 0 || _ropeLift, // a Rope Lift rise holds the keys: no walk, no jump, no ladder grab while it runs
             Walk = OwnWalk(),
             Jump = OwnJump(),
         };
@@ -714,8 +675,8 @@ public partial class MushTownGame : Game
 
     // character around 70% down the screen, clamped to map bounds
     private (int x, int y) CameraTarget() => (
-        SceneMath.ClampCamera((int)Math.Floor(_mover.X) - GameWidth / 2, _map.Info.VrLeft, _map.Info.VrRight, GameWidth),
-        SceneMath.ClampCamera((int)Math.Floor(_mover.Y) - (int)(GameHeight * 0.7), _map.Info.VrTop, _map.Info.VrBottom, GameHeight));
+        SceneMath.ClampCamera((int)Math.Floor(_mover.X) - GameWidth / 2, _mapSession.Map.Info.VrLeft, _mapSession.Map.Info.VrRight, GameWidth),
+        SceneMath.ClampCamera((int)Math.Floor(_mover.Y) - (int)(GameHeight * 0.7), _mapSession.Map.Info.VrTop, _mapSession.Map.Info.VrBottom, GameHeight));
 
     // Land on the ground under the target portal (same map or another one).
     // The exporter already proved the portal and its ground exist, so a miss
@@ -723,13 +684,13 @@ public partial class MushTownGame : Game
     private void SwitchMap(int tm, string tn)
     {
         PlaySfx("portal");
-        if (tm != _mapId) EnterMap(tm);
+        if (tm != _mapSession.Id) EnterMap(tm);
         var (land, ground) = _mapSession.Landing(tm, tn);
         _mover.X = land.X;
         _mover.Ground = ground;
         _mover.Y = SceneMath.FootholdY(_mover.Ground, land.X);
         _mover.OnTravel();
-        _fighter.AttackLock = 0;
+        _combat.Fighter.AttackLock = 0;
         SnapCamera();
         ReseedPortalState(); // the arrival spot, not the old one
         RecoverPets(); // a new map: the pets stand beside him here, whatever ground they stood on before
@@ -748,7 +709,7 @@ public partial class MushTownGame : Game
 
     // The arrival spot may be a portal: the mover must not step into it again.
     private void ReseedPortalState() =>
-        _mover.WasInPortal = SceneMath.FindPortal(_map.Portals, _mover.X, _mover.Y) != null;
+        _mover.WasInPortal = SceneMath.FindPortal(_mapSession.Map.Portals, _mover.X, _mover.Y) != null;
 
     // The map change: the data, the art, the mobs and the peers.
     private void EnterMap(int mapId)
@@ -759,7 +720,7 @@ public partial class MushTownGame : Game
         LoadMapNpcTextures(); // the new map's NPCs load now (under the map-change beat)
         PlayScreenBgm(); // the new map has its own track
         ClearPeers(); // peers stay on the old map; their live states refill this one
-        if (_localWorld != null) RefreshLocalMobs(); // the local world re-lists the new map
+        if (_mapSession.Local != null) RefreshLocalMobs(); // the local world re-lists the new map
         else { ClearMobs(); ClearDrops(); DropNumbers(); DropFx(); } // net: the server re-pushes them
         _worldMapWindow.OnMapChanged(); // the pin follows the player on an open world map
         _loadBeat = LoadBeat; // real map change: black beat (same-map jumps stay instant)
@@ -776,7 +737,27 @@ public partial class MushTownGame : Game
     {
         PerfFrameTop(); // the live overlay's frame/Update clock (no-op without --perf)
         // draw the game at its own size, then blow the image up to the window
-        GraphicsDevice.SetRenderTarget(_scene);
+        GraphicsDevice.SetRenderTarget(_presenter.Scene);
+        DrawBase();
+        if (_screen == Screen.Game) DrawGameLayers();
+        GraphicsDevice.SetRenderTarget(null);
+
+        if (_shot.Path == null)
+        {
+            _presenter.Blit(GraphicsDevice, _spriteBatch, GraphicsDevice.PresentationParameters.BackBufferWidth, GraphicsDevice.PresentationParameters.BackBufferHeight);
+            base.Draw(gameTime);
+            PerfDrawDone(); // end of this frame's busy time for the next upload budget (after the blit, before the present)
+            _firstFrameDrawn = true;
+            return;
+        }
+
+        _presenter.Shoot(GraphicsDevice, _spriteBatch, _shot.Path);
+        Exit();
+    }
+
+    // The picture under the windows: the black beat (it only reads the counter, the map change sets it), the shop's own black, the world, the loading screen or the menu.
+    private void DrawBase()
+    {
         if (_loadBeat > 0)
             GraphicsDevice.Clear(Color.Black);
         else if (_screen == Screen.Game)
@@ -788,51 +769,33 @@ public partial class MushTownGame : Game
             DrawLoading();
         else
             DrawMenu();
-        if (_screen == Screen.Game)
-        {
-            if (_shot.Path == null && !EnhancementInputLocked) { var (hx, hy) = MouseGamePos(Mouse.GetState()); SyncLayers(new Point(hx, hy)); } // whatever this frame changed (click, Esc, net, map, death) lands in the tree before the draw
-            else SyncLayers();
-            if (_menuWindow.Show) UpdateBlur(); // the frosted glass source, before the windows draw
-            _spriteBatch.Begin(blendState: BlendState.NonPremultiplied);
-            if (_shot.Path == null)
-            {
-                if (EnhancementInputLocked) DrawHud(_input.Mouse.X, _input.Mouse.Y, false);
-                else
-                {
-                    var ms = Mouse.GetState();
-                    var (gx, gy) = MouseGamePos(ms);
-                    DrawHud(gx, gy, ms.LeftButton == ButtonState.Pressed);
-                }
-            }
-            else
-            {
-                var (mx, my) = ShotMouse();
-                if (mx >= 0) { _buffCells?.Sync(); _uiScene.Layout(); _uiScene.Hover(mx, my); } // shots never run Update: the tips read the hover here (the buff cells are set now)
-                DrawHud(mx, my, _shot.Press); // no hand: clean art; --press holds the button down on the --hover point
-                if (mx >= 0) DrawShotCursor(mx, my); // the OS cursor is outside the shot: draw its art here
-            }
-            _spriteBatch.End();
-        }
-        GraphicsDevice.SetRenderTarget(null);
+    }
 
+    // The tree's layers and the HUD over the world: a live frame reads the window mouse, a shot the posed one (shots never run Update).
+    private void DrawGameLayers()
+    {
+        if (_shot.Path == null && !EnhancementInputLocked) { var (hx, hy) = MouseGamePos(Mouse.GetState()); SyncLayers(new Point(hx, hy)); } // whatever this frame changed (click, Esc, net, map, death) lands in the tree before the draw
+        else SyncLayers();
+        if (_menuWindow.Show) _presenter.CaptureBlur(GraphicsDevice, _spriteBatch); // the frosted glass source, before the windows draw
+        _spriteBatch.Begin(blendState: BlendState.NonPremultiplied);
         if (_shot.Path == null)
         {
-            BlitScene(GraphicsDevice.PresentationParameters.BackBufferWidth, GraphicsDevice.PresentationParameters.BackBufferHeight);
-            base.Draw(gameTime);
-            PerfDrawDone(); // end of this frame's busy time for the next upload budget (after the blit, before the present)
-            _firstFrameDrawn = true;
-            return;
+            if (EnhancementInputLocked) DrawHud(_hud.Input.Mouse.X, _hud.Input.Mouse.Y, false);
+            else
+            {
+                var ms = Mouse.GetState();
+                var (gx, gy) = MouseGamePos(ms);
+                DrawHud(gx, gy, ms.LeftButton == ButtonState.Pressed);
+            }
         }
-
-        // screenshot mode: the picture is the game image itself, GameWidth x GameHeight whatever the screen is (one file pixel is one game pixel,
-        // the window and the blow-up play no part; a back buffer read-back is broken in fullscreen anyway)
-        using var target = new RenderTarget2D(GraphicsDevice, GameWidth, GameHeight);
-        GraphicsDevice.SetRenderTarget(target);
-        BlitScene(GameWidth, GameHeight);
-        GraphicsDevice.SetRenderTarget(null);
-        SaveShot(target, _shot.Path);
-        _shotDone = true;
-        Exit();
+        else
+        {
+            var (mx, my) = ShotMouse();
+            if (mx >= 0) { _buffCells?.Sync(); _uiScene.Layout(); _uiScene.Hover(mx, my); } // shots never run Update: the tips read the hover here (the buff cells are set now)
+            DrawHud(mx, my, _shot.Press); // no hand: clean art; --press holds the button down on the --hover point
+            if (mx >= 0) DrawShotCursor(mx, my); // the OS cursor is outside the shot: draw its art here
+        }
+        _spriteBatch.End();
     }
 
     // The mouse of a shot: --hover picks the point (the tips read it), else
@@ -849,33 +812,6 @@ public partial class MushTownGame : Game
         if (name.Contains("npctip")) return (_minimap.Pos.X + _minimap.Rect().Width + 40, _minimap.Pos.Y + 39); // 41px into the panel (its left edge is 1px inside the window), the first row
         if (name.Contains("dropqty")) return (707, 330); // 数量框截图：显示默认指针
         return (-10, -10);
-    }
-
-    // A copy of the screen at 1/4 size: the MENU window draws it back up
-    // over its own rect, and the upscale is the blur.
-    private void UpdateBlur()
-    {
-        GraphicsDevice.SetRenderTarget(_blur);
-        _spriteBatch.Begin(samplerState: SamplerState.LinearClamp);
-        _spriteBatch.Draw(_scene, new Rectangle(0, 0, _blur.Width, _blur.Height), Color.White);
-        _spriteBatch.End();
-        GraphicsDevice.SetRenderTarget(_scene);
-    }
-
-    // Scales the 1366x768 game image up to fill a target of screenW x screenH (the window; a shot passes 1366x768, which is the image as it is), keeping the aspect ratio.
-    private void BlitScene(int screenW, int screenH)
-    {
-        var (bx, by, w, h) = SceneMath.BlitRect(screenW, screenH, GameWidth, GameHeight);
-
-        // the bars left over when the screen is not 1366x768-shaped
-        GraphicsDevice.Clear(Color.Black);
-
-        // Linear on purpose: the art is hand-drawn and the window scale is not
-        // whole (2.8x on a 4K screen), so nearest leaves stair-step edges.
-        // Linear smooths the art and costs nothing. Baked UI text gets softer.
-        _spriteBatch.Begin(samplerState: SamplerState.LinearClamp);
-        _spriteBatch.Draw(_scene, new Rectangle(bx, by, w, h), Color.White);
-        _spriteBatch.End();
     }
 
     internal static T LoadJson<T>(string path)
@@ -914,7 +850,7 @@ public partial class MushTownGame : Game
     internal static string AssetsDir => FindAssetsDir();
 
     // The game data the new windows read.
-    internal MapData GameMap => _map;
+    internal MapData GameMap => _mapSession.Map;
     internal float PlayerX => _mover.X;
     internal float PlayerY => _mover.Y;
     internal CharaSlot? Chara => _save?.Slots[_slot];
@@ -934,14 +870,5 @@ public partial class MushTownGame : Game
         }
         throw new DirectoryNotFoundException(
             $"no assets folder above {AppContext.BaseDirectory} (run: dotnet run --project MushTown.Exporter -- export)");
-    }
-
-    private static void SaveShot(Texture2D image, string path)
-    {
-        string? dir = Path.GetDirectoryName(path);
-        if (!string.IsNullOrEmpty(dir)) Directory.CreateDirectory(dir);
-        using var fs = File.Create(path);
-        if (Path.GetExtension(path).ToLowerInvariant() == ".png") image.SaveAsPng(fs, image.Width, image.Height);
-        else image.SaveAsJpeg(fs, image.Width, image.Height); // .jpg and .jpeg (Program.cs refuses any other extension); MonoGame's jpeg quality is fixed (90)
     }
 }

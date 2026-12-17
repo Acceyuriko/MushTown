@@ -15,7 +15,7 @@ public partial class MushTownGame
     {
         NpcArt? best = null;
         float bestD = float.MaxValue;
-        foreach (var a in _npcArts)
+        foreach (var a in _mapSession.NpcArts)
         {
             if (!InTalkReach(a)) continue;
             float dx = a.Spawn.X - _mover.X, dy = a.Spawn.Cy - _mover.Y;
@@ -83,7 +83,7 @@ public partial class MushTownGame
     {
         NpcArt? hit = null;
         int hitCy = int.MinValue;
-        foreach (var a in _npcArts) // draw order: high feet on top, clicks match
+        foreach (var a in _mapSession.NpcArts) // draw order: high feet on top, clicks match
         {
             var (top, image) = NpcFrame(a);
             var tex = _textures[image];

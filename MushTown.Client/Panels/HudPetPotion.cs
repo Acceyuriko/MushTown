@@ -13,7 +13,7 @@ public partial class MushTownGame
     {
         if (_save?.Slots[_slot] is not { } chara) return;
         ClearEmptyPetPotions(chara);
-        if (_death.Dead || !PetPotion.Summoned(chara)) return;
+        if (_combat.Death.Dead || !PetPotion.Summoned(chara)) return;
         long maxHp = MaxHpNow(), maxMp = MaxMpNow();
         DrinkPetPotion(chara, true, maxHp, maxMp);
         DrinkPetPotion(chara, false, maxHp, maxMp); // after the HP bottle: a potion that restores both has raised MP already

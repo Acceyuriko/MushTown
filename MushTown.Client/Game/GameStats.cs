@@ -83,10 +83,10 @@ public partial class MushTownGame
         var (orders, passiveLevels) = LevelBonuses(chara);
         if (chara.Job == StatTables.FirePoisonMage) mods.AddRange(WzSkillStats.Modifiers(_wzSkills, chara.Level, WornWeapon(gear)?.ItemId ?? 0, orders, passiveLevels)); // Magic Armor, MP Boost (and its wand crit), and the 4th-job passives at their effective level (Decent Combat Orders adds 1 while its node has a level)
         // The timed buffs that run (Epic Adventure): the damage % of their WZ indieDamR.
-        mods.AddRange(WzSkillStats.TimedBuffs(_fighter.TimedBuffs.Keys, _wzSkills));
+        mods.AddRange(WzSkillStats.TimedBuffs(_combat.Fighter.TimedBuffs.Keys, _wzSkills));
         // Arcane Aim: each stack on the player adds damage % (the stack clock lives in Fighter; the panel and Build read it here).
-        if (chara.Job == StatTables.FirePoisonMage && _fighter.ArcaneStacks > 0 && _wzSkills.ContainsKey(WzSkillData.ArcaneAim))
-            mods.Add(new(StatKey.DAMAGE_PCT, StatValueType.FLAT, _fighter.ArcaneStacks * WzSkillStats.ArcaneAim(_wzSkills).perStack, StatSource.Buff, "Arcane Aim"));
+        if (chara.Job == StatTables.FirePoisonMage && _combat.Fighter.ArcaneStacks > 0 && _wzSkills.ContainsKey(WzSkillData.ArcaneAim))
+            mods.Add(new(StatKey.DAMAGE_PCT, StatValueType.FLAT, _combat.Fighter.ArcaneStacks * WzSkillStats.ArcaneAim(_wzSkills).perStack, StatSource.Buff, "Arcane Aim"));
 
         // A mage has the fixed stage; the others take the stage of the worn weapon (no weapon: no stage).
         if (StatTables.AttackSpeed(StatTables.Job(chara.Job).Main == StatKey.INT, WornWeapon(gear)?.AttackSpeed ?? 0) is { } speed)
@@ -133,7 +133,7 @@ public partial class MushTownGame
             int level = VMatrix.SkillLevel(chara, id);
             if (level <= 0) continue;
             foreach (var m in def.AlwaysOnStats(wz, level)) yield return m;
-            if (_fighter.TimedBuffs.TryGetValue(id, out var clock))
+            if (_combat.Fighter.TimedBuffs.TryGetValue(id, out var clock))
                 foreach (var m in def.TimedStats(wz, level, clock.TotalMs - clock.LeftMs, chara)) yield return m;
         }
     }
@@ -186,7 +186,7 @@ public partial class MushTownGame
             (int)_stats.IntValue(StatKey.DOT_TIME_PCT), // Burning Magic
             (int)_stats.IntValue(StatKey.DOT_FINAL_PCT),
             Arc: (int)_stats.IntValue(StatKey.ARCANE_POWER), // the map's Arcane Force multiplier (the equipped symbols and the worn gear's ARC)
-            Passives: PassiveValues.From(CharaPassives().With(SummonLife.SummonDurationPct, (int)_stats.IntValue(StatKey.SUMMON_DURATION_PCT)).With(StatusDamage.Pct, (int)_stats.IntValue(StatKey.STATUS_DAMAGE_PCT)).With(SkillBoost.AbilityTargets, InnerAbility.Total(chara, AbilityKind.MultiTarget)).With(WzSkillData.PassiveLevelKey, InnerAbility.Total(chara, AbilityKind.PassiveLevel)).Items.Concat(VMatrix.SkillLevels(chara)).Concat(VMatrix.BoostLevels(chara)).Concat(_fighter.Toggles.Keys.Select(id => (WzSkillData.OnKey(id), 1))).Concat(WzSkillData.CombatOrdersBonus(CombatOrdersNodeLevel(chara))).Concat(RewardStats.From(_stats)))); // the client sends only the character's attributes; the world rates belong to the server.
+            Passives: PassiveValues.From(CharaPassives().With(SummonLife.SummonDurationPct, (int)_stats.IntValue(StatKey.SUMMON_DURATION_PCT)).With(StatusDamage.Pct, (int)_stats.IntValue(StatKey.STATUS_DAMAGE_PCT)).With(SkillBoost.AbilityTargets, InnerAbility.Total(chara, AbilityKind.MultiTarget)).With(WzSkillData.PassiveLevelKey, InnerAbility.Total(chara, AbilityKind.PassiveLevel)).Items.Concat(VMatrix.SkillLevels(chara)).Concat(VMatrix.BoostLevels(chara)).Concat(_combat.Fighter.Toggles.Keys.Select(id => (WzSkillData.OnKey(id), 1))).Concat(WzSkillData.CombatOrdersBonus(CombatOrdersNodeLevel(chara))).Concat(RewardStats.From(_stats)))); // the client sends only the character's attributes; the world rates belong to the server.
     }
 
     // The passive numbers of the character's job: read once for a job (the panel asks every frame), and read again when the Decent Combat Orders node level changes (its +1 raises a 4th-job passive's numbers), never every frame.
@@ -235,7 +235,7 @@ public partial class MushTownGame
     {
         RefreshStats(); // buff edges change the snapshot outside the frame start
         if (_save?.Slots[_slot] is { } owner) _petBuildSeen = PetStats.Total(owner, _items);
-        if (_localWorld != null) _localWorld.Players.SetBuild(0, CurrentBuild());
+        if (_mapSession.Local != null) _mapSession.Local.Players.SetBuild(0, CurrentBuild());
         else if (_network.Client != null) _network.SendBuild(CurrentBuild());
     }
 
@@ -272,11 +272,11 @@ public partial class MushTownGame
     // has no server, SendBuild is skipped).
     private void SyncArcaneBuild()
     {
-        if (!BuildNeedsSend(_fighter.ArcaneStacks, _arcaneStacksSeen, _fighter.TimedBuffs.Count, _timedBuffsSeen, _togglesSeen.SetEquals(_fighter.Toggles.Keys), FinalDamagePct(), _finalDamageSeen)) return;
-        _arcaneStacksSeen = _fighter.ArcaneStacks;
-        _timedBuffsSeen = _fighter.TimedBuffs.Count;
+        if (!BuildNeedsSend(_combat.Fighter.ArcaneStacks, _arcaneStacksSeen, _combat.Fighter.TimedBuffs.Count, _timedBuffsSeen, _togglesSeen.SetEquals(_combat.Fighter.Toggles.Keys), FinalDamagePct(), _finalDamageSeen)) return;
+        _arcaneStacksSeen = _combat.Fighter.ArcaneStacks;
+        _timedBuffsSeen = _combat.Fighter.TimedBuffs.Count;
         _togglesSeen.Clear();
-        _togglesSeen.UnionWith(_fighter.Toggles.Keys);
+        _togglesSeen.UnionWith(_combat.Fighter.Toggles.Keys);
         PushBuild();
         _finalDamageSeen = FinalDamagePct(); // the value the sent Build carried (PushBuild refreshed the snapshot)
     }

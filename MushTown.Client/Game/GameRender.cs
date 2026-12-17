@@ -25,13 +25,13 @@ public partial class MushTownGame
         draws.Add((feetY, ActorLayer.Avatar, () =>
         {
             int centerX = chara != null ? AvatarCenterX(feetX, _mover.FacingRight, chara.Skin) : feetX;
-            if (_death.Dead) DrawDeath(chara);
+            if (_combat.Death.Dead) DrawDeath(chara);
             else
             {
                 DrawFloatBubble(_bubble, _mover.X, _mover.Y, _mover.FacingRight); // behind the avatar
                 DrawBehindFx(SkillFx.LocalActor);
                 DrawAuraBehind(); // the aura layers with WZ z below 0 (Mana Overload's wings), behind the avatar
-                DrawAvatarFaded(OwnFaded, feetX, feetY, (x, y) => DrawAvatar(x, y, _mover.Action, _frame, _mover.FacingRight, chara, tint: HurtTint));
+                DrawAvatarFaded(OwnFaded, feetX, feetY, (x, y) => DrawAvatar(x, y, _mover.Action, _combat.Frame, _mover.FacingRight, chara, tint: HurtTint));
             }
             if (chara != null)
                 DrawName(centerX - _camera.X, feetY + NameDown - _camera.Y, _charaPlate.Name, _charaPlate.Plate);
@@ -80,7 +80,7 @@ public partial class MushTownGame
             var d = _drops[uid];
             draws.Add(((int)Math.Floor(d.Y), ActorLayer.Drop, () => DrawDrop(d)));
         }
-        foreach (var a in _npcArts)
+        foreach (var a in _mapSession.NpcArts)
             draws.Add((a.Spawn.Cy, ActorLayer.Npc, () => DrawNpc(a)));
         foreach (var s in _summonFx)
             draws.Add((ActorOrder.Line(s.Y), ActorLayer.Summon, () => DrawSummon(s)));
@@ -130,17 +130,17 @@ public partial class MushTownGame
     // The map without any characters: the chars screen reuses this as its backdrop.
     private void DrawMapBack()
     {
-        foreach (var item in _map.Backs) { if (!item.Front) DrawBack(item); }
+        foreach (var item in _mapSession.Map.Backs) { if (!item.Front) DrawBack(item); }
 
         // layers are drawn 0 first; inside one layer objects come before tiles
-        foreach (int layer in _layers)
+        foreach (int layer in _mapSession.Layers)
         {
-            foreach (var item in _map.Objs) { if (item.Layer == layer) DrawTexture(item.Image, item.X, item.Y, item.Flip); }
-            foreach (var item in _map.Tiles) { if (item.Layer == layer) DrawTexture(item.Image, item.X, item.Y, false); }
+            foreach (var item in _mapSession.Map.Objs) { if (item.Layer == layer) DrawTexture(item.Image, item.X, item.Y, item.Flip); }
+            foreach (var item in _mapSession.Map.Tiles) { if (item.Layer == layer) DrawTexture(item.Image, item.X, item.Y, false); }
         }
 
         // live portals shimmer over the tiles, behind the characters
-        foreach (var p in _portals)
+        foreach (var p in _mapSession.Portals)
         {
             if (p.Portal.Frames.Count == 0) continue;
             var f = p.Portal.Frames[p.Frame];
@@ -151,7 +151,7 @@ public partial class MushTownGame
     // Front backgrounds cover the scene (and the chars-screen avatars too).
     private void DrawMapFront()
     {
-        foreach (var item in _map.Backs) { if (item.Front) DrawBack(item); }
+        foreach (var item in _mapSession.Map.Backs) { if (item.Front) DrawBack(item); }
     }
 
     // The plain-body parts and the doll drawing live in Ui/AvatarArt.cs:
@@ -177,7 +177,7 @@ public partial class MushTownGame
     {
         if (!faded) return draw(feetX, feetY);
         _spriteBatch.End();
-        GraphicsDevice.SetRenderTarget(_fade);
+        GraphicsDevice.SetRenderTarget(_presenter.Fade);
         GraphicsDevice.Clear(Color.Transparent);
         int camX = _camera.X, camY = _camera.Y;
         _camera.X = 0;
@@ -187,9 +187,9 @@ public partial class MushTownGame
         _spriteBatch.End();
         _camera.X = camX;
         _camera.Y = camY;
-        GraphicsDevice.SetRenderTarget(_scene);
+        GraphicsDevice.SetRenderTarget(_presenter.Scene);
         _spriteBatch.Begin(blendState: BlendState.AlphaBlend);
-        _spriteBatch.Draw(_fade, new Vector2(feetX - FadeFeetX - camX, feetY - FadeFeetY - camY), Color.White * FadeAlpha);
+        _spriteBatch.Draw(_presenter.Fade, new Vector2(feetX - FadeFeetX - camX, feetY - FadeFeetY - camY), Color.White * FadeAlpha);
         _spriteBatch.End();
         _spriteBatch.Begin(blendState: BlendState.NonPremultiplied);
         return centerX;

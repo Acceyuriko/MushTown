@@ -4102,4 +4102,36 @@ public class LiveSessionTests
         }
         finally { Directory.Delete(dir, true); }
     }
+
+    // T-20261212103424: the presenter saves the game image by the extension of the file, 1366x768 whatever the back buffer is, and the live mouse conversion is its ToGame at the back buffer.
+    [TestMethod]
+    public void ThePresenter_SavesPngAndJpegByExtension_AndMouseGamePosIsItsConversion()
+    {
+        string dir = NewData();
+        try
+        {
+            using var game = Open(dir);
+            try
+            {
+                var presenter = Field<ScenePresenter>(game, "_presenter");
+                var batch = Field<SpriteBatch>(game, "_spriteBatch");
+                foreach (var (name, magic) in new[] { ("a.png", new byte[] { 0x89, 0x50, 0x4E, 0x47 }), ("a.jpg", new byte[] { 0xFF, 0xD8, 0xFF }), ("a.jpeg", new byte[] { 0xFF, 0xD8, 0xFF }) })
+                {
+                    string path = Path.Combine(dir, "shots", name); // the folder does not exist yet: Save makes it
+                    presenter.ShotDone = false;
+                    presenter.Shoot(game.GraphicsDevice, batch, path);
+                    Assert.IsTrue(presenter.ShotDone, name);
+                    byte[] bytes = File.ReadAllBytes(path);
+                    CollectionAssert.AreEqual(magic, bytes.Take(magic.Length).ToArray(), name + " has the wrong format");
+                    using var fs = File.OpenRead(path);
+                    using var image = Texture2D.FromStream(game.GraphicsDevice, fs);
+                    Assert.AreEqual((MushTownGame.GameWidth, MushTownGame.GameHeight), (image.Width, image.Height), name);
+                }
+                var device = game.GraphicsDevice.PresentationParameters;
+                Assert.AreEqual(ScenePresenter.ToGame(321, 123, device.BackBufferWidth, device.BackBufferHeight), game.MouseGamePos(new MouseState(321, 123, 0, ButtonState.Released, ButtonState.Released, ButtonState.Released, ButtonState.Released, ButtonState.Released)));
+            }
+            finally { game.ExitSession(); }
+        }
+        finally { Directory.Delete(dir, true); }
+    }
 }

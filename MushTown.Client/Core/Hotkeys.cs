@@ -207,7 +207,7 @@ public partial class MushTownGame
         }
     }
 
-    private void InstallInput() => _input.Install(LiveKeys);
+    private void InstallInput() => _hud.Input.Install(LiveKeys);
 
     public string HotkeyKey(HotkeyAction action) => KeyBindings.FindKey(LiveKeys, action);
 
@@ -302,7 +302,7 @@ public partial class MushTownGame
     public void BindLive(Keys key, BindTarget target)
     {
         var chara = Chara!;
-        if (_input.TargetOf(key) == target) return; // already on that key: a combo keeps both parts
+        if (_hud.Input.TargetOf(key) == target) return; // already on that key: a combo keeps both parts
         string name = key.ToString();
         if (target.Kind == BindKind.Skill)
             SaveHotkeyPreset(chara.ActivePreset, new(), new() { [target.Id] = name }, new(), new());

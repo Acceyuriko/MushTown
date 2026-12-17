@@ -43,7 +43,7 @@ public partial class MushTownGame
         }
         if (e.Dead && !p.Death.Dead)
         {
-            var ground = SceneMath.GroundBelow(_map.Footholds, (int)e.X, (int)e.Y);
+            var ground = SceneMath.GroundBelow(_mapSession.Map.Footholds, (int)e.X, (int)e.Y);
             p.Death.Die(e.X, ground != null ? SceneMath.FootholdY(ground, (int)e.X) : e.Y);
         }
         else if (!e.Dead && p.Death.Dead)
@@ -88,7 +88,7 @@ public partial class MushTownGame
     // One cast of a peer: its effect, or the block art of a shield; Rope Lift also puts the hook and chain up (the caster's place and the target height it sent).
     private void ApplyFx(SkillFxEvent f)
     {
-        if (f.Map != _mapId) return; // another map's cast: not shown here
+        if (f.Map != _mapSession.Id) return; // another map's cast: not shown here
         if (f.Block) { SpawnBlockFx(_wzSkills[f.Skill], f.X, f.Y, f.FacingRight); return; }
         SpawnCastFx(f.Skill, f.X, f.Y, f.FacingRight, f.Attacker);
         if (f.Skill == WzSkillData.RopeLift) TakeRope(f.X, f.Y, f.Arg);
@@ -99,7 +99,7 @@ public partial class MushTownGame
     {
         while (_network.TryTakeDrop(out var d))
         {
-            if (d.Map != _mapId) continue; // another map's loot: not shown here
+            if (d.Map != _mapSession.Id) continue; // another map's loot: not shown here
             if (d.Spawn) ApplyDropSpawn(d.Uid, d.X, d.Y, d.FromX, d.FromY, d.Tab, d.Kind, d.Id, d.Count, d.Amount, d.Fresh, d.State, d.Owner);
             else ApplyDropTake(d.Uid, d.Taker, d.Taker == _network.Client!.PlayerId, d.Kind, d.Id, d.Count, d.Amount);
         }
@@ -114,14 +114,14 @@ public partial class MushTownGame
         {
             if (_network.Client.Connected)
             {
-                _network.SendState(_mapId, _mover.X, _mover.Y, Net.ActionCode(_mover.Action), (byte)_frame, _mover.FacingRight, OwnFaded, _death.Dead); // Ethereal Form: the others draw us see-through
+                _network.SendState(_mapSession.Id, _mover.X, _mover.Y, Net.ActionCode(_mover.Action), (byte)_combat.Frame, _mover.FacingRight, OwnFaded, _combat.Death.Dead); // Ethereal Form: the others draw us see-through
                 SendPetState(); // after our State: the server places the list by it
             }
             DrainAppearances(); // before states: a new PeerArt takes its look from the table
             while (_network.TryTake(out var e))
                 if (e.Gone)
                     RemovePeer(e.Id); // the name stays: ids never repeat, and a map-switch Gone is not a goodbye
-                else if (e.Map != _mapId)
+                else if (e.Map != _mapSession.Id)
                     RemovePeer(e.Id); // peer on another map: not shown here
                 else if (e.Frame < _charas[(0, Net.ActionName(e.Action))].Frames.Count)
                     ApplyRemote(e); // bad frame: not ours, drop it
@@ -130,18 +130,18 @@ public partial class MushTownGame
             DrainSocialNet();
             while (_network.TryTakeMob(out var m))
             {
-                if (m.Map != _mapId) continue; // another map's fight: not shown here
+                if (m.Map != _mapSession.Id) continue; // another map's fight: not shown here
                 if (m.Spawn) ApplySpawn(m.Uid, m.Mob, m.X, m.Y, m.MaxHp, m.HpLeft);
                 else ApplyHit(m.Uid, m.Damage, m.HpLeft, m.Attacker == _network.Client.PlayerId, m.Exp, m.Skill, m.Crit, m.Settle, m.MpGain, m.Dot);
             }
             while (_network.TryTakeMove(out var mv))
             {
-                if (mv.Map != _mapId) continue; // another map's walk: not shown here
+                if (mv.Map != _mapSession.Id) continue; // another map's walk: not shown here
                 ApplyMove(mv.Uid, mv.X, mv.Y, mv.FacingRight);
             }
             while (_network.TryTakeHurt(out var h))
             {
-                if (h.Map != _mapId) continue; // another map's touch: not ours (we moved since)
+                if (h.Map != _mapSession.Id) continue; // another map's touch: not ours (we moved since)
                 if (!ApplyHurt(h.Damage, h.Uid, h.Mob)) continue;
                 while (_network.TryTakeHurt(out _)) { } // died: drop touches judged at the corpse
                 break;
@@ -154,7 +154,7 @@ public partial class MushTownGame
                 ClearPeers(); // link lost: peers vanish, the local world takes over
             if (!_network.Client.Connected && (PartyMembers.Length > 0 || PartyAsk != null || PartyPlayers.Length > 0))
                 ClearParty(); // link lost: the party is gone with it
-            if (!_network.Client.Connected && _localWorld == null)
+            if (!_network.Client.Connected && _mapSession.Local == null)
                 StartLocalWorld(); // link lost: a fresh local world keeps the mobs working (kills come back: the drop resets the session)
         }
     }

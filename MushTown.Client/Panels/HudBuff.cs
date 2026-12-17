@@ -14,7 +14,6 @@ public partial class MushTownGame
     public const int BuffIconSize = 32;
     // The live buffs: the skill id and its time, in id order.
     private readonly List<(int id, SkillTimer timer)> _liveBuffs = new();
-    private HiddenSummons _hiddenSummons => _combat.HiddenSummons;
 
     // The buff bar object. The HUD chain puts it in the game scene. The art is one object that the clicks go through; over it lie
     // maxCount hover cells (one for each place an icon can stand, counted from the right edge), each with the skill window's tooltip of
@@ -71,9 +70,9 @@ public partial class MushTownGame
     {
         _countedIcons.Clear();
         AddCounted(WzSkillData.ElementalDrain, CurrentDrainLayers(), top: true);
-        AddCounted(WzSkillData.ElementalAdaptation, _fighter.StatusShield, top: false);
-        AddCounted(WzSkillData.ArcaneAim, _fighter.ArcaneStacks, top: true); // Arcane Aim's stacks: icon + gold count, gone at 0
-        foreach (int id in _fighter.Toggles.Keys) _countedIcons.Add(new BuffCount(_wzSkills[id].Icon, 0, true, id)); // a toggle skill that is on: its icon, no count and no time
+        AddCounted(WzSkillData.ElementalAdaptation, _combat.Fighter.StatusShield, top: false);
+        AddCounted(WzSkillData.ArcaneAim, _combat.Fighter.ArcaneStacks, top: true); // Arcane Aim's stacks: icon + gold count, gone at 0
+        foreach (int id in _combat.Fighter.Toggles.Keys) _countedIcons.Add(new BuffCount(_wzSkills[id].Icon, 0, true, id)); // a toggle skill that is on: its icon, no count and no time
         if (_save?.Slots[_slot] is { } chara)
             foreach (var standing in PetSetRule.Standings(chara, _items)) // a pet set with a pet out: one icon, no count and no time (T-20261216115107)
             {
@@ -107,10 +106,10 @@ public partial class MushTownGame
     private List<(int id, SkillTimer timer)> LiveBuffs()
     {
         _liveBuffs.Clear();
-        foreach (var (skill, clock) in _fighter.TimedBuffs) _liveBuffs.Add((skill, new SkillTimer(clock.LeftMs, clock.TotalMs)));
+        foreach (var (skill, clock) in _combat.Fighter.TimedBuffs) _liveBuffs.Add((skill, new SkillTimer(clock.LeftMs, clock.TotalMs)));
         foreach (var s in _summonFx)
             if (s.Attacker == MyId && !s.Owner.Dead) _liveBuffs.Add((s.Skill, new SkillTimer(s.LifeMs, s.TotalMs)));
-        foreach (var h in _hiddenSummons.Entries) _liveBuffs.Add((h.Skill, new SkillTimer(h.LeftMs, h.TotalMs))); // Ifrit while its owner is dead: no look, the icon and the time stay
+        foreach (var h in _combat.HiddenSummons.Entries) _liveBuffs.Add((h.Skill, new SkillTimer(h.LeftMs, h.TotalMs))); // Ifrit while its owner is dead: no look, the icon and the time stay
         _liveBuffs.Sort((a, b) => a.id.CompareTo(b.id));
         return _liveBuffs;
     }

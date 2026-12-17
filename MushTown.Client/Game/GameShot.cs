@@ -15,7 +15,7 @@ public partial class MushTownGame
     private void SetupShotMobs()
     {
         StartLocalWorld();
-        if (_shot.Screen == "settingsrates") _localWorld!.Rates = WorldRates.Default;
+        if (_shot.Screen == "settingsrates") _mapSession.Local!.Rates = WorldRates.Default;
         if (_shot.Job != 0) { _save ??= new SaveData(); (_save.Slots[_slot] ??= DemoChara()).Job = _shot.Job; } // --job on a stat shot: the demo plays that class
         if (_shot.CdSkip > 0) _save!.Slots[_slot]!.AbilityLines = new List<AbilityLine> { new() { Kind = AbilityKind.CooldownSkip, Value = _shot.CdSkip, Grade = PotentialGrade.Legendary } };
         if (_shot.Cdr > 0) // --cdr: a hat with a Cooldown -N sec line (the demo bag has no hat)
@@ -27,7 +27,7 @@ public partial class MushTownGame
             Progression.WearPiece(chara, hat.Uid, _items);
         }
         PoseVLevel();
-        if (_shot.Aim > 0) _fighter.ArcaneStacks = _shot.Aim; // the demo stack count shows in the buff bar (no hit needed)
+        if (_shot.Aim > 0) _combat.Fighter.ArcaneStacks = _shot.Aim; // the demo stack count shows in the buff bar (no hit needed)
         RefreshStats();
         if (_shot.Screen == "stat200" || (_shot.Screen == null && _shot.Job != 0)) ClampPoolsToMax(); // shots never update: the new character's first frame is done here
         if (_shot.Timers >= 0) PoseTimers();
@@ -59,16 +59,16 @@ public partial class MushTownGame
             {
                 ShowCasterAsPeer();
                 var peer = _remotes[2];
-                ApplyRemote(new RemoteEvent(false, 2, _mapId, peer.X, peer.Y, peer.Action, peer.Frame, peer.FacingRight, Dead: true));
+                ApplyRemote(new RemoteEvent(false, 2, _mapSession.Id, peer.X, peer.Y, peer.Action, peer.Frame, peer.FacingRight, Dead: true));
                 for (int left = age; left > 0; left -= 16) peer.Update(Math.Min(16, left) / 1000f);
             }
             else
             {
                 Die();
                 if (_shot.Flyms == 0)
-                    for (int i = 0; i < 5; i++) _death.Tick(1000f); // keep the original resting pose
+                    for (int i = 0; i < 5; i++) _combat.Death.Tick(1000f); // keep the original resting pose
                 else
-                    for (int left = age; left > 0; left -= 16) _death.Tick(Math.Min(16, left));
+                    for (int left = age; left > 0; left -= 16) _combat.Death.Tick(Math.Min(16, left));
             }
             if (_shot.Flyms > 0) _timeMs = age;
             SnapCamera();
@@ -113,11 +113,11 @@ public partial class MushTownGame
             {
                 if (_shot.Lock == "rope") _mover.X = _shot.At!.Value.X;
                 StageLock(_shot.Lock);
-                _shownAction = _mover.Action;
+                _combat.ShownAction = _mover.Action;
             }
             PressKey();
             bool refusalShot = _shot.Hp > 0 || _shot.Lock == "swing" || _shot.Steps.Any(s => s.Kind == ShotStepKind.Recast); // these shots show a refused press (the notice in the chat log): nothing may be running at the end
-            if (!refusalShot && _fighter.StatusShield == 0 && _fighter.TimedBuffs.Count == 0 && _fighter.Toggles.Count == 0)
+            if (!refusalShot && _combat.Fighter.StatusShield == 0 && _combat.Fighter.TimedBuffs.Count == 0 && _combat.Fighter.Toggles.Count == 0)
                 throw new InvalidDataException($"--skill {_shot.Skill} cannot cast: the demo needs the job (--job 210), its MP or HP and a Matrix level (--vlevel)");
             if (_shot.Blocks > 0) RunShotFly(2500); // the cast effects end first: the block is seen alone
             for (int i = 0; i < _shot.Blocks; i++) BlockStatus();
@@ -129,7 +129,7 @@ public partial class MushTownGame
             }
             // A toggle skill that is still on (Mana Overload): its aura is as old as the whole run (a shot never ticks the toggle clock), so --flyms and the recast steps age the loop.
             int toggleMs = _shot.Flyms + _shot.Steps.Where(s => s.Kind == ShotStepKind.Recast).Sum(s => s.Arg);
-            if (buff.Traits.HasFlag(SkillTraits.Toggle) && _fighter.Toggles.TryGetValue(buff.SkillId, out var toggle)) toggle.AgeMs = toggleMs;
+            if (buff.Traits.HasFlag(SkillTraits.Toggle) && _combat.Fighter.Toggles.TryGetValue(buff.SkillId, out var toggle)) toggle.AgeMs = toggleMs;
             RefreshStats(); // the stat panel reads the one snapshot: the buff just cast must be in it (shots never run Update)
             ApplyShotBodyPose();
             if (_shot.Peer) ShowCasterAsPeer();
@@ -167,21 +167,21 @@ public partial class MushTownGame
         }
         if (_shot.Hurt)
         {
-            var world = _localWorld!; // StartLocalWorld just built it
-            var first = world.MobsOn(_mapId).FirstOrDefault();
+            var world = _mapSession.Local!; // StartLocalWorld just built it
+            var first = world.MobsOn(_mapSession.Id).FirstOrDefault();
             _save ??= new SaveData();
             _save.Slots[_slot] ??= DemoChara();
             RefreshStats();
 
-            if (first == null) throw new InvalidDataException($"--hurt needs a mob, map {_mapId} has none");
+            if (first == null) throw new InvalidDataException($"--hurt needs a mob, map {_mapSession.Id} has none");
             _mover.X = first.X - 180; // the mob stands to the right
-            _mover.Ground = SceneMath.ArrivalGround(_map.Footholds, (int)_mover.X, (int)first.Y)
+            _mover.Ground = SceneMath.ArrivalGround(_mapSession.Map.Footholds, (int)_mover.X, (int)first.Y)
                 ?? throw new InvalidDataException($"--hurt found no ground at ({_mover.X},{first.Y})");
             _mover.Y = SceneMath.FootholdY(_mover.Ground, (int)_mover.X);
             ResetMotion();
             _mover.FacingRight = false; // faces away from the mob: the shove still goes away from it
             _mover.Action = "stand1";
-            _frame = 0;
+            _combat.Frame = 0;
             SnapCamera(); // --hurtpre and --hurt share this camera; the arc must not move it
             if (_shot.HurtPre) return;
             var standGround = _mover.Ground;
@@ -197,10 +197,10 @@ public partial class MushTownGame
                 _mover.Reset();
                 _mover.Ground = standGround;
                 _mover.Y = standY;
-                for (int i = _shot.HurtBlink ? 5 : 11; i > 0; i--) _hurt.Tick(); // 5 frames = purple step, 11 frames = normal step
+                for (int i = _shot.HurtBlink ? 5 : 11; i > 0; i--) _combat.Hurt.Tick(); // 5 frames = purple step, 11 frames = normal step
                 _mover.Action = _shot.Action;
-                _shownAction = _shot.Action;
-                _frame = _shot.Frame;
+                _combat.ShownAction = _shot.Action;
+                _combat.Frame = _shot.Frame;
                 return;
             }
             // Real physics, 60 steps a second: 5 steps = 83ms (purple flash step),
@@ -209,27 +209,27 @@ public partial class MushTownGame
             for (int i = _shot.HurtBlink ? 5 : 8; i > 0; i--)
             {
                 _mover.Update(1f / 60);
-                _hurt.Tick();
+                _combat.Hurt.Tick();
             }
-            _shownAction = _mover.Action; // "jump": in the air the hurt state keeps the jump pose
-            _frame = 0;
+            _combat.ShownAction = _mover.Action; // "jump": in the air the hurt state keeps the jump pose
+            _combat.Frame = 0;
             return;
         }
         if (_shot.Hit || _shot.Skill != 0 || _shot.Drop)
         {
-            var world = _localWorld!; // StartLocalWorld just built it
-            var first = world.MobsOn(_mapId).FirstOrDefault()
-                ?? throw new InvalidDataException($"--hit/--skill/--drop needs mobs, map {_mapId} has none");
+            var world = _mapSession.Local!; // StartLocalWorld just built it
+            var first = world.MobsOn(_mapSession.Id).FirstOrDefault()
+                ?? throw new InvalidDataException($"--hit/--skill/--drop needs mobs, map {_mapSession.Id} has none");
             bool right = !wzSkill || _shot.FacingRight; // the plain poses face right; a WZ skill follows --facing
             int standOff = wzSkill ? (_shot.Standoff > 0 ? _shot.Standoff : 250) : 50; // a ball needs room to fly: a WZ skill stands 250 px from the first mob
             _mover.X = first.X + (right ? -standOff : standOff);
-            _mover.Ground = SceneMath.ArrivalGround(_map.Footholds, (int)_mover.X, (int)first.Y)
+            _mover.Ground = SceneMath.ArrivalGround(_mapSession.Map.Footholds, (int)_mover.X, (int)first.Y)
                 ?? throw new InvalidDataException($"--hit/--skill/--drop found no ground near mob {first.Mob}");
             _mover.Y = SceneMath.FootholdY(_mover.Ground, (int)_mover.X);
             ResetMotion();
             _mover.FacingRight = right;
             _mover.Action = RollSwing();
-            _frame = 1;
+            _combat.Frame = 1;
             if (wzSkill)
             {
                 if (_shot.Down) // the real Down + Erda Shower key path: CastFountain (not a direct server cast)
@@ -248,7 +248,7 @@ public partial class MushTownGame
                 {
                     var step = script[Math.Min(_shot.Frame, script.Count - 1)];
                     _mover.Action = step.Action;
-                    _frame = step.Frame;
+                    _combat.Frame = step.Frame;
                 }
                 PoseWzSkill(world, _wzSkills[_shot.Skill]);
                 SnapCamera();
@@ -261,7 +261,7 @@ public partial class MushTownGame
                 // Map 20000's table already pays the copper pile; the three extra
                 // meso piles complete the four tiers in its evidence shot only.
                 var bonus = new List<(int kind, int id, int count, long amount)>();
-                if (_mapId == 20000)
+                if (_mapSession.Id == 20000)
                     bonus.AddRange(new[] { (DropKind.Mesos, 0, 0, 60L), (DropKind.Mesos, 0, 0, 500L), (DropKind.Mesos, 0, 0, 5000L) });
                 bonus.Add((DropKind.Item, 2000002, 1, 0));
                 bonus.Add((DropKind.Item, 2000006, 1, 0));
@@ -271,28 +271,28 @@ public partial class MushTownGame
                 var rng = new Random(0);
                 bool killed = false;
                 for (int i = 0; i < 20 && !killed; i++)
-                    foreach (var h in world.Strike(_mapId, _mover.X, _mover.Y, true, rng, ShotBuild()))
+                    foreach (var h in world.Strike(_mapSession.Id, _mover.X, _mover.Y, true, rng, ShotBuild()))
                     {
                         ApplyHit(h.Uid, h.Damage, h.HpLeft, true, h.Exp, h.Skill, h.Crit, h.Settle, h.MpGain);
                         killed |= h.HpLeft == 0;
                     }
-                if (!killed) throw new InvalidDataException($"--drop killed nothing in 20 swings, map {_mapId}");
+                if (!killed) throw new InvalidDataException($"--drop killed nothing in 20 swings, map {_mapSession.Id}");
                 DrainDrops(world, animate: false);
                 // the corpse would cover the row: this shot only proves the drops
                 if (_mobs.Remove(first.Uid, out var corpse)) _world.RemoveChild(corpse.Owner);
                 // stand clear of the row, so every payout stays visible
                 _mover.X -= 200;
-                _mover.Ground = SceneMath.ArrivalGround(_map.Footholds, (int)_mover.X, (int)_mover.Y)
+                _mover.Ground = SceneMath.ArrivalGround(_mapSession.Map.Footholds, (int)_mover.X, (int)_mover.Y)
                     ?? throw new InvalidDataException($"--drop found no ground 200px left of mob {first.Mob}");
                 _mover.Y = SceneMath.FootholdY(_mover.Ground, (int)_mover.X);
                 ResetMotion();
                 _mover.FacingRight = true;
                 _mover.Action = "stand1";
-                _frame = 0;
+                _combat.Frame = 0;
             }
             else
             {
-                foreach (var h in world.Strike(_mapId, _mover.X, _mover.Y, true, new Random(0), ShotBuild()))
+                foreach (var h in world.Strike(_mapSession.Id, _mover.X, _mover.Y, true, new Random(0), ShotBuild()))
                     ApplyHit(h.Uid, h.Damage, h.HpLeft, true, h.Exp, h.Skill, h.Crit, h.Settle, h.MpGain);
                 DrainDrops(world, animate: false);
             }
@@ -312,18 +312,18 @@ public partial class MushTownGame
     {
         if (kind == "rope")
         {
-            var rope = SceneMath.FindLadder(_map.Ladders, _mover.X, _shot.At!.Value.Y ?? _map.Info.SpawnY)
+            var rope = SceneMath.FindLadder(_mapSession.Map.Ladders, _mover.X, _shot.At!.Value.Y ?? _mapSession.Map.Info.SpawnY)
                 ?? throw new InvalidDataException("--teleportfrom or --lock rope found no ladder or rope at --at");
             _mover.Climb = rope;
             _mover.Ground = null;
             _mover.X = rope.X;
-            _mover.Y = _shot.At!.Value.Y ?? _map.Info.SpawnY;
+            _mover.Y = _shot.At!.Value.Y ?? _mapSession.Map.Info.SpawnY;
             _mover.Action = rope.Ladder ? "ladder" : "rope";
         }
         else
         {
             string swing = RollSwing();
-            _fighter.StartAttack(Delays(swing, Chara?.Skin ?? 0).Sum(), AttackScale());
+            _combat.Fighter.StartAttack(Delays(swing, Chara?.Skin ?? 0).Sum(), AttackScale());
             _mover.AttackAction = swing;
             _mover.Action = swing;
         }
@@ -336,15 +336,15 @@ public partial class MushTownGame
     private void PoseTeleport()
     {
         _mover.X = _shot.At!.Value.X;
-        _mover.Ground = SceneMath.GroundBelow(_map.Footholds, (int)_mover.X, _shot.At.Value.Y ?? _map.Info.SpawnY)
+        _mover.Ground = SceneMath.GroundBelow(_mapSession.Map.Footholds, (int)_mover.X, _shot.At.Value.Y ?? _mapSession.Map.Info.SpawnY)
             ?? throw new InvalidDataException($"--teleport found no ground at x {_mover.X}");
         _mover.Y = SceneMath.FootholdY(_mover.Ground, (int)_mover.X);
         ResetMotion();
         _mover.FacingRight = _shot.Teleport != "left";
         _mover.Action = "stand1";
-        _frame = 0;
+        _combat.Frame = 0;
         if (_shot.TeleportFrom != null) StageLock(_shot.TeleportFrom);
-        _shownAction = _mover.Action;
+        _combat.ShownAction = _mover.Action;
         SnapCamera();
         if (_shot.TeleportPre && _shot.HoldMs == 0) return;
         _upNow = _shot.Teleport == "up";
@@ -358,15 +358,15 @@ public partial class MushTownGame
         }
         if (_shot.TeleportFrom != null) // one step: the pose of the new place (a swing keeps its pose, a rope character stands now)
         {
-            _mover.Input = new PlayerInput { Locked = _fighter.AttackLock > 0, Walk = OwnWalk(), Jump = OwnJump() };
+            _mover.Input = new PlayerInput { Locked = _combat.Fighter.AttackLock > 0, Walk = OwnWalk(), Jump = OwnJump() };
             _mover.Update(1f / 60);
-            _shownAction = _mover.Action;
-            _frame = _fighter.AttackLock > 0 ? 1 : 0;
+            _combat.ShownAction = _mover.Action;
+            _combat.Frame = _combat.Fighter.AttackLock > 0 ? 1 : 0;
         }
         if (_shot.HoldMs == 0) return;
         _mover.Input = new PlayerInput { Dir = _dirNow, Walk = OwnWalk(), Jump = OwnJump() };
         for (int i = _shot.HoldMs * 60 / 1000; i > 0; i--) _mover.Update(1f / 60);
-        _shownAction = _mover.Action;
+        _combat.ShownAction = _mover.Action;
     }
 
     // --manawave <boost|air|float|release|timeout> --at <x>[,<y>] [--hold <ms>]: the character stands as for --teleport and plays Mana Wave through the
@@ -374,7 +374,7 @@ public partial class MushTownGame
     private void PoseManaWave()
     {
         _mover.X = _shot.At!.Value.X;
-        _mover.Ground = SceneMath.GroundBelow(_map.Footholds, (int)_mover.X, _shot.At.Value.Y ?? _map.Info.SpawnY)
+        _mover.Ground = SceneMath.GroundBelow(_mapSession.Map.Footholds, (int)_mover.X, _shot.At.Value.Y ?? _mapSession.Map.Info.SpawnY)
             ?? throw new InvalidDataException($"--manawave found no ground at x {_mover.X}");
         _mover.Y = SceneMath.FootholdY(_mover.Ground, (int)_mover.X);
         float standY = _mover.Y;
@@ -393,7 +393,7 @@ public partial class MushTownGame
                 SpawnFloatEnds();
                 foreach (var f in _fx) f.Update(1f / 60);
                 PoolSweep.CollectDead(_fx, _world, _fxPool); // a finished effect leaves, as in the game
-                _frame = PoseFrame(_mover.Action, 0);
+                _combat.Frame = PoseFrame(_mover.Action, 0);
             }
         }
         int hold = _shot.HoldMs > 0 ? _shot.HoldMs : _shot.ManaWave == "float" ? 1000 : _shot.ManaWave is "release" or "timeout" ? 240 : 250;
@@ -426,7 +426,7 @@ public partial class MushTownGame
                 break;
         }
         Console.WriteLine($"manawave {_shot.ManaWave}: {hold} ms in, feet height {_mover.Y:F1} (stand {standY:F0}, so {standY - _mover.Y:F1} px up), speed {_mover.Vy:F1}, MP {_save!.Slots[_slot]!.Mp}");
-        _shownAction = _mover.Action;
+        _combat.ShownAction = _mover.Action;
         SnapCamera();
     }
 
@@ -437,7 +437,7 @@ public partial class MushTownGame
     private void PoseBlink()
     {
         _mover.X = _shot.At!.Value.X;
-        _mover.Ground = SceneMath.GroundBelow(_map.Footholds, (int)_mover.X, _shot.At.Value.Y ?? _map.Info.SpawnY)
+        _mover.Ground = SceneMath.GroundBelow(_mapSession.Map.Footholds, (int)_mover.X, _shot.At.Value.Y ?? _mapSession.Map.Info.SpawnY)
             ?? throw new InvalidDataException($"--blink found no ground at x {_mover.X}");
         _mover.Y = SceneMath.FootholdY(_mover.Ground, (int)_mover.X);
         float standY = _mover.Y;
@@ -445,7 +445,7 @@ public partial class MushTownGame
         ResetMotion();
         _mover.FacingRight = true;
         _mover.Action = "stand1";
-        _frame = 0;
+        _combat.Frame = 0;
         var wz = _wzSkills[WzSkillData.Blink];
         long hpBefore = _save!.Slots[_slot]!.Hp;
         if (_shot.Blink == "float")
@@ -465,7 +465,7 @@ public partial class MushTownGame
                 _bubble.Update(1f / 60);
                 foreach (var f in _fx) f.Update(1f / 60);
                 PoolSweep.CollectDead(_fx, _world, _fxPool);
-                _frame = PoseFrame(_mover.Action, 0);
+                _combat.Frame = PoseFrame(_mover.Action, 0);
             }
             Console.WriteLine($"blink float: {ms} ms in (hold {hold}), feet height {_mover.Y:F1} (stand {standY:F0}, so {standY - _mover.Y:F1} px up), X {_mover.X:F1} (start {startX:F1}), floating {_air.Floating}, HP {hpBefore}->{_save!.Slots[_slot]!.Hp}");
         }
@@ -473,9 +473,9 @@ public partial class MushTownGame
         {
             CastBlink(wz);
             if (_shot.Flyms > 0) RunShotFly(_shot.Flyms);
-            Console.WriteLine($"blink ground: landed at {_mover.X:F0},{_mover.Y:F0} (stand {_shot.At.Value.X},{standY:F0}), HP {hpBefore}->{_save!.Slots[_slot]!.Hp}, cooldown {_fighter.Cooldowns.GetValueOrDefault(wz.SkillId):F0} ms");
+            Console.WriteLine($"blink ground: landed at {_mover.X:F0},{_mover.Y:F0} (stand {_shot.At.Value.X},{standY:F0}), HP {hpBefore}->{_save!.Slots[_slot]!.Hp}, cooldown {_combat.Fighter.Cooldowns.GetValueOrDefault(wz.SkillId):F0} ms");
         }
-        _shownAction = _mover.Action;
+        _combat.ShownAction = _mover.Action;
         SnapCamera();
     }
 
@@ -485,14 +485,14 @@ public partial class MushTownGame
     private void PoseRopeLift()
     {
         _mover.X = _shot.At!.Value.X;
-        _mover.Ground = SceneMath.GroundBelow(_map.Footholds, (int)_mover.X, _shot.At.Value.Y ?? _map.Info.SpawnY)
+        _mover.Ground = SceneMath.GroundBelow(_mapSession.Map.Footholds, (int)_mover.X, _shot.At.Value.Y ?? _mapSession.Map.Info.SpawnY)
             ?? throw new InvalidDataException($"--rope found no ground at x {_mover.X}");
         _mover.Y = SceneMath.FootholdY(_mover.Ground, (int)_mover.X);
         float standY = _mover.Y;
         ResetMotion();
         _mover.FacingRight = true;
         _mover.Action = "stand1";
-        _frame = 0;
+        _combat.Frame = 0;
         SnapCamera();
         if (_shot.Peer) { PoseRopeLiftAsPeer(standY); return; }
         CastRopeLift(_wzSkills[WzSkillData.RopeLift]);
@@ -509,8 +509,8 @@ public partial class MushTownGame
             PoolSweep.CollectDead(_fx, _world, _fxPool);
             PoolSweep.CollectDead(_ropes, _world, _ropePool);
         }
-        _shownAction = _mover.Action;
-        _frame = PoseFrame(_mover.Action, 0);
+        _combat.ShownAction = _mover.Action;
+        _combat.Frame = PoseFrame(_mover.Action, 0);
         SnapCamera();
         Console.WriteLine($"rope lift at x {_shot.At.Value.X}: y {standY:F0} -> {_mover.Y:F0}, hook and chain on show: {_ropes.Count}");
     }
@@ -520,17 +520,17 @@ public partial class MushTownGame
     private void PoseRopeLiftAsPeer(float standY)
     {
         float x = _mover.X;
-        var land = RopeLiftRules.Target(_map, x, standY, 700);
+        var land = RopeLiftRules.Target(_mapSession.Map, x, standY, 700);
         if (land is not { } to) { Console.WriteLine($"rope lift peer: no platform above x {x}"); return; }
         ShowCasterAsPeer();
-        ApplyFx(new SkillFxEvent(2, WzSkillData.RopeLift, _mapId, x, standY, true, false, (int)to.Y));
+        ApplyFx(new SkillFxEvent(2, WzSkillData.RopeLift, _mapSession.Id, x, standY, true, false, (int)to.Y));
         int ms = _shot.Flyms > 0 ? _shot.Flyms : 250;
         for (int age = 0; age < ms; age += 16)
         {
             var at = RopeLiftRules.At(standY, to.Y, age);
             bool landed = age >= RopeLiftRules.TotalMs(standY, to.Y);
             string action = landed ? "stand1" : at.Lifting ? "rope" : "alert";
-            ApplyRemote(new RemoteEvent(false, 2, _mapId, x, landed ? to.Y : at.FeetY, Net.ActionCode(action), (byte)(action == "alert" ? 2 : 0), true, false));
+            ApplyRemote(new RemoteEvent(false, 2, _mapSession.Id, x, landed ? to.Y : at.FeetY, Net.ActionCode(action), (byte)(action == "alert" ? 2 : 0), true, false));
             foreach (var r in _ropes) TreeUpdate.UpdateObject(r.Owner, 0.016f);
             foreach (var f in _fx) TreeUpdate.UpdateObject(f.Owner, 0.016f);
             PoolSweep.CollectDead(_ropes, _world, _ropePool);
@@ -559,7 +559,7 @@ public partial class MushTownGame
         if (_shot.Sturdy) // the mobs live through a long pose: the world and the views have the same new HP
         {
             world.MultiplyHp(1000);
-            foreach (var s in world.MobsOn(_mapId)) (_mobs[s.Uid].Hp, _mobs[s.Uid].MaxHp) = (s.Hp, s.MaxHp);
+            foreach (var s in world.MobsOn(_mapSession.Id)) (_mobs[s.Uid].Hp, _mobs[s.Uid].MaxHp) = (s.Hp, s.MaxHp);
         }
         RunShotAi();
         var main = new ShotStep(ShotStepKind.Cast, wz.SkillId);
@@ -578,7 +578,7 @@ public partial class MushTownGame
                         CastBuff(other);
                         break;
                     }
-                    world.SkillStrike(_mapId, _mover.X, _mover.Y, _mover.FacingRight, new Random(1), ShotBuild().WithPassive(ElementalWeakness.Prop, 0), other.SkillId, (int)other.Value("damage", other.MaxLevel));
+                    world.SkillStrike(_mapSession.Id, _mover.X, _mover.Y, _mover.FacingRight, new Random(1), ShotBuild().WithPassive(ElementalWeakness.Prop, 0), other.SkillId, (int)other.Value("damage", other.MaxLevel));
                     ApplyWorldFx(world);
                     break;
                 case ShotStepKind.Fly:
@@ -593,7 +593,7 @@ public partial class MushTownGame
                     break;
                 case ShotStepKind.Die: // the character dies where he stands (the tombstone has landed), the world runs on: Ifrit is hidden
                     Die();
-                    for (int i = 0; i < 5; i++) _death.Tick(1000f);
+                    for (int i = 0; i < 5; i++) _combat.Death.Tick(1000f);
                     RunShotFly(step.Arg);
                     break;
                 case ShotStepKind.Lift: // the character jumps up and stays there (the shot has no gravity): Ifrit follows him in the fly step after
@@ -604,7 +604,7 @@ public partial class MushTownGame
                     RunShotFly(step.Arg);
                     break;
                 case ShotStepKind.Slay: // every mob dies where it stands (the poisoned ones leave their crystals)
-                    foreach (var uid in world.Slay(_mapId))
+                    foreach (var uid in world.Slay(_mapSession.Id))
                         if (_mobs.Remove(uid, out var corpse)) _world.RemoveChild(corpse.Owner); // the corpse would stand over the crystal
                     RunShotFly(step.Arg);
                     break;
@@ -632,7 +632,7 @@ public partial class MushTownGame
         int pct = (int)wz.Value("damage", build); // the level of the posed build (a V skill: its node's level)
         if (_shot.Weak)
         {
-            world.SkillStrike(_mapId, _mover.X, _mover.Y, _mover.FacingRight, new Random(1), build.WithPassive(ElementalWeakness.Prop, 100), wz.SkillId, pct);
+            world.SkillStrike(_mapSession.Id, _mover.X, _mover.Y, _mover.FacingRight, new Random(1), build.WithPassive(ElementalWeakness.Prop, 100), wz.SkillId, pct);
             world.TakeLaunches(); // unseen: the ball is not drawn
             world.TakeOrbSpawns(); // and so are the orbs
             world.TakeOrbs();
@@ -652,14 +652,14 @@ public partial class MushTownGame
             InstallPendingKeys(); // Flame Haze on a quick slot (key D), so its countdown shows
             // Plant it 400 px in front (把毒雾种在角色身前 400px), so the blast shows at the mist, away from the character.
             float mistX = _mover.X + (_mover.FacingRight ? 400 : -400);
-            world.SkillStrike(_mapId, mistX, _mover.Y, _mover.FacingRight, new Random(1), build, mist.SkillId, (int)mist.Value("damage", mist.MaxLevel));
+            world.SkillStrike(_mapSession.Id, mistX, _mover.Y, _mover.FacingRight, new Random(1), build, mist.SkillId, (int)mist.Value("damage", mist.MaxLevel));
             ApplyWorldFx(world);
             RunShotFly(800, showStrikes: false); // the zone starts at 580 ms: 220 ms of life when the cast follows
         }
-        if (wz.Traits.HasFlag(SkillTraits.Toggle) && _fighter.Toggle(_save?.Slots[_slot], wz, WzLv(wz))) _fighter.Toggles[wz.SkillId].AgeMs = _shot.Flyms; // a toggle skill is on, its aura as old as the run
+        if (wz.Traits.HasFlag(SkillTraits.Toggle) && _combat.Fighter.Toggle(_save?.Slots[_slot], wz, WzLv(wz))) _combat.Fighter.Toggles[wz.SkillId].AgeMs = _shot.Flyms; // a toggle skill is on, its aura as old as the run
         SpawnCastFx(wz.SkillId, _mover.X, _mover.Y, _mover.FacingRight);
         if (_shot.Flyms == 0) _fx[0].Frame = 5; // mid-effect: the small first frames prove nothing
-        foreach (var h in world.SkillStrike(_mapId, _mover.X, _mover.Y, _mover.FacingRight, new Random(0), build, wz.SkillId, pct))
+        foreach (var h in world.SkillStrike(_mapSession.Id, _mover.X, _mover.Y, _mover.FacingRight, new Random(0), build, wz.SkillId, pct))
             ApplyHit(h.Uid, h.Damage, h.HpLeft, true, h.Exp, h.Skill, h.Crit, h.Settle, h.MpGain);
         SpawnLaunches(world);
         ApplyWorldFx(world);
@@ -671,7 +671,7 @@ public partial class MushTownGame
         }
         RunShotFly(_shot.ComeIn);
         float orbsX = _perched.Values.Average(p => p.Flight!.X); // every mob moves so that the first stands under the middle of the orbs that wait
-        world.ShiftMobs(_mapId, orbsX - world.MobsOn(_mapId).First().X);
+        world.ShiftMobs(_mapSession.Id, orbsX - world.MobsOn(_mapSession.Id).First().X);
         RunShotFly(_shot.Flyms - _shot.ComeIn);
     }
 
@@ -682,7 +682,7 @@ public partial class MushTownGame
         if (wz.Traits.HasFlag(SkillTraits.PoolTotem))
         {
             var orb = _wzSkills[WzSkillData.Explosion]; // its cast art is not drawn: it would cover the pools, and only its box matters here
-            foreach (var h in world.SkillStrike(_mapId, _mover.X, _mover.Y, _mover.FacingRight, new Random(1), build with { CritPct = 0 }, orb.SkillId, (int)orb.Value("damage", orb.MaxLevel)))
+            foreach (var h in world.SkillStrike(_mapSession.Id, _mover.X, _mover.Y, _mover.FacingRight, new Random(1), build with { CritPct = 0 }, orb.SkillId, (int)orb.Value("damage", orb.MaxLevel)))
                 ApplyHit(h.Uid, h.Damage, h.HpLeft, true, h.Exp, h.Skill, h.Crit, h.Settle, h.MpGain);
             ApplyWorldFx(world);
         }
@@ -694,7 +694,7 @@ public partial class MushTownGame
         else
         {
             if (wz.Traits.HasFlag(SkillTraits.GroundZone)) { _mover.X += _mover.FacingRight ? 400 : -400; SnapCamera(); } // a zone rings its caster: step aside so the two clouds stand apart
-            foreach (var h in world.SkillStrike(_mapId, _mover.X, _mover.Y, _mover.FacingRight, new Random(1), build with { CritPct = 0 }, wz.SkillId, (int)wz.Value("damage", build)))
+            foreach (var h in world.SkillStrike(_mapSession.Id, _mover.X, _mover.Y, _mover.FacingRight, new Random(1), build with { CritPct = 0 }, wz.SkillId, (int)wz.Value("damage", build)))
                 ApplyHit(h.Uid, h.Damage, h.HpLeft, true, h.Exp, h.Skill, h.Crit, h.Settle, h.MpGain);
             SpawnLaunches(world);
             ApplyWorldFx(world);
@@ -712,11 +712,11 @@ public partial class MushTownGame
             var wz = _wzSkills[WzSkillData.ElementalAdaptation];
             _save!.Slots[_slot]!.Mp = MaxMpNow(); // enough MP for the cast and ten blocks
             CastShield(wz);
-            if (_fighter.StatusShield == 0)
+            if (_combat.Fighter.StatusShield == 0)
                 throw new InvalidDataException("--timers cannot cast the shield: the demo needs the job (--job 210)");
             for (int i = 0; i < 10; i++) BlockStatus();
             RunShotFly(2500);
-            _fighter.Tick(Math.Max(0, _fighter.Cooldowns[wz.SkillId] - _shot.Timers * 1000f)); // a skipped cooldown is 0 already
+            _combat.Fighter.Tick(Math.Max(0, _combat.Fighter.Cooldowns[wz.SkillId] - _shot.Timers * 1000f)); // a skipped cooldown is 0 already
         }
     }
 
@@ -725,11 +725,11 @@ public partial class MushTownGame
     private void ApplyShotBodyPose()
     {
         _mover.PoseAction = _combat.StepCastPose(0);
-        if (!_shot.Move) _mover.Input = new PlayerInput { Walk = OwnWalk(), Jump = OwnJump(), Locked = _fighter.AttackLock > 0 };
+        if (!_shot.Move) _mover.Input = new PlayerInput { Walk = OwnWalk(), Jump = OwnJump(), Locked = _combat.Fighter.AttackLock > 0 };
         _mover.Update(1f / 60);
         _combat.EndCastPoseIfCovered(_mover.Action);
-        _shownAction = _mover.Action;
-        _frame = _castPose.Active ? _castPose.Current.Frame : 0;
+        _combat.ShownAction = _mover.Action;
+        _combat.Frame = _combat.CastPose.Active ? _combat.CastPose.Current.Frame : 0;
     }
 
     // --peer: the caster is another player (id 2). His State as the net would carry it (the action, the frame, the facing, the see-through flag) goes through ApplyRemote, the one place a peer's State lands, and his
@@ -737,20 +737,20 @@ public partial class MushTownGame
     private void ShowCasterAsPeer()
     {
         var chara = _save!.Slots[_slot]!;
-        ApplyRemote(new RemoteEvent(false, 2, _mapId, _mover.X, _mover.Y, Net.ActionCode(_mover.Action), (byte)_frame, _mover.FacingRight, OwnFaded));
+        ApplyRemote(new RemoteEvent(false, 2, _mapSession.Id, _mover.X, _mover.Y, Net.ActionCode(_mover.Action), (byte)_combat.Frame, _mover.FacingRight, OwnFaded));
         _remotes[2].SetAppearance(new AppearanceEvent(2, chara.Skin, chara.Hair, chara.Face, chara.CashWorn?.ToArray() ?? [], chara.WornIds().ToArray()));
         var plate = _remotes[2].Owner.Get<PlateArt>()!;
         (plate.HasName, plate.Name) = (true, "peer");
-        _fighter.Reset();
-        _castPose.Clear();
+        _combat.Fighter.Reset();
+        _combat.CastPose.Clear();
         _mover.PoseAction = null;
         _mover.X -= 150;
-        _mover.Ground = SceneMath.ArrivalGround(_map.Footholds, (int)_mover.X, (int)_mover.Y) ?? throw new InvalidDataException($"--peer found no ground at ({_mover.X},{_mover.Y})");
+        _mover.Ground = SceneMath.ArrivalGround(_mapSession.Map.Footholds, (int)_mover.X, (int)_mover.Y) ?? throw new InvalidDataException($"--peer found no ground at ({_mover.X},{_mover.Y})");
         _mover.Y = SceneMath.FootholdY(_mover.Ground, (int)_mover.X);
         ResetMotion();
         _mover.Action = "stand1";
-        _shownAction = "stand1";
-        _frame = 0;
+        _combat.ShownAction = "stand1";
+        _combat.Frame = 0;
         // A buff's cast layer follows its caster. Here the caster is peer 2 (still at the original feet), not the local observer we just moved 150 px left, so re-anchor those layers to him.
         foreach (var f in _fx)
             if (f.Follow && f.Actor == SkillFx.LocalActor) f.Actor = 2;
@@ -796,26 +796,26 @@ public partial class MushTownGame
     // art then draws over its head (DrawMark), proving the 1/2/3 stack styles without a random proc.
     private void PoseMarks()
     {
-        var world = _localWorld!; // StartLocalWorld just built it
-        var first = world.MobsOn(_mapId).FirstOrDefault()
-            ?? throw new InvalidDataException($"--mark needs mobs, map {_mapId} has none");
+        var world = _mapSession.Local!; // StartLocalWorld just built it
+        var first = world.MobsOn(_mapSession.Id).FirstOrDefault()
+            ?? throw new InvalidDataException($"--mark needs mobs, map {_mapSession.Id} has none");
         const int standOff = 140;
         _mover.X = first.X + standOff; // stand to the right of the first mob, facing it
-        _mover.Ground = SceneMath.ArrivalGround(_map.Footholds, (int)_mover.X, (int)first.Y)
+        _mover.Ground = SceneMath.ArrivalGround(_mapSession.Map.Footholds, (int)_mover.X, (int)first.Y)
             ?? throw new InvalidDataException($"--mark found no ground near mob {first.Mob}");
         _mover.Y = SceneMath.FootholdY(_mover.Ground, (int)_mover.X);
         ResetMotion();
         _mover.FacingRight = false;
         _mover.Action = "stand1";
-        _frame = 0;
+        _combat.Frame = 0;
         world.SetMarkStacks(first.Uid, 0, Math.Min(_shot.Mark, 3), 600000);
         SnapCamera();
     }
 
     private List<(MobWorld.Hit hit, int attacker)> ShotTick(int ms, bool showStrikes = true)
     {
-        var world = _localWorld!; // StartLocalWorld just built it
-        var players = new List<(int id, int map, float x, float y)> { (0, _mapId, _mover.X, _mover.Y) };
+        var world = _mapSession.Local!; // StartLocalWorld just built it
+        var players = new List<(int id, int map, float x, float y)> { (0, _mapSession.Id, _mover.X, _mover.Y) };
         var ev = world.Tick(ms, players);
         world.DiscardChangeQueues(); // a shot reads stacks and DoT icons from the world, so the queues are not sent anywhere
         if (showStrikes)

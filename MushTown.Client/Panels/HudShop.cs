@@ -170,7 +170,7 @@ public partial class MushTownGame
     // quantity popup owns the wheel while it is open.
     private void UpdateShopWheel(int gx, int gy)
     {
-        int wheel = _input.Wheel;
+        int wheel = _hud.Input.Wheel;
         if (!_showShop || RootOf(_uiScene.Hovered) != _shopHost || _shopQtyId != 0 || _shopNotice != "")
         {
             _shopWheel = wheel;
@@ -254,7 +254,7 @@ public partial class MushTownGame
         _shopQtySelling = selling;
         _shopQtyBack = back;
         _shopQtyTab = tab;
-        _shopWheel = _input.Wheel;
+        _shopWheel = _hud.Input.Wheel;
         _shopQtyField.SetText("1");
         _shopQtyField.ReplaceOnType = true;
         _shopQtyField.Ink = Color.Black;
@@ -325,10 +325,10 @@ public partial class MushTownGame
     // The wheel over the input steps the number by one. A wheel notch is 120.
     private void UpdateShopPopupWheel()
     {
-        int delta = _input.Wheel - _shopWheel;
-        _shopWheel = _input.Wheel;
+        int delta = _hud.Input.Wheel - _shopWheel;
+        _shopWheel = _hud.Input.Wheel;
         if (delta == 0 || _shopQtyId == 0) return;
-        if (!ShopQuantityFieldRect().Contains(_input.Mouse)) return;
+        if (!ShopQuantityFieldRect().Contains(_hud.Input.Mouse)) return;
         int step = delta / 120;
         if (step == 0) step = Math.Sign(delta);
         AdjustQuantity(step);

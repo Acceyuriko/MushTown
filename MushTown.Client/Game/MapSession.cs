@@ -7,14 +7,15 @@ namespace MushTown.Client;
 // The game calls it at the same points as before: the checked map is committed here, the views of the map stay in the game.
 internal sealed class MapSession : Component
 {
-    internal MapData Map = null!;
-    internal int Id;
-    internal List<int> Layers = null!;
-    internal FootholdItem SpawnGround = null!;
-    internal List<PortalComp> Portals = new(); // the draw list, aligned with Map.Portals: the anim state lives in the comps
-    internal List<NpcArt> NpcArts = new(); // live NPC views, one per spawn
-    internal GameObject Furniture = new(); // rebuilt per map: portal + NPC children
-    internal MobWorld? Local; // shots and dropped links drive it; net play applies server events
+    // Only Commit, StartLocal and StopLocal write them in the game. Id, Map and SpawnGround keep an internal setter for the tests that stand a bare map up without the loader.
+    internal MapData Map { get; set; } = null!;
+    internal int Id { get; set; }
+    internal List<int> Layers { get; private set; } = null!;
+    internal FootholdItem SpawnGround { get; set; } = null!;
+    internal List<PortalComp> Portals { get; private set; } = new(); // the draw list, aligned with Map.Portals: the anim state lives in the comps
+    internal List<NpcArt> NpcArts { get; private set; } = new(); // live NPC views, one per spawn
+    internal GameObject Furniture { get; private set; } = new(); // rebuilt per map: portal + NPC children
+    internal MobWorld? Local { get; private set; } // shots and dropped links drive it; net play applies server events
 
     // The checked map takes the place of the old one all at once: a bad map threw in MapLoader before this runs.
     internal void Commit(MapLoader.LoadedMap loaded, int mapId, GameObject world, PlayerMover mover, Func<int, LifeStand> standOf)
@@ -57,6 +58,8 @@ internal sealed class MapSession : Component
     }
 
     internal void StartLocal(string assetsDir, WorldRates rates) => Local = new MobWorld(assetsDir, rates);
+
+    internal void StopLocal() => Local = null;
 
     // The local world re-lists the current map: what the old map left in the air or on the ground does not cross.
     // The drop of the views (mobs, drops, numbers, fx) runs before this, in the game.

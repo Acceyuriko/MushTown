@@ -89,13 +89,8 @@ public partial class MushTownGame
     private static bool HitRect(Rectangle r, int gx, int gy) =>
         gx >= r.X && gx < r.X + r.Width && gy >= r.Y && gy < r.Y + r.Height;
 
-    internal (int gx, int gy) MouseGamePos(MouseState ms)
-    {
-        int screenW = GraphicsDevice.PresentationParameters.BackBufferWidth;
-        int screenH = GraphicsDevice.PresentationParameters.BackBufferHeight;
-        var (bx, by, w, h) = SceneMath.BlitRect(screenW, screenH, GameWidth, GameHeight);
-        return ((int)Math.Floor((ms.X - bx) * (float)GameWidth / w), (int)Math.Floor((ms.Y - by) * (float)GameHeight / h));
-    }
+    internal (int gx, int gy) MouseGamePos(MouseState ms) =>
+        ScenePresenter.ToGame(ms.X, ms.Y, GraphicsDevice.PresentationParameters.BackBufferWidth, GraphicsDevice.PresentationParameters.BackBufferHeight);
 
     private void UpdateMenu(float dtMs)
     {

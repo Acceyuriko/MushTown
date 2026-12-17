@@ -240,8 +240,6 @@ public sealed class InputController
 
 public partial class MushTownGame
 {
-    private InputController _input => _hud.Input;
-
     // The one poll of the keyboard and the mouse: the panels read this copy
     // instead of asking the devices again.
     internal InputController Input => _hud.Input;
@@ -283,17 +281,17 @@ public partial class MushTownGame
         bool shopPopupOpen = _shopQtyId != 0;
         bool dropPopupOpen = DropQtyOpen;
         bool quickKeyWaiting = KeyWindow is { QuickKeyWaiting: true }; // a strip cell waits for its new key: the key is not an action, not a step
-        _input.Capture = quickKeyWaiting || _chatWindow.Focused || _worldMapWindow.SearchFocused || _cashShopWindow.SearchFocused || shopPopupOpen || dropPopupOpen || _cashUseId != 0 || _vstoneWindow.Show || _vpointWindow.Show; // typing must not fire the actions the same keys bind
+        _hud.Input.Capture = quickKeyWaiting || _chatWindow.Focused || _worldMapWindow.SearchFocused || _cashShopWindow.SearchFocused || shopPopupOpen || dropPopupOpen || _cashUseId != 0 || _vstoneWindow.Show || _vpointWindow.Show; // typing must not fire the actions the same keys bind
         // The tip under the mouse (a life row, an item cell, a symbol) takes the wheel when it is taller or wider than the screen.
         bool tipTakesWheel = _tips.UpdateWheel(_gfx, _uiScene.TopAt(mx, my), ms.ScrollWheelValue,
             kb.IsKeyDown(Keys.LeftShift) || kb.IsKeyDown(Keys.RightShift));
-        _input.Poll(kb, new Point(mx, my), click, held, ms.ScrollWheelValue, discardWheel: tipTakesWheel);
+        _hud.Input.Poll(kb, new Point(mx, my), click, held, ms.ScrollWheelValue, discardWheel: tipTakesWheel);
         _chatWindow.UpdateFrame(); // see the filtered wheel before any other panel reads it
         if (quickKeyWaiting)
         {
             foreach (var key in kb.GetPressedKeys())
             {
-                if (!_input.Fresh(key) || !InputController.TryParseKeys(key.ToString(), out _)) continue; // Esc, Enter, Tab and the arrows take no cell
+                if (!_hud.Input.Fresh(key) || !InputController.TryParseKeys(key.ToString(), out _)) continue; // Esc, Enter, Tab and the arrows take no cell
                 KeyWindow!.SetQuickKey(key.ToString());
                 break; // several keys in one frame: the first usable one wins
             }
@@ -314,7 +312,7 @@ public partial class MushTownGame
         // Enter starts a chat line: the input row only shows while one is typed.
         // The check sits before the chat block, so the Enter that sends a line
         // cannot open the next one.
-        if (!_chatWindow.Focused && !_worldMapWindow.SearchFocused && !_menuWindow.Show && !_uiScene.ModalOpen && _talkNpc == 0 && !shopPopupOpen && !quickKeyWaiting && _input.Fresh(Keys.Enter))
+        if (!_chatWindow.Focused && !_worldMapWindow.SearchFocused && !_menuWindow.Show && !_uiScene.ModalOpen && _talkNpc == 0 && !shopPopupOpen && !quickKeyWaiting && _hud.Input.Fresh(Keys.Enter))
             _chatWindow.FocusInput(kb);
         if (_chatWindow.Focused)
         {
@@ -331,10 +329,10 @@ public partial class MushTownGame
             _cashShopWindow.UpdateKeys(kb, (float)gameTime.ElapsedGameTime.TotalMilliseconds);
             kb = new KeyboardState();
         }
-        if (_cashShopWindow.Show) _cashShopWindow.UpdateWheel(_input.Wheel);
+        if (_cashShopWindow.Show) _cashShopWindow.UpdateWheel(_hud.Input.Wheel);
         // Talk opened by Space needs presence: walking out of reach closes it.
         // A mouse-opened dialog has no distance rule and stays.
-        if (_talkNpc != 0 && !_talkByMouse && !_npcArts.Any(a => a.Spawn.NpcId == _talkNpc && InTalkReach(a)))
+        if (_talkNpc != 0 && !_talkByMouse && !_mapSession.NpcArts.Any(a => a.Spawn.NpcId == _talkNpc && InTalkReach(a)))
         {
             _talkNpc = 0; _talkQuest = 0; _talkReward = 0; _talkPage = 0;
             _talkHost.Enabled = false; // the one early layer write: this frame's hover and click run later and would still see the modal
@@ -342,7 +340,7 @@ public partial class MushTownGame
         // Space is the Next key of the dialogue; holding it turns pages every
         // 30 frames (~500ms). The Space that opens a talk cannot also flip
         // its first page: talkSpace is read before TalkNearest runs.
-        bool talkSpace = _input.Fire(Keys.Space, 30);
+        bool talkSpace = _hud.Input.Fire(Keys.Space, 30);
         if (_talkNpc != 0 && talkSpace && TalkButtons().Contains("Next"))
         {
             _talkPage++;

@@ -11,7 +11,7 @@ public partial class MushTownGame
 
     // Swings and damaging casts need a judge: net play sends, the local
     // world strikes right here. The disconnect frame has neither yet.
-    private bool HasJudge() => (_network.Client != null && _network.Client.Connected) || _localWorld != null;
+    private bool HasJudge() => (_network.Client != null && _network.Client.Connected) || _mapSession.Local != null;
 
     // One cast's client-side checks: learned, level, MP, cooldown. A skill stands at its max level when the character's job has it.
     // CLI sessions carry no character (no pools), so they cannot cast, like potions.
@@ -21,7 +21,7 @@ public partial class MushTownGame
     // shares Erda Shower's cooldown.
     private bool TryPayWzSkill(WzSkillData wz, int level, int cooldownId)
     {
-        return _skillCost.Pay(_save?.Slots[_slot], wz, level, _fighter.Cooldowns, (int)_stats.IntValue(StatKey.MP_COST_PCT), CharaPassives(), cooldownId, Skip()); // the passives carry the cooldown cut of the hyper passives
+        return _skillCost.Pay(_save?.Slots[_slot], wz, level, _combat.Fighter.Cooldowns, (int)_stats.IntValue(StatKey.MP_COST_PCT), CharaPassives(), cooldownId, Skip()); // the passives carry the cooldown cut of the hyper passives
     }
 
     // The Inner Ability's Cooldown Skip chance of the character with the client's dice (a fixed seed in a --shot): every cast that starts a cooldown passes it on.
@@ -75,7 +75,7 @@ public partial class MushTownGame
                         SkillNotice($"{wz.Name} can only be used when Ifrit is summoned.");
                         return;
                     }
-                    if (_fighter.SwingDrops(wz)) return; // the user's rule: a swing drops every buff and toggle skill (cast, switch on, switch off); a macro waits for the swing instead (MacroRun.Step)
+                    if (_combat.Fighter.SwingDrops(wz)) return; // the user's rule: a swing drops every buff and toggle skill (cast, switch on, switch off); a macro waits for the swing instead (MacroRun.Step)
                     if (wz.Traits.HasFlag(SkillTraits.Toggle)) // a toggle skill (Mana Overload, Inferno Aura): the key turns it on or off, in any pose, on the ground, a rope or in the air
                     {
                         ToggleSkill(wz);
@@ -84,7 +84,7 @@ public partial class MushTownGame
                     // A damage skill casts, a buff casts its shield (Elemental Adaptation: the layers left, or the cooldown after them, keep a held key from recasting it) or its clock (Epic Adventure: its cooldown does);
                     // a passive (a bound Meditation of an old save too) and the move Mana Wave are ignored.
                     if (wz.Kind == WzSkillData.KindActive && wz.Common.ContainsKey("damage") && _mover.Climb == null
-                        && _fighter.AttackLock <= 0 && HasJudge() && (!wz.Traits.HasFlag(SkillTraits.PoolTotem) || SceneMath.GroundBelow(_map.Footholds, (int)ToxinPoolLayout.TotemX(_mover.X, _mover.FacingRight), (int)_mover.Y) != null) && TryPayWzSkill(wz)) // a totem needs floor under it, in front of the caster (the server puts it there): no floor, no cast and no MP
+                        && _combat.Fighter.AttackLock <= 0 && HasJudge() && (!wz.Traits.HasFlag(SkillTraits.PoolTotem) || SceneMath.GroundBelow(_mapSession.Map.Footholds, (int)ToxinPoolLayout.TotemX(_mover.X, _mover.FacingRight), (int)_mover.Y) != null) && TryPayWzSkill(wz)) // a totem needs floor under it, in front of the caster (the server puts it there): no floor, no cast and no MP
                         CastWzActive(wz);
                     else if (wz.Kind == WzSkillData.KindBuff)
                         CastBuff(wz);
@@ -106,14 +106,14 @@ public partial class MushTownGame
     private void CastTeleport(WzSkillData wz)
     {
         var (horizontal, vertical) = WzSkillStats.TeleportReach(_wzSkills); // Teleport's distances plus Teleport Boost's
-        var land = TeleportRules.ForKeys(_map, _mover.X, _mover.Y, _upNow, _downNow, _dirNow, horizontal, vertical);
+        var land = TeleportRules.ForKeys(_mapSession.Map, _mover.X, _mover.Y, _upNow, _downNow, _dirNow, horizontal, vertical);
         if (land is not { } to || !TryPayWzSkill(wz)) return;
         if (_mover.Climb != null && !_upNow && !_downNow) _mover.FacingRight = _dirNow > 0; // the facing does not follow the keys on a ladder: turn to the cast
         _mover.Land(to.X, to.Y, to.Ground);
         SpawnCastFx(wz.SkillId, _mover.X, _mover.Y, _mover.FacingRight);
         if (_network.Client != null && _network.Client.Connected)
         {
-            _network.SendState(_mapId, _mover.X, _mover.Y, Net.ActionCode(_mover.Action), (byte)_frame, _mover.FacingRight, OwnFaded, _death.Dead);
+            _network.SendState(_mapSession.Id, _mover.X, _mover.Y, Net.ActionCode(_mover.Action), (byte)_combat.Frame, _mover.FacingRight, OwnFaded, _combat.Death.Dead);
             _network.SendSkillCast(wz.SkillId, 0);
         }
         if (WzLv(_wzSkills[WzSkillData.TeleportMastery]) > 0) CastTeleportMastery();
@@ -137,13 +137,13 @@ public partial class MushTownGame
             if (_network.Client != null && _network.Client.Connected) _network.SendSkillCast(wz.SkillId, 0);
             return;
         }
-        var land = BlinkRules.RandomLanding(_map, Random.Shared);
+        var land = BlinkRules.RandomLanding(_mapSession.Map, Random.Shared);
         if (land is not { } to || !TryPayWzSkill(wz)) return;
         _mover.Land(to.X, to.Y, to.Ground);
         SpawnCastFx(wz.SkillId, _mover.X, _mover.Y, _mover.FacingRight);
         if (_network.Client != null && _network.Client.Connected)
         {
-            _network.SendState(_mapId, _mover.X, _mover.Y, Net.ActionCode(_mover.Action), (byte)_frame, _mover.FacingRight, OwnFaded, _death.Dead);
+            _network.SendState(_mapSession.Id, _mover.X, _mover.Y, Net.ActionCode(_mover.Action), (byte)_combat.Frame, _mover.FacingRight, OwnFaded, _combat.Death.Dead);
             _network.SendSkillCast(wz.SkillId, 0);
         }
     }
@@ -156,11 +156,11 @@ public partial class MushTownGame
         var wz = _wzSkills[WzSkillData.TeleportMastery];
         int pct = (int)wz.Value("damage", wz.MaxLevel);
         if (_network.Client != null && _network.Client.Connected) _network.SendSkillCast(wz.SkillId, pct);
-        else if (_localWorld != null)
+        else if (_mapSession.Local != null)
         {
-            foreach (var h in _localWorld.SkillStrike(_mapId, _mover.X, _mover.Y, _mover.FacingRight, Random.Shared, CurrentBuild(), wz.SkillId, pct))
+            foreach (var h in _mapSession.Local.SkillStrike(_mapSession.Id, _mover.X, _mover.Y, _mover.FacingRight, Random.Shared, CurrentBuild(), wz.SkillId, pct))
                 ApplyHit(h.Uid, h.Damage, h.HpLeft, true, h.Exp, h.Skill, h.Crit, h.Settle, h.MpGain);
-            DrainDrops(_localWorld);
+            DrainDrops(_mapSession.Local);
         }
     }
 
@@ -177,7 +177,7 @@ public partial class MushTownGame
     // the fastest fall (px per second); time 5 is seconds. w 180 is not used.
     private void UpdateManaWave(bool freshAlt, bool up)
     {
-        if (!freshAlt || _mover.Climb != null || _fighter.AttackLock > 0 || !_wzSkills.TryGetValue(WzSkillData.ManaWave, out var wave)) return;
+        if (!freshAlt || _mover.Climb != null || _combat.Fighter.AttackLock > 0 || !_wzSkills.TryGetValue(WzSkillData.ManaWave, out var wave)) return;
         if (up)
         {
             if (!_air.CanBoost || !TryPayWzSkill(wave)) return;
@@ -192,7 +192,7 @@ public partial class MushTownGame
         EnsureSkillFramesLoaded(WzSkillData.ManaWave); // the slow fall's bubble and end live in the child: bring them up if the loader has not
         var hold = FloatWz;
         int lv = wave.MaxLevel; // the skill stands at its max level; the child has no level of its own to learn
-        if (!_skillCost.Pay(chara, hold, lv, _fighter.Cooldowns, skip: Skip())) return;
+        if (!_skillCost.Pay(chara, hold, lv, _combat.Fighter.Cooldowns, skip: Skip())) return;
         _air.Float((float)hold.Value("time", lv), (float)hold.Value("v", lv), (float)hold.Value("u", lv), bubble: true);
     }
 
@@ -215,10 +215,10 @@ public partial class MushTownGame
     // plays the same 5thErdaShower body action and sends the fountain's own id: the server puts the fixed summon in front of the caster.
     private void CastFountain(WzSkillData shower, WzSkillData fountain)
     {
-        if (_mover.Climb != null || _fighter.AttackLock > 0 || !HasJudge()) return;
+        if (_mover.Climb != null || _combat.Fighter.AttackLock > 0 || !HasJudge()) return;
         int level = WzLv(shower);
         float x = fountain.SummonX(_mover.X, _mover.FacingRight);
-        if (level <= 0 || SceneMath.GroundBelow(_map.Footholds, (int)x, (int)_mover.Y) == null) return;
+        if (level <= 0 || SceneMath.GroundBelow(_mapSession.Map.Footholds, (int)x, (int)_mover.Y) == null) return;
         if (!TryPayWzSkill(fountain, level, shower.SkillId)) return;
         string action = RollSwing();
         var script = fountain.Script.Count > 0 ? fountain.Script : shower.Script;
@@ -227,13 +227,13 @@ public partial class MushTownGame
         SpawnCastFx(fountain.SkillId, _mover.X, _mover.Y, _mover.FacingRight);
         int pct = (int)fountain.Value("damage", level);
         if (_network.Client != null && _network.Client.Connected) _network.SendSkillCast(fountain.SkillId, pct);
-        else if (_localWorld != null)
+        else if (_mapSession.Local != null)
         {
-            foreach (var h in _localWorld.SkillStrike(_mapId, _mover.X, _mover.Y, _mover.FacingRight, Random.Shared, CurrentBuild(), fountain.SkillId, pct))
+            foreach (var h in _mapSession.Local.SkillStrike(_mapSession.Id, _mover.X, _mover.Y, _mover.FacingRight, Random.Shared, CurrentBuild(), fountain.SkillId, pct))
                 ApplyHit(h.Uid, h.Damage, h.HpLeft, true, h.Exp, h.Skill, h.Crit, h.Settle, h.MpGain);
-            SpawnLaunches(_localWorld);
-            ApplyWorldFx(_localWorld);
-            DrainDrops(_localWorld);
+            SpawnLaunches(_mapSession.Local);
+            ApplyWorldFx(_mapSession.Local);
+            DrainDrops(_mapSession.Local);
         }
     }
 
@@ -242,13 +242,13 @@ public partial class MushTownGame
     {
         int pct = (int)wz.Value("damage", CurrentBuild()); // the level of the caster's Build (a V skill: its node's level)
         if (_network.Client != null && _network.Client.Connected) _network.SendSkillCast(wz.SkillId, pct);
-        else if (_localWorld != null)
+        else if (_mapSession.Local != null)
         {
-            foreach (var h in _localWorld.SkillStrike(_mapId, _mover.X, _mover.Y, _mover.FacingRight, Random.Shared, CurrentBuild(), wz.SkillId, pct))
+            foreach (var h in _mapSession.Local.SkillStrike(_mapSession.Id, _mover.X, _mover.Y, _mover.FacingRight, Random.Shared, CurrentBuild(), wz.SkillId, pct))
                 ApplyHit(h.Uid, h.Damage, h.HpLeft, true, h.Exp, h.Skill, h.Crit, h.Settle, h.MpGain);
-            SpawnLaunches(_localWorld);
-            ApplyWorldFx(_localWorld);
-            DrainDrops(_localWorld);
+            SpawnLaunches(_mapSession.Local);
+            ApplyWorldFx(_mapSession.Local);
+            DrainDrops(_mapSession.Local);
         }
     }
 
@@ -256,7 +256,7 @@ public partial class MushTownGame
     // turns the toggle off and the cast goes without it (the Build is sent first, so the judge sees it off; the same as Inferno Aura at a payment it cannot make).
     private void PayToggleCast(WzSkillData wz)
     {
-        foreach (int id in _fighter.PayListedCast(_save!.Slots[_slot]!, wz, _wzSkills, MaxMpNow(), WzLv))
+        foreach (int id in _combat.Fighter.PayListedCast(_save!.Slots[_slot]!, wz, _wzSkills, MaxMpNow(), WzLv))
             SkillNotice($"{_wzSkills[id].Name} turned off: not enough MP.");
         SyncArcaneBuild();
     }
@@ -265,11 +265,11 @@ public partial class MushTownGame
     // Turning off plays the end art of the aura. The state is the player's own (Fighter.Toggles): a map change keeps it, entering the cash shop turns it off (EnterCashShop), and it holds still while the character is dead (UpdateWorld).
     private void ToggleSkill(WzSkillData wz)
     {
-        bool wasOn = _fighter.Toggles.ContainsKey(wz.SkillId);
-        if (_death.Dead || !wasOn && !HasJudge()) return;
-        if (!_fighter.Toggle(_save?.Slots[_slot], wz, WzLv(wz), Skip()))
+        bool wasOn = _combat.Fighter.Toggles.ContainsKey(wz.SkillId);
+        if (_combat.Death.Dead || !wasOn && !HasJudge()) return;
+        if (!_combat.Fighter.Toggle(_save?.Slots[_slot], wz, WzLv(wz), Skip()))
         {
-            if (!wasOn && WzLv(wz) > 0 && _fighter.Cooldowns.GetValueOrDefault(wz.SkillId) > 0) SkillNotice($"{wz.Name} cannot be turned on while it is cooling down."); // the cooldown is the only reason a learned toggle is refused
+            if (!wasOn && WzLv(wz) > 0 && _combat.Fighter.Cooldowns.GetValueOrDefault(wz.SkillId) > 0) SkillNotice($"{wz.Name} cannot be turned on while it is cooling down."); // the cooldown is the only reason a learned toggle is refused
             return;
         }
         PlaySfx("buff");
@@ -286,9 +286,9 @@ public partial class MushTownGame
     // The toggles that are on, one step: the MP they pay, the pulses that came due and the ones the MP ran out for (their aura goes out).
     private void UpdateToggles(float dtMs)
     {
-        _fighter.TickToggles(dtMs, _save?.Slots[_slot], _wzSkills);
-        foreach (int id in _fighter.PulsesDue) PulseToggle(_wzSkills[id]);
-        foreach (int id in _fighter.TogglesEnded) SpawnAuraEnd(_wzSkills[id]);
+        _combat.Fighter.TickToggles(dtMs, _save?.Slots[_slot], _wzSkills);
+        foreach (int id in _combat.Fighter.PulsesDue) PulseToggle(_wzSkills[id]);
+        foreach (int id in _combat.Fighter.TogglesEnded) SpawnAuraEnd(_wzSkills[id]);
     }
 
     // One pulse of a toggle skill that is on: its burst plays here and on the others' screens (the cast message), and the server judges the box.
@@ -310,9 +310,9 @@ public partial class MushTownGame
     private void CastTimedBuff(WzSkillData wz)
     {
         var chara = _save?.Slots[_slot];
-        if (!_fighter.TryCastTimedBuff(_skillCost, chara, wz, WzLv(wz), CharaPassives(), (int)_stats.IntValue(StatKey.BUFF_DURATION_PCT), Skip()))
+        if (!_combat.Fighter.TryCastTimedBuff(_skillCost, chara, wz, WzLv(wz), CharaPassives(), (int)_stats.IntValue(StatKey.BUFF_DURATION_PCT), Skip()))
         {
-            if (WzLv(wz) > 0 && chara != null && _fighter.Cooldowns.GetValueOrDefault(wz.SkillId) <= 0 && wz.Common.ContainsKey("hpCon") && chara.Hp <= wz.Value("hpCon", WzLv(wz))) SkillNotice($"{wz.Name} needs more than {wz.Value("hpCon", WzLv(wz))} HP."); // a timed buff that costs HP is refused with the HP not above its cost
+            if (WzLv(wz) > 0 && chara != null && _combat.Fighter.Cooldowns.GetValueOrDefault(wz.SkillId) <= 0 && wz.Common.ContainsKey("hpCon") && chara.Hp <= wz.Value("hpCon", WzLv(wz))) SkillNotice($"{wz.Name} needs more than {wz.Value("hpCon", WzLv(wz))} HP."); // a timed buff that costs HP is refused with the HP not above its cost
             return;
         }
         PlaySfx("buff");
@@ -327,7 +327,7 @@ public partial class MushTownGame
     private void CastShield(WzSkillData wz)
     {
         var chara = _save?.Slots[_slot];
-        if (!_fighter.TryCastShield(_skillCost, chara, wz, WzLv(wz))) return;
+        if (!_combat.Fighter.TryCastShield(_skillCost, chara, wz, WzLv(wz))) return;
         _combat.StartScriptLock(wz.Script, AttackScale()); // the cast poses WZ elementalAdaptingFP and locks the character for it, like a swing
         PlaySfx("buff");
         SpawnCastFx(wz.SkillId, _mover.X, _mover.Y, _mover.FacingRight);
@@ -339,7 +339,7 @@ public partial class MushTownGame
     private bool BlockStatus()
     {
         var wz = _wzSkills[WzSkillData.ElementalAdaptation];
-        if (_save?.Slots[_slot] is not { } chara || !_fighter.TryBlockStatus(chara, wz, WzLv(wz), (int)MaxMpNow(), Skip())) return false;
+        if (_save?.Slots[_slot] is not { } chara || !_combat.Fighter.TryBlockStatus(chara, wz, WzLv(wz), (int)MaxMpNow(), Skip())) return false;
         SpawnBlockFx(wz, _mover.X, _mover.Y, _mover.FacingRight);
         if (_network.Client != null && _network.Client.Connected) _network.SendSkillCast(wz.SkillId, Net.BlockPct);
         return true;

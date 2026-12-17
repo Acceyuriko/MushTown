@@ -59,7 +59,7 @@ public partial class MushTownGame
     {
         var chara = _save!.Slots[_slot]!;
         _questLog.Sync(chara); // slot switches swap the chara: rebuild live states from the save
-        if (chara.Map != _mapId) LoadMapData(chara.Map);
+        if (chara.Map != _mapSession.Id) LoadMapData(chara.Map);
         if (chara.X != null && chara.Y != null)
         {
             _mover.X = chara.X.Value;
@@ -99,9 +99,9 @@ public partial class MushTownGame
     {
         var chara = _save!.Slots[_slot]!;
         GameLog($"{chara.Name} entered the game ({_pendingMode})");
-        _mapSession.Local = null; _localCashDrops.Clear(); ClearMobs(); ClearDrops(); DropNumbers(); DropFx(); _fighter.Reset(); _hiddenSummons.Clear(); _hurt.Clear(); // net: the server pushes mobs
+        _mapSession.StopLocal(); _localCashDrops.Clear(); ClearMobs(); ClearDrops(); DropNumbers(); DropFx(); _combat.Fighter.Reset(); _combat.HiddenSummons.Clear(); _combat.Hurt.Clear(); // net: the server pushes mobs
         var kb = _readKeyboard(); // menu trips don't track game keys: seed edges from live state
-        _input.Seed(kb);
+        _hud.Input.Seed(kb);
         ReseedPortalState(); // the arrival spot, not the old one
         RefreshStats(); // a new character's FullPool must be real before the first frame draws (Update only clamps one frame later)
         ClampPoolsToMax();
@@ -130,7 +130,7 @@ public partial class MushTownGame
         _network.Clear();
         ClearPeers();
         ClearParty(); // the party dies with the session (the members, the ask and the chat target)
-        _mapSession.Local = null;
+        _mapSession.StopLocal();
         _localCashDrops.Clear();
         ClearMobs();
         ClearDrops();
@@ -152,12 +152,12 @@ public partial class MushTownGame
         // keep its wheel baseline across the character screen.
         CloseAllWindows();
         ClearHeld(); // a target a click picked up does not follow the character out
-        _macro.Stop(); // a running macro does not follow the character out
+        _combat.Macro.Stop(); // a running macro does not follow the character out
         _talkKey = ""; _questKey = ""; _qhBuiltKey = ""; _qhHidden = false; _qhListOpen = true; _qhCount = 0; _qhPos = QuestHelperLayoutPos(); _qhDrag = null; // cached helper rows die with the char
         _questBuilt = false; _questBuiltKey = ""; _questSel = 0; _questDetail = null; _questDragged = false; _questPos = new Point(0, 0); _showQuest = false; // the next character starts with a closed, unselected window
         for (int i = 0; i < _questGroupOpen.Length; i++) _questGroupOpen[i] = true;
         DropFx();
-        _fighter.Reset(); _hiddenSummons.Clear();
+        _combat.Fighter.Reset(); _combat.HiddenSummons.Clear();
         ZeroCamera(); // no map behind the select screen anymore
         var kb = _readKeyboard(); // held Enter/Back must not fall through as a fresh press
         _enterWasDown = kb.IsKeyDown(Keys.Enter);
@@ -194,7 +194,7 @@ public partial class MushTownGame
         if (_shot.Path != null || _save == null || _screen != Screen.Game) return;
         var chara = _save.Slots[_slot]!;
         if (returnHand && !WornHeld) _hand.Return(); // the held cell preview clears (a worn piece in hand stays: its box keeps it, a save changes nothing about it); bag counts never moved (the hand is never saved)
-        chara.Map = _mapId;
+        chara.Map = _mapSession.Id;
         chara.X = (int)Math.Floor(_mover.X);
         chara.Y = (int)Math.Floor(_mover.Y);
         _store.Save(_savesPath);

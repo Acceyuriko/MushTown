@@ -252,12 +252,12 @@ public partial class MushTownGame
 
     private void MenuKeys(KeyboardState kb)
     {
-        bool left = FreshKey(kb, Keys.Left, ref _menuLeftWasDown);
-        bool right = FreshKey(kb, Keys.Right, ref _menuRightWasDown);
-        bool up = FreshKey(kb, Keys.Up, ref _menuUpWasDown);
-        bool down = FreshKey(kb, Keys.Down, ref _menuDownWasDown);
-        bool tab = FreshKey(kb, Keys.Tab, ref _menuTabWasDown);
-        bool enter = FreshKey(kb, Keys.Enter, ref _menuEnterWasDown);
+        bool left = HudSession.Edge(kb.IsKeyDown(Keys.Left), ref _menuLeftWasDown);
+        bool right = HudSession.Edge(kb.IsKeyDown(Keys.Right), ref _menuRightWasDown);
+        bool up = HudSession.Edge(kb.IsKeyDown(Keys.Up), ref _menuUpWasDown);
+        bool down = HudSession.Edge(kb.IsKeyDown(Keys.Down), ref _menuDownWasDown);
+        bool tab = HudSession.Edge(kb.IsKeyDown(Keys.Tab), ref _menuTabWasDown);
+        bool enter = HudSession.Edge(kb.IsKeyDown(Keys.Enter), ref _menuEnterWasDown);
         if (!_menuWindow.Show || _talkNpc != 0 || _uiScene.ModalOpen) return; // a talk bubble or a confirmation box covers the menu: it owns the keys
         if (left) _menuWindow.MoveCursor(-1, 0);
         if (right || tab) _menuWindow.MoveCursor(1, 0);

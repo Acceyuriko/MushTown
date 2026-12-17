@@ -47,11 +47,11 @@ public partial class MushTownGame
     {
         if (_shot.Path == null && !_bgmStarted) return; // the first frame is not on the screen yet: Update starts the track after it (the window and the music come up together)
         bool inGame = _screen == Screen.Game;
-        string key = _cashShopScene ? SoundKey.CashShop : inGame ? SoundKey.FromBgm(_map.Info.Bgm) : SoundKey.Login;
+        string key = _cashShopScene ? SoundKey.CashShop : inGame ? SoundKey.FromBgm(_mapSession.Map.Info.Bgm) : SoundKey.Login;
         if (key == "")
-            throw new InvalidDataException($"map {_mapId} has a bad bgm '{_map.Info.Bgm}'");
+            throw new InvalidDataException($"map {_mapSession.Id} has a bad bgm '{_mapSession.Map.Info.Bgm}'");
         if (!_bgm.Play(key)) return;
-        GameLog($"bgm: {(_cashShopScene ? "Sound/BgmUI.img/CashShop" : inGame ? _map.Info.Bgm : "Sound/BgmUI.img/Title")}");
+        GameLog($"bgm: {(_cashShopScene ? "Sound/BgmUI.img/CashShop" : inGame ? _mapSession.Map.Info.Bgm : "Sound/BgmUI.img/Title")}");
     }
 
     internal void PlaySfx(string key)

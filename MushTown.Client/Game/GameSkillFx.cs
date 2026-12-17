@@ -55,8 +55,8 @@ public partial class MushTownGame
 
     private void DrawAuraLayers(bool behind)
     {
-        if (_shot.NoFx || _death.Dead) return;
-        foreach (var (id, clock) in _fighter.Toggles)
+        if (_shot.NoFx || _combat.Death.Dead) return;
+        foreach (var (id, clock) in _combat.Fighter.Toggles)
         {
             var wz = _wzSkills[id];
             foreach (string layer in new[] { "", "0" })
@@ -275,7 +275,7 @@ public partial class MushTownGame
     // pictures fall from the upper right; 未核实: WZ gives no facing for it, so it is not mirrored). The damage comes as a MobHit of the passive when it lands. Only call this outside the tree step.
     private void ApplyMeteorDrop(MeteorDropEvent e)
     {
-        if (e.Map != _mapId) return; // another map's meteor: not shown here
+        if (e.Map != _mapSession.Id) return; // another map's meteor: not shown here
         var art = _wzSkills[WzSkillData.MeteorPassive].Art[$"drop{e.Variant}"];
         var fx = TakeFx();
         fx.Frames = art.Frames;

@@ -10,7 +10,7 @@ public partial class MushTownGame
     private static readonly Color HurtPurple = new(200, 130, 255);
 
     // Drawn see-through (Ethereal Form runs), here and, through the State flag, on the other screens. The dead are drawn as ghosts: no see-through (the buff itself runs on, like every timed buff).
-    private bool OwnFaded => _fighter.Invincible && !_death.Dead;
+    private bool OwnFaded => _combat.Fighter.Invincible && !_combat.Death.Dead;
 
     // The player id the world knows this player by: the server's, or 0 in the local world.
     private int MyId => _network.Client != null && _network.Client.Connected ? _network.Client.PlayerId : 0;
@@ -28,7 +28,7 @@ public partial class MushTownGame
     private bool ApplyHurt(long mobAtk, int mobUid, int mobId, double? dodgeRoll = null)
     {
         var chara = _save?.Slots[_slot];
-        if (chara == null || !_hurt.CanBeHit(_death.Dead, _fighter.Invincible)) return false; // CLI sessions have no one to hurt, a tombstone cannot be hit, and an invincible player (the second after a hit, Ethereal Form) is not hit (so no dodge either)
+        if (chara == null || !_combat.Hurt.CanBeHit(_combat.Death.Dead, _combat.Fighter.Invincible)) return false; // CLI sessions have no one to hurt, a tombstone cannot be hit, and an invincible player (the second after a hit, Ethereal Form) is not hit (so no dodge either)
         var mob = _mobData[mobId];
         if (mobAtk > 0 && (dodgeRoll ?? _rng.NextDouble()) * 100.0
             < MobTouch.DodgeChance(_stats.IntValue(StatKey.DEX), _stats.IntValue(StatKey.LUK), mob.Acc, mob.Level, chara.Level))
@@ -36,12 +36,12 @@ public partial class MushTownGame
             var miss = TakeNumber();
             miss.Text = "Miss"; miss.Skin = FloatingNumber.HurtSkin;
             miss.X = _mover.X; miss.Y = _mover.Y - 90;
-            _hurt.Dodge(); // the invincible time of a hit, without its pose
+            _combat.Hurt.Dodge(); // the invincible time of a hit, without its pose
             return false;
         }
         long damage = mobAtk <= 0 ? 0 : DamageChain.TakenDamage(_stats,
-            MobTouch.Damage(mobAtk, mob.Level, chara.Level, OwnDef(), _map.Info.BarrierArc, PlayerArc, _rng.NextDouble()));
-        long dealt = _hurt.Apply(chara, damage, MagicGuardPct(chara)); // Magic Guard: MP pays its share, HP the rest
+            MobTouch.Damage(mobAtk, mob.Level, chara.Level, OwnDef(), _mapSession.Map.Info.BarrierArc, PlayerArc, _rng.NextDouble()));
+        long dealt = _combat.Hurt.Apply(chara, damage, MagicGuardPct(chara)); // Magic Guard: MP pays its share, HP the rest
         if (dealt == 0) return false; // invincible or harmless touch: no number, no death
         var num = TakeNumber();
         num.Text = dealt.ToString(); num.Skin = FloatingNumber.HurtSkin;
@@ -64,24 +64,15 @@ public partial class MushTownGame
 
     // The hit pose loops the two alert frames of the WZ invincible action
     // (frame 1 for 90ms, frame 0 for 360ms), counted in game frames: 5 + 22.
-    private int HurtFrame() => _hurt.ElapsedFrames % 27 < 5 ? 1 : 0;
+    private int HurtFrame() => _combat.Hurt.ElapsedFrames % 27 < 5 ? 1 : 0;
 
     // Purple on the first flash step, normal on the next, for the whole hurt state (nothing hurts while Ethereal Form runs: that look is the see-through draw, DrawAvatarFaded).
     private Color? HurtTint =>
-        _hurt.HitShown && (_hurt.ElapsedFrames / HurtGuard.FlashFrames & 1) == 0 ? HurtPurple : null;
+        _combat.Hurt.HitShown && (_combat.Hurt.ElapsedFrames / HurtGuard.FlashFrames & 1) == 0 ? HurtPurple : null;
 
     // The server owns quests only on a live link (dropped links go solo and
     // trust the save again, like movement and drops).
-    private bool QuestServer() => _network.Client != null && _network.Client.Connected && _localWorld == null;
-
-    // One fresh edge for a key (Esc, the MENU arrows).
-    private static bool FreshKey(KeyboardState kb, Keys key, ref bool was)
-    {
-        bool down = kb.IsKeyDown(key);
-        bool fresh = down && !was;
-        was = down;
-        return fresh;
-    }
+    private bool QuestServer() => _network.Client != null && _network.Client.Connected && _mapSession.Local == null;
 
     // Our look, so peers draw our skin, hair, face and worn pieces (CLI
     // sessions have no chara: skip). Wearing a new piece loads its doll textures now.

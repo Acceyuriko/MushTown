@@ -37,7 +37,6 @@ public sealed class MacroRun : Component
 // The macros of the character: the list window edits them, a bound key runs one.
 public partial class MushTownGame
 {
-    private MacroRun _macro => _combat.Macro;
     private (int Macro, int Slot)? _heldMacroSlot; // the macro slot the skill in hand came from: a click on the world clears it
 
     private MacroWindow _macroWindow = null!;
@@ -93,7 +92,7 @@ public partial class MushTownGame
     {
         bool paused = EnhancementInputLocked;
         _combat.StepMacro(paused, paused ? WorldInputBlocked : blocked, Chara,
-            chara => _input.MacroStarts(macro => chara.Macros?[macro].Any(skill => _wzSkills.TryGetValue(skill, out var wz) && wz.TurnedOverByPress) == true),
+            chara => _hud.Input.MacroStarts(macro => chara.Macros?[macro].Any(skill => _wzSkills.TryGetValue(skill, out var wz) && wz.TurnedOverByPress) == true),
             CastSkill);
     }
 }

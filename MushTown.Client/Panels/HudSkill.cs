@@ -200,14 +200,14 @@ public partial class MushTownGame
     // The countdown of a skill, for the skill window, the quick slots and the key window: the cooldown left while it runs, else nothing. The fighter keeps only what is left: the whole time comes
     // from the data, and only when something is left (an id with nothing running, a default passive (0) or an old key id, asks the data nothing).
     internal SkillTimer TimerOf(int id) =>
-        _fighter.Cooldowns.TryGetValue(id, out float cd) && cd > 0
+        _combat.Fighter.Cooldowns.TryGetValue(id, out float cd) && cd > 0
             ? new SkillTimer(cd, SkillCost.CutMs(SkillCost.CooldownMs(_wzSkills[id], WzLv(_wzSkills[id]), CharaPassives()), CdrSeconds)) // the whole time the cast started (the Cooldown Reduction seconds cut it)
             : default;
 
     // The wheel scrolls the cells while the mouse is over the window: one notch is one row.
     private void UpdateSkillWheel()
     {
-        int wheel = _input.Wheel;
+        int wheel = _hud.Input.Wheel;
         bool over = _showSkill && RootOf(_uiScene.Hovered) == _skillHost;
         if (!over) { _skillWheel = wheel; return; }
         int notches = (wheel - _skillWheel) / 120;

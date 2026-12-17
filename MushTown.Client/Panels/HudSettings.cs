@@ -23,7 +23,7 @@ public partial class MushTownGame
 
     private bool CanChangeWorldRates => _network.Server != null || _network.Client?.Connected != true;
     private WorldRates? CurrentWorldRates => _network.Server?.Rates ??
-        (_network.Client?.Connected == true ? _network.Client.Rates : _localWorld?.Rates ?? _settings.Rates);
+        (_network.Client?.Connected == true ? _network.Client.Rates : _mapSession.Local?.Rates ?? _settings.Rates);
 
     private void SetWorldRates(WorldRates rates)
     {
@@ -36,7 +36,7 @@ public partial class MushTownGame
                 _settings.Rates = rates;
             }
             else _settings = GameSettings.Save(_settingsPath, settings => settings.Rates = rates);
-            if (_localWorld != null) _localWorld.Rates = rates;
+            if (_mapSession.Local != null) _mapSession.Local.Rates = rates;
             _ratesSaveFailed = false;
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)

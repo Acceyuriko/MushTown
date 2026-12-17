@@ -128,7 +128,7 @@ public partial class MushTownGame
     // one notch is three rows.
     private void UpdateInvWheel(int gx, int gy)
     {
-        int wheel = _input.Wheel;
+        int wheel = _hud.Input.Wheel;
         bool over = _showInv && RootOf(_uiScene.Hovered) == _invHost
             && InvGridScreenRect().Contains(gx, gy);
         if (!over) { _invWheel = wheel; return; }
@@ -259,7 +259,7 @@ public partial class MushTownGame
         _dropQtyMeso = false;
         _dropQtyKind = _hand.Kind!;
         _dropQtyId = _hand.Id;
-        _dropWheel = _input.Wheel;
+        _dropWheel = _hud.Input.Wheel;
         _dropQtyField.SetText("1");
         _dropQtyField.ReplaceOnType = true;
         _dropQtyField.Focus(Keyboard.GetState());
@@ -277,7 +277,7 @@ public partial class MushTownGame
         _dropQtyMeso = true;
         _dropQtyId = 0;
         _dropQtyKind = "";
-        _dropWheel = _input.Wheel;
+        _dropWheel = _hud.Input.Wheel;
         _dropQtyField.SetText("1");
         _dropQtyField.ReplaceOnType = true;
         _dropQtyField.Focus(Keyboard.GetState());
@@ -289,7 +289,7 @@ public partial class MushTownGame
     internal void DropFromBag(CharaSlot chara, string kind, int id, int count, int uid = 0)
     {
         bool online = _network.Client != null && _network.Client.Connected;
-        if (!online && _localWorld == null) return;
+        if (!online && _mapSession.Local == null) return;
         var piece = kind == "equip" ? Inventory.FindBagPiece(chara, uid) : null;
         var cashPiece = kind == "cash" && Inventory.IsCashPiece(id) ? Inventory.FindCashPiece(chara, uid) : null;
         if (kind == "cash" && Inventory.IsCashPiece(id) && (cashPiece == null || cashPiece.ItemId != id)) return;
@@ -323,14 +323,14 @@ public partial class MushTownGame
     private void DropMesos(CharaSlot chara, long amount)
     {
         bool online = _network.Client != null && _network.Client.Connected;
-        if (!online && _localWorld == null) return;
+        if (!online && _mapSession.Local == null) return;
         if (chara.Mesos < amount) return;
         if (online && !_network.SendDropMesos(amount)) return; // send failed: purse stays
         chara.Mesos -= amount;
         if (!online)
         {
-            _localWorld!.DropItem(_mapId, _mover.X, _mover.Y, "", DropKind.Mesos, 0, 0, amount);
-            DrainDrops(_localWorld);
+            _mapSession.Local!.DropItem(_mapSession.Id, _mover.X, _mover.Y, "", DropKind.Mesos, 0, 0, amount);
+            DrainDrops(_mapSession.Local);
         }
         SaveChara();
         LogEvent($"dropped {amount} mesos");
@@ -401,10 +401,10 @@ public partial class MushTownGame
 
     private void UpdateDropPopupWheel()
     {
-        int delta = _input.Wheel - _dropWheel;
-        _dropWheel = _input.Wheel;
+        int delta = _hud.Input.Wheel - _dropWheel;
+        _dropWheel = _hud.Input.Wheel;
         if (delta == 0 || !DropQtyOpen) return;
-        if (!DropQuantityFieldRect().Contains(_input.Mouse)) return;
+        if (!DropQuantityFieldRect().Contains(_hud.Input.Mouse)) return;
         int step = delta / 120;
         if (step == 0) step = Math.Sign(delta);
         _dropQtyField.SetText(Math.Clamp(DropQuantityCount() + step, 1, DropQuantityMax()).ToString());

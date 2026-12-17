@@ -160,7 +160,7 @@ public partial class MushTownGame
                 // A second pickup can arrive before the first bag update:
                 // put the item back on the ground instead of losing it.
                 if (_network.Client != null && _network.Client.Connected) _network.SendDropItem(id, count, tab, piece?.Enhance);
-                else if (_localWorld != null)
+                else if (_mapSession.Local != null)
                 {
                     if (cashPiece != null) DropCashToGround(cashPiece);
                     else DropToGround(tab, id, count, piece);
@@ -175,16 +175,16 @@ public partial class MushTownGame
     // One item of this game's own bag on the local ground. A dropped piece stays on its drop, so whoever picks it up gets the same piece back.
     private void DropToGround(string tab, int id, int count, EquipPiece? piece)
     {
-        var drop = _localWorld!.DropItem(_mapId, _mover.X, _mover.Y, tab, DropKind.Item, id, count, state: piece?.Enhance?.Encode()); // the state is for a replay after a map change
-        DrainDrops(_localWorld);
+        var drop = _mapSession.Local!.DropItem(_mapSession.Id, _mover.X, _mover.Y, tab, DropKind.Item, id, count, state: piece?.Enhance?.Encode()); // the state is for a replay after a map change
+        DrainDrops(_mapSession.Local);
         _drops[drop.Uid].Piece = piece;
     }
 
     private void DropCashToGround(CashPiece piece)
     {
-        var drop = _localWorld!.DropItem(_mapId, _mover.X, _mover.Y, "cash", DropKind.Item, piece.ItemId, 1);
+        var drop = _mapSession.Local!.DropItem(_mapSession.Id, _mover.X, _mover.Y, "cash", DropKind.Item, piece.ItemId, 1);
         _localCashDrops[drop.Uid] = piece;
-        DrainDrops(_localWorld);
+        DrainDrops(_mapSession.Local);
     }
 
     // The drop Z asks for: the nearest resting one inside the judge box that the bag can take (a full bag leaves it on the ground; the client

@@ -89,15 +89,15 @@ public partial class MushTownGame
         }
     }
 
-    // Static per map: draw/click read the NPC views (refs into _map.Npcs,
+    // Static per map: draw/click read the NPC views (refs into _mapSession.Map.Npcs,
     // never copies). Talk ends with the map; missing art fails loud, not at draw.
     private void EndTalkAndCheckNpcs()
     {
         _talkNpc = 0; _talkQuest = 0; _talkReward = 0; _talkPage = 0;
         _showShop = false; _shopQtyId = 0; _shopNotice = ""; _shopQtyField.Unfocus(); // the shop is NPC-bound too: a new map closes it
-        foreach (var s in _map.Npcs)
+        foreach (var s in _mapSession.Map.Npcs)
             if (!_npcs.ContainsKey(s.NpcId))
-                throw new InvalidDataException($"map {_mapId}: npc art {s.NpcId} not exported");
+                throw new InvalidDataException($"map {_mapSession.Id}: npc art {s.NpcId} not exported");
     }
 
     internal string NpcName(int id) => _npcs.TryGetValue(id, out var n) ? n.Name : $"NPC {id}";
@@ -220,16 +220,16 @@ public partial class MushTownGame
             if (_shot.Screen == "questforfeit") AskQuestForfeit(90001);
             return;
         }
-        var npc = _npcArts.FirstOrDefault(a => a.Spawn.NpcId == _shot.Talk)?.Spawn
-            ?? throw new InvalidDataException($"--talk needs NPC {_shot.Talk} on map {_mapId}");
+        var npc = _mapSession.NpcArts.FirstOrDefault(a => a.Spawn.NpcId == _shot.Talk)?.Spawn
+            ?? throw new InvalidDataException($"--talk needs NPC {_shot.Talk} on map {_mapSession.Id}");
         _mover.X = npc.X - 30;
-        _mover.Ground = SceneMath.ArrivalGround(_map.Footholds, (int)_mover.X, npc.Cy)
+        _mover.Ground = SceneMath.ArrivalGround(_mapSession.Map.Footholds, (int)_mover.X, npc.Cy)
             ?? throw new InvalidDataException($"--talk found no ground near NPC {_shot.Talk}");
         _mover.Y = SceneMath.FootholdY(_mover.Ground, (int)_mover.X);
         ResetMotion();
         _mover.FacingRight = true;
         _mover.Action = "stand1";
-        _frame = 0;
+        _combat.Frame = 0;
         _talkNpc = npc.NpcId;
         _talkQuest = 0;
         _talkReward = 0;
@@ -378,7 +378,7 @@ public partial class MushTownGame
         _shopLastAt = 0;
         _shopNotice = "";
         _shopQtyId = 0;
-        _shopWheel = _input.Wheel;
+        _shopWheel = _hud.Input.Wheel;
         _shopBuilt = false;
         _talkNpc = 0; _talkQuest = 0; _talkReward = 0; _talkPage = 0;
         _showShop = true;
@@ -598,23 +598,23 @@ public partial class MushTownGame
             PlaySfx("portal");
             _showQuest = false; // the talk modal takes the screen
             _dragQuest = null;
-            if (map.Id != _mapId) EnterMap(map.Id); // same map: only the player moves
+            if (map.Id != _mapSession.Id) EnterMap(map.Id); // same map: only the player moves
             int x = spawn.X - 30;
             _mover.X = x;
-            _mover.Ground = SceneMath.ArrivalGround(_map.Footholds, x, spawn.Cy);
+            _mover.Ground = SceneMath.ArrivalGround(_mapSession.Map.Footholds, x, spawn.Cy);
             if (_mover.Ground == null)
             {
                 x = spawn.X + 30;
                 _mover.X = x;
-                _mover.Ground = SceneMath.ArrivalGround(_map.Footholds, x, spawn.Cy);
+                _mover.Ground = SceneMath.ArrivalGround(_mapSession.Map.Footholds, x, spawn.Cy);
             }
             if (_mover.Ground == null) throw new InvalidDataException($"quest {quest} has no ground beside NPC {q.Npc0}");
             _mover.Y = SceneMath.FootholdY(_mover.Ground, x);
             _mover.OnTravel();
             _mover.FacingRight = spawn.X > x;
             _mover.Action = "stand1";
-            _frame = 0; _frameMs = 0; _shownAction = "stand1";
-            _fighter.AttackLock = 0;
+            _combat.Frame = 0; _combat.FrameMs = 0; _combat.ShownAction = "stand1";
+            _combat.Fighter.AttackLock = 0;
             ReseedPortalState();
             SnapCamera();
             OpenTalk(q.Npc0);

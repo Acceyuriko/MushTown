@@ -25,7 +25,7 @@ public partial class MushTownGame
 
     // The player as a pet of a peer sees him: the feet of his last State, which way he faces, the ground under them, whether he is on a rope or ladder.
     private PetOwner PeerOwnerNow(PeerArt peer) =>
-        new(peer.X, peer.Y, peer.FacingRight, PetFollow.OwnerGround(_map, peer.X, peer.Y), peer.Action is Net.ActLadder or Net.ActRope);
+        new(peer.X, peer.Y, peer.FacingRight, PetFollow.OwnerGround(_mapSession.Map, peer.X, peer.Y), peer.Action is Net.ActLadder or Net.ActRope);
 
     // One peer's list of pets. The peer exists from his State (a list that comes first is dropped: his next one, at most 500 ms later, follows his State).
     // The views are matched by pet id in the order of the list: a pet taken back leaves, a new one comes up beside him (no burst), the others stay where

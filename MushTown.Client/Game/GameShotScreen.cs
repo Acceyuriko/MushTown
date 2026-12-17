@@ -700,7 +700,7 @@ public partial class MushTownGame
             {
                 // one live peer, so the shot also shows the bar over a head
                 // (left of the party window, so the whole bar is visible)
-                ApplyRemote(new RemoteEvent(false, 2, _mapId, _mover.X - 150, _mover.Y, Net.ActStand, 0, true));
+                ApplyRemote(new RemoteEvent(false, 2, _mapSession.Id, _mover.X - 150, _mover.Y, Net.ActStand, 0, true));
                 PartyHpVisible = true;
                 ShowWindow(HotkeyAction.PartyHp);
             }

@@ -53,13 +53,13 @@ public partial class MushTownGame
 
     // The Empirical Knowledge stacks the local player has on this mob: the local world reads its own status list (the single
     // player is attacker 0); net play reads the marks the server sent to this client only.
-    private int LocalMarkStacks(int uid) => _localWorld != null
-        ? _localWorld.MarkStacks(uid, 0)
+    private int LocalMarkStacks(int uid) => _mapSession.Local != null
+        ? _mapSession.Local.MarkStacks(uid, 0)
         : _markStacks.TryGetValue(uid, out var s) ? s : 0;
 
     // The skills whose DoT is on this mob: the local world reads its own status list; net play reads what the server told (everyone's DoTs, not only mine).
-    private IReadOnlyList<int> LocalDotSkills(int uid) => _localWorld != null
-        ? _localWorld.DotSkills(uid)
+    private IReadOnlyList<int> LocalDotSkills(int uid) => _mapSession.Local != null
+        ? _mapSession.Local.DotSkills(uid)
         : _mobDots.TryGetValue(uid, out var s) ? s : Array.Empty<int>();
 
     // Whether a skill binds its targets (SkillTraits.Bind: Erda Nova): the server sends its status as a MobDotEvent like a DoT.
@@ -132,7 +132,7 @@ public partial class MushTownGame
     private int CurrentDrainLayers()
     {
         if (_shot.Drain >= 0) return _shot.Drain;
-        if (_localWorld != null) return _localWorld.DrainLayers(_mapId, _mover.X, _mover.Y, DrainMaxNow(), 0);
+        if (_mapSession.Local != null) return _mapSession.Local.DrainLayers(_mapSession.Id, _mover.X, _mover.Y, DrainMaxNow(), 0);
         return _drainLayers;
     }
 
@@ -306,11 +306,11 @@ public partial class MushTownGame
         if (settle && mine && !dot && _save?.Slots[_slot] is { Job: StatTables.FirePoisonMage } && _wzSkills.ContainsKey(WzSkillData.ArcaneAim))
         {
             var aim = WzSkillStats.ArcaneAim(_wzSkills);
-            if (_rng.NextDouble() * 100 < aim.prop) _fighter.AddArcaneStack(aim.maxStacks);
+            if (_rng.NextDouble() * 100 < aim.prop) _combat.Fighter.AddArcaneStack(aim.maxStacks);
         }
         if (settle && hpLeft == 0 && mine)
         {
-            GainExp(_localWorld?.KillExp(exp, CurrentBuild()) ?? exp);
+            GainExp(_mapSession.Local?.KillExp(exp, CurrentBuild()) ?? exp);
             if (!QuestServer()) BumpQuestKills(m.Mob); // net kills come back as QuestKill deltas
         }
     }
@@ -341,7 +341,7 @@ public partial class MushTownGame
     {
         foreach (var s in spawns)
         {
-            if (s.Map != _mapId) continue;
+            if (s.Map != _mapSession.Id) continue;
             ApplySpawn(s.Uid, s.Mob, s.X, s.Y, s.MaxHp, s.Hp);
         }
     }
@@ -363,9 +363,9 @@ public partial class MushTownGame
         DropNumbers();
         DropFx();
         _mapSession.EnterLocalMap();
-        foreach (var s in _localWorld!.MobsOn(_mapId))
+        foreach (var s in _mapSession.Local!.MobsOn(_mapSession.Id))
             ApplySpawn(s.Uid, s.Mob, s.X, s.Y, s.MaxHp, s.Hp);
-        foreach (var d in _localWorld!.DropsOn(_mapId))
+        foreach (var d in _mapSession.Local!.DropsOn(_mapSession.Id))
             ApplyDropSpawn(d.Uid, d.X, d.Y, d.FromX, d.FromY, d.Tab, d.Kind, d.Id, d.Count, d.Amount, false, d.State == null ? null : EquipEnhance.Decode(d.State), d.Owner); // a dropped piece keeps its enhancement across a map change
     }
 }

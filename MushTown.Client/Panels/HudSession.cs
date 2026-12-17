@@ -33,7 +33,8 @@ internal sealed class HudSession : Component
 
     internal bool EscEdge(KeyboardState kb) => Edge(kb.IsKeyDown(Keys.Escape), ref EscWasDown);
 
-    private static bool Edge(bool down, ref bool was)
+    // One edge for a button or a key: the first frame it is down. The same rule serves the menu window's arrows.
+    internal static bool Edge(bool down, ref bool was)
     {
         bool edge = down && !was;
         was = down;

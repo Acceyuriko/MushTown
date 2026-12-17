@@ -18,7 +18,7 @@ public partial class MushTownGame
         if (_ropeLift) { CancelRopeLift(); return; } // the key again while rising: cancel, the feet fall
         int lv = WzLv(wz);
         if (lv <= 0) return;
-        var land = RopeLiftRules.Target(_map, _mover.X, _mover.Y, (int)wz.Value("x", lv));
+        var land = RopeLiftRules.Target(_mapSession.Map, _mover.X, _mover.Y, (int)wz.Value("x", lv));
         if (land is not { } to) { SkillNotice($"{wz.Name}: no platform above to lift to."); return; }
         if (!TryPayWzSkill(wz)) return;
         _ropeLift = true;

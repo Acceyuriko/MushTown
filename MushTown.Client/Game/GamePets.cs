@@ -54,7 +54,7 @@ public partial class MushTownGame
     {
         var o = new GameObject();
         var fx = o.Add(new PetTeleportFx()); // stepped before the view, so a teleport started this frame still draws its first frame
-        var view = o.Add(new PetView { Master = master, Map = () => _map, Teleport = fx, Slot = slot, Index = index, Uid = uid, ItemId = itemId, Data = art });
+        var view = o.Add(new PetView { Master = master, Map = () => _mapSession.Map, Teleport = fx, Slot = slot, Index = index, Uid = uid, ItemId = itemId, Data = art });
         var owner = master();
         view.Place(owner, false);
         if (owner.OnRope)
@@ -232,7 +232,7 @@ public partial class MushTownGame
             for (int i = 0; i < frames; i++) TreeUpdate.UpdateObject(peer.Owner, 1f / 60);
         }
         void Send(float x, float y, byte action, byte animFrame) =>
-            ApplyRemote(new RemoteEvent(false, 2, _mapId, x, y, action, animFrame, true));
+            ApplyRemote(new RemoteEvent(false, 2, _mapSession.Id, x, y, action, animFrame, true));
         if (rope)
         {
             Step(1); // onto his back
@@ -250,7 +250,7 @@ public partial class MushTownGame
             for (int i = 0; i < 20; i++)
             {
                 x += 140f / 60;
-                var ground = SceneMath.GroundBelow(_map.Footholds, (int)x, (int)peer.Y - 2) ?? throw new InvalidDataException($"{name} needs the ground under {x}");
+                var ground = SceneMath.GroundBelow(_mapSession.Map.Footholds, (int)x, (int)peer.Y - 2) ?? throw new InvalidDataException($"{name} needs the ground under {x}");
                 Send(x, SceneMath.FootholdY(ground, (int)x), Net.ActWalk, (byte)(i / 6 % 4));
                 Step(1);
             }
@@ -298,21 +298,21 @@ public partial class MushTownGame
         // The feet on the ground under that point, the way a Teleport's land moves them.
         void MoveTo(float x, float y)
         {
-            var ground = SceneMath.GroundBelow(_map.Footholds, (int)x, (int)y) ?? throw new InvalidDataException($"{name} needs the ground under {x}, {y} of its map");
+            var ground = SceneMath.GroundBelow(_mapSession.Map.Footholds, (int)x, (int)y) ?? throw new InvalidDataException($"{name} needs the ground under {x}, {y} of its map");
             _mover.Land(x, SceneMath.FootholdY(ground, (int)x), ground);
         }
         // The player hangs on the map's rope, the way the game puts him on it; the next pet step takes the pets to his back.
         void HangOnRope()
         {
-            var rope = _map.Ladders.FirstOrDefault(l => !l.Ladder) ?? throw new InvalidDataException($"{name} needs a map with a rope");
+            var rope = _mapSession.Map.Ladders.FirstOrDefault(l => !l.Ladder) ?? throw new InvalidDataException($"{name} needs a map with a rope");
             _mover.X = rope.X;
             _mover.Y = (rope.Y1 + rope.Y2) / 2;
             _mover.Climb = rope;
             _mover.Ground = null;
             _mover.ClimbMoving = false;
             _mover.FacingRight = true;
-            _shownAction = _mover.Action = "rope";
-            _frame = 0;
+            _combat.ShownAction = _mover.Action = "rope";
+            _combat.Frame = 0;
         }
         if (name.StartsWith("pet-peer-", StringComparison.Ordinal))
         {
@@ -334,7 +334,7 @@ public partial class MushTownGame
             {
                 var target = row[i * (row.Count - 1) / (_pets.Count - 1)];
                 float x = target.X + 160f + 40f * i;
-                var ground = SceneMath.GroundBelow(_map.Footholds, (int)x, (int)target.Y - 200) ?? throw new InvalidDataException($"{name} needs the ground under {x} of its map");
+                var ground = SceneMath.GroundBelow(_mapSession.Map.Footholds, (int)x, (int)target.Y - 200) ?? throw new InvalidDataException($"{name} needs the ground under {x} of its map");
                 _pets[i].X = x;
                 _pets[i].Y = SceneMath.FootholdY(ground, (int)x);
                 _pets[i].Ground = ground;
@@ -359,7 +359,7 @@ public partial class MushTownGame
             _showInv = true;
             float DropY(float x)
             {
-                var ground = SceneMath.GroundBelow(_map.Footholds, (int)x, (int)_mover.Y) ?? throw new InvalidDataException($"{name} needs the ground under {x}, {_mover.Y} of its map");
+                var ground = SceneMath.GroundBelow(_mapSession.Map.Footholds, (int)x, (int)_mover.Y) ?? throw new InvalidDataException($"{name} needs the ground under {x}, {_mover.Y} of its map");
                 return SceneMath.FootholdY(ground, (int)x);
             }
             float x1 = _mover.X + 70f, x2 = _mover.X + 125f, x3 = _mover.X + 180f;
@@ -453,8 +453,8 @@ public partial class MushTownGame
                 _mover.Update(1f / 60);
                 foreach (var view in _pets) TreeUpdate.UpdateObject(view.Owner, 1f / 60);
             }
-            _shownAction = _mover.Action;
-            _frame = 2; // the walk cycle is a stride on 0 and 2 and the feet together on 1 and 3
+            _combat.ShownAction = _mover.Action;
+            _combat.Frame = 2; // the walk cycle is a stride on 0 and 2 and the feet together on 1 and 3
             SnapCamera();
             return;
         }

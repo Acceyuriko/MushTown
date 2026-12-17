@@ -13,7 +13,7 @@ public partial class MushTownGame
 
     private void PetPickupTick()
     {
-        if (_death.Dead || !HasJudge()) return;
+        if (_combat.Death.Dead || !HasJudge()) return;
         var chara = _save?.Slots[_slot];
         if (chara == null || _pets.Count == 0) return;
         bool wide = PetSetRule.MaxCount(chara, _items) >= 3;
@@ -41,9 +41,9 @@ public partial class MushTownGame
             if (!PetAskLive(_drops[best])) { _drops[best].PetPicker = pet; _drops[best].PetAskMs = _timeMs; } // the first live ask stays: it is the one the server answers
             pet.NextPickupMs = _timeMs + PetPickup.IntervalMs;
             if (_network.Client != null && _network.Client.Connected) _network.SendPetPickup(best, pet.X, pet.Y);
-            else if (_localWorld != null)
+            else if (_mapSession.Local != null)
             {
-                var d = _localWorld.PickupPet(best, _mapId, pet.X, pet.Y, MyId);
+                var d = _mapSession.Local.PickupPet(best, _mapSession.Id, pet.X, pet.Y, MyId);
                 if (d != null) ApplyDropTake(d.Uid, -1, true, d.Kind, d.Id, d.Count, d.Amount);
             }
         }

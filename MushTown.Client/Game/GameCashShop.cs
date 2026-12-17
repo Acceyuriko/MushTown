@@ -15,7 +15,7 @@ public partial class MushTownGame
     {
         CancelRopeLift(); // a rise stops on entering the shop (the same as a toggle turning off)
         _cashShopScene = true;
-        _fighter.Toggles.Clear(); // a toggle skill (Inferno Aura) is turned off by entering the shop (the user's call, 2026-12-01, the same as Ifrit)
+        _combat.Fighter.Toggles.Clear(); // a toggle skill (Inferno Aura) is turned off by entering the shop (the user's call, 2026-12-01, the same as Ifrit)
         ClearHeld(); // first: a worn piece or skin in hand goes back and the equipment window repaints; the Return below takes the rest
         _hand.Return();
         _uiScene.ClearHover();
@@ -28,7 +28,7 @@ public partial class MushTownGame
             ClearMobs();
             ClearDrops();
         }
-        else if (_localWorld == null)
+        else if (_mapSession.Local == null)
         {
             StartLocalWorld(); // a solo session still has a world to tick
         }
@@ -47,7 +47,7 @@ public partial class MushTownGame
             ClearDrops();
             DropNumbers();
             DropFx();
-            _network.SendState(_mapId, _mover.X, _mover.Y, Net.ActStand, 0, _mover.FacingRight, OwnFaded, _death.Dead);
+            _network.SendState(_mapSession.Id, _mover.X, _mover.Y, Net.ActStand, 0, _mover.FacingRight, OwnFaded, _combat.Death.Dead);
         }
         PlayScreenBgm();
     }
@@ -64,10 +64,10 @@ public partial class MushTownGame
             {
                 ClearPeers();
                 ClearParty();
-                if (_localWorld == null) StartLocalWorld();
+                if (_mapSession.Local == null) StartLocalWorld();
             }
         }
-        else if (_localWorld == null)
+        else if (_mapSession.Local == null)
         {
             StartLocalWorld();
         }
@@ -126,14 +126,14 @@ public partial class MushTownGame
     // moving and respawning, but nothing can hit the player who is away.
     private void TickLocalWorld(int dtMs, bool withPlayer)
     {
-        if (_localWorld == null) return;
+        if (_mapSession.Local == null) return;
         var players = new List<(int id, int map, float x, float y)>();
-        if (withPlayer) players.Add((0, _mapId, _mover.X, _mover.Y));
-        var ev = _localWorld.Tick(dtMs, players);
-        _localWorld.DiscardChangeQueues(); // a local world reads stacks and DoT icons from the world, so the queues are not sent anywhere
+        if (withPlayer) players.Add((0, _mapSession.Id, _mover.X, _mover.Y));
+        var ev = _mapSession.Local.Tick(dtMs, players);
+        _mapSession.Local.DiscardChangeQueues(); // a local world reads stacks and DoT icons from the world, so the queues are not sent anywhere
         foreach (var s in ev.Strikes) ApplyHit(s.hit.Uid, s.hit.Damage, s.hit.HpLeft, true, s.hit.Exp, s.hit.Skill, s.hit.Crit, s.hit.Settle, s.hit.MpGain, s.hit.Dot); // the balls that arrived
-        if (ev.Strikes.Count > 0) DrainDrops(_localWorld);
-        ApplyWorldFx(_localWorld); // a ball that landed now may have started Ignite's wall
+        if (ev.Strikes.Count > 0) DrainDrops(_mapSession.Local);
+        ApplyWorldFx(_mapSession.Local); // a ball that landed now may have started Ignite's wall
         foreach (var mv in ev.Moves) ApplyMove(mv.Uid, mv.X, mv.Y, mv.FacingRight);
         foreach (var h in ev.Hurts)
             if (ApplyHurt(h.Damage, h.Uid, h.Mob))
