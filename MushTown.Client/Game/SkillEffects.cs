@@ -1,18 +1,20 @@
 using System.Diagnostics.CodeAnalysis;
 using MushTown.Server;
 using MushTown.Shared;
+using MushTown.Skills;
 
 namespace MushTown.Client;
 
 // The live effect nodes of the skills and their freelists: casts, hit sparks, landing specials, balls and orbs, ground zones, summons, Flame Haze's bursts, Rope Lift's hooks and Poison Chain's crystals.
 // The pools are private: the outside reads the lists (read-only) and spawns and drops through the methods here. Every node is a child of the game's world root, added at its end, so the tree step ticks it in spawn order.
 // The game calls it at the same points as before (spawns from the handlers of the events, DropAll when the map goes, CollectDead in SweepAndLand); it does not tick by itself.
-// Not here: the damage numbers (GameDamageNumbers), the event handlers that mix in game state, the draws.
-internal sealed class SkillEffects : Component
+// Not here: the damage numbers (GameDamageNumbers), the event handlers that mix in game state, the aura of a toggle (it is the Fighter's state, not a pool).
+internal sealed partial class SkillEffects : Component
 {
     private readonly GameObject _world;
     private readonly Dictionary<int, WzSkillData> _wzSkills;
     private readonly Dictionary<int, MobArt> _mobs;
+    private readonly TextureCache _textures;
     private readonly Random _rng;
 
     private readonly List<SkillFx> _fx = new(); // skill effects in flight: casts, hit sparks, landing specials
@@ -30,11 +32,12 @@ internal sealed class SkillEffects : Component
     private readonly List<RopeFx> _ropes = new(); // the hook and chain of each Rope Lift cast on this map (ours and the peers')
     private readonly Stack<RopeFx> _ropePool = new();
 
-    internal SkillEffects(GameObject world, Dictionary<int, WzSkillData> wzSkills, Dictionary<int, MobArt> mobs, Random rng)
+    internal SkillEffects(GameObject world, Dictionary<int, WzSkillData> wzSkills, Dictionary<int, MobArt> mobs, TextureCache textures, Random rng)
     {
         _world = world;
         _wzSkills = wzSkills;
         _mobs = mobs;
+        _textures = textures;
         _rng = rng;
     }
 
@@ -45,6 +48,11 @@ internal sealed class SkillEffects : Component
     internal IReadOnlyList<FlameHazeFx> Haze => _haze;
     internal IReadOnlyList<RopeFx> Ropes => _ropes;
     internal IReadOnlyDictionary<int, SkillFx> Perched => _perched;
+    // What a skill view reads: the same tables and dice the game itself uses.
+    internal IReadOnlyDictionary<int, WzSkillData> WzSkills => _wzSkills;
+    internal IReadOnlyDictionary<int, MobArt> Mobs => _mobs;
+    internal TextureCache Textures => _textures;
+    internal Random Rng => _rng;
 
     // Plays the frames of one WZ art (hit, ball, special) with the origins and delays the WZ gives it.
     internal static List<string> ArtFrames(WzSkillData wz, string art) =>
@@ -77,6 +85,21 @@ internal sealed class SkillEffects : Component
         fx.X = x;
         fx.Y = y;
         fx.FacingRight = true;
+    }
+
+    // The end of a slow fall (WZ 2001012 special: three lists that play together) where the actor is, once. Its art is the
+    // float child of Mana Wave (the start check proves it is there). Only call this outside the tree step (it adds nodes).
+    internal void PlantFloatEnd(float x, float y, bool facingRight)
+    {
+        var floatSkill = _wzSkills[WzSkillData.ManaWave].Children.Single(c => c.SkillId == WzSkillData.ManaWaveFloat);
+        foreach (var art in floatSkill.FloatArt("special"))
+        {
+            var fx = TakeFx();
+            fx.Frames = art.Frames;
+            fx.Origins = art.Origins;
+            fx.Delays = art.Delays;
+            fx.X = x; fx.Y = y; fx.FacingRight = facingRight;
+        }
     }
 
     internal void SpawnOnce(WzSkillData wz, string art, float x, float y, int waitMs)
@@ -228,6 +251,21 @@ internal sealed class SkillEffects : Component
         PoolSweep.DropAll(_haze, _world, _hazePool);
         PoolSweep.DropAll(_ropes, _world, _ropePool);
         _crystals.Clear(); // their nodes went with _fx
+    }
+
+    // The landing special of every ball that arrived this step: one explosion at the end point (also when nothing was
+    // there). The damage numbers come from the judge in the same step or later, never before. It must run before the
+    // sweep takes the arrived ball away (the game calls it at the start of SweepAndLand). Only call this outside the tree step (it adds nodes).
+    internal void SpawnImpacts()
+    {
+        foreach (var b in _balls)
+        {
+            if (!b.Flight!.Arrived) continue;
+            if (ClientSkills.Default.For(b.Skill).Landed(this, b.Flight.ToX, b.Flight.ToY)) continue; // the skill shows its own landing (Flame Haze's bursts)
+            var spark = TakeFx();
+            UseArt(spark, _wzSkills[b.Skill], "special");
+            spark.X = b.Flight.ToX; spark.Y = b.Flight.ToY; spark.FacingRight = true;
+        }
     }
 
     // The dead nodes of every pool, after the tree step. The damage numbers are swept by the game before this.

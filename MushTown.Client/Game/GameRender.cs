@@ -29,7 +29,7 @@ public partial class MushTownGame
             else
             {
                 DrawFloatBubble(_bubble, _mover.X, _mover.Y, _mover.FacingRight); // behind the avatar
-                DrawBehindFx(SkillFx.LocalActor);
+                _effects.DrawBehindFx(SkillFx.LocalActor, _spriteBatch, _camera, _shot.NoFx, _mover.X, _mover.Y, PeerAt);
                 DrawAuraBehind(); // the aura layers with WZ z below 0 (Mana Overload's wings), behind the avatar
                 DrawAvatarFaded(OwnFaded, feetX, feetY, (x, y) => DrawAvatar(x, y, _mover.Action, _combat.Frame, _mover.FacingRight, chara, tint: HurtTint));
             }
@@ -57,7 +57,7 @@ public partial class MushTownGame
                 else
                 {
                     DrawFloatBubble(r.Bubble, r.X, r.Y, r.FacingRight); // behind the avatar
-                    DrawBehindFx(r.Id);
+                    _effects.DrawBehindFx(r.Id, _spriteBatch, _camera, _shot.NoFx, _mover.X, _mover.Y, PeerAt);
                     centerX = DrawAvatarFaded(r.Faded, rx, ry, (x, y) => DrawPeer(x, y, Net.ActionName(r.Action), r.Frame, r.FacingRight,
                         r.Skin, r.Equips, r.CashWorn, r.Hair, r.Face));
                 }
@@ -83,18 +83,21 @@ public partial class MushTownGame
         foreach (var a in _mapSession.NpcArts)
             draws.Add((a.Spawn.Cy, ActorLayer.Npc, () => DrawNpc(a)));
         foreach (var s in _effects.Summons)
-            draws.Add((ActorOrder.Line(s.Y), ActorLayer.Summon, () => DrawSummon(s)));
+            draws.Add((ActorOrder.Line(s.Y), ActorLayer.Summon, () => _effects.DrawSummon(_spriteBatch, _camera, s)));
         foreach (var draw in ActorOrder.BackToFront(draws))
             draw();
 
-        DrawZones(); // the mist rings the caster and lies over the actors (the reference shows them through it)
+        _effects.DrawZones(_spriteBatch, _camera, _shot.NoFx); // the mist rings the caster and lies over the actors (the reference shows them through it)
         DrawMapFront();
-        DrawFx();
-        DrawHaze();
+        _effects.DrawFx(_spriteBatch, _camera, _shot.NoFx, DrawAuras, _mover.X, _mover.Y, PeerAt);
+        _effects.DrawHaze(_spriteBatch, _camera, _shot.NoFx);
         DrawNumbers();
 
         _spriteBatch.End();
     }
+
+    // The feet of a peer by id, for the effects that follow their caster (SkillEffects.FxAnchorAt): null when that actor has no position here.
+    private (float X, float Y)? PeerAt(int id) => _remotes.TryGetValue(id, out var peer) ? (peer.X, peer.Y) : null;
 
     // The red HP bar over a party member's head: the UIParty party gauge.
     // screenX is the peer's center, feetY its feet in screen pixels.

@@ -133,13 +133,6 @@ public partial class MushTownGame
         fx.X = x; fx.Y = y - WzSkillData.ToxinBlastRisePx; fx.FacingRight = true; // in the air, where the server's damage box is centred
     }
 
-    // One summon: the frame of its list that plays, on its WZ origin at the feet (mirrored when it faces right).
-    private void DrawSummon(SummonFx s)
-    {
-        if (!s.Started) return;
-        DrawFxFrame(s.Now.Frames[s.Frame], s.Now.Origins[s.Frame], MathF.Round(s.X), MathF.Round(s.Y), s.FacingRight);
-    }
-
     // A mist a Mist Eruption cast will blow up: its blast art starts on the mist's middle, at the cast. Its frame 0 is a 360 ms blank lead-in (the wind-up);
     // the explosion shows from about 360 ms and is bright a few frames later, while the server damages the mobs at the action's attack frame (420 ms) on the
     // next tick (~520 ms). Only call this outside the tree step (it adds nodes).
@@ -199,22 +192,6 @@ public partial class MushTownGame
         if (!_effects.TakeCrystal(e.Uid, out var gone)) return; // this client never saw it stand (it came into the map after): no end art either
         gone.Owner.Dead = true;
         _effects.Plant(wz.Art[e.State == 2 ? "crystalEnd2" : "crystalEnd"], e.X, e.Y); // endEff2 is the burst, endEff the fade (looked at, 未核实)
-    }
-
-    // The tiles of every zone that has started: each element is a looping WZ frame on its WZ origin (see GroundZoneFx).
-    private void DrawZones()
-    {
-        if (_shot.NoFx) return; // --nofx: the body alone (Flame Haze's mist zone is its skill effect too)
-        foreach (var z in _effects.Zones)
-        {
-            if (!z.Started) continue;
-            for (int i = 0; i < z.Count; i++)
-            {
-                if (!z.Shown[i]) continue;
-                var o = z.Arts[i]!.Origins[z.Frame[i]];
-                _spriteBatch.Draw(_textures[z.Arts[i]!.Frames[z.Frame[i]]], new Vector2(MathF.Round(z.X[i] - _camera.X), MathF.Round(z.Y[i] - _camera.Y)), null, Color.White * z.Opacity, 0, new Vector2(o[0], o[1]), 1, SpriteEffects.None, 0);
-            }
-        }
     }
 
     // The balls and orbs a local world threw at the cast just made (the world's own events later go through ApplyWorldFx).

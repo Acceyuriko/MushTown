@@ -4,8 +4,8 @@ namespace MushTown.Client;
 
 // Rope Lift (WZ 400001000): the client cast, the rise over frames, and the hook and chain. The rules and the timing are RopeLiftRules; the cost and the cooldown are
 // SkillCost (WZ cooltime 3 s, no mpCon). Two parts: the hook flies up to the platform (the feet stay, pose alert 2), then the feet rise straight up to it and land
-// (pose rope 0). The key again while rising cancels (they fall). A hit, death, a map change and the cash shop cancel it. The hook and chain are a RopeFx, drawn in
-// front of everything; the others get one too from the cast message (the target height rides in it).
+// (pose rope 0). The key again while rising cancels (they fall). A hit, death, a map change and the cash shop cancel it. The hook and chain are a RopeFx, drawn by
+// SkillEffects in front of everything; the others get one too from the cast message (the target height rides in it).
 public partial class MushTownGame
 {
     private bool _ropeLift;
@@ -65,25 +65,5 @@ public partial class MushTownGame
         _mover.Ground = null;
         _mover.Vx = 0;
         _mover.Vy = 0;
-    }
-
-    // The hook and chain of every cast on this map, in front of everything: the hook (ball0, its WZ origin on the hook's place), the one-link pictures (ball1) from under
-    // the hook's own chain down to the hand, and the three-link tail (ball2) at the hand. No flip and no turn (the art is not mirrored: it hangs straight).
-    private void DrawRopes()
-    {
-        if (_effects.Ropes.Count == 0) return;
-        var wz = _wzSkills[WzSkillData.RopeLift];
-        var hook = wz.Art["ball0"];
-        var link = wz.Art["ball1"];
-        var tail = wz.Art["ball2"];
-        foreach (var r in _effects.Ropes)
-        {
-            var at = RopeLiftRules.At(r.StartY, r.TargetY, r.AgeMs);
-            int h = FrameAt(hook, r.AgeMs);
-            DrawFxFrame(hook.Frames[h], hook.Origins[h], r.X, at.HookY, false);
-            var (links, tailTop) = RopeLiftRules.Chain(at.HookY + RopeLiftRules.HookChain, at.FeetY - RopeLiftRules.HandDy);
-            foreach (int top in links) DrawFxFrame(link.Frames[0], link.Origins[0], r.X, top + link.Origins[0][1], false);
-            if (tailTop is { } t) DrawFxFrame(tail.Frames[0], tail.Origins[0], r.X, t + tail.Origins[0][1], false);
-        }
     }
 }

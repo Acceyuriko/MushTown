@@ -29,6 +29,13 @@ public class SkillEffectsGameTests
         var chain = new WzSkillData { SkillId = WzSkillData.PoisonChain };
         foreach (var key in new[] { "crystalStart", "crystal", "crystalEnd", "crystalEnd2" }) chain.Art[key] = Art();
         skills[WzSkillData.PoisonChain] = chain;
+        var haze = new WzSkillData { SkillId = WzSkillData.FlameHaze, BallFrames = Art().Frames, SpecialFrames = Art().Frames };
+        haze.Art["ball"] = Art();
+        haze.Art["special"] = Art();
+        skills[WzSkillData.FlameHaze] = haze;
+        var floatSkill = new WzSkillData { SkillId = WzSkillData.ManaWaveFloat };
+        for (int i = 0; i < WzSkillData.FloatLists; i++) floatSkill.Art[$"special{i}"] = new WzArt { Frames = new List<string> { $"fs{i}" }, Origins = new[] { new[] { i, 0 } }, Delays = new[] { 100 } };
+        skills[WzSkillData.ManaWave] = new WzSkillData { SkillId = WzSkillData.ManaWave, Children = { floatSkill } };
         return game;
     }
 
@@ -106,5 +113,142 @@ public class SkillEffectsGameTests
         Assert.IsFalse(fx.TakeCrystal(9, out _));
         Assert.AreEqual(0, fx.Fx.Count);
         Assert.AreEqual(0, fx.Ropes.Count);
+    }
+
+    // SpawnImpacts: a ball still in the air makes nothing; an arrived one plays its special at its end point.
+    [TestMethod]
+    public void SpawnImpacts_ABallInTheAir_MakesNothing()
+    {
+        using var game = NewGame("effects-impacts-air.png");
+        var fx = TestGame.Get<SkillEffects>(game, "_effects");
+        fx.SpawnBall(Ball, 10, 20, 210, 120, 0);
+        fx.SpawnImpacts();
+        Assert.AreEqual(0, fx.Fx.Count);
+    }
+
+    [TestMethod]
+    public void SpawnImpacts_AnArrivedBall_PlaysItsSpecialAtTheEnd()
+    {
+        using var game = NewGame("effects-impacts.png");
+        var fx = TestGame.Get<SkillEffects>(game, "_effects");
+        var ball = fx.SpawnBall(Ball, 10, 20, 210, 120, 0);
+        TreeUpdate.UpdateObject(ball.Owner, 5f); // far longer than the flight: it arrives
+        Assert.IsTrue(ball.Flight!.Arrived);
+        fx.SpawnImpacts();
+        Assert.AreEqual(1, fx.Fx.Count);
+        var spark = fx.Fx[0];
+        Assert.AreEqual((210f, 120f), (spark.X, spark.Y));
+        CollectionAssert.AreEqual(new[] { "s0", "s1" }, spark.Frames);
+        Assert.IsTrue(spark.FacingRight);
+    }
+
+    // Flame Haze shows its own landing (the bursts on the mob): with no mob there, neither the bursts nor the plain special.
+    [TestMethod]
+    public void SpawnImpacts_AFlameHazeBallArrivedWithNoMob_PlaysNeitherTheSpecialNorTheBursts()
+    {
+        using var game = NewGame("effects-impacts-haze.png");
+        var fx = TestGame.Get<SkillEffects>(game, "_effects");
+        TestGame.Get<Dictionary<int, MobArt>>(game, "_mobs").Clear();
+        var ball = fx.SpawnBall(WzSkillData.FlameHaze, 10, 20, 210, 120, 0);
+        TreeUpdate.UpdateObject(ball.Owner, 5f);
+        Assert.IsTrue(ball.Flight!.Arrived);
+        fx.SpawnImpacts();
+        Assert.AreEqual(0, fx.Fx.Count); // the view answered true: the plain special was not played either
+        Assert.AreEqual(0, fx.Haze.Count);
+    }
+
+    // SpawnFloatEnds: our own float ended by the Jump key (or the time limit) plays the end at the feet, facing the mover's way; a landing does not.
+    [DataTestMethod]
+    [DataRow(true)]
+    [DataRow(false)]
+    public void SpawnFloatEnds_Released_PlaysTheEndAtTheFeet(bool facingRight)
+    {
+        using var game = NewGame("effects-float-released.png");
+        var fx = TestGame.Get<SkillEffects>(game, "_effects");
+        var air = TestGame.Get<AirMovement>(game, "_air");
+        var mover = TestGame.Get<PlayerMover>(game, "_mover");
+        mover.X = 123; mover.Y = 456; mover.FacingRight = facingRight;
+        mover.Input = new PlayerInput { JumpHeld = false };
+        air.Float(5, 10, 10);
+        air.Update(0.01f);
+        Assert.AreEqual(FloatEnd.Released, air.EndedBy);
+        EndBubble(game);
+        TestGame.Call(game, "SpawnFloatEnds");
+        Assert.AreEqual(WzSkillData.FloatLists, fx.Fx.Count);
+        foreach (var f in fx.Fx)
+        {
+            Assert.AreEqual((123f, 456f), (f.X, f.Y));
+            Assert.AreEqual(facingRight, f.FacingRight);
+        }
+    }
+
+    [TestMethod]
+    public void SpawnFloatEnds_TimedOut_PlaysTheEnd()
+    {
+        using var game = NewGame("effects-float-timeout.png");
+        var fx = TestGame.Get<SkillEffects>(game, "_effects");
+        var air = TestGame.Get<AirMovement>(game, "_air");
+        var mover = TestGame.Get<PlayerMover>(game, "_mover");
+        mover.Input = new PlayerInput { JumpHeld = true };
+        air.Float(0.001f, 10, 10);
+        air.Update(0.01f);
+        air.Update(0.01f);
+        Assert.AreEqual(FloatEnd.TimedOut, air.EndedBy);
+        EndBubble(game);
+        TestGame.Call(game, "SpawnFloatEnds");
+        Assert.AreEqual(WzSkillData.FloatLists, fx.Fx.Count);
+    }
+
+    [TestMethod]
+    public void SpawnFloatEnds_Landed_DoesNotPlayTheEnd()
+    {
+        using var game = NewGame("effects-float-landed.png");
+        var fx = TestGame.Get<SkillEffects>(game, "_effects");
+        var air = TestGame.Get<AirMovement>(game, "_air");
+        var mover = TestGame.Get<PlayerMover>(game, "_mover");
+        mover.Ground = new FootholdItem();
+        air.Float(5, 10, 10);
+        air.Update(0.01f); // the feet touch ground: the float ends as a landing
+        Assert.AreEqual(FloatEnd.Landed, air.EndedBy);
+        EndBubble(game);
+        TestGame.Call(game, "SpawnFloatEnds");
+        Assert.AreEqual(0, fx.Fx.Count);
+    }
+
+    // A peer has no FloatEnd reason (the pose is all it sends): its end plays only when its fly pose ended into a jump.
+    [TestMethod]
+    public void SpawnFloatEnds_APeer_OnlyWhenItsActionIsJump()
+    {
+        using var game = NewGame("effects-float-peer.png");
+        var fx = TestGame.Get<SkillEffects>(game, "_effects");
+        var remotes = TestGame.Get<Dictionary<int, PeerArt>>(game, "_remotes");
+        var peerObj = new GameObject();
+        var peer = peerObj.Add(new PeerArt(2, new Dictionary<int, AppearanceEvent>()));
+        peerObj.Add(new FloatBubble());
+        remotes[2] = peer;
+        peer.X = 50; peer.Y = 60; peer.FacingRight = true; peer.Action = Net.ActJump;
+        PeerBubbleEnded(peer);
+        TestGame.Call(game, "SpawnFloatEnds");
+        Assert.AreEqual(WzSkillData.FloatLists, fx.Fx.Count);
+        Assert.AreEqual((50f, 60f), (fx.Fx[0].X, fx.Fx[0].Y));
+        Assert.IsTrue(fx.Fx[0].FacingRight);
+        peer.Action = Net.ActStand;
+        PeerBubbleEnded(peer);
+        TestGame.Call(game, "SpawnFloatEnds");
+        Assert.AreEqual(WzSkillData.FloatLists, fx.Fx.Count); // a stand pose: no end
+    }
+
+    // The bubble's one-time end, as the actor's frame step makes it (Active on, then off).
+    private static void EndBubble(MushTownGame game)
+    {
+        var bubble = TestGame.Get<FloatBubble>(game, "_bubble");
+        bubble.Active = true;
+        bubble.Active = false;
+    }
+
+    private static void PeerBubbleEnded(PeerArt peer)
+    {
+        peer.Bubble.Active = true;
+        peer.Bubble.Active = false;
     }
 }

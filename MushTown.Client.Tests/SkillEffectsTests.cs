@@ -51,14 +51,23 @@ public class SkillEffectsTests
         return wz;
     }
 
+    // Mana Wave with its slow-fall child: the three special lists the end effect plays.
+    private static WzSkillData ManaWaveSkill()
+    {
+        var floatSkill = new WzSkillData { SkillId = WzSkillData.ManaWaveFloat };
+        for (int i = 0; i < WzSkillData.FloatLists; i++)
+            floatSkill.Art[$"special{i}"] = new WzArt { Frames = new List<string> { $"fs{i}" }, Origins = new[] { new[] { i, 10 } }, Delays = new[] { 100 } };
+        return new WzSkillData { SkillId = WzSkillData.ManaWave, Children = { floatSkill } };
+    }
+
     // The world has two nodes of its own first (the player, a mob): the effects go after them.
     private static (SkillEffects Fx, GameObject World, GameObject[] Own) Make()
     {
         var world = new GameObject();
         var own = new[] { new GameObject(), new GameObject() };
         foreach (var o in own) world.AddChild(o);
-        var skills = new Dictionary<int, WzSkillData> { [Ball] = BallSkill(), [Wall] = WallSkill(), [WzSkillData.Ifrit] = IfritSkill(), [WzSkillData.FlameHaze] = HazeSkill() };
-        return (new SkillEffects(world, skills, new Dictionary<int, MobArt>(), new Random(1)), world, own);
+        var skills = new Dictionary<int, WzSkillData> { [Ball] = BallSkill(), [Wall] = WallSkill(), [WzSkillData.Ifrit] = IfritSkill(), [WzSkillData.FlameHaze] = HazeSkill(), [WzSkillData.ManaWave] = ManaWaveSkill() };
+        return (new SkillEffects(world, skills, new Dictionary<int, MobArt>(), new TextureCache(null), new Random(1)), world, own);
     }
 
     private static ZoneEvent Zone(int uid, float left = 0, bool gone = false) => new(uid, Wall, 1, left, left + 200, 100, 60000, 0, gone);
@@ -259,6 +268,27 @@ public class SkillEffectsTests
         Assert.IsTrue(fx.TakeCrystal(9, out var got));
         Assert.AreSame(stand, got);
         Assert.IsFalse(fx.TakeCrystal(9, out _));
+    }
+
+    // The end of a slow fall: the three special lists of the float child each plant one node where the actor is, facing the same way,
+    // with that list's own origin and delay.
+    [DataTestMethod]
+    [DataRow(true)]
+    [DataRow(false)]
+    public void PlantFloatEnd_PlantsTheThreeListsAtTheActor(bool facingRight)
+    {
+        var (fx, _, _) = Make();
+        fx.PlantFloatEnd(12, 34, facingRight);
+        Assert.AreEqual(WzSkillData.FloatLists, fx.Fx.Count);
+        for (int i = 0; i < WzSkillData.FloatLists; i++)
+        {
+            var f = fx.Fx[i];
+            CollectionAssert.AreEqual(new[] { $"fs{i}" }, f.Frames);
+            Assert.AreEqual((12f, 34f), (f.X, f.Y));
+            Assert.AreEqual(facingRight, f.FacingRight);
+            CollectionAssert.AreEqual(new[] { i, 10 }, f.Origins![0]); // the WZ origin of this list (ManaWaveSkill)
+            CollectionAssert.AreEqual(new[] { 100 }, f.Delays); // the WZ delay of this list (ManaWaveSkill)
+        }
     }
 
     // The art of a ball and a special is the skill's own lists; every other name is the hit list.

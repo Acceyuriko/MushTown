@@ -32,7 +32,7 @@ public partial class MushTownGame : Game
 
     private SpriteBatch _spriteBatch = null!;
     private readonly ScenePresenter _presenter = new();
-    private readonly SkillEffects _effects; // the effect nodes and their pools (Rope Lift's cancel, the event handlers and the draws stay here)
+    private readonly SkillEffects _effects; // the effect nodes, their pools and their draws (Rope Lift's cancel and the event handlers stay here)
 
     private readonly MapSession _mapSession = new();
     private readonly Dictionary<(int skin, string action), CharaData> _charas = new();
@@ -192,7 +192,7 @@ public partial class MushTownGame : Game
         _flow.Add(_session);
         _flow.Add(_mapSession);
         _flow.Add(_combat);
-        _effects = new SkillEffects(_world, _wzSkills, _mobs, _rng);
+        _effects = new SkillEffects(_world, _wzSkills, _mobs, _textures, _rng);
         _flow.Add(_hud);
         _flow.Add(_presenter);
         _flow.Add(_effects);
@@ -659,7 +659,7 @@ public partial class MushTownGame : Game
         // Before the draw: a corpse and a finished effect both sit on
         // Frame == Frames.Count, and the draw reads that frame. A number does
         // not crash, it just keeps drawing and ageing. All three belong here.
-        SpawnImpacts(); // a ball that arrived explodes (before the sweep takes it away)
+        _effects.SpawnImpacts(); // a ball that arrived explodes (before the sweep takes it away)
         MobArt.CollectDead(_mobs, _world, _markStacks, _mobDots);
         DropArt.CollectDead(_drops, _world);
         PoolSweep.CollectDead(_numbers, _world, _numberPool);
