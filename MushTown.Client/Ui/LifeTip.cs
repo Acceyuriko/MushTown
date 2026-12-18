@@ -85,23 +85,6 @@ public sealed class LifeTip : Component
         }
         scroll.DrawHint(gfx, size, box);
     }
-
-    // The head every tip of the world map shares: the box, the name and the grey
-    // rule under it. The body starts at y and is bodyH tall.
-    public static Rectangle Head(UiGfx gfx, TipAnchor anchor, Texture2D title, int inner, int bodyH, out int y)
-    {
-        int pad = MapLay.Lay.Get("tipPad", 7);
-        int gap = MapLay.Lay.Get("tipGap", 4); // above and below the rule
-        var line = gfx.Tex("ui/wm_tip_line.png");
-        var box = anchor.At(gfx, inner + pad * 2, pad + title.Height + gap + line.Height + gap + bodyH + pad);
-        NineSlice.Draw(gfx, "tip", box);
-        y = box.Y + pad;
-        Text.Draw(gfx.Sb, gfx.Ui, title, new Rectangle(box.X + pad, y, title.Width, title.Height), Color.White);
-        y += title.Height + gap;
-        gfx.Sb.Draw(line, new Rectangle(box.X + pad, y, box.Width - pad * 2, line.Height), Color.White);
-        y += line.Height + gap;
-        return box;
-    }
 }
 
 internal sealed record LifeTipLayout(List<Texture2D> Titles, List<Texture2D> Rows, int Width, int Height,

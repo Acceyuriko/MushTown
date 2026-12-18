@@ -144,31 +144,27 @@ public partial class MushTownGame
 
         int footerY = _settingsLay.Get("footerY", 287), footerH = _settingsLay.Get("footerH", 36);
         var secondary = (new Color(53, 79, 69), new Color(74, 108, 94), new Color(40, 62, 54));
-        AddFooter("Key Bindings", "key", 18, 128, 19, secondary, SettingsLight, OpenKeyWindow);
-        AddFooter("Confirm", "ok", 316, 92, 20,
+        AddFooter("Key Bindings", "key", 18, 128, secondary, SettingsLight, OpenKeyWindow);
+        AddFooter("Confirm", "ok", 316, 92,
             (new Color(155, 206, 127), new Color(182, 224, 155), new Color(123, 174, 96)), SettingsInk, CloseSettings);
-        AddFooter("Cancel", "cancel", 420, 92, 23, secondary, SettingsLight, CancelSettings);
+        AddFooter("Cancel", "cancel", 420, 92, secondary, SettingsLight, CancelSettings);
         _settingsHost.AddChild(body);
         BuildSettingsContent();
 
         void AddTab(SettingsPage page, string label)
         {
             var tab = PanelButton(SettingsTabRect(page), "", () => SelectSettingsPage(page), ButtonKind.Click);
-            tab.Add(new Label(label, _settingsLay.Get("tabLabelX", 13), _settingsLay.Get("tabLabelY", 8),
-                _settingsLay.Get("buttonPx", 14))
-            { Tint = SettingsLight });
+            tab.Add(new Text { Value = () => label, Ink = SettingsLight, Align = TextAlign.Center, Font = LabelFont.Mid });
             body.AddChild(tab);
         }
 
-        void AddFooter(string text, string key, int x, int w, int dx,
+        void AddFooter(string text, string key, int x, int w,
             (Color Normal, Color Hover, Color Pressed) fill, Color ink, Action onClick)
         {
             var button = PanelButton(new Rectangle(_settingsLay.Get(key + "X", x), footerY, _settingsLay.Get(key + "W", w), footerH),
                 "", onClick, ButtonKind.Click);
             button.Add(new Round(buttonRadius, fill.Normal, fill.Hover, fill.Pressed));
-            button.Add(new Label(text, _settingsLay.Get(key + "LabelX", dx), _settingsLay.Get("footerLabelY", 7),
-                _settingsLay.Get("buttonPx", 14))
-            { Tint = ink });
+            button.Add(new Text { Value = () => text, Ink = ink, Align = TextAlign.Center, Font = LabelFont.Mid });
             body.AddChild(button);
         }
     }

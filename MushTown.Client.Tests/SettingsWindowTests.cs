@@ -194,8 +194,12 @@ public class SettingsWindowTests
         return Card(game).Components.OfType<LiveTint>().Select(label => ((Func<(string Text, Color Ink)>)row.GetValue(label)!)().Text).ToArray();
     }
 
+    // The text a button carries: a centred Text (tabs, footer) or a baked Label (title, close).
+    private static string? TextOf(GameObject o) =>
+        o.Get<Text>() is { } text ? text.Value() : o.Get<Label>() is { } label ? Caption(label) : null;
+
     private static GameObject Button(MushTownGame game, string label) =>
-        Frame(game).Children.Single(o => o.Get<Button>() != null && o.Get<Label>() is { } title && Caption(title) == label);
+        Frame(game).Children.Single(o => o.Get<Button>() != null && TextOf(o) == label);
 
     private static void Click(MushTownGame game, string label)
     {

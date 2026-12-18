@@ -94,14 +94,14 @@ public sealed class Fighter : Component
 
     // The key of a toggle skill: on turns it off (always, whatever the cooldown); off turns it on when the skill is learned (lv > 0), its cooldown is over and the MP of its first second is there (paid now; a skill with no mpCon, Mana Overload, costs none,
     // and one with a WZ cooltime starts it now). The MP and pulse numbers are WZ's MaxLevel, like TickToggles. Returns whether the state changed.
-    public bool Toggle(CharaSlot? chara, WzSkillData wz, int lv, CooldownSkip skip = default)
+    public bool Toggle(CharaSlot? chara, WzSkillData wz, int lv, PassiveValues passives = default, CooldownSkip skip = default)
     {
         if (Toggles.Remove(wz.SkillId)) return true;
         if (chara == null || lv <= 0 || Cooldowns.GetValueOrDefault(wz.SkillId) > 0) return false;
         int mp = wz.Common.ContainsKey("mpCon") ? (int)wz.Value("mpCon", wz.MaxLevel) : 0;
         if (chara.Mp < mp) return false;
         chara.Mp -= mp;
-        Cooldowns[wz.SkillId] = SkillCost.Cooldown(wz, SkillCost.CooldownMs(wz, lv), skip);
+        Cooldowns[wz.SkillId] = SkillCost.Cooldown(wz, SkillCost.CooldownMs(wz, lv, passives), skip);
         Toggles[wz.SkillId] = new ToggleClock { PayMs = ToggleMpMs, PulseMs = wz.Common.ContainsKey("subTime") ? (float)wz.Value("subTime", wz.MaxLevel) : 0 };
         return true;
     }
@@ -160,11 +160,11 @@ public sealed class Fighter : Component
     // and ms is the time it really lasts. The order is Will of Erda's immunity (no shield layer is spent), then Elemental Adaptation's
     // shield (TryBlockStatus), then the status resistance cut (StatDisplay.StatusReductionPct: the share the panel shows, not a chance).
     // This entry keeps no list (no player status exists yet: IStatusEffect).
-    public bool TryApplyStatus(int statusResistance, int baseMs, CharaSlot chara, WzSkillData? shieldWz, int shieldLv, int maxMp, out int ms)
+    public bool TryApplyStatus(int statusResistance, int baseMs, CharaSlot chara, WzSkillData? shieldWz, int shieldLv, int maxMp, out int ms, PassiveValues passives = default)
     {
         ms = 0;
         if (StatusImmune) return false;
-        if (shieldWz != null && TryBlockStatus(chara, shieldWz, shieldLv, maxMp)) return false;
+        if (shieldWz != null && TryBlockStatus(chara, shieldWz, shieldLv, maxMp, passives)) return false;
         ms = baseMs * (100 - StatDisplay.StatusReductionPct(statusResistance)) / 100;
         return true;
     }
@@ -172,13 +172,13 @@ public sealed class Fighter : Component
     // The Elemental Adaptation shield layer TryApplyStatus asks for after Will of Erda's immunity: a layer left and WZ x percent of the max MP
     // in the pool (rounded down) make it blocked (true): the MP is paid and a layer is spent; the last layer starts the cooldown. No layer, or
     // not enough MP (WZ does not say what happens then: unverified): not blocked, nothing is paid.
-    public bool TryBlockStatus(CharaSlot chara, WzSkillData wz, int lv, int maxMp, CooldownSkip skip = default)
+    public bool TryBlockStatus(CharaSlot chara, WzSkillData wz, int lv, int maxMp, PassiveValues passives = default, CooldownSkip skip = default)
     {
         if (StatusShield <= 0) return false;
         int mp = maxMp * (int)wz.Value("x", lv) / 100;
         if (chara.Mp < mp) return false;
         chara.Mp -= mp;
-        if (--StatusShield == 0) Cooldowns[wz.SkillId] = SkillCost.Cooldown(wz, SkillCost.CooldownMs(wz, lv), skip);
+        if (--StatusShield == 0) Cooldowns[wz.SkillId] = SkillCost.Cooldown(wz, SkillCost.CooldownMs(wz, lv, passives), skip);
         return true;
     }
 

@@ -103,18 +103,18 @@ public class CooldownSkipTests
     {
         var chara = new CharaSlot { Level = 5, Mp = 1000 };
         var aura = new Fighter();
-        Assert.IsTrue(aura.Toggle(chara, Active(WzSkillData.InfernoAura), 1, new CooldownSkip(100, new Random(1))));
+        Assert.IsTrue(aura.Toggle(chara, Active(WzSkillData.InfernoAura), 1, skip: new CooldownSkip(100, new Random(1))));
         Assert.AreEqual(10_000f, aura.Cooldowns[WzSkillData.InfernoAura]);
         var overload = new Fighter();
-        Assert.IsTrue(overload.Toggle(chara, Active(9000002), 1, new CooldownSkip(100, new Random(1))));
+        Assert.IsTrue(overload.Toggle(chara, Active(9000002), 1, skip: new CooldownSkip(100, new Random(1))));
         Assert.AreEqual(0f, overload.Cooldowns[9000002]);
 
         var wz = Active(WzSkillData.ElementalAdaptation, WzSkillData.KindBuff);
         wz.Common["x"] = SkillFormula.Levels("10", 20);
         var shield = new Fighter { StatusShield = 2 };
-        Assert.IsTrue(shield.TryBlockStatus(chara, wz, 1, 100, new CooldownSkip(100, new Random(1))));
+        Assert.IsTrue(shield.TryBlockStatus(chara, wz, 1, 100, skip: new CooldownSkip(100, new Random(1))));
         Assert.IsFalse(shield.Cooldowns.ContainsKey(WzSkillData.ElementalAdaptation)); // a layer is left: no cooldown yet
-        Assert.IsTrue(shield.TryBlockStatus(chara, wz, 1, 100, new CooldownSkip(100, new Random(1))));
+        Assert.IsTrue(shield.TryBlockStatus(chara, wz, 1, 100, skip: new CooldownSkip(100, new Random(1))));
         Assert.AreEqual(0f, shield.Cooldowns[WzSkillData.ElementalAdaptation]); // the last layer: skipped
     }
 

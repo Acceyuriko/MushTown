@@ -45,7 +45,7 @@ public sealed class Tips : Component, IDrawable
     // The input step: the tip under the mouse takes the wheel when it is taller or wider than the screen. Returns whether it took
     // it, so the world, the panels and the chat do not scroll too. Owner (the EquipTip beside this layer) is set once the HUD builds
     // the tip layer; before that the scene holds no ItemTip or SymbolTip, so this never asks for it.
-    public bool UpdateWheel(UiGfx gfx, GameObject? hovered, int wheel, bool shift)
+    public bool UpdateWheel(UiGfx gfx, Point mouse, GameObject? hovered, int wheel, bool shift)
     {
         _measuredTip = null; // this frame measures its own tip
         TipSize? size = null;
@@ -73,6 +73,9 @@ public sealed class Tips : Component, IDrawable
             _measuredNode = nodeBody;
             size = nodeBody.Size;
         }
+        // The world map's tip: the node mark or the link art under the mouse measures it the way its draw does.
+        if (size == null && hovered?.Get<WorldMapNodeMark>() is WorldMapNodeMark mark) size = mark.MeasureTip(gfx);
+        if (size == null && hovered?.Get<WorldMapArt>() is WorldMapArt art) size = art.MeasureTip(gfx, mouse);
         return _scroll.Update(hovered, size, wheel, shift);
     }
 

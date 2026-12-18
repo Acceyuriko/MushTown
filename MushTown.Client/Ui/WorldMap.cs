@@ -185,7 +185,7 @@ public sealed class WorldMapArt : Component, IDrawable
         // disagree.
         // Only the object the mouse is actually on lights a block: a node stands
         // on top of the links, so hovering a node must not light the block under it.
-        State.Hover = gfx.Hovered == Owner ? LinkAt(gfx, region, box) : -1;
+        State.Hover = gfx.Hovered == Owner ? LinkAt(gfx, region, box, gfx.Mouse) : -1;
         if (State.Hover >= 0)
         {
             var link = region.Links[State.Hover];
@@ -216,13 +216,24 @@ public sealed class WorldMapArt : Component, IDrawable
         }
     }
 
-    private static int LinkAt(UiGfx gfx, WorldMapRegion region, Rectangle box)
+    // The input step asks the tip under the mouse: the same pixel test the draw uses, with this frame's mouse
+    // (the draw's gfx.Mouse is only set when the frame draws). It sets the hover the tip and the click read.
+    internal TipSize? MeasureTip(UiGfx gfx, Point mouse)
+    {
+        var box = Owner.Get<Rect>()!.Screen;
+        int link = LinkAt(gfx, WorldMapUi.Region(State.Shown)!, box, mouse);
+        State.Hover = link;
+        State.HoverNode = -1;
+        return link >= 0 ? WorldMapTip.MeasureLink(gfx, State) : null;
+    }
+
+    private static int LinkAt(UiGfx gfx, WorldMapRegion region, Rectangle box, Point mouse)
     {
         for (int i = region.Links.Count - 1; i >= 0; i--)
         {
             var link = region.Links[i];
             var r = new Rectangle(box.X + link.X, box.Y + link.Y, link.W, link.H);
-            if (Hit(gfx, link.Image, r, gfx.Mouse)) return i;
+            if (Hit(gfx, link.Image, r, mouse)) return i;
         }
         return -1;
     }
@@ -416,10 +427,20 @@ public sealed class WorldMapNodeMark : Component, IDrawable
 {
     public required WorldMapState State { get; init; }
     public required int Index { get; init; }
+    public required MushTownGame Game { get; init; }
 
     public void Draw(UiGfx gfx)
     {
         if (gfx.Hovered == Owner) State.HoverNode = Index;
+    }
+
+    // The input step (the wheel) asks the tip of this node: the same measure the tip's draw uses. It sets the
+    // hover the draw and the click read.
+    internal TipSize MeasureTip(UiGfx gfx)
+    {
+        State.HoverNode = Index;
+        State.Hover = -1;
+        return WorldMapTip.MeasureNode(gfx, Game, State).Size;
     }
 }
 
@@ -427,12 +448,17 @@ public sealed class WorldMapNodeMark : Component, IDrawable
 // monsters and NPCs of its map. The grey rule and the two bullets are the art
 // the WZ carries for this tip, so the pieces are not invented here. The tip of
 // an NPC or monster row is a LifeTip, drawn by the tip layer of the HUD.
+// A tip longer or wider than the screen scrolls (TipScroll): the input step measures the hovered node or
+// link through the same functions the draw uses.
 public sealed class WorldMapTip : Component, IDrawable
 {
     public required MushTownGame Game { get; init; }
     public required WorldMapState State { get; init; }
+    public required TipScroll Scroll { get; init; }
 
-    private readonly List<(Texture2D Art, string Text)> _rows = new();
+    // What one tip shows and the box it needs. The key names the content: another node or link starts the
+    // scroll offset again.
+    internal sealed record Body(Texture2D Line, Texture2D Title, List<(Texture2D Art, string Text)> Rows, TipSize Size);
 
     public void Draw(UiGfx gfx)
     {
@@ -440,54 +466,79 @@ public sealed class WorldMapTip : Component, IDrawable
         else if (State.Hover >= 0) DrawLink(gfx);
     }
 
-    private void DrawLink(UiGfx gfx)
+    internal static Body MeasureNode(UiGfx gfx, MushTownGame game, WorldMapState state)
     {
-        string text = WorldMapUi.Region(State.Shown)!.Links[State.Hover].ToolTip;
-        if (text == "") return;
-        int room = MapLay.Lay.Get("tipW", 200);
-        var t = Text.Fit(gfx, text, room);
+        var region = WorldMapUi.Region(state.Shown)!;
+        var node = region.Nodes[state.HoverNode];
+        string name = node.Name;
+        var rows = new List<(Texture2D Art, string Text)>();
+        int id = WorldMapUi.PickMap(node, game.GameMap.MapId);
+        if (id != 0)
+        {
+            name = WorldMapUi.Name(id);
+            var file = WorldMapUi.MapFile(id);
+            foreach (int mob in file.Life.Select(l => l.MobId).Distinct()) rows.Add((gfx.Tex("ui/wm_tip_mob.png"), game.MobName(mob)));
+            foreach (int npc in file.Npcs.Select(n => n.NpcId).Distinct()) rows.Add((gfx.Tex("ui/wm_tip_npc.png"), game.NpcName(npc)));
+        }
+        var title = gfx.Ui.GetSmall(name);
         int pad = MapLay.Lay.Get("tipPad", 7);
+        int rowH = MapLay.Lay.Get("tipRowH", 14);
+        int col = MapLay.Lay.Get("tipBullet", 14); // the 9 px bullet and the gap before the name
+        int gap = MapLay.Lay.Get("tipGap", 4);
+        var line = gfx.Tex("ui/wm_tip_line.png");
+        int inner = title.Width;
+        foreach (var (_, text) in rows) inner = Math.Max(inner, gfx.Ui.GetSmall(text).Width + col);
+        int height = pad * 2 + title.Height + gap * 2 + line.Height + rows.Count * rowH;
+        string key = $"wm-node:{state.Shown}:{state.HoverNode}:{name}:" + string.Join("\n", rows.Select(r => r.Text));
+        return new Body(line, title, rows, new TipSize(key, inner + pad * 2, height));
+    }
+
+    internal static TipSize? MeasureLink(UiGfx gfx, WorldMapState state)
+    {
+        string text = WorldMapUi.Region(state.Shown)!.Links[state.Hover].ToolTip;
+        if (text == "") return null;
+        int pad = MapLay.Lay.Get("tipPad", 7);
+        var t = gfx.Ui.GetSmall(text);
         // The frame's two ends are 14 and 15 tall, so it cannot be shorter than that.
         int h = Math.Max(t.Height + pad * 2, gfx.Tex("ui/tip_nw.png").Height + gfx.Tex("ui/tip_s.png").Height);
-        var box = Anchor.At(gfx, t.Width + pad * 2, h);
+        return new TipSize($"wm-link:{state.Shown}:{state.Hover}:{text}", t.Width + pad * 2, h);
+    }
+
+    private void DrawLink(UiGfx gfx)
+    {
+        if (MeasureLink(gfx, State) is not { } size) return;
+        int pad = MapLay.Lay.Get("tipPad", 7);
+        var t = gfx.Ui.GetSmall(WorldMapUi.Region(State.Shown)!.Links[State.Hover].ToolTip);
+        var box = Scroll.Box(gfx, Anchor, size);
         NineSlice.Draw(gfx, "tip", box);
         Text.Draw(gfx.Sb, gfx.Ui, t, new Rectangle(box.X + pad, box.Y, t.Width, box.Height), Color.White);
+        Scroll.DrawHint(gfx, size, box);
     }
 
     // A node: the name of the map over the grey rule, then one row per monster
     // and per NPC. A node we have no map for only names itself.
     private void DrawNode(UiGfx gfx)
     {
-        var region = WorldMapUi.Region(State.Shown)!;
-        var node = region.Nodes[State.HoverNode];
-        string name = node.Name;
-        _rows.Clear();
-        int id = WorldMapUi.PickMap(node, Game.GameMap.MapId);
-        if (id != 0)
-        {
-            name = WorldMapUi.Name(id);
-            var file = WorldMapUi.MapFile(id);
-            foreach (int mob in file.Life.Select(l => l.MobId).Distinct()) _rows.Add((gfx.Tex("ui/wm_tip_mob.png"), Game.MobName(mob)));
-            foreach (int npc in file.Npcs.Select(n => n.NpcId).Distinct()) _rows.Add((gfx.Tex("ui/wm_tip_npc.png"), Game.NpcName(npc)));
-        }
-
+        var body = MeasureNode(gfx, Game, State);
         int pad = MapLay.Lay.Get("tipPad", 7);
         int rowH = MapLay.Lay.Get("tipRowH", 14);
-        int col = MapLay.Lay.Get("tipBullet", 14); // the 9 px bullet and the gap before the name
-        int room = MapLay.Lay.Get("tipW", 200);
-        var title = Text.Fit(gfx, name, room);
-        int inner = title.Width;
-        foreach (var (_, text) in _rows) inner = Math.Max(inner, gfx.Ui.GetSmall(text).Width + col);
-        inner = Math.Min(inner, room);
-
-        var box = LifeTip.Head(gfx, Anchor, title, inner, _rows.Count * rowH, out int y);
-        foreach (var (art, text) in _rows)
+        int col = MapLay.Lay.Get("tipBullet", 14);
+        int gap = MapLay.Lay.Get("tipGap", 4);
+        var box = Scroll.Box(gfx, Anchor, body.Size);
+        NineSlice.Draw(gfx, "tip", box);
+        int y = box.Y + pad;
+        Text.Draw(gfx.Sb, gfx.Ui, body.Title, new Rectangle(box.X + pad, y, body.Title.Width, body.Title.Height), Color.White);
+        y += body.Title.Height + gap;
+        gfx.Sb.Draw(body.Line, new Rectangle(box.X + pad, y, box.Width - pad * 2, body.Line.Height), Color.White);
+        y += body.Line.Height + gap;
+        foreach (var (art, text) in body.Rows)
         {
             gfx.Sb.Draw(art, new Vector2(box.X + pad, y + (rowH - art.Height) / 2), Color.White);
-            Text.Draw(gfx.Sb, gfx.Ui, Text.Fit(gfx, text, box.Width - pad * 2 - col),
+            Text.Draw(gfx.Sb, gfx.Ui, gfx.Ui.GetSmall(text),
                 new Rectangle(box.X + pad + col, y, box.Width - pad * 2 - col, rowH), Color.White);
             y += rowH;
         }
+        Scroll.DrawHint(gfx, body.Size, box);
     }
 
     // The box of this window's tips lands where every other tip does: the tip

@@ -347,10 +347,6 @@ public sealed class WzSkillData
 
     public IEnumerable<WzArt> FloatArt(string name) => Enumerable.Range(0, FloatLists).Select(i => Art[name + i]);
 
-    // No code reads it any more (SkillValidator checks the lists by the spec of Mana Wave), but it is a json field of every exported skill: kept so the export stays file by file the same.
-    public bool HasFloatArt => new[] { "special", "specialAffected" }.All(name => Enumerable.Range(0, FloatLists).All(i =>
-        Art.TryGetValue(name + i, out var a) && a.Frames.Count > 0 && a.Frames.Count == a.Origins.Length && a.Frames.Count == a.Delays.Length));
-
     // Journey client's attack-frame rule: a frame whose raw delay is positive is the attack frame, and its
     // time is the sum of the absolute delays of the frames before it. A missing or zero delay counts as
     // 100 ms; the first positive frame wins. The caller reads the raw delays from Character.wz/<action>.

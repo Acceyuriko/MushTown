@@ -138,5 +138,11 @@ public partial class FirePoisonCombatTests
         Assert.IsFalse(shielded.TryApplyStatus(87, 10_000, chara, shield, 20, 500, out ms));
         Assert.AreEqual(2, shielded.StatusShield); // 2% of max MP 500 = 10 MP paid, one layer spent
         Assert.AreEqual(990, chara.Mp);
+
+        // The last layer starts the cooldown with the passives the caller passed (the same cut as TryBlockStatus): 240 s halved.
+        var cut = default(PassiveValues).With(SkillBoost.Of(WzSkillData.ElementalAdaptation, SkillBoost.CoolTimeR), 50);
+        var last = new Fighter { StatusShield = 1 };
+        Assert.IsFalse(last.TryApplyStatus(87, 10_000, chara, shield, 20, 500, out ms, cut));
+        Assert.AreEqual(120_000f, last.Cooldowns[WzSkillData.ElementalAdaptation]);
     }
 }

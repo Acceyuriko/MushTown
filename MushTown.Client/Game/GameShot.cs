@@ -654,7 +654,7 @@ public partial class MushTownGame
             ApplyWorldFx(world);
             RunShotFly(800, showStrikes: false); // the zone starts at 580 ms: 220 ms of life when the cast follows
         }
-        if (wz.Traits.HasFlag(SkillTraits.Toggle) && _combat.Fighter.Toggle(_save?.Slots[_slot], wz, WzLv(wz))) _combat.Fighter.Toggles[wz.SkillId].AgeMs = _shot.Flyms; // a toggle skill is on, its aura as old as the run
+        if (wz.Traits.HasFlag(SkillTraits.Toggle) && _combat.Fighter.Toggle(_save?.Slots[_slot], wz, WzLv(wz), CharaPassives())) _combat.Fighter.Toggles[wz.SkillId].AgeMs = _shot.Flyms; // a toggle skill is on, its aura as old as the run
         SpawnCastFx(wz.SkillId, _mover.X, _mover.Y, _mover.FacingRight);
         if (_shot.Flyms == 0) _effects.Fx[0].Frame = 5; // mid-effect: the small first frames prove nothing
         foreach (var h in world.SkillStrike(_mapSession.Id, _mover.X, _mover.Y, _mover.FacingRight, new Random(0), build, wz.SkillId, pct))

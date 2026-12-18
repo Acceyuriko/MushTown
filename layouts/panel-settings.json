@@ -22,8 +22,6 @@
   "tabW": 128,
   "tabH": 38,
   "tabStep": 46,
-  "tabLabelX": 13,
-  "tabLabelY": 8,
   "pageX": 164,
   "pageY": 66,
   "pageW": 348,
@@ -48,15 +46,10 @@
   "footerY": 287,
   "footerH": 36,
   "buttonRadius": 7,
-  "buttonPx": 14,
-  "footerLabelY": 7,
   "keyX": 18,
   "keyW": 128,
-  "keyLabelX": 19,
   "okX": 316,
   "okW": 92,
-  "okLabelX": 20,
   "cancelX": 420,
-  "cancelW": 92,
-  "cancelLabelX": 23
+  "cancelW": 92
 }

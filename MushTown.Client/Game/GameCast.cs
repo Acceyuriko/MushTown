@@ -267,7 +267,7 @@ public partial class MushTownGame
     {
         bool wasOn = _combat.Fighter.Toggles.ContainsKey(wz.SkillId);
         if (_combat.Death.Dead || !wasOn && !HasJudge()) return;
-        if (!_combat.Fighter.Toggle(_save?.Slots[_slot], wz, WzLv(wz), Skip()))
+        if (!_combat.Fighter.Toggle(_save?.Slots[_slot], wz, WzLv(wz), CharaPassives(), Skip()))
         {
             if (!wasOn && WzLv(wz) > 0 && _combat.Fighter.Cooldowns.GetValueOrDefault(wz.SkillId) > 0) SkillNotice($"{wz.Name} cannot be turned on while it is cooling down."); // the cooldown is the only reason a learned toggle is refused
             return;
@@ -339,7 +339,7 @@ public partial class MushTownGame
     private bool BlockStatus()
     {
         var wz = _wzSkills[WzSkillData.ElementalAdaptation];
-        if (_save?.Slots[_slot] is not { } chara || !_combat.Fighter.TryBlockStatus(chara, wz, WzLv(wz), (int)MaxMpNow(), Skip())) return false;
+        if (_save?.Slots[_slot] is not { } chara || !_combat.Fighter.TryBlockStatus(chara, wz, WzLv(wz), (int)MaxMpNow(), CharaPassives(), Skip())) return false;
         SpawnBlockFx(wz, _mover.X, _mover.Y, _mover.FacingRight);
         if (_network.Client != null && _network.Client.Connected) _network.SendSkillCast(wz.SkillId, Net.BlockPct);
         return true;

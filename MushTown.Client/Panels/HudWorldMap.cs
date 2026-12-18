@@ -201,7 +201,7 @@ public sealed class WorldMapWindow : UiWindow
         // would slide under the search board hanging on the right edge.
         var tip = new GameObject();
         tip.Add(new TipAnchor());
-        tip.Add(new WorldMapTip { Game = _game, State = _state });
+        tip.Add(new WorldMapTip { Game = _game, State = _state, Scroll = _game.TipScroll });
         root.AddChild(tip);
         if (_confirm)
         {
@@ -261,7 +261,7 @@ public sealed class WorldMapWindow : UiWindow
         var o = new GameObject();
         o.Add(new Rect(new Rectangle(px - icon.OX, py - icon.OY, icon.W, icon.H)));
         if (node.Ours) o.Add(new Button { Kind = ButtonKind.Click, OnClick = () => Pick(i) });
-        o.Add(new WorldMapNodeMark { State = _state, Index = i });
+        o.Add(new WorldMapNodeMark { State = _state, Index = i, Game = _game });
         root.AddChild(o);
     }
 

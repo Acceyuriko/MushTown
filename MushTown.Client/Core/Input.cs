@@ -283,7 +283,7 @@ public partial class MushTownGame
         bool quickKeyWaiting = KeyWindow is { QuickKeyWaiting: true }; // a strip cell waits for its new key: the key is not an action, not a step
         _hud.Input.Capture = quickKeyWaiting || _chatWindow.Focused || _worldMapWindow.SearchFocused || _cashShopWindow.SearchFocused || shopPopupOpen || dropPopupOpen || _cashUseId != 0 || _vstoneWindow.Show || _vpointWindow.Show; // typing must not fire the actions the same keys bind
         // The tip under the mouse (a life row, an item cell, a symbol) takes the wheel when it is taller or wider than the screen.
-        bool tipTakesWheel = _tips.UpdateWheel(_gfx, _uiScene.TopAt(mx, my), ms.ScrollWheelValue,
+        bool tipTakesWheel = _tips.UpdateWheel(_gfx, new Point(mx, my), _uiScene.TopAt(mx, my), ms.ScrollWheelValue,
             kb.IsKeyDown(Keys.LeftShift) || kb.IsKeyDown(Keys.RightShift));
         _hud.Input.Poll(kb, new Point(mx, my), click, held, ms.ScrollWheelValue, discardWheel: tipTakesWheel);
         _chatWindow.UpdateFrame(); // see the filtered wheel before any other panel reads it

@@ -71,13 +71,23 @@ public class CooldownReductionTests
     {
         var chara = new CharaSlot { Level = 5, Mp = 1000 };
         var toggle = new Fighter();
-        Assert.IsTrue(toggle.Toggle(chara, Active(9000002, 60), 1, new CooldownSkip(0, null, 2)));
+        Assert.IsTrue(toggle.Toggle(chara, Active(9000002, 60), 1, skip: new CooldownSkip(0, null, 2)));
         Assert.AreEqual(58_000f, toggle.Cooldowns[9000002]);
 
         var wz = Active(WzSkillData.ElementalAdaptation, 60, WzSkillData.KindBuff);
         wz.Common["x"] = SkillFormula.Levels("10", 20);
         var shield = new Fighter { StatusShield = 1 };
-        Assert.IsTrue(shield.TryBlockStatus(chara, wz, 1, 100, new CooldownSkip(0, null, 2)));
+        Assert.IsTrue(shield.TryBlockStatus(chara, wz, 1, 100, skip: new CooldownSkip(0, null, 2)));
         Assert.AreEqual(58_000f, shield.Cooldowns[WzSkillData.ElementalAdaptation]);
+
+        // coolTimeR comes in too: 60 s becomes 30 s before the 2 s cut, as Pay does it.
+        var cut = default(PassiveValues).With(SkillBoost.Of(9000002, SkillBoost.CoolTimeR), 50);
+        var cooled = new Fighter();
+        Assert.IsTrue(cooled.Toggle(chara, Active(9000002, 60), 1, passives: cut, skip: new CooldownSkip(0, null, 2)));
+        Assert.AreEqual(28_000f, cooled.Cooldowns[9000002]);
+        var shieldCut = new Fighter { StatusShield = 1 };
+        var shieldPassives = default(PassiveValues).With(SkillBoost.Of(WzSkillData.ElementalAdaptation, SkillBoost.CoolTimeR), 50);
+        Assert.IsTrue(shieldCut.TryBlockStatus(chara, wz, 1, 100, passives: shieldPassives, skip: new CooldownSkip(0, null, 2)));
+        Assert.AreEqual(28_000f, shieldCut.Cooldowns[WzSkillData.ElementalAdaptation]);
     }
 }
