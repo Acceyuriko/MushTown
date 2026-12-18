@@ -767,8 +767,8 @@ public partial class MushTownGame
             foreach (var s in _effects.Summons) TreeUpdate.UpdateObject(s.Owner, ms / 1000f);
             foreach (var h in _effects.Haze) TreeUpdate.UpdateObject(h.Owner, ms / 1000f);
             foreach (var m in _mobs.Values) if (!m.Bound && (m.Action == "hit1" || m.Action == "die1") && !m.Owner.Dead) m.Update(ms / 1000f); // a flinch returns to idle and a death plays: nothing else in a shot advances the mob art (a bound mob's aura is advanced in ShotTick)
+            _effects.SpawnImpacts(); // a ball that arrived explodes (before the sweep takes it away), as in the game
             MobArt.CollectDead(_mobs, _world, _markStacks, _mobDots); // a finished death drops the body, like the live tree does
-            _effects.SpawnImpacts();
             PoolSweep.CollectDead(_numbers, _world, _numberPool);
             _effects.CollectDead();
             ShotTick(ms, showStrikes);
