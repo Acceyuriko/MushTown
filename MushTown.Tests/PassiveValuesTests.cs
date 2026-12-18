@@ -106,10 +106,10 @@ public class PassiveValuesTests
     public void Loopback_ANewPassive_ReachesTheServer_WithNoChangeInBuildOrTheWire()
     {
         using var assets = new TempAssets();
-        using var server = new GameServer(_ => { }, assets.Dir, Net.Port + 131);
+        using var server = new GameServer(_ => { }, assets.Dir, 0);
         server.Start();
         using var a = new NetClient(_ => { });
-        a.Connect("127.0.0.1", Net.Port + 131);
+        a.Connect("127.0.0.1", server.Port);
         var build = new Build(99, 99, 99, 0, 0) with { Passives = SkillPassives.For(FakeRegistry(), StatTables.FirePoisonMage, FakeTable()) };
         a.SendBuild(build);
         const System.Reflection.BindingFlags priv = System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic;

@@ -70,7 +70,7 @@ public class WorldRatesWindowTests
             else
             {
                 TestGame.Get<CharaSession>(game, "_session").SettingsPath = path;
-                TestGame.Get<MapSession>(game, "_mapSession").Id = 450001000;
+                TestGame.Get<MapSession>(game, "_mapSession").StandUp(450001000);
                 TestGame.Call(game, "StartLocalWorld");
             }
             var card = BuildRates(game);
@@ -202,7 +202,7 @@ public class WorldRatesWindowTests
             TestGame.Call(game, "LoadSettings");
             TestGame.Call(game, "SetVolume", true, 31);
             TestGame.Call(game, "SetVolume", false, 43);
-            TestGame.Get<MapSession>(game, "_mapSession").Id = 450001000; // a town without mobs or sprite loading
+            TestGame.Get<MapSession>(game, "_mapSession").StandUp(450001000); // a town without mobs or sprite loading
             TestGame.Get<NetworkSession>(game, "_network").Client = guest;
             SendRates(server, guest, new WorldRates(50, 75, 100));
             var card = BuildRates(game);

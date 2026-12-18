@@ -661,14 +661,14 @@ public partial class FirePoisonCombatTests
         assets.AddMob(100000, 1_000_000_000, 0.5, 0, speed: 1, level: 200);
         assets.AddWzSkill(ToxinData());
         assets.AddWzSkill(FireData());
-        using var server = new GameServer(_ => { }, assets.Dir, Net.Port + 92);
+        using var server = new GameServer(_ => { }, assets.Dir, 0);
         server.Start();
         using var a = new NetClient(_ => { });
         using var b = new NetClient(_ => { });
         using var c = new NetClient(_ => { });
-        a.Connect("127.0.0.1", Net.Port + 92);
-        b.Connect("127.0.0.1", Net.Port + 92);
-        c.Connect("127.0.0.1", Net.Port + 92);
+        a.Connect("127.0.0.1", server.Port);
+        b.Connect("127.0.0.1", server.Port);
+        c.Connect("127.0.0.1", server.Port);
         a.SendState(9, -100, 100, Net.ActStand, 0, true); // the totem comes up 100 px in front: at 0
         b.SendState(9, 50, 100, Net.ActStand, 0, true);
         a.SendSkillCast(Toxin, 200);

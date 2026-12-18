@@ -15,7 +15,7 @@ internal sealed class AssetLoader
 
     private const int MaxDecoded = WorkerCount; // backpressure: decoded RGBA bytes waiting for the main thread
 
-    private sealed record Decoded(string Image, int Width, int Height, byte[] Data, Exception? Error);
+    internal sealed record Decoded(string Image, int Width, int Height, byte[] Data, Exception? Error);
 
     private readonly string _root;
     private readonly TextureCache _textures;
@@ -78,34 +78,54 @@ internal sealed class AssetLoader
         _framePumpMs = 0;
     }
 
-    public void BeginBatch(IEnumerable<string> images)
+    public void BeginBatch(IEnumerable<string> images) => BeginBatch(images, _textures.ContainsKey);
+
+    // The same with the loaded set given: a test says what is up without a device.
+    internal void BeginBatch(IEnumerable<string> images, Func<string, bool> loaded)
     {
         _batch.Clear();
         foreach (string image in images)
-            if (!_textures.ContainsKey(image)) _batch.Add(image);
+            if (!loaded(image)) _batch.Add(image);
         _batchTotal = _batch.Count;
         _batchDone = 0;
     }
+
+    // Main thread only: take one decoded image, apart from the texture (no device). False when none is ready.
+    // A decode error gives its slot back and throws here, before a texture is made.
+    internal bool TryTakeUpload(out Decoded item)
+    {
+        if (!_ready.TryDequeue(out item!)) return false;
+        if (item.Error != null)
+        {
+            _slots.Release();
+            throw new InvalidDataException($"could not decode exported png: {item.Image}", item.Error);
+        }
+        return true;
+    }
+
+    // Main thread only: the texture is in the cache; count it and let its slot wake one decoder.
+    internal void FinishUpload(string image)
+    {
+        _frameUploadCount++;
+        _totalLoaded++;
+        if (_batch.Remove(image)) _batchDone++;
+        _slots.Release();
+    }
+
+    // How many decodes may hold a slot right now (a test proves a failed one gave it back).
+    internal int FreeSlots => _slots.CurrentCount;
 
     // Main thread only: upload finished decodes for at most budgetMs (one texture can pass it by itself). The game
     // passes the default 2 ms/frame; the loading screen passes a huge budget so it uploads everything it can at once.
     public void Pump(GraphicsDevice device, double budgetMs = UploadBudgetMs)
     {
         var watch = Stopwatch.StartNew();
-        while (watch.Elapsed.TotalMilliseconds < budgetMs && _ready.TryDequeue(out var item))
+        while (watch.Elapsed.TotalMilliseconds < budgetMs && TryTakeUpload(out var item))
         {
-            if (item.Error != null)
-            {
-                _slots.Release();
-                throw new InvalidDataException($"could not decode exported png: {item.Image}", item.Error);
-            }
             var texture = new Texture2D(device, item.Width, item.Height);
             texture.SetData(item.Data);
             _textures[item.Image] = texture;
-            _frameUploadCount++;
-            _totalLoaded++;
-            if (_batch.Remove(item.Image)) _batchDone++;
-            _slots.Release(); // wake one decoder only after the upload is over
+            FinishUpload(item.Image); // count it and wake one decoder only after the upload is over
         }
         _framePumpMs += watch.Elapsed.TotalMilliseconds; // this Pump's whole time, summed into the frame
     }
@@ -116,6 +136,21 @@ internal sealed class AssetLoader
         _requests.CompleteAdding();
     }
 
+    // Reads and decodes one exported png: the worker's whole job, apart from the threads so a test can call it.
+    internal static Decoded Decode(string root, string image)
+    {
+        try
+        {
+            using var stream = File.OpenRead(Path.Combine(root, image));
+            var result = ImageResult.FromStream(stream, ColorComponents.RedGreenBlueAlpha);
+            return new Decoded(image, result.Width, result.Height, result.Data, null);
+        }
+        catch (Exception ex)
+        {
+            return new Decoded(image, 0, 0, Array.Empty<byte>(), ex);
+        }
+    }
+
     private void Work()
     {
         foreach (string image in _requests.GetConsumingEnumerable())
@@ -123,16 +158,7 @@ internal sealed class AssetLoader
             if (_stopped) return;
             _slots.Wait();
             if (_stopped) { _slots.Release(); return; }
-            try
-            {
-                using var stream = File.OpenRead(Path.Combine(_root, image));
-                var result = ImageResult.FromStream(stream, ColorComponents.RedGreenBlueAlpha);
-                _ready.Enqueue(new Decoded(image, result.Width, result.Height, result.Data, null));
-            }
-            catch (Exception ex)
-            {
-                _ready.Enqueue(new Decoded(image, 0, 0, Array.Empty<byte>(), ex));
-            }
+            _ready.Enqueue(Decode(_root, image));
         }
     }
 }

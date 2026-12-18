@@ -92,17 +92,17 @@ public class WorldRatesTests
     {
         using var assets = new TempAssets();
         AddMap(assets, 9, 10, 11);
-        const int port = Net.Port + 222;
         var initial = new WorldRates(5, 10, 5);
         var changed = new WorldRates(100, 25, 100);
         using var rejected = new ManualResetEventSlim();
         using (var server = new GameServer(line =>
         {
             if (line.EndsWith($"bad message type {Net.WorldRates}", StringComparison.Ordinal)) rejected.Set();
-        }, assets.Dir, port))
+        }, assets.Dir, 0))
         {
             server.SetWorldRates(initial);
             server.Start();
+            int port = server.Port;
             using var guest = new NetClient(_ => { });
             using var host = new NetClient(_ => { });
             guest.Connect("127.0.0.1", port);
@@ -128,7 +128,7 @@ public class WorldRatesTests
             Assert.AreEqual(changed, guest.Rates);
             Kill(guest, 11, 3_000, 24_000);
         }
-        using var restarted = new GameServer(_ => { }, assets.Dir, port);
+        using var restarted = new GameServer(_ => { }, assets.Dir, 0);
         Assert.AreEqual(changed, restarted.Rates);
     }
 
@@ -138,12 +138,11 @@ public class WorldRatesTests
         using var assets = new TempAssets();
         AddMap(assets, 9, 10);
         assets.AddSettings("""{"MesoRate":5,"ExpRate":5,"DropRate":5}""");
-        const int port = Net.Port + 234;
         var initial = new WorldRates(5, 5, 5);
         var changed = new WorldRates(100, 100, 100);
         using var settling = new ManualResetEventSlim();
         using var finish = new ManualResetEventSlim();
-        using var server = new GameServer(_ => { }, assets.Dir, port);
+        using var server = new GameServer(_ => { }, assets.Dir, 0);
         var world = (MobWorld)typeof(GameServer).GetField("_mobs", BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(server)!;
         // Ordinary drops were calculated. Keep the kill under the world lock before it sends EXP.
         world.BonusDrops = (_, _) =>
@@ -156,6 +155,7 @@ public class WorldRatesTests
             return new();
         };
         server.Start();
+        int port = server.Port;
         using var guest = new NetClient(_ => { });
         guest.Connect("127.0.0.1", port);
         Wait(() => guest.Rates == initial);
@@ -188,11 +188,11 @@ public class WorldRatesTests
         const int skillId = 1000;
         assets.AddStrikeSkill(skillId);
         assets.AddSettings("""{"MesoRate":5,"ExpRate":5,"DropRate":5}""");
-        int port = Net.Port + (skill ? 236 : 235);
         var initial = new WorldRates(5, 5, 5);
         var changed = new WorldRates(100, 100, 100);
-        using var server = new GameServer(_ => { }, assets.Dir, port);
+        using var server = new GameServer(_ => { }, assets.Dir, 0);
         server.Start();
+        int port = server.Port;
         using var guest = new NetClient(_ => { });
         guest.Connect("127.0.0.1", port);
         Wait(() => guest.Rates == initial);
@@ -217,12 +217,12 @@ public class WorldRatesTests
     {
         using var assets = new TempAssets();
         using var accepted = new ManualResetEventSlim();
-        const int port = Net.Port + 237;
-        var server = new GameServer(line => { if (line == "client 2 connected") accepted.Set(); }, assets.Dir, port);
+        var server = new GameServer(line => { if (line == "client 2 connected") accepted.Set(); }, assets.Dir, 0);
         bool disposed = false;
         try
         {
             server.Start();
+            int port = server.Port;
             using var guest = new NetClient(_ => { });
             guest.Connect("127.0.0.1", port);
             Wait(() => guest.Rates == WorldRates.Default);

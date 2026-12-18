@@ -13,12 +13,12 @@ public sealed class PartyTests
     {
         using var assets = new TempAssets();
         assets.AddMap(10000);
-        using var server = new GameServer(_ => { }, assets.Dir, Net.Port + 20);
+        using var server = new GameServer(_ => { }, assets.Dir, 0);
         server.Start();
         using var a = new NetClient(_ => { });
         using var b = new NetClient(_ => { });
-        a.Connect("127.0.0.1", Net.Port + 20);
-        b.Connect("127.0.0.1", Net.Port + 20);
+        a.Connect("127.0.0.1", server.Port);
+        b.Connect("127.0.0.1", server.Port);
         a.SendName("hero", 58);
         b.SendName("friend", 58);
 
@@ -49,14 +49,14 @@ public sealed class PartyTests
     {
         using var assets = new TempAssets();
         assets.AddMap(10000);
-        using var server = new GameServer(_ => { }, assets.Dir, Net.Port + 37);
+        using var server = new GameServer(_ => { }, assets.Dir, 0);
         server.Start();
         using var a = new NetClient(_ => { });
         using var b = new NetClient(_ => { });
         using var c = new NetClient(_ => { });
-        a.Connect("127.0.0.1", Net.Port + 37);
-        b.Connect("127.0.0.1", Net.Port + 37);
-        c.Connect("127.0.0.1", Net.Port + 37);
+        a.Connect("127.0.0.1", server.Port);
+        b.Connect("127.0.0.1", server.Port);
+        c.Connect("127.0.0.1", server.Port);
         a.SendName("hero", 58);
         b.SendName("friend", 58);
         Join(a, b);
@@ -76,12 +76,12 @@ public sealed class PartyTests
     {
         using var assets = new TempAssets();
         assets.AddMap(10000);
-        using var server = new GameServer(_ => { }, assets.Dir, Net.Port + 55);
+        using var server = new GameServer(_ => { }, assets.Dir, 0);
         server.Start();
         using var a = new NetClient(_ => { });
         using var b = new NetClient(_ => { });
-        a.Connect("127.0.0.1", Net.Port + 55);
-        b.Connect("127.0.0.1", Net.Port + 55);
+        a.Connect("127.0.0.1", server.Port);
+        b.Connect("127.0.0.1", server.Port);
         a.SendName("hero", 58);
         b.SendName("friend", 58);
         Join(a, b);
@@ -108,12 +108,12 @@ public sealed class PartyTests
     {
         using var assets = new TempAssets();
         assets.AddMap(10000);
-        using var server = new GameServer(_ => { }, assets.Dir, Net.Port + 21);
+        using var server = new GameServer(_ => { }, assets.Dir, 0);
         server.Start();
         using var a = new NetClient(_ => { });
         using var b = new NetClient(_ => { });
-        a.Connect("127.0.0.1", Net.Port + 21);
-        b.Connect("127.0.0.1", Net.Port + 21);
+        a.Connect("127.0.0.1", server.Port);
+        b.Connect("127.0.0.1", server.Port);
 
         a.SendPartyMake();
         WaitTakeParty(a);
@@ -135,14 +135,14 @@ public sealed class PartyTests
     {
         using var assets = new TempAssets();
         assets.AddMap(10000);
-        using var server = new GameServer(_ => { }, assets.Dir, Net.Port + 22);
+        using var server = new GameServer(_ => { }, assets.Dir, 0);
         server.Start();
         using var a = new NetClient(_ => { });
         using var b = new NetClient(_ => { });
         using var c = new NetClient(_ => { });
-        a.Connect("127.0.0.1", Net.Port + 22);
-        b.Connect("127.0.0.1", Net.Port + 22);
-        c.Connect("127.0.0.1", Net.Port + 22);
+        a.Connect("127.0.0.1", server.Port);
+        b.Connect("127.0.0.1", server.Port);
+        c.Connect("127.0.0.1", server.Port);
         a.SendName("hero", 58);
         b.SendName("friend", 58);
 
@@ -169,14 +169,14 @@ public sealed class PartyTests
     {
         using var assets = new TempAssets();
         assets.AddMap(10000);
-        using var server = new GameServer(_ => { }, assets.Dir, Net.Port + 25);
+        using var server = new GameServer(_ => { }, assets.Dir, 0);
         server.Start();
         using var a = new NetClient(_ => { });
         using var b = new NetClient(_ => { });
         using var c = new NetClient(_ => { });
         using var d = new NetClient(_ => { });
         foreach (var client in new[] { a, b, c, d })
-            client.Connect("127.0.0.1", Net.Port + 25);
+            client.Connect("127.0.0.1", server.Port);
 
         Join(a, b);
         Join(c, d);
@@ -193,12 +193,12 @@ public sealed class PartyTests
     {
         using var assets = new TempAssets();
         assets.AddMap(10000);
-        using var server = new GameServer(_ => { }, assets.Dir, Net.Port + 23);
+        using var server = new GameServer(_ => { }, assets.Dir, 0);
         server.Start();
         using var a = new NetClient(_ => { });
         using var b = new NetClient(_ => { });
-        a.Connect("127.0.0.1", Net.Port + 23);
-        b.Connect("127.0.0.1", Net.Port + 23);
+        a.Connect("127.0.0.1", server.Port);
+        b.Connect("127.0.0.1", server.Port);
         a.SendName("hero", 58);
         b.SendName("friend", 58);
 
@@ -223,13 +223,13 @@ public sealed class PartyTests
     {
         using var assets = new TempAssets();
         assets.AddMap(10000);
-        using var server = new GameServer(_ => { }, assets.Dir, Net.Port + 26);
+        using var server = new GameServer(_ => { }, assets.Dir, 0);
         server.Start();
         using var a = new NetClient(_ => { });
         using var b = new NetClient(_ => { });
         using var c = new NetClient(_ => { });
         foreach (var client in new[] { a, b, c })
-            client.Connect("127.0.0.1", Net.Port + 26);
+            client.Connect("127.0.0.1", server.Port);
 
         Join(a, b);
         a.SendPartyLeave();
@@ -248,13 +248,13 @@ public sealed class PartyTests
     {
         using var assets = new TempAssets();
         assets.AddMap(10000);
-        using var server = new GameServer(_ => { }, assets.Dir, Net.Port + 27);
+        using var server = new GameServer(_ => { }, assets.Dir, 0);
         server.Start();
         using var a = new NetClient(_ => { });
         using var b = new NetClient(_ => { });
         using var c = new NetClient(_ => { });
         foreach (var client in new[] { a, b, c })
-            client.Connect("127.0.0.1", Net.Port + 27);
+            client.Connect("127.0.0.1", server.Port);
 
         Join(a, b);
         b.SendPartyInvite(c.PlayerId); // b is not the leader
@@ -271,12 +271,12 @@ public sealed class PartyTests
     {
         using var assets = new TempAssets();
         assets.AddMap(10000);
-        using var server = new GameServer(_ => { }, assets.Dir, Net.Port + 28);
+        using var server = new GameServer(_ => { }, assets.Dir, 0);
         server.Start();
         using var a = new NetClient(_ => { });
         var b = new NetClient(_ => { });
-        a.Connect("127.0.0.1", Net.Port + 28);
-        b.Connect("127.0.0.1", Net.Port + 28);
+        a.Connect("127.0.0.1", server.Port);
+        b.Connect("127.0.0.1", server.Port);
 
         Join(a, b);
         b.Dispose(); // the player leaves the game
@@ -292,12 +292,12 @@ public sealed class PartyTests
     {
         using var assets = new TempAssets();
         assets.AddMap(10000);
-        using var server = new GameServer(_ => { }, assets.Dir, Net.Port + 24);
+        using var server = new GameServer(_ => { }, assets.Dir, 0);
         server.Start();
         using var a = new NetClient(_ => { });
         using var b = new NetClient(_ => { });
-        a.Connect("127.0.0.1", Net.Port + 24);
-        b.Connect("127.0.0.1", Net.Port + 24);
+        a.Connect("127.0.0.1", server.Port);
+        b.Connect("127.0.0.1", server.Port);
         a.SendName("hero", 58);
         b.SendName("friend", 58);
         a.SendState(10000, 0, 0, Net.ActStand, 0, true); // both stand on the map
@@ -318,12 +318,12 @@ public sealed class PartyTests
         using var assets = new TempAssets();
         assets.AddMap(10000);
         assets.AddMap(10001);
-        using var server = new GameServer(_ => { }, assets.Dir, Net.Port + 29);
+        using var server = new GameServer(_ => { }, assets.Dir, 0);
         server.Start();
         using var a = new NetClient(_ => { });
         using var b = new NetClient(_ => { });
-        a.Connect("127.0.0.1", Net.Port + 29);
-        b.Connect("127.0.0.1", Net.Port + 29);
+        a.Connect("127.0.0.1", server.Port);
+        b.Connect("127.0.0.1", server.Port);
         a.SendState(10000, 0, 0, Net.ActStand, 0, true);
         b.SendState(10001, 100, 0, Net.ActStand, 0, true);
         WaitPeerState(a, b.PlayerId, 10001); // the filter must see b on the other map
@@ -339,12 +339,12 @@ public sealed class PartyTests
     {
         using var assets = new TempAssets();
         assets.AddMap(10000);
-        using var server = new GameServer(_ => { }, assets.Dir, Net.Port + 30);
+        using var server = new GameServer(_ => { }, assets.Dir, 0);
         server.Start();
         using var a = new NetClient(_ => { });
         using var b = new NetClient(_ => { });
-        a.Connect("127.0.0.1", Net.Port + 30);
-        b.Connect("127.0.0.1", Net.Port + 30);
+        a.Connect("127.0.0.1", server.Port);
+        b.Connect("127.0.0.1", server.Port);
         a.SendState(10000, 0, 0, Net.ActStand, 0, true);
         b.SendState(10000, 100, 0, Net.ActStand, 0, true);
         Join(a, b);
@@ -360,13 +360,13 @@ public sealed class PartyTests
     {
         using var assets = new TempAssets();
         assets.AddMap(10000);
-        using var server = new GameServer(_ => { }, assets.Dir, Net.Port + 31);
+        using var server = new GameServer(_ => { }, assets.Dir, 0);
         server.Start();
         var clients = new List<NetClient>();
         for (int i = 0; i < 7; i++)
         {
             var client = new NetClient(_ => { });
-            client.Connect("127.0.0.1", Net.Port + 31);
+            client.Connect("127.0.0.1", server.Port);
             clients.Add(client);
         }
         try
@@ -410,12 +410,12 @@ public sealed class PartyTests
     {
         using var assets = new TempAssets();
         assets.AddMap(10000);
-        using var server = new GameServer(_ => { }, assets.Dir, Net.Port + 32);
+        using var server = new GameServer(_ => { }, assets.Dir, 0);
         server.Start();
         using var a = new NetClient(_ => { });
         using var b = new NetClient(_ => { });
-        a.Connect("127.0.0.1", Net.Port + 32);
-        b.Connect("127.0.0.1", Net.Port + 32);
+        a.Connect("127.0.0.1", server.Port);
+        b.Connect("127.0.0.1", server.Port);
 
         a.SendPartyMake();
         WaitTakeParty(a);
@@ -437,13 +437,13 @@ public sealed class PartyTests
     {
         using var assets = new TempAssets();
         assets.AddMap(10000);
-        using var server = new GameServer(_ => { }, assets.Dir, Net.Port + 33);
+        using var server = new GameServer(_ => { }, assets.Dir, 0);
         server.Start();
         var clients = new List<NetClient>();
         for (int i = 0; i < 7; i++)
         {
             var client = new NetClient(_ => { });
-            client.Connect("127.0.0.1", Net.Port + 33);
+            client.Connect("127.0.0.1", server.Port);
             clients.Add(client);
         }
         try
@@ -487,12 +487,12 @@ public sealed class PartyTests
     {
         using var assets = new TempAssets();
         assets.AddMap(10000);
-        using var server = new GameServer(_ => { }, assets.Dir, Net.Port + 34);
+        using var server = new GameServer(_ => { }, assets.Dir, 0);
         server.Start();
         using var a = new NetClient(_ => { });
         using var b = new NetClient(_ => { });
-        a.Connect("127.0.0.1", Net.Port + 34);
-        b.Connect("127.0.0.1", Net.Port + 34);
+        a.Connect("127.0.0.1", server.Port);
+        b.Connect("127.0.0.1", server.Port);
         a.SendName("hero", 58);
         b.SendName("guest", 58);
 
@@ -514,12 +514,12 @@ public sealed class PartyTests
     {
         using var assets = new TempAssets();
         assets.AddMap(10000);
-        using var server = new GameServer(_ => { }, assets.Dir, Net.Port + 38);
+        using var server = new GameServer(_ => { }, assets.Dir, 0);
         server.Start();
         using var a = new NetClient(_ => { });
         using var b = new NetClient(_ => { });
-        a.Connect("127.0.0.1", Net.Port + 38);
-        b.Connect("127.0.0.1", Net.Port + 38);
+        a.Connect("127.0.0.1", server.Port);
+        b.Connect("127.0.0.1", server.Port);
 
         a.SendPartyMake();
         WaitTakeParty(a);
@@ -542,12 +542,12 @@ public sealed class PartyTests
         using var assets = new TempAssets();
         assets.AddMap(10000);
         assets.AddMap(20000);
-        using var server = new GameServer(_ => { }, assets.Dir, Net.Port + 39);
+        using var server = new GameServer(_ => { }, assets.Dir, 0);
         server.Start();
         using var a = new NetClient(_ => { });
         using var b = new NetClient(_ => { });
-        a.Connect("127.0.0.1", Net.Port + 39);
-        b.Connect("127.0.0.1", Net.Port + 39);
+        a.Connect("127.0.0.1", server.Port);
+        b.Connect("127.0.0.1", server.Port);
         a.SendState(10000, 0, 0, Net.ActStand, 0, true);
         b.SendState(10000, 0, 0, Net.ActStand, 0, true);
         Join(a, b);
@@ -566,12 +566,12 @@ public sealed class PartyTests
         using var assets = new TempAssets();
         assets.AddMap(10000);
         assets.AddMap(20000);
-        using var server = new GameServer(_ => { }, assets.Dir, Net.Port + 35);
+        using var server = new GameServer(_ => { }, assets.Dir, 0);
         server.Start();
         using var a = new NetClient(_ => { });
         using var b = new NetClient(_ => { });
-        a.Connect("127.0.0.1", Net.Port + 35);
-        b.Connect("127.0.0.1", Net.Port + 35);
+        a.Connect("127.0.0.1", server.Port);
+        b.Connect("127.0.0.1", server.Port);
         a.SendState(10000, 0, 0, 0, 0, true);
         b.SendState(20000, 0, 0, 0, 0, true); // another map
 
@@ -595,12 +595,12 @@ public sealed class PartyTests
     {
         using var assets = new TempAssets();
         assets.AddMap(10000);
-        using var server = new GameServer(_ => { }, assets.Dir, Net.Port + 60);
+        using var server = new GameServer(_ => { }, assets.Dir, 0);
         server.Start();
         using var a = new NetClient(_ => { });
         using var b = new NetClient(_ => { });
-        a.Connect("127.0.0.1", Net.Port + 60);
-        b.Connect("127.0.0.1", Net.Port + 60);
+        a.Connect("127.0.0.1", server.Port);
+        b.Connect("127.0.0.1", server.Port);
         a.SendState(10000, 0, 0, Net.ActStand, 0, true);
         b.SendState(10000, 0, 0, Net.ActStand, 0, true);
         WaitPeerState(b, a.PlayerId, 10000);
@@ -627,10 +627,10 @@ public sealed class PartyTests
     {
         using var assets = new TempAssets();
         assets.AddMap(10000);
-        using var server = new GameServer(_ => { }, assets.Dir, Net.Port + 36);
+        using var server = new GameServer(_ => { }, assets.Dir, 0);
         server.Start();
         using var a = new NetClient(_ => { });
-        a.Connect("127.0.0.1", Net.Port + 36);
+        a.Connect("127.0.0.1", server.Port);
         a.SendName("hero", 58);
         a.SendQuestSync(new CharaSlot { Name = "hero", Level = 42 });
 
@@ -664,12 +664,12 @@ public sealed class PartyTests
     {
         using var assets = new TempAssets();
         assets.AddMap(10000);
-        using var server = new GameServer(_ => { }, assets.Dir, Net.Port + 40);
+        using var server = new GameServer(_ => { }, assets.Dir, 0);
         server.Start();
         using var a = new NetClient(_ => { });
         using var b = new NetClient(_ => { });
-        a.Connect("127.0.0.1", Net.Port + 40);
-        b.Connect("127.0.0.1", Net.Port + 40);
+        a.Connect("127.0.0.1", server.Port);
+        b.Connect("127.0.0.1", server.Port);
         a.SendPartyMake();
         WaitTakeParty(a);
         b.SendPartyMake();
@@ -687,10 +687,10 @@ public sealed class PartyTests
     {
         using var assets = new TempAssets();
         assets.AddMap(10000);
-        using var server = new GameServer(_ => { }, assets.Dir, Net.Port + 41);
+        using var server = new GameServer(_ => { }, assets.Dir, 0);
         server.Start();
         using var a = new NetClient(_ => { });
-        a.Connect("127.0.0.1", Net.Port + 41);
+        a.Connect("127.0.0.1", server.Port);
         a.SendPartyMake();
         WaitTakeParty(a);
         a.SendQuestSync(new CharaSlot { Name = "hero", Level = 5 });
@@ -706,14 +706,14 @@ public sealed class PartyTests
     {
         using var assets = new TempAssets();
         assets.AddMap(10000);
-        using var server = new GameServer(_ => { }, assets.Dir, Net.Port + 42);
+        using var server = new GameServer(_ => { }, assets.Dir, 0);
         server.Start();
         using var a = new NetClient(_ => { });
         using var b = new NetClient(_ => { });
         using var c = new NetClient(_ => { });
-        a.Connect("127.0.0.1", Net.Port + 42);
-        b.Connect("127.0.0.1", Net.Port + 42);
-        c.Connect("127.0.0.1", Net.Port + 42);
+        a.Connect("127.0.0.1", server.Port);
+        b.Connect("127.0.0.1", server.Port);
+        c.Connect("127.0.0.1", server.Port);
         a.SendPartyMake();
         WaitTakeParty(a);
         c.SendPartyMake();
@@ -753,13 +753,13 @@ public sealed class PartyTests
         using var assets = new TempAssets();
         AddSnailMap(assets);
         assets.AddMob(100000, 40, 0, 101);
-        using var server = new GameServer(_ => { }, assets.Dir, Net.Port + 43);
+        using var server = new GameServer(_ => { }, assets.Dir, 0);
         server.SetWorldRates(new WorldRates(10, 5, 10));
         server.Start();
         using var a = new NetClient(_ => { });
         using var b = new NetClient(_ => { });
-        a.Connect("127.0.0.1", Net.Port + 43);
-        b.Connect("127.0.0.1", Net.Port + 43);
+        a.Connect("127.0.0.1", server.Port);
+        b.Connect("127.0.0.1", server.Port);
         a.SendState(9, -50, 100, Net.ActStand, 0, true);
         b.SendState(9, -50, 100, Net.ActStand, 0, true);
         a.SendQuestSync(new CharaSlot { Name = "hero", Level = 42 });
@@ -787,12 +787,12 @@ public sealed class PartyTests
         using var assets = new TempAssets();
         AddSnailMap(assets);
         assets.AddMob(100000, 40, 0, 100);
-        using var server = new GameServer(_ => { }, assets.Dir, Net.Port + 47);
+        using var server = new GameServer(_ => { }, assets.Dir, 0);
         server.Start();
         using var a = new NetClient(_ => { });
         using var b = new NetClient(_ => { });
-        a.Connect("127.0.0.1", Net.Port + 47);
-        b.Connect("127.0.0.1", Net.Port + 47);
+        a.Connect("127.0.0.1", server.Port);
+        b.Connect("127.0.0.1", server.Port);
         a.SendState(9, -50, 100, Net.ActStand, 0, true);
         b.SendState(9, -50, 100, Net.ActStand, 0, true);
         a.SendQuestSync(new CharaSlot { Name = "hero", Level = 42 });
@@ -818,12 +818,12 @@ public sealed class PartyTests
         AddSnailMap(assets);
         AddSnailMap(assets, 10);
         assets.AddMob(100000, 40, 0, 100);
-        using var server = new GameServer(_ => { }, assets.Dir, Net.Port + 44);
+        using var server = new GameServer(_ => { }, assets.Dir, 0);
         server.Start();
         using var a = new NetClient(_ => { });
         using var b = new NetClient(_ => { });
-        a.Connect("127.0.0.1", Net.Port + 44);
-        b.Connect("127.0.0.1", Net.Port + 44);
+        a.Connect("127.0.0.1", server.Port);
+        b.Connect("127.0.0.1", server.Port);
         a.SendState(9, -50, 100, Net.ActStand, 0, true);
         b.SendState(9, -50, 100, Net.ActStand, 0, true);
         a.SendQuestSync(new CharaSlot { Name = "hero", Level = 42 });
@@ -852,10 +852,10 @@ public sealed class PartyTests
         using var assets = new TempAssets();
         AddSnailMap(assets);
         assets.AddMob(100000, 40, 0, 100);
-        using var server = new GameServer(_ => { }, assets.Dir, Net.Port + 45);
+        using var server = new GameServer(_ => { }, assets.Dir, 0);
         server.Start();
         using var a = new NetClient(_ => { });
-        a.Connect("127.0.0.1", Net.Port + 45);
+        a.Connect("127.0.0.1", server.Port);
         a.SendState(9, -50, 100, Net.ActStand, 0, true);
         a.SendQuestSync(new CharaSlot { Name = "hero", Level = 42 });
         Assert.IsTrue(WaitTakeMob(a).Spawn);
@@ -875,12 +875,12 @@ public sealed class PartyTests
         using var assets = new TempAssets();
         AddSnailMap(assets);
         assets.AddMob(100000, 40, 0, 100);
-        using var server = new GameServer(_ => { }, assets.Dir, Net.Port + 46);
+        using var server = new GameServer(_ => { }, assets.Dir, 0);
         server.Start();
         using var a = new NetClient(_ => { });
         using var b = new NetClient(_ => { });
-        a.Connect("127.0.0.1", Net.Port + 46);
-        b.Connect("127.0.0.1", Net.Port + 46);
+        a.Connect("127.0.0.1", server.Port);
+        b.Connect("127.0.0.1", server.Port);
         a.SendState(9, -50, 100, Net.ActStand, 0, true);
         b.SendState(9, -50, 100, Net.ActStand, 0, true);
         a.SendQuestSync(new CharaSlot { Name = "hero", Level = 42 });
@@ -904,12 +904,12 @@ public sealed class PartyTests
         using var assets = new TempAssets();
         AddSnailMap(assets);
         assets.AddMob(100000, 40, 0, 100);
-        using var server = new GameServer(_ => { }, assets.Dir, Net.Port + 48);
+        using var server = new GameServer(_ => { }, assets.Dir, 0);
         server.Start();
         using var a = new NetClient(_ => { });
         using var b = new NetClient(_ => { });
-        a.Connect("127.0.0.1", Net.Port + 48);
-        b.Connect("127.0.0.1", Net.Port + 48);
+        a.Connect("127.0.0.1", server.Port);
+        b.Connect("127.0.0.1", server.Port);
         a.SendState(9, -50, 100, Net.ActStand, 0, true);
         b.SendState(9, -50, 100, Net.ActStand, 0, true);
         a.SendQuestSync(new CharaSlot { Name = "hero", Level = 42 });
@@ -933,12 +933,12 @@ public sealed class PartyTests
         using var assets = new TempAssets();
         AddSnailMap(assets);
         assets.AddMob(100000, 40, 0, 100);
-        using var server = new GameServer(_ => { }, assets.Dir, Net.Port + 49);
+        using var server = new GameServer(_ => { }, assets.Dir, 0);
         server.Start();
         using var a = new NetClient(_ => { });
         using var b = new NetClient(_ => { });
-        a.Connect("127.0.0.1", Net.Port + 49);
-        b.Connect("127.0.0.1", Net.Port + 49);
+        a.Connect("127.0.0.1", server.Port);
+        b.Connect("127.0.0.1", server.Port);
         a.SendState(9, -50, 100, Net.ActStand, 0, true);
         b.SendState(9, -50, 100, Net.ActStand, 0, true);
         b.SendQuestSync(new CharaSlot { Name = "friend", Level = 42 });
@@ -960,12 +960,12 @@ public sealed class PartyTests
         using var assets = new TempAssets();
         AddSnailMap(assets);
         assets.AddMob(100000, 40, 0, 100);
-        using var server = new GameServer(_ => { }, assets.Dir, Net.Port + 50);
+        using var server = new GameServer(_ => { }, assets.Dir, 0);
         server.Start();
         using var a = new NetClient(_ => { });
         using var b = new NetClient(_ => { });
-        a.Connect("127.0.0.1", Net.Port + 50);
-        b.Connect("127.0.0.1", Net.Port + 50);
+        a.Connect("127.0.0.1", server.Port);
+        b.Connect("127.0.0.1", server.Port);
         a.SendState(9, -50, 100, Net.ActStand, 0, true);
         b.SendState(9, -50, 100, Net.ActStand, 0, true);
         a.SendQuestSync(new CharaSlot { Name = "hero", Level = 42 });
@@ -987,12 +987,12 @@ public sealed class PartyTests
         using var assets = new TempAssets();
         AddSnailMap(assets);
         assets.AddMob(100000, 40, 0, 1);
-        using var server = new GameServer(_ => { }, assets.Dir, Net.Port + 51);
+        using var server = new GameServer(_ => { }, assets.Dir, 0);
         server.Start();
         using var a = new NetClient(_ => { });
         using var b = new NetClient(_ => { });
-        a.Connect("127.0.0.1", Net.Port + 51);
-        b.Connect("127.0.0.1", Net.Port + 51);
+        a.Connect("127.0.0.1", server.Port);
+        b.Connect("127.0.0.1", server.Port);
         a.SendState(9, -50, 100, Net.ActStand, 0, true);
         b.SendState(9, -50, 100, Net.ActStand, 0, true);
         a.SendQuestSync(new CharaSlot { Name = "hero", Level = 42 });
@@ -1017,12 +1017,12 @@ public sealed class PartyTests
         using var assets = new TempAssets();
         AddSnailMap(assets);
         assets.AddMob(100000, 40, 0, 100);
-        using var server = new GameServer(_ => { }, assets.Dir, Net.Port + 52);
+        using var server = new GameServer(_ => { }, assets.Dir, 0);
         server.Start();
         using var a = new NetClient(_ => { });
         var b = new NetClient(_ => { });
-        a.Connect("127.0.0.1", Net.Port + 52);
-        b.Connect("127.0.0.1", Net.Port + 52);
+        a.Connect("127.0.0.1", server.Port);
+        b.Connect("127.0.0.1", server.Port);
         a.SendState(9, -50, 100, Net.ActStand, 0, true);
         b.SendState(9, -50, 100, Net.ActStand, 0, true);
         a.SendQuestSync(new CharaSlot { Name = "hero", Level = 42 });

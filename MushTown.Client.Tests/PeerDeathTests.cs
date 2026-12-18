@@ -32,9 +32,7 @@ public class PeerDeathTests
         using var receiverGame = TestGame.Loaded("death-receiver.png", new CharaSlot());
         foreach (var game in new[] { senderGame, receiverGame })
         {
-            TestGame.Get<MapSession>(game, "_mapSession").Id = mapId;
-            TestGame.Get<MapSession>(game, "_mapSession").Map = map;
-            TestGame.Get<MapSession>(game, "_mapSession").SpawnGround = ground;
+            TestGame.Get<MapSession>(game, "_mapSession").StandUp(mapId, map, ground);
             var charas = TestGame.Get<Dictionary<(int skin, string action), CharaData>>(game, "_charas");
             charas[(0, "stand1")].Frames.Add(new CharaFrame());
         }
@@ -80,8 +78,7 @@ public class PeerDeathTests
     {
         using var game = TestGame.Loaded("peer-death-test.png", new CharaSlot());
         const int map = SaveStore.StartMap;
-        TestGame.Get<MapSession>(game, "_mapSession").Id = map;
-        TestGame.Get<MapSession>(game, "_mapSession").Map = new MapData { Footholds = [new FootholdItem { X1 = 0, Y1 = 100, X2 = 100, Y2 = 100 }] };
+        TestGame.Get<MapSession>(game, "_mapSession").StandUp(map, new MapData { Footholds = [new FootholdItem { X1 = 0, Y1 = 100, X2 = 100, Y2 = 100 }] });
         var charas = TestGame.Get<Dictionary<(int skin, string action), CharaData>>(game, "_charas");
         charas[(0, "stand1")].Frames.Add(new CharaFrame());
         charas[(0, "jump")].Frames.Add(new CharaFrame());
@@ -144,8 +141,7 @@ public class PeerDeathTests
         using var late = new NetClient(_ => { });
         late.Connect("127.0.0.1", port);
         using var lateGame = TestGame.Loaded("late-peer-death-test.png", new CharaSlot());
-        TestGame.Get<MapSession>(lateGame, "_mapSession").Id = map;
-        TestGame.Get<MapSession>(lateGame, "_mapSession").Map = new MapData { Footholds = [new FootholdItem { X1 = 0, Y1 = 100, X2 = 100, Y2 = 100 }] };
+        TestGame.Get<MapSession>(lateGame, "_mapSession").StandUp(map, new MapData { Footholds = [new FootholdItem { X1 = 0, Y1 = 100, X2 = 100, Y2 = 100 }] });
         var lateCharas = TestGame.Get<Dictionary<(int skin, string action), CharaData>>(lateGame, "_charas");
         lateCharas[(0, "stand1")].Frames.Add(new CharaFrame());
         lateCharas[(0, "jump")].Frames.Add(new CharaFrame());

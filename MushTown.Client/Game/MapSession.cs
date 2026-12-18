@@ -7,11 +7,11 @@ namespace MushTown.Client;
 // The game calls it at the same points as before: the checked map is committed here, the views of the map stay in the game.
 internal sealed class MapSession : Component
 {
-    // Only Commit, StartLocal and StopLocal write them in the game. Id, Map and SpawnGround keep an internal setter for the tests that stand a bare map up without the loader.
-    internal MapData Map { get; set; } = null!;
-    internal int Id { get; set; }
+    // Only Commit, StartLocal and StopLocal write them in the game. StandUp is the tests' one entry: they stand a bare map up without the loader.
+    internal MapData Map { get; private set; } = null!;
+    internal int Id { get; private set; }
     internal List<int> Layers { get; private set; } = null!;
-    internal FootholdItem SpawnGround { get; set; } = null!;
+    internal FootholdItem SpawnGround { get; private set; } = null!;
     internal List<PortalComp> Portals { get; private set; } = new(); // the draw list, aligned with Map.Portals: the anim state lives in the comps
     internal List<NpcArt> NpcArts { get; private set; } = new(); // live NPC views, one per spawn
     internal GameObject Furniture { get; private set; } = new(); // rebuilt per map: portal + NPC children
@@ -44,6 +44,14 @@ internal sealed class MapSession : Component
             Furniture.AddChild(o);
         }
         world.AddChild(Furniture);
+    }
+
+    // Test only: a map without the loader (its map file and art are not read). What a test does not pass stays as it was.
+    internal void StandUp(int mapId, MapData? map = null, FootholdItem? spawnGround = null)
+    {
+        Id = mapId;
+        if (map != null) Map = map;
+        if (spawnGround != null) SpawnGround = spawnGround;
     }
 
     // The ground a portal of this map puts the player on.

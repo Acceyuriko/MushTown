@@ -229,10 +229,10 @@ public partial class FirePoisonCombatTests
         assets.AddWzSkill(FlameSweepData(attackDelayMs: 300));
         assets.AddMap(9, """[{"MobId":100000,"X":100,"Cy":100}]""", Floor);
         assets.AddMob(100000, 2_000_000_000, 0.1, 0, speed: 1, level: 200);
-        using var server = new GameServer(_ => { }, assets.Dir, Net.Port + 154);
+        using var server = new GameServer(_ => { }, assets.Dir, 0);
         server.Start();
         using var a = new NetClient(_ => { });
-        a.Connect("127.0.0.1", Net.Port + 154);
+        a.Connect("127.0.0.1", server.Port);
         a.SendState(9, 0, 100, Net.ActStand, 0, true);
         WaitSpawn(a);
         a.SendBuild(Boosted(Sweep, SkillBoost.AttackCount, 1));

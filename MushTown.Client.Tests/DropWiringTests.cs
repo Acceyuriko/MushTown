@@ -51,7 +51,7 @@ public class DropWiringTests
         save.Slots[0] = chara;
         TestGame.Get<CharaSession>(game, "_session").Save = save;
         TestGame.Get<CharaSession>(game, "_session").Slot = 0;
-        TestGame.Get<MapSession>(game, "_mapSession").Id = MapId;
+        TestGame.Get<MapSession>(game, "_mapSession").StandUp(MapId);
         Field<Dictionary<int, ItemData>>(game, "_items")[Glove] = new ItemData { ItemId = Glove, Name = "Glove", Slot = "Gv" };
         return game;
     }

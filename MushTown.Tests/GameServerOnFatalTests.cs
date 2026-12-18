@@ -26,10 +26,10 @@ public partial class FirePoisonCombatTests
     {
         using var assets = new TempAssets();
         var fatal = new List<Exception>();
-        using var server = new GameServer(_ => { }, assets.Dir, Net.Port + 120, ex => { lock (fatal) fatal.Add(ex); });
+        using var server = new GameServer(_ => { }, assets.Dir, 0, ex => { lock (fatal) fatal.Add(ex); });
         server.Start();
         using var a = new NetClient(_ => { });
-        StartBrokenIfrit(a, assets, Net.Port + 120);
+        StartBrokenIfrit(a, assets, server.Port);
         for (int i = 0; i < 300; i++)
         {
             lock (fatal) if (fatal.Count > 0) break;
@@ -52,10 +52,10 @@ public partial class FirePoisonCombatTests
     public void Loopback_TickThrows_WithoutOnFatal_TheServerStopsTicking()
     {
         using var assets = new TempAssets();
-        using var server = new GameServer(_ => { }, assets.Dir, Net.Port + 121);
+        using var server = new GameServer(_ => { }, assets.Dir, 0);
         server.Start();
         using var a = new NetClient(_ => { });
-        StartBrokenIfrit(a, assets, Net.Port + 121);
+        StartBrokenIfrit(a, assets, server.Port);
         Thread.Sleep(3000); // the tick has thrown by now
         while (a.TryTakeMove(out _)) { }
         Thread.Sleep(600);

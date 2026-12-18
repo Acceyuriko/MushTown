@@ -218,10 +218,10 @@ public class WorldEventsTests
     public void SendEvents_EachOrder_SendsTheTypesInItsOrder_AndKeepsTheOthers()
     {
         using var assets = new TempAssets();
-        using var server = new GameServer(_ => { }, assets.Dir, Net.Port + 150);
+        using var server = new GameServer(_ => { }, assets.Dir, 0);
         server.Start();
-        var (rawA, a) = Connect(Net.Port + 150);
-        var (rawB, _) = Connect(Net.Port + 150);
+        var (rawA, a) = Connect(server.Port);
+        var (rawB, _) = Connect(server.Port);
         using var _ra = rawA;
         using var _rb = rawB;
         var mobs = (MobWorld)typeof(GameServer).GetField("_mobs", Priv)!.GetValue(server)!;
@@ -270,10 +270,10 @@ public class WorldEventsTests
     public void SendEvents_OwnerZero_IsNotBroadcast()
     {
         using var assets = new TempAssets();
-        using var server = new GameServer(_ => { }, assets.Dir, Net.Port + 153);
+        using var server = new GameServer(_ => { }, assets.Dir, 0);
         server.Start();
-        var (rawA, _) = Connect(Net.Port + 153);
-        var (rawB, _) = Connect(Net.Port + 153);
+        var (rawA, _) = Connect(server.Port);
+        var (rawB, _) = Connect(server.Port);
         using var _ra = rawA;
         using var _rb = rawB;
         var mobs = (MobWorld)typeof(GameServer).GetField("_mobs", Priv)!.GetValue(server)!;
@@ -310,10 +310,10 @@ public class WorldEventsTests
     public void TickLoop_SendsTheEventsInTheTickOrder()
     {
         using var assets = new TempAssets();
-        using var server = new GameServer(_ => { }, assets.Dir, Net.Port + 151);
+        using var server = new GameServer(_ => { }, assets.Dir, 0);
         server.Start();
-        var (rawA, a) = Connect(Net.Port + 151);
-        var (rawB, _) = Connect(Net.Port + 151);
+        var (rawA, a) = Connect(server.Port);
+        var (rawB, _) = Connect(server.Port);
         using var _ra = rawA;
         using var _rb = rawB;
         var mobs = (MobWorld)typeof(GameServer).GetField("_mobs", Priv)!.GetValue(server)!;
@@ -333,12 +333,13 @@ public class WorldEventsTests
     [TestMethod]
     public void NetClient_DecodesTheEventsByNumber_AndDropsTheBadFrames()
     {
-        var listener = new TcpListener(IPAddress.Loopback, Net.Port + 152);
+        var listener = new TcpListener(IPAddress.Loopback, 0);
         listener.Start();
+        int port = ((IPEndPoint)listener.LocalEndpoint).Port;
         var log = new List<string>();
         using var client = new NetClient(line => { lock (log) log.Add(line); });
         var accept = listener.AcceptTcpClientAsync();
-        var connect = Task.Run(() => client.Connect("127.0.0.1", Net.Port + 152));
+        var connect = Task.Run(() => client.Connect("127.0.0.1", port));
         using var server = accept.Result;
         var stream = server.GetStream();
         stream.Write(Net.Encode(Net.Welcome, w => w.Write(1)));

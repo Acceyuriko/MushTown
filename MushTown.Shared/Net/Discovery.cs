@@ -53,20 +53,28 @@ public static class Discovery
 public sealed class DiscoverResponder : IDisposable
 {
     private readonly CancellationTokenSource _cts = new();
-    private readonly Task _loop;
+    private readonly UdpClient? _udp;
+    private readonly Task _loop = Task.CompletedTask;
+
+    internal int Port { get; } // the bound UDP port; 0 when the bind failed and the responder is dead
 
     public DiscoverResponder(int tcpPort = Net.Port, string? name = null, int port = Discovery.Port, string? bindAddress = null)
     {
-        _loop = RunAsync(port, tcpPort, name ?? Environment.MachineName, bindAddress, _cts.Token);
+        try
+        {
+            _udp = bindAddress == null
+                ? new UdpClient(port)
+                : new UdpClient(new IPEndPoint(IPAddress.Parse(bindAddress), port));
+            Port = ((IPEndPoint)_udp.Client.LocalEndPoint!).Port;
+            _loop = RunAsync(_udp, tcpPort, name ?? Environment.MachineName, _cts.Token);
+        }
+        catch (Exception) { } // a dead responder only hides this host (same rule as ScanAsync)
     }
 
-    private static async Task RunAsync(int port, int tcpPort, string name, string? bindAddress, CancellationToken ct)
+    private static async Task RunAsync(UdpClient udp, int tcpPort, string name, CancellationToken ct)
     {
         try
         {
-            using var udp = bindAddress == null
-                ? new UdpClient(port)
-                : new UdpClient(new IPEndPoint(IPAddress.Parse(bindAddress), port));
             byte[] reply = Encoding.ASCII.GetBytes($"{Discovery.Here};{tcpPort};{name}");
             while (!ct.IsCancellationRequested)
             {
@@ -85,5 +93,6 @@ public sealed class DiscoverResponder : IDisposable
         _cts.Cancel();
         _loop.Wait(1000);
         _cts.Dispose();
+        _udp?.Dispose();
     }
 }

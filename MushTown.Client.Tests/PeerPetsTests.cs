@@ -459,10 +459,8 @@ public sealed class PeerPetsTests
         using var receiverGame = TestGame.Loaded("pets-receiver.png", new CharaSlot());
         foreach (var game in new[] { senderGame, receiverGame })
         {
-            TestGame.Get<MapSession>(game, "_mapSession").Id = mapId;
-            TestGame.Get<MapSession>(game, "_mapSession").Map = map;
+            TestGame.Get<MapSession>(game, "_mapSession").StandUp(mapId, map, ground);
             TestGame.Get<PlayerMover>(game, "_mover").Map = map;
-            TestGame.Get<MapSession>(game, "_mapSession").SpawnGround = ground;
             var charas = TestGame.Get<Dictionary<(int skin, string action), CharaData>>(game, "_charas");
             charas[(0, "stand1")].Frames.Add(new CharaFrame());
         }

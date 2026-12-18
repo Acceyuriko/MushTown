@@ -268,12 +268,12 @@ public partial class FirePoisonCombatTests
         assets.AddWzSkill(BlastData());
         assets.AddMap(9, """[{"MobId":100000,"X":-100,"Cy":100},{"MobId":100000,"X":200,"Cy":100},{"MobId":100000,"X":-300,"Cy":100}]""", Floor);
         assets.AddMob(100000, 2_000_000_000, 0.1, 0, speed: 1, level: 200);
-        using var server = new GameServer(_ => { }, assets.Dir, Net.Port + 77);
+        using var server = new GameServer(_ => { }, assets.Dir, 0);
         server.Start();
         using var a = new NetClient(_ => { });
         using var b = new NetClient(_ => { });
-        a.Connect("127.0.0.1", Net.Port + 77);
-        b.Connect("127.0.0.1", Net.Port + 77);
+        a.Connect("127.0.0.1", server.Port);
+        b.Connect("127.0.0.1", server.Port);
         a.SendState(9, 0, 100, Net.ActStand, 0, false);
         b.SendState(9, 600, 100, Net.ActStand, 0, true);
         for (int i = 0; i < 3; i++) { WaitSpawn(a); WaitSpawn(b); }
@@ -301,12 +301,12 @@ public partial class FirePoisonCombatTests
         assets.AddWzSkill(AdaptationData());
         assets.AddMap(9, """[{"MobId":100000,"X":-100,"Cy":100}]""", Floor);
         assets.AddMob(100000, 2_000_000_000, 0.1, 0, speed: 1, level: 200);
-        using var server = new GameServer(_ => { }, assets.Dir, Net.Port + 78);
+        using var server = new GameServer(_ => { }, assets.Dir, 0);
         server.Start();
         using var a = new NetClient(_ => { });
         using var b = new NetClient(_ => { });
-        a.Connect("127.0.0.1", Net.Port + 78);
-        b.Connect("127.0.0.1", Net.Port + 78);
+        a.Connect("127.0.0.1", server.Port);
+        b.Connect("127.0.0.1", server.Port);
         a.SendState(9, 0, 100, Net.ActStand, 0, false);
         b.SendState(9, 600, 100, Net.ActStand, 0, true);
         WaitSpawn(a);
@@ -330,12 +330,12 @@ public partial class FirePoisonCombatTests
         assets.AddWzSkill(AdaptationData());
         assets.AddMap(9, """[{"MobId":100000,"X":-100,"Cy":100}]""", Floor);
         assets.AddMob(100000, 2_000_000_000, 0.1, 0, speed: 1, level: 200);
-        using var server = new GameServer(_ => { }, assets.Dir, Net.Port + 79);
+        using var server = new GameServer(_ => { }, assets.Dir, 0);
         server.Start();
         using var a = new NetClient(_ => { });
         using var b = new NetClient(_ => { });
-        a.Connect("127.0.0.1", Net.Port + 79);
-        b.Connect("127.0.0.1", Net.Port + 79);
+        a.Connect("127.0.0.1", server.Port);
+        b.Connect("127.0.0.1", server.Port);
         a.SendState(9, 0, 100, Net.ActStand, 0, false);
         b.SendState(9, 600, 100, Net.ActStand, 0, true);
         WaitSpawn(a);

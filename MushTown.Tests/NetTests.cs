@@ -101,12 +101,12 @@ public sealed class NetTests
     {
         using var assets = new TempAssets();
         assets.AddMap(10000);
-        using var server = new GameServer(_ => { }, assets.Dir, Net.Port + 1);
+        using var server = new GameServer(_ => { }, assets.Dir, 0);
         server.Start();
         using var a = new NetClient(_ => { });
         using var b = new NetClient(_ => { });
-        a.Connect("127.0.0.1", Net.Port + 1);
-        b.Connect("127.0.0.1", Net.Port + 1);
+        a.Connect("127.0.0.1", server.Port);
+        b.Connect("127.0.0.1", server.Port);
         Assert.AreNotEqual(a.PlayerId, b.PlayerId);
 
         a.SendState(10000, 10, 20, Net.ActWalk, 1, true);
@@ -142,12 +142,12 @@ public sealed class NetTests
     {
         using var assets = new TempAssets();
         assets.AddMap(10000);
-        using var server = new GameServer(_ => { }, assets.Dir, Net.Port + 181);
+        using var server = new GameServer(_ => { }, assets.Dir, 0);
         server.Start();
         using var sender = new NetClient(_ => { });
         using var receiver = new NetClient(_ => { });
-        sender.Connect("127.0.0.1", Net.Port + 181);
-        receiver.Connect("127.0.0.1", Net.Port + 181);
+        sender.Connect("127.0.0.1", server.Port);
+        receiver.Connect("127.0.0.1", server.Port);
         foreach (bool dead in new[] { false, true })
             foreach (bool faded in new[] { false, true })
                 foreach (bool facing in new[] { false, true })
@@ -173,12 +173,12 @@ public sealed class NetTests
     {
         using var assets = new TempAssets();
         assets.AddMap(10000);
-        using var server = new GameServer(_ => { }, assets.Dir, Net.Port + 170);
+        using var server = new GameServer(_ => { }, assets.Dir, 0);
         server.Start();
         using var a = new NetClient(_ => { });
         using var b = new NetClient(_ => { });
-        a.Connect("127.0.0.1", Net.Port + 170);
-        b.Connect("127.0.0.1", Net.Port + 170);
+        a.Connect("127.0.0.1", server.Port);
+        b.Connect("127.0.0.1", server.Port);
         foreach (var (facing, faded) in new[] { (true, true), (false, true), (true, false), (false, false) })
         {
             a.SendState(10000, 10, 20, Net.ActAlert, 1, facing, faded);
@@ -198,10 +198,10 @@ public sealed class NetTests
         using var assets = new TempAssets();
         assets.AddMap(9, """[{"MobId":100000,"X":0,"Cy":100}]""", """[{"X1":-300,"Y1":100,"X2":300,"Y2":100,"Layer":0}]""");
         assets.AddMob(100000, 1_000_000);
-        using var server = new GameServer(_ => { }, assets.Dir, Net.Port + 171);
+        using var server = new GameServer(_ => { }, assets.Dir, 0);
         server.Start();
         using var a = new NetClient(_ => { });
-        a.Connect("127.0.0.1", Net.Port + 171);
+        a.Connect("127.0.0.1", server.Port);
         a.SendState(9, 50, 100, Net.ActStand, 0, false, faded: true);
         Assert.IsTrue(WaitTakeMob(a).Spawn);
         a.SendAttack();
@@ -224,12 +224,12 @@ public sealed class NetTests
         mark.Common["y"] = SkillFormula.Levels("u(x/2)", 9);
         mark.Common["w"] = SkillFormula.Levels("u(x/2)", 9);
         assets.AddWzSkill(mark);
-        using var server = new GameServer(_ => { }, assets.Dir, Net.Port + 80);
+        using var server = new GameServer(_ => { }, assets.Dir, 0);
         server.Start();
         using var a = new NetClient(_ => { });
         using var b = new NetClient(_ => { });
-        a.Connect("127.0.0.1", Net.Port + 80);
-        b.Connect("127.0.0.1", Net.Port + 80);
+        a.Connect("127.0.0.1", server.Port);
+        b.Connect("127.0.0.1", server.Port);
         var build = new Build(1000, 100, 200, 0, 0, Level: 200, WeaponType: (int)WeaponType.ShortStaff).WithPassive(EmpiricalKnowledge.Prop, 100);
         a.SendBuild(build);
         b.SendBuild(build);
@@ -265,10 +265,10 @@ public sealed class NetTests
     public void Loopback_Build_EveryFieldArrivesAtTheServer()
     {
         using var assets = new TempAssets();
-        using var server = new GameServer(_ => { }, assets.Dir, Net.Port + 122);
+        using var server = new GameServer(_ => { }, assets.Dir, 0);
         server.Start();
         using var a = new NetClient(_ => { });
-        a.Connect("127.0.0.1", Net.Port + 122);
+        a.Connect("127.0.0.1", server.Port);
         var build = new Build(
             Str: 1_000_000_001L, Dex: 2_000_000_002L, WeaponAtk: 3_000_000_003L, DmgPct: 4, CritPct: 5, BossPct: 6, NormalPct: 7, FinalDamagePct: 8.25,
             CritDamage: 9, IedPct: 10.75, Level: 11, WeaponType: 12, SkillMasteryPct: 14, IgnoreElemPct: 21, MagicDmgPct: 22, DotTimePct: 23, DotFinalPct: 24)
@@ -319,10 +319,10 @@ public sealed class NetTests
         local.EnterMap(9);
         var localHit = local.Strike(9, -50, 100, true, new Random(1), build).Single();
 
-        using var server = new GameServer(_ => { }, assets.Dir, Net.Port + 176);
+        using var server = new GameServer(_ => { }, assets.Dir, 0);
         server.Start();
         using var client = new NetClient(_ => { });
-        client.Connect("127.0.0.1", Net.Port + 176);
+        client.Connect("127.0.0.1", server.Port);
         client.SendBuild(build);
         client.SendState(9, -50, 100, Net.ActStand, 0, true);
         Assert.IsTrue(WaitTakeMob(client).Spawn);
@@ -343,12 +343,12 @@ public sealed class NetTests
         var teleport = new WzSkillData { SkillId = WzSkillData.Teleport, MaxLevel = 1, Kind = WzSkillData.KindActive };
         teleport.Common["mpCon"] = SkillFormula.Levels("1", 1);
         assets.AddWzSkill(teleport);
-        using var server = new GameServer(_ => { }, assets.Dir, Net.Port + 73);
+        using var server = new GameServer(_ => { }, assets.Dir, 0);
         server.Start();
         using var a = new NetClient(_ => { });
         using var b = new NetClient(_ => { });
-        a.Connect("127.0.0.1", Net.Port + 73);
-        b.Connect("127.0.0.1", Net.Port + 73);
+        a.Connect("127.0.0.1", server.Port);
+        b.Connect("127.0.0.1", server.Port);
 
         a.SendState(10000, 100, 215, Net.ActStand, 0, true);
         Assert.AreEqual(100f, WaitTake(b).X);
@@ -371,12 +371,12 @@ public sealed class NetTests
         assets.AddMap(10000);
         var rope = new WzSkillData { SkillId = WzSkillData.RopeLift, MaxLevel = 1, Kind = WzSkillData.KindActive };
         assets.AddWzSkill(rope);
-        using var server = new GameServer(_ => { }, assets.Dir, Net.Port + 175);
+        using var server = new GameServer(_ => { }, assets.Dir, 0);
         server.Start();
         using var a = new NetClient(_ => { });
         using var b = new NetClient(_ => { });
-        a.Connect("127.0.0.1", Net.Port + 175);
-        b.Connect("127.0.0.1", Net.Port + 175);
+        a.Connect("127.0.0.1", server.Port);
+        b.Connect("127.0.0.1", server.Port);
 
         a.SendState(10000, 100, 215, Net.ActStand, 0, true);
         Assert.AreEqual(215f, WaitTake(b).Y);
@@ -400,12 +400,12 @@ public sealed class NetTests
         var wave = new WzSkillData { SkillId = WzSkillData.ManaWave, MaxLevel = 1, Kind = WzSkillData.KindActive };
         wave.Common["mpCon"] = SkillFormula.Levels("10", 1);
         assets.AddWzSkill(wave);
-        using var server = new GameServer(_ => { }, assets.Dir, Net.Port + 74);
+        using var server = new GameServer(_ => { }, assets.Dir, 0);
         server.Start();
         using var a = new NetClient(_ => { });
         using var b = new NetClient(_ => { });
-        a.Connect("127.0.0.1", Net.Port + 74);
-        b.Connect("127.0.0.1", Net.Port + 74);
+        a.Connect("127.0.0.1", server.Port);
+        b.Connect("127.0.0.1", server.Port);
 
         a.SendState(10000, 100, 215, Net.ActStand, 0, true);
         Assert.AreEqual(215f, WaitTake(b).Y);
@@ -462,14 +462,14 @@ public sealed class NetTests
         using var assets = new TempAssets();
         assets.AddMap(1);
         assets.AddMap(2);
-        using var server = new GameServer(_ => { }, assets.Dir, Net.Port + 2);
+        using var server = new GameServer(_ => { }, assets.Dir, 0);
         server.Start();
         using var a = new NetClient(_ => { });
         using var b = new NetClient(_ => { });
         using var c = new NetClient(_ => { });
-        a.Connect("127.0.0.1", Net.Port + 2);
-        b.Connect("127.0.0.1", Net.Port + 2);
-        c.Connect("127.0.0.1", Net.Port + 2);
+        a.Connect("127.0.0.1", server.Port);
+        b.Connect("127.0.0.1", server.Port);
+        c.Connect("127.0.0.1", server.Port);
 
         // a is on map 1, b on map 2: everyone hears everything, Map tells apart
         a.SendState(1, 10, 20, Net.ActStand, 0, false);
@@ -520,12 +520,12 @@ public sealed class NetTests
     {
         using var assets = new TempAssets();
         assets.AddMap(1);
-        using var server = new GameServer(_ => { }, assets.Dir, Net.Port + 57);
+        using var server = new GameServer(_ => { }, assets.Dir, 0);
         server.Start();
         using var a = new NetClient(_ => { });
         using var b = new NetClient(_ => { });
-        a.Connect("127.0.0.1", Net.Port + 57);
-        b.Connect("127.0.0.1", Net.Port + 57);
+        a.Connect("127.0.0.1", server.Port);
+        b.Connect("127.0.0.1", server.Port);
 
         a.SendState(1, 10, 20, Net.ActStand, 0, false);
         Assert.AreEqual(a.PlayerId, WaitTake(b).Id);
@@ -557,10 +557,10 @@ public sealed class NetTests
         using var assets = new TempAssets();
         assets.AddMap(9, """[{"MobId":100000,"X":0,"Cy":100}]""");
         assets.AddMob(100000, 40);
-        using var server = new GameServer(_ => { }, assets.Dir, Net.Port + 58);
+        using var server = new GameServer(_ => { }, assets.Dir, 0);
         server.Start();
         using var a = new NetClient(_ => { });
-        a.Connect("127.0.0.1", Net.Port + 58);
+        a.Connect("127.0.0.1", server.Port);
 
         a.SendState(9, -50, 100, Net.ActStand, 0, true);
         var first = WaitTakeMob(a);
@@ -583,12 +583,12 @@ public sealed class NetTests
         using var assets = new TempAssets();
         assets.AddMap(9, """[{"MobId":100000,"X":0,"Cy":100}]""");
         assets.AddMob(100000, 1000);
-        using var server = new GameServer(_ => { }, assets.Dir, Net.Port + 59);
+        using var server = new GameServer(_ => { }, assets.Dir, 0);
         server.Start();
         using var a = new NetClient(_ => { });
         using var b = new NetClient(_ => { });
-        a.Connect("127.0.0.1", Net.Port + 59);
-        b.Connect("127.0.0.1", Net.Port + 59);
+        a.Connect("127.0.0.1", server.Port);
+        b.Connect("127.0.0.1", server.Port);
 
         a.SendState(9, -50, 100, Net.ActStand, 0, true);
         Assert.AreEqual(a.PlayerId, WaitTake(b).Id);
@@ -615,12 +615,12 @@ public sealed class NetTests
     {
         using var assets = new TempAssets();
         assets.AddMap(10000);
-        using var server = new GameServer(_ => { }, assets.Dir, Net.Port + 12);
+        using var server = new GameServer(_ => { }, assets.Dir, 0);
         server.Start();
         using var a = new NetClient(_ => { });
         using var b = new NetClient(_ => { });
-        a.Connect("127.0.0.1", Net.Port + 12);
-        b.Connect("127.0.0.1", Net.Port + 12);
+        a.Connect("127.0.0.1", server.Port);
+        b.Connect("127.0.0.1", server.Port);
 
         a.SendName("hero", 58);
         var atB = WaitTakeName(b);
@@ -629,7 +629,7 @@ public sealed class NetTests
         Assert.AreEqual(58, atB.Plate);
 
         using var c = new NetClient(_ => { });
-        c.Connect("127.0.0.1", Net.Port + 12);
+        c.Connect("127.0.0.1", server.Port);
         var atC = WaitTakeName(c); // the newcomer learns a's tag
         Assert.AreEqual(a.PlayerId, atC.Id);
         Assert.AreEqual("hero", atC.Name);
@@ -646,12 +646,12 @@ public sealed class NetTests
     {
         using var assets = new TempAssets();
         assets.AddMap(1);
-        using var server = new GameServer(_ => { }, assets.Dir, Net.Port + 63);
+        using var server = new GameServer(_ => { }, assets.Dir, 0);
         server.Start();
         using var a = new NetClient(_ => { });
         using var b = new NetClient(_ => { });
-        a.Connect("127.0.0.1", Net.Port + 63);
-        b.Connect("127.0.0.1", Net.Port + 63);
+        a.Connect("127.0.0.1", server.Port);
+        b.Connect("127.0.0.1", server.Port);
 
         a.SendAppearance(Look(4, 30020, 20000, new[] { 1701000, 1040001 }, new[] { 1302007, 1040015 }));
         a.SendState(1, 10, 20, Net.ActStand, 0, true);
@@ -678,7 +678,7 @@ public sealed class NetTests
         Assert.AreEqual(b.PlayerId, stateAtA.Id);
 
         using var c = new NetClient(_ => { });
-        c.Connect("127.0.0.1", Net.Port + 63);
+        c.Connect("127.0.0.1", server.Port);
         c.SendState(1, 50, 60, Net.ActStand, 0, true);
         var seen = new Dictionary<int, AppearanceEvent>();
         for (int i = 0; i < 2; i++)
@@ -703,12 +703,12 @@ public sealed class NetTests
     {
         using var assets = new TempAssets();
         assets.AddMap(1);
-        using var server = new GameServer(_ => { }, assets.Dir, Net.Port + 61);
+        using var server = new GameServer(_ => { }, assets.Dir, 0);
         server.Start();
         using var a = new NetClient(_ => { });
         using var b = new NetClient(_ => { });
-        a.Connect("127.0.0.1", Net.Port + 61);
-        b.Connect("127.0.0.1", Net.Port + 61);
+        a.Connect("127.0.0.1", server.Port);
+        b.Connect("127.0.0.1", server.Port);
 
         a.SendState(1, 10, 20, Net.ActStand, 0, false);
         Assert.AreEqual(a.PlayerId, WaitTake(b).Id);
@@ -734,12 +734,12 @@ public sealed class NetTests
             """[{"X1":0,"Y1":100,"X2":200,"Y2":100,"Layer":0}]""");
         assets.AddMob(100000, 1);
         assets.AddDrops(100000, "[]", 1, 1);
-        using var server = new GameServer(_ => { }, assets.Dir, Net.Port + 64);
+        using var server = new GameServer(_ => { }, assets.Dir, 0);
         server.Start();
         using var a = new NetClient(_ => { });
         using var b = new NetClient(_ => { });
-        a.Connect("127.0.0.1", Net.Port + 64);
-        b.Connect("127.0.0.1", Net.Port + 64);
+        a.Connect("127.0.0.1", server.Port);
+        b.Connect("127.0.0.1", server.Port);
         a.SendState(1, 10, 20, Net.ActStand, 0, false);
         b.SendState(1, 12, 20, Net.ActStand, 0, false);
         WaitTake(a);
@@ -800,12 +800,13 @@ public sealed class NetTests
     [TestMethod]
     public void NetClient_RejectsOld48ByteDropSpawn_AndReadsTheOwner()
     {
-        var listener = new TcpListener(IPAddress.Loopback, Net.Port + 62);
+        var listener = new TcpListener(IPAddress.Loopback, 0);
         listener.Start();
+        int port = ((IPEndPoint)listener.LocalEndpoint).Port;
         var log = new List<string>();
         using var client = new NetClient(line => { lock (log) log.Add(line); });
         var accept = listener.AcceptTcpClientAsync();
-        var connect = Task.Run(() => client.Connect("127.0.0.1", Net.Port + 62));
+        var connect = Task.Run(() => client.Connect("127.0.0.1", port));
         using var server = accept.Result;
         var stream = server.GetStream();
         stream.Write(Net.Encode(Net.Welcome, w => w.Write(1)));
@@ -835,12 +836,12 @@ public sealed class NetTests
     {
         using var assets = new TempAssets();
         assets.AddMap(1);
-        using var server = new GameServer(_ => { }, assets.Dir, Net.Port + 91);
+        using var server = new GameServer(_ => { }, assets.Dir, 0);
         server.Start();
         using var a = new NetClient(_ => { });
         using var b = new NetClient(_ => { });
-        a.Connect("127.0.0.1", Net.Port + 91);
-        b.Connect("127.0.0.1", Net.Port + 91);
+        a.Connect("127.0.0.1", server.Port);
+        b.Connect("127.0.0.1", server.Port);
         a.SendState(1, 10, 20, Net.ActStand, 0, false);
         Assert.AreEqual(a.PlayerId, WaitTake(b).Id);
 
@@ -863,7 +864,7 @@ public sealed class NetTests
         Assert.IsNull(WaitDrop(b).State);
 
         using var c = new NetClient(_ => { });
-        c.Connect("127.0.0.1", Net.Port + 91);
+        c.Connect("127.0.0.1", server.Port);
         c.SendState(1, 50, 60, Net.ActStand, 0, true);
         var seen = new Dictionary<int, DropEvent>();
         for (int i = 0; i < 3; i++)
@@ -886,12 +887,12 @@ public sealed class NetTests
         const int Glove = 1040012;
         using var assets = new TempAssets();
         assets.AddMap(1);
-        using var server = new GameServer(_ => { }, assets.Dir, Net.Port + 92);
+        using var server = new GameServer(_ => { }, assets.Dir, 0);
         server.Start();
         using var a = new NetClient(_ => { });
         using var b = new NetClient(_ => { });
-        a.Connect("127.0.0.1", Net.Port + 92);
-        b.Connect("127.0.0.1", Net.Port + 92);
+        a.Connect("127.0.0.1", server.Port);
+        b.Connect("127.0.0.1", server.Port);
         a.SendState(1, 10, 20, Net.ActStand, 0, false);
         b.SendState(1, 12, 20, Net.ActStand, 0, false);
         WaitTake(a);
@@ -935,12 +936,12 @@ public sealed class NetTests
         const int pet = 5002197;
         using var assets = new TempAssets();
         assets.AddMap(1);
-        using var server = new GameServer(_ => { }, assets.Dir, Net.Port + 177);
+        using var server = new GameServer(_ => { }, assets.Dir, 0);
         server.Start();
         using var a = new NetClient(_ => { });
         using var b = new NetClient(_ => { });
-        a.Connect("127.0.0.1", Net.Port + 177);
-        b.Connect("127.0.0.1", Net.Port + 177);
+        a.Connect("127.0.0.1", server.Port);
+        b.Connect("127.0.0.1", server.Port);
         a.SendState(1, 10, 20, Net.ActStand, 0, false);
         b.SendState(1, 12, 20, Net.ActStand, 0, false);
         WaitTake(a);
@@ -973,13 +974,13 @@ public sealed class NetTests
     {
         using var assets = new TempAssets();
         assets.AddMap(1);
-        using var server = new GameServer(_ => { }, assets.Dir, Net.Port + 93);
+        using var server = new GameServer(_ => { }, assets.Dir, 0);
         server.Start();
         using var b = new NetClient(_ => { });
-        b.Connect("127.0.0.1", Net.Port + 93);
+        b.Connect("127.0.0.1", server.Port);
         b.SendState(1, 10, 20, Net.ActStand, 0, false);
 
-        using var raw = new System.Net.Sockets.TcpClient("127.0.0.1", Net.Port + 93);
+        using var raw = new System.Net.Sockets.TcpClient("127.0.0.1", server.Port);
         var stream = raw.GetStream();
         var welcome = new byte[9];
         for (int got = 0; got < welcome.Length;) got += stream.Read(welcome, got, welcome.Length - got);
@@ -1007,13 +1008,13 @@ public sealed class NetTests
         using var assets = new TempAssets();
         assets.AddMap(1);
         var log = new List<string>();
-        using var server = new GameServer(_ => { }, assets.Dir, Net.Port + 94);
+        using var server = new GameServer(_ => { }, assets.Dir, 0);
         server.Start();
         using var b = new NetClient(m => { lock (log) log.Add(m); });
-        b.Connect("127.0.0.1", Net.Port + 94);
+        b.Connect("127.0.0.1", server.Port);
         b.SendState(1, 10, 20, Net.ActStand, 0, false);
 
-        using var raw = new System.Net.Sockets.TcpClient("127.0.0.1", Net.Port + 94);
+        using var raw = new System.Net.Sockets.TcpClient("127.0.0.1", server.Port);
         var stream = raw.GetStream();
         var welcome = new byte[9];
         for (int got = 0; got < welcome.Length;) got += stream.Read(welcome, got, welcome.Length - got);

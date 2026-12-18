@@ -8,10 +8,8 @@ public sealed class DiscoveryTests
     [TestMethod]
     public async Task Scan_FindsLocalResponder()
     {
-        using var responder = new DiscoverResponder(tcpPort: 16631, name: "testbox", port: 16699, bindAddress: "127.0.0.1");
-        var found = new List<FoundHost>();
-        for (int i = 0; i < 5 && found.Count == 0; i++) // the first Who can beat the bind
-            found = await Discovery.ScanAsync(timeoutMs: 400, port: 16699, address: "127.0.0.1");
+        using var responder = new DiscoverResponder(tcpPort: 16631, name: "testbox", port: 0, bindAddress: "127.0.0.1");
+        var found = await Discovery.ScanAsync(timeoutMs: 400, port: responder.Port, address: "127.0.0.1");
         Assert.AreEqual(1, found.Count);
         Assert.AreEqual("127.0.0.1", found[0].Ip);
         Assert.AreEqual(16631, found[0].Port);

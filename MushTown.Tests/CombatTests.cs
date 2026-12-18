@@ -202,10 +202,10 @@ public class CombatTests
         using var assets = new TempAssets();
         assets.AddMap(9, """[{"MobId":100000,"X":0,"Cy":100}]""", """[{"X1":-300,"Y1":100,"X2":300,"Y2":100,"Layer":0}]""");
         assets.AddMob(100000, 40);
-        using var server = new GameServer(_ => { }, assets.Dir, Net.Port + 3);
+        using var server = new GameServer(_ => { }, assets.Dir, 0);
         server.Start();
         using var a = new NetClient(_ => { });
-        a.Connect("127.0.0.1", Net.Port + 3);
+        a.Connect("127.0.0.1", server.Port);
 
         a.SendState(9, -50, 100, Net.ActStand, 0, true);
         var spawn = WaitTakeMob(a);
@@ -242,10 +242,10 @@ public class CombatTests
         using var assets = new TempAssets();
         assets.AddMap(9, """[{"MobId":100000,"X":0,"Cy":100}]""");
         assets.AddMob(100000, 40, 0, 35);
-        using var server = new GameServer(_ => { }, assets.Dir, Net.Port + 8);
+        using var server = new GameServer(_ => { }, assets.Dir, 0);
         server.Start();
         using var a = new NetClient(_ => { });
-        a.Connect("127.0.0.1", Net.Port + 8);
+        a.Connect("127.0.0.1", server.Port);
 
         a.SendState(9, -50, 100, Net.ActStand, 0, true);
         Assert.IsTrue(WaitTakeMob(a).Spawn);
@@ -267,10 +267,10 @@ public class CombatTests
         using var assets = new TempAssets();
         assets.AddMap(9, """[{"MobId":100000,"X":0,"Cy":100}]""", """[{"X1":-300,"Y1":100,"X2":300,"Y2":100,"Layer":0}]""");
         assets.AddMob(100000, 40);
-        using var server = new GameServer(_ => { }, assets.Dir, Net.Port + 56);
+        using var server = new GameServer(_ => { }, assets.Dir, 0);
         server.Start();
         using var a = new NetClient(_ => { });
-        a.Connect("127.0.0.1", Net.Port + 56);
+        a.Connect("127.0.0.1", server.Port);
 
         a.SendState(9, -50, 100, Net.ActStand, 0, true);
         Assert.IsTrue(WaitTakeMob(a).Spawn);
@@ -289,10 +289,10 @@ public class CombatTests
         using var assets = new TempAssets();
         assets.AddMap(9, """[{"MobId":100000,"X":0,"Cy":100}]""");
         assets.AddMob(100000, 40);
-        using var server = new GameServer(_ => { }, assets.Dir, Net.Port + 4);
+        using var server = new GameServer(_ => { }, assets.Dir, 0);
         server.Start();
         using var a = new NetClient(_ => { });
-        a.Connect("127.0.0.1", Net.Port + 4);
+        a.Connect("127.0.0.1", server.Port);
 
         a.SendState(9, -50, 100, Net.ActStand, 0, true);
         Assert.IsTrue(WaitTakeMob(a).Spawn);
@@ -301,7 +301,7 @@ public class CombatTests
         Assert.IsTrue(hit.HpLeft is > 0 and < 40); // one swing wounds, never kills
 
         using var b = new NetClient(_ => { });
-        b.Connect("127.0.0.1", Net.Port + 4);
+        b.Connect("127.0.0.1", server.Port);
         b.SendState(9, -50, 100, Net.ActStand, 0, true);
         var spawn = WaitTakeMob(b);
         Assert.IsTrue(spawn.Spawn);
@@ -317,10 +317,10 @@ public class CombatTests
         using var assets = new TempAssets();
         assets.AddMap(9, """[{"MobId":100000,"X":0,"Cy":100}]""");
         assets.AddMob(100000, 40);
-        using var server = new GameServer(_ => { }, assets.Dir, Net.Port + 5);
+        using var server = new GameServer(_ => { }, assets.Dir, 0);
         server.Start();
         using var a = new NetClient(_ => { });
-        a.Connect("127.0.0.1", Net.Port + 5);
+        a.Connect("127.0.0.1", server.Port);
 
         a.SendAttack();
         a.SendState(9, -50, 100, Net.ActStand, 0, true);
@@ -340,10 +340,10 @@ public class CombatTests
         assets.AddMap(9, """[{"MobId":100000,"X":0,"Cy":100}]""");
         assets.AddMap(10);
         assets.AddMob(100000, 40);
-        using var server = new GameServer(_ => { }, assets.Dir, Net.Port + 6);
+        using var server = new GameServer(_ => { }, assets.Dir, 0);
         server.Start();
         using var a = new NetClient(_ => { });
-        a.Connect("127.0.0.1", Net.Port + 6);
+        a.Connect("127.0.0.1", server.Port);
 
         a.SendState(9, -50, 100, Net.ActStand, 0, true);
         Assert.IsTrue(WaitTakeMob(a).Spawn);
@@ -363,12 +363,12 @@ public class CombatTests
         using var assets = new TempAssets();
         assets.AddMap(9, """[{"MobId":100000,"X":0,"Cy":100}]""");
         assets.AddMob(100000, 40);
-        using var server = new GameServer(_ => { }, assets.Dir, Net.Port + 7);
+        using var server = new GameServer(_ => { }, assets.Dir, 0);
         server.Start();
         using var a = new NetClient(_ => { });
         using var b = new NetClient(_ => { });
-        a.Connect("127.0.0.1", Net.Port + 7);
-        b.Connect("127.0.0.1", Net.Port + 7);
+        a.Connect("127.0.0.1", server.Port);
+        b.Connect("127.0.0.1", server.Port);
 
         a.SendState(9, -50, 100, Net.ActStand, 0, true);
         Assert.IsTrue(WaitTakeMob(a).Spawn);

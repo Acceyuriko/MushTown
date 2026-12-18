@@ -65,12 +65,12 @@ public class SkillTests
         assets.AddMap(9, """[{"MobId":100000,"X":0,"Cy":100}]""");
         assets.AddMob(100000, 100000, 0, 35);
         assets.AddStrikeSkill(Slash);
-        using var server = new GameServer(_ => { }, assets.Dir, Net.Port + 9);
+        using var server = new GameServer(_ => { }, assets.Dir, 0);
         server.Start();
         using var a = new NetClient(_ => { });
         using var b = new NetClient(_ => { });
-        a.Connect("127.0.0.1", Net.Port + 9);
-        b.Connect("127.0.0.1", Net.Port + 9);
+        a.Connect("127.0.0.1", server.Port);
+        b.Connect("127.0.0.1", server.Port);
 
         a.SendState(9, -50, 100, Net.ActStand, 0, true);
         Assert.IsTrue(WaitTakeMob(a).Spawn);
@@ -106,12 +106,12 @@ public class SkillTests
         assets.AddMob(100000, 40);
         assets.AddStrikeSkill(Slash);
         assets.AddBuffSkill(Leap); // known id, zero damage: relay-only
-        using var server = new GameServer(_ => { }, assets.Dir, Net.Port + 10);
+        using var server = new GameServer(_ => { }, assets.Dir, 0);
         server.Start();
         using var a = new NetClient(_ => { });
         using var b = new NetClient(_ => { });
-        a.Connect("127.0.0.1", Net.Port + 10);
-        b.Connect("127.0.0.1", Net.Port + 10);
+        a.Connect("127.0.0.1", server.Port);
+        b.Connect("127.0.0.1", server.Port);
 
         a.SendState(9, -50, 100, Net.ActStand, 0, true);
         Assert.IsTrue(WaitTakeMob(a).Spawn);

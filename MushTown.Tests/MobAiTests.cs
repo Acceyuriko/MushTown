@@ -651,12 +651,12 @@ public class MobAiTests
         assets.AddMap(9, """[{"MobId":100000,"X":0,"Cy":100}]""",
             """[{"X1":-500,"Y1":100,"X2":500,"Y2":100,"Layer":0}]""");
         assets.AddMob(100000, 40);
-        using var server = new GameServer(_ => { }, assets.Dir, Net.Port + 11);
+        using var server = new GameServer(_ => { }, assets.Dir, 0);
         server.Start();
         using var a = new NetClient(_ => { });
         using var b = new NetClient(_ => { });
-        a.Connect("127.0.0.1", Net.Port + 11);
-        b.Connect("127.0.0.1", Net.Port + 11);
+        a.Connect("127.0.0.1", server.Port);
+        b.Connect("127.0.0.1", server.Port);
 
         a.SendState(9, 10, 100, Net.ActStand, 0, true); // in touch range
         int uid = WaitTakeMob(a).Uid;

@@ -109,10 +109,10 @@ public class VSkillLevelTests
     public void Loopback_Build_CarriesTheVSkillLevels()
     {
         using var assets = new TempAssets();
-        using var server = new GameServer(_ => { }, assets.Dir, Net.Port + 123);
+        using var server = new GameServer(_ => { }, assets.Dir, 0);
         server.Start();
         using var a = new NetClient(_ => { });
-        a.Connect("127.0.0.1", Net.Port + 123);
+        a.Connect("127.0.0.1", server.Port);
         var build = Mage.WithPassive(WzSkillData.LevelKey(DotPunisher), 15).WithPassive(WzSkillData.LevelKey(ManaOverload), 30);
         a.SendBuild(build);
         const System.Reflection.BindingFlags priv = System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic;

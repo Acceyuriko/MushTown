@@ -155,14 +155,14 @@ public class PetStateTests
         using var assets = new TempAssets();
         assets.AddMap(1);
         assets.AddMap(2);
-        using var server = new GameServer(_ => { }, assets.Dir, Net.Port + 238);
+        using var server = new GameServer(_ => { }, assets.Dir, 0);
         server.Start();
         using var a = new NetClient(_ => { });
         using var b = new NetClient(_ => { });
         using var c = new NetClient(_ => { });
-        a.Connect("127.0.0.1", Net.Port + 238);
-        b.Connect("127.0.0.1", Net.Port + 238);
-        c.Connect("127.0.0.1", Net.Port + 238);
+        a.Connect("127.0.0.1", server.Port);
+        b.Connect("127.0.0.1", server.Port);
+        c.Connect("127.0.0.1", server.Port);
         a.SendState(1, 10, 20, Net.ActStand, 0, true);
         b.SendState(1, 30, 40, Net.ActStand, 0, true);
         c.SendState(2, 50, 60, Net.ActStand, 0, true);
@@ -189,14 +189,14 @@ public class PetStateTests
         using var assets = new TempAssets();
         assets.AddMap(1);
         assets.AddMap(2);
-        using var server = new GameServer(_ => { }, assets.Dir, Net.Port + 239);
+        using var server = new GameServer(_ => { }, assets.Dir, 0);
         server.Start();
         using var a = new NetClient(_ => { });
         using var b = new NetClient(_ => { });
         using var c = new NetClient(_ => { });
-        a.Connect("127.0.0.1", Net.Port + 239);
-        b.Connect("127.0.0.1", Net.Port + 239);
-        c.Connect("127.0.0.1", Net.Port + 239);
+        a.Connect("127.0.0.1", server.Port);
+        b.Connect("127.0.0.1", server.Port);
+        c.Connect("127.0.0.1", server.Port);
         a.SendState(1, 10, 20, Net.ActStand, 0, true);
         b.SendState(1, 30, 40, Net.ActStand, 0, true);
         c.SendState(2, 50, 60, Net.ActStand, 0, true);
@@ -214,7 +214,7 @@ public class PetStateTests
 
         // a newcomer on a's map gets no stored list: the server has none, a's next one (500 ms later) is what brings it
         using var d = new NetClient(_ => { });
-        d.Connect("127.0.0.1", Net.Port + 239);
+        d.Connect("127.0.0.1", server.Port);
         d.SendState(2, 70, 80, Net.ActStand, 0, true);
         NoPets(d);
         a.SendPetState(0, Pets((5002197, 0), (5002561, 0)));
@@ -237,12 +237,12 @@ public class PetStateTests
     {
         using var assets = new TempAssets();
         assets.AddMap(1);
-        using var server = new GameServer(_ => { }, assets.Dir, Net.Port + 240);
+        using var server = new GameServer(_ => { }, assets.Dir, 0);
         server.Start();
         using var a = new NetClient(_ => { });
         using var b = new NetClient(_ => { });
-        a.Connect("127.0.0.1", Net.Port + 240);
-        b.Connect("127.0.0.1", Net.Port + 240);
+        a.Connect("127.0.0.1", server.Port);
+        b.Connect("127.0.0.1", server.Port);
         b.SendState(1, 30, 40, Net.ActStand, 0, true);
         Thread.Sleep(100);
         a.SendPetState(0, Pets((5002197, 0))); // a has no map for the server yet
@@ -258,10 +258,10 @@ public class PetStateTests
     {
         using var assets = new TempAssets();
         assets.AddMap(1);
-        using var server = new GameServer(_ => { }, assets.Dir, Net.Port + 241);
+        using var server = new GameServer(_ => { }, assets.Dir, 0);
         server.Start();
         using var b = new NetClient(_ => { });
-        b.Connect("127.0.0.1", Net.Port + 241);
+        b.Connect("127.0.0.1", server.Port);
         b.SendState(1, 30, 40, Net.ActStand, 0, true);
 
         foreach (var bad in new[]
@@ -271,7 +271,7 @@ public class PetStateTests
             Net.Encode(Net.PetState, w => { w.Write((byte)0); w.Write((byte)1); w.Write(5002197); w.Write(0); w.Write(1); }), // bytes left
         })
         {
-            using var raw = new TcpClient("127.0.0.1", Net.Port + 241);
+            using var raw = new TcpClient("127.0.0.1", server.Port);
             var stream = raw.GetStream();
             var welcome = new byte[9];
             for (int got = 0; got < welcome.Length;) got += stream.Read(welcome, got, welcome.Length - got);
@@ -295,12 +295,13 @@ public class PetStateTests
     [TestMethod]
     public void NetClient_IgnoresAMalformedPetState_AndKeepsTheLink()
     {
-        var listener = new TcpListener(IPAddress.Loopback, Net.Port + 242);
+        var listener = new TcpListener(IPAddress.Loopback, 0);
         listener.Start();
+        int port = ((IPEndPoint)listener.LocalEndpoint).Port;
         var log = new List<string>();
         using var client = new NetClient(line => { lock (log) log.Add(line); });
         var accept = listener.AcceptTcpClientAsync();
-        var connect = Task.Run(() => client.Connect("127.0.0.1", Net.Port + 242));
+        var connect = Task.Run(() => client.Connect("127.0.0.1", port));
         using var server = accept.Result;
         var stream = server.GetStream();
         stream.Write(Net.Encode(Net.Welcome, w => w.Write(1)));

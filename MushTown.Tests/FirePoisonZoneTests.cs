@@ -382,14 +382,14 @@ public partial class FirePoisonCombatTests
         assets.AddMap(9, """[{"MobId":100000,"X":100,"Cy":100}]""", Floor);
         assets.AddMob(100000, 1_000_000_000, 0.5, 0, speed: 1, level: 200);
         assets.AddWzSkill(MistData());
-        using var server = new GameServer(_ => { }, assets.Dir, Net.Port + 91);
+        using var server = new GameServer(_ => { }, assets.Dir, 0);
         server.Start();
         using var a = new NetClient(_ => { });
         using var b = new NetClient(_ => { });
         using var c = new NetClient(_ => { });
-        a.Connect("127.0.0.1", Net.Port + 91);
-        b.Connect("127.0.0.1", Net.Port + 91);
-        c.Connect("127.0.0.1", Net.Port + 91);
+        a.Connect("127.0.0.1", server.Port);
+        b.Connect("127.0.0.1", server.Port);
+        c.Connect("127.0.0.1", server.Port);
         a.SendState(9, 0, 100, Net.ActStand, 0, true);
         b.SendState(9, 50, 100, Net.ActStand, 0, true);
         a.SendSkillCast(Mist, 270);

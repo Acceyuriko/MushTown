@@ -27,10 +27,10 @@ public sealed class QuestProtocolTests
         using var assets = new TempAssets();
         assets.AddMap(9);
         assets.AddQuest(Hunt, Snail, 2);
-        using var server = new GameServer(_ => { }, assets.Dir, Net.Port + 13);
+        using var server = new GameServer(_ => { }, assets.Dir, 0);
         server.Start();
         using var a = new NetClient(_ => { });
-        a.Connect("127.0.0.1", Net.Port + 13);
+        a.Connect("127.0.0.1", server.Port);
 
         a.SendQuestSync(Chara(7));
         a.SendQuestAccept(Hunt);
@@ -51,10 +51,10 @@ public sealed class QuestProtocolTests
         using var assets = new TempAssets();
         assets.AddMap(9);
         assets.AddQuest(Hunt, Snail, 2);
-        using var server = new GameServer(_ => { }, assets.Dir, Net.Port + 14);
+        using var server = new GameServer(_ => { }, assets.Dir, 0);
         server.Start();
         using var a = new NetClient(_ => { });
-        a.Connect("127.0.0.1", Net.Port + 14);
+        a.Connect("127.0.0.1", server.Port);
 
         a.SendQuestSync(Chara(7, Hunt));
         a.SendQuestComplete(Hunt);
@@ -70,10 +70,10 @@ public sealed class QuestProtocolTests
         using var assets = new TempAssets();
         assets.AddMap(9);
         assets.AddQuest(Hunt, Snail, 2);
-        using var server = new GameServer(_ => { }, assets.Dir, Net.Port + 53);
+        using var server = new GameServer(_ => { }, assets.Dir, 0);
         server.Start();
         using var a = new NetClient(_ => { });
-        a.Connect("127.0.0.1", Net.Port + 53);
+        a.Connect("127.0.0.1", server.Port);
 
         a.SendQuestSync(Chara(7, Hunt));
         a.SendQuestAbandon(Hunt);
@@ -100,10 +100,10 @@ public sealed class QuestProtocolTests
         using var assets = new TempAssets();
         assets.AddMap(9);
         assets.AddQuest(Hunt, Snail, 2);
-        using var server = new GameServer(_ => { }, assets.Dir, Net.Port + 54);
+        using var server = new GameServer(_ => { }, assets.Dir, 0);
         server.Start();
         using var a = new NetClient(_ => { });
-        a.Connect("127.0.0.1", Net.Port + 54);
+        a.Connect("127.0.0.1", server.Port);
 
         a.SendQuestSync(Chara(7, Hunt));
         a.SendQuestAbandon(Hunt);
@@ -126,10 +126,10 @@ public sealed class QuestProtocolTests
         assets.AddMap(9, """[{"MobId":100000,"X":0,"Cy":100},{"MobId":100000,"X":40,"Cy":100}]""");
         assets.AddMob(Snail, 40);
         assets.AddQuest(Hunt, Snail, 2);
-        using var server = new GameServer(_ => { }, assets.Dir, Net.Port + 15);
+        using var server = new GameServer(_ => { }, assets.Dir, 0);
         server.Start();
         using var a = new NetClient(_ => { });
-        a.Connect("127.0.0.1", Net.Port + 15);
+        a.Connect("127.0.0.1", server.Port);
 
         a.SendQuestSync(Chara(7, Hunt));
         a.SendState(9, -50, 100, Net.ActStand, 0, true); // both snails ahead of the swing
@@ -160,10 +160,10 @@ public sealed class QuestProtocolTests
         using var assets = new TempAssets();
         assets.AddMap(9);
         assets.AddQuest(Hunt, Snail, 2);
-        using var server = new GameServer(_ => { }, assets.Dir, Net.Port + 16);
+        using var server = new GameServer(_ => { }, assets.Dir, 0);
         server.Start();
         using var a = new NetClient(_ => { });
-        a.Connect("127.0.0.1", Net.Port + 16);
+        a.Connect("127.0.0.1", server.Port);
 
         a.SendQuestSync(Chara(7));
         a.SendQuestAccept(99999);
@@ -178,10 +178,10 @@ public sealed class QuestProtocolTests
         using var assets = new TempAssets();
         assets.AddMap(9);
         assets.AddQuest(Hunt, Snail, 2);
-        using var server = new GameServer(_ => { }, assets.Dir, Net.Port + 17);
+        using var server = new GameServer(_ => { }, assets.Dir, 0);
         server.Start();
         using var a = new NetClient(_ => { });
-        a.Connect("127.0.0.1", Net.Port + 17);
+        a.Connect("127.0.0.1", server.Port);
 
         a.SendQuestAccept(Hunt);
         Thread.Sleep(300);
@@ -195,10 +195,10 @@ public sealed class QuestProtocolTests
         using var assets = new TempAssets();
         assets.AddMap(9);
         assets.AddQuest(Hunt, Snail, 2, lvMin: 10);
-        using var server = new GameServer(_ => { }, assets.Dir, Net.Port + 18);
+        using var server = new GameServer(_ => { }, assets.Dir, 0);
         server.Start();
         using var a = new NetClient(_ => { });
-        a.Connect("127.0.0.1", Net.Port + 18);
+        a.Connect("127.0.0.1", server.Port);
 
         a.SendQuestSync(Chara(1));
         a.SendQuestAccept(Hunt);
@@ -215,10 +215,10 @@ public sealed class QuestProtocolTests
         using var assets = new TempAssets();
         assets.AddMap(9);
         assets.AddQuest(Hunt, Snail, 2, lvMin: 10);
-        using var server = new GameServer(_ => { }, assets.Dir, Net.Port + 19);
+        using var server = new GameServer(_ => { }, assets.Dir, 0);
         server.Start();
         using var a = new NetClient(_ => { });
-        a.Connect("127.0.0.1", Net.Port + 19);
+        a.Connect("127.0.0.1", server.Port);
 
         a.SendQuestSync(Chara(1));
         a.SendQuestAccept(Hunt);

@@ -137,7 +137,7 @@ public class InnerAbilityGameTests
         var buff = Test(WzSkillData.ArcaneOverdrive, false);
         var toggle = Test(WzSkillData.ManaOverload, false);
         var shield = Test(WzSkillData.ElementalAdaptation, false);
-        TestGame.Get<MapSession>(game, "_mapSession").Id = 2000000;
+        TestGame.Get<MapSession>(game, "_mapSession").StandUp(2000000);
         TestGame.Call(game, "StartLocalWorld"); // a toggle is turned on only with a judge
         var fighter = TestGame.Get<CombatSession>(game, "_combat").Fighter;
         fighter.Cooldowns.Clear();
@@ -175,7 +175,7 @@ public class InnerAbilityGameTests
         var buff = Test(WzSkillData.ArcaneOverdrive);
         var toggle = Test(WzSkillData.ManaOverload);
         var shield = Test(WzSkillData.ElementalAdaptation);
-        TestGame.Get<MapSession>(game, "_mapSession").Id = 2000000;
+        TestGame.Get<MapSession>(game, "_mapSession").StandUp(2000000);
         TestGame.Call(game, "StartLocalWorld");
         var fighter = TestGame.Get<CombatSession>(game, "_combat").Fighter;
         fighter.Cooldowns.Clear();

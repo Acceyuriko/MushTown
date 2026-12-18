@@ -191,12 +191,12 @@ public partial class FirePoisonCombatTests
         assets.AddMap(9, """[{"MobId":100000,"X":50,"Cy":100},{"MobId":100000,"X":600,"Cy":100}]""", Floor);
         assets.AddMob(100000, 1_000_000_000, 0.5, 0, speed: 40, level: 200);
         assets.AddWzSkill(MasteryData("100"));
-        using var server = new GameServer(_ => { }, assets.Dir, Net.Port + 92);
+        using var server = new GameServer(_ => { }, assets.Dir, 0);
         server.Start();
         using var a = new NetClient(_ => { });
         using var b = new NetClient(_ => { });
-        a.Connect("127.0.0.1", Net.Port + 92);
-        b.Connect("127.0.0.1", Net.Port + 92);
+        a.Connect("127.0.0.1", server.Port);
+        b.Connect("127.0.0.1", server.Port);
         a.SendState(9, 0, 100, Net.ActStand, 0, true);
         b.SendState(9, 650, 100, Net.ActStand, 0, true); // in reach of the second mob: it chases at once, so its moves do not wait out the spawn delay
         a.SendSkillCast(Mastery, 272);
@@ -455,12 +455,12 @@ public partial class FirePoisonCombatTests
         assets.AddMob(100000, 1_000_000_000, 0.5, 0, speed: 1, level: 200);
         assets.AddWzSkill(IgniteData());
         assets.AddWzSkill(BoltData(false, "f", attackDelayMs: 200));
-        using var server = new GameServer(_ => { }, assets.Dir, Net.Port + 93);
+        using var server = new GameServer(_ => { }, assets.Dir, 0);
         server.Start();
         using var a = new NetClient(_ => { });
         using var b = new NetClient(_ => { });
-        a.Connect("127.0.0.1", Net.Port + 93);
-        b.Connect("127.0.0.1", Net.Port + 93);
+        a.Connect("127.0.0.1", server.Port);
+        b.Connect("127.0.0.1", server.Port);
         a.SendBuild(Mage.WithPassive(MushTown.Skills.Ignite.Prop, 100));
         a.SendState(9, 0, 100, Net.ActStand, 0, true);
         b.SendState(9, 50, 100, Net.ActStand, 0, true);
