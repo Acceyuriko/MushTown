@@ -118,6 +118,7 @@ public partial class MushTownGame
             chara.Hp = MaxHpNow();
             chara.Mp = MaxMpNow();
             PushQuestSync();
+            if (WindowFor(HotkeyAction.Bosses) is { } w) w.Dirty = true; // the level gate of the Boss UI
         }
     }
 }

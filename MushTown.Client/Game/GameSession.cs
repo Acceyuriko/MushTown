@@ -131,6 +131,7 @@ public partial class MushTownGame
         ClearPeers();
         ClearParty(); // the party dies with the session (the members, the ask and the chat target)
         _mapSession.StopLocal();
+        _bossRoom = null; // the boss room dies with the session
         _localCashDrops.Clear();
         ClearMobs();
         ClearDrops();

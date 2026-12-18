@@ -302,6 +302,7 @@ public class InputTests
             ["OemPipe"] = "KeyConfig",
             ["P"] = "Party",
             ["L"] = "Menu",
+            ["T"] = "Bosses",
             ["LeftControl+RightControl"] = "Attack",
             ["LeftAlt+RightAlt"] = "Jump",
             ["Space"] = "Talk",

@@ -17,6 +17,7 @@ public enum HotkeyAction
     PartySearch, // no key: the party window opens the search window
     PartyAsk,    // no key: the server sends the invite
     PartyHp,     // no key: the party window's Show Member HP switch opens it
+    Bosses,      // T: the Boss UI (the boss list, the entry)
     Settings,    // no default key: the options window is opened from the MENU
     KeyConfig,   // OemPipe (\)
     Menu,        // L
@@ -56,7 +57,6 @@ public enum HotkeyAction
     ToAlliance,
     Legion,
     Medals,
-    Bosses,
     Profession,
     Events,
     BattleAnalysis,

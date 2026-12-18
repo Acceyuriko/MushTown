@@ -20,6 +20,7 @@ public static class KeyDefaults
         ["OemPipe"] = "KeyConfig",
         ["P"] = "Party",
         ["L"] = "Menu",
+        ["T"] = "Bosses", // the official Boss UI key (the game guide: 단축키 [T])
         ["LeftControl+RightControl"] = "Attack",
         ["LeftAlt+RightAlt"] = "Jump",
         ["Space"] = "Talk",

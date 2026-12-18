@@ -222,6 +222,7 @@ public sealed class CharaSlot
     public int Map { get; set; } = 10000;
     public int? X { get; set; }
     public int? Y { get; set; }
+    public int BossReturnMap { get; set; } // the map the character entered the boss field from (0 = not in one): the Boss UI's Leave goes back there, also after a relog
     public long Mesos { get; set; }
     public long Hp { get; set; } = Progression.MaxHp(1);
     public long Mp { get; set; } = Progression.MaxMp(1);

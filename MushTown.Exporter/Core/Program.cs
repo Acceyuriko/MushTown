@@ -16,7 +16,7 @@ using MushTown.Exporter;
 //   symbols  [OutDir]                        export only the six Arcane Symbols (assets/item/1712001..6.json + icons)
 //   medals   [OutDir]                        export only the two Medals of Honor (assets/item/2431174.json, 2433103.json + icons; the list is Export/lists/honor.json)
 //   petart   [OutDir]                        export nine pets and their pet equipment animation frames
-//   panel    <name> [OutDir]                  export one panel's art (inventory|equip|hyper|ability|enhance|stat|skill|passive|quest|map|keys|menu|quickmenu|chat|shop|buff|guide|party|cashshop|loading|vmatrix|petteleport|petset)
+//   panel    <name> [OutDir]                  export one panel's art (inventory|equip|hyper|ability|enhance|stat|skill|passive|quest|map|keys|menu|quickmenu|chat|shop|buff|guide|party|cashshop|loading|vmatrix|petteleport|petset|boss)
 //   questscan <npcid> [<npcid>...]       list quests starting/ending at these NPCs
 //   pick item <folder> <prefix>          list Character part ids with names
 //   pick hair <out.png> <id,id,...>       contact sheet of the doll per hair
@@ -154,6 +154,8 @@ using MushTown.Exporter;
 //   export (or `panel equip`) - the Pet page's two skill icons (T-20261213165804): assets/ui/equip_petskill_autohp.png
 //           and equip_petskill_longrange.png from Item/Cash/0519.img/{05190001,05190002}/info/icon (32x32, drawn at
 //           +5,+5 in the two PET SKILL cells). Rerun `panel equip`; the Pet page fails when one is missing.
+//   export / panel boss / sound - the Boss UI was added (T-20261218142302): the UIBoss art and the boss table (assets/bossparty.json) come from
+//             `panel boss`, the Zakum entry map 211042300 (lists/maps.json) from `export`, and that map's bgm from `sound`. Rerun all three after pulling it.
 string cmd = args.Length > 0 ? args[0] : "smoke";
 
 switch (cmd)
@@ -269,7 +271,7 @@ switch (cmd)
     case "panel":
         if (args.Length < 2)
         {
-            Console.WriteLine("usage: panel <inventory|equip|hyper|ability|stat|skill|passive|quest|map|keys|menu|quickmenu|chat|shop|buff|guide|party|cashshop|death|damageskin|loading|vmatrix|arc|petteleport|petset> [OutDir]");
+            Console.WriteLine("usage: panel <inventory|equip|hyper|ability|stat|skill|passive|quest|map|keys|menu|quickmenu|chat|shop|buff|guide|party|cashshop|death|damageskin|loading|vmatrix|arc|petteleport|petset|boss> [OutDir]");
             Environment.ExitCode = 1;
             return;
         }

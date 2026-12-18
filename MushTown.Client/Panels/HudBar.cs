@@ -91,7 +91,7 @@ public partial class MushTownGame
     private static readonly HotkeyAction[] UiHotkeyOrder =
     {
         HotkeyAction.Inventory, HotkeyAction.Stat, HotkeyAction.Equip, HotkeyAction.EnhanceEquip, HotkeyAction.Skill,
-        HotkeyAction.Quest, HotkeyAction.Settings, HotkeyAction.WorldMap,
+        HotkeyAction.Quest, HotkeyAction.Settings, HotkeyAction.WorldMap, HotkeyAction.Bosses,
         HotkeyAction.Party, HotkeyAction.KeyConfig, HotkeyAction.Guide, HotkeyAction.Menu,
         HotkeyAction.CashShop, HotkeyAction.Chat, HotkeyAction.Minimap,
     };
@@ -245,6 +245,7 @@ public partial class MushTownGame
         _uiScene.Drag(held, gx, gy); // a system popup follows the mouse while it is held
         DragWindows(held, gx, gy); // the new windows move by their title
         _worldMapWindow.UpdateWheel(); // the wheel scrolls the search results: after the drag, so it uses this frame position
+        _bossWindow.UpdateWheel(); // the wheel scrolls the boss list
         SyncWindowsAt(new Point(gx, gy)); // a window rebuilds when its state changed (a drag only moves the root); a rebuilt one takes the hover of this mouse
         if (!click) return;
         UpdateHudClick(gx, gy); // click sounds play by Button Kind inside ClickTree (the flag funnel is gone)

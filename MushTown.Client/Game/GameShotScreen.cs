@@ -62,6 +62,9 @@ public partial class MushTownGame
         //     slot (its slot draws blank; --hover); macrobind binds the macros to the 1 key and the G key of the key
         //     window and to the first quick slot.
         //   party poses the party window, partysearch the party search window, partyask the party invite popup.
+        //   boss poses the Boss UI with the open boss picked and the level to enter it, bosslevel the same under its
+        //     entry level, bosslocked a family that is not opened, bossin inside the boss field (the Leave row), bossout
+        //     after Leave (back on the map it entered from).
         //   cashshop poses Utility / Convenience, cashshopfashion Fashion / Weapons, cashshopfashionoutfits
         //     Fashion / Outfits, cashshopreset and cashshopempty the search results, cashshopcart the preview cart,
         //     cashshopladder the standing on the top of the ladder, cashshopbeauty Beauty / Hair Styles,
@@ -101,7 +104,7 @@ public partial class MushTownGame
             "job" or "job2" => Screen.Job,
             "setup" => Screen.Setup,
             "loading" => Screen.Loading,
-            "inv" or "invtrace" or "use" or "cashuserename" or "invscroll" or "stat" or "stat2" or "stat200" or "death" or "equipui" or "equipsetpart" or "equipcompare" or "enhance" or "enhancebagfull" or "tracetransfer" or "tracetransferempty" or "tracetransferdone" or "tracetransferreject" or "decorations" or "arc" or "arcask" or "arcfx" or "hyper" or "hyperlv" or "hyperpop" or "hyperpopdrag" or "hyperup" or "hyperreset" or "hyperhover" or "hyperhovermax" or "inner" or "innerlegendary" or "innerreset" or "innerresetlock" or "innerresetpoor" or "innerwords" or "damageskins" or "damageskinsempty" or "damageskinsselect" or "damageskinsdeleted" or "damageskinsask" or "dec" or "dropqty" or "dropqtymax" or "hud" or "fashionworn" or "skill" or "skillscroll" or "quest" or "questask" or "questforfeit" or "questpick" or "talk" or "settings" or "settingsrates" or "shop" or "shopscroll" or "shopnotice" or "minimap" or "minimapbig" or "minimapnpc" or "minimapfilter" or "worldmap" or "worldmapsearch" or "worldmapask" or "worldmapcombo" or "worldmapworld" or "worldmapmaps" or "worldmaproot" or "keys" or "keyskills" or "quickedit" or "quickeditswap" or "quickeditnocap" or "menu" or "guide" or "guidecard" or "macro" or "macrohold" or "macrobind" or "macromove" or "party" or "partysearch" or "partyask" or "cashshop" or "cashshopfashion" or "cashshopfashionoutfits" or "cashshopreset" or "cashshopempty" or "cashshopcart" or "cashshopladder" or "cashshopbeauty" or "cashshopbeautygear" or "cashshopface" or "cashshopfacegear" or "cashshopcheckout" or "cashshopbuyall" or "cashshopnotice" or "vmatrix" or "vmatrixup" or "vmatrixfx" or "vmatrixresult" or "vmatrixreset" or "vmatrixshort" or "vstoneinv" or "vstone" or "vstonemax" or "vstoneresult" or "vstoneunlock" or "vstonefx" or "vstoneunlocked" or "vstoneunlockedpts" or "vmatrixlocked" or "vmatrixopened" or "vmatrixtip" or "vmatrixtip0" or "vtransform" or "vtransformshort" => Screen.Game,
+            "inv" or "invtrace" or "use" or "cashuserename" or "invscroll" or "stat" or "stat2" or "stat200" or "death" or "equipui" or "equipsetpart" or "equipcompare" or "enhance" or "enhancebagfull" or "tracetransfer" or "tracetransferempty" or "tracetransferdone" or "tracetransferreject" or "decorations" or "arc" or "arcask" or "arcfx" or "hyper" or "hyperlv" or "hyperpop" or "hyperpopdrag" or "hyperup" or "hyperreset" or "hyperhover" or "hyperhovermax" or "inner" or "innerlegendary" or "innerreset" or "innerresetlock" or "innerresetpoor" or "innerwords" or "damageskins" or "damageskinsempty" or "damageskinsselect" or "damageskinsdeleted" or "damageskinsask" or "dec" or "dropqty" or "dropqtymax" or "hud" or "fashionworn" or "skill" or "skillscroll" or "quest" or "questask" or "questforfeit" or "questpick" or "talk" or "settings" or "settingsrates" or "shop" or "shopscroll" or "shopnotice" or "minimap" or "minimapbig" or "minimapnpc" or "minimapfilter" or "worldmap" or "worldmapsearch" or "worldmapask" or "worldmapcombo" or "worldmapworld" or "worldmapmaps" or "worldmaproot" or "keys" or "keyskills" or "quickedit" or "quickeditswap" or "quickeditnocap" or "menu" or "guide" or "guidecard" or "macro" or "macrohold" or "macrobind" or "macromove" or "party" or "partysearch" or "partyask" or "boss" or "bosslevel" or "bosslocked" or "bossin" or "bossout" or "cashshop" or "cashshopfashion" or "cashshopfashionoutfits" or "cashshopreset" or "cashshopempty" or "cashshopcart" or "cashshopladder" or "cashshopbeauty" or "cashshopbeautygear" or "cashshopface" or "cashshopfacegear" or "cashshopcheckout" or "cashshopbuyall" or "cashshopnotice" or "vmatrix" or "vmatrixup" or "vmatrixfx" or "vmatrixresult" or "vmatrixreset" or "vmatrixshort" or "vstoneinv" or "vstone" or "vstonemax" or "vstoneresult" or "vstoneunlock" or "vstonefx" or "vstoneunlocked" or "vstoneunlockedpts" or "vmatrixlocked" or "vmatrixopened" or "vmatrixtip" or "vmatrixtip0" or "vtransform" or "vtransformshort" => Screen.Game,
             _ => Screen.Saves,
         };
         _slot = _screen == Screen.Job || _screen == Screen.Setup ? 1 : 0; // job/setup target the empty slot
@@ -707,6 +710,35 @@ public partial class MushTownGame
             ShowWindow(HotkeyAction.Party);
             if (shotScreen == "partysearch") ShowWindow(HotkeyAction.PartySearch);
             if (shotScreen == "partyask") ShowWindow(HotkeyAction.PartyAsk);
+        }
+        if (shotScreen is "boss" or "bosslevel" or "bosslocked" or "bossin" or "bossout")
+        {
+            // boss = the open boss with the level to enter it, bosslevel = the same one level under it,
+            // bosslocked = the first family that is locked, bossin = inside the field (the Leave row),
+            // bossout = entered and left again (back on the map it entered from)
+            var low = BossParty.Lowest();
+            if (low != null)
+            {
+                if (shotScreen == "boss") Chara!.Level = Math.Max(Chara.Level, low.Value.Difficulty.LevelMin);
+                if (shotScreen == "bosslevel") Chara!.Level = low.Value.Difficulty.LevelMin - 1; // one under: the Level state, whatever the demo level is
+                if (shotScreen is "bossin" or "bossout")
+                {
+                    Chara!.Level = low.Value.Difficulty.LevelMin; // a normal entry, not a low level dropped in: the window's gate is met
+                    EnterBoss(low.Value.Family, low.Value.Difficulty);
+                    if (shotScreen == "bossout") LeaveBoss();
+                    _loadBeat = 0; // shots skip Update: the black beat would never end
+                }
+            }
+            ShowWindow(HotkeyAction.Bosses);
+            if (shotScreen == "bosslocked")
+            {
+                var pick = BossParty.Families
+                    .SelectMany(f => f.Difficulties.Select(d => (Family: f, Difficulty: d)))
+                    .FirstOrDefault(e => BossParty.State(e.Family, e.Difficulty, Chara!.Level) == BossEntryState.Locked);
+                if (pick.Family != null) _bossWindow.PoseForShot(pick.Family.Id, pick.Difficulty!.Difficulty);
+            }
+            else if (low != null)
+                _bossWindow.PoseForShot(low.Value.Family.Id, low.Value.Difficulty.Difficulty);
         }
         if (shotScreen == "chars2") _page = 1; // empty page: the demo fills page 1 only
         if (shotScreen == "job2") { _jobPage = 1; _jobPick = 14; } // second card page: proves paging draws other classes
