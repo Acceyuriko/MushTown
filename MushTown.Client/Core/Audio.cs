@@ -40,6 +40,8 @@ public partial class MushTownGame
 
     private bool _firstFrameDrawn; // the first Draw has run (its frame is shown when the loop presents it)
     private bool _bgmStarted; // the first track was started, after the first frame: from then on PlayScreenBgm plays at once
+    private bool _bgmAfterFrame; // a screen change asked for its track after the next game frame: the world shows before the wav is read
+    private bool _gameFrameDrawn; // a Game-screen Draw has run since that ask
 
     // The track for the screen: the login theme over the menus, the map's
     // own track in the game, the cash shop theme in the shop scene.

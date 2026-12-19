@@ -610,11 +610,11 @@ public sealed class UiFrame
 }
 
 // Loading-screen backgrounds: assets/ui/loadbg/sets.json. One set per WorldSelect subfolder (a different official world
-// each). Frames are the exported full-screen pngs of that set: one frame is a still, more than one is a frame-loop
-// animation. The client keeps only these names and loads just the set it picks.
+// each). Frames are the exported full-screen pngs of that set. The client shows frame 0 as a still and loads just the set
+// it picks.
 public sealed class LoadingSetsData
 {
-    public int FrameMs { get; set; } = 100; // how long each animation frame shows
+    public int FrameMs { get; set; } = 100; // no runtime reader (the background is a still): kept because the exported sets.json has it
     public List<LoadingSetData> Sets { get; set; } = new();
 }
 

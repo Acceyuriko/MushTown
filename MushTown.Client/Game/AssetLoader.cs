@@ -19,9 +19,13 @@ internal sealed class AssetLoader
 
     private readonly string _root;
     private readonly TextureCache _textures;
-    private readonly BlockingCollection<string> _requests = new();
+    private readonly object _queueLock = new();
+    private readonly LinkedList<string> _requests = new(); // not taken by a worker yet; an urged one moves to the front
+    private readonly Dictionary<string, LinkedListNode<string>> _pending = new(StringComparer.Ordinal);
     private readonly ConcurrentQueue<Decoded> _ready = new();
     private readonly SemaphoreSlim _slots = new(MaxDecoded, MaxDecoded);
+    private readonly SemaphoreSlim _work = new(0); // one release per queued request: a worker waits here
+    private readonly AutoResetEvent _decodedOne = new(false); // a worker finished one: LoadFramesNow waits here
     private readonly HashSet<string> _queued = new(StringComparer.Ordinal);
     private volatile bool _stopped;
 
@@ -47,15 +51,31 @@ internal sealed class AssetLoader
     // Main thread only: one request per image; later submissions of the same path are no-ops.
     public void Submit(string image)
     {
-        if (!_queued.Add(image)) return;
-        _requests.Add(image);
+        lock (_queueLock)
+        {
+            if (!_queued.Add(image)) return;
+            _pending[image] = _requests.AddLast(image)!;
+        }
+        _work.Release();
     }
 
-    // Main thread only: drop a path from the queued set, so a later Submit of it runs again. Use after freeing its texture
-    // (the loading background), otherwise that path stays queued forever and its next Submit is a no-op.
-    public void Forget(string image)
+    // Main thread only: a draw needs this image now. A request still waiting moves to the front of the queue,
+    // so the workers take it before the thousands submitted earlier; one already decoded needs nothing here
+    // (a Pump uploads it).
+    public void Urge(string image)
     {
-        _queued.Remove(image);
+        lock (_queueLock)
+        {
+            if (_pending.TryGetValue(image, out var node))
+            {
+                _requests.Remove(node);
+                _requests.AddFirst(node);
+                return;
+            }
+            if (!_queued.Add(image)) return;
+            _pending[image] = _requests.AddFirst(image)!;
+        }
+        _work.Release();
     }
 
     // Main thread only: the loading screen's set. Total and Done are what its progress bar reads; Done counts a file when
@@ -64,8 +84,8 @@ internal sealed class AssetLoader
     public int BatchDone => _batchDone;
 
     // The live performance overlay's numbers: what waits for a worker, what waits for the upload, and how much this
-    // loader has done so far. Count on the collections is thread-safe (the workers touch them).
-    public int PendingDecode => _requests.Count; // items a worker has not taken yet
+    // loader has done so far.
+    public int PendingDecode { get { lock (_queueLock) return _requests.Count; } } // items a worker has not taken yet
     public int PendingUpload => _ready.Count; // decoded RGBA bytes waiting for the main thread's upload
     public int TotalLoaded => _totalLoaded; // every texture uploaded since the loader started
     public int FrameUploadCount => _frameUploadCount; // textures this frame's Pumps uploaded, added up
@@ -116,24 +136,31 @@ internal sealed class AssetLoader
     internal int FreeSlots => _slots.CurrentCount;
 
     // Main thread only: upload finished decodes for at most budgetMs (one texture can pass it by itself). The game
-    // passes the default 2 ms/frame; the loading screen passes a huge budget so it uploads everything it can at once.
+    // passes the default 2 ms/frame; the loading screen and the first-cast wait pass double.PositiveInfinity so they
+    // upload everything at once.
     public void Pump(GraphicsDevice device, double budgetMs = UploadBudgetMs)
     {
         var watch = Stopwatch.StartNew();
         while (watch.Elapsed.TotalMilliseconds < budgetMs && TryTakeUpload(out var item))
-        {
-            var texture = new Texture2D(device, item.Width, item.Height);
-            texture.SetData(item.Data);
-            _textures[item.Image] = texture;
-            FinishUpload(item.Image); // count it and wake one decoder only after the upload is over
-        }
+            Upload(device, item);
         _framePumpMs += watch.Elapsed.TotalMilliseconds; // this Pump's whole time, summed into the frame
     }
+
+    private void Upload(GraphicsDevice device, Decoded item)
+    {
+        var texture = new Texture2D(device, item.Width, item.Height);
+        texture.SetData(item.Data);
+        _textures[item.Image] = texture;
+        FinishUpload(item.Image); // count it and wake one decoder only after the upload is over
+    }
+
+    // Main thread only: block until a worker finished a decode (or one finished since the last wait).
+    public void WaitForDecode() => _decodedOne.WaitOne();
 
     public void Stop()
     {
         _stopped = true;
-        _requests.CompleteAdding();
+        for (int i = 0; i < WorkerCount; i++) _work.Release(); // wakes the workers waiting for a request: they see _stopped and leave; one waiting on _slots leaves only when a slot is released
     }
 
     // Reads and decodes one exported png: the worker's whole job, apart from the threads so a test can call it.
@@ -153,12 +180,21 @@ internal sealed class AssetLoader
 
     private void Work()
     {
-        foreach (string image in _requests.GetConsumingEnumerable())
+        while (true)
         {
+            _work.Wait();
             if (_stopped) return;
+            string image;
+            lock (_queueLock)
+            {
+                image = _requests.First!.Value;
+                _requests.RemoveFirst();
+                _pending.Remove(image);
+            }
             _slots.Wait();
             if (_stopped) { _slots.Release(); return; }
             _ready.Enqueue(Decode(_root, image));
+            _decodedOne.Set();
         }
     }
 }

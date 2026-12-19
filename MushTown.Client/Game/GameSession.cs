@@ -85,11 +85,11 @@ public partial class MushTownGame
         }
         _pendingMode = mode;
         _loading.StartRandom();
-        LoadTexture(_loading.Current!.Frames[0]); // the first frame now, so the first loading frame is not blank (one frame for a still)
-        foreach (string f in _loading.Current!.Frames) SubmitTexture(f); // the rest upload fast: no upload budget while loading
+        LoadTexture(_loading.Current!.Frames[0]); // the first frame now: the loading screen shows it as a still (the other frames would queue ahead of the world art)
         var need = EntryTextures();
         _resources.Loader!.BeginBatch(need); // the progress bar counts this batch (loader done / total)
         foreach (string image in need) SubmitTexture(image); // the world art decodes on the worker threads
+        foreach (string image in HotkeySkillFrames()) SubmitTexture(image); // the skill frames load too, but the bar does not wait for them
         _loadBeat = 0; // a black map-change beat left over from the game must not black out the loading screen
         _screen = Screen.Loading;
     }
@@ -106,17 +106,16 @@ public partial class MushTownGame
         RefreshStats(); // a new character's FullPool must be real before the first frame draws (Update only clamps one frame later)
         ClampPoolsToMax();
         _pendingMode = null;
-        // Free the loading background (an animated set holds many full-screen textures) and let its paths be submitted
-        // again next time: a freed file stays in the loader's queued set otherwise, so re-submitting it would be a no-op.
+        // Free the loading background's frame 0 (the only frame loaded now).
         foreach (string f in _loading.Current!.Frames)
         {
             if (_textures.Remove(f, out var tex)) tex.Dispose();
-            _resources.Loader!.Forget(f);
         }
         _loading.Clear();
         _screen = Screen.Game;
         BuildGameScene();
-        PlayScreenBgm(); // the map's own track takes over from the login theme
+        _bgmAfterFrame = true; // the map's track plays after the first game frame: reading the whole wav now would hold the world back
+        _gameFrameDrawn = false; // this entry's BGM has not seen a game frame yet (the flag may still be set from the last one)
         SubmitGameSkillTextures(); // every other skill frame: the background loader fills them in
     }
 

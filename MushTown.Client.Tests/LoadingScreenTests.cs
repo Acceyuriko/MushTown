@@ -9,7 +9,6 @@ public class LoadingScreenTests
     {
         Sets = new LoadingSetsData
         {
-            FrameMs = 100,
             Sets =
             [
                 new LoadingSetData { Name = "maple", Frames = ["a"] },
@@ -48,12 +47,12 @@ public class LoadingScreenTests
     }
 
     [TestMethod]
-    public void AnimationWrapsAndNextEntryResetsState()
+    public void FrameStaysOnTheFirstImageAndNextEntryResetsState()
     {
         var screen = Create();
         screen.Start(screen.Sets.Sets[1]);
         screen.Advance(200, 1, 4, () => Assert.Fail());
-        Assert.AreEqual(2, screen.Frame);
+        Assert.AreEqual(0, screen.Frame, "the loading background is a still: only its first frame is submitted");
         Assert.AreEqual(0.25f, screen.Progress);
         screen.Advance(100, 1, 4, () => Assert.Fail());
         Assert.AreEqual(0, screen.Frame);

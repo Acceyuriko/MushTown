@@ -282,17 +282,19 @@ public partial class MushTownGame
                 foreach (string f in art.Frames) yield return f;
     }
 
-    // Game-only art: the menu never draws skill frames. The hotkey skills are loaded first (HotkeySkillFrames()); the paths they
-    // already hold make SubmitTexture a no-op, so only the rest goes to the background loader.
+    // Game-only art: the menu never draws skill frames. Menu path: StartGame submits the hotkey skills' frames
+    // (HotkeySkillFrames) right after the entry batch; those paths make SubmitTexture a no-op here. CLI path: there is no
+    // character, so HotkeySkillFrames is empty and this is where every skill frame is submitted.
     private void SubmitGameSkillTextures()
     {
         foreach (var wz in _wzSkills.Values)
             foreach (string f in SkillFrames(wz)) SubmitTexture(f);
     }
 
-    // The pngs of the skills on the active preset, and the hidden skills they need (Erda Shower's Erda Fountain), must be on
-    // screen before the world shows or their first cast draws nothing: EntryTextures/EnterMap load these up front; every other
-    // skill frame goes to the background loader (SubmitGameSkillTextures).
+    // The pngs of the skills on the active preset, and the hidden skills they need (Erda Shower's Erda Fountain). StartGame
+    // submits them to the background loader right after the entry batch: the progress bar does not wait for them, and they
+    // load before the rest of the skill frames (SubmitGameSkillTextures). A first cast the loader has not reached is
+    // covered by EnsureSkillFramesLoaded.
     private List<string> HotkeySkillFrames()
     {
         var frames = new List<string>();
@@ -307,8 +309,9 @@ public partial class MushTownGame
         return frames;
     }
 
-    // A skill about to draw that the background loader may not have reached yet (one off the keys, a macro, a peer's cast): decode
-    // its frames on the spot. A cost only on the first cast; the paths are cached afterwards.
+    // A skill about to draw that the background loader may not have reached yet (one off the keys, a macro, a peer's cast): its
+    // frames jump the queue and decode on the spot (TextureResources.LoadFramesNow). A cost only on the first cast; the paths
+    // are cached afterwards.
     private void EnsureSkillFramesLoaded(int skill)
     {
         if (_resources.Loader == null) return; // shots: their textures load lazily on the first read

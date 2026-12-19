@@ -47,20 +47,23 @@ internal sealed class TextureResources : Component
         Loader!.Submit(image);
     }
 
+    // A frame the next draw needs now: the workers take it before the rest of the queue (Urge), and the wait is
+    // driven by finished decodes instead of a time slice and a sleep. No budget: the frame is drawn right after
+    // this returns, so the wait must end with every wanted texture up, not with a 2 ms slice.
     internal void LoadFramesNow(List<string> frames)
     {
         if (Loader == null) return;
         var want = frames.Where(f => !Textures.ContainsKey(f)).Distinct().ToList();
         if (want.Count == 0) return;
-        foreach (string f in want) Loader.Submit(f);
+        foreach (string f in want) Loader.Urge(f);
         while (true)
         {
+            Loader.Pump(_device(), double.PositiveInfinity); // everything decoded, so the workers' slots stay free
             bool missing = false;
             foreach (string f in want)
                 if (!Textures.ContainsKey(f)) { missing = true; break; }
             if (!missing) return;
-            Loader.Pump(_device());
-            Thread.Sleep(1);
+            Loader.WaitForDecode();
         }
     }
 

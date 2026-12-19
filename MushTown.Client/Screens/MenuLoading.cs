@@ -6,9 +6,9 @@ using MushTown.Shared;
 namespace MushTown.Client;
 
 // The loading screen between the character screen and the world: one WorldSelect background set (a different official
-// world per run) drawn full-screen; a set with several frames plays them in a loop, a one-frame set is a still. A progress
-// bar rides on the background loader (AssetLoader.BatchDone / BatchTotal). Only the set ids live in memory; StartGame
-// submits just the one set it picked.
+// world per run) drawn full-screen, its first frame as a still (submitting every frame would queue the whole animation
+// ahead of the world art). A progress bar rides on the background loader (AssetLoader.BatchDone / BatchTotal). Only the
+// set ids live in memory; StartGame submits just the one frame it picked. A --shot poses any frame it names (Pose).
 public partial class MushTownGame
 {
     private string? _pendingMode { get => _session.PendingMode; set => _session.PendingMode = value; }
@@ -63,8 +63,6 @@ internal sealed class LoadingScreen : Component
     {
         _elapsedMs += dtMs;
         Progress = total <= 0 ? 1f : Math.Min(1f, (float)done / total);
-        if (Current is { Frames.Count: > 1 } set)
-            Frame = (int)(_elapsedMs / Sets.FrameMs) % set.Frames.Count;
         if (done >= total && _elapsedMs >= 400f)
             finish();
     }

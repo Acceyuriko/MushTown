@@ -425,7 +425,8 @@ public partial class MushTownGame : Game
 
     // A CLI launch (--host/--join) enters the world with no menu and no loading screen: the player's own worn look (every
     // action), this map's NPCs and the map load now (the first frame must show them whole); every other skill frame is
-    // queued for the background loader. The menu path loads the same set through the loading screen (EntryTextures).
+    // queued for the background loader. The menu path loads the same set through the loading screen (EntryTextures) and
+    // queues the hotkey skill frames beside it.
     private void LoadWorldAssets()
     {
         LoadFramesNow(EntryTextures()); // the map, the NPCs and the player's own look: decoded and uploaded now
@@ -433,8 +434,10 @@ public partial class MushTownGame : Game
     }
 
     // Every png the first world frame draws: the player's own worn look (all actions), this map's NPCs, this map's back/tile/obj/
-    // portal/minimap, and the hotkey skills (with Erda Fountain). A --shot loads lazily, so this only enumerates. The loading
-    // screen submits these to the background loader; a CLI launch loads them now (LoadWorldAssets).
+    // portal/minimap, and the pets. A --shot loads lazily, so this only enumerates. The loading screen submits these to the
+    // background loader; a CLI launch loads them now (LoadWorldAssets). The hotkey skill frames are not here: they load in the
+    // background (HotkeySkillFrames) without holding the progress bar, and a first cast brings its own frames up
+    // (EnsureSkillFramesLoaded).
     private List<string> EntryTextures()
     {
         var seen = new HashSet<string>(StringComparer.Ordinal);
@@ -455,7 +458,6 @@ public partial class MushTownGame : Game
         foreach (var item in _mapSession.Map.Objs) Add(item.Image);
         foreach (var item in _mapSession.Map.Portals) foreach (var f in item.Frames) Add(f.Image);
         Add(_mapSession.Map.MiniMap.Image);
-        foreach (string image in HotkeySkillFrames()) Add(image);
         return list;
     }
 
@@ -491,10 +493,12 @@ public partial class MushTownGame : Game
         UseInput(readKeyboard, readMouse);
         PerfUpdateStart(); // frame clock: the upload budget below and the overlay both need it
         PerfPump(); // upload the finished decodes: fill the rest of the frame in game, no cap on the loading screen
-        if (_shot.Path == null && _firstFrameDrawn && !_bgmStarted)
+        if (_shot.Path == null && _firstFrameDrawn && ((_bgmAfterFrame && _gameFrameDrawn) || !_bgmStarted))
         {
             _bgmStarted = true;
-            PlayScreenBgm(); // the track of the screen we are on now: it starts the frame after the window shows
+            _bgmAfterFrame = false;
+            _gameFrameDrawn = false;
+            PlayScreenBgm(); // the track of the screen we are on now: it starts the frame after the window shows (or after a game frame, when a screen change asked for it late)
         }
         if (_shot.Path != null)
         {
@@ -753,6 +757,7 @@ public partial class MushTownGame : Game
 
         if (_shot.Path == null)
         {
+            if (_screen == Screen.Game) _gameFrameDrawn = true; // the deferred track may play now: one world frame is drawn
             _presenter.Blit(GraphicsDevice, _spriteBatch, GraphicsDevice.PresentationParameters.BackBufferWidth, GraphicsDevice.PresentationParameters.BackBufferHeight);
             base.Draw(gameTime);
             PerfDrawDone(); // end of this frame's busy time for the next upload budget (after the blit, before the present)

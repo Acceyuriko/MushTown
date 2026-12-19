@@ -99,6 +99,99 @@ public class AssetLoaderTests
     }
 
     [TestMethod]
+    public void Urge_MovesAnImageAheadOfTheEarlierBatch()
+    {
+        string root = Root();
+        var loader = Loader(root);
+        try
+        {
+            const int Earlier = 64;
+            for (int i = 0; i < Earlier; i++)
+            {
+                File.Copy(Path.Combine(root, "good.png"), Path.Combine(root, $"earlier{i}.png"));
+                loader.Submit($"earlier{i}.png");
+            }
+            loader.Urge("good.png");
+            // A worker already decoding finishes first (at most one image per worker), but the urged image is taken
+            // before the rest of the queue: it uploads well before the 64 earlier ones run out.
+            int index = -1;
+            for (int i = 0; i < AssetLoader.WorkerCount * 4 && index < 0; i++)
+            {
+                Assert.IsTrue(SpinWait.SpinUntil(() => loader.PendingUpload > 0, 5000), "a decode finished");
+                Assert.IsTrue(loader.TryTakeUpload(out var item));
+                loader.FinishUpload(item.Image);
+                if (item.Image == "good.png") index = i;
+            }
+            Assert.IsTrue(index >= 0, "the urged image uploaded before the earlier batch ran out");
+            Assert.IsTrue(loader.PendingDecode > 0, "the earlier batch was still queued");
+        }
+        finally
+        {
+            // Drain first: a worker still reading a file would keep the folder from being deleted on Windows.
+            while (loader.PendingDecode > 0 || loader.PendingUpload > 0 || loader.FreeSlots < AssetLoader.WorkerCount)
+            {
+                if (loader.TryTakeUpload(out var item)) loader.FinishUpload(item.Image);
+                else Thread.Yield();
+            }
+            loader.Stop();
+            Directory.Delete(root, true);
+        }
+    }
+
+    [TestMethod]
+    public void SubmitAndUrge_QueueAnImageOnlyOnce()
+    {
+        string root = Root();
+        var loader = Loader(root);
+        try
+        {
+            loader.Submit("good.png");
+            Assert.IsTrue(SpinWait.SpinUntil(() => loader.PendingUpload == 1, 5000), "the worker decoded it");
+            Assert.IsTrue(loader.TryTakeUpload(out var item));
+            loader.FinishUpload(item.Image);
+            Assert.AreEqual(1, loader.TotalLoaded);
+
+            // Every worker holds an image and every slot is full: nothing in the queue can move behind the asserts.
+            for (int i = 0; i < 2 * AssetLoader.WorkerCount; i++) loader.Submit($"missing{i}.png");
+            Assert.IsTrue(SpinWait.SpinUntil(() => loader.PendingUpload == AssetLoader.WorkerCount && loader.PendingDecode == 0, 5000), "the workers are all busy");
+
+            loader.Submit("good.png"); // uploaded already: no new request
+            loader.Urge("good.png");
+            Assert.AreEqual(0, loader.PendingDecode);
+            loader.Submit("wanted.png"); // queued once, then only moved
+            Assert.AreEqual(1, loader.PendingDecode);
+            loader.Submit("wanted.png");
+            loader.Urge("wanted.png");
+            Assert.AreEqual(1, loader.PendingDecode);
+            Assert.AreEqual(AssetLoader.WorkerCount, loader.PendingUpload);
+        }
+        finally
+        {
+            // The workers below wait for a slot before opening any file, so the folder can be deleted.
+            loader.Stop();
+            Directory.Delete(root, true);
+        }
+    }
+
+    [TestMethod]
+    public void WaitForDecode_ReturnsAfterAWorkerFinishes()
+    {
+        string root = Root();
+        var loader = Loader(root);
+        try
+        {
+            loader.Submit("good.png");
+            Assert.IsTrue(Task.Run(loader.WaitForDecode).Wait(5000), "the finished decode woke the wait");
+            Assert.AreEqual(1, loader.PendingUpload);
+        }
+        finally
+        {
+            loader.Stop();
+            Directory.Delete(root, true);
+        }
+    }
+
+    [TestMethod]
     public void Batch_CountsOnlyTheImagesNotUpYet_AndStartsOver()
     {
         string root = Root();
