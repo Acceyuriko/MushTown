@@ -140,6 +140,20 @@ public class SceneMathTests
         Assert.IsNull(SceneMath.FindPortal(portals, 110, 236)); // dy 31, out
     }
 
+    // A boss return door has no tm either, but its Return flag lets Up find it; other NoTarget doors stay dead.
+    [TestMethod]
+    public void FindPortal_ReturnDoor_IsUsable_OtherNoTargetStaysDead()
+    {
+        var portals = new List<PortalItem>
+        {
+            new() { Pn = "enter", X = 100, Y = 200, Tm = PortalRules.NoTarget, Tn = "" },
+            new() { Pn = "return", X = 100, Y = 200, Tm = PortalRules.NoTarget, Tn = "", Return = true },
+        };
+        Assert.AreEqual("return", SceneMath.FindPortal(portals, 100, 200)?.Pn);
+        Assert.AreEqual("return", SceneMath.FindPortal(new List<PortalItem> { portals[1] }, 100, 200)?.Pn);
+        Assert.IsNull(SceneMath.FindPortal(new List<PortalItem> { portals[0] }, 100, 200));
+    }
+
     [TestMethod]
     public void FindLadder_CoversFootTopAndAir_PicksNearest()
     {

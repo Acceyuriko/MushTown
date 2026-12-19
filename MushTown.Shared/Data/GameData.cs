@@ -168,12 +168,13 @@ public sealed class FootholdItem
 // agree, so they live here, not as magic numbers at each site).
 public static class PortalRules
 {
-    public const int NoTarget = 999999999; // tm with no target (spawns, one-way entrances)
+    public const int NoTarget = 999999999; // tm with no target (spawns, one-way entrances, return doors with Return set)
     public const int ArrivalLookUp = 10; // arrival search starts this far above the portal point
     public const int Visible = 2; // pt of a portal the minimap draws
 }
 
 // One portal: ↑ walks into (Tm, Tn), unless Tm is NoTarget (a dead end).
+// A Return portal with Tm == NoTarget goes back to BossReturnMap instead.
 // Live portals also carry art frames; dead ones have no Frames.
 public sealed class PortalItem
 {
@@ -183,6 +184,8 @@ public sealed class PortalItem
     public int Y { get; set; }
     public int Tm { get; set; }
     public string Tn { get; set; } = "";
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool Return { get; set; } // the boss field's way back to the map the player entered from
     public List<PortalFrame> Frames { get; set; } = new();
 }
 

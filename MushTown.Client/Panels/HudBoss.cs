@@ -7,7 +7,6 @@ namespace MushTown.Client;
 // page. The left column lists every boss family of BossParty.img (icon, name, its lowest entry level
 // and its state), the right area shows the selected family's difficulties (the official difficulty
 // plates, each entry level and its state) and the entry button travels to the open boss's field.
-// Inside a boss field the page offers Leave instead, back to the map the player entered from.
 // Every number lives in layouts/panel-boss.json.
 public sealed class BossWindow : UiWindow
 {
@@ -244,25 +243,6 @@ public sealed class BossWindow : UiWindow
             o.Add(new Label(StateWord(state, difficulty.LevelMin), _lay.Get("diffStateDx", 130), textY, diffPx) { Tint = StateInk(state) });
             root.AddChild(o);
         }
-        AddLeave(root, x + _lay.Get("diffDx", 20), y + _lay.Get("leaveDy", 386));
-    }
-
-    // Inside a boss field: the way out, back to the map the player entered from.
-    private void AddLeave(GameObject root, int x, int y)
-    {
-        if (!InField) return;
-        var o = new GameObject();
-        o.Add(new Rect(new Rectangle(x, y, _lay.Get("leaveW", 260), _lay.Get("leaveH", 22))));
-        o.Add(new Button { Kind = ButtonKind.Click, OnClick = () => { _game.LeaveBoss(); Dirty = true; } });
-        o.Add(new Invoke(gfx =>
-        {
-            string word = "Leave the boss field";
-            int textY = _lay.Get("leaveTextY", 2);
-            var tex = gfx.Ui.GetSized(word, _lay.Get("leavePx", 14));
-            gfx.Sb.Draw(tex, new Vector2(o.Get<Rect>()!.Screen.X, o.Get<Rect>()!.Screen.Y + textY), PickInk);
-            if (gfx.Hovered == o) gfx.Sb.Draw(gfx.Pixel, new Rectangle(o.Get<Rect>()!.Screen.X, o.Get<Rect>()!.Screen.Y + textY + tex.Height, tex.Width, 1), PickInk);
-        }));
-        root.AddChild(o);
     }
 
     private void AddEntry(GameObject root)

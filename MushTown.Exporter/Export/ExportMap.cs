@@ -34,6 +34,10 @@ public static partial class Export
     // the platform. Bosses keep their one original point.
     private const int SpawnSpreadPx = 100;
 
+    // Zakum's entry map: its left door is the official way back to the map
+    // the player came from. The Zakum Crush sign is an event leftover.
+    private const int ZakumEntryMap = 211042300, ZakumCrushNpc = 9000453;
+
     // One WZ life entry: a Boss stays one point (no spread), a normal mob
     // gets the three-point spread. Null when a Boss point is already used, or
     // when the normal mob cannot be spread.
@@ -430,9 +434,10 @@ public static partial class Export
                     X = Int(p, "x"),
                     Y = Int(p, "y"),
                     Tm = tm,
-                    Tn = Str(p, "tn")
+                    Tn = Str(p, "tn"),
+                    Return = mapId == ZakumEntryMap && Str(p, "pn") == "west00"
                 };
-                if (item.Tm != PortalRules.NoTarget && !ExportPortalArt(root, mapId, p, item, outDir, saved))
+                if ((item.Return || item.Tm != PortalRules.NoTarget) && !ExportPortalArt(root, mapId, p, item, outDir, saved))
                     return null;
                 map.Portals.Add(item);
             }
@@ -489,6 +494,7 @@ public static partial class Export
                         Console.WriteLine($"map {mapId}: bad life npc '{Str(l, "id")}'");
                         return null;
                     }
+                    if (mapId == ZakumEntryMap && npcId == ZakumCrushNpc) continue;
                     map.Npcs.Add(new NpcSpawn { NpcId = npcId, X = Int(l, "x"), Cy = Int(l, "cy"), FacingRight = Int(l, "f") != 0 });
                 }
             }

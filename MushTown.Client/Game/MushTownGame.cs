@@ -675,9 +675,15 @@ public partial class MushTownGame : Game
         PoolSweep.CollectDead(_numbers, _world, _numberPool);
         _effects.CollectDead();
         if (_mover.JumpSfx) PlaySfx("jump");
-        if (_mover.Travel != null)
+        if (_mover.Travel is { } travel)
         {
-            SwitchMap(_mover.Travel.Tm, _mover.Travel.Tn);
+            _mover.Travel = null; // consume the press: this frame switches once
+            if (travel.Return)
+            {
+                if (Chara is { BossReturnMap: > 0 }) LeaveBoss();
+                else _mover.OnTravel(); // no saved trip: stay here and drop the portal press
+            }
+            else SwitchMap(travel.Tm, travel.Tn);
         }
 
         if (_mover.FellOut)
@@ -730,7 +736,7 @@ public partial class MushTownGame : Game
     private void EnterMap(int mapId)
     {
         RememberBossTrip(mapId); // before the data swaps: it reads the map the player came from
-        if (WindowFor(HotkeyAction.Bosses) is { } w) w.Dirty = true; // the Boss UI's Leave row follows the map
+        if (WindowFor(HotkeyAction.Bosses) is { } w) w.Dirty = true; // the Boss UI's inside state follows the map
         CancelRopeLift(); // the rise belongs to the old map
         LoadMapData(mapId);
         LoadMapTextures();

@@ -63,8 +63,8 @@ public partial class MushTownGame
         //     window and to the first quick slot.
         //   party poses the party window, partysearch the party search window, partyask the party invite popup.
         //   boss poses the Boss UI with the open boss picked and the level to enter it, bosslevel the same under its
-        //     entry level, bosslocked a family that is not opened, bossin inside the boss field (the Leave row), bossout
-        //     after Leave (back on the map it entered from).
+        //     entry level, bosslocked a family that is not opened, bossin inside the boss field, bossout
+        //     after the return path (back on the map it entered from).
         //   cashshop poses Utility / Convenience, cashshopfashion Fashion / Weapons, cashshopfashionoutfits
         //     Fashion / Outfits, cashshopreset and cashshopempty the search results, cashshopcart the preview cart,
         //     cashshopladder the standing on the top of the ladder, cashshopbeauty Beauty / Hair Styles,
@@ -714,8 +714,8 @@ public partial class MushTownGame
         if (shotScreen is "boss" or "bosslevel" or "bosslocked" or "bossin" or "bossout")
         {
             // boss = the open boss with the level to enter it, bosslevel = the same one level under it,
-            // bosslocked = the first family that is locked, bossin = inside the field (the Leave row),
-            // bossout = entered and left again (back on the map it entered from)
+            // bosslocked = the first family that is locked, bossin = inside the field,
+            // bossout = entered and left through the return path (back on the map it entered from)
             var low = BossParty.Lowest();
             if (low != null)
             {

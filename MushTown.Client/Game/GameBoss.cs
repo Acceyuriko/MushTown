@@ -10,7 +10,7 @@ namespace MushTown.Client;
 internal sealed record BossRoom(int FamilyId, int Difficulty, int MapId, int InstanceId);
 
 // The Boss UI's data and the boss field trip: the boss table from assets/bossparty.json, the room
-// the player entered, and the saved map the Leave row goes back to.
+// the player entered, and the saved map the official exit goes back to.
 public partial class MushTownGame
 {
     private BossPartyData _bossParty = new();
@@ -27,10 +27,10 @@ public partial class MushTownGame
         Chara is { BossReturnMap: > 0 } && _bossParty.InField(_mapSession.Id).Any();
 
     // A map change remembers the trip of a boss field: entering one (with none on disk) keeps the
-    // map the player came from, so the Boss UI's Leave always has a way back, even when the world
+    // map the player came from, so the official exit always has a way back, even when the world
     // map drops the player in. A return map already saved is kept (a relog lands on the boss map
     // with it), and arriving outside a boss field forgets it and drops the room: every way out
-    // (Leave, the world map, death) goes through here. No save here: the next save (Leave,
+    // (the return door, the world map, death) goes through here. No save here: the next save (the return door,
     // the character screen) writes it.
     private void RememberBossTrip(int mapId)
     {
@@ -54,7 +54,7 @@ public partial class MushTownGame
         SaveChara(); // the return map is on disk: leaving works after a relog
     }
 
-    // Leave the boss field: back to the map the player entered from.
+    // Leave the boss field (the return door): back to the map the player entered from.
     internal void LeaveBoss()
     {
         if (Chara is not { BossReturnMap: > 0 } chara) return;

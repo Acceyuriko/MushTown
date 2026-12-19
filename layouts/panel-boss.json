@@ -1,5 +1,5 @@
 {
-  "_help": "The Boss UI (UIBoss.img/Main, the 'Move to Boss' page, T-20261218142302). x/y = the window top-left in 1366x768 game pixels; w/h = the window box, 616x641 (the official Main/backgrnd size). titleH = the strip at the top that drags the window. tabX/tabY = the tab strip; only the first tab is drawn (the second tab, Recruit Party, is not in this ticket: no fake tab that does nothing when clicked). closeX/closeY = the X button; closeW/closeH = its box (13x13). moveX/moveY = the inner Move_wnd page (595x522) inside the window. listX/listY/listW/listH = the family list column (the left 136 of the page); rowH = one row, rowPitch = the step to the next row (30 art + 3 gap). iconDx/iconDy = the family icon inside its row; nameDx/nameDy = the family name; namePx = its font size; namePad = the space kept right of the name; stateDy = the level/state line under it; statePx = its font size; stateGap = the space between the level and the state word. upX/upY and downX/downY = the scroll arrows; arrowW/arrowH = their box (135x13). detailX/detailY = the right area of the page (the selected family); detailNameDx/detailNameDy = its name, counted from there; detailNamePx = its font size. diffDx/diffDy = the first difficulty row; diffPitch = the step between rows; diffW/diffH = one row's click box; diffArtY = the difficulty plate inside the row (its y); diffTextY = the text line; diffPx = its font size; diffLvDx = the level text, diffStateDx = the state word, both inside the row. leaveDy/leaveW/leaveH = the Leave row's box (only inside a boss field); leavePx = its font size; leaveTextY = the word inside it. entryX/entryY = the entry button; entryW/entryH = its box (140x60).",
+  "_help": "The Boss UI (UIBoss.img/Main, the 'Move to Boss' page, T-20261218142302). x/y = the window top-left in 1366x768 game pixels; w/h = the window box, 616x641 (the official Main/backgrnd size). titleH = the strip at the top that drags the window. tabX/tabY = the tab strip; only the first tab is drawn (the second tab, Recruit Party, is not in this ticket: no fake tab that does nothing when clicked). closeX/closeY = the X button; closeW/closeH = its box (13x13). moveX/moveY = the inner Move_wnd page (595x522) inside the window. listX/listY/listW/listH = the family list column (the left 136 of the page); rowH = one row, rowPitch = the step to the next row (30 art + 3 gap). iconDx/iconDy = the family icon inside its row; nameDx/nameDy = the family name; namePx = its font size; namePad = the space kept right of the name; stateDy = the level/state line under it; statePx = its font size; stateGap = the space between the level and the state word. upX/upY and downX/downY = the scroll arrows; arrowW/arrowH = their box (135x13). detailX/detailY = the right area of the page (the selected family); detailNameDx/detailNameDy = its name, counted from there; detailNamePx = its font size. diffDx/diffDy = the first difficulty row; diffPitch = the step between rows; diffW/diffH = one row's click box; diffArtY = the difficulty plate inside the row (its y); diffTextY = the text line; diffPx = its font size; diffLvDx = the level text, diffStateDx = the state word, both inside the row. entryX/entryY = the entry button; entryW/entryH = its box (140x60).",
   "x": 375,
   "y": 63,
   "w": 616,
@@ -49,11 +49,6 @@
   "diffPx": 12,
   "diffLvDx": 76,
   "diffStateDx": 130,
-  "leaveDy": 386,
-  "leaveW": 260,
-  "leaveH": 22,
-  "leavePx": 14,
-  "leaveTextY": 2,
   "entryX": 440,
   "entryY": 542,
   "entryW": 140,
