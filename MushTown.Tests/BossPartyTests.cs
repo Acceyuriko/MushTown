@@ -62,22 +62,19 @@ public sealed class BossPartyTests
     }
 
     [TestMethod]
-    public void State_TheOpenBossNeedsTheLevel()
+    public void Ordered_FollowsTheWzOrderAndSkipsUnknownIds()
     {
         var data = Table();
-        var family = data.Family(1)!;
-        var easy = family.Difficulties[0];
-        Assert.AreEqual(BossEntryState.Level, data.State(family, easy, 49));
-        Assert.AreEqual(BossEntryState.Open, data.State(family, easy, 50));
-        Assert.AreEqual(BossEntryState.Open, data.State(family, easy, 300));
+        data.Order.AddRange(new[] { 2, 9 });
+        CollectionAssert.AreEqual(new[] { 2, 1 }, data.Ordered().Select(f => f.Id).ToArray());
     }
 
     [TestMethod]
-    public void State_LockedStaysLockedWhateverTheLevel()
+    public void Ordered_PutsFamiliesMissingFromTheOrderAfterById()
     {
         var data = Table();
-        Assert.AreEqual(BossEntryState.Locked, data.State(data.Family(2)!, data.Family(2)!.Difficulties[0], 300));
-        Assert.AreEqual(BossEntryState.Locked, data.State(data.Family(1)!, data.Family(1)!.Difficulties[1], 300)); // the second difficulty of the open family is not open
+        data.Order.Add(2);
+        CollectionAssert.AreEqual(new[] { 2, 1 }, data.Ordered().Select(f => f.Id).ToArray());
     }
 
     [TestMethod]

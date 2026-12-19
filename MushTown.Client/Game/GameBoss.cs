@@ -26,6 +26,12 @@ public partial class MushTownGame
     internal bool InBossField =>
         Chara is { BossReturnMap: > 0 } && _bossParty.InField(_mapSession.Id).Any();
 
+    // A family opens when its entry field has the official way out: the return portal the entry map
+    // marks. Teams and levels do not decide it. An entry with an NPC exit joins this check when that
+    // entry gets its NPC; today only Zakum has a return portal, so only Zakum is open.
+    internal bool BossOpen(BossFamily family) =>
+        family.Difficulties.Any(d => WorldMapUi.MapFile(d.EnterFieldId).Portals.Any(p => p.Return));
+
     // A map change remembers the trip of a boss field: entering one (with none on disk) keeps the
     // map the player came from, so the official exit always has a way back, even when the world
     // map drops the player in. A return map already saved is kept (a relog lands on the boss map
@@ -45,8 +51,8 @@ public partial class MushTownGame
         }
     }
 
-    // Enter a boss field: the map of the difficulty. The level and open checks are the window's
-    // (it shows the reason); the map change remembers where the player came from.
+    // Enter a boss field: the map of the difficulty. The open check is the window's (it disables the
+    // button); the map change remembers where the player came from.
     internal void EnterBoss(BossFamily family, BossDifficulty difficulty)
     {
         _bossRoom = new BossRoom(family.Id, difficulty.Difficulty, difficulty.EnterFieldId, InstanceId: 0);

@@ -80,7 +80,7 @@ public static partial class Export
             Console.WriteLine("BossParty.img has no boss family");
             return false;
         }
-        // Every difficulty's entry map must be exported, not only the open one.
+        // Every difficulty's entry map must be exported, not only the lowest one.
         if (mapIds != null)
         {
             var missing = MissingEntryMaps(data, mapIds);

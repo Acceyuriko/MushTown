@@ -77,22 +77,72 @@ public sealed class BossReturnClientTests
         Assert.IsNull(mover.Travel);
     }
 
-    // Inside a boss field the detail builds only the difficulty rows: no extra Leave row.
+    // The entry is open by the official exit only: Zakum has the return door, Balrog does not yet.
+    // The character level does not matter.
     [TestMethod]
-    public void BossWindow_InsideAField_HasOnlyTheDifficultyRows()
+    public void BossWindow_EntryFollowsOfficialExit_NotLevel()
     {
-        using var game = TestGame.Loaded("boss-no-leave.png", new CharaSlot { Level = 100 });
+        using var game = TestGame.Loaded("boss-open.png", new CharaSlot { Level = 1 });
+        var party = Party();
+        var zakum = party.Family(1)!;
+        zakum.QuestInfo = "Prerequisite Quest: [Zakum]";
+        zakum.Difficulties[0].ReqItem = new BossReqItem { ItemId = 4001006, Name = "Fire Eye" };
+        zakum.Difficulties[0].DateType = 1;
+        zakum.Difficulties[0].MaxCnt = 9;
+        party.Families.Add(new BossFamily
+        {
+            Id = 2,
+            Name = "Balrog",
+            Difficulties =
+            {
+                new BossDifficulty { Difficulty = 0, LevelMin = 65, EnterFieldId = 105100100 }
+            }
+        });
+        TestGame.Set(game, "_bossParty", party);
+        var window = TestGame.Get<BossWindow>(game, "_bossWindow");
+
+        Assert.IsTrue(window.CanEnter(party.Family(1)!), "Zakum has the return door; its quest, item, date and count do not matter");
+        Assert.IsFalse(window.CanEnter(party.Family(2)!), "Balrog has no official exit yet");
+    }
+
+    // The entry box groups every difficulty once by DateType, daily first; two monthly difficulties
+    // share one group. The row carries its index in the family's difficulty list.
+    [TestMethod]
+    public void BossWindow_CountGroups_EveryDifficultyOnce_DailyFirst()
+    {
+        var family = new BossFamily
+        {
+            Difficulties =
+            {
+                new BossDifficulty { Difficulty = 4, DateType = 2 },
+                new BossDifficulty { Difficulty = 0, DateType = 0 },
+                new BossDifficulty { Difficulty = 2, DateType = 2 },
+                new BossDifficulty { Difficulty = 1, DateType = 1 },
+                new BossDifficulty { Difficulty = 3, DateType = 0 },
+            },
+        };
+        var groups = BossWindow.CountGroups(family);
+
+        CollectionAssert.AreEqual(new[] { 0, 1, 2 }, groups.Select(g => g.Date).ToArray());
+        CollectionAssert.AreEqual(new[] { 0, 3 }, groups[0].Rows.Select(r => r.Difficulty.Difficulty).ToArray());
+        CollectionAssert.AreEqual(new[] { 1 }, groups[1].Rows.Select(r => r.Difficulty.Difficulty).ToArray());
+        CollectionAssert.AreEqual(new[] { 4, 2 }, groups[2].Rows.Select(r => r.Difficulty.Difficulty).ToArray());
+        CollectionAssert.AreEqual(Enumerable.Range(0, family.Difficulties.Count).ToArray(),
+            groups.SelectMany(g => g.Rows).Select(r => r.Index).OrderBy(i => i).ToArray());
+    }
+
+    // Inside a boss field the entry button is off (the official exit goes back out).
+    [TestMethod]
+    public void BossWindow_InsideAField_CannotEnter()
+    {
+        using var game = TestGame.Loaded("boss-in.png", new CharaSlot { Level = 100 });
         var party = Party();
         TestGame.Set(game, "_bossParty", party);
         TestGame.Get<MapSession>(game, "_mapSession").StandUp(ZakumEntry);
         game.Chara!.BossReturnMap = ReturnMap;
         var window = TestGame.Get<BossWindow>(game, "_bossWindow");
-        window.PoseForShot(1, 0);
 
-        var root = new GameObject();
-        TestGame.Call(window, "AddDetail", root);
-
-        Assert.AreEqual(party.Families[0].Difficulties.Count, root.Children.Count);
+        Assert.IsFalse(window.CanEnter(party.Family(1)!));
     }
 
     // The self-made Leave row's layout keys are gone too.

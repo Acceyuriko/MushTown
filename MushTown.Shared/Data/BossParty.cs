@@ -15,6 +15,17 @@ public sealed class BossPartyData
     // The family with this WZ key, or null.
     public BossFamily? Family(int id) => Families.FirstOrDefault(f => f.Id == id);
 
+    // The Move page's rows: the WZ order first, then any family missing from it by key. The page draws
+    // every family; an order entry with no family is skipped.
+    public List<BossFamily> Ordered()
+    {
+        var rows = new List<BossFamily>();
+        foreach (int id in Order)
+            if (Family(id) is { } family && !rows.Contains(family)) rows.Add(family);
+        rows.AddRange(Families.Where(f => !rows.Contains(f)).OrderBy(f => f.Id));
+        return rows;
+    }
+
     // Every family and difficulty whose entry map is this map (several bosses share one, e.g. the
     // four Root Abyss masters). Empty when the map is no boss field.
     public IEnumerable<(BossFamily Family, BossDifficulty Difficulty)> InField(int mapId)
@@ -24,9 +35,9 @@ public sealed class BossPartyData
                 if (d.EnterFieldId == mapId) yield return (f, d);
     }
 
-    // The one difficulty this build opens: the lowest entry level of the table (ties: the lower family
-    // key, then the lower difficulty). Every other difficulty is listed but locked, so one open entry
-    // keeps the scope of the boss tickets one boss at a time.
+    // The difficulty with the lowest entry level of the table (ties: the lower family key, then
+    // the lower difficulty). It is a data summary for the exporter and tests; opening is decided by
+    // the entry map's official exit, not by this.
     public (BossFamily Family, BossDifficulty Difficulty)? Lowest()
     {
         BossFamily? family = null;
@@ -43,25 +54,6 @@ public sealed class BossPartyData
         return family == null ? null : (family, difficulty!);
     }
 
-    // This difficulty is the open one.
-    public bool IsOpen(BossFamily family, BossDifficulty difficulty) =>
-        Lowest() is { } low && low.Family.Id == family.Id && low.Difficulty.Difficulty == difficulty.Difficulty;
-
-    // What the entry row says for this character level. A locked boss says locked even when the
-    // level would also fail: the reason the player can act on is the one to show. The state of
-    // the open boss is the only one that ever reads a level.
-    public BossEntryState State(BossFamily family, BossDifficulty difficulty, int level) =>
-        !IsOpen(family, difficulty) ? BossEntryState.Locked
-        : level < difficulty.LevelMin ? BossEntryState.Level
-        : BossEntryState.Open;
-}
-
-// Why an entry cannot be used, or that it can.
-public enum BossEntryState
-{
-    Open,   // the open boss and the level is enough
-    Locked, // not opened in this build
-    Level,  // the open boss, but the character is below its entry level
 }
 
 // One boss family of BossParty.img (its WZ child key and its name).
@@ -72,7 +64,7 @@ public sealed class BossFamily
     public string QuestInfo { get; set; } = ""; // the WZ's whole line, e.g. "Prerequisite Quest: [Root Abyss]"
     public List<BossDifficulty> Difficulties { get; set; } = new();
 
-    // The family's lowest difficulty: the one its list row shows.
+    // The family's lowest difficulty: the difficulty the detail opens on.
     public BossDifficulty First() => Difficulties.MinBy(d => d.LevelMin)!;
 }
 
