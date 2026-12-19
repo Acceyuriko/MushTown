@@ -61,7 +61,8 @@ public static partial class Export
         if (name == "boss") // the Boss UI art and the boss table it lists
         {
             var etc = WzRoot.LoadCategory(ExporterPaths.DataDir, "Etc");
-            return ExportBossUi(ui, etc, outDir) && ExportBossParty(etc, outDir);
+            var str = WzRoot.LoadCategory(ExporterPaths.DataDir, "String");
+            return ExportBossUi(ui, etc, str, outDir) && ExportBossParty(etc, ui, str, outDir);
         }
         return name switch
         {
@@ -192,12 +193,13 @@ public static partial class Export
         }
         var etc = WzRoot.LoadCategory(dataDir, "Etc");
         var item = WzRoot.LoadCategory(dataDir, "Item");
+        var ui = WzRoot.LoadCategory(dataDir, "UI");
         if (!ExportDamageSkins(etc, item, str, outDir))
         {
             Environment.ExitCode = 1;
             return;
         }
-        if (!ExportBossParty(etc, outDir, MapIds))
+        if (!ExportBossParty(etc, ui, str, outDir, MapIds))
         {
             Environment.ExitCode = 1;
             return;
@@ -234,7 +236,6 @@ public static partial class Export
             Environment.ExitCode = 1;
             return;
         }
-        var ui = WzRoot.LoadCategory(dataDir, "UI");
         if (!ExportCashShopUi(ui, item, chara, str, outDir))
         {
             Environment.ExitCode = 1;
@@ -283,7 +284,7 @@ public static partial class Export
             || !ExportQuestUi(ui, outDir) || !ExportMapUi(ui, baseRoot, str, outDir) || !ExportWorldMap(ui, baseRoot, str, outDir) || !ExportKeyUi(ui, outDir)
             || !ExportMenuUi(ui, outDir) || !ExportQuickMenuUi(ui, outDir) || !ExportChatUi(ui, outDir)
             || !ExportShopUi(ui, outDir) || !ExportBuffUi(ui, outDir)
-            || !ExportGuideUi(ui, outDir) || !ExportPartyUi(ui, outDir) || !ExportBossUi(ui, etc, outDir) || !ExportVMatrixUi(ui, etc, skill, baseRoot, outDir))
+            || !ExportGuideUi(ui, outDir) || !ExportPartyUi(ui, outDir) || !ExportBossUi(ui, etc, str, outDir) || !ExportVMatrixUi(ui, etc, skill, baseRoot, outDir))
         {
             Environment.ExitCode = 1;
             return;

@@ -1,10 +1,15 @@
 namespace MushTown.Shared;
 
-// The Boss UI's boss table, exported from Etc.wz/BossParty.img (MushTown.Exporter/Export/ExportBossParty.cs):
-// every boss family of the official window and each difficulty's entry data. The list is the WZ's, not ours.
+// The Boss UI's boss table, exported from Etc.wz/BossParty.img and UIBoss.img (MushTown.Exporter/Export/ExportBossParty.cs):
+// every boss family of the official window, each difficulty's entry data, and what the Move page shows (the list order,
+// the prerequisite line, the required items and the reset counts). The list is the WZ's, not ours.
 // The client reads it from assets/bossparty.json.
 public sealed class BossPartyData
 {
+    // The Move page's list order (UIBoss.img/BossList/order/Move): family ids, in the WZ's order. The page draws
+    // its rows in this order, so it is the game's own, not a sort of ours.
+    public List<int> Order { get; set; } = new();
+
     public List<BossFamily> Families { get; set; } = new();
 
     // The family with this WZ key, or null.
@@ -64,6 +69,7 @@ public sealed class BossFamily
 {
     public int Id { get; set; } // the WZ child name: stable across versions
     public string Name { get; set; } = "";
+    public string QuestInfo { get; set; } = ""; // the WZ's whole line, e.g. "Prerequisite Quest: [Root Abyss]"
     public List<BossDifficulty> Difficulties { get; set; } = new();
 
     // The family's lowest difficulty: the one its list row shows.
@@ -77,4 +83,14 @@ public sealed class BossDifficulty
     public int LevelMin { get; set; }
     public int EnterFieldId { get; set; }
     public int MaxMemberCount { get; set; } // the WZ field (0 = the WZ has none); the party cap of the room
+    public BossReqItem? ReqItem { get; set; } // the item the entry needs (null = the WZ has none; only 6 difficulties have one)
+    public int? DateType { get; set; } // recordInfo clear/enter dateType: 0 daily, 1 weekly, 2 monthly (inferred) (null = the WZ has none, Balrog)
+    public int? MaxCnt { get; set; } // recordInfo clear/enter maxCnt: entries per reset (null = the WZ has none, Balrog)
+}
+
+// One required item of a difficulty's entry: the WZ item id and its name (String.wz/Etc.img).
+public sealed class BossReqItem
+{
+    public int ItemId { get; set; }
+    public string Name { get; set; } = "";
 }

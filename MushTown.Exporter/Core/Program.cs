@@ -154,8 +154,11 @@ using MushTown.Exporter;
 //   export (or `panel equip`) - the Pet page's two skill icons (T-20261213165804): assets/ui/equip_petskill_autohp.png
 //           and equip_petskill_longrange.png from Item/Cash/0519.img/{05190001,05190002}/info/icon (32x32, drawn at
 //           +5,+5 in the two PET SKILL cells). Rerun `panel equip`; the Pet page fails when one is missing.
-//   export / panel boss / sound - the Boss UI was added (T-20261218142302): the UIBoss art and the boss table (assets/bossparty.json) come from
-//             `panel boss`, the Zakum entry map 211042300 (lists/maps.json) from `export`, and that map's bgm from `sound`. Rerun all three after pulling it.
+//   export / panel boss / sound - the Boss UI (T-20261218142302, T-20261218233933): the UIBoss art (the Move page's boss
+//             illustrations, row buttons, tab pair, Auto matching, Help and DAILY/WEEKLY box) and the boss table
+//             (assets/bossparty.json: families, difficulties, and the Move page's order, quest lines, required items and
+//             counts) come from `panel boss`, the Zakum entry map 211042300 (lists/maps.json) from `export`, and that
+//             map's bgm from `sound`. Rerun all three after pulling it.
 string cmd = args.Length > 0 ? args[0] : "smoke";
 
 switch (cmd)

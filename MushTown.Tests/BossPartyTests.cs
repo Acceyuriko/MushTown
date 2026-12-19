@@ -1,3 +1,4 @@
+using System.Text.Json;
 using MushTown.Shared;
 
 namespace MushTown.Tests;
@@ -103,5 +104,53 @@ public sealed class BossPartyTests
         Assert.AreEqual(1, inFirst[1].Difficulty.Difficulty);
         Assert.AreEqual(1, data.InField(200).Count());
         Assert.AreEqual(0, data.InField(999).Count());
+    }
+
+    // The Move page's fields survive the json the exporter writes and the client reads; a missing WZ value stays null.
+    [TestMethod]
+    public void Json_RoundTripsTheMovePageFields()
+    {
+        var data = new BossPartyData
+        {
+            Order = { 2, 1 },
+            Families =
+            {
+                new BossFamily
+                {
+                    Id = 2,
+                    Name = "Balrog",
+                    QuestInfo = "Prerequisite Quest: -",
+                    Difficulties =
+                    {
+                        new BossDifficulty
+                        {
+                            Difficulty = 0,
+                            LevelMin = 65,
+                            EnterFieldId = 105100100,
+                            ReqItem = new BossReqItem { ItemId = 4001796, Name = "Eye of Fire Chunk" },
+                            DateType = 1,
+                            MaxCnt = 3,
+                        },
+                        new BossDifficulty { Difficulty = 1, LevelMin = 90 }, // like Balrog: recordInfo is empty
+                        new BossDifficulty { Difficulty = 2, LevelMin = 100, DateType = 0, MaxCnt = 1 }, // daily
+                    },
+                },
+            },
+        };
+        var back = JsonSerializer.Deserialize<BossPartyData>(JsonSerializer.Serialize(data))!;
+        CollectionAssert.AreEqual(new[] { 2, 1 }, back.Order);
+        Assert.AreEqual("Prerequisite Quest: -", back.Family(2)!.QuestInfo);
+        var easy = back.Family(2)!.Difficulties[0];
+        Assert.AreEqual(4001796, easy.ReqItem!.ItemId);
+        Assert.AreEqual("Eye of Fire Chunk", easy.ReqItem.Name);
+        Assert.AreEqual(1, easy.DateType);
+        Assert.AreEqual(3, easy.MaxCnt);
+        var normal = back.Family(2)!.Difficulties[1];
+        Assert.IsNull(normal.ReqItem);
+        Assert.IsNull(normal.DateType, "no WZ value stays null, not 0");
+        Assert.IsNull(normal.MaxCnt, "no WZ value stays null, not 0");
+        var daily = back.Family(2)!.Difficulties[2];
+        Assert.AreEqual(0, daily.DateType, "daily (0) stays 0, not null");
+        Assert.AreEqual(1, daily.MaxCnt);
     }
 }

@@ -3,34 +3,61 @@ using WzComparerR2.WzLib;
 
 namespace MushTown.Exporter;
 
-// The Boss UI's boss table (Etc.wz/BossParty.img) to assets/bossparty.json: every boss family with its
-// name and each difficulty's entry level, entry map and party cap. The client reads it through
-// BossPartyData (MushTown.Shared/Data/BossParty.cs) and lists what this file holds, so the boss list is
-// the WZ's, never hand-written.
+// The Boss UI's boss table (Etc.wz/BossParty.img, plus UIBoss.img and String.wz for the Move page's fields) to
+// assets/bossparty.json: every boss family with its name, each difficulty's entry level, entry map and party cap,
+// and what the Move page shows: the list order, the prerequisite line, the required item and the daily/weekly
+// counts. The client reads it through BossPartyData (MushTown.Shared/Data/BossParty.cs) and lists what this file
+// holds, so the boss list is the WZ's, never hand-written.
 // Re-run `panel boss` for this table and the Boss UI art, `export` for the entry map 211042300
 // (lists/maps.json: its map data and art) and `sound` for that map's bgm.
 public static partial class Export
 {
-    // The boss table of Etc.wz/BossParty.img: every family that has a difficulty, by id (null when the
-    // image is missing). The boss list the client draws is exactly these families.
-    public static BossPartyData? ReadBossParty(WzRoot etc)
+    // The boss table of Etc.wz/BossParty.img: every family that has a difficulty, by id, with the Move page's
+    // fields from UIBoss.img and String.wz (null when an image is missing). The boss list the client draws is
+    // exactly these families.
+    public static BossPartyData? ReadBossParty(WzRoot etc, WzRoot ui, WzRoot str)
     {
         var node = etc.Find(@"BossParty.img");
         if (node == null) return null;
+        var order = ui.Find(@"UIBoss.img/BossList/order/Move");
+        if (order == null)
+        {
+            Console.WriteLine(@"UIBoss.img/BossList/order/Move not found in UI");
+            return null;
+        }
         var data = new BossPartyData();
+        foreach (Wz_Node item in order.Nodes) data.Order.Add(item.GetValueEx<int>(0));
         foreach (Wz_Node family in node.Nodes)
         {
             if (!int.TryParse(family.Text, out int id)) continue; // "order" and "recruit" are not families
-            var fam = new BossFamily { Id = id, Name = family.Nodes["info"]?.GetValueEx<string>("") ?? "" };
+            var fam = new BossFamily
+            {
+                Id = id,
+                Name = family.Nodes["info"]?.GetValueEx<string>("") ?? "",
+                QuestInfo = ui.Find($"UIBoss.img/BossList/{id}/questinfo")?.GetValueEx<string>("") ?? "",
+            };
             foreach (Wz_Node diff in family.Nodes)
             {
                 if (!int.TryParse(diff.Text, out _)) continue;
+                // Ursus records its entries under recordInfo/enter, the rest under recordInfo/clear; Balrog has an
+                // empty recordInfo, so both values stay null there.
+                var record = diff.Nodes["recordInfo"];
+                var clear = record?.Nodes["clear"];
+                var enter = record?.Nodes["enter"];
+                int reqItem = Int(diff, "reqItem");
                 fam.Difficulties.Add(new BossDifficulty
                 {
                     Difficulty = Int(diff, "difficulty"),
                     LevelMin = Int(diff, "levelMin"),
                     EnterFieldId = Int(diff, "enterFieldID"),
                     MaxMemberCount = Int(diff, "maxMemberCount", 0),
+                    ReqItem = reqItem == 0 ? null : new BossReqItem
+                    {
+                        ItemId = reqItem,
+                        Name = str.Find($"Etc.img/Etc/{reqItem}/name")?.GetValueEx<string>("") ?? "",
+                    },
+                    DateType = (clear?.Nodes["dateType"] ?? enter?.Nodes["dateType"])?.GetValueEx<int>(0),
+                    MaxCnt = (clear?.Nodes["maxCnt"] ?? enter?.Nodes["maxCnt"])?.GetValueEx<int>(0),
                 });
             }
             if (fam.Difficulties.Count == 0) continue; // a family with no difficulty has nothing to enter
@@ -40,12 +67,12 @@ public static partial class Export
         return data;
     }
 
-    public static bool ExportBossParty(WzRoot etc, string outDir, IReadOnlyCollection<int>? mapIds = null)
+    public static bool ExportBossParty(WzRoot etc, WzRoot ui, WzRoot str, string outDir, IReadOnlyCollection<int>? mapIds = null)
     {
-        var data = ReadBossParty(etc);
+        var data = ReadBossParty(etc, ui, str);
         if (data == null)
         {
-            Console.WriteLine("BossParty.img not found in Etc");
+            Console.WriteLine("bossparty: the boss table could not be read (see the line above)");
             return false;
         }
         if (data.Families.Count == 0 || data.Lowest() is not { } low)
