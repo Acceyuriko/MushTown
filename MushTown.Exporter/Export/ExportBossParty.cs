@@ -8,8 +8,8 @@ namespace MushTown.Exporter;
 // and what the Move page shows: the list order, the prerequisite line, the required item and the daily/weekly
 // counts. The client reads it through BossPartyData (MushTown.Shared/Data/BossParty.cs) and lists what this file
 // holds, so the boss list is the WZ's, never hand-written.
-// Re-run `panel boss` for this table and the Boss UI art, `export` for the entry map 211042300
-// (lists/maps.json: its map data and art) and `sound` for that map's bgm.
+// Re-run `panel boss` for this table and the Boss UI art, `export` for the boss entry maps and their return maps
+// (lists/maps.json: their map data and art) and `sound` for those maps' bgm.
 public static partial class Export
 {
     // The boss table of Etc.wz/BossParty.img: every family that has a difficulty, by id, with the Move page's
@@ -80,15 +80,24 @@ public static partial class Export
             Console.WriteLine("BossParty.img has no boss family");
             return false;
         }
-        // The one open entry is the one the player can travel to: its map must be exported.
-        if (mapIds != null && !mapIds.Contains(low.Difficulty.EnterFieldId))
+        // Every difficulty's entry map must be exported, not only the open one.
+        if (mapIds != null)
         {
-            Console.WriteLine($"bossparty: the open boss {low.Family.Name} enters map {low.Difficulty.EnterFieldId}, which is not in lists/maps.json");
-            return false;
+            var missing = MissingEntryMaps(data, mapIds);
+            if (missing.Count > 0)
+            {
+                Console.WriteLine($"bossparty: {missing.Count} boss entry map(s) not in lists/maps.json: {string.Join(", ", missing)}");
+                return false;
+            }
         }
         Console.WriteLine($"bossparty: {data.Families.Count} families, {data.Families.Sum(f => f.Difficulties.Count)} difficulties, " +
             $"lowest {low.Family.Name} ({low.Family.Id}) level {low.Difficulty.LevelMin} map {low.Difficulty.EnterFieldId}");
         WriteJson(Path.Combine(outDir, "bossparty.json"), data);
         return true;
     }
+
+    // The entry maps of the boss table that are not in the export list (lists/maps.json), sorted and without repeats.
+    public static List<int> MissingEntryMaps(BossPartyData data, IReadOnlyCollection<int> mapIds) =>
+        data.Families.SelectMany(f => f.Difficulties).Select(d => d.EnterFieldId)
+            .Where(id => !mapIds.Contains(id)).Distinct().OrderBy(id => id).ToList();
 }

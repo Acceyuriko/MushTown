@@ -6,8 +6,8 @@ namespace MushTown.Exporter;
 // tabs, the "Move to Boss" page (the boss list on the left, the detail area on the right, the entry button),
 // each boss's big illustration and list row, the difficulty plates, Auto matching, Help and the DAILY/WEEKLY
 // box. The file names must match MushTown.Client/Panels/HudBoss.cs.
-// Re-run `panel boss` for this art and the boss table, `export` for the entry map 211042300
-// (lists/maps.json) and `sound` for its bgm.
+// Re-run `panel boss` for this art and the boss table, `export` for the boss entry maps and their return maps
+// (lists/maps.json) and `sound` for those maps' bgm.
 public static partial class Export
 {
     public static bool ExportBossUi(WzRoot ui, WzRoot etc, WzRoot str, string outDir)

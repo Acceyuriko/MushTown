@@ -22,12 +22,13 @@ internal static class MapLoader
         for (int i = 0; i < portalDelays.Count; i++)
             if (portalDelays[i].Any(x => x <= 0))
                 throw new InvalidDataException($"map {mapId} portal {i} has a bad delay");
-        // stale maps predate bgm/minimap: an empty image would load the assets
-        // folder as a png, a zero width or height would divide by zero in ToDot,
-        // and a map written before the minimap export has no ArtW/ArtH, so the
-        // well would not match the picture. Not a map this build can draw.
-        if (map.Info.Bgm == "" || map.MiniMap.Image == "" || map.MiniMap.Width <= 0 || map.MiniMap.Height <= 0
-            || map.MiniMap.ArtW <= 0 || map.MiniMap.ArtH <= 0)
+        // stale maps predate bgm/minimap: an empty image with a minimap missing
+        // from the WZ is allowed (the minimap window skips drawing it); an image
+        // with zero width/height would divide by zero in ToDot, and a map written
+        // before the minimap export has no ArtW/ArtH, so the well would not match
+        // the picture. Not a map this build can draw.
+        if (map.Info.Bgm == "" || (map.MiniMap.Image != "" && (map.MiniMap.Width <= 0 || map.MiniMap.Height <= 0
+            || map.MiniMap.ArtW <= 0 || map.MiniMap.ArtH <= 0)))
             throw new InvalidDataException($"map {mapId} is stale: re-run export");
         return new LoadedMap(map, layers, spawnGround, portalDelays);
     }

@@ -10,7 +10,8 @@ public static partial class Export
     // plus the origin of each, the String name, and every greeting line
     // (String d0, d1, ...; may be empty). Each frame carries its own origin,
     // so the client anchors each one by its own.
-    private static bool ExportNpc(WzRoot npc, WzRoot str, int npcId, string outDir, HashSet<string> saved)
+    private static bool ExportNpc(WzRoot npc, WzRoot str, int npcId, string outDir, HashSet<string> saved,
+        HashSet<int> skipped)
     {
         string name = str.Find($@"Npc.img\{npcId}\name")?.GetValueEx<string>("") ?? "";
         if (name == "")
@@ -34,7 +35,7 @@ public static partial class Export
         if (stand != null)
             foreach (Wz_Node n in stand.Nodes)
             {
-                if (n.Text == "head") continue; // metadata of a portrait NPC (9070104), not a frame
+                if (n.Text is "head" or "speak") continue; // metadata, not a frame: portrait NPC 9070104's head; 2042000's speak lines
                 if (!int.TryParse(n.Text, out int key))
                 {
                     Console.WriteLine($"npc {npcId} stand: non-frame child {n.Text}");
@@ -62,6 +63,14 @@ public static partial class Export
         }
         if (delays.Count == 0)
         {
+            // A hidden NPC (info/hide=1) with a 1x1 stand art is a script trigger (1064032 on 105200000):
+            // the official client draws nothing, so the map must not ask for its art.
+            if (Int(npc.Find($@"{npcId:D7}.img/info"), "hide") != 0)
+            {
+                Console.WriteLine($"npc {npcId}: hidden with stub stand art, not exported");
+                skipped.Add(npcId);
+                return true;
+            }
             Console.WriteLine($"npc {npcId}: stand art is a stub");
             return false;
         }

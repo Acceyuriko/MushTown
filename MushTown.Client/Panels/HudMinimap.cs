@@ -100,6 +100,8 @@ public sealed class MinimapWindow : UiWindow
 
     public override void Build()
     {
+        // A map whose WZ has no miniMap exports an empty MiniMap: draw no minimap window at all.
+        if (_game.GameMap.MiniMap.Image == "") { _box = Rectangle.Empty; Host.Clear(); return; }
         _box = Measure();
         Pos = ClampPos(Pos); // a wider layout or an open panel may push it off the screen
         foreach (string piece in new[] { "nw", "n", "ne", "w", "e", "sw", "s", "se" })

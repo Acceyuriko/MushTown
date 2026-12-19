@@ -62,7 +62,7 @@ public static partial class Export
         {
             var etc = WzRoot.LoadCategory(ExporterPaths.DataDir, "Etc");
             var str = WzRoot.LoadCategory(ExporterPaths.DataDir, "String");
-            return ExportBossUi(ui, etc, str, outDir) && ExportBossParty(etc, ui, str, outDir);
+            return ExportBossUi(ui, etc, str, outDir) && ExportBossParty(etc, ui, str, outDir, MapIds);
         }
         return name switch
         {
@@ -113,19 +113,23 @@ public static partial class Export
             Environment.ExitCode = 1;
             return;
         }
-        foreach (var map in maps.Values)
-            WriteJson(Path.Combine(outDir, "maps", $"{map.MapId}.json"), map);
         var str = WzRoot.LoadCategory(dataDir, "String");
         var npc = WzRoot.LoadCategory(dataDir, "Npc");
         var npcIds = maps.Values.SelectMany(m => m.Npcs).Select(n => n.NpcId).Distinct().OrderBy(id => id);
+        var skippedNpcs = new HashSet<int>();
         foreach (int npcId in npcIds)
         {
-            if (!ExportNpc(npc, str, npcId, outDir, saved))
+            if (!ExportNpc(npc, str, npcId, outDir, saved, skippedNpcs))
             {
                 Environment.ExitCode = 1;
                 return;
             }
         }
+        // A skipped NPC has no art or data. The map must not name it: the client looks up every spawn.
+        foreach (var map in maps.Values)
+            map.Npcs.RemoveAll(n => skippedNpcs.Contains(n.NpcId));
+        foreach (var map in maps.Values)
+            WriteJson(Path.Combine(outDir, "maps", $"{map.MapId}.json"), map);
         var chara = WzRoot.LoadCategory(dataDir, "Character");
         // Pairings are checked before any gear is baked: a bad pair must not
         // bake wrong art. The defs are written after the bake: a failed bake

@@ -18,21 +18,21 @@ public class WorldMapDataTests
 
     // The first combo lists only the worlds we have a map in, by the official names and in the official order.
     [TestMethod]
-    public void Worlds_AreMapleWorldAndArcaneRiver()
+    public void Worlds_AreMapleWorldGrandisAndArcaneRiver()
     {
         var worlds = Load().Worlds;
-        CollectionAssert.AreEqual(new[] { "Maple World", "Arcane River" }, worlds.Select(w => w.Text).ToArray());
-        CollectionAssert.AreEqual(new[] { "WorldMap", "WorldMap082" }, worlds.Select(w => w.Page).ToArray());
+        CollectionAssert.AreEqual(new[] { "Maple World", "Grandis", "Arcane River" }, worlds.Select(w => w.Text).ToArray());
+        CollectionAssert.AreEqual(new[] { "WorldMap", "GWorldMap", "WorldMap082" }, worlds.Select(w => w.Page).ToArray());
     }
 
-    // Both world roots have no parent; every other page hangs off one of them.
+    // Every world root has no parent; every other page hangs off one of them.
     [TestMethod]
     public void Roots_HaveNoParent()
     {
         var data = Load();
         var byName = data.Maps.ToDictionary(m => m.Name);
         foreach (var world in data.Worlds) Assert.AreEqual("", byName[world.Page].Parent);
-        Assert.AreEqual(2, data.Maps.Count(m => m.Parent == ""));
+        Assert.AreEqual(3, data.Maps.Count(m => m.Parent == ""));
     }
 
     // Arcane River lists Vanishing Journey, and that page holds our two maps as the only nodes that open.

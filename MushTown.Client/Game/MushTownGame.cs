@@ -461,7 +461,7 @@ public partial class MushTownGame : Game
         foreach (var item in _mapSession.Map.Tiles) Add(item.Image);
         foreach (var item in _mapSession.Map.Objs) Add(item.Image);
         foreach (var item in _mapSession.Map.Portals) foreach (var f in item.Frames) Add(f.Image);
-        Add(_mapSession.Map.MiniMap.Image);
+        if (_mapSession.Map.MiniMap.Image != "") Add(_mapSession.Map.MiniMap.Image); // a map without a WZ miniMap has none
         return list;
     }
 
@@ -479,7 +479,7 @@ public partial class MushTownGame : Game
         foreach (var item in _mapSession.Map.Tiles) LoadTexture(item.Image);
         foreach (var item in _mapSession.Map.Objs) LoadTexture(item.Image);
         foreach (var item in _mapSession.Map.Portals) foreach (var f in item.Frames) LoadTexture(f.Image);
-        LoadTexture(_mapSession.Map.MiniMap.Image);
+        if (_mapSession.Map.MiniMap.Image != "") LoadTexture(_mapSession.Map.MiniMap.Image);
     }
 
     protected override void Update(GameTime gameTime) => UpdateFrame(gameTime, Keyboard.GetState, Mouse.GetState);

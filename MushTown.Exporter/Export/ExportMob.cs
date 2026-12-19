@@ -36,6 +36,7 @@ public static partial class Export
         [100007] = ("1210100", 300), // Pig
         [BossMushmom] = ("6130101", 600), // Mushmom
         [8641000] = ("8641000", 300), // Happy Erda (Weathered Land of Happiness); aggro is a feel number, the WZ has none
+        [5130108] = ("5130108", 300), // Miner Zombie (211041700, the return map of 807300100); aggro is a feel number
     };
 
     // One mob's art + stats. The structure tree is not in Data/Mob: it lives in

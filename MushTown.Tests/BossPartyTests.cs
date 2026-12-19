@@ -1,4 +1,5 @@
 using System.Text.Json;
+using MushTown.Exporter;
 using MushTown.Shared;
 
 namespace MushTown.Tests;
@@ -104,6 +105,16 @@ public sealed class BossPartyTests
         Assert.AreEqual(1, inFirst[1].Difficulty.Difficulty);
         Assert.AreEqual(1, data.InField(200).Count());
         Assert.AreEqual(0, data.InField(999).Count());
+    }
+
+    // The exporter's maps.json check covers every difficulty's entry map, not only the lowest one.
+    [TestMethod]
+    public void MissingEntryMaps_CoversEveryDifficulty()
+    {
+        var data = Table();
+        Assert.AreEqual(0, Export.MissingEntryMaps(data, new[] { 100, 200 }).Count);
+        CollectionAssert.AreEqual(new[] { 200 }, Export.MissingEntryMaps(data, new[] { 100 }));
+        CollectionAssert.AreEqual(new[] { 100, 200 }, Export.MissingEntryMaps(data, Array.Empty<int>()));
     }
 
     // The Move page's fields survive the json the exporter writes and the client reads; a missing WZ value stays null.

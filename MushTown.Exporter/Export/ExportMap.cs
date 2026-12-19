@@ -26,6 +26,11 @@ public static partial class Export
     // (The tile and obj nodes of many maps are not in number order either; they keep the file order, the tie of equal z, as before.)
     private static IEnumerable<Wz_Node> BackByIndex(Wz_Node list) => list.Nodes.OrderBy(n => int.Parse(n.Text, CultureInfo.InvariantCulture));
 
+    // A WZ name can end in a space (Obj/houseTC/house5/elevator on 220000000). Windows strips the space from a
+    // directory name, so GDI+ could not save the file under the name with the space. The json uses the stripped
+    // name, the same one Windows would open.
+    private static string PathPart(string name) => name.TrimEnd(' ', '.');
+
     // Every portal with a real target must land on a portal name that exists
     // there ( Tn matches the target's Pn ). The target map is always exported:
     // ExportMap drops every door to a map that is not in MapIds, and Run stops
@@ -82,6 +87,7 @@ public static partial class Export
     private static bool ExportPortalArt(WzRoot root, int mapId, Wz_Node p, PortalItem item, string outDir, HashSet<string> saved)
     {
         int pt = Int(p, "pt");
+        if (pt == 1) return true; // hidden portal: no art is drawn, the map link still works
         string? type = pt switch { 2 => "pv", 7 => "pv", 10 => "ph", _ => null };
         if (type == null)
         {
@@ -231,33 +237,37 @@ public static partial class Export
             return null;
         }
 
-        // miniMap: the canvas plus the world rect it covers
+        // miniMap: the canvas plus the world rect it covers. A map whose WZ has no
+        // miniMap node (410007601, 993277350) exports an empty MiniMap: the client
+        // skips drawing the minimap, no placeholder image is made.
         var mm = scene.Nodes["miniMap"];
         if (mm == null)
         {
-            Console.WriteLine($"map {mapId}: miniMap node not found");
-            return null;
+            Console.WriteLine($"map {mapId}: no miniMap node, exporting an empty minimap");
         }
-        var (mmpng, _) = WzNodeUtil.ReadCanvas(root, mm.Nodes["canvas"]);
-        if (mmpng == null)
+        else
         {
-            Console.WriteLine($"map {mapId}: miniMap canvas missing");
-            return null;
-        }
-        string mmpath = $"minimap/{mapId}.png";
-        SaveOnce(mmpng, Path.Combine(outDir, mmpath), saved);
-        map.MiniMap.Image = mmpath;
-        map.MiniMap.Width = Int(mm, "width");
-        map.MiniMap.Height = Int(mm, "height");
-        map.MiniMap.CenterX = Int(mm, "centerX");
-        map.MiniMap.CenterY = Int(mm, "centerY");
-        map.MiniMap.ArtW = mmpng.Width;
-        map.MiniMap.ArtH = mmpng.Height;
-        map.MiniMap.Mark = info.Nodes["mapMark"]?.GetValueEx<string>("") ?? ""; // ?. runs no default on a missing node
-        if (map.MiniMap.Width <= 0 || map.MiniMap.Height <= 0)
-        {
-            Console.WriteLine($"map {mapId}: miniMap has a bad rect");
-            return null;
+            var (mmpng, _) = WzNodeUtil.ReadCanvas(root, mm.Nodes["canvas"]);
+            if (mmpng == null)
+            {
+                Console.WriteLine($"map {mapId}: miniMap canvas missing");
+                return null;
+            }
+            string mmpath = $"minimap/{mapId}.png";
+            SaveOnce(mmpng, Path.Combine(outDir, mmpath), saved);
+            map.MiniMap.Image = mmpath;
+            map.MiniMap.Width = Int(mm, "width");
+            map.MiniMap.Height = Int(mm, "height");
+            map.MiniMap.CenterX = Int(mm, "centerX");
+            map.MiniMap.CenterY = Int(mm, "centerY");
+            map.MiniMap.ArtW = mmpng.Width;
+            map.MiniMap.ArtH = mmpng.Height;
+            map.MiniMap.Mark = info.Nodes["mapMark"]?.GetValueEx<string>("") ?? ""; // ?. runs no default on a missing node
+            if (map.MiniMap.Width <= 0 || map.MiniMap.Height <= 0)
+            {
+                Console.WriteLine($"map {mapId}: miniMap has a bad rect");
+                return null;
+            }
         }
 
         // spawn portal: node "0" ("sp") when it has tm == NoTarget, else the first
@@ -398,6 +408,16 @@ public static partial class Export
             {
                 string no = Str(b, "no");
                 string bS = Str(b, "bS");
+                if (bS == "") continue; // a blank placeholder entry (no background set)
+                // Spine backgrounds (ani 2, the node lives in Back\{bS}.img\spine):
+                // the client draws no Spine map background yet, skip like an
+                // unsupported obj (no png by design, only printed)
+                if (Int(b, "ani") == 2)
+                {
+                    unsupported++;
+                    Console.WriteLine($"  unsupported Back/{bS}.img/spine/{no} (spine background)");
+                    continue;
+                }
                 // ani backs keep frames under ani\{no}; like objs, W6 freezes frame 0
                 // (the back\{no} node is a 1x1 placeholder, not a frame)
                 bool ani = Int(b, "ani") != 0;
@@ -408,7 +428,7 @@ public static partial class Export
                 if (png == null) { missing++; Console.WriteLine($"  missing {path}"); continue; }
                 // png paths mirror the WZ tree (back/{set}/{no}, back/{set}/ani/{no}), so one file per
                 // source node and no clashes between sets sharing a number
-                string img = ani ? $"back/{bS}/ani/{no}.png" : $"back/{bS}/{no}.png"; // an ani back and a plain back of the same number are two pictures
+                string img = ani ? $"back/{PathPart(bS)}/ani/{PathPart(no)}.png" : $"back/{PathPart(bS)}/{PathPart(no)}.png"; // an ani back and a plain back of the same number are two pictures
                 SaveOnce(png, Path.Combine(outDir, img), saved);
                 int ox = origin?.X ?? 0, oy = origin?.Y ?? 0;
                 bool flip = Int(b, "f") != 0;
@@ -448,7 +468,7 @@ public static partial class Export
                     var node = root.Find(path);
                     var (png, origin) = WzNodeUtil.ReadCanvas(root, node);
                     if (png == null) { missing++; Console.WriteLine($"  missing {path}"); continue; }
-                    string img = $"tiles/{tS}/{u}/{no}.png";
+                    string img = $"tiles/{PathPart(tS)}/{PathPart(u)}/{PathPart(no)}.png";
                     SaveOnce(png, Path.Combine(outDir, img), saved);
                     int ox = origin?.X ?? 0, oy = origin?.Y ?? 0;
                     map.Tiles.Add(new TileItem
@@ -492,7 +512,7 @@ public static partial class Export
                         if (png == null) { missing++; Console.WriteLine($"  missing {path} (frame 0 has no png)"); continue; }
                     }
 
-                    string img = $"obj/{oS}/{l0}/{l1}/{l2}.png";
+                    string img = $"obj/{PathPart(oS)}/{PathPart(l0)}/{PathPart(l1)}/{PathPart(l2)}.png";
                     SaveOnce(png, Path.Combine(outDir, img), saved);
                     int ox = origin?.X ?? 0, oy = origin?.Y ?? 0;
                     bool flip = Int(o, "f") != 0;
