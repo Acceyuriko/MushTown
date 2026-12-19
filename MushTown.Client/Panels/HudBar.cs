@@ -535,7 +535,7 @@ public partial class MushTownGame
     private static Rectangle HpBox() => new(Layout.HpMp.X, Layout.HpMp.Y, 205, 24);
     private static Rectangle MpBox() => new(Layout.HpMp.X, Layout.HpMp.Y + 24, 205, 19);
 
-    // The living boss on this map, if any (v1 has one: Mushmom).
+    // The living boss on this map, if any.
     private (string Name, long Hp, long MaxHp)? FindBoss()
     {
         foreach (var m in _mobs.Values)

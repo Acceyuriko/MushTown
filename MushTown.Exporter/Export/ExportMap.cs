@@ -12,9 +12,6 @@ public static partial class Export
     // rule is not id/1e8, so FindMapImg searches Map0..Map9.
     private static readonly int[] MapIds = ExportList.Load("maps");
 
-    // The maps where a normal mob waits its respawn timer instead of re-planting at once (boss fields).
-    private static readonly int[] NoInstantRespawn = ExportList.Load("no-instant-respawn");
-
     // The margins of the official camera bounds: the x range sits 10 px
     // inside the ground and the top 360 px above the top foothold. The
     // bottom margin varies in the official data (the art decides it), we
@@ -30,6 +27,88 @@ public static partial class Export
     // directory name, so GDI+ could not save the file under the name with the space. The json uses the stripped
     // name, the same one Windows would open.
     private static string PathPart(string name) => name.TrimEnd(' ', '.');
+
+    // The Wheel of Destiny effect is always on: each normal spawn point is
+    // exported as three points on the same platform, 100 px apart. A narrow
+    // platform shortens the gap; the three points move as one group inside
+    // the platform. Bosses keep their one original point.
+    private const int SpawnSpreadPx = 100;
+
+    // One WZ life entry: a Boss stays one point (no spread), a normal mob
+    // gets the three-point spread. Null when a Boss point is already used, or
+    // when the normal mob cannot be spread.
+    public static List<LifeItem>? LifePoints(WzRoot root, List<FootholdItem> footholds, int mobId, int x, int y,
+        int reach, HashSet<(int X, int Y)> used)
+    {
+        if (IsBossMob(root, mobId))
+        {
+            if (used.Contains((x, y))) return null;
+            return new List<LifeItem> { new() { MobId = mobId, X = x, Cy = y } };
+        }
+        return SpreadLife(footholds, mobId, x, y, reach, used);
+    }
+
+    // The three spawn points for one normal WZ life entry. The original X/Y is
+    // the feet point on the platform; each new point recomputes Y by walking
+    // the same platform. The wall check uses the original feet height, not each
+    // target point's height, so it may miss a wall on a slope. Returns null
+    // when the platform cannot hold three different X or no group is free.
+    public static List<LifeItem>? SpreadLife(List<FootholdItem> footholds, int mobId, int x, int y, int reach,
+        HashSet<(int X, int Y)> used)
+    {
+        var (left, right) = SceneMath.PlatformSpan(footholds, x, y, reach);
+        int width = right - left;
+        int d = Math.Min(SpawnSpreadPx, width / 2);
+        if (d < 1) return null;
+        int lo = left + d, hi = right - d;
+        int wanted = Math.Clamp(x, lo, hi);
+        int maxDelta = Math.Max(wanted - lo, hi - wanted);
+        for (int delta = 0; delta <= maxDelta; delta++)
+        {
+            foreach (int center in delta == 0 ? new[] { wanted } : new[] { wanted + delta, wanted - delta })
+            {
+                if (center < lo || center > hi) continue;
+                var points = new List<LifeItem>(3);
+                bool ok = true;
+                foreach (int targetX in new[] { center - d, center, center + d })
+                {
+                    if (SceneMath.StopBeforeWall(footholds, x, targetX, y) != targetX)
+                    {
+                        ok = false;
+                        break;
+                    }
+                    int? ty = WalkY(footholds, x, y, targetX);
+                    if (ty == null || used.Contains((targetX, ty.Value)))
+                    {
+                        ok = false;
+                        break;
+                    }
+                    points.Add(new LifeItem { MobId = mobId, X = targetX, Cy = ty.Value });
+                }
+                if (ok) return points;
+            }
+        }
+        return null;
+    }
+
+    // The ground Y at targetX, walking there one pixel at a time from (x,y) with
+    // the same StepTo rule the mobs use (a ledge or a gap ends the walk). Null
+    // when targetX is not on the same platform.
+    private static int? WalkY(List<FootholdItem> footholds, int x, int y, int targetX)
+    {
+        var start = SceneMath.StepTo(footholds, x, y);
+        if (start == null) return null;
+        int dir = Math.Sign(targetX - x);
+        int gx = x, gy = SceneMath.FootholdY(start, x);
+        while (gx != targetX)
+        {
+            var step = SceneMath.StepTo(footholds, gx + dir, gy);
+            if (step == null) return null;
+            gx += dir;
+            gy = SceneMath.FootholdY(step, gx);
+        }
+        return gy;
+    }
 
     // Every portal with a real target must land on a portal name that exists
     // there ( Tn matches the target's Pn ). The target map is always exported:
@@ -229,7 +308,6 @@ public static partial class Export
         map.Info.Bgm = MapBgm(info, mapId);
         if (map.Info.Bgm == "") return null;
         map.Info.BarrierArc = Int(info, "barrierArc", 0);
-        map.Info.InstantRespawn = !NoInstantRespawn.Contains(mapId);
         map.Info.ReturnMap = Int(info, "returnMap", 0);
         if (map.Info.ReturnMap == 0 || map.Info.ReturnMap == 999999999)
         {
@@ -371,8 +449,11 @@ public static partial class Export
 
         // life: mob spawn points and NPC placements (hide=1 skips: quest
         // phantoms). Ids come zero-padded ("0100000"), so parse them; every
-        // mob must be exported, NPC art follows after the maps.
+        // mob must be exported, NPC art follows after the maps. Each normal
+        // spawn becomes three points on the same platform; a Boss stays one
+        // point (see LifePoints).
         var lifeNode = scene.Nodes["life"];
+        var usedLife = new HashSet<(int X, int Y)>();
         if (lifeNode != null)
             foreach (Wz_Node l in lifeNode.Nodes)
             {
@@ -383,7 +464,22 @@ public static partial class Export
                         Console.WriteLine($"map {mapId}: bad or unexported life mob '{Str(l, "id")}'");
                         return null;
                     }
-                    map.Life.Add(new LifeItem { MobId = mobId, X = Int(l, "x"), Cy = Int(l, "cy") });
+                    int x = Int(l, "x"), cy = Int(l, "cy");
+                    int reach = Math.Max(Math.Abs(x - map.Info.VrLeft), Math.Abs(map.Info.VrRight - x)) + 1;
+                    var points = LifePoints(root, map.Footholds, mobId, x, cy, reach, usedLife);
+                    if (points == null)
+                    {
+                        if (IsBossMob(root, mobId))
+                            Console.WriteLine($"map {mapId}: duplicate Life point for boss mob {mobId} at ({x},{cy})");
+                        else
+                        {
+                            var (left, right) = SceneMath.PlatformSpan(map.Footholds, x, cy, reach);
+                            Console.WriteLine($"map {mapId}: cannot spread life mob {mobId} at ({x},{cy}) on platform [{left},{right}] ({right - left + 1} px)");
+                        }
+                        return null;
+                    }
+                    map.Life.AddRange(points);
+                    foreach (var p in points) usedLife.Add((p.X, p.Cy));
                 }
                 else if (Str(l, "type") == "n")
                 {
@@ -538,18 +634,6 @@ public static partial class Export
         {
             Console.WriteLine($"  missing {missing} map item(s)");
             return null;
-        }
-        // Boss pin (see BossMushmom): the pin must stand on a foothold.
-        if (mapId == BossMap)
-        {
-            var ground = SceneMath.GroundBelow(map.Footholds, BossX, BossY);
-            if (ground == null || SceneMath.FootholdY(ground, BossX) != BossY)
-            {
-                Console.WriteLine($"map {mapId}: boss pin ({BossX},{BossY}) has no ground");
-                return null;
-            }
-            map.Life.Add(new LifeItem { MobId = BossMushmom, X = BossX, Cy = BossY });
-            Console.WriteLine($"map {mapId}: boss {BossMushmom} pinned at ({BossX},{BossY})");
         }
         return map;
     }

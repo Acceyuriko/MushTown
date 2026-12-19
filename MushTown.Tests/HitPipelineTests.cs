@@ -200,8 +200,10 @@ public partial class FirePoisonCombatTests
         Assert.AreEqual(6, hits.Count);
         Assert.AreEqual(0, hits[0].HpLeft);
         Assert.AreEqual(0, world.DrainLayers(7, 0, 100, 5, 0)); // the dead mob has no DoT layer
-        Assert.AreEqual(0, Ticks(world, 3000).Count);
-        Assert.AreEqual(1, world.MobsOn(7).Count); // re-planted at once (InstantRespawn)
+        Assert.AreEqual(0, Ticks(world, 1999).Count);
+        Assert.AreEqual(0, world.MobsOn(7).Count);
+        Assert.AreEqual(0, Ticks(world, 1).Count);
+        Assert.AreEqual(1, world.MobsOn(7).Count); // re-planted after 2 s
         Assert.AreEqual(0, world.DrainLayers(7, 0, 100, 5, 0));
         Assert.AreEqual(0, Ticks(world, 3000).Count);
         var rng = new Random(3);

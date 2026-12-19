@@ -34,10 +34,8 @@ namespace MushTown.Skills;
 // Shot:
 //   --skill 400021001 --job 210 --map 450001010 casts it at the posed mobs at the node's free level (1): --flyms 300 the orbs have not come up, 500 they are coming up (preEff, the first frames), 1000 preEff is at its end,
 //   1100 they have gone (startEff at the places; the world ticks every 100 ms, so an orb goes at the first tick after 1080 ms), 1250 the orbs are on their curves, 1500 they are landing (endEff), 2200 the numbers and the DoT.
-//   Orbs that wait with no mob in range, then a mob that comes in: --map 2000000 has one mob (a Mushmom, 17 500 HP, at x 1300). --standoff 1300 --facing right puts the caster 1300 px to the left of it, out of range of every orb (they
-//   come up to 500 px round the caster, the range is 650): --flyms 1500 the orbs stand in the air and nothing flies (the Mushmom is off the screen on the right). --comein <ms> (a --shot option, MushTown.Client/Core/Program.cs)
-//   moves every mob, ms after the cast, under the middle of the orbs: --comein 1500 --flyms 1700 the orbs in range have gone (startEff) and the first has hit, 2000 and 2600 more hits and numbers (the Mushmom dies to three hits). The
-//   orbs a long way out stay where they are.
+//   --comein <ms> (a --shot option, MushTown.Client/Core/Program.cs) moves every mob of the map, ms after the cast,
+//   so that the first stands under the middle of the orbs that wait.
 // 未核实 (the art, the timing):
 //   - The frame times: all 90 ms in WZ (preEff 8 frames = 720 ms, endEff 6 frames = 540 ms); startEff has 7 frames; parentAtom loops by its own delays. endEff2 was not looked at.
 //   - The size of the burst (about 180 px) and the position of preEff on the orb (its WZ origin on the orb's place) were read off the pictures, not measured on the video frame by frame.

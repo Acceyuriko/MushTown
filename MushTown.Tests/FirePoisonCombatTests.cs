@@ -793,7 +793,7 @@ public partial class FirePoisonCombatTests
     {
         using var assets = new TempAssets();
         assets.AddWzSkill(BoltData());
-        assets.AddMap(9, """[{"MobId":100001,"X":100,"Cy":100}]""", Floor, instantRespawn: false); // the dead mob stays dead for the test
+        assets.AddMap(9, """[{"MobId":100001,"X":100,"Cy":100}]""", Floor); // its 2 s respawn is after this 300 ms wait
         assets.AddMob(100001, 20, 0.1, 100, speed: 1, level: 200);
         using var server = new GameServer(_ => { }, assets.Dir, 0);
         server.Start();

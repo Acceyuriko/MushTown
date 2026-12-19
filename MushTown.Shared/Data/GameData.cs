@@ -62,11 +62,6 @@ public sealed class MapInfo
 
     // WZ info/barrierArc: the Arcane Power the map asks for (0 = none).
     public int BarrierArc { get; set; }
-
-    // A normal mob re-plants the moment it dies (the 轮回之石 instant-respawn effect is
-    // on everywhere by default). Off on boss fields: the exporter writes it
-    // from Export/lists/no-instant-respawn.json. Bosses keep their own timer.
-    public bool InstantRespawn { get; set; } = true;
 }
 
 // WZ miniMap node: the canvas plus the world rect it covers. The rect's
@@ -243,7 +238,7 @@ public sealed class MobData
     public long Touch { get; set; } // contact damage (flat: mobs roll no variance in v1)
     public int Speed { get; set; } // walk px/s (100 + the WZ speed percent)
     public int Aggro { get; set; } // chase range in x px (0 = never chases)
-    public bool Boss { get; set; } // v1 boss (Mushmom only): long grave, fat purse, wide touch, HP bar
+    public bool Boss { get; set; } // a boss: long grave, fat purse, wide touch, HP bar
     public List<MobAction> Actions { get; set; } = new();
 
     // The idle action: stand whenever the mob has one (a single picture stands
@@ -296,7 +291,7 @@ public sealed class ItemData
     public const int BluePotion = 2000003; // +100 MP (spec mp)
     public const int PowerElixir = 2000005;
     public const int Nodestone = 2439869; // Nodestone (Use): double-click gives 1 V point; every new character starts with SaveStore.NewCharaNodestones
-    public const int Mop = 1442004; // Janitor's Mop (Wp, PAD 47): Mushmom purse
+    public const int Mop = 1442004; // Janitor's Mop (Wp, PAD 47)
     public const int Sergeant = 1040039; // Red Sergeant (Ma, DEX 1/PDD 25): orange rare
     public const int BambooRing = 1112134; // Bamboo Name Tag Ring (Ri, plate 58): cash shop (later)
     public const int InkRing = 1112135; // Ink-and-Wash Painting Name Tag Ring (Ri, plate 59): cash shop (later)

@@ -159,9 +159,10 @@ using MushTown.Exporter;
 //             (assets/bossparty.json: families, difficulties, and the Move page's order, quest lines, required items and
 //             counts) come from `panel boss`, the boss entry maps and their return maps (lists/maps.json) from
 //             `export`, and their bgm from `sound`. Rerun all three after pulling it.
-//   export - the map json got InstantRespawn (T-20261218142536): true on every map by default, false on the maps in
-//            Export/lists/no-instant-respawn.json (the boss field 2000000). Rerun `export` after pulling it; an old map
-//            json reads true (normal mobs respawn at once; a boss keeps its 5-minute timer).
+//   export - map Life now holds three spawn points per normal WZ life, 100 px apart on the same platform
+//            (T-20261219161434); a narrow platform shortens the gap and a platform too narrow fails the export.
+//            the wild boss is removed; map json no longer has InstantRespawn; normal mobs respawn after 2 s, bosses after 5 min.
+//            Rerun `export` after pulling it.
 string cmd = args.Length > 0 ? args[0] : "smoke";
 
 switch (cmd)

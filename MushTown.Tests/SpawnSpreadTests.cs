@@ -1,0 +1,227 @@
+using System.Text.Json;
+using MushTown.Exporter;
+using MushTown.Shared;
+
+namespace MushTown.Tests;
+
+[TestClass]
+public sealed class SpawnSpreadTests
+{
+    private const int Reach = 10_000, Mob = 100000;
+
+    private static List<FootholdItem> Floor(int left, int right, int y) => new()
+    {
+        new FootholdItem { X1 = left, Y1 = y, X2 = right, Y2 = y }
+    };
+
+    private static List<LifeItem> Spread(List<FootholdItem> footholds, int x, int y, HashSet<(int X, int Y)>? used = null)
+    {
+        var points = Export.SpreadLife(footholds, Mob, x, y, Reach, used ?? new HashSet<(int X, int Y)>());
+        Assert.IsNotNull(points);
+        return points!;
+    }
+
+    // A flat platform takes 3 points 100 px apart, left to right.
+    [TestMethod]
+    public void Spread_OnAFlatFloor_ThreePoints100PxApart()
+    {
+        var points = Spread(Floor(-400, 400, 100), 0, 100);
+
+        CollectionAssert.AreEqual(new[] { -100, 0, 100 }, points.Select(p => p.X).ToList());
+        Assert.IsTrue(points.All(p => p.MobId == Mob && p.Cy == 100));
+    }
+
+    // Near an edge the whole group moves inside: the gap stays 100.
+    [TestMethod]
+    [DataRow(390, 200)]
+    [DataRow(-390, -400)]
+    public void Spread_NearAnEdge_MovesTheWholeGroupInside(int x, int leftmost)
+    {
+        var points = Spread(Floor(-400, 400, 100), x, 100);
+
+        CollectionAssert.AreEqual(new[] { leftmost, leftmost + 100, leftmost + 200 }, points.Select(p => p.X).ToList());
+        Assert.IsTrue(points.All(p => p.Cy == 100));
+    }
+
+    // The current narrow platform: 168 px between the ends, so the gap shrinks to 84.
+    [TestMethod]
+    public void Spread_NarrowPlatform_ShortensTheGap()
+    {
+        var points = Spread(Floor(-399, -231, -25), -318, -25);
+
+        CollectionAssert.AreEqual(new[] { -399, -315, -231 }, points.Select(p => p.X).ToList());
+    }
+
+    // Three distinct X need right-left at least 2. Below that the export must fail, not skip.
+    [TestMethod]
+    public void Spread_TooNarrow_ReturnsNull()
+    {
+        Assert.IsNull(Export.SpreadLife(Floor(0, 1, 100), Mob, 0, 100, Reach, new HashSet<(int X, int Y)>()));
+    }
+
+    // The smallest platform that fits: right-left = 2, one pixel between the points.
+    [TestMethod]
+    public void Spread_TwoPxPlatform_StillFitsThreePoints()
+    {
+        var points = Spread(Floor(0, 2, 100), 1, 100);
+
+        CollectionAssert.AreEqual(new[] { 0, 1, 2 }, points.Select(p => p.X).ToList());
+    }
+
+    // On a slope each point gets the Y of its own X, not the original Y.
+    [TestMethod]
+    public void Spread_OnASlope_RecomputesEachY()
+    {
+        var slope = new List<FootholdItem> { new() { X1 = 0, Y1 = 100, X2 = 1000, Y2 = 200 } };
+        var points = Spread(slope, 500, 150);
+
+        CollectionAssert.AreEqual(new[] { 400, 500, 600 }, points.Select(p => p.X).ToList());
+        CollectionAssert.AreEqual(new[] { 140, 150, 160 }, points.Select(p => p.Cy).ToList());
+    }
+
+    // The WZ can write an original life point one pixel off the slope. The group's
+    // point at the same X is still recomputed from the ground.
+    [TestMethod]
+    public void Spread_OriginalOnePxOff_SnapsItToTheGround()
+    {
+        var slope = new List<FootholdItem> { new() { X1 = 0, Y1 = 100, X2 = 1000, Y2 = 200 } };
+        var points = Spread(slope, 500, 149);
+
+        CollectionAssert.AreEqual(new[] { 400, 500, 600 }, points.Select(p => p.X).ToList());
+        CollectionAssert.AreEqual(new[] { 140, 150, 160 }, points.Select(p => p.Cy).ToList());
+    }
+
+    // This is a flat-floor case: a wall on the platform blocks the right-hand group, so the search takes a group left of it.
+    [TestMethod]
+    public void Spread_DoesNotCrossAWall()
+    {
+        var footholds = Floor(-400, 400, 100);
+        footholds.Add(new FootholdItem { X1 = 50, Y1 = 40, X2 = 50, Y2 = 100 });
+
+        var points = Spread(footholds, 0, 100);
+
+        CollectionAssert.AreEqual(new[] { -151, -51, 49 }, points.Select(p => p.X).ToList());
+        Assert.IsTrue(points.All(p => p.Cy == 100 && p.X < 50));
+    }
+
+    // A group already used elsewhere on the map is skipped for the next free group.
+    [TestMethod]
+    public void Spread_AvoidsUsedCoordinates()
+    {
+        var used = new HashSet<(int X, int Y)> { (-100, 100) };
+        var points = Spread(Floor(-400, 400, 100), 0, 100, used);
+
+        CollectionAssert.AreEqual(new[] { -99, 1, 101 }, points.Select(p => p.X).ToList());
+        Assert.IsTrue(points.All(p => !used.Contains((p.X, p.Cy))));
+    }
+
+    // A point off any platform is not a spawn the effect can spread.
+    [TestMethod]
+    public void Spread_OffThePlatform_ReturnsNull()
+    {
+        Assert.IsNull(Export.SpreadLife(Floor(0, 100, 100), Mob, 500, 100, Reach, new HashSet<(int X, int Y)>()));
+    }
+
+    private static string Root => Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "..", "..", "..", ".."));
+
+    private static MapData LoadMap(int id)
+    {
+        string path = Path.Combine(Root, "assets", "maps", $"{id}.json");
+        Assert.IsTrue(File.Exists(path), $"needs exported assets (run: dotnet run --project MushTown.Exporter -- export): {path}");
+        return JsonSerializer.Deserialize<MapData>(File.ReadAllText(path))!;
+    }
+
+    // The exported maps carry the Wheel's always-on spawn spread: every normal
+    // WZ life is 3 points, all on the ground, no two Life points share a spot.
+    [TestMethod]
+    public void ExportedMaps_HaveThreeTimesTheLife_AllOnTheGround()
+    {
+        var expected = new Dictionary<int, int>
+        {
+            [20000] = 24,
+            [40000] = 24,
+            [50000] = 51,
+            [1010000] = 45,
+            [1010100] = 45,
+            [1010200] = 48,
+            [1010300] = 45,
+            [1010400] = 39,
+            [211041700] = 108,
+            [450001010] = 66
+        };
+        var files = Directory.GetFiles(Path.Combine(Root, "assets", "maps"), "*.json");
+        int total = 0, mapsWithLife = 0;
+        foreach (var file in files)
+        {
+            int mapId = int.Parse(Path.GetFileNameWithoutExtension(file));
+            var map = LoadMap(mapId);
+            Assert.AreEqual(expected.GetValueOrDefault(mapId), map.Life.Count, $"map {mapId} life");
+            Assert.IsFalse(File.ReadAllText(file).Contains("InstantRespawn"), $"map {mapId} still has InstantRespawn");
+            if (map.Life.Count == 0) continue;
+            mapsWithLife++;
+            total += map.Life.Count;
+            Assert.IsFalse(map.Life.GroupBy(l => (l.X, l.Cy)).Any(g => g.Count() > 1), $"map {mapId} has two Life points at one spot");
+            foreach (var life in map.Life)
+            {
+                var ground = SceneMath.GroundBelow(map.Footholds, life.X, life.Cy);
+                Assert.IsNotNull(ground, $"map {mapId}: life at ({life.X},{life.Cy}) has no ground");
+                Assert.AreEqual(life.Cy, SceneMath.FootholdY(ground, life.X), $"map {mapId}: life at ({life.X},{life.Cy}) is not on its ground");
+            }
+        }
+        Assert.AreEqual(10, mapsWithLife);
+        Assert.AreEqual(495, total); // 165 WZ lives x 3 (Mushmom removed)
+    }
+
+    // The real narrow platforms use 84, 83 and 16 px. The gap is still the
+    // platform's half-width; no minimum gap is enforced.
+    [TestMethod]
+    public void ExportedMaps_NarrowPlatforms_Use84_83_16()
+    {
+        AssertLifeXs(1010000, 100001, -25, new[] { -399, -315, -231 });
+        AssertLifeXs(211041700, 5130108, -282, new[] { -758, -675, -592 });
+        AssertLifeXs(211041700, 5130108, 181, new[] { -323, -307, -291 });
+    }
+
+    private static void AssertLifeXs(int mapId, int mobId, int cy, int[] expected)
+    {
+        var xs = LoadMap(mapId).Life
+            .Where(l => l.MobId == mobId && l.Cy == cy)
+            .Select(l => l.X)
+            .OrderBy(x => x)
+            .ToList();
+        CollectionAssert.AreEqual(expected, xs);
+    }
+
+    // A Boss life stays one point; a normal life on the same floor becomes three.
+    [TestMethod]
+    public void BossLife_StaysOne_NormalLifeBecomesThree()
+    {
+        if (!Directory.Exists(ExporterPaths.DataDir)) { Assert.Inconclusive("needs the WZ data"); return; }
+        var root = WzRoot.LoadBase(ExporterPaths.DataDir, packs: true);
+        var floor = Floor(-400, 400, 100);
+        var used = new HashSet<(int X, int Y)>();
+
+        var boss = Export.LifePoints(root, floor, 8800000, 0, 100, Reach, used);
+        Assert.IsNotNull(boss);
+        Assert.AreEqual(1, boss!.Count);
+        Assert.AreEqual(0, boss[0].X);
+        Assert.AreEqual(100, boss[0].Cy);
+
+        var normal = Export.LifePoints(root, floor, 100000, 0, 100, Reach, used);
+        Assert.IsNotNull(normal);
+        CollectionAssert.AreEqual(new[] { -100, 0, 100 }, normal!.Select(p => p.X).ToList());
+
+        used.Add((0, 100));
+        Assert.IsNull(Export.LifePoints(root, floor, 8800000, 0, 100, Reach, used));
+    }
+
+    // Mushmom is gone: no art, no drop table, and map 2000000 is now empty.
+    [TestMethod]
+    public void MushmomIsGone()
+    {
+        Assert.IsFalse(File.Exists(Path.Combine(Root, "drops", "6130101.json")));
+        Assert.IsFalse(File.Exists(Path.Combine(Root, "assets", "mob", "6130101.json")));
+        Assert.IsFalse(Directory.Exists(Path.Combine(Root, "assets", "mob", "6130101")));
+        Assert.AreEqual(0, LoadMap(2000000).Life.Count);
+    }
+}

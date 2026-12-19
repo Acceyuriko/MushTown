@@ -259,9 +259,9 @@ public class MobAiTests
     }
 
     // A kill plants a grave and mesos (600-1800 at the default rates). The grave re-plants a
-    // fresh body at home at once (InstantRespawn on by default), under a new uid.
+    // fresh body at home after 2 s, under a new uid.
     [TestMethod]
-    public void Kill_DropsMesosAndRespawnsAtOnce()
+    public void Kill_DropsMesosAndRespawnsAfter2s()
     {
         using var assets = new TempAssets();
         assets.AddMap(7, """[{"MobId":100000,"X":100,"Cy":100}]""", Flat);
@@ -279,36 +279,14 @@ public class MobAiTests
         Assert.AreEqual(7, fresh[0].Map);
         Assert.AreEqual(0, world.TakeDrops().Count); // drained: second take is empty
         Assert.AreEqual(0, world.MobsOn(7).Count);
-        var spawns = world.Tick(100, Solo(900)).Spawns; // the same tick replants it
+        Assert.AreEqual(0, world.Tick(1999, Solo(900)).Spawns.Count);
+        Assert.AreEqual(0, world.MobsOn(7).Count);
+        var spawns = world.Tick(1, Solo(900)).Spawns;
         Assert.AreEqual(1, spawns.Count);
         Assert.AreEqual(2, spawns[0].Uid); // the kill was uid 1
         Assert.AreEqual(100f, spawns[0].X);
         Assert.AreEqual(100f, spawns[0].Y);
         Assert.AreEqual(1, spawns[0].Hp);
-    }
-
-    // The map switch off (a boss field): a normal mob waits 10 s again.
-    [TestMethod]
-    public void Kill_InstantRespawnOff_RespawnsAfter10s()
-    {
-        using var assets = new TempAssets();
-        assets.AddMap(7, """[{"MobId":100000,"X":100,"Cy":100}]""", Flat, instantRespawn: false);
-        assets.AddMob(100000, 1);
-        var world = new MobWorld(assets.Dir);
-        world.EnterMap(7);
-
-        world.Strike(7, 60, 100, true, new Random(0), Progression.Beginner);
-        Assert.AreEqual(0, world.MobsOn(7).Count);
-        Assert.AreEqual(0, world.Tick(9999, Solo(900)).Spawns.Count);
-        Assert.AreEqual(1, world.Tick(1, Solo(900)).Spawns.Count);
-    }
-
-    // A map json without the field (old assets) keeps the default: instant respawn on.
-    [TestMethod]
-    public void MapInfo_InstantRespawnDefaultsOn()
-    {
-        var map = System.Text.Json.JsonSerializer.Deserialize<MapData>("""{"MapId":7,"Info":{"VrLeft":0}}""")!;
-        Assert.IsTrue(map.Info.InstantRespawn);
     }
 
     // --final-ratio x is one more final damage factor: with the same dice, x = 2 gives exactly the hit with +100% extra final damage, and x = 1 (default) changes nothing.
@@ -342,13 +320,13 @@ public class MobAiTests
     }
 
     // Boss kill: a fat purse (9000-18000 mesos, 2 reds, 1 blue, the mop) and
-    // a 5-min grave (the boss keeps its timer even with InstantRespawn on).
+    // a 5-min grave.
     [TestMethod]
     public void Boss_KillDropsPurseAndRespawnsAfter5Min()
     {
         using var assets = new TempAssets();
-        assets.AddMap(7, """[{"MobId":6130101,"X":100,"Cy":100}]""", Flat);
-        assets.AddMob(6130101, 1, boss: true);
+        assets.AddMap(7, """[{"MobId":9990101,"X":100,"Cy":100}]""", Flat);
+        assets.AddMob(9990101, 1, boss: true);
         var world = new MobWorld(assets.Dir);
         world.EnterMap(7);
 
@@ -370,7 +348,7 @@ public class MobAiTests
         Assert.AreEqual(0, world.Tick(299999, Solo(900)).Spawns.Count);
         var spawns = world.Tick(1, Solo(900)).Spawns;
         Assert.AreEqual(1, spawns.Count);
-        Assert.AreEqual(6130101, spawns[0].Mob);
+        Assert.AreEqual(9990101, spawns[0].Mob);
         Assert.AreEqual(100f, spawns[0].X);
     }
 
@@ -388,8 +366,8 @@ public class MobAiTests
         Assert.AreEqual(0, normal.Tick(100, Solo(155)).Hurts.Count);
 
         using var assets2 = new TempAssets();
-        assets2.AddMap(7, """[{"MobId":6130101,"X":100,"Cy":100}]""", Flat);
-        assets2.AddMob(6130101, 40, boss: true);
+        assets2.AddMap(7, """[{"MobId":9990101,"X":100,"Cy":100}]""", Flat);
+        assets2.AddMob(9990101, 40, boss: true);
         var boss = new MobWorld(assets2.Dir);
         boss.EnterMap(7);
         Assert.AreEqual(1, boss.Tick(100, Solo(155)).Hurts.Count);

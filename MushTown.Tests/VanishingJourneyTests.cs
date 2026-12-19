@@ -54,7 +54,7 @@ public sealed class VanishingJourneyTests
         Assert.AreEqual(Town, field.Info.ReturnMap);
         Assert.IsTrue(town.MiniMap.Image != "" && field.MiniMap.Image != "");
 
-        Assert.AreEqual(22, field.Life.Count);
+        Assert.AreEqual(66, field.Life.Count); // 22 WZ spawns x 3
         Assert.IsTrue(field.Life.All(l => l.MobId == HappyErda));
         Assert.AreEqual(0, town.Life.Count);
         Assert.IsTrue(town.Npcs.Any(n => n.NpcId == 3003100 && n.X == -991 && n.Cy == 60)); // Lento
@@ -62,7 +62,7 @@ public sealed class VanishingJourneyTests
         Assert.AreEqual(0, field.Npcs.Count);
     }
 
-    // The real world loads the field (its drop table too), spawns 22 Happy Erda, and one
+    // The real world loads the field (its drop table too), spawns 66 Happy Erda, and one
     // dies to strikes and pays mesos in the table's range.
     [TestMethod]
     public void HappyErda_SpawnsDiesAndPaysMesos()
@@ -70,7 +70,7 @@ public sealed class VanishingJourneyTests
         var world = new MobWorld(Path.Combine(Root, "assets"), WorldRates.Default);
         world.EnterMap(Field);
         var mobs = world.MobsOn(Field);
-        Assert.AreEqual(22, mobs.Count);
+        Assert.AreEqual(66, mobs.Count);
         Assert.AreEqual(44_640_000, mobs[0].MaxHp);
 
         var stats = JsonSerializer.Deserialize<MobData>(File.ReadAllText(Path.Combine(Root, "assets", "mob", $"{HappyErda}.json")))!;

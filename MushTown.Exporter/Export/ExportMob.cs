@@ -3,7 +3,7 @@ using WzComparerR2.WzLib;
 
 namespace MushTown.Exporter;
 
-// Mob exports: the twin-art table, boss pin, and one mob's art + stats.
+// Mob exports: the twin-art table and one mob's art + stats.
 public static partial class Export
 {
     // Mob table: our life mobs have no own art img, so each borrows its
@@ -17,13 +17,6 @@ public static partial class Export
     // px/s (the WZ speed is a percent; the player walks 140), Boss = boss,
     // Level = level, Acc = acc, ElemAttr = elemAttr. Aggro (chase range in x px) has no WZ
     // field, so it stays a v1 feel number.
-    // Boss pin: the WZ carries no boss life, so v1 pins Mushmom to map
-    // 2000000 (main ground y=527 runs -212..1440; the pin stands east of the
-    // NPCs). Its attack1 art ships but never plays: v1 bosses touch like
-    // every other mob.
-    private const int BossMushmom = 6130101;
-    private const int BossMap = 2000000, BossX = 1300, BossY = 527;
-
     private static readonly Dictionary<int, (string art, int aggro)> Mobs = new()
     {
         [100000] = ("0100100", 180), // Snail
@@ -34,10 +27,18 @@ public static partial class Export
         [100005] = ("0130100", 260), // Stump
         [100006] = ("0210100", 240), // Slime
         [100007] = ("1210100", 300), // Pig
-        [BossMushmom] = ("6130101", 600), // Mushmom
         [8641000] = ("8641000", 300), // Happy Erda (Weathered Land of Happiness); aggro is a feel number, the WZ has none
         [5130108] = ("5130108", 300), // Miner Zombie (211041700, the return map of 807300100); aggro is a feel number
     };
+
+    // A mob is a Boss when its WZ info/boss is set. Mobs without their own art
+    // image use the twin art from the Mobs table; an id with its own image
+    // (a Boss) is looked up directly.
+    public static bool IsBossMob(WzRoot root, int mobId)
+    {
+        string art = Mobs.TryGetValue(mobId, out var mob) ? mob.art : mobId.ToString();
+        return Int(root.Find($@"Mob\{art}.img\info"), "boss") != 0;
+    }
 
     // One mob's art + stats. The structure tree is not in Data/Mob: it lives in
     // Data/Packs/Mob_*.ms, where Mob/<art>.img holds one 1x1 stub per frame with

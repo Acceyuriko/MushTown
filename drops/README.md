@@ -17,7 +17,8 @@
 ## 荣誉勋章（T-20261210111044，设计值，非官方）
 
 - 勋章拾取即加荣誉点，不进背包（`ItemData.HonorExp`：普通勋章 `2431174` = 10，Boss 勋章 `2433103` = 150；数来自 wiki，WZ 没有，列表在 `MushTown.Exporter/Export/lists/honor.json`）。掉率 wiki 和 WZ 都没有。
-- Mushmom（`6130101`，唯一的 Boss）：Boss 勋章，掉率 100%，**5 到 15 个，每个数量等概率**（用户定）。写法：`"Times": 5, "TimesMax": 15`。`Times` = 一次最少掉几个独立掉落物，`TimesMax` 大于 `Times` 时在 `Times` 到 `TimesMax` 之间随机；不写 = 1 个。每个是单独的图标，要单独拾取。
+- `Times` / `TimesMax`：一次最少掉几个独立掉落物，`TimesMax` 大于 `Times` 时在 `Times` 到 `TimesMax` 之间随机；不写 = 1 个。每个是单独的图标，要单独拾取。
+- Boss 勋章 `2433103`：通用 Boss 物品保留；野生 Boss 已删除（T-20261219161434），当前没有怪掉落它。
 - Happy Erda（`8641000`，200 级，唯一 ≥ 50 级的普通怪）：普通勋章，基础掉率 10%，1 个。
 - 其余低级怪不掉。
 

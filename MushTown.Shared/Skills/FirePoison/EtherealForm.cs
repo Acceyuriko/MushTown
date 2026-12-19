@@ -40,9 +40,9 @@ namespace MushTown.Skills;
 //     dotnet run --no-build --project MushTown.Client -- --shot logs/T-20261201161943/10-ethereal-body-pose-130ms.jpg --job 210 --skill 400021060 --clevel 30 --flyms 130 --nofx
 //     dotnet run --no-build --project MushTown.Client -- --shot logs/T-20261201161943/15-peer-sees-ethereal-body-pose.jpg --job 210 --skill 400021060 --clevel 30 --flyms 130 --nofx --peer
 //     dotnet run --no-build --project MushTown.Client -- --shot logs/T-20261201161943/13-walking-cast-shows-the-walk-not-the-pose.jpg --job 210 --skill 400021060 --clevel 30 --flyms 100 --nofx --move
-//   A mob touch without it (the control: the number and the hit pose), then with it (--hurt casts it, runs --flyms ms, and then lets the mob touch him: no number, no hit pose, no knockback; map 2000000 has the Mushmom):
-//     dotnet run --no-build --project MushTown.Client -- --shot logs/T-20261201161943/3-touch-without-ethereal-hurts.jpg --job 210 --hurt --map 2000000
-//     dotnet run --no-build --project MushTown.Client -- --shot logs/T-20261201161943/4-touch-in-ethereal-does-nothing.jpg --job 210 --skill 400021060 --clevel 30 --hurt --map 2000000 --flyms 2000
+//   A mob touch without it (the control: the number and the hit pose), then with it (--hurt casts it, runs --flyms ms, and then lets the mob touch him: no number, no hit pose, no knockback; map 50000 has snails):
+//     dotnet run --no-build --project MushTown.Client -- --shot logs/T-20261219161434/touch-without-ethereal.jpg --job 210 --hurt --map 50000
+//     dotnet run --no-build --project MushTown.Client -- --shot logs/T-20261219161434/touch-in-ethereal.jpg --job 210 --skill 400021060 --clevel 30 --hurt --map 50000 --flyms 2000
 //   Its tip in the skill window (level 20 text):
 //     dotnet run --no-build --project MushTown.Client -- --shot logs/T-20261201161943/7-skill-tip-ethereal-form-lv20.jpg --screen skillscroll --skilltab 5 --job 210 --clevel 20 --hover 550,305
 //   The cast refused with the HP not above the cost (--hp sets the HP; the chat log says so):

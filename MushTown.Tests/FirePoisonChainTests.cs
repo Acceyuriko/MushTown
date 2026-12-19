@@ -279,10 +279,11 @@ public partial class FirePoisonCombatTests
         using (var assets = new TempAssets())
         {
             assets.AddWzSkill(ChainData());
-            assets.AddMap(7, """[{"MobId":100000,"X":100,"Cy":100}]""", Floor, instantRespawn: false); // the dead mob stays dead for the test
+            assets.AddMap(7, """[{"MobId":100000,"X":100,"Cy":100}]""", Floor);
             assets.AddMob(100000, castSum / 2, 0.1, 0, speed: 1, level: 200, bodyH: 100);
             var world = new MobWorld(assets.Dir);
             world.EnterMap(7);
+            world.Lives.Single().HomeX = 100000; // its 2 s respawn stays out of the chain's reach
             CastChain(world, ChainAt(30));
             var log = new ChainLog();
             log.Run(world, 3000);
@@ -294,15 +295,16 @@ public partial class FirePoisonCombatTests
         using (var assets = new TempAssets())
         {
             assets.AddWzSkill(ChainData());
-            assets.AddMap(7, """[{"MobId":100000,"X":100,"Cy":100}]""", Floor, instantRespawn: false); // the dead mob stays dead for the test
+            assets.AddMap(7, """[{"MobId":100000,"X":100,"Cy":100}]""", Floor);
             assets.AddMob(100000, castSum + explosionSum / 2, 0.1, 0, speed: 1, level: 200, bodyH: 100);
             var world = new MobWorld(assets.Dir);
             world.EnterMap(7);
+            world.Lives.Single().HomeX = 100000; // its 2 s respawn stays out of the chain's reach
             CastChain(world, ChainAt(30));
             var log = new ChainLog();
             log.Run(world, 6000);
             Assert.AreEqual(5, log.Hits.Count(h => h.Hit.Skill == ChainBlastId), "the first explosion is the only one");
-            Assert.AreEqual(0, world.MobsOn(7).Count(m => m.Hp > 0));
+            Assert.AreEqual(0, world.MobsOn(7).Count(m => m.Hp > 0 && m.X < 1000)); // the respawn is far away
             CollectionAssert.AreEqual(new[] { 1, 0 }, log.Events.Where(e => e.Event.Blast == 0).Select(e => e.Event.Layers).ToList(), "poison on, then off when it died");
         }
     }
@@ -521,11 +523,12 @@ public partial class FirePoisonCombatTests
         {
             using var assets = new TempAssets();
             assets.AddWzSkill(ChainData());
-            assets.AddMap(7, "[" + string.Join(",", new[] { """{"MobId":100000,"X":450,"Cy":100}""" }.Concat(near.Select(x => $$"""{"MobId":100001,"X":{{x}},"Cy":100}"""))) + "]", Floor, instantRespawn: false); // the mob the explosion kills stays dead for the test
+            assets.AddMap(7, "[" + string.Join(",", new[] { """{"MobId":100000,"X":450,"Cy":100}""" }.Concat(near.Select(x => $$"""{"MobId":100001,"X":{{x}},"Cy":100}"""))) + "]", Floor);
             assets.AddMob(100000, cast + blast / 2, 0.1, 0, speed: 1, level: 200, bodyH: 100);
             assets.AddMob(100001, 1_000_000_000, 0.1, 0, speed: 1, level: 200, bodyH: 100);
             var world = new MobWorld(assets.Dir);
             world.EnterMap(7);
+            world.Lives.Single(m => m.MobId == 100000).HomeX = 100000; // its 2 s respawn stays out of reach
             int dying = ChainUids(world)[450];
             CastChain(world, ChainAt(30));
             var log = new ChainLog();

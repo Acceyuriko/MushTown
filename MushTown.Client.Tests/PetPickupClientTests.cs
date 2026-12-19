@@ -372,7 +372,9 @@ public sealed class PetPickupClientTests
             (DropKind.Mesos, 0, 1, 12345),
             (DropKind.Item, 2000002, 5, 0),
         };
-        var mob = world.MobsOn(PetMap).First();
+        // One isolated spawn: its two spread siblings are 100 px away, outside the 90 px swing,
+        // so this strike kills only the mob that pays the test's bonus drops.
+        var mob = world.MobsOn(PetMap).First(m => m.X == 565 && m.Y == -1165);
         var build = new Build(100000, 100000, 100000, 100, 100, Level: 200);
         for (int i = 0; i < 50 && mob.Hp > 0; i++)
             world.Strike(PetMap, mob.X, mob.Y, true, new Random(0), build);

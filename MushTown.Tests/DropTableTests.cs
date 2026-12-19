@@ -13,11 +13,11 @@ public class DropTableTests
         return new DropTable(table);
     }
 
-    // T-20261210111044, Mushmom's Boss Medal of Honor: Times 5, TimesMax 15, chance 1. One kill pays 5 to 15 separate drops of count 1, every number from 5 to 15 comes up (each about 1/11 of the kills) and none outside, with a fixed seed.
+    // T-20261210111044, Times 5, TimesMax 15, chance 1: one kill pays 5 to 15 separate drops of count 1, every number from 5 to 15 comes up (each about 1/11 of the kills) and none outside, with a fixed seed.
     [TestMethod]
     public void Roll_TimesRange_PaysFiveToFifteenSeparateDrops()
     {
-        var data = new DropData { MobId = 6130101, MesoMin = 1, MesoMax = 1 };
+        var data = new DropData { MobId = 100000, MesoMin = 1, MesoMax = 1 };
         data.Items.Add(new DropItem { Item = 2433103, Chance = 1.0, Count = 1, Times = 5, TimesMax = 15 });
         var table = new DropTable(data);
         var rng = new Random(20261210);

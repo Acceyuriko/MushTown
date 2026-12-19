@@ -27,9 +27,8 @@ namespace MushTown.Skills;
 //   --skill 2121052 --job 210 casts it at the posed mobs: --flyms 600 the cast, 1000 the three flames standing above the caster (in sight from 420 ms, they may go from 720 ms, the first tick after it), 1300 they are on their
 //   curves, 1600 the first has hit and the numbers are up (a flame flies about 0.5 s: 1300 px a second along the curve), 2400 the split flames stand on the mobs they hit and, a little later, go on their curves; no flame is made
 //   after the atoms expire (5.48 s from the cast).
-//   Flames that wait with no mob in range, then a mob that comes in: --map 2000000 (one Mushmom, 17 500 HP, at x 1300) --standoff 1300 --facing right: --flyms 1500 the three flames stand in the air behind the caster and
-//   nothing flies; --comein 1500 (a --shot option, MushTown.Client/Core/Program.cs: the mobs move under the middle of the flames) --flyms 1700 a flame is on its curve (at the left edge of the screen), 1900 the first hit, 2100 the
-//   second hit (the Mushmom has 17 500 HP and dies).
+//   --comein <ms> (a --shot option, MushTown.Client/Core/Program.cs) moves every mob of the map, ms after the cast,
+//   so that the first stands under the middle of the flames that wait.
 [Skill(WzSkillData.MegiddoFlame, StatTables.FirePoisonMage, Page = 3, Slot = 20)]
 public sealed class MegiddoFlame : SkillDef
 {

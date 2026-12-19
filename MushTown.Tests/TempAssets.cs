@@ -43,11 +43,10 @@ public sealed class TempAssets : IDisposable
             $"{{\"ItemId\":{id},\"Name\":\"Item {id}\",\"Image\":\"item/{id}.png\",\"IconW\":{iconW}}}");
 
     public void AddMap(int map, string lifeJson = "[]", string fhJson = "[]",
-        int vrLeft = -1000, int vrTop = -1000, int vrRight = 1000, int vrBottom = 1000, bool instantRespawn = true) =>
+        int vrLeft = -1000, int vrTop = -1000, int vrRight = 1000, int vrBottom = 1000) =>
         File.WriteAllText(Path.Combine(Dir, "maps", $"{map}.json"),
             $"{{\"MapId\":{map},\"Life\":{lifeJson},\"Footholds\":{fhJson}," +
-            $"\"Info\":{{\"VrLeft\":{vrLeft},\"VrTop\":{vrTop},\"VrRight\":{vrRight},\"VrBottom\":{vrBottom}," +
-            $"\"InstantRespawn\":{(instantRespawn ? "true" : "false")}}}}}");
+            $"\"Info\":{{\"VrLeft\":{vrLeft},\"VrTop\":{vrTop},\"VrRight\":{vrRight},\"VrBottom\":{vrBottom}}}}}");
 
     public void AddMob(int mob, long hp, double def = 0, long exp = 0,
         long touch = 5, int speed = 40, int aggro = 200, bool boss = false,

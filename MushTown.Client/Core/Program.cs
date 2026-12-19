@@ -175,7 +175,7 @@ CultureInfo.CurrentCulture = CultureInfo.InvariantCulture;
 // purple flash step. --hurtpre is the same stage before the hit. --hurtmiss makes the
 // touch dodge (the roll is forced to 0), so the shot shows the word Miss and no damage. The other --hurt
 // shots force the roll to 1: they always take the hit.
-// --hurt with --skill <buff> casts the buff first, and the Mushmom touches the character --flyms ms later.
+// --hurt with --skill <buff> casts the buff first, and a mob touches the character --flyms ms later.
 // --wear puts the demo's whole EQUIP bag on; --wear-only <slots> keeps only
 // the demo items whose slot is in a comma-separated list (game shots and screens).
 // --aiticks <n> runs n 100ms AI steps at the posed feet (moves show, touches

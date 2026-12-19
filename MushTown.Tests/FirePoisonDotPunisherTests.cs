@@ -34,13 +34,10 @@ public partial class FirePoisonCombatTests
     private static Build PunisherAt(int level) => (Steady with { CritPct = 0 }).WithPassive(WzSkillData.LevelKey(Punisher), level);
 
     // A world with the mobs of the given ids at (x, y); the caster stands at (0, 100). 1 000 000 000 HP each, a boss 2 000 000 000, the other boss 3 000 000 000, the frail mob 1 HP.
-    private static MobWorld PunisherWorld(TempAssets assets, WzSkillData data, params (int x, int y, int mob)[] mobs) => PunisherWorld(assets, data, true, mobs);
-
-    // instantRespawn false: the frail mob stays dead for the tests about orbs of a dead mob.
-    private static MobWorld PunisherWorld(TempAssets assets, WzSkillData data, bool instantRespawn, params (int x, int y, int mob)[] mobs)
+    private static MobWorld PunisherWorld(TempAssets assets, WzSkillData data, params (int x, int y, int mob)[] mobs)
     {
         assets.AddWzSkill(data);
-        assets.AddMap(7, "[" + string.Join(",", mobs.Select(m => $$"""{"MobId":{{m.mob}},"X":{{m.x}},"Cy":{{m.y}}}""")) + "]", Floor, instantRespawn: instantRespawn);
+        assets.AddMap(7, "[" + string.Join(",", mobs.Select(m => $$"""{"MobId":{{m.mob}},"X":{{m.x}},"Cy":{{m.y}}}""")) + "]", Floor);
         assets.AddMob(100000, 1_000_000_000, 0.1, 0, speed: 1, level: 200);
         assets.AddMob(Boss, 2_000_000_000, 0.1, 0, speed: 1, level: 200, boss: true);
         assets.AddMob(OtherBoss, 3_000_000_000, 0.1, 0, speed: 1, level: 200, boss: true);
@@ -333,8 +330,10 @@ public partial class FirePoisonCombatTests
     public void DotPunisher_OrbOfADeadMob_FliesOnToAnotherMob()
     {
         using var assets = new TempAssets();
-        var world = PunisherWorld(assets, PunisherData(), false, (100, 100, Frail), (300, 100, 100000));
-        int frail = world.Lives.First(m => m.MobId == Frail).Uid;
+        var world = PunisherWorld(assets, PunisherData(), (100, 100, Frail), (300, 100, 100000));
+        var frailMob = world.Lives.First(m => m.MobId == Frail);
+        frailMob.HomeX = 100000; // its 2 s respawn stays out of the orbs' range
+        int frail = frailMob.Uid;
         int sturdy = world.Lives.First(m => m.MobId == 100000).Uid;
         world.SkillStrike(7, 0, 100, true, new Random(1), PunisherAt(15), Punisher, 625);
         var hits = new List<MobWorld.Hit>();
@@ -352,8 +351,9 @@ public partial class FirePoisonCombatTests
     public void DotPunisher_OrbOfADeadMob_WithNoOtherMobInRange_StandsAgain_AndGoesWhenAMobComes()
     {
         using var assets = new TempAssets();
-        var world = PunisherWorld(assets, PunisherData(range: "650"), false, (100, 100, Frail), (5000, 100, 100000));
+        var world = PunisherWorld(assets, PunisherData(range: "650"), (100, 100, Frail), (5000, 100, 100000));
         var frail = world.Lives.First(m => m.MobId == Frail);
+        frail.HomeX = 100000; // its 2 s respawn stays out of range
         var sturdy = world.Lives.First(m => m.MobId == 100000);
         world.SkillStrike(7, 0, 100, true, new Random(1), PunisherAt(15), Punisher, 625);
         var first = Spawned(world);

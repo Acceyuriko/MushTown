@@ -79,7 +79,7 @@ public sealed class MobWorld
     private const int LaunchDx = 40; // a ball starts this far in front of the caster...
     private const int LaunchDy = 40; // ...at the torso (the height of the cast effect); a proposal, WZ has no start point
     private const int SingleTargetDy = 75; // a single-target skill (Flame Haze) searches this far above and below the caster too (未核实: the leader's call, 2026-11-29)
-    private const int RespawnMs = 10000; // a normal mob's grave on a map with InstantRespawn off (boss fields)
+    private const int RespawnMs = 2000; // a normal mob's grave (the Wheel of Destiny effect is always on)
     private const int BossRespawnMs = 300000; // the boss rests 5 min between fights
     private const int DropMs = 60000; // drops fade after 60s unclaimed
     public const int PickDx = 90; // pickup reach, x half-box (the client filters Z with these)
@@ -145,9 +145,9 @@ public sealed class MobWorld
 
     // Spawns a map's life mobs, once per session (re-entry keeps the old
     // bodies: the dead re-plant on their own timer, not on entry: a normal
-    // mob the same tick by default, 10 s when InstantRespawn is off, a boss
-    // 5 min). The map counts as spawned only after its lives exist: a failed
-    // load must fail again on retry, not go quiet with zero mobs.
+    // mob after 2 s, a boss after 5 min). The map counts as spawned only after
+    // its lives exist: a failed load must fail again on retry, not go quiet
+    // with zero mobs.
     public void EnterMap(int map)
     {
         if (_maps.IsSpawned(map)) return;
@@ -1014,12 +1014,11 @@ public sealed class MobWorld
         RewardStats.Amount(worldExp * RewardStats.Factor(build, RewardStats.ExpPct));
 
     // One death's aftermath (swings and skills share it): a grave at home
-    // for the respawn timer, plus the kill's drops. A normal mob on a map
-    // with InstantRespawn re-plants in this same tick (the grave is stepped
-    // after the mobs); the boss and the boss fields keep the timers.
+    // for the respawn timer, plus the kill's drops. A normal mob re-plants
+    // after 2 s; a boss after 5 min.
     private void Bury(Mob m, Random rng, int attacker, Build build)
     {
-        int ms = m.Boss ? BossRespawnMs : _maps[m.Map].Info.InstantRespawn ? 0 : RespawnMs;
+        int ms = m.Boss ? BossRespawnMs : RespawnMs;
         _graves.Add(new Grave { Map = m.Map, Mob = m.MobId, X = m.HomeX, Y = m.HomeY, MsLeft = ms, Due = GraveReplants });
         DropKill(m, rng, attacker, build);
     }

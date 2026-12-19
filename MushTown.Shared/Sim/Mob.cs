@@ -8,7 +8,7 @@ public sealed class Mob : Component
 {
     private const int TouchX = 35; // touch box half-size (mob feet vs player feet)
     private const int TouchY = 45;
-    private const int BossTouchX = 60; // Mushmom is ~120px wide: the small box would miss edge touches
+    private const int BossTouchX = 60; // a boss is ~120px wide: the small box would miss edge touches
     private const int BossTouchY = 60;
     private const int ChaseDy = 150; // chase only reaches nearby platforms
     private const int TouchCdMs = 1000; // one touch per mob per second max

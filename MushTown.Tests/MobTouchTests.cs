@@ -8,7 +8,7 @@ namespace MushTown.Tests;
 public class MobTouchTests
 {
     private const int HappyErda = 12825; // Touch of Happy Erda (level 200)
-    private const int Mushmom = 123;     // Touch of Mushmom (level 18, boss)
+    private const int Boss = 123; // Touch of a level 18 boss
 
     private static long Hit(long atk, int mobLevel, int playerLevel, double def, double roll, int barrier = 0, int arc = 0) =>
         MobTouch.Damage(atk, mobLevel, playerLevel, def, barrier, arc, roll);
@@ -34,14 +34,14 @@ public class MobTouchTests
         Assert.AreEqual(9994, mid); // 9176.8 + 0.5 x (10812 - 9176.8) = 9994.4
     }
 
-    // Mushmom (level 18): alpha +182, A 0.775, B 1. DEF 105 is already over the 68% cap, so 105 and 3000 agree.
+    // A level 18 boss: alpha +182, A 0.775, B 1. DEF 105 is already over the 68% cap, so 105 and 3000 agree.
     [TestMethod]
-    public void Mushmom_DoesAboutTenToTwenty()
+    public void Boss_DoesAboutTenToTwenty()
     {
         foreach (int def in new[] { 105, 3000 })
         {
-            Assert.AreEqual(16, Hit(Mushmom, 18, 200, def, 0)); // 0.775 x (104.55 - 83.64) = 16.2
-            Assert.AreEqual(19, Hit(Mushmom, 18, 200, def, 1)); // 0.775 x (123 - 98.4) = 19.065
+            Assert.AreEqual(16, Hit(Boss, 18, 200, def, 0)); // 0.775 x (104.55 - 83.64) = 16.2
+            Assert.AreEqual(19, Hit(Boss, 18, 200, def, 1)); // 0.775 x (123 - 98.4) = 19.065
         }
     }
 
@@ -159,8 +159,8 @@ public class MobTouchTests
         Assert.AreEqual(8130, DamageChain.TakenDamage(stats, Hit(HappyErda, 200, 200, 105, 1)));      // 10812 x 0.752
         Assert.AreEqual(19322, DamageChain.TakenDamage(stats, Hit(HappyErda, 200, 200, 105, 0, 30))); // 25695 x 0.752
         Assert.AreEqual(22765, DamageChain.TakenDamage(stats, Hit(HappyErda, 200, 200, 105, 1, 30))); // 30273 x 0.752
-        Assert.AreEqual(12, DamageChain.TakenDamage(stats, 16));                                      // Mushmom min
-        Assert.AreEqual(14, DamageChain.TakenDamage(stats, 19));                                      // Mushmom max
+        Assert.AreEqual(12, DamageChain.TakenDamage(stats, 16));                                      // level 18 boss min
+        Assert.AreEqual(14, DamageChain.TakenDamage(stats, 19));                                      // level 18 boss max
         Assert.AreEqual(1, DamageChain.TakenDamage(stats, 1));
     }
 

@@ -228,7 +228,11 @@ public partial class FirePoisonCombatTests
         Assert.AreEqual(1, cast[^1].HpLeft);
         var kill = Ticks(world, 1000).Single();
         Assert.IsTrue(kill.Dot && kill.Settle && kill.HpLeft == 0);
-        Assert.AreEqual(1, world.MobsOn(7).Count); // the grave re-plants it in the same tick (InstantRespawn)
+        Assert.AreEqual(0, world.MobsOn(7).Count); // dead; the kill tick was the first second of the grave
+        Assert.AreEqual(0, Ticks(world, 999).Count);
+        Assert.AreEqual(0, world.MobsOn(7).Count);
+        Assert.AreEqual(0, Ticks(world, 1).Count);
+        Assert.AreEqual(1, world.MobsOn(7).Count); // the 2 s grave is up (the kill tick counted 1 s)
         Assert.AreEqual(0, Ticks(world, 5000).Count); // the new mob has no DoT
         Assert.AreEqual(0, Ticks(world, 9000).Count);
         using var assets2 = new TempAssets();
@@ -374,7 +378,10 @@ public partial class FirePoisonCombatTests
         Assert.AreEqual(6, kill[0].attacker); // the kill is B's
         Assert.AreEqual(0, kill[0].hit.HpLeft);
         Assert.AreEqual(50, kill[0].hit.Exp); // the mob's EXP goes with that kill, credited to B by the server
-        Assert.AreEqual(1, world.MobsOn(7).Count); // the grave re-plants it in the same tick (InstantRespawn)
+        Assert.AreEqual(0, world.MobsOn(7).Count); // dead; the kill tick was the first second of the grave
+        Assert.AreEqual(0, world.Tick(999, new()).Spawns.Count);
+        Assert.AreEqual(0, world.MobsOn(7).Count);
+        Assert.AreEqual(1, world.Tick(1, new()).Spawns.Count); // the 2 s grave is up (the kill tick counted 1 s)
     }
 
     // A source leaves the map: its DoTs go, another source's DoTs stay. (The server calls CancelDoTs on a map switch or a
