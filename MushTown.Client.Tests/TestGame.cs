@@ -27,7 +27,7 @@ internal static class TestGame
     public static void EmptyInput(MushTownGame game) => game.UseInput(() => new KeyboardState(), () => new MouseState());
 
     // The character is slot 0 of a fresh save.
-    public static MushTownGame Loaded(string shotName, CharaSlot chara, bool sureEnhance = false, int startStars = 0)
+    public static MushTownGame Loaded(string shotName, CharaSlot chara, bool sureEnhance = false, int startStars = 0, double finalRatio = 1)
     {
         for (var d = new DirectoryInfo(AppContext.BaseDirectory); ; d = d.Parent!)
         {
@@ -37,7 +37,7 @@ internal static class TestGame
         // A game owns the windows: the list is static, and WindowFor reads the first window of an action, so a game made after
         // another one would answer with the dead game's windows.
         UiWindow.List.Clear();
-        var game = new MushTownGame(new ShotOptions { Path = shotName }, false, null, false, sureEnhance, startStars);
+        var game = new MushTownGame(new ShotOptions { Path = shotName }, false, null, false, sureEnhance, startStars, finalRatio);
         EmptyInput(game);
         var save = new SaveData();
         save.Slots[0] = chara;

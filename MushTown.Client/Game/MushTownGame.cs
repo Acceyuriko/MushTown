@@ -98,14 +98,18 @@ public partial class MushTownGame : Game
     // --enhance-start-stars N: a 0-star piece put into the enhancement window gets N stars (0 = off; acceptance switch of this machine, not saved as a setting, not sent).
     internal int EnhanceStartStars { get; }
 
-    public MushTownGame(ShotOptions shot, bool host, string? joinHost, bool perf = false, bool sureEnhance = false, int enhanceStartStars = 0)
-        : this(shot, host, joinHost, perf, sureEnhance, enhanceStartStars, null) { }
+    // --final-ratio: every hit's final damage is multiplied by it (1 = off; a launch argument, not saved). The host's value rules in net play.
+    private readonly double _finalRatio;
 
-    internal MushTownGame(ShotOptions shot, bool host, string? joinHost, bool perf, bool sureEnhance, int enhanceStartStars, string? dataDir)
+    public MushTownGame(ShotOptions shot, bool host, string? joinHost, bool perf = false, bool sureEnhance = false, int enhanceStartStars = 0, double finalRatio = 1)
+        : this(shot, host, joinHost, perf, sureEnhance, enhanceStartStars, null, finalRatio) { }
+
+    internal MushTownGame(ShotOptions shot, bool host, string? joinHost, bool perf, bool sureEnhance, int enhanceStartStars, string? dataDir, double finalRatio = 1)
     {
         _shot = shot;
         SureEnhance = sureEnhance;
         EnhanceStartStars = enhanceStartStars;
+        _finalRatio = finalRatio;
         _perf = perf; // --perf: the live performance overlay (GamePerf.cs); a --shot never shows it
         _rng = shot.Path != null ? new Random(1) : Random.Shared;
         _combat = new CombatSession(shot.Path != null ? new Random(1) : new Random());

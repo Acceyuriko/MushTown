@@ -62,6 +62,11 @@ public sealed class MapInfo
 
     // WZ info/barrierArc: the Arcane Power the map asks for (0 = none).
     public int BarrierArc { get; set; }
+
+    // A normal mob re-plants the moment it dies (the 轮回之石 instant-respawn effect is
+    // on everywhere by default). Off on boss fields: the exporter writes it
+    // from Export/lists/no-instant-respawn.json. Bosses keep their own timer.
+    public bool InstantRespawn { get; set; } = true;
 }
 
 // WZ miniMap node: the canvas plus the world rect it covers. The rect's

@@ -65,7 +65,7 @@ internal sealed class MapSession : Component
         return (land, ground);
     }
 
-    internal void StartLocal(string assetsDir, WorldRates rates) => Local = new MobWorld(assetsDir, rates);
+    internal void StartLocal(string assetsDir, WorldRates rates, double finalRatio = 1) => Local = new MobWorld(assetsDir, rates) { FinalRatio = finalRatio };
 
     internal void StopLocal() => Local = null;
 

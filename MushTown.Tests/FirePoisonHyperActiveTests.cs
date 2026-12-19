@@ -130,7 +130,7 @@ public partial class FirePoisonCombatTests
     {
         using var assets = new TempAssets();
         assets.AddWzSkill(MegiddoData());
-        assets.AddMap(7, """[{"MobId":100002,"X":100,"Cy":100}]""", Floor);
+        assets.AddMap(7, """[{"MobId":100002,"X":100,"Cy":100}]""", Floor, instantRespawn: false); // the dead mob stays dead for the test
         assets.AddMob(100002, 1, 0.1, 0, speed: 1, level: 200);
         var world = new MobWorld(assets.Dir);
         world.EnterMap(7);

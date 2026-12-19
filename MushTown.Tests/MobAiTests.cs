@@ -1,3 +1,4 @@
+using System.Reflection;
 using MushTown.Server;
 using MushTown.Shared;
 
@@ -258,9 +259,9 @@ public class MobAiTests
     }
 
     // A kill plants a grave and mesos (600-1800 at the default rates). The grave re-plants a
-    // fresh body at home after 10s, under a new uid.
+    // fresh body at home at once (InstantRespawn on by default), under a new uid.
     [TestMethod]
-    public void Kill_DropsMesosAndRespawnsAfter10s()
+    public void Kill_DropsMesosAndRespawnsAtOnce()
     {
         using var assets = new TempAssets();
         assets.AddMap(7, """[{"MobId":100000,"X":100,"Cy":100}]""", Flat);
@@ -278,8 +279,7 @@ public class MobAiTests
         Assert.AreEqual(7, fresh[0].Map);
         Assert.AreEqual(0, world.TakeDrops().Count); // drained: second take is empty
         Assert.AreEqual(0, world.MobsOn(7).Count);
-        Assert.AreEqual(0, world.Tick(9999, Solo(900)).Spawns.Count);
-        var spawns = world.Tick(1, Solo(900)).Spawns;
+        var spawns = world.Tick(100, Solo(900)).Spawns; // the same tick replants it
         Assert.AreEqual(1, spawns.Count);
         Assert.AreEqual(2, spawns[0].Uid); // the kill was uid 1
         Assert.AreEqual(100f, spawns[0].X);
@@ -287,8 +287,62 @@ public class MobAiTests
         Assert.AreEqual(1, spawns[0].Hp);
     }
 
+    // The map switch off (a boss field): a normal mob waits 10 s again.
+    [TestMethod]
+    public void Kill_InstantRespawnOff_RespawnsAfter10s()
+    {
+        using var assets = new TempAssets();
+        assets.AddMap(7, """[{"MobId":100000,"X":100,"Cy":100}]""", Flat, instantRespawn: false);
+        assets.AddMob(100000, 1);
+        var world = new MobWorld(assets.Dir);
+        world.EnterMap(7);
+
+        world.Strike(7, 60, 100, true, new Random(0), Progression.Beginner);
+        Assert.AreEqual(0, world.MobsOn(7).Count);
+        Assert.AreEqual(0, world.Tick(9999, Solo(900)).Spawns.Count);
+        Assert.AreEqual(1, world.Tick(1, Solo(900)).Spawns.Count);
+    }
+
+    // A map json without the field (old assets) keeps the default: instant respawn on.
+    [TestMethod]
+    public void MapInfo_InstantRespawnDefaultsOn()
+    {
+        var map = System.Text.Json.JsonSerializer.Deserialize<MapData>("""{"MapId":7,"Info":{"VrLeft":0}}""")!;
+        Assert.IsTrue(map.Info.InstantRespawn);
+    }
+
+    // --final-ratio x is one more final damage factor: with the same dice, x = 2 gives exactly the hit with +100% extra final damage, and x = 1 (default) changes nothing.
+    [TestMethod]
+    public void FinalRatio_MultipliesTheFinalDamage()
+    {
+        using var assets = new TempAssets();
+        assets.AddMap(7, """[{"MobId":100000,"X":100,"Cy":100}]""", Flat);
+        assets.AddMob(100000, 1_000_000);
+        var plain = new MobWorld(assets.Dir);
+        plain.EnterMap(7);
+        var tuned = new MobWorld(assets.Dir);
+        tuned.EnterMap(7);
+        tuned.FinalRatio = 2;
+        var dice = new Random(5);
+        double roll = dice.NextDouble(), crit = dice.NextDouble();
+        long plainHit = plain.Strike(7, 60, 100, true, new Random(5), Progression.Beginner)[0].Damage;
+        long tunedHit = tuned.Strike(7, 60, 100, true, new Random(5), Progression.Beginner)[0].Damage;
+        Assert.AreEqual(Damage.CalcResult(roll, crit, 0, Progression.Beginner, 0).TotalDamage, plainHit);
+        Assert.AreEqual(Damage.CalcResult(roll, crit, 0, Progression.Beginner, 0, extraFinalPct: 100).TotalDamage, tunedHit);
+    }
+
+    // --final-ratio on the host server: the constructor passes it to the MobWorld that judges every hit.
+    [TestMethod]
+    public void GameServer_FinalRatioReachesItsMobWorld()
+    {
+        using var assets = new TempAssets();
+        using var server = new GameServer(_ => { }, assets.Dir, 0, finalRatio: 2);
+        var mobs = (MobWorld)typeof(GameServer).GetField("_mobs", BindingFlags.NonPublic | BindingFlags.Instance)!.GetValue(server)!;
+        Assert.AreEqual(2, mobs.FinalRatio);
+    }
+
     // Boss kill: a fat purse (9000-18000 mesos, 2 reds, 1 blue, the mop) and
-    // a 5-min grave (normals re-plant in 10s).
+    // a 5-min grave (the boss keeps its timer even with InstantRespawn on).
     [TestMethod]
     public void Boss_KillDropsPurseAndRespawnsAfter5Min()
     {

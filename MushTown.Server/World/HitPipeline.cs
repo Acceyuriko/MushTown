@@ -68,6 +68,9 @@ public sealed class HitPipeline
     // How many step-2 results were worked out (one for each target of an attack, not one for each segment): the tests read it.
     public int Step2Count { get; private set; }
 
+    // The world's final damage multiplier (--final-ratio, 1 = off): a test knob that multiplies the output of every hit.
+    public double FinalRatio { get; set; } = 1;
+
     private const int DrainRangePx = 800; // Elemental Drain: the WZ range, the radius of the circle around the caster whose DoTs count
 
     private readonly Func<int, WzSkillData> _wz;
@@ -162,6 +165,7 @@ public sealed class HitPipeline
             // The boost nodes of the skill (SkillBoost.Node: made from the node levels by BoostSkill.Expand at the cast): final damage is its own factor with the other final damage sources (a tick takes the DoT number, a direct
             // tick (Ignite's wall) the hit's), DEF ignored is one more factor with the skill's own (CombineIedPct: every source multiplies), crit rate points join the build's (a direct tick crits).
             double extraFinal = FinalBonus(FinalBonus(FinalBonus(FinalBonus(drain, f.Burning ? build.DotFinalPct : 0), a.FinalPctOf?.Invoke(m) ?? 0), SkillBoost.GetNode(build, a.Skill, a.Tick && !a.Direct ? SkillBoost.DamRFinalDot : SkillBoost.DamRFinal)), toggled);
+            if (FinalRatio != 1) extraFinal = FinalBonus(extraFinal, (FinalRatio - 1) * 100); // --final-ratio: one more final damage factor, off when 1
             var step2 = DamageChain.Prepare(build, m.Def, m.Level, m.ElemAttr, a.Element, a.Pct, m.Boss, extraDmg, extraFinal,
                 DamageChain.CombineIedPct(f.MarkIed, a.IedPct, SkillBoost.Get(build, a.Skill, SkillBoost.IgnoreMobpdpR), SkillBoost.GetNode(build, a.Skill, SkillBoost.IgnoreMobpdpR)), SkillBoost.GetNode(build, a.Skill, SkillBoost.Cr),
                 barrierArc: _barrierArc(a.Map), playerArc: build.Arc);

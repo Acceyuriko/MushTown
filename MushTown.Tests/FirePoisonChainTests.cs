@@ -279,7 +279,7 @@ public partial class FirePoisonCombatTests
         using (var assets = new TempAssets())
         {
             assets.AddWzSkill(ChainData());
-            assets.AddMap(7, """[{"MobId":100000,"X":100,"Cy":100}]""", Floor);
+            assets.AddMap(7, """[{"MobId":100000,"X":100,"Cy":100}]""", Floor, instantRespawn: false); // the dead mob stays dead for the test
             assets.AddMob(100000, castSum / 2, 0.1, 0, speed: 1, level: 200, bodyH: 100);
             var world = new MobWorld(assets.Dir);
             world.EnterMap(7);
@@ -294,7 +294,7 @@ public partial class FirePoisonCombatTests
         using (var assets = new TempAssets())
         {
             assets.AddWzSkill(ChainData());
-            assets.AddMap(7, """[{"MobId":100000,"X":100,"Cy":100}]""", Floor);
+            assets.AddMap(7, """[{"MobId":100000,"X":100,"Cy":100}]""", Floor, instantRespawn: false); // the dead mob stays dead for the test
             assets.AddMob(100000, castSum + explosionSum / 2, 0.1, 0, speed: 1, level: 200, bodyH: 100);
             var world = new MobWorld(assets.Dir);
             world.EnterMap(7);
@@ -521,7 +521,7 @@ public partial class FirePoisonCombatTests
         {
             using var assets = new TempAssets();
             assets.AddWzSkill(ChainData());
-            assets.AddMap(7, "[" + string.Join(",", new[] { """{"MobId":100000,"X":450,"Cy":100}""" }.Concat(near.Select(x => $$"""{"MobId":100001,"X":{{x}},"Cy":100}"""))) + "]", Floor);
+            assets.AddMap(7, "[" + string.Join(",", new[] { """{"MobId":100000,"X":450,"Cy":100}""" }.Concat(near.Select(x => $$"""{"MobId":100001,"X":{{x}},"Cy":100}"""))) + "]", Floor, instantRespawn: false); // the mob the explosion kills stays dead for the test
             assets.AddMob(100000, cast + blast / 2, 0.1, 0, speed: 1, level: 200, bodyH: 100);
             assets.AddMob(100001, 1_000_000_000, 0.1, 0, speed: 1, level: 200, bodyH: 100);
             var world = new MobWorld(assets.Dir);

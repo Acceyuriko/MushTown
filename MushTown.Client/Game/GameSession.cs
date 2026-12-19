@@ -48,7 +48,7 @@ public partial class MushTownGame
         // net play often runs two instances on one PC; keep the unfocused one at full speed
         InactiveSleepTime = TimeSpan.Zero;
         _rollLog ??= new RollLog(NetLogPath());
-        _network.Start(host, joinHost, GameLog, _assetsDir);
+        _network.Start(host, joinHost, GameLog, _assetsDir, finalRatio: _finalRatio);
         var chara = _save?.Slots[_slot];
         if (chara != null) { PushBuild(); PushName(); PushAppearance(); PushQuestSync(); } // CLI sessions skip: the server defaults them to beginner
     }

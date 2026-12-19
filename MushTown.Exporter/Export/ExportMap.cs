@@ -12,6 +12,9 @@ public static partial class Export
     // rule is not id/1e8, so FindMapImg searches Map0..Map9.
     private static readonly int[] MapIds = ExportList.Load("maps");
 
+    // The maps where a normal mob waits its respawn timer instead of re-planting at once (boss fields).
+    private static readonly int[] NoInstantRespawn = ExportList.Load("no-instant-respawn");
+
     // The margins of the official camera bounds: the x range sits 10 px
     // inside the ground and the top 360 px above the top foothold. The
     // bottom margin varies in the official data (the art decides it), we
@@ -220,6 +223,7 @@ public static partial class Export
         map.Info.Bgm = MapBgm(info, mapId);
         if (map.Info.Bgm == "") return null;
         map.Info.BarrierArc = Int(info, "barrierArc", 0);
+        map.Info.InstantRespawn = !NoInstantRespawn.Contains(mapId);
         map.Info.ReturnMap = Int(info, "returnMap", 0);
         if (map.Info.ReturnMap == 0 || map.Info.ReturnMap == 999999999)
         {

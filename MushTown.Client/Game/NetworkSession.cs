@@ -9,11 +9,11 @@ internal sealed class NetworkSession : Component
     internal GameServer? Server;
     internal NetClient? Client;
 
-    internal void Start(bool host, string? joinHost, Action<string> log, string assetsDir, int port = Net.Port)
+    internal void Start(bool host, string? joinHost, Action<string> log, string assetsDir, int port = Net.Port, double finalRatio = 1)
     {
         if (host)
         {
-            Server = new GameServer(log, assetsDir, port, onFatal: ex => { CrashFile.Write(ex); Environment.Exit(1); });
+            Server = new GameServer(log, assetsDir, port, onFatal: ex => { CrashFile.Write(ex); Environment.Exit(1); }, finalRatio: finalRatio);
             try
             {
                 Server.Start();

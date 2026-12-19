@@ -39,13 +39,15 @@ public sealed partial class GameServer : IDisposable
 
     // onFatal: what to do when a tick throws (the loop has ended by then: the server stops ticking). The host passes "write a crash log, then exit". The default throws the exception again, so
     // the tick task fails with it and nothing is swallowed.
-    public GameServer(Action<string> log, string assetsDir, int port = Net.Port, Action<Exception>? onFatal = null)
+    // finalRatio: the host's --final-ratio (1 = off): the final damage multiplier of every hit this server judges.
+    public GameServer(Action<string> log, string assetsDir, int port = Net.Port, Action<Exception>? onFatal = null, double finalRatio = 1)
     {
         _log = log;
         _onFatal = onFatal ?? (ex => ExceptionDispatchInfo.Capture(ex).Throw());
         _port = port;
         _settingsPath = Path.Combine(Path.GetDirectoryName(assetsDir)!, "data", "settings.json");
         _mobs = new MobWorld(assetsDir, GameSettings.Load(_settingsPath).Rates);
+        _mobs.FinalRatio = finalRatio;
         _savedRates = _mobs.Rates;
         LoadQuestDefs(assetsDir);
     }

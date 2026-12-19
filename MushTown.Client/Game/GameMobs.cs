@@ -347,12 +347,14 @@ public partial class MushTownGame
     }
 
     // Local mobs (shots and dropped links): a fresh world once per session,
-    // then re-list the view (map switches re-list; kills re-plant on timers).
+    // then re-list the view (map switches re-list). A killed normal mob
+    // re-plants the same tick by default, waits 10 s when InstantRespawn is
+    // off; a boss waits 5 min.
     private void StartLocalWorld()
     {
         _localCashDrops.Clear();
         _settings.Rates = GameSettings.Load(_settingsPath).Rates;
-        _mapSession.StartLocal(_assetsDir, _settings.Rates);
+        _mapSession.StartLocal(_assetsDir, _settings.Rates, _finalRatio);
         RefreshLocalMobs();
     }
 
