@@ -15,16 +15,26 @@ public sealed class RigBaker
     public sealed record BakedAnim(float Fps, List<string> Pages, List<SlotData> Slots,
         float Ox, float Oy, bool Pma);
 
-    public static BakedAnim Bake(SkelReader.Rig rig, Atlas atlas, float ox, float oy, float scale)
+    // animation: null keeps the class-rig rule (exactly one animation); an
+    // empty name bakes the setup pose; otherwise the named animation is used.
+    public static BakedAnim Bake(SkelReader.Rig rig, Atlas atlas, float ox, float oy, float scale, string? animation = null)
     {
         float fps = rig.Fps;
         var bones = rig.Bones;
         var slots = rig.Slots;
         var skins = rig.Skins;
         var anims = rig.Anims;
-        if (anims.Count != 1)
-            throw new InvalidDataException($"want 1 animation, got {anims.Count}");
-        var anim = anims[0];
+        SkelReader.Anim anim;
+        if (animation == null)
+        {
+            if (anims.Count != 1)
+                throw new InvalidDataException($"want 1 animation, got {anims.Count}");
+            anim = anims[0];
+        }
+        else if (animation == "")
+            anim = new SkelReader.Anim("", new(), new(), new(), 0, 0, 0);
+        else anim = anims.FirstOrDefault(a => a.Name == animation)
+            ?? throw new InvalidDataException($"animation '{animation}' not found");
         // Draw order timelines only reorder layers (class 220). The bake
         // draws slots in setup order, which is what the splash shows except
         // while the timeline runs.
@@ -33,6 +43,8 @@ public sealed class RigBaker
         {
             foreach (var f in tls.Attach) duration = Math.Max(duration, f.Time);
             foreach (var f in tls.Rgba) duration = Math.Max(duration, f.Time);
+            foreach (var f in tls.Rgb) duration = Math.Max(duration, f.Time);
+            foreach (var f in tls.Alpha) duration = Math.Max(duration, f.Time);
             foreach (var f in tls.Seq) duration = Math.Max(duration, f.Time);
         }
         foreach (var tls in anim.Bones.Values)
@@ -388,40 +400,87 @@ public sealed class RigBaker
         const int white = unchecked((int)0xFFFFFFFF); // slot without attachment: untinted
         float[] c = Rgba(slot.Color), m = Rgba(att?.Color ?? white);
         float r = c[0] * m[0], g = c[1] * m[1], b = c[2] * m[2], a = c[3] * m[3];
-        if (anim.Slots.TryGetValue(slotIndex, out var tls) && tls.Rgba.Count > 0)
+        if (anim.Slots.TryGetValue(slotIndex, out var tls))
         {
-            var fr = tls.Rgba;
-            int i = fr.Count - 1;
-            while (i > 0 && fr[i].Time > t) i--;
-            if (t >= fr[0].Time)
+            if (tls.Rgba.Count > 0)
             {
-                if (i == fr.Count - 1 || fr[i].Curve?.Length == 0)
+                var fr = tls.Rgba;
+                int i = fr.Count - 1;
+                while (i > 0 && fr[i].Time > t) i--;
+                if (t >= fr[0].Time)
                 {
-                    r = fr[i].R * m[0]; g = fr[i].G * m[1]; b = fr[i].B * m[2]; a = fr[i].A * m[3];
-                }
-                else if (fr[i].Curve == null)
-                {
-                    float pct = (t - fr[i].Time) / (fr[i + 1].Time - fr[i].Time);
-                    r = (fr[i].R + (fr[i + 1].R - fr[i].R) * pct) * m[0];
-                    g = (fr[i].G + (fr[i + 1].G - fr[i].G) * pct) * m[1];
-                    b = (fr[i].B + (fr[i + 1].B - fr[i].B) * pct) * m[2];
-                    a = (fr[i].A + (fr[i + 1].A - fr[i].A) * pct) * m[3];
-                }
-                else // one 4-float bezier per channel; insane controls are corrupt tool output
-                {
-                    float[] cv = fr[i].Curve!;
-                    r = Ease(fr[i].Time, fr[i].R, fr[i + 1].Time, fr[i + 1].R, cv, 0, t) * m[0];
-                    g = Ease(fr[i].Time, fr[i].G, fr[i + 1].Time, fr[i + 1].G, cv, 4, t) * m[1];
-                    b = Ease(fr[i].Time, fr[i].B, fr[i + 1].Time, fr[i + 1].B, cv, 8, t) * m[2];
-                    a = Ease(fr[i].Time, fr[i].A, fr[i + 1].Time, fr[i + 1].A, cv, 12, t) * m[3];
+                    if (i == fr.Count - 1 || fr[i].Curve?.Length == 0)
+                    {
+                        r = fr[i].R * m[0]; g = fr[i].G * m[1]; b = fr[i].B * m[2]; a = fr[i].A * m[3];
+                    }
+                    else if (fr[i].Curve == null)
+                    {
+                        float pct = (t - fr[i].Time) / (fr[i + 1].Time - fr[i].Time);
+                        r = (fr[i].R + (fr[i + 1].R - fr[i].R) * pct) * m[0];
+                        g = (fr[i].G + (fr[i + 1].G - fr[i].G) * pct) * m[1];
+                        b = (fr[i].B + (fr[i + 1].B - fr[i].B) * pct) * m[2];
+                        a = (fr[i].A + (fr[i + 1].A - fr[i].A) * pct) * m[3];
+                    }
+                    else // one 4-float bezier per channel; insane controls are corrupt tool output
+                    {
+                        float[] cv = fr[i].Curve!;
+                        r = Ease(fr[i].Time, fr[i].R, fr[i + 1].Time, fr[i + 1].R, cv, 0, t) * m[0];
+                        g = Ease(fr[i].Time, fr[i].G, fr[i + 1].Time, fr[i + 1].G, cv, 4, t) * m[1];
+                        b = Ease(fr[i].Time, fr[i].B, fr[i + 1].Time, fr[i + 1].B, cv, 8, t) * m[2];
+                        a = Ease(fr[i].Time, fr[i].A, fr[i + 1].Time, fr[i + 1].A, cv, 12, t) * m[3];
+                    }
                 }
             }
+            if (tls.Rgb.Count > 0 && SampleRgb(tls.Rgb, t) is float[] rgb)
+            {
+                r = rgb[0] * m[0]; g = rgb[1] * m[1]; b = rgb[2] * m[2];
+            }
+            if (tls.Alpha.Count > 0 && SampleAlpha(tls.Alpha, t) is float alpha)
+                a = alpha * m[3];
         }
         return new float[] { r, g, b, a };
     }
 
     private static float[] Rgba(int c) => new float[]
         { (c >> 24 & 0xFF) / 255f, (c >> 16 & 0xFF) / 255f, (c >> 8 & 0xFF) / 255f, (c & 0xFF) / 255f };
+
+    // RGB and alpha timelines leave the other channels at setup. Null before
+    // the first key, so the caller keeps the setup colour.
+    private static float[]? SampleRgb(List<SkelReader.FrameRgb> fr, float t)
+    {
+        int i = fr.Count - 1;
+        while (i > 0 && fr[i].Time > t) i--;
+        if (t < fr[0].Time) return null;
+        if (i == fr.Count - 1 || fr[i].Curve?.Length == 0)
+            return new[] { fr[i].R, fr[i].G, fr[i].B };
+        if (fr[i].Curve == null)
+        {
+            float pct = (t - fr[i].Time) / (fr[i + 1].Time - fr[i].Time);
+            return new[]
+            {
+                fr[i].R + (fr[i + 1].R - fr[i].R) * pct,
+                fr[i].G + (fr[i + 1].G - fr[i].G) * pct,
+                fr[i].B + (fr[i + 1].B - fr[i].B) * pct,
+            };
+        }
+        float[] cv = fr[i].Curve!;
+        return new[]
+        {
+            Ease(fr[i].Time, fr[i].R, fr[i + 1].Time, fr[i + 1].R, cv, 0, t),
+            Ease(fr[i].Time, fr[i].G, fr[i + 1].Time, fr[i + 1].G, cv, 4, t),
+            Ease(fr[i].Time, fr[i].B, fr[i + 1].Time, fr[i + 1].B, cv, 8, t),
+        };
+    }
+
+    private static float? SampleAlpha(List<SkelReader.FrameAlpha> fr, float t)
+    {
+        int i = fr.Count - 1;
+        while (i > 0 && fr[i].Time > t) i--;
+        if (t < fr[0].Time) return null;
+        if (i == fr.Count - 1 || fr[i].Curve?.Length == 0) return fr[i].A;
+        if (fr[i].Curve == null) return fr[i].A + (fr[i + 1].A - fr[i].A) * ((t - fr[i].Time) / (fr[i + 1].Time - fr[i].Time));
+        return Ease(fr[i].Time, fr[i].A, fr[i + 1].Time, fr[i + 1].A, fr[i].Curve!, 0, t);
+    }
 
     // Samples the key value at t, or null before the first frame (the
     // caller then keeps setup). Stepped holds the key; bezier bends time.

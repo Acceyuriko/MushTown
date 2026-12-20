@@ -6,7 +6,8 @@ namespace MushTown.Client;
 // changes anything, so the old map stays and the menu can retry cleanly.
 internal static class MapLoader
 {
-    internal sealed record LoadedMap(MapData Map, List<int> Layers, FootholdItem SpawnGround, List<List<int>> PortalDelays);
+    internal sealed record LoadedMap(MapData Map, List<int> Layers, FootholdItem SpawnGround, List<List<int>> PortalDelays,
+        Dictionary<string, SpineData> Spines);
 
     internal static LoadedMap Load(string assetsDir, int mapId)
     {
@@ -30,6 +31,23 @@ internal static class MapLoader
         if (map.Info.Bgm == "" || (map.MiniMap.Image != "" && (map.MiniMap.Width <= 0 || map.MiniMap.Height <= 0
             || map.MiniMap.ArtW <= 0 || map.MiniMap.ArtH <= 0)))
             throw new InvalidDataException($"map {mapId} is stale: re-run export");
-        return new LoadedMap(map, layers, spawnGround, portalDelays);
+        // Map Spine clips are read and checked before the map commits. The
+        // client shares these parsed clips with its per-map page cache.
+        var spines = new Dictionary<string, SpineData>();
+        foreach (string rel in map.Backs.Select(b => b.Spine).Concat(map.Objs.Select(o => o.Spine))
+                     .OfType<string>().Distinct())
+        {
+            string path = Path.Combine(assetsDir, rel);
+            if (!File.Exists(path)) throw new InvalidDataException($"map {mapId}: missing spine {rel}");
+            var data = MushTownGame.LoadJson<SpineData>(path);
+            if (data.Fps <= 0 || data.Slots.Count == 0 || data.Slots[0].Frames.Count == 0)
+                throw new InvalidDataException($"map {mapId}: bad spine {rel}");
+            string dir = Path.GetDirectoryName(path)!;
+            foreach (string page in data.Pages)
+                if (!File.Exists(Path.Combine(dir, page)))
+                    throw new InvalidDataException($"map {mapId}: missing spine page {page} for {rel}");
+            spines[rel] = data;
+        }
+        return new LoadedMap(map, layers, spawnGround, portalDelays, spines);
     }
 }

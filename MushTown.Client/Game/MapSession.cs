@@ -12,6 +12,7 @@ internal sealed class MapSession : Component
     internal int Id { get; private set; }
     internal List<int> Layers { get; private set; } = null!;
     internal FootholdItem SpawnGround { get; private set; } = null!;
+    internal Dictionary<string, SpineData> Spines { get; private set; } = new();
     internal List<PortalComp> Portals { get; private set; } = new(); // the draw list, aligned with Map.Portals: the anim state lives in the comps
     internal List<NpcArt> NpcArts { get; private set; } = new(); // live NPC views, one per spawn
     internal GameObject Furniture { get; private set; } = new(); // rebuilt per map: portal + NPC children
@@ -26,6 +27,7 @@ internal sealed class MapSession : Component
         mover.Map = map; // the feet read the same ground
         Layers = loaded.Layers;
         SpawnGround = loaded.SpawnGround;
+        Spines = loaded.Spines;
         world.RemoveChild(Furniture); // old furniture leaves with the old map (first load: never added, false)
         Furniture = new GameObject();
         Portals = new List<PortalComp>();

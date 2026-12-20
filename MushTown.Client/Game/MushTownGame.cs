@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Text.Json;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
@@ -35,6 +36,10 @@ public partial class MushTownGame : Game
     private readonly SkillEffects _effects; // the effect nodes, their pools and their draws (Rope Lift's cancel and the event handlers stay here)
 
     private readonly MapSession _mapSession = new();
+    private MapSpineSet? _mapSpines; // current map only; disposed on every map switch
+    private long _mapLoadAt;
+    private bool _mapFirstFrameLogged;
+    private double _mapSpineStartMs;
     private readonly Dictionary<(int skin, string action), CharaData> _charas = new();
     private readonly Dictionary<(string img, string action), CharaData> _gear = new();
     private readonly Dictionary<(string img, string action), CharaData> _hairs = new();
@@ -352,10 +357,18 @@ public partial class MushTownGame : Game
     // every map switch; textures load separately (see LoadMapTextures).
     private void LoadMapData(int mapId)
     {
+        _mapLoadAt = Stopwatch.GetTimestamp();
+        int oldMap = _mapSession.Id;
         var loaded = MapLoader.Load(_assetsDir, mapId); // a bad map throws here: nothing below has run
         // all checks passed: commit everything at once, so a bad map leaves
         // the old map untouched and the menu can retry cleanly
         _mapSession.Commit(loaded, mapId, _world, _mover, id => new LifeStand { Game = this, Kind = 0, Id = id });
+        if (_mapSpines != null)
+            Console.WriteLine($"mapspine switch {oldMap} -> {mapId}: before {_mapSpines.PageCount} pages, " +
+                              $"{_mapSpines.PageBytes / 1048576.0:F1} MB");
+        _mapSpines?.Dispose();
+        _mapSpines = null;
+        _mapFirstFrameLogged = false;
         // the minimap window is sized by this map and shows its mark: rebuild it
         _minimap.Dirty = true;
         EndTalkAndCheckNpcs(); // NPCs are static per map (talk ends with the map)
@@ -435,6 +448,7 @@ public partial class MushTownGame : Game
     private void LoadWorldAssets()
     {
         LoadFramesNow(EntryTextures()); // the map, the NPCs and the player's own look: decoded and uploaded now
+        LoadMapSpines();
         SubmitGameSkillTextures(); // the skill frames not loaded above: the background loader fills them in
     }
 
@@ -458,9 +472,9 @@ public partial class MushTownGame : Game
                 if (pet != null)
                     foreach (var frames in PetArtOf(pet.ItemId).Actions.Values)
                         foreach (var frame in frames) Add(frame.Image);
-        foreach (var item in _mapSession.Map.Backs) Add(item.Image);
-        foreach (var item in _mapSession.Map.Tiles) Add(item.Image);
-        foreach (var item in _mapSession.Map.Objs) Add(item.Image);
+        foreach (var item in _mapSession.Map.Backs) if (item.Image != "") Add(item.Image);
+        foreach (var item in _mapSession.Map.Tiles) if (item.Image != "") Add(item.Image);
+        foreach (var item in _mapSession.Map.Objs) if (item.Image != "") Add(item.Image);
         foreach (var item in _mapSession.Map.Portals) foreach (var f in item.Frames) Add(f.Image);
         if (_mapSession.Map.MiniMap.Image != "") Add(_mapSession.Map.MiniMap.Image); // a map without a WZ miniMap has none
         return list;
@@ -476,11 +490,25 @@ public partial class MushTownGame : Game
     private void LoadMapTextures()
     {
         // textures stay cached across maps (the map list is small, bounded); nothing unloads
-        foreach (var item in _mapSession.Map.Backs) LoadTexture(item.Image);
-        foreach (var item in _mapSession.Map.Tiles) LoadTexture(item.Image);
-        foreach (var item in _mapSession.Map.Objs) LoadTexture(item.Image);
+        foreach (var item in _mapSession.Map.Backs) if (item.Image != "") LoadTexture(item.Image);
+        foreach (var item in _mapSession.Map.Tiles) if (item.Image != "") LoadTexture(item.Image);
+        foreach (var item in _mapSession.Map.Objs) if (item.Image != "") LoadTexture(item.Image);
         foreach (var item in _mapSession.Map.Portals) foreach (var f in item.Frames) LoadTexture(f.Image);
         if (_mapSession.Map.MiniMap.Image != "") LoadTexture(_mapSession.Map.MiniMap.Image);
+        // --shot loads lazily on its first draw; live maps load inside the map-change beat.
+        if (_shot.Path == null) LoadMapSpines();
+    }
+
+    // Parse-free map Spine load: MapLoader already read the clips; this only
+    // uploads the current map's shared page textures.
+    private void LoadMapSpines()
+    {
+        if (_mapSpines != null || _mapSession.Spines.Count == 0) return;
+        _mapSpines = new MapSpineSet(GraphicsDevice, _assetsDir, _mapSession.Spines);
+        _mapSpineStartMs = _shot.Path != null ? 0 : _timeMs;
+        Console.WriteLine($"mapspine {_mapSession.Id}: {_mapSpines.RigCount} rigs, {_mapSpines.PageCount} pages, " +
+                          $"{_mapSpines.PageBytes / 1048576.0:F1} MB, pages {_mapSpines.LoadMs:F1} ms, " +
+                          $"map load to pages ready {(Stopwatch.GetElapsedTime(_mapLoadAt)).TotalMilliseconds:F1} ms");
     }
 
     protected override void Update(GameTime gameTime) => UpdateFrame(gameTime, Keyboard.GetState, Mouse.GetState);
@@ -766,6 +794,11 @@ public partial class MushTownGame : Game
         DrawBase();
         if (_screen == Screen.Game) DrawGameLayers();
         GraphicsDevice.SetRenderTarget(null);
+        if (_screen == Screen.Game && !_mapFirstFrameLogged)
+        {
+            _mapFirstFrameLogged = true;
+            Console.WriteLine($"map first frame {_mapSession.Id}: {Stopwatch.GetElapsedTime(_mapLoadAt).TotalMilliseconds:F1} ms since LoadMapData");
+        }
 
         if (_shot.Path == null)
         {

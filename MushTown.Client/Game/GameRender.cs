@@ -9,6 +9,7 @@ public partial class MushTownGame
 {
     private void DrawScene()
     {
+        LoadMapSpines(); // --shot: loaded here before the first frame; live maps already have it
         // sky colour: only visible where the map's own backgrounds do not reach
         GraphicsDevice.Clear(new Color(120, 170, 210));
 
@@ -138,7 +139,13 @@ public partial class MushTownGame
         // layers are drawn 0 first; inside one layer objects come before tiles
         foreach (int layer in _mapSession.Layers)
         {
-            foreach (var item in _mapSession.Map.Objs) { if (item.Layer == layer) DrawTexture(item.Image, item.X, item.Y, item.Flip); }
+            foreach (var item in _mapSession.Map.Objs)
+            {
+                if (item.Layer != layer) continue;
+                if (item.Spine != null)
+                    _mapSpines!.Draw(_spriteBatch, item.Spine, item.X, item.Y, item.Flip, MapSpineTime, _camera.X, _camera.Y);
+                else DrawTexture(item.Image, item.X, item.Y, item.Flip);
+            }
             foreach (var item in _mapSession.Map.Tiles) { if (item.Layer == layer) DrawTexture(item.Image, item.X, item.Y, false); }
         }
 
@@ -164,6 +171,17 @@ public partial class MushTownGame
     // camera rect.
     private void DrawBack(BackItem b)
     {
+        if (b.Spine != null)
+        {
+            var bounds = _mapSpines!.Bounds(b.Spine);
+            if (b.Flip) bounds = new Rectangle(-bounds.Right, bounds.Top, bounds.Width, bounds.Height);
+            var (spineX, spineY, tileCx, tileCy, tileLeft, tileRight, tileTop, tileBottom) =
+                SceneMath.BackLayout(b, bounds.X, bounds.Y, bounds.Width, bounds.Height,
+                    _camera.X, _camera.Y, GameWidth, GameHeight, _timeMs);
+            _mapSpines.DrawTiled(_spriteBatch, b.Spine, spineX, spineY, b.Flip, MapSpineTime, _camera.X, _camera.Y,
+                tileLeft, tileRight, tileCx, tileTop, tileBottom, tileCy);
+            return;
+        }
         var tex = _textures[b.Image];
         var (x, y, cx, cy, left, right, top, bottom) =
             SceneMath.BackLayout(b, tex.Width, tex.Height, _camera.X, _camera.Y, GameWidth, GameHeight, _timeMs);
@@ -172,6 +190,8 @@ public partial class MushTownGame
             for (int i = left; i < right; i++)
                 DrawTexture(b.Image, x + i * cx, y + j * cy, b.Flip);
     }
+
+    private double MapSpineTime => _shot.Path != null ? _shot.MapMs : _timeMs - _mapSpineStartMs;
 
     // Ethereal Form: the whole avatar is see-through, about 40% opaque (FadeAlpha, by eye from the KMS video 99p1TAzs_4c). The parts of an avatar are separate sprites, so each one drawn at 40% would show through where
     // they overlap: the avatar is drawn opaque alone onto a clear target (FadeBlend keeps the alpha right) and the target is laid on the scene once at FadeAlpha. The name tag is not part of it and stays opaque.

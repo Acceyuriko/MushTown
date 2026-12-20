@@ -24,14 +24,21 @@ public static class SceneMath
     // of following the camera (SceneRendering.cs:816-824).
     public static (int X, int Y, int Cx, int Cy, int Left, int Right, int Top, int Bottom) BackLayout(
         BackItem b, int imgW, int imgH, int cameraX, int cameraY, int viewW, int viewH, double timeMs)
+        => BackLayout(b, 0, 0, imgW, imgH, cameraX, cameraY, viewW, viewH, timeMs);
+
+    // The same layout for a Spine rig: X/Y is the skeleton origin and the
+    // bounds are its first-frame rectangle relative to it (y down).
+    public static (int X, int Y, int Cx, int Cy, int Left, int Right, int Top, int Bottom) BackLayout(
+        BackItem b, int boundsLeft, int boundsTop, int boundsWidth, int boundsHeight,
+        int cameraX, int cameraY, int viewW, int viewH, double timeMs)
     {
         var (tileH, tileV, scrollH, scrollV) = BackTileMode(b.Type);
 
         int cx = b.Cx, cy = b.Cy;
         if ((tileH || tileV) && (cx == 0 || cy == 0))
         {
-            if (cx == 0) cx = imgW;
-            if (cy == 0) cy = imgH;
+            if (cx == 0) cx = boundsWidth;
+            if (cy == 0) cy = boundsHeight;
         }
 
         float centerX = cameraX + viewW / 2f;
@@ -42,13 +49,13 @@ public static class SceneMath
         int left = 0, right = 1, top = 0, bottom = 1;
         if (tileH && cx > 0)
         {
-            left = (int)Math.Floor((cameraX - x - imgW) / (float)cx) - 1;
-            right = (int)Math.Ceiling((cameraX + viewW - x) / (float)cx) + 2;
+            left = (int)Math.Floor((cameraX - x - boundsLeft - boundsWidth) / (float)cx) - 1;
+            right = (int)Math.Ceiling((cameraX + viewW - x - boundsLeft) / (float)cx) + 2;
         }
         if (tileV && cy > 0)
         {
-            top = (int)Math.Floor((cameraY - y - imgH) / (float)cy) - 1;
-            bottom = (int)Math.Ceiling((cameraY + viewH - y) / (float)cy) + 2;
+            top = (int)Math.Floor((cameraY - y - boundsTop - boundsHeight) / (float)cy) - 1;
+            bottom = (int)Math.Ceiling((cameraY + viewH - y - boundsTop) / (float)cy) + 2;
         }
 
         return (x, y, cx, cy, left, right, top, bottom);

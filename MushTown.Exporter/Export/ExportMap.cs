@@ -1,5 +1,6 @@
 using System.Diagnostics.CodeAnalysis;
 using System.Globalization;
+using System.Security.Cryptography;
 using MushTown.Shared;
 using WzComparerR2.WzLib;
 
@@ -11,6 +12,10 @@ public static partial class Export
     // W6 exports the Maple Island chain. Every map must resolve here: WZ dir
     // rule is not id/1e8, so FindMapImg searches Map0..Map9.
     private static readonly int[] MapIds = ExportList.Load("maps");
+
+    // The five empty maps whose backgrounds and objects are Spine rigs. Other
+    // maps still skip their Spine nodes: this ticket exports only these five.
+    private static readonly HashSet<int> MapSpineIds = new() { 410007670, 410013608, 410013709, 993277350, 993297000 };
 
     // The margins of the official camera bounds: the x range sits 10 px
     // inside the ground and the top 360 px above the top foothold. The
@@ -501,6 +506,8 @@ public static partial class Export
 
         int missing = 0;     // an image we should have read but could not: export fails
         int unsupported = 0; // Spine/ani node: has no png by design, only printed
+        int spineRigs = 0;
+        var spinePages = new Dictionary<string, string>(); // page node path -> content-hash png name
 
         // back
         var back = scene.Nodes["back"];
@@ -512,12 +519,45 @@ public static partial class Export
                 string bS = Str(b, "bS");
                 if (bS == "") continue; // a blank placeholder entry (no background set)
                 // Spine backgrounds (ani 2, the node lives in Back\{bS}.img\spine):
-                // the client draws no Spine map background yet, skip like an
-                // unsupported obj (no png by design, only printed)
+                // only the five empty maps export them; the rest stay skipped.
                 if (Int(b, "ani") == 2)
                 {
-                    unsupported++;
-                    Console.WriteLine($"  unsupported Back/{bS}.img/spine/{no} (spine background)");
+                    if (!MapSpineIds.Contains(mapId))
+                    {
+                        unsupported++;
+                        Console.WriteLine($"  unsupported Back/{bS}.img/spine/{no} (spine background)");
+                        continue;
+                    }
+                    string spineNo = b.Nodes["spineNo"]?.GetValueEx<int?>(null) is int sn ? $"spine{sn}" : "spine";
+                    string spinePath = $@"Map\Back\{bS}.img\{spineNo}\{no}";
+                    var spineNode = WzNodeUtil.ResolveUol(root.Find(spinePath));
+                    if (!TryFindMapSpine(spineNode, out var spineHolder, out var spineSkel))
+                    {
+                        missing++;
+                        Console.WriteLine($"  missing {spinePath} (spine skeleton/atlas not found)");
+                        continue;
+                    }
+                    if (!ExportMapSpine(root, spineHolder, spineSkel, b, mapId, outDir, saved, spinePages, ref spineRigs,
+                            out string spineRef, out string error))
+                    {
+                        missing++;
+                        Console.WriteLine($"  missing {spinePath} ({error})");
+                        continue;
+                    }
+                    map.Backs.Add(new BackItem
+                    {
+                        X = Int(b, "x"),
+                        Y = Int(b, "y"),
+                        Image = "",
+                        Spine = spineRef,
+                        Front = Int(b, "front") != 0,
+                        Flip = Int(b, "f") != 0,
+                        Type = Int(b, "type"),
+                        Cx = Int(b, "cx"),
+                        Cy = Int(b, "cy"),
+                        Rx = Int(b, "rx"),
+                        Ry = Int(b, "ry")
+                    });
                     continue;
                 }
                 // ani backs keep frames under ani\{no}; like objs, W6 freezes frame 0
@@ -603,6 +643,28 @@ public static partial class Export
                     var (png, origin) = WzNodeUtil.ReadCanvas(root, frame);
                     if (png == null)
                     {
+                        if (MapSpineIds.Contains(mapId) &&
+                            TryFindMapSpine(frame, out var spineHolder, out var spineSkel))
+                        {
+                            if (!ExportMapSpine(root, spineHolder, spineSkel, o, mapId, outDir, saved, spinePages,
+                                    ref spineRigs, out string spineRef, out string error))
+                            {
+                                missing++;
+                                Console.WriteLine($"  missing {path} ({error})");
+                                continue;
+                            }
+                            map.Objs.Add(new ObjItem
+                            {
+                                X = Int(o, "x"),
+                                Y = Int(o, "y"),
+                                Image = "",
+                                Spine = spineRef,
+                                Flip = Int(o, "f") != 0,
+                                Layer = layerNo,
+                                Z = Int(o, "z")
+                            });
+                            continue;
+                        }
                         var first = frame.Nodes["0"];
                         if (first == null)
                         {
@@ -642,5 +704,112 @@ public static partial class Export
             return null;
         }
         return map;
+    }
+
+    // A Spine map node is either the skeleton file itself (a raw .skel under
+    // its holder folder) or a container holding the .skel/.json. The holder
+    // folder also holds the atlas and the page images.
+    private static bool TryFindMapSpine(Wz_Node? node, out Wz_Node holder, out Wz_Node skeleton)
+    {
+        holder = null!;
+        skeleton = null!;
+        node = WzNodeUtil.ResolveUol(node);
+        if (node == null) return false;
+        if (node.Text.EndsWith(".skel", StringComparison.OrdinalIgnoreCase) ||
+            node.Text.EndsWith(".json", StringComparison.OrdinalIgnoreCase))
+        {
+            if (node.ParentNode == null) return false;
+            holder = node.ParentNode;
+            skeleton = node;
+            return true;
+        }
+        var child = node.Nodes.Cast<Wz_Node>()
+            .FirstOrDefault(n => n.Text.EndsWith(".skel", StringComparison.OrdinalIgnoreCase) ||
+                                 n.Text.EndsWith(".json", StringComparison.OrdinalIgnoreCase));
+        if (child == null) return false;
+        holder = node;
+        skeleton = child;
+        return true;
+    }
+
+    // One map rig: select the map item's animation (or the setup pose), bake
+    // the chosen animation, write its JSON and content-hashed pages.
+    private static bool ExportMapSpine(WzRoot root, Wz_Node holder, Wz_Node skeleton, Wz_Node mapItem,
+        int mapId, string outDir, HashSet<string> saved, Dictionary<string, string> pageCache, ref int rigIndex,
+        out string spineRef, out string error)
+    {
+        spineRef = "";
+        error = "";
+        string stem = Path.GetFileNameWithoutExtension(skeleton.Text);
+        var atlasNode = FindSpineChild(holder, stem, ".atlas") ?? FindSpineChild(holder.ParentNode, stem, ".atlas");
+        if (atlasNode?.Value is not string atlasText)
+        {
+            error = "atlas missing";
+            return false;
+        }
+        SkelReader.Rig rig;
+        if (skeleton.Value is Wz_RawData raw)
+        {
+            var buffer = new byte[raw.Length];
+            raw.CopyTo(buffer, 0);
+            rig = SkelReader.Read(buffer);
+        }
+        else if (skeleton.Value is string jsonText) rig = JsonSkelReader.Read(jsonText);
+        else
+        {
+            error = "skeleton has no data";
+            return false;
+        }
+        var atlas = Atlas.Parse(atlasText);
+        string animation = Str(mapItem, "spineAni");
+        var baked = RigBaker.Bake(rig, atlas, 0, 0, 1, animation);
+        string spineDir = Path.Combine(outDir, "mapspine", mapId.ToString(CultureInfo.InvariantCulture));
+        Directory.CreateDirectory(spineDir);
+        var pages = new List<string>(atlas.Pages.Count);
+        foreach (var page in atlas.Pages)
+        {
+            var pageNode = holder.Nodes[page.Name] ?? holder.ParentNode?.Nodes[page.Name];
+            if (pageNode == null)
+            {
+                error = $"page {page.Name} missing";
+                return false;
+            }
+            string key = pageNode.FullPath;
+            if (!pageCache.TryGetValue(key, out string? pageFile))
+            {
+                var (png, _) = WzNodeUtil.ReadCanvas(root, pageNode);
+                if (png == null)
+                {
+                    error = $"page {page.Name} has no image";
+                    return false;
+                }
+                pageFile = SaveHashedPage(png, spineDir, saved);
+                pageCache[key] = pageFile;
+            }
+            pages.Add(pageFile);
+        }
+        string rigFile = $"{rigIndex++}.json";
+        File.WriteAllText(Path.Combine(spineDir, rigFile), RigBaker.ToJson(baked with { Pages = pages }));
+        spineRef = $"mapspine/{mapId}/{rigFile}";
+        return true;
+    }
+
+    // The atlas node is named "atlas" in binary rigs, "<rig>.atlas" in JSON
+    // rigs; the suffix picks the node.
+    private static Wz_Node? FindSpineChild(Wz_Node? folder, string stem, string extension) =>
+        folder?.Nodes[extension.TrimStart('.')] ?? folder?.Nodes[stem + extension];
+
+    // A page is named by the SHA-256 of its PNG bytes, so equal pages stored
+    // under different rigs export once and the client shares one texture.
+    private static string SaveHashedPage(Wz_Png png, string dir, HashSet<string> saved)
+    {
+        using var bitmap = png.ExtractPng();
+        using var stream = new MemoryStream();
+        bitmap.Save(stream, System.Drawing.Imaging.ImageFormat.Png);
+        byte[] bytes = stream.ToArray();
+        string name = Convert.ToHexString(SHA256.HashData(bytes)).ToLowerInvariant() + ".png";
+        string path = Path.Combine(dir, name);
+        if (saved.Add(path)) File.WriteAllBytes(path, bytes);
+        return name;
     }
 }

@@ -77,6 +77,23 @@ public class SceneMathTests
         Assert.AreEqual(50, l.Cy);
     }
 
+    // A Spine rig's X/Y is its origin, so tiling reads the rig's own bounds
+    // and not an image rectangle starting at X/Y.
+    [TestMethod]
+    public void BackLayout_SpineBoundsDriveTiling()
+    {
+        var b = new BackItem { Type = 1, Cx = 20, Rx = -100, Ry = -100 };
+        var l = SceneMath.BackLayout(b, -50, -10, 100, 20, 370, -203, ViewW, ViewH, 0);
+        Assert.AreEqual(0, l.X);
+        Assert.AreEqual(0, l.Y);
+        Assert.AreEqual(20, l.Cx);
+        Assert.AreEqual(20, l.Cy); // the bounds height fills the unset vertical step
+        Assert.AreEqual(15, l.Left);
+        Assert.AreEqual(92, l.Right);
+        Assert.AreEqual(0, l.Top);
+        Assert.AreEqual(1, l.Bottom);
+    }
+
     [TestMethod]
     public void BackLayout_NoTiling_DrawsOnce()
     {

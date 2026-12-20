@@ -12,6 +12,8 @@ public partial class MushTownGame
     protected override void UnloadContent()
     {
         _perfLog?.Dispose(); // --perf: flush and close the run's perf log
+        _mapSpines?.Dispose();
+        _mapSpines = null;
         if (_ui != null) _ui.Dispose(); // Initialize may have thrown before LoadMenuContent ran
         if (_pixel != null) _pixel.Dispose();
         _resources.DisposeFallback();
@@ -114,6 +116,7 @@ public partial class MushTownGame
         _loading.Clear();
         _screen = Screen.Game;
         BuildGameScene();
+        LoadMapSpines();
         _bgmAfterFrame = true; // the map's track plays after the first game frame: reading the whole wav now would hold the world back
         _gameFrameDrawn = false; // this entry's BGM has not seen a game frame yet (the flag may still be set from the last one)
         SubmitGameSkillTextures(); // every other skill frame: the background loader fills them in

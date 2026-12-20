@@ -140,7 +140,7 @@ public static class JsonSkelReader
         if (map.TryGetProperty("slots", out var sm))
             foreach (var s in sm.EnumerateObject())
             {
-                var tls = new SkelReader.SlotTls(new(), new(), new());
+                var tls = new SkelReader.SlotTls(new(), new(), new(), new(), new());
                 if (s.Value.TryGetProperty("attachment", out var at))
                     foreach (var fr in at.EnumerateArray())
                         tls.Attach.Add((Num(fr, "time", 0),

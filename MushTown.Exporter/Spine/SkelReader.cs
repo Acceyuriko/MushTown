@@ -102,6 +102,8 @@ public sealed class SkelReader
     public sealed record Frame2(float Time, float X, float Y, float[]? CurveX, float[]? CurveY);
 
     public sealed record FrameRgba(float Time, float R, float G, float B, float A, float[]? Curve); // null linear, empty stepped, 16 bezier
+    public sealed record FrameRgb(float Time, float R, float G, float B, float[]? Curve); // null linear, empty stepped, 12 bezier
+    public sealed record FrameAlpha(float Time, float A, float[]? Curve); // null linear, empty stepped, 4 bezier
     public sealed record FrameSeq(float Time, int Index, float Delay);
     public sealed record FrameDeform(float Time, int Start, float[] Verts, float[]? Curve);
 
@@ -113,7 +115,7 @@ public sealed class SkelReader
 
     public sealed record BoneTls(Dictionary<int, List<Frame1>> One, Dictionary<int, List<Frame2>> Two);
     public sealed record SlotTls(List<(float Time, string? Name)> Attach, List<FrameRgba> Rgba,
-        List<FrameSeq> Seq);
+        List<FrameRgb> Rgb, List<FrameAlpha> Alpha, List<FrameSeq> Seq);
 
     // ConstraintEnd is the last constraint timeline key: the animation lasts
     // at least that long even when nothing else is that late.
@@ -408,7 +410,7 @@ public sealed class SkelReader
             for (int i = 0, sn = ReadVarint(true); i < sn; i++)
             {
                 int slot = ReadVarint(true);
-                var tls = new SlotTls(new(), new(), new());
+                var tls = new SlotTls(new(), new(), new(), new(), new());
                 for (int j = 0, tn = ReadVarint(true); j < tn; j++)
                 {
                     int type = ReadByte(), frames = ReadVarint(true);
@@ -417,6 +419,10 @@ public sealed class SkelReader
                             tls.Attach.Add((ReadFloat(), ReadStringRef(table)));
                     else if (type == 1) // rgba
                         tls.Rgba.AddRange(ReadRgba(frames));
+                    else if (type == 2) // rgb
+                        tls.Rgb.AddRange(ReadRgb(frames));
+                    else if (type == 5) // alpha
+                        tls.Alpha.AddRange(ReadAlpha(frames));
                     else throw new InvalidDataException($"slot timeline type {type} at {_pos}");
                 }
                 slots[slot] = tls;
@@ -482,7 +488,7 @@ public sealed class SkelReader
                         else if (type == 1)
                         {
                             if (!slots.TryGetValue(slot, out var tls))
-                                slots[slot] = tls = new SlotTls(new(), new(), new());
+                                slots[slot] = tls = new SlotTls(new(), new(), new(), new(), new());
                             // 4.1 sequence frame: time, one BE int32 packing
                             // the mode (low nibble) and the sequence index.
                             for (int f = 0; f < frames; f++)
@@ -617,6 +623,64 @@ public sealed class SkelReader
                 cur = next;
             }
             else list.Add(Mk(cur, null));
+        }
+        return list;
+    }
+
+    private List<FrameRgb> ReadRgb(int frames)
+    {
+        var list = new List<FrameRgb>(frames);
+        ReadVarint(true); // bezier count
+        float time = ReadFloat();
+        float r = ReadByte() / 255f, g = ReadByte() / 255f, b = ReadByte() / 255f;
+        for (int f = 0; f < frames; f++)
+        {
+            if (f < frames - 1)
+            {
+                float time2 = ReadFloat();
+                float r2 = ReadByte() / 255f, g2 = ReadByte() / 255f, b2 = ReadByte() / 255f;
+                int curve = ReadByte();
+                float[]? c = null;
+                if (curve == 1) c = Array.Empty<float>(); // stepped
+                else if (curve == 2)
+                {
+                    c = new float[12]; // one 4-float bezier per channel
+                    for (int i = 0; i < 12; i++) c[i] = ReadFloat();
+                }
+                else if (curve != 0)
+                    throw new InvalidDataException($"rgb curve {curve} at {_pos}");
+                list.Add(new FrameRgb(time, r, g, b, c));
+                time = time2; r = r2; g = g2; b = b2;
+            }
+            else list.Add(new FrameRgb(time, r, g, b, null));
+        }
+        return list;
+    }
+
+    private List<FrameAlpha> ReadAlpha(int frames)
+    {
+        var list = new List<FrameAlpha>(frames);
+        ReadVarint(true); // bezier count
+        float time = ReadFloat(), a = ReadByte() / 255f;
+        for (int f = 0; f < frames; f++)
+        {
+            if (f < frames - 1)
+            {
+                float time2 = ReadFloat(), a2 = ReadByte() / 255f;
+                int curve = ReadByte();
+                float[]? c = null;
+                if (curve == 1) c = Array.Empty<float>(); // stepped
+                else if (curve == 2)
+                {
+                    c = new float[4];
+                    for (int i = 0; i < 4; i++) c[i] = ReadFloat();
+                }
+                else if (curve != 0)
+                    throw new InvalidDataException($"alpha curve {curve} at {_pos}");
+                list.Add(new FrameAlpha(time, a, c));
+                time = time2; a = a2;
+            }
+            else list.Add(new FrameAlpha(time, a, null));
         }
         return list;
     }

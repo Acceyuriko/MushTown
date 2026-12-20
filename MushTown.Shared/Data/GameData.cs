@@ -107,6 +107,11 @@ public sealed class BackItem
     public int Y { get; set; }
     public string Image { get; set; } = "";
 
+    // Baked map Spine clip under assets/ (null for an image background).
+    // X/Y are the skeleton origin, not the image top-left.
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? Spine { get; set; }
+
     // True when the background is drawn in front of the map and characters.
     public bool Front { get; set; }
 
@@ -146,6 +151,11 @@ public sealed class ObjItem
     public int X { get; set; }
     public int Y { get; set; }
     public string Image { get; set; } = "";
+
+    // Baked map Spine clip under assets/ (null for an image object).
+    // X/Y are the skeleton origin, not the image top-left.
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? Spine { get; set; }
 
     // Mirrored horizontally (WZ "f").
     public bool Flip { get; set; }
