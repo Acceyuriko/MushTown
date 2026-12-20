@@ -10,10 +10,16 @@ public sealed record ShotOptions
     public int Map { get; set; } = 10000; // --map
     public int MapMs { get; set; } // --mapms <ms>: the map Spine animations' time in a shot (0 = first frame)
     public int Spine { get; set; } // --spine <id>: preview that Boss Spine rig (0 = none)
-    public string? SpinePage { get; set; } // --spinepage <key>: preview that phase page instead of the main page
-    public string? SpineAnim { get; set; } // --anim <WZ action or skeleton animation>: preview that frame instead of the setup pose
-    public int? SpineMs { get; set; } // --ms <ms>: the previewed animation time (null = 0)
+    public string? SpinePage { get; set; } // --spinepage <key>: that phase page instead of the main page (--spine or --bossmob)
+    public string? SpineAnim { get; set; } // --anim <WZ action or skeleton animation>: the preview frame (--spine), or the staged action (--bossmob)
+    public int? SpineMs { get; set; } // --ms <ms>: the previewed/staged animation time (null = 0)
     public bool NoFlip { get; set; } // --noflip (with --spine and --anim): preview the setup flips, ignoring the flip timelines
+    public int BossMob { get; set; } // --bossmob <id>: stage that Spine mob in the map (0 = none)
+    public (int X, int Y)? BossAt { get; set; } // --bossat <x,y>: the staged mob's feet
+    public int? BossHp { get; set; } // --bosshp <1..100>: the staged mob's HP percent (null = 100)
+    public string? BossHide { get; set; } // --bosshide <slot[,slot...]>: hide these slots
+    public int BossMark { get; set; } // --bossmark <1..10>: Poison Chain mark layers over the staged mob
+    public long BossDmg { get; set; } // --bossdmg <n>: one real hit on the staged mob (a damage number; never kills)
     public int Travel { get; set; } // --travel <id>: travel to that map first (the world map travel)
     public string Action { get; set; } = "stand1"; // --action
     public int Frame { get; set; } // --frame

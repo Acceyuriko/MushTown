@@ -109,6 +109,36 @@ public sealed class BossSpineExportTests
     }
 
     [TestMethod]
+    public void Zakum8800102_MobJson_IsTheSpineMob()
+    {
+        string path = Path.Combine(Assets(), "mob", "8800102.json");
+        Assert.IsTrue(File.Exists(path), "missing 8800102 mob json: run `spineboss 8800102`");
+        var mob = JsonSerializer.Deserialize<MobData>(File.ReadAllText(path))!;
+
+        Assert.AreEqual(8800102, mob.MobId);
+        Assert.AreEqual("Chaos Zakum", mob.Name);
+        Assert.AreEqual(180, mob.Level);
+        Assert.AreEqual(2100000000, mob.MaxHp);
+        Assert.IsTrue(mob.Boss);
+        Assert.AreEqual(0, mob.Actions.Count, "Spine mobs do not carry per-frame actions");
+        Assert.IsNotNull(mob.Spine);
+        var spine = mob.Spine;
+        Assert.AreEqual("spineboss/8800102/rig.json", spine.Rig);
+        Assert.AreEqual("stand", spine.Idle);
+        Assert.AreEqual("stand", mob.Idle);
+        Assert.AreEqual(460f, spine.Width, 1e-4f);
+        Assert.AreEqual(401f, spine.Height, 1e-3f);
+        Assert.AreEqual(spine.Height, mob.BodyHeight, 1e-3f);
+        Assert.IsTrue(spine.NoFlip);
+        CollectionAssert.AreEqual(new[] { "", "3", "4" }, spine.Looks);
+        Assert.AreEqual(20, spine.Actions.Count);
+        Assert.AreEqual("06_attack_bust", spine.Actions["attack4"]);
+        Assert.AreEqual("07_die", spine.Actions["die1"]);
+        Assert.IsFalse(spine.Actions.ContainsKey("hit1"));
+        Assert.IsFalse(spine.Actions.ContainsKey("move"));
+    }
+
+    [TestMethod]
     public void Zakum8800102_DrawOrderOffsetsKeepTheirSign()
     {
         string dir = Path.Combine(Assets(), "spineboss", "8800102");

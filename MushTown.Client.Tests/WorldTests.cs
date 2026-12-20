@@ -80,6 +80,35 @@ public class WorldTests
     }
 
     [TestMethod]
+    public void BindBox_UsesCurrentFrameForNormalMobs_AndBodyWidthForSpine()
+    {
+        var data = new MobData();
+        data.Actions.Add(new MobAction
+        {
+            Name = "stand",
+            Frames = { new MobFrame { Image = "stand", Delay = 100, OriginX = 20 } },
+        });
+        data.Actions.Add(new MobAction
+        {
+            Name = "hit1",
+            Frames = { new MobFrame { Image = "hit", Delay = 300, OriginX = 45 } },
+        });
+        var mob = new GameObject().Add(new MobArt { Mob = 8641000, Data = data, X = 100.7f });
+        mob.SetAction("stand");
+        mob.SetBound(true);
+        Assert.AreEqual("hit1", mob.Action);
+        Assert.AreEqual(0, mob.Frame);
+        var box = MushTownGame.BindBox(mob, (int)Math.Floor(mob.X), mob.Frames[mob.Frame], 150);
+        Assert.AreEqual(55, box.Left, "the bind ring follows hit1 frame 0, not the idle frame");
+        Assert.AreEqual(150, box.Width);
+
+        var spine = new GameObject().Add(new MobArt { Mob = 8800102, X = -330.6f, BodyWidth = 460 });
+        var spineBox = MushTownGame.BindBox(spine, (int)Math.Floor(spine.X), null, 0);
+        Assert.AreEqual(-561, spineBox.Left);
+        Assert.AreEqual(460, spineBox.Width);
+    }
+
+    [TestMethod]
     public void MobTick_DeathMarksTheOwnerDeadOnTheLastFrame()
     {
         var m = Mob(Data(("stand", 2), ("hit1", 1), ("die1", 2)), "die1");

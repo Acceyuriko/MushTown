@@ -1,0 +1,153 @@
+using MushTown.Client;
+using MushTown.Shared;
+
+namespace MushTown.Client.Tests;
+
+// MobArt's optional Spine path: the rig's own actions and loops, a missing
+// hit1/move fallback, bind freezing, death, page selection and hidden slots.
+[TestClass]
+public sealed class MobSpineTests
+{
+    private static (MobArt Mob, BossSpineAnimator Animator) Make()
+    {
+        var rig = new SpineRigData { Width = 460, Height = 401, NoFlip = true };
+        rig.Bones.Add(new SpineRigBone { Name = "root", Parent = -1 });
+        rig.Slots.Add(new SpineRigSlot { Name = "body", Bone = 0 });
+        rig.Animations["01_stand"] = new SpineRigAnimation { Duration = 1f };
+        rig.Animations["06_attack_bust"] = new SpineRigAnimation { Duration = 30f };
+        rig.Animations["07_die"] = new SpineRigAnimation { Duration = 1.9f };
+        rig.Actions["stand"] = "01_stand";
+        rig.Actions["attack4"] = "06_attack_bust";
+        rig.Actions["die1"] = "07_die";
+        var data = new MobData
+        {
+            MobId = 8800102,
+            Spine = new MobSpine
+            {
+                Rig = "spineboss/8800102/rig.json",
+                Actions = new Dictionary<string, string>(rig.Actions),
+                Idle = "stand",
+                Width = 460,
+                Height = 401,
+                NoFlip = true,
+                Looks = new List<string> { "", "3", "4" },
+            },
+        };
+        var animator = new BossSpineAnimator(rig);
+        var mob = new GameObject().Add(new MobArt { Mob = 8800102, Data = data });
+        mob.InitSpine(animator);
+        return (mob, animator);
+    }
+
+    [TestMethod]
+    public void Idle_LoopsAndFillsTheRigSize()
+    {
+        var (mob, animator) = Make();
+        Assert.AreEqual("stand", mob.Action);
+        Assert.AreEqual("01_stand", animator.AnimationName);
+        Assert.AreEqual(460f, mob.BodyWidth);
+        Assert.AreEqual(401f, mob.BodyHeight);
+        mob.Update(2.5f);
+        Assert.AreEqual(0.5f, animator.Time, 1e-5f);
+        Assert.AreEqual("stand", mob.Action);
+        Assert.IsFalse(animator.Ended);
+    }
+
+    [TestMethod]
+    public void Hit1_Missing_KeepsTheCurrentAnimation()
+    {
+        var (mob, animator) = Make();
+        mob.Update(0.3f);
+        mob.SetAction("hit1");
+        Assert.AreEqual("stand", mob.Action);
+        Assert.AreEqual("01_stand", animator.AnimationName);
+        Assert.AreEqual(0.3f, animator.Time, 1e-5f);
+        mob.Update(0.2f);
+        Assert.AreEqual(0.5f, animator.Time, 1e-5f);
+    }
+
+    [TestMethod]
+    public void Move_Missing_PlaysTheIdleWithoutRestartingEveryTick()
+    {
+        var (mob, animator) = Make();
+        mob.SetAction("move");
+        Assert.AreEqual("move", mob.Action);
+        Assert.AreEqual("01_stand", animator.AnimationName);
+        mob.Update(0.25f);
+        mob.Update(0.25f);
+        Assert.AreEqual(0.5f, animator.Time, 1e-5f);
+    }
+
+    [TestMethod]
+    public void Attack_EndsBackAtIdle()
+    {
+        var (mob, animator) = Make();
+        mob.SetAction("attack4");
+        Assert.AreEqual("06_attack_bust", animator.AnimationName);
+        Assert.IsFalse(animator.Loop);
+        mob.Update(29f);
+        Assert.AreEqual("attack4", mob.Action);
+        mob.Update(1.5f);
+        Assert.AreEqual("stand", mob.Action);
+        Assert.AreEqual("01_stand", animator.AnimationName);
+    }
+
+    [TestMethod]
+    public void UnknownAction_FallsBackToIdle()
+    {
+        var (mob, animator) = Make();
+        mob.Update(0.4f);
+        mob.SetAction("skill9");
+        Assert.AreEqual("stand", mob.Action);
+        Assert.AreEqual("01_stand", animator.AnimationName);
+        Assert.AreEqual(0f, animator.Time, 1e-6f);
+    }
+
+    [TestMethod]
+    public void Die1_EndsTheOwner()
+    {
+        var (mob, animator) = Make();
+        mob.SetAction("die1");
+        Assert.AreEqual("07_die", animator.AnimationName);
+        mob.Update(1f);
+        Assert.IsFalse(mob.Owner.Dead);
+        mob.Update(1f);
+        Assert.IsTrue(animator.Ended);
+        Assert.IsTrue(mob.Owner.Dead);
+        Assert.AreEqual("die1", mob.Action);
+    }
+
+    [TestMethod]
+    public void Bind_FreezesAndResumesTheCurrentAnimation()
+    {
+        var (mob, animator) = Make();
+        mob.Update(0.25f);
+        mob.SetBound(true);
+        Assert.AreEqual("stand", mob.Action);
+        Assert.AreEqual("01_stand", animator.AnimationName);
+        mob.Update(5f);
+        Assert.AreEqual(0.25f, animator.Time, 1e-5f);
+        Assert.AreEqual(5000f, mob.BoundMs, 1e-3f);
+        mob.SetBound(false);
+        mob.Update(0.25f);
+        Assert.AreEqual(0.5f, animator.Time, 1e-5f);
+    }
+
+    [TestMethod]
+    public void PageAndSlots_FollowTheMobState()
+    {
+        var (mob, animator) = Make();
+        mob.Update(0.25f);
+        string animation = animator.AnimationName!;
+        float time = animator.Time;
+        mob.SetSpinePage("4");
+        Assert.AreEqual("4", mob.SpinePage);
+        Assert.AreEqual(animation, animator.AnimationName, "a page switch must not change the animation");
+        Assert.AreEqual(time, animator.Time, 1e-6f, "a page switch must not move the animation time");
+        mob.SetSpineSlot("body", false);
+        Assert.IsTrue(animator.IsSlotHidden(0));
+        Assert.AreEqual(time, animator.Time, 1e-6f);
+        Assert.ThrowsException<InvalidDataException>(() => mob.SetSpinePage("2"));
+        Assert.ThrowsException<InvalidDataException>(() => mob.SetSpineSlot("missing", false));
+    }
+}

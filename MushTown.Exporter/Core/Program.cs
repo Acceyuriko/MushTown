@@ -9,7 +9,7 @@ using MushTown.Exporter;
 //   raw      <Category> <path> <out>         save a raw-data node's bytes
 //   spine    <skel-file> [bone]              print a .skel rig's bones, slots, and timelines
 //   spinebake [id|all]                       bake ClassSelect rigs to assets/spine/
-//   spineboss [id|all] [OutDir]              read 2.1 Boss rigs to assets/spineboss/ (known: 8800102)
+//   spineboss [id|all] [OutDir]              read 2.1 Boss rigs and their mob data to assets/ (known: 8800102)
 //   uipng    [Category] <node-path> <out.png>   save one canvas as png
 //   export   [DataDir] [OutDir]               export map + character assets
 //   sound    [OutDir]                        export only the sounds

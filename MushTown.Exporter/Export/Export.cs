@@ -186,7 +186,7 @@ public static partial class Export
         }
         foreach (int mobId in BossSpineIds)
         {
-            if (!ExportBossSpine(baseRoot, mobId, outDir))
+            if (!ExportBossSpine(baseRoot, str, mobId, outDir))
             {
                 Environment.ExitCode = 1;
                 return;

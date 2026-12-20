@@ -21,22 +21,84 @@ public sealed class MobArt : Component
     public long Hp;
     public long MaxHp;
     public int ChainLayers; // the layers of Poison Chain's poison on it (0: none): the mark over its head says x<layers> (ChainPoisonEvent)
-    public string Action { get; private set; } = ""; // stand, move, hit1, die1
-    public List<MobFrame> Frames { get; private set; } = null!; // the frames of the current action: SetAction fills it
+    public string Action { get; private set; } = ""; // stand, move, hit1, die1 (Spine: the WZ action name)
+    public List<MobFrame> Frames { get; private set; } = null!; // the normal path's frames of the current action
     public int Frame;
     public float Timer;
+    internal BossSpineAnimator? Spine; // null for the normal frame path
+    public string SpinePage { get; private set; } = ""; // "" = main atlas page, otherwise a phaseAtlas key
+    public float BodyWidth; // the idle frame's width (filled on the first draw), or the Spine rig's width
+    private HashSet<string>? _spineLogged;
 
     // The idle is stand whenever the mob has that action (a single stand picture
     // stands still), and move only when it has no stand at all.
     public string Idle => Data.Idle;
+    public float BodyHeight => Data.BodyHeight;
 
     // One action at a time: the tick and the draw read the same list.
     public void SetAction(string action)
     {
+        if (Spine != null)
+        {
+            SetSpineAction(action);
+            return;
+        }
         Action = action;
         Frames = FramesOf(action);
         Frame = 0;
         Timer = 0;
+    }
+
+    internal void InitSpine(BossSpineAnimator animator)
+    {
+        Spine = animator;
+        BodyWidth = Data.Spine!.Width;
+        SetAction(Idle);
+    }
+
+    internal void SetSpinePage(string look)
+    {
+        if (Data.Spine == null || !Data.Spine.Looks.Contains(look))
+            throw new InvalidDataException($"mob {Mob} has no Spine look '{look}'");
+        SpinePage = look;
+    }
+
+    internal void SetSpineSlot(string slot, bool visible)
+    {
+        if (Spine == null) throw new InvalidDataException($"mob {Mob} is not a Spine mob");
+        Spine.SetSlotVisible(slot, visible);
+    }
+
+    private void SetSpineAction(string action)
+    {
+        var map = Data.Spine!.Actions;
+        if (!map.TryGetValue(action, out var animation))
+        {
+            if (action == "hit1")
+            {
+                LogMissingSpine(action, $"keeps {Action}");
+                return;
+            }
+            if (action == "move")
+            {
+                LogMissingSpine(action, $"uses {Idle}");
+                Action = "move"; // ApplyMove asks for move every tick: keep the name so the Idle does not restart
+                Spine!.PlayAnimation(map[Idle], true);
+                return;
+            }
+            LogMissingSpine(action, $"uses {Idle}");
+            action = Idle;
+            animation = map[Idle];
+        }
+        Action = action;
+        Spine!.PlayAnimation(animation, action is "stand" or "move");
+    }
+
+    private void LogMissingSpine(string action, string result)
+    {
+        _spineLogged ??= new HashSet<string>();
+        if (_spineLogged.Add(action))
+            Console.WriteLine($"spineboss mob {Mob}: no action '{action}', {result}");
     }
 
     private List<MobFrame> FramesOf(string action) =>
@@ -51,6 +113,7 @@ public sealed class MobArt : Component
         Bound = bound;
         BoundMs = 0;
         if (Owner.Dead) return;
+        if (Spine != null) return; // freeze and resume the current animation
         SetAction(bound ? "hit1" : Idle);
     }
 
@@ -63,6 +126,14 @@ public sealed class MobArt : Component
     public override void Update(float dt)
     {
         if (Bound) { BoundMs += dt * 1000f; return; } // the bound mob stays on hit1 frame 0; only its aura loops on
+        if (Spine != null)
+        {
+            Spine.Update(dt);
+            if (!Spine.Ended) return;
+            if (Action == "die1") { Owner.Dead = true; return; }
+            if (Action != Idle) SetAction(Idle);
+            return;
+        }
         Timer += dt * 1000f;
         while (Timer >= Frames[Frame].Delay)
         {

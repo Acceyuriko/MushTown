@@ -34,7 +34,7 @@ internal sealed class ServerAssets : Component
             throw new InvalidDataException($"mob {mobId} has bad stats (hp {mob.MaxHp}, def {mob.Def}, exp {mob.Exp})");
         if (mob.Touch < 0 || mob.Speed <= 0 || mob.Aggro < 0)
             throw new InvalidDataException($"mob {mobId} has bad ai stats (touch {mob.Touch}, speed {mob.Speed}, aggro {mob.Aggro})");
-        int bodyH = mob.Actions.FirstOrDefault(a => a.Name == "stand")?.Frames.FirstOrDefault()?.OriginY ?? 0;
+        int bodyH = (int)mob.BodyHeight;
         st = new MobStats(mob.MaxHp, mob.Def, mob.Exp, mob.Touch, mob.Speed, mob.Aggro, mob.Boss, mob.Level, mob.ElemAttr, bodyH, mob.MaxMp);
         _dropTables[mobId] = new DropTable(LoadDropTable(mobId)); // before the numbers are cached: a table that fails to load leaves nothing half done
         _stats[mobId] = st;

@@ -26,6 +26,7 @@ internal sealed class BossSpineAnimator
     private readonly float[]?[] _ffds;
     private readonly int[] _drawOrder;
     private readonly int[] _unchanged;
+    private readonly bool[] _hidden;
     private SpineRigAnimation? _animation;
     private float _time;
 
@@ -57,6 +58,7 @@ internal sealed class BossSpineAnimator
         _ffds = new float[]?[data.Slots.Count];
         _drawOrder = new int[data.Slots.Count];
         _unchanged = new int[data.Slots.Count];
+        _hidden = new bool[data.Slots.Count];
         Apply();
     }
 
@@ -69,6 +71,18 @@ internal sealed class BossSpineAnimator
             name = actionOrAnimation;
         if (name == null || !_data.Animations.TryGetValue(name, out var animation))
             throw new InvalidDataException($"spine rig has no action or animation '{actionOrAnimation}'");
+        PlayAnimation(animation, name, loop);
+    }
+
+    internal void PlayAnimation(string name, bool loop)
+    {
+        if (!_data.Animations.TryGetValue(name, out var animation))
+            throw new InvalidDataException($"spine rig has no animation '{name}'");
+        PlayAnimation(animation, name, loop);
+    }
+
+    private void PlayAnimation(SpineRigAnimation animation, string name, bool loop)
+    {
         _animation = animation;
         AnimationName = name;
         Loop = loop;
@@ -76,6 +90,17 @@ internal sealed class BossSpineAnimator
         Ended = false;
         Apply();
     }
+
+    // Slots hidden by name (the phase 3 body hides its baked arms). The set
+    // stays across animation changes and seeks; resetting a pose never clears it.
+    internal void SetSlotVisible(string name, bool visible)
+    {
+        int slot = _data.Slots.FindIndex(s => s.Name == name);
+        if (slot < 0) throw new InvalidDataException($"spine rig has no slot '{name}'");
+        _hidden[slot] = !visible;
+    }
+
+    internal bool IsSlotHidden(int slot) => _hidden[slot];
 
     internal void Update(float deltaSeconds) => Seek(_time + deltaSeconds);
 

@@ -38,6 +38,7 @@ public partial class MushTownGame : Game
     private readonly MapSession _mapSession = new();
     private MapSpineSet? _mapSpines; // current map only; disposed on every map switch
     private BossSpineRig? _bossSpine; // --spine preview rig; disposed with the game
+    private BossSpineAnimator? _bossSpineAnimator;
     private long _mapLoadAt;
     private bool _mapFirstFrameLogged;
     private double _mapSpineStartMs;
@@ -338,14 +339,16 @@ public partial class MushTownGame : Game
         if (_shot.Spine != 0)
         {
             _bossSpine = BossSpineRig.Load(GraphicsDevice,
-                Path.Combine(_assetsDir, "spineboss", _shot.Spine.ToString(), "rig.json"), _shot.SpinePage);
-            _bossSpine.IgnoreFlipTimelines = _shot.NoFlip;
+                Path.Combine(_assetsDir, "spineboss", _shot.Spine.ToString(), "rig.json"));
+            if (!_bossSpine.HasLook(_shot.SpinePage ?? ""))
+                throw new InvalidDataException($"spine rig {_shot.Spine} has no page '{_shot.SpinePage}'");
+            _bossSpineAnimator = new BossSpineAnimator(_bossSpine.Data) { IgnoreFlipTimelines = _shot.NoFlip };
             if (_shot.SpineAnim != null)
             {
-                _bossSpine.Play(_shot.SpineAnim, false);
-                _bossSpine.Seek((_shot.SpineMs ?? 0) / 1000f);
-                Console.WriteLine($"spineboss {_shot.Spine}: {_shot.SpineAnim} -> {_bossSpine.AnimationName} at " +
-                                  $"{_shot.SpineMs ?? 0} ms (duration {_bossSpine.Duration * 1000:F0} ms)");
+                _bossSpineAnimator.Play(_shot.SpineAnim, false);
+                _bossSpineAnimator.Seek((_shot.SpineMs ?? 0) / 1000f);
+                Console.WriteLine($"spineboss {_shot.Spine}: {_shot.SpineAnim} -> {_bossSpineAnimator.AnimationName} at " +
+                                  $"{_shot.SpineMs ?? 0} ms (duration {_bossSpineAnimator.Duration * 1000:F0} ms)");
             }
         }
 
@@ -839,7 +842,8 @@ public partial class MushTownGame : Game
         if (_bossSpine != null)
         {
             GraphicsDevice.Clear(new Color(60, 64, 72));
-            _bossSpine.Draw(GraphicsDevice, GameWidth / 2, GameHeight - 68);
+            _bossSpine.Draw(GraphicsDevice, _bossSpineAnimator!, _shot.SpinePage ?? "",
+                GameWidth / 2, GameHeight - 68, false);
         }
         else if (_loadBeat > 0)
             GraphicsDevice.Clear(Color.Black);

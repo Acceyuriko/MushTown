@@ -251,7 +251,24 @@ public sealed class BossSpineAnimatorTests
         Assert.AreEqual("anim", animator.AnimationName);
         animator.Play("anim", false);
         Assert.AreEqual("anim", animator.AnimationName);
+        animator.PlayAnimation("anim", false);
+        Assert.AreEqual("anim", animator.AnimationName);
         Assert.ThrowsException<InvalidDataException>(() => animator.Play("hit1", false));
+    }
+
+    [TestMethod]
+    public void SlotVisibility_StaysHiddenAcrossPlayAndSeek()
+    {
+        var animator = new BossSpineAnimator(Rig());
+        Assert.IsFalse(animator.IsSlotHidden(0));
+        animator.SetSlotVisible("body", false);
+        Assert.IsTrue(animator.IsSlotHidden(0));
+        animator.Play("stand", true);
+        animator.Seek(1f);
+        Assert.IsTrue(animator.IsSlotHidden(0));
+        animator.SetSlotVisible("body", true);
+        Assert.IsFalse(animator.IsSlotHidden(0));
+        Assert.ThrowsException<InvalidDataException>(() => animator.SetSlotVisible("missing", false));
     }
 
     [TestMethod]
@@ -272,6 +289,17 @@ public sealed class BossSpineAnimatorTests
         animator.IgnoreFlipTimelines = false;
         animator.Seek(2f);
         Assert.IsTrue(animator.Bones[0].FlipY);
+    }
+
+    [TestMethod]
+    public void NoFlip_DecidesFlip_AndMirroredVertexXIsAroundTheRoot()
+    {
+        Assert.IsFalse(BossSpineRig.ShouldFlip(true, true)); // NoFlip, facing right: no flip
+        Assert.IsFalse(BossSpineRig.ShouldFlip(false, true));
+        Assert.IsTrue(BossSpineRig.ShouldFlip(true, false));
+        Assert.IsFalse(BossSpineRig.ShouldFlip(false, false));
+        Assert.AreEqual(70f, BossSpineRig.VertexX(20f, 50, false));
+        Assert.AreEqual(30f, BossSpineRig.VertexX(20f, 50, true));
     }
 
     [TestMethod]

@@ -269,11 +269,37 @@ public sealed class MobData
     public int Aggro { get; set; } // chase range in x px (0 = never chases)
     public bool Boss { get; set; } // a boss: long grave, fat purse, wide touch, HP bar
     public List<MobAction> Actions { get; set; } = new();
+    public MobSpine? Spine { get; set; } // optional Spine rig; null for the normal per-frame path
 
     // The idle action: stand whenever the mob has one (a single picture stands
     // still), else move. A paused mob must not look like it is crawling.
     [JsonIgnore]
-    public string Idle => Actions.FirstOrDefault(a => a.Name == "stand") is { } ? "stand" : "move";
+    public string Idle => Spine != null ? Spine.Idle : (Actions.FirstOrDefault(a => a.Name == "stand") is { } ? "stand" : "move");
+
+    // The body height over the feet: the Spine rig's height, or the idle frame's origin.
+    // Floors, marks and hit points all read this instead of a current action's frame.
+    [JsonIgnore]
+    public float BodyHeight
+    {
+        get
+        {
+            if (Spine != null) return Spine.Height;
+            return Actions.FirstOrDefault(a => a.Name == Idle)?.Frames.FirstOrDefault()?.OriginY ?? 0;
+        }
+    }
+}
+
+// One exported Spine 2.1 mob: the rig it draws with, its WZ action names and
+// the body page keys ("" is the main atlas page, otherwise a phaseAtlas key).
+public sealed class MobSpine
+{
+    public string Rig { get; set; } = ""; // relative to assets/, e.g. spineboss/8800102/rig.json
+    public Dictionary<string, string> Actions { get; set; } = new(); // WZ action -> skeleton animation
+    public string Idle { get; set; } = "";
+    public float Width { get; set; }
+    public float Height { get; set; }
+    public bool NoFlip { get; set; }
+    public List<string> Looks { get; set; } = new();
 }
 
 // Drop kinds on the DropSpawn wire shape (mesos pay an amount, items an id+count).

@@ -15,6 +15,8 @@ public partial class MushTownGame
     private void SetupShotMobs()
     {
         StartLocalWorld();
+        foreach (var m in _mobs.Values)
+            if (m.Spine == null) InitBodyWidth(m); // the shot poses skills before its first world draw
         if (_shot.Screen == "settingsrates") _mapSession.Local!.Rates = WorldRates.Default;
         if (_shot.Job != 0) { _save ??= new SaveData(); (_save.Slots[_slot] ??= DemoChara()).Job = _shot.Job; } // --job on a stat shot: the demo plays that class
         if (_shot.CdSkip > 0) _save!.Slots[_slot]!.AbilityLines = new List<AbilityLine> { new() { Kind = AbilityKind.CooldownSkip, Value = _shot.CdSkip, Grade = PotentialGrade.Legendary } };
@@ -30,6 +32,7 @@ public partial class MushTownGame
         if (_shot.Aim > 0) _combat.Fighter.ArcaneStacks = _shot.Aim; // the demo stack count shows in the buff bar (no hit needed)
         RefreshStats();
         if (_shot.Screen == "stat200" || (_shot.Screen == null && _shot.Job != 0)) ClampPoolsToMax(); // shots never update: the new character's first frame is done here
+        if (_shot.BossMob != 0) { PoseBossMob(); return; } // a staged Spine mob in the map, with no world tick
         if (_shot.Timers >= 0) PoseTimers();
         if (_shot.Mark > 0) { PoseMarks(); return; } // --mark: pose the stacks over a mob, no cast
         if (_shot.Hit && _shot.DmgSkin is { } hitSkin) Chara!.DamageSkin = hitSkin; // --dmgskin: the --hit number reads the demo's own skin
@@ -781,6 +784,46 @@ public partial class MushTownGame
     private void RunShotAi()
     {
         for (int i = 0; i < _shot.Aiticks; i++) ShotTick(100);
+    }
+
+    // --bossmob <id> --bossat <x,y>: stage one Spine mob before the player and pose its rig. --at places the
+    // player's feet on the ground nearest below that height. --spinepage, --anim/--ms, --bosshide, --bossmark,
+    // --bosshp and --bossdmg read the same MobArt state T46 will drive. The damage is one real ApplyHit (never
+    // lethal here); a finished die1 is collected like any dead mob, so the shot named for the removal shows no mob.
+    private void PoseBossMob()
+    {
+        const int uid = 900001;
+        if (_shot.At is { } at)
+        {
+            _mover.X = at.X;
+            _mover.Ground = SceneMath.GroundBelow(_mapSession.Map.Footholds, at.X, at.Y ?? _mapSession.Map.Info.SpawnY)
+                ?? throw new InvalidDataException($"--bossmob found no ground at x {at.X}");
+            _mover.Y = SceneMath.FootholdY(_mover.Ground, at.X);
+            ResetMotion();
+        }
+        var data = LoadMob(_shot.BossMob);
+        if (data.Spine == null) throw new InvalidDataException($"--bossmob {_shot.BossMob} is not a Spine mob");
+        var atBoss = _shot.BossAt!.Value;
+        long maxHp = data.MaxHp;
+        long hp = Math.Max(1, (long)Math.Round(maxHp * ((_shot.BossHp ?? 100) / 100.0)));
+        ApplySpawn(uid, _shot.BossMob, atBoss.X, atBoss.Y, maxHp, hp);
+        var m = _mobs[uid];
+        if (_shot.SpinePage != null) m.SetSpinePage(_shot.SpinePage);
+        if (_shot.BossHide != null)
+            foreach (string slot in _shot.BossHide.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+                m.SetSpineSlot(slot, false);
+        m.ChainLayers = _shot.BossMark;
+        m.SetAction(_shot.SpineAnim ?? m.Idle);
+        if (_shot.BossDmg > 0)
+            ApplyHit(uid, _shot.BossDmg, Math.Max(1, m.Hp - _shot.BossDmg), true, 0, 0, _shot.Crit, true);
+        int ms = _shot.SpineMs ?? 0;
+        if (ms > 0) m.Update(ms / 1000f);
+        bool removed = m.Owner.Dead;
+        if (removed) MobArt.CollectDead(_mobs, _world, _markStacks, _mobDots);
+        Console.WriteLine($"bossmob {_shot.BossMob}: at {atBoss.X},{atBoss.Y}, action {m.Action}, anim {m.Spine!.AnimationName} at {ms} ms, " +
+                          $"page {(m.SpinePage.Length == 0 ? "main" : m.SpinePage)}, hp {m.Hp}/{m.MaxHp}, " +
+                          $"height {m.BodyHeight:F0}, width {m.BodyWidth:F0}, chain {m.ChainLayers}, removed {removed}");
+        SnapCamera();
     }
 
     // The posed build; --crit forces a 100% crit rate so the real chain shows the critical number.

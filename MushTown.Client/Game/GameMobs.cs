@@ -1,4 +1,5 @@
 using Microsoft.Xna.Framework;
+using Microsoft.Xna.Framework.Graphics;
 using MushTown.Server;
 using MushTown.Shared;
 using MushTown.Skills;
@@ -17,6 +18,7 @@ public partial class MushTownGame
     private const int BossBarW = 400; // boss HP bar width, px
     private readonly Dictionary<int, IdleArt> _npcIdle = new(); // the idle of an NPC, built once
     private readonly Dictionary<int, IdleArt> _mobIdle = new(); // the idle of a monster, built once
+    private readonly Dictionary<string, BossSpineRig> _mobSpines = new(StringComparer.Ordinal); // current map's Boss rigs
 
     // Batch clear (a map switch): the Owner leaves the tree with the dict
     // entry. A single death goes through MobArt.CollectDead instead.
@@ -27,28 +29,58 @@ public partial class MushTownGame
         _markStacks.Clear();
         _mobDots.Clear();
         _drainLayers = 0;
+        ClearBossSpineRigs();
     }
 
     private void DrawMob(int uid, MobArt m)
     {
-        var frame = m.Frames[m.Frame];
-        var tex = _textures[frame.Image];
-        // The WZ origin is the anchor; a flipped draw mirrors it around the feet,
-        // so the left edge comes from the shared flip math (same as NpcFrame).
         int feetX = (int)Math.Floor(m.X);
-        int x = m.FacingRight
-            ? SceneMath.FlipDrawX(feetX, -frame.OriginX, tex.Width)
-            : feetX - frame.OriginX;
-        int y = (int)Math.Floor(m.Y) - frame.OriginY;
-        DrawTexture(frame.Image, x, y, m.FacingRight); // raw art faces left; the AI faces along
-        DrawBindAura(uid, m, x, tex.Width); // the bind marker (Erda Nova's mob art) at the bound mob's feet
+        int bindLeft, bindWidth;
+        if (m.Spine != null)
+        {
+            int screenX = feetX - _camera.X, screenY = (int)Math.Floor(m.Y) - _camera.Y;
+            _spriteBatch.End();
+            _mobSpines[m.Data.Spine!.Rig].Draw(GraphicsDevice, m.Spine, m.SpinePage, screenX, screenY,
+                BossSpineRig.ShouldFlip(m.FacingRight, m.Data.Spine.NoFlip));
+            _spriteBatch.Begin(blendState: BlendState.NonPremultiplied);
+            (bindLeft, bindWidth) = BindBox(m, feetX, null, 0);
+        }
+        else
+        {
+            var frame = m.Frames[m.Frame];
+            var tex = _textures[frame.Image];
+            InitBodyWidth(m);
+            // The WZ origin is the anchor; a flipped draw mirrors it around the feet,
+            // so the left edge comes from the shared flip math (same as NpcFrame).
+            var box = BindBox(m, feetX, frame, tex.Width);
+            int x = box.Left;
+            int y = (int)Math.Floor(m.Y) - frame.OriginY;
+            DrawTexture(frame.Image, x, y, m.FacingRight); // raw art faces left; the AI faces along
+            (bindLeft, bindWidth) = box;
+        }
+        DrawBindAura(uid, m, bindLeft, bindWidth); // the bind marker at the feet
         int iconsH = DrawDotIcons(uid, m); // the poison icons of the skills on it, a row over the head
         DrawMark(uid, m, iconsH); // my own Empirical Knowledge stacks above that row
         DrawChainMark(m, iconsH); // Poison Chain's layers, in the same place (the video shows no other mark with it)
         if (m.Hp >= m.MaxHp || m.Hp <= 0) return; // fresh and dying mobs hide their bar
-        int px = (int)Math.Floor(m.X) - BarWidth / 2 - _camera.X, py = y - 8 - _camera.Y;
+        int px = (int)Math.Floor(m.X) - BarWidth / 2 - _camera.X;
+        int py = (int)Math.Floor(m.Y) - (int)m.BodyHeight - 8 - _camera.Y;
         _spriteBatch.Draw(_pixel, new Rectangle(px, py, BarWidth, 5), Color.Black);
         _spriteBatch.Draw(_pixel, new Rectangle(px + 1, py + 1, Math.Max(1, (int)((BarWidth - 2) * (float)m.Hp / m.MaxHp)), 3), new Color(80, 220, 80));
+    }
+
+    // The box the bind ring is centred on: a normal mob's current frame (a bound
+    // mob sits on hit1 frame 0), or the rig width for a Spine mob.
+    internal static (int Left, int Width) BindBox(MobArt m, int feetX, MobFrame? frame, int textureWidth)
+    {
+        if (frame != null)
+        {
+            int x = m.FacingRight
+                ? SceneMath.FlipDrawX(feetX, -frame.OriginX, textureWidth)
+                : feetX - frame.OriginX;
+            return (x, textureWidth);
+        }
+        return ((int)Math.Floor(m.X - m.BodyWidth / 2f), (int)m.BodyWidth);
     }
 
     // The Empirical Knowledge stacks the local player has on this mob: the local world reads its own status list (the single
@@ -113,7 +145,7 @@ public partial class MushTownGame
             rowH = Math.Max(rowH, first.Height);
         }
         if (total == 0) return 0;
-        int headTop = (int)Math.Floor(m.Y) - m.Frames[0].OriginY; // origin to feet: the top of the head
+        int headTop = (int)Math.Floor(m.Y) - (int)m.BodyHeight; // origin to feet: the top of the head
         int left = (int)Math.Floor(m.X) - total / 2, ay = headTop - 6;
         foreach (int skill in skills)
         {
@@ -168,7 +200,7 @@ public partial class MushTownGame
         if (art == null) return;
         int frame = Idle.At(art.Delays, (float)_timeMs);
         var org = art.Origins[frame];
-        int headTop = (int)Math.Floor(m.Y) - m.Frames[0].OriginY; // origin to feet: the top of the head
+        int headTop = (int)Math.Floor(m.Y) - (int)m.BodyHeight; // origin to feet: the top of the head
         int ax = (int)Math.Floor(m.X), ay = headTop - 6 - iconsH;
         DrawTexture(art.Images[frame], ax - org.X, ay - org.Y, false);
     }
@@ -185,7 +217,7 @@ public partial class MushTownGame
         var art = _chainMarkArt[Math.Min(m.ChainLayers, 10) - 1]!;
         int frame = Idle.At(art.Delays, (float)_timeMs);
         var org = art.Origins[frame];
-        int headTop = (int)Math.Floor(m.Y) - m.Frames[0].OriginY;
+        int headTop = (int)Math.Floor(m.Y) - (int)m.BodyHeight;
         DrawTexture(art.Images[frame], (int)Math.Floor(m.X) - org.X, headTop - 6 - iconsH - org.Y, false);
     }
 
@@ -195,24 +227,76 @@ public partial class MushTownGame
         if (!_mobData.TryGetValue(mob, out var data))
         {
             data = LoadJson<MobData>(Path.Combine(_assetsDir, "mob", $"{mob}.json"));
-            if (!data.Actions.Any(a => a.Name == data.Idle))
-                throw new InvalidDataException($"mob {mob} has no {data.Idle} action");
-            foreach (string need in new[] { "hit1", "die1" })
-                if (!data.Actions.Any(a => a.Name == need))
-                    throw new InvalidDataException($"mob {mob} has no {need} action");
-            foreach (var a in data.Actions)
+            if (data.Spine != null)
             {
-                if (a.Frames.Count == 0)
-                    throw new InvalidDataException($"mob {mob} {a.Name} has no frames");
-                if (a.Frames.Any(f => f.Delay <= 0))
-                    throw new InvalidDataException($"mob {mob} {a.Name} has a bad delay");
+                if (!data.Spine.Actions.ContainsKey(data.Spine.Idle))
+                    throw new InvalidDataException($"mob {mob} has no {data.Spine.Idle} action");
+                if (!data.Spine.Actions.ContainsKey("die1"))
+                    throw new InvalidDataException($"mob {mob} has no die1 action");
             }
-            foreach (var a in data.Actions)
-                foreach (var f in a.Frames)
-                    LoadTexture(f.Image);
+            else
+            {
+                if (!data.Actions.Any(a => a.Name == data.Idle))
+                    throw new InvalidDataException($"mob {mob} has no {data.Idle} action");
+                foreach (string need in new[] { "hit1", "die1" })
+                    if (!data.Actions.Any(a => a.Name == need))
+                        throw new InvalidDataException($"mob {mob} has no {need} action");
+                foreach (var a in data.Actions)
+                {
+                    if (a.Frames.Count == 0)
+                        throw new InvalidDataException($"mob {mob} {a.Name} has no frames");
+                    if (a.Frames.Any(f => f.Delay <= 0))
+                        throw new InvalidDataException($"mob {mob} {a.Name} has a bad delay");
+                }
+                foreach (var a in data.Actions)
+                    foreach (var f in a.Frames)
+                        LoadTexture(f.Image);
+            }
             _mobData[mob] = data;
         }
+        if (data.Spine != null)
+            LoadBossSpineRig(mob, data.Spine);
         return data;
+    }
+
+    // The normal path's width is its idle picture; the Spine path gets the rig width in InitSpine.
+    private void InitBodyWidth(MobArt m)
+    {
+        if (m.BodyWidth != 0) return;
+        var idle = m.Data.Actions.First(a => a.Name == m.Idle).Frames[0];
+        m.BodyWidth = _textures[idle.Image].Width;
+    }
+
+    // One rig per map: the pages are big, so leaving the map drops them. The
+    // rig data and mob json stay; the next map loads them again from disk.
+    private BossSpineRig LoadBossSpineRig(int mob, MobSpine spine)
+    {
+        if (!_mobSpines.TryGetValue(spine.Rig, out var rig))
+        {
+            string path = Path.Combine(_assetsDir, spine.Rig);
+            if (!File.Exists(path))
+                throw new InvalidDataException($"mob {mob}: spine rig '{spine.Rig}' is missing");
+            rig = BossSpineRig.Load(GraphicsDevice, path);
+            _mobSpines[spine.Rig] = rig;
+        }
+        foreach (var action in spine.Actions)
+            if (!rig.Data.Animations.ContainsKey(action.Value))
+                throw new InvalidDataException($"mob {mob}: action {action.Key} uses missing animation '{action.Value}'");
+        foreach (string look in spine.Looks)
+            if (!rig.HasLook(look))
+                throw new InvalidDataException($"mob {mob}: spine rig has no look '{look}'");
+        return rig;
+    }
+
+    private void ClearBossSpineRigs()
+    {
+        if (_mobSpines.Count == 0) return;
+        int rigs = _mobSpines.Count;
+        int pages = _mobSpines.Values.Sum(r => r.PageCount);
+        long bytes = _mobSpines.Values.Sum(r => r.PageBytes);
+        foreach (var rig in _mobSpines.Values) rig.Dispose();
+        _mobSpines.Clear();
+        Console.WriteLine($"spineboss release: {rigs} rigs, {pages} pages, {bytes / 1048576.0:F1} MB");
     }
 
     // The idle of one NPC or monster: the picture keys in the order they play,
@@ -224,6 +308,8 @@ public partial class MushTownGame
         {
             if (_mobIdle.TryGetValue(id, out var mob)) return mob;
             var data = LoadMob(id);
+            if (data.Spine != null)
+                throw new InvalidDataException($"mob {id} is a Spine mob: no idle frames for the world map");
             var frames = data.Actions.First(a => a.Name == data.Idle).Frames;
             return _mobIdle[id] = new IdleArt(
                 frames.Select(f => f.Image).ToList(),
@@ -243,7 +329,13 @@ public partial class MushTownGame
     {
         var o = new GameObject();
         var art = o.Add(new MobArt { Mob = mob, Data = LoadMob(mob), X = x, Y = y, Hp = hp, MaxHp = maxHp });
-        art.SetAction(art.Idle);
+        if (art.Data.Spine != null)
+            art.InitSpine(new BossSpineAnimator(LoadBossSpineRig(mob, art.Data.Spine).Data));
+        else
+        {
+            art.SetAction(art.Idle);
+            if (_textures.ContainsKey(art.Frames[0].Image)) art.BodyWidth = _textures[art.Frames[0].Image].Width;
+        }
         _mobs[uid] = art;
         _world.AddChild(o);
     }
@@ -277,7 +369,7 @@ public partial class MushTownGame
                 PlaySfx(hpLeft == 0 ? SoundKey.MobDie(m.Mob, m.Data.Boss) : "hit");
             }
         }
-        float bodyH = m.Frames[0].OriginY; // origin to feet: where the head is
+        float bodyH = m.BodyHeight; // origin to feet: where the head is
         float headY = m.Y - bodyH;
         // The hits of one multi-hit cast land in the same frame: each number of this mob goes one step above the last
         // and appears after it (other mobs' numbers do not count: every mob has its own stack from its own head), and

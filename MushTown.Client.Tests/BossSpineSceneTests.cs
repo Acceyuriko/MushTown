@@ -1,0 +1,63 @@
+using System.Reflection;
+using Microsoft.Xna.Framework.Graphics;
+using MushTown.Client;
+
+namespace MushTown.Client.Tests;
+
+[TestClass]
+public sealed class BossSpineSceneTests
+{
+    private static string AssetsDir()
+    {
+        for (var d = new DirectoryInfo(AppContext.BaseDirectory); ; d = d.Parent!)
+        {
+            if (File.Exists(Path.Combine(d.FullName, "assets", "ui", "enchfx", "fx.json"))) return Path.Combine(d.FullName, "assets");
+            if (d.Parent == null) Assert.Inconclusive("no exported assets above the test output: this check needs the repo");
+        }
+    }
+
+    private static Texture2D FirstPage(BossSpineRig rig) =>
+        ((Dictionary<string, Texture2D>)typeof(BossSpineRig).GetField("_textures", BindingFlags.NonPublic | BindingFlags.Instance)!
+            .GetValue(rig)!).Values.First();
+
+    [TestMethod]
+    public void ApplySpawn_LoadsTheRig_AndAMapSwitchDisposesItsPages()
+    {
+        _ = AssetsDir();
+        UiWindow.List.Clear();
+        using var game = new MushTownGame(new ShotOptions(), false, null);
+        TestGame.EmptyInput(game);
+        game.RunOneFrame();
+
+        const int uid = 900001;
+        TestGame.Call(game, "ApplySpawn", uid, 8800102, -331f, -19f, 2100000000L, 2100000000L);
+        var mobs = TestGame.Get<Dictionary<int, MobArt>>(game, "_mobs");
+        Assert.IsTrue(mobs.TryGetValue(uid, out var mob), "the staged Spine mob was not added");
+        Assert.AreEqual("stand", mob!.Action, "no hit1 is required: the mob starts on its Idle");
+        Assert.AreEqual(460f, mob.BodyWidth);
+        Assert.AreEqual(401f, mob.BodyHeight, 1e-2f);
+        Assert.IsNotNull(mob.Spine);
+        Assert.AreEqual("01_stand", mob.Spine!.AnimationName);
+        mob.SetAction("hit1"); // 8800102 has no hit1: this must keep the current action
+        Assert.AreEqual("stand", mob.Action);
+        mob.SetSpinePage("4");
+        mob.SetSpineSlot("L_arm", false);
+
+        var rigs = TestGame.Get<Dictionary<string, BossSpineRig>>(game, "_mobSpines");
+        Assert.AreEqual(1, rigs.Count);
+        var rig = rigs.Values.Single();
+        Assert.AreEqual(460f, rig.Data.Width, 1e-4f);
+        Assert.AreEqual(22, rig.PageCount);
+        Assert.IsTrue(rig.PageBytes > 20 * 1024 * 1024, $"pages were only {rig.PageBytes} bytes");
+        Assert.IsTrue(rig.HasLook("3"));
+        Assert.IsTrue(rig.HasLook("4"));
+        Assert.IsFalse(rig.HasLook("5"));
+        var page = FirstPage(rig);
+
+        TestGame.Call(game, "TravelTo", 410013608);
+        Assert.AreEqual(0, rigs.Count, "the old map's rig stayed cached");
+        Assert.IsFalse(mobs.ContainsKey(uid), "the old map's mob stayed in the view");
+        Assert.AreEqual(0, rig.PageCount);
+        Assert.IsTrue(page.IsDisposed, "the old map's page texture was not disposed");
+    }
+}

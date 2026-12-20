@@ -16,7 +16,7 @@ internal sealed class MeteorShowerView : MushTown.Skills.SkillView
     // the segments (the body action's attack frame, 780 ms). Only call this outside the tree step (it adds nodes).
     private static void SpawnMeteors(SkillEffects fx, WzSkillData wz, float x, float y, bool facingRight)
     {
-        var mobs = fx.Mobs.Values.Where(m => m.Hp > 0).Select(m => new MeteorLayout.Target(m.X, m.Y, m.Frames[0].OriginY));
+        var mobs = fx.Mobs.Values.Where(m => m.Hp > 0).Select(m => new MeteorLayout.Target(m.X, m.Y, (int)m.BodyHeight));
         var targets = MeteorLayout.Targets(wz, x, y, facingRight, mobs, WzSkillData.MeteorTiles, fx.Rng);
         for (int i = 0; i < targets.Count; i++)
         {

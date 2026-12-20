@@ -164,7 +164,7 @@ public partial class MushTownGame
         if (e.Blast == 0) return;
         var children = _wzSkills[WzSkillData.PoisonChain].Children;
         var art = e.Blast == 3 ? children.Single(k => k.SkillId == WzSkillData.PoisonChainMark).Art["effect"] : children.Single(k => k.SkillId == WzSkillData.PoisonChainBlast).Art[before <= 1 ? "hit0" : "hit1"];
-        _effects.Plant(art, m.X, m.Y - m.Frames[0].OriginY / 2f);
+        _effects.Plant(art, m.X, m.Y - m.BodyHeight / 2f);
     }
 
     // A Poison Chain crystal (the art of SecondAtom 38, kept on the skill: crystalStart, crystal, crystalEnd, crystalEnd2): it comes up with its start art and then stands, looping, where the server says; it goes with the end art that

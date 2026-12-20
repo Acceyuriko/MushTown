@@ -23,8 +23,7 @@ internal sealed class FlameHazeView : MushTown.Skills.SkillView
     private static void SpawnHaze(SkillEffects fx, float x, float y)
     {
         if (MobAt(fx.Mobs, x, y) is not { } m) return;
-        var sf = m.Data.Actions.First(a => a.Name == m.Idle).Frames[0]; // the idle (stand) frame, not the hit1 the ball caught it in
-        fx.StartHaze(fx.WzSkills[WzSkillData.FlameHaze], m.X, m.Y, fx.Textures[sf.Image].Width / 2f, sf.OriginY);
+        fx.StartHaze(fx.WzSkills[WzSkillData.FlameHaze], m.X, m.Y, m.BodyWidth / 2f, (int)m.BodyHeight);
     }
 
     // The mob whose body middle is nearest a world point, within 150 px (Flame Haze's landing is the mob body middle: WzStrike sends the ball there), or null.
@@ -35,7 +34,7 @@ internal sealed class FlameHazeView : MushTown.Skills.SkillView
         float bestD = 150f * 150f;
         foreach (var m in mobs.Values)
         {
-            float my = m.Y - m.Data.Actions.First(a => a.Name == m.Idle).Frames[0].OriginY / 2f; // the idle (stand) body, not the hit1 it was caught in
+            float my = m.Y - m.BodyHeight / 2f; // the idle body, not the hit1 it was caught in
             float d = (m.X - x) * (m.X - x) + (my - y) * (my - y);
             if (d >= bestD) continue;
             bestD = d;

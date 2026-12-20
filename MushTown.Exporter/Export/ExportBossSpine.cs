@@ -15,10 +15,11 @@ public static partial class Export
     public static bool RunBossSpine(string id, string outDir)
     {
         var baseRoot = WzRoot.LoadBase(ExporterPaths.DataDir, packs: true);
+        var str = WzRoot.LoadCategory(ExporterPaths.DataDir, "String");
         if (id == "all")
         {
             foreach (int mobId in BossSpineIds)
-                if (!ExportBossSpine(baseRoot, mobId, outDir)) return false;
+                if (!ExportBossSpine(baseRoot, str, mobId, outDir)) return false;
             return true;
         }
         if (!int.TryParse(id, out int parsed) || !BossSpineIds.Contains(parsed))
@@ -26,10 +27,10 @@ public static partial class Export
             Console.WriteLine($"spineboss: unsupported id '{id}' (known: {string.Join(", ", BossSpineIds)})");
             return false;
         }
-        return ExportBossSpine(baseRoot, parsed, outDir);
+        return ExportBossSpine(baseRoot, str, parsed, outDir);
     }
 
-    public static bool ExportBossSpine(WzRoot baseRoot, int mobId, string outDir)
+    public static bool ExportBossSpine(WzRoot baseRoot, WzRoot str, int mobId, string outDir)
     {
         var mob = baseRoot.Find($"Mob/{mobId}.img");
         if (mob == null)
@@ -130,6 +131,45 @@ public static partial class Export
             }
         }
         WriteJson(Path.Combine(dir, "rig.json"), data);
+        string mobName = str.Find($@"Mob.img\{mobId}\name")?.GetValueEx<string>("") ?? "";
+        if (mobName == "")
+        {
+            Console.WriteLine($"spineboss {mobId}: has no String name");
+            return false;
+        }
+        string idle = data.Actions.ContainsKey("stand") ? "stand" : data.Actions.ContainsKey("move") ? "move" : "";
+        if (idle == "")
+        {
+            Console.WriteLine($"spineboss {mobId}: has neither stand nor move");
+            return false;
+        }
+        var mobData = new MobData
+        {
+            MobId = mobId,
+            Name = mobName,
+            Level = Int(info, "level", 0),
+            ElemAttr = info.Nodes["elemAttr"]?.GetValueEx<string>("") ?? "",
+            MaxHp = Int(info, "maxHP", 0),
+            MaxMp = Int(info, "maxMP", 0),
+            Def = Int(info, "PDRate", 0) / 100.0,
+            Exp = Int(info, "exp", 0),
+            Acc = Int(info, "acc", 0),
+            Touch = Int(info, "PADamage", 0),
+            Speed = 100 + Int(info, "speed", 0),
+            Aggro = 0, // bosses stand their ground; no chase range
+            Boss = Int(info, "boss", 0) != 0,
+            Spine = new MobSpine
+            {
+                Rig = $"spineboss/{mobId}/rig.json",
+                Actions = new Dictionary<string, string>(data.Actions),
+                Idle = idle,
+                Width = data.Width,
+                Height = data.Height,
+                NoFlip = data.NoFlip,
+                Looks = new List<string> { "" }.Concat(data.PhasePages.Select(p => p.Key).Distinct()).ToList(),
+            },
+        };
+        WriteJson(Path.Combine(outDir, "mob", $"{mobId}.json"), mobData);
 
         int regions = 0, meshes = 0, skinned = 0, boxes = 0;
         foreach (var bySlot in data.Skins.Values)
@@ -149,6 +189,7 @@ public static partial class Export
             Console.WriteLine($"spineboss {mobId}: phase pages " + string.Join(", ", phasePages));
         Console.WriteLine($"spineboss {mobId}: animations " + string.Join(", ", data.Animations.Select(a => $"{a.Key}={a.Value.Duration:0.###}")));
         Console.WriteLine($"spineboss {mobId}: actions " + string.Join(", ", data.Actions.Select(a => $"{a.Key}={a.Value}")));
+        Console.WriteLine($"spineboss {mobId}: mob {mobName}: hp {mobData.MaxHp}, level {mobData.Level}, idle {idle}, size {data.Width}x{data.Height}, noFlip {(data.NoFlip ? 1 : 0)}, looks [{string.Join(", ", mobData.Spine.Looks.Select(k => k == "" ? "main" : k))}]");
         return true;
     }
 }
