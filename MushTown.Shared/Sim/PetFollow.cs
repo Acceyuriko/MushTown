@@ -18,6 +18,13 @@ public static class PetFollow
     // the next one, not from one turn start to the next. 未核实: the WZ has no field for the gap, and no field says a pet turns by itself.
     public const int TurnMinMs = 2500;
     public const int TurnMaxMs = 6000;
+    // The pets of one player do not start together (T-20261221002830): a pet waits its own random time before it turns to the player's
+    // new facing, and before it jumps or steps off an edge. The waits keep a pet's turns and jumps out of step with the other two;
+    // they are drawn once for each turn or crossing and then counted down, never re-rolled every frame. 未核实: the WZ has no field for either.
+    public const int TurnReactMinMs = 0;
+    public const int TurnReactMaxMs = 600;
+    public const int CrossPauseMinMs = 0;
+    public const int CrossPauseMaxMs = 500;
     // Most exported pet frames carry their own delay in ms (5002561 180, 5002562/63 210); the six pets 5002197/98/99 and 5002665/66/67
     // carry none, and their frames play at this fixed step. 未核实: no source for the 100; by eye.
     public const int FrameMs = 100;
@@ -31,6 +38,16 @@ public static class PetFollow
 
     // The gap to the next turn of a standing pet, both ends included (Random.Next does not reach its upper bound).
     public static int TurnInterval(Random rng) => rng.Next(TurnMinMs, TurnMaxMs + 1);
+
+    // The wait before a standing pet turns to the player's new facing, and before a stuck pet jumps or steps off an edge.
+    public static int TurnReaction(Random rng) => rng.Next(TurnReactMinMs, TurnReactMaxMs + 1);
+    public static int CrossPause(Random rng) => rng.Next(CrossPauseMinMs, CrossPauseMaxMs + 1);
+
+    // A pet's own random source: the piece's Uid keeps our three apart; a peer pet (Uid 0) also mixes in its owner's player id, so
+    // two players with the same pet and index do not move as one. The same pet always gets the same schedule, so the tests and shots
+    // repeat; ownerId 0 is our own pets (and the cash shop preview).
+    public static Random PetRandom(int uid, int itemId, int index, int ownerId) =>
+        new(unchecked(uid * 31 + itemId * 17 + index * 7919 + ownerId * 104729));
 
     // Whether the straight line is 400 px (TeleportDist) or more: the pet is put back beside the player.
     public static bool Away(float x, float y, float ownerX, float ownerY)

@@ -23,6 +23,7 @@ internal sealed class PetView : Component
     public int Index; // its place among the equipped pets this frame (0..2): which side it stands on
     public int Uid; // the pet piece it shows (a take-off or a swap makes a new view)
     public int ItemId;
+    public int RandomOwnerId; // the other player's id, for the random seed only; 0 for our own pets and the cash shop preview
     public PetArt Data = null!;
     public int GearId; // the pet equipment it wears (0 = none): GamePets.SyncPets follows the Pet page, so a wear or a take-off shows at once
     public PetArt? Gear; // that equipment's frames on this pet: the same five actions, frame for frame, each with its own origin
@@ -37,9 +38,11 @@ internal sealed class PetView : Component
     public double NextPickupMs; // the earliest shared-clock ms this pet may try again; 0 = ready (a new view is usable at once)
 
     private readonly Dictionary<string, List<int>> _delays = new();
-    private readonly Random _rng = new();
+    private Random _rng = null!;
     private float _turnLeft;  // ms of the turn animation left; 0 = not turning
     private float _untilTurn; // ms of standing left before it turns on its own
+    private float _faceWait = -1f; // ms left before it starts turning to the player's new facing; -1 = not waiting
+    private float _crossWait = -1f; // ms left before it jumps or steps off an edge; -1 = not waiting
     private bool _turnFacesRight; // the way it looks when the turn is over, kept from the frame the turn began
     private bool _air;        // in the air by its own jump or a drop off an edge: the fly step runs and Ground is null
     private float _vx;        // px per second, positive right: only read while it is in the air
@@ -65,6 +68,8 @@ internal sealed class PetView : Component
             Y = owner.Y;
             FacingRight = owner.FacingRight;
             _turnLeft = 0f;
+            _faceWait = -1f;
+            _crossWait = -1f;
             _air = false;
             _vx = 0f;
             _vy = 0f;
@@ -82,7 +87,7 @@ internal sealed class PetView : Component
         {
             (X, Y, _vx, _vy, Ground) = PetFollow.Fly(Map(), X, Y, _vx, _vy, _airDir, dt, ref _airTime);
             if (Ground == null) Play("jump", 0f);     // the only air art there is: one frame, held until it comes down
-            else { _air = false; _cross = null; _vx = 0f; _airDir = 0; _airTime = 0f; } // it lands: the next step walks to its spot (Stand re-arms the turn gap)
+            else { _air = false; _cross = null; _crossWait = -1f; _vx = 0f; _airDir = 0; _airTime = 0f; } // it lands: the next step walks to its spot (Stand re-arms the turn gap)
             return;
         }
         // A dropping pet goes to the edge its drop was judged at; a walking one goes to its spot.
@@ -93,10 +98,12 @@ internal sealed class PetView : Component
         {
             FacingRight = X > from; // a pet on the move looks the way it walks
             _turnLeft = 0f;         // a walk breaks the turn off
+            _faceWait = -1f;
+            _crossWait = -1f;       // and any edge wait: it is walking again
             Play("move", dt);
             return;
         }
-        Cross(owner); // stuck: it jumps toward his platform, goes over the edge, or waits where it stands
+        Cross(owner, dt); // stuck: it jumps toward his platform, goes over the edge, or waits where it stands
         if (_air) return;
         Stand(owner.FacingRight, dt);
     }
@@ -105,12 +112,16 @@ internal sealed class PetView : Component
     // decides; his own floor with no wall between, no ground or no drop edge means it waits where it is; a platform or a wall it cannot get
     // past is still tried, and tried again after every landing). A drop keeps the edge to walk to; a jump keeps its direction for the whole
     // flight, as the player holds his direction button, and takes off at its walk speed, as the player takes off at his.
-    private void Cross(PetOwner owner)
+    private void Cross(PetOwner owner, float dt)
     {
         var (move, to) = PetFollow.Cross(Map(), Ground, owner.Ground, X, Y, owner.X, owner.Y);
-        if (move == PetFollow.PetCross.Wait) { _cross = null; return; }
+        if (move == PetFollow.PetCross.Wait) { _cross = null; _crossWait = -1f; return; }
         _cross = move == PetFollow.PetCross.Drop ? to : null;
-        if (move == PetFollow.PetCross.Drop && X != to) return; // walk to the edge first
+        if (move == PetFollow.PetCross.Drop && X != to) { _crossWait = -1f; return; } // walk to the edge first
+        if (_crossWait < 0f) { _crossWait = PetFollow.CrossPause(_rng); return; } // wait its own turn before it leaves
+        _crossWait -= dt * 1000f;
+        if (_crossWait > 0f) return;
+        _crossWait = -1f;
         _air = true;
         _airDir = move == PetFollow.PetCross.Drop ? 0 : Math.Sign(to - X);
         _vx = _airDir * PetFollow.WalkSpeed;
@@ -120,11 +131,13 @@ internal sealed class PetView : Component
         // it looks the way it jumps; a drop keeps the way it walked to the edge (its spot is the edge by then, not a direction)
         if (_airDir != 0) FacingRight = _airDir > 0;
         _turnLeft = 0f;
+        _faceWait = -1f; // the standing turn's wait does not carry into the air
         Play("jump", 0f);
     }
 
     // Standing still: the standing loop (stand0), and now and then a turn on the spot (stand1). A standing pet looks the way the player
-    // does, but not at once: when the two disagree it plays the turn, and swaps its mirror on the back-of-the-head frame.
+    // does, but not at once: when the two disagree it waits its own random time (T-20261221002830), then plays the turn, and swaps its
+    // mirror on the back-of-the-head frame.
     private void Stand(bool ownerFacesRight, float dt)
     {
         if (Action != "stand0" && Action != "stand1") _untilTurn = PetFollow.TurnInterval(_rng); // it just stopped: a whole gap before it turns
@@ -138,6 +151,13 @@ internal sealed class PetView : Component
             Play("stand0", 0f); // the turn played through: the standing loop starts again
             return;
         }
+        if (FacingRight != ownerFacesRight)
+        {
+            if (_faceWait < 0f) _faceWait = PetFollow.TurnReaction(_rng);
+            _faceWait -= dt * 1000f;
+            if (_faceWait > 0f) { Play("stand0", dt); return; }
+        }
+        _faceWait = -1f;
         if (FacingRight != ownerFacesRight || (_untilTurn -= dt * 1000f) <= 0)
         {
             _turnFacesRight = ownerFacesRight; // fixed here: the player may turn again while the turn plays, and the mirror swaps once
@@ -154,11 +174,14 @@ internal sealed class PetView : Component
     // standing loop keeps playing instead of being held on its first frame.
     internal void Place(PetOwner owner, bool teleport)
     {
+        _rng ??= PetFollow.PetRandom(Uid, ItemId, Index, RandomOwnerId);
         if (teleport) Teleport.Start();
         else Teleport.Stop();
         (X, Y, Ground) = PetFollow.Place(Map(), owner.X, owner.Y, Index, owner.Ground);
         FacingRight = owner.FacingRight;
         _turnLeft = 0f;
+        _faceWait = -1f;
+        _crossWait = -1f;
         _untilTurn = PetFollow.TurnInterval(_rng);
         _air = false;
         _vx = 0f;

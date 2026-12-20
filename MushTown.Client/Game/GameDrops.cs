@@ -187,6 +187,16 @@ public partial class MushTownGame
         DrainDrops(_mapSession.Local);
     }
 
+    // The drop-z shot (T-20261221002830): one item from the bag through the same DropToGround a bag click uses, and one monster
+    // drop resting beside it, both on the player's feet line so the picture shows both drawn in front of him.
+    private void PoseDropZ()
+    {
+        DropToGround("use", 2000001, 1, null);
+        ApplyDropSpawn(9101, _mover.X + 20f, _mover.Y, _mover.X + 20f, _mover.Y - 30f, "equip",
+            DropKind.Item, 1040012, 1, 0, false, null, 0);
+        SnapCamera();
+    }
+
     // The drop Z asks for: the nearest resting one inside the judge box that the bag can take (a full bag leaves it on the ground; the client
     // pre-filters the box, so a nearer-but-out drop never blocks one), and 0 for none. A drop already asked for while Z is held, or one that a
     // pet asked for first (it flies to that pet), is not asked for again.

@@ -96,11 +96,15 @@ public sealed class PeerPetsTests
         SceneMath.FootholdY(SceneMath.GroundBelow(game.GameMap.Footholds, (int)x, 274)!, (int)x);
 
     // The peer's State as the server relays it: his feet (on the town floor at x), the pose and which way he faces.
+    private static void PeerAt(MushTownGame game, int id, float x, byte action = Net.ActStand, bool right = true, float? y = null) =>
+        TestGame.Call(game, "ApplyRemote", new RemoteEvent(false, id, TestGame.Get<MapSession>(game, "_mapSession").Id, x, y ?? GroundY(game, x), action, 0, right));
     private static void Peer(MushTownGame game, float x, byte action = Net.ActStand, bool right = true, float? y = null) =>
-        TestGame.Call(game, "ApplyRemote", new RemoteEvent(false, PeerId, TestGame.Get<MapSession>(game, "_mapSession").Id, x, y ?? GroundY(game, x), action, 0, right));
+        PeerAt(game, PeerId, x, action, right, y);
 
-    private static PeerArt PeerOf(MushTownGame game) => TestGame.Get<Dictionary<int, PeerArt>>(game, "_remotes")[PeerId];
-    private static List<PetView> PetsOf(MushTownGame game) => PeerOf(game).Owner.Get<PeerPets>()!.Views;
+    private static PeerArt PeerOf(MushTownGame game, int id) => TestGame.Get<Dictionary<int, PeerArt>>(game, "_remotes")[id];
+    private static PeerArt PeerOf(MushTownGame game) => PeerOf(game, PeerId);
+    private static List<PetView> PetsOf(MushTownGame game, int id) => PeerOf(game, id).Owner.Get<PeerPets>()!.Views;
+    private static List<PetView> PetsOf(MushTownGame game) => PetsOf(game, PeerId);
 
     // The net frame of the game: what a client with this frame count reads is in the queue; PumpNet applies it.
     private static void Pump(MushTownGame game, Func<bool> done)
@@ -114,10 +118,11 @@ public sealed class PeerPetsTests
         Assert.Fail("the frames did not reach the game");
     }
 
-    private static void Step(MushTownGame game, int frames)
+    private static void Step(MushTownGame game, PeerArt peer, int frames)
     {
-        for (int i = 0; i < frames; i++) TreeUpdate.UpdateObject(PeerOf(game).Owner, 1f / 60);
+        for (int i = 0; i < frames; i++) TreeUpdate.UpdateObject(peer.Owner, 1f / 60);
     }
+    private static void Step(MushTownGame game, int frames) => Step(game, PeerOf(game), frames);
 
     private static void Time(MushTownGame game, double ms) => TestGame.Set(game, "_timeMs", ms);
 
@@ -128,6 +133,46 @@ public sealed class PeerPetsTests
         host.PetState(PeerId, 0, (Dusk, withGear ? DuskPiece : 0), (Mazurka, withGear ? MazurkaPiece : 0), (Florian, withGear ? FlorianPiece : 0));
         Pump(game, () => PetsOf(game).Count == 3);
         return game;
+    }
+
+    [TestMethod]
+    public void TwoPeersWithTheSamePetAtTheSameIndex_StartTheirTurnOnDifferentFrames()
+    {
+        const int other = 3;
+        using var host = new FakeHost();
+        var game = Online(host);
+        using (game)
+        {
+            PeerAt(game, PeerId, 100);
+            PeerAt(game, other, 400);
+            host.PetState(PeerId, 0, (Dusk, 0));
+            host.PetState(other, 0, (Dusk, 0));
+            Pump(game, () => PetsOf(game, PeerId).Count == 1 && PetsOf(game, other).Count == 1);
+            var mine = PetsOf(game, PeerId)[0];
+            var theirs = PetsOf(game, other)[0];
+            Assert.AreEqual(Dusk, mine.ItemId);
+            Assert.AreEqual(mine.ItemId, theirs.ItemId);
+            Assert.AreEqual(mine.Index, theirs.Index);
+            Assert.AreEqual(PeerId, mine.RandomOwnerId);
+            Assert.AreEqual(other, theirs.RandomOwnerId);
+            Step(game, PeerOf(game, PeerId), 120); // the floor is cut into 90 px pieces: let both reach their spot first
+            Step(game, PeerOf(game, other), 120);
+            PeerAt(game, PeerId, 100, right: false);
+            PeerAt(game, other, 400, right: false);
+            var firstTurn = new int[2];
+            for (int frame = 1; frame <= 120; frame++)
+            {
+                Step(game, PeerOf(game, PeerId), 1);
+                Step(game, PeerOf(game, other), 1);
+                for (int i = 0; i < 2; i++)
+                {
+                    var view = i == 0 ? mine : theirs;
+                    if (firstTurn[i] == 0 && view.Action == "stand1") firstTurn[i] = frame;
+                }
+            }
+            Assert.IsTrue(firstTurn.All(f => f > 0), "both turned within two seconds");
+            Assert.AreNotEqual(firstTurn[0], firstTurn[1], $"the two players' turn waits are separate: {string.Join(",", firstTurn)}");
+        }
     }
 
     [TestMethod]

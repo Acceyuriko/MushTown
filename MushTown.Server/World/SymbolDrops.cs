@@ -2,10 +2,10 @@ using MushTown.Shared;
 
 namespace MushTown.Server;
 
-// The Arcane Symbol a kill can drop (T-20261114000523). drops/symbols/arcane.json holds one row per Arcane River area
-// (the symbol, the map prefix, the 1x chance). The chance is BaseChance1x x the world's current EXP rate,
-// clamped to 0..1: the drop-rate multiplier is NOT applied (10x EXP and 10x drops would be 100x). One kill rolls at most
-// one symbol, and only on a map of one of the six areas.
+// The Arcane Symbol a kill can drop (T-20261114000523; unified with every other item, T-20261221002830). drops/symbols/arcane.json
+// holds one row per Arcane River area (the symbol, the map prefix, the 1x chance). The chance is BaseChance1x x the world's drop
+// multiplier (DropRate and the character's Drop%; no EXP multiplier), using the same rule as DropTable.Copies: every whole 100% is a
+// sure drop, the remainder rolls one more, and a kill can drop more than one. Only on a map of one of the six areas.
 internal sealed class SymbolDrops
 {
     private readonly List<ArcaneSymbolArea> _areas;
@@ -19,18 +19,17 @@ internal sealed class SymbolDrops
         _areas = ServerAssets.LoadJson<ArcaneSymbolDropData>(table).Areas;
     }
 
-    // The 1x chance of one area, times the EXP rate, clamped to 0..1 (the table and the runtime rule in one place).
-    public static double Chance(double baseChance1x, int expRate) => Math.Clamp(baseChance1x * expRate, 0.0, 1.0);
-
-    // The symbol this kill drops (0 = none): the area the map belongs to, its 1x chance times the EXP rate.
-    public int Roll(int map, Random rng, int expRate)
+    // The symbol this kill drops and how many: the area the map belongs to, its 1x chance times the same drop multiplier every
+    // other item gets. (0, 0) when the map is not in an area or the roll pays nothing.
+    public (int Symbol, int Count) Roll(int map, Random rng, double dropFactor)
     {
         int prefix = map / 1000;
         foreach (var area in _areas)
         {
             if (area.MapPrefix != prefix) continue;
-            return rng.NextDouble() < Chance(area.BaseChance1x, expRate) ? area.Symbol : 0;
+            int count = DropTable.Copies((decimal)area.BaseChance1x * (decimal)dropFactor, rng);
+            return count > 0 ? (area.Symbol, count) : (0, 0);
         }
-        return 0;
+        return (0, 0);
     }
 }

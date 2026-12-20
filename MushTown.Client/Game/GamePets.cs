@@ -40,7 +40,7 @@ public partial class MushTownGame
     private void AddPet(int slot, CashPiece piece)
     {
         var art = PetArtOf(piece.ItemId);
-        var view = NewPetView(art, piece.ItemId, () => OwnerNow, slot, piece.Uid, _pets.Count);
+        var view = NewPetView(art, piece.ItemId, () => OwnerNow, slot, piece.Uid, _pets.Count, 0);
         _world.AddChild(view.Owner);
         _pets.Add(view);
         foreach (var frames in art.Actions.Values)
@@ -50,11 +50,11 @@ public partial class MushTownGame
     // One pet view beside the player the master gives (the local player, or a peer: GamePeerPets), on this map, with its burst: put beside him at once
     // (it never walks in from the corner of the map, and that is not a teleport), straight onto his back when he is on a rope, so the first Update does
     // not start a burst. The caller adds its object to the tree.
-    private PetView NewPetView(PetArt art, int itemId, Func<PetOwner> master, int slot, int uid, int index)
+    private PetView NewPetView(PetArt art, int itemId, Func<PetOwner> master, int slot, int uid, int index, int randomOwnerId)
     {
         var o = new GameObject();
         var fx = o.Add(new PetTeleportFx()); // stepped before the view, so a teleport started this frame still draws its first frame
-        var view = o.Add(new PetView { Master = master, Map = () => _mapSession.Map, Teleport = fx, Slot = slot, Index = index, Uid = uid, ItemId = itemId, Data = art });
+        var view = o.Add(new PetView { Master = master, Map = () => _mapSession.Map, Teleport = fx, Slot = slot, Index = index, Uid = uid, ItemId = itemId, RandomOwnerId = randomOwnerId, Data = art });
         var owner = master();
         view.Place(owner, false);
         if (owner.OnRope)
@@ -438,6 +438,23 @@ public partial class MushTownGame
             foreach (var view in _pets)
                 for (int i = 0; i < 150 && !(view.Action == "stand1" && view.Frame >= PetView.TurnFlipFrame); i++)
                     TreeUpdate.UpdateObject(view.Owner, 1f / 60);
+            return;
+        }
+        if (name == "pet-follow-async")
+        {
+            // T-20261221002830: the player turns and each pet waits for its own time before it starts its turn. Stop where one is
+            // on the back-of-the-head frame of its turn and another stands facing front, so the picture shows the three are not
+            // in step.
+            Settle();
+            _mover.FacingRight = !_mover.FacingRight;
+            for (int i = 0; i < 240; i++)
+            {
+                foreach (var view in _pets) TreeUpdate.UpdateObject(view.Owner, 1f / 60);
+                bool turning = _pets.Any(p => p.Action == "stand1" && p.Frame == PetView.TurnFlipFrame);
+                bool standing = _pets.Any(p => p.Action == "stand0");
+                if (turning && standing) break;
+            }
+            SnapCamera();
             return;
         }
         if (!name.EndsWith("-walk") && !name.EndsWith("-rope"))

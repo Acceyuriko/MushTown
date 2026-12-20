@@ -306,11 +306,14 @@ public sealed class BossWindow : UiWindow
     }
 
     // The entry box's pictures and their offsets: one difficulty plate per implemented difficulty (the
-    // off plate when the family has no official exit), then the bottom plate. There are no date headings;
-    // the drawing and the tests share this list.
+    // off plate when the family has no official exit), then the bottom plate only when a second row
+    // needs it (T-20261221002830: one row is the whole box and leaves no empty half box below it).
+    // There are no date headings; the drawing and the tests share this list.
     internal List<(string Key, int X, int Y)> CountBoxArt(BossFamily family, bool open)
+        => CountBoxArt(MushTownGame.ImplementedDifficulties(family), open);
+
+    internal List<(string Key, int X, int Y)> CountBoxArt(List<BossDifficulty> difficulties, bool open)
     {
-        var difficulties = MushTownGame.ImplementedDifficulties(family);
         int x = _lay.Get("countX", 435), y = _lay.Get("countY", 132);
         int rowH = _lay.Get("countRowH", 26);
         var draw = new List<(string Key, int X, int Y)>();
@@ -319,13 +322,14 @@ public sealed class BossWindow : UiWindow
             draw.Add(($"ui/boss_enter_diff_{(open ? "" : "off_")}{d.Difficulty}.png", x, y));
             y += rowH;
         }
-        if (difficulties.Count > 0) draw.Add(("ui/boss_enter_bottom.png", x, y));
+        if (difficulties.Count > 1) draw.Add(("ui/boss_enter_bottom.png", x, y));
         return draw;
     }
 
     // The WZ entry box: the implemented difficulties in their WZ order, each one row (the official
-    // difficulty plate and the font's infinity as the count), then the bottom plate. There are no date
-    // headings and no picked row; a family with no implemented difficulty has no box.
+    // difficulty plate and the font's infinity as the count), then the bottom plate when there is more
+    // than one row. There are no date headings and no picked row; a family with no implemented difficulty
+    // has no box.
     private void AddCountBox(GameObject root, BossFamily family)
     {
         var difficulties = MushTownGame.ImplementedDifficulties(family);

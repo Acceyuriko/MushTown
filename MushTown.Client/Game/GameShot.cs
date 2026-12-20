@@ -303,6 +303,7 @@ public partial class MushTownGame
         // the pet page shots show no pet in the world (pet-pickup-empty is the empty page).
         string shotName = Path.GetFileNameWithoutExtension(_shot.Path) ?? "";
         if (_shot.Screen == null && shotName.StartsWith("pet-", StringComparison.Ordinal)) PosePetShot(shotName);
+        if (_shot.Screen == null && shotName == "drop-z") PoseDropZ();
         RunShotAi();
         SnapCamera();
     }

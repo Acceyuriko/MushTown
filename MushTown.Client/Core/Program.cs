@@ -103,7 +103,8 @@ CultureInfo.CurrentCulture = CultureInfo.InvariantCulture;
 // hold the pets (the pets and their pieces show no count, the ordinary stack of 3 among them does). Every pet-pickup shot carries the DEMO DATA mark.
 // --equippage <pet|android> (only with --screen equipui) opens that page of the equipment window. The shot named pet-thresholds shows HP 100%, MP 37%; the normal Pet shot shows both at 0. --screen decorations is the Outfits page.
 // A world shot (no --screen) whose filename starts pet- wears three pets through the real Pet page and shows them in the world (T-20261212142742,
-// T-20261214104049): pet-follow-three them standing beside the demo, pet-follow-walk him walking with them after him, pet-follow-turn the player
+// T-20261214104049): pet-follow-three them standing beside the demo, pet-follow-walk him walking with them after him, pet-follow-async the player
+// turned while one pet is already in its turn and another stands (each drew its own wait, T-20261221002830), pet-follow-turn the player
 // turned round and the pets on the back-of-the-head frame of their turn, pet-on-rope (--map 1010000: the default map has no rope) him on the rope
 // with the three pets piled on his back. The pets crossing to him after his feet moved (T-20261212142949, T-20261214230020) wear one pet and
 // --map 1010000 (or 1000000 for pet-back): pet-jump the pet in the air on its diagonal way from the 155 floor to the 95 floor, pet-drop it
@@ -167,6 +168,7 @@ CultureInfo.CurrentCulture = CultureInfo.InvariantCulture;
 // --sturdy (with --skill) is for a pose that runs long (Poison Chain's 20 s of poison): the mobs have 1000 times their HP, so the ones the cast poisons live to the end, and the cast has no Ignite and no Meteor Shower chance, so no wall and no meteor
 // hides the marks and the bursts. The numbers of the hits stay the real ones.
 // --drop swings until the first kill and shows its drops (game shots only).
+// A game shot named drop-z puts a bag drop (the real DropToGround) and a monster drop at the hero's feet, so the picture shows both in front of him.
 // --mark <1|2|3> (with --job) stands a demo character beside the first mob facing it and puts that many Empirical Knowledge stacks
 // on that mob, so the mob/0..2 mark art plays over its head (one picture per stack count).
 // --drain <0..5> (with --job) stages that many Elemental Drain layers, so the buff-bar icon (with its count) and the stat

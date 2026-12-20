@@ -186,20 +186,34 @@ public sealed class BossReturnClientTests
 
         var art = window.CountBoxArt(family, open: true);
         CollectionAssert.AreEqual(
-            new[] { "ui/boss_enter_diff_3.png", "ui/boss_enter_bottom.png" },
+            new[] { "ui/boss_enter_diff_3.png" },
             art.Select(a => a.Key).ToArray(),
-            "only the implemented difficulty plate and the bottom plate; no top/day, top/week, top/month or routine/week art");
+            "one difficulty row is the whole box; no bottom plate, top/day, top/week, top/month or routine/week art");
         CollectionAssert.AreEqual(
-            new[] { "ui/boss_enter_diff_off_3.png", "ui/boss_enter_bottom.png" },
+            new[] { "ui/boss_enter_diff_off_3.png" },
             window.CountBoxArt(family, open: false).Select(a => a.Key).ToArray(),
             "a family without the official exit uses the off plate");
         Assert.AreEqual(435, art[0].X);
         Assert.AreEqual(132, art[0].Y);
-        Assert.AreEqual(435, art[1].X);
-        Assert.AreEqual(158, art[1].Y, "the bottom plate follows one 26 px row at 132");
-        Assert.AreEqual(42, art[1].Y + 16 - art[0].Y, "the box is 26 x N + 16 tall");
+        Assert.AreEqual(1, art.Count, "no half box below the one row");
 
         Assert.AreEqual(0, buttons.Count, "no button sits on the entry box's difficulty rows");
+    }
+
+    // T-20261221002830: more than one difficulty keeps the bottom plate that closes the box; only the one-row box drops it.
+    [TestMethod]
+    public void BossWindow_TwoDifficulties_KeepTheBottomPlate()
+    {
+        using var game = TestGame.Loaded("boss-move-two.png", new CharaSlot { Level = 200 });
+        var window = TestGame.Get<BossWindow>(game, "_bossWindow");
+        var art = window.CountBoxArt(new List<BossDifficulty> { new() { Difficulty = 2 }, new() { Difficulty = 3 } }, open: true);
+        CollectionAssert.AreEqual(
+            new[] { "ui/boss_enter_diff_2.png", "ui/boss_enter_diff_3.png", "ui/boss_enter_bottom.png" },
+            art.Select(a => a.Key).ToArray());
+        Assert.AreEqual(132, art[0].Y);
+        Assert.AreEqual(158, art[1].Y);
+        Assert.AreEqual(184, art[2].Y);
+        Assert.AreEqual(435, art[2].X);
     }
 
     // Inside a boss field the entry button is off (the official exit goes back out).

@@ -22,13 +22,9 @@ public sealed class DropTable : Component
         foreach (var d in Def.Items)
         {
             double factor = d.Item == ItemData.Nodestone ? expRate : dropFactor;
-            // The user's drop rule (2026-12-19): chance x multiplier, every whole 100% is a sure drop, the remainder rolls one
-            // more at its chance. Decimal keeps the shares exact (0.29 x 100 is 29, not 28.999...). A paid drop rolls its Times
+            // Every item's drop follows Copies (T-20261221002830; the user's rule of 2026-12-19). A paid drop rolls its Times
             // range like any other.
-            decimal chance = (decimal)d.Chance * (decimal)factor;
-            int pays = chance >= 1m ? (int)decimal.Floor(chance) : 0;
-            decimal rest = chance - pays;
-            if (rest > 0m && rng.NextDouble() < (double)rest) pays++;
+            int pays = Copies((decimal)d.Chance * (decimal)factor, rng);
             for (int n = 0; n < pays; n++)
             {
                 int times = d.TimesMax > d.Times ? rng.Next(d.Times, d.TimesMax + 1) : d.Times; // no random number is spent on a row with a fixed number of drops
@@ -36,5 +32,16 @@ public sealed class DropTable : Component
             }
         }
         return list;
+    }
+
+    // The user's drop rule (2026-12-19), shared by every item (T-20261221002830: the Arcane Symbol too): chance x multiplier,
+    // every whole 100% is a sure drop, the remainder rolls one more at its chance. Decimal keeps the shares exact (0.29 x 100 is
+    // 29, not 28.999...). No cap: a chance above 100% pays more than one.
+    public static int Copies(decimal chance, Random rng)
+    {
+        int pays = chance >= 1m ? (int)decimal.Floor(chance) : 0;
+        decimal rest = chance - pays;
+        if (rest > 0m && rng.NextDouble() < (double)rest) pays++;
+        return pays;
     }
 }

@@ -50,7 +50,7 @@ public partial class MushTownGame
             else
             {
                 if (TryPetArtOf(entry.Pet) is not { } art) continue;
-                view = NewPetView(art, entry.Pet, () => PeerOwnerNow(peer), 0, 0, kept.Count);
+                view = NewPetView(art, entry.Pet, () => PeerOwnerNow(peer), 0, 0, kept.Count, e.Id);
                 peer.Owner.AddChild(view.Owner);
                 foreach (var frames in art.Actions.Values)
                     foreach (var frame in frames) SubmitTexture(frame.Image);

@@ -114,7 +114,7 @@ public sealed class LootTests
         assets.AddStrikeSkill(1000);
         var world = new MobWorld(assets.Dir);
         world.EnterMap(450001010);
-        world.Rates = new WorldRates(10, 10, 5);
+        world.Rates = new WorldRates(10, 10, 20); // the symbol shares the drop rate (T-20261221002830): 5% x 20 = 100%
         world.BonusDrops = (_, _) => new List<(int kind, int id, int count, long amount)> { (DropKind.Item, 2000003, 1, 0) };
 
         world.SkillStrike(450001010, 100, 100, true, new FixedRandom(0.4), new Build(1000, 0, 200, 0, 0, Level: 200), 1000, 100, attacker: 7);

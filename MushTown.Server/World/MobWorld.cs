@@ -1035,9 +1035,10 @@ public sealed class MobWorld
         double dropFactor = rates.Drop * (double)RewardStats.Factor(build, RewardStats.DropPct);
         var payouts = _assets.DropTable(m.MobId).Roll(rng, mesoFactor, dropFactor, rates.Exp);
         if (BonusDrops != null) payouts.AddRange(BonusDrops(m.MobId, attacker));
-        // The Arcane Symbol of the map's area (T-20261114000523): at most one a kill, on the six Arcane River areas only.
-        int symbol = _symbols.Roll(m.Map, rng, rates.Exp);
-        if (symbol > 0) payouts.Add((DropKind.Item, symbol, 1, 0));
+        // The Arcane Symbol of the map's area (T-20261114000523), under the same drop rule and drop multiplier as every item
+        // (T-20261221002830); a kill can pay more than one, on the six Arcane River areas only.
+        var (symbol, symbolCount) = _symbols.Roll(m.Map, rng, dropFactor);
+        for (int i = 0; i < symbolCount; i++) payouts.Add((DropKind.Item, symbol, 1, 0));
         PlacePayouts(m, payouts, rng, attacker);
     }
 

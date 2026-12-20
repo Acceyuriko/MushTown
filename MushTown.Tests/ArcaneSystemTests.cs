@@ -150,39 +150,43 @@ public class ArcaneSystemTests
         }
     }
 
-    // The chance is the 1x table times the EXP rate, cut at 1: the ordinary drop rate is not a factor (drop-tables.md 2.5).
+    // T-20261221002830: the symbol follows the same rule as every item. The 1x table chance is multiplied by the drop factor, a
+    // whole 100% is a sure drop, the remainder rolls once, and a chance above 100% pays more than one.
     [TestMethod]
-    public void SymbolChance_IsBaseTimesExpRate_ClampedToOne()
+    public void SymbolRoll_UsesTheDropMultiplier_AndPaysEveryWholeHundred()
     {
-        Assert.AreEqual(0.006828, SymbolDrops.Chance(0.006828, 1), 1e-9);
-        Assert.AreEqual(0.06828, SymbolDrops.Chance(0.006828, 10), 1e-9);
-        Assert.AreEqual(0.3, SymbolDrops.Chance(0.1, 3), 1e-9);
-        Assert.AreEqual(1.0, SymbolDrops.Chance(0.5, 10), 1e-9);
+        using var assets = new TempAssets();
+        assets.AddSymbolDrops(OneArea(0.5));
+        var symbols = new SymbolDrops(assets.Dir);
+        Assert.AreEqual((1712001, 1), symbols.Roll(450001010, new FixedRandom(0.49), 1), "50%: the remainder rolls");
+        Assert.AreEqual((0, 0), symbols.Roll(450001010, new FixedRandom(0.5), 1), "50%: exactly at the chance misses");
+        Assert.AreEqual((1712001, 2), symbols.Roll(450001010, new FixedRandom(0.99), 4), "200%: two sure drops");
+        Assert.AreEqual((1712001, 2), symbols.Roll(450001010, new FixedRandom(0.5), 5), "250%: two sure, the 50% remainder misses");
+        Assert.AreEqual((1712001, 3), symbols.Roll(450001010, new FixedRandom(0.49), 5), "250%: two sure, the 50% remainder pays");
     }
 
-    // The roll picks the map's area and uses the world's current EXP rate.
+    // The roll picks the map's area; a map outside the six areas pays nothing.
     [TestMethod]
-    public void SymbolRoll_UsesTheAreaOfTheMap_AndTheExpRate()
+    public void SymbolRoll_UsesTheAreaOfTheMap()
     {
         using var assets = new TempAssets();
         assets.AddSymbolDrops(OneArea(0.05));
         var symbols = new SymbolDrops(assets.Dir);
-        Assert.AreEqual(1712001, symbols.Roll(450001010, new FixedRandom(0.0), 5));
-        Assert.AreEqual(1712001, symbols.Roll(450001999, new FixedRandom(0.24), 5));
-        Assert.AreEqual(0, symbols.Roll(450001010, new FixedRandom(0.25), 5));
-        Assert.AreEqual(0, symbols.Roll(100000000, new FixedRandom(0.0), 5));
-        Assert.AreEqual(1712001, symbols.Roll(450001010, new FixedRandom(0.49), 10));
-        Assert.AreEqual(0, symbols.Roll(450001010, new FixedRandom(0.5), 10));
+        Assert.AreEqual((1712001, 1), symbols.Roll(450001010, new FixedRandom(0.0), 1));
+        Assert.AreEqual((1712001, 1), symbols.Roll(450001999, new FixedRandom(0.24), 5));
+        Assert.AreEqual((0, 0), symbols.Roll(450001010, new FixedRandom(0.25), 5));
+        Assert.AreEqual((0, 0), symbols.Roll(450002010, new FixedRandom(0.0), 1), "another area pays its own symbol, not this one");
+        Assert.AreEqual((0, 0), symbols.Roll(100000000, new FixedRandom(0.0), 1));
     }
 
-    // The whole path: one kill on a map of an area drops that area's symbol into the world's ground drops (the server judges
-    // the roll; the client only receives the drop).
+    // The whole path: a kill rolls the symbol with the same drop multiplier as every item (T-20261221002830: not the EXP rate, the
+    // character's Drop% included) and can drop more than one symbol. The server judges the roll; the client only receives the drops.
     [TestMethod]
     public void Kill_OnAnAreaMap_DropsItsSymbol()
     {
         using var assets = new TempAssets();
         assets.AddSymbolDrops(OneArea(0.05));
-        assets.AddSettings("""{"Bgm":10,"Sfx":12,"ExpRate":5,"DropRate":100}""");
+        assets.AddSettings("""{"Bgm":10,"Sfx":12,"ExpRate":100,"DropRate":10}""");
         assets.AddStrikeSkill(1000);
         assets.AddItem(1712001); // the drop layout reads the icon width
         assets.AddMap(450001010, """[{"MobId":100000,"X":100,"Cy":100},{"MobId":100000,"X":500,"Cy":100}]""", """[{"X1":-1000,"Y1":100,"X2":1000,"Y2":100,"Layer":0}]""");
@@ -190,14 +194,16 @@ public class ArcaneSystemTests
         var world = new MobWorld(assets.Dir);
         world.EnterMap(450001010);
         var build = new Build(1000, 0, 200, 0, 0, Level: 200);
-        var hits = world.SkillStrike(450001010, 0, 100, true, new FixedRandom(0.4), build, 1000, 100);
+        var hits = world.SkillStrike(450001010, 0, 100, true, new FixedRandom(0.6), build, 1000, 100);
         Assert.AreEqual(1, hits.Count);
         Assert.AreEqual(0, hits[0].HpLeft);
-        Assert.IsFalse(world.DropsOn(450001010).Any(d => d.Id == 1712001), "100x Drop does not apply to symbols");
-        world.Rates = new WorldRates(10, 10, 5);
-        hits = world.SkillStrike(450001010, 400, 100, true, new FixedRandom(0.4), build, 1000, 100);
+        Assert.IsFalse(world.DropsOn(450001010).Any(d => d.Id == 1712001), "10x Drop at 5% = 50%; 0.6 misses, and 100x EXP is not used");
+        world.Rates = new WorldRates(10, 1, 100);
+        var boosted = build.WithPassive(RewardStats.DropPct, 2500);
+        hits = world.SkillStrike(450001010, 400, 100, true, new FixedRandom(0.4), boosted, 1000, 100);
         Assert.AreEqual(0, hits.Single().HpLeft);
-        Assert.IsTrue(world.DropsOn(450001010).Any(d => d.Kind == DropKind.Item && d.Id == 1712001));
+        Assert.AreEqual(6, world.DropsOn(450001010).Count(d => d.Kind == DropKind.Item && d.Id == 1712001),
+            "100x Drop, +25% Drop at 5% = 625%: six sure symbols, the 25% remainder misses; one kill can pay more than one");
     }
 
     // The exported def of a symbol: the level 1 numbers of the formula, no slot (a pickup goes by AreaOf into the matching ARC
