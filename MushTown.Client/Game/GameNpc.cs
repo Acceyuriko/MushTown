@@ -65,6 +65,11 @@ public partial class MushTownGame
     private void OpenTalk(int npcId, bool byMouse = false)
     {
         PlaySfx("click");
+        if (npcId == AdobisNpc && _mapSession.Id == ZakumLobbyMap)
+        {
+            ShowWindow(HotkeyAction.BossEnter); // Adobis in the lobby opens the Boss Entry window, no dialogue
+            return;
+        }
         if (_shops.TryGetValue(npcId, out var shop) && shop.Direct && NpcQuestIcon(npcId) is not (0 or 2))
         {
             OpenShop(npcId);

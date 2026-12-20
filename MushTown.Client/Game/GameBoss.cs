@@ -14,9 +14,11 @@ internal sealed record BossRoom(int FamilyId, int Difficulty, int MapId, int Ins
 public partial class MushTownGame
 {
     internal const int AmonNpc = 2030010; // the battle map's NPC: talking to him opens the talk panel with the Leave row
+    internal const int AdobisNpc = 2030008, ZakumLobbyMap = 211042300; // Adobis there opens the Boss Entry window
 
     private BossPartyData _bossParty = new();
     private BossRoom? _bossRoom; // the room of this session (null after a relog: the saved return map still knows the way back)
+    private BossEnterWindow _bossEnterWindow = null!; // the lobby window Adobis opens
     private BossWindow _bossWindow = null!; // made in the game constructor; the HUD hands it the wheel
 
     internal BossPartyData BossParty => _bossParty;

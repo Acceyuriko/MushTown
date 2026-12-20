@@ -102,4 +102,5 @@ public enum HotkeyAction
     TraceResto,
     MapleRelay,
     VPointTransform, // no key: the V Matrix window's Convert button opens the V point -> Nodestone box
+    BossEnter,       // no key: Adobis in the Zakum lobby opens the Boss Entry window
 }

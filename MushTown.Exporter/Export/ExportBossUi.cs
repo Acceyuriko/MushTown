@@ -5,7 +5,9 @@ namespace MushTown.Exporter;
 // The Boss UI art (UIBoss.img, T-20261218142302 and T-20261218233933): the contents window with its title and
 // tabs, the "Move to Boss" page (the boss list on the left, the detail area on the right, the entry button),
 // each boss's big illustration and list row, the difficulty plates, Auto matching, Help and the DAILY/WEEKLY
-// box. The file names must match MushTown.Client/Panels/HudBoss.cs.
+// box. The Boss Entry window art (UIBossEnter.img, T-20261220103747): the 802x602 frame, the five difficulty
+// buttons in four states, the entry/close/help/practice buttons and Zakum's 778x556 illustration. The file
+// names must match MushTown.Client/Panels/HudBoss.cs and HudBossEnter.cs.
 // Re-run `panel boss` for this art and the boss table, `export` for the boss entry maps and their return maps
 // (lists/maps.json) and `sound` for those maps' bgm.
 public static partial class Export
@@ -60,6 +62,22 @@ public static partial class Export
         }
         for (int i = 0; i < 10; i++)
             files.Add(($"UIBoss.img/Main/Move_wnd/entercheck/countcheck/{i}", $"boss_enter_num_{i}.png"));
+        // The Boss Entry window: the frame, the five difficulty buttons (normal, hover, disabled, checked), the
+        // four-state entry/close/help/practice buttons and Zakum's illustration. Only Zakum is implemented; add
+        // its id here and to the client table when another family opens.
+        files.Add(("UIBossEnter.img/main/backgrnd", "bossenter_bg.png"));
+        string[] diffNodes = { "btEasy", "btNormal", "btHard", "btChaos", "btExtreme" };
+        foreach ((string state, string suffix) in new[] { ("normal", "_n"), ("mouseOver", "_h"), ("disabled", "_d"), ("checked", "_c") })
+            for (int n = 0; n < diffNodes.Length; n++)
+                files.Add(($"UIBossEnter.img/main/btDifficulty/{diffNodes[n]}/{state}/0", $"bossenter_diff_{n}{suffix}.png"));
+        foreach ((string state, string suffix) in new[] { ("normal", "_n"), ("mouseOver", "_h"), ("pressed", "_p"), ("disabled", "_d") })
+        {
+            files.Add(($"UIBossEnter.img/main/realMode_wnd/button:entry/{state}/0", $"bossenter_entry{suffix}.png"));
+            files.Add(($"UIBossEnter.img/main/realMode_wnd/button:practiceModeIn/{state}/0", $"bossenter_practice{suffix}.png"));
+            files.Add(($"UIBossEnter.img/main/realMode_wnd/button:help/{state}/0", $"bossenter_help{suffix}.png"));
+            files.Add(($"UIBossEnter.img/main/button:close/{state}/0", $"bossenter_close{suffix}.png"));
+        }
+        files.Add(("UIBossEnter.img/bossList/1/mob", "bossenter_mob_1.png"));
         foreach (var (node, file) in files)
             if (!UiPng.Save(ui, "UI", node, Path.Combine(dir, file)))
                 return false;

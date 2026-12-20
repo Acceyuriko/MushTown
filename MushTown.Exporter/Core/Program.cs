@@ -159,6 +159,10 @@ using MushTown.Exporter;
 //             (assets/bossparty.json: families, difficulties, and the Move page's order, quest lines, required items and
 //             counts) come from `panel boss`, the boss entry maps and their return maps (lists/maps.json) from
 //             `export`, and their bgm from `sound`. Rerun all three after pulling it.
+//   panel boss - the Boss Entry window (UIBossEnter.img/main, T-20261220103747): assets/ui/bossenter_bg.png, the
+//             five difficulty buttons in four states (bossenter_diff_<0..4>_{n,h,d,c}.png), the entry, close,
+//             help and practice buttons in four states, and Zakum's illustration (bossenter_mob_1.png).
+//             Rerun `panel boss`; the Boss Entry window fails to draw when one is missing.
 //   export - map Life now holds three spawn points per normal WZ life, 100 px apart on the same platform
 //            (T-20261219161434); a narrow platform shortens the gap and a platform too narrow fails the export.
 //            the wild boss is removed; map json no longer has InstantRespawn; normal mobs respawn after 2 s, bosses after 5 min.
