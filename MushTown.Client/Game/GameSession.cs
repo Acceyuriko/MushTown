@@ -14,6 +14,8 @@ public partial class MushTownGame
         _perfLog?.Dispose(); // --perf: flush and close the run's perf log
         _mapSpines?.Dispose();
         _mapSpines = null;
+        _bossSpine?.Dispose();
+        _bossSpine = null;
         if (_ui != null) _ui.Dispose(); // Initialize may have thrown before LoadMenuContent ran
         if (_pixel != null) _pixel.Dispose();
         _resources.DisposeFallback();

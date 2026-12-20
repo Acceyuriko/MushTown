@@ -184,6 +184,14 @@ public static partial class Export
                 return;
             }
         }
+        foreach (int mobId in BossSpineIds)
+        {
+            if (!ExportBossSpine(baseRoot, mobId, outDir))
+            {
+                Environment.ExitCode = 1;
+                return;
+            }
+        }
         var effect = WzRoot.LoadCategory(dataDir, "Effect");
         if (!ExportDamageSkin(effect, outDir))
         {

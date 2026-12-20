@@ -37,6 +37,7 @@ public partial class MushTownGame : Game
 
     private readonly MapSession _mapSession = new();
     private MapSpineSet? _mapSpines; // current map only; disposed on every map switch
+    private BossSpineRig? _bossSpine; // --spine preview rig; disposed with the game
     private long _mapLoadAt;
     private bool _mapFirstFrameLogged;
     private double _mapSpineStartMs;
@@ -333,6 +334,10 @@ public partial class MushTownGame : Game
                 _loadBeat = 0; // shots skip Update: the black beat would never end
             }
         }
+
+        if (_shot.Spine != 0)
+            _bossSpine = BossSpineRig.Load(GraphicsDevice,
+                Path.Combine(_assetsDir, "spineboss", _shot.Spine.ToString(), "rig.json"), _shot.SpinePage);
 
         InitializeMenu(_shot.Screen);
         LoadAudio();
@@ -796,9 +801,9 @@ public partial class MushTownGame : Game
         // draw the game at its own size, then blow the image up to the window
         GraphicsDevice.SetRenderTarget(_presenter.Scene);
         DrawBase();
-        if (_screen == Screen.Game) DrawGameLayers();
+        if (_screen == Screen.Game && _bossSpine == null) DrawGameLayers();
         GraphicsDevice.SetRenderTarget(null);
-        if (_screen == Screen.Game && !_mapFirstFrameLogged)
+        if (_screen == Screen.Game && _bossSpine == null && !_mapFirstFrameLogged)
         {
             _mapFirstFrameLogged = true;
             Console.WriteLine($"map first frame {_mapSession.Id}: {Stopwatch.GetElapsedTime(_mapLoadAt).TotalMilliseconds:F1} ms since LoadMapData");
@@ -821,7 +826,12 @@ public partial class MushTownGame : Game
     // The picture under the windows: the black beat (it only reads the counter, the map change sets it), the shop's own black, the world, the loading screen or the menu.
     private void DrawBase()
     {
-        if (_loadBeat > 0)
+        if (_bossSpine != null)
+        {
+            GraphicsDevice.Clear(new Color(60, 64, 72));
+            _bossSpine.Draw(GraphicsDevice, GameWidth / 2, GameHeight - 68);
+        }
+        else if (_loadBeat > 0)
             GraphicsDevice.Clear(Color.Black);
         else if (_screen == Screen.Game)
         {

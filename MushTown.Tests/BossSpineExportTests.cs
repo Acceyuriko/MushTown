@@ -1,0 +1,131 @@
+using System.Buffers.Binary;
+using System.Security.Cryptography;
+using System.Text.Json;
+using MushTown.Shared;
+
+namespace MushTown.Tests;
+
+// The exported 8800102 rig: counts matched the WZ probe, durations are the
+// real animation lengths, and the directory holds one rig json, its 20
+// content-hashed atlas pages and the two phaseAtlas body pages (no baked
+// per-frame meshes).
+[TestClass]
+public sealed class BossSpineExportTests
+{
+    private static string Assets()
+    {
+        for (var d = new DirectoryInfo(AppContext.BaseDirectory); ; d = d.Parent!)
+        {
+            if (File.Exists(Path.Combine(d.FullName, "assets", "ui", "enchfx", "fx.json")))
+                return Path.Combine(d.FullName, "assets");
+            if (d.Parent == null) Assert.Inconclusive("no exported assets above the test output: run export first");
+        }
+    }
+
+    [TestMethod]
+    public void Zakum8800102_ExportHasExpectedCountsDurationsAndPages()
+    {
+        string dir = Path.Combine(Assets(), "spineboss", "8800102");
+        string jsonPath = Path.Combine(dir, "rig.json");
+        Assert.IsTrue(File.Exists(jsonPath), "missing 8800102 rig.json: run `spineboss 8800102`");
+        var rig = JsonSerializer.Deserialize<SpineRigData>(File.ReadAllText(jsonPath))!;
+
+        Assert.AreEqual(460f, rig.Width, 1e-4f);
+        Assert.AreEqual(401f, rig.Height, 1e-3f);
+        Assert.IsTrue(rig.NoFlip);
+        Assert.AreEqual(1, rig.Skins.Count);
+        Assert.AreEqual(51, rig.Bones.Count);
+        Assert.AreEqual(68, rig.Slots.Count);
+        Assert.AreEqual(20, rig.Pages.Count);
+        Assert.AreEqual(2, rig.PhasePages.Count);
+        Assert.AreEqual(12, rig.Animations.Count);
+        Assert.AreEqual(8, rig.Events.Count);
+        Assert.AreEqual(0, rig.Ik.Count);
+
+        var attachments = rig.Skins.Values
+            .SelectMany(skin => skin.Values)
+            .SelectMany(byName => byName.Values)
+            .ToList();
+        Assert.AreEqual(52, attachments.Count(a => a.Type == 0), "regions");
+        Assert.AreEqual(1, attachments.Count(a => a.Type == 1), "bounding boxes");
+        Assert.AreEqual(0, attachments.Count(a => a.Type == 2), "plain meshes");
+        Assert.AreEqual(15, attachments.Count(a => a.Type == 3), "skinned meshes");
+        Assert.IsTrue(attachments.Where(a => a.Type == 0).All(a => a.Vertices.Length == 8 && a.Uvs.Length == 8 && a.Triangles.Length == 6));
+        Assert.IsTrue(attachments.Where(a => a.Type == 3).All(a => a.Vertices.Length > 0 && a.Uvs.Length > 0 && a.Triangles.Length > 0));
+
+        Assert.AreEqual(1f, rig.Animations["01_stand"].Duration, 1e-4f);
+        Assert.AreEqual(30f, rig.Animations["06_attack_bust"].Duration, 1e-4f);
+        Assert.AreEqual(1.9f, rig.Animations["07_die"].Duration, 1e-4f);
+        Assert.AreEqual(11, rig.Animations["06_attack_bust"].DrawOrder!.Count);
+        Assert.AreEqual(5, rig.Animations["06_attack_bust"].Ffd!.Count);
+
+        Assert.AreEqual(1, Directory.GetFiles(dir, "*.json").Length, "only rig.json, no per-frame mesh json");
+        Assert.AreEqual(22, Directory.GetFiles(dir, "*.png").Length, "20 atlas pages plus 2 phase pages");
+        foreach (var page in rig.Pages)
+        {
+            string pagePath = Path.Combine(dir, page.Name);
+            Assert.IsTrue(File.Exists(pagePath), $"missing page {page.Name}");
+            string hash = Convert.ToHexString(SHA256.HashData(File.ReadAllBytes(pagePath))).ToLowerInvariant() + ".png";
+            Assert.AreEqual(hash, page.Name, "page name is not its content hash");
+        }
+    }
+
+    [TestMethod]
+    public void Zakum8800102_PhasePagesReplaceTheMainBodyPage()
+    {
+        string dir = Path.Combine(Assets(), "spineboss", "8800102");
+        var rig = JsonSerializer.Deserialize<SpineRigData>(File.ReadAllText(Path.Combine(dir, "rig.json")))!;
+
+        CollectionAssert.AreEquivalent(new[] { "3", "4" }, rig.PhasePages.Select(p => p.Key).ToArray());
+        Assert.IsTrue(rig.PhasePages.All(p => p.Page == 0), "phase pages replace the zakum.png atlas page");
+
+        var names = new[] { rig.Pages[0].Name }.Concat(rig.PhasePages.Select(p => p.Name)).ToArray();
+        CollectionAssert.AllItemsAreUnique(names);
+        foreach (string name in names)
+        {
+            string path = Path.Combine(dir, name);
+            Assert.IsTrue(File.Exists(path), $"missing body page {name}");
+            string hash = Convert.ToHexString(SHA256.HashData(File.ReadAllBytes(path))).ToLowerInvariant() + ".png";
+            Assert.AreEqual(hash, name, "phase page name is not its content hash");
+            var size = PngSize(path);
+            Assert.AreEqual(1023, size.Width);
+            Assert.AreEqual(1024, size.Height);
+        }
+    }
+
+    [TestMethod]
+    public void Zakum8800102_ActionsMapWzActionNamesToAnimations()
+    {
+        string dir = Path.Combine(Assets(), "spineboss", "8800102");
+        var rig = JsonSerializer.Deserialize<SpineRigData>(File.ReadAllText(Path.Combine(dir, "rig.json")))!;
+
+        Assert.AreEqual(20, rig.Actions.Count);
+        Assert.AreEqual("06_attack_bust", rig.Actions["attack4"]);
+        Assert.AreEqual("07_die", rig.Actions["die1"]);
+        Assert.IsFalse(rig.Actions.ContainsKey("hit1"));
+        Assert.IsFalse(rig.Actions.ContainsKey("move"));
+        Assert.IsTrue(rig.Actions.Values.All(name => rig.Animations.ContainsKey(name)),
+            "an action targets a missing skeleton animation");
+    }
+
+    [TestMethod]
+    public void Zakum8800102_DrawOrderOffsetsKeepTheirSign()
+    {
+        string dir = Path.Combine(Assets(), "spineboss", "8800102");
+        var rig = JsonSerializer.Deserialize<SpineRigData>(File.ReadAllText(Path.Combine(dir, "rig.json")))!;
+        var frames = rig.Animations["05_teleport"].DrawOrder!;
+
+        Assert.AreEqual(4, frames.Count);
+        var t04 = frames.Single(f => Math.Abs(f.T - 0.4f) < 1e-4f);
+        Assert.AreEqual(-11, t04.Offsets.Single().Offset);
+        var t07 = frames.Single(f => Math.Abs(f.T - 0.7f) < 1e-4f);
+        CollectionAssert.AreEqual(new[] { 15, 9 }, t07.Offsets.Select(o => o.Offset).ToArray());
+    }
+
+    private static (int Width, int Height) PngSize(string path)
+    {
+        byte[] png = File.ReadAllBytes(path);
+        return (BinaryPrimitives.ReadInt32BigEndian(png.AsSpan(16)),
+            BinaryPrimitives.ReadInt32BigEndian(png.AsSpan(20)));
+    }
+}

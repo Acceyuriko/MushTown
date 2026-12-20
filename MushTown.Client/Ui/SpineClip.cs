@@ -73,7 +73,7 @@ public sealed class SpineClip : IDisposable
     // straight-alpha edge then mixes that black into the visible colour and
     // draws a dark fringe (Adele's mouth patch showed a dotted ring). Put the
     // nearest opaque colour back: alpha 0 texels draw nothing on their own.
-    private static void BleedTransparent(Texture2D tex)
+    internal static void BleedTransparent(Texture2D tex)
     {
         int w = tex.Width;
         var src = new Color[w * tex.Height];
