@@ -9,8 +9,11 @@ public sealed record ShotOptions
     public string? Path { get; set; } // --shot <file.png | file.jpg | file.jpeg>: the extension picks the format
     public int Map { get; set; } = 10000; // --map
     public int MapMs { get; set; } // --mapms <ms>: the map Spine animations' time in a shot (0 = first frame)
-    public int Spine { get; set; } // --spine <id>: preview that Boss Spine rig's setup pose (0 = none)
+    public int Spine { get; set; } // --spine <id>: preview that Boss Spine rig (0 = none)
     public string? SpinePage { get; set; } // --spinepage <key>: preview that phase page instead of the main page
+    public string? SpineAnim { get; set; } // --anim <WZ action or skeleton animation>: preview that frame instead of the setup pose
+    public int? SpineMs { get; set; } // --ms <ms>: the previewed animation time (null = 0)
+    public bool NoFlip { get; set; } // --noflip (with --spine and --anim): preview the setup flips, ignoring the flip timelines
     public int Travel { get; set; } // --travel <id>: travel to that map first (the world map travel)
     public string Action { get; set; } = "stand1"; // --action
     public int Frame { get; set; } // --frame

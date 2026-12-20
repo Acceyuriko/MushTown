@@ -336,8 +336,18 @@ public partial class MushTownGame : Game
         }
 
         if (_shot.Spine != 0)
+        {
             _bossSpine = BossSpineRig.Load(GraphicsDevice,
                 Path.Combine(_assetsDir, "spineboss", _shot.Spine.ToString(), "rig.json"), _shot.SpinePage);
+            _bossSpine.IgnoreFlipTimelines = _shot.NoFlip;
+            if (_shot.SpineAnim != null)
+            {
+                _bossSpine.Play(_shot.SpineAnim, false);
+                _bossSpine.Seek((_shot.SpineMs ?? 0) / 1000f);
+                Console.WriteLine($"spineboss {_shot.Spine}: {_shot.SpineAnim} -> {_bossSpine.AnimationName} at " +
+                                  $"{_shot.SpineMs ?? 0} ms (duration {_bossSpine.Duration * 1000:F0} ms)");
+            }
+        }
 
         InitializeMenu(_shot.Screen);
         LoadAudio();

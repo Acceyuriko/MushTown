@@ -4,22 +4,16 @@ using MushTown.Shared;
 
 namespace MushTown.Client;
 
-// One exported Boss Spine rig and its pages, drawn at its setup pose.
-// This is preview-only: no animation is sampled and no other rig is cached.
+// One exported Boss Spine rig and its pages, drawn at the setup pose or at
+// one sampled animation frame. This is still preview-only: no other rig is
+// cached and the map does not use it yet.
 internal sealed class BossSpineRig : IDisposable
 {
     private readonly SpineRigData _data;
     private readonly Texture2D[] _pages;
     private readonly BasicEffect _fx;
-    private readonly BonePose[] _bones;
+    private readonly BossSpineAnimator _animator;
     private VertexPositionColorTexture[] _verts = new VertexPositionColorTexture[64];
-
-    private struct BonePose
-    {
-        public float M00, M01, M10, M11;
-        public float X, Y, Rotation, ScaleX, ScaleY;
-        public bool FlipX, FlipY;
-    }
 
     private BossSpineRig(GraphicsDevice gd, SpineRigData data, Texture2D[] pages)
     {
@@ -31,8 +25,19 @@ internal sealed class BossSpineRig : IDisposable
             TextureEnabled = true,
             VertexColorEnabled = true,
         };
-        _bones = SetupPose(data);
+        _animator = new BossSpineAnimator(data);
     }
+
+    internal string? AnimationName => _animator.AnimationName;
+    internal float Duration => _animator.Duration;
+    internal bool IgnoreFlipTimelines
+    {
+        get => _animator.IgnoreFlipTimelines;
+        set => _animator.IgnoreFlipTimelines = value;
+    }
+
+    internal void Play(string action, bool loop) => _animator.Play(action, loop);
+    internal void Seek(float seconds) => _animator.Seek(seconds);
 
     internal static BossSpineRig Load(GraphicsDevice gd, string jsonPath, string? pageKey)
     {
@@ -58,45 +63,6 @@ internal sealed class BossSpineRig : IDisposable
         return new BossSpineRig(gd, data, pages);
     }
 
-    private static BonePose[] SetupPose(SpineRigData data)
-    {
-        var poses = new BonePose[data.Bones.Count];
-        for (int i = 0; i < poses.Length; i++)
-        {
-            var bone = data.Bones[i];
-            var pose = new BonePose();
-            if (bone.Parent >= 0)
-            {
-                var parent = poses[bone.Parent];
-                pose.X = bone.X * parent.M00 + bone.Y * parent.M01 + parent.X;
-                pose.Y = bone.X * parent.M10 + bone.Y * parent.M11 + parent.Y;
-                pose.ScaleX = bone.InheritScale ? parent.ScaleX * bone.ScaleX : bone.ScaleX;
-                pose.ScaleY = bone.InheritScale ? parent.ScaleY * bone.ScaleY : bone.ScaleY;
-                pose.Rotation = bone.InheritRotation ? parent.Rotation + bone.Rotation : bone.Rotation;
-                pose.FlipX = parent.FlipX != bone.FlipX;
-                pose.FlipY = parent.FlipY != bone.FlipY;
-            }
-            else
-            {
-                pose.X = bone.X;
-                pose.Y = bone.Y;
-                pose.ScaleX = bone.ScaleX;
-                pose.ScaleY = bone.ScaleY;
-                pose.Rotation = bone.Rotation;
-                pose.FlipX = bone.FlipX;
-                pose.FlipY = bone.FlipY;
-            }
-            float radians = pose.Rotation * MathF.PI / 180f;
-            float cos = MathF.Cos(radians), sin = MathF.Sin(radians);
-            pose.M00 = (pose.FlipX ? -cos : cos) * pose.ScaleX;
-            pose.M01 = (pose.FlipX ? sin : -sin) * pose.ScaleY;
-            pose.M10 = (pose.FlipY ? -sin : sin) * pose.ScaleX;
-            pose.M11 = (pose.FlipY ? -cos : cos) * pose.ScaleY;
-            poses[i] = pose;
-        }
-        return poses;
-    }
-
     internal void Draw(GraphicsDevice gd, int rootX, int rootY)
     {
         var prevBlend = gd.BlendState;
@@ -105,31 +71,43 @@ internal sealed class BossSpineRig : IDisposable
         gd.RasterizerState = RasterizerState.CullNone;
         gd.DepthStencilState = DepthStencilState.None;
 
-        foreach (var slot in _data.Slots)
+        for (int s = 0; s < _animator.DrawOrder.Length; s++)
         {
-            if (slot.Attachment == null) continue;
+            int slotIndex = _animator.DrawOrder[s];
+            var slot = _data.Slots[slotIndex];
+            string? attachmentName = _animator.Attachments[slotIndex];
+            if (attachmentName == null) continue;
             if (!_data.Skins["default"].TryGetValue(slot.Name, out var attachments)
-                || !attachments.TryGetValue(slot.Attachment, out var attachment)
+                || !attachments.TryGetValue(attachmentName, out var attachment)
                 || attachment.Type == 1) continue;
 
             int count = attachment.Uvs.Length / 2;
             if (_verts.Length < count) _verts = new VertexPositionColorTexture[count];
             var color = new Color(
-                slot.Color[0] * attachment.Color[0], slot.Color[1] * attachment.Color[1],
-                slot.Color[2] * attachment.Color[2], slot.Color[3] * attachment.Color[3]);
-            var bone = _bones[slot.Bone];
+                _animator.Colors[slotIndex * 4] * attachment.Color[0],
+                _animator.Colors[slotIndex * 4 + 1] * attachment.Color[1],
+                _animator.Colors[slotIndex * 4 + 2] * attachment.Color[2],
+                _animator.Colors[slotIndex * 4 + 3] * attachment.Color[3]);
+            var ffd = _animator.Ffds[slotIndex];
+            var bone = _animator.Bones[slot.Bone];
             if (attachment.Type == 3)
             {
-                int p = 0;
+                int p = 0, f = 0;
                 for (int v = 0; v < count; v++)
                 {
                     int n = (int)attachment.Vertices[p++];
                     float x = 0, y = 0;
                     for (int k = 0; k < n; k++)
                     {
-                        var b = _bones[(int)attachment.Vertices[p++]];
+                        var b = _animator.Bones[(int)attachment.Vertices[p++]];
                         float bx = attachment.Vertices[p++], by = attachment.Vertices[p++];
                         float weight = attachment.Vertices[p++];
+                        if (ffd != null)
+                        {
+                            bx += ffd[f];
+                            by += ffd[f + 1];
+                            f += 2;
+                        }
                         x += (bx * b.M00 + by * b.M01 + b.X) * weight;
                         y += (bx * b.M10 + by * b.M11 + b.Y) * weight;
                     }
@@ -140,7 +118,8 @@ internal sealed class BossSpineRig : IDisposable
             {
                 for (int v = 0; v < count; v++)
                 {
-                    float x = attachment.Vertices[v * 2], y = attachment.Vertices[v * 2 + 1];
+                    float x = ffd != null ? ffd[v * 2] : attachment.Vertices[v * 2];
+                    float y = ffd != null ? ffd[v * 2 + 1] : attachment.Vertices[v * 2 + 1];
                     _verts[v] = Vertex(attachment, v,
                         x * bone.M00 + y * bone.M01 + bone.X,
                         x * bone.M10 + y * bone.M11 + bone.Y, color, rootX, rootY);
