@@ -370,7 +370,7 @@ public partial class MushTownGame
         body.AddChild(plate);
 
         int step = _talkLay.Get("lineStep", 15);
-        int entryRows = _talkQuest == 0 ? TalkEntries(_talkNpc).Count + (NpcHasShop(_talkNpc) ? 1 : 0) : 0;
+        int entryRows = _talkQuest == 0 ? TalkEntries(_talkNpc).Count + (NpcHasShop(_talkNpc) ? 1 : 0) + (NpcHasLeave(_talkNpc) ? 1 : 0) : 0;
         int choiceRows = _talkQuest != 0 && TalkShowChoices() ? 2 : 0;
         int contentRows = TalkLines().Count + entryRows + choiceRows;
         int contentH = contentRows == 0 ? 0 : (contentRows - 1) * step + Ui.SmallInk.Height
@@ -403,6 +403,12 @@ public partial class MushTownGame
                 var sb = PanelButton(TalkEntryRect(entries.Count), "talkshop", () => OpenShop(_talkNpc), ButtonKind.Click);
                 sb.Add(new LiveTint(() => ("Shop", new Color(47, 109, 181)), 0, 0, true));
                 body.AddChild(sb);
+            }
+            if (NpcHasLeave(_talkNpc))
+            {
+                var lb = PanelButton(TalkEntryRect(entries.Count + (NpcHasShop(_talkNpc) ? 1 : 0)), "talkleave", LeaveBossRoom, ButtonKind.Click);
+                lb.Add(new LiveTint(() => ("Leave", new Color(47, 109, 181)), 0, 0, true));
+                body.AddChild(lb);
             }
         }
         else if (TalkShowChoices())
@@ -450,7 +456,7 @@ public partial class MushTownGame
     private Rectangle TalkBox()
     {
         int lines = TalkLines().Count;
-        int entries = _talkQuest == 0 ? TalkEntries(_talkNpc).Count + (NpcHasShop(_talkNpc) ? 1 : 0) : 0;
+        int entries = _talkQuest == 0 ? TalkEntries(_talkNpc).Count + (NpcHasShop(_talkNpc) ? 1 : 0) + (NpcHasLeave(_talkNpc) ? 1 : 0) : 0;
         int step = _talkLay.Get("lineStep", 15);
         int choices = TalkShowChoices() ? 2 * step + 8 : 12;
         int contentRows = lines + entries + (TalkShowChoices() ? 2 : 0);

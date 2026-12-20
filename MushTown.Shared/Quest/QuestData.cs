@@ -5,8 +5,10 @@ namespace MushTown.Shared;
 
 // Exported NPC file: assets/npc/{id}.png + assets/npc/{id}.json. The art is
 // the stand animation (Npc/_Canvas via _outlink; the loose node is a 1x1 stub),
-// one origin per frame like mob art (feet). Says is every String d0, d1, ...
-// line: the talk panel opens on the first, the bubble picks one at random.
+// one origin per frame like mob art (feet). Says is the talk lines: the Strings that
+// Npc info/speak lists (n0, n1, ...); when that gives no valid String line, every String d0, d1, ... line.
+// The talk panel opens on the first line (the name when Says is empty); the Leave NPC (Amon)
+// shows all its lines together on one page. The bubble picks one at random.
 public sealed class NpcData
 {
     public int NpcId { get; set; }

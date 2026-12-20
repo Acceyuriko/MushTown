@@ -7,9 +7,11 @@ namespace MushTown.Exporter;
 public static partial class Export
 {
     // One placed NPC: every stand frame (a 1x1 stub with _outlink into _Canvas)
-    // plus the origin of each, the String name, and every greeting line
-    // (String d0, d1, ...; may be empty). Each frame carries its own origin,
-    // so the client anchors each one by its own.
+    // plus the origin of each, the String name, and the greeting lines: the
+    // Strings that info/speak lists (n0, n1, ...) first; an NPC without it, or
+    // whose listed keys give no String, falls back to the old String d0, d1, ...
+    // lines (may be empty). Each frame carries its own origin, so the client
+    // anchors each one by its own.
     private static bool ExportNpc(WzRoot npc, WzRoot str, int npcId, string outDir, HashSet<string> saved,
         HashSet<int> skipped)
     {
@@ -20,11 +22,27 @@ public static partial class Export
             return false;
         }
         var says = new List<string>();
-        for (int i = 0; ; i++)
+        // The talk lines: info/speak holds the String keys (Amon and Adobis use n0, n1, ...).
+        // An NPC without it, or whose keys have no String line (2052044), keeps the old d0, d1, ... run.
+        var speak = npc.Find($@"{npcId:D7}.img/info/speak");
+        if (speak != null)
         {
-            string line = str.Find($@"Npc.img\{npcId}\d{i}")?.GetValueEx<string>("") ?? "";
-            if (line == "") break;
-            says.Add(line);
+            for (int i = 0; ; i++)
+            {
+                string key = speak.Nodes[i.ToString()]?.GetValueEx<string>("") ?? "";
+                if (key == "") break;
+                string line = str.Find($@"Npc.img\{npcId}\{key}")?.GetValueEx<string>("") ?? "";
+                if (line != "") says.Add(line);
+            }
+        }
+        if (says.Count == 0)
+        {
+            for (int i = 0; ; i++)
+            {
+                string line = str.Find($@"Npc.img\{npcId}\d{i}")?.GetValueEx<string>("") ?? "";
+                if (line == "") break;
+                says.Add(line);
+            }
         }
         string stem = $@"{npcId:D7}.img/stand";
         // Frame numbers may have holes. Walk the nodes that are there, in

@@ -171,6 +171,8 @@ public partial class MushTownGame
         if (q == null || chara == null)
         {
             var npc = _npcs[_talkNpc];
+            if (NpcHasLeave(_talkNpc) && npc.Says.Count > 0)
+                return new List<string> { string.Join("\n", npc.Says) }; // Amon's official lines all show at once, before the Leave row
             return new List<string> { npc.Says.Count > 0 ? npc.Says[0] : npc.Name };
         }
         if (_talkReward != 0)
@@ -361,6 +363,9 @@ public partial class MushTownGame
 
     // A keeper is an NPC with a stock file (shops/{npc}.json).
     internal bool NpcHasShop(int npc) => _shops.ContainsKey(npc);
+
+    // Amon's talk has the client-made Leave row (WZ has his lines only, no menu text).
+    internal bool NpcHasLeave(int npc) => npc == AmonNpc;
 
     // Talk entry -> shop panel: talk closes, the shop opens on top. The
     // stock snapshots here: talk state clears, so the panel cannot re-ask.

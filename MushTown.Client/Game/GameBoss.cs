@@ -13,6 +13,8 @@ internal sealed record BossRoom(int FamilyId, int Difficulty, int MapId, int Ins
 // the player entered, and the saved map the official exit goes back to.
 public partial class MushTownGame
 {
+    internal const int AmonNpc = 2030010; // the battle map's NPC: talking to him opens the talk panel with the Leave row
+
     private BossPartyData _bossParty = new();
     private BossRoom? _bossRoom; // the room of this session (null after a relog: the saved return map still knows the way back)
     private BossWindow _bossWindow = null!; // made in the game constructor; the HUD hands it the wheel
@@ -22,9 +24,14 @@ public partial class MushTownGame
 
     private void LoadBossParty() => _bossParty = LoadJson<BossPartyData>(Path.Combine(_assetsDir, "bossparty.json"));
 
-    // The player stands in a boss field with a way back: a boss map of the table, entered from somewhere.
-    internal bool InBossField =>
-        Chara is { BossReturnMap: > 0 } && _bossParty.InField(_mapSession.Id).Any();
+    // The player stands in a boss area: a boss lobby of the table or an implemented battle map.
+    internal bool InBossField => IsBossMap(_mapSession.Id);
+
+    private static bool IsBossBattleMap(int mapId) =>
+        ImplementedBoss.Any(b => b.BattleMap == mapId);
+
+    private bool IsBossMap(int mapId) =>
+        _bossParty.InField(mapId).Any() || IsBossBattleMap(mapId);
 
     // A family opens when its entry field has the official way out: the return portal the entry map
     // marks. Teams and levels do not decide it. An entry with an NPC exit joins this check when that
@@ -32,33 +39,38 @@ public partial class MushTownGame
     internal bool BossOpen(BossFamily family) =>
         family.Difficulties.Any(d => WorldMapUi.MapFile(d.EnterFieldId).Portals.Any(p => p.Return));
 
-    // The boss difficulties this game has implemented, as (family key, difficulty number): the Move page
+    // The boss difficulties this game has implemented, as (family key, difficulty number, battle map): the Move page
     // lists only these families and difficulties, the detail (Level Requirement, Item Requirement) and
-    // the lobby entry use the first one. Today only Zakum Chaos; add a pair here when another difficulty is implemented.
-    private static readonly (int Family, int Difficulty)[] ImplementedBoss =
+    // the lobby entry use the first one. Today only Zakum Chaos at 280030000; add a row here when another difficulty is implemented.
+    private static readonly (int Family, int Difficulty, int BattleMap)[] ImplementedBoss =
     {
-        (1, 3),
+        (1, 3, 280030000),
     };
 
     internal static List<BossDifficulty> ImplementedDifficulties(BossFamily family) =>
-        family.Difficulties.Where(d => ImplementedBoss.Contains((family.Id, d.Difficulty))).ToList();
+        family.Difficulties.Where(d => ImplementedBoss.Any(b => b.Family == family.Id && b.Difficulty == d.Difficulty)).ToList();
 
     internal static BossDifficulty? DefaultDifficulty(BossFamily family) => ImplementedDifficulties(family).FirstOrDefault();
 
     internal static List<BossFamily> ImplementedFamilies(BossPartyData party) =>
         party.Ordered().Where(f => ImplementedDifficulties(f).Count > 0).ToList();
 
+    internal static int? BattleMap(BossFamily family, BossDifficulty difficulty) =>
+        ImplementedBoss.Where(b => b.Family == family.Id && b.Difficulty == difficulty.Difficulty)
+            .Select(b => (int?)b.BattleMap).FirstOrDefault();
+
     // A map change remembers the trip of a boss field: entering one (with none on disk) keeps the
     // map the player came from, so the official exit always has a way back, even when the world
     // map drops the player in. A return map already saved is kept (a relog lands on the boss map
-    // with it), and arriving outside a boss field forgets it and drops the room: every way out
-    // (the return door, the world map, death) goes through here. No save here: the next save (the return door,
-    // the character screen) writes it.
+    // with it). Arriving in a lobby or outside a boss field drops the room: every way there
+    // (Leave, the return door, the world map, death) goes through here. No save here: the next save
+    // (the return door, the character screen) writes it.
     private void RememberBossTrip(int mapId)
     {
-        if (_bossParty.InField(mapId).Any())
+        if (IsBossMap(mapId))
         {
-            if (Chara is { BossReturnMap: 0 } inBoss) inBoss.BossReturnMap = _mapSession.Id;
+            if (!IsBossBattleMap(mapId)) _bossRoom = null; // the lobby sets no room
+            if (Chara is { BossReturnMap: 0 } inBoss && !IsBossMap(_mapSession.Id)) inBoss.BossReturnMap = _mapSession.Id;
         }
         else
         {
@@ -74,6 +86,26 @@ public partial class MushTownGame
     {
         TravelTo(DefaultDifficulty(family)!.EnterFieldId);
         SaveChara(); // the return map is on disk: leaving works after a relog
+    }
+
+    // Enter a boss family's battle map: the map and the room are set here, only now. The lobby keeps the
+    // trip's return map, so the room remembers it through the official exit.
+    internal void EnterBossRoom(BossFamily family, BossDifficulty difficulty)
+    {
+        int mapId = BattleMap(family, difficulty)!.Value;
+        _bossRoom = new BossRoom(family.Id, difficulty.Difficulty, mapId, InstanceId: 0);
+        TravelTo(mapId);
+        SaveChara(); // the return map is on disk: leaving works after a relog
+    }
+
+    // Amon's Leave row: the battle map's official returnMap is the lobby; the return map of the trip
+    // stays until the lobby's west00 takes the player home.
+    internal void LeaveBossRoom()
+    {
+        _bossRoom = null;
+        _talkNpc = 0; _talkQuest = 0; _talkReward = 0; _talkPage = 0;
+        TravelTo(_mapSession.Map.Info.ReturnMap);
+        SaveChara();
     }
 
     // Leave the boss field (the return door): back to the map the player entered from.
