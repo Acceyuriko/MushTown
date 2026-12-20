@@ -32,6 +32,22 @@ public partial class MushTownGame
     internal bool BossOpen(BossFamily family) =>
         family.Difficulties.Any(d => WorldMapUi.MapFile(d.EnterFieldId).Portals.Any(p => p.Return));
 
+    // The boss difficulties this game has implemented, as (family key, difficulty number): the Move page
+    // lists only these families and difficulties, the detail (Level Requirement, Item Requirement) and
+    // the lobby entry use the first one. Today only Zakum Chaos; add a pair here when another difficulty is implemented.
+    private static readonly (int Family, int Difficulty)[] ImplementedBoss =
+    {
+        (1, 3),
+    };
+
+    internal static List<BossDifficulty> ImplementedDifficulties(BossFamily family) =>
+        family.Difficulties.Where(d => ImplementedBoss.Contains((family.Id, d.Difficulty))).ToList();
+
+    internal static BossDifficulty? DefaultDifficulty(BossFamily family) => ImplementedDifficulties(family).FirstOrDefault();
+
+    internal static List<BossFamily> ImplementedFamilies(BossPartyData party) =>
+        party.Ordered().Where(f => ImplementedDifficulties(f).Count > 0).ToList();
+
     // A map change remembers the trip of a boss field: entering one (with none on disk) keeps the
     // map the player came from, so the official exit always has a way back, even when the world
     // map drops the player in. A return map already saved is kept (a relog lands on the boss map
@@ -51,12 +67,12 @@ public partial class MushTownGame
         }
     }
 
-    // Enter a boss field: the map of the difficulty. The open check is the window's (it disables the
-    // button); the map change remembers where the player came from.
-    internal void EnterBoss(BossFamily family, BossDifficulty difficulty)
+    // Enter a boss family's lobby: the entry map of its implemented difficulty. The Move page does not
+    // pick a difficulty, so the room is not set here (only entering a battle map sets it). The open check
+    // is the window's (it disables the button); the map change remembers where the player came from.
+    internal void EnterBossLobby(BossFamily family)
     {
-        _bossRoom = new BossRoom(family.Id, difficulty.Difficulty, difficulty.EnterFieldId, InstanceId: 0);
-        TravelTo(difficulty.EnterFieldId);
+        TravelTo(DefaultDifficulty(family)!.EnterFieldId);
         SaveChara(); // the return map is on disk: leaving works after a relog
     }
 

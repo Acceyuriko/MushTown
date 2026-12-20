@@ -22,9 +22,18 @@ public sealed class DropTable : Component
         foreach (var d in Def.Items)
         {
             double factor = d.Item == ItemData.Nodestone ? expRate : dropFactor;
-            if (rng.NextDouble() >= d.Chance * factor) continue;
-            int times = d.TimesMax > d.Times ? rng.Next(d.Times, d.TimesMax + 1) : d.Times; // no random number is spent on a row with a fixed number of drops
-            for (int i = 0; i < times; i++) list.Add((DropKind.Item, d.Item, d.Count, 0));
+            // The user's drop rule (2026-12-19): chance x multiplier, every whole 100% is a sure drop, the remainder rolls one
+            // more at its chance. Decimal keeps the shares exact (0.29 x 100 is 29, not 28.999...). A paid drop rolls its Times
+            // range like any other.
+            decimal chance = (decimal)d.Chance * (decimal)factor;
+            int pays = chance >= 1m ? (int)decimal.Floor(chance) : 0;
+            decimal rest = chance - pays;
+            if (rest > 0m && rng.NextDouble() < (double)rest) pays++;
+            for (int n = 0; n < pays; n++)
+            {
+                int times = d.TimesMax > d.Times ? rng.Next(d.Times, d.TimesMax + 1) : d.Times; // no random number is spent on a row with a fixed number of drops
+                for (int i = 0; i < times; i++) list.Add((DropKind.Item, d.Item, d.Count, 0));
+            }
         }
         return list;
     }

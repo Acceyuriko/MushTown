@@ -7,6 +7,18 @@ namespace MushTown.Tests;
 public sealed class PetPickupRuleTests
 {
     [TestMethod]
+    public void Interval_IsTheOld200msDividedByFive()
+    {
+        Assert.AreEqual(40, PetPickup.IntervalMs);
+    }
+
+    [TestMethod]
+    public void AskWindow_StaysAtTheOld200ms()
+    {
+        Assert.AreEqual(200, PetPickup.AskWindowMs);
+    }
+
+    [TestMethod]
     public void Inside_IsThePetsOwnRectangle_AndTheBoxEdgesCount()
     {
         Assert.IsTrue(PetPickup.Inside(100, 100, 400, 100, false)); // 300 right

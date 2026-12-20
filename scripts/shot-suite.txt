@@ -70,7 +70,6 @@ screen_partysearch --screen partysearch
 screen_partyask --screen partyask
 screen_boss --screen boss
 screen_bosslevel --screen bosslevel
-screen_bosslocked --screen bosslocked
 screen_bossin --screen bossin
 screen_bossout --screen bossout
 screen_cashshop --screen cashshop

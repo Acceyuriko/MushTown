@@ -238,7 +238,7 @@ public sealed class PetPickupClientTests
         Time(game, 0);
         Scan(game);
         AssertNoPetPickup(host, 200, "there is no drop");
-        Time(game, 199);
+        Time(game, 39);
         host.Spawn(1, 1000, 200, owner: 7);
         WaitDrop(game, 1);
         Scan(game);
@@ -267,7 +267,7 @@ public sealed class PetPickupClientTests
     }
 
     [TestMethod]
-    public void PetPickup_Online_OnePetWaits200ms_ThenTakesTheNextDrop()
+    public void PetPickup_Online_OnePetWaits40ms_ThenTakesTheNextDrop()
     {
         var chara = new CharaSlot { Name = "hero" };
         using var host = new FakeHost();
@@ -283,10 +283,10 @@ public sealed class PetPickupClientTests
         host.Take(first.Uid, 7, DropKind.Mesos, 0, 0, 100);
         WaitTaken(game, first.Uid);
 
-        Time(game, 199);
+        Time(game, 39);
         Scan(game);
-        AssertNoPetPickup(host, 200, "the pet is still waiting at 199 ms");
-        Time(game, 200);
+        AssertNoPetPickup(host, 200, "the pet is still waiting at 39 ms");
+        Time(game, 40);
         Scan(game);
         var second = ReadPetPickup(host);
         Assert.AreNotEqual(first.Uid, second.Uid);
@@ -309,7 +309,7 @@ public sealed class PetPickupClientTests
         host.Take(first.Uid, 7, DropKind.Item, 2000002, 1, 0);
         WaitTaken(game, first.Uid);
 
-        Time(game, 100);
+        Time(game, 20);
         chara.PetSlots![0] = null;
         TestGame.Call(game, "SyncPets");
         chara.PetSlots[0] = PetPiece(PetA, 1);
@@ -317,7 +317,7 @@ public sealed class PetPickupClientTests
         Park(game, 1000, 200);
         Scan(game);
         var second = ReadPetPickup(host);
-        Assert.AreNotEqual(first.Uid, second.Uid, "the new view is ready at once, before the old 200 ms");
+        Assert.AreNotEqual(first.Uid, second.Uid, "the new view is ready at once, before the old 40 ms");
     }
 
     [TestMethod]
@@ -788,7 +788,7 @@ public sealed class PetPickupClientTests
         WaitTaken(game, 8);
         Assert.AreEqual((pet.X, pet.Y), FlyTo(game, Drop(game, 8)), "it flies to the pet");
 
-        // A second drop whose ask is never answered (the server said no): the mark holds for one pickup interval, then Z may take it.
+        // A second drop whose ask is never answered (the server said no): the mark holds for the ask window (200 ms), then Z may take it.
         host.Spawn(9, 1000, 200, owner: 7);
         WaitDrop(game, 9);
         Time(game, 200);
@@ -827,7 +827,7 @@ public sealed class PetPickupClientTests
     }
 
     [TestMethod]
-    public void PetPickupFly_ATakeThatComesAfterTheIntervalDoesNotFlyToThePet()
+    public void PetPickupFly_ATakeThatComesAfterTheAskWindowDoesNotFlyToThePet()
     {
         var chara = new CharaSlot { Name = "hero" };
         using var host = new FakeHost();

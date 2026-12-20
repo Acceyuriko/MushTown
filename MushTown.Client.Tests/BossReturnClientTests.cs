@@ -20,7 +20,7 @@ public sealed class BossReturnClientTests
             Name = "Zakum",
             Difficulties =
             {
-                new BossDifficulty { Difficulty = 0, LevelMin = 50, EnterFieldId = ZakumEntry }
+                new BossDifficulty { Difficulty = 3, LevelMin = 90, EnterFieldId = ZakumEntry } // the implemented one (Chaos)
             }
         });
         return party;
@@ -33,7 +33,7 @@ public sealed class BossReturnClientTests
         TestGame.Set(game, "_bossParty", Party());
         TestGame.Call(game, "LoadMapData", Town);
         var family = game.BossParty.Families[0];
-        game.EnterBoss(family, family.Difficulties[0]); // the Boss UI's entry path
+        game.EnterBossLobby(family); // the Boss UI's entry path: the lobby of the implemented difficulty
         TestGame.Set(game, "_bossRoom", null); // a relog keeps BossReturnMap but loses the room
         Assert.AreEqual(ZakumEntry, TestGame.Get<MapSession>(game, "_mapSession").Id);
         Assert.AreEqual(ReturnMap, game.Chara!.BossReturnMap);
@@ -44,6 +44,23 @@ public sealed class BossReturnClientTests
 
     private static PortalItem West00(MushTownGame game) =>
         TestGame.Get<MapSession>(game, "_mapSession").Map.Portals.Single(p => p.Pn == "west00");
+
+    // T-20261220005101: Move to Boss enters the family's lobby (the implemented difficulty's entry field) and sets no room:
+    // only entering a battle map sets the room (T-20261220103746).
+    [TestMethod]
+    public void BossWindow_MoveToBoss_EntersTheLobbyWithoutARoom()
+    {
+        using var game = TestGame.Loaded("boss-lobby.png", new CharaSlot { Level = 100 });
+        TestGame.Call(game, "LoadQuestData");
+        TestGame.Set(game, "_bossParty", Party());
+        TestGame.Call(game, "LoadMapData", Town);
+        var family = game.BossParty.Families[0];
+
+        game.EnterBossLobby(family);
+
+        Assert.AreEqual(ZakumEntry, TestGame.Get<MapSession>(game, "_mapSession").Id);
+        Assert.IsNull(game.BossRoom, "the Move page sets no room; only a battle map does");
+    }
 
     // Through the Boss UI, into Zakum, after a relog: west00 returns to the map entered from and clears the trip.
     [TestMethod]
@@ -103,32 +120,86 @@ public sealed class BossReturnClientTests
 
         Assert.IsTrue(window.CanEnter(party.Family(1)!), "Zakum has the return door; its quest, item, date and count do not matter");
         Assert.IsFalse(window.CanEnter(party.Family(2)!), "Balrog has no official exit yet");
+        CollectionAssert.AreEqual(new[] { 1 }, window.Rows.Select(f => f.Id).ToArray(), "only the family with an implemented difficulty is listed");
     }
 
-    // The entry box groups every difficulty once by DateType, daily first; two monthly difficulties
-    // share one group. The row carries its index in the family's difficulty list.
+    // T-20261220005101: the Move page lists only the boss families with an implemented difficulty (today only Zakum) and
+    // only those difficulties (today only Chaos); the level line lists only them.
     [TestMethod]
-    public void BossWindow_CountGroups_EveryDifficultyOnce_DailyFirst()
+    public void BossWindow_ShowsOnlyImplementedFamiliesAndDifficulties()
     {
-        var family = new BossFamily
-        {
-            Difficulties =
-            {
-                new BossDifficulty { Difficulty = 4, DateType = 2 },
-                new BossDifficulty { Difficulty = 0, DateType = 0 },
-                new BossDifficulty { Difficulty = 2, DateType = 2 },
-                new BossDifficulty { Difficulty = 1, DateType = 1 },
-                new BossDifficulty { Difficulty = 3, DateType = 0 },
-            },
-        };
-        var groups = BossWindow.CountGroups(family);
+        using var game = TestGame.Loaded("boss-implemented.png", new CharaSlot { Level = 100 });
+        TestGame.Call(game, "LoadBossParty");
+        var party = game.BossParty;
+        Assert.AreEqual(39, party.Families.Count, "the examined WZ table still has all 39 families");
+        var rows = MushTownGame.ImplementedFamilies(party);
+        CollectionAssert.AreEqual(new[] { 1 }, rows.Select(f => f.Id).ToArray(), "only Zakum has an implemented difficulty; the other 38 stay hidden");
 
-        CollectionAssert.AreEqual(new[] { 0, 1, 2 }, groups.Select(g => g.Date).ToArray());
-        CollectionAssert.AreEqual(new[] { 0, 3 }, groups[0].Rows.Select(r => r.Difficulty.Difficulty).ToArray());
-        CollectionAssert.AreEqual(new[] { 1 }, groups[1].Rows.Select(r => r.Difficulty.Difficulty).ToArray());
-        CollectionAssert.AreEqual(new[] { 4, 2 }, groups[2].Rows.Select(r => r.Difficulty.Difficulty).ToArray());
-        CollectionAssert.AreEqual(Enumerable.Range(0, family.Difficulties.Count).ToArray(),
-            groups.SelectMany(g => g.Rows).Select(r => r.Index).OrderBy(i => i).ToArray());
+        var zakum = party.Family(1)!;
+        CollectionAssert.AreEqual(new[] { 3 }, MushTownGame.ImplementedDifficulties(zakum).Select(d => d.Difficulty).ToArray());
+        Assert.AreEqual(3, MushTownGame.DefaultDifficulty(zakum)!.Difficulty, "the default is Chaos, not Easy");
+        Assert.AreEqual("Chaos 90", BossWindow.LevelLine(zakum), "the Level Requirement lists the implemented difficulties only");
+
+        var window = TestGame.Get<BossWindow>(game, "_bossWindow");
+        CollectionAssert.AreEqual(new[] { 1 }, window.Rows.Select(f => f.Id).ToArray());
+        Assert.AreEqual(3, window.SelectedDifficulty!.Difficulty, "a fresh window opens on Chaos");
+        window.PoseForShot(1);
+        Assert.AreEqual(3, window.SelectedDifficulty!.Difficulty, "the boss shot poses on Chaos");
+    }
+
+    // T-20261220005101: the Move page's entry box has no clickable difficulty row, no pick frame and no date headings: the
+    // difficulty plate is the only row art, the count is the font's infinity in the WZ count spot, and no Unlimited or
+    // DAILY/WEEKLY/MONTHLY label appears.
+    [TestMethod]
+    public void BossWindow_MovePage_NoDifficultyClick_InfinityInTheCountSpot_NoDateTitles()
+    {
+        using var game = TestGame.Loaded("boss-move-page.png", new CharaSlot { Level = 200 });
+        TestGame.Call(game, "LoadBossParty");
+        var window = TestGame.Get<BossWindow>(game, "_bossWindow");
+        var root = new GameObject();
+        root.Add(new Rect(window.Rect()));
+        var family = game.BossParty.Family(1)!;
+        TestGame.Call(window, "AddCountBox", root, family);
+
+        var labels = new List<Label>();
+        var buttons = new List<GameObject>();
+        void Walk(GameObject o)
+        {
+            if (o.Get<Label>() is { } label) labels.Add(label);
+            if (o.Get<Button>() != null) buttons.Add(o);
+            foreach (var child in o.Children) Walk(child);
+        }
+        Walk(root);
+
+        string Text(Label label) => (string)typeof(Label).GetField("_text", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)!.GetValue(label)!;
+        var texts = labels.Select(Text).ToList();
+        Assert.IsFalse(texts.Any(t => t.Contains("Daily", StringComparison.OrdinalIgnoreCase) || t.Contains("Weekly", StringComparison.OrdinalIgnoreCase) || t.Contains("Monthly", StringComparison.OrdinalIgnoreCase)));
+        Assert.IsFalse(texts.Any(t => t.Contains("Unlimited", StringComparison.OrdinalIgnoreCase)));
+
+        var counts = labels.Where(l => Text(l) == "∞").ToList();
+        Assert.AreEqual(1, counts.Count, "one implemented difficulty, one infinity");
+        var count = counts[0];
+        int Dx(string name) => (int)typeof(Label).GetField(name, System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)!.GetValue(count)!;
+        Assert.AreEqual(540, Dx("_dx"), "∞ x = countX + countNumDx = 435 + 105");
+        Assert.AreEqual(134, Dx("_dy"), "∞ y = countY + countNumDy = 132 + 2");
+        Assert.AreEqual(9, Dx("_px"));
+
+        var art = window.CountBoxArt(family, open: true);
+        CollectionAssert.AreEqual(
+            new[] { "ui/boss_enter_diff_3.png", "ui/boss_enter_bottom.png" },
+            art.Select(a => a.Key).ToArray(),
+            "only the implemented difficulty plate and the bottom plate; no top/day, top/week, top/month or routine/week art");
+        CollectionAssert.AreEqual(
+            new[] { "ui/boss_enter_diff_off_3.png", "ui/boss_enter_bottom.png" },
+            window.CountBoxArt(family, open: false).Select(a => a.Key).ToArray(),
+            "a family without the official exit uses the off plate");
+        Assert.AreEqual(435, art[0].X);
+        Assert.AreEqual(132, art[0].Y);
+        Assert.AreEqual(435, art[1].X);
+        Assert.AreEqual(158, art[1].Y, "the bottom plate follows one 26 px row at 132");
+        Assert.AreEqual(42, art[1].Y + 16 - art[0].Y, "the box is 26 x N + 16 tall");
+
+        Assert.AreEqual(0, buttons.Count, "no button sits on the entry box's difficulty rows");
     }
 
     // Inside a boss field the entry button is off (the official exit goes back out).
@@ -143,6 +214,22 @@ public sealed class BossReturnClientTests
         var window = TestGame.Get<BossWindow>(game, "_bossWindow");
 
         Assert.IsFalse(window.CanEnter(party.Family(1)!));
+    }
+
+    // T-20261220005101: a family with no implemented difficulty (Balrog) has no entry box at all.
+    [TestMethod]
+    public void BossWindow_NoImplementedDifficulty_DrawsNoEntryBox()
+    {
+        using var game = TestGame.Loaded("boss-none.png", new CharaSlot { Level = 200 });
+        TestGame.Call(game, "LoadBossParty");
+        var window = TestGame.Get<BossWindow>(game, "_bossWindow");
+        var family = game.BossParty.Family(2)!;
+        Assert.AreEqual(0, MushTownGame.ImplementedDifficulties(family).Count);
+
+        Assert.AreEqual(0, window.CountBoxArt(family, open: true).Count);
+        var root = new GameObject();
+        TestGame.Call(window, "AddCountBox", root, family);
+        Assert.AreEqual(0, root.Children.Count, "no entry box art or labels for a family with no implemented difficulty");
     }
 
     // The self-made Leave row's layout keys are gone too.

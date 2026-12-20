@@ -64,7 +64,7 @@ public sealed class BossFamily
     public string QuestInfo { get; set; } = ""; // the WZ's whole line, e.g. "Prerequisite Quest: [Root Abyss]"
     public List<BossDifficulty> Difficulties { get; set; } = new();
 
-    // The family's lowest difficulty: the difficulty the detail opens on.
+    // The family's lowest difficulty (a data helper).
     public BossDifficulty First() => Difficulties.MinBy(d => d.LevelMin)!;
 }
 

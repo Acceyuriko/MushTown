@@ -8,7 +8,8 @@ public static class PetPickup
     public const float HalfHeight = 200f;
     public const float SameSetUpBonus = 35f;
     public const float SameSetDownBonus = 70f;
-    public const int IntervalMs = 200;
+    public const int IntervalMs = 40; // the user's 5x pickup speed (2026-12-19): 200 ms / 5
+    public const int AskWindowMs = 200; // how long Z and a pet keep to the same drop after the pet asked (unchanged by the 5x speed)
 
     // Whether a drop lies in the pet's rectangle: wider horizontally, taller up and down while three distinct pets of one set are
     // out. Y grows down, so "up" is the smaller Y.

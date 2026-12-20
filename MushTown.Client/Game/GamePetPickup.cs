@@ -2,14 +2,14 @@ using MushTown.Shared;
 
 namespace MushTown.Client;
 
-// The pets' own pickup (T-20261215142552): each equipped pet has its own rectangle around its feet and its own 200 ms spacing,
+// The pets' own pickup (T-20261215142552): each equipped pet has its own rectangle around its feet and its own 40 ms spacing (5x the old 200 ms, T-20261220005101),
 // takes only a monster drop owned by its player, and never walks to it. Three different pets of one set widen the up/down of
 // every pet's box. Local play takes from the local world; net play asks the server (which checks the widest legal box).
 public partial class MushTownGame
 {
-    // A pet's ask marks the drop for one pickup interval (the answer comes within it): Z leaves the drop alone and a take flies to that pet. The mark
-    // is gone when the pet is gone (taken back, swapped, a new map) or the interval ran out with no answer (the server said no, or the frame was lost).
-    private bool PetAskLive(DropArt d) => d.PetPicker != null && _pets.Contains(d.PetPicker) && _timeMs < d.PetAskMs + PetPickup.IntervalMs;
+    // A pet's ask marks the drop for the ask window, even after the pickup interval got shorter: Z leaves the drop alone and a take flies to that pet. The mark
+    // is gone when the pet is gone (taken back, swapped, a new map) or the window ran out with no answer (the server said no, or the frame was lost).
+    private bool PetAskLive(DropArt d) => d.PetPicker != null && _pets.Contains(d.PetPicker) && _timeMs < d.PetAskMs + PetPickup.AskWindowMs;
 
     private void PetPickupTick()
     {

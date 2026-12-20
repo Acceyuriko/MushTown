@@ -87,6 +87,21 @@ public class WorldRatesTests
         Assert.IsFalse(world.DropsOn(10).Any(d => d.Id == 2000000)); // 0.02 × 20 = 0.40 < 0.45
     }
 
+    // T-20261220005101: the world's drop rate is the multiplier of the drop rule: 50% x 10 = 500% gives five copies of the item.
+    [TestMethod]
+    public void Kill_DropRateWholeHundredsAreSureDrops()
+    {
+        using var assets = new TempAssets();
+        AddMap(assets, 9);
+        assets.AddDrops(Mob, """[{"Item":2000000,"Chance":0.5,"Count":1}]""", 40, 40);
+        var world = new MobWorld(assets.Dir, new WorldRates(5, 5, 10));
+        world.EnterMap(9);
+
+        var hit = world.Strike(9, -50, 100, true, new FixedRoll(), Progression.Beginner).Single();
+        Assert.AreEqual(0L, hit.HpLeft);
+        Assert.AreEqual(5, world.DropsOn(9).Count(d => d.Kind == DropKind.Item && d.Id == 2000000));
+    }
+
     [TestMethod]
     public void HostBroadcastsAndPersistsItsRatesAndGuestKillsUseThem()
     {

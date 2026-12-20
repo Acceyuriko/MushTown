@@ -4,10 +4,12 @@ using MushTown.Shared;
 namespace MushTown.Client;
 
 // The Boss UI (UIBoss.img, T-20261218223818): the official "BOSS CONTENTS" window with the
-// "Move to Boss" page. The left column lists every boss family in the WZ Move order (row art has
-// the icon and name), the right area shows the selected family's illustration, level line,
-// prerequisite and item requirement, and the DAILY/WEEKLY/MONTHLY entry box (one row per
-// difficulty, "Unlimited" as the count). Every number lives in layouts/panel-boss.json.
+// "Move to Boss" page. The left column lists the boss families that have an implemented difficulty,
+// in the WZ Move order (row art has the icon and name); the right area shows the selected family's
+// illustration, the implemented difficulties' level line, prerequisite and item requirement, and the
+// entry box of the implemented difficulties (the WZ difficulty plate and the font's infinity as the
+// count). The Move page only shows the difficulties, it picks none. Every number lives in
+// layouts/panel-boss.json.
 public sealed class BossWindow : UiWindow
 {
     private readonly MushTownGame _game;
@@ -17,10 +19,8 @@ public sealed class BossWindow : UiWindow
     private static readonly Color Ink = new(235, 235, 235);
     private static readonly Color LabelInk = new(185, 185, 185);
     private static readonly Color Shadow = new(0, 0, 0, 150);
-    private static readonly Color PickInk = new(129, 211, 235); // the kept frame of the picked difficulty
 
     private int _sel;    // the picked family row (index into Rows)
-    private int _diff;   // the picked difficulty index of that family
     private int _scroll; // the first row shown
     private int _wheel;  // the last wheel value the list saw
 
@@ -33,8 +33,8 @@ public sealed class BossWindow : UiWindow
     private BossPartyData Data => _game.BossParty;
     private bool InField => _game.InBossField;
 
-    // The WZ Move order, then the families missing from it by key.
-    private List<BossFamily> Rows => Data.Ordered();
+    // The WZ Move order, then the families missing from it by key; only the families with an implemented difficulty.
+    internal List<BossFamily> Rows => MushTownGame.ImplementedFamilies(Data);
 
     private Rectangle ListBox() => new(_lay.Get("listX", 24), _lay.Get("listY", 136), _lay.Get("listW", 135), _lay.Get("listH", 429));
     private int Pitch => _lay.Get("rowPitch", 33);
@@ -43,24 +43,14 @@ public sealed class BossWindow : UiWindow
     private int MaxScroll(int rows) => Math.Max(0, rows - VisibleRows);
 
     private BossFamily? Selected => _sel >= 0 && _sel < Rows.Count ? Rows[_sel] : null;
-    private BossDifficulty? SelectedDifficulty => Selected is { } f && _diff >= 0 && _diff < f.Difficulties.Count ? f.Difficulties[_diff] : null;
+    internal BossDifficulty? SelectedDifficulty => Selected is { } f ? MushTownGame.DefaultDifficulty(f) : null;
 
-    private static int FirstIndex(BossFamily family) => family.Difficulties.IndexOf(family.First());
-
-    // A fresh open: the detail is on the same difficulty as the list row.
-    public override void OnShown()
-    {
-        if (Selected is { } family) _diff = FirstIndex(family);
-    }
-
-    // The shot poses: pick a family (by WZ key) and one of its difficulties (by difficulty number).
-    internal void PoseForShot(int familyId, int difficulty)
+    // The shot poses: pick a family (by WZ key); the detail shows its implemented difficulty.
+    internal void PoseForShot(int familyId)
     {
         var rows = Rows;
         int at = rows.FindIndex(f => f.Id == familyId);
         _sel = at < 0 ? 0 : at;
-        int diffAt = Selected?.Difficulties.FindIndex(d => d.Difficulty == difficulty) ?? -1;
-        _diff = Math.Max(diffAt, 0);
         _scroll = Math.Clamp(_sel - VisibleRows / 2, 0, MaxScroll(rows.Count));
         Dirty = true;
     }
@@ -87,14 +77,6 @@ public sealed class BossWindow : UiWindow
     {
         if (row == _sel) return;
         _sel = row;
-        _diff = FirstIndex(Rows[row]);
-        Dirty = true;
-    }
-
-    private void PickDifficulty(int diff)
-    {
-        if (diff == _diff) return;
-        _diff = diff;
         Dirty = true;
     }
 
@@ -120,8 +102,8 @@ public sealed class BossWindow : UiWindow
         _ => $"Difficulty {difficulty}",
     };
 
-    private string LevelLine(BossFamily family) =>
-        string.Join("/", family.Difficulties.Select(d => $"{DifficultyName(d.Difficulty)} {d.LevelMin}"));
+    internal static string LevelLine(BossFamily family) =>
+        string.Join("/", MushTownGame.ImplementedDifficulties(family).Select(d => $"{DifficultyName(d.Difficulty)} {d.LevelMin}"));
 
     private void AddText(GameObject root, string text, int x, int y, int px, Color color)
     {
@@ -176,8 +158,7 @@ public sealed class BossWindow : UiWindow
             "boss_up_n.png", "boss_up_h.png", "boss_up_p.png", "boss_up_d.png",
             "boss_down_n.png", "boss_down_h.png", "boss_down_p.png", "boss_down_d.png",
             "boss_entry_n.png", "boss_entry_h.png", "boss_entry_p.png", "boss_entry_d.png",
-            "boss_enter_top_day.png", "boss_enter_top_week.png", "boss_enter_top_month.png",
-            "boss_enter_routine_week.png", "boss_enter_bottom.png",
+            "boss_enter_bottom.png",
             "chat_scroll_base_t.png", "chat_scroll_base_c.png", "chat_scroll_base_b.png",
             "chat_scroll_off_base_t.png", "chat_scroll_off_base_c.png", "chat_scroll_off_base_b.png",
             "chat_scroll_thumb0.png", "chat_scroll_thumb1.png", "chat_scroll_thumb2.png",
@@ -324,68 +305,55 @@ public sealed class BossWindow : UiWindow
         AddCountBox(root, family);
     }
 
-    // The entry box's date groups: every difficulty once, grouped by DateType (none = daily), daily first.
-    internal static List<(int Date, List<(BossDifficulty Difficulty, int Index)> Rows)> CountGroups(BossFamily family) =>
-        family.Difficulties.Select((d, i) => (Difficulty: d, Index: i, Date: d.DateType ?? 0))
-            .GroupBy(v => v.Date).OrderBy(g => g.Key)
-            .Select(g => (g.Key, g.Select(v => (v.Difficulty, v.Index)).ToList())).ToList();
-
-    // The WZ reset box: the first date group opens with its top plate; a later WEEKLY group opens
-    // with the routine plate. Every difficulty is one row (the official difficulty plate and
-    // "Unlimited"); a family without the official exit uses the off plates.
-    private void AddCountBox(GameObject root, BossFamily family)
+    // The entry box's pictures and their offsets: one difficulty plate per implemented difficulty (the
+    // off plate when the family has no official exit), then the bottom plate. There are no date headings;
+    // the drawing and the tests share this list.
+    internal List<(string Key, int X, int Y)> CountBoxArt(BossFamily family, bool open)
     {
+        var difficulties = MushTownGame.ImplementedDifficulties(family);
         int x = _lay.Get("countX", 435), y = _lay.Get("countY", 132);
         int rowH = _lay.Get("countRowH", 26);
-        int topH = _lay.Get("countTopH", 41), routineH = _lay.Get("countRoutineH", 32);
-        bool open = _game.BossOpen(family);
-        int numDx = _lay.Get("countNumDx", 105), numDy = _lay.Get("countNumDy", 2);
-        int numPx = FitPx("Unlimited", _lay.Get("countNumPx", 9), _lay.Get("infoMinPx", 8), _lay.Get("countNumMaxW", 42));
-        string topName(int date) => date == 1 ? "boss_enter_top_week.png" : date == 2 ? "boss_enter_top_month.png" : "boss_enter_top_day.png";
         var draw = new List<(string Key, int X, int Y)>();
-        var numbers = new List<(int X, int Y)>();
-        var clicks = new List<(int Index, int Y)>();
-        var groups = CountGroups(family);
-        for (int g = 0; g < groups.Count; g++)
+        foreach (var d in difficulties)
         {
-            var (date, rows) = groups[g];
-            string plate = g == 0 ? topName(date) : date == 1 ? "boss_enter_routine_week.png" : topName(date);
-            draw.Add(("ui/" + plate, x, y));
-            y += g == 0 ? topH : date == 1 ? routineH : topH;
-            foreach (var (d, index) in rows)
-            {
-                draw.Add(($"ui/boss_enter_diff_{(open ? "" : "off_")}{d.Difficulty}.png", x, y));
-                numbers.Add((x + numDx, y + numDy));
-                clicks.Add((index, y));
-                y += rowH;
-            }
+            draw.Add(($"ui/boss_enter_diff_{(open ? "" : "off_")}{d.Difficulty}.png", x, y));
+            y += rowH;
         }
-        draw.Add(("ui/boss_enter_bottom.png", x, y));
+        if (difficulties.Count > 0) draw.Add(("ui/boss_enter_bottom.png", x, y));
+        return draw;
+    }
+
+    // The WZ entry box: the implemented difficulties in their WZ order, each one row (the official
+    // difficulty plate and the font's infinity as the count), then the bottom plate. There are no date
+    // headings and no picked row; a family with no implemented difficulty has no box.
+    private void AddCountBox(GameObject root, BossFamily family)
+    {
+        var difficulties = MushTownGame.ImplementedDifficulties(family);
+        if (difficulties.Count == 0) return;
+        int x = _lay.Get("countX", 435), y = _lay.Get("countY", 132);
+        int rowH = _lay.Get("countRowH", 26);
+        int numDx = _lay.Get("countNumDx", 105), numDy = _lay.Get("countNumDy", 2);
+        int numPx = _lay.Get("countNumPx", 9);
+        var draw = CountBoxArt(family, _game.BossOpen(family));
         root.Add(new Invoke(gfx =>
         {
             var origin = root.Get<Rect>()!.Screen;
             foreach (var (key, dx, dy) in draw)
                 gfx.Sb.Draw(gfx.Tex(key), new Vector2(origin.X + dx, origin.Y + dy), Color.White);
         }));
-        foreach (var (dx, dy) in numbers) root.Add(new Label("Unlimited", dx, dy, numPx) { Tint = Ink });
-        foreach (var (index, rowY) in clicks)
+        foreach (var _ in difficulties)
         {
-            var row = new GameObject();
-            row.Add(new Rect(new Rectangle(x, rowY, _lay.Get("countW", 149), rowH)));
-            int diff = index;
-            row.Add(new Button { Kind = ButtonKind.Click, OnClick = () => PickDifficulty(diff) });
-            row.Add(new Invoke(gfx => { if (_diff == diff) Border.Draw(gfx, row.Get<Rect>()!.Screen, PickInk); }));
-            root.AddChild(row);
+            root.Add(new Label("∞", x + numDx, y + numDy, numPx) { Tint = Ink });
+            y += rowH;
         }
     }
 
     private void AddEntry(GameObject root)
     {
         var family = Selected;
-        var difficulty = SelectedDifficulty;
-        bool can = family != null && difficulty != null && CanEnter(family);
+        bool can = family != null && CanEnter(family);
         var box = new Rectangle(_lay.Get("entryX", 440), _lay.Get("entryY", 542), _lay.Get("entryW", 140), _lay.Get("entryH", 60));
         root.AddChild(UiWindow.PopButton(box, "ui/boss_entry", can,
-            () => { _game.EnterBoss(family!, difficulty!); Hide(); }));
+            () => { _game.EnterBossLobby(family!); Hide(); }));
     }
 }

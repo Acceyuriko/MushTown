@@ -319,8 +319,8 @@ public class MobAiTests
         Assert.AreEqual(2, mobs.FinalRatio);
     }
 
-    // Boss kill: a fat purse (9000-18000 mesos, 2 reds, 1 blue, the mop) and
-    // a 5-min grave.
+    // Boss kill: a fat purse (9000-18000 mesos) and a 5-min grave. Its three 100% items each pay ten times at the default 10x
+    // drop rate (the 2026-12-19 drop rule: 2 reds, 1 blue and the mop per pay).
     [TestMethod]
     public void Boss_KillDropsPurseAndRespawnsAfter5Min()
     {
@@ -333,18 +333,15 @@ public class MobAiTests
         var hits = world.Strike(7, 60, 100, true, new Random(0), Progression.Beginner);
         Assert.AreEqual(0, hits[0].HpLeft);
         var fresh = world.TakeDrops();
-        Assert.AreEqual(4, fresh.Count);
+        Assert.AreEqual(31, fresh.Count);
         Assert.AreEqual(DropKind.Mesos, fresh[0].Kind);
         Assert.IsTrue(fresh[0].Amount is >= 9_000 and <= 18_000);
         Assert.AreEqual(DropKind.Item, fresh[1].Kind);
         Assert.AreEqual(ItemData.RedPotion, fresh[1].Id);
         Assert.AreEqual(2, fresh[1].Count);
-        Assert.AreEqual(DropKind.Item, fresh[2].Kind);
-        Assert.AreEqual(ItemData.BluePotion, fresh[2].Id);
-        Assert.AreEqual(1, fresh[2].Count);
-        Assert.AreEqual(DropKind.Item, fresh[3].Kind);
-        Assert.AreEqual(ItemData.Mop, fresh[3].Id);
-        Assert.AreEqual(1, fresh[3].Count);
+        Assert.AreEqual(10, fresh.Count(d => d.Kind == DropKind.Item && d.Id == ItemData.RedPotion && d.Count == 2));
+        Assert.AreEqual(10, fresh.Count(d => d.Kind == DropKind.Item && d.Id == ItemData.BluePotion && d.Count == 1));
+        Assert.AreEqual(10, fresh.Count(d => d.Kind == DropKind.Item && d.Id == ItemData.Mop && d.Count == 1));
         Assert.AreEqual(0, world.Tick(299999, Solo(900)).Spawns.Count);
         var spawns = world.Tick(1, Solo(900)).Spawns;
         Assert.AreEqual(1, spawns.Count);
@@ -373,7 +370,7 @@ public class MobAiTests
         Assert.AreEqual(1, boss.Tick(100, Solo(155)).Hurts.Count);
     }
 
-    // Orange rare: seed 12 pays the sergeant coat (the 5% roll; the
+    // Orange rare: seed 0 pays the sergeant coat (the 5% roll; the
     // potion seeds pin their drops the same way).
     [TestMethod]
     public void Orange_KillMayDropSergeantCoat()
@@ -385,7 +382,7 @@ public class MobAiTests
         var world = new MobWorld(assets.Dir);
         world.EnterMap(7);
 
-        var hits = world.Strike(7, 60, 100, true, new Random(12), Progression.Beginner);
+        var hits = world.Strike(7, 60, 100, true, new Random(0), Progression.Beginner);
         Assert.AreEqual(0, hits[0].HpLeft);
         var coat = world.TakeDrops().Find(d => d.Kind == DropKind.Item && d.Id == ItemData.Sergeant);
         Assert.IsNotNull(coat);

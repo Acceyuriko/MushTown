@@ -5,6 +5,11 @@ namespace MushTown.Tests;
 [TestClass]
 public class DropTableTests
 {
+    private sealed class FixedRoll(double value) : Random
+    {
+        public override double NextDouble() => value;
+    }
+
     private static DropTable Table(int mesoMin, int mesoMax, params (int item, double chance, int count)[] items)
     {
         var table = new DropData { MobId = 100000, MesoMin = mesoMin, MesoMax = mesoMax };
@@ -93,5 +98,50 @@ public class DropTableTests
         var payouts = Table(10, 30, (2000000, 0, 1), (1442004, 1, 1)).Roll(new Random(0));
         Assert.AreEqual(2, payouts.Count);
         Assert.AreEqual((DropKind.Item, 1442004, 1, 0L), payouts[1]);
+    }
+
+    // T-20261220005101 drop rule: chance x multiplier; each whole 100% is a sure drop and the remainder rolls one more at
+    // its own chance. The user's examples (50%, 150%, 1000%) and the edges around 0, 99, 100, 199 and 200%.
+    [TestMethod]
+    public void Roll_DropMultiplier_WholeHundredsAreSure_ThenTheRemainderRolls()
+    {
+        int Count(double chance, double factor, double roll)
+        {
+            var payouts = Table(10, 10, (2000000, chance, 1)).Roll(new FixedRoll(roll), 1m, factor);
+            return payouts.Count(p => p.kind == DropKind.Item);
+        }
+
+        Assert.AreEqual(0, Count(0, 10, 0.0));      // 0%
+        Assert.AreEqual(0, Count(0.5, 1, 0.5));     // 50%: the roll misses
+        Assert.AreEqual(1, Count(0.5, 1, 0.49));    // 50%: the roll hits
+        Assert.AreEqual(0, Count(0.99, 1, 0.99));   // 99%: the roll misses
+        Assert.AreEqual(1, Count(0.99, 1, 0.98));   // 99%: the roll hits
+        Assert.AreEqual(1, Count(1, 1, 0.99));      // 100%: sure, no roll
+        Assert.AreEqual(1, Count(0.5, 3, 0.5));     // 150%: one sure, the 50% roll misses
+        Assert.AreEqual(2, Count(0.5, 3, 0.49));    // 150%: one sure, the 50% roll hits
+        Assert.AreEqual(1, Count(0.5, 3.98, 0.99)); // 199%: one sure, the 99% roll misses
+        Assert.AreEqual(2, Count(0.5, 3.98, 0.98)); // 199%: one sure, the 99% roll hits
+        Assert.AreEqual(2, Count(0.5, 4, 0.99));    // 200%: two sure
+        Assert.AreEqual(10, Count(1, 10, 0.99));    // 1000%: ten sure
+    }
+
+    // The drop multiplier changes the item copies only: the meso pile of the same seed is the same at 0x and 100x drops.
+    [TestMethod]
+    public void Roll_DropMultiplier_DoesNotChangeTheMesos()
+    {
+        var table = Table(10, 30, (2000000, 0.5, 1));
+        long none = table.Roll(new Random(7), 1m, 0).Single(p => p.kind == DropKind.Mesos).amount;
+        long many = table.Roll(new Random(7), 1m, 100).Single(p => p.kind == DropKind.Mesos).amount;
+        Assert.AreEqual(none, many);
+    }
+
+    // T-20261220005101: every paid share pays its own Times (Chance 0.5 x 4 pays 2 shares, Times 2 each: 4 drops).
+    [TestMethod]
+    public void Roll_EachPaidShare_PaysItsOwnTimes()
+    {
+        var data = new DropData { MobId = 1, MesoMin = 1, MesoMax = 1 };
+        data.Items.Add(new DropItem { Item = 2000002, Chance = 0.5, Count = 1, Times = 2 });
+        var payouts = new DropTable(data).Roll(new FixedRoll(0.99), 1m, 4).Where(p => p.kind == DropKind.Item).ToList();
+        Assert.AreEqual(4, payouts.Count);
     }
 }

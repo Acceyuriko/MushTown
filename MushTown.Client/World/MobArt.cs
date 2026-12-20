@@ -156,7 +156,7 @@ public sealed class DropArt : Component
     public float BobPhase;
     public int Taker; // the player the take flies to; 0 = expired
     internal PetView? PetPicker; // the first of our pets that asked for it: a take that is ours flies to that pet, not to the player (T-20261216115107)
-    internal double PetAskMs; // the shared clock (_timeMs) when PetPicker asked: the mark holds for one pet pickup interval (MushTownGame.PetAskLive)
+    internal double PetAskMs; // the shared clock (_timeMs) when PetPicker asked: the mark holds for PetPickup.AskWindowMs (200 ms), not the 40 ms pickup interval (MushTownGame.PetAskLive)
     public int OwnerId = -1; // the killer whose pet may take it (0 = local play); -1 = a player's drop
     public string Tab = ""; // bag the item returns to
     public CashPiece? CashPiece; // the local player's own dropped CASH piece; network drops have no per-piece state
