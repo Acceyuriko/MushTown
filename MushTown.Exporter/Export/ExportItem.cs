@@ -4,11 +4,12 @@ using WzComparerR2.WzLib;
 
 namespace MushTown.Exporter;
 
-// Item exports: potion defs, cash coupons, and wearable defs + icons.
+// Item exports: potion defs, ETC item defs, cash coupons, and wearable defs + icons.
 public static partial class Export
 {
     private static readonly int[] PotionIds = ExportList.Load("potions");
     private static readonly int[] VStoneIds = ExportList.Load("vstones");
+    private static readonly int[] EtcItemIds = { ItemData.EyeOfFire };
     private static readonly Dictionary<int, int> HonorMedals = ExportList.LoadHonor();
 
     // One gear row: the img path, the beginner doll part it replaces (null =
@@ -189,6 +190,44 @@ public static partial class Export
         foreach (int id in PotionIds)
             if (!ExportPotion(item, str, outDir, id)) return false;
         Console.WriteLine($"potions: {string.Join(" ", PotionIds)}");
+        return true;
+    }
+
+    // The ETC items below (today only Eye of Fire): name and description are
+    // the Etc string nodes, the icon the info/icon canvas.
+    private static bool ExportEtcItems(WzRoot item, WzRoot str, string outDir)
+    {
+        foreach (int id in EtcItemIds)
+        {
+            string key = id.ToString("D8");
+            string path = $"Etc/{key[..4]}.img/{key}";
+            var info = item.Find($"{path}/info");
+            if (info == null)
+            {
+                Console.WriteLine($"etc item {id} has no info");
+                return false;
+            }
+            string name = str.Find($@"Etc.img\Etc\{id}\name")?.GetValueEx<string>("") ?? "";
+            string desc = CleanDesc(str.Find($@"Etc.img\Etc\{id}\desc")?.GetValueEx<string>("") ?? "", "");
+            int iconWidth = UiPng.Width(item, "Item", $"{path}/info/icon");
+            if (name == "" || iconWidth <= 0)
+            {
+                Console.WriteLine($"etc item {id} has no name or no icon width");
+                return false;
+            }
+            var data = new ItemData
+            {
+                ItemId = id,
+                Name = name,
+                Image = $"item/{id}.png",
+                Price = Int(info, "price"),
+                Desc = desc,
+                IconW = iconWidth,
+            };
+            if (!UiPng.Save(item, "Item", $"{path}/info/icon", Path.Combine(outDir, data.Image))) return false;
+            WriteJson(Path.Combine(outDir, "item", $"{id}.json"), data);
+        }
+        Console.WriteLine($"etc items: {string.Join(" ", EtcItemIds)}");
         return true;
     }
 

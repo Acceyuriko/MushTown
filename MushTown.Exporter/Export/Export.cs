@@ -208,7 +208,7 @@ public static partial class Export
             Environment.ExitCode = 1;
             return;
         }
-        if (!ExportPotions(item, str, outDir) || !ExportVStones(etc, item, str, outDir) || !ExportHonorMedals(item, str, outDir) || !ExportMesoIcons(item, outDir) || !ExportSymbols(chara, str, outDir))
+        if (!ExportPotions(item, str, outDir) || !ExportEtcItems(item, str, outDir) || !ExportVStones(etc, item, str, outDir) || !ExportHonorMedals(item, str, outDir) || !ExportMesoIcons(item, outDir) || !ExportSymbols(chara, str, outDir))
         {
             Environment.ExitCode = 1;
             return;

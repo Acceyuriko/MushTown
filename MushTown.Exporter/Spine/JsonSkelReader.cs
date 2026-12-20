@@ -183,8 +183,19 @@ public static class JsonSkelReader
         foreach (string key in new[] { "ik", "transform", "path", "attachments", "sequence" })
             if (map.TryGetProperty(key, out var other) && other.GetArrayLength() > 0)
                 throw new InvalidDataException($"animation {name} has {key} timelines, not baked");
+        var drawOrders = new List<SkelReader.DrawOrderKey>();
+        if (map.TryGetProperty("drawOrder", out var dr))
+            foreach (var frame in dr.EnumerateArray())
+            {
+                var offsets = new List<(int, int)>();
+                if (frame.TryGetProperty("offsets", out var offs))
+                    foreach (var o in offs.EnumerateArray())
+                        offsets.Add((slotAt[o.GetProperty("slot").GetString()!],
+                            o.TryGetProperty("offset", out var off) ? off.GetInt32() : 0));
+                drawOrders.Add(new SkelReader.DrawOrderKey(Num(frame, "time", 0), offsets));
+            }
         return new SkelReader.Anim(name, slots, bonesTls, deforms,
-            map.TryGetProperty("drawOrder", out var dr) ? dr.GetArrayLength() : 0,
+            drawOrders,
             map.TryGetProperty("events", out var ev) ? ev.GetArrayLength() : 0, 0);
     }
 

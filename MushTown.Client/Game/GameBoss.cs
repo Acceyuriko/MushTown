@@ -91,13 +91,28 @@ public partial class MushTownGame
     }
 
     // Enter a boss family's battle map: the map and the room are set here, only now. The lobby keeps the
-    // trip's return map, so the room remembers it through the official exit.
-    internal void EnterBossRoom(BossFamily family, BossDifficulty difficulty)
+    // trip's return map, so the room remembers it through the official exit. Entering gives one Eye of
+    // Fire of the difficulty into the ETC bag: an existing one is kept and the entry still happens; a full
+    // ETC bag with none refuses the entry, stays put and says the bag is full in the chat.
+    internal bool EnterBossRoom(BossFamily family, BossDifficulty difficulty)
     {
+        var chara = Chara!;
+        int? grant = null;
+        if (difficulty.ReqItem is { } req && Inventory.Count(chara, "etc", req.ItemId) == 0)
+        {
+            if (!Inventory.CanAdd(chara, "etc", req.ItemId, 1))
+            {
+                LogEvent(BagFullText);
+                return false;
+            }
+            grant = req.ItemId;
+        }
         int mapId = BattleMap(family, difficulty)!.Value;
         _bossRoom = new BossRoom(family.Id, difficulty.Difficulty, mapId, InstanceId: 0);
         TravelTo(mapId);
+        if (grant is { } item) Inventory.Add(chara, "etc", item, 1);
         SaveChara(); // the return map is on disk: leaving works after a relog
+        return true;
     }
 
     // Amon's Leave row: the battle map's official returnMap is the lobby; the return map of the trip

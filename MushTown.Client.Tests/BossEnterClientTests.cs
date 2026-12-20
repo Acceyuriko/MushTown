@@ -79,6 +79,17 @@ public sealed class BossEnterClientTests
     private static List<string> ButtonIds(MushTownGame game) =>
         Buttons(game).Select(b => b.LegacyId).Where(id => id.StartsWith("bossenter_", StringComparison.Ordinal)).ToList();
 
+    private static string LastSystemLine(MushTownGame game)
+    {
+        var chat = TestGame.Get<ChatWindow>(game, "_chatWindow");
+        var log = typeof(ChatWindow).GetField("_log", BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(chat)!;
+        var lines = (System.Collections.IEnumerable)typeof(ChatLog)
+            .GetField("_lines", BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(log)!;
+        object? last = null;
+        foreach (var line in lines) last = line;
+        return (string)last!.GetType().GetProperty("Text")!.GetValue(last)!;
+    }
+
     // Clicking Adobis in the lobby opens the Boss Entry window directly, with no dialogue.
     [TestMethod]
     public void AdobisClick_InTheLobby_OpensTheBossEntryWindow_WithoutATalk()
@@ -150,6 +161,65 @@ public sealed class BossEnterClientTests
         Assert.AreEqual(Battle, MapId(game));
         Assert.AreEqual(new BossRoom(1, 3, Battle, 0), game.BossRoom);
         Assert.AreEqual(Town, game.Chara!.BossReturnMap);
+    }
+
+    // Enter gives one Eye of Fire into the ETC bag; the USE bag is untouched.
+    [TestMethod]
+    public void BossEntry_Enter_GivesOneEyeOfFireInEtc()
+    {
+        using var game = GameInLobby();
+        var chara = game.Chara!;
+        chara.Use = new Dictionary<int, int> { [ItemData.RedPotion] = 2 };
+        TestGame.Call(game, "OpenTalk", Adobis, true);
+        var window = Window(game);
+        window.Sync();
+
+        Buttons(game).Single(b => b.LegacyId == "bossenter_entry").Press();
+
+        Assert.AreEqual(Battle, MapId(game));
+        Assert.IsFalse(window.Show);
+        Assert.AreEqual(1, Inventory.Count(chara, "etc", ItemData.EyeOfFire));
+        Assert.AreEqual(ItemData.EyeOfFire, chara.EtcOrder![0]);
+        Assert.AreEqual(2, Inventory.Count(chara, "use", ItemData.RedPotion));
+    }
+
+    // Having one Eye of Fire already gives no second one, but Enter still enters.
+    [TestMethod]
+    public void BossEntry_Enter_WithEyeOfFireAlready_DoesNotGiveAnother_StillEnters()
+    {
+        using var game = GameInLobby();
+        var chara = game.Chara!;
+        Assert.IsTrue(Inventory.Add(chara, "etc", ItemData.EyeOfFire, 1));
+        TestGame.Call(game, "OpenTalk", Adobis, true);
+        var window = Window(game);
+        window.Sync();
+
+        Buttons(game).Single(b => b.LegacyId == "bossenter_entry").Press();
+
+        Assert.AreEqual(Battle, MapId(game));
+        Assert.IsFalse(window.Show);
+        Assert.AreEqual(1, Inventory.Count(chara, "etc", ItemData.EyeOfFire));
+    }
+
+    // A full ETC bag with no Eye of Fire refuses the entry: stays in the lobby,
+    // keeps the window and says the existing bag-full line.
+    [TestMethod]
+    public void BossEntry_Enter_WithFullEtcAndNoEyeOfFire_StaysAndShowsBagFull()
+    {
+        using var game = GameInLobby();
+        var chara = game.Chara!;
+        for (int id = 1; id <= Inventory.Capacity; id++) Assert.IsTrue(Inventory.Add(chara, "etc", 3000000 + id, 1));
+        TestGame.Call(game, "OpenTalk", Adobis, true);
+        var window = Window(game);
+        window.Sync();
+
+        Buttons(game).Single(b => b.LegacyId == "bossenter_entry").Press();
+
+        Assert.AreEqual(Lobby, MapId(game));
+        Assert.IsTrue(window.Show, "the window stays open");
+        Assert.IsNull(game.BossRoom);
+        Assert.AreEqual(0, Inventory.Count(chara, "etc", ItemData.EyeOfFire));
+        Assert.AreEqual(MushTownGame.BagFullText, LastSystemLine(game));
     }
 
     // Close hides the window; the map and the saved return map stay as they were.

@@ -78,8 +78,11 @@ public sealed class SaveStore
                     chara.UseOrder.Count != Inventory.Capacity || chara.GearBag.Count != Inventory.Capacity ||
                     chara.CashOrder.Count != Inventory.Capacity || chara.DecOrder.Count != Inventory.Capacity)
                     throw new InvalidDataException($"save file {path} is from an older version; delete it to start fresh");
+                if (chara.EtcOrder != null && chara.EtcOrder.Count != Inventory.Capacity)
+                    throw new InvalidDataException($"corrupt save file: {path}");
                 if (chara.QuickKeys != null) CheckQuickKeys(path, chara, keyNameOk);
                 InnerAbility.EnsureDefaults(chara); // an old save has no Inner Ability: the defaults go in (T-20261210094712)
+                Inventory.Ensure(chara); // saves from before the ETC bag have no ETC fields yet
             }
         }
         return store;
@@ -210,7 +213,7 @@ public sealed class SaveData
 
 // One character. X/Y null means never played: spawn at the map portal.
 // Gear null means nothing worn; GearBag null means an empty equip bag (128 cells, one EquipPiece or null each).
-// Use null means an empty bag. The three *Order lists hold cell positions;
+// Use/Etc null means an empty bag. The *Order lists hold cell positions;
 // null/0 means empty and CreateChara creates them through Inventory.Ensure.
 // CashWorn/DecBag hold the free default coupons and are set on creation.
 public sealed class CharaSlot
@@ -237,12 +240,14 @@ public sealed class CharaSlot
     public Dictionary<int, int>? Use { get; set; } // itemId -> count (USE tab)
     public Dictionary<int, int>? CashBag { get; set; } // itemId -> count (CASH tab, non-decorative)
     public Dictionary<int, int>? DecBag { get; set; } // itemId -> count (DEC tab: bought decorations, including coupons not worn)
+    public Dictionary<int, int>? EtcBag { get; set; } // itemId -> count (ETC tab)
     public List<int>? UseOrder { get; set; } // one item id per cell, 0 = empty
     public List<int>? CashOrder { get; set; }
     public List<CashPiece>? CashPieces { get; set; } // individual pets and pet equipment; Cell indexes CashOrder
     public List<CashPiece?>? PetSlots { get; set; } // three equipped pets; null for older saves
     public int NextCashUid { get; set; } = 1;
     public List<int>? DecOrder { get; set; }
+    public List<int>? EtcOrder { get; set; }
     public const int SkinCount = 6;
     // The official WZ2_skin head ids; every skin shares one body outline,
     // so only the skin's images differ.

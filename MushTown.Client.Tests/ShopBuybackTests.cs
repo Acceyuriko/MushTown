@@ -184,4 +184,15 @@ public class ShopBuybackTests
         Assert.IsNotNull(Inventory.FindCashPiece(chara, first));
     }
 
+    [TestMethod]
+    public void EtcTab_ListsNoRows()
+    {
+        var chara = new CharaSlot { Name = "hero" };
+        Assert.IsTrue(Inventory.Add(chara, "etc", ItemData.EyeOfFire, 1));
+        using var game = TestGame.Loaded("shop-etc-test.png", chara);
+        TestGame.Get<Dictionary<int, ItemData>>(game, "_items")[ItemData.EyeOfFire] = new ItemData { ItemId = ItemData.EyeOfFire, Name = "Eye of Fire" };
+        var rows = (List<(int id, int count, int uid)>)TestGame.Call(game, "ShopBagRows", 2)!;
+        Assert.AreEqual(0, rows.Count);
+    }
+
 }

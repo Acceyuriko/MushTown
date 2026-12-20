@@ -11,7 +11,7 @@ public static class DropBagRule
     public static string ForMonster(ItemData data) => data.Slot != null ? "equip" : "use";
 
     // The byte on the drop wire. Mesos have no bag: 4 keeps "" distinct from
-    // the USE code 0, so every value round-trips.
+    // the item bags (USE is 0), so every value round-trips.
     public static byte Code(string tab) => tab switch
     {
         "" => 4,
@@ -19,6 +19,7 @@ public static class DropBagRule
         "equip" => 1,
         "cash" => 2,
         "dec" => 3,
+        "etc" => 5,
         _ => throw new InvalidDataException($"bad drop bag {tab}"),
     };
 
@@ -29,6 +30,7 @@ public static class DropBagRule
         2 => "cash",
         3 => "dec",
         4 => "",
+        5 => "etc",
         _ => throw new InvalidDataException($"bad drop bag code {tab}"),
     };
 }

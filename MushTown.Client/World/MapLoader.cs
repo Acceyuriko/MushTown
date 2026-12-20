@@ -12,9 +12,10 @@ internal static class MapLoader
     internal static LoadedMap Load(string assetsDir, int mapId)
     {
         var map = MushTownGame.LoadJson<MapData>(Path.Combine(assetsDir, "maps", $"{mapId}.json"));
-        // inside a map layer objects come before tiles, then by z, then by file order
+        // hidden objects are not drawn in the default map state; visible objects
+        // come before tiles, inside a layer, then by z, then by file order
         // (OrderBy is stable, so the file index stays the tiebreak) (FrmMapRender.cs:1353-1412)
-        map.Objs = map.Objs.OrderBy(o => o.Layer).ThenBy(o => o.Z).ToList();
+        map.Objs = map.Objs.Where(o => !o.Hide).OrderBy(o => o.Layer).ThenBy(o => o.Z).ToList();
         map.Tiles = map.Tiles.OrderBy(t => t.Layer).ThenBy(t => t.Z).ToList();
         var layers = map.Tiles.Select(t => t.Layer).Concat(map.Objs.Select(o => o.Layer)).Distinct().OrderBy(l => l).ToList();
         var spawnGround = SceneMath.GroundBelow(map.Footholds, map.Info.SpawnX, map.Info.SpawnY)

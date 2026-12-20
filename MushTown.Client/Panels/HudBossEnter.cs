@@ -6,7 +6,8 @@ namespace MushTown.Client;
 // The Boss Entry window (UIBossEnter.img/main, T-20261220103747): the official 802x602 frame with the
 // Zakum illustration, the implemented difficulties (Chaos today, shown checked), ENTER, Close and the
 // decorative PRACTICE MODE and Help art. Adobis in the Zakum lobby opens it; ENTER enters the battle map
-// through EnterBossRoom. Every number lives in layouts/panel-boss-enter.json.
+// through EnterBossRoom (and stays open when the ETC bag is full). Every number lives in
+// layouts/panel-boss-enter.json.
 public sealed class BossEnterWindow : UiWindow
 {
     private readonly MushTownGame _game;
@@ -123,8 +124,7 @@ public sealed class BossEnterWindow : UiWindow
         var box = new Rectangle(_lay.Get("entryX", 613), _lay.Get("entryY", 509), _lay.Get("entryW", 146), _lay.Get("entryH", 51));
         var entry = ImageButton(box, "ui/bossenter_entry", () =>
         {
-            _game.EnterBossRoom(family, difficulty);
-            Hide();
+            if (_game.EnterBossRoom(family, difficulty)) Hide();
         });
         entry.Get<Button>()!.LegacyId = "bossenter_entry";
         root.AddChild(entry);

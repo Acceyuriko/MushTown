@@ -60,6 +60,19 @@ public sealed class DropBagTests
         Assert.AreEqual(ItemData.HairCouponAlt, chara.DecOrder![0]);
     }
 
+    [TestMethod]
+    public void EtcSource_GoesToEtcBagAndEtcOrder()
+    {
+        var chara = new CharaSlot();
+        var data = new ItemData { ItemId = ItemData.EyeOfFire, Name = "Eye of Fire" };
+
+        string tab = DropBagRule.FromSource("etc", data);
+        Assert.AreEqual("etc", tab);
+        Assert.IsTrue(Inventory.Add(chara, tab, ItemData.EyeOfFire, 1));
+        Assert.AreEqual(1, chara.EtcBag![ItemData.EyeOfFire]);
+        Assert.AreEqual(ItemData.EyeOfFire, chara.EtcOrder![0]);
+    }
+
     // A non-cash fashion bought from the cash shop lives in DEC; dropping it
     // must return it there, not to EQUIP.
     [TestMethod]
@@ -86,9 +99,9 @@ public sealed class DropBagTests
     [TestMethod]
     public void CodeAndName_RoundTripAllValues()
     {
-        foreach (string tab in new[] { "", "use", "equip", "cash", "dec" })
+        foreach (string tab in new[] { "", "use", "equip", "cash", "dec", "etc" })
             Assert.AreEqual(tab, DropBagRule.Name(DropBagRule.Code(tab)));
-        Assert.ThrowsException<InvalidDataException>(() => DropBagRule.Name(5));
+        Assert.ThrowsException<InvalidDataException>(() => DropBagRule.Name(6));
         Assert.ThrowsException<InvalidDataException>(() => DropBagRule.Code("bogus"));
     }
 }

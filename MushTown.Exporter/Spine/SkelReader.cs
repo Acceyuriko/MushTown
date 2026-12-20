@@ -116,11 +116,12 @@ public sealed class SkelReader
     public sealed record BoneTls(Dictionary<int, List<Frame1>> One, Dictionary<int, List<Frame2>> Two);
     public sealed record SlotTls(List<(float Time, string? Name)> Attach, List<FrameRgba> Rgba,
         List<FrameRgb> Rgb, List<FrameAlpha> Alpha, List<FrameSeq> Seq);
+    public sealed record DrawOrderKey(float Time, List<(int Slot, int Offset)> Offsets);
 
     // ConstraintEnd is the last constraint timeline key: the animation lasts
     // at least that long even when nothing else is that late.
     public sealed record Anim(string Name, Dictionary<int, SlotTls> Slots, Dictionary<int, BoneTls> Bones,
-        List<DeformTls> Deforms, int DrawOrderCount, int EventCount, float ConstraintEnd);
+        List<DeformTls> Deforms, List<DrawOrderKey> DrawOrders, int EventCount, float ConstraintEnd);
 
     // A parsed rig, whatever it was parsed from: the binary reader and the
     // JSON one both hand this to the baker.
@@ -502,18 +503,21 @@ public sealed class SkelReader
                     }
                 }
             }
-            int draw = ReadVarint(true);
-            for (int i = 0; i < draw; i++)
+            var drawOrders = new List<DrawOrderKey>();
+            for (int i = 0, draw = ReadVarint(true); i < draw; i++)
             {
-                ReadFloat();
-                for (int j = 0, on = ReadVarint(true); j < on; j++) { ReadVarint(true); ReadVarint(true); }
+                float time = ReadFloat();
+                var offsets = new List<(int, int)>();
+                for (int j = 0, on = ReadVarint(true); j < on; j++)
+                    offsets.Add((ReadVarint(true), ReadVarint(true)));
+                drawOrders.Add(new DrawOrderKey(time, offsets));
             }
             int ev = ReadVarint(true);
             for (int i = 0; i < ev; i++)
             {
                 ReadFloat(); ReadVarint(true); ReadVarint(false); ReadFloat(); ReadString();
             }
-            anims.Add(new Anim(name, slots, bones, deforms, draw, ev, constraintEnd));
+            anims.Add(new Anim(name, slots, bones, deforms, drawOrders, ev, constraintEnd));
         }
         return anims;
     }

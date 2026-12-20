@@ -17,7 +17,8 @@ public sealed class RigBaker
 
     // animation: null keeps the class-rig rule (exactly one animation); an
     // empty name bakes the setup pose; otherwise the named animation is used.
-    public static BakedAnim Bake(SkelReader.Rig rig, Atlas atlas, float ox, float oy, float scale, string? animation = null)
+    public static BakedAnim Bake(SkelReader.Rig rig, Atlas atlas, float ox, float oy, float scale, string? animation = null,
+        bool applyDrawOrder = false)
     {
         float fps = rig.Fps;
         var bones = rig.Bones;
@@ -32,12 +33,10 @@ public sealed class RigBaker
             anim = anims[0];
         }
         else if (animation == "")
-            anim = new SkelReader.Anim("", new(), new(), new(), 0, 0, 0);
+            anim = new SkelReader.Anim("", new(), new(), new(), new(), 0, 0);
         else anim = anims.FirstOrDefault(a => a.Name == animation)
             ?? throw new InvalidDataException($"animation '{animation}' not found");
-        // Draw order timelines only reorder layers (class 220). The bake
-        // draws slots in setup order, which is what the splash shows except
-        // while the timeline runs.
+        // Class rigs keep setup slot order. Map rigs apply a fixed t=0 draw order.
         float duration = anim.ConstraintEnd;
         foreach (var tls in anim.Slots.Values)
         {
@@ -67,7 +66,7 @@ public sealed class RigBaker
             atlas.Pages.Select(p => p.Name).ToList(), new List<SlotData>(slots.Count),
             ox, oy, atlas.Pages[0].Pma);
         var skin = skins["default"];
-        for (int s = 0; s < slots.Count; s++)
+        foreach (int s in SlotOrder(anim, slots.Count, applyDrawOrder))
         {
             var slot = slots[s];
             if (slot.Blend is not (0 or 1 or 2 or 3))
@@ -117,6 +116,34 @@ public sealed class RigBaker
                 foreach (var f in s.Frames)
                     for (int i = 0; i < f.Verts.Length; i++) f.Verts[i] *= scale;
         return baked;
+    }
+
+    // The setup order, or the draw order when the rig carries one fixed key at t=0.
+    private static int[] SlotOrder(SkelReader.Anim anim, int count, bool applyDrawOrder)
+    {
+        if (!applyDrawOrder || anim.DrawOrders.Count == 0) return Enumerable.Range(0, count).ToArray();
+        if (anim.DrawOrders.Count != 1 || anim.DrawOrders[0].Time != 0)
+            throw new InvalidDataException("draw order is not a fixed value at t=0");
+        var offsets = anim.DrawOrders[0].Offsets;
+        var order = Enumerable.Repeat(-1, count).ToArray();
+        var unchanged = new int[count - offsets.Count];
+        int original = 0, u = 0;
+        foreach (var (slot, offset) in offsets)
+        {
+            if (slot < original || slot >= count)
+                throw new InvalidDataException($"draw order slot {slot} is out of setup order");
+            while (original != slot) unchanged[u++] = original++;
+            int target = original + offset;
+            if (target < 0 || target >= count)
+                throw new InvalidDataException($"draw order offset {offset} on slot {slot} is out of range");
+            order[target] = original++;
+        }
+        while (original < count) unchanged[u++] = original++;
+        for (int i = count - 1; i >= 0; i--)
+            if (order[i] == -1) order[i] = unchanged[--u];
+        if (u != 0 || order.Any(i => i < 0))
+            throw new InvalidDataException("draw order has duplicate or missing slots");
+        return order;
     }
 
     // Every attachment a slot ever shows, setup included, in first-shown

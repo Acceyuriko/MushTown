@@ -79,6 +79,7 @@ public partial class MushTownGame
         if (chara == null) return rows;
         string kind = TabKind(tab);
         if (kind == "") return rows;
+        if (kind == "etc") return rows; // ETC items are not traded
         if (kind is "cash" or "dec")
         {
             var bag = kind == "cash" ? chara.CashBag : chara.DecBag;

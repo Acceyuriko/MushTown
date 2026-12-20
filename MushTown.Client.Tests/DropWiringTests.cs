@@ -94,6 +94,28 @@ public class DropWiringTests
         public void SpawnCash(int uid, int itemId) =>
             Stream.Write(Net.Encode(Net.DropSpawn, w => new MobWorld.Drop(uid, MapId, 10, 20, DropKind.Item, itemId, 1, 0, 10, 20, true, "cash").Encode(w)));
 
+        public void SpawnItem(int uid, int itemId, string tab) =>
+            Stream.Write(Net.Encode(Net.DropSpawn, w => new MobWorld.Drop(uid, MapId, 10, 20, DropKind.Item, itemId, 1, 0, 10, 20, true, tab).Encode(w)));
+
+        public void TakeItem(int uid, int itemId)
+        {
+            Stream.Write(Net.Encode(Net.DropTake, w =>
+            {
+                w.Write(uid); w.Write(MapId); w.Write(7); w.Write(DropKind.Item); w.Write(itemId); w.Write(1); w.Write(0L);
+            }));
+        }
+
+        public void ReadDropItem(int itemId, string tab)
+        {
+            var head = ReadExactly(4);
+            var p = ReadExactly(BitConverter.ToInt32(head));
+            Assert.AreEqual(Net.DropItem, p[0]);
+            Assert.AreEqual(itemId, BitConverter.ToInt32(p, 1));
+            Assert.AreEqual(1, BitConverter.ToInt32(p, 5));
+            Assert.AreEqual(DropBagRule.Code(tab), p[9]);
+            Assert.AreEqual(0, p[10]);
+        }
+
         public void TakeCash(int uid, int itemId) =>
             Stream.Write(Net.Encode(Net.DropTake, w =>
             {
@@ -349,6 +371,30 @@ public class DropWiringTests
         PumpTake(game, 5);
         host.ReadCashDrop(pet);
         Assert.AreEqual(Inventory.Capacity, Inventory.Count(chara, "cash", pet));
+    }
+
+    // An ETC item drops with the ETC code on the wire and comes back from the
+    // host into the ETC bag.
+    [TestMethod]
+    public void EtcDropAndPickup_Online_UsesTheEtcTabAndBag()
+    {
+        var chara = new CharaSlot { Name = "hero" };
+        Assert.IsTrue(Inventory.Add(chara, "etc", ItemData.EyeOfFire, 1));
+        using var game = NewGame(chara);
+        Field<Dictionary<int, ItemData>>(game, "_items")[ItemData.EyeOfFire] = new ItemData { ItemId = ItemData.EyeOfFire, Name = "Eye of Fire" };
+        using var host = new FakeHost();
+        Field<NetworkSession>(game, "_network").Client = host.Client;
+
+        game.DropFromBag(chara, "etc", ItemData.EyeOfFire, 1);
+        host.ReadDropItem(ItemData.EyeOfFire, "etc");
+        Assert.AreEqual(0, Inventory.Count(chara, "etc", ItemData.EyeOfFire));
+
+        host.SpawnItem(5, ItemData.EyeOfFire, "etc");
+        Pump(game, 1);
+        host.TakeItem(5, ItemData.EyeOfFire);
+        PumpTake(game, 5);
+        Assert.AreEqual(1, Inventory.Count(chara, "etc", ItemData.EyeOfFire));
+        Assert.AreEqual(ItemData.EyeOfFire, chara.EtcOrder![0]);
     }
 
 }

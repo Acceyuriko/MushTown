@@ -556,7 +556,8 @@ public static partial class Export
                         Cx = Int(b, "cx"),
                         Cy = Int(b, "cy"),
                         Rx = Int(b, "rx"),
-                        Ry = Int(b, "ry")
+                        Ry = Int(b, "ry"),
+                        RandomStart = Int(b, "spineRandomStart") != 0
                     });
                     continue;
                 }
@@ -587,7 +588,8 @@ public static partial class Export
                     Cx = Int(b, "cx"),
                     Cy = Int(b, "cy"),
                     Rx = Int(b, "rx"),
-                    Ry = Int(b, "ry")
+                    Ry = Int(b, "ry"),
+                    RandomStart = Int(b, "spineRandomStart") != 0
                 });
             }
         }
@@ -661,7 +663,10 @@ public static partial class Export
                                 Spine = spineRef,
                                 Flip = Int(o, "f") != 0,
                                 Layer = layerNo,
-                                Z = Int(o, "z")
+                                Z = Int(o, "z"),
+                                Hide = Int(o, "hide") != 0,
+                                Tags = TagsOf(o),
+                                RandomStart = Int(o, "spineRandomStart") != 0
                             });
                             continue;
                         }
@@ -687,7 +692,10 @@ public static partial class Export
                         Image = img,
                         Flip = flip,
                         Layer = layerNo,
-                        Z = Int(o, "z")
+                        Z = Int(o, "z"),
+                        Hide = Int(o, "hide") != 0,
+                        Tags = TagsOf(o),
+                        RandomStart = Int(o, "spineRandomStart") != 0
                     });
                 }
             }
@@ -705,6 +713,8 @@ public static partial class Export
         }
         return map;
     }
+
+    private static string? TagsOf(Wz_Node node) => Str(node, "tags") is { Length: > 0 } tags ? tags : null;
 
     // A Spine map node is either the skeleton file itself (a raw .skel under
     // its holder folder) or a container holding the .skel/.json. The holder
@@ -762,7 +772,7 @@ public static partial class Export
         }
         var atlas = Atlas.Parse(atlasText);
         string animation = Str(mapItem, "spineAni");
-        var baked = RigBaker.Bake(rig, atlas, 0, 0, 1, animation);
+        var baked = RigBaker.Bake(rig, atlas, 0, 0, 1, animation, applyDrawOrder: true);
         string spineDir = Path.Combine(outDir, "mapspine", mapId.ToString(CultureInfo.InvariantCulture));
         Directory.CreateDirectory(spineDir);
         var pages = new List<string>(atlas.Pages.Count);

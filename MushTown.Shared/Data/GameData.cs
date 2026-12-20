@@ -129,6 +129,10 @@ public sealed class BackItem
     // Parallax rate in percent (WZ "rx"/"ry"): 0 = pinned to the screen, -100 = pinned to the map.
     public int Rx { get; set; }
     public int Ry { get; set; }
+
+    // WZ "spineRandomStart": the client picks a random starting time on entry.
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool RandomStart { get; set; }
 }
 
 public sealed class TileItem
@@ -162,6 +166,18 @@ public sealed class ObjItem
 
     public int Layer { get; set; }
     public int Z { get; set; }
+
+    // WZ "hide": the default map state does not draw this object.
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool Hide { get; set; }
+
+    // WZ "tags": kept for map events (not implemented yet).
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? Tags { get; set; }
+
+    // WZ "spineRandomStart": the client picks a random starting time on entry.
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool RandomStart { get; set; }
 }
 
 // One ground line segment. Layer groups footholds (higher layer = drawn in front).
@@ -303,6 +319,7 @@ public sealed class ItemData
     public const int RedPotion = 2000000; // +50 HP (spec hp)
     public const int BluePotion = 2000003; // +100 MP (spec mp)
     public const int PowerElixir = 2000005;
+    public const int EyeOfFire = 4001017; // ETC item: the Zakum Chaos entry sacrifice
     public const int Nodestone = 2439869; // Nodestone (Use): double-click gives 1 V point; every new character starts with SaveStore.NewCharaNodestones
     public const int Mop = 1442004; // Janitor's Mop (Wp, PAD 47)
     public const int Sergeant = 1040039; // Red Sergeant (Ma, DEX 1/PDD 25): orange rare

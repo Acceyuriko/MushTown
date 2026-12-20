@@ -93,4 +93,53 @@ public sealed class MapSpineExportTests
         Assert.IsTrue(fadedAt2500, "no slot fully transparent at 2.5 s");
         Assert.IsTrue(fadedAt6333, "no slot fully transparent at 6.333 s");
     }
+
+    // 410013709 keeps both door objects in the map JSON: Open is hidden in the
+    // default state (WestOpen), Close is the visible one (WestClose).
+    [TestMethod]
+    public void Map410013709_ExportsDoorHideAndTags()
+    {
+        string assets = Assets();
+        var map = JsonSerializer.Deserialize<MapData>(
+            File.ReadAllText(Path.Combine(assets, "maps", "410013709.json")))!;
+        var open = map.Objs.Single(o => o.Tags == "WestOpen");
+        var close = map.Objs.Single(o => o.Tags == "WestClose");
+        Assert.IsTrue(open.Hide, "the open door is hidden by default");
+        Assert.IsTrue(open.Spine != null && close.Spine != null);
+        Assert.IsFalse(close.Hide, "the closed door stays visible");
+    }
+
+    // 410013608 marks only back 0 and the ground rig to start at a random
+    // time; no other rig carries the flag.
+    [TestMethod]
+    public void Map410013608_RandomStartOnlyOnBack0AndGround()
+    {
+        string assets = Assets();
+        var map = JsonSerializer.Deserialize<MapData>(
+            File.ReadAllText(Path.Combine(assets, "maps", "410013608.json")))!;
+        Assert.IsTrue(map.Backs[0].RandomStart, "back 0 has spineRandomStart");
+        var flagged = map.Backs.Where(b => b.RandomStart).Select(b => b.Spine!)
+            .Concat(map.Objs.Where(o => o.RandomStart).Select(o => o.Spine!)).ToList();
+        CollectionAssert.AreEquivalent(
+            new[] { "mapspine/410013608/0.json", "mapspine/410013608/3.json" }, flagged);
+        foreach (int mapId in new[] { 410007670, 410013608, 410013709, 993277350, 993297000 })
+        {
+            var other = JsonSerializer.Deserialize<MapData>(
+                File.ReadAllText(Path.Combine(assets, "maps", $"{mapId}.json")))!;
+            Assert.AreEqual(mapId == 410013608 ? 1 : 0, other.Backs.Count(b => b.RandomStart), $"map {mapId} random backs");
+            Assert.AreEqual(mapId == 410013608 ? 1 : 0, other.Objs.Count(o => o.RandomStart), $"map {mapId} random objs");
+        }
+    }
+
+    // 410013608 back 1's fixed draw order moves the two black-fluid slots
+    // behind the pillars: the first two baked slots fade in at 5.5 s.
+    [TestMethod]
+    public void Map410013608_Back1DrawOrder_PutsBlackFluidFirst()
+    {
+        string assets = Assets();
+        var data = JsonSerializer.Deserialize<SpineData>(
+            File.ReadAllText(Path.Combine(assets, "mapspine", "410013608", "1.json")))!;
+        Assert.AreEqual(0.31, data.Slots[0].Frames[165].C[3], 0.02);
+        Assert.AreEqual(0.35, data.Slots[1].Frames[165].C[3], 0.02);
+    }
 }

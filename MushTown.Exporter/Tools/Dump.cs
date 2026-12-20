@@ -94,8 +94,8 @@ public static class Dump
         {
             int tls = a.Slots.Values.Sum(s => (s.Attach.Count > 0 ? 1 : 0) + (s.Rgba.Count > 0 ? 1 : 0) + (s.Seq.Count > 0 ? 1 : 0))
                 + a.Bones.Values.Sum(b => b.One.Count + b.Two.Count)
-                + a.Deforms.Count + a.DrawOrderCount + a.EventCount;
-            Console.WriteLine($"anim {a.Name}: {tls} timelines, slots {a.Slots.Count}, bones {a.Bones.Count}, deform {a.Deforms.Count}, draw {a.DrawOrderCount}, events {a.EventCount}, constraint end {a.ConstraintEnd}");
+                + a.Deforms.Count + a.DrawOrders.Count + a.EventCount;
+            Console.WriteLine($"anim {a.Name}: {tls} timelines, slots {a.Slots.Count}, bones {a.Bones.Count}, deform {a.Deforms.Count}, draw {a.DrawOrders.Count}, events {a.EventCount}, constraint end {a.ConstraintEnd}");
             foreach (var (slot, st) in a.Slots)
             {
                 foreach (var f in st.Seq)

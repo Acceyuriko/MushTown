@@ -15,6 +15,7 @@ internal sealed class MapSpineSet : IDisposable
     private readonly Dictionary<string, Texture2D> _pages = new();
     private readonly Dictionary<string, Rig> _rigs = new();
     private readonly Dictionary<string, SpineData> _data;
+    private readonly Dictionary<string, double> _startMs = new();
     private VertexPositionColorTexture[] _verts = new VertexPositionColorTexture[256];
     private static readonly BlendState _multiply = new()
     {
@@ -38,10 +39,16 @@ internal sealed class MapSpineSet : IDisposable
     internal long PageBytes { get; private set; }
     internal double LoadMs { get; private set; }
     internal Rectangle Bounds(string rel) => GetRig(rel).Bounds;
+    internal double StartMs(string rel) => _startMs.GetValueOrDefault(rel);
+    internal IReadOnlyDictionary<string, double> RandomStarts => _startMs;
 
-    internal MapSpineSet(GraphicsDevice gd, string assetsDir, Dictionary<string, SpineData> data)
+    internal MapSpineSet(GraphicsDevice gd, string assetsDir, Dictionary<string, SpineData> data,
+        IEnumerable<string> randomStart, Random? rng = null)
     {
         _data = data;
+        rng ??= Random.Shared;
+        foreach (string rel in randomStart.Distinct())
+            _startMs[rel] = RandomStartMs(data[rel], rng);
         long start = Stopwatch.GetTimestamp();
         foreach (var (rel, clip) in data)
         {
@@ -93,6 +100,10 @@ internal sealed class MapSpineSet : IDisposable
         return frames == 1 ? 0 : (int)Math.Floor(timeMs * data.Fps / 1000.0) % frames;
     }
 
+    // A random point inside one loop of the clip, in milliseconds.
+    internal static double RandomStartMs(SpineData data, Random rng) =>
+        rng.NextDouble() * data.Slots[0].Frames.Count * 1000.0 / data.Fps;
+
     internal void Draw(SpriteBatch sb, string rel, int x, int y, bool flip, double timeMs, int cameraX, int cameraY) =>
         DrawTiled(sb, rel, x, y, flip, timeMs, cameraX, cameraY, 0, 1, 0, 0, 1, 0);
 
@@ -101,7 +112,7 @@ internal sealed class MapSpineSet : IDisposable
     {
         if (left >= right || top >= bottom) return;
         var rig = GetRig(rel);
-        int frame = FrameAt(rig.Data, timeMs);
+        int frame = FrameAt(rig.Data, timeMs + StartMs(rel));
         var gd = sb.GraphicsDevice;
         sb.End();
         var rs = gd.RasterizerState;
