@@ -3,8 +3,9 @@ using MushTown.Shared;
 namespace MushTown.Client;
 
 // Samples one exported Spine 2.1 rig at an exact time. The animation keeps
-// playing only in memory: no assets or other rigs are loaded here. Events and
-// IK are left out for now; 8800102 has no IK timelines and events stay data.
+// playing only in memory: no assets or other rigs are loaded here. Setup and
+// timeline IK are solved; event crossings are returned in Events and sent to
+// EventFired for the trigger layer.
 internal sealed class BossSpineAnimator
 {
     internal struct BonePose
@@ -18,6 +19,7 @@ internal sealed class BossSpineAnimator
     private readonly float[] _x;
     private readonly float[] _y;
     private readonly float[] _rotation;
+    private readonly float[] _rotationIk;
     private readonly float[] _scaleX;
     private readonly float[] _scaleY;
     private readonly bool[] _flipX;
@@ -27,8 +29,10 @@ internal sealed class BossSpineAnimator
     private readonly int[] _drawOrder;
     private readonly int[] _unchanged;
     private readonly bool[] _hidden;
+    private readonly List<SpineRigEventFire> _events = new();
     private SpineRigAnimation? _animation;
     private float _time;
+    private float _eventTime;
 
     internal BonePose[] Bones { get; }
     internal string?[] Attachments { get; }
@@ -41,6 +45,8 @@ internal sealed class BossSpineAnimator
     internal bool Loop { get; private set; }
     internal bool Ended { get; private set; }
     internal bool IgnoreFlipTimelines { get; set; }
+    internal IReadOnlyList<SpineRigEventFire> Events => _events;
+    internal event Action<SpineRigEventFire>? EventFired;
 
     internal BossSpineAnimator(SpineRigData data)
     {
@@ -48,6 +54,7 @@ internal sealed class BossSpineAnimator
         _x = new float[data.Bones.Count];
         _y = new float[data.Bones.Count];
         _rotation = new float[data.Bones.Count];
+        _rotationIk = new float[data.Bones.Count];
         _scaleX = new float[data.Bones.Count];
         _scaleY = new float[data.Bones.Count];
         _flipX = new bool[data.Bones.Count];
@@ -87,6 +94,8 @@ internal sealed class BossSpineAnimator
         AnimationName = name;
         Loop = loop;
         _time = 0f;
+        _eventTime = -1f;
+        _events.Clear();
         Ended = false;
         Apply();
     }
@@ -102,11 +111,15 @@ internal sealed class BossSpineAnimator
 
     internal bool IsSlotHidden(int slot) => _hidden[slot];
 
-    internal void Update(float deltaSeconds) => Seek(_time + deltaSeconds);
+    // Event progress is absolute (it keeps counting across loops), while the
+    // displayed pose time wraps at the animation duration.
+    internal void Update(float deltaSeconds) => Seek((_eventTime < 0f ? 0f : _eventTime) + deltaSeconds);
 
     internal void Seek(float seconds)
     {
         if (_animation == null) return;
+        float previous = _eventTime;
+        float requested = Math.Max(0f, seconds);
         _time = Math.Max(0f, seconds);
         float duration = _animation.Duration;
         if (duration <= 0f)
@@ -128,14 +141,56 @@ internal sealed class BossSpineAnimator
         {
             Ended = false;
         }
+        _eventTime = requested;
         Apply();
+        _events.Clear();
+        if (previous < 0f || requested >= previous)
+        {
+            if (Loop && duration > 0f)
+                CollectLoopEvents(previous, requested, duration);
+            else
+                CollectEvents(previous, Math.Min(requested, duration));
+        }
+    }
+
+    private void CollectLoopEvents(float from, float requested, float duration)
+    {
+        int first = from <= 0f ? 0 : (int)MathF.Floor(from / duration);
+        int last = (int)MathF.Floor(requested / duration);
+        for (int cycle = first; cycle <= last; cycle++)
+        {
+            float start = cycle * duration;
+            CollectEvents(from - start, Math.Min(requested, start + duration) - start);
+        }
+    }
+
+    private void CollectEvents(float from, float to)
+    {
+        if (_animation?.Events == null || to < from) return;
+        foreach (var frame in _animation.Events)
+        {
+            if (frame.T <= from || frame.T > to) continue;
+            var source = _data.Events[frame.Event];
+            var fire = new SpineRigEventFire
+            {
+                Name = source.Name,
+                Time = frame.T,
+                Int = frame.Int,
+                Float = frame.Float,
+                String = frame.String,
+            };
+            _events.Add(fire);
+            EventFired?.Invoke(fire);
+        }
     }
 
     private void Apply()
     {
         Reset();
         if (_animation != null) ApplyAnimation(_animation, _time);
+        Array.Copy(_rotation, _rotationIk, _rotation.Length);
         ComputeWorld();
+        if (_data.Ik.Count > 0) ApplyIk(_animation, _time);
     }
 
     private void Reset()
@@ -146,6 +201,7 @@ internal sealed class BossSpineAnimator
             _x[i] = bone.X;
             _y[i] = bone.Y;
             _rotation[i] = bone.Rotation;
+            _rotationIk[i] = bone.Rotation;
             _scaleX[i] = bone.ScaleX;
             _scaleY[i] = bone.ScaleY;
             _flipX[i] = bone.FlipX;
@@ -304,6 +360,7 @@ internal sealed class BossSpineAnimator
     private void ApplyFfd(SpineRigFfdTimeline timeline, float time)
     {
         if (Attachments[timeline.Slot] != timeline.Attachment) return;
+        if (timeline.Skin != BossSpineRig.FindAttachmentSkin(_data, _data.Slots[timeline.Slot].Name, timeline.Attachment)) return;
         var keys = timeline.Frames;
         int key = LastKey(keys, time, k => k.T);
         if (key < 0) return;
@@ -353,7 +410,7 @@ internal sealed class BossSpineAnimator
                 pose.Y = _x[i] * parent.M10 + _y[i] * parent.M11 + parent.Y;
                 pose.ScaleX = bone.InheritScale ? parent.ScaleX * _scaleX[i] : _scaleX[i];
                 pose.ScaleY = bone.InheritScale ? parent.ScaleY * _scaleY[i] : _scaleY[i];
-                pose.Rotation = bone.InheritRotation ? parent.Rotation + _rotation[i] : _rotation[i];
+                pose.Rotation = bone.InheritRotation ? parent.Rotation + _rotationIk[i] : _rotationIk[i];
                 pose.FlipX = parent.FlipX != _flipX[i];
                 pose.FlipY = parent.FlipY != _flipY[i];
             }
@@ -363,7 +420,7 @@ internal sealed class BossSpineAnimator
                 pose.Y = _y[i];
                 pose.ScaleX = _scaleX[i];
                 pose.ScaleY = _scaleY[i];
-                pose.Rotation = _rotation[i];
+                pose.Rotation = _rotationIk[i];
                 pose.FlipX = _flipX[i];
                 pose.FlipY = _flipY[i];
             }
@@ -376,6 +433,153 @@ internal sealed class BossSpineAnimator
             Bones[i] = pose;
         }
     }
+
+    // Spine 2.1 IkConstraint: the target bone is already posed by its own
+    // timeline. Solve one- and two-bone chains, then refresh the world pose
+    // before the next constraint.
+    private void ApplyIk(SpineRigAnimation? animation, float time)
+    {
+        for (int i = 0; i < _data.Ik.Count; i++)
+        {
+            var constraint = _data.Ik[i];
+            float mix = constraint.Mix;
+            int bend = constraint.BendDirection;
+            if (animation?.Ik != null)
+            {
+                var timeline = animation.Ik.FirstOrDefault(t => t.Ik == i);
+                if (timeline != null && timeline.Frames.Count > 0)
+                    SampleIk(timeline.Frames, time, ref mix, ref bend);
+            }
+            if (constraint.Bones.Length == 1)
+                ApplyIk1(constraint.Bones[0], constraint.Target, mix);
+            else if (constraint.Bones.Length == 2)
+                ApplyIk2(constraint.Bones[0], constraint.Bones[1], constraint.Target, bend, mix);
+            ComputeWorld();
+        }
+    }
+
+    private void ApplyIk1(int boneIndex, int targetIndex, float alpha)
+    {
+        var bone = Bones[boneIndex];
+        int parentIndex = _data.Bones[boneIndex].Parent;
+        float parentRotation = parentIndex >= 0 && _data.Bones[boneIndex].InheritRotation
+            ? Bones[parentIndex].Rotation
+            : 0f;
+        var target = Bones[targetIndex];
+        float rotationIK = MathF.Atan2(target.Y - bone.Y, target.X - bone.X) * (180f / MathF.PI);
+        if (bone.FlipX != bone.FlipY) rotationIK = -rotationIK;
+        rotationIK -= parentRotation;
+        _rotationIk[boneIndex] = _rotation[boneIndex] + (rotationIK - _rotation[boneIndex]) * alpha;
+    }
+
+    private void ApplyIk2(int parentIndex, int childIndex, int targetIndex, int bend, float alpha)
+    {
+        if (alpha == 0f)
+        {
+            _rotationIk[parentIndex] = _rotation[parentIndex];
+            _rotationIk[childIndex] = _rotation[childIndex];
+            return;
+        }
+        var parentData = _data.Bones[parentIndex];
+        var childData = _data.Bones[childIndex];
+        var parent = Bones[parentIndex];
+        var child = Bones[childIndex];
+        var target = Bones[targetIndex];
+        float parentRotation = _rotation[parentIndex];
+        float childRotation = _rotation[childIndex];
+        float targetX = target.X, targetY = target.Y;
+        if (parentData.Parent >= 0)
+        {
+            var parentParent = Bones[parentData.Parent];
+            var local = WorldToLocal(parentParent, targetX, targetY);
+            targetX = (local.X - _x[parentIndex]) * WorldScaleX(parentParent);
+            targetY = (local.Y - _y[parentIndex]) * WorldScaleY(parentParent);
+        }
+        else
+        {
+            targetX -= _x[parentIndex];
+            targetY -= _y[parentIndex];
+        }
+        float positionX, positionY;
+        if (childData.Parent == parentIndex)
+        {
+            positionX = _x[childIndex];
+            positionY = _y[childIndex];
+        }
+        else
+        {
+            var parentOfChild = Bones[childData.Parent];
+            var world = LocalToWorld(parentOfChild, _x[childIndex], _y[childIndex]);
+            var local = WorldToLocal(parent, world.X, world.Y);
+            positionX = local.X;
+            positionY = local.Y;
+        }
+        float childX = positionX * WorldScaleX(parent);
+        float childY = positionY * WorldScaleY(parent);
+        float offset = MathF.Atan2(childY, childX);
+        float len1 = MathF.Sqrt(childX * childX + childY * childY);
+        float len2 = childData.Length * WorldScaleX(child);
+        float cosDenom = 2f * len1 * len2;
+        if (cosDenom < 0.0001f)
+        {
+            _rotationIk[childIndex] = childRotation +
+                (MathF.Atan2(targetY, targetX) * (180f / MathF.PI) - parentRotation - childRotation) * alpha;
+            return;
+        }
+        float cos = (targetX * targetX + targetY * targetY - len1 * len1 - len2 * len2) / cosDenom;
+        cos = Math.Clamp(cos, -1f, 1f);
+        float childAngle = MathF.Acos(cos) * bend;
+        float adjacent = len1 + len2 * cos;
+        float opposite = len2 * MathF.Sin(childAngle);
+        float parentAngle = MathF.Atan2(targetY * adjacent - targetX * opposite,
+            targetX * adjacent + targetY * opposite);
+        float rotation = (parentAngle - offset) * (180f / MathF.PI) - parentRotation;
+        rotation = NormalizeAngle(rotation);
+        _rotationIk[parentIndex] = parentRotation + rotation * alpha;
+        rotation = (childAngle + offset) * (180f / MathF.PI) - childRotation;
+        rotation = NormalizeAngle(rotation);
+        _rotationIk[childIndex] = childRotation +
+            (rotation + parent.Rotation - Bones[childData.Parent].Rotation) * alpha;
+    }
+
+    private void SampleIk(List<SpineRigIkKey> keys, float time, ref float mix, ref int bend)
+    {
+        if (time < keys[0].T) return;
+        if (time >= keys[^1].T)
+        {
+            mix = keys[^1].Mix;
+            bend = keys[^1].Bend;
+            return;
+        }
+        int key = LastKey(keys, time, k => k.T);
+        if (key < 0) return;
+        var a = keys[key];
+        var b = keys[key + 1];
+        float percent = CurvePercent(a.C, (time - a.T) / (b.T - a.T));
+        mix = a.Mix + (b.Mix - a.Mix) * percent;
+        bend = a.Bend;
+    }
+
+    private static float NormalizeAngle(float angle)
+    {
+        while (angle > 180f) angle -= 360f;
+        while (angle < -180f) angle += 360f;
+        return angle;
+    }
+
+    private static (float X, float Y) WorldToLocal(BonePose bone, float x, float y)
+    {
+        float det = bone.M00 * bone.M11 - bone.M01 * bone.M10;
+        float dx = x - bone.X, dy = y - bone.Y;
+        return ((dx * bone.M11 - dy * bone.M01) / det, (dy * bone.M00 - dx * bone.M10) / det);
+    }
+
+    private static (float X, float Y) LocalToWorld(BonePose bone, float x, float y) =>
+        (x * bone.M00 + y * bone.M01 + bone.X, x * bone.M10 + y * bone.M11 + bone.Y);
+
+    private static float WorldScaleX(BonePose bone) => MathF.Sqrt(bone.M00 * bone.M00 + bone.M10 * bone.M10);
+
+    private static float WorldScaleY(BonePose bone) => MathF.Sqrt(bone.M01 * bone.M01 + bone.M11 * bone.M11);
 
     private static int LastKey<T>(List<T> keys, float time, Func<T, float> timeOf)
     {

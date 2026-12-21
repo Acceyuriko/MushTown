@@ -1,7 +1,9 @@
 using System.Buffers.Binary;
 using System.Security.Cryptography;
 using System.Text.Json;
+using MushTown.Exporter;
 using MushTown.Shared;
+using WzComparerR2.WzLib;
 
 namespace MushTown.Tests;
 
@@ -136,6 +138,105 @@ public sealed class BossSpineExportTests
         Assert.AreEqual("07_die", spine.Actions["die1"]);
         Assert.IsFalse(spine.Actions.ContainsKey("hit1"));
         Assert.IsFalse(spine.Actions.ContainsKey("move"));
+        Assert.IsNotNull(spine.HitBlend);
+        Assert.AreEqual(80, spine.HitBlend.Alpha);
+        Assert.AreEqual(255, spine.HitBlend.Red);
+        Assert.AreEqual(255, spine.HitBlend.Green);
+        Assert.AreEqual(255, spine.HitBlend.Blue);
+        Assert.AreEqual(3, spine.HitBlend.LoopCount);
+        Assert.AreEqual(200, spine.HitBlend.DelayMs);
+        CollectionAssert.AreEqual(new[] { "body" }, spine.HitBlend.Slots);
+        Assert.AreEqual(1, spine.HitBlend.Groups);
+        Assert.AreEqual(0, spine.HitBlend.MissingSlots.Count);
+        Assert.AreEqual(4, spine.Effects.Count);
+        Assert.AreEqual(2, spine.Effects.Select(e => e.Rig).Distinct().Count(), "blue/red alias puple");
+        Assert.AreEqual(4, spine.EffectTriggers.Count);
+        Assert.IsTrue(spine.EffectTriggers.All(t => t.Source.Contains("inferred")));
+        CollectionAssert.AreEquivalent(new[] { "bust_1", "bust_2", "bust_3", "bust_4" },
+            spine.EffectTriggers.Select(t => t.Event).ToArray());
+    }
+
+    [TestMethod]
+    public void Zakum8800102_SpineEffectHasOnlyTwoUniqueRigs()
+    {
+        string dir = Path.Combine(Assets(), "spineboss", "8800102");
+        var body = JsonSerializer.Deserialize<SpineRigData>(File.ReadAllText(Path.Combine(dir, "effects", "body_attack", "rig.json")))!;
+        var puple = JsonSerializer.Deserialize<SpineRigData>(File.ReadAllText(Path.Combine(dir, "effects", "puple", "rig.json")))!;
+        Assert.AreEqual(8, body.Pages.Count);
+        Assert.AreEqual(3, puple.Pages.Count);
+        CollectionAssert.AreEquivalent(new[] { "bust_1", "bust_2", "bust_3", "bust_4" }, body.Animations.Keys.ToArray());
+        CollectionAssert.AreEquivalent(new[] { "blue", "puple", "red" }, puple.Animations.Keys.ToArray());
+        Assert.AreEqual(9, Directory.GetFiles(Path.Combine(dir, "effects", "body_attack")).Length, "8 pages and rig.json");
+        Assert.AreEqual(4, Directory.GetFiles(Path.Combine(dir, "effects", "puple")).Length, "3 pages and rig.json");
+    }
+
+    [TestMethod]
+    public void Julieta9402270_UsesInfoDefaultSkinAndLoads22Pages()
+    {
+        string dir = Path.Combine(Assets(), "spineboss", "9402270");
+        Assert.IsTrue(File.Exists(Path.Combine(dir, "rig.json")), "missing 9402270 rig.json: run `spineboss 9402270`");
+        var rig = JsonSerializer.Deserialize<SpineRigData>(File.ReadAllText(Path.Combine(dir, "rig.json")))!;
+        Assert.AreEqual("phase0", rig.DefaultSkin);
+        Assert.AreEqual(5, rig.Skins.Count);
+        Assert.IsTrue(rig.Skins.ContainsKey("phase0"));
+        Assert.AreEqual(22, rig.Pages.Count);
+        Assert.AreEqual(178, rig.Bones.Count);
+        Assert.AreEqual(187, rig.Slots.Count);
+        Assert.AreEqual(34, rig.Animations.Count);
+        Assert.AreEqual(15, rig.Skins.Values.SelectMany(s => s.Values).SelectMany(a => a.Values).Count(a => a.Type == 2));
+        Assert.AreEqual(61, rig.Skins.Values.SelectMany(s => s.Values).SelectMany(a => a.Values).Count(a => a.Type == 3));
+        Assert.AreEqual(22, Directory.GetFiles(dir, "*.png").Length);
+    }
+
+    [TestMethod]
+    public void Ursus8881000_HasSixIkAndTwoEmptyHitBlendGroups()
+    {
+        string path = Path.Combine(Assets(), "mob", "8881000.json");
+        var mob = JsonSerializer.Deserialize<MobData>(File.ReadAllText(path))!;
+        Assert.IsNotNull(mob.Spine);
+        Assert.AreEqual(8, mob.Spine.HitBlend!.Groups);
+        Assert.AreEqual(2, mob.Spine.HitBlend.EmptyGroups);
+        Assert.AreEqual(43, mob.Spine.HitBlend.Slots.Count);
+        Assert.AreEqual(0, mob.Spine.HitBlend.MissingSlots.Count);
+        Assert.AreEqual(7, mob.Spine.Effects.Count);
+        var rig = JsonSerializer.Deserialize<SpineRigData>(File.ReadAllText(Path.Combine(Assets(), "spineboss", "8881000", "rig.json")))!;
+        Assert.AreEqual(6, rig.Ik.Count);
+    }
+
+    [TestMethod]
+    public void AllFiveJson21Rigs_AreExportedAndReadable()
+    {
+        var counts = new Dictionary<int, int>
+        {
+            [8240131] = 1,
+            [9402204] = 2,
+            [9410866] = 8,
+            [9410867] = 8,
+            [9410868] = 8,
+        };
+        foreach (var (id, animations) in counts)
+        {
+            string path = Path.Combine(Assets(), "spineboss", id.ToString(), "rig.json");
+            Assert.IsTrue(File.Exists(path), $"missing {id} rig.json: run `spineboss {id}`");
+            var rig = JsonSerializer.Deserialize<SpineRigData>(File.ReadAllText(path))!;
+            Assert.AreEqual(animations, rig.Animations.Count, $"id {id}");
+            Assert.AreEqual("default", rig.DefaultSkin, $"id {id}");
+        }
+    }
+
+    [TestMethod]
+    public void Kapus8240147_HitBlendMatchesBackSlotIgnoringCase()
+    {
+        string path = Path.Combine(Assets(), "mob", "8240147.json");
+        Assert.IsTrue(File.Exists(path), "missing 8240147 mob json: run `spineboss 8240147`");
+        var mob = JsonSerializer.Deserialize<MobData>(File.ReadAllText(path))!;
+        var hit = mob.Spine!.HitBlend!;
+        CollectionAssert.AreEquivalent(new[] { "body_05", "body_07" }, hit.MissingSlots);
+        CollectionAssert.Contains(hit.Slots, "body_BACK");
+        Assert.IsFalse(hit.Slots.Contains("body_back"));
+        Assert.AreEqual(2, hit.Groups);
+        Assert.IsFalse(hit.Slots.Contains("body_05"), "missing names stay only in MissingSlots");
+        Assert.AreEqual(33, hit.Slots.Count);
     }
 
     [TestMethod]
@@ -150,6 +251,55 @@ public sealed class BossSpineExportTests
         Assert.AreEqual(-11, t04.Offsets.Single().Offset);
         var t07 = frames.Single(f => Math.Abs(f.T - 0.7f) < 1e-4f);
         CollectionAssert.AreEqual(new[] { 15, 9 }, t07.Offsets.Select(o => o.Offset).ToArray());
+    }
+
+    // Every bulk id keeps its rig; a mob json is only valid when its WZ action
+    // table has die1 (GameMobs.LoadMob requires it). 8240130 and 8240131 are
+    // rig-only samples today: their actions have no die1.
+    [TestMethod]
+    public void BossSpineIds_AllHaveRigs_AndMobJsonOnlyWhenItHasDie1()
+    {
+        string assets = Assets();
+        foreach (int id in Export.BossSpineIds)
+        {
+            Assert.IsTrue(File.Exists(Path.Combine(assets, "spineboss", id.ToString(), "rig.json")),
+                $"missing {id} rig.json: run `spineboss {id}`");
+            string mobPath = Path.Combine(assets, "mob", $"{id}.json");
+            if (!File.Exists(mobPath)) continue;
+            var mob = JsonSerializer.Deserialize<MobData>(File.ReadAllText(mobPath))!;
+            Assert.IsNotNull(mob.Spine, $"id {id}: mob json has no Spine");
+            Assert.IsTrue(mob.Spine.Actions.ContainsKey("die1"), $"id {id}: mob json actions have no die1");
+            Assert.IsTrue(mob.Spine.Actions.ContainsKey(mob.Spine.Idle),
+                $"id {id}: mob json idle '{mob.Spine.Idle}' is not in actions");
+        }
+        foreach (int id in new[] { 8240130, 8240131 })
+        {
+            Assert.IsFalse(File.Exists(Path.Combine(assets, "mob", $"{id}.json")),
+                $"id {id}: no die1, so no mob json");
+            Assert.IsTrue(File.Exists(Path.Combine(assets, "spineboss", id.ToString(), "rig.json")),
+                $"id {id}: rig must stay");
+        }
+    }
+
+    // The exporter's no-die1 branch: 8240131 is a real 2.1 JSON rig with only a
+    // move action. Export writes the rig and the "rig only" line, no mob json.
+    [TestMethod]
+    public void Export8240131_WithoutDie1_WritesRigButNoMobJson()
+    {
+        if (!Directory.Exists(ExporterPaths.DataDir)) Assert.Inconclusive("needs the WZ data");
+        var baseRoot = WzRoot.LoadBase(ExporterPaths.DataDir, packs: true);
+        var str = WzRoot.LoadCategory(ExporterPaths.DataDir, "String");
+        var output = Directory.CreateTempSubdirectory("mushtown-bossspine-");
+        try
+        {
+            Assert.IsTrue(Export.ExportBossSpine(baseRoot, str, 8240131, output.FullName));
+            Assert.IsTrue(File.Exists(Path.Combine(output.FullName, "spineboss", "8240131", "rig.json")));
+            Assert.IsFalse(File.Exists(Path.Combine(output.FullName, "mob", "8240131.json")));
+        }
+        finally
+        {
+            output.Delete(true);
+        }
     }
 
     private static (int Width, int Height) PngSize(string path)

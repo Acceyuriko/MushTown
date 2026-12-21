@@ -9,7 +9,7 @@ using MushTown.Exporter;
 //   raw      <Category> <path> <out>         save a raw-data node's bytes
 //   spine    <skel-file> [bone]              print a .skel rig's bones, slots, and timelines
 //   spinebake [id|all]                       bake ClassSelect rigs to assets/spine/
-//   spineboss [id|all] [OutDir]              read 2.1 Boss rigs and their mob data to assets/ (known: 8800102)
+//   spineboss [id|all|scan] [OutDir]         export one 2.1 Boss rig, the BossSpineIds set, or scan every mob rig
 //   uipng    [Category] <node-path> <out.png>   save one canvas as png
 //   export   [DataDir] [OutDir]               export map + character assets
 //   sound    [OutDir]                        export only the sounds
@@ -323,7 +323,7 @@ switch (cmd)
 
     default:
         Console.WriteLine($"unknown command: {cmd}");
-        Console.WriteLine("usage: smoke [DataDir] | dump <path> [depth] | catdump <Category> <path> [depth] | find <name> | cat <Category> <path> | raw <Category> <path> <out> | spine <skel-file> [bone] | spinebake [id|all] | spineboss [id|all] [OutDir] | uipng [Category] <node-path> <out.png> | export [DataDir] [OutDir] | sound [OutDir] | petart [OutDir] | questscan <npcid> [<npcid>...] | pick item <folder> <prefix> | pick hair <out.png> <id,id,...>");
+        Console.WriteLine("usage: smoke [DataDir] | dump <path> [depth] | catdump <Category> <path> [depth] | find <name> | cat <Category> <path> | raw <Category> <path> <out> | spine <skel-file> [bone] | spinebake [id|all] | spineboss [id|all|scan] [OutDir] | uipng [Category] <node-path> <out.png> | export [DataDir] [OutDir] | sound [OutDir] | petart [OutDir] | questscan <npcid> [<npcid>...] | pick item <folder> <prefix> | pick hair <out.png> <id,id,...>");
         Environment.ExitCode = 1;
         return;
 }

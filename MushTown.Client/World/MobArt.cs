@@ -21,11 +21,18 @@ public sealed class MobArt : Component
     public long Hp;
     public long MaxHp;
     public int ChainLayers; // the layers of Poison Chain's poison on it (0: none): the mark over its head says x<layers> (ChainPoisonEvent)
+    public float HitBlendMs; // remaining WZ HitBlendEffect time (ms)
+    public float HitBlendElapsedMs; // time since the last hit flash started
+    public bool HitBlendOn => HitBlendMs > 0f && Data.Spine?.HitBlend is { DelayMs: > 0 } hit
+        && HitBlendElapsedMs % hit.DelayMs < hit.DelayMs / 2f;
     public string Action { get; private set; } = ""; // stand, move, hit1, die1 (Spine: the WZ action name)
     public List<MobFrame> Frames { get; private set; } = null!; // the normal path's frames of the current action
     public int Frame;
     public float Timer;
     internal BossSpineAnimator? Spine; // null for the normal frame path
+    internal BossSpineRig? EffectRig; // one WZ spine_effect sub rig, null when not playing
+    internal BossSpineAnimator? Effect;
+    internal string? EffectName;
     public string SpinePage { get; private set; } = ""; // "" = main atlas page, otherwise a phaseAtlas key
     public float BodyWidth; // the idle frame's width (filled on the first draw), or the Spine rig's width
     private HashSet<string>? _spineLogged;
@@ -52,6 +59,8 @@ public sealed class MobArt : Component
     internal void InitSpine(BossSpineAnimator animator)
     {
         Spine = animator;
+        if (Data.Spine?.HitBlend is { MissingSlots.Count: > 0 } hit)
+            Console.WriteLine($"mob {Mob}: HitBlendEffect missing slots [{string.Join(", ", hit.MissingSlots)}]");
         BodyWidth = Data.Spine!.Width;
         SetAction(Idle);
     }
@@ -67,6 +76,17 @@ public sealed class MobArt : Component
     {
         if (Spine == null) throw new InvalidDataException($"mob {Mob} is not a Spine mob");
         Spine.SetSlotVisible(slot, visible);
+    }
+
+    // Start the WZ HitBlendEffect. A hit restarts it; the rig draw calls the
+    // white overlay. WZ gives only loopCount and delay: the first flash is
+    // immediate, each loop lasts DelayMs, and the bright half is DelayMs / 2.
+    // These timings are inferred, not documented by WZ.
+    public void TriggerHitBlend()
+    {
+        var hit = Data.Spine?.HitBlend;
+        HitBlendMs = hit == null ? 0f : Math.Max(0, hit.LoopCount * hit.DelayMs);
+        HitBlendElapsedMs = 0f;
     }
 
     private void SetSpineAction(string action)
@@ -125,6 +145,21 @@ public sealed class MobArt : Component
     // several frames, or the 50 ms frames would play too slow.
     public override void Update(float dt)
     {
+        if (HitBlendMs > 0f)
+        {
+            HitBlendElapsedMs += dt * 1000f;
+            HitBlendMs = Math.Max(0f, HitBlendMs - dt * 1000f);
+        }
+        if (Effect != null)
+        {
+            Effect.Update(dt);
+            if (Effect.Ended)
+            {
+                Effect = null;
+                EffectRig = null;
+                EffectName = null;
+            }
+        }
         if (Bound) { BoundMs += dt * 1000f; return; } // the bound mob stays on hit1 frame 0; only its aura loops on
         if (Spine != null)
         {

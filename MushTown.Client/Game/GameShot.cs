@@ -816,13 +816,22 @@ public partial class MushTownGame
         m.SetAction(_shot.SpineAnim ?? m.Idle);
         if (_shot.BossDmg > 0)
             ApplyHit(uid, _shot.BossDmg, Math.Max(1, m.Hp - _shot.BossDmg), true, 0, 0, _shot.Crit, true);
+        if (_shot.BossFx != null)
+        {
+            int colon = _shot.BossFx.IndexOf(':');
+            string name = colon < 0 ? _shot.BossFx : _shot.BossFx[..colon];
+            string? anim = colon < 0 ? null : _shot.BossFx[(colon + 1)..];
+            if (!PlaySpineEffect(uid, name, anim))
+                throw new InvalidDataException($"--bossfx: mob {_shot.BossMob} has no spine_effect '{name}'");
+        }
         int ms = _shot.SpineMs ?? 0;
         if (ms > 0) m.Update(ms / 1000f);
         bool removed = m.Owner.Dead;
         if (removed) MobArt.CollectDead(_mobs, _world, _markStacks, _mobDots);
         Console.WriteLine($"bossmob {_shot.BossMob}: at {atBoss.X},{atBoss.Y}, action {m.Action}, anim {m.Spine!.AnimationName} at {ms} ms, " +
                           $"page {(m.SpinePage.Length == 0 ? "main" : m.SpinePage)}, hp {m.Hp}/{m.MaxHp}, " +
-                          $"height {m.BodyHeight:F0}, width {m.BodyWidth:F0}, chain {m.ChainLayers}, removed {removed}");
+                          $"height {m.BodyHeight:F0}, width {m.BodyWidth:F0}, chain {m.ChainLayers}, removed {removed}, " +
+                          $"hitBlend {m.HitBlendMs:F0} ms, effect {(m.EffectName == null ? "none" : $"{m.EffectName} {m.Effect!.AnimationName} at {m.Effect.Time * 1000:F0} ms")}");
         SnapCamera();
     }
 

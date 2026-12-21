@@ -16,6 +16,13 @@ public sealed class BossSpineAnimatorTests
         data.Slots.Add(new SpineRigSlot { Name = "mesh", Bone = 0, Attachment = "mesh" });
         data.Slots.Add(new SpineRigSlot { Name = "z1", Bone = 0 });
         data.Slots.Add(new SpineRigSlot { Name = "z2", Bone = 0 });
+        data.Skins["default"] = new Dictionary<string, Dictionary<string, SpineRigAttachment>>
+        {
+            ["mesh"] = new()
+            {
+                ["mesh"] = new SpineRigAttachment { Type = 2, Uvs = new[] { 0f, 0f, 1f, 1f } },
+            },
+        };
         data.Actions["stand"] = "anim";
         data.Animations["anim"] = new SpineRigAnimation
         {
@@ -303,6 +310,31 @@ public sealed class BossSpineAnimatorTests
     }
 
     [TestMethod]
+    public void AttachmentLookup_FallsBackToTheDefaultSkin()
+    {
+        var data = new SpineRigData { DefaultSkin = "phase0" };
+        data.Skins["default"] = new Dictionary<string, Dictionary<string, SpineRigAttachment>>
+        {
+            ["body"] = new()
+            {
+                ["base"] = new SpineRigAttachment { Type = 0, Uvs = new[] { 0f, 0f, 1f, 1f } },
+            },
+        };
+        data.Skins["phase0"] = new Dictionary<string, Dictionary<string, SpineRigAttachment>>
+        {
+            ["body"] = new()
+            {
+                ["phase"] = new SpineRigAttachment { Type = 0, Uvs = new[] { 0f, 0f, 1f, 1f } },
+            },
+        };
+        Assert.IsNotNull(BossSpineRig.FindAttachment(data, "body", "phase"));
+        Assert.IsNotNull(BossSpineRig.FindAttachment(data, "body", "base"));
+        Assert.IsNull(BossSpineRig.FindAttachment(data, "body", "missing"));
+        Assert.IsTrue(BossSpineRig.HasAttachmentInAnySkin(data, "body", "base"));
+        Assert.IsFalse(BossSpineRig.HasAttachmentInAnySkin(data, "body", "missing"));
+    }
+
+    [TestMethod]
     public void Seek_WrapsRotateDeltaBetweenKeys()
     {
         var data = new SpineRigData();
@@ -329,5 +361,340 @@ public sealed class BossSpineAnimatorTests
         Assert.AreEqual(-45f, animator.Bones[0].Rotation, 1e-4f);
         animator.Seek(1f);
         Assert.AreEqual(270f, animator.Bones[0].Rotation, 1e-4f);
+    }
+
+    [TestMethod]
+    public void SetupIk_OneBonePointsAtTheTarget()
+    {
+        var data = new SpineRigData();
+        data.Bones.Add(new SpineRigBone { Name = "root", Parent = -1 });
+        data.Bones.Add(new SpineRigBone { Name = "arm", Parent = 0 });
+        data.Bones.Add(new SpineRigBone { Name = "target", Parent = -1, X = 0, Y = 10 });
+        data.Ik.Add(new SpineRigIk { Name = "aim", Bones = new[] { 1 }, Target = 2, Mix = 1, BendDirection = 1 });
+
+        var animator = new BossSpineAnimator(data);
+        Assert.AreEqual(90f, animator.Bones[1].Rotation, 1e-4f);
+    }
+
+    [TestMethod]
+    public void SetupIk_TwoBonesReachAndFollowBendDirection()
+    {
+        static SpineRigData Rig(int bend)
+        {
+            var data = new SpineRigData();
+            data.Bones.Add(new SpineRigBone { Name = "root", Parent = -1 });
+            data.Bones.Add(new SpineRigBone { Name = "upper", Parent = 0, Length = 10 });
+            data.Bones.Add(new SpineRigBone { Name = "lower", Parent = 1, X = 10, Length = 10 });
+            data.Bones.Add(new SpineRigBone { Name = "target", Parent = -1, X = 10, Y = 10 });
+            data.Ik.Add(new SpineRigIk { Name = "reach", Bones = new[] { 1, 2 }, Target = 3, Mix = 1, BendDirection = bend });
+            return data;
+        }
+
+        var positive = new BossSpineAnimator(Rig(1));
+        Assert.AreEqual(0f, positive.Bones[1].Rotation, 1e-4f);
+        Assert.AreEqual(90f, positive.Bones[2].Rotation, 1e-4f);
+        Assert.AreEqual(10f, positive.Bones[2].X, 1e-4f);
+        Assert.AreEqual(0f, positive.Bones[2].Y, 1e-4f);
+        Assert.AreEqual(10f, positive.Bones[2].X + 10f * MathF.Cos(positive.Bones[2].Rotation * MathF.PI / 180f), 1e-3f);
+        Assert.AreEqual(10f, positive.Bones[2].Y + 10f * MathF.Sin(positive.Bones[2].Rotation * MathF.PI / 180f), 1e-3f);
+
+        var negative = new BossSpineAnimator(Rig(-1));
+        Assert.AreEqual(90f, negative.Bones[1].Rotation, 1e-4f);
+        Assert.AreEqual(0f, negative.Bones[2].Rotation, 1e-4f);
+        Assert.AreEqual(0f, negative.Bones[2].X, 1e-4f);
+        Assert.AreEqual(10f, negative.Bones[2].Y, 1e-4f);
+    }
+
+    [TestMethod]
+    public void IkTimeline_InterpolatesMixAndStepsBendDirection()
+    {
+        var data = new SpineRigData();
+        data.Bones.Add(new SpineRigBone { Name = "root", Parent = -1 });
+        data.Bones.Add(new SpineRigBone { Name = "arm", Parent = 0 });
+        data.Bones.Add(new SpineRigBone { Name = "target", Parent = -1, X = 0, Y = 10 });
+        data.Ik.Add(new SpineRigIk { Name = "aim", Bones = new[] { 1 }, Target = 2, Mix = 0, BendDirection = 1 });
+        data.Animations["aim"] = new SpineRigAnimation
+        {
+            Duration = 1f,
+            Ik = new List<SpineRigIkTimeline>
+            {
+                new()
+                {
+                    Ik = 0,
+                    Frames = new List<SpineRigIkKey>
+                    {
+                        new() { T = 0, Mix = 0, Bend = 1 },
+                        new() { T = 1, Mix = 1, Bend = 1 },
+                    },
+                },
+            },
+        };
+        var animator = new BossSpineAnimator(data);
+        animator.Play("aim", false);
+        animator.Seek(0.5f);
+        Assert.AreEqual(45f, animator.Bones[1].Rotation, 1e-3f);
+        animator.Seek(1f);
+        Assert.AreEqual(90f, animator.Bones[1].Rotation, 1e-3f);
+    }
+
+    [TestMethod]
+    public void IkTimeline_BendDirectionIsStepped()
+    {
+        var data = new SpineRigData();
+        data.Bones.Add(new SpineRigBone { Name = "root", Parent = -1 });
+        data.Bones.Add(new SpineRigBone { Name = "upper", Parent = 0, Length = 10 });
+        data.Bones.Add(new SpineRigBone { Name = "lower", Parent = 1, X = 10, Length = 10 });
+        data.Bones.Add(new SpineRigBone { Name = "target", Parent = -1, X = 10, Y = 10 });
+        data.Ik.Add(new SpineRigIk { Name = "reach", Bones = new[] { 1, 2 }, Target = 3, Mix = 1, BendDirection = 1 });
+        data.Animations["bend"] = new SpineRigAnimation
+        {
+            Duration = 1f,
+            Ik = new List<SpineRigIkTimeline>
+            {
+                new()
+                {
+                    Ik = 0,
+                    Frames = new List<SpineRigIkKey>
+                    {
+                        new() { T = 0, Mix = 1, Bend = 1 },
+                        new() { T = 1, Mix = 1, Bend = -1 },
+                    },
+                },
+            },
+        };
+        var animator = new BossSpineAnimator(data);
+        animator.Play("bend", false);
+        animator.Seek(0.5f);
+        Assert.AreEqual(0f, animator.Bones[1].Rotation, 1e-4f);
+        Assert.AreEqual(90f, animator.Bones[2].Rotation, 1e-4f);
+        animator.Seek(1f);
+        Assert.AreEqual(90f, animator.Bones[1].Rotation, 1e-4f);
+        Assert.AreEqual(0f, animator.Bones[2].Rotation, 1e-4f);
+    }
+
+    [TestMethod]
+    public void Ffd_OnlyAppliesTheSelectedSkin()
+    {
+        var data = new SpineRigData { DefaultSkin = "phase0" };
+        data.Bones.Add(new SpineRigBone { Name = "root", Parent = -1 });
+        data.Slots.Add(new SpineRigSlot { Name = "body", Bone = 0, Attachment = "mesh" });
+        data.Skins["phase0"] = new Dictionary<string, Dictionary<string, SpineRigAttachment>>
+        {
+            ["body"] = new()
+            {
+                ["mesh"] = new SpineRigAttachment { Type = 2, Uvs = new[] { 0f, 0f, 1f, 1f } },
+            },
+        };
+        data.Skins["default"] = new Dictionary<string, Dictionary<string, SpineRigAttachment>>
+        {
+            ["body"] = new()
+            {
+                ["mesh"] = new SpineRigAttachment { Type = 2, Uvs = new[] { 0f, 0f, 1f, 1f } },
+            },
+        };
+        data.Skins["phase1"] = new Dictionary<string, Dictionary<string, SpineRigAttachment>>();
+        data.Animations["a"] = new SpineRigAnimation
+        {
+            Duration = 1f,
+            Ffd = new List<SpineRigFfdTimeline>
+            {
+                new()
+                {
+                    Skin = "default",
+                    Slot = 0,
+                    Attachment = "mesh",
+                    Frames = new List<SpineRigFfdKey>
+                    {
+                        new() { T = 0, V = new[] { 98f, 98f } },
+                        new() { T = 1, V = new[] { 98f, 98f } },
+                    },
+                },
+                new()
+                {
+                    Skin = "phase1",
+                    Slot = 0,
+                    Attachment = "mesh",
+                    Frames = new List<SpineRigFfdKey>
+                    {
+                        new() { T = 0, V = new[] { 99f, 99f } },
+                        new() { T = 1, V = new[] { 99f, 99f } },
+                    },
+                },
+                new()
+                {
+                    Skin = "phase0",
+                    Slot = 0,
+                    Attachment = "mesh",
+                    Frames = new List<SpineRigFfdKey>
+                    {
+                        new() { T = 0, V = new[] { 1f, 2f } },
+                        new() { T = 1, V = new[] { 7f, 8f } },
+                    },
+                },
+            },
+        };
+        var animator = new BossSpineAnimator(data);
+        animator.Play("a", false);
+        animator.Seek(1f);
+        CollectionAssert.AreEqual(new[] { 7f, 8f }, animator.Ffds[0]);
+    }
+
+    [TestMethod]
+    public void Ffd_FallbackAttachmentUsesTheDefaultSkinFfd()
+    {
+        var data = new SpineRigData { DefaultSkin = "phase0" };
+        data.Bones.Add(new SpineRigBone { Name = "root", Parent = -1 });
+        data.Slots.Add(new SpineRigSlot { Name = "shoulder", Bone = 0, Attachment = "shoulder_t1" });
+        data.Skins["phase0"] = new Dictionary<string, Dictionary<string, SpineRigAttachment>>();
+        data.Skins["default"] = new Dictionary<string, Dictionary<string, SpineRigAttachment>>
+        {
+            ["shoulder"] = new()
+            {
+                ["shoulder_t1"] = new SpineRigAttachment { Type = 2, Uvs = new[] { 0f, 0f, 1f, 1f } },
+            },
+        };
+        data.Animations["stand"] = new SpineRigAnimation
+        {
+            Duration = 1f,
+            Ffd = new List<SpineRigFfdTimeline>
+            {
+                new()
+                {
+                    Skin = "default",
+                    Slot = 0,
+                    Attachment = "shoulder_t1",
+                    Frames = new List<SpineRigFfdKey>
+                    {
+                        new() { T = 0, V = new[] { 1f, 2f } },
+                        new() { T = 1, V = new[] { 7f, 8f } },
+                    },
+                },
+            },
+        };
+        Assert.IsNotNull(BossSpineRig.FindAttachment(data, "shoulder", "shoulder_t1"));
+        var animator = new BossSpineAnimator(data);
+        animator.Play("stand", false);
+        animator.Seek(0.5f);
+        CollectionAssert.AreEqual(new[] { 4f, 5f }, animator.Ffds[0]);
+        animator.Seek(1f);
+        CollectionAssert.AreEqual(new[] { 7f, 8f }, animator.Ffds[0]);
+    }
+
+    [TestMethod]
+    public void Events_AreReturnedAndRaisedAcrossOnceAndLoops()
+    {
+        var data = new SpineRigData();
+        data.Bones.Add(new SpineRigBone { Name = "root", Parent = -1 });
+        data.Events.Add(new SpineRigEvent { Name = "zero", Int = 1 });
+        data.Events.Add(new SpineRigEvent { Name = "mid", Float = 2.5f });
+        data.Events.Add(new SpineRigEvent { Name = "end", String = "e" });
+        data.Animations["events"] = new SpineRigAnimation
+        {
+            Duration = 1f,
+            Events = new List<SpineRigEventFrame>
+            {
+                new() { T = 0f, Event = 0, Int = 1 },
+                new() { T = 0.5f, Event = 1, Float = 2.5f },
+                new() { T = 1f, Event = 2, String = "e" },
+            },
+        };
+        var animator = new BossSpineAnimator(data);
+        var raised = new List<SpineRigEventFire>();
+        animator.EventFired += raised.Add;
+
+        animator.Play("events", false);
+        animator.Seek(0.6f);
+        CollectionAssert.AreEqual(new[] { "zero", "mid" }, animator.Events.Select(e => e.Name).ToArray());
+        CollectionAssert.AreEqual(new[] { 0f, 0.5f }, animator.Events.Select(e => e.Time).ToArray());
+        Assert.AreEqual(1, animator.Events[0].Int);
+        Assert.AreEqual(2.5f, animator.Events[1].Float, 1e-5f);
+        animator.Seek(0.8f);
+        Assert.AreEqual(0, animator.Events.Count);
+        animator.Seek(1.1f);
+        CollectionAssert.AreEqual(new[] { "end" }, animator.Events.Select(e => e.Name).ToArray());
+        Assert.AreEqual("e", animator.Events[0].String);
+
+        raised.Clear();
+        animator.Play("events", true);
+        animator.Update(0.6f);
+        animator.Update(0.6f);
+        CollectionAssert.AreEqual(new[] { "zero", "mid", "end", "zero" }, raised.Select(e => e.Name).ToArray());
+    }
+
+    [TestMethod]
+    public void Events_LoopSeekAcrossMultipleLoopsFiresEveryLoop()
+    {
+        var data = new SpineRigData();
+        data.Bones.Add(new SpineRigBone { Name = "root", Parent = -1 });
+        data.Events.Add(new SpineRigEvent { Name = "mid" });
+        data.Animations["events"] = new SpineRigAnimation
+        {
+            Duration = 1f,
+            Events = new List<SpineRigEventFrame>
+            {
+                new() { T = 0.5f, Event = 0 },
+            },
+        };
+        var animator = new BossSpineAnimator(data);
+        animator.Play("events", true);
+        animator.Seek(2.6f);
+        CollectionAssert.AreEqual(new[] { "mid", "mid", "mid" }, animator.Events.Select(e => e.Name).ToArray());
+    }
+
+    // Event progress is absolute across loops: Seek(2.6) then Seek(3.1) only
+    // advances 0.5s and must not fire the 2.5s event again. A backward seek
+    // fires nothing, and Update(dt) advances the same absolute clock.
+    [TestMethod]
+    public void Events_LoopSeekUsesAbsoluteTime_AndBackwardSeekFiresNothing()
+    {
+        var data = new SpineRigData();
+        data.Bones.Add(new SpineRigBone { Name = "root", Parent = -1 });
+        data.Events.Add(new SpineRigEvent { Name = "mid" });
+        data.Animations["events"] = new SpineRigAnimation
+        {
+            Duration = 1f,
+            Events = new List<SpineRigEventFrame>
+            {
+                new() { T = 0.5f, Event = 0 },
+            },
+        };
+        var animator = new BossSpineAnimator(data);
+        animator.Play("events", true);
+        animator.Seek(2.6f);
+        CollectionAssert.AreEqual(new[] { "mid", "mid", "mid" }, animator.Events.Select(e => e.Name).ToArray());
+        animator.Seek(3.1f);
+        Assert.AreEqual(0, animator.Events.Count, "2.6 -> 3.1 is 0.5s, the 2.5s event must not repeat");
+        animator.Seek(3.6f);
+        CollectionAssert.AreEqual(new[] { "mid" }, animator.Events.Select(e => e.Name).ToArray());
+
+        animator.Seek(1f);
+        Assert.AreEqual(0, animator.Events.Count, "a backward seek fires no event");
+        animator.Seek(1.6f);
+        CollectionAssert.AreEqual(new[] { "mid" }, animator.Events.Select(e => e.Name).ToArray());
+
+        animator.Update(0.4f);
+        Assert.AreEqual(0, animator.Events.Count, "1.6 -> 2.0 holds no event");
+        animator.Update(0.5f);
+        CollectionAssert.AreEqual(new[] { "mid" }, animator.Events.Select(e => e.Name).ToArray());
+    }
+
+    [TestMethod]
+    public void Events_LoopUpdateAcrossThreeLoopsFiresZeroEachLoop()
+    {
+        var data = new SpineRigData();
+        data.Bones.Add(new SpineRigBone { Name = "root", Parent = -1 });
+        data.Events.Add(new SpineRigEvent { Name = "zero" });
+        data.Animations["events"] = new SpineRigAnimation
+        {
+            Duration = 1f,
+            Events = new List<SpineRigEventFrame>
+            {
+                new() { T = 0f, Event = 0 },
+            },
+        };
+        var animator = new BossSpineAnimator(data);
+        animator.Play("events", true);
+        animator.Update(2.6f);
+        CollectionAssert.AreEqual(new[] { "zero", "zero", "zero" }, animator.Events.Select(e => e.Name).ToArray());
     }
 }

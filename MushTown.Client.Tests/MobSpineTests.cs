@@ -150,4 +150,69 @@ public sealed class MobSpineTests
         Assert.ThrowsException<InvalidDataException>(() => mob.SetSpinePage("2"));
         Assert.ThrowsException<InvalidDataException>(() => mob.SetSpineSlot("missing", false));
     }
+
+    [TestMethod]
+    public void HitBlend_ThreeWindowsStartImmediately()
+    {
+        var (mob, _) = Make();
+        mob.Data.Spine!.HitBlend = new MobHitBlend
+        {
+            Alpha = 80,
+            Red = 255,
+            Green = 255,
+            Blue = 255,
+            LoopCount = 3,
+            DelayMs = 200,
+            Slots = { "body" },
+        };
+        mob.TriggerHitBlend();
+        Assert.IsTrue(mob.HitBlendOn, "first flash is immediate");
+        Assert.AreEqual(600f, mob.HitBlendMs, 1e-4f);
+        mob.Update(0.099f);
+        Assert.IsTrue(mob.HitBlendOn);
+        mob.Update(0.002f);
+        Assert.IsFalse(mob.HitBlendOn);
+        mob.Update(0.099f);
+        Assert.IsTrue(mob.HitBlendOn, "second flash starts at 200 ms");
+        mob.Update(0.1f);
+        Assert.IsFalse(mob.HitBlendOn);
+        mob.Update(0.1f);
+        Assert.IsTrue(mob.HitBlendOn, "third flash starts at 400 ms");
+        mob.Update(0.1f);
+        Assert.IsFalse(mob.HitBlendOn);
+        mob.Update(0.1f);
+        Assert.IsFalse(mob.HitBlendOn);
+        Assert.AreEqual(0f, mob.HitBlendMs, 1e-4f);
+    }
+
+    [TestMethod]
+    public void FacingRight_MainAndEffectUseTheSameFlipDecision()
+    {
+        var (mob, _) = Make();
+        mob.FacingRight = true;
+        // 8800102 has NoFlip=true; the body_attack and puple rigs have NoFlip=false.
+        // The effect rig follows the main rig, so both stay unflipped.
+        var flips = MushTownGame.MobFlips(mob);
+        Assert.IsFalse(flips.Main);
+        Assert.AreEqual(flips.Main, flips.Effect);
+    }
+
+    [TestMethod]
+    public void Effect_PlaysThenClearsWhenEnded()
+    {
+        var (mob, _) = Make();
+        var rig = new SpineRigData();
+        rig.Bones.Add(new SpineRigBone { Name = "root", Parent = -1 });
+        rig.Animations["fx"] = new SpineRigAnimation { Duration = 2f };
+        var effect = new BossSpineAnimator(rig);
+        effect.PlayAnimation("fx", false);
+        mob.Effect = effect;
+        mob.EffectName = "fx";
+        mob.Update(1f);
+        Assert.IsNotNull(mob.Effect);
+        Assert.AreEqual(1f, effect.Time, 1e-4f);
+        mob.Update(1f);
+        Assert.IsNull(mob.Effect);
+        Assert.IsNull(mob.EffectName);
+    }
 }

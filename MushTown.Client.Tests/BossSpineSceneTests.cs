@@ -60,4 +60,53 @@ public sealed class BossSpineSceneTests
         Assert.AreEqual(0, rig.PageCount);
         Assert.IsTrue(page.IsDisposed, "the old map's page texture was not disposed");
     }
+
+    [TestMethod]
+    public void AttackEvent_PlaysTheMatchingSpineEffect()
+    {
+        _ = AssetsDir();
+        UiWindow.List.Clear();
+        using var game = new MushTownGame(new ShotOptions(), false, null);
+        TestGame.EmptyInput(game);
+        game.RunOneFrame();
+
+        const int uid = 900002;
+        TestGame.Call(game, "ApplySpawn", uid, 8800102, -331f, -19f, 2100000000L, 2100000000L);
+        var mob = TestGame.Get<Dictionary<int, MobArt>>(game, "_mobs")[uid];
+        mob.SetAction("attack4");
+        mob.Update(19.3f);
+        Assert.AreEqual("body_attack", mob.EffectName);
+        Assert.IsNotNull(mob.Effect);
+        Assert.AreEqual("bust_3", mob.Effect!.AnimationName, "the last bust event in range starts bust_3");
+        Assert.AreEqual(0f, mob.Effect.Time, 1e-4f);
+        var first = mob.Effect;
+        TestGame.Call(game, "PlaySpineEffect", uid, "body_attack", "bust_4");
+        Assert.AreSame(first, mob.Effect, "a repeating effect restarts the same animator");
+        Assert.AreEqual("bust_4", mob.Effect!.AnimationName);
+        mob.Update(0.5f);
+        Assert.IsNotNull(mob.Effect);
+        Assert.AreEqual(0.5f, mob.Effect.Time, 1e-3f);
+        Assert.IsTrue(TestGame.Get<Dictionary<string, BossSpineRig>>(game, "_mobSpines")
+            .ContainsKey("spineboss/8800102/effects/body_attack/rig.json"));
+    }
+
+    [TestMethod]
+    public void Julieta_UsesTheInfoDefaultSkinAndDrawsOneFrame()
+    {
+        _ = AssetsDir();
+        UiWindow.List.Clear();
+        using var game = new MushTownGame(new ShotOptions(), false, null);
+        TestGame.EmptyInput(game);
+        game.RunOneFrame();
+
+        const int uid = 900003;
+        TestGame.Call(game, "ApplySpawn", uid, 9402270, -331f, -19f, 1000000000L, 1000000000L);
+        var mob = TestGame.Get<Dictionary<int, MobArt>>(game, "_mobs")[uid];
+        var rig = TestGame.Get<Dictionary<string, BossSpineRig>>(game, "_mobSpines")
+            .Values.Single(r => r.Data.Id.EndsWith("9402270", StringComparison.Ordinal));
+        Assert.AreEqual("phase0", rig.Data.DefaultSkin);
+        Assert.AreEqual(22, rig.PageCount);
+        Assert.AreEqual("Stand1", mob.Spine!.AnimationName);
+        game.RunOneFrame(); // draws; a phase-specific attachment may be hidden
+    }
 }

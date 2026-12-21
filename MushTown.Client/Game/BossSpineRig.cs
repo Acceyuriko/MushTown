@@ -14,6 +14,7 @@ internal sealed class BossSpineRig : IDisposable
     private readonly Dictionary<string, Texture2D> _textures;
     private readonly Texture2D[] _pages;
     private readonly Dictionary<(int Page, string Key), Texture2D> _phasePages;
+    private readonly Dictionary<(int Page, string Key), Texture2D> _flashPages = new();
     private readonly BasicEffect _fx;
     private VertexPositionColorTexture[] _verts = new VertexPositionColorTexture[64];
 
@@ -45,10 +46,41 @@ internal sealed class BossSpineRig : IDisposable
 
     internal static float VertexX(float x, int rootX, bool flipX) => flipX ? rootX - x : rootX + x;
 
+    // The selected skin overrides the default skin. An attachment that only
+    // exists in the default skin is still visible (Spine's default fallback);
+    // FFD shares this source skin with the displayed attachment.
+    internal static string? FindAttachmentSkin(SpineRigData data, string slot, string name)
+    {
+        if (data.Skins[data.DefaultSkin].TryGetValue(slot, out var selected)
+            && selected.ContainsKey(name))
+            return data.DefaultSkin;
+        if (data.DefaultSkin != "default"
+            && data.Skins.TryGetValue("default", out var defaultSkin)
+            && defaultSkin.TryGetValue(slot, out var fallback)
+            && fallback.ContainsKey(name))
+            return "default";
+        return null;
+    }
+
+    internal static SpineRigAttachment? FindAttachment(SpineRigData data, string slot, string name)
+    {
+        string? skin = FindAttachmentSkin(data, slot, name);
+        return skin == null ? null : data.Skins[skin][slot][name];
+    }
+
+    // Some animations name attachments that only another phase skin carries
+    // (e.g. Julieta girl_idle lives only in phase3). Those are hidden in a
+    // phase that does not define them; a name that no skin defines is a bug.
+    internal static bool HasAttachmentInAnySkin(SpineRigData data, string slot, string name) =>
+        data.Skins.Values.Any(skin => skin.TryGetValue(slot, out var attachments) && attachments.ContainsKey(name));
+
     internal static BossSpineRig Load(GraphicsDevice gd, string jsonPath)
     {
         long started = Stopwatch.GetTimestamp();
         var data = MushTownGame.LoadJson<SpineRigData>(jsonPath);
+        if (data.Id.Length == 0) data.Id = Path.GetFileName(Path.GetDirectoryName(jsonPath)) ?? "";
+        if (!data.Skins.ContainsKey(data.DefaultSkin))
+            throw new InvalidDataException($"spine rig '{data.Id}' has no skin '{data.DefaultSkin}'");
         string dir = Path.GetDirectoryName(jsonPath)!;
         var textures = new Dictionary<string, Texture2D>(StringComparer.Ordinal);
         Texture2D Page(string name, bool pma)
@@ -75,7 +107,7 @@ internal sealed class BossSpineRig : IDisposable
     }
 
     internal void Draw(GraphicsDevice gd, BossSpineAnimator animator, string look,
-        int rootX, int rootY, bool flipX)
+        int rootX, int rootY, bool flipX, MobHitBlend? hitBlend = null, float hitBlendMs = 0f)
     {
         if (!HasLook(look))
             throw new InvalidDataException($"spine rig has no look '{look}'");
@@ -92,9 +124,14 @@ internal sealed class BossSpineRig : IDisposable
             var slot = _data.Slots[slotIndex];
             string? attachmentName = animator.Attachments[slotIndex];
             if (attachmentName == null) continue;
-            if (!_data.Skins["default"].TryGetValue(slot.Name, out var attachments)
-                || !attachments.TryGetValue(attachmentName, out var attachment)
-                || attachment.Type == 1) continue;
+            var attachment = FindAttachment(_data, slot.Name, attachmentName);
+            if (attachment == null)
+            {
+                if (!HasAttachmentInAnySkin(_data, slot.Name, attachmentName))
+                    throw new InvalidDataException($"spine rig '{_data.Id}' animation '{animator.AnimationName}' slot '{slot.Name}' has no attachment '{attachmentName}' in any skin");
+                continue;
+            }
+            if (attachment.Type == 1) continue;
 
             int count = attachment.Uvs.Length / 2;
             if (_verts.Length < count) _verts = new VertexPositionColorTexture[count];
@@ -153,11 +190,53 @@ internal sealed class BossSpineRig : IDisposable
                 gd.DrawUserIndexedPrimitives(PrimitiveType.TriangleList, _verts, 0, count,
                     attachment.Triangles, 0, attachment.Triangles.Length / 3);
             }
+            if (hitBlend != null && hitBlendMs > 0f && hitBlend.Alpha > 0
+                && hitBlend.Slots.Contains(slot.Name))
+            {
+                float baseAlpha = animator.Colors[slotIndex * 4 + 3] * attachment.Color[3];
+                float flashAlpha = hitBlend.Alpha / 255f * baseAlpha;
+                if (flashAlpha > 0f)
+                {
+                    var flashColor = new Color(hitBlend.Red, hitBlend.Green, hitBlend.Blue,
+                        (int)MathF.Round(flashAlpha * 255f));
+                    for (int v = 0; v < count; v++) _verts[v].Color = flashColor;
+                    _fx.Texture = FlashPage(gd, attachment.Page, look, page);
+                    gd.BlendState = BlendState.NonPremultiplied;
+                    foreach (var pass in _fx.CurrentTechnique.Passes)
+                    {
+                        pass.Apply();
+                        gd.DrawUserIndexedPrimitives(PrimitiveType.TriangleList, _verts, 0, count,
+                            attachment.Triangles, 0, attachment.Triangles.Length / 3);
+                    }
+                }
+            }
         }
 
         gd.BlendState = prevBlend;
         gd.RasterizerState = prevRaster;
         gd.DepthStencilState = prevDepth;
+    }
+
+    // A white copy of the page with the original alpha. It turns the mesh into
+    // the HitBlendEffect mask without a shader: the vertex color stays white
+    // and the page alpha keeps the sprite shape.
+    private Texture2D FlashPage(GraphicsDevice gd, int pageIndex, string look, Texture2D source)
+    {
+        var key = (pageIndex, look);
+        if (_flashPages.TryGetValue(key, out var flash)) return flash;
+        long started = Stopwatch.GetTimestamp();
+        var pixels = new Color[source.Width * source.Height];
+        source.GetData(pixels);
+        for (int i = 0; i < pixels.Length; i++)
+            pixels[i] = new Color(byte.MaxValue, byte.MaxValue, byte.MaxValue, pixels[i].A);
+        flash = new Texture2D(gd, source.Width, source.Height);
+        flash.SetData(pixels);
+        _flashPages[key] = flash;
+        PageCount++;
+        PageBytes += (long)source.Width * source.Height * 4;
+        Console.WriteLine($"{_data.Id}: flash page key ({pageIndex}, '{look}') {source.Width}x{source.Height}, " +
+                          $"{Stopwatch.GetElapsedTime(started).TotalMilliseconds:F1} ms");
+        return flash;
     }
 
     private static VertexPositionColorTexture Vertex(SpineRigAttachment attachment, int v,
@@ -169,7 +248,10 @@ internal sealed class BossSpineRig : IDisposable
     {
         _fx.Dispose();
         foreach (var page in _textures.Values) page.Dispose();
+        foreach (var page in _flashPages.Values) page.Dispose();
         _textures.Clear();
+        _flashPages.Clear();
         PageCount = 0;
+        PageBytes = 0;
     }
 }

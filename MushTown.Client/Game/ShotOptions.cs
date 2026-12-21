@@ -20,6 +20,7 @@ public sealed record ShotOptions
     public string? BossHide { get; set; } // --bosshide <slot[,slot...]>: hide these slots
     public int BossMark { get; set; } // --bossmark <1..10>: Poison Chain mark layers over the staged mob
     public long BossDmg { get; set; } // --bossdmg <n>: one real hit on the staged mob (a damage number; never kills)
+    public string? BossFx { get; set; } // --bossfx <effect>[:<animation>]: play one WZ spine_effect child of the staged mob
     public int Travel { get; set; } // --travel <id>: travel to that map first (the world map travel)
     public string Action { get; set; } = "stand1"; // --action
     public int Frame { get; set; } // --frame

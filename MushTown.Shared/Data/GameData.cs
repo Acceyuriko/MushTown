@@ -300,6 +300,44 @@ public sealed class MobSpine
     public float Height { get; set; }
     public bool NoFlip { get; set; }
     public List<string> Looks { get; set; } = new();
+    public MobHitBlend? HitBlend { get; set; } // WZ HitBlendEffect: flash these slots for a hit
+    public List<MobSpineEffect> Effects { get; set; } = new(); // WZ spine_effect sub rigs, loaded on trigger
+    public List<MobSpineEffectTrigger> EffectTriggers { get; set; } = new(); // inferred event -> sub rig animation
+}
+
+// WZ HitBlendEffect on a Spine mob: alpha/red/green/blue are the raw WZ
+// numbers (0..255). The original client's loop timing is not documented.
+public sealed class MobHitBlend
+{
+    public int Alpha { get; set; }
+    public int Red { get; set; }
+    public int Green { get; set; }
+    public int Blue { get; set; }
+    public int LoopCount { get; set; }
+    public int DelayMs { get; set; }
+    public List<string> Slots { get; set; } = new();
+    public int Groups { get; set; } // HitBlendEffect/HitPartsToSlot group count
+    public int EmptyGroups { get; set; }
+    public List<string> MissingSlots { get; set; } = new(); // mapped slots the rig does not have
+}
+
+// One WZ spine_effect child: a self-contained rig. The trigger is game data
+// (not in the WZ); the rig and its animation names are all the client needs.
+public sealed class MobSpineEffect
+{
+    public string Name { get; set; } = "";
+    public string Rig { get; set; } = ""; // relative to assets/
+    public List<string> Animations { get; set; } = new();
+}
+
+// An event name from the main skeleton that matches a sub-rig animation name.
+// WZ has no explicit trigger field; Source records that this is inferred.
+public sealed class MobSpineEffectTrigger
+{
+    public string Event { get; set; } = "";
+    public string Effect { get; set; } = "";
+    public string Animation { get; set; } = "";
+    public string Source { get; set; } = "";
 }
 
 // Drop kinds on the DropSpawn wire shape (mesos pay an amount, items an id+count).

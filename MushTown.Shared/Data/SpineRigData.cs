@@ -11,9 +11,12 @@ namespace MushTown.Shared;
 // atlas page's texture without changing the rig.
 public sealed class SpineRigData
 {
+    [JsonPropertyName("id")] public string Id { get; set; } = "";
     [JsonPropertyName("width")] public float Width { get; set; }
     [JsonPropertyName("height")] public float Height { get; set; }
     [JsonPropertyName("noFlip")] public bool NoFlip { get; set; }
+    [JsonPropertyName("defaultSkin")] public string DefaultSkin { get; set; } = "default";
+    [JsonIgnore] public int LinkedMeshes { get; set; }
     [JsonPropertyName("pages")] public List<SpineRigPage> Pages { get; set; } = new();
     [JsonPropertyName("phasePages")] public List<SpineRigPhasePage> PhasePages { get; set; } = new();
     [JsonPropertyName("bones")] public List<SpineRigBone> Bones { get; set; } = new();
@@ -84,6 +87,17 @@ public sealed class SpineRigEvent
     [JsonPropertyName("int")] public int Int { get; set; }
     [JsonPropertyName("float")] public float Float { get; set; }
     [JsonPropertyName("string")] public string? String { get; set; }
+}
+
+// One event crossed by BossSpineAnimator.Seek. Name and time are the
+// generic output a trigger can map; the values are the WZ event values.
+public sealed class SpineRigEventFire
+{
+    public string Name { get; set; } = "";
+    public float Time { get; set; }
+    public int Int { get; set; }
+    public float Float { get; set; }
+    public string? String { get; set; }
 }
 
 public sealed class SpineRigIk
@@ -188,6 +202,7 @@ public sealed class SpineRigColorKey
 
 public sealed class SpineRigFfdTimeline
 {
+    [JsonPropertyName("skin")] public string Skin { get; set; } = "default";
     [JsonPropertyName("slot")] public int Slot { get; set; }
     [JsonPropertyName("attachment")] public string Attachment { get; set; } = "";
     [JsonPropertyName("frames")] public List<SpineRigFfdKey> Frames { get; set; } = new();

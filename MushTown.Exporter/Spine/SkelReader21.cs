@@ -450,6 +450,7 @@ public sealed class SkelReader21
                     }
                     ffdTimelines.Add(new SpineRigFfdTimeline
                     {
+                        Skin = skin.Name,
                         Slot = slotIndex,
                         Attachment = attachmentName,
                         Frames = frames,
@@ -655,12 +656,12 @@ public sealed class SkelReader21
         (color & 0xFF) / 255f,
     };
 
-    private static Atlas.Region RegionOf(Atlas atlas, string path) =>
+    internal static Atlas.Region RegionOf(Atlas atlas, string path) =>
         atlas.Regions.TryGetValue(path, out var region)
             ? region
             : throw new InvalidDataException($"atlas has no region '{path}'");
 
-    private static float[] RegionCanvasUvs(Atlas.Region r)
+    internal static float[] RegionCanvasUvs(Atlas.Region r)
     {
         float u0 = (float)r.Ox / r.OrigW, u1 = (float)(r.Ox + r.W) / r.OrigW;
         float v0 = (float)(r.OrigH - r.Oy - r.H) / r.OrigH, v1 = (float)(r.OrigH - r.Oy) / r.OrigH;
@@ -669,7 +670,7 @@ public sealed class SkelReader21
 
     // Canvas-space (y up) UVs to atlas-page pixels divided by the page size,
     // with the atlas region's rotation applied.
-    private static float[] PageUvs(float[] file, Atlas atlas, Atlas.Region r)
+    internal static float[] PageUvs(float[] file, Atlas atlas, Atlas.Region r)
     {
         var page = atlas.Pages[r.Page];
         float[] uv = new float[file.Length];

@@ -39,9 +39,14 @@ public partial class MushTownGame
         if (m.Spine != null)
         {
             int screenX = feetX - _camera.X, screenY = (int)Math.Floor(m.Y) - _camera.Y;
+            var flips = MobFlips(m);
             _spriteBatch.End();
             _mobSpines[m.Data.Spine!.Rig].Draw(GraphicsDevice, m.Spine, m.SpinePage, screenX, screenY,
-                BossSpineRig.ShouldFlip(m.FacingRight, m.Data.Spine.NoFlip));
+                flips.Main,
+                m.Data.Spine.HitBlend, m.HitBlendOn ? m.HitBlendMs : 0f);
+            if (m.Effect != null)
+                m.EffectRig!.Draw(GraphicsDevice, m.Effect, "", screenX, screenY,
+                    flips.Effect);
             _spriteBatch.Begin(blendState: BlendState.NonPremultiplied);
             (bindLeft, bindWidth) = BindBox(m, feetX, null, 0);
         }
@@ -67,6 +72,14 @@ public partial class MushTownGame
         int py = (int)Math.Floor(m.Y) - (int)m.BodyHeight - 8 - _camera.Y;
         _spriteBatch.Draw(_pixel, new Rectangle(px, py, BarWidth, 5), Color.Black);
         _spriteBatch.Draw(_pixel, new Rectangle(px + 1, py + 1, Math.Max(1, (int)((BarWidth - 2) * (float)m.Hp / m.MaxHp)), 3), new Color(80, 220, 80));
+    }
+
+    // The main rig decides the flip; the effect rig uses the same result and
+    // does not read its own NoFlip.
+    internal static (bool Main, bool Effect) MobFlips(MobArt m)
+    {
+        bool flip = BossSpineRig.ShouldFlip(m.FacingRight, m.Data.Spine!.NoFlip);
+        return (flip, flip);
     }
 
     // The box the bind ring is centred on: a normal mob's current frame (a bound
@@ -271,14 +284,7 @@ public partial class MushTownGame
     // rig data and mob json stay; the next map loads them again from disk.
     private BossSpineRig LoadBossSpineRig(int mob, MobSpine spine)
     {
-        if (!_mobSpines.TryGetValue(spine.Rig, out var rig))
-        {
-            string path = Path.Combine(_assetsDir, spine.Rig);
-            if (!File.Exists(path))
-                throw new InvalidDataException($"mob {mob}: spine rig '{spine.Rig}' is missing");
-            rig = BossSpineRig.Load(GraphicsDevice, path);
-            _mobSpines[spine.Rig] = rig;
-        }
+        var rig = LoadBossSpineRig(spine.Rig, $"mob {mob}");
         foreach (var action in spine.Actions)
             if (!rig.Data.Animations.ContainsKey(action.Value))
                 throw new InvalidDataException($"mob {mob}: action {action.Key} uses missing animation '{action.Value}'");
@@ -286,6 +292,53 @@ public partial class MushTownGame
             if (!rig.HasLook(look))
                 throw new InvalidDataException($"mob {mob}: spine rig has no look '{look}'");
         return rig;
+    }
+
+    private BossSpineRig LoadBossSpineRig(string rigPath, string label)
+    {
+        if (!_mobSpines.TryGetValue(rigPath, out var rig))
+        {
+            string path = Path.Combine(_assetsDir, rigPath);
+            if (!File.Exists(path))
+                throw new InvalidDataException($"{label}: spine rig '{rigPath}' is missing");
+            rig = BossSpineRig.Load(GraphicsDevice, path);
+            _mobSpines[rigPath] = rig;
+        }
+        return rig;
+    }
+
+    // Start one WZ spine_effect child on a mob. The WZ names the sub rig and
+    // its animations; the caller picks the animation.
+    internal bool PlaySpineEffect(int uid, string effectName, string? animation = null)
+    {
+        if (!_mobs.TryGetValue(uid, out var mob) || mob.Data.Spine == null) return false;
+        var effect = mob.Data.Spine.Effects.FirstOrDefault(e => e.Name == effectName);
+        if (effect == null) return false;
+        string? anim = animation
+            ?? (effect.Animations.Contains(effect.Name) ? effect.Name : effect.Animations.FirstOrDefault());
+        if (anim == null || !effect.Animations.Contains(anim))
+            throw new InvalidDataException($"mob {mob.Mob} effect '{effect.Name}' has no animation '{anim}'");
+        var rig = LoadBossSpineRig(effect.Rig, $"mob {mob.Mob} effect '{effect.Name}'");
+        if (!rig.Data.Animations.ContainsKey(anim))
+            throw new InvalidDataException($"mob {mob.Mob} effect '{effect.Name}' rig has no animation '{anim}'");
+        var animator = mob.Effect != null && mob.EffectName == effect.Name
+            ? mob.Effect
+            : new BossSpineAnimator(rig.Data);
+        animator.PlayAnimation(anim, false);
+        mob.EffectRig = rig;
+        mob.Effect = animator;
+        mob.EffectName = effect.Name;
+        return true;
+    }
+
+    // Inferred trigger only: the exporter wrote event name == animation name
+    // (Zakum bust_1..4 -> body_attack). A repeated event restarts the effect.
+    private void SpineEventFired(int uid, string name)
+    {
+        if (!_mobs.TryGetValue(uid, out var mob) || mob.Data.Spine == null) return;
+        foreach (var trigger in mob.Data.Spine.EffectTriggers)
+            if (trigger.Event == name)
+                PlaySpineEffect(uid, trigger.Effect, trigger.Animation);
     }
 
     private void ClearBossSpineRigs()
@@ -330,7 +383,11 @@ public partial class MushTownGame
         var o = new GameObject();
         var art = o.Add(new MobArt { Mob = mob, Data = LoadMob(mob), X = x, Y = y, Hp = hp, MaxHp = maxHp });
         if (art.Data.Spine != null)
-            art.InitSpine(new BossSpineAnimator(LoadBossSpineRig(mob, art.Data.Spine).Data));
+        {
+            var animator = new BossSpineAnimator(LoadBossSpineRig(mob, art.Data.Spine).Data);
+            animator.EventFired += fire => SpineEventFired(uid, fire.Name);
+            art.InitSpine(animator);
+        }
         else
         {
             art.SetAction(art.Idle);
@@ -368,6 +425,7 @@ public partial class MushTownGame
                 m.SetAction(hpLeft == 0 ? "die1" : "hit1");
                 PlaySfx(hpLeft == 0 ? SoundKey.MobDie(m.Mob, m.Data.Boss) : "hit");
             }
+            if (!dot) m.TriggerHitBlend();
         }
         float bodyH = m.BodyHeight; // origin to feet: where the head is
         float headY = m.Y - bodyH;
