@@ -50,6 +50,52 @@ public sealed class ZakumAltarClientTests
         Assert.IsTrue(entry.Contains(frame.Image), "the preload enumeration carries the altar art");
     }
 
+    // A spent altar (dark, not fading) refuses a new fade (T-20261221213322 P2-2a): an
+    // offering dropped while the body stands must not relight it. After a relight
+    // (ResetFade) the next fade starts normally.
+    [TestMethod]
+    public void AltarFade_SpentReactorDoesNotStartFade()
+    {
+        var comp = new ReactorComp { FadeAlpha = 0f };
+
+        Assert.IsFalse(comp.StartFadeOut(), "a spent altar starts no fade");
+        Assert.AreEqual(0f, comp.FadeLeftMs);
+        Assert.AreEqual(0f, comp.FadeAlpha);
+
+        comp.ResetFade(); // a fight ended: the altar relights
+        Assert.AreEqual(1f, comp.FadeAlpha);
+        Assert.IsTrue(comp.StartFadeOut(), "a lit altar fades as before");
+        Assert.AreEqual(ReactorComp.AltarFadeMs, comp.FadeLeftMs);
+    }
+
+    // The online optimistic fade's refusal relight keys on the remembered mark, not on
+    // the fade still running (P2-2b): a refusal landing after the fade ran out still
+    // relights and spends the mark. And a spent altar starts no fade and leaves no mark.
+    [TestMethod]
+    public void AltarFade_LateRefusalRelightsAndClearsTheMark()
+    {
+        using var game = GameInBattleMap();
+        var session = TestGame.Get<MapSession>(game, "_mapSession");
+        var comp = session.Reactors.Single();
+
+        comp.FadeAlpha = 0f; // the altar is already spent (its body stands)
+        TestGame.Call(game, "StartAltarFadeOptimistic");
+        Assert.AreEqual(0f, comp.FadeLeftMs, "no fade starts on a spent altar");
+        Assert.IsFalse(TestGame.Get<bool>(game, "_altarFadeOptimistic"), "no fade, no mark");
+
+        comp.ResetFade();
+        TestGame.Call(game, "StartAltarFadeOptimistic");
+        Assert.IsTrue(TestGame.Get<bool>(game, "_altarFadeOptimistic"));
+        Assert.AreEqual(ReactorComp.AltarFadeMs, comp.FadeLeftMs);
+
+        comp.FadeLeftMs = 0f; // the fade ran out before the refusal landed
+        comp.FadeAlpha = 0f;
+        TestGame.Call(game, "ApplyDropSpawn", 910001, 10f, 86f, 10f, 86f, "etc", DropKind.Item,
+            ItemData.EyeOfFire, 1, 1L, false, null, -1);
+        Assert.AreEqual(1f, comp.FadeAlpha, "the late refusal relights the altar");
+        Assert.IsFalse(TestGame.Get<bool>(game, "_altarFadeOptimistic"), "the refusal spends the mark");
+    }
+
     // A map without reactors loads with an empty list and no comps (every other map).
     [TestMethod]
     public void TownMap_HasNoReactors()

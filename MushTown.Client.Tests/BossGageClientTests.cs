@@ -1,3 +1,4 @@
+using System.Reflection;
 using MushTown.Client;
 using MushTown.Shared;
 
@@ -39,6 +40,66 @@ public sealed class BossGageClientTests
         var mobs = TestGame.Get<Dictionary<int, MobArt>>(game, "_mobs");
         mobs[900012].Hp = 0;
         Assert.IsNull(TestGame.Call(game, "FindBoss"), "a dead body leaves no bar (the arm does not take over)");
+    }
+
+    // The body's spawn fade-in (T-20261221213322): transparent at the spawn frame,
+    // solid after 2 s; arms (their own ticket) never fade.
+    [TestMethod]
+    public void Spawn_FadeIn_BodyOnly()
+    {
+        _ = AssetsDir();
+        UiWindow.List.Clear();
+        using var game = new MushTownGame(new ShotOptions(), false, null);
+        TestGame.EmptyInput(game);
+        game.RunOneFrame();
+
+        TestGame.Call(game, "ApplySpawn", 900020, 8800102, 500f, 86f, 56_700_000_000L, 56_700_000_000L);
+        TestGame.Call(game, "ApplySpawn", 900021, 8800103, 100f, 86f, 10_500_000_000L, 10_500_000_000L);
+        var mobs = TestGame.Get<Dictionary<int, MobArt>>(game, "_mobs");
+
+        Assert.AreEqual(0f, mobs[900020].FadeAlpha);
+        Assert.IsTrue(mobs[900020].FadeIn);
+        mobs[900020].Update(1f);
+        Assert.AreEqual(0.5f, mobs[900020].FadeAlpha, 0.001f, "half-way through the 2 s fade");
+        mobs[900020].Update(1f);
+        Assert.AreEqual(1f, mobs[900020].FadeAlpha);
+        Assert.IsFalse(mobs[900020].FadeIn);
+
+        Assert.AreEqual(1f, mobs[900021].FadeAlpha, "arms do not fade in");
+        Assert.IsFalse(mobs[900021].FadeIn);
+    }
+
+    // The front layer (T-20261221213322) is the Zakum body and arms only: a plain
+    // Boss-flagged mob (or the Flame) stays in the crowd by feet height.
+    [TestMethod]
+    public void ZakumFrontLayer_OnlyTheBodyAndArms()
+    {
+        var m = typeof(MushTownGame).GetMethod("ZakumFrontLayer", BindingFlags.NonPublic | BindingFlags.Static)!;
+        bool Front(int id) => (bool)m.Invoke(null, new object[] { id })!;
+        Assert.IsTrue(Front(8800102), "the body");
+        for (int id = 8800103; id <= 8800110; id++) Assert.IsTrue(Front(id), $"arm {id}");
+        Assert.IsFalse(Front(8800117), "Fury's Flame is not raised");
+        Assert.IsFalse(Front(8800101), "just below the body");
+        Assert.IsFalse(Front(9300000), "a plain Boss-flagged mob stays in the crowd");
+    }
+
+    // A body whose data carries no colour codes (0) draws its bar without the strips
+    // and never crashes the frame (T-20261221213322).
+    [TestMethod]
+    public void BossBar_ZeroColorCodes_FrameSurvives()
+    {
+        _ = AssetsDir();
+        UiWindow.List.Clear();
+        using var game = new MushTownGame(new ShotOptions(), false, null);
+        TestGame.EmptyInput(game);
+        game.RunOneFrame();
+
+        TestGame.Call(game, "ApplySpawn", 900030, 8800102, 500f, 86f, 56_700_000_000L, 56_700_000_000L);
+        var mobs = TestGame.Get<Dictionary<int, MobArt>>(game, "_mobs");
+        mobs[900030].Data.HpTagColor = 0;
+        mobs[900030].Data.HpTagBgcolor = 0;
+        game.RunOneFrame(); // the colour-0 bar draws (frame, band, digits) without throwing
+        game.RunOneFrame();
     }
 
     // Everything the MobGage bar (and the child ticket's effect/plates/death box) draws

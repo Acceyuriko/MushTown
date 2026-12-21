@@ -81,6 +81,17 @@ public partial class MushTownGame
     private void ApplyDropSpawn(int uid, float x, float y, float fromX, float fromY, string tab,
         int kind, int id, int count, long amount, bool animate = true, EquipEnhance? enhance = null, int owner = -1)
     {
+        // The Eye landed ordinary inside the altar box again on a marked online guess:
+        // the server refused the sacrifice, so the optimistic fade never happened —
+        // relight it and spend the mark. The mark, not FadeLeftMs, gates this, so a
+        // refusal arriving after the fade ran out still relights. Offline never marks.
+        if (_altarFadeOptimistic)
+        {
+            bool refused = false;
+            foreach (var r in _mapSession.Reactors)
+                if (r.Reactor.ItemId == id && r.Reactor.Contains(x, y)) { r.ResetFade(); refused = true; }
+            if (refused) _altarFadeOptimistic = false;
+        }
         var o = new GameObject();
         _drops[uid] = o.Add(new DropArt
         {
@@ -172,6 +183,43 @@ public partial class MushTownGame
         }
     }
 
+    private bool _altarFadeOptimistic; // an online altar fade started on a guess (see StartAltarFadeOptimistic)
+
+    // The altar fade-out (T-20261221213322): on the firing screen the altar fades over
+    // the server's 2 s wait for the body (the offering has no ground icon to fade — the
+    // judge eats it the same beat it leaves the bag — so the altar reactor itself is
+    // the fading object; no new animation system). Offline the judge is synchronous,
+    // so it starts at the fire; online the sacrificer starts it optimistically and
+    // ApplyDropSpawn relights it if the drop lands ordinary instead. Other clients get
+    // no signal until the body arrives and fades in. True when a fade actually started
+    // (a spent altar refuses to restart — see ReactorComp.StartFadeOut).
+    private bool StartAltarFade()
+    {
+        bool started = false;
+        foreach (var r in _mapSession.Reactors) started |= r.StartFadeOut();
+        return started;
+    }
+
+    // The online optimistic start: fade now and remember the guess. The refusal
+    // relight (ApplyDropSpawn) keys on the mark, not on the fade still running, so a
+    // refusal landing after the fade finished still relights; the stage event of a
+    // landed sacrifice clears it (ApplyBossState). No fade started (the altar was
+    // already dark), no mark — a mid-fight offering's ordinary drop must not relight.
+    private void StartAltarFadeOptimistic()
+    {
+        if (StartAltarFade()) _altarFadeOptimistic = true;
+    }
+
+    // Would this bag drop feed an altar judge on this map (the same item, count and box
+    // the server checks)? The online fade's gate.
+    private bool AltarSacrificeLooks(string tab, int id, int count)
+    {
+        if (tab != "etc") return false;
+        foreach (var r in _mapSession.Reactors)
+            if (r.Reactor.ItemId == id && r.Reactor.Count == count && r.Reactor.Contains(_mover.X, _mover.Y)) return true;
+        return false;
+    }
+
     // One item of this game's own bag on the local ground. A dropped piece stays on its drop, so whoever picks it up gets the same piece back.
     // Only a deliberate bag drop passes judgeAltar: the offline local world then judges
     // the altar the same way the server does, and a fired sacrifice leaves no ground
@@ -181,11 +229,12 @@ public partial class MushTownGame
     {
         if (judgeAltar && _mapSession.Local!.TryAltarSacrifice(_mapSession.Id, _mover.X, _mover.Y, tab, id, count))
         {
-            // The fired altar brings the boss body in (T-20261220213446): the local
-            // world plants it; its spawn and stage-1 BossState arrive with the next
-            // tick like every local spawn (the stage is stored, then the spawn
-            // wears it — see ApplyBossState).
+            // The fired altar starts the boss fight's wait (T-20261220213446): the
+            // local world plants the body 2 s later (T-20261221213322), its spawn and
+            // stage-1 BossState arriving with that tick like every local spawn (the
+            // stage is stored, then the spawn wears it — see ApplyBossState).
             _mapSession.Local.SummonBossBody(_mapSession.Id);
+            StartAltarFade(); // the offering's fade plays while the body waits to be planted
             return;
         }
         var drop = _mapSession.Local!.DropItem(_mapSession.Id, _mover.X, _mover.Y, tab, DropKind.Item, id, count, state: piece?.Enhance?.Encode()); // the state is for a replay after a map change

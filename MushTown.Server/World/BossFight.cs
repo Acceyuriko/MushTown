@@ -10,17 +10,24 @@ namespace MushTown.Server;
 // whether the stage clicked over; the world turns that into the BossStateEvent the
 // clients look at. Removing the arm mobs at stage 3 is the arms ticket's hook: it
 // reads Stage (and drives ArmKilled as each arm dies).
+//
+// Before the body exists the fight waits (T-20261221213322, user decision 2026-12-21:
+// the offering fades 2 s, then the server plants the body — no WZ delay field, this is
+// an implementation value): PendingMs counts the wait down in TickPending, the world
+// plants the body on the tick it runs out (BodyArrives), and only then do the stage
+// rules below apply.
 public sealed class BossFight
 {
     public int Map { get; }
     public int MobId { get; } // the body's mob id (the map's BossMobId)
-    public int BodyUid { get; } // the body's live uid: the one mob of the fight
+    public int BodyUid { get; private set; } // the body's live uid: the one mob of the fight (0 while awaiting)
     public int Stage { get; private set; } = 1;
     public int ArmsAlive { get; private set; }
-    public long BodyHp { get; private set; } // the body HP the fight last saw (full at the summon)
-    public long BodyMaxHp { get; }
+    public long BodyHp { get; private set; } // the body HP the fight last saw (full at the arrival)
+    public long BodyMaxHp { get; private set; }
+    public int PendingMs { get; private set; } // ms until the body is planted (0 = in)
 
-    public BossFight(int map, int mobId, int bodyUid, int armsAlive, long bodyMaxHp)
+    public BossFight(int map, int mobId, int bodyUid, int armsAlive, long bodyMaxHp, int pendingMs = 0)
     {
         Map = map;
         MobId = mobId;
@@ -28,6 +35,26 @@ public sealed class BossFight
         ArmsAlive = armsAlive;
         BodyMaxHp = bodyMaxHp;
         BodyHp = bodyMaxHp;
+        PendingMs = pendingMs;
+    }
+
+    // One tick of the wait before the body is planted: true exactly on the tick the
+    // wait runs out (the world plants the body then). Past zero it stays false, so
+    // the arrival happens once.
+    public bool TickPending(int ms)
+    {
+        if (PendingMs <= 0) return false;
+        PendingMs -= ms;
+        return PendingMs <= 0;
+    }
+
+    // The body is planted at full HP: the wait is over and the pool opens.
+    public void BodyArrives(int bodyUid, long bodyMaxHp)
+    {
+        BodyUid = bodyUid;
+        BodyMaxHp = bodyMaxHp;
+        BodyHp = bodyMaxHp;
+        PendingMs = 0;
     }
 
     // At or below 20% of the pool (integer form: hp * 5 <= max, no rounding games).

@@ -139,7 +139,7 @@ internal sealed class BossSpineRig : IDisposable
     }
 
     internal void Draw(GraphicsDevice gd, BossSpineAnimator animator, string look,
-        int rootX, int rootY, bool flipX, MobHitBlend? hitBlend = null, float hitBlendMs = 0f)
+        int rootX, int rootY, bool flipX, MobHitBlend? hitBlend = null, float hitBlendMs = 0f, float alpha = 1f)
     {
         if (!HasLook(look))
             throw new InvalidDataException($"spine rig has no look '{look}'");
@@ -171,7 +171,7 @@ internal sealed class BossSpineRig : IDisposable
                 animator.Colors[slotIndex * 4] * attachment.Color[0],
                 animator.Colors[slotIndex * 4 + 1] * attachment.Color[1],
                 animator.Colors[slotIndex * 4 + 2] * attachment.Color[2],
-                animator.Colors[slotIndex * 4 + 3] * attachment.Color[3]);
+                animator.Colors[slotIndex * 4 + 3] * attachment.Color[3] * alpha);
             var ffd = animator.Ffds[slotIndex];
             var bone = animator.Bones[slot.Bone];
             if (attachment.Type == 3)
@@ -225,7 +225,7 @@ internal sealed class BossSpineRig : IDisposable
             if (hitBlend != null && hitBlendMs > 0f && hitBlend.Alpha > 0
                 && hitBlend.Slots.Contains(slot.Name))
             {
-                float baseAlpha = animator.Colors[slotIndex * 4 + 3] * attachment.Color[3];
+                float baseAlpha = animator.Colors[slotIndex * 4 + 3] * attachment.Color[3] * alpha;
                 float flashAlpha = hitBlend.Alpha / 255f * baseAlpha;
                 if (flashAlpha > 0f)
                 {

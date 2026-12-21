@@ -535,14 +535,25 @@ public partial class MushTownGame
     private static Rectangle HpBox() => new(Layout.HpMp.X, Layout.HpMp.Y, 205, 24);
     private static Rectangle MpBox() => new(Layout.HpMp.X, Layout.HpMp.Y + 24, 205, 19);
 
+    private int _bossBarLogMob; // the mob id FindBoss's last locating line named (0 = none told)
+
     // The living Gage boss on this map, if any: only a MobGage main body wears the top
-    // bar, so Zakum's arms (Boss but not Gage) never steal it.
+    // bar, so Zakum's arms (Boss but not Gage) never steal it. A pick change logs one
+    // line (T-20261221213322 locating): HP moves every hit, so only identity changes log.
     private (MobData Data, long Hp, long MaxHp)? FindBoss()
     {
+        (MobData Data, long Hp, long MaxHp)? found = null;
         foreach (var m in _mobs.Values)
-            if (m.Hp > 0 && m.Data.Gage)
-                return (m.Data, m.Hp, m.MaxHp);
-        return null;
+            if (m.Hp > 0 && m.Data.Gage) { found = (m.Data, m.Hp, m.MaxHp); break; }
+        int mobId = found?.Data.MobId ?? 0;
+        if (mobId != _bossBarLogMob)
+        {
+            _bossBarLogMob = mobId;
+            GameLog(found is { } f
+                ? $"bossbar: FindBoss picked mob {f.Data.MobId} (gage {f.Data.Gage}, color {f.Data.HpTagColor}, bgcolor {f.Data.HpTagBgcolor})"
+                : "bossbar: FindBoss picked none");
+        }
+        return found;
     }
 
     // The HP/MP bars chase the live share instead of jumping: a simple

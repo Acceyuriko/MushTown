@@ -17,6 +17,8 @@ public partial class MushTownGame
         StartLocalWorld();
         foreach (var m in _mobs.Values)
             if (m.Spine == null) InitBodyWidth(m); // the shot poses skills before its first world draw
+        if (_shot.AltarFade is { } altarPct) // the staged altar-fade moment (the live fade ticks in ReactorComp.Update)
+            foreach (var r in _mapSession.Reactors) { r.FadeAlpha = altarPct / 100f; r.FadeLeftMs = 0f; }
         if (_shot.Screen == "settingsrates") _mapSession.Local!.Rates = WorldRates.Default;
         if (_shot.Job != 0) { _save ??= new SaveData(); (_save.Slots[_slot] ??= DemoChara()).Job = _shot.Job; } // --job on a stat shot: the demo plays that class
         if (_shot.CdSkip > 0) _save!.Slots[_slot]!.AbilityLines = new List<AbilityLine> { new() { Kind = AbilityKind.CooldownSkip, Value = _shot.CdSkip, Grade = PotentialGrade.Legendary } };
@@ -808,6 +810,8 @@ public partial class MushTownGame
         long hp = Math.Max(1, (long)Math.Round(maxHp * ((_shot.BossHp ?? 100) / 100.0)));
         ApplySpawn(uid, _shot.BossMob, atBoss.X, atBoss.Y, maxHp, hp);
         var m = _mobs[uid];
+        m.FadeAlpha = (_shot.BossFade ?? 100) / 100f; // a still shot stages the asked moment, not a live fade
+        m.FadeIn = false;
         if (_shot.SpinePage != null) m.SetSpinePage(_shot.SpinePage);
         if (_shot.BossHide != null)
             foreach (string slot in _shot.BossHide.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
@@ -823,6 +827,11 @@ public partial class MushTownGame
             string? anim = colon < 0 ? null : _shot.BossFx[(colon + 1)..];
             if (!PlaySpineEffect(uid, name, anim))
                 throw new InvalidDataException($"--bossfx: mob {_shot.BossMob} has no spine_effect '{name}'");
+        }
+        if (_shot.BossCastFx is { } castFx)
+        {
+            SpawnCastFx(castFx, atBoss.X, atBoss.Y, true);
+            if (_effects.Fx.Count > 0) _effects.Fx[0].Frame = 5; // mid-effect, like the skill pose's frozen frame
         }
         int ms = _shot.SpineMs ?? 0;
         if (ms > 0) m.Update(ms / 1000f);

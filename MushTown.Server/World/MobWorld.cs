@@ -263,9 +263,12 @@ public sealed class MobWorld
         _tickPlayers = players;
         _onMap = new HashSet<int>();
         foreach (var p in players) _onMap.Add(p.map);
+        foreach (var fight in _bossFights.Values.ToList()) // an awaiting body is planted on the tick its wait runs out
+            if (fight.TickPending(ms)) BossArrives(fight, spawns);
         _world.Step(ms); // the clock, then the containers in tick order: casts, meteors, mobs, zones, summons, pool blasts, the DoT pass, graves, drops (each handler below adds to this tick's events)
         foreach (var fight in _bossFights.Values.ToList()) // the fights look at their body's HP once a tick: at or below 20% clicks stage 3
         {
+            if (fight.PendingMs > 0) continue; // the body is not planted yet
             var body = _lives.FirstOrDefault(m => m.Uid == fight.BodyUid);
             if (body == null) continue; // died in this tick's step: Bury already ended the fight
             if (fight.ObserveBodyHp(body.Hp)) Events.Raise(new BossStateEvent(fight.Map, fight.MobId, fight.Stage));
@@ -631,35 +634,51 @@ public sealed class MobWorld
     // without it is undefined behaviour.
     public bool AltarSummoned(int map) => _altarSummoned.Contains(map);
 
-    // The altar's boss body (the mark's reader, T-20261220213446): plants the map's
-    // BossMobId body at full HP on the ground under the altar anchor (the first
-    // reactor's spot; WZ has no boss spawn point, so the altar's own ground is the
-    // inferred place). The body does not walk: its Speed is 0, so it neither wanders
-    // nor chases (its touch still lands like any boss's). One fight per map: while
-    // one runs this does nothing. The Spawn rides the next Tick's spawns (the same
-    // stream grave replants use), so every caller — net server, local world — shows
-    // it on the tick, never mid-judge; the stage-1 BossStateEvent is raised here and
-    // rides the same tick's events. Chaos Zakum opens with eight arms: that count
-    // is the arms ticket's to spawn and to spend (BossArmKilled); until it exists
-    // the fight simply waits with all eight alive.
+    // How long the altar waits before the body is planted (user decision 2026-12-21:
+    // the offering fades 2 s, then the boss fades in; WZ has no delay field, so this
+    // is an implementation value, not a WZ number. The clients run the same 2 s fades
+    // from the same beat.)
+    private const int BossAppearMs = 2000;
+
+    // The altar's boss body (the mark's reader, T-20261220213446): registers the fight
+    // as awaiting its body (T-20261221213322: planted 2 s later, in Tick, so the altar
+    // fade plays first and nobody can hit a body that is not on screen yet). On the
+    // arrival tick Tick plants the map's BossMobId body at full HP on the ground under
+    // the altar anchor (the first reactor's spot; WZ has no boss spawn point, so the
+    // altar's own ground is the inferred place), raises the stage-1 BossStateEvent and
+    // puts the Spawn in that tick's spawns. The body does not walk: its Speed is 0, so
+    // it neither wanders nor chases (its touch still lands like any boss's). One fight
+    // per map: while one runs — awaiting or arrived — this does nothing and returns
+    // null. Chaos Zakum opens with eight arms: that count is the arms ticket's to spawn
+    // and to spend (BossArmKilled); until it exists the fight simply waits with all
+    // eight alive.
     public Spawn? SummonBossBody(int map)
     {
         if (_bossFights.ContainsKey(map)) return null;
         var data = _maps[map];
         int mobId = data.Info.BossMobId;
         if (mobId == 0 || data.Reactors.Count == 0) return null;
+        _bossFights[map] = new BossFight(map, mobId, bodyUid: 0, armsAlive: 8, bodyMaxHp: 0, pendingMs: BossAppearMs);
+        return null;
+    }
+
+    // The arrival tick of a pending fight: plant its body (the steps the summon used
+    // to do at once), tell stage 1, and put the spawn in this tick's stream. The altar
+    // judge already proved the ground and the mob data readable before the mark was
+    // written; a direct caller who skipped the judge still hears it throw here.
+    private void BossArrives(BossFight fight, List<Spawn> spawns)
+    {
+        var data = _maps[fight.Map];
         var anchor = data.Reactors[0];
         var ground = SceneMath.GroundBelow(data.Footholds, (int)anchor.X, (int)anchor.Y)
-            ?? throw new InvalidDataException($"map {map}: no ground under the altar anchor ({anchor.X},{anchor.Y}) for the boss body");
+            ?? throw new InvalidDataException($"map {fight.Map}: no ground under the altar anchor ({anchor.X},{anchor.Y}) for the boss body");
         float y = SceneMath.FootholdY(ground, (int)anchor.X);
-        var body = Plant(_uids.NextMob(), mobId, map, anchor.X, y, _assets.Mob(mobId));
+        var body = Plant(_uids.NextMob(), fight.MobId, fight.Map, anchor.X, y, _assets.Mob(fight.MobId));
         body.Speed = 0;
         AddMob(body);
-        _bossFights[map] = new BossFight(map, mobId, body.Uid, armsAlive: 8, body.MaxHp);
-        Events.Raise(new BossStateEvent(map, mobId, 1));
-        var spawn = new Spawn(body.Uid, mobId, map, body.X, body.Y, body.MaxHp, body.Hp);
-        _pendingSpawns.Add(spawn);
-        return spawn;
+        fight.BodyArrives(body.Uid, body.MaxHp);
+        Events.Raise(new BossStateEvent(fight.Map, fight.MobId, 1));
+        spawns.Add(new Spawn(body.Uid, fight.MobId, fight.Map, body.X, body.Y, body.MaxHp, body.Hp));
     }
 
     // The running fight of a map, if any (the entry snapshot that tells a newcomer

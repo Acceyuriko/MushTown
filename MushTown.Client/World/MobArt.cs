@@ -23,6 +23,10 @@ public sealed class MobArt : Component
     public int ChainLayers; // the layers of Poison Chain's poison on it (0: none): the mark over its head says x<layers> (ChainPoisonEvent)
     public float HitBlendMs; // remaining WZ HitBlendEffect time (ms)
     public float HitBlendElapsedMs; // time since the last hit flash started
+    public float FadeAlpha = 1f; // spawn fade-in multiplier (1 = solid)
+    public bool FadeIn; // while true, Update advances FadeAlpha to 1 over FadeInDurationMs
+    public float FadeElapsedMs;
+    public const float FadeInDurationMs = 2000f; // the Zakum body's appearance fade (user decision 2026-12-21; the server waits the same 2 s before planting)
     public bool HitBlendOn => HitBlendMs > 0f && Data.Spine?.HitBlend is { DelayMs: > 0 } hit
         && HitBlendElapsedMs % hit.DelayMs < hit.DelayMs / 2f;
     public string Action { get; private set; } = ""; // stand, move, hit1, die1 (Spine: the WZ action name)
@@ -145,6 +149,12 @@ public sealed class MobArt : Component
     // several frames, or the 50 ms frames would play too slow.
     public override void Update(float dt)
     {
+        if (FadeIn)
+        {
+            FadeElapsedMs += dt * 1000f;
+            FadeAlpha = Math.Min(1f, FadeElapsedMs / FadeInDurationMs);
+            if (FadeAlpha >= 1f) FadeIn = false;
+        }
         if (HitBlendMs > 0f)
         {
             HitBlendElapsedMs += dt * 1000f;

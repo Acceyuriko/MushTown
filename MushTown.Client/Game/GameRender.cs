@@ -70,10 +70,12 @@ public partial class MushTownGame
             }
             ));
         }
+        var frontMobs = new List<int>(); // the Zakum body and arms: drawn after the skill effects (below)
         foreach (int uid in _mobs.Keys.OrderBy(u => u))
         {
             var m = _mobs[uid];
-            draws.Add(((int)Math.Floor(m.Y), ActorLayer.Mob, () => DrawMob(uid, m)));
+            if (ZakumFrontLayer(m.Mob)) frontMobs.Add(uid);
+            else draws.Add(((int)Math.Floor(m.Y), ActorLayer.Mob, () => DrawMob(uid, m)));
         }
         AddPetDraws(draws, _pets, feetY); // ours; the pets of each peer are added with him above
         foreach (int uid in _drops.Keys.OrderBy(u => u))
@@ -91,7 +93,8 @@ public partial class MushTownGame
         _effects.DrawZones(_spriteBatch, _camera, _shot.NoFx); // the mist rings the caster and lies over the actors (the reference shows them through it)
         DrawMapFront();
         _effects.DrawFx(_spriteBatch, _camera, _shot.NoFx, DrawAuras, _mover.X, _mover.Y, PeerAt);
-        _effects.DrawHaze(_spriteBatch, _camera, _shot.NoFx);
+        _effects.DrawHaze(_spriteBatch, _camera, _shot.NoFx); // the haze is a skill effect too: the front layer draws after it
+        foreach (int uid in frontMobs) DrawMob(uid, _mobs[uid]); // the front layer: last of the scene, under the numbers
         DrawNumbers();
 
         _spriteBatch.End();
@@ -162,7 +165,7 @@ public partial class MushTownGame
         {
             if (r.Reactor.Frames.Count == 0) continue;
             var f = r.Reactor.Frames[r.Frame];
-            DrawTexture(f.Image, r.Reactor.X + f.Dx, r.Reactor.Y + f.Dy, r.Reactor.Flip);
+            DrawTexture(f.Image, r.Reactor.X + f.Dx, r.Reactor.Y + f.Dy, r.Reactor.Flip, tint: new Color(1, 1, 1, r.FadeAlpha));
         }
     }
 

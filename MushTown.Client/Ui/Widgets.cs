@@ -351,11 +351,19 @@ public sealed class BossBar : Component, IDrawable
         gfx.Sb.Draw(gfx.Tex("ui/mobgage/left.png"), new Vector2(barX, barY), Color.White);
         gfx.Sb.Draw(gfx.Tex("ui/mobgage/mid.png"), new Rectangle(barX + 3, barY, w, 20), Color.White);
         gfx.Sb.Draw(gfx.Tex("ui/mobgage/right.png"), new Vector2(barX + 3 + w, barY), Color.White);
-        var bg = gfx.Tex($"ui/mobgage/gage_{data.HpTagBgcolor}_bg.png");
-        gfx.Sb.Draw(bg, new Rectangle(barX + 3, barY + 6, w, bg.Height), Color.White);
-        var fill = gfx.Tex($"ui/mobgage/gage_{data.HpTagColor}_fill.png");
-        int fw = Math.Max(1, Math.Min(w, SceneMath.BarWidth(w, b.Value.Hp, b.Value.MaxHp)));
-        gfx.Sb.Draw(fill, new Rectangle(barX + 3, barY + 5, fw, fill.Height), Color.White);
+        // A colour code of 0 (missing in the mob data) skips its strip: indexing
+        // gage_0_* would throw and take the whole frame's HUD draw with it.
+        if (data.HpTagBgcolor > 0)
+        {
+            var bg = gfx.Tex($"ui/mobgage/gage_{data.HpTagBgcolor}_bg.png");
+            gfx.Sb.Draw(bg, new Rectangle(barX + 3, barY + 6, w, bg.Height), Color.White);
+        }
+        if (data.HpTagColor > 0)
+        {
+            var fill = gfx.Tex($"ui/mobgage/gage_{data.HpTagColor}_fill.png");
+            int fw = Math.Max(1, Math.Min(w, SceneMath.BarWidth(w, b.Value.Hp, b.Value.MaxHp)));
+            gfx.Sb.Draw(fill, new Rectangle(barX + 3, barY + 5, fw, fill.Height), Color.White);
+        }
         int pct = Math.Clamp((int)Math.Round(100.0 * b.Value.Hp / Math.Max(1, b.Value.MaxHp)), 0, 100);
         var (pctX, pctY) = Layout.BossPct;
         int x = pctX;

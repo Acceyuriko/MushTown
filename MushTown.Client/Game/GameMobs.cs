@@ -21,6 +21,10 @@ public partial class MushTownGame
     private int _bossStageMob; // the mob id of the last BossStateEvent on this map view (0 = no fight told)
     private int _bossStage; // its stage (1/2/3; 0 = no fight)
 
+    // The mobs drawn over the skill effects (T-20261221213322): the Chaos Zakum body
+    // and its arms only — a plain Boss-flagged mob stays in the crowd by feet height.
+    internal static bool ZakumFrontLayer(int mobId) => mobId == 8800102 || mobId is >= 8800103 and <= 8800110;
+
     // Batch clear (a map switch): the Owner leaves the tree with the dict
     // entry. A single death goes through MobArt.CollectDead instead.
     private void ClearMobs()
@@ -32,6 +36,8 @@ public partial class MushTownGame
         _drainLayers = 0;
         _bossStageMob = 0;
         _bossStage = 0;
+        _altarFadeOptimistic = false;
+        _bossBarLogMob = 0;
         ClearBossSpineRigs();
     }
 
@@ -46,10 +52,10 @@ public partial class MushTownGame
             _spriteBatch.End();
             _mobSpines[m.Data.Spine!.Rig].Draw(GraphicsDevice, m.Spine, m.SpinePage, screenX, screenY,
                 flips.Main,
-                m.Data.Spine.HitBlend, m.HitBlendOn ? m.HitBlendMs : 0f);
+                m.Data.Spine.HitBlend, m.HitBlendOn ? m.HitBlendMs : 0f, m.FadeAlpha);
             if (m.Effect != null)
                 m.EffectRig!.Draw(GraphicsDevice, m.Effect, "", screenX, screenY,
-                    flips.Effect);
+                    flips.Effect, alpha: m.FadeAlpha);
             _spriteBatch.Begin(blendState: BlendState.NonPremultiplied);
             (bindLeft, bindWidth) = BindBox(m, feetX, null, 0);
         }
@@ -63,7 +69,7 @@ public partial class MushTownGame
             var box = BindBox(m, feetX, frame, tex.Width);
             int x = box.Left;
             int y = (int)Math.Floor(m.Y) - frame.OriginY;
-            DrawTexture(frame.Image, x, y, m.FacingRight); // raw art faces left; the AI faces along
+            DrawTexture(frame.Image, x, y, m.FacingRight, tint: new Color(1, 1, 1, m.FadeAlpha)); // raw art faces left; the AI faces along
             (bindLeft, bindWidth) = box;
         }
         DrawBindAura(uid, m, bindLeft, bindWidth); // the bind marker at the feet
@@ -399,6 +405,12 @@ public partial class MushTownGame
         }
         _mobs[uid] = art;
         _world.AddChild(o);
+        if (mob == 8800102) { art.FadeIn = true; art.FadeAlpha = 0f; art.FadeElapsedMs = 0f; } // the body's 2 s spawn fade-in (T-20261221213322)
+        // Boss-bar locating (T-20261221213322): the spawn reached us, entered _mobs, and
+        // the mob data as read — with FindBoss's own line this splits a stale export
+        // (Gage missing) from a code miss. Only the Zakum body (and any Gage mob) logs.
+        if (mob == 8800102 || art.Data.Gage)
+            GameLog($"bossbar: spawn uid {uid} mob {mob} hp {hp}/{maxHp} gage {art.Data.Gage} color {art.Data.HpTagColor} bgcolor {art.Data.HpTagBgcolor} icon '{art.Data.GageIcon}'");
         if (art.Mob == _bossStageMob) SyncBossLook(art); // a body that arrives after its stage was told (a late joiner, a local summon) wears the stage at once
     }
 
@@ -413,6 +425,9 @@ public partial class MushTownGame
         if (e.Map != _mapSession.Id) return;
         _bossStageMob = e.MobId;
         _bossStage = e.Stage;
+        _altarFadeOptimistic = false; // a stage was told: a landed sacrifice's optimistic fade is spent, no refusal relight (P2-2b)
+        if (e.Stage == 0) // the fight ended (the body died): the altar relights for the next sacrifice
+            foreach (var r in _mapSession.Reactors) r.ResetFade();
         foreach (var m in _mobs.Values)
             if (m.Mob == e.MobId) SyncBossLook(m);
     }

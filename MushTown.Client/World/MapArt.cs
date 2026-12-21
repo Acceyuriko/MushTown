@@ -31,11 +31,29 @@ public sealed class ReactorComp : Component
     public List<int> Delays = new();
     public int Frame;
     public float Timer;
+    public float FadeAlpha = 1f; // the altar fade-out multiplier (1 = lit, 0 = spent)
+    public float FadeLeftMs; // ms left in the fade-out (0 = not fading)
+    public const float AltarFadeMs = 2000f; // the offering fade (user decision 2026-12-21; the server waits the same 2 s)
+
+    // True when a fade actually started. An already-spent altar (dark, not fading)
+    // stays dark: a further offering while the body stands must not relight it.
+    public bool StartFadeOut()
+    {
+        if (FadeAlpha <= 0f && FadeLeftMs <= 0f) return false;
+        FadeLeftMs = AltarFadeMs;
+        return true;
+    }
+    public void ResetFade() { FadeLeftMs = 0f; FadeAlpha = 1f; }
 
     public override void Update(float dt)
     {
         if (Reactor.Frames.Count > 0)
             (Frame, Timer) = SceneMath.AdvanceFrame(Frame, Timer, dt * 1000f, Delays);
+        if (FadeLeftMs > 0f)
+        {
+            FadeLeftMs = Math.Max(0f, FadeLeftMs - dt * 1000f);
+            FadeAlpha = FadeLeftMs / AltarFadeMs;
+        }
     }
 }
 
