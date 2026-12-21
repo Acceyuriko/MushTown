@@ -18,6 +18,8 @@ public partial class MushTownGame
     private readonly Dictionary<int, IdleArt> _npcIdle = new(); // the idle of an NPC, built once
     private readonly Dictionary<int, IdleArt> _mobIdle = new(); // the idle of a monster, built once
     private readonly Dictionary<string, BossSpineRig> _mobSpines = new(StringComparer.Ordinal); // current map's Boss rigs
+    private int _bossStageMob; // the mob id of the last BossStateEvent on this map view (0 = no fight told)
+    private int _bossStage; // its stage (1/2/3; 0 = no fight)
 
     // Batch clear (a map switch): the Owner leaves the tree with the dict
     // entry. A single death goes through MobArt.CollectDead instead.
@@ -28,6 +30,8 @@ public partial class MushTownGame
         _markStacks.Clear();
         _mobDots.Clear();
         _drainLayers = 0;
+        _bossStageMob = 0;
+        _bossStage = 0;
         ClearBossSpineRigs();
     }
 
@@ -395,6 +399,30 @@ public partial class MushTownGame
         }
         _mobs[uid] = art;
         _world.AddChild(o);
+        if (art.Mob == _bossStageMob) SyncBossLook(art); // a body that arrives after its stage was told (a late joiner, a local summon) wears the stage at once
+    }
+
+    // A boss fight's stage on this map (BossStateEvent): remember it and dress the
+    // body view with it. The stage only changes the look: stage 1 is the main page,
+    // stage 2 page "3", stage 3 page "4" with the body's own arms gone (the rig's
+    // L_arm/L_arm_b/R_arm slots hidden — the same slots the shot's --bosshide hides).
+    // Rig, skin and animation never change. The event can arrive before the spawn
+    // (a local summon), so the stage is kept and ApplySpawn applies it on arrival.
+    private void ApplyBossState(BossStateEvent e)
+    {
+        if (e.Map != _mapSession.Id) return;
+        _bossStageMob = e.MobId;
+        _bossStage = e.Stage;
+        foreach (var m in _mobs.Values)
+            if (m.Mob == e.MobId) SyncBossLook(m);
+    }
+
+    private void SyncBossLook(MobArt m)
+    {
+        if (m.Data.Spine == null) return;
+        m.SetSpinePage(_bossStage switch { 2 => "3", 3 => "4", _ => "" });
+        if (_bossStage == 3)
+            foreach (string slot in new[] { "L_arm", "L_arm_b", "R_arm" }) m.SetSpineSlot(slot, false);
     }
 
     // A hit the server judged (or the local world struck): flinch or die, plus

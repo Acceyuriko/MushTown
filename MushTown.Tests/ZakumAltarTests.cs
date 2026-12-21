@@ -19,7 +19,12 @@ public sealed class ZakumAltarTests
 
     private static void AddAltarMap(TempAssets assets)
     {
-        assets.AddMap(Battle, "[]", Flat, reactorsJson: Altar);
+        // bossMobId: the real 280030000 carries it (8800102), and since T-20261220213446
+        // r1 P-1 a map with no BossMobId never fires its altar at all. The body mob data
+        // is here too: a fired sacrifice summons the body (T-20261220213446), and the
+        // server drops the client when the mob file is missing.
+        assets.AddMap(Battle, "[]", Flat, reactorsJson: Altar, bossMobId: 8800102);
+        assets.AddMob(8800102, 56700000000L, boss: true);
         assets.AddItem(ItemData.EyeOfFire);
         assets.AddItem(2000002);
     }

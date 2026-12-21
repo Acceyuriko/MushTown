@@ -1,3 +1,4 @@
+using System.Text.Json;
 using MushTown.Shared;
 using MushTown.Skills;
 
@@ -99,11 +100,13 @@ public sealed class MobWorld
     private readonly IEnumerable<Mob> _lives; // the mobs that are not dead (every query goes through this: a body that died earlier in the tick is never seen)
     private List<(Hit hit, int attacker)> _strikes = new(); // this tick's events that the containers' steps add to (Tick sets them fresh)
     private List<Spawn> _spawns = new();
+    private readonly List<Spawn> _pendingSpawns = new(); // spawns planted between ticks (the altar's boss body): the next Tick hands them out with its own
     private List<(int uid, int map)> _takes = new();
     private List<Move> _moves = new();
     private List<Hurt> _hurts = new();
     private List<(int id, int map, float x, float y)> _tickPlayers = new(); // this tick's players, for the mob steps and Ifrit
-    private readonly HashSet<int> _altarSummoned = new(); // maps whose altar sacrifice already fired this session
+    private readonly HashSet<int> _altarSummoned = new(); // maps whose altar sacrifice already fired this session (cleared when the summoned boss body dies: Bury)
+    private readonly Dictionary<int, BossFight> _bossFights = new(); // the running boss fight of each map (today only the altar's Zakum body)
     private HashSet<int> _onMap = new(); // the maps with a player on them this tick
 
     private readonly HitPipeline _pipeline; // every hit on a mob (swing, skill hit, DoT tick) is calculated here, in one order
@@ -252,6 +255,8 @@ public sealed class MobWorld
     {
         var strikes = _strikes = new List<(Hit hit, int attacker)>();
         var spawns = _spawns = new List<Spawn>();
+        spawns.AddRange(_pendingSpawns); // what the altar summoned between ticks arrives with this tick's own spawns
+        _pendingSpawns.Clear();
         var takes = _takes = new List<(int uid, int map)>();
         var moves = _moves = new List<Move>();
         var hurts = _hurts = new List<Hurt>();
@@ -259,6 +264,12 @@ public sealed class MobWorld
         _onMap = new HashSet<int>();
         foreach (var p in players) _onMap.Add(p.map);
         _world.Step(ms); // the clock, then the containers in tick order: casts, meteors, mobs, zones, summons, pool blasts, the DoT pass, graves, drops (each handler below adds to this tick's events)
+        foreach (var fight in _bossFights.Values.ToList()) // the fights look at their body's HP once a tick: at or below 20% clicks stage 3
+        {
+            var body = _lives.FirstOrDefault(m => m.Uid == fight.BodyUid);
+            if (body == null) continue; // died in this tick's step: Bury already ended the fight
+            if (fight.ObserveBodyHp(body.Hp)) Events.Raise(new BossStateEvent(fight.Map, fight.MobId, fight.Stage));
+        }
         return new TickEvents(strikes, moves, hurts, spawns, takes);
     }
 
@@ -587,15 +598,27 @@ public sealed class MobWorld
     // Anything else is an ordinary drop and nothing is eaten. Firing only marks the map:
     // bringing the boss in is the boss fight's job, which reads the mark. The net caller
     // holds its lock across this call, so two drops in one beat cannot both fire it. The
-    // mark only ever accumulates: nothing here removes it and this ticket has no reset
-    // entry point; when the mark may be cleared is for the ticket that spawns the boss to
-    // define where it wires the spawn up.
+    // mark is cleared at exactly one place: when the summoned boss body dies (Bury ends
+    // the fight there), so the next sacrifice on the map may summon a fresh fight. Three
+    // preconditions keep a hit from locking the altar forever (the mark's only reset is
+    // the body's death, which must stay reachable): the map must carry a BossMobId; the
+    // first reactor's anchor must have ground below it — the same GroundBelow check
+    // SummonBossBody makes before planting (there it throws; here a hit with no ground
+    // is refused before the mark is written, and the drop lands ordinary); and the boss's
+    // mob data must read — a trial _assets.Mob call, the same one SummonBossBody plants
+    // from (cached, so a good read costs nothing at summon time; Mob() only throws for
+    // data-file trouble: missing file, broken JSON, bad numbers, so those failures
+    // refuse the hit too, while SummonBossBody keeps throwing for direct callers).
     public bool TryAltarSacrifice(int map, float x, float y, string tab, int itemId, int count)
     {
-        if (_altarSummoned.Contains(map)) return false;
+        if (_altarSummoned.Contains(map) || _maps[map].Info.BossMobId == 0) return false;
         foreach (var r in _maps[map].Reactors)
         {
             if (tab != "etc" || itemId != r.ItemId || count != r.Count || !r.Contains(x, y)) continue;
+            var anchor = _maps[map].Reactors[0];
+            if (SceneMath.GroundBelow(_maps[map].Footholds, (int)anchor.X, (int)anchor.Y) == null) return false;
+            try { _assets.Mob(_maps[map].Info.BossMobId); }
+            catch (Exception ex) when (ex is IOException or InvalidDataException or JsonException) { return false; }
             _altarSummoned.Add(map);
             return true;
         }
@@ -607,6 +630,50 @@ public sealed class MobWorld
     // TryAltarSacrifice: the set is written under that lock, so a read racing a write
     // without it is undefined behaviour.
     public bool AltarSummoned(int map) => _altarSummoned.Contains(map);
+
+    // The altar's boss body (the mark's reader, T-20261220213446): plants the map's
+    // BossMobId body at full HP on the ground under the altar anchor (the first
+    // reactor's spot; WZ has no boss spawn point, so the altar's own ground is the
+    // inferred place). The body does not walk: its Speed is 0, so it neither wanders
+    // nor chases (its touch still lands like any boss's). One fight per map: while
+    // one runs this does nothing. The Spawn rides the next Tick's spawns (the same
+    // stream grave replants use), so every caller — net server, local world — shows
+    // it on the tick, never mid-judge; the stage-1 BossStateEvent is raised here and
+    // rides the same tick's events. Chaos Zakum opens with eight arms: that count
+    // is the arms ticket's to spawn and to spend (BossArmKilled); until it exists
+    // the fight simply waits with all eight alive.
+    public Spawn? SummonBossBody(int map)
+    {
+        if (_bossFights.ContainsKey(map)) return null;
+        var data = _maps[map];
+        int mobId = data.Info.BossMobId;
+        if (mobId == 0 || data.Reactors.Count == 0) return null;
+        var anchor = data.Reactors[0];
+        var ground = SceneMath.GroundBelow(data.Footholds, (int)anchor.X, (int)anchor.Y)
+            ?? throw new InvalidDataException($"map {map}: no ground under the altar anchor ({anchor.X},{anchor.Y}) for the boss body");
+        float y = SceneMath.FootholdY(ground, (int)anchor.X);
+        var body = Plant(_uids.NextMob(), mobId, map, anchor.X, y, _assets.Mob(mobId));
+        body.Speed = 0;
+        AddMob(body);
+        _bossFights[map] = new BossFight(map, mobId, body.Uid, armsAlive: 8, body.MaxHp);
+        Events.Raise(new BossStateEvent(map, mobId, 1));
+        var spawn = new Spawn(body.Uid, mobId, map, body.X, body.Y, body.MaxHp, body.Hp);
+        _pendingSpawns.Add(spawn);
+        return spawn;
+    }
+
+    // The running fight of a map, if any (the entry snapshot that tells a newcomer
+    // the body's phase; the arms ticket reads Stage here too).
+    public BossFight? FightOf(int map) => _bossFights.GetValueOrDefault(map);
+
+    // The arms ticket's hook: one of the fight body's arms died. When it was the
+    // last one (body still above 20%) the fight clicks to stage 2 and the clients
+    // hear about it.
+    public void BossArmKilled(int map)
+    {
+        if (!_bossFights.TryGetValue(map, out var fight)) return;
+        if (fight.ArmKilled()) Events.Raise(new BossStateEvent(map, fight.MobId, fight.Stage));
+    }
 
     // Quest-scripted bonus lines per kill: (mob, attacker) -> extra payouts
     // (kind/id/count/amount, placed in the same row as table rolls). Null in
@@ -1046,6 +1113,18 @@ public sealed class MobWorld
     // after 2 s; a boss after 5 min.
     private void Bury(Mob m, Random rng, int attacker, Build build)
     {
+        if (_bossFights.TryGetValue(m.Map, out var fight) && fight.BodyUid == m.Uid)
+        {
+            // The boss body's death ends the fight (T-20261220213446): no grave (no
+            // five-minute rest and no replant — the body only ever comes back through
+            // the altar), no ordinary drops (the boss loot is its own ticket), and the
+            // altar mark resets here, the one reset point, so the next sacrifice may
+            // summon a fresh fight.
+            _bossFights.Remove(m.Map);
+            _altarSummoned.Remove(m.Map);
+            Events.Raise(new BossStateEvent(m.Map, m.MobId, 0));
+            return;
+        }
         int ms = m.Boss ? BossRespawnMs : RespawnMs;
         _graves.Add(new Grave { Map = m.Map, Mob = m.MobId, X = m.HomeX, Y = m.HomeY, MsLeft = ms, Due = GraveReplants });
         DropKill(m, rng, attacker, build);

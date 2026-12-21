@@ -457,6 +457,8 @@ public sealed partial class GameServer : IDisposable
                 Send(client, Net.Frame(e));
             foreach (var (uid, skill) in _mobs.DotsOn(map)) // the poisoned mobs of the map keep their head icons
                 Send(client, Net.Frame(new MobDotEvent(uid, skill, true)));
+            if (_mobs.FightOf(map) is { } fight) // a fight already running: the newcomer sees the body's phase
+                Send(client, Net.Frame(new BossStateEvent(map, fight.MobId, fight.Stage)));
         }
     }
 

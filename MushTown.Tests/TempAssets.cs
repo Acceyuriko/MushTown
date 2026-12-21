@@ -43,10 +43,11 @@ public sealed class TempAssets : IDisposable
             $"{{\"ItemId\":{id},\"Name\":\"Item {id}\",\"Image\":\"item/{id}.png\",\"IconW\":{iconW}}}");
 
     public void AddMap(int map, string lifeJson = "[]", string fhJson = "[]",
-        int vrLeft = -1000, int vrTop = -1000, int vrRight = 1000, int vrBottom = 1000, string reactorsJson = "[]") =>
+        int vrLeft = -1000, int vrTop = -1000, int vrRight = 1000, int vrBottom = 1000, string reactorsJson = "[]", int bossMobId = 0) =>
         File.WriteAllText(Path.Combine(Dir, "maps", $"{map}.json"),
             $"{{\"MapId\":{map},\"Life\":{lifeJson},\"Footholds\":{fhJson},\"Reactors\":{reactorsJson}," +
-            $"\"Info\":{{\"VrLeft\":{vrLeft},\"VrTop\":{vrTop},\"VrRight\":{vrRight},\"VrBottom\":{vrBottom}}}}}");
+            $"\"Info\":{{\"VrLeft\":{vrLeft},\"VrTop\":{vrTop},\"VrRight\":{vrRight},\"VrBottom\":{vrBottom}" +
+            (bossMobId == 0 ? "" : $",\"BossMobId\":{bossMobId}") + "}}");
 
     public void AddMob(int mob, long hp, double def = 0, long exp = 0,
         long touch = 5, int speed = 40, int aggro = 200, bool boss = false,

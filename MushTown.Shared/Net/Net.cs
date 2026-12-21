@@ -78,6 +78,7 @@ public static class Net
     // that time). Count 0 = all taken back, sent once.
     // warp counts the owner's teleports of his pets (a new map, a respawn): the other end puts the pets beside him with the burst when it changes.
     public const byte PetState = 61;
+    public const byte BossState = 62; // server -> client (everyone): int map, int mobId, byte stage (0 = no fight on the map, else the boss body's phase 1/2/3: see BossStateEvent)
 
     // A meso drop rides DropItem with tab 4: itemId holds the high 32 bits and
     // count the low 32, so the amount stays one long without a new command.
@@ -650,6 +651,25 @@ public readonly record struct MobDotEvent(int Uid, int Skill, bool On) : IWorldE
     }
 
     public static MobDotEvent Decode(BinaryReader r) => new(r.ReadInt32(), r.ReadInt32(), r.ReadBoolean());
+}
+
+// A boss fight's state on one map, sent to everyone: the fight's body is mob MobId and it is in Stage (0 = the fight is over or there is none, 1/2/3 = its phase).
+// The client turns the stage into the body's look (Spine page, and at stage 3 the gone arms). Sent when the fight starts, when a phase clicks over, when it ends,
+// and to a client entering the map mid-fight.
+public readonly record struct BossStateEvent(int Map, int MobId, int Stage) : IWorldEvent
+{
+    byte IWorldEvent.Type => Net.BossState;
+
+    int IWorldEvent.Audience => IWorldEvent.Everyone;
+
+    public void Encode(BinaryWriter w)
+    {
+        w.Write(Map);
+        w.Write(MobId);
+        w.Write((byte)Stage);
+    }
+
+    public static BossStateEvent Decode(BinaryReader r) => new(r.ReadInt32(), r.ReadInt32(), r.ReadByte());
 }
 
 // One Empirical Knowledge stack change on a mob, sent only to its owner: Uid now has Stacks (0 = the marks are gone). Owner is the player it is for (not on the wire).

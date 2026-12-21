@@ -50,7 +50,13 @@ public sealed partial class GameServer
             if (!_mobs.Players.TryGetPos(id, out var p)) return; // no State yet: nothing to drop from
             // The altar eats a flagged sacrifice whole: no ground drop is made and none
             // is broadcast (the sender's client already took the item out of its bag).
-            if (sacrifice && tab != "" && _mobs.TryAltarSacrifice(p.map, p.x, p.y, tab, itemId, count)) return;
+            // The fired altar brings the boss body in (T-20261220213446): its spawn and
+            // the stage-1 BossState ride the next tick, like every other spawn.
+            if (sacrifice && tab != "" && _mobs.TryAltarSacrifice(p.map, p.x, p.y, tab, itemId, count))
+            {
+                _mobs.SummonBossBody(p.map);
+                return;
+            }
             if (tab == "") _mobs.DropItem(p.map, p.x, p.y, "", DropKind.Mesos, 0, 0, amount);
             else _mobs.DropItem(p.map, p.x, p.y, tab, DropKind.Item, itemId, count, state: state);
             SendEvents(DropEvents);
