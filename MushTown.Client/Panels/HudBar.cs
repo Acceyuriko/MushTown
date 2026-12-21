@@ -503,7 +503,7 @@ public partial class MushTownGame
         _uiScene.Add(BuildQuestHelper()); // the quest helper bar: the count, the buttons, the quest list
         _uiScene.Add(BuildBuffBar()); // the buff bar: the live buffs, top right
         var bossBar = new GameObject { NoHit = true };
-        bossBar.Add(new BossBar(BossBarW, FindBoss));
+        bossBar.Add(new BossBar(FindBoss));
         _uiScene.Add(bossBar);
         _uiScene.Add(BuildQuickMenu()); // the quick menu icon row: the top of the HUD band, so the clicks land there
         foreach (var host in _panelHosts) _uiScene.Add(host); // the panels ride the same tree: their Z is the whole order
@@ -535,12 +535,13 @@ public partial class MushTownGame
     private static Rectangle HpBox() => new(Layout.HpMp.X, Layout.HpMp.Y, 205, 24);
     private static Rectangle MpBox() => new(Layout.HpMp.X, Layout.HpMp.Y + 24, 205, 19);
 
-    // The living boss on this map, if any.
-    private (string Name, long Hp, long MaxHp)? FindBoss()
+    // The living Gage boss on this map, if any: only a MobGage main body wears the top
+    // bar, so Zakum's arms (Boss but not Gage) never steal it.
+    private (MobData Data, long Hp, long MaxHp)? FindBoss()
     {
         foreach (var m in _mobs.Values)
-            if (m.Hp > 0 && _mobData[m.Mob].Boss)
-                return (_mobData[m.Mob].Name, m.Hp, m.MaxHp);
+            if (m.Hp > 0 && m.Data.Gage)
+                return (m.Data, m.Hp, m.MaxHp);
         return null;
     }
 

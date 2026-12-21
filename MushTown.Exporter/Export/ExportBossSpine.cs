@@ -19,10 +19,11 @@ public static partial class Export
         var baseRoot = WzRoot.LoadBase(ExporterPaths.DataDir, packs: true);
         var str = WzRoot.LoadCategory(ExporterPaths.DataDir, "String");
         if (id == "scan") return ScanBossSpine(baseRoot);
+        var ui = WzRoot.LoadCategory(ExporterPaths.DataDir, "UI");
         if (id == "all")
         {
             foreach (int mobId in BossSpineIds)
-                if (!ExportBossSpine(baseRoot, str, mobId, outDir)) return false;
+                if (!ExportBossSpine(baseRoot, str, mobId, outDir, ui)) return false;
             return true;
         }
         if (!int.TryParse(id, out int parsed) || parsed <= 0)
@@ -30,7 +31,7 @@ public static partial class Export
             Console.WriteLine($"spineboss: unsupported id '{id}' (use a mob id, all, or scan)");
             return false;
         }
-        return ExportBossSpine(baseRoot, str, parsed, outDir);
+        return ExportBossSpine(baseRoot, str, parsed, outDir, ui);
     }
 
     // The 137-rig list: parse every Mob image that has info/skeleton=1 or a
@@ -207,7 +208,7 @@ public static partial class Export
         return WzNodeUtil.ResolveLink(baseRoot, rig.Nodes[stem + ".json"] ?? rig.Nodes[stem] ?? rig.Nodes[stem + ".skel"]);
     }
 
-    public static bool ExportBossSpine(WzRoot baseRoot, WzRoot str, int mobId, string outDir)
+    public static bool ExportBossSpine(WzRoot baseRoot, WzRoot str, int mobId, string outDir, WzRoot? ui = null)
     {
         var mob = baseRoot.Find($"Mob/{mobId}.img");
         if (mob == null)
@@ -343,6 +344,7 @@ public static partial class Export
             Spine = spine,
         };
         FillMobMeta(mob, info, mobData);
+        FillGage(ui, info, mobData);
         WriteJson(Path.Combine(outDir, "mob", $"{mobId}.json"), mobData);
 
         int regions = 0, meshes = 0, skinned = 0, boxes = 0;

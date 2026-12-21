@@ -82,7 +82,7 @@ public static partial class Export
     // Frames sort by number (die1 starts at 1, not 0). Each frame carries its
     // own origin: the client puts that pixel on the mob's feet (the frames of
     // one action are cropped differently).
-    private static bool ExportMob(WzRoot mob, WzRoot str, int mobId, string outDir, HashSet<string> saved, bool includeMeta = false)
+    private static bool ExportMob(WzRoot mob, WzRoot str, int mobId, string outDir, HashSet<string> saved, bool includeMeta = false, WzRoot? ui = null)
     {
         string art = Mobs.TryGetValue(mobId, out var entry) ? entry.art : mobId.ToString();
         int aggro = Mobs.TryGetValue(mobId, out entry) ? entry.aggro : 0;
@@ -126,6 +126,7 @@ public static partial class Export
             Aggro = aggro,
             Boss = Int(info, "boss", 0) != 0
         };
+        FillGage(ui, info, data);
         if (includeMeta) FillMobMeta(img, info, data);
         foreach (Wz_Node action in img.Nodes)
         {
@@ -187,6 +188,31 @@ public static partial class Export
             string.Join(", ", data.Actions.Select(a => $"{a.Name} x{a.Frames.Count}")));
         WriteJson(Path.Combine(outDir, "mob", $"{mobId}.json"), data);
         return true;
+    }
+
+    // The MobGage boss-bar fields (T-20261220213444): hpTagColor/hpTagBgcolor are info
+    // scalars; Gage is whether UIWindow2.img/MobGage/Mob/<id> exists (only main bodies do,
+    // arms have no entry); GageIcon reuses the BossList family icon that entry's _outlink
+    // points at (ui/boss_icon_<family>.png, exported by panel boss). Without a UI root the
+    // Gage test is skipped (the dev spineboss command passes one too).
+    private static void FillGage(WzRoot? ui, Wz_Node info, MobData data)
+    {
+        data.HpTagColor = Int(info, "hpTagColor", 0);
+        data.HpTagBgcolor = Int(info, "hpTagBgcolor", 0);
+        if (ui == null) return;
+        var node = UiPng.Node(ui, $"UIWindow2.img/MobGage/Mob/{data.MobId}");
+        if (node == null) return;
+        data.Gage = true;
+        if (data.HpTagColor == 0 || data.HpTagBgcolor == 0)
+            throw new InvalidDataException($"Mob {data.MobId}: has a MobGage bar art but no hpTagColor/hpTagBgcolor; the client would look up gage_0 art. Refusing to export.");
+        if (node.Nodes["_outlink"]?.Value is string link)
+        {
+            int at = link.IndexOf("BossList/", StringComparison.Ordinal);
+            if (at < 0) return;
+            int start = at + "BossList/".Length, end = start;
+            while (end < link.Length && char.IsDigit(link[end])) end++;
+            if (end > start) data.GageIcon = $"ui/boss_icon_{link[start..end]}.png";
+        }
     }
 
     // Populate boss/summon combat metadata from WZ info, attack, skill, and

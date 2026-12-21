@@ -33,6 +33,25 @@ public sealed class ZakumChaosDataTests
         return JsonSerializer.Deserialize<MobData>(File.ReadAllText(path))!;
     }
 
+    // The MobGage boss-bar fields (T-20261220213444): the body has a MobGage entry
+    // (Gage, its info hpTag pair, and the BossList family icon it points at); an arm
+    // has no entry, so no Gage and no icon (its hpTag stays 0: the WZ info has none).
+    [TestMethod]
+    public void GageFields_BodyHasThem_ArmDoesNot()
+    {
+        string assetsDir = Path.Combine(Root(), "assets");
+        var body = LoadMob(assetsDir, 8800102);
+        Assert.IsTrue(body.Gage, "8800102 must wear the top boss bar");
+        Assert.AreEqual(4, body.HpTagColor);
+        Assert.AreEqual(5, body.HpTagBgcolor);
+        Assert.AreEqual("ui/boss_icon_1.png", body.GageIcon);
+        Assert.IsTrue(File.Exists(Path.Combine(assetsDir, body.GageIcon)), "the reused family icon is exported");
+
+        var arm = LoadMob(assetsDir, 8800103);
+        Assert.IsFalse(arm.Gage, "an arm never wears the top bar");
+        Assert.AreEqual("", arm.GageIcon);
+    }
+
     [TestMethod]
     public void AllChaosZakumMobs_HaveValidDataArtAndEmptyDrops()
     {

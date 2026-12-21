@@ -16,6 +16,10 @@ public static class Layout
     public static (int X, int Y) QslotCap = (2, 3); // the key cap offset inside a 32x32 quick slot cell
     public static (int X, int Y) QslotPitch = (35, 35); // the step between two cells of the strip: across and down
     public static (int X, int Y) QslotSelect = (-2, -2); // where the 38x38 blue frame of a picked cell sits against the cell (the WZ origin is 2,2)
+    public static (int X, int Y) BossIcon = (264, 8); // the MobGage boss bar's icon frame top-left (35x37)
+    public static (int X, int Y) BossBar = (299, 8); // the bar band's left end top-left (the 20px MobGage ends/middle)
+    public static int BossW = 760; // the bar middle width between the ends (project choice, not a WZ value)
+    public static (int X, int Y) BossPct = (264, 47); // the HP percent digits under the icon frame
 
     public static void Load(string path)
     {
@@ -28,6 +32,11 @@ public static class Layout
         var qslotCap = GetPoint(root, "qslotcap", QslotCap);
         var qslotPitch = GetPoint(root, "qslotpitch", QslotPitch);
         var qslotSelect = GetPoint(root, "qslotselect", QslotSelect);
+        var bossIcon = GetPoint(root, "bossicon", BossIcon);
+        var bossBar = GetPoint(root, "bossbar", BossBar);
+        int bossW = GetInt(root, "bossw", BossW);
+        var bossPct = GetPoint(root, "bosspct", BossPct);
         Plate = plate; HpMp = hpmp; Qslot = qslot; QslotCap = qslotCap; QslotPitch = qslotPitch; QslotSelect = qslotSelect;
+        BossIcon = bossIcon; BossBar = bossBar; BossW = bossW; BossPct = bossPct;
     }
 }

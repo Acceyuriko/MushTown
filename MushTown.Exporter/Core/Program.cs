@@ -170,6 +170,12 @@ using MushTown.Exporter;
 //             five difficulty buttons in four states (bossenter_diff_<0..4>_{n,h,d,c}.png), the entry, close,
 //             help and practice buttons in four states, and Zakum's illustration (bossenter_mob_1.png).
 //             Rerun `panel boss`; the Boss Entry window fails to draw when one is missing.
+//   panel boss - the MobGage boss HP bar (UIWindow2.img/MobGage + DeathCountInfo, T-20261220213444):
+//             assets/ui/mobgage/*.png (frame, bar ends/middle, 22 colour strips, pink digits, border caps,
+//             GageEffect frames, count plates) and assets/ui/deathcount/*.png. The mob Gage/hpTag fields
+//             (MobData.Gage, HpTagColor, HpTagBgcolor, GageIcon) come from `zakum`/`export` mob exports.
+//             Rerun `panel boss` for the art and `zakum` (or `export`) for the mob jsons. Timer box: WZ 271
+//             has no Zakum-standard timer art (checked 2026-12-21), so none is exported.
 //   export - map Life now holds three spawn points per normal WZ life, 100 px apart on the same platform
 //            (T-20261219161434); a narrow platform shortens the gap and a platform too narrow fails the export.
 //            the wild boss is removed; map json no longer has InstantRespawn; normal mobs respawn after 2 s, bosses after 5 min.

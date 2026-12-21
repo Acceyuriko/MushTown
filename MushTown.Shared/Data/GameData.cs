@@ -323,6 +323,13 @@ public sealed class MobData
     public int Aggro { get; set; } // chase range in x px (0 = never chases)
     public bool Boss { get; set; } // a boss: long grave, fat purse, wide touch, HP bar
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool Gage { get; set; } // WZ UIWindow2.img/MobGage/Mob/<id> exists: this mob wears the top boss bar (arms do not)
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public int HpTagColor { get; set; } // WZ info/hpTagColor, the MobGage fill strip index (1..22); fill use unverified
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public int HpTagBgcolor { get; set; } // WZ info/hpTagBgcolor, the MobGage background strip index; background use unverified
+    public string GageIcon { get; set; } = ""; // exported icon path the MobGage entry points at (ui/boss_icon_<family>.png); "" = none
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
     public bool NoFlip { get; set; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
     public long Mad { get; set; } // WZ info/MADamage

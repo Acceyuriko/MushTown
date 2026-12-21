@@ -25,14 +25,15 @@ public static partial class Export
     {
         var baseRoot = WzRoot.LoadBase(ExporterPaths.DataDir, packs: true);
         var str = WzRoot.LoadCategory(ExporterPaths.DataDir, "String");
+        var ui = WzRoot.LoadCategory(ExporterPaths.DataDir, "UI");
         var saved = new HashSet<string>();
         var map = ExportMap(baseRoot, 280030000, outDir, saved);
         if (map == null) return false;
         WriteJson(Path.Combine(outDir, "maps", $"{map.MapId}.json"), map);
         foreach (int mobId in ZakumSpineIds)
-            if (!ExportBossSpine(baseRoot, str, mobId, outDir)) return false;
+            if (!ExportBossSpine(baseRoot, str, mobId, outDir, ui)) return false;
         foreach (int mobId in ZakumMobIds)
-            if (!ExportMob(baseRoot, str, mobId, outDir, saved, includeMeta: true)) return false;
+            if (!ExportMob(baseRoot, str, mobId, outDir, saved, includeMeta: true, ui: ui)) return false;
         return ExportMobSkills(baseRoot, ZakumSpineIds.Concat(ZakumMobIds), outDir);
     }
 
@@ -194,9 +195,10 @@ public static partial class Export
         // Mob structure (origin/delay/_outlink) lives in Data/Packs/*.ms, not in
         // Data/Mob; baseRoot already loaded them with the Base tree.
         var mob = baseRoot;
+        var ui = WzRoot.LoadCategory(dataDir, "UI"); // the mob Gage fields read MobGage from here
         foreach (int mobId in Mobs.Keys.OrderBy(id => id))
         {
-            if (!ExportMob(mob, str, mobId, outDir, saved))
+            if (!ExportMob(mob, str, mobId, outDir, saved, ui: ui))
             {
                 Environment.ExitCode = 1;
                 return;
@@ -204,7 +206,7 @@ public static partial class Export
         }
         foreach (int mobId in BossSpineIds)
         {
-            if (!ExportBossSpine(baseRoot, str, mobId, outDir))
+            if (!ExportBossSpine(baseRoot, str, mobId, outDir, ui))
             {
                 Environment.ExitCode = 1;
                 return;
@@ -212,7 +214,7 @@ public static partial class Export
         }
         foreach (int mobId in ZakumMobIds)
         {
-            if (!ExportMob(mob, str, mobId, outDir, saved, includeMeta: true))
+            if (!ExportMob(mob, str, mobId, outDir, saved, includeMeta: true, ui: ui))
             {
                 Environment.ExitCode = 1;
                 return;
@@ -236,7 +238,6 @@ public static partial class Export
         }
         var etc = WzRoot.LoadCategory(dataDir, "Etc");
         var item = WzRoot.LoadCategory(dataDir, "Item");
-        var ui = WzRoot.LoadCategory(dataDir, "UI");
         if (!ExportDamageSkins(etc, item, str, outDir))
         {
             Environment.ExitCode = 1;

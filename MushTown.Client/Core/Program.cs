@@ -40,9 +40,9 @@ CultureInfo.CurrentCulture = CultureInfo.InvariantCulture;
 //   With --bossmob it is the staged MobArt action (a WZ action name, e.g. stand, attack4, die1, or hit1 to prove the fallback).
 // --ms <ms> (with --spine/--bossmob and --anim, or with --bossfx) is the exact animation time; the same action and time give the same pose. Default 0.
 // --noflip (with --spine and --anim) is a preview switch for acceptance: it ignores the animation's flipX and flipY timelines and draws the setup flips (default: use the timelines).
-// --bossmob <id> (game shot) stages one Spine mob (8800102) in the map before the player; --bossat <x,y> is its feet.
+// --bossmob <id> (game shot; alias --bosspose) stages one Spine mob (8800102) in the map before the player; --bossat <x,y> is its feet. A Gage boss (8800102) always shows the MobGage top bar (full at 100%, with a gap in the fill below); an arm (8800103) shows no top bar.
 //   --at <x[,y]> places the player's feet there instead (on the ground nearest below y), --job poses the player's class.
-//   --bosshp <1..100> stages its HP percent (default 100: no HP bar); --bosshide <slot[,slot...]> hides slots (e.g. L_arm,L_arm_b,R_arm);
+//   --bosshp <1..100> stages its HP percent (default 100: full top bar, no head-top green bar); --bosshide <slot[,slot...]> hides slots (e.g. L_arm,L_arm_b,R_arm);
 //   --bossmark <1..10> sets Poison Chain layers over its head; --bossdmg <n> makes one real ApplyHit (a damage number; it never kills).
 //   --bossfx <effect>[:<anim>] starts one WZ spine_effect sub rig of the staged mob (8800102: body_attack, puple, blue, red);
 //   --ms advances it and the mob. It is a preview switch only: no WZ trigger mapping is implied.
@@ -429,7 +429,7 @@ if (rest.Count >= 2 && rest[0] == "--shot")
         }
         else if (rest[i] == "--map") { ok = int.TryParse(rest[i + 1], out int n); shot.Map = n; i += 2; }
         else if (rest[i] == "--spine") { ok = int.TryParse(rest[i + 1], out int n) && n > 0; shot.Spine = n; i += 2; }
-        else if (rest[i] == "--bossmob") { ok = int.TryParse(rest[i + 1], out int n) && n > 0; shot.BossMob = n; i += 2; }
+        else if (rest[i] is "--bossmob" or "--bosspose") { ok = int.TryParse(rest[i + 1], out int n) && n > 0; shot.BossMob = n; i += 2; } // --bosspose: the MobGage report's name for the same staging
         else if (rest[i] == "--bossat")
         {
             string[] bossAt = rest[i + 1].Split(',');
@@ -569,8 +569,8 @@ if (!ok)
     Console.WriteLine("--anim <action|animation> (with --spine): play a WZ action through the rig's action map (e.g. stand, attack4, die1) or a skeleton animation name (e.g. 01_stand); without it the setup pose is drawn. With --bossmob: the staged MobArt action (WZ action name; hit1 proves the fallback).");
     Console.WriteLine("--ms <ms> (with --spine/--bossmob and --anim, or with --bossfx): the exact animation time (default 0); the same action and time give the same pose.");
     Console.WriteLine("--noflip (with --spine and --anim): preview only; ignore the animation's flipX and flipY timelines and draw the setup flips (default: use the timelines).");
-    Console.WriteLine("--bossmob <id> --bossat <x,y> (game shot): stage one Spine mob (8800102) in the map; --bossat is its feet. --at <x[,y]> places the player instead (ground nearest below y), --job poses the player's class.");
-    Console.WriteLine("--bosshp <1..100> (with --bossmob): stage its HP percent (default 100: no HP bar). --bosshide <slot[,slot...]> hides slots (e.g. L_arm,L_arm_b,R_arm).");
+    Console.WriteLine("--bossmob <id> --bossat <x,y> (game shot; --bosspose is the same option): stage one Spine mob (8800102) in the map; --bossat is its feet. --at <x[,y]> places the player instead (ground nearest below y), --job poses the player's class.");
+    Console.WriteLine("--bosshp <1..100> (with --bossmob): stage its HP percent (default 100: full top bar, no head-top green bar). --bosshide <slot[,slot...]> hides slots (e.g. L_arm,L_arm_b,R_arm).");
     Console.WriteLine("--bossmark <1..10> (with --bossmob): set Poison Chain mark layers over its head. --bossdmg <n> (with --bossmob): one real ApplyHit (a damage number; never kills) and starts HitBlendEffect (its on/off timing is inferred).");
     Console.WriteLine("--bossfx <effect>[:<anim>] (with --bossmob): play that WZ spine_effect sub rig, e.g. puple or body_attack; --ms advances it. A main-skeleton event also starts a sub animation of the same name (inferred: 8800102 attack4 bust_* -> body_attack).");
     Console.WriteLine("The --bossmob shot log prints action, animation name/time, page, HP, body size and whether a finished die1 was removed.");

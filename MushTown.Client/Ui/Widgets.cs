@@ -324,22 +324,48 @@ public sealed class BarNumber : Component, IDrawable
     }
 }
 
-// Boss HP bar (matches DrawBossBar).
+// Boss HP bar (WZ MobGage, T-20261220213444): the icon frame and the family icon on the
+// left, the 20px bar band (left end / stretched middle / right end) with the background
+// strip Gage/<hpTagBgcolor>/0 inside and the fill strip Gage/<hpTagColor>/1 clipped to the
+// HP share, and the HP percent in the pink MobGage digits under the icon. hpTagColor as
+// the fill and hpTagBgcolor as the background are inferred from the names and the reference
+// art (unverified), as are the strip heights inside the band (bg at +6, fill at +5). MobGage
+// has no % glyph, so the percent sign is the project font's. Positions and the middle width
+// come from layouts/hud-layout.json (Layout.Boss*); the boss name is not drawn (the
+// reference bar has none).
 public sealed class BossBar : Component, IDrawable
 {
-    private readonly int _w;
-    private readonly Func<(string Name, long Hp, long MaxHp)?> _boss;
-    public BossBar(int width, Func<(string Name, long Hp, long MaxHp)?> boss) { _w = width; _boss = boss; }
+    private readonly Func<(MobData Data, long Hp, long MaxHp)?> _boss;
+    public BossBar(Func<(MobData Data, long Hp, long MaxHp)?> boss) => _boss = boss;
     public void Draw(UiGfx gfx)
     {
         var b = _boss();
         if (b == null) return;
-        int x = (MushTownGame.GameWidth - _w) / 2;
-        var head = gfx.Ui.GetSmall($"{b.Value.Name}  {b.Value.Hp:#,##0} / {b.Value.MaxHp:#,##0}");
-        gfx.Sb.Draw(gfx.Pixel, new Rectangle(x - 4, 8, _w + 8, 32), new Color(0, 0, 0, 120));
-        gfx.Sb.Draw(head, new Vector2(x + (_w - head.Width) / 2, 10), new Color(255, 220, 0));
-        gfx.Sb.Draw(gfx.Pixel, new Rectangle(x, 28, _w, 8), Color.Black);
-        gfx.Sb.Draw(gfx.Pixel, new Rectangle(x + 1, 29, Math.Max(1, SceneMath.BarWidth(_w - 2, b.Value.Hp, b.Value.MaxHp)), 6), new Color(220, 60, 60));
+        var data = b.Value.Data;
+        var (iconX, iconY) = Layout.BossIcon;
+        var (barX, barY) = Layout.BossBar;
+        int w = Layout.BossW;
+        gfx.Sb.Draw(gfx.Tex("ui/mobgage/frame.png"), new Vector2(iconX, iconY), Color.White);
+        if (data.GageIcon != "") // the 25x25 icon centred in the 35x37 frame
+            gfx.Sb.Draw(gfx.Tex(data.GageIcon), new Vector2(iconX + 5, iconY + 6), Color.White);
+        gfx.Sb.Draw(gfx.Tex("ui/mobgage/left.png"), new Vector2(barX, barY), Color.White);
+        gfx.Sb.Draw(gfx.Tex("ui/mobgage/mid.png"), new Rectangle(barX + 3, barY, w, 20), Color.White);
+        gfx.Sb.Draw(gfx.Tex("ui/mobgage/right.png"), new Vector2(barX + 3 + w, barY), Color.White);
+        var bg = gfx.Tex($"ui/mobgage/gage_{data.HpTagBgcolor}_bg.png");
+        gfx.Sb.Draw(bg, new Rectangle(barX + 3, barY + 6, w, bg.Height), Color.White);
+        var fill = gfx.Tex($"ui/mobgage/gage_{data.HpTagColor}_fill.png");
+        int fw = Math.Max(1, Math.Min(w, SceneMath.BarWidth(w, b.Value.Hp, b.Value.MaxHp)));
+        gfx.Sb.Draw(fill, new Rectangle(barX + 3, barY + 5, fw, fill.Height), Color.White);
+        int pct = Math.Clamp((int)Math.Round(100.0 * b.Value.Hp / Math.Max(1, b.Value.MaxHp)), 0, 100);
+        var (pctX, pctY) = Layout.BossPct;
+        int x = pctX;
+        foreach (char c in pct.ToString())
+        {
+            var d = gfx.Tex($"ui/mobgage/number_{c}.png");
+            gfx.Sb.Draw(d, new Vector2(x, pctY), Color.White);
+            x += d.Width;
+        }
+        gfx.Sb.Draw(gfx.Ui.GetSmall("%"), new Vector2(x + 1, pctY + 1), Color.White);
     }
 }
 

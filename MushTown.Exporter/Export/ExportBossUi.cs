@@ -6,8 +6,11 @@ namespace MushTown.Exporter;
 // tabs, the "Move to Boss" page (the boss list on the left, the detail area on the right, the entry button),
 // each boss's big illustration and list row, the difficulty plates, Auto matching, Help and the DAILY/WEEKLY
 // box. The Boss Entry window art (UIBossEnter.img, T-20261220103747): the 802x602 frame, the five difficulty
-// buttons in four states, the entry/close/help/practice buttons and Zakum's 778x556 illustration. The file
-// names must match MushTown.Client/Panels/HudBoss.cs and HudBossEnter.cs.
+// buttons in four states, the entry/close/help/practice buttons and Zakum's 778x556 illustration. The boss HP
+// bar art (T-20261220213444): UIWindow2.img/MobGage (icon frame, bar ends/middle, the 22 colour strips, the
+// pink digits, border caps, GageEffect frames, count plates) and the standard DeathCountInfo box. Timer box:
+// checked 2026-12-21, WZ 271 has no Zakum-standard timer art in MobGage/UIWindow2, so none is exported here.
+// The file names must match MushTown.Client/Panels/HudBoss.cs and HudBossEnter.cs.
 // Re-run `panel boss` for this art and the boss table, `export` for the boss entry maps and their return maps
 // (lists/maps.json) and `sound` for those maps' bgm.
 public static partial class Export
@@ -78,6 +81,32 @@ public static partial class Export
             files.Add(($"UIBossEnter.img/main/button:close/{state}/0", $"bossenter_close{suffix}.png"));
         }
         files.Add(("UIBossEnter.img/bossList/1/mob", "bossenter_mob_1.png"));
+        // The MobGage boss HP bar (UIWindow2.img/MobGage, T-20261220213444): the icon frame, the bar's left end,
+        // 1px middle and right end, both strips of all 22 colour groups, the pink digits, the border caps, the
+        // GageEffect light frames and the backgrnd5..14 count plates (backgrnd8 uol-links backgrnd7; UiPng
+        // resolves it). Drawing the effect/plates is a child ticket; the bar itself draws in Widgets.BossBar.
+        files.Add(("UIWindow2.img/MobGage/backgrnd", "mobgage/frame.png"));   // 35x37 icon frame (outlink to UIPVP art)
+        files.Add(("UIWindow2.img/MobGage/backgrnd2", "mobgage/left.png"));   // 3x20 bar left end
+        files.Add(("UIWindow2.img/MobGage/backgrnd3", "mobgage/mid.png"));    // 1x20 bar middle, tiled/stretched
+        files.Add(("UIWindow2.img/MobGage/backgrnd4", "mobgage/right.png"));  // 5x20 bar right end
+        for (int n = 1; n <= 22; n++)
+        {
+            files.Add(($"UIWindow2.img/MobGage/Gage/{n}/0", $"mobgage/gage_{n}_bg.png"));   // 1x8 background strip
+            files.Add(($"UIWindow2.img/MobGage/Gage/{n}/1", $"mobgage/gage_{n}_fill.png")); // 1x10 fill strip
+        }
+        for (int d = 0; d <= 9; d++)
+            files.Add(($"UIWindow2.img/MobGage/number/{d}", $"mobgage/number_{d}.png")); // pink HP digits
+        files.Add(("UIWindow2.img/MobGage/border/0", "mobgage/border_0.png"));
+        files.Add(("UIWindow2.img/MobGage/border/1", "mobgage/border_1.png"));
+        for (int i = 0; i < 8; i++)
+            files.Add(($"UIWindow2.img/MobGage/GageEffect/{i}", $"mobgage/effect_{i}.png"));
+        for (int n = 5; n <= 14; n++)
+            files.Add(($"UIWindow2.img/MobGage/backgrnd{n}", $"mobgage/plate_{n}.png"));
+        // The standard death-count box (UIWindow2.img/DeathCountInfo, not inside MobGage): frame and pink digits.
+        // Display is a child ticket; the timer box has no Zakum-standard art in WZ 271 (see the header note).
+        files.Add(("UIWindow2.img/DeathCountInfo/backgrd", "deathcount/backgrd.png")); // 89x56
+        for (int d = 0; d <= 9; d++)
+            files.Add(($"UIWindow2.img/DeathCountInfo/number/{d}", $"deathcount/number_{d}.png"));
         foreach (var (node, file) in files)
             if (!UiPng.Save(ui, "UI", node, Path.Combine(dir, file)))
                 return false;

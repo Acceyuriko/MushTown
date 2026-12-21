@@ -15,7 +15,6 @@ internal sealed record IdleArt(
 public partial class MushTownGame
 {
     private const int BarWidth = 40; // mob HP bar width, px
-    private const int BossBarW = 400; // boss HP bar width, px
     private readonly Dictionary<int, IdleArt> _npcIdle = new(); // the idle of an NPC, built once
     private readonly Dictionary<int, IdleArt> _mobIdle = new(); // the idle of a monster, built once
     private readonly Dictionary<string, BossSpineRig> _mobSpines = new(StringComparer.Ordinal); // current map's Boss rigs
@@ -67,7 +66,7 @@ public partial class MushTownGame
         int iconsH = DrawDotIcons(uid, m); // the poison icons of the skills on it, a row over the head
         DrawMark(uid, m, iconsH); // my own Empirical Knowledge stacks above that row
         DrawChainMark(m, iconsH); // Poison Chain's layers, in the same place (the video shows no other mark with it)
-        if (m.Hp >= m.MaxHp || m.Hp <= 0) return; // fresh and dying mobs hide their bar
+        if (m.Hp >= m.MaxHp || m.Hp <= 0 || m.Data.Gage) return; // fresh and dying mobs hide their bar; a Gage boss wears the top MobGage bar instead
         int px = (int)Math.Floor(m.X) - BarWidth / 2 - _camera.X;
         int py = (int)Math.Floor(m.Y) - (int)m.BodyHeight - 8 - _camera.Y;
         _spriteBatch.Draw(_pixel, new Rectangle(px, py, BarWidth, 5), Color.Black);
