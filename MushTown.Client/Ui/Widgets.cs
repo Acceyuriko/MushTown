@@ -337,6 +337,18 @@ public sealed class BossBar : Component, IDrawable
 {
     private readonly Func<(MobData Data, long Hp, long MaxHp)?> _boss;
     public BossBar(Func<(MobData Data, long Hp, long MaxHp)?> boss) => _boss = boss;
+
+    // The per-mob pieces this bar draws (icon + colour strips), under the same
+    // conditions Draw uses. ApplySpawn loads exactly these, so live play (no
+    // load-on-read) has them cached before the first bar frame (T-20261221230603).
+    public static List<string> BossBarTextures(MobData data)
+    {
+        var paths = new List<string>();
+        if (data.GageIcon != "") paths.Add(data.GageIcon);
+        if (data.HpTagBgcolor > 0) paths.Add($"ui/mobgage/gage_{data.HpTagBgcolor}_bg.png");
+        if (data.HpTagColor > 0) paths.Add($"ui/mobgage/gage_{data.HpTagColor}_fill.png");
+        return paths;
+    }
     public void Draw(UiGfx gfx)
     {
         var b = _boss();

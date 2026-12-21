@@ -309,7 +309,7 @@ public partial class MushTownGame
         if (!removed) return;
         if (cashPiece != null) PetEquipment.TakeOffGear(chara, cashPiece); // the pet leaves alone: its equipment stays with the character
         _hand.Return();
-        if (online && AltarSacrificeLooks(kind, id, count)) StartAltarFadeOptimistic(); // optimistic (T-20261221213322); ApplyDropSpawn relights it if the server refuses
+        if (online && AltarSacrificeLooks(kind, id, count)) SpawnSacrificeShadow(id, _mover.X, _mover.Y); // optimistic (T-20261221230603); the refused real drop replaces it
         if (!online)
         {
             if (cashPiece != null) DropCashToGround(cashPiece);

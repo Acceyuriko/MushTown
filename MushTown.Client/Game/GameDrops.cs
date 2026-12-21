@@ -11,11 +11,14 @@ public partial class MushTownGame
     // Ground meso art: the four tiers and their WZ origins live in MesoArt (Shared).
     private static readonly string[] MesoImages = Enumerable.Range(0, MesoArt.Ids.Length).Select(MesoArt.Image).ToArray();
     private readonly Dictionary<int, CashPiece> _localCashDrops = new();
+    private readonly List<SacrificeShadow> _sacrificeShadows = new(); // eaten offerings still fading on the ground (T-20261221230603)
 
     private void ClearDrops()
     {
         foreach (var d in _drops.Values) _world.RemoveChild(d.Owner);
         _drops.Clear();
+        foreach (var s in _sacrificeShadows) _world.RemoveChild(s.Owner);
+        _sacrificeShadows.Clear();
         _pickupSent.Clear();
     }
 
@@ -81,16 +84,17 @@ public partial class MushTownGame
     private void ApplyDropSpawn(int uid, float x, float y, float fromX, float fromY, string tab,
         int kind, int id, int count, long amount, bool animate = true, EquipEnhance? enhance = null, int owner = -1)
     {
-        // The Eye landed ordinary inside the altar box again on a marked online guess:
-        // the server refused the sacrifice, so the optimistic fade never happened —
-        // relight it and spend the mark. The mark, not FadeLeftMs, gates this, so a
-        // refusal arriving after the fade ran out still relights. Offline never marks.
-        if (_altarFadeOptimistic)
+        // A refused sacrifice lands its ordinary Eye here: the local shadow of the
+        // guess is replaced by the real drop. (A landed sacrifice spawns no drop, so
+        // nothing replaces its shadow; it fades out on its own.)
+        for (int i = _sacrificeShadows.Count - 1; i >= 0; i--)
         {
-            bool refused = false;
-            foreach (var r in _mapSession.Reactors)
-                if (r.Reactor.ItemId == id && r.Reactor.Contains(x, y)) { r.ResetFade(); refused = true; }
-            if (refused) _altarFadeOptimistic = false;
+            var s = _sacrificeShadows[i];
+            if (s.ItemId == id && InAltarBox(id, s.X, s.Y))
+            {
+                _world.RemoveChild(s.Owner);
+                _sacrificeShadows.RemoveAt(i);
+            }
         }
         var o = new GameObject();
         _drops[uid] = o.Add(new DropArt
@@ -183,35 +187,49 @@ public partial class MushTownGame
         }
     }
 
-    private bool _altarFadeOptimistic; // an online altar fade started on a guess (see StartAltarFadeOptimistic)
-
-    // The altar fade-out (T-20261221213322): on the firing screen the altar fades over
-    // the server's 2 s wait for the body (the offering has no ground icon to fade — the
-    // judge eats it the same beat it leaves the bag — so the altar reactor itself is
-    // the fading object; no new animation system). Offline the judge is synchronous,
-    // so it starts at the fire; online the sacrificer starts it optimistically and
-    // ApplyDropSpawn relights it if the drop lands ordinary instead. Other clients get
-    // no signal until the body arrives and fades in. True when a fade actually started
-    // (a spent altar refuses to restart — see ReactorComp.StartFadeOut).
-    private bool StartAltarFade()
+    // The eaten offering still lies on the ground 1 s fading (T-20261221230603; the
+    // altar-reactor fade of T-20261221213322 is gone): the judge eats the Eye the same
+    // beat it leaves the bag, so without this shadow the drop would vanish at once.
+    // Offline the judge is synchronous; online the sacrificer shows it on a guess and
+    // the refused real drop replaces it (ApplyDropSpawn). Other clients get no signal
+    // until the body arrives and fades in. Local only, never pickupable.
+    private void SpawnSacrificeShadow(int itemId, float x, float y)
     {
-        bool started = false;
-        foreach (var r in _mapSession.Reactors) started |= r.StartFadeOut();
-        return started;
+        var o = new GameObject();
+        var shadow = o.Add(new SacrificeShadow { ItemId = itemId, X = x, Y = y });
+        _world.AddChild(o);
+        _sacrificeShadows.Add(shadow);
     }
 
-    // The online optimistic start: fade now and remember the guess. The refusal
-    // relight (ApplyDropSpawn) keys on the mark, not on the fade still running, so a
-    // refusal landing after the fade finished still relights; the stage event of a
-    // landed sacrifice clears it (ApplyBossState). No fade started (the altar was
-    // already dark), no mark — a mid-fight offering's ordinary drop must not relight.
-    private void StartAltarFadeOptimistic()
+    // The shadow rests like a landed drop icon, fading by its age.
+    private void DrawSacrificeShadow(SacrificeShadow s)
     {
-        if (StartAltarFade()) _altarFadeOptimistic = true;
+        var tex = _textures[_items[s.ItemId].Image];
+        _spriteBatch.Draw(tex,
+            new Vector2(s.X - _camera.X, s.Y - _camera.Y - tex.Height / 2f), null,
+            new Color(1, 1, 1, s.Alpha), 0f, new Vector2(tex.Width / 2f, tex.Height / 2f), 1f, SpriteEffects.None, 0f);
+    }
+
+    // Finished shadows leave the world and the list (swept beside DropArt's sweep).
+    private void CollectDeadShadows()
+    {
+        for (int i = _sacrificeShadows.Count - 1; i >= 0; i--)
+            if (_sacrificeShadows[i].Owner.Dead)
+            {
+                _world.RemoveChild(_sacrificeShadows[i].Owner);
+                _sacrificeShadows.RemoveAt(i);
+            }
+    }
+
+    private bool InAltarBox(int itemId, float x, float y)
+    {
+        foreach (var r in _mapSession.Reactors)
+            if (r.Reactor.ItemId == itemId && r.Reactor.Contains(x, y)) return true;
+        return false;
     }
 
     // Would this bag drop feed an altar judge on this map (the same item, count and box
-    // the server checks)? The online fade's gate.
+    // the server checks)? The online shadow's gate.
     private bool AltarSacrificeLooks(string tab, int id, int count)
     {
         if (tab != "etc") return false;
@@ -230,11 +248,11 @@ public partial class MushTownGame
         if (judgeAltar && _mapSession.Local!.TryAltarSacrifice(_mapSession.Id, _mover.X, _mover.Y, tab, id, count))
         {
             // The fired altar starts the boss fight's wait (T-20261220213446): the
-            // local world plants the body 2 s later (T-20261221213322), its spawn and
+            // local world plants the body 1 s later (T-20261221230603), its spawn and
             // stage-1 BossState arriving with that tick like every local spawn (the
             // stage is stored, then the spawn wears it — see ApplyBossState).
             _mapSession.Local.SummonBossBody(_mapSession.Id);
-            StartAltarFade(); // the offering's fade plays while the body waits to be planted
+            SpawnSacrificeShadow(id, _mover.X, _mover.Y); // the eaten Eye fades on the ground while the body waits
             return;
         }
         var drop = _mapSession.Local!.DropItem(_mapSession.Id, _mover.X, _mover.Y, tab, DropKind.Item, id, count, state: piece?.Enhance?.Encode()); // the state is for a replay after a map change

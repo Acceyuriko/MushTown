@@ -23,7 +23,7 @@ public sealed record ShotOptions
     public string? BossFx { get; set; } // --bossfx <effect>[:<animation>]: play one WZ spine_effect child of the staged mob
     public int? BossFade { get; set; } // --bossfade <0..100>: the staged body's spawn-fade opacity percent (null = solid)
     public int? BossCastFx { get; set; } // --bosscastfx <skillId>: spawn that skill's cast effect at the staged boss's feet (the front-layer shot)
-    public int? AltarFade { get; set; } // --altarfade <0..100>: the map altar reactors' opacity percent (null = lit)
+    public int? EyeFade { get; set; } // --eyefade <0..100>: stage the eaten Eye's ground shadow at that opacity percent (null = no shadow)
     public int BossPreload { get; set; } = -1; // --bosspreload <n> (with --travel <bossMap>): hold the black beat after n preload steps
     public int Travel { get; set; } // --travel <id>: travel to that map first (the world map travel)
     public string Action { get; set; } = "stand1"; // --action

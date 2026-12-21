@@ -36,7 +36,6 @@ public partial class MushTownGame
         _drainLayers = 0;
         _bossStageMob = 0;
         _bossStage = 0;
-        _altarFadeOptimistic = false;
         _bossBarLogMob = 0;
         ClearBossSpineRigs();
     }
@@ -405,12 +404,16 @@ public partial class MushTownGame
         }
         _mobs[uid] = art;
         _world.AddChild(o);
-        if (mob == 8800102) { art.FadeIn = true; art.FadeAlpha = 0f; art.FadeElapsedMs = 0f; } // the body's 2 s spawn fade-in (T-20261221213322)
+        art.FadeIn = true; art.FadeAlpha = 0f; art.FadeElapsedMs = 0f; // every mob fades in 1 s at spawn (T-20261221230603)
         // Boss-bar locating (T-20261221213322): the spawn reached us, entered _mobs, and
         // the mob data as read — with FindBoss's own line this splits a stale export
         // (Gage missing) from a code miss. Only the Zakum body (and any Gage mob) logs.
         if (mob == 8800102 || art.Data.Gage)
             GameLog($"bossbar: spawn uid {uid} mob {mob} hp {hp}/{maxHp} gage {art.Data.Gage} color {art.Data.HpTagColor} bgcolor {art.Data.HpTagBgcolor} icon '{art.Data.GageIcon}'");
+        // Live play has no load-on-read: a Gage mob's bar pieces load now, at its spawn
+        // (T-20261221230603, the missing-bar fix) — exactly the paths Draw can ask for.
+        if (art.Data.Gage)
+            foreach (string path in BossBar.BossBarTextures(art.Data)) LoadTexture(path);
         if (art.Mob == _bossStageMob) SyncBossLook(art); // a body that arrives after its stage was told (a late joiner, a local summon) wears the stage at once
     }
 
@@ -425,9 +428,6 @@ public partial class MushTownGame
         if (e.Map != _mapSession.Id) return;
         _bossStageMob = e.MobId;
         _bossStage = e.Stage;
-        _altarFadeOptimistic = false; // a stage was told: a landed sacrifice's optimistic fade is spent, no refusal relight (P2-2b)
-        if (e.Stage == 0) // the fight ended (the body died): the altar relights for the next sacrifice
-            foreach (var r in _mapSession.Reactors) r.ResetFade();
         foreach (var m in _mobs.Values)
             if (m.Mob == e.MobId) SyncBossLook(m);
     }

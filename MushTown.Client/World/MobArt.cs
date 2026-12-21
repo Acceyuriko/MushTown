@@ -26,7 +26,7 @@ public sealed class MobArt : Component
     public float FadeAlpha = 1f; // spawn fade-in multiplier (1 = solid)
     public bool FadeIn; // while true, Update advances FadeAlpha to 1 over FadeInDurationMs
     public float FadeElapsedMs;
-    public const float FadeInDurationMs = 2000f; // the Zakum body's appearance fade (user decision 2026-12-21; the server waits the same 2 s before planting)
+    public const float FadeInDurationMs = 1000f; // every mob's spawn fade (user decision 2026-12-21, T-20261221230603; the boss server waits the same 1 s)
     public bool HitBlendOn => HitBlendMs > 0f && Data.Spine?.HitBlend is { DelayMs: > 0 } hit
         && HitBlendElapsedMs % hit.DelayMs < hit.DelayMs / 2f;
     public string Action { get; private set; } = ""; // stand, move, hit1, die1 (Spine: the WZ action name)
@@ -319,5 +319,25 @@ public sealed class DropArt : Component
             world.RemoveChild(drops[uid].Owner);
             drops.Remove(uid);
         }
+    }
+}
+
+// The local Eye shadow (T-20261221230603): the offering the altar judge ate
+// still lies on the ground 1 s, fading out, before the body fades in (the ask:
+// the drop itself fades, not vanishes at once). Local only: in no drop dict,
+// nobody can pick it up, and a refused ordinary drop replaces it.
+public sealed class SacrificeShadow : Component
+{
+    public const float FadeMs = 1000f; // the offering's ground fade (user decision 2026-12-21)
+    public int ItemId;
+    public float X;
+    public float Y;
+    public float ElapsedMs;
+    public float Alpha => Math.Max(0f, 1f - ElapsedMs / FadeMs);
+
+    public override void Update(float dt)
+    {
+        ElapsedMs += dt * 1000f;
+        if (ElapsedMs >= FadeMs) Owner.Dead = true;
     }
 }

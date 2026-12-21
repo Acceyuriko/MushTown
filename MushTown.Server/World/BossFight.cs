@@ -11,9 +11,10 @@ namespace MushTown.Server;
 // clients look at. Removing the arm mobs at stage 3 is the arms ticket's hook: it
 // reads Stage (and drives ArmKilled as each arm dies).
 //
-// Before the body exists the fight waits (T-20261221213322, user decision 2026-12-21:
-// the offering fades 2 s, then the server plants the body — no WZ delay field, this is
-// an implementation value): PendingMs counts the wait down in TickPending, the world
+// Before the body exists the fight waits (T-20261221213322, user decision 2026-12-21,
+// shortened to 1 s by T-20261221230603: the Eye fades on the ground 1 s, then the
+// server plants the body — no WZ delay field, this is an implementation value):
+// PendingMs counts the wait down in TickPending, the world
 // plants the body on the tick it runs out (BodyArrives), and only then do the stage
 // rules below apply.
 public sealed class BossFight

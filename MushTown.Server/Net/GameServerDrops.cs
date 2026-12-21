@@ -51,7 +51,7 @@ public sealed partial class GameServer
             // The altar eats a flagged sacrifice whole: no ground drop is made and none
             // is broadcast (the sender's client already took the item out of its bag).
             // The fired altar starts the boss fight's wait (T-20261220213446): the body
-            // is planted 2 s later (T-20261221213322), its spawn and the stage-1
+            // is planted 1 s later (T-20261221213322, shortened T-20261221230603), its spawn and the stage-1
             // BossState riding that tick, like every other spawn.
             if (sacrifice && tab != "" && _mobs.TryAltarSacrifice(p.map, p.x, p.y, tab, itemId, count))
             {

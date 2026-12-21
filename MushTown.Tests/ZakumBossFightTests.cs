@@ -85,22 +85,23 @@ public sealed class ZakumBossFightTests
         Assert.AreEqual(e, BossStateEvent.Decode(r));
     }
 
-    // The wait before the body is planted (T-20261221213322): TickPending reports the
-    // arrival tick exactly once when the 2 s run out, and BodyArrives opens the pool.
+    // The wait before the body is planted (T-20261221213322; 1 s since T-20261221230603):
+    // TickPending reports the arrival tick exactly once when the 1 s run out, and
+    // BodyArrives opens the pool.
     [TestMethod]
     public void Fight_Pending_ArrivesOnceAtTheFullWait()
     {
-        var fight = new BossFight(Battle, Body, bodyUid: 0, armsAlive: 8, bodyMaxHp: 0, pendingMs: 2000);
-        Assert.AreEqual(2000, fight.PendingMs);
-        Assert.IsFalse(fight.TickPending(1000));
-        Assert.IsFalse(fight.TickPending(999));
+        var fight = new BossFight(Battle, Body, bodyUid: 0, armsAlive: 8, bodyMaxHp: 0, pendingMs: 1000);
+        Assert.AreEqual(1000, fight.PendingMs);
+        Assert.IsFalse(fight.TickPending(500));
+        Assert.IsFalse(fight.TickPending(499));
         Assert.IsTrue(fight.TickPending(1), "the tick that runs the wait out");
         fight.BodyArrives(42, Pool);
         Assert.AreEqual(0, fight.PendingMs);
         Assert.AreEqual(42, fight.BodyUid);
         Assert.AreEqual(Pool, fight.BodyMaxHp);
         Assert.AreEqual(Pool, fight.BodyHp, "the pool opens full at the arrival");
-        Assert.IsFalse(fight.TickPending(2000), "the arrival happens once");
+        Assert.IsFalse(fight.TickPending(1000), "the arrival happens once");
     }
 
     // The altar starts the wait, and only the arrival tick plants the body: at full HP
@@ -117,13 +118,13 @@ public sealed class ZakumBossFightTests
         Assert.IsNull(world.SummonBossBody(Battle), "the summon only starts the wait; the spawn rides the arrival tick");
         var fight = world.FightOf(Battle);
         Assert.IsNotNull(fight);
-        Assert.AreEqual(2000, fight!.PendingMs);
+        Assert.AreEqual(1000, fight!.PendingMs);
         Assert.AreEqual(0, world.MobsOn(Battle).Count, "no body while the offering fades");
         Assert.IsNull(world.SummonBossBody(Battle), "a second summon during the wait does nothing");
 
-        for (int i = 0; i < 19; i++) world.Tick(100, new());
-        Assert.AreEqual(0, world.MobsOn(Battle).Count, "1900 ms in: still no body");
-        var arrived = world.Tick(100, new()); // 2000 ms: the arrival tick
+        for (int i = 0; i < 9; i++) world.Tick(100, new());
+        Assert.AreEqual(0, world.MobsOn(Battle).Count, "900 ms in: still no body");
+        var arrived = world.Tick(100, new()); // 1000 ms: the arrival tick
         var spawn = arrived.Spawns.Single(s => s.Mob == Body);
         Assert.AreEqual(Pool, spawn.MaxHp);
         Assert.AreEqual(Pool, spawn.Hp);
@@ -215,7 +216,7 @@ public sealed class ZakumBossFightTests
         world.EnterMap(Battle);
         Assert.IsTrue(world.TryAltarSacrifice(Battle, 10, 86, "etc", ItemData.EyeOfFire, 1));
         world.SummonBossBody(Battle);
-        var spawn = world.Tick(2000, new()).Spawns.Single(s => s.Mob == Body); // the arrival tick plants it
+        var spawn = world.Tick(1000, new()).Spawns.Single(s => s.Mob == Body); // the arrival tick plants it
         world.Events.Take<BossStateEvent>(); // the stage-1 tell is spent
 
         var body = world.Lives.Single(m => m.Uid == spawn.Uid);
@@ -240,7 +241,7 @@ public sealed class ZakumBossFightTests
         // A fresh sacrifice starts a fresh fight at full HP (after its wait again).
         Assert.IsTrue(world.TryAltarSacrifice(Battle, 10, 86, "etc", ItemData.EyeOfFire, 1));
         Assert.IsNull(world.SummonBossBody(Battle), "the fresh fight waits again before it stands");
-        var again = world.Tick(2000, new()).Spawns.Single(s => s.Mob == Body);
+        var again = world.Tick(1000, new()).Spawns.Single(s => s.Mob == Body);
         Assert.AreEqual(Pool, again.Hp);
         Assert.AreEqual(1, world.FightOf(Battle)!.Stage);
     }

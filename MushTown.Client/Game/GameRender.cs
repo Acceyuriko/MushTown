@@ -18,12 +18,16 @@ public partial class MushTownGame
 
         DrawMapBack();
 
-        // the player, each peer, each mob, pet, drop, NPC and summon: current frames, actors
-        // by feet height (lower feet draw in front); on one line by layer (ActorOrder: mob, pet, character, drop, pet on his back, NPC, summon)
+        // Z order (T-20261221230603): skill effects < the Zakum body and arms < the
+        // characters (the player, peers, pets) < the drops < the damage numbers.
+        // Plain mobs, NPCs and summons keep the actor layer under the effects.
+        // Within a bucket: by feet height (lower feet draw in front), then layer.
         int feetX = (int)Math.Floor(_mover.X), feetY = (int)Math.Floor(_mover.Y);
-        var draws = new List<(int y, ActorLayer layer, Action draw)>();
+        var draws = new List<(int y, ActorLayer layer, Action draw)>(); // plain mobs, NPCs, summons
+        var charDraws = new List<(int y, ActorLayer layer, Action draw)>(); // the player, peers and pets
+        var dropDraws = new List<(int y, ActorLayer layer, Action draw)>(); // ground drops and Eye shadows
         var chara = _save?.Slots[_slot];
-        draws.Add((feetY, ActorLayer.Avatar, () =>
+        charDraws.Add((feetY, ActorLayer.Avatar, () =>
         {
             int centerX = chara != null ? AvatarCenterX(feetX, _mover.FacingRight, chara.Skin) : feetX;
             if (_combat.Death.Dead) DrawDeath(chara);
@@ -43,8 +47,8 @@ public partial class MushTownGame
             int rx = (int)Math.Floor(r.Death.Dead ? r.Death.X : r.X);
             int ry = (int)Math.Floor(r.Death.Dead ? r.Death.GroundY : r.Y);
             var plate = r.Owner.Get<PlateArt>()!; // spawn always hangs one
-            AddPetDraws(draws, r.Owner.Get<PeerPets>()!.Views, ry); // his pets follow his feet (T-20261212142743)
-            draws.Add((ry, ActorLayer.Avatar, () =>
+            AddPetDraws(charDraws, r.Owner.Get<PeerPets>()!.Views, ry); // his pets follow his feet (T-20261212142743)
+            charDraws.Add((ry, ActorLayer.Avatar, () =>
             {
                 int centerX;
                 if (r.Death.Dead)
@@ -77,12 +81,14 @@ public partial class MushTownGame
             if (ZakumFrontLayer(m.Mob)) frontMobs.Add(uid);
             else draws.Add(((int)Math.Floor(m.Y), ActorLayer.Mob, () => DrawMob(uid, m)));
         }
-        AddPetDraws(draws, _pets, feetY); // ours; the pets of each peer are added with him above
+        AddPetDraws(charDraws, _pets, feetY); // ours; the pets of each peer are added with him above
         foreach (int uid in _drops.Keys.OrderBy(u => u))
         {
             var d = _drops[uid];
-            draws.Add(((int)Math.Floor(d.Y), ActorLayer.Drop, () => DrawDrop(d)));
+            dropDraws.Add(((int)Math.Floor(d.Y), ActorLayer.Drop, () => DrawDrop(d)));
         }
+        foreach (var s in _sacrificeShadows)
+            dropDraws.Add(((int)Math.Floor(s.Y), ActorLayer.Drop, () => DrawSacrificeShadow(s)));
         foreach (var a in _mapSession.NpcArts)
             draws.Add((a.Spawn.Cy, ActorLayer.Npc, () => DrawNpc(a)));
         foreach (var s in _effects.Summons)
@@ -94,7 +100,9 @@ public partial class MushTownGame
         DrawMapFront();
         _effects.DrawFx(_spriteBatch, _camera, _shot.NoFx, DrawAuras, _mover.X, _mover.Y, PeerAt);
         _effects.DrawHaze(_spriteBatch, _camera, _shot.NoFx); // the haze is a skill effect too: the front layer draws after it
-        foreach (int uid in frontMobs) DrawMob(uid, _mobs[uid]); // the front layer: last of the scene, under the numbers
+        foreach (int uid in frontMobs) DrawMob(uid, _mobs[uid]); // the Zakum body and arms: over the effects, under the characters
+        foreach (var draw in ActorOrder.BackToFront(charDraws)) draw(); // the player, peers and pets
+        foreach (var draw in ActorOrder.BackToFront(dropDraws)) draw(); // ground drops and the Eye shadow, topmost under the numbers
         DrawNumbers();
 
         _spriteBatch.End();
@@ -165,7 +173,7 @@ public partial class MushTownGame
         {
             if (r.Reactor.Frames.Count == 0) continue;
             var f = r.Reactor.Frames[r.Frame];
-            DrawTexture(f.Image, r.Reactor.X + f.Dx, r.Reactor.Y + f.Dy, r.Reactor.Flip, tint: new Color(1, 1, 1, r.FadeAlpha));
+            DrawTexture(f.Image, r.Reactor.X + f.Dx, r.Reactor.Y + f.Dy, r.Reactor.Flip);
         }
     }
 

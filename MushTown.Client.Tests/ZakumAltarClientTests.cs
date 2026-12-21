@@ -50,50 +50,31 @@ public sealed class ZakumAltarClientTests
         Assert.IsTrue(entry.Contains(frame.Image), "the preload enumeration carries the altar art");
     }
 
-    // A spent altar (dark, not fading) refuses a new fade (T-20261221213322 P2-2a): an
-    // offering dropped while the body stands must not relight it. After a relight
-    // (ResetFade) the next fade starts normally.
+    // The eaten Eye's ground shadow (T-20261221230603): it lies at the drop point for
+    // 1 s (half-transparent at 0.5 s, gone at 1 s, swept from the world), and a refused
+    // ordinary Eye landing in the altar box replaces it (the real drop takes its place).
     [TestMethod]
-    public void AltarFade_SpentReactorDoesNotStartFade()
-    {
-        var comp = new ReactorComp { FadeAlpha = 0f };
-
-        Assert.IsFalse(comp.StartFadeOut(), "a spent altar starts no fade");
-        Assert.AreEqual(0f, comp.FadeLeftMs);
-        Assert.AreEqual(0f, comp.FadeAlpha);
-
-        comp.ResetFade(); // a fight ended: the altar relights
-        Assert.AreEqual(1f, comp.FadeAlpha);
-        Assert.IsTrue(comp.StartFadeOut(), "a lit altar fades as before");
-        Assert.AreEqual(ReactorComp.AltarFadeMs, comp.FadeLeftMs);
-    }
-
-    // The online optimistic fade's refusal relight keys on the remembered mark, not on
-    // the fade still running (P2-2b): a refusal landing after the fade ran out still
-    // relights and spends the mark. And a spent altar starts no fade and leaves no mark.
-    [TestMethod]
-    public void AltarFade_LateRefusalRelightsAndClearsTheMark()
+    public void EyeShadow_FadesAndTheRefusalDropReplacesIt()
     {
         using var game = GameInBattleMap();
-        var session = TestGame.Get<MapSession>(game, "_mapSession");
-        var comp = session.Reactors.Single();
+        var shadows = TestGame.Get<List<SacrificeShadow>>(game, "_sacrificeShadows");
 
-        comp.FadeAlpha = 0f; // the altar is already spent (its body stands)
-        TestGame.Call(game, "StartAltarFadeOptimistic");
-        Assert.AreEqual(0f, comp.FadeLeftMs, "no fade starts on a spent altar");
-        Assert.IsFalse(TestGame.Get<bool>(game, "_altarFadeOptimistic"), "no fade, no mark");
+        TestGame.Call(game, "SpawnSacrificeShadow", ItemData.EyeOfFire, 10f, 86f);
+        Assert.AreEqual(1, shadows.Count);
+        var shadow = shadows[0];
+        shadow.Update(0.5f);
+        Assert.AreEqual(0.5f, shadow.Alpha, 0.001f, "half-way through the 1 s ground fade");
+        Assert.IsFalse(shadow.Owner.Dead);
+        shadow.Update(0.5f);
+        Assert.IsTrue(shadow.Owner.Dead, "gone at 1 s");
+        TestGame.Call(game, "CollectDeadShadows");
+        Assert.AreEqual(0, shadows.Count, "the sweep takes the finished shadow");
 
-        comp.ResetFade();
-        TestGame.Call(game, "StartAltarFadeOptimistic");
-        Assert.IsTrue(TestGame.Get<bool>(game, "_altarFadeOptimistic"));
-        Assert.AreEqual(ReactorComp.AltarFadeMs, comp.FadeLeftMs);
-
-        comp.FadeLeftMs = 0f; // the fade ran out before the refusal landed
-        comp.FadeAlpha = 0f;
+        TestGame.Call(game, "SpawnSacrificeShadow", ItemData.EyeOfFire, 10f, 86f);
+        Assert.AreEqual(1, shadows.Count);
         TestGame.Call(game, "ApplyDropSpawn", 910001, 10f, 86f, 10f, 86f, "etc", DropKind.Item,
             ItemData.EyeOfFire, 1, 1L, false, null, -1);
-        Assert.AreEqual(1f, comp.FadeAlpha, "the late refusal relights the altar");
-        Assert.IsFalse(TestGame.Get<bool>(game, "_altarFadeOptimistic"), "the refusal spends the mark");
+        Assert.AreEqual(0, shadows.Count, "the refused real drop replaces the shadow");
     }
 
     // A map without reactors loads with an empty list and no comps (every other map).

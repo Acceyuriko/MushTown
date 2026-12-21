@@ -743,6 +743,7 @@ public partial class MushTownGame : Game
         _effects.SpawnImpacts(); // a ball that arrived explodes (before the sweep takes it away)
         MobArt.CollectDead(_mobs, _world, _markStacks, _mobDots);
         DropArt.CollectDead(_drops, _world);
+        CollectDeadShadows();
         PoolSweep.CollectDead(_numbers, _world, _numberPool);
         _effects.CollectDead();
         if (_mover.JumpSfx) PlaySfx("jump");

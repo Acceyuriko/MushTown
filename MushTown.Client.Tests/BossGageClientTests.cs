@@ -42,10 +42,10 @@ public sealed class BossGageClientTests
         Assert.IsNull(TestGame.Call(game, "FindBoss"), "a dead body leaves no bar (the arm does not take over)");
     }
 
-    // The body's spawn fade-in (T-20261221213322): transparent at the spawn frame,
-    // solid after 2 s; arms (their own ticket) never fade.
+    // Every mob's spawn fade-in (T-20261221230603): transparent at the spawn frame,
+    // half after 0.5 s, solid after 1 s — the body, an arm and a plain mob alike.
     [TestMethod]
-    public void Spawn_FadeIn_BodyOnly()
+    public void Spawn_FadeIn_AllMobs()
     {
         _ = AssetsDir();
         UiWindow.List.Clear();
@@ -55,18 +55,43 @@ public sealed class BossGageClientTests
 
         TestGame.Call(game, "ApplySpawn", 900020, 8800102, 500f, 86f, 56_700_000_000L, 56_700_000_000L);
         TestGame.Call(game, "ApplySpawn", 900021, 8800103, 100f, 86f, 10_500_000_000L, 10_500_000_000L);
+        TestGame.Call(game, "ApplySpawn", 900022, 100000, 300f, 86f, 1000L, 1000L); // a snail: a plain mob
         var mobs = TestGame.Get<Dictionary<int, MobArt>>(game, "_mobs");
 
-        Assert.AreEqual(0f, mobs[900020].FadeAlpha);
-        Assert.IsTrue(mobs[900020].FadeIn);
-        mobs[900020].Update(1f);
-        Assert.AreEqual(0.5f, mobs[900020].FadeAlpha, 0.001f, "half-way through the 2 s fade");
-        mobs[900020].Update(1f);
-        Assert.AreEqual(1f, mobs[900020].FadeAlpha);
-        Assert.IsFalse(mobs[900020].FadeIn);
+        foreach (int uid in new[] { 900020, 900021, 900022 })
+        {
+            Assert.AreEqual(0f, mobs[uid].FadeAlpha, $"uid {uid}: transparent at spawn");
+            Assert.IsTrue(mobs[uid].FadeIn, $"uid {uid}");
+            mobs[uid].Update(0.5f);
+            Assert.AreEqual(0.5f, mobs[uid].FadeAlpha, 0.001f, $"uid {uid}: half-way at 0.5 s");
+            mobs[uid].Update(0.5f);
+            Assert.AreEqual(1f, mobs[uid].FadeAlpha, $"uid {uid}: solid at 1 s");
+            Assert.IsFalse(mobs[uid].FadeIn, $"uid {uid}");
+        }
+    }
 
-        Assert.AreEqual(1f, mobs[900021].FadeAlpha, "arms do not fade in");
-        Assert.IsFalse(mobs[900021].FadeIn);
+    // Live play never load-on-reads (T-20261221230603): the bar's fixed pieces must be
+    // in the startup HudFiles list, or every stroke draws the 1x1 transparent fallback
+    // and the bar is invisible in a real game (shots load on read, so they never saw it).
+    [TestMethod]
+    public void BossBar_FixedPieces_InHudFiles()
+    {
+        var files = (string[])typeof(MushTownGame).GetField("HudFiles", BindingFlags.NonPublic | BindingFlags.Static)!.GetValue(null)!;
+        var expected = new List<string> { "mobgage/frame.png", "mobgage/left.png", "mobgage/mid.png", "mobgage/right.png" };
+        for (int d = 0; d <= 9; d++) expected.Add($"mobgage/number_{d}.png");
+        foreach (string f in expected) CollectionAssert.Contains(files, f, $"HudFiles is missing {f}");
+    }
+
+    // The per-mob pieces ApplySpawn loads: same paths and conditions as the draw side.
+    [TestMethod]
+    public void BossBarTextures_BodyData_ThreePaths()
+    {
+        var data = new MobData { Gage = true, HpTagColor = 4, HpTagBgcolor = 5, GageIcon = "ui/boss_icon_1.png" };
+        CollectionAssert.AreEqual(
+            new[] { "ui/boss_icon_1.png", "ui/mobgage/gage_5_bg.png", "ui/mobgage/gage_4_fill.png" },
+            BossBar.BossBarTextures(data));
+        Assert.AreEqual(0, BossBar.BossBarTextures(new MobData { Gage = true }).Count,
+            "no icon and no colour codes: nothing to load");
     }
 
     // The front layer (T-20261221213322) is the Zakum body and arms only: a plain

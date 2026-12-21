@@ -22,6 +22,12 @@ public partial class MushTownGame
         "hud_qslot.png", "hud_qslot_sel.png",
         "hud_coin.png", "hud_stathilong.png", "hud_statx.png",
         "party_head_graduation.png", "party_head_bar.png", "party_head_gauge.png",
+        // The MobGage fixed pieces (T-20261221230603): live play never load-on-reads,
+        // so without these the top bar drew 1x1 transparent fallbacks and was invisible.
+        "mobgage/frame.png", "mobgage/left.png", "mobgage/mid.png", "mobgage/right.png",
+        "mobgage/number_0.png", "mobgage/number_1.png", "mobgage/number_2.png", "mobgage/number_3.png",
+        "mobgage/number_4.png", "mobgage/number_5.png", "mobgage/number_6.png", "mobgage/number_7.png",
+        "mobgage/number_8.png", "mobgage/number_9.png",
     };
     private readonly Dictionary<int, ItemData> _items = new();
     private readonly Dictionary<int, SetData> _sets = new(); // assets/set/<id>.json, loaded with the items

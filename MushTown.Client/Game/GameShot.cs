@@ -17,8 +17,14 @@ public partial class MushTownGame
         StartLocalWorld();
         foreach (var m in _mobs.Values)
             if (m.Spine == null) InitBodyWidth(m); // the shot poses skills before its first world draw
-        if (_shot.AltarFade is { } altarPct) // the staged altar-fade moment (the live fade ticks in ReactorComp.Update)
-            foreach (var r in _mapSession.Reactors) { r.FadeAlpha = altarPct / 100f; r.FadeLeftMs = 0f; }
+        if (_shot.EyeFade is { } eyePct && _mapSession.Reactors.Count > 0) // the staged eaten-Eye shadow (the live fade ticks in SacrificeShadow.Update)
+        {
+            var altar = _mapSession.Reactors[0].Reactor;
+            var ground = SceneMath.GroundBelow(_mapSession.Map.Footholds, altar.X, altar.Y)
+                ?? throw new InvalidDataException("--eyefade: no ground under the altar");
+            SpawnSacrificeShadow(ItemData.EyeOfFire, altar.X, SceneMath.FootholdY(ground, altar.X));
+            _sacrificeShadows[^1].ElapsedMs = SacrificeShadow.FadeMs * (100 - eyePct) / 100f;
+        }
         if (_shot.Screen == "settingsrates") _mapSession.Local!.Rates = WorldRates.Default;
         if (_shot.Job != 0) { _save ??= new SaveData(); (_save.Slots[_slot] ??= DemoChara()).Job = _shot.Job; } // --job on a stat shot: the demo plays that class
         if (_shot.CdSkip > 0) _save!.Slots[_slot]!.AbilityLines = new List<AbilityLine> { new() { Kind = AbilityKind.CooldownSkip, Value = _shot.CdSkip, Grade = PotentialGrade.Legendary } };
@@ -833,6 +839,7 @@ public partial class MushTownGame
             SpawnCastFx(castFx, atBoss.X, atBoss.Y, true);
             if (_effects.Fx.Count > 0) _effects.Fx[0].Frame = 5; // mid-effect, like the skill pose's frozen frame
         }
+        if (_shot.Drop) PoseDropZ(); // the layer shot: a bag drop at the player's feet beside the boss pose
         int ms = _shot.SpineMs ?? 0;
         if (ms > 0) m.Update(ms / 1000f);
         bool removed = m.Owner.Dead;

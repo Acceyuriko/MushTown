@@ -634,15 +634,15 @@ public sealed class MobWorld
     // without it is undefined behaviour.
     public bool AltarSummoned(int map) => _altarSummoned.Contains(map);
 
-    // How long the altar waits before the body is planted (user decision 2026-12-21:
-    // the offering fades 2 s, then the boss fades in; WZ has no delay field, so this
-    // is an implementation value, not a WZ number. The clients run the same 2 s fades
-    // from the same beat.)
-    private const int BossAppearMs = 2000;
+    // How long the altar waits before the body is planted (user decision 2026-12-21,
+    // shortened to 1 s 2026-12-21 by T-20261221230603: the Eye fades on the ground 1 s,
+    // then the boss fades in; WZ has no delay field, so this is an implementation
+    // value, not a WZ number. The clients run the same 1 s fades from the same beat.)
+    private const int BossAppearMs = 1000;
 
     // The altar's boss body (the mark's reader, T-20261220213446): registers the fight
-    // as awaiting its body (T-20261221213322: planted 2 s later, in Tick, so the altar
-    // fade plays first and nobody can hit a body that is not on screen yet). On the
+    // as awaiting its body (T-20261221213322: planted 1 s later, in Tick, so the Eye's
+    // ground fade plays first and nobody can hit a body that is not on screen yet). On the
     // arrival tick Tick plants the map's BossMobId body at full HP on the ground under
     // the altar anchor (the first reactor's spot; WZ has no boss spawn point, so the
     // altar's own ground is the inferred place), raises the stage-1 BossStateEvent and
