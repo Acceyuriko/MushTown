@@ -120,7 +120,7 @@ public sealed class BossSpineExportTests
         Assert.AreEqual(8800102, mob.MobId);
         Assert.AreEqual("Chaos Zakum", mob.Name);
         Assert.AreEqual(180, mob.Level);
-        Assert.AreEqual(2100000000, mob.MaxHp);
+        Assert.AreEqual(56_700_000_000L, mob.MaxHp);
         Assert.IsTrue(mob.Boss);
         Assert.AreEqual(0, mob.Actions.Count, "Spine mobs do not carry per-frame actions");
         Assert.IsNotNull(mob.Spine);

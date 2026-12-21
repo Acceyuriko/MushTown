@@ -10,6 +10,7 @@ using MushTown.Exporter;
 //   spine    <skel-file> [bone]              print a .skel rig's bones, slots, and timelines
 //   spinebake [id|all]                       bake ClassSelect rigs to assets/spine/
 //   spineboss [id|all|scan] [OutDir]         export one 2.1 Boss rig, the BossSpineIds set, or scan every mob rig
+//   zakum    [OutDir]                        export Chaos Zakum map 280030000, body/arms/summons, and assets/mobskill.json
 //   uipng    [Category] <node-path> <out.png>   save one canvas as png
 //   export   [DataDir] [OutDir]               export map + character assets
 //   sound    [OutDir]                        export only the sounds
@@ -269,6 +270,10 @@ switch (cmd)
 
     case "spineboss":
         Environment.ExitCode = Export.RunBossSpine(args.Length > 1 ? args[1] : "8800102", Arg(2, ExporterPaths.OutDir)) ? 0 : 1;
+        return;
+
+    case "zakum":
+        Environment.ExitCode = Export.RunZakum(Arg(1, ExporterPaths.OutDir)) ? 0 : 1;
         return;
 
     case "uipng":

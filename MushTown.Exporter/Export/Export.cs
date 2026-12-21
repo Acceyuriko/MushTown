@@ -18,6 +18,23 @@ public static partial class Export
     public static bool RunMedals(string outDir) =>
         ExportHonorMedals(WzRoot.LoadCategory(ExporterPaths.DataDir, "Item"), WzRoot.LoadCategory(ExporterPaths.DataDir, "String"), outDir);
 
+    // Chaos Zakum data & art only (T-20261220213443): map 280030000, body 8800102,
+    // arms 8800103..8800110, normal-frame summons/regen, and assets/mobskill.json.
+    public static bool RunZakum(string outDir)
+    {
+        var baseRoot = WzRoot.LoadBase(ExporterPaths.DataDir, packs: true);
+        var str = WzRoot.LoadCategory(ExporterPaths.DataDir, "String");
+        var saved = new HashSet<string>();
+        var map = ExportMap(baseRoot, 280030000, outDir, saved);
+        if (map == null) return false;
+        WriteJson(Path.Combine(outDir, "maps", $"{map.MapId}.json"), map);
+        foreach (int mobId in ZakumSpineIds)
+            if (!ExportBossSpine(baseRoot, str, mobId, outDir)) return false;
+        foreach (int mobId in ZakumMobIds)
+            if (!ExportMob(baseRoot, str, mobId, outDir, saved, includeMeta: true)) return false;
+        return ExportMobSkills(baseRoot, ZakumSpineIds.Concat(ZakumMobIds), outDir);
+    }
+
     // The six Arcane Symbols only (T-20261114000523): assets/item/1712001..6.json + icons, no other step.
     public static bool RunSymbols(string outDir) =>
         ExportSymbols(WzRoot.LoadCategory(ExporterPaths.DataDir, "Character"), WzRoot.LoadCategory(ExporterPaths.DataDir, "String"), outDir);
@@ -191,6 +208,19 @@ public static partial class Export
                 Environment.ExitCode = 1;
                 return;
             }
+        }
+        foreach (int mobId in ZakumMobIds)
+        {
+            if (!ExportMob(mob, str, mobId, outDir, saved, includeMeta: true))
+            {
+                Environment.ExitCode = 1;
+                return;
+            }
+        }
+        if (!ExportMobSkills(baseRoot, ZakumSpineIds.Concat(ZakumMobIds), outDir))
+        {
+            Environment.ExitCode = 1;
+            return;
         }
         var effect = WzRoot.LoadCategory(dataDir, "Effect");
         if (!ExportDamageSkin(effect, outDir))

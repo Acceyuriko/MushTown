@@ -12,7 +12,7 @@ namespace MushTown.Exporter;
 // outlink and records the page it replaces.
 public static partial class Export
 {
-    public static readonly int[] BossSpineIds = { 8800102, 8240130, 8240131, 8240147, 9400075, 9402204, 8881000, 9402270, 9410866, 9410867, 9410868 };
+    public static readonly int[] BossSpineIds = { 8800102, 8800103, 8800104, 8800105, 8800106, 8800107, 8800108, 8800109, 8800110, 8240130, 8240131, 8240147, 9400075, 9402204, 8881000, 9402270, 9410866, 9410867, 9410868 };
 
     public static bool RunBossSpine(string id, string outDir)
     {
@@ -234,7 +234,7 @@ public static partial class Export
         }
         var data = rig.Data;
         var atlas = rig.Atlas;
-        data.NoFlip = info.Nodes["noFlip"]?.GetValueEx<int>(0) != 0;
+        data.NoFlip = Flag(info, "noFlip");
         foreach (var action in mob.Nodes.Cast<Wz_Node>())
         {
             if (action.Nodes["aniName"]?.Value is not string aniName) continue;
@@ -331,17 +331,18 @@ public static partial class Export
             Name = mobName,
             Level = Int(info, "level", 0),
             ElemAttr = info.Nodes["elemAttr"]?.GetValueEx<string>("") ?? "",
-            MaxHp = Int(info, "maxHP", 0),
-            MaxMp = Int(info, "maxMP", 0),
+            MaxHp = ResolveMaxHp(mobId, Long(info, "maxHP", 0)),
+            MaxMp = Long(info, "maxMP", 0),
             Def = Int(info, "PDRate", 0) / 100.0,
-            Exp = Int(info, "exp", 0),
+            Exp = Long(info, "exp", 0),
             Acc = Int(info, "acc", 0),
-            Touch = Int(info, "PADamage", 0),
+            Touch = Long(info, "PADamage", 0),
             Speed = 100 + Int(info, "speed", 0),
             Aggro = 0, // bosses stand their ground; no chase range
             Boss = Int(info, "boss", 0) != 0,
             Spine = spine,
         };
+        FillMobMeta(mob, info, mobData);
         WriteJson(Path.Combine(outDir, "mob", $"{mobId}.json"), mobData);
 
         int regions = 0, meshes = 0, skinned = 0, boxes = 0;

@@ -62,6 +62,24 @@ public sealed class MapInfo
 
     // WZ info/barrierArc: the Arcane Power the map asks for (0 = none).
     public int BarrierArc { get; set; }
+
+    // Boss field metadata from WZ info (omitted when default so normal map JSONs stay unchanged).
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public int BossMobId { get; set; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public int FieldType { get; set; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public int ForcedReturn { get; set; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool ReviveCurFieldOfNoTransfer { get; set; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public int ReviveX { get; set; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public int ReviveY { get; set; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public int ReviveNotDamagedMs { get; set; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public int ConsumeItemCoolTime { get; set; }
 }
 
 // WZ miniMap node: the canvas plus the world rect it covers. The rect's
@@ -268,13 +286,49 @@ public sealed class MobData
     public int Speed { get; set; } // walk px/s (100 + the WZ speed percent)
     public int Aggro { get; set; } // chase range in x px (0 = never chases)
     public bool Boss { get; set; } // a boss: long grave, fat purse, wide touch, HP bar
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool NoFlip { get; set; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public long Mad { get; set; } // WZ info/MADamage
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public double MDef { get; set; } // WZ info/MDRate/100
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public int Eva { get; set; } // WZ info/eva
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public int HpRecovery { get; set; } // WZ info/hpRecovery
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public int MpRecovery { get; set; } // WZ info/mpRecovery
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool FirstAttack { get; set; } // WZ info/firstAttack
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public int MbookId { get; set; } // WZ info/mbookID
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public int RemoveAfter { get; set; } // WZ info/removeAfter (seconds)
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool HideHp { get; set; } // WZ info/hideHP
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool HideName { get; set; } // WZ info/hideName
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public int FixedBodyAttackDamageR { get; set; } // WZ info/fixedBodyAttackDamageR
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public List<int>? Revive { get; set; } // WZ info/revive/*
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public MobSelfDestruction? SelfDestruction { get; set; } // WZ info/selfDestruction
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public List<MobAttackDef>? Attacks { get; set; } // WZ info/attack/*
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public List<MobSkillRef>? Skills { get; set; } // WZ info/skill/*
     public List<MobAction> Actions { get; set; } = new();
     public MobSpine? Spine { get; set; } // optional Spine rig; null for the normal per-frame path
 
     // The idle action: stand whenever the mob has one (a single picture stands
-    // still), else move. A paused mob must not look like it is crawling.
+    // still), else move, else fly (e.g. Chaos Puco/Punco/Cuzco/Opachu).
     [JsonIgnore]
-    public string Idle => Spine != null ? Spine.Idle : (Actions.FirstOrDefault(a => a.Name == "stand") is { } ? "stand" : "move");
+    public string Idle => Spine != null ? Spine.Idle
+        : Actions.Any(a => a.Name == "stand") ? "stand"
+        : Actions.Any(a => a.Name == "move") ? "move"
+        : Actions.Any(a => a.Name == "fly") ? "fly"
+        : "move";
 
     // The body height over the feet: the Spine rig's height, or the idle frame's origin.
     // Floors, marks and hit points all read this instead of a current action's frame.
@@ -287,6 +341,117 @@ public sealed class MobData
             return Actions.FirstOrDefault(a => a.Name == Idle)?.Frames.FirstOrDefault()?.OriginY ?? 0;
         }
     }
+}
+
+public sealed class MobSelfDestruction
+{
+    public int Action { get; set; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public int RemoveAfter { get; set; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public long Hp { get; set; }
+}
+
+// One entry of WZ Mob/<id>.img/info/attack/<idx>, enriched with timing/range
+// metadata from the corresponding attack<Action>/info node when present.
+public sealed class MobAttackDef
+{
+    public int Index { get; set; }
+    public int Action { get; set; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public int Type { get; set; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public int AttackRatio { get; set; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public int Cooltime { get; set; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public int ConMp { get; set; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool Magic { get; set; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool FixAttack { get; set; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public int FixDamR { get; set; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool Knockback { get; set; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public int IgnoreStance { get; set; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool DoFirst { get; set; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool StopByBind { get; set; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public string ElemAttr { get; set; } = "";
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public int Disease { get; set; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public int Level { get; set; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public MobCallSkill? CallSkill { get; set; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public int AttackAfter { get; set; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public int RandDelayAttack { get; set; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool ClearAreaWarningOnBind { get; set; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool OnlyFsm { get; set; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public MobAttackRange? Range { get; set; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? Speak { get; set; }
+}
+
+public sealed class MobCallSkill
+{
+    public int Skill { get; set; }
+    public int Level { get; set; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public int Delay { get; set; }
+}
+
+// An all-zero rect (lt/rb = 0,0) may be a WZ empty placeholder; check bounds before using it as a hit area.
+public sealed class MobAttackRange
+{
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public int? LtX { get; set; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public int? LtY { get; set; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public int? RbX { get; set; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public int? RbY { get; set; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public int? SpX { get; set; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public int? SpY { get; set; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public int R { get; set; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public int Start { get; set; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public int AreaCount { get; set; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public int AttackCount { get; set; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public int Reverse { get; set; }
+}
+
+// One entry of WZ Mob/<id>.img/info/skill/<idx>.
+public sealed class MobSkillRef
+{
+    public int Skill { get; set; }
+    public int Level { get; set; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public int Action { get; set; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public int EffectAfter { get; set; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public int SkillAfter { get; set; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public int SkillForbid { get; set; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool OnlyFsm { get; set; }
 }
 
 // One exported Spine 2.1 mob: the rig it draws with, its WZ action names and

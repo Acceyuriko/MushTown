@@ -96,7 +96,8 @@ public class NodestoneTests
         Assert.IsTrue(Directory.Exists(Path.Combine(Root, "assets", "mob")), "needs exported assets (run: dotnet run --project MushTown.Exporter -- export)");
         var mobs = Directory.GetFiles(Path.Combine(Root, "assets", "mob"), "*.json")
             .Select(f => JsonSerializer.Deserialize<MobData>(File.ReadAllText(f))!)
-            .Where(m => m.Level >= 200).ToList();
+            // Exclude bosses and hidden-HP field summons (e.g. 8800117 Fury's Flame).
+            .Where(m => m.Level >= 200 && !m.Boss && !m.HideHp).ToList();
         CollectionAssert.Contains(mobs.Select(m => m.MobId).ToList(), HappyErda);
         foreach (var mob in mobs)
         {

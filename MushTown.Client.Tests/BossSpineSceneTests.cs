@@ -109,4 +109,30 @@ public sealed class BossSpineSceneTests
         Assert.AreEqual("Stand1", mob.Spine!.AnimationName);
         game.RunOneFrame(); // draws; a phase-specific attachment may be hidden
     }
+
+    [TestMethod]
+    public void AllChaosZakumMobs_LoadThroughGameMobs()
+    {
+        _ = AssetsDir();
+        UiWindow.List.Clear();
+        using var game = new MushTownGame(new ShotOptions(), false, null);
+        TestGame.EmptyInput(game);
+        game.RunOneFrame();
+
+        var ids = new[] { 8800102 }
+            .Concat(Enumerable.Range(8800103, 8))
+            .Concat(Enumerable.Range(8800111, 6))
+            .Concat(new[] { 8800117, 8800118, 8800120 })
+            .Concat(Enumerable.Range(8800130, 8));
+        foreach (int id in ids)
+        {
+            var data = (MushTown.Shared.MobData)TestGame.Call(game, "LoadMob", id)!;
+            Assert.AreEqual(id, data.MobId);
+            if (id is >= 8800102 and <= 8800110)
+            {
+                Assert.IsNotNull(data.Spine, $"mob {id} should have Spine");
+                Assert.IsTrue(data.MaxHp > int.MaxValue, $"mob {id} HP should exceed int.MaxValue");
+            }
+        }
+    }
 }

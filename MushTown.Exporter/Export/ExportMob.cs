@@ -31,6 +31,42 @@ public static partial class Export
         [5130108] = ("5130108", 300), // Miner Zombie (211041700, the return map of 807300100); aggro is a feel number
     };
 
+    // Chaos Zakum Spine mobs (body + 8 arms), shared by RunZakum and Export.Run.
+    public static readonly int[] ZakumSpineIds =
+    {
+        8800102, 8800103, 8800104, 8800105, 8800106, 8800107, 8800108, 8800109, 8800110,
+    };
+
+    // Normal-frame Chaos Zakum mobs (petrified regeneration, statues, split
+    // spawn, flames, stone wall). Kept separate from Mobs so map life checks
+    // remain scoped to field-spawnable mobs.
+    // 8800116 (Chaos Pachu) is referenced by 8800115/info/revive (x2).
+    public static readonly int[] ZakumMobIds =
+    {
+        8800111, 8800112, 8800113, 8800114, 8800115, 8800116, // statues + split
+        8800117, 8800120, // Fury's Flame (stage 1 -> revive stage 2)
+        8800118, // Stone Wall
+        8800130, 8800131, 8800132, 8800133, 8800134, 8800135, 8800136, 8800137, // Petrified Regeneration
+    };
+
+    // Wiki-verified Chaos Zakum HP overrides (user decision 2026-12-20; WZ
+    // stores Int32-capped 2,100,000,000 / 2,099,999,999 and no finalmaxHP).
+    private static readonly Dictionary<int, long> MobHpOverrides = new()
+    {
+        [8800102] = 56_700_000_000L, // Chaos Zakum body (56.7B)
+        [8800103] = 10_500_000_000L, // Chaos Zakum Arm 1 (10.5B)
+        [8800104] = 10_500_000_000L, // Chaos Zakum Arm 2 (10.5B)
+        [8800105] = 10_500_000_000L, // Chaos Zakum Arm 3 (10.5B)
+        [8800106] = 10_500_000_000L, // Chaos Zakum Arm 4 (10.5B)
+        [8800107] = 10_500_000_000L, // Chaos Zakum Arm 5 (10.5B)
+        [8800108] = 10_500_000_000L, // Chaos Zakum Arm 6 (10.5B)
+        [8800109] = 10_500_000_000L, // Chaos Zakum Arm 7 (10.5B)
+        [8800110] = 10_500_000_000L, // Chaos Zakum Arm 8 (10.5B)
+    };
+
+    public static long ResolveMaxHp(int mobId, long wzMaxHp) =>
+        MobHpOverrides.TryGetValue(mobId, out long hp) ? hp : wzMaxHp;
+
     // A mob is a Boss when its WZ info/boss is set. Mobs without their own art
     // image use the twin art from the Mobs table; an id with its own image
     // (a Boss) is looked up directly.
@@ -46,12 +82,14 @@ public static partial class Export
     // Frames sort by number (die1 starts at 1, not 0). Each frame carries its
     // own origin: the client puts that pixel on the mob's feet (the frames of
     // one action are cropped differently).
-    private static bool ExportMob(WzRoot mob, WzRoot str, int mobId, string outDir, HashSet<string> saved)
+    private static bool ExportMob(WzRoot mob, WzRoot str, int mobId, string outDir, HashSet<string> saved, bool includeMeta = false)
     {
-        var img = mob.Find($@"Mob\{Mobs[mobId].art}.img");
+        string art = Mobs.TryGetValue(mobId, out var entry) ? entry.art : mobId.ToString();
+        int aggro = Mobs.TryGetValue(mobId, out entry) ? entry.aggro : 0;
+        var img = mob.Find($@"Mob\{art}.img");
         if (img == null)
         {
-            Console.WriteLine($"mob {mobId}: art {Mobs[mobId].art}.img not found");
+            Console.WriteLine($"mob {mobId}: art {art}.img not found");
             return false;
         }
         string mobName = str.Find($@"Mob.img\{mobId}\name")?.GetValueEx<string>("") ?? "";
@@ -66,7 +104,7 @@ public static partial class Export
             Console.WriteLine($"mob {mobId}: no info node");
             return false;
         }
-        int maxHp = Int(info, "maxHP", 0);
+        long maxHp = ResolveMaxHp(mobId, Long(info, "maxHP", 0));
         if (maxHp <= 0)
         {
             Console.WriteLine($"mob {mobId}: bad maxHP");
@@ -79,15 +117,16 @@ public static partial class Export
             Level = Int(info, "level", 0),
             ElemAttr = info.Nodes["elemAttr"]?.GetValueEx<string>("") ?? "",
             MaxHp = maxHp,
-            MaxMp = Int(info, "maxMP", 0),
+            MaxMp = Long(info, "maxMP", 0),
             Def = Int(info, "PDRate", 0) / 100.0,
-            Exp = Int(info, "exp", 0),
+            Exp = Long(info, "exp", 0),
             Acc = Int(info, "acc", 0),
-            Touch = Int(info, "PADamage", 0),
+            Touch = Long(info, "PADamage", 0),
             Speed = 100 + Int(info, "speed", 0),
-            Aggro = Mobs[mobId].aggro,
+            Aggro = aggro,
             Boss = Int(info, "boss", 0) != 0
         };
+        if (includeMeta) FillMobMeta(img, info, data);
         foreach (Wz_Node action in img.Nodes)
         {
             if (action.Text == "info") continue;
@@ -132,8 +171,7 @@ public static partial class Export
             }
             data.Actions.Add(outAction);
         }
-        // W8 plays the idle (stand, or move when the mob has no stand, like
-        // the blue snail), hit1 (flinch), die1 (death); W12 AI drives move.
+        // W8 plays the idle (stand, move, or fly), hit1 (flinch), die1 (death); W12 AI drives move.
         foreach (string need in new[] { "hit1", "die1" })
             if (!data.Actions.Any(a => a.Name == need))
             {
@@ -148,6 +186,236 @@ public static partial class Export
         Console.WriteLine($"mob {mobId}: " +
             string.Join(", ", data.Actions.Select(a => $"{a.Name} x{a.Frames.Count}")));
         WriteJson(Path.Combine(outDir, "mob", $"{mobId}.json"), data);
+        return true;
+    }
+
+    // Populate boss/summon combat metadata from WZ info, attack, skill, and
+    // attack<Action>/info nodes. Kept opt-in so ordinary field mob JSONs stay unchanged.
+    private static void FillMobMeta(Wz_Node img, Wz_Node info, MobData data)
+    {
+        data.NoFlip = Flag(info, "noFlip");
+        data.Mad = Long(info, "MADamage", 0);
+        data.MDef = Int(info, "MDRate", 0) / 100.0;
+        data.Eva = Int(info, "eva", 0);
+        data.HpRecovery = Int(info, "hpRecovery", 0);
+        data.MpRecovery = Int(info, "mpRecovery", 0);
+        data.FirstAttack = Flag(info, "firstAttack");
+        data.MbookId = Int(info, "mbookID", 0);
+        data.RemoveAfter = Int(info, "removeAfter", 0);
+        data.HideHp = Flag(info, "hideHP");
+        data.HideName = Flag(info, "hideName");
+        data.FixedBodyAttackDamageR = Int(info, "fixedBodyAttackDamageR", 0);
+
+        if (info.Nodes["revive"] is { } reviveNode)
+        {
+            var revive = reviveNode.Nodes.Cast<Wz_Node>()
+                .Where(n => int.TryParse(n.Text, out _))
+                .OrderBy(n => int.Parse(n.Text))
+                .Select(n => n.GetValueEx<int>(0))
+                .Where(id => id > 0)
+                .ToList();
+            if (revive.Count > 0) data.Revive = revive;
+        }
+
+        if (info.Nodes["selfDestruction"] is { } sdNode)
+        {
+            data.SelfDestruction = new MobSelfDestruction
+            {
+                Action = Int(sdNode, "action", 0),
+                RemoveAfter = Int(sdNode, "removeAfter", 0),
+                Hp = Long(sdNode, "hp", 0),
+            };
+        }
+
+        if (info.Nodes["attack"] is { } atkRoot)
+        {
+            var attacks = new List<MobAttackDef>();
+            foreach (var a in atkRoot.Nodes.Cast<Wz_Node>()
+                .Where(n => int.TryParse(n.Text, out _))
+                .OrderBy(n => int.Parse(n.Text)))
+            {
+                int idx = int.Parse(a.Text);
+                int action = Int(a, "action", idx + 1);
+                var def = new MobAttackDef
+                {
+                    Index = idx,
+                    Action = action,
+                    Type = Int(a, "type", 0),
+                    AttackRatio = Int(a, "attackRatio", 0),
+                    Cooltime = Int(a, "cooltime", 0),
+                    ConMp = Int(a, "conMP", 0),
+                    Magic = Flag(a, "magic"),
+                    FixAttack = Flag(a, "fixAttack"),
+                    FixDamR = Int(a, "fixDamR", 0),
+                    Knockback = Flag(a, "knockback"),
+                    IgnoreStance = Int(a, "ignoreStance", 0),
+                    DoFirst = Flag(a, "doFirst"),
+                    StopByBind = Flag(a, "stopByBind"),
+                    ElemAttr = Str(a, "elemAttr"),
+                    Disease = Int(a, "disease", 0),
+                    Level = Int(a, "level", 0),
+                };
+                if ((a.Nodes["callSkillWithData"] ?? a.Nodes["callSkill"]) is { } callNode)
+                {
+                    int cSkill = Int(callNode, "skill", 0);
+                    int cLevel = Int(callNode, "level", 0);
+                    if (cSkill > 0 && cLevel > 0)
+                        def.CallSkill = new MobCallSkill { Skill = cSkill, Level = cLevel, Delay = Int(callNode, "delay", 0) };
+                }
+                if (img.Nodes[$"attack{action}"] is { } actionNode)
+                {
+                    if (actionNode.Nodes["info"] is { } aInfo)
+                    {
+                        def.AttackAfter = Int(aInfo, "attackAfter", 0);
+                        def.RandDelayAttack = Int(aInfo, "randDelayAttack", 0);
+                        def.ClearAreaWarningOnBind = Flag(aInfo, "clearAreaWarningOnBind");
+                        def.OnlyFsm = Flag(aInfo, "onlyFsm");
+                        if (aInfo.Nodes["range"] is { } rNode)
+                        {
+                            var lt = Vec(rNode, "lt");
+                            var rb = Vec(rNode, "rb");
+                            var sp = Vec(rNode, "sp");
+                            int r = Int(rNode, "r", 0);
+                            int start = Int(rNode, "start", 0);
+                            int areaCount = Int(rNode, "areaCount", 0);
+                            int attackCount = Int(rNode, "attackCount", 0);
+                            int reverse = Int(rNode, "reverse", 0);
+                            if (lt != null || rb != null || sp != null || r != 0 || start != 0 || areaCount != 0 || attackCount != 0 || reverse != 0)
+                                def.Range = new MobAttackRange
+                                {
+                                    LtX = lt?.X,
+                                    LtY = lt?.Y,
+                                    RbX = rb?.X,
+                                    RbY = rb?.Y,
+                                    SpX = sp?.X,
+                                    SpY = sp?.Y,
+                                    R = r,
+                                    Start = start,
+                                    AreaCount = areaCount,
+                                    AttackCount = attackCount,
+                                    Reverse = reverse,
+                                };
+                        }
+                    }
+                    if (actionNode.Nodes["speak"]?.Nodes["0"]?.Value is string speak && speak.Length > 0)
+                        def.Speak = speak;
+                }
+                attacks.Add(def);
+            }
+            if (attacks.Count > 0) data.Attacks = attacks;
+        }
+
+        if (info.Nodes["skill"] is { } skillRoot)
+        {
+            var skills = new List<MobSkillRef>();
+            foreach (var s in skillRoot.Nodes.Cast<Wz_Node>()
+                .Where(n => int.TryParse(n.Text, out _))
+                .OrderBy(n => int.Parse(n.Text)))
+            {
+                int sid = Int(s, "skill", 0);
+                int slv = Int(s, "level", 0);
+                if (sid <= 0 || slv <= 0) continue;
+                skills.Add(new MobSkillRef
+                {
+                    Skill = sid,
+                    Level = slv,
+                    Action = Int(s, "action", 0),
+                    EffectAfter = Int(s, "effectAfter", 0),
+                    SkillAfter = Int(s, "skillAfter", 0),
+                    SkillForbid = Int(s, "skillForbid", 0),
+                    OnlyFsm = Flag(s, "onlyFsm"),
+                });
+            }
+            if (skills.Count > 0) data.Skills = skills;
+        }
+    }
+
+    // Export Skill/MobSkill/<id>.img/level/<lv> entries referenced by the given
+    // mob JSONs (plus any affectedOtherSkill chain) into assets/mobskill.json.
+    public static bool ExportMobSkills(WzRoot root, IEnumerable<int> mobIds, string outDir)
+    {
+        var queue = new Queue<(int Skill, int Level)>();
+        var seen = new HashSet<(int Skill, int Level)>();
+        void Enqueue(int skill, int level)
+        {
+            if (skill > 0 && level > 0 && seen.Add((skill, level)))
+                queue.Enqueue((skill, level));
+        }
+        foreach (int mobId in mobIds)
+        {
+            string path = Path.Combine(outDir, "mob", $"{mobId}.json");
+            if (!File.Exists(path)) continue;
+            var data = System.Text.Json.JsonSerializer.Deserialize<MobData>(File.ReadAllText(path));
+            if (data == null) continue;
+            if (data.Skills != null)
+                foreach (var s in data.Skills) Enqueue(s.Skill, s.Level);
+            if (data.Attacks != null)
+                foreach (var a in data.Attacks)
+                {
+                    if (a.Disease > 0 && a.Level > 0) Enqueue(a.Disease, a.Level);
+                    if (a.CallSkill != null) Enqueue(a.CallSkill.Skill, a.CallSkill.Level);
+                }
+        }
+        var table = new MobSkillTable();
+        while (queue.Count > 0)
+        {
+            var (sid, slv) = queue.Dequeue();
+            var node = root.Find($@"Skill\MobSkill\{sid}.img\level\{slv}");
+            if (node == null)
+            {
+                Console.WriteLine($"mobskill {sid}/{slv}: missing in WZ");
+                return false;
+            }
+            var entry = new MobSkillData
+            {
+                SkillId = sid,
+                Level = slv,
+                Info = Str(node, "info"),
+                MpCon = Int(node, "mpCon", 0),
+                Interval = Int(node, "interval", 0),
+                Time = Int(node, "time", 0),
+                Prop = Int(node, "prop", 0),
+                Hp = Int(node, "hp", 0),
+                Limit = Int(node, "limit", 0),
+                Count = Int(node, "count", 0),
+                X = Int(node, "x", 0),
+                Y = Int(node, "y", 0),
+                FixDamR = Int(node, "fixDamR", 0),
+                SummonEffect = Int(node, "summonEffect", 0),
+                CastingTime = Int(node, "castingTime", 0),
+                AttackSuccessProp = Int(node, "attackSuccessProp", 0),
+                Tremble = Flag(node, "tremble"),
+                NotMissAttack = Flag(node, "notMissAttack"),
+                IgnoreEvasion = Flag(node, "ignoreEvasion"),
+                IgnoreResist = Flag(node, "ignoreResist"),
+                LimitMoveSkill = Flag(node, "limitMoveSkill"),
+            };
+            if (Vec(node, "lt") is { } lt) { entry.LtX = lt.X; entry.LtY = lt.Y; }
+            if (Vec(node, "rb") is { } rb) { entry.RbX = rb.X; entry.RbY = rb.Y; }
+            if (Vec(node.Nodes["fixedPos"], "0") is { } fp) { entry.FixedPosX = fp.X; entry.FixedPosY = fp.Y; }
+            var summons = node.Nodes.Cast<Wz_Node>()
+                .Where(n => int.TryParse(n.Text, out _))
+                .OrderBy(n => int.Parse(n.Text))
+                .Select(n => n.GetValueEx<int>(0))
+                .Where(id => id > 0)
+                .ToList();
+            if (summons.Count > 0) entry.Summons = summons;
+            if (node.Nodes["affectedOtherSkill"] is { } other)
+            {
+                int oid = Int(other, "affectedOtherSkillID", 0);
+                int olv = Int(other, "affectedOtherSkillLev", 0);
+                if (oid > 0 && olv > 0)
+                {
+                    entry.AffectedOtherSkillId = oid;
+                    entry.AffectedOtherSkillLev = olv;
+                    Enqueue(oid, olv);
+                }
+            }
+            table.Skills.Add(entry);
+        }
+        table.Skills = table.Skills.OrderBy(s => s.SkillId).ThenBy(s => s.Level).ToList();
+        WriteJson(Path.Combine(outDir, "mobskill.json"), table);
+        Console.WriteLine($"mobskill: exported {table.Skills.Count} entries");
         return true;
     }
 }
