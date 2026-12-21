@@ -4,7 +4,7 @@ using MushTown.Shared;
 namespace MushTown.Server;
 
 // One mob's numbers as the world keeps them (read once from mob/<id>.json).
-internal readonly record struct MobStats(long Hp, double Def, long Exp, long Touch, int Speed, int Aggro, bool Boss, int Level, string ElemAttr, int BodyH, long MaxMp);
+internal readonly record struct MobStats(long Hp, double Def, long Exp, long Touch, int Speed, int Aggro, bool Boss, int Level, string ElemAttr, int BodyH, long MaxMp, int Revive);
 
 // The files the world reads, loaded when first needed and cached: mob numbers (and their drop tables), the WZ skills, the item defs. The rule stays: the tick never reads a file,
 // a cast loads what its ball or zone will need later. Dir is the assets folder.
@@ -35,7 +35,8 @@ internal sealed class ServerAssets : Component
         if (mob.Touch < 0 || mob.Speed <= 0 || mob.Aggro < 0)
             throw new InvalidDataException($"mob {mobId} has bad ai stats (touch {mob.Touch}, speed {mob.Speed}, aggro {mob.Aggro})");
         int bodyH = (int)mob.BodyHeight;
-        st = new MobStats(mob.MaxHp, mob.Def, mob.Exp, mob.Touch, mob.Speed, mob.Aggro, mob.Boss, mob.Level, mob.ElemAttr, bodyH, mob.MaxMp);
+        st = new MobStats(mob.MaxHp, mob.Def, mob.Exp, mob.Touch, mob.Speed, mob.Aggro, mob.Boss, mob.Level, mob.ElemAttr, bodyH, mob.MaxMp,
+            mob.Revive is { Count: > 0 } ? mob.Revive[0] : 0); // the WZ revive target (an arm's petrified regen, 8800103 -> 8800130)
         _dropTables[mobId] = new DropTable(LoadDropTable(mobId)); // before the numbers are cached: a table that fails to load leaves nothing half done
         _stats[mobId] = st;
         return st;

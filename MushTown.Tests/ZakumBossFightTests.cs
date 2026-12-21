@@ -33,19 +33,27 @@ public sealed class ZakumBossFightTests
         Assert.AreEqual(Pool / 5 + 1, fight.BodyHp, "the fight only watches the HP, it never writes it");
     }
 
-    // ArmKilled returns true exactly on the click into stage 2 (the helper above
-    // only counted; this is the real sequence).
+    // SettleArmDeaths returns true exactly on the click into stage 2 (the helper
+    // above only counted; this is the real sequence: ArmDown queues the death,
+    // the settle applies it after the HP sighting).
     [TestMethod]
     public void Fight_AllArmsDownAbove20_ClicksStage2()
     {
         var fight = new BossFight(Battle, Body, 42, armsAlive: 8, Pool);
         Assert.IsFalse(fight.ObserveBodyHp(Pool / 2)); // 50%
-        for (int i = 0; i < 7; i++) Assert.IsFalse(fight.ArmKilled(), $"arm {i + 1} of 8");
+        for (int i = 0; i < 7; i++)
+        {
+            fight.ArmDown(i);
+            Assert.IsFalse(fight.SettleArmDeaths(), $"arm {i + 1} of 8");
+        }
         Assert.AreEqual(1, fight.Stage);
-        Assert.IsTrue(fight.ArmKilled(), "the eighth down");
+        fight.ArmDown(7);
+        Assert.IsTrue(fight.SettleArmDeaths(), "the eighth down settles into stage 2");
         Assert.AreEqual(2, fight.Stage);
         Assert.AreEqual(0, fight.ArmsAlive);
-        Assert.IsFalse(fight.ArmKilled(), "extra arm reports stay harmless");
+        Assert.IsFalse(fight.SettleArmDeaths(), "a settle with nothing queued reports nothing");
+        fight.ArmDown(7); // already down: harmless
+        Assert.IsFalse(fight.SettleArmDeaths());
         Assert.AreEqual(2, fight.Stage);
         Assert.AreEqual(Pool / 2, fight.BodyHp, "the click never resets the HP");
         Assert.AreEqual(Pool, fight.BodyMaxHp);
@@ -62,7 +70,8 @@ public sealed class ZakumBossFightTests
         Assert.IsFalse(direct.ObserveBodyHp(1), "stage 3 never clicks again");
 
         var viaArms = new BossFight(Battle, Body, 42, armsAlive: 1, Pool);
-        Assert.IsTrue(viaArms.ArmKilled());
+        viaArms.ArmDown(0);
+        Assert.IsTrue(viaArms.SettleArmDeaths());
         Assert.AreEqual(2, viaArms.Stage);
         Assert.IsTrue(viaArms.ObserveBodyHp(Pool / 5 - 1));
         Assert.AreEqual(3, viaArms.Stage);
@@ -70,8 +79,66 @@ public sealed class ZakumBossFightTests
 
         var late = new BossFight(Battle, Body, 42, armsAlive: 1, Pool);
         Assert.IsTrue(late.ObserveBodyHp(Pool / 10)); // 10%: stage 3 first
-        Assert.IsFalse(late.ArmKilled(), "arms down below 20% never make a stage 2");
+        late.ArmDown(0);
+        Assert.IsFalse(late.SettleArmDeaths(), "arms down below 20% never make a stage 2");
         Assert.AreEqual(3, late.Stage);
+    }
+
+    // A settled arm death comes back RegenMs later on the fight clock. Once one
+    // arm has regenerated, all eight down later never clicks stage 2 (the
+    // T-20261220213447 review tightened the rule; stage 2 inside-it regen not
+    // rewinding is pinned by AllArmsDown_ClicksStage2_BodyPoolUntouched).
+    [TestMethod]
+    public void Fight_RegenComesDueAfter20Seconds()
+    {
+        var fight = new BossFight(Battle, Body, 42, armsAlive: 8, Pool);
+        fight.ArmDown(3);
+        Assert.IsFalse(fight.SettleArmDeaths());
+        Assert.AreEqual(7, fight.ArmsAlive);
+        Assert.IsFalse(fight.AnyRegenerated);
+        fight.TickClock(19999);
+        Assert.AreEqual(0, fight.DueRegens().Count, "not yet");
+        fight.TickClock(1);
+        CollectionAssert.AreEqual(new[] { 3 }, fight.DueRegens());
+        fight.ArmRegenerated(3, 777);
+        Assert.IsTrue(fight.AnyRegenerated, "the first return bars stage 2 for good");
+        Assert.AreEqual(8, fight.ArmsAlive);
+        Assert.AreEqual(0, fight.DueRegens().Count);
+
+        for (int i = 0; i < 8; i++) fight.ArmDown(i);
+        Assert.IsFalse(fight.SettleArmDeaths(), "a regenerated arm already came back: all down clicks no stage 2");
+        Assert.AreEqual(1, fight.Stage, "the fight stays in stage 1 until the body's 20%");
+        fight.TickClock(20000);
+        Assert.AreEqual(8, fight.DueRegens().Count, "the arms still come back on their clocks");
+        fight.ArmRegenerated(0, 778);
+        Assert.AreEqual(1, fight.Stage);
+        Assert.AreEqual(1, fight.ArmsAlive);
+    }
+
+    // Regression (T-20261220213447 review): one arm regenerates, then all eight
+    // go down (twice over) — never stage 2. The no-regen-before-it counterpart
+    // stays in Fight_AllArmsDownAbove20_ClicksStage2 above.
+    [TestMethod]
+    public void Fight_RegeneratedOnce_ThenAllDown_NeverClicksStage2()
+    {
+        var fight = new BossFight(Battle, Body, 42, armsAlive: 8, Pool);
+        Assert.IsFalse(fight.ObserveBodyHp(Pool / 2)); // 50%, well above 20%
+        fight.ArmDown(2);
+        Assert.IsFalse(fight.SettleArmDeaths());
+        fight.TickClock(20000);
+        fight.ArmRegenerated(2, 777);
+
+        for (int i = 0; i < 8; i++) fight.ArmDown(i);
+        Assert.IsFalse(fight.SettleArmDeaths(), "all down after a regen: no stage 2");
+        Assert.AreEqual(1, fight.Stage);
+        Assert.AreEqual(0, fight.ArmsAlive);
+
+        fight.TickClock(20000);
+        for (int i = 0; i < 8; i++) fight.ArmRegenerated(i, 800 + i);
+        for (int i = 0; i < 8; i++) fight.ArmDown(i);
+        Assert.IsFalse(fight.SettleArmDeaths(), "and again after they all came back");
+        Assert.AreEqual(1, fight.Stage);
+        Assert.AreEqual(Pool / 2, fight.BodyHp, "nothing ever touched the pool");
     }
 
     // The wire shape: map, mob, stage byte.
@@ -134,6 +201,9 @@ public sealed class ZakumBossFightTests
         Assert.AreEqual(spawn.Uid, fight.BodyUid);
         Assert.AreEqual(1, fight.Stage);
         Assert.AreEqual(8, fight.ArmsAlive);
+        Assert.AreEqual(8, arrived.Spawns.Count(s => s.Mob is >= 8800103 and <= 8800110), "the eight arms arrive with the body, same tick");
+        Assert.AreEqual(10500000000L, arrived.Spawns.First(s => s.Mob == 8800103).MaxHp, "each arm at its real 10.5B");
+        Assert.AreEqual(9, world.MobsOn(Battle).Count, "the body and its eight arms stand together");
         CollectionAssert.Contains(world.Events.Take<BossStateEvent>(), new BossStateEvent(Battle, Body, 1));
 
         Assert.IsNull(world.SummonBossBody(Battle), "one fight per map: a second summon does nothing");
@@ -143,6 +213,7 @@ public sealed class ZakumBossFightTests
         Assert.AreEqual(10f, body.X, "the body never wanders");
         Assert.AreEqual(86f, body.Y);
         Assert.AreEqual(Pool, body.Hp);
+        Assert.IsTrue(world.Lives.Where(m => m.MobId is >= 8800103 and <= 8800110).All(m => m.X == m.HomeX && m.Y == m.HomeY), "and the arms never wander either");
     }
 
     // r1 P-1: an altar on a map with no BossMobId must not eat the Eye or lock.
@@ -205,6 +276,32 @@ public sealed class ZakumBossFightTests
         Assert.AreEqual(0, world.MobsOn(Battle).Count, "and no body is planted");
     }
 
+    // T-20261220213447 review P2: the judge trial-reads the whole fight set now
+    // (body, arms, their petrified revive targets, statues), so a missing statue
+    // file refuses the hit up front instead of throwing at the statue summon.
+    [TestMethod]
+    public void AltarWithUnreadableStatueData_EyeStaysAnOrdinaryDrop()
+    {
+        using var assets = new TempAssets();
+        assets.AddMap(Battle, "[]", Flat, reactorsJson: Altar, bossMobId: Body);
+        assets.AddMob(Body, Pool, boss: true);
+        for (int i = 0; i < 8; i++)
+            assets.AddMob(8800103 + i, 10500000000L, boss: true, revive: 8800130 + i);
+        for (int i = 0; i < 8; i++)
+            assets.AddMob(8800130 + i, 5000000, boss: true);
+        for (int i = 0; i < 4; i++)
+            assets.AddMob(8800111 + i, 1000000000L, boss: true); // 8800115 missing on purpose
+        assets.AddItem(ItemData.EyeOfFire);
+        var world = new MobWorld(assets.Dir);
+        world.EnterMap(Battle);
+
+        Assert.IsFalse(world.TryAltarSacrifice(Battle, 10, 86, "etc", ItemData.EyeOfFire, 1),
+            "a statue's data does not read: the altar cannot fire, the Eye is not eaten");
+        Assert.IsFalse(world.AltarSummoned(Battle), "the mark never sets, so the altar never locks");
+        Assert.IsNull(world.FightOf(Battle), "and no fight starts");
+        Assert.AreEqual(0, world.MobsOn(Battle).Count, "and no body is planted");
+    }
+
     // The world turns the body's HP into the stage (at 20% the clients hear
     // stage 3, HP untouched), and the body's death ends everything: no grave
     // replant, no drops, altar reset, stage 0 told.
@@ -225,6 +322,8 @@ public sealed class ZakumBossFightTests
         Assert.AreEqual(3, world.FightOf(Battle)!.Stage);
         Assert.AreEqual(Pool / 5, body.Hp, "the stage click does not reset the HP");
         CollectionAssert.Contains(world.Events.Take<BossStateEvent>(), new BossStateEvent(Battle, Body, 3));
+        Assert.AreEqual(0, world.Lives.Count(m => m.MobId is >= 8800103 and <= 8800110), "stage 3 took the arms with it");
+        Assert.AreEqual(1, world.MobsOn(Battle).Count, "only the body stands");
 
         body.Hp = 1;
         var hits = world.Strike(Battle, 10, 86, true, new Random(3), Progression.Beginner, attacker: 0);
@@ -244,6 +343,128 @@ public sealed class ZakumBossFightTests
         var again = world.Tick(1000, new()).Spawns.Single(s => s.Mob == Body);
         Assert.AreEqual(Pool, again.Hp);
         Assert.AreEqual(1, world.FightOf(Battle)!.Stage);
+    }
+
+    // One arm dies: its petrified regen stands in its place (no grave, no drops),
+    // and RegenMs later the arm is back at full HP where it fell.
+    [TestMethod]
+    public void ArmDeath_PetrifiesThenTheArmComesBack()
+    {
+        using var assets = ZakumAssets();
+        var (world, _) = ArrivedFight(assets);
+        var arm = world.Lives.Single(m => m.MobId == 8800103);
+        float ax = arm.X, ay = arm.Y;
+        KillAt(world, arm);
+        var petrified = world.Lives.Single(m => m.MobId == 8800130);
+        Assert.AreEqual(ax, petrified.X, "the regen stands where the arm fell");
+        Assert.AreEqual(ay, petrified.Y);
+        Assert.AreEqual(5000000, petrified.MaxHp);
+        var tick = world.Tick(100, new()); // the petrified spawn rides this tick, the death settles
+        Assert.IsTrue(tick.Spawns.Any(s => s.Uid == petrified.Uid && s.Mob == 8800130));
+        Assert.AreEqual(7, world.FightOf(Battle)!.ArmsAlive);
+        for (int i = 0; i < 100; i++) world.Tick(100, new()); // 10 s: still petrified, no grave replant of the arm
+        Assert.IsFalse(world.Lives.Any(m => m.MobId == 8800103), "the arm waits out its regen");
+        for (int i = 0; i < 100; i++) world.Tick(100, new()); // the 20 s come due
+        var back = world.Lives.Single(m => m.MobId == 8800103);
+        Assert.AreEqual(10500000000L, back.Hp, "the arm returns at full HP");
+        Assert.AreEqual(ax, back.X);
+        Assert.IsFalse(world.Lives.Any(m => m.MobId == 8800130), "the petrified went when the arm returned");
+        Assert.AreEqual(8, world.FightOf(Battle)!.ArmsAlive);
+        Assert.AreEqual(0, world.DropsOn(Battle).Count, "an arm's death drops nothing ordinary");
+    }
+
+    // All eight arms down before any comes back: stage 2, the body's pool untouched,
+    // and the arms still regenerate inside stage 2.
+    [TestMethod]
+    public void AllArmsDown_ClicksStage2_BodyPoolUntouched()
+    {
+        using var assets = ZakumAssets();
+        var (world, body) = ArrivedFight(assets);
+        world.Events.Take<BossStateEvent>(); // spend the stage-1 tell
+        for (int id = 8800103; id <= 8800110; id++)
+            KillAt(world, world.Lives.Single(m => m.MobId == id));
+        world.Tick(100, new());
+        var fight = world.FightOf(Battle)!;
+        Assert.AreEqual(2, fight.Stage);
+        Assert.AreEqual(0, fight.ArmsAlive);
+        Assert.AreEqual(Pool, body.Hp, "arm deaths never touch the body's pool");
+        Assert.AreEqual(8, world.Lives.Count(m => m.MobId is >= 8800130 and <= 8800137), "eight petrified regens stand in their places");
+        CollectionAssert.Contains(world.Events.Take<BossStateEvent>(), new BossStateEvent(Battle, Body, 2));
+        for (int i = 0; i < 200; i++) world.Tick(100, new());
+        Assert.AreEqual(8, fight.ArmsAlive, "the arms regenerate inside stage 2");
+        Assert.AreEqual(2, fight.Stage, "stage 2 runs until the body reaches 20%");
+    }
+
+    // P-4 (T-20261220213446 review): the last arm falls in the same tick the body
+    // crosses 20% — the HP sighting settles first, so the fight goes to stage 3
+    // direct and no stage-2 flash reaches the clients.
+    [TestMethod]
+    public void LastArmAnd20Percent_SameTick_Stage3Only()
+    {
+        using var assets = ZakumAssets();
+        var (world, body) = ArrivedFight(assets);
+        for (int id = 8800103; id <= 8800109; id++)
+            KillAt(world, world.Lives.Single(m => m.MobId == id));
+        world.Tick(100, new()); // seven down, settled
+        world.Events.Take<BossStateEvent>();
+        body.Hp = Pool / 5; // exactly 20%
+        KillAt(world, world.Lives.Single(m => m.MobId == 8800110));
+        world.Tick(100, new());
+        var fight = world.FightOf(Battle)!;
+        Assert.AreEqual(3, fight.Stage);
+        var told = world.Events.Take<BossStateEvent>();
+        CollectionAssert.Contains(told, new BossStateEvent(Battle, Body, 3));
+        Assert.IsFalse(told.Contains(new BossStateEvent(Battle, Body, 2)), "no stage-2 flash");
+        Assert.AreEqual(0, world.Lives.Count(m => m.MobId is >= 8800103 and <= 8800110), "the arms let go at stage 3");
+        Assert.AreEqual(0, world.Lives.Count(m => m.MobId is >= 8800130 and <= 8800137), "and so do their regens");
+        Assert.IsTrue(world.Lives.Any(m => m.Uid == body.Uid), "the body fights on");
+    }
+
+    // The body's MobSkill 201/172: below the hp-99 threshold its ten statues step
+    // out once (twice each listed id); a slain statue rests nowhere (no replant).
+    [TestMethod]
+    public void Statues_SummonOnceBelow99_AndStayDead()
+    {
+        using var assets = ZakumAssets();
+        var (world, body) = ArrivedFight(assets);
+        Assert.AreEqual(0, world.Lives.Count(m => m.MobId is >= 8800111 and <= 8800115), "no statues at full HP");
+        body.Hp = Pool * 98 / 100; // below the 99 threshold
+        var tick = world.Tick(100, new());
+        var statues = tick.Spawns.Where(s => s.Mob is >= 8800111 and <= 8800115).ToList();
+        Assert.AreEqual(10, statues.Count);
+        for (int id = 8800111; id <= 8800115; id++)
+            Assert.AreEqual(2, statues.Count(s => s.Mob == id), $"statue {id} twice");
+        Assert.IsTrue(world.FightOf(Battle)!.StatuesSummoned);
+        Assert.AreEqual(0, world.Tick(100, new()).Spawns.Count(s => s.Mob is >= 8800111 and <= 8800115), "one-shot: no second wave");
+
+        var statue = world.Lives.First(m => m.MobId == 8800111);
+        KillAt(world, statue);
+        for (int i = 0; i < 60; i++) world.Tick(100, new()); // 6 s: past a normal grave, nothing re-plants
+        Assert.AreEqual(9, world.Lives.Count(m => m.MobId is >= 8800111 and <= 8800115), "the slain statue stays slain");
+    }
+
+    // Stage 3 takes the arms only (the statues stay, the arms never regenerate);
+    // the body's death takes everything.
+    [TestMethod]
+    public void Stage3StatuesStay_BodyDeathTakesAll()
+    {
+        using var assets = ZakumAssets();
+        var (world, body) = ArrivedFight(assets);
+        body.Hp = Pool * 98 / 100;
+        world.Tick(100, new()); // statues out
+        body.Hp = Pool / 5;
+        world.Tick(100, new()); // stage 3
+        Assert.AreEqual(3, world.FightOf(Battle)!.Stage);
+        Assert.AreEqual(0, world.Lives.Count(m => m.MobId is >= 8800103 and <= 8800110), "the arms let go");
+        Assert.AreEqual(10, world.Lives.Count(m => m.MobId is >= 8800111 and <= 8800115), "the statues fight on");
+        for (int i = 0; i < 250; i++) world.Tick(100, new()); // past any regen: the arms never return
+        Assert.AreEqual(0, world.Lives.Count(m => m.MobId is >= 8800103 and <= 8800110));
+
+        body.Hp = 1;
+        KillAt(world, body);
+        Assert.IsNull(world.FightOf(Battle));
+        Assert.AreEqual(0, world.MobsOn(Battle).Count, "body and statues: everything went with the fight");
+        Assert.IsFalse(world.AltarSummoned(Battle));
     }
 
     // End to end over the wire: the sacrifice eats nothing on the ground, and
@@ -275,11 +496,40 @@ public sealed class ZakumBossFightTests
         Assert.AreEqual(Body, ownSpawn.Mob);
     }
 
+    // The arrival tick, shared by the fight tests: sacrifice, summon, one 1 s tick.
+    private static (MobWorld world, Mob body) ArrivedFight(TempAssets assets)
+    {
+        var world = new MobWorld(assets.Dir);
+        world.EnterMap(Battle);
+        Assert.IsTrue(world.TryAltarSacrifice(Battle, 10, 86, "etc", ItemData.EyeOfFire, 1));
+        world.SummonBossBody(Battle);
+        var spawn = world.Tick(1000, new()).Spawns.Single(s => s.Mob == Body);
+        var body = world.Lives.Single(m => m.Uid == spawn.Uid);
+        return (world, body);
+    }
+
+    // Kill one mob for real: 1 HP left, then one swing that faces away from the
+    // body at the anchor (x 10), so the swing cannot nick the body's pool.
+    private static void KillAt(MobWorld world, Mob target)
+    {
+        target.Hp = 1;
+        var hits = world.Strike(Battle, target.X, target.Y, target.X >= 10, new Random(7), Progression.Beginner, attacker: 0);
+        Assert.IsTrue(hits.Any(h => h.Uid == target.Uid && h.HpLeft == 0), $"the swing kills {target.MobId}");
+    }
+
+    // The whole Chaos Zakum set at its real numbers (the no-fake-HP rule): the body,
+    // eight arms with their WZ revive targets, eight petrified regens, five statues.
     private static TempAssets ZakumAssets()
     {
         var assets = new TempAssets();
         assets.AddMap(Battle, "[]", Flat, reactorsJson: Altar, bossMobId: Body);
         assets.AddMob(Body, Pool, boss: true);
+        for (int i = 0; i < 8; i++)
+            assets.AddMob(8800103 + i, 10500000000L, boss: true, revive: 8800130 + i);
+        for (int i = 0; i < 8; i++)
+            assets.AddMob(8800130 + i, 5000000, boss: true);
+        for (int i = 0; i < 5; i++)
+            assets.AddMob(8800111 + i, 1000000000L, boss: true);
         assets.AddItem(ItemData.EyeOfFire);
         return assets;
     }
@@ -317,4 +567,3 @@ public sealed class ZakumBossFightTests
         throw new InvalidOperationException("unreachable");
     }
 }
-

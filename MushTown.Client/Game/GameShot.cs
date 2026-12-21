@@ -839,6 +839,9 @@ public partial class MushTownGame
             SpawnCastFx(castFx, atBoss.X, atBoss.Y, true);
             if (_effects.Fx.Count > 0) _effects.Fx[0].Frame = 5; // mid-effect, like the skill pose's frozen frame
         }
+        if (_shot.BossArms) PoseBossArms(atBoss);
+        if (_shot.BossStatues) PoseBossStatues(atBoss);
+        if (_shot.BossPetrified) PoseBossPetrified(atBoss);
         if (_shot.Drop) PoseDropZ(); // the layer shot: a bag drop at the player's feet beside the boss pose
         int ms = _shot.SpineMs ?? 0;
         if (ms > 0) m.Update(ms / 1000f);
@@ -849,6 +852,42 @@ public partial class MushTownGame
                           $"height {m.BodyHeight:F0}, width {m.BodyWidth:F0}, chain {m.ChainLayers}, removed {removed}, " +
                           $"hitBlend {m.HitBlendMs:F0} ms, effect {(m.EffectName == null ? "none" : $"{m.EffectName} {m.Effect!.AnimationName} at {m.Effect.Time * 1000:F0} ms")}");
         SnapCamera();
+    }
+
+    // --bossarms (with --bossmob 8800102): the fight's eight arms at the fight's row
+    // around the staged body (the offsets MobWorld plants them at, T-20261220213447).
+    private void PoseBossArms((int X, int Y) atBoss)
+    {
+        int[] offsets = { -500, -360, -220, -80, 80, 220, 360, 500 };
+        for (int i = 0; i < offsets.Length; i++)
+            PoseFightExtra(900002 + i, 8800103 + i, atBoss.X + offsets[i], atBoss.Y);
+    }
+
+    // --bossstatues: the body's MobSkill 201/172 ten (8800111..8800115 twice each) at
+    // the fight's statue row.
+    private void PoseBossStatues((int X, int Y) atBoss)
+    {
+        int[] ids = { 8800111, 8800111, 8800112, 8800112, 8800113, 8800113, 8800114, 8800114, 8800115, 8800115 };
+        int[] offsets = { -530, -435, -340, -245, -150, 150, 245, 340, 435, 530 };
+        for (int i = 0; i < ids.Length; i++)
+            PoseFightExtra(900020 + i, ids[i], atBoss.X + offsets[i], atBoss.Y);
+    }
+
+    // --bosspetrified: one petrified regen mob (8800130) beside the staged body.
+    private void PoseBossPetrified((int X, int Y) atBoss) => PoseFightExtra(900040, 8800130, atBoss.X - 200, atBoss.Y);
+
+    // One solid fight-extra mob on the ground below the given height (the shared
+    // staging step of the three poses above; a still shot stages the solid moment).
+    private void PoseFightExtra(int uid, int mobId, int x, int belowY)
+    {
+        var ground = SceneMath.GroundBelow(_mapSession.Map.Footholds, x, belowY)
+            ?? throw new InvalidDataException($"the staged fight mob {mobId} found no ground at x {x}");
+        float y = SceneMath.FootholdY(ground, x);
+        long maxHp = LoadMob(mobId).MaxHp;
+        ApplySpawn(uid, mobId, x, y, maxHp, maxHp);
+        var m = _mobs[uid];
+        m.FadeAlpha = 1;
+        m.FadeIn = false;
     }
 
     // The posed build; --crit forces a 100% crit rate so the real chain shows the critical number.

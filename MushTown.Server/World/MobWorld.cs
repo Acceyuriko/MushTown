@@ -102,6 +102,8 @@ public sealed class MobWorld
     private List<Spawn> _spawns = new();
     private readonly List<Spawn> _pendingSpawns = new(); // spawns planted between ticks (the altar's boss body): the next Tick hands them out with its own
     private List<(int uid, int map)> _takes = new();
+    private readonly List<(int uid, int map)> _pendingTakes = new(); // takes planted between ticks (a fight ending between ticks): the next Tick hands them out with its own
+    private bool _inTick; // true while Tick runs: fight spawns/takes ride this tick's lists, else the pending ones
     private List<Move> _moves = new();
     private List<Hurt> _hurts = new();
     private List<(int id, int map, float x, float y)> _tickPlayers = new(); // this tick's players, for the mob steps and Ifrit
@@ -263,16 +265,32 @@ public sealed class MobWorld
         _tickPlayers = players;
         _onMap = new HashSet<int>();
         foreach (var p in players) _onMap.Add(p.map);
+        _takes.AddRange(_pendingTakes);
+        _pendingTakes.Clear();
+        _inTick = true;
         foreach (var fight in _bossFights.Values.ToList()) // an awaiting body is planted on the tick its wait runs out
             if (fight.TickPending(ms)) BossArrives(fight, spawns);
         _world.Step(ms); // the clock, then the containers in tick order: casts, meteors, mobs, zones, summons, pool blasts, the DoT pass, graves, drops (each handler below adds to this tick's events)
-        foreach (var fight in _bossFights.Values.ToList()) // the fights look at their body's HP once a tick: at or below 20% clicks stage 3
+        foreach (var fight in _bossFights.Values.ToList()) // after the step: the HP sighting first, then the tick's arm deaths settle (P-4), then regens and statues
         {
             if (fight.PendingMs > 0) continue; // the body is not planted yet
             var body = _lives.FirstOrDefault(m => m.Uid == fight.BodyUid);
             if (body == null) continue; // died in this tick's step: Bury already ended the fight
-            if (fight.ObserveBodyHp(body.Hp)) Events.Raise(new BossStateEvent(fight.Map, fight.MobId, fight.Stage));
+            fight.TickClock(ms);
+            if (fight.ObserveBodyHp(body.Hp)) // at or below 20%: stage 3, the arms let go
+            {
+                Events.Raise(new BossStateEvent(fight.Map, fight.MobId, fight.Stage));
+                DespawnFightArms(fight);
+            }
+            else if (fight.SettleArmDeaths()) // the last arm down with the body above 20%: stage 2
+                Events.Raise(new BossStateEvent(fight.Map, fight.MobId, fight.Stage));
+            if (fight.Stage < 3)
+            {
+                foreach (int slot in fight.DueRegens()) RegenArm(fight, slot);
+                if (fight.StatuesDue(body.Hp)) SummonStatues(fight);
+            }
         }
+        _inTick = false;
         return new TickEvents(strikes, moves, hurts, spawns, takes);
     }
 
@@ -608,10 +626,13 @@ public sealed class MobWorld
     // first reactor's anchor must have ground below it — the same GroundBelow check
     // SummonBossBody makes before planting (there it throws; here a hit with no ground
     // is refused before the mark is written, and the drop lands ordinary); and the boss's
-    // mob data must read — a trial _assets.Mob call, the same one SummonBossBody plants
-    // from (cached, so a good read costs nothing at summon time; Mob() only throws for
-    // data-file trouble: missing file, broken JSON, bad numbers, so those failures
-    // refuse the hit too, while SummonBossBody keeps throwing for direct callers).
+    // mob data must read — trial _assets.Mob calls, the same ones the fight plants
+    // from: the body, the eight arms, each arm's petrified revive target, and the
+    // five statue ids (T-20261220213447's review: a fight-set file missing later
+    // must not eat the Eye now and then throw mid-fight; cached, so a good read
+    // costs nothing at summon time; Mob() only throws for data-file trouble:
+    // missing file, broken JSON, bad numbers, so those failures refuse the hit
+    // too, while the fight's own plants keep throwing for direct callers).
     public bool TryAltarSacrifice(int map, float x, float y, string tab, int itemId, int count)
     {
         if (_altarSummoned.Contains(map) || _maps[map].Info.BossMobId == 0) return false;
@@ -620,7 +641,16 @@ public sealed class MobWorld
             if (tab != "etc" || itemId != r.ItemId || count != r.Count || !r.Contains(x, y)) continue;
             var anchor = _maps[map].Reactors[0];
             if (SceneMath.GroundBelow(_maps[map].Footholds, (int)anchor.X, (int)anchor.Y) == null) return false;
-            try { _assets.Mob(_maps[map].Info.BossMobId); }
+            try
+            {
+                _assets.Mob(_maps[map].Info.BossMobId);
+                foreach (int id in ArmMobIds)
+                {
+                    var arm = _assets.Mob(id);
+                    _assets.Mob(arm.Revive); // its petrified regen mob (Mob(0) throws when the arm names none)
+                }
+                foreach (int id in StatueMobIds) _assets.Mob(id);
+            }
             catch (Exception ex) when (ex is IOException or InvalidDataException or JsonException) { return false; }
             _altarSummoned.Add(map);
             return true;
@@ -640,6 +670,17 @@ public sealed class MobWorld
     // value, not a WZ number. The clients run the same 1 s fades from the same beat.)
     private const int BossAppearMs = 1000;
 
+    // Chaos Zakum's fight set (T-20261220213447): the eight arms 8800103..8800110 and
+    // the body's MobSkill 201/172 statue list (8800111..8800115, twice each). WZ gives
+    // no spawn points for either (201/172 has no fixedPos), so both rows stand on the
+    // ground below these offsets from the body — the project's places, not WZ's.
+    private static readonly int[] ArmMobIds = { 8800103, 8800104, 8800105, 8800106, 8800107, 8800108, 8800109, 8800110 };
+    private static readonly float[] ArmOffsets = { -500, -360, -220, -80, 80, 220, 360, 500 };
+    private static readonly int[] StatueMobIds = { 8800111, 8800111, 8800112, 8800112, 8800113, 8800113, 8800114, 8800114, 8800115, 8800115 };
+    // The inner pair stands at ±150, clear of the body's silhouette (at ±50 both
+    // statues hid behind the body and only eight of the ten could be counted).
+    private static readonly float[] StatueOffsets = { -530, -435, -340, -245, -150, 150, 245, 340, 435, 530 };
+
     // The altar's boss body (the mark's reader, T-20261220213446): registers the fight
     // as awaiting its body (T-20261221213322: planted 1 s later, in Tick, so the Eye's
     // ground fade plays first and nobody can hit a body that is not on screen yet). On the
@@ -649,9 +690,8 @@ public sealed class MobWorld
     // puts the Spawn in that tick's spawns. The body does not walk: its Speed is 0, so
     // it neither wanders nor chases (its touch still lands like any boss's). One fight
     // per map: while one runs — awaiting or arrived — this does nothing and returns
-    // null. Chaos Zakum opens with eight arms: that count is the arms ticket's to spawn
-    // and to spend (BossArmKilled); until it exists the fight simply waits with all
-    // eight alive.
+    // null. The eight arms arrive with the body on the arrival tick, standing in a
+    // row on the ground around it (T-20261220213447).
     public Spawn? SummonBossBody(int map)
     {
         if (_bossFights.ContainsKey(map)) return null;
@@ -679,19 +719,105 @@ public sealed class MobWorld
         fight.BodyArrives(body.Uid, body.MaxHp);
         Events.Raise(new BossStateEvent(fight.Map, fight.MobId, 1));
         spawns.Add(new Spawn(body.Uid, fight.MobId, fight.Map, body.X, body.Y, body.MaxHp, body.Hp));
+        // The eight arms arrive with the body, on the same tick: standing spine mobs
+        // that never walk (Speed 0, like the body; their data speed is for the walk
+        // graph these statue arms never join).
+        for (int i = 0; i < ArmMobIds.Length; i++)
+        {
+            float ax = anchor.X + ArmOffsets[i];
+            var armGround = SceneMath.GroundBelow(data.Footholds, (int)ax, (int)anchor.Y)
+                ?? throw new InvalidDataException($"map {fight.Map}: no ground under arm {ArmMobIds[i]} at x {ax} for the boss fight");
+            float ay = SceneMath.FootholdY(armGround, (int)ax);
+            var arm = Plant(_uids.NextMob(), ArmMobIds[i], fight.Map, ax, ay, _assets.Mob(ArmMobIds[i]));
+            arm.Speed = 0;
+            AddMob(arm);
+            fight.ArmPlanted(i, arm.Uid, ax, ay);
+            spawns.Add(new Spawn(arm.Uid, ArmMobIds[i], fight.Map, ax, ay, arm.MaxHp, arm.Hp));
+        }
     }
 
     // The running fight of a map, if any (the entry snapshot that tells a newcomer
     // the body's phase; the arms ticket reads Stage here too).
     public BossFight? FightOf(int map) => _bossFights.GetValueOrDefault(map);
 
-    // The arms ticket's hook: one of the fight body's arms died. When it was the
-    // last one (body still above 20%) the fight clicks to stage 2 and the clients
-    // hear about it.
-    public void BossArmKilled(int map)
+    // A fight mob's spawn/take rides this tick's stream inside Tick; between ticks
+    // (a death can land outside one: a basic-attack strike) it rides the pending
+    // lists the next Tick hands out (the _pendingSpawns pattern).
+    private void FightSpawn(Mob m) => (_inTick ? _spawns : _pendingSpawns).Add(new Spawn(m.Uid, m.MobId, m.Map, m.X, m.Y, m.MaxHp, m.Hp));
+    private void FightTake(Mob m) => (_inTick ? _takes : _pendingTakes).Add((m.Uid, m.Map));
+
+    private Mob? LiveByUid(int uid) => _lives.FirstOrDefault(m => m.Uid == uid);
+
+    // One fight-owned mob leaves the world; the clients hear its take.
+    private void RemoveFightMob(Mob m)
     {
-        if (!_bossFights.TryGetValue(map, out var fight)) return;
-        if (fight.ArmKilled()) Events.Raise(new BossStateEvent(map, fight.MobId, fight.Stage));
+        _mobs.Remove(m);
+        FightTake(m);
+    }
+
+    // Stage 3 takes the arms (and their petrified regens) off the map. The statues
+    // stay: only the arms let go at 20%.
+    private void DespawnFightArms(BossFight fight)
+    {
+        for (int i = 0; i < fight.SlotCount; i++)
+        {
+            var arm = LiveByUid(fight.ArmUidOf(i));
+            if (arm != null) RemoveFightMob(arm);
+            var petrified = LiveByUid(fight.PetrifiedUidOf(i));
+            if (petrified != null) RemoveFightMob(petrified);
+        }
+        fight.ClearArms();
+    }
+
+    // A downed arm's regen time came: its petrified mob goes and the arm stands
+    // again at full HP where it fell.
+    private void RegenArm(BossFight fight, int slot)
+    {
+        var petrified = LiveByUid(fight.PetrifiedUidOf(slot));
+        if (petrified != null) RemoveFightMob(petrified);
+        var (x, y) = fight.ArmPlace(slot);
+        var arm = Plant(_uids.NextMob(), ArmMobIds[slot], fight.Map, x, y, _assets.Mob(ArmMobIds[slot]));
+        arm.Speed = 0;
+        AddMob(arm);
+        fight.ArmRegenerated(slot, arm.Uid);
+        FightSpawn(arm);
+    }
+
+    // The body's MobSkill 201/172 threshold crossed: its ten statues (the WZ list,
+    // twice each) step onto the ground around it. One-shot, at the project's offsets
+    // (WZ lists no fixedPos for 201/172).
+    private void SummonStatues(BossFight fight)
+    {
+        var data = _maps[fight.Map];
+        var body = LiveByUid(fight.BodyUid) ?? throw new InvalidDataException("the statues' summon lost its body");
+        for (int i = 0; i < StatueMobIds.Length; i++)
+        {
+            float sx = body.X + StatueOffsets[i];
+            var ground = SceneMath.GroundBelow(data.Footholds, (int)sx, (int)body.Y)
+                ?? throw new InvalidDataException($"map {fight.Map}: no ground under statue {StatueMobIds[i]} at x {sx}");
+            float sy = SceneMath.FootholdY(ground, (int)sx);
+            var statue = Plant(_uids.NextMob(), StatueMobIds[i], fight.Map, sx, sy, _assets.Mob(StatueMobIds[i]));
+            AddMob(statue);
+            fight.AddStatue(statue.Uid);
+            FightSpawn(statue);
+        }
+        fight.MarkStatuesSummoned();
+    }
+
+    // One of the fight body's arms died: no grave, no ordinary drops — the arm's WZ
+    // revive target (its petrified regen mob) takes its place at full HP, and the
+    // fight starts the arm's way back (ArmDown here, settled after the HP sighting).
+    private void ArmDownAndPetrify(BossFight fight, int slot, Mob arm)
+    {
+        fight.ArmDown(slot);
+        int reviveId = _assets.Mob(arm.MobId).Revive;
+        if (reviveId == 0)
+            throw new InvalidDataException($"mob {arm.MobId} has no revive target for its petrified regen");
+        var petrified = Plant(_uids.NextMob(), reviveId, arm.Map, arm.X, arm.Y, _assets.Mob(reviveId));
+        petrified.Speed = 0;
+        AddMob(petrified);
+        fight.PetrifiedPlanted(slot, petrified.Uid);
+        FightSpawn(petrified);
     }
 
     // Quest-scripted bonus lines per kill: (mob, attacker) -> extra payouts
@@ -1132,17 +1258,30 @@ public sealed class MobWorld
     // after 2 s; a boss after 5 min.
     private void Bury(Mob m, Random rng, int attacker, Build build)
     {
-        if (_bossFights.TryGetValue(m.Map, out var fight) && fight.BodyUid == m.Uid)
+        if (_bossFights.TryGetValue(m.Map, out var fight))
         {
-            // The boss body's death ends the fight (T-20261220213446): no grave (no
-            // five-minute rest and no replant — the body only ever comes back through
-            // the altar), no ordinary drops (the boss loot is its own ticket), and the
-            // altar mark resets here, the one reset point, so the next sacrifice may
-            // summon a fresh fight.
-            _bossFights.Remove(m.Map);
-            _altarSummoned.Remove(m.Map);
-            Events.Raise(new BossStateEvent(m.Map, m.MobId, 0));
-            return;
+            if (fight.BodyUid == m.Uid)
+            {
+                // The boss body's death ends the fight (T-20261220213446): no grave (no
+                // five-minute rest and no replant — the body only ever comes back through
+                // the altar), no ordinary drops (the boss loot is its own ticket), and the
+                // altar mark resets here, the one reset point, so the next sacrifice may
+                // summon a fresh fight. The fight's arms, regens and statues go with it.
+                _bossFights.Remove(m.Map);
+                _altarSummoned.Remove(m.Map);
+                Events.Raise(new BossStateEvent(m.Map, m.MobId, 0));
+                foreach (int uid in fight.FightUids())
+                {
+                    var owned = LiveByUid(uid);
+                    if (owned != null) RemoveFightMob(owned);
+                }
+                return;
+            }
+            int armSlot = fight.ArmSlotOf(m.Uid);
+            if (armSlot >= 0) { ArmDownAndPetrify(fight, armSlot, m); return; } // no grave, no ordinary drops: the petrified regen takes its place
+            int petrifiedSlot = fight.PetrifiedSlotOf(m.Uid);
+            if (petrifiedSlot >= 0) { fight.PetrifiedKilled(petrifiedSlot); return; } // no grave either: the regen clock brings the arm back on time
+            if (fight.IsStatue(m.Uid)) { fight.RemoveStatue(m.Uid); return; } // statues rest nowhere: the summon was one-shot
         }
         int ms = m.Boss ? BossRespawnMs : RespawnMs;
         _graves.Add(new Grave { Map = m.Map, Mob = m.MobId, X = m.HomeX, Y = m.HomeY, MsLeft = ms, Due = GraveReplants });

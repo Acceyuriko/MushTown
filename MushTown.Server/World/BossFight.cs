@@ -1,15 +1,33 @@
 namespace MushTown.Server;
 
 // One boss fight on one map: the body mob and its phase (Chaos Zakum today: the
-// 8800102 body the altar spawns, T-20261220213446; the arms are the next ticket).
-// The phases (user decision 2026-12-20): stage 1 is the opening (the body has its
-// arms); stage 2 is "all eight arms down, before any of them comes back, while the
+// 8800102 body the altar spawns, T-20261220213446; its eight arms and the statues,
+// T-20261220213447).
+// The phases (user decision 2026-12-20; stage-2 entry tightened 2026-12-21 by
+// T-20261220213447's review): stage 1 is the opening (the body has its arms);
+// stage 2 is "all eight arms down, before any of them has come back, while the
 // body is still above 20%"; stage 3 is the body at or below 20% HP, when the arms
-// that remain let go. A stage change never touches the body's HP — there is one HP
+// that remain let go. Once any arm has regenerated, all eight down later clicks
+// nothing: the fight stays in stage 1 until the body reaches 20% (AnyRegenerated;
+// the user and the wiki agree an arm that has come back skips stage 2). A stage change never touches the body's HP — there is one HP
 // pool for the whole fight (no revive chain, no finalMaxHP). The methods report
 // whether the stage clicked over; the world turns that into the BossStateEvent the
-// clients look at. Removing the arm mobs at stage 3 is the arms ticket's hook: it
-// reads Stage (and drives ArmKilled as each arm dies).
+// clients look at.
+//
+// The arms: ArmCount slots, one per arm. A slot holds the live arm's uid while the
+// arm stands. When the arm dies the world plants the petrified regen mob (the arm
+// data's WZ revive target, 8800130..8800137) in its place and calls ArmDown; the
+// death settles at the end of that tick (SettleArmDeaths) — after the world has
+// seen the body's HP, so a same-tick crossing of 20% wins and no stage-2 flash
+// reaches the clients (the P-4 rule from T-20261220213446's review). Each settled
+// death schedules the arm's return RegenMs later on this fight's clock (DueRegens);
+// the world replants it at full HP and calls ArmRegenerated. Stage 2 never rewinds
+// when arms come back inside it: it runs until the body reaches 20%. At stage 3 the
+// world takes every arm and petrified mob away (ClearArms) and nothing regenerates.
+//
+// The statues: the body's WZ MobSkill 201/172 lists 8800111..8800115 twice each at
+// an hp-99 threshold. StatuesDue reads the threshold off the body's HP; the world
+// summons the ten once and remembers their uids here (the body's death takes them).
 //
 // Before the body exists the fight waits (T-20261221213322, user decision 2026-12-21,
 // shortened to 1 s by T-20261221230603: the Eye fades on the ground 1 s, then the
@@ -19,25 +37,54 @@ namespace MushTown.Server;
 // rules below apply.
 public sealed class BossFight
 {
+    // A downed arm's way back: WZ 214/13 (the petrified mob's skill) carries a
+    // castingTime of 19500, read here as ~20 s. The exact meaning of that field is
+    // unverified (the wiki says ~15 s); this is the project's value, from the ticket.
+    public const int RegenMs = 20000;
+
     public int Map { get; }
     public int MobId { get; } // the body's mob id (the map's BossMobId)
     public int BodyUid { get; private set; } // the body's live uid: the one mob of the fight (0 while awaiting)
     public int Stage { get; private set; } = 1;
-    public int ArmsAlive { get; private set; }
     public long BodyHp { get; private set; } // the body HP the fight last saw (full at the arrival)
     public long BodyMaxHp { get; private set; }
     public int PendingMs { get; private set; } // ms until the body is planted (0 = in)
+    public long NowMs { get; private set; } // this fight's clock: ticks since the body arrived (regen deadlines read it)
+    public bool StatuesSummoned { get; private set; } // the 201/172 ten have stepped out (one-shot)
+    public bool AnyRegenerated { get; private set; } // some arm has come back at least once: stage 2 can no longer click
+
+    // One arm's place in the fight: its live mob uid while it stands, the petrified
+    // mob's uid while it regens, where it stands (and returns), and when — on this
+    // fight's clock — it comes back.
+    private sealed class ArmSlot
+    {
+        public int ArmUid;
+        public int PetrifiedUid;
+        public float X, Y;
+        public bool Down; // destroyed, waiting out its regen (or let go at stage 3)
+        public long RegenAtMs = -1; // the clock moment it returns (-1 = none scheduled)
+    }
+
+    private readonly ArmSlot[] _arms;
+    private readonly List<int> _pendingDowns = new(); // arm deaths not yet settled (this tick's)
+    private readonly List<int> _statueUids = new();
 
     public BossFight(int map, int mobId, int bodyUid, int armsAlive, long bodyMaxHp, int pendingMs = 0)
     {
         Map = map;
         MobId = mobId;
         BodyUid = bodyUid;
-        ArmsAlive = armsAlive;
         BodyMaxHp = bodyMaxHp;
         BodyHp = bodyMaxHp;
         PendingMs = pendingMs;
+        _arms = new ArmSlot[armsAlive];
+        for (int i = 0; i < _arms.Length; i++) _arms[i] = new ArmSlot();
     }
+
+    // The arms still standing (a down arm stops counting the moment it dies).
+    public int ArmsAlive => _arms.Count(s => !s.Down);
+    public int SlotCount => _arms.Length;
+    public IReadOnlyList<int> StatueUids => _statueUids;
 
     // One tick of the wait before the body is planted: true exactly on the tick the
     // wait runs out (the world plants the body then). Past zero it stays false, so
@@ -74,17 +121,137 @@ public sealed class BossFight
         return false;
     }
 
-    // One arm died: true when that was the last one and the fight clicks into
-    // stage 2 — which needs the body still above 20% (at or below it the fight is
-    // stage 3's, arms or not). Extra calls past zero stay harmless.
-    public bool ArmKilled()
+    // The fight clock advances (the world ticks it once a tick after the arrival).
+    public void TickClock(int ms) => NowMs += ms;
+
+    // The world planted slot's arm (the arrival tick): remember its uid and place.
+    public void ArmPlanted(int slot, int uid, float x, float y)
     {
-        if (ArmsAlive > 0) ArmsAlive--;
-        if (Stage == 1 && ArmsAlive == 0 && !AtOrBelow20(BodyHp))
+        var s = _arms[slot];
+        s.ArmUid = uid;
+        s.X = x;
+        s.Y = y;
+    }
+
+    // The slot of a live arm mob (or -1): the death settlement's lookup.
+    public int ArmSlotOf(int uid)
+    {
+        for (int i = 0; i < _arms.Length; i++)
+            if (!_arms[i].Down && _arms[i].ArmUid == uid) return i;
+        return -1;
+    }
+
+    // The slot of a live petrified regen mob (or -1).
+    public int PetrifiedSlotOf(int uid)
+    {
+        for (int i = 0; i < _arms.Length; i++)
+            if (uid != 0 && _arms[i].PetrifiedUid == uid) return i;
+        return -1;
+    }
+
+    public int ArmUidOf(int slot) => _arms[slot].ArmUid;
+    public int PetrifiedUidOf(int slot) => _arms[slot].PetrifiedUid;
+    public (float X, float Y) ArmPlace(int slot) => (_arms[slot].X, _arms[slot].Y);
+
+    // The world planted slot's petrified regen mob in the dead arm's place.
+    public void PetrifiedPlanted(int slot, int uid) => _arms[slot].PetrifiedUid = uid;
+
+    // The petrified mob died before its time: the slot forgets it, but the arm's
+    // return still waits for the regen clock (whether a slain regen delays the arm
+    // is unverified; the timer is the simple reading).
+    public void PetrifiedKilled(int slot) => _arms[slot].PetrifiedUid = 0;
+
+    // One arm died (the world calls this from the death settlement): the slot reads
+    // down at once, but the stage rule and the regen deadline wait for the settle —
+    // the world settles queued deaths after its HP sighting, so at-or-below-20%
+    // always beats the last arm down in the same tick (no stage-2 flash).
+    public void ArmDown(int slot)
+    {
+        var s = _arms[slot];
+        if (s.Down) return;
+        s.Down = true;
+        _pendingDowns.Add(slot);
+    }
+
+    // The queued arm deaths, settled: each schedules its arm's return RegenMs from
+    // now. True when the last arm going down clicks the fight into stage 2 — which
+    // needs the body still above 20% (at or below it the fight is stage 3's, arms
+    // or not; the world only calls this when ObserveBodyHp did not click stage 3)
+    // and no arm has regenerated yet (once one has come back, all eight down later
+    // never clicks stage 2 — the fight runs stage 1 straight to the body's 20%).
+    public bool SettleArmDeaths()
+    {
+        if (_pendingDowns.Count == 0) return false;
+        foreach (int slot in _pendingDowns) _arms[slot].RegenAtMs = NowMs + RegenMs;
+        _pendingDowns.Clear();
+        if (Stage == 1 && ArmsAlive == 0 && !AnyRegenerated && !AtOrBelow20(BodyHp))
         {
             Stage = 2;
             return true;
         }
         return false;
+    }
+
+    // Slots whose regen time has come (the world replants each at full HP). Never
+    // at stage 3: the arms let go there for good.
+    public List<int> DueRegens()
+    {
+        var due = new List<int>();
+        if (Stage >= 3) return due;
+        for (int i = 0; i < _arms.Length; i++)
+            if (_arms[i].Down && _arms[i].RegenAtMs >= 0 && _arms[i].RegenAtMs <= NowMs) due.Add(i);
+        return due;
+    }
+
+    // The world replanted slot's arm at full HP: the slot stands again and its
+    // petrified mob is gone with it. Stage 2 does not rewind — regenerated arms
+    // fight on inside it until the body reaches 20%. The first return also sets
+    // AnyRegenerated, which bars the stage-2 click for the rest of the fight.
+    public void ArmRegenerated(int slot, int armUid)
+    {
+        AnyRegenerated = true;
+        var s = _arms[slot];
+        s.Down = false;
+        s.RegenAtMs = -1;
+        s.PetrifiedUid = 0;
+        s.ArmUid = armUid;
+    }
+
+    // Stage 3 takes the arms: every slot lets go (the world removes the mobs) and
+    // no regen is ever due again.
+    public void ClearArms()
+    {
+        foreach (var s in _arms)
+        {
+            s.ArmUid = 0;
+            s.PetrifiedUid = 0;
+            s.Down = true;
+            s.RegenAtMs = -1;
+        }
+        _pendingDowns.Clear();
+    }
+
+    // The body's MobSkill 201/172 threshold (hp 99 in WZ): the ten statues are due
+    // once the body falls to it. The skill's interval/limit meanings are unverified;
+    // the summon is one-shot — the listed ten, once (StatuesSummoned remembers).
+    public bool StatuesDue(long hp) => !StatuesSummoned && BodyMaxHp > 0 && hp * 100 <= BodyMaxHp * 99;
+
+    public void AddStatue(int uid) => _statueUids.Add(uid);
+    public void RemoveStatue(int uid) => _statueUids.Remove(uid);
+    public bool IsStatue(int uid) => _statueUids.Contains(uid);
+    public void MarkStatuesSummoned() => StatuesSummoned = true;
+
+    // Every mob uid the fight owns besides the body (standing arms, petrified
+    // regens, statues): the body's death takes them all away with it.
+    public List<int> FightUids()
+    {
+        var uids = new List<int>();
+        foreach (var s in _arms)
+        {
+            if (s.ArmUid != 0) uids.Add(s.ArmUid);
+            if (s.PetrifiedUid != 0) uids.Add(s.PetrifiedUid);
+        }
+        uids.AddRange(_statueUids);
+        return uids;
     }
 }
