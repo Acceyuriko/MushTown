@@ -18,8 +18,9 @@ public static partial class Export
     public static bool RunMedals(string outDir) =>
         ExportHonorMedals(WzRoot.LoadCategory(ExporterPaths.DataDir, "Item"), WzRoot.LoadCategory(ExporterPaths.DataDir, "String"), outDir);
 
-    // Chaos Zakum data & art only (T-20261220213443): map 280030000, body 8800102,
-    // arms 8800103..8800110, normal-frame summons/regen, and assets/mobskill.json.
+    // Chaos Zakum data & art only (T-20261220213443): map 280030000 (with its altar reactor
+    // since T-20261220213445), body 8800102, arms 8800103..8800110, normal-frame
+    // summons/regen, and assets/mobskill.json.
     public static bool RunZakum(string outDir)
     {
         var baseRoot = WzRoot.LoadBase(ExporterPaths.DataDir, packs: true);

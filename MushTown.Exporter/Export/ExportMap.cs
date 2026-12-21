@@ -43,6 +43,10 @@ public static partial class Export
     // the player came from. The Zakum Crush sign is an event leftover.
     private const int ZakumEntryMap = 211042300, ZakumCrushNpc = 9000453;
 
+    // The one map whose reactor this project reads: the Chaos Zakum altar (reactor 2111101).
+    // Every other map's reactor nodes stay unexported, as before this ticket.
+    private const int ZakumChaosMap = 280030000;
+
     // One WZ life entry: a Boss stays one point (no spread), a normal mob
     // gets the three-point spread. Null when a Boss point is already used, or
     // when the normal mob cannot be spread.
@@ -515,6 +519,11 @@ public static partial class Export
                 }
             }
 
+        // reactors: only the Chaos Zakum altar map reads them, and it fails loud on a
+        // shape it does not know (see ExportReactors).
+        if (mapId == ZakumChaosMap && !ExportReactors(root, scene, map, outDir, saved))
+            return null;
+
         int missing = 0;     // an image we should have read but could not: export fails
         int unsupported = 0; // Spine/ani node: has no png by design, only printed
         int spineRigs = 0;
@@ -723,6 +732,90 @@ public static partial class Export
             return null;
         }
         return map;
+    }
+
+    // The map's reactors as data + stage-0 art. Minimal on purpose, scoped to the Chaos
+    // Zakum altar: one reactor whose stage 0 carries one item event (type 100, state 1:
+    // item, count, lt/rb — the second count-like field also reads 1 in WZ, its meaning is
+    // unverified and unused). Stage 0's frame children include 1x1 placeholder stubs; the
+    // real canvas is the one behind the "_outlink" child ("x" on the altar), so 1x1
+    // canvases are skipped and a stage with no real canvas fails the export.
+    private static bool ExportReactors(WzRoot root, Wz_Node scene, MapData map, string outDir, HashSet<string> saved)
+    {
+        var reactorNode = scene.Nodes["reactor"];
+        if (reactorNode == null || reactorNode.Nodes.Count == 0)
+        {
+            Console.WriteLine($"map {map.MapId}: reactor node missing");
+            return false;
+        }
+        foreach (Wz_Node n in reactorNode.Nodes)
+        {
+            if (!int.TryParse(Str(n, "id"), out int id) || id <= 0)
+            {
+                Console.WriteLine($"map {map.MapId}: bad reactor id '{Str(n, "id")}'");
+                return false;
+            }
+            var imgRoot = root.Find($@"Reactor\{id:D7}.img");
+            var stage0 = imgRoot?.Nodes["0"];
+            var ev = stage0?.Nodes["event"]?.Nodes["0"];
+            if (ev == null || Int(ev, "type") != 100 || Int(ev, "state") != 1)
+            {
+                Console.WriteLine($"map {map.MapId}: reactor {id}: no stage-0 item event (type 100, state 1)");
+                return false;
+            }
+            var lt = Vec(ev, "lt");
+            var rb = Vec(ev, "rb");
+            int itemId = Int(ev, "0"), count = Int(ev, "1");
+            if (lt == null || rb == null || itemId <= 0 || count <= 0)
+            {
+                Console.WriteLine($"map {map.MapId}: reactor {id}: bad event (item {itemId}, count {count})");
+                return false;
+            }
+            bool flip = Int(n, "f") != 0;
+            var item = new ReactorItem
+            {
+                Id = id,
+                Name = Str(n, "name"),
+                X = Int(n, "x"),
+                Y = Int(n, "y"),
+                Flip = flip,
+                ItemId = itemId,
+                Count = count,
+                LtX = lt.X,
+                LtY = lt.Y,
+                RbX = rb.X,
+                RbY = rb.Y
+            };
+            foreach (Wz_Node child in stage0!.Nodes)
+            {
+                if (child.Text == "event") continue;
+                var (png, origin) = WzNodeUtil.ReadCanvas(root, child);
+                if (png == null || (png.Width <= 1 && png.Height <= 1)) continue; // placeholder stub
+                string path = $"reactor/{id}/{PathPart(child.Text)}.png";
+                SaveOnce(png, Path.Combine(outDir, path), saved);
+                int ox = origin?.X ?? 0, oy = origin?.Y ?? 0;
+                int delay = Int(child, "delay", 100);
+                if (delay <= 0)
+                {
+                    Console.WriteLine($"map {map.MapId}: reactor {id} frame {child.Text}: bad delay {delay}");
+                    return false;
+                }
+                item.Frames.Add(new ReactorFrame
+                {
+                    Image = path,
+                    Dx = flip ? -(png.Width - ox) : -ox,
+                    Dy = -oy,
+                    Delay = delay
+                });
+            }
+            if (item.Frames.Count == 0)
+            {
+                Console.WriteLine($"map {map.MapId}: reactor {id}: stage 0 has no real canvas");
+                return false;
+            }
+            map.Reactors.Add(item);
+        }
+        return true;
     }
 
     private static string? TagsOf(Wz_Node node) => Str(node, "tags") is { Length: > 0 } tags ? tags : null;

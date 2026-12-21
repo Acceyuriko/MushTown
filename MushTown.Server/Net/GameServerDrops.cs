@@ -34,8 +34,10 @@ public sealed partial class GameServer
     }
 
     // A player drop: the mesos or item leave that client, the server makes the
-    // ground drop from the sender's last State and broadcasts it.
-    private void OnDropItem(int id, int itemId, int count, string tab, byte[]? state)
+    // ground drop from the sender's last State and broadcasts it. Only a flagged
+    // drop (the player's own bag drop) may feed the altar judge; an unflagged
+    // put-back always lands as an ordinary drop.
+    private void OnDropItem(int id, int itemId, int count, string tab, byte[]? state, bool sacrifice)
     {
         long amount = tab == "" ? Net.JoinDropAmount(itemId, count) : 0;
         if (tab == "")
@@ -46,6 +48,9 @@ public sealed partial class GameServer
         lock (_mobLock)
         {
             if (!_mobs.Players.TryGetPos(id, out var p)) return; // no State yet: nothing to drop from
+            // The altar eats a flagged sacrifice whole: no ground drop is made and none
+            // is broadcast (the sender's client already took the item out of its bag).
+            if (sacrifice && tab != "" && _mobs.TryAltarSacrifice(p.map, p.x, p.y, tab, itemId, count)) return;
             if (tab == "") _mobs.DropItem(p.map, p.x, p.y, "", DropKind.Mesos, 0, 0, amount);
             else _mobs.DropItem(p.map, p.x, p.y, tab, DropKind.Item, itemId, count, state: state);
             SendEvents(DropEvents);

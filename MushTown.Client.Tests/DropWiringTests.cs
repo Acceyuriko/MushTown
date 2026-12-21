@@ -43,7 +43,7 @@ public class DropWiringTests
         typeof(MushTownGame).GetField(name, BindingFlags.NonPublic | BindingFlags.Instance)!.SetValue(o, value);
 
     // A game on the map with one character (id 7 is the client's player id) and the glove in its item table. The shot path keeps it silent and off the disk.
-    private static MushTownGame NewGame(CharaSlot chara)
+    private static MushTownGame NewGame(CharaSlot chara, int mapId = MapId)
     {
         var game = new MushTownGame(new ShotOptions { Path = "drop-wiring.png" }, false, null);
         TestGame.EmptyInput(game);
@@ -51,7 +51,7 @@ public class DropWiringTests
         save.Slots[0] = chara;
         TestGame.Get<CharaSession>(game, "_session").Save = save;
         TestGame.Get<CharaSession>(game, "_session").Slot = 0;
-        TestGame.Get<MapSession>(game, "_mapSession").StandUp(MapId);
+        TestGame.Get<MapSession>(game, "_mapSession").StandUp(mapId);
         Field<Dictionary<int, ItemData>>(game, "_items")[Glove] = new ItemData { ItemId = Glove, Name = "Glove", Slot = "Gv" };
         return game;
     }
@@ -114,6 +114,7 @@ public class DropWiringTests
             Assert.AreEqual(1, BitConverter.ToInt32(p, 5));
             Assert.AreEqual(DropBagRule.Code(tab), p[9]);
             Assert.AreEqual(0, p[10]);
+            Assert.AreEqual((byte)1, p[^1], "an active bag drop carries the sacrifice flag");
         }
 
         public void TakeCash(int uid, int itemId) =>
@@ -122,7 +123,7 @@ public class DropWiringTests
                 w.Write(uid); w.Write(MapId); w.Write(7); w.Write(DropKind.Item); w.Write(itemId); w.Write(1); w.Write(0L);
             }));
 
-        public void ReadCashDrop(int itemId)
+        public void ReadCashDrop(int itemId, bool sacrifice)
         {
             var head = ReadExactly(4);
             var p = ReadExactly(BitConverter.ToInt32(head));
@@ -131,16 +132,19 @@ public class DropWiringTests
             Assert.AreEqual(1, BitConverter.ToInt32(p, 5));
             Assert.AreEqual(DropBagRule.Code("cash"), p[9]);
             Assert.AreEqual(0, p[10]);
+            Assert.AreEqual((byte)(sacrifice ? 1 : 0), p[^1], "the sacrifice flag must say whether this was a deliberate bag drop");
         }
 
-        // The state bytes of the DropItem frame the client sent (null = none).
-        public byte[]? ReadDropItemState()
+        // The state bytes of the DropItem frame the client sent (null = none); the frame's
+        // last byte is the sacrifice flag, which the caller says it expects.
+        public byte[]? ReadDropItemState(bool sacrifice)
         {
             var head = ReadExactly(4);
             var p = ReadExactly(BitConverter.ToInt32(head));
             Assert.AreEqual(Net.DropItem, p[0]);
             Assert.AreEqual(Glove, BitConverter.ToInt32(p, 1));
-            return p[10] == 0 ? null : p[11..];
+            Assert.AreEqual((byte)(sacrifice ? 1 : 0), p[^1]);
+            return p[10] == 0 ? null : p[11..^1];
         }
 
         private byte[] ReadExactly(int n)
@@ -240,7 +244,7 @@ public class DropWiringTests
         host.Take(5, 7);
         PumpTake(game, 5);
         Assert.AreEqual(0, Inventory.Count(chara, "equip", Glove), "the full bag took nothing");
-        CollectionAssert.AreEqual(StrongGlove().Encode(), host.ReadDropItemState());
+        CollectionAssert.AreEqual(StrongGlove().Encode(), host.ReadDropItemState(sacrifice: false));
     }
 
     // Dropping an enhanced piece from the bag sends its state; the piece leaves the bag.
@@ -256,7 +260,7 @@ public class DropWiringTests
         Field<NetworkSession>(game, "_network").Client = host.Client;
 
         game.DropFromBag(chara, "equip", Glove, 1, piece.Uid);
-        CollectionAssert.AreEqual(StrongGlove().Encode(), host.ReadDropItemState());
+        CollectionAssert.AreEqual(StrongGlove().Encode(), host.ReadDropItemState(sacrifice: true));
         Assert.AreEqual(0, Inventory.Count(chara, "equip", Glove));
     }
 
@@ -343,7 +347,7 @@ public class DropWiringTests
         using var host = new FakeHost();
         Field<NetworkSession>(game, "_network").Client = host.Client;
         game.DropFromBag(chara, "cash", pet, 1, selected);
-        host.ReadCashDrop(pet);
+        host.ReadCashDrop(pet, sacrifice: true);
         Assert.AreEqual(2, Inventory.Count(chara, "cash", pet));
         Assert.IsNull(Inventory.FindCashPiece(chara, selected));
         host.SpawnCash(5, pet);
@@ -369,7 +373,7 @@ public class DropWiringTests
         Pump(game, 1);
         host.TakeCash(5, pet);
         PumpTake(game, 5);
-        host.ReadCashDrop(pet);
+        host.ReadCashDrop(pet, sacrifice: false);
         Assert.AreEqual(Inventory.Capacity, Inventory.Count(chara, "cash", pet));
     }
 
@@ -395,6 +399,59 @@ public class DropWiringTests
         PumpTake(game, 5);
         Assert.AreEqual(1, Inventory.Count(chara, "etc", ItemData.EyeOfFire));
         Assert.AreEqual(ItemData.EyeOfFire, chara.EtcOrder![0]);
+    }
+
+    // Offline on the Chaos battle map: dropping one Eye with the feet inside the altar's
+    // event box pays one Eye from the bag, leaves nothing on the ground, and marks the
+    // altar fired in the local world (the DropToGround judge the server path mirrors).
+    [TestMethod]
+    public void AltarDrop_OfflineInTheBox_EatsOneEyeAndMarksTheAltar()
+    {
+        const int battle = 280030000;
+        var chara = new CharaSlot { Name = "hero" };
+        Assert.IsTrue(Inventory.Add(chara, "etc", ItemData.EyeOfFire, 2));
+        using var game = NewGame(chara, battle);
+        Field<Dictionary<int, ItemData>>(game, "_items")[ItemData.EyeOfFire] = new ItemData { ItemId = ItemData.EyeOfFire, Name = "Eye of Fire" };
+        TestGame.Call(game, "StartLocalWorld");
+        var mover = TestGame.Get<PlayerMover>(game, "_mover");
+        mover.X = 10;
+        mover.Y = 86; // on the altar ground, inside the event box (x -173..211, y 30..148)
+
+        game.DropFromBag(chara, "etc", ItemData.EyeOfFire, 1);
+
+        Assert.AreEqual(1, Inventory.Count(chara, "etc", ItemData.EyeOfFire), "the sacrifice took one Eye");
+        Assert.AreEqual(0, Field<Dictionary<int, DropArt>>(game, "_drops").Count, "no ground pile");
+        Assert.IsTrue(TestGame.Get<MapSession>(game, "_mapSession").Local!.AltarSummoned(battle));
+    }
+
+    // A put-back is not a sacrifice: with the ETC bag full, picking up one Eye while
+    // standing inside the altar's box fails, the Eye goes back on the ground at our
+    // feet, and the altar stays unfired (the offline judge only runs for a deliberate
+    // bag drop).
+    [TestMethod]
+    public void AltarDrop_OfflinePutBackInTheBox_LandsAgainUnjudged()
+    {
+        const int battle = 280030000;
+        var chara = new CharaSlot { Name = "hero" };
+        for (int i = 0; i < Inventory.Capacity; i++) Assert.IsTrue(Inventory.Add(chara, "etc", 4000100 + i, 1));
+        using var game = NewGame(chara, battle);
+        Field<Dictionary<int, ItemData>>(game, "_items")[ItemData.EyeOfFire] = new ItemData { ItemId = ItemData.EyeOfFire, Name = "Eye of Fire" };
+        TestGame.Call(game, "StartLocalWorld");
+        var mover = TestGame.Get<PlayerMover>(game, "_mover");
+        mover.X = 10;
+        mover.Y = 86; // inside the altar's event box
+        var world = TestGame.Get<MapSession>(game, "_mapSession").Local!;
+        var placed = world.DropItem(battle, 10, 86, "etc", DropKind.Item, ItemData.EyeOfFire, 1);
+        TestGame.Call(game, "RefreshLocalMobs"); // the ground view replays the placed drop
+        var drops = Field<Dictionary<int, DropArt>>(game, "_drops");
+        Assert.IsTrue(drops.ContainsKey(placed.Uid));
+
+        Assert.IsNotNull(world.Pickup(placed.Uid, battle, 10, 86));
+        TestGame.Call(game, "ApplyDropTake", placed.Uid, -1, true, DropKind.Item, ItemData.EyeOfFire, 1, 0L);
+
+        Assert.AreEqual(0, Inventory.Count(chara, "etc", ItemData.EyeOfFire), "the full bag took nothing");
+        Assert.IsTrue(drops.Values.Any(d => d.Id == ItemData.EyeOfFire && d.State != DropState.Taken), "the Eye is back on the ground");
+        Assert.IsFalse(world.AltarSummoned(battle), "a put-back never judges the altar");
     }
 
 }

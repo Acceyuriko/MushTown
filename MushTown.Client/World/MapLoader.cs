@@ -7,7 +7,7 @@ namespace MushTown.Client;
 internal static class MapLoader
 {
     internal sealed record LoadedMap(MapData Map, List<int> Layers, FootholdItem SpawnGround, List<List<int>> PortalDelays,
-        Dictionary<string, SpineData> Spines);
+        List<List<int>> ReactorDelays, Dictionary<string, SpineData> Spines);
 
     internal static LoadedMap Load(string assetsDir, int mapId)
     {
@@ -24,6 +24,10 @@ internal static class MapLoader
         for (int i = 0; i < portalDelays.Count; i++)
             if (portalDelays[i].Any(x => x <= 0))
                 throw new InvalidDataException($"map {mapId} portal {i} has a bad delay");
+        var reactorDelays = map.Reactors.Select(r => r.Frames.Select(f => f.Delay).ToList()).ToList();
+        for (int i = 0; i < reactorDelays.Count; i++)
+            if (map.Reactors[i].Frames.Count == 0 || reactorDelays[i].Any(x => x <= 0))
+                throw new InvalidDataException($"map {mapId} reactor {i} has no frames or a bad delay");
         // stale maps predate bgm/minimap: an empty image with a minimap missing
         // from the WZ is allowed (the minimap window skips drawing it); an image
         // with zero width/height would divide by zero in ToDot, and a map written
@@ -49,6 +53,6 @@ internal static class MapLoader
                     throw new InvalidDataException($"map {mapId}: missing spine page {page} for {rel}");
             spines[rel] = data;
         }
-        return new LoadedMap(map, layers, spawnGround, portalDelays, spines);
+        return new LoadedMap(map, layers, spawnGround, portalDelays, reactorDelays, spines);
     }
 }

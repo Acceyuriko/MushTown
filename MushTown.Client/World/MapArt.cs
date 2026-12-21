@@ -23,6 +23,22 @@ public sealed class PortalComp : Component
     }
 }
 
+// A reactor placed in a map (today only the Chaos Zakum altar): its item event data and
+// its frame animation, ticked the same way a portal's is.
+public sealed class ReactorComp : Component
+{
+    public ReactorItem Reactor = null!;
+    public List<int> Delays = new();
+    public int Frame;
+    public float Timer;
+
+    public override void Update(float dt)
+    {
+        if (Reactor.Frames.Count > 0)
+            (Frame, Timer) = SceneMath.AdvanceFrame(Frame, Timer, dt * 1000f, Delays);
+    }
+}
+
 // An NPC placed in a map: where it stands and which way it looks. Its stand
 // animation is the LifeStand on the same object.
 public sealed class NpcArt : Component

@@ -47,7 +47,7 @@ public static class Net
     public const byte QuestGone = 34; // server -> client: int quest (the forfeit landed on the server's copy)
     public const byte PartyHp = 35; // client -> server: byte HP percent (0..100)
     public const byte CashShop = 36; // client -> server: no body (the player stepped out of the map; the next State returns)
-    public const byte DropItem = 37; // client -> server: int itemId, int count, byte tab, byte stateLen, stateLen bytes (drop at the last State's map/x/y; tab 4 = mesos, the two ints are a long amount; state = the dropped piece's EquipEnhance.Encode, 0 bytes for none)
+    public const byte DropItem = 37; // client -> server: int itemId, int count, byte tab, byte stateLen, stateLen bytes, byte sacrificeFlag (drop at the last State's map/x/y; tab 4 = mesos, the two ints are a long amount; state = the dropped piece's EquipEnhance.Encode, 0 bytes for none; sacrificeFlag 1 = the player's own bag drop, 0 = a put-back or mesos drop: only 1 may feed the altar judge)
     public const byte Appearance = 38; // client -> server: appearance body; the server relays int id + body to the same map
     public const byte Ball = 39; // server -> client: int skill, int map, float fromX, fromY, toX, toY, int delayMs (the attack-frame delay before the ball; its damage comes as MobHit when it arrives)
     public const byte MarkStack = 40; // server -> client (the owner only): int uid, int stacks (Empirical Knowledge on that mob; 0 = gone)

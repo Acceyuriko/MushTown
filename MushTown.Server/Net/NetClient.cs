@@ -195,7 +195,10 @@ public sealed class NetClient : IDisposable
     // Drop one bag stack at our feet. The server uses our last State for the
     // map and position, then broadcasts the spawn. Tab is the bag it came from.
     // enhance is the enhancement of the piece when it is a piece of equipment that has one (it rides on the ground drop and comes back to whoever picks it up).
-    public bool SendDropItem(int itemId, int count, string tab, EquipEnhance? enhance = null)
+    // sacrifice marks the player's own bag drop: only a flagged drop may feed the altar
+    // judge on the server. A put-back (a pickup the bag could not take, sent back to the
+    // ground) leaves it false, so it lands as an ordinary drop even inside the altar box.
+    public bool SendDropItem(int itemId, int count, string tab, EquipEnhance? enhance = null, bool sacrifice = false)
     {
         if (!Connected) return false;
         var state = enhance?.Encode();
@@ -206,16 +209,18 @@ public sealed class NetClient : IDisposable
             w.Write(DropBagRule.Code(tab));
             w.Write((byte)(state?.Length ?? 0));
             if (state != null) w.Write(state);
+            w.Write((byte)(sacrifice ? 1 : 0));
         }));
     }
 
     // Drop mesos at our feet: the empty bag tab tells the server the two ints
-    // are the amount's high and low halves.
+    // are the amount's high and low halves. The trailing 0 flag byte is the
+    // sacrifice flag (mesos never judge), kept so every DropItem has one length rule.
     public bool SendDropMesos(long amount)
     {
         if (!Connected) return false;
         var (high, low) = Net.SplitDropAmount(amount);
-        return SendFrame(Net.Encode(Net.DropItem, w => { w.Write(high); w.Write(low); w.Write(DropBagRule.Code("")); w.Write((byte)0); }));
+        return SendFrame(Net.Encode(Net.DropItem, w => { w.Write(high); w.Write(low); w.Write(DropBagRule.Code("")); w.Write((byte)0); w.Write((byte)0); }));
     }
 
     // Our look, so peers draw our skin, hair, face and worn pieces (sent on

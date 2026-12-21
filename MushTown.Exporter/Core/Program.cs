@@ -57,6 +57,9 @@ using MushTown.Exporter;
 //           Rerun export after the list changed.
 //   export  - the five empty boss maps now carry hide/tags/spineRandomStart, 410013608 back 1 bakes its t=0 draw order, and
 //           Eye of Fire (4001017) joins item/<id>.json + item/<id>.png. Rerun export after this change.
+//   zakum (or export) - map 280030000 now carries its altar reactor (2111101): the Reactors list in the
+//           map json plus reactor/2111101/x.png. Rerun `zakum` after this change; an old map json reads
+//           back with an empty Reactors list and simply shows no altar.
 //   export (or `symbols`) - the six Arcane Symbols were added (T-20261114000523): item/1712001..6.json (Arc from WZ info/incARC) and their icons.
 //           The client stops at start when one is missing (GameAssets reads the six ids).
 //   export (or `medals`) - the two Medals of Honor were added (T-20261210111044, lists/honor.json): item/2431174.json and 2433103.json (HonorExp is the list's number, the wiki's 10 and 150) and their icons.

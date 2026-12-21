@@ -156,6 +156,14 @@ public partial class MushTownGame
             var f = p.Portal.Frames[p.Frame];
             DrawTexture(f.Image, p.Portal.X + f.Dx, p.Portal.Y + f.Dy, false);
         }
+
+        // reactors (the altar) stand on the ground behind the characters, over the tiles
+        foreach (var r in _mapSession.Reactors)
+        {
+            if (r.Reactor.Frames.Count == 0) continue;
+            var f = r.Reactor.Frames[r.Frame];
+            DrawTexture(f.Image, r.Reactor.X + f.Dx, r.Reactor.Y + f.Dy, r.Reactor.Flip);
+        }
     }
 
     // Front backgrounds cover the scene (and the chars-screen avatars too).

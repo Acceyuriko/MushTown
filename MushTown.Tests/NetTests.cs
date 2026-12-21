@@ -1022,9 +1022,9 @@ public sealed class NetTests
         stream.Write(Net.Encode(Net.State, w => { w.Write(id); w.Write(1); w.Write(10f); w.Write(20f); w.Write(Net.ActStand); w.Write((byte)0); w.Write((byte)0); }));
         WaitTake(b);
 
-        // 4 state bytes that say 200 flame lines and then end
-        stream.Write(Net.Encode(Net.DropItem, w => { w.Write(1040012); w.Write(1); w.Write(DropBagRule.Code("equip")); w.Write((byte)4); w.Write(new byte[] { 0, 0, 200, 0 }); }));
-        stream.Write(Net.Encode(Net.DropItem, w => { w.Write(2000002); w.Write(5); w.Write(DropBagRule.Code("use")); w.Write((byte)0); }));
+        // 4 state bytes that say 200 flame lines and then end (the trailing 0 is the sacrifice flag)
+        stream.Write(Net.Encode(Net.DropItem, w => { w.Write(1040012); w.Write(1); w.Write(DropBagRule.Code("equip")); w.Write((byte)4); w.Write(new byte[] { 0, 0, 200, 0 }); w.Write((byte)0); }));
+        stream.Write(Net.Encode(Net.DropItem, w => { w.Write(2000002); w.Write(5); w.Write(DropBagRule.Code("use")); w.Write((byte)0); w.Write((byte)0); }));
 
         var drop = WaitDrop(b); // the first event is the good one: the bad frame was dropped
         Assert.AreEqual(2000002, drop.Id);

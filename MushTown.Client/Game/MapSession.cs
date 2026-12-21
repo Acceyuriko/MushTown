@@ -14,6 +14,7 @@ internal sealed class MapSession : Component
     internal FootholdItem SpawnGround { get; private set; } = null!;
     internal Dictionary<string, SpineData> Spines { get; private set; } = new();
     internal List<PortalComp> Portals { get; private set; } = new(); // the draw list, aligned with Map.Portals: the anim state lives in the comps
+    internal List<ReactorComp> Reactors { get; private set; } = new(); // aligned with Map.Reactors, same rule
     internal List<NpcArt> NpcArts { get; private set; } = new(); // live NPC views, one per spawn
     internal GameObject Furniture { get; private set; } = new(); // rebuilt per map: portal + NPC children
     internal MobWorld? Local { get; private set; } // shots and dropped links drive it; net play applies server events
@@ -31,11 +32,18 @@ internal sealed class MapSession : Component
         world.RemoveChild(Furniture); // old furniture leaves with the old map (first load: never added, false)
         Furniture = new GameObject();
         Portals = new List<PortalComp>();
+        Reactors = new List<ReactorComp>();
         NpcArts = new List<NpcArt>();
         for (int i = 0; i < map.Portals.Count; i++)
         {
             var o = new GameObject();
             Portals.Add(o.Add(new PortalComp { Portal = map.Portals[i], Delays = loaded.PortalDelays[i] }));
+            Furniture.AddChild(o);
+        }
+        for (int i = 0; i < map.Reactors.Count; i++)
+        {
+            var o = new GameObject();
+            Reactors.Add(o.Add(new ReactorComp { Reactor = map.Reactors[i], Delays = loaded.ReactorDelays[i] }));
             Furniture.AddChild(o);
         }
         foreach (var s in map.Npcs)

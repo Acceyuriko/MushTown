@@ -103,6 +103,7 @@ public sealed class MobWorld
     private List<Move> _moves = new();
     private List<Hurt> _hurts = new();
     private List<(int id, int map, float x, float y)> _tickPlayers = new(); // this tick's players, for the mob steps and Ifrit
+    private readonly HashSet<int> _altarSummoned = new(); // maps whose altar sacrifice already fired this session
     private HashSet<int> _onMap = new(); // the maps with a player on them this tick
 
     private readonly HitPipeline _pipeline; // every hit on a mob (swing, skill hit, DoT tick) is calculated here, in one order
@@ -579,6 +580,33 @@ public sealed class MobWorld
         var data = _maps[map];
         return AddDrop(data, map, x, y, x, y, tab, kind, id, count, amount, state);
     }
+
+    // The altar sacrifice (today only the Chaos Zakum altar): a drop of the reactor's own
+    // item out of the ETC bag, exactly the event count, with the sender's feet inside the
+    // event box, on a map whose altar has not fired yet, is consumed and fires the altar.
+    // Anything else is an ordinary drop and nothing is eaten. Firing only marks the map:
+    // bringing the boss in is the boss fight's job, which reads the mark. The net caller
+    // holds its lock across this call, so two drops in one beat cannot both fire it. The
+    // mark only ever accumulates: nothing here removes it and this ticket has no reset
+    // entry point; when the mark may be cleared is for the ticket that spawns the boss to
+    // define where it wires the spawn up.
+    public bool TryAltarSacrifice(int map, float x, float y, string tab, int itemId, int count)
+    {
+        if (_altarSummoned.Contains(map)) return false;
+        foreach (var r in _maps[map].Reactors)
+        {
+            if (tab != "etc" || itemId != r.ItemId || count != r.Count || !r.Contains(x, y)) continue;
+            _altarSummoned.Add(map);
+            return true;
+        }
+        return false;
+    }
+
+    // Whether this map's altar sacrifice already fired (the trigger point the boss fight reads).
+    // Callers must read it under the same lock OnDropItem holds while calling
+    // TryAltarSacrifice: the set is written under that lock, so a read racing a write
+    // without it is undefined behaviour.
+    public bool AltarSummoned(int map) => _altarSummoned.Contains(map);
 
     // Quest-scripted bonus lines per kill: (mob, attacker) -> extra payouts
     // (kind/id/count/amount, placed in the same row as table rolls). Null in

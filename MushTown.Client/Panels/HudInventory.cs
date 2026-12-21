@@ -303,7 +303,7 @@ public partial class MushTownGame
             PlaySfx("click");
             return;
         }
-        if (online && !_network.SendDropItem(id, count, kind, piece?.Enhance)) return; // send failed: bag stays
+        if (online && !_network.SendDropItem(id, count, kind, piece?.Enhance, sacrifice: true)) return; // send failed: bag stays
         bool removed = kind == "equip" ? Inventory.RemovePiece(chara, uid)
             : cashPiece != null ? Inventory.RemoveCashPiece(chara, uid) : Inventory.Remove(chara, kind, id, count);
         if (!removed) return;
@@ -312,7 +312,7 @@ public partial class MushTownGame
         if (!online)
         {
             if (cashPiece != null) DropCashToGround(cashPiece);
-            else DropToGround(kind, id, count, piece);
+            else DropToGround(kind, id, count, piece, judgeAltar: true);
         }
         SaveChara();
         LogEvent($"dropped {_items[id].Name} x{count}");

@@ -173,8 +173,13 @@ public partial class MushTownGame
     }
 
     // One item of this game's own bag on the local ground. A dropped piece stays on its drop, so whoever picks it up gets the same piece back.
-    private void DropToGround(string tab, int id, int count, EquipPiece? piece)
+    // Only a deliberate bag drop passes judgeAltar: the offline local world then judges
+    // the altar the same way the server does, and a fired sacrifice leaves no ground
+    // drop (the bag already paid for it). A put-back of a pickup the bag could not take
+    // lands again even inside the altar's box, unjudged.
+    private void DropToGround(string tab, int id, int count, EquipPiece? piece, bool judgeAltar = false)
     {
+        if (judgeAltar && _mapSession.Local!.TryAltarSacrifice(_mapSession.Id, _mover.X, _mover.Y, tab, id, count)) return;
         var drop = _mapSession.Local!.DropItem(_mapSession.Id, _mover.X, _mover.Y, tab, DropKind.Item, id, count, state: piece?.Enhance?.Encode()); // the state is for a replay after a map change
         DrainDrops(_mapSession.Local);
         _drops[drop.Uid].Piece = piece;

@@ -37,6 +37,9 @@ public sealed class MapData
     public List<LadderItem> Ladders { get; set; } = new();
     public List<LifeItem> Life { get; set; } = new();
     public List<NpcSpawn> Npcs { get; set; } = new();
+    // WZ reactor placements (today only the Chaos Zakum altar on 280030000: the exporter reads
+    // reactors for that map only, every other map exports an empty list).
+    public List<ReactorItem> Reactors { get; set; } = new();
     public MiniMapData MiniMap { get; set; } = new();
 }
 
@@ -258,6 +261,39 @@ public sealed class LifeItem
     public int MobId { get; set; }
     public int X { get; set; }
     public int Cy { get; set; }
+}
+
+// One WZ reactor placed on a map: its art frames, and the one item event of its stage 0
+// (the item it accepts, how many, and the lt/rb box around its point). The box stays
+// relative to (X, Y) exactly as WZ stores it; Contains is the only reader.
+public sealed class ReactorItem
+{
+    public int Id { get; set; }
+    public string Name { get; set; } = "";
+    public int X { get; set; }
+    public int Y { get; set; }
+    public bool Flip { get; set; }
+    public int ItemId { get; set; } // the event's item (WZ event/0/0)
+    public int Count { get; set; } // how many of it one sacrifice takes (WZ event/0/1)
+    public int LtX { get; set; }
+    public int LtY { get; set; }
+    public int RbX { get; set; }
+    public int RbY { get; set; }
+    public List<ReactorFrame> Frames { get; set; } = new();
+
+    // A world point inside the event box (both edges inclusive, as every lt/rb box here).
+    public bool Contains(float x, float y) =>
+        x >= X + LtX && x <= X + RbX && y >= Y + LtY && y <= Y + RbY;
+}
+
+public sealed class ReactorFrame
+{
+    public string Image { get; set; } = "";
+    // Draw offset from the reactor point: -origin, flip already folded in at export
+    // (the same rule ObjItem.X uses), so the client just draws at (X+Dx, Y+Dy).
+    public int Dx { get; set; }
+    public int Dy { get; set; }
+    public int Delay { get; set; }
 }
 
 // One NPC placed on a map (life type "n", hide=1 skipped at export).
