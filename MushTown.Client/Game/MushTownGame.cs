@@ -200,6 +200,7 @@ public partial class MushTownGame : Game
         // them children of the world root, ticked in this order (the pooled ones
         // in spawn order). Camera and audio ride the tree but do not tick.
         _flow.Add(_loading);
+        _flow.Add(_bossPreload);
         _flow.Add(_resources);
         _flow.Add(_network);
         _flow.Add(_session);
@@ -332,7 +333,16 @@ public partial class MushTownGame : Game
             if (_shot.Travel != 0)
             {
                 TravelTo(_shot.Travel);
-                _loadBeat = 0; // shots skip Update: the black beat would never end
+                if (_shot.BossPreload >= 0)
+                {
+                    if (!_bossPreload.Active)
+                    {
+                        _loadBeat = 0;
+                        throw new InvalidDataException($"--bosspreload needs a Boss battle map with a Spine boss (map {_shot.Travel} has none)");
+                    }
+                    _bossPreload.Advance(_shot.BossPreload);
+                }
+                else _loadBeat = 0; // shots skip Update: the black beat would never end
             }
         }
 
@@ -571,6 +581,14 @@ public partial class MushTownGame : Game
             return;
         }
 
+        if (_bossPreload.Active)
+        {
+            _bossPreload.Step();
+            _loadBeat = _bossPreload.Active ? Math.Max(_loadBeat, 1) : 0;
+            _npcSayLayer.Enabled = _loadBeat == 0;
+            base.Update(gameTime);
+            return;
+        }
         RefreshStats(); // one snapshot per frame: panels, movement and damage all read it
         var frame = new FrameInput();
         if (!UpdateInput(gameTime, _readKeyboard(), _readMouse(), ref frame)) { base.Update(gameTime); return; } // an Esc closed a layer: nothing else runs this frame
@@ -795,6 +813,11 @@ public partial class MushTownGame : Game
         LoadMapNpcTextures(); // the new map's NPCs load now (under the map-change beat)
         PlayScreenBgm(); // the new map has its own track
         ClearPeers(); // peers stay on the old map; their live states refill this one
+        // Cancel any previous preload and queue the new battle map's Spine assets
+        // before RefreshLocalMobs so the local world does not sync-load them first.
+        _bossPreload.Cancel();
+        if (IsBossBattleMap(mapId) && _mapSession.Map.Info.BossMobId > 0)
+            BeginBossSpinePreload(_mapSession.Map.Info.BossMobId);
         if (_mapSession.Local != null) RefreshLocalMobs(); // the local world re-lists the new map
         else { ClearMobs(); ClearDrops(); DropNumbers(); DropFx(); } // net: the server re-pushes them
         _worldMapWindow.OnMapChanged(); // the pin follows the player on an open world map
@@ -814,9 +837,9 @@ public partial class MushTownGame : Game
         // draw the game at its own size, then blow the image up to the window
         GraphicsDevice.SetRenderTarget(_presenter.Scene);
         DrawBase();
-        if (_screen == Screen.Game && _bossSpine == null) DrawGameLayers();
+        if (_screen == Screen.Game && _bossSpine == null && !_bossPreload.Active) DrawGameLayers();
         GraphicsDevice.SetRenderTarget(null);
-        if (_screen == Screen.Game && _bossSpine == null && !_mapFirstFrameLogged)
+        if (_screen == Screen.Game && _bossSpine == null && !_bossPreload.Active && !_mapFirstFrameLogged)
         {
             _mapFirstFrameLogged = true;
             Console.WriteLine($"map first frame {_mapSession.Id}: {Stopwatch.GetElapsedTime(_mapLoadAt).TotalMilliseconds:F1} ms since LoadMapData");
@@ -846,7 +869,10 @@ public partial class MushTownGame : Game
                 GameWidth / 2, GameHeight - 68, false);
         }
         else if (_loadBeat > 0)
-            GraphicsDevice.Clear(Color.Black);
+        {
+            if (_bossPreload.Active) DrawBossLoading();
+            else GraphicsDevice.Clear(Color.Black);
+        }
         else if (_screen == Screen.Game)
         {
             if (_cashShopWindow.Show) GraphicsDevice.Clear(Color.Black); // the shop is its own scene

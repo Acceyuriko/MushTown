@@ -14,6 +14,7 @@ internal sealed class LayoutReloader
     private readonly string _charLayoutPath;
     private readonly string _jobLayoutPath;
     private readonly string _setupLayoutPath;
+    private readonly string _bossLoadingLayoutPath;
     private readonly Action<string> _log;
     private readonly Action _apply;
 #if DEBUG
@@ -31,6 +32,7 @@ internal sealed class LayoutReloader
         _charLayoutPath = Path.Combine(dir, "charselect-layout.json");
         _jobLayoutPath = Path.Combine(dir, "jobselect-layout.json");
         _setupLayoutPath = Path.Combine(dir, "setup-layout.json");
+        _bossLoadingLayoutPath = Path.Combine(dir, "boss-loading.json");
         _log = log;
         _apply = apply;
     }
@@ -88,6 +90,7 @@ internal sealed class LayoutReloader
         Guard(errors, _charLayoutPath, () => CharLayout.Load(_charLayoutPath));
         Guard(errors, _jobLayoutPath, () => JobLayout.Load(_jobLayoutPath));
         Guard(errors, _setupLayoutPath, () => SetupLayout.Load(_setupLayoutPath));
+        Guard(errors, _bossLoadingLayoutPath, () => BossLoadingLayout.Load(_bossLoadingLayoutPath));
         errors.AddRange(PanelLayout.ReloadAll()); // the panel files (layouts/panel-*.json)
         return errors;
     }

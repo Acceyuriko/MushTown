@@ -21,6 +21,8 @@ internal sealed class BossSpineRig : IDisposable
     internal SpineRigData Data => _data;
     internal int PageCount { get; private set; }
     internal long PageBytes { get; private set; }
+    internal int FlashPageCount => _flashPages.Count;
+    internal int FlashBuildCount { get; private set; }
 
     private BossSpineRig(GraphicsDevice gd, SpineRigData data, Texture2D[] pages,
         Dictionary<(int Page, string Key), Texture2D> phasePages, Dictionary<string, Texture2D> textures)
@@ -74,10 +76,40 @@ internal sealed class BossSpineRig : IDisposable
     internal static bool HasAttachmentInAnySkin(SpineRigData data, string slot, string name) =>
         data.Skins.Values.Any(skin => skin.TryGetValue(slot, out var attachments) && attachments.ContainsKey(name));
 
-    internal static BossSpineRig Load(GraphicsDevice gd, string jsonPath)
+    internal static IReadOnlyList<(int Page, string Look)> FlashKeys(SpineRigData data, MobHitBlend? hitBlend, IReadOnlyList<string> looks)
+    {
+        if (hitBlend == null || hitBlend.Alpha <= 0 || hitBlend.Slots.Count == 0)
+            return Array.Empty<(int, string)>();
+        var slotNames = new HashSet<string>(hitBlend.Slots, StringComparer.Ordinal);
+        var pages = new SortedSet<int>();
+        foreach (var skin in data.Skins.Values)
+            foreach (var (slot, attachments) in skin)
+            {
+                if (!slotNames.Contains(slot)) continue;
+                foreach (var attachment in attachments.Values)
+                    if (attachment.Type != 1) pages.Add(attachment.Page);
+            }
+        var keys = new List<(int Page, string Look)>();
+        foreach (int page in pages)
+            foreach (string look in looks.Distinct(StringComparer.Ordinal))
+                keys.Add((page, look));
+        return keys;
+    }
+
+    internal bool HasFlashPage(int pageIndex, string look) => _flashPages.ContainsKey((pageIndex, look));
+
+    internal void PreloadFlashPage(GraphicsDevice gd, int pageIndex, string look)
+    {
+        var source = look.Length > 0 && _phasePages.TryGetValue((pageIndex, look), out var phase)
+            ? phase
+            : _pages[pageIndex];
+        FlashPage(gd, pageIndex, look, source);
+    }
+
+    internal static BossSpineRig Load(GraphicsDevice gd, string jsonPath, SpineRigData? preloaded = null)
     {
         long started = Stopwatch.GetTimestamp();
-        var data = MushTownGame.LoadJson<SpineRigData>(jsonPath);
+        var data = preloaded ?? MushTownGame.LoadJson<SpineRigData>(jsonPath);
         if (data.Id.Length == 0) data.Id = Path.GetFileName(Path.GetDirectoryName(jsonPath)) ?? "";
         if (!data.Skins.ContainsKey(data.DefaultSkin))
             throw new InvalidDataException($"spine rig '{data.Id}' has no skin '{data.DefaultSkin}'");
@@ -232,6 +264,7 @@ internal sealed class BossSpineRig : IDisposable
         flash = new Texture2D(gd, source.Width, source.Height);
         flash.SetData(pixels);
         _flashPages[key] = flash;
+        FlashBuildCount++;
         PageCount++;
         PageBytes += (long)source.Width * source.Height * 4;
         Console.WriteLine($"{_data.Id}: flash page key ({pageIndex}, '{look}') {source.Width}x{source.Height}, " +

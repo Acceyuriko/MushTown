@@ -1,0 +1,167 @@
+using System.Diagnostics;
+using Microsoft.Xna.Framework;
+using Microsoft.Xna.Framework.Graphics;
+using MushTown.Shared;
+
+namespace MushTown.Client;
+
+// Data-driven preload manifest for one Spine boss: the main rig (loads all its
+// atlas + phase pages), its unique spine_effect sub rigs, and the HitBlendEffect
+// flash pages referenced by its hit slots across all looks.
+internal sealed record BossSpinePreloadPlan(
+    int MobId,
+    string MainRig,
+    IReadOnlyList<string> EffectRigs,
+    IReadOnlyList<(int Page, string Look)> FlashKeys)
+{
+    internal int Total => 1 + EffectRigs.Count + FlashKeys.Count;
+
+    internal static BossSpinePreloadPlan Build(MobData mob, SpineRigData mainRig)
+    {
+        if (mob.Spine == null)
+            throw new InvalidDataException($"mob {mob.MobId} is not a Spine mob");
+        var effects = mob.Spine.Effects
+            .Select(e => e.Rig)
+            .Distinct(StringComparer.Ordinal)
+            .ToList();
+        var flashes = BossSpineRig.FlashKeys(mainRig, mob.Spine.HitBlend, mob.Spine.Looks);
+        return new BossSpinePreloadPlan(mob.MobId, mob.Spine.Rig, effects, flashes);
+    }
+}
+
+// Synchronous, one-step-per-frame preloader shown on the Boss room black beat.
+// Once the last step finishes, Progress stays at 100% for one frame before
+// Active clears so the player sees the completed bar.
+internal sealed class BossSpinePreloader : Component
+{
+    private readonly List<(string Label, Action Run)> _steps = new();
+    private long _startedAt;
+
+    internal BossSpinePreloadPlan? Plan { get; private set; }
+    internal int Done { get; private set; }
+    internal int Total => _steps.Count;
+    internal bool Active { get; private set; }
+    internal float Progress => Total <= 0 ? 1f : Math.Min(1f, (float)Done / Total);
+    internal string LastLabel { get; private set; } = "";
+
+    internal void Begin(BossSpinePreloadPlan plan, IReadOnlyList<(string Label, Action Run)> steps)
+    {
+        _steps.Clear();
+        _steps.AddRange(steps);
+        Plan = plan;
+        Done = 0;
+        LastLabel = "";
+        Active = _steps.Count > 0;
+        _startedAt = Stopwatch.GetTimestamp();
+        if (Active)
+            Console.WriteLine($"boss preload {plan.MobId}: {Total} steps (main + {plan.EffectRigs.Count} effects + {plan.FlashKeys.Count} flash pages)");
+    }
+
+    // Runs one step per call. When the final step completes, Active stays true
+    // for this frame so 100% draws; the following call clears Active.
+    internal bool Step()
+    {
+        if (!Active) return false;
+        if (Done >= _steps.Count)
+        {
+            Cancel();
+            return false;
+        }
+        var (label, run) = _steps[Done];
+        run();
+        Done++;
+        LastLabel = label;
+        Console.WriteLine($"boss preload {Plan!.MobId}: {Done}/{Total} {label}");
+        if (Done == Total)
+            Console.WriteLine($"boss preload {Plan.MobId}: done in {Stopwatch.GetElapsedTime(_startedAt).TotalMilliseconds:F0} ms");
+        return true;
+    }
+
+    // Used by --shot to stop at an exact step count (0..Total) while keeping
+    // the black screen visible for the screenshot.
+    internal void Advance(int count)
+    {
+        int target = Math.Clamp(count, 0, Total);
+        while (Done < target && Active) Step();
+    }
+
+    internal void Cancel()
+    {
+        _steps.Clear();
+        Plan = null;
+        Done = 0;
+        LastLabel = "";
+        Active = false;
+    }
+}
+
+public partial class MushTownGame
+{
+    private readonly BossSpinePreloader _bossPreload = new();
+    private int _spineRigDiskLoads;
+
+    // Reads only the mob and main rig JSONs to build the preload manifest; no
+    // Texture2D is created until BossSpinePreloader steps run on the black beat.
+    private void BeginBossSpinePreload(int mobId)
+    {
+        _bossPreload.Cancel();
+        if (mobId <= 0) return;
+        if (!_mobData.TryGetValue(mobId, out var mob))
+        {
+            string mobPath = Path.Combine(_assetsDir, "mob", $"{mobId}.json");
+            if (!File.Exists(mobPath)) return;
+            mob = LoadJson<MobData>(mobPath);
+            if (mob.Spine == null)
+            {
+                // Ordinary mobs load through the normal path, not Boss Spine preload.
+                return;
+            }
+            if (!mob.Spine.Actions.ContainsKey(mob.Spine.Idle))
+                throw new InvalidDataException($"mob {mobId} has no {mob.Spine.Idle} action");
+            if (!mob.Spine.Actions.ContainsKey("die1"))
+                throw new InvalidDataException($"mob {mobId} has no die1 action");
+            _mobData[mobId] = mob;
+        }
+        if (mob.Spine == null) return;
+
+        string mainPath = Path.Combine(_assetsDir, mob.Spine.Rig);
+        if (!File.Exists(mainPath))
+            throw new InvalidDataException($"mob {mobId}: spine rig '{mob.Spine.Rig}' is missing");
+        var mainData = LoadJson<SpineRigData>(mainPath);
+        if (mainData.Id.Length == 0) mainData.Id = Path.GetFileName(Path.GetDirectoryName(mainPath)) ?? "";
+        var plan = BossSpinePreloadPlan.Build(mob, mainData);
+        var steps = new List<(string Label, Action Run)>(plan.Total)
+        {
+            ($"main {plan.MainRig}", () => LoadBossSpineRig(mobId, mob.Spine, mainData)),
+        };
+        foreach (string effectRig in plan.EffectRigs)
+        {
+            string path = effectRig;
+            steps.Add(($"effect {path}", () => LoadBossSpineRig(path, $"mob {mobId} effect '{path}'")));
+        }
+        foreach (var (page, look) in plan.FlashKeys)
+        {
+            int p = page;
+            string l = look;
+            string lookLabel = l.Length == 0 ? "main" : l;
+            steps.Add(($"flash ({p}, {lookLabel})", () => _mobSpines[plan.MainRig].PreloadFlashPage(GraphicsDevice, p, l)));
+        }
+        _bossPreload.Begin(plan, steps);
+    }
+
+    // Reuses MenuLoading's pixel-bar style (WZ has no Boss Spine preload bar art).
+    private void DrawBossLoading()
+    {
+        GraphicsDevice.Clear(Color.Black);
+        _spriteBatch.Begin(blendState: BlendState.NonPremultiplied);
+        int w = BossLoadingLayout.BarW, h = BossLoadingLayout.BarH;
+        int x = (GameWidth - w) / 2, y = BossLoadingLayout.BarY, b = BossLoadingLayout.Border;
+        float progress = _bossPreload.Progress;
+        _spriteBatch.Draw(_pixel, new Rectangle(x - b, y - b, w + b * 2, h + b * 2), new Color(0, 0, 0, 170));
+        _spriteBatch.Draw(_pixel, new Rectangle(x, y, w, h), new Color(60, 60, 72));
+        _spriteBatch.Draw(_pixel, new Rectangle(x, y, (int)(w * progress), h), new Color(120, 200, 120));
+        var text = _ui.Get($"Loading... {(int)Math.Round(progress * 100)}%");
+        _spriteBatch.Draw(text, new Vector2((GameWidth - text.Width) / 2, y - text.Height - BossLoadingLayout.TextGap), Color.White);
+        _spriteBatch.End();
+    }
+}

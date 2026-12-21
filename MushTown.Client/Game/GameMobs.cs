@@ -282,9 +282,9 @@ public partial class MushTownGame
 
     // One rig per map: the pages are big, so leaving the map drops them. The
     // rig data and mob json stay; the next map loads them again from disk.
-    private BossSpineRig LoadBossSpineRig(int mob, MobSpine spine)
+    private BossSpineRig LoadBossSpineRig(int mob, MobSpine spine, SpineRigData? preloaded = null)
     {
-        var rig = LoadBossSpineRig(spine.Rig, $"mob {mob}");
+        var rig = LoadBossSpineRig(spine.Rig, $"mob {mob}", preloaded);
         foreach (var action in spine.Actions)
             if (!rig.Data.Animations.ContainsKey(action.Value))
                 throw new InvalidDataException($"mob {mob}: action {action.Key} uses missing animation '{action.Value}'");
@@ -294,15 +294,16 @@ public partial class MushTownGame
         return rig;
     }
 
-    private BossSpineRig LoadBossSpineRig(string rigPath, string label)
+    private BossSpineRig LoadBossSpineRig(string rigPath, string label, SpineRigData? preloaded = null)
     {
         if (!_mobSpines.TryGetValue(rigPath, out var rig))
         {
             string path = Path.Combine(_assetsDir, rigPath);
             if (!File.Exists(path))
                 throw new InvalidDataException($"{label}: spine rig '{rigPath}' is missing");
-            rig = BossSpineRig.Load(GraphicsDevice, path);
+            rig = BossSpineRig.Load(GraphicsDevice, path, preloaded);
             _mobSpines[rigPath] = rig;
+            _spineRigDiskLoads++;
         }
         return rig;
     }

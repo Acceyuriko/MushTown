@@ -96,6 +96,7 @@ public partial class MushTownGame
         _resources.Loader!.BeginBatch(need); // the progress bar counts this batch (loader done / total)
         foreach (string image in need) SubmitTexture(image); // the world art decodes on the worker threads
         foreach (string image in HotkeySkillFrames()) SubmitTexture(image); // the skill frames load too, but the bar does not wait for them
+        _bossPreload.Cancel();
         _loadBeat = 0; // a black map-change beat left over from the game must not black out the loading screen
         _screen = Screen.Loading;
     }
@@ -138,6 +139,7 @@ public partial class MushTownGame
         ClearParty(); // the party dies with the session (the members, the ask and the chat target)
         _mapSession.StopLocal();
         _bossRoom = null; // the boss room dies with the session
+        _bossPreload.Cancel();
         _localCashDrops.Clear();
         ClearMobs();
         ClearDrops();

@@ -1,0 +1,8 @@
+{
+  "_help": "Boss room Spine preload progress bar in 1366x768 space. Reuses the pixel-bar style of MenuLoading (no WZ bar art). DEBUG builds reload live on save.",
+  "barW": 520,
+  "barH": 18,
+  "barY": 560,
+  "border": 2,
+  "textGap": 12
+}
