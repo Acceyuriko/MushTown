@@ -108,15 +108,21 @@ public partial class MushTownGame : Game
     // --final-ratio: every hit's final damage is multiplied by it (1 = off; a launch argument, not saved). The host's value rules in net play.
     private readonly double _finalRatio;
 
-    public MushTownGame(ShotOptions shot, bool host, string? joinHost, bool perf = false, bool sureEnhance = false, int enhanceStartStars = 0, double finalRatio = 1)
-        : this(shot, host, joinHost, perf, sureEnhance, enhanceStartStars, null, finalRatio) { }
+    // quiet: no sound at all (BGM silent, SFX guards return), independent of the shot bit.
+    // The live-frame tests (empty ShotOptions) run the real semantics but must not make noise;
+    // a shot is already silent through Path. Default false: live and shot runs are unchanged.
+    private readonly bool _quiet;
 
-    internal MushTownGame(ShotOptions shot, bool host, string? joinHost, bool perf, bool sureEnhance, int enhanceStartStars, string? dataDir, double finalRatio = 1)
+    public MushTownGame(ShotOptions shot, bool host, string? joinHost, bool perf = false, bool sureEnhance = false, int enhanceStartStars = 0, double finalRatio = 1, bool quiet = false)
+        : this(shot, host, joinHost, perf, sureEnhance, enhanceStartStars, null, finalRatio, quiet) { }
+
+    internal MushTownGame(ShotOptions shot, bool host, string? joinHost, bool perf, bool sureEnhance, int enhanceStartStars, string? dataDir, double finalRatio = 1, bool quiet = false)
     {
         _shot = shot;
         SureEnhance = sureEnhance;
         EnhanceStartStars = enhanceStartStars;
         _finalRatio = finalRatio;
+        _quiet = quiet;
         _perf = perf; // --perf: the live performance overlay (GamePerf.cs); a --shot never shows it
         _rng = shot.Path != null ? new Random(1) : Random.Shared;
         _combat = new CombatSession(shot.Path != null ? new Random(1) : new Random());
@@ -132,7 +138,7 @@ public partial class MushTownGame : Game
         _settingsPath = Path.Combine(_dataDir, "settings.json");
         OpenPerfLog(); // --perf: start the run's perf log (no-op without --perf or in a --shot)
         _statDesc = LoadJson<StatDescData>(Path.Combine(_assetsDir, "ui", "stat_desc.json"));
-        _bgm = new BgmPlayer(Path.Combine(_assetsDir, "sound"), _shot.Path != null);
+        _bgm = new BgmPlayer(Path.Combine(_assetsDir, "sound"), _quiet || _shot.Path != null);
         _audio.Add(_bgm);
         _npcSayLayer.Add(_npcSay); // the NPC bubbles: owned here, refilled per map
         string dir = Path.Combine(Path.GetDirectoryName(_assetsDir)!, "layouts");
@@ -545,7 +551,11 @@ public partial class MushTownGame : Game
                           $"map load to pages ready {(Stopwatch.GetElapsedTime(_mapLoadAt)).TotalMilliseconds:F1} ms");
     }
 
-    protected override void Update(GameTime gameTime) => UpdateFrame(gameTime, Keyboard.GetState, Mouse.GetState);
+    // The frame's input source is the _readKeyboard/_readMouse fields (real devices by
+    // default; a test's empty delegates stay in charge across RunOneFrame). UpdateFrame
+    // must not overwrite the fields from its parameters: that used to replace a test's
+    // substitute with the real getters on the very first frame (T-20261221233534 A3).
+    protected override void Update(GameTime gameTime) => UpdateFrame(gameTime, _readKeyboard, _readMouse);
 
     internal KeyboardState ReadKeyboard() => _readKeyboard();
 
@@ -557,7 +567,6 @@ public partial class MushTownGame : Game
 
     internal void UpdateFrame(GameTime gameTime, Func<KeyboardState> readKeyboard, Func<MouseState> readMouse)
     {
-        UseInput(readKeyboard, readMouse);
         PerfUpdateStart(); // frame clock: the upload budget below and the overlay both need it
         PerfPump(); // upload the finished decodes: fill the rest of the frame in game, no cap on the loading screen
         if (_shot.Path == null && _firstFrameDrawn && ((_bgmAfterFrame && _gameFrameDrawn) || !_bgmStarted))
@@ -593,7 +602,7 @@ public partial class MushTownGame : Game
         }
         RefreshStats(); // one snapshot per frame: panels, movement and damage all read it
         var frame = new FrameInput();
-        if (!UpdateInput(gameTime, _readKeyboard(), _readMouse(), ref frame)) { base.Update(gameTime); return; } // an Esc closed a layer: nothing else runs this frame
+        if (!UpdateInput(gameTime, readKeyboard(), readMouse(), ref frame)) { base.Update(gameTime); return; } // an Esc closed a layer: nothing else runs this frame
         UpdateHudFrame(gameTime, ref frame);
 
         _timeMs = gameTime.TotalGameTime.TotalMilliseconds;

@@ -58,7 +58,7 @@ public partial class MushTownGame
 
     internal void PlaySfx(string key)
     {
-        if (_shot.Path != null) return; // shots pose silent: no sfx blast (the music is guarded in the player)
+        if (_quiet || _shot.Path != null) return; // shots and quiet tests pose silent: no sfx blast (the music is guarded in the player)
         _sfx[key].Play(_sfxVol / 100f, 0f, 0f);
     }
 
@@ -71,7 +71,7 @@ public partial class MushTownGame
     // preloaded set; a shot stays silent (the same guard as PlaySfx).
     internal void PlayEnhanceSfx(string key)
     {
-        if (_shot.Path != null) return;
+        if (_quiet || _shot.Path != null) return;
         if (!_enhanceSfx.TryGetValue(key, out var effect))
         {
             try
@@ -95,7 +95,7 @@ public partial class MushTownGame
     // a missing file stay silent (the same guard and log as PlayEnhanceSfx).
     internal void PlayEnhanceLoop(string key)
     {
-        if (_shot.Path != null) return;
+        if (_quiet || _shot.Path != null) return;
         SoundEffect effect;
         try
         {

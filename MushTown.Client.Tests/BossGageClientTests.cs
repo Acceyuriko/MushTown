@@ -25,7 +25,7 @@ public sealed class BossGageClientTests
     {
         _ = AssetsDir();
         UiWindow.List.Clear();
-        using var game = new MushTownGame(new ShotOptions(), false, null);
+        using var game = new MushTownGame(new ShotOptions(), false, null, quiet: true);
         TestGame.EmptyInput(game);
         game.RunOneFrame();
 
@@ -49,7 +49,7 @@ public sealed class BossGageClientTests
     {
         _ = AssetsDir();
         UiWindow.List.Clear();
-        using var game = new MushTownGame(new ShotOptions(), false, null);
+        using var game = new MushTownGame(new ShotOptions(), false, null, quiet: true);
         TestGame.EmptyInput(game);
         game.RunOneFrame();
 
@@ -108,14 +108,15 @@ public sealed class BossGageClientTests
         Assert.IsFalse(Front(9300000), "a plain Boss-flagged mob stays in the crowd");
     }
 
-    // A body whose data carries no colour codes (0) draws its bar without the strips
-    // and never crashes the frame (T-20261221213322).
+    // Colour-code-0 guard (T-20261221233534): a body whose data carries no colour codes
+    // (0) draws its bar without the strips and never crashes the frame (T-20261221213322).
+    // This proves only that colour 0 does not blow up the frame — not that the bar is visible.
     [TestMethod]
     public void BossBar_ZeroColorCodes_FrameSurvives()
     {
         _ = AssetsDir();
         UiWindow.List.Clear();
-        using var game = new MushTownGame(new ShotOptions(), false, null);
+        using var game = new MushTownGame(new ShotOptions(), false, null, quiet: true);
         TestGame.EmptyInput(game);
         game.RunOneFrame();
 
@@ -123,7 +124,7 @@ public sealed class BossGageClientTests
         var mobs = TestGame.Get<Dictionary<int, MobArt>>(game, "_mobs");
         mobs[900030].Data.HpTagColor = 0;
         mobs[900030].Data.HpTagBgcolor = 0;
-        game.RunOneFrame(); // the colour-0 bar draws (frame, band, digits) without throwing
+        game.RunOneFrame(); // the colour-0 guard: the frame survives (visibility is not asserted)
         game.RunOneFrame();
     }
 

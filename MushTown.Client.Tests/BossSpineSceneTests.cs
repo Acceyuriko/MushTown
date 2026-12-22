@@ -25,7 +25,7 @@ public sealed class BossSpineSceneTests
     {
         _ = AssetsDir();
         UiWindow.List.Clear();
-        using var game = new MushTownGame(new ShotOptions(), false, null);
+        using var game = new MushTownGame(new ShotOptions(), false, null, quiet: true);
         TestGame.EmptyInput(game);
         game.RunOneFrame();
 
@@ -66,7 +66,7 @@ public sealed class BossSpineSceneTests
     {
         _ = AssetsDir();
         UiWindow.List.Clear();
-        using var game = new MushTownGame(new ShotOptions(), false, null);
+        using var game = new MushTownGame(new ShotOptions(), false, null, quiet: true);
         TestGame.EmptyInput(game);
         game.RunOneFrame();
 
@@ -95,7 +95,7 @@ public sealed class BossSpineSceneTests
     {
         _ = AssetsDir();
         UiWindow.List.Clear();
-        using var game = new MushTownGame(new ShotOptions(), false, null);
+        using var game = new MushTownGame(new ShotOptions(), false, null, quiet: true);
         TestGame.EmptyInput(game);
         game.RunOneFrame();
 
@@ -115,7 +115,7 @@ public sealed class BossSpineSceneTests
     {
         _ = AssetsDir();
         UiWindow.List.Clear();
-        using var game = new MushTownGame(new ShotOptions(), false, null);
+        using var game = new MushTownGame(new ShotOptions(), false, null, quiet: true);
         TestGame.EmptyInput(game);
         game.RunOneFrame();
 

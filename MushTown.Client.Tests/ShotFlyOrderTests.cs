@@ -9,6 +9,7 @@ namespace MushTown.Client.Tests;
 // The order inside one --shot fly step (GameShot.RunShotFly): a ball that arrives and a death that ends in the same step.
 // Flame Haze's landing looks its mob up in the view dictionary, so the landing must be made before the sweep drops the corpse;
 // the other way round the bursts would never show on the one frame where the two meet (T-20261218135137, review M2).
+// This pins only the shot mirror's own order — it does not prove the live game's step order (T-20261221233534).
 [TestClass]
 public class ShotFlyOrderTests
 {

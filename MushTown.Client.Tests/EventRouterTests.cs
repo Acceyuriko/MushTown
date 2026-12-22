@@ -40,7 +40,7 @@ public class EventRouterTests
     [TestMethod]
     public void CooldownCutEvent_CutsTheFightersCooldown()
     {
-        using var game = new MushTownGame(new ShotOptions(), false, null);
+        using var game = new MushTownGame(new ShotOptions(), false, null, quiet: true);
         var fighter = TestGame.Get<CombatSession>(game, "_combat").Fighter;
         var router = (EventRouter)typeof(MushTownGame).GetField("_events", BindingFlags.NonPublic | BindingFlags.Instance)!.GetValue(game)!;
         fighter.Cooldowns[400001036] = 5000;
@@ -64,7 +64,7 @@ public class EventRouterTests
             new MobDotEvent(3, 2111003, true), new DrainEvent(2, 0), new ChainPoisonEvent(3, 2, 1), new ChainCrystalEvent(3, 0, 1, 2, 1), new BossStateEvent(280030000, 8800102, 2),
         };
         var decoders = (Dictionary<byte, Func<BinaryReader, IWorldEvent>>)typeof(NetClient).GetField("WorldEventDecoders", BindingFlags.NonPublic | BindingFlags.Static)!.GetValue(null)!;
-        using var game = new MushTownGame(new ShotOptions(), false, null); // the constructor registers the handlers
+        using var game = new MushTownGame(new ShotOptions(), false, null, quiet: true); // the constructor registers the handlers
         var router = (EventRouter)typeof(MushTownGame).GetField("_events", BindingFlags.NonPublic | BindingFlags.Instance)!.GetValue(game)!;
         var handlers = (Dictionary<Type, Action<IWorldEvent>>)typeof(EventRouter).GetField("_handlers", BindingFlags.NonPublic | BindingFlags.Instance)!.GetValue(router)!;
         var netEvents = (Type[])typeof(MushTownGame).GetField("NetEvents", BindingFlags.NonPublic | BindingFlags.Static)!.GetValue(null)!;

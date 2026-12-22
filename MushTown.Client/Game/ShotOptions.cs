@@ -4,6 +4,11 @@ namespace MushTown.Client;
 
 // What one --shot asks for. Program.cs parses the command line into this record and checks it; MushTownGame reads it.
 // Path null means no shot. The notes of each option are in Program.cs (the header comment and the usage).
+// One bit, five switches (T-20261221233534): whether Path is set also switches the texture mode, the sound, the rng seed and
+// whether Update runs — the root of the live/shot/test surrogate drift. A shot proves only the posed picture (layout, chosen
+// art, layer order, text). It does NOT prove the load manifest, sound, real time passing, real input or real networking;
+// those five need a live hand test or the matching logic test (the empty-ShotOptions tests run live semantics but quiet,
+// with substituted input).
 public sealed record ShotOptions
 {
     public string? Path { get; set; } // --shot <file.png | file.jpg | file.jpeg>: the extension picks the format

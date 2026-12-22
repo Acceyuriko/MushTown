@@ -25,6 +25,10 @@ CultureInfo.CurrentCulture = CultureInfo.InvariantCulture;
 // until the shot is saved). A shot loads each texture when it is first drawn (TextureCache), not all of them at start-up, and
 // SDL_DIRECTINPUT_ENABLED=0 saves about 0.4 s per shot (it only skips the game controller search). scripts/shot-batch.py runs a list of shots, several at a time, with that variable set;
 // scripts/shot-suite.txt is the full list and scripts/shot-compare.py compares two runs byte for byte. The notes of each pose live in the comment blocks below and beside the pose block in GameShotScreen.cs.
+// A shot proves only the posed picture (layout, chosen art, layer order, text). It does not prove the load manifest (a shot
+// loads textures on first read; live play reads the upfront lists — see HudFiles), sound (shots are silent), real time passing
+// (poses stage ages and alphas by hand), real input (the hover is parked, never typed or clicked) or real networking (shots
+// never mix with --host/--join). Those five need a live hand test or the matching logic test (T-20261221233534 A1).
 // Adding or removing a --shot option touches these files: Program.cs (the parse, the checks and the usage), ShotOptions.cs (the record the parse fills), GameShotScreen.cs (the screen
 // table and the pose block; GameShot.cs holds the skill poses) and, for a screen, MushTownGame.cs (the gameShot list).
 // --skin <0..5> picks the shot demo's skin (0 is the default).
