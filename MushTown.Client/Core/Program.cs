@@ -57,7 +57,7 @@ CultureInfo.CurrentCulture = CultureInfo.InvariantCulture;
 //   --bosscastfx <skillId> spawns that skill's cast effect at the staged boss's feet, mid-effect (the front-layer proof: the Zakum body draws over DrawFx).
 // --eyefade <0..100> (game shot, with --map whose altar exists) stages the eaten Eye's ground shadow (the 1 s ground fade) at that opacity percent.
 // --eyethrow (game shot, with --map whose altar exists) stages the Eye mid-throw at the altar (half-way through the 400 ms drop throw; the fade starts only on landing).
-// --bossarms (with --bossmob 8800102) stages the fight's eight arms (8800103..8800110) at their table places around the staged body, solid; --bossregen (with --bossarms) stages them mid-regeneration (the regen opening, 0.3 s into its 2 s shaping); --bossstatues stages the body's ten statues (8800111..8800115, twice each); --bosspetrified stages one petrified regen mob (8800130) beside the body.
+// --bossarms (with --bossmob 8800102) stages the fight's eight arms (8800103..8800110) at the staged body's own origin (the rigs carry each arm's place), solid; --bossregen (with --bossarms) stages them mid-regeneration (the regen opening, 0.3 s into its 2 s shaping); --bossstatues stages the body's ten statues (8800111..8800115, twice each); --bosspetrified stages one petrified regen mob (8800130) beside the body.
 // --drop may ride --bossmob (the layer shot: PoseBossMob poses the bag drop at the player's feet too).
 //   The shot log prints its action, animation name/time, page, HP, body size and whether the finished die1 was removed from the map.
 // --bosspreload <n> (with --travel <bossMap>) advances n preload steps and keeps the black progress bar for screenshot checks.

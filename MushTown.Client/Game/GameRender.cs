@@ -102,7 +102,11 @@ public partial class MushTownGame
         DrawMapFront();
         _effects.DrawFx(_spriteBatch, _camera, _shot.NoFx, DrawAuras, _mover.X, _mover.Y, PeerAt);
         _effects.DrawHaze(_spriteBatch, _camera, _shot.NoFx); // the haze is a skill effect too: the front layer draws after it
-        foreach (int uid in frontMobs) DrawMob(uid, _mobs[uid]); // the Zakum body and arms: over the effects, under the characters
+        // The arms (8800103..8800110) draw before the body (8800102), so the arm roots
+        // hide behind it (T-20261222174839) — the same order every frame, spawn fade
+        // included; every other front mob keeps uid order.
+        foreach (int uid in frontMobs.OrderBy(u => _mobs[u].Mob == ZakumBodyMob ? 1 : 0).ThenBy(u => u))
+            DrawMob(uid, _mobs[uid]); // the Zakum body and arms: over the effects, under the characters
         foreach (var draw in ActorOrder.BackToFront(charDraws)) draw(); // the player, peers and pets
         foreach (var draw in ActorOrder.BackToFront(dropDraws)) draw(); // ground drops and the Eye shadow, topmost under the numbers
         DrawNumbers();

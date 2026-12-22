@@ -467,7 +467,8 @@ public sealed class NetClient : IDisposable
             long maxHp = r.ReadInt64(), hp = r.ReadInt64();
             bool facing = r.ReadByte() != 0;
             string first = r.ReadString();
-            _mobEvents.Enqueue(new MobEvent(true, uid, mob, map, x, y, maxHp, 0, hp, 0, 0, 0, false, true, 0, false, facing, first));
+            int regenMs = ms.Position + 4 <= ms.Length ? r.ReadInt32() : 0; // hosts before T-20261222174839 end the frame at the string
+            _mobEvents.Enqueue(new MobEvent(true, uid, mob, map, x, y, maxHp, 0, hp, 0, 0, 0, false, true, 0, false, facing, first, false, regenMs));
         }
         else if (p[0] == Net.MobHit && p.Length == 48)
             _mobEvents.Enqueue(new MobEvent(false,

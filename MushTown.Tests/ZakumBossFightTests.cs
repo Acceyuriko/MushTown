@@ -415,31 +415,38 @@ public sealed class ZakumBossFightTests
         Assert.AreEqual(0, world.DropsOn(Battle).Count, "an arm's death drops nothing ordinary");
     }
 
-    // The arms' table places (T-20261222101454): each origin hugs the body's side at
-    // its height above the ground (the flat test ground is y=86, the anchor x=10),
-    // the left group faces left and the right group right, the opening spawn carries
-    // no first action, and the regeneration spawn opens with "regen" at the same
-    // place and facing. The table itself is duplicated here on purpose: changing a
-    // place means changing it in MobWorld.ArmPlaces and in this pin together.
+    // The arms' places (T-20261222174839): WZ MobSkill 201/164..171's fixedPos is
+    // one map-absolute point, so all eight arms plant at the body's own origin
+    // (the flat test ground is y=86, the anchor x=10) — the rigs carry each arm's
+    // visible place. The left group faces left and the right group right, the
+    // opening spawn carries no first action, the regeneration spawn opens with
+    // "regen" at the same origin and facing, and over many ticks place and
+    // facing never drift (Rooted: Walk's wander would flip the facing even at
+    // Speed 0 — the reason Rooted stays, T-20261222174839).
     [TestMethod]
-    public void Arms_AtTablePlaces_FacingOutward_RegenOpensWithRegen()
+    public void Arms_AtBodyOrigin_FacingOutward_RegenOpensWithRegen()
     {
         using var assets = ZakumAssets();
         var (world, _) = ArrivedFight(assets);
-        (float Dx, float Up, bool Facing)[] want =
-        {
-            (-50, 150, false), (-60, 120, false), (-65, 90, false), (-45, 60, false),
-            (50, 150, true), (60, 120, true), (65, 90, true), (45, 60, true),
-        };
+        bool[] facing = { false, false, false, false, true, true, true, true };
         for (int i = 0; i < 8; i++)
         {
             var arm = world.Lives.Single(m => m.MobId == 8800103 + i);
-            Assert.AreEqual(10f + want[i].Dx, arm.X, $"arm {8800103 + i} x");
-            Assert.AreEqual(86f - want[i].Up, arm.Y, $"arm {8800103 + i} floats at torso height, not on the ground");
-            Assert.AreEqual(want[i].Facing, arm.FacingRight, $"arm {8800103 + i} faces outward");
+            Assert.AreEqual(10f, arm.X, $"arm {8800103 + i} shares the body's origin x");
+            Assert.AreEqual(86f, arm.Y, $"arm {8800103 + i} shares the body's origin y (the ground)");
+            Assert.AreEqual(facing[i], arm.FacingRight, $"arm {8800103 + i} faces outward");
             var snap = world.MobsOn(Battle).Single(s => s.Mob == 8800103 + i);
-            Assert.AreEqual(want[i].Facing, snap.FacingRight, "the entry snapshot carries the facing");
+            Assert.AreEqual(facing[i], snap.FacingRight, "the entry snapshot carries the facing");
             Assert.AreEqual("", snap.FirstAction, "the opening spawn plays no create (U5: unverified, kept)");
+            Assert.AreEqual(0, snap.RegenElapsedMs, "no shaping in progress at the opening");
+        }
+        for (int i = 0; i < 200; i++) world.Tick(100, new()); // 20 s of ticks: rooted arms never wander, turn or fall
+        for (int i = 0; i < 8; i++)
+        {
+            var arm = world.Lives.Single(m => m.MobId == 8800103 + i);
+            Assert.AreEqual(10f, arm.X, $"arm {8800103 + i} still at the origin");
+            Assert.AreEqual(86f, arm.Y);
+            Assert.AreEqual(facing[i], arm.FacingRight, $"arm {8800103 + i} facing unflipped by wander");
         }
 
         var right = world.Lives.Single(m => m.MobId == 8800107);
@@ -451,9 +458,39 @@ public sealed class ZakumBossFightTests
         Assert.IsNotNull(regen, "the arm regenerates");
         Assert.AreEqual("regen", regen!.FirstAction, "the regeneration opens with arm_create");
         Assert.IsTrue(regen.FacingRight, "and keeps its outward facing");
-        Assert.AreEqual(10f + want[4].Dx, regen.X, "back at its table place");
-        Assert.AreEqual(86f - want[4].Up, regen.Y);
+        Assert.AreEqual(10f, regen.X, "back at the shared origin, not offset by the regen");
+        Assert.AreEqual(86f, regen.Y);
         Assert.AreEqual(10500000000L, regen.Hp, "at full HP");
+    }
+
+    // Entry snapshots mid-regen (T-20261222174839): inside the 2 s shaping window
+    // the snapshot carries "regen" + the ms already played on the fight clock;
+    // past the window it carries neither. The live regen spawn carries "regen"
+    // at 0 ms.
+    [TestMethod]
+    public void SnapshotInsideRegenWindow_CarriesProgress_OutsideCarriesNothing()
+    {
+        using var assets = ZakumAssets();
+        var (world, _) = ArrivedFight(assets);
+        KillAt(world, world.Lives.Single(m => m.MobId == 8800103));
+        world.Tick(100, new()); // the petrified settles in
+        MobWorld.Spawn? regen = null;
+        for (int i = 0; i < 300 && regen == null; i++)
+            regen = world.Tick(100, new()).Spawns.FirstOrDefault(s => s.Mob == 8800103);
+        Assert.IsNotNull(regen, "the arm regenerates");
+        Assert.AreEqual("regen", regen!.FirstAction);
+        Assert.AreEqual(0, regen.RegenElapsedMs, "the live spawn starts the shaping at zero");
+
+        for (int i = 0; i < 5; i++) world.Tick(100, new()); // 500 ms into the shaping
+        var snap = world.MobsOn(Battle).Single(s => s.Mob == 8800103);
+        Assert.AreEqual("regen", snap.FirstAction, "inside the window the snapshot carries the shaping");
+        Assert.AreEqual(500, snap.RegenElapsedMs, "5 ticks of 100 ms on the fight clock");
+        Assert.AreEqual("", world.MobsOn(Battle).Single(s => s.Mob == 8800104).FirstAction, "the other arms carry nothing");
+
+        for (int i = 0; i < 20; i++) world.Tick(100, new()); // past the 2 s window
+        var late = world.MobsOn(Battle).Single(s => s.Mob == 8800103);
+        Assert.AreEqual("", late.FirstAction, "outside the window the snapshot carries no shaping");
+        Assert.AreEqual(0, late.RegenElapsedMs);
     }
 
     // All eight arms down before any comes back: stage 2, the body's pool untouched,
@@ -707,13 +744,24 @@ public sealed class ZakumBossFightTests
         return (world, body);
     }
 
-    // Kill one mob for real: 1 HP left, then one swing that faces away from the
-    // body at the anchor (x 10), so the swing cannot nick the body's pool.
+    // Kill one mob for real: 1 HP left, then one swing. Since T-20261222174839 the
+    // body and all eight arms share the anchor origin, so a swing there reaches
+    // every one of them; park the others far away for the swing and put them
+    // back before any Tick sees it, so only the target is hit.
     private static void KillAt(MobWorld world, Mob target)
     {
         target.Hp = 1;
-        var hits = world.Strike(Battle, target.X, target.Y, target.X >= 10, new Random(7), Progression.Beginner, attacker: 0);
-        Assert.IsTrue(hits.Any(h => h.Uid == target.Uid && h.HpLeft == 0), $"the swing kills {target.MobId}");
+        var others = world.Lives.Where(m => m.Uid != target.Uid).Select(m => (m, m.X)).ToList();
+        foreach (var (m, _) in others) m.X = 100000;
+        try
+        {
+            var hits = world.Strike(Battle, target.X, target.Y, target.X >= 10, new Random(7), Progression.Beginner, attacker: 0);
+            Assert.IsTrue(hits.Any(h => h.Uid == target.Uid && h.HpLeft == 0), $"the swing kills {target.MobId}");
+        }
+        finally
+        {
+            foreach (var (m, x) in others) m.X = x;
+        }
     }
 
     // The whole Chaos Zakum set at its real numbers (the no-fake-HP rule): the body,

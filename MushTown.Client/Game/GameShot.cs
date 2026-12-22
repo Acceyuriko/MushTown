@@ -864,23 +864,26 @@ public partial class MushTownGame
         SnapCamera();
     }
 
-    // --bossarms (with --bossmob 8800102): the fight's eight arms at their table
-    // places around the staged body (MobWorld.ArmPlaces, T-20261222101454 — keep
-    // in sync). --bossregen stages them mid-regeneration instead: the regen
-    // opening, advanced 0.3 s into its 2 s shaping.
+    // --bossarms (with --bossmob 8800102): the fight's eight arms at the staged
+    // body's own origin (MobWorld.ArmPlaces, T-20261222174839 — keep in sync);
+    // each arm's visible place comes from its rig. --bossregen stages them
+    // mid-regeneration instead: the regen opening, advanced 0.3 s into its 2 s
+    // shaping.
     private void PoseBossArms((int X, int Y) atBoss)
     {
         (int Dx, int Up, bool Facing)[] places =
         {
-            (-50, 150, false), (-60, 120, false), (-65, 90, false), (-45, 60, false),
-            (50, 150, true), (60, 120, true), (65, 90, true), (45, 60, true),
+            (0, 0, false), (0, 0, false), (0, 0, false), (0, 0, false),
+            (0, 0, true), (0, 0, true), (0, 0, true), (0, 0, true),
         };
         for (int i = 0; i < places.Length; i++)
         {
             int mobId = 8800103 + i;
             long maxHp = LoadMob(mobId).MaxHp;
-            ApplySpawnFull(900002 + i, mobId, atBoss.X + places[i].Dx, atBoss.Y - places[i].Up, maxHp, maxHp,
-                places[i].Facing, _shot.BossRegen ? "regen" : "");
+            int ax = atBoss.X + places[i].Dx, ay = atBoss.Y - places[i].Up;
+            Console.WriteLine($"bossarm {mobId}: at {ax},{ay} (body at {atBoss.X},{atBoss.Y})");
+            ApplySpawnFull(900002 + i, mobId, ax, ay, maxHp, maxHp,
+                places[i].Facing, _shot.BossRegen ? "regen" : "", 0);
             var m = _mobs[900002 + i];
             m.FadeAlpha = 1;
             m.FadeIn = false;

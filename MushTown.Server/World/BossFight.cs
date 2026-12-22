@@ -46,6 +46,12 @@ public sealed class BossFight
     // unverified (the wiki says ~15 s); this is the project's value, from the ticket.
     public const int RegenMs = 20000;
 
+    // A regenerated arm's opening shaping on the clients (the rig's arm_create,
+    // 2 s): the window a snapshot still carries "regen" + the ms already played
+    // (T-20261222174839). Past it the arm is just standing, and snapshots carry
+    // nothing.
+    public const int RegenPlayMs = 2000;
+
     // The statues' call chain (WZ, body info/attack/2 + MobSkill 201/172): attack 2's
     // cooltime and its callSkillWithData delay, then 201/172's own interval (seconds)
     // and limit (statues alive at once; 5000 is never reached, it reads as unlimited).
@@ -74,6 +80,7 @@ public sealed class BossFight
         public float X, Y;
         public bool Down; // destroyed, waiting out its regen (or let go at stage 3)
         public long RegenAtMs = -1; // the clock moment it returns (-1 = none scheduled)
+        public long RegenStartedMs = -1; // the clock moment this incarnation's regen shaping began (-1 = not regenerating)
     }
 
     private readonly ArmSlot[] _arms;
@@ -185,6 +192,7 @@ public sealed class BossFight
         var s = _arms[slot];
         if (s.Down) return;
         s.Down = true;
+        s.RegenStartedMs = -1; // a shaping cut short by death is no longer carried in snapshots
         _pendingDowns.Add(slot);
     }
 
@@ -228,8 +236,24 @@ public sealed class BossFight
         var s = _arms[slot];
         s.Down = false;
         s.RegenAtMs = -1;
+        s.RegenStartedMs = NowMs; // the shaping starts now, on this clock: snapshots inside the window carry it
         s.PetrifiedUid = 0;
         s.ArmUid = armUid;
+    }
+
+    // How far into its regen shaping the standing arm uid is, in ms on this
+    // clock (-1 = no shaping in progress: never regenerated, window past, or
+    // cut short). Entry snapshots carry it so a newcomer poses the view
+    // mid-shaping instead of replaying it from zero (T-20261222174839).
+    public int RegenProgressMs(int uid)
+    {
+        foreach (var s in _arms)
+        {
+            if (s.Down || s.ArmUid != uid || s.RegenStartedMs < 0) continue;
+            long elapsed = NowMs - s.RegenStartedMs;
+            return elapsed < RegenPlayMs ? (int)elapsed : -1;
+        }
+        return -1;
     }
 
     // Stage 3 takes the arms: every slot lets go (the world removes the mobs) and
@@ -242,6 +266,7 @@ public sealed class BossFight
             s.PetrifiedUid = 0;
             s.Down = true;
             s.RegenAtMs = -1;
+            s.RegenStartedMs = -1;
         }
         _pendingDowns.Clear();
     }

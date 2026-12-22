@@ -13,7 +13,7 @@ public static class Net
     public const byte StateFaded = 2;  // a State flag: the character is drawn see-through (Ethereal Form: Fighter.Invincible). The State is sent every frame, so a peer that enters later, or changes map, gets it with the next one
     public const byte Leave = 4;   // server -> client: int id (a peer is gone)
     public const byte Attack = 5;  // client -> server: no body (server judges from the last State)
-    public const byte MobSpawn = 6; // server -> client: int uid, int mob, int map, float x, float y, long maxHp, long hp, byte facing (1 = faces right), string firstAction (the opening action; "" = none, e.g. "regen" on a regenerated arm)
+    public const byte MobSpawn = 6; // server -> client: int uid, int mob, int map, float x, float y, long maxHp, long hp, byte facing (1 = faces right), string firstAction (the opening action; "" = none, e.g. "regen" on a regenerated arm), int regenElapsedMs (ms of the opening already played, T-20261222174839; absent in older hosts' frames)
     public const byte MobHit = 7;  // server -> client: int uid, int map, long damage, long hpLeft (0 = dead), int attacker, long exp, int skill (0 = basic), byte crit, byte settle, int mpGain (MP Eater: MP absorbed from the mob, the attacker's client adds it), byte dot (1 = a tick of a damage-over-time effect: it sets HP and death but plays no flinch and no spark)
     public const byte Build = 8;   // client -> server: Build fields (resent on level-up/learn/buff)
     public const byte SkillCast = 9; // client -> server: int skill, int pct (cast-time damage pct; buffs send 0; Rope Lift sends its target height)
@@ -356,11 +356,13 @@ public readonly record struct PetStateEvent(int Id, int Warp, PetStateEntry[] Pe
 // = the idle, the usual spawn; "regen" = the arm_create shaping on a Zakum arm's
 // regeneration, T-20261222101454). Both default so hit constructions stay untouched.
 // Take is a mob leaving without dying (its own MobTake frame, T-20261222110325): the client
-// drops the mob's view at once, no death anim, no exp.
+// drops the mob's view at once, no death anim, no exp. RegenElapsedMs is how many ms
+// of the first action have already played when a snapshot catches the mob mid-shaping
+// (T-20261222174839): the view poses at that progress, then runs on and ends at the idle.
 public readonly record struct MobEvent(
     bool Spawn, int Uid, int Mob, int Map, float X, float Y, long MaxHp, long Damage, long HpLeft,
     int Attacker, long Exp, int Skill, bool Crit = false, bool Settle = true, int MpGain = 0, bool Dot = false,
-    bool FacingRight = false, string FirstAction = "", bool Take = false);
+    bool FacingRight = false, string FirstAction = "", bool Take = false, int RegenElapsedMs = 0);
 
 // One skill effect from the server: Attacker cast Skill at X/Y facing right
 // or left (Block: a blocked status, Elemental Adaptation's block art, not its cast; Arg: the pct the caster sent, Rope Lift's target height). The caster plays its own effect live and never gets this echo.

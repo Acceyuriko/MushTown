@@ -23,7 +23,10 @@ public partial class MushTownGame
 
     // The mobs drawn over the skill effects (T-20261221213322): the Chaos Zakum body
     // and its arms only — a plain Boss-flagged mob stays in the crowd by feet height.
-    internal static bool ZakumFrontLayer(int mobId) => mobId == 8800102 || mobId is >= 8800103 and <= 8800110;
+    // Within that bucket the arms draw before the body (T-20261222174839, GameRender):
+    // the arm roots hide behind the body, fade-in frames included.
+    internal const int ZakumBodyMob = 8800102;
+    internal static bool ZakumFrontLayer(int mobId) => mobId == ZakumBodyMob || mobId is >= 8800103 and <= 8800110;
 
     // Batch clear (a map switch): the Owner leaves the tree with the dict
     // entry. A single death goes through MobArt.CollectDead instead.
@@ -389,12 +392,15 @@ public partial class MushTownGame
     // at the live HP, so late joiners see wounded mobs as wounded.
     // The plain spawn (the shot poses and the tests' reflection calls land here).
     private void ApplySpawn(int uid, int mob, float x, float y, long maxHp, long hp) =>
-        ApplySpawnFull(uid, mob, x, y, maxHp, hp, facingRight: false, firstAction: "");
+        ApplySpawnFull(uid, mob, x, y, maxHp, hp, facingRight: false, firstAction: "", regenElapsedMs: 0);
 
     // facingRight/firstAction ride the Spawn record (T-20261222101454): the view
     // starts facing along the mob's spawn facing, and a non-empty firstAction
     // replaces the idle opening (a regenerated arm opens with its regen shaping).
-    private void ApplySpawnFull(int uid, int mob, float x, float y, long maxHp, long hp, bool facingRight, string firstAction)
+    // regenElapsedMs (T-20261222174839) is how far that opening already played
+    // when an entry snapshot caught the mob: the view poses at that progress
+    // and runs on from there, ending at the idle as usual.
+    private void ApplySpawnFull(int uid, int mob, float x, float y, long maxHp, long hp, bool facingRight, string firstAction, int regenElapsedMs)
     {
         var o = new GameObject();
         var art = o.Add(new MobArt { Mob = mob, Data = LoadMob(mob), X = x, Y = y, Hp = hp, MaxHp = maxHp, FacingRight = facingRight });
@@ -414,6 +420,7 @@ public partial class MushTownGame
         _world.AddChild(o);
         if (firstAction.Length > 0) { art.FadeIn = false; art.FadeAlpha = 1f; } // the authored opening carries its own shaping; the generic fade would wash it out
         else { art.FadeIn = true; art.FadeAlpha = 0f; art.FadeElapsedMs = 0f; } // every other mob fades in 1 s at spawn (T-20261221230603)
+        if (firstAction.Length > 0 && regenElapsedMs > 0) art.Update(regenElapsedMs / 1000f); // a snapshot caught the shaping mid-way: pose at its progress (the generic ending rule returns it to the idle when the shaping runs out)
         // Boss-bar locating (T-20261221213322): the spawn reached us, entered _mobs, and
         // the mob data as read — with FindBoss's own line this splits a stale export
         // (Gage missing) from a code miss. Only the Zakum body (and any Gage mob) logs.
@@ -544,7 +551,7 @@ public partial class MushTownGame
         foreach (var s in spawns)
         {
             if (s.Map != _mapSession.Id) continue;
-            ApplySpawnFull(s.Uid, s.Mob, s.X, s.Y, s.MaxHp, s.Hp, s.FacingRight, s.FirstAction);
+            ApplySpawnFull(s.Uid, s.Mob, s.X, s.Y, s.MaxHp, s.Hp, s.FacingRight, s.FirstAction, s.RegenElapsedMs);
         }
     }
 
@@ -573,7 +580,7 @@ public partial class MushTownGame
         DropFx();
         _mapSession.EnterLocalMap();
         foreach (var s in _mapSession.Local!.MobsOn(_mapSession.Id))
-            ApplySpawnFull(s.Uid, s.Mob, s.X, s.Y, s.MaxHp, s.Hp, s.FacingRight, s.FirstAction);
+            ApplySpawnFull(s.Uid, s.Mob, s.X, s.Y, s.MaxHp, s.Hp, s.FacingRight, s.FirstAction, s.RegenElapsedMs);
         foreach (var d in _mapSession.Local!.DropsOn(_mapSession.Id))
             ApplyDropSpawn(d.Uid, d.X, d.Y, d.FromX, d.FromY, d.Tab, d.Kind, d.Id, d.Count, d.Amount, false, d.State == null ? null : EquipEnhance.Decode(d.State), d.Owner); // a dropped piece keeps its enhancement across a map change
     }

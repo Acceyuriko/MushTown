@@ -28,7 +28,7 @@ public sealed class Mob : Component
     public float HomeY;
     public int BodyH; // standing frame height (drop source is the body centre)
     public bool FacingRight;
-    public bool Rooted; // planted in place in the air (Zakum arms and their petrified regens): statuses still tick, but the mob neither walks nor falls off its place
+    public bool Rooted; // planted in place, never walks off it (the Zakum arms and their petrified regens, at the shared body origin since T-20261222174839): statuses still tick. Kept even though the place is grounded now: without it Walk's wander flips FacingRight on its turn clock even at Speed 0, and the arms' snapshot/move facing must stay the spawn facing.
     public Random Rng = new(0); // this mob's own random source: Plant seeds it with Uid
     public int StartWaitMs; // spawn delay before it walks (wander only)
     public int PauseMs; // remaining idle pause (wander only)

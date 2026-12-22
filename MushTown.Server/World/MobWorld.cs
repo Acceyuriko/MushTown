@@ -15,8 +15,11 @@ public sealed class MobWorld
     // FacingRight is the mob's facing at spawn (the client's views start facing
     // along it). FirstAction is an authored opening action instead of the idle
     // ("" = none): a regenerated Zakum arm opens with "regen", its arm_create
-    // shaping (T-20261222101454). Both default so ordinary spawns stay untouched.
-    public sealed record Spawn(int Uid, int Mob, int Map, float X, float Y, long MaxHp, long Hp, bool FacingRight = false, string FirstAction = "");
+    // shaping (T-20261222101454). RegenElapsedMs is how many ms of that opening
+    // have already played when a snapshot is taken mid-window (T-20261222174839):
+    // a newcomer poses the view at that progress instead of from zero. Both
+    // default so ordinary spawns stay untouched.
+    public sealed record Spawn(int Uid, int Mob, int Map, float X, float Y, long MaxHp, long Hp, bool FacingRight = false, string FirstAction = "", int RegenElapsedMs = 0);
 
     // One mob caught by a swing. HpLeft 0 means it died (no separate die message).
     // Exp is the mob's kill award (the killer's client claims it).
@@ -218,13 +221,21 @@ public sealed class MobWorld
         _mobs.Add(body);
     }
 
-    // Live mobs on one map, for clients entering it.
+    // Live mobs on one map, for clients entering it. A regenerated arm still
+    // inside its shaping window carries "regen" + the ms already played
+    // (BossFight.RegenProgressMs, T-20261222174839); outside the window it
+    // carries neither, like any standing mob.
     public List<Spawn> MobsOn(int map)
     {
+        var fight = FightOf(map);
         var list = new List<Spawn>();
         foreach (var m in _lives)
-            if (m.Map == map)
-                list.Add(new Spawn(m.Uid, m.MobId, m.Map, m.X, m.Y, m.MaxHp, m.Hp, m.FacingRight));
+        {
+            if (m.Map != map) continue;
+            int regenMs = fight?.RegenProgressMs(m.Uid) ?? -1;
+            list.Add(new Spawn(m.Uid, m.MobId, m.Map, m.X, m.Y, m.MaxHp, m.Hp, m.FacingRight,
+                regenMs >= 0 ? "regen" : "", regenMs >= 0 ? regenMs : 0));
+        }
         return list;
     }
 
@@ -686,20 +697,25 @@ public sealed class MobWorld
     // no spawn points for either (201/172 has no fixedPos), so the statues stand on
     // the ground at these offsets from the body — the project's places, not WZ's.
     private static readonly int[] ArmMobIds = { 8800103, 8800104, 8800105, 8800106, 8800107, 8800108, 8800109, 8800110 };
-    // The arms' places (T-20261222101454): per arm, the origin's offset from the body
-    // centre, its height above the body's ground, and the way its feet face. The arms
-    // hug the body's sides — shoulders at torso height, hands raised to crown height,
-    // fanning outward (video: outermost hand ±240-350 from the centre, top hand
-    // 450-530 above the ground). UNVERIFIED: WZ carries no arm spawn data; these
-    // numbers are measured off the reference video (±30-50) and reverse-derived from
-    // each arm rig's setup chain, then tuned against --bossarms shots. They are the
-    // project's places, not WZ's. Left group 8800103-106 faces left, right group
-    // 8800107-110 faces right (the rigs mirror each other through their root flipX;
-    // the Spawn facing records which way the feet point — see GameMobs.ApplySpawn).
+    // The arms' places (T-20261222174839, replacing the T-20261222101454 offsets):
+    // per arm, the origin's offset from the body origin and the way its feet
+    // face. All eight offsets are ZERO — that is the WZ reading, not a computed
+    // value: MobSkill 201/164..171 all carry fixedPos (-10, 60), a MAP-ABSOLUTE
+    // summon point (user-verified 2026-12-22 against Siwu P1's four-corner
+    // absolute positions), so the eight arms and the body are planted at the
+    // one origin and land on the same ground. The body's own plant point is
+    // BossArrives' altar-anchor ground (the project has no other body spawn
+    // data; the anchor is the inferred place), and the arms take that same
+    // point — no second absolute coordinate is invented here. Every visible
+    // difference between the arms (left/right mirroring through the rig roots'
+    // flipX groups, the four shoulder tiers) is baked into each arm's Spine
+    // rig, so the server only records the facing group: left 8800103-106
+    // false, right 8800107-110 true (the Spawn facing is which way the feet
+    // point — see GameMobs.ApplySpawn).
     private static readonly (float Dx, float Up, bool FacingRight)[] ArmPlaces =
     {
-        (-50, 150, false), (-60, 120, false), (-65, 90, false), (-45, 60, false),
-        (50, 150, true), (60, 120, true), (65, 90, true), (45, 60, true),
+        (0, 0, false), (0, 0, false), (0, 0, false), (0, 0, false),
+        (0, 0, true), (0, 0, true), (0, 0, true), (0, 0, true),
     };
     private static readonly int[] StatueMobIds = { 8800111, 8800111, 8800112, 8800112, 8800113, 8800113, 8800114, 8800114, 8800115, 8800115 };
     // The inner pair stands at ±150, clear of the body's silhouette (at ±50 both
@@ -715,8 +731,8 @@ public sealed class MobWorld
     // puts the Spawn in that tick's spawns. The body does not walk: its Speed is 0, so
     // it neither wanders nor chases (its touch still lands like any boss's). One fight
     // per map: while one runs — awaiting or arrived — this does nothing and returns
-    // null. The eight arms arrive with the body on the arrival tick, at their table
-    // places hugging its sides (ArmPlaces, T-20261222101454).
+    // null. The eight arms arrive with the body on the arrival tick, at the body's
+    // own origin (ArmPlaces, T-20261222174839).
     public Spawn? SummonBossBody(int map)
     {
         if (_bossFights.ContainsKey(map)) return null;
@@ -744,20 +760,20 @@ public sealed class MobWorld
         fight.BodyArrives(body.Uid, body.MaxHp);
         Events.Raise(new BossStateEvent(fight.Map, fight.MobId, 1));
         spawns.Add(new Spawn(body.Uid, fight.MobId, fight.Map, body.X, body.Y, body.MaxHp, body.Hp));
-        // The eight arms arrive with the body, on the same tick: spine mobs rooted at
-        // their table places in the air beside the body (ArmPlaces) that never walk
-        // (Speed 0, like the body; their data speed is for the walk graph these
-        // statue arms never join). The opening spawn plays no create (whether the
-        // original plays arm_create at the opening is unverified, U5 — only the
-        // regeneration does, RegenArm).
+        // The eight arms arrive with the body, on the same tick, at the body's
+        // own origin (ArmPlaces all-zero, T-20261222174839): the rigs carry each
+        // arm's place. Like the body they never walk (Speed 0; their data speed
+        // is for the walk graph these statue arms never join). The opening spawn
+        // plays no create (whether the original plays arm_create at the opening
+        // is unverified, U5 — only the regeneration does, RegenArm).
         for (int i = 0; i < ArmMobIds.Length; i++)
         {
             var (dx, up, facing) = ArmPlaces[i];
             float ax = anchor.X + dx;
-            float ay = y - up; // the origin floats at torso height beside the body; no ground under it is needed
+            float ay = y - up;
             var arm = Plant(_uids.NextMob(), ArmMobIds[i], fight.Map, ax, ay, _assets.Mob(ArmMobIds[i]));
             arm.Speed = 0;
-            arm.Rooted = true; // the table place is in the air: Step must not walk or fall it to the ground (T-20261222101454)
+            arm.Rooted = true; // grounded now, but Rooted stays: Walk's wander would flip FacingRight even at Speed 0, and the snapshot facing must stay the table facing (T-20261222174839)
             arm.FacingRight = facing;
             AddMob(arm);
             fight.ArmPlanted(i, arm.Uid, ax, ay);
@@ -854,7 +870,7 @@ public sealed class MobWorld
             throw new InvalidDataException($"mob {arm.MobId} has no revive target for its petrified regen");
         var petrified = Plant(_uids.NextMob(), reviveId, arm.Map, arm.X, arm.Y, _assets.Mob(reviveId));
         petrified.Speed = 0;
-        petrified.Rooted = true; // it waits in the arm's air place until the regen brings the arm back
+        petrified.Rooted = true; // it waits at the shared origin until the regen brings the arm back (Rooted keeps its facing: see BossArrives)
         AddMob(petrified);
         fight.PetrifiedPlanted(slot, petrified.Uid);
         FightSpawn(petrified);

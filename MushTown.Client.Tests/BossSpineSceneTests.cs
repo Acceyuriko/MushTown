@@ -36,7 +36,7 @@ public sealed class BossSpineSceneTests
         game.RunOneFrame();
         var mobs = TestGame.Get<Dictionary<int, MobArt>>(game, "_mobs");
 
-        TestGame.Call(game, "ApplySpawnFull", 910001, 8800103, -40f, -64f, 10500000000L, 10500000000L, false, "regen");
+        TestGame.Call(game, "ApplySpawnFull", 910001, 8800103, -40f, -64f, 10500000000L, 10500000000L, false, "regen", 0);
         var regen = mobs[910001];
         Assert.AreEqual("regen", regen.Action);
         Assert.AreEqual("01_Arm_arm_create", regen.Spine!.AnimationName);
@@ -47,7 +47,7 @@ public sealed class BossSpineSceneTests
         regen.Update(2.1f);
         Assert.AreEqual("stand", regen.Action, "the shaping ends back at the idle");
 
-        TestGame.Call(game, "ApplySpawnFull", 910002, 8800107, 60f, -64f, 10500000000L, 10500000000L, true, "");
+        TestGame.Call(game, "ApplySpawnFull", 910002, 8800107, 60f, -64f, 10500000000L, 10500000000L, true, "", 0);
         var open = mobs[910002];
         Assert.IsTrue(open.FacingRight, "the right arm faces right");
         Assert.AreEqual("stand", open.Action, "the opening spawn plays no create");
@@ -73,7 +73,7 @@ public sealed class BossSpineSceneTests
         var dots = TestGame.Get<Dictionary<int, List<int>>>(game, "_mobDots");
 
         const int uid = 910010;
-        TestGame.Call(game, "ApplySpawnFull", uid, 8800103, -40f, -64f, 10500000000L, 10500000000L, false, "");
+        TestGame.Call(game, "ApplySpawnFull", uid, 8800103, -40f, -64f, 10500000000L, 10500000000L, false, "", 0);
         TestGame.Call(game, "ApplyDropSpawn", uid, 0f, 86f, 0f, 40f, "etc", DropKind.Item, ItemData.EyeOfFire, 1, 0L, false, null, -1);
         marks[uid] = 3;
         dots[uid] = new List<int> { 7 };
@@ -108,6 +108,62 @@ public sealed class BossSpineSceneTests
         Assert.AreEqual(4242, e.Uid);
         Assert.AreEqual(280030000, e.Map);
         Assert.AreEqual(0L, e.Damage, "a take carries no damage (no hit, no exp)");
+    }
+
+    // An entry snapshot caught mid-regen (T-20261222174839): the spawn poses the
+    // regen shaping at the ms already played (700 ms into the 2 s shaping), then
+    // runs on and ends back at the idle — never replayed from zero.
+    [TestMethod]
+    public void SnapshotRegenSpawn_PosesAtProgress_ThenEndsAtStand()
+    {
+        _ = AssetsDir();
+        UiWindow.List.Clear();
+        using var game = new MushTownGame(new ShotOptions(), false, null, quiet: true);
+        TestGame.EmptyInput(game);
+        game.RunOneFrame();
+        var mobs = TestGame.Get<Dictionary<int, MobArt>>(game, "_mobs");
+
+        TestGame.Call(game, "ApplySpawnFull", 910020, 8800103, -40f, -64f, 10500000000L, 10500000000L, false, "regen", 700);
+        var arm = mobs[910020];
+        Assert.AreEqual("regen", arm.Action);
+        Assert.AreEqual(0.7f, arm.Spine!.Time, 0.01f, "posed 700 ms into the shaping");
+        Assert.IsFalse(arm.FadeIn, "the authored shaping replaces the generic spawn fade");
+        arm.Update(1.5f); // past the 2 s shaping
+        Assert.AreEqual("stand", arm.Action, "the shaping runs out into the idle");
+    }
+
+    // The wire side (T-20261222174839): GameServer's MobSpawn frame carries the
+    // regen progress after the first-action string, and NetClient decodes it
+    // onto the MobEvent. A pre-change frame (ends at the string) decodes with 0.
+    [TestMethod]
+    public void MobSpawnFrame_CarriesRegenProgress_OldFrameReadsZero()
+    {
+        var frameOf = typeof(GameServer).GetMethod("MobSpawnFrame", BindingFlags.NonPublic | BindingFlags.Static)!;
+        var spawn = new MobWorld.Spawn(4242, 8800103, 280030000, 10f, 86f, 10500000000L, 10500000000L, true, "regen", 700);
+        var frame = (byte[])frameOf.Invoke(null, new object[] { spawn })!;
+        var payload = frame.AsSpan(4).ToArray(); // strip the length header: Enqueue takes the payload
+
+        using var client = new NetClient(_ => { });
+        typeof(NetClient).GetMethod("Enqueue", BindingFlags.NonPublic | BindingFlags.Instance)!
+            .Invoke(client, new object[] { payload });
+        Assert.IsTrue(client.TryTakeMob(out var e), "the spawn lands on the mob queue");
+        Assert.IsTrue(e.Spawn);
+        Assert.AreEqual("regen", e.FirstAction);
+        Assert.AreEqual(700, e.RegenElapsedMs, "the progress rides the frame");
+        Assert.IsTrue(e.FacingRight);
+
+        using var ms = new MemoryStream();
+        using (var w = new BinaryWriter(ms))
+        {
+            w.Write(Net.MobSpawn);
+            w.Write(4243); w.Write(8800104); w.Write(280030000);
+            w.Write(10f); w.Write(86f); w.Write(10500000000L); w.Write(10500000000L);
+            w.Write((byte)0); w.Write("");
+        }
+        typeof(NetClient).GetMethod("Enqueue", BindingFlags.NonPublic | BindingFlags.Instance)!
+            .Invoke(client, new object[] { ms.ToArray() });
+        Assert.IsTrue(client.TryTakeMob(out var old));
+        Assert.AreEqual(0, old.RegenElapsedMs, "a frame ending at the string reads as not started");
     }
 
     [TestMethod]
