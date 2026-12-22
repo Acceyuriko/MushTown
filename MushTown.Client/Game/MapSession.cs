@@ -19,6 +19,17 @@ internal sealed class MapSession : Component
     internal GameObject Furniture { get; private set; } = new(); // rebuilt per map: portal + NPC children
     internal MobWorld? Local { get; private set; } // shots and dropped links drive it; net play applies server events
 
+    // The Chaos Zakum map's side platforms (T-20261220213448): the 18 layer-5
+    // foothold segments (left/right, three rows) and their layer-5 foothold objs.
+    // User decision 2026-12-21: normally there are no side platforms; they stand
+    // only while the fight's flame stands (BossPlatformsEvent). They are captured
+    // at Commit and taken out of the live lists at once (hidden), put back by
+    // SetPlatforms(true). Other maps never capture (the lists stay the map's own).
+    internal const int ZakumChaosMap = 280030000;
+    private List<FootholdItem>? _platformFootholds;
+    private List<ObjItem>? _platformObjs;
+    private bool _platformsShown; // the captured segments are in the live lists right now (from the file: true until Commit hides them)
+
     // The checked map takes the place of the old one all at once: a bad map threw in MapLoader before this runs.
     internal void Commit(MapLoader.LoadedMap loaded, int mapId, GameObject world, PlayerMover mover, Func<int, LifeStand> standOf)
     {
@@ -26,8 +37,24 @@ internal sealed class MapSession : Component
         Id = mapId;
         Map = map;
         mover.Map = map; // the feet read the same ground
+        _platformFootholds = null;
+        _platformObjs = null;
+        _platformsShown = false;
+        if (mapId == ZakumChaosMap)
+        {
+            _platformFootholds = map.Footholds.Where(f => f.Layer == 5).ToList();
+            _platformObjs = map.Objs.Where(o => o.Layer == 5 && o.Image.Contains("foothold/")).ToList();
+            _platformsShown = true; // they came from the file standing
+            SetPlatforms(false); // normally there are no side platforms (user decision): hidden until the flame stands
+        }
         Layers = loaded.Layers;
-        SpawnGround = loaded.SpawnGround;
+        // The platforms were just hidden (above): a spawn ground that stood on
+        // one of them is out of the live lists now, so the spawn recomputes onto
+        // the live list (the floor below) exactly like a fall would land.
+        SpawnGround = _platformFootholds != null && _platformFootholds.Contains(loaded.SpawnGround)
+            ? SceneMath.GroundBelow(map.Footholds, map.Info.SpawnX, map.Info.SpawnY)
+                ?? throw new InvalidDataException($"map {mapId}: no live foothold under spawn ({map.Info.SpawnX},{map.Info.SpawnY})")
+            : loaded.SpawnGround;
         Spines = loaded.Spines;
         world.RemoveChild(Furniture); // old furniture leaves with the old map (first load: never added, false)
         Furniture = new GameObject();
@@ -55,6 +82,37 @@ internal sealed class MapSession : Component
         }
         world.AddChild(Furniture);
     }
+
+    // The side platforms stand or go (BossPlatformsEvent, T-20261220213448): the
+    // captured segments/objs leave the live lists or come back, and nothing else
+    // happens here. A player standing on a platform when it goes still holds the
+    // removed segment as his mover Ground, so the handler path clears that stale
+    // Ground (GameMobs.SyncPlatforms): with Ground null the ordinary fall physics
+    // drops him to the floor below. The spawn path on this map gets the same
+    // treatment at Commit (SpawnGround recomputed on the live list). Maps without
+    // captured platforms ignore the call.
+    internal void SetPlatforms(bool shown)
+    {
+        if (_platformFootholds == null || _platformObjs == null || _platformsShown == shown) return;
+        _platformsShown = shown;
+        if (shown)
+        {
+            Map.Footholds.AddRange(_platformFootholds);
+            Map.Objs.AddRange(_platformObjs);
+        }
+        else
+        {
+            var footholds = new HashSet<FootholdItem>(_platformFootholds);
+            Map.Footholds.RemoveAll(footholds.Contains);
+            var objs = new HashSet<ObjItem>(_platformObjs);
+            Map.Objs.RemoveAll(objs.Contains);
+        }
+    }
+
+    // Is this segment one of the captured platforms? (Reference equality: the
+    // mover's Ground is the very object the file loaded.)
+    internal bool IsPlatformSegment(FootholdItem segment) =>
+        _platformFootholds != null && _platformFootholds.Contains(segment);
 
     // Test only: a map without the loader (its map file and art are not read). What a test does not pass stays as it was.
     internal void StandUp(int mapId, MapData? map = null, FootholdItem? spawnGround = null)

@@ -448,6 +448,29 @@ public partial class MushTownGame
             if (m.Mob == e.MobId) SyncBossLook(m);
     }
 
+    // The side platforms stand or go with the fight's flame (BossPlatformsEvent,
+    // T-20261220213448): the foothold segments and their objs leave/return in the
+    // map's live lists (MapSession.SetPlatforms). Someone standing on a platform
+    // when it goes falls (the mover finds no ground under his feet) — with one
+    // catch: the mover's Ground still references the removed segment object, and
+    // the ground-follow trusts Ground without re-reading the list, so he would
+    // stand on air. Clear a platform Ground here; the fall and the landing on
+    // the floor below are the mover's ordinary physics. (Peers need nothing:
+    // their own clients clear their mover the same way and the fall arrives by
+    // State.)
+    private void ApplyBossPlatforms(BossPlatformsEvent e)
+    {
+        if (e.Map != _mapSession.Id) return;
+        SyncPlatforms(e.Shown);
+    }
+
+    private void SyncPlatforms(bool shown)
+    {
+        _mapSession.SetPlatforms(shown);
+        if (!shown && _mover.Ground != null && _mapSession.IsPlatformSegment(_mover.Ground))
+            _mover.Ground = null;
+    }
+
     private void SyncBossLook(MobArt m)
     {
         if (m.Data.Spine == null) return;
@@ -581,6 +604,8 @@ public partial class MushTownGame
         _mapSession.EnterLocalMap();
         foreach (var s in _mapSession.Local!.MobsOn(_mapSession.Id))
             ApplySpawnFull(s.Uid, s.Mob, s.X, s.Y, s.MaxHp, s.Hp, s.FacingRight, s.FirstAction, s.RegenElapsedMs);
+        if (_mapSession.Local.FightOf(_mapSession.Id) is { } fight)
+            SyncPlatforms(fight.FlameAlive); // a local re-entry mid-flame: the platforms stand as the fight has them
         foreach (var d in _mapSession.Local!.DropsOn(_mapSession.Id))
             ApplyDropSpawn(d.Uid, d.X, d.Y, d.FromX, d.FromY, d.Tab, d.Kind, d.Id, d.Count, d.Amount, false, d.State == null ? null : EquipEnhance.Decode(d.State), d.Owner); // a dropped piece keeps its enhancement across a map change
     }

@@ -25,6 +25,16 @@ namespace MushTown.Server;
 // when arms come back inside it: it runs until the body reaches 20%. At stage 3 the
 // world takes every arm and petrified mob away (ClearArms) and nothing regenerates.
 //
+// The flame and the stone wall (T-20261220213448): MobSkill 201/162 summons one
+// Fury's Flame (8800117 at its fixedPos, interval 60, limit 1; its revive target
+// 8800120 is the second stage), and 201/175 summons one Stone Wall (8800118,
+// interval 60, limit 1, no fixedPos). Neither has an HP gate or a Chaos attack that
+// calls it, so when the FSM picks them is OURS (FlameCastDue/StoneWallCastDue below;
+// T-20261220213449 will own the body's attack choice and must reuse these same
+// entries, never a second summon path). The map's six side platforms stand exactly
+// while a flame entity stands (user decision 2026-12-21; WZ has no visibility
+// field for them — the official-hidden claim is unverified, the switch is ours).
+//
 // The statues: the body's WZ MobSkill 201/172 lists 8800111..8800115 twice each. The
 // skill is onlyFsm (the body calls it from its attack 2: cooltime 30000, delay 500),
 // gated on the body's HP <= 99%, an 11 s interval since the last cast, and fewer than
@@ -60,6 +70,15 @@ public sealed class BossFight
     public const int StatueIntervalMs = 11000;
     public const int StatueLimit = 5000;
 
+    // The flame/wall call chains (WZ MobSkill 201/162 and 201/175, read from the
+    // exported mobskill.json): a 60 s interval since the last successful cast and
+    // one alive at a time. 201/162's fixedPos (-60, 70) is a map-absolute point
+    // (the same reading as the arms' fixedPos, T-20261222174839); 201/175 has none.
+    public const int FlameIntervalMs = 60000;
+    public const int FlameLimit = 1;
+    public const int StoneWallIntervalMs = 60000;
+    public const int StoneWallLimit = 1;
+
     public int Map { get; }
     public int MobId { get; } // the body's mob id (the map's BossMobId)
     public int BodyUid { get; private set; } // the body's live uid: the one mob of the fight (0 while awaiting)
@@ -90,6 +109,10 @@ public sealed class BossFight
     private long _statueCallAtMs = -1; // a started call lands its gates this many ms in (-1 = none in flight)
     private long _lastStatueCastMs; // when 201/172 last actually cast (the interval gate)
     private bool _hasStatueCast;
+    private long _lastFlameCastMs; // when 201/162 last actually cast (its interval gate)
+    private bool _hasFlameCast;
+    private long _lastStoneWallCastMs; // when 201/175 last actually cast (its interval gate)
+    private bool _hasStoneWallCast;
 
     public BossFight(int map, int mobId, int bodyUid, int armsAlive, long bodyMaxHp, int pendingMs = 0)
     {
@@ -305,6 +328,60 @@ public sealed class BossFight
         return TryCastStatues(NowMs, BodyHp, liveStatues);
     }
 
+    // The flame and the stone wall (T-20261220213448): the live flame's uid whatever
+    // its stage (8800117 first, its revive target 8800120 after), and the wall's.
+    // 0 = none standing (the platforms follow the flame: shown exactly while one stands).
+    public int FlameUid { get; private set; }
+    public bool FlameStage2 { get; private set; } // the standing flame is the revive stage (8800120)
+    public bool FlameAlive => FlameUid != 0;
+    public int WallUid { get; private set; }
+    public bool WallAlive => WallUid != 0;
+
+    // The world's per-tick flame call: true when 201/162 casts now (the world plants
+    // the flame). The gates are WZ's (limit one alive, 60 s since the last successful
+    // cast); that the call is attempted from the fight's first tick is OURS — WZ has
+    // no field for when the FSM picks 201/162 (T-20261220213449 drives this same entry).
+    public bool FlameCastDue()
+    {
+        if (FlameAlive) return false;
+        if (_hasFlameCast && NowMs - _lastFlameCastMs < FlameIntervalMs) return false;
+        _hasFlameCast = true;
+        _lastFlameCastMs = NowMs;
+        return true;
+    }
+
+    // The world's per-tick stone-wall call (201/175): the same shape as FlameCastDue.
+    public bool StoneWallCastDue()
+    {
+        if (WallAlive) return false;
+        if (_hasStoneWallCast && NowMs - _lastStoneWallCastMs < StoneWallIntervalMs) return false;
+        _hasStoneWallCast = true;
+        _lastStoneWallCastMs = NowMs;
+        return true;
+    }
+
+    public void FlamePlanted(int uid)
+    {
+        FlameUid = uid;
+        FlameStage2 = false;
+    }
+
+    // The first-stage flame died and its revive target stands in its place.
+    public void FlameRevived(int uid)
+    {
+        FlameUid = uid;
+        FlameStage2 = true;
+    }
+
+    public void FlameKilled()
+    {
+        FlameUid = 0;
+        FlameStage2 = false;
+    }
+
+    public void StoneWallPlanted(int uid) => WallUid = uid;
+    public void StoneWallKilled() => WallUid = 0;
+
     public void AddStatue(int uid) => _statueUids.Add(uid);
     public void RemoveStatue(int uid) => _statueUids.Remove(uid);
     public bool IsStatue(int uid) => _statueUids.Contains(uid);
@@ -320,6 +397,8 @@ public sealed class BossFight
             if (s.PetrifiedUid != 0) uids.Add(s.PetrifiedUid);
         }
         uids.AddRange(_statueUids);
+        if (FlameUid != 0) uids.Add(FlameUid);
+        if (WallUid != 0) uids.Add(WallUid);
         return uids;
     }
 }

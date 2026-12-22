@@ -311,6 +311,8 @@ public sealed class MobWorld
                 foreach (int slot in fight.DueRegens()) RegenArm(fight, slot);
             }
             if (fight.StatueCastDue(fight.StatueUids.Count)) SummonStatues(fight); // the body's attack-2 statue calls (BossFight): mode 2 starts them, they run on in stage 3
+            if (fight.FlameCastDue()) SummonFlame(fight); // 201/162's flame (BossFight): interval/limit gated, no stage gate
+            if (fight.StoneWallCastDue()) SummonStoneWall(fight); // 201/175's wall, same shape
         }
         _inTick = false;
         return new TickEvents(strikes, moves, hurts, spawns, takes, mobTakes);
@@ -672,6 +674,9 @@ public sealed class MobWorld
                     _assets.Mob(arm.Revive); // its petrified regen mob (Mob(0) throws when the arm names none)
                 }
                 foreach (int id in StatueMobIds) _assets.Mob(id);
+                _assets.Mob(FlameMobId);
+                _assets.Mob(_assets.Mob(FlameMobId).Revive); // the flame's second stage (8800120)
+                _assets.Mob(StoneWallMobId);
             }
             catch (Exception ex) when (ex is IOException or InvalidDataException or JsonException) { return false; }
             _altarSummoned.Add(map);
@@ -857,6 +862,64 @@ public sealed class MobWorld
             fight.AddStatue(statue.Uid);
             FightSpawn(statue);
         }
+    }
+
+    // The flame's and the wall's mobs (T-20261220213448): 201/162 summons 8800117 at
+    // its fixedPos (-60, 70), a map-absolute point (the arms' reading), so the flame
+    // plants on the ground under it; 201/175 has no fixedPos, so its wall plants at
+    // the summoning body's ground spot (the engine's no-fixedPos place; where the
+    // official wall stands is unverified — no WZ field says). Both never walk
+    // (Speed 0, like the statues; their data speed is for a walk graph they never
+    // join) and neither graves nor drops: a slain flame's revive target 8800120 takes its
+    // place (FlameDownAndRevive), a slain second stage or wall is simply gone until
+    // its interval lets the chain cast again. While a flame stands the map's side
+    // platforms stand (user decision 2026-12-21): the summon raises BossPlatforms on,
+    // the second stage's death raises it off.
+    private const int FlameMobId = 8800117;
+    private const int FlameFixedX = -60;
+    private const int FlameFixedY = 70;
+    private const int StoneWallMobId = 8800118;
+
+    private void SummonFlame(BossFight fight)
+    {
+        var data = _maps[fight.Map];
+        var ground = SceneMath.GroundBelow(data.Footholds, FlameFixedX, FlameFixedY)
+            ?? throw new InvalidDataException($"map {fight.Map}: no ground under the flame's fixedPos ({FlameFixedX},{FlameFixedY})");
+        float y = SceneMath.FootholdY(ground, FlameFixedX);
+        var flame = Plant(_uids.NextMob(), FlameMobId, fight.Map, FlameFixedX, y, _assets.Mob(FlameMobId));
+        flame.Speed = 0;
+        flame.FacingRight = false; // as the views draw it, like the statues
+        AddMob(flame);
+        fight.FlamePlanted(flame.Uid);
+        Events.Raise(new BossPlatformsEvent(fight.Map, true)); // the flame stands: the side platforms stand with it
+        FightSpawn(flame);
+    }
+
+    private void SummonStoneWall(BossFight fight)
+    {
+        var body = LiveByUid(fight.BodyUid) ?? throw new InvalidDataException("the stone wall's summon lost its body");
+        var wall = Plant(_uids.NextMob(), StoneWallMobId, fight.Map, body.X, body.Y, _assets.Mob(StoneWallMobId));
+        wall.Speed = 0;
+        wall.FacingRight = false;
+        AddMob(wall);
+        fight.StoneWallPlanted(wall.Uid);
+        FightSpawn(wall);
+    }
+
+    // The first-stage flame died: no grave, no ordinary drops — its WZ revive target
+    // takes its place at full HP (the arm/petrified shape). The platforms stay up:
+    // a flame still stands.
+    private void FlameDownAndRevive(BossFight fight, Mob flame)
+    {
+        int reviveId = _assets.Mob(flame.MobId).Revive;
+        if (reviveId == 0)
+            throw new InvalidDataException($"mob {flame.MobId} has no revive target for its second flame stage");
+        var stage2 = Plant(_uids.NextMob(), reviveId, flame.Map, flame.X, flame.Y, _assets.Mob(reviveId));
+        stage2.Speed = 0;
+        stage2.FacingRight = false;
+        AddMob(stage2);
+        fight.FlameRevived(stage2.Uid);
+        FightSpawn(stage2);
     }
 
     // One of the fight body's arms died: no grave, no ordinary drops — the arm's WZ
@@ -1326,6 +1389,7 @@ public sealed class MobWorld
                 _bossFights.Remove(m.Map);
                 _altarSummoned.Remove(m.Map);
                 Events.Raise(new BossStateEvent(m.Map, m.MobId, 0));
+                Events.Raise(new BossPlatformsEvent(m.Map, false)); // the fight is over: the side platforms go down with the flame
                 foreach (int uid in fight.FightUids())
                 {
                     var owned = LiveByUid(uid);
@@ -1338,6 +1402,14 @@ public sealed class MobWorld
             int petrifiedSlot = fight.PetrifiedSlotOf(m.Uid);
             if (petrifiedSlot >= 0) { fight.PetrifiedKilled(petrifiedSlot); return; } // no grave either: the regen clock brings the arm back on time
             if (fight.IsStatue(m.Uid)) { fight.RemoveStatue(m.Uid); return; } // a slain statue stays slain: the next attack2 summon brings fresh ones (repeatable, not one-shot)
+            if (fight.FlameAlive && fight.FlameUid == m.Uid)
+            {
+                if (!fight.FlameStage2) { FlameDownAndRevive(fight, m); return; } // the revive target takes its place; the platforms stay up
+                fight.FlameKilled(); // the second stage is gone for good: the platforms go down with the flame
+                Events.Raise(new BossPlatformsEvent(m.Map, false));
+                return;
+            }
+            if (fight.WallAlive && fight.WallUid == m.Uid) { fight.StoneWallKilled(); return; } // gone until the 60 s interval lets 201/175 cast again
         }
         int ms = m.Boss ? BossRespawnMs : RespawnMs;
         _graves.Add(new Grave { Map = m.Map, Mob = m.MobId, X = m.HomeX, Y = m.HomeY, MsLeft = ms, Due = GraveReplants });

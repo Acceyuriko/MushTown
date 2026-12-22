@@ -166,6 +166,73 @@ public sealed class BossSpineSceneTests
         Assert.AreEqual(0, old.RegenElapsedMs, "a frame ending at the string reads as not started");
     }
 
+    // The wire side of the platform switch (T-20261220213448): a BossPlatforms
+    // frame decodes onto its event (map + shown), like BossState.
+    [TestMethod]
+    public void BossPlatformsFrame_DecodesAsShownFlag()
+    {
+        var frame = (byte[])typeof(Net).GetMethod("Frame", new[] { typeof(IWorldEvent) })!
+            .Invoke(null, new object[] { new BossPlatformsEvent(280030000, true) })!;
+        var payload = frame.AsSpan(4).ToArray(); // strip the length header: Enqueue takes the payload
+        using var client = new NetClient(_ => { });
+        typeof(NetClient).GetMethod("Enqueue", BindingFlags.NonPublic | BindingFlags.Instance)!
+            .Invoke(client, new object[] { payload });
+        Assert.IsTrue(client.TryTake<BossPlatformsEvent>(out var e), "the platforms event lands on the world queue");
+        Assert.AreEqual(280030000, e.Map);
+        Assert.IsTrue(e.Shown);
+    }
+
+    // The side platforms (T-20261220213448): loading 280030000 leaves them DOWN
+    // (user decision: normally there are none), SetPlatforms(true) stands the 18
+    // layer-5 segments and their objs again, and false takes them out. The map's
+    // spawn point stands on a platform segment, so at load the SpawnGround is
+    // recomputed onto the floor and Spawn() puts the player there, not in the
+    // air. A mover
+    // standing on a platform segment when it goes finds no ground there and
+    // falls to the floor (the existing fall physics on the live foothold list).
+    [TestMethod]
+    public void ZakumPlatforms_HiddenAtLoad_ShownBySetPlatforms_PlayerFallsWhenTheyGo()
+    {
+        _ = AssetsDir();
+        var chara = new CharaSlot { Name = "hero" };
+        using var game = TestGame.Loaded("zakum-platforms.png", chara);
+        TestGame.Call(game, "LoadQuestData"); // the npc art LoadMapData reads (the DropWiringTests altar pattern)
+        TestGame.Call(game, "LoadBossParty");
+        TestGame.Call(game, "LoadMapData", 280030000);
+        var session = TestGame.Get<MapSession>(game, "_mapSession");
+        var map = session.Map;
+        Assert.AreEqual(3, map.Footholds.Count, "at load only the floor and the two end walls stand (no side platforms)");
+        Assert.AreEqual(0, map.Objs.Count(o => o.Layer == 5), "and no platform objs are drawn");
+
+        // The spawn path: the file's spawn ground was a platform segment (hidden
+        // at load), so Commit recomputed it onto the live floor and Spawn() puts
+        // the player standing on that floor, never on the removed segment.
+        Assert.IsFalse(session.IsPlatformSegment(session.SpawnGround), "the spawn ground is not a hidden platform segment");
+        Assert.AreNotEqual(5, session.SpawnGround.Layer, "the spawn ground is not a layer-5 platform");
+        Assert.AreEqual(86, SceneMath.FootholdY(session.SpawnGround, map.Info.SpawnX), "the spawn ground is the floor");
+        TestGame.Call(game, "Spawn");
+        var spawned = TestGame.Get<PlayerMover>(game, "_mover");
+        Assert.AreSame(session.SpawnGround, spawned.Ground, "Spawn() stands him on the recomputed live ground");
+        Assert.AreEqual(86f, spawned.Y, 0.01f, "he stands on the floor at spawn, not in the air");
+
+        session.SetPlatforms(true);
+        Assert.AreEqual(21, map.Footholds.Count, "shown: the 18 platform segments are back");
+        Assert.AreEqual(18, map.Objs.Count(o => o.Layer == 5), "and their 18 objs");
+        Assert.IsNotNull(SceneMath.StepTo(map.Footholds, -400, -19), "a left top segment holds feet at -400,-19");
+
+        var mover = TestGame.Get<PlayerMover>(game, "_mover");
+        mover.X = -400;
+        mover.Y = -19;
+        mover.Ground = SceneMath.StepTo(map.Footholds, -400, -19);
+        TestGame.Call(game, "ApplyBossPlatforms", new BossPlatformsEvent(280030000, false)); // the real handler: lists + the stale-Ground clear
+        Assert.AreEqual(3, map.Footholds.Count, "gone again");
+        Assert.IsNull(SceneMath.StepTo(map.Footholds, -400, -19), "no ground where the platform was");
+        Assert.IsNull(mover.Ground, "the handler cleared the stale platform Ground (else he would stand on air)");
+        for (int i = 0; i < 600 && mover.Y < 86; i++) mover.Update(1f / 60); // step the mover directly, like MoverTests
+        Assert.AreEqual(86f, mover.Y, 0.01f, "the player falls to the floor when his platform goes");
+        Assert.IsNotNull(mover.Ground, "and lands on the floor");
+    }
+
     [TestMethod]
     public void ApplySpawn_LoadsTheRig_AndAMapSwitchDisposesItsPages()
     {

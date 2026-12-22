@@ -30,6 +30,7 @@ public sealed class NetClient : IDisposable
         [Net.PoisonCrystal] = r => ChainCrystalEvent.Decode(r),
         [Net.DrainStacks] = r => DrainEvent.Decode(r),
         [Net.BossState] = r => BossStateEvent.Decode(r),
+        [Net.BossPlatforms] = r => BossPlatformsEvent.Decode(r),
     };
 
     private readonly Action<string> _log;

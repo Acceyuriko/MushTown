@@ -852,6 +852,8 @@ public partial class MushTownGame
         if (_shot.BossArms) PoseBossArms(atBoss);
         if (_shot.BossStatues) PoseBossStatues(atBoss);
         if (_shot.BossPetrified) PoseBossPetrified(atBoss);
+        if (_shot.BossFlame || _shot.BossFlame2) PoseBossFlame();
+        if (_shot.BossWall) PoseBossWall(atBoss);
         if (_shot.Drop) PoseDropZ(); // the layer shot: a bag drop at the player's feet beside the boss pose
         int ms = _shot.SpineMs ?? 0;
         if (ms > 0) m.Update(ms / 1000f);
@@ -912,6 +914,25 @@ public partial class MushTownGame
 
     // --bosspetrified: one petrified regen mob (8800130) beside the staged body.
     private void PoseBossPetrified((int X, int Y) atBoss) => PoseFightExtra(900040, 8800130, atBoss.X - 200, atBoss.Y);
+
+    // --bossflame/--bossflame2: the fight's Fury's Flame on its WZ fixedPos ground
+    // (-60, 70 absolute, MobWorld.FlameFixedX/Y — keep in sync), with the side
+    // platforms standing (their shown state, as a live flame leaves them).
+    private void PoseBossFlame()
+    {
+        int mobId = _shot.BossFlame2 ? 8800120 : 8800117;
+        PoseFightExtra(900060, mobId, -60, 70);
+        _mapSession.SetPlatforms(true);
+        Console.WriteLine($"bossflame {mobId}: at -60,{_mobs[900060].Y:F0}, platforms shown");
+    }
+
+    // --bosswall: the Stone Wall (8800118) at the staged body's ground spot (where
+    // 201/175's no-fixedPos summon plants it, MobWorld.SummonStoneWall).
+    private void PoseBossWall((int X, int Y) atBoss)
+    {
+        PoseFightExtra(900070, 8800118, atBoss.X, atBoss.Y);
+        Console.WriteLine($"bosswall 8800118: at {atBoss.X},{atBoss.Y}");
+    }
 
     // One solid fight-extra mob on the ground below the given height (the shared
     // staging step of the three poses above; a still shot stages the solid moment).

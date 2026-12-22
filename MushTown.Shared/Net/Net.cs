@@ -79,6 +79,7 @@ public static class Net
     // warp counts the owner's teleports of his pets (a new map, a respawn): the other end puts the pets beside him with the burst when it changes.
     public const byte PetState = 61;
     public const byte BossState = 62; // server -> client (everyone): int map, int mobId, byte stage (0 = no fight on the map, else the boss body's phase 1/2/3: see BossStateEvent)
+    public const byte BossPlatforms = 64; // server -> client (everyone): int map, byte shown (1 = the Zakum side platforms stand, 0 = they are gone: see BossPlatformsEvent)
     // A mob leaves the map without dying (Zakum stage 3 clears its arms, a regen takes its petrified mob away, the body's death clears the statues): int uid, int map. The mob-take rides its
     // own frame, never the drop-take: mob uids and drop uids are separate counters, so one number can be both a live drop and a leaving mob (T-20261222110325).
     public const byte MobTake = 63; // server -> client (everyone): int uid, int map
@@ -681,6 +682,27 @@ public readonly record struct BossStateEvent(int Map, int MobId, int Stage) : IW
     }
 
     public static BossStateEvent Decode(BinaryReader r) => new(r.ReadInt32(), r.ReadInt32(), r.ReadByte());
+}
+
+// The six side platforms of the Chaos Zakum map (18 foothold segments + their objs)
+// stand on this map or not (T-20261220213448, user decision 2026-12-21: normally
+// there are no side platforms; they appear only while the ground flame burns, i.e.
+// while a Fury's Flame entity stands). Sent when the flame is summoned or gone,
+// when the fight ends, and to a client entering the map mid-fight. WZ carries no
+// visibility field for them (permanent terrain there); this switch is ours.
+public readonly record struct BossPlatformsEvent(int Map, bool Shown) : IWorldEvent
+{
+    byte IWorldEvent.Type => Net.BossPlatforms;
+
+    int IWorldEvent.Audience => IWorldEvent.Everyone;
+
+    public void Encode(BinaryWriter w)
+    {
+        w.Write(Map);
+        w.Write((byte)(Shown ? 1 : 0));
+    }
+
+    public static BossPlatformsEvent Decode(BinaryReader r) => new(r.ReadInt32(), r.ReadByte() != 0);
 }
 
 // One Empirical Knowledge stack change on a mob, sent only to its owner: Uid now has Stacks (0 = the marks are gone). Owner is the player it is for (not on the wire).

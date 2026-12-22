@@ -32,6 +32,9 @@ public sealed class ZakumAltarTests
             assets.AddMob(8800130 + i, 5000000, boss: true);
         for (int i = 0; i < 5; i++)
             assets.AddMob(8800111 + i, 1000000000L, boss: true);
+        assets.AddMob(8800117, 1000000000L, revive: 8800120); // the flame and its revive stage + the wall (T-20261220213448): the judge trial-reads them too
+        assets.AddMob(8800120, 5000000, boss: true);
+        assets.AddMob(8800118, 5000000, boss: true);
         assets.AddItem(ItemData.EyeOfFire);
         assets.AddItem(2000002);
     }
