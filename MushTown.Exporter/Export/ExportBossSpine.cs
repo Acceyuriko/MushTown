@@ -368,7 +368,7 @@ public static partial class Export
         if (spine.Effects.Count > 0)
             Console.WriteLine($"spineboss {mobId}: spine_effect " + string.Join(", ", spine.Effects.Select(e => $"{e.Name}={e.Rig} [{string.Join("/", e.Animations)}]")));
         if (spine.EffectTriggers.Count > 0)
-            Console.WriteLine($"spineboss {mobId}: inferred effect triggers " + string.Join(", ", spine.EffectTriggers.Select(t => $"{t.Event}->{t.Effect}/{t.Animation}")));
+            Console.WriteLine($"spineboss {mobId}: effect triggers " + string.Join(", ", spine.EffectTriggers.Select(t => $"{t.Event}->{t.Effect}/{t.Animation}")));
         Console.WriteLine($"spineboss {mobId}: animations " + string.Join(", ", data.Animations.Select(a => $"{a.Key}={a.Value.Duration:0.###}")));
         Console.WriteLine($"spineboss {mobId}: actions " + string.Join(", ", data.Actions.Select(a => $"{a.Key}={a.Value}")));
         Console.WriteLine($"spineboss {mobId}: mob {mobName}: hp {mobData.MaxHp}, level {mobData.Level}, idle {idle}, size {data.Width}x{data.Height}, noFlip {(data.NoFlip ? 1 : 0)}, looks [{string.Join(", ", mobData.Spine.Looks.Select(k => k == "" ? "main" : k))}]");
@@ -476,14 +476,13 @@ public static partial class Export
         return true;
     }
 
-    // The WZ has no event -> sub-rig field. The only shared relation found is
-    // the event name equal to a sub-rig animation name (Zakum bust_1..4).
+    // The WZ has no event -> sub-rig field. Two relations name a sub-rig animation:
+    // the event name equals it (Zakum bust_1..4), or the event frame's string does
+    // (the Zakum arms: event "effect" / "buffeffect", string = the animation).
     private static void BuildEffectTriggers(SpineRigData data, MobSpine spine)
     {
-        var events = new HashSet<string>();
-        foreach (var animation in data.Animations.Values)
-            foreach (var frame in animation.Events ?? Enumerable.Empty<SpineRigEventFrame>())
-                events.Add(data.Events[frame.Event].Name);
+        var frames = data.Animations.Values.SelectMany(a => a.Events ?? Enumerable.Empty<SpineRigEventFrame>()).ToList();
+        var events = frames.Select(f => data.Events[f.Event].Name).ToHashSet();
         foreach (var effect in spine.Effects)
             foreach (string animation in effect.Animations)
                 if (events.Contains(animation))
@@ -494,6 +493,20 @@ public static partial class Export
                         Animation = animation,
                         Source = "inferred: same name; WZ has no explicit field",
                     });
+        foreach (var (name, text) in frames.Select(f => (data.Events[f.Event].Name, f.String ?? "")).Distinct())
+        {
+            // Sub rigs can share animation names (puple/blue/red are one rig): the effect named like the string wins.
+            var effect = spine.Effects.Where(e => e.Animations.Contains(text)).OrderByDescending(e => e.Name == text).FirstOrDefault();
+            if (effect != null)
+                spine.EffectTriggers.Add(new MobSpineEffectTrigger
+                {
+                    Event = name,
+                    EventString = text,
+                    Effect = effect.Name,
+                    Animation = text,
+                    Source = "WZ: the event frame's string names the animation",
+                });
+        }
     }
 
     private static string EffectDirName(string name, int index) =>

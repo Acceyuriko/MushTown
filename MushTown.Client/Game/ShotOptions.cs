@@ -32,6 +32,8 @@ public sealed record ShotOptions
     public bool EyeThrow { get; set; } // --eyethrow (with --map whose altar exists): stage the Eye mid-throw (half-way through the 400 ms drop throw, before any fade)
     public bool BossArms { get; set; } // --bossarms (with --bossmob): stage the fight's eight arms (8800103..8800110) at the staged body's own origin, solid
     public bool BossRegen { get; set; } // --bossregen (with --bossarms): stage the arms mid-regeneration (their regen/arm_create shaping, 0.3 s into its 2 s)
+    public int[] ArmSlam { get; set; } = Array.Empty<int>(); // --armslam <1..8,...> (with --bossarms): these arms (Arm N = mob 8800102+N) play their slam, at --ms
+    public int[] ArmClap { get; set; } = Array.Empty<int>(); // --armclap <1..3,...> (with --bossarms): the arms of those rows (1 upper, 2 middle, 3 lower) play their clap, at --ms
     public bool BossStatues { get; set; } // --bossstatues (with --bossmob): stage the body's ten statues (8800111..8800115 twice each), solid
     public bool BossPetrified { get; set; } // --bosspetrified (with --bossmob): stage one petrified regen mob (8800130) beside the body, solid
     public bool BossFlame { get; set; } // --bossflame (with --bossmob): stage the fight's Fury's Flame first stage (8800117) on its fixedPos ground and stand the side platforms (their shown state)

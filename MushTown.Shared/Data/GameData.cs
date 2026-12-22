@@ -546,11 +546,12 @@ public sealed class MobSpineEffect
     public List<string> Animations { get; set; } = new();
 }
 
-// An event name from the main skeleton that matches a sub-rig animation name.
-// WZ has no explicit trigger field; Source records that this is inferred.
+// A main-skeleton event that starts a sub-rig animation: the event frame's string names the animation (EventString, the Zakum arms' "effect" and "buffeffect" events), or
+// the event's own name is the animation name (EventString "", the body's bust_1..4: WZ has no field for it). Source records which.
 public sealed class MobSpineEffectTrigger
 {
     public string Event { get; set; } = "";
+    public string EventString { get; set; } = "";
     public string Effect { get; set; } = "";
     public string Animation { get; set; } = "";
     public string Source { get; set; } = "";

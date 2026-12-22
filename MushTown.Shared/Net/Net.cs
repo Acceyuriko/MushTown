@@ -80,6 +80,7 @@ public static class Net
     public const byte PetState = 61;
     public const byte BossState = 62; // server -> client (everyone): int map, int mobId, byte stage (0 = no fight on the map, else the boss body's phase 1/2/3: see BossStateEvent)
     public const byte BossPlatforms = 64; // server -> client (everyone): int map, byte shown (1 = the Zakum side platforms stand, 0 = they are gone: see BossPlatformsEvent)
+    public const byte MobAction = 65; // server -> client (everyone): int uid, string action (that mob plays that action once: see MobActionEvent)
     // A mob leaves the map without dying (Zakum stage 3 clears its arms, a regen takes its petrified mob away, the body's death clears the statues): int uid, int map. The mob-take rides its
     // own frame, never the drop-take: mob uids and drop uids are separate counters, so one number can be both a live drop and a leaving mob (T-20261222110325).
     public const byte MobTake = 63; // server -> client (everyone): int uid, int map
@@ -704,6 +705,23 @@ public readonly record struct BossPlatformsEvent(int Map, bool Shown) : IWorldEv
     }
 
     public static BossPlatformsEvent Decode(BinaryReader r) => new(r.ReadInt32(), r.ReadByte() != 0);
+}
+
+// Mob Uid plays one of its actions once, sent to everyone (T-20261222220524: the Zakum arms' slam and clap). Picture only: every screen plays the action on its
+// own view of the mob, and the effects the action's events carry come with it. A screen without that mob (another map) drops it.
+public readonly record struct MobActionEvent(int Uid, string Action) : IWorldEvent
+{
+    byte IWorldEvent.Type => Net.MobAction;
+
+    int IWorldEvent.Audience => IWorldEvent.Everyone;
+
+    public void Encode(BinaryWriter w)
+    {
+        w.Write(Uid);
+        w.Write(Action);
+    }
+
+    public static MobActionEvent Decode(BinaryReader r) => new(r.ReadInt32(), r.ReadString());
 }
 
 // One Empirical Knowledge stack change on a mob, sent only to its owner: Uid now has Stacks (0 = the marks are gone). Owner is the player it is for (not on the wire).

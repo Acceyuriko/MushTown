@@ -31,6 +31,7 @@ public sealed class NetClient : IDisposable
         [Net.DrainStacks] = r => DrainEvent.Decode(r),
         [Net.BossState] = r => BossStateEvent.Decode(r),
         [Net.BossPlatforms] = r => BossPlatformsEvent.Decode(r),
+        [Net.MobAction] = r => MobActionEvent.Decode(r),
     };
 
     private readonly Action<string> _log;

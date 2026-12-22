@@ -156,6 +156,20 @@ public sealed class BossSpineExportTests
             spine.EffectTriggers.Select(t => t.Event).ToArray());
     }
 
+    // The arms' events are all "effect": the frame's string names the sub animation (T-20261222220524). Arm 5 (8800107) slams with the 5th hand and claps the upper row.
+    [TestMethod]
+    public void Zakum8800107_EffectTriggersFromTheEventStrings()
+    {
+        var mob = JsonSerializer.Deserialize<MobData>(File.ReadAllText(Path.Combine(Assets(), "mob", "8800107.json")))!;
+        var effects = mob.Spine!.EffectTriggers.Where(t => t.Event == "effect").Select(t => (t.EventString, t.Effect, t.Animation)).ToList();
+        CollectionAssert.AreEquivalent(new[]
+        {
+            ("03_attack(Smash)_hand_05", "attack_01_effect", "03_attack(Smash)_hand_05"),
+            ("03_attack(Smash)_hand_05[2.5sec]", "attack_01_effect", "03_attack(Smash)_hand_05[2.5sec]"),
+            ("04_Arm_Attack02[Clap]_01", "04_Arm_attack01-01", "04_Arm_Attack02[Clap]_01"),
+        }, effects);
+    }
+
     [TestMethod]
     public void Zakum8800102_SpineEffectHasOnlyTwoUniqueRigs()
     {

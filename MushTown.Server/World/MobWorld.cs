@@ -793,6 +793,10 @@ public sealed class MobWorld
     // the body's phase; the arms ticket reads Stage here too).
     public BossFight? FightOf(int map) => _bossFights.GetValueOrDefault(map);
 
+    // One mob plays one of its actions once on every screen (T-20261222220524: the Zakum arms' slam "skill1" and clap "skill3"; the effects come with the action's
+    // events). Picture only; nothing casts on its own yet.
+    public void PlayMobAction(int uid, string action) => Events.Raise(new MobActionEvent(uid, action));
+
     // A fight mob's spawn/take rides this tick's stream inside Tick; between ticks
     // (a death can land outside one: a basic-attack strike) it rides the pending
     // lists the next Tick hands out (the _pendingSpawns pattern). A mob take is not a

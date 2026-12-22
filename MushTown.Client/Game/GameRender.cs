@@ -105,8 +105,14 @@ public partial class MushTownGame
         // The arms (8800103..8800110) draw before the body (8800102), so the arm roots
         // hide behind it (T-20261222174839) — the same order every frame, spawn fade
         // included; every other front mob keeps uid order.
-        foreach (int uid in frontMobs.OrderBy(u => _mobs[u].Mob == ZakumBodyMob ? 1 : 0).ThenBy(u => u))
-            DrawMob(uid, _mobs[uid]); // the Zakum body and arms: over the effects, under the characters
+        var front = frontMobs.OrderBy(u => _mobs[u].Mob == ZakumBodyMob ? 1 : 0).ThenBy(u => u).ToList();
+        foreach (int uid in front)
+            DrawMobPicture(_mobs[uid]); // the Zakum body and arms: over the effects, under the characters
+        // Their own spine_effects lie over all of the pictures (T-20261222220524): the arms' ground circles and clap lines cross behind the body otherwise.
+        foreach (int uid in front)
+            DrawSpineEffect(_mobs[uid]);
+        foreach (int uid in front)
+            DrawMobOverlay(uid, _mobs[uid]); // and the HP bars, DoT icons, marks and bind auras stay over the effects
         foreach (var draw in ActorOrder.BackToFront(charDraws)) draw(); // the player, peers and pets
         foreach (var draw in ActorOrder.BackToFront(dropDraws)) draw(); // ground drops and the Eye shadow, topmost under the numbers
         DrawNumbers();

@@ -44,6 +44,9 @@ public sealed class BossSpineSceneTests
         Assert.AreEqual(1f, regen.FadeAlpha, 1e-6f);
         Assert.IsFalse(regen.FacingRight, "the left arm faces left");
         Assert.IsTrue(regen.BodyHeight > 300, $"the 0-height arm rig falls back to its setup top: {regen.BodyHeight}");
+        TestGame.Call(game, "ApplyMove", 910001, -40f, -64f, false);
+        TestGame.Call(game, "ApplyMove", 910001, -40f, -64f, false);
+        Assert.AreEqual("regen", regen.Action, "the server's Moves of a standing arm do not cut the shaping");
         regen.Update(2.1f);
         Assert.AreEqual("stand", regen.Action, "the shaping ends back at the idle");
 
@@ -272,6 +275,112 @@ public sealed class BossSpineSceneTests
         Assert.IsFalse(mobs.ContainsKey(uid), "the old map's mob stayed in the view");
         Assert.AreEqual(0, rig.PageCount);
         Assert.IsTrue(page.IsDisposed, "the old map's page texture was not disposed");
+    }
+
+    // The arm's slam (T-20261222220524): the world's MobActionEvent plays skill1, the animation's "effect" event starts the ground circle of this arm's place (the x of
+    // zakum-attacks-split 1.2, from the arm origin), no side is mirrored, a Move at the same place does not cut the action, and it ends back at the idle.
+    [TestMethod]
+    public void ArmSlam_PlaysTheGroundCircleAtTheArmsPlace()
+    {
+        _ = AssetsDir();
+        UiWindow.List.Clear();
+        using var game = new MushTownGame(new ShotOptions(), false, null, quiet: true);
+        TestGame.EmptyInput(game);
+        game.RunOneFrame();
+        var mobs = TestGame.Get<Dictionary<int, MobArt>>(game, "_mobs");
+        var events = TestGame.Get<EventRouter>(game, "_events");
+        float[] circleX = { -100, -224, -349, -475, 48, 191, 337, 484 }; // arms 1..8
+
+        for (int i = 0; i < 8; i++)
+        {
+            int uid = 910100 + i;
+            TestGame.Call(game, "ApplySpawnFull", uid, 8800103 + i, 10f, 86f, 10500000000L, 10500000000L, i >= 4, "", 0);
+            events.Route(new IWorldEvent[] { new MobActionEvent(uid, "skill1") });
+            var arm = mobs[uid];
+            Assert.AreEqual("03_Arm_arm_attack01_15", arm.Spine!.AnimationName);
+            arm.Update(0);
+            arm.Update(0.5f);
+            Assert.AreEqual("attack_01_effect", arm.EffectName, $"arm {i + 1}");
+            var effect = arm.Effect!;
+            int slot = effect.Data.Slots.FindIndex(s => s.Name == "03_Circle");
+            Assert.IsNotNull(effect.Attachments[slot], $"arm {i + 1}: the circle shows at 0.5 s");
+            Assert.AreEqual(circleX[i], effect.Bones[effect.Data.Slots[slot].Bone].X, 5f, $"arm {i + 1}");
+            Assert.IsFalse(GameMobsFlips(arm), $"arm {i + 1}: the effect is not mirrored");
+
+            TestGame.Call(game, "ApplyMove", uid, 10f, 86f, i >= 4);
+            TestGame.Call(game, "ApplyMove", uid, 10f, 86f, i >= 4);
+            TestGame.Call(game, "ApplyMove", uid, 10f, 86f, i >= 4);
+            Assert.AreEqual("skill1", arm.Action, "the Moves of a standing arm leave the action alone");
+            arm.Update(2.5f);
+            Assert.AreEqual("stand", arm.Action);
+        }
+    }
+
+    // Single player (T-20261222220524): the local world raises the action, the local tick routes it to the arm, and the Moves of the same ticks leave it playing.
+    [TestMethod]
+    public void LocalWorld_PlayMobAction_PlaysOnTheArm()
+    {
+        _ = AssetsDir();
+        UiWindow.List.Clear();
+        using var game = new MushTownGame(new ShotOptions(), false, null, quiet: true);
+        TestGame.EmptyInput(game);
+        game.RunOneFrame();
+        var save = new SaveData();
+        save.Slots[0] = new CharaSlot { Name = "hero" };
+        TestGame.Get<CharaSession>(game, "_session").Save = save;
+        TestGame.Get<CharaSession>(game, "_session").Slot = 0;
+        TestGame.Call(game, "LoadQuestData");
+        TestGame.Call(game, "LoadBossParty");
+        TestGame.Call(game, "LoadMapData", 280030000);
+        TestGame.Call(game, "StartLocalWorld");
+        var world = TestGame.Get<MapSession>(game, "_mapSession").Local!;
+        Assert.IsTrue(world.TryAltarSacrifice(280030000, 10, 86, "etc", ItemData.EyeOfFire, 1));
+        world.SummonBossBody(280030000);
+        TestGame.Call(game, "TickLocalWorld", 1000, true); // the body and the eight arms arrive on this tick
+        var (uid, arm) = TestGame.Get<Dictionary<int, MobArt>>(game, "_mobs").Single(m => m.Value.Mob == 8800103);
+
+        world.PlayMobAction(uid, "skill1");
+        for (int i = 0; i < 3; i++) TestGame.Call(game, "TickLocalWorld", 100, true);
+        Assert.AreEqual("skill1", arm.Action);
+    }
+
+    private static bool GameMobsFlips(MobArt m) => MushTownGame.MobFlips(m).Effect;
+
+    // The clap of the rows upper / middle / lower (arms 5 / 6 / 7): skill3 starts its own row's effect, and the warning line lies at the height of that row's side platforms.
+    [TestMethod]
+    public void ArmClap_WarningLineAtThePlatformHeight()
+    {
+        string assets = AssetsDir();
+        UiWindow.List.Clear();
+        using var game = new MushTownGame(new ShotOptions(), false, null, quiet: true);
+        TestGame.EmptyInput(game);
+        game.RunOneFrame();
+        var mobs = TestGame.Get<Dictionary<int, MobArt>>(game, "_mobs");
+        var events = TestGame.Get<EventRouter>(game, "_events");
+        var map = System.Text.Json.JsonSerializer.Deserialize<MapData>(File.ReadAllText(Path.Combine(assets, "maps", "280030000.json")))!;
+        var platforms = map.Footholds.Where(f => f.Layer == ZakumPlatforms.Layer).Select(f => f.Y1).ToList();
+        int[][] rows = { new[] { -201, -198 }, new[] { -113 }, new[] { -19 } };
+
+        for (int row = 0; row < 3; row++)
+        {
+            int uid = 910200 + row;
+            TestGame.Call(game, "ApplySpawnFull", uid, 8800107 + row, 10f, 86f, 10500000000L, 10500000000L, true, "", 0);
+            events.Route(new IWorldEvent[] { new MobActionEvent(uid, "skill3") });
+            var arm = mobs[uid];
+            arm.Update(0);
+            arm.Update(0.73f); // the line blinks: full here
+            Assert.AreEqual("04_Arm_attack01-01", arm.EffectName);
+            var effect = arm.Effect!;
+            Assert.AreEqual($"04_Arm_Attack02[Clap]_0{row + 1}", effect.AnimationName);
+            int slot = effect.Data.Slots.FindIndex(s => s.Name == "alarm_01");
+            Assert.IsNotNull(effect.Attachments[slot]);
+            float lineY = arm.Y - effect.Bones[effect.Data.Slots[slot].Bone].Y;
+            foreach (int y in rows[row])
+            {
+                CollectionAssert.Contains(platforms, y);
+                Assert.AreEqual(y, lineY, 10f, $"row {row + 1}");
+            }
+        }
     }
 
     [TestMethod]

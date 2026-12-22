@@ -873,6 +873,7 @@ public partial class MushTownGame
             if (_effects.Fx.Count > 0) _effects.Fx[0].Frame = 5; // mid-effect, like the skill pose's frozen frame
         }
         if (_shot.BossArms) PoseBossArms(atBoss);
+        PoseBossArmActs();
         if (_shot.BossStatues) PoseBossStatues(atBoss);
         if (_shot.BossPetrified) PoseBossPetrified(atBoss);
         if (_shot.BossFlame || _shot.BossFlame2) PoseBossFlame();
@@ -922,6 +923,22 @@ public partial class MushTownGame
                 foreach (var n in _numbers)
                     if (n.MobUid == 900002 + i) TreeUpdate.UpdateObject(n.Owner, 0.7f);
             }
+        }
+    }
+
+    // --armslam / --armclap (T-20261222220524): the chosen staged arms play their slam (skill1) or their row's clap (skill3) and stand at --ms of it. Arm N is mob 8800102+N
+    // (uid 900001+N); the clap rows upper / middle / lower are arms 5 / 6 / 7. Update(0) fires the action's start event (it starts the effect), the second Update runs both to the time.
+    private void PoseBossArmActs()
+    {
+        var acts = _shot.ArmSlam.Select(arm => (arm, action: "skill1")).ToList();
+        acts.AddRange(_shot.ArmClap.Select(row => (arm: 4 + row, action: "skill3")));
+        foreach (var (arm, action) in acts)
+        {
+            var m = _mobs[900001 + arm];
+            m.SetAction(action);
+            m.Update(0);
+            m.Update((_shot.SpineMs ?? 0) / 1000f);
+            Console.WriteLine($"armact {m.Mob}: {action} at {_shot.SpineMs ?? 0} ms, action {m.Action}, effect {(m.EffectName == null ? "none" : $"{m.EffectName} {m.Effect!.AnimationName} at {m.Effect.Time * 1000:F0} ms")}");
         }
     }
 

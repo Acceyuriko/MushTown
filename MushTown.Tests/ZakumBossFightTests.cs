@@ -991,6 +991,33 @@ public sealed class ZakumBossFightTests
         Assert.IsTrue(WaitPlatforms(during).Shown, "the flame burns");
     }
 
+    // An arm's action reaches every screen (T-20261222220524): the server's world raises it and the tick sends it to both ends.
+    [TestMethod]
+    public void Loopback_MobActionReachesBothEnds()
+    {
+        const System.Reflection.BindingFlags priv = System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic;
+        using var assets = ZakumAssets();
+        using var server = new GameServer(_ => { }, assets.Dir, 0);
+        server.Start();
+        using var a = new NetClient(_ => { });
+        using var b = new NetClient(_ => { });
+        a.Connect("127.0.0.1", server.Port);
+        b.Connect("127.0.0.1", server.Port);
+        a.SendState(Battle, 10, 86, Net.ActStand, 0, false);
+        b.SendState(Battle, 12, 86, Net.ActStand, 0, false);
+
+        var mobs = (MobWorld)typeof(GameServer).GetField("_mobs", priv)!.GetValue(server)!;
+        object mobLock = typeof(GameServer).GetField("_mobLock", priv)!.GetValue(server)!;
+        lock (mobLock) mobs.PlayMobAction(7, "skill1");
+
+        foreach (var client in new[] { a, b })
+        {
+            MobActionEvent got = default;
+            Assert.IsTrue(SpinWait.SpinUntil(() => client.TryTake(out got), 5000), "timed out waiting for the mob action");
+            Assert.AreEqual(new MobActionEvent(7, "skill1"), got);
+        }
+    }
+
     // The floor and one side platform (layer 5), for the drops (T-20261222214403).
     private const string Ledge = """[{"X1":-1000,"Y1":86,"X2":1000,"Y2":86,"Layer":0},{"X1":300,"Y1":-19,"X2":589,"Y2":-19,"Layer":5}]""";
 

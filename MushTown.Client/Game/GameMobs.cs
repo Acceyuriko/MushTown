@@ -43,10 +43,18 @@ public partial class MushTownGame
         ClearBossSpineRigs();
     }
 
+    // A mob in three layers: its picture, its spine_effect, then what stands over both (bind aura, DoT icons, marks, HP bar). The Zakum group draws layer by layer
+    // over all of its mobs (GameRender); every other mob draws the three at once.
     private void DrawMob(int uid, MobArt m)
     {
+        DrawMobPicture(m);
+        DrawSpineEffect(m);
+        DrawMobOverlay(uid, m);
+    }
+
+    private void DrawMobPicture(MobArt m)
+    {
         int feetX = (int)Math.Floor(m.X);
-        int bindLeft, bindWidth;
         if (m.Spine != null)
         {
             int screenX = feetX - _camera.X, screenY = (int)Math.Floor(m.Y) - _camera.Y;
@@ -55,11 +63,7 @@ public partial class MushTownGame
             _mobSpines[m.Data.Spine!.Rig].Draw(GraphicsDevice, m.Spine, m.SpinePage, screenX, screenY,
                 flips.Main,
                 m.Data.Spine.HitBlend, m.HitBlendOn ? m.HitBlendMs : 0f, m.FadeAlpha);
-            if (m.Effect != null)
-                m.EffectRig!.Draw(GraphicsDevice, m.Effect, "", screenX, screenY,
-                    flips.Effect, alpha: m.FadeAlpha);
             _spriteBatch.Begin(blendState: BlendState.NonPremultiplied);
-            (bindLeft, bindWidth) = BindBox(m, feetX, null, 0);
         }
         else
         {
@@ -68,12 +72,16 @@ public partial class MushTownGame
             InitBodyWidth(m);
             // The WZ origin is the anchor; a flipped draw mirrors it around the feet,
             // so the left edge comes from the shared flip math (same as NpcFrame).
-            var box = BindBox(m, feetX, frame, tex.Width);
-            int x = box.Left;
+            int x = BindBox(m, feetX, frame, tex.Width).Left;
             int y = (int)Math.Floor(m.Y) - frame.OriginY;
             DrawTexture(frame.Image, x, y, m.FacingRight, tint: new Color(1, 1, 1, m.FadeAlpha)); // raw art faces left; the AI faces along
-            (bindLeft, bindWidth) = box;
         }
+    }
+
+    private void DrawMobOverlay(int uid, MobArt m)
+    {
+        var frame = m.Spine != null ? null : m.Frames[m.Frame];
+        var (bindLeft, bindWidth) = BindBox(m, (int)Math.Floor(m.X), frame, frame == null ? 0 : _textures[frame.Image].Width);
         DrawBindAura(uid, m, bindLeft, bindWidth); // the bind marker at the feet
         int iconsH = DrawDotIcons(uid, m); // the poison icons of the skills on it, a row over the head
         DrawMark(uid, m, iconsH); // my own Empirical Knowledge stacks above that row
@@ -83,6 +91,16 @@ public partial class MushTownGame
         int py = (int)Math.Floor(m.Y) - (int)m.BodyHeight - 8 - _camera.Y;
         _spriteBatch.Draw(_pixel, new Rectangle(px, py, BarWidth, 5), Color.Black);
         _spriteBatch.Draw(_pixel, new Rectangle(px + 1, py + 1, Math.Max(1, (int)((BarWidth - 2) * (float)m.Hp / m.MaxHp)), 3), new Color(80, 220, 80));
+    }
+
+    // The playing spine_effect sub rig of a mob, at the mob's own origin.
+    private void DrawSpineEffect(MobArt m)
+    {
+        if (m.Effect == null) return;
+        _spriteBatch.End(); // rigs draw by themselves
+        m.EffectRig!.Draw(GraphicsDevice, m.Effect, "", (int)Math.Floor(m.X) - _camera.X, (int)Math.Floor(m.Y) - _camera.Y,
+            MobFlips(m).Effect, alpha: m.FadeAlpha);
+        _spriteBatch.Begin(blendState: BlendState.NonPremultiplied);
     }
 
     // The main rig decides the flip; the effect rig uses the same result and
@@ -343,13 +361,12 @@ public partial class MushTownGame
         return true;
     }
 
-    // Inferred trigger only: the exporter wrote event name == animation name
-    // (Zakum bust_1..4 -> body_attack). A repeated event restarts the effect.
-    private void SpineEventFired(int uid, string name)
+    // The exporter's triggers (MobSpineEffectTrigger): by the event's name, and by the frame's string where the trigger names one. A repeated event restarts the effect.
+    private void SpineEventFired(int uid, string name, string? text)
     {
         if (!_mobs.TryGetValue(uid, out var mob) || mob.Data.Spine == null) return;
         foreach (var trigger in mob.Data.Spine.EffectTriggers)
-            if (trigger.Event == name)
+            if (trigger.Event == name && (trigger.EventString.Length == 0 || trigger.EventString == text))
                 PlaySpineEffect(uid, trigger.Effect, trigger.Animation);
     }
 
@@ -407,7 +424,7 @@ public partial class MushTownGame
         if (art.Data.Spine != null)
         {
             var animator = new BossSpineAnimator(LoadBossSpineRig(mob, art.Data.Spine).Data);
-            animator.EventFired += fire => SpineEventFired(uid, fire.Name);
+            animator.EventFired += fire => SpineEventFired(uid, fire.Name, fire.String);
             art.InitSpine(animator);
         }
         else
@@ -558,9 +575,16 @@ public partial class MushTownGame
         }
     }
 
-    // One AI step: snap the pose, face along. hit1/die1 own the pose until
-    // they finish (a move never steals a flinch or mirrors a corpse), but
-    // the feet still follow.
+    // A mob plays one of its actions once (MobActionEvent). A mob of another map is not here.
+    private void ApplyMobAction(MobActionEvent e)
+    {
+        if (_mobs.TryGetValue(e.Uid, out var m)) m.SetAction(e.Action);
+    }
+
+    // One AI step: snap the pose, face along. A Move only owns the walk poses:
+    // every other action (a flinch, a death, a cast, the arms' regen) plays to
+    // its end (a move never steals it or mirrors a corpse), but the feet still
+    // follow.
     // A move for a view we never saw is dropped, like a hit. A changed
     // action restarts its frames (stand/move counts differ per mob).
     private void ApplyMove(int uid, float x, float y, bool facingRight)
@@ -572,7 +596,7 @@ public partial class MushTownGame
         m.X = x;
         m.Y = y;
         SyncBound(m, LocalDotSkills(uid)); // a bind (or its end) also shows on this Move: the local world has no events for it
-        if (m.Action == "hit1" || m.Action == "die1" || m.Bound) return; // flinch/death/bind own the pose
+        if ((m.Action != m.Idle && m.Action != "move") || m.Bound) return; // a playing action or a bind owns the pose
         m.FacingRight = facingRight;
         string? pose = m.StillMoves >= 2 ? m.Idle : m.StillMoves == 0 ? "move" : null;
         if (pose != null && m.Action != pose) m.SetAction(pose);
