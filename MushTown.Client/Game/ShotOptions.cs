@@ -35,7 +35,7 @@ public sealed record ShotOptions
     public bool BossStatues { get; set; } // --bossstatues (with --bossmob): stage the body's ten statues (8800111..8800115 twice each), solid
     public bool BossPetrified { get; set; } // --bosspetrified (with --bossmob): stage one petrified regen mob (8800130) beside the body, solid
     public bool BossFlame { get; set; } // --bossflame (with --bossmob): stage the fight's Fury's Flame first stage (8800117) on its fixedPos ground and stand the side platforms (their shown state)
-    public bool BossFlame2 { get; set; } // --bossflame2 (with --bossmob): stage the flame's revive stage (8800120) instead of 8800117, platforms standing
+    public bool BossFlame2 { get; set; } // --bossflame2 (with --bossmob): stage the flame's revive stage (8800120) instead of 8800117, no side platforms
     public bool BossWall { get; set; } // --bosswall (with --bossmob): stage the fight's Stone Wall (8800118) at the staged body's ground spot, solid
     public int BossPreload { get; set; } = -1; // --bosspreload <n> (with --travel <bossMap>): hold the black beat after n preload steps
     public int Travel { get; set; } // --travel <id>: travel to that map first (the world map travel)

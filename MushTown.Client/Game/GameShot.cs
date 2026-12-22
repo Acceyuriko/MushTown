@@ -915,15 +915,15 @@ public partial class MushTownGame
     // --bosspetrified: one petrified regen mob (8800130) beside the staged body.
     private void PoseBossPetrified((int X, int Y) atBoss) => PoseFightExtra(900040, 8800130, atBoss.X - 200, atBoss.Y);
 
-    // --bossflame/--bossflame2: the fight's Fury's Flame on its WZ fixedPos ground
-    // (-60, 70 absolute, MobWorld.FlameFixedX/Y — keep in sync), with the side
-    // platforms standing (their shown state, as a live flame leaves them).
+    // --bossflame/--bossflame2: the fight's Fury's Flame (or its remnant 8800120) on
+    // its WZ fixedPos ground (-60, 70 absolute, MobWorld.FlameFixedX/Y — keep in
+    // sync). The side platforms stand with --bossflame only (they follow 8800117).
     private void PoseBossFlame()
     {
         int mobId = _shot.BossFlame2 ? 8800120 : 8800117;
         PoseFightExtra(900060, mobId, -60, 70);
-        _mapSession.SetPlatforms(true);
-        Console.WriteLine($"bossflame {mobId}: at -60,{_mobs[900060].Y:F0}, platforms shown");
+        _mapSession.SetPlatforms(!_shot.BossFlame2);
+        Console.WriteLine($"bossflame {mobId}: at -60,{_mobs[900060].Y:F0}, platforms {(_shot.BossFlame2 ? "hidden" : "shown")}");
     }
 
     // --bosswall: the Stone Wall (8800118) at the staged body's ground spot (where

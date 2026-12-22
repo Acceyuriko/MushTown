@@ -13,6 +13,7 @@ public sealed class ZakumBossFightTests
 {
     private const int Battle = 280030000;
     private const int Body = 8800102;
+    private const long StatueExp = 1000; // any non-zero number
     private const long Pool = 56700000000L; // 56.7B, the exported 8800102 max HP (ZakumChaosDataTests pins it)
     private const string Flat = """[{"X1":-1000,"Y1":86,"X2":1000,"Y2":86,"Layer":0}]""";
     private const string Altar = """[{"Id":2111101,"Name":"boss","X":10,"Y":60,"Flip":false,"ItemId":4001017,"Count":1,"LtX":-183,"LtY":-30,"RbX":201,"RbY":88,"Frames":[{"Image":"reactor/2111101/x.png","Dx":-226,"Dy":-29,"Delay":100}]}]""";
@@ -103,9 +104,9 @@ public sealed class ZakumBossFightTests
     // The attack-2 statue-call clock (T-20261222100913): stage 1 never calls (no HP
     // poll, whatever the body's HP); stage 2's start opens the clock, each call lands
     // StatueCallDelayMs after it starts (callSkillWithData), then one every cooltime;
-    // the calls run on in stage 3 — there is no <20% gate.
+    // stage 3 calls nothing (T-20261222193254).
     [TestMethod]
-    public void Fight_StatueCalls_StartInStage2_AndRunOnInStage3()
+    public void Fight_StatueCalls_OnlyInStage2()
     {
         var fight = new BossFight(Battle, Body, 42, armsAlive: 1, Pool);
         Assert.IsFalse(fight.StatueCastDue(0), "stage 1: no statue calls");
@@ -121,15 +122,15 @@ public sealed class ZakumBossFightTests
         Assert.IsTrue(fight.StatueCastDue(0), "the first cast lands");
         Assert.IsTrue(fight.ObserveBodyHp(Pool / 10)); // stage 3
         fight.TickClock(BossFight.Attack2CooltimeMs);
-        Assert.IsFalse(fight.StatueCastDue(0), "the next call starts at the cooltime");
+        Assert.IsFalse(fight.StatueCastDue(0), "stage 3 starts no call");
         fight.TickClock(BossFight.StatueCallDelayMs);
-        Assert.IsTrue(fight.StatueCastDue(0), "stage 3 casts too");
+        Assert.IsFalse(fight.StatueCastDue(0), "and casts nothing");
     }
 
     // A settled arm death comes back RegenMs later on the fight clock. Once one
     // arm has regenerated, all eight down later never clicks stage 2 (the
-    // T-20261220213447 review tightened the rule; stage 2 inside-it regen not
-    // rewinding is pinned by AllArmsDown_ClicksStage2_BodyPoolUntouched).
+    // T-20261220213447 review tightened the rule; no regen in stage 2 is pinned
+    // by AllArmsDown_ClicksStage2_BodyPoolUntouched).
     [TestMethod]
     public void Fight_RegenComesDueAfter20Seconds()
     {
@@ -245,7 +246,7 @@ public sealed class ZakumBossFightTests
         Assert.AreEqual(8, fight.ArmsAlive);
         Assert.AreEqual(8, arrived.Spawns.Count(s => s.Mob is >= 8800103 and <= 8800110), "the eight arms arrive with the body, same tick");
         Assert.AreEqual(10500000000L, arrived.Spawns.First(s => s.Mob == 8800103).MaxHp, "each arm at its real 10.5B");
-        Assert.AreEqual(11, world.MobsOn(Battle).Count, "the body, its eight arms, the flame and the wall stand together (T-20261220213448)");
+        Assert.AreEqual(10, world.MobsOn(Battle).Count, "the body, its eight arms and the wall; no flame yet (T-20261222193254)");
         CollectionAssert.Contains(world.Events.Take<BossStateEvent>(), new BossStateEvent(Battle, Body, 1));
 
         Assert.IsNull(world.SummonBossBody(Battle), "one fight per map: a second summon does nothing");
@@ -365,7 +366,7 @@ public sealed class ZakumBossFightTests
         Assert.AreEqual(Pool / 5, body.Hp, "the stage click does not reset the HP");
         CollectionAssert.Contains(world.Events.Take<BossStateEvent>(), new BossStateEvent(Battle, Body, 3));
         Assert.AreEqual(0, world.Lives.Count(m => m.MobId is >= 8800103 and <= 8800110), "stage 3 took the arms with it");
-        Assert.AreEqual(3, world.MobsOn(Battle).Count, "only the body, the flame and the wall stand (stage 3 takes the arms; the flame/wall chains have no stage gate, T-20261220213448)");
+        Assert.AreEqual(2, world.MobsOn(Battle).Count, "only the body and the wall stand (stage 3 takes the arms)");
 
         body.Hp = 1;
         var hits = world.Strike(Battle, 10, 86, true, new Random(3), Progression.Beginner, attacker: 0);
@@ -388,7 +389,8 @@ public sealed class ZakumBossFightTests
     }
 
     // One arm dies: its petrified regen stands in its place (no grave, no drops),
-    // and RegenMs later the arm is back at full HP where it fell.
+    // no attack can pick it (T-20261222193254), and RegenMs later the arm is back
+    // at full HP where it fell.
     [TestMethod]
     public void ArmDeath_PetrifiesThenTheArmComesBack()
     {
@@ -397,7 +399,9 @@ public sealed class ZakumBossFightTests
         var arm = world.Lives.Single(m => m.MobId == 8800103);
         float ax = arm.X, ay = arm.Y;
         KillAt(world, arm);
-        var petrified = world.Lives.Single(m => m.MobId == 8800130);
+        var petrified = All(world).Single(m => m.MobId == 8800130);
+        Assert.IsFalse(world.Lives.Any(m => m.MobId == 8800130), "no skill sees it");
+        AssertStrikeMisses(world, petrified);
         Assert.AreEqual(ax, petrified.X, "the regen stands where the arm fell");
         Assert.AreEqual(ay, petrified.Y);
         Assert.AreEqual(5000000, petrified.MaxHp);
@@ -410,9 +414,23 @@ public sealed class ZakumBossFightTests
         var back = world.Lives.Single(m => m.MobId == 8800103);
         Assert.AreEqual(10500000000L, back.Hp, "the arm returns at full HP");
         Assert.AreEqual(ax, back.X);
-        Assert.IsFalse(world.Lives.Any(m => m.MobId == 8800130), "the petrified went when the arm returned");
+        Assert.IsFalse(All(world).Any(m => m.MobId == 8800130), "the petrified went when the arm returned");
         Assert.AreEqual(8, world.FightOf(Battle)!.ArmsAlive);
         Assert.AreEqual(0, world.DropsOn(Battle).Count, "an arm's death drops nothing ordinary");
+    }
+
+    // The petrified placeholder is invisible, so its touch hurts nobody
+    // (T-20261222193254); the standing arms beside it still do.
+    [TestMethod]
+    public void PetrifiedPlaceholder_TouchHurtsNobody()
+    {
+        using var assets = ZakumAssets();
+        var (world, _) = ArrivedFight(assets);
+        KillAt(world, world.Lives.Single(m => m.MobId == 8800103));
+        var petrified = All(world).Single(m => m.MobId == 8800130);
+        var hurt = HurtBy(world, new() { (1, Battle, petrified.X, petrified.Y) });
+        Assert.IsTrue(hurt.Contains(8800104), "the player stands where mobs can touch him");
+        Assert.IsFalse(hurt.Contains(8800130));
     }
 
     // The arms' places (T-20261222174839): WZ MobSkill 201/164..171's fixedPos is
@@ -493,107 +511,212 @@ public sealed class ZakumBossFightTests
         Assert.AreEqual(0, late.RegenElapsedMs);
     }
 
-    // Fury's Flame (T-20261220213448): 201/162 summons 8800117 at its WZ fixedPos
-    // ground (-60, 86 on the flat test ground) on the arrival tick, the side
-    // platforms go up with it (BossPlatformsEvent shown), its death plants the
-    // revive stage 8800120 in its place (platforms stay up), and the second
-    // stage's death takes the platforms down with no grave. The skipped ids
-    // (8800119, 8800141..8800148, 8800035) never appear.
+    // The ground flame's cycle (T-20261222193254): ArmPhaseMs (70 s) with no flame and
+    // no platforms, then 8800117 at its WZ fixedPos ground with the platforms for
+    // FlameMs (50 s); where it went, 8800120 stands until the next flame, 70 s after.
+    // FlameAlive is what the entry snapshot sends the platforms' state from.
     [TestMethod]
-    public void Flame_SummonedAtFixedPos_RevivesToStage2_PlatformsFollowIt()
+    public void Flame_After70s_Stands50s_ThenAgain70sLater_PlatformsFollow()
     {
+        Assert.AreEqual(70000, BossFight.ArmPhaseMs);
+        Assert.AreEqual(50000, BossFight.FlameMs);
         using var assets = ZakumAssets();
         var (world, _) = ArrivedFight(assets);
-        var flame = world.Lives.Single(m => m.MobId == 8800117);
+        var fight = world.FightOf(Battle)!;
+
+        Run(world, 699); // 69.9 s after the arrival
+        Assert.IsFalse(All(world).Any(m => m.MobId is 8800117 or 8800120), "no flame in the first 70 s");
+        Assert.IsFalse(fight.FlameAlive);
+        Assert.AreEqual(0, world.Events.Take<BossPlatformsEvent>().Count(), "and no platforms");
+
+        var up = world.Tick(100, new()); // 70 s
+        var flame = All(world).Single(m => m.MobId == 8800117);
+        Assert.IsTrue(up.Spawns.Any(s => s.Uid == flame.Uid));
         Assert.AreEqual(-60f, flame.X, "201/162's fixedPos is map-absolute");
         Assert.AreEqual(86f, flame.Y, "on the ground under the fixedPos");
-        CollectionAssert.Contains(world.Events.Take<BossPlatformsEvent>(), new BossPlatformsEvent(Battle, true));
+        Assert.IsTrue(fight.FlameAlive);
+        CollectionAssert.AreEqual(new[] { new BossPlatformsEvent(Battle, true) }, world.Events.Take<BossPlatformsEvent>().ToList());
 
-        KillAt(world, flame);
-        world.Tick(100, new()); // the death settles: the revive target takes its place
-        var stage2 = world.Lives.Single(m => m.MobId == 8800120);
-        Assert.AreEqual(-60f, stage2.X);
-        Assert.AreEqual(86f, stage2.Y);
-        Assert.AreEqual(5000000, stage2.Hp, "the second stage stands at full HP");
-        Assert.IsFalse(world.Events.Take<BossPlatformsEvent>().Any(e => !e.Shown), "a flame still stands: the platforms stay up");
+        Run(world, 499); // 119.9 s
+        Assert.IsTrue(All(world).Any(m => m.Uid == flame.Uid), "it stands for 50 s");
+        Assert.AreEqual(0, world.Events.Take<BossPlatformsEvent>().Count());
 
-        KillAt(world, stage2);
-        world.Tick(100, new());
-        Assert.IsFalse(world.Lives.Any(m => m.MobId is 8800117 or 8800120), "the second stage is gone for good");
-        CollectionAssert.Contains(world.Events.Take<BossPlatformsEvent>(), new BossPlatformsEvent(Battle, false));
-        for (int i = 0; i < 50; i++) world.Tick(100, new());
-        Assert.IsFalse(world.Lives.Any(m => m.MobId is 8800117 or 8800120), "no grave replant of the flame");
-        Assert.IsFalse(world.Lives.Any(m => m.MobId == 8800119 || m.MobId is >= 8800141 and <= 8800148 || m.MobId == 8800035),
+        var down = world.Tick(100, new()); // 120 s
+        Assert.IsTrue(down.MobTakes.Any(t => t.uid == flame.Uid), "the flame goes by itself");
+        var remnant = All(world).Single(m => m.MobId == 8800120);
+        Assert.IsTrue(down.Spawns.Any(s => s.Uid == remnant.Uid));
+        Assert.AreEqual(-60f, remnant.X);
+        Assert.AreEqual(86f, remnant.Y);
+        Assert.IsFalse(fight.FlameAlive);
+        CollectionAssert.AreEqual(new[] { new BossPlatformsEvent(Battle, false) }, world.Events.Take<BossPlatformsEvent>().ToList());
+
+        Run(world, 699); // 189.9 s
+        Assert.IsFalse(All(world).Any(m => m.MobId == 8800117), "the 70 s count from the moment the flame went");
+        var again = world.Tick(100, new()); // 190 s
+        Assert.AreEqual(1, All(world).Count(m => m.MobId == 8800117));
+        Assert.IsFalse(All(world).Any(m => m.MobId == 8800120), "the old remnant makes way");
+        Assert.IsTrue(again.MobTakes.Any(t => t.uid == remnant.Uid));
+        CollectionAssert.AreEqual(new[] { new BossPlatformsEvent(Battle, true) }, world.Events.Take<BossPlatformsEvent>().ToList());
+
+        Run(world, 500); // 240 s
+        Assert.AreEqual(1, All(world).Count(m => m.MobId == 8800120), "one remnant at a time");
+        Assert.IsFalse(fight.FlameAlive);
+        Assert.IsFalse(All(world).Any(m => m.MobId == 8800119 || m.MobId is >= 8800141 and <= 8800148 || m.MobId == 8800035),
             "the skipped ids never appear (8800119 Magical Wall, 8800141..8800148, 8800035)");
     }
 
-    // The 201/162 interval (WZ: 60 s since the last successful cast, limit one
-    // alive): killed early, the next flame waits out the interval from the cast,
-    // then comes back and puts the platforms up again.
+    // The flame, the stone wall and the remnant (T-20261222193254): no attack can pick
+    // them, the invisible two hurt nobody. The flame's own touch is unchanged.
     [TestMethod]
-    public void Flame_IntervalGate_NoResummonBefore60s()
+    public void FlameWallAndRemnant_CannotBeHit_InvisibleOnesHurtNobody()
     {
         using var assets = ZakumAssets();
+        assets.AddStrikeSkill(1000, 15);
         var (world, _) = ArrivedFight(assets);
-        KillAt(world, world.Lives.Single(m => m.MobId == 8800117));
-        world.Tick(100, new());
-        KillAt(world, world.Lives.Single(m => m.MobId == 8800120));
-        world.Tick(100, new()); // both stages dead well inside the first minute
-        world.Events.Take<BossPlatformsEvent>();
-        for (int i = 0; i < 500; i++) world.Tick(100, new()); // ~50 s after the cast
-        Assert.IsFalse(world.Lives.Any(m => m.MobId is 8800117 or 8800120), "the interval has not run out yet");
-        for (int i = 0; i < 200 && !world.Lives.Any(m => m.MobId == 8800117); i++) world.Tick(100, new());
-        Assert.IsTrue(world.Lives.Any(m => m.MobId == 8800117), "past 60 s the chain casts again");
-        CollectionAssert.Contains(world.Events.Take<BossPlatformsEvent>(), new BossPlatformsEvent(Battle, true));
-    }
-
-    // Stone Wall (T-20261220213448): 201/175 summons 8800118 (WZ: interval 60,
-    // limit 1, no fixedPos — it plants at the body's ground spot). One at a time,
-    // no grave, and the next comes only after the interval.
-    [TestMethod]
-    public void StoneWall_SummonedAtBodySpot_LimitOne_IntervalGate()
-    {
-        using var assets = ZakumAssets();
-        var (world, _) = ArrivedFight(assets);
-        var wall = world.Lives.Single(m => m.MobId == 8800118);
+        var atFlame = new List<(int id, int map, float x, float y)> { (1, Battle, -60, 86) };
+        var atWall = new List<(int id, int map, float x, float y)> { (2, Battle, 10, 86) };
+        var wall = All(world).Single(m => m.MobId == 8800118);
         Assert.AreEqual(10f, wall.X, "no fixedPos in WZ: the wall plants at the summoning body's spot");
         Assert.AreEqual(86f, wall.Y);
         Assert.AreEqual(0, wall.Speed, "planted standing still, like the statues");
+        Assert.IsFalse(HurtBy(world, atWall).Contains(8800118), "the wall hurts nobody");
 
-        KillAt(world, wall);
-        world.Tick(100, new());
-        Assert.IsFalse(world.Lives.Any(m => m.MobId == 8800118), "a slain wall is gone (no grave)");
-        for (int i = 0; i < 500; i++) world.Tick(100, new()); // ~50 s after the cast
-        Assert.AreEqual(0, world.Lives.Count(m => m.MobId == 8800118), "the 60 s interval has not run out");
-        for (int i = 0; i < 200 && !world.Lives.Any(m => m.MobId == 8800118); i++) world.Tick(100, new());
-        Assert.AreEqual(1, world.Lives.Count(m => m.MobId == 8800118), "past the interval exactly one wall stands (limit 1)");
+        Run(world, 700);
+        var flame = All(world).Single(m => m.MobId == 8800117);
+        AssertStrikeMisses(world, flame);
+        AssertStrikeMisses(world, wall);
+        var skill = world.SkillStrike(Battle, -60, 86, true, new Random(7), Progression.Beginner, 1000, 100);
+        Assert.IsTrue(skill.Count > 0, "the skill's box reaches the body and arms beside them");
+        Assert.IsFalse(skill.Any(h => h.Uid == flame.Uid || h.Uid == wall.Uid), "but neither the flame nor the wall");
+        Assert.IsFalse(world.Lives.Any(m => m.Uid == flame.Uid || m.Uid == wall.Uid), "no skill sees them");
+        Assert.IsTrue(HurtBy(world, atFlame).Contains(8800117), "the flame's touch is unchanged");
+
+        Run(world, 500);
+        var remnant = All(world).Single(m => m.MobId == 8800120);
+        AssertStrikeMisses(world, remnant);
+        Assert.IsFalse(world.Lives.Any(m => m.Uid == remnant.Uid));
+        Assert.IsFalse(HurtBy(world, atFlame).Contains(8800120), "the remnant hurts nobody");
+        Assert.IsFalse(HurtBy(world, atWall).Contains(8800118));
+        Assert.AreEqual(1, All(world).Count(m => m.MobId == 8800118), "exactly one wall");
     }
 
-    // The body's death ends the fight whole (T-20261220213448): the flame and the
-    // wall leave with the arms/statues by mob take (never by drop take), never
-    // grave, and the platforms go down.
+    // A single-target skill (no lt/rb box, a ball at the nearest mob ahead) never locks
+    // the flame: with only the flame in reach the ball flies its whole range and hits
+    // nothing; with an arm farther off than the flame, the arm is the one hit.
     [TestMethod]
-    public void BodyDeath_TakesFlameAndWall_PlatformsDown()
+    public void SingleTargetSkill_NeverLocksTheFlame()
+    {
+        const int Single = 1001;
+        using var assets = ZakumAssets();
+        var data = new WzSkillData { SkillId = Single, MaxLevel = 10, Kind = WzSkillData.KindActive };
+        data.BallFrames.Add("skill/wz/1001/ball/0.png");
+        data.Common["damage"] = SkillFormula.Levels("100", 10);
+        data.Common["attackCount"] = SkillFormula.Levels("1", 10);
+        data.Common["range"] = SkillFormula.Levels("450", 10);
+        assets.AddWzSkill(data);
+        var (world, _) = ArrivedFight(assets);
+        Run(world, 700);
+        Assert.IsTrue(All(world).Any(m => m.MobId == 8800117), "the flame stands");
+        var arm = world.Lives.Single(m => m.MobId == 8800103);
+
+        List<MobWorld.Hit> Cast(Mob? kept = null) // every other mob but the flame is parked away at each cast (a tick puts the body back)
+        {
+            foreach (var m in All(world).ToList())
+                if (m != kept && m.MobId != 8800117) m.X = 100000;
+            world.SkillStrike(Battle, -100, 86, true, new Random(1), Progression.Beginner, Single, 100);
+            var hits = new List<MobWorld.Hit>();
+            for (int i = 0; i < 20; i++) hits.AddRange(world.Tick(100, new()).Strikes.Select(s => s.hit));
+            return hits;
+        }
+
+        Assert.AreEqual(0, Cast().Count, "nothing to lock: the flame is no target");
+        Assert.AreEqual(350f, world.TakeLaunches().Single().ToX, "the ball flew the whole range");
+
+        arm.X = 100; // 200 ahead of the caster; the flame is 40 ahead
+        var onArm = Cast(arm);
+        Assert.AreEqual(100f, world.TakeLaunches().Single().ToX, "the ball went to the arm");
+        Assert.AreEqual(arm.Uid, onArm.Single().Uid);
+    }
+
+    // Leaving stage 1 (all arms down, or the body at 20%) takes the standing flame and
+    // the platforms at once, and no flame ever comes again.
+    [TestMethod]
+    [DataRow(2)]
+    [DataRow(3)]
+    public void LeavingStage1_TakesFlameAndPlatforms_ForGood(int stage)
     {
         using var assets = ZakumAssets();
         var (world, body) = ArrivedFight(assets);
-        int flameUid = world.Lives.Single(m => m.MobId == 8800117).Uid;
-        int wallUid = world.Lives.Single(m => m.MobId == 8800118).Uid;
+        Run(world, 700);
+        var flame = All(world).Single(m => m.MobId == 8800117);
+        world.Events.Take<BossPlatformsEvent>();
+
+        if (stage == 3) body.Hp = Pool / 5;
+        else
+            for (int id = 8800103; id <= 8800110; id++)
+                KillAt(world, world.Lives.Single(m => m.MobId == id));
+        var tick = world.Tick(100, new());
+        var fight = world.FightOf(Battle)!;
+        Assert.AreEqual(stage, fight.Stage);
+        Assert.IsTrue(tick.MobTakes.Any(t => t.uid == flame.Uid), "the flame goes on the stage's own tick");
+        Assert.IsFalse(fight.FlameAlive);
+        CollectionAssert.AreEqual(new[] { new BossPlatformsEvent(Battle, false) }, world.Events.Take<BossPlatformsEvent>().ToList());
+
+        Run(world, 2500); // 250 s: two whole cycles
+        Assert.IsFalse(All(world).Any(m => m.MobId == 8800117));
+        Assert.AreEqual(0, world.Events.Take<BossPlatformsEvent>().Count());
+    }
+
+    // The body's death ends the fight whole: the wall and the flame (700 ticks: it
+    // stands) or its remnant (1200 ticks) leave by mob take, never by drop take,
+    // never grave, and nothing of the fight stays.
+    [TestMethod]
+    [DataRow(700, 8800117)]
+    [DataRow(1200, 8800120)]
+    public void BodyDeath_TakesFlameOrRemnantAndWall(int ticks, int flameMob)
+    {
+        using var assets = ZakumAssets();
+        var (world, body) = ArrivedFight(assets);
+        Run(world, ticks);
+        int flameUid = All(world).Single(m => m.MobId == flameMob).Uid;
+        int wallUid = All(world).Single(m => m.MobId == 8800118).Uid;
         world.Events.Take<BossPlatformsEvent>();
         KillAt(world, body);
         var tick = world.Tick(100, new());
-        Assert.IsFalse(world.Lives.Any(m => m.MobId is 8800117 or 8800118), "flame and wall leave with the fight");
+        Assert.IsFalse(All(world).Any(), "nothing of the fight stays");
         var taken = tick.MobTakes.Select(t => t.uid).ToList();
         Assert.IsTrue(taken.Contains(flameUid), "the flame rides the mob-take channel");
         Assert.IsTrue(taken.Contains(wallUid), "and the wall");
         Assert.IsFalse(tick.Takes.Any(t => t.uid == body.Uid), "the body's own leaving is no drop take either");
         CollectionAssert.Contains(world.Events.Take<BossPlatformsEvent>(), new BossPlatformsEvent(Battle, false));
-        for (int i = 0; i < 50; i++) world.Tick(100, new());
-        Assert.AreEqual(0, world.Lives.Count(), "nothing of the fight graves back");
+        Run(world, 50);
+        Assert.IsFalse(All(world).Any(), "nothing graves back");
+    }
+
+    // A Chaos arm gives no EXP, first life and regenerated alike; a statue still does
+    // (T-20261222193254).
+    [TestMethod]
+    public void ArmKill_GivesNoExp_StatueStillDoes()
+    {
+        using var assets = ZakumAssets();
+        var (world, body) = ArrivedFight(assets);
+        Assert.AreEqual(0, KillAt(world, world.Lives.Single(m => m.MobId == 8800103)).Exp);
+        world.Tick(100, new());
+        Run(world, 200); // the arm is back
+        Assert.AreEqual(0, KillAt(world, world.Lives.Single(m => m.MobId == 8800103)).Exp, "the regenerated arm too");
+
+        using var second = ZakumAssets();
+        (world, body) = ArrivedFight(second);
+        for (int id = 8800103; id <= 8800110; id++)
+            KillAt(world, world.Lives.Single(m => m.MobId == id));
+        world.Tick(100, new()); // stage 2
+        body.Hp = Pool * 98 / 100;
+        Run(world, 6); // the statues step out
+        Assert.AreEqual(StatueExp, KillAt(world, world.Lives.First(m => m.MobId == 8800111)).Exp);
     }
 
     // All eight arms down before any comes back: stage 2, the body's pool untouched,
-    // and the arms still regenerate inside stage 2.
+    // and no arm regenerates any more (T-20261222193254).
     [TestMethod]
     public void AllArmsDown_ClicksStage2_BodyPoolUntouched()
     {
@@ -607,10 +730,11 @@ public sealed class ZakumBossFightTests
         Assert.AreEqual(2, fight.Stage);
         Assert.AreEqual(0, fight.ArmsAlive);
         Assert.AreEqual(Pool, body.Hp, "arm deaths never touch the body's pool");
-        Assert.AreEqual(8, world.Lives.Count(m => m.MobId is >= 8800130 and <= 8800137), "eight petrified regens stand in their places");
+        Assert.AreEqual(8, All(world).Count(m => m.MobId is >= 8800130 and <= 8800137), "eight petrified regens stand in their places");
         CollectionAssert.Contains(world.Events.Take<BossStateEvent>(), new BossStateEvent(Battle, Body, 2));
         for (int i = 0; i < 200; i++) world.Tick(100, new());
-        Assert.AreEqual(8, fight.ArmsAlive, "the arms regenerate inside stage 2");
+        Assert.AreEqual(0, fight.ArmsAlive, "the pending returns were cancelled");
+        Assert.IsFalse(world.Lives.Any(m => m.MobId is >= 8800103 and <= 8800110));
         Assert.AreEqual(2, fight.Stage, "stage 2 runs until the body reaches 20%");
     }
 
@@ -635,7 +759,7 @@ public sealed class ZakumBossFightTests
         CollectionAssert.Contains(told, new BossStateEvent(Battle, Body, 3));
         Assert.IsFalse(told.Contains(new BossStateEvent(Battle, Body, 2)), "no stage-2 flash");
         Assert.AreEqual(0, world.Lives.Count(m => m.MobId is >= 8800103 and <= 8800110), "the arms let go at stage 3");
-        Assert.AreEqual(0, world.Lives.Count(m => m.MobId is >= 8800130 and <= 8800137), "and so do their regens");
+        Assert.AreEqual(0, All(world).Count(m => m.MobId is >= 8800130 and <= 8800137), "and so do their regens");
         Assert.IsTrue(world.Lives.Any(m => m.Uid == body.Uid), "the body fights on");
     }
 
@@ -702,10 +826,10 @@ public sealed class ZakumBossFightTests
         Assert.AreEqual(10, world.Lives.Count(m => m.MobId is >= 8800111 and <= 8800115), "under the line at the next call: the ten step out");
     }
 
-    // Stage 3 takes the arms only (the statues stay, the arms never regenerate), the
-    // attack-2 calls cast a second wave there, and the body's death takes everything.
+    // Stage 3 takes the arms only (the statues stay, the arms never regenerate), casts
+    // no new statue, and the body's death takes everything.
     [TestMethod]
-    public void Stage3StatuesStay_CastAgain_BodyDeathTakesAll()
+    public void Stage3StatuesStay_NoNewCast_BodyDeathTakesAll()
     {
         using var assets = ZakumAssets();
         var (world, body) = ArrivedFight(assets);
@@ -721,7 +845,7 @@ public sealed class ZakumBossFightTests
         Assert.AreEqual(0, world.Lives.Count(m => m.MobId is >= 8800103 and <= 8800110), "the arms let go");
         Assert.AreEqual(10, world.Lives.Count(m => m.MobId is >= 8800111 and <= 8800115), "the statues fight on");
         for (int i = 0; i < 310; i++) world.Tick(100, new()); // past the next 30 s call
-        Assert.AreEqual(20, world.Lives.Count(m => m.MobId is >= 8800111 and <= 8800115), "a second wave casts in stage 3 (no <20% gate, not one-shot)");
+        Assert.AreEqual(10, world.Lives.Count(m => m.MobId is >= 8800111 and <= 8800115), "stage 3 casts no new statue");
         for (int i = 0; i < 250; i++) world.Tick(100, new()); // past any regen: the arms never return
         Assert.AreEqual(0, world.Lives.Count(m => m.MobId is >= 8800103 and <= 8800110));
 
@@ -743,7 +867,7 @@ public sealed class ZakumBossFightTests
         int slainArmUid = world.Lives.Single(m => m.MobId == 8800103).Uid;
         KillAt(world, world.Lives.Single(m => m.MobId == 8800103));
         world.Tick(100, new()); // the petrified spawn rides out
-        var petrified = world.Lives.Single(m => m.MobId == 8800130);
+        var petrified = All(world).Single(m => m.MobId == 8800130);
         var expected = new HashSet<int>(armUids) { petrified.Uid };
         expected.Remove(slainArmUid); // the slain arm itself already left by death: 7 standing arms + the petrified
 
@@ -754,9 +878,9 @@ public sealed class ZakumBossFightTests
             "every arm and the waiting petrified leave by mob take");
         Assert.IsFalse(tick.Takes.Any(t => expected.Contains(t.uid)), "no mob uid rides the drop-take list");
         Assert.AreEqual(0, tick.Takes.Count, "nothing expired: the drop list stays empty");
-        Assert.IsFalse(world.Lives.Any(m => m.MobId == 8800130), "the petrified does not wait out its regen");
+        Assert.IsFalse(All(world).Any(m => m.MobId == 8800130), "the petrified does not wait out its regen");
         for (int i = 0; i < 250; i++) world.Tick(100, new()); // past the regen clock: it never comes back as an arm
-        Assert.AreEqual(0, world.Lives.Count(m => m.MobId is >= 8800103 and <= 8800110 or >= 8800130 and <= 8800137));
+        Assert.AreEqual(0, All(world).Count(m => m.MobId is >= 8800103 and <= 8800110 or >= 8800130 and <= 8800137));
     }
 
     // A regen completing takes its petrified mob away by mob take (the same tick the arm's
@@ -768,7 +892,7 @@ public sealed class ZakumBossFightTests
         var (world, _) = ArrivedFight(assets);
         KillAt(world, world.Lives.Single(m => m.MobId == 8800103));
         world.Tick(100, new()); // the petrified spawn rides out
-        int petrifiedUid = world.Lives.Single(m => m.MobId == 8800130).Uid;
+        int petrifiedUid = All(world).Single(m => m.MobId == 8800130).Uid;
         for (int i = 0; i < 250; i++)
         {
             var tick = world.Tick(100, new());
@@ -831,6 +955,42 @@ public sealed class ZakumBossFightTests
         Assert.AreEqual(Body, ownSpawn.Mob);
     }
 
+    // A client entering the fight's map sees the platforms as they stand: hidden before
+    // the flame, shown while it burns. The 70 s are run on the server's world by hand,
+    // and their platforms event is taken there, so only the entry snapshot can tell
+    // the late client.
+    [TestMethod]
+    public void Loopback_LateEntrant_SeesThePlatformsAsTheyStand()
+    {
+        const System.Reflection.BindingFlags priv = System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic;
+        using var assets = ZakumAssets();
+        using var server = new GameServer(_ => { }, assets.Dir, 0);
+        server.Start();
+        using var host = new NetClient(_ => { });
+        host.Connect("127.0.0.1", server.Port);
+        host.SendState(Battle, 10, 86, Net.ActStand, 0, false);
+        Assert.IsTrue(host.SendDropItem(ItemData.EyeOfFire, 1, "etc", sacrifice: true));
+        Assert.AreEqual(Body, WaitSpawn(host).Mob);
+
+        using var before = new NetClient(_ => { });
+        before.Connect("127.0.0.1", server.Port);
+        before.SendState(Battle, 12, 86, Net.ActStand, 0, false);
+        Assert.IsFalse(WaitPlatforms(before).Shown, "no flame yet");
+
+        var mobs = (MobWorld)typeof(GameServer).GetField("_mobs", priv)!.GetValue(server)!;
+        object mobLock = typeof(GameServer).GetField("_mobLock", priv)!.GetValue(server)!;
+        lock (mobLock)
+        {
+            Run(mobs, 700);
+            Assert.IsTrue(mobs.Events.Take<BossPlatformsEvent>().Single().Shown, "the flame came up");
+        }
+
+        using var during = new NetClient(_ => { });
+        during.Connect("127.0.0.1", server.Port);
+        during.SendState(Battle, 14, 86, Net.ActStand, 0, false);
+        Assert.IsTrue(WaitPlatforms(during).Shown, "the flame burns");
+    }
+
     // The arrival tick, shared by the fight tests: sacrifice, summon, one 1 s tick.
     private static (MobWorld world, Mob body) ArrivedFight(TempAssets assets)
     {
@@ -847,7 +1007,7 @@ public sealed class ZakumBossFightTests
     // body and all eight arms share the anchor origin, so a swing there reaches
     // every one of them; park the others far away for the swing and put them
     // back before any Tick sees it, so only the target is hit.
-    private static void KillAt(MobWorld world, Mob target)
+    private static MobWorld.Hit KillAt(MobWorld world, Mob target)
     {
         target.Hp = 1;
         var others = world.Lives.Where(m => m.Uid != target.Uid).Select(m => (m, m.X)).ToList();
@@ -855,12 +1015,40 @@ public sealed class ZakumBossFightTests
         try
         {
             var hits = world.Strike(Battle, target.X, target.Y, target.X >= 10, new Random(7), Progression.Beginner, attacker: 0);
-            Assert.IsTrue(hits.Any(h => h.Uid == target.Uid && h.HpLeft == 0), $"the swing kills {target.MobId}");
+            var kill = hits.SingleOrDefault(h => h.Uid == target.Uid && h.HpLeft == 0);
+            Assert.IsNotNull(kill, $"the swing kills {target.MobId}");
+            return kill;
         }
         finally
         {
             foreach (var (m, x) in others) m.X = x;
         }
+    }
+
+    // Every live mob, the ones no attack can pick too (world.Lives is what skills see).
+    private static IEnumerable<Mob> All(MobWorld world) => world.Tree.Mobs.Live<Mob>();
+
+    private static void Run(MobWorld world, int ticks)
+    {
+        for (int i = 0; i < ticks; i++) world.Tick(100, new());
+    }
+
+    // A swing right on an untouchable mob, the hittable ones parked away: nothing is hit.
+    private static void AssertStrikeMisses(MobWorld world, Mob target)
+    {
+        var others = world.Lives.Select(m => (m, m.X)).ToList();
+        foreach (var (m, _) in others) m.X = 100000;
+        var hits = world.Strike(Battle, target.X, target.Y, target.X >= 10, new Random(7), Progression.Beginner, attacker: 0);
+        foreach (var (m, x) in others) m.X = x;
+        Assert.AreEqual(0, hits.Count, $"{target.MobId} cannot be hit");
+    }
+
+    // The mobs whose touch hurt these players within 5 s (every touch cooldown passes).
+    private static HashSet<int> HurtBy(MobWorld world, List<(int id, int map, float x, float y)> players)
+    {
+        var mobs = new HashSet<int>();
+        for (int i = 0; i < 50; i++) mobs.UnionWith(world.Tick(100, players).Hurts.Select(h => h.Mob));
+        return mobs;
     }
 
     // The whole Chaos Zakum set at its real numbers (the no-fake-HP rule): the body,
@@ -871,11 +1059,11 @@ public sealed class ZakumBossFightTests
         assets.AddMap(Battle, "[]", Flat, reactorsJson: Altar, bossMobId: Body);
         assets.AddMob(Body, Pool, boss: true);
         for (int i = 0; i < 8; i++)
-            assets.AddMob(8800103 + i, 10500000000L, boss: true, revive: 8800130 + i);
+            assets.AddMob(8800103 + i, 10500000000L, exp: 161280, boss: true, revive: 8800130 + i);
         for (int i = 0; i < 8; i++)
             assets.AddMob(8800130 + i, 5000000, boss: true);
         for (int i = 0; i < 5; i++)
-            assets.AddMob(8800111 + i, 1000000000L, boss: true);
+            assets.AddMob(8800111 + i, 1000000000L, exp: StatueExp, boss: true);
         assets.AddMob(8800117, 1000000000L, revive: 8800120); // Fury's Flame stage 1 -> stage 2 (T-20261220213448)
         assets.AddMob(8800120, 5000000, boss: true);
         assets.AddMob(8800118, 5000000, boss: true); // Stone Wall
@@ -902,6 +1090,17 @@ public sealed class ZakumBossFightTests
             Thread.Sleep(10);
         }
         Assert.Fail("timed out waiting for a mob spawn");
+        throw new InvalidOperationException("unreachable");
+    }
+
+    private static BossPlatformsEvent WaitPlatforms(NetClient client)
+    {
+        for (int i = 0; i < 500; i++)
+        {
+            if (client.TryTake<BossPlatformsEvent>(out var e)) return e;
+            Thread.Sleep(10);
+        }
+        Assert.Fail("timed out waiting for the platforms state");
         throw new InvalidOperationException("unreachable");
     }
 

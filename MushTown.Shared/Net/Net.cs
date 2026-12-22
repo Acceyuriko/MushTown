@@ -687,9 +687,10 @@ public readonly record struct BossStateEvent(int Map, int MobId, int Stage) : IW
 // The six side platforms of the Chaos Zakum map (18 foothold segments + their objs)
 // stand on this map or not (T-20261220213448, user decision 2026-12-21: normally
 // there are no side platforms; they appear only while the ground flame burns, i.e.
-// while a Fury's Flame entity stands). Sent when the flame is summoned or gone,
-// when the fight ends, and to a client entering the map mid-fight. WZ carries no
-// visibility field for them (permanent terrain there); this switch is ours.
+// while the Fury's Flame 8800117 stands, never for its remnant 8800120,
+// T-20261222193254). Sent when the flame is summoned or gone, when the fight ends,
+// and to a client entering the map mid-fight. WZ carries no visibility field for
+// them (permanent terrain there); this switch is ours.
 public readonly record struct BossPlatformsEvent(int Map, bool Shown) : IWorldEvent
 {
     byte IWorldEvent.Type => Net.BossPlatforms;

@@ -21,21 +21,25 @@ namespace MushTown.Server;
 // seen the body's HP, so a same-tick crossing of 20% wins and no stage-2 flash
 // reaches the clients (the P-4 rule from T-20261220213446's review). Each settled
 // death schedules the arm's return RegenMs later on this fight's clock (DueRegens);
-// the world replants it at full HP and calls ArmRegenerated. Stage 2 never rewinds
-// when arms come back inside it: it runs until the body reaches 20%. At stage 3 the
-// world takes every arm and petrified mob away (ClearArms) and nothing regenerates.
+// the world replants it at full HP and calls ArmRegenerated. Arms come back in
+// stage 1 only: the click into stage 2 cancels every pending return (wiki, Petrified
+// Regeneration: "this pattern will be cancelled"), and at stage 3 the world takes
+// every arm and petrified mob away (ClearArms).
 //
-// The flame and the stone wall (T-20261220213448): MobSkill 201/162 summons one
-// Fury's Flame (8800117 at its fixedPos, interval 60, limit 1; its revive target
-// 8800120 is the second stage), and 201/175 summons one Stone Wall (8800118,
-// interval 60, limit 1, no fixedPos). Neither has an HP gate or a Chaos attack that
-// calls it, so when the FSM picks them is OURS (FlameCastDue/StoneWallCastDue below;
-// T-20261220213449 will own the body's attack choice and must reuse these same
-// entries, never a second summon path). The map's six side platforms stand exactly
-// while a flame entity stands (user decision 2026-12-21; WZ has no visibility
-// field for them — the official-hidden claim is unverified, the switch is ours).
+// The ground flame (T-20261222193254): 8800117 Fury's Flame is the wiki's Arm Clap
+// ground fire, so it belongs to stage 1 only. It takes turns with the arm part of
+// stage 1 (nothing happens in that part yet: T-20261220213449): the fight opens
+// with ArmPhaseMs of no flame, then the flame stands for FlameMs, and so on. It
+// goes by itself; leaving stage 1 takes it at once. Where it went, its WZ revive
+// target 8800120 (invisible) stays until the next flame. The map's six side
+// platforms stand exactly while 8800117 stands (user decision 2026-12-21; WZ has no
+// visibility field for them — the official-hidden claim is unverified, the switch
+// is ours). MobSkill 201/175's Stone Wall (8800118, invisible) is planted once.
+// No attack can pick the flame, its remnant, the wall or a petrified mob; the last
+// three (all invisible) hurt nobody on touch.
 //
-// The statues: the body's WZ MobSkill 201/172 lists 8800111..8800115 twice each. The
+// The statues (stage 2 only: wiki, Destroyed Arm Patterns): the body's WZ MobSkill
+// 201/172 lists 8800111..8800115 twice each. The
 // skill is onlyFsm (the body calls it from its attack 2: cooltime 30000, delay 500),
 // gated on the body's HP <= 99%, an 11 s interval since the last cast, and fewer than
 // 5000 statues alive — and it can cast again (no summonOnce in WZ). StatueCastDue is
@@ -70,14 +74,12 @@ public sealed class BossFight
     public const int StatueIntervalMs = 11000;
     public const int StatueLimit = 5000;
 
-    // The flame/wall call chains (WZ MobSkill 201/162 and 201/175, read from the
-    // exported mobskill.json): a 60 s interval since the last successful cast and
-    // one alive at a time. 201/162's fixedPos (-60, 70) is a map-absolute point
-    // (the same reading as the arms' fixedPos, T-20261222174839); 201/175 has none.
-    public const int FlameIntervalMs = 60000;
-    public const int FlameLimit = 1;
-    public const int StoneWallIntervalMs = 60000;
-    public const int StoneWallLimit = 1;
+    // Stage 1's ground-flame cycle (user decision 2026-12-22, the videos agree): the
+    // fight opens with the arm part for ArmPhaseMs, the flame then stands for FlameMs,
+    // and the next arm part is counted from the moment the flame goes. FlameMs is also
+    // 8800117's WZ selfDestruction removeAfter (read here as seconds).
+    public const int ArmPhaseMs = 70000;
+    public const int FlameMs = 50000;
 
     public int Map { get; }
     public int MobId { get; } // the body's mob id (the map's BossMobId)
@@ -109,10 +111,7 @@ public sealed class BossFight
     private long _statueCallAtMs = -1; // a started call lands its gates this many ms in (-1 = none in flight)
     private long _lastStatueCastMs; // when 201/172 last actually cast (the interval gate)
     private bool _hasStatueCast;
-    private long _lastFlameCastMs; // when 201/162 last actually cast (its interval gate)
-    private bool _hasFlameCast;
-    private long _lastStoneWallCastMs; // when 201/175 last actually cast (its interval gate)
-    private bool _hasStoneWallCast;
+    private long _flameSwitchAtMs = ArmPhaseMs; // the clock moment of the next flame change: it appears, or (while one stands) it goes
 
     public BossFight(int map, int mobId, int bodyUid, int armsAlive, long bodyMaxHp, int pendingMs = 0)
     {
@@ -186,25 +185,12 @@ public sealed class BossFight
         return -1;
     }
 
-    // The slot of a live petrified regen mob (or -1).
-    public int PetrifiedSlotOf(int uid)
-    {
-        for (int i = 0; i < _arms.Length; i++)
-            if (uid != 0 && _arms[i].PetrifiedUid == uid) return i;
-        return -1;
-    }
-
     public int ArmUidOf(int slot) => _arms[slot].ArmUid;
     public int PetrifiedUidOf(int slot) => _arms[slot].PetrifiedUid;
     public (float X, float Y) ArmPlace(int slot) => (_arms[slot].X, _arms[slot].Y);
 
     // The world planted slot's petrified regen mob in the dead arm's place.
     public void PetrifiedPlanted(int slot, int uid) => _arms[slot].PetrifiedUid = uid;
-
-    // The petrified mob died before its time: the slot forgets it, but the arm's
-    // return still waits for the regen clock (whether a slain regen delays the arm
-    // is unverified; the timer is the simple reading).
-    public void PetrifiedKilled(int slot) => _arms[slot].PetrifiedUid = 0;
 
     // One arm died (the world calls this from the death settlement): the slot reads
     // down at once, but the stage rule and the regen deadline wait for the settle —
@@ -238,21 +224,21 @@ public sealed class BossFight
         return false;
     }
 
-    // Slots whose regen time has come (the world replants each at full HP). Never
-    // at stage 3: the arms let go there for good.
+    // Slots whose regen time has come (the world replants each at full HP). Stage 1
+    // only: entering stage 2 cancels the pending returns, and at stage 3 the arms are
+    // gone for good.
     public List<int> DueRegens()
     {
         var due = new List<int>();
-        if (Stage >= 3) return due;
+        if (Stage > 1) return due;
         for (int i = 0; i < _arms.Length; i++)
             if (_arms[i].Down && _arms[i].RegenAtMs >= 0 && _arms[i].RegenAtMs <= NowMs) due.Add(i);
         return due;
     }
 
     // The world replanted slot's arm at full HP: the slot stands again and its
-    // petrified mob is gone with it. Stage 2 does not rewind — regenerated arms
-    // fight on inside it until the body reaches 20%. The first return also sets
-    // AnyRegenerated, which bars the stage-2 click for the rest of the fight.
+    // petrified mob is gone with it. The first return also sets AnyRegenerated,
+    // which bars the stage-2 click for the rest of the fight.
     public void ArmRegenerated(int slot, int armUid)
     {
         AnyRegenerated = true;
@@ -314,12 +300,11 @@ public sealed class BossFight
     // attack 2 is server logic WZ does not carry; T-20261220213449 owns the body's
     // attacks and must drive this same entry): stage 2's start opens the attack-2
     // clock with a first call at once, then one call every Attack2CooltimeMs; each
-    // call is gated StatueCallDelayMs after it starts (callSkillWithData). The calls
-    // run on in stage 3 — there is no stage gate on the skill, only the three gates
-    // above (landing in stage 3 is how the statues are still there under 20%).
+    // call is gated StatueCallDelayMs after it starts (callSkillWithData). Stage 2
+    // only (wiki): stage 3 casts nothing, the statues already out stay.
     public bool StatueCastDue(int liveStatues)
     {
-        if (Stage < 2) return false;
+        if (Stage != 2) return false;
         if (_nextStatueCallMs < 0) _nextStatueCallMs = NowMs;
         if (_statueCallAtMs < 0 && NowMs >= _nextStatueCallMs) _statueCallAtMs = NowMs + StatueCallDelayMs;
         if (_statueCallAtMs < 0 || NowMs < _statueCallAtMs) return false;
@@ -328,59 +313,33 @@ public sealed class BossFight
         return TryCastStatues(NowMs, BodyHp, liveStatues);
     }
 
-    // The flame and the stone wall (T-20261220213448): the live flame's uid whatever
-    // its stage (8800117 first, its revive target 8800120 after), and the wall's.
-    // 0 = none standing (the platforms follow the flame: shown exactly while one stands).
+    // The standing ground flame 8800117 (0 = none: the platforms follow it), the
+    // remnant 8800120 the last one left, and the stone wall.
     public int FlameUid { get; private set; }
-    public bool FlameStage2 { get; private set; } // the standing flame is the revive stage (8800120)
     public bool FlameAlive => FlameUid != 0;
+    public int RevivedFlameUid { get; private set; }
     public int WallUid { get; private set; }
     public bool WallAlive => WallUid != 0;
 
-    // The world's per-tick flame call: true when 201/162 casts now (the world plants
-    // the flame). The gates are WZ's (limit one alive, 60 s since the last successful
-    // cast); that the call is attempted from the fight's first tick is OURS — WZ has
-    // no field for when the FSM picks 201/162 (T-20261220213449 drives this same entry).
-    public bool FlameCastDue()
-    {
-        if (FlameAlive) return false;
-        if (_hasFlameCast && NowMs - _lastFlameCastMs < FlameIntervalMs) return false;
-        _hasFlameCast = true;
-        _lastFlameCastMs = NowMs;
-        return true;
-    }
-
-    // The world's per-tick stone-wall call (201/175): the same shape as FlameCastDue.
-    public bool StoneWallCastDue()
-    {
-        if (WallAlive) return false;
-        if (_hasStoneWallCast && NowMs - _lastStoneWallCastMs < StoneWallIntervalMs) return false;
-        _hasStoneWallCast = true;
-        _lastStoneWallCastMs = NowMs;
-        return true;
-    }
+    // The world's per-tick flame calls: plant it now / take it now.
+    public bool FlameDue => Stage == 1 && !FlameAlive && NowMs >= _flameSwitchAtMs;
+    public bool FlameOver => FlameAlive && (Stage != 1 || NowMs >= _flameSwitchAtMs);
 
     public void FlamePlanted(int uid)
     {
         FlameUid = uid;
-        FlameStage2 = false;
+        _flameSwitchAtMs = NowMs + FlameMs;
     }
 
-    // The first-stage flame died and its revive target stands in its place.
-    public void FlameRevived(int uid)
-    {
-        FlameUid = uid;
-        FlameStage2 = true;
-    }
-
-    public void FlameKilled()
+    // The flame went and its revive target stands in its place; the arm part starts.
+    public void FlameEnded(int revivedUid)
     {
         FlameUid = 0;
-        FlameStage2 = false;
+        RevivedFlameUid = revivedUid;
+        _flameSwitchAtMs = NowMs + ArmPhaseMs;
     }
 
     public void StoneWallPlanted(int uid) => WallUid = uid;
-    public void StoneWallKilled() => WallUid = 0;
 
     public void AddStatue(int uid) => _statueUids.Add(uid);
     public void RemoveStatue(int uid) => _statueUids.Remove(uid);
@@ -398,6 +357,7 @@ public sealed class BossFight
         }
         uids.AddRange(_statueUids);
         if (FlameUid != 0) uids.Add(FlameUid);
+        if (RevivedFlameUid != 0) uids.Add(RevivedFlameUid);
         if (WallUid != 0) uids.Add(WallUid);
         return uids;
     }

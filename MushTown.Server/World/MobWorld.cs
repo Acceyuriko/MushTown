@@ -107,6 +107,7 @@ public sealed class MobWorld
     private readonly Phase _graves;
     private readonly Phase _drops;
     private readonly IEnumerable<Mob> _lives; // the mobs that are not dead (every query goes through this: a body that died earlier in the tick is never seen)
+    private readonly IEnumerable<Mob> _targets; // the live mobs an attack can pick (not Mob.Untouchable): every aim and hit box goes through this
     private List<(Hit hit, int attacker)> _strikes = new(); // this tick's events that the containers' steps add to (Tick sets them fresh)
     private List<Spawn> _spawns = new();
     private readonly List<Spawn> _pendingSpawns = new(); // spawns planted between ticks (the altar's boss body): the next Tick hands them out with its own
@@ -147,14 +148,15 @@ public sealed class MobWorld
         _drops = _world.Drops;
         _world.Dots.Run = DotPass;
         _lives = new LiveOf<Mob>(_mobs);
+        _targets = _lives.Where(m => !m.Untouchable);
         _symbols = new SymbolDrops(assetsDir);
         _pipeline = new HitPipeline(_assets.Wz, _lives, (m, rng, attacker, build) => { _mobs.Remove(m); Bury(m, rng, attacker, build); }, FlushMarks,
             map => _maps[map].Info.BarrierArc);
     }
 
-    // What the skills of MushTown.Server/Skills (their behaviors, the parts they add to a summon) read and write of the world: the object tree, the mobs that live, this tick's players and the events they raise.
+    // What the skills of MushTown.Server/Skills (their behaviors, the parts they add to a summon) read and write of the world: the object tree, the mobs that live and can be hit, this tick's players and the events they raise.
     internal World Tree => _world;
-    internal IEnumerable<Mob> Lives => _lives;
+    internal IEnumerable<Mob> Lives => _targets;
     internal List<(int id, int map, float x, float y)> TickPlayers => _tickPlayers;
     internal HitPipeline Pipeline => _pipeline;
     internal WorldEvents Events => _world.Events; // what the world tells the clients: raised here (and by the skills), taken by the GameServer (the tests and a local world take through the Take methods below)
@@ -290,15 +292,17 @@ public sealed class MobWorld
         _mobTakes.AddRange(_pendingMobTakes);
         _pendingMobTakes.Clear();
         _inTick = true;
-        foreach (var fight in _bossFights.Values.ToList()) // an awaiting body is planted on the tick its wait runs out
+        foreach (var fight in _bossFights.Values.ToList()) // an awaiting body is planted on the tick its wait runs out; the fight clock is 0 on that tick and runs from the next
+        {
             if (fight.TickPending(ms)) BossArrives(fight, spawns);
+            else if (fight.PendingMs <= 0) fight.TickClock(ms);
+        }
         _world.Step(ms); // the clock, then the containers in tick order: casts, meteors, mobs, zones, summons, pool blasts, the DoT pass, graves, drops (each handler below adds to this tick's events)
         foreach (var fight in _bossFights.Values.ToList()) // after the step: the HP sighting first, then the tick's arm deaths settle (P-4), then regens and statues
         {
             if (fight.PendingMs > 0) continue; // the body is not planted yet
             var body = _lives.FirstOrDefault(m => m.Uid == fight.BodyUid);
             if (body == null) continue; // died in this tick's step: Bury already ended the fight
-            fight.TickClock(ms);
             if (fight.ObserveBodyHp(body.Hp)) // at or below 20%: stage 3, the arms let go
             {
                 Events.Raise(new BossStateEvent(fight.Map, fight.MobId, fight.Stage));
@@ -306,13 +310,11 @@ public sealed class MobWorld
             }
             else if (fight.SettleArmDeaths()) // the last arm down with the body above 20%: stage 2
                 Events.Raise(new BossStateEvent(fight.Map, fight.MobId, fight.Stage));
-            if (fight.Stage < 3)
-            {
-                foreach (int slot in fight.DueRegens()) RegenArm(fight, slot);
-            }
-            if (fight.StatueCastDue(fight.StatueUids.Count)) SummonStatues(fight); // the body's attack-2 statue calls (BossFight): mode 2 starts them, they run on in stage 3
-            if (fight.FlameCastDue()) SummonFlame(fight); // 201/162's flame (BossFight): interval/limit gated, no stage gate
-            if (fight.StoneWallCastDue()) SummonStoneWall(fight); // 201/175's wall, same shape
+            foreach (int slot in fight.DueRegens()) RegenArm(fight, slot);
+            if (fight.StatueCastDue(fight.StatueUids.Count)) SummonStatues(fight); // the body's attack-2 statue calls (BossFight): stage 2 only
+            if (fight.FlameOver) EndFlame(fight); // the ground flame's turn is over, or stage 1 is
+            else if (fight.FlameDue) SummonFlame(fight);
+            if (!fight.WallAlive) SummonStoneWall(fight);
         }
         _inTick = false;
         return new TickEvents(strikes, moves, hurts, spawns, takes, mobTakes);
@@ -777,6 +779,7 @@ public sealed class MobWorld
             float ax = anchor.X + dx;
             float ay = y - up;
             var arm = Plant(_uids.NextMob(), ArmMobIds[i], fight.Map, ax, ay, _assets.Mob(ArmMobIds[i]));
+            arm.Exp = 0; // a Chaos arm gives no EXP (wiki)
             arm.Speed = 0;
             arm.Rooted = true; // grounded now, but Rooted stays: Walk's wander would flip FacingRight even at Speed 0, and the snapshot facing must stay the table facing (T-20261222174839)
             arm.FacingRight = facing;
@@ -831,6 +834,7 @@ public sealed class MobWorld
         if (petrified != null) RemoveFightMob(petrified);
         var (x, y) = fight.ArmPlace(slot);
         var arm = Plant(_uids.NextMob(), ArmMobIds[slot], fight.Map, x, y, _assets.Mob(ArmMobIds[slot]));
+        arm.Exp = 0;
         arm.Speed = 0;
         arm.Rooted = true;
         arm.FacingRight = ArmPlaces[slot].FacingRight;
@@ -864,17 +868,14 @@ public sealed class MobWorld
         }
     }
 
-    // The flame's and the wall's mobs (T-20261220213448): 201/162 summons 8800117 at
-    // its fixedPos (-60, 70), a map-absolute point (the arms' reading), so the flame
-    // plants on the ground under it; 201/175 has no fixedPos, so its wall plants at
-    // the summoning body's ground spot (the engine's no-fixedPos place; where the
-    // official wall stands is unverified — no WZ field says). Both never walk
-    // (Speed 0, like the statues; their data speed is for a walk graph they never
-    // join) and neither graves nor drops: a slain flame's revive target 8800120 takes its
-    // place (FlameDownAndRevive), a slain second stage or wall is simply gone until
-    // its interval lets the chain cast again. While a flame stands the map's side
-    // platforms stand (user decision 2026-12-21): the summon raises BossPlatforms on,
-    // the second stage's death raises it off.
+    // The flame's and the wall's mobs: 201/162 summons 8800117 at its fixedPos
+    // (-60, 70), a map-absolute point (the arms' reading), so the flame plants on the
+    // ground under it; 201/175 has no fixedPos, so its wall plants at the summoning
+    // body's ground spot (the engine's no-fixedPos place; where the official wall
+    // stands is unverified — no WZ field says). Both never walk (Speed 0, like the
+    // statues; their data speed is for a walk graph they never join) and no attack
+    // can pick them; the invisible ones (the wall, 8800120) hurt nobody either. The
+    // map's side platforms stand exactly while 8800117 stands.
     private const int FlameMobId = 8800117;
     private const int FlameFixedX = -60;
     private const int FlameFixedY = 70;
@@ -882,12 +883,14 @@ public sealed class MobWorld
 
     private void SummonFlame(BossFight fight)
     {
+        if (LiveByUid(fight.RevivedFlameUid) is { } old) RemoveFightMob(old); // the last flame's remnant makes way
         var data = _maps[fight.Map];
         var ground = SceneMath.GroundBelow(data.Footholds, FlameFixedX, FlameFixedY)
             ?? throw new InvalidDataException($"map {fight.Map}: no ground under the flame's fixedPos ({FlameFixedX},{FlameFixedY})");
         float y = SceneMath.FootholdY(ground, FlameFixedX);
         var flame = Plant(_uids.NextMob(), FlameMobId, fight.Map, FlameFixedX, y, _assets.Mob(FlameMobId));
         flame.Speed = 0;
+        flame.Untouchable = true;
         flame.FacingRight = false; // as the views draw it, like the statues
         AddMob(flame);
         fight.FlamePlanted(flame.Uid);
@@ -895,31 +898,35 @@ public sealed class MobWorld
         FightSpawn(flame);
     }
 
+    // The flame goes (its time is over, or stage 1 is): the platforms go with it and its
+    // WZ revive target takes its place.
+    private void EndFlame(BossFight fight)
+    {
+        var flame = LiveByUid(fight.FlameUid) ?? throw new InvalidDataException("the standing flame is not in the world");
+        RemoveFightMob(flame);
+        Events.Raise(new BossPlatformsEvent(fight.Map, false));
+        int reviveId = _assets.Mob(flame.MobId).Revive;
+        var revived = Plant(_uids.NextMob(), reviveId, flame.Map, flame.X, flame.Y, _assets.Mob(reviveId));
+        revived.Speed = 0;
+        revived.Untouchable = true;
+        revived.Harmless = true;
+        revived.FacingRight = false;
+        AddMob(revived);
+        fight.FlameEnded(revived.Uid);
+        FightSpawn(revived);
+    }
+
     private void SummonStoneWall(BossFight fight)
     {
         var body = LiveByUid(fight.BodyUid) ?? throw new InvalidDataException("the stone wall's summon lost its body");
         var wall = Plant(_uids.NextMob(), StoneWallMobId, fight.Map, body.X, body.Y, _assets.Mob(StoneWallMobId));
         wall.Speed = 0;
+        wall.Untouchable = true;
+        wall.Harmless = true;
         wall.FacingRight = false;
         AddMob(wall);
         fight.StoneWallPlanted(wall.Uid);
         FightSpawn(wall);
-    }
-
-    // The first-stage flame died: no grave, no ordinary drops — its WZ revive target
-    // takes its place at full HP (the arm/petrified shape). The platforms stay up:
-    // a flame still stands.
-    private void FlameDownAndRevive(BossFight fight, Mob flame)
-    {
-        int reviveId = _assets.Mob(flame.MobId).Revive;
-        if (reviveId == 0)
-            throw new InvalidDataException($"mob {flame.MobId} has no revive target for its second flame stage");
-        var stage2 = Plant(_uids.NextMob(), reviveId, flame.Map, flame.X, flame.Y, _assets.Mob(reviveId));
-        stage2.Speed = 0;
-        stage2.FacingRight = false;
-        AddMob(stage2);
-        fight.FlameRevived(stage2.Uid);
-        FightSpawn(stage2);
     }
 
     // One of the fight body's arms died: no grave, no ordinary drops — the arm's WZ
@@ -933,6 +940,8 @@ public sealed class MobWorld
             throw new InvalidDataException($"mob {arm.MobId} has no revive target for its petrified regen");
         var petrified = Plant(_uids.NextMob(), reviveId, arm.Map, arm.X, arm.Y, _assets.Mob(reviveId));
         petrified.Speed = 0;
+        petrified.Untouchable = true; // an invisible placeholder for the regen
+        petrified.Harmless = true;
         petrified.Rooted = true; // it waits at the shared origin until the regen brings the arm back (Rooted keeps its facing: see BossArrives)
         AddMob(petrified);
         fight.PetrifiedPlanted(slot, petrified.Uid);
@@ -952,7 +961,7 @@ public sealed class MobWorld
     {
         _pipeline.Prepare(build); // read the status numbers now, in the cast
         var targets = new List<Mob>();
-        foreach (var m in _lives.Reverse())
+        foreach (var m in _targets.Reverse())
         {
             if (m.Map != map) continue;
             float dx = m.X - x;
@@ -1042,7 +1051,7 @@ public sealed class MobWorld
         if (wz.IsSingleTarget) // Flame Haze: no box, the nearest mob ahead within the range (picked at the cast, like the ball skills' onTarget)
             first = SingleTargetTargets(map, x, y, facingRight, wz).FirstOrDefault();
         else if (onTarget)
-            foreach (var m in _lives)
+            foreach (var m in _targets)
             {
                 float dx = m.X - x;
                 bool ahead = facingRight ? dx >= -BehindX : dx <= BehindX;
@@ -1164,7 +1173,7 @@ public sealed class MobWorld
         {
             bool wholeMap = Has(wz, SkillTraits.WholeMap); // a full-screen skill (Meteor Shower): every mob of the map is a candidate, not only the ones in lt..rb
             var candidates = new List<(float dist2, Mob m)>();
-            foreach (var m in _lives)
+            foreach (var m in _targets)
             {
                 float dx = m.X - ox, dy = m.Y - oy;
                 if (m.Map == map && (wholeMap || wz.InBodyRect(dx, dy, m.BodyH, facingRight))) candidates.Add((dx * dx + dy * dy, m));
@@ -1185,7 +1194,7 @@ public sealed class MobWorld
     {
         float range = wz.Reach();
         Mob? best = null;
-        foreach (var m in _lives)
+        foreach (var m in _targets)
         {
             float dx = m.X - ox;
             // -BehindX's 10px tolerance is the same rule as the ball skills' onTarget search: a mob on the caster or just behind still counts as ahead.
@@ -1315,7 +1324,7 @@ public sealed class MobWorld
     private List<Hit> ZoneTick(LiveZone z)
     {
         var c = z.Cast;
-        var mobs = _lives.Where(m => m.Map == z.Zone.Map && z.Zone.Contains(m.X, m.Y, m.BodyH)).ToList();
+        var mobs = _targets.Where(m => m.Map == z.Zone.Map && z.Zone.Contains(m.X, m.Y, m.BodyH)).ToList();
         var inBox = c.MobCount <= 0 || mobs.Count <= c.MobCount ? mobs : mobs.OrderBy(m => Math.Abs(m.X - (z.Zone.Left + z.Zone.Right) / 2)).Take(c.MobCount).ToList(); // the nearest to the middle of the box
         foreach (var m in inBox)
         {
@@ -1399,17 +1408,7 @@ public sealed class MobWorld
             }
             int armSlot = fight.ArmSlotOf(m.Uid);
             if (armSlot >= 0) { ArmDownAndPetrify(fight, armSlot, m); return; } // no grave, no ordinary drops: the petrified regen takes its place
-            int petrifiedSlot = fight.PetrifiedSlotOf(m.Uid);
-            if (petrifiedSlot >= 0) { fight.PetrifiedKilled(petrifiedSlot); return; } // no grave either: the regen clock brings the arm back on time
             if (fight.IsStatue(m.Uid)) { fight.RemoveStatue(m.Uid); return; } // a slain statue stays slain: the next attack2 summon brings fresh ones (repeatable, not one-shot)
-            if (fight.FlameAlive && fight.FlameUid == m.Uid)
-            {
-                if (!fight.FlameStage2) { FlameDownAndRevive(fight, m); return; } // the revive target takes its place; the platforms stay up
-                fight.FlameKilled(); // the second stage is gone for good: the platforms go down with the flame
-                Events.Raise(new BossPlatformsEvent(m.Map, false));
-                return;
-            }
-            if (fight.WallAlive && fight.WallUid == m.Uid) { fight.StoneWallKilled(); return; } // gone until the 60 s interval lets 201/175 cast again
         }
         int ms = m.Boss ? BossRespawnMs : RespawnMs;
         _graves.Add(new Grave { Map = m.Map, Mob = m.MobId, X = m.HomeX, Y = m.HomeY, MsLeft = ms, Due = GraveReplants });

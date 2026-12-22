@@ -28,6 +28,8 @@ public sealed class Mob : Component
     public float HomeY;
     public int BodyH; // standing frame height (drop source is the body centre)
     public bool FacingRight;
+    public bool Untouchable; // no attack can pick it (the Zakum ground flame, its remnant, the stone wall, the petrified arm placeholders)
+    public bool Harmless; // its body hurts nobody (the stone wall, the flame's remnant, the petrified arm placeholders)
     public bool Rooted; // planted in place, never walks off it (the Zakum arms and their petrified regens, at the shared body origin since T-20261222174839): statuses still tick. Kept even though the place is grounded now: without it Walk's wander flips FacingRight on its turn clock even at Speed 0, and the arms' snapshot/move facing must stay the spawn facing.
     public Random Rng = new(0); // this mob's own random source: Plant seeds it with Uid
     public int StartWaitMs; // spawn delay before it walks (wander only)
@@ -77,7 +79,7 @@ public sealed class Mob : Component
     // cooldown on a hit; the caller builds the Hurt event. A stunned or bound mob does not attack.
     public bool TryTouch(float px, float py)
     {
-        if (TouchMs > 0 || Statuses.Immobilized) return false;
+        if (Harmless || TouchMs > 0 || Statuses.Immobilized) return false;
         int tx = Boss ? BossTouchX : TouchX, ty = Boss ? BossTouchY : TouchY;
         if (Math.Abs(px - X) > tx || Math.Abs(py - Y) > ty) return false;
         TouchMs = TouchCdMs;
