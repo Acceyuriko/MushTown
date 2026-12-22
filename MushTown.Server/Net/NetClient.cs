@@ -458,11 +458,17 @@ public sealed class NetClient : IDisposable
                 p[17], p[18], (p[19] & Net.StateFacing) != 0, (p[19] & Net.StateFaded) != 0, (p[19] & Net.StateDead) != 0));
         else if (p[0] == Net.Leave && p.Length == 5)
             _events.Enqueue(new RemoteEvent(true, BitConverter.ToInt32(p, 1), 0, 0, 0, 0, 0, false));
-        else if (p[0] == Net.MobSpawn && p.Length == 37)
-            _mobEvents.Enqueue(new MobEvent(true,
-                BitConverter.ToInt32(p, 1), BitConverter.ToInt32(p, 5), BitConverter.ToInt32(p, 9),
-                BitConverter.ToSingle(p, 13), BitConverter.ToSingle(p, 17),
-                BitConverter.ToInt64(p, 21), 0, BitConverter.ToInt64(p, 29), 0, 0, 0));
+        else if (p[0] == Net.MobSpawn && p.Length >= 38)
+        {
+            using var ms = new MemoryStream(p, 1, p.Length - 1);
+            using var r = new BinaryReader(ms);
+            int uid = r.ReadInt32(), mob = r.ReadInt32(), map = r.ReadInt32();
+            float x = r.ReadSingle(), y = r.ReadSingle();
+            long maxHp = r.ReadInt64(), hp = r.ReadInt64();
+            bool facing = r.ReadByte() != 0;
+            string first = r.ReadString();
+            _mobEvents.Enqueue(new MobEvent(true, uid, mob, map, x, y, maxHp, 0, hp, 0, 0, 0, false, true, 0, false, facing, first));
+        }
         else if (p[0] == Net.MobHit && p.Length == 48)
             _mobEvents.Enqueue(new MobEvent(false,
                 BitConverter.ToInt32(p, 1), 0, BitConverter.ToInt32(p, 5), 0, 0, 0,

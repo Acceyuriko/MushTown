@@ -28,6 +28,7 @@ public sealed class Mob : Component
     public float HomeY;
     public int BodyH; // standing frame height (drop source is the body centre)
     public bool FacingRight;
+    public bool Rooted; // planted in place in the air (Zakum arms and their petrified regens): statuses still tick, but the mob neither walks nor falls off its place
     public Random Rng = new(0); // this mob's own random source: Plant seeds it with Uid
     public int StartWaitMs; // spawn delay before it walks (wander only)
     public int PauseMs; // remaining idle pause (wander only)
@@ -64,6 +65,7 @@ public sealed class Mob : Component
     {
         Statuses.Step(ms);
         if (TouchMs > 0) TouchMs = Math.Max(0, TouchMs - ms);
+        if (Rooted) return; // rooted in the air: no walk, no fall — the place is the spawn, permanently
         float dt = ms / 1000f;
         if (SceneMath.StepTo(map.Footholds, (int)Math.Floor(X), (int)Math.Floor(Y)) == null)
             Fall(map, dt); // off the line (pushed off, spawn offset): fall

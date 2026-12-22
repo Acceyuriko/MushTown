@@ -415,6 +415,47 @@ public sealed class ZakumBossFightTests
         Assert.AreEqual(0, world.DropsOn(Battle).Count, "an arm's death drops nothing ordinary");
     }
 
+    // The arms' table places (T-20261222101454): each origin hugs the body's side at
+    // its height above the ground (the flat test ground is y=86, the anchor x=10),
+    // the left group faces left and the right group right, the opening spawn carries
+    // no first action, and the regeneration spawn opens with "regen" at the same
+    // place and facing. The table itself is duplicated here on purpose: changing a
+    // place means changing it in MobWorld.ArmPlaces and in this pin together.
+    [TestMethod]
+    public void Arms_AtTablePlaces_FacingOutward_RegenOpensWithRegen()
+    {
+        using var assets = ZakumAssets();
+        var (world, _) = ArrivedFight(assets);
+        (float Dx, float Up, bool Facing)[] want =
+        {
+            (-50, 150, false), (-60, 120, false), (-65, 90, false), (-45, 60, false),
+            (50, 150, true), (60, 120, true), (65, 90, true), (45, 60, true),
+        };
+        for (int i = 0; i < 8; i++)
+        {
+            var arm = world.Lives.Single(m => m.MobId == 8800103 + i);
+            Assert.AreEqual(10f + want[i].Dx, arm.X, $"arm {8800103 + i} x");
+            Assert.AreEqual(86f - want[i].Up, arm.Y, $"arm {8800103 + i} floats at torso height, not on the ground");
+            Assert.AreEqual(want[i].Facing, arm.FacingRight, $"arm {8800103 + i} faces outward");
+            var snap = world.MobsOn(Battle).Single(s => s.Mob == 8800103 + i);
+            Assert.AreEqual(want[i].Facing, snap.FacingRight, "the entry snapshot carries the facing");
+            Assert.AreEqual("", snap.FirstAction, "the opening spawn plays no create (U5: unverified, kept)");
+        }
+
+        var right = world.Lives.Single(m => m.MobId == 8800107);
+        KillAt(world, right);
+        world.Tick(100, new()); // the petrified settles in
+        MobWorld.Spawn? regen = null;
+        for (int i = 0; i < 300 && regen == null; i++)
+            regen = world.Tick(100, new()).Spawns.FirstOrDefault(s => s.Mob == 8800107);
+        Assert.IsNotNull(regen, "the arm regenerates");
+        Assert.AreEqual("regen", regen!.FirstAction, "the regeneration opens with arm_create");
+        Assert.IsTrue(regen.FacingRight, "and keeps its outward facing");
+        Assert.AreEqual(10f + want[4].Dx, regen.X, "back at its table place");
+        Assert.AreEqual(86f - want[4].Up, regen.Y);
+        Assert.AreEqual(10500000000L, regen.Hp, "at full HP");
+    }
+
     // All eight arms down before any comes back: stage 2, the body's pool untouched,
     // and the arms still regenerate inside stage 2.
     [TestMethod]

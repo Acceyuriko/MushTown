@@ -864,13 +864,37 @@ public partial class MushTownGame
         SnapCamera();
     }
 
-    // --bossarms (with --bossmob 8800102): the fight's eight arms at the fight's row
-    // around the staged body (the offsets MobWorld plants them at, T-20261220213447).
+    // --bossarms (with --bossmob 8800102): the fight's eight arms at their table
+    // places around the staged body (MobWorld.ArmPlaces, T-20261222101454 — keep
+    // in sync). --bossregen stages them mid-regeneration instead: the regen
+    // opening, advanced 0.3 s into its 2 s shaping.
     private void PoseBossArms((int X, int Y) atBoss)
     {
-        int[] offsets = { -500, -360, -220, -80, 80, 220, 360, 500 };
-        for (int i = 0; i < offsets.Length; i++)
-            PoseFightExtra(900002 + i, 8800103 + i, atBoss.X + offsets[i], atBoss.Y);
+        (int Dx, int Up, bool Facing)[] places =
+        {
+            (-50, 150, false), (-60, 120, false), (-65, 90, false), (-45, 60, false),
+            (50, 150, true), (60, 120, true), (65, 90, true), (45, 60, true),
+        };
+        for (int i = 0; i < places.Length; i++)
+        {
+            int mobId = 8800103 + i;
+            long maxHp = LoadMob(mobId).MaxHp;
+            ApplySpawnFull(900002 + i, mobId, atBoss.X + places[i].Dx, atBoss.Y - places[i].Up, maxHp, maxHp,
+                places[i].Facing, _shot.BossRegen ? "regen" : "");
+            var m = _mobs[900002 + i];
+            m.FadeAlpha = 1;
+            m.FadeIn = false;
+            if (_shot.BossRegen) m.Update(0.3f); // into the 2 s arm_create: slot alpha still ramping (the shaping), arms mid-sweep
+            if (i == 0 && _shot.BossDmg > 0) // --bossdmg also lands one hit on the top-left arm: its bar and number anchor proof
+            {
+                ApplyHit(900002 + i, _shot.BossDmg, maxHp - _shot.BossDmg, true, 0, 0, false, true);
+                // Age that arm's number 0.7 s: risen ~22 px and half-faded, so the
+                // frozen shot shows the number having left the hand while the HP
+                // bar it was covering stands revealed at the same anchor.
+                foreach (var n in _numbers)
+                    if (n.MobUid == 900002 + i) TreeUpdate.UpdateObject(n.Owner, 0.7f);
+            }
+        }
     }
 
     // --bossstatues: the body's MobSkill 201/172 ten (8800111..8800115 twice each) at

@@ -12,7 +12,11 @@ public sealed class MobWorld
 {
     // One spawn pushed to clients entering the map (live Hp, not MaxHp: a
     // late joiner must see wounded mobs as wounded). Respawns reuse it.
-    public sealed record Spawn(int Uid, int Mob, int Map, float X, float Y, long MaxHp, long Hp);
+    // FacingRight is the mob's facing at spawn (the client's views start facing
+    // along it). FirstAction is an authored opening action instead of the idle
+    // ("" = none): a regenerated Zakum arm opens with "regen", its arm_create
+    // shaping (T-20261222101454). Both default so ordinary spawns stay untouched.
+    public sealed record Spawn(int Uid, int Mob, int Map, float X, float Y, long MaxHp, long Hp, bool FacingRight = false, string FirstAction = "");
 
     // One mob caught by a swing. HpLeft 0 means it died (no separate die message).
     // Exp is the mob's kill award (the killer's client claims it).
@@ -216,7 +220,7 @@ public sealed class MobWorld
         var list = new List<Spawn>();
         foreach (var m in _lives)
             if (m.Map == map)
-                list.Add(new Spawn(m.Uid, m.MobId, m.Map, m.X, m.Y, m.MaxHp, m.Hp));
+                list.Add(new Spawn(m.Uid, m.MobId, m.Map, m.X, m.Y, m.MaxHp, m.Hp, m.FacingRight));
         return list;
     }
 
@@ -311,7 +315,7 @@ public sealed class MobWorld
     {
         var live = Plant(_uids.NextMob(), g.Mob, g.Map, g.X, g.Y, _assets.Mob(g.Mob));
         AddMob(live);
-        _spawns.Add(new Spawn(live.Uid, live.MobId, live.Map, live.X, live.Y, live.MaxHp, live.Hp));
+        _spawns.Add(new Spawn(live.Uid, live.MobId, live.Map, live.X, live.Y, live.MaxHp, live.Hp, live.FacingRight));
     }
 
     private void DropExpires(GroundDrop d) => _takes.Add((d.Uid, d.Map));
@@ -672,10 +676,24 @@ public sealed class MobWorld
 
     // Chaos Zakum's fight set (T-20261220213447): the eight arms 8800103..8800110 and
     // the body's MobSkill 201/172 statue list (8800111..8800115, twice each). WZ gives
-    // no spawn points for either (201/172 has no fixedPos), so both rows stand on the
-    // ground below these offsets from the body — the project's places, not WZ's.
+    // no spawn points for either (201/172 has no fixedPos), so the statues stand on
+    // the ground at these offsets from the body — the project's places, not WZ's.
     private static readonly int[] ArmMobIds = { 8800103, 8800104, 8800105, 8800106, 8800107, 8800108, 8800109, 8800110 };
-    private static readonly float[] ArmOffsets = { -500, -360, -220, -80, 80, 220, 360, 500 };
+    // The arms' places (T-20261222101454): per arm, the origin's offset from the body
+    // centre, its height above the body's ground, and the way its feet face. The arms
+    // hug the body's sides — shoulders at torso height, hands raised to crown height,
+    // fanning outward (video: outermost hand ±240-350 from the centre, top hand
+    // 450-530 above the ground). UNVERIFIED: WZ carries no arm spawn data; these
+    // numbers are measured off the reference video (±30-50) and reverse-derived from
+    // each arm rig's setup chain, then tuned against --bossarms shots. They are the
+    // project's places, not WZ's. Left group 8800103-106 faces left, right group
+    // 8800107-110 faces right (the rigs mirror each other through their root flipX;
+    // the Spawn facing records which way the feet point — see GameMobs.ApplySpawn).
+    private static readonly (float Dx, float Up, bool FacingRight)[] ArmPlaces =
+    {
+        (-50, 150, false), (-60, 120, false), (-65, 90, false), (-45, 60, false),
+        (50, 150, true), (60, 120, true), (65, 90, true), (45, 60, true),
+    };
     private static readonly int[] StatueMobIds = { 8800111, 8800111, 8800112, 8800112, 8800113, 8800113, 8800114, 8800114, 8800115, 8800115 };
     // The inner pair stands at ±150, clear of the body's silhouette (at ±50 both
     // statues hid behind the body and only eight of the ten could be counted).
@@ -690,8 +708,8 @@ public sealed class MobWorld
     // puts the Spawn in that tick's spawns. The body does not walk: its Speed is 0, so
     // it neither wanders nor chases (its touch still lands like any boss's). One fight
     // per map: while one runs — awaiting or arrived — this does nothing and returns
-    // null. The eight arms arrive with the body on the arrival tick, standing in a
-    // row on the ground around it (T-20261220213447).
+    // null. The eight arms arrive with the body on the arrival tick, at their table
+    // places hugging its sides (ArmPlaces, T-20261222101454).
     public Spawn? SummonBossBody(int map)
     {
         if (_bossFights.ContainsKey(map)) return null;
@@ -719,20 +737,24 @@ public sealed class MobWorld
         fight.BodyArrives(body.Uid, body.MaxHp);
         Events.Raise(new BossStateEvent(fight.Map, fight.MobId, 1));
         spawns.Add(new Spawn(body.Uid, fight.MobId, fight.Map, body.X, body.Y, body.MaxHp, body.Hp));
-        // The eight arms arrive with the body, on the same tick: standing spine mobs
-        // that never walk (Speed 0, like the body; their data speed is for the walk
-        // graph these statue arms never join).
+        // The eight arms arrive with the body, on the same tick: spine mobs rooted at
+        // their table places in the air beside the body (ArmPlaces) that never walk
+        // (Speed 0, like the body; their data speed is for the walk graph these
+        // statue arms never join). The opening spawn plays no create (whether the
+        // original plays arm_create at the opening is unverified, U5 — only the
+        // regeneration does, RegenArm).
         for (int i = 0; i < ArmMobIds.Length; i++)
         {
-            float ax = anchor.X + ArmOffsets[i];
-            var armGround = SceneMath.GroundBelow(data.Footholds, (int)ax, (int)anchor.Y)
-                ?? throw new InvalidDataException($"map {fight.Map}: no ground under arm {ArmMobIds[i]} at x {ax} for the boss fight");
-            float ay = SceneMath.FootholdY(armGround, (int)ax);
+            var (dx, up, facing) = ArmPlaces[i];
+            float ax = anchor.X + dx;
+            float ay = y - up; // the origin floats at torso height beside the body; no ground under it is needed
             var arm = Plant(_uids.NextMob(), ArmMobIds[i], fight.Map, ax, ay, _assets.Mob(ArmMobIds[i]));
             arm.Speed = 0;
+            arm.Rooted = true; // the table place is in the air: Step must not walk or fall it to the ground (T-20261222101454)
+            arm.FacingRight = facing;
             AddMob(arm);
             fight.ArmPlanted(i, arm.Uid, ax, ay);
-            spawns.Add(new Spawn(arm.Uid, ArmMobIds[i], fight.Map, ax, ay, arm.MaxHp, arm.Hp));
+            spawns.Add(new Spawn(arm.Uid, ArmMobIds[i], fight.Map, ax, ay, arm.MaxHp, arm.Hp, facing));
         }
     }
 
@@ -743,7 +765,8 @@ public sealed class MobWorld
     // A fight mob's spawn/take rides this tick's stream inside Tick; between ticks
     // (a death can land outside one: a basic-attack strike) it rides the pending
     // lists the next Tick hands out (the _pendingSpawns pattern).
-    private void FightSpawn(Mob m) => (_inTick ? _spawns : _pendingSpawns).Add(new Spawn(m.Uid, m.MobId, m.Map, m.X, m.Y, m.MaxHp, m.Hp));
+    private void FightSpawn(Mob m, bool facingRight = false, string firstAction = "") =>
+        (_inTick ? _spawns : _pendingSpawns).Add(new Spawn(m.Uid, m.MobId, m.Map, m.X, m.Y, m.MaxHp, m.Hp, facingRight, firstAction));
     private void FightTake(Mob m) => (_inTick ? _takes : _pendingTakes).Add((m.Uid, m.Map));
 
     private Mob? LiveByUid(int uid) => _lives.FirstOrDefault(m => m.Uid == uid);
@@ -770,7 +793,9 @@ public sealed class MobWorld
     }
 
     // A downed arm's regen time came: its petrified mob goes and the arm stands
-    // again at full HP where it fell.
+    // again at full HP where it fell. The regeneration opens with the rig's regen
+    // action (arm_create: the 2 s white-flash shaping) instead of the idle fade-in —
+    // the Spawn's FirstAction carries it to every client (T-20261222101454).
     private void RegenArm(BossFight fight, int slot)
     {
         var petrified = LiveByUid(fight.PetrifiedUidOf(slot));
@@ -778,9 +803,11 @@ public sealed class MobWorld
         var (x, y) = fight.ArmPlace(slot);
         var arm = Plant(_uids.NextMob(), ArmMobIds[slot], fight.Map, x, y, _assets.Mob(ArmMobIds[slot]));
         arm.Speed = 0;
+        arm.Rooted = true;
+        arm.FacingRight = ArmPlaces[slot].FacingRight;
         AddMob(arm);
         fight.ArmRegenerated(slot, arm.Uid);
-        FightSpawn(arm);
+        FightSpawn(arm, arm.FacingRight, "regen");
     }
 
     // The body's attack 2 called MobSkill 201/172 and its gates passed (BossFight.
@@ -801,6 +828,7 @@ public sealed class MobWorld
             float sy = SceneMath.FootholdY(ground, (int)sx);
             var statue = Plant(_uids.NextMob(), StatueMobIds[i], fight.Map, sx, sy, _assets.Mob(StatueMobIds[i]));
             statue.Speed = 0;
+            statue.FacingRight = false; // as the views have always drawn them (the fly frames face left); snapshots carry this facing
             AddMob(statue);
             fight.AddStatue(statue.Uid);
             FightSpawn(statue);
@@ -818,6 +846,7 @@ public sealed class MobWorld
             throw new InvalidDataException($"mob {arm.MobId} has no revive target for its petrified regen");
         var petrified = Plant(_uids.NextMob(), reviveId, arm.Map, arm.X, arm.Y, _assets.Mob(reviveId));
         petrified.Speed = 0;
+        petrified.Rooted = true; // it waits in the arm's air place until the regen brings the arm back
         AddMob(petrified);
         fight.PetrifiedPlanted(slot, petrified.Uid);
         FightSpawn(petrified);

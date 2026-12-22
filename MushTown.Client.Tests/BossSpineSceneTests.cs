@@ -20,6 +20,39 @@ public sealed class BossSpineSceneTests
         ((Dictionary<string, Texture2D>)typeof(BossSpineRig).GetField("_textures", BindingFlags.NonPublic | BindingFlags.Instance)!
             .GetValue(rig)!).Values.First();
 
+    // The arm spawn wiring (T-20261222101454): the Spawn's facing lands on the view,
+    // a regenerated arm opens with regen (no generic fade) and ends back at stand,
+    // and a 0-height arm rig anchors at its setup top while 8800107 keeps its
+    // exported 230 height.
+    [TestMethod]
+    public void ArmSpawn_FacingRegenOpeningAndFallbackHeight()
+    {
+        _ = AssetsDir();
+        UiWindow.List.Clear();
+        using var game = new MushTownGame(new ShotOptions(), false, null, quiet: true);
+        TestGame.EmptyInput(game);
+        game.RunOneFrame();
+        var mobs = TestGame.Get<Dictionary<int, MobArt>>(game, "_mobs");
+
+        TestGame.Call(game, "ApplySpawnFull", 910001, 8800103, -40f, -64f, 10500000000L, 10500000000L, false, "regen");
+        var regen = mobs[910001];
+        Assert.AreEqual("regen", regen.Action);
+        Assert.AreEqual("01_Arm_arm_create", regen.Spine!.AnimationName);
+        Assert.IsFalse(regen.FadeIn, "the authored shaping replaces the generic spawn fade");
+        Assert.AreEqual(1f, regen.FadeAlpha, 1e-6f);
+        Assert.IsFalse(regen.FacingRight, "the left arm faces left");
+        Assert.IsTrue(regen.BodyHeight > 300, $"the 0-height arm rig falls back to its setup top: {regen.BodyHeight}");
+        regen.Update(2.1f);
+        Assert.AreEqual("stand", regen.Action, "the shaping ends back at the idle");
+
+        TestGame.Call(game, "ApplySpawnFull", 910002, 8800107, 60f, -64f, 10500000000L, 10500000000L, true, "");
+        var open = mobs[910002];
+        Assert.IsTrue(open.FacingRight, "the right arm faces right");
+        Assert.AreEqual("stand", open.Action, "the opening spawn plays no create");
+        Assert.IsTrue(open.FadeIn, "an ordinary spawn keeps the generic 1 s fade");
+        Assert.AreEqual(230.37f, open.BodyHeight, 0.05f, "8800107 keeps its exported skeleton height");
+    }
+
     [TestMethod]
     public void ApplySpawn_LoadsTheRig_AndAMapSwitchDisposesItsPages()
     {

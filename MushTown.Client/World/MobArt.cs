@@ -39,12 +39,13 @@ public sealed class MobArt : Component
     internal string? EffectName;
     public string SpinePage { get; private set; } = ""; // "" = main atlas page, otherwise a phaseAtlas key
     public float BodyWidth; // the idle frame's width (filled on the first draw), or the Spine rig's width
+    public float HeightFallback; // setup-pose top over the feet, only when the exported Spine.Height is 0 (T-20261222101454)
     private HashSet<string>? _spineLogged;
 
     // The idle is stand whenever the mob has that action (a single stand picture
     // stands still), and move only when it has no stand at all.
     public string Idle => Data.Idle;
-    public float BodyHeight => Data.BodyHeight;
+    public float BodyHeight => HeightFallback > 0 ? HeightFallback : Data.BodyHeight;
 
     // One action at a time: the tick and the draw read the same list.
     public void SetAction(string action)
@@ -66,6 +67,12 @@ public sealed class MobArt : Component
         if (Data.Spine?.HitBlend is { MissingSlots.Count: > 0 } hit)
             Console.WriteLine($"mob {Mob}: HitBlendEffect missing slots [{string.Join(", ", hit.MissingSlots)}]");
         BodyWidth = Data.Spine!.Width;
+        // Generic anchor fallback (T-20261222101454): a Spine mob whose exported
+        // skeleton height is 0 (the seven Zakum arms) would pin its HP bar, marks
+        // and damage numbers to its feet; the rig's setup-pose top stands in.
+        // Inferred — see BossSpineRig.SetupTopY. A mob with a real exported height
+        // (the body's 401) keeps it untouched.
+        if (Data.Spine.Height <= 0) HeightFallback = BossSpineRig.SetupTopY(animator.Data);
         SetAction(Idle);
     }
 

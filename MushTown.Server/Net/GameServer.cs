@@ -473,6 +473,8 @@ public sealed partial class GameServer : IDisposable
             w.Write(s.Y);
             w.Write(s.MaxHp);
             w.Write(s.Hp);
+            w.Write((byte)(s.FacingRight ? 1 : 0));
+            w.Write(s.FirstAction);
         });
 
     private void Broadcast(byte[] frame, int exceptId = -1)

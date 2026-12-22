@@ -48,6 +48,85 @@ internal sealed class BossSpineRig : IDisposable
 
     internal static float VertexX(float x, int rootX, bool flipX) => flipX ? rootX - x : rootX + x;
 
+    // The setup pose's top over the rig origin: the default skin's attachment
+    // vertices (regions and meshes in their bone space, skinned meshes weighted)
+    // under the bones' setup world matrices — the same transform the animator's
+    // ComputeWorld applies, without timelines or IK. This is the generic fallback
+    // anchor height for a Spine mob whose exported skeleton height is 0 (the seven
+    // Zakum arms export a 0×0 skeleton): the HP bar, marks and damage numbers read
+    // it instead of landing on the feet. Inferred, not a WZ number — WZ's own
+    // skeleton height is exactly what's missing on those rigs — and approximate:
+    // an idle's bone sway (±5° on the arms) moves the top a little either way.
+    internal static float SetupTopY(SpineRigData data)
+    {
+        int n = data.Bones.Count;
+        var wx = new float[n]; var wy = new float[n];
+        var m00 = new float[n]; var m01 = new float[n]; var m10 = new float[n]; var m11 = new float[n];
+        var rot = new float[n]; var sx = new float[n]; var sy = new float[n];
+        var flipX = new bool[n]; var flipY = new bool[n];
+        for (int i = 0; i < n; i++)
+        {
+            var bone = data.Bones[i];
+            if (bone.Parent >= 0)
+            {
+                int p = bone.Parent;
+                wx[i] = bone.X * m00[p] + bone.Y * m01[p] + wx[p];
+                wy[i] = bone.X * m10[p] + bone.Y * m11[p] + wy[p];
+                sx[i] = bone.InheritScale ? sx[p] * bone.ScaleX : bone.ScaleX;
+                sy[i] = bone.InheritScale ? sy[p] * bone.ScaleY : bone.ScaleY;
+                rot[i] = bone.InheritRotation ? rot[p] + bone.Rotation : bone.Rotation;
+                flipX[i] = flipX[p] != bone.FlipX;
+                flipY[i] = flipY[p] != bone.FlipY;
+            }
+            else
+            {
+                wx[i] = bone.X; wy[i] = bone.Y;
+                sx[i] = bone.ScaleX; sy[i] = bone.ScaleY;
+                rot[i] = bone.Rotation;
+                flipX[i] = bone.FlipX; flipY[i] = bone.FlipY;
+            }
+            float cos = MathF.Cos(rot[i] * MathF.PI / 180f), sin = MathF.Sin(rot[i] * MathF.PI / 180f);
+            m00[i] = (flipX[i] ? -cos : cos) * sx[i];
+            m01[i] = (flipX[i] ? sin : -sin) * sy[i];
+            m10[i] = (flipY[i] ? -sin : sin) * sx[i];
+            m11[i] = (flipY[i] ? -cos : cos) * sy[i];
+        }
+        float top = 0f;
+        if (!data.Skins.TryGetValue(data.DefaultSkin, out var skin)) return top;
+        foreach (var slot in data.Slots)
+        {
+            if (slot.Attachment == null) continue;
+            if (!skin.TryGetValue(slot.Name, out var byName) || !byName.TryGetValue(slot.Attachment, out var att)) continue;
+            int b = slot.Bone;
+            if (att.Type == 3)
+            {
+                int p = 0;
+                while (p < att.Vertices.Length)
+                {
+                    int count = (int)att.Vertices[p++];
+                    float x = 0, y = 0;
+                    for (int k = 0; k < count; k++)
+                    {
+                        int bi = (int)att.Vertices[p++];
+                        float bx = att.Vertices[p++], by = att.Vertices[p++], w = att.Vertices[p++];
+                        x += (bx * m00[bi] + by * m01[bi] + wx[bi]) * w;
+                        y += (bx * m10[bi] + by * m11[bi] + wy[bi]) * w;
+                    }
+                    if (y > top) top = y;
+                }
+            }
+            else if (att.Type is 0 or 2)
+            {
+                for (int v = 0; v + 1 < att.Vertices.Length; v += 2)
+                {
+                    float y = att.Vertices[v] * m10[b] + att.Vertices[v + 1] * m11[b] + wy[b];
+                    if (y > top) top = y;
+                }
+            }
+        }
+        return top;
+    }
+
     // The selected skin overrides the default skin. An attachment that only
     // exists in the default skin is still visible (Spine's default fallback);
     // FFD shares this source skin with the displayed attachment.

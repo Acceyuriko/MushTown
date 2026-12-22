@@ -185,6 +185,80 @@ public sealed class MobSpineTests
         Assert.AreEqual(0f, mob.HitBlendMs, 1e-4f);
     }
 
+    // The generic anchor fallback (T-20261222101454): a Spine mob whose exported
+    // skeleton height is 0 (the seven Zakum arms) reads its height from the rig's
+    // setup-pose top instead of pinning bars and numbers to its feet. The regen
+    // opening rides the generic end-of-action rule back to the idle.
+    [TestMethod]
+    public void ZeroSpineHeight_FallsBackToTheRigSetupTop_AndRegenEndsAtIdle()
+    {
+        var rig = new SpineRigData { NoFlip = true };
+        rig.Bones.Add(new SpineRigBone { Name = "root", Parent = -1 });
+        rig.Bones.Add(new SpineRigBone { Name = "arm", Parent = 0, X = 0, Y = 100 });
+        rig.Slots.Add(new SpineRigSlot { Name = "arm", Bone = 1, Attachment = "q" });
+        rig.Skins["default"] = new()
+        {
+            ["arm"] = new()
+            {
+                ["q"] = new SpineRigAttachment { Type = 0, Vertices = new float[] { 0, 0, 10, 0, 10, 250, 0, 250 } },
+            },
+        };
+        rig.Animations["01_stand"] = new SpineRigAnimation { Duration = 1f };
+        rig.Animations["01_create"] = new SpineRigAnimation { Duration = 2f };
+        rig.Actions["stand"] = "01_stand";
+        rig.Actions["regen"] = "01_create";
+        var data = new MobData
+        {
+            MobId = 8800103,
+            Spine = new MobSpine
+            {
+                Rig = "spineboss/8800103/rig.json",
+                Actions = new Dictionary<string, string>(rig.Actions),
+                Idle = "stand",
+                Width = 100,
+                Height = 0,
+                NoFlip = true,
+                Looks = new List<string> { "" },
+            },
+        };
+        var mob = new GameObject().Add(new MobArt { Mob = 8800103, Data = data });
+        mob.InitSpine(new BossSpineAnimator(rig));
+        Assert.AreEqual(350f, mob.BodyHeight, 1e-3f, "the setup top (bone 100 + quad 250) stands in for the missing skeleton height");
+
+        mob.SetAction("regen");
+        Assert.AreEqual("regen", mob.Action);
+        mob.Update(2.1f);
+        Assert.AreEqual("stand", mob.Action, "the shaping ends back at the idle");
+    }
+
+    // The Type 3 (weighted mesh) branch of the same setup-top walk: every
+    // vertex is a count followed by that many (bone, x, y, weight) influences.
+    // The loop must advance past every vertex — a vertex that never advances
+    // the cursor runs off the end of the array.
+    [TestMethod]
+    public void SetupTopY_WeightedMesh_WalksEveryVertex()
+    {
+        var rig = new SpineRigData { NoFlip = true };
+        rig.Bones.Add(new SpineRigBone { Name = "root", Parent = -1 });
+        rig.Bones.Add(new SpineRigBone { Name = "arm", Parent = 0, X = 0, Y = 100 });
+        rig.Slots.Add(new SpineRigSlot { Name = "arm", Bone = 1, Attachment = "m" });
+        rig.Skins["default"] = new()
+        {
+            ["arm"] = new()
+            {
+                // Vertex 0: one influence, bone 1 at (0, 250) -> y = 100 + 250 = 350.
+                // Vertex 1: bone 1 at (0, 100) w=0.5 plus bone 0 at (0, 0) w=0.5
+                //           -> y = 200*0.5 + 0*0.5 = 100.
+                ["m"] = new SpineRigAttachment
+                {
+                    Type = 3,
+                    Vertices = new float[] { 1, 1, 0, 250, 1, 2, 1, 0, 100, 0.5f, 0, 0, 0, 0.5f },
+                },
+            },
+        };
+        Assert.AreEqual(350f, BossSpineRig.SetupTopY(rig), 1e-3f);
+    }
+
     [TestMethod]
     public void FacingRight_MainAndEffectUseTheSameFlipDecision()
     {

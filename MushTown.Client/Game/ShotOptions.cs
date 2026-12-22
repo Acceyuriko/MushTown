@@ -30,7 +30,8 @@ public sealed record ShotOptions
     public int? BossCastFx { get; set; } // --bosscastfx <skillId>: spawn that skill's cast effect at the staged boss's feet (the front-layer shot)
     public int? EyeFade { get; set; } // --eyefade <0..100>: stage the eaten Eye's ground shadow at that opacity percent (null = no shadow)
     public bool EyeThrow { get; set; } // --eyethrow (with --map whose altar exists): stage the Eye mid-throw (half-way through the 400 ms drop throw, before any fade)
-    public bool BossArms { get; set; } // --bossarms (with --bossmob): stage the fight's eight arms (8800103..8800110) at the fight's row, solid
+    public bool BossArms { get; set; } // --bossarms (with --bossmob): stage the fight's eight arms (8800103..8800110) at their table places beside the body, solid
+    public bool BossRegen { get; set; } // --bossregen (with --bossarms): stage the arms mid-regeneration (their regen/arm_create shaping, 0.3 s into its 2 s)
     public bool BossStatues { get; set; } // --bossstatues (with --bossmob): stage the body's ten statues (8800111..8800115 twice each), solid
     public bool BossPetrified { get; set; } // --bosspetrified (with --bossmob): stage one petrified regen mob (8800130) beside the body, solid
     public int BossPreload { get; set; } = -1; // --bosspreload <n> (with --travel <bossMap>): hold the black beat after n preload steps

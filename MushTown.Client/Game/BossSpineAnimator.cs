@@ -39,6 +39,7 @@ internal sealed class BossSpineAnimator
     internal float[] Colors => _colors;
     internal float[]?[] Ffds => _ffds;
     internal int[] DrawOrder => _drawOrder;
+    internal SpineRigData Data => _data;
     internal string? AnimationName { get; private set; }
     internal float Time => _time;
     internal float Duration => _animation?.Duration ?? 0f;
