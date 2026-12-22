@@ -139,6 +139,12 @@ public sealed partial class GameServer : IDisposable
                         Broadcast(MobSpawnFrame(s));
                     foreach (var t in ev.Takes)
                         BroadcastDropTake(t.uid, t.map, 0, 0, 0, 0, 0);
+                    foreach (var t in ev.MobTakes) // a mob leaving without dying: its own frame, never a drop take (T-20261222110325)
+                        Broadcast(Net.Encode(Net.MobTake, w =>
+                        {
+                            w.Write(t.uid);
+                            w.Write(t.map);
+                        }));
                 }
             }
         }

@@ -18,11 +18,14 @@ public class WorldRatesTests
         public override double NextDouble() => value;
     }
 
+    // The Nodestone rolls at the drop factor like every item (T-20261222110325): world DropRate x
+    // the killer's Drop% (+5000 here), EXP rate ignored. Chance x factor: stone 0.00054631, ordinary
+    // 0.001; drop 5 x 1.5 = 7.5 (stone 0.41%, ordinary 0.75%), drop 100 x 1.5 = 150 (8.2% / 15%).
     [TestMethod]
-    [DataRow(100, 5, 0.025, true, false)]
-    [DataRow(5, 100, 0.025, false, true)]
-    [DataRow(100, 5, 0.06, false, false)]
-    public void KillUsesOnlyExpRateForNodestones(int expRate, int dropRate, double roll, bool stone, bool ordinary)
+    [DataRow(100, 5, 0.025, false, false)] // EXP 100 no longer buys the stone; drop 7.5 misses both at 2.5%
+    [DataRow(5, 100, 0.025, true, true)] // EXP 5 is ignored; drop 150 pays both at 2.5%
+    [DataRow(100, 5, 0.004, true, true)] // at 0.4% the drop-7.5 chances (0.41% / 0.75%) both pay
+    public void KillUsesDropRateForNodestonesLikeEveryItem(int expRate, int dropRate, double roll, bool stone, bool ordinary)
     {
         using var assets = new TempAssets();
         AddMap(assets, 9);

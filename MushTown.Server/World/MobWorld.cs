@@ -71,9 +71,11 @@ public sealed class MobWorld
 
     // One tick's events, in wire order: strikes are the damage of the balls that arrived (with the caster
     // who threw them), moves snap poses, hurts drain HP, spawns re-plant the respawned, takes clear expired
-    // drops. Kill drops ride TakeDrops instead (they land at judge time, not tick time).
+    // drops, mobTakes clear mobs that leave without dying (fight despawns: stage 3's arms, a regen's
+    // petrified mob, the cleared statues). The two take lists stay apart: mob uids and drop uids are
+    // separate counters, so one number can be both. Kill drops ride TakeDrops instead (they land at judge time, not tick time).
     public sealed record TickEvents(List<(Hit hit, int attacker)> Strikes, List<Move> Moves, List<Hurt> Hurts, List<Spawn> Spawns,
-        List<(int uid, int map)> Takes);
+        List<(int uid, int map)> Takes, List<(int uid, int map)> MobTakes);
 
     // Swing reach in pixels: a mob is hit when roughly at swing height and
     // within arm's length ahead (a little behind counts, for jumps landing short).
@@ -107,6 +109,8 @@ public sealed class MobWorld
     private readonly List<Spawn> _pendingSpawns = new(); // spawns planted between ticks (the altar's boss body): the next Tick hands them out with its own
     private List<(int uid, int map)> _takes = new();
     private readonly List<(int uid, int map)> _pendingTakes = new(); // takes planted between ticks (a fight ending between ticks): the next Tick hands them out with its own
+    private List<(int uid, int map)> _mobTakes = new();
+    private readonly List<(int uid, int map)> _pendingMobTakes = new(); // mob takes planted between ticks, the _pendingTakes pattern
     private bool _inTick; // true while Tick runs: fight spawns/takes ride this tick's lists, else the pending ones
     private List<Move> _moves = new();
     private List<Hurt> _hurts = new();
@@ -264,6 +268,7 @@ public sealed class MobWorld
         spawns.AddRange(_pendingSpawns); // what the altar summoned between ticks arrives with this tick's own spawns
         _pendingSpawns.Clear();
         var takes = _takes = new List<(int uid, int map)>();
+        var mobTakes = _mobTakes = new List<(int uid, int map)>();
         var moves = _moves = new List<Move>();
         var hurts = _hurts = new List<Hurt>();
         _tickPlayers = players;
@@ -271,6 +276,8 @@ public sealed class MobWorld
         foreach (var p in players) _onMap.Add(p.map);
         _takes.AddRange(_pendingTakes);
         _pendingTakes.Clear();
+        _mobTakes.AddRange(_pendingMobTakes);
+        _pendingMobTakes.Clear();
         _inTick = true;
         foreach (var fight in _bossFights.Values.ToList()) // an awaiting body is planted on the tick its wait runs out
             if (fight.TickPending(ms)) BossArrives(fight, spawns);
@@ -295,7 +302,7 @@ public sealed class MobWorld
             if (fight.StatueCastDue(fight.StatueUids.Count)) SummonStatues(fight); // the body's attack-2 statue calls (BossFight): mode 2 starts them, they run on in stage 3
         }
         _inTick = false;
-        return new TickEvents(strikes, moves, hurts, spawns, takes);
+        return new TickEvents(strikes, moves, hurts, spawns, takes, mobTakes);
     }
 
     // The container handlers: what a thing does when its time is up (they add to this tick's events).
@@ -764,10 +771,11 @@ public sealed class MobWorld
 
     // A fight mob's spawn/take rides this tick's stream inside Tick; between ticks
     // (a death can land outside one: a basic-attack strike) it rides the pending
-    // lists the next Tick hands out (the _pendingSpawns pattern).
+    // lists the next Tick hands out (the _pendingSpawns pattern). A mob take is not a
+    // drop take: it rides MobTakes (T-20261222110325), so a drop sharing the uid survives.
     private void FightSpawn(Mob m, bool facingRight = false, string firstAction = "") =>
         (_inTick ? _spawns : _pendingSpawns).Add(new Spawn(m.Uid, m.MobId, m.Map, m.X, m.Y, m.MaxHp, m.Hp, facingRight, firstAction));
-    private void FightTake(Mob m) => (_inTick ? _takes : _pendingTakes).Add((m.Uid, m.Map));
+    private void FightTake(Mob m) => (_inTick ? _mobTakes : _pendingMobTakes).Add((m.Uid, m.Map));
 
     private Mob? LiveByUid(int uid) => _lives.FirstOrDefault(m => m.Uid == uid);
 
@@ -1330,7 +1338,7 @@ public sealed class MobWorld
         var rates = Rates;
         decimal mesoFactor = rates.Meso * RewardStats.Factor(build, RewardStats.MesoPct) * heroicMeso;
         double dropFactor = rates.Drop * (double)RewardStats.Factor(build, RewardStats.DropPct);
-        var payouts = _assets.DropTable(m.MobId).Roll(rng, mesoFactor, dropFactor, rates.Exp);
+        var payouts = _assets.DropTable(m.MobId).Roll(rng, mesoFactor, dropFactor); // the Nodestone rolls at the drop factor like every item (T-20261222110325)
         if (BonusDrops != null) payouts.AddRange(BonusDrops(m.MobId, attacker));
         // The Arcane Symbol of the map's area (T-20261114000523), under the same drop rule and drop multiplier as every item
         // (T-20261221002830); a kill can pay more than one, on the six Arcane River areas only.

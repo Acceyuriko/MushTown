@@ -548,6 +548,12 @@ public partial class MushTownGame
         }
     }
 
+    // A mob leaving without dying (T-20261222110325): its view goes at once — the same
+    // removal a finished death does (MobArt.RemoveView), no death anim. The map check is
+    // the caller's (the online pump filters by map; the local tick's lists are this map's).
+    private void ApplyMobTake(int uid) =>
+        MobArt.RemoveView(_mobs, _world, _markStacks, _mobDots, uid);
+
     // Local mobs (shots and dropped links): a fresh world once per session,
     // then re-list the view (map switches re-list). A killed normal mob
     // re-plants after 2 s; a boss waits 5 min.

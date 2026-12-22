@@ -596,6 +596,76 @@ public sealed class ZakumBossFightTests
         Assert.IsFalse(world.AltarSummoned(Battle));
     }
 
+    // Stage 3's clear rides MobTakes, never the drop-take list (T-20261222110325): a petrified
+    // regen waiting across the 20% line goes with the seven standing arms, in the mob list only.
+    [TestMethod]
+    public void Stage3_ArmsAndPetrifiedLeaveByMobTake_NotDropTake()
+    {
+        using var assets = ZakumAssets();
+        var (world, body) = ArrivedFight(assets);
+        var armUids = world.Lives.Where(m => m.MobId is >= 8800103 and <= 8800110).Select(m => m.Uid).ToHashSet();
+        int slainArmUid = world.Lives.Single(m => m.MobId == 8800103).Uid;
+        KillAt(world, world.Lives.Single(m => m.MobId == 8800103));
+        world.Tick(100, new()); // the petrified spawn rides out
+        var petrified = world.Lives.Single(m => m.MobId == 8800130);
+        var expected = new HashSet<int>(armUids) { petrified.Uid };
+        expected.Remove(slainArmUid); // the slain arm itself already left by death: 7 standing arms + the petrified
+
+        body.Hp = Pool / 5;
+        var tick = world.Tick(100, new()); // stage 3
+        Assert.AreEqual(3, world.FightOf(Battle)!.Stage);
+        CollectionAssert.AreEquivalent(expected.ToList(), tick.MobTakes.Select(t => t.uid).ToList(),
+            "every arm and the waiting petrified leave by mob take");
+        Assert.IsFalse(tick.Takes.Any(t => expected.Contains(t.uid)), "no mob uid rides the drop-take list");
+        Assert.AreEqual(0, tick.Takes.Count, "nothing expired: the drop list stays empty");
+        Assert.IsFalse(world.Lives.Any(m => m.MobId == 8800130), "the petrified does not wait out its regen");
+        for (int i = 0; i < 250; i++) world.Tick(100, new()); // past the regen clock: it never comes back as an arm
+        Assert.AreEqual(0, world.Lives.Count(m => m.MobId is >= 8800103 and <= 8800110 or >= 8800130 and <= 8800137));
+    }
+
+    // A regen completing takes its petrified mob away by mob take (the same tick the arm's
+    // spawn rides out), never by drop take (T-20261222110325).
+    [TestMethod]
+    public void RegenCompletion_PetrifiedLeavesByMobTake()
+    {
+        using var assets = ZakumAssets();
+        var (world, _) = ArrivedFight(assets);
+        KillAt(world, world.Lives.Single(m => m.MobId == 8800103));
+        world.Tick(100, new()); // the petrified spawn rides out
+        int petrifiedUid = world.Lives.Single(m => m.MobId == 8800130).Uid;
+        for (int i = 0; i < 250; i++)
+        {
+            var tick = world.Tick(100, new());
+            if (!tick.Spawns.Any(s => s.Mob == 8800103)) continue; // the regenerated arm rides out this tick
+            Assert.IsTrue(tick.MobTakes.Any(t => t.uid == petrifiedUid), "the petrified leaves by mob take as the arm returns");
+            Assert.IsFalse(tick.Takes.Any(t => t.uid == petrifiedUid), "and never by drop take");
+            return;
+        }
+        Assert.Fail("the arm never regenerated within 25 s");
+    }
+
+    // The body's death takes the statues by mob take too (between ticks, so they ride the
+    // pending list into the next tick) (T-20261222110325).
+    [TestMethod]
+    public void BodyDeath_StatuesLeaveByMobTake()
+    {
+        using var assets = ZakumAssets();
+        var (world, body) = ArrivedFight(assets);
+        for (int id = 8800103; id <= 8800110; id++)
+            KillAt(world, world.Lives.Single(m => m.MobId == id));
+        world.Tick(100, new()); // stage 2
+        body.Hp = Pool * 98 / 100;
+        for (int i = 0; i < 6; i++) world.Tick(100, new()); // the first statue cast lands
+        var statueUids = world.Lives.Where(m => m.MobId is >= 8800111 and <= 8800115).Select(m => m.Uid).ToHashSet();
+        Assert.AreEqual(10, statueUids.Count);
+
+        body.Hp = 1;
+        KillAt(world, body); // the death lands between ticks: the takes pend
+        var tick = world.Tick(100, new());
+        Assert.IsTrue(statueUids.IsSubsetOf(tick.MobTakes.Select(t => t.uid).ToHashSet()), "every statue leaves by mob take");
+        Assert.IsFalse(tick.Takes.Any(t => statueUids.Contains(t.uid)), "no statue uid rides the drop-take list");
+    }
+
     // End to end over the wire: the sacrifice eats nothing on the ground, and
     // everybody gets the body's spawn plus the stage-1 BossState.
     [TestMethod]

@@ -144,5 +144,6 @@ public partial class MushTownGame
             _localCashDrops.Remove(t.uid);
             if (_drops.Remove(t.uid, out var gone)) _world.RemoveChild(gone.Owner);
         }
+        foreach (var t in ev.MobTakes) ApplyMobTake(t.uid); // mobs leaving without dying: the view goes, a same-uid drop stays (T-20261222110325)
     }
 }

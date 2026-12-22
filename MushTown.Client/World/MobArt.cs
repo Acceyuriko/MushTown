@@ -224,6 +224,19 @@ public sealed class MobArt : Component
             dots.Remove(uid); // and its poison
         }
     }
+
+    // One mob leaves without dying (T-20261222110325: Zakum stage 3 clears its arms, a regen
+    // takes its petrified mob away, the body's death clears the statues): the same single-mob
+    // removal as CollectDead, right now and with no death anim. A uid the view never saw is a
+    // no-op, and only the mob entry goes — a drop sharing the uid is a different counter's business.
+    public static void RemoveView(Dictionary<int, MobArt> mobs, GameObject world, Dictionary<int, int> marks, Dictionary<int, List<int>> dots, int uid)
+    {
+        if (!mobs.TryGetValue(uid, out var m)) return;
+        world.RemoveChild(m.Owner);
+        mobs.Remove(uid);
+        marks.Remove(uid);
+        dots.Remove(uid);
+    }
 }
 
 // The frame an idle animation shows at a given time: the delays of the frames

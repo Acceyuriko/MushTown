@@ -84,6 +84,71 @@ public sealed class MoverTests
         Assert.AreEqual(300f, m.Y);
     }
 
+    // The Chaos Zakum floor's ends (T-20261222110325): WZ's bottom foothold (-550..590 at y=86)
+    // opens at both ends under a wider VR (-660..690, bottom 260), so walking off an end fell
+    // into the void. The exporter now injects a vertical wall piece at each end (top just above
+    // the map's highest foothold, -202 here); the walk, a jump toward the end, Blink and
+    // Teleport all stop 1 px inside — nobody falls out.
+    [TestMethod]
+    public void ZakumFloorEnds_DoNotFallOff()
+    {
+        var map = new MapData
+        {
+            Info = new MapInfo { VrLeft = -660, VrTop = -590, VrRight = 690, VrBottom = 260 },
+            Footholds = new List<FootholdItem>
+            {
+                new() { X1 = -550, Y1 = 86, X2 = 590, Y2 = 86, Layer = 4 },
+                new() { X1 = -550, Y1 = -202, X2 = -550, Y2 = 86, Layer = 4 }, // the injected end walls
+                new() { X1 = 590, Y1 = -202, X2 = 590, Y2 = 86, Layer = 4 },
+            },
+        };
+
+        var left = Mover(map, 10, 86);
+        left.Input = Input(-1);
+        for (int i = 0; i < 360; i++) left.Update(Dt); // 6 s left: far past the end
+        Assert.AreEqual(-549f, left.X, 0.01f, "the left end stops 1 px before the wall");
+        Assert.IsNotNull(left.Ground);
+        Assert.AreEqual(86f, left.Y);
+        Assert.IsFalse(left.FellOut);
+
+        var right = Mover(map, 10, 86);
+        right.Input = Input(1);
+        for (int i = 0; i < 360; i++) right.Update(Dt);
+        Assert.AreEqual(589f, right.X, 0.01f, "the right end stops 1 px before the wall");
+        Assert.IsNotNull(right.Ground);
+        Assert.IsFalse(right.FellOut);
+
+        // Jumping at the end, still holding toward it: the wall's span holds the airborne feet too.
+        var jumper = Mover(map, -549, 86);
+        var jump = Input(-1);
+        jump.JumpHeld = true;
+        jumper.Input = jump;
+        for (int i = 0; i < 30; i++) // holding jump toward the wall: airborne feet stay inside the wall span
+        {
+            jumper.Update(Dt);
+            Assert.IsTrue(jumper.X > -550f, $"frame {i}: the jump crossed the wall plane (x=-550) to x={jumper.X}");
+        }
+        jumper.Input = Input(-1); // release jump, keep pushing left: lands back on the end and walks into the stop
+        for (int i = 0; i < 120; i++) jumper.Update(Dt);
+        Assert.IsNotNull(jumper.Ground, "landed back on the left end");
+        Assert.IsTrue(jumper.X > -550f && jumper.X <= -548f, $"grounded at the end, short of the wall plane: x={jumper.X}");
+        Assert.IsFalse(jumper.FellOut);
+
+        // Blink still lands (never inside a wall, never off the ends); Teleport inward stops too.
+        var rng = new Random(1);
+        for (int i = 0; i < 50; i++)
+        {
+            var land = BlinkRules.RandomLanding(map, rng);
+            Assert.IsNotNull(land);
+            Assert.IsTrue(Math.Abs(land!.Value.X - -550) > 1 && Math.Abs(land.Value.X - 590) > 1,
+                $"blink landed inside an end wall at x={land.Value.X}");
+            Assert.IsTrue(land.Value.X >= -549 && land.Value.X <= 589);
+        }
+        var tp = TeleportRules.Horizontal(map, -500, 86, -1, 400);
+        Assert.IsNotNull(tp);
+        Assert.AreEqual(-549f, tp!.Value.X, 0.01f);
+    }
+
     // A wall whose top is at the feet (the edge of a floor) or whose bottom is above the feet (an end cap) does not stop it.
     [TestMethod]
     public void Walk_PastWallTopOrEndCap_IsNotStopped()

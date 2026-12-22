@@ -131,7 +131,8 @@ public partial class MushTownGame
             while (_network.TryTakeMob(out var m))
             {
                 if (m.Map != _mapSession.Id) continue; // another map's fight: not shown here
-                if (m.Spawn) ApplySpawnFull(m.Uid, m.Mob, m.X, m.Y, m.MaxHp, m.HpLeft, m.FacingRight, m.FirstAction);
+                if (m.Take) ApplyMobTake(m.Uid); // a mob leaving without dying (T-20261222110325)
+                else if (m.Spawn) ApplySpawnFull(m.Uid, m.Mob, m.X, m.Y, m.MaxHp, m.HpLeft, m.FacingRight, m.FirstAction);
                 else ApplyHit(m.Uid, m.Damage, m.HpLeft, m.Attacker == _network.Client.PlayerId, m.Exp, m.Skill, m.Crit, m.Settle, m.MpGain, m.Dot);
             }
             while (_network.TryTakeMove(out var mv))

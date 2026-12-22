@@ -79,6 +79,9 @@ public static class Net
     // warp counts the owner's teleports of his pets (a new map, a respawn): the other end puts the pets beside him with the burst when it changes.
     public const byte PetState = 61;
     public const byte BossState = 62; // server -> client (everyone): int map, int mobId, byte stage (0 = no fight on the map, else the boss body's phase 1/2/3: see BossStateEvent)
+    // A mob leaves the map without dying (Zakum stage 3 clears its arms, a regen takes its petrified mob away, the body's death clears the statues): int uid, int map. The mob-take rides its
+    // own frame, never the drop-take: mob uids and drop uids are separate counters, so one number can be both a live drop and a leaving mob (T-20261222110325).
+    public const byte MobTake = 63; // server -> client (everyone): int uid, int map
 
     // A meso drop rides DropItem with tab 4: itemId holds the high 32 bits and
     // count the low 32, so the amount stays one long without a new command.
@@ -352,10 +355,12 @@ public readonly record struct PetStateEvent(int Id, int Warp, PetStateEntry[] Pe
 // A spawn also carries the mob's facing at spawn and its authored first action (""
 // = the idle, the usual spawn; "regen" = the arm_create shaping on a Zakum arm's
 // regeneration, T-20261222101454). Both default so hit constructions stay untouched.
+// Take is a mob leaving without dying (its own MobTake frame, T-20261222110325): the client
+// drops the mob's view at once, no death anim, no exp.
 public readonly record struct MobEvent(
     bool Spawn, int Uid, int Mob, int Map, float X, float Y, long MaxHp, long Damage, long HpLeft,
     int Attacker, long Exp, int Skill, bool Crit = false, bool Settle = true, int MpGain = 0, bool Dot = false,
-    bool FacingRight = false, string FirstAction = "");
+    bool FacingRight = false, string FirstAction = "", bool Take = false);
 
 // One skill effect from the server: Attacker cast Skill at X/Y facing right
 // or left (Block: a blocked status, Elemental Adaptation's block art, not its cast; Arg: the pct the caster sent, Rope Lift's target height). The caster plays its own effect live and never gets this echo.

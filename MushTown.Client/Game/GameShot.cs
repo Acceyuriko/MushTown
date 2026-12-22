@@ -968,6 +968,7 @@ public partial class MushTownGame
             _localCashDrops.Remove(t.uid);
             if (_drops.Remove(t.uid, out var gone)) _world.RemoveChild(gone.Owner);
         }
+        foreach (var t in ev.MobTakes) ApplyMobTake(t.uid); // the shot mirror of the local tick (T-20261222110325)
         return ev.Strikes;
     }
 }

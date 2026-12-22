@@ -1,6 +1,8 @@
 using System.Reflection;
 using Microsoft.Xna.Framework.Graphics;
 using MushTown.Client;
+using MushTown.Server;
+using MushTown.Shared;
 
 namespace MushTown.Client.Tests;
 
@@ -51,6 +53,61 @@ public sealed class BossSpineSceneTests
         Assert.AreEqual("stand", open.Action, "the opening spawn plays no create");
         Assert.IsTrue(open.FadeIn, "an ordinary spawn keeps the generic 1 s fade");
         Assert.AreEqual(230.37f, open.BodyHeight, 0.05f, "8800107 keeps its exported skeleton height");
+    }
+
+    // A mob leaving without dying (T-20261222110325): ApplyMobTake drops only the mob view
+    // (and its marks/dots), at once, no death anim — a ground drop sharing the uid (mob and
+    // drop uids are separate counters) stays. The MobTake frame decodes onto that path:
+    // a Take MobEvent, never a hit.
+    [TestMethod]
+    public void MobTake_RemovesOnlyTheMobView_SameUidDropSurvives()
+    {
+        _ = AssetsDir();
+        UiWindow.List.Clear();
+        using var game = new MushTownGame(new ShotOptions(), false, null, quiet: true);
+        TestGame.EmptyInput(game);
+        game.RunOneFrame();
+        var mobs = TestGame.Get<Dictionary<int, MobArt>>(game, "_mobs");
+        var drops = TestGame.Get<Dictionary<int, DropArt>>(game, "_drops");
+        var marks = TestGame.Get<Dictionary<int, int>>(game, "_markStacks");
+        var dots = TestGame.Get<Dictionary<int, List<int>>>(game, "_mobDots");
+
+        const int uid = 910010;
+        TestGame.Call(game, "ApplySpawnFull", uid, 8800103, -40f, -64f, 10500000000L, 10500000000L, false, "");
+        TestGame.Call(game, "ApplyDropSpawn", uid, 0f, 86f, 0f, 40f, "etc", DropKind.Item, ItemData.EyeOfFire, 1, 0L, false, null, -1);
+        marks[uid] = 3;
+        dots[uid] = new List<int> { 7 };
+        Assert.IsTrue(mobs.ContainsKey(uid));
+        Assert.IsTrue(drops.ContainsKey(uid), "the same-uid drop view stands beside the mob view");
+
+        TestGame.Call(game, "ApplyMobTake", uid);
+        Assert.IsFalse(mobs.ContainsKey(uid), "the mob view goes at once (stage 3's cleared arm)");
+        Assert.IsFalse(marks.ContainsKey(uid), "its stacks go with it");
+        Assert.IsFalse(dots.ContainsKey(uid), "its DoT icons go with it");
+        Assert.IsTrue(drops.ContainsKey(uid), "the same-uid drop is not the mob's business: it stays");
+
+        TestGame.Call(game, "ApplyMobTake", uid); // a second take for a view already gone: no-op, no throw
+        Assert.IsTrue(drops.ContainsKey(uid));
+    }
+
+    // The wire side of the same path: NetClient decodes a MobTake frame (63: int uid, int map)
+    // as a Take MobEvent on the mob queue — not a hit, not a drop take.
+    [TestMethod]
+    public void MobTakeFrame_DecodesAsTakeNotHit()
+    {
+        using var client = new NetClient(_ => { });
+        var frame = new byte[9];
+        frame[0] = Net.MobTake;
+        BitConverter.GetBytes(4242).CopyTo(frame, 1);
+        BitConverter.GetBytes(280030000).CopyTo(frame, 5);
+        typeof(NetClient).GetMethod("Enqueue", BindingFlags.NonPublic | BindingFlags.Instance)!
+            .Invoke(client, new object[] { frame });
+        Assert.IsTrue(client.TryTakeMob(out var e), "the take lands on the mob queue");
+        Assert.IsTrue(e.Take);
+        Assert.IsFalse(e.Spawn);
+        Assert.AreEqual(4242, e.Uid);
+        Assert.AreEqual(280030000, e.Map);
+        Assert.AreEqual(0L, e.Damage, "a take carries no damage (no hit, no exp)");
     }
 
     [TestMethod]

@@ -414,6 +414,25 @@ public static partial class Export
             }
         }
 
+        // The Chaos Zakum floor's ends (T-20261222110325, the user's 甲案 "挡住" call): WZ's bottom
+        // foothold opens at both ends under a wider VR, so a player walking off an end fell into
+        // the void. Two invisible vertical wall pieces at the bottom foothold's ends, from just
+        // above the map's highest foothold down to the bottom ground, make the existing
+        // StopBeforeWall stop feet (walking, jumping, teleporting) 1 px inside — no movement
+        // code changes, and Blink already refuses landings inside a wall.
+        // 未核实: what the official game does at these ends (wall / magma death / fall) has no WZ
+        // evidence; this guard is the project's own call, not WZ data. This map only (Chaos Zakum
+        // 280030000; 880030100/200 are not exported — same treatment if they ever are).
+        if (mapId == ZakumChaosMap)
+        {
+            var bottom = map.Footholds.Where(f => f.X1 != f.X2).OrderByDescending(f => Math.Max(f.Y1, f.Y2)).First();
+            int left = Math.Min(bottom.X1, bottom.X2), right = Math.Max(bottom.X1, bottom.X2);
+            int top = map.Footholds.Min(f => Math.Min(f.Y1, f.Y2)) - 1;
+            map.Footholds.Add(new FootholdItem { X1 = left, Y1 = top, X2 = left, Y2 = SceneMath.FootholdY(bottom, left), Layer = bottom.Layer });
+            map.Footholds.Add(new FootholdItem { X1 = right, Y1 = top, X2 = right, Y2 = SceneMath.FootholdY(bottom, right), Layer = bottom.Layer });
+            Console.WriteLine($"map {mapId}: end walls at x={left} and x={right}, y {top}..{SceneMath.FootholdY(bottom, left)} (own guard, 未核实)");
+        }
+
         // ground under spawn: foothold covering spawnX, below the portal, closest to its y
         int? groundY = SceneMath.SpawnGroundY(map.Footholds, spawnX, spawnY);
         if (groundY == null)

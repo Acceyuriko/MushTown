@@ -474,6 +474,9 @@ public sealed class NetClient : IDisposable
                 BitConverter.ToInt32(p, 1), 0, BitConverter.ToInt32(p, 5), 0, 0, 0,
                 BitConverter.ToInt64(p, 9), BitConverter.ToInt64(p, 17),
                 BitConverter.ToInt32(p, 25), BitConverter.ToInt64(p, 29), BitConverter.ToInt32(p, 37), p[41] != 0, p[42] != 0, BitConverter.ToInt32(p, 43), p[47] != 0));
+        else if (p[0] == Net.MobTake && p.Length == 9) // a mob leaving without dying (T-20261222110325): rides the mob queue, marked Take
+            _mobEvents.Enqueue(new MobEvent(false,
+                BitConverter.ToInt32(p, 1), 0, BitConverter.ToInt32(p, 5), 0, 0, 0, 0, 0, 0, 0, 0, Take: true));
         else if (p[0] == Net.SkillFx && p.Length == 27)
             _fxEvents.Enqueue(new SkillFxEvent(
                 BitConverter.ToInt32(p, 1), BitConverter.ToInt32(p, 5), BitConverter.ToInt32(p, 9),

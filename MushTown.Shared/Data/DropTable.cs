@@ -11,7 +11,9 @@ public sealed class DropTable : Component
 
     // One kill's payouts, in table order: (kind, item id, count, meso amount).
     // The world lays them out as one row; the roll only decides what pays.
-    public List<(int kind, int id, int count, long amount)> Roll(Random rng, decimal mesoFactor = 1m, double dropFactor = 1, int expRate = 1)
+    // Every item, the Nodestone included, rolls at dropFactor (world DropRate x the killer's Drop%):
+    // the Nodestone's old EXP-rate special case is gone (T-20261222110325).
+    public List<(int kind, int id, int count, long amount)> Roll(Random rng, decimal mesoFactor = 1m, double dropFactor = 1)
     {
         var list = new List<(int kind, int id, int count, long amount)>();
         long span = Def.MesoMax - Def.MesoMin + 1;
@@ -21,7 +23,7 @@ public sealed class DropTable : Component
         list.Add((DropKind.Mesos, 0, 1, RewardStats.Amount(amount * mesoFactor)));
         foreach (var d in Def.Items)
         {
-            double factor = d.Item == ItemData.Nodestone ? expRate : dropFactor;
+            double factor = dropFactor;
             // Every item's drop follows Copies (T-20261221002830; the user's rule of 2026-12-19). A paid drop rolls its Times
             // range like any other.
             int pays = Copies((decimal)d.Chance * (decimal)factor, rng);
