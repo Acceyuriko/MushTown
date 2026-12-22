@@ -182,7 +182,7 @@ public partial class MushTownGame
         {
             if (!_air.CanBoost || !TryPayWzSkill(wave)) return;
             _air.Boost((float)wave.Value("y", wave.MaxLevel));
-            PlaySfx("jump");
+            PlaySkillSfx("jump");
             SpawnCastFx(wave.SkillId, _mover.X, _mover.Y, _mover.FacingRight);
             if (_network.Client != null && _network.Client.Connected) _network.SendSkillCast(wave.SkillId, 0);
             return;
@@ -206,7 +206,7 @@ public partial class MushTownGame
         PayToggleCast(wz);
         string action = RollSwing();
         _combat.StartLock(wz.Script, () => Delays(action, Chara?.Skin ?? 0).Sum(), AttackScale());
-        PlaySfx(SwingKey());
+        PlaySkillSfx(SwingKey());
         SpawnCastFx(wz.SkillId, _mover.X, _mover.Y, _mover.FacingRight);
         SendWzCast(wz);
     }
@@ -223,7 +223,7 @@ public partial class MushTownGame
         string action = RollSwing();
         var script = fountain.Script.Count > 0 ? fountain.Script : shower.Script;
         _combat.StartLock(script, () => Delays(action, Chara?.Skin ?? 0).Sum(), AttackScale());
-        PlaySfx(SwingKey());
+        PlaySkillSfx(SwingKey());
         SpawnCastFx(fountain.SkillId, _mover.X, _mover.Y, _mover.FacingRight);
         int pct = (int)fountain.Value("damage", level);
         if (_network.Client != null && _network.Client.Connected) _network.SendSkillCast(fountain.SkillId, pct);
@@ -272,7 +272,7 @@ public partial class MushTownGame
             if (!wasOn && WzLv(wz) > 0 && _combat.Fighter.Cooldowns.GetValueOrDefault(wz.SkillId) > 0) SkillNotice($"{wz.Name} cannot be turned on while it is cooling down."); // the cooldown is the only reason a learned toggle is refused
             return;
         }
-        PlaySfx("buff");
+        PlaySkillSfx("buff");
         _combat.StartCastPose(wz.Script); // turning it on and turning it off both pose
         if (wasOn) SpawnAuraEnd(wz);
         if (!wz.Common.ContainsKey("subTime")) // a toggle with no pulse (Mana Overload) shows its cast effect when it is turned on and again when it is turned off (未核实: WZ does not say which art is for off; the same set plays, see ManaOverload.cs), and the others see it
@@ -315,7 +315,7 @@ public partial class MushTownGame
             if (WzLv(wz) > 0 && chara != null && _combat.Fighter.Cooldowns.GetValueOrDefault(wz.SkillId) <= 0 && wz.Common.ContainsKey("hpCon") && chara.Hp <= wz.Value("hpCon", WzLv(wz))) SkillNotice($"{wz.Name} needs more than {wz.Value("hpCon", WzLv(wz))} HP."); // a timed buff that costs HP is refused with the HP not above its cost
             return;
         }
-        PlaySfx("buff");
+        PlaySkillSfx("buff");
         _combat.StartCastPose(wz.Script); // a cast and a return both pose
         SpawnCastFx(wz.SkillId, _mover.X, _mover.Y, _mover.FacingRight);
         if (_network.Client != null && _network.Client.Connected) _network.SendSkillCast(wz.SkillId, 0);
@@ -329,7 +329,7 @@ public partial class MushTownGame
         var chara = _save?.Slots[_slot];
         if (!_combat.Fighter.TryCastShield(_skillCost, chara, wz, WzLv(wz))) return;
         _combat.StartScriptLock(wz.Script, AttackScale()); // the cast poses WZ elementalAdaptingFP and locks the character for it, like a swing
-        PlaySfx("buff");
+        PlaySkillSfx("buff");
         SpawnCastFx(wz.SkillId, _mover.X, _mover.Y, _mover.FacingRight);
         if (_network.Client != null && _network.Client.Connected) _network.SendSkillCast(wz.SkillId, 0);
     }

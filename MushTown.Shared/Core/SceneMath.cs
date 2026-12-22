@@ -150,6 +150,14 @@ public static class SceneMath
     public static int FootholdY(FootholdItem f, int x) => f.Y1 == f.Y2 ? f.Y1
         : f.Y1 + (int)Math.Round((f.Y2 - f.Y1) * (double)(x - f.X1) / (f.X2 - f.X1));
 
+    // Drop landing height: the first ground at or below the point, else the
+    // height itself (a void drop fades where it fell).
+    public static float LandY(List<FootholdItem> footholds, float x, float y)
+    {
+        var g = GroundBelow(footholds, (int)Math.Floor(x), (int)Math.Ceiling(y));
+        return g == null ? y : FootholdY(g, (int)Math.Floor(x));
+    }
+
     // Nearest foothold at or below y covering x. Null when none is at or below.
     public static FootholdItem? GroundBelow(List<FootholdItem> footholds, int x, int y)
     {

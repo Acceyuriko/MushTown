@@ -201,6 +201,14 @@ public sealed class ObjItem
     public bool RandomStart { get; set; }
 }
 
+// The Chaos Zakum map's side platforms (T-20261220213448): its layer-5 footholds and objs. They stand only
+// while the fight's flame stands.
+public static class ZakumPlatforms
+{
+    public const int Map = 280030000;
+    public const int Layer = 5;
+}
+
 // One ground line segment. Layer groups footholds (higher layer = drawn in front).
 public sealed class FootholdItem
 {

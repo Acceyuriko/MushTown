@@ -10,6 +10,7 @@ public sealed class GameSettings
 
     public int Bgm { get; set; } = 80;
     public int Sfx { get; set; } = 80;
+    public int SkillSfx { get; set; } = 80; // the sounds that come from skills; 0 = off
     public int MesoRate { get; set; } = WorldRates.DefaultRate;
     public int ExpRate { get; set; } = WorldRates.DefaultRate;
     public int DropRate { get; set; } = WorldRates.DefaultRate;
@@ -31,6 +32,8 @@ public sealed class GameSettings
             if (settings.ExpRate == 1 && !json.RootElement.TryGetProperty(nameof(MesoRate), out _) &&
                 !json.RootElement.TryGetProperty(nameof(DropRate), out _))
                 settings.ExpRate = WorldRates.DefaultRate; // the first Symbol drop settings saved the old 1x default
+            if (!json.RootElement.TryGetProperty(nameof(SkillSfx), out _))
+                settings.SkillSfx = settings.Sfx; // skill sounds played at the Sfx volume before they had their own
             settings.Rates = settings.Rates;
             return settings;
         }

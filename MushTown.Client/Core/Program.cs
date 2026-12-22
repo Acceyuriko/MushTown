@@ -191,6 +191,7 @@ CultureInfo.CurrentCulture = CultureInfo.InvariantCulture;
 // hides the marks and the bursts. The numbers of the hits stay the real ones.
 // --drop swings until the first kill and shows its drops (game shots only).
 // A game shot named drop-z puts a bag drop (the real DropToGround) and a monster drop at the hero's feet, so the picture shows both in front of him.
+// Game shots named zakum-drop-up / zakum-drop-fall (with --map 280030000) stand the side platforms with a drop on two of them and one on the floor; -fall then takes the platforms away (the real handler), so the drops have fallen.
 // --mark <1|2|3> (with --job) stands a demo character beside the first mob facing it and puts that many Empirical Knowledge stacks
 // on that mob, so the mob/0..2 mark art plays over its head (one picture per stack count).
 // --drain <0..5> (with --job) stages that many Elemental Drain layers, so the buff-bar icon (with its count) and the stat

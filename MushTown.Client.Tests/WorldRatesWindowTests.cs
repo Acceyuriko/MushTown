@@ -200,8 +200,8 @@ public class WorldRatesWindowTests
             using var server = ConnectGuest(guest);
             TestGame.Get<CharaSession>(game, "_session").SettingsPath = path;
             TestGame.Call(game, "LoadSettings");
-            TestGame.Call(game, "SetVolume", true, 31);
-            TestGame.Call(game, "SetVolume", false, 43);
+            TestGame.Get<BgmPlayer>(game, "_bgm").Volume = 31;
+            TestGame.Set(game, "_sfxVol", 43);
             TestGame.Get<MapSession>(game, "_mapSession").StandUp(450001000); // a town without mobs or sprite loading
             TestGame.Get<NetworkSession>(game, "_network").Client = guest;
             SendRates(server, guest, new WorldRates(50, 75, 100));

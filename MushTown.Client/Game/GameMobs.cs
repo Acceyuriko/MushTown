@@ -467,8 +467,17 @@ public partial class MushTownGame
     private void SyncPlatforms(bool shown)
     {
         _mapSession.SetPlatforms(shown);
-        if (!shown && _mover.Ground != null && _mapSession.IsPlatformSegment(_mover.Ground))
+        if (shown) return;
+        if (_mover.Ground != null && _mapSession.IsPlatformSegment(_mover.Ground))
             _mover.Ground = null;
+        foreach (var d in _drops.Values) // the drops that lay on them fall too, by the judge's rule (MobWorld.DropsFall)
+        {
+            float y = SceneMath.LandY(_mapSession.Map.Footholds, d.X, d.Y);
+            if (y == d.Y || d.State == DropState.Taken) continue;
+            (d.FromX, d.FromY, d.Y) = (d.X, d.Y, y);
+            d.State = DropState.Falling; // the same fall as a new drop
+            d.SpawnMs = 0;
+        }
     }
 
     private void SyncBossLook(MobArt m)
@@ -505,7 +514,9 @@ public partial class MushTownGame
             {
                 if (hpLeft == 0) m.SetBound(false); // a bind must not freeze the death animation
                 m.SetAction(hpLeft == 0 ? "die1" : "hit1");
-                PlaySfx(hpLeft == 0 ? SoundKey.MobDie(m.Mob, m.Data.Boss) : "hit");
+                if (hpLeft == 0) PlaySfx(SoundKey.MobDie(m.Mob, m.Data.Boss)); // the mob's own cry, however it died
+                else if (skill != 0) PlaySkillSfx("hit");
+                else PlaySfx("hit");
             }
             if (!dot) m.TriggerHitBlend();
         }

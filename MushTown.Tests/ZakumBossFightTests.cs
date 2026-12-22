@@ -991,6 +991,99 @@ public sealed class ZakumBossFightTests
         Assert.IsTrue(WaitPlatforms(during).Shown, "the flame burns");
     }
 
+    // The floor and one side platform (layer 5), for the drops (T-20261222214403).
+    private const string Ledge = """[{"X1":-1000,"Y1":86,"X2":1000,"Y2":86,"Layer":0},{"X1":300,"Y1":-19,"X2":589,"Y2":-19,"Layer":5}]""";
+
+    private static TempAssets LedgeAssets()
+    {
+        var assets = ZakumAssets();
+        assets.AddMap(Battle, "[]", Ledge, reactorsJson: Altar, bossMobId: Body);
+        return assets;
+    }
+
+    private static MobWorld.Drop Mesos(MobWorld world, float x, float y) => world.DropItem(Battle, x, y, "", DropKind.Mesos, 0, 0, 5);
+
+    private static float DropY(MobWorld world, int uid) => world.DropsOn(Battle).Single(d => d.Uid == uid).Y;
+
+    // The flame's time is over: the drop on the platform falls to the floor under it and can be picked up there. A drop on
+    // the floor stays, and with no platform standing a drop made above one lands on the floor.
+    [TestMethod]
+    public void PlatformsGo_TheirDropsFallToTheFloor_AndCanBePickedUp()
+    {
+        using var assets = LedgeAssets();
+        var (world, _) = ArrivedFight(assets);
+        Assert.AreEqual(86f, Mesos(world, 400, -50).Y, "before the flame there is no platform to land on");
+
+        Run(world, 700); // the flame stands
+        var high = Mesos(world, 400, -19);
+        var low = Mesos(world, 0, 86);
+        Assert.AreEqual(-19f, high.Y, "a standing platform holds the drop");
+        Run(world, 499);
+        Assert.AreEqual(-19f, DropY(world, high.Uid), "and keeps it while it stands");
+        Assert.IsNull(world.Pickup(high.Uid, Battle, 400, 86), "out of reach from the floor");
+
+        Run(world, 1); // the flame goes
+        Assert.AreEqual(86f, DropY(world, high.Uid));
+        Assert.AreEqual(86f, DropY(world, low.Uid), "the floor drop stays");
+        Assert.AreEqual(86f, Mesos(world, 400, -50).Y, "a later drop falls through where the platform was");
+        Assert.IsNotNull(world.Pickup(high.Uid, Battle, 400, 86), "picked up from the floor");
+    }
+
+    [TestMethod]
+    public void BodyDeath_DropsOnThePlatformsFall()
+    {
+        using var assets = LedgeAssets();
+        var (world, body) = ArrivedFight(assets);
+        Run(world, 700);
+        var high = Mesos(world, 400, -19);
+        KillAt(world, body);
+        Assert.AreEqual(86f, DropY(world, high.Uid));
+    }
+
+    // Net play: a client who enters after the platforms went gets the drop on the floor, and the server lets him take it there.
+    [TestMethod]
+    public void Loopback_LateEntrant_GetsTheFallenDropOnTheFloor()
+    {
+        const System.Reflection.BindingFlags priv = System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic;
+        using var assets = LedgeAssets();
+        using var server = new GameServer(_ => { }, assets.Dir, 0);
+        server.Start();
+        using var host = new NetClient(_ => { });
+        host.Connect("127.0.0.1", server.Port);
+        host.SendState(Battle, 10, 86, Net.ActStand, 0, false);
+        Assert.IsTrue(host.SendDropItem(ItemData.EyeOfFire, 1, "etc", sacrifice: true));
+        Assert.AreEqual(Body, WaitSpawn(host).Mob);
+
+        var mobs = (MobWorld)typeof(GameServer).GetField("_mobs", priv)!.GetValue(server)!;
+        object mobLock = typeof(GameServer).GetField("_mobLock", priv)!.GetValue(server)!;
+        lock (mobLock) Run(mobs, 700);
+        host.SendState(Battle, 400, -19, Net.ActStand, 0, false);
+        Assert.IsTrue(host.SendDropMesos(5));
+        var dropped = WaitDrop(host);
+        Assert.AreEqual(-19f, dropped.Y, "on the standing platform");
+        lock (mobLock) Run(mobs, 500); // the flame goes
+
+        using var late = new NetClient(_ => { });
+        late.Connect("127.0.0.1", server.Port);
+        late.SendState(Battle, 400, 86, Net.ActStand, 0, false);
+        var seen = WaitDrop(late);
+        Assert.AreEqual((dropped.Uid, 400f, 86f), (seen.Uid, seen.X, seen.Y));
+        late.SendPickup(seen.Uid);
+        var take = WaitDrop(late);
+        Assert.AreEqual((false, seen.Uid, late.PlayerId), (take.Spawn, take.Uid, take.Taker));
+    }
+
+    private static DropEvent WaitDrop(NetClient client)
+    {
+        for (int i = 0; i < 500; i++)
+        {
+            if (client.TryTakeDrop(out var e)) return e;
+            Thread.Sleep(10);
+        }
+        Assert.Fail("timed out waiting for a drop event");
+        throw new InvalidOperationException("unreachable");
+    }
+
     // The arrival tick, shared by the fight tests: sacrifice, summon, one 1 s tick.
     private static (MobWorld world, Mob body) ArrivedFight(TempAssets assets)
     {

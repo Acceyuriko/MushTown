@@ -14,7 +14,7 @@ public partial class MushTownGame
     private static readonly Color SettingsMuted = new(64, 83, 74);
     private static readonly Color SettingsLight = new(236, 247, 237);
 
-    private int _bgmAtOpen, _sfxAtOpen;
+    private int _bgmAtOpen, _sfxAtOpen, _skillSfxAtOpen;
     private readonly List<Slider> _sliders = new();
     private bool _ratesSaveFailed;
     private SettingsPage _settingsPage;
@@ -61,6 +61,7 @@ public partial class MushTownGame
         RaisePanel(PanelId(Feature.Settings));
         _bgmAtOpen = _bgm.Volume;
         _sfxAtOpen = _sfxVol;
+        _skillSfxAtOpen = _skillSfxVol;
     }
 
     internal void CloseSettings()
@@ -72,9 +73,8 @@ public partial class MushTownGame
 
     private void CancelSettings()
     {
-        bool changed = _bgm.Volume != _bgmAtOpen || _sfxVol != _sfxAtOpen;
-        SetVolume(true, _bgmAtOpen);
-        SetVolume(false, _sfxAtOpen);
+        bool changed = _bgm.Volume != _bgmAtOpen || _sfxVol != _sfxAtOpen || _skillSfxVol != _skillSfxAtOpen;
+        (_bgm.Volume, _sfxVol, _skillSfxVol) = (_bgmAtOpen, _sfxAtOpen, _skillSfxAtOpen);
         if (changed) SaveSettings(); // the sliders save on let go, so save the restored values
         CloseSettings();
     }
@@ -235,15 +235,13 @@ public partial class MushTownGame
         card.Add(new Label("Volume", _settingsLay.Get("pageInset", 18), _settingsLay.Get("pageHeadingY", 11),
             _settingsLay.Get("headingPx", 17))
         { Tint = SettingsInk });
-        Add("BGM", _settingsLay.Get("bgmY", 54), true);
-        Add("Normal SFX", _settingsLay.Get("sfxY", 116), false);
+        Add("BGM", _settingsLay.Get("bgmY", 42), () => _bgm.Volume, value => _bgm.Volume = value);
+        Add("Normal SFX", _settingsLay.Get("sfxY", 96), () => _sfxVol, value => _sfxVol = value);
+        Add("Skill SFX", _settingsLay.Get("skillSfxY", 150), () => _skillSfxVol, value => _skillSfxVol = value);
         body.AddChild(card);
 
-        void Add(string label, int top, bool bgm)
-        {
-            int Volume() => bgm ? _bgm.Volume : _sfxVol;
-            AddSettingsSlider(card, label, top, () => $"{Volume()}%", () => Volume(), value => SetVolume(bgm, value), SaveSettings);
-        }
+        void Add(string label, int top, Func<int> volume, Action<int> set) =>
+            AddSettingsSlider(card, label, top, () => $"{volume()}%", () => volume(), set, SaveSettings);
     }
 
     private void AddSettingsSlider(GameObject card, string label, int top, Func<string> text,
@@ -267,11 +265,5 @@ public partial class MushTownGame
         });
         track.Add(slider);
         card.AddChild(track);
-    }
-
-    private void SetVolume(bool bgm, int value)
-    {
-        if (bgm) _bgm.Volume = value;
-        else _sfxVol = value;
     }
 }

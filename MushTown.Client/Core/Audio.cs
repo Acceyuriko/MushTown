@@ -12,6 +12,8 @@ public partial class MushTownGame
     private readonly Dictionary<string, SoundEffect?> _enhanceSfx = new(); // the enhancement show sounds, read on first use
     private readonly Dictionary<string, (SoundEffect Effect, SoundEffectInstance Instance)> _enhanceLoops = new(); // the full-screen loops, held only while a show runs
     private int _sfxVol = 80;
+    private int _skillSfxVol = 80;
+    internal Action<string, int>? SfxAsked; // tests: every effect asked for and the volume it goes out with (a quiet game plays none)
     private string _settingsPath { get => _session.SettingsPath; set => _session.SettingsPath = value; }
     private GameSettings _settings = new();
 
@@ -27,6 +29,7 @@ public partial class MushTownGame
         _settings = GameSettings.Load(_settingsPath);
         _bgm.Volume = _settings.Bgm;
         _sfxVol = Math.Clamp(_settings.Sfx, 0, 100);
+        _skillSfxVol = Math.Clamp(_settings.SkillSfx, 0, 100);
     }
 
     private void SaveSettings()
@@ -35,6 +38,7 @@ public partial class MushTownGame
         {
             settings.Bgm = _bgm.Volume;
             settings.Sfx = _sfxVol;
+            settings.SkillSfx = _skillSfxVol;
         });
     }
 
@@ -56,10 +60,16 @@ public partial class MushTownGame
         GameLog($"bgm: {(_cashShopScene ? "Sound/BgmUI.img/CashShop" : inGame ? _mapSession.Map.Info.Bgm : "Sound/BgmUI.img/Title")}");
     }
 
-    internal void PlaySfx(string key)
+    internal void PlaySfx(string key) => PlayEffect(key, _sfxVol);
+
+    // A sound that comes from a skill (the cast, the swing of a skill, its hit): it follows the Skill SFX slider.
+    private void PlaySkillSfx(string key) => PlayEffect(key, _skillSfxVol);
+
+    private void PlayEffect(string key, int volume)
     {
+        SfxAsked?.Invoke(key, volume);
         if (_quiet || _shot.Path != null) return; // shots and quiet tests pose silent: no sfx blast (the music is guarded in the player)
-        _sfx[key].Play(_sfxVol / 100f, 0f, 0f);
+        _sfx[key].Play(volume / 100f, 0f, 0f);
     }
 
     // The cash shop preview jumps with its own mover: it uses the same sound

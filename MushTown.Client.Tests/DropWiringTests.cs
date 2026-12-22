@@ -540,6 +540,61 @@ public class DropWiringTests
         Assert.AreEqual(0, Field<List<SacrificeShadow>>(game, "_sacrificeShadows").Count, "no optimistic shadow for a send that never went out");
     }
 
+    // T-20261222214403: single player on the real battle map. A drop rests on a side platform while the flame stands; when
+    // the flame goes the view falls to the floor, to the same spot the local judge has, and Z finds it there. A floor drop
+    // does not move.
+    [TestMethod]
+    public void ZakumPlatformsGo_TheDropsOnThemFallToTheFloor()
+    {
+        const int battle = 280030000;
+        using var game = TestGame.Loaded("zakum-drop-fall.png", new CharaSlot { Name = "hero" });
+        TestGame.Call(game, "LoadQuestData");
+        TestGame.Call(game, "LoadBossParty");
+        TestGame.Call(game, "LoadMapData", battle);
+        TestGame.Call(game, "StartLocalWorld");
+        var world = TestGame.Get<MapSession>(game, "_mapSession").Local!;
+        Assert.IsTrue(world.TryAltarSacrifice(battle, 10, 86, "etc", ItemData.EyeOfFire, 1));
+        world.SummonBossBody(battle);
+        void TickUntilPlatforms(bool shown)
+        {
+            for (int i = 0; i < 800; i++)
+            {
+                world.Tick(100, new());
+                foreach (BossPlatformsEvent e in world.TakeEvents(new[] { typeof(BossPlatformsEvent) }))
+                {
+                    Assert.AreEqual(shown, e.Shown);
+                    TestGame.Call(game, "ApplyBossPlatforms", e);
+                    return;
+                }
+            }
+            Assert.Fail("the platforms did not change");
+        }
+        TickUntilPlatforms(true);
+
+        var mover = TestGame.Get<PlayerMover>(game, "_mover");
+        var drops = Field<Dictionary<int, DropArt>>(game, "_drops");
+        mover.X = -400;
+        mover.Y = -19;
+        TestGame.Call(game, "DropToGround", "use", 2000001, 1, null);
+        mover.X = 100;
+        mover.Y = 86;
+        TestGame.Call(game, "DropToGround", "use", 2000001, 1, null);
+        var (high, low) = (drops.Single(d => d.Value.X == -400), drops.Single(d => d.Value.X == 100).Value);
+        Assert.AreEqual(-19f, high.Value.Y, "on the standing platform");
+        foreach (var d in drops.Values) d.Update(0.5f); // both landed
+
+        TickUntilPlatforms(false);
+        Assert.AreEqual((86f, -19f, DropState.Falling), (high.Value.Y, high.Value.FromY, high.Value.State), "it falls from the platform to the floor");
+        Assert.AreEqual(world.DropsOn(battle).Single(d => d.Uid == high.Key).Y, high.Value.Y, "the judge has it at the same spot");
+        Assert.AreEqual((86f, DropState.Resting), (low.Y, low.State), "the floor drop does not move");
+
+        high.Value.Update(0.5f);
+        mover.X = -400;
+        mover.Y = 86;
+        Assert.AreEqual(high.Key, (int)TestGame.Call(game, "ZPickupTarget")!, "Z finds it on the floor");
+        Assert.IsNotNull(world.Pickup(high.Key, battle, -400, 86));
+    }
+
     // A put-back is not a sacrifice: with the ETC bag full, picking up one Eye while
     // standing inside the altar's box fails, the Eye goes back on the ground at our
     // feet, and the altar stays unfired (the offline judge only runs for a deliberate

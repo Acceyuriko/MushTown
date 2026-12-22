@@ -52,6 +52,9 @@ public class WorldRatesTests
         Assert.AreEqual(WorldRates.Default, old.Rates);
         Assert.AreEqual(10, old.Bgm);
         Assert.AreEqual(12, old.Sfx);
+        Assert.AreEqual(12, old.SkillSfx, "a file from before the Skill SFX slider keeps skill sounds as loud as they were");
+        assets.AddSettings("""{"Sfx":12,"SkillSfx":0}""");
+        Assert.AreEqual(0, GameSettings.Load(path).SkillSfx);
         assets.AddSettings("""{"ExpRate":25}""");
         Assert.AreEqual(new WorldRates(10, 25, 10), GameSettings.Load(path).Rates);
         assets.AddSettings("""{"Bgm":10,"Sfx":12,"MesoRate":2,"ExpRate":1,"DropRate":103}""");

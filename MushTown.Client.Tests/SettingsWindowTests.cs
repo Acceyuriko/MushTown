@@ -25,11 +25,13 @@ public class SettingsWindowTests
             var soundTab = Screen(Button(game, "Sound"));
             var ratesTab = Screen(Button(game, "World Rates"));
             Assert.AreEqual(soundTab, Screen(TestGame.Get<GameObject>(game, "_settingsSelection")));
-            CollectionAssert.AreEqual(new[] { "Volume", "BGM", "Normal SFX" }, PageLabels(game));
+            CollectionAssert.AreEqual(new[] { "Volume", "BGM", "Normal SFX", "Skill SFX" }, PageLabels(game));
+            CollectionAssert.AreEqual(new[] { "80%", "80%", "80%" }, PageValues(game), "skill sounds are on by default");
 
             Adjust(game, 0, high: false);
             Adjust(game, 1, high: true);
-            CollectionAssert.AreEqual(new[] { "0%", "100%" }, PageValues(game));
+            Adjust(game, 2, high: false);
+            CollectionAssert.AreEqual(new[] { "0%", "100%", "0%" }, PageValues(game));
             Click(game, "World Rates");
             CollectionAssert.Contains(PageLabels(game), "Meso");
             CollectionAssert.Contains(PageLabels(game), "EXP");
@@ -45,7 +47,7 @@ public class SettingsWindowTests
 
             Adjust(game, 0, high: true);
             Click(game, "Sound");
-            CollectionAssert.AreEqual(new[] { "0%", "100%" }, PageValues(game));
+            CollectionAssert.AreEqual(new[] { "0%", "100%", "0%" }, PageValues(game));
             Click(game, "World Rates");
             CollectionAssert.AreEqual(new[] { "5×–100×", RatesSaveNote, "100×", "10×", "10×" }, PageValues(game));
             Click(game, "Cancel");
@@ -53,11 +55,12 @@ public class SettingsWindowTests
             var saved = GameSettings.Load(path);
             Assert.AreEqual(80, saved.Bgm);
             Assert.AreEqual(80, saved.Sfx);
+            Assert.AreEqual(80, saved.SkillSfx);
             Assert.AreEqual(new WorldRates(100, 10, 10), saved.Rates);
 
             game.OpenSettings();
             Sync(game);
-            CollectionAssert.AreEqual(new[] { "80%", "80%" }, PageValues(game));
+            CollectionAssert.AreEqual(new[] { "80%", "80%", "80%" }, PageValues(game));
             Assert.AreEqual(soundTab, Screen(TestGame.Get<GameObject>(game, "_settingsSelection")));
         }
         finally { File.Delete(path); }
@@ -89,7 +92,7 @@ public class SettingsWindowTests
             Assert.AreEqual(100, GameSettings.Load(path).Bgm);
             game.OpenSettings();
             Sync(game);
-            CollectionAssert.AreEqual(new[] { "100%", "80%" }, PageValues(game));
+            CollectionAssert.AreEqual(new[] { "100%", "80%", "80%" }, PageValues(game));
 
             Adjust(game, 0, high: false);
             TestGame.Call(game, "CloseEscLayer");
@@ -117,7 +120,7 @@ public class SettingsWindowTests
             var frame = Frame(game);
             var track = Screen(Tracks(game)[0]);
             SceneOf(game).Click(track.Right - 1, track.Center.Y);
-            CollectionAssert.AreEqual(new[] { "100%", "80%" }, PageValues(game));
+            CollectionAssert.AreEqual(new[] { "100%", "80%", "80%" }, PageValues(game));
             Assert.AreEqual(80, GameSettings.Load(path).Bgm);
 
             TestGame.Call(game, "ApplyLayout");
@@ -125,13 +128,32 @@ public class SettingsWindowTests
             Assert.AreNotSame(frame, Frame(game));
             var rebuiltTrack = Screen(Tracks(game)[0]);
             TestGame.Call(game, "UpdateSettingsDrag", false, rebuiltTrack.Left, rebuiltTrack.Center.Y);
-            CollectionAssert.AreEqual(new[] { "100%", "80%" }, PageValues(game));
+            CollectionAssert.AreEqual(new[] { "100%", "80%", "80%" }, PageValues(game));
             Assert.AreEqual(80, GameSettings.Load(path).Bgm);
 
             SceneOf(game).Click(rebuiltTrack.Left, rebuiltTrack.Center.Y);
             Assert.AreEqual(80, GameSettings.Load(path).Bgm);
             Click(game, "World Rates");
             Assert.AreEqual(0, GameSettings.Load(path).Bgm);
+        }
+        finally { File.Delete(path); }
+    }
+
+    [TestMethod]
+    public void SkillSfxSliderAtZero_IsSavedAndStillOffAfterARestart()
+    {
+        string path = Path.GetTempFileName();
+        try
+        {
+            using (var game = Setup(path))
+            {
+                Adjust(game, 2, high: false);
+                Click(game, "Confirm");
+            }
+            var saved = GameSettings.Load(path);
+            Assert.AreEqual((80, 80, 0), (saved.Bgm, saved.Sfx, saved.SkillSfx));
+            using var restarted = Setup(path);
+            CollectionAssert.AreEqual(new[] { "80%", "80%", "0%" }, PageValues(restarted));
         }
         finally { File.Delete(path); }
     }

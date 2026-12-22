@@ -325,8 +325,21 @@ public partial class MushTownGame
         string shotName = Path.GetFileNameWithoutExtension(_shot.Path) ?? "";
         if (_shot.Screen == null && shotName.StartsWith("pet-", StringComparison.Ordinal)) PosePetShot(shotName);
         if (_shot.Screen == null && shotName == "drop-z") PoseDropZ();
+        if (_shot.Screen == null && shotName.StartsWith("zakum-drop-", StringComparison.Ordinal)) PoseZakumDrops(shotName);
         RunShotAi();
         SnapCamera();
+    }
+
+    // zakum-drop-up / zakum-drop-fall (with --map 280030000; T-20261222214403): two drops on side platforms and one on the
+    // floor while the platforms stand; -fall then takes the platforms away through the real handler and lets the drops land.
+    private void PoseZakumDrops(string shotName)
+    {
+        ApplyBossPlatforms(new BossPlatformsEvent(_mapSession.Id, true));
+        var spots = new (int Uid, float X, float Y)[] { (9201, -400f, -19f), (9202, 400f, -113f), (9203, 150f, 86f) };
+        foreach (var s in spots) ApplyDropSpawn(s.Uid, s.X, s.Y, s.X, s.Y, "use", DropKind.Item, 2000001, 1, 0, false, null, 0);
+        if (shotName != "zakum-drop-fall") return;
+        ApplyBossPlatforms(new BossPlatformsEvent(_mapSession.Id, false));
+        foreach (var d in _drops.Values) d.Update(DropArt.FallMs / 1000f);
     }
 
     // The stage of a shot that casts in a lock: "rope" hangs on the rope or ladder at --at (its x, the --at height), "swing" has the swing on (the attack lock holds the pose).

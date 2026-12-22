@@ -913,6 +913,7 @@ public sealed class MobWorld
         revived.FacingRight = false;
         AddMob(revived);
         fight.FlameEnded(revived.Uid);
+        DropsFall(fight.Map);
         FightSpawn(revived);
     }
 
@@ -1399,6 +1400,7 @@ public sealed class MobWorld
                 _altarSummoned.Remove(m.Map);
                 Events.Raise(new BossStateEvent(m.Map, m.MobId, 0));
                 Events.Raise(new BossPlatformsEvent(m.Map, false)); // the fight is over: the side platforms go down with the flame
+                DropsFall(m.Map);
                 foreach (int uid in fight.FightUids())
                 {
                     var owned = LiveByUid(uid);
@@ -1506,7 +1508,7 @@ public sealed class MobWorld
             Uid = _uids.NextDrop(),
             Map = map,
             X = cx,
-            Y = LandY(data.Footholds, cx, y),
+            Y = SceneMath.LandY(DropGround(map), cx, y),
             Kind = kind,
             Id = id,
             Count = count,
@@ -1525,11 +1527,18 @@ public sealed class MobWorld
         return drop;
     }
 
-    // Drop landing height: the first ground at or below the kill, else the
-    // kill height itself (a void drop fades where it fell).
-    private static float LandY(List<FootholdItem> fh, float x, float y)
+    // The ground a drop can rest on: the Zakum side platforms are there only while the fight's flame stands.
+    private List<FootholdItem> DropGround(int map) =>
+        map == ZakumPlatforms.Map && FightOf(map)?.FlameAlive != true
+            ? _maps[map].Footholds.Where(f => f.Layer != ZakumPlatforms.Layer).ToList()
+            : _maps[map].Footholds;
+
+    // The side platforms are gone: the drops that lay on them fall to the ground below. The clients move their own
+    // views by the same rule when the BossPlatformsEvent arrives (GameMobs.SyncPlatforms).
+    private void DropsFall(int map)
     {
-        var g = SceneMath.GroundBelow(fh, (int)Math.Floor(x), (int)Math.Ceiling(y));
-        return g == null ? y : SceneMath.FootholdY(g, (int)Math.Floor(x));
+        var ground = DropGround(map);
+        foreach (var d in _drops.Live<GroundDrop>())
+            if (d.Map == map) d.Y = SceneMath.LandY(ground, d.X, d.Y);
     }
 }

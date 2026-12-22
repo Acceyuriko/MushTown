@@ -25,7 +25,6 @@ internal sealed class MapSession : Component
     // only while the fight's flame stands (BossPlatformsEvent). They are captured
     // at Commit and taken out of the live lists at once (hidden), put back by
     // SetPlatforms(true). Other maps never capture (the lists stay the map's own).
-    internal const int ZakumChaosMap = 280030000;
     private List<FootholdItem>? _platformFootholds;
     private List<ObjItem>? _platformObjs;
     private bool _platformsShown; // the captured segments are in the live lists right now (from the file: true until Commit hides them)
@@ -40,10 +39,10 @@ internal sealed class MapSession : Component
         _platformFootholds = null;
         _platformObjs = null;
         _platformsShown = false;
-        if (mapId == ZakumChaosMap)
+        if (mapId == ZakumPlatforms.Map)
         {
-            _platformFootholds = map.Footholds.Where(f => f.Layer == 5).ToList();
-            _platformObjs = map.Objs.Where(o => o.Layer == 5 && o.Image.Contains("foothold/")).ToList();
+            _platformFootholds = map.Footholds.Where(f => f.Layer == ZakumPlatforms.Layer).ToList();
+            _platformObjs = map.Objs.Where(o => o.Layer == ZakumPlatforms.Layer && o.Image.Contains("foothold/")).ToList();
             _platformsShown = true; // they came from the file standing
             SetPlatforms(false); // normally there are no side platforms (user decision): hidden until the flame stands
         }
