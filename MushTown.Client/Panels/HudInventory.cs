@@ -303,17 +303,18 @@ public partial class MushTownGame
             PlaySfx("click");
             return;
         }
-        if (online && !_network.SendDropItem(id, count, kind, piece?.Enhance, sacrifice: true)) return; // send failed: bag stays
+        bool eyeThrow = piece == null && cashPiece == null && AltarSacrificeLooks(kind, id, count);
+        if (online && !eyeThrow && !_network.SendDropItem(id, count, kind, piece?.Enhance, sacrifice: true)) return; // send failed: bag stays
         bool removed = kind == "equip" ? Inventory.RemovePiece(chara, uid)
             : cashPiece != null ? Inventory.RemoveCashPiece(chara, uid) : Inventory.Remove(chara, kind, id, count);
         if (!removed) return;
         if (cashPiece != null) PetEquipment.TakeOffGear(chara, cashPiece); // the pet leaves alone: its equipment stays with the character
         _hand.Return();
-        if (online && AltarSacrificeLooks(kind, id, count)) SpawnSacrificeShadow(id, _mover.X, _mover.Y); // optimistic (T-20261221230603); the refused real drop replaces it
-        if (!online)
+        if (eyeThrow) StartEyeThrow(kind, id, count); // the normal throw plays first; judged on landing (GameDrops.ResolveEyeLanding)
+        else if (!online)
         {
             if (cashPiece != null) DropCashToGround(cashPiece);
-            else DropToGround(kind, id, count, piece, judgeAltar: true);
+            else DropToGround(kind, id, count, piece);
         }
         SaveChara();
         LogEvent($"dropped {_items[id].Name} x{count}");

@@ -25,6 +25,16 @@ public partial class MushTownGame
             SpawnSacrificeShadow(ItemData.EyeOfFire, altar.X, SceneMath.FootholdY(ground, altar.X));
             _sacrificeShadows[^1].ElapsedMs = SacrificeShadow.FadeMs * (100 - eyePct) / 100f;
         }
+        if (_shot.EyeThrow && _mapSession.Reactors.Count > 0) // the staged Eye mid-throw (the live fade starts only when it lands)
+        {
+            var altar = _mapSession.Reactors[0].Reactor;
+            var ground = SceneMath.GroundBelow(_mapSession.Map.Footholds, altar.X, altar.Y)
+                ?? throw new InvalidDataException("--eyethrow: no ground under the altar");
+            var o = new GameObject();
+            float gy = SceneMath.FootholdY(ground, altar.X);
+            _eyeThrows.Add(o.Add(new EyeThrow { Tab = "etc", ItemId = ItemData.EyeOfFire, Count = 1, FromX = altar.X, FromY = gy, X = altar.X, Y = gy, ElapsedMs = DropArt.FallMs / 2f }));
+            _world.AddChild(o);
+        }
         if (_shot.Screen == "settingsrates") _mapSession.Local!.Rates = WorldRates.Default;
         if (_shot.Job != 0) { _save ??= new SaveData(); (_save.Slots[_slot] ??= DemoChara()).Job = _shot.Job; } // --job on a stat shot: the demo plays that class
         if (_shot.CdSkip > 0) _save!.Slots[_slot]!.AbilityLines = new List<AbilityLine> { new() { Kind = AbilityKind.CooldownSkip, Value = _shot.CdSkip, Grade = PotentialGrade.Legendary } };

@@ -84,6 +84,48 @@ public sealed class ZakumBossFightTests
         Assert.AreEqual(3, late.Stage);
     }
 
+    // 201/172's gates (T-20261222100913): hp 99 (the body at or below 99%), the 11 s
+    // interval since the last cast, and the 5000 live-statue limit. A refused call
+    // starts no interval.
+    [TestMethod]
+    public void Fight_StatueCast_Gates()
+    {
+        var fight = new BossFight(Battle, Body, 42, armsAlive: 8, Pool);
+        Assert.IsFalse(fight.TryCastStatues(0, Pool, 0), "above 99%: no cast");
+        Assert.IsTrue(fight.TryCastStatues(0, Pool * 98 / 100, 0), "at or below 99%: cast");
+        Assert.IsFalse(fight.TryCastStatues(BossFight.StatueIntervalMs - 1, Pool * 98 / 100, 0), "inside the interval since the last cast");
+        Assert.IsTrue(fight.TryCastStatues(BossFight.StatueIntervalMs, Pool * 98 / 100, 0), "the interval over: cast again");
+        Assert.IsFalse(fight.TryCastStatues(BossFight.StatueIntervalMs * 2, Pool * 98 / 100, BossFight.StatueLimit), "at the live limit: no cast");
+        Assert.IsTrue(fight.TryCastStatues(BossFight.StatueIntervalMs * 2, Pool * 98 / 100, BossFight.StatueLimit - 1),
+            "one under the limit casts (the refused call at the limit started no interval)");
+    }
+
+    // The attack-2 statue-call clock (T-20261222100913): stage 1 never calls (no HP
+    // poll, whatever the body's HP); stage 2's start opens the clock, each call lands
+    // StatueCallDelayMs after it starts (callSkillWithData), then one every cooltime;
+    // the calls run on in stage 3 — there is no <20% gate.
+    [TestMethod]
+    public void Fight_StatueCalls_StartInStage2_AndRunOnInStage3()
+    {
+        var fight = new BossFight(Battle, Body, 42, armsAlive: 1, Pool);
+        Assert.IsFalse(fight.StatueCastDue(0), "stage 1: no statue calls");
+        fight.ObserveBodyHp(Pool / 2); // 50%: stage 1, under the 99 line
+        fight.TickClock(60000);
+        Assert.IsFalse(fight.StatueCastDue(0), "stage 1 still never calls");
+        fight.ArmDown(0);
+        Assert.IsTrue(fight.SettleArmDeaths(), "stage 2 opens the attack-2 clock");
+        Assert.IsFalse(fight.StatueCastDue(0), "the first call is in flight");
+        fight.TickClock(BossFight.StatueCallDelayMs - 1);
+        Assert.IsFalse(fight.StatueCastDue(0), "the 500 ms delay has not run out");
+        fight.TickClock(1);
+        Assert.IsTrue(fight.StatueCastDue(0), "the first cast lands");
+        Assert.IsTrue(fight.ObserveBodyHp(Pool / 10)); // stage 3
+        fight.TickClock(BossFight.Attack2CooltimeMs);
+        Assert.IsFalse(fight.StatueCastDue(0), "the next call starts at the cooltime");
+        fight.TickClock(BossFight.StatueCallDelayMs);
+        Assert.IsTrue(fight.StatueCastDue(0), "stage 3 casts too");
+    }
+
     // A settled arm death comes back RegenMs later on the fight clock. Once one
     // arm has regenerated, all eight down later never clicks stage 2 (the
     // T-20261220213447 review tightened the rule; stage 2 inside-it regen not
@@ -420,22 +462,45 @@ public sealed class ZakumBossFightTests
         Assert.IsTrue(world.Lives.Any(m => m.Uid == body.Uid), "the body fights on");
     }
 
-    // The body's MobSkill 201/172: below the hp-99 threshold its ten statues step
-    // out once (twice each listed id); a slain statue rests nowhere (no replant).
+    // The body's MobSkill 201/172 (T-20261222100913): not an hp-99 poll and not one-shot.
+    // Stage 1 never summons, whatever the HP; stage 2 (all arms down) opens the attack-2
+    // calls — first cast 500 ms in — and the statues stand still (Speed 0: the crash
+    // regression) and stay dead when slain.
     [TestMethod]
-    public void Statues_SummonOnceBelow99_AndStayDead()
+    public void Statues_Mode2Attack2Calls_StandStillAndStayDead()
     {
         using var assets = ZakumAssets();
         var (world, body) = ArrivedFight(assets);
-        Assert.AreEqual(0, world.Lives.Count(m => m.MobId is >= 8800111 and <= 8800115), "no statues at full HP");
-        body.Hp = Pool * 98 / 100; // below the 99 threshold
-        var tick = world.Tick(100, new());
-        var statues = tick.Spawns.Where(s => s.Mob is >= 8800111 and <= 8800115).ToList();
+        body.Hp = Pool * 98 / 100; // under the 99 gate, but stage 1 has no statue calls
+        for (int i = 0; i < 300; i++) world.Tick(100, new()); // 30 s in stage 1
+        Assert.AreEqual(0, world.Lives.Count(m => m.MobId is >= 8800111 and <= 8800115), "stage 1: no statues (no HP poll)");
+
+        for (int id = 8800103; id <= 8800110; id++)
+            KillAt(world, world.Lives.Single(m => m.MobId == id));
+        world.Tick(100, new()); // the settle clicks stage 2
+        Assert.AreEqual(2, world.FightOf(Battle)!.Stage);
+        Assert.AreEqual(0, world.Lives.Count(m => m.MobId is >= 8800111 and <= 8800115), "the first call lands 500 ms after stage 2 opens");
+        var statues = new List<MobWorld.Spawn>();
+        for (int i = 0; i < 6; i++) statues.AddRange(world.Tick(100, new()).Spawns.Where(s => s.Mob is >= 8800111 and <= 8800115));
         Assert.AreEqual(10, statues.Count);
         for (int id = 8800111; id <= 8800115; id++)
             Assert.AreEqual(2, statues.Count(s => s.Mob == id), $"statue {id} twice");
-        Assert.IsTrue(world.FightOf(Battle)!.StatuesSummoned);
-        Assert.AreEqual(0, world.Tick(100, new()).Spawns.Count(s => s.Mob is >= 8800111 and <= 8800115), "one-shot: no second wave");
+
+        // The crash regression: spawned statues do not walk (Speed 0) — positions hold
+        // over 10 s of ticks and no Move rides them to the clients.
+        var placed = world.Lives.Where(m => m.MobId is >= 8800111 and <= 8800115).Select(m => (m.Uid, m.X, m.Y)).ToList();
+        Assert.IsTrue(placed.Count > 0 && placed.All(p => world.Lives.Single(m => m.Uid == p.Uid).Speed == 0), "statues spawn with Speed 0");
+        for (int i = 0; i < 100; i++)
+        {
+            var tick = world.Tick(100, new());
+            Assert.IsFalse(tick.Moves.Any(mv => placed.Any(p => p.Uid == mv.Uid)), "no statue Move rides the wire");
+        }
+        foreach (var p in placed)
+        {
+            var now = world.Lives.Single(m => m.Uid == p.Uid);
+            Assert.AreEqual(p.X, now.X, "the statue stands where it was planted");
+            Assert.AreEqual(p.Y, now.Y);
+        }
 
         var statue = world.Lives.First(m => m.MobId == 8800111);
         KillAt(world, statue);
@@ -443,20 +508,43 @@ public sealed class ZakumBossFightTests
         Assert.AreEqual(9, world.Lives.Count(m => m.MobId is >= 8800111 and <= 8800115), "the slain statue stays slain");
     }
 
-    // Stage 3 takes the arms only (the statues stay, the arms never regenerate);
-    // the body's death takes everything.
+    // In stage 2 with the body still over 99% the attack-2 calls cast nothing; the
+    // next call after the body crosses the line casts the ten.
     [TestMethod]
-    public void Stage3StatuesStay_BodyDeathTakesAll()
+    public void Statues_Above99InStage2_NoCastUntilTheLine()
+    {
+        using var assets = ZakumAssets();
+        var (world, body) = ArrivedFight(assets); // the body at full HP
+        for (int id = 8800103; id <= 8800110; id++)
+            KillAt(world, world.Lives.Single(m => m.MobId == id));
+        world.Tick(100, new()); // stage 2
+        for (int i = 0; i < 10; i++) world.Tick(100, new()); // the first call lands and is refused
+        Assert.AreEqual(0, world.Lives.Count(m => m.MobId is >= 8800111 and <= 8800115), "above 99%: the call casts nothing");
+        body.Hp = Pool * 98 / 100;
+        for (int i = 0; i < 310; i++) world.Tick(100, new()); // the next call, a cooltime later
+        Assert.AreEqual(10, world.Lives.Count(m => m.MobId is >= 8800111 and <= 8800115), "under the line at the next call: the ten step out");
+    }
+
+    // Stage 3 takes the arms only (the statues stay, the arms never regenerate), the
+    // attack-2 calls cast a second wave there, and the body's death takes everything.
+    [TestMethod]
+    public void Stage3StatuesStay_CastAgain_BodyDeathTakesAll()
     {
         using var assets = ZakumAssets();
         var (world, body) = ArrivedFight(assets);
-        body.Hp = Pool * 98 / 100;
-        world.Tick(100, new()); // statues out
+        for (int id = 8800103; id <= 8800110; id++)
+            KillAt(world, world.Lives.Single(m => m.MobId == id));
+        world.Tick(100, new()); // stage 2
+        body.Hp = Pool * 98 / 100; // under the 99 gate before the first call lands
+        for (int i = 0; i < 6; i++) world.Tick(100, new()); // the first cast lands
+        Assert.AreEqual(10, world.Lives.Count(m => m.MobId is >= 8800111 and <= 8800115), "first wave in stage 2");
         body.Hp = Pool / 5;
         world.Tick(100, new()); // stage 3
         Assert.AreEqual(3, world.FightOf(Battle)!.Stage);
         Assert.AreEqual(0, world.Lives.Count(m => m.MobId is >= 8800103 and <= 8800110), "the arms let go");
         Assert.AreEqual(10, world.Lives.Count(m => m.MobId is >= 8800111 and <= 8800115), "the statues fight on");
+        for (int i = 0; i < 310; i++) world.Tick(100, new()); // past the next 30 s call
+        Assert.AreEqual(20, world.Lives.Count(m => m.MobId is >= 8800111 and <= 8800115), "a second wave casts in stage 3 (no <20% gate, not one-shot)");
         for (int i = 0; i < 250; i++) world.Tick(100, new()); // past any regen: the arms never return
         Assert.AreEqual(0, world.Lives.Count(m => m.MobId is >= 8800103 and <= 8800110));
 

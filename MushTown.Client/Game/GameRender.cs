@@ -89,6 +89,8 @@ public partial class MushTownGame
         }
         foreach (var s in _sacrificeShadows)
             dropDraws.Add(((int)Math.Floor(s.Y), ActorLayer.Drop, () => DrawSacrificeShadow(s)));
+        foreach (var t in _eyeThrows)
+            dropDraws.Add(((int)Math.Floor(t.Y), ActorLayer.Drop, () => DrawEyeThrow(t)));
         foreach (var a in _mapSession.NpcArts)
             draws.Add((a.Spawn.Cy, ActorLayer.Npc, () => DrawNpc(a)));
         foreach (var s in _effects.Summons)

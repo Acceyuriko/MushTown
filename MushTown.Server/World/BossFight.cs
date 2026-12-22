@@ -25,9 +25,13 @@ namespace MushTown.Server;
 // when arms come back inside it: it runs until the body reaches 20%. At stage 3 the
 // world takes every arm and petrified mob away (ClearArms) and nothing regenerates.
 //
-// The statues: the body's WZ MobSkill 201/172 lists 8800111..8800115 twice each at
-// an hp-99 threshold. StatuesDue reads the threshold off the body's HP; the world
-// summons the ten once and remembers their uids here (the body's death takes them).
+// The statues: the body's WZ MobSkill 201/172 lists 8800111..8800115 twice each. The
+// skill is onlyFsm (the body calls it from its attack 2: cooltime 30000, delay 500),
+// gated on the body's HP <= 99%, an 11 s interval since the last cast, and fewer than
+// 5000 statues alive — and it can cast again (no summonOnce in WZ). StatueCastDue is
+// that call chain's clock; TryCastStatues is the gate. When the FSM picks attack 2 is
+// not in WZ: the selection rule below is ours (T-20261220213449 will own the body's
+// attack choice and must reuse this same entry, never a second summon path).
 //
 // Before the body exists the fight waits (T-20261221213322, user decision 2026-12-21,
 // shortened to 1 s by T-20261221230603: the Eye fades on the ground 1 s, then the
@@ -42,6 +46,14 @@ public sealed class BossFight
     // unverified (the wiki says ~15 s); this is the project's value, from the ticket.
     public const int RegenMs = 20000;
 
+    // The statues' call chain (WZ, body info/attack/2 + MobSkill 201/172): attack 2's
+    // cooltime and its callSkillWithData delay, then 201/172's own interval (seconds)
+    // and limit (statues alive at once; 5000 is never reached, it reads as unlimited).
+    public const int Attack2CooltimeMs = 30000;
+    public const int StatueCallDelayMs = 500;
+    public const int StatueIntervalMs = 11000;
+    public const int StatueLimit = 5000;
+
     public int Map { get; }
     public int MobId { get; } // the body's mob id (the map's BossMobId)
     public int BodyUid { get; private set; } // the body's live uid: the one mob of the fight (0 while awaiting)
@@ -50,7 +62,6 @@ public sealed class BossFight
     public long BodyMaxHp { get; private set; }
     public int PendingMs { get; private set; } // ms until the body is planted (0 = in)
     public long NowMs { get; private set; } // this fight's clock: ticks since the body arrived (regen deadlines read it)
-    public bool StatuesSummoned { get; private set; } // the 201/172 ten have stepped out (one-shot)
     public bool AnyRegenerated { get; private set; } // some arm has come back at least once: stage 2 can no longer click
 
     // One arm's place in the fight: its live mob uid while it stands, the petrified
@@ -68,6 +79,10 @@ public sealed class BossFight
     private readonly ArmSlot[] _arms;
     private readonly List<int> _pendingDowns = new(); // arm deaths not yet settled (this tick's)
     private readonly List<int> _statueUids = new();
+    private long _nextStatueCallMs = -1; // next attack-2 statue call on this clock (-1 = the attack-2 clock has not started)
+    private long _statueCallAtMs = -1; // a started call lands its gates this many ms in (-1 = none in flight)
+    private long _lastStatueCastMs; // when 201/172 last actually cast (the interval gate)
+    private bool _hasStatueCast;
 
     public BossFight(int map, int mobId, int bodyUid, int armsAlive, long bodyMaxHp, int pendingMs = 0)
     {
@@ -231,15 +246,43 @@ public sealed class BossFight
         _pendingDowns.Clear();
     }
 
-    // The body's MobSkill 201/172 threshold (hp 99 in WZ): the ten statues are due
-    // once the body falls to it. The skill's interval/limit meanings are unverified;
-    // the summon is one-shot — the listed ten, once (StatuesSummoned remembers).
-    public bool StatuesDue(long hp) => !StatuesSummoned && BodyMaxHp > 0 && hp * 100 <= BodyMaxHp * 99;
+    // The one statue-summon entry: 201/172's three gates at the moment the body's
+    // attack 2 calls it — the body at or below 99% HP, at least StatueIntervalMs since
+    // the last cast, and fewer than StatueLimit statues alive. A cast that passes is
+    // remembered (its moment starts the interval); a refused call changes nothing.
+    public bool TryCastStatues(long nowMs, long bodyHp, int liveStatues)
+    {
+        if (BodyMaxHp <= 0) return false;
+        if (bodyHp * 100 > BodyMaxHp * 99) return false;
+        if (_hasStatueCast && nowMs - _lastStatueCastMs < StatueIntervalMs) return false;
+        if (liveStatues >= StatueLimit) return false;
+        _hasStatueCast = true;
+        _lastStatueCastMs = nowMs;
+        return true;
+    }
+
+    // The world's per-tick statue clock: true on the tick a cast passes its gates (the
+    // world plants the ten). The selection rule is OURS, not WZ (when the FSM picks
+    // attack 2 is server logic WZ does not carry; T-20261220213449 owns the body's
+    // attacks and must drive this same entry): stage 2's start opens the attack-2
+    // clock with a first call at once, then one call every Attack2CooltimeMs; each
+    // call is gated StatueCallDelayMs after it starts (callSkillWithData). The calls
+    // run on in stage 3 — there is no stage gate on the skill, only the three gates
+    // above (landing in stage 3 is how the statues are still there under 20%).
+    public bool StatueCastDue(int liveStatues)
+    {
+        if (Stage < 2) return false;
+        if (_nextStatueCallMs < 0) _nextStatueCallMs = NowMs;
+        if (_statueCallAtMs < 0 && NowMs >= _nextStatueCallMs) _statueCallAtMs = NowMs + StatueCallDelayMs;
+        if (_statueCallAtMs < 0 || NowMs < _statueCallAtMs) return false;
+        _statueCallAtMs = -1;
+        _nextStatueCallMs = NowMs + Attack2CooltimeMs;
+        return TryCastStatues(NowMs, BodyHp, liveStatues);
+    }
 
     public void AddStatue(int uid) => _statueUids.Add(uid);
     public void RemoveStatue(int uid) => _statueUids.Remove(uid);
     public bool IsStatue(int uid) => _statueUids.Contains(uid);
-    public void MarkStatuesSummoned() => StatuesSummoned = true;
 
     // Every mob uid the fight owns besides the body (standing arms, petrified
     // regens, statues): the body's death takes them all away with it.

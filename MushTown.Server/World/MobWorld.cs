@@ -287,8 +287,8 @@ public sealed class MobWorld
             if (fight.Stage < 3)
             {
                 foreach (int slot in fight.DueRegens()) RegenArm(fight, slot);
-                if (fight.StatuesDue(body.Hp)) SummonStatues(fight);
             }
+            if (fight.StatueCastDue(fight.StatueUids.Count)) SummonStatues(fight); // the body's attack-2 statue calls (BossFight): mode 2 starts them, they run on in stage 3
         }
         _inTick = false;
         return new TickEvents(strikes, moves, hurts, spawns, takes);
@@ -783,9 +783,12 @@ public sealed class MobWorld
         FightSpawn(arm);
     }
 
-    // The body's MobSkill 201/172 threshold crossed: its ten statues (the WZ list,
-    // twice each) step onto the ground around it. One-shot, at the project's offsets
-    // (WZ lists no fixedPos for 201/172).
+    // The body's attack 2 called MobSkill 201/172 and its gates passed (BossFight.
+    // StatueCastDue): the listed ten statues (twice each) step onto the ground around
+    // it, at the project's offsets (WZ lists no fixedPos for 201/172). Repeatable —
+    // the next attack-2 call casts again. The statues never walk (Speed 0, like the
+    // arms): their data speed would wander them (Aggro 0) and the clients have no
+    // move action for the fly-only ones — the crash this fixes (T-20261222100913).
     private void SummonStatues(BossFight fight)
     {
         var data = _maps[fight.Map];
@@ -797,11 +800,11 @@ public sealed class MobWorld
                 ?? throw new InvalidDataException($"map {fight.Map}: no ground under statue {StatueMobIds[i]} at x {sx}");
             float sy = SceneMath.FootholdY(ground, (int)sx);
             var statue = Plant(_uids.NextMob(), StatueMobIds[i], fight.Map, sx, sy, _assets.Mob(StatueMobIds[i]));
+            statue.Speed = 0;
             AddMob(statue);
             fight.AddStatue(statue.Uid);
             FightSpawn(statue);
         }
-        fight.MarkStatuesSummoned();
     }
 
     // One of the fight body's arms died: no grave, no ordinary drops — the arm's WZ
@@ -1281,7 +1284,7 @@ public sealed class MobWorld
             if (armSlot >= 0) { ArmDownAndPetrify(fight, armSlot, m); return; } // no grave, no ordinary drops: the petrified regen takes its place
             int petrifiedSlot = fight.PetrifiedSlotOf(m.Uid);
             if (petrifiedSlot >= 0) { fight.PetrifiedKilled(petrifiedSlot); return; } // no grave either: the regen clock brings the arm back on time
-            if (fight.IsStatue(m.Uid)) { fight.RemoveStatue(m.Uid); return; } // statues rest nowhere: the summon was one-shot
+            if (fight.IsStatue(m.Uid)) { fight.RemoveStatue(m.Uid); return; } // a slain statue stays slain: the next attack2 summon brings fresh ones (repeatable, not one-shot)
         }
         int ms = m.Boss ? BossRespawnMs : RespawnMs;
         _graves.Add(new Grave { Map = m.Map, Mob = m.MobId, X = m.HomeX, Y = m.HomeY, MsLeft = ms, Due = GraveReplants });

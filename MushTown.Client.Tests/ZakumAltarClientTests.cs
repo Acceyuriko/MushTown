@@ -89,4 +89,29 @@ public sealed class ZakumAltarClientTests
         Assert.AreEqual(0, session.Map.Reactors.Count);
         Assert.AreEqual(0, session.Reactors.Count);
     }
+
+    // The fly-only statues (8800112..8800115) have no move action (8800113: fly,
+    // attack1, hit1, die1 — its idle is fly): a Move onto the view, a bind on it, and a
+    // missing action outright fall back to the idle frames instead of throwing
+    // (the statue-wander crash, T-20261222100913).
+    [TestMethod]
+    public void FlyOnlyStatue_MoveBindAndMissingAction_FallBackToIdle()
+    {
+        using var game = GameInBattleMap();
+        TestGame.Call(game, "ApplySpawn", 900060, 8800113, 100f, 86f, 1000L, 1000L);
+        var art = TestGame.Get<Dictionary<int, MobArt>>(game, "_mobs")[900060];
+        var fly = art.Data.Actions.Single(a => a.Name == "fly").Frames;
+        Assert.AreEqual("fly", art.Action, "spawned on its fly idle");
+
+        TestGame.Call(game, "ApplyMove", 900060, 130f, 86f, true); // a moved place asks for move
+        Assert.AreEqual("move", art.Action, "the pose name stays move, so ApplyMove does not re-ask every tick");
+        Assert.AreSame(fly, art.Frames, "no move action: the idle frames play");
+
+        art.SetBound(true); // this mob has hit1: the bind takes it without throwing
+        Assert.IsTrue(art.Bound);
+        art.SetBound(false);
+
+        art.SetAction("stand"); // missing outright: the idle frames, no throw
+        Assert.AreSame(fly, art.Frames, "a missing action falls back to the idle frames");
+    }
 }

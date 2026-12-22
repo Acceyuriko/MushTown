@@ -753,6 +753,7 @@ public partial class MushTownGame : Game
         MobArt.CollectDead(_mobs, _world, _markStacks, _mobDots);
         DropArt.CollectDead(_drops, _world);
         CollectDeadShadows();
+        ResolveLandedEyes(); // a landed Eye throw starts its altar flow (judge/shadow) before the draw
         PoolSweep.CollectDead(_numbers, _world, _numberPool);
         _effects.CollectDead();
         if (_mover.JumpSfx) PlaySfx("jump");

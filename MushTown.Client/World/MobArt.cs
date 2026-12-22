@@ -125,9 +125,20 @@ public sealed class MobArt : Component
             Console.WriteLine($"spineboss mob {Mob}: no action '{action}', {result}");
     }
 
-    private List<MobFrame> FramesOf(string action) =>
-        Data.Actions.FirstOrDefault(a => a.Name == action)?.Frames
-            ?? throw new InvalidDataException($"mob {Mob} has no {action} action");
+    // The requested action's frames, with the Spine path's fallback (SetSpineAction):
+    // a mob without the action (the fly-only statues have no move) plays its idle
+    // instead of throwing — a Move or a bind on such a mob must not crash the game
+    // (T-20261222100913, the statue-wander crash). The idle itself resolves to an
+    // action the mob has (stand/move/fly by Data.Idle, else its first action).
+    private List<MobFrame> FramesOf(string action)
+    {
+        var frames = Data.Actions.FirstOrDefault(a => a.Name == action)?.Frames;
+        if (frames != null) return frames;
+        frames = Data.Actions.FirstOrDefault(a => a.Name == Idle)?.Frames;
+        if (frames != null) return frames;
+        return Data.Actions.FirstOrDefault()?.Frames
+            ?? throw new InvalidDataException($"mob {Mob} has no actions at all");
+    }
 
     // Bound: the mob freezes on the first frame of its hit action (the one picture these mobs have, 300 ms); free again: the idle.
     // A dead mob keeps its death: the game calls SetBound(false) before it plays die1 (GameMobs.ApplyHit).
@@ -340,4 +351,22 @@ public sealed class SacrificeShadow : Component
         ElapsedMs += dt * 1000f;
         if (ElapsedMs >= FadeMs) Owner.Dead = true;
     }
+}
+
+// One Eye of Fire on its way down (T-20261222100913): a deliberate bag drop that looks
+// like an altar sacrifice first plays the normal drop throw (the Falling pop from the
+// feet to the ground below, FallMs like every drop); only on landing does the altar
+// flow start — the judge eats it and the shadow fades, or it lands as an ordinary drop.
+// Local only: in no drop dict, nobody can pick it up during the flight.
+public sealed class EyeThrow : Component
+{
+    public string Tab = "";
+    public int ItemId;
+    public int Count;
+    public float FromX, FromY; // the feet it popped from
+    public float X, Y; // where it lands (the ground below the feet, clamped to the VR)
+    public float ElapsedMs;
+    public bool Landed => ElapsedMs >= DropArt.FallMs;
+
+    public override void Update(float dt) => ElapsedMs += dt * 1000f;
 }

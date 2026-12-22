@@ -402,16 +402,20 @@ public class DropWiringTests
     }
 
     // Offline on the Chaos battle map: dropping one Eye with the feet inside the altar's
-    // event box pays one Eye from the bag, leaves nothing on the ground, and marks the
-    // altar fired in the local world (the DropToGround judge the server path mirrors).
+    // event box pays one Eye from the bag at once, but the altar flow waits for the
+    // throw to land (T-20261222100913): the Eye pops and spins down first, and only the
+    // landing is judged — eaten (shadow fading, altar marked) or, once the altar has
+    // fired, landed as an ordinary drop where it fell.
     [TestMethod]
     public void AltarDrop_OfflineInTheBox_EatsOneEyeAndMarksTheAltar()
     {
         const int battle = 280030000;
         var chara = new CharaSlot { Name = "hero" };
         Assert.IsTrue(Inventory.Add(chara, "etc", ItemData.EyeOfFire, 2));
-        using var game = NewGame(chara, battle);
-        Field<Dictionary<int, ItemData>>(game, "_items")[ItemData.EyeOfFire] = new ItemData { ItemId = ItemData.EyeOfFire, Name = "Eye of Fire" };
+        using var game = TestGame.Loaded("altar-drop.png", chara);
+        TestGame.Call(game, "LoadQuestData");
+        TestGame.Call(game, "LoadBossParty");
+        TestGame.Call(game, "LoadMapData", battle); // the real map: footholds, VR and the altar comp the throw gate reads
         TestGame.Call(game, "StartLocalWorld");
         var mover = TestGame.Get<PlayerMover>(game, "_mover");
         mover.X = 10;
@@ -421,7 +425,119 @@ public class DropWiringTests
 
         Assert.AreEqual(1, Inventory.Count(chara, "etc", ItemData.EyeOfFire), "the sacrifice took one Eye");
         Assert.AreEqual(0, Field<Dictionary<int, DropArt>>(game, "_drops").Count, "no ground pile");
-        Assert.IsTrue(TestGame.Get<MapSession>(game, "_mapSession").Local!.AltarSummoned(battle));
+        var throws = Field<List<EyeThrow>>(game, "_eyeThrows");
+        Assert.AreEqual(1, throws.Count, "the Eye is on its way down first (the normal throw)");
+        Assert.IsFalse(throws[0].Landed, "still in the air: nothing judged yet");
+        Assert.IsFalse(TestGame.Get<MapSession>(game, "_mapSession").Local!.AltarSummoned(battle), "the altar has not fired before landing");
+
+        throws[0].Update(0.5f); // 500 ms: past the 400 ms throw
+        TestGame.Call(game, "ResolveLandedEyes");
+        Assert.IsTrue(TestGame.Get<MapSession>(game, "_mapSession").Local!.AltarSummoned(battle), "the landing fired the altar");
+        Assert.AreEqual(0, throws.Count, "the throw is spent");
+        Assert.AreEqual(1, Field<List<SacrificeShadow>>(game, "_sacrificeShadows").Count, "the eaten Eye fades on the ground");
+
+        // The altar has fired: a second Eye lands as an ordinary drop where it fell.
+        game.DropFromBag(chara, "etc", ItemData.EyeOfFire, 1);
+        Assert.AreEqual(1, throws.Count, "the second Eye throws too");
+        throws[0].Update(0.5f);
+        TestGame.Call(game, "ResolveLandedEyes");
+        var drops = Field<Dictionary<int, DropArt>>(game, "_drops");
+        Assert.AreEqual(1, drops.Count, "the refused Eye is a ground drop");
+        Assert.AreEqual(DropState.Resting, drops.Values.Single().State, "at rest where it landed (no second throw)");
+    }
+
+    // A thrown Eye that lands with no world to judge it (the local world stopped
+    // mid-flight, no link either) goes back to the bag instead of vanishing
+    // (T-20261222100913 rework P2-1). SaveChara is a no-op in this shot-path env, so
+    // only the bag count is asserted here.
+    [TestMethod]
+    public void AltarDrop_LandedWithNoWorld_EyeBackToBag()
+    {
+        var chara = new CharaSlot { Name = "hero" };
+        Assert.IsTrue(Inventory.Add(chara, "etc", ItemData.EyeOfFire, 2));
+        using var game = TestGame.Loaded("altar-refund-noworld.png", chara);
+        TestGame.Call(game, "LoadQuestData");
+        TestGame.Call(game, "LoadBossParty");
+        TestGame.Call(game, "LoadMapData", 280030000);
+        TestGame.Call(game, "StartLocalWorld");
+        var mover = TestGame.Get<PlayerMover>(game, "_mover");
+        mover.X = 10;
+        mover.Y = 86;
+        game.DropFromBag(chara, "etc", ItemData.EyeOfFire, 1);
+        var throws = Field<List<EyeThrow>>(game, "_eyeThrows");
+        Assert.AreEqual(1, Inventory.Count(chara, "etc", ItemData.EyeOfFire), "the throw paid one Eye out of the bag");
+        Assert.AreEqual(1, throws.Count, "the Eye is on its way down");
+
+        TestGame.Get<MapSession>(game, "_mapSession").StopLocal(); // the world stops mid-flight
+        throws[0].Update(0.5f);
+        TestGame.Call(game, "ResolveLandedEyes");
+
+        Assert.AreEqual(2, Inventory.Count(chara, "etc", ItemData.EyeOfFire), "no world to judge: the Eye is back in the bag");
+        Assert.AreEqual(0, throws.Count, "the throw is spent");
+        Assert.AreEqual(0, Field<Dictionary<int, DropArt>>(game, "_drops").Count, "nothing landed on the ground");
+    }
+
+    // Drops cleared while an Eye is still in flight (map change, disconnect): the
+    // in-flight Eye has nowhere to land, so clearing refunds it to the bag
+    // (T-20261222100913 rework P2-1).
+    [TestMethod]
+    public void AltarDrop_ClearedMidFlight_EyeBackToBag()
+    {
+        var chara = new CharaSlot { Name = "hero" };
+        Assert.IsTrue(Inventory.Add(chara, "etc", ItemData.EyeOfFire, 2));
+        using var game = TestGame.Loaded("altar-refund-clear.png", chara);
+        TestGame.Call(game, "LoadQuestData");
+        TestGame.Call(game, "LoadBossParty");
+        TestGame.Call(game, "LoadMapData", 280030000);
+        TestGame.Call(game, "StartLocalWorld");
+        var mover = TestGame.Get<PlayerMover>(game, "_mover");
+        mover.X = 10;
+        mover.Y = 86;
+        game.DropFromBag(chara, "etc", ItemData.EyeOfFire, 1);
+        var throws = Field<List<EyeThrow>>(game, "_eyeThrows");
+        Assert.AreEqual(1, Inventory.Count(chara, "etc", ItemData.EyeOfFire), "the throw paid one Eye out of the bag");
+        Assert.AreEqual(1, throws.Count, "the Eye is on its way down");
+
+        TestGame.Call(game, "ClearDrops"); // still in the air: never landed
+
+        Assert.AreEqual(2, Inventory.Count(chara, "etc", ItemData.EyeOfFire), "cleared mid-flight: the Eye is back in the bag");
+        Assert.AreEqual(0, throws.Count, "no throw survives the clear");
+    }
+
+    // Online, the Eye lands but the send dies (the socket broke between the
+    // Connected check and the write): SendDropItem returns false and the Eye goes
+    // back to the bag instead of vanishing (T-20261222100913 rework P2-1). The
+    // socket is swapped for a closed one under the client, so the write fails
+    // deterministically while Connected (the read-loop flag) still reads true.
+    [TestMethod]
+    public void AltarDrop_SendFailsOnLanding_EyeBackToBag()
+    {
+        var chara = new CharaSlot { Name = "hero" };
+        Assert.IsTrue(Inventory.Add(chara, "etc", ItemData.EyeOfFire, 2));
+        using var game = TestGame.Loaded("altar-refund-sendfail.png", chara);
+        TestGame.Call(game, "LoadQuestData");
+        TestGame.Call(game, "LoadBossParty");
+        TestGame.Call(game, "LoadMapData", 280030000);
+        TestGame.Call(game, "StartLocalWorld");
+        using var host = new FakeHost();
+        Field<NetworkSession>(game, "_network").Client = host.Client;
+        var mover = TestGame.Get<PlayerMover>(game, "_mover");
+        mover.X = 10;
+        mover.Y = 86;
+        game.DropFromBag(chara, "etc", ItemData.EyeOfFire, 1); // online altar drop: the throw starts, nothing on the wire yet
+        var throws = Field<List<EyeThrow>>(game, "_eyeThrows");
+        Assert.AreEqual(1, Inventory.Count(chara, "etc", ItemData.EyeOfFire), "the throw paid one Eye out of the bag");
+        Assert.AreEqual(1, throws.Count, "the Eye is on its way down");
+
+        var dead = new TcpClient();
+        dead.Close();
+        typeof(NetClient).GetField("_tcp", BindingFlags.NonPublic | BindingFlags.Instance)!.SetValue(host.Client, dead);
+        throws[0].Update(0.5f);
+        TestGame.Call(game, "ResolveLandedEyes");
+
+        Assert.AreEqual(2, Inventory.Count(chara, "etc", ItemData.EyeOfFire), "send failed on landing: the Eye is back in the bag");
+        Assert.AreEqual(0, throws.Count, "the throw is spent");
+        Assert.AreEqual(0, Field<List<SacrificeShadow>>(game, "_sacrificeShadows").Count, "no optimistic shadow for a send that never went out");
     }
 
     // A put-back is not a sacrifice: with the ETC bag full, picking up one Eye while

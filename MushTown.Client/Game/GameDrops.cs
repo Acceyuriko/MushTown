@@ -12,6 +12,7 @@ public partial class MushTownGame
     private static readonly string[] MesoImages = Enumerable.Range(0, MesoArt.Ids.Length).Select(MesoArt.Image).ToArray();
     private readonly Dictionary<int, CashPiece> _localCashDrops = new();
     private readonly List<SacrificeShadow> _sacrificeShadows = new(); // eaten offerings still fading on the ground (T-20261221230603)
+    private readonly List<EyeThrow> _eyeThrows = new(); // Eyes on their way down: judged on landing (T-20261222100913)
 
     private void ClearDrops()
     {
@@ -19,6 +20,9 @@ public partial class MushTownGame
         _drops.Clear();
         foreach (var s in _sacrificeShadows) _world.RemoveChild(s.Owner);
         _sacrificeShadows.Clear();
+        foreach (var t in _eyeThrows) RefundEyeThrow(t); // an Eye still in flight has nowhere to land (map change, disconnect): back to the bag, saved
+        foreach (var t in _eyeThrows) _world.RemoveChild(t.Owner);
+        _eyeThrows.Clear();
         _pickupSent.Clear();
     }
 
@@ -187,12 +191,101 @@ public partial class MushTownGame
         }
     }
 
+    // One Eye of Fire leaving the bag toward an altar (T-20261222100913): it first plays
+    // the normal drop throw — popped from the feet, spinning down to the ground below
+    // (the server drop's own landing math) — and only on landing does the altar flow
+    // start (ResolveEyeLanding): judged, eaten, and fading as a shadow, or an ordinary
+    // ground drop. Local only: in no drop dict, unpickable in flight.
+    private void StartEyeThrow(string tab, int id, int count)
+    {
+        var map = _mapSession.Map;
+        float landX = Math.Clamp(_mover.X, map.Info.VrLeft, map.Info.VrRight);
+        var ground = SceneMath.GroundBelow(map.Footholds, (int)Math.Floor(landX), (int)Math.Ceiling(_mover.Y));
+        float landY = ground == null ? _mover.Y : SceneMath.FootholdY(ground, (int)Math.Floor(landX));
+        var o = new GameObject();
+        _eyeThrows.Add(o.Add(new EyeThrow { Tab = tab, ItemId = id, Count = count, FromX = _mover.X, FromY = _mover.Y, X = landX, Y = landY }));
+        _world.AddChild(o);
+    }
+
+    // The throw in flight: the same pop as a Falling drop (DrawDrop) — from the feet to
+    // the landing point over FallMs with the 40 px arc, two turns of spin.
+    private void DrawEyeThrow(EyeThrow t)
+    {
+        var tex = _textures[_items[t.ItemId].Image];
+        float k = Math.Min(1f, t.ElapsedMs / DropArt.FallMs);
+        float x = MathHelper.Lerp(t.FromX, t.X, k);
+        float y = MathHelper.Lerp(t.FromY, t.Y, k) - 40f * MathF.Sin(MathF.PI * k);
+        var centre = new Vector2(tex.Width / 2f, tex.Height / 2f);
+        _spriteBatch.Draw(tex,
+            new Vector2(x - _camera.X, y - _camera.Y - tex.Height / 2f), null, Color.White,
+            k * MathF.PI * 4f, centre, 1f, SpriteEffects.None, 0f);
+    }
+
+    // Landed Eyes are judged (the sweep beside CollectDeadShadows): the throw is over,
+    // the altar flow starts now.
+    private void ResolveLandedEyes()
+    {
+        for (int i = _eyeThrows.Count - 1; i >= 0; i--)
+        {
+            var t = _eyeThrows[i];
+            if (!t.Landed) continue;
+            _eyeThrows.RemoveAt(i);
+            _world.RemoveChild(t.Owner);
+            ResolveEyeLanding(t);
+        }
+    }
+
+    // One landed Eye: does the altar take it here? Offline the local world judges at the
+    // landing point (a hit fires the fight's wait and the shadow fades; a refusal lands
+    // it as an ordinary resting drop where it fell). Online the wire goes out now, with
+    // the sacrifice flag when the landing looks like the altar's; the server judges with
+    // its sighting of the sender then, and a hit shows our shadow (a refused real drop
+    // replaces it, ApplyDropSpawn). No world to judge or send into (the link dropped, or
+    // the local world stopped mid-flight): the Eye goes back to the bag, saved — never
+    // eaten by a missing judge (T-20261222100913 rework).
+    private void ResolveEyeLanding(EyeThrow t)
+    {
+        if (_network.Client != null && _network.Client.Connected)
+        {
+            bool looks = AltarLooksAt(t.Tab, t.ItemId, t.Count, t.X, t.Y);
+            if (!_network.SendDropItem(t.ItemId, t.Count, t.Tab, null, sacrifice: looks))
+            {
+                RefundEyeThrow(t); // the send died mid-flight: the Eye goes back to the bag
+                return;
+            }
+            if (looks) SpawnSacrificeShadow(t.ItemId, t.X, t.Y);
+            return;
+        }
+        if (_mapSession.Local == null) { RefundEyeThrow(t); return; } // no link and no local world: back to the bag
+        if (_mapSession.Local.TryAltarSacrifice(_mapSession.Id, t.X, t.Y, t.Tab, t.ItemId, t.Count))
+        {
+            // The fired altar starts the boss fight's wait (T-20261220213446): the
+            // local world plants the body 1 s later (T-20261221230603), its spawn and
+            // stage-1 BossState arriving with that tick like every local spawn (the
+            // stage is stored, then the spawn wears it — see ApplyBossState).
+            _mapSession.Local.SummonBossBody(_mapSession.Id);
+            SpawnSacrificeShadow(t.ItemId, t.X, t.Y); // the eaten Eye fades on the ground while the body waits
+            return;
+        }
+        var drop = _mapSession.Local.DropItem(_mapSession.Id, t.X, t.Y, t.Tab, DropKind.Item, t.ItemId, t.Count);
+        DrainDrops(_mapSession.Local);
+        if (_drops.TryGetValue(drop.Uid, out var art)) { art.State = DropState.Resting; art.SpawnMs = 0; art.Rotation = 0; } // it already landed: rest where it fell
+    }
+
+    // An Eye whose throw cannot be judged or sent (link dropped, local world stopped,
+    // drops cleared in flight) goes back to the bag instead of vanishing, and the bag
+    // count is saved right away — the throw already paid it out at bag-drop time.
+    private void RefundEyeThrow(EyeThrow t)
+    {
+        if (_save?.Slots[_slot] is { } chara) Inventory.Add(chara, t.Tab, t.ItemId, t.Count);
+        SaveChara();
+    }
+
     // The eaten offering still lies on the ground 1 s fading (T-20261221230603; the
-    // altar-reactor fade of T-20261221213322 is gone): the judge eats the Eye the same
-    // beat it leaves the bag, so without this shadow the drop would vanish at once.
-    // Offline the judge is synchronous; online the sacrificer shows it on a guess and
-    // the refused real drop replaces it (ApplyDropSpawn). Other clients get no signal
-    // until the body arrives and fades in. Local only, never pickupable.
+    // altar-reactor fade of T-20261221213322 is gone): the judge eats the Eye the beat
+    // its throw lands (ResolveEyeLanding), so without this shadow the landed Eye would
+    // vanish at once. Other clients get no signal until the body arrives and fades in.
+    // Local only, never pickupable.
     private void SpawnSacrificeShadow(int itemId, float x, float y)
     {
         var o = new GameObject();
@@ -228,33 +321,27 @@ public partial class MushTownGame
         return false;
     }
 
-    // Would this bag drop feed an altar judge on this map (the same item, count and box
-    // the server checks)? The online shadow's gate.
-    private bool AltarSacrificeLooks(string tab, int id, int count)
+    // Would a drop of this item/count at this point feed an altar judge on this map (the
+    // same item, count and box the server checks)? The Eye throw's landing gate.
+    private bool AltarLooksAt(string tab, int id, int count, float x, float y)
     {
         if (tab != "etc") return false;
         foreach (var r in _mapSession.Reactors)
-            if (r.Reactor.ItemId == id && r.Reactor.Count == count && r.Reactor.Contains(_mover.X, _mover.Y)) return true;
+            if (r.Reactor.ItemId == id && r.Reactor.Count == count && r.Reactor.Contains(x, y)) return true;
         return false;
     }
 
+    // Would a deliberate bag drop feed an altar judge (at the dropper's feet, where its
+    // throw starts)? The Eye throw's start gate.
+    private bool AltarSacrificeLooks(string tab, int id, int count) =>
+        AltarLooksAt(tab, id, count, _mover.X, _mover.Y);
+
     // One item of this game's own bag on the local ground. A dropped piece stays on its drop, so whoever picks it up gets the same piece back.
-    // Only a deliberate bag drop passes judgeAltar: the offline local world then judges
-    // the altar the same way the server does, and a fired sacrifice leaves no ground
-    // drop (the bag already paid for it). A put-back of a pickup the bag could not take
-    // lands again even inside the altar's box, unjudged.
-    private void DropToGround(string tab, int id, int count, EquipPiece? piece, bool judgeAltar = false)
+    // Altar sacrifices never come through here: a deliberate Eye drop starts an EyeThrow
+    // instead (HudInventory.DropFromBag) and is judged on landing. A put-back of a pickup
+    // the bag could not take lands again even inside the altar's box, unjudged.
+    private void DropToGround(string tab, int id, int count, EquipPiece? piece)
     {
-        if (judgeAltar && _mapSession.Local!.TryAltarSacrifice(_mapSession.Id, _mover.X, _mover.Y, tab, id, count))
-        {
-            // The fired altar starts the boss fight's wait (T-20261220213446): the
-            // local world plants the body 1 s later (T-20261221230603), its spawn and
-            // stage-1 BossState arriving with that tick like every local spawn (the
-            // stage is stored, then the spawn wears it — see ApplyBossState).
-            _mapSession.Local.SummonBossBody(_mapSession.Id);
-            SpawnSacrificeShadow(id, _mover.X, _mover.Y); // the eaten Eye fades on the ground while the body waits
-            return;
-        }
         var drop = _mapSession.Local!.DropItem(_mapSession.Id, _mover.X, _mover.Y, tab, DropKind.Item, id, count, state: piece?.Enhance?.Encode()); // the state is for a replay after a map change
         DrainDrops(_mapSession.Local);
         _drops[drop.Uid].Piece = piece;
