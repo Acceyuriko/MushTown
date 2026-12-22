@@ -14,9 +14,9 @@ namespace MushTown.Skills;
 //   must blow it up. Mist Eruption picks only started mists (WaitMs 0). Who was latest: the mist used to form after the ball landed (attack frame 540 ms + the ball's flight, 275 ms at 200 px, up to ~750 ms at
 //   the 450 range, + one tick for the hit + one tick of wait = ~1015 ms and later), the action (WZ flameHaze: 90+90+90+270+120) ends at 660 ms. So the mist now forms AT THE CAST, where the ball is thrown
 //   to (the nearest mob's feet, locked at the cast like the ball; the caster's feet when no mob is ahead) and starts at Flame Haze's attack frame (540 ms, no extra tick: the server ticks every 100 ms and a cast arrives between two ticks, so the wait ends at the 6th tick, 600 ms at the latest), before the
-//   action ends (660 ms). Poison Mist's own cast keeps its attack frame + one tick. It does not wait for the ball and does not need a hit. None of Flame Haze's dot, damage or special numbers are used. The DoT (Mist Eruption's +%, Burning Magic's time) is the caster's.
-//   The cast numbers of the zone (Drain counts the mobs round the caster) are the caster's place, not the mist's. The wall of Ignite does not make it. 未核实: the server does not scale the action by the
-//   caster's attack speed (like every attack-frame wait here), so a very fast caster can still be earlier than 600 ms.
+//   action ends (660 ms). The client plays the action shorter at a faster attack speed (660 ms x StatTables.DelayScale: 412 ms at stage 10), so the wait is never longer than that time less one tick (MistWaitMs; the stage rides the Build). Poison Mist's own cast keeps its attack frame + one tick. It does not wait for the ball and does not need a hit. None of Flame Haze's dot, damage or special numbers are used. The DoT (Mist Eruption's +%, Burning Magic's time) is the caster's.
+//   The cast numbers of the zone (Drain counts the mobs round the caster) are the caster's place, not the mist's. The wall of Ignite does not make it. The ball and its judge still wait the unscaled attack frame,
+//   like every attack-frame wait here.
 //   Needs: Poison Mist's node, loaded in the cast (the mist is made in the cast, OnCast).
 [ServerSkill(WzSkillData.FlameHaze)]
 internal sealed class FlameHazeServer : SkillBehavior
@@ -45,9 +45,13 @@ internal sealed class FlameHazeServer : SkillBehavior
         var mist = w.Wz(WzSkillData.PoisonMist); // loaded in the cast (Needs)
         var element = mist.Element();
         var cast = w.StartZone(c.Map, x, y, c.FacingRight, c.Rng, c.Build, mist, element, (int)mist.Value("damage", mist.MaxLevel), c.Attacker,
-            MobWorld.MakeDot(mist, element, c.Build, c.Rng, c.Map, c.Attacker, c.X, c.Y), (int)(mist.Value("time", mist.MaxLevel) * 1000), c.Wz.AttackDelayMs, 0).Cast;
+            MobWorld.MakeDot(mist, element, c.Build, c.Rng, c.Map, c.Attacker, c.X, c.Y), (int)(mist.Value("time", mist.MaxLevel) * 1000), MistWaitMs(c), 0).Cast;
         cast.CasterX = c.X;
         cast.CasterY = c.Y;
         return false; // the generic cast goes on: the ball and its judge
     }
+
+    // The attack frame, but no later than one server tick before the caster's action ends: the client plays the action shorter the faster the attack speed is (StatTables.DelayScale), and the zone starts on the first tick after the wait.
+    private static int MistWaitMs(CastContext c) =>
+        Math.Min(c.Wz.AttackDelayMs, (int)(c.Wz.Script.Sum(s => s.DelayMs) * StatTables.DelayScale(c.Build.Passive(StatTables.AttackSpeedKey))) - MobWorld.TickMs);
 }

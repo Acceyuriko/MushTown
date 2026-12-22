@@ -1,10 +1,12 @@
+using System.Text.Json;
 using MushTown.Shared;
 
 namespace MushTown.Tests;
 
 // The body action scripts (WZ Character 00002000.img/<action>): Poison Breath (poisonBreath: alert 2 for 180 ms, swingO2 0 for 240 ms, swingO2 2 for 360 ms), and the three
 // of the actions ticket T-20261120212041: Energy Bolt, Poison Mist and Elemental Adaptation, Flame Orb and Explosion of T-20261119195811, Flame Sweep of T-20261119195815,
-// and Mist Eruption of T-20261119195816, and Erda Nova of C9 (T-20261201163913) (the numbers below are the WZ steps; a negative WZ delay is before the attack frame).
+// and Mist Eruption of T-20261119195816, and Erda Nova of C9 (T-20261201163913) (the numbers below are the WZ steps; a negative WZ delay is before the attack frame), and Flame Haze, Creeping Toxin, Ifrit, Arcane Overdrive
+// and Maple World Goddess's Blessing (T-20261222221008).
 [TestClass]
 public class ActionScriptTests
 {
@@ -13,7 +15,7 @@ public class ActionScriptTests
     [TestMethod]
     public void EveryScriptStep_IsAKnownAction()
     {
-        var scripts = new[] { PoisonBreath, EnergyBolt, PoisonMist, ElementalAdaptation, FlameOrb, Explosion, FlameSweep, MistEruption, MeteorShower, MegiddoFlame, DotPunisher, PoisonNova, ElementalFury, PoisonChain, ManaOverload, EtherealForm, ErdaNova, ErdaShower, RopeLift };
+        var scripts = new[] { PoisonBreath, EnergyBolt, PoisonMist, ElementalAdaptation, FlameOrb, Explosion, FlameSweep, MistEruption, MeteorShower, MegiddoFlame, DotPunisher, PoisonNova, ElementalFury, PoisonChain, ManaOverload, EtherealForm, ErdaNova, ErdaShower, RopeLift, FlameHaze, CreepingToxin, Ifrit, ArcaneOverdrive, GoddessBlessing };
         foreach (var step in scripts.SelectMany(script => script))
         {
             Assert.IsTrue(Net.Actions.Contains(step.Action), step.Action);
@@ -70,11 +72,34 @@ public class ActionScriptTests
         new() { Action = "alert", Frame = 0, DelayMs = 150 },
     };
 
-    // Rope Lift's DKropeConnect0 (the first of its three names, the hook throw): alert 2 (120 ms). The client holds the pose for the whole hook flight itself.
+    // Rope Lift's three names, DKropeConnect0..2: the hook throw (alert 2, 120 ms), the rise (rope 0, 90 ms) and the landing (alert 0, 150 ms). The client holds the first two for the
+    // whole hook flight and rise itself.
     private static readonly List<ActionStep> RopeLift = new()
     {
         new() { Action = "alert", Frame = 2, DelayMs = 120 },
+        new() { Action = "rope", Frame = 0, DelayMs = 90 },
+        new() { Action = "alert", Frame = 0, DelayMs = 150 },
     };
+
+    // Flame Haze's flameHaze: swingO2 0 four times (90, 90, 90 and 270 ms) and stabO2 1 (120 ms); the attack frame is at 540 ms.
+    private static readonly List<ActionStep> FlameHaze = new()
+    {
+        new() { Action = "swingO2", Frame = 0, DelayMs = 90 },
+        new() { Action = "swingO2", Frame = 0, DelayMs = 90 },
+        new() { Action = "swingO2", Frame = 0, DelayMs = 90 },
+        new() { Action = "swingO2", Frame = 0, DelayMs = 270 },
+        new() { Action = "stabO2", Frame = 1, DelayMs = 120 },
+    };
+
+    // Three alert frames of the same time each: Creeping Toxin's poisonRegion, Ifrit's alert2, Arcane Overdrive's 5thArcanaOverride and Goddess's Blessing's 5thGoddessBless.
+    private static List<ActionStep> Alerts(int ms) => new()
+    {
+        new() { Action = "alert", Frame = 0, DelayMs = ms },
+        new() { Action = "alert", Frame = 1, DelayMs = ms },
+        new() { Action = "alert", Frame = 2, DelayMs = ms },
+    };
+
+    private static readonly List<ActionStep> CreepingToxin = Alerts(240), Ifrit = Alerts(200), ArcaneOverdrive = Alerts(240), GoddessBlessing = Alerts(210);
 
     // Erda Shower's 5thErdaShower: swingT1 1 (60 ms), swingT1 0 (420 ms), swingT1 2 (420 ms); the attack frame is at 0 ms.
     private static readonly List<ActionStep> ErdaShower = new()
@@ -98,6 +123,34 @@ public class ActionScriptTests
         new() { Action = "swingO2", Frame = 0, DelayMs = 240 },
         new() { Action = "swingO2", Frame = 2, DelayMs = 360 },
     };
+
+    // The exported skills hold the WZ steps (run `export`): the five casts of T-20261222221008, Rope Lift's three names and the child of Blink (alert2).
+    [TestMethod]
+    public void ExportedScripts_AreTheWzSteps()
+    {
+        var expected = new (int Id, List<ActionStep> Steps)[]
+        {
+            (WzSkillData.FlameHaze, FlameHaze), (WzSkillData.CreepingToxin, CreepingToxin), (WzSkillData.Ifrit, Ifrit), (WzSkillData.ArcaneOverdrive, ArcaneOverdrive),
+            (WzSkillData.MapleWorldGoddessBlessing, GoddessBlessing), (WzSkillData.RopeLift, RopeLift), (WzSkillData.BlinkFloat, Alerts(200)),
+        };
+        static string Text(IEnumerable<ActionStep> steps) => string.Join(" ", steps.Select(s => $"{s.Action}[{s.Frame}]{s.DelayMs}"));
+        var assets = AssetsDir();
+        foreach (var (id, steps) in expected)
+        {
+            int file = id == WzSkillData.BlinkFloat ? WzSkillData.Blink : id;
+            var wz = JsonSerializer.Deserialize<WzSkillData>(File.ReadAllText(Path.Combine(assets, "skill", "wz", $"{file}.json")))!;
+            var data = id == WzSkillData.BlinkFloat ? wz.Children.Single(c => c.SkillId == id) : wz;
+            Assert.AreEqual(Text(steps), Text(data.Script), $"skill {id}");
+        }
+    }
+
+    private static string AssetsDir()
+    {
+        for (var d = new DirectoryInfo(AppContext.BaseDirectory); d != null; d = d.Parent)
+            if (Directory.Exists(Path.Combine(d.FullName, "assets", "skill", "wz"))) return Path.Combine(d.FullName, "assets");
+        Assert.Inconclusive("no exported assets/ above the test output (run: dotnet run --project MushTown.Exporter -- export)");
+        return "";
+    }
 
     // The step on show follows the clock: a step lasts its time, the edges belong to the next step, and after the end the last step stays.
     [TestMethod]

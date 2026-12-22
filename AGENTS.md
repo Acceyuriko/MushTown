@@ -44,7 +44,8 @@ New-Item -ItemType SymbolicLink -Path .claude\skills -Target ..\.agents\skills
 
 ```sh
 dotnet build MushTown.sln                                  # 全量编译
-dotnet test MushTown.sln                                   # 跑单元测试
+pwsh scripts/test.ps1                                      # 编译并跑全部测试（省内存：两个测试工程先后跑、完整启动的测试类各占一个进程、不留编译进程）
+dotnet test MushTown.sln                                   # 跑单元测试（两个工程可能同时跑，客户端测试一个进程占几 GB）
 dotnet format MushTown.sln --exclude WzComparerR2          # 格式化（必须带排除：sln 含锁定的子模块工程）
 dotnet run --project MushTown.Exporter -- smoke [Data路径]   # WzLib 冒烟测试
 dotnet run --project MushTown.Exporter -- dump [路径] [深度]  # 看 Base 树的节点结构（缺路径=整棵树）

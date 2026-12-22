@@ -60,6 +60,8 @@ public static class SkillValidator
         foreach (var (childId, childSpec) in spec.Children)
         {
             var child = wz.Children.First(c => c.SkillId == childId);
+            if (childSpec.HasActionScript && child.Script.Count == 0)
+                throw new InvalidDataException($"skill {childId} has no action script{Rerun}");
             foreach (var part in childSpec.Early.Concat(childSpec.Late))
                 CheckPart(child, part);
         }

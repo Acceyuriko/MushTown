@@ -37,6 +37,11 @@ public class SkillValidatorTests
     }
 
     // A json that has everything the skill's spec and Validate ask for (no damage line: a skill whose cast art depends on the WZ damage is tested apart).
+    private static void Script(WzSkillData wz, int steps)
+    {
+        for (int i = 0; i < steps; i++) wz.Script.Add(new ActionStep { Action = Net.Actions[0], DelayMs = 100 });
+    }
+
     private static WzSkillData Complete(SkillDef def)
     {
         var spec = def.Export;
@@ -48,13 +53,14 @@ public class SkillValidatorTests
         }
         if (spec.RequiresBall || spec.SpecialGroups > 0) wz.BallFrames.Add("ball.png");
         if (spec.RequiresBall) wz.SpecialFrames.Add("special.png");
-        if (spec.HasActionScript) wz.Script.Add(new ActionStep { Action = Net.Actions[0], DelayMs = 100 });
+        if (spec.HasActionScript) Script(wz, def.Info.Id == WzSkillData.RopeLift ? 3 : 1); // Rope Lift's Validate asks for its three steps
         wz.HitFrames.AddRange(Art().Frames);
         wz.Art["hit"] = Art(); // Ignite's Validate asks for it
         Fill(wz, spec);
         foreach (var (childId, childSpec) in spec.Children)
         {
             var child = new WzSkillData { SkillId = childId };
+            if (childSpec.HasActionScript) Script(child, 1);
             Fill(child, childSpec);
             wz.Children.Add(child);
         }

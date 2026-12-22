@@ -409,6 +409,56 @@ public sealed class AirMovementTests
         Assert.IsTrue(mover.Y > -1000 && mover.Vy > 0);
     }
 
+    // Blink's alert2 at the start of the hover: the action and the frame of its steps (200 ms each), then the jump pose while the hover goes on.
+    private static readonly List<ActionStep> Alert2 = new()
+    {
+        new() { Action = "alert", Frame = 0, DelayMs = 200 },
+        new() { Action = "alert", Frame = 1, DelayMs = 200 },
+        new() { Action = "alert", Frame = 2, DelayMs = 200 },
+    };
+
+    [TestMethod]
+    public void BlinkHover_ShowsItsStepsFor600Ms_ThenTheJumpPose()
+    {
+        var (world, air, mover) = Rig();
+        mover.Ground = null;
+        mover.Y = 0;
+        air.Float(3f, 0f, 0f, action: "jump", holdByJump: false, hover: true, pose: Alert2);
+        var seen = new List<(string, int?)>();
+        for (int i = 0; i < 48; i++) // 800 ms
+        {
+            Run(world, mover, Keys(dir: i < 30 ? 0 : 1), 1); // the drift does not touch the pose
+            seen.Add((mover.Action, air.PoseStepFrame));
+        }
+        // frame n is (n + 1) x 16.7 ms after the cast
+        Assert.AreEqual(("alert", (int?)0), seen[5]); // 100 ms
+        Assert.AreEqual(("alert", (int?)1), seen[17]); // 300 ms
+        Assert.AreEqual(("alert", (int?)2), seen[29]); // 500 ms
+        Assert.AreEqual(("jump", (int?)null), seen[41]); // 700 ms
+        Assert.IsTrue(air.Floating);
+    }
+
+    // A hover that ends early (the held key let go, a ladder, a Mana Wave boost) drops the steps.
+    [TestMethod]
+    [DataRow("release")]
+    [DataRow("ladder")]
+    [DataRow("boost")]
+    public void BlinkHover_EndingEarly_DropsThePose(string how)
+    {
+        var (world, air, mover) = Rig();
+        mover.Ground = null;
+        mover.Y = 400;
+        air.Float(3f, 0f, 0f, action: "jump", holdByJump: false, hover: true, pose: Alert2);
+        Run(world, mover, Keys(dir: 1), 3);
+        Assert.AreEqual(0, air.PoseStepFrame);
+        if (how == "ladder") mover.Climb = Map().Ladders[0];
+        if (how == "boost") air.Boost(BoostSpeed);
+        Run(world, mover, Keys(), 1);
+        Assert.IsNull(air.PoseStepFrame);
+        Run(world, mover, Keys(), 3); // past the boost's own 30 ms of alert
+        Assert.AreEqual(how == "ladder" ? "ladder" : "jump", mover.Action);
+    }
+
     // Catching a ladder in a slow fall ends it as a landing.
     [TestMethod]
     public void Float_EndsAsLandedOnALadder()

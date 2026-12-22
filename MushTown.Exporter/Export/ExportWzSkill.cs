@@ -291,7 +291,7 @@ public static partial class Export
         if (node.Nodes["action"] is { } action)
             foreach (Wz_Node v in action.Nodes) data.Actions.Add(Text(v));
         if (data.Actions.Count > 0 && !spec.SkipAttackDelay) data.AttackDelayMs = ReadAttackDelay(chara, data.Actions[0]);
-        if (spec.HasActionScript) data.Script = ReadActionScript(chara, data.Actions[0]);
+        if (spec.HasActionScript) data.Script = data.Actions.SelectMany(a => ReadActionScript(chara, a)).ToList();
         data.ElemAttr = Text(node.Nodes["elemAttr"]);
         data.Invisible = node.Nodes["invisible"] != null;
         data.VSkill = Text(node.Nodes["vSkill"]) == "1"; // WZ vSkill 1 is a V skill that has levels; 2 is a boost skill (BoostSkill: a boost node adds to other skills): it has the level of its node but none in the Build

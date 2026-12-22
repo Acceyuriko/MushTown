@@ -281,7 +281,8 @@ public partial class MushTownGame : Game
             // Job screens pose the spine clip, not the char: --frame is the clip frame there.
             // The setup page always draws the stand1 doll, whatever --action says.
             string shotChar = _shot.Screen == "setup" ? "stand1" : _shot.Action;
-            if (_shot.Screen is not ("job" or "job2") && _shot.Frame >= _charas[(_shot.Skin ?? 0, shotChar)].Frames.Count)
+            // With --skill, --frame is the step of the skill's action script (Flame Haze has five), not a frame of --action.
+            if (_shot.Screen is not ("job" or "job2") && _shot.Skill == 0 && _shot.Frame >= _charas[(_shot.Skin ?? 0, shotChar)].Frames.Count)
                 throw new InvalidDataException($"action {shotChar} has no frame {_shot.Frame}");
             _mover.Action = _shot.Action;
             _combat.Frame = _shot.Frame;

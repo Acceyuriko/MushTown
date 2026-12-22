@@ -122,7 +122,7 @@ public partial class MushTownGame
     // Blink (WZ 400001007): the usual pay (hpCon 100 HP, cooldown 20 s) and then one of two moves. On the ground: a random spot on any floor
     // (BlinkRules.RandomLanding; no spot, no pay). In the air: no teleport; it hovers at once for the child's WZ time seconds
     // (AirMovement.Float hover: the height is held, the Left/Right drift moves it slowly, and letting a held direction key go ends it;
-    // see Blink.cs). It works mid-swing and on a ladder like Teleport (the landing leaves the ladder). The cast effect is the child's frames,
+    // see Blink.cs). The hover starts with the child's WZ action (alert2). It works mid-swing and on a ladder like Teleport (the landing leaves the ladder). The cast effect is the child's frames,
     // saved as this skill's effect; the server learns the new place first (the others see the effect there).
     private void CastBlink(WzSkillData wz)
     {
@@ -132,7 +132,7 @@ public partial class MushTownGame
             var child = wz.Children.Single(c => c.SkillId == WzSkillData.BlinkFloat);
             if (!TryPayWzSkill(wz)) return;
             int lv = WzLv(wz);
-            _air.Float(MushTown.Skills.Blink.FloatSeconds(child, lv), 0f, 0f, action: "jump", holdByJump: false, hover: true);
+            _air.Float(MushTown.Skills.Blink.FloatSeconds(child, lv), 0f, 0f, action: "jump", holdByJump: false, hover: true, pose: child.Script);
             SpawnCastFx(wz.SkillId, _mover.X, _mover.Y, _mover.FacingRight);
             if (_network.Client != null && _network.Client.Connected) _network.SendSkillCast(wz.SkillId, 0);
             return;
@@ -306,7 +306,7 @@ public partial class MushTownGame
     }
 
     // Epic Adventure (the WZ party buff, a self buff here): a paid cast starts the cooldown and the clock (Fighter.TryCastTimedBuff); the damage % it gives is read from the clock by RefreshStats (SyncArcaneBuild sends the new Build
-    // to the server when a clock starts or ends). WZ has no body action: Epic Adventure plays no pose and holds no lock (the other two buff skills, Mana Overload and Ethereal Form, do play their WZ action, without a lock: StartCastPose). The cast effects play and the others see them (SkillFx relay).
+    // to the server when a clock starts or ends). WZ has no body action: Epic Adventure plays no pose and holds no lock (the other timed buffs, such as Arcane Overdrive and Maple World Goddess's Blessing, do play their WZ action, without a lock: StartCastPose). The cast effects play and the others see them (SkillFx relay).
     private void CastTimedBuff(WzSkillData wz)
     {
         var chara = _save?.Slots[_slot];
@@ -371,10 +371,10 @@ public partial class MushTownGame
         if (_save?.Slots[_slot] is { } chara) Progression.RestorePercent(chara, MaxHpNow(), MaxMpNow(), FamiliarBonus.RegenPct);
     }
 
-    // The character's frame as the WZ poses of Mana Wave show it: the boost is alert frame 2 (in the air alert is only that pose) and the
-    // slow fall is fly frame 0, held; Rope Lift's rise holds rope frame 0 (WZ DKropeConnect1). Every other pose keeps its own frame. Peers get this frame in the State message.
+    // The character's frame as the air poses show it: Blink's hover names the frames of its alert steps, any other alert in the air is Mana Wave's boost (frame 2), and
+    // the slow fall is fly frame 0, held; Rope Lift's rise holds rope frame 0 (WZ DKropeConnect1). Every other pose keeps its own frame. Peers get this frame in the State message.
     private int PoseFrame(string action, int frame) =>
-        action == "fly" || action == "rope" && _ropeLift ? 0 : action == "alert" && _mover.Ground == null ? 2 : frame;
+        action == "fly" || action == "rope" && _ropeLift ? 0 : action == "alert" && _mover.Ground == null ? _air.PoseStepFrame ?? 2 : frame;
 
     // Ctrl is a weapon swing: no weapon in hand means no swing at all.
     // The swing is rolled from the pool of the appearance: cash weapon first, then gear.

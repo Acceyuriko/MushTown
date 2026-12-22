@@ -4,7 +4,7 @@ namespace MushTown.Client;
 
 // Rope Lift (WZ 400001000): the client cast, the rise over frames, and the hook and chain. The rules and the timing are RopeLiftRules; the cost and the cooldown are
 // SkillCost (WZ cooltime 3 s, no mpCon). Two parts: the hook flies up to the platform (the feet stay, pose alert 2), then the feet rise straight up to it and land
-// (pose rope 0). The key again while rising cancels (they fall). A hit, death, a map change and the cash shop cancel it. The hook and chain are a RopeFx, drawn by
+// (pose rope 0); on the landing the body shows the third step of the WZ action (alert 0) unless Left or Right is held. The key again while rising cancels (they fall). A hit, death, a map change and the cash shop cancel it. The hook and chain are a RopeFx, drawn by
 // SkillEffects in front of everything; the others get one too from the cast message (the target height rides in it).
 public partial class MushTownGame
 {
@@ -29,7 +29,7 @@ public partial class MushTownGame
         _mover.Ground = null;
         _mover.Vx = 0;
         _mover.Vy = 0;
-        _combat.StartCastPose(wz.Script);
+        _combat.StartCastPose(new[] { wz.Script[0] }); // the hook throw; UpdateRopeLift names the action of the feet, the landing plays the third step
         SpawnCastFx(wz.SkillId, _mover.X, _mover.Y, _mover.FacingRight);
         if (_network.Client != null && _network.Client.Connected) _network.SendSkillCast(wz.SkillId, (int)to.Y); // the others need the target height to put the hook there
     }
@@ -52,6 +52,10 @@ public partial class MushTownGame
         _ropeLift = false;
         _ropeGround = null;
         _ropeFx = null;
+        if (_dirNow != 0) return; // a held Left or Right walks off at once
+        var landing = _wzSkills[WzSkillData.RopeLift].Script[2];
+        _combat.StartCastPose(new[] { landing }); // shown in the place of the stand, without a lock: a key covers it
+        _mover.Action = landing.Action;
     }
 
     // Stop the cast where it is and let go: the hook and chain go, the feet fall (no ground, no speed). Also called by a hit, a map change and the cash shop.

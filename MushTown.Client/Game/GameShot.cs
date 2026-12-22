@@ -511,6 +511,7 @@ public partial class MushTownGame
             Console.WriteLine($"blink ground: landed at {_mover.X:F0},{_mover.Y:F0} (stand {_shot.At.Value.X},{standY:F0}), HP {hpBefore}->{_save!.Slots[_slot]!.Hp}, cooldown {_combat.Fighter.Cooldowns.GetValueOrDefault(wz.SkillId):F0} ms");
         }
         _combat.ShownAction = _mover.Action;
+        if (_shot.Peer) ShowCasterAsPeer(); // --blink float --peer
         SnapCamera();
     }
 
@@ -538,7 +539,13 @@ public partial class MushTownGame
             int step = Math.Min(16, left);
             foreach (var r in _effects.Ropes) TreeUpdate.UpdateObject(r.Owner, step / 1000f); // the clock of the cast first, as the game does
             if (_ropeLift) UpdateRopeLift(step / 1000f);
-            else { _mover.Input = new PlayerInput { Walk = OwnWalk(), Jump = OwnJump() }; _mover.Update(step / 1000f); }
+            else
+            {
+                _mover.PoseAction = _combat.StepCastPose(step); // the landing pose
+                _mover.Input = new PlayerInput { Walk = OwnWalk(), Jump = OwnJump() };
+                _mover.Update(step / 1000f);
+                _combat.EndCastPoseIfCovered(_mover.Action);
+            }
             foreach (var f in _effects.Fx) TreeUpdate.UpdateObject(f.Owner, step / 1000f);
             foreach (var b in _effects.Balls) TreeUpdate.UpdateObject(b.Owner, step / 1000f);
             _effects.CollectDead();
@@ -559,12 +566,15 @@ public partial class MushTownGame
         ShowCasterAsPeer();
         ApplyFx(new SkillFxEvent(2, WzSkillData.RopeLift, _mapSession.Id, x, standY, true, false, (int)to.Y));
         int ms = _shot.Flyms > 0 ? _shot.Flyms : 250;
+        var landing = _wzSkills[WzSkillData.RopeLift].Script[2];
         for (int age = 0; age < ms; age += 16)
         {
             var at = RopeLiftRules.At(standY, to.Y, age);
             bool landed = age >= RopeLiftRules.TotalMs(standY, to.Y);
-            string action = landed ? "stand1" : at.Lifting ? "rope" : "alert";
-            ApplyRemote(new RemoteEvent(false, 2, _mapSession.Id, x, landed ? to.Y : at.FeetY, Net.ActionCode(action), (byte)(action == "alert" ? 2 : 0), true, false));
+            bool posing = landed && age < RopeLiftRules.TotalMs(standY, to.Y) + landing.DelayMs;
+            string action = posing ? landing.Action : landed ? "stand1" : at.Lifting ? "rope" : "alert";
+            int frame = posing ? landing.Frame : action == "alert" ? 2 : 0;
+            ApplyRemote(new RemoteEvent(false, 2, _mapSession.Id, x, landed ? to.Y : at.FeetY, Net.ActionCode(action), (byte)frame, true, false));
             foreach (var r in _effects.Ropes) TreeUpdate.UpdateObject(r.Owner, 0.016f);
             foreach (var f in _effects.Fx) TreeUpdate.UpdateObject(f.Owner, 0.016f);
             _effects.CollectDead();

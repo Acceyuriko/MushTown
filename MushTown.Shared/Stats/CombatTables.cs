@@ -66,6 +66,9 @@ public static class StatTables
     // Stage 4 is 1.0, stage 8 is 0.75, stage 10 is 0.625.
     public static double DelayScale(double stage) => (20.0 - Math.Clamp(stage, 1.0, 10.0)) / 16.0;
 
+    // The panel stage travels in the Build's passive numbers (skill 0: it belongs to no skill, like SummonLife.SummonDurationPct), for a judge that needs the length of the caster's body action (Flame Haze's mist).
+    public static readonly PassiveKey AttackSpeedKey = new(0, "AttackSpeed");
+
     // The attack speed record of a character: a mage has the fixed stage, the others take the
     // stage of the worn weapon (WZ value 0 or no weapon: no record).
     public static StatModifier? AttackSpeed(bool mage, int weaponWzAttackSpeed) =>

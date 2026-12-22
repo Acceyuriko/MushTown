@@ -9,7 +9,8 @@ namespace MushTown.Skills;
 //   Maple World Goddess's Blessing (400001042, page V) is a buff (WZ info has no type 10, so the spec says Kind(KindBuff)). Its 24 frames of cast art are
 //   the child node effect0 (the WZ main effect is a blank 1x1 picture: the spec's Effect path points at effect0). Run `export` (full run) after pulling
 //   this: the page V id has no json otherwise and GameAssets.cs refuses to start. WZ notIncBuffDuration is set: Buff Mastery's buff time % does not
-//   lengthen it.
+//   lengthen it. Its action 5thGoddessBless is read as a script (ExportSpec.ActionScript(): alert 0, 1, 2 of 210 ms each) and played once without a lock
+//   (StartCastPose): an old json has no Script and the client stops at its start, so run `export`.
 // Rules (SkillTraits.TimedBuff, Fighter.TryCastTimedBuff, SkillDef.TimedStats):
 //   A self buff (the user's rule 2026-11-18: a party skill works on the caster only). The cast pays WZ mpCon (500) MP, starts the cooldown WZ cooltime
 //   (120 s) and the clock WZ time (60 s). While it runs it gives WZ indieDamR (5+d(x/2): 5 at level 1, 12 at 15, 20 at 30) as damage %: WZ writes
@@ -26,12 +27,13 @@ namespace MushTown.Skills;
 //   is therefore true at the node's level.
 // Shot:
 //   --skill 400001042 --job 210 --clevel 30 --flyms <ms> casts it: the cast frames play, and the stat window's stat rows and damage row / buff bar show it.
+//   --nofx --flyms 100/310/520/700 shows the body pose: alert 0, 1, 2, then the stand again. --move covers it, --peer lets another player cast it.
 [Skill(WzSkillData.MapleWorldGoddessBlessing, StatTables.FirePoisonMage, Page = 4, Slot = 12)]
 public sealed class MapleWorldGoddessBlessing : SkillDef
 {
     public override SkillTraits Traits => SkillTraits.TimedBuff;
 
-    public override ExportSpec Export { get; } = new ExportSpec().CastAlways().NoHit().Kind(WzSkillData.KindBuff).Effect("effect0");
+    public override ExportSpec Export { get; } = new ExportSpec().ActionScript().CastAlways().NoHit().Kind(WzSkillData.KindBuff).Effect("effect0");
 
     // WZ indieDamR at the node's level, as damage % (not final damage: WZ says "Damage").
     public override IEnumerable<StatModifier> TimedStats(WzSkillData wz, int level, float elapsedMs, CharaSlot? chara = null)

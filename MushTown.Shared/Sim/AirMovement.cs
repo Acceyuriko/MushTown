@@ -12,7 +12,7 @@ public enum FloatEnd { None, Released, TimedOut, Landed }
 // slow fall (one blocks the other until the feet touch ground or a ladder); a known limit, not split now.
 // Blink's float is the hover mode: it holds its height at once (no fall), the normal Left/Right drift moves it slowly, and letting
 // the direction key go ends it (the clock or a landing also ends it). Mana Wave's float is the slow-fall mode, unchanged.
-// The poses (WZ Character 00002000.img): manaWave is alert frame 2 for 30 ms, then jump; manaWaveFloat is fly frame 0.
+// The poses (WZ Character 00002000.img): manaWave is alert frame 2 for 30 ms, then jump; manaWaveFloat is fly frame 0; Blink's hover starts with the steps it is given (alert2) and goes on with its air pose.
 public sealed class AirMovement : Component
 {
     public const float BoostPoseSeconds = 0.03f; // WZ manaWave step 0: alert, frame 2, delay -30 (30 ms)
@@ -30,6 +30,9 @@ public sealed class AirMovement : Component
     private string _action = "fly"; // the air pose while floating
     private bool _hover; // Blink: hold the height at once (no fall) and stop the horizontal drift when no direction is held
     private bool _dirHeld; // a Left/Right key was held during this hover: its release ends the hover (an idle hover runs on the clock)
+    private readonly ActionScript _pose = new(); // the steps the float starts with (Blink's hover)
+
+    public int? PoseStepFrame => _pose.Active ? _pose.Current.Frame : null; // the frame of the step on show (null: no step)
 
     private PlayerMover Mover => Owner.Get<PlayerMover>()!;
 
@@ -52,6 +55,7 @@ public sealed class AirMovement : Component
     {
         BoostUsed = true;
         Floating = false;
+        _pose.Clear();
         BoostPoseLeft = BoostPoseSeconds;
         Mover.Ground = null;
         Mover.Vy = -speed;
@@ -68,8 +72,10 @@ public sealed class AirMovement : Component
     // the data after frame 242 is cut off by the picture, the scale (video px per game px) is only estimated (about 1.17),
     // so the video speed-up is about 31 game px per second squared, not 25 (a 25% gap), and the video never reaches a cap,
     // so v 95 is not seen. u 25 as px/s^2 and v 95 as px/s are assumptions; judge them by feel and change the WZ reading.
-    public void Float(float seconds, float cap, float pull, string action = "fly", bool holdByJump = true, bool bubble = false, bool hover = false)
+    // pose: body steps shown from the start of the float, in the place of action; they are dropped when the float ends.
+    public void Float(float seconds, float cap, float pull, string action = "fly", bool holdByJump = true, bool bubble = false, bool hover = false, IReadOnlyList<ActionStep>? pose = null)
     {
+        _pose.Start(pose ?? Array.Empty<ActionStep>());
         FloatUsed = true;
         Floating = true;
         EndedBy = FloatEnd.None;
@@ -88,6 +94,11 @@ public sealed class AirMovement : Component
     public override void Update(float dt)
     {
         Refresh();
+        if (_pose.Active)
+        {
+            _pose.Tick(dt * 1000);
+            if (_pose.Done) _pose.Clear();
+        }
         if (Floating)
         {
             if (_hover)
@@ -108,7 +119,7 @@ public sealed class AirMovement : Component
         }
         Mover.FallCap = Floating ? (_hover ? 0f : _cap) : PlayerMover.MaxFall;
         Mover.FallAccel = Floating ? (_hover ? 0f : _pull) : PlayerMover.Gravity;
-        Mover.AirAction = Floating ? _action : BoostPoseLeft > 0 ? "alert" : "jump";
+        Mover.AirAction = _pose.Active ? _pose.Current.Action : Floating ? _action : BoostPoseLeft > 0 ? "alert" : "jump";
         if (BoostPoseLeft > 0) BoostPoseLeft -= dt;
     }
 
@@ -125,5 +136,6 @@ public sealed class AirMovement : Component
     {
         Floating = false;
         EndedBy = why;
+        _pose.Clear();
     }
 }

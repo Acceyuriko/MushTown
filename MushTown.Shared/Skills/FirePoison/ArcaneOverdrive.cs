@@ -6,8 +6,8 @@ namespace MushTown.Skills;
 // WzSkillData.LevelIn). It has no always-on WZ common passives (VMatrixData.NodePassives gives it nothing), so this file is the whole effect.
 // Export:
 //   Arcane Overdrive (400001021, page V) is a buff (WZ info type 12 is not a mage buff type, so the exporter would read it as an active: the spec says Kind(KindBuff)). Its cast art is effect (the main layer, kept as
-//   Art["effect"]); the WZ effect0 back layer (z -1) is NOT kept: one of its frames (frame 8) has no delay, so it is left out (the main layer carries the cast effect). Its action 5thArcanaOverride is read but not
-//   played as a pose (the skill is a buff, like Epic Adventure). The WZ `number` node (the on-screen stage digits) is not drawn: the buff bar shows the time left and the stat window shows the final damage of the
+//   Art["effect"]); the WZ effect0 back layer (z -1) is NOT kept: one of its frames (frame 8) has no delay, so it is left out (the main layer carries the cast effect). Its action 5thArcanaOverride is read as a script
+//   (ExportSpec.ActionScript(): alert 0, 1, 2 of 240 ms each) and played once without a lock (StartCastPose), like the other buffs with a WZ action: an old json has no Script and the client stops at its start, so run `export`. The WZ `number` node (the on-screen stage digits) is not drawn: the buff bar shows the time left and the stat window shows the final damage of the
 //   stage that is up (below). Run `export` (full run) after pulling this: the page V id has no json otherwise and GameAssets.cs refuses to start. WZ notIncBuffDuration is set.
 // Rules (SkillTraits.TimedBuff, Fighter.TryCastTimedBuff, SkillDef.TimedStats):
 //   A self buff (the user's rule 2026-11-18: a party skill works on the caster only). The cast pays WZ mpCon (500) MP, starts the cooldown WZ cooltime (120 s) and the clock WZ time (15+d(x/2) s: 15 s at level 1,
@@ -18,12 +18,13 @@ namespace MushTown.Skills;
 //   fresh Build every cast, so it follows every stage as before.
 // Shot:
 //   --skill 400001021 --job 210 --clevel 30 casts it; --flyms 0/5000/10000/20000 show the cast effect and the stat window's final damage at 3/3/2/1 stages (the buff bar counts the time left). (See the ticket's list.)
+//   --nofx --flyms 100/340/580/800 shows the body pose: alert 0, 1, 2, then the stand again. --move covers it, --peer lets another player cast it.
 [Skill(WzSkillData.ArcaneOverdrive, StatTables.FirePoisonMage, Page = 4, Slot = 10)]
 public sealed class ArcaneOverdrive : SkillDef
 {
     public override SkillTraits Traits => SkillTraits.TimedBuff;
 
-    public override ExportSpec Export { get; } = new ExportSpec().CastAlways().NoHit().Kind(WzSkillData.KindBuff);
+    public override ExportSpec Export { get; } = new ExportSpec().ActionScript().CastAlways().NoHit().Kind(WzSkillData.KindBuff);
 
     // The stages left at elapsed ms (WZ x stages, one drop every WZ y seconds): x - floor(elapsed / (y*1000)), never below 0.
     public static int Stages(WzSkillData wz, int level, float elapsedMs) =>

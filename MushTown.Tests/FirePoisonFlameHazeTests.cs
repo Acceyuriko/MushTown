@@ -17,6 +17,8 @@ public partial class FirePoisonCombatTests
     {
         var data = new WzSkillData { SkillId = Haze, MaxLevel = 30, Kind = WzSkillData.KindActive, ElemAttr = "f", AttackDelayMs = attackDelayMs };
         data.BallFrames.Add("skill/wz/2121011/ball/0.png"); // the flying fireball: the damage judges when it arrives
+        foreach (var (action, frame, ms) in new[] { ("swingO2", 0, 90), ("swingO2", 0, 90), ("swingO2", 0, 90), ("swingO2", 0, 270), ("stabO2", 1, 120) })
+            data.Script.Add(new ActionStep { Action = action, Frame = frame, DelayMs = ms });
         data.Common["mpCon"] = SkillFormula.Levels("25+3*u(x/2)", 30);
         data.Common["damage"] = SkillFormula.Levels("112+3*x", 30);
         data.Common["attackCount"] = SkillFormula.Levels("15", 30);
@@ -363,5 +365,33 @@ public partial class FirePoisonCombatTests
         Assert.AreEqual(10, hits.Count);
         var gone = world.TakeZones().Single(z => z.Gone);
         Assert.AreEqual(zone.Uid, gone.Uid);
+    }
+
+    // T-20261222221008: the client plays the action shorter at a faster attack speed (660 ms x DelayScale: 495 ms at stage 8, 412 at stage 10). Mist Eruption cast at that instant still finds the mist
+    // started; stage 4 (the mage's own) keeps the attack frame.
+    [TestMethod]
+    [DataRow(4, 540)]
+    [DataRow(7, 436)]
+    [DataRow(8, 395)]
+    [DataRow(9, 353)]
+    [DataRow(10, 312)]
+    public void FlameHaze_Mist_CanBeBlownUp_WhenTheActionEnds_AtAnyAttackSpeed(int stage, int waitMs)
+    {
+        foreach (int firstTick in new[] { 1, 50, 99 })
+        {
+            using var assets = new TempAssets();
+            assets.AddWzSkill(FlameHazeData());
+            assets.AddWzSkill(MistData());
+            assets.AddWzSkill(MistEruptionData());
+            var world = World(assets, 0, (200, 100));
+            var build = Mage.WithPassive(StatTables.AttackSpeedKey, stage);
+            world.SkillStrike(7, 0, 100, true, new Random(1), build, Haze, 202, attacker: 5);
+            Assert.AreEqual(waitMs, world.TakeZones().Single().DelayMs);
+            int actionEnd = (int)(660 * StatTables.DelayScale(stage));
+            Ticks(world, firstTick);
+            for (int t = firstTick; t + 100 <= actionEnd; t += 100) Ticks(world, 100);
+            world.SkillStrike(7, 0, 100, true, new Random(3), build, Eruption, 125, attacker: 5);
+            Assert.AreEqual(Eruption, world.TakeZoneBlasts().Single().Skill, $"first tick {firstTick} ms after the cast");
+        }
     }
 }
