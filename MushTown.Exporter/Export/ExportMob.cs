@@ -31,6 +31,8 @@ public static partial class Export
         [5130108] = ("5130108", 300), // Miner Zombie (211041700, the return map of 807300100); aggro is a feel number
     };
 
+    public const int ZakumBodyId = 8800102; // the one Zakum mob with area warnings and the unnamed landing animation (ExportBossSpine)
+
     // Chaos Zakum Spine mobs (body + 8 arms), shared by RunZakum and Export.Run.
     public static readonly int[] ZakumSpineIds =
     {

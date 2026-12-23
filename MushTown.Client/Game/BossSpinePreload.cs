@@ -10,15 +10,16 @@ namespace MushTown.Client;
 // pages referenced by its hit slots across all looks, all read from the mob data.
 // For Zakum also the eight arms with the effects of their slam and clap (an arm's
 // first one would stall ~85 ms): the arms are not in the body's data, so their mob ids are
-// written here (body + 1..8).
+// written here (body + 1..8). And the pictures the boss's attacks show on the ground (MobData.AreaWarnings), all in one step.
 internal sealed record BossSpinePreloadPlan(
     int MobId,
     string MainRig,
     IReadOnlyList<string> EffectRigs,
     IReadOnlyList<(int Page, string Look)> FlashKeys,
-    IReadOnlyList<int> SlamArms)
+    IReadOnlyList<int> SlamArms,
+    IReadOnlyList<string> GroundImages)
 {
-    internal int Total => 1 + EffectRigs.Count + SlamArms.Count + FlashKeys.Count;
+    internal int Total => 1 + EffectRigs.Count + SlamArms.Count + FlashKeys.Count + (GroundImages.Count > 0 ? 1 : 0);
 
     internal static BossSpinePreloadPlan Build(MobData mob, SpineRigData mainRig)
     {
@@ -30,7 +31,8 @@ internal sealed record BossSpinePreloadPlan(
             .ToList();
         var flashes = BossSpineRig.FlashKeys(mainRig, mob.Spine.HitBlend, mob.Spine.Looks);
         var arms = mob.MobId == MushTownGame.ZakumBodyMob ? Enumerable.Range(MushTownGame.ZakumBodyMob + 1, 8).ToArray() : Array.Empty<int>();
-        return new BossSpinePreloadPlan(mob.MobId, mob.Spine.Rig, effects, flashes, arms);
+        var ground = (mob.AreaWarnings ?? new()).SelectMany(w => w.Frames).Select(f => f.Image).ToList();
+        return new BossSpinePreloadPlan(mob.MobId, mob.Spine.Rig, effects, flashes, arms, ground);
     }
 }
 
@@ -59,7 +61,7 @@ internal sealed class BossSpinePreloader : Component
         Active = _steps.Count > 0;
         _startedAt = Stopwatch.GetTimestamp();
         if (Active)
-            Console.WriteLine($"boss preload {plan.MobId}: {Total} steps (main + {plan.EffectRigs.Count} effects + {plan.SlamArms.Count} arms + {plan.FlashKeys.Count} flash pages)");
+            Console.WriteLine($"boss preload {plan.MobId}: {Total} steps (main + {plan.EffectRigs.Count} effects + {plan.SlamArms.Count} arms + {plan.FlashKeys.Count} flash pages; {plan.GroundImages.Count} ground pictures)");
     }
 
     // Runs one step per call. When the final step completes, Active stays true
@@ -146,6 +148,8 @@ public partial class MushTownGame
         }
         foreach (int arm in plan.SlamArms)
             steps.Add(($"arm {arm}", () => PreloadSlamArm(arm)));
+        if (plan.GroundImages.Count > 0)
+            steps.Add(("ground pictures", () => { foreach (string image in plan.GroundImages) LoadTexture(image); }));
         foreach (var (page, look) in plan.FlashKeys)
         {
             int p = page;

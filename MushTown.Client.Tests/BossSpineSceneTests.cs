@@ -533,6 +533,78 @@ public sealed class BossSpineSceneTests
         Assert.AreEqual("stand", arm.Action);
     }
 
+    // The body's stage 3 pictures (T-20261222220533), from the local world: the box and the rock appear where told, their frames were loaded at the body's spawn (live play has no load on
+    // read), each plays its frames once and goes (3.24 s and 2.4 s); a uid that is not on this screen shows nothing.
+    [TestMethod]
+    public void LocalWorld_AreaWarnings_PlayOnceAndGo()
+    {
+        _ = AssetsDir();
+        UiWindow.List.Clear();
+        using var game = new MushTownGame(new ShotOptions(), false, null, quiet: true);
+        EnterSlamFight(game);
+        var world = TestGame.Get<MapSession>(game, "_mapSession").Local!;
+        world.SummonBossBody(280030000);
+        TestGame.Call(game, "TickLocalWorld", 1000, true);
+        var (uid, body) = TestGame.Get<Dictionary<int, MobArt>>(game, "_mobs").Single(m => m.Value.Mob == 8800102);
+        var textures = TestGame.Get<TextureResources>(game, "_resources").Textures;
+        foreach (var frame in body.Data.AreaWarnings!.SelectMany(w => w.Frames))
+            Assert.IsTrue(textures.ContainsKey(frame.Image), frame.Image);
+        var shown = TestGame.Get<List<AreaWarningArt>>(game, "_areaWarnings");
+        var tree = TestGame.Get<GameObject>(game, "_world");
+
+        world.PlayAreaWarning(uid, "attack7", -300, 86);
+        world.PlayAreaWarning(uid, "attack8", 200, 86);
+        world.PlayAreaWarning(uid + 1000, "attack8", 0, 86);
+        TestGame.Call(game, "TickLocalWorld", 100, true);
+        CollectionAssert.AreEqual(new (float, float, int)[] { (-300, 86, 36), (200, 86, 20) }, shown.Select(a => (a.X, a.Y, a.Frames.Count)).ToArray());
+
+        TreeUpdate.UpdateObject(tree, 2.39f);
+        TestGame.Call(game, "CollectDeadAreaWarnings");
+        Assert.AreEqual(2, shown.Count);
+        TreeUpdate.UpdateObject(tree, 0.02f);
+        TestGame.Call(game, "CollectDeadAreaWarnings");
+        Assert.AreEqual(36, shown.Single().Frames.Count, "the rock is over at 2.4 s, the box still stands");
+        TreeUpdate.UpdateObject(tree, 0.84f);
+        TestGame.Call(game, "CollectDeadAreaWarnings");
+        Assert.AreEqual(0, shown.Count);
+    }
+
+    // The body's jump and dig (T-20261222220533): the animation ends with no body to see and stays so (a Move does not bring it back) until it is told to land or come out, and then it is
+    // back at its idle.
+    [TestMethod]
+    public void Body_StaysGone_UntilItLandsOrComesOut()
+    {
+        _ = AssetsDir();
+        UiWindow.List.Clear();
+        using var game = new MushTownGame(new ShotOptions(), false, null, quiet: true);
+        TestGame.EmptyInput(game);
+        game.RunOneFrame();
+        const int uid = 910600;
+        TestGame.Call(game, "ApplySpawnFull", uid, 8800102, 10f, 86f, 56700000000L, 56700000000L, false, "", 0);
+        var events = TestGame.Get<EventRouter>(game, "_events");
+        var body = TestGame.Get<Dictionary<int, MobArt>>(game, "_mobs")[uid];
+
+        foreach (var (leave, gone, back, shown) in new[]
+        {
+            ("attack7", "03_jump_start", "attackAfter7", "04_jump_end"),
+            ("attack9", "05_teleport_down", "skillAfter7", "05_teleport_up"),
+        })
+        {
+            events.Route(new IWorldEvent[] { new MobActionEvent(uid, leave) });
+            body.Update(5f);
+            TestGame.Call(game, "ApplyMove", uid, 200f, 86f, false);
+            body.Update(5f);
+            Assert.AreEqual(leave, body.Action);
+            Assert.AreEqual(gone, body.Spine!.AnimationName);
+            Assert.AreEqual(200f, body.X, "it moves while it is gone");
+
+            events.Route(new IWorldEvent[] { new MobActionEvent(uid, back) });
+            Assert.AreEqual(shown, body.Spine.AnimationName);
+            body.Update(5f);
+            Assert.AreEqual("stand", body.Action);
+        }
+    }
+
     // A magician with Magic Guard at full pools in a local Zakum fight that has just opened, standing clear of every circle and touch.
     private static (CharaSlot Chara, PlayerMover Mover) EnterSlamFight(MushTownGame game)
     {

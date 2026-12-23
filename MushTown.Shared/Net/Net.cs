@@ -83,6 +83,7 @@ public static class Net
     public const byte MobAction = 65; // server -> client (everyone): int uid, string action (that mob plays that action once: see MobActionEvent)
     public const byte FixedHurt = 66; // server -> client (the one hit): int map, byte pct (a boss attack takes pct % of the max HP: see FixedHurtEvent)
     public const byte BossLeave = 67; // server -> client (the one sent out): int map (leave that boss battle map for its lobby: see BossLeaveEvent)
+    public const byte AreaWarning = 68; // server -> client (everyone): int uid, string action, float x, float y (the picture that mob's action shows on the ground: see AreaWarningEvent)
     // A mob leaves the map without dying (Zakum stage 3 clears its arms, a regen takes its petrified mob away, the body's death clears the statues): int uid, int map. The mob-take rides its
     // own frame, never the drop-take: mob uids and drop uids are separate counters, so one number can be both a live drop and a leaving mob (T-20261222110325).
     public const byte MobTake = 63; // server -> client (everyone): int uid, int map
@@ -735,6 +736,25 @@ public readonly record struct MobActionEvent(int Uid, string Action) : IWorldEve
     }
 
     public static MobActionEvent Decode(BinaryReader r) => new(r.ReadInt32(), r.ReadString());
+}
+
+// The picture of mob Uid's action Action appears on the ground at (X, Y), sent to everyone (T-20261222220533: the Zakum body's green box "attack7" and falling
+// rock "attack8"). Picture only, played once. A screen without that mob (another map) drops it.
+public readonly record struct AreaWarningEvent(int Uid, string Action, float X, float Y) : IWorldEvent
+{
+    byte IWorldEvent.Type => Net.AreaWarning;
+
+    int IWorldEvent.Audience => IWorldEvent.Everyone;
+
+    public void Encode(BinaryWriter w)
+    {
+        w.Write(Uid);
+        w.Write(Action);
+        w.Write(X);
+        w.Write(Y);
+    }
+
+    public static AreaWarningEvent Decode(BinaryReader r) => new(r.ReadInt32(), r.ReadString(), r.ReadSingle(), r.ReadSingle());
 }
 
 // A boss attack that takes Pct % of the max HP landed on a player (T-20261222220526: the Zakum arm slam), sent only to him. Owner is that player (not on the wire).

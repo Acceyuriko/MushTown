@@ -35,6 +35,8 @@ public partial class MushTownGame
     {
         foreach (var m in _mobs.Values) _world.RemoveChild(m.Owner);
         _mobs.Clear();
+        foreach (var a in _areaWarnings) _world.RemoveChild(a.Owner);
+        _areaWarnings.Clear();
         _markStacks.Clear();
         _mobDots.Clear();
         _drainLayers = 0;
@@ -473,6 +475,8 @@ public partial class MushTownGame
         // (T-20261221230603, the missing-bar fix) — exactly the paths Draw can ask for.
         if (art.Data.Gage)
             foreach (string path in BossBar.BossBarTextures(art.Data)) LoadTexture(path);
+        foreach (var warning in art.Data.AreaWarnings ?? new()) // and its ground pictures, for the same reason (T-20261222220533)
+            foreach (var frame in warning.Frames) LoadTexture(frame.Image);
         if (art.Mob == _bossStageMob) SyncBossLook(art); // a body that arrives after its stage was told (a late joiner, a local summon) wears the stage at once
     }
 
@@ -614,6 +618,33 @@ public partial class MushTownGame
     private void ApplyMobAction(MobActionEvent e)
     {
         if (_mobs.TryGetValue(e.Uid, out var m) && m.Hp > 0) m.SetAction(e.Action);
+    }
+
+    private readonly List<AreaWarningArt> _areaWarnings = new(); // the Zakum body's box and rocks on the ground (T-20261222220533)
+
+    // The picture of a mob's action appears on the ground (AreaWarningEvent). A mob of another map is not here.
+    private void ApplyAreaWarning(AreaWarningEvent e)
+    {
+        if (!_mobs.TryGetValue(e.Uid, out var m)) return;
+        var o = new GameObject();
+        _areaWarnings.Add(o.Add(new AreaWarningArt { Frames = m.Data.AreaWarnings!.First(w => w.Name == e.Action).Frames, X = e.X, Y = e.Y }));
+        _world.AddChild(o);
+    }
+
+    private void CollectDeadAreaWarnings()
+    {
+        for (int i = _areaWarnings.Count - 1; i >= 0; i--)
+            if (_areaWarnings[i].Owner.Dead)
+            {
+                _world.RemoveChild(_areaWarnings[i].Owner);
+                _areaWarnings.RemoveAt(i);
+            }
+    }
+
+    private void DrawAreaWarning(AreaWarningArt a)
+    {
+        var frame = a.Frames[a.Frame];
+        DrawTexture(frame.Image, (int)Math.Floor(a.X) - frame.OriginX, (int)Math.Floor(a.Y) - frame.OriginY, false);
     }
 
     // One AI step: snap the pose, face along. A Move only owns the walk poses:

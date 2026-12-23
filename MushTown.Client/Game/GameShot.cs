@@ -915,8 +915,16 @@ public partial class MushTownGame
         if (_shot.BossFlame || _shot.BossFlame2) PoseBossFlame();
         if (_shot.BossWall) PoseBossWall(atBoss);
         if (_shot.Drop) PoseDropZ(); // the layer shot: a bag drop at the player's feet beside the boss pose
+        if (_shot.BossWarn is { } warn)
+            foreach (int x in warn.Xs) ApplyAreaWarning(new AreaWarningEvent(uid, warn.Action, x, atBoss.Y));
         int ms = _shot.SpineMs ?? 0;
         if (ms > 0) m.Update(ms / 1000f);
+        if (_shot.BossWarn is { } shown)
+        {
+            foreach (var a in _areaWarnings) a.Update(ms / 1000f);
+            CollectDeadAreaWarnings();
+            Console.WriteLine($"bosswarn {shown.Action} at {ms} ms: {_areaWarnings.Count} shown{(_areaWarnings.Count > 0 ? $", frame {_areaWarnings[0].Frame}" : "")}");
+        }
         bool removed = m.Owner.Dead;
         if (removed) MobArt.CollectDead(_mobs, _world, _markStacks, _mobDots);
         Console.WriteLine($"bossmob {_shot.BossMob}: at {atBoss.X},{atBoss.Y}, action {m.Action}, anim {m.Spine!.AnimationName} at {ms} ms, " +

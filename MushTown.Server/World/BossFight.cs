@@ -113,7 +113,9 @@ public sealed class BossFight
 
     public const int SlamFirstMs = 2500;
     public const int SlamAfterFlameMs = 2000;
-    public const int SlamGapMs = 2200;
+    // From one slam's start to the next (user 2026-12-23, T-20261222220533): the next circle comes about 0.6 s after the hands are back up; they are back
+    // 1.07 s after they land (measured), so 1630 + 1070 + 600.
+    public const int SlamGapMs = 3300;
     private static readonly int[] SlamSizes = { 2, 3, 4, 6 };
 
     // The hit: SlamHitMs after the slam starts (the arm rig: the hands reach the

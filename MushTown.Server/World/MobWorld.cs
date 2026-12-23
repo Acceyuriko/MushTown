@@ -886,6 +886,9 @@ public sealed class MobWorld
     // events). Picture only: what an attack does is judged apart (TickArmAttacks).
     public void PlayMobAction(int uid, string action) => Events.Raise(new MobActionEvent(uid, action));
 
+    // The picture of that action on the ground at (x, y), on every screen (T-20261222220533: the Zakum body's box and rocks). Picture only, as above.
+    public void PlayAreaWarning(int uid, string action, float x, float y) => Events.Raise(new AreaWarningEvent(uid, action, x, y));
+
     // The arms' slam and clap (BossFight): first the ones that land now hit the players in their circles or rows, then a due wave or row starts.
     private void TickArmAttacks(BossFight fight)
     {

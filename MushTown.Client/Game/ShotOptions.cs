@@ -25,6 +25,7 @@ public sealed record ShotOptions
     public string? BossHide { get; set; } // --bosshide <slot[,slot...]>: hide these slots
     public int BossMark { get; set; } // --bossmark <1..10>: Poison Chain mark layers over the staged mob
     public long BossDmg { get; set; } // --bossdmg <n>: one real hit on the staged mob (a damage number; never kills)
+    public (string Action, int[] Xs)? BossWarn { get; set; } // --bosswarn <action>:<x,...> (with --bossmob): that attack's ground picture at each x, on the body's ground, at --ms
     public string? BossFx { get; set; } // --bossfx <effect>[:<animation>]: play one WZ spine_effect child of the staged mob
     public int? BossFade { get; set; } // --bossfade <0..100>: the staged body's spawn-fade opacity percent (null = solid)
     public int? BossCastFx { get; set; } // --bosscastfx <skillId>: spawn that skill's cast effect at the staged boss's feet (the front-layer shot)

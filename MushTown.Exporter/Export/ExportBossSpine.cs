@@ -246,6 +246,8 @@ public static partial class Export
             }
             data.Actions[action.Text] = aniName;
         }
+        // The Zakum body lands with 04_jump_end, which no WZ action names (T-20261222220533). "attackAfter7" is our own key for it, after the WZ's skillAfter7.
+        if (mobId == ZakumBodyId) data.Actions["attackAfter7"] = "04_jump_end";
 
         string dir = Path.Combine(outDir, "spineboss", mobId.ToString());
         Directory.CreateDirectory(dir);
@@ -326,6 +328,29 @@ public static partial class Export
             return false;
         }
         spine.Idle = idle;
+        List<MobAction>? areaWarnings = null;
+        if (mobId == ZakumBodyId)
+        {
+            areaWarnings = new List<MobAction>();
+            foreach (string name in new[] { "attack7", "attack8" }) // the green box and the falling rock (T-20261222220533)
+            {
+                var warning = new MobAction { Name = name };
+                foreach (var node in mob.Nodes[name].Nodes["info"].Nodes["areaWarning"].Nodes.Cast<Wz_Node>().OrderBy(n => int.Parse(n.Text)))
+                {
+                    var frame = WzNodeUtil.ResolveUol(node)!; // some frames are a uol to an earlier one
+                    var (png, origin) = WzNodeUtil.ReadCanvas(baseRoot, frame);
+                    if (png == null || origin == null)
+                    {
+                        Console.WriteLine($"spineboss {mobId}: {name}/info/areaWarning/{node.Text} has no picture");
+                        return false;
+                    }
+                    string path = $"mob/{mobId}/{name}Warning/{node.Text}.png";
+                    SaveOnce(png, Path.Combine(outDir, path), saved);
+                    warning.Frames.Add(new MobFrame { Image = path, Delay = frame.Nodes["delay"].GetValueEx<int>(0), OriginX = origin.X, OriginY = origin.Y });
+                }
+                areaWarnings.Add(warning);
+            }
+        }
         var mobData = new MobData
         {
             MobId = mobId,
@@ -342,6 +367,7 @@ public static partial class Export
             Aggro = 0, // bosses stand their ground; no chase range
             Boss = Int(info, "boss", 0) != 0,
             Spine = spine,
+            AreaWarnings = areaWarnings,
         };
         FillMobMeta(mob, info, mobData);
         FillGage(ui, info, mobData);

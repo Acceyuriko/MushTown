@@ -101,7 +101,8 @@ public sealed class BossSpineExportTests
         string dir = Path.Combine(Assets(), "spineboss", "8800102");
         var rig = JsonSerializer.Deserialize<SpineRigData>(File.ReadAllText(Path.Combine(dir, "rig.json")))!;
 
-        Assert.AreEqual(20, rig.Actions.Count);
+        Assert.AreEqual(21, rig.Actions.Count); // the WZ's 20 and our "attackAfter7", the landing
+        Assert.AreEqual("04_jump_end", rig.Actions["attackAfter7"]);
         Assert.AreEqual("06_attack_bust", rig.Actions["attack4"]);
         Assert.AreEqual("07_die", rig.Actions["die1"]);
         Assert.IsFalse(rig.Actions.ContainsKey("hit1"));
@@ -133,7 +134,13 @@ public sealed class BossSpineExportTests
         Assert.AreEqual(spine.Height, mob.BodyHeight, 1e-3f);
         Assert.IsTrue(spine.NoFlip);
         CollectionAssert.AreEqual(new[] { "", "3", "4" }, spine.Looks);
-        Assert.AreEqual(20, spine.Actions.Count);
+        Assert.AreEqual(21, spine.Actions.Count);
+        Assert.AreEqual("04_jump_end", spine.Actions["attackAfter7"]);
+        // The stage 3 ground pictures (T-20261222220533): the green box (attack7) and the falling rock (attack8).
+        CollectionAssert.AreEqual(new[] { ("attack7", 36, 3240), ("attack8", 20, 2400) },
+            mob.AreaWarnings!.Select(w => (w.Name, w.Frames.Count, w.Frames.Sum(f => f.Delay))).ToArray());
+        Assert.IsTrue(mob.AreaWarnings!.SelectMany(w => w.Frames).All(f => File.Exists(Path.Combine(Assets(), f.Image))));
+        Assert.AreEqual((184, 232), (mob.AreaWarnings![0].Frames[6].OriginX, mob.AreaWarnings[0].Frames[6].OriginY), "the box's origin, from the WZ");
         Assert.AreEqual("06_attack_bust", spine.Actions["attack4"]);
         Assert.AreEqual("07_die", spine.Actions["die1"]);
         Assert.IsFalse(spine.Actions.ContainsKey("hit1"));

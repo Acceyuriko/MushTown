@@ -20,7 +20,7 @@ public sealed class BossSpinePreloadTests
     }
 
     [TestMethod]
-    public void Plan_ForZakum8800102_DerivesMainTwoEffectsEightArmsAndThreeFlashPages()
+    public void Plan_ForZakum8800102_DerivesMainTwoEffectsEightArmsThreeFlashPagesAndGroundPictures()
     {
         string assets = AssetsDir();
         var mob = JsonSerializer.Deserialize<MobData>(File.ReadAllText(Path.Combine(assets, "mob", "8800102.json")))!;
@@ -36,7 +36,8 @@ public sealed class BossSpinePreloadTests
             new[] { (0, ""), (0, "3"), (0, "4") },
             plan.FlashKeys.ToArray());
         CollectionAssert.AreEqual(Enumerable.Range(8800103, 8).ToArray(), plan.SlamArms.ToArray());
-        Assert.AreEqual(14, plan.Total);
+        Assert.AreEqual(56, plan.GroundImages.Count); // the green box's 36 frames and the rock's 20
+        Assert.AreEqual(15, plan.Total);
     }
 
     [TestMethod]
@@ -55,20 +56,24 @@ public sealed class BossSpinePreloadTests
         var rigs = TestGame.Get<Dictionary<string, BossSpineRig>>(game, "_mobSpines");
         Assert.IsTrue(preload.Active);
         Assert.AreEqual(0, preload.Done);
-        Assert.AreEqual(14, preload.Total);
+        Assert.AreEqual(15, preload.Total);
+        var textures = TestGame.Get<TextureResources>(game, "_resources").Textures;
+        var ground = preload.Plan!.GroundImages;
+        Assert.IsFalse(ground.Any(textures.ContainsKey), "no ground picture is read before the black beat");
         Assert.IsTrue(TestGame.Get<int>(game, "_loadBeat") > 0);
         Assert.AreEqual(loadsBefore, TestGame.Get<int>(game, "_spineRigDiskLoads"), "entering the map must not sync-load textures yet");
         Assert.AreEqual(0, rigs.Count);
 
-        for (int i = 1; i <= 14; i++)
+        for (int i = 1; i <= 15; i++)
         {
             Assert.IsTrue(preload.Step());
             Assert.AreEqual(i, preload.Done);
-            Assert.AreEqual((float)i / 14f, preload.Progress, 1e-4f);
+            Assert.AreEqual((float)i / 15f, preload.Progress, 1e-4f);
             Assert.IsTrue(preload.Active, "100% frame stays active for one draw");
         }
         Assert.IsFalse(preload.Step());
         Assert.IsFalse(preload.Active);
+        Assert.IsTrue(ground.All(textures.ContainsKey), "the body's ground pictures are read before it spawns");
 
         Assert.AreEqual(22, rigs.Count); // the body, its two effects, each arm with its slam effect, and the clap effect of Arm 5..7
         for (int arm = 8800103; arm <= 8800110; arm++)

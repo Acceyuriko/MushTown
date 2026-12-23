@@ -115,6 +115,7 @@ public partial class MushTownGame
         // Their own spine_effects lie over all of the pictures (T-20261222220524): the arms' ground circles and clap lines cross behind the body otherwise.
         foreach (int uid in front)
             DrawSpineEffect(_mobs[uid]);
+        foreach (var a in _areaWarnings) DrawAreaWarning(a); // the body's box and rocks: over the body, under the characters
         foreach (int uid in front)
             DrawMobOverlay(uid, _mobs[uid]); // and the HP bars, DoT icons, marks and bind auras stay over the effects
         foreach (var draw in ActorOrder.BackToFront(charDraws)) draw(); // the player, peers and pets

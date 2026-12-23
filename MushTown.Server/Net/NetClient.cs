@@ -32,6 +32,7 @@ public sealed class NetClient : IDisposable
         [Net.BossState] = r => BossStateEvent.Decode(r),
         [Net.BossPlatforms] = r => BossPlatformsEvent.Decode(r),
         [Net.MobAction] = r => MobActionEvent.Decode(r),
+        [Net.AreaWarning] = r => AreaWarningEvent.Decode(r),
         [Net.FixedHurt] = r => FixedHurtEvent.Decode(r),
         [Net.BossLeave] = r => BossLeaveEvent.Decode(r),
     };

@@ -210,6 +210,8 @@ public sealed class MobArt : Component
             Spine.Update(dt);
             if (!Spine.Ended) return;
             if (Action == "die1") { Owner.Dead = true; return; }
+            // The Zakum body has jumped up, or dug down (T-20261222220533): the animation ends with nothing to see, and it stays so until it is told to land or come out.
+            if (Spine.AnimationName is "03_jump_start" or "05_teleport_down") return;
             if (Action != Idle) SetAction(Idle);
             return;
         }
@@ -365,6 +367,27 @@ public sealed class DropArt : Component
         {
             world.RemoveChild(drops[uid].Owner);
             drops.Remove(uid);
+        }
+    }
+}
+
+// The picture one mob action shows on the ground (AreaWarningEvent, T-20261222220533): its frames play once, each for its own delay, then it goes.
+public sealed class AreaWarningArt : Component
+{
+    public List<MobFrame> Frames = null!;
+    public float X;
+    public float Y;
+    public int Frame;
+    public float Timer; // ms into the current frame
+
+    public override void Update(float dt)
+    {
+        Timer += dt * 1000f;
+        while (Timer >= Frames[Frame].Delay)
+        {
+            Timer -= Frames[Frame].Delay;
+            if (Frame == Frames.Count - 1) { Owner.Dead = true; return; }
+            Frame++;
         }
     }
 }

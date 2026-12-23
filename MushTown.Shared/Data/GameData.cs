@@ -370,6 +370,8 @@ public sealed class MobData
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public List<MobSkillRef>? Skills { get; set; } // WZ info/skill/*
     public List<MobAction> Actions { get; set; } = new();
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public List<MobAction>? AreaWarnings { get; set; } // WZ <action>/info/areaWarning: the picture an attack shows on the ground, Name = the action (the Zakum body's box and rock, T-20261222220533)
     public MobSpine? Spine { get; set; } // optional Spine rig; null for the normal per-frame path
 
     // The idle action: stand whenever the mob has one (a single picture stands
