@@ -23,9 +23,9 @@ internal class SkillView
     // False: a cast of this skill plays no cast effect (Teleport Mastery: it is always on).
     public virtual bool ShowsCastFx => true;
 
-    // What a cast shows after its cast effect (and before its other layers): the effect nodes the skill adds (Meteor Shower's meteors). Only call this outside the tree step (it adds nodes).
-    public virtual void AfterCastFx(SkillEffects fx, WzSkillData wz, float x, float y, bool facingRight) { }
+    // What a cast shows after its cast effect (and before its other layers): the effect nodes the skill adds (Meteor Shower's meteors), for `actor` (SkillFx.Actor: the nodes carry it). Only call this outside the tree step (it adds nodes).
+    public virtual void AfterCastFx(SkillEffects fx, WzSkillData wz, float x, float y, bool facingRight, int actor) { }
 
     // A ball of this skill arrived at (x, y). True: the skill shows its own landing, and the plain landing special is not played (Flame Haze's bursts). Only call this outside the tree step.
-    public virtual bool Landed(SkillEffects fx, float x, float y) => false;
+    public virtual bool Landed(SkillEffects fx, float x, float y, int actor) => false;
 }

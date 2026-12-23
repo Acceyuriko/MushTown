@@ -53,6 +53,8 @@ internal sealed partial class SkillEffects : Component
     internal IReadOnlyDictionary<int, MobArt> Mobs => _mobs;
     internal TextureCache Textures => _textures;
     internal Random Rng => _rng;
+    // The opacity (0..1) a skill effect is drawn with, by the actor it is of (SkillFx.Actor): the settings window has one for my own effects and one for the others'. Solid until the game says otherwise.
+    internal Func<int, float> Opacity = _ => 1f;
 
     // Plays the frames of one WZ art (hit, ball, special) with the origins and delays the WZ gives it.
     internal static List<string> ArtFrames(WzSkillData wz, string art) =>
@@ -66,19 +68,20 @@ internal sealed partial class SkillEffects : Component
     }
 
     // Same contract as the numbers' pool: the node enters the tree and the list here.
-    internal SkillFx TakeFx()
+    internal SkillFx TakeFx(int actor = SkillFx.LocalActor)
     {
         var f = _fxPool.TryPop(out var p) ? p : new GameObject().Add(new SkillFx());
         f.Reset();
+        f.Actor = actor;
         _world.AddChild(f.Owner);
         _fx.Add(f);
         return f;
     }
 
     // One art plays once, centred on a place.
-    internal void Plant(WzArt art, float x, float y)
+    internal void Plant(WzArt art, float x, float y, int actor = SkillFx.LocalActor)
     {
-        var fx = TakeFx();
+        var fx = TakeFx(actor);
         fx.Frames = art.Frames;
         fx.Origins = art.Origins;
         fx.Delays = art.Delays;
@@ -89,12 +92,12 @@ internal sealed partial class SkillEffects : Component
 
     // The end of a slow fall (WZ 2001012 special: three lists that play together) where the actor is, once. Its art is the
     // float child of Mana Wave (the start check proves it is there). Only call this outside the tree step (it adds nodes).
-    internal void PlantFloatEnd(float x, float y, bool facingRight)
+    internal void PlantFloatEnd(float x, float y, bool facingRight, int actor = SkillFx.LocalActor)
     {
         var floatSkill = _wzSkills[WzSkillData.ManaWave].Children.Single(c => c.SkillId == WzSkillData.ManaWaveFloat);
         foreach (var art in floatSkill.FloatArt("special"))
         {
-            var fx = TakeFx();
+            var fx = TakeFx(actor);
             fx.Frames = art.Frames;
             fx.Origins = art.Origins;
             fx.Delays = art.Delays;
@@ -102,15 +105,15 @@ internal sealed partial class SkillEffects : Component
         }
     }
 
-    internal void SpawnOnce(WzSkillData wz, string art, float x, float y, int waitMs)
+    internal void SpawnOnce(WzSkillData wz, string art, float x, float y, int waitMs, int actor = SkillFx.LocalActor)
     {
-        var fx = TakeFx();
+        var fx = TakeFx(actor);
         UseArt(fx, wz, art);
         fx.X = x; fx.Y = y; fx.FacingRight = false; fx.WaitMs = waitMs;
     }
 
     // A ball node with its art, in the world and in the list of balls.
-    internal SkillFx TakeBall(int skill)
+    internal SkillFx TakeBall(int skill, int actor = SkillFx.LocalActor)
     {
         if (!_ballPool.TryPop(out var fx))
         {
@@ -120,6 +123,7 @@ internal sealed partial class SkillEffects : Component
             fx.Flight = flight;
         }
         fx.Reset();
+        fx.Actor = actor;
         _world.AddChild(fx.Owner);
         _balls.Add(fx);
         fx.Skill = skill;
@@ -130,9 +134,9 @@ internal sealed partial class SkillEffects : Component
 
     // A ball in the air: one node with a Projectile (the attack-frame delay and flight) and a SkillFx (the looping art
     // that follows it). Our own cast, a peer's cast and the shots all come through here (the local world or the Ball message).
-    internal SkillFx SpawnBall(int skill, float fromX, float fromY, float toX, float toY, int delayMs, (float X, float Y)[]? path = null, int seed = 0, SkillFx? parked = null)
+    internal SkillFx SpawnBall(int skill, float fromX, float fromY, float toX, float toY, int delayMs, (float X, float Y)[]? path = null, int seed = 0, SkillFx? parked = null, int actor = SkillFx.LocalActor)
     {
-        var fx = parked ?? TakeBall(skill);
+        var fx = parked ?? TakeBall(skill, actor); // an orb that waited keeps the actor it came up with
         fx.FacingRight = toX >= fromX;
         fx.Flight!.Launch(fromX, fromY, toX, toY, delayMs, _wzSkills[skill].Curve, path, seed);
         var wz = _wzSkills[skill];
@@ -140,8 +144,8 @@ internal sealed partial class SkillEffects : Component
         // A skill whose orb comes up and goes with a flash (DoT Punisher): the ring plays where the orb comes up, in the last startDelay ms of the wait (an orb sent on at once has no ring; a parked orb had its ring when it came
         // up), the flash where it sets off. Neither is flipped: the flame streak of the flash lies flat whatever way the orb goes.
         int rise = wz.Motion.StartDelayMs;
-        if (parked == null && delayMs >= rise) SpawnOnce(wz, "pre", fromX, fromY, delayMs - rise);
-        SpawnOnce(wz, "start", fromX, fromY, delayMs);
+        if (parked == null && delayMs >= rise) SpawnOnce(wz, "pre", fromX, fromY, delayMs - rise, fx.Actor);
+        SpawnOnce(wz, "start", fromX, fromY, delayMs, fx.Actor);
         return fx;
     }
 
@@ -152,10 +156,10 @@ internal sealed partial class SkillEffects : Component
         foreach (var id in _perched.Where(p => p.Value.Owner.Dead || !p.Value.Flight!.Parked).Select(p => p.Key).ToList()) _perched.Remove(id); // the orbs whose life ran out (or that went) are not waited for any more
         foreach (var o in e.Orbs)
         {
-            var fx = TakeBall(e.Skill);
+            var fx = TakeBall(e.Skill, e.Attacker);
             fx.Flight!.Perch(o.X, o.Y, o.ReadyMs, o.LifeMs, wz.Curve, o.Id);
             _perched[o.Id] = fx;
-            if (wz.Art.ContainsKey("pre") && o.ReadyMs >= wz.Motion.StartDelayMs) SpawnOnce(wz, "pre", o.X, o.Y, o.ReadyMs - wz.Motion.StartDelayMs);
+            if (wz.Art.ContainsKey("pre") && o.ReadyMs >= wz.Motion.StartDelayMs) SpawnOnce(wz, "pre", o.X, o.Y, o.ReadyMs - wz.Motion.StartDelayMs, e.Attacker);
         }
     }
 
@@ -169,10 +173,10 @@ internal sealed partial class SkillEffects : Component
             SkillFx? parked = o.Id != 0 && _perched.Remove(o.Id, out var p) && p.Flight!.Parked && p.Flight.PerchId == o.Id ? p : null; // the orb that waited for this one (gone by now: a new one)
             if (wz.Curve == null)
             {
-                SpawnBall(e.Skill, o.FromX, o.FromY, o.ToX, o.ToY, o.DelayMs, AtomFlight.Path(wz.Motion, o.FromX, o.FromY, o.ToX, o.ToY, o.Seed), 0, parked);
+                SpawnBall(e.Skill, o.FromX, o.FromY, o.ToX, o.ToY, o.DelayMs, AtomFlight.Path(wz.Motion, o.FromX, o.FromY, o.ToX, o.ToY, o.Seed), 0, parked, e.Attacker);
                 continue;
             }
-            var fx = SpawnBall(e.Skill, o.FromX, o.FromY, o.ToX, o.ToY, o.DelayMs, null, o.Seed, parked);
+            var fx = SpawnBall(e.Skill, o.FromX, o.FromY, o.ToX, o.ToY, o.DelayMs, null, o.Seed, parked, e.Attacker);
             if (!_mobs.TryGetValue(o.TargetUid, out var aimed)) continue; // not on this client (yet): the ball goes to the place it was aimed at
             float dx = o.ToX - aimed.X, dy = o.ToY - aimed.Y;
             fx.Flight!.Chase = () => _mobs.TryGetValue(o.TargetUid, out var mob) ? (mob.X + dx, mob.Y + dy) : null;
@@ -216,20 +220,22 @@ internal sealed partial class SkillEffects : Component
     }
 
     // One hook and chain enters the tree and the list (the cast of ours, or of a peer).
-    internal RopeFx TakeRope(float x, float startY, float targetY)
+    internal RopeFx TakeRope(float x, float startY, float targetY, int actor = SkillFx.LocalActor)
     {
         var r = _ropePool.TryPop(out var p) ? p : new GameObject().Add(new RopeFx());
         r.Start(x, startY, targetY);
+        r.Actor = actor;
         _world.AddChild(r.Owner);
         _ropes.Add(r);
         return r;
     }
 
     // The fire bursts of Flame Haze on a mob: its body is halfW wide on each side of the middle and bodyH high. The haze rolls its places with the game's dice.
-    internal void StartHaze(WzSkillData wz, float centerX, float feetY, float halfW, int bodyH)
+    internal void StartHaze(WzSkillData wz, float centerX, float feetY, float halfW, int bodyH, int actor = SkillFx.LocalActor)
     {
         var haze = _hazePool.TryPop(out var p) ? p : new GameObject().Add(new FlameHazeFx());
         haze.Start(wz, centerX, feetY, halfW, bodyH, _rng);
+        haze.Actor = actor;
         _world.AddChild(haze.Owner);
         _haze.Add(haze);
     }
@@ -261,8 +267,8 @@ internal sealed partial class SkillEffects : Component
         foreach (var b in _balls)
         {
             if (!b.Flight!.Arrived) continue;
-            if (ClientSkills.Default.For(b.Skill).Landed(this, b.Flight.ToX, b.Flight.ToY)) continue; // the skill shows its own landing (Flame Haze's bursts)
-            var spark = TakeFx();
+            if (ClientSkills.Default.For(b.Skill).Landed(this, b.Flight.ToX, b.Flight.ToY, b.Actor)) continue; // the skill shows its own landing (Flame Haze's bursts)
+            var spark = TakeFx(b.Actor);
             UseArt(spark, _wzSkills[b.Skill], "special");
             spark.X = b.Flight.ToX; spark.Y = b.Flight.ToY; spark.FacingRight = true;
         }

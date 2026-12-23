@@ -88,6 +88,10 @@ public sealed record ShotOptions
     public int ComeIn { get; set; } // --comein <ms>: the mobs move under the orbs that wait this long after the --skill cast (with --standoff above 250)
     public int Mp { get; set; } // --mp <n>: the character's MP before a --skill cast (0: as it is)
     public bool NoFx { get; set; } // --nofx: the skill effects are not drawn (the body pose of a buff shows alone: its cast effect covers the character)
+    public int OwnFx { get; set; } = 100; // --ownfx <0..100>: the opacity of my skill effects (a shot never takes the saved setting)
+    public int OtherFx { get; set; } = 100; // --otherfx <0..100>: the opacity of the other players' skill effects
+    public bool PeerFx { get; set; } // --peerfx: another player beside the caster casts the same --skill at the same moment
+    public bool NoShake { get; set; } // --noshake: the screen shake is off
     public string? Lock { get; set; } // --lock <swing|rope>: a --skill buff is pressed in the middle of a swing (dropped: the attack lock), or hanging on the rope or ladder at --at (cast; --move holds a direction key: the climb covers the cast pose)
     public bool Move { get; set; } // --move: the character is walking right when a --skill buff is cast (the walk covers the cast pose)
     public bool Peer { get; set; } // --peer: show another player for a skill, rope or death shot; the peer State goes through ApplyRemote

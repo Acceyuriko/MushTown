@@ -42,6 +42,6 @@ public class ClientSkillTests
         Assert.IsTrue(ClientSkills.Default.For(WzSkillData.MeteorShower).ShowsCastFx);
         Assert.AreSame(MushTown.Skills.SkillView.Plain, ClientSkills.Default.For(WzSkillData.Ifrit));
         Assert.IsTrue(MushTown.Skills.SkillView.Plain.ShowsCastFx);
-        Assert.IsFalse(MushTown.Skills.SkillView.Plain.Landed(null!, 0, 0)); // the plain view takes no landing: the game plays the plain special
+        Assert.IsFalse(MushTown.Skills.SkillView.Plain.Landed(null!, 0, 0, SkillFx.LocalActor)); // the plain view takes no landing: the game plays the plain special
     }
 }

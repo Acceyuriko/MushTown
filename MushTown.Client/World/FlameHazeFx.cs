@@ -34,6 +34,7 @@ public sealed class FlameHazeFx : Component
     private float _halfW;
     private int _bodyH;
 
+    public int Actor; // whose cast it is (SkillFx.Actor)
     public IReadOnlyList<Burst> Bursts => _bursts;
     public WzArt GroupArt(int group) => _arts[group];
 

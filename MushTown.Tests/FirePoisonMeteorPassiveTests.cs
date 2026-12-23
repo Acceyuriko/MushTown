@@ -236,6 +236,7 @@ public partial class FirePoisonCombatTests
         var seenByB = WaitDrop(b);
         Assert.AreEqual(seenByA, seenByB);
         Assert.AreEqual((9, 100f, 100f), (seenByA.Map, seenByA.X, seenByA.Y));
+        Assert.AreEqual(a.PlayerId, seenByB.Attacker);
         Assert.IsTrue(WaitSkillHit(a, MeteorDrop).Damage > 0);
         Assert.IsTrue(WaitSkillHit(b, MeteorDrop).Damage > 0);
     }

@@ -267,7 +267,9 @@ public partial class FirePoisonCombatTests
         Assert.IsTrue(hits.All(h => !h.Dot && h.Damage > 0));
         var seen = EruptionHits(b);
         CollectionAssert.AreEqual(hits.Select(h => h.Damage).ToList(), seen.Select(h => h.Damage).ToList());
-        Assert.AreEqual(WaitZoneBlast(a), WaitZoneBlast(b)); // both see the mist blow up at the same middle, told at the cast
+        var blastB = WaitZoneBlast(b);
+        Assert.AreEqual(WaitZoneBlast(a), blastB); // both see the mist blow up at the same middle, told at the cast
+        Assert.AreEqual(a.PlayerId, blastB.Attacker);
         Assert.IsTrue(WaitZone(a) is { Gone: true });
         Assert.IsTrue(WaitZone(b) is { Gone: true });
         Assert.AreEqual(WzSkillData.FlameHaze, WaitCooldownReset(a).Skill); // the blast hit a mob: the caster's Flame Haze is ready again (T-20261129152021)

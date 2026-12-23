@@ -547,6 +547,7 @@ public partial class FirePoisonCombatTests
         Assert.IsTrue(flamesB.All(o => o.TargetUid != 0));
         CollectionAssert.AreEqual(seenByA.SelectMany(e => e.Orbs).ToList(), flamesB, "the caster and the other player get the same flames, seeds included");
         CollectionAssert.AreEqual(spawnsA.SelectMany(e => e.Orbs).ToList(), comeUpB, "and the same orbs that came up");
+        Assert.IsTrue(seenByB.All(e => e.Attacker == a.PlayerId) && spawnsB.All(e => e.Attacker == a.PlayerId), "the other side knows whose flames they are");
 
         a.SendSkillCast(Inferno, 400);
         SkillFxEvent pulse = default;

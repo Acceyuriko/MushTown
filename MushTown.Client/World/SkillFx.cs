@@ -12,6 +12,7 @@ public sealed class SkillFx : Component
     public const int CastDy = 40; // old cast effects center on the torso (bare frames: no WZ origin)
 
     public const int LocalActor = -1; // Actor of the local character (a peer's is its player id)
+    public const int OtherActor = -2; // some other player, where the id does not matter (a hit spark of his)
 
     public int Skill; // the skill of a ball; the spawn site's id
     public bool Loop;

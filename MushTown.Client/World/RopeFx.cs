@@ -12,6 +12,7 @@ public sealed class RopeFx : Component
     public float TargetY;
     public float AgeMs;
     public float TotalMs;
+    public int Actor; // whose cast it is (SkillFx.Actor)
 
     // A pooled one comes back clean: the spawn site sets the place and the target.
     public void Start(float x, float startY, float targetY)

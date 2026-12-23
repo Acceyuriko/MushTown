@@ -42,7 +42,7 @@ internal sealed class DotPunisherServer : SkillBehavior
             float x = c.X + from[0] + (float)c.Rng.NextDouble() * (to[0] - from[0]), y = c.Y + from[1] + (float)c.Rng.NextDouble() * (to[1] - from[1]);
             made.Add(cast.Tally.Perch(c, cast.EndMs, x, y, ready, id => Seek(cast, id, x, y)));
         }
-        if (made.Count > 0) c.World.Events.Raise(new OrbSpawnEvent(wz.SkillId, c.Map, made.ToArray()));
+        if (made.Count > 0) c.World.Events.Raise(new OrbSpawnEvent(wz.SkillId, c.Map, made.ToArray(), c.Attacker));
         return true;
     }
 
@@ -70,7 +70,7 @@ internal sealed class DotPunisherServer : SkillBehavior
             MsLeft = flightMs + MobWorld.TickMs, // it is made in a tick of the world and stepped in it: the damage lands a tick after the orb
             Due = _ => Lands(cast, target.Uid, toX, toY),
         });
-        c.World.Events.Raise(new OrbEvent(c.Wz.SkillId, c.Map, new[] { new OrbEvent.Orb(fromX, fromY, toX, toY, seed, 0, target.Uid, id) }));
+        c.World.Events.Raise(new OrbEvent(c.Wz.SkillId, c.Map, new[] { new OrbEvent.Orb(fromX, fromY, toX, toY, seed, 0, target.Uid, id) }, c.Attacker));
         return true;
     }
 
@@ -85,7 +85,7 @@ internal sealed class DotPunisherServer : SkillBehavior
             var next = cast.Tally.Pick(c, m => cast.InRange(m, x, y), x, y);
             if (next != null && Launch(cast, 0, x, y, next)) return;
             var wait = cast.Tally.Perch(c, cast.EndMs, x, y, 0, id => Seek(cast, id, x, y));
-            w.Events.Raise(new OrbSpawnEvent(wz.SkillId, c.Map, new[] { wait }));
+            w.Events.Raise(new OrbSpawnEvent(wz.SkillId, c.Map, new[] { wait }, c.Attacker));
             return;
         }
         int before = cast.Tally.Land(uid);

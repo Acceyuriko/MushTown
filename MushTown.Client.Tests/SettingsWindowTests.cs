@@ -8,7 +8,7 @@ namespace MushTown.Client.Tests;
 [TestClass]
 public class SettingsWindowTests
 {
-    private const string RatesSaveNote = "Rates save now. Cancel only restores sound.";
+    private const string RatesSaveNote = "Rates save now. Cancel keeps them.";
 
     [TestMethod]
     public void PagesSwitchInPlaceAndCancelRestoresOnlySound()
@@ -156,6 +156,72 @@ public class SettingsWindowTests
             CollectionAssert.AreEqual(new[] { "80%", "80%", "0%" }, PageValues(restarted));
         }
         finally { File.Delete(path); }
+    }
+
+    // A settings file of before the picture preferences reads with the screen shake on and both skill effect sliders at 100%.
+    [TestMethod]
+    public void EffectsPage_AnOldSettingsFileReadsAsOnAnd100()
+    {
+        string path = Path.GetTempFileName();
+        try
+        {
+            File.WriteAllText(path, "{\"Bgm\":30,\"Sfx\":40,\"SkillSfx\":50}");
+            using var game = Setup(path);
+            CollectionAssert.AreEqual(new[] { "30%", "40%", "50%" }, PageValues(game), "the old values are read");
+            Click(game, "Effects");
+            CollectionAssert.AreEqual(new[] { "Effects", "Screen Shake", "My Skill Effects", "Others' Skill Effects" }, PageLabels(game));
+            Assert.AreEqual("On", ShakeButton(game).Get<Text>()!.Value());
+            CollectionAssert.AreEqual(new[] { "100%", "100%" }, PageValues(game));
+        }
+        finally { File.Delete(path); }
+    }
+
+    [TestMethod]
+    public void EffectsPage_AppliesAtOnce_IsKeptAfterARestart_AndCancelTakesItBack()
+    {
+        string path = Path.GetTempFileName();
+        try
+        {
+            using (var game = Setup(path))
+            {
+                Click(game, "Effects");
+                ToggleShake(game);
+                Assert.AreEqual("Off", ShakeButton(game).Get<Text>()!.Value());
+                Assert.IsFalse(TestGame.Get<bool>(game, "_shakeOn"));
+                Adjust(game, 0, high: false);
+                Assert.AreEqual(0, TestGame.Get<int>(game, "_ownFxPct"));
+                Assert.AreEqual(100, TestGame.Get<int>(game, "_otherFxPct"), "my slider leaves the others' alone");
+                CollectionAssert.AreEqual(new[] { "0%", "100%" }, PageValues(game));
+                var saved = GameSettings.Load(path);
+                Assert.AreEqual((false, 0, 100), (saved.Shake, saved.OwnSkillFx, saved.OtherSkillFx));
+                Click(game, "Confirm");
+            }
+
+            using var restarted = Setup(path);
+            Click(restarted, "Effects");
+            Assert.AreEqual("Off", ShakeButton(restarted).Get<Text>()!.Value());
+            CollectionAssert.AreEqual(new[] { "0%", "100%" }, PageValues(restarted));
+
+            ToggleShake(restarted);
+            Adjust(restarted, 0, high: true);
+            Adjust(restarted, 1, high: false);
+            Assert.AreEqual((100, 0), (TestGame.Get<int>(restarted, "_ownFxPct"), TestGame.Get<int>(restarted, "_otherFxPct")));
+            Click(restarted, "Cancel");
+            Assert.IsFalse(TestGame.Get<bool>(restarted, "_shakeOn"));
+            Assert.AreEqual((0, 100), (TestGame.Get<int>(restarted, "_ownFxPct"), TestGame.Get<int>(restarted, "_otherFxPct")));
+            var back = GameSettings.Load(path);
+            Assert.AreEqual((false, 0, 100), (back.Shake, back.OwnSkillFx, back.OtherSkillFx));
+        }
+        finally { File.Delete(path); }
+    }
+
+    private static GameObject ShakeButton(MushTownGame game) => Card(game).Children.Single(o => o.Get<Text>() != null);
+
+    private static void ToggleShake(MushTownGame game)
+    {
+        var point = Screen(ShakeButton(game)).Center;
+        SceneOf(game).Click(point.X, point.Y);
+        Sync(game);
     }
 
     [TestMethod]

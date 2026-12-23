@@ -331,6 +331,7 @@ public partial class MushTownGame
             if (!File.Exists(path))
                 throw new InvalidDataException($"{label}: spine rig '{rigPath}' is missing");
             rig = BossSpineRig.Load(GraphicsDevice, path, preloaded);
+            AddUpperClapShake(rig.Data);
             _mobSpines[rigPath] = rig;
             _spineRigDiskLoads++;
         }
@@ -353,12 +354,34 @@ public partial class MushTownGame
             throw new InvalidDataException($"mob {mob.Mob} effect '{effect.Name}' rig has no animation '{anim}'");
         var animator = mob.Effect != null && mob.EffectName == effect.Name
             ? mob.Effect
-            : new BossSpineAnimator(rig.Data);
+            : EffectAnimator(mob, rig.Data);
         animator.PlayAnimation(anim, false);
         mob.EffectRig = rig;
         mob.Effect = animator;
         mob.EffectName = effect.Name;
         return true;
+    }
+
+    // The animator of a spine_effect sub rig. Its "shake" event shakes the screen: any move whose sub rig art has one does (today the Zakum arms' slam and clap).
+    // Only the sub rigs' events are connected: the "shake" events of a mob's main rig (some moves of the Zakum body and of other bosses have them) do not shake yet.
+    // A bound mob's blow does not land, so it does not shake.
+    private BossSpineAnimator EffectAnimator(MobArt mob, SpineRigData rig)
+    {
+        var animator = new BossSpineAnimator(rig);
+        animator.EventFired += fire =>
+        {
+            if (fire.Name == "shake" && !mob.Bound) _shake.Trigger();
+        };
+        return animator;
+    }
+
+    // The WZ art of the upper row's clap has no "shake" event though it claps like the other two rows', which have one at 2.1 s: it gets theirs, so all three rows shake (T-20261223111659, the official video).
+    private static void AddUpperClapShake(SpineRigData rig)
+    {
+        if (!rig.Animations.TryGetValue("04_Arm_Attack02[Clap]_01", out var clap)) return;
+        int shake = rig.Events.FindIndex(e => e.Name == "shake");
+        if (clap.Events!.Any(f => f.Event == shake)) return; // the data is shared with an earlier load of the rig
+        clap.Events!.Add(new SpineRigEventFrame { T = 2.1f, Event = shake });
     }
 
     // The exporter's triggers (MobSpineEffectTrigger): by the event's name, and by the frame's string where the trigger names one. A repeated event restarts the effect.
@@ -544,12 +567,13 @@ public partial class MushTownGame
         float bodyH = m.BodyHeight; // origin to feet: where the head is
         float headY = m.Y - bodyH;
         // The hits of one multi-hit cast land in the same frame: each number of this mob goes one step above the last
-        // and appears after it (other mobs' numbers do not count: every mob has its own stack from its own head), and
-        // only the first of a mob plants the spark. The rule does not look at the job or the skill: any hit stacks.
+        // and appears after it (other mobs' numbers do not count: every mob has its own stack from its own head). The
+        // rule does not look at the job or the skill: any hit stacks. Only the first of a mob plants the spark, counted
+        // apart for my hits and the others': each side has its own opacity slider, so neither may take the other's spark.
         int layer = FloatingNumber.Layer(_numbers, uid);
-        bool firstOfMob = layer == 0;
+        bool firstOfMob = !_numbers.Any(n => n.Age == 0 && n.MobUid == uid && n.Mine == mine);
         var num = TakeNumber();
-        num.Text = damage.ToString(); num.X = m.X; num.MobUid = uid;
+        num.Text = damage.ToString(); num.X = m.X; num.MobUid = uid; num.Mine = mine;
         num.Y = headY - layer * FloatingNumber.StackPx; // where it stands
         num.DelayMs = layer * FloatingNumber.AppearStepMs; // when it appears (timing: FloatingNumber)
         num.Crit = crit;
@@ -560,7 +584,7 @@ public partial class MushTownGame
         var hitArt = skill == 0 || wz == null ? null : SkillEffects.ArtFrames(wz, "hit");
         if (hitArt is { Count: > 0 } && firstOfMob && (!dot || skill == WzSkillData.Ignite)) // a DoT tick plants no spark, but the fire wall's hit does (its WZ hit art)
         {
-            var spark = _effects.TakeFx();
+            var spark = _effects.TakeFx(mine ? SkillFx.LocalActor : SkillFx.OtherActor);
             if (wz != null) SkillEffects.UseArt(spark, wz, "hit");
             else spark.Frames = hitArt;
             spark.X = m.X; spark.Y = m.Y - bodyH / 2; spark.FacingRight = true;

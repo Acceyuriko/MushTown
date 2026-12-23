@@ -6,6 +6,7 @@ namespace MushTown.Client;
 // Sound: short WAV effects plus the music (the BgmPlayer component owns
 // the track). Volumes live in data/settings.json (0-100 each); a missing
 // or broken file falls back to the defaults (prefs must never block boot).
+// The picture preferences of the same file (screen shake, skill effect opacity) are read and saved with them.
 public partial class MushTownGame
 {
     private readonly Dictionary<string, SoundEffect> _sfx = new();
@@ -30,6 +31,9 @@ public partial class MushTownGame
         _bgm.Volume = _settings.Bgm;
         _sfxVol = Math.Clamp(_settings.Sfx, 0, 100);
         _skillSfxVol = Math.Clamp(_settings.SkillSfx, 0, 100);
+        _shakeOn = _settings.Shake;
+        _ownFxPct = Math.Clamp(_settings.OwnSkillFx, 0, 100);
+        _otherFxPct = Math.Clamp(_settings.OtherSkillFx, 0, 100);
     }
 
     private void SaveSettings()
@@ -39,6 +43,9 @@ public partial class MushTownGame
             settings.Bgm = _bgm.Volume;
             settings.Sfx = _sfxVol;
             settings.SkillSfx = _skillSfxVol;
+            settings.Shake = _shakeOn;
+            settings.OwnSkillFx = _ownFxPct;
+            settings.OtherSkillFx = _otherFxPct;
         });
     }
 

@@ -49,23 +49,23 @@ public static class Net
     public const byte CashShop = 36; // client -> server: no body (the player stepped out of the map; the next State returns)
     public const byte DropItem = 37; // client -> server: int itemId, int count, byte tab, byte stateLen, stateLen bytes, byte sacrificeFlag (drop at the last State's map/x/y; tab 4 = mesos, the two ints are a long amount; state = the dropped piece's EquipEnhance.Encode, 0 bytes for none; sacrificeFlag 1 = the player's own bag drop, 0 = a put-back or mesos drop: only 1 may feed the altar judge)
     public const byte Appearance = 38; // client -> server: appearance body; the server relays int id + body to the same map
-    public const byte Ball = 39; // server -> client: int skill, int map, float fromX, fromY, toX, toY, int delayMs (the attack-frame delay before the ball; its damage comes as MobHit when it arrives)
+    public const byte Ball = 39; // server -> client: int skill, int map, float fromX, fromY, toX, toY, int delayMs, int attacker (the attack-frame delay before the ball; its damage comes as MobHit when it arrives; attacker is whose effect it is, for the effect opacity of the settings, here and in the other skill effect messages)
     public const byte MarkStack = 40; // server -> client (the owner only): int uid, int stacks (Empirical Knowledge on that mob; 0 = gone)
     public const byte DrainStacks = 41; // server -> client (the owner only): byte layers (Elemental Drain layers near the player; 0 = none)
-    public const byte Zone = 42; // server -> client: int uid, int skill, int map, float left, float right, float y (the caster's feet), int lifeMs, int delayMs, byte gone, float originX, int stepMs, int ageMs (a ground zone appears: lifeMs of it left after delayMs of waiting; gone 1 = take it away now)
+    public const byte Zone = 42; // server -> client: int uid, int skill, int map, float left, float right, float y (the caster's feet), int lifeMs, int delayMs, byte gone, float originX, int stepMs, int ageMs, int attacker (a ground zone appears: lifeMs of it left after delayMs of waiting; gone 1 = take it away now)
     public const byte Summon = 44; // server -> client: int uid, int skill, int map, float x, float y (the feet), int lifeMs, int delayMs, byte gone, int attacker, int ageMs (a summon stands there for lifeMs after delayMs of waiting; gone 1 = take it away now; attacker is its owner, ageMs the time it has been up)
     public const byte PoolBlast = 45; // server -> client: int zone, byte index, int map, int attacker, byte paid (a pool of a zone blew up, see PoolBlastEvent)
-    public const byte ZoneBlast = 46; // server -> client: int skill, int map, float x, float y, int zone, byte index (Mist Eruption: burst number `index` of that zone blows up at X/Y; the blast art starts now, its blank lead-in plays as the wind-up, see ZoneBlastEvent)
-    public const byte MeteorDrop = 47; // server -> client (everyone): int map, float x, float y, byte variant (Meteor Shower's passive: a meteor starts to fall on that mob's feet; its damage comes as MobHit when it lands, see MeteorDropEvent)
+    public const byte ZoneBlast = 46; // server -> client: int skill, int map, float x, float y, int zone, byte index, int attacker (Mist Eruption: burst number `index` of that zone blows up at X/Y; the blast art starts now, its blank lead-in plays as the wind-up, see ZoneBlastEvent)
+    public const byte MeteorDrop = 47; // server -> client (everyone): int map, float x, float y, byte variant, int attacker (Meteor Shower's passive: a meteor starts to fall on that mob's feet; its damage comes as MobHit when it lands, see MeteorDropEvent)
     public const byte CooldownReset = 48; // server -> client (the owner only): int skill (that skill's cooldown is over now: Mist Eruption reset Flame Haze's)
     public const byte CooldownCut = 56;   // server -> client (the owner only): int skill, int ms (that skill's cooldown is shorter by ms: Erda Shower cuts its own cooldown for every mob it hits)
     public const byte SummonAct = 49; // server -> client (everyone): int uid, float x, float y, byte facingRight, byte mode (a summon that moves (Ifrit) is there now, doing this: see SummonActEvent)
-    public const byte OrbSpawn = 53; // server -> client (everyone): int skill, int map, int count, then per orb int id, float x, float y, int readyMs, int lifeMs (the orbs of one cast that have come up and wait for a mob: see OrbSpawnEvent)
-    public const byte Orb = 52; // server -> client (everyone): int skill, int map, int count, then per orb float fromX, fromY, toX, toY, int seed, int delayMs, int targetUid, int id (the orbs of one cast: each comes up at from and flies to to by the AtomFlight of its seed after delayMs, see OrbEvent; its damage comes as MobHit when it lands)
+    public const byte OrbSpawn = 53; // server -> client (everyone): int skill, int map, int count, then per orb int id, float x, float y, int readyMs, int lifeMs, then int attacker (the orbs of one cast that have come up and wait for a mob: see OrbSpawnEvent)
+    public const byte Orb = 52; // server -> client (everyone): int skill, int map, int count, then per orb float fromX, fromY, toX, toY, int seed, int delayMs, int targetUid, int id, then int attacker (the orbs of one cast: each comes up at from and flies to to by the AtomFlight of its seed after delayMs, see OrbEvent; its damage comes as MobHit when it lands)
     public const byte Died = 50; // client -> server: no body (the player died: a summon that stands on the map (the totem) is taken away for good, and a summon that follows its owner (Ifrit) is hidden, each with a gone event to everyone; its time runs on; see Revived)
     public const byte Revived = 51; // client -> server: no body (the player lives again: the hidden summons that follow it come back with the time they have left, if it has not run out). There is no protocol version: a new message needs the host and the clients to be upgraded together
-    public const byte PoisonChain = 54; // server -> client (everyone): int uid, byte layers, byte blast (Poison Chain's poison on that mob has this many layers now, 0 = it is gone; blast 1 = it just exploded, 2 = the additional explosion when the explosions are used up, 3 = the poison just spread to it: see ChainPoisonEvent)
-    public const byte PoisonCrystal = 55; // server -> client (everyone): int uid, int map, float x, float y, byte state (a Poison Chain crystal: 1 = it comes up there, 2 = it spread to a mob and goes, 0 = its time is over or the poison was wiped and it goes: see ChainCrystalEvent)
+    public const byte PoisonChain = 54; // server -> client (everyone): int uid, byte layers, byte blast, int attacker (Poison Chain's poison on that mob has this many layers now, 0 = it is gone; blast 1 = it just exploded, 2 = the additional explosion when the explosions are used up, 3 = the poison just spread to it: see ChainPoisonEvent)
+    public const byte PoisonCrystal = 55; // server -> client (everyone): int uid, int map, float x, float y, byte state, int attacker (a Poison Chain crystal: 1 = it comes up there, 2 = it spread to a mob and goes, 0 = its time is over or the poison was wiped and it goes: see ChainCrystalEvent)
     public const byte MobDot = 43; // server -> client (everyone): int uid, int skill, byte on (a skill's DoT is on that mob = 1, or has left it = 0: the client draws that skill's own head icon)
     // 57 and 58 were SymbolUpgrade and SymbolOk (an Arcane Symbol upgrade the server judged, T-20261114000522). The upgrade is
     // the client's now, so both numbers are free on the wire and must stay unused.
@@ -389,7 +389,7 @@ public interface IWorldEvent
 // One ball thrown by a cast (Energy Bolt, Flame Haze): Skill's art flies from From to To on Map after DelayMs, the body
 // action's attack-frame delay. Every client on the map gets it, the caster too. The flight time is
 // Projectile.FlightMs of the four numbers.
-public readonly record struct BallEvent(int Skill, int Map, float FromX, float FromY, float ToX, float ToY, int DelayMs = 0) : IWorldEvent
+public readonly record struct BallEvent(int Skill, int Map, float FromX, float FromY, float ToX, float ToY, int DelayMs = 0, int Attacker = 0) : IWorldEvent
 {
     byte IWorldEvent.Type => Net.Ball;
 
@@ -404,16 +404,17 @@ public readonly record struct BallEvent(int Skill, int Map, float FromX, float F
         w.Write(ToX);
         w.Write(ToY);
         w.Write(DelayMs);
+        w.Write(Attacker);
     }
 
-    public static BallEvent Decode(BinaryReader r) => new(r.ReadInt32(), r.ReadInt32(), r.ReadSingle(), r.ReadSingle(), r.ReadSingle(), r.ReadSingle(), r.ReadInt32());
+    public static BallEvent Decode(BinaryReader r) => new(r.ReadInt32(), r.ReadInt32(), r.ReadSingle(), r.ReadSingle(), r.ReadSingle(), r.ReadSingle(), r.ReadInt32(), r.ReadInt32());
 }
 
 // The orbs a cast (or an orb whose mob died, on to another) sends off, all in one packet (DoT Punisher, Megiddo Flame): each orb of Skill's art comes up at From on Map and flies to To after DelayMs (the wait before it goes; a client that
 // is told later has less), on the path AtomFlight.Path makes of the skill's Motion, the From, the To and the Seed. The path is not sent, so it is the same on every client and on the server, which lands the damage at AtomFlight.LandMs. A skill with a curve (SkillDef.CurveOf: Megiddo Flame) flies BezierFlight of the Seed instead and its end follows the mob TargetUid (0: none); the server lands the damage
 // the time BezierFlight.FlightMs says after it went. Id is the orb that came up with an OrbSpawnEvent (the client takes that parked orb off and sets it going); 0: an orb that was not parked (it flies on from where its mob died).
 // Every client on the map gets it, the caster too.
-public readonly record struct OrbEvent(int Skill, int Map, OrbEvent.Orb[] Orbs) : IWorldEvent
+public readonly record struct OrbEvent(int Skill, int Map, OrbEvent.Orb[] Orbs, int Attacker = 0) : IWorldEvent
 {
     public readonly record struct Orb(float FromX, float FromY, float ToX, float ToY, int Seed, int DelayMs, int TargetUid = 0, int Id = 0);
 
@@ -437,19 +438,21 @@ public readonly record struct OrbEvent(int Skill, int Map, OrbEvent.Orb[] Orbs) 
             w.Write(o.TargetUid);
             w.Write(o.Id);
         }
+        w.Write(Attacker);
     }
 
     public static OrbEvent Decode(BinaryReader r)
     {
         int skill = r.ReadInt32(), map = r.ReadInt32(), count = r.ReadInt32();
-        return new OrbEvent(skill, map, Enumerable.Range(0, count).Select(_ => new Orb(r.ReadSingle(), r.ReadSingle(), r.ReadSingle(), r.ReadSingle(), r.ReadInt32(), r.ReadInt32(), r.ReadInt32(), r.ReadInt32())).ToArray());
+        var orbs = Enumerable.Range(0, count).Select(_ => new Orb(r.ReadSingle(), r.ReadSingle(), r.ReadSingle(), r.ReadSingle(), r.ReadInt32(), r.ReadInt32(), r.ReadInt32(), r.ReadInt32())).ToArray();
+        return new OrbEvent(skill, map, orbs, r.ReadInt32());
     }
 }
 
 // The orbs of one cast that have come up at a place and wait there (DoT Punisher, Megiddo Flame): every client draws them standing still. Each orb is told once, with its Id (an OrbEvent with the same Id sets it going when a mob comes
 // into its search range). It may leave ReadyMs after this event (the body action's wind-up and the wait before it flies); a client shows it from then (a skill with a curve a little before: CurveFlight.HoverMs) and takes it away
 // LifeMs after this event if no OrbEvent has set it going by then. Every client on the map gets it, the caster too.
-public readonly record struct OrbSpawnEvent(int Skill, int Map, OrbSpawnEvent.Spawn[] Orbs) : IWorldEvent
+public readonly record struct OrbSpawnEvent(int Skill, int Map, OrbSpawnEvent.Spawn[] Orbs, int Attacker = 0) : IWorldEvent
 {
     public readonly record struct Spawn(int Id, float X, float Y, int ReadyMs, int LifeMs);
 
@@ -470,12 +473,14 @@ public readonly record struct OrbSpawnEvent(int Skill, int Map, OrbSpawnEvent.Sp
             w.Write(o.ReadyMs);
             w.Write(o.LifeMs);
         }
+        w.Write(Attacker);
     }
 
     public static OrbSpawnEvent Decode(BinaryReader r)
     {
         int skill = r.ReadInt32(), map = r.ReadInt32(), count = r.ReadInt32();
-        return new OrbSpawnEvent(skill, map, Enumerable.Range(0, count).Select(_ => new Spawn(r.ReadInt32(), r.ReadSingle(), r.ReadSingle(), r.ReadInt32(), r.ReadInt32())).ToArray());
+        var orbs = Enumerable.Range(0, count).Select(_ => new Spawn(r.ReadInt32(), r.ReadSingle(), r.ReadSingle(), r.ReadInt32(), r.ReadInt32())).ToArray();
+        return new OrbSpawnEvent(skill, map, orbs, r.ReadInt32());
     }
 }
 
@@ -483,7 +488,7 @@ public readonly record struct OrbSpawnEvent(int Skill, int Map, OrbSpawnEvent.Sp
 // a client that enters later gets the time that is left). Gone: take the zone away now (the caster left, recast it, or a cast blew it up: the explosion came earlier as a ZoneBlast). Every client on the map gets it, the caster too.
 // A zone that spreads (Creeping Toxin's pool) also carries the place it starts from (OriginX), the time between two steps of its widening (StepMs) and how long it has already
 // spread (AgeMs: not 0 for a client that enters later): the edge is GroundZone.Spread of those (the step width and the first step come from WZ and WzSkillData). A zone that does not spread has StepMs 0.
-public readonly record struct ZoneEvent(int Uid, int Skill, int Map, float Left, float Right, float Y, int LifeMs, int DelayMs, bool Gone = false, float OriginX = 0, int StepMs = 0, int AgeMs = 0) : IWorldEvent
+public readonly record struct ZoneEvent(int Uid, int Skill, int Map, float Left, float Right, float Y, int LifeMs, int DelayMs, bool Gone = false, float OriginX = 0, int StepMs = 0, int AgeMs = 0, int Attacker = 0) : IWorldEvent
 {
     byte IWorldEvent.Type => Net.Zone;
 
@@ -503,10 +508,11 @@ public readonly record struct ZoneEvent(int Uid, int Skill, int Map, float Left,
         w.Write(OriginX);
         w.Write(StepMs);
         w.Write(AgeMs);
+        w.Write(Attacker);
     }
 
     public static ZoneEvent Decode(BinaryReader r) =>
-        new(r.ReadInt32(), r.ReadInt32(), r.ReadInt32(), r.ReadSingle(), r.ReadSingle(), r.ReadSingle(), r.ReadInt32(), r.ReadInt32(), r.ReadBoolean(), r.ReadSingle(), r.ReadInt32(), r.ReadInt32());
+        new(r.ReadInt32(), r.ReadInt32(), r.ReadInt32(), r.ReadSingle(), r.ReadSingle(), r.ReadSingle(), r.ReadInt32(), r.ReadInt32(), r.ReadBoolean(), r.ReadSingle(), r.ReadInt32(), r.ReadInt32(), r.ReadInt32());
 }
 
 // One summon (Creeping Toxin's totem): Skill's summon art stands at X, Y (its feet) on Map for LifeMs after DelayMs; a client that enters later gets the time that is left.
@@ -579,7 +585,7 @@ public readonly record struct PoolBlastEvent(int Zone, int Index, int Map, int A
 // One burst of a mist that a Mist Eruption cast blows up, at X/Y on Map, sent at the cast. The client plays the blast art of Skill there from the start: its blank lead-in frames are the wind-up, the explosion
 // shows on its attack frame. Zone is the uid of the zone and Index the number of the burst in it (a plain mist has the one burst, 0; Poison Nova's clouds: the number of the cloud, 0 to 14), so a client takes
 // away that cloud and no other. Sent to everyone on the map, the caster too.
-public readonly record struct ZoneBlastEvent(int Skill, int Map, float X, float Y, int Zone, int Index) : IWorldEvent
+public readonly record struct ZoneBlastEvent(int Skill, int Map, float X, float Y, int Zone, int Index, int Attacker = 0) : IWorldEvent
 {
     byte IWorldEvent.Type => Net.ZoneBlast;
 
@@ -593,14 +599,15 @@ public readonly record struct ZoneBlastEvent(int Skill, int Map, float X, float 
         w.Write(Y);
         w.Write(Zone);
         w.Write((byte)Index);
+        w.Write(Attacker);
     }
 
-    public static ZoneBlastEvent Decode(BinaryReader r) => new(r.ReadInt32(), r.ReadInt32(), r.ReadSingle(), r.ReadSingle(), r.ReadInt32(), r.ReadByte());
+    public static ZoneBlastEvent Decode(BinaryReader r) => new(r.ReadInt32(), r.ReadInt32(), r.ReadSingle(), r.ReadSingle(), r.ReadInt32(), r.ReadByte(), r.ReadInt32());
 }
 
 // One meteor of Meteor Shower's passive: it starts to fall on the feet X/Y of a mob on Map, in the fall of that Variant (WZ hit/0..5, Art["drop<Variant>"]). The damage comes later as a MobHit
 // of the passive, when the meteor lands. Sent to everyone on the map, the caster too.
-public readonly record struct MeteorDropEvent(int Map, float X, float Y, int Variant) : IWorldEvent
+public readonly record struct MeteorDropEvent(int Map, float X, float Y, int Variant, int Attacker = 0) : IWorldEvent
 {
     byte IWorldEvent.Type => Net.MeteorDrop;
 
@@ -612,9 +619,10 @@ public readonly record struct MeteorDropEvent(int Map, float X, float Y, int Var
         w.Write(X);
         w.Write(Y);
         w.Write((byte)Variant);
+        w.Write(Attacker);
     }
 
-    public static MeteorDropEvent Decode(BinaryReader r) => new(r.ReadInt32(), r.ReadSingle(), r.ReadSingle(), r.ReadByte());
+    public static MeteorDropEvent Decode(BinaryReader r) => new(r.ReadInt32(), r.ReadSingle(), r.ReadSingle(), r.ReadByte(), r.ReadInt32());
 }
 
 // A skill's cooldown ended early, sent only to its owner (Mist Eruption's blast resets Flame Haze): the client sets that skill's cooldown to 0. Owner is the player it is for (not on the wire).
@@ -760,7 +768,7 @@ public readonly record struct MarkEvent(int Uid, int Stacks, int Owner = 0) : IW
 // Poison Chain's poison on a mob (sent to everyone): Uid has Layers layers of it now (1 when it lands; 0 = it is gone, the mark goes). Blast 1: the mob has just exploded (the burst art plays on it, its hits come as MobHit);
 // Blast 2: the additional explosion of the cast, when the explosions are used up (the client plays the same burst art as for 1); 3: the poison just spread to this mob (1 layer; the spread art plays on it);
 // 0: no explosion (the cast's poison landed, or the poison went).
-public readonly record struct ChainPoisonEvent(int Uid, int Layers, int Blast) : IWorldEvent
+public readonly record struct ChainPoisonEvent(int Uid, int Layers, int Blast, int Attacker = 0) : IWorldEvent
 {
     byte IWorldEvent.Type => Net.PoisonChain;
 
@@ -771,14 +779,15 @@ public readonly record struct ChainPoisonEvent(int Uid, int Layers, int Blast) :
         w.Write(Uid);
         w.Write((byte)Layers);
         w.Write((byte)Blast);
+        w.Write(Attacker);
     }
 
-    public static ChainPoisonEvent Decode(BinaryReader r) => new(r.ReadInt32(), r.ReadByte(), r.ReadByte());
+    public static ChainPoisonEvent Decode(BinaryReader r) => new(r.ReadInt32(), r.ReadByte(), r.ReadByte(), r.ReadInt32());
 }
 
 // A Poison Chain crystal (sent to everyone): Uid is its own number (not a mob's), Map where it stands and X, Y its place (the middle of the body of the mob that died, or of the caster when his cast hit nothing). State 1: it comes up there (the art starts and the crystal
 // stays); 2: it spread to a mob and goes; 0: its time is over (or the poison of the cast was wiped) and it goes.
-public readonly record struct ChainCrystalEvent(int Uid, int Map, float X, float Y, int State) : IWorldEvent
+public readonly record struct ChainCrystalEvent(int Uid, int Map, float X, float Y, int State, int Attacker = 0) : IWorldEvent
 {
     byte IWorldEvent.Type => Net.PoisonCrystal;
 
@@ -791,9 +800,10 @@ public readonly record struct ChainCrystalEvent(int Uid, int Map, float X, float
         w.Write(X);
         w.Write(Y);
         w.Write((byte)State);
+        w.Write(Attacker);
     }
 
-    public static ChainCrystalEvent Decode(BinaryReader r) => new(r.ReadInt32(), r.ReadInt32(), r.ReadSingle(), r.ReadSingle(), r.ReadByte());
+    public static ChainCrystalEvent Decode(BinaryReader r) => new(r.ReadInt32(), r.ReadInt32(), r.ReadSingle(), r.ReadSingle(), r.ReadByte(), r.ReadInt32());
 }
 
 // One Elemental Drain layer update, sent only to the caster: Stacks layers count near the player now (0 = none). Owner is the player it is for (not on the wire).

@@ -7,6 +7,9 @@ namespace MushTown.Client;
 // The effect nodes and their draws are SkillEffects.
 public partial class MushTownGame
 {
+    // The opacity of a skill effect by whose it is (the settings window's Effects page): mine (the local actor, or my own id as an event of the world names me), or another player's.
+    private float FxOpacity(int actor) => (actor == SkillFx.LocalActor || actor == MyId ? _ownFxPct : _otherFxPct) / 100f;
+
     // The aura of every toggle skill that is on (Inferno Aura, Mana Overload), on the character's feet: its start art plays once, then its repeat art loops; a toggle whose aura is a bare loop (Mana Overload, no start art) repeats from its first picture. A loop waits its WZ lead-in (LeadMs) at the start of every cycle first. The second layer plays with the first.
     // A layer with WZ z below 0 (Mana Overload's wings, z -2) is drawn behind the avatar (DrawAuraBehind); the rest here, in front. A dead character shows none.
     // Only his own screen has it: the others are not told that the toggle is on (the pulses reach them as casts).
@@ -28,7 +31,7 @@ public partial class MushTownGame
                 var (art, frame) = AuraFrame(start, loop, clock.AgeMs);
                 if (frame < 0) continue; // the loop's WZ lead-in: the start of the cycle draws nothing
                 if ((art.Z < 0) != behind) continue; // WZ z: below 0 is behind the avatar (Mana Overload's wings)
-                _effects.DrawFxFrame(_spriteBatch, _camera, art.Frames[frame], art.Origins[frame], _mover.X, _mover.Y, _mover.FacingRight);
+                _effects.DrawFxFrame(_spriteBatch, _camera, art.Frames[frame], art.Origins[frame], _mover.X, _mover.Y, _mover.FacingRight, SkillFx.LocalActor);
             }
         }
     }
@@ -67,13 +70,13 @@ public partial class MushTownGame
 
     // The slow fall's bubble (WZ 2001012 specialAffected, three lists that play together, z -1): drawn behind the actor,
     // before its avatar, with the WZ origin on the feet. It loops while the actor floats.
-    private void DrawFloatBubble(FloatBubble b, float feetX, float feetY, bool facingRight)
+    private void DrawFloatBubble(FloatBubble b, float feetX, float feetY, bool facingRight, int actor)
     {
         if (!b.Active) return;
         foreach (var art in FloatWz.FloatArt("specialAffected"))
         {
             int i = Idle.At(art.Delays, b.Ms);
-            _effects.DrawFxFrame(_spriteBatch, _camera, art.Frames[i], art.Origins[i], feetX, feetY, facingRight);
+            _effects.DrawFxFrame(_spriteBatch, _camera, art.Frames[i], art.Origins[i], feetX, feetY, facingRight, actor);
         }
     }
 
@@ -86,7 +89,7 @@ public partial class MushTownGame
         // while specialAffected lists have z -1 (behind), which DrawFloatBubble follows.
         if (_bubble.TakeEnded() && _air.EndedBy != FloatEnd.Landed) _effects.PlantFloatEnd(_mover.X, _mover.Y, _mover.FacingRight);
         foreach (var r in _remotes.Values)
-            if (r.Bubble.TakeEnded() && r.Action == Net.ActJump) _effects.PlantFloatEnd(r.X, r.Y, r.FacingRight);
+            if (r.Bubble.TakeEnded() && r.Action == Net.ActJump) _effects.PlantFloatEnd(r.X, r.Y, r.FacingRight, r.Id);
     }
 
     private WzSkillData FloatWz => _wzSkills[WzSkillData.ManaWave].Children.Single(c => c.SkillId == WzSkillData.ManaWaveFloat); // the start check proves it is there
@@ -114,32 +117,32 @@ public partial class MushTownGame
         else return;
         if (frames.Count == 0) return;
         bool follow = wz!.Kind == WzSkillData.KindBuff; // a buff's cast layer moves with the caster; a damage skill's effect stays where it was cast
-        var fx = _effects.TakeFx();
+        var fx = _effects.TakeFx(actor);
         fx.Frames = frames;
         fx.Origins = origins;
         fx.Delays = delays;
         fx.X = x; fx.Y = origins == null ? y - SkillFx.CastDy : y; fx.FacingRight = facingRight;
-        fx.Actor = actor; fx.Follow = follow;
-        view.AfterCastFx(_effects, wz!, x, y, facingRight); // after the cast effect: the shots pose that one (_effects.Fx[0]) (Meteor Shower's meteors)
+        fx.Follow = follow;
+        view.AfterCastFx(_effects, wz!, x, y, facingRight, actor); // after the cast effect: the shots pose that one (_effects.Fx[0]) (Meteor Shower's meteors)
         // A second cast layer that plays together with the first (Elemental Adaptation's effect0; WZ z -2): drawn behind the caster's avatar,
         // so the column wraps the character (the first layer is in front).
         if (wz != null && wz.Art.TryGetValue("effect1", out var front)) // a second layer in front (Poison Mist's effect1), plays together with the first
         {
-            var top = _effects.TakeFx();
+            var top = _effects.TakeFx(actor);
             top.Frames = front.Frames;
             top.Origins = front.Origins;
             top.Delays = front.Delays;
             top.X = x; top.Y = y; top.FacingRight = facingRight;
-            top.Actor = actor; top.Follow = follow;
+            top.Follow = follow;
         }
         if (wz!.Art.TryGetValue("effect0", out var second))
         {
-            var back = _effects.TakeFx();
+            var back = _effects.TakeFx(actor);
             back.Frames = second.Frames;
             back.Origins = second.Origins;
             back.Delays = second.Delays;
             back.X = x; back.Y = y; back.FacingRight = facingRight;
-            back.Behind = true; back.Actor = actor; back.Follow = follow;
+            back.Behind = true; back.Follow = follow;
         }
     }
 
@@ -149,7 +152,7 @@ public partial class MushTownGame
     {
         if (e.Map != _mapSession.Id) return; // another map's meteor: not shown here
         var art = _wzSkills[WzSkillData.MeteorPassive].Art[$"drop{e.Variant}"];
-        var fx = _effects.TakeFx();
+        var fx = _effects.TakeFx(e.Attacker);
         fx.Frames = art.Frames;
         fx.Origins = art.Origins;
         fx.Delays = art.Delays;
@@ -157,10 +160,10 @@ public partial class MushTownGame
     }
 
     // A status blocked by Elemental Adaptation: its block art (WZ special: the barrier flash, z 0) plays once on the caster, in front.
-    private void SpawnBlockFx(WzSkillData wz, float x, float y, bool facingRight)
+    private void SpawnBlockFx(WzSkillData wz, float x, float y, bool facingRight, int actor = SkillFx.LocalActor)
     {
         var art = wz.Art["block"];
-        var fx = _effects.TakeFx();
+        var fx = _effects.TakeFx(actor);
         fx.Frames = art.Frames;
         fx.Origins = art.Origins;
         fx.Delays = art.Delays;

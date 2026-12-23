@@ -26,7 +26,7 @@ internal sealed partial class SkillEffects
         {
             if (f.Behind || f.WaitMs > 0 || f.Flight is { Visible: false }) continue; // behind: drawn by its actor; not up yet; the body action has not reached its attack frame
             var (x, y) = FxAnchor(f, localX, localY, peerAt);
-            DrawFxFrame(sb, camera, f.Frames[f.Frame], f.Origins?[f.Frame], x, y, f.FacingRight);
+            DrawFxFrame(sb, camera, f.Frames[f.Frame], f.Origins?[f.Frame], x, y, f.FacingRight, f.Actor);
         }
     }
 
@@ -38,7 +38,7 @@ internal sealed partial class SkillEffects
             if (f.Behind && f.WaitMs <= 0 && f.Actor == actor)
             {
                 var (x, y) = FxAnchor(f, localX, localY, peerAt);
-                DrawFxFrame(sb, camera, f.Frames[f.Frame], f.Origins?[f.Frame], x, y, f.FacingRight);
+                DrawFxFrame(sb, camera, f.Frames[f.Frame], f.Origins?[f.Frame], x, y, f.FacingRight, f.Actor);
             }
     }
 
@@ -54,14 +54,22 @@ internal sealed partial class SkillEffects
         return peerAt(actor) ?? (x, y);
     }
 
-    // One frame of an effect: its WZ origin on the anchor (x, y in the world), or centered when it has none. alpha fades a burst out.
-    internal void DrawFxFrame(SpriteBatch sb, CameraComp camera, string frame, int[]? origin, float x, float y, bool facingRight, float alpha = 1f)
+    // Only the alpha takes the opacity the player set for the actor's effects: 100% draws as ever, 0% draws nothing. Every effect picture of a skill is tinted here.
+    internal Color Tint(float alpha, int actor)
+    {
+        var tint = Color.White * alpha;
+        tint.A = (byte)MathF.Round(tint.A * Opacity(actor));
+        return tint;
+    }
+
+    // One frame of an effect of `actor`: its WZ origin on the anchor (x, y in the world), or centered when it has none. alpha fades a burst out.
+    internal void DrawFxFrame(SpriteBatch sb, CameraComp camera, string frame, int[]? origin, float x, float y, bool facingRight, int actor, float alpha = 1f)
     {
         var tex = _textures[frame];
         var ox = origin == null ? tex.Width / 2f : origin[0];
         if (facingRight) ox = tex.Width - ox;
         var o = new Vector2(ox, origin == null ? tex.Height / 2f : origin[1]);
-        sb.Draw(tex, new Vector2(x - camera.X, y - camera.Y), null, Color.White * alpha,
+        sb.Draw(tex, new Vector2(x - camera.X, y - camera.Y), null, Tint(alpha, actor),
             0f, o, 1f, facingRight ? SpriteEffects.FlipHorizontally : SpriteEffects.None, 0f);
     }
 
@@ -80,7 +88,7 @@ internal sealed partial class SkillEffects
                 float alpha;
                 if (b.AgeMs < playMs) { frame = FrameAt(art, b.AgeMs); alpha = 1f; }
                 else { frame = art.Frames.Count - 1; alpha = 1f - (b.AgeMs - playMs) / FlameHazeFx.FadeMs; }
-                DrawFxFrame(sb, camera, art.Frames[frame], art.Origins[frame], b.X, b.Y, false, alpha);
+                DrawFxFrame(sb, camera, art.Frames[frame], art.Origins[frame], b.X, b.Y, false, h.Actor, alpha);
             }
     }
 
@@ -107,7 +115,7 @@ internal sealed partial class SkillEffects
             {
                 if (!z.Shown[i]) continue;
                 var o = z.Arts[i]!.Origins[z.Frame[i]];
-                sb.Draw(_textures[z.Arts[i]!.Frames[z.Frame[i]]], new Vector2(MathF.Round(z.X[i] - camera.X), MathF.Round(z.Y[i] - camera.Y)), null, Color.White * z.Opacity, 0, new Vector2(o[0], o[1]), 1, SpriteEffects.None, 0);
+                sb.Draw(_textures[z.Arts[i]!.Frames[z.Frame[i]]], new Vector2(MathF.Round(z.X[i] - camera.X), MathF.Round(z.Y[i] - camera.Y)), null, Tint(z.Opacity, z.Actor), 0, new Vector2(o[0], o[1]), 1, SpriteEffects.None, 0);
             }
         }
     }
@@ -116,7 +124,7 @@ internal sealed partial class SkillEffects
     internal void DrawSummon(SpriteBatch sb, CameraComp camera, SummonFx s)
     {
         if (!s.Started) return;
-        DrawFxFrame(sb, camera, s.Now.Frames[s.Frame], s.Now.Origins[s.Frame], MathF.Round(s.X), MathF.Round(s.Y), s.FacingRight);
+        DrawFxFrame(sb, camera, s.Now.Frames[s.Frame], s.Now.Origins[s.Frame], MathF.Round(s.X), MathF.Round(s.Y), s.FacingRight, s.Attacker);
     }
 
     // The hook and chain of every cast on this map, in front of everything: the hook (ball0, its WZ origin on the hook's place), the one-link pictures (ball1) from under
@@ -132,10 +140,10 @@ internal sealed partial class SkillEffects
         {
             var at = RopeLiftRules.At(r.StartY, r.TargetY, r.AgeMs);
             int h = FrameAt(hook, r.AgeMs);
-            DrawFxFrame(sb, camera, hook.Frames[h], hook.Origins[h], r.X, at.HookY, false);
+            DrawFxFrame(sb, camera, hook.Frames[h], hook.Origins[h], r.X, at.HookY, false, r.Actor);
             var (links, tailTop) = RopeLiftRules.Chain(at.HookY + RopeLiftRules.HookChain, at.FeetY - RopeLiftRules.HandDy);
-            foreach (int top in links) DrawFxFrame(sb, camera, link.Frames[0], link.Origins[0], r.X, top + link.Origins[0][1], false);
-            if (tailTop is { } t) DrawFxFrame(sb, camera, tail.Frames[0], tail.Origins[0], r.X, t + tail.Origins[0][1], false);
+            foreach (int top in links) DrawFxFrame(sb, camera, link.Frames[0], link.Origins[0], r.X, top + link.Origins[0][1], false, r.Actor);
+            if (tailTop is { } t) DrawFxFrame(sb, camera, tail.Frames[0], tail.Origins[0], r.X, t + tail.Origins[0][1], false, r.Actor);
         }
     }
 }

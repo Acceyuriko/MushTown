@@ -12,8 +12,8 @@ namespace MushTown.Client.Tests;
 [TestClass]
 public class WorldRatesWindowTests
 {
-    private const string SoundCancelNote = "Cancel only restores sound.";
-    private const string RatesSaveNote = "Rates save now. " + SoundCancelNote;
+    private const string SoundCancelNote = "Cancel does not restore rates.";
+    private const string RatesSaveNote = "Rates save now. Cancel keeps them.";
 
     [TestMethod]
     public void SettingsSlidersSaveAtOnceAndKeepTheValuesAfterReopeningAndRestart()

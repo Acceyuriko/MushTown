@@ -180,6 +180,17 @@ public partial class FirePoisonCombatTests
         Assert.AreEqual(1, world.DrainLayers(7, 0, 100, 10, 5)); // caster 5: the mist
     }
 
+    // The zone names its caster: the clients draw another player's effects at the "others" opacity.
+    [TestMethod]
+    public void PoisonMist_ZoneEventNamesItsCaster()
+    {
+        using var assets = new TempAssets();
+        assets.AddWzSkill(MistData());
+        var world = World(assets, (100, 100));
+        world.SkillStrike(7, 0, 100, true, new Random(2), Mage, Mist, 270, 6);
+        Assert.AreEqual(6, world.Events.Take<ZoneEvent>().Single().Attacker);
+    }
+
     // Every mob in the box is hit when the zone starts (after the attack frame, not before); the mob outside (260 px away) takes nothing. The edges and the
     // height of the box are GroundZone_Contains's test (the mobs walk a pixel a second here). There is no cap on the number of mobs.
     [TestMethod]

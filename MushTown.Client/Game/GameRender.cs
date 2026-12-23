@@ -16,6 +16,10 @@ public partial class MushTownGame
         // exported png files carry straight (not premultiplied) alpha
         _spriteBatch.Begin(blendState: BlendState.NonPremultiplied);
 
+        // The screen shake: the world (map, mobs, characters, parallax backgrounds) is drawn lower by looking from higher up, only while drawing. The follow camera, the mouse and the hit tests never see it.
+        int shake = ShakeY;
+        _camera.Y -= shake;
+
         DrawMapBack();
 
         // Z order (T-20261221230603): skill effects < the Zakum body and arms < the
@@ -33,7 +37,7 @@ public partial class MushTownGame
             if (_combat.Death.Dead) DrawDeath(chara);
             else
             {
-                DrawFloatBubble(_bubble, _mover.X, _mover.Y, _mover.FacingRight); // behind the avatar
+                DrawFloatBubble(_bubble, _mover.X, _mover.Y, _mover.FacingRight, SkillFx.LocalActor); // behind the avatar
                 _effects.DrawBehindFx(SkillFx.LocalActor, _spriteBatch, _camera, _shot.NoFx, _mover.X, _mover.Y, PeerAt);
                 DrawAuraBehind(); // the aura layers with WZ z below 0 (Mana Overload's wings), behind the avatar
                 DrawAvatarFaded(OwnFaded, feetX, feetY, (x, y) => DrawAvatar(x, y, _mover.Action, _combat.Frame, _mover.FacingRight, chara, tint: HurtTint));
@@ -61,7 +65,7 @@ public partial class MushTownGame
                 }
                 else
                 {
-                    DrawFloatBubble(r.Bubble, r.X, r.Y, r.FacingRight); // behind the avatar
+                    DrawFloatBubble(r.Bubble, r.X, r.Y, r.FacingRight, r.Id); // behind the avatar
                     _effects.DrawBehindFx(r.Id, _spriteBatch, _camera, _shot.NoFx, _mover.X, _mover.Y, PeerAt);
                     centerX = DrawAvatarFaded(r.Faded, rx, ry, (x, y) => DrawPeer(x, y, Net.ActionName(r.Action), r.Frame, r.FacingRight,
                         r.Skin, r.Equips, r.CashWorn, r.Hair, r.Face));
@@ -118,7 +122,12 @@ public partial class MushTownGame
         DrawNumbers();
 
         _spriteBatch.End();
+        _camera.Y += shake;
     }
+
+    // The pixels the world is drawn lower now (the screen shake; 0 with it switched off). The UI pieces that hang on a place in the world (chat and NPC bubbles, quest marks) add it too.
+    private readonly ScreenShake _shake = new();
+    private int ShakeY => _shakeOn ? _shake.Offset : 0;
 
     // The feet of a peer by id, for the effects that follow their caster (SkillEffects.FxAnchorAt): null when that actor has no position here.
     private (float X, float Y)? PeerAt(int id) => _remotes.TryGetValue(id, out var peer) ? (peer.X, peer.Y) : null;

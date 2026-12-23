@@ -3,7 +3,7 @@ using System.Text.Json.Serialization;
 
 namespace MushTown.Shared;
 
-// data/settings.json keeps local volume preferences and the rates for a world hosted on this machine.
+// data/settings.json keeps local sound and picture preferences and the rates for a world hosted on this machine.
 public sealed class GameSettings
 {
     private static readonly Mutex SaveLock = new(false, "MushTown.GameSettings");
@@ -14,6 +14,9 @@ public sealed class GameSettings
     public int MesoRate { get; set; } = WorldRates.DefaultRate;
     public int ExpRate { get; set; } = WorldRates.DefaultRate;
     public int DropRate { get; set; } = WorldRates.DefaultRate;
+    public bool Shake { get; set; } = true; // the screen shakes on a boss blow
+    public int OwnSkillFx { get; set; } = 100; // opacity % of my own skill effects: 0 = unseen, 100 = as drawn
+    public int OtherSkillFx { get; set; } = 100; // the same for the other players' skill effects
 
     [JsonIgnore]
     public WorldRates Rates

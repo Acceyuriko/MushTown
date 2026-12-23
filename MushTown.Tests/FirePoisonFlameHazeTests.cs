@@ -198,7 +198,7 @@ public partial class FirePoisonCombatTests
         var ballA = WaitBall(a); // the caster sees its own ball
         var ballB = WaitBall(b); // and the other player sees the same ball fly
         Assert.AreEqual(ballA, ballB);
-        Assert.AreEqual(new BallEvent(Haze, 9, 40, 60, 100, 100, 300), ballA);
+        Assert.AreEqual(new BallEvent(Haze, 9, 40, 60, 100, 100, 300, a.PlayerId), ballA);
         var hits = HazeHits(a, 15 + 2); // the Poison Mist of the hit has its own hits (skill Mist): not counted here
         Assert.IsTrue(hits.Take(15).All(h => !h.Dot && h.Skill == Haze && h.Damage > 0));
         Assert.IsTrue(hits.Skip(15).All(h => h.Dot && h.Settle && !h.Crit && h.Skill == Haze && h.Damage > 0)); // two burn ticks

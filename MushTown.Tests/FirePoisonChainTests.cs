@@ -108,7 +108,7 @@ public partial class FirePoisonCombatTests
             Assert.IsTrue(hits.All(h => h.Hit.Skill == Chain && h.T == 500));
         }
         Assert.AreEqual(0, log.Hits.Count(h => h.Hit.Uid == uids[150]), "the third mob is not picked: mobCount 2");
-        CollectionAssert.AreEquivalent(new[] { new ChainPoisonEvent(uids[50], 1, 0), new ChainPoisonEvent(uids[100], 1, 0) }, log.Events.Select(e => e.Event).ToList());
+        CollectionAssert.AreEquivalent(new[] { new ChainPoisonEvent(uids[50], 1, 0, 1), new ChainPoisonEvent(uids[100], 1, 0, 1) }, log.Events.Select(e => e.Event).ToList());
     }
 
     // Each mob explodes on its own beat: the first 1800 ms after the cast began (the poison landed at 500 ms, so 1300 ms after the landing; the video), then every 1800 ms: 5 hits of the child's id, on that mob only. Up to 1800 ms only the 2 mobs the cast poisoned are hit: the third takes no hit (the spread poisons it at 1800 ms; its own first explosion is a beat later).
@@ -250,13 +250,13 @@ public partial class FirePoisonCombatTests
         Assert.AreEqual(2, events.Count(e => e.Layers == 0));
     }
 
-    // The poison event on the wire: message 54, the mob's uid, the layers and the kind of explosion (one byte each); it comes back the same.
+    // The poison event on the wire: message 54, the mob's uid, the layers and the kind of explosion (one byte each), the caster; it comes back the same.
     [TestMethod]
     public void ChainPoisonEvent_Wire_RoundTrips()
     {
-        var e = new ChainPoisonEvent(4004, 3, 1);
+        var e = new ChainPoisonEvent(4004, 3, 1, 9);
         string hex = Convert.ToHexString(Net.Frame(e)[4..]);
-        Assert.AreEqual("36A40F00000301", hex);
+        Assert.AreEqual("36A40F00000301" + "09000000", hex);
         Assert.AreEqual(IWorldEvent.Everyone, ((IWorldEvent)e).Audience);
         Assert.AreEqual(e, ChainPoisonEvent.Decode(new BinaryReader(new MemoryStream(Convert.FromHexString(hex), 1, hex.Length / 2 - 1))));
     }
@@ -407,6 +407,7 @@ public partial class FirePoisonCombatTests
         log.Run(world, 3200);
         Assert.AreEqual((1100, 1), (log.Crystals[0].T, log.Crystals[0].Event.State));
         Assert.AreEqual((4100, 0), (log.Crystals[1].T, log.Crystals[1].Event.State), "3 s after it came up");
+        Assert.IsTrue(log.Crystals.All(c => c.Event.Attacker == 1), "the crystal names its caster, when it comes up and when it goes");
     }
 
     // A mob the spread poisoned explodes one beat (1800 ms) after it was poisoned; its explosions are the ones of any poisoned mob, and they spread on: the mob at 520 reaches the mob at 800 (280 px) at its own explosion, which the mob at 450 (350 px away) cannot.
@@ -686,16 +687,16 @@ public partial class FirePoisonCombatTests
         Assert.AreEqual(2, log.Crystals.Count);
     }
 
-    // The crystal event on the wire: message 55, the uid, the map, the place and the state; and the poison event's new kind (3).
+    // The crystal event on the wire: message 55, the uid, the map, the place, the state and the caster; and the poison event's new kind (3).
     [TestMethod]
     public void ChainCrystalEvent_Wire_RoundTrips()
     {
-        var e = new ChainCrystalEvent(4004, 7, 1.5f, -2f, 1);
+        var e = new ChainCrystalEvent(4004, 7, 1.5f, -2f, 1, 9);
         string hex = Convert.ToHexString(Net.Frame(e)[4..]);
-        Assert.AreEqual("37A40F00000700000000" + "00C03F" + "000000C0" + "01", hex);
+        Assert.AreEqual("37A40F00000700000000" + "00C03F" + "000000C0" + "01" + "09000000", hex);
         Assert.AreEqual(IWorldEvent.Everyone, ((IWorldEvent)e).Audience);
         Assert.AreEqual(e, ChainCrystalEvent.Decode(new BinaryReader(new MemoryStream(Convert.FromHexString(hex), 1, hex.Length / 2 - 1))));
-        Assert.AreEqual("36A40F00000103", Convert.ToHexString(Net.Frame(new ChainPoisonEvent(4004, 1, 3))[4..]));
+        Assert.AreEqual("36A40F00000103" + "00000000", Convert.ToHexString(Net.Frame(new ChainPoisonEvent(4004, 1, 3))[4..]));
     }
 
     // Another caster's cancel does not touch it.

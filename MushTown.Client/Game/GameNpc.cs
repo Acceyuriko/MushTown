@@ -56,7 +56,7 @@ public partial class MushTownGame
     private Point NpcHead(NpcArt a)
     {
         var (x, y) = NpcAnchor(a);
-        return new Point(x - _camera.X, y - _camera.Y);
+        return new Point(x - _camera.X, y - _camera.Y + ShakeY);
     }
 
     // The talk panel opens on this NPC. A mouse-opened dialog ignores the

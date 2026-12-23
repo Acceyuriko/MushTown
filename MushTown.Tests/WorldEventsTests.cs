@@ -13,19 +13,31 @@ public class WorldEventsTests
     // One sample of each event and its baseline payload (the type byte and the body, no length header); Drop is the new protocol with the owner.
     private static readonly (IWorldEvent Event, string Hex)[] Samples =
     {
-        (new ZoneEvent(1001, 2111003, 7, -123.5f, 456.25f, 78.75f, 60000, 540, true, 12.5f, 1500, 2500), "2AE90300001B362000070000000000F7C20020E44300809D4260EA00001C0200000100004841DC050000C4090000"),
+        (new ZoneEvent(1001, 2111003, 7, -123.5f, 456.25f, 78.75f, 60000, 540, true, 12.5f, 1500, 2500, 9), "2AE90300001B362000070000000000F7C20020E44300809D4260EA00001C0200000100004841DC050000C409000009000000"),
         (new SummonEvent(2002, 2121005, 7, 10.5f, 20.25f, 30000, 600, true, 3, 777), "2CD20700002D5D200007000000000028410000A2413075000058020000010300000009030000"),
         (new SummonActEvent(2002, 11.5f, 22.25f, true, 2), "31D2070000000038410000B2410102"),
         (new PoolBlastEvent(1001, 5, 7, 3, true), "2DE903000005070000000300000001"),
-        (new ZoneBlastEvent(2121003, 7, 33.5f, -44.25f, 1001, 5), "2E2B5D20000700000000000642000031C2E903000005"),
-        (new MeteorDropEvent(7, 55.5f, 66.25f, 4), "2F0700000000005E420080844204"),
+        (new ZoneBlastEvent(2121003, 7, 33.5f, -44.25f, 1001, 5, 9), "2E2B5D20000700000000000642000031C2E90300000509000000"),
+        (new MeteorDropEvent(7, 55.5f, 66.25f, 4, 9), "2F0700000000005E42008084420409000000"),
         (new CooldownResetEvent(2121011, 1), "30335D2000"),
         (new MobDotEvent(3003, 2111003, true), "2BBB0B00001B36200001"),
         (new MarkEvent(4004, 3, 1), "28A40F000003000000"),
         (new DrainEvent(0, 1), "2900"),
-        (new BallEvent(2001008, 450001010, 140, 160, 440, 160, 390), "2770881E007278D21A00000C43000020430000DC430000204386010000"),
+        (new BallEvent(2001008, 450001010, 140, 160, 440, 160, 390, 9), "2770881E007278D21A00000C43000020430000DC43000020438601000009000000"),
         (new MobWorld.Drop(5005, 7, 100.5f, 200.25f, 1, 2000000, 3, 999999999999L, 90.5f, 80.25f, true, "cash"), "0D8D130000070000000000C942004048430000B5420080A0420100000080841E0003000000FF0FA5D4E80000000102FFFFFFFF00"), // ends with owner -1 and the state length 0 (a drop with no piece state)
     };
+
+    // Whose skill picture it is rides on every event that shows one (the settings window draws my effects and the others' at their own opacity).
+    [TestMethod]
+    public void Decode_TheOtherSkillPictureEvents_KeepTheCaster()
+    {
+        var orbs = OrbEvent.Decode(Reader(PayloadHex(new OrbEvent(2121007, 7, new[] { new OrbEvent.Orb(1, 2, 3, 4, 5, 6) }, 9))));
+        Assert.AreEqual((9, 1), (orbs.Attacker, orbs.Orbs.Length));
+        var spawns = OrbSpawnEvent.Decode(Reader(PayloadHex(new OrbSpawnEvent(2121007, 7, new[] { new OrbSpawnEvent.Spawn(5, 10, 20, 0, 60000) }, 9))));
+        Assert.AreEqual((9, 1), (spawns.Attacker, spawns.Orbs.Length));
+        Assert.AreEqual(new ChainPoisonEvent(3, 2, 1, 9), ChainPoisonEvent.Decode(Reader(PayloadHex(new ChainPoisonEvent(3, 2, 1, 9)))));
+        Assert.AreEqual(new ChainCrystalEvent(3, 7, 1, 2, 1, 9), ChainCrystalEvent.Decode(Reader(PayloadHex(new ChainCrystalEvent(3, 7, 1, 2, 1, 9)))));
+    }
 
     // A drop that carries a piece's state writes its length (one byte) and the bytes after the bag code.
     [TestMethod]
@@ -364,7 +376,7 @@ public class WorldEventsTests
         var types = new[] { typeof(SummonActEvent), typeof(ZoneEvent), typeof(DrainEvent), typeof(BallEvent), typeof(MarkEvent) };
         var got = client.TakeWorldEvents(types);
         CollectionAssert.AreEqual(types, got.Select(e => e.GetType()).ToArray(), "the order of the caller");
-        Assert.AreEqual(new ZoneEvent(1001, 2111003, 7, -123.5f, 456.25f, 78.75f, 60000, 540, true, 12.5f, 1500, 2500), got[1]);
+        Assert.AreEqual(new ZoneEvent(1001, 2111003, 7, -123.5f, 456.25f, 78.75f, 60000, 540, true, 12.5f, 1500, 2500, 9), got[1]);
         Assert.IsTrue(client.TryTake<SummonEvent>(out var summon) && summon.Uid == 2002, "the types the caller did not ask for stayed");
         Assert.IsFalse(client.TryTake<SummonEvent>(out _), "the short summon was dropped");
         Assert.IsTrue(client.TryTake<MobDotEvent>(out _) && client.TryTake<PoolBlastEvent>(out _) && client.TryTake<ZoneBlastEvent>(out _) && client.TryTake<MeteorDropEvent>(out _) && client.TryTake<CooldownResetEvent>(out _));

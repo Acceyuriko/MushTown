@@ -43,6 +43,7 @@ public sealed class GroundZoneFx : Component
 
     public int Uid;
     public int Skill;
+    public int Actor; // whose zone it is (SkillFx.Actor)
     public float Opacity = Alpha;
     public float WaitMs;
     public float LifeMs;
@@ -79,6 +80,7 @@ public sealed class GroundZoneFx : Component
     {
         Uid = e.Uid;
         Skill = e.Skill;
+        Actor = e.Attacker;
         WaitMs = e.DelayMs;
         LifeMs = e.LifeMs;
         Opacity = Alpha;

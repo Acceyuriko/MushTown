@@ -9,9 +9,9 @@ namespace MushTown.Client;
 [ClientSkill(WzSkillData.FlameHaze)]
 internal sealed class FlameHazeView : MushTown.Skills.SkillView
 {
-    public override bool Landed(SkillEffects fx, float x, float y)
+    public override bool Landed(SkillEffects fx, float x, float y, int actor)
     {
-        SpawnHaze(fx, x, y);
+        SpawnHaze(fx, x, y, actor);
         return true;
     }
 
@@ -20,10 +20,10 @@ internal sealed class FlameHazeView : MushTown.Skills.SkillView
     // Known, rare visual risk (this ticket only notes it, no protocol change): with no target the ball flies to the range end and vanishes, but SpawnHaze still
     // looks for a mob within 150 px of that landing; if a mob outside the range/+-75 happens to sit very close to the landing it gets bursts without being hit.
     // With a target the landing is on the target (distance about 0), so it does not mis-attach.
-    private static void SpawnHaze(SkillEffects fx, float x, float y)
+    private static void SpawnHaze(SkillEffects fx, float x, float y, int actor)
     {
         if (MobAt(fx.Mobs, x, y) is not { } m) return;
-        fx.StartHaze(fx.WzSkills[WzSkillData.FlameHaze], m.X, m.Y, m.BodyWidth / 2f, (int)m.BodyHeight);
+        fx.StartHaze(fx.WzSkills[WzSkillData.FlameHaze], m.X, m.Y, m.BodyWidth / 2f, (int)m.BodyHeight, actor);
     }
 
     // The mob whose body middle is nearest a world point, within 150 px (Flame Haze's landing is the mob body middle: WzStrike sends the ball there), or null.

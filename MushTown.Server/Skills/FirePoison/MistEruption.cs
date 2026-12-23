@@ -118,7 +118,7 @@ internal sealed class MistEruptionServer : SkillBehavior
                 bursts = new() { (0, z.FullLeft + (z.FullRight - z.FullLeft) / 2, z.OriginY + lt[1] + (rb[1] - lt[1]) / 2) };
             }
             int art = behavior?.BlastSkill(skill) ?? skill;
-            foreach (var (index, cx, cy) in bursts) w.Events.Raise(new ZoneBlastEvent(art, z.Map, cx, cy, z.Uid, index));
+            foreach (var (index, cx, cy) in bursts) w.Events.Raise(new ZoneBlastEvent(art, z.Map, cx, cy, z.Uid, index, live.Cast.Attacker));
         }
     }
 

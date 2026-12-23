@@ -767,7 +767,7 @@ public partial class FirePoisonCombatTests
         a.SendSkillCast(Bolt, 78);
         var ballA = WaitBall(a); // the caster gets its own ball from the server
         var ballB = WaitBall(b); // the other player sees the same ball fly
-        Assert.AreEqual(new BallEvent(Bolt, 9, 40, 60, 100, 100, 390), ballA); // the attack-frame delay rides the wire
+        Assert.AreEqual(new BallEvent(Bolt, 9, 40, 60, 100, 100, 390, a.PlayerId), ballA); // the attack-frame delay rides the wire
         Assert.AreEqual(ballA, ballB);
         Assert.IsFalse(a.TryTakeMob(out _)); // the ball is in the air: no damage yet
         var first = Enumerable.Range(0, 4).Select(_ => WaitHit(a)).ToList();

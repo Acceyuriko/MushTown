@@ -16,6 +16,7 @@ public partial class MushTownGame
     {
         CancelRopeLift(); // our cast's clock is a node of the ropes: dropping it freezes the cast (an exit to the chars, a lost link, the cash shop)
         _effects.DropAll();
+        _shake.Stop();
     }
 
     // One summon event of this map: a new summon (or the rest of one that runs, listed on entry, or one that followed its owner here) gets its look; a gone one takes the look away.
@@ -81,7 +82,7 @@ public partial class MushTownGame
         _events.On<DrainEvent>(dr => _drainLayers = dr.Stacks); // my Elemental Drain layers near me (only ever sent to me)
         _events.On<BallEvent>(b =>
         {
-            if (b.Map == _mapSession.Id) _effects.SpawnBall(b.Skill, b.FromX, b.FromY, b.ToX, b.ToY, b.DelayMs); // another map's ball: not shown here
+            if (b.Map == _mapSession.Id) _effects.SpawnBall(b.Skill, b.FromX, b.FromY, b.ToX, b.ToY, b.DelayMs, actor: b.Attacker); // another map's ball: not shown here
         });
         _events.On<OrbSpawnEvent>(o =>
         {
@@ -130,7 +131,7 @@ public partial class MushTownGame
         zone.Explode(e.Index);
         var art = wz.Art["blast"];
         var (x, y) = zone.PieceAt(e.Index); // the blast art is centred on the middle of the pool, ToxinBlastRisePx above its feet (the video, T-20261201181801; WZ gives no place)
-        var fx = _effects.TakeFx();
+        var fx = _effects.TakeFx(e.Attacker);
         fx.Frames = art.Frames;
         fx.Origins = art.Origins;
         fx.Delays = art.Delays;
@@ -147,7 +148,7 @@ public partial class MushTownGame
         bool cloud = blast.Traits.HasFlag(SkillTraits.Clouds);
         var art = blast.Art[cloud ? "c3" : "blast"]; // a cloud plays its own c3: the yellow cloud for 660 ms, then the burst (the video)
         if (cloud) _effects.Zones.FirstOrDefault(z => z.Uid == e.Zone)?.Blow(e.Index); // the flying cloud stops here: c3 plays it from now on (a client that entered after the cast has no blast events)
-        var fx = _effects.TakeFx();
+        var fx = _effects.TakeFx(e.Attacker);
         fx.Frames = art.Frames;
         fx.Origins = art.Origins;
         fx.Delays = art.Delays;
@@ -168,7 +169,7 @@ public partial class MushTownGame
         if (e.Blast == 0) return;
         var children = _wzSkills[WzSkillData.PoisonChain].Children;
         var art = e.Blast == 3 ? children.Single(k => k.SkillId == WzSkillData.PoisonChainMark).Art["effect"] : children.Single(k => k.SkillId == WzSkillData.PoisonChainBlast).Art[before <= 1 ? "hit0" : "hit1"];
-        _effects.Plant(art, m.X, m.Y - m.BodyHeight / 2f);
+        _effects.Plant(art, m.X, m.Y - m.BodyHeight / 2f, e.Attacker);
     }
 
     // A Poison Chain crystal (the art of SecondAtom 38, kept on the skill: crystalStart, crystal, crystalEnd, crystalEnd2): it comes up with its start art and then stands, looping, where the server says; it goes with the end art that
@@ -179,8 +180,8 @@ public partial class MushTownGame
         var wz = _wzSkills[WzSkillData.PoisonChain];
         if (e.State == 1)
         {
-            _effects.Plant(wz.Art["crystalStart"], e.X, e.Y);
-            var stand = _effects.TakeFx();
+            _effects.Plant(wz.Art["crystalStart"], e.X, e.Y, e.Attacker);
+            var stand = _effects.TakeFx(e.Attacker);
             var art = wz.Art["crystal"];
             stand.Frames = art.Frames;
             stand.Origins = art.Origins;
@@ -195,13 +196,13 @@ public partial class MushTownGame
         }
         if (!_effects.TakeCrystal(e.Uid, out var gone)) return; // this client never saw it stand (it came into the map after): no end art either
         gone.Owner.Dead = true;
-        _effects.Plant(wz.Art[e.State == 2 ? "crystalEnd2" : "crystalEnd"], e.X, e.Y); // endEff2 is the burst, endEff the fade (looked at, 未核实)
+        _effects.Plant(wz.Art[e.State == 2 ? "crystalEnd2" : "crystalEnd"], e.X, e.Y, e.Attacker); // endEff2 is the burst, endEff the fade (looked at, 未核实)
     }
 
     // The balls and orbs a local world threw at the cast just made (the world's own events later go through ApplyWorldFx).
     private void SpawnLaunches(MobWorld world)
     {
-        foreach (var l in world.TakeLaunches()) _effects.SpawnBall(l.Skill, l.FromX, l.FromY, l.ToX, l.ToY, l.DelayMs);
+        foreach (var l in world.TakeLaunches()) _effects.SpawnBall(l.Skill, l.FromX, l.FromY, l.ToX, l.ToY, l.DelayMs, actor: l.Attacker);
         foreach (var s in world.TakeOrbSpawns()) _effects.SpawnPerches(s);
         foreach (var o in world.TakeOrbs()) _effects.SpawnOrbs(o);
     }

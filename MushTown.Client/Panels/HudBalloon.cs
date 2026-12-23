@@ -72,7 +72,7 @@ public partial class MushTownGame
         int skin = _save?.Slots[_slot]?.Skin ?? 0;
         return new(
             AvatarCenterX((int)Math.Floor(_mover.X), _mover.FacingRight, skin) - _camera.X,
-            (int)Math.Floor(_mover.Y) - _camera.Y);
+            (int)Math.Floor(_mover.Y) - _camera.Y + ShakeY);
     }
 
     // The message the bubble shows: the one the player sent.

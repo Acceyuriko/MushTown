@@ -6,7 +6,7 @@ namespace MushTown.Client;
 // The settings window keeps its frame, categories and footer while the right page changes.
 public partial class MushTownGame
 {
-    private enum SettingsPage { Sound, WorldRates }
+    private enum SettingsPage { Sound, WorldRates, Effects }
     private static readonly PanelLayout _settingsLay = PanelLayout.Load(Path.Combine(MushTownGame.LayoutsDir, "panel-settings.json"));
     private static int SettingsW => _settingsLay.Get("w", 530);
     private static int SettingsH => _settingsLay.Get("h", 344);
@@ -15,6 +15,9 @@ public partial class MushTownGame
     private static readonly Color SettingsLight = new(236, 247, 237);
 
     private int _bgmAtOpen, _sfxAtOpen, _skillSfxAtOpen;
+    private bool _shakeOn = true, _shakeAtOpen;
+    private int _ownFxPct = 100, _ownFxAtOpen; // opacity % of my skill effects
+    private int _otherFxPct = 100, _otherFxAtOpen; // of the other players'
     private readonly List<Slider> _sliders = new();
     private bool _ratesSaveFailed;
     private SettingsPage _settingsPage;
@@ -62,6 +65,9 @@ public partial class MushTownGame
         _bgmAtOpen = _bgm.Volume;
         _sfxAtOpen = _sfxVol;
         _skillSfxAtOpen = _skillSfxVol;
+        _shakeAtOpen = _shakeOn;
+        _ownFxAtOpen = _ownFxPct;
+        _otherFxAtOpen = _otherFxPct;
     }
 
     internal void CloseSettings()
@@ -73,8 +79,10 @@ public partial class MushTownGame
 
     private void CancelSettings()
     {
-        bool changed = _bgm.Volume != _bgmAtOpen || _sfxVol != _sfxAtOpen || _skillSfxVol != _skillSfxAtOpen;
+        bool changed = _bgm.Volume != _bgmAtOpen || _sfxVol != _sfxAtOpen || _skillSfxVol != _skillSfxAtOpen ||
+            _shakeOn != _shakeAtOpen || _ownFxPct != _ownFxAtOpen || _otherFxPct != _otherFxAtOpen;
         (_bgm.Volume, _sfxVol, _skillSfxVol) = (_bgmAtOpen, _sfxAtOpen, _skillSfxAtOpen);
+        (_shakeOn, _ownFxPct, _otherFxPct) = (_shakeAtOpen, _ownFxAtOpen, _otherFxAtOpen);
         if (changed) SaveSettings(); // the sliders save on let go, so save the restored values
         CloseSettings();
     }
@@ -136,10 +144,12 @@ public partial class MushTownGame
         var navIdle = new Color(33, 57, 49);
         body.AddChild(SettingsBox(SettingsTabRect(SettingsPage.Sound), buttonRadius, navIdle));
         body.AddChild(SettingsBox(SettingsTabRect(SettingsPage.WorldRates), buttonRadius, navIdle));
+        body.AddChild(SettingsBox(SettingsTabRect(SettingsPage.Effects), buttonRadius, navIdle));
         _settingsSelection = SettingsBox(SettingsTabRect(_settingsPage), buttonRadius, new Color(65, 109, 87));
         body.AddChild(_settingsSelection);
         AddTab(SettingsPage.Sound, "Sound");
         AddTab(SettingsPage.WorldRates, "World Rates");
+        AddTab(SettingsPage.Effects, "Effects");
         body.AddChild(_settingsContent);
 
         int footerY = _settingsLay.Get("footerY", 287), footerH = _settingsLay.Get("footerH", 36);
@@ -194,6 +204,7 @@ public partial class MushTownGame
         var tab = SettingsTabRect(_settingsPage);
         PlaceHost(_settingsSelection, tab.Location, tab.Width, tab.Height);
         if (_settingsPage == SettingsPage.WorldRates) AddWorldRateSliders(_settingsContent);
+        else if (_settingsPage == SettingsPage.Effects) AddEffectSettings(_settingsContent);
         else AddVolumeSliders(_settingsContent);
     }
 
@@ -204,8 +215,8 @@ public partial class MushTownGame
         card.Add(new LiveTint(() => (WorldRatesHint(), _ratesSaveFailed && CanChangeWorldRates ? new Color(141, 49, 34) : SettingsMuted),
             left, _settingsLay.Get("pageHeadingY", 11), px: _settingsLay.Get("notePx", 12)));
         card.Add(new LiveTint(() => (CanChangeWorldRates && CurrentWorldRates != null && !_ratesSaveFailed
-            ? "Rates save now. Cancel only restores sound."
-            : "Cancel only restores sound.", SettingsMuted), left,
+            ? "Rates save now. Cancel keeps them."
+            : "Cancel does not restore rates.", SettingsMuted), left,
             _settingsLay.Get("ratesNoteY", 174), px: _settingsLay.Get("notePx", 12)));
 
         int y = _settingsLay.Get("ratesFirstY", 34), step = _settingsLay.Get("ratesRowH", 45);
@@ -242,6 +253,30 @@ public partial class MushTownGame
 
         void Add(string label, int top, Func<int> volume, Action<int> set) =>
             AddSettingsSlider(card, label, top, () => $"{volume()}%", () => volume(), set, SaveSettings);
+    }
+
+    // Screen shake (an On/Off button) and the opacity of the skill effects, mine and the others'. Like the volumes: they apply at once, save on the click or the release, and Cancel takes them back.
+    private void AddEffectSettings(GameObject body)
+    {
+        var card = SettingsCard();
+        int left = _settingsLay.Get("pageInset", 18);
+        card.Add(new Label("Effects", left, _settingsLay.Get("pageHeadingY", 11), _settingsLay.Get("headingPx", 17)) { Tint = SettingsInk });
+        card.Add(new Label("Screen Shake", left, _settingsLay.Get("shakeY", 44), _settingsLay.Get("rowPx", 14)) { Tint = SettingsInk });
+        var toggle = PanelButton(new Rectangle(_settingsLay.Get("shakeToggleX", 250), _settingsLay.Get("shakeToggleY", 38),
+            _settingsLay.Get("shakeToggleW", 80), _settingsLay.Get("shakeToggleH", 28)), "", () =>
+            {
+                _shakeOn = !_shakeOn;
+                SaveSettings();
+            }, ButtonKind.Click);
+        toggle.Add(new Round(_settingsLay.Get("buttonRadius", 7), new Color(53, 79, 69), new Color(74, 108, 94), new Color(40, 62, 54)));
+        toggle.Add(new Text { Value = () => _shakeOn ? "On" : "Off", Ink = SettingsLight, Align = TextAlign.Center, Font = LabelFont.Mid });
+        card.AddChild(toggle);
+        Add("My Skill Effects", _settingsLay.Get("ownFxY", 84), () => _ownFxPct, value => _ownFxPct = value);
+        Add("Others' Skill Effects", _settingsLay.Get("otherFxY", 138), () => _otherFxPct, value => _otherFxPct = value);
+        body.AddChild(card);
+
+        void Add(string label, int top, Func<int> opacity, Action<int> set) =>
+            AddSettingsSlider(card, label, top, () => $"{opacity()}%", () => opacity(), set, SaveSettings);
     }
 
     private void AddSettingsSlider(GameObject card, string label, int top, Func<string> text,

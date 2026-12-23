@@ -141,7 +141,7 @@ internal sealed class ChainPoison : SimComponent
     private void Add(Mob m, int first, int ageMs, int kind)
     {
         _mobs.Add(new Poisoned { Mob = m, AgeMs = ageMs, First = first });
-        _world.Events.Raise(new ChainPoisonEvent(m.Uid, 1, kind));
+        _world.Events.Raise(new ChainPoisonEvent(m.Uid, 1, kind, Attacker));
     }
 
     // The mobs of the map that live, are not poisoned by this cast and are within the range of a point (a middle of a body), the nearest first.
@@ -164,7 +164,7 @@ internal sealed class ChainPoison : SimComponent
     {
         var c = new Crystal { Uid = _world.Tree.Uids.NextCrystal(), Map = map, X = x, Y = y, AgeMs = ageMs };
         _crystals.Add(c);
-        _world.Events.Raise(new ChainCrystalEvent(c.Uid, c.Map, c.X, c.Y, 1));
+        _world.Events.Raise(new ChainCrystalEvent(c.Uid, c.Map, c.X, c.Y, 1, Attacker));
     }
 
     public override void Step(int ms)
@@ -223,7 +223,7 @@ internal sealed class ChainPoison : SimComponent
         }
         foreach (var hit in _world.ResolveWz(new List<Mob> { p.Mob }, p.Mob.Map, _rng, _build, _blast, _element, _segments, pct, Attacker, null, _casterX, _casterY))
             _world.Strikes.Add((hit, Attacker));
-        _world.Events.Raise(new ChainPoisonEvent(p.Mob.Uid, Math.Min(1 + p.Done, _maxLayers), kind));
+        _world.Events.Raise(new ChainPoisonEvent(p.Mob.Uid, Math.Min(1 + p.Done, _maxLayers), kind, Attacker));
     }
 
     private void Leave(Poisoned p)
@@ -244,7 +244,7 @@ internal sealed class ChainPoison : SimComponent
     private void EndCrystal(Crystal c, int state)
     {
         _crystals.Remove(c);
-        _world.Events.Raise(new ChainCrystalEvent(c.Uid, c.Map, c.X, c.Y, state));
+        _world.Events.Raise(new ChainCrystalEvent(c.Uid, c.Map, c.X, c.Y, state, Attacker));
     }
 
     // The caster left (CancelBalls): the poison and the crystals go with no explosion and no spread.

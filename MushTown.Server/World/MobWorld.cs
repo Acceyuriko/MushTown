@@ -470,7 +470,7 @@ public sealed class MobWorld
         var list = new List<ZoneEvent>();
         foreach (var z in _zones.Live<LiveZone>())
             if (z.Zone.Map == map)
-                list.Add(new ZoneEvent(z.Zone.Uid, z.Cast.Wz.SkillId, map, z.Zone.FullLeft, z.Zone.FullRight, z.Zone.OriginY, z.Zone.MsLeft, z.Zone.WaitMs, false, z.Zone.OriginX, z.Zone.StepMs, z.Zone.AgeMs));
+                list.Add(new ZoneEvent(z.Zone.Uid, z.Cast.Wz.SkillId, map, z.Zone.FullLeft, z.Zone.FullRight, z.Zone.OriginY, z.Zone.MsLeft, z.Zone.WaitMs, false, z.Zone.OriginX, z.Zone.StepMs, z.Zone.AgeMs, z.Cast.Attacker));
         return list;
     }
 
@@ -1081,7 +1081,7 @@ public sealed class MobWorld
         float toY = first == null ? y - LaunchDy : first.Y - first.BodyH / 2f; // the explosion is at the mob body
         float fromX = facingRight ? Math.Min(x + LaunchDx, toX) : Math.Max(x - LaunchDx, toX); // a mob right in front: the ball does not fly back
         float fromY = y - LaunchDy;
-        Events.Raise(new BallEvent(wz.SkillId, map, fromX, fromY, toX, toY, attackDelay)); // the flight time is Projectile.FlightMs of the four numbers, the same rule on the client
+        Events.Raise(new BallEvent(wz.SkillId, map, fromX, fromY, toX, toY, attackDelay, attacker)); // the flight time is Projectile.FlightMs of the four numbers, the same rule on the client
         Wait(boxX, boxY, attackDelay + Projectile.FlightMs(fromX, fromY, toX, toY) + TickMs, targetUid: first?.Uid ?? -1); // -1: a single-target ball with no mob hit nothing
         return new List<Hit>();
 
@@ -1322,7 +1322,7 @@ public sealed class MobWorld
             Cast = new CastWait { Wz = wz, Rng = rng, Build = build, Element = element, Pct = pct, Attacker = attacker, Dot = dot, MobCount = mobCount, CasterX = x, CasterY = y, Map = map },
             Judge = ZoneJudges,
         });
-        Events.Raise(new ZoneEvent(zone.Uid, wz.SkillId, map, zone.FullLeft, zone.FullRight, y, zone.LifeMs, zone.WaitMs, false, x, stepMs, 0));
+        Events.Raise(new ZoneEvent(zone.Uid, wz.SkillId, map, zone.FullLeft, zone.FullRight, y, zone.LifeMs, zone.WaitMs, false, x, stepMs, 0, attacker));
         return live;
     }
 

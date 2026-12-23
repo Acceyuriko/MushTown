@@ -47,6 +47,7 @@ public sealed class FloatingNumber : Component
 
     public string Text = "";
     public int MobUid = NoMob; // the mob this number came from: the numbers of one mob and one attack stack together
+    public bool Mine; // from my own hit: the hit spark takes the first hit of a mob apart for me and for the others
     public int Skin; // 0 = dmg.json, -1 = hurtdmg.json, other = dmg{key}.json
     public bool Crit; // draw the critical digit set with its effect3 mark
     public float X; // head position when the hit landed
@@ -61,6 +62,7 @@ public sealed class FloatingNumber : Component
         Age = 0;
         DelayMs = 0;
         MobUid = NoMob;
+        Mine = false;
         Skin = 0;
         Crit = false;
         Owner.Dead = false;

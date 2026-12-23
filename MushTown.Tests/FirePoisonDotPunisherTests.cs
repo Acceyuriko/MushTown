@@ -272,6 +272,8 @@ public partial class FirePoisonCombatTests
         Assert.AreEqual(1, spawnsB.Count);
         Assert.AreEqual(15, spawnsB[0].Orbs.Length);
         CollectionAssert.AreEqual(spawnsA[0].Orbs, spawnsB[0].Orbs);
+        Assert.AreEqual(a.PlayerId, spawnsB[0].Attacker, "the other side knows whose orbs they are");
+        Assert.IsTrue(goneB.All(e => e.Attacker == a.PlayerId));
         Assert.IsTrue(spawnsB[0].Skill == Punisher && spawnsB[0].Map == 9 && spawnsB[0].Orbs.All(o => o.ReadyMs == 1080 && o.LifeMs > 19000));
         var orbsB = goneB.SelectMany(e => e.Orbs).ToList();
         Assert.AreEqual(15, orbsB.Count);

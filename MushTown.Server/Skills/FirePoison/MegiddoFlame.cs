@@ -37,7 +37,7 @@ internal sealed class MegiddoFlameServer : SkillBehavior
             float x = c.X + (c.FacingRight ? -pos[0] : pos[0]), y = c.Y + pos[1];
             made.Add(Make(cast, x, y, ready));
         }
-        c.World.Events.Raise(new OrbSpawnEvent(c.Wz.SkillId, c.Map, made.ToArray()));
+        c.World.Events.Raise(new OrbSpawnEvent(c.Wz.SkillId, c.Map, made.ToArray(), c.Attacker));
         return true;
     }
 
@@ -77,7 +77,7 @@ internal sealed class MegiddoFlameServer : SkillBehavior
             MsLeft = flightMs + MobWorld.TickMs, // it is made in a tick of the world and stepped in it: the damage lands a tick after the flame
             Due = _ => Lands(cast, target.Uid),
         });
-        c.World.Events.Raise(new OrbEvent(c.Wz.SkillId, c.Map, new[] { new OrbEvent.Orb(fromX, fromY, toX, toY, seed, 0, target.Uid, id) }));
+        c.World.Events.Raise(new OrbEvent(c.Wz.SkillId, c.Map, new[] { new OrbEvent.Orb(fromX, fromY, toX, toY, seed, 0, target.Uid, id) }, c.Attacker));
         return true;
     }
 
@@ -97,7 +97,7 @@ internal sealed class MegiddoFlameServer : SkillBehavior
         var made = new List<OrbSpawnEvent.Spawn>();
         for (int i = 0; i < (int)wz.Value("v2", wz.MaxLevel) && cast.Made < (int)wz.Value("x", wz.MaxLevel) && w.Tree.Clock.NowMs + wait <= cast.EndMs; i++)
             made.Add(Make(cast, target.X, target.Y - target.BodyH / 2f, wait));
-        if (made.Count > 0) w.Events.Raise(new OrbSpawnEvent(wz.SkillId, c.Map, made.ToArray()));
+        if (made.Count > 0) w.Events.Raise(new OrbSpawnEvent(wz.SkillId, c.Map, made.ToArray(), c.Attacker));
     }
 }
 

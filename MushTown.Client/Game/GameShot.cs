@@ -14,6 +14,7 @@ public partial class MushTownGame
     // utility (leap) only poses its effect and judges nothing.
     private void SetupShotMobs()
     {
+        (_shakeOn, _ownFxPct, _otherFxPct) = (!_shot.NoShake, _shot.OwnFx, _shot.OtherFx); // a shot takes these from the command line, not from the saved settings
         StartLocalWorld();
         foreach (var m in _mobs.Values)
             if (m.Spine == null) InitBodyWidth(m); // the shot poses skills before its first world draw
@@ -137,6 +138,7 @@ public partial class MushTownGame
                 _combat.ShownAction = _mover.Action;
             }
             PressKey();
+            if (_shot.PeerFx) ShowPeerCast(buff);
             bool refusalShot = _shot.Hp > 0 || _shot.Lock == "swing" || _shot.Steps.Any(s => s.Kind == ShotStepKind.Recast); // these shots show a refused press (the notice in the chat log): nothing may be running at the end
             if (!refusalShot && _combat.Fighter.StatusShield == 0 && _combat.Fighter.TimedBuffs.Count == 0 && _combat.Fighter.Toggles.Count == 0)
                 throw new InvalidDataException($"--skill {_shot.Skill} cannot cast: the demo needs the job (--job 210), its MP or HP and a Matrix level (--vlevel)");
@@ -701,6 +703,7 @@ public partial class MushTownGame
         }
         if (wz.Traits.HasFlag(SkillTraits.Toggle) && _combat.Fighter.Toggle(_save?.Slots[_slot], wz, WzLv(wz), CharaPassives())) _combat.Fighter.Toggles[wz.SkillId].AgeMs = _shot.Flyms; // a toggle skill is on, its aura as old as the run
         SpawnCastFx(wz.SkillId, _mover.X, _mover.Y, _mover.FacingRight);
+        if (_shot.PeerFx) ShowPeerCast(wz);
         if (_shot.Flyms == 0) _effects.Fx[0].Frame = 5; // mid-effect: the small first frames prove nothing
         foreach (var h in world.SkillStrike(_mapSession.Id, _mover.X, _mover.Y, _mover.FacingRight, new Random(0), build, wz.SkillId, pct))
             ApplyHit(h.Uid, h.Damage, h.HpLeft, true, h.Exp, h.Skill, h.Crit, h.Settle, h.MpGain);
@@ -797,6 +800,20 @@ public partial class MushTownGame
         // A buff's cast layer follows its caster. Here the caster is peer 2 (still at the original feet), not the local observer we just moved 150 px left, so re-anchor those layers to him.
         foreach (var f in _effects.Fx)
             if (f.Follow && f.Actor == SkillFx.LocalActor) f.Actor = 2;
+    }
+
+    // --peerfx: a second player (id 2, plate "peer") stands 300 px behind the caster and casts the same skill at the same moment, through the message a peer's cast comes in (ApplyFx): those cast effects are another player's.
+    private void ShowPeerCast(WzSkillData wz)
+    {
+        var chara = _save!.Slots[_slot]!;
+        float x = _mover.X + (_mover.FacingRight ? -300 : 300);
+        var ground = SceneMath.ArrivalGround(_mapSession.Map.Footholds, (int)x, (int)_mover.Y) ?? throw new InvalidDataException($"--peerfx found no ground at ({x},{_mover.Y})");
+        float y = SceneMath.FootholdY(ground, (int)x);
+        ApplyRemote(new RemoteEvent(false, 2, _mapSession.Id, x, y, Net.ActionCode("stand1"), 0, _mover.FacingRight, false));
+        _remotes[2].SetAppearance(new AppearanceEvent(2, chara.Skin, chara.Hair, chara.Face, chara.CashWorn?.ToArray() ?? [], chara.WornIds().ToArray()));
+        var plate = _remotes[2].Owner.Get<PlateArt>()!;
+        (plate.HasName, plate.Name) = (true, "peer");
+        ApplyFx(new SkillFxEvent(2, wz.SkillId, _mapSession.Id, x, y, _mover.FacingRight, false, 0));
     }
 
     private void RunShotFly(int totalMs, bool showStrikes = true)
@@ -942,10 +959,19 @@ public partial class MushTownGame
         acts.AddRange(_shot.ArmClap.Select(row => (arm: 4 + row, action: "skill3")));
         foreach (var (arm, action) in acts)
         {
+            _mobs[900001 + arm].SetAction(action);
+            _mobs[900001 + arm].Update(0);
+        }
+        for (int left = _shot.SpineMs ?? 0; left > 0; left -= 16) // in steps, so the screen shake the art triggers is as old at --ms as in the game
+        {
+            float dt = Math.Min(16, left) / 1000f;
+            _shake.Update(dt);
+            foreach (var (arm, _) in acts) _mobs[900001 + arm].Update(dt);
+        }
+        if (acts.Count > 0) Console.WriteLine($"shake: {ShakeY} px at {_shot.SpineMs ?? 0} ms");
+        foreach (var (arm, action) in acts)
+        {
             var m = _mobs[900001 + arm];
-            m.SetAction(action);
-            m.Update(0);
-            m.Update((_shot.SpineMs ?? 0) / 1000f);
             Console.WriteLine($"armact {m.Mob}: {action} at {_shot.SpineMs ?? 0} ms, action {m.Action}, effect {(m.EffectName == null ? "none" : $"{m.EffectName} {m.Effect!.AnimationName} at {m.Effect.Time * 1000:F0} ms")}");
             if (action != "skill1" || (_shot.SpineMs ?? 0) < BossFight.SlamHitMs || !BossFight.InSlamBox(m.X + BossFight.SlamCircleX(arm - 1), m.Y, _mover.X, _mover.Y)) continue;
             ApplyFixedHurt(new FixedHurtEvent(_mapSession.Id, BossFight.SlamDamagePct));
