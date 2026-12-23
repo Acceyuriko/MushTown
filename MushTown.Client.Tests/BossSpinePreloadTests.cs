@@ -70,9 +70,11 @@ public sealed class BossSpinePreloadTests
         Assert.IsFalse(preload.Step());
         Assert.IsFalse(preload.Active);
 
-        Assert.AreEqual(19, rigs.Count); // the body, its two effects, and each arm with its slam effect
+        Assert.AreEqual(22, rigs.Count); // the body, its two effects, each arm with its slam effect, and the clap effect of Arm 5..7
         for (int arm = 8800103; arm <= 8800110; arm++)
             Assert.IsTrue(rigs.ContainsKey($"spineboss/{arm}/effects/attack_01_effect/rig.json"), $"{arm}");
+        for (int arm = 8800107; arm <= 8800109; arm++)
+            Assert.IsTrue(rigs.ContainsKey($"spineboss/{arm}/effects/04_Arm_attack01-01/rig.json"), $"{arm} clap");
         Assert.IsTrue(rigs.ContainsKey("spineboss/8800102/rig.json"));
         Assert.IsTrue(rigs.ContainsKey("spineboss/8800102/effects/body_attack/rig.json"));
         Assert.IsTrue(rigs.ContainsKey("spineboss/8800102/effects/puple/rig.json"));

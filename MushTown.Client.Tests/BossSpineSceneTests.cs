@@ -466,6 +466,73 @@ public sealed class BossSpineSceneTests
         Assert.AreEqual(0, Slam(map: 211042300), "a slam of a map he left");
     }
 
+    // The ground fire (T-20261222220528): 40% of the max HP, none of it from MP, never dodged; the second after a touch blocks it and it starts one, and Ethereal Form blocks it.
+    [TestMethod]
+    public void FlameTouch_Takes40Percent_AndThePassiveInvincibilityBlocksIt()
+    {
+        _ = AssetsDir();
+        UiWindow.List.Clear();
+        using var game = new MushTownGame(new ShotOptions(), false, null, quiet: true);
+        var (chara, _) = EnterSlamFight(game);
+        var combat = TestGame.Get<CombatSession>(game, "_combat");
+        const int uid = 910400;
+        TestGame.Call(game, "ApplySpawnFull", uid, 8800117, -60f, 86f, 1000000000L, 1000000000L, false, "", 0);
+        long max = chara.Hp, mp = chara.Mp;
+        long Burn() // the HP one burn took from the full-HP player
+        {
+            chara.Hp = max;
+            TestGame.Call(game, "ApplyHurt", 1000L, uid, 8800117, (double?)0.0); // a roll of 0 would dodge a mob's touch
+            return max - chara.Hp;
+        }
+
+        Assert.AreEqual(max * 40 / 100, Burn());
+        Assert.AreEqual(mp, chara.Mp, "Magic Guard pays none of it");
+        Assert.IsTrue(combat.Hurt.Invincible, "it starts the passive second");
+        Assert.AreEqual(0, Burn(), "and the passive second blocks it");
+        combat.Hurt.Clear();
+        combat.Fighter.TimedBuffs[WzSkillData.EtherealForm] = (3000f, 3000f);
+        Assert.AreEqual(0, Burn(), "Ethereal Form");
+    }
+
+    // Single player: the flame comes after 70 s and burns the one on the floor by itself.
+    [TestMethod]
+    public void LocalWorld_TheFlameBurnsThePlayerOnTheFloor()
+    {
+        _ = AssetsDir();
+        UiWindow.List.Clear();
+        using var game = new MushTownGame(new ShotOptions(), false, null, quiet: true);
+        var (chara, _) = EnterSlamFight(game);
+        long max = chara.Hp;
+        for (int i = 0; i < 699; i++) TestGame.Call(game, "TickLocalWorld", 100, true);
+        Assert.AreEqual(max, chara.Hp, "69.9 s: no flame yet");
+        TestGame.Call(game, "TickLocalWorld", 100, true);
+        Assert.AreEqual(max, chara.Hp, "it appears");
+        TestGame.Call(game, "TickLocalWorld", 100, true);
+        Assert.AreEqual(max - max * 40 / 100, chara.Hp);
+    }
+
+    // An arm bound in the middle of its clap: the warning line and the hands go at once, as with the slam.
+    [TestMethod]
+    public void ArmBoundMidClap_DropsTheWarning()
+    {
+        _ = AssetsDir();
+        UiWindow.List.Clear();
+        using var game = new MushTownGame(new ShotOptions(), false, null, quiet: true);
+        TestGame.EmptyInput(game);
+        game.RunOneFrame();
+        const int uid = 910500;
+        TestGame.Call(game, "ApplySpawnFull", uid, 8800108, 10f, 86f, 10500000000L, 10500000000L, false, "", 0);
+        TestGame.Get<EventRouter>(game, "_events").Route(new IWorldEvent[] { new MobActionEvent(uid, "skill3") });
+        var arm = TestGame.Get<Dictionary<int, MobArt>>(game, "_mobs")[uid];
+        arm.Update(0);
+        arm.Update(0.5f);
+        Assert.AreEqual("04_Arm_attack01-01", arm.EffectName);
+
+        arm.SetBound(true);
+        Assert.IsNull(arm.Effect);
+        Assert.AreEqual("stand", arm.Action);
+    }
+
     // A magician with Magic Guard at full pools in a local Zakum fight that has just opened, standing clear of every circle and touch.
     private static (CharaSlot Chara, PlayerMover Mover) EnterSlamFight(MushTownGame game)
     {

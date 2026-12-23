@@ -319,7 +319,8 @@ public sealed class MobWorld
             if (fight.FlameOver) EndFlame(fight); // the ground flame's turn is over, or stage 1 is
             else if (fight.FlameDue) SummonFlame(fight);
             if (!fight.WallAlive) SummonStoneWall(fight);
-            TickArmSlams(fight);
+            TickArmAttacks(fight);
+            TickFlame(fight);
         }
         _inTick = false;
         return new TickEvents(strikes, moves, hurts, spawns, takes, mobTakes);
@@ -689,8 +690,8 @@ public sealed class MobWorld
                     _assets.Mob(arm.Revive); // its petrified regen mob (Mob(0) throws when the arm names none)
                 }
                 foreach (int id in StatueMobIds) _assets.Mob(id);
-                _assets.Mob(FlameMobId);
-                _assets.Mob(_assets.Mob(FlameMobId).Revive); // the flame's second stage (8800120)
+                _assets.Mob(BossFight.FlameMobId);
+                _assets.Mob(_assets.Mob(BossFight.FlameMobId).Revive); // the flame's second stage (8800120)
                 _assets.Mob(StoneWallMobId);
             }
             catch (Exception ex) when (ex is IOException or InvalidDataException or JsonException) { return false; }
@@ -882,18 +883,33 @@ public sealed class MobWorld
     }
 
     // One mob plays one of its actions once on every screen (T-20261222220524: the Zakum arms' slam "skill1" and clap "skill3"; the effects come with the action's
-    // events). Picture only: what an attack does is judged apart (TickArmSlams; nothing casts the clap yet).
+    // events). Picture only: what an attack does is judged apart (TickArmAttacks).
     public void PlayMobAction(int uid, string action) => Events.Raise(new MobActionEvent(uid, action));
 
-    // The arm slam (BossFight): first the slams that land now hit the players in their circles, then a due wave starts.
-    private void TickArmSlams(BossFight fight)
+    // The arms' slam and clap (BossFight): first the ones that land now hit the players in their circles or rows, then a due wave or row starts.
+    private void TickArmAttacks(BossFight fight)
     {
         bool Bound(int uid) => LiveByUid(uid)!.Statuses.Has(MobStatusKind.Bind);
-        foreach (var (x, y) in fight.SlamHitsDue(Bound))
+        void Hit(Func<float, float, bool> inBox, int pct)
+        {
             foreach (var p in _tickPlayers)
-                if (p.map == fight.Map && BossFight.InSlamBox(x, y, p.x, p.y))
-                    Events.Raise(new FixedHurtEvent(fight.Map, BossFight.SlamDamagePct, p.id));
+                if (p.map == fight.Map && inBox(p.x, p.y))
+                    Events.Raise(new FixedHurtEvent(fight.Map, pct, p.id));
+        }
+        foreach (var (cx, cy) in fight.SlamHitsDue(Bound)) Hit((x, y) => BossFight.InSlamBox(cx, cy, x, y), BossFight.SlamDamagePct);
+        foreach (var (ax, ry) in fight.ClapHitsDue(Bound)) Hit((x, y) => BossFight.InClapBox(ax, ry, x, y), BossFight.ClapDamagePct);
         foreach (int uid in fight.SlamWaveDue(Bound, Random.Shared)) PlayMobAction(uid, "skill1");
+        if (fight.ClapDue(Bound, Random.Shared) is var arm and not 0) PlayMobAction(arm, "skill3");
+    }
+
+    // The ground flame burns everyone standing in it, not just one: each is told like of a touch of it (the client takes the share: MushTownGame.ApplyHurt).
+    private void TickFlame(BossFight fight)
+    {
+        if (!fight.FlameJudgeDue()) return;
+        var flame = LiveByUid(fight.FlameUid)!;
+        foreach (var p in _tickPlayers)
+            if (p.map == fight.Map && BossFight.InFlameBox(flame.X, flame.Y, p.x, p.y))
+                _hurts.Add(new Hurt(p.id, flame.Uid, flame.MobId, flame.Map, flame.Touch));
     }
 
     // A fight mob's spawn/take rides this tick's stream inside Tick; between ticks
@@ -977,9 +993,9 @@ public sealed class MobWorld
     // body's ground spot (the engine's no-fixedPos place; where the official wall
     // stands is unverified — no WZ field says). Both never walk (Speed 0, like the
     // statues; their data speed is for a walk graph they never join) and no attack
-    // can pick them; the invisible ones (the wall, 8800120) hurt nobody either. The
-    // map's side platforms stand exactly while 8800117 stands.
-    private const int FlameMobId = 8800117;
+    // can pick them, and none hurts by its own touch: the flame burns by TickFlame,
+    // the invisible ones (the wall, 8800120) hurt nobody. The map's side platforms
+    // stand exactly while 8800117 stands.
     private const int FlameFixedX = -60;
     private const int FlameFixedY = 70;
     private const int StoneWallMobId = 8800118;
@@ -991,9 +1007,10 @@ public sealed class MobWorld
         var ground = SceneMath.GroundBelow(data.Footholds, FlameFixedX, FlameFixedY)
             ?? throw new InvalidDataException($"map {fight.Map}: no ground under the flame's fixedPos ({FlameFixedX},{FlameFixedY})");
         float y = SceneMath.FootholdY(ground, FlameFixedX);
-        var flame = Plant(_uids.NextMob(), FlameMobId, fight.Map, FlameFixedX, y, _assets.Mob(FlameMobId));
+        var flame = Plant(_uids.NextMob(), BossFight.FlameMobId, fight.Map, FlameFixedX, y, _assets.Mob(BossFight.FlameMobId));
         flame.Speed = 0;
         flame.Untouchable = true;
+        flame.Harmless = true;
         flame.FacingRight = false; // as the views draw it, like the statues
         AddMob(flame);
         fight.FlamePlanted(flame.Uid);

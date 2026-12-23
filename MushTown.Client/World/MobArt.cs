@@ -157,7 +157,7 @@ public sealed class MobArt : Component
         if (Owner.Dead) return;
         if (Spine != null) // freeze and resume the current animation
         {
-            if (bound && Action == "skill1") // a bound arm gives up its slam (user 2026-12-23): the circle and the hand go at once, the arm is back at its idle and freezes there
+            if (bound && Action is "skill1" or "skill3") // a bound arm gives up its slam or clap (user 2026-12-23): the warning and the hands go at once, the arm is back at its idle and freezes there
             {
                 DropEffect();
                 SetAction(Idle);
@@ -167,7 +167,7 @@ public sealed class MobArt : Component
         SetAction(bound ? "hit1" : Idle);
     }
 
-    // The spine_effect goes at once (a destroyed or bound arm: its slam's circle and hand vanish).
+    // The spine_effect goes at once (a destroyed or bound arm: its slam's or clap's warning and hands vanish).
     public void DropEffect()
     {
         Effect = null;

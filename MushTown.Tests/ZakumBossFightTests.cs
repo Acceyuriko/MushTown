@@ -561,7 +561,7 @@ public sealed class ZakumBossFightTests
     }
 
     // The flame, the stone wall and the remnant (T-20261222193254): no attack can pick
-    // them, the invisible two hurt nobody. The flame's own touch is unchanged.
+    // them, the invisible two hurt nobody. The flame burns who stands in it (BossFight's judge).
     [TestMethod]
     public void FlameWallAndRemnant_CannotBeHit_InvisibleOnesHurtNobody()
     {
@@ -584,7 +584,7 @@ public sealed class ZakumBossFightTests
         Assert.IsTrue(skill.Count > 0, "the skill's box reaches the body and arms beside them");
         Assert.IsFalse(skill.Any(h => h.Uid == flame.Uid || h.Uid == wall.Uid), "but neither the flame nor the wall");
         Assert.IsFalse(world.Lives.Any(m => m.Uid == flame.Uid || m.Uid == wall.Uid), "no skill sees them");
-        Assert.IsTrue(HurtBy(world, atFlame).Contains(8800117), "the flame's touch is unchanged");
+        Assert.IsTrue(HurtBy(world, atFlame).Contains(8800117), "the flame burns");
 
         Run(world, 500, atWall);
         var remnant = All(world).Single(m => m.MobId == 8800120);
@@ -1526,6 +1526,138 @@ public sealed class ZakumBossFightTests
         Assert.IsTrue(events.All(e => e.Action == "skill1"));
         var arm = world.Lives.Single(m => m.Uid == events[0].Uid);
         return (events.Select(e => e.Uid).ToList(), arm.X + BossFight.SlamCircleX(arm.MobId - 8800103));
+    }
+
+    // The clap (T-20261222220528): none before the flame; then one row every 4.5 s from 4.4 s on, only the three row arms (Arm 5..7), and none that would land after the flame's 50 s.
+    [TestMethod]
+    public void Fight_Claps_EveryFourAndAHalfSeconds_WhileTheFlameStands()
+    {
+        var fight = SlamFight();
+        Assert.AreEqual(0, Claps(fight, 10000).Count, "no flame, no clap");
+        fight.FlamePlanted(900);
+        long flameAt = fight.NowMs;
+        var claps = Claps(fight, 80000);
+        CollectionAssert.AreEqual(Enumerable.Range(0, 10).Select(i => flameAt + 4400 + i * 4500L).ToArray(), claps.Select(c => c.At).ToArray());
+        CollectionAssert.AreEquivalent(new[] { 104, 105, 106 }, claps.Select(c => c.Uid).Distinct().ToArray(), "at random among the rows");
+    }
+
+    // The slam's rules for the clap: a destroyed row is not picked, nor a bound arm, nor one still shaping; with no row left the turn passes, and the clock runs on.
+    [TestMethod]
+    public void Fight_Claps_OnlyTheRowsThatCan()
+    {
+        var fight = SlamFight();
+        fight.FlamePlanted(900);
+        fight.ArmDown(4);
+        fight.SettleArmDeaths();
+        fight.TickClock(3000);
+        fight.ArmRegenerated(4, 200); // shaping until 5 s: not at 4.4 s
+        var claps = Claps(fight, 8000, bound: uid => uid is 105 or 106 && fight.NowMs < 5000);
+        CollectionAssert.AreEqual(new[] { (8900L, claps.Single().Uid) }, claps.ToArray(), "4.4 s had no row; the next turn is 8.9 s");
+
+        fight.ArmDown(5);
+        Assert.IsTrue(Claps(fight, 20000).All(c => c.Uid is 200 or 106), "the middle row is gone");
+    }
+
+    // A clap lands 2.1 s after it starts, at its arm's x on its row's floor; one whose arm is bound or destroyed before that is dropped.
+    [TestMethod]
+    public void Fight_ClapLands_UnlessItsArmIsBoundOrDestroyed()
+    {
+        foreach (string how in new[] { "lands", "bound", "destroyed" })
+        {
+            var fight = SlamFight();
+            fight.FlamePlanted(900);
+            var rng = new Random(7);
+            fight.TickClock(4400);
+            int uid = fight.ClapDue(_ => false, rng);
+            int slot = uid - 100;
+            if (how == "destroyed") fight.ArmDown(slot);
+            fight.TickClock(2000);
+            Assert.AreEqual(0, fight.ClapHitsDue(_ => how == "bound").Count, "2.0 s: not yet");
+            fight.TickClock(100);
+            var hits = fight.ClapHitsDue(_ => false);
+            if (how == "destroyed") Assert.AreEqual(0, hits.Count, how);
+            else if (how == "lands") CollectionAssert.AreEqual(new[] { (10f, BossFight.ClapRowY(slot)) }, hits.ToArray());
+            else Assert.AreEqual(0, hits.Count, how); // bound at 2.0 s: dropped then
+        }
+    }
+
+    // The boxes: the clap's row (580 each way: the whole side platforms; 60 up from the floor) and the flame's WZ frame (the whole floor, 73 up).
+    [TestMethod]
+    public void ClapAndFlameBoxes()
+    {
+        CollectionAssert.AreEqual(new[] { -198f, -113f, -19f }, new[] { BossFight.ClapRowY(4), BossFight.ClapRowY(5), BossFight.ClapRowY(6) });
+        Assert.IsTrue(BossFight.InClapBox(10, -198, -550, -198) && BossFight.InClapBox(10, -198, 570, -201), "both sides, the upper right platform too");
+        Assert.IsTrue(BossFight.InClapBox(10, -113, 585, -113), "the far end of the right middle platform");
+        Assert.IsTrue(BossFight.InClapBox(10, -113, -400, -173));
+        Assert.IsFalse(BossFight.InClapBox(10, -113, -400, -174), "above the box");
+        Assert.IsFalse(BossFight.InClapBox(10, -113, -400, -112), "under the floor of the row");
+        Assert.IsFalse(BossFight.InClapBox(10, -113, -571, -113));
+        Assert.IsTrue(BossFight.InFlameBox(-60, 86, -550, 86) && BossFight.InFlameBox(-60, 86, 590, 86), "the whole floor");
+        Assert.IsTrue(BossFight.InFlameBox(-60, 86, 0, 13));
+        Assert.IsFalse(BossFight.InFlameBox(-60, 86, 0, 12), "jumped over it");
+        Assert.IsFalse(BossFight.InFlameBox(-60, 86, 400, -19), "the lowest platform is clear of it");
+    }
+
+    // The flame burns everyone standing in it, every 0.1 s, and nobody on a platform; nothing once stage 1 is over.
+    [TestMethod]
+    public void World_FlameBurnsEveryoneOnTheFloor_EveryTick()
+    {
+        using var assets = ZakumAssets();
+        var (world, body) = ArrivedFight(assets);
+        var players = new List<(int id, int map, float x, float y)> { (1, Battle, -500, 86), (2, Battle, 400, 86), (3, Battle, 400, -19) };
+        List<int> Burnt() => world.Tick(100, players).Hurts.Where(h => h.Mob == 8800117).Select(h => h.Victim).ToList();
+        for (int i = 0; i < 700; i++) Assert.AreEqual(0, Burnt().Count, "no flame for 70 s, and none on the tick it appears");
+        Assert.IsTrue(All(world).Any(m => m.MobId == 8800117));
+        for (int i = 0; i < 10; i++) CollectionAssert.AreEqual(new[] { 1, 2 }, Burnt(), $"tick {i} of the flame");
+
+        body.Hp = body.MaxHp / 10; // stage 3: the flame goes with stage 1
+        Assert.AreEqual(0, Burnt().Count);
+        world.Events.Take<MobActionEvent>();
+        Run(world, 100, players);
+        Assert.AreEqual(0, world.Events.Take<MobActionEvent>().Count(), "and no clap (nor slam) past stage 1");
+    }
+
+    // The world: in the flame part it starts the claps itself (the row arm's skill3), only who stands in the row is told at the landing, and no clap comes once the flame is gone.
+    [TestMethod]
+    public void World_ClapHitsOnlyTheRow_AndStopsWithTheFlame()
+    {
+        using var assets = ZakumAssets();
+        var (world, _) = ArrivedFight(assets);
+        var players = new List<(int id, int map, float x, float y)> { (1, Battle, -430, -113), (2, Battle, -400, -198), (3, Battle, -430, -19), (4, Battle, 10, 86) };
+        while (!All(world).Any(m => m.MobId == 8800117)) world.Tick(100, players);
+        foreach (var arm in world.Lives.Where(m => m.MobId is 8800107 or 8800109))
+            arm.Statuses.Add(MobStatusKind.Bind, WzSkillData.ErdaNova, 60000); // only the middle row can
+        world.Events.Take<MobActionEvent>();
+        world.Events.Take<FixedHurtEvent>();
+
+        Run(world, 43, players);
+        Assert.AreEqual(0, world.Events.Take<MobActionEvent>().Count());
+        Run(world, 1, players);
+        var middle = world.Lives.Single(m => m.MobId == 8800108);
+        CollectionAssert.AreEqual(new IWorldEvent[] { new MobActionEvent(middle.Uid, "skill3") }, world.Events.Take<MobActionEvent>().ToArray());
+        Run(world, 20, players);
+        Assert.AreEqual(0, world.Events.Take<FixedHurtEvent>().Count(), "2.0 s: not yet");
+        Run(world, 1, players);
+        CollectionAssert.AreEqual(new IWorldEvent[] { new FixedHurtEvent(Battle, 100, 1) }, world.Events.Take<FixedHurtEvent>().ToArray());
+
+        while (All(world).Any(m => m.MobId == 8800117)) world.Tick(100, players);
+        world.Events.Take<MobActionEvent>();
+        Run(world, 300, players);
+        Assert.IsFalse(world.Events.Take<MobActionEvent>().Any(e => ((MobActionEvent)e).Action == "skill3"), "the arm part: no clap");
+    }
+
+    // Runs the fight's clock in 100 ms steps and lists the claps that start.
+    private static List<(long At, int Uid)> Claps(BossFight fight, int ms, Func<int, bool>? bound = null)
+    {
+        var rng = new Random(7);
+        var claps = new List<(long At, int Uid)>();
+        for (int t = 0; t < ms; t += 100)
+        {
+            fight.TickClock(100);
+            int uid = fight.ClapDue(bound ?? (_ => false), rng);
+            if (uid != 0) claps.Add((fight.NowMs, uid));
+        }
+        return claps;
     }
 
     // A fight with all eight arms standing on the battle ground: arm N's uid is 99 + N.

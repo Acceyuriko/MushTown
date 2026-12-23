@@ -7,9 +7,9 @@ namespace MushTown.Shared;
 //
 // There are two kinds of invincibility (user 2026-12-23):
 // - passive: the state here, started by a mob's touch (or the dodge of one). It
-//   blocks later touches (the ground flame hurts by its touch, so it too). A
-//   boss attack that takes a share of the max HP (the arm slam) goes through it
-//   and starts none.
+//   blocks later touches. The Zakum ground fire is judged like a touch: blocked
+//   by it and starting it. A boss attack that takes a share of the max HP (the
+//   arms' slam and clap) goes through it and starts none.
 // - active: an invincible buff the character casts (Ethereal Form), or the time
 //   after a revive in a boss room (the map gives it: user 2026-12-23). Both are
 //   Fighter.Invincible. It blocks both.

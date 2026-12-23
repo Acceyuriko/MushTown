@@ -8,8 +8,8 @@ namespace MushTown.Client;
 // Preload manifest for one Spine boss: the main rig (loads all its atlas +
 // phase pages), its unique spine_effect sub rigs and the HitBlendEffect flash
 // pages referenced by its hit slots across all looks, all read from the mob data.
-// For Zakum also the eight arms with their slam effect (an arm's first slam would
-// stall ~85 ms): the arms are not in the body's data, so their mob ids are
+// For Zakum also the eight arms with the effects of their slam and clap (an arm's
+// first one would stall ~85 ms): the arms are not in the body's data, so their mob ids are
 // written here (body + 1..8).
 internal sealed record BossSpinePreloadPlan(
     int MobId,
@@ -156,11 +156,12 @@ public partial class MushTownGame
         _bossPreload.Begin(plan, steps);
     }
 
-    // One Zakum arm: its mob data and rig, and the rig of its slam effect.
+    // One Zakum arm: its mob data and rig, and the rigs of the effects its attacks start (the slam; Arm 5..7 also the clap).
     private void PreloadSlamArm(int arm)
     {
-        var slam = LoadMob(arm).Spine!.Effects.First(e => e.Name == "attack_01_effect");
-        LoadBossSpineRig(slam.Rig, $"mob {arm} effect '{slam.Name}'");
+        var spine = LoadMob(arm).Spine!;
+        foreach (string name in spine.EffectTriggers.Where(t => t.Event == "effect").Select(t => t.Effect).Distinct())
+            LoadBossSpineRig(spine.Effects.First(e => e.Name == name).Rig, $"mob {arm} effect '{name}'");
     }
 
     // Reuses MenuLoading's pixel-bar style (WZ has no Boss Spine preload bar art).

@@ -869,6 +869,7 @@ public partial class MushTownGame
     private void PoseBossMob()
     {
         const int uid = 900001;
+        if (_shot.BossFlame) _mapSession.SetPlatforms(true); // before --at places the player: he may stand on a side platform
         if (_shot.At is { } at)
         {
             _mover.X = at.X;
@@ -963,8 +964,8 @@ public partial class MushTownGame
 
     // --armslam / --armclap (T-20261222220524): the chosen staged arms play their slam (skill1) or their row's clap (skill3) and stand at --ms of it. Arm N is mob 8800102+N
     // (uid 900001+N); the clap rows upper / middle / lower are arms 5 / 6 / 7. Update(0) fires the action's start event (it starts the effect), the second Update runs both to the time.
-    // From the slam's hit time on, a player in a slamming arm's circle is hit (the fight's own box, T-20261222220526). --manawave puts him up in the air first and
-    // --skill casts a buff first (Ethereal Form: nothing hits).
+    // From the slam's hit time on, a player in a slamming arm's circle is hit, and from the clap's laser on a player in a clapping arm's row (the fight's own boxes, T-20261222220526,
+    // T-20261222220528). --manawave puts him up in the air first and --skill casts a buff first (Ethereal Form: nothing hits).
     private void PoseBossArmActs()
     {
         if (_shot.ManaWave != null) PoseManaWave();
@@ -991,12 +992,15 @@ public partial class MushTownGame
         {
             var m = _mobs[900001 + arm];
             Console.WriteLine($"armact {m.Mob}: {action} at {_shot.SpineMs ?? 0} ms, action {m.Action}, effect {(m.EffectName == null ? "none" : $"{m.EffectName} {m.Effect!.AnimationName} at {m.Effect.Time * 1000:F0} ms")}");
-            if (action != "skill1" || (_shot.SpineMs ?? 0) < BossFight.SlamHitMs || !BossFight.InSlamBox(m.X + BossFight.SlamCircleX(arm - 1), m.Y, _mover.X, _mover.Y)) continue;
-            ApplyFixedHurt(new FixedHurtEvent(_mapSession.Id, BossFight.SlamDamagePct));
-            Console.WriteLine($"slam: in the circle of {m.Mob} at {_mover.X:F0},{_mover.Y:F0}: hp {_save!.Slots[_slot]!.Hp}, dead {_combat.Death.Dead}");
+            bool slam = action == "skill1";
+            if ((_shot.SpineMs ?? 0) < (slam ? BossFight.SlamHitMs : BossFight.ClapHitMs)) continue;
+            if (!(slam ? BossFight.InSlamBox(m.X + BossFight.SlamCircleX(arm - 1), m.Y, _mover.X, _mover.Y)
+                    : BossFight.InClapBox(m.X, BossFight.ClapRowY(arm - 1), _mover.X, _mover.Y))) continue;
+            ApplyFixedHurt(new FixedHurtEvent(_mapSession.Id, slam ? BossFight.SlamDamagePct : BossFight.ClapDamagePct));
+            Console.WriteLine($"{(slam ? "slam: in the circle" : "clap: in the row")} of {m.Mob} at {_mover.X:F0},{_mover.Y:F0}: hp {_save!.Slots[_slot]!.Hp}, dead {_combat.Death.Dead}");
         }
-        if (_shot.ArmSlam.Length > 0 && _save?.Slots[_slot] is { } chara)
-            Console.WriteLine($"slam: player at {_mover.X:F0},{_mover.Y:F0}, hp {chara.Hp}, dead {_combat.Death.Dead}");
+        if (acts.Count > 0 && _save?.Slots[_slot] is { } chara)
+            Console.WriteLine($"armact: player at {_mover.X:F0},{_mover.Y:F0}, hp {chara.Hp}, dead {_combat.Death.Dead}");
     }
 
     // --bossstatues: the body's MobSkill 201/172 ten (8800111..8800115 twice each) at
@@ -1020,7 +1024,15 @@ public partial class MushTownGame
         int mobId = _shot.BossFlame2 ? 8800120 : 8800117;
         PoseFightExtra(900060, mobId, -60, 70);
         _mapSession.SetPlatforms(!_shot.BossFlame2);
-        Console.WriteLine($"bossflame {mobId}: at -60,{_mobs[900060].Y:F0}, platforms {(_shot.BossFlame2 ? "hidden" : "shown")}");
+        var flame = _mobs[900060];
+        Console.WriteLine($"bossflame {mobId}: at -60,{flame.Y:F0}, platforms {(_shot.BossFlame2 ? "hidden" : "shown")}");
+        if (_shot.BossFlame && _shot.At != null && BossFight.InFlameBox(flame.X, flame.Y, _mover.X, _mover.Y)) // --at in the fire: from full HP, burnt once (T-20261222220528)
+        {
+            Chara!.Hp = MaxHpNow();
+            ApplyHurt(flame.Data.Touch, 900060, mobId);
+        }
+        if (_shot.BossFlame && _save?.Slots[_slot] is { } chara)
+            Console.WriteLine($"bossflame: player at {_mover.X:F0},{_mover.Y:F0}, hp {chara.Hp}, max {MaxHpNow()}");
     }
 
     // --bosswall: the Stone Wall (8800118) at the staged body's ground spot (where

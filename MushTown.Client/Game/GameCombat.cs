@@ -1,5 +1,6 @@
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Input;
+using MushTown.Server;
 using MushTown.Shared;
 
 namespace MushTown.Client;
@@ -25,12 +26,14 @@ public partial class MushTownGame
     // corpse, not the spawn). A Touch-0 mob is harmless.
     // The touch rolls the dodge first (MobTouch.DodgeChance): a dodged touch does no damage, no knockback and
     // no hit pose, but it starts the same invincible window as a hit; the word Miss rises. dodgeRoll (0..1) is the roll; the shots pass one.
+    // The Zakum ground fire (T-20261222220528) comes this way too, but takes a share of the max HP: no dodge, no DEF, no Magic Guard.
     private bool ApplyHurt(long mobAtk, int mobUid, int mobId, double? dodgeRoll = null)
     {
         var chara = _save?.Slots[_slot];
         if (chara == null || !_combat.Hurt.CanBeHit(_combat.Death.Dead, _combat.Fighter.Invincible)) return false; // CLI sessions have no one to hurt, a tombstone cannot be hit, and an invincible player (the second after a hit, Ethereal Form, just revived in a boss room) is not hit (so no dodge either)
         var mob = _mobData[mobId];
-        if (mobAtk > 0 && (dodgeRoll ?? _rng.NextDouble()) * 100.0
+        bool fire = mobId == BossFight.FlameMobId;
+        if (!fire && mobAtk > 0 && (dodgeRoll ?? _rng.NextDouble()) * 100.0
             < MobTouch.DodgeChance(_stats.IntValue(StatKey.DEX), _stats.IntValue(StatKey.LUK), mob.Acc, mob.Level, chara.Level))
         {
             var miss = TakeNumber();
@@ -39,9 +42,9 @@ public partial class MushTownGame
             _combat.Hurt.Dodge(); // the invincible time of a hit, without its pose
             return false;
         }
-        long damage = mobAtk <= 0 ? 0 : DamageChain.TakenDamage(_stats,
+        long damage = fire ? MaxHpNow() * BossFight.FlameDamagePct / 100 : mobAtk <= 0 ? 0 : DamageChain.TakenDamage(_stats,
             MobTouch.Damage(mobAtk, mob.Level, chara.Level, OwnDef(), _mapSession.Map.Info.BarrierArc, PlayerArc, _rng.NextDouble()));
-        long dealt = _combat.Hurt.Apply(chara, damage, MagicGuardPct(chara)); // Magic Guard: MP pays its share, HP the rest
+        long dealt = _combat.Hurt.Apply(chara, damage, fire ? 0 : MagicGuardPct(chara)); // Magic Guard: MP pays its share, HP the rest
         if (dealt == 0) return false; // invincible or harmless touch: no number, no death
         var num = TakeNumber();
         num.Text = dealt.ToString(); num.Skin = FloatingNumber.HurtSkin;
@@ -58,7 +61,7 @@ public partial class MushTownGame
         return false;
     }
 
-    // A boss attack that takes a share of the max HP (FixedHurtEvent: the Zakum arm slam): no DEF, no dodge, no shove, and Magic Guard pays none of it. Only the
+    // A boss attack that takes a share of the max HP (FixedHurtEvent: the Zakum arms' slam and clap): no DEF, no dodge, no shove, and Magic Guard pays none of it. Only the
     // active invincibility (an invincible buff, or just revived in a boss room) blocks it: it goes through the passive one (the second after a touch) and starts none (HurtGuard).
     private void ApplyFixedHurt(FixedHurtEvent e)
     {

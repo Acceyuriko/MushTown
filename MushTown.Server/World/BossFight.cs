@@ -38,6 +38,24 @@ namespace MushTown.Server;
 // No attack can pick the flame, its remnant, the wall or a petrified mob; the last
 // three (all invisible) hurt nobody on touch.
 //
+// The flame burns (T-20261222220528): no body touch of its own; every FlameJudgeMs
+// after it appears everyone whose feet are in its WZ frame box (8800117 stand: lt(-787,-73)
+// rb(774,5), the whole floor; the platforms are above it) is hurt like by a touch:
+// FlameDamagePct of the max HP (wiki), past Magic Guard, the passive second blocks
+// it and starts from it (user 2026-12-23).
+//
+// The arm clap (T-20261222220528): in the flame part of stage 1 the arms beside
+// the platforms fire one row every ClapEveryMs: Arm 5 (8800107) the upper row,
+// Arm 6 the middle, Arm 7 the lower. The first starts ClapFirstMs after the flame
+// stands, so its laser is at 6.5 s (video: the first beam 6~7 s after the flame);
+// none starts that would land after the flame's time. The row is picked at random
+// among the arms that can, by the slam's rules (user 2026-12-23). ClapHitMs after
+// the start everyone whose feet are in the row's box (from the arm's x and the
+// row's floor) loses ClapDamagePct of the max HP, as with the slam. The box is WZ
+// MobSkill 176/27 lt(-560,-60) rb(560,0) widened to 580 each way: the wiki has the
+// whole side platforms hit, and the right middle one ends at 589, 19 px past the
+// WZ box from the arm's x of 10.
+//
 // The arm slam (T-20261222220526): in the arm part of stage 1 the arms hit the
 // ground in waves. A round is 2, 3, 4 and 6 arms, each size 3 times, and a part
 // has 2 rounds (wiki; video 104.8-169.8 s). Waves of one size come SlamGapMs apart
@@ -46,8 +64,8 @@ namespace MushTown.Server;
 // SlamAfterFlameMs after the flame goes (video). The arms of a wave are picked at
 // random (user 2026-12-22), never more than the arms that can (wiki); a down arm,
 // a bound one or one still shaping after its regeneration (RegenPlayMs) cannot,
-// and a slam whose arm goes down or is bound before it lands is dropped (user
-// 2026-12-23).
+// and a slam or clap whose arm goes down or is bound before it lands is dropped
+// (user 2026-12-23).
 //
 // The statues (stage 2 only: wiki, Destroyed Arm Patterns): the body's WZ MobSkill
 // 201/172 lists 8800111..8800115 twice each. The
@@ -114,6 +132,25 @@ public sealed class BossFight
     public static bool InSlamBox(float circleX, float groundY, float x, float y) =>
         x >= circleX - 83 && x <= circleX + 80 && y >= groundY - 180 && y <= groundY + 26;
 
+    public const int ClapFirstMs = 4400;
+    public const int ClapEveryMs = 4500;
+    public const int ClapHitMs = 2100; // the arm rig: the laser starts
+    public const int ClapDamagePct = 100;
+    private const int ClapFirstSlot = 4; // Arm 5 (8800107): the upper row; the next two slots are the rows under it
+    private static readonly float[] ClapRowYs = { -198, -113, -19 }; // map 280030000: the floor of each platform row (the upper row's right side is 3 px higher)
+
+    public static float ClapRowY(int slot) => ClapRowYs[slot - ClapFirstSlot];
+
+    public static bool InClapBox(float armX, float rowY, float x, float y) =>
+        x >= armX - 580 && x <= armX + 580 && y >= rowY - 60 && y <= rowY; // 580, not WZ's 560: the whole platforms (wiki)
+
+    public const int FlameMobId = 8800117;
+    public const int FlameDamagePct = 40;
+    public const int FlameJudgeMs = 100;
+
+    public static bool InFlameBox(float flameX, float flameY, float x, float y) =>
+        x >= flameX - 787 && x <= flameX + 774 && y >= flameY - 73 && y <= flameY + 5;
+
     // A part's waves: when (from the first wave) and how many arms.
     private static readonly (long AtMs, int Arms)[] SlamWaves = BuildSlamWaves();
 
@@ -167,6 +204,9 @@ public sealed class BossFight
     private long _slamStartMs = SlamFirstMs; // the clock moment of this arm part's first wave
     private int _nextWave; // the next of SlamWaves
     private readonly List<(int Slot, int ArmUid, long HitAtMs)> _slams = new(); // started, not landed yet
+    private long _clapAtMs; // the clock moment of the standing flame's next clap
+    private readonly List<(int Slot, int ArmUid, long HitAtMs)> _claps = new(); // started, not landed yet
+    private long _flameJudgeAtMs; // the clock moment the flame next burns
 
     public BossFight(int map, int mobId, int bodyUid, int armsAlive, long bodyMaxHp, int pendingMs = 0)
     {
@@ -384,6 +424,16 @@ public sealed class BossFight
     {
         FlameUid = uid;
         _flameSwitchAtMs = NowMs + FlameMs;
+        _clapAtMs = NowMs + ClapFirstMs;
+        _flameJudgeAtMs = NowMs + FlameJudgeMs; // not on the tick it appears: the clients must have the flame before its first burn
+    }
+
+    // True every FlameJudgeMs while the flame stands: the world burns who stands in it then.
+    public bool FlameJudgeDue()
+    {
+        if (!FlameAlive || NowMs < _flameJudgeAtMs) return false;
+        _flameJudgeAtMs = NowMs + FlameJudgeMs;
+        return true;
     }
 
     // The flame went and its revive target stands in its place; the arm part starts.
@@ -404,7 +454,7 @@ public sealed class BossFight
         int want = SlamWaves[_nextWave++].Arms;
         var free = new List<int>();
         for (int i = 0; i < _arms.Length; i++)
-            if (!_arms[i].Down && !bound(_arms[i].ArmUid) && RegenProgressMs(_arms[i].ArmUid) < 0) free.Add(i);
+            if (CanStart(i, bound)) free.Add(i);
         while (picked.Count < want && free.Count > 0)
         {
             int at = rng.Next(free.Count);
@@ -416,16 +466,37 @@ public sealed class BossFight
         return picked;
     }
 
-    // The slams that land now: the ground point of each one's circle. A slam whose
-    // arm went down or was bound since it started is dropped without a hit.
-    public List<(float X, float Y)> SlamHitsDue(Func<int, bool> bound)
+    // The clap due now: the uid of the arm that starts one (0 = none).
+    public int ClapDue(Func<int, bool> bound, Random rng)
     {
-        _slams.RemoveAll(s => _arms[s.Slot].Down || _arms[s.Slot].ArmUid != s.ArmUid || bound(s.ArmUid));
-        var hits = new List<(float X, float Y)>();
-        foreach (var s in _slams.Where(s => s.HitAtMs <= NowMs))
-            hits.Add((_arms[s.Slot].X + SlamCircleX(s.Slot), _arms[s.Slot].Y));
-        _slams.RemoveAll(s => s.HitAtMs <= NowMs);
-        return hits;
+        if (!FlameAlive || NowMs < _clapAtMs) return 0;
+        _clapAtMs += ClapEveryMs;
+        if (NowMs + ClapHitMs > _flameSwitchAtMs) return 0; // it would land after the flame's time
+        var free = Enumerable.Range(ClapFirstSlot, ClapRowYs.Length).Where(i => CanStart(i, bound)).ToList();
+        if (free.Count == 0) return 0;
+        int slot = free[rng.Next(free.Count)];
+        _claps.Add((slot, _arms[slot].ArmUid, NowMs + ClapHitMs));
+        return _arms[slot].ArmUid;
+    }
+
+    // The slams that land now: the ground point of each one's circle.
+    public List<(float X, float Y)> SlamHitsDue(Func<int, bool> bound) =>
+        Landing(_slams, bound).Select(slot => (_arms[slot].X + SlamCircleX(slot), _arms[slot].Y)).ToList();
+
+    // The claps that land now: each one's arm x and the floor of its row.
+    public List<(float X, float Y)> ClapHitsDue(Func<int, bool> bound) =>
+        Landing(_claps, bound).Select(slot => (_arms[slot].X, ClapRowY(slot))).ToList();
+
+    private bool CanStart(int slot, Func<int, bool> bound) =>
+        !_arms[slot].Down && !bound(_arms[slot].ArmUid) && RegenProgressMs(_arms[slot].ArmUid) < 0;
+
+    // The slots of the started blows that land now, taken off the list. One whose arm went down or was bound since it started is dropped without a hit.
+    private List<int> Landing(List<(int Slot, int ArmUid, long HitAtMs)> started, Func<int, bool> bound)
+    {
+        started.RemoveAll(s => _arms[s.Slot].Down || _arms[s.Slot].ArmUid != s.ArmUid || bound(s.ArmUid));
+        var slots = started.Where(s => s.HitAtMs <= NowMs).Select(s => s.Slot).ToList();
+        started.RemoveAll(s => s.HitAtMs <= NowMs);
+        return slots;
     }
 
     public void StoneWallPlanted(int uid) => WallUid = uid;
