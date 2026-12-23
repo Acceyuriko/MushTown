@@ -389,6 +389,35 @@ public sealed class BossBar : Component, IDrawable
     }
 }
 
+// The two boxes of a boss battle map (T-20261221183116): the death count (UIWindow2.img/DeathCountInfo, two digits) and the room's time left (Map.wz
+// Obj/etc.img/timer2: "Time Left: MM min SS sec"; under 10 minutes the tens of the minutes are not drawn, as in the video). The spots come from
+// layouts/hud-layout.json (Layout.BossTimer*, BossDeath*); BossDeathDx/Dy stand for the WZ origins of the death digits, which the png does not carry.
+public sealed class BossRoomBoxes : Component, IDrawable
+{
+    private readonly Func<(int LeftMs, int Deaths)?> _room;
+    public BossRoomBoxes(Func<(int LeftMs, int Deaths)?> room) => _room = room;
+
+    public void Draw(UiGfx gfx)
+    {
+        if (_room() is not { } room) return;
+        var (x, y) = Layout.BossDeath;
+        gfx.Sb.Draw(gfx.Tex("ui/deathcount/backgrd.png"), new Vector2(x, y), Color.White);
+        int[] deaths = { room.Deaths / 10, room.Deaths % 10 };
+        for (int i = 0; i < deaths.Length; i++)
+        {
+            int d = deaths[i];
+            var at = new Vector2(x + Layout.BossDeathX[i] + Layout.BossDeathDx[d], y + Layout.BossDeathY + Layout.BossDeathDy[d]);
+            gfx.Sb.Draw(gfx.Tex($"ui/deathcount/number_{d}.png"), at, Color.White);
+        }
+        (x, y) = Layout.BossTimer;
+        gfx.Sb.Draw(gfx.Tex("ui/bosstimer/backgrnd.png"), new Vector2(x, y), Color.White);
+        int sec = room.LeftMs / 1000;
+        int[] time = { sec / 600, sec / 60 % 10, sec % 60 / 10, sec % 10 };
+        for (int i = sec < 600 ? 1 : 0; i < time.Length; i++)
+            gfx.Sb.Draw(gfx.Tex($"ui/bosstimer/number_{time[i]}.png"), new Vector2(x + Layout.BossTimerX[i], y + Layout.BossTimerY), Color.White);
+    }
+}
+
 // An item cell: a Button marker (the click closure does the work).
 // Silent: the grab cursor alone answers hovers (LegacyId stays "").
 public sealed class Slot : Button

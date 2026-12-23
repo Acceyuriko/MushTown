@@ -71,6 +71,56 @@ public sealed class BossRoomClientTests
         return game;
     }
 
+    // The timer and death boxes (T-20261221183116) draw _bossRoomNumbers: the world's numbers on the battle map, none elsewhere.
+    [TestMethod]
+    public void BossRoomBoxes_ShowTheWorldsNumbersOnTheBattleMapOnly()
+    {
+        using var game = GameInBattleMap();
+        (int LeftMs, int Deaths)? Numbers() => TestGame.Get<(int, int)?>(game, "_bossRoomNumbers");
+        if (TestGame.Get<MapSession>(game, "_mapSession").Local == null) TestGame.Call(game, "StartLocalWorld");
+        var world = TestGame.Get<MapSession>(game, "_mapSession").Local!;
+
+        TestGame.Call(game, "TickLocalWorld", 1000, true);
+        Assert.AreEqual((1_199_000, 5), Numbers());
+        world.JoinRoom(Battle, 0)!.Deaths[0] = 3;
+        TestGame.Call(game, "TickLocalWorld", 1000, true);
+        Assert.AreEqual((1_198_000, 3), Numbers());
+
+        game.LeaveBossRoom();
+        Assert.IsNull(Numbers(), "the lobby has no boxes");
+        TestGame.Call(game, "TickLocalWorld", 1000, true);
+        Assert.IsNull(Numbers());
+    }
+
+    // The cash shop takes the player off the map, which would close the room: it does not open on the battle map, by key or by menu (user 2026-12-23).
+    [TestMethod]
+    public void CashShop_DoesNotOpenOnTheBattleMap_ButOpensInTheLobby()
+    {
+        using var game = GameInBattleMap();
+        bool InShop() => TestGame.Get<bool>(game, "_cashShopScene");
+
+        TestGame.Call(game, "ToggleWindow", HotkeyAction.CashShop); // the key
+        Assert.IsFalse(InShop());
+        TestGame.Call(game, "ShowWindow", HotkeyAction.CashShop); // the menu
+        Assert.IsFalse(InShop());
+
+        game.LeaveBossRoom();
+        TestGame.Call(game, "ShowWindow", HotkeyAction.CashShop);
+        Assert.IsTrue(InShop(), "the lobby still has the shop");
+    }
+
+    // A 60 Hz frame is not a whole number of milliseconds: the single player world adds the parts up, so the room's time is not slow.
+    [TestMethod]
+    public void LocalWorld_KeepsTheFractionsOfAFrame()
+    {
+        using var game = GameInBattleMap();
+        if (TestGame.Get<MapSession>(game, "_mapSession").Local == null) TestGame.Call(game, "StartLocalWorld");
+        var world = TestGame.Get<MapSession>(game, "_mapSession").Local!;
+
+        for (int i = 0; i < 4; i++) TestGame.Call(game, "TickLocalWorld", 16.75f, true);
+        Assert.AreEqual(20 * 60 * 1000 - 67, world.JoinRoom(Battle, 0)!.LeftMs, "4 x 16.75 ms; whole frames only would give 64");
+    }
+
     // The lobby and the battle map are boss areas; the town is not. EnterBossRoom sets the room, the lobby does not.
     [TestMethod]
     public void BossField_IsTheLobbyAndTheBattleMap_NotTheTown()

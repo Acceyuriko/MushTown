@@ -8,9 +8,9 @@ namespace MushTown.Exporter;
 // box. The Boss Entry window art (UIBossEnter.img, T-20261220103747): the 802x602 frame, the five difficulty
 // buttons in four states, the entry/close/help/practice buttons and Zakum's 778x556 illustration. The boss HP
 // bar art (T-20261220213444): UIWindow2.img/MobGage (icon frame, bar ends/middle, the 22 colour strips, the
-// pink digits, border caps, GageEffect frames, count plates) and the standard DeathCountInfo box. Timer box:
-// checked 2026-12-21, WZ 271 has no Zakum-standard timer art in MobGage/UIWindow2, so none is exported here.
-// The file names must match MushTown.Client/Panels/HudBoss.cs and HudBossEnter.cs.
+// pink digits, border caps, GageEffect frames, count plates) and the standard DeathCountInfo box. The boss room's
+// timer box and its orange digits (T-20261221183116): Map.wz Obj/etc.img/timer2, not in UI.wz.
+// The file names must match MushTown.Client/Panels/HudBoss.cs, HudBossEnter.cs, HudBar.cs (HudFiles) and Ui/Widgets.cs.
 // Re-run `panel boss` for this art and the boss table, `export` for the boss entry maps and their return maps
 // (lists/maps.json) and `sound` for those maps' bgm.
 public static partial class Export
@@ -103,12 +103,19 @@ public static partial class Export
         for (int n = 5; n <= 14; n++)
             files.Add(($"UIWindow2.img/MobGage/backgrnd{n}", $"mobgage/plate_{n}.png"));
         // The standard death-count box (UIWindow2.img/DeathCountInfo, not inside MobGage): frame and pink digits.
-        // Display is a child ticket; the timer box has no Zakum-standard art in WZ 271 (see the header note).
         files.Add(("UIWindow2.img/DeathCountInfo/backgrd", "deathcount/backgrd.png")); // 89x56
         for (int d = 0; d <= 9; d++)
             files.Add(($"UIWindow2.img/DeathCountInfo/number/{d}", $"deathcount/number_{d}.png"));
         foreach (var (node, file) in files)
             if (!UiPng.Save(ui, "UI", node, Path.Combine(dir, file)))
+                return false;
+
+        // The timer box "Time Left: .. min .. sec" (216x56) and its digits (17x30) live in Map.wz.
+        var map = WzRoot.LoadCategory(ExporterPaths.DataDir, "Map");
+        if (!UiPng.Save(map, "Map", "Obj/etc.img/timer2/backgrnd", Path.Combine(dir, "bosstimer/backgrnd.png")))
+            return false;
+        for (int d = 0; d <= 9; d++)
+            if (!UiPng.Save(map, "Map", $"Obj/etc.img/timer2/fontTime/{d}", Path.Combine(dir, $"bosstimer/number_{d}.png")))
                 return false;
 
         // Per family of the boss table: the big illustration of the detail area and the list row in its three
@@ -138,7 +145,7 @@ public static partial class Export
                     return false;
             icons++;
         }
-        Console.WriteLine($"boss ui: {files.Count} files, {icons} family icons, {icons} illustrations and {3 * icons} row buttons");
+        Console.WriteLine($"boss ui: {files.Count} files, the timer box, {icons} family icons, {icons} illustrations and {3 * icons} row buttons");
         return true;
     }
 }

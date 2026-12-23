@@ -79,6 +79,13 @@ public sealed class BossGageClientTests
         var files = (string[])typeof(MushTownGame).GetField("HudFiles", BindingFlags.NonPublic | BindingFlags.Static)!.GetValue(null)!;
         var expected = new List<string> { "mobgage/frame.png", "mobgage/left.png", "mobgage/mid.png", "mobgage/right.png" };
         for (int d = 0; d <= 9; d++) expected.Add($"mobgage/number_{d}.png");
+        expected.Add("bosstimer/backgrnd.png"); // the two boxes of a boss battle map (T-20261221183116)
+        expected.Add("deathcount/backgrd.png");
+        for (int d = 0; d <= 9; d++)
+        {
+            expected.Add($"bosstimer/number_{d}.png");
+            expected.Add($"deathcount/number_{d}.png");
+        }
         foreach (string f in expected) CollectionAssert.Contains(files, f, $"HudFiles is missing {f}");
     }
 
@@ -139,10 +146,11 @@ public sealed class BossGageClientTests
             "ui/mobgage/frame.png", "ui/mobgage/left.png", "ui/mobgage/mid.png", "ui/mobgage/right.png",
             "ui/mobgage/gage_4_bg.png", "ui/mobgage/gage_4_fill.png", "ui/mobgage/gage_5_bg.png", "ui/mobgage/gage_5_fill.png",
             "ui/mobgage/border_0.png", "ui/mobgage/border_1.png",
-            "ui/deathcount/backgrd.png", "ui/boss_icon_1.png",
+            "ui/deathcount/backgrd.png", "ui/boss_icon_1.png", "ui/bosstimer/backgrnd.png",
         };
         for (int d = 0; d <= 9; d++)
         {
+            files.Add($"ui/bosstimer/number_{d}.png");
             files.Add($"ui/mobgage/number_{d}.png");
             files.Add($"ui/deathcount/number_{d}.png");
         }

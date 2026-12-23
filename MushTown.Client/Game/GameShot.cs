@@ -16,6 +16,11 @@ public partial class MushTownGame
     {
         (_shakeOn, _ownFxPct, _otherFxPct) = (!_shot.NoShake, _shot.OwnFx, _shot.OtherFx); // a shot takes these from the command line, not from the saved settings
         StartLocalWorld();
+        if (_mapSession.Local!.JoinRoom(_mapSession.Id, 0) is { } room) // a boss battle map: its timer and death count boxes show (--aiticks runs the time down)
+        {
+            if (_shot.Deaths >= 0) room.Deaths[0] = _shot.Deaths;
+            ApplyBossState(new BossStateEvent(_mapSession.Id, 0, 0));
+        }
         foreach (var m in _mobs.Values)
             if (m.Spine == null) InitBodyWidth(m); // the shot poses skills before its first world draw
         if (_shot.EyeFade is { } eyePct && _mapSession.Reactors.Count > 0) // the staged eaten-Eye shadow (the live fade ticks in SacrificeShadow.Update)

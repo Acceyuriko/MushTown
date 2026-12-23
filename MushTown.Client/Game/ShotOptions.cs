@@ -68,6 +68,7 @@ public sealed record ShotOptions
     public bool Wear { get; set; } // --wear: the demo wears its whole EQUIP bag
     public string? WearOnly { get; set; } // --wear-only: keep only these comma-separated slots
     public int Aiticks { get; set; } // --aiticks <n>: n 100ms AI steps at the posed feet
+    public int Deaths { get; set; } = -1; // --deaths <0..5>: the death count of a boss battle map (-1: the room's own, 5)
     public bool Hit { get; set; } // --hit
     public bool Drop { get; set; } // --drop: swing until the first kill, show its drops
     public long Dmg { get; set; } // --dmg <n>: one posed floating damage number

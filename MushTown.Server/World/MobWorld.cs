@@ -119,8 +119,9 @@ public sealed class MobWorld
     private List<Move> _moves = new();
     private List<Hurt> _hurts = new();
     private List<(int id, int map, float x, float y)> _tickPlayers = new(); // this tick's players, for the mob steps and Ifrit
-    private readonly HashSet<int> _altarSummoned = new(); // maps whose altar sacrifice already fired this session (cleared when the summoned boss body dies: Bury)
+    private readonly HashSet<int> _altarSummoned = new(); // maps whose altar sacrifice already fired this session (cleared when the fight ends: EndFight)
     private readonly Dictionary<int, BossFight> _bossFights = new(); // the running boss fight of each map (today only the altar's Zakum body)
+    private readonly Dictionary<int, BossRoomState> _rooms = new(); // the room of each boss battle map that has a player on it
     private HashSet<int> _onMap = new(); // the maps with a player on them this tick
 
     private readonly HitPipeline _pipeline; // every hit on a mob (swing, skill hit, DoT tick) is calculated here, in one order
@@ -292,6 +293,8 @@ public sealed class MobWorld
         _mobTakes.AddRange(_pendingMobTakes);
         _pendingMobTakes.Clear();
         _inTick = true;
+        foreach (var p in players) JoinRoom(p.map, p.id);
+        TickRooms(ms, players);
         foreach (var fight in _bossFights.Values.ToList()) // an awaiting body is planted on the tick its wait runs out; the fight clock is 0 on that tick and runs from the next
         {
             if (fight.TickPending(ms)) BossArrives(fight, spawns);
@@ -646,10 +649,10 @@ public sealed class MobWorld
     // Anything else is an ordinary drop and nothing is eaten. Firing only marks the map:
     // bringing the boss in is the boss fight's job, which reads the mark. The net caller
     // holds its lock across this call, so two drops in one beat cannot both fire it. The
-    // mark is cleared at exactly one place: when the summoned boss body dies (Bury ends
-    // the fight there), so the next sacrifice on the map may summon a fresh fight. Three
-    // preconditions keep a hit from locking the altar forever (the mark's only reset is
-    // the body's death, which must stay reachable): the map must carry a BossMobId; the
+    // mark is cleared at exactly one place: when the fight ends (EndFight: the body died,
+    // or the room closed), so the next sacrifice on the map may summon a fresh fight. Three
+    // preconditions keep a hit from locking the altar forever (without them the body could
+    // never stand, so never die): the map must carry a BossMobId; the
     // first reactor's anchor must have ground below it — the same GroundBelow check
     // SummonBossBody makes before planting (there it throws; here a hit with no ground
     // is refused before the mark is written, and the drop lands ordinary); and the boss's
@@ -793,6 +796,57 @@ public sealed class MobWorld
     // The running fight of a map, if any (the entry snapshot that tells a newcomer
     // the body's phase; the arms ticket reads Stage here too).
     public BossFight? FightOf(int map) => _bossFights.GetValueOrDefault(map);
+
+    // A player is on this map. On a boss battle map (info/BossMobId) he is in its room, which the first one opens; null on any other map.
+    public BossRoomState? JoinRoom(int map, int player)
+    {
+        if (!_maps.IsSpawned(map) || _maps[map].Info.BossMobId == 0) return null;
+        if (!_rooms.TryGetValue(map, out var room)) _rooms[map] = room = new BossRoomState();
+        room.Deaths.TryAdd(player, BossRoomState.StartDeaths);
+        return room;
+    }
+
+    // The map's state as this player is told it: with the room's time left and his own death count.
+    public BossStateEvent StateFor(BossStateEvent e, int player) =>
+        _rooms.TryGetValue(e.Map, out var room) ? e with { LeftMs = room.LeftMs, Deaths = room.Deaths.GetValueOrDefault(player) } : e;
+
+    // The rooms' time, told again each time it passes a whole second (the clients show it as told). A room with no player on its map closes: the fight,
+    // the time and the death counts go, and the next one in finds a new room (user decision 2026-12-23).
+    private void TickRooms(int ms, List<(int id, int map, float x, float y)> players)
+    {
+        foreach (var (map, room) in _rooms.ToList())
+        {
+            var fight = FightOf(map);
+            if (!players.Any(p => p.map == map))
+            {
+                _rooms.Remove(map);
+                if (fight == null) continue;
+                var body = _lives.FirstOrDefault(m => m.Uid == fight.BodyUid); // none while the body is still awaited
+                EndFight(fight);
+                if (body != null) RemoveFightMob(body);
+                continue;
+            }
+            int second = room.LeftMs / 1000;
+            room.LeftMs = Math.Max(0, room.LeftMs - ms);
+            if (room.LeftMs / 1000 != second) Events.Raise(new BossStateEvent(map, fight?.MobId ?? 0, fight?.Stage ?? 0));
+        }
+    }
+
+    // A fight is over (its body died, or its room closed): the altar mark resets here, the one reset point, so the next sacrifice may summon a fresh fight.
+    // Stage 0 is told, the side platforms go down with the flame, and the fight's arms, regens, statues, flame and wall go. The body is the caller's.
+    private void EndFight(BossFight fight)
+    {
+        _bossFights.Remove(fight.Map);
+        _altarSummoned.Remove(fight.Map);
+        Events.Raise(new BossStateEvent(fight.Map, fight.MobId, 0));
+        Events.Raise(new BossPlatformsEvent(fight.Map, false));
+        DropsFall(fight.Map);
+        foreach (int uid in fight.FightUids())
+        {
+            var owned = LiveByUid(uid);
+            if (owned != null) RemoveFightMob(owned);
+        }
+    }
 
     // One mob plays one of its actions once on every screen (T-20261222220524: the Zakum arms' slam "skill1" and clap "skill3"; the effects come with the action's
     // events). Picture only: what an attack does is judged apart (TickArmSlams; nothing casts the clap yet).
@@ -1409,19 +1463,8 @@ public sealed class MobWorld
             {
                 // The boss body's death ends the fight (T-20261220213446): no grave (no
                 // five-minute rest and no replant — the body only ever comes back through
-                // the altar), no ordinary drops (the boss loot is its own ticket), and the
-                // altar mark resets here, the one reset point, so the next sacrifice may
-                // summon a fresh fight. The fight's arms, regens and statues go with it.
-                _bossFights.Remove(m.Map);
-                _altarSummoned.Remove(m.Map);
-                Events.Raise(new BossStateEvent(m.Map, m.MobId, 0));
-                Events.Raise(new BossPlatformsEvent(m.Map, false)); // the fight is over: the side platforms go down with the flame
-                DropsFall(m.Map);
-                foreach (int uid in fight.FightUids())
-                {
-                    var owned = LiveByUid(uid);
-                    if (owned != null) RemoveFightMob(owned);
-                }
+                // the altar), and no ordinary drops (the boss loot is its own ticket).
+                EndFight(fight);
                 return;
             }
             int armSlot = fight.ArmSlotOf(m.Uid);

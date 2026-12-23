@@ -28,6 +28,15 @@ public partial class MushTownGame
         "mobgage/number_0.png", "mobgage/number_1.png", "mobgage/number_2.png", "mobgage/number_3.png",
         "mobgage/number_4.png", "mobgage/number_5.png", "mobgage/number_6.png", "mobgage/number_7.png",
         "mobgage/number_8.png", "mobgage/number_9.png",
+        // The two boxes of a boss battle map (BossRoomBoxes).
+        "bosstimer/backgrnd.png",
+        "bosstimer/number_0.png", "bosstimer/number_1.png", "bosstimer/number_2.png", "bosstimer/number_3.png",
+        "bosstimer/number_4.png", "bosstimer/number_5.png", "bosstimer/number_6.png", "bosstimer/number_7.png",
+        "bosstimer/number_8.png", "bosstimer/number_9.png",
+        "deathcount/backgrd.png",
+        "deathcount/number_0.png", "deathcount/number_1.png", "deathcount/number_2.png", "deathcount/number_3.png",
+        "deathcount/number_4.png", "deathcount/number_5.png", "deathcount/number_6.png", "deathcount/number_7.png",
+        "deathcount/number_8.png", "deathcount/number_9.png",
     };
     private readonly Dictionary<int, ItemData> _items = new();
     private readonly Dictionary<int, SetData> _sets = new(); // assets/set/<id>.json, loaded with the items
@@ -510,6 +519,7 @@ public partial class MushTownGame
         _uiScene.Add(BuildBuffBar()); // the buff bar: the live buffs, top right
         var bossBar = new GameObject { NoHit = true };
         bossBar.Add(new BossBar(FindBoss));
+        bossBar.Add(new BossRoomBoxes(() => _bossRoomNumbers));
         _uiScene.Add(bossBar);
         _uiScene.Add(BuildQuickMenu()); // the quick menu icon row: the top of the HUD band, so the clicks land there
         foreach (var host in _panelHosts) _uiScene.Add(host); // the panels ride the same tree: their Z is the whole order

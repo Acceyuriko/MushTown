@@ -20,6 +20,14 @@ public static class Layout
     public static (int X, int Y) BossBar = (299, 8); // the bar band's left end top-left (the 20px MobGage ends/middle)
     public static int BossW = 760; // the bar middle width between the ends (project choice, not a WZ value)
     public static (int X, int Y) BossPct = (264, 47); // the HP percent digits under the icon frame
+    public static (int X, int Y) BossTimer = (575, 30); // the time left box of a boss battle map (216x56)
+    public static int[] BossTimerX = { 85, 105, 152, 173 }; // in that box: minute tens and units, second tens and units
+    public static int BossTimerY = 12;
+    public static (int X, int Y) BossDeath = (486, 30); // the death count box (89x56)
+    public static int[] BossDeathX = { 54, 64 }; // in that box: tens and units
+    public static int BossDeathY = 29;
+    public static int[] BossDeathDx = { 0, 0, 0, 2, 0, 0, 0, 2, 0, 0 }; // per digit 0..9, the shift its WZ origin gives
+    public static int[] BossDeathDy = { 0, 0, 0, 0, 1, 0, 0, 0, 0, 0 };
 
     public static void Load(string path)
     {
@@ -36,7 +44,17 @@ public static class Layout
         var bossBar = GetPoint(root, "bossbar", BossBar);
         int bossW = GetInt(root, "bossw", BossW);
         var bossPct = GetPoint(root, "bosspct", BossPct);
+        var bossTimer = GetPoint(root, "bosstimer", BossTimer);
+        var bossTimerX = GetInts(root, "bosstimerx", BossTimerX);
+        int bossTimerY = GetInt(root, "bosstimery", BossTimerY);
+        var bossDeath = GetPoint(root, "bossdeath", BossDeath);
+        var bossDeathX = GetInts(root, "bossdeathx", BossDeathX);
+        int bossDeathY = GetInt(root, "bossdeathy", BossDeathY);
+        var bossDeathDx = GetInts(root, "bossdeathdx", BossDeathDx);
+        var bossDeathDy = GetInts(root, "bossdeathdy", BossDeathDy);
         Plate = plate; HpMp = hpmp; Qslot = qslot; QslotCap = qslotCap; QslotPitch = qslotPitch; QslotSelect = qslotSelect;
         BossIcon = bossIcon; BossBar = bossBar; BossW = bossW; BossPct = bossPct;
+        BossTimer = bossTimer; BossTimerX = bossTimerX; BossTimerY = bossTimerY;
+        BossDeath = bossDeath; BossDeathX = bossDeathX; BossDeathY = bossDeathY; BossDeathDx = bossDeathDx; BossDeathDy = bossDeathDy;
     }
 }

@@ -95,6 +95,11 @@ public sealed partial class GameServer
         foreach (var type in order)
             foreach (var e in _mobs.Events.Take(type))
             {
+                if (e is BossStateEvent state) // each client has its own death count
+                {
+                    foreach (var kv in _clients) Send(kv.Value, Net.Frame(_mobs.StateFor(state, kv.Key)));
+                    continue;
+                }
                 var frame = Net.Frame(e);
                 if (e.Audience == IWorldEvent.Everyone) Broadcast(frame);
                 else if (_clients.TryGetValue(e.Audience, out var client)) Send(client, frame);

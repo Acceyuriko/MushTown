@@ -88,6 +88,31 @@ public class LayoutTests
         finally { File.Delete(path); }
     }
 
+    // The boxes of a boss battle map (T-20261221183116) take every spot from the file.
+    [TestMethod]
+    public void Load_BossRoomBoxes_ReadsEverySpot()
+    {
+        var saved = (Layout.BossTimer, Layout.BossTimerX, Layout.BossTimerY, Layout.BossDeath, Layout.BossDeathX, Layout.BossDeathY, Layout.BossDeathDx, Layout.BossDeathDy);
+        string path = WriteTemp("""{"bosstimer":[1,2],"bosstimerx":[3,4,5,6],"bosstimery":7,"bossdeath":[8,9],"bossdeathx":[10,11],"bossdeathy":12,"bossdeathdx":[1,1,1,1,1,1,1,1,1,1],"bossdeathdy":[2,2,2,2,2,2,2,2,2,2]}""");
+        try
+        {
+            Layout.Load(path);
+            Assert.AreEqual((1, 2), Layout.BossTimer);
+            CollectionAssert.AreEqual(new[] { 3, 4, 5, 6 }, Layout.BossTimerX);
+            Assert.AreEqual(7, Layout.BossTimerY);
+            Assert.AreEqual((8, 9), Layout.BossDeath);
+            CollectionAssert.AreEqual(new[] { 10, 11 }, Layout.BossDeathX);
+            Assert.AreEqual(12, Layout.BossDeathY);
+            CollectionAssert.AreEqual(Enumerable.Repeat(1, 10).ToArray(), Layout.BossDeathDx);
+            CollectionAssert.AreEqual(Enumerable.Repeat(2, 10).ToArray(), Layout.BossDeathDy);
+        }
+        finally
+        {
+            File.Delete(path);
+            (Layout.BossTimer, Layout.BossTimerX, Layout.BossTimerY, Layout.BossDeath, Layout.BossDeathX, Layout.BossDeathY, Layout.BossDeathDx, Layout.BossDeathDy) = saved;
+        }
+    }
+
     [TestMethod]
     public void Load_MissingFile_Throws()
     {

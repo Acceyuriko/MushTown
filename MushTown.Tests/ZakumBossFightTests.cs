@@ -16,6 +16,7 @@ public sealed class ZakumBossFightTests
     private const long StatueExp = 1000; // any non-zero number
     private const long Pool = 56700000000L; // 56.7B, the exported 8800102 max HP (ZakumChaosDataTests pins it)
     private const string Flat = """[{"X1":-1000,"Y1":86,"X2":1000,"Y2":86,"Layer":0}]""";
+    private const int TwentyMinutes = 20 * 60 * 1000;
     private const string Altar = """[{"Id":2111101,"Name":"boss","X":10,"Y":60,"Flip":false,"ItemId":4001017,"Count":1,"LtX":-183,"LtY":-30,"RbX":201,"RbY":88,"Frames":[{"Image":"reactor/2111101/x.png","Dx":-226,"Dy":-29,"Delay":100}]}]""";
 
     // The pure stage machine: thresholds, the arms rule, and that no click ever
@@ -184,11 +185,11 @@ public sealed class ZakumBossFightTests
         Assert.AreEqual(Pool / 2, fight.BodyHp, "nothing ever touched the pool");
     }
 
-    // The wire shape: map, mob, stage byte.
+    // The wire shape: map, mob, stage byte, the time left and the receiver's deaths.
     [TestMethod]
     public void BossStateEvent_Wire_RoundTrips()
     {
-        var e = new BossStateEvent(Battle, Body, 3);
+        var e = new BossStateEvent(Battle, Body, 3, 754321, 4);
         var frame = Net.Frame(e);
         Assert.AreEqual(Net.BossState, frame[4]); // after the 4-byte length header
         using var r = new BinaryReader(new MemoryStream(frame, 5, frame.Length - 5));
@@ -581,7 +582,7 @@ public sealed class ZakumBossFightTests
         Assert.AreEqual(0, wall.Speed, "planted standing still, like the statues");
         Assert.IsFalse(HurtBy(world, atWall).Contains(8800118), "the wall hurts nobody");
 
-        Run(world, 700);
+        Run(world, 700, atWall);
         var flame = All(world).Single(m => m.MobId == 8800117);
         AssertStrikeMisses(world, flame);
         AssertStrikeMisses(world, wall);
@@ -591,7 +592,7 @@ public sealed class ZakumBossFightTests
         Assert.IsFalse(world.Lives.Any(m => m.Uid == flame.Uid || m.Uid == wall.Uid), "no skill sees them");
         Assert.IsTrue(HurtBy(world, atFlame).Contains(8800117), "the flame's touch is unchanged");
 
-        Run(world, 500);
+        Run(world, 500, atWall);
         var remnant = All(world).Single(m => m.MobId == 8800120);
         AssertStrikeMisses(world, remnant);
         Assert.IsFalse(world.Lives.Any(m => m.Uid == remnant.Uid));
@@ -948,11 +949,117 @@ public sealed class ZakumBossFightTests
         Assert.AreEqual(Body, spawn.Mob);
         Assert.AreEqual(Pool, spawn.MaxHp);
         Assert.AreEqual(Pool, spawn.HpLeft); // the spawn frame's live HP (full)
-        var state = WaitState(b);
-        Assert.AreEqual(new BossStateEvent(Battle, Body, 1), state);
+        var state = WaitState(b, e => e.Stage == 1 && e.Deaths > 0); // after the entry state of stage 0
+        Assert.AreEqual((Battle, Body, 5), (state.Map, state.MobId, state.Deaths));
+        Assert.IsTrue(state.LeftMs is > 0 and < TwentyMinutes, $"{state.LeftMs} ms left");
 
         var ownSpawn = WaitSpawn(a); // the sacrificer sees his own summon too
         Assert.AreEqual(Body, ownSpawn.Mob);
+    }
+
+    // Entering the battle map tells the time and the deaths before any summon, and each client is told his own count.
+    [TestMethod]
+    public void Loopback_EachClientIsToldHisOwnDeaths()
+    {
+        const System.Reflection.BindingFlags priv = System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic;
+        using var assets = ZakumAssets();
+        using var server = new GameServer(_ => { }, assets.Dir, 0);
+        server.Start();
+        using var a = new NetClient(_ => { });
+        using var b = new NetClient(_ => { });
+        a.Connect("127.0.0.1", server.Port);
+        b.Connect("127.0.0.1", server.Port);
+        a.SendState(Battle, 10, 86, Net.ActStand, 0, false);
+        var entry = WaitState(a, e => e.Deaths > 0);
+        Assert.AreEqual((Battle, 0, 0, 5), (entry.Map, entry.MobId, entry.Stage, entry.Deaths));
+        Assert.IsTrue(entry.LeftMs is > TwentyMinutes - 5000 and <= TwentyMinutes, $"{entry.LeftMs} ms left");
+        b.SendState(Battle, 12, 86, Net.ActStand, 0, false);
+        WaitState(b, e => e.Deaths == 5);
+
+        var mobs = (MobWorld)typeof(GameServer).GetField("_mobs", priv)!.GetValue(server)!;
+        object mobLock = typeof(GameServer).GetField("_mobLock", priv)!.GetValue(server)!;
+        lock (mobLock) mobs.JoinRoom(Battle, b.PlayerId)!.Deaths[b.PlayerId] = 3;
+
+        var told = WaitState(b, e => e.Deaths == 3);
+        Assert.AreEqual(5, WaitState(a, e => e.LeftMs <= told.LeftMs).Deaths, "a keeps his own count");
+    }
+
+    // The room of a battle map (T-20261221183116): 20 minutes from the first player on it, before any summon; each whole second is told.
+    [TestMethod]
+    public void World_Room_TimeRunsAndIsToldEachSecond()
+    {
+        using var assets = ZakumAssets();
+        var world = new MobWorld(assets.Dir);
+        world.EnterMap(Battle);
+        var two = new List<(int id, int map, float x, float y)> { (1, Battle, 10, 86), (2, Battle, 12, 86) };
+        world.Tick(100, two);
+        var room = world.JoinRoom(Battle, 1)!;
+        Assert.AreEqual(TwentyMinutes - 100, room.LeftMs);
+        Assert.AreEqual(1, world.Events.Take<BossStateEvent>().Count(), "19:59 is told");
+        for (int i = 0; i < 9; i++) world.Tick(100, two);
+        Assert.AreEqual(0, world.Events.Take<BossStateEvent>().Count(), "still 19:59");
+        world.Tick(100, two);
+        Assert.AreEqual(1, world.Events.Take<BossStateEvent>().Count(), "19:58 is told");
+
+        room.Deaths[2] = 3;
+        var e = new BossStateEvent(Battle, 0, 0);
+        Assert.AreEqual(new BossStateEvent(Battle, 0, 0, TwentyMinutes - 1100, 5), world.StateFor(e, 1));
+        Assert.AreEqual(new BossStateEvent(Battle, 0, 0, TwentyMinutes - 1100, 3), world.StateFor(e, 2));
+
+        // The body's death does not end the room: the time runs on, down to 0.
+        Assert.IsTrue(world.TryAltarSacrifice(Battle, 10, 86, "etc", ItemData.EyeOfFire, 1));
+        world.SummonBossBody(Battle);
+        world.Tick(1000, two);
+        KillAt(world, world.Lives.Single(m => m.MobId == Body));
+        world.Tick(100, two);
+        Assert.IsNull(world.FightOf(Battle));
+        Assert.AreEqual(TwentyMinutes - 2200, room.LeftMs);
+        world.Tick(TwentyMinutes, two);
+        Assert.AreEqual(0, room.LeftMs, "the time stops at 0");
+        Assert.AreSame(room, world.JoinRoom(Battle, 1));
+    }
+
+    // With nobody on the map the room goes, and its fight with it (user 2026-12-23): the next one in finds 20 minutes, 5 deaths and no boss.
+    [TestMethod]
+    [DataRow(true)]
+    [DataRow(false)]
+    public void World_Room_ClosesWithNobodyOnTheMap(bool arrived)
+    {
+        using var assets = ZakumAssets();
+        var world = new MobWorld(assets.Dir);
+        world.EnterMap(Battle);
+        var one = new List<(int id, int map, float x, float y)> { (1, Battle, 900, 86) };
+        Assert.IsTrue(world.TryAltarSacrifice(Battle, 10, 86, "etc", ItemData.EyeOfFire, 1));
+        world.SummonBossBody(Battle);
+        world.Tick(arrived ? 1000 : 100, one);
+        int standing = arrived ? 10 : 0; // the body, the eight arms and the wall
+        Assert.AreEqual(standing, world.MobsOn(Battle).Count);
+        world.JoinRoom(Battle, 1)!.Deaths[1] = 2;
+        world.Events.Take<BossStateEvent>();
+
+        var tick = world.Tick(100, new() { (1, 1, 0, 0) }); // he went to another map
+        Assert.IsNull(world.FightOf(Battle));
+        Assert.AreEqual(0, world.MobsOn(Battle).Count);
+        Assert.AreEqual(standing, tick.MobTakes.Count, "all of the fight's mobs are taken");
+        Assert.AreEqual(new BossStateEvent(Battle, Body, 0), world.Events.Take<BossStateEvent>().Single());
+        Assert.AreEqual(0, world.Tick(1000, new()).Spawns.Count, "an awaited body never comes");
+
+        var room = world.JoinRoom(Battle, 1)!;
+        Assert.AreEqual((TwentyMinutes, 5), (room.LeftMs, room.Deaths[1]));
+        Assert.IsTrue(world.TryAltarSacrifice(Battle, 10, 86, "etc", ItemData.EyeOfFire, 1), "a fresh fight can be summoned");
+    }
+
+    // A map without a boss has no room: nothing is told, so nothing is drawn there.
+    [TestMethod]
+    public void World_NormalMap_HasNoRoom()
+    {
+        using var assets = ZakumAssets();
+        assets.AddMap(100, "[]", Flat);
+        var world = new MobWorld(assets.Dir);
+        world.EnterMap(100);
+        Assert.IsNull(world.JoinRoom(100, 1));
+        world.Tick(2000, new() { (1, 100, 0, 86) });
+        Assert.AreEqual(0, world.Events.Take<BossStateEvent>().Count());
     }
 
     // A client entering the fight's map sees the platforms as they stand: hidden before
@@ -981,7 +1088,7 @@ public sealed class ZakumBossFightTests
         object mobLock = typeof(GameServer).GetField("_mobLock", priv)!.GetValue(server)!;
         lock (mobLock)
         {
-            Run(mobs, 700);
+            Run(mobs, 700, mobs.Players.Snapshot());
             Assert.IsTrue(mobs.Events.Take<BossPlatformsEvent>().Single().Shown, "the flame came up");
         }
 
@@ -1177,7 +1284,7 @@ public sealed class ZakumBossFightTests
         for (int i = 0; i < 17; i++) world.Tick(100, players);
         Assert.AreEqual(0, world.Events.Take<FixedHurtEvent>().Count());
 
-        for (int i = 0; i < 30; i++) world.Tick(100, new()); // the next two waves
+        for (int i = 0; i < 30; i++) world.Tick(100, players); // the next two waves (with nobody on the map the room would close)
         var later = world.Events.Take<MobActionEvent>().Select(e => ((MobActionEvent)e).Uid).ToList();
         Assert.AreEqual(4, later.Count);
         Assert.IsFalse(later.Any(slams.Contains), "the arms that cannot slam are not picked");
@@ -1298,12 +1405,12 @@ public sealed class ZakumBossFightTests
 
         var mobs = (MobWorld)typeof(GameServer).GetField("_mobs", priv)!.GetValue(server)!;
         object mobLock = typeof(GameServer).GetField("_mobLock", priv)!.GetValue(server)!;
-        lock (mobLock) Run(mobs, 700);
+        lock (mobLock) Run(mobs, 700, mobs.Players.Snapshot());
         host.SendState(Battle, 400, -19, Net.ActStand, 0, false);
         Assert.IsTrue(host.SendDropMesos(5));
         var dropped = WaitDrop(host);
         Assert.AreEqual(-19f, dropped.Y, "on the standing platform");
-        lock (mobLock) Run(mobs, 500); // the flame goes
+        lock (mobLock) Run(mobs, 500, mobs.Players.Snapshot()); // the flame goes
 
         using var late = new NetClient(_ => { });
         late.Connect("127.0.0.1", server.Port);
@@ -1363,9 +1470,10 @@ public sealed class ZakumBossFightTests
     // Every live mob, the ones no attack can pick too (world.Lives is what skills see).
     private static IEnumerable<Mob> All(MobWorld world) => world.Tree.Mobs.Live<Mob>();
 
-    private static void Run(MobWorld world, int ticks)
+    // With no players, unless the test's players must stay: a room a player opened closes (and ends the fight) on a tick with nobody on the map.
+    private static void Run(MobWorld world, int ticks, List<(int id, int map, float x, float y)>? players = null)
     {
-        for (int i = 0; i < ticks; i++) world.Tick(100, new());
+        for (int i = 0; i < ticks; i++) world.Tick(100, players ?? new());
     }
 
     // A swing right on an untouchable mob, the hittable ones parked away: nothing is hit.
@@ -1439,11 +1547,12 @@ public sealed class ZakumBossFightTests
         throw new InvalidOperationException("unreachable");
     }
 
-    private static BossStateEvent WaitState(NetClient client)
+    private static BossStateEvent WaitState(NetClient client, Func<BossStateEvent, bool> wanted)
     {
         for (int i = 0; i < 500; i++)
         {
-            if (client.TryTake<BossStateEvent>(out var e)) return e;
+            while (client.TryTake<BossStateEvent>(out var e))
+                if (wanted(e)) return e;
             Thread.Sleep(10);
         }
         Assert.Fail("timed out waiting for a boss state");

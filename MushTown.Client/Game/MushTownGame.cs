@@ -731,7 +731,7 @@ public partial class MushTownGame : Game
         // Local AI (dropped links tick it live; shots pose it frozen and
         // never reach Update): the world steps every frame and we apply its
         // events like net ones.
-        TickLocalWorld((int)dtMs, withPlayer: true);
+        TickLocalWorld(dtMs, withPlayer: true);
         SyncCharaPlate();
     }
 

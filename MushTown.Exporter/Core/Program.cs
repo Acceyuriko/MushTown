@@ -176,8 +176,9 @@ using MushTown.Exporter;
 //             assets/ui/mobgage/*.png (frame, bar ends/middle, 22 colour strips, pink digits, border caps,
 //             GageEffect frames, count plates) and assets/ui/deathcount/*.png. The mob Gage/hpTag fields
 //             (MobData.Gage, HpTagColor, HpTagBgcolor, GageIcon) come from `zakum`/`export` mob exports.
-//             Rerun `panel boss` for the art and `zakum` (or `export`) for the mob jsons. Timer box: WZ 271
-//             has no Zakum-standard timer art (checked 2026-12-21), so none is exported.
+//             Rerun `panel boss` for the art and `zakum` (or `export`) for the mob jsons.
+//   panel boss - the boss room's timer box (Map.wz Obj/etc.img/timer2, T-20261221183116): assets/ui/bosstimer/
+//             backgrnd.png and number_0..9.png. Rerun `panel boss` (or `export`); the game fails to start without them.
 //   export - map Life now holds three spawn points per normal WZ life, 100 px apart on the same platform
 //            (T-20261219161434); a narrow platform shortens the gap and a platform too narrow fails the export.
 //            the wild boss is removed; map json no longer has InstantRespawn; normal mobs respawn after 2 s, bosses after 5 min.

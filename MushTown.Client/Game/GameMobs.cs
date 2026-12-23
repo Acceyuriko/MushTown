@@ -20,6 +20,7 @@ public partial class MushTownGame
     private readonly Dictionary<string, BossSpineRig> _mobSpines = new(StringComparer.Ordinal); // current map's Boss rigs
     private int _bossStageMob; // the mob id of the last BossStateEvent on this map view (0 = no fight told)
     private int _bossStage; // its stage (1/2/3; 0 = no fight)
+    private (int LeftMs, int Deaths)? _bossRoomNumbers; // the room's numbers of that event, for the two boxes (null = none told: not a boss battle map)
 
     // The mobs drawn over the skill effects (T-20261221213322): the Chaos Zakum body
     // and its arms only — a plain Boss-flagged mob stays in the crowd by feet height.
@@ -39,6 +40,7 @@ public partial class MushTownGame
         _drainLayers = 0;
         _bossStageMob = 0;
         _bossStage = 0;
+        _bossRoomNumbers = null;
         _bossBarLogMob = 0;
         ClearBossSpineRigs();
     }
@@ -473,7 +475,8 @@ public partial class MushTownGame
         if (art.Mob == _bossStageMob) SyncBossLook(art); // a body that arrives after its stage was told (a late joiner, a local summon) wears the stage at once
     }
 
-    // A boss fight's stage on this map (BossStateEvent): remember it and dress the
+    // A boss battle map's state (BossStateEvent): the room's time left and my death count
+    // for the two boxes, and the fight's stage: remember it and dress the
     // body view with it. The stage only changes the look: stage 1 is the main page,
     // stage 2 page "3", stage 3 page "4" with the body's own arms gone (the rig's
     // L_arm/L_arm_b/R_arm slots hidden — the same slots the shot's --bosshide hides).
@@ -482,6 +485,8 @@ public partial class MushTownGame
     private void ApplyBossState(BossStateEvent e)
     {
         if (e.Map != _mapSession.Id) return;
+        if (_mapSession.Local is { } local) e = local.StateFor(e, 0); // a local world's events are not made for one player
+        _bossRoomNumbers = (e.LeftMs, e.Deaths);
         _bossStageMob = e.MobId;
         _bossStage = e.Stage;
         foreach (var m in _mobs.Values)
@@ -668,8 +673,6 @@ public partial class MushTownGame
         _mapSession.EnterLocalMap();
         foreach (var s in _mapSession.Local!.MobsOn(_mapSession.Id))
             ApplySpawnFull(s.Uid, s.Mob, s.X, s.Y, s.MaxHp, s.Hp, s.FacingRight, s.FirstAction, s.RegenElapsedMs);
-        if (_mapSession.Local.FightOf(_mapSession.Id) is { } fight)
-            SyncPlatforms(fight.FlameAlive); // a local re-entry mid-flame: the platforms stand as the fight has them
         foreach (var d in _mapSession.Local!.DropsOn(_mapSession.Id))
             ApplyDropSpawn(d.Uid, d.X, d.Y, d.FromX, d.FromY, d.Tab, d.Kind, d.Id, d.Count, d.Amount, false, d.State == null ? null : EquipEnhance.Decode(d.State), d.Owner); // a dropped piece keeps its enhancement across a map change
     }

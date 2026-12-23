@@ -78,7 +78,7 @@ public static class Net
     // that time). Count 0 = all taken back, sent once.
     // warp counts the owner's teleports of his pets (a new map, a respawn): the other end puts the pets beside him with the burst when it changes.
     public const byte PetState = 61;
-    public const byte BossState = 62; // server -> client (everyone): int map, int mobId, byte stage (0 = no fight on the map, else the boss body's phase 1/2/3: see BossStateEvent)
+    public const byte BossState = 62; // server -> client: int map, int mobId, byte stage (0 = no fight on the map, else the boss body's phase 1/2/3), int leftMs, byte deaths (see BossStateEvent)
     public const byte BossPlatforms = 64; // server -> client (everyone): int map, byte shown (1 = the Zakum side platforms stand, 0 = they are gone: see BossPlatformsEvent)
     public const byte MobAction = 65; // server -> client (everyone): int uid, string action (that mob plays that action once: see MobActionEvent)
     public const byte FixedHurt = 66; // server -> client (the one hit): int map, byte pct (a boss attack takes pct % of the max HP: see FixedHurtEvent)
@@ -675,10 +675,11 @@ public readonly record struct MobDotEvent(int Uid, int Skill, bool On) : IWorldE
     public static MobDotEvent Decode(BinaryReader r) => new(r.ReadInt32(), r.ReadInt32(), r.ReadBoolean());
 }
 
-// A boss fight's state on one map, sent to everyone: the fight's body is mob MobId and it is in Stage (0 = the fight is over or there is none, 1/2/3 = its phase).
-// The client turns the stage into the body's look (Spine page, and at stage 3 the gone arms). Sent when the fight starts, when a phase clicks over, when it ends,
-// and to a client entering the map mid-fight.
-public readonly record struct BossStateEvent(int Map, int MobId, int Stage) : IWorldEvent
+// A boss battle map's state, sent to everyone: the fight's body is mob MobId and it is in Stage (0 = the fight is over or there is none, 1/2/3 = its phase).
+// The client turns the stage into the body's look (Spine page, and at stage 3 the gone arms). LeftMs is the room's time left and Deaths the receiver's own death
+// count: each client gets its own copy (MobWorld.StateFor), an event still in the world carries 0 for both. Sent when a client enters the map, when the fight
+// starts, when a phase clicks over, when it ends, and each time the room's time passes a whole second.
+public readonly record struct BossStateEvent(int Map, int MobId, int Stage, int LeftMs = 0, int Deaths = 0) : IWorldEvent
 {
     byte IWorldEvent.Type => Net.BossState;
 
@@ -689,9 +690,11 @@ public readonly record struct BossStateEvent(int Map, int MobId, int Stage) : IW
         w.Write(Map);
         w.Write(MobId);
         w.Write((byte)Stage);
+        w.Write(LeftMs);
+        w.Write((byte)Deaths);
     }
 
-    public static BossStateEvent Decode(BinaryReader r) => new(r.ReadInt32(), r.ReadInt32(), r.ReadByte());
+    public static BossStateEvent Decode(BinaryReader r) => new(r.ReadInt32(), r.ReadInt32(), r.ReadByte(), r.ReadInt32(), r.ReadByte());
 }
 
 // The six side platforms of the Chaos Zakum map (18 foothold segments + their objs)

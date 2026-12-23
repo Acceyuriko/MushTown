@@ -9,6 +9,7 @@ namespace MushTown.Client;
 public partial class MushTownGame
 {
     private bool _cashShopScene;
+    private float _localTickRestMs; // the part of a millisecond the local world has not been given yet
 
     // Called by CashShopWindow.OnShown, after Show is set.
     internal void EnterCashShop()
@@ -124,12 +125,15 @@ public partial class MushTownGame
 
     // The local world's one step. The shop calls it with no player: mobs keep
     // moving and respawning, but nothing can hit the player who is away.
-    private void TickLocalWorld(int dtMs, bool withPlayer)
+    private void TickLocalWorld(float dtMs, bool withPlayer)
     {
         if (_mapSession.Local == null) return;
+        _localTickRestMs += dtMs; // the world steps in whole ms: what a frame leaves over goes to the next (a 60 Hz frame is 16.67 ms)
+        int ms = (int)_localTickRestMs;
+        _localTickRestMs -= ms;
         var players = new List<(int id, int map, float x, float y)>();
         if (withPlayer) players.Add((0, _mapSession.Id, _mover.X, _mover.Y));
-        var ev = _mapSession.Local.Tick(dtMs, players);
+        var ev = _mapSession.Local.Tick(ms, players);
         _mapSession.Local.DiscardChangeQueues(); // a local world reads stacks and DoT icons from the world, so the queues are not sent anywhere
         foreach (var s in ev.Strikes) ApplyHit(s.hit.Uid, s.hit.Damage, s.hit.HpLeft, true, s.hit.Exp, s.hit.Skill, s.hit.Crit, s.hit.Settle, s.hit.MpGain, s.hit.Dot); // the balls that arrived
         if (ev.Strikes.Count > 0) DrainDrops(_mapSession.Local);
