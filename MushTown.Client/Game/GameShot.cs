@@ -21,6 +21,7 @@ public partial class MushTownGame
             if (_shot.Deaths >= 0) room.Deaths[0] = _shot.Deaths;
             ApplyBossState(new BossStateEvent(_mapSession.Id, 0, 0));
         }
+        if (_shot.BossKill) ShotKillBoss();
         foreach (var m in _mobs.Values)
             if (m.Spine == null) InitBodyWidth(m); // the shot poses skills before its first world draw
         if (_shot.EyeFade is { } eyePct && _mapSession.Reactors.Count > 0) // the staged eaten-Eye shadow (the live fade ticks in SacrificeShadow.Update)
@@ -92,10 +93,12 @@ public partial class MushTownGame
             else
             {
                 Die();
+                ApplyWorldFx(_mapSession.Local!); // a boss room tells the count this death left: the popup goes by it
                 if (_shot.Flyms == 0)
                     for (int i = 0; i < 5; i++) _combat.Death.Tick(1000f); // keep the original resting pose
                 else
                     for (int left = age; left > 0; left -= 16) _combat.Death.Tick(Math.Min(16, left));
+                if (_shot.Revive) Revive();
             }
             if (_shot.Flyms > 0) _timeMs = age;
             SnapCamera();
@@ -840,6 +843,16 @@ public partial class MushTownGame
             _effects.CollectDead();
             ShotTick(ms, showStrikes);
         }
+    }
+
+    // --bosskill: the altar's body is planted, then dies.
+    private void ShotKillBoss()
+    {
+        var world = _mapSession.Local!;
+        world.SummonBossBody(_mapSession.Id);
+        world.Tick(1000, new() { (0, _mapSession.Id, _mover.X, _mover.Y) });
+        world.SlayBossBody(_mapSession.Id);
+        ApplyWorldFx(world);
     }
 
     // --aiticks <n>: n 100ms AI steps at the posed feet. Moves and respawns

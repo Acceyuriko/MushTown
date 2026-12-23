@@ -17,7 +17,7 @@ namespace MushTown.Skills;
 //   and cast while he is in it (the video caption says he can move after using it).
 //   Look (the KMS video 99p1TAzs_4c, 137 to 141 s; source notes: 本机资料，不在仓库（.dsh 不进 git）：.dsh/research/火毒技能效果参考/（SOURCE.md、skills-timeline.md）; the user's rule 2026-12-04): the whole character (hair, face, gear and weapon together) is see-through, about 40% opaque (Client FadeAlpha: about, by eye), the name tag stays opaque; it
 //   starts at once, does not change for the 3 s, and goes back at the moment the buff ends (3 s up, or the key again); there is no end effect. The avatar is drawn alone onto a clear target and the target is laid on the scene at 40% (DrawAvatarFaded),
-//   so the sprites of the avatar do not show through each other. The others see it too: the see-through flag rides the State every frame (Net.StateFaded, set from Fighter.Invincible), so it follows the buff like any state:
+//   so the sprites of the avatar do not show through each other. The others see it too: the see-through flag rides the State every frame (Net.StateFaded, set from Fighter.BuffInvincible), so it follows the buff like any state:
 //   it is not cleared by a death, a map change or the cash shop (as a timed buff like Epic Adventure is not; Fighter.Reset at a session or a net change ends it).
 //   Body pose (the user's rule): a cast plays the WZ action once (270 ms) on the plain time with no lock; it shows only standing on the ground with no Left/Right held; a direction key, a jump, a rope or ladder (still or climbing), prone and a swing cover it (Mover.PoseAction), and the State carries it to the others. The video shows no
 //   clear pose, so the action comes from WZ (5thEtherealForm).

@@ -100,7 +100,10 @@ public sealed partial class GameServer
             throw new InvalidDataException($"bad name from {id} ({ex.Message})");
         }
         lock (_mobLock)
+        {
             _names[id] = (name, plate);
+            _mobs.Players.SetName(id, name); // the boss rooms know a player by it after a reconnect
+        }
         Broadcast(NameFrame(id, name, plate), id);
     }
 

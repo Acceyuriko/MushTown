@@ -10,7 +10,7 @@ public partial class MushTownGame
     private static readonly Color HurtPurple = new(200, 130, 255);
 
     // Drawn see-through (Ethereal Form runs), here and, through the State flag, on the other screens. The dead are drawn as ghosts: no see-through (the buff itself runs on, like every timed buff).
-    private bool OwnFaded => _combat.Fighter.Invincible && !_combat.Death.Dead;
+    private bool OwnFaded => _combat.Fighter.BuffInvincible && !_combat.Death.Dead;
 
     // The player id the world knows this player by: the server's, or 0 in the local world.
     private int MyId => _network.Client != null && _network.Client.Connected ? _network.Client.PlayerId : 0;
@@ -28,7 +28,7 @@ public partial class MushTownGame
     private bool ApplyHurt(long mobAtk, int mobUid, int mobId, double? dodgeRoll = null)
     {
         var chara = _save?.Slots[_slot];
-        if (chara == null || !_combat.Hurt.CanBeHit(_combat.Death.Dead, _combat.Fighter.Invincible)) return false; // CLI sessions have no one to hurt, a tombstone cannot be hit, and an invincible player (the second after a hit, Ethereal Form) is not hit (so no dodge either)
+        if (chara == null || !_combat.Hurt.CanBeHit(_combat.Death.Dead, _combat.Fighter.Invincible)) return false; // CLI sessions have no one to hurt, a tombstone cannot be hit, and an invincible player (the second after a hit, Ethereal Form, just revived in a boss room) is not hit (so no dodge either)
         var mob = _mobData[mobId];
         if (mobAtk > 0 && (dodgeRoll ?? _rng.NextDouble()) * 100.0
             < MobTouch.DodgeChance(_stats.IntValue(StatKey.DEX), _stats.IntValue(StatKey.LUK), mob.Acc, mob.Level, chara.Level))
@@ -59,7 +59,7 @@ public partial class MushTownGame
     }
 
     // A boss attack that takes a share of the max HP (FixedHurtEvent: the Zakum arm slam): no DEF, no dodge, no shove, and Magic Guard pays none of it. Only the
-    // active invincibility (an invincible buff) blocks it: it goes through the passive one (the second after a touch) and starts none (HurtGuard).
+    // active invincibility (an invincible buff, or just revived in a boss room) blocks it: it goes through the passive one (the second after a touch) and starts none (HurtGuard).
     private void ApplyFixedHurt(FixedHurtEvent e)
     {
         var chara = _save?.Slots[_slot];

@@ -432,11 +432,14 @@ public partial class MushTownGame : Game
     }
 
     // Stand on this map's spawn ground.
-    private void Spawn()
+    private void Spawn() => StandAt(_mapSession.Map.Info.SpawnX, _mapSession.SpawnGround);
+
+    // Stand on this ground at x, still.
+    private void StandAt(int x, FootholdItem ground)
     {
-        _mover.X = _mapSession.Map.Info.SpawnX;
-        _mover.Ground = _mapSession.SpawnGround;
-        _mover.Y = SceneMath.FootholdY(_mover.Ground, _mapSession.Map.Info.SpawnX);
+        _mover.X = x;
+        _mover.Ground = ground;
+        _mover.Y = SceneMath.FootholdY(ground, x);
         ResetMotion();
         RecoverPets(); // the pets stand beside him on the new ground
     }
@@ -732,6 +735,7 @@ public partial class MushTownGame : Game
         // never reach Update): the world steps every frame and we apply its
         // events like net ones.
         TickLocalWorld(dtMs, withPlayer: true);
+        if (_bossLeaveDue) LeaveBossBattle(); // after the net's and the local world's events: a map change must not happen in the middle of them
         SyncCharaPlate();
     }
 

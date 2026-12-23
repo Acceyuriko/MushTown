@@ -10,8 +10,9 @@ namespace MushTown.Shared;
 //   blocks later touches (the ground flame hurts by its touch, so it too). A
 //   boss attack that takes a share of the max HP (the arm slam) goes through it
 //   and starts none.
-// - active: an invincible buff the character casts (Fighter.Invincible: Ethereal
-//   Form). It blocks both.
+// - active: an invincible buff the character casts (Ethereal Form), or the time
+//   after a revive in a boss room (the map gives it: user 2026-12-23). Both are
+//   Fighter.Invincible. It blocks both.
 public sealed class HurtGuard : Component
 {
     public const int HurtFrames = 60;
@@ -23,8 +24,8 @@ public sealed class HurtGuard : Component
     public bool HitShown => Invincible && !Dodged; // the hit pose and the purple flash run
     public int ElapsedFrames => HurtFrames - LeftFrames;
 
-    // Can a touch of a mob hurt him at all: not when he is dead, in the invincible second after a hit, or in an invincible buff (Ethereal Form: Fighter.Invincible). MushTownGame.ApplyHurt asks it before the dodge roll.
-    public bool CanBeHit(bool dead, bool buffInvincible) => !dead && !Invincible && !buffInvincible;
+    // Can a touch of a mob hurt him at all: not when he is dead, in the invincible second after a hit, or in the active invincibility (Fighter.Invincible). MushTownGame.ApplyHurt asks it before the dodge roll.
+    public bool CanBeHit(bool dead, bool activeInvincible) => !dead && !Invincible && !activeInvincible;
 
     public void Tick() => LeftFrames = Math.Max(0, LeftFrames - 1);
 

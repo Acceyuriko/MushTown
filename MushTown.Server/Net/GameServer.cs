@@ -1,4 +1,5 @@
 using System.Collections.Concurrent;
+using System.Diagnostics;
 using System.Net;
 using System.Net.Sockets;
 using System.Runtime.ExceptionServices;
@@ -105,6 +106,8 @@ public sealed partial class GameServer : IDisposable
     {
         try
         {
+            var clock = Stopwatch.StartNew();
+            long roomClock = 0; // the real time the boss rooms have been given: a step comes later than TickMs
             while (!ct.IsCancellationRequested)
             {
                 await Task.Delay(TickMs, ct);
@@ -112,7 +115,9 @@ public sealed partial class GameServer : IDisposable
                 {
                     ApplySavedRates();
                     var players = _mobs.Players.Snapshot();
-                    var ev = _mobs.Tick(TickMs, players);
+                    int roomMs = (int)(clock.ElapsedMilliseconds - roomClock);
+                    roomClock += roomMs;
+                    var ev = _mobs.Tick(TickMs, players, roomMs);
                     foreach (var s in ev.Strikes) // the balls that arrived: their damage lands now
                         BroadcastHit(s.hit, s.attacker);
                     RaiseDrainLayers(players);
@@ -317,6 +322,7 @@ public sealed partial class GameServer : IDisposable
             lock (_mobLock)
             {
                 _mobs.SetDead(id, true); // the totems (and their pools) go for good; Ifrit hides on the next tick
+                if (_mobs.Players.TryGetPos(id, out var at)) _mobs.CountDeath(at.map, id); // a boss room takes one of his death counts
                 SendEvents(CancelEvents);
             }
             return;

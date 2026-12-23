@@ -95,4 +95,27 @@ public class HurtTests
         guard.Clear();
         Assert.IsFalse(guard.Invincible);
     }
+
+    // T-20261220213450: the time after a revive in a boss room is active invincibility: no touch, no status, gone after 2 s. Not the see-through buff.
+    [TestMethod]
+    public void ReviveInvincibility_IsActive_AndRunsOut()
+    {
+        var chara = new CharaSlot { Level = 200, Hp = 100, Mp = 100 };
+        var fighter = new Fighter { ReviveInvincibleMs = 2000 };
+        Assert.IsTrue(fighter.Invincible);
+        Assert.IsFalse(fighter.BuffInvincible);
+        Assert.IsFalse(fighter.TryApplyStatus(0, 10_000, chara, null, 0, 0, out int ms));
+        Assert.AreEqual(0, ms);
+        Assert.IsFalse(new HurtGuard().CanBeHit(false, fighter.Invincible));
+
+        fighter.Tick(1999);
+        Assert.IsTrue(fighter.Invincible);
+        fighter.Tick(1);
+        Assert.IsFalse(fighter.Invincible);
+        Assert.IsTrue(fighter.TryApplyStatus(0, 10_000, chara, null, 0, 0, out _));
+
+        fighter.ReviveInvincibleMs = 2000;
+        fighter.Reset(); // another character enters the game
+        Assert.IsFalse(fighter.Invincible);
+    }
 }

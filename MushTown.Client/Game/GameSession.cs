@@ -112,6 +112,11 @@ public partial class MushTownGame
         ReseedPortalState(); // the arrival spot, not the old one
         RefreshStats(); // a new character's FullPool must be real before the first frame draws (Update only clamps one frame later)
         ClampPoolsToMax();
+        if (chara.Hp == 0 && _mapSession.Map.Info.BossMobId != 0) // he quit lying dead in a boss room: that death is counted already, and at HP 0 the next hit would count it again
+        {
+            chara.Hp = MaxHpNow();
+            chara.Mp = MaxMpNow();
+        }
         _pendingMode = null;
         // Free the loading background's frame 0 (the only frame loaded now).
         foreach (string f in _loading.Current!.Frames)

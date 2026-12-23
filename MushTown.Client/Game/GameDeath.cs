@@ -3,7 +3,9 @@ using MushTown.Shared;
 
 namespace MushTown.Client;
 
-// Death: HP 0 starts it (Die), the popup's button ends it (Revive). What follows the character (Ifrit, the toggle skills, the timed buffs) is hidden while he is dead: its time runs on (the toggles
+// Death: HP 0 starts it (Die), the popup's button ends it (Revive). On a boss battle map the server counts the death and the popup is the WZ one for what is
+// left (UIWindow2.img/Revive): OK revives on the map, or with no count left goes to the lobby; the server can also send everyone there (LeaveBossBattle).
+// What follows the character (Ifrit, the toggle skills, the timed buffs) is hidden while he is dead: its time runs on (the toggles
 // hold still: UpdateWorld) and it is back when he is; the buff bar still shows all three with their time (Ifrit's look is gone but its icon stays: HiddenSummons); a totem on the map is taken away for good. The dead
 // character is the same doll in the ghoststand pose (the ghost body, the head,
 // face, hair and gear on top) standing in front of a falling tombstone; the
@@ -16,6 +18,9 @@ public partial class MushTownGame
     private const int TombRestFrame = 19;
 
     private UiFramesData _deathTomb = new();
+    private GameObject _deathTown = null!, _deathExist = null!, _deathBanish = null!; // the three popups; SyncDeathPopup shows one
+    private int _deathsAtDeath; // the boss room's death count as told when HP hit 0: the popup waits for the count of this death (int.MaxValue: none told, any count will do)
+    private bool _bossLeaveDue; // the server sent us out of the boss room (BossLeaveEvent): done at the end of the frame's world step
 
     private void LoadDeathArt()
     {
@@ -23,7 +28,8 @@ public partial class MushTownGame
         if (_deathTomb.Frames.Count != TombRestFrame + 1)
             throw new InvalidDataException("tomb.json has the wrong frame count: re-run the export");
         foreach (var f in _deathTomb.Frames) LoadTexture(f.Image);
-        foreach (string f in new[] { "wm_pop_top.png", "wm_pop_mid.png", "wm_pop_bottom.png", "wm_pop_yes_n.png", "wm_pop_yes_h.png", "wm_pop_yes_p.png" })
+        foreach (string f in new[] { "wm_pop_top.png", "wm_pop_mid.png", "wm_pop_bottom.png", "wm_pop_yes_n.png", "wm_pop_yes_h.png", "wm_pop_yes_p.png",
+            "revive_top.png", "revive_bottom.png", "revive_exist.png", "revive_banish.png", "revive_ok_n.png", "revive_ok_h.png", "revive_ok_p.png" })
             LoadTexture("ui/" + f);
     }
 
@@ -34,6 +40,8 @@ public partial class MushTownGame
         _combat.Hurt.Clear();
         _network.SendDied(); // the totems go for good and Ifrit hides: the server tells everyone
         _mapSession.Local?.SetDead(0, true); // the local world too (its gone events are applied by its next tick)
+        _deathsAtDeath = _bossRoomNumbers?.Deaths ?? int.MaxValue;
+        _mapSession.Local?.CountDeath(_mapSession.Id, 0); // a boss room takes a death count (the server does it on Died)
         ResetMotion();
         var ground = SceneMath.GroundBelow(_mapSession.Map.Footholds, (int)_mover.X, (int)_mover.Y);
         _combat.Death.Die(_mover.X, ground != null ? SceneMath.FootholdY(ground, (int)_mover.X) : _mover.Y);
@@ -42,10 +50,28 @@ public partial class MushTownGame
         LogEvent("you died");
     }
 
-    // The OK button: full pools, the town the map belongs to.
+    // The OK button. In a boss room with a death count left he is up again on the spot; anywhere else (and with no count left) in the town the map belongs to.
     private void Revive()
     {
+        if (_bossRoomNumbers is { Deaths: > 0 })
+        {
+            ReviveInRoom();
+            return;
+        }
         int town = DeathState.ReviveMap(_mapSession.Map.Info); // first: a bad map must leave the character dead, not half healed
+        StandUp();
+        if (town != _mapSession.Id) TravelTo(town);
+        else
+        {
+            Spawn();
+            SnapCamera();
+        }
+        LogEvent("you are back in town");
+    }
+
+    // Alive again with full pools, here and on every screen.
+    private void StandUp()
+    {
         if (_save?.Slots[_slot] is CharaSlot chara)
         {
             chara.Hp = MaxHpNow();
@@ -54,13 +80,27 @@ public partial class MushTownGame
         _combat.Death.Revive();
         _network.SendRevived(); // Ifrit comes back with the time it has left
         _mapSession.Local?.SetDead(0, false);
-        if (town != _mapSession.Id) TravelTo(town);
-        else
-        {
-            Spawn();
-            SnapCamera();
-        }
-        LogEvent("you are back in town");
+    }
+
+    // Same map, at the battle map's own revive spot (WZ info/ReviveCurFieldOfNoTransferPoint), with the field's time of active invincibility
+    // (ReviveCurFieldOfNoTransferNotDamaged).
+    private void ReviveInRoom()
+    {
+        var info = _mapSession.Map.Info;
+        StandUp();
+        StandAt(info.ReviveX, SceneMath.GroundBelow(_mapSession.Map.Footholds, info.ReviveX, info.ReviveY)!);
+        SnapCamera();
+        _combat.Fighter.ReviveInvincibleMs = info.ReviveNotDamagedMs;
+        LogEvent("you are back in the fight");
+    }
+
+    // The server's word (BossLeaveEvent): the room's time is up, or no death count is left for it. A player lying dead stands up, then the way out is Amon's.
+    private void LeaveBossBattle()
+    {
+        _bossLeaveDue = false;
+        if (_combat.Death.Dead) StandUp();
+        LeaveBossRoom();
+        LogEvent("the boss room sent you back to the lobby");
     }
 
     // The popup root is built once with the HUD: the host switches on with
@@ -78,7 +118,45 @@ public partial class MushTownGame
         var box = new Rectangle((GameWidth - w) / 2, (GameHeight - h) / 2, w, h);
         var lines = _ui!.Wrap("You have died. Return to the nearest town?", w - pad, px);
         int textY = (_deathLay.Get("blueH", 104) - lines.Count * step) / 2 + _deathLay.Get("textDy", 0); // centered in the blue area
-        _deathHost.AddChild(SysPopUi.BuildOk(box, lines, Revive, textY, step, pad, _deathLay.Get("okY", 115), px, _deathLay));
+        _deathHost.AddChild(_deathTown = SysPopUi.BuildOk(box, lines, Revive, textY, step, pad, _deathLay.Get("okY", 115), px, _deathLay));
+        _deathHost.AddChild(_deathExist = BuildRevivePopup("ui/revive_exist.png", _deathLay.Get("reviveExistX", 96), _deathLay.Get("reviveExistY", 17)));
+        _deathHost.AddChild(_deathBanish = BuildRevivePopup("ui/revive_banish.png", _deathLay.Get("reviveBanishX", 95), _deathLay.Get("reviveBanishY", 10)));
+    }
+
+    // A boss room's popup: the WZ UIWindow2.img/Revive window (its top and bottom pieces), one of its two text pictures and its OK button.
+    private GameObject BuildRevivePopup(string text, int textX, int textY)
+    {
+        int w = _deathLay.Get("reviveW", 426), h = _deathLay.Get("reviveH", 219);
+        var o = new GameObject();
+        o.Add(new Rect(new Rectangle((GameWidth - w) / 2, (GameHeight - h) / 2, w, h)));
+        o.Add(new DragHandle());
+        void Art(string key, int x, int y)
+        {
+            var part = new GameObject();
+            part.Add(new Rect(new Rectangle(x, y, 0, 0))); // the picture draws at its own size
+            part.Add(new Picture(key, 0, 0));
+            o.AddChild(part);
+        }
+        Art("ui/revive_top.png", 0, 0);
+        Art("ui/revive_bottom.png", 0, _deathLay.Get("reviveBottomY", 109));
+        Art(text, textX, textY);
+        var ok = new GameObject();
+        ok.Add(new Rect(new Rectangle(_deathLay.Get("reviveOkX", 171), _deathLay.Get("reviveOkY", 174), _deathLay.Get("reviveOkW", 84), _deathLay.Get("reviveOkH", 31))));
+        ok.Add(new Button { LegacyId = "ui/revive_ok", Kind = ButtonKind.Click, OnClick = Revive }); // a non-empty id is the hover tick
+        ok.Add(new Image("ui/revive_ok"));
+        o.AddChild(ok);
+        return o;
+    }
+
+    // Which popup stands while he is dead: the town one, or in a boss room the one for the count this death left (none until that count is told).
+    private void SyncDeathPopup()
+    {
+        _deathHost.Enabled = _combat.Death.Dead;
+        if (!_combat.Death.Dead) return;
+        int? left = _bossRoomNumbers is { } room && (room.Deaths == 0 || room.Deaths < _deathsAtDeath) ? room.Deaths : null;
+        _deathTown.Enabled = _bossRoomNumbers == null;
+        _deathExist.Enabled = left > 0;
+        _deathBanish.Enabled = left == 0;
     }
 
     // The tombstone first, the ghost doll in front of it.

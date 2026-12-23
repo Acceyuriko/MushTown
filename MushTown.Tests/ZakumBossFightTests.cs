@@ -7,7 +7,7 @@ namespace MushTown.Tests;
 // 8800102 body (56.7B, one pool) into the map; the fight's stages are: 1 opening,
 // 2 = all eight arms down while the body is above 20%, 3 = the body at or below
 // 20%. A stage change never resets the HP. The body's death ends the fight: no
-// grave, no ordinary drops, and the altar mark resets so a fresh fight can start.
+// grave, no ordinary drops, and the altar stays used until the room closes (one boss per room).
 [TestClass]
 public sealed class ZakumBossFightTests
 {
@@ -348,7 +348,7 @@ public sealed class ZakumBossFightTests
 
     // The world turns the body's HP into the stage (at 20% the clients hear
     // stage 3, HP untouched), and the body's death ends everything: no grave
-    // replant, no drops, altar reset, stage 0 told.
+    // replant, no drops, altar still used, stage 0 told.
     [TestMethod]
     public void Fight_Stage3At20_ThenDeathEndsIt()
     {
@@ -373,7 +373,7 @@ public sealed class ZakumBossFightTests
         var hits = world.Strike(Battle, 10, 86, true, new Random(3), Progression.Beginner, attacker: 0);
         Assert.IsTrue(hits.Any(h => h.Uid == spawn.Uid && h.HpLeft == 0), "the blow kills the body");
         Assert.IsNull(world.FightOf(Battle), "the fight is over");
-        Assert.IsFalse(world.AltarSummoned(Battle), "the altar mark resets at the body's death");
+        Assert.IsTrue(world.AltarSummoned(Battle), "the body's death does not free the altar");
         Assert.AreEqual(0, world.DropsOn(Battle).Count, "the body drops nothing ordinary");
         Assert.AreEqual(0, world.MobsOn(Battle).Count, "the body is gone, not resting");
         CollectionAssert.Contains(world.Events.Take<BossStateEvent>(), new BossStateEvent(Battle, Body, 0));
@@ -381,12 +381,6 @@ public sealed class ZakumBossFightTests
         for (int i = 0; i < 30; i++) world.Tick(100, new()); // past any short grave: nothing re-plants
         Assert.AreEqual(0, world.MobsOn(Battle).Count, "no grave, no replant: the altar alone brings it back");
 
-        // A fresh sacrifice starts a fresh fight at full HP (after its wait again).
-        Assert.IsTrue(world.TryAltarSacrifice(Battle, 10, 86, "etc", ItemData.EyeOfFire, 1));
-        Assert.IsNull(world.SummonBossBody(Battle), "the fresh fight waits again before it stands");
-        var again = world.Tick(1000, new()).Spawns.Single(s => s.Mob == Body);
-        Assert.AreEqual(Pool, again.Hp);
-        Assert.AreEqual(1, world.FightOf(Battle)!.Stage);
     }
 
     // One arm dies: its petrified regen stands in its place (no grave, no drops),
@@ -854,7 +848,6 @@ public sealed class ZakumBossFightTests
         KillAt(world, body);
         Assert.IsNull(world.FightOf(Battle));
         Assert.AreEqual(0, world.MobsOn(Battle).Count, "body and statues: everything went with the fight");
-        Assert.IsFalse(world.AltarSummoned(Battle));
     }
 
     // Stage 3's clear rides MobTakes, never the drop-take list (T-20261222110325): a petrified
@@ -1006,14 +999,14 @@ public sealed class ZakumBossFightTests
         Assert.AreEqual(new BossStateEvent(Battle, 0, 0, TwentyMinutes - 1100, 5), world.StateFor(e, 1));
         Assert.AreEqual(new BossStateEvent(Battle, 0, 0, TwentyMinutes - 1100, 3), world.StateFor(e, 2));
 
-        // The body's death does not end the room: the time runs on, down to 0.
+        // The body's death does not end the room: the clock turns to the 5 minutes to get out and runs on, down to 0.
         Assert.IsTrue(world.TryAltarSacrifice(Battle, 10, 86, "etc", ItemData.EyeOfFire, 1));
         world.SummonBossBody(Battle);
         world.Tick(1000, two);
         KillAt(world, world.Lives.Single(m => m.MobId == Body));
         world.Tick(100, two);
         Assert.IsNull(world.FightOf(Battle));
-        Assert.AreEqual(TwentyMinutes - 2200, room.LeftMs);
+        Assert.AreEqual(5 * 60 * 1000 - 100, room.LeftMs);
         world.Tick(TwentyMinutes, two);
         Assert.AreEqual(0, room.LeftMs, "the time stops at 0");
         Assert.AreSame(room, world.JoinRoom(Battle, 1));
@@ -1047,6 +1040,223 @@ public sealed class ZakumBossFightTests
         var room = world.JoinRoom(Battle, 1)!;
         Assert.AreEqual((TwentyMinutes, 5), (room.LeftMs, room.Deaths[1]));
         Assert.IsTrue(world.TryAltarSacrifice(Battle, 10, 86, "etc", ItemData.EyeOfFire, 1), "a fresh fight can be summoned");
+    }
+
+    // T-20261220213450: each death takes one count. A player with none left is sent back, but not while he lies dead (he closes his popup himself).
+    [TestMethod]
+    public void World_Room_EachDeathTakesOneCount_AndNoneLeftSendsHimBack()
+    {
+        using var assets = ZakumAssets();
+        var world = new MobWorld(assets.Dir);
+        world.EnterMap(Battle);
+        var two = new List<(int id, int map, float x, float y)> { (1, Battle, 10, 86), (2, Battle, 12, 86) };
+        world.Tick(100, two);
+        var room = world.JoinRoom(Battle, 1)!;
+        world.Events.Take<BossStateEvent>();
+
+        for (int left = 4; left >= 0; left--)
+        {
+            world.SetDead(1, true);
+            world.CountDeath(Battle, 1);
+            Assert.AreEqual((left, 5), (room.Deaths[1], room.Deaths[2]));
+            Assert.AreEqual(1, world.Events.Take<BossStateEvent>().Count(), "the count is told at once");
+            world.Tick(100, two);
+            Assert.AreEqual(0, world.Events.Take<BossLeaveEvent>().Count(), "he lies dead: nobody is sent");
+            if (left > 0) world.SetDead(1, false);
+            world.Events.Take<BossStateEvent>();
+        }
+
+        world.SetDead(1, false); // OK on the popup
+        world.Tick(100, two);
+        Assert.AreEqual(new BossLeaveEvent(Battle, 1), world.Events.Take<BossLeaveEvent>().Single());
+
+        world.CountDeath(1, 2); // a map with no room takes no count
+        Assert.AreEqual(5, room.Deaths[2]);
+    }
+
+    // The counts run out for everybody on the map: the fight ends, the body and what came with it go. The room and its clock stay while they lie there.
+    [TestMethod]
+    public void World_Room_NobodyHasACountLeft_TheFightEnds()
+    {
+        using var assets = ZakumAssets();
+        var (world, _) = ArrivedFight(assets);
+        var two = new List<(int id, int map, float x, float y)> { (1, Battle, 900, 86), (2, Battle, 900, 86) };
+        world.Tick(100, two);
+        var room = world.JoinRoom(Battle, 1)!;
+
+        room.Deaths[1] = 0;
+        world.SetDead(1, true);
+        world.Tick(100, two);
+        Assert.IsNotNull(world.FightOf(Battle), "the other one still has counts");
+
+        room.Deaths[2] = 0;
+        world.SetDead(2, true);
+        world.Tick(100, two);
+        Assert.IsNull(world.FightOf(Battle));
+        Assert.AreEqual(0, world.MobsOn(Battle).Count);
+        Assert.AreSame(room, world.JoinRoom(Battle, 1));
+        Assert.AreEqual(0, world.Events.Take<BossLeaveEvent>().Count);
+    }
+
+    // The 20 minutes are up: everybody on the map is sent back, dead or alive, again each step until he has left.
+    [TestMethod]
+    public void World_Room_TimeUp_SendsEverybodyBack()
+    {
+        using var assets = ZakumAssets();
+        var world = new MobWorld(assets.Dir);
+        world.EnterMap(Battle);
+        var two = new List<(int id, int map, float x, float y)> { (1, Battle, 10, 86), (2, Battle, 12, 86) };
+        world.Tick(100, two);
+        world.SetDead(2, true);
+        var both = new[] { new BossLeaveEvent(Battle, 1), new BossLeaveEvent(Battle, 2) };
+
+        world.Tick(TwentyMinutes - 200, two);
+        Assert.AreEqual(0, world.Events.Take<BossLeaveEvent>().Count, "100 ms left");
+        world.Tick(100, two);
+        CollectionAssert.AreEquivalent(both, world.Events.Take<BossLeaveEvent>());
+        world.Tick(100, two);
+        CollectionAssert.AreEquivalent(both, world.Events.Take<BossLeaveEvent>());
+    }
+
+    // After the body dies the clock shows the 5 minutes to get out; at their end everybody is sent back.
+    [TestMethod]
+    public void World_Room_AfterTheKill_FiveMinutesThenOut()
+    {
+        using var assets = ZakumAssets();
+        var (world, body) = ArrivedFight(assets);
+        var one = new List<(int id, int map, float x, float y)> { (1, Battle, 900, 86) };
+        world.Tick(100, one);
+
+        KillAt(world, body);
+        Assert.AreEqual(5 * 60 * 1000, world.JoinRoom(Battle, 1)!.LeftMs);
+        world.Tick(5 * 60 * 1000 - 100, one);
+        Assert.AreEqual(0, world.Events.Take<BossLeaveEvent>().Count);
+        world.Tick(100, one);
+        Assert.AreEqual(new BossLeaveEvent(Battle, 1), world.Events.Take<BossLeaveEvent>().Single());
+    }
+
+    // A reconnect is a new player id: the count goes on by the character name while the room stands.
+    [TestMethod]
+    public void World_Room_ReconnectKeepsTheCount_ByName()
+    {
+        using var assets = ZakumAssets();
+        var world = new MobWorld(assets.Dir);
+        world.EnterMap(Battle);
+        world.Players.SetName(1, "Mira");
+        world.Players.SetName(3, "Mira");
+        world.Players.SetName(4, "Nobu");
+        var two = new List<(int id, int map, float x, float y)> { (1, Battle, 10, 86), (2, Battle, 12, 86) };
+        world.Tick(100, two);
+        world.CountDeath(Battle, 1);
+        world.CountDeath(Battle, 1);
+
+        Assert.AreEqual(3, world.JoinRoom(Battle, 3)!.Deaths[3], "the same name");
+        Assert.AreEqual(5, world.JoinRoom(Battle, 4)!.Deaths[4], "another name");
+    }
+
+    // The room's clock runs by the real time the step was given (roomMs); the mobs keep their fixed step.
+    [TestMethod]
+    public void World_Room_ClockRunsByTheRealTime()
+    {
+        using var assets = ZakumAssets();
+        var world = new MobWorld(assets.Dir);
+        world.EnterMap(Battle);
+        var one = new List<(int id, int map, float x, float y)> { (1, Battle, 10, 86) };
+        world.Tick(100, one, 137);
+        Assert.AreEqual(TwentyMinutes - 137, world.JoinRoom(Battle, 1)!.LeftMs);
+    }
+
+    // Over the wire: the Died message takes the count of the one that sent it, only he is sent back once he has none and is up again.
+    [TestMethod]
+    public void Loopback_DiedTakesACount_AndNoneLeftSendsHimBack()
+    {
+        const System.Reflection.BindingFlags priv = System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic;
+        using var assets = ZakumAssets();
+        using var server = new GameServer(_ => { }, assets.Dir, 0);
+        server.Start();
+        using var a = new NetClient(_ => { });
+        using var b = new NetClient(_ => { });
+        a.Connect("127.0.0.1", server.Port);
+        b.Connect("127.0.0.1", server.Port);
+        a.SendName("Mira", -1);
+        a.SendState(Battle, 10, 86, Net.ActStand, 0, false);
+        WaitState(a, e => e.Deaths == 5);
+        b.SendState(Battle, 12, 86, Net.ActStand, 0, false);
+        WaitState(b, e => e.Deaths == 5);
+
+        a.SendDied();
+        WaitState(a, e => e.Deaths == 4);
+        a.SendRevived();
+        for (int left = 3; left >= 0; left--)
+        {
+            a.SendDied();
+            WaitState(a, e => e.Deaths == left);
+            a.SendRevived();
+        }
+        BossLeaveEvent leave = default;
+        for (int i = 0; i < 500 && !a.TryTake(out leave); i++) Thread.Sleep(10);
+        Assert.AreEqual(Battle, leave.Map);
+        Assert.IsFalse(b.TryTake<BossLeaveEvent>(out _), "b keeps his counts and stays");
+
+        var mobs = (MobWorld)typeof(GameServer).GetField("_mobs", priv)!.GetValue(server)!;
+        object mobLock = typeof(GameServer).GetField("_mobLock", priv)!.GetValue(server)!;
+        lock (mobLock) Assert.AreEqual(0, mobs.JoinRoom(Battle, b.PlayerId + 1)!.DeathsByName["Mira"], "the server knows the name");
+    }
+
+    // One boss per room (user 2026-12-23): the altar takes no second Eye while the fight runs or after it ended, until the room closes. The next room summons as usual.
+    [TestMethod]
+    [DataRow(false)] // the body was killed: the 5 minutes to get out
+    [DataRow(true)] // nobody has a count left
+    public void World_Room_OneBoss_UntilTheRoomCloses(bool countsOut)
+    {
+        using var assets = ZakumAssets();
+        var (world, body) = ArrivedFight(assets);
+        var one = new List<(int id, int map, float x, float y)> { (1, Battle, 900, 86) };
+        world.Tick(100, one);
+        bool Sacrifice() => world.TryAltarSacrifice(Battle, 10, 86, "etc", ItemData.EyeOfFire, 1);
+        Assert.IsFalse(Sacrifice(), "the fight runs");
+
+        if (countsOut)
+        {
+            world.JoinRoom(Battle, 1)!.Deaths[1] = 0;
+            world.SetDead(1, true);
+        }
+        else KillAt(world, body);
+        world.Tick(100, one);
+        Assert.IsNull(world.FightOf(Battle));
+        Assert.IsFalse(Sacrifice(), "the same room");
+
+        world.Tick(100, new() { (1, 1, 0, 0) }); // he leaves: the room closes
+        Assert.IsTrue(Sacrifice(), "a new room");
+        Assert.IsNull(world.SummonBossBody(Battle));
+        var again = world.Tick(1000, one).Spawns.Single(s => s.Mob == Body);
+        Assert.AreEqual(Pool, again.Hp);
+    }
+
+    // The refused Eye is not eaten: it lies on the ground as an ordinary drop, to be picked up again.
+    [TestMethod]
+    public void Loopback_EyeAfterTheKill_StaysAGroundDrop()
+    {
+        const System.Reflection.BindingFlags priv = System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic;
+        using var assets = ZakumAssets();
+        using var server = new GameServer(_ => { }, assets.Dir, 0);
+        server.Start();
+        using var a = new NetClient(_ => { });
+        a.Connect("127.0.0.1", server.Port);
+        a.SendState(Battle, 10, 86, Net.ActStand, 0, false);
+        WaitState(a, e => e.Deaths == 5);
+        Assert.IsTrue(a.SendDropItem(ItemData.EyeOfFire, 1, "etc", sacrifice: true));
+        Assert.AreEqual(Body, WaitSpawn(a).Mob);
+
+        var mobs = (MobWorld)typeof(GameServer).GetField("_mobs", priv)!.GetValue(server)!;
+        object mobLock = typeof(GameServer).GetField("_mobLock", priv)!.GetValue(server)!;
+        lock (mobLock) mobs.SlayBossBody(Battle);
+        Assert.IsTrue(a.SendDropItem(ItemData.EyeOfFire, 1, "etc", sacrifice: true));
+
+        var drop = WaitDrop(a);
+        Assert.IsTrue(drop.Spawn);
+        Assert.AreEqual(ItemData.EyeOfFire, drop.Id);
+        lock (mobLock) Assert.IsNull(mobs.FightOf(Battle), "no second boss");
     }
 
     // A map without a boss has no room: nothing is told, so nothing is drawn there.

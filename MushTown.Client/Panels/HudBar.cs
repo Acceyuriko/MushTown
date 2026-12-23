@@ -676,7 +676,7 @@ public partial class MushTownGame
         _questHost.Enabled = _showQuest; _shopHost.Enabled = _showShop;
         if (!_showQuest && _questConfirm != QuestConfirmKind.None) CloseQuestConfirm(); // a hidden window never keeps its question
         _talkHost.Enabled = _talkNpc != 0; // the dialog root is in the tree: showing it is all it takes
-        _deathHost.Enabled = _combat.Death.Dead;
+        SyncDeathPopup();
         InvClampScroll(); // a count change can make the remembered row too far
         if (!_invBuilt || _invTab != _invBuiltTab)
         {

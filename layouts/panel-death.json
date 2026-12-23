@@ -1,5 +1,5 @@
 {
-  "_help": "The death popup and the ghost (game pixels in 1366x768). popW/popH = the system popup box, centered on the screen. fontPx = the popup text size, textStep = the line distance, textPad = the width kept free at both sides. blueH = the height of the blue area of the box (the text block is centered in it), textDy = a nudge of the block. okY = the OK button top from the box top (it is centered across the box). ghostLiftY = how high the ghost doll floats above the ground. ghostBob = how far the ghost drifts up and down, in pixels. DEBUG builds reload this file live on save.",
+  "_help": "The death popup and the ghost (game pixels in 1366x768). popW/popH = the system popup box, centered on the screen. fontPx = the popup text size, textStep = the line distance, textPad = the width kept free at both sides. blueH = the height of the blue area of the box (the text block is centered in it), textDy = a nudge of the block. okY = the OK button top from the box top (it is centered across the box). ghostLiftY = how high the ghost doll floats above the ground. ghostBob = how far the ghost drifts up and down, in pixels. The boss room popup (WZ UIWindow2.img/Revive, centered too): reviveW/reviveH = the window, reviveBottomY = where its bottom piece starts, reviveExistX/Y and reviveBanishX/Y = the two text pictures (the WZ origins), reviveOkX/Y/W/H = its OK button (WZ puts it at y 65 of the bottom piece; x is centered, as there is only one button). DEBUG builds reload this file live on save.",
   "popW": 318,
   "popH": 160,
   "fontPx": 16,
@@ -9,5 +9,16 @@
   "textDy": 0,
   "okY": 115,
   "ghostLiftY": 18,
-  "ghostBob": 4
+  "ghostBob": 4,
+  "reviveW": 426,
+  "reviveH": 219,
+  "reviveBottomY": 109,
+  "reviveExistX": 96,
+  "reviveExistY": 17,
+  "reviveBanishX": 95,
+  "reviveBanishY": 10,
+  "reviveOkX": 171,
+  "reviveOkY": 174,
+  "reviveOkW": 84,
+  "reviveOkH": 31
 }

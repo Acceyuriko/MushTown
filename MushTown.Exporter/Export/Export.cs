@@ -65,7 +65,7 @@ public static partial class Export
                 && ExportDamageSkins(WzRoot.LoadCategory(ExporterPaths.DataDir, "Etc"), WzRoot.LoadCategory(ExporterPaths.DataDir, "Item"),
                     WzRoot.LoadCategory(ExporterPaths.DataDir, "String"), outDir);
         if (name == "death")
-            return ExportDeath(WzRoot.LoadCategory(ExporterPaths.DataDir, "Effect"), outDir);
+            return ExportDeath(WzRoot.LoadCategory(ExporterPaths.DataDir, "Effect"), ui, outDir);
         if (name == "petteleport")
             return ExportPetTeleport(WzRoot.LoadCategory(ExporterPaths.DataDir, "Effect"), outDir);
         if (name == "petset")
@@ -231,7 +231,7 @@ public static partial class Export
             Environment.ExitCode = 1;
             return;
         }
-        if (!ExportDeath(effect, outDir))
+        if (!ExportDeath(effect, ui, outDir))
         {
             Environment.ExitCode = 1;
             return;

@@ -21,8 +21,14 @@ public sealed class Fighter : Component
 
     private bool AnyTimedBuff(SkillTraits flag) => TimedBuffs.Keys.Any(id => SkillRegistry.Default.Find(id)!.Traits.HasFlag(flag));
 
-    // True while a timed buff that makes the caster invincible runs (SkillTraits.Invincible: Ethereal Form): a touch of a mob does nothing.
-    public bool Invincible => AnyTimedBuff(SkillTraits.Invincible);
+    // The active invincibility a revive in a boss room gives (WZ info/ReviveCurFieldOfNoTransferNotDamaged): the time left.
+    public float ReviveInvincibleMs;
+
+    // Active invincibility (HurtGuard): no damage and no skill effect gets through. An invincible buff, or the time after a revive in a boss room.
+    public bool Invincible => ReviveInvincibleMs > 0 || BuffInvincible;
+
+    // True while a timed buff that makes the caster invincible runs (SkillTraits.Invincible: Ethereal Form). It is also drawn see-through.
+    public bool BuffInvincible => AnyTimedBuff(SkillTraits.Invincible);
 
     // True while a timed buff that makes the caster immune to abnormal statuses runs (SkillTraits.StatusImmune: Will of Erda).
     public bool StatusImmune => AnyTimedBuff(SkillTraits.StatusImmune);
@@ -63,6 +69,7 @@ public sealed class Fighter : Component
         Toggles.Clear();
         ArcaneStacks = 0;
         _arcaneMs = 0;
+        ReviveInvincibleMs = 0;
     }
 
     // The user's rule (2026-12-04): a swing drops every buff and every toggle skill, the cast of a buff and the switch on or off of a toggle alike (nothing changes, no MP, no cooldown, no pose, no effect).
@@ -163,7 +170,7 @@ public sealed class Fighter : Component
     public bool TryApplyStatus(int statusResistance, int baseMs, CharaSlot chara, WzSkillData? shieldWz, int shieldLv, int maxMp, out int ms, PassiveValues passives = default)
     {
         ms = 0;
-        if (StatusImmune) return false;
+        if (StatusImmune || ReviveInvincibleMs > 0) return false;
         if (shieldWz != null && TryBlockStatus(chara, shieldWz, shieldLv, maxMp, passives)) return false;
         ms = baseMs * (100 - StatDisplay.StatusReductionPct(statusResistance)) / 100;
         return true;
@@ -185,6 +192,7 @@ public sealed class Fighter : Component
     public void Tick(float dtMs)
     {
         AttackLock = Math.Max(0, AttackLock - dtMs);
+        ReviveInvincibleMs = Math.Max(0, ReviveInvincibleMs - dtMs);
         foreach (int id in Cooldowns.Keys.ToList())
             Cooldowns[id] = Math.Max(0, Cooldowns[id] - dtMs);
         foreach (int id in TimedBuffs.Keys.ToList())

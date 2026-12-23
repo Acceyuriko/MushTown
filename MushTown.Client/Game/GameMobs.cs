@@ -41,6 +41,7 @@ public partial class MushTownGame
         _bossStageMob = 0;
         _bossStage = 0;
         _bossRoomNumbers = null;
+        _deathsAtDeath = int.MaxValue; // the next room told is another one (the link dropped while he lay dead): its count brings the popup up
         _bossBarLogMob = 0;
         ClearBossSpineRigs();
     }

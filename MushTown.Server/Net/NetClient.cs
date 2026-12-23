@@ -33,6 +33,7 @@ public sealed class NetClient : IDisposable
         [Net.BossPlatforms] = r => BossPlatformsEvent.Decode(r),
         [Net.MobAction] = r => MobActionEvent.Decode(r),
         [Net.FixedHurt] = r => FixedHurtEvent.Decode(r),
+        [Net.BossLeave] = r => BossLeaveEvent.Decode(r),
     };
 
     private readonly Action<string> _log;

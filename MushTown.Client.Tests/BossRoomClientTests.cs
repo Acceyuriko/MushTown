@@ -206,18 +206,155 @@ public sealed class BossRoomClientTests
         Assert.IsTrue(game.InBossField);
     }
 
-    // Death in the battle map revives in the lobby (the battle map's ReturnMap): the room goes away, the town stays for west00.
-    [TestMethod]
-    public void BattleMap_ReviveInTheLobby_DropsTheRoom_AndKeepsTheTown()
+    // The battle map with its local world running (the room's numbers told), the popups built.
+    private static MushTownGame GameInTheFightRoom()
     {
-        using var game = GameInBattleMap();
+        var game = GameInBattleMap();
+        TestGame.Set(game, "_ui", new UiText(null!, "no-fonts"));
+        TestGame.Call(game, "BuildDeathScene");
+        if (TestGame.Get<MapSession>(game, "_mapSession").Local == null) TestGame.Call(game, "StartLocalWorld");
+        TestGame.Call(game, "RefreshStats");
+        Tick(game);
+        return game;
+    }
+
+    private static void Tick(MushTownGame game) => TestGame.Call(game, "TickLocalWorld", 100f, true);
+
+    // HP 0, the world's next step, and the popup follows the count it told.
+    private static void DieAndCount(MushTownGame game)
+    {
+        game.Chara!.Hp = 0;
+        TestGame.Call(game, "Die");
+        Tick(game);
+        TestGame.Call(game, "SyncDeathPopup");
+    }
+
+    // Which of the three popups stands: town, count left, none left.
+    private static (bool, bool, bool) Popups(MushTownGame game) =>
+        (TestGame.Get<GameObject>(game, "_deathTown").Enabled, TestGame.Get<GameObject>(game, "_deathExist").Enabled, TestGame.Get<GameObject>(game, "_deathBanish").Enabled);
+
+    private static bool Dead(MushTownGame game) => TestGame.Get<CombatSession>(game, "_combat").Death.Dead;
+
+    private static int DeathsLeft(MushTownGame game) => TestGame.Get<(int LeftMs, int Deaths)?>(game, "_bossRoomNumbers")!.Value.Deaths;
+
+    // T-20261220213450: death in the battle map takes a count; OK revives at the map's revive spot, full, with 2 s of active invincibility.
+    [TestMethod]
+    public void BattleMap_Death_RevivesInPlace_WithActiveInvincibility()
+    {
+        using var game = GameInTheFightRoom();
+        var fighter = TestGame.Get<CombatSession>(game, "_combat").Fighter;
+        DieAndCount(game);
+        Assert.AreEqual(4, DeathsLeft(game));
+        Assert.AreEqual((false, true, false), Popups(game));
+
+        TestGame.Call(game, "Revive");
+
+        Assert.AreEqual(Battle, MapId(game));
         Assert.IsNotNull(game.BossRoom);
+        Assert.IsFalse(Dead(game));
+        Assert.AreEqual(-332f, TestGame.Get<PlayerMover>(game, "_mover").X, "info/ReviveCurFieldOfNoTransferPoint");
+        Assert.IsTrue(game.Chara!.Hp > 0);
+        Assert.AreEqual(2000f, fighter.ReviveInvincibleMs);
+        Assert.IsFalse(fighter.BuffInvincible, "not drawn see-through");
+        long hp = game.Chara.Hp;
+        TestGame.Call(game, "ApplyFixedHurt", new FixedHurtEvent(Battle, 100)); // an arm slam
+        Assert.AreEqual(hp, game.Chara.Hp);
+        Assert.AreEqual(false, TestGame.Call(game, "ApplyHurt", 100000L, 1, 8800102, (double?)null)); // a touch
+        Assert.AreEqual(hp, game.Chara.Hp);
+    }
+
+    // The last count: the other popup, and its OK goes to the lobby.
+    [TestMethod]
+    public void BattleMap_LastCount_OkGoesToTheLobby()
+    {
+        using var game = GameInTheFightRoom();
+        var world = TestGame.Get<MapSession>(game, "_mapSession").Local!;
+        world.JoinRoom(Battle, 0)!.Deaths[0] = 1;
+        Tick(game);
+        world.JoinRoom(Battle, 0)!.LeftMs -= 1000;
+        Tick(game);
+
+        DieAndCount(game);
+        Assert.AreEqual(0, DeathsLeft(game));
+        Assert.AreEqual((false, false, true), Popups(game));
+        Tick(game);
+        Assert.IsTrue(Dead(game), "he lies there until OK");
+        Assert.AreEqual(Battle, MapId(game));
 
         TestGame.Call(game, "Revive");
 
         Assert.AreEqual(Lobby, MapId(game));
+        Assert.IsFalse(Dead(game));
         Assert.IsNull(game.BossRoom, "the lobby sets no room");
         Assert.AreEqual(Town, game.Chara!.BossReturnMap, "the trip's town stays for west00");
+    }
+
+    // The room's time is up: the game frame takes the player to the lobby, a dead one stands up first.
+    [TestMethod]
+    [DataRow(false)]
+    [DataRow(true)]
+    public void BattleMap_TimeUp_TheFrameSendsHimToTheLobby(bool dead)
+    {
+        using var game = GameInTheFightRoom();
+        TestGame.Call(game, "LoadDollAssets", new List<int>()); // the frame step reads the body actions' times
+        if (dead) DieAndCount(game);
+        TestGame.Get<MapSession>(game, "_mapSession").Local!.JoinRoom(Battle, 0)!.LeftMs = 1;
+
+        TestGame.Call(game, "UpdateWorld", 1f / 60, 1000f / 60, new Microsoft.Xna.Framework.Input.KeyboardState(), false);
+
+        Assert.AreEqual(Lobby, MapId(game));
+        Assert.IsFalse(Dead(game));
+        Assert.IsTrue(game.Chara!.Hp > 0);
+        Assert.IsNull(game.BossRoom);
+    }
+
+    // The link drops while he lies dead: the local world's new room tells 5 counts, and a popup must still stand (or the blocker holds him for good).
+    [TestMethod]
+    public void BattleMap_NewRoomWhileDead_APopupStillStands()
+    {
+        using var game = GameInTheFightRoom();
+        DieAndCount(game);
+
+        TestGame.Call(game, "StartLocalWorld");
+        Tick(game);
+        TestGame.Call(game, "SyncDeathPopup");
+
+        Assert.AreEqual(5, DeathsLeft(game));
+        Assert.AreEqual((false, true, false), Popups(game));
+        TestGame.Call(game, "Revive");
+        Assert.IsFalse(Dead(game));
+        Assert.AreEqual(Battle, MapId(game));
+    }
+
+    // He quit lying dead (the save says HP 0): in a boss battle map he enters the game full, so the death is not counted a second time.
+    [TestMethod]
+    [DataRow(Battle, true)]
+    [DataRow(40000, false)] // a map without NPCs: their minimap icons need a graphics device
+    public void EnterGame_AtZeroHp_IsFullInABossBattleMapOnly(int map, bool full)
+    {
+        using var game = GameAtTown();
+        TestGame.Call(game, "LoadMapData", map);
+        game.Chara!.Hp = 0;
+        game.Chara.Mp = 0;
+        TestGame.Set(game, "_ui", new UiText(null!, "no-fonts")); // entering builds the HUD scene
+        TestGame.Get<LoadingScreen>(game, "_loading").Start(new LoadingSetData()); // the loading screen it leaves
+
+        TestGame.Call(game, "FinishEnterGame");
+
+        Assert.AreEqual(full, game.Chara.Hp > 0);
+        Assert.AreEqual(full, game.Chara.Mp > 0);
+    }
+
+    // A map that is no boss battle map keeps the town popup.
+    [TestMethod]
+    public void NormalMap_Death_KeepsTheTownPopup()
+    {
+        using var game = GameAtTown();
+        TestGame.Set(game, "_ui", new UiText(null!, "no-fonts"));
+        TestGame.Call(game, "BuildDeathScene");
+        TestGame.Call(game, "Die");
+        TestGame.Call(game, "SyncDeathPopup");
+        Assert.AreEqual((true, false, false), Popups(game));
     }
 
     // Opening Amon's talk shows his two official lines together and does not change the map.

@@ -10,7 +10,7 @@ public static class Net
     public const byte State = 3;   // both ways: int id, int map, float x, float y, byte action, byte frame, byte flags (StateFacing, StateFaded, StateDead)
     public const byte StateDead = 4; // a State flag: the character is dead; each observer starts its own tombstone animation
     public const byte StateFacing = 1; // a State flag: the character faces right
-    public const byte StateFaded = 2;  // a State flag: the character is drawn see-through (Ethereal Form: Fighter.Invincible). The State is sent every frame, so a peer that enters later, or changes map, gets it with the next one
+    public const byte StateFaded = 2;  // a State flag: the character is drawn see-through (Ethereal Form: Fighter.BuffInvincible). The State is sent every frame, so a peer that enters later, or changes map, gets it with the next one
     public const byte Leave = 4;   // server -> client: int id (a peer is gone)
     public const byte Attack = 5;  // client -> server: no body (server judges from the last State)
     public const byte MobSpawn = 6; // server -> client: int uid, int mob, int map, float x, float y, long maxHp, long hp, byte facing (1 = faces right), string firstAction (the opening action; "" = none, e.g. "regen" on a regenerated arm), int regenElapsedMs (ms of the opening already played, T-20261222174839; absent in older hosts' frames)
@@ -82,6 +82,7 @@ public static class Net
     public const byte BossPlatforms = 64; // server -> client (everyone): int map, byte shown (1 = the Zakum side platforms stand, 0 = they are gone: see BossPlatformsEvent)
     public const byte MobAction = 65; // server -> client (everyone): int uid, string action (that mob plays that action once: see MobActionEvent)
     public const byte FixedHurt = 66; // server -> client (the one hit): int map, byte pct (a boss attack takes pct % of the max HP: see FixedHurtEvent)
+    public const byte BossLeave = 67; // server -> client (the one sent out): int map (leave that boss battle map for its lobby: see BossLeaveEvent)
     // A mob leaves the map without dying (Zakum stage 3 clears its arms, a regen takes its petrified mob away, the body's death clears the statues): int uid, int map. The mob-take rides its
     // own frame, never the drop-take: mob uids and drop uids are separate counters, so one number can be both a live drop and a leaving mob (T-20261222110325).
     public const byte MobTake = 63; // server -> client (everyone): int uid, int map
@@ -750,6 +751,19 @@ public readonly record struct FixedHurtEvent(int Map, int Pct, int Owner = 0) : 
     }
 
     public static FixedHurtEvent Decode(BinaryReader r) => new(r.ReadInt32(), r.ReadByte());
+}
+
+// The boss room sends this player back to its lobby: the room's time is up, or he has no death count left for it. Sent only to him, again each step until he has
+// left Map. Owner is that player (not on the wire).
+public readonly record struct BossLeaveEvent(int Map, int Owner = 0) : IWorldEvent
+{
+    byte IWorldEvent.Type => Net.BossLeave;
+
+    int IWorldEvent.Audience => Owner;
+
+    public void Encode(BinaryWriter w) => w.Write(Map);
+
+    public static BossLeaveEvent Decode(BinaryReader r) => new(r.ReadInt32());
 }
 
 // One Empirical Knowledge stack change on a mob, sent only to its owner: Uid now has Stacks (0 = the marks are gone). Owner is the player it is for (not on the wire).

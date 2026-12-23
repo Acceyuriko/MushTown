@@ -12,6 +12,7 @@ public sealed class PlayerPos : Component
     public float Y;
     public bool Facing;
     public bool Dead; // from the Died message to the Revived one: what follows its owner (Ifrit) hides
+    public string? Name; // the character name the client sent; a local world's player has none
 }
 
 // One player's combat numbers (the Build the client sent); none yet means the caller's default.
@@ -89,6 +90,10 @@ public sealed class Players : Component
     public void SetDead(int id, bool dead) => FindOrAdd(id).Dead = dead;
 
     public bool IsDead(int id) => Find(id) is { Dead: true };
+
+    public void SetName(int id, string name) => FindOrAdd(id).Name = name;
+
+    public string? NameOf(int id) => Find(id)?.Name;
 
     public void SetBuild(int id, Build build) => FindOrAdd(id).Owner.Get<PlayerBuild>()!.Value = build;
 

@@ -358,15 +358,25 @@ public static partial class Export
 
     // The tombstone (Effect Tomb.img/fall: frames 0-11 fall, 12-18 land,
     // 19 rests) as a frame list with origins. The ghost is the character's
-    // own doll in the ghoststand pose (Net.Actions), not an effect.
-    internal static bool ExportDeath(WzRoot effect, string outDir)
+    // own doll in the ghoststand pose (Net.Actions), not an effect. And the
+    // boss room's revive popup (UIWindow2.img/Revive): the window's top and
+    // bottom pieces, the two death count text pictures and the OK button.
+    internal static bool ExportDeath(WzRoot effect, WzRoot ui, string outDir)
     {
+        foreach (var (node, file) in new[]
+        {
+            ("background_top", "revive_top"), ("background_bottom", "revive_bottom"),
+            ("top/deathcountExist", "revive_exist"), ("top/deathcountBanish", "revive_banish"),
+            ("btYes/normal/0", "revive_ok_n"), ("btYes/mouseOver/0", "revive_ok_h"), ("btYes/pressed/0", "revive_ok_p"),
+        })
+            if (!UiPng.Save(ui, "UI", $"UIWindow2.img/Revive/{node}", Path.Combine(outDir, "ui", $"{file}.png")))
+                return false;
         var tomb = new UiFramesData();
         for (int f = 0; f < 20; f++)
             if (!AddDeathFrame(tomb, effect, "Effect", $"Tomb.img/fall/{f}", $"effect/tomb/{f}.png", outDir))
                 return false;
         WriteJson(Path.Combine(outDir, "effect", "tomb.json"), tomb);
-        Console.WriteLine("death: tomb 20 frames");
+        Console.WriteLine("death: tomb 20 frames, revive popup 7 pictures");
         return true;
     }
 

@@ -179,6 +179,8 @@ using MushTown.Exporter;
 //             Rerun `panel boss` for the art and `zakum` (or `export`) for the mob jsons.
 //   panel boss - the boss room's timer box (Map.wz Obj/etc.img/timer2, T-20261221183116): assets/ui/bosstimer/
 //             backgrnd.png and number_0..9.png. Rerun `panel boss` (or `export`); the game fails to start without them.
+//   export / panel death - the boss room's revive popup (UIWindow2.img/Revive, T-20261220213450): assets/ui/revive_{top,bottom,exist,
+//            banish,ok_n,ok_h,ok_p}.png. Rerun `panel death` (or `export`); the game fails to start without them.
 //   export - map Life now holds three spawn points per normal WZ life, 100 px apart on the same platform
 //            (T-20261219161434); a narrow platform shortens the gap and a platform too narrow fails the export.
 //            the wild boss is removed; map json no longer has InstantRespawn; normal mobs respawn after 2 s, bosses after 5 min.
