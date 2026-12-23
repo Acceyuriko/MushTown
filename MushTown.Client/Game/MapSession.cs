@@ -22,7 +22,7 @@ internal sealed class MapSession : Component
     // The Chaos Zakum map's side platforms (T-20261220213448): the 18 layer-5
     // foothold segments (left/right, three rows) and their layer-5 foothold objs.
     // User decision 2026-12-21: normally there are no side platforms; they stand
-    // only while the fight's flame stands (BossPlatformsEvent). They are captured
+    // while the fight's flame stands or it charges (BossPlatformsEvent). They are captured
     // at Commit and taken out of the live lists at once (hidden), put back by
     // SetPlatforms(true). Other maps never capture (the lists stay the map's own).
     private List<FootholdItem>? _platformFootholds;
@@ -47,7 +47,7 @@ internal sealed class MapSession : Component
             _platformFootholds = map.Footholds.Where(f => f.Layer == ZakumPlatforms.Layer).ToList();
             _platformObjs = map.Objs.Where(o => o.Layer == ZakumPlatforms.Layer && o.Image.Contains("foothold/")).ToList();
             _platformsShown = true; // they came from the file standing
-            SetPlatforms(false); // normally there are no side platforms (user decision): hidden until the flame stands
+            SetPlatforms(false); // normally there are no side platforms (user decision): hidden until the fight brings them
         }
         Layers = loaded.Layers;
         // The platforms were just hidden (above): a spawn ground that stood on

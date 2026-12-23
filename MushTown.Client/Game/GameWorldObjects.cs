@@ -105,7 +105,7 @@ public partial class MushTownGame
         _events.On<ZoneBlastEvent>(ApplyZoneBlast);
         _events.On<MeteorDropEvent>(ApplyMeteorDrop);
         _events.On<BossStateEvent>(ApplyBossState); // a boss fight's stage on this map: the body's look follows (see GameMobs)
-        _events.On<BossPlatformsEvent>(ApplyBossPlatforms); // the Zakum side platforms stand or go with the flame (see GameMobs)
+        _events.On<BossPlatformsEvent>(ApplyBossPlatforms); // the Zakum side platforms stand or go with the flame and the body's charges (see GameMobs)
         _events.On<MobActionEvent>(ApplyMobAction); // a mob plays an action once: the Zakum arms' slam and clap (see GameMobs)
         _events.On<AreaWarningEvent>(ApplyAreaWarning); // the Zakum body's box and rocks on the ground (see GameMobs)
         _events.On<FixedHurtEvent>(ApplyFixedHurt); // a boss attack that takes a share of the max HP landed on me (see GameCombat)

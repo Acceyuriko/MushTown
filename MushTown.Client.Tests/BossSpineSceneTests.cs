@@ -605,6 +605,27 @@ public sealed class BossSpineSceneTests
         }
     }
 
+    // Stage 3 cuts the body's charge off (the world sends stand): the explosion's effect, already running, goes with it.
+    [TestMethod]
+    public void Body_ChargeCutOff_DropsItsEffect()
+    {
+        _ = AssetsDir();
+        UiWindow.List.Clear();
+        using var game = new MushTownGame(new ShotOptions(), false, null, quiet: true);
+        TestGame.EmptyInput(game);
+        game.RunOneFrame();
+        const int uid = 910700;
+        TestGame.Call(game, "ApplySpawnFull", uid, 8800102, 10f, 86f, 56700000000L, 56700000000L, false, "", 0);
+        var events = TestGame.Get<EventRouter>(game, "_events");
+        var body = TestGame.Get<Dictionary<int, MobArt>>(game, "_mobs")[uid];
+        events.Route(new IWorldEvent[] { new MobActionEvent(uid, "attack4") });
+        Assert.IsTrue((bool)TestGame.Call(game, "PlaySpineEffect", uid, "body_attack", "bust_1")!);
+
+        events.Route(new IWorldEvent[] { new MobActionEvent(uid, "stand") });
+        Assert.AreEqual("stand", body.Action);
+        Assert.IsNull(body.EffectName);
+    }
+
     // A magician with Magic Guard at full pools in a local Zakum fight that has just opened, standing clear of every circle and touch.
     private static (CharaSlot Chara, PlayerMover Mover) EnterSlamFight(MushTownGame game)
     {

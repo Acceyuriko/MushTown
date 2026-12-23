@@ -21,10 +21,11 @@ namespace MushTown.Server;
 // seen the body's HP, so a same-tick crossing of 20% wins and no stage-2 flash
 // reaches the clients (the P-4 rule from T-20261220213446's review). Each settled
 // death schedules the arm's return RegenMs later on this fight's clock (DueRegens);
-// the world replants it at full HP and calls ArmRegenerated. Arms come back in
-// stage 1 only: the click into stage 2 cancels every pending return (wiki, Petrified
-// Regeneration: "this pattern will be cancelled"), and at stage 3 the world takes
-// every arm and petrified mob away (ClearArms).
+// the world replants it at full HP and calls ArmRegenerated. That 20 s return is
+// stage 1 only: the click into stage 2 cancels every pending one (wiki, Petrified
+// Regeneration: "this pattern will be cancelled"), stage 2 brings arms back with its
+// charges (below), and at stage 3 the world takes every arm and petrified mob away
+// (ClearArms).
 //
 // The ground flame (T-20261222193254): 8800117 Fury's Flame is the wiki's Arm Clap
 // ground fire, so it belongs to stage 1 only. It takes turns with the arm part of
@@ -32,7 +33,7 @@ namespace MushTown.Server;
 // with ArmPhaseMs of no flame, then the flame stands for FlameMs, and so on. It
 // goes by itself; leaving stage 1 takes it at once. Where it went, its WZ revive
 // target 8800120 (invisible) stays until the next flame. The map's six side
-// platforms stand exactly while 8800117 stands (user decision 2026-12-21; WZ has no
+// platforms stand while 8800117 stands, and in stage 2's charges (user decision 2026-12-21; WZ has no
 // visibility field for them — the official-hidden claim is unverified, the switch
 // is ours). MobSkill 201/175's Stone Wall (8800118, invisible) is planted once.
 // No attack can pick the flame, its remnant, the wall or a petrified mob; the last
@@ -56,8 +57,8 @@ namespace MushTown.Server;
 // whole side platforms hit, and the right middle one ends at 589, 19 px past the
 // WZ box from the arm's x of 10.
 //
-// The arm slam (T-20261222220526): in the arm part of stage 1 the arms hit the
-// ground every SlamGapMs, and each time the number of arms is drawn at random from
+// The arm slam (T-20261222220526): in the arm part of stage 1, and in stage 2 with
+// the arms its charges brought back, the arms hit the ground every SlamGapMs, and each time the number of arms is drawn at random from
 // SlamSizes (2, 3, 4, 6: the wiki's numbers; drawing them, the same one twice in a
 // row too, and the one gap are the user's choice of 2026-12-23, T-20261223194333:
 // the original runs a fixed order). The first one comes SlamFirstMs after the fight
@@ -69,13 +70,19 @@ namespace MushTown.Server;
 // 2026-12-23).
 //
 // The statues (stage 2 only: wiki, Destroyed Arm Patterns): the body's WZ MobSkill
-// 201/172 lists 8800111..8800115 twice each. The
-// skill is onlyFsm (the body calls it from its attack 2: cooltime 30000, delay 500),
-// gated on the body's HP <= 99%, an 11 s interval since the last cast, and fewer than
-// 5000 statues alive — and it can cast again (no summonOnce in WZ). StatueCastDue is
-// that call chain's clock; TryCastStatues is the gate. When the FSM picks attack 2 is
-// not in WZ: the selection rule below is ours (T-20261220213449 will own the body's
-// attack choice and must reuse this same entry, never a second summon path).
+// 201/172 lists 8800111..8800115 twice each. They step out as each charge below starts,
+// whatever the body's HP, and on no clock of their own (user 2026-12-23): WZ's own
+// gates of 201/172 (the body's HP <= 99%, an 11 s interval, 5000 alive) are not used.
+//
+// The Area Explosion (T-20261222220536, stage 2 only; wiki, Destroyed Arm Patterns):
+// the body charges and stands still; the first charge starts at the click into stage 2.
+// As a charge starts, arms come back with half their HP, random ones, up to two standing
+// (wiki; the user's research: they slam, never clap, and do not stack), the side
+// platforms stand, and the statues step out. The platforms go ChargePlatformsMs in
+// (video), the explosion comes ChargeMs in (WZ attackAfter; video) and takes
+// ExplosionDamagePct of the max HP and stuns whoever is in WZ's box around the body.
+// The next charge starts ChargeEveryMs after this one started. Stage 3 cuts a running
+// charge off.
 //
 // Before the body exists the fight waits (T-20261221213322, user decision 2026-12-21,
 // shortened to 1 s by T-20261221230603: the Eye fades on the ground 1 s, then the
@@ -96,13 +103,12 @@ public sealed class BossFight
     // nothing.
     public const int RegenPlayMs = 2000;
 
-    // The statues' call chain (WZ, body info/attack/2 + MobSkill 201/172): attack 2's
-    // cooltime and its callSkillWithData delay, then 201/172's own interval (seconds)
-    // and limit (statues alive at once; 5000 is never reached, it reads as unlimited).
-    public const int Attack2CooltimeMs = 30000;
-    public const int StatueCallDelayMs = 500;
-    public const int StatueIntervalMs = 11000;
-    public const int StatueLimit = 5000;
+    // Stage 2's Area Explosion (WZ body info/attack/3: attackAfter, cooltime, fixDamR; the platforms' time is the video's).
+    public const int ChargeMs = 19980;
+    public const int ChargePlatformsMs = 18000;
+    public const int ChargeEveryMs = 35000; // from one charge's start to the next: the 30 s animation + WZ cooltime 5000 (user 2026-12-23)
+    public const int ExplosionDamagePct = 99;
+    private const int ChargeArms = 2; // the arms a charge brings the field back up to
 
     // Stage 1's ground-flame cycle (user decision 2026-12-22, the videos agree): the
     // fight opens with the arm part for ArmPhaseMs, the flame then stands for FlameMs,
@@ -146,6 +152,9 @@ public sealed class BossFight
     public static bool InClapBox(float armX, float rowY, float x, float y) =>
         x >= armX - 580 && x <= armX + 580 && y >= rowY - 60 && y <= rowY; // 580, not WZ's 560: the whole platforms (wiki)
 
+    public static bool InExplosionBox(float bodyX, float bodyY, float x, float y) =>
+        x >= bodyX - 700 && x <= bodyX + 700 && y >= bodyY - 800 && y <= bodyY + 50;
+
     public const int FlameMobId = 8800117;
     public const int FlameDamagePct = 40;
     public const int FlameJudgeMs = 100;
@@ -179,10 +188,9 @@ public sealed class BossFight
     private readonly ArmSlot[] _arms;
     private readonly List<int> _pendingDowns = new(); // arm deaths not yet settled (this tick's)
     private readonly List<int> _statueUids = new();
-    private long _nextStatueCallMs = -1; // next attack-2 statue call on this clock (-1 = the attack-2 clock has not started)
-    private long _statueCallAtMs = -1; // a started call lands its gates this many ms in (-1 = none in flight)
-    private long _lastStatueCastMs; // when 201/172 last actually cast (the interval gate)
-    private bool _hasStatueCast;
+    private long _chargeStartMs = -1; // the clock moment the running charge started (-1 = none)
+    private long _nextChargeMs; // the clock moment of stage 2's next charge (0 = the first is due at once)
+    private bool _chargePlatforms; // the running charge's side platforms stand
     private long _flameSwitchAtMs = ArmPhaseMs; // the clock moment of the next flame change: it appears, or (while one stands) it goes
     private long _slamAtMs = SlamFirstMs; // the clock moment of this arm part's next slam
     private readonly List<(int Slot, int ArmUid, long HitAtMs)> _slams = new(); // started, not landed yet
@@ -296,6 +304,7 @@ public sealed class BossFight
         if (Stage == 1 && ArmsAlive == 0 && !AnyRegenerated && !AtOrBelow20(BodyHp))
         {
             Stage = 2;
+            _slamAtMs = NowMs; // stage 2's slam clock starts here (the arm part's one stood still or ran under the flame)
             return true;
         }
         return false;
@@ -313,9 +322,10 @@ public sealed class BossFight
         return due;
     }
 
-    // The world replanted slot's arm at full HP: the slot stands again and its
-    // petrified mob is gone with it. The first return also sets AnyRegenerated,
-    // which bars the stage-2 click for the rest of the fight.
+    // The world replanted slot's arm (full HP after its 20 s return, half HP when a
+    // charge brings it back): the slot stands again and its petrified mob is gone with
+    // it. The first return also sets AnyRegenerated, which bars the stage-2 click for
+    // the rest of the fight.
     public void ArmRegenerated(int slot, int armUid)
     {
         AnyRegenerated = true;
@@ -357,40 +367,60 @@ public sealed class BossFight
         _pendingDowns.Clear();
     }
 
-    // The one statue-summon entry: 201/172's three gates at the moment the body's
-    // attack 2 calls it — the body at or below 99% HP, at least StatueIntervalMs since
-    // the last cast, and fewer than StatueLimit statues alive. A cast that passes is
-    // remembered (its moment starts the interval); a refused call changes nothing.
-    public bool TryCastStatues(long nowMs, long bodyHp, int liveStatues)
+    // True from a charge's start to its explosion.
+    public bool Charging => _chargeStartMs >= 0;
+
+    // The side platforms stand: with the flame, or in a charge.
+    public bool PlatformsUp => FlameAlive || _chargePlatforms;
+
+    // The world's per-tick charge calls, each true once: a charge starts now.
+    public bool ChargeDue()
     {
-        if (BodyMaxHp <= 0) return false;
-        if (bodyHp * 100 > BodyMaxHp * 99) return false;
-        if (_hasStatueCast && nowMs - _lastStatueCastMs < StatueIntervalMs) return false;
-        if (liveStatues >= StatueLimit) return false;
-        _hasStatueCast = true;
-        _lastStatueCastMs = nowMs;
+        if (Stage != 2 || Charging || NowMs < _nextChargeMs) return false;
+        _chargeStartMs = NowMs;
+        _nextChargeMs = NowMs + ChargeEveryMs;
+        _chargePlatforms = true;
         return true;
     }
 
-    // The world's per-tick statue clock: true on the tick a cast passes its gates (the
-    // world plants the ten). The selection rule is OURS, not WZ (when the FSM picks
-    // attack 2 is server logic WZ does not carry; T-20261220213449 owns the body's
-    // attacks and must drive this same entry): stage 2's start opens the attack-2
-    // clock with a first call at once, then one call every Attack2CooltimeMs; each
-    // call is gated StatueCallDelayMs after it starts (callSkillWithData). Stage 2
-    // only (wiki): stage 3 casts nothing, the statues already out stay.
-    public bool StatueCastDue(int liveStatues)
+    // The running charge's platforms go now.
+    public bool ChargePlatformsOver()
     {
-        if (Stage != 2) return false;
-        if (_nextStatueCallMs < 0) _nextStatueCallMs = NowMs;
-        if (_statueCallAtMs < 0 && NowMs >= _nextStatueCallMs) _statueCallAtMs = NowMs + StatueCallDelayMs;
-        if (_statueCallAtMs < 0 || NowMs < _statueCallAtMs) return false;
-        _statueCallAtMs = -1;
-        _nextStatueCallMs = NowMs + Attack2CooltimeMs;
-        return TryCastStatues(NowMs, BodyHp, liveStatues);
+        if (!_chargePlatforms || NowMs - _chargeStartMs < ChargePlatformsMs) return false;
+        _chargePlatforms = false;
+        return true;
     }
 
-    // The standing ground flame 8800117 (0 = none: the platforms follow it), the
+    // It explodes now.
+    public bool ExplosionDue()
+    {
+        if (!Charging || NowMs - _chargeStartMs < ChargeMs) return false;
+        _chargeStartMs = -1;
+        return true;
+    }
+
+    // Stage 3 cuts the running charge off: no explosion, no platforms.
+    public void CancelCharge()
+    {
+        _chargeStartMs = -1;
+        _chargePlatforms = false;
+    }
+
+    // The down arms a starting charge brings back: random ones, until ChargeArms stand.
+    public List<int> ChargeArmSlots(Random rng)
+    {
+        var down = Enumerable.Range(0, _arms.Length).Where(i => _arms[i].Down).ToList();
+        var picked = new List<int>();
+        for (int want = ChargeArms - ArmsAlive; picked.Count < want && down.Count > 0;)
+        {
+            int at = rng.Next(down.Count);
+            picked.Add(down[at]);
+            down.RemoveAt(at);
+        }
+        return picked;
+    }
+
+    // The standing ground flame 8800117 (0 = none: the platforms stand with it), the
     // remnant 8800120 the last one left, and the stone wall.
     public int FlameUid { get; private set; }
     public bool FlameAlive => FlameUid != 0;
@@ -431,9 +461,9 @@ public sealed class BossFight
     public List<int> SlamWaveDue(Func<int, bool> bound, Random rng)
     {
         var picked = new List<int>();
-        if (Stage != 1 || FlameAlive || NowMs < _slamAtMs) return picked;
+        if (Stage == 3 || FlameAlive || NowMs < _slamAtMs) return picked;
         _slamAtMs += SlamGapMs;
-        if (NowMs + SlamHitMs > _flameSwitchAtMs) return picked; // it would land after the arm part's time
+        if (Stage == 1 && NowMs + SlamHitMs > _flameSwitchAtMs) return picked; // it would land after the arm part's time
         int want = SlamSizes[rng.Next(SlamSizes.Length)];
         var free = new List<int>();
         for (int i = 0; i < _arms.Length; i++)

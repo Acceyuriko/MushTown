@@ -283,6 +283,26 @@ public sealed class BossRoomClientTests
         Assert.AreEqual(hp, game.Chara.Hp);
     }
 
+    // The Area Explosion's share hit stuns (T-20261222220536; WZ: Stun 3 s); the other share hits do not, and active invincibility takes neither.
+    [TestMethod]
+    public void FixedHurt_WithStun_StunsTheLiving()
+    {
+        using var game = GameInTheFightRoom();
+        var fighter = TestGame.Get<CombatSession>(game, "_combat").Fighter;
+        TestGame.Call(game, "RefreshStats");
+        game.Chara!.Hp = (long)TestGame.Call(game, "MaxHpNow")!;
+        TestGame.Call(game, "ApplyFixedHurt", new FixedHurtEvent(Battle, 10));
+        Assert.AreEqual(0f, fighter.StunLeftMs);
+        fighter.ReviveInvincibleMs = 2000;
+        TestGame.Call(game, "ApplyFixedHurt", new FixedHurtEvent(Battle, 99, Stun: true));
+        Assert.AreEqual(0f, fighter.StunLeftMs);
+        fighter.ReviveInvincibleMs = 0;
+        long hp = game.Chara.Hp;
+        TestGame.Call(game, "ApplyFixedHurt", new FixedHurtEvent(Battle, 50, Stun: true));
+        Assert.IsTrue(game.Chara.Hp < hp);
+        Assert.IsTrue(fighter.Stunned); // how long: the status rules (PlayerStatusTests)
+    }
+
     // The last count: the other popup, and its OK goes to the lobby.
     [TestMethod]
     public void BattleMap_LastCount_OkGoesToTheLobby()

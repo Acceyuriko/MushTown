@@ -498,7 +498,7 @@ public partial class MushTownGame
             if (m.Mob == e.MobId) SyncBossLook(m);
     }
 
-    // The side platforms stand or go with the fight's flame (BossPlatformsEvent,
+    // The side platforms stand or go with the fight's flame and its charges (BossPlatformsEvent,
     // T-20261220213448): the foothold segments and their objs leave/return in the
     // map's live lists (MapSession.SetPlatforms). Someone standing on a platform
     // when it goes falls (the mover finds no ground under his feet) — with one
@@ -617,7 +617,9 @@ public partial class MushTownGame
     // the hit that killed it (two queues), and would replace die1, so the view would never go.
     private void ApplyMobAction(MobActionEvent e)
     {
-        if (_mobs.TryGetValue(e.Uid, out var m) && m.Hp > 0) m.SetAction(e.Action);
+        if (!_mobs.TryGetValue(e.Uid, out var m) || m.Hp <= 0) return;
+        if (e.Action == "stand") m.DropEffect(); // sent only when stage 3 cuts the Zakum body's charge off: the explosion's effect goes with it
+        m.SetAction(e.Action);
     }
 
     private readonly List<AreaWarningArt> _areaWarnings = new(); // the Zakum body's box and rocks on the ground (T-20261222220533)

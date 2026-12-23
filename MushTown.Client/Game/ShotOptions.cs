@@ -72,6 +72,7 @@ public sealed record ShotOptions
     public int Deaths { get; set; } = -1; // --deaths <0..5>: the death count of a boss battle map (-1: the room's own, 5)
     public bool Revive { get; set; } // --revive (with --screen death): the OK button is pressed after the death (the real Revive)
     public bool BossKill { get; set; } // --bosskill: the boss body of the battle map is summoned and killed, so the room is in its after-kill time
+    public int BossCharge { get; set; } = -1; // --bosscharge <ms>: the real fight of the battle map with all eight arms slain (stage 2), ms after its first charge started
     public bool Hit { get; set; } // --hit
     public bool Drop { get; set; } // --drop: swing until the first kill, show its drops
     public long Dmg { get; set; } // --dmg <n>: one posed floating damage number

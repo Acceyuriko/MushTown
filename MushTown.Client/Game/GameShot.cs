@@ -22,6 +22,7 @@ public partial class MushTownGame
             ApplyBossState(new BossStateEvent(_mapSession.Id, 0, 0));
         }
         if (_shot.BossKill) ShotKillBoss();
+        if (_shot.BossCharge >= 0) ShotBossCharge(_shot.BossCharge);
         foreach (var m in _mobs.Values)
             if (m.Spine == null) InitBodyWidth(m); // the shot poses skills before its first world draw
         if (_shot.EyeFade is { } eyePct && _mapSession.Reactors.Count > 0) // the staged eaten-Eye shadow (the live fade ticks in SacrificeShadow.Update)
@@ -871,6 +872,37 @@ public partial class MushTownGame
         world.Tick(1000, new() { (0, _mapSession.Id, _mover.X, _mover.Y) });
         world.SlayBossBody(_mapSession.Id);
         ApplyWorldFx(world);
+    }
+
+    // --bosscharge <ms>: stage 2 of the real fight. The body arrives, all eight arms are slain, the first charge starts on the next step, and the world, the mob art and
+    // the damage numbers run ms from there. The player stands at full HP where the map puts him, so the explosion finds him.
+    private void ShotBossCharge(int ms)
+    {
+        var world = _mapSession.Local!;
+        world.SummonBossBody(_mapSession.Id);
+        ShotTick(1000); // the body and its arms arrive
+        foreach (var m in _mobs.Values) m.Update(1f); // and finish their 1 s fade-in
+        foreach (int uid in world.ForceBossStage2(_mapSession.Id)) ApplyMobTake(uid);
+        RefreshStats();
+        Chara!.Hp = MaxHpNow();
+        ShotTick(100); // stage 2: the first charge starts
+        for (int left = ms; left > 0; left -= 100)
+        {
+            int step = Math.Min(100, left);
+            ShotTick(step);
+            _combat.Fighter.Tick(step); // the explosion's stun wears off
+            for (int art = step; art > 0; art -= 16) // in small steps: the body's events start the explosion's effects at their own times
+                foreach (var m in _mobs.Values) m.Update(Math.Min(16, art) / 1000f);
+            foreach (var n in _numbers) TreeUpdate.UpdateObject(n.Owner, step / 1000f);
+            PoolSweep.CollectDead(_numbers, _world, _numberPool);
+        }
+        var fight = world.FightOf(_mapSession.Id)!;
+        var body = _mobs[fight.BodyUid];
+        Console.WriteLine($"bosscharge {ms} ms: stage {fight.Stage}, platforms {(fight.PlatformsUp ? "up" : "down")}, arms {fight.ArmsAlive} " +
+                          $"[{string.Join(", ", _mobs.Values.Where(m => m.Mob is >= 8800103 and <= 8800110).Select(m => $"{m.Mob} {m.Hp}/{m.MaxHp} {m.Action}"))}], " +
+                          $"statues {fight.StatueUids.Count}, body {body.Action} {body.Spine!.Time * 1000:F0} ms, effect {body.EffectName ?? "none"}, " +
+                          $"player at {_mover.X:F0},{_mover.Y:F0} hp {Chara.Hp}/{MaxHpNow()}, stun {_combat.Fighter.StunLeftMs} ms");
+        SnapCamera();
     }
 
     // --aiticks <n>: n 100ms AI steps at the posed feet. Moves and respawns

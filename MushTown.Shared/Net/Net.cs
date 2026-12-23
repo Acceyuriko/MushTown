@@ -83,7 +83,7 @@ public static class Net
     public const byte BossState = 62; // server -> client: int map, int mobId, byte stage (0 = no fight on the map, else the boss body's phase 1/2/3), int leftMs, byte deaths (see BossStateEvent)
     public const byte BossPlatforms = 64; // server -> client (everyone): int map, byte shown (1 = the Zakum side platforms stand, 0 = they are gone: see BossPlatformsEvent)
     public const byte MobAction = 65; // server -> client (everyone): int uid, string action (that mob plays that action once: see MobActionEvent)
-    public const byte FixedHurt = 66; // server -> client (the one hit): int map, byte pct (a boss attack takes pct % of the max HP: see FixedHurtEvent)
+    public const byte FixedHurt = 66; // server -> client (the one hit): int map, byte pct, bool stun (a boss attack takes pct % of the max HP: see FixedHurtEvent)
     public const byte BossLeave = 67; // server -> client (the one sent out): int map (leave that boss battle map for its lobby: see BossLeaveEvent)
     public const byte AreaWarning = 68; // server -> client (everyone): int uid, string action, float x, float y (the picture that mob's action shows on the ground: see AreaWarningEvent)
     // A mob leaves the map without dying (Zakum stage 3 clears its arms, a regen takes its petrified mob away, the body's death clears the statues): int uid, int map. The mob-take rides its
@@ -703,9 +703,9 @@ public readonly record struct BossStateEvent(int Map, int MobId, int Stage, int 
 
 // The six side platforms of the Chaos Zakum map (18 foothold segments + their objs)
 // stand on this map or not (T-20261220213448, user decision 2026-12-21: normally
-// there are no side platforms; they appear only while the ground flame burns, i.e.
+// there are no side platforms; they appear while the ground flame burns, i.e.
 // while the Fury's Flame 8800117 stands, never for its remnant 8800120,
-// T-20261222193254). Sent when the flame is summoned or gone, when the fight ends,
+// T-20261222193254, and in stage 2's charges, T-20261222220536). Sent when the flame or a charge brings or takes them, when the fight ends,
 // and to a client entering the map mid-fight. WZ carries no visibility field for
 // them (permanent terrain there); this switch is ours.
 public readonly record struct BossPlatformsEvent(int Map, bool Shown) : IWorldEvent
@@ -759,8 +759,9 @@ public readonly record struct AreaWarningEvent(int Uid, string Action, float X, 
     public static AreaWarningEvent Decode(BinaryReader r) => new(r.ReadInt32(), r.ReadString(), r.ReadSingle(), r.ReadSingle());
 }
 
-// A boss attack that takes Pct % of the max HP landed on a player (T-20261222220526: the Zakum arm slam), sent only to him. Owner is that player (not on the wire).
-public readonly record struct FixedHurtEvent(int Map, int Pct, int Owner = 0) : IWorldEvent
+// A boss attack that takes Pct % of the max HP landed on a player (T-20261222220526: the Zakum arm slam), sent only to him. Stun: it also stuns him (the Zakum
+// explosion, T-20261222220536). Owner is that player (not on the wire).
+public readonly record struct FixedHurtEvent(int Map, int Pct, int Owner = 0, bool Stun = false) : IWorldEvent
 {
     byte IWorldEvent.Type => Net.FixedHurt;
 
@@ -770,9 +771,10 @@ public readonly record struct FixedHurtEvent(int Map, int Pct, int Owner = 0) : 
     {
         w.Write(Map);
         w.Write((byte)Pct);
+        w.Write(Stun);
     }
 
-    public static FixedHurtEvent Decode(BinaryReader r) => new(r.ReadInt32(), r.ReadByte());
+    public static FixedHurtEvent Decode(BinaryReader r) => new(r.ReadInt32(), r.ReadByte(), Stun: r.ReadBoolean());
 }
 
 // The boss room sends this player back to its lobby: the room's time is up, or he has no death count left for it. Sent only to him, again each step until he has

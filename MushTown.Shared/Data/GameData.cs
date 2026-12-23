@@ -202,7 +202,7 @@ public sealed class ObjItem
 }
 
 // The Chaos Zakum map's side platforms (T-20261220213448): its layer-5 footholds and objs. They stand only
-// while the fight's flame stands.
+// while the fight's flame stands, and in stage 2's charges.
 public static class ZakumPlatforms
 {
     public const int Map = 280030000;

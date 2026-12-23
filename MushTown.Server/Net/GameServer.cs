@@ -487,7 +487,7 @@ public sealed partial class GameServer : IDisposable
             {
                 var fight = _mobs.FightOf(map); // a fight already running: he also sees the body's phase (and whether its platforms stand)
                 Send(client, Net.Frame(_mobs.StateFor(new BossStateEvent(map, fight?.MobId ?? 0, fight?.Stage ?? 0), id)));
-                if (fight != null) Send(client, Net.Frame(new BossPlatformsEvent(map, fight.FlameAlive)));
+                if (fight != null) Send(client, Net.Frame(new BossPlatformsEvent(map, fight.PlatformsUp)));
             }
         }
     }

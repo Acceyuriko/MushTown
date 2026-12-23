@@ -311,14 +311,15 @@ public sealed class MobWorld
             {
                 Events.Raise(new BossStateEvent(fight.Map, fight.MobId, fight.Stage));
                 DespawnFightArms(fight);
+                if (fight.Charging) CancelCharge(fight);
             }
             else if (fight.SettleArmDeaths()) // the last arm down with the body above 20%: stage 2
                 Events.Raise(new BossStateEvent(fight.Map, fight.MobId, fight.Stage));
             foreach (int slot in fight.DueRegens()) RegenArm(fight, slot);
-            if (fight.StatueCastDue(fight.StatueUids.Count)) SummonStatues(fight); // the body's attack-2 statue calls (BossFight): stage 2 only
             if (fight.FlameOver) EndFlame(fight); // the ground flame's turn is over, or stage 1 is
             else if (fight.FlameDue) SummonFlame(fight);
             if (!fight.WallAlive) SummonStoneWall(fight);
+            TickCharge(fight); // after the flame's turn: a charge's platforms stand whatever it just did
             TickArmAttacks(fight);
             TickFlame(fight);
         }
@@ -548,6 +549,19 @@ public sealed class MobWorld
         var body = _lives.Single(m => m.Uid == FightOf(map)!.BodyUid);
         _mobs.Remove(body);
         Bury(body, new Random(7), 0, Progression.Beginner);
+    }
+
+    // The running fight's standing arms die outright, with what their death does: the next tick clicks stage 2 (shot staging). Returns the arms' uids.
+    public List<int> ForceBossStage2(int map)
+    {
+        var fight = FightOf(map)!;
+        var arms = _lives.Where(m => m.Map == map && fight.ArmSlotOf(m.Uid) >= 0).ToList();
+        foreach (var arm in arms)
+        {
+            _mobs.Remove(arm);
+            Bury(arm, new Random(7), 0, Progression.Beginner);
+        }
+        return arms.Select(a => a.Uid).ToList();
     }
 
     // Set one attacker's stacks on one mob outright (shot staging and tests): 0 clears them.
@@ -868,7 +882,7 @@ public sealed class MobWorld
     }
 
     // A fight is over (its body died, its room closed, or nobody in it has a death left). The altar stays used: only a new room summons again (TickRooms).
-    // Stage 0 is told, the side platforms go down with the flame, and the fight's arms, regens, statues, flame and wall go. The body is the caller's.
+    // Stage 0 is told, the side platforms go down, and the fight's arms, regens, statues, flame and wall go. The body is the caller's.
     private void EndFight(BossFight fight)
     {
         _bossFights.Remove(fight.Map);
@@ -946,11 +960,11 @@ public sealed class MobWorld
         fight.ClearArms();
     }
 
-    // A downed arm's regen time came: its petrified mob goes and the arm stands
-    // again at full HP where it fell. The regeneration opens with the rig's regen
+    // A downed arm's regen time came, or a charge brings it back (half HP): its petrified mob goes
+    // and the arm stands again where it fell. The regeneration opens with the rig's regen
     // action (arm_create: the 2 s white-flash shaping) instead of the idle fade-in —
     // the Spawn's FirstAction carries it to every client (T-20261222101454).
-    private void RegenArm(BossFight fight, int slot)
+    private void RegenArm(BossFight fight, int slot, int hpDivisor = 1)
     {
         var petrified = LiveByUid(fight.PetrifiedUidOf(slot));
         if (petrified != null) RemoveFightMob(petrified);
@@ -961,16 +975,18 @@ public sealed class MobWorld
         arm.Rooted = true;
         arm.FacingRight = ArmPlaces[slot].FacingRight;
         AddMob(arm);
+        arm.MaxHp /= hpDivisor;
+        arm.Hp = arm.MaxHp;
         fight.ArmRegenerated(slot, arm.Uid);
         FightSpawn(arm, arm.FacingRight, "regen");
     }
 
-    // The body's attack 2 called MobSkill 201/172 and its gates passed (BossFight.
-    // StatueCastDue): the listed ten statues (twice each) step onto the ground around
-    // it, at the project's offsets (WZ lists no fixedPos for 201/172). Repeatable —
-    // the next attack-2 call casts again. The statues never walk (Speed 0, like the
-    // arms): their data speed would wander them (Aggro 0) and the clients have no
-    // move action for the fly-only ones — the crash this fixes (T-20261222100913).
+    // A charge starts (BossFight): the ten statues of MobSkill 201/172 (twice each)
+    // step onto the ground around the body, at the project's offsets (WZ lists no
+    // fixedPos for 201/172). The next charge brings ten more. The statues never walk
+    // (Speed 0, like the arms): their data speed would wander them (Aggro 0) and the
+    // clients have no move action for the fly-only ones — the crash this fixes
+    // (T-20261222100913).
     private void SummonStatues(BossFight fight)
     {
         var data = _maps[fight.Map];
@@ -990,6 +1006,42 @@ public sealed class MobWorld
         }
     }
 
+    // Stage 2's Area Explosion (BossFight): a charge starts, its platforms go, it explodes.
+    private void TickCharge(BossFight fight)
+    {
+        if (fight.ChargeDue())
+        {
+            foreach (int slot in fight.ChargeArmSlots(Random.Shared)) RegenArm(fight, slot, hpDivisor: 2);
+            SummonStatues(fight);
+            Events.Raise(new BossPlatformsEvent(fight.Map, true));
+            PlayMobAction(fight.BodyUid, "attack4"); // the body's charge picture: its own events show the explosion
+        }
+        else if (fight.ChargePlatformsOver()) LowerPlatforms(fight.Map);
+        else if (fight.ExplosionDue())
+        {
+            var body = LiveByUid(fight.BodyUid)!;
+            foreach (var p in _tickPlayers)
+                if (p.map == fight.Map && BossFight.InExplosionBox(body.X, body.Y, p.x, p.y))
+                    Events.Raise(new FixedHurtEvent(fight.Map, BossFight.ExplosionDamagePct, p.id, Stun: true));
+        }
+    }
+
+    // Stage 3 came during a charge: the body lets it go.
+    private void CancelCharge(BossFight fight)
+    {
+        bool up = fight.PlatformsUp;
+        fight.CancelCharge(); // first: the drops fall only once the fight's platforms are down
+        if (up) LowerPlatforms(fight.Map);
+        PlayMobAction(fight.BodyUid, "stand");
+    }
+
+    // The side platforms go, and the drops on them fall.
+    private void LowerPlatforms(int map)
+    {
+        Events.Raise(new BossPlatformsEvent(map, false));
+        DropsFall(map);
+    }
+
     // The flame's and the wall's mobs: 201/162 summons 8800117 at its fixedPos
     // (-60, 70), a map-absolute point (the arms' reading), so the flame plants on the
     // ground under it; 201/175 has no fixedPos, so its wall plants at the summoning
@@ -998,7 +1050,7 @@ public sealed class MobWorld
     // statues; their data speed is for a walk graph they never join) and no attack
     // can pick them, and none hurts by its own touch: the flame burns by TickFlame,
     // the invisible ones (the wall, 8800120) hurt nobody. The map's side platforms
-    // stand exactly while 8800117 stands.
+    // stand while 8800117 stands, and in stage 2's charges.
     private const int FlameFixedX = -60;
     private const int FlameFixedY = 70;
     private const int StoneWallMobId = 8800118;
@@ -1021,13 +1073,12 @@ public sealed class MobWorld
         FightSpawn(flame);
     }
 
-    // The flame goes (its time is over, or stage 1 is): the platforms go with it and its
-    // WZ revive target takes its place.
+    // The flame goes (its time is over, or stage 1 is): the platforms go with it (but not into
+    // stage 2, whose charge keeps them) and its WZ revive target takes its place.
     private void EndFlame(BossFight fight)
     {
         var flame = LiveByUid(fight.FlameUid) ?? throw new InvalidDataException("the standing flame is not in the world");
         RemoveFightMob(flame);
-        Events.Raise(new BossPlatformsEvent(fight.Map, false));
         int reviveId = _assets.Mob(flame.MobId).Revive;
         var revived = Plant(_uids.NextMob(), reviveId, flame.Map, flame.X, flame.Y, _assets.Mob(reviveId));
         revived.Speed = 0;
@@ -1036,7 +1087,7 @@ public sealed class MobWorld
         revived.FacingRight = false;
         AddMob(revived);
         fight.FlameEnded(revived.Uid);
-        DropsFall(fight.Map);
+        if (fight.Stage != 2) LowerPlatforms(fight.Map); // into stage 2 they stay up: its first charge starts on this same tick
         FightSpawn(revived);
     }
 
@@ -1640,9 +1691,9 @@ public sealed class MobWorld
         return drop;
     }
 
-    // The ground a drop can rest on: the Zakum side platforms are there only while the fight's flame stands.
+    // The ground a drop can rest on: the Zakum side platforms are there only while the fight has them up.
     private List<FootholdItem> DropGround(int map) =>
-        map == ZakumPlatforms.Map && FightOf(map)?.FlameAlive != true
+        map == ZakumPlatforms.Map && FightOf(map)?.PlatformsUp != true
             ? _maps[map].Footholds.Where(f => f.Layer != ZakumPlatforms.Layer).ToList()
             : _maps[map].Footholds;
 

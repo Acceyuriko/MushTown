@@ -133,15 +133,16 @@ public class WorldEventsTests
         lock (log) return log.Count(l => l.StartsWith("bad message"));
     }
 
-    // A share hit (T-20261222220526): int map, byte pct, for the one hit only; the owner is not on the wire.
+    // A share hit (T-20261222220526): int map, byte pct, bool stun, for the one hit only; the owner is not on the wire.
     [TestMethod]
     public void FixedHurtEvent_RoundTrips_AndIsForTheOwner()
     {
         IWorldEvent e = new FixedHurtEvent(280030000, 100, 1);
         string hex = PayloadHex(e);
-        Assert.AreEqual(6 * 2, hex.Length);
+        Assert.AreEqual(7 * 2, hex.Length);
         Assert.AreEqual(1, e.Audience);
         Assert.AreEqual(new FixedHurtEvent(280030000, 100), FixedHurtEvent.Decode(Reader(hex)));
+        Assert.AreEqual(new FixedHurtEvent(280030000, 99, Stun: true), FixedHurtEvent.Decode(Reader(PayloadHex(new FixedHurtEvent(280030000, 99, 1, Stun: true)))));
     }
 
     // The boss room sends one player back: int map, to him alone; the owner is not on the wire.

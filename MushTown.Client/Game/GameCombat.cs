@@ -61,7 +61,7 @@ public partial class MushTownGame
         return false;
     }
 
-    // A boss attack that takes a share of the max HP (FixedHurtEvent: the Zakum arms' slam and clap): no DEF, no dodge, no shove, and Magic Guard pays none of it. Only the
+    // A boss attack that takes a share of the max HP (FixedHurtEvent: the Zakum arms' slam and clap, the body's explosion, which also stuns): no DEF, no dodge, no shove, and Magic Guard pays none of it. Only the
     // active invincibility (an invincible buff, or just revived in a boss room) blocks it: it goes through the passive one (the second after a touch) and starts none (HurtGuard).
     private void ApplyFixedHurt(FixedHurtEvent e)
     {
@@ -72,6 +72,7 @@ public partial class MushTownGame
         num.Text = dealt.ToString(); num.Skin = FloatingNumber.HurtSkin;
         num.X = _mover.X; num.Y = _mover.Y - 90;
         if (chara.Hp == 0) Die();
+        if (e.Stun) ApplyPlayerStatus(PlayerStatus.Stun); // does nothing on the dead
     }
 
     // Magic Guard: the share of a touch that MP pays (0 = the character does not have the skill).

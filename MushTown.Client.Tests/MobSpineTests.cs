@@ -133,6 +133,20 @@ public sealed class MobSpineTests
         Assert.AreEqual(0.5f, animator.Time, 1e-5f);
     }
 
+    // The Zakum body's explosion goes on through a bind (WZ: no stopByBind; the server still lands it), so its picture runs on; the bind's aura counts as always.
+    [TestMethod]
+    public void Bind_DoesNotStopTheZakumBodysCharge()
+    {
+        var (mob, animator) = Make();
+        mob.SetAction("attack4");
+        mob.Update(1f);
+        mob.SetBound(true);
+        Assert.AreEqual("06_attack_bust", animator.AnimationName);
+        mob.Update(5f);
+        Assert.AreEqual(6f, animator.Time, 1e-5f);
+        Assert.AreEqual(5000f, mob.BoundMs, 1e-3f);
+    }
+
     [TestMethod]
     public void PageAndSlots_FollowTheMobState()
     {

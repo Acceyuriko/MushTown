@@ -86,46 +86,95 @@ public sealed class ZakumBossFightTests
         Assert.AreEqual(3, late.Stage);
     }
 
-    // 201/172's gates (T-20261222100913): hp 99 (the body at or below 99%), the 11 s
-    // interval since the last cast, and the 5000 live-statue limit. A refused call
-    // starts no interval.
+    // Stage 2's charge (pure; T-20261222220536): the first one starts at the click into stage 2, its platforms go 18 s in, it explodes 19.98 s in, and the next one
+    // starts 35 s after this one did. Stage 1 has none.
     [TestMethod]
-    public void Fight_StatueCast_Gates()
-    {
-        var fight = new BossFight(Battle, Body, 42, armsAlive: 8, Pool);
-        Assert.IsFalse(fight.TryCastStatues(0, Pool, 0), "above 99%: no cast");
-        Assert.IsTrue(fight.TryCastStatues(0, Pool * 98 / 100, 0), "at or below 99%: cast");
-        Assert.IsFalse(fight.TryCastStatues(BossFight.StatueIntervalMs - 1, Pool * 98 / 100, 0), "inside the interval since the last cast");
-        Assert.IsTrue(fight.TryCastStatues(BossFight.StatueIntervalMs, Pool * 98 / 100, 0), "the interval over: cast again");
-        Assert.IsFalse(fight.TryCastStatues(BossFight.StatueIntervalMs * 2, Pool * 98 / 100, BossFight.StatueLimit), "at the live limit: no cast");
-        Assert.IsTrue(fight.TryCastStatues(BossFight.StatueIntervalMs * 2, Pool * 98 / 100, BossFight.StatueLimit - 1),
-            "one under the limit casts (the refused call at the limit started no interval)");
-    }
-
-    // The attack-2 statue-call clock (T-20261222100913): stage 1 never calls (no HP
-    // poll, whatever the body's HP); stage 2's start opens the clock, each call lands
-    // StatueCallDelayMs after it starts (callSkillWithData), then one every cooltime;
-    // stage 3 calls nothing (T-20261222193254).
-    [TestMethod]
-    public void Fight_StatueCalls_OnlyInStage2()
+    public void Fight_Charge_TimeOrder()
     {
         var fight = new BossFight(Battle, Body, 42, armsAlive: 1, Pool);
-        Assert.IsFalse(fight.StatueCastDue(0), "stage 1: no statue calls");
-        fight.ObserveBodyHp(Pool / 2); // 50%: stage 1, under the 99 line
         fight.TickClock(60000);
-        Assert.IsFalse(fight.StatueCastDue(0), "stage 1 still never calls");
+        Assert.IsFalse(fight.ChargeDue(), "stage 1 never charges");
         fight.ArmDown(0);
-        Assert.IsTrue(fight.SettleArmDeaths(), "stage 2 opens the attack-2 clock");
-        Assert.IsFalse(fight.StatueCastDue(0), "the first call is in flight");
-        fight.TickClock(BossFight.StatueCallDelayMs - 1);
-        Assert.IsFalse(fight.StatueCastDue(0), "the 500 ms delay has not run out");
+        Assert.IsTrue(fight.SettleArmDeaths());
+        Assert.IsTrue(fight.ChargeDue(), "at once");
+        Assert.IsTrue(fight.Charging && fight.PlatformsUp);
+        Assert.IsFalse(fight.ChargeDue(), "once");
+
+        fight.TickClock(BossFight.ChargePlatformsMs - 1);
+        Assert.IsFalse(fight.ChargePlatformsOver());
         fight.TickClock(1);
-        Assert.IsTrue(fight.StatueCastDue(0), "the first cast lands");
-        Assert.IsTrue(fight.ObserveBodyHp(Pool / 10)); // stage 3
-        fight.TickClock(BossFight.Attack2CooltimeMs);
-        Assert.IsFalse(fight.StatueCastDue(0), "stage 3 starts no call");
-        fight.TickClock(BossFight.StatueCallDelayMs);
-        Assert.IsFalse(fight.StatueCastDue(0), "and casts nothing");
+        Assert.IsTrue(fight.ChargePlatformsOver(), "18 s: the platforms go before the explosion");
+        Assert.IsFalse(fight.PlatformsUp);
+        Assert.IsFalse(fight.ChargePlatformsOver(), "once");
+        fight.TickClock(BossFight.ChargeMs - BossFight.ChargePlatformsMs - 1);
+        Assert.IsFalse(fight.ExplosionDue());
+        fight.TickClock(1);
+        Assert.IsTrue(fight.ExplosionDue(), "19.98 s");
+        Assert.IsFalse(fight.Charging);
+        Assert.IsFalse(fight.ExplosionDue(), "once");
+
+        fight.TickClock(BossFight.ChargeEveryMs - BossFight.ChargeMs - 1);
+        Assert.IsFalse(fight.ChargeDue());
+        fight.TickClock(1);
+        Assert.IsTrue(fight.ChargeDue(), "35 s after the first one's start");
+    }
+
+    // Stage 3 cuts the running charge off and starts no other.
+    [TestMethod]
+    public void Fight_Charge_CutOffByStage3()
+    {
+        var fight = new BossFight(Battle, Body, 42, armsAlive: 1, Pool);
+        fight.ArmDown(0);
+        fight.SettleArmDeaths();
+        Assert.IsTrue(fight.ChargeDue());
+        Assert.IsTrue(fight.ObserveBodyHp(Pool / 5));
+        fight.CancelCharge();
+        Assert.IsFalse(fight.Charging || fight.PlatformsUp);
+        fight.TickClock(60000);
+        Assert.IsFalse(fight.ExplosionDue(), "no explosion");
+        Assert.IsFalse(fight.ChargeDue(), "and no next charge");
+    }
+
+    // A charge brings random down arms back until two stand: they never pile up past two.
+    [TestMethod]
+    public void Fight_ChargeArms_NeverMoreThanTwoStand()
+    {
+        var fight = SlamFight();
+        for (int i = 0; i < 8; i++) fight.ArmDown(i);
+        fight.SettleArmDeaths();
+        var rng = new Random(7);
+        var first = fight.ChargeArmSlots(rng);
+        Assert.AreEqual(2, first.Distinct().Count());
+        foreach (int slot in first) fight.ArmRegenerated(slot, 200 + slot);
+        Assert.AreEqual(0, fight.ChargeArmSlots(rng).Count, "both stand: none comes");
+        fight.ArmDown(first[0]);
+        var one = fight.ChargeArmSlots(rng);
+        Assert.AreEqual(1, one.Count, "one was destroyed: one comes");
+        Assert.AreNotEqual(first[1], one[0], "not the one that stands");
+
+        var seen = new HashSet<int>();
+        var down = SlamFight();
+        for (int i = 0; i < 8; i++) down.ArmDown(i);
+        for (int i = 0; i < 100; i++) seen.UnionWith(down.ChargeArmSlots(rng));
+        Assert.AreEqual(8, seen.Count, "random among all eight");
+    }
+
+    // The arms a charge brought back slam by the arm part's rules (every 3.3 s from the click into stage 2; not while they shape), with no end of a part to stop at,
+    // and they never clap.
+    [TestMethod]
+    public void Fight_ChargeArms_SlamInStage2_AndDoNotClap()
+    {
+        var fight = SlamFight();
+        for (int i = 0; i < 8; i++) fight.ArmDown(i);
+        fight.TickClock(100000); // far past the arm part's time
+        fight.SettleArmDeaths();
+        fight.ArmRegenerated(4, 204);
+        fight.ArmRegenerated(5, 205);
+        long back = fight.NowMs;
+        var waves = Waves(fight, 10000);
+        CollectionAssert.AreEqual(new[] { back + 3300, back + 6600, back + 9900 }, waves.Select(w => w.At).ToArray());
+        Assert.IsTrue(waves.All(w => w.Uids.OrderBy(u => u).SequenceEqual(new[] { 204, 205 })), "both, whatever count is drawn");
+        Assert.AreEqual(0, Claps(fight, 60000).Count);
     }
 
     // A settled arm death comes back RegenMs later on the fight clock. Once one
@@ -655,11 +704,11 @@ public sealed class ZakumBossFightTests
         Assert.AreEqual(stage, fight.Stage);
         Assert.IsTrue(tick.MobTakes.Any(t => t.uid == flame.Uid), "the flame goes on the stage's own tick");
         Assert.IsFalse(fight.FlameAlive);
-        CollectionAssert.AreEqual(new[] { new BossPlatformsEvent(Battle, false) }, world.Events.Take<BossPlatformsEvent>().ToList());
+        CollectionAssert.AreEqual(new[] { new BossPlatformsEvent(Battle, stage == 2) }, world.Events.Take<BossPlatformsEvent>().ToList(), "into stage 2 its charge keeps them up");
 
         Run(world, 2500); // 250 s: two whole cycles
         Assert.IsFalse(All(world).Any(m => m.MobId == 8800117));
-        Assert.AreEqual(0, world.Events.Take<BossPlatformsEvent>().Count());
+        if (stage == 3) Assert.AreEqual(0, world.Events.Take<BossPlatformsEvent>().Count());
     }
 
     // The body's death ends the fight whole: the wall and the flame (700 ticks: it
@@ -704,9 +753,7 @@ public sealed class ZakumBossFightTests
         (world, body) = ArrivedFight(second);
         for (int id = 8800103; id <= 8800110; id++)
             KillAt(world, world.Lives.Single(m => m.MobId == id));
-        world.Tick(100, new()); // stage 2
-        body.Hp = Pool * 98 / 100;
-        Run(world, 6); // the statues step out
+        world.Tick(100, new()); // stage 2: the first charge, and its statues
         Assert.AreEqual(StatueExp, KillAt(world, world.Lives.First(m => m.MobId == 8800111)).Exp);
     }
 
@@ -723,13 +770,13 @@ public sealed class ZakumBossFightTests
         world.Tick(100, new());
         var fight = world.FightOf(Battle)!;
         Assert.AreEqual(2, fight.Stage);
-        Assert.AreEqual(0, fight.ArmsAlive);
+        Assert.AreEqual(2, fight.ArmsAlive, "the first charge brings two back at once");
         Assert.AreEqual(Pool, body.Hp, "arm deaths never touch the body's pool");
-        Assert.AreEqual(8, All(world).Count(m => m.MobId is >= 8800130 and <= 8800137), "eight petrified regens stand in their places");
+        Assert.AreEqual(6, All(world).Count(m => m.MobId is >= 8800130 and <= 8800137), "six petrified regens stand in their places");
         CollectionAssert.Contains(world.Events.Take<BossStateEvent>(), new BossStateEvent(Battle, Body, 2));
-        for (int i = 0; i < 200; i++) world.Tick(100, new());
-        Assert.AreEqual(0, fight.ArmsAlive, "the pending returns were cancelled");
-        Assert.IsFalse(world.Lives.Any(m => m.MobId is >= 8800103 and <= 8800110));
+        for (int i = 0; i < 700; i++) world.Tick(100, new()); // two more charges
+        Assert.AreEqual(2, fight.ArmsAlive, "the 20 s returns were cancelled, and the charges never go past two");
+        Assert.AreEqual(2, world.Lives.Count(m => m.MobId is >= 8800103 and <= 8800110));
         Assert.AreEqual(2, fight.Stage, "stage 2 runs until the body reaches 20%");
     }
 
@@ -758,26 +805,22 @@ public sealed class ZakumBossFightTests
         Assert.IsTrue(world.Lives.Any(m => m.Uid == body.Uid), "the body fights on");
     }
 
-    // The body's MobSkill 201/172 (T-20261222100913): not an hp-99 poll and not one-shot.
-    // Stage 1 never summons, whatever the HP; stage 2 (all arms down) opens the attack-2
-    // calls — first cast 500 ms in — and the statues stand still (Speed 0: the crash
-    // regression) and stay dead when slain.
+    // The body's MobSkill 201/172 (T-20261222100913): stage 1 never summons, whatever the HP; in stage 2 the ten step out as the first charge starts, the body at
+    // full HP too, and the statues stand still (Speed 0: the crash regression) and stay dead when slain.
     [TestMethod]
-    public void Statues_Mode2Attack2Calls_StandStillAndStayDead()
+    public void Statues_StepOutAsTheChargeStarts_StandStillAndStayDead()
     {
         using var assets = ZakumAssets();
         var (world, body) = ArrivedFight(assets);
-        body.Hp = Pool * 98 / 100; // under the 99 gate, but stage 1 has no statue calls
+        body.Hp = Pool * 98 / 100;
         for (int i = 0; i < 300; i++) world.Tick(100, new()); // 30 s in stage 1
         Assert.AreEqual(0, world.Lives.Count(m => m.MobId is >= 8800111 and <= 8800115), "stage 1: no statues (no HP poll)");
+        body.Hp = Pool; // full HP: the charge summons all the same
 
         for (int id = 8800103; id <= 8800110; id++)
             KillAt(world, world.Lives.Single(m => m.MobId == id));
-        world.Tick(100, new()); // the settle clicks stage 2
+        var statues = world.Tick(100, new()).Spawns.Where(s => s.Mob is >= 8800111 and <= 8800115).ToList(); // the settle clicks stage 2 and the charge starts
         Assert.AreEqual(2, world.FightOf(Battle)!.Stage);
-        Assert.AreEqual(0, world.Lives.Count(m => m.MobId is >= 8800111 and <= 8800115), "the first call lands 500 ms after stage 2 opens");
-        var statues = new List<MobWorld.Spawn>();
-        for (int i = 0; i < 6; i++) statues.AddRange(world.Tick(100, new()).Spawns.Where(s => s.Mob is >= 8800111 and <= 8800115));
         Assert.AreEqual(10, statues.Count);
         for (int id = 8800111; id <= 8800115; id++)
             Assert.AreEqual(2, statues.Count(s => s.Mob == id), $"statue {id} twice");
@@ -804,21 +847,127 @@ public sealed class ZakumBossFightTests
         Assert.AreEqual(9, world.Lives.Count(m => m.MobId is >= 8800111 and <= 8800115), "the slain statue stays slain");
     }
 
-    // In stage 2 with the body still over 99% the attack-2 calls cast nothing; the
-    // next call after the body crosses the line casts the ten.
+    // One charge in the world: the body plays its charge, the platforms come up, two arms come back with half HP; 18 s in the platforms go; 19.98 s in the explosion takes
+    // 99% and stuns everyone in WZ's box around the body, and nobody outside it, though the body is bound (WZ: no stopByBind); 35 s in the next charge starts. Each
+    // charge's start brings ten statues, the body at full HP.
     [TestMethod]
-    public void Statues_Above99InStage2_NoCastUntilTheLine()
+    public void World_Charge_PlatformsArmsExplosionAndTheNextOne()
     {
         using var assets = ZakumAssets();
-        var (world, body) = ArrivedFight(assets); // the body at full HP
+        var (world, body) = ArrivedFight(assets);
+        float x = body.X, y = body.Y;
+        var players = new List<(int id, int map, float x, float y)>
+        {
+            (1, Battle, x + 700, y), (2, Battle, x - 701, y), (3, Battle, x, y - 801), (4, Battle, x - 700, y - 800), (5, 1, x, y),
+        };
         for (int id = 8800103; id <= 8800110; id++)
             KillAt(world, world.Lives.Single(m => m.MobId == id));
-        world.Tick(100, new()); // stage 2
-        for (int i = 0; i < 10; i++) world.Tick(100, new()); // the first call lands and is refused
-        Assert.AreEqual(0, world.Lives.Count(m => m.MobId is >= 8800111 and <= 8800115), "above 99%: the call casts nothing");
-        body.Hp = Pool * 98 / 100;
-        for (int i = 0; i < 310; i++) world.Tick(100, new()); // the next call, a cooltime later
-        Assert.AreEqual(10, world.Lives.Count(m => m.MobId is >= 8800111 and <= 8800115), "under the line at the next call: the ten step out");
+        body.Statuses.Add(MobStatusKind.Bind, WzSkillData.ErdaNova, 60000);
+        world.Events.Take<BossPlatformsEvent>();
+        int Statues() => world.Lives.Count(m => m.MobId is >= 8800111 and <= 8800115);
+        var opening = world.Tick(100, players);
+        CollectionAssert.Contains(world.Events.Take<MobActionEvent>(), new MobActionEvent(body.Uid, "attack4"));
+        CollectionAssert.AreEqual(new[] { new BossPlatformsEvent(Battle, true) }, world.Events.Take<BossPlatformsEvent>().ToList());
+        var arms = opening.Spawns.Where(s => s.Mob is >= 8800103 and <= 8800110).ToList();
+        Assert.AreEqual(2, arms.Count);
+        Assert.IsTrue(arms.All(s => s.Hp == 5250000000L && s.MaxHp == 5250000000L && s.FirstAction == "regen"), "half of 10.5B, shaping anew");
+
+        var stuns = new List<FixedHurtEvent>();
+        void Step(int ticks)
+        {
+            for (int i = 0; i < ticks; i++)
+            {
+                world.Tick(100, players);
+                stuns.AddRange(world.Events.Take<FixedHurtEvent>().Cast<FixedHurtEvent>().Where(h => h.Stun)); // the arms' slams hurt without stun
+            }
+        }
+        Assert.AreEqual(10, Statues(), "the ten step out as the charge starts");
+        Step(179);
+        Assert.AreEqual(0, world.Events.Take<BossPlatformsEvent>().Count(), "17.9 s: still up");
+        Step(1);
+        CollectionAssert.AreEqual(new[] { new BossPlatformsEvent(Battle, false) }, world.Events.Take<BossPlatformsEvent>().ToList());
+        Step(19);
+        Assert.AreEqual(0, stuns.Count, "19.9 s: not yet");
+        Step(1);
+        CollectionAssert.AreEqual(new[] { new FixedHurtEvent(Battle, 99, 1, Stun: true), new FixedHurtEvent(Battle, 99, 4, Stun: true) }, stuns);
+        Assert.IsTrue(body.Statuses.Has(MobStatusKind.Bind), "it was bound all along");
+
+        world.Events.Take<MobActionEvent>();
+        var destroyed = world.Lives.First(m => m.MobId is >= 8800103 and <= 8800110);
+        KillAt(world, destroyed);
+        Step(149);
+        Assert.IsFalse(world.Events.Take<MobActionEvent>().Any(e => ((MobActionEvent)e).Uid == body.Uid), "34.9 s: no new charge");
+        Assert.AreEqual(1, world.FightOf(Battle)!.ArmsAlive, "the destroyed arm does not come back by itself");
+        Assert.AreEqual(10, Statues());
+        var second = world.Tick(100, players);
+        CollectionAssert.Contains(world.Events.Take<MobActionEvent>(), new MobActionEvent(body.Uid, "attack4"));
+        Assert.AreEqual(1, second.Spawns.Count(s => s.Mob is >= 8800103 and <= 8800110), "one comes: two stand again");
+        Assert.AreEqual(2, world.FightOf(Battle)!.ArmsAlive);
+        Assert.AreEqual(20, Statues(), "and ten more statues");
+        CollectionAssert.AreEqual(new[] { new BossPlatformsEvent(Battle, true) }, world.Events.Take<BossPlatformsEvent>().ToList());
+
+        stuns.Clear();
+        Step(200);
+        Assert.AreEqual(2, stuns.Count, "it explodes like the first");
+    }
+
+    // The charge's platforms go 18 s in: a drop on one falls to the floor.
+    [TestMethod]
+    public void World_Charge_DropsOnThePlatformsFallWhenTheyGo()
+    {
+        using var assets = LedgeAssets();
+        var (world, _) = ArrivedFight(assets);
+        for (int id = 8800103; id <= 8800110; id++)
+            KillAt(world, world.Lives.Single(m => m.MobId == id));
+        world.Tick(100, new()); // the charge starts
+        var drop = Mesos(world, 400, -50);
+        Run(world, 179);
+        Assert.AreEqual(-19f, DropY(world, drop.Uid), "17.9 s: the platform holds it");
+        Run(world, 1);
+        Assert.AreEqual(86f, DropY(world, drop.Uid), "18 s: it falls");
+    }
+
+    // Stage 2 comes while the ground flame stands: the platforms stay for the first charge, and so does what lies on them.
+    [TestMethod]
+    public void World_Charge_UnderTheFlame_DropsStayOnThePlatforms()
+    {
+        using var assets = LedgeAssets();
+        var (world, _) = ArrivedFight(assets);
+        Run(world, 700); // the flame stands
+        var drop = Mesos(world, 400, -19);
+        for (int id = 8800103; id <= 8800110; id++)
+            KillAt(world, world.Lives.Single(m => m.MobId == id));
+        world.Events.Take<BossPlatformsEvent>();
+        world.Tick(100, new()); // stage 2: the flame goes, the charge starts
+        Assert.AreEqual(2, world.FightOf(Battle)!.Stage);
+        Assert.IsFalse(All(world).Any(m => m.MobId == 8800117), "the flame is gone");
+        Assert.IsTrue(world.Events.Take<BossPlatformsEvent>().All(e => ((BossPlatformsEvent)e).Shown), "the platforms never go down");
+        Assert.AreEqual(-19f, DropY(world, drop.Uid));
+    }
+
+    // The body reaches 20% during a charge: no explosion, the platforms go, the body stands again.
+    [TestMethod]
+    public void World_Charge_Stage3CutsItOff()
+    {
+        using var assets = LedgeAssets();
+        var (world, body) = ArrivedFight(assets);
+        for (int id = 8800103; id <= 8800110; id++)
+            KillAt(world, world.Lives.Single(m => m.MobId == id));
+        var players = new List<(int id, int map, float x, float y)> { (1, Battle, body.X, body.Y) };
+        Run(world, 50, players);
+        var drop = Mesos(world, 400, -50);
+        Assert.AreEqual(-19f, drop.Y, "a charge's platform holds a drop");
+        world.Events.Take<MobActionEvent>();
+        world.Events.Take<BossPlatformsEvent>();
+        world.Events.Take<FixedHurtEvent>();
+
+        body.Hp = Pool / 5;
+        world.Tick(100, players);
+        CollectionAssert.AreEqual(new[] { new BossPlatformsEvent(Battle, false) }, world.Events.Take<BossPlatformsEvent>().ToList());
+        CollectionAssert.AreEqual(new IWorldEvent[] { new MobActionEvent(body.Uid, "stand") }, world.Events.Take<MobActionEvent>().ToArray());
+        Assert.AreEqual(86f, DropY(world, drop.Uid), "and the drop falls");
+        Run(world, 600, players);
+        Assert.AreEqual(0, world.Events.Take<FixedHurtEvent>().Count(), "no explosion");
     }
 
     // Stage 3 takes the arms only (the statues stay, the arms never regenerate), casts
@@ -830,16 +979,14 @@ public sealed class ZakumBossFightTests
         var (world, body) = ArrivedFight(assets);
         for (int id = 8800103; id <= 8800110; id++)
             KillAt(world, world.Lives.Single(m => m.MobId == id));
-        world.Tick(100, new()); // stage 2
-        body.Hp = Pool * 98 / 100; // under the 99 gate before the first call lands
-        for (int i = 0; i < 6; i++) world.Tick(100, new()); // the first cast lands
+        world.Tick(100, new()); // stage 2: the first charge, and its statues
         Assert.AreEqual(10, world.Lives.Count(m => m.MobId is >= 8800111 and <= 8800115), "first wave in stage 2");
         body.Hp = Pool / 5;
         world.Tick(100, new()); // stage 3
         Assert.AreEqual(3, world.FightOf(Battle)!.Stage);
         Assert.AreEqual(0, world.Lives.Count(m => m.MobId is >= 8800103 and <= 8800110), "the arms let go");
         Assert.AreEqual(10, world.Lives.Count(m => m.MobId is >= 8800111 and <= 8800115), "the statues fight on");
-        for (int i = 0; i < 310; i++) world.Tick(100, new()); // past the next 30 s call
+        for (int i = 0; i < 360; i++) world.Tick(100, new()); // past the next charge's time
         Assert.AreEqual(10, world.Lives.Count(m => m.MobId is >= 8800111 and <= 8800115), "stage 3 casts no new statue");
         for (int i = 0; i < 250; i++) world.Tick(100, new()); // past any regen: the arms never return
         Assert.AreEqual(0, world.Lives.Count(m => m.MobId is >= 8800103 and <= 8800110));
@@ -1373,9 +1520,9 @@ public sealed class ZakumBossFightTests
         Assert.IsTrue(counts.Zip(counts.Skip(1)).Any(p => p.First == p.Second), "the same number twice in a row");
     }
 
-    // Never more arms than can slam: a down arm and a bound one do not; with none left, or out of stage 1, nothing slams.
+    // Never more arms than can slam: a down arm and a bound one do not; with none left, or in stage 3, nothing slams.
     [TestMethod]
-    public void Slam_NeverMoreArmsThanCan_AndOnlyInStage1()
+    public void Slam_NeverMoreArmsThanCan_AndNotInStage3()
     {
         var fight = SlamFight();
         for (int i = 0; i < 5; i++) fight.ArmDown(i); // slots 5, 6 and 7 stand: arms 105, 106, 107

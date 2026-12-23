@@ -204,7 +204,11 @@ public sealed class MobArt : Component
                 EffectName = null;
             }
         }
-        if (Bound) { BoundMs += dt * 1000f; return; } // the bound mob stays on hit1 frame 0; only its aura loops on
+        if (Bound)
+        {
+            BoundMs += dt * 1000f;
+            if (Action != "attack4") return; // the bound mob stays on hit1 frame 0; only its aura loops on. A bind does not stop the Zakum body's explosion (WZ: no stopByBind), so that picture runs on
+        }
         if (Spine != null)
         {
             Spine.Update(dt);
