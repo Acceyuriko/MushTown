@@ -101,16 +101,21 @@ public sealed partial class GameServer : IDisposable
     // expiry. Judge and tick share the mob lock, so a swing and a step never
     // interleave mid-list.
     private const int TickMs = MobWorld.TickMs;
+    private const int RoundLogCount = 100;
 
     private async Task TickLoop(CancellationToken ct)
     {
         try
         {
             var clock = Stopwatch.StartNew();
-            long roomClock = 0; // the real time the boss rooms have been given: a step comes later than TickMs
+            long roomClock = 0; // the real time the boss rooms have been given: two steps are not always TickMs apart (a late one, then the ones that catch up)
+            var pacer = new RoundPacer(); // when each round starts
+            int rounds = 0, lateRounds = 0; // what the work of the rounds took, logged every RoundLogCount rounds
+            double workSumMs = 0, workMaxMs = 0;
             while (!ct.IsCancellationRequested)
             {
-                await Task.Delay(TickMs, ct);
+                await Task.Delay(pacer.NextWaitMs(clock.ElapsedMilliseconds), ct);
+                double startMs = clock.Elapsed.TotalMilliseconds;
                 lock (_mobLock)
                 {
                     ApplySavedRates();
@@ -151,6 +156,15 @@ public sealed partial class GameServer : IDisposable
                             w.Write(t.map);
                         }));
                 }
+                double workMs = clock.Elapsed.TotalMilliseconds - startMs; // the wait for the mob lock, the step and the sends
+                rounds++;
+                workSumMs += workMs;
+                workMaxMs = Math.Max(workMaxMs, workMs);
+                if (workMs > TickMs) lateRounds++;
+                if (rounds < RoundLogCount) continue;
+                _log($"server rounds: {rounds}, work avg {workSumMs / rounds:F1} ms, max {workMaxMs:F1} ms, over {TickMs} ms: {lateRounds}");
+                rounds = lateRounds = 0;
+                workSumMs = workMaxMs = 0;
             }
         }
         catch (OperationCanceledException)

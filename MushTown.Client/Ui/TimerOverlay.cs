@@ -73,3 +73,16 @@ public static class TimerOverlay
         gfx.Sb.Draw(text, new Vector2(x, y), ink);
     }
 }
+
+// A countdown over an item icon in a cell: the icon sits at its own size in the middle of the cell's Rect (as InvItem draws it).
+public sealed class CellTimer(Func<string> image, Func<SkillTimer> timer) : Component, IDrawable
+{
+    public void Draw(UiGfx gfx)
+    {
+        var t = timer();
+        if (!t.Active) return; // also the empty cell: its timer is none
+        var r = Owner.Get<Rect>()!.Screen;
+        var icon = gfx.Tex(image());
+        TimerOverlay.Draw(gfx, new Rectangle(r.X + (r.Width - icon.Width) / 2, r.Y + (r.Height - icon.Height) / 2, icon.Width, icon.Height), t);
+    }
+}

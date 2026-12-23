@@ -44,6 +44,7 @@ public sealed class CarryHand
     private int _lastId;
     private int _lastCell = -1;
     private double _lastMs = -DoubleMs * 2;
+    public Func<CharaSlot, ItemData, long, long, bool> Drink = Progression.UsePotion; // how a double-clicked potion is drunk: the game holds it to the map's potion cooldown
 
     public bool Empty => Kind == null;
 
@@ -222,7 +223,7 @@ public sealed class CarryHand
             return Progression.UseDamageSkinCoupon(chara, item) ? HandAct.SkinChanged : HandAct.None;
         if (item.VPoints != 0)
             return HandAct.VStoneOpen;
-        Progression.UsePotion(chara, item, maxHp, maxMp);
+        Drink(chara, item, maxHp, maxMp);
         return HandAct.Drank;
     }
 

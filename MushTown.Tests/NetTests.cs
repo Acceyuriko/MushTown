@@ -189,6 +189,12 @@ public sealed class NetTests
         }
         a.SendState(10000, 10, 20, Net.ActStand, 0, true);
         Assert.IsFalse(WaitTake(b).Faded, "a State without the flag: opaque again at once");
+        foreach (var (stunned, slowed) in new[] { (true, false), (false, true), (true, true), (false, false) }) // T-20261222220531: the head animations
+        {
+            a.SendState(10000, 10, 20, Net.ActStand, 0, true, stunned: stunned, slowed: slowed);
+            var seen = WaitTake(b);
+            Assert.AreEqual((stunned, slowed, false, false), (seen.Stunned, seen.Slowed, seen.Faded, seen.Dead));
+        }
     }
 
     // The server reads only the facing bit of the flags byte: a State that faces left and carries the see-through flag still swings left (the mob stands to the left; read as "faces right" the swing finds no one).

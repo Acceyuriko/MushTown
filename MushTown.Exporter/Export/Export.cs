@@ -34,7 +34,7 @@ public static partial class Export
             if (!ExportBossSpine(baseRoot, str, mobId, outDir, ui)) return false;
         foreach (int mobId in ZakumMobIds)
             if (!ExportMob(baseRoot, str, mobId, outDir, saved, includeMeta: true, ui: ui)) return false;
-        return ExportMobSkills(baseRoot, ZakumSpineIds.Concat(ZakumMobIds), outDir);
+        return ExportMobSkills(baseRoot, ZakumSpineIds.Concat(ZakumMobIds), outDir) && ExportPlayerStatus(baseRoot, outDir);
     }
 
     // The six Arcane Symbols only (T-20261114000523): assets/item/1712001..6.json + icons, no other step.
@@ -220,7 +220,7 @@ public static partial class Export
                 return;
             }
         }
-        if (!ExportMobSkills(baseRoot, ZakumSpineIds.Concat(ZakumMobIds), outDir))
+        if (!ExportMobSkills(baseRoot, ZakumSpineIds.Concat(ZakumMobIds), outDir) || !ExportPlayerStatus(baseRoot, outDir))
         {
             Environment.ExitCode = 1;
             return;

@@ -38,6 +38,7 @@ public partial class MushTownGame
     {
         CancelRopeLift(); // a rise stops where it is: the tombstone drops under it
         _combat.Hurt.Clear();
+        _combat.Fighter.ClearStatuses();
         _network.SendDied(); // the totems go for good and Ifrit hides: the server tells everyone
         _mapSession.Local?.SetDead(0, true); // the local world too (its gone events are applied by its next tick)
         _deathsAtDeath = _bossRoomNumbers?.Deaths ?? int.MaxValue;

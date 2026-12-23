@@ -25,6 +25,8 @@ public sealed class PeerArt : Component
     public byte Frame;
     public bool FacingRight;
     public bool Faded; // drawn see-through (the State flag: Ethereal Form)
+    public bool Stunned; // the State flags of the two head animations
+    public bool Slowed;
     public int Skin;
     public int Hair = ItemData.DefaultHair;
     public int Face = ItemData.DefaultFace;

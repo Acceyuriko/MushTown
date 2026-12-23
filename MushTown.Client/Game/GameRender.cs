@@ -41,6 +41,8 @@ public partial class MushTownGame
                 _effects.DrawBehindFx(SkillFx.LocalActor, _spriteBatch, _camera, _shot.NoFx, _mover.X, _mover.Y, PeerAt);
                 DrawAuraBehind(); // the aura layers with WZ z below 0 (Mana Overload's wings), behind the avatar
                 DrawAvatarFaded(OwnFaded, feetX, feetY, (x, y) => DrawAvatar(x, y, _mover.Action, _combat.Frame, _mover.FacingRight, chara, tint: HurtTint));
+                if (_combat.Fighter.Stunned) DrawStatusHead(PlayerStatus.Stun, centerX, feetY);
+                if (_combat.Fighter.Slowed) DrawStatusHead(PlayerStatus.Slow, centerX, feetY);
             }
             if (chara != null)
                 DrawName(centerX - _camera.X, feetY + NameDown - _camera.Y, _charaPlate.Name, _charaPlate.Plate);
@@ -69,6 +71,8 @@ public partial class MushTownGame
                     _effects.DrawBehindFx(r.Id, _spriteBatch, _camera, _shot.NoFx, _mover.X, _mover.Y, PeerAt);
                     centerX = DrawAvatarFaded(r.Faded, rx, ry, (x, y) => DrawPeer(x, y, Net.ActionName(r.Action), r.Frame, r.FacingRight,
                         r.Skin, r.Equips, r.CashWorn, r.Hair, r.Face));
+                    if (r.Stunned) DrawStatusHead(PlayerStatus.Stun, centerX, ry);
+                    if (r.Slowed) DrawStatusHead(PlayerStatus.Slow, centerX, ry);
                 }
                 int hpPct = PartyHpOf(r.Id);
                 if (hpPct >= 0)

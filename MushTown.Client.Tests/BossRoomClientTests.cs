@@ -63,7 +63,7 @@ public sealed class BossRoomClientTests
         return game;
     }
 
-    private static MushTownGame GameInBattleMap()
+    internal static MushTownGame GameInBattleMap()
     {
         var game = GameAtTown();
         game.EnterBossLobby(Zakum(game));

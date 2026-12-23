@@ -248,6 +248,7 @@ public class EquipDoubleClickTests
         var rig = Setup();
         using (rig.Game)
         {
+            TestGame.Get<MapSession>(rig.Game, "_mapSession").StandUp(0, new MapData()); // a drink reads the map's potion cooldown (none here)
             rig.Chara.Use = new Dictionary<int, int> { [ItemData.RedPotion] = 3 };
             rig.Chara.Hp = 1;
             Inventory.Ensure(rig.Chara);

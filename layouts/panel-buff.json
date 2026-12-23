@@ -1,7 +1,8 @@
 {
-  "_help": "The buff bar at the top right of the HUD: the live buff icons side by side, no frame and no padding. right = the right edge of the last icon (the bar grows to the left), top = the top edge of the icons. iconPitch = the distance from one icon to the next (32 is the icon width: they touch), maxCount = how many buffs the bar holds (the official maxCount is 10). The countdown on the icons is in panel-timer.json. The icon size (32) is an art size, it stays in the code.",
+  "_help": "The buff bar at the top right of the HUD: the live buff icons side by side, no frame and no padding. right = the right edge of the last icon (the bar grows to the left), top = the top edge of the icons. iconPitch = the distance from one icon to the next (32 is the icon width: they touch), maxCount = how many buffs the bar holds (the official maxCount is 10). The countdown on the icons is in panel-timer.json. The icon size (32) is an art size, it stays in the code. statusHeadUp = how far over the feet the head animation of Zakum's Stun (mushrooms) and Slow (spider web) is anchored; each picture hangs from there by its own WZ origin.",
   "right": 1357,
   "top": 5,
   "iconPitch": 32,
-  "maxCount": 10
+  "maxCount": 10,
+  "statusHeadUp": 68
 }

@@ -1538,6 +1538,32 @@ public sealed class ZakumBossFightTests
         Assert.IsTrue(world.Events.Take<FixedHurtEvent>().Any());
     }
 
+    // The server's rounds (T-20261222220531): a round is due 100 ms after the one before was due, so what slow rounds took is made up by the
+    // rounds after them, and the fight's clocks (100 ms a round: arm slam, ground flame, arm clap) stay on the real time.
+    [TestMethod]
+    public void Server_SlowRounds_AreMadeUp_AndSlamFlameAndClapKeepRealTime()
+    {
+        using var assets = ZakumAssets();
+        var (world, _) = ArrivedFight(assets);
+        var fight = world.FightOf(Battle)!;
+        long opened = fight.NowMs;
+        var pacer = new RoundPacer();
+        long real = 0, latest = 0;
+        var seen = new HashSet<string>();
+        for (int round = 1; round <= 800; round++) // 80 s: slams, then the flame at 70 s and its first claps
+        {
+            real += pacer.NextWaitMs(real);
+            world.Tick(100, new());
+            foreach (var action in world.Events.Take<MobActionEvent>()) seen.Add(((MobActionEvent)action).Action);
+            if (All(world).Any(m => m.MobId == 8800117)) seen.Add("flame");
+            latest = Math.Max(latest, real - (fight.NowMs - opened)); // how long after its game time this round's events go out
+            real += round % 10 == 0 ? 350 : 5; // every tenth round's work takes 3.5 rounds
+        }
+        CollectionAssert.IsSubsetOf(new[] { "skill1", "skill3", "flame" }, seen.ToList());
+        Assert.IsTrue(latest is >= 0 and <= 300, $"never later than one slow round: {latest} ms");
+        Assert.IsTrue(Math.Abs(real - 800 * 100) <= 350, $"80 s of rounds took {real} ms"); // waiting 100 ms after each round would take 112 s
+    }
+
     // Ticks the world to its first wave: the arms that started and the x of one of their circles.
     private static (List<int> Uids, float X) FirstWave(MobWorld world)
     {

@@ -157,7 +157,11 @@ public sealed class PlayerMover : Component
             if (Ground != null)
                 Vx = Input.Down ? 0 : dir * Input.Walk; // held Down pins the feet: prone
             else
-                Vx = Math.Clamp(Vx + dir * AirAccel * dt, -Input.Walk, Input.Walk);
+            {
+                // momentum up to the base walk speed stays: a Slow (a lower Input.Walk) does not shorten a knock
+                float cap = Math.Max(Input.Walk, Math.Min(Math.Abs(Vx), WalkSpeed));
+                Vx = Math.Clamp(Vx + dir * AirAccel * dt, -cap, cap);
+            }
             float rawX = X + Vx * dt;
             nx = Math.Clamp(rawX, Map.Info.VrLeft, Map.Info.VrRight);
             nx = SceneMath.StopBeforeWall(Map.Footholds, X, nx, Y, WalkStepUp); // a cliff or a step is a wall: the feet stop in front of it

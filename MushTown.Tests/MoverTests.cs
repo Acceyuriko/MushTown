@@ -538,6 +538,31 @@ public sealed class MoverTests
         Assert.AreEqual("walk1", m.Action);
     }
 
+    // A Slow cuts the walk speed (PlayerInput.Walk), not how far a hit throws the feet; a jump taken while slowed stays slow.
+    [TestMethod]
+    public void Knock_GoesAsFarWhileTheWalkIsSlowed()
+    {
+        var map = TestMap();
+        var slow = new PlayerInput { Walk = PlayerMover.WalkSpeed / 2, Jump = PlayerMover.JumpV0 };
+        float Knocked(PlayerInput input)
+        {
+            var m = Mover(map, 300, 300);
+            m.Knock(1);
+            m.Input = input;
+            for (int i = 0; i < 120 && m.Ground == null; i++) m.Update(Dt);
+            Assert.IsNotNull(m.Ground);
+            return m.X - 300;
+        }
+        Assert.AreEqual(Knocked(Input()), Knocked(slow));
+
+        var jump = Mover(map, 300, 300);
+        jump.Input = slow with { Dir = 1, JumpHeld = true };
+        jump.Update(Dt); // takes off
+        jump.Update(Dt);
+        Assert.IsNull(jump.Ground);
+        Assert.AreEqual(PlayerMover.WalkSpeed / 2, jump.Vx);
+    }
+
     [TestMethod]
     public void Knock_PlayerCanJumpRightAfterLanding()
     {

@@ -44,6 +44,7 @@ public partial class MushTownGame
     // fired; the conditions stay here (the old per-key branches, id-keyed).
     private void CastSkill(int id)
     {
+        if (_combat.Fighter.Stunned) return; // no skill from a key, a macro or a toggle while stunned
         if (_wzSkills.TryGetValue(id, out var blink) && blink.Traits.HasFlag(SkillTraits.Blink)) // no skill id in the branch: the trait says it
         {
             CastBlink(blink);
@@ -105,6 +106,7 @@ public partial class MushTownGame
     // Teleport Mastery (a passive, always on) strikes at the landing: see CastTeleportMastery.
     private void CastTeleport(WzSkillData wz)
     {
+        if (_combat.Fighter.Slowed) return; // Slow stops the movement skills (WZ limitMoveSkill): this, Blink, Rope Lift, Mana Wave
         var (horizontal, vertical) = WzSkillStats.TeleportReach(_wzSkills); // Teleport's distances plus Teleport Boost's
         var land = TeleportRules.ForKeys(_mapSession.Map, _mover.X, _mover.Y, _upNow, _downNow, _dirNow, horizontal, vertical);
         if (land is not { } to || !TryPayWzSkill(wz)) return;
@@ -113,7 +115,7 @@ public partial class MushTownGame
         SpawnCastFx(wz.SkillId, _mover.X, _mover.Y, _mover.FacingRight);
         if (_network.Client != null && _network.Client.Connected)
         {
-            _network.SendState(_mapSession.Id, _mover.X, _mover.Y, Net.ActionCode(_mover.Action), (byte)_combat.Frame, _mover.FacingRight, OwnFaded, _combat.Death.Dead);
+            _network.SendState(_mapSession.Id, _mover.X, _mover.Y, Net.ActionCode(_mover.Action), (byte)_combat.Frame, _mover.FacingRight, OwnFaded, _combat.Death.Dead, _combat.Fighter.Stunned, _combat.Fighter.Slowed);
             _network.SendSkillCast(wz.SkillId, 0);
         }
         if (WzLv(_wzSkills[WzSkillData.TeleportMastery]) > 0) CastTeleportMastery();
@@ -126,6 +128,7 @@ public partial class MushTownGame
     // saved as this skill's effect; the server learns the new place first (the others see the effect there).
     private void CastBlink(WzSkillData wz)
     {
+        if (_combat.Fighter.Slowed) return;
         if (_mover.Ground == null && _mover.Climb == null)
         {
             if (!_air.CanFloat) return;
@@ -143,7 +146,7 @@ public partial class MushTownGame
         SpawnCastFx(wz.SkillId, _mover.X, _mover.Y, _mover.FacingRight);
         if (_network.Client != null && _network.Client.Connected)
         {
-            _network.SendState(_mapSession.Id, _mover.X, _mover.Y, Net.ActionCode(_mover.Action), (byte)_combat.Frame, _mover.FacingRight, OwnFaded, _combat.Death.Dead);
+            _network.SendState(_mapSession.Id, _mover.X, _mover.Y, Net.ActionCode(_mover.Action), (byte)_combat.Frame, _mover.FacingRight, OwnFaded, _combat.Death.Dead, _combat.Fighter.Stunned, _combat.Fighter.Slowed);
             _network.SendSkillCast(wz.SkillId, 0);
         }
     }
@@ -177,7 +180,7 @@ public partial class MushTownGame
     // the fastest fall (px per second); time 5 is seconds. w 180 is not used.
     private void UpdateManaWave(bool freshAlt, bool up)
     {
-        if (!freshAlt || _mover.Climb != null || _combat.Fighter.AttackLock > 0 || !_wzSkills.TryGetValue(WzSkillData.ManaWave, out var wave)) return;
+        if (!freshAlt || _mover.Climb != null || _combat.Fighter.AttackLock > 0 || _combat.Fighter.Slowed || !_wzSkills.TryGetValue(WzSkillData.ManaWave, out var wave)) return;
         if (up)
         {
             if (!_air.CanBoost || !TryPayWzSkill(wave)) return;
@@ -334,15 +337,21 @@ public partial class MushTownGame
         if (_network.Client != null && _network.Client.Connected) _network.SendSkillCast(wz.SkillId, 0);
     }
 
-    // A status was put on the character: the shield blocks it when it has a layer and the MP (no game caller yet: no status exists; the
-    // shots and the tests call it). A block plays the block art here and on the other screens, pays 2% of the max MP and spends a layer.
+    // The shield alone blocks a status when it has a layer and the MP (the shots and the tests call it; a status of the game goes through
+    // ApplyPlayerStatus). A block plays the block art (ShowBlock), pays 2% of the max MP and spends a layer.
     private bool BlockStatus()
     {
         var wz = _wzSkills[WzSkillData.ElementalAdaptation];
         if (_save?.Slots[_slot] is not { } chara || !_combat.Fighter.TryBlockStatus(chara, wz, WzLv(wz), (int)MaxMpNow(), CharaPassives(), Skip())) return false;
+        ShowBlock(wz);
+        return true;
+    }
+
+    // The shield's block art, here and on the other screens.
+    private void ShowBlock(WzSkillData wz)
+    {
         SpawnBlockFx(wz, _mover.X, _mover.Y, _mover.FacingRight);
         if (_network.Client != null && _network.Client.Connected) _network.SendSkillCast(wz.SkillId, Net.BlockPct);
-        return true;
     }
 
     // The level of a WZ skill the character stands at: 0 when the character's job does not have it; a V skill stands at the level of its V Matrix node (0: it cannot be cast, SkillCost.Pay), any other at its effective level (LevelAt: a combatOrders skill stands at 31 while Decent Combat Orders' node has a level, so its MP/cooldown read the same level the tooltip shows).

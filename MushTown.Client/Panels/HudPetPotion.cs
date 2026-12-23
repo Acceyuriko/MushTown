@@ -44,7 +44,7 @@ public partial class MushTownGame
         int id = PetPotion.Of(chara, hp);
         if (id == 0 || !_items.TryGetValue(id, out var item) || !PetPotion.Under(chara, hp, maxHp, maxMp)) return;
         if (_petPotionAt.TryGetValue(id, out double at) && _timeMs < at) return;
-        if (!Progression.UsePotion(chara, item, maxHp, maxMp)) return; // none left in the bag, or the pool is full
+        if (!DrinkPotion(chara, item, maxHp, maxMp)) return; // none left in the bag, the pool is full, or the map's potion cooldown runs
         _petPotionAt[id] = _timeMs + PetPotion.CooldownMs;
     }
 }

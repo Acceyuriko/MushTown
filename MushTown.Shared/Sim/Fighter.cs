@@ -1,5 +1,11 @@
 namespace MushTown.Shared;
 
+// The abnormal statuses a boss puts on a player (Zakum, T-20261222220531; the only two the wiki names).
+// Stun: MobSkill 123 level 3 (WZ time = 3): no walk, jump, ladder, portal, attack or skill; potions can still be drunk.
+// Slow: MobSkill 126 level 18 (WZ time = 4, limitMoveSkill = 1, x = 50): no movement skill (Teleport, Blink, Mana Wave, Rope Lift), and
+// the walk speed is x % of the base walk speed (PlayerMover.WalkSpeed), whatever speed the character has; the jump does not change.
+public enum PlayerStatus { Stun, Slow }
+
 // Combat clocks: the swing lock, skill cooldowns, the timed buffs (Epic Adventure), the toggle skills that are on (Inferno Aura)
 // and the Infinity and Arcane Aim timers. Moved from the Client in S3, behavior kept.
 // Held directly like SkillCost (never added to an object): the Client calls
@@ -18,6 +24,15 @@ public sealed class Fighter : Component
     public int StatusShield; // Elemental Adaptation's layers left: each blocks one abnormal status (no timer, only the cast gives them; the last one spent starts the cooldown)
     public int ArcaneStacks; // Arcane Aim's stacks on the player: each adds damage % (0 when the skill is not learned or the time ran out)
     public Dictionary<int, (float LeftMs, float TotalMs)> TimedBuffs = new(); // the timed self buffs that run (SkillTraits.TimedBuff: Epic Adventure): the time left and the whole time, by skill id; a buff is removed when its time is up
+
+    public const int StunMs = 3000;
+    public const int SlowMs = 4000;
+    public const int SlowWalkPct = 50;
+    public float StunLeftMs; // ms left of each status (0 = not on)
+    public float SlowLeftMs;
+    public bool Stunned => StunLeftMs > 0;
+    public bool Slowed => SlowLeftMs > 0;
+    public float PotionLeftMs; // ms left of the map's potion cooldown (DrinkPotion)
 
     private bool AnyTimedBuff(SkillTraits flag) => TimedBuffs.Keys.Any(id => SkillRegistry.Default.Find(id)!.Traits.HasFlag(flag));
 
@@ -70,6 +85,20 @@ public sealed class Fighter : Component
         ArcaneStacks = 0;
         _arcaneMs = 0;
         ReviveInvincibleMs = 0;
+        ClearStatuses();
+        PotionLeftMs = 0;
+    }
+
+    // Death takes the statuses off.
+    public void ClearStatuses() => StunLeftMs = SlowLeftMs = 0;
+
+    // Drinks one potion under the map's potion cooldown (WZ consumeItemCoolTime; cooldownMs is 0 on a map without it): while it runs
+    // nothing is drunk, and a drink starts it. HP and MP potions share it, and the pets' drinks are held by it too.
+    public bool DrinkPotion(CharaSlot chara, ItemData item, long maxHp, long maxMp, int cooldownMs)
+    {
+        if (PotionLeftMs > 0 || !Progression.UsePotion(chara, item, maxHp, maxMp)) return false;
+        PotionLeftMs = cooldownMs;
+        return true;
     }
 
     // The user's rule (2026-12-04): a swing drops every buff and every toggle skill, the cast of a buff and the switch on or off of a toggle alike (nothing changes, no MP, no cooldown, no pose, no effect).
@@ -164,14 +193,14 @@ public sealed class Fighter : Component
     }
 
     // The one entry an abnormal status asks before it is put on the player: false = it was blocked (nothing is put on); true = it goes on,
-    // and ms is the time it really lasts. The order is Will of Erda's immunity (no shield layer is spent), then Elemental Adaptation's
-    // shield (TryBlockStatus), then the status resistance cut (StatDisplay.StatusReductionPct: the share the panel shows, not a chance).
-    // This entry keeps no list (no player status exists yet: IStatusEffect).
-    public bool TryApplyStatus(int statusResistance, int baseMs, CharaSlot chara, WzSkillData? shieldWz, int shieldLv, int maxMp, out int ms, PassiveValues passives = default)
+    // and ms is the time it really lasts (the caller sets StunLeftMs or SlowLeftMs). The order is active invincibility and Will of Erda's
+    // immunity (no shield layer is spent), then Elemental Adaptation's shield (TryBlockStatus), then the status resistance cut
+    // (StatDisplay.StatusReductionPct: the share the panel shows, not a chance).
+    public bool TryApplyStatus(int statusResistance, int baseMs, CharaSlot chara, WzSkillData? shieldWz, int shieldLv, int maxMp, out int ms, PassiveValues passives = default, CooldownSkip skip = default)
     {
         ms = 0;
-        if (StatusImmune || ReviveInvincibleMs > 0) return false;
-        if (shieldWz != null && TryBlockStatus(chara, shieldWz, shieldLv, maxMp, passives)) return false;
+        if (StatusImmune || Invincible) return false;
+        if (shieldWz != null && TryBlockStatus(chara, shieldWz, shieldLv, maxMp, passives, skip)) return false;
         ms = baseMs * (100 - StatDisplay.StatusReductionPct(statusResistance)) / 100;
         return true;
     }
@@ -193,6 +222,9 @@ public sealed class Fighter : Component
     {
         AttackLock = Math.Max(0, AttackLock - dtMs);
         ReviveInvincibleMs = Math.Max(0, ReviveInvincibleMs - dtMs);
+        StunLeftMs = Math.Max(0, StunLeftMs - dtMs);
+        SlowLeftMs = Math.Max(0, SlowLeftMs - dtMs);
+        PotionLeftMs = Math.Max(0, PotionLeftMs - dtMs);
         foreach (int id in Cooldowns.Keys.ToList())
             Cooldowns[id] = Math.Max(0, Cooldowns[id] - dtMs);
         foreach (int id in TimedBuffs.Keys.ToList())

@@ -183,9 +183,12 @@ public partial class MushTownGame
     private string IconOn(int cell) =>
         SlotTarget(cell) is { } target && Held != target ? TargetArt(target) : "";
 
-    // The countdown of the skill on a cell: none for an item, a macro or an action, and none while the skill is in hand.
+    // The countdown of the skill on a cell, or of the potion cooldown on a potion: none for a macro or an action, and none while the thing is in hand.
     private SkillTimer TimerOn(int cell) =>
-        SlotTarget(cell) is { Kind: BindKind.Skill } target && Held != target ? TimerOf(target.Id) : default;
+        SlotTarget(cell) is not { } target || Held == target ? default
+        : target.Kind == BindKind.Skill ? TimerOf(target.Id)
+        : target.Kind == BindKind.Item ? PotionTimer(target.Id)
+        : default;
 
     // Art on demand: the strip binds live, so the icon of a new target may not
     // be in the cache yet. The component cannot add to it, the game can.
@@ -210,6 +213,18 @@ public partial class MushTownGame
     private int ItemOn(int cell) =>
         SlotTarget(cell) is { Kind: BindKind.Item } target && _items.ContainsKey(target.Id) ? target.Id : 0;
 
+    // The map's potion cooldown in ms (WZ consumeItemCoolTime is seconds; 0 on a map without it).
+    private int PotionCooldownMs => _mapSession.Map.Info.ConsumeItemCoolTime * 1000;
+
+    private bool DrinkPotion(CharaSlot chara, ItemData item, long maxHp, long maxMp) =>
+        _combat.Fighter.DrinkPotion(chara, item, maxHp, maxMp, PotionCooldownMs);
+
+    // The countdown on a potion's cell (quick slot, bag, pet auto-potion box): the potion cooldown; none on another item.
+    internal SkillTimer PotionTimer(int itemId) =>
+        _items.TryGetValue(itemId, out var item) && (PetPotion.Heals(item, true) || PetPotion.Heals(item, false))
+            ? new SkillTimer(_combat.Fighter.PotionLeftMs, PotionCooldownMs)
+            : default;
+
     // An Item target drinks its potion while the key is held.
     private void ItemHeld(bool canDrink)
     {
@@ -223,6 +238,6 @@ public partial class MushTownGame
         var chara = _save?.Slots[_slot];
         if (chara == null || (!_hand.Empty && !_hand.IsWorn)) return; // the bag hand owns the next click; a worn piece or skin in hand never blocked the key
         if (!_items.TryGetValue(id, out var item)) return;
-        Progression.UsePotion(chara, item, MaxHpNow(), MaxMpNow());
+        DrinkPotion(chara, item, MaxHpNow(), MaxMpNow());
     }
 }

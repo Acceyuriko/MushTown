@@ -225,7 +225,8 @@ public partial class MushTownGame
     private long MaxMpNow() => _stats.IntValue(StatKey.MAX_MP);
     private double OwnDef() => _stats.Value(StatKey.DEF);
     private int OwnKnockbackResistance() => (int)_stats.IntValue(StatKey.KNOCKBACK_RESISTANCE);
-    private float OwnWalk() => (float)_stats.DoubleValue(StatKey.SPEED);
+    // Slowed: a share of the base walk speed, whatever speed the character has (Fighter.SlowWalkPct).
+    private float OwnWalk() => _combat.Fighter.Slowed ? PlayerMover.WalkSpeed * Fighter.SlowWalkPct / 100f : (float)_stats.DoubleValue(StatKey.SPEED);
     private float OwnJump() => (float)_stats.DoubleValue(StatKey.JUMP);
     private bool HasWeapon() => _hasWeapon;
 

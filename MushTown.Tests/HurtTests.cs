@@ -118,4 +118,21 @@ public class HurtTests
         fighter.Reset(); // another character enters the game
         Assert.IsFalse(fighter.Invincible);
     }
+
+    // T-20261222220531: a skill's active invincibility (Ethereal Form, the see-through buff) stops a status too.
+    [TestMethod]
+    public void SkillInvincibility_StopsAStatus()
+    {
+        var chara = new CharaSlot { Level = 200, Hp = 5000, Mp = 700 };
+        var ethereal = new WzSkillData { SkillId = WzSkillData.EtherealForm, MaxLevel = 30, Kind = WzSkillData.KindBuff, VSkill = true, NotIncBuffDuration = true };
+        ethereal.Common["hpCon"] = SkillFormula.Levels("1000", 30);
+        ethereal.Common["time"] = SkillFormula.Levels("3", 30);
+        var fighter = new Fighter();
+        fighter.TryCastTimedBuff(new SkillCost(), chara, ethereal, 30);
+        Assert.IsTrue(fighter.Invincible);
+        Assert.IsFalse(fighter.TryApplyStatus(0, Fighter.SlowMs, chara, null, 0, 0, out _));
+        fighter.Tick(3000);
+        Assert.IsTrue(fighter.TryApplyStatus(0, Fighter.SlowMs, chara, null, 0, 0, out int ms));
+        Assert.AreEqual(4000, ms);
+    }
 }

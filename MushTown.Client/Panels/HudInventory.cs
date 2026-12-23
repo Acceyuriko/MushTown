@@ -508,6 +508,7 @@ public partial class MushTownGame
                 : null;
             o.Add(new InvItem(() => count() == 0 ? "" : ItemImage(ItemId(itemKind, index())), paint: paint));
         }
+        if (itemKind == "use") o.Add(new CellTimer(() => ItemImage(liveId()), () => PotionTimer(liveId()))); // the potion cooldown over a potion
         var number = new GameObject { NoHit = true }; // always added: the cell content and the scroll row are read when it draws
         number.Add(new Rect(new Rectangle(
             _invLay.Get("countItemX", 0), _invLay.Get("countItemY", 28),

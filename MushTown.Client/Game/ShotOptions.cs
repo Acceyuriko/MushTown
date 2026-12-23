@@ -96,6 +96,8 @@ public sealed record ShotOptions
     public int OtherFx { get; set; } = 100; // --otherfx <0..100>: the opacity of the other players' skill effects
     public bool PeerFx { get; set; } // --peerfx: another player beside the caster casts the same --skill at the same moment
     public bool NoShake { get; set; } // --noshake: the screen shake is off
+    public PlayerStatus? Status { get; set; } // --status <stun|slow>: the status is on the character; with --peer another player beside him has the other one
+    public int PotionCd { get; set; } // --potioncd <1..10>: the potion cooldown of the map has that many seconds left (a map with consumeItemCoolTime)
     public string? Lock { get; set; } // --lock <swing|rope>: a --skill buff is pressed in the middle of a swing (dropped: the attack lock), or hanging on the rope or ladder at --at (cast; --move holds a direction key: the climb covers the cast pose)
     public bool Move { get; set; } // --move: the character is walking right when a --skill buff is cast (the walk covers the cast pose)
     public bool Peer { get; set; } // --peer: show another player for a skill, rope or death shot; the peer State goes through ApplyRemote

@@ -336,8 +336,26 @@ public partial class MushTownGame
         if (_shot.Screen == null && shotName.StartsWith("pet-", StringComparison.Ordinal)) PosePetShot(shotName);
         if (_shot.Screen == null && shotName == "drop-z") PoseDropZ();
         if (_shot.Screen == null && shotName.StartsWith("zakum-drop-", StringComparison.Ordinal)) PoseZakumDrops(shotName);
+        if (_shot.Status is { } status) PoseStatus(status);
+        if (_shot.PotionCd > 0)
+        {
+            if (PotionCooldownMs == 0) throw new InvalidDataException($"--potioncd: map {_mapSession.Id} has no potion cooldown (--map 280030000)");
+            _combat.Fighter.PotionLeftMs = _shot.PotionCd * 1000;
+        }
         RunShotAi();
         SnapCamera();
+    }
+
+    // --status: the status goes on through ApplyPlayerStatus; --peer: another player 150 px to the left has the other one, from his State.
+    private void PoseStatus(PlayerStatus status)
+    {
+        _save ??= new SaveData();
+        var chara = _save.Slots[_slot] ??= DemoChara();
+        ApplyPlayerStatus(status);
+        if (!_shot.Peer) return;
+        ApplyRemote(new RemoteEvent(false, 2, _mapSession.Id, _mover.X - 150, _mover.Y, Net.ActionCode("stand1"), 0, true,
+            Stunned: status == PlayerStatus.Slow, Slowed: status == PlayerStatus.Stun));
+        _remotes[2].SetAppearance(new AppearanceEvent(2, chara.Skin, chara.Hair, chara.Face, chara.CashWorn?.ToArray() ?? [], chara.WornIds().ToArray()));
     }
 
     // zakum-drop-up / zakum-drop-fall (with --map 280030000; T-20261222214403): two drops on side platforms and one on the

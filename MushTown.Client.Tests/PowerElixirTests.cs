@@ -17,6 +17,7 @@ public class PowerElixirTests
     {
         var chara = new CharaSlot { Name = "hero", Level = 7, Hp = 1, Mp = 1 };
         using var game = TestGame.Loaded("power-elixir.png", chara);
+        TestGame.Get<MapSession>(game, "_mapSession").StandUp(0, new MapData()); // a drink reads the map's potion cooldown (none here)
         Assert.IsTrue(Inventory.Add(chara, "use", Elixir, 1));
         var item = game.Items[Elixir];
         Assert.AreEqual(100, item.HpR);

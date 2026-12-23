@@ -452,6 +452,7 @@ public sealed class EquipWindow : UiWindow
             box.Add(new ItemTip(() => PetPotion.Of(_game.Chara!, hp)));
             _game.LoadTexture(data.Image);
             box.Add(new InvItem(() => data.Image));
+            box.Add(new CellTimer(() => data.Image, () => _game.PotionTimer(data.ItemId))); // the pets' drinks wait for the potion cooldown too
             root.AddChild(box);
         }
     }

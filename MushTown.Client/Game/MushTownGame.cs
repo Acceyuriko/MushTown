@@ -119,6 +119,7 @@ public partial class MushTownGame : Game
     internal MushTownGame(ShotOptions shot, bool host, string? joinHost, bool perf, bool sureEnhance, int enhanceStartStars, string? dataDir, double finalRatio = 1, bool quiet = false)
     {
         _shot = shot;
+        _hand.Drink = (chara, item, maxHp, maxMp) => DrinkPotion(chara, item, maxHp, maxMp); // a potion double-clicked in the bag waits for the cooldown too
         SureEnhance = sureEnhance;
         EnhanceStartStars = enhanceStartStars;
         _finalRatio = finalRatio;
@@ -637,11 +638,12 @@ public partial class MushTownGame : Game
 
         // Held keys repeat; the portal and the ladder leap/drop-through are
         // one-shot presses.
-        bool alt = !blocked && _hud.Input.Down(HotkeyAction.Jump);
+        bool stunned = _combat.Fighter.Stunned; // no walk, turn, jump, ladder, portal, attack or skill
+        bool alt = !blocked && !stunned && _hud.Input.Down(HotkeyAction.Jump);
         bool freshAlt = alt && _hud.Input.Fresh(HotkeyAction.Jump);
-        bool up = kb.IsKeyDown(Keys.Up);
+        bool up = !stunned && kb.IsKeyDown(Keys.Up);
         bool freshUp = up && _hud.Input.Fresh(Keys.Up); // a portal is entered once, not every frame
-        bool down = kb.IsKeyDown(Keys.Down);
+        bool down = !stunned && kb.IsKeyDown(Keys.Down);
         _upNow = up;
         _downNow = down;
         // The pickup is a bindable action like the attack; a modal window
@@ -652,14 +654,14 @@ public partial class MushTownGame : Game
 
         // Face the held direction before skills strike: same-frame turn+act
         // uses the new facing (the in-step update then agrees).
-        int dirNow = (kb.IsKeyDown(Keys.Right) ? 1 : 0) - (kb.IsKeyDown(Keys.Left) ? 1 : 0);
+        int dirNow = stunned ? 0 : (kb.IsKeyDown(Keys.Right) ? 1 : 0) - (kb.IsKeyDown(Keys.Left) ? 1 : 0);
         _dirNow = dirNow;
         if (_combat.Fighter.AttackLock <= 0 && dirNow != 0 && _mover.Climb == null) _mover.FacingRight = dirNow > 0;
 
         // Ctrl swings the weapon (not on a ladder): the swing locks movement
         // for one playthrough; net play sends it, the local world judges it right here.
         // No swing without a judge (the disconnect frame has neither yet).
-        if (!blocked && _hud.Input.Fire(HotkeyAction.Attack) && _mover.Climb == null && _combat.Fighter.AttackLock <= 0 && HasJudge() && HasWeapon())
+        if (!blocked && !stunned && _hud.Input.Fire(HotkeyAction.Attack) && _mover.Climb == null && _combat.Fighter.AttackLock <= 0 && HasJudge() && HasWeapon())
         {
             string attackAction = RollSwing();
             _combat.Fighter.StartAttack(Delays(attackAction, Chara?.Skin ?? 0).Sum(), AttackScale());
@@ -697,7 +699,7 @@ public partial class MushTownGame : Game
         // order, not in the table's insertion order.
         if (!blocked)
             CombatSession.CastBound(_hud.Input.SkillCasts(id => _wzSkills.TryGetValue(id, out var wz) && (wz.TurnedOverByPress || wz.Traits.HasFlag(SkillTraits.RopeLift))), CastSkill);
-        UpdateMacro(blocked);
+        UpdateMacro(blocked || stunned); // a stun ends a running macro, like a modal
 
         // The feet step in Shared: snapshot in, outputs drained after. Skills
         // above already poked the state (leaps, dashes); travel and respawn
@@ -824,6 +826,7 @@ public partial class MushTownGame : Game
     // The map change: the data, the art, the mobs and the peers.
     private void EnterMap(int mapId)
     {
+        _combat.Fighter.PotionLeftMs = 0; // leaving the map lifts its potion cooldown at once
         RememberBossTrip(mapId); // before the data swaps: it reads the map the player came from
         if (WindowFor(HotkeyAction.Bosses) is { } w) w.Dirty = true; // the Boss UI's inside state follows the map
         _bossEnterWindow.Hide(); // the Boss Entry window belongs to the boss lobby
