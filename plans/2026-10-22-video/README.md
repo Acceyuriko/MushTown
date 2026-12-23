@@ -49,7 +49,7 @@ C:\Users\zec_i\Documents\ffmpeg-master-latest-win64-gpl-shared\bin\ffmpeg.exe -s
 
 ## 结论落在哪
 
-- **长得像**（美术、面板、布局）→ `plans/ui-gaps-2026-10-20.md`
-- **用起来像**（窗口行为、键盘、鼠标反馈）→ `plans/interaction-2026-10-24.md`
+- **长得像**（美术、面板、布局）→ `plans/2026-10-20-ui-gaps.md`
+- **用起来像**（窗口行为、键盘、鼠标反馈）→ `plans/2026-10-24-interaction.md`
 - **已经做完的**：MENU 窗、QUICK MENU 条、键窗三块、小地图面板、频道条、快捷栏格子、任务追踪、物品 tooltip、窗口置顶、Esc 逐层关
 - **细节记忆**：`.dsh/memory.md` 里带"视频"的条目
