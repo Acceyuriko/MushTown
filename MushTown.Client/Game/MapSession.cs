@@ -29,6 +29,9 @@ internal sealed class MapSession : Component
     private List<ObjItem>? _platformObjs;
     private bool _platformsShown; // the captured segments are in the live lists right now (from the file: true until Commit hides them)
 
+    // Every obj of the map, the hidden side platforms too: their pictures load with the map, a game draws nothing that is not loaded.
+    internal IEnumerable<ObjItem> AllObjs => _platformObjs == null ? Map.Objs : Map.Objs.Concat(_platformObjs);
+
     // The checked map takes the place of the old one all at once: a bad map threw in MapLoader before this runs.
     internal void Commit(MapLoader.LoadedMap loaded, int mapId, GameObject world, PlayerMover mover, Func<int, LifeStand> standOf)
     {

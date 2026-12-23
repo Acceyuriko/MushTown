@@ -156,7 +156,10 @@ public partial class MushTownGame
             if (!_network.Client.Connected && (PartyMembers.Length > 0 || PartyAsk != null || PartyPlayers.Length > 0))
                 ClearParty(); // link lost: the party is gone with it
             if (!_network.Client.Connected && _mapSession.Local == null)
+            {
                 StartLocalWorld(); // link lost: a fresh local world keeps the mobs working (kills come back: the drop resets the session)
+                SyncPlatforms(false); // and it has no flame: the side platforms go (T-20261223194333)
+            }
         }
     }
 }

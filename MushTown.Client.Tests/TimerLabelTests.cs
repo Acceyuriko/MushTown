@@ -22,6 +22,17 @@ public class TimerLabelTests
         Assert.AreEqual((2, true), TimerOverlay.Label(120000));
     }
 
+    // A cooldown starts all grey and clears; a buff or a summon starts bright and greys (T-20261223194333).
+    [TestMethod]
+    public void Mask_CooldownRecedes_BuffRises()
+    {
+        SkillTimer start = new(8000, 8000), later = new(2000, 8000);
+        Assert.AreEqual(30, TimerOverlay.Covered(30, start, buff: false));
+        Assert.AreEqual(8, TimerOverlay.Covered(30, later, buff: false));
+        Assert.AreEqual(0, TimerOverlay.Covered(30, start, buff: true));
+        Assert.AreEqual(22, TimerOverlay.Covered(30, later, buff: true));
+    }
+
     // A whole time under 1 s (Teleport's 0.48 s cooldown) is no countdown: Draw returns at once on Active, in the buff bar, the key window, the quick slots and the skill window.
     [TestMethod]
     public void UnderOneSecondTotal_IsNotActive_OneSecondIs()

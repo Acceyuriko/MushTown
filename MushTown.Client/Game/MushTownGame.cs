@@ -513,7 +513,7 @@ public partial class MushTownGame : Game
                         foreach (var frame in frames) Add(frame.Image);
         foreach (var item in _mapSession.Map.Backs) if (item.Image != "") Add(item.Image);
         foreach (var item in _mapSession.Map.Tiles) if (item.Image != "") Add(item.Image);
-        foreach (var item in _mapSession.Map.Objs) if (item.Image != "") Add(item.Image);
+        foreach (var item in _mapSession.AllObjs) if (item.Image != "") Add(item.Image);
         foreach (var item in _mapSession.Map.Portals) foreach (var f in item.Frames) Add(f.Image);
         foreach (var item in _mapSession.Map.Reactors) foreach (var f in item.Frames) Add(f.Image);
         if (_mapSession.Map.MiniMap.Image != "") Add(_mapSession.Map.MiniMap.Image); // a map without a WZ miniMap has none
@@ -532,7 +532,7 @@ public partial class MushTownGame : Game
         // textures stay cached across maps (the map list is small, bounded); nothing unloads
         foreach (var item in _mapSession.Map.Backs) if (item.Image != "") LoadTexture(item.Image);
         foreach (var item in _mapSession.Map.Tiles) if (item.Image != "") LoadTexture(item.Image);
-        foreach (var item in _mapSession.Map.Objs) if (item.Image != "") LoadTexture(item.Image);
+        foreach (var item in _mapSession.AllObjs) if (item.Image != "") LoadTexture(item.Image);
         foreach (var item in _mapSession.Map.Portals) foreach (var f in item.Frames) LoadTexture(f.Image);
         foreach (var item in _mapSession.Map.Reactors) foreach (var f in item.Frames) LoadTexture(f.Image);
         if (_mapSession.Map.MiniMap.Image != "") LoadTexture(_mapSession.Map.MiniMap.Image);

@@ -206,7 +206,7 @@ public sealed class BuffBarArt : Component, IDrawable
                 gfx.Sb.Draw(gfx.Tex(entries[i].image), new Vector2(ix, box.Y), Color.White);
             var icon = new Rectangle(ix, box.Y, size, size);
             if (entries[i].count is { Layers: > 0 } count) TimerOverlay.DrawCount(gfx, icon, count.Layers, count.Top);
-            TimerOverlay.Draw(gfx, icon, entries[i].timer);
+            TimerOverlay.Draw(gfx, icon, entries[i].timer, buff: true);
         }
     }
 }

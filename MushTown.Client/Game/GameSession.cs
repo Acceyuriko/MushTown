@@ -143,6 +143,7 @@ public partial class MushTownGame
         ClearPeers();
         ClearParty(); // the party dies with the session (the members, the ask and the chat target)
         _mapSession.StopLocal();
+        _mapSession.SetPlatforms(false); // the flame dies with the session; the map stays loaded and is not reloaded on the next entry
         _bossRoom = null; // the boss room dies with the session
         _bossPreload.Cancel();
         _localCashDrops.Clear();

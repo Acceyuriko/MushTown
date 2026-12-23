@@ -57,15 +57,16 @@ namespace MushTown.Server;
 // WZ box from the arm's x of 10.
 //
 // The arm slam (T-20261222220526): in the arm part of stage 1 the arms hit the
-// ground in waves. A round is 2, 3, 4 and 6 arms, each size 3 times, and a part
-// has 2 rounds (wiki; video 104.8-169.8 s). Waves of one size come SlamGapMs apart
-// (6 arms: SlamGapSixMs), the next size SlamSizeGapMs after the last wave (video).
-// The first wave comes SlamFirstMs after the fight opens (video 33.5 s) and
-// SlamAfterFlameMs after the flame goes (video). The arms of a wave are picked at
-// random (user 2026-12-22), never more than the arms that can (wiki); a down arm,
-// a bound one or one still shaping after its regeneration (RegenPlayMs) cannot,
-// and a slam or clap whose arm goes down or is bound before it lands is dropped
-// (user 2026-12-23).
+// ground every SlamGapMs, and each time the number of arms is drawn at random from
+// SlamSizes (2, 3, 4, 6: the wiki's numbers; drawing them, the same one twice in a
+// row too, and the one gap are the user's choice of 2026-12-23, T-20261223194333:
+// the original runs a fixed order). The first one comes SlamFirstMs after the fight
+// opens (video 33.5 s) and SlamAfterFlameMs after the flame goes (video); none
+// starts that would land after the arm part's time. The arms are picked at random
+// (user 2026-12-22), never more than the arms that can (wiki); a down arm, a bound
+// one or one still shaping after its regeneration (RegenPlayMs) cannot, and a slam
+// or clap whose arm goes down or is bound before it lands is dropped (user
+// 2026-12-23).
 //
 // The statues (stage 2 only: wiki, Destroyed Arm Patterns): the body's WZ MobSkill
 // 201/172 lists 8800111..8800115 twice each. The
@@ -113,8 +114,7 @@ public sealed class BossFight
     public const int SlamFirstMs = 2500;
     public const int SlamAfterFlameMs = 2000;
     public const int SlamGapMs = 2200;
-    public const int SlamGapSixMs = 1700;
-    public const int SlamSizeGapMs = 4500;
+    private static readonly int[] SlamSizes = { 2, 3, 4, 6 };
 
     // The hit: SlamHitMs after the slam starts (the arm rig: the hands reach the
     // ground at 1.63 s) everyone whose feet are in the box around the arm's ground
@@ -151,25 +151,6 @@ public sealed class BossFight
     public static bool InFlameBox(float flameX, float flameY, float x, float y) =>
         x >= flameX - 787 && x <= flameX + 774 && y >= flameY - 73 && y <= flameY + 5;
 
-    // A part's waves: when (from the first wave) and how many arms.
-    private static readonly (long AtMs, int Arms)[] SlamWaves = BuildSlamWaves();
-
-    private static (long AtMs, int Arms)[] BuildSlamWaves()
-    {
-        var waves = new List<(long AtMs, int Arms)>();
-        long at = 0;
-        for (int round = 0; round < 2; round++)
-            foreach (int arms in new[] { 2, 3, 4, 6 })
-            {
-                for (int i = 0; i < 3; i++)
-                {
-                    waves.Add((at, arms));
-                    at += i == 2 ? SlamSizeGapMs : arms == 6 ? SlamGapSixMs : SlamGapMs;
-                }
-            }
-        return waves.ToArray();
-    }
-
     public int Map { get; }
     public int MobId { get; } // the body's mob id (the map's BossMobId)
     public int BodyUid { get; private set; } // the body's live uid: the one mob of the fight (0 while awaiting)
@@ -201,8 +182,7 @@ public sealed class BossFight
     private long _lastStatueCastMs; // when 201/172 last actually cast (the interval gate)
     private bool _hasStatueCast;
     private long _flameSwitchAtMs = ArmPhaseMs; // the clock moment of the next flame change: it appears, or (while one stands) it goes
-    private long _slamStartMs = SlamFirstMs; // the clock moment of this arm part's first wave
-    private int _nextWave; // the next of SlamWaves
+    private long _slamAtMs = SlamFirstMs; // the clock moment of this arm part's next slam
     private readonly List<(int Slot, int ArmUid, long HitAtMs)> _slams = new(); // started, not landed yet
     private long _clapAtMs; // the clock moment of the standing flame's next clap
     private readonly List<(int Slot, int ArmUid, long HitAtMs)> _claps = new(); // started, not landed yet
@@ -442,16 +422,17 @@ public sealed class BossFight
         FlameUid = 0;
         RevivedFlameUid = revivedUid;
         _flameSwitchAtMs = NowMs + ArmPhaseMs;
-        _slamStartMs = NowMs + SlamAfterFlameMs;
-        _nextWave = 0;
+        _slamAtMs = NowMs + SlamAfterFlameMs;
     }
 
-    // The wave due now: the uids of the arms that start a slam (none when no wave is due).
+    // The slam due now: the uids of the arms that start it (none when no slam is due).
     public List<int> SlamWaveDue(Func<int, bool> bound, Random rng)
     {
         var picked = new List<int>();
-        if (Stage != 1 || FlameAlive || _nextWave >= SlamWaves.Length || NowMs < _slamStartMs + SlamWaves[_nextWave].AtMs) return picked;
-        int want = SlamWaves[_nextWave++].Arms;
+        if (Stage != 1 || FlameAlive || NowMs < _slamAtMs) return picked;
+        _slamAtMs += SlamGapMs;
+        if (NowMs + SlamHitMs > _flameSwitchAtMs) return picked; // it would land after the arm part's time
+        int want = SlamSizes[rng.Next(SlamSizes.Length)];
         var free = new List<int>();
         for (int i = 0; i < _arms.Length; i++)
             if (CanStart(i, bound)) free.Add(i);

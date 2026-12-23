@@ -4,6 +4,7 @@ using System.Text.Json;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
 using MushTown.Client;
+using MushTown.Server;
 using MushTown.Shared;
 
 namespace MushTown.Client.Tests;
@@ -140,6 +141,25 @@ public sealed class BossRoomClientTests
         Assert.IsTrue(game.InBossField, "the battle map is a boss area");
         Assert.AreEqual(new BossRoom(1, 3, Battle, 0), game.BossRoom);
         Assert.AreEqual(Town, game.Chara.BossReturnMap, "the battle map keeps the town the trip started from");
+    }
+
+    // The link is lost while the flame stands: the fresh local world has no flame, so the side platforms go, and a player on one falls (T-20261223194333).
+    [TestMethod]
+    public void LinkLost_TakesTheSidePlatformsAway()
+    {
+        using var game = GameInBattleMap();
+        var session = TestGame.Get<MapSession>(game, "_mapSession");
+        var mover = TestGame.Get<PlayerMover>(game, "_mover");
+        TestGame.Call(game, "ApplyBossPlatforms", new BossPlatformsEvent(Battle, true)); // the flame stands
+        mover.Ground = session.Map.Footholds.First(f => f.Layer == ZakumPlatforms.Layer);
+        using var lost = new NetClient(_ => { }); // not connected
+        TestGame.Get<NetworkSession>(game, "_network").Client = lost;
+
+        TestGame.Call(game, "PumpNet");
+
+        Assert.IsNotNull(session.Local, "the local world took over");
+        Assert.AreEqual(0, session.Map.Footholds.Count(f => f.Layer == ZakumPlatforms.Layer));
+        Assert.IsNull(mover.Ground);
     }
 
     // The one implemented boss table names the battle map; BossParty keeps its own entry map.

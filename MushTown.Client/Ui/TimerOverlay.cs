@@ -11,20 +11,21 @@ public readonly record struct SkillTimer(float LeftMs, float TotalMs)
     private const float MinTotalMs = 1000;
 }
 
-// The countdown look of a skill icon, drawn the same way in the buff bar, the key window, the quick slots and the skill window.
-// A grey mask covers the whole icon when the cooldown starts and recedes from the top down as the time runs out; under 60 s the whole seconds left (rounded down) are yellow in the middle,
+// The countdown look of a skill icon: the buff bar (buffs, summons), and the key window, the quick slots and the skill window (cooldowns).
+// The grey mask goes two ways. A cooldown (user 2026-12-05): the whole icon is grey at the start and the grey recedes from the top down as the time runs out. A buff (user 2026-11-20, 2026-12-23):
+// the icon is bright at the start and the grey rises from the bottom up. The numbers are the same for both: under 60 s the whole seconds left (rounded down) are yellow in the middle,
 // from 60 s on the whole minutes left (rounded down) are white at the bottom left. A number of 0 is not drawn. No countdown draws nothing. The layer count of a layered buff uses the same text code. Every number is in layouts/panel-timer.json.
 public static class TimerOverlay
 {
     internal static readonly PanelLayout Lay = PanelLayout.Load(Path.Combine(MushTownGame.LayoutsDir, "panel-timer.json"));
 
     // icon = where the icon is drawn on the screen.
-    public static void Draw(UiGfx gfx, Rectangle icon, SkillTimer timer)
+    public static void Draw(UiGfx gfx, Rectangle icon, SkillTimer timer, bool buff = false)
     {
         if (!timer.Active) return;
         var inner = icon;
         inner.Inflate(-Lay.Get("maskInset", 1), -Lay.Get("maskInset", 1)); // the mask stays inside the outline of the icon
-        int covered = (int)Math.Round(inner.Height * Math.Min(1f, timer.LeftMs / timer.TotalMs));
+        int covered = Covered(inner.Height, timer, buff);
         gfx.Sb.Draw(gfx.Pixel, new Rectangle(inner.X, inner.Bottom - covered, inner.Width, covered),
             new Color(Lay.Get("maskR", 128), Lay.Get("maskG", 128), Lay.Get("maskB", 128), Lay.Get("maskA", 170)));
         var (number, minutes) = Label(timer.LeftMs);
@@ -39,6 +40,13 @@ public static class TimerOverlay
         var m = gfx.Ui.GetSized(number.ToString(), Lay.Get("minutesPx", 12));
         Outlined(gfx, m, icon.X + Lay.Get("minutesX", 1), icon.Bottom - m.Height - Lay.Get("minutesBottom", 1),
             new Color(Lay.Get("minutesR", 255), Lay.Get("minutesG", 255), Lay.Get("minutesB", 255)));
+    }
+
+    // How many rows of the mask stand, counted from the bottom of the icon.
+    internal static int Covered(int height, SkillTimer timer, bool buff)
+    {
+        float left = Math.Min(1f, timer.LeftMs / timer.TotalMs);
+        return (int)Math.Round(height * (buff ? 1 - left : left));
     }
 
     // The number on the icon, rounded down: whole seconds under 60 s, whole minutes from 60 s on. A number of 0 is not drawn.
