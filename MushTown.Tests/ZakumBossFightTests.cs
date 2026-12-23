@@ -1018,6 +1018,221 @@ public sealed class ZakumBossFightTests
         }
     }
 
+    // T-20261222220526, the arm slam's clock (pure): a part is two rounds of 2, 3, 4 and 6 arms, each size three times. Waves of one size come 2.2 s apart (6 arms
+    // 1.7 s), the next size 4.5 s after the last wave; the first wave 2.5 s after the fight opens. The last one lands before the flame (70 s).
+    [TestMethod]
+    public void Slam_Part_IsTwoRoundsOf2346_AtTheVideoGaps()
+    {
+        var waves = Waves(SlamFight(), 70000);
+        CollectionAssert.AreEqual(new[] { 2, 2, 2, 3, 3, 3, 4, 4, 4, 6, 6, 6, 2, 2, 2, 3, 3, 3, 4, 4, 4, 6, 6, 6 }, waves.Select(w => w.Arms).ToArray());
+        CollectionAssert.AreEqual(new long[]
+        {
+            2500, 4700, 6900, 11400, 13600, 15800, 20300, 22500, 24700, 29200, 30900, 32600,
+            37100, 39300, 41500, 46000, 48200, 50400, 54900, 57100, 59300, 63800, 65500, 67200,
+        }, waves.Select(w => w.At).ToArray());
+    }
+
+    // Never more arms than can slam: a down arm and a bound one do not; with none left, or out of stage 1, nothing slams.
+    [TestMethod]
+    public void Slam_NeverMoreArmsThanCan_AndOnlyInStage1()
+    {
+        var fight = SlamFight();
+        for (int i = 0; i < 5; i++) fight.ArmDown(i); // slots 5, 6 and 7 stand: arms 105, 106, 107
+        var waves = Waves(fight, 70000, bound: uid => uid == 105);
+        CollectionAssert.AreEqual(Enumerable.Repeat(2, 24).ToArray(), waves.Select(w => w.Arms).ToArray(), "3 stand, 1 is bound");
+        Assert.IsTrue(waves.All(w => w.Uids.OrderBy(u => u).SequenceEqual(new[] { 106, 107 })));
+
+        var three = SlamFight();
+        for (int i = 0; i < 5; i++) three.ArmDown(i);
+        CollectionAssert.AreEqual(new[] { 2, 2, 2, 3, 3, 3, 3, 3, 3, 3, 3, 3 }, Waves(three, 32600).Select(w => w.Arms).ToArray());
+
+        var none = SlamFight();
+        Assert.AreEqual(0, Waves(none, 70000, bound: _ => true).Count, "every arm bound");
+        var dead = SlamFight();
+        for (int i = 0; i < 8; i++) dead.ArmDown(i);
+        dead.SettleArmDeaths();
+        Assert.AreEqual(2, dead.Stage);
+        Assert.AreEqual(0, Waves(dead, 70000).Count, "every arm down");
+        var low = SlamFight();
+        low.ObserveBodyHp(Pool / 5);
+        Assert.AreEqual(0, Waves(low, 70000).Count, "at 20% it stops");
+    }
+
+    // A regenerated arm does not slam while it shapes (2 s), and does not count (user 2026-12-23): one that comes back the moment a wave is due is left out; grown, it takes part.
+    [TestMethod]
+    public void Slam_RegeneratingArm_IsNotPicked_UntilItHasGrown()
+    {
+        var fight = SlamFight();
+        for (int i = 0; i < 7; i++) fight.ArmDown(i); // only arm 107 stands
+        fight.TickClock(2500); // the first wave (2 arms) is due
+        fight.ArmRegenerated(0, 200); // and slot 0 comes back on the same tick
+        CollectionAssert.AreEqual(new[] { 107 }, fight.SlamWaveDue(_ => false, new Random(7)));
+
+        fight.TickClock(201);
+        fight.ArmRegenerated(1, 201); // 1999 ms before the second wave (4700)
+        fight.TickClock(1999);
+        CollectionAssert.AreEquivalent(new[] { 107, 200 }, fight.SlamWaveDue(_ => false, new Random(7)));
+
+        fight.TickClock(2200); // the third wave: slot 1 has grown
+        CollectionAssert.AreEquivalent(new[] { 200, 201 }, fight.SlamWaveDue(uid => uid == 107, new Random(7)));
+    }
+
+    // The arms of a wave are picked at random: all eight take part over a part.
+    [TestMethod]
+    public void Slam_ArmsAreRandom()
+    {
+        var waves = Waves(SlamFight(), 70000);
+        Assert.IsTrue(waves.All(w => w.Uids.Distinct().Count() == w.Arms), "no arm twice in one wave");
+        Assert.AreEqual(8, waves.SelectMany(w => w.Uids).Distinct().Count());
+        Assert.IsTrue(waves.Where(w => w.Arms == 2).Select(w => string.Join(",", w.Uids.OrderBy(u => u))).Distinct().Count() > 1);
+    }
+
+    // No slam while the flame stands; a new part starts from the first wave, 2 s after the flame goes.
+    [TestMethod]
+    public void Slam_NotDuringTheFlame_AndStartsAgainAfterIt()
+    {
+        var fight = SlamFight();
+        Waves(fight, 70000);
+        fight.FlamePlanted(900);
+        Assert.AreEqual(0, Waves(fight, 50000).Count, "the flame stands");
+        fight.FlameEnded(901);
+        var next = Waves(fight, 7000);
+        CollectionAssert.AreEqual(new long[] { 122000, 124200, 126400 }, next.Select(w => w.At).ToArray());
+        Assert.IsTrue(next.All(w => w.Arms == 2));
+    }
+
+    // It lands 1.63 s after its start, at the ground circle of each arm that started one (rig: from the arm origin); an arm that went down or was bound on the way lands nothing.
+    [TestMethod]
+    public void Slam_LandsAt1630_AndIsDroppedWithItsArm()
+    {
+        var fight = SlamFight();
+        fight.TickClock(2500);
+        var picked = fight.SlamWaveDue(_ => false, new Random(7));
+        fight.TickClock(1629);
+        Assert.AreEqual(0, fight.SlamHitsDue(_ => false).Count);
+        fight.TickClock(1);
+        var hits = fight.SlamHitsDue(_ => false);
+        float[] circleX = { -90, -214, -339, -465, 58, 201, 347, 494 }; // the arm origin x 10 plus the circle's offset, arms 1..8
+        CollectionAssert.AreEquivalent(picked.Select(uid => (circleX[uid - 100], 86f)).ToList(), hits);
+        Assert.AreEqual(0, fight.SlamHitsDue(_ => false).Count, "once");
+
+        foreach (bool down in new[] { true, false })
+        {
+            var cut = SlamFight();
+            cut.TickClock(2500);
+            var wave = cut.SlamWaveDue(_ => false, new Random(7));
+            cut.TickClock(800);
+            if (down) cut.ArmDown(wave[0] - 100);
+            Func<int, bool> bound = uid => !down && uid == wave[0];
+            Assert.AreEqual(0, cut.SlamHitsDue(bound).Count);
+            cut.TickClock(830);
+            CollectionAssert.AreEqual(new[] { (circleX[wave[1] - 100], 86f) }, cut.SlamHitsDue(_ => false), down ? "the down arm lands nothing" : "nor the bound one, though the bind is gone");
+        }
+    }
+
+    // The box is WZ MobSkill 176/25 lt(-83,-180) rb(80,26) around the circle on the ground: a plain jump (75 px) stays inside, only higher than 180 px is out.
+    [TestMethod]
+    [DataRow(-83, 0, true)]
+    [DataRow(-84, 0, false)]
+    [DataRow(80, 0, true)]
+    [DataRow(81, 0, false)]
+    [DataRow(0, -75, true)]
+    [DataRow(0, -180, true)]
+    [DataRow(0, -181, false)]
+    [DataRow(0, 26, true)]
+    [DataRow(0, 27, false)]
+    public void Slam_Box(int dx, int dy, bool inside) => Assert.AreEqual(inside, BossFight.InSlamBox(-465, 86, -465 + dx, 86 + dy));
+
+    // The world: it starts the waves itself (the arms' skill1), and at the landing only the players in a circle are told; one jumped high above it and one apart are not.
+    [TestMethod]
+    public void World_SlamHitsOnlyThePlayersInTheCircle()
+    {
+        using var assets = ZakumAssets();
+        var (world, _) = ArrivedFight(assets);
+        var (slams, x) = FirstWave(world);
+        Assert.AreEqual(2, slams.Count);
+        var players = new List<(int id, int map, float x, float y)> { (1, Battle, x, 86), (2, Battle, x, 86 - 200), (3, Battle, 900, 86), (4, 1, x, 86) };
+        for (int i = 0; i < 16; i++) world.Tick(100, players);
+        Assert.AreEqual(0, world.Events.Take<FixedHurtEvent>().Count(), "1.6 s: not yet");
+        world.Tick(100, players);
+        var hurts = world.Events.Take<FixedHurtEvent>().ToList();
+        Assert.IsTrue(hurts.Count > 0);
+        Assert.IsTrue(hurts.All(h => (FixedHurtEvent)h == new FixedHurtEvent(Battle, 100, 1)), string.Join(" ", hurts));
+    }
+
+    // An arm destroyed or bound in the middle of its slam hits nobody, and a bound arm starts no new one.
+    [TestMethod]
+    [DataRow(true)]
+    [DataRow(false)]
+    public void World_ArmDownOrBoundMidSlam_HitsNobody(bool kill)
+    {
+        using var assets = ZakumAssets();
+        var (world, _) = ArrivedFight(assets);
+        var (slams, x) = FirstWave(world);
+        var arms = slams.Select(uid => world.Lives.Single(m => m.Uid == uid)).ToList();
+        foreach (var arm in arms)
+            if (kill) KillAt(world, arm);
+            else arm.Statuses.Add(MobStatusKind.Bind, WzSkillData.ErdaNova, 10000);
+        var players = new List<(int id, int map, float x, float y)> { (1, Battle, x, 86) };
+        for (int i = 0; i < 17; i++) world.Tick(100, players);
+        Assert.AreEqual(0, world.Events.Take<FixedHurtEvent>().Count());
+
+        for (int i = 0; i < 30; i++) world.Tick(100, new()); // the next two waves
+        var later = world.Events.Take<MobActionEvent>().Select(e => ((MobActionEvent)e).Uid).ToList();
+        Assert.AreEqual(4, later.Count);
+        Assert.IsFalse(later.Any(slams.Contains), "the arms that cannot slam are not picked");
+    }
+
+    // A stunned arm is not a bound one (user 2026-12-23): it is picked as before and its slam hits.
+    [TestMethod]
+    public void World_StunnedArm_StillSlamsAndHits()
+    {
+        using var assets = ZakumAssets();
+        var (world, _) = ArrivedFight(assets);
+        foreach (var arm in world.Lives.Where(m => m.MobId != 8800102))
+            arm.Statuses.Add(MobStatusKind.Stun, WzSkillData.FlameHaze, 10000);
+        var (slams, x) = FirstWave(world);
+        Assert.AreEqual(2, slams.Count);
+        var players = new List<(int id, int map, float x, float y)> { (1, Battle, x, 86) };
+        for (int i = 0; i < 17; i++) world.Tick(100, players);
+        Assert.IsTrue(world.Lives.Single(m => m.Uid == slams[0]).Statuses.Has(MobStatusKind.Stun), "still stunned at the landing");
+        Assert.IsTrue(world.Events.Take<FixedHurtEvent>().Any());
+    }
+
+    // Ticks the world to its first wave: the arms that started and the x of one of their circles.
+    private static (List<int> Uids, float X) FirstWave(MobWorld world)
+    {
+        for (int i = 0; i < 24; i++) world.Tick(100, new());
+        Assert.AreEqual(0, world.Events.Take<MobActionEvent>().Count(), "the first wave comes 2.5 s after the fight opens");
+        world.Tick(100, new());
+        var events = world.Events.Take<MobActionEvent>().Select(e => (MobActionEvent)e).ToList();
+        Assert.IsTrue(events.All(e => e.Action == "skill1"));
+        var arm = world.Lives.Single(m => m.Uid == events[0].Uid);
+        return (events.Select(e => e.Uid).ToList(), arm.X + BossFight.SlamCircleX(arm.MobId - 8800103));
+    }
+
+    // A fight with all eight arms standing on the battle ground: arm N's uid is 99 + N.
+    private static BossFight SlamFight()
+    {
+        var fight = new BossFight(Battle, Body, 42, armsAlive: 8, Pool);
+        for (int i = 0; i < 8; i++) fight.ArmPlanted(i, 100 + i, 10, 86);
+        return fight;
+    }
+
+    // Runs the fight's clock in 100 ms steps and lists the waves that start.
+    private static List<(long At, int Arms, List<int> Uids)> Waves(BossFight fight, int ms, Func<int, bool>? bound = null)
+    {
+        var rng = new Random(7);
+        var waves = new List<(long At, int Arms, List<int> Uids)>();
+        for (int t = 0; t < ms; t += 100)
+        {
+            fight.TickClock(100);
+            var uids = fight.SlamWaveDue(bound ?? (_ => false), rng);
+            if (uids.Count > 0) waves.Add((fight.NowMs, uids.Count, uids));
+        }
+        return waves;
+    }
+
     // The floor and one side platform (layer 5), for the drops (T-20261222214403).
     private const string Ledge = """[{"X1":-1000,"Y1":86,"X2":1000,"Y2":86,"Layer":0},{"X1":300,"Y1":-19,"X2":589,"Y2":-19,"Layer":5}]""";
 

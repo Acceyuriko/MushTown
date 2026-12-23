@@ -346,6 +346,162 @@ public sealed class BossSpineSceneTests
 
     private static bool GameMobsFlips(MobArt m) => MushTownGame.MobFlips(m).Effect;
 
+    // T-20261222220526, single player: the world starts the waves itself, and the slam that lands on the player takes his whole max HP past Magic Guard.
+    [TestMethod]
+    public void LocalWorld_ArmSlam_KillsThePlayerInTheCircle_PastMagicGuard()
+    {
+        _ = AssetsDir();
+        UiWindow.List.Clear();
+        using var game = new MushTownGame(new ShotOptions(), false, null, quiet: true);
+        var (chara, mover) = EnterSlamFight(game);
+        long hp = chara.Hp, mp = chara.Mp;
+        var slamming = FirstSlam(game);
+        mover.X = 10 + BossFight.SlamCircleX(slamming.Mob - 8800103);
+
+        for (int i = 0; i < 16; i++) TestGame.Call(game, "TickLocalWorld", 100, true);
+        Assert.AreEqual(hp, chara.Hp, "1.6 s: not yet");
+        TestGame.Call(game, "TickLocalWorld", 100, true);
+        Assert.AreEqual(0, chara.Hp);
+        Assert.AreEqual(mp, chara.Mp, "Magic Guard pays none of it");
+        Assert.IsTrue(TestGame.Get<CombatSession>(game, "_combat").Death.Dead);
+    }
+
+    // An arm bound in the middle of its slam: its circle and hand go at once, the arm is back at its idle, and the player in the circle is not hit.
+    [TestMethod]
+    public void LocalWorld_ArmBoundMidSlam_DropsTheCircle_AndNoHit()
+    {
+        _ = AssetsDir();
+        UiWindow.List.Clear();
+        using var game = new MushTownGame(new ShotOptions(), false, null, quiet: true);
+        var (chara, mover) = EnterSlamFight(game);
+        long hp = chara.Hp;
+        var slamming = FirstSlam(game);
+        var (uid, _) = TestGame.Get<Dictionary<int, MobArt>>(game, "_mobs").Single(m => m.Value == slamming);
+        mover.X = 10 + BossFight.SlamCircleX(slamming.Mob - 8800103);
+        slamming.Update(0.5f);
+        Assert.AreEqual("attack_01_effect", slamming.EffectName);
+
+        var world = TestGame.Get<MapSession>(game, "_mapSession").Local!;
+        var lives = (IEnumerable<Mob>)typeof(MobWorld).GetProperty("Lives", BindingFlags.NonPublic | BindingFlags.Instance)!.GetValue(world)!;
+        foreach (var arm in lives.Where(m => m.MobId != 8800102))
+            arm.Statuses.Add(MobStatusKind.Bind, WzSkillData.ErdaNova, 10000); // every arm: no later wave comes to muddy the check
+        for (int i = 0; i < 20; i++) TestGame.Call(game, "TickLocalWorld", 100, true);
+
+        Assert.IsNull(slamming.Effect);
+        Assert.AreEqual("stand", slamming.Action);
+        Assert.AreEqual("02_Arm_arm_stand", slamming.Spine!.AnimationName);
+        Assert.AreEqual(hp, chara.Hp, $"arm {uid} hits nobody");
+    }
+
+    // A destroyed arm's slam vanishes with the hit that kills it.
+    [TestMethod]
+    public void ArmDestroyedMidSlam_DropsTheCircle()
+    {
+        _ = AssetsDir();
+        UiWindow.List.Clear();
+        using var game = new MushTownGame(new ShotOptions(), false, null, quiet: true);
+        TestGame.EmptyInput(game);
+        game.RunOneFrame();
+        const int uid = 910300;
+        TestGame.Call(game, "ApplySpawnFull", uid, 8800103, 10f, 86f, 10500000000L, 10500000000L, false, "", 0);
+        TestGame.Get<EventRouter>(game, "_events").Route(new IWorldEvent[] { new MobActionEvent(uid, "skill1") });
+        var arm = TestGame.Get<Dictionary<int, MobArt>>(game, "_mobs")[uid];
+        arm.Update(0);
+        arm.Update(0.5f);
+        Assert.IsNotNull(arm.Effect);
+
+        TestGame.Call(game, "ApplyHit", uid, 10500000000L, 0L, false, 0L, 0, false, true, 0, false);
+        Assert.IsNull(arm.Effect);
+        Assert.AreEqual("die1", arm.Action);
+
+        // Its slam taken after its death (over the net) is ignored: die1 plays to its end and the arm goes.
+        TestGame.Get<EventRouter>(game, "_events").Route(new IWorldEvent[] { new MobActionEvent(uid, "skill1") });
+        Assert.AreEqual("die1", arm.Action);
+        arm.Update(60f);
+        Assert.IsTrue(arm.Owner.Dead);
+        var mobs = TestGame.Get<Dictionary<int, MobArt>>(game, "_mobs");
+        MobArt.CollectDead(mobs, TestGame.Get<GameObject>(game, "_world"), TestGame.Get<Dictionary<int, int>>(game, "_markStacks"), TestGame.Get<Dictionary<int, List<int>>>(game, "_mobDots"));
+        Assert.IsFalse(mobs.ContainsKey(uid));
+    }
+
+    // A share attack on the player: that share of the max HP, none of it from MP. Ethereal Form (active) blocks it; the second after a touch or a dodge (passive) does not, and such a hit
+    // starts no second; and not for another map.
+    [TestMethod]
+    public void FixedHurt_TakesTheShare_PastThePassiveInvincibility_NotTheActive()
+    {
+        _ = AssetsDir();
+        UiWindow.List.Clear();
+        using var game = new MushTownGame(new ShotOptions(), false, null, quiet: true);
+        var (chara, _) = EnterSlamFight(game);
+        var combat = TestGame.Get<CombatSession>(game, "_combat");
+        var events = TestGame.Get<EventRouter>(game, "_events");
+        long max = chara.Hp, mp = chara.Mp, share = max * 30 / 100;
+        long Slam(int map = 280030000) // a slam on the full-HP player: the HP it took
+        {
+            chara.Hp = max;
+            events.Route(new IWorldEvent[] { new FixedHurtEvent(map, 30) });
+            return max - chara.Hp;
+        }
+
+        Assert.AreEqual(share, Slam());
+        Assert.IsFalse(combat.Hurt.Invincible, "it starts no passive invincibility");
+        Assert.AreEqual(share, Slam(), "so the next one lands too");
+        Assert.AreEqual(mp, chara.Mp);
+
+        foreach (bool dodge in new[] { false, true })
+        {
+            combat.Hurt.Clear();
+            if (dodge) combat.Hurt.Dodge();
+            else combat.Hurt.Apply(chara, 1); // a touch of a body
+            combat.Hurt.Tick();
+            int left = combat.Hurt.LeftFrames;
+            Assert.AreEqual(share, Slam(), dodge ? "just dodged a touch" : "just touched");
+            Assert.AreEqual(left, combat.Hurt.LeftFrames, "the second of the touch runs on as it was");
+        }
+
+        combat.Hurt.Clear();
+        combat.Fighter.TimedBuffs[WzSkillData.EtherealForm] = (3000f, 3000f);
+        Assert.AreEqual(0, Slam(), "Ethereal Form");
+        combat.Fighter.TimedBuffs.Clear();
+        Assert.AreEqual(0, Slam(map: 211042300), "a slam of a map he left");
+    }
+
+    // A magician with Magic Guard at full pools in a local Zakum fight that has just opened, standing clear of every circle and touch.
+    private static (CharaSlot Chara, PlayerMover Mover) EnterSlamFight(MushTownGame game)
+    {
+        TestGame.EmptyInput(game);
+        game.RunOneFrame();
+        var save = new SaveData();
+        var chara = save.Slots[0] = new CharaSlot { Name = "hero", Job = StatTables.FirePoisonMage };
+        TestGame.Get<CharaSession>(game, "_session").Save = save;
+        TestGame.Get<CharaSession>(game, "_session").Slot = 0;
+        TestGame.Call(game, "LoadQuestData");
+        TestGame.Call(game, "LoadBossParty");
+        TestGame.Call(game, "LoadMapData", 280030000);
+        TestGame.Call(game, "StartLocalWorld");
+        TestGame.Call(game, "RefreshStats");
+        TestGame.Call(game, "ClampPoolsToMax");
+        chara.Hp = (long)TestGame.Call(game, "MaxHpNow")!;
+        chara.Mp = (long)TestGame.Call(game, "MaxMpNow")!;
+        var mover = TestGame.Get<PlayerMover>(game, "_mover");
+        mover.X = -600;
+        mover.Y = 86;
+        var world = TestGame.Get<MapSession>(game, "_mapSession").Local!;
+        Assert.IsTrue(world.TryAltarSacrifice(280030000, 10, 86, "etc", ItemData.EyeOfFire, 1));
+        world.SummonBossBody(280030000);
+        TestGame.Call(game, "TickLocalWorld", 1000, true);
+        return (chara, mover);
+    }
+
+    // Ticks to the first wave (2.5 s) and gives the slamming arm whose circle is farthest from the fight's origin (no touch of the body reaches there).
+    private static MobArt FirstSlam(MushTownGame game)
+    {
+        for (int i = 0; i < 25; i++) TestGame.Call(game, "TickLocalWorld", 100, true);
+        var slamming = TestGame.Get<Dictionary<int, MobArt>>(game, "_mobs").Values.Where(m => m.Action == "skill1").ToList();
+        Assert.AreEqual(2, slamming.Count);
+        return slamming.MaxBy(m => Math.Abs(BossFight.SlamCircleX(m.Mob - 8800103)))!;
+    }
+
     // The clap of the rows upper / middle / lower (arms 5 / 6 / 7): skill3 starts its own row's effect, and the warning line lies at the height of that row's side platforms.
     [TestMethod]
     public void ArmClap_WarningLineAtThePlatformHeight()

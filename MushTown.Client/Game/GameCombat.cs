@@ -58,6 +58,19 @@ public partial class MushTownGame
         return false;
     }
 
+    // A boss attack that takes a share of the max HP (FixedHurtEvent: the Zakum arm slam): no DEF, no dodge, no shove, and Magic Guard pays none of it. Only the
+    // active invincibility (an invincible buff) blocks it: it goes through the passive one (the second after a touch) and starts none (HurtGuard).
+    private void ApplyFixedHurt(FixedHurtEvent e)
+    {
+        var chara = _save?.Slots[_slot];
+        if (chara == null || e.Map != _mapSession.Id || _combat.Death.Dead || _combat.Fighter.Invincible) return;
+        long dealt = Progression.ApplyHurt(chara, MaxHpNow() * e.Pct / 100); // not through _combat.Hurt: that would start the passive second
+        var num = TakeNumber();
+        num.Text = dealt.ToString(); num.Skin = FloatingNumber.HurtSkin;
+        num.X = _mover.X; num.Y = _mover.Y - 90;
+        if (chara.Hp == 0) Die();
+    }
+
     // Magic Guard: the share of a touch that MP pays (0 = the character does not have the skill).
     private int MagicGuardPct(CharaSlot chara) =>
         JobSkills.Has(chara.Job, WzSkillData.MagicGuard) ? WzSkillStats.MagicGuardPct(_wzSkills) : 0;

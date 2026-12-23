@@ -81,6 +81,7 @@ public static class Net
     public const byte BossState = 62; // server -> client (everyone): int map, int mobId, byte stage (0 = no fight on the map, else the boss body's phase 1/2/3: see BossStateEvent)
     public const byte BossPlatforms = 64; // server -> client (everyone): int map, byte shown (1 = the Zakum side platforms stand, 0 = they are gone: see BossPlatformsEvent)
     public const byte MobAction = 65; // server -> client (everyone): int uid, string action (that mob plays that action once: see MobActionEvent)
+    public const byte FixedHurt = 66; // server -> client (the one hit): int map, byte pct (a boss attack takes pct % of the max HP: see FixedHurtEvent)
     // A mob leaves the map without dying (Zakum stage 3 clears its arms, a regen takes its petrified mob away, the body's death clears the statues): int uid, int map. The mob-take rides its
     // own frame, never the drop-take: mob uids and drop uids are separate counters, so one number can be both a live drop and a leaving mob (T-20261222110325).
     public const byte MobTake = 63; // server -> client (everyone): int uid, int map
@@ -722,6 +723,22 @@ public readonly record struct MobActionEvent(int Uid, string Action) : IWorldEve
     }
 
     public static MobActionEvent Decode(BinaryReader r) => new(r.ReadInt32(), r.ReadString());
+}
+
+// A boss attack that takes Pct % of the max HP landed on a player (T-20261222220526: the Zakum arm slam), sent only to him. Owner is that player (not on the wire).
+public readonly record struct FixedHurtEvent(int Map, int Pct, int Owner = 0) : IWorldEvent
+{
+    byte IWorldEvent.Type => Net.FixedHurt;
+
+    int IWorldEvent.Audience => Owner;
+
+    public void Encode(BinaryWriter w)
+    {
+        w.Write(Map);
+        w.Write((byte)Pct);
+    }
+
+    public static FixedHurtEvent Decode(BinaryReader r) => new(r.ReadInt32(), r.ReadByte());
 }
 
 // One Empirical Knowledge stack change on a mob, sent only to its owner: Uid now has Stacks (0 = the marks are gone). Owner is the player it is for (not on the wire).

@@ -20,7 +20,7 @@ public sealed class BossSpinePreloadTests
     }
 
     [TestMethod]
-    public void Plan_ForZakum8800102_DerivesMainTwoEffectsAndThreeFlashPages()
+    public void Plan_ForZakum8800102_DerivesMainTwoEffectsEightArmsAndThreeFlashPages()
     {
         string assets = AssetsDir();
         var mob = JsonSerializer.Deserialize<MobData>(File.ReadAllText(Path.Combine(assets, "mob", "8800102.json")))!;
@@ -35,7 +35,8 @@ public sealed class BossSpinePreloadTests
         CollectionAssert.AreEqual(
             new[] { (0, ""), (0, "3"), (0, "4") },
             plan.FlashKeys.ToArray());
-        Assert.AreEqual(6, plan.Total);
+        CollectionAssert.AreEqual(Enumerable.Range(8800103, 8).ToArray(), plan.SlamArms.ToArray());
+        Assert.AreEqual(14, plan.Total);
     }
 
     [TestMethod]
@@ -54,22 +55,24 @@ public sealed class BossSpinePreloadTests
         var rigs = TestGame.Get<Dictionary<string, BossSpineRig>>(game, "_mobSpines");
         Assert.IsTrue(preload.Active);
         Assert.AreEqual(0, preload.Done);
-        Assert.AreEqual(6, preload.Total);
+        Assert.AreEqual(14, preload.Total);
         Assert.IsTrue(TestGame.Get<int>(game, "_loadBeat") > 0);
         Assert.AreEqual(loadsBefore, TestGame.Get<int>(game, "_spineRigDiskLoads"), "entering the map must not sync-load textures yet");
         Assert.AreEqual(0, rigs.Count);
 
-        for (int i = 1; i <= 6; i++)
+        for (int i = 1; i <= 14; i++)
         {
             Assert.IsTrue(preload.Step());
             Assert.AreEqual(i, preload.Done);
-            Assert.AreEqual((float)i / 6f, preload.Progress, 1e-4f);
+            Assert.AreEqual((float)i / 14f, preload.Progress, 1e-4f);
             Assert.IsTrue(preload.Active, "100% frame stays active for one draw");
         }
         Assert.IsFalse(preload.Step());
         Assert.IsFalse(preload.Active);
 
-        Assert.AreEqual(3, rigs.Count);
+        Assert.AreEqual(19, rigs.Count); // the body, its two effects, and each arm with its slam effect
+        for (int arm = 8800103; arm <= 8800110; arm++)
+            Assert.IsTrue(rigs.ContainsKey($"spineboss/{arm}/effects/attack_01_effect/rig.json"), $"{arm}");
         Assert.IsTrue(rigs.ContainsKey("spineboss/8800102/rig.json"));
         Assert.IsTrue(rigs.ContainsKey("spineboss/8800102/effects/body_attack/rig.json"));
         Assert.IsTrue(rigs.ContainsKey("spineboss/8800102/effects/puple/rig.json"));

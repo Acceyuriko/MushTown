@@ -59,7 +59,8 @@ CultureInfo.CurrentCulture = CultureInfo.InvariantCulture;
 // --eyethrow (game shot, with --map whose altar exists) stages the Eye mid-throw at the altar (half-way through the 400 ms drop throw; the fade starts only on landing).
 // --armslam <arm,...> / --armclap <row,...> (with --bossarms; T-20261222220524): the chosen arms (Arm N = mob 8800102+N) play their slam (skill1, ground circles at 0..1.63 s, then the hands
 //   come down) / the arms of those rows (1 upper = Arm 5, 2 middle = Arm 6, 3 lower = Arm 7) play their clap (skill3: warning line 0..2.5 s, the hands at 2.07 s, the laser from 2.1 s). --ms is the time
-//   in the action (both start together). The side platforms only stand with --bossflame.
+//   in the action (both start together). The side platforms only stand with --bossflame. From --ms 1630 on, a player (--at) in a slamming arm's circle is hit (100% of the max HP, T-20261222220526):
+//   --manawave boost --hold <ms> puts him up in the air first, --job 210 --clevel 30 --skill 400021060 casts Ethereal Form first; the console prints his place and HP.
 // --bossarms (with --bossmob 8800102) stages the fight's eight arms (8800103..8800110) at the staged body's own origin (the rigs carry each arm's place), solid; --bossregen (with --bossarms) stages them mid-regeneration (the regen opening, 0.3 s into its 2 s shaping); --bossstatues stages the body's ten statues (8800111..8800115, twice each); --bosspetrified stages one petrified regen mob (8800130) beside the body. --bossflame/--bossflame2 stages the fight's Fury's Flame (8800117, or its revive stage 8800120) on its fixedPos ground (the side platforms stand with 8800117 only); --bosswall stages the Stone Wall (8800118) at the body's ground spot.
 // --drop may ride --bossmob (the layer shot: PoseBossMob poses the bag drop at the player's feet too).
 //   The shot log prints its action, animation name/time, page, HP, body size and whether the finished die1 was removed from the map.
@@ -504,7 +505,7 @@ if (shot.Press && shot.Hover == null) ok = false; // --press holds the button do
 if (shot.WearOnly != null && !shot.Wear) ok = false; // --wear-only narrows --wear
 if (shot.DmgSkin != null && shot.Dmg == 0 && !shot.Hit) ok = false; // --dmgskin draws a --dmg or --hit number
 if (shot.Crit && !shot.Hit && shot.Skill == 0 && shot.Dmg == 0) ok = false; // --crit rides a --dmg, --hit or --skill number
-if ((shot.Teleport != null || shot.ManaWave != null || shot.Blink != null || shot.Rope || shot.Lock == "rope") != (shot.At != null && shot.BossMob == 0)) ok = false; // the cast poses and --at come together; --bossmob uses --at only to place the player
+if ((shot.Teleport != null || shot.ManaWave != null && shot.ArmSlam.Length == 0 || shot.Blink != null || shot.Rope || shot.Lock == "rope") != (shot.At != null && shot.BossMob == 0)) ok = false; // the cast poses and --at come together; --bossmob uses --at only to place the player (--manawave rides --armslam)
 if (shot.TeleportFrom != null && shot.Teleport == null) ok = false; // --teleportfrom is the stage of the --teleport cast
 if (shot.Rope && shot.Job != 210) ok = false; // --rope poses the Fire/Poison character (--job 210): it reads that class's skill set
 if (shot.HoldMs > 0 && shot.ManaWave == null && shot.Blink == null && shot.Teleport is null or "up" or "down") ok = false; // --hold keeps a Left/Right key held after the cast (or with --teleportpre, with no cast), runs the --manawave move that long, or holds Blink's hover direction that long
@@ -541,7 +542,7 @@ if ((shot.Move || shot.Peer && !shot.Rope && shot.Blink != "float" && shot.Scree
 if (shot.ComeIn > 0 && (shot.Skill == 0 || shot.Standoff <= 250 || shot.Flyms <= shot.ComeIn)) ok = false; // --comein moves the mobs in after the --skill cast of a caster that stands out of reach, inside the --flyms run
 if (shot.Standoff > 0 && shot.Skill == 0) ok = false; // --standoff places the --skill caster
 if (shot.Skill != 0 && shot.Screen != null && shot.Screen is not ("skill" or "stat200")) ok = false; // --skill rides only with the skill window and the fresh character's stat window (a buff shows in its stats)
-if ((shot.Hit ? 1 : 0) + (shot.Skill != 0 && !shot.Hurt ? 1 : 0) + (shot.Drop && shot.BossMob == 0 ? 1 : 0) + (shot.Dmg > 0 ? 1 : 0) + (shot.Hurt ? 1 : 0) + (shot.Teleport != null ? 1 : 0) + (shot.ManaWave != null ? 1 : 0) + (shot.Blink != null ? 1 : 0) + (shot.Rope ? 1 : 0) + (shot.Mark > 0 ? 1 : 0) + (shot.BossMob != 0 ? 1 : 0) > 1) ok = false; // one pose per shot (--hurt takes a --skill beside it; --drop may ride --bossmob for the layer shot)
+if ((shot.Hit ? 1 : 0) + (shot.Skill != 0 && !shot.Hurt && shot.ArmSlam.Length == 0 ? 1 : 0) + (shot.Drop && shot.BossMob == 0 ? 1 : 0) + (shot.Dmg > 0 ? 1 : 0) + (shot.Hurt ? 1 : 0) + (shot.Teleport != null ? 1 : 0) + (shot.ManaWave != null && shot.ArmSlam.Length == 0 ? 1 : 0) + (shot.Blink != null ? 1 : 0) + (shot.Rope ? 1 : 0) + (shot.Mark > 0 ? 1 : 0) + (shot.BossMob != 0 ? 1 : 0) > 1) ok = false; // one pose per shot (--hurt takes a --skill beside it; --armslam takes a --manawave and a --skill; --drop may ride --bossmob for the layer shot)
 if (shot.Screen is not ("skill" or "skillscroll") && shot.SkillTab != 1) ok = false; // --skilltab needs the skill window
 if (shot.Tab != null && shot.Screen != "enhance") ok = false; // --tab picks the page of the enhancement window
 if (shot.Fx != null && shot.Screen != (shot.Fx == "transfer" ? "tracetransfer" : "enhance")) ok = false; // --fx poses the result show of the enhancement window (transfer: the Trace Restoration page's, with --screen tracetransfer)
@@ -570,6 +571,7 @@ if (shot.BossMob != 0 && (shot.Timers >= 0 || shot.Drain >= 0 || shot.Aim > 0 ||
 if (shot.BossMob == 0 && (shot.BossAt != null || shot.BossHp != null || shot.BossHide != null || shot.BossMark != 0 || shot.BossDmg != 0 || shot.BossFx != null || shot.BossFade != null || shot.BossCastFx != null || shot.BossArms || shot.BossRegen || shot.ArmSlam.Length > 0 || shot.ArmClap.Length > 0 || shot.BossStatues || shot.BossPetrified || shot.BossFlame || shot.BossFlame2 || shot.BossWall)) ok = false; // the other --boss* options need --bossmob
 if (shot.BossRegen && !shot.BossArms) ok = false; // the regeneration pose stages through --bossarms
 if ((shot.ArmSlam.Length > 0 || shot.ArmClap.Length > 0) && !shot.BossArms) ok = false; // and so do the arms' slam and clap
+if (shot.ArmSlam.Length > 0 && shot.ManaWave != null && shot.At == null) ok = false; // the Mana Wave of a slam pose starts at --at
 if (shot.BossFlame && shot.BossFlame2) ok = false; // one flame pose at a time: the first stage or its revive stage
 if (shot.BossPreload >= 0 && shot.Travel == 0) ok = false; // --bosspreload holds the black beat of --travel <bossMap>
 if (shot.BossPreload >= 0 && shot.Screen != null) ok = false; // --bosspreload holds the black preload bar, not a --screen shot

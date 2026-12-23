@@ -28,7 +28,7 @@ namespace MushTown.Server;
 //
 // The ground flame (T-20261222193254): 8800117 Fury's Flame is the wiki's Arm Clap
 // ground fire, so it belongs to stage 1 only. It takes turns with the arm part of
-// stage 1 (nothing happens in that part yet: T-20261220213449): the fight opens
+// stage 1 (the arms slam in that part, see below): the fight opens
 // with ArmPhaseMs of no flame, then the flame stands for FlameMs, and so on. It
 // goes by itself; leaving stage 1 takes it at once. Where it went, its WZ revive
 // target 8800120 (invisible) stays until the next flame. The map's six side
@@ -37,6 +37,17 @@ namespace MushTown.Server;
 // is ours). MobSkill 201/175's Stone Wall (8800118, invisible) is planted once.
 // No attack can pick the flame, its remnant, the wall or a petrified mob; the last
 // three (all invisible) hurt nobody on touch.
+//
+// The arm slam (T-20261222220526): in the arm part of stage 1 the arms hit the
+// ground in waves. A round is 2, 3, 4 and 6 arms, each size 3 times, and a part
+// has 2 rounds (wiki; video 104.8-169.8 s). Waves of one size come SlamGapMs apart
+// (6 arms: SlamGapSixMs), the next size SlamSizeGapMs after the last wave (video).
+// The first wave comes SlamFirstMs after the fight opens (video 33.5 s) and
+// SlamAfterFlameMs after the flame goes (video). The arms of a wave are picked at
+// random (user 2026-12-22), never more than the arms that can (wiki); a down arm,
+// a bound one or one still shaping after its regeneration (RegenPlayMs) cannot,
+// and a slam whose arm goes down or is bound before it lands is dropped (user
+// 2026-12-23).
 //
 // The statues (stage 2 only: wiki, Destroyed Arm Patterns): the body's WZ MobSkill
 // 201/172 lists 8800111..8800115 twice each. The
@@ -81,6 +92,47 @@ public sealed class BossFight
     public const int ArmPhaseMs = 70000;
     public const int FlameMs = 50000;
 
+    public const int SlamFirstMs = 2500;
+    public const int SlamAfterFlameMs = 2000;
+    public const int SlamGapMs = 2200;
+    public const int SlamGapSixMs = 1700;
+    public const int SlamSizeGapMs = 4500;
+
+    // The hit: SlamHitMs after the slam starts (the arm rig: the hands reach the
+    // ground at 1.63 s) everyone whose feet are in the box around the arm's ground
+    // circle loses SlamDamagePct of the max HP. The box is WZ MobSkill 176/25
+    // lt(-83,-180) rb(80,26), the share its fixDamR.
+    public const int SlamHitMs = 1630;
+    public const int SlamDamagePct = 100;
+
+    // The ground circle's x from the arm's origin, arms 1..8 (8800103..8800110):
+    // where each arm rig's slam effect draws it.
+    private static readonly float[] SlamCircleXs = { -100, -224, -349, -475, 48, 191, 337, 484 };
+
+    public static float SlamCircleX(int slot) => SlamCircleXs[slot];
+
+    public static bool InSlamBox(float circleX, float groundY, float x, float y) =>
+        x >= circleX - 83 && x <= circleX + 80 && y >= groundY - 180 && y <= groundY + 26;
+
+    // A part's waves: when (from the first wave) and how many arms.
+    private static readonly (long AtMs, int Arms)[] SlamWaves = BuildSlamWaves();
+
+    private static (long AtMs, int Arms)[] BuildSlamWaves()
+    {
+        var waves = new List<(long AtMs, int Arms)>();
+        long at = 0;
+        for (int round = 0; round < 2; round++)
+            foreach (int arms in new[] { 2, 3, 4, 6 })
+            {
+                for (int i = 0; i < 3; i++)
+                {
+                    waves.Add((at, arms));
+                    at += i == 2 ? SlamSizeGapMs : arms == 6 ? SlamGapSixMs : SlamGapMs;
+                }
+            }
+        return waves.ToArray();
+    }
+
     public int Map { get; }
     public int MobId { get; } // the body's mob id (the map's BossMobId)
     public int BodyUid { get; private set; } // the body's live uid: the one mob of the fight (0 while awaiting)
@@ -112,6 +164,9 @@ public sealed class BossFight
     private long _lastStatueCastMs; // when 201/172 last actually cast (the interval gate)
     private bool _hasStatueCast;
     private long _flameSwitchAtMs = ArmPhaseMs; // the clock moment of the next flame change: it appears, or (while one stands) it goes
+    private long _slamStartMs = SlamFirstMs; // the clock moment of this arm part's first wave
+    private int _nextWave; // the next of SlamWaves
+    private readonly List<(int Slot, int ArmUid, long HitAtMs)> _slams = new(); // started, not landed yet
 
     public BossFight(int map, int mobId, int bodyUid, int armsAlive, long bodyMaxHp, int pendingMs = 0)
     {
@@ -337,6 +392,40 @@ public sealed class BossFight
         FlameUid = 0;
         RevivedFlameUid = revivedUid;
         _flameSwitchAtMs = NowMs + ArmPhaseMs;
+        _slamStartMs = NowMs + SlamAfterFlameMs;
+        _nextWave = 0;
+    }
+
+    // The wave due now: the uids of the arms that start a slam (none when no wave is due).
+    public List<int> SlamWaveDue(Func<int, bool> bound, Random rng)
+    {
+        var picked = new List<int>();
+        if (Stage != 1 || FlameAlive || _nextWave >= SlamWaves.Length || NowMs < _slamStartMs + SlamWaves[_nextWave].AtMs) return picked;
+        int want = SlamWaves[_nextWave++].Arms;
+        var free = new List<int>();
+        for (int i = 0; i < _arms.Length; i++)
+            if (!_arms[i].Down && !bound(_arms[i].ArmUid) && RegenProgressMs(_arms[i].ArmUid) < 0) free.Add(i);
+        while (picked.Count < want && free.Count > 0)
+        {
+            int at = rng.Next(free.Count);
+            int slot = free[at];
+            free.RemoveAt(at);
+            _slams.Add((slot, _arms[slot].ArmUid, NowMs + SlamHitMs));
+            picked.Add(_arms[slot].ArmUid);
+        }
+        return picked;
+    }
+
+    // The slams that land now: the ground point of each one's circle. A slam whose
+    // arm went down or was bound since it started is dropped without a hit.
+    public List<(float X, float Y)> SlamHitsDue(Func<int, bool> bound)
+    {
+        _slams.RemoveAll(s => _arms[s.Slot].Down || _arms[s.Slot].ArmUid != s.ArmUid || bound(s.ArmUid));
+        var hits = new List<(float X, float Y)>();
+        foreach (var s in _slams.Where(s => s.HitAtMs <= NowMs))
+            hits.Add((_arms[s.Slot].X + SlamCircleX(s.Slot), _arms[s.Slot].Y));
+        _slams.RemoveAll(s => s.HitAtMs <= NowMs);
+        return hits;
     }
 
     public void StoneWallPlanted(int uid) => WallUid = uid;

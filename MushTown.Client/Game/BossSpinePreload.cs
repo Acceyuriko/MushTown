@@ -5,16 +5,20 @@ using MushTown.Shared;
 
 namespace MushTown.Client;
 
-// Data-driven preload manifest for one Spine boss: the main rig (loads all its
-// atlas + phase pages), its unique spine_effect sub rigs, and the HitBlendEffect
-// flash pages referenced by its hit slots across all looks.
+// Preload manifest for one Spine boss: the main rig (loads all its atlas +
+// phase pages), its unique spine_effect sub rigs and the HitBlendEffect flash
+// pages referenced by its hit slots across all looks, all read from the mob data.
+// For Zakum also the eight arms with their slam effect (an arm's first slam would
+// stall ~85 ms): the arms are not in the body's data, so their mob ids are
+// written here (body + 1..8).
 internal sealed record BossSpinePreloadPlan(
     int MobId,
     string MainRig,
     IReadOnlyList<string> EffectRigs,
-    IReadOnlyList<(int Page, string Look)> FlashKeys)
+    IReadOnlyList<(int Page, string Look)> FlashKeys,
+    IReadOnlyList<int> SlamArms)
 {
-    internal int Total => 1 + EffectRigs.Count + FlashKeys.Count;
+    internal int Total => 1 + EffectRigs.Count + SlamArms.Count + FlashKeys.Count;
 
     internal static BossSpinePreloadPlan Build(MobData mob, SpineRigData mainRig)
     {
@@ -25,7 +29,8 @@ internal sealed record BossSpinePreloadPlan(
             .Distinct(StringComparer.Ordinal)
             .ToList();
         var flashes = BossSpineRig.FlashKeys(mainRig, mob.Spine.HitBlend, mob.Spine.Looks);
-        return new BossSpinePreloadPlan(mob.MobId, mob.Spine.Rig, effects, flashes);
+        var arms = mob.MobId == MushTownGame.ZakumBodyMob ? Enumerable.Range(MushTownGame.ZakumBodyMob + 1, 8).ToArray() : Array.Empty<int>();
+        return new BossSpinePreloadPlan(mob.MobId, mob.Spine.Rig, effects, flashes, arms);
     }
 }
 
@@ -54,7 +59,7 @@ internal sealed class BossSpinePreloader : Component
         Active = _steps.Count > 0;
         _startedAt = Stopwatch.GetTimestamp();
         if (Active)
-            Console.WriteLine($"boss preload {plan.MobId}: {Total} steps (main + {plan.EffectRigs.Count} effects + {plan.FlashKeys.Count} flash pages)");
+            Console.WriteLine($"boss preload {plan.MobId}: {Total} steps (main + {plan.EffectRigs.Count} effects + {plan.SlamArms.Count} arms + {plan.FlashKeys.Count} flash pages)");
     }
 
     // Runs one step per call. When the final step completes, Active stays true
@@ -139,6 +144,8 @@ public partial class MushTownGame
             string path = effectRig;
             steps.Add(($"effect {path}", () => LoadBossSpineRig(path, $"mob {mobId} effect '{path}'")));
         }
+        foreach (int arm in plan.SlamArms)
+            steps.Add(($"arm {arm}", () => PreloadSlamArm(arm)));
         foreach (var (page, look) in plan.FlashKeys)
         {
             int p = page;
@@ -147,6 +154,13 @@ public partial class MushTownGame
             steps.Add(($"flash ({p}, {lookLabel})", () => _mobSpines[plan.MainRig].PreloadFlashPage(GraphicsDevice, p, l)));
         }
         _bossPreload.Begin(plan, steps);
+    }
+
+    // One Zakum arm: its mob data and rig, and the rig of its slam effect.
+    private void PreloadSlamArm(int arm)
+    {
+        var slam = LoadMob(arm).Spine!.Effects.First(e => e.Name == "attack_01_effect");
+        LoadBossSpineRig(slam.Rig, $"mob {arm} effect '{slam.Name}'");
     }
 
     // Reuses MenuLoading's pixel-bar style (WZ has no Boss Spine preload bar art).

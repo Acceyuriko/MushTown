@@ -315,6 +315,7 @@ public sealed class MobWorld
             if (fight.FlameOver) EndFlame(fight); // the ground flame's turn is over, or stage 1 is
             else if (fight.FlameDue) SummonFlame(fight);
             if (!fight.WallAlive) SummonStoneWall(fight);
+            TickArmSlams(fight);
         }
         _inTick = false;
         return new TickEvents(strikes, moves, hurts, spawns, takes, mobTakes);
@@ -794,8 +795,19 @@ public sealed class MobWorld
     public BossFight? FightOf(int map) => _bossFights.GetValueOrDefault(map);
 
     // One mob plays one of its actions once on every screen (T-20261222220524: the Zakum arms' slam "skill1" and clap "skill3"; the effects come with the action's
-    // events). Picture only; nothing casts on its own yet.
+    // events). Picture only: what an attack does is judged apart (TickArmSlams; nothing casts the clap yet).
     public void PlayMobAction(int uid, string action) => Events.Raise(new MobActionEvent(uid, action));
+
+    // The arm slam (BossFight): first the slams that land now hit the players in their circles, then a due wave starts.
+    private void TickArmSlams(BossFight fight)
+    {
+        bool Bound(int uid) => LiveByUid(uid)!.Statuses.Has(MobStatusKind.Bind);
+        foreach (var (x, y) in fight.SlamHitsDue(Bound))
+            foreach (var p in _tickPlayers)
+                if (p.map == fight.Map && BossFight.InSlamBox(x, y, p.x, p.y))
+                    Events.Raise(new FixedHurtEvent(fight.Map, BossFight.SlamDamagePct, p.id));
+        foreach (int uid in fight.SlamWaveDue(Bound, Random.Shared)) PlayMobAction(uid, "skill1");
+    }
 
     // A fight mob's spawn/take rides this tick's stream inside Tick; between ticks
     // (a death can land outside one: a basic-attack strike) it rides the pending

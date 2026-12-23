@@ -4,6 +4,14 @@ namespace MushTown.Shared;
 // frames (1/60 s each, the MonoGame default step, so one second). Invincibility
 // is what the state grants: every touch inside it is ignored, so there is one
 // timer for both.
+//
+// There are two kinds of invincibility (user 2026-12-23):
+// - passive: the state here, started by a mob's touch (or the dodge of one). It
+//   blocks later touches (the ground flame hurts by its touch, so it too). A
+//   boss attack that takes a share of the max HP (the arm slam) goes through it
+//   and starts none.
+// - active: an invincible buff the character casts (Fighter.Invincible: Ethereal
+//   Form). It blocks both.
 public sealed class HurtGuard : Component
 {
     public const int HurtFrames = 60;

@@ -529,7 +529,11 @@ public partial class MushTownGame
             m.Hp = hpLeft;
             if (hpLeft == 0 || !dot) // a DoT tick that does not kill makes no flinch and no sound
             {
-                if (hpLeft == 0) m.SetBound(false); // a bind must not freeze the death animation
+                if (hpLeft == 0)
+                {
+                    m.SetBound(false); // a bind must not freeze the death animation
+                    m.DropEffect(); // a destroyed arm's slam vanishes (user 2026-12-23); die1 may start its own
+                }
                 m.SetAction(hpLeft == 0 ? "die1" : "hit1");
                 if (hpLeft == 0) PlaySfx(SoundKey.MobDie(m.Mob, m.Data.Boss)); // the mob's own cry, however it died
                 else if (skill != 0) PlaySkillSfx("hit");
@@ -575,10 +579,11 @@ public partial class MushTownGame
         }
     }
 
-    // A mob plays one of its actions once (MobActionEvent). A mob of another map is not here.
+    // A mob plays one of its actions once (MobActionEvent). A mob of another map is not here. A dead one keeps its death: over the net its action can be taken after
+    // the hit that killed it (two queues), and would replace die1, so the view would never go.
     private void ApplyMobAction(MobActionEvent e)
     {
-        if (_mobs.TryGetValue(e.Uid, out var m)) m.SetAction(e.Action);
+        if (_mobs.TryGetValue(e.Uid, out var m) && m.Hp > 0) m.SetAction(e.Action);
     }
 
     // One AI step: snap the pose, face along. A Move only owns the walk poses:
