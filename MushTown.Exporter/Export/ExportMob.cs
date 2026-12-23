@@ -174,6 +174,8 @@ public static partial class Export
             }
             data.Actions.Add(outAction);
         }
+        // A flying mob's speed comes from flySpeed. 100 + it px/s is inferred (the walk speed's rule), not verified.
+        if (data.Flies) data.Speed = 100 + Int(info, "flySpeed", 0);
         // W8 plays the idle (stand, move, or fly), hit1 (flinch), die1 (death); W12 AI drives move.
         foreach (string need in new[] { "hit1", "die1" })
             if (!data.Actions.Any(a => a.Name == need))

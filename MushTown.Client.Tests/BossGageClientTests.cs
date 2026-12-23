@@ -101,15 +101,23 @@ public sealed class BossGageClientTests
             "no icon and no colour codes: nothing to load");
     }
 
-    // The front layer (T-20261221213322) is the Zakum body and arms only: a plain
-    // Boss-flagged mob (or the Flame) stays in the crowd by feet height.
+    // The front layer (T-20261221213322) is the Zakum body, its arms and summons only: a plain
+    // Boss-flagged mob (or the Flame) stays in the crowd by feet height. In it the arms draw first, then the body, then the summons over it.
     [TestMethod]
-    public void ZakumFrontLayer_OnlyTheBodyAndArms()
+    public void ZakumFrontLayer_OnlyTheBodyArmsAndSummons()
     {
         var m = typeof(MushTownGame).GetMethod("ZakumFrontLayer", BindingFlags.NonPublic | BindingFlags.Static)!;
         bool Front(int id) => (bool)m.Invoke(null, new object[] { id })!;
         Assert.IsTrue(Front(8800102), "the body");
         for (int id = 8800103; id <= 8800110; id++) Assert.IsTrue(Front(id), $"arm {id}");
+        var rank = typeof(MushTownGame).GetMethod("ZakumFrontRank", BindingFlags.NonPublic | BindingFlags.Static)!;
+        int Rank(int id) => (int)rank.Invoke(null, new object[] { id })!;
+        for (int id = 8800111; id <= 8800116; id++)
+        {
+            Assert.IsTrue(Front(id), $"summon {id}");
+            Assert.IsTrue(Rank(id) > Rank(8800102), $"summon {id} draws over the body");
+        }
+        Assert.IsTrue(Rank(8800102) > Rank(8800103), "the body draws over the arms");
         Assert.IsFalse(Front(8800117), "Fury's Flame is not raised");
         Assert.IsFalse(Front(8800101), "just below the body");
         Assert.IsFalse(Front(9300000), "a plain Boss-flagged mob stays in the crowd");

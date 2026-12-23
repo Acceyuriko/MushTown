@@ -22,12 +22,14 @@ public partial class MushTownGame
     private int _bossStage; // its stage (1/2/3; 0 = no fight)
     private (int LeftMs, int Deaths)? _bossRoomNumbers; // the room's numbers of that event, for the two boxes (null = none told: not a boss battle map)
 
-    // The mobs drawn over the skill effects (T-20261221213322): the Chaos Zakum body
-    // and its arms only — a plain Boss-flagged mob stays in the crowd by feet height.
-    // Within that bucket the arms draw before the body (T-20261222174839, GameRender):
-    // the arm roots hide behind the body, fade-in frames included.
+    // The mobs drawn over the skill effects (T-20261221213322): the Chaos Zakum body,
+    // its arms and the small mobs it summons — a plain Boss-flagged mob stays in the crowd by feet height.
+    // Within that bucket (ZakumFrontRank, GameRender) the arms draw before the body (T-20261222174839):
+    // the arm roots hide behind the body, fade-in frames included. The summoned mobs draw in front of the body (T-20261223230346).
     internal const int ZakumBodyMob = 8800102;
-    internal static bool ZakumFrontLayer(int mobId) => mobId == ZakumBodyMob || mobId is >= 8800103 and <= 8800110;
+    private const int ZakumFirstSummon = 8800111; // 8800111..8800116
+    internal static bool ZakumFrontLayer(int mobId) => mobId is >= ZakumBodyMob and <= 8800116;
+    internal static int ZakumFrontRank(int mobId) => mobId >= ZakumFirstSummon ? 2 : mobId == ZakumBodyMob ? 1 : 0;
 
     // Batch clear (a map switch): the Owner leaves the tree with the dict
     // entry. A single death goes through MobArt.CollectDead instead.
@@ -666,7 +668,7 @@ public partial class MushTownGame
         SyncBound(m, LocalDotSkills(uid)); // a bind (or its end) also shows on this Move: the local world has no events for it
         if ((m.Action != m.Idle && m.Action != "move") || m.Bound) return; // a playing action or a bind owns the pose
         m.FacingRight = facingRight;
-        string? pose = m.StillMoves >= 2 ? m.Idle : m.StillMoves == 0 ? "move" : null;
+        string? pose = m.StillMoves >= 2 && !m.Data.Flies ? m.Idle : m.StillMoves == 0 ? "move" : null; // a flyer hangs in its flight frames: its short stops must not restart them
         if (pose != null && m.Action != pose) m.SetAction(pose);
     }
 

@@ -114,4 +114,18 @@ public sealed class ZakumAltarClientTests
         art.SetAction("stand"); // missing outright: the idle frames, no throw
         Assert.AreSame(fly, art.Frames, "a missing action falls back to the idle frames");
     }
+
+    // The Pachu (8800116) has both stand and fly: as spawned it shows stand, a Move that goes somewhere shows its flight, and a short hang keeps it.
+    [TestMethod]
+    public void Pachu_MovesInItsFlyFrames()
+    {
+        using var game = GameInBattleMap();
+        TestGame.Call(game, "ApplySpawn", 900061, 8800116, 100f, -14f, 1000L, 1000L);
+        var art = TestGame.Get<Dictionary<int, MobArt>>(game, "_mobs")[900061];
+        Assert.AreEqual("stand", art.Action);
+
+        for (int i = 0; i < 3; i++) TestGame.Call(game, "ApplyMove", 900061, 130f, -14f, true); // one move there, then two still ones
+        Assert.AreEqual("move", art.Action);
+        Assert.AreSame(art.Data.Actions.Single(a => a.Name == "fly").Frames, art.Frames);
+    }
 }

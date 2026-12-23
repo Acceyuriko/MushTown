@@ -483,7 +483,7 @@ public sealed class ZakumBossFightTests
     // visible place. The left group faces left and the right group right, the
     // opening spawn carries no first action, the regeneration spawn opens with
     // "regen" at the same origin and facing, and over many ticks place and
-    // facing never drift (Rooted: Walk's wander would flip the facing even at
+    // facing never drift (Rooted: Move's wander would flip the facing even at
     // Speed 0 — the reason Rooted stays, T-20261222174839).
     [TestMethod]
     public void Arms_AtBodyOrigin_FacingOutward_RegenOpensWithRegen()
@@ -806,9 +806,9 @@ public sealed class ZakumBossFightTests
     }
 
     // The body's MobSkill 201/172 (T-20261222100913): stage 1 never summons, whatever the HP; in stage 2 the ten step out as the first charge starts, the body at
-    // full HP too, and the statues stand still (Speed 0: the crash regression) and stay dead when slain.
+    // full HP too, in a cluster in front of the body, and stay dead when slain.
     [TestMethod]
-    public void Statues_StepOutAsTheChargeStarts_StandStillAndStayDead()
+    public void Statues_AppearAsTheChargeStarts_AndStayDead()
     {
         using var assets = ZakumAssets();
         var (world, body) = ArrivedFight(assets);
@@ -825,26 +825,118 @@ public sealed class ZakumBossFightTests
         for (int id = 8800111; id <= 8800115; id++)
             Assert.AreEqual(2, statues.Count(s => s.Mob == id), $"statue {id} twice");
 
-        // The crash regression: spawned statues do not walk (Speed 0) — positions hold
-        // over 10 s of ticks and no Move rides them to the clients.
-        var placed = world.Lives.Where(m => m.MobId is >= 8800111 and <= 8800115).Select(m => (m.Uid, m.X, m.Y)).ToList();
-        Assert.IsTrue(placed.Count > 0 && placed.All(p => world.Lives.Single(m => m.Uid == p.Uid).Speed == 0), "statues spawn with Speed 0");
-        for (int i = 0; i < 100; i++)
-        {
-            var tick = world.Tick(100, new());
-            Assert.IsFalse(tick.Moves.Any(mv => placed.Any(p => p.Uid == mv.Uid)), "no statue Move rides the wire");
-        }
-        foreach (var p in placed)
-        {
-            var now = world.Lives.Single(m => m.Uid == p.Uid);
-            Assert.AreEqual(p.X, now.X, "the statue stands where it was planted");
-            Assert.AreEqual(p.Y, now.Y);
-        }
+        // A cluster in front of the body: the walking Boogie on the ground (y 86), the flyers in mid-air over it.
+        float bodyX = world.Lives.Single(m => m.Uid == world.FightOf(Battle)!.BodyUid).X;
+        Assert.IsTrue(statues.All(s => Math.Abs(s.X - bodyX) <= 175));
+        Assert.IsTrue(statues.Where(s => s.Mob == 8800111).All(s => s.Y == 86));
+        Assert.IsTrue(statues.Where(s => s.Mob != 8800111).All(s => s.Y == -14));
 
         var statue = world.Lives.First(m => m.MobId == 8800111);
         KillAt(world, statue);
         for (int i = 0; i < 60; i++) world.Tick(100, new()); // 6 s: past a normal grave, nothing re-plants
         Assert.AreEqual(9, world.Lives.Count(m => m.MobId is >= 8800111 and <= 8800115), "the slain statue stays slain");
+    }
+
+    // The summons hunt the living: the flyers go up to the player on the side ledge (y -19), the Boogie walks the floor under him, and a dead
+    // player standing nearer draws none of them. A stun or a bind holds a flyer in the air; a slow cuts its flight; a player past its chase range draws it not.
+    [TestMethod]
+    public void Summons_FlyToTheLivingPlayerUpOnTheLedge_TheBoogieWalks()
+    {
+        using var assets = LedgeAssets();
+        var (world, _) = ArrivedFight(assets);
+        var players = new List<(int id, int map, float x, float y)> { (1, Battle, 400, -19), (2, Battle, -400, 86) };
+        for (int id = 8800103; id <= 8800110; id++)
+            KillAt(world, world.Lives.Single(m => m.MobId == id));
+        world.SetDead(2, true);
+        world.Tick(100, players); // the charge starts: ten summons
+        Mob Of(int mob, int nth = 0) => world.Lives.Where(m => m.MobId == mob).ElementAt(nth);
+        var stunned = Of(8800113);
+        var bound = Of(8800113, 1);
+        var slowed = Of(8800114);
+        var free = Of(8800114, 1);
+        var shortSighted = Of(8800112);
+        shortSighted.Aggro = 100;
+        var seenFrom = (shortSighted.X, shortSighted.Y);
+        stunned.Statuses.Add(MobStatusKind.Stun, WzSkillData.FlameHaze, 60000);
+        bound.Statuses.Add(MobStatusKind.Bind, WzSkillData.ErdaNova, 60000);
+        slowed.Statuses.Add(MobStatusKind.Slow, 50, 60000); // 50% slower
+        foreach (var m in new[] { slowed, free }) (m.X, m.SpeedPct) = (0, 1f);
+        var held = new[] { (stunned.X, stunned.Y), (bound.X, bound.Y) };
+        float fromY = free.Y;
+
+        var moved = world.Tick(100, players).Moves;
+        Assert.IsTrue(moved.Any(mv => mv.Uid == free.Uid && mv.FacingRight), "the views hear the flight, facing him");
+        float step = MathF.Sqrt(free.X * free.X + (free.Y - fromY) * (free.Y - fromY));
+        Assert.AreEqual(4f, step, 0.01f, "40 px/s for 100 ms");
+        Assert.AreEqual(2f, MathF.Sqrt(slowed.X * slowed.X + (slowed.Y - fromY) * (slowed.Y - fromY)), 0.01f, "slowed by half");
+
+        Run(world, 300, players); // long enough for the slowed one to arrive and take its next point
+        Assert.AreEqual(held[0], (stunned.X, stunned.Y), "stunned: it hangs where it was");
+        Assert.AreEqual(held[1], (bound.X, bound.Y), "bound: the same");
+        Assert.AreEqual(seenFrom, (shortSighted.X, shortSighted.Y), "400 px off, chase range 100");
+        for (int id = 8800112; id <= 8800115; id++)
+            Assert.IsTrue(world.Lives.Where(m => m.MobId == id && m != stunned && m != bound && m != shortSighted)
+                .All(m => Math.Abs(m.X - 400) <= 80 && m.Y >= -59 && m.Y <= -19), $"{id} is about him up on the ledge");
+        foreach (var boogie in world.Lives.Where(m => m.MobId == 8800111))
+        {
+            Assert.AreEqual(86f, boogie.Y, "the Boogie stays on the floor");
+            Assert.AreEqual(400f, boogie.X, 80f, "about the living player, not the dead one");
+        }
+    }
+
+    // Every summon that caught a player roams about him, the flyers and the walking Boogie alike: a point near him, a short hang there, the next one; the
+    // swarm does not sit on one spot. Its touch still hurts.
+    [TestMethod]
+    public void Summons_DriftAboutTheCaughtPlayer_AndStillHurtHim()
+    {
+        using var assets = ZakumAssets();
+        var (world, body) = ArrivedFight(assets);
+        float px = body.X + 400, py = body.Y;
+        var players = new List<(int id, int map, float x, float y)> { (1, Battle, px, py) };
+        for (int id = 8800103; id <= 8800110; id++)
+            KillAt(world, world.Lives.Single(m => m.MobId == id));
+        Run(world, 200, players); // every summon has caught up
+        var flyers = world.Lives.Where(m => m.MobId is >= 8800111 and <= 8800115).ToList();
+        Assert.AreEqual(10, flyers.Count);
+
+        var places = flyers.ToDictionary(m => m.Uid, m => new List<(float X, float Y)>());
+        var hurts = new List<MobWorld.Hurt>();
+        for (int i = 0; i < 100; i++)
+        {
+            hurts.AddRange(world.Tick(100, players).Hurts);
+            foreach (var m in flyers) places[m.Uid].Add((m.X, m.Y));
+            Assert.IsTrue(flyers.Select(m => (m.X, m.Y)).Distinct().Count() > 4, "not all on one spot");
+        }
+        foreach (var m in flyers)
+        {
+            var seen = places[m.Uid]; // the Boogie's stay at y == py: it only goes left and right
+            Assert.IsTrue(seen.All(p => Math.Abs(p.X - px) <= 80 && p.Y <= py && p.Y >= py - 40), $"{m.MobId} stays near him");
+            Assert.IsTrue(seen.Distinct().Count() > 10, $"{m.MobId} moves about");
+            Assert.IsTrue(seen.Zip(seen.Skip(1)).Count(p => p.First == p.Second) >= 4, $"{m.MobId} hangs between moves");
+            Assert.IsTrue(hurts.Any(h => h.Uid == m.Uid && h.Damage == m.Touch), $"{m.MobId} hurts by its touch");
+        }
+    }
+
+    // WZ info/revive: a slain Opachu (8800115) leaves two Pachu (8800116) where it died. They are summons of the fight: the boss's death takes them.
+    [TestMethod]
+    public void Summons_OpachuSplitsInTwo_AndTheBodysDeathTakesThemAll()
+    {
+        using var assets = ZakumAssets();
+        var (world, _) = ArrivedFight(assets);
+        for (int id = 8800103; id <= 8800110; id++)
+            KillAt(world, world.Lives.Single(m => m.MobId == id));
+        world.Tick(100, new());
+        var opachu = world.Lives.First(m => m.MobId == 8800115);
+        (opachu.X, opachu.Y) = (400, -60);
+        KillAt(world, opachu);
+        var born = world.Tick(100, new()).Spawns.Where(s => s.Mob == 8800116).ToList();
+        Assert.AreEqual(2, born.Count);
+        Assert.IsTrue(born.All(s => s.X == 400 && s.Y == -60), "where it died");
+        Assert.IsTrue(born.All(s => world.FightOf(Battle)!.IsStatue(s.Uid)));
+        Assert.AreEqual(11, world.Lives.Count(m => m.MobId is >= 8800111 and <= 8800116));
+
+        world.SlayBossBody(Battle);
+        Assert.AreEqual(0, All(world).Count(m => m.MobId is >= 8800111 and <= 8800116), "the fight's end takes every summon");
     }
 
     // One charge in the world: the body plays its charge, the platforms come up, two arms come back with half HP; 18 s in the platforms go; 19.98 s in the explosion takes
@@ -2032,7 +2124,7 @@ public sealed class ZakumBossFightTests
     }
 
     // The whole Chaos Zakum set at its real numbers (the no-fake-HP rule): the body,
-    // eight arms with their WZ revive targets, eight petrified regens, five statues.
+    // eight arms with their WZ revive targets, eight petrified regens, six summons.
     private static TempAssets ZakumAssets()
     {
         var assets = new TempAssets();
@@ -2042,8 +2134,11 @@ public sealed class ZakumBossFightTests
             assets.AddMob(8800103 + i, 10500000000L, exp: 161280, boss: true, revive: 8800130 + i);
         for (int i = 0; i < 8; i++)
             assets.AddMob(8800130 + i, 5000000, boss: true);
-        for (int i = 0; i < 5; i++)
-            assets.AddMob(8800111 + i, 1000000000L, exp: StatueExp, boss: true);
+        assets.AddMob(8800111, 1000000000L, exp: StatueExp, boss: true); // the Boogie walks
+        for (int i = 0; i < 3; i++)
+            assets.AddMob(8800112 + i, 1000000000L, exp: StatueExp, boss: true, fly: true);
+        assets.AddMob(8800115, 1000000000L, exp: StatueExp, boss: true, fly: true, revive: 8800116, reviveCount: 2); // the Opachu splits
+        assets.AddMob(8800116, 1000000000L, exp: StatueExp, boss: true, fly: true);
         assets.AddMob(8800117, 1000000000L, revive: 8800120); // Fury's Flame stage 1 -> stage 2 (T-20261220213448)
         assets.AddMob(8800120, 5000000, boss: true);
         assets.AddMob(8800118, 5000000, boss: true); // Stone Wall

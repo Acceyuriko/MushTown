@@ -132,15 +132,17 @@ public sealed class MobArt : Component
             Console.WriteLine($"spineboss mob {Mob}: no action '{action}', {result}");
     }
 
-    // The requested action's frames, with the Spine path's fallback (SetSpineAction):
-    // a mob without the action (the fly-only statues have no move) plays its idle
-    // instead of throwing — a Move or a bind on such a mob must not crash the game
-    // (T-20261222100913, the statue-wander crash). The idle itself resolves to an
-    // action the mob has (stand/move/fly by Data.Idle, else its first action).
+    // The requested action's frames. A flying mob has no move action: it moves in its
+    // fly frames (the Pachu 8800116 idles on "stand"). Else the Spine path's fallback
+    // (SetSpineAction): a mob without the action plays its idle instead of throwing —
+    // a Move or a bind on such a mob must not crash the game (T-20261222100913, the
+    // statue-wander crash). The idle itself resolves to an action the mob has
+    // (stand/move/fly by Data.Idle, else its first action).
     private List<MobFrame> FramesOf(string action)
     {
         var frames = Data.Actions.FirstOrDefault(a => a.Name == action)?.Frames;
         if (frames != null) return frames;
+        if (action == "move" && Data.Flies) return Data.Actions.First(a => a.Name == "fly").Frames;
         frames = Data.Actions.FirstOrDefault(a => a.Name == Idle)?.Frames;
         if (frames != null) return frames;
         return Data.Actions.FirstOrDefault()?.Frames

@@ -209,7 +209,8 @@ public sealed class MobWorld
             Touch = st.Touch,
             Speed = st.Speed,
             Aggro = st.Aggro,
-            Boss = st.Boss
+            Boss = st.Boss,
+            Flies = st.Flies
         };
         m.SeedWander(uid);
         return m;
@@ -352,7 +353,9 @@ public sealed class MobWorld
     // One mob's step: it walks, the marks that ran out tell their owner, it touches the first player it reaches, and a map with a player on it gets its move.
     private void MobRuns(Mob m, int ms)
     {
-        m.Step(ms, _maps[m.Map], _tickPlayers); // lives only exist after EnterMap loaded it
+        // The Zakum summons hunt the living only; every other mob sees all players. Lives only exist after EnterMap loaded the map.
+        var hunted = _bossFights.TryGetValue(m.Map, out var fight) && fight.IsStatue(m.Uid) ? _tickPlayers.Where(p => !Players.IsDead(p.id)).ToList() : _tickPlayers;
+        m.Step(ms, _maps[m.Map], hunted);
         FlushMarks(m); // the marks that ran out this step tell their owner to drop them
         foreach (var p in _tickPlayers)
         {
@@ -703,7 +706,11 @@ public sealed class MobWorld
                     var arm = _assets.Mob(id);
                     _assets.Mob(arm.Revive); // its petrified regen mob (Mob(0) throws when the arm names none)
                 }
-                foreach (int id in StatueMobIds) _assets.Mob(id);
+                foreach (int id in StatueMobIds)
+                {
+                    var statue = _assets.Mob(id);
+                    if (statue.ReviveCount > 0) _assets.Mob(statue.Revive); // what it splits into (8800115 -> 8800116)
+                }
                 _assets.Mob(BossFight.FlameMobId);
                 _assets.Mob(_assets.Mob(BossFight.FlameMobId).Revive); // the flame's second stage (8800120)
                 _assets.Mob(StoneWallMobId);
@@ -729,8 +736,8 @@ public sealed class MobWorld
 
     // Chaos Zakum's fight set (T-20261220213447): the eight arms 8800103..8800110 and
     // the body's MobSkill 201/172 statue list (8800111..8800115, twice each). WZ gives
-    // no spawn points for either (201/172 has no fixedPos), so the statues stand on
-    // the ground at these offsets from the body — the project's places, not WZ's.
+    // no spawn points for either (201/172 has no fixedPos): the statues appear at the
+    // offsets below from the body — the project's places, not WZ's.
     private static readonly int[] ArmMobIds = { 8800103, 8800104, 8800105, 8800106, 8800107, 8800108, 8800109, 8800110 };
     // The arms' places (T-20261222174839, replacing the T-20261222101454 offsets):
     // per arm, the origin's offset from the body origin and the way its feet
@@ -753,9 +760,11 @@ public sealed class MobWorld
         (0, 0, true), (0, 0, true), (0, 0, true), (0, 0, true),
     };
     private static readonly int[] StatueMobIds = { 8800111, 8800111, 8800112, 8800112, 8800113, 8800113, 8800114, 8800114, 8800115, 8800115 };
-    // The inner pair stands at ±150, clear of the body's silhouette (at ±50 both
-    // statues hid behind the body and only eight of the ten could be counted).
-    private static readonly float[] StatueOffsets = { -530, -435, -340, -245, -150, 150, 245, 340, 435, 530 };
+    // Where each summon appears, x from the body: a cluster in front of it (they draw over it). The flyers hang StatueFlyUp over
+    // the ground, the walking Chaos Boogie stands on it. Placed by eye from the video (user 2026-12-23): WZ lists no fixedPos for 201/172.
+    // In StatueMobIds' order: the two big blue Opachu in the middle, the brown ones in pairs on both sides of them (as in the video).
+    private static readonly float[] StatueOffsets = { -100, 100, -175, 175, -125, 125, -75, 75, -25, 25 };
+    private const float StatueFlyUp = 100;
 
     // The altar's boss body (the mark's reader, T-20261220213446): registers the fight
     // as awaiting its body (T-20261221213322: planted 1 s later, in Tick, so the Eye's
@@ -809,7 +818,7 @@ public sealed class MobWorld
             var arm = Plant(_uids.NextMob(), ArmMobIds[i], fight.Map, ax, ay, _assets.Mob(ArmMobIds[i]));
             arm.Exp = 0; // a Chaos arm gives no EXP (wiki)
             arm.Speed = 0;
-            arm.Rooted = true; // grounded now, but Rooted stays: Walk's wander would flip FacingRight even at Speed 0, and the snapshot facing must stay the table facing (T-20261222174839)
+            arm.Rooted = true; // grounded now, but Rooted stays: Move's wander would flip FacingRight even at Speed 0, and the snapshot facing must stay the table facing (T-20261222174839)
             arm.FacingRight = facing;
             AddMob(arm);
             fight.ArmPlanted(i, arm.Uid, ax, ay);
@@ -982,11 +991,7 @@ public sealed class MobWorld
     }
 
     // A charge starts (BossFight): the ten statues of MobSkill 201/172 (twice each)
-    // step onto the ground around the body, at the project's offsets (WZ lists no
-    // fixedPos for 201/172). The next charge brings ten more. The statues never walk
-    // (Speed 0, like the arms): their data speed would wander them (Aggro 0) and the
-    // clients have no move action for the fly-only ones — the crash this fixes
-    // (T-20261222100913).
+    // appear in front of the body. The next charge brings ten more.
     private void SummonStatues(BossFight fight)
     {
         var data = _maps[fight.Map];
@@ -997,13 +1002,20 @@ public sealed class MobWorld
             var ground = SceneMath.GroundBelow(data.Footholds, (int)sx, (int)body.Y)
                 ?? throw new InvalidDataException($"map {fight.Map}: no ground under statue {StatueMobIds[i]} at x {sx}");
             float sy = SceneMath.FootholdY(ground, (int)sx);
-            var statue = Plant(_uids.NextMob(), StatueMobIds[i], fight.Map, sx, sy, _assets.Mob(StatueMobIds[i]));
-            statue.Speed = 0;
-            statue.FacingRight = false; // as the views have always drawn them (the fly frames face left); snapshots carry this facing
-            AddMob(statue);
-            fight.AddStatue(statue.Uid);
-            FightSpawn(statue);
+            if (_assets.Mob(StatueMobIds[i]).Flies) sy -= StatueFlyUp;
+            PlantStatue(fight, StatueMobIds[i], sx, sy);
         }
+    }
+
+    // One summon of the fight joins the world: it has no left-right chase limit (a walker still only hunts within ChaseDy in height), and the fight's end takes it.
+    private void PlantStatue(BossFight fight, int mobId, float x, float y)
+    {
+        var statue = Plant(_uids.NextMob(), mobId, fight.Map, x, y, _assets.Mob(mobId));
+        statue.Aggro = int.MaxValue;
+        statue.FacingRight = false; // the frames face left; snapshots carry this facing
+        AddMob(statue);
+        fight.AddStatue(statue.Uid);
+        FightSpawn(statue);
     }
 
     // Stage 2's Area Explosion (BossFight): a charge starts, its platforms go, it explodes.
@@ -1047,7 +1059,7 @@ public sealed class MobWorld
     // ground under it; 201/175 has no fixedPos, so its wall plants at the summoning
     // body's ground spot (the engine's no-fixedPos place; where the official wall
     // stands is unverified — no WZ field says). Both never walk (Speed 0, like the
-    // statues; their data speed is for a walk graph they never join) and no attack
+    // arms; their data speed is for a walk graph they never join) and no attack
     // can pick them, and none hurts by its own touch: the flame burns by TickFlame,
     // the invisible ones (the wall, 8800120) hurt nobody. The map's side platforms
     // stand while 8800117 stands, and in stage 2's charges.
@@ -1574,7 +1586,13 @@ public sealed class MobWorld
             }
             int armSlot = fight.ArmSlotOf(m.Uid);
             if (armSlot >= 0) { ArmDownAndPetrify(fight, armSlot, m); return; } // no grave, no ordinary drops: the petrified regen takes its place
-            if (fight.IsStatue(m.Uid)) { fight.RemoveStatue(m.Uid); return; } // a slain statue stays slain: the next attack2 summon brings fresh ones (repeatable, not one-shot)
+            if (fight.IsStatue(m.Uid))
+            {
+                fight.RemoveStatue(m.Uid); // a slain statue stays slain: the next attack2 summon brings fresh ones (repeatable, not one-shot)
+                var stats = _assets.Mob(m.MobId);
+                for (int i = 0; i < stats.ReviveCount; i++) PlantStatue(fight, stats.Revive, m.X, m.Y); // WZ info/revive: it splits where it died
+                return;
+            }
         }
         int ms = m.Boss ? BossRespawnMs : RespawnMs;
         _graves.Add(new Grave { Map = m.Map, Mob = m.MobId, X = m.HomeX, Y = m.HomeY, MsLeft = ms, Due = GraveReplants });

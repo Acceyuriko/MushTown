@@ -230,7 +230,8 @@ CultureInfo.CurrentCulture = CultureInfo.InvariantCulture;
 // world (--aiticks 6530 gives 9:07), and --deaths <0..5> sets the death count (default 5). --bosskill summons the boss body and it dies:
 // the timer then shows the 5 minutes before the room sends everyone out. --bosscharge <ms> (T-20261222220536) runs the real stage 2: the body arrives, all eight arms
 // are slain and ms pass from the start of the first Area Explosion charge (the body charges, ten statues step out, two arms grow back with half HP, the side platforms stand until
-// 18000, the explosion at 19980 with its 99% and stun, the next charge at 35000 with ten more statues; the console prints what stands). --screen death on such a map counts the death
+// 18000, the explosion at 19980 with its 99% and stun, the next charge at 35000 with ten more statues; the console prints what stands; --at <x>[,<y>] moves the player there once
+// the charge has started, and the flying statues follow him). --screen death on such a map counts the death
 // and shows the boss room popup (--deaths 1 shows the one for no count left); add --revive to press its OK (the real Revive).
 // --travel <id> travels to that map first (the world map travel), so a shot
 // can show where the world map sent the player.
@@ -533,7 +534,7 @@ if (shot.Press && shot.Hover == null) ok = false; // --press holds the button do
 if (shot.WearOnly != null && !shot.Wear) ok = false; // --wear-only narrows --wear
 if (shot.DmgSkin != null && shot.Dmg == 0 && !shot.Hit) ok = false; // --dmgskin draws a --dmg or --hit number
 if (shot.Crit && !shot.Hit && shot.Skill == 0 && shot.Dmg == 0) ok = false; // --crit rides a --dmg, --hit or --skill number
-if ((shot.Teleport != null || shot.ManaWave != null && shot.ArmSlam.Length == 0 || shot.Blink != null || shot.Rope || shot.Lock == "rope") != (shot.At != null && shot.BossMob == 0)) ok = false; // the cast poses and --at come together; --bossmob uses --at only to place the player (--manawave rides --armslam)
+if ((shot.Teleport != null || shot.ManaWave != null && shot.ArmSlam.Length == 0 || shot.Blink != null || shot.Rope || shot.Lock == "rope") != (shot.At != null && shot.BossMob == 0 && shot.BossCharge < 0)) ok = false; // the cast poses and --at come together; --bossmob and --bosscharge use --at only to place the player (--manawave rides --armslam)
 if (shot.TeleportFrom != null && shot.Teleport == null) ok = false; // --teleportfrom is the stage of the --teleport cast
 if (shot.Rope && shot.Job != 210) ok = false; // --rope poses the Fire/Poison character (--job 210): it reads that class's skill set
 if (shot.HoldMs > 0 && shot.ManaWave == null && shot.Blink == null && shot.Teleport is null or "up" or "down") ok = false; // --hold keeps a Left/Right key held after the cast (or with --teleportpre, with no cast), runs the --manawave move that long, or holds Blink's hover direction that long

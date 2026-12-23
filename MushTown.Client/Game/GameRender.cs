@@ -82,7 +82,7 @@ public partial class MushTownGame
             }
             ));
         }
-        var frontMobs = new List<int>(); // the Zakum body and arms: drawn after the skill effects (below)
+        var frontMobs = new List<int>(); // the Zakum body, arms and summons: drawn after the skill effects (below)
         foreach (int uid in _mobs.Keys.OrderBy(u => u))
         {
             var m = _mobs[uid];
@@ -111,11 +111,11 @@ public partial class MushTownGame
         _effects.DrawFx(_spriteBatch, _camera, _shot.NoFx, DrawAuras, _mover.X, _mover.Y, PeerAt);
         _effects.DrawHaze(_spriteBatch, _camera, _shot.NoFx); // the haze is a skill effect too: the front layer draws after it
         // The arms (8800103..8800110) draw before the body (8800102), so the arm roots
-        // hide behind it (T-20261222174839) — the same order every frame, spawn fade
-        // included; every other front mob keeps uid order.
-        var front = frontMobs.OrderBy(u => _mobs[u].Mob == ZakumBodyMob ? 1 : 0).ThenBy(u => u).ToList();
+        // hide behind it (T-20261222174839), and the summons (8800111..8800116) draw over the body — the same order every frame, spawn fade
+        // included; inside one rank the mobs keep uid order.
+        var front = frontMobs.OrderBy(u => ZakumFrontRank(_mobs[u].Mob)).ThenBy(u => u).ToList();
         foreach (int uid in front)
-            DrawMobPicture(_mobs[uid]); // the Zakum body and arms: over the effects, under the characters
+            DrawMobPicture(_mobs[uid]); // the Zakum group: over the effects, under the characters
         // Their own spine_effects lie over all of the pictures (T-20261222220524): the arms' ground circles and clap lines cross behind the body otherwise.
         foreach (int uid in front)
             DrawSpineEffect(_mobs[uid]);

@@ -161,6 +161,61 @@ public class MobAiTests
         Assert.AreEqual(0, mob.PauseMs);
     }
 
+    // A walker that caught its player roams about him: a point near him, a hang there, the next one. It never walks past a point and back, and its
+    // touch keeps landing.
+    [TestMethod]
+    public void Chase_WalkerRoamsAboutTheCaughtPlayer()
+    {
+        var mob = new Mob { Map = 7, X = -200, Y = 100, Speed = 140, Aggro = 1000 };
+        var seen = new List<(float X, bool Right)>();
+        int hurts = 0;
+        for (int i = 0; i < 200; i++) // 20 s; he stands at 0, caught after the first 2
+        {
+            mob.Step(100, FlatMap(), Solo(0));
+            if (mob.TryTouch(0, 100)) hurts++;
+            seen.Add((mob.X, mob.FacingRight));
+        }
+        var caught = seen.Skip(20).ToList();
+        Assert.IsTrue(caught.All(p => Math.Abs(p.X) <= 45), "a small mob stays within 45 px");
+        Assert.IsTrue(caught.Any(p => p.X < -10) && caught.Any(p => p.X > 10), "on both sides of him");
+        Assert.IsTrue(caught.Zip(caught.Skip(1)).Count(p => p.First.X == p.Second.X) >= 40, "it hangs between moves");
+        Assert.IsTrue(caught.Zip(caught.Skip(1)).All(p => p.First.X != p.Second.X || p.First.Right == p.Second.Right), "no turning while it stands");
+        Assert.IsTrue(hurts >= 10, $"{hurts} touches in 20 s");
+    }
+
+    // A point past the platform's end: the chaser stays at the edge and takes another, it does not turn back and forth there.
+    [TestMethod]
+    public void Chase_WalkerStaysAtAnEdgeWithoutFlipping()
+    {
+        var mob = new Mob { Map = 7, X = 400, Y = 100, Speed = 140, Aggro = 1000 };
+        int turns = 0;
+        for (int i = 0; i < 100; i++)
+        {
+            bool right = mob.FacingRight;
+            mob.Step(100, FlatMap(), Solo(500)); // he stands at the floor's right end
+            if (mob.FacingRight != right) turns++;
+            Assert.IsTrue(mob.X <= 500 && mob.Y == 100);
+        }
+        Assert.IsTrue(turns <= 15, $"{turns} turns in 10 s");
+    }
+
+    // A hang is for a player still about the mob: one that got away (a walker's: left or right; a flyer's: up too) is chased on the very next step.
+    [TestMethod]
+    public void Chase_HangEndsWhenThePlayerGetsAway()
+    {
+        var walker = new Mob { Map = 7, X = 5, Y = 100, Speed = 140, Aggro = 1000 };
+        var flyer = new Mob { Map = 7, X = 5, Y = 100, Speed = 140, Aggro = 1000, Flies = true };
+        foreach (var mob in new[] { walker, flyer })
+            for (int i = 0; i < 3; i++) mob.Step(100, FlatMap(), Solo(0)); // there: they hang
+        Assert.AreEqual((5f, 100f, 5f, 100f), (walker.X, walker.Y, flyer.X, flyer.Y));
+
+        walker.Step(100, FlatMap(), Solo(400));
+        Assert.AreEqual(19f, walker.X, 0.01f);
+        Assert.IsTrue(walker.FacingRight);
+        flyer.Step(100, FlatMap(), new() { (1, 7, 0, -200) }); // straight up
+        Assert.IsTrue(flyer.Y < 100, $"the flyer is at {flyer.Y}");
+    }
+
     // Wander: no player in aggro range, so the mob paces left at 40px/s and
     // turns at the platform edge (last good feet, facing flipped).
     [TestMethod]
@@ -203,7 +258,7 @@ public class MobAiTests
     }
 
     // Touch: contact hurts once, then the 1s cooldown blocks, then it lands
-    // again (the mob walks past and turns back onto the player).
+    // again (the mob has walked up to the player and stays on him).
     [TestMethod]
     public void Tick_TouchHurtsOncePerCooldown()
     {

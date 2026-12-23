@@ -159,8 +159,8 @@ public partial class FirePoisonCombatTests
         assets.AddWzSkill(MasteryData(mobCount: "1000"));
         var world = World(assets, Enumerable.Range(0, 1000).Select(_ => (0, 100)).ToArray());
         world.SkillStrike(7, 0, 100, true, new Random(7), Mage, Mastery, 272);
-        // The player stands on the pile so a mob that is not stunned chases at once (the spawn delay only holds a mob with no player in reach).
-        int moving = world.Tick(100, PlayerAt(0)).Moves.Count(m => m.X != 0); // the mobs that are not stunned walk (speed 1: a tenth of a pixel); they were planted at x 0
+        // The player stands just off the pile so a mob that is not stunned chases at once (the spawn delay only holds a mob with no player in reach).
+        int moving = world.Tick(100, PlayerAt(10)).Moves.Count(m => m.X != 0); // the mobs that are not stunned walk (speed 1: a tenth of a pixel); they were planted at x 0
         Assert.IsTrue(moving is > 150 and < 250, $"{moving} of 1000 moved: 20% should not be stunned");
     }
 

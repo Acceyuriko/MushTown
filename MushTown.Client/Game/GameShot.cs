@@ -875,7 +875,7 @@ public partial class MushTownGame
     }
 
     // --bosscharge <ms>: stage 2 of the real fight. The body arrives, all eight arms are slain, the first charge starts on the next step, and the world, the mob art and
-    // the damage numbers run ms from there. The player stands at full HP where the map puts him, so the explosion finds him.
+    // the damage numbers run ms from there. The player stands at full HP where the map puts him (--at: there, once the charge has started), so the explosion finds him.
     private void ShotBossCharge(int ms)
     {
         var world = _mapSession.Local!;
@@ -886,6 +886,15 @@ public partial class MushTownGame
         RefreshStats();
         Chara!.Hp = MaxHpNow();
         ShotTick(100); // stage 2: the first charge starts
+        if (_shot.At is { } at)
+        {
+            _mapSession.SetPlatforms(true); // he may stand on a side platform
+            _mover.X = at.X;
+            _mover.Ground = SceneMath.GroundBelow(_mapSession.Map.Footholds, at.X, at.Y ?? _mapSession.Map.Info.SpawnY)
+                ?? throw new InvalidDataException($"--bosscharge found no ground at x {at.X}");
+            _mover.Y = SceneMath.FootholdY(_mover.Ground, at.X);
+            ResetMotion();
+        }
         for (int left = ms; left > 0; left -= 100)
         {
             int step = Math.Min(100, left);
