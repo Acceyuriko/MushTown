@@ -71,7 +71,7 @@ public partial class MushTownGame
         var num = TakeNumber();
         num.Text = dealt.ToString(); num.Skin = FloatingNumber.HurtSkin;
         num.X = _mover.X; num.Y = _mover.Y - 90;
-        if (e.Stun) _ownBlast = ShowExplosionHit(_mover.X, _mover.Y); // only the body's explosion stuns through this event
+        if (e.Stun) _ownBlast = ShowExplosionHit(() => (_mover.X, _mover.Y - BodyCentreUp)); // only the body's explosion stuns through this event
         if (chara.Hp == 0) Die();
         if (e.Stun) ApplyPlayerStatus(PlayerStatus.Stun); // does nothing on the dead
     }
@@ -83,8 +83,10 @@ public partial class MushTownGame
     // While the hit on our own character plays, our State says so (Net.StateBlast) and the others show it on him. A map change drops the picture.
     private bool OwnBlasted => _ownBlast != null && _areaWarnings.Contains(_ownBlast);
 
-    // The explosion's hit on a character with his feet at (x, y), over his body's centre (40 px over the feet: measured on the video, WZ has no place for it).
-    private AreaWarningArt ShowExplosionHit(float x, float y)
+    private const int BodyCentreUp = 40; // a character's body centre over his feet, for the explosion's hit: measured on the video, WZ has no place for it
+
+    // The explosion's hit on a character, at centre() wherever he goes.
+    private AreaWarningArt ShowExplosionHit(Func<(float X, float Y)> centre)
     {
         if (_explosionHit == null)
         {
@@ -93,7 +95,7 @@ public partial class MushTownGame
             _explosionHit = art.Frames.Select(f => new MobFrame { Image = f.Image, Delay = f.Delay, OriginX = f.Ox, OriginY = f.Oy }).ToList();
         }
         var o = new GameObject();
-        var hit = o.Add(new AreaWarningArt { Frames = _explosionHit, X = x, Y = y - 40 });
+        var hit = o.Add(new AreaWarningArt { Frames = _explosionHit, Follow = centre });
         _areaWarnings.Add(hit);
         _world.AddChild(o);
         return hit;

@@ -85,6 +85,22 @@ public class IdleTests
         Assert.AreEqual(50f, mob.Timer, 0.001f);
     }
 
+    // A mob goes to a Move's place at an even pace over the time given (T-20261224104736), not in a jump and a wait. Frame time, not real time.
+    [TestMethod]
+    public void MoveTo_GoesAnEvenStepEveryFrame()
+    {
+        var mob = new MobArt { Data = Mob(("stand", 3)), Mob = 1 };
+        mob.SetAction("stand");
+        mob.MoveTo(60, -30, 100); // 100 ms = 6 frames at 60 fps
+        for (int frame = 1; frame <= 12; frame++)
+        {
+            mob.Update(1f / 60);
+            int gone = Math.Min(frame, 6); // there on the 6th, then it stays
+            Assert.AreEqual(gone * 10f, mob.X, 0.01f, $"x on frame {frame}");
+            Assert.AreEqual(gone * -5f, mob.Y, 0.01f, $"y on frame {frame}");
+        }
+    }
+
     private static MobData Mob(params (string Name, int Frames)[] actions)
     {
         var data = new MobData();

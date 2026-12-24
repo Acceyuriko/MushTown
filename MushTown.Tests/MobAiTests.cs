@@ -31,6 +31,32 @@ public class MobAiTests
         return map;
     }
 
+    // T-20261224104736: a mob with a WZ box hurts a player whose line (his feet to 64 px above) reaches into it; facing right mirrors the box.
+    [TestMethod]
+    public void Touch_WzBox_ThePlayersLineReachesIn_MirroredFacingRight()
+    {
+        var mob = new Mob { X = 500, Y = 100, Boss = true, TouchBox = new MobTouchBox(-20, -100, 70, -30) };
+        bool Hits(float px, float py)
+        {
+            mob.TouchMs = 0;
+            return mob.TryTouch(px, py);
+        }
+
+        Assert.IsTrue(Hits(480, 100) && Hits(570, 100), "the box's edges");
+        Assert.IsFalse(Hits(479, 100) || Hits(571, 100), "past them, though the old boss box would still take 450..560");
+        Assert.IsTrue(Hits(500, 134), "his head just reaches the box's bottom");
+        Assert.IsFalse(Hits(500, 135));
+        Assert.IsTrue(Hits(500, 0), "his feet on the box's top");
+        Assert.IsFalse(Hits(500, -1));
+
+        mob.FacingRight = true;
+        Assert.IsTrue(Hits(430, 100) && Hits(520, 100), "mirrored");
+        Assert.IsFalse(Hits(429, 100) || Hits(521, 100));
+
+        mob.TouchBox = new MobTouchBox(-72, -200, 79, -81); // a flyer whose box ends high over its feet (8800115)
+        Assert.IsFalse(Hits(500, 100), "not the player standing on the same floor");
+    }
+
     // Two worlds with the same uids give the same wander: the same seed, delay,
     // speed scale and decisions, tick after tick.
     [TestMethod]

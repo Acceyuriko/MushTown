@@ -210,7 +210,8 @@ public sealed class MobWorld
             Speed = st.Speed,
             Aggro = st.Aggro,
             Boss = st.Boss,
-            Flies = st.Flies
+            Flies = st.Flies,
+            TouchBox = st.TouchBox
         };
         m.SeedWander(uid);
         return m;

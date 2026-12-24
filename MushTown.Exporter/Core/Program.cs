@@ -67,6 +67,8 @@ using MushTown.Exporter;
 //   export  - the gems that open a node (C3b): item/<id>.json got OpenCore and GemAnim, and vmatrix.json (also `vcore`) got GemOnly and LockedDesc on the nodes; an old assets/ has no GemOnly node and
 //           Mirror World and Mitra's would only give V points. Rerun `export` (or `vcore` for the nodes, `export` for the items) and `panel vmatrix` (the next line).
 //   export (or `panel vmatrix`) - C3b: the gem open animations assets/ui/vgem_fx<0..3>_<0..24>.png (100 frames, one canvas each), vgem_res_unlock.png and vgem_res_cover.png (the unlock result page).
+//   export  - the mobs got their WZ touch box (mob/<id>.json TouchBox, T-20261224104736). `zakum` redoes only the Zakum mobs, so rerun `export` for all maps' mobs.
+//           With an old mob json nothing stops: the server silently keeps the box around the feet (35 x 45 px, a boss 60 x 60).
 //   zakum (or export) - the Zakum arm mob jsons now carry effect triggers read from the event strings (T-20261222220524, EffectTriggers.EventString): an old
 //           assets/ plays the arms' slam and clap without their ground circles, hands, warning lines and lasers.
 //   zakum (or export) - the Zakum body got the pictures of its stage 3 attacks (T-20261222220533): mob/8800102.json AreaWarnings (the green box "attack7" and

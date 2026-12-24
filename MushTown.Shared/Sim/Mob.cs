@@ -6,10 +6,11 @@ namespace MushTown.Shared;
 // and the players, which the Update pass cannot pass, so LiveMob makes the call.
 public sealed class Mob : Component
 {
-    private const int TouchX = 35; // touch box half-size (mob feet vs player feet)
+    private const int TouchX = 35; // a mob without a WZ box (TouchBox): half-size of the box around its feet the player's feet must be in
     private const int TouchY = 45;
     private const int BossTouchX = 60; // a boss is ~120px wide: the small box would miss edge touches
     private const int BossTouchY = 60;
+    private const int PlayerHeight = 64; // against a WZ box the player is a line from his feet this far up
     private const int ChaseDy = 150; // chase only reaches nearby platforms
     private const int TouchCdMs = 1000; // one touch per mob per second max
     private const float FallV = 700f; // airborne mobs fall at the client MaxFall
@@ -22,7 +23,7 @@ public sealed class Mob : Component
     // (roughly measured: the mobs sit 50~100 px off him, not on him); WZ has no field for it.
     private const int BossDriftNear = 50; // a boss's points lie this far left or right of him, at least
     private const int BossDriftX = 100; // and at most
-    private const int DriftNear = 40; // a small mob's (its picture and touch box are narrower)
+    private const int DriftNear = 40; // a small mob's (its picture is narrower)
     private const int DriftX = 80;
     private const int DriftUp = 40; // a flyer's also lie from his feet up to this far above them
     private const int HangMinMs = 500; // it hangs at a reached point this long before it takes the next one
@@ -40,6 +41,7 @@ public sealed class Mob : Component
     public float HomeY;
     public int BodyH; // standing frame height (drop source is the body centre)
     public bool FacingRight;
+    public MobTouchBox? TouchBox; // the WZ body box, px from the feet, facing left (null: none, see TouchX)
     public bool Untouchable; // no attack can pick it (the Zakum ground flame, its remnant, the stone wall, the petrified arm placeholders)
     public bool Harmless; // its body hurts nobody (the stone wall, the flame's remnant, the petrified arm placeholders)
     public bool Rooted; // planted in place, never walks off it (the Zakum arms and their petrified regens, at the shared body origin since T-20261222174839): statuses still tick. Kept even though the place is grounded now: without it Move's wander flips FacingRight on its turn clock even at Speed 0, and the arms' snapshot/move facing must stay the spawn facing.
@@ -93,8 +95,17 @@ public sealed class Mob : Component
     public bool TryTouch(float px, float py)
     {
         if (Harmless || TouchMs > 0 || Statuses.Immobilized) return false;
-        int tx = Boss ? BossTouchX : TouchX, ty = Boss ? BossTouchY : TouchY;
-        if (Math.Abs(px - X) > tx || Math.Abs(py - Y) > ty) return false;
+        if (TouchBox is { } box)
+        {
+            // The box is mirrored on a mob that faces right. The player's line, feet to PlayerHeight above, must reach into it.
+            var (left, right) = FacingRight ? (-box.Right, -box.Left) : (box.Left, box.Right);
+            if (px - X < left || px - X > right || py - Y < box.Top || py - Y > box.Bottom + PlayerHeight) return false;
+        }
+        else
+        {
+            int tx = Boss ? BossTouchX : TouchX, ty = Boss ? BossTouchY : TouchY;
+            if (Math.Abs(px - X) > tx || Math.Abs(py - Y) > ty) return false;
+        }
         TouchMs = TouchCdMs;
         return true;
     }

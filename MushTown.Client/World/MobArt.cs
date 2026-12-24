@@ -14,6 +14,9 @@ public sealed class MobArt : Component
     public MobData Data = null!; // the exported file: frames and the idle name come from here
     public float X;
     public float Y;
+    public float ToX; // the place the last Move told (X and Y are where it is drawn: MoveTo)
+    public float ToY;
+    private float _glideMs; // ms it still takes to get there
     public bool FacingRight; // AI poses face along (raw art faces left)
     public int StillMoves; // how many Moves in a row came with no change of place (GameMobs.ApplyMove)
     public bool Bound; // bound (Erda Nova's Bind): the action stays on hit1 frame 0 and does not advance (SetBound)
@@ -182,6 +185,14 @@ public sealed class MobArt : Component
         EffectName = null;
     }
 
+    // Goes to a Move's place at an even pace over ms: the host's server steps the mobs only 10 times a second, so a place taken at once would be a jump every
+    // 100 ms. 0 = at once (the local world steps every frame).
+    public void MoveTo(float x, float y, float ms)
+    {
+        (ToX, ToY, _glideMs) = (x, y, ms);
+        if (ms <= 0) (X, Y) = (x, y);
+    }
+
     // Every frame carries its own delay from the WZ (the exporter reads
     // Mob/<id>.img/<action>/<n>/delay). The last frame loops: a flinch goes back
     // to the idle, the idles start over. Only the death ends the life: Frame
@@ -190,6 +201,13 @@ public sealed class MobArt : Component
     // several frames, or the 50 ms frames would play too slow.
     public override void Update(float dt)
     {
+        if (_glideMs > 0f)
+        {
+            float share = Math.Min(1f, dt * 1000f / _glideMs);
+            X += (ToX - X) * share;
+            Y += (ToY - Y) * share;
+            _glideMs -= dt * 1000f;
+        }
         if (FadeIn)
         {
             FadeElapsedMs += dt * 1000f;
@@ -391,6 +409,8 @@ public sealed class AreaWarningArt : Component
     public List<MobFrame> Frames = null!;
     public float X;
     public float Y;
+    public Func<(float X, float Y)>? Follow; // a picture that goes with something (the explosion's hit on a character): its place, asked at every draw; X and Y are not used then
+    public (float X, float Y) Place => Follow?.Invoke() ?? (X, Y);
     public int Frame;
     public float Timer; // ms into the current frame
 

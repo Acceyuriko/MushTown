@@ -474,7 +474,7 @@ public partial class MushTownGame
     private void ApplySpawnFull(int uid, int mob, float x, float y, long maxHp, long hp, bool facingRight, string firstAction, int regenElapsedMs)
     {
         var o = new GameObject();
-        var art = o.Add(new MobArt { Mob = mob, Data = LoadMob(mob), X = x, Y = y, Hp = hp, MaxHp = maxHp, FacingRight = facingRight });
+        var art = o.Add(new MobArt { Mob = mob, Data = LoadMob(mob), X = x, Y = y, ToX = x, ToY = y, Hp = hp, MaxHp = maxHp, FacingRight = facingRight });
         if (art.Data.Spine != null)
         {
             var animator = new BossSpineAnimator(LoadBossSpineRig(mob, art.Data.Spine).Data);
@@ -672,10 +672,11 @@ public partial class MushTownGame
     private void DrawAreaWarning(AreaWarningArt a)
     {
         var frame = a.Frames[a.Frame];
-        DrawTexture(frame.Image, (int)Math.Floor(a.X) - frame.OriginX, (int)Math.Floor(a.Y) - frame.OriginY, false);
+        var (x, y) = a.Place;
+        DrawTexture(frame.Image, (int)Math.Floor(x) - frame.OriginX, (int)Math.Floor(y) - frame.OriginY, false);
     }
 
-    // One AI step: snap the pose, face along. A Move only owns the walk poses:
+    // One AI step: snap the pose, face along, go to its place (net: over one server tick, MobArt.MoveTo; the local world steps every frame). A Move only owns the walk poses:
     // every other action (a flinch, a death, a cast, the arms' regen) plays to
     // its end (a move never steals it or mirrors a corpse), but the feet still
     // follow.
@@ -686,9 +687,8 @@ public partial class MushTownGame
         if (!_mobs.TryGetValue(uid, out var m)) return;
         // A stunned mob stays where it is, so its Moves repeat one place: two of them in a row put it to its idle, and the next Move that goes somewhere puts it back to
         // move. One Move at the same place is not enough (a mob that turns at a wall stands still for one beat and must not flash its idle).
-        m.StillMoves = x == m.X && y == m.Y ? m.StillMoves + 1 : 0;
-        m.X = x;
-        m.Y = y;
+        m.StillMoves = x == m.ToX && y == m.ToY ? m.StillMoves + 1 : 0;
+        m.MoveTo(x, y, _network.Client is { Connected: true } ? MobWorld.TickMs : 0);
         SyncBound(m, LocalDotSkills(uid)); // a bind (or its end) also shows on this Move: the local world has no events for it
         if ((m.Action != m.Idle && m.Action != "move") || m.Bound) return; // a playing action or a bind owns the pose
         m.FacingRight = facingRight;

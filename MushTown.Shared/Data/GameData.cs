@@ -313,6 +313,9 @@ public sealed class NpcSpawn
     public bool FacingRight { get; set; }
 }
 
+// A mob's touch box (T-20261224104736): the WZ lt/rb of the idle action's first frame, px from the mob's feet, as drawn facing left.
+public readonly record struct MobTouchBox(int Left, int Top, int Right, int Bottom);
+
 // Exported mob file: assets/mob/{id}.json. Stats come from the WZ info node;
 // only Aggro is a v1 feel number (the WZ has no chase range).
 public sealed class MobData
@@ -339,6 +342,8 @@ public sealed class MobData
     public string GageIcon { get; set; } = ""; // exported icon path the MobGage entry points at (ui/boss_icon_<family>.png); "" = none
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
     public bool NoFlip { get; set; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public MobTouchBox? TouchBox { get; set; } // null: no WZ box (a Spine mob, or an old mob json), the sim's box around the feet stands
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
     public long Mad { get; set; } // WZ info/MADamage
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]

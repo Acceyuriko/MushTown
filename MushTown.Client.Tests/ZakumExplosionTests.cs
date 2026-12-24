@@ -56,7 +56,9 @@ public class ZakumExplosionTests
         save.Slots[0]!.Hp = 100000;
         TestGame.Call(game, "ApplyFixedHurt", new FixedHurtEvent(280030000, 50, Stun: true));
         var hit = warnings.Cast<AreaWarningArt>().Single();
-        Assert.AreEqual((100f, 46f, 6), (hit.X, hit.Y, hit.Frames.Count));
+        Assert.AreEqual((100f, 46f, 6), (hit.Place.X, hit.Place.Y, hit.Frames.Count));
+        (mover.X, mover.Y) = (160, -19); // it goes where he goes
+        Assert.AreEqual((160f, -59f), hit.Place);
     }
 
     // A game on the altar map with a new character, outside the net.
@@ -139,7 +141,9 @@ public class ZakumExplosionTests
         Assert.AreEqual(0, warnings.Count, "a stun alone shows no hit");
         TestGame.Call(game, "ApplyRemote", peer with { Blasted = true });
         TestGame.Call(game, "ApplyRemote", peer with { Blasted = true });
-        Assert.AreEqual((-200f, peer.Y - 40), (warnings.Single().X, warnings.Single().Y));
+        Assert.AreEqual((-200f, peer.Y - 40), warnings.Single().Place);
+        TestGame.Call(game, "ApplyRemote", peer with { Blasted = true, X = -150 }); // and goes where the peer goes
+        Assert.AreEqual((-150f, peer.Y - 40), warnings.Single().Place);
         TestGame.Call(game, "ApplyRemote", peer);
         TestGame.Call(game, "ApplyRemote", peer with { Blasted = true });
         Assert.AreEqual(2, warnings.Count, "the next explosion shows again");

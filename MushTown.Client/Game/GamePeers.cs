@@ -55,7 +55,7 @@ public partial class MushTownGame
         p.Frame = e.Frame;
         p.FacingRight = e.FacingRight;
         p.Faded = e.Faded;
-        if (e.Blasted && !p.Blasted) ShowExplosionHit(e.X, e.Y); // an invincible peer is not hit, so never says so
+        if (e.Blasted && !p.Blasted) ShowExplosionHit(() => (p.X, p.Y - BodyCentreUp)); // an invincible peer is not hit, so never says so
         p.Blasted = e.Blasted;
         p.Stunned = e.Stunned;
         p.Slowed = e.Slowed;

@@ -198,7 +198,9 @@ public partial class FirePoisonCombatTests
         a.Connect("127.0.0.1", server.Port);
         b.Connect("127.0.0.1", server.Port);
         a.SendState(9, 0, 100, Net.ActStand, 0, true);
-        b.SendState(9, 650, 100, Net.ActStand, 0, true); // in reach of the second mob: it chases at once, so its moves do not wait out the spawn delay
+        // in reach of the second mob: it chases at once, so its moves do not wait out the spawn delay; far enough that it is still on its way when looked at
+        // (one that has arrived hangs about him between moves)
+        b.SendState(9, 780, 100, Net.ActStand, 0, true);
         a.SendSkillCast(Mastery, 272);
         MobEvent hit = default;
         for (int i = 0; i < 500; i++)

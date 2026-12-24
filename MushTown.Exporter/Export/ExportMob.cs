@@ -188,6 +188,9 @@ public static partial class Export
             Console.WriteLine($"mob {mobId}: no {data.Idle} action");
             return false;
         }
+        // The touch box: lt/rb on the idle action's first frame. A frame without them: no box written.
+        var first = WzNodeUtil.ResolveUol(img.Nodes[data.Idle].Nodes.Cast<Wz_Node>().Where(n => int.TryParse(n.Text, out _)).MinBy(n => int.Parse(n.Text)));
+        if (Vec(first, "lt") is { } lt && Vec(first, "rb") is { } rb) data.TouchBox = new MobTouchBox(lt.X, lt.Y, rb.X, rb.Y);
         Console.WriteLine($"mob {mobId}: " +
             string.Join(", ", data.Actions.Select(a => $"{a.Name} x{a.Frames.Count}")));
         WriteJson(Path.Combine(outDir, "mob", $"{mobId}.json"), data);
