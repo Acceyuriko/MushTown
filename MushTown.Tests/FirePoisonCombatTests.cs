@@ -107,6 +107,20 @@ public partial class FirePoisonCombatTests
         Assert.IsFalse(box.BodyOverlapsY(-76, 50));
     }
 
+    // A live mob with a hit box is in when the box touches lt..rb (mirrored with the caster's facing), even with its feet far outside.
+    [TestMethod]
+    public void Hits_AMobWithAHitBox_ByTheBox()
+    {
+        var box = BoltData(false, lt: new[] { -200, -50 }, rb: new[] { 30, 50 });
+        var mob = new Mob { X = 0, Y = 0, HitBox = new MobHitBox(-149, -372, 128, -8) };
+        Assert.IsTrue(box.Hits(mob, 328, 0, false), "lt at x 128, the box's right edge");
+        Assert.IsFalse(box.Hits(mob, 329, 0, false));
+        Assert.IsTrue(box.Hits(mob, -349, 0, true), "mirrored: its far edge at ox + 200, the box's left edge");
+        Assert.IsFalse(box.Hits(mob, -350, 0, true));
+        Assert.IsTrue(box.Hits(mob, 0, -422, false), "the cast box's bottom at the mob box's top");
+        Assert.IsFalse(box.Hits(mob, 0, -423, false));
+    }
+
     // A box on the caster (no rectBasedOnTarget): the mobs inside it are hit, facing left and right see mirrored sides.
     [TestMethod]
     public void WzStrike_CasterBox_FacesBothWays()

@@ -37,6 +37,7 @@ public partial class MushTownGame
         "deathcount/number_0.png", "deathcount/number_1.png", "deathcount/number_2.png", "deathcount/number_3.png",
         "deathcount/number_4.png", "deathcount/number_5.png", "deathcount/number_6.png", "deathcount/number_7.png",
         "deathcount/number_8.png", "deathcount/number_9.png",
+        "floatnotice/0.png", "floatnotice/1.png", "floatnotice/2.png", // the prompt frame (FloatNotice)
     };
     private readonly Dictionary<int, ItemData> _items = new();
     private readonly Dictionary<int, SetData> _sets = new(); // assets/set/<id>.json, loaded with the items
@@ -520,6 +521,7 @@ public partial class MushTownGame
         var bossBar = new GameObject { NoHit = true };
         bossBar.Add(new BossBar(FindBoss));
         bossBar.Add(new BossRoomBoxes(() => _bossRoomNumbers));
+        bossBar.Add(new FloatNotice(CurrentNotice));
         _uiScene.Add(bossBar);
         _uiScene.Add(BuildQuickMenu()); // the quick menu icon row: the top of the HUD band, so the clicks land there
         foreach (var host in _panelHosts) _uiScene.Add(host); // the panels ride the same tree: their Z is the whole order

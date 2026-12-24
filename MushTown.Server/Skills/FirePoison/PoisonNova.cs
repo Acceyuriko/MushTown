@@ -46,7 +46,7 @@ internal sealed class PoisonNovaServer : SkillBehavior
             if (z.Zone.AgeMs >= NovaFlight.LifeMs(c.Wz, i, c.CasterX, c.CasterY)) continue; // this cloud is gone
             var (cx, cy) = NovaFlight.Center(c.Wz, i, c.CasterX, c.CasterY, z.Zone.AgeMs);
             foreach (var m in state.World.Lives)
-                if (m.Map == c.Map && !state.Struck.Contains(m.Uid) && m.X >= cx - hw && m.X <= cx + hw && m.Y >= cy - hh && m.Y - m.BodyH <= cy + hh)
+                if (m.Map == c.Map && !state.Struck.Contains(m.Uid) && m.OverlapsX(cx - hw, cx + hw) && m.OverlapsBody(cy - hh, cy + hh))
                 {
                     state.Struck.Add(m.Uid);
                     struck.Add(m);
@@ -81,7 +81,7 @@ internal sealed class PoisonNovaServer : SkillBehavior
         var hits = new List<MobWorld.Hit>();
         foreach (var (_, cx, cy) in z.Owner.Get<NovaClouds>()!.Frozen!)
         {
-            var inBox = c.World.Lives.Where(m => m.Map == c.Map && child.InBodyRect(m.X - cx, m.Y - cy, m.BodyH, true))
+            var inBox = c.World.Lives.Where(m => m.Map == c.Map && child.Hits(m, cx, cy, true))
                 .OrderBy(m => (m.X - cx) * (m.X - cx) + (m.Y - cy) * (m.Y - cy)).ToList();
             var targets = new List<Mob>(); // this cloud's mobs: at most mobCap
             foreach (var m in inBox)

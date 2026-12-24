@@ -288,7 +288,7 @@ public sealed class ZakumBossFightTests
         var spawn = arrived.Spawns.Single(s => s.Mob == Body);
         Assert.AreEqual(Pool, spawn.MaxHp);
         Assert.AreEqual(Pool, spawn.Hp);
-        Assert.AreEqual(10f, spawn.X); // the altar anchor's x
+        Assert.AreEqual(-10f, spawn.X); // the arms' WZ fixedPos
         Assert.AreEqual(86f, spawn.Y); // the ground under it
         Assert.AreEqual(0, fight.PendingMs);
         Assert.AreEqual(spawn.Uid, fight.BodyUid);
@@ -303,7 +303,7 @@ public sealed class ZakumBossFightTests
 
         var body = world.Lives.Single(m => m.Uid == spawn.Uid);
         for (int i = 0; i < 50; i++) world.Tick(100, new());
-        Assert.AreEqual(10f, body.X, "the body never wanders");
+        Assert.AreEqual(-10f, body.X, "the body never wanders");
         Assert.AreEqual(86f, body.Y);
         Assert.AreEqual(Pool, body.Hp);
         Assert.IsTrue(world.Lives.Where(m => m.MobId is >= 8800103 and <= 8800110).All(m => m.X == m.HomeX && m.Y == m.HomeY), "and the arms never wander either");
@@ -328,21 +328,21 @@ public sealed class ZakumBossFightTests
         Assert.AreEqual(0, world.MobsOn(Battle).Count);
     }
 
-    // r2 R9: an altar with a BossMobId but no ground under its anchor must not eat
-    // the Eye or lock either: SummonBossBody would throw there and plant nothing,
+    // r2 R9: an altar with a BossMobId but no ground under the body's fixedPos must not eat
+    // the Eye or lock either: the arrival would throw there and plant nothing,
     // so the judge refuses up front (the throw stays for direct summon callers).
     [TestMethod]
     public void AltarWithNoGroundUnderAnchor_EyeStaysAnOrdinaryDrop()
     {
         using var assets = new TempAssets();
-        // The only foothold sits far from the altar anchor (10,60): no ground below it.
+        // The only foothold sits far from the body's fixedPos (-10,60): no ground below it.
         assets.AddMap(Battle, "[]", """[{"X1":500,"Y1":86,"X2":1000,"Y2":86,"Layer":0}]""", reactorsJson: Altar, bossMobId: Body);
         assets.AddItem(ItemData.EyeOfFire);
         var world = new MobWorld(assets.Dir);
         world.EnterMap(Battle);
 
         Assert.IsFalse(world.TryAltarSacrifice(Battle, 10, 86, "etc", ItemData.EyeOfFire, 1),
-            "no ground under the anchor: the altar cannot fire, the Eye is not eaten");
+            "no ground under the fixedPos: the altar cannot fire, the Eye is not eaten");
         Assert.IsFalse(world.AltarSummoned(Battle), "the mark never sets, so the altar never locks");
         Assert.IsNull(world.FightOf(Battle), "and no fight starts");
         Assert.AreEqual(0, world.MobsOn(Battle).Count, "and no body is planted");
@@ -479,7 +479,7 @@ public sealed class ZakumBossFightTests
 
     // The arms' places (T-20261222174839): WZ MobSkill 201/164..171's fixedPos is
     // one map-absolute point, so all eight arms plant at the body's own origin
-    // (the flat test ground is y=86, the anchor x=10) — the rigs carry each arm's
+    // (the flat test ground is y=86, the fixedPos x=-10) — the rigs carry each arm's
     // visible place. The left group faces left and the right group right, the
     // opening spawn carries no first action, the regeneration spawn opens with
     // "regen" at the same origin and facing, and over many ticks place and
@@ -494,7 +494,7 @@ public sealed class ZakumBossFightTests
         for (int i = 0; i < 8; i++)
         {
             var arm = world.Lives.Single(m => m.MobId == 8800103 + i);
-            Assert.AreEqual(10f, arm.X, $"arm {8800103 + i} shares the body's origin x");
+            Assert.AreEqual(-10f, arm.X, $"arm {8800103 + i} shares the body's origin x");
             Assert.AreEqual(86f, arm.Y, $"arm {8800103 + i} shares the body's origin y (the ground)");
             Assert.AreEqual(facing[i], arm.FacingRight, $"arm {8800103 + i} faces outward");
             var snap = world.MobsOn(Battle).Single(s => s.Mob == 8800103 + i);
@@ -506,7 +506,7 @@ public sealed class ZakumBossFightTests
         for (int i = 0; i < 8; i++)
         {
             var arm = world.Lives.Single(m => m.MobId == 8800103 + i);
-            Assert.AreEqual(10f, arm.X, $"arm {8800103 + i} still at the origin");
+            Assert.AreEqual(-10f, arm.X, $"arm {8800103 + i} still at the origin");
             Assert.AreEqual(86f, arm.Y);
             Assert.AreEqual(facing[i], arm.FacingRight, $"arm {8800103 + i} facing unflipped by wander");
         }
@@ -520,7 +520,7 @@ public sealed class ZakumBossFightTests
         Assert.IsNotNull(regen, "the arm regenerates");
         Assert.AreEqual("regen", regen!.FirstAction, "the regeneration opens with arm_create");
         Assert.IsTrue(regen.FacingRight, "and keeps its outward facing");
-        Assert.AreEqual(10f, regen.X, "back at the shared origin, not offset by the regen");
+        Assert.AreEqual(-10f, regen.X, "back at the shared origin, not offset by the regen");
         Assert.AreEqual(86f, regen.Y);
         Assert.AreEqual(10500000000L, regen.Hp, "at full HP");
     }
@@ -618,9 +618,9 @@ public sealed class ZakumBossFightTests
         assets.AddStrikeSkill(1000, 15);
         var (world, _) = ArrivedFight(assets);
         var atFlame = new List<(int id, int map, float x, float y)> { (1, Battle, -60, 86) };
-        var atWall = new List<(int id, int map, float x, float y)> { (2, Battle, 10, 86) };
+        var atWall = new List<(int id, int map, float x, float y)> { (2, Battle, -10, 86) };
         var wall = All(world).Single(m => m.MobId == 8800118);
-        Assert.AreEqual(10f, wall.X, "no fixedPos in WZ: the wall plants at the summoning body's spot");
+        Assert.AreEqual(-10f, wall.X, "no fixedPos in WZ: the wall plants at the summoning body's spot");
         Assert.AreEqual(86f, wall.Y);
         Assert.AreEqual(0, wall.Speed, "planted standing still, like the statues");
         Assert.IsFalse(HurtBy(world, atWall).Contains(8800118), "the wall hurts nobody");
@@ -1060,7 +1060,7 @@ public sealed class ZakumBossFightTests
         CollectionAssert.AreEqual(new IWorldEvent[] { new MobActionEvent(body.Uid, "stand") }, world.Events.Take<MobActionEvent>().ToArray());
         Assert.AreEqual(86f, DropY(world, drop.Uid), "and the drop falls");
         Run(world, 600, players);
-        Assert.AreEqual(0, world.Events.Take<FixedHurtEvent>().Count(), "no explosion");
+        Assert.AreEqual(0, world.Events.Take<FixedHurtEvent>().Count(h => h.Stun), "no explosion"); // stage 3's own moves hit
     }
 
     // Stage 3 takes the arms only (the statues stay, the arms never regenerate), casts
@@ -1084,6 +1084,7 @@ public sealed class ZakumBossFightTests
         for (int i = 0; i < 250; i++) world.Tick(100, new()); // past any regen: the arms never return
         Assert.AreEqual(0, world.Lives.Count(m => m.MobId is >= 8800103 and <= 8800110));
 
+        while (body.Untouchable) world.Tick(100, new()); // stage 3's jumps and dives come at random times
         body.Hp = 1;
         KillAt(world, body);
         Assert.IsNull(world.FightOf(Battle));
@@ -1864,22 +1865,22 @@ public sealed class ZakumBossFightTests
             fight.TickClock(100);
             var hits = fight.ClapHitsDue(_ => false);
             if (how == "destroyed") Assert.AreEqual(0, hits.Count, how);
-            else if (how == "lands") CollectionAssert.AreEqual(new[] { (10f, BossFight.ClapRowY(slot)) }, hits.ToArray());
+            else if (how == "lands") CollectionAssert.AreEqual(new[] { (10f, BossFight.ClapRowY(slot)) }, hits.ToArray()); // 10: SlamFight plants its arms there
             else Assert.AreEqual(0, hits.Count, how); // bound at 2.0 s: dropped then
         }
     }
 
-    // The boxes: the clap's row (580 each way: the whole side platforms; 60 up from the floor) and the flame's WZ frame (the whole floor, 73 up).
+    // The boxes: the clap's row (600 each way: the whole side platforms with the arm at x -10; 60 up from the floor) and the flame's WZ frame (the whole floor, 73 up).
     [TestMethod]
     public void ClapAndFlameBoxes()
     {
         CollectionAssert.AreEqual(new[] { -198f, -113f, -19f }, new[] { BossFight.ClapRowY(4), BossFight.ClapRowY(5), BossFight.ClapRowY(6) });
-        Assert.IsTrue(BossFight.InClapBox(10, -198, -550, -198) && BossFight.InClapBox(10, -198, 570, -201), "both sides, the upper right platform too");
-        Assert.IsTrue(BossFight.InClapBox(10, -113, 585, -113), "the far end of the right middle platform");
-        Assert.IsTrue(BossFight.InClapBox(10, -113, -400, -173));
-        Assert.IsFalse(BossFight.InClapBox(10, -113, -400, -174), "above the box");
-        Assert.IsFalse(BossFight.InClapBox(10, -113, -400, -112), "under the floor of the row");
-        Assert.IsFalse(BossFight.InClapBox(10, -113, -571, -113));
+        Assert.IsTrue(BossFight.InClapBox(-10, -198, -550, -198) && BossFight.InClapBox(-10, -198, 554, -201), "both sides, the upper right platform too");
+        Assert.IsTrue(BossFight.InClapBox(-10, -113, 589, -113), "the far end of the right middle platform");
+        Assert.IsTrue(BossFight.InClapBox(-10, -113, -400, -173));
+        Assert.IsFalse(BossFight.InClapBox(-10, -113, -400, -174), "above the box");
+        Assert.IsFalse(BossFight.InClapBox(-10, -113, -400, -112), "under the floor of the row");
+        Assert.IsFalse(BossFight.InClapBox(-10, -113, -611, -113));
         Assert.IsTrue(BossFight.InFlameBox(-60, 86, -550, 86) && BossFight.InFlameBox(-60, 86, 590, 86), "the whole floor");
         Assert.IsTrue(BossFight.InFlameBox(-60, 86, 0, 13));
         Assert.IsFalse(BossFight.InFlameBox(-60, 86, 0, 12), "jumped over it");
@@ -1902,7 +1903,7 @@ public sealed class ZakumBossFightTests
         Assert.AreEqual(0, Burnt().Count);
         world.Events.Take<MobActionEvent>();
         Run(world, 100, players);
-        Assert.AreEqual(0, world.Events.Take<MobActionEvent>().Count(), "and no clap (nor slam) past stage 1");
+        Assert.AreEqual(0, world.Events.Take<MobActionEvent>().Count(a => a.Uid != body.Uid), "and no clap (nor slam) past stage 1"); // the body has its stage 3 moves
     }
 
     // The world: in the flame part it starts the claps itself (the row arm's skill3), only who stands in the row is told at the landing, and no clap comes once the flame is gone.
@@ -2503,7 +2504,7 @@ public sealed class ZakumBossFightTests
     }
 
     // Kill one mob for real: 1 HP left, then one swing. Since T-20261222174839 the
-    // body and all eight arms share the anchor origin, so a swing there reaches
+    // body and all eight arms share one origin, so a swing there reaches
     // every one of them; park the others far away for the swing and put them
     // back before any Tick sees it, so only the target is hit.
     private static MobWorld.Hit KillAt(MobWorld world, Mob target)
@@ -2572,6 +2573,268 @@ public sealed class ZakumBossFightTests
         assets.AddMob(8800118, 5000000, boss: true); // Stone Wall
         assets.AddItem(ItemData.EyeOfFire);
         return assets;
+    }
+
+    // T-20261222220534: stage 3's body moves. Every 1 ms of a fresh stage 3 fight whose body stands at x 10 and whose one living player is at x 200.
+    private static List<(int At, BossFight.BodyStep Step, bool Gone, int Height)> BodyTicks(BossFight fight, int ms, Func<int, bool>? bound = null)
+    {
+        var rng = new Random(3);
+        var steps = new List<(int, BossFight.BodyStep, bool, int)>();
+        for (int i = 0; i < ms; i++)
+        {
+            fight.TickClock(1);
+            foreach (var step in fight.TickBody(1, bound?.Invoke((int)fight.NowMs) ?? false, 10, new[] { 200f }, -660, 690, rng))
+                steps.Add(((int)fight.NowMs, step, fight.BodyGone, fight.BodyHeight));
+        }
+        return steps;
+    }
+
+    private static BossFight Stage3()
+    {
+        var fight = new BossFight(Battle, Body, 42, armsAlive: 8, Pool);
+        Assert.IsTrue(fight.ObserveBodyHp(Pool / 5));
+        return fight;
+    }
+
+    private static List<int> Times(List<(int At, BossFight.BodyStep Step, bool Gone, int Height)> steps, BossFight.BodyMoveKind kind) =>
+        steps.Where(s => s.Step.Kind == kind).Select(s => s.At).ToList();
+
+    [TestMethod]
+    public void Body_SlamAndDive_KeepTheirTimes()
+    {
+        var steps = BodyTicks(Stage3(), 120000);
+        var jumps = Times(steps, BossFight.BodyMoveKind.Jump);
+        Assert.AreEqual(4000, jumps[0], "the first slam about 4 s into stage 3");
+        foreach (var (a, b) in jumps.Zip(jumps.Skip(1)))
+            Assert.IsTrue(b - a >= 7000 && b - a <= 14000 + 3200, $"the next slam 7~14 s later (one due during a dive waits it out): {b - a}");
+        var dives = Times(steps, BossFight.BodyMoveKind.Dive);
+        Assert.AreEqual(10000, dives[0]);
+        foreach (var (a, b) in dives.Zip(dives.Skip(1)))
+            Assert.IsTrue(b - a >= 10000 && b - a <= 13600, $"a dive every 10 s (one due during a jump waits it out): {b - a}");
+        foreach (int dive in dives)
+            Assert.IsFalse(jumps.Any(at => at >= dive && at < dive + 3000), $"no other move starts for 3 s after the dive at {dive}");
+    }
+
+    [TestMethod]
+    public void Body_Jump_IsGoneFrom1233UntilItLandsAndHitsAt2220()
+    {
+        var fight = Stage3();
+        var gone = new List<(long At, bool Gone)>();
+        var rng = new Random(3);
+        var steps = new List<(long At, BossFight.BodyMoveKind Kind)>();
+        while (fight.NowMs < 8000)
+        {
+            fight.TickClock(1);
+            foreach (var step in fight.TickBody(1, false, 10, new[] { 200f }, -660, 690, rng))
+                if (step.Kind is BossFight.BodyMoveKind.Jump or BossFight.BodyMoveKind.Land or BossFight.BodyMoveKind.SlamHit) steps.Add((fight.NowMs, step.Kind));
+            if (gone.Count == 0 || gone[^1].Gone != fight.BodyGone) gone.Add((fight.NowMs, fight.BodyGone));
+            Assert.AreEqual(372, fight.BodyHeight);
+        }
+        CollectionAssert.AreEqual(new (long, BossFight.BodyMoveKind)[]
+        {
+            (4000, BossFight.BodyMoveKind.Jump),
+            (4000 + 2053, BossFight.BodyMoveKind.Land), // its feet touch 167 ms later
+            (4000 + 2220, BossFight.BodyMoveKind.SlamHit),
+        }, steps);
+        CollectionAssert.AreEqual(new (long, bool)[] { (1, false), (4000 + 1233, true), (4000 + 2220, false) }, gone);
+    }
+
+    [TestMethod]
+    public void Body_Dive_IsLowThenGoneThenOutAtAPlayer()
+    {
+        var fight = Stage3();
+        var seen = new List<(long At, bool Gone, int Height)>();
+        var rng = new Random(3);
+        (long At, float X) emerged = default;
+        while (fight.NowMs < 13000)
+        {
+            fight.TickClock(1);
+            foreach (var step in fight.TickBody(1, false, 10, new[] { 200f }, -660, 690, rng))
+                if (step.Kind == BossFight.BodyMoveKind.Emerge) emerged = (fight.NowMs, step.X);
+            if (fight.NowMs >= 10000 && (seen.Count == 0 || (seen[^1].Gone, seen[^1].Height) != (fight.BodyGone, fight.BodyHeight)))
+                seen.Add((fight.NowMs, fight.BodyGone, fight.BodyHeight));
+        }
+        CollectionAssert.AreEqual(new (long, bool, int)[]
+        {
+            (10000, false, 372), (10667, false, 39), (11367, true, 372), (11700, false, 39), (11867, false, 372),
+        }, seen);
+        Assert.AreEqual((11700L, 200f), emerged, "it comes out where the player stands");
+    }
+
+    [TestMethod]
+    public void Body_Rocks_TenPlacesEveryThreeSeconds_EachJudged1530msAfterItShows()
+    {
+        var steps = BodyTicks(Stage3(), 9000);
+        var starts = steps.Where(s => s.Step.Kind == BossFight.BodyMoveKind.RockStart).ToList();
+        Assert.IsTrue(starts.Min(s => s.At) >= 3000, "the first round at 3 s");
+        var places = BossFight.RockPlaces(10, -660, 690);
+        foreach (var start in starts) CollectionAssert.Contains(places, start.Step.X);
+        foreach (var start in starts.Where(s => s.At + 1530 <= 9000))
+            Assert.IsTrue(steps.Any(s => s.Step.Kind == BossFight.BodyMoveKind.RockHit && s.At == start.At + 1530 && s.Step.X == start.Step.X), $"the rock of {start.At} hits 1530 ms later");
+
+        // One round: two big steps of the clock, to the round and to 4800 ms later (the round made in that step shows nothing before the next one).
+        var fight = Stage3();
+        var rng = new Random(3);
+        fight.TickClock(3000);
+        fight.TickBody(1, false, 10, new[] { 200f }, -660, 690, rng);
+        fight.TickClock(4800);
+        var round = fight.TickBody(1, false, 10, new[] { 200f }, -660, 690, rng).Where(s => s.Kind == BossFight.BodyMoveKind.RockStart).Select(s => s.X).ToList();
+        Assert.AreEqual(10, round.Count, "a round is ten rocks");
+        Assert.AreEqual(10, round.Distinct().Count(), "at ten of the places");
+    }
+
+    [TestMethod]
+    public void Body_Bound_TakesTheSlamAndTheRocksThatAreComing_AndStartsNothing()
+    {
+        // Bound in the jump, before it leaves the ground: no landing, no hit; no rocks of the round that was out; nothing new while the bind lasts.
+        var steps = BodyTicks(Stage3(), 20000, at => at >= 4500 && at < 14500);
+        Assert.AreEqual(4500, Times(steps, BossFight.BodyMoveKind.JumpGivenUp).Single());
+        Assert.AreEqual(0, steps.Count(s => s.At > 4500 && s.At < 14500), "nothing happens while bound");
+        Assert.AreEqual(14500, Times(steps, BossFight.BodyMoveKind.Dive)[0], "the dive that was due comes when the bind ends");
+        Assert.AreEqual(0, Times(steps, BossFight.BodyMoveKind.SlamHit).Count(at => at < 14500));
+
+        // Bound once the body has left the ground: it still comes down, without the hit.
+        var air = BodyTicks(Stage3(), 8000, at => at >= 5500 && at < 8000);
+        Assert.AreEqual(6053, Times(air, BossFight.BodyMoveKind.Land).Single());
+        Assert.AreEqual(0, Times(air, BossFight.BodyMoveKind.SlamHit).Count);
+
+        // Bound in the dive: the dive runs to its end at its own times (WZ: no stopByBind), and nothing new starts until the bind ends.
+        var dive = BodyTicks(Stage3(), 30000, at => at >= 10500 && at < 24500);
+        Assert.AreEqual(11700, Times(dive, BossFight.BodyMoveKind.Emerge)[0]);
+        Assert.AreEqual(0, dive.Count(s => s.At > 11700 && s.At < 24500), "nothing new while bound");
+        Assert.AreEqual(24500, Times(dive, BossFight.BodyMoveKind.Dive)[1]);
+    }
+
+    [TestMethod]
+    public void Body_Places_AreARowRoundTheBody_InsideTheView()
+    {
+        CollectionAssert.AreEqual(new float[] { -504, -180, 144, 468 }, BossFight.BodySlamPlaces(-10, -660, 690)); // the body + 154 + i * 324 (the video); the fifth, 792, is past the view
+        CollectionAssert.AreEqual(new float[] { -581, -455, -329, -203, -77, 49, 175, 301, 427, 553, 679 }, BossFight.RockPlaces(-10, -660, 690)); // the body + 59 + i * 126 (the video): all eleven at the opening spot
+        CollectionAssert.AreEqual(new float[] { 6, 330, 654 }, BossFight.BodySlamPlaces(500, -660, 690), "a place past the view is not used");
+    }
+
+    [TestMethod]
+    [DataRow(-170, 0, true)]
+    [DataRow(-171, 0, false)]
+    [DataRow(154, 0, true)]
+    [DataRow(155, 0, false)]
+    [DataRow(0, -218, true)]
+    [DataRow(0, -219, false)]
+    [DataRow(0, 1, false)]
+    public void Body_SlamBox(int dx, int dy, bool inside) => Assert.AreEqual(inside, BossFight.InBodySlamBox(10, 86, 10 + dx, 86 + dy));
+
+    [TestMethod]
+    [DataRow(-67, 0, true)]
+    [DataRow(-68, 0, false)]
+    [DataRow(59, 0, true)]
+    [DataRow(60, 0, false)]
+    [DataRow(0, -85, true)]
+    [DataRow(0, -86, false)]
+    [DataRow(0, 4, true)]
+    [DataRow(0, 5, false)]
+    public void Body_RockBox(int dx, int dy, bool inside) => Assert.AreEqual(inside, BossFight.InRockBox(10, 86, 10 + dx, 86 + dy));
+
+    // Stage 3 in the world, the body at x 10 on the floor.
+    private static (MobWorld world, Mob body) Stage3World(TempAssets assets)
+    {
+        var (world, body) = ArrivedFight(assets);
+        body.Hp = Pool / 5;
+        world.Tick(100, new());
+        Assert.AreEqual(3, world.FightOf(Battle)!.Stage);
+        world.Events.Take<MobActionEvent>();
+        return (world, body);
+    }
+
+    [TestMethod]
+    public void World_BodySlam_KillsOutsideTheBox_AndRocksSlow()
+    {
+        using var assets = ZakumAssets();
+        var (world, body) = Stage3World(assets);
+        var players = new List<(int id, int map, float x, float y)> { (1, Battle, -500, 86) };
+
+        float box = float.NaN;
+        for (int i = 0; i < 60 && float.IsNaN(box); i++)
+        {
+            world.Tick(100, players);
+            foreach (var warning in world.Events.Take<AreaWarningEvent>().Where(w => w.Action == "attack7")) box = warning.X;
+        }
+        Assert.IsFalse(float.IsNaN(box), "the slam's box came");
+        Assert.IsTrue(world.Events.Take<MobActionEvent>().Any(a => a == new MobActionEvent(body.Uid, "attack7")));
+        players = new() { (1, Battle, box, 86), (2, Battle, box + 200, 86) }; // one in the box, one outside
+        var slam = new List<FixedHurtEvent>();
+        for (int i = 0; i < 23; i++)
+        {
+            world.Tick(100, players);
+            slam.AddRange(world.Events.Take<FixedHurtEvent>().Where(h => h.Pct == 100 && h.Status == null));
+        }
+        CollectionAssert.AreEqual(new[] { new FixedHurtEvent(Battle, 100, 2) }, slam);
+        Assert.IsTrue(world.Events.Take<MobActionEvent>().Any(a => a == new MobActionEvent(body.Uid, "attackAfter7")), "the body came down");
+
+        var rocks = new List<FixedHurtEvent>();
+        world.Events.Take<AreaWarningEvent>(); // the rocks shown during the slam: some have hit already
+        players = new() { (1, Battle, box, 86) };
+        bool under = false; // he goes under the first rock shown and stays: the rocks fall at random times
+        for (int i = 0; i < 100 && rocks.Count == 0; i++)
+        {
+            world.Tick(100, players);
+            foreach (var rock in world.Events.Take<AreaWarningEvent>().Where(w => w.Action == "attack8"))
+            {
+                if (!under) players = new() { (1, Battle, rock.X, 86) };
+                under = true;
+            }
+            rocks.AddRange(world.Events.Take<FixedHurtEvent>().Where(h => h.Status == PlayerStatus.Slow));
+        }
+        Assert.AreEqual(new FixedHurtEvent(Battle, 30, 1, Status: PlayerStatus.Slow), rocks[0]);
+    }
+
+    [TestMethod]
+    public void World_BodyDive_CannotBeHitUnderGround_AndIsHitWhereItComesOut()
+    {
+        using var assets = ZakumAssets();
+        var (world, body) = Stage3World(assets);
+        var players = new List<(int id, int map, float x, float y)> { (1, Battle, -400, 86) };
+        var actions = new List<string>();
+        void Until(string action)
+        {
+            for (int i = 0; i < 200 && !actions.Contains(action); i++)
+            {
+                world.Tick(100, players);
+                actions.AddRange(world.Events.Take<MobActionEvent>().Where(a => a.Uid == body.Uid).Select(a => a.Action));
+            }
+            CollectionAssert.Contains(actions, action);
+        }
+
+        Until("attack9");
+        Assert.AreEqual(372, body.BodyH);
+        Run(world, 7, players);
+        Assert.AreEqual(39, body.BodyH, "sinking");
+        Assert.AreEqual(new MobHitBox(-149, -39, 128, -8), body.HitBox);
+        Run(world, 7, players);
+        Assert.IsTrue(body.Untouchable, "under ground");
+        Assert.AreEqual(-10f, body.X, "still at the old place");
+        AssertStrikeMisses(world, body);
+
+        Until("skillAfter7");
+        Assert.AreEqual(-400f, body.X);
+        Assert.IsFalse(body.Untouchable);
+        var others = world.Lives.Where(m => m.Uid != body.Uid).Select(m => (m, m.X)).ToList();
+        foreach (var (m, _) in others) m.X = 100000;
+        var hits = world.Strike(Battle, body.X, body.Y, true, new Random(7), Progression.Beginner, attacker: 0);
+        Assert.IsTrue(hits.Any(h => h.Uid == body.Uid), "it is hit at its new place");
+    }
+
+    // The body is hit by its whole box, not by its feet point: a swing that only reaches the box's right edge (x + 128) lands.
+    [TestMethod]
+    public void World_Body_IsHitByItsBox_NotByItsFeetPoint()
+    {
+        using var assets = ZakumAssets();
+        var (world, body) = ArrivedFight(assets);
+        Assert.AreEqual(new MobHitBox(-149, -372, 128, -8), body.HitBox);
+        foreach (var m in world.Lives.Where(m => m.Uid != body.Uid).ToList()) m.X = 100000;
+        List<MobWorld.Hit> Swing(float x) => world.Strike(Battle, x, body.Y, false, new Random(7), Progression.Beginner, attacker: 0);
+
+        Assert.AreEqual(0, Swing(body.X + 219).Count, "the swing ends 1 px short of the box");
+        Assert.AreEqual(body.Uid, Swing(body.X + 218).Single().Uid, "90 px of reach to the box's edge");
     }
 
     private static RemoteEvent WaitTake(NetClient client)

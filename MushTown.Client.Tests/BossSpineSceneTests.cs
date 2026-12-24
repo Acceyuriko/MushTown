@@ -646,6 +646,60 @@ public sealed class BossSpineSceneTests
         Assert.AreEqual(0, shown.Count);
     }
 
+    // The slam's words (T-20261222220534) show with its box, in the frame and in the chat; a bind on the body takes the box, the rocks and the words.
+    [TestMethod]
+    public void TheSlamsWords_ShowWithItsBox_AndABindTakesThemAll()
+    {
+        _ = AssetsDir();
+        UiWindow.List.Clear();
+        using var game = new MushTownGame(new ShotOptions(), false, null, quiet: true);
+        TestGame.EmptyInput(game);
+        game.RunOneFrame();
+        const int uid = 910700;
+        TestGame.Call(game, "ApplySpawnFull", uid, 8800102, 10f, 86f, 56700000000L, 11340000000L, false, "", 0);
+        var events = TestGame.Get<EventRouter>(game, "_events");
+        var shown = TestGame.Get<List<AreaWarningArt>>(game, "_areaWarnings");
+        var speak = TestGame.Get<Dictionary<int, MobArt>>(game, "_mobs")[uid].Data.Attacks!.Single(a => a.Action == 7).Speak!;
+
+        events.Route(new IWorldEvent[] { new AreaWarningEvent(uid, "attack8", 200, 86) });
+        Assert.IsNull(TestGame.Call(game, "CurrentNotice"), "the rocks say nothing");
+        events.Route(new IWorldEvent[] { new AreaWarningEvent(uid, "attack7", -300, 86) });
+        Assert.AreEqual(speak, TestGame.Call(game, "CurrentNotice"));
+        Assert.AreEqual(2, shown.Count);
+
+        events.Route(new IWorldEvent[] { new MobDotEvent(uid, WzSkillData.ErdaNova, true) });
+        Assert.AreEqual(0, shown.Count, "the ground is clear");
+        Assert.IsNull(TestGame.Call(game, "CurrentNotice"));
+    }
+
+    // Single player, the real fight at 20% (T-20261222220534): the slam comes with its box and words, the body jumps and lands; after the dive it is by the player on the screen too.
+    [TestMethod]
+    public void LocalWorld_Stage3_TheBodySlams_AndComesOutByThePlayer()
+    {
+        _ = AssetsDir();
+        UiWindow.List.Clear();
+        using var game = new MushTownGame(new ShotOptions(), false, null, quiet: true);
+        var (_, mover) = EnterSlamFight(game);
+        var world = TestGame.Get<MapSession>(game, "_mapSession").Local!;
+        world.SummonBossBody(280030000);
+        TestGame.Call(game, "TickLocalWorld", 1000, true);
+        var (uid, view) = TestGame.Get<Dictionary<int, MobArt>>(game, "_mobs").Single(m => m.Value.Mob == 8800102);
+        var mobs = (IEnumerable<Mob>)typeof(MobWorld).GetField("_lives", BindingFlags.NonPublic | BindingFlags.Instance)!.GetValue(world)!;
+        var body = mobs.Single(m => m.Uid == uid);
+        body.Hp = body.MaxHp / 5;
+        TestGame.Get<CombatSession>(game, "_combat").Fighter.TimedBuffs[WzSkillData.EtherealForm] = (60000f, 60000f); // the slam does not end the test
+
+        var played = new List<string>();
+        for (int i = 0; i < 200 && view.Action != "skillAfter7"; i++)
+        {
+            TestGame.Call(game, "TickLocalWorld", 100, true);
+            if (played.Count == 0 || played[^1] != view.Action) played.Add(view.Action);
+            if (view.Action == "attack7") Assert.IsNotNull(TestGame.Call(game, "CurrentNotice"));
+        }
+        CollectionAssert.IsSubsetOf(new[] { "attack7", "attackAfter7", "attack9", "skillAfter7" }, played);
+        Assert.AreEqual(mover.X, view.X, "the view is at the new place at once");
+    }
+
     // The body's jump and dig (T-20261222220533): the animation ends with no body to see and stays so (a Move does not bring it back) until it is told to land or come out, and then it is
     // back at its idle.
     [TestMethod]

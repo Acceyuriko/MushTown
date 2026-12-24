@@ -53,18 +53,20 @@ public partial class FirePoisonCombatTests
         Assert.IsFalse(zone.JustStarted);
     }
 
+    private static Mob At(float x, float y, int bodyH = 0) => new() { X = x, Y = y, BodyH = bodyH };
+
     // The box: edges are inside, and the body height counts (a body that reaches into the box is in).
     [TestMethod]
     public void GroundZone_Contains_EdgesInside()
     {
         var zone = new GroundZone { Left = -250, Right = 250, Top = -100, Bottom = 300, LifeMs = 5000 };
-        Assert.IsTrue(zone.Contains(-250, 100, 0));
-        Assert.IsTrue(zone.Contains(250, 100, 0));
-        Assert.IsFalse(zone.Contains(251, 100, 0));
-        Assert.IsTrue(zone.Contains(0, 300, 0)); // the feet on the bottom edge
-        Assert.IsFalse(zone.Contains(0, 301, 0));
-        Assert.IsTrue(zone.Contains(0, -50, 50)); // the feet are above the top edge, the body reaches down into it
-        Assert.IsFalse(zone.Contains(0, -101, 0));
+        Assert.IsTrue(zone.Contains(At(-250, 100)));
+        Assert.IsTrue(zone.Contains(At(250, 100)));
+        Assert.IsFalse(zone.Contains(At(251, 100)));
+        Assert.IsTrue(zone.Contains(At(0, 300))); // the feet on the bottom edge
+        Assert.IsFalse(zone.Contains(At(0, 301)));
+        Assert.IsTrue(zone.Contains(At(0, -50, 50))); // the feet are above the top edge, the body reaches down into it
+        Assert.IsFalse(zone.Contains(At(0, -101)));
     }
 
     // The ground zone skills are the ones with SkillTraits.GroundZone (Poison Mist only); Explosion and Poison Breath are not.

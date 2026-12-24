@@ -106,6 +106,9 @@ public static partial class Export
         files.Add(("UIWindow2.img/DeathCountInfo/backgrd", "deathcount/backgrd.png")); // 89x56
         for (int d = 0; d <= 9; d++)
             files.Add(($"UIWindow2.img/DeathCountInfo/number/{d}", $"deathcount/number_{d}.png"));
+        // The frame of a prompt in the middle of the screen (the client's FloatNotice): its left end, its middle and its right end.
+        for (int i = 0; i < 3; i++)
+            files.Add(($"UIWindow.img/FloatNotice/0/{i}", $"floatnotice/{i}.png"));
         foreach (var (node, file) in files)
             if (!UiPng.Save(ui, "UI", node, Path.Combine(dir, file)))
                 return false;

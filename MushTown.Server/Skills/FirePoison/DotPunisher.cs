@@ -104,12 +104,8 @@ internal sealed class OrbCast
     public BallTally Tally = new();
 
     // The mobs of the cast's box (WZ lt..rb round the caster) on its map: the mobs whose DoT stacks count.
-    public bool InBox(Mob m) => m.Map == Cast.Map && Cast.Wz.InBodyRect(m.X - Cast.X, m.Y - Cast.Y, m.BodyH, Cast.FacingRight);
+    public bool InBox(Mob m) => m.Map == Cast.Map && Cast.Wz.Hits(m, Cast.X, Cast.Y, Cast.FacingRight);
 
-    // The mobs in range of an orb that stands at (x, y): WZ range (650) is the distance from the orb to the body centre of the mob.
-    public bool InRange(Mob m, float x, float y)
-    {
-        float range = (float)Cast.Wz.Value("range", Cast.Build), dx = m.X - x, dy = m.Y - m.BodyH / 2f - y;
-        return dx * dx + dy * dy <= range * range;
-    }
+    // The mobs in range of an orb that stands at (x, y): WZ range (650) is the distance from the orb to the mob (Mob.DistanceTo).
+    public bool InRange(Mob m, float x, float y) => m.DistanceTo(x, y) <= (float)Cast.Wz.Value("range", Cast.Build);
 }

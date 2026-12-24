@@ -135,7 +135,7 @@ internal sealed class IfritBrain : SimComponent
             }
         if (u.WaitMs <= 0 && u.BusyMs <= 0 && u.Mode != SummonMode.Move) // flying after its caster comes first: it attacks once it is close
         {
-            bool Sees(bool right) => World.Lives.Any(m => m.Map == u.Map && Summon.Wz.InBodyRect(m.X - u.X, m.Y - u.Y, m.BodyH, right));
+            bool Sees(bool right) => World.Lives.Any(m => m.Map == u.Map && Summon.Wz.Hits(m, u.X, u.Y, right));
             bool side = Sees(u.FacingRight) ? u.FacingRight : !u.FacingRight;
             if (Sees(side)) Attack(side);
         }

@@ -61,7 +61,7 @@ internal sealed class MistEruptionServer : SkillBehavior
                 var targets = new List<(float dist2, Mob m)>();
                 foreach (var m in w.Lives)
                 {
-                    if (m.Map != c.Map || !z.Contains(m.X, m.Y, m.BodyH)) continue;
+                    if (m.Map != c.Map || !z.Contains(m)) continue;
                     float dx = m.X - z.OriginX, dy = m.Y - z.OriginY;
                     targets.Add((dx * dx + dy * dy, m));
                 }

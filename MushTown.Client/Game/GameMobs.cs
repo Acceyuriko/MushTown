@@ -184,7 +184,12 @@ public partial class MushTownGame
     private bool IsBindSkill(int skill) => _wzSkills.TryGetValue(skill, out var wz) && wz.Traits.HasFlag(SkillTraits.Bind);
 
     // The mob is bound while a bind skill's status is on it: the pose locks to hit1 frame 0 and the mob art plays at its feet.
-    private void SyncBound(MobArt m, IReadOnlyList<int> skills) => m.SetBound(skills.Any(IsBindSkill));
+    // A bind also takes the ground pictures the mob's coming attacks put there (WZ clearAreaWarningOnBind: the Zakum body's box and rocks).
+    private void SyncBound(int uid, MobArt m, IReadOnlyList<int> skills)
+    {
+        m.SetBound(skills.Any(IsBindSkill));
+        if (m.Bound) RemoveAreaWarnings(a => a.Uid == uid && a.ClearsOnBind);
+    }
 
     // A skill's own head icon: the loop of its WZ mob node (each skill reads its own; null when it has none, like Poison Breath), built once.
     private IdleArt? DotArt(int skill)
@@ -406,17 +411,19 @@ public partial class MushTownGame
         return true;
     }
 
-    // The animator of a spine_effect sub rig. Its "shake" event shakes the screen: any move whose sub rig art has one does (today the Zakum arms' slam and clap).
-    // Only the sub rigs' events are connected: the "shake" events of a mob's main rig (some moves of the Zakum body and of other bosses have them) do not shake yet.
-    // A bound mob's blow does not land, so it does not shake.
+    // The animator of a spine_effect sub rig. Its events shake like the main rig's (ShakeOnEvent).
     private BossSpineAnimator EffectAnimator(MobArt mob, SpineRigData rig)
     {
         var animator = new BossSpineAnimator(rig);
-        animator.EventFired += fire =>
-        {
-            if (fire.Name == "shake" && !mob.Bound) _shake.Trigger();
-        };
+        animator.EventFired += fire => ShakeOnEvent(mob, fire);
         return animator;
+    }
+
+    // A "shake" event of a mob's rig shakes the screen: any move whose art has one does, in the main rig (the Zakum body's landing and dive) or in a sub rig (the arms'
+    // slam and clap). A bound mob's blow does not land, so it does not shake; the Zakum body's dive goes on while it is bound, and so does its shake.
+    private void ShakeOnEvent(MobArt mob, SpineRigEventFire fire)
+    {
+        if (fire.Name == "shake" && (!mob.Bound || mob.Action is "attack9" or "skillAfter7")) _shake.Trigger();
     }
 
     // The WZ art of the upper row's clap has no "shake" event though it claps like the other two rows', which have one at 2.1 s: it gets theirs, so all three rows shake (T-20261223111659, the official video).
@@ -522,7 +529,11 @@ public partial class MushTownGame
         if (art.Data.Spine != null)
         {
             var animator = new BossSpineAnimator(LoadBossSpineRig(mob, art.Data.Spine).Data);
-            animator.EventFired += fire => SpineEventFired(uid, fire.Name, fire.String);
+            animator.EventFired += fire =>
+            {
+                ShakeOnEvent(art, fire);
+                SpineEventFired(uid, fire.Name, fire.String);
+            };
             art.InitSpine(animator);
         }
         else
@@ -717,7 +728,7 @@ public partial class MushTownGame
     private void ApplyMobAction(MobActionEvent e)
     {
         if (!_mobs.TryGetValue(e.Uid, out var m) || m.Hp <= 0) return;
-        if (e.Action == "stand") m.DropEffect(); // sent only when stage 3 cuts the Zakum body's charge off: the explosion's effect goes with it
+        if (e.Action == "stand") m.DropEffect(); // sent when stage 3 cuts the Zakum body's charge off (the explosion's effect goes with it) and when a bind cancels its jump
         m.SetAction(e.Action);
     }
 
@@ -728,14 +739,29 @@ public partial class MushTownGame
     {
         if (!_mobs.TryGetValue(e.Uid, out var m)) return;
         var o = new GameObject();
-        _areaWarnings.Add(o.Add(new AreaWarningArt { Frames = m.Data.AreaWarnings!.First(w => w.Name == e.Action).Frames, X = e.X, Y = e.Y }));
+        var attack = m.Data.Attacks?.FirstOrDefault(a => $"attack{a.Action}" == e.Action);
+        _areaWarnings.Add(o.Add(new AreaWarningArt
+        {
+            Frames = m.Data.AreaWarnings!.First(w => w.Name == e.Action).Frames,
+            X = e.X,
+            Y = e.Y,
+            Uid = e.Uid,
+            ClearsOnBind = attack?.ClearAreaWarningOnBind == true,
+            Notice = attack?.Speak,
+        }));
         _world.AddChild(o);
+        if (attack?.Speak is { } speak) _chatWindow.AddSystem($"\"{speak}\""); // the chat line has quotes, the framed prompt none
     }
 
-    private void CollectDeadAreaWarnings()
+    // The words of the attack that is coming (WZ speak: the Zakum body's slam), shown in the prompt frame as long as its ground picture stays (unverified: no length found).
+    private string? CurrentNotice() => _areaWarnings.LastOrDefault(a => a.Notice != null)?.Notice;
+
+    private void CollectDeadAreaWarnings() => RemoveAreaWarnings(a => a.Owner.Dead);
+
+    private void RemoveAreaWarnings(Func<AreaWarningArt, bool> gone)
     {
         for (int i = _areaWarnings.Count - 1; i >= 0; i--)
-            if (_areaWarnings[i].Owner.Dead)
+            if (gone(_areaWarnings[i]))
             {
                 _world.RemoveChild(_areaWarnings[i].Owner);
                 _areaWarnings.RemoveAt(i);
@@ -762,8 +788,8 @@ public partial class MushTownGame
         // A stunned mob stays where it is, so its Moves repeat one place: two of them in a row put it to its idle, and the next Move that goes somewhere puts it back to
         // move. One Move at the same place is not enough (a mob that turns at a wall stands still for one beat and must not flash its idle).
         m.StillMoves = x == m.ToX && y == m.ToY ? m.StillMoves + 1 : 0;
-        m.MoveTo(x, y, _network.Client is { Connected: true } ? MobWorld.TickMs : 0);
-        SyncBound(m, LocalDotSkills(uid)); // a bind (or its end) also shows on this Move: the local world has no events for it
+        m.MoveTo(x, y, _network.Client is { Connected: true } && m.Action is not ("attack9" or "skillAfter7") ? MobWorld.TickMs : 0); // the Zakum body comes out of its dive at once at its new place, not sliding there
+        SyncBound(uid, m, LocalDotSkills(uid)); // a bind (or its end) also shows on this Move: the local world has no events for it
         if ((m.Action != m.Idle && m.Action != "move") || m.Bound) return; // a playing action or a bind owns the pose
         m.FacingRight = facingRight;
         string? pose = m.StillMoves >= 2 && !m.Data.Flies ? m.Idle : m.StillMoves == 0 ? "move" : null; // a flyer hangs in its flight frames: its short stops must not restart them

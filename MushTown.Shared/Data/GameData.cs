@@ -345,6 +345,8 @@ public sealed class MobData
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public MobTouchBox? TouchBox { get; set; } // null: no WZ box (a Spine mob, or an old mob json), the sim's box around the feet stands
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool BodyAttack { get; set; } // WZ info/bodyAttack: its body hurts who it touches. A mob without it bumps nobody (T-20261222220534)
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
     public long Mad { get; set; } // WZ info/MADamage
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
     public double MDef { get; set; } // WZ info/MDRate/100

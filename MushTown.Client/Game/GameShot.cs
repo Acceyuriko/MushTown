@@ -23,6 +23,7 @@ public partial class MushTownGame
         }
         if (_shot.BossKill) ShotKillBoss();
         if (_shot.BossCharge >= 0) ShotBossCharge(_shot.BossCharge);
+        if (_shot.BossBody is { } move) ShotBossBody(move.Move, move.Ms);
         foreach (var m in _mobs.Values)
             if (m.Spine == null) InitBodyWidth(m); // the shot poses skills before its first world draw
         if (_shot.EyeFade is { } eyePct && _mapSession.Reactors.Count > 0) // the staged eaten-Eye shadow (the live fade ticks in SacrificeShadow.Update)
@@ -913,6 +914,92 @@ public partial class MushTownGame
                           $"[{string.Join(", ", _mobs.Values.Where(m => m.Mob is >= 8800103 and <= 8800110).Select(m => $"{m.Mob} {m.Hp}/{m.MaxHp} {m.Action}"))}], " +
                           $"statues {fight.StatueUids.Count}, body {body.Action} {body.Spine!.Time * 1000:F0} ms, effect {body.EffectName ?? "none"}, rising statues {body.Statues.Count}, " +
                           $"player at {_mover.X:F0},{_mover.Y:F0} hp {Chara.Hp}/{MaxHpNow()}, stun {_combat.Fighter.StunLeftMs} ms");
+        SnapCamera();
+    }
+
+    // --bossbody <slam|safe|rocks|dive>:<ms>: stage 3 of the real fight (the body at 20% HP, the arms let go), one of the body's moves. The world, the mob art, the
+    // damage numbers and the tombstone run on; the shot is ms after the key moment:
+    // slam: the first slam's box shows; the player steps just outside it.
+    // safe: the same, but he steps into it.
+    // rocks: the first rock shows; the player steps under it (full HP then).
+    // dive: the first dive starts, with the player at --at (default x -400): the body comes out there. Until then he is kept alive (in each slam box, HP refilled).
+    //       Once it is out he steps 250 px to its right and casts Flame Orb at it.
+    private void ShotBossBody(string move, int ms)
+    {
+        var world = _mapSession.Local!;
+        world.SummonBossBody(_mapSession.Id);
+        ShotTick(1000); // the body and its arms arrive
+        foreach (var m in _mobs.Values) m.Update(1f); // and finish their 1 s fade-in
+        world.ForceBossStage3(_mapSession.Id);
+        _mobs[world.FightOf(_mapSession.Id)!.BodyUid].Hp /= 5; // the view's HP with the world's (no hit told it)
+        RefreshStats();
+        Chara!.Hp = MaxHpNow();
+        ShotTick(100);
+        var fight = world.FightOf(_mapSession.Id)!;
+        var body = _mobs[fight.BodyUid];
+
+        void StandAt(float x)
+        {
+            _mover.Ground = SceneMath.GroundBelow(_mapSession.Map.Footholds, (int)x, _mapSession.Map.Info.SpawnY)
+                ?? throw new InvalidDataException($"--bossbody found no ground at x {x}");
+            (_mover.X, _mover.Y) = (x, SceneMath.FootholdY(_mover.Ground, (int)x));
+            ResetMotion();
+        }
+        AreaWarningArt? SlamBox() => _areaWarnings.FirstOrDefault(a => a.Notice != null);
+        // The first rock with floor under it, clear of the body (the character is drawn behind it). Follow marks a hit's picture on a character.
+        AreaWarningArt? Rock() => _areaWarnings.FirstOrDefault(a => a.Notice == null && a.Follow == null && Math.Abs(a.X - body.X) > 220 &&
+            SceneMath.GroundBelow(_mapSession.Map.Footholds, (int)a.X, _mapSession.Map.Info.SpawnY) != null);
+
+        int? at = null; // ms of the world at the key moment
+        bool cast = false;
+        for (int now = 0; at == null || now - at < ms; now += 16)
+        {
+            if (now > 60000) throw new InvalidDataException($"--bossbody {move}: the move never came");
+            if (at == null && move is "slam" or "safe" && SlamBox() is { } box)
+            {
+                at = now;
+                StandAt(move == "safe" ? box.X : box.X + (box.X > 0 ? -220 : 220));
+            }
+            if (at == null && move == "rocks" && Rock() is { } rock)
+            {
+                at = now;
+                StandAt(rock.X);
+                Chara.Hp = MaxHpNow();
+            }
+            if (move == "dive")
+            {
+                if (at == null)
+                {
+                    Chara.Hp = MaxHpNow();
+                    if (SlamBox() is { } safe) StandAt(safe.X);
+                    if (body.Action == "attack9")
+                    {
+                        at = now;
+                        StandAt(_shot.At?.X ?? -400);
+                    }
+                }
+                else if (!cast && body.Action == "skillAfter7" && body.Spine!.Time >= 1.3f) // out and whole again
+                {
+                    cast = true;
+                    StandAt(body.X + 250);
+                    _mover.FacingRight = false;
+                    var orb = _wzSkills[WzSkillData.FlameOrb];
+                    world.SkillStrike(_mapSession.Id, _mover.X, _mover.Y, false, new Random(1), ShotBuild(), orb.SkillId, (int)orb.Value("damage", orb.MaxLevel));
+                }
+            }
+            ShotTick(16);
+            _combat.Fighter.Tick(16);
+            if (_combat.Death.Dead) _combat.Death.Tick(16f);
+            _shake.Update(0.016f);
+            foreach (var m in _mobs.Values) if (!m.Bound) m.Update(0.016f);
+            foreach (var a in _areaWarnings) a.Update(0.016f);
+            CollectDeadAreaWarnings();
+            foreach (var n in _numbers) TreeUpdate.UpdateObject(n.Owner, 0.016f);
+            PoolSweep.CollectDead(_numbers, _world, _numberPool);
+        }
+        Console.WriteLine($"bossbody {move} {ms} ms: stage {fight.Stage}, body at {body.X:F0} {body.Action} {body.Spine!.Time * 1000:F0} ms, hp {body.Hp}/{body.MaxHp}, " +
+                          $"boxes and rocks [{string.Join(", ", _areaWarnings.Where(a => a.Follow == null).Select(a => $"{(a.Notice != null ? "box" : "rock")} {a.X:F0}"))}], " +
+                          $"player at {_mover.X:F0},{_mover.Y:F0} hp {Chara.Hp}/{MaxHpNow()}, dead {_combat.Death.Dead}, slow {_combat.Fighter.SlowLeftMs} ms");
         SnapCamera();
     }
 

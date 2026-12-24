@@ -1,3 +1,5 @@
+using MushTown.Shared;
+
 namespace MushTown.Server;
 
 // One boss fight on one map: the body mob and its phase (Chaos Zakum today: the
@@ -94,6 +96,18 @@ namespace MushTown.Server;
 // The next charge starts ChargeEveryMs after this one started. Stage 3 cuts a running
 // charge off.
 //
+// Stage 3's body moves (T-20261222220534): the jump with the ground slam, the dive (teleport) and the falling rocks. The times in a move are those of its rig
+// animation; the box the body can be hit in follows them (.dsh/research/zakum-body-hitbox-20261224.md, user 2026-12-24: the hitbox decides).
+// The slam: the first SlamBodyFirstMs after stage 3 clicks, then every 7~14 s from one start to the next (ticket; drawn evenly). The body jumps, a box drops
+// at one of its places, and SlamBodyHitMs later (WZ attackAfter) everyone whose feet are outside it loses the whole HP.
+// The dive: every DiveEveryMs (WZ cooltime) the body burrows and comes out at the x of a random living player; for DiveForbidMs from its start (WZ
+// skillForbid) no other move starts. The rocks: every RockEveryMs (WZ cooltime) RockCount of the rock places, each RockSpreadMs late at most, each judged
+// RockHitMs after it appears. The places are a row of the WZ box's width, the whole row moved right of the body by the WZ rb.x of the attack's range
+// (SlamAnchorX, RockAnchorX; video: .dsh/research/zakum-slam-landing-20261224.md); one past the map's view bounds is not used [inferred].
+// A bind takes the slam and the rocks that are coming (WZ clearAreaWarningOnBind, user 2026-12-24): a jump that has not left the ground is given up (the
+// body stands), one that has left the ground comes down without the hit, a dive that has started runs to its end (WZ: attack9 has no stopByBind), and nothing new starts
+// until the bind ends.
+//
 // Before the body exists the fight waits (T-20261221213322, user decision 2026-12-21,
 // shortened to 1 s by T-20261221230603: the Eye fades on the ground 1 s, then the
 // server plants the body — no WZ delay field, this is an implementation value):
@@ -160,7 +174,7 @@ public sealed class BossFight
     public static float ClapRowY(int slot) => ClapRowYs[slot - ClapFirstSlot];
 
     public static bool InClapBox(float armX, float rowY, float x, float y) =>
-        x >= armX - 580 && x <= armX + 580 && y >= rowY - 60 && y <= rowY; // 580, not WZ's 560: the whole platforms (wiki)
+        x >= armX - 600 && x <= armX + 600 && y >= rowY - 60 && y <= rowY; // 600, not WZ's 560: the whole platforms (wiki), which end at 589 with the arm at x -10
 
     public static bool InExplosionBox(float bodyX, float bodyY, float x, float y) =>
         x >= bodyX - 700 && x <= bodyX + 700 && y >= bodyY - 800 && y <= bodyY + 50;
@@ -185,6 +199,144 @@ public sealed class BossFight
 
     public static bool InFlameBox(float flameX, float flameY, float x, float y) =>
         x >= flameX - 787 && x <= flameX + 774 && y >= flameY - 73 && y <= flameY + 5;
+
+    public const int SlamBodyFirstMs = 4000; // ticket (videos V2, V3)
+    public const int SlamBodyGapMinMs = 7000; // WZ attack7 cooltime
+    public const int SlamBodyGapMaxMs = 14000;
+    public const int SlamBodyHitMs = 2220; // WZ attack7 attackAfter: the body is on the ground again
+    public const int SlamBodyDamagePct = 100; // WZ fixDamR
+    private const int JumpGoneMs = 1233; // the jump rig: the body leaves the ground
+    private const int LandMs = SlamBodyHitMs - 167; // the landing animation starts: its feet touch 167 ms in (its "hit" event)
+    private const int JumpEndMs = LandMs + 1333; // the landing animation is over
+    public const int DiveEveryMs = 10000; // WZ attack9 cooltime; the first one this long after stage 3 clicks (unverified)
+    public const int DiveForbidMs = 3000; // WZ skillForbid
+    public const int EmergeMs = 1700; // the dive animation (1.37 s) and the video's short wait (about 0.3 s; no WZ field)
+    private const int DiveLowMs = 667, DiveGoneMs = 1367, EmergeLowMs = EmergeMs + 167, DiveEndMs = EmergeMs + 1500;
+    public const int RockEveryMs = 3000; // WZ attack8 cooltime; the first round this long after stage 3 clicks (unverified)
+    public const int RockSpreadMs = 4800; // WZ randDelayAttack
+    public const int RockHitMs = 1530; // WZ attackAfter
+    public const int RockCount = 10; // WZ attackCount
+    public const int RockDamagePct = 30; // WZ fixDamR
+    // The body's hit box: the rig's box_body while it stands, px from the body's feet (the rig is noFlip). What moves in it is only the top.
+    public const int BodyBoxLeft = -149, BodyBoxRight = 128, BodyBoxBottom = -8;
+    public const int BodyBoxHeight = 372; // its top over the feet
+    public const int BodyLowHeight = 39; // what is left of it above the ground as the body sinks or comes out
+
+    public static bool InBodySlamBox(float boxX, float groundY, float x, float y) => // WZ attack7 range
+        x >= boxX - 170 && x <= boxX + 154 && y >= groundY - 218 && y <= groundY;
+
+    public static bool InRockBox(float rockX, float groundY, float x, float y) => // WZ attack8 range
+        x >= rockX - 67 && x <= rockX + 59 && y >= groundY - 85 && y <= groundY + 4;
+
+    // The places of a slam box (WZ start -2, areaCount 5, 324 wide) and of the rocks (start -5, areaCount 11, 126 wide) round a body at bodyX. A place is where
+    // the picture is put and what the WZ box is read from: the body + WZ rb.x + i * width. The video shows a slam cube 144.5 px and a rock's ring 58 px right of
+    // the body (and i * width); the formula with rb.x is inferred from that.
+    private const int SlamAnchorX = 154, RockAnchorX = 59;
+    public static List<float> BodySlamPlaces(float bodyX, int left, int right) => Places(bodyX + SlamAnchorX, -2, 5, 324, left, right);
+    public static List<float> RockPlaces(float bodyX, int left, int right) => Places(bodyX + RockAnchorX, -5, 11, 126, left, right);
+
+    private static List<float> Places(float bodyX, int start, int count, int width, int left, int right) =>
+        Enumerable.Range(start, count).Select(i => bodyX + i * width).Where(x => x >= left && x <= right).ToList();
+
+    public enum BodyMoveKind { Jump, Land, SlamHit, JumpGivenUp, Dive, Emerge, RockStart, RockHit }
+
+    // What the body's moves do in a tick. X: the place of the slam box (Jump, SlamHit) or of the rock, the body's new x (Emerge).
+    public readonly record struct BodyStep(BodyMoveKind Kind, float X = 0);
+
+    private enum BodyMove { None, Jump, Dive }
+
+    private BodyMove _bodyMove;
+    private int _bodyMoveMs; // how far the running move's animation is
+    private float _bodySlamX;
+    private long _bodySlamAtMs, _diveAtMs, _rockAtMs, _forbidUntilMs;
+    private readonly List<(float X, long AtMs, bool Shown)> _rocks = new(); // AtMs: when it appears; Shown: it did
+
+    // The body is off the ground or under it: nothing hits it.
+    public bool BodyGone => _bodyMove == BodyMove.Jump && _bodyMoveMs >= JumpGoneMs && _bodyMoveMs < SlamBodyHitMs
+        || _bodyMove == BodyMove.Dive && _bodyMoveMs >= DiveGoneMs && _bodyMoveMs < EmergeMs;
+
+    // How high over its feet the body can be hit now.
+    public int BodyHeight => _bodyMove == BodyMove.Dive && (_bodyMoveMs >= DiveLowMs && _bodyMoveMs < DiveGoneMs || _bodyMoveMs >= EmergeMs && _bodyMoveMs < EmergeLowMs)
+        ? BodyLowHeight : BodyBoxHeight;
+
+    public MobHitBox BodyHitBox => new(BodyBoxLeft, -BodyHeight, BodyBoxRight, BodyBoxBottom);
+
+    // Stage 3's turn of the body, once a tick. living: the x of the players who can be dived at; left, right: the map's view bounds.
+    public List<BodyStep> TickBody(int ms, bool bound, float bodyX, IReadOnlyList<float> living, int left, int right, Random rng)
+    {
+        var steps = new List<BodyStep>();
+        if (Stage != 3) return steps;
+        if (bound) _rocks.Clear();
+        if (_bodyMove == BodyMove.Jump)
+        {
+            int was = _bodyMoveMs;
+            _bodyMoveMs += ms;
+            if (bound && was < JumpGoneMs)
+            {
+                _bodyMove = BodyMove.None;
+                steps.Add(new BodyStep(BodyMoveKind.JumpGivenUp));
+            }
+            else
+            {
+                if (was < LandMs && _bodyMoveMs >= LandMs) steps.Add(new BodyStep(BodyMoveKind.Land));
+                if (was < SlamBodyHitMs && _bodyMoveMs >= SlamBodyHitMs && !bound) steps.Add(new BodyStep(BodyMoveKind.SlamHit, _bodySlamX));
+                if (_bodyMoveMs >= JumpEndMs) _bodyMove = BodyMove.None;
+            }
+        }
+        else if (_bodyMove == BodyMove.Dive) // a bind does not stop a dive that has started (WZ: attack9 has no stopByBind)
+        {
+            int was = _bodyMoveMs;
+            _bodyMoveMs += ms;
+            if (was < EmergeMs && _bodyMoveMs >= EmergeMs)
+                steps.Add(new BodyStep(BodyMoveKind.Emerge, living.Count > 0 ? living[rng.Next(living.Count)] : bodyX));
+            if (_bodyMoveMs >= DiveEndMs) _bodyMove = BodyMove.None;
+        }
+
+        for (int i = _rocks.Count - 1; i >= 0; i--)
+        {
+            var (x, at, shown) = _rocks[i];
+            if (!shown && NowMs >= at)
+            {
+                _rocks[i] = (x, at, true);
+                steps.Add(new BodyStep(BodyMoveKind.RockStart, x));
+            }
+            if (NowMs >= at + RockHitMs)
+            {
+                _rocks.RemoveAt(i);
+                steps.Add(new BodyStep(BodyMoveKind.RockHit, x));
+            }
+        }
+
+        if (bound || NowMs < _forbidUntilMs) return steps; // a move that is due waits
+        if (_bodyMove == BodyMove.None && NowMs >= _diveAtMs)
+        {
+            (_bodyMove, _bodyMoveMs) = (BodyMove.Dive, 0);
+            _diveAtMs = NowMs + DiveEveryMs;
+            _forbidUntilMs = NowMs + DiveForbidMs;
+            steps.Add(new BodyStep(BodyMoveKind.Dive));
+            return steps;
+        }
+        if (_bodyMove == BodyMove.None && NowMs >= _bodySlamAtMs)
+        {
+            var places = BodySlamPlaces(bodyX, left, right);
+            _bodySlamX = places[rng.Next(places.Count)];
+            (_bodyMove, _bodyMoveMs) = (BodyMove.Jump, 0);
+            _bodySlamAtMs = NowMs + rng.Next(SlamBodyGapMinMs, SlamBodyGapMaxMs + 1);
+            steps.Add(new BodyStep(BodyMoveKind.Jump, _bodySlamX));
+        }
+        if (NowMs >= _rockAtMs)
+        {
+            _rockAtMs = NowMs + RockEveryMs;
+            var places = RockPlaces(bodyX, left, right);
+            for (int n = 0; n < RockCount && places.Count > 0; n++)
+            {
+                int i = rng.Next(places.Count);
+                _rocks.Add((places[i], NowMs + rng.Next(RockSpreadMs + 1), false));
+                places.RemoveAt(i);
+            }
+        }
+        return steps;
+    }
 
     public int Map { get; }
     public int MobId { get; } // the body's mob id (the map's BossMobId)
@@ -278,6 +430,7 @@ public sealed class BossFight
         if (Stage < 3 && AtOrBelow20(hp))
         {
             Stage = 3;
+            (_bodySlamAtMs, _diveAtMs, _rockAtMs) = (NowMs + SlamBodyFirstMs, NowMs + DiveEveryMs, NowMs + RockEveryMs);
             return true;
         }
         return false;

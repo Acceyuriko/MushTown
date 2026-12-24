@@ -175,6 +175,10 @@ public sealed class MobArt : Component
         SetAction(bound ? "hit1" : Idle);
     }
 
+    // The Zakum body's moves that a bind does not stop, so their pictures run on: the explosion and the dive (WZ: no stopByBind) and the coming down of a jump that
+    // had left the ground when the bind came (the server still lands it, without the hit).
+    private bool RunsOnWhileBound => Action is "attack4" or "attack7" or "attackAfter7" or "attack9" or "skillAfter7";
+
     // The spine_effect goes at once (a destroyed or bound arm: its slam's or clap's warning and hands vanish).
     public void DropEffect()
     {
@@ -234,7 +238,7 @@ public sealed class MobArt : Component
         if (Bound)
         {
             BoundMs += dt * 1000f;
-            if (Action != "attack4") return; // the bound mob stays on hit1 frame 0; only its aura loops on. A bind does not stop the Zakum body's explosion (WZ: no stopByBind), so that picture runs on
+            if (!RunsOnWhileBound) return; // the bound mob stays on hit1 frame 0; only its aura loops on
         }
         if (Spine != null)
         {
@@ -414,6 +418,9 @@ public sealed class AreaWarningArt : Component
     public (float X, float Y) Place => Follow?.Invoke() ?? (X, Y);
     public int Frame;
     public float Timer; // ms into the current frame
+    public int Uid; // the mob whose attack put it on the ground (0: not one)
+    public bool ClearsOnBind; // a bind of that mob takes it away
+    public string? Notice; // the words the attack shows with it
     public bool FadesOut; // every frame goes from solid to nothing over its delay (WZ a0 255, a1 0: a summon's hit)
 
     public override void Update(float dt)

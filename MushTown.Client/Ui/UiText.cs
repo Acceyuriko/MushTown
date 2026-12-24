@@ -39,6 +39,7 @@ public sealed class UiText : IDisposable
     private Font _setupError;
     private readonly Dictionary<string, Texture2D> _cache = new();
     private readonly Dictionary<string, Texture2D> _cacheSmall = new();
+    private readonly Dictionary<string, Texture2D> _cacheTight = new(); // GetSmallTight
     private readonly Dictionary<string, Texture2D> _cacheMid = new();
     private readonly Dictionary<string, Texture2D> _cacheLarge = new();
     private readonly Dictionary<string, Texture2D> _cacheMeso = new();
@@ -145,6 +146,9 @@ public sealed class UiText : IDisposable
     // Small sibling for HUD labels (names, tabs, rows, slots).
     public Texture2D GetSmall(string text) => GetFrom(_cacheSmall, _small, text);
 
+    // The small text without GDI+'s own space at its sides: for a box as wide as its words (FloatNotice).
+    public Texture2D GetSmallTight(string text) => GetFrom(_cacheTight, _small, text, StringFormat.GenericTypographic);
+
     // Text at a pixel size the layout names (the player and the NPC balloons).
     public Texture2D GetSized(string text, int px)
     {
@@ -180,10 +184,10 @@ public sealed class UiText : IDisposable
     public Texture2D GetSetupName(string text) => GetFrom(_cacheSetupName, _setupName, text);
     public Texture2D GetSetupError(string text) => GetFrom(_cacheSetupError, _setupError, text);
 
-    private Texture2D GetFrom(Dictionary<string, Texture2D> cache, Font font, string text)
+    private Texture2D GetFrom(Dictionary<string, Texture2D> cache, Font font, string text, StringFormat? format = null)
     {
         if (cache.TryGetValue(text, out var tex)) return tex;
-        tex = Bake(text, font);
+        tex = Bake(text, font, format);
         // The cache must not grow forever: the chat input makes a new string
         // on every keystroke. The old textures go to the trash and are
         // disposed on the next trim (not in the middle of a draw).
@@ -272,16 +276,16 @@ public sealed class UiText : IDisposable
         return new InkBand(top, bottom - top + 1);
     }
 
-    private Texture2D Bake(string text, Font font)
+    private Texture2D Bake(string text, Font font, StringFormat? format = null)
     {
         using var bmp = new Bitmap(1, 1, PixelFormat.Format32bppArgb);
         using var meas = Graphics.FromImage(bmp);
-        var size = meas.MeasureString(text, font);
+        var size = meas.MeasureString(text, font, PointF.Empty, format);
         using var img = new Bitmap(Math.Max(1, (int)Math.Ceiling(size.Width)), font.Height, PixelFormat.Format32bppArgb);
         using var g = Graphics.FromImage(img);
         g.TextRenderingHint = TextRenderingHint.AntiAliasGridFit;
         using var brush = new SolidBrush(System.Drawing.Color.White);
-        g.DrawString(text, font, brush, 0, 0);
+        g.DrawString(text, font, brush, 0, 0, format);
         return ToTexture(img);
     }
 
@@ -325,6 +329,7 @@ public sealed class UiText : IDisposable
         Trim();
         foreach (var tex in _cache.Values) tex.Dispose();
         foreach (var tex in _cacheSmall.Values) tex.Dispose();
+        foreach (var tex in _cacheTight.Values) tex.Dispose();
         foreach (var tex in _cacheMid.Values) tex.Dispose();
         foreach (var tex in _cacheLarge.Values) tex.Dispose();
         foreach (var tex in _cacheMeso.Values) tex.Dispose();

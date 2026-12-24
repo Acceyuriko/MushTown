@@ -1,5 +1,8 @@
 namespace MushTown.Shared;
 
+// The box attacks judge on a mob that has one: px from its feet, in map orientation (it is not mirrored by the mob's facing).
+public readonly record struct MobHitBox(int Left, int Top, int Right, int Bottom);
+
 // One live mob: body state plus the movement AI (chase/wander, edges,
 // falls, flight, touch). Moved from the Server in S5, behavior kept. The server's
 // Mobs container holds it on an object beside LiveMob: Step takes the map
@@ -37,8 +40,9 @@ public sealed class Mob : Component
     public int BodyH; // standing frame height (drop source is the body centre)
     public bool FacingRight;
     public MobTouchBox? TouchBox; // the WZ body box, px from the feet, facing left (null: none, see TouchX)
+    public MobHitBox? HitBox; // the hit box (null: attacks see a line at X from Y - BodyH up to Y). Only the Zakum body has one (T-20261222220534)
     public bool Untouchable; // no attack can pick it (the Zakum ground flame, its remnant, the stone wall, the petrified arm placeholders)
-    public bool Harmless; // its body hurts nobody (the stone wall, the flame's remnant, the petrified arm placeholders)
+    public bool Harmless; // its body hurts nobody (no WZ info/bodyAttack; the flame, the stone wall and the petrified arm placeholders)
     public bool Rooted; // planted in place, never walks off it (the Zakum arms and their petrified regens, at the shared body origin since T-20261222174839): statuses still tick. Kept even though the place is grounded now: without it Move's wander flips FacingRight on its turn clock even at Speed 0, and the arms' snapshot/move facing must stay the spawn facing.
     public Random Rng = new(0); // this mob's own random source: Plant seeds it with Uid
     public int StartWaitMs; // spawn delay before it walks (wander only)
@@ -61,6 +65,31 @@ public sealed class Mob : Component
     public bool Boss;
     public bool Flies; // heads straight for a player, off the footholds (the Zakum summons with a fly action)
     public readonly MobStatuses Statuses = new(); // marks and DoTs from skills: they run out on the AI steps
+
+    // Whether an attack reaches this mob. Every hit is judged with these: with a HitBox the attack's box must touch that box; without one the mob is
+    // the old line at its feet x. Edges count as inside.
+    public bool OverlapsX(float left, float right) => X + (HitBox?.Left ?? 0) <= right && X + (HitBox?.Right ?? 0) >= left;
+    public bool OverlapsBody(float top, float bottom) => Y + (HitBox?.Top ?? -BodyH) <= bottom && Y + (HitBox?.Bottom ?? 0) >= top;
+
+    // For the attacks that look only at the feet height of a mob without a box (the swing, a single-target skill).
+    public bool OverlapsFeet(float top, float bottom) => HitBox == null ? Y >= top && Y <= bottom : OverlapsBody(top, bottom);
+
+    // How far a point is from the mob: from its HitBox (0 inside it), without one from the middle of its body.
+    public float DistanceTo(float x, float y)
+    {
+        float dx, dy;
+        if (HitBox is { } box)
+        {
+            dx = Math.Max(0, Math.Max(X + box.Left - x, x - (X + box.Right)));
+            dy = Math.Max(0, Math.Max(Y + box.Top - y, y - (Y + box.Bottom)));
+        }
+        else
+        {
+            dx = X - x;
+            dy = Y - BodyH / 2f - y;
+        }
+        return MathF.Sqrt(dx * dx + dy * dy);
+    }
 
     // Seed this mob's wander state from its Uid: the same body always gets the
     // same delay, speed scale, first turn time and facing, so two worlds match.

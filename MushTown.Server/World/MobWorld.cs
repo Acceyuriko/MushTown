@@ -214,7 +214,8 @@ public sealed class MobWorld
             Aggro = st.Aggro,
             Boss = st.Boss,
             Flies = st.Flies,
-            TouchBox = st.TouchBox
+            TouchBox = st.TouchBox,
+            Harmless = !st.BodyAttack
         };
         m.SeedWander(uid);
         return m;
@@ -327,6 +328,7 @@ public sealed class MobWorld
             TickCharge(fight); // after the flame's turn: a charge's platforms stand whatever it just did
             TickArmAttacks(fight);
             TickFlame(fight);
+            TickBody(fight, ms);
         }
         _inTick = false;
         return new TickEvents(strikes, moves, hurts, spawns, takes, mobTakes);
@@ -571,6 +573,13 @@ public sealed class MobWorld
         return arms.Select(a => a.Uid).ToList();
     }
 
+    // The running fight's body drops to the HP that clicks stage 3, on the next tick (shot staging).
+    public void ForceBossStage3(int map)
+    {
+        var body = LiveByUid(FightOf(map)!.BodyUid)!;
+        body.Hp = body.MaxHp / 5;
+    }
+
     // Set one attacker's stacks on one mob outright (shot staging and tests): 0 clears them.
     public void SetMarkStacks(int uid, int attacker, int stacks, int timeMs)
     {
@@ -684,8 +693,8 @@ public sealed class MobWorld
     // one boss per room (user 2026-12-23), so after the fight the altar stays used. Three
     // preconditions keep a hit from locking the altar forever (without them the body could
     // never stand, so never die): the map must carry a BossMobId; the
-    // first reactor's anchor must have ground below it — the same GroundBelow check
-    // SummonBossBody makes before planting (there it throws; here a hit with no ground
+    // body's fixedPos must have ground below it — the same GroundBelow check
+    // BossArrives makes before planting (there it throws; here a hit with no ground
     // is refused before the mark is written, and the drop lands ordinary); and the boss's
     // mob data must read — trial _assets.Mob calls, the same ones the fight plants
     // from: the body, the eight arms, each arm's petrified revive target, and the
@@ -700,8 +709,7 @@ public sealed class MobWorld
         foreach (var r in _maps[map].Reactors)
         {
             if (tab != "etc" || itemId != r.ItemId || count != r.Count || !r.Contains(x, y)) continue;
-            var anchor = _maps[map].Reactors[0];
-            if (SceneMath.GroundBelow(_maps[map].Footholds, (int)anchor.X, (int)anchor.Y) == null) return false;
+            if (SceneMath.GroundBelow(_maps[map].Footholds, BodyFixedX, BodyFixedY) == null) return false;
             try
             {
                 _assets.Mob(_maps[map].Info.BossMobId);
@@ -748,16 +756,18 @@ public sealed class MobWorld
     // no spawn points for either (201/172 has no fixedPos): the statues appear at the
     // offsets below from the body — the project's places, not WZ's.
     private static readonly int[] ArmMobIds = { 8800103, 8800104, 8800105, 8800106, 8800107, 8800108, 8800109, 8800110 };
+    // Where the body and its eight arms are planted: WZ MobSkill 201/164..171's fixedPos, a map-absolute point (the video's body stands there too). The body
+    // lands on the ground under it; the altar reactor itself is at x 10.
+    private const int BodyFixedX = -10;
+    private const int BodyFixedY = 60;
+
     // The arms' places (T-20261222174839, replacing the T-20261222101454 offsets):
     // per arm, the origin's offset from the body origin and the way its feet
     // face. All eight offsets are ZERO — that is the WZ reading, not a computed
     // value: MobSkill 201/164..171 all carry fixedPos (-10, 60), a MAP-ABSOLUTE
     // summon point (user-verified 2026-12-22 against Siwu P1's four-corner
     // absolute positions), so the eight arms and the body are planted at the
-    // one origin and land on the same ground. The body's own plant point is
-    // BossArrives' altar-anchor ground (the project has no other body spawn
-    // data; the anchor is the inferred place), and the arms take that same
-    // point — no second absolute coordinate is invented here. Every visible
+    // one origin (BodyFixedX/Y) and land on the same ground. Every visible
     // difference between the arms (left/right mirroring through the rig roots'
     // flipX groups, the four shoulder tiers) is baked into each arm's Spine
     // rig, so the server only records the facing group: left 8800103-106
@@ -779,10 +789,9 @@ public sealed class MobWorld
     // as awaiting its body (T-20261221213322: planted 1 s later, in Tick, so the Eye's
     // ground fade plays first and nobody can hit a body that is not on screen yet). On the
     // arrival tick Tick plants the map's BossMobId body at full HP on the ground under
-    // the altar anchor (the first reactor's spot; WZ has no boss spawn point, so the
-    // altar's own ground is the inferred place), raises the stage-1 BossStateEvent and
+    // the arms' fixedPos (BodyFixedX/Y), raises the stage-1 BossStateEvent and
     // puts the Spawn in that tick's spawns. The body does not walk: its Speed is 0, so
-    // it neither wanders nor chases (its touch still lands like any boss's). One fight
+    // it neither wanders nor chases (its touch hurts nobody: its WZ bodyAttack is off). One fight
     // per map: while one runs — awaiting or arrived — this does nothing and returns
     // null. The eight arms arrive with the body on the arrival tick, at the body's
     // own origin (ArmPlaces, T-20261222174839).
@@ -803,12 +812,13 @@ public sealed class MobWorld
     private void BossArrives(BossFight fight, List<Spawn> spawns)
     {
         var data = _maps[fight.Map];
-        var anchor = data.Reactors[0];
-        var ground = SceneMath.GroundBelow(data.Footholds, (int)anchor.X, (int)anchor.Y)
-            ?? throw new InvalidDataException($"map {fight.Map}: no ground under the altar anchor ({anchor.X},{anchor.Y}) for the boss body");
-        float y = SceneMath.FootholdY(ground, (int)anchor.X);
-        var body = Plant(_uids.NextMob(), fight.MobId, fight.Map, anchor.X, y, _assets.Mob(fight.MobId));
+        var ground = SceneMath.GroundBelow(data.Footholds, BodyFixedX, BodyFixedY)
+            ?? throw new InvalidDataException($"map {fight.Map}: no ground under the fixedPos ({BodyFixedX},{BodyFixedY}) for the boss body");
+        float y = SceneMath.FootholdY(ground, BodyFixedX);
+        var body = Plant(_uids.NextMob(), fight.MobId, fight.Map, BodyFixedX, y, _assets.Mob(fight.MobId));
         body.Speed = 0;
+        body.BodyH = BossFight.BodyBoxHeight; // the top of its hitbox, not of its art: balls, orbs and drops aim at its middle
+        body.HitBox = fight.BodyHitBox;
         AddMob(body);
         fight.BodyArrives(body.Uid, body.MaxHp);
         Events.Raise(new BossStateEvent(fight.Map, fight.MobId, 1));
@@ -822,7 +832,7 @@ public sealed class MobWorld
         for (int i = 0; i < ArmMobIds.Length; i++)
         {
             var (dx, up, facing) = ArmPlaces[i];
-            float ax = anchor.X + dx;
+            float ax = BodyFixedX + dx;
             float ay = y - up;
             var arm = Plant(_uids.NextMob(), ArmMobIds[i], fight.Map, ax, ay, _assets.Mob(ArmMobIds[i]));
             arm.Exp = 0; // a Chaos arm gives no EXP (wiki)
@@ -945,6 +955,49 @@ public sealed class MobWorld
         foreach (var (ax, ry) in fight.ClapHitsDue(Bound)) Hit((_, x, y) => BossFight.InClapBox(ax, ry, x, y), BossFight.ClapDamagePct);
         foreach (int uid in fight.SlamWaveDue(Bound, Random.Shared)) PlayMobAction(uid, "skill1");
         if (fight.ClapDue(Bound, Random.Shared) is var arm and not 0) PlayMobAction(arm, "skill3");
+    }
+
+    // Stage 3's body moves (BossFight): the jump and its box, the dive, the falling rocks. The body's box for hits and touches follows the move.
+    private void TickBody(BossFight fight, int ms)
+    {
+        if (fight.Stage != 3) return;
+        var body = LiveByUid(fight.BodyUid)!;
+        var info = _maps[fight.Map].Info;
+        var living = _tickPlayers.Where(p => p.map == fight.Map && !Players.IsDead(p.id)).Select(p => p.x).ToList();
+        void Hit(Func<float, float, bool> hit, int pct, PlayerStatus? status = null)
+        {
+            foreach (var p in _tickPlayers)
+                if (p.map == fight.Map && hit(p.x, p.y))
+                    Events.Raise(new FixedHurtEvent(fight.Map, pct, p.id, Status: status));
+        }
+        foreach (var step in fight.TickBody(ms, body.Statuses.Has(MobStatusKind.Bind), body.X, living, info.VrLeft, info.VrRight, Random.Shared))
+        {
+            switch (step.Kind)
+            {
+                case BossFight.BodyMoveKind.Jump:
+                    PlayMobAction(body.Uid, "attack7");
+                    PlayAreaWarning(body.Uid, "attack7", step.X, body.Y);
+                    break;
+                case BossFight.BodyMoveKind.Land: PlayMobAction(body.Uid, "attackAfter7"); break;
+                case BossFight.BodyMoveKind.SlamHit:
+                    Hit((x, y) => !BossFight.InBodySlamBox(step.X, body.Y, x, y), BossFight.SlamBodyDamagePct);
+                    break;
+                case BossFight.BodyMoveKind.JumpGivenUp: PlayMobAction(body.Uid, "stand"); break;
+                case BossFight.BodyMoveKind.Dive: PlayMobAction(body.Uid, "attack9"); break;
+                case BossFight.BodyMoveKind.Emerge:
+                    body.X = step.X;
+                    _moves.Add(new Move(body.Uid, body.Map, body.X, body.Y, body.FacingRight)); // the views hear the new place with the coming out
+                    PlayMobAction(body.Uid, "skillAfter7");
+                    break;
+                case BossFight.BodyMoveKind.RockStart: PlayAreaWarning(body.Uid, "attack8", step.X, body.Y); break;
+                case BossFight.BodyMoveKind.RockHit:
+                    Hit((x, y) => BossFight.InRockBox(step.X, body.Y, x, y), BossFight.RockDamagePct, PlayerStatus.Slow);
+                    break;
+            }
+        }
+        body.Untouchable = fight.BodyGone; // it never bumps (no WZ bodyAttack), under ground or not
+        body.BodyH = fight.BodyHeight;
+        body.HitBox = fight.BodyHitBox;
     }
 
     // The ground flame burns everyone standing in it, not just one: each is told like of a touch of it (the client takes the share: MushTownGame.ApplyHurt).
@@ -1168,14 +1221,9 @@ public sealed class MobWorld
     {
         _pipeline.Prepare(build); // read the status numbers now, in the cast
         var targets = new List<Mob>();
+        float left = facingRight ? x - BehindX : x - ReachX, right = facingRight ? x + ReachX : x + BehindX;
         foreach (var m in _targets.Reverse())
-        {
-            if (m.Map != map) continue;
-            float dx = m.X - x;
-            bool ahead = facingRight ? dx >= -BehindX : dx <= BehindX;
-            if (!ahead || Math.Abs(dx) > ReachX || Math.Abs(m.Y - y) > ReachY) continue;
-            targets.Add(m);
-        }
+            if (m.Map == map && m.OverlapsX(left, right) && m.OverlapsFeet(y - ReachY, y + ReachY)) targets.Add(m);
         return _pipeline.Resolve(targets, new HitPipeline.Attack { Build = build, Rng = rng, Attacker = attacker, Map = map, CasterX = x, CasterY = y });
     }
 
@@ -1258,13 +1306,14 @@ public sealed class MobWorld
         if (wz.IsSingleTarget) // Flame Haze: no box, the nearest mob ahead within the range (picked at the cast, like the ball skills' onTarget)
             first = SingleTargetTargets(map, x, y, facingRight, wz).FirstOrDefault();
         else if (onTarget)
+        {
+            float left = facingRight ? x - BehindX : x - range, right = facingRight ? x + range : x + BehindX;
             foreach (var m in _targets)
             {
-                float dx = m.X - x;
-                bool ahead = facingRight ? dx >= -BehindX : dx <= BehindX;
-                if (m.Map != map || !ahead || Math.Abs(dx) > range || !wz.BodyOverlapsY(m.Y - y, m.BodyH)) continue;
-                if (first == null || Math.Abs(dx) < Math.Abs(first.X - x)) first = m;
+                if (m.Map != map || !m.OverlapsX(left, right) || !m.OverlapsBody(y + wz.Vectors["lt"][1], y + wz.Vectors["rb"][1])) continue;
+                if (first == null || Math.Abs(m.X - x) < Math.Abs(first.X - x)) first = m;
             }
+        }
         float boxX = first?.X ?? x + (facingRight ? range : -range);
         float boxY = first == null ? y : FeetOnFloor(first);
         float toX = boxX;
@@ -1321,7 +1370,7 @@ public sealed class MobWorld
         };
 
     // The damage of one WZ cast whose box has its origin at (ox, oy): the mobs whose body overlaps the box lt..rb,
-    // mirrored by facing (WzSkillData.InBodyRect), taken nearest first, at most mobCount. Each takes attackCount separate rolls
+    // mirrored by facing (WzSkillData.Hits), taken nearest first, at most mobCount. Each takes attackCount separate rolls
     // (a hit each, so the numbers equal the segments). The mob loses the TOTAL of its segments once, and that total
     // decides its death (a drop and EXP once): a segment never kills the mob in the middle, so every segment keeps its
     // number. The first hit of the mob settles (Hit.Settle), the others only show.
@@ -1373,7 +1422,7 @@ public sealed class MobWorld
         };
         if (wz.IsSingleTarget) // no box (Flame Haze): the mob locked at the cast (TargetUid; -1 = no mob, so the filter is empty and nothing is hit)
         {
-            chosen = _lives.Where(m => m.Uid == targetUid && m.Map == map).ToList();
+            chosen = _targets.Where(m => m.Uid == targetUid && m.Map == map).ToList(); // one that dived away since the cast is not hit
             hits = ResolveWz(chosen, map, rng, build, wz, element, segments, pct, attacker, dot, casterX, casterY);
         }
         else
@@ -1383,7 +1432,7 @@ public sealed class MobWorld
             foreach (var m in _targets)
             {
                 float dx = m.X - ox, dy = m.Y - oy;
-                if (m.Map == map && (wholeMap || wz.InBodyRect(dx, dy, m.BodyH, facingRight))) candidates.Add((dx * dx + dy * dy, m));
+                if (m.Map == map && (wholeMap || wz.Hits(m, ox, oy, facingRight))) candidates.Add((dx * dx + dy * dy, m));
             }
             candidates.Sort((a, b) => a.dist2.CompareTo(b.dist2));
             chosen = candidates.Take(mobCount).Select(t => t.m).ToList();
@@ -1400,14 +1449,13 @@ public sealed class MobWorld
     internal List<Mob> SingleTargetTargets(int map, float ox, float oy, bool facingRight, WzSkillData wz)
     {
         float range = wz.Reach();
+        // -BehindX's 10px tolerance is the same rule as the ball skills' onTarget search: a mob on the caster or just behind still counts as ahead.
+        float left = facingRight ? ox - BehindX : ox - range, right = facingRight ? ox + range : ox + BehindX;
         Mob? best = null;
         foreach (var m in _targets)
         {
-            float dx = m.X - ox;
-            // -BehindX's 10px tolerance is the same rule as the ball skills' onTarget search: a mob on the caster or just behind still counts as ahead.
-            bool ahead = facingRight ? dx >= -BehindX : dx <= BehindX;
-            if (m.Map != map || !ahead || Math.Abs(dx) > range || Math.Abs(m.Y - oy) > SingleTargetDy) continue;
-            if (best == null || Math.Abs(dx) < Math.Abs(best.X - ox)) best = m;
+            if (m.Map != map || !m.OverlapsX(left, right) || !m.OverlapsFeet(oy - SingleTargetDy, oy + SingleTargetDy)) continue;
+            if (best == null || Math.Abs(m.X - ox) < Math.Abs(best.X - ox)) best = m;
         }
         return best == null ? new List<Mob>() : new List<Mob> { best };
     }
@@ -1534,7 +1582,7 @@ public sealed class MobWorld
     private List<Hit> ZoneTick(LiveZone z)
     {
         var c = z.Cast;
-        var mobs = _targets.Where(m => m.Map == z.Zone.Map && z.Zone.Contains(m.X, m.Y, m.BodyH)).ToList();
+        var mobs = _targets.Where(m => m.Map == z.Zone.Map && z.Zone.Contains(m)).ToList();
         var inBox = c.MobCount <= 0 || mobs.Count <= c.MobCount ? mobs : mobs.OrderBy(m => Math.Abs(m.X - (z.Zone.Left + z.Zone.Right) / 2)).Take(c.MobCount).ToList(); // the nearest to the middle of the box
         foreach (var m in inBox)
         {

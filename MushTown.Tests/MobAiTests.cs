@@ -784,6 +784,50 @@ public class MobAiTests
         Assert.AreEqual(0, chara.Hp);
     }
 
+    // WZ info/bodyAttack: only a mob with it hurts by touching.
+    [TestMethod]
+    public void Tick_WithoutBodyAttack_ATouchHurtsNobody()
+    {
+        foreach (bool bodyAttack in new[] { false, true })
+        {
+            using var assets = new TempAssets();
+            assets.AddMap(7, """[{"MobId":100000,"X":100,"Cy":100}]""", Flat);
+            assets.AddMob(100000, 40, aggro: 0, bodyAttack: bodyAttack);
+            var world = new MobWorld(assets.Dir);
+            world.EnterMap(7);
+            var mob = world.Lives.Single();
+            int hurts = 0;
+            for (int i = 0; i < 30; i++) hurts += world.Tick(100, new() { (1, 7, mob.X, 100f) }).Hurts.Count;
+            Assert.AreEqual(bodyAttack, hurts > 0, $"bodyAttack {bodyAttack}: {hurts} hurts");
+        }
+    }
+
+    // A mob with a hit box is reached when an attack's box touches it; one without is the line at its feet x, BodyH tall.
+    [TestMethod]
+    public void HitBox_EveryOverlapAndDistance_GoesByTheBox()
+    {
+        var line = new Mob { X = 500, Y = 100, BodyH = 60 };
+        var box = new Mob { X = 500, Y = 100, BodyH = 372, HitBox = new MobHitBox(-149, -372, 128, -8) };
+
+        Assert.IsFalse(line.OverlapsX(501, 600));
+        Assert.IsTrue(box.OverlapsX(628, 700), "its right edge");
+        Assert.IsFalse(box.OverlapsX(629, 700));
+        Assert.IsTrue(box.OverlapsX(300, 351), "its left edge");
+        Assert.IsFalse(box.OverlapsX(300, 350));
+
+        Assert.IsTrue(line.OverlapsBody(100, 200), "a line reaches down to the feet");
+        Assert.IsFalse(box.OverlapsBody(93, 200), "the box ends 8 px over the feet");
+        Assert.IsTrue(box.OverlapsBody(92, 200));
+        Assert.IsFalse(box.OverlapsBody(-400, -273));
+
+        Assert.IsFalse(line.OverlapsFeet(0, 99), "a line is only its feet point here");
+        Assert.IsTrue(box.OverlapsFeet(0, 99));
+
+        Assert.AreEqual(100f, line.DistanceTo(600, 70), "from the middle of the body");
+        Assert.AreEqual(0f, box.DistanceTo(600, 70), "inside the box");
+        Assert.AreEqual(5f, box.DistanceTo(631, 96), "from its corner");
+    }
+
     // A Touch-0 mob is harmless (0 in, 0 out, HP untouched).
     [TestMethod]
     public void ApplyHurt_ZeroTouchIsHarmless()

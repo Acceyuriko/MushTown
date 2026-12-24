@@ -124,6 +124,7 @@ public static partial class Export
             Exp = Long(info, "exp", 0),
             Acc = Int(info, "acc", 0),
             Touch = Long(info, "PADamage", 0),
+            BodyAttack = Flag(info, "bodyAttack"),
             Speed = 100 + Int(info, "speed", 0),
             Aggro = aggro,
             Boss = Int(info, "boss", 0) != 0

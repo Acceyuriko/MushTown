@@ -77,7 +77,7 @@ public partial class MushTownGame
             if (!_mobDots.TryGetValue(dot.Uid, out var skills)) _mobDots[dot.Uid] = skills = new List<int>();
             if (dot.On && !skills.Contains(dot.Skill)) skills.Add(dot.Skill);
             else if (!dot.On) skills.Remove(dot.Skill);
-            SyncBound(mob, skills); // a bind locks the mob's pose and draws its aura
+            SyncBound(dot.Uid, mob, skills); // a bind locks the mob's pose and draws its aura
         });
         _events.On<DrainEvent>(dr => _drainLayers = dr.Stacks); // my Elemental Drain layers near me (only ever sent to me)
         _events.On<BallEvent>(b =>

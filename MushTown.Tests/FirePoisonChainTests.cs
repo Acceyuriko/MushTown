@@ -560,6 +560,42 @@ public partial class FirePoisonCombatTests
         }
     }
 
+    // A mob with no box (the Zakum body under ground or in the air) is not blown up: the beat that falls then counts nothing, adds no layer and spreads nothing; the next one comes on the beat.
+    [TestMethod]
+    public void Chain_AMobWithNoBox_IsNotBlownUp_AndTheBeatIsNotCounted()
+    {
+        using var assets = new TempAssets();
+        var world = ChainWorld(assets, 9, 50);
+        int uid = ChainUids(world)[50];
+        CastChain(world, ChainAt(30));
+        var log = new ChainLog();
+        log.Run(world, 1000);
+        var mob = world.Lives.Single(m => m.Uid == uid);
+        mob.Untouchable = true;
+        log.Run(world, 1500); // the beat at 1800 ms
+        Assert.AreEqual(0, log.Blasts(uid).Count);
+        Assert.AreEqual(0, log.BlastTimes(uid).Count);
+        Assert.AreEqual(0, log.Crystals.Count, "no explosion, no spread, no crystal");
+        mob.Untouchable = false;
+        log.Run(world, 17_500); // to 20 s: the poison is still on
+        CollectionAssert.AreEqual(Enumerable.Range(2, 9).Select(n => n * 1800).ToList(), log.BlastTimes(uid), "the 9 of its own are all still to come");
+    }
+
+    // The additional explosion at the end of the cast leaves a mob with no box out too.
+    [TestMethod]
+    public void Chain_TheAdditionalExplosion_LeavesOutAMobWithNoBox()
+    {
+        using var assets = new TempAssets();
+        var world = ChainWorld(assets, 9, 50, 100);
+        var uids = ChainUids(world);
+        CastChain(world, ChainAt(30));
+        var log = new ChainLog();
+        log.Run(world, 15_000); // 8 beats of both: 16 of the 17
+        world.Lives.Single(m => m.Uid == uids[100]).Untouchable = true;
+        log.Run(world, 2000); // the 17th is the other mob's
+        CollectionAssert.AreEqual(new[] { uids[50] }, log.Events.Where(e => e.Event.Blast == 2).Select(e => e.Event.Uid).ToList());
+    }
+
     // A mob that is already poisoned by the cast takes no spread: the 2 mobs of the cast, near each other, explode with no spread and no third mob to poison; each finds nobody, so each leaves a crystal on itself.
     [TestMethod]
     public void Chain_Spread_SkipsTheMobsThePoisonHas()

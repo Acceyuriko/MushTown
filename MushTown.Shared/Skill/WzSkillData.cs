@@ -391,4 +391,13 @@ public sealed class WzSkillData
         var rb = Vectors["rb"];
         return dx >= lt[0] && dx <= rb[0] && BodyOverlapsY(feetDy, bodyH);
     }
+
+    // InBodyRect for a live mob, its box origin at (ox, oy): a mob with a hit box is in when the box touches lt..rb (Mob.OverlapsX / OverlapsBody).
+    public bool Hits(Mob m, float ox, float oy, bool facingRight)
+    {
+        var lt = Vectors["lt"];
+        var rb = Vectors["rb"];
+        float left = facingRight ? ox - rb[0] : ox + lt[0], right = facingRight ? ox - lt[0] : ox + rb[0];
+        return m.OverlapsX(left, right) && m.OverlapsBody(oy + lt[1], oy + rb[1]);
+    }
 }

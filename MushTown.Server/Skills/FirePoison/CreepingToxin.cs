@@ -135,7 +135,7 @@ internal sealed class ToxinPools : Component, ISummonPart
         pool.Born = zone.AgeMs + (int)wz.Value("y", wz.MaxLevel) * WzSkillData.ToxinWzUnitMs + ToxinPoolLayout.SpreadMs(pool.Center, u.X, zone.StepMs, zone.StepPx);
         w.Events.Raise(new PoolBlastEvent(ZoneUid, index, u.Map, attacker, paid));
         float centerY = u.Y - WzSkillData.ToxinBlastRisePx; // the blast bursts in the air: its box and its art are centred here (the client draws it at the same place)
-        var targets = w.Lives.Where(m => m.Map == u.Map && child.InBodyRect(m.X - pool.Center, m.Y - centerY, m.BodyH, true))
+        var targets = w.Lives.Where(m => m.Map == u.Map && child.Hits(m, pool.Center, centerY, true))
             .OrderBy(m => (m.X - pool.Center) * (m.X - pool.Center) + (m.Y - centerY) * (m.Y - centerY)).Take(SkillBoost.TargetCount(Build, wz.SkillId, (int)child.Value("mobCount", child.MaxLevel))).ToList(); // a boost node and the Inner Ability add mobs
         long window = (long)(wz.Value("t", wz.MaxLevel) * 1000);
         double cut = wz.Value("u2", wz.MaxLevel);

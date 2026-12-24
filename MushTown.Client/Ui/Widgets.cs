@@ -418,6 +418,30 @@ public sealed class BossRoomBoxes : Component, IDrawable
     }
 }
 
+// A prompt in a frame, centred over the field (UI/UIWindow.img/FloatNotice/0: a left end, a middle that repeats, a right end): a boss's warning, or any other
+// prompt. text is asked every draw (null: no frame). The spot comes from layouts/hud-layout.json (Layout.Notice: the middle x and the top; NoticeTextY).
+public sealed class FloatNotice : Component, IDrawable
+{
+    private readonly Func<string?> _text;
+    public FloatNotice(Func<string?> text) => _text = text;
+
+    public void Draw(UiGfx gfx)
+    {
+        if (_text() is not { } text) return;
+        var words = gfx.Ui.GetSmallTight(text);
+        var left = gfx.Tex("ui/floatnotice/0.png");
+        var middle = gfx.Tex("ui/floatnotice/1.png");
+        var right = gfx.Tex("ui/floatnotice/2.png");
+        var (centre, y) = Layout.Notice;
+        int x = centre - (left.Width + words.Width + right.Width) / 2, from = x + left.Width;
+        gfx.Sb.Draw(left, new Vector2(x, y), Color.White);
+        for (int at = 0; at < words.Width; at += middle.Width)
+            gfx.Sb.Draw(middle, new Vector2(from + at, y), new Rectangle(0, 0, Math.Min(middle.Width, words.Width - at), middle.Height), Color.White);
+        gfx.Sb.Draw(right, new Vector2(from + words.Width, y), Color.White);
+        gfx.Sb.Draw(words, new Vector2(from, y + Layout.NoticeTextY), Color.White);
+    }
+}
+
 // An item cell: a Button marker (the click closure does the work).
 // Silent: the grab cursor alone answers hovers (LegacyId stays "").
 public sealed class Slot : Button

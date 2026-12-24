@@ -23,6 +23,8 @@ public static class Layout
     public static (int X, int Y) BossTimer = (575, 30); // the time left box of a boss battle map (216x56)
     public static int[] BossTimerX = { 85, 105, 152, 173 }; // in that box: minute tens and units, second tens and units
     public static int BossTimerY = 12;
+    public static (int X, int Y) Notice = (683, 144); // the prompt frame (FloatNotice): its middle and its top
+    public static int NoticeTextY = 20; // the words' top under the frame's (WZ FloatNotice/0/y)
     public static (int X, int Y) BossDeath = (486, 30); // the death count box (89x56)
     public static int[] BossDeathX = { 54, 64 }; // in that box: tens and units
     public static int BossDeathY = 29;
@@ -47,6 +49,8 @@ public static class Layout
         var bossTimer = GetPoint(root, "bosstimer", BossTimer);
         var bossTimerX = GetInts(root, "bosstimerx", BossTimerX);
         int bossTimerY = GetInt(root, "bosstimery", BossTimerY);
+        var notice = GetPoint(root, "notice", Notice);
+        int noticeTextY = GetInt(root, "noticetexty", NoticeTextY);
         var bossDeath = GetPoint(root, "bossdeath", BossDeath);
         var bossDeathX = GetInts(root, "bossdeathx", BossDeathX);
         int bossDeathY = GetInt(root, "bossdeathy", BossDeathY);
@@ -55,6 +59,7 @@ public static class Layout
         Plate = plate; HpMp = hpmp; Qslot = qslot; QslotCap = qslotCap; QslotPitch = qslotPitch; QslotSelect = qslotSelect;
         BossIcon = bossIcon; BossBar = bossBar; BossW = bossW; BossPct = bossPct;
         BossTimer = bossTimer; BossTimerX = bossTimerX; BossTimerY = bossTimerY;
+        Notice = notice; NoticeTextY = noticeTextY;
         BossDeath = bossDeath; BossDeathX = bossDeathX; BossDeathY = bossDeathY; BossDeathDx = bossDeathDx; BossDeathDy = bossDeathDy;
     }
 }

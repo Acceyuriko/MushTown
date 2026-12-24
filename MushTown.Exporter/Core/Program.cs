@@ -69,6 +69,8 @@ using MushTown.Exporter;
 //   export (or `panel vmatrix`) - C3b: the gem open animations assets/ui/vgem_fx<0..3>_<0..24>.png (100 frames, one canvas each), vgem_res_unlock.png and vgem_res_cover.png (the unlock result page).
 //   export  - the mobs got their WZ touch box (mob/<id>.json TouchBox, T-20261224104736). `zakum` redoes only the Zakum mobs, so rerun `export` for all maps' mobs.
 //           With an old mob json nothing stops: the server silently keeps the box around the feet (35 x 45 px, a boss 60 x 60).
+//   export  - the mobs got WZ info/bodyAttack (mob/<id>.json BodyAttack, T-20261222220534): only a mob with it hurts by touching. `zakum` redoes only the Zakum mobs,
+//           so rerun `export`. With an old mob json nothing stops: no mob hurts by touching.
 //   zakum (or export) - the Zakum arm mob jsons now carry effect triggers read from the event strings (T-20261222220524, EffectTriggers.EventString): an old
 //           assets/ plays the arms' slam and clap without their ground circles, hands, warning lines and lasers.
 //   zakum (or export) - the Zakum body got the pictures of its stage 3 attacks (T-20261222220533): mob/8800102.json AreaWarnings (the green box "attack7" and
@@ -192,6 +194,7 @@ using MushTown.Exporter;
 //             Rerun `panel boss` for the art and `zakum` (or `export`) for the mob jsons.
 //   panel boss - the boss room's timer box (Map.wz Obj/etc.img/timer2, T-20261221183116): assets/ui/bosstimer/
 //             backgrnd.png and number_0..9.png. Rerun `panel boss` (or `export`); the game fails to start without them.
+//   panel boss - the prompt frame (UIWindow.img/FloatNotice/0, T-20261222220534): assets/ui/floatnotice/0..2.png. Rerun `panel boss` (or `export`); the game fails to start without them.
 //   export / panel death - the boss room's revive popup (UIWindow2.img/Revive, T-20261220213450): assets/ui/revive_{top,bottom,exist,
 //            banish,ok_n,ok_h,ok_p}.png. Rerun `panel death` (or `export`); the game fails to start without them.
 //   export - map Life now holds three spawn points per normal WZ life, 100 px apart on the same platform

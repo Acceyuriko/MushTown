@@ -74,6 +74,7 @@ public sealed record ShotOptions
     public bool Revive { get; set; } // --revive (with --screen death): the OK button is pressed after the death (the real Revive)
     public bool BossKill { get; set; } // --bosskill: the boss body of the battle map is summoned and killed, so the room is in its after-kill time
     public int BossCharge { get; set; } = -1; // --bosscharge <ms>: the real fight of the battle map with all eight arms slain (stage 2), ms after its first charge started
+    public (string Move, int Ms)? BossBody { get; set; } // --bossbody <slam|safe|rocks|dive>:<ms>: a body move of the real stage 3, ms after its slam box, its first rock or its dive started
     public bool Hit { get; set; } // --hit
     public bool Drop { get; set; } // --drop: swing until the first kill, show its drops
     public long Dmg { get; set; } // --dmg <n>: one posed floating damage number

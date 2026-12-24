@@ -55,7 +55,7 @@ internal sealed class MegiddoFlameServer : SkillBehavior
     {
         var lt = cast.Cast.Wz.Vectors["atomLt"];
         var rb = cast.Cast.Wz.Vectors["atomRb"];
-        var target = cast.Tally.Pick(cast.Cast, m => m.X - x >= lt[0] && m.X - x <= rb[0] && m.Y - y >= lt[1] && m.Y - y - m.BodyH <= rb[1], x, y);
+        var target = cast.Tally.Pick(cast.Cast, m => m.OverlapsX(x + lt[0], x + rb[0]) && m.OverlapsBody(y + lt[1], y + rb[1]), x, y);
         return target != null && Launch(cast, id, x, y, target);
     }
 
