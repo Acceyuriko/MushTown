@@ -7,12 +7,14 @@ public static class Net
     public const int Port = 16631;
 
     public const byte Welcome = 2; // server -> client: int id ("you are N")
-    public const byte State = 3;   // both ways: int id, int map, float x, float y, byte action, byte frame, byte flags (StateFacing, StateFaded, StateDead, StateStun, StateSlow, StateBlast)
+    public const byte State = 3;   // both ways: int id, int map, float x, float y, byte action, byte frame, byte flags (StateFacing, StateFaded, StateDead, StateStun, StateSlow, StateBlast, StateInvincible, StateReverse)
     public const byte StateDead = 4; // a State flag: the character is dead; each observer starts its own tombstone animation
     public const byte StateFacing = 1; // a State flag: the character faces right
     public const byte StateStun = 8;   // a State flag: the Stun animation turns on the character's head
     public const byte StateSlow = 16;  // a State flag: the Slow animation is on the character's head
     public const byte StateBlast = 32; // a State flag: the Zakum explosion hit him, on while its hit picture plays; each observer starts its own (a stun alone does not tell: the hit that kills, and one whose stun is resisted, show it too)
+    public const byte StateInvincible = 64; // a State flag, for the server: nothing that skips an invincible character takes him (the Zakum arms' grab)
+    public const byte StateReverse = 128; // a State flag: the Reverse animation is on the character's head
     public const byte StateFaded = 2;  // a State flag: the character is drawn see-through (Ethereal Form: Fighter.BuffInvincible). The State is sent every frame, so a peer that enters later, or changes map, gets it with the next one
     public const byte Leave = 4;   // server -> client: int id (a peer is gone)
     public const byte Attack = 5;  // client -> server: no body (server judges from the last State)
@@ -84,9 +86,10 @@ public static class Net
     public const byte BossState = 62; // server -> client: int map, int mobId, byte stage (0 = no fight on the map, else the boss body's phase 1/2/3), int leftMs, byte deaths (see BossStateEvent)
     public const byte BossPlatforms = 64; // server -> client (everyone): int map, byte shown (1 = the Zakum side platforms stand, 0 = they are gone: see BossPlatformsEvent)
     public const byte MobAction = 65; // server -> client (everyone): int uid, string action (that mob plays that action once: see MobActionEvent)
-    public const byte FixedHurt = 66; // server -> client (the one hit): int map, byte pct, bool stun (a boss attack takes pct % of the max HP: see FixedHurtEvent)
+    public const byte FixedHurt = 66; // server -> client (the one hit): int map, byte pct, bool stun, byte status, int normalMob (an attack takes pct % of the max HP: see FixedHurtEvent)
     public const byte BossLeave = 67; // server -> client (the one sent out): int map (leave that boss battle map for its lobby: see BossLeaveEvent)
     public const byte AreaWarning = 68; // server -> client (everyone): int uid, string action, float x, float y (the picture that mob's action shows on the ground: see AreaWarningEvent)
+    public const byte Grab = 69; // server -> client (the one grabbed or let go): int map, int armUid (0 = let go: see GrabEvent)
     // A mob leaves the map without dying (Zakum stage 3 clears its arms, a regen takes its petrified mob away, the body's death clears the statues): int uid, int map. The mob-take rides its
     // own frame, never the drop-take: mob uids and drop uids are separate counters, so one number can be both a live drop and a leaving mob (T-20261222110325).
     public const byte MobTake = 63; // server -> client (everyone): int uid, int map
@@ -336,7 +339,7 @@ public static class Net
 // One event from the network for the game loop: a peer's fresh state,
 // or Gone when a peer left (then only Id means anything).
 public readonly record struct RemoteEvent(
-    bool Gone, int Id, int Map, float X, float Y, byte Action, byte Frame, bool FacingRight, bool Faded = false, bool Dead = false, bool Stunned = false, bool Slowed = false, bool Blasted = false);
+    bool Gone, int Id, int Map, float X, float Y, byte Action, byte Frame, bool FacingRight, bool Faded = false, bool Dead = false, bool Stunned = false, bool Slowed = false, bool Blasted = false, bool Reversed = false);
 
 // One peer's name for the game loop: sent on connect and re-sent when the
 // plate changes (ring worn or taken off). Plate is the NameTag node (0 = plain).
@@ -760,9 +763,27 @@ public readonly record struct AreaWarningEvent(int Uid, string Action, float X, 
     public static AreaWarningEvent Decode(BinaryReader r) => new(r.ReadInt32(), r.ReadString(), r.ReadSingle(), r.ReadSingle());
 }
 
-// A boss attack that takes Pct % of the max HP landed on a player (T-20261222220526: the Zakum arm slam), sent only to him. Stun: it also stuns him (the Zakum
-// explosion, T-20261222220536). Owner is that player (not on the wire).
-public readonly record struct FixedHurtEvent(int Map, int Pct, int Owner = 0, bool Stun = false) : IWorldEvent
+// A Zakum arm has the player (Owner) in its hand, or has let him go (ArmUid 0).
+public readonly record struct GrabEvent(int Map, int ArmUid, int Owner = 0) : IWorldEvent
+{
+    byte IWorldEvent.Type => Net.Grab;
+
+    int IWorldEvent.Audience => Owner;
+
+    public void Encode(BinaryWriter w)
+    {
+        w.Write(Map);
+        w.Write(ArmUid);
+    }
+
+    public static GrabEvent Decode(BinaryReader r) => new(r.ReadInt32(), r.ReadInt32());
+}
+
+// A boss attack that takes Pct % of the max HP landed on a player (T-20261222220526: the Zakum arm slam), sent only to him. Stun: it is the Zakum
+// explosion, which also stuns him and has its own hit picture (T-20261222220536). Status: the abnormal status a summon's attack puts on him (T-20261222220539;
+// Pct 0: the status alone). NormalMob: a normal attack of this mob (0: a boss attack or a skill) - the second after a hit blocks it, it starts one, and its hit
+// picture plays. Owner is that player (not on the wire).
+public readonly record struct FixedHurtEvent(int Map, int Pct, int Owner = 0, bool Stun = false, PlayerStatus? Status = null, int NormalMob = 0) : IWorldEvent
 {
     byte IWorldEvent.Type => Net.FixedHurt;
 
@@ -773,9 +794,17 @@ public readonly record struct FixedHurtEvent(int Map, int Pct, int Owner = 0, bo
         w.Write(Map);
         w.Write((byte)Pct);
         w.Write(Stun);
+        w.Write((byte)(Status is { } status ? (int)status + 1 : 0));
+        w.Write(NormalMob);
     }
 
-    public static FixedHurtEvent Decode(BinaryReader r) => new(r.ReadInt32(), r.ReadByte(), Stun: r.ReadBoolean());
+    public static FixedHurtEvent Decode(BinaryReader r)
+    {
+        int map = r.ReadInt32(), pct = r.ReadByte();
+        bool stun = r.ReadBoolean();
+        int status = r.ReadByte();
+        return new(map, pct, Stun: stun, Status: status == 0 ? null : (PlayerStatus)(status - 1), NormalMob: r.ReadInt32());
+    }
 }
 
 // The boss room sends this player back to its lobby: the room's time is up, or he has no death count left for it. Sent only to him, again each step until he has

@@ -41,7 +41,7 @@ public class MobRoamHostTests
         Pump(2000);
         lock (mobLock) mobs.ForceBossStage2(BossMap); // the small mobs come
         Pump(500);
-        for (int i = 0; i < 4 * 13; i++)
+        for (int i = 0; i < 4 * 25; i++) // the Zakum summons stand while they attack, so they are slow to arrive
         {
             Pump(250);
             walk.Sample();

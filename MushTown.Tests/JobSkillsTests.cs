@@ -50,7 +50,7 @@ public class JobSkillsTests
         }, JobSkills.Pages(StatTables.FirePoisonMage)[4]);
         var registry = SkillRegistry.Default;
         Assert.AreEqual(SkillTraits.None, registry.Find(WzSkillData.DotPunisher)!.Traits);
-        Assert.AreEqual(SkillTraits.NeedsIfrit, registry.Find(WzSkillData.ElementalFury)!.Traits);
+        Assert.AreEqual(SkillTraits.NeedsIfrit | SkillTraits.SummonDamage, registry.Find(WzSkillData.ElementalFury)!.Traits);
         Assert.AreEqual(SkillTraits.Clouds | SkillTraits.Detonable, registry.Find(WzSkillData.PoisonNova)!.Traits);
         Assert.AreEqual(SkillTraits.None, registry.Find(WzSkillData.PoisonChain)!.Traits);
         Assert.AreEqual(SkillTraits.Toggle, registry.Find(WzSkillData.ManaOverload)!.Traits);

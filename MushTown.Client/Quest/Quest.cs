@@ -594,7 +594,7 @@ public partial class MushTownGame
     private void TravelToQuestNpc(int quest)
     {
         var chara = _save?.Slots[_slot];
-        if (chara == null || !_quests.TryGetValue(quest, out var q) || !_questLog.CanAccept(chara, quest)) return;
+        if (_heldBy != 0 || chara == null || !_quests.TryGetValue(quest, out var q) || !_questLog.CanAccept(chara, quest)) return; // held: this teleport does not go through TravelTo
         foreach (var map in MapUi.Data.Maps)
         {
             var file = WorldMapUi.MapFile(map.Id);

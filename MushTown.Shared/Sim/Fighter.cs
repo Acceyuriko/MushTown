@@ -1,10 +1,11 @@
 namespace MushTown.Shared;
 
-// The abnormal statuses a boss puts on a player (Zakum, T-20261222220531; the only two the wiki names).
+// The abnormal statuses a boss puts on a player (Zakum, T-20261222220531 and T-20261222220539).
 // Stun: MobSkill 123 level 3 (WZ time = 3): no walk, jump, ladder, portal, attack or skill; potions can still be drunk.
 // Slow: MobSkill 126 level 18 (WZ time = 4, limitMoveSkill = 1, x = 50): no movement skill (Teleport, Blink, Mana Wave, Rope Lift), and
 // the walk speed is x % of the base walk speed (PlayerMover.WalkSpeed), whatever speed the character has; the jump does not change.
-public enum PlayerStatus { Stun, Slow }
+// Reverse: MobSkill 132 level 3 (WZ time = 3; the Opachu summon): the Left and Right keys swap [inferred].
+public enum PlayerStatus { Stun, Slow, Reverse }
 
 // Combat clocks: the swing lock, skill cooldowns, the timed buffs (Epic Adventure), the toggle skills that are on (Inferno Aura)
 // and the Infinity and Arcane Aim timers. Moved from the Client in S3, behavior kept.
@@ -28,10 +29,13 @@ public sealed class Fighter : Component
     public const int StunMs = 3000;
     public const int SlowMs = 4000;
     public const int SlowWalkPct = 50;
+    public const int ReverseMs = 3000;
     public float StunLeftMs; // ms left of each status (0 = not on)
     public float SlowLeftMs;
+    public float ReverseLeftMs;
     public bool Stunned => StunLeftMs > 0;
     public bool Slowed => SlowLeftMs > 0;
+    public bool Reversed => ReverseLeftMs > 0;
     public float PotionLeftMs; // ms left of the map's potion cooldown (DrinkPotion)
 
     private bool AnyTimedBuff(SkillTraits flag) => TimedBuffs.Keys.Any(id => SkillRegistry.Default.Find(id)!.Traits.HasFlag(flag));
@@ -90,7 +94,7 @@ public sealed class Fighter : Component
     }
 
     // Death takes the statuses off.
-    public void ClearStatuses() => StunLeftMs = SlowLeftMs = 0;
+    public void ClearStatuses() => StunLeftMs = SlowLeftMs = ReverseLeftMs = 0;
 
     // Drinks one potion under the map's potion cooldown (WZ consumeItemCoolTime; cooldownMs is 0 on a map without it): while it runs
     // nothing is drunk, and a drink starts it. HP and MP potions share it, and the pets' drinks are held by it too.
@@ -193,7 +197,7 @@ public sealed class Fighter : Component
     }
 
     // The one entry an abnormal status asks before it is put on the player: false = it was blocked (nothing is put on); true = it goes on,
-    // and ms is the time it really lasts (the caller sets StunLeftMs or SlowLeftMs). The order is active invincibility and Will of Erda's
+    // and ms is the time it really lasts (the caller sets that status' time left). The order is active invincibility and Will of Erda's
     // immunity (no shield layer is spent), then Elemental Adaptation's shield (TryBlockStatus), then the status resistance cut
     // (StatDisplay.StatusReductionPct: the share the panel shows, not a chance).
     public bool TryApplyStatus(int statusResistance, int baseMs, CharaSlot chara, WzSkillData? shieldWz, int shieldLv, int maxMp, out int ms, PassiveValues passives = default, CooldownSkip skip = default)
@@ -224,6 +228,7 @@ public sealed class Fighter : Component
         ReviveInvincibleMs = Math.Max(0, ReviveInvincibleMs - dtMs);
         StunLeftMs = Math.Max(0, StunLeftMs - dtMs);
         SlowLeftMs = Math.Max(0, SlowLeftMs - dtMs);
+        ReverseLeftMs = Math.Max(0, ReverseLeftMs - dtMs);
         PotionLeftMs = Math.Max(0, PotionLeftMs - dtMs);
         foreach (int id in Cooldowns.Keys.ToList())
             Cooldowns[id] = Math.Max(0, Cooldowns[id] - dtMs);

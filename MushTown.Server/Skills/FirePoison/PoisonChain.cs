@@ -221,7 +221,7 @@ internal sealed class ChainPoison : SimComponent
             p.Done++;
             _done++;
         }
-        foreach (var hit in _world.ResolveWz(new List<Mob> { p.Mob }, p.Mob.Map, _rng, _build, _blast, _element, _segments, pct, Attacker, null, _casterX, _casterY))
+        foreach (var hit in _world.ResolveWz(new List<Mob> { p.Mob }, p.Mob.Map, _rng, _build, _blast, _element, _segments, pct, Attacker, null, _casterX, _casterY, onItsOwn: true)) // the poison on the mob blows up by itself
             _world.Strikes.Add((hit, Attacker));
         _world.Events.Raise(new ChainPoisonEvent(p.Mob.Uid, Math.Min(1 + p.Done, _maxLayers), kind, Attacker));
     }

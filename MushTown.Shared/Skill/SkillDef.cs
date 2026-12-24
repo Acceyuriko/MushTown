@@ -54,6 +54,7 @@ public enum SkillTraits
     StatusImmune = 16384,
     Bind = 32768,
     RopeLift = 65536, // a key cast that rises to a platform above (RopeLiftRules, MushTownGame.CastRopeLift): no damage, no body action; its key is press-only (a held key must not cancel the rise)
+    SummonDamage = 262144, // the damage of this skill's hits comes from a summoned unit (Ifrit and its Fury storm, Erda Fountain, Creeping Toxin's pools): a Zakum arm does not let go of its held player for it
     NoCooldownSkip = 131072, // a hyper skill with a cooldown (Epic Adventure, Megiddo Flame, Inferno Aura): the Inner Ability's Cooldown Skip chance does not skip its cooldown (SkillCost.Cooldown; 未核实: one fan guide)
 }
 

@@ -54,6 +54,7 @@ public partial class MushTownGame
                 DrawAvatarFaded(OwnFaded, feetX, feetY, (x, y) => DrawAvatar(x, y, _mover.Action, _combat.Frame, _mover.FacingRight, chara, tint: HurtTint));
                 if (_combat.Fighter.Stunned) onCharDraws.Add(() => DrawStatusHead(PlayerStatus.Stun, centerX, feetY));
                 if (_combat.Fighter.Slowed) onCharDraws.Add(() => DrawStatusHead(PlayerStatus.Slow, centerX, feetY));
+                if (_combat.Fighter.Reversed) onCharDraws.Add(() => DrawStatusHead(PlayerStatus.Reverse, centerX, feetY));
             }
             if (chara != null)
                 labels.Add(() => DrawName(centerX - _camera.X, feetY + NameDown - _camera.Y, _charaPlate.Name, _charaPlate.Plate));
@@ -89,6 +90,7 @@ public partial class MushTownGame
                         r.Skin, r.Equips, r.CashWorn, r.Hair, r.Face));
                     if (r.Stunned) onCharDraws.Add(() => DrawStatusHead(PlayerStatus.Stun, centerX, ry));
                     if (r.Slowed) onCharDraws.Add(() => DrawStatusHead(PlayerStatus.Slow, centerX, ry));
+                    if (r.Reversed) onCharDraws.Add(() => DrawStatusHead(PlayerStatus.Reverse, centerX, ry));
                 }
                 int hpPct = PartyHpOf(r.Id);
                 if (hpPct >= 0)
@@ -149,6 +151,8 @@ public partial class MushTownGame
             DrawMobPicture(_mobs[uid]);
         foreach (int uid in _mobs.Keys.OrderBy(u => u).Except(front).Concat(front))
             DrawSpineEffect(_mobs[uid]);
+        foreach (int uid in _mobs.Keys.OrderBy(u => u))
+            DrawMinionAttack(_mobs[uid]);
         foreach (var a in _areaWarnings) DrawAreaWarning(a);
         foreach (var draw in onCharDraws) draw();
         foreach (var draw in ActorOrder.BackToFront(dropDraws)) draw(); // ground drops and the Eye shadow

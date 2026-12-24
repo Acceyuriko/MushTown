@@ -100,6 +100,7 @@ public partial class MushTownGame
     {
         _bossLeaveDue = false;
         if (_combat.Death.Dead) StandUp();
+        _heldBy = 0; // the room sends him out: the arm does not keep him
         LeaveBossRoom();
         LogEvent("the boss room sent you back to the lobby");
     }

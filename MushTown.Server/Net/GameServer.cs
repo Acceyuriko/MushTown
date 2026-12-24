@@ -427,6 +427,7 @@ public sealed partial class GameServer : IDisposable
             first = !_mobs.Players.TryGetPos(id, out var old);
             switched = !first && old.map != map;
             _mobs.Players.SetPos(id, map, x, y, facing);
+            _mobs.Players.SetInvincible(id, (payload[19] & Net.StateInvincible) != 0);
             if (switched)
             {
                 _mobs.CancelBalls(id); // the balls it threw on the old map do not land

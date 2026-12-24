@@ -48,7 +48,7 @@ public partial class MushTownGame
             ClearDrops();
             DropNumbers();
             DropFx();
-            _network.SendState(_mapSession.Id, _mover.X, _mover.Y, Net.ActStand, 0, _mover.FacingRight, OwnFaded, _combat.Death.Dead, _combat.Fighter.Stunned, _combat.Fighter.Slowed);
+            _network.SendState(_mapSession.Id, _mover.X, _mover.Y, Net.ActStand, 0, _mover.FacingRight, OwnFaded, _combat.Death.Dead, _combat.Fighter.Stunned, _combat.Fighter.Slowed, invincible: _combat.Fighter.Invincible, reversed: _combat.Fighter.Reversed);
         }
         PlayScreenBgm();
     }

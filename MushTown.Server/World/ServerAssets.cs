@@ -15,6 +15,8 @@ internal sealed class ServerAssets : Component
     private readonly Dictionary<int, WzSkillData> _wzSkills = new(); // the Fire/Poison skills (skill/wz/<id>.json), loaded when first needed
     private readonly Dictionary<int, DropTable> _dropTables = new();
     private readonly Dictionary<int, ItemData> _itemDefs = new();
+    private readonly Dictionary<int, MinionMove?> _moves = new();
+    private MobSkillTable? _mobSkills; // assets/mobskill.json
 
     public ServerAssets(string dir) => Dir = dir;
 
@@ -41,6 +43,15 @@ internal sealed class ServerAssets : Component
         _dropTables[mobId] = new DropTable(LoadDropTable(mobId)); // before the numbers are cached: a table that fails to load leaves nothing half done
         _stats[mobId] = st;
         return st;
+    }
+
+    // A summon's own attack (MinionMove.Read; null: it has none), read on first ask.
+    public MinionMove? MinionMove(int mobId)
+    {
+        if (!_moves.TryGetValue(mobId, out var move))
+            _moves[mobId] = move = MushTown.Server.MinionMove.Read(LoadJson<MobData>(Path.Combine(Dir, "mob", $"{mobId}.json")),
+                () => _mobSkills ??= LoadJson<MobSkillTable>(Path.Combine(Dir, "mobskill.json")));
+        return move;
     }
 
     // The drop table of a mob that Mob() loaded.

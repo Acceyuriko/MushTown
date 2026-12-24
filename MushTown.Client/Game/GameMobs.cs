@@ -76,6 +76,41 @@ public partial class MushTownGame
         }
     }
 
+    private readonly Dictionary<string, List<MobFrame>> _effectFrames = new();
+
+    // The frames of assets/effect/<name>.json (ExportPlayerStatus), loaded the first time they are shown.
+    private List<MobFrame> EffectFrames(string name)
+    {
+        if (_effectFrames.TryGetValue(name, out var frames)) return frames;
+        var art = LoadJson<UiFramesData>(Path.Combine(_assetsDir, "effect", $"{name}.json"));
+        foreach (var frame in art.Frames) LoadTexture(frame.Image);
+        return _effectFrames[name] = art.Frames.Select(f => new MobFrame { Image = f.Image, Delay = f.Delay, OriginX = f.Ox, OriginY = f.Oy }).ToList();
+    }
+
+    // What the Punco and the Cuzco draw around themselves while they attack (T-20261222220539; WZ attack1/info/effect, as long as the action), around their
+    // feet and mirrored like the mob. The Opachu has none.
+    private void DrawMinionAttack(MobArt m)
+    {
+        if (m.Mob is not (8800113 or 8800114) || m.Action != "attack1") return;
+        int age = (int)(m.Frames.Take(m.Frame).Sum(f => f.Delay) + m.Timer);
+        foreach (var frame in EffectFrames($"minionattack{m.Mob}"))
+        {
+            if ((age -= frame.Delay) >= 0) continue;
+            int width = _textures[frame.Image].Width;
+            int x = (int)Math.Floor(m.X) - (m.FacingRight ? width - frame.OriginX : frame.OriginX);
+            DrawTexture(frame.Image, x, (int)Math.Floor(m.Y) - frame.OriginY, m.FacingRight);
+            return;
+        }
+    }
+
+    // A summon's attack hit our character: its picture (WZ attack1/info/hit) at his feet, fading out.
+    private void ShowMinionHit(int mob)
+    {
+        var o = new GameObject();
+        _areaWarnings.Add(o.Add(new AreaWarningArt { Frames = EffectFrames($"minionhit{mob}"), Follow = () => (_mover.X, _mover.Y), FadesOut = true }));
+        _world.AddChild(o);
+    }
+
     private void DrawMobOverlay(int uid, MobArt m)
     {
         var frame = m.Spine != null ? null : m.Frames[m.Frame];
@@ -602,7 +637,8 @@ public partial class MushTownGame
                     m.SetBound(false); // a bind must not freeze the death animation
                     m.DropEffect(); // a destroyed arm's slam vanishes (user 2026-12-23); die1 may start its own
                 }
-                m.SetAction(hpLeft == 0 ? "die1" : "hit1");
+                if (hpLeft == 0 || m.Spine != null || m.Action is not ("attack1" or "skill1")) // a flinch does not cut a summon's own attack
+                    m.SetAction(hpLeft == 0 ? "die1" : "hit1");
                 if (hpLeft == 0) PlaySfx(SoundKey.MobDie(m.Mob, m.Data.Boss)); // the mob's own cry, however it died
                 else if (skill != 0) PlaySkillSfx("hit");
                 else PlaySfx("hit");
@@ -648,6 +684,34 @@ public partial class MushTownGame
         }
     }
 
+    private int _heldBy; // the Zakum arm that has me in its hand (its uid; 0 = none)
+
+    private bool CannotAct => _combat.Fighter.Stunned || _heldBy != 0;
+
+    private void ApplyGrab(GrabEvent e)
+    {
+        if (e.Map != _mapSession.Id) return;
+        _heldBy = e.ArmUid;
+        if (_heldBy == 0) return;
+        CancelRopeLift();
+        _talkNpc = 0; _talkQuest = 0; _talkReward = 0; _talkPage = 0; // a dialogue already open closes (its Leave row would take him out)
+    }
+
+    // My feet stay in the hand that holds me (the others see it from my State, the arms cover me in the layer order). Let go, or the arm or I are gone: I fall from there.
+    private void HoldInHand()
+    {
+        if (_heldBy == 0) return;
+        if (_combat.Death.Dead || !_mobs.TryGetValue(_heldBy, out var arm) || arm.Hp <= 0)
+        {
+            _heldBy = 0;
+            return;
+        }
+        _mover.Reset();
+        _mover.Ground = null;
+        (_mover.X, _mover.Y) = HeldFeet(arm);
+        _mover.Action = "jump";
+    }
+
     // A mob plays one of its actions once (MobActionEvent). A mob of another map is not here. A dead one keeps its death: over the net its action can be taken after
     // the hit that killed it (two queues), and would replace die1, so the view would never go.
     private void ApplyMobAction(MobActionEvent e)
@@ -682,7 +746,8 @@ public partial class MushTownGame
     {
         var frame = a.Frames[a.Frame];
         var (x, y) = a.Place;
-        DrawTexture(frame.Image, (int)Math.Floor(x) - frame.OriginX, (int)Math.Floor(y) - frame.OriginY, false);
+        var tint = a.FadesOut ? Color.White * Math.Clamp(1f - a.Timer / frame.Delay, 0f, 1f) : Color.White;
+        DrawTexture(frame.Image, (int)Math.Floor(x) - frame.OriginX, (int)Math.Floor(y) - frame.OriginY, false, tint: tint);
     }
 
     // One AI step: snap the pose, face along, go to its place (net: over one server tick, MobArt.MoveTo; the local world steps every frame). A Move only owns the walk poses:

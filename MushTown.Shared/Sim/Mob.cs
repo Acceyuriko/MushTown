@@ -46,6 +46,7 @@ public sealed class Mob : Component
     public int TurnMs = int.MaxValue; // ms until the next wander decision
     public float SpeedPct = 1f; // this mob's walk speed scale (fixed at spawn)
     public float TouchMs; // ms until this mob may touch again
+    public bool Acting; // it plays an attack of its own (the server's MinionBrain): it stands where it is
     public int Level;
     public string ElemAttr = "";
     public long Hp;
@@ -81,7 +82,7 @@ public sealed class Mob : Component
         float dt = ms / 1000f;
         if (!Flies && SceneMath.StepTo(map.Footholds, (int)Math.Floor(X), (int)Math.Floor(Y)) == null)
             Fall(map, dt); // off the line (pushed off, spawn offset): fall
-        else if (!Statuses.Immobilized)
+        else if (!Statuses.Immobilized && !Acting)
             Move(map, players, dt, ms);
     }
 

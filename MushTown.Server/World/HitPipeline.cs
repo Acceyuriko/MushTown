@@ -32,6 +32,7 @@ public sealed class HitPipeline
         public AttackElement Element = AttackElement.Physical;
         public int Segments = 1;
         public bool Magic; // a magic skill: Elemental Weakness and Element Amplification add damage %, MP Eater may absorb MP
+        public bool OnItsOwn; // the damage comes from something that hits on its own after it was placed (a summoned unit, the timed explosions of a poison, the pulses of a switched-on skill): it is not a hit of the player's own cast (see Struck)
         public Dot? Dot; // the DoT this attack puts on each target (a copy for each mob), built by the caster
         public int StunProp; // the chance, in percent, that each target is stunned for StunMs (0 = this attack stuns nobody); the stun carries Skill as its head icon
         public int StunMs;
@@ -64,6 +65,9 @@ public sealed class HitPipeline
         public double MarkDmg; // the damage % and DEF ignored of this attacker's stacks after this hit
         public double MarkIed;
     }
+
+    // A swing or a skill cast of a player hit this mob (the mob, the attacker): not a DoT tick, not a hit of something that hits on its own (Attack.OnItsOwn).
+    public Action<Mob, int> Struck { get; init; } = (_, _) => { };
 
     // How many step-2 results were worked out (one for each target of an attack, not one for each segment): the tests read it.
     public int Step2Count { get; private set; }
@@ -193,6 +197,7 @@ public sealed class HitPipeline
                 mpGain = (int)amount;
             }
             m.Hp = Math.Max(0, m.Hp - total);
+            if (!a.Tick && !a.OnItsOwn) Struck(m, a.Attacker);
             if (m.Hp == 0) _kill(m, a.Rng, a.Attacker, build);
             else if (!a.Tick) Land(f, a);
             for (int i = 0; i < a.Segments; i++)

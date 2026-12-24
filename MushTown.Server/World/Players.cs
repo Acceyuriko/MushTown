@@ -12,6 +12,7 @@ public sealed class PlayerPos : Component
     public float Y;
     public bool Facing;
     public bool Dead; // from the Died message to the Revived one: what follows its owner (Ifrit) hides
+    public bool Invincible; // its last State: no Zakum arm takes him
     public string? Name; // the character name the client sent; a local world's player has none
 }
 
@@ -90,6 +91,10 @@ public sealed class Players : Component
     public void SetDead(int id, bool dead) => FindOrAdd(id).Dead = dead;
 
     public bool IsDead(int id) => Find(id) is { Dead: true };
+
+    public void SetInvincible(int id, bool invincible) => FindOrAdd(id).Invincible = invincible;
+
+    public bool IsInvincible(int id) => Find(id) is { Invincible: true };
 
     public void SetName(int id, string name) => FindOrAdd(id).Name = name;
 

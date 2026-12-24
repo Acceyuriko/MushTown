@@ -24,7 +24,7 @@ namespace MushTown.Skills;
 [Skill(WzSkillData.ErdaFountain, StatTables.FirePoisonMage, Hidden = true)]
 public sealed class ErdaFountain : SkillDef
 {
-    public override SkillTraits Traits => SkillTraits.NoHitTriggers;
+    public override SkillTraits Traits => SkillTraits.NoHitTriggers | SkillTraits.SummonDamage;
 
     public override ExportSpec Export { get; } = new ExportSpec().Kind(WzSkillData.KindActive).NoHit()
         .LateList("summon/summoned", "summoned")

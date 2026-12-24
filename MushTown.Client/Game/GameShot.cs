@@ -355,7 +355,7 @@ public partial class MushTownGame
         ApplyPlayerStatus(status);
         if (!_shot.Peer) return;
         ApplyRemote(new RemoteEvent(false, 2, _mapSession.Id, _mover.X - 150, _mover.Y, Net.ActionCode("stand1"), 0, true,
-            Stunned: status == PlayerStatus.Slow, Slowed: status == PlayerStatus.Stun));
+            Stunned: status == PlayerStatus.Slow, Slowed: status == PlayerStatus.Stun, Reversed: status == PlayerStatus.Reverse));
         _remotes[2].SetAppearance(new AppearanceEvent(2, chara.Skin, chara.Hair, chara.Face, chara.CashWorn?.ToArray() ?? [], chara.WornIds().ToArray()));
     }
 
@@ -1074,16 +1074,15 @@ public partial class MushTownGame
     }
 
     // --armgrab <hold|hold_stand|hold_fail>:<arm> (T-20261224152013): a grab arm (Arm N = mob 8800102+N; 4 and 8 cannot grab) plays that part of the grab and stands
-    // at --ms of it. In hold_stand, and in hold from its catch event on, the player is in its hand; hold_fail comes back empty. The grab's rules are not built.
+    // at --ms of it. In hold_stand, and in hold from the catch (BossFight.GrabCatchMs) on, the player is in its hand; hold_fail comes back empty. Picture only: the rules are BossFight.TickGrabs.
     private void PoseArmGrab(string grab, int arm)
     {
-        const int CatchMs = 167; // the hold animation's "Catch" event
         var m = _mobs[900001 + arm];
         int ms = _shot.SpineMs ?? 0;
         m.SetAction(grab switch { "hold" => "attack1", "hold_stand" => "holdStand", _ => "holdFail" });
         m.Update(0); // the pose's start: the bones are placed even at --ms 0
         for (int left = ms; left > 0; left -= 16) m.Update(Math.Min(16, left) / 1000f);
-        bool held = grab == "hold_stand" || grab == "hold" && ms >= CatchMs;
+        bool held = grab == "hold_stand" || grab == "hold" && ms >= BossFight.GrabCatchMs;
         if (held) (_mover.X, _mover.Y) = HeldFeet(m);
         Console.WriteLine($"armgrab {m.Mob}: {grab} at {ms} ms, action {m.Action}, anim {m.Spine!.AnimationName}, held {held}, player at {_mover.X:F0},{_mover.Y:F0}");
     }

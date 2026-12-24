@@ -50,18 +50,18 @@ public partial class MushTownGame
     private static readonly Type[] NetEvents =
     {
         typeof(MarkEvent), typeof(MobDotEvent), typeof(DrainEvent), typeof(BallEvent), typeof(OrbSpawnEvent), typeof(OrbEvent), typeof(ZoneEvent), typeof(SummonEvent), typeof(SummonActEvent), typeof(PoolBlastEvent), typeof(ZoneBlastEvent),
-        typeof(MeteorDropEvent), typeof(CooldownResetEvent), typeof(CooldownCutEvent), typeof(ChainPoisonEvent), typeof(ChainCrystalEvent), typeof(BossStateEvent), typeof(BossPlatformsEvent), typeof(MobActionEvent), typeof(AreaWarningEvent), typeof(FixedHurtEvent), typeof(BossLeaveEvent),
+        typeof(MeteorDropEvent), typeof(CooldownResetEvent), typeof(CooldownCutEvent), typeof(ChainPoisonEvent), typeof(ChainCrystalEvent), typeof(BossStateEvent), typeof(BossPlatformsEvent), typeof(MobActionEvent), typeof(AreaWarningEvent), typeof(GrabEvent), typeof(FixedHurtEvent), typeof(BossLeaveEvent),
     };
 
     private static readonly Type[] LocalFxEvents =
     {
-        typeof(MeteorDropEvent), typeof(CooldownResetEvent), typeof(CooldownCutEvent), typeof(ZoneEvent), typeof(SummonEvent), typeof(SummonActEvent), typeof(PoolBlastEvent), typeof(ZoneBlastEvent), typeof(BallEvent), typeof(OrbSpawnEvent), typeof(OrbEvent), typeof(ChainPoisonEvent), typeof(ChainCrystalEvent), typeof(BossStateEvent), typeof(BossPlatformsEvent), typeof(MobActionEvent), typeof(AreaWarningEvent), typeof(FixedHurtEvent), typeof(BossLeaveEvent), // what the world raises after the cast: the orbs a landed orb made, the orbs that were set going (the cast's own spawns are taken at the cast)
+        typeof(MeteorDropEvent), typeof(CooldownResetEvent), typeof(CooldownCutEvent), typeof(ZoneEvent), typeof(SummonEvent), typeof(SummonActEvent), typeof(PoolBlastEvent), typeof(ZoneBlastEvent), typeof(BallEvent), typeof(OrbSpawnEvent), typeof(OrbEvent), typeof(ChainPoisonEvent), typeof(ChainCrystalEvent), typeof(BossStateEvent), typeof(BossPlatformsEvent), typeof(MobActionEvent), typeof(AreaWarningEvent), typeof(GrabEvent), typeof(FixedHurtEvent), typeof(BossLeaveEvent), // what the world raises after the cast: the orbs a landed orb made, the orbs that were set going (the cast's own spawns are taken at the cast)
     };
 
     // What the shop entry throws away (the shop shows nothing of the map).
     private static readonly Type[] ShopDiscardedEvents =
     {
-        typeof(MarkEvent), typeof(MobDotEvent), typeof(BallEvent), typeof(OrbSpawnEvent), typeof(OrbEvent), typeof(ZoneEvent), typeof(SummonEvent), typeof(SummonActEvent), typeof(PoolBlastEvent), typeof(MeteorDropEvent), typeof(ChainPoisonEvent), typeof(ChainCrystalEvent), typeof(BossStateEvent), typeof(BossPlatformsEvent), typeof(MobActionEvent), typeof(AreaWarningEvent), typeof(FixedHurtEvent), typeof(BossLeaveEvent),
+        typeof(MarkEvent), typeof(MobDotEvent), typeof(BallEvent), typeof(OrbSpawnEvent), typeof(OrbEvent), typeof(ZoneEvent), typeof(SummonEvent), typeof(SummonActEvent), typeof(PoolBlastEvent), typeof(MeteorDropEvent), typeof(ChainPoisonEvent), typeof(ChainCrystalEvent), typeof(BossStateEvent), typeof(BossPlatformsEvent), typeof(MobActionEvent), typeof(AreaWarningEvent), typeof(GrabEvent), typeof(FixedHurtEvent), typeof(BossLeaveEvent),
     };
 
     private void RegisterWorldEvents()
@@ -108,6 +108,7 @@ public partial class MushTownGame
         _events.On<BossPlatformsEvent>(ApplyBossPlatforms); // the Zakum side platforms stand or go with the flame and the body's charges (see GameMobs)
         _events.On<MobActionEvent>(ApplyMobAction); // a mob plays an action once: the Zakum arms' slam and clap (see GameMobs)
         _events.On<AreaWarningEvent>(ApplyAreaWarning); // the Zakum body's box and rocks on the ground (see GameMobs)
+        _events.On<GrabEvent>(ApplyGrab); // a Zakum arm has me in its hand, or lets me go (see GameMobs)
         _events.On<FixedHurtEvent>(ApplyFixedHurt); // a boss attack that takes a share of the max HP landed on me (see GameCombat)
         _events.On<BossLeaveEvent>(e => _bossLeaveDue |= e.Map == _mapSession.Id); // the boss room sends me to its lobby (see GameDeath)
         _events.On<ChainPoisonEvent>(ApplyChainPoison);

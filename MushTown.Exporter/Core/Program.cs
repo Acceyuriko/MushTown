@@ -79,6 +79,8 @@ using MushTown.Exporter;
 //   zakum (or export) - the flying Zakum summons (8800112..8800116) got their speed from WZ info/flySpeed (T-20261223230346): an old mob json has speed 100 and they fly at the wrong speed.
 //   zakum (or export) - the Stun and Slow head animations were added (T-20261222220531): assets/effect/stun.json, slow.json and the pngs under effect/stun/
 //           and effect/slow/ (see ExportPlayerStatus.cs). With an old assets/ the client stops with an error when a status is put on.
+//   zakum (or export) - the Zakum summons got their attacks (T-20261222220539): assets/effect/reverse.json, minionattack<mob>.json, minionhit<mob>.json and their
+//           folders (see ExportPlayerStatus.cs). With an old assets/ the client stops with an error when a summon attacks or the Reverse status is put on.
 //   zakum (or export) - the Zakum arm mob jsons got the actions holdStand and holdFail (T-20261224152013): without them the grab poses (--armgrab) show the idle arm.
 //   export (or `panel vmatrix`) - the Use Nodestones box was added (C3): assets/ui/vgem_*.png (the two boxes, the buttons, the result orb and text; see ExportVMatrixUi.cs). The client stops when one is missing.
 //   export (or panel vmatrix) - C2: assets/ui/vtransform_bg.png + vtransform_confirm/close/up/down/max_*.png; the client stops when one is missing.

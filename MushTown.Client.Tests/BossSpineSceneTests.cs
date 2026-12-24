@@ -346,6 +346,83 @@ public sealed class BossSpineSceneTests
 
     private static bool GameMobsFlips(MobArt m) => MushTownGame.MobFlips(m).Effect;
 
+    // Single player on the Zakum battle map, the body and the eight arms there.
+    private static MushTownGame GameWithZakumArms()
+    {
+        _ = AssetsDir();
+        UiWindow.List.Clear();
+        var game = new MushTownGame(new ShotOptions(), false, null, quiet: true);
+        TestGame.EmptyInput(game);
+        game.RunOneFrame();
+        var save = new SaveData();
+        save.Slots[0] = new CharaSlot { Name = "hero" };
+        TestGame.Get<CharaSession>(game, "_session").Save = save;
+        TestGame.Get<CharaSession>(game, "_session").Slot = 0;
+        TestGame.Call(game, "LoadQuestData");
+        TestGame.Call(game, "LoadBossParty");
+        TestGame.Call(game, "LoadMapData", 280030000);
+        TestGame.Call(game, "StartLocalWorld");
+        var world = TestGame.Get<MapSession>(game, "_mapSession").Local!;
+        Assert.IsTrue(world.TryAltarSacrifice(280030000, 10, 86, "etc", ItemData.EyeOfFire, 1));
+        world.SummonBossBody(280030000);
+        TestGame.Call(game, "TickLocalWorld", 1000, true); // the body and the eight arms arrive on this tick
+        return game;
+    }
+
+    // Held by an arm that the fight takes away whole (no death of it is seen), the client lets itself go (T-20261222220539).
+    [TestMethod]
+    public void Held_TheArmIsTakenAway_HeIsFree()
+    {
+        using var game = GameWithZakumArms();
+        int uid = TestGame.Get<Dictionary<int, MobArt>>(game, "_mobs").First(m => m.Value.Mob == 8800103).Key;
+
+        TestGame.Call(game, "ApplyGrab", new GrabEvent(280030000, uid, 0));
+        TestGame.Call(game, "HoldInHand");
+        Assert.AreEqual(uid, TestGame.Get<int>(game, "_heldBy"), "the arm stands: still held");
+        TestGame.Call(game, "ApplyMobTake", uid);
+        TestGame.Call(game, "HoldInHand");
+        Assert.AreEqual(0, TestGame.Get<int>(game, "_heldBy"));
+    }
+
+    // In an arm's hand he only drinks potions: no NPC dialogue, and the pickup key asks for nothing (T-20261222220539).
+    [TestMethod]
+    public void Held_NoNpcDialogue_AndNoPickup()
+    {
+        using var game = GameWithZakumArms();
+        TestGame.Call(game, "LoadDollAssets", new List<int>()); // the frame step reads the body actions' times
+        TestGame.Call(game, "RefreshStats");
+        var mover = TestGame.Get<PlayerMover>(game, "_mover");
+        TestGame.Call(game, "ApplyDropSpawn", 8001, mover.X, mover.Y, mover.X, mover.Y, "etc", DropKind.Item, ItemData.EyeOfFire, 1, 0L, false, null, -1);
+        var drop = TestGame.Get<Dictionary<int, DropArt>>(game, "_drops")[8001];
+        drop.State = DropState.Resting;
+        int uid = TestGame.Get<Dictionary<int, MobArt>>(game, "_mobs").First(m => m.Value.Mob == 8800103).Key;
+        var sent = TestGame.Get<HashSet<int>>(game, "_pickupSent");
+        var z = new Microsoft.Xna.Framework.Input.KeyboardState(Microsoft.Xna.Framework.Input.Keys.Z);
+        game.Input.Install(new() { ["Z"] = "Pickup" });
+        void PressPickup()
+        {
+            game.Input.Poll(default, default, false, false, 0);
+            game.Input.Poll(z, default, false, false, 0);
+            TestGame.Call(game, "UpdateWorld", 1f / 60, 1000f / 60, z, false);
+        }
+
+        TestGame.Call(game, "OpenTalk", 9000000, true);
+        Assert.AreEqual(9000000, TestGame.Get<int>(game, "_talkNpc"));
+        TestGame.Call(game, "ApplyGrab", new GrabEvent(280030000, uid, 0));
+        Assert.AreEqual(0, TestGame.Get<int>(game, "_talkNpc"), "the open dialogue closes when the hand takes him");
+        TestGame.Call(game, "OpenTalk", 9000000, true);
+        Assert.AreEqual(0, TestGame.Get<int>(game, "_talkNpc"), "held: no dialogue");
+        PressPickup();
+        Assert.AreEqual(0, sent.Count, "held: no pickup");
+
+        TestGame.Call(game, "ApplyGrab", new GrabEvent(280030000, 0, 0));
+        (mover.X, mover.Y) = (drop.X, drop.Y); // the hand had lifted him up
+        PressPickup();
+        CollectionAssert.AreEqual(new[] { 8001 }, sent.ToList(), "free again");
+        TestGame.Call(game, "OpenTalk", 9000000, true);
+        Assert.AreEqual(9000000, TestGame.Get<int>(game, "_talkNpc"));
+    }
+
     // T-20261222220526, single player: the world starts the waves itself, and the slam that lands on the player takes his whole max HP past Magic Guard.
     [TestMethod]
     public void LocalWorld_ArmSlam_KillsThePlayerInTheCircle_PastMagicGuard()

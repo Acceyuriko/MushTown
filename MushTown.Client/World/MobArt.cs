@@ -242,7 +242,8 @@ public sealed class MobArt : Component
             if (!Spine.Ended) return;
             if (Action == "die1") { Owner.Dead = true; return; }
             // The Zakum body has jumped up, or dug down (T-20261222220533): the animation ends with nothing to see, and it stays so until it is told to land or come out.
-            if (Spine.AnimationName is "03_jump_start" or "05_teleport_down") return;
+            // A Zakum arm that has reached out stays there until it is told to hold or to come back (T-20261222220539).
+            if (Spine.AnimationName is "03_jump_start" or "05_teleport_down" or "05_Arm_arm_hold") return;
             if (Action != Idle) SetAction(Idle);
             return;
         }
@@ -252,7 +253,7 @@ public sealed class MobArt : Component
             Timer -= Frames[Frame].Delay;
             if (++Frame < Frames.Count) continue;
             if (Action == "die1") { Owner.Dead = true; return; }
-            if (Action == "hit1") { Action = Idle; Frames = FramesOf(Idle); }
+            if (Action is "hit1" or "attack1" or "skill1") { Action = Idle; Frames = FramesOf(Idle); } // a flinch, a summon's attack: once
             Frame = 0;
         }
     }
@@ -413,6 +414,7 @@ public sealed class AreaWarningArt : Component
     public (float X, float Y) Place => Follow?.Invoke() ?? (X, Y);
     public int Frame;
     public float Timer; // ms into the current frame
+    public bool FadesOut; // every frame goes from solid to nothing over its delay (WZ a0 255, a1 0: a summon's hit)
 
     public override void Update(float dt)
     {

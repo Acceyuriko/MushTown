@@ -89,8 +89,8 @@ public class ServerSkillTests
     {
         var reg = SkillRegistry.Default;
         Assert.AreEqual(SkillTraits.GroundZone | SkillTraits.Detonable, reg.Find(WzSkillData.PoisonMist)!.Traits); // Detonable: Mist Eruption may blow it up (A2)
-        Assert.AreEqual(SkillTraits.PoolTotem, reg.Find(WzSkillData.CreepingToxin)!.Traits);
-        Assert.AreEqual(SkillTraits.AttackSummon | SkillTraits.NoHitTriggers, reg.Find(WzSkillData.Ifrit)!.Traits);
+        Assert.AreEqual(SkillTraits.PoolTotem | SkillTraits.SummonDamage, reg.Find(WzSkillData.CreepingToxin)!.Traits);
+        Assert.AreEqual(SkillTraits.AttackSummon | SkillTraits.NoHitTriggers | SkillTraits.SummonDamage, reg.Find(WzSkillData.Ifrit)!.Traits);
         Assert.AreEqual(SkillTraits.None, reg.Find(WzSkillData.Ignite)!.Traits);
     }
 

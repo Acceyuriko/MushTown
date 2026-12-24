@@ -35,7 +35,7 @@ public partial class FirePoisonCombatTests
     }
 
     // Inferno Aura as 212.img writes it (max level 1): fire, 2 hits of 400% on up to 10 mobs in a 600 x 300 box, 100 MP a second, a pulse every 3000 ms, a DoT of 500% every 1 s for 30 s. No action, no cooldown.
-    private static WzSkillData InfernoData()
+    internal static WzSkillData InfernoData()
     {
         var data = new WzSkillData { SkillId = Inferno, MaxLevel = 1, Kind = WzSkillData.KindActive, ElemAttr = "f" };
         foreach (var (key, value) in new[] { ("mpCon", 100), ("damage", 400), ("attackCount", 2), ("mobCount", 10), ("subTime", 3000), ("dot", 500), ("dotInterval", 1), ("dotTime", 30) })

@@ -83,6 +83,7 @@ internal sealed class HitContext
     public MobWorld World = null!;
     public WzSkillData Wz = null!;
     public bool NoHitTriggers;
+    public bool OnItsOwn; // Resolved only: not a hit of the player's own cast (HitPipeline.Attack.OnItsOwn), so what it sets off is not either
     public AttackElement Element;
     public Build Build;
     public Random Rng = null!;

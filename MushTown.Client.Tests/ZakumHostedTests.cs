@@ -173,4 +173,248 @@ public class ZakumHostedTests
         Assert.IsTrue(Frames(500, until: () => chara.Hp == max), $"refilled: {chara.Hp} of {max}");
         Assert.AreEqual(4, Inventory.Count(chara, "use", Elixir));
     }
+
+    // Stage 2's arm grab on a hosted room with a second game joined to it (T-20261222220539): the server takes the one in the box, his own game holds him in the hand
+    // and locks him there, the other sees him there, damage on the arm lets him go, and the hand that keeps him 20 s kills him.
+    [TestMethod]
+    public void Hosted_TwoPlayers_AnArmHoldsTheGuest_TheHostSeesIt_DamageFreesHim_AndHoldingKills()
+    {
+        var assets = Path.Combine(Path.GetDirectoryName(MushTownGame.LayoutsDir)!, "assets");
+        if (!File.Exists(Path.Combine(assets, "maps", "280030000.json"))) Assert.Inconclusive("no exported assets");
+
+        UiWindow.List.Clear();
+        var keys = new KeyboardState(); // the guest's
+        using var host = new MushTownGame(new ShotOptions(), false, null, false, false, 0, Directory.CreateTempSubdirectory("mt-hosted-").FullName, quiet: true);
+        using var guest = new MushTownGame(new ShotOptions(), false, null, false, false, 0, Directory.CreateTempSubdirectory("mt-hosted-").FullName, quiet: true);
+        TestGame.EmptyInput(host);
+        guest.UseInput(() => keys, () => new MouseState());
+        host.RunOneFrame();
+        guest.RunOneFrame();
+
+        void Enter(MushTownGame game, string mode, int port, float x)
+        {
+            var session = TestGame.Get<CharaSession>(game, "_session");
+            session.Save = new SaveData();
+            session.Save.Slots[0] = new CharaSlot { Name = mode };
+            session.Slot = 0;
+            TestGame.Call(game, "LoadBossParty");
+            TestGame.Call(game, "LoadMapData", Map);
+            var mover = TestGame.Get<PlayerMover>(game, "_mover");
+            (mover.X, mover.Y) = (x, 86);
+            TestGame.Get<NetworkSession>(game, "_network").Start(mode == "host", "127.0.0.1", _ => { }, assets, port);
+            TestGame.Call(game, "PushBuild");
+            TestGame.Call(game, "PushName");
+            TestGame.Call(game, "PushAppearance");
+            session.PendingMode = mode;
+            Call(Field(game, "_loading"), "StartRandom");
+            TestGame.Call(game, "FinishEnterGame");
+        }
+        Enter(host, "host", 0, -600);
+        var server = TestGame.Get<NetworkSession>(host, "_network").Server!;
+        Enter(guest, "join", server.Port, -230);
+
+        var world = (MobWorld)Field(server, "_mobs");
+        var mobLock = Field(server, "_mobLock");
+        int guestId = TestGame.Get<NetworkSession>(guest, "_network").Client!.PlayerId;
+        var mover = TestGame.Get<PlayerMover>(guest, "_mover");
+        var fighter = TestGame.Get<CombatSession>(guest, "_combat").Fighter;
+        TestGame.Get<CombatSession>(host, "_combat").Fighter.ReviveInvincibleMs = 600000; // nothing hurts the host
+        fighter.ReviveInvincibleMs = 600000;
+
+        var clock = Stopwatch.StartNew();
+        double last = 0;
+        bool Frames(int ms, Func<bool>? until = null)
+        {
+            var end = clock.Elapsed.TotalMilliseconds + ms;
+            while (clock.Elapsed.TotalMilliseconds < end)
+            {
+                double now = clock.Elapsed.TotalMilliseconds, elapsed = now - last;
+                if (elapsed < 16.6) { Thread.Sleep(1); continue; }
+                last = now;
+                var time = new GameTime(TimeSpan.FromMilliseconds(now), TimeSpan.FromMilliseconds(elapsed));
+                host.UpdateFrame(time, () => new KeyboardState(), () => new MouseState());
+                guest.UpdateFrame(time, () => keys, () => new MouseState());
+                if (until?.Invoke() == true) return true;
+            }
+            return false;
+        }
+        object Boss(string method, params object?[] args) => Call(world, method, args)!;
+        int HeldBy() => (int)Field(guest, "_heldBy");
+
+        Frames(500);
+        lock (mobLock) world.SummonBossBody(Map);
+        Frames(2500);
+        lock (mobLock) world.ForceBossStage2(Map);
+        Frames(500); // the first charge
+        int uid;
+        BossFight fight;
+        lock (mobLock)
+        {
+            // arm 1 alone stands (which two arms a charge brings is drawn), with no charge to explode, no platforms to land on and no summons to die of
+            fight = (BossFight)Boss("FightOf", Map);
+            fight.CancelCharge();
+            Boss("LowerPlatforms", Map);
+            Boss("DespawnFightArms", fight);
+            Boss("RegenArm", fight, 0, 1);
+            var phase = (Phase)Field(world, "_mobs");
+            foreach (var m in phase.Live<Mob>().Where(m => m.MobId is >= 8800111 and <= 8800116).ToList()) Boss("RemoveFightMob", m);
+            uid = fight.ArmUidOf(0);
+        }
+        Frames(4000);
+        Assert.AreEqual(0, HeldBy(), "an invincible player is not taken");
+
+        fighter.ReviveInvincibleMs = 0;
+        Assert.IsTrue(Frames(8000, until: () => HeldBy() == uid), "taken");
+        Frames(1500);
+        var arm = TestGame.Get<Dictionary<int, MobArt>>(guest, "_mobs")[uid];
+        Assert.AreEqual("05_Arm_arm_hold_stand", arm.Spine!.AnimationName);
+        Assert.AreEqual("05_Arm_arm_hold_stand", TestGame.Get<Dictionary<int, MobArt>>(host, "_mobs")[uid].Spine!.AnimationName, "the host sees the arm hold");
+        float FromHand()
+        {
+            var (x, y) = ((float, float))typeof(MushTownGame).GetMethod("HeldFeet", BindingFlags.NonPublic | BindingFlags.Static)!.Invoke(null, new object[] { arm })!;
+            return Vector2.Distance(new Vector2(mover.X, mover.Y), new Vector2(x, y));
+        }
+        Assert.IsTrue(FromHand() < 5, $"in the hand: {mover.X},{mover.Y}");
+        Assert.IsTrue(mover.Y < 0, $"up in the air: {mover.Y}");
+        var seen = TestGame.Get<Dictionary<int, PeerArt>>(host, "_remotes")[guestId];
+        Assert.IsTrue(Vector2.Distance(new Vector2(seen.X, seen.Y), new Vector2(mover.X, mover.Y)) < 10, $"the host sees him there: {seen.X},{seen.Y}");
+
+        keys = new KeyboardState(Keys.Left, Keys.LeftAlt); // he can neither walk nor jump
+        Frames(500);
+        Assert.IsTrue(FromHand() < 5, $"still in the hand: {mover.X},{mover.Y}");
+        keys = new KeyboardState();
+
+        var body = ((Phase)Field(world, "_mobs")).Live<Mob>().Single(m => m.Uid == uid);
+        long armHp = body.Hp;
+        // the held one's own swing (from the hand it does not reach the arm, so it is put on the arm, in his name): it hits and does not count
+        lock (mobLock) world.Strike(Map, body.X, body.Y, body.X >= 10, new Random(7), Progression.Beginner, attacker: guestId);
+        Assert.IsTrue(body.Hp < armHp, "his swing hit the arm");
+        Frames(500);
+        Assert.AreEqual(uid, HeldBy(), "and he stays in its hand");
+
+        var hostMover = TestGame.Get<PlayerMover>(host, "_mover");
+        (hostMover.X, hostMover.Y, hostMover.FacingRight) = (body.X, body.Y, body.X >= 10);
+        Frames(500); // the server hears where the host stands
+        armHp = body.Hp;
+        TestGame.Get<NetworkSession>(host, "_network").SendAttack();
+        Assert.IsTrue(Frames(2000, until: () => HeldBy() == 0), "a teammate's swing on the arm lets him go");
+        Assert.IsTrue(body.Hp < armHp);
+        Assert.IsTrue(Frames(3000, until: () => mover.Y == 86), $"he falls to the floor: {mover.X},{mover.Y}");
+        Frames(300);
+        Assert.IsTrue(Math.Abs(seen.Y - 86) < 1, "and the host sees that");
+        Assert.IsFalse(TestGame.Get<CombatSession>(guest, "_combat").Death.Dead);
+
+        (mover.X, mover.Y) = (-230, 86);
+        lock (mobLock) fight.TickClock(BossFight.GrabCooldownMs);
+        Assert.IsTrue(Frames(8000, until: () => HeldBy() == uid), "taken again after the cooldown");
+        lock (mobLock) fight.TickClock(BossFight.GrabHoldMs);
+        Assert.IsTrue(Frames(2000, until: () => TestGame.Get<CombatSession>(guest, "_combat").Death.Dead), "held too long");
+        Assert.AreEqual(0, HeldBy());
+    }
+
+    // A real host and a second client: a Cuzco's attack1 reaches the guest (T-20261222220539). He loses 10 % of his max HP and is slowed, its picture is on
+    // him, both see it attack (a flinch does not cut that) and go back to its flight, and the host sees him slowed. Its Reverse sibling crosses the State flag too.
+    [TestMethod]
+    public void Hosted_TwoPlayers_ACuzcoAttacksTheGuest_BothSeeIt()
+    {
+        var assets = Path.Combine(Path.GetDirectoryName(MushTownGame.LayoutsDir)!, "assets");
+        if (!File.Exists(Path.Combine(assets, "effect", "minionattack8800114.json"))) Assert.Inconclusive("no exported assets");
+
+        UiWindow.List.Clear();
+        using var host = new MushTownGame(new ShotOptions(), false, null, false, false, 0, Directory.CreateTempSubdirectory("mt-hosted-").FullName, quiet: true);
+        using var guest = new MushTownGame(new ShotOptions(), false, null, false, false, 0, Directory.CreateTempSubdirectory("mt-hosted-").FullName, quiet: true);
+        TestGame.EmptyInput(host);
+        TestGame.EmptyInput(guest);
+        host.RunOneFrame();
+        guest.RunOneFrame();
+
+        void Enter(MushTownGame game, string mode, int port, float x)
+        {
+            var session = TestGame.Get<CharaSession>(game, "_session");
+            session.Save = new SaveData();
+            session.Save.Slots[0] = new CharaSlot { Name = mode };
+            session.Slot = 0;
+            TestGame.Call(game, "LoadBossParty");
+            TestGame.Call(game, "LoadMapData", Map);
+            var mover = TestGame.Get<PlayerMover>(game, "_mover");
+            (mover.X, mover.Y) = (x, 86);
+            TestGame.Get<NetworkSession>(game, "_network").Start(mode == "host", "127.0.0.1", _ => { }, assets, port);
+            TestGame.Call(game, "PushBuild");
+            TestGame.Call(game, "PushName");
+            TestGame.Call(game, "PushAppearance");
+            session.PendingMode = mode;
+            Call(Field(game, "_loading"), "StartRandom");
+            TestGame.Call(game, "FinishEnterGame");
+        }
+        Enter(host, "host", 0, -900);
+        var server = TestGame.Get<NetworkSession>(host, "_network").Server!;
+        Enter(guest, "join", server.Port, -230);
+
+        var world = (MobWorld)Field(server, "_mobs");
+        var mobLock = Field(server, "_mobLock");
+        int guestId = TestGame.Get<NetworkSession>(guest, "_network").Client!.PlayerId;
+        var combat = TestGame.Get<CombatSession>(guest, "_combat");
+        var chara = TestGame.Get<CharaSession>(guest, "_session").Save!.Slots[0]!;
+        TestGame.Get<CombatSession>(host, "_combat").Fighter.ReviveInvincibleMs = 600000;
+        combat.Fighter.ReviveInvincibleMs = 600000;
+
+        var clock = Stopwatch.StartNew();
+        double last = 0;
+        bool Frames(int ms, Func<bool>? until = null)
+        {
+            var end = clock.Elapsed.TotalMilliseconds + ms;
+            while (clock.Elapsed.TotalMilliseconds < end)
+            {
+                double now = clock.Elapsed.TotalMilliseconds, elapsed = now - last;
+                if (elapsed < 16.6) { Thread.Sleep(1); continue; }
+                last = now;
+                var time = new GameTime(TimeSpan.FromMilliseconds(now), TimeSpan.FromMilliseconds(elapsed));
+                host.UpdateFrame(time, () => new KeyboardState(), () => new MouseState());
+                guest.UpdateFrame(time, () => new KeyboardState(), () => new MouseState());
+                if (until?.Invoke() == true) return true;
+            }
+            return false;
+        }
+
+        Frames(500);
+        lock (mobLock) world.SummonBossBody(Map);
+        Frames(2500);
+        lock (mobLock) world.ForceBossStage2(Map);
+        Frames(500);
+        int uid;
+        lock (mobLock)
+        {
+            var fight = (BossFight)Call(world, "FightOf", Map)!;
+            fight.CancelCharge();
+            Call(world, "LowerPlatforms", Map);
+            Call(world, "DespawnFightArms", fight);
+            var phase = (Phase)Field(world, "_mobs");
+            foreach (var m in phase.Live<Mob>().Where(m => m.MobId is >= 8800111 and <= 8800116).ToList()) Call(world, "RemoveFightMob", m);
+            Call(world, "PlantStatue", fight, 8800114, -230f, -14f);
+            var cuzco = phase.Live<Mob>().Single(m => m.MobId == 8800114 && !m.Owner.Dead);
+            cuzco.Touch = 0; // its touch would start the passive second, which blocks the attack
+            uid = cuzco.Uid;
+        }
+        Frames(3000);
+        TestGame.Call(guest, "RefreshStats");
+        long max = (long)TestGame.Call(guest, "MaxHpNow")!;
+        chara.Hp = max;
+        Assert.IsFalse(combat.Fighter.Slowed, "invincible until now");
+
+        combat.Fighter.ReviveInvincibleMs = 0;
+        Assert.IsTrue(Frames(8000, until: () => combat.Fighter.Slowed), "slowed by the attack");
+        Assert.AreEqual(max - max * 10 / 100, chara.Hp);
+        Assert.IsTrue(TestGame.Get<List<AreaWarningArt>>(guest, "_areaWarnings").Any(a => a.FadesOut), "the hit picture");
+        var seen = TestGame.Get<Dictionary<int, MobArt>>(guest, "_mobs")[uid];
+        Assert.AreEqual("attack1", seen.Action);
+        Assert.AreEqual("attack1", TestGame.Get<Dictionary<int, MobArt>>(host, "_mobs")[uid].Action, "the host sees it attack");
+        TestGame.Call(guest, "ApplyHit", uid, 1L, seen.Hp - 1, false, 0L, 0, false, true, 0, false);
+        Assert.AreEqual("attack1", seen.Action, "a flinch does not cut it");
+        Assert.IsTrue(Frames(2000, until: () => seen.Action == "fly"), "once, then its flight");
+        var peer = TestGame.Get<Dictionary<int, PeerArt>>(host, "_remotes")[guestId];
+        Assert.IsTrue(Frames(1000, until: () => peer.Slowed), "the host sees him slowed");
+
+        combat.Fighter.ReverseLeftMs = Fighter.ReverseMs;
+        Assert.IsTrue(Frames(1000, until: () => peer.Reversed), "and reversed, when he is");
+    }
 }

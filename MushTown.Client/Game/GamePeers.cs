@@ -59,6 +59,7 @@ public partial class MushTownGame
         p.Blasted = e.Blasted;
         p.Stunned = e.Stunned;
         p.Slowed = e.Slowed;
+        p.Reversed = e.Reversed;
     }
 
     // Looks can beat the first State: store by player id, and repaint a peer
@@ -118,7 +119,7 @@ public partial class MushTownGame
         {
             if (_network.Client.Connected)
             {
-                _network.SendState(_mapSession.Id, _mover.X, _mover.Y, Net.ActionCode(_mover.Action), (byte)_combat.Frame, _mover.FacingRight, OwnFaded, _combat.Death.Dead, _combat.Fighter.Stunned, _combat.Fighter.Slowed, OwnBlasted); // Ethereal Form: the others draw us see-through; the statuses: the head animations
+                _network.SendState(_mapSession.Id, _mover.X, _mover.Y, Net.ActionCode(_mover.Action), (byte)_combat.Frame, _mover.FacingRight, OwnFaded, _combat.Death.Dead, _combat.Fighter.Stunned, _combat.Fighter.Slowed, OwnBlasted, _combat.Fighter.Invincible, _combat.Fighter.Reversed); // Ethereal Form: the others draw us see-through; the statuses: the head animations
                 SendPetState(); // after our State: the server places the list by it
             }
             DrainAppearances(); // before states: a new PeerArt takes its look from the table

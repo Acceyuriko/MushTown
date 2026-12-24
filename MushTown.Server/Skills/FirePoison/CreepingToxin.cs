@@ -152,6 +152,7 @@ internal sealed class ToxinPools : Component, ISummonPart
             Element = wz.Element(),
             Segments = (int)child.Value("attackCount", child.MaxLevel),
             Magic = true,
+            OnItsOwn = true, // the totem's pool blows up: not the player's own cast
             NormalPct = MobWorld.NormalPctOf(wz, Build),
             SkillList = child.SkillList, // the blast's own skillList (WZ gives the child node one)
             FinalPctOf = m => chained.Contains(m.Uid) ? -cut : 0,

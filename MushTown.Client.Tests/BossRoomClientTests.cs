@@ -303,6 +303,116 @@ public sealed class BossRoomClientTests
         Assert.IsTrue(fighter.Stunned); // how long: the status rules (PlayerStatusTests)
     }
 
+    // In an arm's hand he cannot attack: a toggle that is on (Inferno Aura) pulses nothing; let go, it pulses again (T-20261222220539).
+    [TestMethod]
+    public void Held_ATogglesPulse_IsNotSent()
+    {
+        using var game = GameInTheFightRoom();
+        var aura = TestGame.Get<IReadOnlyDictionary<int, WzSkillData>>(game, "_wzSkills")[WzSkillData.InfernoAura];
+        var drawn = TestGame.Get<SkillEffects>(game, "_effects").Fx;
+        TestGame.Call(game, "ApplyGrab", new GrabEvent(Battle, 1, 1));
+        int before = drawn.Count;
+        TestGame.Call(game, "PulseToggle", aura);
+        Assert.AreEqual(before, drawn.Count, "held: no burst, no judge");
+        TestGame.Call(game, "ApplyGrab", new GrabEvent(Battle, 0, 1));
+        TestGame.Call(game, "PulseToggle", aura);
+        Assert.IsTrue(drawn.Count > before, "free again");
+    }
+
+    // In an arm's hand he cannot leave by himself: the world map, the Boss UI's move and a quest's teleport do nothing. The room sending him out still does (T-20261222220539).
+    [TestMethod]
+    public void Held_HeCannotTravel_ButTheRoomStillSendsHimOut()
+    {
+        using var game = GameInTheFightRoom();
+        var worldMap = TestGame.Get<WorldMapWindow>(game, "_worldMapWindow");
+        void WorldMapGo()
+        {
+            typeof(WorldMapWindow).GetField("_confirmMapId", BindingFlags.NonPublic | BindingFlags.Instance)!.SetValue(worldMap, Town);
+            TestGame.Call(worldMap, "Go");
+        }
+        var quests = TestGame.Get<Dictionary<int, QuestData>>(game, "_quests");
+        var log = TestGame.Get<QuestLog>(game, "_questLog");
+        int quest = quests.Keys.Order().First(q => log.CanAccept(game.Chara!, q));
+
+        TestGame.Call(game, "ApplyGrab", new GrabEvent(Battle, 1, 1));
+        WorldMapGo();
+        game.EnterBossLobby(Zakum(game));
+        TestGame.Call(game, "TravelToQuestNpc", quest);
+        Assert.AreEqual(Battle, MapId(game), "held: none of the three takes him out");
+
+        TestGame.Call(game, "LeaveBossBattle");
+        Assert.AreEqual(Lobby, MapId(game), "the room's word");
+        Assert.AreEqual(0, TestGame.Get<int>(game, "_heldBy"));
+
+        WorldMapGo();
+        Assert.AreEqual(Town, MapId(game), "free: the world map travels");
+        game.EnterBossLobby(Zakum(game));
+        Assert.AreEqual(Lobby, MapId(game), "free: the Boss UI's move travels");
+        TestGame.Call(game, "TravelToQuestNpc", quest);
+        Assert.AreNotEqual(Lobby, MapId(game), "free: the quest teleports");
+    }
+
+    // A summon's attack1 (NormalMob) is a normal attack: it takes its share and puts its status, and starts the passive second, which blocks the next one whole
+    // (damage and status). A boss attack or skill still goes through that second (T-20261222220539, user 2026-12-24).
+    [TestMethod]
+    public void FixedHurt_ASummonsAttack_IsANormalAttack()
+    {
+        using var game = GameInTheFightRoom();
+        var combat = TestGame.Get<CombatSession>(game, "_combat");
+        var fighter = combat.Fighter;
+        TestGame.Call(game, "RefreshStats");
+        long max = (long)TestGame.Call(game, "MaxHpNow")!;
+        game.Chara!.Hp = max;
+        fighter.ReviveInvincibleMs = 2000; // active invincibility: nothing, no status
+        TestGame.Call(game, "ApplyFixedHurt", new FixedHurtEvent(Battle, 10, Status: PlayerStatus.Slow, NormalMob: 8800114));
+        Assert.AreEqual(max, game.Chara.Hp);
+        Assert.IsFalse(fighter.Slowed);
+        fighter.ReviveInvincibleMs = 0;
+
+        TestGame.Call(game, "ApplyFixedHurt", new FixedHurtEvent(Battle, 10, Status: PlayerStatus.Slow, NormalMob: 8800114));
+        long after = game.Chara.Hp;
+        Assert.AreEqual(max - max * 10 / 100, after);
+        Assert.IsTrue(fighter.Slowed);
+        Assert.IsTrue(combat.Hurt.Invincible, "the passive second");
+
+        TestGame.Call(game, "ApplyFixedHurt", new FixedHurtEvent(Battle, 10, Status: PlayerStatus.Reverse, NormalMob: 8800115));
+        Assert.AreEqual(after, game.Chara.Hp);
+        Assert.IsFalse(fighter.Reversed);
+
+        TestGame.Call(game, "ApplyFixedHurt", new FixedHurtEvent(Battle, 0, Status: PlayerStatus.Stun)); // the Boogie's cast is a skill
+        Assert.IsTrue(fighter.Stunned);
+        Assert.AreEqual(after, game.Chara.Hp);
+        TestGame.Call(game, "ApplyFixedHurt", new FixedHurtEvent(Battle, 10));
+        Assert.IsTrue(game.Chara.Hp < after, "a boss attack goes through");
+
+        combat.Hurt.Clear();
+        TestGame.Call(game, "ApplyFixedHurt", new FixedHurtEvent(Battle, 10, Status: PlayerStatus.Reverse, NormalMob: 8800115));
+        Assert.IsTrue(fighter.Reversed);
+        Assert.IsTrue(fighter.ReverseLeftMs <= Fighter.ReverseMs); // status resistance shortens it
+    }
+
+    // Reversed (the Opachu): the Right key walks him left.
+    [TestMethod]
+    public void Reverse_SwapsTheLeftAndRightKeys()
+    {
+        using var game = GameInTheFightRoom();
+        TestGame.Call(game, "LoadDollAssets", new List<int>()); // the frame step reads the body actions' times
+        TestGame.Call(game, "RefreshStats");
+        var fighter = TestGame.Get<CombatSession>(game, "_combat").Fighter;
+        var mover = TestGame.Get<PlayerMover>(game, "_mover");
+        var right = new Microsoft.Xna.Framework.Input.KeyboardState(Microsoft.Xna.Framework.Input.Keys.Right);
+        float Walk()
+        {
+            float from = mover.X;
+            for (int i = 0; i < 30; i++) TestGame.Call(game, "UpdateWorld", 1f / 60, 1000f / 60, right, false);
+            return mover.X - from;
+        }
+        Assert.IsTrue(Walk() > 0);
+        fighter.ReverseLeftMs = Fighter.ReverseMs;
+        Assert.IsTrue(Walk() < 0);
+        Assert.IsFalse(mover.FacingRight);
+    }
+
     // The last count: the other popup, and its OK goes to the lobby.
     [TestMethod]
     public void BattleMap_LastCount_OkGoesToTheLobby()

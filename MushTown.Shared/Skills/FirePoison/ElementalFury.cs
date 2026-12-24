@@ -41,7 +41,7 @@ namespace MushTown.Skills;
 [Skill(WzSkillData.ElementalFury, StatTables.FirePoisonMage, Page = 4, Slot = 2)]
 public sealed class ElementalFury : SkillDef
 {
-    public override SkillTraits Traits => SkillTraits.NeedsIfrit;
+    public override SkillTraits Traits => SkillTraits.NeedsIfrit | SkillTraits.SummonDamage;
 
     public override ExportSpec Export { get; } = new ExportSpec().ActionScript().NoHit()
         .LateVector("summon/attack2/info/range/lt", "lt", WzSkillData.Ifrit).LateVector("summon/attack2/info/range/rb", "rb", WzSkillData.Ifrit);

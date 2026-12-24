@@ -71,6 +71,7 @@ internal sealed class MeteorFall : SimComponent
     public int Attacker;
     public float CasterX;
     public float CasterY;
+    public bool OnItsOwn; // set off by a hit that was not a cast of the player's own (HitPipeline.Attack.OnItsOwn)
     public Action<MeteorFall> Due = null!;
 
     public override void Step(int ms)

@@ -61,22 +61,30 @@ public partial class MushTownGame
         return false;
     }
 
-    // A boss attack that takes a share of the max HP (FixedHurtEvent: the Zakum arms' slam and clap, the body's explosion, which also stuns): no DEF, no dodge, no shove, and Magic Guard pays none of it. Only the
-    // active invincibility (an invincible buff, or just revived in a boss room) blocks it: it goes through the passive one (the second after a touch) and starts none (HurtGuard).
+    // An attack that takes a share of the max HP (FixedHurtEvent): no DEF, no dodge, no shove, and Magic Guard pays none of it. The active invincibility (an invincible
+    // buff, or just revived in a boss room) blocks all of them, damage and status. A boss attack or skill (the Zakum arms' slam and clap, the body's explosion, the
+    // Boogie's stun) goes through the passive one (the second after a touch) and starts none (HurtGuard). A summon's attack1 (NormalMob) is a normal attack: the
+    // passive second blocks it, damage and status, and a hit starts one (user 2026-12-24).
     private void ApplyFixedHurt(FixedHurtEvent e)
     {
         var chara = _save?.Slots[_slot];
         if (chara == null || e.Map != _mapSession.Id || _combat.Death.Dead || _combat.Fighter.Invincible) return;
-        long dealt = Progression.ApplyHurt(chara, MaxHpNow() * e.Pct / 100); // not through _combat.Hurt: that would start the passive second
-        var num = TakeNumber();
-        num.Text = dealt.ToString(); num.Skin = FloatingNumber.HurtSkin;
-        num.X = _mover.X; num.Y = _mover.Y - 90;
-        if (e.Stun) _ownBlast = ShowExplosionHit(() => (_mover.X, _mover.Y - BodyCentreUp)); // only the body's explosion stuns through this event
+        bool normal = e.NormalMob != 0;
+        if (normal && _combat.Hurt.Invincible) return;
+        if (e.Pct > 0)
+        {
+            long damage = MaxHpNow() * e.Pct / 100;
+            long dealt = normal ? _combat.Hurt.Apply(chara, damage) : Progression.ApplyHurt(chara, damage);
+            var num = TakeNumber();
+            num.Text = dealt.ToString(); num.Skin = FloatingNumber.HurtSkin;
+            num.X = _mover.X; num.Y = _mover.Y - 90;
+        }
+        if (normal) ShowMinionHit(e.NormalMob);
+        if (e.Stun) _ownBlast = ShowExplosionHit(() => (_mover.X, _mover.Y - BodyCentreUp)); // only the body's explosion
         if (chara.Hp == 0) Die();
         if (e.Stun) ApplyPlayerStatus(PlayerStatus.Stun); // does nothing on the dead
+        if (e.Status is { } status) ApplyPlayerStatus(status);
     }
-
-    private List<MobFrame>? _explosionHit; // WZ 8800102 attack4/info/hit, loaded the first time it is shown
 
     private AreaWarningArt? _ownBlast;
 
@@ -88,14 +96,8 @@ public partial class MushTownGame
     // The explosion's hit on a character, at centre() wherever he goes.
     private AreaWarningArt ShowExplosionHit(Func<(float X, float Y)> centre)
     {
-        if (_explosionHit == null)
-        {
-            var art = LoadJson<UiFramesData>(Path.Combine(_assetsDir, "effect", "explosionhit.json"));
-            foreach (var frame in art.Frames) LoadTexture(frame.Image);
-            _explosionHit = art.Frames.Select(f => new MobFrame { Image = f.Image, Delay = f.Delay, OriginX = f.Ox, OriginY = f.Oy }).ToList();
-        }
         var o = new GameObject();
-        var hit = o.Add(new AreaWarningArt { Frames = _explosionHit, Follow = centre });
+        var hit = o.Add(new AreaWarningArt { Frames = EffectFrames("explosionhit"), Follow = centre }); // WZ 8800102 attack4/info/hit
         _areaWarnings.Add(hit);
         _world.AddChild(o);
         return hit;

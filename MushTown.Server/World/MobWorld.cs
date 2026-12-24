@@ -152,7 +152,10 @@ public sealed class MobWorld
         _targets = _lives.Where(m => !m.Untouchable);
         _symbols = new SymbolDrops(assetsDir);
         _pipeline = new HitPipeline(_assets.Wz, _lives, (m, rng, attacker, build) => { _mobs.Remove(m); Bury(m, rng, attacker, build); }, FlushMarks,
-            map => _maps[map].Info.BarrierArc);
+            map => _maps[map].Info.BarrierArc)
+        {
+            Struck = (m, attacker) => { if (_bossFights.TryGetValue(m.Map, out var fight)) fight.ArmStruck(m.Uid, attacker); },
+        };
     }
 
     // What the skills of MushTown.Server/Skills (their behaviors, the parts they add to a summon) read and write of the world: the object tree, the mobs that live and can be hit, this tick's players and the events they raise.
@@ -710,7 +713,12 @@ public sealed class MobWorld
                 foreach (int id in StatueMobIds)
                 {
                     var statue = _assets.Mob(id);
-                    if (statue.ReviveCount > 0) _assets.Mob(statue.Revive); // what it splits into (8800115 -> 8800116)
+                    _assets.MinionMove(id);
+                    if (statue.ReviveCount > 0) // what it splits into (8800115 -> 8800116)
+                    {
+                        _assets.Mob(statue.Revive);
+                        _assets.MinionMove(statue.Revive);
+                    }
                 }
                 _assets.Mob(BossFight.FlameMobId);
                 _assets.Mob(_assets.Mob(BossFight.FlameMobId).Revive); // the flame's second stage (8800120)
@@ -913,18 +921,28 @@ public sealed class MobWorld
     // The picture of that action on the ground at (x, y), on every screen (T-20261222220533: the Zakum body's box and rocks). Picture only, as above.
     public void PlayAreaWarning(int uid, string action, float x, float y) => Events.Raise(new AreaWarningEvent(uid, action, x, y));
 
-    // The arms' slam and clap (BossFight): first the ones that land now hit the players in their circles or rows, then a due wave or row starts.
+    // The arms' grab, slam and clap (BossFight): the grabs go first; then the slams and claps that land now hit the players in their circles or rows, then a due wave or row starts.
     private void TickArmAttacks(BossFight fight)
     {
         bool Bound(int uid) => LiveByUid(uid)!.Statuses.Has(MobStatusKind.Bind);
-        void Hit(Func<float, float, bool> inBox, int pct)
+        var living = _tickPlayers.Where(p => p.map == fight.Map && !Players.IsDead(p.id)).Select(p => (p.id, p.x, p.y)).ToList();
+        foreach (var step in fight.TickGrabs(living, Players.IsInvincible, Bound, Random.Shared))
+        {
+            if (step.Action != null) PlayMobAction(step.ArmUid, step.Action);
+            if (step.Player == 0) continue;
+            Events.Raise(new GrabEvent(fight.Map, step.Held ? step.ArmUid : 0, step.Player));
+            if (step.Dies) Events.Raise(new FixedHurtEvent(fight.Map, 100, step.Player));
+        }
+        void Hit(Func<int, float, float, bool> inBox, int pct)
         {
             foreach (var p in _tickPlayers)
-                if (p.map == fight.Map && inBox(p.x, p.y))
+                if (p.map == fight.Map && inBox(p.id, p.x, p.y))
                     Events.Raise(new FixedHurtEvent(fight.Map, pct, p.id));
         }
-        foreach (var (cx, cy) in fight.SlamHitsDue(Bound)) Hit((x, y) => BossFight.InSlamBox(cx, cy, x, y), BossFight.SlamDamagePct);
-        foreach (var (ax, ry) in fight.ClapHitsDue(Bound)) Hit((x, y) => BossFight.InClapBox(ax, ry, x, y), BossFight.ClapDamagePct);
+        // The one in an arm's hand hangs above the slam's height: only his x counts, he takes it like one on the ground (user 2026-12-24). A clap needs no such rule: claps
+        // come only under the flame of stage 1, grabs only in stage 2.
+        foreach (var (cx, cy) in fight.SlamHitsDue(Bound)) Hit((id, x, y) => BossFight.InSlamBox(cx, cy, x, fight.Holds(id) ? cy : y), BossFight.SlamDamagePct);
+        foreach (var (ax, ry) in fight.ClapHitsDue(Bound)) Hit((_, x, y) => BossFight.InClapBox(ax, ry, x, y), BossFight.ClapDamagePct);
         foreach (int uid in fight.SlamWaveDue(Bound, Random.Shared)) PlayMobAction(uid, "skill1");
         if (fight.ClapDue(Bound, Random.Shared) is var arm and not 0) PlayMobAction(arm, "skill3");
     }
@@ -1015,6 +1033,7 @@ public sealed class MobWorld
         statue.Aggro = int.MaxValue;
         statue.FacingRight = false; // the frames face left; snapshots carry this facing
         AddMob(statue);
+        if (_assets.MinionMove(mobId) is { } move) statue.Owner.Add(new MinionBrain { World = this, Mob = statue, Move = move });
         fight.AddStatue(statue.Uid);
         FightSpawn(statue);
     }
@@ -1396,8 +1415,9 @@ public sealed class MobWorld
     // One WZ cast on the chosen mobs: one attack of the hit pipeline (a skill hit and, with a dot, the DoT put on the mobs it leaves alive). A skill may stun or bind the mobs it hits (SkillBehavior.Stun, SkillBehavior.Bind).
     // A fire hit may start Ignite's wall (IgniteServer, a hit listener).
     internal List<Hit> ResolveWz(List<Mob> targets, int map, Random rng, Build build, WzSkillData wz, AttackElement element, int segments, int pct,
-        int attacker, Dot? dot, float casterX, float casterY, Func<Mob, double>? finalPctOf = null)
+        int attacker, Dot? dot, float casterX, float casterY, Func<Mob, double>? finalPctOf = null, bool onItsOwn = false)
     {
+        onItsOwn |= Has(wz, SkillTraits.SummonDamage) || Has(wz, SkillTraits.Toggle); // a switched-on skill (Inferno Aura) pulses by itself too
         var behavior = ServerSkills.Default.Find(wz.SkillId);
         var (stunProp, stunMs) = behavior?.Stun(wz) ?? (0, 0);
         var (bindProp, bindMs) = behavior?.Bind(wz) ?? (0, 0);
@@ -1418,6 +1438,7 @@ public sealed class MobWorld
             BindMs = bindMs,
             IedPct = wz.Common.ContainsKey("ignoreMobpdpR") ? (int)wz.Value("ignoreMobpdpR", build) : 0,
             SkillList = wz.SkillList,
+            OnItsOwn = onItsOwn,
             FinalPctOf = finalPctOf,
             Map = map,
             CasterX = casterX,
@@ -1438,6 +1459,7 @@ public sealed class MobWorld
             CasterY = casterY,
             Targets = targets,
             Hits = hits,
+            OnItsOwn = onItsOwn,
         });
         return hits;
     }

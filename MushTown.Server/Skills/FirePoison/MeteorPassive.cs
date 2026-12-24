@@ -28,10 +28,10 @@ internal sealed class MeteorPassiveServer : SkillBehavior, IHitListener
     {
         if (h.Build.Passive(MeteorPassive.Prop) <= 0 || h.Wz.SkillId == WzSkillData.MeteorShower || h.Wz.SkillId == WzSkillData.MeteorPassive || h.NoHitTriggers) return;
         foreach (var m in h.Targets)
-            if (m.Hp > 0 && h.Rng.NextDouble() * 100 < h.Build.Passive(MeteorPassive.Prop)) StartFall(h.World, m, h.Rng, h.Build, h.Attacker, h.CasterX, h.CasterY);
+            if (m.Hp > 0 && h.Rng.NextDouble() * 100 < h.Build.Passive(MeteorPassive.Prop)) StartFall(h.World, m, h.Rng, h.Build, h.Attacker, h.CasterX, h.CasterY, h.OnItsOwn);
     }
 
-    private static void StartFall(MobWorld w, Mob m, Random rng, Build build, int attacker, float casterX, float casterY)
+    private static void StartFall(MobWorld w, Mob m, Random rng, Build build, int attacker, float casterX, float casterY, bool onItsOwn)
     {
         var passive = w.Wz(WzSkillData.MeteorPassive); // loaded in the cast (Needs)
         int variant = rng.Next(WzSkillData.MeteorDrops);
@@ -47,6 +47,7 @@ internal sealed class MeteorPassiveServer : SkillBehavior, IHitListener
             Attacker = attacker,
             CasterX = casterX,
             CasterY = casterY,
+            OnItsOwn = onItsOwn,
             Due = d => Lands(w, d),
         });
     }
@@ -55,7 +56,7 @@ internal sealed class MeteorPassiveServer : SkillBehavior, IHitListener
     {
         var mob = w.Lives.FirstOrDefault(m => m.Uid == d.Uid && m.Map == d.Map);
         if (mob == null) return;
-        foreach (var h in w.ResolveWz(new List<Mob> { mob }, d.Map, d.Rng, d.Build, w.Wz(WzSkillData.MeteorPassive), AttackElement.Fire, 1, d.Pct, d.Attacker, null, d.CasterX, d.CasterY))
+        foreach (var h in w.ResolveWz(new List<Mob> { mob }, d.Map, d.Rng, d.Build, w.Wz(WzSkillData.MeteorPassive), AttackElement.Fire, 1, d.Pct, d.Attacker, null, d.CasterX, d.CasterY, onItsOwn: d.OnItsOwn))
             w.Strikes.Add((h, d.Attacker));
     }
 }

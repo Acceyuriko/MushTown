@@ -88,6 +88,26 @@ public partial class FirePoisonCombatTests
         CollectionAssert.AreEqual(new[] { 330, 390, 450, 450 }, Enumerable.Range(0, 4).Select(done => ChainPoison.Pct(330, 60, 3, done)).ToArray(), "z 3: the third layer is the last");
     }
 
+    // Only the cast's own hit (and the meteor it sets off) is a hit of the player: a Zakum arm lets go of its held one for it. The timed explosions, the additional one, and the meteors
+    // they set off are not (T-20261222220539, user 2026-12-24).
+    [TestMethod]
+    public void Chain_OnlyTheCastsOwnHit_IsStruck_NotItsExplosions()
+    {
+        using var assets = new TempAssets();
+        assets.AddWzSkill(MeteorPassiveData());
+        var world = ChainWorld(assets, 17, 50);
+        var struck = new List<(int T, int Attacker)>();
+        var log = new ChainLog();
+        typeof(HitPipeline).GetProperty(nameof(HitPipeline.Struck))!.SetValue(world.Pipeline, (Action<Mob, int>)((_, attacker) => struck.Add((log.Now, attacker))));
+        CastChain(world, ChainAt(30).WithPassive(MeteorPassive.Prop, 100));
+        log.Run(world, 40_000);
+        Assert.IsTrue(log.Events.Count(e => e.Event.Blast == 1) > 1, "it exploded on the beat");
+        Assert.AreEqual(1, log.Events.Count(e => e.Event.Blast == 2), "and once more at the end");
+        Assert.IsTrue(log.Hits.Count(h => h.Hit.Skill == WzSkillData.MeteorPassive) > 1, "the explosions set off meteors too");
+        Assert.AreEqual(2, struck.Count, "the cast and its meteor: " + string.Join(" ", struck));
+        Assert.IsTrue(struck.All(s => s.Attacker == 1));
+    }
+
     // The cast: the generic box round the caster judges at the attack frame (360 ms and a tick), the 2 nearest mobs take 4 hits each, the third takes none; each of the 2 is poisoned with 1 layer.
     [TestMethod]
     public void Chain_Cast_TwoNearestMobs_4Hits_Poisoned_NoHitBefore()

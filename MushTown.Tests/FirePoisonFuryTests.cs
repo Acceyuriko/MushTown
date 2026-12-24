@@ -69,7 +69,7 @@ public partial class FirePoisonCombatTests
         var data = FuryData();
         Assert.AreEqual((208.0, 280.0, 440.0), (data.Value("damage", FuryAt(1)), data.Value("damage", FuryAt(10)), data.Value("damage", FuryAt(30))));
         Assert.AreEqual((1000.0, 60.0, 6.0, 12.0, 3.0, 0.6, 600.0), (data.Value("mpCon", 30), data.Value("cooltime", 30), data.Value("attackCount", 30), data.Value("mobCount", 30), data.Value("y", 30), data.Value("t", 30), data.Value("x", 30)));
-        Assert.AreEqual(SkillTraits.NeedsIfrit, SkillRegistry.Default.Find(Fury)!.Traits);
+        Assert.AreEqual(SkillTraits.NeedsIfrit | SkillTraits.SummonDamage, SkillRegistry.Default.Find(Fury)!.Traits);
         Assert.IsFalse(data.IsSingleTarget, "it has a box");
     }
 

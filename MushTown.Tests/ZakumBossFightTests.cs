@@ -1970,6 +1970,433 @@ public sealed class ZakumBossFightTests
         return waves;
     }
 
+    // The arm grab (T-20261222220539). A stage-2 fight with arm 1 back and shaped (uid 200, at 10/86: its box is x -334..-124, y 46..86).
+    private static BossFight GrabFight()
+    {
+        var fight = SlamFight();
+        for (int i = 0; i < 8; i++) fight.ArmDown(i);
+        Assert.IsTrue(fight.SettleArmDeaths());
+        fight.ArmRegenerated(0, 200);
+        fight.TickClock(BossFight.RegenPlayMs);
+        return fight;
+    }
+
+    // Runs the grabs alone in 100 ms steps; At is the time since this call started.
+    private static List<(int At, BossFight.GrabStep Step)> Grabs(BossFight fight, int ms, List<(int Id, float X, float Y)> living, Func<int, bool>? invincible = null, Func<int, bool>? bound = null)
+    {
+        var rng = new Random(7);
+        var steps = new List<(int At, BossFight.GrabStep Step)>();
+        for (int at = 0; at < ms; at += 100)
+        {
+            foreach (var step in fight.TickGrabs(living, invincible ?? (_ => false), bound ?? (_ => false), rng)) steps.Add((at, step));
+            fight.TickClock(100);
+        }
+        return steps;
+    }
+
+    private static readonly List<(int Id, float X, float Y)> OneInTheBox = new() { (1, -230, 86), (2, -600, 86) };
+
+    [TestMethod]
+    [DataRow(0, -334, 86, true)]
+    [DataRow(0, -335, 86, false)]
+    [DataRow(0, -124, 46, true)]
+    [DataRow(0, -123, 86, false)]
+    [DataRow(0, -230, 45, false)]
+    [DataRow(0, -230, 87, false)]
+    [DataRow(4, 144, 86, true)]
+    [DataRow(4, 354, 46, true)]
+    [DataRow(4, 355, 86, false)]
+    [DataRow(4, -230, 86, false)]
+    public void Grab_Box(int slot, int x, int y, bool inside) => Assert.AreEqual(inside, BossFight.InGrabBox(slot, 10, 86, x, y));
+
+    [TestMethod]
+    public void Grab_CatchesAfterTheReachStarts_HoldsAndKillsAfter20s_ThenComesBack()
+    {
+        var steps = Grabs(GrabFight(), 21000, OneInTheBox);
+        CollectionAssert.AreEqual(new (int, BossFight.GrabStep)[]
+        {
+            (0, new(200, "attack1")),
+            (500, new(200, null, 1, Held: true)),
+            (1400, new(200, "holdStand")), // 1333 ms, on the next 100 ms step
+            (20500, new(200, "holdFail", 1, Dies: true)),
+        }, steps);
+    }
+
+    // A teammate's hit on the holding arm lets him go (the held one's own never does); the next reach is 20 s after the last one started.
+    [TestMethod]
+    public void Grab_ATeammatesHitOnTheArmLetsGo_AndTheCooldownHolds()
+    {
+        var fight = GrabFight();
+        Grabs(fight, 2000, OneInTheBox);
+        fight.ArmStruck(200, 1); // the held one himself
+        Assert.AreEqual(0, Grabs(fight, 100, OneInTheBox).Count);
+        fight.ArmStruck(201, 2); // another arm
+        Assert.AreEqual(0, Grabs(fight, 100, OneInTheBox).Count);
+        fight.ArmStruck(200, 2);
+        CollectionAssert.AreEqual(new (int, BossFight.GrabStep)[] { (0, new(200, "holdFail", 1)) }, Grabs(fight, 100, OneInTheBox));
+        var later = Grabs(fight, 18500, OneInTheBox); // 2.3 s .. 20.8 s after the reach started
+        CollectionAssert.AreEqual(new (int, BossFight.GrabStep)[] { (17700, new(200, "attack1")), (18200, new(200, null, 1, Held: true)) }, later);
+    }
+
+    // A hit from before the catch does not count: the arm was holding nobody then.
+    [TestMethod]
+    public void Grab_AHitBeforeTheCatch_DoesNotFreeTheOneCaughtAfter()
+    {
+        var fight = GrabFight();
+        Grabs(fight, 100, OneInTheBox);
+        fight.ArmStruck(200, 2);
+        Assert.IsTrue(Grabs(fight, 1000, OneInTheBox).All(s => s.Step.Action != "holdFail"));
+    }
+
+    // At most one player is held: while an arm reaches or holds, no other arm reaches. When he is freed, the next one may.
+    [TestMethod]
+    public void Grab_AtMostOneHeld()
+    {
+        var fight = GrabFight();
+        fight.ArmRegenerated(4, 201); // Arm 5: its box is the right side
+        fight.TickClock(BossFight.RegenPlayMs);
+        var both = new List<(int Id, float X, float Y)> { (1, -230, 86), (2, 250, 86) };
+        var steps = Grabs(fight, 5000, both);
+        Assert.IsTrue(steps.All(s => s.Step.ArmUid == 200), "the other arm stays still");
+        Assert.AreEqual(1, steps.Count(s => s.Step.Held));
+        fight.ArmStruck(200, 2);
+        CollectionAssert.AreEqual(new (int, BossFight.GrabStep)[] { (0, new(200, "holdFail", 1)), (0, new(201, "attack1")) }, Grabs(fight, 100, both));
+    }
+
+    [TestMethod]
+    public void Grab_TheHeldOneDeadOrGone_OrTheArmGone_LetsGo()
+    {
+        var fight = GrabFight();
+        Grabs(fight, 1000, OneInTheBox);
+        CollectionAssert.AreEqual(new (int, BossFight.GrabStep)[] { (0, new(200, "holdFail", 1)) }, Grabs(fight, 100, new() { (2, -600, 86) }));
+
+        fight = GrabFight();
+        Grabs(fight, 1000, OneInTheBox);
+        fight.ArmDown(0);
+        CollectionAssert.AreEqual(new (int, BossFight.GrabStep)[] { (0, new(200, null, 1)) }, Grabs(fight, 1000, OneInTheBox));
+    }
+
+    [TestMethod]
+    public void Grab_NeverAlone_NorTheInvincible_NorWithABoundArm_NorOutOfStage2()
+    {
+        Assert.AreEqual(0, Grabs(GrabFight(), 3000, new() { (1, -230, 86) }).Count, "one living player");
+        Assert.AreEqual(0, Grabs(GrabFight(), 3000, OneInTheBox, invincible: id => id == 1).Count, "invincible");
+        Assert.AreEqual(0, Grabs(GrabFight(), 3000, OneInTheBox, bound: _ => true).Count, "bound");
+        var first = SlamFight(); // stage 1
+        CollectionAssert.AreEqual(Array.Empty<(int, BossFight.GrabStep)>(), Grabs(first, 3000, OneInTheBox));
+    }
+
+    // He left the box before the catch: the arm comes back empty when its reach is over.
+    [TestMethod]
+    public void Grab_NobodyThereAtTheCatch_ComesBackEmpty()
+    {
+        var fight = GrabFight();
+        Grabs(fight, 100, OneInTheBox);
+        CollectionAssert.AreEqual(new (int, BossFight.GrabStep)[] { (1300, new(200, "holdFail")) },
+            Grabs(fight, 3000, new() { (1, 0, 86), (2, -600, 86) }));
+    }
+
+    // A grabbing arm starts no slam; it slams again when it is back.
+    [TestMethod]
+    public void Grab_TheArmStartsNoSlamMeanwhile()
+    {
+        var fight = GrabFight();
+        Grabs(fight, 100, OneInTheBox);
+        Assert.AreEqual(0, Waves(fight, 10000).Count, "the only arm has the grab running");
+        fight.ArmDown(0);
+        Grabs(fight, 100, OneInTheBox);
+        fight.ArmRegenerated(0, 201);
+        fight.TickClock(BossFight.RegenPlayMs);
+        Assert.AreEqual(1, Waves(fight, 100).Count);
+        Assert.AreEqual(0, Grabs(fight, 100, OneInTheBox).Count, "in its slam: no reach");
+    }
+
+    // In the world: the arm a charge brought takes one of two players; only he is told, and he dies 20 s later. Alone, or invincible, nobody is taken.
+    [TestMethod]
+    [DataRow(2, false, true)]
+    [DataRow(1, false, false)]
+    [DataRow(2, true, false)]
+    public void World_GrabTellsTheHeldOne(int count, bool invincible, bool grabbed)
+    {
+        using var assets = ZakumAssets();
+        var (world, body) = ArrivedFight(assets);
+        var players = new List<(int id, int map, float x, float y)> { (1, Battle, -230, 86), (2, Battle, -900, 86) }.Take(count).ToList();
+        foreach (var p in players) world.Players.SetPos(p.id, p.map, p.x, p.y, false);
+        world.Players.SetInvincible(1, invincible);
+        world.ForceBossStage2(Battle);
+        world.Tick(100, players); // the first charge: two arms come back
+        var fight = world.FightOf(Battle)!;
+        fight.CancelCharge(); // no explosion in this test
+        // exactly arm 1 (a grab arm) stands, whichever two the charge brought
+        foreach (var arm in world.Lives.Where(m => m.MobId is >= 8800103 and <= 8800110).ToList()) KillAt(world, arm);
+        typeof(MobWorld).GetMethod("RegenArm", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)!.Invoke(world, new object[] { fight, 0, 1 });
+        int uid = fight.ArmUidOf(0);
+        var grabs = new List<GrabEvent>();
+        var hurts = new List<FixedHurtEvent>();
+        for (int i = 0; i < 230; i++)
+        {
+            world.Tick(100, players);
+            grabs.AddRange(world.Events.Take<GrabEvent>());
+            hurts.AddRange(world.Events.Take<FixedHurtEvent>().Cast<FixedHurtEvent>().Where(h => h.Owner == 1 && h.Pct == 100));
+        }
+        if (!grabbed)
+        {
+            Assert.AreEqual(0, grabs.Count);
+            return;
+        }
+        CollectionAssert.AreEqual(new[] { new GrabEvent(Battle, uid, 1), new GrabEvent(Battle, 0, 1) }, grabs.Take(2).ToList());
+        Assert.IsTrue(hurts.Count > 0);
+    }
+
+    // In the world: the held one's own swing and a DoT tick leave him in the hand; a teammate's swing on the arm lets him go.
+    [TestMethod]
+    public void World_OnlyATeammatesSwingFreesTheHeldOne()
+    {
+        using var assets = ZakumAssets();
+        assets.AddWzSkill(FirePoisonCombatTests.InfernoData());
+        var (world, _) = ArrivedFight(assets);
+        var players = new List<(int id, int map, float x, float y)> { (1, Battle, -230, 86), (2, Battle, -900, 86) };
+        foreach (var p in players) world.Players.SetPos(p.id, p.map, p.x, p.y, false);
+        world.ForceBossStage2(Battle);
+        world.Tick(100, players);
+        var fight = world.FightOf(Battle)!;
+        fight.CancelCharge();
+        foreach (var standing in world.Lives.Where(m => m.MobId is >= 8800103 and <= 8800110).ToList()) KillAt(world, standing);
+        typeof(MobWorld).GetMethod("RegenArm", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)!.Invoke(world, new object[] { fight, 0, 1 });
+        int uid = fight.ArmUidOf(0);
+        var grabs = new List<GrabEvent>();
+        void Ticks(int n)
+        {
+            for (int i = 0; i < n; i++)
+            {
+                world.Tick(100, players);
+                grabs.AddRange(world.Events.Take<GrabEvent>());
+            }
+        }
+        for (int i = 0; i < 60 && grabs.Count == 0; i++) Ticks(1);
+        CollectionAssert.AreEqual(new[] { new GrabEvent(Battle, uid, 1) }, grabs);
+        var arm = world.Lives.Single(m => m.Uid == uid);
+        void Swing(int attacker) =>
+            Assert.IsTrue(world.Strike(Battle, arm.X, arm.Y, arm.X >= 10, new Random(7), Progression.Beginner, attacker: attacker).Any(h => h.Uid == uid), "the swing hits the arm");
+
+        Swing(1);
+        Ticks(3);
+        Assert.AreEqual(1, grabs.Count, "his own swing");
+        var pulse = world.SkillStrike(Battle, arm.X, arm.Y, arm.X >= 10, new Random(7), Progression.Beginner, WzSkillData.InfernoAura, 400, attacker: 2);
+        Assert.IsTrue(pulse.Any(h => h.Uid == uid), "the aura's pulse hits the arm");
+        Ticks(3);
+        Assert.AreEqual(1, grabs.Count, "a teammate's switched-on Inferno Aura pulses by itself");
+        Swing(2);
+        Ticks(1);
+        Assert.AreEqual(new GrabEvent(Battle, 0, 1), grabs[^1]);
+    }
+
+    // In the world: a slam of another arm hits the held one by his x alone (he hangs above its height); one off to the side is not hit.
+    [TestMethod]
+    public void World_TheHeldOneTakesASlam_ByHisXAlone()
+    {
+        using var assets = ZakumAssets();
+        var (world, _) = ArrivedFight(assets);
+        var players = new List<(int id, int map, float x, float y)> { (1, Battle, -230, 86), (2, Battle, -900, 86) };
+        foreach (var p in players) world.Players.SetPos(p.id, p.map, p.x, p.y, false);
+        world.ForceBossStage2(Battle);
+        world.Tick(100, players);
+        var fight = world.FightOf(Battle)!;
+        fight.CancelCharge();
+        foreach (var standing in world.Lives.Where(m => m.MobId is >= 8800103 and <= 8800110).ToList()) KillAt(world, standing);
+        var regen = typeof(MobWorld).GetMethod("RegenArm", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)!;
+        regen.Invoke(world, new object[] { fight, 0, 1 });
+        var grabs = new List<GrabEvent>();
+        for (int i = 0; i < 60 && grabs.Count == 0; i++)
+        {
+            world.Tick(100, players);
+            grabs.AddRange(world.Events.Take<GrabEvent>());
+        }
+        Assert.AreEqual(1, grabs.Single().Owner);
+
+        regen.Invoke(world, new object[] { fight, 7, 1 }); // the second arm: it slams, the holding one does not
+        float circle = world.Lives.Single(m => m.Uid == fight.ArmUidOf(7)).X + BossFight.SlamCircleX(7);
+        players[0] = (1, Battle, circle, -140); // in the hand's height, over the circle
+        players[1] = (2, Battle, circle, -140); // the same place, not held
+        world.Events.Take<FixedHurtEvent>().Count();
+        var hurts = new List<FixedHurtEvent>();
+        for (int i = 0; i < 80 && hurts.Count == 0; i++)
+        {
+            world.Tick(100, players);
+            hurts.AddRange(world.Events.Take<FixedHurtEvent>());
+        }
+        CollectionAssert.AreEqual(new[] { new FixedHurtEvent(Battle, BossFight.SlamDamagePct, 1) }, hurts);
+    }
+
+    // The local world's player has id 0, which is also "no one" in a hand: nobody holds him, so a slam still reads his height.
+    [TestMethod]
+    public void World_ThePlayerWithIdZero_IsNotHeld_SlamReadsHisHeight()
+    {
+        using var assets = ZakumAssets();
+        var (world, _) = ArrivedFight(assets);
+        var players = new List<(int id, int map, float x, float y)> { (0, Battle, -900, 86) };
+        world.ForceBossStage2(Battle);
+        world.Tick(100, players);
+        var fight = world.FightOf(Battle)!;
+        fight.CancelCharge();
+        foreach (var standing in world.Lives.Where(m => m.MobId is >= 8800103 and <= 8800110).ToList()) KillAt(world, standing);
+        typeof(MobWorld).GetMethod("RegenArm", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)!.Invoke(world, new object[] { fight, 7, 1 });
+        float circle = world.Lives.Single(m => m.Uid == fight.ArmUidOf(7)).X + BossFight.SlamCircleX(7);
+        world.Events.Take<FixedHurtEvent>().Count();
+        List<FixedHurtEvent> Hurts(float y)
+        {
+            players[0] = (0, Battle, circle, y);
+            var hurts = new List<FixedHurtEvent>();
+            for (int i = 0; i < 80; i++)
+            {
+                world.Tick(100, players);
+                hurts.AddRange(world.Events.Take<FixedHurtEvent>());
+            }
+            return hurts;
+        }
+        Assert.IsFalse(fight.Holds(0));
+        Assert.AreEqual(0, Hurts(-140).Count, "up in the air over the circle");
+        CollectionAssert.Contains(Hurts(86), new FixedHurtEvent(Battle, BossFight.SlamDamagePct, 0), "the control: on the floor he is hit");
+    }
+
+    // The attacks of the summons, from the exported WZ data of the repo (skips without assets/).
+    [TestMethod]
+    public void MinionMove_ReadsTheWzAttacks()
+    {
+        DirectoryInfo? d = new(AppContext.BaseDirectory);
+        while (d != null && !File.Exists(Path.Combine(d.FullName, "assets", "mobskill.json"))) d = d.Parent;
+        if (d == null) Assert.Inconclusive("no exported assets above the test output: run `zakum` first");
+        var server = new ServerAssets(Path.Combine(d!.FullName, "assets"));
+        MinionMove Of(int mob) => server.MinionMove(mob)!;
+        (string, int, int, int, int, PlayerStatus?, int) Numbers(MinionMove m) => (m.Action, m.DurationMs, m.JudgeMs, m.CooldownMs, m.Pct, m.Status, m.Prop);
+
+        Assert.AreEqual(("attack1", 1600, 1060, 2600, 10, null, 0), Numbers(Of(8800113))); // the next one 1 s after the animation
+        Assert.AreEqual(("attack1", 1600, 1060, 2600, 10, PlayerStatus.Slow, 100), Numbers(Of(8800114)));
+        Assert.AreEqual(("attack1", 1500, 600, 2500, 10, PlayerStatus.Reverse, 8), Numbers(Of(8800115)));
+        Assert.AreEqual(("skill1", 900, 900, 60000, 0, PlayerStatus.Stun, 50), Numbers(Of(8800111)));
+        Assert.AreEqual((8800113, 0), (Of(8800113).NormalMob, Of(8800111).NormalMob));
+        Assert.IsNull(server.MinionMove(8800112));
+        Assert.IsNull(server.MinionMove(8800116)); // the Pachu blows itself up: not this attack
+
+        Assert.IsTrue(Of(8800113).Reaches(-29 - 280, -130));
+        Assert.IsFalse(Of(8800113).Reaches(-29 - 281, -130));
+        Assert.IsTrue(Of(8800114).Reaches(-58, -145 + 280));
+        Assert.IsTrue(Of(8800111).Reaches(300, -120));
+        Assert.IsFalse(Of(8800111).Reaches(0, 121));
+    }
+
+    // The Zakum set with the Cuzco's and the Boogie's attacks (the WZ numbers; the Boogie's chance raised to 100 so the stun is sure).
+    private static TempAssets MinionAssets()
+    {
+        var assets = ZakumAssets();
+        string Action(string name, int delay) => "{\"Name\":\"" + name + "\",\"Frames\":[{\"Image\":\"\",\"Delay\":" + delay + "}]}";
+        File.WriteAllText(Path.Combine(assets.Dir, "mob", "8800114.json"),
+            """{"MobId":8800114,"MaxHp":1000000000,"Boss":true,"Speed":120,"Attacks":[{"Index":0,"Action":1,"FixDamR":10,"Disease":126,"Level":18,"AttackAfter":1060,"Range":{"SpX":-58,"SpY":-145,"R":280}}],"Actions":[""" +
+            Action("fly", 800) + "," + Action("attack1", 1600) + "]}");
+        File.WriteAllText(Path.Combine(assets.Dir, "mob", "8800111.json"),
+            """{"MobId":8800111,"MaxHp":1000000000,"Boss":true,"Speed":100,"Skills":[{"Skill":123,"Level":1,"Action":1}],"Actions":[""" +
+            Action("stand", 880) + "," + Action("skill1", 900) + "]}");
+        File.WriteAllText(Path.Combine(assets.Dir, "mobskill.json"),
+            """{"Skills":[{"SkillId":123,"Level":1,"Interval":60,"Time":3,"Prop":100,"LtX":-300,"LtY":-120,"RbX":300,"RbY":120},{"SkillId":126,"Level":18,"Time":4,"Prop":100}]}""");
+        return assets;
+    }
+
+    // Stage 2 with its ten summons planted and no explosion; one player at the body's feet.
+    private static (MobWorld world, List<(int id, int map, float x, float y)> players) MinionFight(TempAssets assets)
+    {
+        var (world, body) = ArrivedFight(assets);
+        for (int id = 8800103; id <= 8800110; id++)
+            KillAt(world, world.Lives.Single(m => m.MobId == id));
+        world.Tick(100, new()); // the charge starts: the summons
+        world.FightOf(Battle)!.CancelCharge();
+        world.Events.Take<FixedHurtEvent>();
+        world.Events.Take<MobActionEvent>();
+        return (world, new() { (1, Battle, body.X, body.Y) });
+    }
+
+    // Ticks and records, per tick (1 = the first), the summons' actions and the hits of their attacks (the arms slam on their own clock: left out).
+    private static (List<(int At, MobActionEvent Event)> Actions, List<(int At, FixedHurtEvent Event)> Hits) MinionTicks(MobWorld world, int ticks, List<(int id, int map, float x, float y)> players)
+    {
+        var actions = new List<(int, MobActionEvent)>();
+        var hits = new List<(int, FixedHurtEvent)>();
+        for (int at = 1; at <= ticks; at++)
+        {
+            world.Tick(100, players);
+            actions.AddRange(world.Events.Take<MobActionEvent>().Where(a => world.Lives.Any(m => m.Uid == a.Uid && m.MobId is >= 8800111 and <= 8800115)).Select(a => (at, a)));
+            hits.AddRange(world.Events.Take<FixedHurtEvent>().Where(h => h.NormalMob != 0 || h.Status != null).Select(h => (at, h)));
+        }
+        return (actions, hits);
+    }
+
+    [TestMethod]
+    public void Minions_AttackWhenReady_HitAfterTheWzDelay_AndAgainASecondAfterTheAnimation()
+    {
+        using var assets = MinionAssets();
+        var (world, players) = MinionFight(assets);
+        var cuzco = world.Lives.First(m => m.MobId == 8800114);
+        var (actions, hits) = MinionTicks(world, 11, players);
+        var at = (cuzco.X, cuzco.Y);
+        Assert.AreEqual(1, actions.Count(a => a.Event.Uid == cuzco.Uid && a.At == 1 && a.Event.Action == "attack1"));
+        Assert.AreEqual(0, hits.Count(h => h.Event.NormalMob == 8800114), "1000 ms in: not yet");
+        (_, hits) = MinionTicks(world, 1, players);
+        Assert.AreEqual(at, (cuzco.X, cuzco.Y), "it stands while it attacks");
+        CollectionAssert.AreEqual(new[] { new FixedHurtEvent(Battle, 10, 1, Status: PlayerStatus.Slow, NormalMob: 8800114), new FixedHurtEvent(Battle, 10, 1, Status: PlayerStatus.Slow, NormalMob: 8800114) },
+            hits.Select(h => h.Event).Where(h => h.NormalMob == 8800114).ToList(), "the two Cuzco");
+        (actions, _) = MinionTicks(world, 14, players); // ticks 13..26: the animation ends on tick 17, and 1 s goes by
+        Assert.AreEqual(0, actions.Count(a => a.Event.Uid == cuzco.Uid));
+        (actions, _) = MinionTicks(world, 1, players);
+        Assert.AreEqual(1, actions.Count(a => a.Event.Uid == cuzco.Uid), "again 1 s after the animation");
+    }
+
+    // The Boogie's stun is a skill: no damage, no NormalMob, and the next one comes after WZ interval 60 s.
+    [TestMethod]
+    public void Minions_TheBoogieStuns_EverySixtySeconds()
+    {
+        using var assets = MinionAssets();
+        var (world, players) = MinionFight(assets);
+        var boogies = world.Lives.Where(m => m.MobId == 8800111).Select(m => m.Uid).ToHashSet(); // the next charge brings more: these two only
+        var (actions, hits) = MinionTicks(world, 599, players);
+        CollectionAssert.AreEqual(new[] { new FixedHurtEvent(Battle, 0, 1, Status: PlayerStatus.Stun), new FixedHurtEvent(Battle, 0, 1, Status: PlayerStatus.Stun) },
+            hits.Where(h => h.At <= 20 && h.Event.NormalMob == 0).Select(h => h.Event).ToList(), "the two Boogie, once each");
+        Assert.AreEqual(2, actions.Count(a => boogies.Contains(a.Event.Uid)));
+        (actions, _) = MinionTicks(world, 20, players);
+        Assert.AreEqual(2, actions.Count(a => boogies.Contains(a.Event.Uid)), "again 60 s after the start");
+    }
+
+    [TestMethod]
+    public void Minions_NothingWithNoLivingPlayerInRange_AndAStunDropsTheBlow()
+    {
+        using var assets = MinionAssets();
+        var (world, players) = MinionFight(assets);
+        var far = new List<(int id, int map, float x, float y)> { (1, Battle, players[0].x + 5000, players[0].y) };
+        Assert.AreEqual(0, MinionTicks(world, 20, far).Actions.Count);
+        world.SetDead(1, true);
+        foreach (var m in world.Lives.Where(m => m.MobId is >= 8800111 and <= 8800115)) (m.X, m.Y) = (players[0].x, players[0].y);
+        Assert.AreEqual(0, MinionTicks(world, 20, players).Actions.Count, "the dead are no target");
+        world.SetDead(1, false);
+
+        var (actions, _) = MinionTicks(world, 5, players);
+        Assert.IsTrue(actions.Count > 0);
+        foreach (var m in world.Lives.Where(m => m.MobId is >= 8800111 and <= 8800115)) m.Statuses.Add(MobStatusKind.Stun, WzSkillData.FlameHaze, 3000);
+        var after = MinionTicks(world, 29, players);
+        Assert.AreEqual(0, after.Hits.Count, "the blows not yet struck are gone");
+        Assert.AreEqual(0, after.Actions.Count, "a stunned summon starts nothing");
+    }
+
+    // A summon that dies after its attack started and before the judge moment hits nobody.
+    [TestMethod]
+    public void Minions_OneThatDiesBeforeTheBlow_HitsNobody()
+    {
+        using var assets = MinionAssets();
+        var (world, players) = MinionFight(assets);
+        var cuzco = world.Lives.Where(m => m.MobId == 8800114).ToList();
+        var (actions, _) = MinionTicks(world, 5, players);
+        Assert.AreEqual(2, actions.Count(a => cuzco.Any(m => m.Uid == a.Event.Uid)), "both Cuzco have started");
+        foreach (var m in cuzco) KillAt(world, m);
+        var (_, hits) = MinionTicks(world, 20, players);
+        Assert.AreEqual(0, hits.Count(h => h.Event.NormalMob == 8800114));
+    }
+
     // The floor and one side platform (layer 5), for the drops (T-20261222214403).
     private const string Ledge = """[{"X1":-1000,"Y1":86,"X2":1000,"Y2":86,"Layer":0},{"X1":300,"Y1":-19,"X2":589,"Y2":-19,"Layer":5}]""";
 

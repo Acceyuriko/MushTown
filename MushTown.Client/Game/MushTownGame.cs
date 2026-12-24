@@ -638,7 +638,7 @@ public partial class MushTownGame : Game
 
         // Held keys repeat; the portal and the ladder leap/drop-through are
         // one-shot presses.
-        bool stunned = _combat.Fighter.Stunned; // no walk, turn, jump, ladder, portal, attack or skill
+        bool stunned = CannotAct; // no walk, turn, jump, ladder, portal, attack or skill
         bool alt = !blocked && !stunned && _hud.Input.Down(HotkeyAction.Jump);
         bool freshAlt = alt && _hud.Input.Fresh(HotkeyAction.Jump);
         bool up = !stunned && kb.IsKeyDown(Keys.Up);
@@ -650,11 +650,12 @@ public partial class MushTownGame : Game
         // takes the keys, so Z does not pick a drop up there. Releasing Z
         // lets the next press retry a drop the server missed.
         if (!_hud.Input.Down(HotkeyAction.Pickup)) _pickupSent.Clear();
-        bool pickupFire = !blocked && _hud.Input.Fire(HotkeyAction.Pickup);
+        bool pickupFire = !blocked && _heldBy == 0 && _hud.Input.Fire(HotkeyAction.Pickup); // nothing is picked up out of an arm's hand
 
         // Face the held direction before skills strike: same-frame turn+act
         // uses the new facing (the in-step update then agrees).
         int dirNow = stunned ? 0 : (kb.IsKeyDown(Keys.Right) ? 1 : 0) - (kb.IsKeyDown(Keys.Left) ? 1 : 0);
+        if (_combat.Fighter.Reversed) dirNow = -dirNow; // the Opachu: left and right swap, for walking and for every move that reads the direction
         _dirNow = dirNow;
         if (_combat.Fighter.AttackLock <= 0 && dirNow != 0 && _mover.Climb == null) _mover.FacingRight = dirNow > 0;
 
@@ -723,6 +724,7 @@ public partial class MushTownGame : Game
         TreeUpdate.UpdateObject(_world, dt);
         StepAfterTree(dt);
         SweepAndLand();
+        HoldInHand(); // after the feet and the arms have stepped, before the State goes out
         // the pose frame and the camera are final here: the State below carries them (and the new map, if a portal fired)
         _combat.StepFrame(_mover, dtMs, HurtFrame(), action => Delays(action, Chara?.Skin ?? 0), PoseFrame);
 
@@ -811,6 +813,7 @@ public partial class MushTownGame : Game
     // The world map: travel to another map and land on its spawn point.
     internal void TravelTo(int mapId)
     {
+        if (_heldBy != 0) return; // in an arm's hand he cannot leave by himself (the world map, the Boss UI); LeaveBossBattle lets go first
         PlaySfx("portal");
         EnterMap(mapId);
         Spawn(); // the new map's spawn ground (the map data proved it exists)

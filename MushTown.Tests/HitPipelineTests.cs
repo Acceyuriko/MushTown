@@ -155,6 +155,32 @@ public partial class FirePoisonCombatTests
         Assert.IsFalse(victim.Statuses.HasBurningTarget);
     }
 
+    // Struck (a Zakum arm lets go on it) is told a swing or skill hit, not a DoT tick and not a summon's hit.
+    [TestMethod]
+    public void Resolve_Struck_OnlyForThePlayersOwnHit()
+    {
+        var build = Mage;
+        var mob = new Mob { Uid = 1, Map = 7, Level = 200, Def = 0.1, Hp = 1_000_000_000_000, MaxHp = 1_000_000_000_000 };
+        var struck = new List<(int Uid, int Attacker)>();
+        var pipeline = new HitPipeline(_ => WeaknessData(), new List<Mob> { mob }, (_, _, _, _) => { }, _ => { }, _ => 0) { Struck = (m, attacker) => struck.Add((m.Uid, attacker)) };
+        pipeline.Prepare(build);
+        HitPipeline.Attack Hit(bool tick = false, bool summon = false) =>
+            new() { Build = build, Rng = new Random(2), Attacker = 5, Skill = Breath, Pct = 180, Element = AttackElement.Poison, Segments = 2, Magic = true, Tick = tick, OnItsOwn = summon };
+        pipeline.Resolve(new[] { mob }, Hit(tick: true));
+        pipeline.Resolve(new[] { mob }, Hit(summon: true));
+        Assert.AreEqual(0, struck.Count);
+        pipeline.Resolve(new[] { mob }, Hit());
+        CollectionAssert.AreEqual(new[] { (1, 5) }, struck);
+    }
+
+    // The damage of these comes from a summoned unit, so their hits do not free the one a Zakum arm holds.
+    [TestMethod]
+    public void SummonDamage_IsTheSummonsAndTheTotems()
+    {
+        var summons = SkillRegistry.Default.All.Where(d => (d.Traits & SkillTraits.SummonDamage) != 0).Select(d => d.Info.Id).ToList();
+        CollectionAssert.AreEquivalent(new[] { WzSkillData.Ifrit, WzSkillData.ElementalFury, WzSkillData.ErdaFountain, WzSkillData.CreepingToxin }, summons);
+    }
+
     // A pipeline with the WZ numbers of Elemental Weakness (+20) and Empirical Knowledge (3 stacks, 10 s, 5 / 5) and no world.
     private static HitPipeline StatusPipeline(List<Mob> mobs, Build build, Action<Mob, Random, int> kill)
     {

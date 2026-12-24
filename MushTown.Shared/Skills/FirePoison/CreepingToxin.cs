@@ -22,7 +22,7 @@ namespace MushTown.Skills;
 [Skill(WzSkillData.CreepingToxin, StatTables.FirePoisonMage, Page = 2, Slot = 9)]
 public sealed class CreepingToxin : SkillDef
 {
-    public override SkillTraits Traits => SkillTraits.PoolTotem;
+    public override SkillTraits Traits => SkillTraits.PoolTotem | SkillTraits.SummonDamage;
 
     public override ExportSpec Export { get; } = Build();
 

@@ -69,6 +69,16 @@ namespace MushTown.Server;
 // or clap whose arm goes down or is bound before it lands is dropped (user
 // 2026-12-23).
 //
+// The arm grab (T-20261222220539; wiki, Arm patterns: "the arms will now be able to grab and hold players if the party size is 2 or more; a player being
+// held will be killed if held for too long, but damaging the arm will release the player"): stage 2, at least two living players on the map (user
+// 2026-12-23), arms 103/104/105/107/108/109 (the ones with WZ MobSkill 123/75). The box at the arm's left is that skill's lt(-344,-40) rb(-134,0); the
+// right arms' is its mirror [inferred]. An arm that can act and has a player in its box reaches out (attack1); GrabCatchMs in (WZ callSkillWithData
+// delay) it takes one of the players in the box (MobSkill count 1), never one who is invincible, and if none is there it comes back empty (holdFail).
+// Its next reach is GrabCooldownMs after this one started (WZ cooltime). At most one player is held at a time: while one is held, or an arm is
+// reaching and may still catch, no other arm reaches (user 2026-12-24). The held player is let go when a teammate's swing or skill hits that arm
+// (not a DoT tick, not a summon's hit, and nothing of his own: user 2026-12-24, see ArmStruck), when the arm goes, or when he dies or leaves;
+// after GrabHoldMs (user 2026-12-23) he dies. A grabbing arm starts no slam, and an arm in its slam starts no grab.
+//
 // The statues (stage 2 only: wiki, Destroyed Arm Patterns): the body's WZ MobSkill
 // 201/172 lists 8800111..8800115 twice each. They step out as each charge below starts,
 // whatever the body's HP, and on no clock of their own (user 2026-12-23): WZ's own
@@ -155,6 +165,20 @@ public sealed class BossFight
     public static bool InExplosionBox(float bodyX, float bodyY, float x, float y) =>
         x >= bodyX - 700 && x <= bodyX + 700 && y >= bodyY - 800 && y <= bodyY + 50;
 
+    public const int GrabCatchMs = 500; // WZ attack/0 callSkillWithData delay
+    public const int GrabReachMs = 1333; // the arm rig: the hold animation
+    public const int GrabReturnMs = 1167; // the arm rig: hold_fail, the way back
+    public const int GrabHoldMs = 20000; // user 2026-12-23
+    public const int GrabCooldownMs = 20000; // WZ attack/0 cooltime
+    private const int SlamEndMs = SlamHitMs + 1070; // the hands are back up (see SlamGapMs)
+    private static readonly int[] GrabSlots = { 0, 1, 2, 4, 5, 6 };
+
+    public static bool InGrabBox(int slot, float armX, float armY, float x, float y) =>
+        (slot < 4 ? x >= armX - 344 && x <= armX - 134 : x >= armX + 134 && x <= armX + 344) && y >= armY - 40 && y <= armY;
+
+    // What a grab does in a tick: the arm plays Action (null: none), Player is caught (Held) or let go; Dies: he was held too long.
+    public readonly record struct GrabStep(int ArmUid, string? Action, int Player = 0, bool Held = false, bool Dies = false);
+
     public const int FlameMobId = 8800117;
     public const int FlameDamagePct = 40;
     public const int FlameJudgeMs = 100;
@@ -183,6 +207,15 @@ public sealed class BossFight
         public bool Down; // destroyed, waiting out its regen (or let go at stage 3)
         public long RegenAtMs = -1; // the clock moment it returns (-1 = none scheduled)
         public long RegenStartedMs = -1; // the clock moment this incarnation's regen shaping began (-1 = not regenerating)
+        public long BusyUntilMs; // in a slam, or on the way back from a grab
+        public long NextGrabMs; // its grab's cooldown
+        public int GrabUid; // the arm mob whose grab is running (0 = none)
+        public long GrabStartMs;
+        public bool GrabTried; // the catch moment has passed
+        public int Held; // the player in its hand (0 = none)
+        public long HeldAtMs;
+        public bool Freed; // a teammate hit the arm that holds him (ArmStruck)
+        public bool HoldShown; // holdStand has been played
     }
 
     private readonly ArmSlot[] _arms;
@@ -333,6 +366,8 @@ public sealed class BossFight
         s.Down = false;
         s.RegenAtMs = -1;
         s.RegenStartedMs = NowMs; // the shaping starts now, on this clock: snapshots inside the window carry it
+        s.BusyUntilMs = 0;
+        s.NextGrabMs = 0;
         s.PetrifiedUid = 0;
         s.ArmUid = armUid;
     }
@@ -473,6 +508,7 @@ public sealed class BossFight
             int at = rng.Next(free.Count);
             int slot = free[at];
             free.RemoveAt(at);
+            _arms[slot].BusyUntilMs = NowMs + SlamEndMs;
             _slams.Add((slot, _arms[slot].ArmUid, NowMs + SlamHitMs));
             picked.Add(_arms[slot].ArmUid);
         }
@@ -500,8 +536,82 @@ public sealed class BossFight
     public List<(float X, float Y)> ClapHitsDue(Func<int, bool> bound) =>
         Landing(_claps, bound).Select(slot => (_arms[slot].X, ClapRowY(slot))).ToList();
 
+    public bool Holds(int player) => player != 0 && _arms.Any(a => a.Held == player); // 0: no one in the hand, and also the id of the local world's player
+
+    // A swing or a skill of a player hit an arm (not a DoT tick, not a summon's hit): it lets go of the one it holds, unless he is the attacker.
+    public void ArmStruck(int armUid, int attacker)
+    {
+        foreach (var s in _arms)
+            if (s.ArmUid == armUid && s.Held != 0 && s.Held != attacker) s.Freed = true;
+    }
+
+    // The grabs' turn: the running ones go on, then the free arms with a player in their box reach out. living: the players of the map who are not dead.
+    public List<GrabStep> TickGrabs(IReadOnlyList<(int Id, float X, float Y)> living, Func<int, bool> invincible, Func<int, bool> bound, Random rng)
+    {
+        var steps = new List<GrabStep>();
+        List<int> Targets(int slot) => living
+            .Where(p => !invincible(p.Id) && InGrabBox(slot, _arms[slot].X, _arms[slot].Y, p.X, p.Y))
+            .Select(p => p.Id).ToList();
+        foreach (int slot in GrabSlots)
+        {
+            var s = _arms[slot];
+            int uid = s.GrabUid;
+            if (uid == 0)
+            {
+                if (Stage != 2 || NowMs < s.NextGrabMs || living.Count < 2 || !CanStart(slot, bound) || Targets(slot).Count == 0) continue;
+                if (_arms.Any(a => a.GrabUid != 0 && (a.Held != 0 || !a.GrabTried))) continue; // one held at a time
+                s.GrabUid = s.ArmUid;
+                s.GrabStartMs = NowMs;
+                s.NextGrabMs = NowMs + GrabCooldownMs;
+                s.GrabTried = false;
+                s.HoldShown = false;
+                steps.Add(new GrabStep(s.ArmUid, "attack1"));
+                continue;
+            }
+            bool gone = s.Down || s.ArmUid != uid;
+            if (s.Held != 0)
+            {
+                bool freed = gone || s.Freed || living.All(p => p.Id != s.Held);
+                bool dies = !freed && NowMs - s.HeldAtMs >= GrabHoldMs;
+                if (freed || dies)
+                {
+                    steps.Add(new GrabStep(uid, gone ? null : "holdFail", s.Held, Dies: dies));
+                    EndGrab(s);
+                }
+                else if (!s.HoldShown && NowMs - s.GrabStartMs >= GrabReachMs)
+                {
+                    s.HoldShown = true;
+                    steps.Add(new GrabStep(uid, "holdStand"));
+                }
+            }
+            else if (gone) EndGrab(s);
+            else if (!s.GrabTried && NowMs - s.GrabStartMs >= GrabCatchMs)
+            {
+                s.GrabTried = true;
+                if (living.Count < 2 || bound(uid) || Targets(slot) is not { Count: > 0 } targets) continue;
+                s.Held = targets[rng.Next(targets.Count)];
+                s.HeldAtMs = NowMs;
+                s.Freed = false;
+                steps.Add(new GrabStep(uid, null, s.Held, Held: true));
+            }
+            else if (NowMs - s.GrabStartMs >= GrabReachMs)
+            {
+                steps.Add(new GrabStep(uid, "holdFail"));
+                EndGrab(s);
+            }
+        }
+        return steps;
+    }
+
+    private void EndGrab(ArmSlot s)
+    {
+        s.GrabUid = 0;
+        s.Held = 0;
+        s.BusyUntilMs = NowMs + GrabReturnMs;
+    }
+
     private bool CanStart(int slot, Func<int, bool> bound) =>
-        !_arms[slot].Down && !bound(_arms[slot].ArmUid) && RegenProgressMs(_arms[slot].ArmUid) < 0;
+        !_arms[slot].Down && _arms[slot].GrabUid == 0 && NowMs >= _arms[slot].BusyUntilMs && !bound(_arms[slot].ArmUid) && RegenProgressMs(_arms[slot].ArmUid) < 0;
 
     // The slots of the started blows that land now, taken off the list. One whose arm went down or was bound since it started is dropped without a hit.
     private List<int> Landing(List<(int Slot, int ArmUid, long HitAtMs)> started, Func<int, bool> bound)

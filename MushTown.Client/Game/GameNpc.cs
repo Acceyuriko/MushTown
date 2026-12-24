@@ -64,6 +64,7 @@ public partial class MushTownGame
     // picks only a near NPC.
     private void OpenTalk(int npcId, bool byMouse = false)
     {
+        if (_heldBy != 0) return; // in an arm's hand he can only drink potions: no dialogue (Amon would take him out)
         PlaySfx("click");
         if (npcId == AdobisNpc && _mapSession.Id == ZakumLobbyMap)
         {
