@@ -1,14 +1,12 @@
-using MushTown.Shared;
-
-namespace MushTown.Client;
+namespace MushTown.Shared;
 
 // Samples one exported Spine 2.1 rig at an exact time. The animation keeps
 // playing only in memory: no assets or other rigs are loaded here. Setup and
 // timeline IK are solved; event crossings are returned in Events and sent to
 // EventFired for the trigger layer.
-internal sealed class BossSpineAnimator
+public sealed class BossSpineAnimator
 {
-    internal struct BonePose
+    public struct BonePose
     {
         public float M00, M01, M10, M11;
         public float X, Y, Rotation, ScaleX, ScaleY;
@@ -34,23 +32,59 @@ internal sealed class BossSpineAnimator
     private float _time;
     private float _eventTime;
 
-    internal BonePose[] Bones { get; }
-    internal BonePose Bone(string name) => Bones[_data.Bones.FindIndex(b => b.Name == name)];
-    internal string?[] Attachments { get; }
-    internal float[] Colors => _colors;
-    internal float[]?[] Ffds => _ffds;
-    internal int[] DrawOrder => _drawOrder;
-    internal SpineRigData Data => _data;
-    internal string? AnimationName { get; private set; }
-    internal float Time => _time;
-    internal float Duration => _animation?.Duration ?? 0f;
-    internal bool Loop { get; private set; }
-    internal bool Ended { get; private set; }
-    internal bool IgnoreFlipTimelines { get; set; }
-    internal IReadOnlyList<SpineRigEventFire> Events => _events;
-    internal event Action<SpineRigEventFire>? EventFired;
+    public BonePose[] Bones { get; }
+    public BonePose Bone(string name) => Bones[_data.Bones.FindIndex(b => b.Name == name)];
+    public string?[] Attachments { get; }
+    public float[] Colors => _colors;
+    public float[]?[] Ffds => _ffds;
+    public int[] DrawOrder => _drawOrder;
+    public SpineRigData Data => _data;
+    public string? AnimationName { get; private set; }
+    public float Time => _time;
+    public float Duration => _animation?.Duration ?? 0f;
+    public bool Loop { get; private set; }
+    public bool Ended { get; private set; }
+    public bool IgnoreFlipTimelines { get; set; }
+    public IReadOnlyList<SpineRigEventFire> Events => _events;
+    public event Action<SpineRigEventFire>? EventFired;
 
-    internal BossSpineAnimator(SpineRigData data)
+    // The skin an attachment is taken from: the selected skin, else the default one (Spine's default fallback); null: neither has it.
+    public static string? FindAttachmentSkin(SpineRigData data, string slot, string name)
+    {
+        if (data.Skins[data.DefaultSkin].TryGetValue(slot, out var selected)
+            && selected.ContainsKey(name))
+            return data.DefaultSkin;
+        if (data.DefaultSkin != "default"
+            && data.Skins.TryGetValue("default", out var defaultSkin)
+            && defaultSkin.TryGetValue(slot, out var fallback)
+            && fallback.ContainsKey(name))
+            return "default";
+        return null;
+    }
+
+    public static SpineRigAttachment? FindAttachment(SpineRigData data, string slot, string name)
+    {
+        string? skin = FindAttachmentSkin(data, slot, name);
+        return skin == null ? null : data.Skins[skin][slot][name];
+    }
+
+    // The points of the rig's bounding box in this pose (attachment type 1: the Zakum body's box_body, an arm's R_Arm_00N_bound), x y pairs from the rig origin with y down like
+    // the map's; null: the pose has no box.
+    public float[]? BoundingBox()
+    {
+        for (int i = 0; i < _data.Slots.Count; i++)
+        {
+            if (Attachments[i] is not { } name || FindAttachment(_data, _data.Slots[i].Name, name) is not { Type: 1 } box) continue;
+            var bone = Bones[_data.Slots[i].Bone];
+            var points = new float[box.Vertices.Length];
+            for (int v = 0; v < points.Length; v += 2)
+                (points[v], points[v + 1]) = (box.Vertices[v] * bone.M00 + box.Vertices[v + 1] * bone.M01 + bone.X, -(box.Vertices[v] * bone.M10 + box.Vertices[v + 1] * bone.M11 + bone.Y));
+            return points;
+        }
+        return null;
+    }
+
+    public BossSpineAnimator(SpineRigData data)
     {
         _data = data;
         _x = new float[data.Bones.Count];
@@ -71,7 +105,7 @@ internal sealed class BossSpineAnimator
         Apply();
     }
 
-    internal void Play(string actionOrAnimation, bool loop)
+    public void Play(string actionOrAnimation, bool loop)
     {
         string? name = null;
         if (_data.Actions.TryGetValue(actionOrAnimation, out string? mapped))
@@ -83,7 +117,7 @@ internal sealed class BossSpineAnimator
         PlayAnimation(animation, name, loop);
     }
 
-    internal void PlayAnimation(string name, bool loop)
+    public void PlayAnimation(string name, bool loop)
     {
         if (!_data.Animations.TryGetValue(name, out var animation))
             throw new InvalidDataException($"spine rig has no animation '{name}'");
@@ -104,20 +138,20 @@ internal sealed class BossSpineAnimator
 
     // Slots hidden by name (the phase 3 body hides its baked arms). The set
     // stays across animation changes and seeks; resetting a pose never clears it.
-    internal void SetSlotVisible(string name, bool visible)
+    public void SetSlotVisible(string name, bool visible)
     {
         int slot = _data.Slots.FindIndex(s => s.Name == name);
         if (slot < 0) throw new InvalidDataException($"spine rig has no slot '{name}'");
         _hidden[slot] = !visible;
     }
 
-    internal bool IsSlotHidden(int slot) => _hidden[slot];
+    public bool IsSlotHidden(int slot) => _hidden[slot];
 
     // Event progress is absolute (it keeps counting across loops), while the
     // displayed pose time wraps at the animation duration.
-    internal void Update(float deltaSeconds) => Seek((_eventTime < 0f ? 0f : _eventTime) + deltaSeconds);
+    public void Update(float deltaSeconds) => Seek((_eventTime < 0f ? 0f : _eventTime) + deltaSeconds);
 
-    internal void Seek(float seconds)
+    public void Seek(float seconds)
     {
         if (_animation == null) return;
         float previous = _eventTime;
@@ -362,7 +396,7 @@ internal sealed class BossSpineAnimator
     private void ApplyFfd(SpineRigFfdTimeline timeline, float time)
     {
         if (Attachments[timeline.Slot] != timeline.Attachment) return;
-        if (timeline.Skin != BossSpineRig.FindAttachmentSkin(_data, _data.Slots[timeline.Slot].Name, timeline.Attachment)) return;
+        if (timeline.Skin != FindAttachmentSkin(_data, _data.Slots[timeline.Slot].Name, timeline.Attachment)) return;
         var keys = timeline.Frames;
         int key = LastKey(keys, time, k => k.T);
         if (key < 0) return;

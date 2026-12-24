@@ -80,7 +80,8 @@ public partial class MushTownGame
             num.X = _mover.X; num.Y = _mover.Y - 90;
         }
         if (normal) ShowMinionHit(e.NormalMob);
-        if (e.Stun) _ownBlast = ShowExplosionHit(() => (_mover.X, _mover.Y - BodyCentreUp)); // only the body's explosion
+        // The body's explosion (it alone stuns) and its falling rock (the only Slow that is not a summon's) play their hit on him.
+        if (e.Stun || e.Status == PlayerStatus.Slow && !normal) _ownBlast = ShowExplosionHit(() => (_mover.X, _mover.Y - BodyCentreUp));
         if (chara.Hp == 0) Die();
         if (e.Stun) ApplyPlayerStatus(PlayerStatus.Stun); // does nothing on the dead
         if (e.Status is { } status) ApplyPlayerStatus(status);
@@ -93,7 +94,7 @@ public partial class MushTownGame
 
     private const int BodyCentreUp = 40; // a character's body centre over his feet, for the explosion's hit: measured on the video, WZ has no place for it
 
-    // The explosion's hit on a character, at centre() wherever he goes.
+    // The explosion's hit on a character, at centre() wherever he goes. A falling rock's hit (attack8/info/hit) is the same pictures: the video shows it on a rock-struck player.
     private AreaWarningArt ShowExplosionHit(Func<(float X, float Y)> centre)
     {
         var o = new GameObject();

@@ -199,7 +199,11 @@ public sealed class HitPipeline
             m.Hp = Math.Max(0, m.Hp - total);
             if (!a.Tick && !a.OnItsOwn) Struck(m, a.Attacker);
             if (m.Hp == 0) _kill(m, a.Rng, a.Attacker, build);
-            else if (!a.Tick) Land(f, a);
+            else if (!a.Tick)
+            {
+                Land(f, a);
+                m.Pose?.Flinch(); // the views flinch at every hit that is not a DoT tick
+            }
             for (int i = 0; i < a.Segments; i++)
                 hits.Add(new MobWorld.Hit(m.Uid, m.Map, rolls[i].damage, m.Hp, m.Exp, a.Skill, m.MobId, rolls[i].crit,
                     Settle: i == 0, MpGain: i == 0 ? mpGain : 0, Dot: a.Tick));

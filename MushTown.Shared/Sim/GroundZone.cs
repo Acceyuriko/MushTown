@@ -30,8 +30,8 @@ public sealed class GroundZone : Component
     public bool Over => WaitMs <= 0 && AgeMs >= LifeMs;
     public int MsLeft => Math.Max(0, LifeMs - AgeMs);
 
-    // A mob stands in the zone when the zone's box reaches it (Mob.OverlapsX / OverlapsBody: its hit box, or its feet x and body height).
-    public bool Contains(Mob m) => m.OverlapsX(Left, Right) && m.OverlapsBody(Top, Bottom);
+    // A mob stands in the zone when the zone's box reaches it (Mob.Overlaps).
+    public bool Contains(Mob m) => m.Overlaps(Left, Top, Right, Bottom);
 
     // One edge of a spreading zone after ageMs, in steps (the server and the clients draw the same widening): it stays at the origin until firstMs, then it is stepPx from the origin,
     // and stepPx further after every stepMs, until it is at the full edge.

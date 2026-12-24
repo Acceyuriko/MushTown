@@ -30,6 +30,32 @@ public class MeteorLayoutTests
         Assert.IsTrue(targets.Skip(3).All(t => t.X >= -400 && t.X <= 400 && t.Y == 100)); // the rest land at the caster's feet, inside the box
     }
 
+    // A mob with boxes is picked by the box of its picture, not by its feet; one whose picture has no box now gets no meteor. The meteor comes down under the middle of the box.
+    [TestMethod]
+    public void MobsWithBoxes_ArePickedByTheBox_AndSkippedWithoutOne()
+    {
+        float[] box = { -20, -40, -20, -10, 100, -10, 100, -40 };
+        var mobs = new[]
+        {
+            new MeteorLayout.Target(450, 100, 40, true, box, false), // feet out of the cast box, its box from x 430
+            new MeteorLayout.Target(100, 100, 40, true, null, false),
+            new MeteorLayout.Target(-430, 100, 40, true, box, false), // its box ends at -330: in
+            new MeteorLayout.Target(-430, 100, 40, true, box, true), // mirrored: it ends at -410, out
+        };
+        var targets = MeteorLayout.Targets(Meteor(), 0, 100, true, mobs, 9, new Random(1));
+        CollectionAssert.AreEqual(new[] { (-390f, 90f) }, targets.Take(1).ToList());
+        Assert.AreEqual(1, targets.Count(t => t.Y == 90), "one mob only"); // the rest land at the caster's feet
+    }
+
+    // A box that reaches under the feet (the dug down Zakum body): the meteor comes down at the feet, not in the ground.
+    [TestMethod]
+    public void ABoxUnderTheFeet_TheMeteorComesDownAtTheFeet()
+    {
+        float[] box = { -20, -40, -20, 325, 20, 325, 20, -40 };
+        var targets = MeteorLayout.Targets(Meteor(), 0, 100, true, new[] { new MeteorLayout.Target(100, 100, 40, true, box, false) }, 9, new Random(1));
+        Assert.AreEqual((100f, 100f), targets[0]);
+    }
+
     // More mobs than meteors: the nearest nine get one each.
     [TestMethod]
     public void MoreMobsThanMeteors_TheNearestGetThem()

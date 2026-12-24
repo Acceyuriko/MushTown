@@ -69,6 +69,9 @@ using MushTown.Exporter;
 //   export (or `panel vmatrix`) - C3b: the gem open animations assets/ui/vgem_fx<0..3>_<0..24>.png (100 frames, one canvas each), vgem_res_unlock.png and vgem_res_cover.png (the unlock result page).
 //   export  - the mobs got their WZ touch box (mob/<id>.json TouchBox, T-20261224104736). `zakum` redoes only the Zakum mobs, so rerun `export` for all maps' mobs.
 //           With an old mob json nothing stops: the server silently keeps the box around the feet (35 x 45 px, a boss 60 x 60).
+//   export  - every mob frame got its WZ lt/rb (mob/<id>.json Actions/Frames/Box, T-20261224200151): hits and touches go by the box of the picture shown.
+//           `zakum` redoes only the Zakum mobs, so rerun `export`. With an old mob json nothing stops: a frame-art mob is judged as before (the line at
+//           its feet, the old touch box). Zakum's body and arms are Spine and take their boxes from the rig, no rerun needed.
 //   export  - the mobs got WZ info/bodyAttack (mob/<id>.json BodyAttack, T-20261222220534): only a mob with it hurts by touching. `zakum` redoes only the Zakum mobs,
 //           so rerun `export`. With an old mob json nothing stops: no mob hurts by touching.
 //   zakum (or export) - the Zakum arm mob jsons now carry effect triggers read from the event strings (T-20261222220524, EffectTriggers.EventString): an old

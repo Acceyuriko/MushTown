@@ -101,8 +101,15 @@ public class WorldTests
         var box = MushTownGame.BindBox(mob, (int)Math.Floor(mob.X), mob.Frames[mob.Frame], 150);
         Assert.AreEqual(55, box.Left, "the bind ring follows hit1 frame 0, not the idle frame");
         Assert.AreEqual(150, box.Width);
+        Assert.AreEqual(0, box.Bottom, "no box: the ring is on the feet");
+        // A normal mob's screen places stay by its feet and body height, box or none; what is aimed at it goes by the box, not under the feet.
+        data.Actions[1].Frames[0].Box = new MobTouchBox(-10, -40, 30, 300);
+        Assert.AreEqual(0, MushTownGame.BindBox(mob, (int)Math.Floor(mob.X), mob.Frames[mob.Frame], 150).Bottom);
+        Assert.AreEqual((mob.X, mob.Y - mob.BodyHeight), mob.Head);
+        Assert.AreEqual((mob.X - 10, mob.Y - 40, mob.X + 30, mob.Y), mob.AimBounds);
 
         var spine = new GameObject().Add(new MobArt { Mob = 8800102, X = -330.6f, BodyWidth = 460 });
+        spine.Spine = new BossSpineAnimator(new SpineRigData()); // a rig with no box: the ring stays on the feet
         var spineBox = MushTownGame.BindBox(spine, (int)Math.Floor(spine.X), null, 0);
         Assert.AreEqual(-561, spineBox.Left);
         Assert.AreEqual(460, spineBox.Width);

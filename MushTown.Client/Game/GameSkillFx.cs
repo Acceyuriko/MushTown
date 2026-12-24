@@ -146,7 +146,7 @@ public partial class MushTownGame
         }
     }
 
-    // One meteor of Meteor Shower's passive starts to fall on a mob: the fall the server picked (WZ hit/0..5, Art["drop<Variant>"]) plays on the mob's feet, the way the WZ origins say (the
+    // One meteor of Meteor Shower's passive starts to fall on a mob: the fall the server picked (WZ hit/0..5, Art["drop<Variant>"]) plays on the point the server told (the bottom middle of the mob's hitbox, without one its feet), the way the WZ origins say (the
     // pictures fall from the upper right; 未核实: WZ gives no facing for it, so it is not mirrored). The damage comes as a MobHit of the passive when it lands. Only call this outside the tree step.
     private void ApplyMeteorDrop(MeteorDropEvent e)
     {

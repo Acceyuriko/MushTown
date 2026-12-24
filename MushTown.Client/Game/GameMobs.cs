@@ -114,14 +114,15 @@ public partial class MushTownGame
     private void DrawMobOverlay(int uid, MobArt m)
     {
         var frame = m.Spine != null ? null : m.Frames[m.Frame];
-        var (bindLeft, bindWidth) = BindBox(m, (int)Math.Floor(m.X), frame, frame == null ? 0 : _textures[frame.Image].Width);
-        DrawBindAura(uid, m, bindLeft, bindWidth); // the bind marker at the feet
+        var (bindLeft, bindWidth, bindBottom) = BindBox(m, (int)Math.Floor(m.X), frame, frame == null ? 0 : _textures[frame.Image].Width);
+        var (headX, headY) = m.Head; // an arm's is over its box, far from its feet
+        DrawBindAura(uid, m, bindLeft, bindWidth, bindBottom); // the bind marker under it
         int iconsH = DrawDotIcons(uid, m); // the poison icons of the skills on it, a row over the head
         DrawMark(uid, m, iconsH); // my own Empirical Knowledge stacks above that row
         DrawChainMark(m, iconsH); // Poison Chain's layers, in the same place (the video shows no other mark with it)
         if (m.Hp >= m.MaxHp || m.Hp <= 0 || m.Data.Gage) return; // fresh and dying mobs hide their bar; a Gage boss wears the top MobGage bar instead
-        int px = (int)Math.Floor(m.X) - BarWidth / 2 - _camera.X;
-        int py = (int)Math.Floor(m.Y) - (int)m.BodyHeight - 8 - _camera.Y;
+        int px = (int)Math.Floor(headX) - BarWidth / 2 - _camera.X;
+        int py = (int)Math.Floor(headY) - 8 - _camera.Y;
         _spriteBatch.Draw(_pixel, new Rectangle(px, py, BarWidth, 5), Color.Black);
         _spriteBatch.Draw(_pixel, new Rectangle(px + 1, py + 1, Math.Max(1, (int)((BarWidth - 2) * (float)m.Hp / m.MaxHp)), 3), new Color(80, 220, 80));
     }
@@ -155,18 +156,21 @@ public partial class MushTownGame
         return (BossSpineRig.VertexX(x, (int)Math.Floor(arm.X), MobFlips(arm).Main), arm.Y - y + 32);
     }
 
-    // The box the bind ring is centred on: a normal mob's current frame (a bound
-    // mob sits on hit1 frame 0), or the rig width for a Spine mob.
-    internal static (int Left, int Width) BindBox(MobArt m, int feetX, MobFrame? frame, int textureWidth)
+    // Where the bind ring goes. A normal mob: across its current frame (a bound mob sits on hit1 frame 0), at its feet. A Spine mob: the rig width round the middle of its box, at the
+    // box's bottom but not under the feet (MobArt.ScreenBox and AimBounds; all Zakum arms share their feet point).
+    internal static (int Left, int Width, int Bottom) BindBox(MobArt m, int feetX, MobFrame? frame, int textureWidth)
     {
+        var box = m.ScreenBox;
+        int bottom = (int)Math.Floor(box == null ? m.Y : m.AimBounds!.Value.Bottom);
         if (frame != null)
         {
             int x = m.FacingRight
                 ? SceneMath.FlipDrawX(feetX, -frame.OriginX, textureWidth)
                 : feetX - frame.OriginX;
-            return (x, textureWidth);
+            return (x, textureWidth, bottom);
         }
-        return ((int)Math.Floor(m.X - m.BodyWidth / 2f), (int)m.BodyWidth);
+        float middle = box is { } b ? (b.Left + b.Right) / 2 : m.X;
+        return ((int)Math.Floor(middle - m.BodyWidth / 2f), (int)m.BodyWidth, bottom);
     }
 
     // The Empirical Knowledge stacks the local player has on this mob: the local world reads its own status list (the single
@@ -205,7 +209,7 @@ public partial class MushTownGame
     // not a picture over the head (WZ pos 1), so the anchor is the mob's feet point and the ring is centred on it.
     // The hit1 frame's origin sits at one side of the body (the flinch art is wider), so centre the ring on the body's
     // drawn box instead of the origin, or the ring would sit beside the body.
-    private void DrawBindAura(int uid, MobArt m, int bodyLeft, int bodyWidth)
+    private void DrawBindAura(int uid, MobArt m, int bodyLeft, int bodyWidth, int bodyBottom)
     {
         if (!m.Bound || m.Hp <= 0) return; // only a live bound mob
         foreach (int skill in LocalDotSkills(uid))
@@ -215,7 +219,7 @@ public partial class MushTownGame
             var org = art.Origins[frame];
             int ringW = _textures[art.Images[frame]].Width;
             int rx = bodyLeft + (bodyWidth - ringW) / 2;
-            DrawTexture(art.Images[frame], rx, (int)Math.Floor(m.Y) - org.Y, false);
+            DrawTexture(art.Images[frame], rx, bodyBottom - org.Y, false);
             return;
         }
     }
@@ -236,8 +240,8 @@ public partial class MushTownGame
             rowH = Math.Max(rowH, first.Height);
         }
         if (total == 0) return 0;
-        int headTop = (int)Math.Floor(m.Y) - (int)m.BodyHeight; // origin to feet: the top of the head
-        int left = (int)Math.Floor(m.X) - total / 2, ay = headTop - 6;
+        var (headX, headY) = m.Head;
+        int left = (int)Math.Floor(headX) - total / 2, ay = (int)Math.Floor(headY) - 6;
         foreach (int skill in skills)
         {
             if (IsBindSkill(skill) || DotArt(skill) is not { } art) continue;
@@ -291,8 +295,8 @@ public partial class MushTownGame
         if (art == null) return;
         int frame = Idle.At(art.Delays, (float)_timeMs);
         var org = art.Origins[frame];
-        int headTop = (int)Math.Floor(m.Y) - (int)m.BodyHeight; // origin to feet: the top of the head
-        int ax = (int)Math.Floor(m.X), ay = headTop - 6 - iconsH;
+        var (headX, headY) = m.Head;
+        int ax = (int)Math.Floor(headX), ay = (int)Math.Floor(headY) - 6 - iconsH;
         DrawTexture(art.Images[frame], ax - org.X, ay - org.Y, false);
     }
 
@@ -308,8 +312,8 @@ public partial class MushTownGame
         var art = _chainMarkArt[Math.Min(m.ChainLayers, 10) - 1]!;
         int frame = Idle.At(art.Delays, (float)_timeMs);
         var org = art.Origins[frame];
-        int headTop = (int)Math.Floor(m.Y) - (int)m.BodyHeight;
-        DrawTexture(art.Images[frame], (int)Math.Floor(m.X) - org.X, headTop - 6 - iconsH - org.Y, false);
+        var (headX, headY) = m.Head;
+        DrawTexture(art.Images[frame], (int)Math.Floor(headX) - org.X, (int)Math.Floor(headY) - 6 - iconsH - org.Y, false);
     }
 
     // One mob's art: json plus textures, loaded once.
@@ -638,6 +642,10 @@ public partial class MushTownGame
         if (!_mobs.TryGetValue(uid, out var m)) return;
         if (mine && mpGain > 0 && _save?.Slots[_slot] is { } chara)
             chara.Mp = Math.Min(chara.Mp + mpGain, MaxMpNow());
+        // The box the hit met, kept before the flinch or death changes the picture. Every number of the hit and the spark on a Spine mob go by it (an arm's is far from its feet);
+        // a tick of a DoT while it has no box uses the one the last hit met. A normal mob's stand by its feet. What the hit sets off aims at it (MobArt.AimBounds).
+        if (settle) m.KeepHitBox();
+        var box = m.Spine != null ? m.HitBounds : null;
         if (settle)
         {
             m.Hp = hpLeft;
@@ -657,7 +665,8 @@ public partial class MushTownGame
             if (!dot) m.TriggerHitBlend();
         }
         float bodyH = m.BodyHeight; // origin to feet: where the head is
-        float headY = m.Y - bodyH;
+        float hitX = box is { } across ? (across.Left + across.Right) / 2 : m.X;
+        float headY = box?.Top ?? m.Y - bodyH;
         // The hits of one multi-hit cast land in the same frame: each number of this mob goes one step above the last
         // and appears after it (other mobs' numbers do not count: every mob has its own stack from its own head). The
         // rule does not look at the job or the skill: any hit stacks. Only the first of a mob plants the spark, counted
@@ -665,7 +674,7 @@ public partial class MushTownGame
         int layer = FloatingNumber.Layer(_numbers, uid);
         bool firstOfMob = !_numbers.Any(n => n.Age == 0 && n.MobUid == uid && n.Mine == mine);
         var num = TakeNumber();
-        num.Text = damage.ToString(); num.X = m.X; num.MobUid = uid; num.Mine = mine;
+        num.Text = damage.ToString(); num.X = hitX; num.MobUid = uid; num.Mine = mine;
         num.Y = headY - layer * FloatingNumber.StackPx; // where it stands
         num.DelayMs = layer * FloatingNumber.AppearStepMs; // when it appears (timing: FloatingNumber)
         num.Crit = crit;
@@ -679,7 +688,7 @@ public partial class MushTownGame
             var spark = _effects.TakeFx(mine ? SkillFx.LocalActor : SkillFx.OtherActor);
             if (wz != null) SkillEffects.UseArt(spark, wz, "hit");
             else spark.Frames = hitArt;
-            spark.X = m.X; spark.Y = m.Y - bodyH / 2; spark.FacingRight = true;
+            spark.X = hitX; spark.Y = box is { } tall ? (tall.Top + MobBox.AboveFeet(tall, m.Y).Bottom) / 2 : m.Y - bodyH / 2; spark.FacingRight = true; // a dug down body's box is under the ground
         }
         // Arcane Aim (a Fire/Poison Mage passive): a hit rolls its chance to add a stack (at most y), which boosts the damage % for 5 s.
         // A DoT tick is not our hit (dot above), and the stacks are refreshed here at once; SyncArcaneBuild sends the new Build next frame.

@@ -1,8 +1,5 @@
 namespace MushTown.Shared;
 
-// The box attacks judge on a mob that has one: px from its feet, in map orientation (it is not mirrored by the mob's facing).
-public readonly record struct MobHitBox(int Left, int Top, int Right, int Bottom);
-
 // One live mob: body state plus the movement AI (chase/wander, edges,
 // falls, flight, touch). Moved from the Server in S5, behavior kept. The server's
 // Mobs container holds it on an object beside LiveMob: Step takes the map
@@ -40,7 +37,7 @@ public sealed class Mob : Component
     public int BodyH; // standing frame height (drop source is the body centre)
     public bool FacingRight;
     public MobTouchBox? TouchBox; // the WZ body box, px from the feet, facing left (null: none, see TouchX)
-    public MobHitBox? HitBox; // the hit box (null: attacks see a line at X from Y - BodyH up to Y). Only the Zakum body has one (T-20261222220534)
+    public MobPose? Pose; // the action its art is in: the box of that moment is what attacks and touches meet. null: no box in its data (MobBox.HasBoxes), a line at X from Y - BodyH up to Y
     public bool Untouchable; // no attack can pick it (the Zakum ground flame, its remnant, the stone wall, the petrified arm placeholders)
     public bool Harmless; // its body hurts nobody (no WZ info/bodyAttack; the flame, the stone wall and the petrified arm placeholders)
     public bool Rooted; // planted in place, never walks off it (the Zakum arms and their petrified regens, at the shared body origin since T-20261222174839): statuses still tick. Kept even though the place is grounded now: without it Move's wander flips FacingRight on its turn clock even at Speed 0, and the arms' snapshot/move facing must stay the spawn facing.
@@ -66,22 +63,35 @@ public sealed class Mob : Component
     public bool Flies; // heads straight for a player, off the footholds (the Zakum summons with a fly action)
     public readonly MobStatuses Statuses = new(); // marks and DoTs from skills: they run out on the AI steps
 
-    // Whether an attack reaches this mob. Every hit is judged with these: with a HitBox the attack's box must touch that box; without one the mob is
-    // the old line at its feet x. Edges count as inside.
-    public bool OverlapsX(float left, float right) => X + (HitBox?.Left ?? 0) <= right && X + (HitBox?.Right ?? 0) >= left;
-    public bool OverlapsBody(float top, float bottom) => Y + (HitBox?.Top ?? -BodyH) <= bottom && Y + (HitBox?.Bottom ?? 0) >= top;
+    // Whether an attack's rectangle meets this mob (MobBox.Meets). Every hit is judged with this.
+    public bool Overlaps(float left, float top, float right, float bottom) =>
+        MobBox.Meets(Pose != null, Pose?.Box, X, Y, BodyH, Pose?.Mirrored(FacingRight) == true, left, top, right, bottom);
 
     // For the attacks that look only at the feet height of a mob without a box (the swing, a single-target skill).
-    public bool OverlapsFeet(float top, float bottom) => HitBox == null ? Y >= top && Y <= bottom : OverlapsBody(top, bottom);
+    public bool OverlapsFeet(float left, float top, float right, float bottom) =>
+        Pose == null ? X >= left && X <= right && Y >= top && Y <= bottom : Overlaps(left, top, right, bottom);
 
-    // How far a point is from the mob: from its HitBox (0 inside it), without one from the middle of its body.
+    // Its data has boxes and this moment has none: no attack can pick it, and it touches nobody. A DoT already on it goes on.
+    public bool Boxless => Pose != null && Pose.Box == null;
+
+    // The frame around its box of this moment, in map px (null: no box).
+    public (float Left, float Top, float Right, float Bottom)? Bounds =>
+        Pose?.Box is { } box ? MobBox.Bounds(box, X, Y, Pose.Mirrored(FacingRight)) : null;
+
+    // That frame for aim points and places: not under the feet (MobBox.AboveFeet).
+    public (float Left, float Top, float Right, float Bottom)? AimBounds => Bounds is { } b ? MobBox.AboveFeet(b, Y) : null;
+
+    // Where things aim at it: the middle of that box, without one the middle of its body.
+    public (float X, float Y) Aim => AimBounds is { } b ? ((b.Left + b.Right) / 2, (b.Top + b.Bottom) / 2) : (X, Y - BodyH / 2f);
+
+    // How far a point is from the mob: from the frame of its box (0 inside it), without one from the middle of its body.
     public float DistanceTo(float x, float y)
     {
         float dx, dy;
-        if (HitBox is { } box)
+        if (Bounds is { } b)
         {
-            dx = Math.Max(0, Math.Max(X + box.Left - x, x - (X + box.Right)));
-            dy = Math.Max(0, Math.Max(Y + box.Top - y, y - (Y + box.Bottom)));
+            dx = Math.Max(0, Math.Max(b.Left - x, x - b.Right));
+            dy = Math.Max(0, Math.Max(b.Top - y, y - b.Bottom));
         }
         else
         {
@@ -122,14 +132,14 @@ public sealed class Mob : Component
         : Boss ? (BossTouchX, BossTouchX, -BossTouchY, BossTouchY)
         : (TouchX, TouchX, -TouchY, TouchY);
 
-    // Touch test for one player: inside the box and cooled down. Sets the
+    // Touch test for one player: inside the box (of this moment, when the mob's data has boxes) and cooled down. Sets the
     // cooldown on a hit; the caller builds the Hurt event. A stunned or bound mob does not attack.
     public bool TryTouch(float px, float py)
     {
         if (Harmless || TouchMs > 0 || Statuses.Immobilized) return false;
         var r = Reach;
         float ahead = FacingRight ? px - X : X - px, dy = py - Y;
-        if (ahead < -r.Behind || ahead > r.Ahead || dy < r.Top || dy > r.Bottom) return false;
+        if (Pose != null ? !Overlaps(px, py - PlayerHeight, px, py) : ahead < -r.Behind || ahead > r.Ahead || dy < r.Top || dy > r.Bottom) return false;
         TouchMs = TouchCdMs;
         return true;
     }

@@ -13,7 +13,7 @@ namespace MushTown.Skills;
 //   every y (1800 ms) after that. Each is attackCount (5) hits of the child-103 damage % (q = 150+6*x) PLUS the child-103 u (s = 30+x) for each layer after the first. A mob has 1 layer
 //   when the poison lands and one more after each explosion, up to WZ z (5) (video, 未核实: the numbers grow with the explosions and stop at the fifth layer). Only the mob that explodes is hit (WZ child-103 mobCount 1); the spread is poison, not damage: the others get the poison, never the hits.
 //   The hits are tagged with the child's id (its own hit art, no spark of the parent's); the pipeline treats them like any other WZ hit (crit, Elemental Drain by the other DoTs on the mob, hit listeners).
-//   A mob with no box when an explosion is due (Mob.Untouchable: the Zakum body under ground or in the air) is not blown up: an explosion is one whole hit, not damage over time (T-20261222220534). That beat is lost, it counts in no cap and
+//   A mob with no box when an explosion is due (Mob.Untouchable: the Zakum body under ground or in the air; Mob.Boxless: a frame without a box, such as an arm's slam) is not blown up: an explosion is one whole hit, not damage over time (T-20261222220534). That beat is lost, it counts in no cap and
 //   adds no layer, and nothing spreads from it; the next comes a beat later. The additional explosion leaves such a mob out too.
 //   Caps: one mob explodes at most WZ w (9) times; the cast explodes at most WZ u (17) times over all its mobs. When the 17th has exploded the explosions are used up: every mob that still lives takes one more explosion (not counted: WZ
 //   "all poison is removed, followed by an additional explosion", the bigger art; WZ does not say who it hits, 未核实: every poisoned mob), and all the poison is gone at once (WZ: "wear off from every enemy simultaneously").
@@ -155,9 +155,9 @@ internal sealed class ChainPoison : SimComponent
     // The spread round a mob: the poison goes to the nearest `count` mobs that can take it (kind 3: the spread burst plays on them); with none to take it a crystal stands at the middle of this mob's body.
     private void Spread(Mob from, int count)
     {
-        var found = Near(from.Map, from.X, from.Y - from.BodyH / 2f, count);
+        var found = Near(from.Map, from.Aim.X, from.Aim.Y, count);
         foreach (var m in found) Add(m, _beat, 0, 3);
-        if (found.Count == 0) Stand(from.Map, from.X, from.Y - from.BodyH / 2f, 0);
+        if (found.Count == 0) Stand(from.Map, from.Aim.X, from.Aim.Y, 0);
     }
 
     // A crystal comes up (the poison found nobody to go to): it looks round itself every tick until its time is over.
@@ -187,7 +187,7 @@ internal sealed class ChainPoison : SimComponent
             p.AgeMs += ms;
             while (p.Done < _perMob && _done < _total && p.Mob.Hp > 0 && p.AgeMs >= p.First + p.Done * _beat)
             {
-                if (p.Mob.Untouchable) // no box, no hit (the Zakum body under ground or in the air): this beat is lost and counts nothing
+                if (p.Mob.Untouchable || p.Mob.Boxless) // no box, no hit (the Zakum body under ground or in the air, a frame without a box): this beat is lost and counts nothing
                 {
                     p.First += _beat;
                     continue;
@@ -211,7 +211,7 @@ internal sealed class ChainPoison : SimComponent
     {
         foreach (var p in _mobs.ToList())
         {
-            if (p.Mob.Hp > 0 && !p.Mob.Untouchable) Explode(p, 2);
+            if (p.Mob.Hp > 0 && !p.Mob.Untouchable && !p.Mob.Boxless) Explode(p, 2);
             Leave(p);
         }
         foreach (var c in _crystals.ToList()) EndCrystal(c, 0);

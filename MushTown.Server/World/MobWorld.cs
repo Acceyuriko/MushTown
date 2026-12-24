@@ -107,7 +107,7 @@ public sealed class MobWorld
     private readonly Phase _graves;
     private readonly Phase _drops;
     private readonly IEnumerable<Mob> _lives; // the mobs that are not dead (every query goes through this: a body that died earlier in the tick is never seen)
-    private readonly IEnumerable<Mob> _targets; // the live mobs an attack can pick (not Mob.Untouchable): every aim and hit box goes through this
+    private readonly IEnumerable<Mob> _targets; // the live mobs an attack can pick (not Mob.Untouchable, and with a box this moment): every aim and hit box goes through this
     private List<(Hit hit, int attacker)> _strikes = new(); // this tick's events that the containers' steps add to (Tick sets them fresh)
     private List<Spawn> _spawns = new();
     private readonly List<Spawn> _pendingSpawns = new(); // spawns planted between ticks (the altar's boss body): the next Tick hands them out with its own
@@ -149,7 +149,7 @@ public sealed class MobWorld
         _drops = _world.Drops;
         _world.Dots.Run = DotPass;
         _lives = new LiveOf<Mob>(_mobs);
-        _targets = _lives.Where(m => !m.Untouchable);
+        _targets = _lives.Where(m => !m.Untouchable && !m.Boxless);
         _symbols = new SymbolDrops(assetsDir);
         _pipeline = new HitPipeline(_assets.Wz, _lives, (m, rng, attacker, build) => { _mobs.Remove(m); Bury(m, rng, attacker, build); }, FlushMarks,
             map => _maps[map].Info.BarrierArc)
@@ -217,6 +217,7 @@ public sealed class MobWorld
             TouchBox = st.TouchBox,
             Harmless = !st.BodyAttack
         };
+        if (st.Boxes is { } boxes) m.Pose = new MobPose(boxes.Data, boxes.Rig);
         m.SeedWander(uid);
         return m;
     }
@@ -226,6 +227,7 @@ public sealed class MobWorld
     {
         var body = new GameObject();
         body.Add(m);
+        if (m.Pose != null) body.Add(m.Pose);
         body.Add(new LiveMob { Mob = m, Run = MobRuns });
         _mobs.Add(body);
     }
@@ -361,7 +363,9 @@ public sealed class MobWorld
     {
         // The Zakum summons hunt the living only; every other mob sees all players. Lives only exist after EnterMap loaded the map.
         var hunted = _bossFights.TryGetValue(m.Map, out var fight) && fight.IsStatue(m.Uid) ? _tickPlayers.Where(p => !Players.IsDead(p.id)).ToList() : _tickPlayers;
+        var (x, y) = (m.X, m.Y);
         m.Step(ms, _maps[m.Map], hunted);
+        m.Pose?.Step(ms, m.X != x || m.Y != y, m.Statuses.Has(MobStatusKind.Bind)); // the box of this moment, for what comes after
         FlushMarks(m); // the marks that ran out this step tell their owner to drop them
         foreach (var p in _tickPlayers)
         {
@@ -817,8 +821,6 @@ public sealed class MobWorld
         float y = SceneMath.FootholdY(ground, BodyFixedX);
         var body = Plant(_uids.NextMob(), fight.MobId, fight.Map, BodyFixedX, y, _assets.Mob(fight.MobId));
         body.Speed = 0;
-        body.BodyH = BossFight.BodyBoxHeight; // the top of its hitbox, not of its art: balls, orbs and drops aim at its middle
-        body.HitBox = fight.BodyHitBox;
         AddMob(body);
         fight.BodyArrives(body.Uid, body.MaxHp);
         Events.Raise(new BossStateEvent(fight.Map, fight.MobId, 1));
@@ -926,7 +928,11 @@ public sealed class MobWorld
 
     // One mob plays one of its actions once on every screen (T-20261222220524: the Zakum arms' slam "skill1" and clap "skill3"; the effects come with the action's
     // events). Picture only: what an attack does is judged apart (TickArmAttacks).
-    public void PlayMobAction(int uid, string action) => Events.Raise(new MobActionEvent(uid, action));
+    public void PlayMobAction(int uid, string action)
+    {
+        LiveByUid(uid)?.Pose?.Play(action); // its box follows what the views will play
+        Events.Raise(new MobActionEvent(uid, action));
+    }
 
     // The picture of that action on the ground at (x, y), on every screen (T-20261222220533: the Zakum body's box and rocks). Picture only, as above.
     public void PlayAreaWarning(int uid, string action, float x, float y) => Events.Raise(new AreaWarningEvent(uid, action, x, y));
@@ -957,7 +963,7 @@ public sealed class MobWorld
         if (fight.ClapDue(Bound, Random.Shared) is var arm and not 0) PlayMobAction(arm, "skill3");
     }
 
-    // Stage 3's body moves (BossFight): the jump and its box, the dive, the falling rocks. The body's box for hits and touches follows the move.
+    // Stage 3's body moves (BossFight): the jump and its box, the dive, the falling rocks.
     private void TickBody(BossFight fight, int ms)
     {
         if (fight.Stage != 3) return;
@@ -996,8 +1002,6 @@ public sealed class MobWorld
             }
         }
         body.Untouchable = fight.BodyGone; // it never bumps (no WZ bodyAttack), under ground or not
-        body.BodyH = fight.BodyHeight;
-        body.HitBox = fight.BodyHitBox;
     }
 
     // The ground flame burns everyone standing in it, not just one: each is told like of a touch of it (the client takes the share: MushTownGame.ApplyHurt).
@@ -1059,6 +1063,7 @@ public sealed class MobWorld
         arm.MaxHp /= hpDivisor;
         arm.Hp = arm.MaxHp;
         fight.ArmRegenerated(slot, arm.Uid);
+        arm.Pose?.Play("regen");
         FightSpawn(arm, arm.FacingRight, "regen");
     }
 
@@ -1223,7 +1228,7 @@ public sealed class MobWorld
         var targets = new List<Mob>();
         float left = facingRight ? x - BehindX : x - ReachX, right = facingRight ? x + ReachX : x + BehindX;
         foreach (var m in _targets.Reverse())
-            if (m.Map == map && m.OverlapsX(left, right) && m.OverlapsFeet(y - ReachY, y + ReachY)) targets.Add(m);
+            if (m.Map == map && m.OverlapsFeet(left, y - ReachY, right, y + ReachY)) targets.Add(m);
         return _pipeline.Resolve(targets, new HitPipeline.Attack { Build = build, Rng = rng, Attacker = attacker, Map = map, CasterX = x, CasterY = y });
     }
 
@@ -1310,14 +1315,18 @@ public sealed class MobWorld
             float left = facingRight ? x - BehindX : x - range, right = facingRight ? x + range : x + BehindX;
             foreach (var m in _targets)
             {
-                if (m.Map != map || !m.OverlapsX(left, right) || !m.OverlapsBody(y + wz.Vectors["lt"][1], y + wz.Vectors["rb"][1])) continue;
+                if (m.Map != map || !m.Overlaps(left, y + wz.Vectors["lt"][1], right, y + wz.Vectors["rb"][1])) continue;
                 if (first == null || Math.Abs(m.X - x) < Math.Abs(first.X - x)) first = m;
             }
         }
-        float boxX = first?.X ?? x + (facingRight ? range : -range);
-        float boxY = first == null ? y : FeetOnFloor(first);
-        float toX = boxX;
-        float toY = first == null ? y - LaunchDy : first.Y - first.BodyH / 2f; // the explosion is at the mob body
+        // The explosion is at the mob body: the box's origin is under the middle of its hit box, at the box's bottom (without boxes: at its feet on the floor).
+        float boxX = x + (facingRight ? range : -range), boxY = y, toX = boxX, toY = y - LaunchDy;
+        if (first != null)
+        {
+            (toX, toY) = first.Aim;
+            boxX = toX;
+            boxY = first.AimBounds?.Bottom ?? FeetOnFloor(first);
+        }
         float fromX = facingRight ? Math.Min(x + LaunchDx, toX) : Math.Max(x - LaunchDx, toX); // a mob right in front: the ball does not fly back
         float fromY = y - LaunchDy;
         Events.Raise(new BallEvent(wz.SkillId, map, fromX, fromY, toX, toY, attackDelay, attacker)); // the flight time is Projectile.FlightMs of the four numbers, the same rule on the client
@@ -1454,7 +1463,7 @@ public sealed class MobWorld
         Mob? best = null;
         foreach (var m in _targets)
         {
-            if (m.Map != map || !m.OverlapsX(left, right) || !m.OverlapsFeet(oy - SingleTargetDy, oy + SingleTargetDy)) continue;
+            if (m.Map != map || !m.OverlapsFeet(left, oy - SingleTargetDy, right, oy + SingleTargetDy)) continue;
             if (best == null || Math.Abs(m.X - ox) < Math.Abs(best.X - ox)) best = m;
         }
         return best == null ? new List<Mob>() : new List<Mob> { best };

@@ -597,6 +597,9 @@ public sealed class MobFrame
     // mob's feet. Frames differ, so it is per frame, not a constant.
     public int OriginX { get; set; }
     public int OriginY { get; set; }
+
+    // The WZ lt/rb of this frame: its hit box, px from the feet, facing left (null: the frame has none, nothing meets the mob in it). MobBox.
+    public MobTouchBox? Box { get; set; }
 }
 
 // Item def: assets/item/{id}.json. Potions heal (Hp/Mp from the WZ spec

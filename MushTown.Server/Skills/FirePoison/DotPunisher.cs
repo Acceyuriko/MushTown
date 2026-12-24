@@ -58,7 +58,7 @@ internal sealed class DotPunisherServer : SkillBehavior
     private static bool Launch(OrbCast cast, int id, float fromX, float fromY, Mob target)
     {
         var c = cast.Cast;
-        float toX = target.X, toY = target.Y - target.BodyH / 2f;
+        var (toX, toY) = target.Aim;
         int seed = (int)(c.Rng.NextDouble() * int.MaxValue);
         int flightMs = AtomFlight.LandMs(c.Wz.Motion, fromX, fromY, toX, toY, seed);
         if (c.World.Tree.Clock.NowMs + flightMs > cast.EndMs) return false;

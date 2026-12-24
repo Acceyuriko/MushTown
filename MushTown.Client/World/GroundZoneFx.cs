@@ -281,7 +281,7 @@ public sealed class GroundZoneFx : Component
             }
     }
 
-    // The fire wall: the three flame loops of WZ stacked on the middle of the box, on the feet of the target (the origin of the zone): the big one (tile2, about as wide as the box)
+    // The fire wall: the three flame loops of WZ stacked on the middle of the box, at the origin of the zone (the server's: the bottom of the target's box, or its feet): the big one (tile2, about as wide as the box)
     // behind, the middle one (tile1) in front of it a little to the left and the small one (tile0) a little to the right. Each starts on its own frame. WZ gives only the tiles and the
     // box: how the three sit together is our fit (未核实).
     private void StartWall(ZoneEvent e, WzSkillData wz)

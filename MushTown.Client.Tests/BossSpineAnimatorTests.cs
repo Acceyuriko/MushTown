@@ -327,9 +327,9 @@ public sealed class BossSpineAnimatorTests
                 ["phase"] = new SpineRigAttachment { Type = 0, Uvs = new[] { 0f, 0f, 1f, 1f } },
             },
         };
-        Assert.IsNotNull(BossSpineRig.FindAttachment(data, "body", "phase"));
-        Assert.IsNotNull(BossSpineRig.FindAttachment(data, "body", "base"));
-        Assert.IsNull(BossSpineRig.FindAttachment(data, "body", "missing"));
+        Assert.IsNotNull(BossSpineAnimator.FindAttachment(data, "body", "phase"));
+        Assert.IsNotNull(BossSpineAnimator.FindAttachment(data, "body", "base"));
+        Assert.IsNull(BossSpineAnimator.FindAttachment(data, "body", "missing"));
         Assert.IsTrue(BossSpineRig.HasAttachmentInAnySkin(data, "body", "base"));
         Assert.IsFalse(BossSpineRig.HasAttachmentInAnySkin(data, "body", "missing"));
     }
@@ -571,7 +571,7 @@ public sealed class BossSpineAnimatorTests
                 },
             },
         };
-        Assert.IsNotNull(BossSpineRig.FindAttachment(data, "shoulder", "shoulder_t1"));
+        Assert.IsNotNull(BossSpineAnimator.FindAttachment(data, "shoulder", "shoulder_t1"));
         var animator = new BossSpineAnimator(data);
         animator.Play("stand", false);
         animator.Seek(0.5f);

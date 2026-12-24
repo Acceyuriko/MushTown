@@ -97,7 +97,7 @@ namespace MushTown.Server;
 // charge off.
 //
 // Stage 3's body moves (T-20261222220534): the jump with the ground slam, the dive (teleport) and the falling rocks. The times in a move are those of its rig
-// animation; the box the body can be hit in follows them (.dsh/research/zakum-body-hitbox-20261224.md, user 2026-12-24: the hitbox decides).
+// animation; where the body can be hit is its rig's box of the moment (MobPose), and in the air and under the ground nothing hits it (BodyGone; .dsh/research/zakum-body-hitbox-20261224.md).
 // The slam: the first SlamBodyFirstMs after stage 3 clicks, then every 7~14 s from one start to the next (ticket; drawn evenly). The body jumps, a box drops
 // at one of its places, and SlamBodyHitMs later (WZ attackAfter) everyone whose feet are outside it loses the whole HP.
 // The dive: every DiveEveryMs (WZ cooltime) the body burrows and comes out at the x of a random living player; for DiveForbidMs from its start (WZ
@@ -211,17 +211,12 @@ public sealed class BossFight
     public const int DiveEveryMs = 10000; // WZ attack9 cooltime; the first one this long after stage 3 clicks (unverified)
     public const int DiveForbidMs = 3000; // WZ skillForbid
     public const int EmergeMs = 1700; // the dive animation (1.37 s) and the video's short wait (about 0.3 s; no WZ field)
-    private const int DiveLowMs = 667, DiveGoneMs = 1367, EmergeLowMs = EmergeMs + 167, DiveEndMs = EmergeMs + 1500;
+    private const int DiveGoneMs = 1367, DiveEndMs = EmergeMs + 1500;
     public const int RockEveryMs = 3000; // WZ attack8 cooltime; the first round this long after stage 3 clicks (unverified)
     public const int RockSpreadMs = 4800; // WZ randDelayAttack
     public const int RockHitMs = 1530; // WZ attackAfter
     public const int RockCount = 10; // WZ attackCount
     public const int RockDamagePct = 30; // WZ fixDamR
-    // The body's hit box: the rig's box_body while it stands, px from the body's feet (the rig is noFlip). What moves in it is only the top.
-    public const int BodyBoxLeft = -149, BodyBoxRight = 128, BodyBoxBottom = -8;
-    public const int BodyBoxHeight = 372; // its top over the feet
-    public const int BodyLowHeight = 39; // what is left of it above the ground as the body sinks or comes out
-
     public static bool InBodySlamBox(float boxX, float groundY, float x, float y) => // WZ attack7 range
         x >= boxX - 170 && x <= boxX + 154 && y >= groundY - 218 && y <= groundY;
 
@@ -254,12 +249,6 @@ public sealed class BossFight
     // The body is off the ground or under it: nothing hits it.
     public bool BodyGone => _bodyMove == BodyMove.Jump && _bodyMoveMs >= JumpGoneMs && _bodyMoveMs < SlamBodyHitMs
         || _bodyMove == BodyMove.Dive && _bodyMoveMs >= DiveGoneMs && _bodyMoveMs < EmergeMs;
-
-    // How high over its feet the body can be hit now.
-    public int BodyHeight => _bodyMove == BodyMove.Dive && (_bodyMoveMs >= DiveLowMs && _bodyMoveMs < DiveGoneMs || _bodyMoveMs >= EmergeMs && _bodyMoveMs < EmergeLowMs)
-        ? BodyLowHeight : BodyBoxHeight;
-
-    public MobHitBox BodyHitBox => new(BodyBoxLeft, -BodyHeight, BodyBoxRight, BodyBoxBottom);
 
     // Stage 3's turn of the body, once a tick. living: the x of the players who can be dived at; left, right: the map's view bounds.
     public List<BodyStep> TickBody(int ms, bool bound, float bodyX, IReadOnlyList<float> living, int left, int right, Random rng)

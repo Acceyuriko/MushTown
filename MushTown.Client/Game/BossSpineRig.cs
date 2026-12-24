@@ -127,28 +127,6 @@ internal sealed class BossSpineRig : IDisposable
         return top;
     }
 
-    // The selected skin overrides the default skin. An attachment that only
-    // exists in the default skin is still visible (Spine's default fallback);
-    // FFD shares this source skin with the displayed attachment.
-    internal static string? FindAttachmentSkin(SpineRigData data, string slot, string name)
-    {
-        if (data.Skins[data.DefaultSkin].TryGetValue(slot, out var selected)
-            && selected.ContainsKey(name))
-            return data.DefaultSkin;
-        if (data.DefaultSkin != "default"
-            && data.Skins.TryGetValue("default", out var defaultSkin)
-            && defaultSkin.TryGetValue(slot, out var fallback)
-            && fallback.ContainsKey(name))
-            return "default";
-        return null;
-    }
-
-    internal static SpineRigAttachment? FindAttachment(SpineRigData data, string slot, string name)
-    {
-        string? skin = FindAttachmentSkin(data, slot, name);
-        return skin == null ? null : data.Skins[skin][slot][name];
-    }
-
     // Some animations name attachments that only another phase skin carries
     // (e.g. Julieta girl_idle lives only in phase3). Those are hidden in a
     // phase that does not define them; a name that no skin defines is a bug.
@@ -235,7 +213,7 @@ internal sealed class BossSpineRig : IDisposable
             var slot = _data.Slots[slotIndex];
             string? attachmentName = animator.Attachments[slotIndex];
             if (attachmentName == null) continue;
-            var attachment = FindAttachment(_data, slot.Name, attachmentName);
+            var attachment = BossSpineAnimator.FindAttachment(_data, slot.Name, attachmentName);
             if (attachment == null)
             {
                 if (!HasAttachmentInAnySkin(_data, slot.Name, attachmentName))

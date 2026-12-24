@@ -68,6 +68,26 @@ public sealed class TempAssets : IDisposable
             AddDrops(mob, """[{"Item":2000000,"Chance":0.1,"Count":1},{"Item":2000003,"Chance":0.04,"Count":1}]""");
     }
 
+    // A boss with a rig and its bounding box, like the Zakum body: -149..128 x, -372..-8 y from the feet, on one bone which the dive (attack9) takes 400 px down
+    // in 1.37 s and the coming out (skillAfter7) brings back. vertices: another box (x y pairs from the feet, y up).
+    public void AddRigMob(int mob, long hp, string vertices = "-149,8,128,8,128,372,-149,372")
+    {
+        AddMob(mob, hp, boss: true, bodyAttack: false);
+        string dir = Path.Combine(Dir, "spineboss", $"{mob}");
+        Directory.CreateDirectory(dir);
+        File.WriteAllText(Path.Combine(dir, "rig.json"), """
+            {"bones":[{"name":"root"}],
+             "slots":[{"name":"box_body","bone":0,"attachment":"box_body"}],
+             "skins":{"default":{"box_body":{"box_body":{"type":1,"vertices":[VERTICES]}}}},
+             "animations":{"01_stand":{"duration":1},
+              "05_teleport_down":{"duration":1.37,"bones":[{"bone":0,"translate":[{"t":0,"x":0,"y":0},{"t":1.37,"x":0,"y":-400}]}]},
+              "05_teleport_up":{"duration":1.5,"bones":[{"bone":0,"translate":[{"t":0,"x":0,"y":-333},{"t":0.167,"x":0,"y":0}]}]}}}
+            """.Replace("VERTICES", vertices));
+        string path = Path.Combine(Dir, "mob", $"{mob}.json");
+        File.WriteAllText(path, File.ReadAllText(path).TrimEnd('}') + $",\"Spine\":{{\"Rig\":\"spineboss/{mob}/rig.json\",\"Idle\":\"stand\",\"NoFlip\":true," +
+            "\"Actions\":{\"stand\":\"01_stand\",\"attack9\":\"05_teleport_down\",\"skillAfter7\":\"05_teleport_up\"}}}");
+    }
+
     // Drop tables live beside assets/ (repo data, like quests/), so the temp
     // world nests assets one deeper and each test owns its drops sibDir.
     public void AddDrops(int mob, string itemsJson, long mesoMin = 10, long mesoMax = 30)

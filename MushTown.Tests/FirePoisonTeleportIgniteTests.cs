@@ -304,6 +304,27 @@ public partial class FirePoisonCombatTests
         Assert.IsTrue(hits.Any(h => h.Uid == walker), "the wall burns the walker");
     }
 
+    // A target with a box away from its feet (a Zakum arm): the wall stands at the bottom middle of the box, so it burns the arm.
+    [TestMethod]
+    public void Ignite_Wall_OfAnArm_StandsAtItsBox_AndBurnsIt()
+    {
+        using var assets = new TempAssets();
+        assets.AddWzSkill(IgniteData());
+        assets.AddWzSkill(BoltData(false, "f", attackDelayMs: 0, lt: new[] { -300, -400 }));
+        assets.AddRigMob(100001, 1_000_000_000, "-224,157,-27,157,-27,385,-224,385"); // about the left arm: 27..224 px to the side, 157..385 px up
+        assets.AddMap(7, """[{"MobId":100001,"X":50,"Cy":100}]""", Floor);
+        var world = new MobWorld(assets.Dir);
+        world.EnterMap(7);
+        var arm = world.MobsOn(7).Single().Uid;
+        world.SkillStrike(7, 0, 100, true, new Random(1), Mage.WithPassive(MushTown.Skills.Ignite.Prop, 100), Bolt, 78);
+        var wall = world.TakeZones().Single();
+        Assert.AreEqual((-115.5f, -35.5f, -57f), (wall.Left, wall.Right, wall.Y));
+        var hits = new List<MobWorld.Hit>();
+        for (int ms = 100; ms <= 3000; ms += 100)
+            hits.AddRange(world.Tick(100, new()).Strikes.Where(s => s.hit.Dot).Select(s => s.hit));
+        Assert.IsTrue(hits.Any(h => h.Uid == arm), "the wall burns the arm");
+    }
+
     // A mob that walks out of the wall still takes the beat that was due: the DoT lasts one interval after the last refresh (a beat is 1500 ms, so a DoT that ended a tick
     // after the mob left would never hit a walking mob).
     [TestMethod]

@@ -66,6 +66,23 @@ public partial class FirePoisonCombatTests
         Assert.AreEqual(0, world.TakeMeteorDrops().Count); // the meteor does not roll another meteor
     }
 
+    // A mob with a hitbox: the meteor starts to fall under the middle of the box, at its bottom. A locked meteor whose mob has no box when it lands hits nothing.
+    [TestMethod]
+    public void MeteorPassive_FallsOnTheBox_AndMissesAMobWithNoBoxWhenItLands()
+    {
+        using var assets = new TempAssets();
+        assets.AddWzSkill(FireData());
+        assets.AddWzSkill(MeteorPassiveData());
+        var world = World(assets, (50, 100));
+        var mob = world.Lives.Single();
+        mob.Pose = MobPoseTests.WithBox(new MobTouchBox(-100, -200, -20, -40));
+        world.SkillStrike(7, 0, 100, true, new Random(1), WithMeteor, Bolt, 78);
+        var fall = world.TakeMeteorDrops().Single();
+        Assert.AreEqual((-10f, 60f), (fall.X, fall.Y)); // the feet are at (50, 100)
+        mob.Pose = MobPoseTests.NoBox();
+        Assert.AreEqual(0, DropHits(world, 2000).Count);
+    }
+
     // Not learned (MeteorPassive.Prop 0): no meteor.
     [TestMethod]
     public void MeteorPassive_NotLearned_NoMeteor()

@@ -12,7 +12,7 @@ public static class Net
     public const byte StateFacing = 1; // a State flag: the character faces right
     public const byte StateStun = 8;   // a State flag: the Stun animation turns on the character's head
     public const byte StateSlow = 16;  // a State flag: the Slow animation is on the character's head
-    public const byte StateBlast = 32; // a State flag: the Zakum explosion hit him, on while its hit picture plays; each observer starts its own (a stun alone does not tell: the hit that kills, and one whose stun is resisted, show it too)
+    public const byte StateBlast = 32; // a State flag: the Zakum explosion or a falling rock hit him, on while the hit picture plays; each observer starts its own (a stun alone does not tell: the hit that kills, and one whose stun is resisted, show it too)
     public const byte StateInvincible = 64; // a State flag, for the server: nothing that skips an invincible character takes him (the Zakum arms' grab)
     public const byte StateReverse = 128; // a State flag: the Reverse animation is on the character's head
     public const byte StateFaded = 2;  // a State flag: the character is drawn see-through (Ethereal Form: Fighter.BuffInvincible). The State is sent every frame, so a peer that enters later, or changes map, gets it with the next one
@@ -61,7 +61,7 @@ public static class Net
     public const byte Summon = 44; // server -> client: int uid, int skill, int map, float x, float y (the feet), int lifeMs, int delayMs, byte gone, int attacker, int ageMs (a summon stands there for lifeMs after delayMs of waiting; gone 1 = take it away now; attacker is its owner, ageMs the time it has been up)
     public const byte PoolBlast = 45; // server -> client: int zone, byte index, int map, int attacker, byte paid (a pool of a zone blew up, see PoolBlastEvent)
     public const byte ZoneBlast = 46; // server -> client: int skill, int map, float x, float y, int zone, byte index, int attacker (Mist Eruption: burst number `index` of that zone blows up at X/Y; the blast art starts now, its blank lead-in plays as the wind-up, see ZoneBlastEvent)
-    public const byte MeteorDrop = 47; // server -> client (everyone): int map, float x, float y, byte variant, int attacker (Meteor Shower's passive: a meteor starts to fall on that mob's feet; its damage comes as MobHit when it lands, see MeteorDropEvent)
+    public const byte MeteorDrop = 47; // server -> client (everyone): int map, float x, float y, byte variant, int attacker (Meteor Shower's passive: a meteor starts to fall on that point of a mob; its damage comes as MobHit when it lands, see MeteorDropEvent)
     public const byte CooldownReset = 48; // server -> client (the owner only): int skill (that skill's cooldown is over now: Mist Eruption reset Flame Haze's)
     public const byte CooldownCut = 56;   // server -> client (the owner only): int skill, int ms (that skill's cooldown is shorter by ms: Erda Shower cuts its own cooldown for every mob it hits)
     public const byte SummonAct = 49; // server -> client (everyone): int uid, float x, float y, byte facingRight, byte mode (a summon that moves (Ifrit) is there now, doing this: see SummonActEvent)
@@ -613,7 +613,7 @@ public readonly record struct ZoneBlastEvent(int Skill, int Map, float X, float 
     public static ZoneBlastEvent Decode(BinaryReader r) => new(r.ReadInt32(), r.ReadInt32(), r.ReadSingle(), r.ReadSingle(), r.ReadInt32(), r.ReadByte(), r.ReadInt32());
 }
 
-// One meteor of Meteor Shower's passive: it starts to fall on the feet X/Y of a mob on Map, in the fall of that Variant (WZ hit/0..5, Art["drop<Variant>"]). The damage comes later as a MobHit
+// One meteor of Meteor Shower's passive: it starts to fall on the point X/Y of a mob on Map (the bottom middle of its hitbox, without one its feet), in the fall of that Variant (WZ hit/0..5, Art["drop<Variant>"]). The damage comes later as a MobHit
 // of the passive, when the meteor lands. Sent to everyone on the map, the caster too.
 public readonly record struct MeteorDropEvent(int Map, float X, float Y, int Variant, int Attacker = 0) : IWorldEvent
 {

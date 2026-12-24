@@ -55,7 +55,7 @@ internal sealed class MegiddoFlameServer : SkillBehavior
     {
         var lt = cast.Cast.Wz.Vectors["atomLt"];
         var rb = cast.Cast.Wz.Vectors["atomRb"];
-        var target = cast.Tally.Pick(cast.Cast, m => m.OverlapsX(x + lt[0], x + rb[0]) && m.OverlapsBody(y + lt[1], y + rb[1]), x, y);
+        var target = cast.Tally.Pick(cast.Cast, m => m.Overlaps(x + lt[0], y + lt[1], x + rb[0], y + rb[1]), x, y);
         return target != null && Launch(cast, id, x, y, target);
     }
 
@@ -64,7 +64,7 @@ internal sealed class MegiddoFlameServer : SkillBehavior
     private static bool Launch(FlameCast cast, int id, float fromX, float fromY, Mob target)
     {
         var c = cast.Cast;
-        float toX = target.X, toY = target.Y - target.BodyH / 2f;
+        var (toX, toY) = target.Aim;
         int seed = (int)(c.Rng.NextDouble() * int.MaxValue);
         var curve = c.Wz.Curve!;
         int flightMs = BezierFlight.FlightMs(fromX, fromY, toX, toY, BezierFlight.ArmsOf(seed, curve.ArmPx), curve.SpeedPxPerSec);
@@ -96,7 +96,7 @@ internal sealed class MegiddoFlameServer : SkillBehavior
         int wait = Info(wz, "splitEnableDelay");
         var made = new List<OrbSpawnEvent.Spawn>();
         for (int i = 0; i < (int)wz.Value("v2", wz.MaxLevel) && cast.Made < (int)wz.Value("x", wz.MaxLevel) && w.Tree.Clock.NowMs + wait <= cast.EndMs; i++)
-            made.Add(Make(cast, target.X, target.Y - target.BodyH / 2f, wait));
+            made.Add(Make(cast, target.Aim.X, target.Aim.Y, wait));
         if (made.Count > 0) w.Events.Raise(new OrbSpawnEvent(wz.SkillId, c.Map, made.ToArray(), c.Attacker));
     }
 }

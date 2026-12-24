@@ -53,6 +53,39 @@ public sealed class MobArt : Component
     public string Idle => Data.Idle;
     public float BodyHeight => HeightFallback > 0 ? HeightFallback : Data.BodyHeight;
 
+    // The box of the picture it shows now (MobBox; the server's MobPose keeps the same for the hits), whether its data has boxes at all, and whether the art is mirrored.
+    // The dug down Zakum body has none: nothing picks it (the server's BossFight.BodyGone). Nor has a finished death, which shows no frame while it waits to be dropped.
+    public bool HasBoxes => MobBox.HasBoxes(Data, Spine?.Data);
+    public float[]? Box => Spine == null ? Frame < Frames.Count ? MobBox.Of(Frames[Frame]) : null : Action == "attack9" && Spine.Ended ? null : Spine.BoundingBox();
+    public bool BoxMirrored => FacingRight && Data.Spine?.NoFlip != true;
+    // The frame round that box, in map px (null: this frame or pose has none).
+    public (float Left, float Top, float Right, float Bottom)? Bounds => Box is { } box ? MobBox.Bounds(box, X, Y, BoxMirrored) : null;
+    // The box things aim at and burst on: this moment's, without one the last hit's (the hit that kills an arm comes before what it sets off, and die1 has no box); not under the feet
+    // (MobBox.AboveFeet, as the server's Mob.AimBounds).
+    public (float Left, float Top, float Right, float Bottom)? AimBounds => (Bounds ?? HitBounds) is { } b ? MobBox.AboveFeet(b, Y) : null;
+    // Where things aim at it: the middle of that box (as the server's Mob.Aim does while there is one), never having one the middle of its body.
+    public (float X, float Y) Aim => AimBounds is { } b ? ((b.Left + b.Right) / 2, (b.Top + b.Bottom) / 2) : (X, Y - BodyHeight / 2f);
+
+    // The frame round the box the last hit met, from the feet, as the art faces left. The flinch, death or attack that follows a hit has another box or none.
+    private (float Left, float Top, float Right, float Bottom)? _hitBox;
+
+    // Keeps the box of this moment as the one the last hit met; without one now, the kept one stays.
+    internal void KeepHitBox()
+    {
+        if (Box is { } box) _hitBox = MobBox.Bounds(box, 0, 0, false);
+    }
+
+    // The kept box where the mob stands now (null: no hit has met a box). A Spine mob's damage numbers and spark go by it.
+    public (float Left, float Top, float Right, float Bottom)? HitBounds =>
+        _hitBox is not { } b ? null : BoxMirrored ? (X - b.Right, Y + b.Top, X - b.Left, Y + b.Bottom) : (X + b.Left, Y + b.Top, X + b.Right, Y + b.Bottom);
+
+    // The box its HP bar, DoT icons, marks and bind ring stand by. Only a Spine mob (Zakum: all arms share their feet point) has one: this moment's, without one the last hit's.
+    // A normal mob's stand by its feet and body height.
+    public (float Left, float Top, float Right, float Bottom)? ScreenBox => Spine != null ? Bounds ?? HitBounds : null;
+
+    // The point over its head for the HP bar, the DoT icons and the marks: the top middle of that box, without one the top of its body over the feet.
+    public (float X, float Y) Head => ScreenBox is { } b ? ((b.Left + b.Right) / 2, b.Top) : (X, Y - BodyHeight);
+
     // One action at a time: the tick and the draw read the same list.
     public void SetAction(string action)
     {
@@ -175,10 +208,6 @@ public sealed class MobArt : Component
         SetAction(bound ? "hit1" : Idle);
     }
 
-    // The Zakum body's moves that a bind does not stop, so their pictures run on: the explosion and the dive (WZ: no stopByBind) and the coming down of a jump that
-    // had left the ground when the bind came (the server still lands it, without the hit).
-    private bool RunsOnWhileBound => Action is "attack4" or "attack7" or "attackAfter7" or "attack9" or "skillAfter7";
-
     // The spine_effect goes at once (a destroyed or bound arm: its slam's or clap's warning and hands vanish).
     public void DropEffect()
     {
@@ -238,7 +267,7 @@ public sealed class MobArt : Component
         if (Bound)
         {
             BoundMs += dt * 1000f;
-            if (!RunsOnWhileBound) return; // the bound mob stays on hit1 frame 0; only its aura loops on
+            if (!MobPose.RunsOnWhileBound(Action)) return; // the bound mob stays on hit1 frame 0; only its aura loops on
         }
         if (Spine != null)
         {
@@ -247,7 +276,7 @@ public sealed class MobArt : Component
             if (Action == "die1") { Owner.Dead = true; return; }
             // The Zakum body has jumped up, or dug down (T-20261222220533): the animation ends with nothing to see, and it stays so until it is told to land or come out.
             // A Zakum arm that has reached out stays there until it is told to hold or to come back (T-20261222220539).
-            if (Spine.AnimationName is "03_jump_start" or "05_teleport_down" or "05_Arm_arm_hold") return;
+            if (MobPose.StaysAtEnd(Spine.AnimationName)) return;
             if (Action != Idle) SetAction(Idle);
             return;
         }

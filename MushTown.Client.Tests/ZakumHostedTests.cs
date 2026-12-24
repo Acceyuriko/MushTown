@@ -286,15 +286,22 @@ public class ZakumHostedTests
 
         var body = ((Phase)Field(world, "_mobs")).Live<Mob>().Single(m => m.Uid == uid);
         long armHp = body.Hp;
+        (float Left, float Top, float Right, float Bottom) box;
+        lock (mobLock) box = body.Bounds!.Value;
+        float boxX = (box.Left + box.Right) / 2, boxY = (box.Top + box.Bottom) / 2;
         // the held one's own swing (from the hand it does not reach the arm, so it is put on the arm, in his name): it hits and does not count
-        lock (mobLock) world.Strike(Map, body.X, body.Y, body.X >= 10, new Random(7), Progression.Beginner, attacker: guestId);
+        lock (mobLock) world.Strike(Map, boxX, boxY, body.X >= 10, new Random(7), Progression.Beginner, attacker: guestId);
         Assert.IsTrue(body.Hp < armHp, "his swing hit the arm");
         Frames(500);
         Assert.AreEqual(uid, HeldBy(), "and he stays in its hand");
 
+        // A swing reaches 60 px up and down and the arm's box is high over the floor: the host is kept in the air in the middle of it while the server hears where he stands.
         var hostMover = TestGame.Get<PlayerMover>(host, "_mover");
-        (hostMover.X, hostMover.Y, hostMover.FacingRight) = (body.X, body.Y, body.X >= 10);
-        Frames(500); // the server hears where the host stands
+        Frames(500, until: () =>
+        {
+            (hostMover.X, hostMover.Y, hostMover.FacingRight) = (boxX, boxY, false);
+            return false;
+        });
         armHp = body.Hp;
         TestGame.Get<NetworkSession>(host, "_network").SendAttack();
         Assert.IsTrue(Frames(2000, until: () => HeldBy() == 0), "a teammate's swing on the arm lets him go");

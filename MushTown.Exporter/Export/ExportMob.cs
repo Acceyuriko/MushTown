@@ -165,6 +165,7 @@ public static partial class Export
                     Delay = Int(frameNode, "delay", 180),
                     OriginX = origin.X,
                     OriginY = origin.Y,
+                    Box = Vec(frameNode, "lt") is { } boxLt && Vec(frameNode, "rb") is { } boxRb ? new MobTouchBox(boxLt.X, boxLt.Y, boxRb.X, boxRb.Y) : null,
                 });
                 i++;
             }

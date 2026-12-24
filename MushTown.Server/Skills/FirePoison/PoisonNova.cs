@@ -46,7 +46,7 @@ internal sealed class PoisonNovaServer : SkillBehavior
             if (z.Zone.AgeMs >= NovaFlight.LifeMs(c.Wz, i, c.CasterX, c.CasterY)) continue; // this cloud is gone
             var (cx, cy) = NovaFlight.Center(c.Wz, i, c.CasterX, c.CasterY, z.Zone.AgeMs);
             foreach (var m in state.World.Lives)
-                if (m.Map == c.Map && !state.Struck.Contains(m.Uid) && m.OverlapsX(cx - hw, cx + hw) && m.OverlapsBody(cy - hh, cy + hh))
+                if (m.Map == c.Map && !state.Struck.Contains(m.Uid) && m.Overlaps(cx - hw, cy - hh, cx + hw, cy + hh))
                 {
                     state.Struck.Add(m.Uid);
                     struck.Add(m);

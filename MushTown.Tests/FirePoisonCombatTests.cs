@@ -112,7 +112,7 @@ public partial class FirePoisonCombatTests
     public void Hits_AMobWithAHitBox_ByTheBox()
     {
         var box = BoltData(false, lt: new[] { -200, -50 }, rb: new[] { 30, 50 });
-        var mob = new Mob { X = 0, Y = 0, HitBox = new MobHitBox(-149, -372, 128, -8) };
+        var mob = MobPoseTests.Boxed(0, 0, new MobTouchBox(-149, -372, 128, -8));
         Assert.IsTrue(box.Hits(mob, 328, 0, false), "lt at x 128, the box's right edge");
         Assert.IsFalse(box.Hits(mob, 329, 0, false));
         Assert.IsTrue(box.Hits(mob, -349, 0, true), "mirrored: its far edge at ox + 200, the box's left edge");

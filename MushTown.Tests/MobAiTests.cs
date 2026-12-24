@@ -802,32 +802,6 @@ public class MobAiTests
         }
     }
 
-    // A mob with a hit box is reached when an attack's box touches it; one without is the line at its feet x, BodyH tall.
-    [TestMethod]
-    public void HitBox_EveryOverlapAndDistance_GoesByTheBox()
-    {
-        var line = new Mob { X = 500, Y = 100, BodyH = 60 };
-        var box = new Mob { X = 500, Y = 100, BodyH = 372, HitBox = new MobHitBox(-149, -372, 128, -8) };
-
-        Assert.IsFalse(line.OverlapsX(501, 600));
-        Assert.IsTrue(box.OverlapsX(628, 700), "its right edge");
-        Assert.IsFalse(box.OverlapsX(629, 700));
-        Assert.IsTrue(box.OverlapsX(300, 351), "its left edge");
-        Assert.IsFalse(box.OverlapsX(300, 350));
-
-        Assert.IsTrue(line.OverlapsBody(100, 200), "a line reaches down to the feet");
-        Assert.IsFalse(box.OverlapsBody(93, 200), "the box ends 8 px over the feet");
-        Assert.IsTrue(box.OverlapsBody(92, 200));
-        Assert.IsFalse(box.OverlapsBody(-400, -273));
-
-        Assert.IsFalse(line.OverlapsFeet(0, 99), "a line is only its feet point here");
-        Assert.IsTrue(box.OverlapsFeet(0, 99));
-
-        Assert.AreEqual(100f, line.DistanceTo(600, 70), "from the middle of the body");
-        Assert.AreEqual(0f, box.DistanceTo(600, 70), "inside the box");
-        Assert.AreEqual(5f, box.DistanceTo(631, 96), "from its corner");
-    }
-
     // A Touch-0 mob is harmless (0 in, 0 out, HP untouched).
     [TestMethod]
     public void ApplyHurt_ZeroTouchIsHarmless()

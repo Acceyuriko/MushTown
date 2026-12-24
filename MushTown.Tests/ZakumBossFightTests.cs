@@ -2558,7 +2558,7 @@ public sealed class ZakumBossFightTests
     {
         var assets = new TempAssets();
         assets.AddMap(Battle, "[]", Flat, reactorsJson: Altar, bossMobId: Body);
-        assets.AddMob(Body, Pool, boss: true);
+        assets.AddRigMob(Body, Pool);
         for (int i = 0; i < 8; i++)
             assets.AddMob(8800103 + i, 10500000000L, exp: 161280, boss: true, revive: 8800130 + i);
         for (int i = 0; i < 8; i++)
@@ -2576,15 +2576,15 @@ public sealed class ZakumBossFightTests
     }
 
     // T-20261222220534: stage 3's body moves. Every 1 ms of a fresh stage 3 fight whose body stands at x 10 and whose one living player is at x 200.
-    private static List<(int At, BossFight.BodyStep Step, bool Gone, int Height)> BodyTicks(BossFight fight, int ms, Func<int, bool>? bound = null)
+    private static List<(int At, BossFight.BodyStep Step, bool Gone)> BodyTicks(BossFight fight, int ms, Func<int, bool>? bound = null)
     {
         var rng = new Random(3);
-        var steps = new List<(int, BossFight.BodyStep, bool, int)>();
+        var steps = new List<(int, BossFight.BodyStep, bool)>();
         for (int i = 0; i < ms; i++)
         {
             fight.TickClock(1);
             foreach (var step in fight.TickBody(1, bound?.Invoke((int)fight.NowMs) ?? false, 10, new[] { 200f }, -660, 690, rng))
-                steps.Add(((int)fight.NowMs, step, fight.BodyGone, fight.BodyHeight));
+                steps.Add(((int)fight.NowMs, step, fight.BodyGone));
         }
         return steps;
     }
@@ -2596,7 +2596,7 @@ public sealed class ZakumBossFightTests
         return fight;
     }
 
-    private static List<int> Times(List<(int At, BossFight.BodyStep Step, bool Gone, int Height)> steps, BossFight.BodyMoveKind kind) =>
+    private static List<int> Times(List<(int At, BossFight.BodyStep Step, bool Gone)> steps, BossFight.BodyMoveKind kind) =>
         steps.Where(s => s.Step.Kind == kind).Select(s => s.At).ToList();
 
     [TestMethod]
@@ -2628,7 +2628,6 @@ public sealed class ZakumBossFightTests
             foreach (var step in fight.TickBody(1, false, 10, new[] { 200f }, -660, 690, rng))
                 if (step.Kind is BossFight.BodyMoveKind.Jump or BossFight.BodyMoveKind.Land or BossFight.BodyMoveKind.SlamHit) steps.Add((fight.NowMs, step.Kind));
             if (gone.Count == 0 || gone[^1].Gone != fight.BodyGone) gone.Add((fight.NowMs, fight.BodyGone));
-            Assert.AreEqual(372, fight.BodyHeight);
         }
         CollectionAssert.AreEqual(new (long, BossFight.BodyMoveKind)[]
         {
@@ -2640,10 +2639,10 @@ public sealed class ZakumBossFightTests
     }
 
     [TestMethod]
-    public void Body_Dive_IsLowThenGoneThenOutAtAPlayer()
+    public void Body_Dive_IsGoneThenOutAtAPlayer()
     {
         var fight = Stage3();
-        var seen = new List<(long At, bool Gone, int Height)>();
+        var seen = new List<(long At, bool Gone)>();
         var rng = new Random(3);
         (long At, float X) emerged = default;
         while (fight.NowMs < 13000)
@@ -2651,13 +2650,10 @@ public sealed class ZakumBossFightTests
             fight.TickClock(1);
             foreach (var step in fight.TickBody(1, false, 10, new[] { 200f }, -660, 690, rng))
                 if (step.Kind == BossFight.BodyMoveKind.Emerge) emerged = (fight.NowMs, step.X);
-            if (fight.NowMs >= 10000 && (seen.Count == 0 || (seen[^1].Gone, seen[^1].Height) != (fight.BodyGone, fight.BodyHeight)))
-                seen.Add((fight.NowMs, fight.BodyGone, fight.BodyHeight));
+            if (fight.NowMs >= 10000 && (seen.Count == 0 || seen[^1].Gone != fight.BodyGone))
+                seen.Add((fight.NowMs, fight.BodyGone));
         }
-        CollectionAssert.AreEqual(new (long, bool, int)[]
-        {
-            (10000, false, 372), (10667, false, 39), (11367, true, 372), (11700, false, 39), (11867, false, 372),
-        }, seen);
+        CollectionAssert.AreEqual(new (long, bool)[] { (10000, false), (11367, true), (11700, false) }, seen);
         Assert.AreEqual((11700L, 200f), emerged, "it comes out where the player stands");
     }
 
@@ -2805,10 +2801,9 @@ public sealed class ZakumBossFightTests
         }
 
         Until("attack9");
-        Assert.AreEqual(372, body.BodyH);
+        Assert.AreEqual(body.Y - 372, body.Bounds!.Value.Top, 1f);
         Run(world, 7, players);
-        Assert.AreEqual(39, body.BodyH, "sinking");
-        Assert.AreEqual(new MobHitBox(-149, -39, 128, -8), body.HitBox);
+        Assert.IsTrue(body.Bounds!.Value.Top > body.Y - 300, "sinking: the box goes down with the rig");
         Run(world, 7, players);
         Assert.IsTrue(body.Untouchable, "under ground");
         Assert.AreEqual(-10f, body.X, "still at the old place");
@@ -2829,7 +2824,7 @@ public sealed class ZakumBossFightTests
     {
         using var assets = ZakumAssets();
         var (world, body) = ArrivedFight(assets);
-        Assert.AreEqual(new MobHitBox(-149, -372, 128, -8), body.HitBox);
+        Assert.AreEqual((body.X - 149, body.Y - 372, body.X + 128, body.Y - 8), body.Bounds);
         foreach (var m in world.Lives.Where(m => m.Uid != body.Uid).ToList()) m.X = 100000;
         List<MobWorld.Hit> Swing(float x) => world.Strike(Battle, x, body.Y, false, new Random(7), Progression.Beginner, attacker: 0);
 
