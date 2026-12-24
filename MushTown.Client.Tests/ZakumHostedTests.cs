@@ -18,6 +18,56 @@ public class ZakumHostedTests
 
     private static object Field(object o, string name) => o.GetType().GetField(name, BindingFlags.NonPublic | BindingFlags.Instance)!.GetValue(o)!;
 
+    // No save names a boss room (user 2026-12-24): a character saved in one (an older save) enters at its lobby, and a save made in the room names the lobby.
+    [TestMethod]
+    public void Hosted_ABossRoomSave_EntersAtTheLobby()
+    {
+        const int Lobby = 211042300;
+        var assets = Path.Combine(Path.GetDirectoryName(MushTownGame.LayoutsDir)!, "assets");
+        if (!File.Exists(Path.Combine(assets, "maps", "280030000.json"))) Assert.Inconclusive("no exported assets");
+
+        UiWindow.List.Clear();
+        var data = Directory.CreateTempSubdirectory("mt-hosted-");
+        using var game = new MushTownGame(new ShotOptions(), false, null, false, false, 0, data.FullName, quiet: true);
+        TestGame.EmptyInput(game);
+        game.RunOneFrame();
+        var session = TestGame.Get<CharaSession>(game, "_session");
+        var chara = session.Store.CreateChara(0, 0, "hero", StatTables.FirePoisonMage);
+        (chara.Map, chara.X, chara.Y) = (Map, -250, 86);
+        session.Save = session.Store.Saves[0];
+        session.SaveSlot = session.Slot = 0;
+        var map = TestGame.Get<MapSession>(game, "_mapSession");
+
+        void Enter()
+        {
+            TestGame.Call(game, "StartGame", "host");
+            var clock = Stopwatch.StartNew();
+            while (Field(game, "_screen").ToString() != "Game")
+            {
+                Assert.IsTrue(clock.Elapsed.TotalSeconds < 60, "the game was not entered");
+                game.UpdateFrame(new GameTime(clock.Elapsed, TimeSpan.FromMilliseconds(16.6)), () => new KeyboardState(), () => new MouseState());
+                Thread.Sleep(10);
+            }
+        }
+        CharaSlot Saved() => SaveStore.Load(Path.Combine(data.FullName, "saves.json")).Saves[0]!.Slots[0]!;
+
+        Enter();
+        Assert.AreEqual(Lobby, map.Id, "the older save enters at the lobby");
+        Assert.AreEqual(Lobby, chara.Map);
+
+        var zakum = game.BossParty.Families.Single(f => f.Id == 1);
+        Assert.IsTrue(game.EnterBossRoom(zakum, MushTownGame.DefaultDifficulty(zakum)!)); // it saves
+        Assert.AreEqual(Map, map.Id);
+        Assert.AreEqual((Lobby, null, null), (Saved().Map, Saved().X, Saved().Y), "a save made in the room");
+
+        chara.Hp = 0; // he quits lying dead in the room
+        TestGame.Call(game, "ToChars"); // saves again, the room still loaded
+        Assert.AreEqual((Lobby, 0L), (Saved().Map, (long)Saved().Hp));
+        Enter();
+        Assert.AreEqual(Lobby, map.Id);
+        Assert.IsTrue(chara.Hp > 0, "that death is counted already: he is up again");
+    }
+
     [TestMethod]
     public void Hosted_SummonsAreDrawnGliding_AndTheExplosionHitsBeforeThePetRefills()
     {

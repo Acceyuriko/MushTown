@@ -187,94 +187,101 @@ public class MobAiTests
         Assert.AreEqual(0, mob.PauseMs);
     }
 
-    // A walker that caught its player roams about him: a point beside him, a hang there, the next one on his other side. It never walks past a point and
-    // back, and its touch keeps landing as it crosses him.
-    [TestMethod]
-    public void Chase_WalkerRoamsAboutTheCaughtPlayer()
+    // Where a chasing mob reversed, over `ticks` steps of 100 ms against a player standing at (px, 100): the place, and the touches it landed on the way.
+    private static (List<(float X, float Y)> Turns, int Hurts) Chase(Mob mob, float px, int ticks)
     {
-        var mob = new Mob { Map = 7, X = -200, Y = 100, Speed = 140, Aggro = 1000 };
-        var seen = new List<(float X, bool Right)>();
+        var turns = new List<(float X, float Y)>();
         int hurts = 0;
-        for (int i = 0; i < 200; i++) // 20 s; he stands at 0
+        float way = 0;
+        for (int i = 0; i < ticks; i++)
         {
-            mob.Step(100, FlatMap(), Solo(0));
-            if (mob.TryTouch(0, 100)) hurts++;
-            seen.Add((mob.X, mob.FacingRight));
+            var was = (mob.X, mob.Y);
+            mob.Step(100, FlatMap(), Solo(px));
+            if (mob.TryTouch(px, 100)) hurts++;
+            float moved = Math.Sign(mob.X - was.X);
+            if (moved == 0) continue;
+            Assert.AreEqual(moved > 0, mob.FacingRight, $"tick {i}: it faces the way it goes");
+            if (way != 0 && moved != way) turns.Add(was);
+            way = moved;
         }
-        var caught = seen.SkipWhile(p => p.X < -80).ToList(); // from the moment it is about him: its first stop counts too
-        Assert.IsTrue(caught.All(p => Math.Abs(p.X) <= 80), "a small mob stays within 80 px");
-        var stops = new List<float>(); // where it stood, one entry a hang
-        for (int i = 1; i < caught.Count; i++)
-            if (caught[i].X == caught[i - 1].X && (stops.Count == 0 || stops[^1] != caught[i].X)) stops.Add(caught[i].X);
-        Assert.IsTrue(stops.All(x => Math.Abs(x) >= 25), "it stops beside him, not on him"); // the nearest point, 40, less the last step (14)
-        Assert.IsTrue(stops.Zip(stops.Skip(1)).All(p => p.First * p.Second < 0), "on his other side each time");
-        Assert.IsTrue(stops.Count >= 8, $"{stops.Count} stops in 20 s");
-        Assert.IsTrue(caught.Zip(caught.Skip(1)).Count(p => p.First.X == p.Second.X) >= 40, "it hangs between moves");
-        Assert.IsTrue(caught.Zip(caught.Skip(1)).All(p => p.First.X != p.Second.X || p.First.Right == p.Second.Right), "no turning while it stands");
-        Assert.IsTrue(hurts >= 10, $"{hurts} touches in 20 s");
+        return (turns, hurts);
     }
 
-    // Mobs that set out together from one place each draw their own first point: they do not pile up on one spot, neither on him nor beside him.
+    // T-20261224152013: a walker goes past its player until its touch box is just clear of him (the box's back end plus up to 40 px), comes straight back, and so on.
     [TestMethod]
-    public void Chase_MobsSetOutTogetherStopAtTheirOwnFirstPoints()
+    public void Chase_WalkerGoesPastThePlayerUntilClearAndBack()
+    {
+        var mob = new Mob { Map = 7, X = -200, Y = 100, Speed = 140, Aggro = 1000, TouchBox = new MobTouchBox(-20, -50, 30, 0) };
+        float last = mob.X;
+        int still = 0;
+        for (int i = 0; i < 10; i++, last = mob.X)
+        {
+            mob.Step(100, FlatMap(), Solo(0));
+            if (mob.X == last) still++;
+        }
+        var (turns, hurts) = Chase(mob, 0, 200);
+
+        Assert.AreEqual(0, still);
+        Assert.IsTrue(turns.Count >= 15, $"{turns.Count} passes in 20 s");
+        Assert.IsTrue(turns.All(t => Math.Abs(t.X) is > 30 and <= 70), $"just clear of him: {string.Join(' ', turns.Select(t => t.X))}");
+        Assert.IsTrue(turns.Zip(turns.Skip(1)).All(p => p.First.X * p.Second.X < 0), "on his other side each time");
+        Assert.IsTrue(turns.Select(t => t.X).Distinct().Count() >= 8, "not the same place each time");
+        Assert.IsTrue(hurts >= 10, $"{hurts} touches in 20 s");
+
+        float from = mob.X;
+        mob.Step(100, FlatMap(), Solo(400)); // he got away: after him at once
+        Assert.AreEqual(from + 14f, mob.X, 0.01f);
+    }
+
+    // Mobs that set out together from one place each draw how far past him they go: they do not run as one.
+    [TestMethod]
+    public void Chase_MobsSetOutTogetherTurnAtTheirOwnPlaces()
     {
         var first = new List<float>();
         for (int uid = 1; uid <= 10; uid++)
         {
             var mob = new Mob { Map = 7, X = -200, Y = 100, Speed = 140, Aggro = 1000 };
             mob.SeedWander(uid);
-            float last = mob.X;
-            for (int i = 0; i < 100; i++)
-            {
-                mob.Step(100, FlatMap(), Solo(0));
-                if (mob.X == last) break;
-                last = mob.X;
-            }
-            first.Add(last);
+            first.Add(Chase(mob, 0, 60).Turns[0].X);
         }
-        Assert.IsTrue(first.All(x => Math.Abs(x) is >= 25 and <= 97), $"beside him: {string.Join(' ', first)}"); // one coming from farther out stops up to a step (17) short of its point
-        Assert.IsTrue(first.Any(x => x < 0) && first.Any(x => x > 0), "on either side of him");
-        Assert.IsTrue(first.Distinct().Count() >= 6, $"their own points: {string.Join(' ', first)}");
+        Assert.IsTrue(first.All(x => x is > 35 and <= 75), $"past him: {string.Join(' ', first)}"); // no WZ box: 35 either way
+        Assert.IsTrue(first.Distinct().Count() >= 6, $"their own places: {string.Join(' ', first)}");
     }
 
-    // A point past the platform's end: the chaser stays at the edge and takes another, it does not turn back and forth there.
+    // A ledge before the far side: it turns there, goes back past him as far as ever, and comes again. With him out past the ledge it paces at the end.
     [TestMethod]
-    public void Chase_WalkerStaysAtAnEdgeWithoutFlipping()
+    public void Chase_WalkerTurnsAtALedge()
     {
-        var mob = new Mob { Map = 7, X = 400, Y = 100, Speed = 140, Aggro = 1000 };
-        int turns = 0;
-        for (int i = 0; i < 100; i++)
+        foreach (float px in new[] { 500f, 600f }) // the floor ends at 500
         {
-            bool right = mob.FacingRight;
-            mob.Step(100, FlatMap(), Solo(500)); // he stands at the floor's right end
-            if (mob.FacingRight != right) turns++;
-            Assert.IsTrue(mob.X <= 500 && mob.Y == 100);
+            var mob = new Mob { Map = 7, X = 400, Y = 100, Speed = 140, Aggro = 1000 };
+            var turns = Chase(mob, px, 200).Turns;
+
+            Assert.IsTrue(mob.Y == 100 && turns.All(t => t.X <= 500), "never past the floor's end");
+            Assert.IsTrue(turns.Count is >= 10 and <= 50, $"him at {px}: {turns.Count} turns in 20 s");
+            var left = turns.Where((_, i) => i % 2 == 1).Select(t => t.X).ToList();
+            Assert.IsTrue(turns.Where((_, i) => i % 2 == 0).All(t => t.X == 500), $"at the ledge: {string.Join(' ', turns.Select(t => t.X))}");
+            Assert.IsTrue(left.All(x => x is >= 425 and < 465), $"a pass back: {string.Join(' ', left)}");
         }
-        Assert.IsTrue(turns <= 15, $"{turns} turns in 10 s");
     }
 
-    // A hang is for a player still about the mob: one that got away (a walker's: left or right; a flyer's: up too) is chased on the very next step.
+    // A flyer passes at a height where its box reaches him: one whose box ends high over its feet goes below his (8800115's box), the others stay at or above them.
     [TestMethod]
-    public void Chase_HangEndsWhenThePlayerGetsAway()
+    public void Chase_FlyerPassesAtAHeightItsBoxReachesHim()
     {
-        var walker = new Mob { Map = 7, X = 5, Y = 100, Speed = 140, Aggro = 1000 };
-        var flyer = new Mob { Map = 7, X = 5, Y = 100, Speed = 140, Aggro = 1000, Flies = true };
-        foreach (var mob in new[] { walker, flyer })
+        foreach (var (box, lowest, highest) in new[]
         {
-            (float, float) at;
-            do
-            {
-                at = (mob.X, mob.Y);
-                mob.Step(100, FlatMap(), Solo(0));
-            } while ((mob.X, mob.Y) != at); // at its point: it hangs
-        }
-        float stood = walker.X;
+            (new MobTouchBox(-72, -252, 79, -81), 17f, 17f), // box bottom 81 over its feet, his head 64 over his: 17 below
+            (new MobTouchBox(-83, -209, 86, -32), -32f, 0f),
+        })
+        {
+            var mob = new Mob { Map = 7, X = -300, Y = -100, Speed = 140, Aggro = 1000, Flies = true, TouchBox = box };
+            var (turns, hurts) = Chase(mob, 0, 300);
 
-        walker.Step(100, FlatMap(), Solo(400));
-        Assert.AreEqual(stood + 14f, walker.X, 0.01f);
-        Assert.IsTrue(walker.FacingRight);
-        flyer.Step(100, FlatMap(), new() { (1, 7, 0, -200) }); // straight up
-        Assert.IsTrue(flyer.Y < 100, $"the flyer is at {flyer.Y}");
+            Assert.IsTrue(turns.All(t => t.Y - 100 >= lowest - 0.01f && t.Y - 100 <= highest + 0.01f), $"{string.Join(' ', turns.Select(t => t.Y - 100))}");
+            Assert.IsTrue(turns.All(t => Math.Abs(t.X) > box.Right), "clear of him at each turn");
+            Assert.IsTrue(hurts >= 10, $"{hurts} touches in 30 s");
+        }
     }
 
     // Wander: no player in aggro range, so the mob paces left at 40px/s and

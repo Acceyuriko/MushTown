@@ -41,7 +41,7 @@ internal sealed class FlameHazeServer : SkillBehavior
     {
         var w = c.World;
         var target = w.SingleTargetTargets(c.Map, c.X, c.Y, c.FacingRight, c.Wz).FirstOrDefault();
-        var (x, y) = target != null ? (target.X, target.Y) : (c.X, c.Y);
+        var (x, y) = target != null ? (target.X, w.FeetOnFloor(target)) : (c.X, c.Y);
         var mist = w.Wz(WzSkillData.PoisonMist); // loaded in the cast (Needs)
         var element = mist.Element();
         var cast = w.StartZone(c.Map, x, y, c.FacingRight, c.Rng, c.Build, mist, element, (int)mist.Value("damage", mist.MaxLevel), c.Attacker,

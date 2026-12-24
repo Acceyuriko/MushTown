@@ -35,6 +35,7 @@ internal sealed class BossSpineAnimator
     private float _eventTime;
 
     internal BonePose[] Bones { get; }
+    internal BonePose Bone(string name) => Bones[_data.Bones.FindIndex(b => b.Name == name)];
     internal string?[] Attachments { get; }
     internal float[] Colors => _colors;
     internal float[]?[] Ffds => _ffds;

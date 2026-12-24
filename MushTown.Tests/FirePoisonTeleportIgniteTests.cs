@@ -281,6 +281,29 @@ public partial class FirePoisonCombatTests
         Assert.AreEqual(0, world.DotSkills(hits[0].hit.Uid).Count);
     }
 
+    // A flying mob chases with its feet under the floor (T-20261224152013). What is put at a mob's feet goes on the floor: the wall of fire it starts still burns the
+    // walker beside it.
+    [TestMethod]
+    public void Ignite_Wall_OfAMobUnderTheFloor_StandsOnTheFloor()
+    {
+        using var assets = new TempAssets();
+        assets.AddWzSkill(IgniteData());
+        assets.AddWzSkill(BoltData(false, "f", attackDelayMs: 0));
+        assets.AddMap(7, """[{"MobId":100001,"X":30,"Cy":132},{"MobId":100000,"X":60,"Cy":100}]""", Floor); // the flyer's feet 32 px under the floor
+        assets.AddMob(100000, 1_000_000_000, 0.1, 0, speed: 1, level: 200, bodyH: 50);
+        assets.AddMob(100001, 1_000_000_000, 0.1, 0, speed: 1, level: 200, bodyH: 80, fly: true);
+        var world = new MobWorld(assets.Dir);
+        world.EnterMap(7);
+        var walker = world.MobsOn(7).Single(m => m.Mob == 100000).Uid;
+        world.SkillStrike(7, 0, 100, true, new Random(1), Mage.WithPassive(MushTown.Skills.Ignite.Prop, 100), Bolt, 78);
+        var wall = world.TakeZones().Single();
+        Assert.AreEqual((-10f, 70f, 100f), (wall.Left, wall.Right, wall.Y)); // at the flyer (the nearest to the caster), on the floor
+        var hits = new List<MobWorld.Hit>();
+        for (int ms = 100; ms <= 3000; ms += 100)
+            hits.AddRange(world.Tick(100, new()).Strikes.Where(s => s.hit.Dot).Select(s => s.hit));
+        Assert.IsTrue(hits.Any(h => h.Uid == walker), "the wall burns the walker");
+    }
+
     // A mob that walks out of the wall still takes the beat that was due: the DoT lasts one interval after the last refresh (a beat is 1500 ms, so a DoT that ended a tick
     // after the mob left would never hit a walking mob).
     [TestMethod]

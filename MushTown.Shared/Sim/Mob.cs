@@ -19,19 +19,14 @@ public sealed class Mob : Component
     private const int PauseMaxMs = 2500;
     private const int TurnMinMs = 1500; // wander decision spacing
     private const int TurnMaxMs = 4000;
-    // A chasing mob roams about the player it hunts: a point beside him, a hang there, the next one on his other side. All inferred from the video
-    // (roughly measured: the mobs sit 50~100 px off him, not on him); WZ has no field for it.
-    private const int BossDriftNear = 50; // a boss's points lie this far left or right of him, at least
-    private const int BossDriftX = 100; // and at most
-    private const int DriftNear = 40; // a small mob's (its picture is narrower)
-    private const int DriftX = 80;
-    private const int DriftUp = 40; // a flyer's also lie from his feet up to this far above them
-    private const int HangMinMs = 500; // it hangs at a reached point this long before it takes the next one
-    private const int HangMaxMs = 1200;
+    // A chasing mob goes past the player it hunts until its touch box is just clear of him on the other side, then comes back, with no stop between.
+    private const int PassMax = 40; // and up to this much further, its own draw each time, so mobs that set out together do not run as one
+    private const int DriftUp = 40; // a flyer passes from his feet up to this far above them, as far as its box still reaches him
 
-    private float _driftX; // the point a chasing mob heads for, from the hunted player's feet
-    private float _driftY;
-    private int _hangMs; // ms it still hangs where it is
+    private int _dir; // the way it is passing him: 1 right, -1 left, 0 not chasing
+    private int _pass; // how far past its box's end this pass goes
+    private int _up; // a flyer: the height over his feet this pass wants (negative: above)
+    private float? _wallX; // where the ground or the map ended: with him beyond it, the way back is measured from here
     public int Uid;
     public int MobId;
     public int Map;
@@ -90,22 +85,21 @@ public sealed class Mob : Component
             Move(map, players, dt, ms);
     }
 
+    // How far from its feet the player's feet may be for a touch: ahead of it and behind it (it faces the way it goes), above and below. Against a WZ box the
+    // player is a line from his feet PlayerHeight up, which must reach into it.
+    private (int Ahead, int Behind, int Top, int Bottom) Reach =>
+        TouchBox is { } box ? (-box.Left, box.Right, box.Top, box.Bottom + PlayerHeight)
+        : Boss ? (BossTouchX, BossTouchX, -BossTouchY, BossTouchY)
+        : (TouchX, TouchX, -TouchY, TouchY);
+
     // Touch test for one player: inside the box and cooled down. Sets the
     // cooldown on a hit; the caller builds the Hurt event. A stunned or bound mob does not attack.
     public bool TryTouch(float px, float py)
     {
         if (Harmless || TouchMs > 0 || Statuses.Immobilized) return false;
-        if (TouchBox is { } box)
-        {
-            // The box is mirrored on a mob that faces right. The player's line, feet to PlayerHeight above, must reach into it.
-            var (left, right) = FacingRight ? (-box.Right, -box.Left) : (box.Left, box.Right);
-            if (px - X < left || px - X > right || py - Y < box.Top || py - Y > box.Bottom + PlayerHeight) return false;
-        }
-        else
-        {
-            int tx = Boss ? BossTouchX : TouchX, ty = Boss ? BossTouchY : TouchY;
-            if (Math.Abs(px - X) > tx || Math.Abs(py - Y) > ty) return false;
-        }
+        var r = Reach;
+        float ahead = FacingRight ? px - X : X - px, dy = py - Y;
+        if (ahead < -r.Behind || ahead > r.Ahead || dy < r.Top || dy > r.Bottom) return false;
         TouchMs = TouchCdMs;
         return true;
     }
@@ -116,39 +110,51 @@ public sealed class Mob : Component
         return 1f - (float)Statuses.Value(MobStatusKind.Slow) / 100f;
     }
 
-    // The way every mob moves. With a player to hunt it heads for a point about him (chosen before it first sets out, so it never stops on him), hangs on reaching it, then heads for the next; a walker gets there
-    // along the footholds, a flyer straight through the air. With nobody to hunt a walker keeps its wander line and a flyer hangs where it is.
+    // The way every mob moves. With a player to hunt it goes past him and back, over and over: a walker along the footholds, turning where they or the map end,
+    // a flyer straight through the air. With nobody to hunt a walker keeps its wander line and a flyer hangs where it is.
     private void Move(MapData map, List<(int id, int map, float x, float y)> players, float dt, int ms)
     {
         float step = Speed * SpeedPct * SlowFactor() * dt;
         if (!Hunt(players, out float tx, out float ty))
         {
+            _dir = 0;
             if (!Flies && Wander(ms) && !Walk(map, FacingRight ? step : -step))
                 FacingRight = !FacingRight; // VR wall or a lost edge: turn around
             return;
         }
         StartWaitMs = 0; // a chasing mob never waits, idles or turns on its own
         if (PauseMs > 0) { PauseMs = 0; TurnMs = Rng.Next(TurnMinMs, TurnMaxMs); }
-        if (step > 0) // one that cannot move only turns to face him
-        {
-            // A hang holds only while he is still about it (plus one step: it stopped up to that short of its point): one that got away is chased at once.
-            if (Math.Abs(tx - X) > Side + step || Flies && Math.Abs(ty - Y) > DriftUp + step) _hangMs = 0;
-            if (_hangMs > 0) { _hangMs -= ms; return; }
-            if (_driftX == 0) PickPoint(); // the first chase
-            tx += _driftX;
-            ty += _driftY;
-        }
-        float dx = tx - X, dy = Flies ? ty - Y : 0;
+        if (step <= 0) { FacingRight = tx > X; return; } // one that cannot move only turns to face him
+        if (_dir == 0) NewPass(X < tx ? 1 : X > tx ? -1 : Rng.Next(2) * 2 - 1); // the first chase: over to his other side
+
+        var r = Reach;
+        float from = _wallX is { } wall ? (_dir < 0 ? Math.Min(tx, wall) : Math.Max(tx, wall)) : tx;
+        float dx = from + _dir * (r.Behind + _pass) - X;
+        float dy = Flies ? ty + Math.Clamp(_up, -r.Bottom, -r.Top) - Y : 0;
         float dist = MathF.Sqrt(dx * dx + dy * dy);
-        if (dist <= step) { Hang(); return; } // there: no step past it, so its facing does not flip to and fro
+        bool there = dist <= step;
         if (dx != 0) FacingRight = dx > 0;
         if (Flies)
         {
-            X += dx / dist * step;
-            Y += dy / dist * step;
+            X += there ? dx : dx / dist * step;
+            Y += there ? dy : dy / dist * step;
         }
-        else if (!Walk(map, FacingRight ? step : -step))
-            Hang(); // it cannot get there: stay, and try another point
+        else if (!Walk(map, there ? dx : Math.Sign(dx) * step))
+        {
+            float end = X;
+            NewPass(-Math.Sign(dx));
+            _wallX = end;
+            return;
+        }
+        if (there) NewPass(-_dir);
+    }
+
+    private void NewPass(int dir)
+    {
+        _dir = dir;
+        _pass = Rng.Next(1, PassMax + 1);
+        _up = -Rng.Next(0, DriftUp + 1);
+        _wallX = null;
     }
 
     // The nearest player in chase range on this map. A walker only hunts one it can nearly walk to: in height within ChaseDy, nearest by x.
@@ -168,24 +174,6 @@ public sealed class Mob : Component
             py = p.y;
         }
         return best < float.MaxValue;
-    }
-
-    private int Side => Boss ? BossDriftX : DriftX; // how far left and right of the hunted player its points lie, at most
-
-    // The next point about the hunted player: on his other side from the last one, so it is seen going to and fro. The first is on either side, and
-    // each mob draws its own, so those summoned together do not all head for one point.
-    private void PickPoint()
-    {
-        int side = _driftX > 0 ? -1 : _driftX < 0 ? 1 : Rng.Next(2) * 2 - 1;
-        _driftX = side * Rng.Next(Boss ? BossDriftNear : DriftNear, Side + 1);
-        _driftY = -Rng.Next(0, DriftUp + 1);
-    }
-
-    // Stay here a while, with the next point already chosen.
-    private void Hang()
-    {
-        PickPoint();
-        _hangMs = Rng.Next(HangMinMs, HangMaxMs + 1);
     }
 
     // One grounded step of moveX px. Pixel-by-pixel like the client (one stride would skip

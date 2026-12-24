@@ -5,7 +5,7 @@ using MushTown.Shared;
 namespace MushTown.Client.Tests;
 
 // What a player sees after mobs caught him, on the path the game plays on (the menu always hosts or joins): the real server ticking the exported maps and the
-// positions a client receives. A mob that caught up stops beside him, on one side and then the other, so it is seen going to and fro.
+// positions a client receives. A mob that caught up goes past him and comes back, so it is seen going to and fro.
 [TestClass]
 public class MobRoamHostTests
 {
@@ -52,27 +52,23 @@ public class MobRoamHostTests
         Check(boss, 5, "Zakum's summons");
     }
 
-    // Over 10 s from the moment a mob is within 100 px, the farthest point (and it stays with him: one that walks on by is wandering, not hunting): where it
-    // stood (the same x twice running), its first stop included.
+    // Over 10 s from the moment a mob is within 100 px, the farthest point (and it stays with him: one that walks on by is wandering, not hunting): it is on
+    // both sides of him, and it turns back.
     private static void Check(Watcher w, int atLeast, string who)
     {
         int caught = 0;
-        var stops = new List<float>();
         foreach (var (uid, xs) in w.Track)
         {
             int start = xs.FindIndex(x => Math.Abs(x) <= 100);
             if (start < 0 || xs.Count - start < 40) continue;
             var seen = xs.Skip(start).Take(40).ToList();
-            if (seen.Any(x => Math.Abs(x) > 120)) continue;
+            if (seen.Any(x => Math.Abs(x) > 200)) continue; // the widest summon box ends 101 px from its feet, and a pass goes up to 40 more
             caught++;
-            var own = new List<float>();
-            for (int i = 1; i < seen.Count; i++)
-                if (seen[i] == seen[i - 1] && (own.Count == 0 || own[^1] != seen[i])) own.Add(seen[i]);
-            stops.AddRange(own);
+            var ways = seen.Zip(seen.Skip(1)).Select(p => Math.Sign(p.Second - p.First)).Where(d => d != 0).ToList();
             Assert.IsTrue(seen.Min() <= -15 && seen.Max() >= 15, $"{who}: {uid} is seen on both sides of him: {string.Join(" ", seen)}");
+            Assert.IsTrue(ways.Zip(ways.Skip(1)).Any(p => p.First != p.Second), $"{who}: {uid} turns back: {string.Join(" ", seen)}");
         }
         Assert.IsTrue(caught >= atLeast, $"{who}: {caught} caught up");
-        Assert.IsTrue(stops.Count(x => Math.Abs(x) >= 25) >= stops.Count * 0.85f, $"{who} stop beside him, not on him: {string.Join(" ", stops)}");
     }
 
     // One joined player: he stands, and keeps the x of each mob of his kind relative to his own.

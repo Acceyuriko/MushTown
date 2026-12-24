@@ -971,6 +971,7 @@ public partial class MushTownGame
         }
         if (_shot.BossArms) PoseBossArms(atBoss);
         PoseBossArmActs();
+        if (_shot.ArmGrab is var (grab, grabArm)) PoseArmGrab(grab, grabArm);
         if (_shot.BossStatues) PoseBossStatues(atBoss);
         if (_shot.BossPetrified) PoseBossPetrified(atBoss);
         if (_shot.BossFlame || _shot.BossFlame2) PoseBossFlame();
@@ -1070,6 +1071,21 @@ public partial class MushTownGame
         }
         if (acts.Count > 0 && _save?.Slots[_slot] is { } chara)
             Console.WriteLine($"armact: player at {_mover.X:F0},{_mover.Y:F0}, hp {chara.Hp}, dead {_combat.Death.Dead}");
+    }
+
+    // --armgrab <hold|hold_stand|hold_fail>:<arm> (T-20261224152013): a grab arm (Arm N = mob 8800102+N; 4 and 8 cannot grab) plays that part of the grab and stands
+    // at --ms of it. In hold_stand, and in hold from its catch event on, the player is in its hand; hold_fail comes back empty. The grab's rules are not built.
+    private void PoseArmGrab(string grab, int arm)
+    {
+        const int CatchMs = 167; // the hold animation's "Catch" event
+        var m = _mobs[900001 + arm];
+        int ms = _shot.SpineMs ?? 0;
+        m.SetAction(grab switch { "hold" => "attack1", "hold_stand" => "holdStand", _ => "holdFail" });
+        m.Update(0); // the pose's start: the bones are placed even at --ms 0
+        for (int left = ms; left > 0; left -= 16) m.Update(Math.Min(16, left) / 1000f);
+        bool held = grab == "hold_stand" || grab == "hold" && ms >= CatchMs;
+        if (held) (_mover.X, _mover.Y) = HeldFeet(m);
+        Console.WriteLine($"armgrab {m.Mob}: {grab} at {ms} ms, action {m.Action}, anim {m.Spine!.AnimationName}, held {held}, player at {_mover.X:F0},{_mover.Y:F0}");
     }
 
     // --bossstatues: the body's MobSkill 201/172 ten (8800111..8800115 twice each) at

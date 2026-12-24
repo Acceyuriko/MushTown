@@ -66,6 +66,11 @@ public partial class MushTownGame
         var chara = _save!.Slots[_slot]!;
         _questLog.Sync(chara); // slot switches swap the chara: rebuild live states from the save
         if (chara.Map != _mapSession.Id) LoadMapData(chara.Map);
+        if (_mapSession.Map.Info.BossMobId > 0) // an older save that stands in a boss room
+        {
+            ToBossLobby(chara);
+            LoadMapData(chara.Map);
+        }
         if (chara.X != null && chara.Y != null)
         {
             _mover.X = chara.X.Value;
@@ -112,7 +117,7 @@ public partial class MushTownGame
         ReseedPortalState(); // the arrival spot, not the old one
         RefreshStats(); // a new character's FullPool must be real before the first frame draws (Update only clamps one frame later)
         ClampPoolsToMax();
-        if (chara.Hp == 0 && _mapSession.Map.Info.BossMobId != 0) // he quit lying dead in a boss room: that death is counted already, and at HP 0 the next hit would count it again
+        if (chara.Hp == 0 && InBossField) // he quit lying dead in a boss room (the save has him in its lobby): that death is counted already, he is up again
         {
             chara.Hp = MaxHpNow();
             chara.Mp = MaxMpNow();
@@ -212,7 +217,15 @@ public partial class MushTownGame
         chara.Map = _mapSession.Id;
         chara.X = (int)Math.Floor(_mover.X);
         chara.Y = (int)Math.Floor(_mover.Y);
+        if (_mapSession.Map.Info.BossMobId > 0) ToBossLobby(chara);
         _store.Save(_savesPath);
         GameLog($"saved {chara.Name} at map {chara.Map} ({chara.X},{chara.Y})");
+    }
+
+    // No character is saved in a boss room (user 2026-12-24): its place is the lobby, the room map's returnMap, at that map's spawn.
+    private void ToBossLobby(CharaSlot chara)
+    {
+        chara.Map = _mapSession.Map.Info.ReturnMap;
+        chara.X = chara.Y = null;
     }
 }

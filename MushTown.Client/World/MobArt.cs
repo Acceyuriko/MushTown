@@ -128,7 +128,7 @@ public sealed class MobArt : Component
             animation = map[Idle];
         }
         Action = action;
-        Spine!.PlayAnimation(animation, action is "stand" or "move");
+        Spine!.PlayAnimation(animation, action is "stand" or "move" or "holdStand");
     }
 
     private void LogMissingSpine(string action, string result)

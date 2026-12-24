@@ -52,7 +52,7 @@ internal sealed class IgniteServer : SkillBehavior, IHitListener
             MsLeft = interval,
         };
         // facingRight (true here) does not matter: the wall box (lt/rb) is symmetric left and right
-        var live = w.StartZone(target.Map, target.X, target.Y, true, rng, build, wz, AttackElement.Fire, 0, attacker, dot, (int)(wz.Value("x", wz.MaxLevel) * 1000), MobWorld.TickMs, SkillBoost.TargetCount(build, wz.SkillId, (int)wz.Value("mobCount", wz.MaxLevel))); // the Inner Ability adds a mob
+        var live = w.StartZone(target.Map, target.X, w.FeetOnFloor(target), true, rng, build, wz, AttackElement.Fire, 0, attacker, dot, (int)(wz.Value("x", wz.MaxLevel) * 1000), MobWorld.TickMs, SkillBoost.TargetCount(build, wz.SkillId, (int)wz.Value("mobCount", wz.MaxLevel))); // the Inner Ability adds a mob
         dot.Source = live.Zone.Uid; // the zone's DoT is its own: two walls on one mob beat twice, each on its own clock
     }
 }

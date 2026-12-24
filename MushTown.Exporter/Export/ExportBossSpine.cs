@@ -248,6 +248,8 @@ public static partial class Export
         }
         // The Zakum body lands with 04_jump_end, which no WZ action names (T-20261222220533). "attackAfter7" is our own key for it, after the WZ's skillAfter7.
         if (mobId == ZakumBodyId) data.Actions["attackAfter7"] = "04_jump_end";
+        // Nor the two ways an arm's grab goes on after the catch (attack1 / skill4 is the catch): holding, and coming back empty (T-20261224152013). Our own keys.
+        if (mobId is > ZakumBodyId and <= ZakumBodyId + 8) (data.Actions["holdStand"], data.Actions["holdFail"]) = ("05_Arm_arm_hold_stand", "05_Arm_arm_hold_fail");
 
         string dir = Path.Combine(outDir, "spineboss", mobId.ToString());
         Directory.CreateDirectory(dir);

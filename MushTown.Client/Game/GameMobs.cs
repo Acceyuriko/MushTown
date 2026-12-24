@@ -111,6 +111,15 @@ public partial class MushTownGame
         return (flip, flip);
     }
 
+    // Where the feet of a character held by this Zakum arm are: his middle (32 px up) in the middle of the closed hand's picture (Hand_hold_02, the same on all six grab
+    // arms), which sits at 28,-12 from the Hand bone. No WZ number says where he is carried, so it is read off the rig [inferred].
+    private static (float X, float Y) HeldFeet(MobArt arm)
+    {
+        var hand = arm.Spine!.Bone("Hand");
+        float x = 28 * hand.M00 - 12 * hand.M01 + hand.X, y = 28 * hand.M10 - 12 * hand.M11 + hand.Y;
+        return (BossSpineRig.VertexX(x, (int)Math.Floor(arm.X), MobFlips(arm).Main), arm.Y - y + 32);
+    }
+
     // The box the bind ring is centred on: a normal mob's current frame (a bound
     // mob sits on hit1 frame 0), or the rig width for a Spine mob.
     internal static (int Left, int Width) BindBox(MobArt m, int feetX, MobFrame? frame, int textureWidth)

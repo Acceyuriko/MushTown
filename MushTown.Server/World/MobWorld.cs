@@ -1247,7 +1247,7 @@ public sealed class MobWorld
                 if (first == null || Math.Abs(dx) < Math.Abs(first.X - x)) first = m;
             }
         float boxX = first?.X ?? x + (facingRight ? range : -range);
-        float boxY = first?.Y ?? y;
+        float boxY = first == null ? y : FeetOnFloor(first);
         float toX = boxX;
         float toY = first == null ? y - LaunchDy : first.Y - first.BodyH / 2f; // the explosion is at the mob body
         float fromX = facingRight ? Math.Min(x + LaunchDx, toX) : Math.Max(x - LaunchDx, toX); // a mob right in front: the ball does not fly back
@@ -1637,7 +1637,7 @@ public sealed class MobWorld
             foreach (var p in payouts)
             {
                 float x = vrLeft + (float)rng.NextDouble() * (vrRight - vrLeft);
-                AddDrop(data, m.Map, x, m.Y, m.X, m.Y - m.BodyH / 2f, DropBag(p.kind, p.id), p.kind, p.id, p.count, p.amount, owner: attacker);
+                AddDrop(data, m.Map, x, FeetOnFloor(m), m.X, m.Y - m.BodyH / 2f, DropBag(p.kind, p.id), p.kind, p.id, p.count, p.amount, owner: attacker);
             }
             return;
         }
@@ -1649,7 +1649,7 @@ public sealed class MobWorld
             // Meso art is placed by its WZ origin; shift its anchor so the art
             // fills its slot and the next item starts after the picture.
             float x = p.kind == DropKind.Mesos ? cursor + MesoOriginX(p.amount) : cursor + w / 2f;
-            AddDrop(data, m.Map, x, m.Y, m.X, m.Y - m.BodyH / 2f, DropBag(p.kind, p.id), p.kind, p.id, p.count, p.amount, owner: attacker);
+            AddDrop(data, m.Map, x, FeetOnFloor(m), m.X, m.Y - m.BodyH / 2f, DropBag(p.kind, p.id), p.kind, p.id, p.count, p.amount, owner: attacker);
             cursor += w;
         }
     }
@@ -1709,6 +1709,10 @@ public sealed class MobWorld
         Events.Raise(drop);
         return drop;
     }
+
+    // The height at a mob's feet for what is put there (a wall of fire, a mist, a box centred on it, its drops). A flying mob that chases hangs with its feet
+    // under the floor (T-20261224152013): what is put at them goes on the floor, not under it.
+    internal float FeetOnFloor(Mob m) => SceneMath.NotUnderFloor(_maps[m.Map].Footholds, m.X, m.Y);
 
     // The ground a drop can rest on: the Zakum side platforms are there only while the fight has them up.
     private List<FootholdItem> DropGround(int map) =>

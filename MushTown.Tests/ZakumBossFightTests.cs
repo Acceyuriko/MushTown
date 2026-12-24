@@ -876,18 +876,18 @@ public sealed class ZakumBossFightTests
         Assert.AreEqual(seenFrom, (shortSighted.X, shortSighted.Y), "400 px off, chase range 100");
         for (int id = 8800112; id <= 8800115; id++)
             Assert.IsTrue(world.Lives.Where(m => m.MobId == id && m != stunned && m != bound && m != shortSighted)
-                .All(m => Math.Abs(m.X - 400) <= 80 && m.Y >= -59 && m.Y <= -19), $"{id} is about him up on the ledge");
+                .All(m => Math.Abs(m.X - 400) <= 100 && m.Y >= -59 && m.Y <= -19), $"{id} is about him up on the ledge");
         foreach (var boogie in world.Lives.Where(m => m.MobId == 8800111))
         {
             Assert.AreEqual(86f, boogie.Y, "the Boogie stays on the floor");
-            Assert.AreEqual(400f, boogie.X, 80f, "about the living player, not the dead one");
+            Assert.AreEqual(400f, boogie.X, 100f, "about the living player, not the dead one"); // these stand-ins have no WZ box: a boss's 60 px and up to 40 more
         }
     }
 
-    // Every summon that caught a player roams about him, the flyers and the walking Boogie alike: a point near him, a short hang there, the next one; the
-    // swarm does not sit on one spot. Its touch still hurts.
+    // Every summon that caught a player goes past him and back, the flyers and the walking Boogie alike, with no stop; the swarm does not sit on one spot.
+    // Its touch still hurts.
     [TestMethod]
-    public void Summons_DriftAboutTheCaughtPlayer_AndStillHurtHim()
+    public void Summons_GoPastTheCaughtPlayerAndBack_AndStillHurtHim()
     {
         using var assets = ZakumAssets();
         var (world, body) = ArrivedFight(assets);
@@ -913,7 +913,7 @@ public sealed class ZakumBossFightTests
             Assert.IsTrue(seen.All(p => Math.Abs(p.X - px) <= 100 && p.Y <= py && p.Y >= py - 40), $"{m.MobId} stays near him");
             Assert.IsTrue(seen.Any(p => p.X - px <= -40) && seen.Any(p => p.X - px >= 40), $"{m.MobId} goes to and fro past him");
             Assert.IsTrue(seen.Distinct().Count() > 10, $"{m.MobId} moves about");
-            Assert.IsTrue(seen.Zip(seen.Skip(1)).Count(p => p.First == p.Second) >= 4, $"{m.MobId} hangs between moves");
+            Assert.IsTrue(seen.Zip(seen.Skip(1)).All(p => p.First != p.Second), $"{m.MobId} never stands still");
             Assert.IsTrue(hurts.Any(h => h.Uid == m.Uid && h.Damage == m.Touch), $"{m.MobId} hurts by its touch");
         }
     }

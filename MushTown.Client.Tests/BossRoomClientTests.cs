@@ -366,11 +366,11 @@ public sealed class BossRoomClientTests
         Assert.AreEqual(Battle, MapId(game));
     }
 
-    // He quit lying dead (the save says HP 0): in a boss battle map he enters the game full, so the death is not counted a second time.
+    // He quit lying dead (the save says HP 0): in a boss field (the save has him in the lobby) he enters the game full, so the death is not counted a second time.
     [TestMethod]
     [DataRow(Battle, true)]
     [DataRow(40000, false)] // a map without NPCs: their minimap icons need a graphics device
-    public void EnterGame_AtZeroHp_IsFullInABossBattleMapOnly(int map, bool full)
+    public void EnterGame_AtZeroHp_IsFullInABossFieldOnly(int map, bool full)
     {
         using var game = GameAtTown();
         TestGame.Call(game, "LoadMapData", map);

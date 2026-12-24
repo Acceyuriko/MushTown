@@ -175,6 +175,15 @@ public static class SceneMath
         return best;
     }
 
+    // The height for something put at a point: the point itself, or, when no ground is at or below it (the point is under the floor), the lowest ground covering x.
+    public static float NotUnderFloor(List<FootholdItem> footholds, float x, float y)
+    {
+        int at = (int)Math.Floor(x);
+        if (GroundBelow(footholds, at, (int)Math.Floor(y)) != null) return y;
+        var covering = footholds.Where(f => f.X1 != f.X2 && at >= Math.Min(f.X1, f.X2) && at <= Math.Max(f.X1, f.X2)).ToList();
+        return covering.Count == 0 ? y : covering.Max(f => FootholdY(f, at));
+    }
+
     // Ground under spawn: foothold covering spawnX, at or below the portal, closest to its y.
     // Null when no foothold is at or under the spawn point.
     public static int? SpawnGroundY(List<FootholdItem> footholds, int spawnX, int portalY)
