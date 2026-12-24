@@ -35,6 +35,7 @@ public static class SoundExport
         ("questclear", @"Game.img\QuestClear"),
         ("buff", @"Game.img\Buff"),
         ("symbol_enchant", @"UI.img\SymbolEnchant"),
+        ("zakum_explosion", @"Mob.img\8800102\Attack4"), // unverified: taken for the explosion's sound by its name
     };
 
     // The Star Force window-in show sounds (Enchant.img/sound/starForce/...; the leaves point at Sound/Enchant.img). The band an

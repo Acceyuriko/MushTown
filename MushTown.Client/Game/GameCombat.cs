@@ -71,8 +71,32 @@ public partial class MushTownGame
         var num = TakeNumber();
         num.Text = dealt.ToString(); num.Skin = FloatingNumber.HurtSkin;
         num.X = _mover.X; num.Y = _mover.Y - 90;
+        if (e.Stun) _ownBlast = ShowExplosionHit(_mover.X, _mover.Y); // only the body's explosion stuns through this event
         if (chara.Hp == 0) Die();
         if (e.Stun) ApplyPlayerStatus(PlayerStatus.Stun); // does nothing on the dead
+    }
+
+    private List<MobFrame>? _explosionHit; // WZ 8800102 attack4/info/hit, loaded the first time it is shown
+
+    private AreaWarningArt? _ownBlast;
+
+    // While the hit on our own character plays, our State says so (Net.StateBlast) and the others show it on him. A map change drops the picture.
+    private bool OwnBlasted => _ownBlast != null && _areaWarnings.Contains(_ownBlast);
+
+    // The explosion's hit on a character with his feet at (x, y), over his body's centre (40 px over the feet: measured on the video, WZ has no place for it).
+    private AreaWarningArt ShowExplosionHit(float x, float y)
+    {
+        if (_explosionHit == null)
+        {
+            var art = LoadJson<UiFramesData>(Path.Combine(_assetsDir, "effect", "explosionhit.json"));
+            foreach (var frame in art.Frames) LoadTexture(frame.Image);
+            _explosionHit = art.Frames.Select(f => new MobFrame { Image = f.Image, Delay = f.Delay, OriginX = f.Ox, OriginY = f.Oy }).ToList();
+        }
+        var o = new GameObject();
+        var hit = o.Add(new AreaWarningArt { Frames = _explosionHit, X = x, Y = y - 40 });
+        _areaWarnings.Add(hit);
+        _world.AddChild(o);
+        return hit;
     }
 
     // Magic Guard: the share of a touch that MP pays (0 = the character does not have the skill).

@@ -72,6 +72,8 @@ using MushTown.Exporter;
 //   zakum (or export) - the Zakum body got the pictures of its stage 3 attacks (T-20261222220533): mob/8800102.json AreaWarnings (the green box "attack7" and
 //           the falling rock "attack8", frames under mob/8800102/) and the action "attackAfter7" (04_jump_end, the landing). The re-export is required: with an old
 //           assets/ the client stops with an error when a ground picture arrives (AreaWarningEvent), and the landing shows the idle instead.
+//   zakum (or export) and sound (or export) - the Zakum explosion got its hit on the character (assets/effect/explosionhit.json and effect/explosionhit/) and its
+//           sound (assets/sound/zakum_explosion.wav) (T-20261224000523). With an old assets/ the client stops at start (the sound) or when the explosion hits.
 //   zakum (or export) - the flying Zakum summons (8800112..8800116) got their speed from WZ info/flySpeed (T-20261223230346): an old mob json has speed 100 and they fly at the wrong speed.
 //   zakum (or export) - the Stun and Slow head animations were added (T-20261222220531): assets/effect/stun.json, slow.json and the pngs under effect/stun/
 //           and effect/slow/ (see ExportPlayerStatus.cs). With an old assets/ the client stops with an error when a status is put on.

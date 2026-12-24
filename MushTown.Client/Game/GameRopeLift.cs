@@ -5,7 +5,7 @@ namespace MushTown.Client;
 // Rope Lift (WZ 400001000): the client cast, the rise over frames, and the hook and chain. The rules and the timing are RopeLiftRules; the cost and the cooldown are
 // SkillCost (WZ cooltime 3 s, no mpCon). Two parts: the hook flies up to the platform (the feet stay, pose alert 2), then the feet rise straight up to it and land
 // (pose rope 0); on the landing the body shows the third step of the WZ action (alert 0) unless Left or Right is held. The key again while rising cancels (they fall). A hit, death, a map change and the cash shop cancel it. The hook and chain are a RopeFx, drawn by
-// SkillEffects in front of everything; the others get one too from the cast message (the target height rides in it).
+// SkillEffects with the players' skill effects; the others get one too from the cast message (the target height rides in it).
 public partial class MushTownGame
 {
     private bool _ropeLift;

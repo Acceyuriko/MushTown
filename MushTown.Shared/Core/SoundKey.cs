@@ -9,7 +9,7 @@ public static class SoundKey
     {
         "swing_sword", "swing_pole", "hit", "die_snail", "die_orange",
         "die_pig", "die_boss", "pickup", "levelup", "portal", "jump", "click", "over",
-        "shopbuy", "questclear", "buff", "symbol_enchant",
+        "shopbuy", "questclear", "buff", "symbol_enchant", "zakum_explosion",
     };
 
     // The theme over the login flow (the menus before the game starts).

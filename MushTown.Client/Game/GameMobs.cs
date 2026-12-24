@@ -22,8 +22,8 @@ public partial class MushTownGame
     private int _bossStage; // its stage (1/2/3; 0 = no fight)
     private (int LeftMs, int Deaths)? _bossRoomNumbers; // the room's numbers of that event, for the two boxes (null = none told: not a boss battle map)
 
-    // The mobs drawn over the skill effects (T-20261221213322): the Chaos Zakum body,
-    // its arms and the small mobs it summons — a plain Boss-flagged mob stays in the crowd by feet height.
+    // The Zakum group (T-20261221213322): the Chaos Zakum body, its arms and the small mobs it summons, drawn in a fixed order
+    // — a plain Boss-flagged mob stays in the crowd by feet height.
     // Within that bucket (ZakumFrontRank, GameRender) the arms draw before the body (T-20261222174839):
     // the arm roots hide behind the body, fade-in frames included. The summoned mobs draw in front of the body (T-20261223230346).
     internal const int ZakumBodyMob = 8800102;
@@ -48,15 +48,6 @@ public partial class MushTownGame
         _deathsAtDeath = int.MaxValue; // the next room told is another one (the link dropped while he lay dead): its count brings the popup up
         _bossBarLogMob = 0;
         ClearBossSpineRigs();
-    }
-
-    // A mob in three layers: its picture, its spine_effect, then what stands over both (bind aura, DoT icons, marks, HP bar). The Zakum group draws layer by layer
-    // over all of its mobs (GameRender); every other mob draws the three at once.
-    private void DrawMob(int uid, MobArt m)
-    {
-        DrawMobPicture(m);
-        DrawSpineEffect(m);
-        DrawMobOverlay(uid, m);
     }
 
     private void DrawMobPicture(MobArt m)
@@ -100,13 +91,15 @@ public partial class MushTownGame
         _spriteBatch.Draw(_pixel, new Rectangle(px + 1, py + 1, Math.Max(1, (int)((BarWidth - 2) * (float)m.Hp / m.MaxHp)), 3), new Color(80, 220, 80));
     }
 
-    // The playing spine_effect sub rig of a mob, at the mob's own origin.
+    // The playing spine_effect sub rig of a mob, at the mob's own origin, and its statues, each at its own place (the lower ones over the higher).
     private void DrawSpineEffect(MobArt m)
     {
-        if (m.Effect == null) return;
+        if (m.Effect == null && m.Statues.Count == 0) return;
         _spriteBatch.End(); // rigs draw by themselves
-        m.EffectRig!.Draw(GraphicsDevice, m.Effect, "", (int)Math.Floor(m.X) - _camera.X, (int)Math.Floor(m.Y) - _camera.Y,
-            MobFlips(m).Effect, alpha: m.FadeAlpha);
+        void Draw(BossSpineRig rig, BossSpineAnimator animator, float x, float y) =>
+            rig.Draw(GraphicsDevice, animator, "", (int)Math.Floor(x) - _camera.X, (int)Math.Floor(y) - _camera.Y, MobFlips(m).Effect, alpha: m.FadeAlpha);
+        if (m.Effect != null) Draw(m.EffectRig!, m.Effect, m.X, m.Y);
+        foreach (var statue in m.Statues.OrderBy(s => s.Y)) Draw(statue.Rig, statue.Animator, statue.X, statue.Y);
         _spriteBatch.Begin(blendState: BlendState.NonPremultiplied);
     }
 
@@ -391,13 +384,44 @@ public partial class MushTownGame
         clap.Events!.Add(new SpineRigEventFrame { T = 2.1f, Event = shake });
     }
 
-    // The exporter's triggers (MobSpineEffectTrigger): by the event's name, and by the frame's string where the trigger names one. A repeated event restarts the effect.
+    // Where the 11 statues of one Zakum explosion rise: x from the body, and how far over the body's ground a risen statue's centre is. The WZ has no places
+    // (unverified: measured on the video, .dsh/research/zakum-explosion-visual-20261223.md). Each explosion deals them out anew.
+    private static readonly (int X, int Up)[] StatuePlaces =
+    [
+        (-380, 420), (-380, 210), (-380, 30), (-130, 420), (-130, 30), (5, 200), (140, 420), (140, 30), (390, 420), (390, 210), (390, 30),
+    ];
+    private const int StatueStrayX = 30, StatueStrayY = 45; // how far off its place one stands (unverified, from the video)
+
+    // One statue of the explosion (the body's bust_1..4 event): its own player, at a free place. The four kinds are 100, 75, 60 and 40 % of
+    // one size, and a kind's rig stands its statue's centre 30 px times that under its origin.
+    private void AddStatue(MobArt mob, MobSpineEffectTrigger trigger)
+    {
+        if (mob.StatueSlots.Count == 0)
+        {
+            foreach (int place in Enumerable.Range(0, StatuePlaces.Length).OrderBy(_ => _rng.Next())) mob.StatueSlots.Enqueue(place);
+            PlaySfx("zakum_explosion"); // once an explosion, with its first statue
+        }
+        var (x, up) = StatuePlaces[mob.StatueSlots.Dequeue()];
+        int originUp = trigger.Animation switch { "bust_1" => 30, "bust_2" => 22, "bust_3" => 18, _ => 12 };
+        var effect = mob.Data.Spine!.Effects.First(e => e.Name == trigger.Effect);
+        var rig = LoadBossSpineRig(effect.Rig, $"mob {mob.Mob} effect '{effect.Name}'");
+        var animator = EffectAnimator(mob, rig.Data);
+        animator.PlayAnimation(trigger.Animation, false);
+        mob.Statues.Add((rig, animator, mob.X + x + _rng.Next(-StatueStrayX, StatueStrayX + 1),
+            mob.Y - up - originUp + _rng.Next(-StatueStrayY, StatueStrayY + 1)));
+    }
+
+    // The exporter's triggers (MobSpineEffectTrigger): by the event's name, and by the frame's string where the trigger names one. A repeated event restarts
+    // the effect, but each bust_N of the Zakum explosion adds a statue.
     private void SpineEventFired(int uid, string name, string? text)
     {
         if (!_mobs.TryGetValue(uid, out var mob) || mob.Data.Spine == null) return;
         foreach (var trigger in mob.Data.Spine.EffectTriggers)
             if (trigger.Event == name && (trigger.EventString.Length == 0 || trigger.EventString == text))
-                PlaySpineEffect(uid, trigger.Effect, trigger.Animation);
+            {
+                if (name.StartsWith("bust_", StringComparison.Ordinal)) AddStatue(mob, trigger);
+                else PlaySpineEffect(uid, trigger.Effect, trigger.Animation);
+            }
     }
 
     private void ClearBossSpineRigs()
@@ -624,7 +648,7 @@ public partial class MushTownGame
         m.SetAction(e.Action);
     }
 
-    private readonly List<AreaWarningArt> _areaWarnings = new(); // the Zakum body's box and rocks on the ground (T-20261222220533)
+    private readonly List<AreaWarningArt> _areaWarnings = new(); // pictures that play once at a place: the Zakum body's box and rocks on the ground (T-20261222220533), the explosion's hit on each character it hit
 
     // The picture of a mob's action appears on the ground (AreaWarningEvent). A mob of another map is not here.
     private void ApplyAreaWarning(AreaWarningEvent e)

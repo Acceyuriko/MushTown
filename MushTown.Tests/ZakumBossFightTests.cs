@@ -910,7 +910,8 @@ public sealed class ZakumBossFightTests
         foreach (var m in flyers)
         {
             var seen = places[m.Uid]; // the Boogie's stay at y == py: it only goes left and right
-            Assert.IsTrue(seen.All(p => Math.Abs(p.X - px) <= 80 && p.Y <= py && p.Y >= py - 40), $"{m.MobId} stays near him");
+            Assert.IsTrue(seen.All(p => Math.Abs(p.X - px) <= 100 && p.Y <= py && p.Y >= py - 40), $"{m.MobId} stays near him");
+            Assert.IsTrue(seen.Any(p => p.X - px <= -40) && seen.Any(p => p.X - px >= 40), $"{m.MobId} goes to and fro past him");
             Assert.IsTrue(seen.Distinct().Count() > 10, $"{m.MobId} moves about");
             Assert.IsTrue(seen.Zip(seen.Skip(1)).Count(p => p.First == p.Second) >= 4, $"{m.MobId} hangs between moves");
             Assert.IsTrue(hurts.Any(h => h.Uid == m.Uid && h.Damage == m.Touch), $"{m.MobId} hurts by its touch");

@@ -29,7 +29,7 @@ internal sealed class NetworkSession : Component
     }
 
     // Transport methods keep the original call order in the game frame.
-    internal void SendState(int map, float x, float y, byte action, byte frame, bool facingRight, bool faded = false, bool dead = false, bool stunned = false, bool slowed = false) => Client?.SendState(map, x, y, action, frame, facingRight, faded, dead, stunned, slowed);
+    internal void SendState(int map, float x, float y, byte action, byte frame, bool facingRight, bool faded = false, bool dead = false, bool stunned = false, bool slowed = false, bool blasted = false) => Client?.SendState(map, x, y, action, frame, facingRight, faded, dead, stunned, slowed, blasted);
     internal void SendCashShop() => Client?.SendCashShop();
     internal void SendDied() => Client?.SendDied();
     internal void SendRevived() => Client?.SendRevived();

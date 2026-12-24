@@ -37,6 +37,9 @@ public sealed class MobArt : Component
     internal BossSpineRig? EffectRig; // one WZ spine_effect sub rig, null when not playing
     internal BossSpineAnimator? Effect;
     internal string? EffectName;
+    // The spine_effect players that run side by side, each at its own place in the world (the statues of the Zakum explosion), and the places still free in it.
+    internal readonly List<(BossSpineRig Rig, BossSpineAnimator Animator, float X, float Y)> Statues = new();
+    internal readonly Queue<int> StatueSlots = new();
     public string SpinePage { get; private set; } = ""; // "" = main atlas page, otherwise a phaseAtlas key
     public float BodyWidth; // the idle frame's width (filled on the first draw), or the Spine rig's width
     public float HeightFallback; // setup-pose top over the feet, only when the exported Spine.Height is 0 (T-20261222101454)
@@ -172,6 +175,8 @@ public sealed class MobArt : Component
     // The spine_effect goes at once (a destroyed or bound arm: its slam's or clap's warning and hands vanish).
     public void DropEffect()
     {
+        Statues.Clear();
+        StatueSlots.Clear();
         Effect = null;
         EffectRig = null;
         EffectName = null;
@@ -196,6 +201,8 @@ public sealed class MobArt : Component
             HitBlendElapsedMs += dt * 1000f;
             HitBlendMs = Math.Max(0f, HitBlendMs - dt * 1000f);
         }
+        foreach (var statue in Statues) statue.Animator.Update(dt);
+        Statues.RemoveAll(s => s.Animator.Ended);
         if (Effect != null)
         {
             Effect.Update(dt);
@@ -377,7 +384,8 @@ public sealed class DropArt : Component
     }
 }
 
-// The picture one mob action shows on the ground (AreaWarningEvent, T-20261222220533): its frames play once, each for its own delay, then it goes.
+// A picture that plays once at a place in the world, then goes: what one mob action shows on the ground (AreaWarningEvent, T-20261222220533), and the
+// Zakum explosion's hit on the character. Its frames play each for its own delay.
 public sealed class AreaWarningArt : Component
 {
     public List<MobFrame> Frames = null!;

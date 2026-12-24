@@ -161,26 +161,54 @@ public class MobAiTests
         Assert.AreEqual(0, mob.PauseMs);
     }
 
-    // A walker that caught its player roams about him: a point near him, a hang there, the next one. It never walks past a point and back, and its
-    // touch keeps landing.
+    // A walker that caught its player roams about him: a point beside him, a hang there, the next one on his other side. It never walks past a point and
+    // back, and its touch keeps landing as it crosses him.
     [TestMethod]
     public void Chase_WalkerRoamsAboutTheCaughtPlayer()
     {
         var mob = new Mob { Map = 7, X = -200, Y = 100, Speed = 140, Aggro = 1000 };
         var seen = new List<(float X, bool Right)>();
         int hurts = 0;
-        for (int i = 0; i < 200; i++) // 20 s; he stands at 0, caught after the first 2
+        for (int i = 0; i < 200; i++) // 20 s; he stands at 0
         {
             mob.Step(100, FlatMap(), Solo(0));
             if (mob.TryTouch(0, 100)) hurts++;
             seen.Add((mob.X, mob.FacingRight));
         }
-        var caught = seen.Skip(20).ToList();
-        Assert.IsTrue(caught.All(p => Math.Abs(p.X) <= 45), "a small mob stays within 45 px");
-        Assert.IsTrue(caught.Any(p => p.X < -10) && caught.Any(p => p.X > 10), "on both sides of him");
+        var caught = seen.SkipWhile(p => p.X < -80).ToList(); // from the moment it is about him: its first stop counts too
+        Assert.IsTrue(caught.All(p => Math.Abs(p.X) <= 80), "a small mob stays within 80 px");
+        var stops = new List<float>(); // where it stood, one entry a hang
+        for (int i = 1; i < caught.Count; i++)
+            if (caught[i].X == caught[i - 1].X && (stops.Count == 0 || stops[^1] != caught[i].X)) stops.Add(caught[i].X);
+        Assert.IsTrue(stops.All(x => Math.Abs(x) >= 25), "it stops beside him, not on him"); // the nearest point, 40, less the last step (14)
+        Assert.IsTrue(stops.Zip(stops.Skip(1)).All(p => p.First * p.Second < 0), "on his other side each time");
+        Assert.IsTrue(stops.Count >= 8, $"{stops.Count} stops in 20 s");
         Assert.IsTrue(caught.Zip(caught.Skip(1)).Count(p => p.First.X == p.Second.X) >= 40, "it hangs between moves");
         Assert.IsTrue(caught.Zip(caught.Skip(1)).All(p => p.First.X != p.Second.X || p.First.Right == p.Second.Right), "no turning while it stands");
         Assert.IsTrue(hurts >= 10, $"{hurts} touches in 20 s");
+    }
+
+    // Mobs that set out together from one place each draw their own first point: they do not pile up on one spot, neither on him nor beside him.
+    [TestMethod]
+    public void Chase_MobsSetOutTogetherStopAtTheirOwnFirstPoints()
+    {
+        var first = new List<float>();
+        for (int uid = 1; uid <= 10; uid++)
+        {
+            var mob = new Mob { Map = 7, X = -200, Y = 100, Speed = 140, Aggro = 1000 };
+            mob.SeedWander(uid);
+            float last = mob.X;
+            for (int i = 0; i < 100; i++)
+            {
+                mob.Step(100, FlatMap(), Solo(0));
+                if (mob.X == last) break;
+                last = mob.X;
+            }
+            first.Add(last);
+        }
+        Assert.IsTrue(first.All(x => Math.Abs(x) is >= 25 and <= 97), $"beside him: {string.Join(' ', first)}"); // one coming from farther out stops up to a step (17) short of its point
+        Assert.IsTrue(first.Any(x => x < 0) && first.Any(x => x > 0), "on either side of him");
+        Assert.IsTrue(first.Distinct().Count() >= 6, $"their own points: {string.Join(' ', first)}");
     }
 
     // A point past the platform's end: the chaser stays at the edge and takes another, it does not turn back and forth there.
@@ -206,11 +234,18 @@ public class MobAiTests
         var walker = new Mob { Map = 7, X = 5, Y = 100, Speed = 140, Aggro = 1000 };
         var flyer = new Mob { Map = 7, X = 5, Y = 100, Speed = 140, Aggro = 1000, Flies = true };
         foreach (var mob in new[] { walker, flyer })
-            for (int i = 0; i < 3; i++) mob.Step(100, FlatMap(), Solo(0)); // there: they hang
-        Assert.AreEqual((5f, 100f, 5f, 100f), (walker.X, walker.Y, flyer.X, flyer.Y));
+        {
+            (float, float) at;
+            do
+            {
+                at = (mob.X, mob.Y);
+                mob.Step(100, FlatMap(), Solo(0));
+            } while ((mob.X, mob.Y) != at); // at its point: it hangs
+        }
+        float stood = walker.X;
 
         walker.Step(100, FlatMap(), Solo(400));
-        Assert.AreEqual(19f, walker.X, 0.01f);
+        Assert.AreEqual(stood + 14f, walker.X, 0.01f);
         Assert.IsTrue(walker.FacingRight);
         flyer.Step(100, FlatMap(), new() { (1, 7, 0, -200) }); // straight up
         Assert.IsTrue(flyer.Y < 100, $"the flyer is at {flyer.Y}");

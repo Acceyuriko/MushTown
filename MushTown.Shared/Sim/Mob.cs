@@ -18,10 +18,12 @@ public sealed class Mob : Component
     private const int PauseMaxMs = 2500;
     private const int TurnMinMs = 1500; // wander decision spacing
     private const int TurnMaxMs = 4000;
-    // A chasing mob roams about the player it hunts: a point near him, a hang there, the next one. All inferred from the video (one Chaos Opachu,
-    // roughly measured); WZ has no field for it.
-    private const int BossDriftX = 80; // a boss's points lie this far left and right of him
-    private const int DriftX = 45; // a small mob's: its touch box is narrower, about the same share of its points (3 in 4) still touch
+    // A chasing mob roams about the player it hunts: a point beside him, a hang there, the next one on his other side. All inferred from the video
+    // (roughly measured: the mobs sit 50~100 px off him, not on him); WZ has no field for it.
+    private const int BossDriftNear = 50; // a boss's points lie this far left or right of him, at least
+    private const int BossDriftX = 100; // and at most
+    private const int DriftNear = 40; // a small mob's (its picture and touch box are narrower)
+    private const int DriftX = 80;
     private const int DriftUp = 40; // a flyer's also lie from his feet up to this far above them
     private const int HangMinMs = 500; // it hangs at a reached point this long before it takes the next one
     private const int HangMaxMs = 1200;
@@ -103,7 +105,7 @@ public sealed class Mob : Component
         return 1f - (float)Statuses.Value(MobStatusKind.Slow) / 100f;
     }
 
-    // The way every mob moves. With a player to hunt it heads for a point about him, hangs on reaching it, then heads for the next; a walker gets there
+    // The way every mob moves. With a player to hunt it heads for a point about him (chosen before it first sets out, so it never stops on him), hangs on reaching it, then heads for the next; a walker gets there
     // along the footholds, a flyer straight through the air. With nobody to hunt a walker keeps its wander line and a flyer hangs where it is.
     private void Move(MapData map, List<(int id, int map, float x, float y)> players, float dt, int ms)
     {
@@ -121,6 +123,7 @@ public sealed class Mob : Component
             // A hang holds only while he is still about it (plus one step: it stopped up to that short of its point): one that got away is chased at once.
             if (Math.Abs(tx - X) > Side + step || Flies && Math.Abs(ty - Y) > DriftUp + step) _hangMs = 0;
             if (_hangMs > 0) { _hangMs -= ms; return; }
+            if (_driftX == 0) PickPoint(); // the first chase
             tx += _driftX;
             ty += _driftY;
         }
@@ -156,13 +159,21 @@ public sealed class Mob : Component
         return best < float.MaxValue;
     }
 
-    private int Side => Boss ? BossDriftX : DriftX; // how far left and right of the hunted player its points lie
+    private int Side => Boss ? BossDriftX : DriftX; // how far left and right of the hunted player its points lie, at most
 
-    // Stay here a while, with the next point about the hunted player already chosen.
+    // The next point about the hunted player: on his other side from the last one, so it is seen going to and fro. The first is on either side, and
+    // each mob draws its own, so those summoned together do not all head for one point.
+    private void PickPoint()
+    {
+        int side = _driftX > 0 ? -1 : _driftX < 0 ? 1 : Rng.Next(2) * 2 - 1;
+        _driftX = side * Rng.Next(Boss ? BossDriftNear : DriftNear, Side + 1);
+        _driftY = -Rng.Next(0, DriftUp + 1);
+    }
+
+    // Stay here a while, with the next point already chosen.
     private void Hang()
     {
-        _driftX = Rng.Next(-Side, Side + 1);
-        _driftY = -Rng.Next(0, DriftUp + 1);
+        PickPoint();
         _hangMs = Rng.Next(HangMinMs, HangMaxMs + 1);
     }
 

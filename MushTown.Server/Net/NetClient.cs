@@ -122,7 +122,7 @@ public sealed class NetClient : IDisposable
         _log($"connected to {host}:{port} as player {PlayerId}");
     }
 
-    public void SendState(int map, float x, float y, byte action, byte frame, bool facingRight, bool faded = false, bool dead = false, bool stunned = false, bool slowed = false)
+    public void SendState(int map, float x, float y, byte action, byte frame, bool facingRight, bool faded = false, bool dead = false, bool stunned = false, bool slowed = false, bool blasted = false)
     {
         if (!Connected) return;
         SendFrame(Net.Encode(Net.State, w =>
@@ -134,7 +134,7 @@ public sealed class NetClient : IDisposable
             w.Write(action);
             w.Write(frame);
             w.Write((byte)((facingRight ? Net.StateFacing : 0) | (faded ? Net.StateFaded : 0) | (dead ? Net.StateDead : 0)
-                | (stunned ? Net.StateStun : 0) | (slowed ? Net.StateSlow : 0)));
+                | (stunned ? Net.StateStun : 0) | (slowed ? Net.StateSlow : 0) | (blasted ? Net.StateBlast : 0)));
         }));
     }
 
@@ -462,7 +462,7 @@ public sealed class NetClient : IDisposable
                 BitConverter.ToInt32(p, 1), BitConverter.ToInt32(p, 5),
                 BitConverter.ToSingle(p, 9), BitConverter.ToSingle(p, 13),
                 p[17], p[18], (p[19] & Net.StateFacing) != 0, (p[19] & Net.StateFaded) != 0, (p[19] & Net.StateDead) != 0,
-                (p[19] & Net.StateStun) != 0, (p[19] & Net.StateSlow) != 0));
+                (p[19] & Net.StateStun) != 0, (p[19] & Net.StateSlow) != 0, (p[19] & Net.StateBlast) != 0));
         else if (p[0] == Net.Leave && p.Length == 5)
             _events.Enqueue(new RemoteEvent(true, BitConverter.ToInt32(p, 1), 0, 0, 0, 0, 0, false));
         else if (p[0] == Net.MobSpawn && p.Length >= 38)

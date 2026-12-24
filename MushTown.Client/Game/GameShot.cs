@@ -902,6 +902,8 @@ public partial class MushTownGame
             _combat.Fighter.Tick(step); // the explosion's stun wears off
             for (int art = step; art > 0; art -= 16) // in small steps: the body's events start the explosion's effects at their own times
                 foreach (var m in _mobs.Values) m.Update(Math.Min(16, art) / 1000f);
+            foreach (var a in _areaWarnings) a.Update(step / 1000f); // the explosion's hit on him
+            CollectDeadAreaWarnings();
             foreach (var n in _numbers) TreeUpdate.UpdateObject(n.Owner, step / 1000f);
             PoolSweep.CollectDead(_numbers, _world, _numberPool);
         }
@@ -909,7 +911,7 @@ public partial class MushTownGame
         var body = _mobs[fight.BodyUid];
         Console.WriteLine($"bosscharge {ms} ms: stage {fight.Stage}, platforms {(fight.PlatformsUp ? "up" : "down")}, arms {fight.ArmsAlive} " +
                           $"[{string.Join(", ", _mobs.Values.Where(m => m.Mob is >= 8800103 and <= 8800110).Select(m => $"{m.Mob} {m.Hp}/{m.MaxHp} {m.Action}"))}], " +
-                          $"statues {fight.StatueUids.Count}, body {body.Action} {body.Spine!.Time * 1000:F0} ms, effect {body.EffectName ?? "none"}, " +
+                          $"statues {fight.StatueUids.Count}, body {body.Action} {body.Spine!.Time * 1000:F0} ms, effect {body.EffectName ?? "none"}, rising statues {body.Statues.Count}, " +
                           $"player at {_mover.X:F0},{_mover.Y:F0} hp {Chara.Hp}/{MaxHpNow()}, stun {_combat.Fighter.StunLeftMs} ms");
         SnapCamera();
     }

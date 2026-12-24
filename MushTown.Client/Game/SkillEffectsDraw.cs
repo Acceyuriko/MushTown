@@ -5,7 +5,7 @@ using MushTown.Shared;
 namespace MushTown.Client;
 
 // The draws of the effect pools: every effect in flight (the balls first, their explosion covers them), Flame Haze's bursts, the mist of the ground zones,
-// the summons, and Rope Lift's hook and chain in front of everything. The game calls them at the same points and in the same order as before. The aura of a
+// the summons, and Rope Lift's hook and chain over the other skill effects. The game calls them at the same points and in the same order as before. The aura of a
 // toggle is not a pool (it is the Fighter's state): it stays in the game, between the effects and the ropes, and reads DrawFxFrame here for its layers.
 internal sealed partial class SkillEffects
 {
@@ -17,7 +17,7 @@ internal sealed partial class SkillEffects
         DrawFxList(sb, camera, _balls, localX, localY, peerAt); // the balls first: the explosion sparks cover them
         DrawFxList(sb, camera, _fx, localX, localY, peerAt);
         drawAuras();
-        DrawRopes(sb, camera); // the hook and chain hang in front of everything
+        DrawRopes(sb, camera); // the hook and chain hang over the other skill effects
     }
 
     private void DrawFxList(SpriteBatch sb, CameraComp camera, IReadOnlyList<SkillFx> list, float localX, float localY, Func<int, (float X, float Y)?> peerAt)
@@ -127,7 +127,7 @@ internal sealed partial class SkillEffects
         DrawFxFrame(sb, camera, s.Now.Frames[s.Frame], s.Now.Origins[s.Frame], MathF.Round(s.X), MathF.Round(s.Y), s.FacingRight, s.Attacker);
     }
 
-    // The hook and chain of every cast on this map, in front of everything: the hook (ball0, its WZ origin on the hook's place), the one-link pictures (ball1) from under
+    // The hook and chain of every cast on this map, over the other skill effects (under the mobs' skill effects, the drops and the names): the hook (ball0, its WZ origin on the hook's place), the one-link pictures (ball1) from under
     // the hook's own chain down to the hand, and the three-link tail (ball2) at the hand. No flip and no turn (the art is not mirrored: it hangs straight).
     private void DrawRopes(SpriteBatch sb, CameraComp camera)
     {

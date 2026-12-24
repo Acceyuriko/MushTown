@@ -713,10 +713,10 @@ public sealed class BossSpineSceneTests
         var mob = TestGame.Get<Dictionary<int, MobArt>>(game, "_mobs")[uid];
         mob.SetAction("attack4");
         mob.Update(19.3f);
+        Assert.AreEqual(11, mob.Statues.Count, "each bust event raises its own statue (ZakumExplosionTests)");
+        Assert.IsNull(mob.Effect);
+        TestGame.Call(game, "PlaySpineEffect", uid, "body_attack", "bust_3");
         Assert.AreEqual("body_attack", mob.EffectName);
-        Assert.IsNotNull(mob.Effect);
-        Assert.AreEqual("bust_3", mob.Effect!.AnimationName, "the last bust event in range starts bust_3");
-        Assert.AreEqual(0f, mob.Effect.Time, 1e-4f);
         var first = mob.Effect;
         TestGame.Call(game, "PlaySpineEffect", uid, "body_attack", "bust_4");
         Assert.AreSame(first, mob.Effect, "a repeating effect restarts the same animator");

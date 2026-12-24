@@ -1,5 +1,6 @@
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
+using MushTown.Server;
 using MushTown.Shared;
 
 namespace MushTown.Client;
@@ -22,30 +23,40 @@ public partial class MushTownGame
 
         DrawMapBack();
 
-        // Z order (T-20261221230603): skill effects < the Zakum body and arms < the
-        // characters (the player, peers, pets) < the drops < the damage numbers.
-        // Plain mobs, NPCs and summons keep the actor layer under the effects.
+        // Z order (user 2026-12-24), bottom to top: the characters (the player, peers, pets) < the Zakum body and arms < the small mobs < the players'
+        // skill effects (their summons and hit sparks too) < the mobs' skill effects < the drops < the names and damage numbers.
+        // One order for every map. NPCs stand under all of it, and under the map front as before; the characters are over the map front.
         // Within a bucket: by feet height (lower feet draw in front), then layer.
         int feetX = (int)Math.Floor(_mover.X), feetY = (int)Math.Floor(_mover.Y);
-        var draws = new List<(int y, ActorLayer layer, Action draw)>(); // plain mobs, NPCs, summons
+        var npcDraws = new List<(int y, ActorLayer layer, Action draw)>();
+        var behindDraws = new List<(int y, ActorLayer layer, Action draw)>(); // the skill effects that sit behind their own avatar (WZ z below 0)
         var charDraws = new List<(int y, ActorLayer layer, Action draw)>(); // the player, peers and pets
+        var summonDraws = new List<(int y, ActorLayer layer, Action draw)>(); // the players' summons
+        var mobDraws = new List<(int y, ActorLayer layer, Action draw)>(); // the small mobs
+        var onCharDraws = new List<Action>(); // what the mobs' skills put on a character (the status heads): a mob skill effect
         var dropDraws = new List<(int y, ActorLayer layer, Action draw)>(); // ground drops and Eye shadows
+        var labels = new List<Action>(); // the names and party HP: over everything but the damage numbers, which follow them
         var chara = _save?.Slots[_slot];
+        if (!_combat.Death.Dead)
+            behindDraws.Add((feetY, ActorLayer.Avatar, () =>
+            {
+                DrawFloatBubble(_bubble, _mover.X, _mover.Y, _mover.FacingRight, SkillFx.LocalActor);
+                _effects.DrawBehindFx(SkillFx.LocalActor, _spriteBatch, _camera, _shot.NoFx, _mover.X, _mover.Y, PeerAt);
+                DrawAuraBehind(); // the aura layers with WZ z below 0 (Mana Overload's wings)
+            }
+            ));
         charDraws.Add((feetY, ActorLayer.Avatar, () =>
         {
             int centerX = chara != null ? AvatarCenterX(feetX, _mover.FacingRight, chara.Skin) : feetX;
             if (_combat.Death.Dead) DrawDeath(chara);
             else
             {
-                DrawFloatBubble(_bubble, _mover.X, _mover.Y, _mover.FacingRight, SkillFx.LocalActor); // behind the avatar
-                _effects.DrawBehindFx(SkillFx.LocalActor, _spriteBatch, _camera, _shot.NoFx, _mover.X, _mover.Y, PeerAt);
-                DrawAuraBehind(); // the aura layers with WZ z below 0 (Mana Overload's wings), behind the avatar
                 DrawAvatarFaded(OwnFaded, feetX, feetY, (x, y) => DrawAvatar(x, y, _mover.Action, _combat.Frame, _mover.FacingRight, chara, tint: HurtTint));
-                if (_combat.Fighter.Stunned) DrawStatusHead(PlayerStatus.Stun, centerX, feetY);
-                if (_combat.Fighter.Slowed) DrawStatusHead(PlayerStatus.Slow, centerX, feetY);
+                if (_combat.Fighter.Stunned) onCharDraws.Add(() => DrawStatusHead(PlayerStatus.Stun, centerX, feetY));
+                if (_combat.Fighter.Slowed) onCharDraws.Add(() => DrawStatusHead(PlayerStatus.Slow, centerX, feetY));
             }
             if (chara != null)
-                DrawName(centerX - _camera.X, feetY + NameDown - _camera.Y, _charaPlate.Name, _charaPlate.Plate);
+                labels.Add(() => DrawName(centerX - _camera.X, feetY + NameDown - _camera.Y, _charaPlate.Name, _charaPlate.Plate));
         }
         ));
         foreach (var r in _remotes.Values.OrderBy(r => r.Id)) // peers draw their synced look, or the plain body until it arrives
@@ -54,6 +65,13 @@ public partial class MushTownGame
             int ry = (int)Math.Floor(r.Death.Dead ? r.Death.GroundY : r.Y);
             var plate = r.Owner.Get<PlateArt>()!; // spawn always hangs one
             AddPetDraws(charDraws, r.Owner.Get<PeerPets>()!.Views, ry); // his pets follow his feet (T-20261212142743)
+            if (!r.Death.Dead)
+                behindDraws.Add((ry, ActorLayer.Avatar, () =>
+                {
+                    DrawFloatBubble(r.Bubble, r.X, r.Y, r.FacingRight, r.Id);
+                    _effects.DrawBehindFx(r.Id, _spriteBatch, _camera, _shot.NoFx, _mover.X, _mover.Y, PeerAt);
+                }
+                ));
             charDraws.Add((ry, ActorLayer.Avatar, () =>
             {
                 int centerX;
@@ -67,27 +85,27 @@ public partial class MushTownGame
                 }
                 else
                 {
-                    DrawFloatBubble(r.Bubble, r.X, r.Y, r.FacingRight, r.Id); // behind the avatar
-                    _effects.DrawBehindFx(r.Id, _spriteBatch, _camera, _shot.NoFx, _mover.X, _mover.Y, PeerAt);
                     centerX = DrawAvatarFaded(r.Faded, rx, ry, (x, y) => DrawPeer(x, y, Net.ActionName(r.Action), r.Frame, r.FacingRight,
                         r.Skin, r.Equips, r.CashWorn, r.Hair, r.Face));
-                    if (r.Stunned) DrawStatusHead(PlayerStatus.Stun, centerX, ry);
-                    if (r.Slowed) DrawStatusHead(PlayerStatus.Slow, centerX, ry);
+                    if (r.Stunned) onCharDraws.Add(() => DrawStatusHead(PlayerStatus.Stun, centerX, ry));
+                    if (r.Slowed) onCharDraws.Add(() => DrawStatusHead(PlayerStatus.Slow, centerX, ry));
                 }
                 int hpPct = PartyHpOf(r.Id);
                 if (hpPct >= 0)
-                    DrawPartyHeadHp(centerX - _camera.X, ry - _camera.Y, hpPct);
+                    labels.Add(() => DrawPartyHeadHp(centerX - _camera.X, ry - _camera.Y, hpPct));
                 if (plate.HasName)
-                    DrawName(centerX - _camera.X, ry + NameDown - _camera.Y, plate.Name, plate.Plate);
+                    labels.Add(() => DrawName(centerX - _camera.X, ry + NameDown - _camera.Y, plate.Name, plate.Plate));
             }
             ));
         }
-        var frontMobs = new List<int>(); // the Zakum body, arms and summons: drawn after the skill effects (below)
+        var frontMobs = new List<int>(); // the Zakum body, arms and summons
+        var fireMobs = new List<int>(); // Fury's Flame: a mob that is a mob's skill effect (the ground fire)
         foreach (int uid in _mobs.Keys.OrderBy(u => u))
         {
             var m = _mobs[uid];
             if (ZakumFrontLayer(m.Mob)) frontMobs.Add(uid);
-            else draws.Add(((int)Math.Floor(m.Y), ActorLayer.Mob, () => DrawMob(uid, m)));
+            else if (m.Mob == BossFight.FlameMobId) fireMobs.Add(uid);
+            else mobDraws.Add(((int)Math.Floor(m.Y), ActorLayer.Mob, () => DrawMobPicture(m)));
         }
         AddPetDraws(charDraws, _pets, feetY); // ours; the pets of each peer are added with him above
         foreach (int uid in _drops.Keys.OrderBy(u => u))
@@ -100,30 +118,41 @@ public partial class MushTownGame
         foreach (var t in _eyeThrows)
             dropDraws.Add(((int)Math.Floor(t.Y), ActorLayer.Drop, () => DrawEyeThrow(t)));
         foreach (var a in _mapSession.NpcArts)
-            draws.Add((a.Spawn.Cy, ActorLayer.Npc, () => DrawNpc(a)));
+        {
+            npcDraws.Add((a.Spawn.Cy, ActorLayer.Npc, () => DrawNpc(a)));
+            labels.Add(() => DrawNpcName(a));
+        }
         foreach (var s in _effects.Summons)
-            draws.Add((ActorOrder.Line(s.Y), ActorLayer.Summon, () => _effects.DrawSummon(_spriteBatch, _camera, s)));
-        foreach (var draw in ActorOrder.BackToFront(draws))
-            draw();
+            summonDraws.Add((ActorOrder.Line(s.Y), ActorLayer.Summon, () => _effects.DrawSummon(_spriteBatch, _camera, s)));
 
-        _effects.DrawZones(_spriteBatch, _camera, _shot.NoFx); // the mist rings the caster and lies over the actors (the reference shows them through it)
+        foreach (var draw in ActorOrder.BackToFront(npcDraws)) draw();
         DrawMapFront();
-        _effects.DrawFx(_spriteBatch, _camera, _shot.NoFx, DrawAuras, _mover.X, _mover.Y, PeerAt);
-        _effects.DrawHaze(_spriteBatch, _camera, _shot.NoFx); // the haze is a skill effect too: the front layer draws after it
-        // The arms (8800103..8800110) draw before the body (8800102), so the arm roots
-        // hide behind it (T-20261222174839), and the summons (8800111..8800116) draw over the body — the same order every frame, spawn fade
-        // included; inside one rank the mobs keep uid order.
+        foreach (var draw in ActorOrder.BackToFront(behindDraws)) draw();
+        foreach (var draw in ActorOrder.BackToFront(charDraws)) draw(); // the player, peers and pets
+        // The mobs, over the characters. The arms (8800103..8800110) draw before the body (8800102), so the arm roots hide behind it
+        // (T-20261222174839), and the summons (8800111..8800116) draw over the body — the same order every frame, spawn fade included; inside one
+        // rank the mobs keep uid order.
         var front = frontMobs.OrderBy(u => ZakumFrontRank(_mobs[u].Mob)).ThenBy(u => u).ToList();
         foreach (int uid in front)
-            DrawMobPicture(_mobs[uid]); // the Zakum group: over the effects, under the characters
-        // Their own spine_effects lie over all of the pictures (T-20261222220524): the arms' ground circles and clap lines cross behind the body otherwise.
-        foreach (int uid in front)
+            DrawMobPicture(_mobs[uid]);
+        foreach (var draw in ActorOrder.BackToFront(mobDraws)) draw();
+        // the players' skill effects, over every mob
+        foreach (var draw in ActorOrder.BackToFront(summonDraws)) draw();
+        _effects.DrawZones(_spriteBatch, _camera, _shot.NoFx); // the mist rings the caster and lies over him (the reference shows him through it)
+        _effects.DrawFx(_spriteBatch, _camera, _shot.NoFx, DrawAuras, _mover.X, _mover.Y, PeerAt);
+        _effects.DrawHaze(_spriteBatch, _camera, _shot.NoFx);
+        foreach (int uid in _mobs.Keys.OrderBy(u => u).Except(front).Concat(front))
+            DrawMobOverlay(uid, _mobs[uid]); // the HP bars, DoT icons, marks and bind auras stay over the pictures and the players' effects
+        // The mobs' skill effects: the ground fire, every spine_effect (their own rigs: the arms' ground circles and clap lines, which lie over
+        // all of the pictures, T-20261222220524), the body's box and rocks, and what they put on a character.
+        foreach (int uid in fireMobs)
+            DrawMobPicture(_mobs[uid]);
+        foreach (int uid in _mobs.Keys.OrderBy(u => u).Except(front).Concat(front))
             DrawSpineEffect(_mobs[uid]);
-        foreach (var a in _areaWarnings) DrawAreaWarning(a); // the body's box and rocks: over the body, under the characters
-        foreach (int uid in front)
-            DrawMobOverlay(uid, _mobs[uid]); // and the HP bars, DoT icons, marks and bind auras stay over the effects
-        foreach (var draw in ActorOrder.BackToFront(charDraws)) draw(); // the player, peers and pets
-        foreach (var draw in ActorOrder.BackToFront(dropDraws)) draw(); // ground drops and the Eye shadow, topmost under the numbers
+        foreach (var a in _areaWarnings) DrawAreaWarning(a);
+        foreach (var draw in onCharDraws) draw();
+        foreach (var draw in ActorOrder.BackToFront(dropDraws)) draw(); // ground drops and the Eye shadow
+        foreach (var label in labels) label();
         DrawNumbers();
 
         _spriteBatch.End();
@@ -149,8 +178,8 @@ public partial class MushTownGame
         PartyGauge.Draw(_spriteBatch, graduation, bar, gauge, x, y, pct);
     }
 
-    // One NPC: its stand frame on its origin-anchored feet, name tag under the
-    // feet. The quest balloon and the speech bubble are components (NpcQuestMark,
+    // One NPC: its stand frame on its origin-anchored feet, and its name tag under the
+    // feet (DrawNpcName, drawn with the other names). The quest balloon and the speech bubble are components (NpcQuestMark,
     // NpcBalloon), not drawn here.
     private void DrawNpc(NpcArt a)
     {
@@ -158,6 +187,11 @@ public partial class MushTownGame
         // The frame comes from the same component the world map tip uses.
         var (top, image) = NpcFrame(a);
         DrawTexture(image, top.X, top.Y, n.FacingRight);
+    }
+
+    private void DrawNpcName(NpcArt a)
+    {
+        var n = a.Spawn;
         var tag = _ui.GetSmall(_npcs[n.NpcId].Name);
         // The tag hangs under the middle of the first frame, not under the spawn point
         // (a flipped draw mirrors the picture around the origin, so the two are not the
