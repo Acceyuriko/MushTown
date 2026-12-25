@@ -10,6 +10,45 @@ public class CashShopTests
     private static ItemData Def(int id, string? slot = null) =>
         new() { ItemId = id, Price = 0, Slot = slot };
 
+    [TestMethod]
+    public void PermanentSkin_DefaultOwnedAndDuplicateRowsCannotChargeOrPartiallyDeliver()
+    {
+        var chara = Chara(100_000_000);
+        int id = ItemData.SkinItem(5);
+        var skin = (id, Price: 27_000_000L, 1, Def(id), true);
+        var hair = (Id: 5157000, 33_000_000L, 1, Def(5157000), true);
+        Assert.IsFalse(CashShop.Buy(chara, ItemData.DefaultSkinItem, 0, Def(ItemData.DefaultSkinItem), 1, true));
+        Assert.IsFalse(CashShop.Buy(chara, id, skin.Price, Def(id), 2, true));
+        Assert.AreEqual(CashShop.BuyResult.SkinOwned, CashShop.BuyAll(chara, new[] { skin, skin }));
+        Assert.AreEqual(100_000_000L, chara.Mesos);
+        Assert.AreEqual(CashShop.BuyResult.Ok, CashShop.BuyAll(chara, new[] { hair, skin }));
+        Assert.AreEqual(40_000_000L, chara.Mesos);
+        Assert.AreEqual(1, Inventory.Count(chara, "dec", id));
+        Assert.IsFalse(CashShop.Buy(chara, id, skin.Price, Def(id), 1, true));
+        Assert.AreEqual(CashShop.BuyResult.SkinOwned, CashShop.BuyAll(chara, new[] { hair, skin }));
+        Assert.AreEqual(1, Inventory.Count(chara, "dec", hair.Id));
+        Assert.AreEqual(40_000_000L, chara.Mesos);
+        Assert.AreEqual(0, chara.Skin);
+    }
+
+    [TestMethod]
+    public void PermanentSkin_FundsAndFullDecLeaveMoneyAndLookUntouched()
+    {
+        var chara = Chara(26_999_999);
+        chara.Skin = 2;
+        int id = ItemData.SkinItem(3);
+        bool Buy() => CashShop.Buy(chara, id, 27_000_000, Def(id), 1, true);
+        Assert.IsFalse(Buy());
+        Assert.AreEqual(26_999_999L, chara.Mesos);
+        chara.Mesos++;
+        for (int i = 0; i < Inventory.Capacity; i++)
+            Assert.IsTrue(Inventory.Add(chara, "dec", 5157000 + i, 1));
+        Assert.IsFalse(Buy());
+        Assert.AreEqual(27_000_000L, chara.Mesos);
+        Assert.AreEqual(2, chara.Skin);
+        Assert.AreEqual(0, Inventory.Count(chara, "dec", id));
+    }
+
     [DataTestMethod]
     [DataRow(5002197, 1_000_000_000)]
     [DataRow(1802771, 50_000_000)]

@@ -1003,7 +1003,7 @@ public sealed class CashShopCosmeticsTests
     }
 
     [TestMethod]
-    public void SkinTones_CardsMatchHeadAndBodyAndNeverBuyOrChangeThePlayer()
+    public void SkinTones_CardsMatchHeadAndBodyAndPreviewDoesNotBuyOrChangeThePlayer()
     {
         var chara = new CharaSlot { Name = "hero", Skin = 4, Hair = ItemData.DefaultHair, Face = ItemData.DefaultFace, Mesos = 100_000_000 };
         Inventory.GiveCashDefaults(chara);
@@ -1021,9 +1021,15 @@ public sealed class CashShopCosmeticsTests
         window.Sync();
         CollectionAssert.AreEqual(new[] { "Default Skin", "Skin 1", "Skin 2", "Skin 3", "Skin 4", "Skin 5" }, Shown(window));
 
-        Assert.IsTrue(window.Host.Children.Single().Children
-            .Where(o => o.Components.Any(c => c.GetType().Name == "CenterText"))
-            .Any(o => Caption(o) == "Preview only. Equip owned skin items from DEC for free."));
+        var cart = (List<int>)Field("_cart").GetValue(window)!;
+        void CheckTitle()
+        {
+            var labels = window.Host.Children.Single().Children.SelectMany(o => o.Components)
+                .Where(c => c.GetType().Name == "LeftText")
+                .Select(c => ((Func<string>)c.GetType().GetField("_text", BindingFlags.NonPublic | BindingFlags.Instance)!.GetValue(c)!)());
+            CollectionAssert.Contains(labels.ToList(), "Skin Tones");
+        }
+        CheckTitle();
         int[] bodies = { 2000, 2001, 2002, 2003, 2011, 2012 };
         for (int skin = 0; skin < bodies.Length; skin++)
         {
@@ -1037,23 +1043,29 @@ public sealed class CashShopCosmeticsTests
             var price = card.Children[^1];
             Assert.AreEqual(skin == 0 ? "Free" : "27,000,000", Caption(price));
             window.Scene.Layout();
-            var point = price.Get<Rect>()!.Screen.Center;
-            window.Scene.Click(point.X, point.Y); // even the price area only previews
+            var point = card.Get<Rect>()!.Screen.Center;
+            window.Scene.Click(point.X, point.Y);
+            window.Scene.Click(point.X, point.Y);
             window.Sync();
+            CheckTitle();
             var preview = (CharaSlot)Field("_previewChara").GetValue(window)!;
             Assert.AreEqual(skin, preview.Skin);
             var parts = (List<CharaPart>)TestGame.Call(game, "MergeParts", "stand1", 0, preview.Skin, null, null, preview.Hair, preview.Face)!;
             Assert.AreEqual(bodies[skin].ToString("D8"), parts.Single(p => p.Image.EndsWith("_body.png")).Img);
             Assert.AreEqual((bodies[skin] + 10000).ToString("D8"), parts.Single(p => p.Image.EndsWith("_head.png")).Img);
             Assert.AreEqual("None", Field("_dialog").GetValue(window)!.ToString());
-            Assert.AreEqual(0, ((List<int>)Field("_cart").GetValue(window)!).Count);
+            CollectionAssert.AreEqual(skin is 0 or 4 ? Array.Empty<int>() : new[] { id }, cart);
             CollectionAssert.AreEqual(worn, chara.CashWorn);
             Assert.AreEqual(4, chara.Skin);
             Assert.AreEqual(100_000_000L, chara.Mesos);
         }
 
+        Search(window, "nothing");
+        Assert.AreEqual(0, Cells(window).Count);
+        Assert.IsTrue(((GameObject)Field("_noResult").GetValue(window)!).Enabled);
         Search(window, "SKIN 1");
         Assert.AreEqual(1, Cells(window).Count);
+        Cells(window)[0].Get<Button>()!.Press();
         Cells(window)[0].Get<Button>()!.Press();
         window.Sync();
         Assert.AreEqual(1, ((CharaSlot)Field("_previewChara").GetValue(window)!).Skin);
@@ -1063,7 +1075,81 @@ public sealed class CashShopCosmeticsTests
     }
 
     [TestMethod]
-    public void SkinTones_CancelOnlyRestoresSkinAndRevertOrLeavingRestoresAll()
+    public void SkinTones_FilteredPriceAndCartChargeOnceAndKeepTheCurrentSkin()
+    {
+        var store = new SaveStore();
+        var chara = store.CreateChara(0, 0, "hero", 210);
+        chara.Mesos = 100_000_000;
+        using var game = TestGame.Loaded("skin-checkout.png", chara);
+        TestGame.Call(game, "LoadCashShop");
+        TestGame.Call(game, "LoadDollAssets", new List<int>());
+        var window = TestGame.Get<CashShopWindow>(game, "_cashShopWindow");
+        window.Host.Enabled = true;
+        window.Scene = new Scene();
+        window.Scene.Add(window.Host);
+        window.PoseBeauty();
+        window.PoseSkin(null);
+        window.Sync();
+        void Click(int x, int y)
+        {
+            window.Scene.Click(x, y);
+            window.Sync();
+        }
+        int id = ItemData.SkinItem(5);
+        Click(90, 440); // Free only previews the starter tone
+        Assert.AreEqual("None", Field("_dialog").GetValue(window)!.ToString());
+        Assert.AreEqual(0, Inventory.Count(chara, "dec", ItemData.DefaultSkinItem));
+        Search(window, "skin 5");
+        Click(90, 440);
+        Assert.AreEqual(id, Field("_checkoutId").GetValue(window));
+        Click(850, 609); // checkout Cancel
+        Assert.AreEqual(100_000_000L, chara.Mesos);
+        Assert.AreEqual(0, Inventory.Count(chara, "dec", id));
+        Click(90, 440);
+        Click(510, 610); // confirm
+        TestGame.Call(window, "BuySingle"); // a repeated event after close
+        Assert.AreEqual(73_000_000L, chara.Mesos);
+        Assert.AreEqual(1, Inventory.Count(chara, "dec", id));
+        Assert.AreEqual(0, chara.Skin);
+        window.Scene.Click(90, 440);
+        Assert.AreEqual("You already own this skin.", Field("_noticeText").GetValue(window));
+        Assert.IsTrue(window.EscLayer());
+        window.Sync();
+        Assert.IsTrue(Progression.WearCash(chara, id, game.Items));
+        window.Scene.Click(90, 440);
+        Assert.AreEqual("You already own this skin.", Field("_noticeText").GetValue(window));
+        Assert.IsTrue(window.EscLayer());
+        window.Sync();
+        Assert.AreEqual(73_000_000L, chara.Mesos);
+        Assert.AreEqual(0, Inventory.Count(chara, "dec", id));
+        Search(window, "");
+        Click(222, 350);
+        Click(222, 350);
+        Click(1200, 630); // Buy All
+        Click(510, 715);
+        Assert.AreEqual(46_000_000L, chara.Mesos);
+        Assert.AreEqual(1, Inventory.Count(chara, "dec", ItemData.SkinItem(1)));
+        Assert.AreEqual(5, chara.Skin);
+
+        string path = Path.GetTempFileName();
+        try
+        {
+            store.Save(path);
+            var loaded = SaveStore.Load(path).Saves[0]!.Slots[0]!;
+            Assert.AreEqual(46_000_000L, loaded.Mesos);
+            Assert.AreEqual(5, loaded.Skin);
+            CollectionAssert.Contains(loaded.CashWorn!, id);
+            Assert.AreEqual(1, Inventory.Count(loaded, "dec", ItemData.SkinItem(1)));
+            Assert.IsTrue(Progression.WearCash(loaded, ItemData.DefaultSkinItem, game.Items));
+            Assert.AreEqual(0, loaded.Skin);
+            Assert.AreEqual(1, Inventory.Count(loaded, "dec", id));
+            Assert.AreEqual(46_000_000L, loaded.Mesos);
+        }
+        finally { File.Delete(path); }
+    }
+
+    [TestMethod]
+    public void SkinTones_OldCancelIsGoneAndRevertOrLeavingRestoresAll()
     {
         _ = AssetsDir();
         UiWindow.List.Clear();
@@ -1093,20 +1179,28 @@ public sealed class CashShopCosmeticsTests
             window.Sync();
         }
         Click(275, 686);
+        Click(90, 350);
         Click(90, 350); // preview default over a non-default player
         Assert.AreEqual(0, Preview().Skin);
         Click(70, 686); // hair
         Assert.AreEqual(0, Preview().Skin);
         Click(275, 686);
-        Click(419, 576); // cancel only the skin
-        Assert.AreEqual(chara.Skin, Preview().Skin);
+        Click(419, 576); // the former Cancel area cannot change the preview
+        Assert.AreEqual(0, Preview().Skin);
         Assert.AreEqual(33580, Preview().Hair);
         Assert.AreEqual(face.Cosmetic, Preview().Face);
         CollectionAssert.Contains(Preview().CashWorn!, 1701000);
         CollectionAssert.AreEqual(new[] { 1701000, 5157000, face.ItemId }, cart);
 
         Click(221, 350);
+        Assert.AreEqual(0, Preview().Skin); // one click only selects
+        Click(221, 350);
         Assert.AreEqual(1, Preview().Skin);
+        CollectionAssert.Contains(cart, ItemData.SkinItem(1));
+        Click(221, 350);
+        Click(221, 350);
+        Assert.AreEqual(2, Preview().Skin);
+        CollectionAssert.DoesNotContain(cart, ItemData.SkinItem(1));
         Click(900, 448); // Revert
         Assert.AreEqual(chara.Skin, Preview().Skin);
         Assert.AreEqual(chara.Hair, Preview().Hair);
@@ -1114,6 +1208,7 @@ public sealed class CashShopCosmeticsTests
         Assert.AreEqual(0, Preview().CashWorn!.Count);
         Assert.AreEqual(0, cart.Count);
 
+        Click(745, 350);
         Click(745, 350);
         Assert.AreEqual(5, Preview().Skin);
         window.Close();

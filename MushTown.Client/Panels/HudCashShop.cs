@@ -75,7 +75,6 @@ public sealed class CashShopWindow : UiWindow
     private CharaSlot? _previewChara;
     private MapData? _previewMap;
     private const int SkinTab = 4;
-    private const string SkinCost = "27,000,000";
     private bool SkinPage => Beauty && _tab == SkinTab;
     private int? _previewSkin; // 0 is a real choice, null keeps the player's own tone
     private readonly List<int> _skinMatches = new();
@@ -381,8 +380,15 @@ public sealed class CashShopWindow : UiWindow
             if (i >= _cart.Count) continue;
             int id = _cart[i];
             var cell = new GameObject { NoHit = true };
-            cell.Add(new Rect(new Rectangle(x, L("cartY"), L("cartW"), L("cartH"))));
-            cell.Add(new InvItem(() => _game.Items[id].Image, L("cartIconSize")));
+            var box = new Rectangle(x, L("cartY"), L("cartW"), L("cartH"));
+            if (ItemData.IsSkinItem(id))
+            {
+                int size = L("cartIconSize");
+                box = new Rectangle(box.Center.X - size / 2, box.Center.Y - size / 2, size, size);
+                cell.Add(new LookBust(() => id, _game.DrawLookBust));
+            }
+            else cell.Add(new InvItem(() => _game.Items[id].Image, L("cartIconSize")));
+            cell.Add(new Rect(box));
             root.AddChild(cell);
         }
     }
@@ -714,6 +720,8 @@ public sealed class CashShopWindow : UiWindow
 
     private CashShopItem? CatalogItem(int id)
     {
+        if (ItemData.IsSkinItem(id) && id != ItemData.DefaultSkinItem)
+            return new CashShopItem { Id = id, Price = CashShop.SkinPrice, Count = 1, Group = "Beauty", Tab = "Skin Tones" };
         var item = _game.CashShop.Items.FirstOrDefault(item => item.Id == id);
         if (item != null) return item;
         var look = _game.CashShop.Hairs.Concat(_game.CashShop.Faces).FirstOrDefault(look => look.ItemId == id);
@@ -850,7 +858,8 @@ public sealed class CashShopWindow : UiWindow
         var icon = new GameObject { NoHit = true };
         icon.Add(new Rect(new Rectangle(L("checkoutIconX") + L("checkoutItemIconX"), y + L("checkoutItemIconY"),
             L("checkoutItemIconSize"), L("checkoutItemIconSize"))));
-        icon.Add(new InvItem(() => _game.Items[item.Id].Image, fill: true));
+        if (ItemData.IsSkinItem(item.Id)) icon.Add(new LookBust(() => item.Id, _game.DrawLookBust));
+        else icon.Add(new InvItem(() => _game.Items[item.Id].Image, fill: true));
         panel.AddChild(icon);
         CheckoutText(panel, () => _game.Items[item.Id].Name, L("checkoutNameX"), y + L("checkoutNameY"),
             L("checkoutNameW"), L("checkoutNameH"), TextInk, TextAlign.Left, L("checkoutNameFont"));
@@ -904,7 +913,8 @@ public sealed class CashShopWindow : UiWindow
         {
             bool full = chara.Mesos >= item.Price * item.Count && !Inventory.CanAdd(chara, tab, item.Id, item.Count);
             CloseCheckout();
-            _noticeText = full ? "Your bag is full." : "You don't have enough mesos.";
+            _noticeText = ItemData.IsSkinItem(item.Id) && !CashShop.CanBuySkin(chara, item.Id)
+                ? "You already own this skin." : full ? "Your bag is full." : "You don't have enough mesos.";
             Dirty = true;
             return;
         }
@@ -924,7 +934,12 @@ public sealed class CashShopWindow : UiWindow
         if (result != CashShop.BuyResult.Ok)
         {
             CloseCheckout();
-            _noticeText = result == CashShop.BuyResult.BagFull ? "Your bag is full." : "You don't have enough mesos.";
+            _noticeText = result switch
+            {
+                CashShop.BuyResult.SkinOwned => "You already own this skin.",
+                CashShop.BuyResult.BagFull => "Your bag is full.",
+                _ => "You don't have enough mesos.",
+            };
             Dirty = true;
             return;
         }
@@ -1113,25 +1128,11 @@ public sealed class CashShopWindow : UiWindow
         AddPicture(root, "cashshop_beauty_bg.png", "beautyBgX", "beautyBgY", "beautyBgW", "beautyBgH");
         AddPicture(root, "cashshop_beauty_list.png", "beautyListX", "beautyListY", "beautyListW", "beautyListH");
 
-        if (_tab < 2 || SkinPage)
-        {
-            var title = new GameObject { NoHit = true };
-            title.Add(new Rect(new Rectangle(L("beautyTitleX"), L("beautyTitleY"), L("beautyTitleW"), L("beautyTitleH"))));
-            string text = _tab == 1 ? "Royal Face Coupon" : "Royal Hair Coupon";
-            if (SkinPage)
-                text = _previewSkin is int skin ? $"Skin Tones  |  Previewing {ItemData.SkinName(skin)}" : "Skin Tones  |  Click a card to preview";
-            title.Add(new LeftText(text, TextInk, L("beautyTitleFont")));
-            root.AddChild(title);
-        }
-        if (SkinPage)
-        {
-            AddText(root, () => MatchCount == 0 ? "No matching skin tones." :
-                "Preview only. Equip owned skin items from DEC for free.",
-                "skinHelpX", "skinHelpY", "skinHelpW", "skinHelpH");
-            if (_previewSkin.HasValue)
-                AddStateButton(root, "cashshop_checkout_cancel", "skinCancelX", "skinCancelY", "checkoutCancelW", "checkoutCancelH",
-                    () => PreviewSkin(null));
-        }
+        var title = new GameObject { NoHit = true };
+        title.Add(new Rect(new Rectangle(L("beautyTitleX"), L("beautyTitleY"), L("beautyTitleW"), L("beautyTitleH"))));
+        string text = SkinPage ? "Skin Tones" : _tab == 1 ? "Royal Face Coupon" : "Royal Hair Coupon";
+        title.Add(new LeftText(text, TextInk, L("beautyTitleFont")));
+        root.AddChild(title);
     }
 
     private void AddListScrollBar()
@@ -1160,7 +1161,7 @@ public sealed class CashShopWindow : UiWindow
         cell.Add(new Rect(box));
         cell.Add(new CardBack(() => _selectedId == look.ItemId));
         cell.Add(new ItemTip(() => look.ItemId));
-        cell.Add(new Button { Kind = ButtonKind.Click, OnClick = () => OnBeautyCardClick(look, face) });
+        cell.Add(new Button { Kind = ButtonKind.Click, OnClick = () => OnBeautyCardClick(look.ItemId, () => ToggleBeautyPreview(look, face)) });
 
         var price = AddBeautyContents(cell, () => BeautyChara(look, face), look.Name, look.Price.ToString("#,##0"));
         price.Add(new ItemTip(() => look.ItemId));
@@ -1170,7 +1171,15 @@ public sealed class CashShopWindow : UiWindow
 
     private void PreviewSkin(int? skin)
     {
+        int old = _cart.FindIndex(ItemData.IsSkinItem);
+        int id = skin.HasValue ? ItemData.SkinItem(skin.Value) : 0;
+        if (skin.HasValue && _game.Chara is { } chara && CashShop.CanBuySkin(chara, id))
+        {
+            if (!PutLookInCart(old, id)) return;
+        }
+        else if (old >= 0) _cart.RemoveAt(old);
         _previewSkin = skin;
+        _selectedId = id;
         RebuildPreviewChara();
         Dirty = true;
     }
@@ -1180,10 +1189,27 @@ public sealed class CashShopWindow : UiWindow
         _game.LoadSkinStand1(skin);
         var cell = new GameObject();
         cell.Add(new Rect(box));
-        cell.Add(new CardBack(() => _previewSkin == skin));
-        cell.Add(new Button { Kind = ButtonKind.Click, OnClick = () => PreviewSkin(skin) });
-        var price = AddBeautyContents(cell, () => PreviewChara(skin), ItemData.SkinName(skin), skin == 0 ? "Free" : SkinCost);
-        price.NoHit = true; // the entire card previews the tone, including the price area
+        int id = ItemData.SkinItem(skin);
+        cell.Add(new CardBack(() => _selectedId == id));
+        cell.Add(new ItemTip(() => id));
+        cell.Add(new Button { Kind = ButtonKind.Click, OnClick = () => OnBeautyCardClick(id, () => PreviewSkin(_previewSkin == skin ? null : skin)) });
+        var price = AddBeautyContents(cell, () => PreviewChara(skin), ItemData.SkinName(skin),
+            skin == 0 ? "Free" : CashShop.SkinPrice.ToString("#,##0"));
+        price.Add(new ItemTip(() => id));
+        price.Add(new Button
+        {
+            Kind = ButtonKind.Click,
+            OnClick = () =>
+        {
+            if (skin == 0) PreviewSkin(0);
+            else if (_game.Chara is { } chara && !CashShop.CanBuySkin(chara, id))
+            {
+                _noticeText = "You already own this skin.";
+                Dirty = true;
+            }
+            else OpenCheckout(CatalogItem(id)!);
+        }
+        });
         _cards.AddChild(cell);
     }
 
@@ -1207,15 +1233,15 @@ public sealed class CashShopWindow : UiWindow
         return price;
     }
 
-    private void OnBeautyCardClick(CashShopLook look, bool face)
+    private void OnBeautyCardClick(int id, Action toggle)
     {
-        if (ConsumeDoubleClick(look.ItemId))
+        if (ConsumeDoubleClick(id))
         {
-            ToggleBeautyPreview(look, face);
+            toggle();
             return;
         }
-        _selectedId = look.ItemId;
-        _lastClickId = look.ItemId;
+        _selectedId = id;
+        _lastClickId = id;
         _lastClickMs = _game.TimeMs;
     }
 
@@ -1234,24 +1260,22 @@ public sealed class CashShopWindow : UiWindow
         PreviewBeauty(look, face);
     }
 
-    private void PreviewBeauty(CashShopLook look, bool face)
+    private bool PutLookInCart(int oldIndex, int id)
     {
-        int oldIndex = LookCartIndex(face);
-        if (oldIndex >= 0)
-        {
-            if (_cart[oldIndex] == look.ItemId) return;
-            _cart[oldIndex] = look.ItemId;
-        }
+        if (oldIndex >= 0) _cart[oldIndex] = id;
+        else if (_cart.Count < L("cartSlots")) _cart.Add(id);
         else
         {
-            if (_cart.Count >= L("cartSlots"))
-            {
-                _noticeText = "The cart is full.";
-                Dirty = true;
-                return;
-            }
-            _cart.Add(look.ItemId);
+            _noticeText = "The cart is full.";
+            Dirty = true;
+            return false;
         }
+        return true;
+    }
+
+    private void PreviewBeauty(CashShopLook look, bool face)
+    {
+        if (!PutLookInCart(LookCartIndex(face), look.ItemId)) return;
         if (face) _previewFace = look.Cosmetic;
         else _previewHair = look.Cosmetic;
         _selectedId = look.ItemId;
@@ -1429,7 +1453,7 @@ public sealed class CashShopWindow : UiWindow
             _listBar.Release();
             _listBar.Owner.Enabled = _maxRow > 0;
         }
-        _noResult!.Enabled = !SkinPage && _search.Length > 0 && MatchCount == 0;
+        _noResult!.Enabled = _search.Length > 0 && MatchCount == 0;
         if (MatchCount > 0) LoadCardArt();
         BuildRows();
     }
