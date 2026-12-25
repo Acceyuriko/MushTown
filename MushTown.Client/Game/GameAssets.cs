@@ -86,6 +86,19 @@ public partial class MushTownGame
             var item = LoadJson<ItemData>(f);
             _items[item.ItemId] = item;
         }
+        for (int skin = 0; skin < CharaSlot.SkinCount; skin++)
+        {
+            int id = ItemData.SkinItem(skin);
+            _items[id] = new ItemData
+            {
+                ItemId = id,
+                Cash = true,
+                Cosmetic = id,
+                Name = ItemData.SkinName(skin),
+                Desc = "Permanent. Equip from DEC to change skin for free.",
+                Image = $"chara/body/stand1/0_{HeadImgId(skin)}_head.png",
+            };
+        }
         _potions = _items.Values.Where(d => d.Slot == null && !d.Cash && d.DamageSkin == 0 && d.VPoints == 0 && d.Arc == 0 && d.HonorExp == 0).Select(d => d.ItemId).OrderBy(id => id).ToList(); // an Arcane Symbol is not a potion
         _equips = _items.Values.Where(d => d.Slot != null && !d.Cash).Select(d => d.ItemId).OrderBy(id => id).ToList();
         foreach (int id in _manifest.Potions.Concat(_manifest.VStones).Concat(_manifest.Equips).Concat(_manifest.CashItems)) // the ship list proves complete: listed but unscanned fails here

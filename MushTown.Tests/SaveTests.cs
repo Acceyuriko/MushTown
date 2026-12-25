@@ -170,7 +170,7 @@ public class SaveTests
         Assert.AreEqual(ItemData.DefaultHair, chara.Hair);
         Assert.AreEqual(ItemData.DefaultFace, chara.Face);
         CollectionAssert.AreEquivalent(
-            new[] { ItemData.HairCoupon, ItemData.FaceCoupon }, chara.CashWorn);
+            new[] { ItemData.HairCoupon, ItemData.FaceCoupon, ItemData.DefaultSkinItem }, chara.CashWorn);
         Assert.AreEqual(1, chara.DecBag![ItemData.HairCouponAlt]);
         Assert.AreEqual(1, chara.DecBag[ItemData.FaceCouponAlt]);
         CollectionAssert.AreEquivalent(
@@ -228,9 +228,31 @@ public class SaveTests
         try
         {
             var store = new SaveStore();
-            store.CreateChara(0, 0, "hero", 210).Skin = 4;
+            var old = store.CreateChara(0, 0, "hero", 210);
+            old.CashWorn!.Remove(ItemData.DefaultSkinItem);
+            old.Skin = 4;
+            var bare = store.CreateChara(0, 1, "bare", 210);
+            bare.CashWorn!.Remove(ItemData.DefaultSkinItem);
             store.Save(path);
-            Assert.AreEqual(4, SaveStore.Load(path).Saves[0]!.Slots[0]!.Skin);
+            int id = ItemData.SkinItem(4);
+            var defs = new Dictionary<int, ItemData> { [id] = new() { ItemId = id, Cash = true, Cosmetic = id } };
+            for (int pass = 0; pass < 2; pass++)
+            {
+                store = SaveStore.Load(path);
+                var hero = store.Saves[0]!.Slots[0]!;
+                Assert.AreEqual(4, hero.Skin);
+                CollectionAssert.AreEqual(new[] { id }, hero.CashWorn!.Where(ItemData.IsSkinItem).ToArray());
+                Assert.AreEqual(0, Inventory.Count(hero, "dec", id));
+                Assert.IsFalse(store.Saves[0]!.Slots[1]!.CashWorn!.Any(ItemData.IsSkinItem));
+                store.Save(path);
+            }
+            var chara = store.Saves[0]!.Slots[0]!;
+            Assert.IsTrue(Progression.TakeOffCashFashion(chara, id, defs));
+            store.Save(path);
+            chara = SaveStore.Load(path).Saves[0]!.Slots[0]!;
+            Assert.AreEqual(0, chara.Skin);
+            Assert.IsFalse(chara.CashWorn!.Any(ItemData.IsSkinItem));
+            Assert.AreEqual(1, Inventory.Count(chara, "dec", id));
         }
         finally
         {

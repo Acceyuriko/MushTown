@@ -49,6 +49,37 @@ public class EquipDoubleClickTests
     private static bool SecondClick(Rig rig) => rig.Equip.TakeOffByDoubleClick(rig.X, rig.Y);
 
     [TestMethod]
+    public void Outfits_DoubleClickSkinAndDropItBackOnItsBox()
+    {
+        int id = ItemData.SkinItem(4);
+        var chara = new CharaSlot { Name = "hero", Skin = 4, CashWorn = new() { id } };
+        using var game = TestGame.Loaded("skin-box.png", chara);
+        TestGame.Call(game, "LoadDollAssets", new List<int>());
+        var equip = UiWindow.List.OfType<EquipWindow>().Single();
+        equip.Show = true;
+        equip.ShowOutfits();
+        equip.Sync();
+        equip.Scene = TestGame.Get<Scene>(game, "_uiScene");
+        equip.Scene.Add(equip.Host);
+        equip.Scene.Layout();
+        var box = FindBox(equip.Host)!;
+        Assert.IsNotNull(box.Get<LookBust>());
+        var center = box.Get<Rect>()!.Screen.Center;
+        Assert.AreEqual("skin", equip.SlotAt(center.X, center.Y));
+        box.Get<Button>()!.Press();
+        Assert.IsTrue(equip.TakeOffByDoubleClick(center.X, center.Y));
+        Assert.AreEqual(0, chara.Skin);
+        Assert.AreEqual(1, Inventory.Count(chara, "dec", id));
+        equip.Sync();
+        equip.Scene.Layout();
+        TestGame.Call(game, "ClickSlot", "dec", chara.DecOrder!.IndexOf(id));
+        Assert.IsTrue((bool)TestGame.Call(game, "DropBagOnCashSlot", center.X, center.Y)!);
+        Assert.AreEqual(4, chara.Skin);
+        Assert.AreEqual(0, Inventory.Count(chara, "dec", id));
+        CollectionAssert.AreEqual(new[] { id }, chara.CashWorn);
+    }
+
+    [TestMethod]
     public void DoubleClick_TakesTheWornPieceOffToTheBag()
     {
         var rig = Setup();

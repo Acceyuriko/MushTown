@@ -48,7 +48,7 @@ public sealed class InventoryTests
         Assert.AreEqual(ItemData.DefaultHair, c.Hair);
         Assert.AreEqual(ItemData.DefaultFace, c.Face);
         CollectionAssert.AreEquivalent(
-            new[] { ItemData.HairCoupon, ItemData.FaceCoupon }, c.CashWorn);
+            new[] { ItemData.HairCoupon, ItemData.FaceCoupon, ItemData.DefaultSkinItem }, c.CashWorn);
         Assert.AreEqual(1, c.DecBag![ItemData.HairCouponAlt]);
         Assert.AreEqual(1, c.DecBag[ItemData.FaceCouponAlt]);
     }

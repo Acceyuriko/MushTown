@@ -700,6 +700,13 @@ public sealed class ItemData
         DemoPendant, DemoBelt, DemoMedal, DemoPocket, DemoBadge, DemoShoulder, StarterEmblem, StarterHeart,
     };
 
+    // Local permanent skin items, outside the WZ item range. The cosmetic uses the same ID
+    // so the default tone (skin 0) is distinct from a non-cosmetic item.
+    public const int DefaultSkinItem = 1_000_000_000;
+    public static string SkinName(int skin) => skin == 0 ? "Default Skin" : $"Skin {skin}";
+    public static int SkinItem(int skin) => DefaultSkinItem + skin;
+    public static bool IsSkinItem(int id) => id is >= DefaultSkinItem and < DefaultSkinItem + CharaSlot.SkinCount;
+
     // The four free default hair/face coupons (Cash/0515.img). They are all
     // ordinary items now: no gender decides which pair a new character gets.
     public const int HairCoupon = 5157257; // Messy Hair Coupon, cosmetic 30020
@@ -855,7 +862,7 @@ public sealed class ItemData
     public bool PetAutoBuff { get; set; }
     public bool Cash { get; set; } // WZ info/cash: cash-shop cosmetic or utility, not normal gear or a consumable
     public bool FlameAdvantaged { get; set; } // a Boss piece: flame tiers +2 and the Advantaged weapon coefficients (gmsr-enhancement.md 4.7); no exported item sets it yet
-    public int Cosmetic { get; set; } // WZ spec/cosmetic: the hair/face look a coupon gives (0 = not a coupon)
+    public int Cosmetic { get; set; } // WZ hair/face look or local skin item ID (0 = not a coupon)
     public int DamageSkin { get; set; } // the damage skin a coupon gives (Etc/DamageSkin.img id; 0 = not a damage skin coupon)
     public int VPoints { get; set; } // the V points one use gives (Etc/VCore.img coreGemstone vPoint; 0 = not a V point item)
     public int HonorExp { get; set; } // the Honor EXP one pickup gives (a Medal of Honor: used on pickup, never in the bag; the wiki's number, the WZ has none; 0 = not a medal)

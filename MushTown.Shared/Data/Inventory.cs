@@ -91,11 +91,10 @@ public static class Inventory
         foreach (string tab in Tabs) EnsureTab(chara, tab);
     }
 
-    // A new character gets all four free coupons once: the default pair goes
-    // on the doll, the other pair goes to the decoration bag.
+    // The initial skin, hair and face start worn. The spare hair and face go to DEC.
     public static void GiveCashDefaults(CharaSlot chara)
     {
-        chara.CashWorn = new List<int> { ItemData.HairCoupon, ItemData.FaceCoupon };
+        chara.CashWorn = new List<int> { ItemData.HairCoupon, ItemData.FaceCoupon, ItemData.SkinItem(chara.Skin) };
         chara.DecBag = new Dictionary<int, int> { [ItemData.HairCouponAlt] = 1, [ItemData.FaceCouponAlt] = 1 };
         chara.Hair = ItemData.DefaultHair;
         chara.Face = ItemData.DefaultFace;

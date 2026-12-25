@@ -83,6 +83,11 @@ public sealed class SaveStore
                 if (chara.QuickKeys != null) CheckQuickKeys(path, chara, keyNameOk);
                 InnerAbility.EnsureDefaults(chara); // an old save has no Inner Ability: the defaults go in (T-20261210094712)
                 Inventory.Ensure(chara); // saves from before the ETC bag have no ETC fields yet
+                // Before skin items, a non-default skin existed only on the character.
+                // A bare default appearance may be intentional after removing or selling the item.
+                if (chara.Skin is > 0 and < CharaSlot.SkinCount && chara.CashWorn?.Any(ItemData.IsSkinItem) != true
+                    && !chara.DecBag!.Keys.Any(ItemData.IsSkinItem))
+                    (chara.CashWorn ??= new List<int>()).Add(ItemData.SkinItem(chara.Skin));
             }
         }
         return store;
@@ -260,7 +265,7 @@ public sealed class CharaSlot
     public int Face { get; set; } // current face cosmetic id; CreateChara sets the default
     public int DamageSkin { get; set; } // current damage skin id; 0 = the basic skin
     public List<int>? DamageSkins { get; set; } // saved damage skin ids (null = empty)
-    public List<int>? CashWorn { get; set; } // worn decorative cash item ids (Fashion, current hair/face coupons)
+    public List<int>? CashWorn { get; set; } // worn decorative cash item ids (Fashion, current hair/face/skin items)
     public List<Dictionary<string, string>>? KeyPresets { get; set; } // three key -> target maps (null = defaults)
     public bool KeyDefaultsFilled { get; set; } // set once the default bindings this table lacked are filled in (KeyBindings.Ensure); old saves have false
     public List<List<string>>? QuickKeys { get; set; } // three lists of the 32 strip key names, row by row, one per preset (null = defaults)

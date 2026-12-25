@@ -329,7 +329,7 @@ public static class Progression
     }
 
     // Wears one decoration from DEC. A fashion swaps out the same body area;
-    // a hair or face coupon swaps out the coupon matching the current look.
+    // a hair, face or skin item swaps out the coupon matching the current look.
     // Returns false when the bag has no copy or there is no room for the old
     // piece that has to come back.
     public static bool WearCash(CharaSlot chara, int id, IReadOnlyDictionary<int, ItemData> defs)
@@ -341,14 +341,18 @@ public static class Progression
         if (data.Cosmetic == 0) return false;
         string? coupon = CouponSlot(id);
         if (coupon == null) return false;
-        bool hair = coupon == "hair";
-        bool face = coupon == "face";
+        int current = coupon switch
+        {
+            "hair" => chara.Hair,
+            "face" => chara.Face,
+            _ => ItemData.SkinItem(chara.Skin),
+        };
 
         int old = 0;
         foreach (int worn in chara.CashWorn)
         {
             if (!defs.TryGetValue(worn, out var wornData) || wornData.Cosmetic == 0) continue;
-            if ((hair && wornData.Cosmetic == chara.Hair) || (face && wornData.Cosmetic == chara.Face))
+            if (wornData.Cosmetic == current)
             {
                 old = worn;
                 break;
@@ -364,8 +368,9 @@ public static class Progression
             Inventory.Add(chara, "dec", old, 1); // the precheck above guarantees room
         }
         chara.CashWorn.Add(id);
-        if (hair) chara.Hair = data.Cosmetic;
-        else chara.Face = data.Cosmetic;
+        if (coupon == "hair") chara.Hair = data.Cosmetic;
+        else if (coupon == "face") chara.Face = data.Cosmetic;
+        else chara.Skin = id - ItemData.DefaultSkinItem;
         return true;
     }
 
@@ -390,10 +395,11 @@ public static class Progression
 
     // Only these BLINK and Blair Salon coupons use IDs outside the regular 5157/5158 ranges.
     public static string? CouponSlot(int id) =>
+        ItemData.IsSkinItem(id) ? "skin" :
         id / 1000 == 5157 || id is 5150210 or 5150211 or 5150219 or 5150220 ? "hair" :
         id / 1000 == 5158 || id is 5152280 or 5152281 ? "face" : null;
 
-    // Takes one fashion off, back to DEC. A hair or face coupon comes off
+    // Takes one fashion off, back to DEC. A hair, face or skin item comes off
     // too: the look falls back to the default one.
     public static bool TakeOffCashFashion(CharaSlot chara, int id, IReadOnlyDictionary<int, ItemData> defs)
     {
@@ -406,6 +412,7 @@ public static class Progression
         Inventory.Add(chara, "dec", id, 1);
         if (coupon == "hair") chara.Hair = ItemData.DefaultHair;
         else if (coupon == "face") chara.Face = ItemData.DefaultFace;
+        else if (coupon == "skin") chara.Skin = 0;
         return true;
     }
 

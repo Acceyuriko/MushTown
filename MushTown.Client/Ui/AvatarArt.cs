@@ -170,28 +170,33 @@ public partial class MushTownGame
     internal bool HasLookBust(int cosmetic)
     {
         if (cosmetic == 0) return false;
+        if (ItemData.IsSkinItem(cosmetic)) return true;
         string id = cosmetic.ToString("D8");
         return (_hairs.TryGetValue((id, "stand1"), out var hair) && hair.Frames[0].Parts.Count > 0)
             || (_faces.TryGetValue((id, "stand1"), out var face) && face.Frames[0].Parts.Count > 0);
     }
 
-    // The bust of one hair or face coupon: the current body and head, shrunk
+    private List<CharaPart> LookBustParts(int cosmetic)
+    {
+        bool skinItem = ItemData.IsSkinItem(cosmetic);
+        int skin = skinItem ? cosmetic - ItemData.DefaultSkinItem : Chara?.Skin ?? 0;
+        string bodyImg = BodyImgId(skin), headImg = HeadImgId(skin);
+        var stand = Body("stand1", skin).Frames[0].Parts;
+        var bodyParts = stand.Where(p => p.Img == bodyImg || p.Img == headImg).ToList();
+        string id = skinItem ? DefaultFaceImg() : cosmetic.ToString("D8");
+        return AvatarMerge.Parts(bodyParts, Array.Empty<CharaPart>(),
+            _hairs.GetValueOrDefault((id, "stand1"))?.Frames[0].Parts,
+            _faces.GetValueOrDefault((id, "stand1"))?.Frames[0].Parts,
+            DefaultHairImg(), DefaultFaceImg());
+    }
+
+    // Hair and face coupons use the current skin. Skin items use their own body and head, shrunk
     // to the box and cropped at the chest, with the head in the middle of the
     // box. A hair coupon drops the face, a face coupon drops the hair (each
     // coupon previews its own part).
     internal void DrawLookBust(UiGfx gfx, Rectangle box, int cosmetic)
     {
-        string id = cosmetic.ToString("D8");
-        var look = _hairs.GetValueOrDefault((id, "stand1")) ?? _faces.GetValueOrDefault((id, "stand1"))!;
-        int skin = Chara?.Skin ?? 0;
-        string bodyImg = BodyImgId(skin), headImg = HeadImgId(skin);
-        var stand = Body("stand1", skin).Frames[0].Parts;
-        var bodyParts = stand.Where(p => p.Img == bodyImg || p.Img == headImg).ToList();
-        bool hairLook = _hairs.ContainsKey((id, "stand1"));
-        var parts = AvatarMerge.Parts(bodyParts, Array.Empty<CharaPart>(),
-            hairLook ? look.Frames[0].Parts : null,
-            hairLook ? null : look.Frames[0].Parts,
-            DefaultHairImg(), DefaultFaceImg()); // no hat: drop the hair-under-cap set
+        var parts = LookBustParts(cosmetic);
         foreach (var p in parts) LoadTexture(p.Image);
         // The head keeps 65% of the box and sits in the middle; the chest
         // shows under it and the box crops whatever hangs past the bottom.

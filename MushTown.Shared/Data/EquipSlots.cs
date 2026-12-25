@@ -145,6 +145,7 @@ public static class EquipSlots
         {
             if (data.Cosmetic == chara.Hair) list.Add(("hair", id));
             else if (data.Cosmetic == chara.Face) list.Add(("face", id));
+            else if (id == ItemData.SkinItem(chara.Skin)) list.Add(("skin", id));
             return;
         }
         var slot = data.Slot;

@@ -1119,14 +1119,14 @@ public sealed class CashShopWindow : UiWindow
             title.Add(new Rect(new Rectangle(L("beautyTitleX"), L("beautyTitleY"), L("beautyTitleW"), L("beautyTitleH"))));
             string text = _tab == 1 ? "Royal Face Coupon" : "Royal Hair Coupon";
             if (SkinPage)
-                text = _previewSkin is int skin ? $"Skin Tones  |  Previewing {SkinName(skin)}" : "Skin Tones  |  Click a card to preview";
+                text = _previewSkin is int skin ? $"Skin Tones  |  Previewing {ItemData.SkinName(skin)}" : "Skin Tones  |  Click a card to preview";
             title.Add(new LeftText(text, TextInk, L("beautyTitleFont")));
             root.AddChild(title);
         }
         if (SkinPage)
         {
             AddText(root, () => MatchCount == 0 ? "No matching skin tones." :
-                $"Preview only. Restore the default for free. Other tones cost {SkinCost} meso per change.",
+                "Preview only. Equip owned skin items from DEC for free.",
                 "skinHelpX", "skinHelpY", "skinHelpW", "skinHelpH");
             if (_previewSkin.HasValue)
                 AddStateButton(root, "cashshop_checkout_cancel", "skinCancelX", "skinCancelY", "checkoutCancelW", "checkoutCancelH",
@@ -1168,8 +1168,6 @@ public sealed class CashShopWindow : UiWindow
         root.AddChild(cell);
     }
 
-    private static string SkinName(int skin) => skin == 0 ? "Default Skin" : $"Skin {skin}";
-
     private void PreviewSkin(int? skin)
     {
         _previewSkin = skin;
@@ -1184,7 +1182,7 @@ public sealed class CashShopWindow : UiWindow
         cell.Add(new Rect(box));
         cell.Add(new CardBack(() => _previewSkin == skin));
         cell.Add(new Button { Kind = ButtonKind.Click, OnClick = () => PreviewSkin(skin) });
-        var price = AddBeautyContents(cell, () => PreviewChara(skin), SkinName(skin), skin == 0 ? "Free" : SkinCost);
+        var price = AddBeautyContents(cell, () => PreviewChara(skin), ItemData.SkinName(skin), skin == 0 ? "Free" : SkinCost);
         price.NoHit = true; // the entire card previews the tone, including the price area
         _cards.AddChild(cell);
     }
@@ -1415,7 +1413,7 @@ public sealed class CashShopWindow : UiWindow
         else if (SkinPage)
         {
             for (int skin = 0; skin < CharaSlot.SkinCount; skin++)
-                if (Matches(SkinName(skin))) _skinMatches.Add(skin);
+                if (Matches(ItemData.SkinName(skin))) _skinMatches.Add(skin);
         }
         else if (_tab < 2)
         {

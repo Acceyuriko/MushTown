@@ -966,9 +966,48 @@ public sealed class CashShopCosmeticsTests
     }
 
     [TestMethod]
+    public void SkinItems_DecDoubleClickSwapsBackForFreeAndFullBagKeepsTheWornItem()
+    {
+        var chara = new SaveStore().CreateChara(0, 0, "hero", 210);
+        using var game = TestGame.Loaded("skin-items.png", chara);
+        var items = game.Items;
+        int id = ItemData.SkinItem(4);
+        long money = chara.Mesos;
+        Assert.IsFalse(chara.DecBag!.Keys.Any(ItemData.IsSkinItem));
+        Assert.IsTrue(Inventory.Add(chara, "dec", id, 1));
+        for (int i = 0; Inventory.Used(chara, "dec") < Inventory.Capacity; i++)
+            Assert.IsTrue(Inventory.Add(chara, "dec", 5157000 + i, 1));
+
+        foreach (int next in new[] { id, ItemData.DefaultSkinItem, id })
+        {
+            int old = ItemData.SkinItem(chara.Skin);
+            Assert.IsFalse(Progression.TakeOffCashFashion(chara, old, items));
+            Assert.IsTrue(chara.CashWorn!.Contains(old));
+            var hand = new CarryHand();
+            int index = chara.DecOrder!.IndexOf(next);
+            Assert.AreEqual(HandAct.Moved, hand.Click(chara, "dec", next, items, 0, 0, 0, index));
+            Assert.AreEqual(HandAct.Wore, hand.Click(chara, "dec", next, items, 0, 0, 100, index));
+            Assert.IsFalse(Progression.WearCash(chara, next, items));
+            Assert.AreEqual(1, Inventory.Count(chara, "dec", old));
+            Assert.AreEqual(0, Inventory.Count(chara, "dec", next));
+            Assert.AreEqual(next == id ? 4 : 0, chara.Skin);
+            CollectionAssert.Contains(EquipSlots.Cash(chara, items), ("skin", next));
+            Assert.AreEqual((money, ItemData.DefaultHair, ItemData.DefaultFace), (chara.Mesos, chara.Hair, chara.Face));
+        }
+        Assert.IsTrue(Inventory.Remove(chara, "dec", 5157000, 1));
+        Assert.IsTrue(Progression.TakeOffCashFashion(chara, id, items));
+        Assert.IsFalse(Progression.TakeOffCashFashion(chara, id, items));
+        Assert.AreEqual(0, chara.Skin);
+        Assert.AreEqual(1, Inventory.Count(chara, "dec", id));
+        Assert.AreEqual(1, Inventory.Count(chara, "dec", ItemData.DefaultSkinItem));
+    }
+
+    [TestMethod]
     public void SkinTones_CardsMatchHeadAndBodyAndNeverBuyOrChangeThePlayer()
     {
         var chara = new CharaSlot { Name = "hero", Skin = 4, Hair = ItemData.DefaultHair, Face = ItemData.DefaultFace, Mesos = 100_000_000 };
+        Inventory.GiveCashDefaults(chara);
+        var worn = chara.CashWorn!.ToArray();
         using var game = TestGame.Loaded("cash-tones.png", chara);
         TestGame.Call(game, "LoadCashShop");
         TestGame.Call(game, "LoadDollAssets", new List<int>());
@@ -982,9 +1021,18 @@ public sealed class CashShopCosmeticsTests
         window.Sync();
         CollectionAssert.AreEqual(new[] { "Default Skin", "Skin 1", "Skin 2", "Skin 3", "Skin 4", "Skin 5" }, Shown(window));
 
+        Assert.IsTrue(window.Host.Children.Single().Children
+            .Where(o => o.Components.Any(c => c.GetType().Name == "CenterText"))
+            .Any(o => Caption(o) == "Preview only. Equip owned skin items from DEC for free."));
         int[] bodies = { 2000, 2001, 2002, 2003, 2011, 2012 };
         for (int skin = 0; skin < bodies.Length; skin++)
         {
+            int id = ItemData.SkinItem(skin);
+            Assert.AreEqual("skin", EquipSlots.CashBox(id, game.Items));
+            Assert.AreEqual(id, game.CouponBust(id));
+            var bust = (List<CharaPart>)TestGame.Call(game, "LookBustParts", id)!;
+            Assert.AreEqual(bodies[skin].ToString("D8"), bust.Single(p => p.Image.EndsWith("_body.png")).Img);
+            Assert.AreEqual((bodies[skin] + 10000).ToString("D8"), bust.Single(p => p.Image.EndsWith("_head.png")).Img);
             var card = Cells(window)[skin];
             var price = card.Children[^1];
             Assert.AreEqual(skin == 0 ? "Free" : "27,000,000", Caption(price));
@@ -999,6 +1047,7 @@ public sealed class CashShopCosmeticsTests
             Assert.AreEqual((bodies[skin] + 10000).ToString("D8"), parts.Single(p => p.Image.EndsWith("_head.png")).Img);
             Assert.AreEqual("None", Field("_dialog").GetValue(window)!.ToString());
             Assert.AreEqual(0, ((List<int>)Field("_cart").GetValue(window)!).Count);
+            CollectionAssert.AreEqual(worn, chara.CashWorn);
             Assert.AreEqual(4, chara.Skin);
             Assert.AreEqual(100_000_000L, chara.Mesos);
         }
