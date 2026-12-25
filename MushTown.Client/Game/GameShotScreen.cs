@@ -714,6 +714,8 @@ public partial class MushTownGame
                 _cashShopWindow.PoseBeautyBottom();
             if (shotScreen == "cashshopbeautygear") _cashShopWindow.PoseBeautyGear();
             if (shotScreen == "cashshopfacegear") _cashShopWindow.PoseFaceGear();
+            if (shotScreen is "cashshopbeauty" or "cashshopfacegear" && cashDemo.StartsWith("tones-", StringComparison.Ordinal))
+                _cashShopWindow.PoseSkin(int.TryParse(cashDemo.Split('-')[1], out int tone) && tone is >= 0 and < CharaSlot.SkinCount ? tone : null);
             if (shotScreen == "cashshopcart")
             {
                 _cashShopWindow.PoseCart();

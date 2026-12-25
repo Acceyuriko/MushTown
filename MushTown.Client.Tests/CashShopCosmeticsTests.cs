@@ -794,6 +794,116 @@ public sealed class CashShopCosmeticsTests
     }
 
     [TestMethod]
+    public void SkinTones_CardsMatchHeadAndBodyAndNeverBuyOrChangeThePlayer()
+    {
+        var chara = new CharaSlot { Name = "hero", Skin = 4, Hair = ItemData.DefaultHair, Face = ItemData.DefaultFace, Mesos = 100_000_000 };
+        using var game = TestGame.Loaded("cash-tones.png", chara);
+        TestGame.Call(game, "LoadCashShop");
+        TestGame.Call(game, "LoadDollAssets", new List<int>());
+        var window = TestGame.Get<CashShopWindow>(game, "_cashShopWindow");
+        window.Host.Enabled = true;
+        window.Scene = new Scene();
+        window.Scene.Add(window.Host);
+        window.PoseBeauty();
+        window.Sync();
+        window.Scene.Click(450, 686); // Skin Tones, after Expressions
+        window.Sync();
+        CollectionAssert.AreEqual(new[] { "Default Skin", "Skin 1", "Skin 2", "Skin 3", "Skin 4", "Skin 5" }, Shown(window));
+
+        int[] bodies = { 2000, 2001, 2002, 2003, 2011, 2012 };
+        for (int skin = 0; skin < bodies.Length; skin++)
+        {
+            var card = Cells(window)[skin];
+            var price = card.Children[^1];
+            Assert.AreEqual(skin == 0 ? "Free" : "27,000,000", Caption(price));
+            window.Scene.Layout();
+            var point = price.Get<Rect>()!.Screen.Center;
+            window.Scene.Click(point.X, point.Y); // even the price area only previews
+            window.Sync();
+            var preview = (CharaSlot)Field("_previewChara").GetValue(window)!;
+            Assert.AreEqual(skin, preview.Skin);
+            var parts = (List<CharaPart>)TestGame.Call(game, "MergeParts", "stand1", 0, preview.Skin, null, null, preview.Hair, preview.Face)!;
+            Assert.AreEqual(bodies[skin].ToString("D8"), parts.Single(p => p.Image.EndsWith("_body.png")).Img);
+            Assert.AreEqual((bodies[skin] + 10000).ToString("D8"), parts.Single(p => p.Image.EndsWith("_head.png")).Img);
+            Assert.AreEqual("None", Field("_dialog").GetValue(window)!.ToString());
+            Assert.AreEqual(0, ((List<int>)Field("_cart").GetValue(window)!).Count);
+            Assert.AreEqual(4, chara.Skin);
+            Assert.AreEqual(100_000_000L, chara.Mesos);
+        }
+
+        Search(window, "SKIN 1");
+        Assert.AreEqual(1, Cells(window).Count);
+        Cells(window)[0].Get<Button>()!.Press();
+        window.Sync();
+        Assert.AreEqual(1, ((CharaSlot)Field("_previewChara").GetValue(window)!).Skin);
+        window.Scene.Click(900, 448); // Revert is available for a skin alone
+        window.Sync();
+        Assert.AreEqual(4, ((CharaSlot)Field("_previewChara").GetValue(window)!).Skin);
+    }
+
+    [TestMethod]
+    public void SkinTones_CancelOnlyRestoresSkinAndRevertOrLeavingRestoresAll()
+    {
+        _ = AssetsDir();
+        UiWindow.List.Clear();
+        using var game = new MushTownGame(new ShotOptions(), false, null, quiet: true);
+        TestGame.EmptyInput(game);
+        game.RunOneFrame();
+        var session = TestGame.Get<CharaSession>(game, "_session");
+        session.Save = new SaveData();
+        session.Slot = 0;
+        var chara = new CharaSlot { Name = "hero", Skin = 2, Hair = ItemData.DefaultHair, Face = ItemData.DefaultFace, Mesos = 42 };
+        session.Save.Slots[0] = chara;
+        TestGame.Set(game, "_screen", Enum.Parse(TestGame.Get<object>(game, "_screen").GetType(), "Game"));
+        TestGame.Call(game, "BuildGameScene");
+        var window = TestGame.Get<CashShopWindow>(game, "_cashShopWindow");
+        CharaSlot Preview() => (CharaSlot)Field("_previewChara").GetValue(window)!;
+        var cart = (List<int>)Field("_cart").GetValue(window)!;
+        game.ShowWindow(HotkeyAction.CashShop);
+        window.Host.Enabled = true;
+        window.PoseFaceGear();
+        window.Sync();
+        var face = game.CashShop.Faces.First(f => f.Cosmetic != chara.Face);
+        TestGame.Call(window, "PreviewBeauty", face, true);
+        window.Sync();
+        void Click(int x, int y)
+        {
+            window.Scene.Click(x, y);
+            window.Sync();
+        }
+        Click(450, 686);
+        Click(90, 350); // preview default over a non-default player
+        Assert.AreEqual(0, Preview().Skin);
+        Click(70, 686); // hair
+        Assert.AreEqual(0, Preview().Skin);
+        Click(450, 686);
+        Click(419, 576); // cancel only the skin
+        Assert.AreEqual(chara.Skin, Preview().Skin);
+        Assert.AreEqual(33580, Preview().Hair);
+        Assert.AreEqual(face.Cosmetic, Preview().Face);
+        CollectionAssert.Contains(Preview().CashWorn!, 1701000);
+        CollectionAssert.AreEqual(new[] { 1701000, 5157000, face.ItemId }, cart);
+
+        Click(221, 350);
+        Assert.AreEqual(1, Preview().Skin);
+        Click(900, 448); // Revert
+        Assert.AreEqual(chara.Skin, Preview().Skin);
+        Assert.AreEqual(chara.Hair, Preview().Hair);
+        Assert.AreEqual(chara.Face, Preview().Face);
+        Assert.AreEqual(0, Preview().CashWorn!.Count);
+        Assert.AreEqual(0, cart.Count);
+
+        Click(745, 350);
+        Assert.AreEqual(5, Preview().Skin);
+        window.Close();
+        game.ShowWindow(HotkeyAction.CashShop);
+        Assert.AreEqual(2, Preview().Skin);
+        Assert.AreEqual(2, chara.Skin);
+        Assert.AreEqual(42L, chara.Mesos);
+        Assert.AreEqual(0, cart.Count);
+    }
+
+    [TestMethod]
     public void BeautySearch_KeepsFocusAndUsesTheFilteredCouponForTipPreviewAndCheckout()
     {
         var chara = new CharaSlot { Name = "hero", Mesos = 33_000_000 };

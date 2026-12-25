@@ -74,6 +74,11 @@ public sealed class CashShopWindow : UiWindow
     private Rect? _previewFeetRect;
     private CharaSlot? _previewChara;
     private MapData? _previewMap;
+    private const int SkinTab = 4;
+    private const string SkinCost = "27,000,000";
+    private bool SkinPage => Beauty && _tab == SkinTab;
+    private int? _previewSkin; // 0 is a real choice, null keeps the player's own tone
+    private readonly List<int> _skinMatches = new();
     private int _previewHair;
     private int _previewFace;
     // The one pet beside the preview actor (T-20261212200505): another pet replaces it, the same pet again takes it away.
@@ -230,6 +235,12 @@ public sealed class CashShopWindow : UiWindow
         PoseFace();
     }
 
+    public void PoseSkin(int? skin)
+    {
+        SetTab(SkinTab);
+        PreviewSkin(skin);
+    }
+
     // The shot pose: Fashion opens on Outfits.
     public void PoseFashionOutfits()
     {
@@ -375,7 +386,7 @@ public sealed class CashShopWindow : UiWindow
 
     private void BuildPreviewButtons(GameObject root)
     {
-        if (_previewUndressed || _previewFashion.Count > 0 || _previewHair != 0 || _previewFace != 0 || _previewPet != null)
+        if (_previewSkin.HasValue || _previewUndressed || _previewFashion.Count > 0 || _previewHair != 0 || _previewFace != 0 || _previewPet != null)
             AddStateButton(root, "cashshop_defaultavatar", "defaultAvatarX", "defaultAvatarY", "defaultAvatarW", "defaultAvatarH", ClearPreview);
         else
             AddDisabled(root, "cashshop_defaultavatar_disabled.png", "defaultAvatarX", "defaultAvatarY", "defaultAvatarW", "defaultAvatarH");
@@ -685,6 +696,7 @@ public sealed class CashShopWindow : UiWindow
         _cart.Clear();
         _previewUndressed = false;
         _previewFashion.Clear();
+        _previewSkin = null;
         _previewHair = 0;
         _previewFace = 0;
         _previewPet = null;
@@ -930,7 +942,7 @@ public sealed class CashShopWindow : UiWindow
     // The temporary character: Remove All hides worn gear, previewed Fashion
     // replaces the same body slot, and a previewed hair/face replaces the
     // saved look. Nothing is written back to the save.
-    private CharaSlot? PreviewChara()
+    private CharaSlot? PreviewChara(int? skin = null)
     {
         var chara = _game.Chara;
         if (chara == null) return null;
@@ -943,7 +955,7 @@ public sealed class CashShopWindow : UiWindow
         }
         return new CharaSlot
         {
-            Skin = chara.Skin,
+            Skin = skin ?? _previewSkin ?? chara.Skin,
             Hair = _previewHair != 0 ? _previewHair : chara.Hair,
             Face = _previewFace != 0 ? _previewFace : chara.Face,
             Gear = _previewUndressed ? null : chara.Gear,
@@ -1098,12 +1110,24 @@ public sealed class CashShopWindow : UiWindow
         AddPicture(root, "cashshop_beauty_bg.png", "beautyBgX", "beautyBgY", "beautyBgW", "beautyBgH");
         AddPicture(root, "cashshop_beauty_list.png", "beautyListX", "beautyListY", "beautyListW", "beautyListH");
 
-        if (_tab < 2)
+        if (_tab < 2 || SkinPage)
         {
             var title = new GameObject { NoHit = true };
             title.Add(new Rect(new Rectangle(L("beautyTitleX"), L("beautyTitleY"), L("beautyTitleW"), L("beautyTitleH"))));
-            title.Add(new LeftText(_tab == 1 ? "Royal Face Coupon" : "Royal Hair Coupon", TextInk, L("beautyTitleFont")));
+            string text = _tab == 1 ? "Royal Face Coupon" : "Royal Hair Coupon";
+            if (SkinPage)
+                text = _previewSkin is int skin ? $"Skin Tones  |  Previewing {SkinName(skin)}" : "Skin Tones  |  Click a card to preview";
+            title.Add(new LeftText(text, TextInk, L("beautyTitleFont")));
             root.AddChild(title);
+        }
+        if (SkinPage)
+        {
+            AddText(root, () => MatchCount == 0 ? "No matching skin tones." :
+                $"Preview only. Restore the default for free. Other tones cost {SkinCost} meso per change.",
+                "skinHelpX", "skinHelpY", "skinHelpW", "skinHelpH");
+            if (_previewSkin.HasValue)
+                AddStateButton(root, "cashshop_checkout_cancel", "skinCancelX", "skinCancelY", "checkoutCancelW", "checkoutCancelH",
+                    () => PreviewSkin(null));
         }
     }
 
@@ -1135,25 +1159,51 @@ public sealed class CashShopWindow : UiWindow
         cell.Add(new ItemTip(() => look.ItemId));
         cell.Add(new Button { Kind = ButtonKind.Click, OnClick = () => OnBeautyCardClick(look, face) });
 
+        var price = AddBeautyContents(cell, () => BeautyChara(look, face), look.Name, look.Price.ToString("#,##0"));
+        price.Add(new ItemTip(() => look.ItemId));
+        price.Add(new Button { Kind = ButtonKind.Click, OnClick = () => OpenCheckout(CatalogItem(look.ItemId)!) });
+        root.AddChild(cell);
+    }
+
+    private static string SkinName(int skin) => skin == 0 ? "Default Skin" : $"Skin {skin}";
+
+    private void PreviewSkin(int? skin)
+    {
+        _previewSkin = skin;
+        RebuildPreviewChara();
+        Dirty = true;
+    }
+
+    private void AddSkinCard(int skin, Rectangle box)
+    {
+        _game.LoadSkinStand1(skin);
+        var cell = new GameObject();
+        cell.Add(new Rect(box));
+        cell.Add(new CardBack(() => _previewSkin == skin));
+        cell.Add(new Button { Kind = ButtonKind.Click, OnClick = () => PreviewSkin(skin) });
+        var price = AddBeautyContents(cell, () => PreviewChara(skin), SkinName(skin), skin == 0 ? "Free" : SkinCost);
+        price.NoHit = true; // the entire card previews the tone, including the price area
+        _cards.AddChild(cell);
+    }
+
+    private GameObject AddBeautyContents(GameObject cell, Func<CharaSlot?> preview, string caption, string cost)
+    {
         var doll = new GameObject { NoHit = true };
         doll.Add(new Rect(new Rectangle(L("beautyDollDx"), L("beautyDollDy"), 1, 1)));
-        doll.Add(new AvatarPreview(_game, "stand1", false, () => 0, () => BeautyChara(look, face), L("beautyDollScale") / 100f));
+        doll.Add(new AvatarPreview(_game, "stand1", false, () => 0, preview, L("beautyDollScale") / 100f));
         cell.AddChild(doll);
 
         var name = new GameObject { NoHit = true };
         name.Add(new Rect(new Rectangle(L("beautyNameX"), L("beautyNameY"), L("beautyNameW"), L("beautyNameH"))));
-        name.Add(new CenterText(() => look.Name, TextInk, L("beautyNameFont")));
+        name.Add(new CenterText(() => caption, TextInk, L("beautyNameFont")));
         cell.AddChild(name);
 
         var price = new GameObject();
         price.Add(new Rect(new Rectangle(L("beautyPriceButtonX"), L("beautyPriceButtonY"), L("beautyPriceButtonW"), L("beautyPriceButtonH"))));
-        price.Add(new ItemTip(() => look.ItemId));
-        price.Add(new Button { Kind = ButtonKind.Click, OnClick = () => OpenCheckout(CatalogItem(look.ItemId)!) });
         price.Add(new Image("ui/cashshop_item_price"));
-        price.Add(new CenterText(() => look.Price.ToString("#,##0"), TextInk, L("beautyPriceFont")));
+        price.Add(new CenterText(() => cost, TextInk, L("beautyPriceFont")));
         cell.AddChild(price);
-
-        root.AddChild(cell);
+        return price;
     }
 
     private void OnBeautyCardClick(CashShopLook look, bool face)
@@ -1287,6 +1337,14 @@ public sealed class CashShopWindow : UiWindow
             root.AddChild(FixedButton(new Rectangle(x - (w - slot) / 2, L("subY"), w, h), Art($"cashshop_sub_{GroupId()}_{i}{(_tab == i ? "_sel" : "")}.png"), () => SetTab(tab)));
             x += slot + L("subGap");
         }
+        if (Beauty)
+        {
+            var skin = new GameObject();
+            skin.Add(new Rect(new Rectangle(x, L("subY"), L("skinTabW"), L("sub700H"))));
+            skin.Add(new Button { Kind = ButtonKind.Click, OnClick = () => SetTab(SkinTab) });
+            skin.Add(new CenterText(() => "Skin Tones", SkinPage ? new Color(132, 39, 255) : TextInk, L("skinTabFont")));
+            root.AddChild(skin);
+        }
     }
 
     private void SetGroup(int group)
@@ -1322,10 +1380,11 @@ public sealed class CashShopWindow : UiWindow
 
     private int Columns => L(Beauty ? "beautyCols" : "gridCols");
     private int VisibleRows => L(Beauty ? "beautyRows" : "gridRows");
-    private int MatchCount => Beauty ? _beautyMatches.Count : _itemMatches.Count;
+    private int MatchCount => SkinPage ? _skinMatches.Count : Beauty ? _beautyMatches.Count : _itemMatches.Count;
 
     private void ApplyFilter()
     {
+        _skinMatches.Clear();
         _beautyMatches.Clear();
         _itemMatches.Clear();
         if (!Beauty)
@@ -1334,6 +1393,11 @@ public sealed class CashShopWindow : UiWindow
             foreach (var item in _game.CashShop.Items)
                 if (item.Group == group && CashShopCatalog.TabIndex(group, item.Tab) == _tab && Matches(_game.Items[item.Id].Name))
                     _itemMatches.Add(item);
+        }
+        else if (SkinPage)
+        {
+            for (int skin = 0; skin < CharaSlot.SkinCount; skin++)
+                if (Matches(SkinName(skin))) _skinMatches.Add(skin);
         }
         else if (_tab < 2)
         {
@@ -1349,7 +1413,7 @@ public sealed class CashShopWindow : UiWindow
             _listBar.Release();
             _listBar.Owner.Enabled = _maxRow > 0;
         }
-        _noResult!.Enabled = _search.Length > 0 && MatchCount == 0;
+        _noResult!.Enabled = !SkinPage && _search.Length > 0 && MatchCount == 0;
         if (MatchCount > 0) LoadCardArt();
         BuildRows();
     }
@@ -1373,7 +1437,8 @@ public sealed class CashShopWindow : UiWindow
         for (int i = 0; i < count; i++)
         {
             var box = new Rectangle(x + i % cols * dx, y + i / cols * dy, w, h);
-            if (Beauty) AddBeautyCard(_cards, _beautyMatches[first + i], box, _tab == 1);
+            if (SkinPage) AddSkinCard(_skinMatches[first + i], box);
+            else if (Beauty) AddBeautyCard(_cards, _beautyMatches[first + i], box, _tab == 1);
             else AddCard(_cards, _itemMatches[first + i], box);
         }
     }

@@ -114,6 +114,7 @@ CultureInfo.CurrentCulture = CultureInfo.InvariantCulture;
 // --arcwin (only with --screen equipui) opens the Arcane Equipment window beside the equipment window, so the SYMBOL button shows its pressed art (T-20261211110132).
 // A plain game shot with a filename that starts looks-worn takes the hat off, buys Ciel Hair and Phantom Face and wears them; with --action jump --frame 0..3 it shows each of the hair's four jump frames.
 // --screen cashshopcart with cart-remove.jpg or cart-revert.jpg applies Remove All, then Revert for the second shot.
+// --screen cashshopbeauty or cashshopfacegear with a filename starting tones- opens Skin Tones. Use tones-0- through tones-5- to preview one.
 // --screen cashshopbeauty or cashshopface with a filename that starts looks-bottom shows the Beauty list scrolled to its last row, with its last look on the preview.
 // --screen cashshop with filename pets-store or pet-equip-store shows that Utility category; --screen cashshopcheckout with filename pets-checkout or pet-equip-checkout shows its purchase.
 // --screen cashshop with filename shop-pet-<step> opens Utility / Pets and makes the pet preview steps by the real double click (T-20261212200505):

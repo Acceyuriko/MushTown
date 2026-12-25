@@ -79,6 +79,12 @@ public partial class MushTownGame
     private void SubmitLookTextures(int skin, List<int>? worn, List<int>? cashWorn, int hair, int face, string[] actions)
         => EachLookImage(skin, worn, cashWorn, hair, face, actions, SubmitTexture);
 
+    // Skin cards draw only frame zero. Trying a tone loads the moving actor separately.
+    internal void LoadSkinStand1(int skin)
+    {
+        foreach (var part in _charas[(skin, "stand1")].Frames[0].Parts) LoadTexture(part.Image);
+    }
+
     // One hair or face coupon's stand1 art: the cash shop's beauty cards each draw a small doll wearing it.
     internal void LoadCosmeticStand1(int cosmetic, bool face)
     {
