@@ -332,6 +332,11 @@
   "beautyPriceButtonW": 122,
   "beautyPriceButtonH": 43,
   "beautyPriceFont": 12,
+  "beautyScrollX": 822,
+  "beautyScrollY": 290,
+  "beautyScrollW": 3,
+  "beautyScrollH": 331,
+  "beautyScrollThumbH": 30,
 
   "checkoutSingleX": 296,
   "checkoutSingleY": 118,

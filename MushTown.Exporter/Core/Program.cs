@@ -26,6 +26,8 @@ using MushTown.Exporter;
 // so their first argument is their own.
 //
 // Rerun after you pull a change (the client stops at start when a file is missing or old):
+//   export  - the popular cash shop cosmetics (T-20261223102901): 14 hairs, 12 faces, 10 damage skins and the Beauty list's scroll bar. Only a full `export`
+//             writes the hair and face doll parts (assets/chara/hair, face; Ciel Hair's jump with all 4 of its frames) and lists the new skins in the manifest.
 //   export  - the Chaos Zakum drops (T-20261220213451): assets/item gets their eleven new items (the weekly crystal 4001928, the three weapons, the
 //             unimplemented-weapon dummy 1302312, the hat, face, eye, belt and cape pieces), and assets/set/462.json (Boss Accessory Set) is new.
 //   panel cashshop - the pet and pet equipment descriptions now say that other players see the pets and the worn equipment and do not get the Attack bonus (T-20261212142743:

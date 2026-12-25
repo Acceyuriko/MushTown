@@ -96,6 +96,10 @@ public partial class MushTownGame
                 AddLookTextures(s.Skin, s.WornIds(), s.CashWorn, s.Hair, s.Face, MenuDollActions);
     }
 
+    // The most frames any doll has in an action: a State's frame and --frame stay below it.
+    private int FrameCount(string action) => _hairDelays.Where(h => h.Key.action == action)
+        .Select(h => h.Value.Count).Append(_charas[(0, action)].Frames.Count).Max();
+
     private CharaData LoadBody(string action, int skin)
     {
         string file = skin == 0 ? $"{action}.json" : $"{action}_s{skin}.json";
@@ -110,7 +114,8 @@ public partial class MushTownGame
     }
 
     // One folder per cosmetic id, one json per body action. Every action must
-    // have the body's frame count; a face may leave a back-facing frame empty.
+    // have the body's frame count, or for a hair more (Ciel Hair's jump); a face
+    // may leave a back-facing frame empty.
     private void LoadAvatarParts(string kind, Dictionary<(string img, string action), CharaData> target)
     {
         string root = Path.Combine(_assetsDir, "chara", kind);
@@ -127,10 +132,15 @@ public partial class MushTownGame
             foreach (string action in Net.Actions)
             {
                 var data = LoadJson<CharaData>(Path.Combine(dir, $"{action}.json"));
-                if (data.Frames.Count != _charas[(0, action)].Frames.Count)
-                    throw new InvalidDataException(
-                        $"{kind} {id} {action} has {data.Frames.Count} frames, want {_charas[(0, action)].Frames.Count}");
+                int body = _charas[(0, action)].Frames.Count, frames = data.Frames.Count;
+                if (frames < body || frames > body && kind != "hair")
+                    throw new InvalidDataException($"{kind} {id} {action} has {frames} frames, want {body}");
                 target[(id, action)] = data;
+                // Extra jump frames run round in the air, from 0 at the take-off: each for its exported delay, or less, so
+                // that one flat jump shows them all. In any other action the extra frames are not drawn.
+                if (frames > body && action == "jump")
+                    _hairDelays[(id, action)] = data.Frames
+                        .Select(f => Math.Min(f.Delay, (int)MathF.Round(PlayerMover.FlatJumpMs / frames))).ToList();
             }
         }
     }

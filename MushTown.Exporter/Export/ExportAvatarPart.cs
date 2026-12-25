@@ -6,6 +6,9 @@ namespace MushTown.Exporter;
 // Hair / face doll parts: one img per cosmetic, one file per body action.
 // The body and default look only feed the bone tree; only the target img's
 // parts are written (the client appends them to the plain body bake).
+// A hair action may hold more frames than the body's (45000 jumps with 4, the
+// body with 1): every hair frame goes out, the body under it repeats. The client
+// runs the extra ones round in the air (GameAvatar.LoadAvatarParts).
 public static partial class Export
 {
     private static readonly int[] HairCosmetics = ExportList.Load("hairs");
@@ -43,7 +46,15 @@ public static partial class Export
         return n;
     }
 
-    private static bool ExportAvatarPart(WzRoot baseRoot, WzRoot looseRoot, string outDir, string action,
+    // A hair action must hold a frame for every body frame.
+    public static bool HairFramesCover(string tag, int partFrames, int bodyFrames)
+    {
+        if (partFrames >= bodyFrames) return true;
+        Console.WriteLine($"{tag}: {partFrames} frames, body has {bodyFrames}");
+        return false;
+    }
+
+    public static bool ExportAvatarPart(WzRoot baseRoot, WzRoot looseRoot, string outDir, string action,
         string category, int cosmetic, List<string> zNames, HashSet<string> saved)
     {
         string id = cosmetic.ToString("D8");
@@ -61,14 +72,11 @@ public static partial class Export
             Console.WriteLine($"{tag}: body has no {action} frames");
             return false;
         }
+        int frames = bodyFrames; // of the file written: a hair with more of its own keeps them all
         if (category == "hair" && !IsGhost(action)) // the ghost pose has no hair art: the stand pose repeats
         {
-            int partFrames = ActionFrameCount(looseRoot, img, action);
-            if (partFrames != bodyFrames)
-            {
-                Console.WriteLine($"{tag}: {partFrames} frames, body has {bodyFrames}");
-                return false;
-            }
+            frames = ActionFrameCount(looseRoot, img, action);
+            if (!HairFramesCover(tag, frames, bodyFrames)) return false;
         }
 
         // the default skin's look feeds the bones: every skin shares one outline
@@ -93,25 +101,26 @@ public static partial class Export
         int missing = 0;
         string targetDir = $"chara/{category}/{id}";
 
-        for (int frameIdx = 0; frameIdx < bodyFrames; frameIdx++)
+        for (int frameIdx = 0; frameIdx < frames; frameIdx++)
         {
-            var bodyFrame = FindImgFrame(looseRoot, BodyImgDefault, BodyAction(action), frameIdx);
+            int bodyIdx = frameIdx % bodyFrames; // the body under this hair frame
+            var bodyFrame = FindImgFrame(looseRoot, BodyImgDefault, BodyAction(action), bodyIdx);
             if (bodyFrame == null)
             {
-                Console.WriteLine($"{tag} frame {frameIdx}: {BodyImgDefault} frame uol is broken");
+                Console.WriteLine($"{tag} frame {bodyIdx}: {BodyImgDefault} frame uol is broken");
                 return false;
             }
-            if (!BodyFrameStatic(BodyImgDefault, action, frameIdx, bodyFrame)) return false;
-            var headFrame = PartFrame(looseRoot, HeadImgDefault, action, frameIdx);
+            if (!BodyFrameStatic(BodyImgDefault, action, bodyIdx, bodyFrame)) return false;
+            var headFrame = PartFrame(looseRoot, HeadImgDefault, action, bodyIdx);
             if (headFrame == null)
             {
-                Console.WriteLine($"{tag} frame {frameIdx}: {HeadImgDefault} node not found");
+                Console.WriteLine($"{tag} frame {bodyIdx}: {HeadImgDefault} node not found");
                 return false;
             }
-            var hairFrame = PartFrame(looseRoot, HairImgDefault, action, frameIdx);
+            var hairFrame = PartFrame(looseRoot, HairImgDefault, action, bodyIdx);
             if (hairFrame == null)
             {
-                Console.WriteLine($"{tag} frame {frameIdx}: {HairImgDefault} node not found");
+                Console.WriteLine($"{tag} frame {bodyIdx}: {HairImgDefault} node not found");
                 return false;
             }
 
@@ -119,11 +128,11 @@ public static partial class Export
             var bones = new BoneSet();
             bool face = Int(bodyFrame, "face", 1) != 0;
             var trash = new CharaFrame();
-            missing += AddFrameParts(baseRoot, trash, bones, ImgId(BodyImgDefault), bodyFrame, outDir, frameIdx, saved, zNames, face, action, "chara/body");
-            missing += AddFrameParts(baseRoot, trash, bones, ImgId(HeadImgDefault), headFrame, outDir, frameIdx, saved, zNames, face, action, "chara/body");
+            missing += AddFrameParts(baseRoot, trash, bones, ImgId(BodyImgDefault), bodyFrame, outDir, bodyIdx, saved, zNames, face, action, "chara/body");
+            missing += AddFrameParts(baseRoot, trash, bones, ImgId(HeadImgDefault), headFrame, outDir, bodyIdx, saved, zNames, face, action, "chara/body");
             if (face)
-                missing += AddFrameParts(baseRoot, trash, bones, ImgId(FaceImgDefault), faceNode, outDir, frameIdx, saved, zNames, face, action, "chara/body");
-            missing += AddFrameParts(baseRoot, trash, bones, ImgId(HairImgDefault), hairFrame, outDir, frameIdx, saved, zNames, face, action, "chara/body",
+                missing += AddFrameParts(baseRoot, trash, bones, ImgId(FaceImgDefault), faceNode, outDir, bodyIdx, saved, zNames, face, action, "chara/body");
+            missing += AddFrameParts(baseRoot, trash, bones, ImgId(HairImgDefault), hairFrame, outDir, bodyIdx, saved, zNames, face, action, "chara/body",
                 allHair: true);
 
             // the target parts: a hair uses its action frame, a face its one default node

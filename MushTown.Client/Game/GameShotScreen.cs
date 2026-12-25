@@ -345,6 +345,16 @@ public partial class MushTownGame
                 throw new InvalidDataException("shop-pet-bag could not buy its cart");
             _invTab = 4;
         }
+        if (shotScreen == null && cashDemo.StartsWith("looks-worn", StringComparison.Ordinal))
+        {
+            // Ciel Hair and Phantom Face bought and worn by the cash shop's and the DEC bag's own rules (T-20261223102901).
+            var chara = _save!.Slots[_slot]!;
+            chara.Mesos = 66_000_000;
+            chara.Gear!.RemoveAll(piece => piece.ItemId == ItemData.StarterHat); // the hair shows whole
+            if (!Shared.CashShop.BuyHair(chara, 5157014, 33_000_000) || !Progression.WearCash(chara, 5157014, _items)
+                || !Shared.CashShop.BuyFace(chara, 5158025, 33_000_000) || !Progression.WearCash(chara, 5158025, _items))
+                throw new InvalidDataException("looks-worn could not buy and wear its looks");
+        }
         if (shotScreen == "dec") _invTab = 5; // the DEC bag only: no equipment window
         if (shotScreen == "cashuserename") PoseCashUse(5400000);
         if (shotScreen is "dropqty" or "dropqtymax") PoseDropQuantity(shotScreen == "dropqtymax");
@@ -700,6 +710,8 @@ public partial class MushTownGame
                 _cashShopWindow.PoseSearch(shotScreen == "cashshopreset" ? "reset" : "zzz");
             ShowWindow(HotkeyAction.CashShop);
             if (petPreview) _cashShopWindow.PosePetShot(cashDemo);
+            if (shotScreen is "cashshopbeauty" or "cashshopface" && cashDemo.StartsWith("looks-bottom", StringComparison.Ordinal))
+                _cashShopWindow.PoseBeautyBottom();
             if (shotScreen == "cashshopbeautygear") _cashShopWindow.PoseBeautyGear();
             if (shotScreen == "cashshopfacegear") _cashShopWindow.PoseFaceGear();
             if (shotScreen == "cashshopcart") _cashShopWindow.PoseCart();

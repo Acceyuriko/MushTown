@@ -367,13 +367,14 @@ public sealed class ChatWindow : UiWindow
     }
 
     // The mouse wheel scrolls the log. The chat is on the screen all the
-    // time, so the wheel is read where the chat draws.
+    // time, so the wheel is read where the chat draws. The cash shop hides
+    // the chat: the notches turned there are read and dropped.
     private void ReadWheel()
     {
         int wheel = _game.Input.Wheel;
         int delta = wheel - _wheel;
         _wheel = wheel;
-        if (delta == 0 || _minimised) return;
+        if (delta == 0 || _minimised || _game.CashShopOpen) return;
         if (!OnScreen(LogRect()).Contains(_game.Input.Mouse.X, _game.Input.Mouse.Y)) return;
         _log.Scroll(delta / 120);
     }

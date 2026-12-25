@@ -54,6 +54,8 @@ public sealed class CashShopWindow : UiWindow
         "wm_pop_top.png", "wm_pop_mid.png", "wm_pop_bottom.png",
         "wm_pop_yes_n.png", "wm_pop_yes_h.png", "wm_pop_yes_p.png",
         "wm_scroll_base.png", "wm_scroll_thumb.png",
+        "cashshop_beauty_scroll_base.png",
+        "cashshop_beauty_scroll_thumb0.png", "cashshop_beauty_scroll_thumb1.png", "cashshop_beauty_scroll_thumb2.png",
     };
 
     private static readonly int[] GroupIds = { 100, 200, 300, 400, 500, 600, 700, 800, 900, 1000 };
@@ -96,6 +98,8 @@ public sealed class CashShopWindow : UiWindow
     private CashShopDialog _dialog;
     private int _checkoutId;
     private int _checkoutScroll;
+    private int _beautyScroll; // the first row of looks the Beauty list shows
+    private ScrollBar? _beautyBar; // null off the Beauty page
     private int _lastWheel;
     private string _noticeText = "";
 
@@ -188,6 +192,7 @@ public sealed class CashShopWindow : UiWindow
         _page = CashShopPage.BeautyHair;
         _tab = 0;
         _selectedId = 0;
+        _beautyScroll = 0;
         Dirty = true;
     }
 
@@ -197,7 +202,16 @@ public sealed class CashShopWindow : UiWindow
         _page = CashShopPage.BeautyFace;
         _tab = 1;
         _selectedId = 0;
+        _beautyScroll = 0;
         Dirty = true;
+    }
+
+    // The shot pose: the Beauty list (Hair or Faces, as posed before) on its last row, with its last look on the preview.
+    public void PoseBeautyBottom()
+    {
+        bool face = _page == CashShopPage.BeautyFace;
+        PreviewBeauty((face ? _game.CashShop.Faces : _game.CashShop.Hairs)[^1], face);
+        _beautyScroll = int.MaxValue; // the build clamps it to the last row
     }
 
     // The shot pose: one Fashion preview plus a selected hair, so the Beauty
@@ -251,6 +265,7 @@ public sealed class CashShopWindow : UiWindow
         _tab = 2;
         _selectedId = 0;
         _search = "";
+        _beautyScroll = 0;
         ClearPreview();
         _searchField?.Unfocus();
         _searchField = null;
@@ -275,28 +290,36 @@ public sealed class CashShopWindow : UiWindow
         if (_searchField.Text != _search)
         {
             _search = _searchField.Text;
+            _beautyScroll = 0;
             ApplyFilter();
         }
         if (key == FieldKey.Leave) _searchField.Unfocus();
     }
 
-    // The wheel scrolls the CHECK OUT list when it has more than three rows.
+    // The wheel scrolls the CHECK OUT list when it has more than three rows, and the Beauty list one row per notch.
     public void UpdateWheel(int wheel)
     {
-        if (_dialog != CashShopDialog.Multi)
-        {
-            _lastWheel = wheel;
-            return;
-        }
         int delta = wheel - _lastWheel;
         _lastWheel = wheel;
         if (delta == 0) return;
-        int max = Math.Max(0, _cart.Count - L("checkoutMultiVisible"));
-        int next = Math.Clamp(_checkoutScroll + (delta > 0 ? -1 : 1), 0, max);
-        if (next == _checkoutScroll) return;
-        _checkoutScroll = next;
-        Dirty = true;
+        int step = delta > 0 ? -1 : 1;
+        if (_dialog == CashShopDialog.Multi)
+        {
+            int max = Math.Max(0, _cart.Count - L("checkoutMultiVisible"));
+            int next = Math.Clamp(_checkoutScroll + step, 0, max);
+            if (next == _checkoutScroll) return;
+            _checkoutScroll = next;
+            Dirty = true;
+        }
+        else if (_dialog == CashShopDialog.None && _noticeText == "" && _beautyBar != null)
+        {
+            _beautyScroll = Math.Clamp(_beautyScroll + step, 0, BeautyScrollMax());
+            ApplyFilter();
+        }
     }
+
+    // Every frame while the shop is open: the Beauty scroll bar follows a held mouse.
+    public void DragScroll(bool held, int gy) => _beautyBar?.Drag(held, gy);
 
     public override void Build()
     {
@@ -322,6 +345,7 @@ public sealed class CashShopWindow : UiWindow
         _cells.Clear();
         _searchField = null;
         _noResult = null;
+        _beautyBar = null;
 
         var root = new GameObject();
         root.Add(new Rect(Rect()));
@@ -1008,7 +1032,7 @@ public sealed class CashShopWindow : UiWindow
         if (_preview.Climb == null || climbMoving)
         {
             _previewFrameMs += dtMs;
-            _previewFrame = Idle.Frame(action, _game.Delays(action, _previewChara?.Skin ?? 0), _previewFrameMs);
+            _previewFrame = Idle.Frame(action, _game.Delays(action, _previewChara?.Skin ?? 0, _previewChara?.Hair ?? ItemData.DefaultHair), _previewFrameMs);
         }
     }
 
@@ -1103,15 +1127,9 @@ public sealed class CashShopWindow : UiWindow
             bool face = _tab == 1;
             var looks = (face ? _game.CashShop.Faces : _game.CashShop.Hairs)
                 .Where(look => !look.Default && look.Price > 0).ToList();
-            int slots = L("beautyRows") * L("beautyCols");
-            for (int i = 0; i < looks.Count && i < slots; i++)
-            {
-                int col = i % L("beautyCols");
-                int row = i / L("beautyCols");
-                int x = L("beautyCardX") + col * (L("beautyCardW") + L("beautyCardGapX"));
-                int y = L("beautyCardY") + row * (L("beautyCardH") + L("beautyCardGapY"));
-                AddBeautyCard(root, looks[i], new Rectangle(x, y, L("beautyCardW"), L("beautyCardH")), face);
-            }
+            foreach (var look in looks) // every card is built; ApplyFilter puts the shown rows in their places
+                AddBeautyCard(root, look, new Rectangle(0, 0, L("beautyCardW"), L("beautyCardH")), face);
+            AddBeautyScrollBar(root);
         }
 
         _noResult = new GameObject { NoHit = true };
@@ -1121,6 +1139,35 @@ public sealed class CashShopWindow : UiWindow
         root.AddChild(_noResult);
         ApplyFilter();
     }
+
+    private void AddBeautyScrollBar(GameObject root)
+    {
+        var bar = new ScrollBar(
+            () => (float)_beautyScroll / BeautyScrollMax(),
+            value =>
+            {
+                _beautyScroll = (int)MathF.Round(value * BeautyScrollMax());
+                ApplyFilter();
+            },
+            () => BeautyScrollMax() > 0,
+            "ui/cashshop_beauty_scroll_base.png", "ui/cashshop_beauty_scroll_thumb", L("beautyScrollThumbH"));
+        _beautyBar = bar;
+        var o = new GameObject();
+        o.Add(new Rect(new Rectangle(L("beautyScrollX"), L("beautyScrollY"), L("beautyScrollW"), L("beautyScrollH"))));
+        o.Add(new Button { Kind = ButtonKind.Click, OnClick = () => bar.Grab(Scene.LastClick.Y) });
+        o.Add(bar);
+        root.AddChild(o);
+    }
+
+    // The rows of the matching Beauty cards past the ones on screen.
+    private int BeautyScrollMax()
+    {
+        int cols = L("beautyCols");
+        int rows = (_cells.Count(c => Matches(c.Name)) + cols - 1) / cols;
+        return Math.Max(0, rows - L("beautyRows"));
+    }
+
+    private bool Matches(string name) => _search.Length == 0 || name.Contains(_search, StringComparison.OrdinalIgnoreCase);
 
     private void AddBeautyCard(GameObject root, CashShopLook look, Rectangle box, bool face)
     {
@@ -1296,6 +1343,7 @@ public sealed class CashShopWindow : UiWindow
         };
         _tab = group == 500 ? 2 : 0;
         _selectedId = 0;
+        _beautyScroll = 0;
         Dirty = true;
     }
 
@@ -1305,6 +1353,7 @@ public sealed class CashShopWindow : UiWindow
         if (_page is CashShopPage.BeautyHair or CashShopPage.BeautyFace)
             _page = tab == 1 ? CashShopPage.BeautyFace : CashShopPage.BeautyHair;
         _selectedId = 0;
+        _beautyScroll = 0;
         Dirty = true;
     }
 
@@ -1315,16 +1364,29 @@ public sealed class CashShopWindow : UiWindow
         _ => 700,
     };
 
+    // Utility and Fashion cards keep their places and only the matching ones show. The Beauty list scrolls: the matching cards
+    // fill it from the top, and only the rows of the scroll position show.
     private void ApplyFilter()
     {
-        bool any = false;
+        bool beauty = _beautyBar != null;
+        if (beauty) _beautyScroll = Math.Clamp(_beautyScroll, 0, BeautyScrollMax());
+        int found = 0;
         foreach (var (cell, name) in _cells)
         {
-            bool match = _search.Length == 0 || name.Contains(_search, StringComparison.OrdinalIgnoreCase);
+            bool match = Matches(name);
             cell.Enabled = match;
-            any |= match;
+            if (!match) continue;
+            if (beauty)
+            {
+                int row = found / L("beautyCols") - _beautyScroll;
+                cell.Enabled = row >= 0 && row < L("beautyRows");
+                cell.Get<Rect>()!.Offset = new Point(
+                    L("beautyCardX") + found % L("beautyCols") * (L("beautyCardW") + L("beautyCardGapX")),
+                    L("beautyCardY") + row * (L("beautyCardH") + L("beautyCardGapY")));
+            }
+            found++;
         }
-        _noResult!.Enabled = _search.Length > 0 && !any;
+        _noResult!.Enabled = _search.Length > 0 && found == 0;
     }
 
     private void AddPicture(GameObject root, string file, string x, string y, string w, string h) =>

@@ -47,6 +47,7 @@ public partial class MushTownGame : Game
     private readonly Dictionary<(string img, string action), CharaData> _hairs = new();
     private readonly Dictionary<(string img, string action), CharaData> _faces = new();
     private readonly Dictionary<(int skin, string action), List<int>> _delays = new();
+    private readonly Dictionary<(string img, string action), List<int>> _hairDelays = new(); // hairs with more air frames than the body
     private readonly TextureResources _resources;
     private TextureCache _textures => _resources.Textures;
     private readonly CameraComp _camera = new();
@@ -284,7 +285,7 @@ public partial class MushTownGame : Game
             // The setup page always draws the stand1 doll, whatever --action says.
             string shotChar = _shot.Screen == "setup" ? "stand1" : _shot.Action;
             // With --skill, --frame is the step of the skill's action script (Flame Haze has five), not a frame of --action.
-            if (_shot.Screen is not ("job" or "job2") && _shot.Skill == 0 && _shot.Frame >= _charas[(_shot.Skin ?? 0, shotChar)].Frames.Count)
+            if (_shot.Screen is not ("job" or "job2") && _shot.Skill == 0 && _shot.Frame >= FrameCount(shotChar))
                 throw new InvalidDataException($"action {shotChar} has no frame {_shot.Frame}");
             _mover.Action = _shot.Action;
             _combat.Frame = _shot.Frame;
@@ -727,7 +728,7 @@ public partial class MushTownGame : Game
         SweepAndLand();
         HoldInHand(); // after the feet and the arms have stepped, before the State goes out
         // the pose frame and the camera are final here: the State below carries them (and the new map, if a portal fired)
-        _combat.StepFrame(_mover, dtMs, HurtFrame(), action => Delays(action, Chara?.Skin ?? 0), PoseFrame);
+        _combat.StepFrame(_mover, dtMs, HurtFrame(), action => Delays(action, Chara?.Skin ?? 0, Chara?.Hair ?? ItemData.DefaultHair), PoseFrame);
 
         var (targetX, targetY) = CameraTarget();
         _camera.Follow(dt, targetX, targetY);

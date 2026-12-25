@@ -9,6 +9,7 @@ namespace MushTown.Exporter;
 // another skin's picture (1426 uses skin 0 digits and 208's sample), so no
 // path is built from the skin id. The base skin (dmg.json) is exported by
 // ExportUi.ExportDamageSkin.
+// The coupon price is the one of the coupon's row in lists/cashshop.json: a listed skin with no row there fails.
 // Re-run `panel damageskin` after pulling the damage number changes (T-20261119091326), or the client draws old data:
 //  - every skin writes both digit sets (Digits = NoRed0, Red1 = NoRed1, Cri0, Cri1); the base skin (dmg.json) and the
 //    hurt skin (hurtdmg.json, NoViolet0/NoViolet1) carry Red1 and the WZ origin of their digits;
@@ -21,16 +22,19 @@ public static partial class Export
 {
     private static readonly DamageSkinRow[] DamageSkinList = ExportList.LoadDamageSkins();
 
-    // The fixed price of a damage skin coupon (user's choice, 2026-11-15).
-    private const int DamageSkinPrice = 5000;
-
     private static readonly string[] DamageSkinWords = { "Miss", "guard", "resist", "shot", "counter" };
 
     private static bool ExportDamageSkins(WzRoot etc, WzRoot item, WzRoot str, string outDir)
     {
+        var shop = ExportList.LoadCashShop().Items;
         foreach (var row in DamageSkinList)
         {
-            if (!ExportCollectedSkin(etc, row.Skin, outDir) || !ExportDamageCoupon(item, str, row, outDir))
+            if (shop.FirstOrDefault(i => i.Id == row.Item) is not { } listed)
+            {
+                Console.WriteLine($"damage coupon {row.Item} has no price: add it to lists/cashshop.json");
+                return false;
+            }
+            if (!ExportCollectedSkin(etc, row.Skin, outDir) || !ExportDamageCoupon(item, str, row, listed.Price, outDir))
                 return false;
         }
         Console.WriteLine($"damage skins: {string.Join(" ", DamageSkinList.Select(r => r.Skin))}");
@@ -108,7 +112,7 @@ public static partial class Export
 
     // The coupon: a USE item (Consume/<NNNN>.img), not a cash item. The
     // whitelist names the skin; a WZ damageSkinID that disagrees fails.
-    private static bool ExportDamageCoupon(WzRoot item, WzRoot str, DamageSkinRow row, string outDir)
+    private static bool ExportDamageCoupon(WzRoot item, WzRoot str, DamageSkinRow row, long price, string outDir)
     {
         string key = row.Item.ToString("D8");
         string img = $"Consume/{row.Item / 10000:D4}.img/{key}";
@@ -137,7 +141,7 @@ public static partial class Export
             Name = name,
             Image = $"item/{row.Item}.png",
             Desc = CleanDesc(str.Find($@"Consume.img\{row.Item}\desc")?.GetValueEx<string>("") ?? "", "").Replace("\\r", "").Trim(),
-            Price = DamageSkinPrice,
+            Price = price,
             DamageSkin = row.Skin,
             IconW = UiPng.Width(item, "Item", $"{img}/info/icon"),
         };

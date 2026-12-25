@@ -11,6 +11,8 @@ public partial class MushTownGame
     private bool _cashShopScene;
     private float _localTickRestMs; // the part of a millisecond the local world has not been given yet
 
+    internal bool CashShopOpen => _cashShopWindow.Show;
+
     // Called by CashShopWindow.OnShown, after Show is set.
     internal void EnterCashShop()
     {

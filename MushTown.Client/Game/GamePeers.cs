@@ -132,7 +132,7 @@ public partial class MushTownGame
                     RemovePeer(e.Id); // the name stays: ids never repeat, and a map-switch Gone is not a goodbye
                 else if (e.Map != _mapSession.Id)
                     RemovePeer(e.Id); // peer on another map: not shown here
-                else if (e.Frame < _charas[(0, Net.ActionName(e.Action))].Frames.Count)
+                else if (e.Frame < FrameCount(Net.ActionName(e.Action)))
                     ApplyRemote(e); // bad frame: not ours, drop it
             while (_network.TryTakePetState(out var pets))
                 ApplyPetState(pets); // after the States: a list for a peer that has none yet is dropped, and his next one follows

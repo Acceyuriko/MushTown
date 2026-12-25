@@ -82,6 +82,10 @@ public static partial class Export
             ("UICashShop.img/avatarView/button:BuyAvatar/mouseOver/0", "cashshop_buyavatar_h.png"),
             ("UICashShop.img/avatarView/button:BuyAvatar/pressed/0", "cashshop_buyavatar_p.png"),
             ("UICashShop.img/avatarView/button:BuyAvatar/disabled/0", "cashshop_buyavatar_disabled.png"),
+            ("UICashShop.img/component/scroll_beauty_bottom/enabled/base", "cashshop_beauty_scroll_base.png"),
+            ("UICashShop.img/component/scroll_beauty_bottom/enabled/thumb0", "cashshop_beauty_scroll_thumb0.png"),
+            ("UICashShop.img/component/scroll_beauty_bottom/enabled/thumb1", "cashshop_beauty_scroll_thumb1.png"),
+            ("UICashShop.img/component/scroll_beauty_bottom/enabled/thumb2", "cashshop_beauty_scroll_thumb2.png"),
         };
 
         for (int group = 100; group <= 1000; group += 100)

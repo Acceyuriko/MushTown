@@ -35,6 +35,10 @@ public sealed class PlayerMover : Component
     private const int GrabCooldown = 20; // frames after leaving a ladder during which Up/Down cannot re-grab (~0.33s)
     public const int WalkStepUp = 1; // a wall this low or lower is a seam in the floor, not a wall: the walk already climbs 1 px per pixel (SceneMath.StepTo); PetFollow walks and flies against walls with the same step
     public const int LadderTopDrop = 120; // a ladder may end above its platform: step onto a top platform within this drop
+    // How long a plain jump from flat ground stays in the air, stepped 60 times a second as the game steps: after n steps the
+    // feet are at JumpV0*n/60 + Gravity*n(n+1)/7200, back on the ground at the first n with n + 1 >= -120*JumpV0/Gravity
+    // (34 steps, 567 ms).
+    public static readonly float FlatJumpMs = MathF.Ceiling(-120f * JumpV0 / Gravity - 1f) * 1000f / 60f;
 
     // Feet position, horizontal/vertical speed, and the foothold stood on
     // (null means airborne, so there is no separate on-ground flag).

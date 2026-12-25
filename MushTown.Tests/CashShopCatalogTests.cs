@@ -111,25 +111,25 @@ public class CashShopCatalogTests
     }
 
     [TestMethod]
-    public void ShippedCashShopList_HasNineSellableHairs()
+    public void ShippedCashShopList_HasEverySellableHair()
     {
         var catalog = ShippedCatalog();
         if (catalog == null) { Assert.Inconclusive("no cashshop list above the test output: this check needs the repo"); return; }
 
         Assert.AreEqual(1, catalog.Hairs.Count(hair => hair.Default));
-        Assert.AreEqual(9, catalog.Hairs.Count(hair => !hair.Default && hair.Price > 0));
+        Assert.AreEqual(23, catalog.Hairs.Count(hair => !hair.Default && hair.Price > 0));
         Assert.IsTrue(catalog.ValidateShape(out string error), error);
     }
 
     [TestMethod]
-    public void ShippedCashShopList_HasNineSellableFaces()
+    public void ShippedCashShopList_HasEverySellableFace()
     {
         var catalog = ShippedCatalog();
         if (catalog == null) { Assert.Inconclusive("no cashshop list above the test output: this check needs the repo"); return; }
 
         var sellable = catalog.Faces.Where(face => !face.Default && face.Price > 0).ToList();
         Assert.AreEqual(1, catalog.Faces.Count(face => face.Default));
-        Assert.AreEqual(9, sellable.Count);
+        Assert.AreEqual(21, sellable.Count);
         Assert.IsFalse(sellable.Any(face => face.ItemId is 5158151 or 5158152));
 
         var defaultFace = catalog.Faces.Single(face => face.ItemId == 5158151);
@@ -140,6 +140,25 @@ public class CashShopCatalogTests
         Assert.AreEqual(0, spareFace.Price);
 
         Assert.IsTrue(catalog.ValidateShape(out string error), error);
+    }
+
+    // The prices and ids of plans/2026-12-23-cashshop-popular-cosmetics.md.
+    [TestMethod]
+    public void ShippedCashShopList_SellsThePopularCosmeticsAtThePlannedPrices()
+    {
+        var catalog = ShippedCatalog();
+        if (catalog == null) { Assert.Inconclusive("no cashshop list above the test output: this check needs the repo"); return; }
+
+        int[] hairs = { 35660, 37520, 38460, 45000, 47270, 48730, 60200, 61190, 60590, 60900, 63340, 65160, 65380, 67420 };
+        int[] faces = { 20040, 21038, 21052, 20050, 21048, 24013, 24086, 24083, 50037, 53094, 23087, 51051 };
+        CollectionAssert.AreEqual(hairs, catalog.Hairs.Where(l => l.Price == 33_000_000).Select(l => l.Cosmetic).ToArray());
+        CollectionAssert.AreEqual(faces, catalog.Faces.Where(l => l.Price == 33_000_000).Select(l => l.Cosmetic).ToArray());
+
+        var coupons = catalog.Items.Where(i => i.Id / 10000 is 243 or 263).ToDictionary(i => i.Id, i => i.Price);
+        foreach (int id in new[] { 2632815, 2634267, 2631892, 2632348, 2633305, 2633994, 2632123 })
+            Assert.AreEqual(50_000_000, coupons[id], $"unit skin coupon {id}");
+        foreach (int id in new[] { 2435516, 2438170, 2438258 })
+            Assert.AreEqual(35_000_000, coupons[id], $"classic skin coupon {id}");
     }
 
     private static CashShopCatalog? ShippedCatalog()

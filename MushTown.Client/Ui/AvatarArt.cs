@@ -14,6 +14,10 @@ public partial class MushTownGame
 
     internal List<int> Delays(string action, int skin) => _delays[(skin, action)];
 
+    // The delays of the frames one doll runs: the body's, or its hair's where the hair has more of its own (in the air).
+    internal List<int> Delays(string action, int skin, int hair) =>
+        _hairDelays.GetValueOrDefault((hair.ToString("D8"), action)) ?? Delays(action, skin);
+
     // The live frame for an action and skin: AvatarPreview uses this so a
     // panel doll breathes like the world doll.
     internal int IdleFrame(string action, int skin) =>
@@ -31,6 +35,9 @@ public partial class MushTownGame
         int hair, int face)
     {
         var gearParts = new List<CharaPart>();
+        // `frame` may run past the body's frames (a hair with more of them): the body, the gear and the face repeat theirs.
+        var bodyFrames = Body(action, skin).Frames;
+        int bodyFrame = frame % bodyFrames.Count;
         // A cash item replaces the gear of the same slot (Ma and MaPn share
         // the top area; every other slot is a plain name match).
         var cashSlots = new List<string>();
@@ -43,7 +50,7 @@ public partial class MushTownGame
             {
                 if (!_items.TryGetValue(id, out var d) || d.Slot == null) continue;
                 if (cashSlots.Any(slot => Progression.SameBodyArea(slot, d.Slot))) continue;
-                AppendGear(gearParts, id, action, frame);
+                AppendGear(gearParts, id, action, bodyFrame);
             }
         // Cash: one piece per slot, even when a broken save holds two.
         var cashDrawn = new List<string>();
@@ -53,13 +60,13 @@ public partial class MushTownGame
                 if (!_items.TryGetValue(id, out var d) || d.Slot == null) continue;
                 if (cashDrawn.Any(slot => Progression.SameBodyArea(slot, d.Slot))) continue;
                 cashDrawn.Add(d.Slot);
-                AppendGear(gearParts, id, action, frame);
+                AppendGear(gearParts, id, action, bodyFrame);
             }
         var hairData = _hairs.GetValueOrDefault((hair.ToString("D8"), action));
         var faceData = _faces.GetValueOrDefault((face.ToString("D8"), action));
         bool hasHat = HasSlot(worn, "Cp") || HasSlot(cashWorn, "Cp");
-        return AvatarMerge.Parts(Body(action, skin).Frames[frame].Parts, gearParts,
-            hairData?.Frames[frame].Parts, faceData?.Frames[frame].Parts,
+        return AvatarMerge.Parts(bodyFrames[bodyFrame].Parts, gearParts,
+            hairData?.Frames[frame % hairData.Frames.Count].Parts, faceData?.Frames[bodyFrame].Parts,
             DefaultHairImg(), DefaultFaceImg(), hasHat);
     }
 
@@ -121,7 +128,8 @@ public partial class MushTownGame
         if (_resources.Loader != null && !parts.All(p => _textures.ContainsKey(p.Image)))
         {
             drawnSkin = Chara?.Skin ?? 0;
-            DrawParts(feetX, feetY, Body(action, drawnSkin).Frames[frame].Parts, facingRight, 1f, null);
+            var plain = Body(action, drawnSkin).Frames;
+            DrawParts(feetX, feetY, plain[frame % plain.Count].Parts, facingRight, 1f, null);
         }
         else
             DrawParts(feetX, feetY, parts, facingRight, 1f, null);
