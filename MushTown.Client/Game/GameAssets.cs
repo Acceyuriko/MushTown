@@ -133,7 +133,8 @@ public partial class MushTownGame
                 if (item.Slot == "Ri" && item.NameTag == 0 && item.ChatBalloon == 0) // a chat ring changes the balloon, not the plate
                     throw new InvalidDataException($"equip {id} has no nametag");
                 if (ItemData.BeginnerImgs.ContainsKey(item.Slot) && !item.HasArt &&
-                    item is not { ItemId: ItemData.TransparentShoes, Slot: "So", Cash: true })
+                    item is not { ItemId: ItemData.TransparentShoes, Slot: "So", Cash: true } &&
+                    item is not { ItemId: ItemData.TransparentWeapon, Slot: "Wp", Cash: true })
                     throw new InvalidDataException($"equip {id} has no art");
             }
             if (item.Name == "") // pre-name jsons would print blank labels

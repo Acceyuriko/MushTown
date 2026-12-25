@@ -78,7 +78,7 @@ public static partial class Export
     }
 
     private static bool ExportCharacter(WzRoot baseRoot, WzRoot looseRoot, string outDir, string action,
-        int skin = 0, string? gear = null, string? gearBeginner = null, string? hair = null, string? gearGroup = null)
+        int skin = 0, string? gear = null, string? gearBeginner = null, string? hair = null, string? gearGroup = null, WzRoot? effectRoot = null)
     {
         string bodyImg = BodyImg(skin);
         string headImg = HeadImg(skin);
@@ -223,6 +223,9 @@ public static partial class Export
                 }
                 missing += AddFrameParts(baseRoot, outFrame, bones, ImgId(gear), equipFrame, outDir, frameIdx, saved, zNames,
                     face, action, gearDir);
+                // Master Label capes store only 1x1 placeholders in Character/Cape; their real art lives in Effect/ItemEff.img.
+                if (gear.StartsWith(@"Cape\") && effectRoot != null && outFrame.Parts.Count > 0 && outFrame.Parts.All(p => p.Z == -1 && IsPlaceholderPng(Path.Combine(outDir, p.Image))))
+                    TryAddItemEffCape(baseRoot, effectRoot, outFrame, ImgId(gear), action, frameIdx, outDir, gearDir, saved, zNames);
             }
 
             if (outFrame.Parts.Count == 0)
@@ -343,6 +346,53 @@ public static partial class Export
             });
         }
         return missing;
+    }
+
+    private static bool IsPlaceholderPng(string path)
+    {
+        if (!File.Exists(path)) return false;
+        using var bmp = System.Drawing.Image.FromFile(path);
+        return bmp.Width <= 1 && bmp.Height <= 1;
+    }
+
+    // Export a cape's Effect/ItemEff.img/<id>/effect frame when Character/Cape holds only a 1x1 placeholder.
+    // Note: trailing-slash _outlink paths (e.g. ".../default/") omit the frame index; append raw.Text to resolve them.
+    private static void TryAddItemEffCape(WzRoot baseRoot, WzRoot effectRoot, CharaFrame outFrame, string imgId,
+        string action, int frameIdx, string outDir, string gearDir, HashSet<string> saved, List<string> zNames)
+    {
+        if (!int.TryParse(imgId, out int id)) return;
+        var eff = effectRoot.Find($@"ItemEff.img\{id}\effect");
+        if (eff == null) return;
+        var actionNode = WzNodeUtil.ResolveUol(eff.Nodes[action] ?? eff.Nodes["default"]);
+        if (actionNode == null) return;
+        var frames = actionNode.Nodes.Where(n => int.TryParse(n.Text, out _)).OrderBy(n => int.Parse(n.Text)).ToList();
+        if (frames.Count == 0) return;
+
+        var rawFrame = frames[frameIdx % frames.Count];
+        var resolved = WzNodeUtil.ResolveUol(rawFrame);
+        if (resolved == null) return;
+        var origin = resolved.Nodes["origin"]?.Value as Wz_Vector;
+        var (png, _) = WzNodeUtil.ReadCanvas(baseRoot, resolved);
+        if (png == null && resolved.Nodes["_outlink"]?.Value is string link && link.EndsWith('/'))
+            png = WzNodeUtil.ResolveLink(baseRoot, baseRoot.Find(link + rawFrame.Text))?.Value as Wz_Png;
+        if (png == null && resolved.Nodes["_outlink"]?.Value is string effLink && effLink.EndsWith('/'))
+            png = effectRoot.Find((effLink.StartsWith("Effect/", StringComparison.OrdinalIgnoreCase) ? effLink["Effect/".Length..] : effLink) + rawFrame.Text)?.Value as Wz_Png;
+        if (png == null) return;
+
+        string img = $"{gearDir}/{action}/{frameIdx}_{imgId}_effect.png";
+        SaveOnce(png, Path.Combine(outDir, img), saved);
+        int effZ = Int(actionNode, "z", Int(eff, "z", -2));
+        int z = effZ < 0 ? zNames.Count + 10 : -10; // behind body for negative ItemEff z, in front for non-negative
+        int ox = origin?.X ?? 0, oy = origin?.Y ?? 0;
+        outFrame.Parts.Clear();
+        outFrame.Parts.Add(new CharaPart
+        {
+            Image = img,
+            Img = imgId,
+            X = -ox,
+            Y = -oy,
+            Z = z
+        });
     }
 
     private static bool IsHairPart(string name) =>

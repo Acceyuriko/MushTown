@@ -73,6 +73,7 @@ public partial class MushTownGame
         //     Beauty / Faces + Fashion combined, cashshopcheckout and cashshopbuyall the checkout and buy-all steps,
         //     cashshopnotice the cash shop notice box ("The cart is full.").
         //     On cashshopfashion, filenames starting tops- / bottoms- open Tops / Bottoms (tops-last / bottoms-last scroll to and preview the last item); a plain game shot starting clothing-worn buys and wears 1042232 and 1062145 over the starter kit.
+        //     Plain game shots starting trans-weapon-off / trans-weapon-on pose starter weapon + shield without/with 1702585; set<1..5>-<m|f> buys and wears that Master/Maid cash set (combine with --action swingO1 for attacks).
         //     On cashshopbeauty / cashshopfacegear, filenames starting tones-<n>- open Skin Tones previewing skin n (ending -scroll scrolls to its row).
         //   vmatrix the V Matrix window with a demo character (4955 V points; every fourth node at level 0, the next at its max, then level 7, then level 1); --hover <x,y> on a cell shows its tip;
         //     the V page banner of the skill window is --screen skill --skilltab 5.
@@ -346,6 +347,49 @@ public partial class MushTownGame
             if (Shared.CashShop.BuyAll(_save!.Slots[_slot]!, rows) != Shared.CashShop.BuyResult.Ok)
                 throw new InvalidDataException("shop-pet-bag could not buy its cart");
             _invTab = 4;
+        }
+        if (shotScreen == null && cashDemo.StartsWith("trans-weapon-", StringComparison.Ordinal))
+        {
+            // Starter weapon + visible shield without/with Universal Transparent Weapon 1702585 (T-20261223102903).
+            var chara = _save!.Slots[_slot]!;
+            chara.Gear!.RemoveAll(p => _items.TryGetValue(p.ItemId, out var d) && d.Slot == "Si");
+            chara.Gear.Add(chara.NewPiece(ItemData.DemoShield));
+            if (cashDemo.StartsWith("trans-weapon-on", StringComparison.Ordinal))
+            {
+                chara.Mesos = 200_000_000;
+                if (!Shared.CashShop.Buy(chara, ItemData.TransparentWeapon, 100_000_000L, _items[ItemData.TransparentWeapon], 1, decorative: true)
+                    || !Progression.WearCash(chara, ItemData.TransparentWeapon, _items))
+                    throw new InvalidDataException("trans-weapon-on could not buy and wear 1702585");
+            }
+        }
+        if (shotScreen == null && cashDemo.StartsWith("set", StringComparison.Ordinal) && cashDemo.Length >= 6)
+        {
+            int[]? setIds = cashDemo[..6] switch
+            {
+                "set1-m" => new[] { 1003955, 1050299, 1072860, 1082555, 1702456 },
+                "set1-f" => new[] { 1003955, 1051366, 1072860, 1082555, 1702456 },
+                "set2-m" => new[] { 1003971, 1050302, 1072868, 1102621, 1702464 },
+                "set2-f" => new[] { 1003972, 1051369, 1072868, 1102621, 1702464 },
+                "set3-m" => new[] { 1004591, 1050385, 1070071, 1102858, 1702624 },
+                "set3-f" => new[] { 1004592, 1051455, 1071088, 1102858, 1702624 },
+                "set4-m" => new[] { 1004777, 1050427, 1070080, 1102932, 1702689 },
+                "set4-f" => new[] { 1004777, 1051495, 1071097, 1102932, 1702689 },
+                "set5-m" => new[] { 1005037, 1050472, 1070091, 1103053, 1702786 },
+                "set5-f" => new[] { 1005038, 1051539, 1071108, 1103053, 1702786 },
+                _ => null,
+            };
+            if (setIds != null)
+            {
+                var chara = _save!.Slots[_slot]!;
+                chara.Mesos = 500_000_000;
+                foreach (int id in setIds)
+                {
+                    var item = _cashShop.Items.First(x => x.Id == id);
+                    if (!Shared.CashShop.Buy(chara, id, item.Price, _items[id], 1, decorative: true)
+                        || !Progression.WearCash(chara, id, _items))
+                        throw new InvalidDataException($"{cashDemo} could not buy and wear {id}");
+                }
+            }
         }
         if (shotScreen == null && cashDemo.StartsWith("clothing-worn", StringComparison.Ordinal))
         {

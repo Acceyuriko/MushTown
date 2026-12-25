@@ -175,12 +175,13 @@ public static partial class Export
             Environment.ExitCode = 1;
             return;
         }
+        var effect = WzRoot.LoadCategory(dataDir, "Effect");
         foreach (GearRow row in Gears)
         {
             if (!row.art) continue; // rings and icon-only accessories carry no doll art
             foreach (string action in Net.Actions)
             {
-                if (!ExportCharacter(baseRoot, chara, outDir, action, gear: row.gear, gearBeginner: row.beginner, gearGroup: row.group))
+                if (!ExportCharacter(baseRoot, chara, outDir, action, gear: row.gear, gearBeginner: row.beginner, gearGroup: row.group, effectRoot: effect))
                 {
                     Environment.ExitCode = 1;
                     return;
@@ -225,7 +226,6 @@ public static partial class Export
             Environment.ExitCode = 1;
             return;
         }
-        var effect = WzRoot.LoadCategory(dataDir, "Effect");
         if (!ExportDamageSkin(effect, outDir))
         {
             Environment.ExitCode = 1;

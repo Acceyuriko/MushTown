@@ -69,7 +69,8 @@ public static class EquipSlots
     {
         foreach (var (prefix, slot) in SlotPrefixes)
             if (id / 10_000 == prefix) return slot;
-        return islot;
+        // WpSi cash weapons (e.g. Universal Transparent Weapon 1702585) occupy only Wp and leave Si visible.
+        return islot == "WpSi" ? "Wp" : islot;
     }
 
     // The one slot table: item validation and the exporter use these keys.

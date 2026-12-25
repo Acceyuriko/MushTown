@@ -637,6 +637,7 @@ public sealed class ItemData
 
     public const int TransparentHat = 1002186;
     public const int TransparentShoes = 1072153;
+    public const int TransparentWeapon = 1702585;
 
     // The starter kit of the Fire/Poison Mage: the 140-level Pensalir
     // Magician set (setItemID 448), six pieces with base stats only, plus the

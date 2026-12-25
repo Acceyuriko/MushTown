@@ -163,7 +163,8 @@ public sealed class CashShopCosmeticsTests
         Click(390, 686, 4); // Bottoms follows Tops
         Assert.AreEqual(1060001, Cells(window)[0].Get<ItemTip>()!.Id());
         Click(476, 686, 5); // Cape follows Bottoms
-        Assert.AreEqual(1102039, Cells(window).Single().Get<ItemTip>()!.Id());
+        Assert.AreEqual(1102039, Cells(window)[0].Get<ItemTip>()!.Id());
+        Assert.AreEqual(5, Cells(window).Count);
         Click(738, 686, 8); // Accessories
         Assert.AreEqual(3, Cells(window).Count);
 
@@ -909,7 +910,8 @@ public sealed class CashShopCosmeticsTests
         var window = TestGame.Get<CashShopWindow>(game, "_cashShopWindow");
         var weapon = game.CashShop.Items.Single(i => i.Id == 1701000);
         game.CashShop.Items.Remove(weapon);
-        AddItems(game, 19, true);
+        int existingWeapons = game.CashShop.Items.Count(i => i.Group == "Fashion" && i.Tab == "Weapons");
+        AddItems(game, 23 - existingWeapons, true);
         game.CashShop.Items.Add(weapon);
         TestGame.Call(window, "SetGroup", 600);
         window.Build();
