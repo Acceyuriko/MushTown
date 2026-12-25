@@ -22,20 +22,8 @@ public partial class MushTownGame
                 _charas[(skin, action)] = body;
                 _delays[(skin, action)] = body.Frames.Select(f => f.Delay).ToList();
             }
-            foreach (int id in artGears) // wearable art: same frames as the body (delays ride the body file)
-            {
-                string imgId = id.ToString("D8");
-                string file = Path.Combine(_assetsDir, "chara", "gear", imgId, $"{action}.json");
-                // Old gear exports may predate the hurt and ghost poses. They
-                // fall back to stand1 in AddGearParts instead of hiding gear.
-                if (!File.Exists(file) && action is "alert" or "ghoststand") continue;
-                var gear = LoadJson<CharaData>(file);
-                if (gear.Frames.Count != first.Frames.Count)
-                    throw new InvalidDataException($"gear {imgId} {action} has {gear.Frames.Count} frames, want {first.Frames.Count}");
-                if (gear.Frames.Any(f => f.Parts.Count == 0))
-                    throw new InvalidDataException($"gear {imgId} {action} has an empty frame");
-                _gear[(imgId, action)] = gear;
-            }
+            foreach (int id in artGears) // tests may preload specific gear ids; startup passes an empty list and loads on demand
+                GetGearArt(id, action);
         }
         LoadAvatarParts("hair", _hairs);
         LoadAvatarParts("face", _faces);
@@ -43,6 +31,40 @@ public partial class MushTownGame
 
     private static readonly string[] MenuDollActions = { "stand1", "walk1" };
     private static readonly string[] SetupDollActions = { "stand1" };
+
+    // Lazily loads and caches one exported gear's action JSON. Unknown or icon-only
+    // items return null; missing alert/ghoststand files fall back to stand1; any
+    // other missing file for a HasArt item fails loud on first demand.
+    private CharaData? GetGearArt(int id, string action)
+    {
+        string imgId = id.ToString("D8");
+        var key = (imgId, action);
+        if (_gear.TryGetValue(key, out var cached)) return cached;
+        if (_gearMissing.Contains(key)) return null;
+        if (!_items.TryGetValue(id, out var def) || !def.HasArt || def.Slot == null) return null;
+
+        string file = Path.Combine(_assetsDir, "chara", "gear", imgId, $"{action}.json");
+        if (!File.Exists(file))
+        {
+            // Old gear exports may predate the hurt and ghost poses. They
+            // fall back to stand1 in AddGearParts instead of hiding gear.
+            if (action is "alert" or "ghoststand")
+            {
+                _gearMissing.Add(key);
+                return null;
+            }
+            throw new FileNotFoundException($"missing exported gear art: {imgId} {action} ({file})", file);
+        }
+
+        GearDiskLoads++;
+        var gear = LoadJson<CharaData>(file);
+        if (_charas.TryGetValue((0, action), out var body) && body.Frames.Count > 0 && gear.Frames.Count != body.Frames.Count)
+            throw new InvalidDataException($"gear {imgId} {action} has {gear.Frames.Count} frames, want {body.Frames.Count}");
+        if (gear.Frames.Any(f => f.Parts.Count == 0))
+            throw new InvalidDataException($"gear {imgId} {action} has an empty frame");
+        _gear[key] = gear;
+        return gear;
+    }
 
     // Every doll image one look draws in these actions: the body, the worn gear, and the hair / face sets. The caller decides
     // whether they load now (the player's own look, a menu page, a preview) or wait for the background loader (a peer arriving).
@@ -52,7 +74,11 @@ public partial class MushTownGame
         {
             void Gear(int id)
             {
-                if (!_gear.TryGetValue((id.ToString("D8"), action), out var art)) return;
+                if (!GearDrawnInAction(id, action)) return;
+                var art = GetGearArt(id, action);
+                if (art == null && action is "alert" or "ghoststand")
+                    art = GetGearArt(id, "stand1");
+                if (art == null) return;
                 foreach (var frame in art.Frames)
                     foreach (var part in frame.Parts) add(part.Image);
             }

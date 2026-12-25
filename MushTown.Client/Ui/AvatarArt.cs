@@ -72,17 +72,26 @@ public partial class MushTownGame
             DefaultHairImg(), DefaultFaceImg(), hasHat);
     }
 
+    // Whether one gear draws in this action: back-facing climbs drop face/eye gear,
+    // and the ghost pose keeps only head slots (hat, face/eye accessory, earrings).
+    private bool GearDrawnInAction(int id, string action)
+    {
+        if (action is "ladder" or "rope" && _items.TryGetValue(id, out var data) && data.Slot is "Af" or "Ay") return false;
+        if (action == "ghoststand" && !(_items.TryGetValue(id, out var worn) && worn.Slot is "Cp" or "Af" or "Ay" or "Ae")) return false;
+        return true;
+    }
+
     private void AppendGear(List<CharaPart> parts, int id, string action, int frame)
     {
-        // The back-facing ladder/rope frames must not draw face or eye gear on the skull.
-        if (action is "ladder" or "rope" && _items.TryGetValue(id, out var data) && data.Slot is "Af" or "Ay") return;
-        // A ghost is the ghost body and the head: only the head slots (hat, face and eye accessory, earrings) stay.
-        if (action == "ghoststand" && !(_items.TryGetValue(id, out var worn) && worn.Slot is "Cp" or "Af" or "Ay" or "Ae")) return;
+        if (!GearDrawnInAction(id, action)) return;
+        if (GetGearArt(id, action) == null && action is "alert" or "ghoststand")
+            GetGearArt(id, "stand1");
         AddGearParts(parts, id, action, frame, _gear);
     }
 
-    // A peer can wear an id this build has no art for (another version's
-    // item): the lookup misses and the body keeps its beginner part.
+    // Unknown ids or !HasArt items are skipped so the body keeps its beginner
+    // part; a known HasArt item missing a regular action file fails loud on
+    // first read in GetGearArt.
     internal static void AddGearParts(List<CharaPart> parts, int id, string action, int frame,
         IReadOnlyDictionary<(string, string), CharaData> gear)
     {

@@ -44,6 +44,8 @@ public partial class MushTownGame : Game
     private double _mapSpineStartMs;
     private readonly Dictionary<(int skin, string action), CharaData> _charas = new();
     private readonly Dictionary<(string img, string action), CharaData> _gear = new();
+    private readonly HashSet<(string img, string action)> _gearMissing = new();
+    internal int GearDiskLoads { get; private set; }
     private readonly Dictionary<(string img, string action), CharaData> _hairs = new();
     private readonly Dictionary<(string img, string action), CharaData> _faces = new();
     private readonly Dictionary<(int skin, string action), List<int>> _delays = new();
@@ -265,9 +267,7 @@ public partial class MushTownGame : Game
         LoadShops(); // keeper stocks prove against the same defs
         LoadSkillDefs();
         LoadMapData(_shot.Path != null ? _shot.Map : SpawnMapId);
-        var artGears = _items.Values.Where(d => d.HasArt && d.Slot != null)
-            .Select(d => d.ItemId).OrderBy(id => id).ToList();
-        LoadDollAssets(artGears);
+        LoadDollAssets(new List<int>()); // gear action JSONs load on demand through GetGearArt
 
         // player starts on the ground under the spawn point
         Spawn();
