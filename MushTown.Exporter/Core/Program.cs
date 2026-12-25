@@ -27,6 +27,7 @@ using MushTown.Exporter;
 // so their first argument is their own.
 //
 // Rerun after you pull a change (the client stops at start when a file is missing or old):
+//   export  - T-20261225233933 adds 100 royal/PSSB hats (35M) and 100 outfits (45M) to the cash shop, and extends ItemEff fallback to 1x1 animated hats. Run the full export.
 //   export  - T-20261225233932 exports info/effect (Effect/CharacterEff.img/*) move effects, adds bottoms 1062114/1062116/1062119 to the cash shop, and exports royal move-effect items 1082588/1082581/1032324. Run the full export.
 //   export  - T-20261223102903 & T-20261223102904 add Universal Transparent Weapon (1702585) and popular cash sets 1-11 (male & female) to the cash shop. Run the full export.
 //   export  - T-20261225162829 expands character skins from 6 to 43 (2005, 2041, 2050, 2051 excluded for missing ghoststand/1 frames). Run the full export.

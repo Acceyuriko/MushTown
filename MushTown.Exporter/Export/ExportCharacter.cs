@@ -223,9 +223,9 @@ public static partial class Export
                 }
                 missing += AddFrameParts(baseRoot, outFrame, bones, ImgId(gear), equipFrame, outDir, frameIdx, saved, zNames,
                     face, action, gearDir);
-                // Master Label capes store only 1x1 placeholders in Character/Cape; their real art lives in Effect/ItemEff.img.
-                if (gear.StartsWith(@"Cape\") && effectRoot != null && outFrame.Parts.Count > 0 && outFrame.Parts.All(p => p.Z == -1 && IsPlaceholderPng(Path.Combine(outDir, p.Image))))
-                    TryAddItemEffCape(baseRoot, effectRoot, outFrame, ImgId(gear), action, frameIdx, outDir, gearDir, saved, zNames);
+                // Master Label capes and animated hats store only 1x1 placeholders in Character/Cape or Character/Cap; their real art lives in Effect/ItemEff.img.
+                if ((gear.StartsWith(@"Cape\") || gear.StartsWith(@"Cap\")) && effectRoot != null && outFrame.Parts.Count > 0 && outFrame.Parts.All(p => IsPlaceholderPng(Path.Combine(outDir, p.Image))))
+                    TryAddItemEffCape(baseRoot, effectRoot, outFrame, ImgId(gear), action, frameIdx, outDir, gearDir, saved, zNames, bones, isCap: gear.StartsWith(@"Cap\"));
             }
 
             if (outFrame.Parts.Count == 0)
@@ -358,7 +358,7 @@ public static partial class Export
     // Export a cape's Effect/ItemEff.img/<id>/effect frame when Character/Cape holds only a 1x1 placeholder.
     // Note: trailing-slash _outlink paths (e.g. ".../default/") omit the frame index; append resolved.Text to resolve them.
     private static void TryAddItemEffCape(WzRoot baseRoot, WzRoot effectRoot, CharaFrame outFrame, string imgId,
-        string action, int frameIdx, string outDir, string gearDir, HashSet<string> saved, List<string> zNames)
+        string action, int frameIdx, string outDir, string gearDir, HashSet<string> saved, List<string> zNames, BoneSet bones, bool isCap)
     {
         if (!int.TryParse(imgId, out int id)) return;
         var eff = effectRoot.Find($@"ItemEff.img\{id}\effect");
@@ -392,13 +392,16 @@ public static partial class Export
         int effZ = Int(actionNode, "z", Int(eff, "z", -2));
         int z = effZ < 0 ? zNames.Count + 10 : -10; // behind body for negative ItemEff z, in front for non-negative
         int ox = origin?.X ?? 0, oy = origin?.Y ?? 0;
+        // Animated hats with ItemEff pos=1 anchor relative to the brow bone rather than feet.
+        int pos = Int(actionNode, "pos", Int(eff, "pos", 0));
+        (int x, int y) anchor = isCap && pos == 1 ? bones.Find("brow") ?? bones.Find("head") ?? (0, 0) : (0, 0);
         outFrame.Parts.Clear();
         outFrame.Parts.Add(new CharaPart
         {
             Image = img,
             Img = imgId,
-            X = -ox,
-            Y = -oy,
+            X = anchor.x - ox,
+            Y = anchor.y - oy,
             Z = z
         });
     }
