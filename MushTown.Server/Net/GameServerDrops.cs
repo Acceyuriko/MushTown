@@ -37,7 +37,7 @@ public sealed partial class GameServer
     // ground drop from the sender's last State and broadcasts it. Only a flagged
     // drop (the player's own bag drop) may feed the altar judge; an unflagged
     // put-back always lands as an ordinary drop.
-    private void OnDropItem(int id, int itemId, int count, string tab, byte[]? state, bool sacrifice)
+    private void OnDropItem(int id, int itemId, int count, string tab, byte[]? state, bool sacrifice, long price)
     {
         long amount = tab == "" ? Net.JoinDropAmount(itemId, count) : 0;
         if (tab == "")
@@ -59,7 +59,7 @@ public sealed partial class GameServer
                 return;
             }
             if (tab == "") _mobs.DropItem(p.map, p.x, p.y, "", DropKind.Mesos, 0, 0, amount);
-            else _mobs.DropItem(p.map, p.x, p.y, tab, DropKind.Item, itemId, count, state: state);
+            else _mobs.DropItem(p.map, p.x, p.y, tab, DropKind.Item, itemId, count, price, state);
             SendEvents(DropEvents);
         }
     }

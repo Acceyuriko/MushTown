@@ -914,10 +914,12 @@ public partial class MushTownGame
     private void ShotKillBoss()
     {
         var world = _mapSession.Local!;
+        PushBuild(); // the drop roll reads the job of the players in the room
         world.SummonBossBody(_mapSession.Id);
         world.Tick(1000, new() { (0, _mapSession.Id, _mover.X, _mover.Y) });
         world.SlayBossBody(_mapSession.Id);
         ApplyWorldFx(world);
+        DrainDrops(world, animate: false); // the body's drops, already landed
     }
 
     // --bosscharge <ms>: stage 2 of the real fight. The body arrives, all eight arms are slain, the first charge starts on the next step, and the world, the mob art and

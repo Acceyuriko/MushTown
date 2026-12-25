@@ -1,3 +1,4 @@
+using MushTown.Server;
 using MushTown.Shared;
 
 namespace MushTown.Tests;
@@ -54,6 +55,51 @@ public class DropTableTests
         Assert.AreEqual(3, payouts.Count(p => p.id == 2433103));
         Assert.AreEqual(0, payouts.Count(p => p.id == 2000002));
     }
+
+    // T-20261220213451: the repo's Chaos Zakum table, row by row as the user chose it (the third party table).
+    [TestMethod]
+    public void ChaosZakumTable_IsTheChosenRows()
+    {
+        var data = ChaosZakum();
+        Assert.AreEqual((3600L, 7200L), (data.MesoMin, data.MesoMax));
+        CollectionAssert.AreEqual(new (int, double, int, int, bool, long)[]
+        {
+            (1372073, 1, 1, 210, false, 0), (1372204, 0.15, 1, 210, false, 0), (1382242, 0.15, 1, 210, false, 0),
+            (ItemData.UnimplementedWeapon, 0.15, 1, 0, true, 0),
+            (1003112, 1, 1, 0, false, 0), (1003112, 0.8, 1, 0, false, 0), (1003112, 0.6, 1, 0, false, 0),
+            (1022231, 0.5, 1, 0, false, 0), (1012478, 0.5, 1, 0, false, 0),
+            (1004637, 0.05, 1, 0, false, 0), (1102871, 0.05, 1, 0, false, 0), (1132296, 0.05, 1, 0, false, 0),
+            (2433103, 1, 1, 0, false, 0), (2433103, 1, 1, 0, false, 0), (2433103, 1, 1, 0, false, 0), (2433103, 1, 1, 0, false, 0), (2433103, 0.01, 1, 0, false, 0),
+            (ItemData.PowerElixir, 1, 35, 0, false, 0),
+            (ItemData.WeeklyPowerCrystal, 1, 1, 0, false, 81000000),
+        }, data.Items.Select(d => (d.Item, d.Chance, d.Count, d.Job, d.OtherJobs, d.SplitPrice)).ToList());
+    }
+
+    // Only a mage can be made today: the dummy never drops for him; a room without a mage drops no mage weapon. Crystals: each player rolls, the price splits.
+    [TestMethod]
+    public void ChaosZakumTable_DropsByTheRoomsJobs()
+    {
+        var table = new DropTable(ChaosZakum());
+        List<(int kind, int id, int count, long amount)> Roll(params int[] jobs) => table.Roll(new Random(4), 1m, 10, jobs);
+
+        var solo = Roll(StatTables.FirePoisonMage);
+        Assert.AreEqual(10, solo.Count(p => p.id == 1372073), "100% at the 10x drop rate");
+        Assert.IsFalse(solo.Any(p => p.id == ItemData.UnimplementedWeapon));
+        Assert.AreEqual(10, solo.Count(p => p.id == ItemData.WeeklyPowerCrystal));
+        Assert.IsTrue(solo.Where(p => p.id == ItemData.WeeklyPowerCrystal).All(p => p.amount == 81000000));
+        Assert.IsTrue(solo.Where(p => p.kind == DropKind.Item && p.id != ItemData.WeeklyPowerCrystal).All(p => p.amount == 0));
+
+        var two = Roll(StatTables.FirePoisonMage, StatTables.FirePoisonMage);
+        Assert.AreEqual(10, two.Count(p => p.id == 1372073), "equipment is one share for the room");
+        Assert.AreEqual(20, two.Count(p => p.id == ItemData.WeeklyPowerCrystal));
+        Assert.IsTrue(two.Where(p => p.id == ItemData.WeeklyPowerCrystal).All(p => p.amount == 40500000));
+
+        var warrior = Roll(100);
+        Assert.IsFalse(warrior.Any(p => p.id is 1372073 or 1372204 or 1382242));
+        Assert.IsTrue(warrior.Count(p => p.id == ItemData.UnimplementedWeapon) is 1 or 2, "15% at the 10x drop rate: one sure and a half one");
+    }
+
+    private static DropData ChaosZakum() => ServerAssets.LoadJson<DropData>(Path.Combine(AppContext.BaseDirectory, "..", "..", "..", "..", "drops", "8800102.json"))!;
 
     // Meso always pays exactly once, in range, with count 1.
     [TestMethod]

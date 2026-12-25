@@ -100,6 +100,34 @@ public class SetTests
         return set;
     }
 
+    // T-20261220213451: the Boss Accessory Set 462 from the exported assets (assets/set/462.json; run the export first): 36 item ids in 19 parts by name, and the
+    // three Chaos Zakum pieces (face, eye, belt) make the 3 piece tier.
+    [TestMethod]
+    public void BossAccessorySet_Has19Parts_AndTheZakumPiecesReachTheFirstTier()
+    {
+        var root = new DirectoryInfo(AppContext.BaseDirectory);
+        while (root != null && !File.Exists(Path.Combine(root.FullName, "drops", "8800102.json"))) root = root.Parent;
+        string file = Path.Combine(root!.FullName, "assets", "set", "462.json");
+        if (!File.Exists(file)) Assert.Inconclusive("needs exported assets (run: dotnet run --project MushTown.Exporter -- export)");
+        var set = System.Text.Json.JsonSerializer.Deserialize<SetData>(File.ReadAllText(file))!;
+
+        Assert.AreEqual(19, set.Parts.Count);
+        Assert.AreEqual(19, set.Parts.Select(p => p.Name).Distinct().Count());
+        Assert.AreEqual(36, set.Parts.Sum(p => p.Ids.Count));
+        CollectionAssert.AreEqual(new[] { 3, 5, 7, 9 }, set.Tiers.Select(t => t.Count).ToList());
+        Assert.AreEqual(10, set.Tiers[3].Effects.Single(e => e.Key == "bdR").Value);
+
+        var sets = new Dictionary<int, SetData> { [462] = set };
+        Assert.AreEqual(0, SetRules.Modifiers(sets, new[] { 1012478, 1022231, 1012828 }).Count(), "two of one name are one part");
+        var three = StatAggregator.Aggregate(SetRules.Modifiers(sets, new[] { 1012478, 1022231, 1132296 }));
+        Assert.AreEqual((10.0, 5.0, 5.0, 0.0), (three.Value(StatKey.INT), three.Value(StatKey.ATT), three.Value(StatKey.MATT), three.Value(StatKey.BOSS_PCT)));
+        Assert.AreEqual(5, three.Modifiers.Single(m => m.Key == StatKey.MAX_HP).Value);
+
+        var all = StatAggregator.Aggregate(SetRules.Modifiers(sets, set.Parts.Take(9).Select(p => p.Ids[0]).ToList()));
+        Assert.AreEqual(10, all.Value(StatKey.BOSS_PCT), "the 9 piece tier");
+        Assert.AreEqual("Boss Damage : +10%", SetRules.Line(set.Tiers[3].Effects.Single(e => e.Key == "bdR")));
+    }
+
     private static readonly int[] SixPieces = { 1004230, 1052800, 1072968, 1082609, 1372207, 1102719 };
 
     private static StatSnapshot WithSet(int pieces, int weapon = 1372207)

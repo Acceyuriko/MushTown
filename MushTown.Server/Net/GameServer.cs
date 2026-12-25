@@ -396,9 +396,9 @@ public sealed partial class GameServer : IDisposable
             OnPetPickup(id, BitConverter.ToInt32(payload, 1), BitConverter.ToSingle(payload, 5), BitConverter.ToSingle(payload, 9));
             return;
         }
-        if (payload[0] == Net.DropItem && payload.Length >= 12 && payload.Length == 12 + payload[10]) // the old DropItem without the trailing sacrifice flag is not accepted: host and joiners run one build
+        if (payload[0] == Net.DropItem && payload.Length >= 20 && payload.Length == 20 + payload[10]) // the old DropItem without the sacrifice flag and the price is not accepted: host and joiners run one build
         {
-            OnDropItem(id, BitConverter.ToInt32(payload, 1), BitConverter.ToInt32(payload, 5), DropBagRule.Name(payload[9]), payload[10] == 0 ? null : payload[11..(11 + payload[10])], payload[11 + payload[10]] != 0);
+            OnDropItem(id, BitConverter.ToInt32(payload, 1), BitConverter.ToInt32(payload, 5), DropBagRule.Name(payload[9]), payload[10] == 0 ? null : payload[11..(11 + payload[10])], payload[11 + payload[10]] != 0, BitConverter.ToInt64(payload, 12 + payload[10]));
             return;
         }
         if (payload[0] == Net.SkillCast && payload.Length == 9)

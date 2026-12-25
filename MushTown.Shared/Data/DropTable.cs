@@ -9,12 +9,14 @@ public sealed class DropTable : Component
     public DropData Def { get; }
     public DropTable(DropData def) { Def = def; } // dumb ctor
 
-    // One kill's payouts, in table order: (kind, item id, count, meso amount).
+    // One kill's payouts, in table order: (kind, item id, count, amount). Amount is the mesos of the meso pile, or the sell price of an item
+    // that carries its own (a SplitPrice row), else 0. jobs is one job per player in the boss room (null on a table without room rows).
     // The world lays them out as one row; the roll only decides what pays.
     // Every item, the Nodestone included, rolls at dropFactor (world DropRate x the killer's Drop%):
     // the Nodestone's old EXP-rate special case is gone (T-20261222110325).
-    public List<(int kind, int id, int count, long amount)> Roll(Random rng, decimal mesoFactor = 1m, double dropFactor = 1)
+    public List<(int kind, int id, int count, long amount)> Roll(Random rng, decimal mesoFactor = 1m, double dropFactor = 1, IReadOnlyList<int>? jobs = null)
     {
+        jobs ??= Array.Empty<int>();
         var list = new List<(int kind, int id, int count, long amount)>();
         long span = Def.MesoMax - Def.MesoMin + 1;
         long amount = Def.MesoMin + (span <= int.MaxValue
@@ -23,14 +25,20 @@ public sealed class DropTable : Component
         list.Add((DropKind.Mesos, 0, 1, RewardStats.Amount(amount * mesoFactor)));
         foreach (var d in Def.Items)
         {
-            double factor = dropFactor;
-            // Every item's drop follows Copies (T-20261221002830; the user's rule of 2026-12-19). A paid drop rolls its Times
-            // range like any other.
-            int pays = Copies((decimal)d.Chance * (decimal)factor, rng);
-            for (int n = 0; n < pays; n++)
+            if (d.Job != 0 && !jobs.Contains(d.Job)) continue;
+            if (d.OtherJobs && !jobs.Any(job => job != 0 && Def.Items.All(row => row.Job != job))) continue; // job 0 = no build from that player
+            int players = d.SplitPrice > 0 ? jobs.Count : 1;
+            for (int player = 0; player < players; player++)
             {
-                int times = d.TimesMax > d.Times ? rng.Next(d.Times, d.TimesMax + 1) : d.Times; // no random number is spent on a row with a fixed number of drops
-                for (int i = 0; i < times; i++) list.Add((DropKind.Item, d.Item, d.Count, 0));
+                long price = d.SplitPrice > 0 ? d.SplitPrice / jobs.Count : 0;
+                // Every item's drop follows Copies (T-20261221002830; the user's rule of 2026-12-19). A paid drop rolls its Times
+                // range like any other.
+                int pays = Copies((decimal)d.Chance * (decimal)dropFactor, rng);
+                for (int n = 0; n < pays; n++)
+                {
+                    int times = d.TimesMax > d.Times ? rng.Next(d.Times, d.TimesMax + 1) : d.Times; // no random number is spent on a row with a fixed number of drops
+                    for (int i = 0; i < times; i++) list.Add((DropKind.Item, d.Item, d.Count, price));
+                }
             }
         }
         return list;

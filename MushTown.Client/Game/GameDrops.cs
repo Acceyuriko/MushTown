@@ -173,16 +173,16 @@ public partial class MushTownGame
             string tab = DropBagRule.FromSource(gone?.Tab ?? "", _items[id]);
             var piece = gone?.Piece;
             var cashPiece = gone?.CashPiece;
-            bool added = cashPiece != null ? Inventory.AddCashPiece(chara, cashPiece) : Inventory.TakeIn(chara, tab, id, count, piece, _items, _rng);
+            bool added = cashPiece != null ? Inventory.AddCashPiece(chara, cashPiece) : Inventory.TakeIn(chara, tab, id, count, piece, _items, _rng, amount); // an item's amount is its own sell price
             if (!added)
             {
                 // A second pickup can arrive before the first bag update:
                 // put the item back on the ground instead of losing it.
-                if (_network.Client != null && _network.Client.Connected) _network.SendDropItem(id, count, tab, piece?.Enhance);
+                if (_network.Client != null && _network.Client.Connected) _network.SendDropItem(id, count, tab, piece?.Enhance, price: amount);
                 else if (_mapSession.Local != null)
                 {
                     if (cashPiece != null) DropCashToGround(cashPiece);
-                    else DropToGround(tab, id, count, piece);
+                    else DropToGround(tab, id, count, piece, amount);
                 }
                 return;
             }
@@ -340,9 +340,9 @@ public partial class MushTownGame
     // Altar sacrifices never come through here: a deliberate Eye drop starts an EyeThrow
     // instead (HudInventory.DropFromBag) and is judged on landing. A put-back of a pickup
     // the bag could not take lands again even inside the altar's box, unjudged.
-    private void DropToGround(string tab, int id, int count, EquipPiece? piece)
+    private void DropToGround(string tab, int id, int count, EquipPiece? piece, long price = 0)
     {
-        var drop = _mapSession.Local!.DropItem(_mapSession.Id, _mover.X, _mover.Y, tab, DropKind.Item, id, count, state: piece?.Enhance?.Encode()); // the state is for a replay after a map change
+        var drop = _mapSession.Local!.DropItem(_mapSession.Id, _mover.X, _mover.Y, tab, DropKind.Item, id, count, price, piece?.Enhance?.Encode()); // the state is for a replay after a map change
         DrainDrops(_mapSession.Local);
         _drops[drop.Uid].Piece = piece;
     }
@@ -393,6 +393,6 @@ public partial class MushTownGame
     {
         if (d.Kind == DropKind.Mesos) return true;
         if (ArcaneSymbol.AreaOf(d.Id) >= 0 || _items[d.Id].HonorExp > 0) return true;
-        return Inventory.CanAdd(chara, d.Tab, d.Id, d.Count);
+        return Inventory.CanAdd(chara, d.Tab, d.Id, d.Count, d.Amount);
     }
 }

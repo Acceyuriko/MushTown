@@ -481,7 +481,8 @@ public readonly record struct Build(
     int DotTimePct = 0,
     int DotFinalPct = 0,
     int Arc = 0, // the player's Arcane Power: the map's Arcane Force multiplier reads it (DamageChain.MapMultiplier)
-    PassiveValues Passives = default)
+    PassiveValues Passives = default,
+    int Job = 0) // the job id (0 = none sent): a boss drops the weapons of the jobs in its room
 {
     public int Passive(PassiveKey key) => Passives.Get(key);
 

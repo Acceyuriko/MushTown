@@ -1688,9 +1688,10 @@ public sealed class MobWorld
             {
                 // The boss body's death ends the fight (T-20261220213446): no grave (no
                 // five-minute rest and no replant — the body only ever comes back through
-                // the altar), and no ordinary drops (the boss loot is its own ticket).
+                // the altar). Its table rolls once, after the side platforms are down.
                 EndFight(fight);
                 if (_rooms.TryGetValue(m.Map, out var room)) room.LeftMs = BossRoomState.ClearedMs; // the boxes count the way out down
+                DropKill(m, rng, attacker, build);
                 return;
             }
             int armSlot = fight.ArmSlotOf(m.Uid);
@@ -1719,7 +1720,11 @@ public sealed class MobWorld
         var rates = Rates;
         decimal mesoFactor = rates.Meso * RewardStats.Factor(build, RewardStats.MesoPct) * heroicMeso;
         double dropFactor = rates.Drop * (double)RewardStats.Factor(build, RewardStats.DropPct);
-        var payouts = _assets.DropTable(m.MobId).Roll(rng, mesoFactor, dropFactor); // the Nodestone rolls at the drop factor like every item (T-20261222110325)
+        // The players in the map, one job each: a boss table drops by the room (DropItem.Job, OtherJobs, SplitPrice).
+        var jobs = new List<int>();
+        foreach (var p in _tickPlayers)
+            if (p.map == m.Map) jobs.Add(p.id == attacker ? build.Job : Players.TryGetBuild(p.id, out var member) ? member.Job : 0);
+        var payouts = _assets.DropTable(m.MobId).Roll(rng, mesoFactor, dropFactor, jobs); // the Nodestone rolls at the drop factor like every item (T-20261222110325)
         if (BonusDrops != null) payouts.AddRange(BonusDrops(m.MobId, attacker));
         // The Arcane Symbol of the map's area (T-20261114000523), under the same drop rule and drop multiplier as every item
         // (T-20261221002830); a kill can pay more than one, on the six Arcane River areas only.

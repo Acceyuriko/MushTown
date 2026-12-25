@@ -2,7 +2,8 @@ namespace MushTown.Shared;
 
 // Buy/sell math (per-keeper stocks live in shops/): buys at WZ price,
 // sells back anything in the bags at half (min 1); 0-price cash gear sells
-// for nothing. Worn gear never sells
+// for nothing. An item with its own price (Intense Power Crystal) sells at
+// that price (SellPriced). Worn gear never sells
 // (take it off first: the sell list shows bags only). The caller passes the
 // bag tab: cash and decoration gear do not live in the equip/use bags.
 public static class Shop
@@ -57,6 +58,14 @@ public static class Shop
     {
         if (chara.Mesos < price || !Inventory.AddCashPiece(chara, piece)) return false;
         chara.Mesos -= price;
+        return true;
+    }
+
+    // Sells from the ETC stack of that item and price, at that price in full (an item with its own price is not sold at half).
+    public static bool SellPriced(CharaSlot chara, int id, long price, int count)
+    {
+        if (count <= 0 || !Inventory.RemovePriced(chara, id, price, count)) return false;
+        chara.Mesos += price * count;
         return true;
     }
 

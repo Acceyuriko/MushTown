@@ -158,7 +158,7 @@ public class ShopBuybackTests
         using var game = TestGame.Loaded("cash-buyback-test.png", chara);
         TestGame.Get<Dictionary<int, ItemData>>(game, "_items")[pet] = new ItemData { ItemId = pet, Name = "Pet", Cash = true, Price = 100 };
         TestGame.Set(game, "_shopStock", new List<int>());
-        var rows = (List<(int id, int count, int uid)>)TestGame.Call(game, "ShopBagRows", 4)!;
+        var rows = (List<(int id, int count, int uid, long price, int cell)>)TestGame.Call(game, "ShopBagRows", 4)!;
         Assert.AreEqual(3, rows.Count(r => r.id == pet));
         TestGame.Get<Dictionary<int, NpcData>>(game, "_npcs")[0] = new NpcData { StandDelays = new() { 100 }, StandOrigins = new() { new Origin(0, 0) } };
         TestGame.Set(game, "_shopInvTab", 4);
@@ -191,7 +191,7 @@ public class ShopBuybackTests
         Assert.IsTrue(Inventory.Add(chara, "etc", ItemData.EyeOfFire, 1));
         using var game = TestGame.Loaded("shop-etc-test.png", chara);
         TestGame.Get<Dictionary<int, ItemData>>(game, "_items")[ItemData.EyeOfFire] = new ItemData { ItemId = ItemData.EyeOfFire, Name = "Eye of Fire" };
-        var rows = (List<(int id, int count, int uid)>)TestGame.Call(game, "ShopBagRows", 2)!;
+        var rows = (List<(int id, int count, int uid, long price, int cell)>)TestGame.Call(game, "ShopBagRows", 2)!;
         Assert.AreEqual(0, rows.Count);
     }
 

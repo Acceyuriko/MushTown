@@ -26,9 +26,9 @@ public sealed class SetTier
     public List<SetEffect> Effects { get; set; } = new();
 }
 
-// One line: the WZ field name (incPDD, nbdR, ...) and its number. The option
-// 60023 of the 5 and 6 piece tiers is read from ItemOption.img at export and
-// stored as ignoreTargetDEF.
+// One line: the WZ field name (incPDD, nbdR, ...) and its number. A tier's
+// Option is read from ItemOption.img at export: ignoreTargetDEF keeps its
+// name, incDAMr with boss=1 is stored as bdR.
 public sealed class SetEffect
 {
     public string Key { get; set; } = "";
@@ -73,6 +73,7 @@ public static class SetRules
             "incMHPr" => new[] { Rec(StatKey.MAX_HP, StatValueType.PERCENT, v) },
             "incMMPr" => new[] { Rec(StatKey.MAX_MP, StatValueType.PERCENT, v) },
             "nbdR" => new[] { Rec(StatKey.NORMAL_PCT, StatValueType.FLAT, v) },
+            "bdR" => new[] { Rec(StatKey.BOSS_PCT, StatValueType.FLAT, v) },
             "ignoreTargetDEF" => new[] { Rec(StatKey.IED_PCT, StatValueType.MULTIPLIER, 1.0 - v / 100.0) },
             "incMDD" or "incACC" or "incEVA" => Array.Empty<StatModifier>(),
             _ => throw new InvalidDataException($"set effect {e.Key} is not supported"), // the exporter refuses it too
@@ -99,6 +100,7 @@ public static class SetRules
         ["incMHPr"] = ("Max HP", true, false),
         ["incMMPr"] = ("Max MP", true, false),
         ["nbdR"] = ("Damage vs. Normal Monsters", true, true),
+        ["bdR"] = ("Boss Damage", true, true),
         ["ignoreTargetDEF"] = ("Ignore Enemy Defense", true, true),
     };
 

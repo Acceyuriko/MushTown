@@ -6,6 +6,8 @@ namespace MushTown.Shared;
 // with its own Uid and enhancement, and it never stacks. The functions below take the item id (SlotId, Count, Add, Remove) so the callers
 // that only know the kind keep working; the ones that must name one piece take its Uid (PieceAt, FindBagPiece, AddPiece, RemovePiece).
 // CASH keeps its ordinary stacks in CashBag; individual pets and pet equipment share CashOrder with the stacks and are recorded in CashPieces.
+// An ETC item that carries its own sell price (Intense Power Crystal) is not in EtcBag: PricedStacks holds one cell for each (item, price), with no
+// stack limit (the user's rule, T-20261220213451; WZ slotMax 1 is not followed).
 public static class Inventory
 {
     public const int Capacity = 128;
@@ -44,6 +46,40 @@ public static class Inventory
         if (chara.CashPieces?.FirstOrDefault(p => p.Uid == uid) is not { } piece) return false;
         chara.CashOrder![piece.Cell] = 0;
         chara.CashPieces.Remove(piece);
+        return true;
+    }
+
+    public static PricedStack? PricedAt(CharaSlot chara, string tab, int cell) =>
+        tab == "etc" ? chara.PricedStacks?.FirstOrDefault(s => s.Cell == cell) : null;
+
+    public static PricedStack? FindPriced(CharaSlot chara, int id, long price) =>
+        chara.PricedStacks?.FirstOrDefault(s => s.ItemId == id && s.Price == price);
+
+    // Joins the stack of the same price, else takes the first empty ETC cell. False when the tab has no room.
+    public static bool AddPriced(CharaSlot chara, int id, long price, int count)
+    {
+        if (!CanAdd(chara, "etc", id, count, price)) return false;
+        if (FindPriced(chara, id, price) is { } stack)
+        {
+            stack.Count += count;
+            return true;
+        }
+        var order = Order(chara, "etc");
+        int cell = order.IndexOf(0);
+        order[cell] = id;
+        (chara.PricedStacks ??= new List<PricedStack>()).Add(new PricedStack { Cell = cell, ItemId = id, Price = price, Count = count });
+        return true;
+    }
+
+    public static bool RemovePriced(CharaSlot chara, int id, long price, int count)
+    {
+        if (FindPriced(chara, id, price) is not { } stack || stack.Count < count) return false;
+        stack.Count -= count;
+        if (stack.Count == 0)
+        {
+            chara.EtcOrder![stack.Cell] = 0;
+            chara.PricedStacks!.Remove(stack);
+        }
         return true;
     }
 
@@ -107,7 +143,11 @@ public static class Inventory
     public static int Count(CharaSlot chara, string tab, int id) =>
         tab == "equip" ? Cells(chara).Count(p => p?.ItemId == id)
         : tab == "cash" && IsCashPiece(id) ? chara.CashPieces?.Count(p => p.ItemId == id) ?? 0
-        : Bag(chara, tab).GetValueOrDefault(id);
+        : Bag(chara, tab).GetValueOrDefault(id) + (tab == "etc" ? chara.PricedStacks?.Where(s => s.ItemId == id).Sum(s => s.Count) ?? 0 : 0);
+
+    // How many are in that cell (a priced stack has its own count).
+    public static int CountAt(CharaSlot chara, string tab, int cell) =>
+        PricedAt(chara, tab, cell)?.Count ?? Count(chara, tab, SlotId(chara, tab, cell));
 
     // Occupied cells of one tab, for the used/total line.
     public static int Used(CharaSlot chara, string tab) =>
@@ -181,8 +221,10 @@ public static class Inventory
     // Uid 0 (a Uid means something inside one character only): this character makes it a piece of its own with the same enhancement, so no default roll is
     // made for it (the sender's record would overwrite the roll at once). A drop that carries no piece (a monster drop) is made new, with the default
     // potential and flame when the defs are at hand. False when the tab has no room.
-    public static bool TakeIn(CharaSlot chara, string tab, int id, int count, EquipPiece? piece, IReadOnlyDictionary<int, ItemData>? items = null, Random? rng = null)
+    // price above 0 is the sell price the drop carries (AddPriced).
+    public static bool TakeIn(CharaSlot chara, string tab, int id, int count, EquipPiece? piece, IReadOnlyDictionary<int, ItemData>? items = null, Random? rng = null, long price = 0)
     {
+        if (price > 0) return AddPriced(chara, id, price, count);
         if (piece == null) return Add(chara, tab, id, count, items, rng);
         if (piece.Uid != 0) return AddPiece(chara, piece);
         if (!CanAdd(chara, tab, id, 1)) return false;
@@ -192,11 +234,12 @@ public static class Inventory
     }
 
     // Checks room before a caller charges money or takes a drop.
-    public static bool CanAdd(CharaSlot chara, string tab, int id, int count)
+    public static bool CanAdd(CharaSlot chara, string tab, int id, int count, long price = 0)
     {
         if (tab == "equip") return Used(chara, tab) + count <= Capacity;
         EnsureTab(chara, tab);
-        int cells = tab == "cash" && IsCashPiece(id) ? count : Bag(chara, tab).GetValueOrDefault(id) > 0 ? 0 : 1;
+        int cells = price > 0 ? FindPriced(chara, id, price) != null ? 0 : 1
+            : tab == "cash" && IsCashPiece(id) ? count : Bag(chara, tab).GetValueOrDefault(id) > 0 ? 0 : 1;
         return Used(chara, tab) + cells <= Capacity;
     }
 
@@ -235,6 +278,19 @@ public static class Inventory
                 (order[from], order[to]) = (order[to], order[from]);
                 if (fromPiece != null) fromPiece.Cell = to;
                 if (toPiece != null) toPiece.Cell = from;
+                return true;
+            }
+        }
+        if (tab == "etc")
+        {
+            var fromStack = PricedAt(chara, tab, from);
+            var toStack = PricedAt(chara, tab, to);
+            if (fromStack != null || toStack != null)
+            {
+                if (order[from] == 0) return false;
+                (order[from], order[to]) = (order[to], order[from]);
+                if (fromStack != null) fromStack.Cell = to;
+                if (toStack != null) toStack.Cell = from;
                 return true;
             }
         }
@@ -281,6 +337,18 @@ public static class Inventory
             {
                 order[i] = i < entries.Count ? entries[i].Id : 0;
                 if (i < entries.Count && entries[i].Piece is { } piece) piece.Cell = i;
+            }
+            return;
+        }
+        if (tab == "etc")
+        {
+            var entries = bag.Keys.Select(id => (Id: id, Stack: (PricedStack?)null))
+                .Concat((chara.PricedStacks ?? new List<PricedStack>()).Select(s => (Id: s.ItemId, Stack: (PricedStack?)s)))
+                .OrderBy(e => TypeRank(defs, e.Id)).ThenBy(e => e.Id).ThenBy(e => e.Stack?.Price ?? 0).ToList();
+            for (int i = 0; i < Capacity; i++)
+            {
+                order[i] = i < entries.Count ? entries[i].Id : 0;
+                if (i < entries.Count && entries[i].Stack is { } stack) stack.Cell = i;
             }
             return;
         }
@@ -344,6 +412,7 @@ public static class Inventory
         for (int i = 0; i < order.Count; i++)
         {
             if (tab == "cash" && CashPieceAt(chara, i) is { } piece) order[i] = piece.ItemId;
+            else if (PricedAt(chara, tab, i) is { } stack) order[i] = stack.ItemId;
             else if (order[i] > 0 && bag.GetValueOrDefault(order[i]) <= 0) order[i] = 0;
         }
         foreach (var (id, count) in bag)
@@ -354,4 +423,13 @@ public static class Inventory
         }
     }
 
+}
+
+// One ETC cell of an item that carries its own sell price (Inventory.AddPriced).
+public sealed class PricedStack
+{
+    public int Cell { get; set; }
+    public int ItemId { get; set; }
+    public long Price { get; set; }
+    public int Count { get; set; }
 }

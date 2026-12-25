@@ -208,7 +208,8 @@ public sealed class NetClient : IDisposable
     // sacrifice marks the player's own bag drop: only a flagged drop may feed the altar
     // judge on the server. A put-back (a pickup the bag could not take, sent back to the
     // ground) leaves it false, so it lands as an ordinary drop even inside the altar box.
-    public bool SendDropItem(int itemId, int count, string tab, EquipEnhance? enhance = null, bool sacrifice = false)
+    // price is the sell price an item carries (Intense Power Crystal; 0 = none): it stays with the drop.
+    public bool SendDropItem(int itemId, int count, string tab, EquipEnhance? enhance = null, bool sacrifice = false, long price = 0)
     {
         if (!Connected) return false;
         var state = enhance?.Encode();
@@ -220,6 +221,7 @@ public sealed class NetClient : IDisposable
             w.Write((byte)(state?.Length ?? 0));
             if (state != null) w.Write(state);
             w.Write((byte)(sacrifice ? 1 : 0));
+            w.Write(price);
         }));
     }
 
@@ -230,7 +232,7 @@ public sealed class NetClient : IDisposable
     {
         if (!Connected) return false;
         var (high, low) = Net.SplitDropAmount(amount);
-        return SendFrame(Net.Encode(Net.DropItem, w => { w.Write(high); w.Write(low); w.Write(DropBagRule.Code("")); w.Write((byte)0); w.Write((byte)0); }));
+        return SendFrame(Net.Encode(Net.DropItem, w => { w.Write(high); w.Write(low); w.Write(DropBagRule.Code("")); w.Write((byte)0); w.Write((byte)0); w.Write(0L); }));
     }
 
     // Our look, so peers draw our skin, hair, face and worn pieces (sent on

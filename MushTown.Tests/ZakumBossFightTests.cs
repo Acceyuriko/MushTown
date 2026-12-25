@@ -7,7 +7,7 @@ namespace MushTown.Tests;
 // 8800102 body (56.7B, one pool) into the map; the fight's stages are: 1 opening,
 // 2 = all eight arms down while the body is above 20%, 3 = the body at or below
 // 20%. A stage change never resets the HP. The body's death ends the fight: no
-// grave, no ordinary drops, and the altar stays used until the room closes (one boss per room).
+// grave, its drop table rolls once (T-20261220213451), and the altar stays used until the room closes (one boss per room).
 [TestClass]
 public sealed class ZakumBossFightTests
 {
@@ -397,7 +397,7 @@ public sealed class ZakumBossFightTests
 
     // The world turns the body's HP into the stage (at 20% the clients hear
     // stage 3, HP untouched), and the body's death ends everything: no grave
-    // replant, no drops, altar still used, stage 0 told.
+    // replant, one roll of its drops, altar still used, stage 0 told.
     [TestMethod]
     public void Fight_Stage3At20_ThenDeathEndsIt()
     {
@@ -423,13 +423,42 @@ public sealed class ZakumBossFightTests
         Assert.IsTrue(hits.Any(h => h.Uid == spawn.Uid && h.HpLeft == 0), "the blow kills the body");
         Assert.IsNull(world.FightOf(Battle), "the fight is over");
         Assert.IsTrue(world.AltarSummoned(Battle), "the body's death does not free the altar");
-        Assert.AreEqual(0, world.DropsOn(Battle).Count, "the body drops nothing ordinary");
+        Assert.AreEqual(1, world.DropsOn(Battle).Count(d => d.Kind == DropKind.Mesos), "the body's table rolls once");
         Assert.AreEqual(0, world.MobsOn(Battle).Count, "the body is gone, not resting");
         CollectionAssert.Contains(world.Events.Take<BossStateEvent>(), new BossStateEvent(Battle, Body, 0));
 
         for (int i = 0; i < 30; i++) world.Tick(100, new()); // past any short grave: nothing re-plants
         Assert.AreEqual(0, world.MobsOn(Battle).Count, "no grave, no replant: the altar alone brings it back");
 
+    }
+
+    // T-20261220213451: the body's table drops by the room. A warrior (job 100) and a mage stand in the map, a third player is elsewhere: the mage weapon row and the
+    // dummy row both pay, and each of the two in the room gets his own crystals, sold at 81,000,000 / 2 each. Summons die first and drop nothing.
+    [TestMethod]
+    public void BodyDeath_RollsItsTableOnce_ByTheRoomsPlayers()
+    {
+        using var assets = ZakumAssets();
+        foreach (int id in new[] { 1372204, ItemData.UnimplementedWeapon, ItemData.WeeklyPowerCrystal }) assets.AddItem(id);
+        assets.AddDrops(Body, $$"""
+            [{"Item":1372204,"Chance":1,"Count":1,"Job":210},{"Item":1302312,"Chance":1,"Count":1,"OtherJobs":true},
+             {"Item":{{ItemData.WeeklyPowerCrystal}},"Chance":1,"Count":1,"SplitPrice":81000000}]
+            """, 3600, 7200);
+        var (world, body) = ArrivedFight(assets);
+        for (int id = 8800103; id <= 8800110; id++)
+            KillAt(world, world.Lives.Single(m => m.MobId == id));
+        world.Players.SetBuild(2, Progression.Beginner with { Job = 100 });
+        world.Tick(100, new() { (0, Battle, -900, 86), (2, Battle, -900, 86), (3, 1, 0, 0) });
+        Assert.AreEqual(0, world.DropsOn(Battle).Count, "arms and summons drop nothing");
+
+        body.Hp = 1;
+        world.Strike(Battle, body.X, body.Y, body.X >= 10, new Random(3), Progression.Beginner with { Job = StatTables.FirePoisonMage }, attacker: 0);
+        var drops = world.DropsOn(Battle);
+        Assert.AreEqual(1, drops.Count(d => d.Kind == DropKind.Mesos));
+        Assert.AreEqual(10, drops.Count(d => d.Id == 1372204), "one row, 100% at the 10x drop rate");
+        Assert.AreEqual(10, drops.Count(d => d.Id == 1302312), "the warrior's weapon is not made: the dummy row pays");
+        var crystals = drops.Where(d => d.Id == ItemData.WeeklyPowerCrystal).ToList();
+        Assert.AreEqual(20, crystals.Count, "10 for each of the two players in the room");
+        Assert.IsTrue(crystals.All(d => d.Count == 1 && d.Amount == 40500000));
     }
 
     // One arm dies: its petrified regen stands in its place (no grave, no drops),
@@ -1495,6 +1524,7 @@ public sealed class ZakumBossFightTests
         Assert.IsTrue(a.SendDropItem(ItemData.EyeOfFire, 1, "etc", sacrifice: true));
 
         var drop = WaitDrop(a);
+        while (drop.Id != ItemData.EyeOfFire) drop = WaitDrop(a); // the body's own drops come first
         Assert.IsTrue(drop.Spawn);
         Assert.AreEqual(ItemData.EyeOfFire, drop.Id);
         lock (mobLock) Assert.IsNull(mobs.FightOf(Battle), "no second boss");

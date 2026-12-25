@@ -94,6 +94,7 @@ public sealed class DropBagTests
     {
         Assert.AreEqual("equip", DropBagRule.ForMonster(new ItemData { Slot = "Wp" }));
         Assert.AreEqual("use", DropBagRule.ForMonster(new ItemData()));
+        Assert.AreEqual("etc", DropBagRule.ForMonster(new ItemData { ItemId = ItemData.WeeklyPowerCrystal }));
     }
 
     [TestMethod]

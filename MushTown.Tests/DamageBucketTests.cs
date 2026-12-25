@@ -272,8 +272,8 @@ public partial class FirePoisonCombatTests
         Assert.AreEqual(0.5 * 1.15, Damage.SkillResult(0.5, 1.0, 0.1, Mage with { IgnoreElemPct = 15 }, 100, 200, "S2", AttackElement.Poison).ElementMultiplier, 1e-9);
     }
 
-    // Equipment: one piece that carries every field EquipModifiers reads. The records are the stats, HP/MP, DEF, attack, magic attack, speed, jump, Arcane Power and Sacred Power;
-    // none of them is a damage bucket (DAMAGE, FINAL, BOSS, NORMAL, STATUS, IED) or a crit key. Gear has no damage line in WZ.
+    // Equipment: one piece that carries every field EquipModifiers reads. The records are the stats, HP/MP (flat and percent), DEF, attack, magic attack, speed, jump,
+    // Arcane Power, Sacred Power and boss damage; only boss damage (WZ bdR, the Zakum staff and wand) is a damage bucket, and none is a crit key.
     [TestMethod]
     public void Equipment_EveryField_WritesNoDamageBucket()
     {
@@ -297,27 +297,32 @@ public partial class FirePoisonCombatTests
             Eva = 10, // shown only: no record
             Arc = 20,
             Aut = 10,
+            MaxHpPct = 11,
+            MaxMpPct = 12,
+            BossPct = 30,
         };
         var mods = ItemData.EquipModifiers(new List<int> { 1 }, new Dictionary<int, ItemData> { [1] = piece }).ToList();
-        var expected = new Dictionary<StatKey, double>
+        var expected = new (StatKey, StatValueType, double)[]
         {
-            [StatKey.STR] = 1,
-            [StatKey.DEX] = 2,
-            [StatKey.INT] = 3,
-            [StatKey.LUK] = 4,
-            [StatKey.ATT] = 50,
-            [StatKey.MATT] = 60,
-            [StatKey.DEF] = 7,
-            [StatKey.MAX_HP] = 80,
-            [StatKey.MAX_MP] = 90,
-            [StatKey.SPEED] = 5,
-            [StatKey.JUMP] = 6,
-            [StatKey.ARCANE_POWER] = 20,
-            [StatKey.SACRED_POWER] = 10,
+            (StatKey.STR, StatValueType.FLAT, 1),
+            (StatKey.DEX, StatValueType.FLAT, 2),
+            (StatKey.INT, StatValueType.FLAT, 3),
+            (StatKey.LUK, StatValueType.FLAT, 4),
+            (StatKey.ATT, StatValueType.FLAT, 50),
+            (StatKey.MATT, StatValueType.FLAT, 60),
+            (StatKey.DEF, StatValueType.FLAT, 7),
+            (StatKey.MAX_HP, StatValueType.FLAT, 80),
+            (StatKey.MAX_MP, StatValueType.FLAT, 90),
+            (StatKey.MAX_HP, StatValueType.PERCENT, 11),
+            (StatKey.MAX_MP, StatValueType.PERCENT, 12),
+            (StatKey.BOSS_PCT, StatValueType.FLAT, 30),
+            (StatKey.SPEED, StatValueType.PERCENT, 5),
+            (StatKey.JUMP, StatValueType.PERCENT, 6),
+            (StatKey.ARCANE_POWER, StatValueType.FLAT, 20),
+            (StatKey.SACRED_POWER, StatValueType.FLAT, 10),
         };
-        CollectionAssert.AreEquivalent(expected.Keys.ToList(), mods.Select(m => m.Key).ToList());
-        foreach (var m in mods) Assert.AreEqual(expected[m.Key], m.Value, m.Key.ToString());
-        Assert.IsFalse(mods.Any(m => DamageKeys.Contains(m.Key) || m.Key == StatKey.CRIT_RATE || m.Key == StatKey.CRIT_DAMAGE));
+        CollectionAssert.AreEquivalent(expected, mods.Select(m => (m.Key, m.Type, m.Value)).ToArray());
+        Assert.IsFalse(mods.Any(m => (DamageKeys.Contains(m.Key) && m.Key != StatKey.BOSS_PCT) || m.Key == StatKey.CRIT_RATE || m.Key == StatKey.CRIT_DAMAGE));
     }
 
     // Set lines: every effect name found in the exported sets (assets/set/*.json): its record and bucket. "Damage vs. Normal Monsters" is the NORMAL

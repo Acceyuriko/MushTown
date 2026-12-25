@@ -278,6 +278,7 @@ public static class Net
             w.Write(key.Name);
             w.Write(value);
         }
+        w.Write(build.Job);
     }
 
     public static Build ReadBuild(BinaryReader r)
@@ -297,8 +298,9 @@ public static class Net
             string name = r.ReadString();
             items.Add((new PassiveKey(skill, name), r.ReadInt32()));
         }
+        int job = r.ReadInt32();
         return new Build(str, dex, weaponAtk, dmgPct, critPct, bossPct, normalPct, finalDamagePct, critDamage, iedPct, level, weaponType, skillMasteryPct, ignoreElemPct, magicDmgPct, dotTimePct, dotFinalPct, arc,
-            PassiveValues.From(items));
+            PassiveValues.From(items), job);
     }
 
     // The PetState body, without a player id: the owner writes it, the server reads it, prepends the id and relays it. Pet ids are item ids (the pet), gear 0 = none.

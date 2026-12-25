@@ -38,7 +38,7 @@ internal sealed class NetworkSession : Component
     internal void SendSkillCast(int skill, int pct) => Client?.SendSkillCast(skill, pct);
     internal void SendPickup(int uid) => Client?.SendPickup(uid);
     internal void SendPetPickup(int uid, float petX, float petY) => Client?.SendPetPickup(uid, petX, petY);
-    internal bool SendDropItem(int itemId, int count, string tab, EquipEnhance? enhance = null, bool sacrifice = false) => Client!.SendDropItem(itemId, count, tab, enhance, sacrifice);
+    internal bool SendDropItem(int itemId, int count, string tab, EquipEnhance? enhance = null, bool sacrifice = false, long price = 0) => Client!.SendDropItem(itemId, count, tab, enhance, sacrifice, price);
     internal bool SendDropMesos(long amount) => Client!.SendDropMesos(amount);
     internal void SendAppearance(CharaSlot chara) => Client?.SendAppearance(chara);
     internal void SendPetState(int warp, IReadOnlyList<PetStateEntry> pets) => Client?.SendPetState(warp, pets);

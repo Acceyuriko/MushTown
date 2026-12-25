@@ -11,7 +11,8 @@ public readonly record struct StatRow(string Label, bool Percent, int Base, int 
 
 // The stat rows of one piece, in tooltip order. The names and the first rows follow the reference picture (equip-tooltip-reference-gms.png):
 // STR, DEX, INT, LUK, Attack Power, Magic ATT, Defense, Speed. The stats the picture does not show come after them, in this order: Max HP,
-// Max MP, Magic Defense, Accuracy, Avoidability, Jump (the order and the names are UNVERIFIED). Then Boss Damage and Damage, then a row per other percent flame line.
+// Max MP, Magic Defense, Accuracy, Avoidability, Jump (the order and the names are UNVERIFIED). Then the item's own Max HP % and Max MP %, then Boss Damage
+// (the item's own and the flame's) and Damage, then a row per other percent flame line.
 // A row is there when any of its three parts is not 0. A piece that was never enhanced (Enhance null) reads 0 stars and no lines.
 // The star part is StarForce.Modifiers, the same records the stat snapshot adds, so the tooltip and the panel agree.
 public static class EquipStatRows
@@ -49,8 +50,10 @@ public static class EquipStatRows
             int s = star.GetValueOrDefault(key), f = flame.GetValueOrDefault(key);
             if (baseValue != 0 || s != 0 || f != 0) rows.Add(new StatRow(label, false, baseValue, s, f));
         }
-        foreach (var key in new[] { StatKey.BOSS_PCT, StatKey.DAMAGE_PCT })
-            if (flame.GetValueOrDefault(key) is var points and not 0) rows.Add(new StatRow(Name(key), true, 0, 0, points));
+        if (item.MaxHpPct != 0) rows.Add(new StatRow(Name(StatKey.MAX_HP), true, item.MaxHpPct, 0, 0));
+        if (item.MaxMpPct != 0) rows.Add(new StatRow(Name(StatKey.MAX_MP), true, item.MaxMpPct, 0, 0));
+        foreach (var (key, own) in new[] { (StatKey.BOSS_PCT, item.BossPct), (StatKey.DAMAGE_PCT, 0) })
+            if (own != 0 || flame.GetValueOrDefault(key) != 0) rows.Add(new StatRow(Name(key), true, own, 0, flame.GetValueOrDefault(key)));
         foreach (var (key, value) in pctFlame)
             rows.Add(new StatRow(EnhanceText.Name(key), true, 0, 0, value));
         return rows;

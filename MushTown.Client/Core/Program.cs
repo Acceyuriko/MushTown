@@ -233,7 +233,7 @@ CultureInfo.CurrentCulture = CultureInfo.InvariantCulture;
 // don't: the demo must not die mid-pose). Game shots only.
 // A shot of a boss battle map (--map 280030000) shows its timer and death count boxes: the time starts at 20 minutes and runs with the
 // world (--aiticks 6530 gives 9:07), and --deaths <0..5> sets the death count (default 5). --bosskill summons the boss body and it dies:
-// the timer then shows the 5 minutes before the room sends everyone out. --bosscharge <ms> (T-20261222220536) runs the real stage 2: the body arrives, all eight arms
+// the timer then shows the 5 minutes before the room sends everyone out. The body's drops fall (--job 210: the Magician weapons too). --bosscharge <ms> (T-20261222220536) runs the real stage 2: the body arrives, all eight arms
 // are slain and ms pass from the start of the first Area Explosion charge (the body charges, ten statues step out, two arms grow back with half HP, the side platforms stand until
 // 18000, the explosion at 19980 with its 99% and stun, the next charge at 35000 with ten more statues; the console prints what stands; --at <x>[,<y>] moves the player there once
 // the charge has started, and the flying statues follow him). --bossbody <slam|safe|rocks|dive>:<ms> (T-20261222220534) runs the real stage 3 (the body at 20% HP, the arms let go)
@@ -269,7 +269,11 @@ CultureInfo.CurrentCulture = CultureInfo.InvariantCulture;
 // poses a storage cell picked up in hand, damageskinsdeleted the page after that
 // cell is deleted and damageskinsask its delete question; --screen dec opens
 // only the inventory DEC tab; --screen etc opens the inventory ETC tab with
-// one Eye of Fire (T-20261220182937). --screen dropqty opens the inventory
+// one Eye of Fire (T-20261220182937); a shot
+// named etc-crystal* adds two stacks of the weekly crystal of different prices
+// (also --screen shop --talk <keeper> with "crystal" in the name: the sell rows).
+// --screen inv on a shot named inv-zakum* wears the Chaos Zakum face, eye and
+// belt and puts its other drops in the bag (hover them for their tips). --screen dropqty opens the inventory
 // with five potions held and the drop quantity popup; dropqtymax fills MAX.
 // Anything else is a mistake, not something to ignore.
 // --screen enhance opens the equipment enhancement window (the official Enchant.img shell): Star Force by default, and
@@ -608,7 +612,7 @@ if (shot.VLevel >= 0 && shot.Screen is not ("skill" or "skillscroll") && shot.Sk
 if (shot.CLevel >= 0 && shot.Screen is not ("skill" or "skillscroll" or "vmatrix" or "stat" or "stat2" or "stat200") && shot.Skill == 0 && shot.Blink == null && !shot.Rope) ok = false; // --clevel rides with the skill window, the vmatrix screen, the stat window or a --skill/--blink/--rope pose
 if (shot.BLevel >= 0 && shot.Screen is not ("skill" or "skillscroll" or "vmatrix") && shot.Skill == 0) ok = false; // --blevel rides with the skill window, the vmatrix screen or a --skill pose
 if (shot.Talk != 0 && shot.Screen is not ("talk" or "shop" or "shopscroll" or "shopnotice")) ok = false; // --talk rides only with the talk/shop screens
-if (shot.Job != 0 && shot.Screen is not ("job" or "job2" or "setup" or "stat" or "stat2" or "stat200" or "skill" or "skillscroll" or "keyskills") && !(shot.Screen == null && (shot.Hit || shot.Skill != 0 || shot.Hurt || shot.Teleport != null || shot.ManaWave != null || shot.Blink != null || shot.Rope || shot.Mark > 0 || shot.Drain >= 0 || shot.Aim > 0 || shot.Timers >= 0 || shot.BossMob != 0 || shot.BossBody != null))) ok = false; // --job rides only with the job screens, the stat window, the skill window (also scrolled to its end), the key window with skills and the game poses (--hit, --skill, --hurt, --teleport, --manawave, --blink, --rope, --mark, --drain, --aim, --timers, --bossmob, --bossbody)
+if (shot.Job != 0 && shot.Screen is not ("job" or "job2" or "setup" or "stat" or "stat2" or "stat200" or "skill" or "skillscroll" or "keyskills") && !(shot.Screen == null && (shot.Hit || shot.Skill != 0 || shot.Hurt || shot.Teleport != null || shot.ManaWave != null || shot.Blink != null || shot.Rope || shot.Mark > 0 || shot.Drain >= 0 || shot.Aim > 0 || shot.Timers >= 0 || shot.BossMob != 0 || shot.BossBody != null || shot.BossKill))) ok = false; // --job rides only with the job screens, the stat window, the skill window (also scrolled to its end), the key window with skills and the game poses (--hit, --skill, --hurt, --teleport, --manawave, --blink, --rope, --mark, --drain, --aim, --timers, --bossmob, --bossbody, --bosskill)
 if (shot.Screen == "talk" && shot.Talk == 0) ok = false; // the talk screen needs its NPC
 if ((shot.Screen is "shop" or "shopscroll" or "shopnotice") && shot.Talk == 0) ok = false; // the shop screens need their keeper
 if (shot.Travel != 0 && shot.Screen is not (null or "worldmap" or "worldmapsearch" or "worldmapask" or "worldmapcombo" or "worldmapworld" or "worldmapmaps" or "worldmaproot" or "minimap" or "minimapbig" or "minimapnpc" or "minimapfilter")) ok = false; // --travel needs the game, the world map or the minimap

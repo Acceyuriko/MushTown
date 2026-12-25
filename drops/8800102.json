@@ -1,6 +1,26 @@
 {
   "MobId": 8800102,
-  "MesoMin": 0,
-  "MesoMax": 0,
-  "Items": []
+  "MesoMin": 3600,
+  "MesoMax": 7200,
+  "Items": [
+    { "Item": 1372073, "Chance": 1, "Count": 1, "Job": 210 },
+    { "Item": 1372204, "Chance": 0.15, "Count": 1, "Job": 210 },
+    { "Item": 1382242, "Chance": 0.15, "Count": 1, "Job": 210 },
+    { "Item": 1302312, "Chance": 0.15, "Count": 1, "OtherJobs": true },
+    { "Item": 1003112, "Chance": 1, "Count": 1 },
+    { "Item": 1003112, "Chance": 0.8, "Count": 1 },
+    { "Item": 1003112, "Chance": 0.6, "Count": 1 },
+    { "Item": 1022231, "Chance": 0.5, "Count": 1 },
+    { "Item": 1012478, "Chance": 0.5, "Count": 1 },
+    { "Item": 1004637, "Chance": 0.05, "Count": 1 },
+    { "Item": 1102871, "Chance": 0.05, "Count": 1 },
+    { "Item": 1132296, "Chance": 0.05, "Count": 1 },
+    { "Item": 2433103, "Chance": 1, "Count": 1 },
+    { "Item": 2433103, "Chance": 1, "Count": 1 },
+    { "Item": 2433103, "Chance": 1, "Count": 1 },
+    { "Item": 2433103, "Chance": 1, "Count": 1 },
+    { "Item": 2433103, "Chance": 0.01, "Count": 1 },
+    { "Item": 2000005, "Chance": 1, "Count": 35 },
+    { "Item": 4001928, "Chance": 1, "Count": 1, "SplitPrice": 81000000 }
+  ]
 }

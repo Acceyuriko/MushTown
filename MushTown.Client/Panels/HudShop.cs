@@ -31,6 +31,7 @@ public partial class MushTownGame
     private bool _shopQtySelling;
     private bool _shopQtyBack; // the popup buys back a sold row (the row's own count is the cap)
     private string _shopQtyTab = ""; // the bag the sold row came from
+    private long _shopQtyPrice; // the own price of the stack being sold (0 = an ordinary item)
     private readonly TextField _shopQtyField = new(_shopLay) { DigitsOnly = true, Limit = 10 };
     private int _shopWheel; // the last wheel value the shop saw
     private readonly Dictionary<int, ShopBuybackList> _shopBuybacks = new();
@@ -72,35 +73,41 @@ public partial class MushTownGame
     }
 
     // The right list's rows. A stack has one row per item id (uid 0); each equipment or CASH piece has one row (count 1, its Uid).
-    private List<(int id, int count, int uid)> ShopBagRows(int tab)
+    // The ETC tab lists only the stacks with their own price, one row each (cell says which).
+    private List<(int id, int count, int uid, long price, int cell)> ShopBagRows(int tab)
     {
-        var rows = new List<(int, int, int)>();
+        var rows = new List<(int, int, int, long, int)>();
         var chara = _save?.Slots[_slot];
         if (chara == null) return rows;
         string kind = TabKind(tab);
         if (kind == "") return rows;
-        if (kind == "etc") return rows; // ETC items are not traded
+        if (kind == "etc") // ordinary ETC items are not traded
+        {
+            foreach (var stack in (chara.PricedStacks ?? new List<PricedStack>()).OrderBy(s => s.Cell))
+                if (_items.ContainsKey(stack.ItemId)) rows.Add((stack.ItemId, stack.Count, 0, stack.Price, stack.Cell));
+            return rows;
+        }
         if (kind is "cash" or "dec")
         {
             var bag = kind == "cash" ? chara.CashBag : chara.DecBag;
             if (bag != null)
                 foreach (var (id, count) in bag.OrderBy(kv => kv.Key))
-                    if (count > 0 && _items.ContainsKey(id)) rows.Add((id, count, 0));
+                    if (count > 0 && _items.ContainsKey(id)) rows.Add((id, count, 0, 0, 0));
             if (kind == "cash" && chara.CashPieces != null)
                 foreach (var piece in chara.CashPieces.OrderBy(p => p.Cell))
-                    if (_items.ContainsKey(piece.ItemId)) rows.Add((piece.ItemId, 1, piece.Uid));
+                    if (_items.ContainsKey(piece.ItemId)) rows.Add((piece.ItemId, 1, piece.Uid, 0, 0));
             return rows;
         }
         if (kind == "equip")
         {
             foreach (var piece in chara.GearBag ?? new List<EquipPiece?>())
-                if (piece != null && !piece.IsTrace && _items.ContainsKey(piece.ItemId)) rows.Add((piece.ItemId, 1, piece.Uid)); // a trace cannot be sold: no row
+                if (piece != null && !piece.IsTrace && _items.ContainsKey(piece.ItemId)) rows.Add((piece.ItemId, 1, piece.Uid, 0, 0)); // a trace cannot be sold: no row
             return rows;
         }
         foreach (int id in _potions)
         {
             int n = Inventory.Count(chara, kind, id);
-            if (n > 0) rows.Add((id, n, 0));
+            if (n > 0) rows.Add((id, n, 0, 0, 0));
         }
         return rows;
     }
@@ -249,8 +256,9 @@ public partial class MushTownGame
 
     // Double-click on a stock or bag row opens the shared quantity popup. The
     // field starts at 1 and is already focused; Enter confirms, Escape closes.
-    private void OpenQuantityPopup(bool selling, int id, string tab = "", bool back = false)
+    private void OpenQuantityPopup(bool selling, int id, string tab = "", bool back = false, long price = 0)
     {
+        _shopQtyPrice = price;
         _shopQtyId = id;
         _shopQtySelling = selling;
         _shopQtyBack = back;
@@ -310,7 +318,7 @@ public partial class MushTownGame
 
     // The field always shows the number that will be bought or sold: at least
     // 1, at most the cap.
-    private int ShopQuantityMax() => _shopQtySelling ? ShopBagCount(_shopQtyTab, _shopQtyId)
+    private int ShopQuantityMax() => _shopQtySelling ? _shopQtyPrice > 0 ? PricedCount(_shopQtyId, _shopQtyPrice) : ShopBagCount(_shopQtyTab, _shopQtyId)
         : _shopQtyBack ? ShopBuyback().Rows.First(r => r.id == _shopQtyId && r.tab == _shopQtyTab && r.piece == null && r.cashPiece == null).count
         : MaxBuyQuantity;
 
@@ -363,6 +371,8 @@ public partial class MushTownGame
         return chara == null ? 0 : Inventory.Count(chara, tab, id);
     }
 
+    private int PricedCount(int id, long price) => _save?.Slots[_slot] is { } chara ? Inventory.FindPriced(chara, id, price)?.Count ?? 0 : 0;
+
     private void ConfirmSell()
     {
         if (!SellToShop(_shopQtyId, ShopQuantityCount(), _shopQtyTab)) return;
@@ -374,10 +384,18 @@ public partial class MushTownGame
         var chara = _save?.Slots[_slot];
         if (chara == null) return false;
         var def = _items[id];
-        if (!Shop.Sell(chara, id, def.Price, tab, count)) return false;
-        ShopBuyback().Add(id, count, tab);
+        if (_shopQtyPrice > 0)
+        {
+            // No buy-back row: the WZ says such an item cannot be bought again (info/npcShopCanNotRepurchase).
+            if (!Shop.SellPriced(chara, id, _shopQtyPrice, count)) return false;
+        }
+        else
+        {
+            if (!Shop.Sell(chara, id, def.Price, tab, count)) return false;
+            ShopBuyback().Add(id, count, tab);
+        }
         ShopClampScroll();
-        LogEvent($"sold {def.Name} x{count} for {(long)Shop.SellPrice(def.Price) * count:#,##0} mesos");
+        LogEvent($"sold {def.Name} x{count} for {(_shopQtyPrice > 0 ? _shopQtyPrice : Shop.SellPrice(def.Price)) * count:#,##0} mesos");
         return true;
     }
 
@@ -473,7 +491,7 @@ public partial class MushTownGame
     private string ShopSceneKey()
     {
         string bag = string.Join("/", Enumerable.Range(0, 6).Select(tab =>
-            string.Join("|", ShopBagRows(tab).Select(r => $"{r.id}:{r.count}:{r.uid}"))));
+            string.Join("|", ShopBagRows(tab).Select(r => $"{r.id}:{r.count}:{r.uid}:{r.price}:{r.cell}"))));
         string buyback = string.Join("|", ShopBuyback().Rows.Select(r => $"{r.id}:{r.count}:{r.tab}:{r.piece?.Uid}:{r.cashPiece?.Uid}"));
         return $"{_shopTab}:{_shopInvTab}:{ShopNpc()}:{_shopNotice}:{_shopQtyId}:{_shopQtySelling}:{_shopQtyBack}:{_shopStock?.Count}|{bag}|{buyback}";
     }
@@ -670,12 +688,13 @@ public partial class MushTownGame
         if (bag.Count == 0) body.AddChild(ShopEmptyRow(ShopInvRowRect(0)));
         for (int i = 0; i < bag.Count; i++)
         {
-            var (id, count, uid) = bag[i];
+            var (id, count, uid, price, cell) = bag[i];
             var def = _items[id];
             var piece = uid == 0 || kind != "equip" ? null : _save?.Slots[_slot] is { } chara ? Inventory.FindBagPiece(chara, uid) : null;
-            body.AddChild(ShopScrollRow(ShopRow(ShopInvRowRect(0), true, id, uid != 0 ? uid : id, def.Name, count,
-                $"{Shop.SellPrice(def.Price):#,##0}", "shopinvsell" + i, "",
-                () => { if (uid != 0 && kind == "cash") SellCashPieceToShop(uid); else if (uid != 0) SellPieceToShop(uid); else OpenQuantityPopup(true, id, kind); }, piece), i, true));
+            // Two priced stacks of one item are two rows: such a row is selected by its cell (negative, so it never meets an item id or a Uid).
+            body.AddChild(ShopScrollRow(ShopRow(ShopInvRowRect(0), true, id, price > 0 ? -1 - cell : uid != 0 ? uid : id, def.Name, count,
+                $"{(price > 0 ? price : Shop.SellPrice(def.Price)):#,##0}", "shopinvsell" + i, "",
+                () => { if (uid != 0 && kind == "cash") SellCashPieceToShop(uid); else if (uid != 0) SellPieceToShop(uid); else OpenQuantityPopup(true, id, kind, price: price); }, piece), i, true));
         }
         body.AddChild(ShopScrollBar(true));
 

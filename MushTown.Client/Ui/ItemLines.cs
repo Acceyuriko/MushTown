@@ -51,6 +51,9 @@ public static class ItemLines
         if (data.Luk != 0) lines.Add($"LUK +{data.Luk}");
         if (data.MaxHp != 0) lines.Add($"Max HP +{data.MaxHp}");
         if (data.MaxMp != 0) lines.Add($"Max MP +{data.MaxMp}");
+        if (data.MaxHpPct != 0) lines.Add($"Max HP +{data.MaxHpPct}%");
+        if (data.MaxMpPct != 0) lines.Add($"Max MP +{data.MaxMpPct}%");
+        if (data.BossPct != 0) lines.Add($"Boss Damage +{data.BossPct}%");
         if (data.Acc != 0) lines.Add($"Accuracy +{data.Acc}");
         if (data.Eva != 0) lines.Add($"Avoidability +{data.Eva}");
         if (data.Speed != 0) lines.Add($"Speed +{data.Speed}");

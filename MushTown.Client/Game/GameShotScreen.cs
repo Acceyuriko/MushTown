@@ -117,16 +117,28 @@ public partial class MushTownGame
         if (shotScreen == "use") // the coupon tooltip shot: one damage skin coupon in the USE tab
             Inventory.Add(_save!.Slots[_slot]!, "use", _items.Values.First(d => d.DamageSkin == 1426).ItemId, 1);
         if (shotScreen is "inv" or "invtrace" or "use" or "dropqty" or "dropqtymax" or "cashuserename" or "dec" or "etc" or "hud" or "vstoneinv") _showInv = true;
+        string cashDemo = Path.GetFileNameWithoutExtension(_shot.Path) ?? "";
         if (shotScreen == "etc") // the ETC bag with one Eye of Fire
         {
             _invTab = 2;
             Inventory.Add(_save!.Slots[_slot]!, "etc", ItemData.EyeOfFire, 1);
+            if (cashDemo.StartsWith("etc-crystal", StringComparison.Ordinal)) AddShotCrystals(_save!.Slots[_slot]!);
+        }
+        if (shotScreen == "inv" && cashDemo.StartsWith("inv-zakum", StringComparison.Ordinal)) // the Chaos Zakum drops: face, eye and belt worn; the unimplemented weapon, a Hat, a Staff and a face in the bag
+        {
+            var chara = _save!.Slots[_slot]!;
+            foreach (int id in new[] { 1012478, 1022231, 1132296 })
+            {
+                Inventory.Add(chara, "equip", id, 1);
+                Progression.WearPiece(chara, chara.GearBag!.Single(piece => piece?.ItemId == id)!.Uid, _items);
+            }
+            foreach (int id in new[] { ItemData.UnimplementedWeapon, 1003112, 1382242, 1012478 })
+                Inventory.Add(chara, "equip", id, 1);
         }
         if (shotScreen is "use" or "vstoneinv") _invTab = 1;
         if (shotScreen == "vstoneinv") // every gemstone of the game in the USE tab, a few of each
             foreach (var gem in _items.Values.Where(d => d.VPoints != 0).OrderBy(d => d.ItemId))
                 Inventory.Add(_save!.Slots[_slot]!, "use", gem.ItemId, 3);
-        string cashDemo = Path.GetFileNameWithoutExtension(_shot.Path) ?? "";
         bool gearPickupHeld = cashDemo.StartsWith("pet-gear-pickup-held", StringComparison.Ordinal);
         bool gearPickupCell = cashDemo.StartsWith("pet-gear-pickup-cell", StringComparison.Ordinal);
         bool gearPickupFull = cashDemo.StartsWith("pet-gear-pickup-bagfull", StringComparison.Ordinal);
@@ -846,6 +858,13 @@ public partial class MushTownGame
     };
 
     // --twin: two gloves of one kind in the bag, the numbers on the second only; returns the Uid of the one the window shows.
+    // Two stacks of the weekly crystal: one killed alone, one by six players (their own prices, so their own cells).
+    private void AddShotCrystals(CharaSlot chara)
+    {
+        foreach (long price in new[] { 81_000_000L, 13_500_000L })
+            Inventory.TakeIn(chara, "etc", ItemData.WeeklyPowerCrystal, 10, null, price: price);
+    }
+
     private int PoseTwinGloves() => StageTwinGloves()[_shot.Twin].Uid;
 
     // Two gloves of one kind in the bag (plain, strong); the staged numbers sit on the strong one only.

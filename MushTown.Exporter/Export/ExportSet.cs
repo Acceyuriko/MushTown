@@ -11,7 +11,11 @@ public static partial class Export
     // The sets the tooltip supports. Another set has other effect fields and
     // Option nodes (the Frost Fiend and Challenger sets), so its pieces keep
     // SetId 0 and show no set pane until it is added here and in SetRules.
-    private static readonly int[] SetIds = { 448, 1116 }; // 8th Magician Set: the starter kit; Red Beryl Totem Set: the three totems
+    private static readonly int[] SetIds = { 448, 1116, BossAccessorySet }; // 8th Magician Set: the starter kit; Red Beryl Totem Set: the three totems
+
+    // Boss Accessory Set (the Chaos Zakum face, eye and belt drops). Its parts are not its slots: the pieces of one name are one part
+    // (36 item ids make its completeCount of 19 parts), and two parts may share a slot.
+    private const int BossAccessorySet = 462;
 
     // The Character.wz folders that hold equipment (the Eqp.img shelf has the same name).
     private static readonly string[] EquipDirs = { "Accessory", "Cap", "Cape", "Coat", "Glove", "Longcoat", "Pants", "Ring", "Shield", "Shoes", "Totem", "Weapon" };
@@ -61,13 +65,16 @@ public static partial class Export
                     Console.WriteLine($"set {id} item {itemId} has slot '{slot}', which ItemCategory does not name");
                     return false;
                 }
-                var part = slot == "To" ? null : data.Parts.FirstOrDefault(p => p.Slot == slot);
+                string name = id == BossAccessorySet ? str.Find($@"Eqp.img\Eqp\{NameShelf(dir)}\{itemId}\name")?.GetValueEx<string>("") ?? "" : "";
+                var part = id == BossAccessorySet ? data.Parts.FirstOrDefault(p => p.Name == name)
+                    : slot == "To" ? null : data.Parts.FirstOrDefault(p => p.Slot == slot);
                 if (part == null)
-                    data.Parts.Add(part = new SetPart { Slot = slot, Label = label });
+                    data.Parts.Add(part = new SetPart { Slot = slot, Label = label, Name = name });
                 part.Ids.Add(itemId);
             }
             foreach (var part in data.Parts)
             {
+                if (part.Name != "") continue; // already named (BossAccessorySet)
                 if (part.Ids.Count == 1)
                 {
                     int itemId = part.Ids[0];
@@ -123,8 +130,8 @@ public static partial class Export
         return true;
     }
 
-    // One potential option of a set tier: only ignoreTargetDEF is supported
-    // (fixedGrade, which sits beside it, is not shown).
+    // One potential option of a set tier: ignoreTargetDEF, and incDAMr with boss=1 (boss damage, kept as bdR), are supported
+    // (fixedGrade, which sits beside them, is not shown).
     private static bool AddSetOption(WzRoot item, int setId, SetTier tier, int option, int level)
     {
         var lv = item.Find($"ItemOption.img/{option:D6}/level/{level}");
@@ -133,15 +140,17 @@ public static partial class Export
             Console.WriteLine($"set {setId} option {option} level {level} not found in ItemOption.img");
             return false;
         }
+        bool boss = Int(lv, "boss") == 1;
         foreach (var f in lv.Nodes)
         {
-            if (f.Text == "fixedGrade") continue;
-            if (f.Text != "ignoreTargetDEF")
+            if (f.Text == "fixedGrade" || (boss && f.Text == "boss")) continue;
+            string key = boss && f.Text == "incDAMr" ? "bdR" : f.Text;
+            if (key is not ("ignoreTargetDEF" or "bdR"))
             {
                 Console.WriteLine($"set {setId} option {option} has unsupported field {f.Text}");
                 return false;
             }
-            tier.Effects.Add(new SetEffect { Key = f.Text, Value = Convert.ToInt32(f.Value) });
+            tier.Effects.Add(new SetEffect { Key = key, Value = Convert.ToInt32(f.Value) });
         }
         return true;
     }

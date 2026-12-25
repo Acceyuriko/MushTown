@@ -21,7 +21,8 @@ public class DropWiringTests
         foreach (string file in files)
         {
             var drop = System.Text.Json.JsonSerializer.Deserialize<DropData>(File.ReadAllText(file))!;
-            Assert.IsFalse(drop.Items.Any(item => item.Item is 2000000 or 2000001 or 2000002 or 2000003 or 2000006 or ItemData.PowerElixir), file);
+            // The Chaos Zakum body (8800102) drops Power Elixirs (the user's choice, T-20261220213451).
+            Assert.IsFalse(drop.Items.Any(item => item.Item is 2000000 or 2000001 or 2000002 or 2000003 or 2000006 || (item.Item == ItemData.PowerElixir && drop.MobId != 8800102)), file);
         }
     }
 
@@ -105,6 +106,15 @@ public class DropWiringTests
             }));
         }
 
+        public long ReadDropPrice(int itemId)
+        {
+            var head = ReadExactly(4);
+            var p = ReadExactly(BitConverter.ToInt32(head));
+            Assert.AreEqual(Net.DropItem, p[0]);
+            Assert.AreEqual(itemId, BitConverter.ToInt32(p, 1));
+            return BitConverter.ToInt64(p, 12 + p[10]);
+        }
+
         public void ReadDropItem(int itemId, string tab)
         {
             var head = ReadExactly(4);
@@ -114,7 +124,7 @@ public class DropWiringTests
             Assert.AreEqual(1, BitConverter.ToInt32(p, 5));
             Assert.AreEqual(DropBagRule.Code(tab), p[9]);
             Assert.AreEqual(0, p[10]);
-            Assert.AreEqual((byte)1, p[^1], "an active bag drop carries the sacrifice flag");
+            Assert.AreEqual((byte)1, p[11], "an active bag drop carries the sacrifice flag");
         }
 
         public void TakeCash(int uid, int itemId) =>
@@ -132,7 +142,7 @@ public class DropWiringTests
             Assert.AreEqual(1, BitConverter.ToInt32(p, 5));
             Assert.AreEqual(DropBagRule.Code("cash"), p[9]);
             Assert.AreEqual(0, p[10]);
-            Assert.AreEqual((byte)(sacrifice ? 1 : 0), p[^1], "the sacrifice flag must say whether this was a deliberate bag drop");
+            Assert.AreEqual((byte)(sacrifice ? 1 : 0), p[11], "the sacrifice flag must say whether this was a deliberate bag drop");
         }
 
         // The state bytes of the DropItem frame the client sent (null = none); the frame's
@@ -143,8 +153,8 @@ public class DropWiringTests
             var p = ReadExactly(BitConverter.ToInt32(head));
             Assert.AreEqual(Net.DropItem, p[0]);
             Assert.AreEqual(Glove, BitConverter.ToInt32(p, 1));
-            Assert.AreEqual((byte)(sacrifice ? 1 : 0), p[^1]);
-            return p[10] == 0 ? null : p[11..^1];
+            Assert.AreEqual((byte)(sacrifice ? 1 : 0), p[11 + p[10]]);
+            return p[10] == 0 ? null : p[11..(11 + p[10])];
         }
 
         private byte[] ReadExactly(int n)
@@ -401,6 +411,83 @@ public class DropWiringTests
         Assert.AreEqual(ItemData.EyeOfFire, chara.EtcOrder![0]);
     }
 
+    // T-20261220213451: a priced drop goes into its own ETC stack; the bag drop sends that price back on the wire, and the shop pays the stack's price in full.
+    [TestMethod]
+    public void PricedCrystal_Online_KeepsItsPriceThroughPickupDropAndSale()
+    {
+        const int crystal = ItemData.WeeklyPowerCrystal;
+        var chara = new CharaSlot { Name = "hero", Mesos = 0 };
+        Assert.IsTrue(Inventory.AddPriced(chara, crystal, 81000000, 1));
+        using var game = NewGame(chara);
+        Field<Dictionary<int, ItemData>>(game, "_items")[crystal] = new ItemData { ItemId = crystal, Name = "Intense Power Crystal", Price = 1 };
+        using var host = new FakeHost();
+        Field<NetworkSession>(game, "_network").Client = host.Client;
+
+        host.Stream.Write(Net.Encode(Net.DropSpawn, w => new MobWorld.Drop(5, MapId, 10, 20, DropKind.Item, crystal, 1, 40500000, 10, 20, true, "etc").Encode(w)));
+        Pump(game, 1);
+        host.Stream.Write(Net.Encode(Net.DropTake, w => { w.Write(5); w.Write(MapId); w.Write(7); w.Write(DropKind.Item); w.Write(crystal); w.Write(1); w.Write(40500000L); }));
+        PumpTake(game, 5);
+        CollectionAssert.AreEqual(new[] { (81000000L, 1), (40500000L, 1) }, chara.PricedStacks!.Select(s => (s.Price, s.Count)).ToList());
+
+        game.DropFromBag(chara, "etc", crystal, 1, price: 40500000);
+        Assert.AreEqual(40500000L, host.ReadDropPrice(crystal));
+        CollectionAssert.AreEqual(new[] { (81000000L, 1) }, chara.PricedStacks!.Select(s => (s.Price, s.Count)).ToList());
+
+        TestGame.Set(game, "_shopStock", new List<int>()); // no keeper's shelf: only the bag side
+        var rows = (System.Collections.ICollection)TestGame.Call(game, "ShopBagRows", 2)!; // the ETC tab
+        Assert.AreEqual(1, rows.Count);
+        TestGame.Call(game, "OpenQuantityPopup", true, crystal, "etc", false, 81000000L);
+        TestGame.Call(game, "ConfirmSell");
+        Assert.AreEqual(81000000L, chara.Mesos);
+        Assert.AreEqual(0, Inventory.Count(chara, "etc", crystal));
+        Assert.AreEqual(0, TestGame.Call(game, "ShopBuyback") is ShopBuybackList list ? list.Count : -1, "a crystal can not be bought back");
+    }
+
+    // Offline, a priced stack keeps its price on the ground: the amount of the ground drop is the stack's price.
+    [TestMethod]
+    public void PricedCrystal_Offline_DroppedStackKeepsItsPrice()
+    {
+        const int crystal = ItemData.WeeklyPowerCrystal;
+        var chara = new CharaSlot { Name = "hero" };
+        Assert.IsTrue(Inventory.AddPriced(chara, crystal, 81000000, 3));
+        using var game = NewGame(chara);
+        Field<Dictionary<int, ItemData>>(game, "_items")[crystal] = new ItemData { ItemId = crystal, Name = "Intense Power Crystal", Price = 1 };
+        TestGame.Call(game, "StartLocalWorld");
+
+        game.DropFromBag(chara, "etc", crystal, 3, price: 81000000);
+
+        var drop = TestGame.Get<MapSession>(game, "_mapSession").Local!.DropsOn(MapId).Single();
+        Assert.AreEqual((crystal, 3, 81000000L), (drop.Id, drop.Count, drop.Amount));
+        Assert.AreEqual(0, Inventory.Count(chara, "etc", crystal));
+    }
+
+    // Offline, a priced stack picked up with a full ETC bag goes back on the ground with the same price.
+    [TestMethod]
+    public void PricedCrystal_Offline_PutBackWithAFullBag_KeepsItsPrice()
+    {
+        const int crystal = ItemData.WeeklyPowerCrystal;
+        const int battle = 280030000;
+        var chara = new CharaSlot { Name = "hero" };
+        for (int i = 0; i < Inventory.Capacity; i++) Assert.IsTrue(Inventory.Add(chara, "etc", 4000100 + i, 1));
+        using var game = NewGame(chara, battle);
+        Field<Dictionary<int, ItemData>>(game, "_items")[crystal] = new ItemData { ItemId = crystal, Name = "Intense Power Crystal", Price = 1 };
+        TestGame.Call(game, "StartLocalWorld");
+        var mover = TestGame.Get<PlayerMover>(game, "_mover");
+        mover.X = 10;
+        mover.Y = 86;
+        var world = TestGame.Get<MapSession>(game, "_mapSession").Local!;
+        var placed = world.DropItem(battle, 10, 86, "etc", DropKind.Item, crystal, 3, 81000000);
+        TestGame.Call(game, "RefreshLocalMobs"); // the ground view replays the placed drop
+
+        Assert.IsNotNull(world.Pickup(placed.Uid, battle, 10, 86));
+        TestGame.Call(game, "ApplyDropTake", placed.Uid, -1, true, DropKind.Item, crystal, 3, 81000000L);
+
+        var back = world.DropsOn(battle).Single();
+        Assert.AreNotEqual(placed.Uid, back.Uid);
+        Assert.AreEqual((crystal, 3, 81000000L), (back.Id, back.Count, back.Amount));
+        Assert.AreEqual(0, Inventory.Count(chara, "etc", crystal), "the full bag took nothing");
+    }
+
     // Offline on the Chaos battle map: dropping one Eye with the feet inside the altar's
     // event box pays one Eye from the bag at once, but the altar flow waits for the
     // throw to land (T-20261222100913): the Eye pops and spins down first, and only the
@@ -575,10 +662,10 @@ public class DropWiringTests
         var drops = Field<Dictionary<int, DropArt>>(game, "_drops");
         mover.X = -400;
         mover.Y = -19;
-        TestGame.Call(game, "DropToGround", "use", 2000001, 1, null);
+        TestGame.Call(game, "DropToGround", "use", 2000001, 1, null, 0L);
         mover.X = 100;
         mover.Y = 86;
-        TestGame.Call(game, "DropToGround", "use", 2000001, 1, null);
+        TestGame.Call(game, "DropToGround", "use", 2000001, 1, null, 0L);
         var (high, low) = (drops.Single(d => d.Value.X == -400), drops.Single(d => d.Value.X == 100).Value);
         Assert.AreEqual(-19f, high.Value.Y, "on the standing platform");
         foreach (var d in drops.Values) d.Update(0.5f); // both landed

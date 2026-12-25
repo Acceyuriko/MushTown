@@ -232,11 +232,15 @@ public sealed class EquipTip : Component
     private int SetHeight(UiGfx gfx, SetData set)
     {
         int lineGap = _lay.Get("lineGap", 16);
-        int h = _lay.Get("setPartsY", 48) + set.Parts.Count * lineGap + _lay.Get("setLineGap", 8);
+        int h = _lay.Get("setPartsY", 48) + set.Parts.Sum(part => PartLines(gfx, part).Count) * lineGap + _lay.Get("setLineGap", 8);
         foreach (var tier in set.Tiers)
             h += (1 + tier.Effects.Count) * lineGap + _lay.Get("setTierGap", 8);
         return h + _lay.Get("setPadBottom", 10) + gfx.Tex("ui/etip_set_btm.png").Height;
     }
+
+    // A part's name and category, wrapped to the set frame (the Boss Accessory Set has names wider than it).
+    private List<string> PartLines(UiGfx gfx, SetPart part) =>
+        gfx.Ui.Wrap($"{part.Name} ({part.Label})", gfx.Tex("ui/etip_set_top.png").Width - 2 * _lay.Get("marginX", 15));
 
     private void DrawSet(UiGfx gfx, int x, int y, int h, SetData set)
     {
@@ -248,10 +252,11 @@ public sealed class EquipTip : Component
         var worn = _worn();
         int ty = y + _lay.Get("setPartsY", 48);
         foreach (var part in set.Parts)
-        {
-            Text(gfx, $"{part.Name} ({part.Label})", x + margin, ty, SetRules.PartWorn(part, worn) ? White : Dark);
-            ty += lineGap;
-        }
+            foreach (string line in PartLines(gfx, part))
+            {
+                Text(gfx, line, x + margin, ty, SetRules.PartWorn(part, worn) ? White : Dark);
+                ty += lineGap;
+            }
         ty += _lay.Get("setLineGap", 8);
         foreach (var tier in set.Tiers)
         {

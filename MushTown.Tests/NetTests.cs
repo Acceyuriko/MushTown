@@ -739,6 +739,38 @@ public sealed class NetTests
         Assert.AreEqual("", drop.Tab);
     }
 
+    // T-20261220213451: a priced drop (Intense Power Crystal) keeps its price from the joiner's drop to the peer's spawn and take, and the server learns each
+    // player's job from his build.
+    [TestMethod]
+    public void Loopback_APricedDrop_KeepsItsPrice_AndTheBuildCarriesTheJob()
+    {
+        using var assets = new TempAssets();
+        assets.AddMap(1);
+        using var server = new GameServer(_ => { }, assets.Dir, 0);
+        server.Start();
+        using var a = new NetClient(_ => { });
+        using var b = new NetClient(_ => { });
+        a.Connect("127.0.0.1", server.Port);
+        b.Connect("127.0.0.1", server.Port);
+        b.SendBuild(Progression.Beginner with { Job = StatTables.FirePoisonMage });
+        a.SendState(1, 10, 20, Net.ActStand, 0, false);
+        Assert.AreEqual(a.PlayerId, WaitTake(b).Id);
+        b.SendState(1, 10, 20, Net.ActStand, 0, false);
+        Assert.AreEqual(b.PlayerId, WaitTake(a).Id);
+
+        Assert.IsTrue(a.SendDropItem(ItemData.WeeklyPowerCrystal, 3, "etc", sacrifice: true, price: 40500000));
+        var spawn = WaitDrop(b);
+        Assert.AreEqual((ItemData.WeeklyPowerCrystal, 3, 40500000L, "etc"), (spawn.Id, spawn.Count, spawn.Amount, spawn.Tab));
+        b.SendPickup(spawn.Uid);
+        var take = WaitDrop(b);
+        Assert.IsFalse(take.Spawn);
+        Assert.AreEqual(40500000L, take.Amount);
+
+        var mobs = (MobWorld)typeof(GameServer).GetField("_mobs", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)!.GetValue(server)!;
+        Assert.IsTrue(mobs.Players.TryGetBuild(b.PlayerId, out var build), "sent before b's State, which the server has read");
+        Assert.AreEqual(StatTables.FirePoisonMage, build.Job);
+    }
+
     // The client's pet pickup: another player's pet and a far pet get no reply; the owner's pet takes a drop at its widest box,
     // and a manual pickup and a pet pickup of one drop together give one DropTake.
     [TestMethod]
@@ -1038,8 +1070,8 @@ public sealed class NetTests
         WaitTake(b);
 
         // 4 state bytes that say 200 flame lines and then end (the trailing 0 is the sacrifice flag)
-        stream.Write(Net.Encode(Net.DropItem, w => { w.Write(1040012); w.Write(1); w.Write(DropBagRule.Code("equip")); w.Write((byte)4); w.Write(new byte[] { 0, 0, 200, 0 }); w.Write((byte)0); }));
-        stream.Write(Net.Encode(Net.DropItem, w => { w.Write(2000002); w.Write(5); w.Write(DropBagRule.Code("use")); w.Write((byte)0); w.Write((byte)0); }));
+        stream.Write(Net.Encode(Net.DropItem, w => { w.Write(1040012); w.Write(1); w.Write(DropBagRule.Code("equip")); w.Write((byte)4); w.Write(new byte[] { 0, 0, 200, 0 }); w.Write((byte)0); w.Write(0L); }));
+        stream.Write(Net.Encode(Net.DropItem, w => { w.Write(2000002); w.Write(5); w.Write(DropBagRule.Code("use")); w.Write((byte)0); w.Write((byte)0); w.Write(0L); }));
 
         var drop = WaitDrop(b); // the first event is the good one: the bad frame was dropped
         Assert.AreEqual(2000002, drop.Id);

@@ -9,7 +9,7 @@ public static partial class Export
 {
     private static readonly int[] PotionIds = ExportList.Load("potions");
     private static readonly int[] VStoneIds = ExportList.Load("vstones");
-    private static readonly int[] EtcItemIds = { ItemData.EyeOfFire };
+    private static readonly int[] EtcItemIds = { ItemData.EyeOfFire, ItemData.WeeklyPowerCrystal };
     private static readonly Dictionary<int, int> HonorMedals = ExportList.LoadHonor();
 
     // One gear row: the img path, the beginner doll part it replaces (null =
@@ -38,6 +38,17 @@ public static partial class Export
         new GearRow(@"Cape\01102719.img", null, true),
         new GearRow(@"Coat\01040039.img", BeginnerLongcoat, true),
         new GearRow(@"Weapon\01442004.img", BeginnerSword, true),
+        // The Chaos Zakum drops (T-20261220213451): the three magician weapons, the dummy for the weapons not made yet, and six pieces shown by their icon only.
+        new GearRow(@"Weapon\01372073.img", BeginnerSword, true),
+        new GearRow(@"Weapon\01372204.img", BeginnerSword, true),
+        new GearRow(@"Weapon\01382242.img", BeginnerSword, true),
+        new GearRow(@"Weapon\01302312.img", BeginnerSword, true),
+        new GearRow(@"Cap\01003112.img", null, false),
+        new GearRow(@"Cap\01004637.img", null, false),
+        new GearRow(@"Accessory\01022231.img", null, false),
+        new GearRow(@"Accessory\01012478.img", null, false),
+        new GearRow(@"Cape\01102871.img", null, false),
+        new GearRow(@"Accessory\01132296.img", null, false),
         new GearRow(@"Ring\01112134.img", null, false),
         new GearRow(@"Ring\01112135.img", null, false),
         new GearRow(@"Ring\01112162.img", null, false),
@@ -397,7 +408,7 @@ public static partial class Export
             {
                 // Demo icon rows only need the icon; their combat stats are
                 // not part of the v1 gear model.
-                if (c.Text.StartsWith("inc") && c.Text is not ("incPAD" or "incPDD" or "incSTR" or "incDEX" or "incMHP" or "incMMP" or "incINT" or "incLUK" or "incMAD" or "incMDD" or "incACC" or "incEVA" or "incSpeed" or "incJump" or "incARC" or "incAUT") &&
+                if (c.Text.StartsWith("inc") && c.Text is not ("incPAD" or "incPDD" or "incSTR" or "incDEX" or "incMHP" or "incMMP" or "incINT" or "incLUK" or "incMAD" or "incMDD" or "incACC" or "incEVA" or "incSpeed" or "incJump" or "incARC" or "incAUT" or "incMHPr" or "incMMPr") &&
                     !ItemData.DemoSlotGear.Contains(id))
                 {
                     Console.WriteLine($"equip {id} has unsupported stat {c.Text}");
@@ -446,12 +457,13 @@ public static partial class Export
                 Console.WriteLine($"equip {id} is a ring with no exported name tag ({tag})");
                 return null;
             }
+            bool dummy = id == ItemData.UnimplementedWeapon; // its art, stats and job are the WZ sword's; its name and text say it is not made
             var data = new ItemData
             {
                 ItemId = id,
-                Name = name,
+                Name = dummy ? "未实现" : name,
                 Image = $"item/{id}.png",
-                Desc = CleanDesc(str.Find($@"Eqp.img\Eqp\{cat}\{id}\desc")?.GetValueEx<string>("") ?? "", ""),
+                Desc = dummy ? "未实现" : CleanDesc(str.Find($@"Eqp.img\Eqp\{cat}\{id}\desc")?.GetValueEx<string>("") ?? "", ""),
                 Slot = slot,
                 Atk = Int(info, "incPAD"),
                 Attack = Int(info, "attack", 1),
@@ -476,6 +488,9 @@ public static partial class Export
                 Category = ItemCategory.Of(id, slot) ?? "",
                 MaxHp = Int(info, "incMHP"),
                 MaxMp = Int(info, "incMMP"),
+                MaxHpPct = Int(info, "incMHPr"),
+                MaxMpPct = Int(info, "incMMPr"),
+                BossPct = Int(info, "bdR"),
                 Arc = Int(info, "incARC"),
                 Aut = Int(info, "incAUT"),
                 Price = price ?? 0, // PriceMissing below stops a missing node

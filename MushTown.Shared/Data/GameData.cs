@@ -617,6 +617,9 @@ public sealed class ItemData
     public const int BluePotion = 2000003; // +100 MP (spec mp)
     public const int PowerElixir = 2000005;
     public const int EyeOfFire = 4001017; // ETC item: the Zakum Chaos entry sacrifice
+    public const int WeeklyPowerCrystal = 4001928; // ETC item: Intense Power Crystal (Weekly), dropped by the Chaos Zakum body with its own sell price
+    // The dummy of the boss weapons not made yet (T-20261220213451): the warrior sword Zakum's Poisonic, exported with the name and text "未实现".
+    public const int UnimplementedWeapon = 1302312;
     public const int Nodestone = 2439869; // Nodestone (Use): double-click gives 1 V point; every new character starts with SaveStore.NewCharaNodestones
     public const int Mop = 1442004; // Janitor's Mop (Wp, PAD 47)
     public const int Sergeant = 1040039; // Red Sergeant (Ma, DEX 1/PDD 25): orange rare
@@ -750,7 +753,8 @@ public sealed class ItemData
 
     // The Equipment records of the worn gear, the weapon's physical attack too (T-20261211095050: ATT is summed over every piece like MATT, so a totem's or a badge's
     // attack counts; WornGear no longer adds the weapon alone). Every number is a sum over the worn pieces. WZ incSpeed / incJump are
-    // percent points of the base value, so they are PERCENT records; the rest are FLAT.
+    // percent points of the base value, so they are PERCENT records, and so are incMHPr / incMMPr (as in set effects); bdR is boss damage points (as a
+    // flame line's); the rest are FLAT.
     // incMDD / incACC / incEVA are not here: no stat key or formula reads them yet. incARC / incAUT (the totems') go to Arcane Power and Sacred Power, and the combat
     // reads them too (the map's Arcane Force; the user decided 2026-12-11). An Arcane Symbol has no slot, so it is not summed here: SymbolStats gives its ARC.
     public static IEnumerable<StatModifier> EquipModifiers(List<int>? worn, IReadOnlyDictionary<int, ItemData> defs)
@@ -762,6 +766,9 @@ public sealed class ItemData
         yield return new(StatKey.LUK, StatValueType.FLAT, gear.Sum(d => d.Luk), StatSource.Equipment);
         yield return new(StatKey.MAX_HP, StatValueType.FLAT, gear.Sum(d => d.MaxHp), StatSource.Equipment);
         yield return new(StatKey.MAX_MP, StatValueType.FLAT, gear.Sum(d => d.MaxMp), StatSource.Equipment);
+        yield return new(StatKey.MAX_HP, StatValueType.PERCENT, gear.Sum(d => d.MaxHpPct), StatSource.Equipment);
+        yield return new(StatKey.MAX_MP, StatValueType.PERCENT, gear.Sum(d => d.MaxMpPct), StatSource.Equipment);
+        yield return new(StatKey.BOSS_PCT, StatValueType.FLAT, gear.Sum(d => d.BossPct), StatSource.Equipment);
         yield return new(StatKey.DEF, StatValueType.FLAT, gear.Sum(d => d.Def), StatSource.Equipment);
         yield return new(StatKey.ATT, StatValueType.FLAT, gear.Sum(d => d.Atk), StatSource.Equipment);
         yield return new(StatKey.MATT, StatValueType.FLAT, gear.Sum(d => d.Mad), StatSource.Equipment);
@@ -810,6 +817,12 @@ public sealed class ItemData
     public int ReqJob { get; set; } // WZ info/reqJob bit mask: 1 Warrior, 2 Magician, 4 Bowman, 8 Thief, 16 Pirate (0 = any)
     public int MaxHp { get; set; } // WZ incMHP: the max HP a worn equip adds (Hp above is a potion's heal)
     public int MaxMp { get; set; } // WZ incMMP
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public int MaxHpPct { get; set; } // WZ incMHPr
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public int MaxMpPct { get; set; } // WZ incMMPr
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public int BossPct { get; set; } // WZ bdR: boss damage points
     public int NameTag { get; set; } // WZ info/nameTag: UI NameTag.img node (0 = plain black box)
     public int ChatBalloon { get; set; } // WZ info/chatBalloon: the style of the speech balloon (0 = the plain one)
     public bool HasArt { get; set; } // the exporter wrote doll frames for this equip (rings carry none)

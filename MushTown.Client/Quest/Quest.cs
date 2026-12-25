@@ -322,6 +322,11 @@ public partial class MushTownGame
                 else _shopInvSelId = twins[1].Uid;
                 _shopScroll.SetInv(0, _shopScroll.InvMax(ShopInvRows())); // the gloves are the last rows of the Equip list: scroll to them
             }
+            else if (shotName.Contains("crystal")) // the ETC tab with two priced stacks of the weekly crystal
+            {
+                AddShotCrystals(chara);
+                _shopInvTab = 2;
+            }
             else if (shotName.Contains("invuse"))
             {
                 _shopInvTab = 1;

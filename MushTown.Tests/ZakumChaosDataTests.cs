@@ -53,7 +53,7 @@ public sealed class ZakumChaosDataTests
     }
 
     [TestMethod]
-    public void AllChaosZakumMobs_HaveValidDataArtAndEmptyDrops()
+    public void AllChaosZakumMobs_HaveValidDataArtAndOnlyTheBodyDrops()
     {
         string root = Root();
         string assetsDir = Path.Combine(root, "assets");
@@ -94,6 +94,7 @@ public sealed class ZakumChaosDataTests
             string dropPath = Path.Combine(root, "drops", $"{id}.json");
             var drop = JsonSerializer.Deserialize<DropData>(File.ReadAllText(dropPath))!;
             Assert.AreEqual(id, drop.MobId);
+            if (id == 8800102) continue; // the body's table pays (T-20261220213451): DropTableTests reads it
             Assert.AreEqual(0, drop.MesoMin);
             Assert.AreEqual(0, drop.MesoMax);
             Assert.AreEqual(0, drop.Items.Count);

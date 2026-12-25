@@ -248,6 +248,7 @@ public sealed class CharaSlot
     public int NextCashUid { get; set; } = 1;
     public List<int>? DecOrder { get; set; }
     public List<int>? EtcOrder { get; set; }
+    public List<PricedStack>? PricedStacks { get; set; } // ETC cells of items with their own sell price; Cell indexes EtcOrder (null = none, and on older saves)
     public const int SkinCount = 6;
     // The official WZ2_skin head ids; every skin shares one body outline,
     // so only the skin's images differ.

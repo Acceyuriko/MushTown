@@ -2,13 +2,13 @@ namespace MushTown.Shared;
 
 // The bag a ground drop returns to. A player drop carries the bag tab of the
 // hand it came from. A monster drop has no source tab, so its item kind picks
-// EQUIP or USE; do not guess a cash or decorative bag from the item id.
+// EQUIP, ETC (the 4xxxxxx item family) or USE; do not guess a cash or decorative bag from the item id.
 public static class DropBagRule
 {
     public static string FromSource(string source, ItemData data) =>
         source != "" ? source : ForMonster(data);
 
-    public static string ForMonster(ItemData data) => data.Slot != null ? "equip" : "use";
+    public static string ForMonster(ItemData data) => data.Slot != null ? "equip" : data.ItemId / 1000000 == 4 ? "etc" : "use";
 
     // The byte on the drop wire. Mesos have no bag: 4 keeps "" distinct from
     // the item bags (USE is 0), so every value round-trips.

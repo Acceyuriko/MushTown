@@ -32,6 +32,7 @@ public partial class MushTownGame
     private readonly TextField _dropQtyField = new(_shopLay) { DigitsOnly = true, Limit = 11, Ink = Color.Black };
     private int _dropQtyId;
     private bool _dropQtyMeso;
+    private long _dropQtyPrice; // the own price of the stack being dropped (0 = an ordinary stack)
     private bool DropQtyOpen => _dropQtyMeso || _dropQtyId != 0;
     private bool CursorFree => (DropQtyOpen || _hand.Empty) && !Holding;
 
@@ -249,13 +250,15 @@ public partial class MushTownGame
         var chara = _save?.Slots[_slot];
         if (chara == null) return false;
         if (_hand.Kind == "equip" && Inventory.FindBagPiece(chara, _hand.Uid) is { IsTrace: true }) return false; // an equipment trace cannot be dropped: the hand keeps it
-        int count = Inventory.Count(chara, _hand.Kind!, _hand.Id);
+        var stack = Inventory.PricedAt(chara, _hand.Kind!, _hand.Cell); // the held ETC cell has its own price and count
+        int count = stack?.Count ?? Inventory.Count(chara, _hand.Kind!, _hand.Id);
         if (count == 0) return false;
         if (count == 1 || _hand.Kind == "equip" || (_hand.Kind == "cash" && _hand.Uid != 0)) // equipment drops one piece at a time: the held one
         {
-            DropFromBag(chara, _hand.Kind!, _hand.Id, 1, _hand.Uid);
+            DropFromBag(chara, _hand.Kind!, _hand.Id, 1, _hand.Uid, stack?.Price ?? 0);
             return true;
         }
+        _dropQtyPrice = stack?.Price ?? 0;
         _dropQtyMeso = false;
         _dropQtyKind = _hand.Kind!;
         _dropQtyId = _hand.Id;
@@ -286,7 +289,7 @@ public partial class MushTownGame
     }
 
     // uid names the one equipment or CASH piece from the hand; stacks drop a count of id.
-    internal void DropFromBag(CharaSlot chara, string kind, int id, int count, int uid = 0)
+    internal void DropFromBag(CharaSlot chara, string kind, int id, int count, int uid = 0, long price = 0)
     {
         bool online = _network.Client != null && _network.Client.Connected;
         if (!online && _mapSession.Local == null) return;
@@ -304,8 +307,9 @@ public partial class MushTownGame
             return;
         }
         bool eyeThrow = piece == null && cashPiece == null && AltarSacrificeLooks(kind, id, count);
-        if (online && !eyeThrow && !_network.SendDropItem(id, count, kind, piece?.Enhance, sacrifice: true)) return; // send failed: bag stays
+        if (online && !eyeThrow && !_network.SendDropItem(id, count, kind, piece?.Enhance, sacrifice: true, price: price)) return; // send failed: bag stays
         bool removed = kind == "equip" ? Inventory.RemovePiece(chara, uid)
+            : price > 0 ? Inventory.RemovePriced(chara, id, price, count)
             : cashPiece != null ? Inventory.RemoveCashPiece(chara, uid) : Inventory.Remove(chara, kind, id, count);
         if (!removed) return;
         if (cashPiece != null) PetEquipment.TakeOffGear(chara, cashPiece); // the pet leaves alone: its equipment stays with the character
@@ -314,7 +318,7 @@ public partial class MushTownGame
         else if (!online)
         {
             if (cashPiece != null) DropCashToGround(cashPiece);
-            else DropToGround(kind, id, count, piece);
+            else DropToGround(kind, id, count, piece, price);
         }
         SaveChara();
         LogEvent($"dropped {_items[id].Name} x{count}");
@@ -342,7 +346,8 @@ public partial class MushTownGame
     {
         var chara = _save?.Slots[_slot];
         if (_dropQtyMeso) return chara == null ? 1 : Math.Max(1, chara.Mesos);
-        return chara == null ? 1 : Math.Max(1, Inventory.Count(chara, _dropQtyKind, _dropQtyId));
+        if (chara == null) return 1;
+        return Math.Max(1, _dropQtyPrice > 0 ? Inventory.FindPriced(chara, _dropQtyId, _dropQtyPrice)?.Count ?? 0 : Inventory.Count(chara, _dropQtyKind, _dropQtyId));
     }
 
     private long DropQuantityCount() =>
@@ -366,7 +371,7 @@ public partial class MushTownGame
         var chara = _save?.Slots[_slot];
         if (chara == null) return;
         if (mesos) DropMesos(chara, count);
-        else if (kind != "") DropFromBag(chara, kind, id, (int)count);
+        else if (kind != "") DropFromBag(chara, kind, id, (int)count, price: _dropQtyPrice);
     }
 
     private void CloseDropQuantity()
@@ -600,7 +605,7 @@ public partial class MushTownGame
                 return kind == "" || chara == null || (!_showHeldDropCell && _hand.Kind == kind && _hand.Cell == i)
                     ? 0
                     : kind == "cash" && Inventory.CashPieceAt(chara, i) != null ? 1
-                    : Inventory.Count(chara, kind, ItemId(kind, i));
+                    : ItemId(kind, i) == 0 ? 0 : Inventory.CountAt(chara, kind, i);
             }));
         }
         body.AddChild(InvScrollBar());

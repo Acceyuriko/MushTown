@@ -26,6 +26,8 @@ using MushTown.Exporter;
 // so their first argument is their own.
 //
 // Rerun after you pull a change (the client stops at start when a file is missing or old):
+//   export  - the Chaos Zakum drops (T-20261220213451): assets/item gets their eleven new items (the weekly crystal 4001928, the three weapons, the
+//             unimplemented-weapon dummy 1302312, the hat, face, eye, belt and cape pieces), and assets/set/462.json (Boss Accessory Set) is new.
 //   panel cashshop - the pet and pet equipment descriptions now say that other players see the pets and the worn equipment and do not get the Attack bonus (T-20261212142743:
 //                   pets are shown to the other players). Rerun after this change; it only rewrites the descriptions in assets/item/<pet and pet equipment id>.json.
 //   panel cashshop - refresh pet descriptions after the Pet slots were added.
