@@ -73,7 +73,7 @@ public partial class MushTownGame
         //     Beauty / Faces + Fashion combined, cashshopcheckout and cashshopbuyall the checkout and buy-all steps,
         //     cashshopnotice the cash shop notice box ("The cart is full.").
         //     On cashshopfashion, filenames starting tops- / bottoms- open Tops / Bottoms (tops-last / bottoms-last scroll to and preview the last item); a plain game shot starting clothing-worn buys and wears 1042232 and 1062145 over the starter kit.
-        //     Plain game shots starting trans-weapon-off / trans-weapon-on pose starter weapon + shield without/with 1702585; set<1..5>-<m|f> buys and wears that Master/Maid cash set (combine with --action swingO1 for attacks).
+        //     Plain game shots starting trans-weapon-off / trans-weapon-on pose starter weapon + shield without/with 1702585; set<1..11>-<m|f> buys and wears that Master/Maid cash set (combine with --action swingO1 for attacks).
         //     On cashshopbeauty / cashshopfacegear, filenames starting tones-<n>- open Skin Tones previewing skin n (ending -scroll scrolls to its row).
         //   vmatrix the V Matrix window with a demo character (4955 V points; every fourth node at level 0, the next at its max, then level 7, then level 1); --hover <x,y> on a cell shows its tip;
         //     the V page banner of the skill window is --screen skill --skilltab 5.
@@ -364,18 +364,30 @@ public partial class MushTownGame
         }
         if (shotScreen == null && cashDemo.StartsWith("set", StringComparison.Ordinal) && cashDemo.Length >= 6)
         {
-            int[]? setIds = cashDemo[..6] switch
+            int[]? setIds = cashDemo switch
             {
-                "set1-m" => new[] { 1003955, 1050299, 1072860, 1082555, 1702456 },
-                "set1-f" => new[] { 1003955, 1051366, 1072860, 1082555, 1702456 },
-                "set2-m" => new[] { 1003971, 1050302, 1072868, 1102621, 1702464 },
-                "set2-f" => new[] { 1003972, 1051369, 1072868, 1102621, 1702464 },
-                "set3-m" => new[] { 1004591, 1050385, 1070071, 1102858, 1702624 },
-                "set3-f" => new[] { 1004592, 1051455, 1071088, 1102858, 1702624 },
-                "set4-m" => new[] { 1004777, 1050427, 1070080, 1102932, 1702689 },
-                "set4-f" => new[] { 1004777, 1051495, 1071097, 1102932, 1702689 },
-                "set5-m" => new[] { 1005037, 1050472, 1070091, 1103053, 1702786 },
-                "set5-f" => new[] { 1005038, 1051539, 1071108, 1103053, 1702786 },
+                _ when cashDemo.StartsWith("set10-m", StringComparison.Ordinal) => new[] { 1005835, 1050594, 1070120, 1103357, 1703115 },
+                _ when cashDemo.StartsWith("set10-f", StringComparison.Ordinal) => new[] { 1005835, 1051668, 1071136, 1103357, 1703115 },
+                _ when cashDemo.StartsWith("set11-m", StringComparison.Ordinal) => new[] { 1006027, 1050640, 1070144, 1103459, 1703217 },
+                _ when cashDemo.StartsWith("set11-f", StringComparison.Ordinal) => new[] { 1006011, 1051713, 1071160, 1103459, 1703217 },
+                _ when cashDemo.StartsWith("set1-m", StringComparison.Ordinal) => new[] { 1003955, 1050299, 1072860, 1082555, 1702456 },
+                _ when cashDemo.StartsWith("set1-f", StringComparison.Ordinal) => new[] { 1003955, 1051366, 1072860, 1082555, 1702456 },
+                _ when cashDemo.StartsWith("set2-m", StringComparison.Ordinal) => new[] { 1003971, 1050302, 1072868, 1102621, 1702464 },
+                _ when cashDemo.StartsWith("set2-f", StringComparison.Ordinal) => new[] { 1003972, 1051369, 1072868, 1102621, 1702464 },
+                _ when cashDemo.StartsWith("set3-m", StringComparison.Ordinal) => new[] { 1004591, 1050385, 1070071, 1102858, 1702624 },
+                _ when cashDemo.StartsWith("set3-f", StringComparison.Ordinal) => new[] { 1004592, 1051455, 1071088, 1102858, 1702624 },
+                _ when cashDemo.StartsWith("set4-m", StringComparison.Ordinal) => new[] { 1004777, 1050427, 1070080, 1102932, 1702689 },
+                _ when cashDemo.StartsWith("set4-f", StringComparison.Ordinal) => new[] { 1004777, 1051495, 1071097, 1102932, 1702689 },
+                _ when cashDemo.StartsWith("set5-m", StringComparison.Ordinal) => new[] { 1005037, 1050472, 1070091, 1103053, 1702786 },
+                _ when cashDemo.StartsWith("set5-f", StringComparison.Ordinal) => new[] { 1005038, 1051539, 1071108, 1103053, 1702786 },
+                _ when cashDemo.StartsWith("set6-m", StringComparison.Ordinal) => new[] { 1005209, 1050497, 1070100, 1103126, 1702856 },
+                _ when cashDemo.StartsWith("set6-f", StringComparison.Ordinal) => new[] { 1005210, 1051565, 1071117, 1103127, 1702856 },
+                _ when cashDemo.StartsWith("set7-m", StringComparison.Ordinal) => new[] { 1005356, 1050520, 1070111, 1103187, 1702919 },
+                _ when cashDemo.StartsWith("set7-f", StringComparison.Ordinal) => new[] { 1005356, 1051589, 1071127, 1103187, 1702919 },
+                _ when cashDemo.StartsWith("set8-m", StringComparison.Ordinal) => new[] { 1005495, 1050542, 1073425, 1103241, 1702976 },
+                _ when cashDemo.StartsWith("set8-f", StringComparison.Ordinal) => new[] { 1005495, 1051613, 1073425, 1103241, 1702976 },
+                _ when cashDemo.StartsWith("set9-m", StringComparison.Ordinal) => new[] { 1005619, 1050566, 1073484, 1103301, 1703043 },
+                _ when cashDemo.StartsWith("set9-f", StringComparison.Ordinal) => new[] { 1005619, 1051638, 1073484, 1103301, 1703043 },
                 _ => null,
             };
             if (setIds != null)

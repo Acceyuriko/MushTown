@@ -356,7 +356,7 @@ public static partial class Export
     }
 
     // Export a cape's Effect/ItemEff.img/<id>/effect frame when Character/Cape holds only a 1x1 placeholder.
-    // Note: trailing-slash _outlink paths (e.g. ".../default/") omit the frame index; append raw.Text to resolve them.
+    // Note: trailing-slash _outlink paths (e.g. ".../default/") omit the frame index; append resolved.Text to resolve them.
     private static void TryAddItemEffCape(WzRoot baseRoot, WzRoot effectRoot, CharaFrame outFrame, string imgId,
         string action, int frameIdx, string outDir, string gearDir, HashSet<string> saved, List<string> zNames)
     {
@@ -374,9 +374,17 @@ public static partial class Export
         var origin = resolved.Nodes["origin"]?.Value as Wz_Vector;
         var (png, _) = WzNodeUtil.ReadCanvas(baseRoot, resolved);
         if (png == null && resolved.Nodes["_outlink"]?.Value is string link && link.EndsWith('/'))
-            png = WzNodeUtil.ResolveLink(baseRoot, baseRoot.Find(link + rawFrame.Text))?.Value as Wz_Png;
+        {
+            var target = WzNodeUtil.ResolveLink(baseRoot, baseRoot.Find(link + resolved.Text));
+            png = target?.Value as Wz_Png;
+            origin ??= target?.Nodes["origin"]?.Value as Wz_Vector;
+        }
         if (png == null && resolved.Nodes["_outlink"]?.Value is string effLink && effLink.EndsWith('/'))
-            png = effectRoot.Find((effLink.StartsWith("Effect/", StringComparison.OrdinalIgnoreCase) ? effLink["Effect/".Length..] : effLink) + rawFrame.Text)?.Value as Wz_Png;
+        {
+            var target = effectRoot.Find((effLink.StartsWith("Effect/", StringComparison.OrdinalIgnoreCase) ? effLink["Effect/".Length..] : effLink) + resolved.Text);
+            png = target?.Value as Wz_Png;
+            origin ??= target?.Nodes["origin"]?.Value as Wz_Vector;
+        }
         if (png == null) return;
 
         string img = $"{gearDir}/{action}/{frameIdx}_{imgId}_effect.png";

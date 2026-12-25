@@ -164,7 +164,7 @@ public sealed class CashShopCosmeticsTests
         Assert.AreEqual(1060001, Cells(window)[0].Get<ItemTip>()!.Id());
         Click(476, 686, 5); // Cape follows Bottoms
         Assert.AreEqual(1102039, Cells(window)[0].Get<ItemTip>()!.Id());
-        Assert.AreEqual(5, Cells(window).Count);
+        Assert.AreEqual(12, Cells(window).Count);
         Click(738, 686, 8); // Accessories
         Assert.AreEqual(3, Cells(window).Count);
 

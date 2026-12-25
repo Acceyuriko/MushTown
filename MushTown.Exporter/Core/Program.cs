@@ -27,6 +27,7 @@ using MushTown.Exporter;
 // so their first argument is their own.
 //
 // Rerun after you pull a change (the client stops at start when a file is missing or old):
+//   export  - T-20261223102903 & T-20261223102904 add Universal Transparent Weapon (1702585) and popular cash sets 1-11 (male & female) to the cash shop. Run the full export.
 //   export  - T-20261225162829 expands character skins from 6 to 43 (2005, 2041, 2050, 2051 excluded for missing ghoststand/1 frames). Run the full export.
 //   export  - T-20261225162826 adds 89 coats and 66 pants to the cash shop (1062114, 1062116, 1062119 deferred for movement effects). Run the full export.
 //   export  - T-20261225162825 adds coupon hair styles. Run the full export for the doll parts, coupon definitions and catalog.
