@@ -25,8 +25,8 @@ public partial class MushTownGame
             foreach (int id in artGears) // tests may preload specific gear ids; startup passes an empty list and loads on demand
                 GetGearArt(id, action);
         }
-        LoadAvatarParts("hair", _hairs);
-        LoadAvatarParts("face", _faces);
+        ScanAvatarPartDirs("hair", _hairDirs);
+        ScanAvatarPartDirs("face", _faceDirs);
     }
 
     private static readonly string[] MenuDollActions = { "stand1", "walk1" };
@@ -88,10 +88,10 @@ public partial class MushTownGame
                 foreach (int id in worn) Gear(id);
             if (cashWorn != null)
                 foreach (int id in cashWorn) Gear(id);
-            if (_hairs.TryGetValue((hair.ToString("D8"), action), out var hairArt))
+            if (GetHairArt(hair, action) is { } hairArt)
                 foreach (var frame in hairArt.Frames)
                     foreach (var part in frame.Parts) add(part.Image);
-            if (_faces.TryGetValue((face.ToString("D8"), action), out var faceArt))
+            if (GetFaceArt(face, action) is { } faceArt)
                 foreach (var frame in faceArt.Frames)
                     foreach (var part in frame.Parts) add(part.Image);
         }
@@ -114,8 +114,8 @@ public partial class MushTownGame
     // One hair or face coupon's stand1 art: the cash shop's beauty cards each draw a small doll wearing it.
     internal void LoadCosmeticStand1(int cosmetic, bool face)
     {
-        var looks = face ? _faces : _hairs;
-        if (!looks.TryGetValue((cosmetic.ToString("D8"), "stand1"), out var art)) return;
+        var art = face ? GetFaceArt(cosmetic, "stand1") : GetHairArt(cosmetic, "stand1");
+        if (art == null) return;
         foreach (var frame in art.Frames)
             foreach (var part in frame.Parts) LoadTexture(part.Image);
     }
@@ -145,10 +145,8 @@ public partial class MushTownGame
         return chara;
     }
 
-    // One folder per cosmetic id, one json per body action. Every action must
-    // have the body's frame count, or for a hair more (Ciel Hair's jump); a face
-    // may leave a back-facing frame empty.
-    private void LoadAvatarParts(string kind, Dictionary<(string img, string action), CharaData> target)
+    // One folder per cosmetic id, validated at startup without reading any action JSON.
+    private void ScanAvatarPartDirs(string kind, HashSet<string> target)
     {
         string root = Path.Combine(_assetsDir, "chara", kind);
         if (!Directory.Exists(root))
@@ -156,24 +154,57 @@ public partial class MushTownGame
         var dirs = Directory.GetDirectories(root);
         if (dirs.Length == 0)
             throw new InvalidDataException($"no {kind} avatar parts exported");
+        target.Clear();
         foreach (string dir in dirs)
         {
             string id = Path.GetFileName(dir);
             if (!int.TryParse(id, out _))
                 throw new InvalidDataException($"bad {kind} folder name {id}");
-            foreach (string action in Net.Actions)
-            {
-                var data = LoadJson<CharaData>(Path.Combine(dir, $"{action}.json"));
-                int body = _charas[(0, action)].Frames.Count, frames = data.Frames.Count;
-                if (frames < body || frames > body && kind != "hair")
-                    throw new InvalidDataException($"{kind} {id} {action} has {frames} frames, want {body}");
-                target[(id, action)] = data;
-                // Extra jump frames run round in the air, from 0 at the take-off: each for its exported delay, or less, so
-                // that one flat jump shows them all. In any other action the extra frames are not drawn.
-                if (frames > body && action == "jump")
-                    _hairDelays[(id, action)] = data.Frames
-                        .Select(f => Math.Min(f.Delay, (int)MathF.Round(PlayerMover.FlatJumpMs / frames))).ToList();
-            }
+            target.Add(id);
         }
+    }
+
+    private CharaData? GetHairArt(int id, string action) =>
+        GetAvatarPart("hair", id, action, _hairs, _hairDirs);
+
+    private CharaData? GetFaceArt(int id, string action) =>
+        GetAvatarPart("face", id, action, _faces, _faceDirs);
+
+    // Lazily loads and caches one exported hair or face action JSON. Unknown ids
+    // (not present in the scanned folders) return null; a known id whose action
+    // file is missing or malformed fails loud on first demand. Every action must
+    // match the body's frame count (or for hair, have extra frames); a face may
+    // leave a back-facing frame empty.
+    private CharaData? GetAvatarPart(string kind, int id, string action,
+        Dictionary<(string img, string action), CharaData> target, HashSet<string> dirs)
+    {
+        string imgId = id.ToString("D8");
+        var key = (imgId, action);
+        if (target.TryGetValue(key, out var cached)) return cached;
+        if (!dirs.Contains(imgId)) return null;
+
+        string file = Path.Combine(_assetsDir, "chara", kind, imgId, $"{action}.json");
+        if (!File.Exists(file))
+            throw new FileNotFoundException($"missing exported {kind} art: {imgId} {action} ({file})", file);
+
+        if (kind == "hair") HairDiskLoads++;
+        else FaceDiskLoads++;
+
+        var data = LoadJson<CharaData>(file);
+        if (data.Frames.Count == 0)
+            throw new InvalidDataException($"{kind} {imgId} {action} has no frames");
+        if (_charas.TryGetValue((0, action), out var body) && body.Frames.Count > 0)
+        {
+            int bodyFrames = body.Frames.Count, frames = data.Frames.Count;
+            if (frames < bodyFrames || frames > bodyFrames && kind != "hair")
+                throw new InvalidDataException($"{kind} {imgId} {action} has {frames} frames, want {bodyFrames}");
+            // Extra jump frames run round in the air, from 0 at the take-off: each for its exported delay, or less, so
+            // that one flat jump shows them all. In any other action the extra frames are not drawn.
+            if (kind == "hair" && frames > bodyFrames && action == "jump")
+                _hairDelays[key] = data.Frames
+                    .Select(f => Math.Min(f.Delay, (int)MathF.Round(PlayerMover.FlatJumpMs / frames))).ToList();
+        }
+        target[key] = data;
+        return data;
     }
 }

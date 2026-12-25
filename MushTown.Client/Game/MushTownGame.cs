@@ -48,6 +48,10 @@ public partial class MushTownGame : Game
     internal int GearDiskLoads { get; private set; }
     private readonly Dictionary<(string img, string action), CharaData> _hairs = new();
     private readonly Dictionary<(string img, string action), CharaData> _faces = new();
+    private readonly HashSet<string> _hairDirs = new();
+    private readonly HashSet<string> _faceDirs = new();
+    internal int HairDiskLoads { get; private set; }
+    internal int FaceDiskLoads { get; private set; }
     private readonly Dictionary<(int skin, string action), List<int>> _delays = new();
     private readonly Dictionary<(string img, string action), List<int>> _hairDelays = new(); // hairs with more air frames than the body
     private readonly TextureResources _resources;
@@ -271,7 +275,7 @@ public partial class MushTownGame : Game
         LoadShops(); // keeper stocks prove against the same defs
         LoadSkillDefs();
         LoadMapData(_shot.Path != null ? _shot.Map : SpawnMapId);
-        LoadDollAssets(new List<int>()); // gear action JSONs load on demand through GetGearArt
+        LoadDollAssets(new List<int>()); // gear, hair and face action JSONs load on demand
 
         // player starts on the ground under the spawn point
         Spawn();
@@ -285,12 +289,6 @@ public partial class MushTownGame : Game
         {
             if (!_charas.ContainsKey((_shot.Skin ?? 0, _shot.Action)))
                 throw new InvalidDataException($"unknown action: {_shot.Action}");
-            // Job screens pose the spine clip, not the char: --frame is the clip frame there.
-            // The setup page always draws the stand1 doll, whatever --action says.
-            string shotChar = _shot.Screen == "setup" ? "stand1" : _shot.Action;
-            // With --skill, --frame is the step of the skill's action script (Flame Haze has five), not a frame of --action.
-            if (_shot.Screen is not ("job" or "job2") && _shot.Skill == 0 && _shot.Frame >= FrameCount(shotChar))
-                throw new InvalidDataException($"action {shotChar} has no frame {_shot.Frame}");
             _mover.Action = _shot.Action;
             _combat.Frame = _shot.Frame;
             _mover.FacingRight = _shot.FacingRight;
@@ -377,6 +375,17 @@ public partial class MushTownGame : Game
         }
 
         InitializeMenu(_shot.Screen);
+        if (_shot.Path != null)
+        {
+            // Job screens pose the spine clip, not the char: --frame is the clip frame there.
+            // The setup page always draws the stand1 doll, whatever --action says.
+            string shotChar = _shot.Screen == "setup" ? "stand1" : _shot.Action;
+            if (shotChar == "jump" && _save?.Slots[_slot] is { Hair: > 0 } shotChara)
+                GetHairArt(shotChara.Hair, shotChar);
+            // With --skill, --frame is the step of the skill's action script (Flame Haze has five), not a frame of --action.
+            if (_shot.Screen is not ("job" or "job2") && _shot.Skill == 0 && _shot.Frame >= FrameCount(shotChar))
+                throw new InvalidDataException($"action {shotChar} has no frame {_shot.Frame}");
+        }
         LoadAudio();
         PlayScreenBgm(); // the login theme over the menus, the map track in the game
         base.Initialize();

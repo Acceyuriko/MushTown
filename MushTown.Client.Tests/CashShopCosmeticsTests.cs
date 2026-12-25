@@ -240,9 +240,9 @@ public sealed class CashShopCosmeticsTests
             Console.WriteLine($"Build {page} ms={ms:F2} misses={resources.SyncLoads - before} cards={Cells(window).Count}");
         }
         for (int i = 0; i < 4; i++) Build($"Utility{i + 1}");
-        var faces = TestGame.Get<Dictionary<(string, string), CharaData>>(game, "_faces");
-        string[] Stand(CashShopLook look) => faces[(look.Cosmetic.ToString("D8"), "stand1")].Frames
-            .SelectMany(f => f.Parts).Select(p => p.Image).ToArray();
+        string[] Stand(CashShopLook look) =>
+            ((CharaData)TestGame.Call(game, "GetFaceArt", look.Cosmetic, "stand1")!).Frames
+                .SelectMany(f => f.Parts).Select(p => p.Image).ToArray();
         var hidden = game.CashShop.Faces.Skip(12).SelectMany(Stand).Where(path => !cache.Contains(path)).ToArray();
         Assert.IsTrue(hidden.Length > 0);
         window.PoseFace();
@@ -439,14 +439,13 @@ public sealed class CashShopCosmeticsTests
         TestGame.Call(game, "LoadCashShop");
         var hat = new List<int> { ItemData.StarterHat };
         TestGame.Call(game, "LoadDollAssets", hat);
-        var art = TestGame.Get<Dictionary<(string, string), CharaData>>(game, "_hairs");
         string root = AssetsDir();
         foreach (var look in game.CashShop.Hairs)
         {
             string img = look.Cosmetic.ToString("D8");
             foreach (string action in Net.Actions)
             {
-                var frames = art[(img, action)].Frames;
+                var frames = ((CharaData)TestGame.Call(game, "GetHairArt", look.Cosmetic, action)!).Frames;
                 for (int i = 0; i < frames.Count; i++)
                 {
                     var parts = frames[i].Parts;

@@ -15,8 +15,11 @@ public partial class MushTownGame
     internal List<int> Delays(string action, int skin) => _delays[(skin, action)];
 
     // The delays of the frames one doll runs: the body's, or its hair's where the hair has more of its own (in the air).
-    internal List<int> Delays(string action, int skin, int hair) =>
-        _hairDelays.GetValueOrDefault((hair.ToString("D8"), action)) ?? Delays(action, skin);
+    internal List<int> Delays(string action, int skin, int hair)
+    {
+        if (action == "jump") GetHairArt(hair, action);
+        return _hairDelays.GetValueOrDefault((hair.ToString("D8"), action)) ?? Delays(action, skin);
+    }
 
     // The live frame for an action and skin: AvatarPreview uses this so a
     // panel doll breathes like the world doll.
@@ -65,8 +68,8 @@ public partial class MushTownGame
                 if (d.Slot == "Cp") hasHat = id != ItemData.TransparentHat;
                 AppendGear(gearParts, id, action, bodyFrame);
             }
-        var hairData = _hairs.GetValueOrDefault((hair.ToString("D8"), action));
-        var faceData = _faces.GetValueOrDefault((face.ToString("D8"), action));
+        var hairData = GetHairArt(hair, action);
+        var faceData = GetFaceArt(face, action);
         return AvatarMerge.Parts(bodyFrames[bodyFrame].Parts, gearParts,
             hairData?.Frames[frame % hairData.Frames.Count].Parts, faceData?.Frames[bodyFrame].Parts,
             DefaultHairImg(), DefaultFaceImg(), hasHat);
@@ -180,9 +183,8 @@ public partial class MushTownGame
     {
         if (cosmetic == 0) return false;
         if (ItemData.IsSkinItem(cosmetic)) return true;
-        string id = cosmetic.ToString("D8");
-        return (_hairs.TryGetValue((id, "stand1"), out var hair) && hair.Frames[0].Parts.Count > 0)
-            || (_faces.TryGetValue((id, "stand1"), out var face) && face.Frames[0].Parts.Count > 0);
+        return (GetHairArt(cosmetic, "stand1")?.Frames[0].Parts.Count ?? 0) > 0
+            || (GetFaceArt(cosmetic, "stand1")?.Frames[0].Parts.Count ?? 0) > 0;
     }
 
     private List<CharaPart> LookBustParts(int cosmetic)
@@ -192,10 +194,9 @@ public partial class MushTownGame
         string bodyImg = BodyImgId(skin), headImg = HeadImgId(skin);
         var stand = Body("stand1", skin).Frames[0].Parts;
         var bodyParts = stand.Where(p => p.Img == bodyImg || p.Img == headImg).ToList();
-        string id = skinItem ? DefaultFaceImg() : cosmetic.ToString("D8");
         return AvatarMerge.Parts(bodyParts, Array.Empty<CharaPart>(),
-            _hairs.GetValueOrDefault((id, "stand1"))?.Frames[0].Parts,
-            _faces.GetValueOrDefault((id, "stand1"))?.Frames[0].Parts,
+            skinItem ? null : GetHairArt(cosmetic, "stand1")?.Frames[0].Parts,
+            GetFaceArt(skinItem ? ItemData.DefaultFace : cosmetic, "stand1")?.Frames[0].Parts,
             DefaultHairImg(), DefaultFaceImg());
     }
 

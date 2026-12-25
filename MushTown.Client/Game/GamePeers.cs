@@ -82,6 +82,14 @@ public partial class MushTownGame
     private void SubmitPeerLook(AppearanceEvent a) =>
         SubmitLookTextures(Math.Clamp(a.Skin, 0, CharaSlot.SkinCount - 1), a.Equips.ToList(), a.CashWorn.ToList(), a.Hair, a.Face, Net.Actions);
 
+    private bool PeerFrameAllowed(RemoteEvent e)
+    {
+        string action = Net.ActionName(e.Action);
+        if (action == "jump" && _appearances.TryGetValue(e.Id, out var look) && look.Hair != 0)
+            GetHairArt(look.Hair, action);
+        return e.Frame < FrameCount(action);
+    }
+
     // The character's plate follows the live chara (name + worn ring). Update
     // re-syncs every frame, so equips never go stale; shots sync once after
     // staging. No chara, no plate (CLI sessions).
@@ -132,7 +140,7 @@ public partial class MushTownGame
                     RemovePeer(e.Id); // the name stays: ids never repeat, and a map-switch Gone is not a goodbye
                 else if (e.Map != _mapSession.Id)
                     RemovePeer(e.Id); // peer on another map: not shown here
-                else if (e.Frame < FrameCount(Net.ActionName(e.Action)))
+                else if (PeerFrameAllowed(e))
                     ApplyRemote(e); // bad frame: not ours, drop it
             while (_network.TryTakePetState(out var pets))
                 ApplyPetState(pets); // after the States: a list for a peer that has none yet is dropped, and his next one follows
