@@ -692,6 +692,13 @@ public sealed class NetTests
         var stateAtA = WaitTake(a);
         Assert.AreEqual(b.PlayerId, stateAtA.Id);
 
+        int[] gear = { ItemData.StarterHat, 1012478, 1022231, 1032020, ItemData.StarterGloves, ItemData.StarterShoes, ItemData.DemoCape, ItemData.DemoShield };
+        int[] invisible = { 1002186, 1012057, 1022048, 1032024, 1082102, 1072153, 1102039, 1092067 };
+        a.SendAppearance(Look(4, 30020, 20000, invisible, gear));
+        var covered = WaitTakeAppearance(b);
+        CollectionAssert.AreEqual(invisible, covered.CashWorn);
+        CollectionAssert.AreEqual(gear, covered.Equips);
+
         using var c = new NetClient(_ => { });
         c.Connect("127.0.0.1", server.Port);
         c.SendState(1, 50, 60, Net.ActStand, 0, true);
@@ -703,6 +710,12 @@ public sealed class NetTests
         }
         Assert.AreEqual(4, seen[a.PlayerId].Skin);
         Assert.AreEqual(2, seen[b.PlayerId].Skin);
+        CollectionAssert.AreEqual(invisible, seen[a.PlayerId].CashWorn);
+        CollectionAssert.AreEqual(gear, seen[a.PlayerId].Equips);
+        a.SendAppearance(Look(4, 30020, 20000, Array.Empty<int>(), gear));
+        var restored = WaitTakeAppearance(b);
+        Assert.AreEqual(0, restored.CashWorn.Length);
+        CollectionAssert.AreEqual(gear, restored.Equips);
 
         a.SendAppearance(Look(5, 36680, 23017, new[] { 1702522 }, new[] { 1040015, 1302015 }));
         var changed = WaitTakeAppearance(b);

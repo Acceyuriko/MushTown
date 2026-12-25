@@ -38,20 +38,29 @@ public static partial class Export
         new GearRow(@"Cape\01102719.img", null, true),
         new GearRow(@"Coat\01040039.img", BeginnerLongcoat, true),
         new GearRow(@"Weapon\01442004.img", BeginnerSword, true),
-        // The Chaos Zakum drops (T-20261220213451): the three magician weapons, the dummy for the weapons not made yet, and six pieces shown by their icon only.
+        // The Chaos Zakum drops (T-20261220213451): the three magician weapons, the dummy for the weapons not made yet, two visible accessories and four icon-only pieces.
         new GearRow(@"Weapon\01372073.img", BeginnerSword, true),
         new GearRow(@"Weapon\01372204.img", BeginnerSword, true),
         new GearRow(@"Weapon\01382242.img", BeginnerSword, true),
         new GearRow(@"Weapon\01302312.img", BeginnerSword, true),
         new GearRow(@"Cap\01003112.img", null, false),
         new GearRow(@"Cap\01004637.img", null, false),
-        new GearRow(@"Accessory\01022231.img", null, false),
-        new GearRow(@"Accessory\01012478.img", null, false),
+        new GearRow(@"Accessory\01022231.img", null, true),
+        new GearRow(@"Accessory\01012478.img", null, true),
         new GearRow(@"Cape\01102871.img", null, false),
         new GearRow(@"Accessory\01132296.img", null, false),
         new GearRow(@"Ring\01112134.img", null, false),
         new GearRow(@"Ring\01112135.img", null, false),
         new GearRow(@"Ring\01112162.img", null, false),
+        // Transparent fashion occupies the cash slot without drawing a layer.
+        new GearRow(@"Cap\01002186.img", null, false),
+        new GearRow(@"Accessory\01012057.img", null, false),
+        new GearRow(@"Accessory\01022048.img", null, false),
+        new GearRow(@"Accessory\01032024.img", null, false),
+        new GearRow(@"Glove\01082102.img", null, false),
+        new GearRow(@"Shoes\01072153.img", null, false),
+        new GearRow(@"Cape\01102039.img", null, false),
+        new GearRow(@"Shield\01092067.img", null, false),
         // The chat rings: they change the speech balloon (info/chatBalloon), not the plate.
         new GearRow(@"Ring\01112200.img", null, false),
         new GearRow(@"Ring\01112205.img", null, false),
@@ -424,7 +433,15 @@ public static partial class Export
                 Console.WriteLine($"equip {id} has no String name");
                 return null;
             }
-            string slot = EquipSlots.SlotOf(id, Str(info, "islot")); // the prefix wins where the islot is shared (T-20261208115319)
+            // These transparent items share the hat or face islot in WZ.
+            string slot = id switch
+            {
+                1022048 => "Ay",
+                1082102 => "Gv",
+                ItemData.TransparentShoes => "So",
+                1102039 => "Sr",
+                _ => EquipSlots.SlotOf(id, Str(info, "islot")),
+            };
             if (slot == "")
             {
                 Console.WriteLine($"equip {id} has no slot");

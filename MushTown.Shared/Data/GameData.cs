@@ -635,6 +635,9 @@ public sealed class ItemData
     // sword and shoes are worth 0 in the WZ.
     public static readonly int[] BeginnerKit = { 1302000, 1040002, 1060026, 1072833 };
 
+    public const int TransparentHat = 1002186;
+    public const int TransparentShoes = 1072153;
+
     // The starter kit of the Fire/Poison Mage: the 140-level Pensalir
     // Magician set (setItemID 448), six pieces with base stats only, plus the
     // five pieces no boss drops (T-20261208115323): the emblem, the medal, the

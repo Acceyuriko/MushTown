@@ -40,6 +40,7 @@ public partial class MushTownGame
         int bodyFrame = frame % bodyFrames.Count;
         // A cash item replaces the gear of the same slot (Ma and MaPn share
         // the top area; every other slot is a plain name match).
+        bool hasHat = false;
         var cashSlots = new List<string>();
         if (cashWorn != null)
             foreach (int id in cashWorn)
@@ -50,6 +51,7 @@ public partial class MushTownGame
             {
                 if (!_items.TryGetValue(id, out var d) || d.Slot == null) continue;
                 if (cashSlots.Any(slot => Progression.SameBodyArea(slot, d.Slot))) continue;
+                if (d.Slot == "Cp") hasHat = true;
                 AppendGear(gearParts, id, action, bodyFrame);
             }
         // Cash: one piece per slot, even when a broken save holds two.
@@ -60,18 +62,15 @@ public partial class MushTownGame
                 if (!_items.TryGetValue(id, out var d) || d.Slot == null) continue;
                 if (cashDrawn.Any(slot => Progression.SameBodyArea(slot, d.Slot))) continue;
                 cashDrawn.Add(d.Slot);
+                if (d.Slot == "Cp") hasHat = id != ItemData.TransparentHat;
                 AppendGear(gearParts, id, action, bodyFrame);
             }
         var hairData = _hairs.GetValueOrDefault((hair.ToString("D8"), action));
         var faceData = _faces.GetValueOrDefault((face.ToString("D8"), action));
-        bool hasHat = HasSlot(worn, "Cp") || HasSlot(cashWorn, "Cp");
         return AvatarMerge.Parts(bodyFrames[bodyFrame].Parts, gearParts,
             hairData?.Frames[frame % hairData.Frames.Count].Parts, faceData?.Frames[bodyFrame].Parts,
             DefaultHairImg(), DefaultFaceImg(), hasHat);
     }
-
-    private bool HasSlot(List<int>? ids, string slot) =>
-        ids != null && ids.Any(id => _items.TryGetValue(id, out var data) && data.Slot == slot);
 
     private void AppendGear(List<CharaPart> parts, int id, string action, int frame)
     {

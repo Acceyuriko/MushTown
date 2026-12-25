@@ -12,6 +12,104 @@ namespace MushTown.Client.Tests;
 [TestClass]
 public sealed class CashShopCosmeticsTests
 {
+    private static readonly (int Gear, int Cash, string Tab, int Millions)[] Transparent =
+    {
+        (ItemData.StarterHat, 1002186, "Hats", 40),
+        (1012478, 1012057, "Accessories", 35),
+        (1022231, 1022048, "Accessories", 35),
+        (1032020, 1032024, "Accessories", 35),
+        (ItemData.StarterGloves, 1082102, "Gloves", 35),
+        (ItemData.StarterShoes, 1072153, "Shoes", 35),
+        (ItemData.DemoCape, 1102039, "Cape", 40),
+        (ItemData.DemoShield, 1092067, "Weapons", 40),
+    };
+
+    [TestMethod]
+    public void TransparentFashion_PreviewCancelBuyWearAndRestore()
+    {
+        var chara = new CharaSlot { Name = "hero", Mesos = 295_000_000 };
+        chara.Gear = Transparent.Select(row => chara.NewPiece(row.Gear)).ToList();
+        using var game = TestGame.Loaded("cash-transparent.png", chara);
+        TestGame.Call(game, "LoadCashShop");
+        var items = TestGame.Get<Dictionary<int, ItemData>>(game, "_items");
+        var sets = TestGame.Get<Dictionary<int, SetData>>(game, "_sets");
+        var pieces = chara.Gear.ToArray();
+        var stats = WornGear.Modifiers(pieces, items, sets).ToArray();
+        var window = TestGame.Get<CashShopWindow>(game, "_cashShopWindow");
+        window.PoseFashion();
+        window.Build();
+        foreach (var (gear, id, tab, millions) in Transparent)
+        {
+            var row = game.CashShop.Items.Single(i => i.Id == id);
+            Assert.AreEqual(("Fashion", tab, 1), (row.Group, row.Tab, row.Count));
+            Assert.AreEqual(millions * 1_000_000L, row.Price);
+            Assert.AreEqual(items[gear].Slot, items[id].Slot);
+            TestGame.Call(window, "SetTab", CashShopCatalog.TabIndex(row.Group, tab));
+            window.Build();
+            GameObject Card() => Cells(window).Single(c => c.Get<ItemTip>()!.Id() == id);
+            for (int click = 0; click < 2; click++)
+            {
+                var button = Card().Get<Button>()!;
+                button.Press();
+                button.Press();
+                window.Build();
+                var preview = (CharaSlot)Field("_previewChara").GetValue(window)!;
+                Assert.AreEqual(click == 0, preview.CashWorn!.Contains(id));
+                Assert.IsFalse(chara.CashWorn?.Contains(id) == true);
+            }
+            Card().Children.Single(c => c.Get<Button>() != null).Get<Button>()!.Press();
+            window.Build();
+            TestGame.Call(window, "BuySingle");
+            Assert.IsTrue(Progression.WearCash(chara, id, items), id.ToString());
+            window.Build();
+        }
+        Assert.AreEqual(0L, chara.Mesos);
+        CollectionAssert.AreEqual(Transparent.Select(row => row.Cash).ToArray(), chara.CashWorn);
+        CollectionAssert.AreEqual(pieces, chara.Gear);
+        CollectionAssert.AreEqual(stats, WornGear.Modifiers(chara.Gear, items, sets).ToArray());
+        foreach (var row in Transparent)
+            Assert.IsTrue(Progression.TakeOffCashFashion(chara, row.Cash, items));
+        Assert.AreEqual(0, chara.CashWorn!.Count);
+        CollectionAssert.AreEqual(pieces, chara.Gear);
+    }
+
+    [TestMethod]
+    public void TransparentFashion_HidesOnlyItsSlotAcrossAllActions()
+    {
+        using var game = TestGame.Loaded("cash-layers.png", new CharaSlot { Name = "hero" });
+        string root = AssetsDir();
+        var gear = Transparent.Select(row => row.Gear).ToList();
+        var items = TestGame.Get<Dictionary<int, ItemData>>(game, "_items");
+        TestGame.Call(game, "LoadDollAssets", gear.Append(1032001).ToList());
+        var art = TestGame.Get<Dictionary<(string, string), CharaData>>(game, "_gear");
+        foreach (string action in Net.Actions)
+        {
+            List<CharaPart> Merge(List<int> worn, List<int>? cash = null, int frame = 0) =>
+                (List<CharaPart>)TestGame.Call(game, "MergeParts", action, frame, 0, worn, cash, 30170, ItemData.DefaultFace)!;
+            foreach (int id in new[] { 1012478, 1022231, 1032020, 1032001 })
+            {
+                Assert.IsTrue(items[id].HasArt);
+                string img = id.ToString("D8");
+                var frames = art[(img, action)].Frames;
+                for (int frame = 0; frame < frames.Count; frame++)
+                {
+                    foreach (var part in frames[frame].Parts)
+                        Assert.IsTrue(File.Exists(Path.Combine(root, part.Image)), part.Image);
+                    bool hidden = action is "ladder" or "rope" && id is 1012478 or 1022231;
+                    Assert.AreEqual(!hidden, Merge(new() { id }, null, frame).Any(p => p.Img == img), $"{action} {id} {frame}");
+                }
+            }
+            foreach (var row in Transparent)
+            {
+                var without = Merge(gear.Where(id => id != row.Gear).ToList());
+                var covered = Merge(gear, new() { row.Cash });
+                CollectionAssert.AreEqual(without.Select(p => p.Image).ToArray(), covered.Select(p => p.Image).ToArray(), $"{action} {row.Cash}");
+                if (action == "stand1")
+                    Assert.IsTrue(Merge(gear).Any(p => p.Img == row.Gear.ToString("D8")), row.Gear.ToString());
+            }
+        }
+    }
+
     private static readonly int[] UnitSkins = { 286, 307, 276, 280, 294, 301, 277 };
     private static readonly int[] PlainSkins = { 115, 11, 129 };
 

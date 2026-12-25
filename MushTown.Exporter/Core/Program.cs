@@ -22,6 +22,7 @@ using MushTown.Exporter;
 //   questscan <npcid> [<npcid>...]       list quests starting/ending at these NPCs
 //   pick item <folder> <prefix>          list Character part ids with names
 //   pick hair <out.png> <id,id,...>       contact sheet of the doll per hair
+// Re-run export for the Zakum face and eye art, eight transparent equips and the cash shop catalog.
 // Only smoke and export take a DataDir; the others always read the default one,
 // so their first argument is their own.
 //

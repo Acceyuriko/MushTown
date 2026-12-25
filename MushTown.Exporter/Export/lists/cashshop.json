@@ -39,7 +39,15 @@
     { "Id": 1040001, "Price": 37000000, "Count": 1, "Group": "Fashion", "Tab": "Outfits" },
     { "Id": 1040027, "Price": 21000000, "Count": 1, "Group": "Fashion", "Tab": "Outfits" },
     { "Id": 1040045, "Price": 31000000, "Count": 1, "Group": "Fashion", "Tab": "Outfits" },
-    { "Id": 1040051, "Price": 27000000, "Count": 1, "Group": "Fashion", "Tab": "Outfits" }
+    { "Id": 1040051, "Price": 27000000, "Count": 1, "Group": "Fashion", "Tab": "Outfits" },
+    { "Id": 1002186, "Price": 40000000, "Count": 1, "Group": "Fashion", "Tab": "Hats" },
+    { "Id": 1012057, "Price": 35000000, "Count": 1, "Group": "Fashion", "Tab": "Accessories" },
+    { "Id": 1022048, "Price": 35000000, "Count": 1, "Group": "Fashion", "Tab": "Accessories" },
+    { "Id": 1032024, "Price": 35000000, "Count": 1, "Group": "Fashion", "Tab": "Accessories" },
+    { "Id": 1082102, "Price": 35000000, "Count": 1, "Group": "Fashion", "Tab": "Gloves" },
+    { "Id": 1072153, "Price": 35000000, "Count": 1, "Group": "Fashion", "Tab": "Shoes" },
+    { "Id": 1102039, "Price": 40000000, "Count": 1, "Group": "Fashion", "Tab": "Cape" },
+    { "Id": 1092067, "Price": 40000000, "Count": 1, "Group": "Fashion", "Tab": "Weapons" }
   ],
   "Hairs": [
     { "ItemId": 5157000, "Cosmetic": 33580, "Name": "Waxed Hair", "Price": 33000000 },
