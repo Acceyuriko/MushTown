@@ -261,10 +261,10 @@ public static partial class Export
     // allHair keeps both hair sets; the client chooses one set from the hat state.
     private static int AddFrameParts(WzRoot baseRoot, CharaFrame outFrame, BoneSet bones, string imgId,
         Wz_Node frame, string outDir, int frameIdx, HashSet<string> saved, List<string> zNames, bool face, string action, string pngDir,
-        (int x, int y)? anchor = null, bool allHair = false)
+        (int x, int y)? anchor = null, bool allHair = false, Wz_Node? underCap = null)
     {
         int missing = 0;
-        foreach (Wz_Node raw in frame.Nodes)
+        foreach (Wz_Node raw in underCap == null ? frame.Nodes : frame.Nodes.Append(underCap))
         {
             // the frame names the slot (hairOverHead...); the uol target only supplies
             // the image and bones, so naming follows the raw node (AvatarCanvas.cs:749)

@@ -17,6 +17,9 @@ public static class AvatarMerge
         if (hair != null) parts.AddRange(hair);
         if (face != null) parts.AddRange(face);
         parts.RemoveAll(hairCover ? IsHairOverHead : IsHairUnderCap);
+        // Line Scratch has one shared front layer, named hair even without a cap.
+        if (!hairCover && hair is [{ Img: "00030170" } front] && front.Image.EndsWith("_hair.png", StringComparison.Ordinal))
+            parts.Add(front);
         return parts.OrderByDescending(p => p.Z).ToList();
     }
 

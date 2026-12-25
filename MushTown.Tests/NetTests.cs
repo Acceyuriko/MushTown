@@ -709,6 +709,16 @@ public sealed class NetTests
         Assert.AreEqual(a.PlayerId, changed.Id);
         Assert.AreEqual(5, changed.Skin);
         Assert.AreEqual(36680, changed.Hair);
+
+        // The special coupon and the last new hair (above UInt16) travel with the hat.
+        foreach (var (id, hair) in new[] { (5150210, 60880), (5157453, 71540) })
+        {
+            a.SendAppearance(Look(5, hair, 23017, new[] { id }, new[] { ItemData.StarterHat }));
+            var peer = WaitTakeAppearance(b);
+            Assert.AreEqual(hair, peer.Hair);
+            CollectionAssert.AreEqual(new[] { id }, peer.CashWorn);
+            CollectionAssert.AreEqual(new[] { ItemData.StarterHat }, peer.Equips);
+        }
     }
 
     // A dropped meso pile uses the last State for map/x/y and its long amount

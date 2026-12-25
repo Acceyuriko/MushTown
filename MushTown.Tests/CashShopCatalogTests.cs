@@ -117,7 +117,18 @@ public class CashShopCatalogTests
         if (catalog == null) { Assert.Inconclusive("no cashshop list above the test output: this check needs the repo"); return; }
 
         Assert.AreEqual(1, catalog.Hairs.Count(hair => hair.Default));
-        Assert.AreEqual(23, catalog.Hairs.Count(hair => !hair.Default && hair.Price > 0));
+        Assert.AreEqual(445, catalog.Hairs.Count(hair => hair.Price == 33_000_000));
+        CollectionAssert.AreEquivalent(new[] { ItemData.DefaultHair, ItemData.AltHair },
+            catalog.Hairs.Where(h => h.Price == 0).Select(h => h.Cosmetic).ToArray());
+        Assert.AreEqual(447, catalog.Hairs.Select(h => h.Cosmetic).Distinct().Count());
+        Assert.AreEqual(447, catalog.Hairs.Select(h => h.ItemId).Distinct().Count());
+        Assert.IsTrue(catalog.Hairs.All(h => Progression.CouponSlot(h.ItemId) == "hair"));
+        foreach (int id in new[] { 5150040, 5150209, 5150212, 5150218, 5150221 })
+            Assert.IsNull(Progression.CouponSlot(id));
+        foreach (var (id, hair) in new[] { (5150210, 60880), (5150211, 64310), (5150219, 63140), (5150220, 64640) })
+            Assert.AreEqual(hair, catalog.Hairs.Single(h => h.ItemId == id).Cosmetic);
+        foreach (int id in new[] { 5157092, 5157099, 5157329, 5157404, 5157436 })
+            Assert.IsFalse(catalog.Hairs.Any(h => h.ItemId == id));
         Assert.IsTrue(catalog.ValidateShape(out string error), error);
     }
 

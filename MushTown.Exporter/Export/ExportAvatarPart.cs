@@ -144,8 +144,13 @@ public static partial class Export
                     Console.WriteLine($"{tag} frame {frameIdx}: target frame missing");
                     return false;
                 }
+                // Dolly's climbing frames only name backHair. Use its own cap layer on the same head bone.
+                Wz_Node? underCap = null;
+                if (cosmetic == 61520 && action is "ladder" or "rope")
+                    underCap = looseRoot.Find($@"{img}\backDefault\backHairBelowCap")
+                        ?? throw new InvalidDataException($"{tag}: missing backDefault/backHairBelowCap");
                 missing += AddFrameParts(baseRoot, outFrame, bones, id, targetFrame, outDir, frameIdx, saved, zNames, face, action, targetDir,
-                    allHair: true);
+                    allHair: true, underCap: underCap);
             }
             else if (face)
             {

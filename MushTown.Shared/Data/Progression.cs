@@ -388,9 +388,10 @@ public static class Progression
         return true;
     }
 
-    // The two BLINK faces have 5152 ids outside the regular 5158 range.
+    // Only these BLINK and Blair Salon coupons use IDs outside the regular 5157/5158 ranges.
     public static string? CouponSlot(int id) =>
-        id / 1000 == 5157 ? "hair" : id / 1000 == 5158 || id is 5152280 or 5152281 ? "face" : null;
+        id / 1000 == 5157 || id is 5150210 or 5150211 or 5150219 or 5150220 ? "hair" :
+        id / 1000 == 5158 || id is 5152280 or 5152281 ? "face" : null;
 
     // Takes one fashion off, back to DEC. A hair or face coupon comes off
     // too: the look falls back to the default one.

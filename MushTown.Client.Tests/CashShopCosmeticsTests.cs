@@ -257,6 +257,114 @@ public sealed class CashShopCosmeticsTests
     }
 
     [TestMethod]
+    public void HairCatalog_AllFramesUseTheRightHairLayersWithAndWithoutAHat()
+    {
+        using var game = TestGame.Loaded("cash-hair-hat.png", new CharaSlot { Name = "hero" });
+        TestGame.Call(game, "LoadCashShop");
+        var hat = new List<int> { ItemData.StarterHat };
+        TestGame.Call(game, "LoadDollAssets", hat);
+        var art = TestGame.Get<Dictionary<(string, string), CharaData>>(game, "_hairs");
+        string root = AssetsDir();
+        foreach (var look in game.CashShop.Hairs)
+        {
+            string img = look.Cosmetic.ToString("D8");
+            foreach (string action in Net.Actions)
+            {
+                var frames = art[(img, action)].Frames;
+                for (int i = 0; i < frames.Count; i++)
+                {
+                    var parts = frames[i].Parts;
+                    foreach (var part in parts)
+                        Assert.IsTrue(File.Exists(Path.Combine(root, part.Image)), part.Image);
+
+                    string[] Hair(List<int>? gear)
+                    {
+                        var merged = (List<CharaPart>)TestGame.Call(game, "MergeParts", action, i, 0, gear, null, look.Cosmetic, ItemData.DefaultFace)!;
+                        if (gear != null) Assert.IsTrue(merged.Any(p => p.Img == ItemData.StarterHat.ToString("D8")), action);
+                        return merged.Where(p => p.Img == img).Select(p => p.Image).ToArray();
+                    }
+
+                    var bare = Hair(null);
+                    var covered = Hair(hat);
+                    Assert.IsTrue(bare.Length > 0, $"{img} {action} {i}");
+                    Assert.IsTrue(covered.Length > 0, $"{img} {action} {i} hat");
+                    if (look.Cosmetic == 30170 && parts.Count == 1)
+                        CollectionAssert.AreEqual(covered, bare);
+                    else
+                        Assert.IsFalse(bare.Any(path => path.EndsWith("_hair.png") || path.EndsWith("_backHairBelowCap.png")));
+                    if (look.Cosmetic == 61520 && action is "ladder" or "rope")
+                    {
+                        StringAssert.EndsWith(bare.Single(), "_backHair.png");
+                        StringAssert.EndsWith(covered.Single(), "_backHairBelowCap.png");
+                    }
+                    Assert.IsFalse(covered.Any(path => path.EndsWith("_hairOverHead.png") || path.EndsWith("_backHairOverCape.png") || path.EndsWith("_backHair.png")));
+                    CollectionAssert.AreEquivalent(parts.Select(p => p.Image).ToArray(), bare.Union(covered).ToArray());
+                }
+            }
+        }
+    }
+
+    [TestMethod]
+    public void HairCatalog_FirstAndLastCanBeFoundTriedAndBought()
+    {
+        var chara = new CharaSlot { Name = "hero", Mesos = 66_000_000 };
+        using var game = TestGame.Loaded("cash-hair-ends.png", chara);
+        TestGame.Call(game, "LoadCashShop");
+        var window = TestGame.Get<CashShopWindow>(game, "_cashShopWindow");
+        window.PoseBeauty();
+        window.Build();
+        foreach (var (query, id, hair) in new[] { ("waxed", 5157000, 33580), ("Night LEAH", 5157453, 71540) })
+        {
+            Search(window, query);
+            var card = Cells(window).Single(c => c.Get<ItemTip>()!.Id() == id);
+            card.Get<Button>()!.Press();
+            card.Get<Button>()!.Press();
+            window.Build();
+            Assert.AreEqual(hair, ((CharaSlot)Field("_previewChara").GetValue(window)!).Hair);
+            var price = Cells(window).Single(c => c.Get<ItemTip>()!.Id() == id).Children.Single(c => c.Get<Button>() != null);
+            Assert.AreEqual(id, price.Get<ItemTip>()!.Id());
+            price.Get<Button>()!.Press();
+            window.Build();
+            TestGame.Call(window, "BuySingle");
+            Assert.AreEqual(1, Inventory.Count(chara, "dec", id));
+            window.Build();
+        }
+        Assert.AreEqual(0L, chara.Mesos);
+    }
+
+    [TestMethod]
+    public void HairCatalog_SpecialCouponsSurviveReloadAndSwapWithAnExistingHair()
+    {
+        var store = new SaveStore();
+        var chara = store.CreateChara(0, 0, "hero", 210);
+        using var game = TestGame.Loaded("cash-hair-reload.png", chara);
+        const int old = 5157014;
+        Assert.IsTrue(CashShop.BuyHair(chara, old, 33_000_000));
+        Assert.IsTrue(Progression.WearCash(chara, old, game.Items));
+        string path = Path.GetTempFileName();
+        try
+        {
+            foreach (var (id, hair) in new[] { (5150210, 60880), (5150211, 64310), (5150219, 63140), (5150220, 64640), (5157453, 71540) })
+            {
+                Assert.IsTrue(CashShop.BuyHair(chara, id, 33_000_000));
+                Assert.IsTrue(Progression.WearCash(chara, id, game.Items));
+                store.Save(path);
+                store = SaveStore.Load(path);
+                chara = store.Saves[0]!.Slots[0]!;
+                Assert.AreEqual(hair, chara.Hair);
+                CollectionAssert.Contains(chara.CashWorn!, id);
+                Assert.AreEqual(1, Inventory.Count(chara, "dec", old));
+                Assert.IsTrue(Progression.TakeOffCashFashion(chara, id, game.Items));
+                Assert.AreEqual(ItemData.DefaultHair, chara.Hair);
+                Assert.AreEqual(1, Inventory.Count(chara, "dec", id));
+                Assert.IsTrue(Progression.WearCash(chara, old, game.Items));
+                Assert.AreEqual(45000, chara.Hair);
+            }
+        }
+        finally { File.Delete(path); }
+    }
+
+    [TestMethod]
     public void DelistedConfusedLook_StillDisplaysUnequipsSwapsAndReequips()
     {
         const int old = 5158006, replacement = 5158004;
@@ -434,6 +542,67 @@ public sealed class CashShopCosmeticsTests
         }
         game.CashShop.Items.AddRange(rows);
         return rows.ToArray();
+    }
+
+    [TestMethod]
+    public void Search_TypedCaseKeepsIdsOrderAndOriginalNamesBeyondTheFirstScreen()
+    {
+        using var game = TestGame.Loaded("cash-case.png", new CharaSlot { Name = "hero" });
+        TestGame.Call(game, "LoadCashShop");
+        var window = TestGame.Get<CashShopWindow>(game, "_cashShopWindow");
+        window.Host.Enabled = true;
+        window.Scene = new Scene();
+        window.Scene.Add(window.Host);
+        int wheel = 0;
+
+        void Check(string term, (int Id, string Name)[] expected)
+        {
+            Assert.IsTrue(expected.Length > 18);
+            foreach (string query in new[] { term.ToLowerInvariant(), term.ToUpperInvariant(), term })
+            {
+                window.Build();
+                var box = ((Rectangle)Field("_searchBox").GetValue(window)!).Center;
+                window.Scene.Click(box.X, box.Y);
+                Assert.IsTrue(window.SearchFocused);
+                void Type(KeyboardState keys)
+                {
+                    window.UpdateKeys(keys, 16);
+                    window.UpdateKeys(default, 16);
+                }
+                var field = (TextField)Field("_searchField").GetValue(window)!;
+                for (int i = field.Text.Length; i > 0; i--) Type(new KeyboardState(Keys.Back));
+                foreach (char c in query)
+                {
+                    var key = (Keys)((int)Keys.A + char.ToUpperInvariant(c) - 'A');
+                    Type(char.IsUpper(c) ? new KeyboardState(Keys.LeftShift, key) : new KeyboardState(key));
+                }
+                Assert.AreEqual(query, field.Text);
+                int rows = (int)Field("_maxRow").GetValue(window)!;
+                var found = new List<(int, string)>();
+                for (int n = 0; n <= rows; n++)
+                {
+                    if (n > 0) window.UpdateWheel(wheel -= 120);
+                    var cards = Cells(window);
+                    foreach (var card in n == rows ? cards : cards.Take(6))
+                        found.Add((card.Get<ItemTip>()!.Id(), Caption(card.Children[1])));
+                }
+                CollectionAssert.AreEqual(expected, found, query);
+                Assert.IsTrue(window.SearchFocused);
+            }
+        }
+
+        foreach (bool fashion in new[] { false, true })
+        {
+            var items = AddItems(game, 25, fashion);
+            TestGame.Call(window, "SetGroup", fashion ? 600 : 500);
+            Check("TeSt", items.Select(i => (i.Id, game.Items[i.Id].Name)).ToArray());
+        }
+        window.PoseBeauty();
+        Check("HaIr", game.CashShop.Hairs.Where(h => h.Price > 0 && h.Name.Contains("hair", StringComparison.OrdinalIgnoreCase))
+            .Select(h => (h.ItemId, h.Name)).ToArray());
+        window.PoseFace();
+        Check("FaCe", game.CashShop.Faces.Where(f => f.Price > 0 && f.Name.Contains("face", StringComparison.OrdinalIgnoreCase))
+            .Select(f => (f.ItemId, f.Name)).ToArray());
     }
 
     [TestMethod]
@@ -671,15 +840,16 @@ public sealed class CashShopCosmeticsTests
         window.Build();
 
         var hairs = game.CashShop.Hairs.Where(h => h.Price > 0).ToList();
-        Assert.AreEqual(23, hairs.Count);
+        Assert.AreEqual(445, hairs.Count);
         Assert.AreEqual(12, Cells(window).Count);
         Assert.AreEqual("Waxed Hair", Shown(window)[0]);
         Point first = Cells(window)[0].Get<Rect>()!.Offset;
 
-        // 23 looks are 4 rows: two notches reach the bottom, more notches stay there.
-        for (int i = 1; i <= 3; i++) window.UpdateWheel(-120 * i);
-        CollectionAssert.AreEqual(hairs.Skip(12).Select(h => h.Name).ToArray(), Shown(window));
-        Assert.AreEqual("Angela Hair", Shown(window)[^1]);
+        // 445 looks are 75 rows. Seven cards fit on the last two, even after another notch.
+        int wheel = 0;
+        for (int i = 0; i < 74; i++) window.UpdateWheel(wheel -= 120);
+        CollectionAssert.AreEqual(hairs.TakeLast(7).Select(h => h.Name).ToArray(), Shown(window));
+        Assert.AreEqual("Night Leah Hair (F)", Shown(window)[^1]);
         Assert.AreEqual(first, Cells(window)[0].Get<Rect>()!.Offset);
 
         // A drag to the top of the track brings the first row back.
@@ -691,9 +861,9 @@ public sealed class CashShopCosmeticsTests
         Assert.AreEqual(12, Shown(window).Length);
 
         // A search fills the list from the top, whatever the scroll position was.
-        window.UpdateWheel(-120 * 4);
+        window.UpdateWheel(wheel - 120);
         Search(window, "Angel");
-        CollectionAssert.AreEqual(new[] { "Angelo Hair", "Angela Hair" }, Shown(window));
+        CollectionAssert.AreEqual(hairs.Where(h => h.Name.Contains("Angel")).Select(h => h.Name).ToArray(), Shown(window));
         Assert.AreEqual(first, Cells(window)[0].Get<Rect>()!.Offset);
 
         window.PoseFace();
