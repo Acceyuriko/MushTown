@@ -1202,10 +1202,7 @@ public sealed class ZakumBossFightTests
         using var b = new NetClient(_ => { });
         a.Connect("127.0.0.1", server.Port);
         b.Connect("127.0.0.1", server.Port);
-        a.SendState(Battle, 10, 86, Net.ActStand, 0, false);
-        Assert.AreEqual(a.PlayerId, WaitTake(b).Id);
-        b.SendState(Battle, 12, 86, Net.ActStand, 0, false);
-        WaitTake(a);
+        EnterTogether(a, 10, b, 12);
 
         Assert.IsTrue(a.SendDropItem(ItemData.EyeOfFire, 1, "etc", sacrifice: true));
         var spawn = WaitSpawn(b);
@@ -1232,14 +1229,13 @@ public sealed class ZakumBossFightTests
         using var b = new NetClient(_ => { });
         a.Connect("127.0.0.1", server.Port);
         b.Connect("127.0.0.1", server.Port);
-        a.SendState(Battle, 10, 86, Net.ActStand, 0, false);
+        EnterTogether(a, 10, b, 12);
         var entry = WaitState(a, e => e.Deaths > 0);
         Assert.AreEqual((Battle, 0, 0, 5), (entry.Map, entry.MobId, entry.Stage, entry.Deaths));
         Assert.IsTrue(entry.LeftMs is > TwentyMinutes - 5000 and <= TwentyMinutes, $"{entry.LeftMs} ms left");
-        b.SendState(Battle, 12, 86, Net.ActStand, 0, false);
         WaitState(b, e => e.Deaths == 5);
 
-        var mobs = (MobWorld)typeof(GameServer).GetField("_mobs", priv)!.GetValue(server)!;
+        var mobs = RoomOf(server, a);
         object mobLock = typeof(GameServer).GetField("_mobLock", priv)!.GetValue(server)!;
         lock (mobLock) mobs.JoinRoom(Battle, b.PlayerId)!.Deaths[b.PlayerId] = 3;
 
@@ -1405,25 +1401,6 @@ public sealed class ZakumBossFightTests
         Assert.AreEqual(new BossLeaveEvent(Battle, 1), world.Events.Take<BossLeaveEvent>().Single());
     }
 
-    // A reconnect is a new player id: the count goes on by the character name while the room stands.
-    [TestMethod]
-    public void World_Room_ReconnectKeepsTheCount_ByName()
-    {
-        using var assets = ZakumAssets();
-        var world = new MobWorld(assets.Dir);
-        world.EnterMap(Battle);
-        world.Players.SetName(1, "Mira");
-        world.Players.SetName(3, "Mira");
-        world.Players.SetName(4, "Nobu");
-        var two = new List<(int id, int map, float x, float y)> { (1, Battle, 10, 86), (2, Battle, 12, 86) };
-        world.Tick(100, two);
-        world.CountDeath(Battle, 1);
-        world.CountDeath(Battle, 1);
-
-        Assert.AreEqual(3, world.JoinRoom(Battle, 3)!.Deaths[3], "the same name");
-        Assert.AreEqual(5, world.JoinRoom(Battle, 4)!.Deaths[4], "another name");
-    }
-
     // The room's clock runs by the real time the step was given (roomMs); the mobs keep their fixed step.
     [TestMethod]
     public void World_Room_ClockRunsByTheRealTime()
@@ -1440,7 +1417,6 @@ public sealed class ZakumBossFightTests
     [TestMethod]
     public void Loopback_DiedTakesACount_AndNoneLeftSendsHimBack()
     {
-        const System.Reflection.BindingFlags priv = System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic;
         using var assets = ZakumAssets();
         using var server = new GameServer(_ => { }, assets.Dir, 0);
         server.Start();
@@ -1448,10 +1424,8 @@ public sealed class ZakumBossFightTests
         using var b = new NetClient(_ => { });
         a.Connect("127.0.0.1", server.Port);
         b.Connect("127.0.0.1", server.Port);
-        a.SendName("Mira", -1);
-        a.SendState(Battle, 10, 86, Net.ActStand, 0, false);
+        EnterTogether(a, 10, b, 12);
         WaitState(a, e => e.Deaths == 5);
-        b.SendState(Battle, 12, 86, Net.ActStand, 0, false);
         WaitState(b, e => e.Deaths == 5);
 
         a.SendDied();
@@ -1467,10 +1441,169 @@ public sealed class ZakumBossFightTests
         for (int i = 0; i < 500 && !a.TryTake(out leave); i++) Thread.Sleep(10);
         Assert.AreEqual(Battle, leave.Map);
         Assert.IsFalse(b.TryTake<BossLeaveEvent>(out _), "b keeps his counts and stays");
+    }
 
-        var mobs = (MobWorld)typeof(GameServer).GetField("_mobs", priv)!.GetValue(server)!;
+    // T-20261220213452: two entries to one battle map are two rooms: each has its own boss, and neither hears of the other's players, drops or fight.
+    [TestMethod]
+    public void Loopback_TwoRooms_DoNotSeeEachOther()
+    {
+        using var assets = ZakumAssets();
+        using var server = new GameServer(_ => { }, assets.Dir, 0);
+        server.Start();
+        using var a = new NetClient(_ => { });
+        using var b = new NetClient(_ => { });
+        using var c = new NetClient(_ => { });
+        foreach (var client in new[] { a, b, c }) client.Connect("127.0.0.1", server.Port);
+        c.SendState(Battle, 20, 86, Net.ActStand, 0, false);
+        WaitState(c, e => e.Deaths == 5);
+        EnterTogether(a, 10, b, 12);
+        Assert.AreSame(RoomOf(server, a), RoomOf(server, b));
+        Assert.AreNotSame(RoomOf(server, a), RoomOf(server, c));
+
+        Assert.IsTrue(a.SendDropItem(ItemData.EyeOfFire, 1, "etc", sacrifice: true));
+        Assert.AreEqual(Body, WaitSpawn(b).Mob);
+        a.SendState(Battle, 30, 86, Net.ActStand, 0, false);
+        Assert.AreEqual(a.PlayerId, WaitTake(b).Id, "his room mate sees him");
+        Thread.Sleep(300);
+        Assert.IsFalse(c.TryTakeMob(out _), "no boss in the other room");
+        Assert.IsFalse(c.TryTake(out _), "and nobody of the first one");
+
+        Assert.IsTrue(c.SendDropItem(ItemData.EyeOfFire, 1, "etc", sacrifice: true), "the other room takes its own Eye");
+        Assert.AreEqual(Body, WaitSpawn(c).Mob);
+        while (a.TryTakeDrop(out _)) { }
+        Assert.IsTrue(c.SendDropMesos(5));
+        Assert.AreEqual(5, WaitDrop(c).Amount);
+        Thread.Sleep(300);
+        Assert.IsFalse(a.TryTakeDrop(out _), "a drop stays in its room");
+    }
+
+    // The leader's entry calls only the members who stand where he came from. A member who goes in by himself, or whose leader has left again before he is in, gets
+    // a room of his own.
+    [TestMethod]
+    public void Loopback_LeaderEntry_CallsOnlyTheMembersInTheLobby()
+    {
+        const System.Reflection.BindingFlags priv = System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic;
+        using var assets = ZakumAssets();
+        assets.AddMap(101, "[]", Flat);
+        using var server = new GameServer(_ => { }, assets.Dir, 0);
+        server.Start();
+        using var a = new NetClient(_ => { });
+        using var b = new NetClient(_ => { });
+        using var c = new NetClient(_ => { });
+        foreach (var client in new[] { a, b, c }) client.Connect("127.0.0.1", server.Port);
+        Gather(a, b, c);
+        var main = (MobWorld)typeof(GameServer).GetField("_mobs", priv)!.GetValue(server)!;
         object mobLock = typeof(GameServer).GetField("_mobLock", priv)!.GetValue(server)!;
-        lock (mobLock) Assert.AreEqual(0, mobs.JoinRoom(Battle, b.PlayerId + 1)!.DeathsByName["Mira"], "the server knows the name");
+        bool On(NetClient client, int map)
+        {
+            lock (mobLock) return main.Players.TryGetPos(client.PlayerId, out var p) && p.map == map;
+        }
+        c.SendState(101, 0, 86, Net.ActStand, 0, false); // he walked off
+        Assert.IsTrue(SpinWait.SpinUntil(() => On(c, 101), 5000));
+
+        a.SendState(Battle, 10, 86, Net.ActStand, 0, false);
+        var call = WaitCall(b);
+        Assert.AreEqual(Battle, call.Map);
+        Thread.Sleep(300);
+        Assert.IsFalse(c.TryTakeBossCall(out _), "not in the lobby: not called");
+
+        a.SendState(Town, 0, 86, Net.ActStand, 0, false); // the leader is out again, his room is gone
+        Assert.IsTrue(SpinWait.SpinUntil(() => On(a, Town), 5000));
+        Follow(b, call, 12);
+        WaitState(b, e => e.Deaths == 5);
+        Assert.AreNotSame(main, RoomOf(server, b), "a new room for him");
+
+        c.SendState(Battle, 14, 86, Net.ActStand, 0, false); // a member who is not the leader goes in by himself
+        WaitState(c, e => e.Deaths == 5);
+        Assert.AreNotSame(RoomOf(server, b), RoomOf(server, c));
+        Thread.Sleep(300);
+        Assert.IsFalse(a.TryTakeBossCall(out _), "and calls nobody");
+    }
+
+    // The room emptied while the called members were still loading it: it is gone (user 2026-12-23), they get a new one, the same one for both.
+    [TestMethod]
+    public void Loopback_CalledIntoARoomThatEmptied_GetsANewOne()
+    {
+        using var assets = ZakumAssets();
+        using var server = new GameServer(_ => { }, assets.Dir, 0);
+        server.Start();
+        using var a = new NetClient(_ => { });
+        using var b = new NetClient(_ => { });
+        using var c = new NetClient(_ => { });
+        foreach (var client in new[] { a, b, c }) client.Connect("127.0.0.1", server.Port);
+        Gather(a, b, c);
+        a.SendState(Battle, 10, 86, Net.ActStand, 0, false);
+        BossCallEvent first = WaitCall(b), second = WaitCall(c);
+        WaitState(a, e => e.Deaths == 5);
+        var old = RoomOf(server, a);
+        b.SendBossJoin(first.Room);
+        c.SendBossJoin(second.Room);
+        Thread.Sleep(300); // the server has both words while the leader is still in there
+        a.SendState(Town, 0, 86, Net.ActStand, 0, false);
+        Assert.IsTrue(SpinWait.SpinUntil(() => RoomOf(server, a) != old, 5000));
+
+        b.SendState(Battle, 12, 86, Net.ActStand, 0, false);
+        WaitState(b, e => e.Deaths == 5);
+        c.SendState(Battle, 14, 86, Net.ActStand, 0, false);
+        WaitState(c, e => e.Deaths == 5);
+        Assert.AreNotSame(old, RoomOf(server, b));
+        Assert.AreSame(RoomOf(server, b), RoomOf(server, c));
+    }
+
+    // A disconnect, or a walk back out, ends a player's part in a room: the next entry is a new one (user 2026-12-25), while the others fight on in the old one.
+    [TestMethod]
+    public void Loopback_BackAfterADisconnectOrAWalkOut_IsANewRoom()
+    {
+        const System.Reflection.BindingFlags priv = System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic;
+        using var assets = ZakumAssets();
+        using var server = new GameServer(_ => { }, assets.Dir, 0);
+        server.Start();
+        using var a = new NetClient(_ => { });
+        using var b = new NetClient(_ => { });
+        a.Connect("127.0.0.1", server.Port);
+        b.Connect("127.0.0.1", server.Port);
+        EnterTogether(a, 10, b, 12);
+        Assert.IsTrue(a.SendDropItem(ItemData.EyeOfFire, 1, "etc", sacrifice: true));
+        Assert.AreEqual(Body, WaitSpawn(b).Mob);
+        a.SendDied();
+        WaitState(a, e => e.Deaths == 4);
+        a.Dispose();
+
+        using var again = new NetClient(_ => { });
+        again.Connect("127.0.0.1", server.Port);
+        again.SendState(Battle, 10, 86, Net.ActStand, 0, false);
+        var fresh = WaitState(again, e => e.Deaths > 0);
+        Assert.AreEqual((0, 5), (fresh.MobId, fresh.Deaths));
+        var old = RoomOf(server, b);
+        Assert.AreNotSame(old, RoomOf(server, again));
+        object mobLock = typeof(GameServer).GetField("_mobLock", priv)!.GetValue(server)!;
+        lock (mobLock) Assert.IsNotNull(old.FightOf(Battle), "the fight goes on for the one who stayed");
+
+        b.SendDied();
+        WaitState(b, e => e.Deaths == 4);
+        b.SendRevived();
+        b.SendState(Town, 0, 86, Net.ActStand, 0, false);
+        b.SendState(Battle, 12, 86, Net.ActStand, 0, false);
+        fresh = WaitState(b, e => e.Deaths == 5);
+        Assert.AreEqual(0, fresh.MobId);
+        Assert.AreNotSame(old, RoomOf(server, b));
+    }
+
+    // A room that closes takes what lies on its ground with it (in a game without a net there is only the one world); other maps keep theirs.
+    [TestMethod]
+    public void World_Room_ClosingTakesItsGroundDrops()
+    {
+        using var assets = ZakumAssets();
+        var world = new MobWorld(assets.Dir);
+        world.EnterMap(Battle);
+        world.EnterMap(Town);
+        world.Tick(100, new() { (1, Battle, 10, 86) });
+        Mesos(world, 0, 86);
+        world.DropItem(Town, 0, 86, "", DropKind.Mesos, 0, 0, 5);
+
+        world.Tick(100, new() { (1, Town, 0, 86) });
+        Assert.AreEqual(0, world.DropsOn(Battle).Count);
+        Assert.AreEqual(1, world.DropsOn(Town).Count);
     }
 
     // One boss per room (user 2026-12-23): the altar takes no second Eye while the fight runs or after it ended, until the room closes. The next room summons as usual.
@@ -1518,7 +1651,7 @@ public sealed class ZakumBossFightTests
         Assert.IsTrue(a.SendDropItem(ItemData.EyeOfFire, 1, "etc", sacrifice: true));
         Assert.AreEqual(Body, WaitSpawn(a).Mob);
 
-        var mobs = (MobWorld)typeof(GameServer).GetField("_mobs", priv)!.GetValue(server)!;
+        var mobs = RoomOf(server, a);
         object mobLock = typeof(GameServer).GetField("_mobLock", priv)!.GetValue(server)!;
         lock (mobLock) mobs.SlayBossBody(Battle);
         Assert.IsTrue(a.SendDropItem(ItemData.EyeOfFire, 1, "etc", sacrifice: true));
@@ -1535,16 +1668,15 @@ public sealed class ZakumBossFightTests
     public void World_NormalMap_HasNoRoom()
     {
         using var assets = ZakumAssets();
-        assets.AddMap(100, "[]", Flat);
         var world = new MobWorld(assets.Dir);
-        world.EnterMap(100);
-        Assert.IsNull(world.JoinRoom(100, 1));
+        world.EnterMap(Town);
+        Assert.IsNull(world.JoinRoom(Town, 1));
         world.Tick(2000, new() { (1, 100, 0, 86) });
         Assert.AreEqual(0, world.Events.Take<BossStateEvent>().Count());
     }
 
-    // A client entering the fight's map sees the platforms as they stand: hidden before
-    // the flame, shown while it burns. The 70 s are run on the server's world by hand,
+    // A member who goes in late sees the platforms as they stand: hidden before
+    // the flame, shown while it burns. The 70 s are run on the server's room by hand,
     // and their platforms event is taken there, so only the entry snapshot can tell
     // the late client.
     [TestMethod]
@@ -1555,17 +1687,19 @@ public sealed class ZakumBossFightTests
         using var server = new GameServer(_ => { }, assets.Dir, 0);
         server.Start();
         using var host = new NetClient(_ => { });
-        host.Connect("127.0.0.1", server.Port);
+        using var before = new NetClient(_ => { });
+        using var during = new NetClient(_ => { });
+        foreach (var client in new[] { host, before, during }) client.Connect("127.0.0.1", server.Port);
+        Gather(host, before, during);
         host.SendState(Battle, 10, 86, Net.ActStand, 0, false);
+        BossCallEvent first = WaitCall(before), second = WaitCall(during);
         Assert.IsTrue(host.SendDropItem(ItemData.EyeOfFire, 1, "etc", sacrifice: true));
         Assert.AreEqual(Body, WaitSpawn(host).Mob);
 
-        using var before = new NetClient(_ => { });
-        before.Connect("127.0.0.1", server.Port);
-        before.SendState(Battle, 12, 86, Net.ActStand, 0, false);
+        Follow(before, first, 12);
         Assert.IsFalse(WaitPlatforms(before).Shown, "no flame yet");
 
-        var mobs = (MobWorld)typeof(GameServer).GetField("_mobs", priv)!.GetValue(server)!;
+        var mobs = RoomOf(server, host);
         object mobLock = typeof(GameServer).GetField("_mobLock", priv)!.GetValue(server)!;
         lock (mobLock)
         {
@@ -1573,9 +1707,7 @@ public sealed class ZakumBossFightTests
             Assert.IsTrue(mobs.Events.Take<BossPlatformsEvent>().Single().Shown, "the flame came up");
         }
 
-        using var during = new NetClient(_ => { });
-        during.Connect("127.0.0.1", server.Port);
-        during.SendState(Battle, 14, 86, Net.ActStand, 0, false);
+        Follow(during, second, 14);
         Assert.IsTrue(WaitPlatforms(during).Shown, "the flame burns");
     }
 
@@ -1591,10 +1723,9 @@ public sealed class ZakumBossFightTests
         using var b = new NetClient(_ => { });
         a.Connect("127.0.0.1", server.Port);
         b.Connect("127.0.0.1", server.Port);
-        a.SendState(Battle, 10, 86, Net.ActStand, 0, false);
-        b.SendState(Battle, 12, 86, Net.ActStand, 0, false);
+        EnterTogether(a, 10, b, 12);
 
-        var mobs = (MobWorld)typeof(GameServer).GetField("_mobs", priv)!.GetValue(server)!;
+        var mobs = RoomOf(server, a);
         object mobLock = typeof(GameServer).GetField("_mobLock", priv)!.GetValue(server)!;
         lock (mobLock) mobs.PlayMobAction(7, "skill1");
 
@@ -1618,10 +1749,9 @@ public sealed class ZakumBossFightTests
         using var b = new NetClient(_ => { });
         a.Connect("127.0.0.1", server.Port);
         b.Connect("127.0.0.1", server.Port);
-        a.SendState(Battle, 10, 86, Net.ActStand, 0, false);
-        b.SendState(Battle, 12, 86, Net.ActStand, 0, false);
+        EnterTogether(a, 10, b, 12);
 
-        var mobs = (MobWorld)typeof(GameServer).GetField("_mobs", priv)!.GetValue(server)!;
+        var mobs = RoomOf(server, a);
         object mobLock = typeof(GameServer).GetField("_mobLock", priv)!.GetValue(server)!;
         lock (mobLock) mobs.PlayAreaWarning(7, "attack8", -240, 86);
 
@@ -2582,12 +2712,16 @@ public sealed class ZakumBossFightTests
         using var server = new GameServer(_ => { }, assets.Dir, 0);
         server.Start();
         using var host = new NetClient(_ => { });
+        using var late = new NetClient(_ => { });
         host.Connect("127.0.0.1", server.Port);
+        late.Connect("127.0.0.1", server.Port);
+        Gather(host, late);
         host.SendState(Battle, 10, 86, Net.ActStand, 0, false);
+        var call = WaitCall(late);
         Assert.IsTrue(host.SendDropItem(ItemData.EyeOfFire, 1, "etc", sacrifice: true));
         Assert.AreEqual(Body, WaitSpawn(host).Mob);
 
-        var mobs = (MobWorld)typeof(GameServer).GetField("_mobs", priv)!.GetValue(server)!;
+        var mobs = RoomOf(server, host);
         object mobLock = typeof(GameServer).GetField("_mobLock", priv)!.GetValue(server)!;
         lock (mobLock) Run(mobs, 700, mobs.Players.Snapshot());
         host.SendState(Battle, 400, -19, Net.ActStand, 0, false);
@@ -2596,9 +2730,7 @@ public sealed class ZakumBossFightTests
         Assert.AreEqual(-19f, dropped.Y, "on the standing platform");
         lock (mobLock) Run(mobs, 500, mobs.Players.Snapshot()); // the flame goes
 
-        using var late = new NetClient(_ => { });
-        late.Connect("127.0.0.1", server.Port);
-        late.SendState(Battle, 400, 86, Net.ActStand, 0, false);
+        Follow(late, call, 400);
         var seen = WaitDrop(late);
         Assert.AreEqual((dropped.Uid, 400f, 86f), (seen.Uid, seen.X, seen.Y));
         late.SendPickup(seen.Uid);
@@ -2684,6 +2816,7 @@ public sealed class ZakumBossFightTests
     {
         var assets = new TempAssets();
         assets.AddMap(Battle, "[]", Flat, reactorsJson: Altar, bossMobId: Body);
+        assets.AddMap(Town, "[]", Flat);
         assets.AddRigMob(Body, Pool);
         for (int i = 0; i < 8; i++)
             assets.AddMob(8800103 + i, 10500000000L, exp: 161280, boss: true, revive: 8800130 + i);
@@ -2958,6 +3091,57 @@ public sealed class ZakumBossFightTests
         Assert.AreEqual(0, Swing(body.X + 219).Count, "the swing ends 1 px short of the box");
         Assert.AreEqual(body.Uid, Swing(body.X + 218).Single().Uid, "90 px of reach to the box's edge");
     }
+
+    // A net game's boss room is one party's (T-20261220213452): the members gather in town, the leader goes in (his State is on the battle map) and each member goes after the call.
+    internal const int Town = 100;
+
+    // All in town, in the leader's party.
+    internal static void Gather(NetClient leader, params NetClient[] members)
+    {
+        leader.SendState(Town, 0, 86, Net.ActStand, 0, false);
+        foreach (var member in members) member.SendState(Town, 0, 86, Net.ActStand, 0, false);
+        foreach (var member in members) WaitTake(member); // the server has the leader's place, and the member's once the leader hears of him
+        var heard = new HashSet<int>();
+        while (heard.Count < members.Length) heard.Add(WaitTake(leader).Id);
+        leader.SendPartyMake();
+        for (int i = 0; i < members.Length; i++)
+        {
+            leader.SendPartyInvite(members[i].PlayerId);
+            PartyAskEvent ask = default;
+            Assert.IsTrue(SpinWait.SpinUntil(() => members[i].TryTakePartyAsk(out ask), 5000), "timed out waiting for the invite");
+            members[i].SendPartyAnswer(true);
+            PartyEvent party = default;
+            Assert.IsTrue(SpinWait.SpinUntil(() => leader.TryTakeParty(out party) && party.Members.Length == i + 2, 5000), "timed out waiting for the party");
+        }
+    }
+
+    internal static BossCallEvent WaitCall(NetClient client)
+    {
+        BossCallEvent call = default;
+        Assert.IsTrue(SpinWait.SpinUntil(() => client.TryTakeBossCall(out call), 5000), "timed out waiting for the call");
+        return call;
+    }
+
+    internal static void Follow(NetClient member, BossCallEvent call, float x)
+    {
+        member.SendBossJoin(call.Room);
+        member.SendState(call.Map, x, 86, Net.ActStand, 0, false);
+    }
+
+    // Both in one new room of the battle map, a first: returns once the server has them both there.
+    internal static void EnterTogether(NetClient a, float ax, NetClient b, float bx)
+    {
+        Gather(a, b);
+        a.SendState(Battle, ax, 86, Net.ActStand, 0, false);
+        Follow(b, WaitCall(b), bx);
+        var there = WaitTake(a);
+        while (there.Gone || there.Id != b.PlayerId || there.Map != Battle) there = WaitTake(a);
+        while (b.TryTake(out _)) { } // what b heard in town
+    }
+
+    // The world the server has this player in (his boss room on a battle map). Read it once the server has his State.
+    internal static MobWorld RoomOf(GameServer server, NetClient client) =>
+        (MobWorld)typeof(GameServer).GetMethod("WorldOf", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)!.Invoke(server, new object[] { client.PlayerId })!;
 
     private static RemoteEvent WaitTake(NetClient client)
     {

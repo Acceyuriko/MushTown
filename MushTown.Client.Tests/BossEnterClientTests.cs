@@ -159,7 +159,7 @@ public sealed class BossEnterClientTests
 
         Assert.IsFalse(window.Show);
         Assert.AreEqual(Battle, MapId(game));
-        Assert.AreEqual(new BossRoom(1, 3, Battle, 0), game.BossRoom);
+        Assert.AreEqual(new BossRoom(1, 3, Battle), game.BossRoom);
         Assert.AreEqual(Town, game.Chara!.BossReturnMap);
     }
 

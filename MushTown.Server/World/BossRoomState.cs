@@ -10,5 +10,4 @@ public sealed class BossRoomState
 
     public int LeftMs { get; set; } = TimeLimitMs;
     public Dictionary<int, int> Deaths { get; } = new(); // player id -> his deaths left
-    public Dictionary<string, int> DeathsByName { get; } = new(); // the same by character name, for those that died: a reconnect is a new player id
 }

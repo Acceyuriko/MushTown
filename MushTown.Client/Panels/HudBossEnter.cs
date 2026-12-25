@@ -32,6 +32,11 @@ public sealed class BossEnterWindow : UiWindow
 
     public override void OnShown() => _picked = 0;
 
+    private bool _posedMember;
+
+    // --screen bossentermember: the window as a member of a party sees it (a shot has no net game, so no leader but the player).
+    internal void PoseMemberForShot() => (_posedMember, Dirty) = (true, true);
+
     // The difficulty buttons: the picked row uses the checked art (154x42) and the others the normal art
     // (146x34). Row 0 is centred on the WZ btDifficulty anchor; every row above it is 47 px higher.
     internal List<(BossDifficulty Difficulty, string Key, Rectangle Box)> DifficultyArt()
@@ -82,6 +87,7 @@ public sealed class BossEnterWindow : UiWindow
         _game.LoadTexture($"ui/bossenter_mob_{family.Id}.png");
         _game.LoadTexture("ui/bossenter_help_n.png");
         _game.LoadTexture("ui/bossenter_practice_n.png");
+        _game.LoadTexture("ui/bossenter_entry_d.png");
         foreach (string suffix in new[] { "_n", "_h", "_p" })
         {
             _game.LoadTexture($"ui/bossenter_entry{suffix}.png");
@@ -122,6 +128,11 @@ public sealed class BossEnterWindow : UiWindow
     private void AddEntry(GameObject root, BossFamily family, BossDifficulty difficulty)
     {
         var box = new Rectangle(_lay.Get("entryX", 613), _lay.Get("entryY", 509), _lay.Get("entryW", 146), _lay.Get("entryH", 51));
+        if (_posedMember || _game.PartyMembers.Length > 0 && !_game.PartyLeader) // in a party only the leader enters (and takes the members in the lobby with him)
+        {
+            root.Add(new Picture("ui/bossenter_entry_d.png", box.X, box.Y));
+            return;
+        }
         var entry = ImageButton(box, "ui/bossenter_entry", () =>
         {
             if (_game.EnterBossRoom(family, difficulty)) Hide();

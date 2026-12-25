@@ -98,6 +98,8 @@ public static class Net
     // A mob leaves the map without dying (Zakum stage 3 clears its arms, a regen takes its petrified mob away, the body's death clears the statues): int uid, int map. The mob-take rides its
     // own frame, never the drop-take: mob uids and drop uids are separate counters, so one number can be both a live drop and a leaving mob (T-20261222110325).
     public const byte MobTake = 63; // server -> client (everyone): int uid, int map
+    public const byte BossCall = 71; // server -> client (a party member in the lobby): int map, int room (the leader went into a new boss room on that map: go in with him, see BossJoin)
+    public const byte BossJoin = 72; // client -> server: int room (the called member goes: sent right before the first State on the room's map)
 
     // A meso drop rides DropItem with tab 4: itemId holds the high 32 bits and
     // count the low 32, so the amount stays one long without a new command.
@@ -948,6 +950,9 @@ public readonly record struct PartyPlayersEvent(PartyMember[] Players);
 
 // An invite to join a party: who asked. The client answers the server.
 public readonly record struct PartyAskEvent(int Id, string Name);
+
+// Our party leader went into a new boss room: the battle map and the room's number (see Net.BossCall).
+public readonly record struct BossCallEvent(int Map, int Room);
 
 // Accumulates raw TCP bytes and yields whole payloads (header eaten).
 // TCP splits and merges at will, so one Feed can yield zero, one, or more.

@@ -139,7 +139,7 @@ public sealed class BossRoomClientTests
         game.EnterBossRoom(Zakum(game), Chaos(game));
         Assert.AreEqual(Battle, MapId(game));
         Assert.IsTrue(game.InBossField, "the battle map is a boss area");
-        Assert.AreEqual(new BossRoom(1, 3, Battle, 0), game.BossRoom);
+        Assert.AreEqual(new BossRoom(1, 3, Battle), game.BossRoom);
         Assert.AreEqual(Town, game.Chara.BossReturnMap, "the battle map keeps the town the trip started from");
     }
 

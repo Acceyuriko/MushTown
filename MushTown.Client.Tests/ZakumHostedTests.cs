@@ -11,7 +11,7 @@ namespace MushTown.Client.Tests;
 [TestClass]
 public class ZakumHostedTests
 {
-    private const int Map = 280030000, Elixir = 2000005;
+    private const int Map = 280030000, Lobby = 211042300, Elixir = 2000005;
 
     private static object? Call(object o, string method, params object?[] args) =>
         o.GetType().GetMethod(method, BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance)!.Invoke(o, args);
@@ -22,7 +22,6 @@ public class ZakumHostedTests
     [TestMethod]
     public void Hosted_ABossRoomSave_EntersAtTheLobby()
     {
-        const int Lobby = 211042300;
         var assets = Path.Combine(Path.GetDirectoryName(MushTownGame.LayoutsDir)!, "assets");
         if (!File.Exists(Path.Combine(assets, "maps", "280030000.json"))) Assert.Inconclusive("no exported assets");
 
@@ -105,7 +104,6 @@ public class ZakumHostedTests
         Call(Field(game, "_loading"), "StartRandom");
         TestGame.Call(game, "FinishEnterGame");
 
-        var world = (MobWorld)Field(net.Server!, "_mobs");
         var mobLock = Field(net.Server!, "_mobLock");
         var mobs = TestGame.Get<Dictionary<int, MobArt>>(game, "_mobs");
         var fighter = TestGame.Get<CombatSession>(game, "_combat").Fighter;
@@ -131,6 +129,7 @@ public class ZakumHostedTests
         long max = (long)TestGame.Call(game, "MaxHpNow")!;
         chara.Hp = max; // full, so the pet drinks nothing yet (a drink starts the altar's 10 s potion cooldown)
         Frames(500);
+        var world = (MobWorld)Call(net.Server!, "WorldOf", net.Client!.PlayerId)!; // his boss room: the server has his State by now
         lock (mobLock) world.SummonBossBody(Map);
         Frames(2500);
         lock (mobLock) world.ForceBossStage2(Map); // the small mobs come, and the first charge
@@ -174,6 +173,124 @@ public class ZakumHostedTests
         Assert.AreEqual(4, Inventory.Count(chara, "use", Elixir));
     }
 
+    private MouseState _hostMouse; // what the host's frames read
+
+    // Both stand in the lobby. The guest joins the host's party and the host clicks ENTER: the guest is called into the same new room (T-20261220213452), while the host is
+    // still loading the boss. Only the leader's Boss Entry window keeps ENTER. Returns the room.
+    private MobWorld EnterTogether(MushTownGame host, MushTownGame guest, Func<int, Func<bool>?, bool> frames)
+    {
+        var hostNet = TestGame.Get<NetworkSession>(host, "_network");
+        var guestNet = TestGame.Get<NetworkSession>(guest, "_network");
+        int hostId = hostNet.Client!.PlayerId;
+        frames(500, null); // the server has both places
+        var guestWindow = TestGame.Get<BossEnterWindow>(guest, "_bossEnterWindow");
+        guestWindow.Build();
+        Assert.IsTrue(HasEnter(guestWindow), "alone, he has ENTER");
+        guestWindow.Dirty = false;
+
+        int guestId = guestNet.Client!.PlayerId;
+        hostNet.SendPartyMake();
+        hostNet.SendPartyInvite(guestId);
+        Assert.IsTrue(frames(3000, () => guest.PartyAsk != null), "asked");
+        guestNet.SendPartyAnswer(true);
+        Assert.IsTrue(frames(3000, () => host.PartyMembers.Length == 2 && guest.PartyMembers.Length == 2), "a party of two");
+        Assert.IsTrue(guestWindow.Dirty, "the party changed his window");
+        guestWindow.Build();
+        Assert.IsFalse(HasEnter(guestWindow), "a member has no ENTER");
+        Call(host, "ShowWindow", HotkeyAction.BossEnter);
+        frames(300, null);
+        var enter = Enter(TestGame.Get<BossEnterWindow>(host, "_bossEnterWindow").Host)!.Get<Rect>()!.Screen.Center;
+        var window = host.GraphicsDevice.PresentationParameters; // the mouse is in window pixels
+        _hostMouse = new MouseState(enter.X * window.BackBufferWidth / MushTownGame.GameWidth, enter.Y * window.BackBufferHeight / MushTownGame.GameHeight, 0,
+            ButtonState.Pressed, ButtonState.Released, ButtonState.Released, ButtonState.Released, ButtonState.Released);
+        var hostMap = TestGame.Get<MapSession>(host, "_mapSession");
+        Assert.IsTrue(frames(3000, () => hostMap.Id == Map), "the click on ENTER");
+        _hostMouse = default;
+        var map = TestGame.Get<MapSession>(guest, "_mapSession");
+        Assert.IsTrue(frames(20000, () => map.Id == Map), "the member went in after his leader");
+        Assert.IsTrue(TestGame.Get<BossSpinePreloader>(host, "_bossPreload").Active, "he is called at the click: the leader is still loading");
+        // a game says its new map after its boss loading: the member's puts him in the room
+        var server = hostNet.Server!;
+        var world = (MobWorld)Call(server, "WorldOf", hostId)!;
+        Assert.AreNotSame(Field(server, "_mobs"), world);
+        Assert.IsTrue(frames(20000, () => Call(server, "WorldOf", guestId) == world), "one room");
+        frames(300, null);
+        Assert.AreEqual(1, Inventory.Count(TestGame.Get<CharaSession>(guest, "_session").Save!.Slots[0]!, "etc", ItemData.EyeOfFire), "with his own Eye of Fire");
+        return world;
+
+        static bool HasEnter(BossEnterWindow window) => Enter(window.Host) != null;
+    }
+
+    // The ENTER button of a built Boss Entry window (null: it has none).
+    private static GameObject? Enter(GameObject o) => o.Get<Button>()?.LegacyId == "bossenter_entry" ? o : o.Children.Select(Enter).FirstOrDefault(c => c != null);
+
+    // The link drops while a member looks at his window without ENTER: the party is gone with it, so the window has ENTER again and he goes in alone.
+    [TestMethod]
+    public void Hosted_TheLinkDrops_AMemberHasEnterAgain()
+    {
+        var assets = Path.Combine(Path.GetDirectoryName(MushTownGame.LayoutsDir)!, "assets");
+        if (!File.Exists(Path.Combine(assets, "maps", "280030000.json"))) Assert.Inconclusive("no exported assets");
+
+        UiWindow.List.Clear();
+        var server = new GameServer(_ => { }, assets, 0); // disposed below, once: it is the lost link
+        server.Start();
+        using var leader = new NetClient(_ => { });
+        leader.Connect("127.0.0.1", server.Port);
+        using var game = new MushTownGame(new ShotOptions(), false, null, false, false, 0, Directory.CreateTempSubdirectory("mt-hosted-").FullName, quiet: true);
+        TestGame.EmptyInput(game);
+        game.RunOneFrame();
+        var session = TestGame.Get<CharaSession>(game, "_session");
+        session.Save = new SaveData();
+        session.Save.Slots[0] = new CharaSlot { Name = "member" };
+        session.Slot = 0;
+        TestGame.Call(game, "LoadBossParty");
+        TestGame.Call(game, "LoadMapData", Lobby);
+        TestGame.Call(game, "Spawn");
+        var net = TestGame.Get<NetworkSession>(game, "_network");
+        net.Start(false, "127.0.0.1", _ => { }, assets, server.Port);
+        TestGame.Call(game, "PushName");
+        session.PendingMode = "join";
+        Call(Field(game, "_loading"), "StartRandom");
+        TestGame.Call(game, "FinishEnterGame");
+
+        var clock = Stopwatch.StartNew();
+        double last = 0;
+        bool Frames(int ms, Func<bool>? until = null)
+        {
+            var end = clock.Elapsed.TotalMilliseconds + ms;
+            while (clock.Elapsed.TotalMilliseconds < end)
+            {
+                double now = clock.Elapsed.TotalMilliseconds, elapsed = now - last;
+                if (elapsed < 16.6) { Thread.Sleep(1); continue; }
+                last = now;
+                game.UpdateFrame(new GameTime(TimeSpan.FromMilliseconds(now), TimeSpan.FromMilliseconds(elapsed)), () => new KeyboardState(), () => new MouseState());
+                if (until?.Invoke() == true) return true;
+            }
+            return false;
+        }
+
+        leader.SendState(Lobby, 0, 0, Net.ActStand, 0, false);
+        Frames(500);
+        leader.SendPartyMake();
+        leader.SendPartyInvite(net.Client!.PlayerId);
+        Assert.IsTrue(Frames(3000, () => game.PartyAsk != null), "asked");
+        net.SendPartyAnswer(true);
+        Assert.IsTrue(Frames(3000, () => game.PartyMembers.Length == 2), "a party of two");
+        Call(game, "ShowWindow", HotkeyAction.BossEnter);
+        Frames(300);
+        var window = TestGame.Get<BossEnterWindow>(game, "_bossEnterWindow");
+        Assert.IsTrue(window.Show && window.Host.Children.Any());
+        Assert.IsNull(Enter(window.Host), "a member has no ENTER");
+
+        server.Dispose();
+        Assert.IsTrue(Frames(5000, () => game.PartyMembers.Length == 0), "the party is gone with the link");
+        Frames(300);
+        var enter = Enter(window.Host);
+        Assert.IsNotNull(enter, "he has ENTER again");
+        enter.Get<Button>()!.Press();
+        Assert.AreEqual(Map, TestGame.Get<MapSession>(game, "_mapSession").Id);
+    }
+
     // Stage 2's arm grab on a hosted room with a second game joined to it (T-20261222220539): the server takes the one in the box, his own game holds him in the hand
     // and locks him there, the other sees him there, damage on the arm lets him go, and the hand that keeps him 20 s kills him.
     [TestMethod]
@@ -191,16 +308,15 @@ public class ZakumHostedTests
         host.RunOneFrame();
         guest.RunOneFrame();
 
-        void Enter(MushTownGame game, string mode, int port, float x)
+        void Enter(MushTownGame game, string mode, int port)
         {
             var session = TestGame.Get<CharaSession>(game, "_session");
             session.Save = new SaveData();
             session.Save.Slots[0] = new CharaSlot { Name = mode };
             session.Slot = 0;
             TestGame.Call(game, "LoadBossParty");
-            TestGame.Call(game, "LoadMapData", Map);
-            var mover = TestGame.Get<PlayerMover>(game, "_mover");
-            (mover.X, mover.Y) = (x, 86);
+            TestGame.Call(game, "LoadMapData", Lobby);
+            TestGame.Call(game, "Spawn");
             TestGame.Get<NetworkSession>(game, "_network").Start(mode == "host", "127.0.0.1", _ => { }, assets, port);
             TestGame.Call(game, "PushBuild");
             TestGame.Call(game, "PushName");
@@ -209,11 +325,10 @@ public class ZakumHostedTests
             Call(Field(game, "_loading"), "StartRandom");
             TestGame.Call(game, "FinishEnterGame");
         }
-        Enter(host, "host", 0, -600);
+        Enter(host, "host", 0);
         var server = TestGame.Get<NetworkSession>(host, "_network").Server!;
-        Enter(guest, "join", server.Port, -230);
+        Enter(guest, "join", server.Port);
 
-        var world = (MobWorld)Field(server, "_mobs");
         var mobLock = Field(server, "_mobLock");
         int guestId = TestGame.Get<NetworkSession>(guest, "_network").Client!.PlayerId;
         var mover = TestGame.Get<PlayerMover>(guest, "_mover");
@@ -232,15 +347,17 @@ public class ZakumHostedTests
                 if (elapsed < 16.6) { Thread.Sleep(1); continue; }
                 last = now;
                 var time = new GameTime(TimeSpan.FromMilliseconds(now), TimeSpan.FromMilliseconds(elapsed));
-                host.UpdateFrame(time, () => new KeyboardState(), () => new MouseState());
+                host.UpdateFrame(time, () => new KeyboardState(), () => _hostMouse);
                 guest.UpdateFrame(time, () => keys, () => new MouseState());
                 if (until?.Invoke() == true) return true;
             }
             return false;
         }
-        object Boss(string method, params object?[] args) => Call(world, method, args)!;
         int HeldBy() => (int)Field(guest, "_heldBy");
 
+        var world = EnterTogether(host, guest, Frames);
+        object Boss(string method, params object?[] args) => Call(world, method, args)!;
+        (TestGame.Get<PlayerMover>(host, "_mover").X, mover.X) = (-600, -230);
         Frames(500);
         lock (mobLock) world.SummonBossBody(Map);
         Frames(2500);
@@ -300,6 +417,7 @@ public class ZakumHostedTests
         Frames(500, until: () =>
         {
             (hostMover.X, hostMover.Y, hostMover.FacingRight) = (boxX, boxY, false);
+            (hostMover.Ground, hostMover.Vy) = (null, 0); // off the floor, or a step puts him back on it
             return false;
         });
         armHp = body.Hp;
@@ -335,16 +453,15 @@ public class ZakumHostedTests
         host.RunOneFrame();
         guest.RunOneFrame();
 
-        void Enter(MushTownGame game, string mode, int port, float x)
+        void Enter(MushTownGame game, string mode, int port)
         {
             var session = TestGame.Get<CharaSession>(game, "_session");
             session.Save = new SaveData();
             session.Save.Slots[0] = new CharaSlot { Name = mode };
             session.Slot = 0;
             TestGame.Call(game, "LoadBossParty");
-            TestGame.Call(game, "LoadMapData", Map);
-            var mover = TestGame.Get<PlayerMover>(game, "_mover");
-            (mover.X, mover.Y) = (x, 86);
+            TestGame.Call(game, "LoadMapData", Lobby);
+            TestGame.Call(game, "Spawn");
             TestGame.Get<NetworkSession>(game, "_network").Start(mode == "host", "127.0.0.1", _ => { }, assets, port);
             TestGame.Call(game, "PushBuild");
             TestGame.Call(game, "PushName");
@@ -353,11 +470,10 @@ public class ZakumHostedTests
             Call(Field(game, "_loading"), "StartRandom");
             TestGame.Call(game, "FinishEnterGame");
         }
-        Enter(host, "host", 0, -900);
+        Enter(host, "host", 0);
         var server = TestGame.Get<NetworkSession>(host, "_network").Server!;
-        Enter(guest, "join", server.Port, -230);
+        Enter(guest, "join", server.Port);
 
-        var world = (MobWorld)Field(server, "_mobs");
         var mobLock = Field(server, "_mobLock");
         int guestId = TestGame.Get<NetworkSession>(guest, "_network").Client!.PlayerId;
         var combat = TestGame.Get<CombatSession>(guest, "_combat");
@@ -376,13 +492,15 @@ public class ZakumHostedTests
                 if (elapsed < 16.6) { Thread.Sleep(1); continue; }
                 last = now;
                 var time = new GameTime(TimeSpan.FromMilliseconds(now), TimeSpan.FromMilliseconds(elapsed));
-                host.UpdateFrame(time, () => new KeyboardState(), () => new MouseState());
+                host.UpdateFrame(time, () => new KeyboardState(), () => _hostMouse);
                 guest.UpdateFrame(time, () => new KeyboardState(), () => new MouseState());
                 if (until?.Invoke() == true) return true;
             }
             return false;
         }
 
+        var world = EnterTogether(host, guest, Frames);
+        (TestGame.Get<PlayerMover>(host, "_mover").X, TestGame.Get<PlayerMover>(guest, "_mover").X) = (-900, -230);
         Frames(500);
         lock (mobLock) world.SummonBossBody(Map);
         Frames(2500);

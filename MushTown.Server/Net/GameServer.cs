@@ -22,6 +22,8 @@ public sealed partial class GameServer : IDisposable
     {
         public required TcpClient Tcp;
         public readonly object SendLock = new();
+        public required MobWorld World; // the world he is in (GameServerRooms); set under _mobLock
+        public int? Joined; // the number of the room he was called into and said he goes to, until his State is there
     }
 
     private readonly Action<string> _log;
@@ -74,7 +76,7 @@ public sealed partial class GameServer : IDisposable
     {
         var rates = _savedRates;
         if (rates == _mobs.Rates) return;
-        _mobs.Rates = rates;
+        foreach (var world in Worlds()) world.Rates = rates;
         Broadcast(RatesFrame(rates));
     }
 
@@ -119,42 +121,11 @@ public sealed partial class GameServer : IDisposable
                 lock (_mobLock)
                 {
                     ApplySavedRates();
-                    var players = _mobs.Players.Snapshot();
+                    var all = _mobs.Players.Snapshot();
                     int roomMs = (int)(clock.ElapsedMilliseconds - roomClock);
                     roomClock += roomMs;
-                    var ev = _mobs.Tick(TickMs, players, roomMs);
-                    foreach (var s in ev.Strikes) // the balls that arrived: their damage lands now
-                        BroadcastHit(s.hit, s.attacker);
-                    RaiseDrainLayers(players);
-                    SendEvents(TickEvents);
-                    foreach (var mv in ev.Moves)
-                        Broadcast(Net.Encode(Net.MobMove, w =>
-                        {
-                            w.Write(mv.Uid);
-                            w.Write(mv.Map);
-                            w.Write(mv.X);
-                            w.Write(mv.Y);
-                            w.Write(mv.FacingRight);
-                        }));
-                    foreach (var h in ev.Hurts)
-                        if (_clients.TryGetValue(h.Victim, out var victim))
-                            Send(victim, Net.Encode(Net.Hurt, w =>
-                            {
-                                w.Write(h.Uid);
-                                w.Write(h.Mob);
-                                w.Write(h.Map);
-                                w.Write(h.Damage);
-                            }));
-                    foreach (var s in ev.Spawns)
-                        Broadcast(MobSpawnFrame(s));
-                    foreach (var t in ev.Takes)
-                        BroadcastDropTake(t.uid, t.map, 0, 0, 0, 0, 0);
-                    foreach (var t in ev.MobTakes) // a mob leaving without dying: its own frame, never a drop take (T-20261222110325)
-                        Broadcast(Net.Encode(Net.MobTake, w =>
-                        {
-                            w.Write(t.uid);
-                            w.Write(t.map);
-                        }));
+                    foreach (var world in Worlds().ToList())
+                        TickWorld(world, all.Where(p => WorldOf(p.id) == world).ToList(), roomMs);
                 }
                 double workMs = clock.Elapsed.TotalMilliseconds - startMs; // the wait for the mob lock, the step and the sends
                 rounds++;
@@ -174,6 +145,44 @@ public sealed partial class GameServer : IDisposable
         {
             _onFatal(ex);
         }
+    }
+
+    // One step of one world, with its players, and what it has to tell them. Caller holds _mobLock.
+    private void TickWorld(MobWorld world, List<(int id, int map, float x, float y)> players, int roomMs)
+    {
+        var ev = world.Tick(TickMs, players, roomMs);
+        foreach (var s in ev.Strikes) // the balls that arrived: their damage lands now
+            BroadcastHit(world, s.hit, s.attacker);
+        RaiseDrainLayers(world, players);
+        SendEvents(world, TickEvents);
+        foreach (var mv in ev.Moves)
+            ToWorld(world, Net.Encode(Net.MobMove, w =>
+            {
+                w.Write(mv.Uid);
+                w.Write(mv.Map);
+                w.Write(mv.X);
+                w.Write(mv.Y);
+                w.Write(mv.FacingRight);
+            }));
+        foreach (var h in ev.Hurts)
+            if (_clients.TryGetValue(h.Victim, out var victim))
+                Send(victim, Net.Encode(Net.Hurt, w =>
+                {
+                    w.Write(h.Uid);
+                    w.Write(h.Mob);
+                    w.Write(h.Map);
+                    w.Write(h.Damage);
+                }));
+        foreach (var s in ev.Spawns)
+            ToWorld(world, MobSpawnFrame(s));
+        foreach (var t in ev.Takes)
+            BroadcastDropTake(world, t.uid, t.map, 0, 0, 0, 0, 0);
+        foreach (var t in ev.MobTakes) // a mob leaving without dying: its own frame, never a drop take (T-20261222110325)
+            ToWorld(world, Net.Encode(Net.MobTake, w =>
+            {
+                w.Write(t.uid);
+                w.Write(t.map);
+            }));
     }
 
     private async Task AcceptLoop(CancellationToken ct)
@@ -198,7 +207,7 @@ public sealed partial class GameServer : IDisposable
             tcp.NoDelay = true;
             using var closeWhenCancelled = ct.Register(tcp.Close);
             int id = Interlocked.Increment(ref _nextId);
-            var client = new Client { Tcp = tcp };
+            var client = new Client { Tcp = tcp, World = _mobs };
             _log($"client {id} connected");
             lock (_mobLock) // the new peer gets its initial rates before a later change can broadcast
             {
@@ -246,12 +255,13 @@ public sealed partial class GameServer : IDisposable
         }
         lock (_mobLock) // the client leaves the table; the balls it threw leave the air and its DoTs leave the mobs together: a late hit has no one to credit
         {
+            var world = client.World;
             _clients.TryRemove(id, out _);
-            _mobs.CancelBalls(id);
-            _mobs.CancelDoTs(id);
-            _mobs.CancelSummons(id);
-            _mobs.CancelZones(id);
-            SendEvents(CancelEvents);
+            world.CancelBalls(id);
+            world.CancelDoTs(id);
+            world.CancelSummons(id);
+            world.CancelZones(id);
+            SendEvents(world, CancelEvents);
             _mobs.Players.Remove(id);
             _names.Remove(id);
             _appearances.Remove(id);
@@ -276,18 +286,17 @@ public sealed partial class GameServer : IDisposable
     // server pushes the live mobs/drops and everyone sees it again.
     private void OnCashShop(int id)
     {
-        bool had;
         lock (_mobLock)
         {
+            var world = WorldOf(id);
             _mobs.Players.SetAway(id, true);
-            _mobs.CancelBalls(id); // a cash-shop entry leaves the map (it counts as leaving): its balls, DoTs and zones go
-            _mobs.CancelDoTs(id);
-            _mobs.CancelSummons(id);
-            _mobs.CancelZones(id);
-            SendEvents(CancelEvents);
-            had = _mobs.Players.ClearPos(id);
+            world.CancelBalls(id); // a cash-shop entry leaves the map (it counts as leaving): its balls, DoTs and zones go
+            world.CancelDoTs(id);
+            world.CancelSummons(id);
+            world.CancelZones(id);
+            SendEvents(world, CancelEvents);
+            if (_mobs.Players.ClearPos(id)) ToWorld(world, Net.Encode(Net.Leave, w => w.Write(id)));
         }
-        if (had) Broadcast(Net.Encode(Net.Leave, w => w.Write(id)));
     }
 
     // Clients send State, Attack, Build, SkillCast, Pickup, Name, Appearance, PetState,
@@ -335,15 +344,21 @@ public sealed partial class GameServer : IDisposable
         {
             lock (_mobLock)
             {
-                _mobs.SetDead(id, true); // the totems (and their pools) go for good; Ifrit hides on the next tick
-                if (_mobs.Players.TryGetPos(id, out var at)) _mobs.CountDeath(at.map, id); // a boss room takes one of his death counts
-                SendEvents(CancelEvents);
+                var world = WorldOf(id);
+                world.SetDead(id, true); // the totems (and their pools) go for good; Ifrit hides on the next tick
+                if (_mobs.Players.TryGetPos(id, out var at)) world.CountDeath(at.map, id); // a boss room takes one of his death counts
+                SendEvents(world, CancelEvents);
             }
             return;
         }
         if (payload[0] == Net.Revived && payload.Length == 1)
         {
-            lock (_mobLock) _mobs.SetDead(id, false); // Ifrit comes back on the next tick
+            lock (_mobLock) WorldOf(id).SetDead(id, false); // Ifrit comes back on the next tick
+            return;
+        }
+        if (payload[0] == Net.BossJoin && payload.Length == 5)
+        {
+            OnBossJoin(id, BitConverter.ToInt32(payload, 1));
             return;
         }
         if (payload[0] == Net.CashShop && payload.Length == 1)
@@ -417,34 +432,39 @@ public sealed partial class GameServer : IDisposable
         float x = BitConverter.ToSingle(payload, 9);
         float y = BitConverter.ToSingle(payload, 13);
         bool facing = (payload[19] & Net.StateFacing) != 0;
-        bool first, switched;
+        var client = _clients[id]; // our own read loop: this id is always present
         // The map sync must finish before the next entrant writes its place:
         // otherwise that entrant's State can see the first player and replay
         // its look twice, once in the sync and once when the look changes.
         lock (_mobLock)
         {
             _mobs.Players.SetAway(id, false); // a State after the shop returns to the saved map
-            first = !_mobs.Players.TryGetPos(id, out var old);
-            switched = !first && old.map != map;
+            bool first = !_mobs.Players.TryGetPos(id, out var old);
+            bool switched = !first && old.map != map;
             _mobs.Players.SetPos(id, map, x, y, facing);
             _mobs.Players.SetInvincible(id, (payload[19] & Net.StateInvincible) != 0);
             _mobs.Players.SetProne(id, payload[17] == Net.ActProne);
+            var from = client.World;
+            var (to, opened) = first || switched ? WorldFor(client, map) : (from, false);
             if (switched)
             {
-                _mobs.CancelBalls(id); // the balls it threw on the old map do not land
-                _mobs.CancelDoTs(id); // and the DoTs it left there do not tick
-                _mobs.CancelSummons(id, keepFollowers: true); // and so do its summons (with their pools), except the ones that follow it: the tick carries those to the new map (IfritBrain)
-                _mobs.CancelZones(id); // and its zones there go away
-                SendEvents(CancelEvents);
-                Broadcast(Net.Encode(Net.Leave, w => w.Write(id)));
+                from.CancelBalls(id); // the balls it threw on the old map do not land
+                from.CancelDoTs(id); // and the DoTs it left there do not tick
+                from.CancelSummons(id, keepFollowers: true); // and so do its summons (with their pools), except the ones that follow it: the tick carries those to the new map (IfritBrain)
+                from.CancelZones(id); // and its zones there go away
+                if (to != from) from.HandOverFollowers(id, to);
+                SendEvents(from, CancelEvents);
+                ToWorld(from, Net.Encode(Net.Leave, w => w.Write(id)));
             }
+            client.World = to;
             if (first || switched)
             {
                 PushMobs(id, map);
                 SyncAppearances(id, map);
             }
+            if (switched && opened) CallParty(id, old.map, map, to.Number);
         }
-        Broadcast(Net.Frame(payload), id);
+        ToWorld(client.World, Net.Frame(payload), id);
     }
 
     // A client's combat stats. Malformed (a bad count, a cut or a longer body) means a foreign client or another version: the connection is dropped.
@@ -474,21 +494,22 @@ public sealed partial class GameServer : IDisposable
         var client = _clients[id]; // our own read loop: this id is always present
         lock (_mobLock)
         {
-            _mobs.EnterMap(map);
-            foreach (var s in _mobs.MobsOn(map))
+            var world = client.World;
+            world.EnterMap(map);
+            foreach (var s in world.MobsOn(map))
                 Send(client, MobSpawnFrame(s));
-            foreach (var d in _mobs.DropsOn(map))
+            foreach (var d in world.DropsOn(map))
                 Send(client, Net.Frame(d));
-            foreach (var z in _mobs.ZonesOn(map))
+            foreach (var z in world.ZonesOn(map))
                 Send(client, Net.Frame(z));
-            foreach (var e in _mobs.SummonsOn(map))
+            foreach (var e in world.SummonsOn(map))
                 Send(client, Net.Frame(e));
-            foreach (var (uid, skill) in _mobs.DotsOn(map)) // the poisoned mobs of the map keep their head icons
+            foreach (var (uid, skill) in world.DotsOn(map)) // the poisoned mobs of the map keep their head icons
                 Send(client, Net.Frame(new MobDotEvent(uid, skill, true)));
-            if (_mobs.JoinRoom(map, id) != null) // a boss battle map: the newcomer is told its time and his deaths
+            if (world.JoinRoom(map, id) != null) // a boss battle map: the newcomer is told its time and his deaths
             {
-                var fight = _mobs.FightOf(map); // a fight already running: he also sees the body's phase (and whether its platforms stand)
-                Send(client, Net.Frame(_mobs.StateFor(new BossStateEvent(map, fight?.MobId ?? 0, fight?.Stage ?? 0), id)));
+                var fight = world.FightOf(map); // a fight already running: he also sees the body's phase (and whether its platforms stand)
+                Send(client, Net.Frame(world.StateFor(new BossStateEvent(map, fight?.MobId ?? 0, fight?.Stage ?? 0), id)));
                 if (fight != null) Send(client, Net.Frame(new BossPlatformsEvent(map, fight.PlatformsUp)));
             }
         }

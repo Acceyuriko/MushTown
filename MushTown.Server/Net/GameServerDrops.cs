@@ -14,9 +14,10 @@ public sealed partial class GameServer
         lock (_mobLock)
         {
             if (!_mobs.Players.TryGetPos(id, out var p)) return; // no State yet: nothing to judge from
-            var d = _mobs.Pickup(uid, p.map, p.x, p.y);
+            var world = WorldOf(id);
+            var d = world.Pickup(uid, p.map, p.x, p.y);
             if (d == null) return;
-            BroadcastDropTake(d.Uid, d.Map, id, d.Kind, d.Id, d.Count, d.Amount);
+            BroadcastDropTake(world, d.Uid, d.Map, id, d.Kind, d.Id, d.Count, d.Amount);
         }
     }
 
@@ -27,9 +28,10 @@ public sealed partial class GameServer
         lock (_mobLock)
         {
             if (!_mobs.Players.TryGetPos(id, out var p)) return;
-            var d = _mobs.PickupPet(uid, p.map, petX, petY, id);
+            var world = WorldOf(id);
+            var d = world.PickupPet(uid, p.map, petX, petY, id);
             if (d == null) return;
-            BroadcastDropTake(d.Uid, d.Map, id, d.Kind, d.Id, d.Count, d.Amount);
+            BroadcastDropTake(world, d.Uid, d.Map, id, d.Kind, d.Id, d.Count, d.Amount);
         }
     }
 
@@ -53,20 +55,21 @@ public sealed partial class GameServer
             // The fired altar starts the boss fight's wait (T-20261220213446): the body
             // is planted 1 s later (T-20261221213322, shortened T-20261221230603), its spawn and the stage-1
             // BossState riding that tick, like every other spawn.
-            if (sacrifice && tab != "" && _mobs.TryAltarSacrifice(p.map, p.x, p.y, tab, itemId, count))
+            var world = WorldOf(id);
+            if (sacrifice && tab != "" && world.TryAltarSacrifice(p.map, p.x, p.y, tab, itemId, count))
             {
-                _mobs.SummonBossBody(p.map);
+                world.SummonBossBody(p.map);
                 return;
             }
-            if (tab == "") _mobs.DropItem(p.map, p.x, p.y, "", DropKind.Mesos, 0, 0, amount);
-            else _mobs.DropItem(p.map, p.x, p.y, tab, DropKind.Item, itemId, count, price, state);
-            SendEvents(DropEvents);
+            if (tab == "") world.DropItem(p.map, p.x, p.y, "", DropKind.Mesos, 0, 0, amount);
+            else world.DropItem(p.map, p.x, p.y, tab, DropKind.Item, itemId, count, price, state);
+            SendEvents(world, DropEvents);
         }
     }
 
     // One drop gone: claimed (taker + loot) or expired (taker 0, no loot).
-    private void BroadcastDropTake(int uid, int map, int taker, int kind, int id, int count, long amount) =>
-        Broadcast(Net.Encode(Net.DropTake, w =>
+    private void BroadcastDropTake(MobWorld world, int uid, int map, int taker, int kind, int id, int count, long amount) =>
+        ToWorld(world, Net.Encode(Net.DropTake, w =>
         {
             w.Write(uid);
             w.Write(map);

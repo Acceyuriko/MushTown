@@ -67,18 +67,19 @@ public sealed partial class GameServer
         lock (_mobLock)
         {
             foreach (var kv in _appearances)
-                if (kv.Key != id && _mobs.Players.TryGetPos(kv.Key, out var p) && p.map == map)
+                if (kv.Key != id && _mobs.Players.TryGetPos(kv.Key, out var p) && p.map == map && WorldOf(kv.Key) == client.World)
                     Send(client, Net.AppearanceFrame(kv.Value));
             if (_appearances.TryGetValue(id, out var mine))
                 SendToMap(map, Net.AppearanceFrame(mine), id);
         }
     }
 
-    // One frame to every client on a map except the sender. Caller holds _mobLock.
-    private void SendToMap(int map, byte[] frame, int exceptId)
+    // One frame to every client on the sender's map and in his world, except the sender. Caller holds _mobLock.
+    private void SendToMap(int map, byte[] frame, int senderId)
     {
+        var world = WorldOf(senderId);
         foreach (var p in _mobs.Players.Placed())
-            if (p.id != exceptId && p.map == map && _clients.TryGetValue(p.id, out var client))
+            if (p.id != senderId && p.map == map && _clients.TryGetValue(p.id, out var client) && client.World == world)
                 Send(client, frame);
     }
 
@@ -102,7 +103,6 @@ public sealed partial class GameServer
         lock (_mobLock)
         {
             _names[id] = (name, plate);
-            _mobs.Players.SetName(id, name); // the boss rooms know a player by it after a reconnect
         }
         Broadcast(NameFrame(id, name, plate), id);
     }

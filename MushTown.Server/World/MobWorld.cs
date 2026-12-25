@@ -132,11 +132,25 @@ public sealed class MobWorld
     // The final damage multiplier of every hit (--final-ratio; 1 = the normal numbers).
     public double FinalRatio { get => _pipeline.FinalRatio; set => _pipeline.FinalRatio = value; }
 
+    private readonly string _assetsDir;
+
     public MobWorld(string assetsDir, WorldRates? rates = null)
+        : this(assetsDir, new World(assetsDir), new SymbolDrops(assetsDir), rates ?? GameSettings.Load(Path.Combine(Path.GetDirectoryName(assetsDir)!, "data", "settings.json")).Rates)
     {
-        _rates = rates ?? GameSettings.Load(Path.Combine(Path.GetDirectoryName(assetsDir)!, "data", "settings.json")).Rates;
+    }
+
+    // The number of a boss room made by NewRoom (0: not one).
+    public int Number { get; private init; }
+
+    // A world for one boss room (T-20261220213452), with its own mobs, drops, fight, clock and death counts; the players, the ids and the loaded data are this world's.
+    public MobWorld NewRoom(int number) => new(_assetsDir, new World(_assetsDir, _world), _symbols, Rates) { Number = number, FinalRatio = FinalRatio };
+
+    private MobWorld(string assetsDir, World world, SymbolDrops symbols, WorldRates rates)
+    {
+        _assetsDir = assetsDir;
+        _rates = rates;
         _ = ServerSkills.Default; // the table of the server skills is built here: a bad one (two skills with one id, two listeners with one order) fails when the world is made, not at the first cast
-        _world = new World(assetsDir);
+        _world = world;
         _uids = _world.Uids;
         _assets = _world.Assets;
         _maps = _world.Maps;
@@ -150,7 +164,7 @@ public sealed class MobWorld
         _world.Dots.Run = DotPass;
         _lives = new LiveOf<Mob>(_mobs);
         _targets = _lives.Where(m => !m.Untouchable && !m.Boxless);
-        _symbols = new SymbolDrops(assetsDir);
+        _symbols = symbols;
         _pipeline = new HitPipeline(_assets.Wz, _lives, (m, rng, attacker, build) => { _mobs.Remove(m); Bury(m, rng, attacker, build); }, FlushMarks,
             map => _maps[map].Info.BarrierArc)
         {
@@ -462,6 +476,21 @@ public sealed class MobWorld
     {
         Players.SetDead(attacker, dead);
         if (dead) CancelSummons(attacker, keepFollowers: true);
+    }
+
+    // The owner of a summon that follows him went into another world (into a boss room or out of it): the summon goes over with the time it has left, and its next step there
+    // takes it to his map (IfritBrain). Call it after CancelSummons(keepFollowers: true): what is left of his are the followers.
+    public void HandOverFollowers(int attacker, MobWorld to)
+    {
+        foreach (var s in _summons.Live<LiveSummon>().Where(s => s.Unit.Attacker == attacker).ToList())
+        {
+            Events.Raise(new SummonEvent(s.Unit.Uid, s.Unit.Skill, s.Unit.Map, s.Unit.X, s.Unit.Y, 0, 0, true));
+            _summons.Remove(s);
+            s.Owner.Dead = false;
+            s.Ended = to.SummonEnds;
+            s.Owner.Get<IfritBrain>()!.World = to;
+            to._summons.Add(s.Owner);
+        }
     }
 
     private void RemoveSummon(LiveSummon s)
@@ -852,13 +881,19 @@ public sealed class MobWorld
     // the body's phase; the arms ticket reads Stage here too).
     public BossFight? FightOf(int map) => _bossFights.GetValueOrDefault(map);
 
+    // The map is a boss battle map (info/BossMobId): in a net game each entry to it is a room of its own.
+    public bool IsBossBattleMap(int map)
+    {
+        EnterMap(map);
+        return _maps[map].Info.BossMobId != 0;
+    }
+
     // A player is on this map. On a boss battle map (info/BossMobId) he is in its room, which the first one opens; null on any other map.
     public BossRoomState? JoinRoom(int map, int player)
     {
         if (!_maps.IsSpawned(map) || _maps[map].Info.BossMobId == 0) return null;
         if (!_rooms.TryGetValue(map, out var room)) _rooms[map] = room = new BossRoomState();
-        if (!room.Deaths.ContainsKey(player)) // a name that died here keeps what it had left (a reconnect)
-            room.Deaths[player] = Players.NameOf(player) is { } name && room.DeathsByName.TryGetValue(name, out int left) ? left : BossRoomState.StartDeaths;
+        room.Deaths.TryAdd(player, BossRoomState.StartDeaths);
         return room;
     }
 
@@ -867,7 +902,6 @@ public sealed class MobWorld
     {
         if (!_rooms.TryGetValue(map, out var room) || !room.Deaths.TryGetValue(player, out int left)) return;
         room.Deaths[player] = Math.Max(0, left - 1);
-        if (Players.NameOf(player) is { } name) room.DeathsByName[name] = room.Deaths[player];
         Events.Raise(RoomState(map));
     }
 
@@ -878,7 +912,7 @@ public sealed class MobWorld
     public BossStateEvent StateFor(BossStateEvent e, int player) =>
         _rooms.TryGetValue(e.Map, out var room) ? e with { LeftMs = room.LeftMs, Deaths = room.Deaths.GetValueOrDefault(player) } : e;
 
-    // The rooms, once a step. A room with no player on its map closes: the fight, the time and the death counts go, and the next one in finds a new room (user
+    // The rooms, once a step. A room with no player on its map closes: the fight, the time, the death counts and what lies on the ground go, and the next one in finds a new room (user
     // decision 2026-12-23). A fight ends too when nobody on the map has a death left. The time left is told each time it passes a whole second (the clients show
     // it as told). Who has to go back to the lobby is told each step until he has left: everyone when the time is up, and a player with no death left who is not
     // lying dead (he came back into the room that banished him).
@@ -892,6 +926,7 @@ public sealed class MobWorld
             {
                 _rooms.Remove(map);
                 _altarSummoned.Remove(map); // the next room may summon again
+                foreach (var drop in _drops.Live<GroundDrop>().Where(d => d.Map == map).ToList()) _drops.Remove(drop); // nobody is there to be told
                 continue;
             }
             int second = room.LeftMs / 1000;

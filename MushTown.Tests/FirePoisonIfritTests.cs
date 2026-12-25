@@ -398,6 +398,43 @@ public partial class FirePoisonCombatTests
         Assert.AreEqual((first.Uid, a.PlayerId), (atA.Uid, atA.Attacker));
     }
 
+    // A boss battle map is a world of its own in a net game (T-20261220213452): Ifrit goes into the room with its owner and out again, with the time it has left.
+    [TestMethod]
+    public void Loopback_Ifrit_FollowsItsOwnerIntoABossRoomAndOut()
+    {
+        const System.Reflection.BindingFlags priv = System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic;
+        using var assets = new TempAssets();
+        assets.AddWzSkill(IfritData());
+        assets.AddMap(9, "[]", Floor);
+        assets.AddMap(10, "[]", Floor, bossMobId: 100000);
+        using var server = new GameServer(_ => { }, assets.Dir, 0);
+        server.Start();
+        using var a = new NetClient(_ => { });
+        a.Connect("127.0.0.1", server.Port);
+        a.SendState(9, 0, 100, Net.ActStand, 0, true);
+        a.SendSkillCast(Ifrit, 150);
+        var first = WaitSummon(a);
+        var main = (MobWorld)typeof(GameServer).GetField("_mobs", priv)!.GetValue(server)!;
+        object mobLock = typeof(GameServer).GetField("_mobLock", priv)!.GetValue(server)!;
+
+        foreach (int map in new[] { 10, 9 })
+        {
+            Thread.Sleep(300);
+            a.SendState(map, 300, 100, Net.ActStand, 0, true);
+            SummonEvent carried;
+            do carried = WaitSummon(a); while (carried.Gone || carried.Map != map);
+            Assert.AreEqual(first.Uid, carried.Uid);
+            Assert.AreEqual(600_000, carried.LifeMs + carried.AgeMs, "the time left and the time up make the whole time");
+            lock (mobLock)
+            {
+                var world = (MobWorld)typeof(GameServer).GetMethod("WorldOf", priv)!.Invoke(server, new object[] { a.PlayerId })!;
+                Assert.AreEqual(map == 10, world != main);
+                Assert.AreEqual(first.Uid, world.SummonsOn(map).Single().Uid);
+                if (world != main) Assert.AreEqual(0, main.SummonsOn(9).Count, "it left the world it came from");
+            }
+        }
+    }
+
     private static SummonActEvent WaitSummonAct(NetClient client)
     {
         for (int i = 0; i < 500; i++)

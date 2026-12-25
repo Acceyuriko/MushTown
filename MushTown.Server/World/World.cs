@@ -29,11 +29,12 @@ internal sealed class World
     public readonly Phase Drops;
     public readonly Players Players; // not a container of the tick: the players have no step
 
-    public World(string assetsDir)
+    // main: the world a boss room is made beside (null: this is that world). The ids, the loaded data and the players are the main one's: they are one for the whole server.
+    public World(string assetsDir, World? main = null)
     {
         Clock = Root.Add(new WorldClock());
-        Uids = Root.Add(new Uids());
-        Assets = Root.Add(new ServerAssets(assetsDir));
+        Uids = main?.Uids ?? Root.Add(new Uids());
+        Assets = main?.Assets ?? Root.Add(new ServerAssets(assetsDir));
         Maps = Root.Add(new MapRegistry(assetsDir));
         Events = Root.Add(new WorldEvents());
         Root.Add(new ToxinBlastLog());
@@ -48,9 +49,13 @@ internal sealed class World
         Root.AddChild(dots);
         Graves = Container(reverse: true, visitAppended: false);
         Drops = Container(reverse: true, visitAppended: false);
-        var players = new GameObject();
-        Players = players.Add(new Players());
-        Root.AddChild(players);
+        if (main != null) Players = main.Players;
+        else
+        {
+            var players = new GameObject();
+            Players = players.Add(new Players());
+            Root.AddChild(players);
+        }
     }
 
     private Phase Container(bool reverse, bool visitAppended)

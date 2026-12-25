@@ -57,7 +57,8 @@ public sealed partial class GameServer
     }
 
     // Two players are on the same map when their last state says so (a
-    // player that never sent one is on map 0); the cash shop is not a map.
+    // player that never sent one is on map 0); the cash shop is not a map,
+    // and two boss rooms of one map are not one map.
     private bool SameMap(int a, int b)
     {
         lock (_mobLock)
@@ -65,7 +66,7 @@ public sealed partial class GameServer
             if (_mobs.Players.IsAway(a) || _mobs.Players.IsAway(b)) return false;
             int ma = _mobs.Players.TryGetPos(a, out var pa) ? pa.map : 0;
             int mb = _mobs.Players.TryGetPos(b, out var pb) ? pb.map : 0;
-            return ma == mb;
+            return ma == mb && WorldOf(a) == WorldOf(b);
         }
     }
 
@@ -167,7 +168,8 @@ public sealed partial class GameServer
         lock (_mobLock)
         {
             int map = _mobs.Players.TryGetPos(id, out var p) ? p.map : 0;
-            others = _mobs.Players.Placed().Where(q => q.map == map && q.id != id).Select(q => q.id).ToArray();
+            var world = WorldOf(id);
+            others = _mobs.Players.Placed().Where(q => q.map == map && q.id != id && WorldOf(q.id) == world).Select(q => q.id).ToArray();
         }
         var players = new List<PartyMember>();
         foreach (int other in others)
@@ -219,13 +221,13 @@ public sealed partial class GameServer
         lock (_mobLock) return _questLogs.TryGetValue(id, out var q) ? q.chara.Level : 0;
     }
 
-    // The kill exp goes to the party: every member on the same map whose
+    // The kill exp goes to the party: every member on the same map (of the same boss room) whose
     // level is close to the killer gets an equal share, the rest stays with
     // the killer. A solo kill (or a party without levels yet) keeps the whole
     // award. The recipients are picked once, so a member that leaves in the
     // middle never eats a share. A share that cannot be sent goes back to
     // the killer: the exp must not vanish.
-    private long ShareKillExp(long baseExp, int killer, int map)
+    private long ShareKillExp(long baseExp, int killer, int map, MobWorld world)
     {
         decimal worldExp = _mobs.WorldExp(baseExp);
         long Award(int player, decimal share)
@@ -247,7 +249,7 @@ public sealed partial class GameServer
             {
                 if (m == killer) continue;
                 if (!_clients.TryGetValue(m, out var c)) continue; // gone already
-                if (!_mobs.Players.TryGetPos(m, out var p) || p.map != map) continue;
+                if (!_mobs.Players.TryGetPos(m, out var p) || p.map != map || c.World != world) continue;
                 if (!_questLogs.TryGetValue(m, out var q) || q.chara.Level < floor) continue;
                 sharing.Add((m, c));
             }

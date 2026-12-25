@@ -2,12 +2,9 @@ using MushTown.Shared;
 
 namespace MushTown.Client;
 
-// A boss room: the family and difficulty that was entered, and the world instance it runs in.
-// The room is a value, not one player's trip: InstanceId 0 is the shared world (everyone on the
-// map is in the same room); a party entry later makes one room per party with its own instance id
-// and the same travel code runs for it. The members of a room are the players of its instance,
-// which the server side will own: nothing here holds one player.
-internal sealed record BossRoom(int FamilyId, int Difficulty, int MapId, int InstanceId);
+// A boss room as the player entered it: the family, the difficulty and the battle map. In a net game which players are in one room is the server's to know
+// (GameServerRooms): every entry is a new room, except for the members called in after their party leader.
+internal sealed record BossRoom(int FamilyId, int Difficulty, int MapId);
 
 // The Boss UI's data and the boss field trip: the boss table from assets/bossparty.json, the room
 // the player entered, and the saved map the official exit goes back to.
@@ -108,11 +105,23 @@ public partial class MushTownGame
             grant = req.ItemId;
         }
         int mapId = BattleMap(family, difficulty)!.Value;
-        _bossRoom = new BossRoom(family.Id, difficulty.Difficulty, mapId, InstanceId: 0);
+        _bossRoom = new BossRoom(family.Id, difficulty.Difficulty, mapId);
         TravelTo(mapId);
         if (grant is { } item) Inventory.Add(chara, "etc", item, 1);
         SaveChara(); // the return map is on disk: leaving works after a relog
         return true;
+    }
+
+    // Our party leader went into a new boss room (Net.BossCall): we go in with him, if we still stand in the lobby. The entry rules are the ones of ENTER (a full ETC bag
+    // with no Eye of Fire keeps us here).
+    private void FollowLeaderIn(BossCallEvent call)
+    {
+        if (_mapSession.Id != ZakumLobbyMap) return; // we walked out while the call was on its way
+        var entry = ImplementedBoss.First(b => b.BattleMap == call.Map);
+        var family = _bossParty.Ordered().First(f => f.Id == entry.Family);
+        if (!EnterBossRoom(family, family.Difficulties.First(d => d.Difficulty == entry.Difficulty))) return;
+        _talkNpc = 0; _talkQuest = 0; _talkReward = 0; _talkPage = 0; // a talk in the lobby ends with the lobby
+        _network.SendBossJoin(call.Room); // before the next State, which is the first one on the room's map
     }
 
     // Amon's Leave row: the battle map's official returnMap is the lobby; the return map of the trip

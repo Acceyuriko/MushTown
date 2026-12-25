@@ -35,7 +35,7 @@ public class MobRoamHostTests
 
         Pump(500);
         (walk.X, walk.Y) = (-201, -805); // he stands on the flat floor where the map puts several of its mobs
-        var mobs = (MobWorld)Field(server, "_mobs");
+        var mobs = (MobWorld)typeof(GameServer).GetMethod("WorldOf", BindingFlags.Instance | BindingFlags.NonPublic)!.Invoke(server, new object[] { boss.Id })!; // his boss room
         var mobLock = Field(server, "_mobLock");
         lock (mobLock) mobs.SummonBossBody(BossMap);
         Pump(2000);
@@ -78,6 +78,7 @@ public class MobRoamHostTests
         private readonly int _map;
         private readonly Dictionary<int, (float X, float Y)> _last = new();
         public float X, Y;
+        public int Id => _client.PlayerId;
         public readonly Dictionary<int, (float X, float Y)> Born = new();
         public readonly Dictionary<int, List<float>> Track = new();
 

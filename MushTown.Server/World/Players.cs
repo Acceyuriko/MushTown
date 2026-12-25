@@ -14,7 +14,6 @@ public sealed class PlayerPos : Component
     public bool Dead; // from the Died message to the Revived one: what follows its owner (Ifrit) hides
     public bool Invincible; // its last State: no Zakum arm takes him
     public bool Prone; // its last State: the hit box is the prone one (CharaBox)
-    public string? Name; // the character name the client sent; a local world's player has none
 }
 
 // One player's combat numbers (the Build the client sent); none yet means the caller's default.
@@ -100,10 +99,6 @@ public sealed class Players : Component
     public void SetProne(int id, bool prone) => FindOrAdd(id).Prone = prone;
 
     public bool IsProne(int id) => Find(id) is { Prone: true };
-
-    public void SetName(int id, string name) => FindOrAdd(id).Name = name;
-
-    public string? NameOf(int id) => Find(id)?.Name;
 
     public void SetBuild(int id, Build build) => FindOrAdd(id).Owner.Get<PlayerBuild>()!.Value = build;
 

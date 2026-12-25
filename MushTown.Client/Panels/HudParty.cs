@@ -386,6 +386,7 @@ public partial class MushTownGame
                 }
         bool rowCountChanged = PartyMembers.Length != members.Length;
         PartyMembers = members;
+        if (!sameRoster) _bossEnterWindow.Dirty = true; // ENTER is the leader's alone
         if (rowCountChanged) _partyHpWindow.Pos = _partyHpWindow.ClampPos(_partyHpWindow.Pos);
         if (wasEmpty && members.Length > 0) _sentPartyHp = -1; // a new party needs our current HP
         if (members.Length == 0)
@@ -427,6 +428,7 @@ public partial class MushTownGame
         _sentPartyHp = -1;
         _chatWindow.SetPartyTarget(false);
         _partyWindow.Dirty = true;
+        _bossEnterWindow.Dirty = true; // a member has ENTER again
         _partyHpWindow.Show = false;
         _partyAskWindow.Show = false;
         _partySearchWindow.Show = false;

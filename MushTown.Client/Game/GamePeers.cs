@@ -160,6 +160,8 @@ public partial class MushTownGame
             while (_network.TryTakeFx(out var f))
                 ApplyFx(f);
             _events.Route(_network.TakeWorldEvents(NetEvents)); // the events of the world, after the casts they follow (see RegisterWorldEvents)
+            while (_network.TryTakeBossCall(out var call))
+                FollowLeaderIn(call); // last: it changes the map, and what came before it is the old map's
             if (!_network.Client.Connected && _remotes.Count > 0)
                 ClearPeers(); // link lost: peers vanish, the local world takes over
             if (!_network.Client.Connected && (PartyMembers.Length > 0 || PartyAsk != null || PartyPlayers.Length > 0))

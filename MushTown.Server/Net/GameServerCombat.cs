@@ -4,7 +4,7 @@ using MushTown.Skills;
 namespace MushTown.Server;
 
 // The fights: a basic swing (Attack) and a skill cast (Skill) judged from the sender's last State and Build, the events the world raised sent to their audiences (SendEvents, with one order of the types
-// for each place that sends), the Elemental Drain layers of each tick, and one judged hit sent to every client (BroadcastHit). The tick loop itself, and the cancel and drop sends, call SendEvents from their own files.
+// for each place that sends), the Elemental Drain layers of each tick, and one judged hit sent to the clients of its world (BroadcastHit). The tick loop itself, and the cancel and drop sends, call SendEvents from their own files.
 public sealed partial class GameServer
 {
     // What the world raised, sent type by type, each to its audience (a client on another map drops what is not its map's). Each place that sends has its own order of the types (the order its sends had
@@ -48,9 +48,10 @@ public sealed partial class GameServer
             if (!_mobs.Players.TryGetBuild(id, out var build)) build = Progression.Beginner;
             if (build.WeaponAtk <= 0) return; // empty hand: the swing was a client bug or a foreign client
             ApplySavedRates();
-            foreach (var h in _mobs.Strike(p.map, p.x, p.y, p.facing, Random.Shared, build, id))
-                BroadcastHit(h, id);
-            SendEvents(SwingEvents);
+            var world = WorldOf(id);
+            foreach (var h in world.Strike(p.map, p.x, p.y, p.facing, Random.Shared, build, id))
+                BroadcastHit(world, h, id);
+            SendEvents(world, SwingEvents);
         }
     }
 
@@ -68,8 +69,9 @@ public sealed partial class GameServer
         lock (_mobLock)
         {
             if (!_mobs.Players.TryGetPos(id, out var p)) return; // no State yet: nothing to judge from
-            bool damage = _mobs.IsDamageSkill(skill); // unknown id throws: a foreign client
-            Broadcast(Net.Encode(Net.SkillFx, w =>
+            var world = WorldOf(id);
+            bool damage = world.IsDamageSkill(skill); // unknown id throws: a foreign client
+            ToWorld(world, Net.Encode(Net.SkillFx, w =>
             {
                 w.Write(id);
                 w.Write(skill);
@@ -83,49 +85,50 @@ public sealed partial class GameServer
             if (!damage) return; // utility/buff: the effect is the whole message
             if (!_mobs.Players.TryGetBuild(id, out var build)) build = Progression.Beginner;
             ApplySavedRates();
-            foreach (var h in _mobs.SkillStrike(p.map, p.x, p.y, p.facing, Random.Shared, build, skill, pct, id))
-                BroadcastHit(h, id);
-            SendEvents(CastEvents);
+            foreach (var h in world.SkillStrike(p.map, p.x, p.y, p.facing, Random.Shared, build, skill, pct, id))
+                BroadcastHit(world, h, id);
+            SendEvents(world, CastEvents);
         }
     }
 
-    // The events the world raised of these types since the last call, each to its audience. Call it under the mob lock.
-    private void SendEvents(Type[] order)
+    // The events a world raised of these types since the last call, each to its audience among that world's players. Call it under the mob lock.
+    private void SendEvents(MobWorld world, Type[] order)
     {
         foreach (var type in order)
-            foreach (var e in _mobs.Events.Take(type))
+            foreach (var e in world.Events.Take(type))
             {
                 if (e is BossStateEvent state) // each client has its own death count
                 {
-                    foreach (var kv in _clients) Send(kv.Value, Net.Frame(_mobs.StateFor(state, kv.Key)));
+                    foreach (var kv in _clients)
+                        if (kv.Value.World == world) Send(kv.Value, Net.Frame(world.StateFor(state, kv.Key)));
                     continue;
                 }
                 var frame = Net.Frame(e);
-                if (e.Audience == IWorldEvent.Everyone) Broadcast(frame);
+                if (e.Audience == IWorldEvent.Everyone) ToWorld(world, frame);
                 else if (_clients.TryGetValue(e.Audience, out var client)) Send(client, frame);
             }
     }
 
     // Elemental Drain layers: once a tick, each player who has the skill gets the count near him (the caster's own DoT skills on the nearby mobs); the client draws the buff icon and the two stat rows from it.
     // Caller holds _mobLock (players is that tick's snapshot of the players' places). The events go out with the others (TickEvents).
-    private void RaiseDrainLayers(List<(int id, int map, float x, float y)> players)
+    private void RaiseDrainLayers(MobWorld world, List<(int id, int map, float x, float y)> players)
     {
         foreach (var p in players)
         {
             if (!_mobs.Players.TryGetBuild(p.id, out var build) || build.Passive(ElementalDrain.Max) <= 0) continue;
-            _mobs.Events.Raise(new DrainEvent(_mobs.DrainLayers(p.map, p.x, p.y, build.Passive(ElementalDrain.Max), p.id), p.id));
+            world.Events.Raise(new DrainEvent(world.DrainLayers(p.map, p.x, p.y, build.Passive(ElementalDrain.Max), p.id), p.id));
         }
     }
 
-    // One judged hit to every client (basic swings and skills share this wire shape).
+    // One judged hit to every client of its world (basic swings and skills share this wire shape).
     // A killing blow also ticks the attacker's quests (serverside copy) and
     // pushes the bumped counters back to the killer only. The exp in the frame
     // is the attacker's share: a party kill splits it (GameServerParty).
-    private void BroadcastHit(MobWorld.Hit h, int attacker)
+    private void BroadcastHit(MobWorld world, MobWorld.Hit h, int attacker)
     {
         bool kill = h.Settle && h.HpLeft == 0; // the other segments of a cast only show a number: no EXP share, no quest kill
-        long exp = kill ? ShareKillExp(h.Exp, attacker, h.Map) : h.Exp;
-        Broadcast(Net.Encode(Net.MobHit, w =>
+        long exp = kill ? ShareKillExp(h.Exp, attacker, h.Map, world) : h.Exp;
+        ToWorld(world, Net.Encode(Net.MobHit, w =>
         {
             w.Write(h.Uid);
             w.Write(h.Map);

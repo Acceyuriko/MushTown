@@ -55,6 +55,7 @@ public sealed class NetClient : IDisposable
     private readonly ConcurrentQueue<PartyEvent> _partyEvents = new();
     private readonly ConcurrentQueue<PartyPlayersEvent> _partyPlayersEvents = new();
     private readonly ConcurrentQueue<PartyAskEvent> _partyAskEvents = new();
+    private readonly ConcurrentQueue<BossCallEvent> _bossCallEvents = new();
     private readonly ConcurrentQueue<long> _expEvents = new();
     private readonly object _sendLock = new();
     private TcpClient? _tcp;
@@ -334,6 +335,13 @@ public sealed class NetClient : IDisposable
         SendFrame(Net.Encode(Net.PartyLeave, w => { }));
     }
 
+    // We go in after our party leader: the next State we send is on the room's map (see Net.BossCall).
+    public void SendBossJoin(int room)
+    {
+        if (!Connected) return;
+        SendFrame(Net.Encode(Net.BossJoin, w => w.Write(room)));
+    }
+
     // One party chat line: the server relays it to the party only.
     public void SendPartyChat(string text)
     {
@@ -428,6 +436,8 @@ public sealed class NetClient : IDisposable
     public bool TryTakePartyPlayers(out PartyPlayersEvent e) => _partyPlayersEvents.TryDequeue(out e);
 
     public bool TryTakePartyAsk(out PartyAskEvent e) => _partyAskEvents.TryDequeue(out e);
+
+    public bool TryTakeBossCall(out BossCallEvent e) => _bossCallEvents.TryDequeue(out e);
 
     // The party share of a kill (the exp the server split off for us).
     public bool TryTakeExp(out long exp) => _expEvents.TryDequeue(out exp);
@@ -618,6 +628,8 @@ public sealed class NetClient : IDisposable
                 _log($"bad message (type {p[0]}, {p.Length} bytes), ignored");
             }
         }
+        else if (p[0] == Net.BossCall && p.Length == 9)
+            _bossCallEvents.Enqueue(new BossCallEvent(BitConverter.ToInt32(p, 1), BitConverter.ToInt32(p, 5)));
         else if (p[0] == Net.PartyInfo)
         {
             try

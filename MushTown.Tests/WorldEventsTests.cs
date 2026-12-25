@@ -288,7 +288,7 @@ public class WorldEventsTests
             {
                 var all = Scrambled(a);
                 foreach (var e in all) mobs.Events.Raise(e);
-                send.Invoke(server, new[] { typeof(GameServer).GetField(order, Priv)!.GetValue(null) });
+                send.Invoke(server, new[] { mobs, typeof(GameServer).GetField(order, Priv)!.GetValue(null) });
                 foreach (var e in all) // what the order does not hold is still there (and is taken away here), the rest is gone
                     Assert.AreEqual(types.Contains(e.Type) ? 0 : 1, mobs.Events.Take(e.GetType()).Count, $"{order} {e.GetType().Name}");
             }
@@ -333,7 +333,7 @@ public class WorldEventsTests
             mobs.Events.Raise(new MarkEvent(4, 3, 0));
             mobs.Events.Raise(new DrainEvent(2, 0));
             mobs.Events.Raise(new ZoneEvent(1, 2111003, 7, 1, 2, 3, 4, 5));
-            send.Invoke(server, new[] { typeof(GameServer).GetField("TickEvents", Priv)!.GetValue(null) });
+            send.Invoke(server, new[] { mobs, typeof(GameServer).GetField("TickEvents", Priv)!.GetValue(null) });
         }
         foreach (var raw in new[] { rawA, rawB })
         {

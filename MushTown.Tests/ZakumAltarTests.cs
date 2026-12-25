@@ -25,6 +25,7 @@ public sealed class ZakumAltarTests
         // arms, their petrified revive targets and the five statues before a hit
         // (T-20261220213447's review), and a fired sacrifice summons the fight.
         assets.AddMap(Battle, "[]", Flat, reactorsJson: Altar, bossMobId: 8800102);
+        assets.AddMap(ZakumBossFightTests.Town, "[]", Flat);
         assets.AddMob(8800102, 56700000000L, boss: true);
         for (int i = 0; i < 8; i++)
             assets.AddMob(8800103 + i, 10500000000L, boss: true, revive: 8800130 + i);
@@ -147,10 +148,7 @@ public sealed class ZakumAltarTests
         using var b = new NetClient(_ => { });
         a.Connect("127.0.0.1", server.Port);
         b.Connect("127.0.0.1", server.Port);
-        a.SendState(Battle, 10, 86, Net.ActStand, 0, false);
-        Assert.AreEqual(a.PlayerId, WaitTake(b).Id);
-        b.SendState(Battle, 12, 86, Net.ActStand, 0, false);
-        WaitTake(a);
+        ZakumBossFightTests.EnterTogether(a, 10, b, 12);
 
         // Another item at the altar: an ordinary drop.
         Assert.IsTrue(a.SendDropItem(2000002, 1, "etc", sacrifice: true));
@@ -168,7 +166,7 @@ public sealed class ZakumAltarTests
         Assert.IsTrue(a.SendDropItem(ItemData.EyeOfFire, 1, "etc", sacrifice: true));
         AssertNoDrop(b);
         AssertNoDrop(a);
-        var mobs = (MobWorld)typeof(GameServer).GetField("_mobs", BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(server)!;
+        var mobs = ZakumBossFightTests.RoomOf(server, a);
         Assert.IsTrue(mobs.AltarSummoned(Battle));
 
         // Once fired, the same drop is ordinary again.
@@ -189,15 +187,14 @@ public sealed class ZakumAltarTests
         using var b = new NetClient(_ => { });
         a.Connect("127.0.0.1", server.Port);
         b.Connect("127.0.0.1", server.Port);
-        a.SendState(Battle, -400, 86, Net.ActStand, 0, false);
-        Assert.AreEqual(a.PlayerId, WaitTake(b).Id);
+        ZakumBossFightTests.EnterTogether(a, -400, b, 12);
 
         Assert.IsTrue(a.SendDropItem(ItemData.EyeOfFire, 1, "etc", sacrifice: true));
         var drop = WaitDrop(b);
         Assert.IsTrue(drop.Spawn);
         Assert.AreEqual(ItemData.EyeOfFire, drop.Id);
         Assert.AreEqual(-400f, drop.X);
-        var mobs = (MobWorld)typeof(GameServer).GetField("_mobs", BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(server)!;
+        var mobs = ZakumBossFightTests.RoomOf(server, a);
         Assert.IsFalse(mobs.AltarSummoned(Battle));
     }
 
@@ -214,8 +211,7 @@ public sealed class ZakumAltarTests
         using var b = new NetClient(_ => { });
         a.Connect("127.0.0.1", server.Port);
         b.Connect("127.0.0.1", server.Port);
-        a.SendState(Battle, 10, 86, Net.ActStand, 0, false);
-        Assert.AreEqual(a.PlayerId, WaitTake(b).Id);
+        ZakumBossFightTests.EnterTogether(a, 10, b, 12);
 
         Assert.IsTrue(a.SendDropItem(ItemData.EyeOfFire, 1, "etc")); // sacrifice flag 0: a put-back
         var drop = WaitDrop(b);
@@ -223,7 +219,7 @@ public sealed class ZakumAltarTests
         Assert.AreEqual(ItemData.EyeOfFire, drop.Id);
         Assert.AreEqual(1, drop.Count);
         Assert.AreEqual(10f, drop.X);
-        var mobs = (MobWorld)typeof(GameServer).GetField("_mobs", BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(server)!;
+        var mobs = ZakumBossFightTests.RoomOf(server, a);
         Assert.IsFalse(mobs.AltarSummoned(Battle), "an unflagged drop never fires the altar");
     }
 

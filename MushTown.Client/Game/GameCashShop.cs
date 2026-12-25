@@ -122,6 +122,7 @@ public partial class MushTownGame
         while (_network.TryTakeHurt(out _)) { }
         while (_network.TryTakeDrop(out _)) { }
         while (_network.TryTakeFx(out _)) { }
+        while (_network.TryTakeBossCall(out _)) { } // we are not in the lobby: the leader goes without us
         _network.TakeWorldEvents(ShopDiscardedEvents);
     }
 

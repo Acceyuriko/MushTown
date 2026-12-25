@@ -290,7 +290,21 @@ public class ZakumExplosionTests
         using var other = new NetClient(_ => { });
         link.Connect("127.0.0.1", server.Port);
         other.Connect("127.0.0.1", server.Port);
+        // one boss room for the two (T-20261220213452): in the lobby he joins the other's party, the other goes in, and he goes after the call
+        static void Wait(Func<bool> done) => Assert.IsTrue(SpinWait.SpinUntil(done, 5000), "timed out");
+        other.SendState(211042300, 0, 86, Net.ActStand, 0, true);
+        link.SendState(211042300, 0, 86, Net.ActStand, 0, true);
+        Wait(() => link.TryTake(out _)); // the server has both places
+        Wait(() => other.TryTake(out _));
+        other.SendPartyMake();
+        other.SendPartyInvite(link.PlayerId);
+        Wait(() => link.TryTakePartyAsk(out _));
+        link.SendPartyAnswer(true);
+        Wait(() => other.TryTakeParty(out var party) && party.Members.Length == 2);
         other.SendState(280030000, -300, 86, Net.ActStand, 0, true);
+        BossCallEvent call = default;
+        Wait(() => link.TryTakeBossCall(out call));
+        link.SendBossJoin(call.Room);
 
         var save = new SaveData();
         using var game = InAltar(save);
