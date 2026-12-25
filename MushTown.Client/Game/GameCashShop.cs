@@ -18,6 +18,7 @@ public partial class MushTownGame
     internal void EnterCashShop()
     {
         CancelRopeLift(); // a rise stops on entering the shop (the same as a toggle turning off)
+        ClearMoveFx();
         _cashShopScene = true;
         _combat.Fighter.Toggles.Clear(); // a toggle skill (Inferno Aura) is turned off by entering the shop (the user's call, 2026-12-01, the same as Ifrit)
         ClearHeld(); // first: a worn piece or skin in hand goes back and the equipment window repaints; the Return below takes the rest

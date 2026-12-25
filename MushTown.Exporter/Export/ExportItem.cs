@@ -170,8 +170,7 @@ public static partial class Export
         new GearRow(@"Coat\01040027.img", BeginnerLongcoat, true),
         new GearRow(@"Coat\01040045.img", BeginnerLongcoat, true),
         new GearRow(@"Coat\01040051.img", BeginnerLongcoat, true),
-        // Cash shop tops and bottoms batch 1 (T-20261225162826): 89 coats and 66 pants priced from Etc/Commodity.img.
-        // 1062114, 1062116 and 1062119 are deferred because info/effect (genOnMove=1, Effect/CharacterEff.img/1062114) is not exported.
+        // Cash shop tops and bottoms batch 1 (T-20261225162826): 89 coats and 69 pants (incl. 1062114/1062116/1062119 with move effects, T-20261225233932) priced from Etc/Commodity.img.
         new GearRow(@"Coat\01040054.img", BeginnerLongcoat, true),
         new GearRow(@"Coat\01040101.img", BeginnerLongcoat, true),
         new GearRow(@"Coat\01040114.img", BeginnerLongcoat, true),
@@ -323,10 +322,17 @@ public static partial class Export
         new GearRow(@"Pants\01062109.img", BeginnerBoxers, true),
         new GearRow(@"Pants\01062110.img", BeginnerBoxers, true),
         new GearRow(@"Pants\01062112.img", BeginnerBoxers, true),
+        new GearRow(@"Pants\01062114.img", BeginnerBoxers, true),
+        new GearRow(@"Pants\01062116.img", BeginnerBoxers, true),
+        new GearRow(@"Pants\01062119.img", BeginnerBoxers, true),
         new GearRow(@"Pants\01062123.img", BeginnerBoxers, true),
         new GearRow(@"Pants\01062130.img", BeginnerBoxers, true),
         new GearRow(@"Pants\01062131.img", BeginnerBoxers, true),
         new GearRow(@"Pants\01062145.img", BeginnerBoxers, true),
+        // Royal-pool items with info/effect move effects (T-20261225233932): exported to verify support; cashshop.json listing deferred to T-20261225233937.
+        new GearRow(@"Glove\01082588.img", null, true),
+        new GearRow(@"Glove\01082581.img", null, true),
+        new GearRow(@"Accessory\01032324.img", null, true),
         // The gear of the two shops (Sid 11000, Pan 21000).
         new GearRow(@"Weapon\01302007.img", BeginnerSword, true),
         new GearRow(@"Weapon\01302005.img", BeginnerSword, true),
@@ -655,9 +661,95 @@ public static partial class Export
     // ReadEquips checks every row before the doll bake (a bad pairing must
     // not bake wrong art); WriteEquips writes the defs after it (a failed
     // bake must not leave a def whose art is missing).
-    private static List<(string Gear, ItemData Data, string Icon)>? ReadEquips(WzRoot chara, WzRoot str)
+    private sealed record EquipExport(string Gear, ItemData Data, string Icon, List<(string Path, Wz_Png Png)> EffectImages);
+
+    private static int IntOrStr(Wz_Node parent, string name, int fallback = 0)
     {
-        var defs = new List<(string, ItemData, string)>();
+        var n = parent.Nodes[name];
+        if (n?.Value == null) return fallback;
+        if (n.Value is string s) return int.TryParse(s, out int v) ? v : fallback;
+        return n.GetValueEx(fallback);
+    }
+
+    private static (MoveEffectDef Def, List<(string Path, Wz_Png Png)> Images)? ReadMoveEffect(WzRoot baseRoot, WzRoot effectRoot, Wz_Node effInfo, int itemId)
+    {
+        string path = Str(effInfo, "path");
+        if (string.IsNullOrWhiteSpace(path))
+        {
+            Console.WriteLine($"equip {itemId} info/effect has no path");
+            return null;
+        }
+        const string prefix = "Effect/";
+        string relPath = path.StartsWith(prefix, StringComparison.OrdinalIgnoreCase) ? path[prefix.Length..] : path;
+        var rootNode = effectRoot.Find(relPath.Replace('/', '\\'));
+        if (rootNode == null)
+        {
+            Console.WriteLine($"equip {itemId} info/effect path not found: {path}");
+            return null;
+        }
+        string effKey = relPath.Split('/', '\\').Last(s => s.Length > 0);
+        var def = new MoveEffectDef
+        {
+            Path = path,
+            GenOnMove = IntOrStr(effInfo, "genOnMove") != 0,
+            Follow = IntOrStr(effInfo, "follow") != 0,
+            Left = IntOrStr(effInfo, "left"),
+            Top = IntOrStr(effInfo, "top"),
+            Right = IntOrStr(effInfo, "right"),
+            Bottom = IntOrStr(effInfo, "bottom"),
+            Dx = IntOrStr(effInfo, "dx"),
+            Dy = IntOrStr(effInfo, "dy"),
+            Delay = IntOrStr(effInfo, "delay", 1200),
+            Interval = IntOrStr(effInfo, "interval", 100),
+            Z = IntOrStr(effInfo, "z", -1),
+        };
+        var images = new List<(string, Wz_Png)>();
+        var groupNodes = rootNode.Nodes.Where(n => int.TryParse(n.Text, out _)).OrderBy(n => int.Parse(n.Text)).ToList();
+        foreach (var gNode in groupNodes)
+        {
+            var resolvedGroup = WzNodeUtil.ResolveUol(gNode);
+            if (resolvedGroup == null) continue;
+            var group = new MoveEffectGroup();
+            var frameNodes = resolvedGroup.Nodes.Where(n => int.TryParse(n.Text, out _)).OrderBy(n => int.Parse(n.Text)).ToList();
+            foreach (var fNode in frameNodes)
+            {
+                var resolved = WzNodeUtil.ResolveUol(fNode);
+                if (resolved == null)
+                {
+                    Console.WriteLine($"equip {itemId} effect {path}/{gNode.Text}/{fNode.Text}: dangling uol");
+                    return null;
+                }
+                var (png, origin) = WzNodeUtil.ReadCanvas(baseRoot, resolved);
+                if (png == null)
+                {
+                    Console.WriteLine($"equip {itemId} effect {path}/{gNode.Text}/{fNode.Text}: missing canvas");
+                    return null;
+                }
+                string img = $"chara/eff/{effKey}/{gNode.Text}_{fNode.Text}.png";
+                images.Add((img, png));
+                group.Frames.Add(new MoveEffectFrame
+                {
+                    Image = img,
+                    Ox = origin?.X ?? 0,
+                    Oy = origin?.Y ?? 0,
+                    Delay = Math.Max(1, IntOrStr(resolved, "delay", 100)),
+                    A0 = Math.Clamp(IntOrStr(resolved, "a0", 255), 0, 255),
+                    A1 = Math.Clamp(IntOrStr(resolved, "a1", 255), 0, 255),
+                });
+            }
+            if (group.Frames.Count > 0) def.Groups.Add(group);
+        }
+        if (def.Groups.Count == 0)
+        {
+            Console.WriteLine($"equip {itemId} effect {path} has no frames");
+            return null;
+        }
+        return (def, images);
+    }
+
+    private static List<EquipExport>? ReadEquips(WzRoot chara, WzRoot str, WzRoot baseRoot, WzRoot effectRoot)
+    {
+        var defs = new List<EquipExport>();
         foreach (GearRow row in Gears)
         {
             int id = int.Parse(ImgId(row.gear));
@@ -789,7 +881,15 @@ public static partial class Export
                 Console.WriteLine($"equip {id} wants balloon style {data.ChatBalloon}, which the chat export does not write");
                 return null;
             }
-            defs.Add((row.gear, data, icon));
+            List<(string Path, Wz_Png Png)> effectImages = new();
+            if (info.Nodes["effect"] is { } effInfo)
+            {
+                var eff = ReadMoveEffect(baseRoot, effectRoot, effInfo, id);
+                if (eff == null) return null;
+                data.MoveEffect = eff.Value.Def;
+                effectImages = eff.Value.Images;
+            }
+            defs.Add(new EquipExport(row.gear, data, icon, effectImages));
         }
         return defs;
     }
@@ -839,13 +939,15 @@ public static partial class Export
         return true;
     }
 
-    private static bool WriteEquips(List<(string Gear, ItemData Data, string Icon)> defs, WzRoot chara, string outDir)
+    private static bool WriteEquips(List<EquipExport> defs, WzRoot chara, string outDir, HashSet<string> saved)
     {
-        foreach (var (gear, data, icon) in defs)
+        foreach (var entry in defs)
         {
-            if (!UiPng.Save(chara, "Character", $@"{gear}\{icon}", Path.Combine(outDir, data.Image)))
+            if (!UiPng.Save(chara, "Character", $@"{entry.Gear}\{entry.Icon}", Path.Combine(outDir, entry.Data.Image)))
                 return false;
-            WriteJson(Path.Combine(outDir, "item", $"{data.ItemId}.json"), data);
+            foreach (var (path, png) in entry.EffectImages)
+                SaveOnce(png, Path.Combine(outDir, path), saved);
+            WriteJson(Path.Combine(outDir, "item", $"{entry.Data.ItemId}.json"), entry.Data);
         }
         Console.WriteLine($"equips: {string.Join(" ", GearIds)}");
         return true;

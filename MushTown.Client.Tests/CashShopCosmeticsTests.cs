@@ -1442,7 +1442,7 @@ public sealed class CashShopCosmeticsTests
         var tops = game.CashShop.Items.Where(i => i.Group == "Fashion" && i.Tab == "Tops").ToList();
         var bottoms = game.CashShop.Items.Where(i => i.Group == "Fashion" && i.Tab == "Bottoms").ToList();
         Assert.AreEqual(89, tops.Count);
-        Assert.AreEqual(66, bottoms.Count);
+        Assert.AreEqual(69, bottoms.Count);
         Assert.AreEqual(1042232, tops[^1].Id);
         Assert.AreEqual(1062145, bottoms[^1].Id);
 

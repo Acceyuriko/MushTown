@@ -37,9 +37,11 @@ public sealed class PeerArt : Component
     public int Face = ItemData.DefaultFace;
     public List<int>? CashWorn;
     public List<int>? Equips;
+    public (float X, float Y)? LastMovePos;
     public DeathState Death => Owner.Get<DeathState>()!;
     public override void Update(float dt) => Death.Tick(dt * 1000f);
     public FloatBubble Bubble => Owner.Get<FloatBubble>()!; // the slow fall's bubble: spawn always hangs one
+    public MoveEffectFx MoveFx => Owner.Get<MoveEffectFx>()!;
 
     // A look can arrive before the first State: the table entry is applied to
     // this component as soon as either arrives.

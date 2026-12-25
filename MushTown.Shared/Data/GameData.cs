@@ -837,6 +837,8 @@ public sealed class ItemData
     public int NameTag { get; set; } // WZ info/nameTag: UI NameTag.img node (0 = plain black box)
     public int ChatBalloon { get; set; } // WZ info/chatBalloon: the style of the speech balloon (0 = the plain one)
     public bool HasArt { get; set; } // the exporter wrote doll frames for this equip (rings carry none)
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public MoveEffectDef? MoveEffect { get; set; } // WZ info/effect (Effect/CharacterEff.img/*)
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
     public int PetSetId { get; set; } // WZ Pet info/setItemID, separate from equipment sets
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
@@ -872,6 +874,39 @@ public sealed class ItemData
     public int Aut { get; set; } // WZ info/incAUT: a totem's Authentic Power, summed into Sacred Power by EquipModifiers
     public int OpenCore { get; set; } // the common node the first use unlocks (coreGemstone openCore; 0 = none): it then gives no V points, the rest of the uses do
     public int GemAnim { get; set; } // which open animation the box plays (coreGemstone animationID: 0 ani, 1 ani1, 2 ani2, 3 ani3)
+}
+
+// Equipment movement/idle particle effect from Character info/effect + Effect/CharacterEff.img/*.
+public sealed class MoveEffectDef
+{
+    public string Path { get; set; } = "";
+    public bool GenOnMove { get; set; }
+    public bool Follow { get; set; }
+    public int Left { get; set; }
+    public int Top { get; set; }
+    public int Right { get; set; }
+    public int Bottom { get; set; }
+    public int Dx { get; set; }
+    public int Dy { get; set; }
+    public int Delay { get; set; }
+    public int Interval { get; set; }
+    public int Z { get; set; } = -1;
+    public List<MoveEffectGroup> Groups { get; set; } = new();
+}
+
+public sealed class MoveEffectGroup
+{
+    public List<MoveEffectFrame> Frames { get; set; } = new();
+}
+
+public sealed class MoveEffectFrame
+{
+    public string Image { get; set; } = "";
+    public int Ox { get; set; }
+    public int Oy { get; set; }
+    public int Delay { get; set; } = 100;
+    public int A0 { get; set; } = 255;
+    public int A1 { get; set; } = 255;
 }
 
 // Basic damage skin digits: assets/effect/dmg.json (BasicEff.img NoRed0,

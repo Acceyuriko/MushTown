@@ -16,6 +16,7 @@ public partial class MushTownGame
     {
         CancelRopeLift(); // our cast's clock is a node of the ropes: dropping it freezes the cast (an exit to the chars, a lost link, the cash shop)
         _effects.DropAll();
+        ClearMoveFx();
         _shake.Stop();
     }
 

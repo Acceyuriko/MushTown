@@ -37,6 +37,7 @@ public partial class MushTownGame
             o.Add(new FloatBubble());
             o.Add(new DeathState());
             o.Add(new PeerPets());
+            o.Add(new MoveEffectFx(e.Id));
             _world.AddChild(o);
             _remotes[e.Id] = p;
             if (_names.TryGetValue(e.Id, out var n)) { plate.HasName = true; plate.Name = n.Name; plate.Plate = n.Plate; }

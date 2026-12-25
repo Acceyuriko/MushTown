@@ -73,7 +73,7 @@ public partial class MushTownGame
         //     Beauty / Faces + Fashion combined, cashshopcheckout and cashshopbuyall the checkout and buy-all steps,
         //     cashshopnotice the cash shop notice box ("The cart is full.").
         //     On cashshopfashion, filenames starting tops- / bottoms- open Tops / Bottoms (tops-last / bottoms-last scroll to and preview the last item); a plain game shot starting clothing-worn buys and wears 1042232 and 1062145 over the starter kit.
-        //     Plain game shots starting trans-weapon-off / trans-weapon-on pose starter weapon + shield without/with 1702585; set<1..11>-<m|f> buys and wears that Master/Maid cash set (combine with --action swingO1 for attacks).
+        //     Plain game shots starting trans-weapon-off / trans-weapon-on pose starter weapon + shield without/with 1702585; set<1..11>-<m|f> buys and wears that Master/Maid cash set (combine with --action swingO1 for attacks); movefx-stand / movefx-walk buy and wear 1062114 and tick standing/walking particles.
         //     On cashshopbeauty / cashshopfacegear, filenames starting tones-<n>- open Skin Tones previewing skin n (ending -scroll scrolls to its row).
         //   vmatrix the V Matrix window with a demo character (4955 V points; every fourth node at level 0, the next at its max, then level 7, then level 1); --hover <x,y> on a cell shows its tip;
         //     the V page banner of the skill window is --screen skill --skilltab 5.
@@ -402,6 +402,15 @@ public partial class MushTownGame
                         throw new InvalidDataException($"{cashDemo} could not buy and wear {id}");
                 }
             }
+        }
+        if (shotScreen == null && cashDemo.StartsWith("movefx-", StringComparison.Ordinal))
+        {
+            // Pink Heart Shorts (1062114) move-effect shot (T-20261225233932): stand vs walk comparison.
+            var chara = _save!.Slots[_slot]!;
+            chara.Mesos = 100_000_000;
+            if (!Shared.CashShop.Buy(chara, 1062114, 31_000_000L, _items[1062114], 1, decorative: true)
+                || !Progression.WearCash(chara, 1062114, _items))
+                throw new InvalidDataException($"{cashDemo} could not buy and wear 1062114");
         }
         if (shotScreen == null && cashDemo.StartsWith("clothing-worn", StringComparison.Ordinal))
         {

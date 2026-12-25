@@ -95,6 +95,9 @@ public partial class MushTownGame
                 foreach (var frame in faceArt.Frames)
                     foreach (var part in frame.Parts) add(part.Image);
         }
+        foreach (var (_, def) in ActiveMoveEffects(worn, cashWorn))
+            foreach (var group in def.Groups)
+                foreach (var frame in group.Frames) add(frame.Image);
     }
 
     // One look's doll textures loaded now (the player's own look, a menu page, a preview).

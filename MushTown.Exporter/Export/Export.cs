@@ -150,10 +150,11 @@ public static partial class Export
         foreach (var map in maps.Values)
             WriteJson(Path.Combine(outDir, "maps", $"{map.MapId}.json"), map);
         var chara = WzRoot.LoadCategory(dataDir, "Character");
+        var effect = WzRoot.LoadCategory(dataDir, "Effect");
         // Pairings are checked before any gear is baked: a bad pair must not
         // bake wrong art. The defs are written after the bake: a failed bake
         // must not leave a def whose art is missing.
-        var equips = ReadEquips(chara, str);
+        var equips = ReadEquips(chara, str, baseRoot, effect);
         if (equips == null)
         {
             Environment.ExitCode = 1;
@@ -175,7 +176,6 @@ public static partial class Export
             Environment.ExitCode = 1;
             return;
         }
-        var effect = WzRoot.LoadCategory(dataDir, "Effect");
         foreach (GearRow row in Gears)
         {
             if (!row.art) continue; // rings and icon-only accessories carry no doll art
@@ -188,7 +188,7 @@ public static partial class Export
                 }
             }
         }
-        if (!WriteEquips(equips, chara, outDir))
+        if (!WriteEquips(equips, chara, outDir, saved))
         {
             Environment.ExitCode = 1;
             return;

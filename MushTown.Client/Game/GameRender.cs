@@ -41,6 +41,7 @@ public partial class MushTownGame
             behindDraws.Add((feetY, ActorLayer.Avatar, () =>
             {
                 DrawFloatBubble(_bubble, _mover.X, _mover.Y, _mover.FacingRight, SkillFx.LocalActor);
+                DrawMoveFx(_moveFx, front: false);
                 _effects.DrawBehindFx(SkillFx.LocalActor, _spriteBatch, _camera, _shot.NoFx, _mover.X, _mover.Y, PeerAt);
                 DrawAuraBehind(); // the aura layers with WZ z below 0 (Mana Overload's wings)
             }
@@ -52,6 +53,7 @@ public partial class MushTownGame
             else
             {
                 DrawAvatarFaded(OwnFaded, feetX, feetY, (x, y) => DrawAvatar(x, y, _mover.Action, _combat.Frame, _mover.FacingRight, chara, tint: HurtTint));
+                DrawMoveFx(_moveFx, front: true);
                 if (_combat.Fighter.Stunned) onCharDraws.Add(() => DrawStatusHead(PlayerStatus.Stun, centerX, feetY));
                 if (_combat.Fighter.Slowed) onCharDraws.Add(() => DrawStatusHead(PlayerStatus.Slow, centerX, feetY));
                 if (_combat.Fighter.Reversed) onCharDraws.Add(() => DrawStatusHead(PlayerStatus.Reverse, centerX, feetY));
@@ -72,6 +74,7 @@ public partial class MushTownGame
                 behindDraws.Add((ry, ActorLayer.Avatar, () =>
                 {
                     DrawFloatBubble(r.Bubble, r.X, r.Y, r.FacingRight, r.Id);
+                    DrawMoveFx(r.MoveFx, front: false);
                     _effects.DrawBehindFx(r.Id, _spriteBatch, _camera, _shot.NoFx, _mover.X, _mover.Y, PeerAt);
                 }
                 ));
@@ -90,6 +93,7 @@ public partial class MushTownGame
                 {
                     centerX = DrawAvatarFaded(r.Faded, rx, ry, (x, y) => DrawPeer(x, y, Net.ActionName(r.Action), r.Frame, r.FacingRight,
                         r.Skin, r.Equips, r.CashWorn, r.Hair, r.Face));
+                    DrawMoveFx(r.MoveFx, front: true);
                     if (r.Stunned) onCharDraws.Add(() => DrawStatusHead(PlayerStatus.Stun, centerX, ry));
                     if (r.Slowed) onCharDraws.Add(() => DrawStatusHead(PlayerStatus.Slow, centerX, ry));
                     if (r.Reversed) onCharDraws.Add(() => DrawStatusHead(PlayerStatus.Reverse, centerX, ry));

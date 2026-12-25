@@ -232,6 +232,7 @@ public partial class MushTownGame : Game
         player.Add(_air); // before the mover: its fall cap is set before the feet fall
         player.Add(_mover);
         player.Add(_bubble);
+        player.Add(_moveFx);
         player.Add(_charaPlate);
         _world.AddChild(player);
         var cam = new GameObject();
@@ -491,6 +492,7 @@ public partial class MushTownGame : Game
         if (_shot.Path != null && gameShot) // game shots show mobs; menu shots don't
         {
             SetupShotMobs();
+            StageMoveEffectShot(_shot.Path);
             SyncCharaPlate(); // staging is done (wear/buff/quest all staged the demo); shots skip Update
         }
     }
@@ -737,6 +739,7 @@ public partial class MushTownGame : Game
             Jump = OwnJump(),
         };
         SyncPets(); // one view per equipped pet: the tree steps them right after the feet
+        SyncMoveEffects();
         TreeUpdate.UpdateObject(_world, dt);
         StepAfterTree(dt);
         SweepAndLand();
@@ -850,6 +853,7 @@ public partial class MushTownGame : Game
         if (WindowFor(HotkeyAction.Bosses) is { } w) w.Dirty = true; // the Boss UI's inside state follows the map
         _bossEnterWindow.Hide(); // the Boss Entry window belongs to the boss lobby
         CancelRopeLift(); // the rise belongs to the old map
+        ClearMoveFx();
         LoadMapData(mapId);
         LoadMapTextures();
         LoadMapNpcTextures(); // the new map's NPCs load now (under the map-change beat)
