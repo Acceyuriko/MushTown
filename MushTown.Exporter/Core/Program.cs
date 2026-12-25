@@ -26,6 +26,7 @@ using MushTown.Exporter;
 // so their first argument is their own.
 //
 // Rerun after you pull a change (the client stops at start when a file is missing or old):
+//   export  - T-20261225144629 adds the coupon faces (including doll parts) and updates cash shop prices. Run the full export.
 //   export  - the popular cash shop cosmetics (T-20261223102901): 14 hairs, 12 faces, 10 damage skins and the Beauty list's scroll bar. Only a full `export`
 //             writes the hair and face doll parts (assets/chara/hair, face; Ciel Hair's jump with all 4 of its frames) and lists the new skins in the manifest.
 //   export  - the Chaos Zakum drops (T-20261220213451): assets/item gets their eleven new items (the weekly crystal 4001928, the three weapons, the

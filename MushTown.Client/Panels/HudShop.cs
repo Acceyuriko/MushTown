@@ -21,6 +21,8 @@ public partial class MushTownGame
     private int _shopSelId;    // selected row on the left
     private string _shopSelTab = ""; // and the bag it came from
     private int _shopInvSelId; // selected row on the right
+    private bool _shopInvFocus;
+    private readonly List<(int Key, string Tab, Action Act)> _shopLeftActions = new(), _shopInvActions = new();
     private int _shopLastId;
     private string _shopLastTab = "";
     private bool _shopLastInv;
@@ -205,6 +207,47 @@ public partial class MushTownGame
         _shopPos = new Point(_shopLay.Get("x", 493), _shopLay.Get("y", 43));
     }
 
+    // Navigation uses the same keys and actions as the rows in the current window.
+    private void UpdateShopKeys(KeyboardState kb)
+    {
+        bool left = Input.Fresh(Keys.Left), right = Input.Fresh(Keys.Right);
+        bool up = Input.Fire(Keys.Up, 8), down = Input.Fire(Keys.Down, 8);
+        bool enter = Input.Fresh(Keys.Enter);
+        if (!left && !right && !up && !down && !enter) return;
+
+        _shopLastId = 0;
+        if (left || right) _shopInvFocus = right;
+        bool inv = _shopInvFocus;
+        var rows = inv ? _shopInvActions : _shopLeftActions;
+        int index = rows.FindIndex(row => inv ? row.Key == _shopInvSelId : row.Key == _shopSelId && row.Tab == _shopSelTab);
+        int first = inv ? _shopScroll.Inv(_shopInvTab) : _shopScroll.Left(_shopTab);
+        if (enter)
+        {
+            if (index < first || index >= first + ShopRowCount) return;
+            rows[index].Act();
+            if (_shopQtyId != 0) _shopQtyField.Focus(kb);
+            return;
+        }
+        if (rows.Count == 0) return;
+        if (index < first || index >= first + ShopRowCount) index = first;
+        else index = Math.Clamp(index + (down ? 1 : up ? -1 : 0), 0, rows.Count - 1);
+        int scroll = Math.Clamp(first, index - ShopRowCount + 1, index);
+        if (inv) _shopScroll.SetInv(_shopInvTab, scroll);
+        else _shopScroll.SetLeft(_shopTab, scroll);
+        SelectShopRow(rows[index].Key, inv, rows[index].Tab);
+    }
+
+    private void SelectShopRow(int id, bool inv, string tab)
+    {
+        _shopInvFocus = inv;
+        if (inv) _shopInvSelId = id;
+        else
+        {
+            _shopSelId = id;
+            _shopSelTab = tab;
+        }
+    }
+
     // One click selects; the second click on the same row acts.
     private void ShopRowClicked(int id, bool inv, string tab, Action act)
     {
@@ -222,12 +265,7 @@ public partial class MushTownGame
         _shopLastInv = inv;
         _shopLastTab = tab;
         _shopLastAt = _timeMs;
-        if (inv) _shopInvSelId = id;
-        else
-        {
-            _shopSelId = id;
-            _shopSelTab = tab;
-        }
+        SelectShopRow(id, inv, tab);
     }
 
     private void BuyFromShop(int id, int count = 1)
@@ -255,7 +293,7 @@ public partial class MushTownGame
     }
 
     // Double-click on a stock or bag row opens the shared quantity popup. The
-    // field starts at 1 and is already focused; Enter confirms, Escape closes.
+    // field starts at the cap and is already focused; Enter confirms, Escape closes.
     private void OpenQuantityPopup(bool selling, int id, string tab = "", bool back = false, long price = 0)
     {
         _shopQtyPrice = price;
@@ -264,7 +302,7 @@ public partial class MushTownGame
         _shopQtyBack = back;
         _shopQtyTab = tab;
         _shopWheel = _hud.Input.Wheel;
-        _shopQtyField.SetText("1");
+        _shopQtyField.SetText(ShopQuantityMax().ToString());
         _shopQtyField.ReplaceOnType = true;
         _shopQtyField.Ink = Color.Black;
         _shopQtyField.Focus(_readKeyboard());
@@ -318,9 +356,23 @@ public partial class MushTownGame
 
     // The field always shows the number that will be bought or sold: at least
     // 1, at most the cap.
-    private int ShopQuantityMax() => _shopQtySelling ? _shopQtyPrice > 0 ? PricedCount(_shopQtyId, _shopQtyPrice) : ShopBagCount(_shopQtyTab, _shopQtyId)
-        : _shopQtyBack ? ShopBuyback().Rows.First(r => r.id == _shopQtyId && r.tab == _shopQtyTab && r.piece == null && r.cashPiece == null).count
-        : MaxBuyQuantity;
+    private int ShopQuantityMax()
+    {
+        if (_shopQtySelling)
+            return _shopQtyPrice > 0 ? PricedCount(_shopQtyId, _shopQtyPrice) : ShopBagCount(_shopQtyTab, _shopQtyId);
+
+        var chara = Chara!;
+        var def = _items[_shopQtyId];
+        string tab = _shopQtyBack ? _shopQtyTab : Shop.BagFor(def);
+        int max = _shopQtyBack
+            ? ShopBuyback().Rows.First(r => r.id == _shopQtyId && r.tab == tab && r.piece == null && r.cashPiece == null).count
+            : MaxBuyQuantity;
+        if (def.Price > 0) max = (int)Math.Min(max, chara.Mesos / def.Price);
+        if (tab == "equip" || (tab == "cash" && Inventory.IsCashPiece(_shopQtyId)))
+            max = Math.Min(max, Inventory.Capacity - Inventory.Used(chara, tab));
+        else if (!Inventory.CanAdd(chara, tab, _shopQtyId, 1)) return 1;
+        return Math.Max(1, max); // keep the original insufficient funds / bag full notice on confirmation
+    }
 
     private void ClampQuantity()
     {
@@ -529,8 +581,9 @@ public partial class MushTownGame
     // key names the row for selection and the double-click: the item id of a stacking row, the Uid of an individual piece.
     private GameObject ShopRow(Rectangle rect, bool inv, int id, int key, string name, int count, string price, string legacyId, string tab, Action act, EquipPiece? piece = null)
     {
+        (inv ? _shopInvActions : _shopLeftActions).Add((key, tab, act));
         var o = PanelButton(rect, legacyId, () => ShopRowClicked(key, inv, tab, act), ButtonKind.Click);
-        o.Add(new ShopRowArt(() => inv ? _shopInvSelId == key : _shopSelId == key && _shopSelTab == tab,
+        o.Add(new ShopRowArt(() => _shopInvFocus == inv && (inv ? _shopInvSelId == key : _shopSelId == key && _shopSelTab == tab),
             inv ? "ui/shop_inv_row_s.png" : "ui/shop_row_s.png"));
         o.Add(new ShopIcon(_items[id].Image));
         o.Add(new Label(name, _shopLay.Get("nameX", 56), _shopLay.Get("nameY", 6)) { Tint = ShopNameInk });
@@ -569,7 +622,7 @@ public partial class MushTownGame
         int x = _shopLay.Get("tabX", 11) + index * _shopLay.Get("tabStep", 72);
         int y = _shopLay.Get("tabY", 103);
         var o = PanelButton(new Rectangle(x, y, _shopLay.Get("tabW", 70), _shopLay.Get("tabH", 22)),
-            "shoptab" + index, () => { _shopTab = index; _shopSelId = 0; _shopSelTab = ""; _shopLastId = 0; _shopLastTab = ""; _shopNotice = ""; }, ButtonKind.Click);
+            "shoptab" + index, () => { _shopInvFocus = false; _shopTab = index; _shopSelId = 0; _shopSelTab = ""; _shopLastId = 0; _shopLastTab = ""; _shopNotice = ""; }, ButtonKind.Click);
         o.Add(new Picture(index == _shopTab ? "ui/shop_tab_s.png" : "ui/shop_tab_n.png", 0, 0));
         o.Add(new Text { Value = () => label, Ink = index == _shopTab ? Color.White : new Color(190, 220, 235), Align = TextAlign.Center });
         return o;
@@ -580,7 +633,7 @@ public partial class MushTownGame
         int x = ShopLeftW + _shopLay.Get("invTabX", 11) + index * _shopLay.Get("invTabStep", 37);
         int y = _shopLay.Get("invTabY", 103);
         var o = PanelButton(new Rectangle(x, y, _shopLay.Get("invTabW", 35), _shopLay.Get("invTabH", 22)),
-            "shopinvt" + index, () => { _shopInvTab = index; _shopInvSelId = 0; _shopLastId = 0; _shopLastTab = ""; _shopNotice = ""; }, ButtonKind.Click);
+            "shopinvt" + index, () => { _shopInvFocus = true; _shopInvTab = index; _shopInvSelId = 0; _shopLastId = 0; _shopLastTab = ""; _shopNotice = ""; }, ButtonKind.Click);
         o.Add(new Picture($"ui/inv_tab_{(index == _shopInvTab ? "s" : "n")}{index}.png", 0, 0));
         return o;
     }
@@ -620,6 +673,8 @@ public partial class MushTownGame
         LoadShopArt();
         ShopPlaceFirst();
         _shopHost.Clear();
+        _shopLeftActions.Clear();
+        _shopInvActions.Clear();
         var body = new GameObject();
         body.Add(new Rect(ShopRect()));
         body.Add(new Picture("ui/shop_backgrnd.png", 0, 0));

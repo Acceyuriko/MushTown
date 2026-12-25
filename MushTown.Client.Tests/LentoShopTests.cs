@@ -48,6 +48,112 @@ public class LentoShopTests
         typeof(MushTownGame).GetMethod("BuyFromShop", BindingFlags.NonPublic | BindingFlags.Instance)!.Invoke(game, new object[] { id, 1 });
 
     [TestMethod]
+    public void ShopKeys_SelectScrollBuyAndSellWithSeparateEnterPresses()
+    {
+        var chara = new CharaSlot { Name = "hero", Mesos = 3_000_000 };
+        UiWindow.List.Clear();
+        using var game = new MushTownGame(new ShotOptions(), false, null, quiet: true);
+        TestGame.EmptyInput(game);
+        game.RunOneFrame();
+        var session = TestGame.Get<CharaSession>(game, "_session");
+        session.Save = new SaveData();
+        session.Slot = 0;
+        session.Save.Slots[0] = chara;
+        TestGame.Call(game, "OpenShop", Lento);
+        TestGame.Set(game, "_shopInvTab", 1);
+        TestGame.Call(game, "BuildShopScene");
+        void Frame(params Keys[] keys)
+        {
+            object[] args = { new GameTime(), new KeyboardState(keys), new MouseState(), new FrameInput() };
+            Assert.AreEqual(true, TestGame.Call(game, "UpdateInput", args));
+            Assert.IsFalse(TestGame.Get<ChatWindow>(game, "_chatWindow").Focused);
+        }
+        void Press(Keys key) { Frame(key); Frame(); }
+        var scroll = TestGame.Get<ShopScroll>(game, "_shopScroll");
+        for (int i = 0; i < 10; i++) Press(Keys.Down);
+        Assert.AreEqual(1, scroll.Left(0));
+        Assert.AreEqual(1672079, TestGame.Get<int>(game, "_shopSelId"));
+        for (int i = 0; i < 10; i++) Press(Keys.Up);
+        Assert.AreEqual(0, scroll.Left(0));
+        Frame(Keys.Enter);
+        Frame(Keys.Enter);
+        Assert.AreEqual(ItemData.PowerElixir, TestGame.Get<int>(game, "_shopQtyId"));
+        Assert.AreEqual("999", TestGame.Get<TextField>(game, "_shopQtyField").Text);
+        Frame();
+        Press(Keys.Enter);
+        Assert.AreEqual(999, Inventory.Count(chara, "use", ItemData.PowerElixir));
+        TestGame.Call(game, "BuildShopScene");
+        Press(Keys.Right);
+        Assert.AreEqual(ItemData.PowerElixir, TestGame.Get<int>(game, "_shopInvSelId"));
+        Press(Keys.Enter);
+        Assert.AreEqual("999", TestGame.Get<TextField>(game, "_shopQtyField").Text);
+        Press(Keys.D3);
+        Press(Keys.Enter);
+        Assert.AreEqual(996, Inventory.Count(chara, "use", ItemData.PowerElixir));
+        TestGame.Call(game, "BuildShopScene");
+        Press(Keys.Enter);
+        Assert.AreEqual("996", TestGame.Get<TextField>(game, "_shopQtyField").Text);
+        Press(Keys.Enter);
+        Assert.AreEqual(0, Inventory.Count(chara, "use", ItemData.PowerElixir));
+        Press(Keys.Left);
+        Assert.IsFalse(TestGame.Get<bool>(game, "_shopInvFocus"));
+
+        // Identical equipment pieces must keep their own row identity when scrolling.
+        Inventory.Add(chara, "equip", ItemData.StarterGloves, 11);
+        var last = Inventory.PieceAt(chara, 10)!;
+        TestGame.Set(game, "_shopInvTab", 0);
+        TestGame.Call(game, "BuildShopScene");
+        Press(Keys.Right);
+        for (int i = 0; i < 10; i++) Press(Keys.Down);
+        Assert.AreEqual(1, scroll.Inv(0));
+        Assert.AreEqual(last.Uid, TestGame.Get<int>(game, "_shopInvSelId"));
+        Press(Keys.Enter);
+        Assert.IsNull(Inventory.FindBagPiece(chara, last.Uid));
+        Assert.AreEqual(10, Inventory.Count(chara, "equip", ItemData.StarterGloves));
+    }
+
+    [TestMethod]
+    public void Buyback_DefaultsToAffordableCount_EnterLeavesRestOnShelf()
+    {
+        var chara = new CharaSlot { Name = "hero", Mesos = 5_000 };
+        using var game = Game(chara);
+        var buyback = (ShopBuybackList)TestGame.Call(game, "ShopBuyback")!;
+        buyback.Add(ItemData.PowerElixir, 5, "use");
+        TestGame.Call(game, "OpenQuantityPopup", false, ItemData.PowerElixir, "use", true, 0L);
+        Assert.AreEqual("2", TestGame.Get<TextField>(game, "_shopQtyField").Text);
+        TestGame.Call(game, "UpdateShopPopupKeys", new KeyboardState(Keys.Enter), 16f);
+        Assert.AreEqual(0L, chara.Mesos);
+        Assert.AreEqual(2, Inventory.Count(chara, "use", ItemData.PowerElixir));
+        Assert.AreEqual(3, buyback.Rows.Single().count);
+    }
+
+    [TestMethod]
+    public void QuantityMax_UsesFreeGearCellsAndMesos_AndKeepsFailureNotices()
+    {
+        var chara = new CharaSlot { Name = "hero", Mesos = 6_000 };
+        using var game = Game(chara);
+        void Open(int id, int expected)
+        {
+            TestGame.Call(game, "OpenQuantityPopup", false, id, "", false, 0L);
+            Assert.AreEqual(expected.ToString(), TestGame.Get<TextField>(game, "_shopQtyField").Text);
+            Assert.AreEqual(expected, TestGame.Call(game, "ShopQuantityMax"));
+        }
+        Open(ItemData.PowerElixir, 2);
+        TestGame.Call(game, "ConfirmQuantity");
+        Assert.AreEqual(1_000L, chara.Mesos);
+        Open(ItemData.PowerElixir, 1);
+        TestGame.Call(game, "ConfirmQuantity");
+        StringAssert.StartsWith(TestGame.Get<string>(game, "_shopNotice"), "Not enough mesos.");
+        Inventory.Add(chara, "equip", ItemData.StarterHat, Inventory.Capacity - 2);
+        Open(ItemData.StarterTotem1, 2); // zero price, only space limits the purchase
+        TestGame.Call(game, "ConfirmQuantity");
+        Assert.AreEqual(Inventory.Capacity, Inventory.Used(chara, "equip"));
+        Open(ItemData.StarterTotem1, 1);
+        TestGame.Call(game, "ConfirmQuantity");
+        Assert.AreEqual("Your bag is full.", TestGame.Get<string>(game, "_shopNotice"));
+    }
+
+    [TestMethod]
     public void TheShopStocksTheStarterKit_AtItsWzPrice()
     {
         using var game = Game(new CharaSlot { Name = "hero", Mesos = 1 });

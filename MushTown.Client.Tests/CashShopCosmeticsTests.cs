@@ -123,15 +123,16 @@ public sealed class CashShopCosmeticsTests
     [TestMethod]
     public void EverySellableLook_IsBoughtWornAndHasEveryAction()
     {
-        var chara = new CharaSlot { Name = "hero", Mesos = 2_000_000_000 };
-        using var game = TestGame.Loaded("cash-looks-test.png", chara);
+        using var game = TestGame.Loaded("cash-looks-test.png", new CharaSlot { Name = "hero" });
         TestGame.Call(game, "LoadCashShop");
         var items = TestGame.Get<Dictionary<int, ItemData>>(game, "_items");
         foreach (var (kind, list) in new[] { ("hair", game.CashShop.Hairs), ("face", game.CashShop.Faces) })
         {
-            foreach (var look in list.Where(l => !l.Default && l.Price > 0))
+            foreach (var look in list.Where(l => l.Price > 0))
             {
-                Assert.IsTrue(CashShop.BuyHair(chara, look.ItemId, look.Price), $"buy {look.Name}");
+                var chara = new CharaSlot { Mesos = look.Price };
+                Assert.IsTrue(kind == "hair" ? CashShop.BuyHair(chara, look.ItemId, look.Price)
+                    : CashShop.BuyFace(chara, look.ItemId, look.Price), $"buy {look.Name}");
                 Assert.IsTrue(Progression.WearCash(chara, look.ItemId, items), $"wear {look.Name}");
                 Assert.AreEqual(look.Cosmetic, kind == "hair" ? chara.Hair : chara.Face, look.Name);
                 foreach (string action in Net.Actions)
@@ -139,6 +140,58 @@ public sealed class CashShopCosmeticsTests
                         $"{look.Name} {action} is not exported");
             }
         }
+    }
+
+    [TestMethod]
+    public void DelistedConfusedLook_StillDisplaysUnequipsSwapsAndReequips()
+    {
+        const int old = 5158006, replacement = 5158004;
+        var chara = new CharaSlot { Name = "hero", Face = 21048, CashWorn = new() { old } };
+        using var game = TestGame.Loaded("cash-old-face.png", chara);
+        TestGame.Call(game, "LoadCashShop");
+        Assert.AreEqual(262, game.CashShop.Faces.Count);
+        Assert.IsFalse(game.CashShop.Faces.Any(f => f.ItemId == old));
+        var items = TestGame.Get<Dictionary<int, ItemData>>(game, "_items");
+        Assert.AreEqual(21048, items[old].Cosmetic);
+        Assert.IsTrue(File.Exists(Path.Combine(AssetsDir(), items[old].Image)));
+        Assert.IsTrue(File.Exists(Path.Combine(AssetsDir(), "chara", "face", "00021048", "stand1.json")));
+
+        Assert.IsTrue(Progression.TakeOffCashFashion(chara, old, items));
+        Assert.AreEqual(1, Inventory.Count(chara, "dec", old));
+        Assert.IsTrue(Progression.WearCash(chara, old, items));
+        Inventory.Add(chara, "dec", replacement, 1);
+        Assert.IsTrue(Progression.WearCash(chara, replacement, items));
+        Assert.AreEqual(20050, chara.Face);
+        Assert.AreEqual(1, Inventory.Count(chara, "dec", old));
+        Assert.IsTrue(Progression.WearCash(chara, old, items));
+        Assert.AreEqual(21048, chara.Face);
+        Assert.AreEqual(1, Inventory.Count(chara, "dec", replacement));
+        CollectionAssert.AreEqual(new[] { old }, chara.CashWorn);
+    }
+
+    [TestMethod]
+    public void RemoveAll_HidesGearAndKeepsCart_RevertRestoresOutfitAndClearsCart()
+    {
+        var chara = new CharaSlot { Name = "hero", CashWorn = new() { 1040027 } };
+        chara.Gear = new() { chara.NewPiece(ItemData.StarterHat) };
+        using var game = TestGame.Loaded("cash-preview-test.png", chara);
+        TestGame.Call(game, "LoadCashShop");
+        var window = TestGame.Get<CashShopWindow>(game, "_cashShopWindow");
+        CharaSlot Preview() => (CharaSlot)Field("_previewChara").GetValue(window)!;
+        var cart = (List<int>)Field("_cart").GetValue(window)!;
+        window.PoseCart();
+        window.RemoveAll();
+        Assert.IsNull(Preview().Gear);
+        Assert.AreEqual(0, Preview().CashWorn!.Count);
+        CollectionAssert.AreEqual(new[] { 1701000, 1040001 }, cart);
+        TestGame.Call(window, "TogglePreview", 1040001);
+        CollectionAssert.AreEqual(new[] { 1040001 }, Preview().CashWorn!);
+        Assert.AreEqual(2, cart.Count);
+        window.ClearPreview();
+        Assert.AreEqual(0, cart.Count);
+        Assert.AreEqual(ItemData.StarterHat, Preview().Gear!.Single().ItemId);
+        CollectionAssert.AreEqual(new[] { 1040027 }, Preview().CashWorn!);
+        CollectionAssert.AreEqual(new[] { 1040027 }, chara.CashWorn);
     }
 
     private const float FrameMs = 1000f / 60;
@@ -284,11 +337,12 @@ public sealed class CashShopCosmeticsTests
         window.PoseFace();
         window.Build();
         Search(window, "");
-        Assert.AreEqual(21, Cells(window).Count);
+        Assert.AreEqual(262, Cells(window).Count);
         Assert.AreEqual(12, Shown(window).Length);
         window.PoseBeautyBottom();
         window.Build();
-        Assert.AreEqual("Sullen Face (F)", Shown(window)[^1]);
-        Assert.AreEqual(9, Shown(window).Length);
+        Assert.AreEqual("Dark Melin Face", Shown(window)[^1]);
+        Assert.AreEqual(10, Shown(window).Length);
+        Assert.AreEqual(22062, ((CharaSlot)Field("_previewChara").GetValue(window)!).Face);
     }
 }

@@ -75,7 +75,7 @@ public class CashShopCatalogTests
     }
 
     [TestMethod]
-    public void Validate_RequiresOneFreeDefaultPerLookList()
+    public void Validate_RequiresOneDefaultPerLookList_AndFreeDefaultHair()
     {
         var items = new Dictionary<int, ItemData>
         {
@@ -127,17 +127,19 @@ public class CashShopCatalogTests
         var catalog = ShippedCatalog();
         if (catalog == null) { Assert.Inconclusive("no cashshop list above the test output: this check needs the repo"); return; }
 
-        var sellable = catalog.Faces.Where(face => !face.Default && face.Price > 0).ToList();
+        var sellable = catalog.Faces.Where(face => face.Price > 0).ToList();
         Assert.AreEqual(1, catalog.Faces.Count(face => face.Default));
-        Assert.AreEqual(21, sellable.Count);
-        Assert.IsFalse(sellable.Any(face => face.ItemId is 5158151 or 5158152));
+        Assert.AreEqual(262, sellable.Count);
+        Assert.AreEqual(262, sellable.Select(face => face.Cosmetic).Distinct().Count());
+        Assert.IsTrue(sellable.All(face => face.Price == 33_000_000));
+        Assert.IsFalse(catalog.Faces.Any(face => face.Cosmetic == 21048));
 
         var defaultFace = catalog.Faces.Single(face => face.ItemId == 5158151);
         Assert.IsTrue(defaultFace.Default);
-        Assert.AreEqual(0, defaultFace.Price);
+        Assert.AreEqual(33_000_000, defaultFace.Price);
         var spareFace = catalog.Faces.Single(face => face.ItemId == 5158152);
         Assert.IsFalse(spareFace.Default);
-        Assert.AreEqual(0, spareFace.Price);
+        Assert.AreEqual(33_000_000, spareFace.Price);
 
         Assert.IsTrue(catalog.ValidateShape(out string error), error);
     }
@@ -150,15 +152,31 @@ public class CashShopCatalogTests
         if (catalog == null) { Assert.Inconclusive("no cashshop list above the test output: this check needs the repo"); return; }
 
         int[] hairs = { 35660, 37520, 38460, 45000, 47270, 48730, 60200, 61190, 60590, 60900, 63340, 65160, 65380, 67420 };
-        int[] faces = { 20040, 21038, 21052, 20050, 21048, 24013, 24086, 24083, 50037, 53094, 23087, 51051 };
-        CollectionAssert.AreEqual(hairs, catalog.Hairs.Where(l => l.Price == 33_000_000).Select(l => l.Cosmetic).ToArray());
-        CollectionAssert.AreEqual(faces, catalog.Faces.Where(l => l.Price == 33_000_000).Select(l => l.Cosmetic).ToArray());
+        int[] faces = { 20040, 21038, 21052, 20050, 24013, 24086, 24083, 50037, 53094, 23087, 51051 };
+        CollectionAssert.IsSubsetOf(hairs, catalog.Hairs.Where(l => l.Price == 33_000_000).Select(l => l.Cosmetic).ToArray());
+        CollectionAssert.IsSubsetOf(faces, catalog.Faces.Where(l => l.Price == 33_000_000).Select(l => l.Cosmetic).ToArray());
 
         var coupons = catalog.Items.Where(i => i.Id / 10000 is 243 or 263).ToDictionary(i => i.Id, i => i.Price);
         foreach (int id in new[] { 2632815, 2634267, 2631892, 2632348, 2633305, 2633994, 2632123 })
             Assert.AreEqual(50_000_000, coupons[id], $"unit skin coupon {id}");
         foreach (int id in new[] { 2435516, 2438170, 2438258 })
             Assert.AreEqual(35_000_000, coupons[id], $"classic skin coupon {id}");
+    }
+
+    [TestMethod]
+    public void ShippedCashShopList_UsesConvertedMesoPrices()
+    {
+        var catalog = ShippedCatalog();
+        if (catalog == null) { Assert.Inconclusive("cashshop list needs the repo"); return; }
+        Assert.IsTrue(catalog.Hairs.Where(h => h.Price > 0).All(h => h.Price == 33_000_000));
+        var prices = catalog.Items.ToDictionary(item => item.Id, item => item.Price);
+        foreach (var (id, millions) in new[] {
+            (5400000, 150), (2438864, 35), (2439523, 35), (2632268, 50), (2740115, 35),
+            (1701000, 45), (1702153, 50), (1702172, 48), (1702522, 50),
+            (1040001, 37), (1040027, 21), (1040045, 31), (1040051, 27) })
+            Assert.AreEqual(millions * 1_000_000L, prices[id], $"price {id}");
+        foreach (int id in new[] { 1802771, 1802772, 1802969, 1802970, 1802971, 1803035 })
+            Assert.AreEqual(129_000_000L, prices[id], $"pet equipment {id}");
     }
 
     private static CashShopCatalog? ShippedCatalog()

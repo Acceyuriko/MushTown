@@ -109,13 +109,14 @@ public static partial class Export
         new GearRow(@"Totem\01202328.img", null, false),
     };
 
-    // The four free default hair/face coupons: the icon node they link to.
+    // Coupons needed by saves even when not sold: the icon node they link to.
     private static readonly (int Id, int IconId)[] CashCoupons =
     {
         (ItemData.HairCoupon, 5157053),
         (ItemData.HairCouponAlt, 5157053),
         (ItemData.FaceCoupon, 5158018),
         (ItemData.FaceCouponAlt, 5158018),
+        (5158006, 5158018), // Confused Look (F) was delisted as a duplicate of 20050.
     };
 
     // The wearable ids: the export log and the manifest both print them.
@@ -131,7 +132,7 @@ public static partial class Export
                 Console.WriteLine($"cash coupon {id} has no String name");
                 return false;
             }
-            // The four defaults are picked by the cosmetic they give, not by
+            // The coupons are picked by the cosmetic they give, not by
             // the String name: the labels are not reliable.
             int expected = id switch
             {
@@ -139,6 +140,7 @@ public static partial class Export
                 ItemData.HairCouponAlt => ItemData.AltHair,
                 ItemData.FaceCoupon => ItemData.DefaultFace,
                 ItemData.FaceCouponAlt => ItemData.AltFace,
+                5158006 => 21048,
                 _ => 0, // a new coupon needs its own expected cosmetic
             };
             int cosmetic = Int(item.Find($"Cash/0515.img/{id:D8}/spec"), "cosmetic");

@@ -388,9 +388,9 @@ public static class Progression
         return true;
     }
 
-    // Coupon ids split by kind: 5157xxx is hair, 5158xxx is face.
+    // The two BLINK faces have 5152 ids outside the regular 5158 range.
     public static string? CouponSlot(int id) =>
-        id / 1000 == 5157 ? "hair" : id / 1000 == 5158 ? "face" : null;
+        id / 1000 == 5157 ? "hair" : id / 1000 == 5158 || id is 5152280 or 5152281 ? "face" : null;
 
     // Takes one fashion off, back to DEC. A hair or face coupon comes off
     // too: the look falls back to the default one.

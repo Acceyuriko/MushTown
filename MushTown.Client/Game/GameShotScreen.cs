@@ -714,7 +714,12 @@ public partial class MushTownGame
                 _cashShopWindow.PoseBeautyBottom();
             if (shotScreen == "cashshopbeautygear") _cashShopWindow.PoseBeautyGear();
             if (shotScreen == "cashshopfacegear") _cashShopWindow.PoseFaceGear();
-            if (shotScreen == "cashshopcart") _cashShopWindow.PoseCart();
+            if (shotScreen == "cashshopcart")
+            {
+                _cashShopWindow.PoseCart();
+                if (cashDemo is "cart-remove" or "cart-revert") _cashShopWindow.RemoveAll();
+                if (cashDemo == "cart-revert") _cashShopWindow.ClearPreview();
+            }
             if (shotScreen == "cashshopladder") _cashShopWindow.PoseLadder();
             if (shotScreen == "cashshopcheckout")
             {

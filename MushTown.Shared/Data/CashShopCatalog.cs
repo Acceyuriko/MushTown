@@ -61,7 +61,7 @@ public sealed class CashShopCatalog
     }
 
     // A look list is optional in a test catalog, but when present it must
-    // have one free default and only the other rows can be sold.
+    // have one default. The starter face remains free at creation, but its coupon is sold.
     private static bool ValidateLooks(List<CashShopLook> looks, string kind, out string error)
     {
         int defaults = 0;
@@ -75,7 +75,7 @@ public sealed class CashShopCatalog
             if (look.Default)
             {
                 defaults++;
-                if (look.Price != 0) { error = $"cashshop default {kind} {look.ItemId} must be free"; return false; }
+                if (kind == "hair" && look.Price != 0) { error = $"cashshop default {kind} {look.ItemId} must be free"; return false; }
             }
             else if (look.Price == 0)
             {

@@ -297,6 +297,11 @@ public partial class MushTownGame
             }
             kb = new KeyboardState(); // the arrows must not walk the character, Enter must not open the chat
         }
+        if (_showShop && !_hud.Input.Capture && !_menuWindow.Show && !_uiScene.ModalOpen && _talkNpc == 0 && _shopNotice == "")
+        {
+            UpdateShopKeys(kb);
+            kb = new KeyboardState(); // shop arrows must not move the character
+        }
         if (shopPopupOpen)
         {
             UpdateShopPopupKeys(kb, (float)gameTime.ElapsedGameTime.TotalMilliseconds);
@@ -312,7 +317,7 @@ public partial class MushTownGame
         // Enter starts a chat line: the input row only shows while one is typed.
         // The check sits before the chat block, so the Enter that sends a line
         // cannot open the next one.
-        if (!_chatWindow.Focused && !_worldMapWindow.SearchFocused && !_menuWindow.Show && !_uiScene.ModalOpen && _talkNpc == 0 && !shopPopupOpen && !quickKeyWaiting && _hud.Input.Fresh(Keys.Enter))
+        if (!_showShop && !_chatWindow.Focused && !_worldMapWindow.SearchFocused && !_menuWindow.Show && !_uiScene.ModalOpen && _talkNpc == 0 && !shopPopupOpen && !quickKeyWaiting && _hud.Input.Fresh(Keys.Enter))
             _chatWindow.FocusInput(kb);
         if (_chatWindow.Focused)
         {

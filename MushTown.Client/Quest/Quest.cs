@@ -275,6 +275,7 @@ public partial class MushTownGame
             {
                 _shopInvTab = 4;
                 var second = chara.CashPieces!.Where(p => p.ItemId == 5002197).Skip(1).First();
+                _shopInvFocus = shotName != "cashpets-buyback";
                 _shopInvSelId = second.Uid;
                 if (shotName == "cashpets-buyback")
                 {
@@ -319,7 +320,7 @@ public partial class MushTownGame
                     _shopSelId = twins[1].Uid;
                     _shopSelTab = "equip";
                 }
-                else _shopInvSelId = twins[1].Uid;
+                else SelectShopRow(twins[1].Uid, true, "");
                 _shopScroll.SetInv(0, _shopScroll.InvMax(ShopInvRows())); // the gloves are the last rows of the Equip list: scroll to them
             }
             else if (shotName.Contains("crystal")) // the ETC tab with two priced stacks of the weekly crystal
@@ -331,6 +332,7 @@ public partial class MushTownGame
             {
                 _shopInvTab = 1;
                 var rows = ShopBagRows(1);
+                _shopInvFocus = true;
                 if (rows.Count > 0) _shopInvSelId = rows[0].id;
             }
             else if (shotName.Contains("buyback"))
@@ -341,11 +343,7 @@ public partial class MushTownGame
                 bool many = shotName.Contains("qty"); // buybackqty: five sold, the popup asks how many to take back
                 SellToShop(rows[0].id, many ? Math.Min(5, rows[0].count) : 1, TabKind(1));
                 _shopTab = 1;
-                if (many)
-                {
-                    OpenQuantityPopup(false, rows[0].id, TabKind(1), back: true);
-                    _shopQtyField.SetText("3");
-                }
+                if (many) OpenQuantityPopup(false, rows[0].id, TabKind(1), back: true);
             }
             else if (shotName.Contains("sell"))
             {
@@ -354,12 +352,12 @@ public partial class MushTownGame
                 if (rows.Count == 0)
                     throw new InvalidDataException("shopsell shot needs a potion in the bag");
                 OpenQuantityPopup(true, rows[0].id, TabKind(1));
-                _shopQtyField.SetText(Math.Min(3, rows[0].count).ToString());
+                _shopInvFocus = true;
+                _shopInvSelId = rows[0].id;
             }
             else if (shotName.Contains("buy") && _shopStock.Count > 0)
             {
                 OpenQuantityPopup(false, _shopStock[0]);
-                _shopQtyField.SetText("3");
             }
             if (shotName.Contains("broke"))
                 _shopNotice = "Not enough mesos.\nYou need 5,500 mesos.";
@@ -380,6 +378,7 @@ public partial class MushTownGame
         _shopTab = 0; // the shop opens on its stock tab
         _shopInvTab = 0;
         _shopScroll.Reset();
+        _shopInvFocus = false;
         _shopSelId = _shopStock.Count > 0 ? _shopStock[0] : 0;
         _shopSelTab = "";
         _shopInvSelId = 0;

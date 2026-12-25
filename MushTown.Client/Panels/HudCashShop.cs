@@ -77,6 +77,7 @@ public sealed class CashShopWindow : UiWindow
     // preview after the cart loses a bought row.
     private readonly PlayerMover _preview = new();
     private readonly List<int> _cart = new();
+    private bool _previewUndressed;
     private readonly List<int> _previewFashion = new();
     private Rect? _previewFeetRect;
     private CharaSlot? _previewChara;
@@ -183,7 +184,7 @@ public sealed class CashShopWindow : UiWindow
             while (Inventory.CanAdd(chara, "cash", 1802771, 1)) Inventory.Add(chara, "cash", 1802771, 1);
         if (name is "shop-pet-buyall" or "shop-pet-bought" or "shop-pet-poor" or "shop-pet-full") OpenBuyAll();
         if (name is "shop-pet-bought" or "shop-pet-poor" or "shop-pet-full") BuyAll();
-        if (name == "shop-pet-removeall") ClearPreview();
+        if (name == "shop-pet-removeall") RemoveAll();
     }
 
     // The shot pose: Beauty opens on Hair.
@@ -395,11 +396,11 @@ public sealed class CashShopWindow : UiWindow
 
     private void BuildPreviewButtons(GameObject root)
     {
-        if (_previewFashion.Count > 0 || _previewHair != 0 || _previewFace != 0 || _previewPet != null)
+        if (_previewUndressed || _previewFashion.Count > 0 || _previewHair != 0 || _previewFace != 0 || _previewPet != null)
             AddStateButton(root, "cashshop_defaultavatar", "defaultAvatarX", "defaultAvatarY", "defaultAvatarW", "defaultAvatarH", ClearPreview);
         else
             AddDisabled(root, "cashshop_defaultavatar_disabled.png", "defaultAvatarX", "defaultAvatarY", "defaultAvatarW", "defaultAvatarH");
-        AddStateButton(root, "cashshop_takeoffavatar", "takeoffAvatarX", "takeoffAvatarY", "takeoffAvatarW", "takeoffAvatarH", ClearPreview);
+        AddStateButton(root, "cashshop_takeoffavatar", "takeoffAvatarX", "takeoffAvatarY", "takeoffAvatarW", "takeoffAvatarH", RemoveAll);
         AddDisabledDim(root, "cashshop_saveavatar.png", "saveAvatarX", "saveAvatarY", "saveAvatarW", "saveAvatarH");
         AddDisabledDim(root, "cashshop_mycoordi.png", "myCoordiX", "myCoordiY", "myCoordiW", "myCoordiH");
         AddDisabledDim(root, "cashshop_actionplay.png", "actionPlayX", "actionPlayY", "actionPlayW", "actionPlayH");
@@ -565,7 +566,7 @@ public sealed class CashShopWindow : UiWindow
             TogglePetGear(id);
             return;
         }
-        if (_cart.Contains(id) || _previewFashion.Contains(id))
+        if (_previewFashion.Contains(id))
         {
             _cart.Remove(id);
             _previewFashion.Remove(id);
@@ -584,7 +585,6 @@ public sealed class CashShopWindow : UiWindow
         if (oldIndex >= 0)
         {
             int oldId = _cart[oldIndex];
-            if (oldId == id) return; // already previewed: a second double click removes it
             _cart[oldIndex] = id;
             int previewIndex = _previewFashion.IndexOf(oldId);
             if (previewIndex >= 0) _previewFashion[previewIndex] = id;
@@ -680,7 +680,15 @@ public sealed class CashShopWindow : UiWindow
 
     private PetOwner PreviewOwner() => new(_preview.X, _preview.Y, _preview.FacingRight, _preview.Ground, _preview.Climb != null);
 
-    private void ClearPreview()
+    internal void RemoveAll()
+    {
+        _previewUndressed = true;
+        _previewFashion.Clear();
+        RebuildPreviewChara();
+        Dirty = true;
+    }
+
+    internal void ClearPreview()
     {
         ClearCartState();
         _preview.Input.Locked = false;
@@ -692,6 +700,7 @@ public sealed class CashShopWindow : UiWindow
     private void ClearCartState()
     {
         _cart.Clear();
+        _previewUndressed = false;
         _previewFashion.Clear();
         _previewHair = 0;
         _previewFace = 0;
@@ -934,14 +943,14 @@ public sealed class CashShopWindow : UiWindow
             _game.AddLookTextures(c.Skin, c.WornIds(), c.CashWorn, c.Hair, c.Face, Net.Actions);
     }
 
-    // The temporary character: real equipment stays, previewed Fashion
+    // The temporary character: Remove All hides worn gear, previewed Fashion
     // replaces the same body slot, and a previewed hair/face replaces the
     // saved look. Nothing is written back to the save.
     private CharaSlot? PreviewChara()
     {
         var chara = _game.Chara;
         if (chara == null) return null;
-        var cash = new List<int>(chara.CashWorn ?? new List<int>());
+        var cash = _previewUndressed ? new List<int>() : new List<int>(chara.CashWorn ?? new List<int>());
         foreach (int id in _previewFashion)
         {
             if (!_game.Items.TryGetValue(id, out var data) || data.Slot == null) continue;
@@ -953,7 +962,7 @@ public sealed class CashShopWindow : UiWindow
             Skin = chara.Skin,
             Hair = _previewHair != 0 ? _previewHair : chara.Hair,
             Face = _previewFace != 0 ? _previewFace : chara.Face,
-            Gear = chara.Gear,
+            Gear = _previewUndressed ? null : chara.Gear,
             CashWorn = cash,
         };
     }
@@ -1126,7 +1135,7 @@ public sealed class CashShopWindow : UiWindow
         {
             bool face = _tab == 1;
             var looks = (face ? _game.CashShop.Faces : _game.CashShop.Hairs)
-                .Where(look => !look.Default && look.Price > 0).ToList();
+                .Where(look => look.Price > 0).ToList();
             foreach (var look in looks) // every card is built; ApplyFilter puts the shown rows in their places
                 AddBeautyCard(root, look, new Rectangle(0, 0, L("beautyCardW"), L("beautyCardH")), face);
             AddBeautyScrollBar(root);
