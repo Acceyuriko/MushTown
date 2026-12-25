@@ -740,6 +740,14 @@ public sealed class NetTests
         var dressed = WaitTakeAppearance(b);
         CollectionAssert.AreEqual(topsBottoms, dressed.CashWorn);
         CollectionAssert.AreEqual(new[] { ItemData.StarterOverall, ItemData.StarterShoes }, dressed.Equips);
+
+        // The last expanded skin (42 / body 2052) travels cleanly as a byte.
+        int lastSkin = CharaSlot.SkinCount - 1;
+        int lastSkinItem = ItemData.SkinItem(lastSkin);
+        a.SendAppearance(Look(lastSkin, 30020, 20000, new[] { lastSkinItem }, new[] { ItemData.StarterOverall }));
+        var skinned = WaitTakeAppearance(b);
+        Assert.AreEqual(lastSkin, skinned.Skin);
+        CollectionAssert.AreEqual(new[] { lastSkinItem }, skinned.CashWorn);
     }
 
     // A dropped meso pile uses the last State for map/x/y and its long amount

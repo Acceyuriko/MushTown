@@ -46,7 +46,7 @@ public sealed record ShotOptions
     public string Action { get; set; } = "stand1"; // --action
     public int Frame { get; set; } // --frame
     public bool FacingRight { get; set; } // --facing right
-    public int? Skin { get; set; } // --skin <0..5>: the shot demo's skin (null = not passed)
+    public int? Skin { get; set; } // --skin <0..42>: the shot demo's skin (null = not passed)
     public string? Screen { get; set; } // --screen
     public (int X, int Y)? Hover { get; set; } // --hover <x,y>: where the shot puts the mouse
     public bool Press { get; set; } // --press (needs --hover): the mouse button is held down on that point, so the button there draws its pressed art

@@ -1023,7 +1023,8 @@ public sealed class CashShopCosmeticsTests
         window.Sync();
         window.Scene.Click(275, 686); // Skin Tones, after Faces
         window.Sync();
-        CollectionAssert.AreEqual(new[] { "Default Skin", "Skin 1", "Skin 2", "Skin 3", "Skin 4", "Skin 5" }, Shown(window));
+        Assert.AreEqual(12, Cells(window).Count);
+        CollectionAssert.AreEqual(new[] { "Default Skin", "Skin 1", "Skin 2", "Skin 3", "Skin 4", "Skin 5" }, Shown(window).Take(6).ToArray());
 
         var cart = (List<int>)Field("_cart").GetValue(window)!;
         void CheckTitle()
@@ -1068,7 +1069,8 @@ public sealed class CashShopCosmeticsTests
         Assert.AreEqual(0, Cells(window).Count);
         Assert.IsTrue(((GameObject)Field("_noResult").GetValue(window)!).Enabled);
         Search(window, "SKIN 1");
-        Assert.AreEqual(1, Cells(window).Count);
+        Assert.AreEqual(11, Cells(window).Count); // Skin 1 and Skin 10..19
+        Assert.AreEqual("Skin 1", Shown(window)[0]);
         Cells(window)[0].Get<Button>()!.Press();
         Cells(window)[0].Get<Button>()!.Press();
         window.Sync();
@@ -1076,6 +1078,121 @@ public sealed class CashShopCosmeticsTests
         window.Scene.Click(900, 448); // Revert is available for a skin alone
         window.Sync();
         Assert.AreEqual(4, ((CharaSlot)Field("_previewChara").GetValue(window)!).Skin);
+    }
+
+    [TestMethod]
+    public void SkinExpansion_All43ActionsUnique_AndLastSkinPreviewBuyRestoreReloadAndPeer()
+    {
+        var store = new SaveStore();
+        var chara = store.CreateChara(0, 0, "hero", 210);
+        chara.Mesos = 27_000_000;
+        using var game = TestGame.Loaded("cash-skins-43.png", chara);
+        TestGame.Call(game, "LoadCashShop");
+        TestGame.Call(game, "LoadDollAssets", new List<int>());
+        var items = game.Items;
+        var charas = TestGame.Get<Dictionary<(int, string), CharaData>>(game, "_charas");
+        string root = AssetsDir();
+
+        // All 43 skins cover all 18 actions with existing PNGs, matching body/head ids, and unique visual signatures.
+        var seen = new Dictionary<string, int>();
+        var fileHashes = new Dictionary<string, string>();
+        using var sha = System.Security.Cryptography.SHA256.Create();
+        for (int skin = 0; skin < CharaSlot.SkinCount; skin++)
+        {
+            string bodyImg = CharaSlot.BodyId(skin).ToString("D8");
+            string headImg = CharaSlot.HeadId(skin).ToString("D8");
+            var sb = new System.Text.StringBuilder();
+            foreach (string action in Net.Actions)
+            {
+                var data = charas[(skin, action)];
+                Assert.AreEqual(charas[(0, action)].Frames.Count, data.Frames.Count, $"skin {skin} {action} frame count");
+                sb.Append(action).Append(':');
+                foreach (var frame in data.Frames)
+                {
+                    Assert.IsTrue(frame.Parts.Any(p => p.Img == bodyImg), $"skin {skin} {action} missing body {bodyImg}");
+                    Assert.IsTrue(frame.Parts.Any(p => p.Img == headImg), $"skin {skin} {action} missing head {headImg}");
+                    foreach (var part in frame.Parts.Where(p => p.Img == bodyImg || p.Img == headImg))
+                    {
+                        if (!fileHashes.TryGetValue(part.Image, out string? hash))
+                        {
+                            string path = Path.Combine(root, part.Image);
+                            Assert.IsTrue(File.Exists(path), path);
+                            hash = Convert.ToHexString(sha.ComputeHash(File.ReadAllBytes(path)));
+                            fileHashes[part.Image] = hash;
+                        }
+                        sb.Append(part.X).Append(',').Append(part.Y).Append(',').Append(part.Z).Append(',').Append(hash).Append(';');
+                    }
+                }
+            }
+            string sig = Convert.ToHexString(sha.ComputeHash(System.Text.Encoding.UTF8.GetBytes(sb.ToString())));
+            if (seen.TryGetValue(sig, out int dup))
+                Assert.Fail($"duplicate skin art: {skin} ({bodyImg}) == {dup} ({CharaSlot.BodyId(dup)})");
+            seen[sig] = skin;
+        }
+        Assert.AreEqual(43, seen.Count);
+
+        // Scroll to the last skin (42 / body 2052), preview/cancel, buy permanently, and reject duplicate buy.
+        var window = TestGame.Get<CashShopWindow>(game, "_cashShopWindow");
+        window.PoseBeauty();
+        window.PoseSkin(null);
+        window.Build();
+        int maxRow = (int)Field("_maxRow").GetValue(window)!;
+        Assert.AreEqual(6, maxRow);
+        int wheel = (int)Field("_lastWheel").GetValue(window)!;
+        for (int i = 0; i < maxRow; i++) window.UpdateWheel(wheel -= 120);
+        Assert.AreEqual(7, Cells(window).Count);
+        int last = CharaSlot.SkinCount - 1;
+        int lastId = ItemData.SkinItem(last);
+        var card = Cells(window)[^1];
+        Assert.AreEqual(lastId, card.Get<ItemTip>()!.Id());
+        Assert.AreEqual($"Skin {last}", Shown(window)[^1]);
+        for (int click = 0; click < 2; click++)
+        {
+            var btn = card.Get<Button>()!;
+            btn.Press();
+            btn.Press();
+            window.Build();
+            Assert.AreEqual(click == 0 ? last : 0, ((CharaSlot)Field("_previewChara").GetValue(window)!).Skin);
+            Assert.AreEqual(0, chara.Skin);
+            Assert.AreEqual(27_000_000L, chara.Mesos);
+        }
+
+        card = Cells(window)[^1];
+        card.Children[^1].Get<Button>()!.Press();
+        window.Build();
+        Assert.AreEqual(lastId, Field("_checkoutId").GetValue(window));
+        TestGame.Call(window, "BuySingle");
+        Assert.AreEqual(0L, chara.Mesos);
+        Assert.AreEqual(1, Inventory.Count(chara, "dec", lastId));
+        Assert.IsFalse(CashShop.CanBuySkin(chara, lastId));
+
+        // Wear, verify local & peer merge across all 18 actions, save/reload, restore default, and re-wear for free.
+        Assert.IsTrue(Progression.WearCash(chara, lastId, items));
+        Assert.AreEqual(last, chara.Skin);
+        var peer = new AppearanceEvent(2, chara.Skin, chara.Hair, chara.Face, chara.CashWorn!.ToArray(), chara.WornIds().ToArray());
+        foreach (string action in Net.Actions)
+        {
+            var localParts = (List<CharaPart>)TestGame.Call(game, "MergeParts", action, 0, chara.Skin, chara.WornIds(), chara.CashWorn, chara.Hair, chara.Face)!;
+            var peerParts = (List<CharaPart>)TestGame.Call(game, "MergeParts", action, 0, peer.Skin, peer.Equips.ToList(), peer.CashWorn.ToList(), peer.Hair, peer.Face)!;
+            CollectionAssert.AreEqual(localParts.Select(p => p.Image).ToArray(), peerParts.Select(p => p.Image).ToArray(), action);
+        }
+
+        string savePath = Path.Combine(Path.GetTempPath(), $"saves-skin42-{Guid.NewGuid():N}.json");
+        try
+        {
+            store.Save(savePath);
+            var reloaded = SaveStore.Load(savePath).Saves[0]!.Slots[0]!;
+            Assert.AreEqual(last, reloaded.Skin);
+            CollectionAssert.Contains(reloaded.CashWorn, lastId);
+        }
+        finally { File.Delete(savePath); }
+
+        Assert.IsTrue(Progression.TakeOffCashFashion(chara, lastId, items));
+        Assert.AreEqual(0, chara.Skin);
+        Assert.AreEqual(1, Inventory.Count(chara, "dec", lastId));
+        Assert.IsTrue(Progression.WearCash(chara, lastId, items));
+        Assert.AreEqual(last, chara.Skin);
+        Assert.AreEqual(0L, chara.Mesos);
     }
 
     [TestMethod]

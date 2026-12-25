@@ -2,7 +2,7 @@ using MushTown.Shared;
 
 namespace MushTown.Client;
 
-// Doll asset loading: six skins sharing one body outline, the gear parts,
+// Doll asset loading: 43 skins sharing one body outline, the gear parts,
 // and the hair / face part sets that replace the baked defaults.
 public partial class MushTownGame
 {

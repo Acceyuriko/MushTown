@@ -234,10 +234,15 @@ public sealed class CashShopWindow : UiWindow
         PoseFace();
     }
 
-    public void PoseSkin(int? skin)
+    public void PoseSkin(int? skin, bool scrollTo = false)
     {
         SetTab(SkinTab);
         PreviewSkin(skin);
+        if (scrollTo && skin.HasValue)
+        {
+            int maxRow = Math.Max(0, (CharaSlot.SkinCount + Columns - 1) / Columns - VisibleRows);
+            _firstRow = Math.Clamp(skin.Value / Columns, 0, maxRow);
+        }
     }
 
     // The shot pose: Fashion opens on Outfits.

@@ -254,13 +254,22 @@ public sealed class CharaSlot
     public List<int>? DecOrder { get; set; }
     public List<int>? EtcOrder { get; set; }
     public List<PricedStack>? PricedStacks { get; set; } // ETC cells of items with their own sell price; Cell indexes EtcOrder (null = none, and on older saves)
-    public const int SkinCount = 6;
+    public const int SkinCount = 43;
     // The official WZ2_skin head ids; every skin shares one body outline,
-    // so only the skin's images differ.
-    private static readonly int[] SkinHeadIds = { 12000, 12001, 12002, 12003, 12011, 12012 };
+    // so only the skin's images differ. Indices 0..5 keep the original order.
+    // 2005, 2041, 2050 and 2051 are excluded because ghoststand/1 lacks the 3 frames.
+    private static readonly int[] SkinHeadIds =
+    {
+        12000, 12001, 12002, 12003, 12011, 12012,
+        12004, 12009, 12010, 12013, 12015, 12016, 12018, 12019,
+        12020, 12021, 12022, 12023, 12024, 12025, 12026, 12027,
+        12028, 12029, 12030, 12032, 12033, 12034, 12035, 12036,
+        12037, 12038, 12039, 12040, 12042, 12043, 12044, 12045,
+        12046, 12047, 12048, 12049, 12052,
+    };
     public static int HeadId(int skin) => SkinHeadIds[skin];
     public static int BodyId(int skin) => SkinHeadIds[skin] - 10000;
-    public int Skin { get; set; } // 0..5 (old saves have no field: 0)
+    public int Skin { get; set; } // 0..42 (old saves have no field: 0)
     public int Hair { get; set; } // current hair cosmetic id; CreateChara sets the default
     public int Face { get; set; } // current face cosmetic id; CreateChara sets the default
     public int DamageSkin { get; set; } // current damage skin id; 0 = the basic skin

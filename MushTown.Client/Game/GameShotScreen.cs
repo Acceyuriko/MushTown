@@ -73,6 +73,7 @@ public partial class MushTownGame
         //     Beauty / Faces + Fashion combined, cashshopcheckout and cashshopbuyall the checkout and buy-all steps,
         //     cashshopnotice the cash shop notice box ("The cart is full.").
         //     On cashshopfashion, filenames starting tops- / bottoms- open Tops / Bottoms (tops-last / bottoms-last scroll to and preview the last item); a plain game shot starting clothing-worn buys and wears 1042232 and 1062145 over the starter kit.
+        //     On cashshopbeauty / cashshopfacegear, filenames starting tones-<n>- open Skin Tones previewing skin n (ending -scroll scrolls to its row).
         //   vmatrix the V Matrix window with a demo character (4955 V points; every fourth node at level 0, the next at its max, then level 7, then level 1); --hover <x,y> on a cell shows its tip;
         //     the V page banner of the skill window is --screen skill --skilltab 5.
         //   vmatrixup the upgrade box on the first boost node with its preview at the most 4955 V points reach (0 > 60 Rank, 80 V points); vmatrixfx the burst after the Enhance click, --flyms <ms> picks the time
@@ -733,7 +734,8 @@ public partial class MushTownGame
             if (shotScreen == "cashshopbeautygear") _cashShopWindow.PoseBeautyGear();
             if (shotScreen == "cashshopfacegear") _cashShopWindow.PoseFaceGear();
             if (shotScreen is "cashshopbeauty" or "cashshopfacegear" && cashDemo.StartsWith("tones-", StringComparison.Ordinal))
-                _cashShopWindow.PoseSkin(int.TryParse(cashDemo.Split('-')[1], out int tone) && tone is >= 0 and < CharaSlot.SkinCount ? tone : null);
+                _cashShopWindow.PoseSkin(int.TryParse(cashDemo.Split('-')[1], out int tone) && tone is >= 0 and < CharaSlot.SkinCount ? tone : null,
+                    cashDemo.EndsWith("-scroll", StringComparison.Ordinal));
             if (shotScreen == "cashshopcart")
             {
                 _cashShopWindow.PoseCart();

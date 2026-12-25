@@ -261,14 +261,37 @@ public class SaveTests
     }
 
     [TestMethod]
-    public void SkinTable_HasSixOfficialIds()
+    public void SkinTable_HasFortyThreeOfficialIds_AndLastSkinRoundtripsSave()
     {
+        int[] heads = Enumerable.Range(0, CharaSlot.SkinCount).Select(CharaSlot.HeadId).ToArray();
+        Assert.AreEqual(43, heads.Length);
+        Assert.AreEqual(43, heads.Distinct().Count());
+        CollectionAssert.AreEqual(new[] { 12000, 12001, 12002, 12003, 12011, 12012 }, heads.Take(6).ToArray());
         CollectionAssert.AreEqual(
-            new[] { 12000, 12001, 12002, 12003, 12011, 12012 },
-            Enumerable.Range(0, CharaSlot.SkinCount).Select(CharaSlot.HeadId).ToArray());
-        CollectionAssert.AreEqual(
-            new[] { 2000, 2001, 2002, 2003, 2011, 2012 },
+            heads.Select(h => h - 10000).ToArray(),
             Enumerable.Range(0, CharaSlot.SkinCount).Select(CharaSlot.BodyId).ToArray());
+        foreach (int excluded in new[] { 12005, 12041, 12050, 12051 })
+            CollectionAssert.DoesNotContain(heads, excluded);
+
+        string path = Path.Combine(Path.GetTempPath(), $"saves-{Guid.NewGuid():N}.json");
+        try
+        {
+            var store = new SaveStore();
+            var chara = store.CreateChara(0, 0, "hero", 210);
+            int last = CharaSlot.SkinCount - 1;
+            int lastId = ItemData.SkinItem(last);
+            chara.Skin = last;
+            chara.CashWorn!.RemoveAll(ItemData.IsSkinItem);
+            chara.CashWorn.Add(lastId);
+            store.Save(path);
+            var loaded = SaveStore.Load(path).Saves[0]!.Slots[0]!;
+            Assert.AreEqual(last, loaded.Skin);
+            CollectionAssert.Contains(loaded.CashWorn, lastId);
+        }
+        finally
+        {
+            File.Delete(path);
+        }
     }
 
     [TestMethod]
