@@ -280,6 +280,9 @@ public static partial class Export
                                showHairShade: false, weaponIndex: 0, multiWeapon: multiWeapon);
             if (part == null)
             {
+                // 01040127 and 01040139 link prone/0/mailArm to a missing proneStab/0/mailArm; match the official client by skipping it.
+                if (imgId is "01040127" or "01040139" && action == "prone" && frameIdx == 0 && name == "mailArm")
+                    continue;
                 // a hidden part needs no image; a visible one with a dangling uol is loud
                 if (visible)
                 {

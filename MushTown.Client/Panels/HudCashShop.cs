@@ -249,6 +249,24 @@ public sealed class CashShopWindow : UiWindow
         Dirty = true;
     }
 
+    // The shot pose: Fashion opens on the requested sub-tab (e.g. Tops 3, Bottoms 4).
+    public void PoseFashionTab(int tab)
+    {
+        _page = CashShopPage.Fashion;
+        _tab = tab;
+        _selectedId = 0;
+        _firstRow = 0;
+        Dirty = true;
+    }
+
+    // The shot pose: scroll the open Fashion tab to its last row and preview its last item.
+    public void PoseFashionBottom()
+    {
+        var item = _game.CashShop.Items.LastOrDefault(i => i.Group == "Fashion" && CashShopCatalog.TabIndex("Fashion", i.Tab) == _tab);
+        if (item != null) AddPreview(item.Id);
+        _firstRow = int.MaxValue; // the build clamps it to the last row
+    }
+
     // The shot pose: Utility / Convenience with a search term.
     public void PoseSearch(string text)
     {

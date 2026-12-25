@@ -158,9 +158,13 @@ public sealed class CashShopCosmeticsTests
         Assert.IsTrue(Cells(window).Count > 0);
 
         Click(800, 740, 0); // Fashion
-        Click(310, 686, 5); // Cape follows Outfits
+        Click(310, 686, 3); // Tops follows Outfits
+        Assert.AreEqual(1040054, Cells(window)[0].Get<ItemTip>()!.Id());
+        Click(390, 686, 4); // Bottoms follows Tops
+        Assert.AreEqual(1060001, Cells(window)[0].Get<ItemTip>()!.Id());
+        Click(476, 686, 5); // Cape follows Bottoms
         Assert.AreEqual(1102039, Cells(window).Single().Get<ItemTip>()!.Id());
-        Click(570, 686, 8); // Accessories
+        Click(738, 686, 8); // Accessories
         Assert.AreEqual(3, Cells(window).Count);
 
         var items = game.CashShop.Items;
@@ -321,7 +325,7 @@ public sealed class CashShopCosmeticsTests
         States("checkout_gift");
         window.PoseBuyAll();
         window.Build();
-        CheckTabs(600, "Weapons", "Hats", "Outfits", "Cape", "Shoes", "Gloves", "Accessories");
+        CheckTabs(600, "Weapons", "Hats", "Outfits", "Tops", "Bottoms", "Cape", "Shoes", "Gloves", "Accessories");
         Assert.IsTrue(Loaded("checkout_multi") && Loaded("menu_600"));
         States("buyavatar");
         States("defaultavatar");
@@ -1302,5 +1306,169 @@ public sealed class CashShopCosmeticsTests
         Assert.AreEqual("Dark Melin Face", Shown(window)[^1]);
         Assert.AreEqual(10, Shown(window).Length);
         Assert.AreEqual(22062, ((CharaSlot)Field("_previewChara").GetValue(window)!).Face);
+    }
+
+    [TestMethod]
+    public void TopsAndBottoms_SearchLastPreviewBuyFullBagWearAndAllActions()
+    {
+        var chara = new CharaSlot { Name = "hero", Mesos = 50_000_000 };
+        chara.Gear = new List<EquipPiece> { chara.NewPiece(ItemData.StarterOverall), chara.NewPiece(ItemData.StarterShoes) };
+        using var game = TestGame.Loaded("cash-tops-bottoms.png", chara);
+        TestGame.Call(game, "LoadCashShop");
+        var items = TestGame.Get<Dictionary<int, ItemData>>(game, "_items");
+        var sets = TestGame.Get<Dictionary<int, SetData>>(game, "_sets");
+        var tops = game.CashShop.Items.Where(i => i.Group == "Fashion" && i.Tab == "Tops").ToList();
+        var bottoms = game.CashShop.Items.Where(i => i.Group == "Fashion" && i.Tab == "Bottoms").ToList();
+        Assert.AreEqual(89, tops.Count);
+        Assert.AreEqual(66, bottoms.Count);
+        Assert.AreEqual(1042232, tops[^1].Id);
+        Assert.AreEqual(1062145, bottoms[^1].Id);
+
+        var statsBefore = WornGear.Modifiers(chara.Gear, items, sets).ToArray();
+        var window = TestGame.Get<CashShopWindow>(game, "_cashShopWindow");
+        window.PoseFashionTab(3);
+        window.Build();
+
+        void FillDec(List<int> added)
+        {
+            for (int i = 0; Inventory.Used(chara, "dec") < Inventory.Capacity; i++)
+            {
+                int filler = 5157000 + i;
+                Assert.IsTrue(Inventory.Add(chara, "dec", filler, 1));
+                added.Add(filler);
+            }
+        }
+        void ClearDec(List<int> added)
+        {
+            foreach (int filler in added) Assert.IsTrue(Inventory.Remove(chara, "dec", filler, 1));
+            added.Clear();
+        }
+        var fillers = new List<int>();
+
+        // Scroll and search to the last top and bottom, preview/cancel twice, and buy both.
+        foreach (var (tab, list, query, expectedId) in new[]
+        {
+            (3, tops, "Bat Costume Sweater", 1042232),
+            (4, bottoms, "Funky Xylophone Leggings", 1062145),
+        })
+        {
+            TestGame.Call(window, "SetTab", tab);
+            window.Build();
+            int wheel = (int)Field("_lastWheel").GetValue(window)!;
+            int maxRow = (int)Field("_maxRow").GetValue(window)!;
+            for (int i = 0; i < maxRow; i++) window.UpdateWheel(wheel -= 120);
+            Assert.AreEqual(expectedId, Cells(window)[^1].Get<ItemTip>()!.Id());
+
+            Search(window, query);
+            Assert.AreEqual(1, Cells(window).Count);
+            var card = Cells(window)[0];
+            Assert.AreEqual(expectedId, card.Get<ItemTip>()!.Id());
+            for (int click = 0; click < 2; click++)
+            {
+                var btn = card.Get<Button>()!;
+                btn.Press();
+                btn.Press();
+                window.Build();
+                var preview = (CharaSlot)Field("_previewChara").GetValue(window)!;
+                Assert.AreEqual(click == 0, preview.CashWorn!.Contains(expectedId));
+                Assert.IsFalse(chara.CashWorn?.Contains(expectedId) == true);
+            }
+
+            // Bag full rejects purchase without taking mesos and shows the notice.
+            FillDec(fillers);
+            card.Children.Single(c => c.Get<Button>() != null).Get<Button>()!.Press();
+            window.Build();
+            Assert.AreEqual(expectedId, Field("_checkoutId").GetValue(window));
+            long mesosBefore = chara.Mesos;
+            TestGame.Call(window, "BuySingle");
+            Assert.AreEqual(mesosBefore, chara.Mesos);
+            Assert.AreEqual(0, Inventory.Count(chara, "dec", expectedId));
+            Assert.AreEqual("Your bag is full.", Field("_noticeText").GetValue(window));
+            Assert.IsTrue(window.EscLayer());
+            window.Build();
+            Assert.AreEqual("", Field("_noticeText").GetValue(window));
+            ClearDec(fillers);
+
+            // Purchase succeeds once space is available.
+            card = Cells(window)[0];
+            Assert.AreEqual(expectedId, card.Get<ItemTip>()!.Id());
+            card.Children.Single(c => c.Get<Button>() != null).Get<Button>()!.Press();
+            window.Build();
+            TestGame.Call(window, "BuySingle");
+            Assert.AreEqual(1, Inventory.Count(chara, "dec", expectedId));
+            Assert.AreEqual(mesosBefore - list[^1].Price, chara.Mesos);
+            Search(window, "");
+        }
+
+        Assert.AreEqual(0L, chara.Mesos);
+
+        // Wear both over starter overall: stats stay identical, overall is covered, take-off fails when DEC is full.
+        Assert.IsTrue(Progression.WearCash(chara, 1042232, items));
+        Assert.IsTrue(Progression.WearCash(chara, 1062145, items));
+        CollectionAssert.AreEquivalent(new[] { 1042232, 1062145 }, chara.CashWorn);
+        CollectionAssert.AreEqual(statsBefore, WornGear.Modifiers(chara.Gear, items, sets).ToArray());
+
+        FillDec(fillers);
+        Assert.IsFalse(Progression.TakeOffCashFashion(chara, 1042232, items));
+        Assert.IsFalse(Progression.TakeOffCashFashion(chara, 1062145, items));
+        ClearDec(fillers);
+
+        // Verify all 155 new items + 4 existing coats have valid frames/files across all 18 actions and no exact visual duplicates.
+        var allCoatsPants = tops.Concat(bottoms).Select(i => i.Id).Concat(new[] { 1040001, 1040027, 1040045, 1040051 }).Distinct().OrderBy(id => id).ToList();
+        TestGame.Call(game, "LoadDollAssets", allCoatsPants.Append(ItemData.StarterOverall).Append(ItemData.StarterShoes).ToList());
+        var gearArt = TestGame.Get<Dictionary<(string, string), CharaData>>(game, "_gear");
+        string root = AssetsDir();
+        var seenSignatures = new Dictionary<string, int>();
+        var fileHashes = new Dictionary<string, string>();
+        using var sha = System.Security.Cryptography.SHA256.Create();
+        foreach (int id in allCoatsPants)
+        {
+            string img = id.ToString("D8");
+            var sb = new System.Text.StringBuilder();
+            foreach (string action in Net.Actions)
+            {
+                var data = gearArt[(img, action)];
+                sb.Append(action).Append(':');
+                foreach (var frame in data.Frames)
+                {
+                    sb.Append(frame.Delay).Append('[');
+                    foreach (var part in frame.Parts)
+                    {
+                        if (!fileHashes.TryGetValue(part.Image, out string? hash))
+                        {
+                            string path = Path.Combine(root, part.Image);
+                            Assert.IsTrue(File.Exists(path), path);
+                            hash = Convert.ToHexString(sha.ComputeHash(File.ReadAllBytes(path)));
+                            fileHashes[part.Image] = hash;
+                        }
+                        sb.Append(part.X).Append(',').Append(part.Y).Append(',').Append(part.Z).Append(',').Append(hash).Append(';');
+                    }
+                    sb.Append(']');
+                }
+            }
+            string sig = Convert.ToHexString(sha.ComputeHash(System.Text.Encoding.UTF8.GetBytes(sb.ToString())));
+            if (seenSignatures.TryGetValue(sig, out int dup))
+                Assert.Fail($"duplicate rendered gear art: {id} == {dup}");
+            seenSignatures[sig] = id;
+        }
+
+        // Verify walk, jump, attack and all 18 actions render cash top + bottom and cover starter overall (also matches remote peer look).
+        var peer = new AppearanceEvent(2, chara.Skin, chara.Hair, chara.Face, chara.CashWorn!.ToArray(), chara.WornIds().ToArray());
+        string overallImg = ItemData.StarterOverall.ToString("D8");
+        foreach (string action in Net.Actions)
+        {
+            var localParts = (List<CharaPart>)TestGame.Call(game, "MergeParts", action, 0, chara.Skin, chara.WornIds(), chara.CashWorn, chara.Hair, chara.Face)!;
+            var peerParts = (List<CharaPart>)TestGame.Call(game, "MergeParts", action, 0, peer.Skin, peer.Equips.ToList(), peer.CashWorn.ToList(), peer.Hair, peer.Face)!;
+            bool ghost = action == "ghoststand";
+            Assert.AreEqual(!ghost, localParts.Any(p => p.Img == "01042232"), $"top in {action}");
+            Assert.AreEqual(!ghost, localParts.Any(p => p.Img == "01062145"), $"bottom in {action}");
+            Assert.IsFalse(localParts.Any(p => p.Img == overallImg), $"overall not covered in {action}");
+            CollectionAssert.AreEqual(localParts.Select(p => p.Image).ToArray(), peerParts.Select(p => p.Image).ToArray(), $"peer mismatch in {action}");
+        }
+
+        Assert.IsTrue(Progression.TakeOffCashFashion(chara, 1042232, items));
+        Assert.IsTrue(Progression.TakeOffCashFashion(chara, 1062145, items));
+        Assert.AreEqual(0, chara.CashWorn!.Count);
+        CollectionAssert.AreEqual(statsBefore, WornGear.Modifiers(chara.Gear, items, sets).ToArray());
     }
 }

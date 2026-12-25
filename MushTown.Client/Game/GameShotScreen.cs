@@ -72,6 +72,7 @@ public partial class MushTownGame
         //     cashshopbeautygear Beauty + Fashion combined, cashshopface Beauty / Faces, cashshopfacegear
         //     Beauty / Faces + Fashion combined, cashshopcheckout and cashshopbuyall the checkout and buy-all steps,
         //     cashshopnotice the cash shop notice box ("The cart is full.").
+        //     On cashshopfashion, filenames starting tops- / bottoms- open Tops / Bottoms (tops-last / bottoms-last scroll to and preview the last item); a plain game shot starting clothing-worn buys and wears 1042232 and 1062145 over the starter kit.
         //   vmatrix the V Matrix window with a demo character (4955 V points; every fourth node at level 0, the next at its max, then level 7, then level 1); --hover <x,y> on a cell shows its tip;
         //     the V page banner of the skill window is --screen skill --skilltab 5.
         //   vmatrixup the upgrade box on the first boost node with its preview at the most 4955 V points reach (0 > 60 Rank, 80 V points); vmatrixfx the burst after the Enhance click, --flyms <ms> picks the time
@@ -344,6 +345,16 @@ public partial class MushTownGame
             if (Shared.CashShop.BuyAll(_save!.Slots[_slot]!, rows) != Shared.CashShop.BuyResult.Ok)
                 throw new InvalidDataException("shop-pet-bag could not buy its cart");
             _invTab = 4;
+        }
+        if (shotScreen == null && cashDemo.StartsWith("clothing-worn", StringComparison.Ordinal))
+        {
+            // Bat Costume Sweater and Funky Xylophone Leggings bought and worn over the starter kit (T-20261225162826).
+            var chara = _save!.Slots[_slot]!;
+            chara.Mesos = 50_000_000;
+            foreach (var (id, price) in new[] { (1042232, 32_000_000L), (1062145, 18_000_000L) })
+                if (!Shared.CashShop.Buy(chara, id, price, _items[id], 1, decorative: true)
+                    || !Progression.WearCash(chara, id, _items))
+                    throw new InvalidDataException($"clothing-worn could not buy and wear {id}");
         }
         if (shotScreen == null && cashDemo.StartsWith("looks-worn", StringComparison.Ordinal))
         {
@@ -702,7 +713,12 @@ public partial class MushTownGame
             bool petPreview = shotScreen == "cashshop" && cashDemo.StartsWith("shop-pet-", StringComparison.Ordinal);
             if (shotScreen == "cashshop" && (cashDemo is "pets-store" or "pet-equip-store" || petPreview))
                 _cashShopWindow.PosePets(cashDemo == "pet-equip-store" || cashDemo.StartsWith("shop-pet-gear-", StringComparison.Ordinal));
-            if (shotScreen == "cashshopfashion") _cashShopWindow.PoseFashion();
+            if (shotScreen == "cashshopfashion")
+            {
+                if (cashDemo.StartsWith("tops-", StringComparison.Ordinal)) _cashShopWindow.PoseFashionTab(3);
+                else if (cashDemo.StartsWith("bottoms-", StringComparison.Ordinal)) _cashShopWindow.PoseFashionTab(4);
+                else _cashShopWindow.PoseFashion();
+            }
             if (shotScreen == "cashshopbeauty") _cashShopWindow.PoseBeauty();
             if (shotScreen == "cashshopface") _cashShopWindow.PoseFace();
             if (shotScreen == "cashshopfashionoutfits") _cashShopWindow.PoseFashionOutfits();
@@ -710,6 +726,8 @@ public partial class MushTownGame
                 _cashShopWindow.PoseSearch(shotScreen == "cashshopreset" ? "reset" : "zzz");
             ShowWindow(HotkeyAction.CashShop);
             if (petPreview) _cashShopWindow.PosePetShot(cashDemo);
+            if (shotScreen == "cashshopfashion" && (cashDemo.StartsWith("tops-last", StringComparison.Ordinal) || cashDemo.StartsWith("bottoms-last", StringComparison.Ordinal)))
+                _cashShopWindow.PoseFashionBottom();
             if (shotScreen is "cashshopbeauty" or "cashshopface" && cashDemo.StartsWith("looks-bottom", StringComparison.Ordinal))
                 _cashShopWindow.PoseBeautyBottom();
             if (shotScreen == "cashshopbeautygear") _cashShopWindow.PoseBeautyGear();

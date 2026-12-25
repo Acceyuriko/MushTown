@@ -733,6 +733,13 @@ public sealed class NetTests
             CollectionAssert.AreEqual(new[] { id }, peer.CashWorn);
             CollectionAssert.AreEqual(new[] { ItemData.StarterHat }, peer.Equips);
         }
+
+        // The last new cash top and bottom travel together over the starter overall.
+        int[] topsBottoms = { 1042232, 1062145 };
+        a.SendAppearance(Look(5, 30020, 20000, topsBottoms, new[] { ItemData.StarterOverall, ItemData.StarterShoes }));
+        var dressed = WaitTakeAppearance(b);
+        CollectionAssert.AreEqual(topsBottoms, dressed.CashWorn);
+        CollectionAssert.AreEqual(new[] { ItemData.StarterOverall, ItemData.StarterShoes }, dressed.Equips);
     }
 
     // A dropped meso pile uses the last State for map/x/y and its long amount

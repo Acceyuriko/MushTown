@@ -190,6 +190,45 @@ public class CashShopCatalogTests
             Assert.AreEqual(129_000_000L, prices[id], $"pet equipment {id}");
     }
 
+    [TestMethod]
+    public void ShippedCashShopList_HasFirstBatchTopsAndBottoms()
+    {
+        var catalog = ShippedCatalog();
+        if (catalog == null) { Assert.Inconclusive("cashshop list needs the repo"); return; }
+
+        var tops = catalog.Items.Where(i => i.Group == "Fashion" && i.Tab == "Tops").ToList();
+        var bottoms = catalog.Items.Where(i => i.Group == "Fashion" && i.Tab == "Bottoms").ToList();
+        Assert.AreEqual(89, tops.Count);
+        Assert.AreEqual(66, bottoms.Count);
+        Assert.AreEqual(89, tops.Select(i => i.Id).Distinct().Count());
+        Assert.AreEqual(66, bottoms.Select(i => i.Id).Distinct().Count());
+        Assert.AreEqual(1040054, tops[0].Id);
+        Assert.AreEqual(10_000_000L, tops[0].Price);
+        Assert.AreEqual(1042232, tops[^1].Id);
+        Assert.AreEqual(32_000_000L, tops[^1].Price);
+        Assert.AreEqual(1060001, bottoms[0].Id);
+        Assert.AreEqual(21_000_000L, bottoms[0].Price);
+        Assert.AreEqual(1062145, bottoms[^1].Id);
+        Assert.AreEqual(18_000_000L, bottoms[^1].Price);
+        Assert.IsTrue(tops.Concat(bottoms).All(i => i.Count == 1 && i.Price > 0 && i.Price % 10_000 == 0));
+
+        // Already-sold coats stay on Outfits; cancelled/missing and movement-effect items stay out.
+        var outfits = catalog.Items.Where(i => i.Group == "Fashion" && i.Tab == "Outfits").Select(i => i.Id).ToArray();
+        CollectionAssert.AreEquivalent(new[] { 1040001, 1040027, 1040045, 1040051 }, outfits);
+        foreach (int excluded in new[] { 1060115, 1061125, 1062114, 1062116, 1062119 })
+            Assert.IsFalse(catalog.Items.Any(i => i.Id == excluded), $"excluded {excluded}");
+
+        // Historical promotion selections and regular-over-expired rows keep their chosen NX * 10,000 prices.
+        var prices = catalog.Items.ToDictionary(i => i.Id, i => i.Price);
+        Assert.AreEqual(10_000_000L, prices[1040054]);
+        Assert.AreEqual(34_000_000L, prices[1040127]);
+        Assert.AreEqual(37_000_000L, prices[1041001]);
+        Assert.AreEqual(8_000_000L, prices[1060048]);
+        Assert.AreEqual(21_000_000L, prices[1061001]);
+        Assert.AreEqual(23_000_000L, prices[1062055]);
+        Assert.IsTrue(catalog.ValidateShape(out string error), error);
+    }
+
     private static CashShopCatalog? ShippedCatalog()
     {
         for (var d = new DirectoryInfo(AppContext.BaseDirectory); d != null; d = d.Parent)
