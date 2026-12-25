@@ -44,8 +44,8 @@ public sealed class UiText : IDisposable
     private readonly Dictionary<string, Texture2D> _cacheLarge = new();
     private readonly Dictionary<string, Texture2D> _cacheMeso = new();
     private readonly Dictionary<string, Texture2D> _cacheItemName = new();
-    private readonly Dictionary<int, Font> _sized = new(); // px -> font (the balloons ask for theirs)
-    private readonly Dictionary<(string text, int px), Texture2D> _cacheSized = new();
+    private readonly Dictionary<(int px, bool bold), Font> _sized = new();
+    private readonly Dictionary<(string text, int px, bool bold), Texture2D> _cacheSized = new();
     private readonly Dictionary<string, Texture2D> _cacheList = new();
     private readonly Dictionary<string, Texture2D> _cacheCancel = new();
     private readonly Dictionary<string, Texture2D> _cacheSetupName = new();
@@ -149,18 +149,25 @@ public sealed class UiText : IDisposable
     // The small text without GDI+'s own space at its sides: for a box as wide as its words (FloatNotice).
     public Texture2D GetSmallTight(string text) => GetFrom(_cacheTight, _small, text, StringFormat.GenericTypographic);
 
-    // Text at a pixel size the layout names (the player and the NPC balloons).
-    public Texture2D GetSized(string text, int px)
+    private Font SizedFont(int px, bool bold)
     {
-        if (!_sized.TryGetValue(px, out var font)) _sized[px] = font = Maple(px);
-        if (_cacheSized.TryGetValue((text, px), out var tex)) return tex;
-        tex = Bake(text, font);
+        if (!_sized.TryGetValue((px, bold), out var font))
+            _sized[(px, bold)] = font = bold && _mapleBold != null
+                ? new Font(_mapleBold, px, FontStyle.Bold, GraphicsUnit.Pixel)
+                : Maple(px);
+        return font;
+    }
+
+    public Texture2D GetSized(string text, int px, bool bold = false)
+    {
+        if (_cacheSized.TryGetValue((text, px, bold), out var tex)) return tex;
+        tex = Bake(text, SizedFont(px, bold));
         if (_cacheSized.Count >= CacheCap)
         {
             foreach (var old in _cacheSized.Values) _trash.Add(old);
             _cacheSized.Clear();
         }
-        _cacheSized[(text, px)] = tex;
+        _cacheSized[(text, px, bold)] = tex;
         return tex;
     }
 
@@ -221,8 +228,7 @@ public sealed class UiText : IDisposable
         if (!_wrapCache.TryGetValue(key, out var lines))
         {
             if (_wrapCache.Count >= CacheCap) _wrapCache.Clear(); // the chat adds lines all night: keep it bounded
-            if (!_sized.TryGetValue(px, out var font)) _sized[px] = font = Maple(px);
-            lines = WrapWith(text, maxWidth, font);
+            lines = WrapWith(text, maxWidth, SizedFont(px, false));
             _wrapCache[key] = lines;
         }
         return lines;

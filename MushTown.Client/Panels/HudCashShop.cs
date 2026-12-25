@@ -342,10 +342,13 @@ public sealed class CashShopWindow : UiWindow
 
         var root = new GameObject();
         root.Add(new Rect(Rect()));
+        var tabs = VisibleTabs();
+        if (!tabs.Any(t => t.Id == _tab))
+            SelectTab(tabs.Count == 0 ? -1 : tabs[0].Id);
         BuildPreview(root);
         BuildList(root);
         BuildTopBar(root);
-        BuildBottom(root);
+        BuildBottom(root, tabs);
         if (_dialog != CashShopDialog.None) BuildCheckout(root);
         if (_noticeText != "") BuildNotice(root);
         Host.AddChild(root);
@@ -1302,7 +1305,23 @@ public sealed class CashShopWindow : UiWindow
         AddDisabled(root, "cashshop_coupon_disabled.png", "couponX", "couponY", "couponW", "couponH");
     }
 
-    private void BuildBottom(GameObject root)
+    // Keep the original tab IDs when empty categories disappear. Search only filters the cards.
+    private List<(int Id, string Name)> VisibleTabs()
+    {
+        if (Beauty)
+        {
+            var tabs = new List<(int, string)>();
+            if (_game.CashShop.Hairs.Any(h => h.Price > 0)) tabs.Add((0, "Hair Styles"));
+            if (_game.CashShop.Faces.Any(f => f.Price > 0)) tabs.Add((1, "Faces"));
+            tabs.Add((SkinTab, "Skin Tones"));
+            return tabs;
+        }
+        string group = _page == CashShopPage.Utility ? "Utility" : "Fashion";
+        return _game.CashShop.Items.Where(i => i.Group == group).Select(i => i.Tab).Distinct()
+            .Select(name => (Id: CashShopCatalog.TabIndex(group, name), Name: name)).OrderBy(t => t.Id).ToList();
+    }
+
+    private void BuildBottom(GameObject root, List<(int Id, string Name)> tabs)
     {
         AddPicture(root, $"cashshop_menu_{GroupId()}.png", "navBgX", "navBgY", "navBgW", "navBgH");
 
@@ -1326,24 +1345,18 @@ public sealed class CashShopWindow : UiWindow
             root.AddChild(tab);
         }
 
-        int count = GroupId() == 700 ? 4 : 10;
         int x = L("subX");
-        for (int i = 0; i < count; i++)
+        foreach (var (id, name) in tabs)
         {
-            int tab = i;
-            int slot = L($"sub{GroupId()}W{i}");
-            int w = GroupId() == 500 && _tab == i && i == 2 ? L("sub500W2Sel") : slot;
-            int h = L($"sub{GroupId()}H");
-            root.AddChild(FixedButton(new Rectangle(x - (w - slot) / 2, L("subY"), w, h), Art($"cashshop_sub_{GroupId()}_{i}{(_tab == i ? "_sel" : "")}.png"), () => SetTab(tab)));
-            x += slot + L("subGap");
-        }
-        if (Beauty)
-        {
-            var skin = new GameObject();
-            skin.Add(new Rect(new Rectangle(x, L("subY"), L("skinTabW"), L("sub700H"))));
-            skin.Add(new Button { Kind = ButtonKind.Click, OnClick = () => SetTab(SkinTab) });
-            skin.Add(new CenterText(() => "Skin Tones", SkinPage ? new Color(132, 39, 255) : TextInk, L("skinTabFont")));
-            root.AddChild(skin);
+            int width = L($"sub{GroupId()}W{id}");
+            bool selected = _tab == id;
+            var tab = new GameObject();
+            tab.Add(new Rect(new Rectangle(x, L("subY"), width, L("subH"))));
+            tab.Add(new Button { Kind = ButtonKind.Click, OnClick = () => SetTab(id) });
+            tab.Add(new CenterText(() => name, selected ? new Color(132, 39, 255) : new Color(94, 113, 117),
+                L("subFont"), bold: selected));
+            root.AddChild(tab);
+            x += width + L("subGap");
         }
     }
 
@@ -1363,12 +1376,17 @@ public sealed class CashShopWindow : UiWindow
 
     private void SetTab(int tab)
     {
+        SelectTab(tab);
+        Dirty = true;
+    }
+
+    private void SelectTab(int tab)
+    {
         _tab = tab;
         if (_page is CashShopPage.BeautyHair or CashShopPage.BeautyFace)
             _page = tab == 1 ? CashShopPage.BeautyFace : CashShopPage.BeautyHair;
         _selectedId = 0;
         _firstRow = 0;
-        Dirty = true;
     }
 
     private int GroupId() => _page switch
@@ -1535,13 +1553,15 @@ public sealed class CashShopWindow : UiWindow
         private readonly Color _ink;
         private readonly int _font;
         private readonly bool _wrap;
+        private readonly bool _bold;
         private readonly int _step;
-        public CenterText(Func<string> text, Color ink, int font, bool wrap = false, int step = 0)
+        public CenterText(Func<string> text, Color ink, int font, bool wrap = false, int step = 0, bool bold = false)
         {
             _text = text;
             _ink = ink;
             _font = font;
             _wrap = wrap;
+            _bold = bold;
             _step = step;
         }
 
@@ -1550,7 +1570,7 @@ public sealed class CashShopWindow : UiWindow
             var r = Owner.Get<Rect>()!.Screen;
             if (!_wrap)
             {
-                var tex = FitSized(gfx, _text(), r.Width, _font);
+                var tex = FitSized(gfx, _text(), r.Width, _font, _bold);
                 gfx.Sb.Draw(tex, new Vector2(r.X + (r.Width - tex.Width) / 2, r.Y + (r.Height - tex.Height) / 2), _ink);
                 return;
             }
@@ -1581,12 +1601,12 @@ public sealed class CashShopWindow : UiWindow
         }
     }
 
-    private static Texture2D FitSized(UiGfx gfx, string text, int width, int font)
+    private static Texture2D FitSized(UiGfx gfx, string text, int width, int font, bool bold = false)
     {
-        var full = gfx.Ui.GetSized(text, font);
+        var full = gfx.Ui.GetSized(text, font, bold);
         if (full.Width <= width) return full;
-        while (text.Length > 0 && gfx.Ui.GetSized(text + "..", font).Width > width) text = text[..^1];
-        return gfx.Ui.GetSized(text + "..", font);
+        while (text.Length > 0 && gfx.Ui.GetSized(text + "..", font, bold).Width > width) text = text[..^1];
+        return gfx.Ui.GetSized(text + "..", font, bold);
     }
 }
 

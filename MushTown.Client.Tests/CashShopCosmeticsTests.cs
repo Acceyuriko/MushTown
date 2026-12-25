@@ -128,6 +128,60 @@ public sealed class CashShopCosmeticsTests
     private static string[] Shown(CashShopWindow window) =>
         Cells(window).Select(c => Caption(c.Children[1])).ToArray();
 
+    [TestMethod]
+    public void SubTabs_CompactClicksUseCatalogIdsEvenAfterEmptySearchAndCatalogChanges()
+    {
+        using var game = TestGame.Loaded("cash-tabs.png", new CharaSlot { Name = "hero" });
+        TestGame.Call(game, "LoadCashShop");
+        TestGame.Call(game, "LoadDollAssets", new List<int>());
+        var window = TestGame.Get<CashShopWindow>(game, "_cashShopWindow");
+        window.Host.Enabled = true;
+        window.Scene = new Scene();
+        window.Scene.Add(window.Host);
+        window.Sync();
+        int Current() => (int)Field("_tab").GetValue(window)!;
+        void Click(int x, int y, int expected)
+        {
+            window.Scene.Click(x, y);
+            window.Sync();
+            Assert.AreEqual(expected, Current());
+        }
+
+        Assert.AreEqual(2, Current());
+        Click(188, 686, 3); // second visible Utility tab is Pets
+        Assert.AreEqual(5002197, Cells(window)[0].Get<ItemTip>()!.Id());
+        Search(window, "no such item");
+        Assert.AreEqual(0, Cells(window).Count);
+        Click(278, 686, 4); // Pet Equip stays clickable
+        Assert.AreEqual(0, Cells(window).Count);
+        Search(window, "");
+        Assert.IsTrue(Cells(window).Count > 0);
+
+        Click(800, 740, 0); // Fashion
+        Click(310, 686, 5); // Cape follows Outfits
+        Assert.AreEqual(1102039, Cells(window).Single().Get<ItemTip>()!.Id());
+        Click(570, 686, 8); // Accessories
+        Assert.AreEqual(3, Cells(window).Count);
+
+        var items = game.CashShop.Items;
+        items.RemoveAll(i => i.Group == "Fashion");
+        window.Build();
+        Assert.AreEqual(-1, Current());
+        Assert.AreEqual(0, Cells(window).Count);
+        items.Add(new CashShopItem { Group = "Fashion", Tab = "Tops", Id = 1040001, Count = 1, Price = 1 });
+        window.Build();
+        Assert.AreEqual(3, Current());
+        Assert.AreEqual(1040001, Cells(window).Single().Get<ItemTip>()!.Id());
+
+        game.CashShop.Hairs.RemoveAll(h => h.Price > 0);
+        Click(920, 740, 1); // Faces first when only free default hair remains
+        Assert.AreEqual(game.CashShop.Faces[0].Name, Shown(window)[0]);
+        game.CashShop.Faces.Clear();
+        window.Build();
+        Assert.AreEqual(4, Current());
+        Assert.AreEqual("Default Skin", Shown(window)[0]);
+    }
+
     // Exercise the stage boundaries with the real frame loop but a silent game and an in-memory perf log.
     [TestMethod]
     public void Perf_RecordsEachEntryOnceAfterDrawAndNextInput()
@@ -222,12 +276,29 @@ public sealed class CashShopCosmeticsTests
         var window = TestGame.Get<CashShopWindow>(game, "_cashShopWindow");
         var textures = TestGame.Get<TextureResources>(game, "_resources").Textures;
         bool Loaded(string name) => textures.ContainsKey($"ui/cashshop_{name}.png");
+        void CheckTabs(int group, params string[] expected)
+        {
+            int Layout(string key) => (int)TestGame.Call(window, "L", key)!;
+            var tabs = (List<(int Id, string Name)>)TestGame.Call(window, "VisibleTabs")!;
+            CollectionAssert.AreEqual(expected, tabs.Select(t => t.Name).ToArray());
+            foreach (var (id, name) in tabs)
+            {
+                int width = Layout($"sub{group}W{id}");
+                int font = Layout("subFont");
+                var normal = game.Ui.GetSized(name, font);
+                var selected = game.Ui.GetSized(name, font, true);
+                Assert.AreNotSame(normal, selected);
+                Assert.IsTrue(Math.Max(normal.Width, selected.Width) <= width, name);
+            }
+        }
         void States(string stem)
         {
             foreach (string suffix in new[] { "n", "h", "p" }) Assert.IsTrue(Loaded($"{stem}_{suffix}"), $"{stem}_{suffix}");
         }
         window.Build();
-        Assert.IsTrue(Loaded("sub_500_2_sel"));
+        CheckTabs(500, "Convenience", "Pets", "Pet Equip");
+        Assert.IsTrue(Loaded("menu_500"));
+        Assert.IsFalse(Loaded("sub_500_2_sel"));
         States("item_price");
         States("takeoffavatar");
         foreach (string other in new[] { "sub_600_0_sel", "menu_700", "beauty_bg", "beauty_scroll_base", "checkout_single", "checkout_multi", "buyavatar_h" })
@@ -235,7 +306,9 @@ public sealed class CashShopCosmeticsTests
 
         window.PoseBeauty();
         window.Build();
-        Assert.IsTrue(Loaded("sub_700_0_sel"));
+        CheckTabs(700, "Hair Styles", "Faces", "Skin Tones");
+        Assert.IsTrue(Loaded("menu_700"));
+        Assert.IsFalse(Loaded("sub_700_0_sel"));
         foreach (string f in new[] { "base", "thumb0", "thumb1", "thumb2" })
             Assert.IsTrue(Loaded("beauty_scroll_" + f), f);
 
@@ -248,7 +321,8 @@ public sealed class CashShopCosmeticsTests
         States("checkout_gift");
         window.PoseBuyAll();
         window.Build();
-        Assert.IsTrue(Loaded("checkout_multi") && Loaded("sub_600_0_sel"));
+        CheckTabs(600, "Weapons", "Hats", "Outfits", "Cape", "Shoes", "Gloves", "Accessories");
+        Assert.IsTrue(Loaded("checkout_multi") && Loaded("menu_600"));
         States("buyavatar");
         States("defaultavatar");
     }
@@ -904,7 +978,7 @@ public sealed class CashShopCosmeticsTests
         window.Scene.Add(window.Host);
         window.PoseBeauty();
         window.Sync();
-        window.Scene.Click(450, 686); // Skin Tones, after Expressions
+        window.Scene.Click(275, 686); // Skin Tones, after Faces
         window.Sync();
         CollectionAssert.AreEqual(new[] { "Default Skin", "Skin 1", "Skin 2", "Skin 3", "Skin 4", "Skin 5" }, Shown(window));
 
@@ -969,12 +1043,12 @@ public sealed class CashShopCosmeticsTests
             window.Scene.Click(x, y);
             window.Sync();
         }
-        Click(450, 686);
+        Click(275, 686);
         Click(90, 350); // preview default over a non-default player
         Assert.AreEqual(0, Preview().Skin);
         Click(70, 686); // hair
         Assert.AreEqual(0, Preview().Skin);
-        Click(450, 686);
+        Click(275, 686);
         Click(419, 576); // cancel only the skin
         Assert.AreEqual(chara.Skin, Preview().Skin);
         Assert.AreEqual(33580, Preview().Hair);
