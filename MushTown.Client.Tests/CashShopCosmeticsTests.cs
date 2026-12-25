@@ -18,11 +18,17 @@ public sealed class CashShopCosmeticsTests
     // TestGame.Get reads the game's fields only: the window has its own.
     private static FieldInfo Field(string name) => typeof(CashShopWindow).GetField(name, BindingFlags.NonPublic | BindingFlags.Instance)!;
 
-    private static List<(GameObject Cell, string Name)> Cells(CashShopWindow window) =>
-        (List<(GameObject Cell, string Name)>)Field("_cells").GetValue(window)!;
+    private static IReadOnlyList<GameObject> Cells(CashShopWindow window) =>
+        ((GameObject)Field("_cards").GetValue(window)!).Children;
+
+    private static string Caption(GameObject node)
+    {
+        var text = node.Components.Single(c => c.GetType().Name == "CenterText");
+        return ((Func<string>)text.GetType().GetField("_text", BindingFlags.NonPublic | BindingFlags.Instance)!.GetValue(text)!)();
+    }
 
     private static string[] Shown(CashShopWindow window) =>
-        Cells(window).Where(c => c.Cell.Enabled).Select(c => c.Name).ToArray();
+        Cells(window).Select(c => Caption(c.Children[1])).ToArray();
 
     // Exercise the stage boundaries with the real frame loop but a silent game and an in-memory perf log.
     [TestMethod]
@@ -89,7 +95,7 @@ public sealed class CashShopCosmeticsTests
         Assert.IsTrue(game.CashShop.Faces.Take(12).SelectMany(Stand).All(resources.Textures.ContainsKey));
         Assert.IsFalse(hidden.Any(resources.Textures.ContainsKey));
         int wheel = 0;
-        int max = (int)TestGame.Call(window, "BeautyScrollMax")!;
+        int max = (int)Field("_maxRow").GetValue(window)!;
         int paths = 0;
         using var process = Process.GetCurrentProcess();
         for (int pass = 1; pass <= 3; pass++)
@@ -408,6 +414,216 @@ public sealed class CashShopCosmeticsTests
         }
     }
 
+    // Test-only names and unique IDs. The on-disk catalog and definitions stay unchanged.
+    private static CashShopItem[] AddItems(MushTownGame game, int count, bool fashion)
+    {
+        var defs = TestGame.Get<Dictionary<int, ItemData>>(game, "_items");
+        var rows = new List<CashShopItem>();
+        for (int i = 1; i <= count; i++)
+        {
+            int id = (fashion ? 1708000 : 5900000) + i;
+            defs.Add(id, new ItemData { Name = $"Test {i:D4}", Cash = true });
+            rows.Add(new CashShopItem
+            {
+                Id = id,
+                Count = 1,
+                Price = i * 10000,
+                Group = fashion ? "Fashion" : "Utility",
+                Tab = fashion ? "Weapons" : "Convenience"
+            });
+        }
+        game.CashShop.Items.AddRange(rows);
+        return rows.ToArray();
+    }
+
+    [TestMethod]
+    public void ItemList_OpeningAndReopeningIgnoreEarlierWheelMovement()
+    {
+        _ = AssetsDir();
+        UiWindow.List.Clear();
+        using var game = new MushTownGame(new ShotOptions(), false, null, quiet: true);
+        TestGame.EmptyInput(game);
+        game.RunOneFrame();
+        TestGame.Set(game, "_screen", Enum.Parse(TestGame.Get<object>(game, "_screen").GetType(), "Game"));
+        TestGame.Call(game, "BuildGameScene");
+        game.CashShop.Items.Clear();
+        var window = TestGame.Get<CashShopWindow>(game, "_cashShopWindow");
+        int[] ids = AddItems(game, 19, false).Select(item => item.Id).ToArray();
+        int[] Visible() => Cells(window).Select(card => card.Get<ItemTip>()!.Id()).ToArray();
+
+        void Enter()
+        {
+            game.ShowWindow(HotkeyAction.CashShop);
+            window.Build();
+            window.UpdateWheel(game.Input.Wheel);
+            CollectionAssert.AreEqual(ids[..18], Visible());
+        }
+
+        var mouse = new Point(100, 200);
+        game.Input.Poll(default, mouse, false, false, -120);
+        Enter();
+        game.Input.Poll(default, mouse, false, false, -240);
+        window.UpdateWheel(game.Input.Wheel);
+        CollectionAssert.AreEqual(ids[6..], Visible());
+        window.Close();
+        Enter();
+    }
+
+    [TestMethod]
+    public void ItemList_FiltersBeforePagingAndReachesTheLastPartialRow()
+    {
+        using var game = TestGame.Loaded("cash-list.png", new CharaSlot { Name = "hero" });
+        var window = TestGame.Get<CashShopWindow>(game, "_cashShopWindow");
+        int[] Visible() => Cells(window).Select(c => c.Get<ItemTip>()!.Id()).ToArray();
+        int wheel = 0;
+        foreach (bool fashion in new[] { false, true })
+        {
+            TestGame.Call(window, "SetGroup", fashion ? 600 : 500);
+            var rows = AddItems(game, 1003, fashion);
+            foreach (int count in new[] { 0, 18, 19, 1003 })
+            {
+                game.CashShop.Items = rows.Take(count).ToList();
+                var ids = game.CashShop.Items.Select(r => r.Id).ToArray();
+                window.Build();
+                CollectionAssert.AreEqual(ids.Take(18).ToArray(), Visible());
+                window.UpdateWheel(wheel -= 120);
+                if (count <= 18)
+                {
+                    CollectionAssert.AreEqual(ids, Visible());
+                    Assert.IsNull(Field("_listBar").GetValue(window));
+                    continue;
+                }
+                CollectionAssert.AreEqual(ids.Skip(6).Take(18).ToArray(), Visible());
+                var bar = (ScrollBar)Field("_listBar").GetValue(window)!;
+                var track = bar.Owner.Get<Rect>()!;
+                track.Screen = new Rectangle(track.Offset, track.Size);
+                bar.Grab(track.Screen.Y);
+                window.DragScroll(true, track.Screen.Center.Y);
+                window.DragScroll(false, track.Screen.Bottom);
+                CollectionAssert.AreEqual(ids[^13..], Visible());
+                window.UpdateWheel(wheel -= 120);
+                CollectionAssert.AreEqual(ids[^13..], Visible());
+                Search(window, "TEST 0019");
+                CollectionAssert.AreEqual(new[] { ids[18] }, Visible());
+                Assert.IsFalse(bar.Owner.Enabled);
+                Search(window, $"test {count:D4}");
+                CollectionAssert.AreEqual(new[] { ids[^1] }, Visible());
+                Search(window, "absent");
+                Assert.AreEqual(0, Cells(window).Count);
+                Assert.IsTrue(((GameObject)Field("_noResult").GetValue(window)!).Enabled);
+                Search(window, "");
+                CollectionAssert.AreEqual(ids.Take(18).ToArray(), Visible());
+                Assert.IsTrue(bar.Owner.Enabled);
+            }
+        }
+    }
+
+    [TestMethod]
+    public void ItemList_TypingFromTheBottomResetsTheRowAndBuysTheFilteredUtilityItem()
+    {
+        var chara = new CharaSlot { Name = "hero", Mesos = 1_000_000 };
+        using var game = TestGame.Loaded("cash-utility.png", chara);
+        var window = TestGame.Get<CashShopWindow>(game, "_cashShopWindow");
+        var rows = AddItems(game, 79, false);
+        AddItems(game, 79, true); // same names in another group
+        window.Build();
+        var field = (TextField)Field("_searchField").GetValue(window)!;
+        field.Focus(default);
+        for (int i = 1; i <= 11; i++) window.UpdateWheel(-120 * i);
+        Assert.AreEqual(rows[^1].Id, Cells(window)[^1].Get<ItemTip>()!.Id());
+        window.UpdateKeys(new KeyboardState(Keys.T), 16);
+        Assert.AreEqual(rows[0].Id, Cells(window)[0].Get<ItemTip>()!.Id());
+        foreach (Keys key in new[] { Keys.Space, Keys.D0, Keys.D0, Keys.D1, Keys.D9 })
+        {
+            window.UpdateKeys(new KeyboardState(key), 16);
+            window.UpdateKeys(default, 16);
+        }
+        Assert.IsTrue(window.SearchFocused);
+        var item = rows[18];
+        var card = Cells(window).Single();
+        Assert.AreEqual(item.Id, card.Get<ItemTip>()!.Id());
+        var price = card.Children.Single(c => c.Get<Button>() != null);
+        Assert.AreEqual(item.Id, price.Get<ItemTip>()!.Id());
+        Assert.AreEqual(item.Price.ToString("#,##0"), Caption(price));
+        price.Get<Button>()!.Press();
+        window.Build();
+        TestGame.Call(window, "BuySingle");
+        Assert.AreEqual(1, Inventory.Count(chara, "cash", item.Id));
+        Assert.AreEqual(1_000_000 - item.Price, chara.Mesos);
+    }
+
+    [TestMethod]
+    public void ItemList_ScrolledFashionPricePreviewAndPurchaseUseTheSameId()
+    {
+        var chara = new CharaSlot { Name = "hero", Mesos = 500_000_000 };
+        using var game = TestGame.Loaded("cash-item.png", chara);
+        TestGame.Call(game, "LoadCashShop");
+        var window = TestGame.Get<CashShopWindow>(game, "_cashShopWindow");
+        var weapon = game.CashShop.Items.Single(i => i.Id == 1701000);
+        game.CashShop.Items.Remove(weapon);
+        AddItems(game, 19, true);
+        game.CashShop.Items.Add(weapon);
+        TestGame.Call(window, "SetGroup", 600);
+        window.Build();
+        window.UpdateWheel(-120);
+        var card = Cells(window)[^1];
+        Assert.AreEqual(weapon.Id, card.Get<ItemTip>()!.Id());
+        card.Get<Button>()!.Press();
+        card.Get<Button>()!.Press();
+        window.Build();
+        CollectionAssert.Contains((List<int>)Field("_previewFashion").GetValue(window)!, weapon.Id);
+        CollectionAssert.Contains((List<int>)Field("_cart").GetValue(window)!, weapon.Id);
+        TestGame.Call(window, "SetTab", 2);
+        window.Build();
+        Assert.IsFalse(Cells(window).Any(c => c.Get<ItemTip>()!.Id() == weapon.Id));
+        TestGame.Call(window, "SetTab", 0);
+        window.Build();
+        Assert.IsFalse(Cells(window).Any(c => c.Get<ItemTip>()!.Id() == weapon.Id));
+        Search(window, game.Items[weapon.Id].Name.ToLowerInvariant());
+        var price = Cells(window)[^1].Children.Single(c => c.Get<Button>() != null);
+        Assert.AreEqual(weapon.Id, price.Get<ItemTip>()!.Id());
+        Assert.AreEqual(weapon.Price.ToString("#,##0"), Caption(price));
+        price.Get<Button>()!.Press();
+        window.Build();
+        Assert.AreEqual(weapon.Id, Field("_checkoutId").GetValue(window));
+        TestGame.Call(window, "BuySingle");
+        Assert.AreEqual(1, Inventory.Count(chara, "dec", weapon.Id));
+        Assert.AreEqual(500_000_000 - weapon.Price, chara.Mesos);
+    }
+
+    [TestMethod]
+    public void ItemList_CartCheckoutAndNoticeTakeInputBeforeTheCatalog()
+    {
+        using var game = TestGame.Loaded("cash-wheel.png", new CharaSlot { Name = "hero" });
+        TestGame.Call(game, "LoadCashShop");
+        var window = TestGame.Get<CashShopWindow>(game, "_cashShopWindow");
+        AddItems(game, 30, false);
+        window.Build();
+        int top = Cells(window)[0].Get<ItemTip>()!.Id();
+        game.Input.Poll(default, new Point(900, 540), false, false, -120);
+        window.UpdateWheel(-120);
+        Assert.AreEqual(top, Cells(window)[0].Get<ItemTip>()!.Id());
+        game.Input.Poll(default, new Point(100, 200), false, false, -240);
+        var bar = (ScrollBar)Field("_listBar").GetValue(window)!;
+        var track = bar.Owner.Get<Rect>()!;
+        track.Screen = new Rectangle(track.Offset, track.Size);
+        bar.Grab(track.Screen.Y);
+        TestGame.Call(window, "OpenCheckout", game.CashShop.Items[0]);
+        window.DragScroll(false, track.Screen.Bottom);
+        window.UpdateWheel(-240);
+        Assert.AreEqual(top, Cells(window)[0].Get<ItemTip>()!.Id());
+        var cart = (List<int>)Field("_cart").GetValue(window)!;
+        cart.AddRange(game.CashShop.Items.Take(5).Select(i => i.Id));
+        TestGame.Call(window, "OpenBuyAll");
+        window.Build();
+        window.UpdateWheel(-360);
+        Assert.AreEqual(1, Field("_checkoutScroll").GetValue(window));
+        Field("_noticeText").SetValue(window, "notice");
+        window.UpdateWheel(-480);
+        Assert.AreEqual(1, Field("_checkoutScroll").GetValue(window));
+        Assert.AreEqual(top, Cells(window)[0].Get<ItemTip>()!.Id());
+    }
+
     [TestMethod]
     public void BeautySearch_KeepsFocusAndUsesTheFilteredCouponForTipPreviewAndCheckout()
     {
@@ -426,13 +642,13 @@ public sealed class CashShopCosmeticsTests
         Assert.IsTrue(window.SearchFocused);
         Assert.AreEqual("Dark Melin Face", Shown(window)[^1]);
         var last = game.CashShop.Faces[^1];
-        var card = Cells(window)[^1].Cell;
+        var card = Cells(window)[^1];
         Assert.AreEqual(last.ItemId, card.Get<ItemTip>()!.Id());
         card.Get<Button>()!.Press();
         card.Get<Button>()!.Press();
         window.Build();
         Assert.AreEqual(last.Cosmetic, ((CharaSlot)Field("_previewChara").GetValue(window)!).Face);
-        var price = Cells(window)[^1].Cell.Children.Single(c => c.Get<Button>() != null);
+        var price = Cells(window)[^1].Children.Single(c => c.Get<Button>() != null);
         Assert.AreEqual(last.ItemId, price.Get<ItemTip>()!.Id());
         price.Get<Button>()!.Press();
         window.Build();
@@ -458,16 +674,16 @@ public sealed class CashShopCosmeticsTests
         Assert.AreEqual(23, hairs.Count);
         Assert.AreEqual(12, Cells(window).Count);
         Assert.AreEqual("Waxed Hair", Shown(window)[0]);
-        Point first = Cells(window)[0].Cell.Get<Rect>()!.Offset;
+        Point first = Cells(window)[0].Get<Rect>()!.Offset;
 
         // 23 looks are 4 rows: two notches reach the bottom, more notches stay there.
         for (int i = 1; i <= 3; i++) window.UpdateWheel(-120 * i);
         CollectionAssert.AreEqual(hairs.Skip(12).Select(h => h.Name).ToArray(), Shown(window));
         Assert.AreEqual("Angela Hair", Shown(window)[^1]);
-        Assert.AreEqual(first, Cells(window)[0].Cell.Get<Rect>()!.Offset);
+        Assert.AreEqual(first, Cells(window)[0].Get<Rect>()!.Offset);
 
         // A drag to the top of the track brings the first row back.
-        var bar = (ScrollBar)Field("_beautyBar").GetValue(window)!;
+        var bar = (ScrollBar)Field("_listBar").GetValue(window)!;
         bar.Owner.Get<Rect>()!.Screen = new Rectangle(822, 290, 3, 331);
         bar.Grab(621);
         window.DragScroll(false, 290);
@@ -478,7 +694,7 @@ public sealed class CashShopCosmeticsTests
         window.UpdateWheel(-120 * 4);
         Search(window, "Angel");
         CollectionAssert.AreEqual(new[] { "Angelo Hair", "Angela Hair" }, Shown(window));
-        Assert.AreEqual(first, Cells(window).First(c => c.Cell.Enabled).Cell.Get<Rect>()!.Offset);
+        Assert.AreEqual(first, Cells(window)[0].Get<Rect>()!.Offset);
 
         window.PoseFace();
         window.Build();

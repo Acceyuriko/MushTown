@@ -240,7 +240,7 @@ public partial class MushTownGame
         UpdateShopWheel(gx, gy);
         if (_showShop) { _shopBar?.Drag(held, gy); _shopInvBar?.Drag(held, gy); }
         else { _shopBar?.Release(); _shopInvBar?.Release(); }
-        if (_cashShopWindow.Show) _cashShopWindow.DragScroll(held, gy); // the Beauty list's scroll bar
+        if (_cashShopWindow.Show) _cashShopWindow.DragScroll(held, gy); // the cash shop list's scroll bar
         if (_dragShop.HasValue)
         {
             if (!held) _dragShop = null;
