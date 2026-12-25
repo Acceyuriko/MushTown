@@ -411,7 +411,7 @@ public sealed partial class GameServer : IDisposable
             OnBuild(id, payload);
             return;
         }
-        if (payload[0] != Net.State || payload.Length != 20)
+        if (payload[0] != Net.State || payload.Length != 21)
             throw new InvalidDataException($"bad message type {payload[0]}");
         int map = BitConverter.ToInt32(payload, 5);
         float x = BitConverter.ToSingle(payload, 9);
@@ -428,6 +428,7 @@ public sealed partial class GameServer : IDisposable
             switched = !first && old.map != map;
             _mobs.Players.SetPos(id, map, x, y, facing);
             _mobs.Players.SetInvincible(id, (payload[19] & Net.StateInvincible) != 0);
+            _mobs.Players.SetProne(id, payload[17] == Net.ActProne);
             if (switched)
             {
                 _mobs.CancelBalls(id); // the balls it threw on the old map do not land

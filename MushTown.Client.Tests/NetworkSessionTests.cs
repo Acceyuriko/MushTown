@@ -78,7 +78,7 @@ public class NetworkSessionTests
         TestGame.Get<NetworkSession>(game, "_network").Client = client;
         stream.Write(Net.Encode(Net.Name, w => { w.Write(8); w.Write("Alice"); w.Write(0); }));
         stream.Write(Net.Encode(Net.Chat, w => { w.Write("Alice"); w.Write("hello"); }));
-        stream.Write(Net.Encode(Net.State, w => { w.Write(8); w.Write(10000); w.Write(10f); w.Write(20f); w.Write(Net.ActStand); w.Write((byte)0); w.Write((byte)0); }));
+        stream.Write(Net.Encode(Net.State, w => { w.Write(8); w.Write(10000); w.Write(10f); w.Write(20f); w.Write(Net.ActStand); w.Write((byte)0); w.Write((byte)0); w.Write((byte)0); }));
         stream.Write(Net.Encode(Net.WorldRates, w => { w.Write((byte)15); w.Write((byte)25); w.Write((byte)35); }));
         Assert.IsTrue(SpinWait.SpinUntil(() => client.Rates == new WorldRates(15, 25, 35), 5000));
         var chat = TestGame.Get<ChatWindow>(game, "_chatWindow");

@@ -629,6 +629,7 @@ public partial class MushTownGame : Game
         _combat.Tick(dtMs, UpdateToggles); // the fighter, the hidden summons, the toggles (a dead character pays and pulses nothing), the hurt frames, the death fall
         if (_combat.Fighter.InfinityDue && !_combat.Death.Dead) PayoutInfinity(); // Infinity's 5 s recovery
         if (_combat.Fighter.FamiliarDue && !_combat.Death.Dead) PayoutFamiliar(); // the Familiar bonus recovery
+        for (int i = 0; i < _combat.Fighter.PoisonDue; i++) PoisonHurts();
         PetPotionTick(); // the pets' registered potions (a dead character drinks nothing)
         PetPickupTick(); // before the tree step: a drop still falling this frame waits for the next scan
         SyncArcaneBuild(); // Arcane Aim stacks changed: refresh the snapshot and the Build

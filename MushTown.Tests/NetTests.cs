@@ -24,10 +24,11 @@ public sealed class NetTests
             w.Write(Net.ActWalk);
             w.Write((byte)2);
             w.Write((byte)1);
+            w.Write((byte)3);
         });
 
-        Assert.AreEqual(24, frame.Length); // 4 header + 1 type + 19 body
-        Assert.AreEqual(20, BitConverter.ToInt32(frame, 0));
+        Assert.AreEqual(25, frame.Length); // 4 header + 1 type + 20 body
+        Assert.AreEqual(21, BitConverter.ToInt32(frame, 0));
         var payload = new NetReader().Feed(frame, frame.Length).Single();
         Assert.AreEqual(Net.State, payload[0]);
         Assert.AreEqual(7, BitConverter.ToInt32(payload, 1));
@@ -37,6 +38,7 @@ public sealed class NetTests
         Assert.AreEqual(Net.ActWalk, payload[17]);
         Assert.AreEqual(2, payload[18]);
         Assert.AreEqual(1, payload[19]);
+        Assert.AreEqual(3, payload[20]);
     }
 
     [TestMethod]
@@ -161,11 +163,11 @@ public sealed class NetTests
         byte[] frame = Net.Encode(Net.State, w =>
         {
             w.Write(sender.PlayerId); w.Write(10000); w.Write(10f); w.Write(20f);
-            w.Write(Net.ActJump); w.Write((byte)0); w.Write((byte)(Net.StateFacing | Net.StateFaded | Net.StateDead));
+            w.Write(Net.ActJump); w.Write((byte)0); w.Write((byte)(Net.StateFacing | Net.StateFaded | Net.StateDead)); w.Write((byte)0);
         });
-        Assert.AreEqual(24, frame.Length);
-        Assert.AreEqual(20, BitConverter.ToInt32(frame, 0));
-        Assert.AreEqual(7, frame[^1]);
+        Assert.AreEqual(25, frame.Length);
+        Assert.AreEqual(21, BitConverter.ToInt32(frame, 0));
+        Assert.AreEqual(7, frame[^2]);
     }
 
     [TestMethod]
@@ -194,6 +196,13 @@ public sealed class NetTests
             a.SendState(10000, 10, 20, Net.ActStand, 0, true, stunned: stunned, slowed: slowed);
             var seen = WaitTake(b);
             Assert.AreEqual((stunned, slowed, false, false), (seen.Stunned, seen.Slowed, seen.Faded, seen.Dead));
+        }
+        foreach (var (poisoned, blinded, hit) in new[] { (true, false, 1), (false, true, 4), (true, true, 0), (false, false, 0) }) // T-20261224201227: the second byte
+        {
+            int mob = hit == 0 ? 0 : Net.StateHitBase + hit;
+            a.SendState(10000, 10, 20, Net.ActStand, 0, true, more: (byte)((poisoned ? Net.StatePoison : 0) | (blinded ? Net.StateBlind : 0) | hit << Net.StateHitShift));
+            var seen = WaitTake(b);
+            Assert.AreEqual((poisoned, blinded, mob), (seen.Poisoned, seen.Blinded, seen.MinionHit));
         }
     }
 
@@ -991,7 +1000,7 @@ public sealed class NetTests
         var welcome = new byte[9];
         for (int got = 0; got < welcome.Length;) got += stream.Read(welcome, got, welcome.Length - got);
         int id = BitConverter.ToInt32(welcome, 5);
-        var state = Net.Encode(Net.State, w => { w.Write(id); w.Write(1); w.Write(10f); w.Write(20f); w.Write(Net.ActStand); w.Write((byte)0); w.Write((byte)0); });
+        var state = Net.Encode(Net.State, w => { w.Write(id); w.Write(1); w.Write(10f); w.Write(20f); w.Write(Net.ActStand); w.Write((byte)0); w.Write((byte)0); w.Write((byte)0); });
         stream.Write(state);
         WaitTake(b); // the raw player's State reached the server and B
 
@@ -1025,7 +1034,7 @@ public sealed class NetTests
         var welcome = new byte[9];
         for (int got = 0; got < welcome.Length;) got += stream.Read(welcome, got, welcome.Length - got);
         int id = BitConverter.ToInt32(welcome, 5);
-        stream.Write(Net.Encode(Net.State, w => { w.Write(id); w.Write(1); w.Write(10f); w.Write(20f); w.Write(Net.ActStand); w.Write((byte)0); w.Write((byte)0); }));
+        stream.Write(Net.Encode(Net.State, w => { w.Write(id); w.Write(1); w.Write(10f); w.Write(20f); w.Write(Net.ActStand); w.Write((byte)0); w.Write((byte)0); w.Write((byte)0); }));
         WaitTake(b);
 
         // 4 state bytes that say 200 flame lines and then end (the trailing 0 is the sacrifice flag)
@@ -1037,6 +1046,40 @@ public sealed class NetTests
         AssertNo(() => b.TryTakeDrop(out _));
         Assert.IsTrue(b.Connected);
         lock (log) Assert.IsTrue(log.Any(m => m.StartsWith("bad message (type")));
+    }
+
+    // T-20261224201227: the server reads a lying player from his State's action: at the same place a mob whose box ends 30 over the floor touches him standing
+    // (50 high) and not prone (25 high).
+    [TestMethod]
+    public void Loopback_AProneState_IsTouchedByItsProneBox()
+    {
+        using var assets = new TempAssets();
+        assets.AddMap(1, """[{"MobId":100000,"X":0,"Cy":100}]""", """[{"X1":-500,"Y1":100,"X2":500,"Y2":100,"Layer":0}]""");
+        assets.AddMob(100000, 40, speed: 1, aggro: 1); // it barely moves
+        string mob = Path.Combine(assets.Dir, "mob", "100000.json");
+        File.WriteAllText(mob, File.ReadAllText(mob).TrimEnd('}') + ",\"TouchBox\":{\"Left\":-20,\"Top\":-100,\"Right\":20,\"Bottom\":-30}}");
+        using var server = new GameServer(_ => { }, assets.Dir, 0);
+        server.Start();
+        using var a = new NetClient(_ => { });
+        a.Connect("127.0.0.1", server.Port);
+        bool Hurt(int withinMs)
+        {
+            for (int waited = 0; waited < withinMs; waited += 10)
+            {
+                if (a.TryTakeHurt(out _)) return true;
+                Thread.Sleep(10);
+            }
+            return false;
+        }
+
+        a.SendState(1, 0, 100, Net.ActStand, 0, false);
+        Assert.IsTrue(Hurt(5000), "standing");
+        a.SendState(1, 0, 100, Net.ActProne, 0, false);
+        Thread.Sleep(300); // the State is in, what was on its way has come
+        while (a.TryTakeHurt(out _)) { }
+        Assert.IsFalse(Hurt(1500), "prone: under its box, past the touch's cooldown");
+        a.SendState(1, 0, 100, Net.ActStand, 0, false);
+        Assert.IsTrue(Hurt(5000), "standing again");
     }
 
     private static PartyEvent WaitParty(NetClient client)

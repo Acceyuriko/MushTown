@@ -10,7 +10,6 @@ public sealed class Mob : Component
     private const int TouchY = 45;
     private const int BossTouchX = 60; // a boss is ~120px wide: the small box would miss edge touches
     private const int BossTouchY = 60;
-    private const int PlayerHeight = 64; // against a WZ box the player is a line from his feet this far up
     private const int ChaseDy = 150; // chase only reaches nearby platforms
     private const int TouchCdMs = 1000; // one touch per mob per second max
     private const float FallV = 700f; // airborne mobs fall at the client MaxFall
@@ -48,6 +47,10 @@ public sealed class Mob : Component
     public float SpeedPct = 1f; // this mob's walk speed scale (fixed at spawn)
     public float TouchMs; // ms until this mob may touch again
     public bool Acting; // it plays an attack of its own (the server's MinionBrain): it stands where it is
+    public long SelfDestructHp; // WZ selfDestruction.hp: at this HP or less it dies (0: none)
+    public int PowerPct; // MobSkill 110: its body damage, in percent, while PowerMs runs
+    public int PowerMs;
+    public long BodyDamage => PowerMs > 0 ? Touch * PowerPct / 100 : Touch; // what a touch of it does now
     public int Level;
     public string ElemAttr = "";
     public long Hp;
@@ -113,33 +116,35 @@ public sealed class Mob : Component
     }
 
     // One AI step: run the statuses down, cool the touch down, then move or fall off the line. A stunned or bound mob neither walks nor flies (a walker still falls off the line).
-    public void Step(int ms, MapData map, List<(int id, int map, float x, float y)> players)
+    // isProne: who of the players lies down (null: none), for the hit box the chase aims to meet.
+    public void Step(int ms, MapData map, List<(int id, int map, float x, float y)> players, Func<int, bool>? isProne = null)
     {
         Statuses.Step(ms);
         if (TouchMs > 0) TouchMs = Math.Max(0, TouchMs - ms);
+        if (PowerMs > 0) PowerMs = Math.Max(0, PowerMs - ms);
         if (Rooted) return; // rooted in the air: no walk, no fall — the place is the spawn, permanently
         float dt = ms / 1000f;
         if (!Flies && SceneMath.StepTo(map.Footholds, (int)Math.Floor(X), (int)Math.Floor(Y)) == null)
             Fall(map, dt); // off the line (pushed off, spawn offset): fall
         else if (!Statuses.Immobilized && !Acting)
-            Move(map, players, dt, ms);
+            Move(map, players, isProne, dt, ms);
     }
 
-    // How far from its feet the player's feet may be for a touch: ahead of it and behind it (it faces the way it goes), above and below. Against a WZ box the
-    // player is a line from his feet PlayerHeight up, which must reach into it.
+    // Its body box, px from the feet, ahead of it and behind it (it faces the way it goes), above and below them.
     private (int Ahead, int Behind, int Top, int Bottom) Reach =>
-        TouchBox is { } box ? (-box.Left, box.Right, box.Top, box.Bottom + PlayerHeight)
+        TouchBox is { } box ? (-box.Left, box.Right, box.Top, box.Bottom)
         : Boss ? (BossTouchX, BossTouchX, -BossTouchY, BossTouchY)
         : (TouchX, TouchX, -TouchY, TouchY);
 
-    // Touch test for one player: inside the box (of this moment, when the mob's data has boxes) and cooled down. Sets the
+    // Touch test for one player: his hit box (CharaBox) meets its body box (of this moment, when the mob's data has boxes) and it is cooled down. Sets the
     // cooldown on a hit; the caller builds the Hurt event. A stunned or bound mob does not attack.
-    public bool TryTouch(float px, float py)
+    public bool TryTouch(float px, float py, bool prone = false)
     {
         if (Harmless || TouchMs > 0 || Statuses.Immobilized) return false;
+        var you = CharaBox.At(px, py, prone);
         var r = Reach;
-        float ahead = FacingRight ? px - X : X - px, dy = py - Y;
-        if (Pose != null ? !Overlaps(px, py - PlayerHeight, px, py) : ahead < -r.Behind || ahead > r.Ahead || dy < r.Top || dy > r.Bottom) return false;
+        float left = X - (FacingRight ? r.Behind : r.Ahead), right = X + (FacingRight ? r.Ahead : r.Behind);
+        if (Pose != null ? !Overlaps(you.Left, you.Top, you.Right, you.Bottom) : !you.Meets(left, Y + r.Top, right, Y + r.Bottom)) return false;
         TouchMs = TouchCdMs;
         return true;
     }
@@ -152,10 +157,10 @@ public sealed class Mob : Component
 
     // The way every mob moves. With a player to hunt it goes past him and back, over and over: a walker along the footholds, turning where they or the map end,
     // a flyer straight through the air. With nobody to hunt a walker keeps its wander line and a flyer hangs where it is.
-    private void Move(MapData map, List<(int id, int map, float x, float y)> players, float dt, int ms)
+    private void Move(MapData map, List<(int id, int map, float x, float y)> players, Func<int, bool>? isProne, float dt, int ms)
     {
         float step = Speed * SpeedPct * SlowFactor() * dt;
-        if (!Hunt(players, out float tx, out float ty))
+        if (!Hunt(players, out int him, out float tx, out float ty))
         {
             _dir = 0;
             if (!Flies && Wander(ms) && !Walk(map, FacingRight ? step : -step))
@@ -168,9 +173,10 @@ public sealed class Mob : Component
         if (_dir == 0) NewPass(X < tx ? 1 : X > tx ? -1 : Rng.Next(2) * 2 - 1); // the first chase: over to his other side
 
         var r = Reach;
+        var you = CharaBox.At(0, 0, isProne?.Invoke(him) == true); // his box as he is now, from his feet
         float from = _wallX is { } wall ? (_dir < 0 ? Math.Min(tx, wall) : Math.Max(tx, wall)) : tx;
-        float dx = from + _dir * (r.Behind + _pass) - X;
-        float dy = Flies ? ty + Math.Clamp(_up, -r.Bottom, -r.Top) - Y : 0;
+        float dx = from + _dir * (r.Behind + you.Right + _pass) - X; // past him until the two boxes are apart
+        float dy = Flies ? ty + Math.Clamp(_up, -r.Bottom + you.Top, -r.Top) - Y : 0; // and no higher or lower than the boxes meet
         float dist = MathF.Sqrt(dx * dx + dy * dy);
         bool there = dist <= step;
         if (dx != 0) FacingRight = dx > 0;
@@ -198,9 +204,10 @@ public sealed class Mob : Component
     }
 
     // The nearest player in chase range on this map. A walker only hunts one it can nearly walk to: in height within ChaseDy, nearest by x.
-    private bool Hunt(List<(int id, int map, float x, float y)> players, out float px, out float py)
+    private bool Hunt(List<(int id, int map, float x, float y)> players, out int id, out float px, out float py)
     {
         float best = float.MaxValue;
+        id = 0;
         px = py = 0;
         foreach (var p in players)
         {
@@ -210,6 +217,7 @@ public sealed class Mob : Component
             float d = Flies ? dx * dx + dy * dy : dx;
             if (d >= best) continue;
             best = d;
+            id = p.id;
             px = p.x;
             py = p.y;
         }

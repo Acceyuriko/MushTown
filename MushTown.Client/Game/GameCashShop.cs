@@ -48,7 +48,7 @@ public partial class MushTownGame
             ClearDrops();
             DropNumbers();
             DropFx();
-            _network.SendState(_mapSession.Id, _mover.X, _mover.Y, Net.ActStand, 0, _mover.FacingRight, OwnFaded, _combat.Death.Dead, _combat.Fighter.Stunned, _combat.Fighter.Slowed, invincible: _combat.Fighter.Invincible, reversed: _combat.Fighter.Reversed);
+            _network.SendState(_mapSession.Id, _mover.X, _mover.Y, Net.ActStand, 0, _mover.FacingRight, OwnFaded, _combat.Death.Dead, _combat.Fighter.Stunned, _combat.Fighter.Slowed, invincible: _combat.Fighter.Invincible, reversed: _combat.Fighter.Reversed, more: OwnStateMore);
         }
         PlayScreenBgm();
     }
@@ -133,6 +133,7 @@ public partial class MushTownGame
         _localTickRestMs -= ms;
         var players = new List<(int id, int map, float x, float y)>();
         if (withPlayer) players.Add((0, _mapSession.Id, _mover.X, _mover.Y));
+        _mapSession.Local.Players.SetProne(0, _mover.Action == "prone"); // the hit box of the hurts
         var ev = _mapSession.Local.Tick(ms, players);
         _mapSession.Local.DiscardChangeQueues(); // a local world reads stacks and DoT icons from the world, so the queues are not sent anywhere
         foreach (var s in ev.Strikes) ApplyHit(s.hit.Uid, s.hit.Damage, s.hit.HpLeft, true, s.hit.Exp, s.hit.Skill, s.hit.Crit, s.hit.Settle, s.hit.MpGain, s.hit.Dot); // the balls that arrived

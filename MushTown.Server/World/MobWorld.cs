@@ -331,6 +331,7 @@ public sealed class MobWorld
             TickArmAttacks(fight);
             TickFlame(fight);
             TickBody(fight, ms);
+            TickBlasts(fight);
         }
         _inTick = false;
         return new TickEvents(strikes, moves, hurts, spawns, takes, mobTakes);
@@ -364,14 +365,14 @@ public sealed class MobWorld
         // The Zakum summons hunt the living only; every other mob sees all players. Lives only exist after EnterMap loaded the map.
         var hunted = _bossFights.TryGetValue(m.Map, out var fight) && fight.IsStatue(m.Uid) ? _tickPlayers.Where(p => !Players.IsDead(p.id)).ToList() : _tickPlayers;
         var (x, y) = (m.X, m.Y);
-        m.Step(ms, _maps[m.Map], hunted);
+        m.Step(ms, _maps[m.Map], hunted, Players.IsProne);
         m.Pose?.Step(ms, m.X != x || m.Y != y, m.Statuses.Has(MobStatusKind.Bind)); // the box of this moment, for what comes after
         FlushMarks(m); // the marks that ran out this step tell their owner to drop them
         foreach (var p in _tickPlayers)
         {
             if (p.map != m.Map) continue;
-            if (!m.TryTouch(p.x, p.y)) continue;
-            _hurts.Add(new Hurt(p.id, m.Uid, m.MobId, m.Map, m.Touch));
+            if (!m.TryTouch(p.x, p.y, Players.IsProne(p.id))) continue;
+            _hurts.Add(new Hurt(p.id, m.Uid, m.MobId, m.Map, m.BodyDamage));
             break; // one victim per tick per mob
         }
         if (_onMap.Contains(m.Map))
@@ -725,11 +726,11 @@ public sealed class MobWorld
                 foreach (int id in StatueMobIds)
                 {
                     var statue = _assets.Mob(id);
-                    _assets.MinionMove(id);
+                    _assets.Minion(id);
                     if (statue.ReviveCount > 0) // what it splits into (8800115 -> 8800116)
                     {
                         _assets.Mob(statue.Revive);
-                        _assets.MinionMove(statue.Revive);
+                        _assets.Minion(statue.Revive);
                     }
                 }
                 _assets.Mob(BossFight.FlameMobId);
@@ -937,11 +938,14 @@ public sealed class MobWorld
     // The picture of that action on the ground at (x, y), on every screen (T-20261222220533: the Zakum body's box and rocks). Picture only, as above.
     public void PlayAreaWarning(int uid, string action, float x, float y) => Events.Raise(new AreaWarningEvent(uid, action, x, y));
 
+    // The hit box of a player standing at (x, y): every hurt is judged by it.
+    internal CharaBox BoxOf(int id, float x, float y) => CharaBox.At(x, y, Players.IsProne(id));
+
     // The arms' grab, slam and clap (BossFight): the grabs go first; then the slams and claps that land now hit the players in their circles or rows, then a due wave or row starts.
     private void TickArmAttacks(BossFight fight)
     {
         bool Bound(int uid) => LiveByUid(uid)!.Statuses.Has(MobStatusKind.Bind);
-        var living = _tickPlayers.Where(p => p.map == fight.Map && !Players.IsDead(p.id)).Select(p => (p.id, p.x, p.y)).ToList();
+        var living = _tickPlayers.Where(p => p.map == fight.Map && !Players.IsDead(p.id)).Select(p => (p.id, BoxOf(p.id, p.x, p.y))).ToList();
         foreach (var step in fight.TickGrabs(living, Players.IsInvincible, Bound, Random.Shared))
         {
             if (step.Action != null) PlayMobAction(step.ArmUid, step.Action);
@@ -949,16 +953,15 @@ public sealed class MobWorld
             Events.Raise(new GrabEvent(fight.Map, step.Held ? step.ArmUid : 0, step.Player));
             if (step.Dies) Events.Raise(new FixedHurtEvent(fight.Map, 100, step.Player));
         }
-        void Hit(Func<int, float, float, bool> inBox, int pct)
+        void Hit(Func<CharaBox, bool> inBox, int pct)
         {
             foreach (var p in _tickPlayers)
-                if (p.map == fight.Map && inBox(p.id, p.x, p.y))
+                if (p.map == fight.Map && inBox(BoxOf(p.id, p.x, p.y)))
                     Events.Raise(new FixedHurtEvent(fight.Map, pct, p.id));
         }
-        // The one in an arm's hand hangs above the slam's height: only his x counts, he takes it like one on the ground (user 2026-12-24). A clap needs no such rule: claps
-        // come only under the flame of stage 1, grabs only in stage 2.
-        foreach (var (cx, cy) in fight.SlamHitsDue(Bound)) Hit((id, x, y) => BossFight.InSlamBox(cx, cy, x, fight.Holds(id) ? cy : y), BossFight.SlamDamagePct);
-        foreach (var (ax, ry) in fight.ClapHitsDue(Bound)) Hit((_, x, y) => BossFight.InClapBox(ax, ry, x, y), BossFight.ClapDamagePct);
+        // The one in an arm's hand is judged like everyone else: a slam whose box does not reach his does not hurt him (user 2026-12-24).
+        foreach (var (cx, cy) in fight.SlamHitsDue(Bound)) Hit(who => BossFight.InSlamBox(cx, cy, who), BossFight.SlamDamagePct);
+        foreach (var (ax, ry) in fight.ClapHitsDue(Bound)) Hit(who => BossFight.InClapBox(ax, ry, who), BossFight.ClapDamagePct);
         foreach (int uid in fight.SlamWaveDue(Bound, Random.Shared)) PlayMobAction(uid, "skill1");
         if (fight.ClapDue(Bound, Random.Shared) is var arm and not 0) PlayMobAction(arm, "skill3");
     }
@@ -970,10 +973,10 @@ public sealed class MobWorld
         var body = LiveByUid(fight.BodyUid)!;
         var info = _maps[fight.Map].Info;
         var living = _tickPlayers.Where(p => p.map == fight.Map && !Players.IsDead(p.id)).Select(p => p.x).ToList();
-        void Hit(Func<float, float, bool> hit, int pct, PlayerStatus? status = null)
+        void Hit(Func<CharaBox, bool> hit, int pct, PlayerStatus? status = null)
         {
             foreach (var p in _tickPlayers)
-                if (p.map == fight.Map && hit(p.x, p.y))
+                if (p.map == fight.Map && hit(BoxOf(p.id, p.x, p.y)))
                     Events.Raise(new FixedHurtEvent(fight.Map, pct, p.id, Status: status));
         }
         foreach (var step in fight.TickBody(ms, body.Statuses.Has(MobStatusKind.Bind), body.X, living, info.VrLeft, info.VrRight, Random.Shared))
@@ -986,7 +989,7 @@ public sealed class MobWorld
                     break;
                 case BossFight.BodyMoveKind.Land: PlayMobAction(body.Uid, "attackAfter7"); break;
                 case BossFight.BodyMoveKind.SlamHit:
-                    Hit((x, y) => !BossFight.InBodySlamBox(step.X, body.Y, x, y), BossFight.SlamBodyDamagePct);
+                    Hit(who => !BossFight.InBodySlamBox(step.X, body.Y, who), BossFight.SlamBodyDamagePct); // safe with any part of him in the box (user 2026-12-24)
                     break;
                 case BossFight.BodyMoveKind.JumpGivenUp: PlayMobAction(body.Uid, "stand"); break;
                 case BossFight.BodyMoveKind.Dive: PlayMobAction(body.Uid, "attack9"); break;
@@ -997,7 +1000,7 @@ public sealed class MobWorld
                     break;
                 case BossFight.BodyMoveKind.RockStart: PlayAreaWarning(body.Uid, "attack8", step.X, body.Y); break;
                 case BossFight.BodyMoveKind.RockHit:
-                    Hit((x, y) => BossFight.InRockBox(step.X, body.Y, x, y), BossFight.RockDamagePct, PlayerStatus.Slow);
+                    Hit(who => BossFight.InRockBox(step.X, body.Y, who), BossFight.RockDamagePct, PlayerStatus.Slow);
                     break;
             }
         }
@@ -1010,7 +1013,7 @@ public sealed class MobWorld
         if (!fight.FlameJudgeDue()) return;
         var flame = LiveByUid(fight.FlameUid)!;
         foreach (var p in _tickPlayers)
-            if (p.map == fight.Map && BossFight.InFlameBox(flame.X, flame.Y, p.x, p.y))
+            if (p.map == fight.Map && BossFight.InFlameBox(flame.X, flame.Y, BoxOf(p.id, p.x, p.y)))
                 _hurts.Add(new Hurt(p.id, flame.Uid, flame.MobId, flame.Map, flame.Touch));
     }
 
@@ -1091,7 +1094,9 @@ public sealed class MobWorld
         statue.Aggro = int.MaxValue;
         statue.FacingRight = false; // the frames face left; snapshots carry this facing
         AddMob(statue);
-        if (_assets.MinionMove(mobId) is { } move) statue.Owner.Add(new MinionBrain { World = this, Mob = statue, Move = move });
+        var kit = _assets.Minion(mobId);
+        if (kit.Moves.Count > 0) statue.Owner.Add(new MinionBrain { World = this, Mob = statue, Moves = kit.Moves });
+        statue.SelfDestructHp = kit.Blast?.Hp ?? 0;
         fight.AddStatue(statue.Uid);
         FightSpawn(statue);
     }
@@ -1111,9 +1116,33 @@ public sealed class MobWorld
         {
             var body = LiveByUid(fight.BodyUid)!;
             foreach (var p in _tickPlayers)
-                if (p.map == fight.Map && BossFight.InExplosionBox(body.X, body.Y, p.x, p.y))
+                if (p.map == fight.Map && BossFight.InExplosionBox(body.X, body.Y, BoxOf(p.id, p.x, p.y)))
                     Events.Raise(new FixedHurtEvent(fight.Map, BossFight.ExplosionDamagePct, p.id, Stun: true));
         }
+    }
+
+    // The Pachus that died (MinionKit): the blows that land now take their share from the players they reach and blind them.
+    private void TickBlasts(BossFight fight)
+    {
+        foreach (var (blast, x, y, facingRight) in fight.BlastsDue())
+            foreach (var p in _tickPlayers)
+                if (p.map == fight.Map && blast.Reaches(MinionKit.Seen(BoxOf(p.id, p.x, p.y), x, y, facingRight)))
+                    Events.Raise(new FixedHurtEvent(fight.Map, blast.Pct, p.id, Status: Random.Shared.Next(100) < blast.Prop ? blast.Status : null, NormalMob: blast.NormalMob));
+    }
+
+    // MobSkill 110 (a Boogie's cast): every summon of its fight in the box, the caster too, does more body damage for a while; the body and the arms do not
+    // (user 2026-12-25).
+    internal void PowerUp(Mob caster, MobPowerUp power)
+    {
+        var fight = _bossFights[caster.Map];
+        foreach (var m in _lives)
+            if (m.Map == caster.Map && m.Hp > 0 && fight.IsStatue(m.Uid)
+                && m.Overlaps(caster.X + power.LtX, caster.Y + power.LtY, caster.X + power.RbX, caster.Y + power.RbY))
+            {
+                m.PowerPct = power.Pct;
+                m.PowerMs = power.Ms;
+                Events.Raise(new MobPowerEvent(m.Uid, power.Ms, m == caster));
+            }
     }
 
     // Stage 3 came during a charge: the body lets it go.
@@ -1669,6 +1698,7 @@ public sealed class MobWorld
             if (fight.IsStatue(m.Uid))
             {
                 fight.RemoveStatue(m.Uid); // a slain statue stays slain: the next attack2 summon brings fresh ones (repeatable, not one-shot)
+                if (_assets.Minion(m.MobId).Blast is { } blast) fight.AddBlast(blast, m.X, m.Y, m.FacingRight); // the Pachu's blow, as it dies
                 var stats = _assets.Mob(m.MobId);
                 for (int i = 0; i < stats.ReviveCount; i++) PlantStatue(fight, stats.Revive, m.X, m.Y); // WZ info/revive: it splits where it died
                 return;

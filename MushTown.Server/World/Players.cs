@@ -13,6 +13,7 @@ public sealed class PlayerPos : Component
     public bool Facing;
     public bool Dead; // from the Died message to the Revived one: what follows its owner (Ifrit) hides
     public bool Invincible; // its last State: no Zakum arm takes him
+    public bool Prone; // its last State: the hit box is the prone one (CharaBox)
     public string? Name; // the character name the client sent; a local world's player has none
 }
 
@@ -95,6 +96,10 @@ public sealed class Players : Component
     public void SetInvincible(int id, bool invincible) => FindOrAdd(id).Invincible = invincible;
 
     public bool IsInvincible(int id) => Find(id) is { Invincible: true };
+
+    public void SetProne(int id, bool prone) => FindOrAdd(id).Prone = prone;
+
+    public bool IsProne(int id) => Find(id) is { Prone: true };
 
     public void SetName(int id, string name) => FindOrAdd(id).Name = name;
 

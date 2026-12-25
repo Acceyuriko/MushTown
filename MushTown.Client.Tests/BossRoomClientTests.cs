@@ -391,6 +391,119 @@ public sealed class BossRoomClientTests
         Assert.IsTrue(fighter.ReverseLeftMs <= Fighter.ReverseMs); // status resistance shortens it
     }
 
+    // T-20261224201227: the Punco's Poison takes 100 a second but never the last HP; the active invincibility blocks a bite, the passive second does not.
+    [TestMethod]
+    public void Poison_Takes100_ButNeverTheLastHp()
+    {
+        using var game = GameInTheFightRoom();
+        var combat = TestGame.Get<CombatSession>(game, "_combat");
+        TestGame.Call(game, "RefreshStats");
+        game.Chara!.Hp = 250;
+        TestGame.Call(game, "PoisonHurts");
+        Assert.AreEqual(150, game.Chara.Hp);
+        combat.Fighter.ReviveInvincibleMs = 2000;
+        TestGame.Call(game, "PoisonHurts");
+        Assert.AreEqual(150, game.Chara.Hp, "active invincibility");
+        combat.Fighter.ReviveInvincibleMs = 0;
+        combat.Hurt.Apply(game.Chara, 1); // the passive second
+        TestGame.Call(game, "PoisonHurts");
+        Assert.AreEqual(49, game.Chara.Hp);
+        TestGame.Call(game, "PoisonHurts");
+        TestGame.Call(game, "PoisonHurts");
+        Assert.AreEqual(1, game.Chara.Hp);
+        Assert.IsFalse(combat.Death.Dead);
+    }
+
+    // T-20261224201227: the single player world is told that he lies down, so its hurts are judged with the prone box.
+    [TestMethod]
+    public void LocalWorld_IsToldThatHeLiesDown()
+    {
+        using var game = GameInTheFightRoom();
+        var world = TestGame.Get<MapSession>(game, "_mapSession").Local!;
+        Assert.IsFalse(world.Players.IsProne(0));
+        TestGame.Get<PlayerMover>(game, "_mover").Action = "prone";
+        Tick(game);
+        Assert.IsTrue(world.Players.IsProne(0));
+    }
+
+    // T-20261224201227: the game's own step takes the poison's 100 once a second has run.
+    [TestMethod]
+    public void Poisoned_AnUpdateOfASecond_Takes100()
+    {
+        using var game = GameInTheFightRoom();
+        TestGame.Call(game, "LoadDollAssets", new List<int>()); // the frame step reads the body actions' times
+        TestGame.Call(game, "RefreshStats");
+        var fighter = TestGame.Get<CombatSession>(game, "_combat").Fighter;
+        game.Chara!.Hp = 250;
+        fighter.SetStatus(PlayerStatus.Poison, Fighter.PoisonMs);
+        TestGame.Call(game, "UpdateWorld", 1f, 1000f, default(Microsoft.Xna.Framework.Input.KeyboardState), false);
+        Assert.AreEqual(150, game.Chara.Hp);
+    }
+
+    // The Pachu's blow blinds for 3 s whatever the status resistance (WZ ignoreResist), and the State's second byte tells the others whose hit plays on him.
+    [TestMethod]
+    public void Blind_IgnoresResistance_AndTheStateSaysIt()
+    {
+        using var game = GameInTheFightRoom();
+        var fighter = TestGame.Get<CombatSession>(game, "_combat").Fighter;
+        byte More() => (byte)typeof(MushTownGame).GetProperty("OwnStateMore", BindingFlags.NonPublic | BindingFlags.Instance)!.GetValue(game)!;
+        TestGame.Call(game, "RefreshStats");
+        game.Chara!.Hp = (long)TestGame.Call(game, "MaxHpNow")!;
+        Assert.AreEqual(0, More());
+
+        TestGame.Call(game, "ApplyFixedHurt", new FixedHurtEvent(Battle, 10, Status: PlayerStatus.Blind, NormalMob: 8800116));
+        Assert.AreEqual((float)Fighter.BlindMs, fighter.BlindLeftMs);
+        Assert.AreEqual((byte)(Net.StateBlind | 4 << Net.StateHitShift), More());
+
+        foreach (var picture in TestGame.Get<List<AreaWarningArt>>(game, "_areaWarnings")) picture.Update(1f);
+        TestGame.Call(game, "CollectDeadAreaWarnings");
+        Assert.AreEqual(Net.StateBlind, More(), "the hit picture is over");
+
+        fighter.SetStatus(PlayerStatus.Poison, Fighter.PoisonMs);
+        Assert.AreEqual((byte)(Net.StateBlind | Net.StatePoison), More());
+    }
+
+    // A teammate a summon hit shows its picture here, once per hit; his State's statuses are drawn on him.
+    [TestMethod]
+    public void Peer_HitBySummon_PlaysItsPictureOnce()
+    {
+        using var game = GameInTheFightRoom();
+        var pictures = TestGame.Get<List<AreaWarningArt>>(game, "_areaWarnings");
+        int before = pictures.Count;
+        void State(int hit, bool blinded = false) => TestGame.Call(game, "ApplyRemote",
+            new RemoteEvent(false, 7, Battle, 100, 86, Net.ActStand, 0, true, Poisoned: true, Blinded: blinded, MinionHit: hit));
+
+        State(8800114);
+        State(8800114);
+        Assert.AreEqual(before + 1, pictures.Count);
+        Assert.AreEqual((100f, 86f), pictures[^1].Place, "at his feet");
+        State(0, blinded: true);
+        State(8800114, blinded: true);
+        Assert.AreEqual(before + 2, pictures.Count, "a new hit");
+
+        var peer = ((System.Collections.IDictionary)typeof(MushTownGame).GetField("_remotes", BindingFlags.NonPublic | BindingFlags.Instance)!.GetValue(game)!)[7];
+        var art = (PeerArt)peer!;
+        Assert.IsTrue(art.Poisoned && art.BlindSince != null);
+    }
+
+    // The power-up on this screen: the icon's time on the mob, and on the caster the effect.
+    [TestMethod]
+    public void MobPower_MarksTheMob_AndPlaysTheCastersEffect()
+    {
+        using var game = GameInTheFightRoom();
+        TestGame.Call(game, "PoseFightExtra", 900090, 8800112, 0, 86);
+        var mob = TestGame.Get<Dictionary<int, MobArt>>(game, "_mobs")[900090];
+        var pictures = TestGame.Get<List<AreaWarningArt>>(game, "_areaWarnings");
+        int before = pictures.Count;
+
+        TestGame.Call(game, "ApplyMobPower", new MobPowerEvent(900090, 30000, false));
+        Assert.AreEqual((30000f, before), (mob.PowerLeftMs, pictures.Count));
+        TestGame.Call(game, "ApplyMobPower", new MobPowerEvent(900090, 30000, true));
+        Assert.AreEqual(before + 1, pictures.Count);
+        TestGame.Call(game, "ApplyMobPower", new MobPowerEvent(123456, 30000, true)); // a mob of another map: nothing
+        Assert.AreEqual(before + 1, pictures.Count);
+    }
+
     // Reversed (the Opachu): the Right key walks him left.
     [TestMethod]
     public void Reverse_SwapsTheLeftAndRightKeys()

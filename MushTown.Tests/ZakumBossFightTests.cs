@@ -876,11 +876,11 @@ public sealed class ZakumBossFightTests
         Assert.AreEqual(seenFrom, (shortSighted.X, shortSighted.Y), "400 px off, chase range 100");
         for (int id = 8800112; id <= 8800115; id++)
             Assert.IsTrue(world.Lives.Where(m => m.MobId == id && m != stunned && m != bound && m != shortSighted)
-                .All(m => Math.Abs(m.X - 400) <= 100 && m.Y >= -59 && m.Y <= -19), $"{id} is about him up on the ledge");
+                .All(m => Math.Abs(m.X - 400) <= 115 && m.Y >= -59 && m.Y <= -19), $"{id} is about him up on the ledge");
         foreach (var boogie in world.Lives.Where(m => m.MobId == 8800111))
         {
             Assert.AreEqual(86f, boogie.Y, "the Boogie stays on the floor");
-            Assert.AreEqual(400f, boogie.X, 100f, "about the living player, not the dead one"); // these stand-ins have no WZ box: a boss's 60 px and up to 40 more
+            Assert.AreEqual(400f, boogie.X, 115f, "about the living player, not the dead one"); // these stand-ins have no WZ box: a boss's 60 px, half his box and up to 40 more
         }
     }
 
@@ -910,7 +910,7 @@ public sealed class ZakumBossFightTests
         foreach (var m in flyers)
         {
             var seen = places[m.Uid]; // the Boogie's stay at y == py: it only goes left and right
-            Assert.IsTrue(seen.All(p => Math.Abs(p.X - px) <= 100 && p.Y <= py && p.Y >= py - 40), $"{m.MobId} stays near him");
+            Assert.IsTrue(seen.All(p => Math.Abs(p.X - px) <= 115 && p.Y <= py && p.Y >= py - 40), $"{m.MobId} stays near him");
             Assert.IsTrue(seen.Any(p => p.X - px <= -40) && seen.Any(p => p.X - px >= 40), $"{m.MobId} goes to and fro past him");
             Assert.IsTrue(seen.Distinct().Count() > 10, $"{m.MobId} moves about");
             Assert.IsTrue(seen.Zip(seen.Skip(1)).All(p => p.First != p.Second), $"{m.MobId} never stands still");
@@ -951,7 +951,7 @@ public sealed class ZakumBossFightTests
         float x = body.X, y = body.Y;
         var players = new List<(int id, int map, float x, float y)>
         {
-            (1, Battle, x + 700, y), (2, Battle, x - 701, y), (3, Battle, x, y - 801), (4, Battle, x - 700, y - 800), (5, 1, x, y),
+            (1, Battle, x + 714, y), (2, Battle, x - 715, y), (3, Battle, x, y - 801), (4, Battle, x - 700, y - 800), (5, 1, x, y),
         };
         for (int id = 8800103; id <= 8800110; id++)
             KillAt(world, world.Lives.Single(m => m.MobId == id));
@@ -1711,18 +1711,19 @@ public sealed class ZakumBossFightTests
         }
     }
 
-    // The box is WZ MobSkill 176/25 lt(-83,-180) rb(80,26) around the circle on the ground: a plain jump (75 px) stays inside, only higher than 180 px is out.
+    // The box is WZ MobSkill 176/25 lt(-83,-180) rb(80,26) around the circle on the ground, met by the character's box (29 x 50 over his feet): a plain jump (75 px)
+    // stays inside, only feet higher than 180 px are out.
     [TestMethod]
-    [DataRow(-83, 0, true)]
-    [DataRow(-84, 0, false)]
-    [DataRow(80, 0, true)]
-    [DataRow(81, 0, false)]
+    [DataRow(-97, 0, true)]
+    [DataRow(-98, 0, false)]
+    [DataRow(94, 0, true)]
+    [DataRow(95, 0, false)]
     [DataRow(0, -75, true)]
     [DataRow(0, -180, true)]
     [DataRow(0, -181, false)]
-    [DataRow(0, 26, true)]
-    [DataRow(0, 27, false)]
-    public void Slam_Box(int dx, int dy, bool inside) => Assert.AreEqual(inside, BossFight.InSlamBox(-465, 86, -465 + dx, 86 + dy));
+    [DataRow(0, 76, true)]
+    [DataRow(0, 77, false)]
+    public void Slam_Box(int dx, int dy, bool inside) => Assert.AreEqual(inside, BossFight.InSlamBox(-465, 86, CharaBox.At(-465 + dx, 86 + dy)));
 
     // The world: it starts the waves itself (the arms' skill1), and at the landing only the players in a circle are told; one jumped high above it and one apart are not.
     [TestMethod]
@@ -1875,16 +1876,18 @@ public sealed class ZakumBossFightTests
     public void ClapAndFlameBoxes()
     {
         CollectionAssert.AreEqual(new[] { -198f, -113f, -19f }, new[] { BossFight.ClapRowY(4), BossFight.ClapRowY(5), BossFight.ClapRowY(6) });
-        Assert.IsTrue(BossFight.InClapBox(-10, -198, -550, -198) && BossFight.InClapBox(-10, -198, 554, -201), "both sides, the upper right platform too");
-        Assert.IsTrue(BossFight.InClapBox(-10, -113, 589, -113), "the far end of the right middle platform");
-        Assert.IsTrue(BossFight.InClapBox(-10, -113, -400, -173));
-        Assert.IsFalse(BossFight.InClapBox(-10, -113, -400, -174), "above the box");
-        Assert.IsFalse(BossFight.InClapBox(-10, -113, -400, -112), "under the floor of the row");
-        Assert.IsFalse(BossFight.InClapBox(-10, -113, -611, -113));
-        Assert.IsTrue(BossFight.InFlameBox(-60, 86, -550, 86) && BossFight.InFlameBox(-60, 86, 590, 86), "the whole floor");
-        Assert.IsTrue(BossFight.InFlameBox(-60, 86, 0, 13));
-        Assert.IsFalse(BossFight.InFlameBox(-60, 86, 0, 12), "jumped over it");
-        Assert.IsFalse(BossFight.InFlameBox(-60, 86, 400, -19), "the lowest platform is clear of it");
+        Assert.IsTrue(BossFight.InClapBox(-10, -198, CharaBox.At(-550, -198)) && BossFight.InClapBox(-10, -198, CharaBox.At(554, -201)), "both sides, the upper right platform too");
+        Assert.IsTrue(BossFight.InClapBox(-10, -113, CharaBox.At(589, -113)), "the far end of the right middle platform");
+        Assert.IsTrue(BossFight.InClapBox(-10, -113, CharaBox.At(-400, -173)));
+        Assert.IsFalse(BossFight.InClapBox(-10, -113, CharaBox.At(-400, -174)), "above the box");
+        Assert.IsTrue(BossFight.InClapBox(-10, -113, CharaBox.At(-400, -63)), "his head still in the row");
+        Assert.IsFalse(BossFight.InClapBox(-10, -113, CharaBox.At(-400, -62)), "wholly under the row");
+        Assert.IsTrue(BossFight.InClapBox(-10, -113, CharaBox.At(-624, -113)), "the edge of his box");
+        Assert.IsFalse(BossFight.InClapBox(-10, -113, CharaBox.At(-625, -113)));
+        Assert.IsTrue(BossFight.InFlameBox(-60, 86, CharaBox.At(-550, 86)) && BossFight.InFlameBox(-60, 86, CharaBox.At(590, 86)), "the whole floor");
+        Assert.IsTrue(BossFight.InFlameBox(-60, 86, CharaBox.At(0, 13)));
+        Assert.IsFalse(BossFight.InFlameBox(-60, 86, CharaBox.At(0, 12)), "jumped over it");
+        Assert.IsFalse(BossFight.InFlameBox(-60, 86, CharaBox.At(400, -19)), "the lowest platform is clear of it");
     }
 
     // The flame burns everyone standing in it, every 0.1 s, and nobody on a platform; nothing once stage 1 is over.
@@ -1989,7 +1992,7 @@ public sealed class ZakumBossFightTests
         var steps = new List<(int At, BossFight.GrabStep Step)>();
         for (int at = 0; at < ms; at += 100)
         {
-            foreach (var step in fight.TickGrabs(living, invincible ?? (_ => false), bound ?? (_ => false), rng)) steps.Add((at, step));
+            foreach (var step in fight.TickGrabs(living.Select(p => (p.Id, CharaBox.At(p.X, p.Y))).ToList(), invincible ?? (_ => false), bound ?? (_ => false), rng)) steps.Add((at, step));
             fight.TickClock(100);
         }
         return steps;
@@ -1998,17 +2001,18 @@ public sealed class ZakumBossFightTests
     private static readonly List<(int Id, float X, float Y)> OneInTheBox = new() { (1, -230, 86), (2, -600, 86) };
 
     [TestMethod]
-    [DataRow(0, -334, 86, true)]
-    [DataRow(0, -335, 86, false)]
-    [DataRow(0, -124, 46, true)]
-    [DataRow(0, -123, 86, false)]
+    [DataRow(0, -348, 86, true)]
+    [DataRow(0, -349, 86, false)]
+    [DataRow(0, -110, 46, true)]
+    [DataRow(0, -109, 86, false)]
     [DataRow(0, -230, 45, false)]
-    [DataRow(0, -230, 87, false)]
-    [DataRow(4, 144, 86, true)]
-    [DataRow(4, 354, 46, true)]
-    [DataRow(4, 355, 86, false)]
+    [DataRow(0, -230, 136, true)]
+    [DataRow(0, -230, 137, false)]
+    [DataRow(4, 130, 86, true)]
+    [DataRow(4, 368, 46, true)]
+    [DataRow(4, 369, 86, false)]
     [DataRow(4, -230, 86, false)]
-    public void Grab_Box(int slot, int x, int y, bool inside) => Assert.AreEqual(inside, BossFight.InGrabBox(slot, 10, 86, x, y));
+    public void Grab_Box(int slot, int x, int y, bool inside) => Assert.AreEqual(inside, BossFight.InGrabBox(slot, 10, 86, CharaBox.At(x, y)));
 
     [TestMethod]
     public void Grab_CatchesAfterTheReachStarts_HoldsAndKillsAfter20s_ThenComesBack()
@@ -2192,9 +2196,9 @@ public sealed class ZakumBossFightTests
         Assert.AreEqual(new GrabEvent(Battle, 0, 1), grabs[^1]);
     }
 
-    // In the world: a slam of another arm hits the held one by his x alone (he hangs above its height); one off to the side is not hit.
+    // In the world: a slam of another arm judges the held one by his box like anyone (user 2026-12-24): at the hand's height it does not meet the circle's.
     [TestMethod]
-    public void World_TheHeldOneTakesASlam_ByHisXAlone()
+    public void World_TheHeldOneTakesASlam_ByHisBox()
     {
         using var assets = ZakumAssets();
         var (world, _) = ArrivedFight(assets);
@@ -2218,7 +2222,7 @@ public sealed class ZakumBossFightTests
         regen.Invoke(world, new object[] { fight, 7, 1 }); // the second arm: it slams, the holding one does not
         float circle = world.Lives.Single(m => m.Uid == fight.ArmUidOf(7)).X + BossFight.SlamCircleX(7);
         players[0] = (1, Battle, circle, -140); // in the hand's height, over the circle
-        players[1] = (2, Battle, circle, -140); // the same place, not held
+        players[1] = (2, Battle, circle, 86); // the control: on the floor under him
         world.Events.Take<FixedHurtEvent>().Count();
         var hurts = new List<FixedHurtEvent>();
         for (int i = 0; i < 80 && hurts.Count == 0; i++)
@@ -2226,12 +2230,12 @@ public sealed class ZakumBossFightTests
             world.Tick(100, players);
             hurts.AddRange(world.Events.Take<FixedHurtEvent>());
         }
-        CollectionAssert.AreEqual(new[] { new FixedHurtEvent(Battle, BossFight.SlamDamagePct, 1) }, hurts);
+        CollectionAssert.AreEqual(new[] { new FixedHurtEvent(Battle, BossFight.SlamDamagePct, 2) }, hurts);
     }
 
-    // The local world's player has id 0, which is also "no one" in a hand: nobody holds him, so a slam still reads his height.
+    // A slam reads the player's height too (the local world's player has id 0).
     [TestMethod]
-    public void World_ThePlayerWithIdZero_IsNotHeld_SlamReadsHisHeight()
+    public void World_ASlamReadsTheHeight()
     {
         using var assets = ZakumAssets();
         var (world, _) = ArrivedFight(assets);
@@ -2255,7 +2259,6 @@ public sealed class ZakumBossFightTests
             }
             return hurts;
         }
-        Assert.IsFalse(fight.Holds(0));
         Assert.AreEqual(0, Hurts(-140).Count, "up in the air over the circle");
         CollectionAssert.Contains(Hurts(86), new FixedHurtEvent(Battle, BossFight.SlamDamagePct, 0), "the control: on the floor he is hit");
     }
@@ -2268,22 +2271,35 @@ public sealed class ZakumBossFightTests
         while (d != null && !File.Exists(Path.Combine(d.FullName, "assets", "mobskill.json"))) d = d.Parent;
         if (d == null) Assert.Inconclusive("no exported assets above the test output: run `zakum` first");
         var server = new ServerAssets(Path.Combine(d!.FullName, "assets"));
-        MinionMove Of(int mob) => server.MinionMove(mob)!;
+        MinionMove Of(int mob) => server.Minion(mob).Moves[^1];
         (string, int, int, int, int, PlayerStatus?, int) Numbers(MinionMove m) => (m.Action, m.DurationMs, m.JudgeMs, m.CooldownMs, m.Pct, m.Status, m.Prop);
 
-        Assert.AreEqual(("attack1", 1600, 1060, 2600, 10, null, 0), Numbers(Of(8800113))); // the next one 1 s after the animation
+        Assert.AreEqual(("attack1", 1600, 1060, 2600, 10, PlayerStatus.Poison, 100), Numbers(Of(8800113))); // the next one 1 s after the animation
         Assert.AreEqual(("attack1", 1600, 1060, 2600, 10, PlayerStatus.Slow, 100), Numbers(Of(8800114)));
         Assert.AreEqual(("attack1", 1500, 600, 2500, 10, PlayerStatus.Reverse, 8), Numbers(Of(8800115)));
         Assert.AreEqual(("skill1", 900, 900, 60000, 0, PlayerStatus.Stun, 50), Numbers(Of(8800111)));
         Assert.AreEqual((8800113, 0), (Of(8800113).NormalMob, Of(8800111).NormalMob));
-        Assert.IsNull(server.MinionMove(8800112));
-        Assert.IsNull(server.MinionMove(8800116)); // the Pachu blows itself up: not this attack
+        Assert.AreEqual((1, 2), (server.Minion(8800113).Moves.Count, server.Minion(8800111).Moves.Count));
+        Assert.AreEqual(0, server.Minion(8800112).Moves.Count);
 
-        Assert.IsTrue(Of(8800113).Reaches(-29 - 280, -130));
-        Assert.IsFalse(Of(8800113).Reaches(-29 - 281, -130));
-        Assert.IsTrue(Of(8800114).Reaches(-58, -145 + 280));
-        Assert.IsTrue(Of(8800111).Reaches(300, -120));
-        Assert.IsFalse(Of(8800111).Reaches(0, 121));
+        var power = server.Minion(8800111).Moves[0]; // MobSkill 110/1, before the stun in WZ list order
+        Assert.AreEqual(("skill1", 900, 900, 10000, new MobPowerUp(-300, -200, 300, 200, 115, 30000)), (power.Action, power.DurationMs, power.JudgeMs, power.CooldownMs, power.Power));
+        Assert.IsNull(power.Reaches);
+
+        var pachu = server.Minion(8800116);
+        var blast = pachu.Blast!;
+        Assert.AreEqual(0, pachu.Moves.Count, "nothing while it lives");
+        Assert.AreEqual((20000L, 480, 10, 8800116, PlayerStatus.Blind, 100), (blast.Hp, blast.JudgeMs, blast.Pct, blast.NormalMob, blast.Status, blast.Prop));
+        Assert.IsTrue(blast.Reaches(CharaBox.At(-124, 0)) && blast.Reaches(CharaBox.At(134, 0)) && blast.Reaches(CharaBox.At(0, 66)));
+        Assert.IsFalse(blast.Reaches(CharaBox.At(-125, 0)) || blast.Reaches(CharaBox.At(135, 0)) || blast.Reaches(CharaBox.At(0, 67)) || blast.Reaches(CharaBox.At(0, -121)));
+
+        var punco = Of(8800113).Reaches!; // the circle: the box's nearest point counts
+        Assert.IsTrue(punco(CharaBox.At(-29 - 280 - 14.5f, -130 + 25)));
+        Assert.IsFalse(punco(CharaBox.At(-29 - 281 - 14.5f, -130 + 25)));
+        Assert.IsTrue(Of(8800114).Reaches!(CharaBox.At(-58, -145 + 280 + 50)));
+        Assert.IsFalse(Of(8800114).Reaches!(CharaBox.At(-58, -145 + 281 + 50)));
+        Assert.IsTrue(Of(8800111).Reaches!(CharaBox.At(314, -120)));
+        Assert.IsFalse(Of(8800111).Reaches!(CharaBox.At(315, -120)));
     }
 
     // The Zakum set with the Cuzco's and the Boogie's attacks (the WZ numbers; the Boogie's chance raised to 100 so the stun is sure).
@@ -2398,6 +2414,86 @@ public sealed class ZakumBossFightTests
         Assert.AreEqual(0, hits.Count(h => h.Event.NormalMob == 8800114));
     }
 
+    // MobSkill 110 (T-20261224201227): the Boogie's first cast, over lt(-300,-200) rb(300,200) round it, every 10 s: those mobs do 115% of their body damage for 30 s.
+    [TestMethod]
+    public void Minions_TheBoogiePowersUp_BodyDamageOfTheMobsInRange_For30s()
+    {
+        using var assets = MinionAssets();
+        File.WriteAllText(Path.Combine(assets.Dir, "mob", "8800111.json"),
+            """{"MobId":8800111,"MaxHp":1000000000,"Boss":true,"Speed":100,"Touch":1000,"Skills":[{"Skill":110,"Level":1,"Action":1}],"Actions":[{"Name":"stand","Frames":[{"Image":"","Delay":880}]},{"Name":"skill1","Frames":[{"Image":"","Delay":900}]}]}""");
+        File.WriteAllText(Path.Combine(assets.Dir, "mobskill.json"),
+            """{"Skills":[{"SkillId":110,"Level":1,"Interval":10,"Time":30,"X":115,"LtX":-300,"LtY":-200,"RbX":300,"RbY":200},{"SkillId":126,"Level":18,"Time":4,"Prop":100}]}""");
+        var (world, players) = MinionFight(assets);
+        var boogies = world.Lives.Where(m => m.MobId == 8800111).ToList();
+        var far = world.Lives.First(m => m.MobId == 8800112);
+        var near = world.Lives.Last(m => m.MobId == 8800112); // one whose body hurts
+        foreach (var m in world.Lives.Where(m => m.MobId is >= 8800111 and <= 8800115)) { m.Touch = 1000; (m.X, m.Y) = (players[0].x, players[0].y); }
+        far.X += 2000;
+        world.Events.Take<MobPowerEvent>();
+        var events = new List<MobPowerEvent>();
+        void Ticks(int n)
+        {
+            for (int i = 0; i < n; i++)
+            {
+                world.Tick(100, players);
+                events.AddRange(world.Events.Take<MobPowerEvent>().Cast<MobPowerEvent>());
+            }
+        }
+
+        Ticks(9);
+        Assert.AreEqual(0, events.Count, "as skill1 ends, not before");
+        Ticks(1);
+        Assert.AreEqual((1150L, 1000L), (near.BodyDamage, far.BodyDamage));
+        Assert.IsTrue(boogies.All(b => b.BodyDamage == 1150), "itself too");
+        Assert.IsTrue(events.Any(e => e.Uid == near.Uid && e is { Ms: 30000, Cast: false }));
+        Assert.IsTrue(events.Any(e => e.Uid == boogies[0].Uid && e.Cast));
+        Assert.IsFalse(events.Any(e => e.Uid == far.Uid));
+        var bosses = world.Lives.Where(m => m.MobId is >= 8800102 and <= 8800110).ToList(); // the body and the arms stand in the box: not summons
+        Assert.IsTrue(bosses.Any(m => m.MobId == 8800102) && bosses.Any(m => m.MobId != 8800102));
+        Assert.IsTrue(bosses.All(m => m.PowerMs == 0 && events.All(e => e.Uid != m.Uid)), "no power and no icon for them");
+        near.TouchMs = 0;
+        (near.X, near.Y) = (players[0].x, players[0].y);
+        Assert.IsTrue(world.Tick(100, players).Hurts.Any(h => h.Uid == near.Uid && h.Damage == 1150), "its touch takes 115%");
+
+        events.Clear();
+        Ticks(101); // the next cast, 10 s after the first began
+        Assert.IsTrue(events.Any(e => e.Uid == near.Uid));
+        for (int i = 0; i < 300; i++) // the Boogies killed as they come (the next charge brings more): no new cast
+        {
+            foreach (var boogie in world.Lives.Where(m => m.MobId == 8800111).ToList()) KillAt(world, boogie);
+            Ticks(1);
+        }
+        Assert.AreEqual(1000L, near.BodyDamage, "30 s after the last cast");
+    }
+
+    // The Pachu (T-20261224201227): at WZ selfDestruction.hp 20000 it dies, and 480 ms later takes 10% and blinds the players in lt(-110,-120) rb(120,16).
+    [TestMethod]
+    public void Pachu_DiesUnder20000_AndItsBlowBlindsThoseInTheBox()
+    {
+        using var assets = MinionAssets();
+        File.WriteAllText(Path.Combine(assets.Dir, "mob", "8800116.json"),
+            """{"MobId":8800116,"MaxHp":1000000000,"Boss":true,"Speed":100,"SelfDestruction":{"Action":1,"Hp":20000},"Attacks":[{"Index":0,"Action":1,"FixDamR":10,"Disease":136,"Level":9,"AttackAfter":480,"Range":{"LtX":-110,"LtY":-120,"RbX":120,"RbY":16}}],"Actions":[]}""");
+        File.WriteAllText(Path.Combine(assets.Dir, "mobskill.json"),
+            """{"Skills":[{"SkillId":123,"Level":1,"Interval":60,"Time":3,"Prop":100,"LtX":-300,"LtY":-120,"RbX":300,"RbY":120},{"SkillId":126,"Level":18,"Time":4,"Prop":100},{"SkillId":136,"Level":9,"Time":3,"Prop":100}]}""");
+        var (world, players) = MinionFight(assets);
+        KillAt(world, world.Lives.First(m => m.MobId == 8800115));
+        var pachu = world.Lives.First(m => m.MobId == 8800116);
+        float x = pachu.X, y = pachu.Y;
+        players = new() { (1, Battle, x - 124, y), (2, Battle, x + 134, y), (3, Battle, x - 125, y), (4, Battle, x + 135, y) };
+        world.Events.Take<FixedHurtEvent>();
+        KillAt(world, pachu, 20001); // one swing takes it under 20000: that is its death
+        Assert.IsFalse(world.Lives.Any(m => m.Uid == pachu.Uid));
+
+        var hits = new List<(int At, FixedHurtEvent Event)>();
+        for (int at = 100; at <= 1000; at += 100)
+        {
+            world.Tick(100, players);
+            hits.AddRange(world.Events.Take<FixedHurtEvent>().Cast<FixedHurtEvent>().Where(h => h.NormalMob == 8800116).Select(h => (at, h)));
+        }
+        var blow = (int id) => (500, new FixedHurtEvent(Battle, 10, id, Status: PlayerStatus.Blind, NormalMob: 8800116));
+        CollectionAssert.AreEqual(new[] { blow(1), blow(2) }, hits);
+    }
+
     // The floor and one side platform (layer 5), for the drops (T-20261222214403).
     private const string Ledge = """[{"X1":-1000,"Y1":86,"X2":1000,"Y2":86,"Layer":0},{"X1":300,"Y1":-19,"X2":589,"Y2":-19,"Layer":5}]""";
 
@@ -2507,9 +2603,9 @@ public sealed class ZakumBossFightTests
     // body and all eight arms share one origin, so a swing there reaches
     // every one of them; park the others far away for the swing and put them
     // back before any Tick sees it, so only the target is hit.
-    private static MobWorld.Hit KillAt(MobWorld world, Mob target)
+    private static MobWorld.Hit KillAt(MobWorld world, Mob target, long hp = 1)
     {
-        target.Hp = 1;
+        target.Hp = hp;
         var others = world.Lives.Where(m => m.Uid != target.Uid).Select(m => (m, m.X)).ToList();
         foreach (var (m, _) in others) m.X = 100000;
         try
@@ -2710,25 +2806,26 @@ public sealed class ZakumBossFightTests
     }
 
     [TestMethod]
-    [DataRow(-170, 0, true)]
-    [DataRow(-171, 0, false)]
-    [DataRow(154, 0, true)]
-    [DataRow(155, 0, false)]
+    [DataRow(-184, 0, true)]
+    [DataRow(-185, 0, false)]
+    [DataRow(168, 0, true)]
+    [DataRow(169, 0, false)]
     [DataRow(0, -218, true)]
     [DataRow(0, -219, false)]
-    [DataRow(0, 1, false)]
-    public void Body_SlamBox(int dx, int dy, bool inside) => Assert.AreEqual(inside, BossFight.InBodySlamBox(10, 86, 10 + dx, 86 + dy));
+    [DataRow(0, 50, true)]
+    [DataRow(0, 51, false)]
+    public void Body_SlamBox(int dx, int dy, bool inside) => Assert.AreEqual(inside, BossFight.InBodySlamBox(10, 86, CharaBox.At(10 + dx, 86 + dy)));
 
     [TestMethod]
-    [DataRow(-67, 0, true)]
-    [DataRow(-68, 0, false)]
-    [DataRow(59, 0, true)]
-    [DataRow(60, 0, false)]
+    [DataRow(-81, 0, true)]
+    [DataRow(-82, 0, false)]
+    [DataRow(73, 0, true)]
+    [DataRow(74, 0, false)]
     [DataRow(0, -85, true)]
     [DataRow(0, -86, false)]
-    [DataRow(0, 4, true)]
-    [DataRow(0, 5, false)]
-    public void Body_RockBox(int dx, int dy, bool inside) => Assert.AreEqual(inside, BossFight.InRockBox(10, 86, 10 + dx, 86 + dy));
+    [DataRow(0, 54, true)]
+    [DataRow(0, 55, false)]
+    public void Body_RockBox(int dx, int dy, bool inside) => Assert.AreEqual(inside, BossFight.InRockBox(10, 86, CharaBox.At(10 + dx, 86 + dy)));
 
     // Stage 3 in the world, the body at x 10 on the floor.
     private static (MobWorld world, Mob body) Stage3World(TempAssets assets)

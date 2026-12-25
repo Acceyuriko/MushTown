@@ -339,6 +339,7 @@ public partial class MushTownGame
         if (_shot.Screen == null && shotName == "drop-z") PoseDropZ();
         if (_shot.Screen == null && shotName.StartsWith("zakum-drop-", StringComparison.Ordinal)) PoseZakumDrops(shotName);
         if (_shot.Status is { } status) PoseStatus(status);
+        if (_shot.MinionHit != 0) PoseMinionHit(_shot.MinionHit);
         if (_shot.PotionCd > 0)
         {
             if (PotionCooldownMs == 0) throw new InvalidDataException($"--potioncd: map {_mapSession.Id} has no potion cooldown (--map 280030000)");
@@ -348,16 +349,60 @@ public partial class MushTownGame
         SnapCamera();
     }
 
-    // --status: the status goes on through ApplyPlayerStatus; --peer: another player 150 px to the left has the other one, from his State.
+    // --status: the status goes on through ApplyPlayerStatus; --peer: another player 150 px to the left has the other one, from his State. --ms ages the Blind
+    // picture (its cloth comes down).
     private void PoseStatus(PlayerStatus status)
     {
         _save ??= new SaveData();
         var chara = _save.Slots[_slot] ??= DemoChara();
         ApplyPlayerStatus(status);
+        int ms = _shot.SpineMs ?? 0;
+        if (status == PlayerStatus.Blind) _combat.Fighter.Tick(ms);
         if (!_shot.Peer) return;
         ApplyRemote(new RemoteEvent(false, 2, _mapSession.Id, _mover.X - 150, _mover.Y, Net.ActionCode("stand1"), 0, true,
-            Stunned: status == PlayerStatus.Slow, Slowed: status == PlayerStatus.Stun, Reversed: status == PlayerStatus.Reverse));
+            Stunned: status == PlayerStatus.Slow, Slowed: status == PlayerStatus.Stun, Reversed: status == PlayerStatus.Reverse,
+            Poisoned: status == PlayerStatus.Poison, Blinded: status == PlayerStatus.Blind));
+        if (status == PlayerStatus.Blind) _remotes[2].BlindSince -= ms;
         _remotes[2].SetAppearance(new AppearanceEvent(2, chara.Skin, chara.Hair, chara.Face, chara.CashWorn?.ToArray() ?? [], chara.WornIds().ToArray()));
+    }
+
+    // --minionhit <8800113..8800116> (T-20261224201227): that summon's hit, --ms after it: through the real handler on our character (damage, its status, its
+    // picture), or with --peer on another player 150 px to the left, from his State.
+    private void PoseMinionHit(int mob)
+    {
+        _save ??= new SaveData();
+        var chara = _save.Slots[_slot] ??= DemoChara();
+        var status = mob switch { 8800113 => PlayerStatus.Poison, 8800114 => PlayerStatus.Slow, 8800115 => PlayerStatus.Reverse, _ => PlayerStatus.Blind };
+        int ms = _shot.SpineMs ?? 0;
+        if (_shot.Peer)
+        {
+            ApplyRemote(new RemoteEvent(false, 2, _mapSession.Id, _mover.X - 150, _mover.Y, Net.ActionCode("stand1"), 0, true,
+                Slowed: status == PlayerStatus.Slow, Reversed: status == PlayerStatus.Reverse, Poisoned: status == PlayerStatus.Poison,
+                Blinded: status == PlayerStatus.Blind, MinionHit: mob));
+            if (status == PlayerStatus.Blind) _remotes[2].BlindSince -= ms;
+            _remotes[2].SetAppearance(new AppearanceEvent(2, chara.Skin, chara.Hair, chara.Face, chara.CashWorn?.ToArray() ?? [], chara.WornIds().ToArray()));
+        }
+        else
+        {
+            RefreshStats();
+            chara.Hp = MaxHpNow();
+            ApplyFixedHurt(new FixedHurtEvent(_mapSession.Id, 10, Status: status, NormalMob: mob));
+            _combat.Fighter.Tick(ms);
+            Console.WriteLine($"minionhit {mob}: hp {chara.Hp} of {MaxHpNow()}");
+        }
+        for (int left = ms; left > 0; left -= 16)
+            foreach (var a in _areaWarnings) a.Update(Math.Min(16, left) / 1000f);
+        CollectDeadAreaWarnings();
+    }
+
+    // --mobpower (with --bossstatues; T-20261224201227): the two Boogies' MobSkill 110 on the ten statues, --ms after it: its effect on the Boogies, the icon on all.
+    private void PoseMobPower(int ms)
+    {
+        for (int i = 0; i < 10; i++) ApplyMobPower(new MobPowerEvent(900020 + i, 30000, i < 2));
+        for (int left = ms; left > 0; left -= 16)
+            foreach (var a in _areaWarnings) a.Update(Math.Min(16, left) / 1000f);
+        CollectDeadAreaWarnings();
+        Console.WriteLine($"mobpower at {ms} ms: {_areaWarnings.Count} effects");
     }
 
     // zakum-drop-up / zakum-drop-fall (with --map 280030000; T-20261222214403): two drops on side platforms and one on the
@@ -1068,6 +1113,7 @@ public partial class MushTownGame
             foreach (int x in warn.Xs) ApplyAreaWarning(new AreaWarningEvent(uid, warn.Action, x, atBoss.Y));
         int ms = _shot.SpineMs ?? 0;
         if (ms > 0) m.Update(ms / 1000f);
+        if (_shot.MobPower) PoseMobPower(ms);
         if (_shot.BossWarn is { } shown)
         {
             foreach (var a in _areaWarnings) a.Update(ms / 1000f);
@@ -1151,8 +1197,8 @@ public partial class MushTownGame
             Console.WriteLine($"armact {m.Mob}: {action} at {_shot.SpineMs ?? 0} ms, action {m.Action}, effect {(m.EffectName == null ? "none" : $"{m.EffectName} {m.Effect!.AnimationName} at {m.Effect.Time * 1000:F0} ms")}");
             bool slam = action == "skill1";
             if ((_shot.SpineMs ?? 0) < (slam ? BossFight.SlamHitMs : BossFight.ClapHitMs)) continue;
-            if (!(slam ? BossFight.InSlamBox(m.X + BossFight.SlamCircleX(arm - 1), m.Y, _mover.X, _mover.Y)
-                    : BossFight.InClapBox(m.X, BossFight.ClapRowY(arm - 1), _mover.X, _mover.Y))) continue;
+            var who = CharaBox.At(_mover.X, _mover.Y, _mover.Action == "prone");
+            if (!(slam ? BossFight.InSlamBox(m.X + BossFight.SlamCircleX(arm - 1), m.Y, who) : BossFight.InClapBox(m.X, BossFight.ClapRowY(arm - 1), who))) continue;
             ApplyFixedHurt(new FixedHurtEvent(_mapSession.Id, slam ? BossFight.SlamDamagePct : BossFight.ClapDamagePct));
             Console.WriteLine($"{(slam ? "slam: in the circle" : "clap: in the row")} of {m.Mob} at {_mover.X:F0},{_mover.Y:F0}: hp {_save!.Slots[_slot]!.Hp}, dead {_combat.Death.Dead}");
         }
@@ -1197,7 +1243,7 @@ public partial class MushTownGame
         _mapSession.SetPlatforms(!_shot.BossFlame2);
         var flame = _mobs[900060];
         Console.WriteLine($"bossflame {mobId}: at -60,{flame.Y:F0}, platforms {(_shot.BossFlame2 ? "hidden" : "shown")}");
-        if (_shot.BossFlame && _shot.At != null && BossFight.InFlameBox(flame.X, flame.Y, _mover.X, _mover.Y)) // --at in the fire: from full HP, burnt once (T-20261222220528)
+        if (_shot.BossFlame && _shot.At != null && BossFight.InFlameBox(flame.X, flame.Y, CharaBox.At(_mover.X, _mover.Y, _mover.Action == "prone"))) // --at in the fire: from full HP, burnt once (T-20261222220528)
         {
             Chara!.Hp = MaxHpNow();
             ApplyHurt(flame.Data.Touch, 900060, mobId);
@@ -1256,6 +1302,7 @@ public partial class MushTownGame
     {
         var world = _mapSession.Local!; // StartLocalWorld just built it
         var players = new List<(int id, int map, float x, float y)> { (0, _mapSession.Id, _mover.X, _mover.Y) };
+        world.Players.SetProne(0, _mover.Action == "prone");
         var ev = world.Tick(ms, players);
         world.DiscardChangeQueues(); // a shot reads stacks and DoT icons from the world, so the queues are not sent anywhere
         if (showStrikes)

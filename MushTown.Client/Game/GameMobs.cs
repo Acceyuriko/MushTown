@@ -103,12 +103,34 @@ public partial class MushTownGame
         }
     }
 
-    // A summon's attack hit our character: its picture (WZ attack1/info/hit) at his feet, fading out.
-    private void ShowMinionHit(int mob)
+    // A summon's attack hit a character standing at feet(): its picture (WZ attack1/info/hit) there, fading out (the Pachu's has no WZ a0/a1: it stays solid).
+    private AreaWarningArt ShowMinionHit(int mob, Func<(float X, float Y)> feet) =>
+        PlayPicture(new AreaWarningArt { Frames = EffectFrames($"minionhit{mob}"), Follow = feet, FadesOut = mob != 8800116 });
+
+    private AreaWarningArt PlayPicture(AreaWarningArt art)
     {
         var o = new GameObject();
-        _areaWarnings.Add(o.Add(new AreaWarningArt { Frames = EffectFrames($"minionhit{mob}"), Follow = () => (_mover.X, _mover.Y), FadesOut = true }));
+        o.Add(art);
+        _areaWarnings.Add(art);
         _world.AddChild(o);
+        return art;
+    }
+
+    // A mob does more body damage for a while (MobPowerEvent, MobSkill 110): the icon over its head for that time, and on the one that cast it the effect round its
+    // body (both anchors are inferred from WZ pos 2 and 3). A mob of another map is not here.
+    private void ApplyMobPower(MobPowerEvent e)
+    {
+        if (!_mobs.TryGetValue(e.Uid, out var m)) return;
+        m.PowerLeftMs = e.Ms;
+        if (e.Cast) PlayPicture(new AreaWarningArt { Frames = EffectFrames("powerup"), Follow = () => (m.X, m.Y - m.BodyHeight / 2), FadesLast = true });
+    }
+
+    private void DrawMobPower(MobArt m)
+    {
+        if (m.PowerLeftMs <= 0 || m.Hp <= 0) return;
+        var icon = EffectFrames("powerupicon")[0];
+        var (x, y) = m.Head;
+        DrawTexture(icon.Image, (int)Math.Floor(x) - icon.OriginX, (int)Math.Floor(y) - icon.OriginY, false);
     }
 
     private void DrawMobOverlay(int uid, MobArt m)
@@ -781,7 +803,7 @@ public partial class MushTownGame
     {
         var frame = a.Frames[a.Frame];
         var (x, y) = a.Place;
-        var tint = a.FadesOut ? Color.White * Math.Clamp(1f - a.Timer / frame.Delay, 0f, 1f) : Color.White;
+        var tint = a.FadesOut || a.FadesLast && a.Frame == a.Frames.Count - 1 ? Color.White * Math.Clamp(1f - a.Timer / frame.Delay, 0f, 1f) : Color.White;
         DrawTexture(frame.Image, (int)Math.Floor(x) - frame.OriginX, (int)Math.Floor(y) - frame.OriginY, false, tint: tint);
     }
 

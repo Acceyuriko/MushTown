@@ -25,9 +25,12 @@ public sealed class PeerArt : Component
     public byte Frame;
     public bool FacingRight;
     public bool Faded; // drawn see-through (the State flag: Ethereal Form)
-    public bool Stunned; // the State flags of the three head animations
+    public bool Stunned; // the State flags of the status animations
     public bool Slowed;
     public bool Reversed;
+    public bool Poisoned;
+    public double? BlindSince; // TimeMs when the State first said he is blind (the cloth plays from then; null: he is not)
+    public int MinionHit; // the State's summon whose hit picture plays on him (0: none)
     public bool Blasted; // the State flag of the explosion's hit on him
     public int Skin;
     public int Hair = ItemData.DefaultHair;

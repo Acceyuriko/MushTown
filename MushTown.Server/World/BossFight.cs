@@ -161,8 +161,7 @@ public sealed class BossFight
 
     public static float SlamCircleX(int slot) => SlamCircleXs[slot];
 
-    public static bool InSlamBox(float circleX, float groundY, float x, float y) =>
-        x >= circleX - 83 && x <= circleX + 80 && y >= groundY - 180 && y <= groundY + 26;
+    public static bool InSlamBox(float circleX, float groundY, CharaBox who) => who.Meets(circleX - 83, groundY - 180, circleX + 80, groundY + 26);
 
     public const int ClapFirstMs = 4400;
     public const int ClapEveryMs = 4500;
@@ -173,11 +172,9 @@ public sealed class BossFight
 
     public static float ClapRowY(int slot) => ClapRowYs[slot - ClapFirstSlot];
 
-    public static bool InClapBox(float armX, float rowY, float x, float y) =>
-        x >= armX - 600 && x <= armX + 600 && y >= rowY - 60 && y <= rowY; // 600, not WZ's 560: the whole platforms (wiki), which end at 589 with the arm at x -10
+    public static bool InClapBox(float armX, float rowY, CharaBox who) => who.Meets(armX - 600, rowY - 60, armX + 600, rowY); // 600, not WZ's 560: the whole platforms (wiki), which end at 589 with the arm at x -10
 
-    public static bool InExplosionBox(float bodyX, float bodyY, float x, float y) =>
-        x >= bodyX - 700 && x <= bodyX + 700 && y >= bodyY - 800 && y <= bodyY + 50;
+    public static bool InExplosionBox(float bodyX, float bodyY, CharaBox who) => who.Meets(bodyX - 700, bodyY - 800, bodyX + 700, bodyY + 50);
 
     public const int GrabCatchMs = 500; // WZ attack/0 callSkillWithData delay
     public const int GrabReachMs = 1333; // the arm rig: the hold animation
@@ -187,18 +184,30 @@ public sealed class BossFight
     private const int SlamEndMs = SlamHitMs + 1070; // the hands are back up (see SlamGapMs)
     private static readonly int[] GrabSlots = { 0, 1, 2, 4, 5, 6 };
 
-    public static bool InGrabBox(int slot, float armX, float armY, float x, float y) =>
-        (slot < 4 ? x >= armX - 344 && x <= armX - 134 : x >= armX + 134 && x <= armX + 344) && y >= armY - 40 && y <= armY;
+    public static bool InGrabBox(int slot, float armX, float armY, CharaBox who) =>
+        slot < 4 ? who.Meets(armX - 344, armY - 40, armX - 134, armY) : who.Meets(armX + 134, armY - 40, armX + 344, armY);
 
     // What a grab does in a tick: the arm plays Action (null: none), Player is caught (Held) or let go; Dies: he was held too long.
     public readonly record struct GrabStep(int ArmUid, string? Action, int Player = 0, bool Held = false, bool Dies = false);
+
+    // The Pachus' blows on their way (MinionKit: from the death to the blow); they go with the fight.
+    private readonly List<(long AtMs, SelfBlast Blast, float X, float Y, bool FacingRight)> _blasts = new();
+
+    internal void AddBlast(SelfBlast blast, float x, float y, bool facingRight) => _blasts.Add((NowMs + blast.JudgeMs, blast, x, y, facingRight));
+
+    internal List<(SelfBlast Blast, float X, float Y, bool FacingRight)> BlastsDue()
+    {
+        var due = _blasts.Where(b => NowMs >= b.AtMs).Select(b => (b.Blast, b.X, b.Y, b.FacingRight)).ToList();
+        _blasts.RemoveAll(b => NowMs >= b.AtMs);
+        return due;
+    }
 
     public const int FlameMobId = 8800117;
     public const int FlameDamagePct = 40;
     public const int FlameJudgeMs = 100;
 
-    public static bool InFlameBox(float flameX, float flameY, float x, float y) =>
-        x >= flameX - 787 && x <= flameX + 774 && y >= flameY - 73 && y <= flameY + 5;
+    public static bool InFlameBox(float flameX, float flameY, CharaBox who) =>
+        who.Meets(flameX - 787, flameY - 73, flameX + 774, flameY + 5);
 
     public const int SlamBodyFirstMs = 4000; // ticket (videos V2, V3)
     public const int SlamBodyGapMinMs = 7000; // WZ attack7 cooltime
@@ -217,11 +226,9 @@ public sealed class BossFight
     public const int RockHitMs = 1530; // WZ attackAfter
     public const int RockCount = 10; // WZ attackCount
     public const int RockDamagePct = 30; // WZ fixDamR
-    public static bool InBodySlamBox(float boxX, float groundY, float x, float y) => // WZ attack7 range
-        x >= boxX - 170 && x <= boxX + 154 && y >= groundY - 218 && y <= groundY;
+    public static bool InBodySlamBox(float boxX, float groundY, CharaBox who) => who.Meets(boxX - 170, groundY - 218, boxX + 154, groundY); // WZ attack7 range
 
-    public static bool InRockBox(float rockX, float groundY, float x, float y) => // WZ attack8 range
-        x >= rockX - 67 && x <= rockX + 59 && y >= groundY - 85 && y <= groundY + 4;
+    public static bool InRockBox(float rockX, float groundY, CharaBox who) => who.Meets(rockX - 67, groundY - 85, rockX + 59, groundY + 4); // WZ attack8 range
 
     // The places of a slam box (WZ start -2, areaCount 5, 324 wide) and of the rocks (start -5, areaCount 11, 126 wide) round a body at bodyX. A place is where
     // the picture is put and what the WZ box is read from: the body + WZ rb.x + i * width. The video shows a slam cube 144.5 px and a rock's ring 58 px right of
@@ -678,8 +685,6 @@ public sealed class BossFight
     public List<(float X, float Y)> ClapHitsDue(Func<int, bool> bound) =>
         Landing(_claps, bound).Select(slot => (_arms[slot].X, ClapRowY(slot))).ToList();
 
-    public bool Holds(int player) => player != 0 && _arms.Any(a => a.Held == player); // 0: no one in the hand, and also the id of the local world's player
-
     // A swing or a skill of a player hit an arm (not a DoT tick, not a summon's hit): it lets go of the one it holds, unless he is the attacker.
     public void ArmStruck(int armUid, int attacker)
     {
@@ -688,11 +693,11 @@ public sealed class BossFight
     }
 
     // The grabs' turn: the running ones go on, then the free arms with a player in their box reach out. living: the players of the map who are not dead.
-    public List<GrabStep> TickGrabs(IReadOnlyList<(int Id, float X, float Y)> living, Func<int, bool> invincible, Func<int, bool> bound, Random rng)
+    public List<GrabStep> TickGrabs(IReadOnlyList<(int Id, CharaBox Box)> living, Func<int, bool> invincible, Func<int, bool> bound, Random rng)
     {
         var steps = new List<GrabStep>();
         List<int> Targets(int slot) => living
-            .Where(p => !invincible(p.Id) && InGrabBox(slot, _arms[slot].X, _arms[slot].Y, p.X, p.Y))
+            .Where(p => !invincible(p.Id) && InGrabBox(slot, _arms[slot].X, _arms[slot].Y, p.Box))
             .Select(p => p.Id).ToList();
         foreach (int slot in GrabSlots)
         {

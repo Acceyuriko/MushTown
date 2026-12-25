@@ -31,9 +31,9 @@ public class MobAiTests
         return map;
     }
 
-    // T-20261224104736: a mob with a WZ box hurts a player whose line (his feet to 64 px above) reaches into it; facing right mirrors the box.
+    // T-20261224104736, T-20261224201227: a mob with a WZ box hurts a player whose hit box (29 x 50 over his feet; prone 56 x 25) meets it; facing right mirrors the box.
     [TestMethod]
-    public void Touch_WzBox_ThePlayersLineReachesIn_MirroredFacingRight()
+    public void Touch_WzBox_ThePlayersBoxMeetsIt_MirroredFacingRight()
     {
         var mob = new Mob { X = 500, Y = 100, Boss = true, TouchBox = new MobTouchBox(-20, -100, 70, -30) };
         bool Hits(float px, float py)
@@ -42,16 +42,25 @@ public class MobAiTests
             return mob.TryTouch(px, py);
         }
 
-        Assert.IsTrue(Hits(480, 100) && Hits(570, 100), "the box's edges");
-        Assert.IsFalse(Hits(479, 100) || Hits(571, 100), "past them, though the old boss box would still take 450..560");
-        Assert.IsTrue(Hits(500, 134), "his head just reaches the box's bottom");
-        Assert.IsFalse(Hits(500, 135));
+        Assert.IsTrue(Hits(466, 100) && Hits(584, 100), "his box's edge on the mob's");
+        Assert.IsFalse(Hits(465, 100) || Hits(585, 100), "past them");
+        Assert.IsTrue(Hits(500, 120), "his head just reaches the box's bottom");
+        Assert.IsFalse(Hits(500, 121));
         Assert.IsTrue(Hits(500, 0), "his feet on the box's top");
         Assert.IsFalse(Hits(500, -1));
 
+        mob.TouchMs = 0;
+        Assert.IsTrue(mob.TryTouch(452, 90, prone: true), "lying down he is 56 wide");
+        mob.TouchMs = 0;
+        Assert.IsFalse(mob.TryTouch(451, 90, prone: true));
+        mob.TouchMs = 0;
+        Assert.IsTrue(mob.TryTouch(500, 95, prone: true), "and 25 high");
+        mob.TouchMs = 0;
+        Assert.IsFalse(mob.TryTouch(500, 96, prone: true));
+
         mob.FacingRight = true;
-        Assert.IsTrue(Hits(430, 100) && Hits(520, 100), "mirrored");
-        Assert.IsFalse(Hits(429, 100) || Hits(521, 100));
+        Assert.IsTrue(Hits(416, 100) && Hits(534, 100), "mirrored");
+        Assert.IsFalse(Hits(415, 100) || Hits(535, 100));
 
         mob.TouchBox = new MobTouchBox(-72, -200, 79, -81); // a flyer whose box ends high over its feet (8800115)
         Assert.IsFalse(Hits(500, 100), "not the player standing on the same floor");
@@ -223,7 +232,7 @@ public class MobAiTests
 
         Assert.AreEqual(0, still);
         Assert.IsTrue(turns.Count >= 15, $"{turns.Count} passes in 20 s");
-        Assert.IsTrue(turns.All(t => Math.Abs(t.X) is > 30 and <= 70), $"just clear of him: {string.Join(' ', turns.Select(t => t.X))}");
+        Assert.IsTrue(turns.All(t => Math.Abs(t.X) is > 44.5f and <= 84.5f), $"just clear of him: {string.Join(' ', turns.Select(t => t.X))}");
         Assert.IsTrue(turns.Zip(turns.Skip(1)).All(p => p.First.X * p.Second.X < 0), "on his other side each time");
         Assert.IsTrue(turns.Select(t => t.X).Distinct().Count() >= 8, "not the same place each time");
         Assert.IsTrue(hurts >= 10, $"{hurts} touches in 20 s");
@@ -244,7 +253,7 @@ public class MobAiTests
             mob.SeedWander(uid);
             first.Add(Chase(mob, 0, 60).Turns[0].X);
         }
-        Assert.IsTrue(first.All(x => x is > 35 and <= 75), $"past him: {string.Join(' ', first)}"); // no WZ box: 35 either way
+        Assert.IsTrue(first.All(x => x is > 49.5f and <= 89.5f), $"past him: {string.Join(' ', first)}"); // no WZ box: 35 either way, and half his box
         Assert.IsTrue(first.Distinct().Count() >= 6, $"their own places: {string.Join(' ', first)}");
     }
 
@@ -261,7 +270,7 @@ public class MobAiTests
             Assert.IsTrue(turns.Count is >= 10 and <= 50, $"him at {px}: {turns.Count} turns in 20 s");
             var left = turns.Where((_, i) => i % 2 == 1).Select(t => t.X).ToList();
             Assert.IsTrue(turns.Where((_, i) => i % 2 == 0).All(t => t.X == 500), $"at the ledge: {string.Join(' ', turns.Select(t => t.X))}");
-            Assert.IsTrue(left.All(x => x is >= 425 and < 465), $"a pass back: {string.Join(' ', left)}");
+            Assert.IsTrue(left.All(x => x is >= 410 and <= 451), $"a pass back: {string.Join(' ', left)}");
         }
     }
 
@@ -271,8 +280,8 @@ public class MobAiTests
     {
         foreach (var (box, lowest, highest) in new[]
         {
-            (new MobTouchBox(-72, -252, 79, -81), 17f, 17f), // box bottom 81 over its feet, his head 64 over his: 17 below
-            (new MobTouchBox(-83, -209, 86, -32), -32f, 0f),
+            (new MobTouchBox(-72, -252, 79, -81), 31f, 31f), // box bottom 81 over its feet, his head 50 over his: 31 below
+            (new MobTouchBox(-83, -209, 86, -32), -18f, 0f),
         })
         {
             var mob = new Mob { Map = 7, X = -300, Y = -100, Speed = 140, Aggro = 1000, Flies = true, TouchBox = box };
@@ -282,6 +291,26 @@ public class MobAiTests
             Assert.IsTrue(turns.All(t => Math.Abs(t.X) > box.Right), "clear of him at each turn");
             Assert.IsTrue(hurts >= 10, $"{hurts} touches in 30 s");
         }
+    }
+
+    // T-20261224201227: lying down he is only 25 high and 56 wide: the chase aims at that box. A flyer whose box ends high over its feet (8800115) comes lower
+    // and reaches him, and a walker goes as far past him as that box needs.
+    [TestMethod]
+    public void Chase_MobsReachAProneHim()
+    {
+        var flyer = new Mob { Map = 7, X = -300, Y = -100, Speed = 140, Aggro = 1000, Flies = true, TouchBox = new MobTouchBox(-72, -252, 79, -81) };
+        var walker = new Mob { Map = 7, X = -200, Y = 100, Speed = 140, Aggro = 1000, TouchBox = new MobTouchBox(-20, -50, 30, 0) };
+        int hurts = 0;
+        float far = 0;
+        for (int i = 0; i < 300; i++)
+        {
+            flyer.Step(100, FlatMap(), Solo(0), _ => true);
+            walker.Step(100, FlatMap(), Solo(0), _ => true);
+            if (flyer.TryTouch(0, 100, prone: true)) hurts++;
+            if (i > 100) far = Math.Max(far, Math.Abs(walker.X));
+        }
+        Assert.IsTrue(hurts >= 10, $"{hurts} touches in 30 s");
+        Assert.IsTrue(far is > 84.5f and <= 98, $"past a box of 28 each way: {far}"); // 30 + 28 + up to 40
     }
 
     // Wander: no player in aggro range, so the mob paces left at 40px/s and
@@ -319,7 +348,7 @@ public class MobAiTests
         world.EnterMap(7);
         PinWander(world);
 
-        var ev = world.Tick(1000, Solo(180));
+        var ev = world.Tick(1000, Solo(200));
         Assert.AreEqual(140f, ev.Moves[0].X);
         Assert.IsTrue(ev.Moves[0].FacingRight);
         Assert.AreEqual(0, ev.Hurts.Count);

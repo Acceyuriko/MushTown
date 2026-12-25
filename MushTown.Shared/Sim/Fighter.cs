@@ -5,7 +5,7 @@ namespace MushTown.Shared;
 // Slow: MobSkill 126 level 18 (WZ time = 4, limitMoveSkill = 1, x = 50): no movement skill (Teleport, Blink, Mana Wave, Rope Lift), and
 // the walk speed is x % of the base walk speed (PlayerMover.WalkSpeed), whatever speed the character has; the jump does not change.
 // Reverse: MobSkill 132 level 3 (WZ time = 3; the Opachu summon): the Left and Right keys swap [inferred].
-public enum PlayerStatus { Stun, Slow, Reverse }
+public enum PlayerStatus { Stun, Slow, Reverse, Poison, Blind }
 
 // Combat clocks: the swing lock, skill cooldowns, the timed buffs (Epic Adventure), the toggle skills that are on (Inferno Aura)
 // and the Infinity and Arcane Aim timers. Moved from the Client in S3, behavior kept.
@@ -30,9 +30,20 @@ public sealed class Fighter : Component
     public const int SlowMs = 4000;
     public const int SlowWalkPct = 50;
     public const int ReverseMs = 3000;
+    public const int PoisonMs = 5000; // MobSkill 125 level 32: time
+    public const int PoisonDamage = 100; // its x: what each second takes, never the last HP (user 2026-12-25)
+    public const int BlindMs = 3000; // MobSkill 136 level 9: time; WZ ignoreResist: status resistance does not shorten it
+    private const int PoisonTickMs = 1000;
     public float StunLeftMs; // ms left of each status (0 = not on)
     public float SlowLeftMs;
     public float ReverseLeftMs;
+    public float PoisonLeftMs;
+    public float BlindLeftMs;
+    private int _poisonMs, _blindMs; // the whole time the running Poison and Blind were put on with
+    public int PoisonDue; // fresh every tick, like InfinityDue: how many times the poison takes HP now
+    public bool Poisoned => PoisonLeftMs > 0;
+    public bool Blinded => BlindLeftMs > 0;
+    public float BlindAgeMs => _blindMs - BlindLeftMs; // the cloth over the eyes plays from the start
     public bool Stunned => StunLeftMs > 0;
     public bool Slowed => SlowLeftMs > 0;
     public bool Reversed => ReverseLeftMs > 0;
@@ -94,7 +105,20 @@ public sealed class Fighter : Component
     }
 
     // Death takes the statuses off.
-    public void ClearStatuses() => StunLeftMs = SlowLeftMs = ReverseLeftMs = 0;
+    public void ClearStatuses() => StunLeftMs = SlowLeftMs = ReverseLeftMs = PoisonLeftMs = BlindLeftMs = 0;
+
+    // Puts a status on for ms (what TryApplyStatus let through); one that already runs starts again.
+    public void SetStatus(PlayerStatus status, int ms)
+    {
+        switch (status)
+        {
+            case PlayerStatus.Stun: StunLeftMs = ms; break;
+            case PlayerStatus.Slow: SlowLeftMs = ms; break;
+            case PlayerStatus.Reverse: ReverseLeftMs = ms; break;
+            case PlayerStatus.Poison: PoisonLeftMs = _poisonMs = ms; break;
+            case PlayerStatus.Blind: BlindLeftMs = _blindMs = ms; break;
+        }
+    }
 
     // Drinks one potion under the map's potion cooldown (WZ consumeItemCoolTime; cooldownMs is 0 on a map without it): while it runs
     // nothing is drunk, and a drink starts it. HP and MP potions share it, and the pets' drinks are held by it too.
@@ -229,6 +253,10 @@ public sealed class Fighter : Component
         StunLeftMs = Math.Max(0, StunLeftMs - dtMs);
         SlowLeftMs = Math.Max(0, SlowLeftMs - dtMs);
         ReverseLeftMs = Math.Max(0, ReverseLeftMs - dtMs);
+        BlindLeftMs = Math.Max(0, BlindLeftMs - dtMs);
+        float poison = PoisonLeftMs;
+        PoisonLeftMs = Math.Max(0, PoisonLeftMs - dtMs);
+        PoisonDue = (int)((_poisonMs - PoisonLeftMs) / PoisonTickMs) - (int)((_poisonMs - poison) / PoisonTickMs); // one for each whole second it has run
         PotionLeftMs = Math.Max(0, PotionLeftMs - dtMs);
         foreach (int id in Cooldowns.Keys.ToList())
             Cooldowns[id] = Math.Max(0, Cooldowns[id] - dtMs);

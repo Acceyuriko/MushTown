@@ -79,7 +79,7 @@ public partial class MushTownGame
             num.Text = dealt.ToString(); num.Skin = FloatingNumber.HurtSkin;
             num.X = _mover.X; num.Y = _mover.Y - 90;
         }
-        if (normal) ShowMinionHit(e.NormalMob);
+        if (normal) (_ownMinionHit, _ownMinionHitMob) = (ShowMinionHit(e.NormalMob, () => (_mover.X, _mover.Y)), e.NormalMob);
         // The body's explosion (it alone stuns) and its falling rock (the only Slow that is not a summon's) play their hit on him.
         if (e.Stun || e.Status == PlayerStatus.Slow && !normal) _ownBlast = ShowExplosionHit(() => (_mover.X, _mover.Y - BodyCentreUp));
         if (chara.Hp == 0) Die();
@@ -88,6 +88,12 @@ public partial class MushTownGame
     }
 
     private AreaWarningArt? _ownBlast;
+    private AreaWarningArt? _ownMinionHit;
+    private int _ownMinionHitMob;
+
+    // The second byte of our State: the Poison and Blind animations, and whose hit picture plays on us (while it does): the others show it on us.
+    private byte OwnStateMore => (byte)((_combat.Fighter.Poisoned ? Net.StatePoison : 0) | (_combat.Fighter.Blinded ? Net.StateBlind : 0)
+        | (_ownMinionHit != null && _areaWarnings.Contains(_ownMinionHit) ? (_ownMinionHitMob - Net.StateHitBase) << Net.StateHitShift : 0));
 
     // While the hit on our own character plays, our State says so (Net.StateBlast) and the others show it on him. A map change drops the picture.
     private bool OwnBlasted => _ownBlast != null && _areaWarnings.Contains(_ownBlast);

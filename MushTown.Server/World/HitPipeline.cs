@@ -197,6 +197,7 @@ public sealed class HitPipeline
                 mpGain = (int)amount;
             }
             m.Hp = Math.Max(0, m.Hp - total);
+            if (m.Hp <= m.SelfDestructHp) m.Hp = 0; // WZ selfDestruction: at that HP it dies by itself
             if (!a.Tick && !a.OnItsOwn) Struck(m, a.Attacker);
             if (m.Hp == 0) _kill(m, a.Rng, a.Attacker, build);
             else if (!a.Tick)

@@ -55,6 +55,8 @@ public partial class MushTownGame
                 if (_combat.Fighter.Stunned) onCharDraws.Add(() => DrawStatusHead(PlayerStatus.Stun, centerX, feetY));
                 if (_combat.Fighter.Slowed) onCharDraws.Add(() => DrawStatusHead(PlayerStatus.Slow, centerX, feetY));
                 if (_combat.Fighter.Reversed) onCharDraws.Add(() => DrawStatusHead(PlayerStatus.Reverse, centerX, feetY));
+                if (_combat.Fighter.Poisoned) onCharDraws.Add(() => DrawStatusHead(PlayerStatus.Poison, centerX, feetY));
+                if (_combat.Fighter.Blinded) onCharDraws.Add(() => DrawStatusHead(PlayerStatus.Blind, centerX, feetY, _combat.Fighter.BlindAgeMs));
             }
             if (chara != null)
                 labels.Add(() => DrawName(centerX - _camera.X, feetY + NameDown - _camera.Y, _charaPlate.Name, _charaPlate.Plate));
@@ -91,6 +93,8 @@ public partial class MushTownGame
                     if (r.Stunned) onCharDraws.Add(() => DrawStatusHead(PlayerStatus.Stun, centerX, ry));
                     if (r.Slowed) onCharDraws.Add(() => DrawStatusHead(PlayerStatus.Slow, centerX, ry));
                     if (r.Reversed) onCharDraws.Add(() => DrawStatusHead(PlayerStatus.Reverse, centerX, ry));
+                    if (r.Poisoned) onCharDraws.Add(() => DrawStatusHead(PlayerStatus.Poison, centerX, ry));
+                    if (r.BlindSince is { } since) onCharDraws.Add(() => DrawStatusHead(PlayerStatus.Blind, centerX, ry, _timeMs - since));
                 }
                 int hpPct = PartyHpOf(r.Id);
                 if (hpPct >= 0)
@@ -153,11 +157,14 @@ public partial class MushTownGame
             DrawSpineEffect(_mobs[uid]);
         foreach (int uid in _mobs.Keys.OrderBy(u => u))
             DrawMinionAttack(_mobs[uid]);
+        foreach (int uid in _mobs.Keys.OrderBy(u => u))
+            DrawMobPower(_mobs[uid]);
         foreach (var a in _areaWarnings) DrawAreaWarning(a);
         foreach (var draw in onCharDraws) draw();
         foreach (var draw in ActorOrder.BackToFront(dropDraws)) draw(); // ground drops and the Eye shadow
         foreach (var label in labels) label();
         DrawNumbers();
+        DrawBlindness(); // over all of the world
 
         _spriteBatch.End();
         _camera.Y += shake;

@@ -147,6 +147,17 @@ public class WorldEventsTests
         Assert.AreEqual(new FixedHurtEvent(280030000, 99, Stun: true), FixedHurtEvent.Decode(Reader(PayloadHex(new FixedHurtEvent(280030000, 99, 1, Stun: true)))));
     }
 
+    // The Boogie's power-up (T-20261224201227): int uid, int ms, bool cast, to everyone.
+    [TestMethod]
+    public void MobPowerEvent_RoundTrips_AndIsForEveryone()
+    {
+        IWorldEvent e = new MobPowerEvent(5004, 30000, true);
+        string hex = PayloadHex(e);
+        Assert.AreEqual(10 * 2, hex.Length);
+        Assert.AreEqual(IWorldEvent.Everyone, e.Audience);
+        Assert.AreEqual(e, MobPowerEvent.Decode(Reader(hex)));
+    }
+
     // The boss room sends one player back: int map, to him alone; the owner is not on the wire.
     [TestMethod]
     public void BossLeaveEvent_RoundTrips_AndIsForTheOwner()

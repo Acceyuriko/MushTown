@@ -276,7 +276,7 @@ public class PetStateTests
             var welcome = new byte[9];
             for (int got = 0; got < welcome.Length;) got += stream.Read(welcome, got, welcome.Length - got);
             int id = BitConverter.ToInt32(welcome, 5);
-            stream.Write(Net.Encode(Net.State, w => { w.Write(id); w.Write(1); w.Write(10f); w.Write(20f); w.Write(Net.ActStand); w.Write((byte)0); w.Write((byte)0); }));
+            stream.Write(Net.Encode(Net.State, w => { w.Write(id); w.Write(1); w.Write(10f); w.Write(20f); w.Write(Net.ActStand); w.Write((byte)0); w.Write((byte)0); w.Write((byte)0); }));
             WaitTake(b);
             stream.Write(bad);
             NoPets(b);

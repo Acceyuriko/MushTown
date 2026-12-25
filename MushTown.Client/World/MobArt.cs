@@ -23,6 +23,7 @@ public sealed class MobArt : Component
     public float BoundMs; // how long the bind has run: it frames the bind aura (the mob's own action is frozen)
     public long Hp;
     public long MaxHp;
+    public float PowerLeftMs; // ms it still does more body damage (MobPowerEvent): the icon over it
     public int ChainLayers; // the layers of Poison Chain's poison on it (0: none): the mark over its head says x<layers> (ChainPoisonEvent)
     public float HitBlendMs; // remaining WZ HitBlendEffect time (ms)
     public float HitBlendElapsedMs; // time since the last hit flash started
@@ -234,6 +235,7 @@ public sealed class MobArt : Component
     // several frames, or the 50 ms frames would play too slow.
     public override void Update(float dt)
     {
+        if (PowerLeftMs > 0f) PowerLeftMs -= dt * 1000f;
         if (_glideMs > 0f)
         {
             float share = Math.Min(1f, dt * 1000f / _glideMs);
@@ -451,6 +453,7 @@ public sealed class AreaWarningArt : Component
     public bool ClearsOnBind; // a bind of that mob takes it away
     public string? Notice; // the words the attack shows with it
     public bool FadesOut; // every frame goes from solid to nothing over its delay (WZ a0 255, a1 0: a summon's hit)
+    public bool FadesLast; // only the last frame does (the Boogie's power-up)
 
     public override void Update(float dt)
     {
