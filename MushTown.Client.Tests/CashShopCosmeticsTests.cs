@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Reflection;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Input;
@@ -23,9 +24,42 @@ public sealed class CashShopCosmeticsTests
     private static string[] Shown(CashShopWindow window) =>
         Cells(window).Where(c => c.Cell.Enabled).Select(c => c.Name).ToArray();
 
-    // Live play draws only what Build loaded (a shot loads on first read and would hide a missing load).
+    // Exercise the stage boundaries with the real frame loop but a silent game and an in-memory perf log.
     [TestMethod]
-    public void BeautyList_Build_LoadsTheScrollArt()
+    public void Perf_RecordsEachEntryOnceAfterDrawAndNextInput()
+    {
+        _ = AssetsDir();
+        UiWindow.List.Clear();
+        using var game = new MushTownGame(new ShotOptions(), false, null, quiet: true);
+        TestGame.EmptyInput(game);
+        using var log = new MemoryStream();
+        TestGame.Set(game, "_perf", true);
+        TestGame.Set(game, "_perfLog", new StreamWriter(log) { AutoFlush = true });
+        string ReadLog() => System.Text.Encoding.UTF8.GetString(log.ToArray());
+        game.RunOneFrame();
+        StringAssert.Contains(ReadLog(), "# startup first_draw_ms=");
+        TestGame.Set(game, "_screen", Enum.Parse(TestGame.Get<object>(game, "_screen").GetType(), "Game"));
+        TestGame.Call(game, "BuildGameScene");
+        var window = TestGame.Get<CashShopWindow>(game, "_cashShopWindow");
+        for (int visit = 1; visit <= 2; visit++)
+        {
+            TestGame.Call(game, "PerfInputPoll");
+            game.ShowWindow(HotkeyAction.CashShop);
+            game.RunOneFrame();
+            Assert.IsFalse(ReadLog().Contains($"# cashshop visit={visit} "));
+            game.RunOneFrame();
+            game.RunOneFrame();
+            var line = ReadLog().Split('\n').Single(s => s.StartsWith($"# cashshop visit={visit} "));
+            foreach (string key in new[] { "shown_ms", "music_ms", "built_ms", "draw_ms", "input_ms", "sync_misses" })
+                StringAssert.Contains(line, key + "=");
+            window.Close();
+        }
+        Assert.AreEqual(2, ReadLog().Split('\n').Count(line => line.StartsWith("# cashshop ")));
+    }
+
+    // Headless Build timings are not click-to-input measurements. Use the live cache without opening a window or playing sound.
+    [TestMethod]
+    public void BeautyList_ThreePassesReuseTheSameTextures()
     {
         _ = AssetsDir();
         UiWindow.List.Clear();
@@ -33,12 +67,86 @@ public sealed class CashShopCosmeticsTests
         TestGame.EmptyInput(game);
         game.RunOneFrame();
         var window = TestGame.Get<CashShopWindow>(game, "_cashShopWindow");
+        var resources = TestGame.Get<TextureResources>(game, "_resources");
+        var cache = (System.Collections.IDictionary)typeof(TextureCache).GetField("_loaded", BindingFlags.NonPublic | BindingFlags.Instance)!.GetValue(resources.Textures)!;
+        void Build(string page)
+        {
+            int before = resources.SyncLoads;
+            long start = Stopwatch.GetTimestamp();
+            window.Build();
+            double ms = Stopwatch.GetElapsedTime(start).TotalMilliseconds;
+            Console.WriteLine($"Build {page} ms={ms:F2} misses={resources.SyncLoads - before} cards={Cells(window).Count}");
+        }
+        for (int i = 0; i < 4; i++) Build($"Utility{i + 1}");
+        var faces = TestGame.Get<Dictionary<(string, string), CharaData>>(game, "_faces");
+        string[] Stand(CashShopLook look) => faces[(look.Cosmetic.ToString("D8"), "stand1")].Frames
+            .SelectMany(f => f.Parts).Select(p => p.Image).ToArray();
+        var hidden = game.CashShop.Faces.Skip(12).SelectMany(Stand).Where(path => !cache.Contains(path)).ToArray();
+        Assert.IsTrue(hidden.Length > 0);
+        window.PoseFace();
+        Build("Faces");
+        Assert.AreEqual(12, Cells(window).Count);
+        Assert.IsTrue(game.CashShop.Faces.Take(12).SelectMany(Stand).All(resources.Textures.ContainsKey));
+        Assert.IsFalse(hidden.Any(resources.Textures.ContainsKey));
+        int wheel = 0;
+        int max = (int)TestGame.Call(window, "BeautyScrollMax")!;
+        int paths = 0;
+        using var process = Process.GetCurrentProcess();
+        for (int pass = 1; pass <= 3; pass++)
+        {
+            long allocated = GC.GetTotalAllocatedBytes();
+            for (int i = 0; i < max; i++) window.UpdateWheel(wheel -= 120);
+            Assert.AreEqual(game.CashShop.Faces[^1].Name, Shown(window)[^1]);
+            for (int i = 0; i < max; i++) window.UpdateWheel(wheel += 120);
+            Assert.AreEqual(game.CashShop.Faces[0].Name, Shown(window)[0]);
+            process.Refresh();
+            Console.WriteLine($"Pass {pass} paths={cache.Count} allocated={GC.GetTotalAllocatedBytes() - allocated} private={process.PrivateMemorySize64}");
+            if (pass == 1) paths = cache.Count;
+            else Assert.AreEqual(paths, cache.Count);
+        }
+    }
+
+    // Live play draws only what Build loaded (a shot loads on first read and would hide a missing load).
+    [TestMethod]
+    public void Build_LoadsOnlyCurrentPageAndDialogArt_IncludingHoverAndPress()
+    {
+        _ = AssetsDir();
+        UiWindow.List.Clear();
+        using var game = new MushTownGame(new ShotOptions(), false, null, quiet: true);
+        TestGame.EmptyInput(game);
+        game.RunOneFrame();
+        var window = TestGame.Get<CashShopWindow>(game, "_cashShopWindow");
+        var textures = TestGame.Get<TextureResources>(game, "_resources").Textures;
+        bool Loaded(string name) => textures.ContainsKey($"ui/cashshop_{name}.png");
+        void States(string stem)
+        {
+            foreach (string suffix in new[] { "n", "h", "p" }) Assert.IsTrue(Loaded($"{stem}_{suffix}"), $"{stem}_{suffix}");
+        }
+        window.Build();
+        Assert.IsTrue(Loaded("sub_500_2_sel"));
+        States("item_price");
+        States("takeoffavatar");
+        foreach (string other in new[] { "sub_600_0_sel", "menu_700", "beauty_bg", "beauty_scroll_base", "checkout_single", "checkout_multi", "buyavatar_h" })
+            Assert.IsFalse(Loaded(other), other);
+
         window.PoseBeauty();
         window.Build();
-
-        var textures = TestGame.Get<TextureResources>(game, "_resources").Textures;
+        Assert.IsTrue(Loaded("sub_700_0_sel"));
         foreach (string f in new[] { "base", "thumb0", "thumb1", "thumb2" })
-            Assert.IsTrue(textures.ContainsKey($"ui/cashshop_beauty_scroll_{f}.png"), $"scroll art not loaded by Build: {f}");
+            Assert.IsTrue(Loaded("beauty_scroll_" + f), f);
+
+        window.PoseCheckout();
+        window.Build();
+        Assert.IsTrue(Loaded("checkout_single") && Loaded("checkout_entity"));
+        Assert.IsFalse(Loaded("checkout_multi"));
+        States("checkout_buy");
+        States("checkout_cancel");
+        States("checkout_gift");
+        window.PoseBuyAll();
+        window.Build();
+        Assert.IsTrue(Loaded("checkout_multi") && Loaded("sub_600_0_sel"));
+        States("buyavatar");
+        States("defaultavatar");
     }
 
     // The log of the chat lies under the Beauty cards: a wheel notch there must not move the hidden log.
@@ -301,6 +409,43 @@ public sealed class CashShopCosmeticsTests
     }
 
     [TestMethod]
+    public void BeautySearch_KeepsFocusAndUsesTheFilteredCouponForTipPreviewAndCheckout()
+    {
+        var chara = new CharaSlot { Name = "hero", Mesos = 33_000_000 };
+        using var game = TestGame.Loaded("cash-filter.png", chara);
+        TestGame.Call(game, "LoadCashShop");
+        var window = TestGame.Get<CashShopWindow>(game, "_cashShopWindow");
+        window.PoseFace();
+        window.Build();
+        var field = (TextField)Field("_searchField").GetValue(window)!;
+        field.Focus(default);
+        window.UpdateWheel(-120);
+        foreach (Keys key in new[] { Keys.M, Keys.E, Keys.L, Keys.I, Keys.N })
+            window.UpdateKeys(new KeyboardState(key), 16);
+        Assert.AreSame(field, Field("_searchField").GetValue(window));
+        Assert.IsTrue(window.SearchFocused);
+        Assert.AreEqual("Dark Melin Face", Shown(window)[^1]);
+        var last = game.CashShop.Faces[^1];
+        var card = Cells(window)[^1].Cell;
+        Assert.AreEqual(last.ItemId, card.Get<ItemTip>()!.Id());
+        card.Get<Button>()!.Press();
+        card.Get<Button>()!.Press();
+        window.Build();
+        Assert.AreEqual(last.Cosmetic, ((CharaSlot)Field("_previewChara").GetValue(window)!).Face);
+        var price = Cells(window)[^1].Cell.Children.Single(c => c.Get<Button>() != null);
+        Assert.AreEqual(last.ItemId, price.Get<ItemTip>()!.Id());
+        price.Get<Button>()!.Press();
+        window.Build();
+        Assert.AreEqual(last.ItemId, Field("_checkoutId").GetValue(window));
+        TestGame.Call(window, "BuySingle");
+        Assert.AreEqual(1, Inventory.Count(chara, "dec", last.ItemId));
+        Assert.AreEqual(0L, chara.Mesos);
+        Search(window, "zzz-no-results");
+        Assert.AreEqual(0, Cells(window).Count);
+        Assert.IsTrue(((GameObject)Field("_noResult").GetValue(window)!).Enabled);
+    }
+
+    [TestMethod]
     public void BeautyList_ScrollsByWheelBarAndSearchToEveryLook()
     {
         using var game = TestGame.Loaded("cash-beauty-test.png", new CharaSlot { Name = "hero" });
@@ -309,16 +454,17 @@ public sealed class CashShopCosmeticsTests
         window.PoseBeauty();
         window.Build();
 
-        Assert.AreEqual(23, Cells(window).Count);
-        Assert.AreEqual(12, Shown(window).Length);
+        var hairs = game.CashShop.Hairs.Where(h => h.Price > 0).ToList();
+        Assert.AreEqual(23, hairs.Count);
+        Assert.AreEqual(12, Cells(window).Count);
         Assert.AreEqual("Waxed Hair", Shown(window)[0]);
         Point first = Cells(window)[0].Cell.Get<Rect>()!.Offset;
 
         // 23 looks are 4 rows: two notches reach the bottom, more notches stay there.
         for (int i = 1; i <= 3; i++) window.UpdateWheel(-120 * i);
-        CollectionAssert.AreEqual(Cells(window).Skip(12).Select(c => c.Name).ToArray(), Shown(window));
+        CollectionAssert.AreEqual(hairs.Skip(12).Select(h => h.Name).ToArray(), Shown(window));
         Assert.AreEqual("Angela Hair", Shown(window)[^1]);
-        Assert.AreEqual(first, Cells(window)[12].Cell.Get<Rect>()!.Offset);
+        Assert.AreEqual(first, Cells(window)[0].Cell.Get<Rect>()!.Offset);
 
         // A drag to the top of the track brings the first row back.
         var bar = (ScrollBar)Field("_beautyBar").GetValue(window)!;
@@ -337,8 +483,8 @@ public sealed class CashShopCosmeticsTests
         window.PoseFace();
         window.Build();
         Search(window, "");
-        Assert.AreEqual(262, Cells(window).Count);
-        Assert.AreEqual(12, Shown(window).Length);
+        Assert.AreEqual(262, game.CashShop.Faces.Count);
+        Assert.AreEqual(12, Cells(window).Count);
         window.PoseBeautyBottom();
         window.Build();
         Assert.AreEqual("Dark Melin Face", Shown(window)[^1]);

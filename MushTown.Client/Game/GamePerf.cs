@@ -38,6 +38,37 @@ public partial class MushTownGame
     private StreamWriter? _perfLog; // --perf: the run's perf log in logs/, one line a second
     private double _perfLogAtMs; // when the next log line is due
 
+    // One entry spans the input poll that opens the shop, OnShown, Build, Draw and the next input poll.
+    private sealed class ShopEntry
+    {
+        public long Start, Shown, Built, Drawn, MusicTicks;
+        public int Loads, Misses;
+    }
+
+    private ShopEntry? _shopEntry;
+    private long _inputAt;
+    private int _shopVisits;
+
+    internal void PerfShopStart()
+    {
+        if (_perfLog != null) _shopEntry = new ShopEntry { Start = _inputAt, Loads = _resources.SyncLoads };
+    }
+
+    internal void PerfShopBuilt()
+    {
+        if (_shopEntry is { Built: 0 } entry) entry.Built = Stopwatch.GetTimestamp();
+    }
+
+    private void PerfInputPoll()
+    {
+        _inputAt = Stopwatch.GetTimestamp();
+        if (_shopEntry is not { Drawn: > 0 } entry) return;
+        _shopEntry = null;
+        double SinceStart(long at) => PerfTicksToMs(at - entry.Start);
+        _perfLog!.WriteLine(FormattableString.Invariant(
+            $"# cashshop visit={++_shopVisits} shown_ms={SinceStart(entry.Shown):F2} music_ms={PerfTicksToMs(entry.MusicTicks):F2} built_ms={SinceStart(entry.Built):F2} draw_ms={SinceStart(entry.Drawn):F2} input_ms={SinceStart(_inputAt):F2} sync_misses={entry.Misses}"));
+    }
+
     private const double PerfTextRefreshMs = 100; // re-bake the numbers this often (a per-frame bake would skew the Draw ms it shows)
 
     private static double PerfTicksToMs(long ticks) => ticks * 1000.0 / Stopwatch.Frequency;
@@ -97,7 +128,20 @@ public partial class MushTownGame
     private void PerfDrawDone()
     {
         long now = Stopwatch.GetTimestamp();
-        if (_perf) _perfDrawMs = PerfTicksToMs(now - _perfDrawTop);
+        if (_perf)
+        {
+            _perfDrawMs = PerfTicksToMs(now - _perfDrawTop);
+            if (!_firstFrameDrawn)
+            {
+                using var process = Process.GetCurrentProcess();
+                _perfLog!.WriteLine(FormattableString.Invariant($"# startup first_draw_ms={(DateTime.Now - process.StartTime).TotalMilliseconds:F2} quiet={_quiet}"));
+            }
+            if (_shopEntry is { Built: > 0, Drawn: 0 } entry)
+            {
+                entry.Drawn = now;
+                entry.Misses = _resources.SyncLoads - entry.Loads;
+            }
+        }
         // Pure busy time = Update + Draw minus the upload time (Pump runs inside Update): counting the upload would shrink
         // the next frame's budget, then grow it back, and the budget would swing frame to frame.
         _perfBusyMs = PerfTicksToMs(now - _perfUpdateTop) - _resources.Loader!.PumpMs;

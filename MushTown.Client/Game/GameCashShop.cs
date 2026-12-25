@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using Microsoft.Xna.Framework;
 using MushTown.Shared;
 
@@ -35,13 +36,20 @@ public partial class MushTownGame
         {
             StartLocalWorld(); // a solo session still has a world to tick
         }
+        long beforeMusic = _shopEntry == null ? 0 : Stopwatch.GetTimestamp();
         PlayScreenBgm();
+        if (_shopEntry != null)
+        {
+            _shopEntry.Shown = Stopwatch.GetTimestamp();
+            _shopEntry.MusicTicks = _shopEntry.Shown - beforeMusic;
+        }
     }
 
     // Called by CashShopWindow.OnClosed: come back at the saved spot.
     internal void LeaveCashShop()
     {
         if (!_cashShopScene) return;
+        _shopEntry = null;
         _cashShopScene = false;
         if (_shot.Path == null && _network.Client != null && _network.Client.Connected)
         {

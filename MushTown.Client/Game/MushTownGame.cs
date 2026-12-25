@@ -609,6 +609,7 @@ public partial class MushTownGame : Game
         }
         RefreshStats(); // one snapshot per frame: panels, movement and damage all read it
         var frame = new FrameInput();
+        if (_perf) PerfInputPoll();
         if (!UpdateInput(gameTime, readKeyboard(), readMouse(), ref frame)) { base.Update(gameTime); return; } // an Esc closed a layer: nothing else runs this frame
         UpdateHudFrame(gameTime, ref frame);
 

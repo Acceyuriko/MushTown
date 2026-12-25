@@ -14,6 +14,7 @@ internal sealed class TextureResources : Component
     private Texture2D? _fallback;
 
     internal TextureCache Textures { get; }
+    internal int SyncLoads { get; private set; } // actual cache misses loaded on the game thread
     internal AssetLoader? Loader { get; private set; }
 
     internal TextureResources(string root, bool shot, Func<GraphicsDevice> device)
@@ -39,6 +40,7 @@ internal sealed class TextureResources : Component
     {
         if (_shot || Textures.ContainsKey(image)) return;
         Textures[image] = LoadFile(image);
+        SyncLoads++;
     }
 
     internal void Submit(string image)

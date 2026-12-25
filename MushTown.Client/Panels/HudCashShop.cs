@@ -28,35 +28,28 @@ public sealed class CashShopWindow : UiWindow
     private readonly MushTownGame _game;
     private static readonly PanelLayout _lay = PanelLayout.Load(Path.Combine(MushTownGame.LayoutsDir, "panel-cashshop.json"));
 
-    private static readonly string[] ArtFiles =
+    // Load the art when its owner is built. Hover and press can change without another Build.
+    private string Art(string file)
     {
-        "cashshop_scene_bg.png", "cashshop_list_bg.png", "cashshop_bg_list.png", "cashshop_no_result.png",
-        "cashshop_item_bg.png", "cashshop_item_bg_main.png",
-        "cashshop_item_price_n.png", "cashshop_item_price_h.png", "cashshop_item_price_p.png",
-        "cashshop_preview_back.png", "cashshop_preview_bottom.png", "cashshop_preview_frame.png",
-        "cashshop_bg_search.png", "cashshop_bg_cash.png", "cashshop_bg_maplepoint.png", "cashshop_bg_mileage.png",
-        "cashshop_exit.png", "cashshop_help_disabled.png", "cashshop_probability_disabled.png", "cashshop_coupon_disabled.png",
-        "cashshop_search.png", "cashshop_menu_500.png", "cashshop_menu_600.png", "cashshop_menu_700.png",
-        "cashshop_beauty_bg.png", "cashshop_beauty_list.png",
-        "cashshop_cart_item_bg.png",
-        "cashshop_defaultavatar_n.png", "cashshop_defaultavatar_h.png", "cashshop_defaultavatar_p.png",
-        "cashshop_takeoffavatar_n.png", "cashshop_takeoffavatar_h.png", "cashshop_takeoffavatar_p.png",
-        "cashshop_buyavatar_n.png", "cashshop_buyavatar_h.png", "cashshop_buyavatar_p.png",
-        "cashshop_checkout_single.png", "cashshop_checkout_multi.png",
-        "cashshop_checkout_entity.png", "cashshop_checkout_icon_bg.png",
-        "cashshop_checkout_buy_n.png", "cashshop_checkout_buy_h.png", "cashshop_checkout_buy_p.png",
-        "cashshop_checkout_cancel_n.png", "cashshop_checkout_cancel_h.png", "cashshop_checkout_cancel_p.png",
-        "cashshop_checkout_gift_n.png", "cashshop_checkout_gift_h.png", "cashshop_checkout_gift_p.png",
-        "cashshop_checkout_result.png",
-        "cashshop_buyavatar_disabled.png", "cashshop_defaultavatar_disabled.png",
-        "cashshop_saveavatar.png", "cashshop_mycoordi.png", "cashshop_actionplay.png",
-        "cashshop_petoff.png",
-        "wm_pop_top.png", "wm_pop_mid.png", "wm_pop_bottom.png",
-        "wm_pop_yes_n.png", "wm_pop_yes_h.png", "wm_pop_yes_p.png",
-        "wm_scroll_base.png", "wm_scroll_thumb.png",
-        "cashshop_beauty_scroll_base.png",
-        "cashshop_beauty_scroll_thumb0.png", "cashshop_beauty_scroll_thumb1.png", "cashshop_beauty_scroll_thumb2.png",
-    };
+        string path = "ui/" + file;
+        _game.LoadTexture(path);
+        return path;
+    }
+
+    private string ButtonArt(string stem)
+    {
+        Art(stem + "_n.png");
+        Art(stem + "_h.png");
+        Art(stem + "_p.png");
+        return "ui/" + stem;
+    }
+
+    private void LoadCardArt()
+    {
+        Art("cashshop_item_bg.png");
+        Art("cashshop_item_bg_main.png");
+        ButtonArt("cashshop_item_price");
+    }
 
     private static readonly int[] GroupIds = { 100, 200, 300, 400, 500, 600, 700, 800, 900, 1000 };
     private static readonly Color TextInk = new(35, 40, 48);
@@ -100,6 +93,8 @@ public sealed class CashShopWindow : UiWindow
     private int _checkoutId;
     private int _checkoutScroll;
     private int _beautyScroll; // the first row of looks the Beauty list shows
+    private readonly List<CashShopLook> _beautyMatches = new();
+    private GameObject? _beautyCards;
     private ScrollBar? _beautyBar; // null off the Beauty page
     private int _lastWheel;
     private string _noticeText = "";
@@ -255,6 +250,7 @@ public sealed class CashShopWindow : UiWindow
 
     public override void OnShown()
     {
+        _game.PerfShopStart();
         ResetPreview();
         _lastWheel = 0;
         _game.EnterCashShop();
@@ -314,8 +310,7 @@ public sealed class CashShopWindow : UiWindow
         }
         else if (_dialog == CashShopDialog.None && _noticeText == "" && _beautyBar != null)
         {
-            _beautyScroll = Math.Clamp(_beautyScroll + step, 0, BeautyScrollMax());
-            ApplyFilter();
+            ScrollBeauty(Math.Clamp(_beautyScroll + step, 0, BeautyScrollMax()));
         }
     }
 
@@ -324,25 +319,9 @@ public sealed class CashShopWindow : UiWindow
 
     public override void Build()
     {
-        foreach (string file in ArtFiles) _game.LoadTexture("ui/" + file);
-        foreach (int group in GroupIds)
-        {
-            _game.LoadTexture($"ui/cashshop_group_{group}.png");
-            if (group is 500 or 600 or 700) _game.LoadTexture($"ui/cashshop_group_{group}_sel.png");
-        }
-        for (int i = 0; i < 10; i++)
-        {
-            _game.LoadTexture($"ui/cashshop_sub_500_{i}.png");
-            _game.LoadTexture($"ui/cashshop_sub_500_{i}_sel.png");
-            _game.LoadTexture($"ui/cashshop_sub_600_{i}.png");
-            _game.LoadTexture($"ui/cashshop_sub_600_{i}_sel.png");
-        }
-        for (int i = 0; i < 4; i++)
-        {
-            _game.LoadTexture($"ui/cashshop_sub_700_{i}.png");
-            _game.LoadTexture($"ui/cashshop_sub_700_{i}_sel.png");
-        }
         Host.Clear();
+        _beautyMatches.Clear();
+        _beautyCards = null;
         _cells.Clear();
         _searchField = null;
         _noResult = null;
@@ -360,6 +339,7 @@ public sealed class CashShopWindow : UiWindow
         if (_dialog != CashShopDialog.None) BuildCheckout(root);
         if (_noticeText != "") BuildNotice(root);
         Host.AddChild(root);
+        _game.PerfShopBuilt();
     }
 
     private void BuildPreview(GameObject root)
@@ -413,6 +393,10 @@ public sealed class CashShopWindow : UiWindow
 
     private void BuildNotice(GameObject root)
     {
+        Art("wm_pop_top.png");
+        Art("wm_pop_mid.png");
+        Art("wm_pop_bottom.png");
+        ButtonArt("wm_pop_yes");
         var notice = SysPopUi.BuildOk(new Rectangle(L("noticeX"), L("noticeY"), L("noticeW"), L("noticeH")),
             _game.Ui.Wrap(_noticeText, L("noticeW") - L("popTextPad")), () => { _noticeText = ""; Dirty = true; },
             L("popTextY"), L("popTextStep"), L("popTextPad"), L("noticeH") - L("popBottomH") + L("popBtnY"), 0, _lay);
@@ -758,7 +742,7 @@ public sealed class CashShopWindow : UiWindow
             L(multi ? "checkoutMultiY" : "checkoutSingleY"),
             L(multi ? "checkoutMultiW" : "checkoutSingleW"),
             L(multi ? "checkoutMultiH" : "checkoutSingleH"))));
-        panel.Add(new Picture("ui/" + (multi ? "cashshop_checkout_multi.png" : "cashshop_checkout_single.png")));
+        panel.Add(new Picture(Art(multi ? "cashshop_checkout_multi.png" : "cashshop_checkout_single.png")));
         panel.Add(new DragHandle()); // a click on the panel body (no button over it) carries it, like every system popup
         if (multi) BuildMultiRows(panel); else BuildSingleRow(panel);
 
@@ -842,6 +826,7 @@ public sealed class CashShopWindow : UiWindow
         // every row is priced in mesos (the user's call, T-20261212200505): the art's printed NX is cut off and "meso" written instead
         var art = new GameObject { NoHit = true };
         art.Add(new Rect(new Rectangle(L("checkoutEntityX"), y, L("checkoutEntityW"), L("checkoutEntityH"))));
+        Art("cashshop_checkout_entity.png");
         art.Add(new CheckoutRowArt(L("checkoutEntityCutY"), L("checkoutEntityCutW")));
         panel.AddChild(art);
         CheckoutText(panel, () => "meso", L("checkoutUnitX"), y + L("checkoutUnitY"),
@@ -861,11 +846,11 @@ public sealed class CashShopWindow : UiWindow
             y + L("checkoutPriceY"), L("checkoutPriceW"), L("checkoutPriceH"), TextInk, TextAlign.Right, L("checkoutFont"));
     }
 
-    private static void CheckoutPicture(GameObject panel, string file, int x, int y, int w, int h)
+    private void CheckoutPicture(GameObject panel, string file, int x, int y, int w, int h)
     {
         var o = new GameObject { NoHit = true };
         o.Add(new Rect(new Rectangle(x, y, w, h)));
-        o.Add(new Picture("ui/" + file));
+        o.Add(new Picture(Art(file)));
         panel.AddChild(o);
     }
 
@@ -881,7 +866,7 @@ public sealed class CashShopWindow : UiWindow
     private void CheckoutValue(GameObject panel, Func<string> text, int x, int y) =>
         CheckoutText(panel, text, x - L("checkoutValueW"), y, L("checkoutValueW"), L("checkoutValueH"), TextInk, TextAlign.Right, L("checkoutFont"));
 
-    private static void CheckoutButton(GameObject panel, string stem, int x, int y, int w, int h, Action? click)
+    private void CheckoutButton(GameObject panel, string stem, int x, int y, int w, int h, Action? click)
     {
         var o = new GameObject();
         o.Add(new Rect(new Rectangle(x, y, w, h)));
@@ -890,7 +875,7 @@ public sealed class CashShopWindow : UiWindow
             Kind = click == null ? ButtonKind.Silent : ButtonKind.Click,
             OnClick = click,
         });
-        o.Add(new Image("ui/" + stem));
+        o.Add(new Image(ButtonArt(stem)));
         panel.AddChild(o);
     }
 
@@ -1071,6 +1056,7 @@ public sealed class CashShopWindow : UiWindow
             .Where(item => item.Group == group && CashShopCatalog.TabIndex(item.Group, item.Tab) == _tab)
             .ToList();
 
+        if (items.Count > 0) LoadCardArt();
         int slots = L("gridRows") * L("gridCols");
         for (int i = 0; i < items.Count && i < slots; i++)
         {
@@ -1083,7 +1069,7 @@ public sealed class CashShopWindow : UiWindow
 
         _noResult = new GameObject { NoHit = true };
         _noResult.Add(new Rect(new Rectangle(L("noResultX"), L("noResultY"), L("noResultW"), L("noResultH"))));
-        _noResult.Add(new Picture("ui/cashshop_no_result.png"));
+        _noResult.Add(new Picture(Art("cashshop_no_result.png")));
         root.AddChild(_noResult);
         ApplyFilter();
     }
@@ -1129,21 +1115,14 @@ public sealed class CashShopWindow : UiWindow
             title.Add(new Rect(new Rectangle(L("beautyTitleX"), L("beautyTitleY"), L("beautyTitleW"), L("beautyTitleH"))));
             title.Add(new LeftText(_tab == 1 ? "Royal Face Coupon" : "Royal Hair Coupon", TextInk, L("beautyTitleFont")));
             root.AddChild(title);
-        }
-
-        if (_tab is 0 or 1)
-        {
-            bool face = _tab == 1;
-            var looks = (face ? _game.CashShop.Faces : _game.CashShop.Hairs)
-                .Where(look => look.Price > 0).ToList();
-            foreach (var look in looks) // every card is built; ApplyFilter puts the shown rows in their places
-                AddBeautyCard(root, look, new Rectangle(0, 0, L("beautyCardW"), L("beautyCardH")), face);
+            _beautyCards = new GameObject();
+            root.AddChild(_beautyCards);
             AddBeautyScrollBar(root);
         }
 
         _noResult = new GameObject { NoHit = true };
         _noResult.Add(new Rect(new Rectangle(L("noResultX"), L("noResultY"), L("noResultW"), L("noResultH"))));
-        _noResult.Add(new Picture("ui/cashshop_no_result.png"));
+        _noResult.Add(new Picture(Art("cashshop_no_result.png")));
         _noResult.Enabled = false;
         root.AddChild(_noResult);
         ApplyFilter();
@@ -1151,15 +1130,12 @@ public sealed class CashShopWindow : UiWindow
 
     private void AddBeautyScrollBar(GameObject root)
     {
+        for (int i = 0; i < 3; i++) Art($"cashshop_beauty_scroll_thumb{i}.png");
         var bar = new ScrollBar(
             () => (float)_beautyScroll / BeautyScrollMax(),
-            value =>
-            {
-                _beautyScroll = (int)MathF.Round(value * BeautyScrollMax());
-                ApplyFilter();
-            },
+            value => ScrollBeauty((int)MathF.Round(value * BeautyScrollMax())),
             () => BeautyScrollMax() > 0,
-            "ui/cashshop_beauty_scroll_base.png", "ui/cashshop_beauty_scroll_thumb", L("beautyScrollThumbH"));
+            Art("cashshop_beauty_scroll_base.png"), "ui/cashshop_beauty_scroll_thumb", L("beautyScrollThumbH"));
         _beautyBar = bar;
         var o = new GameObject();
         o.Add(new Rect(new Rectangle(L("beautyScrollX"), L("beautyScrollY"), L("beautyScrollW"), L("beautyScrollH"))));
@@ -1172,7 +1148,7 @@ public sealed class CashShopWindow : UiWindow
     private int BeautyScrollMax()
     {
         int cols = L("beautyCols");
-        int rows = (_cells.Count(c => Matches(c.Name)) + cols - 1) / cols;
+        int rows = (_beautyMatches.Count + cols - 1) / cols;
         return Math.Max(0, rows - L("beautyRows"));
     }
 
@@ -1325,7 +1301,7 @@ public sealed class CashShopWindow : UiWindow
             tab.Add(new Rect(new Rectangle(L(xKey), L(yKey), L(wKey), L(hKey))));
             if (live)
                 tab.Add(new Button { Kind = ButtonKind.Click, OnClick = () => SetGroup(group) });
-            tab.Add(new Picture($"ui/cashshop_group_{group}{suffix}.png"));
+            tab.Add(new Picture(Art($"cashshop_group_{group}{suffix}.png")));
             root.AddChild(tab);
         }
 
@@ -1337,7 +1313,7 @@ public sealed class CashShopWindow : UiWindow
             int slot = L($"sub{GroupId()}W{i}");
             int w = GroupId() == 500 && _tab == i && i == 2 ? L("sub500W2Sel") : slot;
             int h = L($"sub{GroupId()}H");
-            root.AddChild(FixedButton(new Rectangle(x - (w - slot) / 2, L("subY"), w, h), $"ui/cashshop_sub_{GroupId()}_{i}{(_tab == i ? "_sel" : "")}.png", () => SetTab(tab)));
+            root.AddChild(FixedButton(new Rectangle(x - (w - slot) / 2, L("subY"), w, h), Art($"cashshop_sub_{GroupId()}_{i}{(_tab == i ? "_sel" : "")}.png"), () => SetTab(tab)));
             x += slot + L("subGap");
         }
     }
@@ -1373,29 +1349,46 @@ public sealed class CashShopWindow : UiWindow
         _ => 700,
     };
 
-    // Utility and Fashion cards keep their places and only the matching ones show. The Beauty list scrolls: the matching cards
-    // fill it from the top, and only the rows of the scroll position show.
+    // Search the whole Beauty catalog, including rows that have never had a card.
     private void ApplyFilter()
     {
-        bool beauty = _beautyBar != null;
-        if (beauty) _beautyScroll = Math.Clamp(_beautyScroll, 0, BeautyScrollMax());
-        int found = 0;
-        foreach (var (cell, name) in _cells)
+        if (_beautyBar != null)
         {
-            bool match = Matches(name);
-            cell.Enabled = match;
-            if (!match) continue;
-            if (beauty)
-            {
-                int row = found / L("beautyCols") - _beautyScroll;
-                cell.Enabled = row >= 0 && row < L("beautyRows");
-                cell.Get<Rect>()!.Offset = new Point(
-                    L("beautyCardX") + found % L("beautyCols") * (L("beautyCardW") + L("beautyCardGapX")),
-                    L("beautyCardY") + row * (L("beautyCardH") + L("beautyCardGapY")));
-            }
-            found++;
+            _beautyMatches.Clear();
+            foreach (var look in _tab == 1 ? _game.CashShop.Faces : _game.CashShop.Hairs)
+                if (look.Price > 0 && Matches(look.Name)) _beautyMatches.Add(look);
+            _beautyScroll = Math.Clamp(_beautyScroll, 0, BeautyScrollMax());
+            if (_beautyMatches.Count > 0) LoadCardArt();
+            BuildBeautyRows();
         }
-        _noResult!.Enabled = _search.Length > 0 && found == 0;
+        else
+        {
+            foreach (var (cell, name) in _cells) cell.Enabled = Matches(name);
+        }
+        _noResult!.Enabled = _search.Length > 0 && !_cells.Any(c => c.Cell.Enabled);
+    }
+
+    private void ScrollBeauty(int row)
+    {
+        if (row == _beautyScroll) return;
+        _beautyScroll = row;
+        BuildBeautyRows();
+    }
+
+    // Replace the cards only: keep the focused search field and the dragged thumb alive.
+    private void BuildBeautyRows()
+    {
+        _cells.Clear();
+        _beautyCards!.Clear();
+        int cols = L("beautyCols"), first = _beautyScroll * cols;
+        int count = Math.Min(_beautyMatches.Count - first, cols * L("beautyRows"));
+        int w = L("beautyCardW"), h = L("beautyCardH");
+        for (int i = 0; i < count; i++)
+        {
+            int x = L("beautyCardX") + i % cols * (w + L("beautyCardGapX"));
+            int y = L("beautyCardY") + i / cols * (h + L("beautyCardGapY"));
+            AddBeautyCard(_beautyCards, _beautyMatches[first + i], new Rectangle(x, y, w, h), _tab == 1);
+        }
     }
 
     private void AddPicture(GameObject root, string file, string x, string y, string w, string h) =>
@@ -1405,7 +1398,7 @@ public sealed class CashShopWindow : UiWindow
     {
         var o = new GameObject { NoHit = true };
         o.Add(new Rect(new Rectangle(x, y, w, h)));
-        o.Add(new Picture("ui/" + file));
+        o.Add(new Picture(Art(file)));
         root.AddChild(o);
     }
 
@@ -1416,7 +1409,7 @@ public sealed class CashShopWindow : UiWindow
     {
         var o = new GameObject { NoHit = true };
         o.Add(new Rect(new Rectangle(L(x), L(y), L(w), L(h))));
-        var pic = new Picture("ui/" + file);
+        var pic = new Picture(Art(file));
         pic.Tint = new Color(120, 120, 120);
         o.Add(pic);
         root.AddChild(o);
@@ -1424,12 +1417,12 @@ public sealed class CashShopWindow : UiWindow
 
     private void AddButton(GameObject root, string file, string x, string y, string w, string h, Action onClick)
     {
-        root.AddChild(FixedButton(new Rectangle(L(x), L(y), L(w), L(h)), "ui/" + file, onClick));
+        root.AddChild(FixedButton(new Rectangle(L(x), L(y), L(w), L(h)), Art(file), onClick));
     }
 
     private void AddStateButton(GameObject root, string stem, string x, string y, string w, string h, Action onClick)
     {
-        root.AddChild(ImageButton(new Rectangle(L(x), L(y), L(w), L(h)), "ui/" + stem, onClick));
+        root.AddChild(ImageButton(new Rectangle(L(x), L(y), L(w), L(h)), ButtonArt(stem), onClick));
     }
 
     private void AddText(GameObject root, Func<string> text, string x, string y, string w, string h)
