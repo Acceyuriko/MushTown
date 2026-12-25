@@ -38,17 +38,21 @@ internal static class TestGame
         // another one would answer with the dead game's windows.
         UiWindow.List.Clear();
         var game = new MushTownGame(new ShotOptions { Path = shotName }, false, null, false, sureEnhance, startStars, finalRatio);
-        EmptyInput(game);
-        var save = new SaveData();
-        save.Slots[0] = chara;
-        Get<CharaSession>(game, "_session").Save = save;
-        Get<CharaSession>(game, "_session").Slot = 0;
-        Call(game, "LoadManifest");
-        Call(game, "LoadItemDefs");
-        Call(game, "LoadSkillDefs");
-        Call(game, "LoadVMatrix");
-        var charas = Get<Dictionary<(int skin, string action), CharaData>>(game, "_charas");
-        foreach (string action in Net.Actions) charas[(0, action)] = new CharaData();
-        return game;
+        try
+        {
+            EmptyInput(game);
+            var save = new SaveData();
+            save.Slots[0] = chara;
+            Get<CharaSession>(game, "_session").Save = save;
+            Get<CharaSession>(game, "_session").Slot = 0;
+            Call(game, "LoadManifest");
+            Call(game, "LoadItemDefs");
+            Call(game, "LoadSkillDefs");
+            Call(game, "LoadVMatrix");
+            var charas = Get<Dictionary<(int skin, string action), CharaData>>(game, "_charas");
+            foreach (string action in Net.Actions) charas[(0, action)] = new CharaData();
+            return game;
+        }
+        catch { game.Dispose(); throw; }
     }
 }

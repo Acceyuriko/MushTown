@@ -352,21 +352,25 @@ public sealed class BossSpineSceneTests
         _ = AssetsDir();
         UiWindow.List.Clear();
         var game = new MushTownGame(new ShotOptions(), false, null, quiet: true);
-        TestGame.EmptyInput(game);
-        game.RunOneFrame();
-        var save = new SaveData();
-        save.Slots[0] = new CharaSlot { Name = "hero" };
-        TestGame.Get<CharaSession>(game, "_session").Save = save;
-        TestGame.Get<CharaSession>(game, "_session").Slot = 0;
-        TestGame.Call(game, "LoadQuestData");
-        TestGame.Call(game, "LoadBossParty");
-        TestGame.Call(game, "LoadMapData", 280030000);
-        TestGame.Call(game, "StartLocalWorld");
-        var world = TestGame.Get<MapSession>(game, "_mapSession").Local!;
-        Assert.IsTrue(world.TryAltarSacrifice(280030000, 10, 86, "etc", ItemData.EyeOfFire, 1));
-        world.SummonBossBody(280030000);
-        TestGame.Call(game, "TickLocalWorld", 1000, true); // the body and the eight arms arrive on this tick
-        return game;
+        try
+        {
+            TestGame.EmptyInput(game);
+            game.RunOneFrame();
+            var save = new SaveData();
+            save.Slots[0] = new CharaSlot { Name = "hero" };
+            TestGame.Get<CharaSession>(game, "_session").Save = save;
+            TestGame.Get<CharaSession>(game, "_session").Slot = 0;
+            TestGame.Call(game, "LoadQuestData");
+            TestGame.Call(game, "LoadBossParty");
+            TestGame.Call(game, "LoadMapData", 280030000);
+            TestGame.Call(game, "StartLocalWorld");
+            var world = TestGame.Get<MapSession>(game, "_mapSession").Local!;
+            Assert.IsTrue(world.TryAltarSacrifice(280030000, 10, 86, "etc", ItemData.EyeOfFire, 1));
+            world.SummonBossBody(280030000);
+            TestGame.Call(game, "TickLocalWorld", 1000, true); // the body and the eight arms arrive on this tick
+            return game;
+        }
+        catch { game.Dispose(); throw; }
     }
 
     // Held by an arm that the fight takes away whole (no death of it is seen), the client lets itself go (T-20261222220539).

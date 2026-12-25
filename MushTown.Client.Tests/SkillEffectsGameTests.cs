@@ -21,22 +21,26 @@ public class SkillEffectsGameTests
     private static MushTownGame NewGame(string shotName)
     {
         var game = TestGame.Loaded(shotName, new CharaSlot { Level = 10 });
-        var skills = TestGame.Get<Dictionary<int, WzSkillData>>(game, "_wzSkills");
-        var ball = new WzSkillData { SkillId = Ball, BallFrames = Art().Frames, SpecialFrames = new List<string> { "s0", "s1" }, HitFrames = Art().Frames };
-        ball.Art["ball"] = Art();
-        ball.Art["special"] = Art();
-        skills[Ball] = ball;
-        var chain = new WzSkillData { SkillId = WzSkillData.PoisonChain };
-        foreach (var key in new[] { "crystalStart", "crystal", "crystalEnd", "crystalEnd2" }) chain.Art[key] = Art();
-        skills[WzSkillData.PoisonChain] = chain;
-        var haze = new WzSkillData { SkillId = WzSkillData.FlameHaze, BallFrames = Art().Frames, SpecialFrames = Art().Frames };
-        haze.Art["ball"] = Art();
-        haze.Art["special"] = Art();
-        skills[WzSkillData.FlameHaze] = haze;
-        var floatSkill = new WzSkillData { SkillId = WzSkillData.ManaWaveFloat };
-        for (int i = 0; i < WzSkillData.FloatLists; i++) floatSkill.Art[$"special{i}"] = new WzArt { Frames = new List<string> { $"fs{i}" }, Origins = new[] { new[] { i, 0 } }, Delays = new[] { 100 } };
-        skills[WzSkillData.ManaWave] = new WzSkillData { SkillId = WzSkillData.ManaWave, Children = { floatSkill } };
-        return game;
+        try
+        {
+            var skills = TestGame.Get<Dictionary<int, WzSkillData>>(game, "_wzSkills");
+            var ball = new WzSkillData { SkillId = Ball, BallFrames = Art().Frames, SpecialFrames = new List<string> { "s0", "s1" }, HitFrames = Art().Frames };
+            ball.Art["ball"] = Art();
+            ball.Art["special"] = Art();
+            skills[Ball] = ball;
+            var chain = new WzSkillData { SkillId = WzSkillData.PoisonChain };
+            foreach (var key in new[] { "crystalStart", "crystal", "crystalEnd", "crystalEnd2" }) chain.Art[key] = Art();
+            skills[WzSkillData.PoisonChain] = chain;
+            var haze = new WzSkillData { SkillId = WzSkillData.FlameHaze, BallFrames = Art().Frames, SpecialFrames = Art().Frames };
+            haze.Art["ball"] = Art();
+            haze.Art["special"] = Art();
+            skills[WzSkillData.FlameHaze] = haze;
+            var floatSkill = new WzSkillData { SkillId = WzSkillData.ManaWaveFloat };
+            for (int i = 0; i < WzSkillData.FloatLists; i++) floatSkill.Art[$"special{i}"] = new WzArt { Frames = new List<string> { $"fs{i}" }, Origins = new[] { new[] { i, 0 } }, Delays = new[] { 100 } };
+            skills[WzSkillData.ManaWave] = new WzSkillData { SkillId = WzSkillData.ManaWave, Children = { floatSkill } };
+            return game;
+        }
+        catch { game.Dispose(); throw; }
     }
 
     // A ball that arrived this step is dead (the projectile ends its node): the landing special must be made at the end point before the sweep takes the ball away, so the explosion is there

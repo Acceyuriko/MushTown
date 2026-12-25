@@ -22,7 +22,10 @@ public class DestroyedPieceTests
     private static object? Call(object o, string method, params object[] args) =>
         o.GetType().GetMethod(method, BindingFlags.NonPublic | BindingFlags.Instance)!.Invoke(o, args);
 
-    private sealed record Rig(MushTownGame Game, EnhanceWindow Enhance, EquipWindow Equip, CharaSlot Chara, EquipPiece Worn, EquipPiece Bagged);
+    private sealed record Rig(MushTownGame Game, EnhanceWindow Enhance, EquipWindow Equip, CharaSlot Chara, EquipPiece Worn, EquipPiece Bagged) : IDisposable
+    {
+        public void Dispose() => Game.Dispose();
+    }
 
     // A character wearing one 16-star glove and holding another in the bag; the equipment window is open (built) and the enhancement window shows the piece of the given Uid.
     private static Rig Setup(bool enhanceWorn)
@@ -35,12 +38,16 @@ public class DestroyedPieceTests
         bagged.Enhance = new EquipEnhance { Stars = 16 };
         Assert.IsTrue(Inventory.AddPiece(chara, bagged));
         var game = TestGame.Loaded("destroyed-piece.png", chara);
-        var equip = UiWindow.List.OfType<EquipWindow>().Last(); // TestGame cleared the list, so these are this game's windows
-        var enhance = UiWindow.List.OfType<EnhanceWindow>().Last();
-        equip.Show = true;
-        equip.Sync(); // built with the worn glove in its box
-        enhance.SelectPiece(enhanceWorn ? worn.Uid : bagged.Uid);
-        return new Rig(game, enhance, equip, chara, worn, bagged);
+        try
+        {
+            var equip = UiWindow.List.OfType<EquipWindow>().Last(); // TestGame cleared the list, so these are this game's windows
+            var enhance = UiWindow.List.OfType<EnhanceWindow>().Last();
+            equip.Show = true;
+            equip.Sync(); // built with the worn glove in its box
+            enhance.SelectPiece(enhanceWorn ? worn.Uid : bagged.Uid);
+            return new Rig(game, enhance, equip, chara, worn, bagged);
+        }
+        catch { game.Dispose(); throw; }
     }
 
     // The show runs to its end through the window's own tree (the layer's Update ends it).
@@ -67,7 +74,7 @@ public class DestroyedPieceTests
     [TestMethod]
     public void WornPieceDestroyed_TheEquipWindowDropsItsBox_AndNothingStaleCanBeClicked()
     {
-        var rig = Setup(enhanceWorn: true);
+        using var rig = Setup(enhanceWorn: true);
         using (rig.Game)
         {
             Assert.AreEqual(1, WornBoxes(rig.Equip).Count, "the worn glove has a box before the attempt");
@@ -86,7 +93,7 @@ public class DestroyedPieceTests
     [TestMethod]
     public void WornPieceDestroyedWhileHeld_TakingItOffDoesNotCrash()
     {
-        var rig = Setup(enhanceWorn: true);
+        using var rig = Setup(enhanceWorn: true);
         using (rig.Game)
         {
             rig.Game.PickUpWorn(Glove, false, rig.Worn.Uid);
@@ -102,7 +109,7 @@ public class DestroyedPieceTests
     [TestMethod]
     public void BaggedPieceDestroyed_TheBagAndTheWornPieceAreUntouched()
     {
-        var rig = Setup(enhanceWorn: false);
+        using var rig = Setup(enhanceWorn: false);
         using (rig.Game)
         {
             Call(rig.Enhance, "Attempt", 0.999);
@@ -119,7 +126,7 @@ public class DestroyedPieceTests
     [TestMethod]
     public void SafeguardedWornPiece_SurvivesTheDestroyRoll()
     {
-        var rig = Setup(enhanceWorn: true);
+        using var rig = Setup(enhanceWorn: true);
         using (rig.Game)
         {
             SetField(rig.Enhance, "_safeguard", true);

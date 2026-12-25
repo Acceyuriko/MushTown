@@ -11,23 +11,30 @@ public class PetPageTests
 {
     private const int PetX = 31, GearX = 77, PetY = 114, SkillY = 200, Pitch = 108, Size = 42;
 
-    private sealed record Rig(MushTownGame Game, EquipWindow Equip, Scene Scene, CharaSlot Chara, Dictionary<int, ItemData> Items);
+    private sealed record Rig(MushTownGame Game, EquipWindow Equip, Scene Scene, CharaSlot Chara, Dictionary<int, ItemData> Items) : IDisposable
+    {
+        public void Dispose() => Game.Dispose();
+    }
     private sealed record Paint(string Art, Rectangle Box, int X, int Y);
 
     private static Rig Setup()
     {
         var chara = new SaveStore().CreateChara(0, 0, "hero", StatTables.FirePoisonMage);
         var game = TestGame.Loaded("pet-page-tests.png", chara);
-        var equip = UiWindow.List.OfType<EquipWindow>().Last();
-        var scene = TestGame.Get<Scene>(game, "_uiScene");
-        equip.Scene = scene;
-        equip.Pos = new Point(500, 162);
-        equip.Show = true;
-        equip.ShowPet();
-        scene.Add(equip.Host);
-        equip.Sync();
-        scene.Layout();
-        return new Rig(game, equip, scene, chara, TestGame.Get<Dictionary<int, ItemData>>(game, "_items"));
+        try
+        {
+            var equip = UiWindow.List.OfType<EquipWindow>().Last();
+            var scene = TestGame.Get<Scene>(game, "_uiScene");
+            equip.Scene = scene;
+            equip.Pos = new Point(500, 162);
+            equip.Show = true;
+            equip.ShowPet();
+            scene.Add(equip.Host);
+            equip.Sync();
+            scene.Layout();
+            return new Rig(game, equip, scene, chara, TestGame.Get<Dictionary<int, ItemData>>(game, "_items"));
+        }
+        catch { game.Dispose(); throw; }
     }
 
     private static void Rebuild(Rig rig)
@@ -95,7 +102,7 @@ public class PetPageTests
     [TestMethod]
     public void EmptyPetPageShowsTwelveLabelsAndNoPotionLabels()
     {
-        var rig = Setup();
+        using var rig = Setup();
         using (rig.Game)
         {
             AssertLabels(rig, 3, 3, 6);
@@ -117,7 +124,7 @@ public class PetPageTests
     [TestMethod]
     public void OccupiedBoxesHideOnlyTheirOwnLabelAndClearingRestoresIt()
     {
-        var rig = Setup();
+        using var rig = Setup();
         using (rig.Game)
         {
             AddPet(rig);
@@ -136,7 +143,7 @@ public class PetPageTests
     [TestMethod]
     public void RegisteredPotionBoxShowsTheGrabHandAndAnEmptyBoxDoesNot()
     {
-        var rig = Setup();
+        using var rig = Setup();
         using (rig.Game)
         {
             AddPet(rig);
@@ -154,7 +161,7 @@ public class PetPageTests
     [TestMethod]
     public void PetSkillIconsShowByDefault_AClickHidesOrShowsOneAgain_AndTheChoiceStaysInTheSave()
     {
-        var rig = Setup();
+        using var rig = Setup();
         using (rig.Game)
         {
             AddPet(rig);

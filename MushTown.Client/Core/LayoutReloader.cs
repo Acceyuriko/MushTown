@@ -6,7 +6,7 @@ namespace MushTown.Client;
 // The layouts/*.json files: read at start (and in a Debug build again on every save). The game puts its panels back on the file
 // spots in `apply`, after the files are read. A file with a typo does not stop the rest: its error comes back in the list and
 // goes to the log.
-internal sealed class LayoutReloader
+internal sealed class LayoutReloader : IDisposable
 {
     private readonly string _dir;
     private readonly string _layoutPath;
@@ -37,15 +37,39 @@ internal sealed class LayoutReloader
         _apply = apply;
     }
 
+    // Debug builds only: true while a FileSystemWatcher is actively listening.
+    internal bool IsWatching
+    {
+        get
+        {
+#if DEBUG
+            return _watcher != null;
+#else
+            return false;
+#endif
+        }
+    }
+
     // Debug builds only: one watcher for the folder, every layout file reloads on save.
     internal void Watch()
     {
 #if DEBUG
+        if (_watcher != null) return;
         _watcher = new FileSystemWatcher(_dir, "*.json");
         _watcher.Changed += (_, _) => { _dirty = true; _tries = 0; }; // a new save gets a fresh retry budget
         _watcher.Renamed += (_, _) => { _dirty = true; _tries = 0; }; // some editors save by rename
         _watcher.Created += (_, _) => { _dirty = true; _tries = 0; }; // ...or delete-then-create
         _watcher.EnableRaisingEvents = true;
+#endif
+    }
+
+    public void Dispose()
+    {
+#if DEBUG
+        if (_watcher == null) return;
+        _watcher.EnableRaisingEvents = false;
+        _watcher.Dispose();
+        _watcher = null;
 #endif
     }
 

@@ -38,10 +38,14 @@ public class LentoShopTests
     private static MushTownGame Game(CharaSlot chara)
     {
         var game = TestGame.Loaded("lento-shop.png", chara);
-        TestGame.Call(game, "LoadShops");
-        var shops = TestGame.Get<Dictionary<int, ShopData>>(game, "_shops");
-        TestGame.Set(game, "_shopStock", shops[Lento].Stock);
-        return game;
+        try
+        {
+            TestGame.Call(game, "LoadShops");
+            var shops = TestGame.Get<Dictionary<int, ShopData>>(game, "_shops");
+            TestGame.Set(game, "_shopStock", shops[Lento].Stock);
+            return game;
+        }
+        catch { game.Dispose(); throw; }
     }
 
     private static void Buy(MushTownGame game, int id) =>

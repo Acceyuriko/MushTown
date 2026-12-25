@@ -48,7 +48,10 @@ public class EquipTraceTransferTests
         new(StatKey.MAX_HP, StatValueType.PERCENT, value, 2),
     };
 
-    private sealed record Rig(MushTownGame Game, EnhanceWindow Window, CharaSlot Chara, EquipPiece Trace, EquipPiece Recipient);
+    private sealed record Rig(MushTownGame Game, EnhanceWindow Window, CharaSlot Chara, EquipPiece Trace, EquipPiece Recipient) : IDisposable
+    {
+        public void Dispose() => Game.Dispose();
+    }
 
     // A character with a trace (breakStars, Epic potential, flame, potential) and a recipient (recStars, its own records), both in the
     // bag unless the recipient is worn. The window has both slots chosen so the transfer can run.
@@ -66,10 +69,14 @@ public class EquipTraceTransferTests
         else Assert.IsTrue(Inventory.AddPiece(chara, rec));
 
         var game = TestGame.Loaded("equip-trace-transfer.png", chara);
-        var window = UiWindow.List.OfType<EnhanceWindow>().Last();
-        Assert.IsTrue(window.SelectTrace(trace.Uid), "the trace goes into the top slot");
-        Assert.IsTrue(window.SelectRecipient(rec.Uid), "the recipient goes into the bottom slot");
-        return new Rig(game, window, chara, trace, rec);
+        try
+        {
+            var window = UiWindow.List.OfType<EnhanceWindow>().Last();
+            Assert.IsTrue(window.SelectTrace(trace.Uid), "the trace goes into the top slot");
+            Assert.IsTrue(window.SelectRecipient(rec.Uid), "the recipient goes into the bottom slot");
+            return new Rig(game, window, chara, trace, rec);
+        }
+        catch { game.Dispose(); throw; }
     }
 
     // The GMS table: 15~19 -> 12, 20 -> 15, 21~22 -> 17, 23~25 -> 19, 26~30 -> 20. One case per band.
@@ -78,7 +85,7 @@ public class EquipTraceTransferTests
     {
         foreach ((int breakStars, int expected) in new[] { (15, 12), (20, 15), (22, 17), (25, 19), (30, 20) })
         {
-            var rig = Setup(breakStars, recStars: 0);
+            using var rig = Setup(breakStars, recStars: 0);
             using (rig.Game)
             {
                 Assert.IsTrue(CanTransfer(rig.Window), $"{breakStars} stars can transfer");
@@ -92,7 +99,7 @@ public class EquipTraceTransferTests
     [TestMethod]
     public void Transfer_CopiesTheTraceRecords_AndUsesTheTraceUp()
     {
-        var rig = Setup(22, recStars: 10);
+        using var rig = Setup(22, recStars: 10);
         using (rig.Game)
         {
             Transfer(rig.Window);
@@ -111,7 +118,7 @@ public class EquipTraceTransferTests
     [TestMethod]
     public void Transfer_PlaysTheShowFirst_HoldsTheClicks_AndDoesTheTransferAtTheEnd()
     {
-        var rig = Setup(22, recStars: 10);
+        using var rig = Setup(22, recStars: 10);
         using (rig.Game)
         {
             var pressed = new MouseState(600, 500, 0, ButtonState.Pressed, ButtonState.Released,
@@ -146,7 +153,7 @@ public class EquipTraceTransferTests
     [TestMethod]
     public void Transfer_TheWindowCannotBeClosedDuringTheShow_TheTransferIsStillDone()
     {
-        var rig = Setup(22, recStars: 10);
+        using var rig = Setup(22, recStars: 10);
         using (rig.Game)
         {
             rig.Window.Show = true;
@@ -168,7 +175,7 @@ public class EquipTraceTransferTests
     [TestMethod]
     public void Transfer_RecipientGoneDuringTheShow_DoesNothing()
     {
-        var rig = Setup(22, recStars: 10);
+        using var rig = Setup(22, recStars: 10);
         using (rig.Game)
         {
             Call(rig.Window, "TryTransfer");
@@ -186,7 +193,7 @@ public class EquipTraceTransferTests
     [TestMethod]
     public void Transfer_RefusesADifferentItemId()
     {
-        var rig = Setup(22, recStars: 10, recipientId: Boots);
+        using var rig = Setup(22, recStars: 10, recipientId: Boots);
         using (rig.Game)
         {
             Assert.IsFalse(CanTransfer(rig.Window), "different item ids cannot transfer");
@@ -201,7 +208,7 @@ public class EquipTraceTransferTests
     [TestMethod]
     public void Transfer_RefusesARecipientAboveTheTable()
     {
-        var rig = Setup(22, recStars: 20); // 22 stars restore to 17, so 20 is too high
+        using var rig = Setup(22, recStars: 20); // 22 stars restore to 17, so 20 is too high
         using (rig.Game)
         {
             Assert.IsFalse(CanTransfer(rig.Window), "20 stars is above the 17 the trace restores");
@@ -216,7 +223,7 @@ public class EquipTraceTransferTests
     [TestMethod]
     public void Transfer_AWornRecipient_RefreshesTheBuiltEquipWindow()
     {
-        var rig = Setup(22, recStars: 5, wornRecipient: true);
+        using var rig = Setup(22, recStars: 5, wornRecipient: true);
         using (rig.Game)
         {
             var equip = UiWindow.List.OfType<EquipWindow>().Last();
@@ -255,7 +262,7 @@ public class EquipTraceTransferTests
     [TestMethod]
     public void SelectSlots_RefuseTheWrongKind()
     {
-        var rig = Setup(22, recStars: 0);
+        using var rig = Setup(22, recStars: 0);
         using (rig.Game)
         {
             Assert.IsFalse(rig.Window.SelectTrace(rig.Recipient.Uid), "the trace slot refuses a real equip");

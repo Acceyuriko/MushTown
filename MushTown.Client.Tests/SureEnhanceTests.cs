@@ -21,11 +21,15 @@ public class SureEnhanceTests
         piece.Enhance = new EquipEnhance { Stars = stars };
         Assert.IsTrue(Inventory.AddPiece(chara, piece));
         var game = TestGame.Loaded("sure-enhance.png", chara, sure);
-        for (var d = new DirectoryInfo(AppContext.BaseDirectory); !File.Exists(Path.Combine(d.FullName, "assets", "ui", "enchfull", "fx.json")); d = d.Parent!)
-            if (d.Parent == null) Assert.Inconclusive("no exported assets/ui/enchfull/fx.json above the test output (run: dotnet run --project MushTown.Exporter -- panel enhance)");
-        var window = UiWindow.List.OfType<EnhanceWindow>().Last();
-        window.SelectPiece(piece.Uid);
-        return (game, window, chara, piece);
+        try
+        {
+            for (var d = new DirectoryInfo(AppContext.BaseDirectory); !File.Exists(Path.Combine(d.FullName, "assets", "ui", "enchfull", "fx.json")); d = d.Parent!)
+                if (d.Parent == null) Assert.Inconclusive("no exported assets/ui/enchfull/fx.json above the test output (run: dotnet run --project MushTown.Exporter -- panel enhance)");
+            var window = UiWindow.List.OfType<EnhanceWindow>().Last();
+            window.SelectPiece(piece.Uid);
+            return (game, window, chara, piece);
+        }
+        catch { game.Dispose(); throw; }
     }
 
     // The show of the attempt is over (the window show or the full-screen one): the next click is allowed.

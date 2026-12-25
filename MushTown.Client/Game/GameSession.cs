@@ -11,21 +11,58 @@ public partial class MushTownGame
 {
     protected override void UnloadContent()
     {
+        CleanupResources();
+        base.UnloadContent();
+    }
+
+    protected override void Dispose(bool disposing)
+    {
+        if (disposing) CleanupResources();
+        base.Dispose(disposing);
+    }
+
+    // Runs once whether the game exits normally (UnloadContent) or a test disposes it without calling Run().
+    private void CleanupResources()
+    {
+        if (_resourcesDisposed) return;
+        _resourcesDisposed = true;
+        if (Window != null) Window.ClientSizeChanged -= OnClientSizeChanged;
+        _layouts.Dispose(); // release Debug FileSystemWatcher before dropping object graph
+        _resources.Stop(); // stop decode workers before touching any textures
         _perfLog?.Dispose(); // --perf: flush and close the run's perf log
+        _perfLog = null;
         ClearBossSpineRigs();
         _mapSpines?.Dispose();
         _mapSpines = null;
         _bossSpine?.Dispose();
         _bossSpine = null;
         _bossSpineAnimator = null;
-        if (_ui != null) _ui.Dispose(); // Initialize may have thrown before LoadMenuContent ran
-        if (_pixel != null) _pixel.Dispose();
-        _resources.DisposeFallback();
+        _spine?.Dispose();
+        _spine = null;
+        _spineId = -1;
+        if (_ui != null) { _ui.Dispose(); _ui = null!; } // Initialize may have thrown before LoadMenuContent ran
+        if (_pixel != null) { _pixel.Dispose(); _pixel = null!; }
         _cursorTex?.Dispose();
+        _cursorTex = null;
         foreach (var t in _hoverSet.Tex) t.Dispose();
+        _hoverSet.Tex.Clear();
         foreach (var t in _clickSet.Tex) t.Dispose();
+        _clickSet.Tex.Clear();
         foreach (var t in _itemSet.Tex) t.Dispose();
-        base.UnloadContent();
+        _itemSet.Tex.Clear();
+        // WorldMapUi.* and WorldMapArt._masks hold pure managed read-only data / CPU bool masks (no unmanaged handles), left for M3.
+        TraceIcon.Clear(GraphicsDevice);
+        _resources.Dispose(); // disposes all cached Texture2D and the fallback placeholder
+        _presenter.Dispose(); // disposes Scene, Blur and Fade render targets
+        _spriteBatch?.Dispose();
+        _spriteBatch = null!;
+        DisposeAudio();
+        _network.Clear();
+        if (_windows != null)
+        {
+            foreach (var w in _windows) UiWindow.List.Remove(w);
+            _windows.Clear();
+        }
     }
 
     internal void ExitSession()

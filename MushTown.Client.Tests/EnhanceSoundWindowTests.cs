@@ -28,9 +28,13 @@ public class EnhanceSoundWindowTests
         piece.Enhance = new EquipEnhance { Stars = stars };
         Assert.IsTrue(Inventory.AddPiece(chara, piece));
         var game = TestGame.Loaded("enhance-sound.png", chara);
-        var window = UiWindow.List.OfType<EnhanceWindow>().Last();
-        window.SelectPiece(piece.Uid);
-        return (game, window, chara, piece);
+        try
+        {
+            var window = UiWindow.List.OfType<EnhanceWindow>().Last();
+            window.SelectPiece(piece.Uid);
+            return (game, window, chara, piece);
+        }
+        catch { game.Dispose(); throw; }
     }
 
     // Click Enhance with a fixed roll and run the fake player over the whole show.

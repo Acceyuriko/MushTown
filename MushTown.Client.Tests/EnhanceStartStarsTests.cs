@@ -18,8 +18,12 @@ public class EnhanceStartStarsTests
         if (worn) chara.Gear = new List<EquipPiece> { piece };
         else Assert.IsTrue(Inventory.AddPiece(chara, piece));
         var game = TestGame.Loaded("enhance-start-stars.png", chara, startStars: startStars);
-        var window = UiWindow.List.OfType<EnhanceWindow>().Last();
-        return (game, window, chara, piece);
+        try
+        {
+            var window = UiWindow.List.OfType<EnhanceWindow>().Last();
+            return (game, window, chara, piece);
+        }
+        catch { game.Dispose(); throw; }
     }
 
     private static bool HasLine(GameObject o, string text)

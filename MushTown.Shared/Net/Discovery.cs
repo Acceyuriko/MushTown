@@ -55,6 +55,7 @@ public sealed class DiscoverResponder : IDisposable
     private readonly CancellationTokenSource _cts = new();
     private readonly UdpClient? _udp;
     private readonly Task _loop = Task.CompletedTask;
+    private int _disposed;
 
     internal int Port { get; } // the bound UDP port; 0 when the bind failed and the responder is dead
 
@@ -90,9 +91,10 @@ public sealed class DiscoverResponder : IDisposable
 
     public void Dispose()
     {
+        if (Interlocked.Exchange(ref _disposed, 1) != 0) return;
         _cts.Cancel();
+        _udp?.Dispose();
         _loop.Wait(1000);
         _cts.Dispose();
-        _udp?.Dispose();
     }
 }

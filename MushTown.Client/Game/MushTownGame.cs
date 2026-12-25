@@ -101,6 +101,8 @@ public partial class MushTownGame : Game
     private readonly HashSet<int> _pickupSent = new(); // drops already asked for while Z is held
 
     private readonly LayoutReloader _layouts;
+    private readonly List<UiWindow> _windows;
+    private bool _resourcesDisposed;
 
     // --sure-enhance: every Star Force attempt of the enhancement window succeeds (acceptance switch of this machine; not saved, not sent).
     internal bool SureEnhance { get; }
@@ -150,6 +152,7 @@ public partial class MushTownGame : Game
         // The chat is the first window: the other windows open on top of it.
         // The chat sends the line to the server. Without a server (single
         // player) the line stays in the chat.
+        int winStart = UiWindow.List.Count;
         _chatWindow = new ChatWindow(this, text =>
         {
             if (_network.Client != null && _network.Client.Connected)
@@ -185,15 +188,16 @@ public partial class MushTownGame : Game
         _vpointWindow = new VPointTransformWindow(this); // the V Matrix window's Convert button opens it
         _menuWindow = new MenuWindow(this);
         _partyAskWindow = new PartyAskWindow(this); // the invite popup raises itself when it opens
+        _windows = UiWindow.List.GetRange(winStart, UiWindow.List.Count - winStart);
         // One raise row for everything that can come to the front: pinned
         // windows at the bottom, then the panels, then the other windows.
-        foreach (var w in UiWindow.List) if (Pinned(w)) _hud.Row.Add(w.Host);
+        foreach (var w in _windows) if (Pinned(w)) _hud.Row.Add(w.Host);
         _hud.Row.AddRange(_panelHosts);
-        foreach (var w in UiWindow.List) if (!Pinned(w)) _hud.Row.Add(w.Host);
+        foreach (var w in _windows) if (!Pinned(w)) _hud.Row.Add(w.Host);
         RenumberRow();
         if (_shot.Path == null) _rollLog ??= new RollLog(NetLogPath()); // the first reload below must be able to log a bad file
         _layouts.TryReload();
-        _layouts.Watch(); // Debug builds only
+        if (!_quiet && _shot.Path == null) _layouts.Watch(); // Debug builds only; tests and shots skip the OS watcher
         _graphics = new GraphicsDeviceManager(this);
         IsMouseVisible = true;
 

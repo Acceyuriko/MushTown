@@ -25,14 +25,18 @@ public class EquipTraceClientTests
     private static MushTownGame NewGame(CharaSlot chara)
     {
         var game = new MushTownGame(new ShotOptions { Path = "equip-trace.png" }, false, null);
-        TestGame.EmptyInput(game);
-        var save = new SaveData();
-        save.Slots[0] = chara;
-        TestGame.Get<CharaSession>(game, "_session").Save = save;
-        TestGame.Get<CharaSession>(game, "_session").Slot = 0;
-        TestGame.Get<MapSession>(game, "_mapSession").StandUp(MapId);
-        Field<Dictionary<int, ItemData>>(game, "_items")[Glove] = new ItemData { ItemId = Glove, Name = "Glove", Slot = "Gv", ReqLevel = 140 };
-        return game;
+        try
+        {
+            TestGame.EmptyInput(game);
+            var save = new SaveData();
+            save.Slots[0] = chara;
+            TestGame.Get<CharaSession>(game, "_session").Save = save;
+            TestGame.Get<CharaSession>(game, "_session").Slot = 0;
+            TestGame.Get<MapSession>(game, "_mapSession").StandUp(MapId);
+            Field<Dictionary<int, ItemData>>(game, "_items")[Glove] = new ItemData { ItemId = Glove, Name = "Glove", Slot = "Gv", ReqLevel = 140 };
+            return game;
+        }
+        catch { game.Dispose(); throw; }
     }
 
     // A real local world; DropFromBag with a trace returns before it ever reaches the ground.

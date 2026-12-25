@@ -28,10 +28,14 @@ public class FlameWindowTests
         if (worn) chara.Gear = new List<EquipPiece> { piece };
         else Assert.IsTrue(Inventory.AddPiece(chara, piece));
         var game = TestGame.Loaded("flame-window.png", chara);
-        var window = UiWindow.List.OfType<EnhanceWindow>().Last();
-        window.SelectPiece(piece.Uid);
-        window.ShowPage(EnhancePage.Flame);
-        return (game, window, chara, piece);
+        try
+        {
+            var window = UiWindow.List.OfType<EnhanceWindow>().Last();
+            window.SelectPiece(piece.Uid);
+            window.ShowPage(EnhancePage.Flame);
+            return (game, window, chara, piece);
+        }
+        catch { game.Dispose(); throw; }
     }
 
     // Each flame takes its own price from the purse and rolls T2..T5 lines (the Black one rolls like the Eternal one); the show starts at the click.

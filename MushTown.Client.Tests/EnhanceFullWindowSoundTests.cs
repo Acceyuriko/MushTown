@@ -24,11 +24,15 @@ public class EnhanceFullWindowSoundTests
         piece.Enhance = new EquipEnhance { Stars = stars };
         Assert.IsTrue(Inventory.AddPiece(chara, piece));
         var game = TestGame.Loaded("enhance-full-sound.png", chara);
-        for (var d = new DirectoryInfo(AppContext.BaseDirectory); !File.Exists(Path.Combine(d.FullName, "assets", "ui", "enchfull", "fx.json")); d = d.Parent!)
-            if (d.Parent == null) Assert.Inconclusive("no exported assets/ui/enchfull/fx.json above the test output (run: dotnet run --project MushTown.Exporter -- panel enhance)");
-        var window = UiWindow.List.OfType<EnhanceWindow>().Last();
-        window.SelectPiece(piece.Uid);
-        return (game, window);
+        try
+        {
+            for (var d = new DirectoryInfo(AppContext.BaseDirectory); !File.Exists(Path.Combine(d.FullName, "assets", "ui", "enchfull", "fx.json")); d = d.Parent!)
+                if (d.Parent == null) Assert.Inconclusive("no exported assets/ui/enchfull/fx.json above the test output (run: dotnet run --project MushTown.Exporter -- panel enhance)");
+            var window = UiWindow.List.OfType<EnhanceWindow>().Last();
+            window.SelectPiece(piece.Uid);
+            return (game, window);
+        }
+        catch { game.Dispose(); throw; }
     }
 
     private static GameObject FullHost(MushTownGame game) => TestGame.Get<GameObject>(game, "_fullHost");

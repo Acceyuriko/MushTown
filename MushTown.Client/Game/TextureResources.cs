@@ -34,7 +34,19 @@ internal sealed class TextureResources : Component
     }
 
     internal void Stop() => Loader?.Stop();
-    internal void DisposeFallback() => _fallback?.Dispose();
+    internal void DisposeFallback()
+    {
+        _fallback?.Dispose();
+        _fallback = null;
+        Textures.Fallback = null;
+    }
+
+    internal void Dispose()
+    {
+        Stop();
+        Textures.Dispose();
+        DisposeFallback();
+    }
 
     internal void Load(string image)
     {

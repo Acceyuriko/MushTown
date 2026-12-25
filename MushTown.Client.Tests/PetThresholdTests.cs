@@ -7,22 +7,29 @@ namespace MushTown.Client.Tests;
 [TestClass]
 public class PetThresholdTests
 {
-    private sealed record Rig(MushTownGame Game, EquipWindow Equip, Scene Scene, CharaSlot Chara);
+    private sealed record Rig(MushTownGame Game, EquipWindow Equip, Scene Scene, CharaSlot Chara) : IDisposable
+    {
+        public void Dispose() => Game.Dispose();
+    }
 
     private static Rig Setup()
     {
         var chara = new CharaSlot { Name = "hero" };
         var game = TestGame.Loaded("pet-threshold-tests.png", chara);
-        var equip = UiWindow.List.OfType<EquipWindow>().Last();
-        var scene = TestGame.Get<Scene>(game, "_uiScene");
-        equip.Scene = scene;
-        equip.Pos = new Point(500, 162);
-        equip.Show = true;
-        equip.ShowPet();
-        scene.Add(equip.Host);
-        equip.Sync();
-        scene.Layout();
-        return new Rig(game, equip, scene, chara);
+        try
+        {
+            var equip = UiWindow.List.OfType<EquipWindow>().Last();
+            var scene = TestGame.Get<Scene>(game, "_uiScene");
+            equip.Scene = scene;
+            equip.Pos = new Point(500, 162);
+            equip.Show = true;
+            equip.ShowPet();
+            scene.Add(equip.Host);
+            equip.Sync();
+            scene.Layout();
+            return new Rig(game, equip, scene, chara);
+        }
+        catch { game.Dispose(); throw; }
     }
 
     private static void Click(Rig rig, int x, int y) => rig.Scene.Click(rig.Equip.Pos.X + x, rig.Equip.Pos.Y + y);
@@ -30,7 +37,7 @@ public class PetThresholdTests
     [TestMethod]
     public void ThresholdButtonsAndSliders_AreIndependentAndReachBothEnds()
     {
-        var rig = Setup();
+        using var rig = Setup();
         using (rig.Game)
         {
             Click(rig, 268, 398); // HP +
@@ -59,7 +66,7 @@ public class PetThresholdTests
     [TestMethod]
     public void ReleaseOutsideCloseAndPageSwitch_StopDragging()
     {
-        var rig = Setup();
+        using var rig = Setup();
         using (rig.Game)
         {
             Click(rig, 235, 419);

@@ -27,12 +27,16 @@ public class PotentialWindowTests
         piece.Enhance = new EquipEnhance { Stars = 10, Grade = grade };
         Assert.IsTrue(Inventory.AddPiece(chara, piece));
         var game = TestGame.Loaded("potential-window.png", chara);
-        piece.Enhance.Potential = Potential.Roll(game.Items[Glove], grade, cube, new Random(1));
-        var window = UiWindow.List.OfType<EnhanceWindow>().Last();
-        window.SelectPiece(piece.Uid);
-        window.ShowPage(EnhancePage.Potential);
-        Set(window, "_potCube", cube);
-        return (game, window, chara, piece);
+        try
+        {
+            piece.Enhance.Potential = Potential.Roll(game.Items[Glove], grade, cube, new Random(1));
+            var window = UiWindow.List.OfType<EnhanceWindow>().Last();
+            window.SelectPiece(piece.Uid);
+            window.ShowPage(EnhancePage.Potential);
+            Set(window, "_potCube", cube);
+            return (game, window, chara, piece);
+        }
+        catch { game.Dispose(); throw; }
     }
 
     // The first number the grade roll draws decides the lift: a seed under 0.1 lifts (the chance is 12% or more), one over 0.5 does not.

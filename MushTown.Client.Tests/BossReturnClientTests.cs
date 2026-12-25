@@ -29,17 +29,21 @@ public sealed class BossReturnClientTests
     private static MushTownGame GameInZakum()
     {
         var game = TestGame.Loaded("zakum-return.png", new CharaSlot { Level = 100 });
-        TestGame.Call(game, "LoadQuestData");
-        TestGame.Set(game, "_bossParty", Party());
-        TestGame.Call(game, "LoadMapData", Town);
-        var family = game.BossParty.Families[0];
-        game.EnterBossLobby(family); // the Boss UI's entry path: the lobby of the implemented difficulty
-        TestGame.Set(game, "_bossRoom", null); // a relog keeps BossReturnMap but loses the room
-        Assert.AreEqual(ZakumEntry, TestGame.Get<MapSession>(game, "_mapSession").Id);
-        Assert.AreEqual(ReturnMap, game.Chara!.BossReturnMap);
-        var reloaded = JsonSerializer.Deserialize<CharaSlot>(JsonSerializer.Serialize(game.Chara))!;
-        Assert.AreEqual(ReturnMap, reloaded.BossReturnMap, "the saved trip survives a reload");
-        return game;
+        try
+        {
+            TestGame.Call(game, "LoadQuestData");
+            TestGame.Set(game, "_bossParty", Party());
+            TestGame.Call(game, "LoadMapData", Town);
+            var family = game.BossParty.Families[0];
+            game.EnterBossLobby(family); // the Boss UI's entry path: the lobby of the implemented difficulty
+            TestGame.Set(game, "_bossRoom", null); // a relog keeps BossReturnMap but loses the room
+            Assert.AreEqual(ZakumEntry, TestGame.Get<MapSession>(game, "_mapSession").Id);
+            Assert.AreEqual(ReturnMap, game.Chara!.BossReturnMap);
+            var reloaded = JsonSerializer.Deserialize<CharaSlot>(JsonSerializer.Serialize(game.Chara))!;
+            Assert.AreEqual(ReturnMap, reloaded.BossReturnMap, "the saved trip survives a reload");
+            return game;
+        }
+        catch { game.Dispose(); throw; }
     }
 
     private static PortalItem West00(MushTownGame game) =>

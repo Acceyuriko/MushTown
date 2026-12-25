@@ -744,11 +744,13 @@ public sealed class LiveTint : Component, IDrawable
 // recoloured pixels keep a straight colour with its alpha (the batch multiplies it once).
 public static class TraceIcon
 {
-    private static readonly Dictionary<string, Texture2D> Cache = new();
+    private static readonly Dictionary<(GraphicsDevice Device, string Image), Texture2D> Cache = new();
 
     public static Texture2D Get(UiGfx gfx, string image)
     {
-        if (Cache.TryGetValue(image, out var cached)) return cached;
+        var device = gfx.Sb.GraphicsDevice;
+        var key = (device, image);
+        if (Cache.TryGetValue(key, out var cached)) return cached;
         var src = gfx.Tex(image);
         int w = src.Width, h = src.Height;
         var px = new Color[w * h];
@@ -771,10 +773,21 @@ public static class TraceIcon
             int na = (int)(a * 0.72f);
             outPx[i] = new Color((byte)nr, (byte)ng, (byte)nb, (byte)na);
         }
-        var tex = new Texture2D(gfx.Sb.GraphicsDevice, w, h);
+        var tex = new Texture2D(device, w, h);
         tex.SetData(outPx);
-        Cache[image] = tex;
+        Cache[key] = tex;
         return tex;
+    }
+
+    public static void Clear(GraphicsDevice? device)
+    {
+        if (device == null) return;
+        foreach (var key in Cache.Keys.Where(k => ReferenceEquals(k.Device, device)).ToList())
+        {
+            var tex = Cache[key];
+            if (!tex.IsDisposed && tex.GraphicsDevice != null) tex.Dispose();
+            Cache.Remove(key);
+        }
     }
 }
 

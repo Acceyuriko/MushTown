@@ -7,7 +7,7 @@ namespace MushTown.Client;
 // object, so the game only hands it a track key; the track keeps playing
 // until another one comes. No per-frame work: the world tree only ticks
 // in the game screen, so a fade would need another home.
-public sealed class BgmPlayer : Component
+public sealed class BgmPlayer : Component, IDisposable
 {
     private readonly string _soundDir;
     private readonly bool _silent; // shots pose silent: no music blast
@@ -38,12 +38,8 @@ public sealed class BgmPlayer : Component
     public bool Play(string key)
     {
         if (key == _playing) return false;
+        Dispose();
         _playing = key;
-        _instance?.Stop();
-        _instance?.Dispose();
-        _effect?.Dispose(); // the instance does not own its buffer: drop it too
-        _instance = null;
-        _effect = null;
         if (_silent) return true;
         _effect = Wav.Load(Path.Combine(_soundDir, key + ".wav"));
         _instance = _effect.CreateInstance();
@@ -51,5 +47,15 @@ public sealed class BgmPlayer : Component
         _instance.Volume = _volume / 100f;
         _instance.Play();
         return true;
+    }
+
+    public void Dispose()
+    {
+        _instance?.Stop();
+        _instance?.Dispose();
+        _effect?.Dispose(); // the instance does not own its buffer: drop it too
+        _instance = null;
+        _effect = null;
+        _playing = "";
     }
 }

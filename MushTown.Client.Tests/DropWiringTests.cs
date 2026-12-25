@@ -47,14 +47,18 @@ public class DropWiringTests
     private static MushTownGame NewGame(CharaSlot chara, int mapId = MapId)
     {
         var game = new MushTownGame(new ShotOptions { Path = "drop-wiring.png" }, false, null);
-        TestGame.EmptyInput(game);
-        var save = new SaveData();
-        save.Slots[0] = chara;
-        TestGame.Get<CharaSession>(game, "_session").Save = save;
-        TestGame.Get<CharaSession>(game, "_session").Slot = 0;
-        TestGame.Get<MapSession>(game, "_mapSession").StandUp(mapId);
-        Field<Dictionary<int, ItemData>>(game, "_items")[Glove] = new ItemData { ItemId = Glove, Name = "Glove", Slot = "Gv" };
-        return game;
+        try
+        {
+            TestGame.EmptyInput(game);
+            var save = new SaveData();
+            save.Slots[0] = chara;
+            TestGame.Get<CharaSession>(game, "_session").Save = save;
+            TestGame.Get<CharaSession>(game, "_session").Slot = 0;
+            TestGame.Get<MapSession>(game, "_mapSession").StandUp(mapId);
+            Field<Dictionary<int, ItemData>>(game, "_items")[Glove] = new ItemData { ItemId = Glove, Name = "Glove", Slot = "Gv" };
+            return game;
+        }
+        catch { game.Dispose(); throw; }
     }
 
     // A listener that welcomes the NetClient as player 7 and then lets the test write frames and read what the client sends.

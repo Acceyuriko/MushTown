@@ -146,8 +146,12 @@ public class ScreenShakeTests
     private static MushTownGame Game()
     {
         var game = TestGame.Loaded("screen-shake.png", new CharaSlot());
-        game.RunOneFrame();
-        return game;
+        try
+        {
+            game.RunOneFrame();
+            return game;
+        }
+        catch { game.Dispose(); throw; }
     }
 
     private static MobArt Spawn(MushTownGame game, int mob, string action)

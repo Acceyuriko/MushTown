@@ -18,8 +18,12 @@ public class FamiliarGameTests
     {
         var chara = new CharaSlot { Name = "hero", Level = 200, Job = job, Mesos = 1000 };
         var game = TestGame.Loaded("familiar.png", chara);
-        TestGame.Call(game, "RefreshStats");
-        return (game, chara);
+        try
+        {
+            TestGame.Call(game, "RefreshStats");
+            return (game, chara);
+        }
+        catch { game.Dispose(); throw; }
     }
 
     private static StatSnapshot Snapshot(MushTownGame game, CharaSlot chara, IReadOnlyList<EquipPiece> gear) =>

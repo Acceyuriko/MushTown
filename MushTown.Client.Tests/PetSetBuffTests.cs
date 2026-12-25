@@ -17,9 +17,13 @@ public sealed class PetSetBuffTests
     {
         chara.PetSlots = Enumerable.Range(0, PetEquipment.Capacity).Select(_ => (CashPiece?)null).ToList();
         var game = TestGame.Loaded("pet-set-buff-tests.png", chara);
-        string assets = TestGame.Get<string>(game, "_assetsDir");
-        TestGame.Set(game, "_petSets", JsonSerializer.Deserialize<PetSetsData>(File.ReadAllText(Path.Combine(assets, "pet", "set", "sets.json")))!.Sets);
-        return game;
+        try
+        {
+            string assets = TestGame.Get<string>(game, "_assetsDir");
+            TestGame.Set(game, "_petSets", JsonSerializer.Deserialize<PetSetsData>(File.ReadAllText(Path.Combine(assets, "pet", "set", "sets.json")))!.Sets);
+            return game;
+        }
+        catch { game.Dispose(); throw; }
     }
 
     private static void Pets(CharaSlot chara, params int[] ids)

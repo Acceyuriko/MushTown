@@ -11,20 +11,27 @@ namespace MushTown.Client.Tests;
 [TestClass]
 public class EquipButtonTests
 {
-    private sealed record Rig(MushTownGame Game, EquipWindow Equip, ArcWindow Arc, Scene Scene);
+    private sealed record Rig(MushTownGame Game, EquipWindow Equip, ArcWindow Arc, Scene Scene) : IDisposable
+    {
+        public void Dispose() => Game.Dispose();
+    }
 
     private static Rig Setup()
     {
         var chara = new CharaSlot { Name = "hero", Mesos = 1000 };
         var game = TestGame.Loaded("equip-buttons.png", chara);
-        var equip = UiWindow.List.OfType<EquipWindow>().Last();
-        var arc = UiWindow.List.OfType<ArcWindow>().Last();
-        var scene = TestGame.Get<Scene>(game, "_uiScene");
-        foreach (var w in UiWindow.List) { w.Show = false; w.Scene = scene; scene.Add(w.Host); } // the one UI tree with the windows; the minimap and the chat are open from the start and need a map
-        equip.Show = true;
-        equip.Sync();
-        scene.Layout();
-        return new Rig(game, equip, arc, scene);
+        try
+        {
+            var equip = UiWindow.List.OfType<EquipWindow>().Last();
+            var arc = UiWindow.List.OfType<ArcWindow>().Last();
+            var scene = TestGame.Get<Scene>(game, "_uiScene");
+            foreach (var w in UiWindow.List) { w.Show = false; w.Scene = scene; scene.Add(w.Host); } // the one UI tree with the windows; the minimap and the chat are open from the start and need a map
+            equip.Show = true;
+            equip.Sync();
+            scene.Layout();
+            return new Rig(game, equip, arc, scene);
+        }
+        catch { game.Dispose(); throw; }
     }
 
     private static List<GameObject> Nodes(GameObject o)
@@ -56,7 +63,7 @@ public class EquipButtonTests
     [TestMethod]
     public void DecorationsAndEquipmentButtons_SitAtTheSameBox_OnBothPages()
     {
-        var rig = Setup();
+        using var rig = Setup();
         using (rig.Game)
         {
             var onEquipment = ButtonAt(rig.Equip, 251, 72).Get<Rect>()!;
@@ -75,7 +82,7 @@ public class EquipButtonTests
     [TestMethod]
     public void RebuiltWindow_TheNewButtonIsHoveredInTheSameFrame()
     {
-        var rig = Setup();
+        using var rig = Setup();
         using (rig.Game)
         {
             var old = ButtonAt(rig.Equip, 98, 414);
@@ -103,7 +110,7 @@ public class EquipButtonTests
     [TestMethod]
     public void NoJobButtons_AreOnTheirPages_AtTheWzBoxes_AndDoNothing()
     {
-        var rig = Setup();
+        using var rig = Setup();
         using (rig.Game)
         {
             var pages = new (Action Show, (string Name, int X, int Y, int W, int H)[] Buttons)[]
@@ -141,7 +148,7 @@ public class EquipButtonTests
     [TestMethod]
     public void SymbolButton_OpensThenCloses_AndIsPressedWhileOpen()
     {
-        var rig = Setup();
+        using var rig = Setup();
         using (rig.Game)
         {
             Assert.IsFalse(rig.Arc.Show);
@@ -164,7 +171,7 @@ public class EquipButtonTests
     [TestMethod]
     public void ArcWindow_XClosesIt()
     {
-        var rig = Setup();
+        using var rig = Setup();
         using (rig.Game)
         {
             ButtonAt(rig.Equip, 255, 414).Get<Button>()!.Press();

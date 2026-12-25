@@ -57,19 +57,27 @@ public sealed class BossRoomClientTests
     private static MushTownGame GameAtTown()
     {
         var game = TestGame.Loaded("boss-room.png", new CharaSlot { Level = 100 });
-        TestGame.Call(game, "LoadQuestData");
-        TestGame.Call(game, "LoadBossParty");
-        TestGame.Call(game, "LoadMapData", Town);
-        return game;
+        try
+        {
+            TestGame.Call(game, "LoadQuestData");
+            TestGame.Call(game, "LoadBossParty");
+            TestGame.Call(game, "LoadMapData", Town);
+            return game;
+        }
+        catch { game.Dispose(); throw; }
     }
 
     internal static MushTownGame GameInBattleMap()
     {
         var game = GameAtTown();
-        game.EnterBossLobby(Zakum(game));
-        game.EnterBossRoom(Zakum(game), Chaos(game));
-        Assert.AreEqual(Battle, MapId(game));
-        return game;
+        try
+        {
+            game.EnterBossLobby(Zakum(game));
+            game.EnterBossRoom(Zakum(game), Chaos(game));
+            Assert.AreEqual(Battle, MapId(game));
+            return game;
+        }
+        catch { game.Dispose(); throw; }
     }
 
     // The timer and death boxes (T-20261221183116) draw _bossRoomNumbers: the world's numbers on the battle map, none elsewhere.
@@ -230,12 +238,16 @@ public sealed class BossRoomClientTests
     private static MushTownGame GameInTheFightRoom()
     {
         var game = GameInBattleMap();
-        TestGame.Set(game, "_ui", new UiText(null!, "no-fonts"));
-        TestGame.Call(game, "BuildDeathScene");
-        if (TestGame.Get<MapSession>(game, "_mapSession").Local == null) TestGame.Call(game, "StartLocalWorld");
-        TestGame.Call(game, "RefreshStats");
-        Tick(game);
-        return game;
+        try
+        {
+            TestGame.Set(game, "_ui", new UiText(null!, "no-fonts"));
+            TestGame.Call(game, "BuildDeathScene");
+            if (TestGame.Get<MapSession>(game, "_mapSession").Local == null) TestGame.Call(game, "StartLocalWorld");
+            TestGame.Call(game, "RefreshStats");
+            Tick(game);
+            return game;
+        }
+        catch { game.Dispose(); throw; }
     }
 
     private static void Tick(MushTownGame game) => TestGame.Call(game, "TickLocalWorld", 100f, true);

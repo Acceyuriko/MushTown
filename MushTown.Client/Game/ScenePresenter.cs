@@ -6,7 +6,7 @@ namespace MushTown.Client;
 
 // The frame's targets and how the image leaves them: the 1366x768 scene, the blur copy of it, the see-through avatar target, the blow-up to the window,
 // the game-pixel position of a window point, and the shot file. The game draws into Scene; it calls these at the same points of Draw as before.
-internal sealed class ScenePresenter : Component
+internal sealed class ScenePresenter : Component, IDisposable
 {
     internal RenderTarget2D Scene = null!;
     internal RenderTarget2D Blur = null!; // the screen at 1/4 size: the frosted glass source
@@ -73,5 +73,15 @@ internal sealed class ScenePresenter : Component
         using var fs = File.Create(path);
         if (Path.GetExtension(path).ToLowerInvariant() == ".png") image.SaveAsPng(fs, image.Width, image.Height);
         else image.SaveAsJpeg(fs, image.Width, image.Height); // .jpg and .jpeg (Program.cs refuses any other extension); MonoGame's jpeg quality is fixed (90)
+    }
+
+    public void Dispose()
+    {
+        Scene?.Dispose();
+        Scene = null!;
+        Blur?.Dispose();
+        Blur = null!;
+        Fade?.Dispose();
+        Fade = null!;
     }
 }

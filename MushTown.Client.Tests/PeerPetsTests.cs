@@ -86,10 +86,14 @@ public sealed class PeerPetsTests
         var chara = new CharaSlot { Name = "hero" };
         Inventory.Ensure(chara);
         var game = TestGame.Loaded("peer-pets.png", chara);
-        TestGame.Call(game, "LoadMapData", Town);
-        TestGame.Call(game, "Spawn");
-        TestGame.Get<NetworkSession>(game, "_network").Client = host.Client;
-        return game;
+        try
+        {
+            TestGame.Call(game, "LoadMapData", Town);
+            TestGame.Call(game, "Spawn");
+            TestGame.Get<NetworkSession>(game, "_network").Client = host.Client;
+            return game;
+        }
+        catch { game.Dispose(); throw; }
     }
 
     private static float GroundY(MushTownGame game, float x) =>
@@ -129,10 +133,14 @@ public sealed class PeerPetsTests
     private static MushTownGame WithThreePets(FakeHost host, bool withGear = false)
     {
         var game = Online(host);
-        Peer(game, 135);
-        host.PetState(PeerId, 0, (Dusk, withGear ? DuskPiece : 0), (Mazurka, withGear ? MazurkaPiece : 0), (Florian, withGear ? FlorianPiece : 0));
-        Pump(game, () => PetsOf(game).Count == 3);
-        return game;
+        try
+        {
+            Peer(game, 135);
+            host.PetState(PeerId, 0, (Dusk, withGear ? DuskPiece : 0), (Mazurka, withGear ? MazurkaPiece : 0), (Florian, withGear ? FlorianPiece : 0));
+            Pump(game, () => PetsOf(game).Count == 3);
+            return game;
+        }
+        catch { game.Dispose(); throw; }
     }
 
     [TestMethod]

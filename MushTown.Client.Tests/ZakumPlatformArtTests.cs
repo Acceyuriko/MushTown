@@ -14,9 +14,13 @@ public sealed class ZakumPlatformArtTests
             if (d.Parent == null) Assert.Inconclusive("no exported assets above the test output: this check needs the repo");
         UiWindow.List.Clear();
         var game = new MushTownGame(new ShotOptions(), false, null, quiet: true);
-        TestGame.EmptyInput(game);
-        game.RunOneFrame();
-        return game;
+        try
+        {
+            TestGame.EmptyInput(game);
+            game.RunOneFrame();
+            return game;
+        }
+        catch { game.Dispose(); throw; }
     }
 
     [TestMethod]

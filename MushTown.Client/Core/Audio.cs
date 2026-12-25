@@ -143,6 +143,16 @@ public partial class MushTownGame
         _enhanceLoops.Clear();
     }
 
+    private void DisposeAudio()
+    {
+        _bgm.Dispose();
+        StopEnhanceLoops();
+        foreach (var effect in _sfx.Values) effect.Dispose();
+        _sfx.Clear();
+        foreach (var effect in _enhanceSfx.Values) effect?.Dispose();
+        _enhanceSfx.Clear();
+    }
+
     // The mop whooshes like a polearm; bare beginner hands swing a sword.
     private string SwingKey() =>
         _save?.Slots[_slot]?.WornIds().Contains(ItemData.Mop) == true ? "swing_pole" : "swing_sword";

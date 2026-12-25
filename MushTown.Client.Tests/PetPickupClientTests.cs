@@ -99,11 +99,15 @@ public sealed class PetPickupClientTests
         SetPets(chara, ids);
         Inventory.Ensure(chara);
         var game = TestGame.Loaded("pet-pickup-online.png", chara);
-        TestGame.Call(game, "LoadMapData", Map);
-        TestGame.Call(game, "Spawn");
-        TestGame.Get<NetworkSession>(game, "_network").Client = host.Client;
-        TestGame.Call(game, "SyncPets");
-        return game;
+        try
+        {
+            TestGame.Call(game, "LoadMapData", Map);
+            TestGame.Call(game, "Spawn");
+            TestGame.Get<NetworkSession>(game, "_network").Client = host.Client;
+            TestGame.Call(game, "SyncPets");
+            return game;
+        }
+        catch { game.Dispose(); throw; }
     }
 
     private static MushTownGame LocalGame(CharaSlot chara, params int[] ids)
@@ -111,11 +115,15 @@ public sealed class PetPickupClientTests
         SetPets(chara, ids);
         Inventory.Ensure(chara);
         var game = TestGame.Loaded("pet-pickup-local.png", chara);
-        TestGame.Call(game, "LoadMapData", PetMap);
-        TestGame.Call(game, "Spawn");
-        TestGame.Call(game, "StartLocalWorld");
-        TestGame.Call(game, "SyncPets");
-        return game;
+        try
+        {
+            TestGame.Call(game, "LoadMapData", PetMap);
+            TestGame.Call(game, "Spawn");
+            TestGame.Call(game, "StartLocalWorld");
+            TestGame.Call(game, "SyncPets");
+            return game;
+        }
+        catch { game.Dispose(); throw; }
     }
 
     private static List<PetView> Pets(MushTownGame game) => TestGame.Get<List<PetView>>(game, "_pets");

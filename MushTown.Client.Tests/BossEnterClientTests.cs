@@ -23,26 +23,38 @@ public sealed class BossEnterClientTests
     private static MushTownGame GameAtTown()
     {
         var game = TestGame.Loaded("boss-enter.png", new CharaSlot { Level = 100 });
-        TestGame.Call(game, "LoadQuestData");
-        TestGame.Call(game, "LoadBossParty");
-        TestGame.Call(game, "LoadMapData", Town);
-        return game;
+        try
+        {
+            TestGame.Call(game, "LoadQuestData");
+            TestGame.Call(game, "LoadBossParty");
+            TestGame.Call(game, "LoadMapData", Town);
+            return game;
+        }
+        catch { game.Dispose(); throw; }
     }
 
     private static MushTownGame GameInLobby()
     {
         var game = GameAtTown();
-        game.EnterBossLobby(Zakum(game));
-        Assert.AreEqual(Lobby, MapId(game));
-        return game;
+        try
+        {
+            game.EnterBossLobby(Zakum(game));
+            Assert.AreEqual(Lobby, MapId(game));
+            return game;
+        }
+        catch { game.Dispose(); throw; }
     }
 
     private static MushTownGame GameInBattle()
     {
         var game = GameInLobby();
-        game.EnterBossRoom(Zakum(game), Chaos(game));
-        Assert.AreEqual(Battle, MapId(game));
-        return game;
+        try
+        {
+            game.EnterBossRoom(Zakum(game), Chaos(game));
+            Assert.AreEqual(Battle, MapId(game));
+            return game;
+        }
+        catch { game.Dispose(); throw; }
     }
 
     // There is no graphics device in a test: an uninitialized Texture2D stands in, its size written by hand (as LentoShopTests does).

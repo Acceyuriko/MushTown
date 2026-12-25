@@ -28,6 +28,7 @@ internal sealed class AssetLoader
     private readonly AutoResetEvent _decodedOne = new(false); // a worker finished one: LoadFramesNow waits here
     private readonly HashSet<string> _queued = new(StringComparer.Ordinal);
     private volatile bool _stopped;
+    private int _stoppedFlag;
 
     // The batch the loading screen waits for: its images (already-loaded ones left out) and how many have uploaded.
     private readonly HashSet<string> _batch = new(StringComparer.Ordinal);
@@ -159,8 +160,16 @@ internal sealed class AssetLoader
 
     public void Stop()
     {
+        if (Interlocked.Exchange(ref _stoppedFlag, 1) != 0) return;
         _stopped = true;
-        for (int i = 0; i < WorkerCount; i++) _work.Release(); // wakes the workers waiting for a request: they see _stopped and leave; one waiting on _slots leaves only when a slot is released
+        for (int i = 0; i < WorkerCount; i++) _work.Release(); // wakes the workers waiting for a request: they see _stopped and leave
+        while (_ready.TryDequeue(out _)) { } // drop queued RGBA buffers so callers don't retain them after shutdown
+        // Wake any worker blocked on _slots.Wait() without exceeding MaxDecoded (a worker may release its own slot concurrently).
+        while (_slots.CurrentCount < MaxDecoded)
+        {
+            try { _slots.Release(); }
+            catch (SemaphoreFullException) { break; }
+        }
     }
 
     // Reads and decodes one exported png: the worker's whole job, apart from the threads so a test can call it.
@@ -192,8 +201,10 @@ internal sealed class AssetLoader
                 _pending.Remove(image);
             }
             _slots.Wait();
-            if (_stopped) { _slots.Release(); return; }
-            _ready.Enqueue(Decode(_root, image));
+            if (_stopped) return;
+            var decoded = Decode(_root, image);
+            if (_stopped) return;
+            _ready.Enqueue(decoded);
             _decodedOne.Set();
         }
     }

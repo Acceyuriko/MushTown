@@ -37,4 +37,16 @@ internal sealed class TextureCache
     public bool ContainsKey(string image) => _loaded.ContainsKey(image);
 
     public bool Remove(string image, out Texture2D tex) => _loaded.Remove(image, out tex!);
+
+    // Dispose every cached texture (except Fallback, owned by TextureResources) and clear the cache.
+    public void Dispose()
+    {
+        var seen = new HashSet<Texture2D>(ReferenceEqualityComparer.Instance);
+        foreach (var tex in _loaded.Values)
+        {
+            if (ReferenceEquals(tex, Fallback) || tex.IsDisposed || tex.GraphicsDevice == null) continue;
+            if (seen.Add(tex)) tex.Dispose();
+        }
+        _loaded.Clear();
+    }
 }

@@ -17,23 +17,27 @@ public class PlayerStatusTests
     {
         var chara = new CharaSlot { Name = "hero", Level = 200, Job = StatTables.FirePoisonMage, Hp = 30000, Mp = 100000 };
         var game = TestGame.Loaded(shot, chara);
-        var map = new MapData
+        try
         {
-            Info = new MapInfo { VrLeft = -1000, VrTop = -1000, VrRight = 1000, VrBottom = 500 },
-            Footholds = { new FootholdItem { X1 = -900, Y1 = 0, X2 = 900, Y2 = 0 }, new FootholdItem { X1 = -900, Y1 = -300, X2 = 900, Y2 = -300 } },
-        };
-        TestGame.Get<MapSession>(game, "_mapSession").StandUp(2000000, map);
-        TestGame.Call(game, "LoadDollAssets", new List<int>());
-        TestGame.Call(game, "StartLocalWorld");
-        TestGame.Call(game, "RefreshStats");
-        var mover = TestGame.Get<PlayerMover>(game, "_mover");
-        mover.Map = map;
-        mover.X = 0;
-        mover.Y = 0;
-        mover.Ground = map.Footholds[0];
-        foreach (int id in new[] { WzSkillData.Teleport, WzSkillData.Blink, WzSkillData.RopeLift })
-            TestGame.Get<Dictionary<int, WzSkillData>>(game, "_wzSkills")[id].VSkill = false; // a V skill would need a node
-        return game;
+            var map = new MapData
+            {
+                Info = new MapInfo { VrLeft = -1000, VrTop = -1000, VrRight = 1000, VrBottom = 500 },
+                Footholds = { new FootholdItem { X1 = -900, Y1 = 0, X2 = 900, Y2 = 0 }, new FootholdItem { X1 = -900, Y1 = -300, X2 = 900, Y2 = -300 } },
+            };
+            TestGame.Get<MapSession>(game, "_mapSession").StandUp(2000000, map);
+            TestGame.Call(game, "LoadDollAssets", new List<int>());
+            TestGame.Call(game, "StartLocalWorld");
+            TestGame.Call(game, "RefreshStats");
+            var mover = TestGame.Get<PlayerMover>(game, "_mover");
+            mover.Map = map;
+            mover.X = 0;
+            mover.Y = 0;
+            mover.Ground = map.Footholds[0];
+            foreach (int id in new[] { WzSkillData.Teleport, WzSkillData.Blink, WzSkillData.RopeLift })
+                TestGame.Get<Dictionary<int, WzSkillData>>(game, "_wzSkills")[id].VSkill = false; // a V skill would need a node
+            return game;
+        }
+        catch { game.Dispose(); throw; }
     }
 
     private static Fighter FighterOf(MushTownGame game) => TestGame.Get<CombatSession>(game, "_combat").Fighter;

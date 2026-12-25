@@ -29,9 +29,13 @@ public class EnhanceFxWindowTests
         piece.Enhance = new EquipEnhance { Stars = 16 };
         Assert.IsTrue(Inventory.AddPiece(chara, piece));
         var game = TestGame.Loaded("enhance-fx.png", chara);
-        var window = UiWindow.List.OfType<EnhanceWindow>().Last(); // TestGame cleared the list, so this is this game's window
-        window.SelectPiece(piece.Uid);
-        return (game, window, chara, piece);
+        try
+        {
+            var window = UiWindow.List.OfType<EnhanceWindow>().Last(); // TestGame cleared the list, so this is this game's window
+            window.SelectPiece(piece.Uid);
+            return (game, window, chara, piece);
+        }
+        catch { game.Dispose(); throw; }
     }
 
     // The clock runs to the end of the show through the window's own tree: the layer's Update ends it.

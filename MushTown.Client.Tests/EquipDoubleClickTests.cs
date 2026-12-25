@@ -14,7 +14,10 @@ public class EquipDoubleClickTests
     private const int Glove = 1082609;
     private const int Boots = 1072968;
 
-    private sealed record Rig(MushTownGame Game, EquipWindow Equip, CharaSlot Chara, EquipPiece Worn, GameObject Box, int X, int Y);
+    private sealed record Rig(MushTownGame Game, EquipWindow Equip, CharaSlot Chara, EquipPiece Worn, GameObject Box, int X, int Y) : IDisposable
+    {
+        public void Dispose() => Game.Dispose();
+    }
 
     private static Rig Setup()
     {
@@ -23,16 +26,20 @@ public class EquipDoubleClickTests
         worn.Enhance = new EquipEnhance { Stars = 16 };
         chara.Gear = new List<EquipPiece> { worn };
         var game = TestGame.Loaded("equip-double-click.png", chara);
-        var equip = UiWindow.List.OfType<EquipWindow>().Last();
-        equip.Show = true;
-        equip.Sync();
-        var scene = TestGame.Get<Scene>(game, "_uiScene"); // the game puts the windows in this scene when it builds its HUD; a test game does not
-        equip.Scene = scene;
-        scene.Add(equip.Host);
-        scene.Layout(); // lays the boxes out on the screen
-        var box = FindBox(equip.Host)!;
-        var r = box.Get<Rect>()!.Screen;
-        return new Rig(game, equip, chara, worn, box, r.X + r.Width / 2, r.Y + r.Height / 2);
+        try
+        {
+            var equip = UiWindow.List.OfType<EquipWindow>().Last();
+            equip.Show = true;
+            equip.Sync();
+            var scene = TestGame.Get<Scene>(game, "_uiScene"); // the game puts the windows in this scene when it builds its HUD; a test game does not
+            equip.Scene = scene;
+            scene.Add(equip.Host);
+            scene.Layout(); // lays the boxes out on the screen
+            var box = FindBox(equip.Host)!;
+            var r = box.Get<Rect>()!.Screen;
+            return new Rig(game, equip, chara, worn, box, r.X + r.Width / 2, r.Y + r.Height / 2);
+        }
+        catch { game.Dispose(); throw; }
     }
 
     private static GameObject? FindBox(GameObject o)
@@ -82,7 +89,7 @@ public class EquipDoubleClickTests
     [TestMethod]
     public void DoubleClick_TakesTheWornPieceOffToTheBag()
     {
-        var rig = Setup();
+        using var rig = Setup();
         using (rig.Game)
         {
             TestGame.Set(rig.Game, "_timeMs", 1000.0);
@@ -103,7 +110,7 @@ public class EquipDoubleClickTests
     [TestMethod]
     public void DoubleClick_ThroughTheGamesClickPath_TakesTheWornPieceOff()
     {
-        var rig = Setup();
+        using var rig = Setup();
         using (rig.Game)
         {
             TestGame.Set(rig.Game, "_timeMs", 1000.0);
@@ -118,7 +125,7 @@ public class EquipDoubleClickTests
     [TestMethod]
     public void DoubleClick_WithAFullBag_KeepsThePieceWorn()
     {
-        var rig = Setup();
+        using var rig = Setup();
         using (rig.Game)
         {
             int filled = 0;
@@ -136,7 +143,7 @@ public class EquipDoubleClickTests
     [TestMethod]
     public void SecondClickTooLate_DoesNotTakeItOff()
     {
-        var rig = Setup();
+        using var rig = Setup();
         using (rig.Game)
         {
             TestGame.Set(rig.Game, "_timeMs", 1000.0);
@@ -150,7 +157,7 @@ public class EquipDoubleClickTests
     [TestMethod]
     public void SecondClickElsewhere_DoesNotTakeItOff()
     {
-        var rig = Setup();
+        using var rig = Setup();
         using (rig.Game)
         {
             TestGame.Set(rig.Game, "_timeMs", 1000.0);
@@ -166,7 +173,7 @@ public class EquipDoubleClickTests
     [TestMethod]
     public void WornPieceInTheSharedHand_CarriesTheKindAndTheUid_AndAnyOtherClickPutsItBack()
     {
-        var rig = Setup();
+        using var rig = Setup();
         using (rig.Game)
         {
             var hand = TestGame.Get<CarryHand>(rig.Game, "_hand");
@@ -192,7 +199,7 @@ public class EquipDoubleClickTests
     [TestMethod]
     public void WornInHand_AClickOnAnEquipBoxOutsideTheDoubleClickWindow_PutsItBackAndNothingElseHappens()
     {
-        var rig = Setup();
+        using var rig = Setup();
         using (rig.Game)
         {
             TestGame.Set(rig.Game, "_timeMs", 1000.0);
@@ -211,7 +218,7 @@ public class EquipDoubleClickTests
     [TestMethod]
     public void WornInHand_AClickOnAPetPageBox_PutsItBackAndNoPetIsWorn()
     {
-        var rig = Setup();
+        using var rig = Setup();
         using (rig.Game)
         {
             rig.Equip.ShowPet();
@@ -230,7 +237,7 @@ public class EquipDoubleClickTests
     [TestMethod]
     public void SkinAndWornCashItemInHand_AClickOnNothingPutsThemBack()
     {
-        var rig = Setup();
+        using var rig = Setup();
         using (rig.Game)
         {
             rig.Chara.CashWorn = new List<int> { 1042000 };
@@ -256,7 +263,7 @@ public class EquipDoubleClickTests
     [TestMethod]
     public void EnteringTheCashShop_PutsAWornItemBackAndTheEquipmentWindowRepaints()
     {
-        var rig = Setup();
+        using var rig = Setup();
         using (rig.Game)
         {
             foreach (bool skin in new[] { false, true })
@@ -276,7 +283,7 @@ public class EquipDoubleClickTests
     // a bag item in hand still does ("the bag hand owns the next click").
     private static int DrinkWith(Action<MushTownGame, CharaSlot, Rig> fillHand)
     {
-        var rig = Setup();
+        using var rig = Setup();
         using (rig.Game)
         {
             TestGame.Get<MapSession>(rig.Game, "_mapSession").StandUp(0, new MapData()); // a drink reads the map's potion cooldown (none here)
@@ -317,7 +324,7 @@ public class EquipDoubleClickTests
     [TestMethod]
     public void WornInHand_EscAndRightClickPutItBack_AndTheEquipmentWindowRepaints()
     {
-        var rig = Setup();
+        using var rig = Setup();
         using (rig.Game)
         {
             foreach (bool esc in new[] { true, false })

@@ -11,7 +11,10 @@ public class TotemWindowTests
 {
     private static readonly int[] Totems = { ItemData.StarterTotem1, ItemData.StarterTotem2, ItemData.StarterTotem3 };
 
-    private sealed record Rig(MushTownGame Game, EquipWindow Equip, CharaSlot Chara);
+    private sealed record Rig(MushTownGame Game, EquipWindow Equip, CharaSlot Chara) : IDisposable
+    {
+        public void Dispose() => Game.Dispose();
+    }
 
     // A character wearing the three totems in boxes 1, 2, 3 and the window open on the Equipment page, laid out on the screen.
     private static Rig Setup(int worn = 3, bool open = true)
@@ -20,15 +23,19 @@ public class TotemWindowTests
         chara.Gear = Totems.Take(worn).Select((id, i) => { var p = chara.NewPiece(id); p.TotemBox = i + 1; return p; }).ToList();
         foreach (int id in Totems.Skip(worn)) Assert.IsTrue(Inventory.Add(chara, "equip", id, 1));
         var game = TestGame.Loaded("totem-window.png", chara);
-        var equip = UiWindow.List.OfType<EquipWindow>().Last();
-        equip.Show = true;
-        if (open) equip.ToggleTotem(); // the totem window starts closed
-        equip.Sync();
-        var scene = TestGame.Get<Scene>(game, "_uiScene");
-        equip.Scene = scene;
-        scene.Add(equip.Host);
-        scene.Layout();
-        return new Rig(game, equip, chara);
+        try
+        {
+            var equip = UiWindow.List.OfType<EquipWindow>().Last();
+            equip.Show = true;
+            if (open) equip.ToggleTotem(); // the totem window starts closed
+            equip.Sync();
+            var scene = TestGame.Get<Scene>(game, "_uiScene");
+            equip.Scene = scene;
+            scene.Add(equip.Host);
+            scene.Layout();
+            return new Rig(game, equip, chara);
+        }
+        catch { game.Dispose(); throw; }
     }
 
     // The screen centre of totem box 1 to 3: the layout's numbers (the window box at -198,-8, the cells at 33,46 and 45 apart, 42 wide).
@@ -49,7 +56,7 @@ public class TotemWindowTests
     [TestMethod]
     public void Equipment_DrawsTheTotemWindow_WithTheThreeWornTotemsOnItsCells()
     {
-        var rig = Setup();
+        using var rig = Setup();
         using (rig.Game)
         {
             var canvas = Nodes(rig.Equip.Host).Single(o => o.Get<Rect>() is { } r && r.Size.X == 198 && r.Size.Y == 127);
@@ -69,7 +76,7 @@ public class TotemWindowTests
     [TestMethod]
     public void Outfits_HasNoTotemWindow()
     {
-        var rig = Setup();
+        using var rig = Setup();
         using (rig.Game)
         {
             rig.Equip.ShowOutfits();
@@ -83,7 +90,7 @@ public class TotemWindowTests
     [TestMethod]
     public void WornTotem_TooltipIsItsPiece()
     {
-        var rig = Setup();
+        using var rig = Setup();
         using (rig.Game)
             for (int i = 0; i < 3; i++)
             {
@@ -104,7 +111,7 @@ public class TotemWindowTests
     [TestMethod]
     public void DropOnAnotherBox_SwapsTheTwoTotems()
     {
-        var rig = Setup();
+        using var rig = Setup();
         using (rig.Game)
         {
             WornBox(rig, Totems[0]).Get<Button>()!.Press();
@@ -136,7 +143,7 @@ public class TotemWindowTests
     [TestMethod]
     public void BagTotemDroppedOnABox_ReplacesTheTotemInThatBox()
     {
-        var rig = Setup(worn: 2); // Red Beryl is in the bag, boxes 1 and 2 are full, 3 is free
+        using var rig = Setup(worn: 2); // Red Beryl is in the bag, boxes 1 and 2 are full, 3 is free
         using (rig.Game)
         {
             var piece = rig.Chara.GearBag!.First(p => p?.ItemId == Totems[2])!;
@@ -160,7 +167,7 @@ public class TotemWindowTests
     [TestMethod]
     public void DraggedToTheLeft_TheTotemWindowStaysOnTheScreen()
     {
-        var rig = Setup();
+        using var rig = Setup();
         using (rig.Game)
         {
             var pos = rig.Equip.ClampPos(new Microsoft.Xna.Framework.Point(-1000, 100));
@@ -181,7 +188,7 @@ public class TotemWindowTests
     [TestMethod]
     public void DoubleClickOnAWornTotem_TakesItOffToTheBag_AndFreesTheBox()
     {
-        var rig = Setup();
+        using var rig = Setup();
         using (rig.Game)
         {
             var piece = rig.Chara.Gear!.Single(p => p.ItemId == Totems[1]);
@@ -204,7 +211,7 @@ public class TotemWindowTests
     [TestMethod]
     public void EnhanceWindow_CanEnhancePiece_RefusesTotems()
     {
-        var rig = Setup();
+        using var rig = Setup();
         using (rig.Game)
         {
             var window = UiWindow.List.OfType<EnhanceWindow>().Last();
@@ -223,7 +230,7 @@ public class TotemWindowTests
     [TestMethod]
     public void TotemWindow_IsClosedByDefault()
     {
-        var rig = Setup(open: false);
+        using var rig = Setup(open: false);
         using (rig.Game)
         {
             Assert.IsFalse(rig.Equip.TotemShown);
@@ -240,7 +247,7 @@ public class TotemWindowTests
     [TestMethod]
     public void TotemButton_OpensAndCloses_AndTheStateStays()
     {
-        var rig = Setup(open: false);
+        using var rig = Setup(open: false);
         using (rig.Game)
         {
             TotemButton(rig).Get<Button>()!.Press();
@@ -272,7 +279,7 @@ public class TotemWindowTests
     [TestMethod]
     public void ClosedWindow_BagTotemStillWears()
     {
-        var rig = Setup(worn: 2, open: false);
+        using var rig = Setup(worn: 2, open: false);
         using (rig.Game)
         {
             var piece = rig.Chara.GearBag!.First(p => p?.ItemId == Totems[2])!;
@@ -289,7 +296,7 @@ public class TotemWindowTests
     [TestMethod]
     public void ClosedWindow_RefusesTotemDrops()
     {
-        var rig = Setup(worn: 2, open: false);
+        using var rig = Setup(worn: 2, open: false);
         using (rig.Game)
         {
             var piece = rig.Chara.GearBag!.First(p => p?.ItemId == Totems[2])!;
@@ -322,7 +329,7 @@ public class TotemWindowTests
     [TestMethod]
     public void DecorationsEquipmentAndCloseButtons_StillWork()
     {
-        var rig = Setup(open: false);
+        using var rig = Setup(open: false);
         using (rig.Game)
         {
             Assert.IsTrue(rig.Equip.EquipmentPage);
@@ -344,7 +351,7 @@ public class TotemWindowTests
     [TestMethod]
     public void Opening_AtTheLeftEdge_PushesTheWindowRight()
     {
-        var rig = Setup(open: false);
+        using var rig = Setup(open: false);
         using (rig.Game)
         {
             rig.Equip.Pos = new Microsoft.Xna.Framework.Point(0, 100);

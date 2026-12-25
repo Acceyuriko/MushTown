@@ -267,14 +267,18 @@ public class ZakumExplosionTests
         UiWindow.List.Clear();
         var data = Directory.CreateTempSubdirectory("mt-explosion-");
         var game = new MushTownGame(new ShotOptions(), false, null, false, false, 0, data.FullName, quiet: true);
-        TestGame.EmptyInput(game);
-        game.RunOneFrame();
-        save.Slots[0] = new CharaSlot { Name = "hero" };
-        TestGame.Get<CharaSession>(game, "_session").Save = save;
-        TestGame.Get<CharaSession>(game, "_session").Slot = 0;
-        TestGame.Call(game, "LoadBossParty");
-        TestGame.Call(game, "LoadMapData", 280030000);
-        return game;
+        try
+        {
+            TestGame.EmptyInput(game);
+            game.RunOneFrame();
+            save.Slots[0] = new CharaSlot { Name = "hero" };
+            TestGame.Get<CharaSession>(game, "_session").Save = save;
+            TestGame.Get<CharaSession>(game, "_session").Slot = 0;
+            TestGame.Call(game, "LoadBossParty");
+            TestGame.Call(game, "LoadMapData", 280030000);
+            return game;
+        }
+        catch { game.Dispose(); throw; }
     }
 
     // The others see the hit on him: his State says it while his hit picture plays (through the real server), and a peer's State that says it raises the picture

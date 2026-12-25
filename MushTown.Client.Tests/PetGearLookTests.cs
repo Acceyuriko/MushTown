@@ -29,11 +29,15 @@ public sealed class PetGearLookTests
     private static MushTownGame Game(CharaSlot chara)
     {
         var game = TestGame.Loaded("pet-gear-look.png", chara);
-        TestGame.Call(game, "LoadMapData", PetMap);
-        TestGame.Call(game, "Spawn");
-        TestGame.Call(game, "StartLocalWorld");
-        TestGame.Call(game, "SyncPets");
-        return game;
+        try
+        {
+            TestGame.Call(game, "LoadMapData", PetMap);
+            TestGame.Call(game, "Spawn");
+            TestGame.Call(game, "StartLocalWorld");
+            TestGame.Call(game, "SyncPets");
+            return game;
+        }
+        catch { game.Dispose(); throw; }
     }
 
     private static Dictionary<int, ItemData> Items(MushTownGame game) => TestGame.Get<Dictionary<int, ItemData>>(game, "_items");

@@ -599,22 +599,26 @@ public sealed class CashShopCosmeticsTests
     private static MushTownGame OnFlatGround(string shot, int hair)
     {
         var game = TestGame.Loaded(shot, new CharaSlot { Name = "hero", Hair = hair, Hp = 30000 });
-        var map = new MapData
+        try
         {
-            Info = new MapInfo { VrLeft = -1000, VrTop = -1000, VrRight = 1000, VrBottom = 500 },
-            Footholds = { new FootholdItem { X1 = -900, Y1 = 0, X2 = 900, Y2 = 0 } },
-        };
-        TestGame.Get<MapSession>(game, "_mapSession").StandUp(2000000, map);
-        TestGame.Call(game, "LoadDollAssets", new List<int>());
-        TestGame.Call(game, "StartLocalWorld");
-        TestGame.Call(game, "RefreshStats");
-        game.Input.Install(KeyDefaults.Table());
-        var mover = TestGame.Get<PlayerMover>(game, "_mover");
-        mover.Map = map;
-        mover.X = 0;
-        mover.Y = 0;
-        mover.Ground = map.Footholds[0];
-        return game;
+            var map = new MapData
+            {
+                Info = new MapInfo { VrLeft = -1000, VrTop = -1000, VrRight = 1000, VrBottom = 500 },
+                Footholds = { new FootholdItem { X1 = -900, Y1 = 0, X2 = 900, Y2 = 0 } },
+            };
+            TestGame.Get<MapSession>(game, "_mapSession").StandUp(2000000, map);
+            TestGame.Call(game, "LoadDollAssets", new List<int>());
+            TestGame.Call(game, "StartLocalWorld");
+            TestGame.Call(game, "RefreshStats");
+            game.Input.Install(KeyDefaults.Table());
+            var mover = TestGame.Get<PlayerMover>(game, "_mover");
+            mover.Map = map;
+            mover.X = 0;
+            mover.Y = 0;
+            mover.Ground = map.Footholds[0];
+            return game;
+        }
+        catch { game.Dispose(); throw; }
     }
 
     // One world frame with these keys held: the action and the frame the doll is drawn with.

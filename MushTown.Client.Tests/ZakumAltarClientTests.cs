@@ -13,10 +13,14 @@ public sealed class ZakumAltarClientTests
     private static MushTownGame GameInBattleMap()
     {
         var game = TestGame.Loaded("zakum-altar.png", new CharaSlot { Level = 100 });
-        TestGame.Call(game, "LoadQuestData");
-        TestGame.Call(game, "LoadBossParty");
-        TestGame.Call(game, "LoadMapData", Battle);
-        return game;
+        try
+        {
+            TestGame.Call(game, "LoadQuestData");
+            TestGame.Call(game, "LoadBossParty");
+            TestGame.Call(game, "LoadMapData", Battle);
+            return game;
+        }
+        catch { game.Dispose(); throw; }
     }
 
     [TestMethod]

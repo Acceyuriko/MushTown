@@ -16,21 +16,25 @@ public class SkillPoseTests
     {
         var chara = new CharaSlot { Name = "hero", Level = 200, Job = StatTables.FirePoisonMage, Hp = 30000, Mp = 1_000_000 };
         var game = TestGame.Loaded(shot, chara);
-        var map = new MapData
+        try
         {
-            Info = new MapInfo { VrLeft = -1000, VrTop = -1000, VrRight = 1000, VrBottom = 500 },
-            Footholds = { new FootholdItem { X1 = -900, Y1 = 0, X2 = 900, Y2 = 0 }, new FootholdItem { X1 = -900, Y1 = -300, X2 = 900, Y2 = -300 } },
-        };
-        TestGame.Get<MapSession>(game, "_mapSession").StandUp(2000000, map);
-        TestGame.Call(game, "LoadDollAssets", new List<int>()); // the real frame times of the body actions
-        TestGame.Call(game, "StartLocalWorld");
-        TestGame.Call(game, "RefreshStats");
-        var mover = TestGame.Get<PlayerMover>(game, "_mover");
-        mover.Map = map;
-        mover.X = 0;
-        mover.Y = 0;
-        mover.Ground = map.Footholds[0];
-        return game;
+            var map = new MapData
+            {
+                Info = new MapInfo { VrLeft = -1000, VrTop = -1000, VrRight = 1000, VrBottom = 500 },
+                Footholds = { new FootholdItem { X1 = -900, Y1 = 0, X2 = 900, Y2 = 0 }, new FootholdItem { X1 = -900, Y1 = -300, X2 = 900, Y2 = -300 } },
+            };
+            TestGame.Get<MapSession>(game, "_mapSession").StandUp(2000000, map);
+            TestGame.Call(game, "LoadDollAssets", new List<int>()); // the real frame times of the body actions
+            TestGame.Call(game, "StartLocalWorld");
+            TestGame.Call(game, "RefreshStats");
+            var mover = TestGame.Get<PlayerMover>(game, "_mover");
+            mover.Map = map;
+            mover.X = 0;
+            mover.Y = 0;
+            mover.Ground = map.Footholds[0];
+            return game;
+        }
+        catch { game.Dispose(); throw; }
     }
 
     private static WzSkillData Skill(MushTownGame game, int id)
@@ -129,14 +133,18 @@ public class SkillPoseTests
     private static MushTownGame Landed(string shot, params Keys[] held)
     {
         var game = Game(shot);
-        TestGame.Call(game, "CastRopeLift", Skill(game, WzSkillData.RopeLift));
-        for (int i = 0; TestGame.Get<bool>(game, "_ropeLift"); i++)
+        try
         {
-            Assert.IsTrue(i < 120, "the rise ends");
-            Step(game, held);
+            TestGame.Call(game, "CastRopeLift", Skill(game, WzSkillData.RopeLift));
+            for (int i = 0; TestGame.Get<bool>(game, "_ropeLift"); i++)
+            {
+                Assert.IsTrue(i < 120, "the rise ends");
+                Step(game, held);
+            }
+            Assert.AreEqual(-300, TestGame.Get<PlayerMover>(game, "_mover").Y, 0.01f);
+            return game;
         }
-        Assert.AreEqual(-300, TestGame.Get<PlayerMover>(game, "_mover").Y, 0.01f);
-        return game;
+        catch { game.Dispose(); throw; }
     }
 
     [TestMethod]

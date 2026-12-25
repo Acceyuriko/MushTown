@@ -247,15 +247,19 @@ public class SettingsWindowTests
     private static MushTownGame Setup(string? path = null)
     {
         var game = TestGame.Loaded("settings-window.png", new CharaSlot());
-        if (path != null)
+        try
         {
-            TestGame.Get<CharaSession>(game, "_session").SettingsPath = path;
-            TestGame.Call(game, "LoadSettings");
+            if (path != null)
+            {
+                TestGame.Get<CharaSession>(game, "_session").SettingsPath = path;
+                TestGame.Call(game, "LoadSettings");
+            }
+            SceneOf(game).Add(Host(game));
+            game.OpenSettings();
+            Sync(game);
+            return game;
         }
-        SceneOf(game).Add(Host(game));
-        game.OpenSettings();
-        Sync(game);
-        return game;
+        catch { game.Dispose(); throw; }
     }
 
     private static void Sync(MushTownGame game)
