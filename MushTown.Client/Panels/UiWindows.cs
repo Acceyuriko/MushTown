@@ -36,7 +36,7 @@ public partial class MushTownGame
     internal void ShowWindow(HotkeyAction action)
     {
         // No cash shop on a boss battle map (user 2026-12-23): the shop takes the player off the map, and a room with nobody on it closes, fight and all.
-        if (action == HotkeyAction.CashShop && _mapSession.Map.Info.BossMobId > 0) return;
+        if (action == HotkeyAction.CashShop && IsBossBattleMap(_mapSession.Map.Info, _mapSession.Id)) return;
         var w = WindowFor(action);
         if (w == null) return;
         bool wasOpen = w.Show;

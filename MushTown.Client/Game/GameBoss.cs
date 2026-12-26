@@ -12,6 +12,8 @@ public partial class MushTownGame
 {
     internal const int AmonNpc = 2030010; // the battle map's NPC: talking to him opens the talk panel with the Leave row
     internal const int AdobisNpc = 2030008, ZakumLobbyMap = 211042300; // Adobis there opens the Boss Entry window
+    internal const int GolluxLobbyMap = 863010000, GolluxHeadMap = 863010600, GolluxRewardMap = 863010700;
+    internal const int GolluxGuardianNpc = 9390120, GolluxHeartNpc = 9390126; // lobby NPCs opening Gollux's Boss Entry window
 
     private BossPartyData _bossParty = new();
     private BossRoom? _bossRoom; // the room of this session (null after a relog: the saved return map still knows the way back)
@@ -29,6 +31,14 @@ public partial class MushTownGame
     private static bool IsBossBattleMap(int mapId) =>
         ImplementedBoss.Any(b => b.BattleMap == mapId);
 
+    internal static bool IsBossBattleMap(MapInfo info, int mapId) =>
+        info.BossMobId > 0 || ImplementedBoss.Any(b => b.BattleMap == mapId);
+
+    internal static int BossLobbyTarget(MapInfo info, int mapId) =>
+        info.ReturnMap == mapId && info.ForcedReturn != 0 && info.ForcedReturn != PortalRules.NoTarget
+            ? info.ForcedReturn
+            : info.ReturnMap;
+
     private bool IsBossMap(int mapId) =>
         _bossParty.InField(mapId).Any() || IsBossBattleMap(mapId);
 
@@ -40,10 +50,11 @@ public partial class MushTownGame
 
     // The boss difficulties this game has implemented, as (family key, difficulty number, battle map): the Move page
     // lists only these families and difficulties, the detail (Level Requirement, Item Requirement) and
-    // the lobby entry use the first one. Today only Zakum Chaos at 280030000; add a row here when another difficulty is implemented.
+    // the lobby entry use the first one. Today Zakum Chaos (280030000) and Gollux Hard (863010600); add a row here when another difficulty is implemented.
     private static readonly (int Family, int Difficulty, int BattleMap)[] ImplementedBoss =
     {
         (1, 3, 280030000),
+        (16, 2, GolluxHeadMap),
     };
 
     internal static List<BossDifficulty> ImplementedDifficulties(BossFamily family) =>
@@ -116,21 +127,22 @@ public partial class MushTownGame
     // with no Eye of Fire keeps us here).
     private void FollowLeaderIn(BossCallEvent call)
     {
-        if (_mapSession.Id != ZakumLobbyMap) return; // we walked out while the call was on its way
         var entry = ImplementedBoss.First(b => b.BattleMap == call.Map);
         var family = _bossParty.Ordered().First(f => f.Id == entry.Family);
-        if (!EnterBossRoom(family, family.Difficulties.First(d => d.Difficulty == entry.Difficulty))) return;
+        var difficulty = family.Difficulties.First(d => d.Difficulty == entry.Difficulty);
+        if (_mapSession.Id != difficulty.EnterFieldId) return; // we walked out (or stand in another boss lobby) while the call was on its way
+        if (!EnterBossRoom(family, difficulty)) return;
         _talkNpc = 0; _talkQuest = 0; _talkReward = 0; _talkPage = 0; // a talk in the lobby ends with the lobby
         _network.SendBossJoin(call.Room); // before the next State, which is the first one on the room's map
     }
 
-    // Amon's Leave row: the battle map's official returnMap is the lobby; the return map of the trip
-    // stays until the lobby's west00 takes the player home.
+    // Boss battle map exit (Leave row): the battle map's official returnMap (or forcedReturn when returnMap points to itself, e.g. Gollux head 863010600 -> 863010000)
+    // is the lobby; the return map of the trip stays until the lobby's return portal takes the player home.
     internal void LeaveBossRoom()
     {
         _bossRoom = null;
         _talkNpc = 0; _talkQuest = 0; _talkReward = 0; _talkPage = 0;
-        TravelTo(_mapSession.Map.Info.ReturnMap);
+        TravelTo(BossLobbyTarget(_mapSession.Map.Info, _mapSession.Id));
         SaveChara();
     }
 

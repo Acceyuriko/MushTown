@@ -66,9 +66,10 @@ public partial class MushTownGame
     {
         if (_heldBy != 0) return; // in an arm's hand he can only drink potions: no dialogue (Amon would take him out)
         PlaySfx("click");
-        if (npcId == AdobisNpc && _mapSession.Id == ZakumLobbyMap)
+        if ((npcId == AdobisNpc && _mapSession.Id == ZakumLobbyMap)
+            || (npcId is GolluxGuardianNpc or GolluxHeartNpc && _mapSession.Id == GolluxLobbyMap))
         {
-            ShowWindow(HotkeyAction.BossEnter); // Adobis in the lobby opens the Boss Entry window, no dialogue
+            ShowWindow(HotkeyAction.BossEnter); // lobby entry NPC opens the Boss Entry window, no dialogue
             return;
         }
         if (_shops.TryGetValue(npcId, out var shop) && shop.Direct && NpcQuestIcon(npcId) is not (0 or 2))

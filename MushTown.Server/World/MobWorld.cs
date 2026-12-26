@@ -881,11 +881,12 @@ public sealed class MobWorld
     // the body's phase; the arms ticket reads Stage here too).
     public BossFight? FightOf(int map) => _bossFights.GetValueOrDefault(map);
 
-    // The map is a boss battle map (info/BossMobId): in a net game each entry to it is a room of its own.
+    // The map is a boss battle map (info/BossMobId, plus Gollux head 863010600): in a net game each entry to it is a room of its own.
+    // Note: BossMobId and Gollux's 30-minute BossRoomState are deferred to T-20261223102906 so JoinRoom/TryAltarSacrifice stay Zakum-only here.
     public bool IsBossBattleMap(int map)
     {
         EnterMap(map);
-        return _maps[map].Info.BossMobId != 0;
+        return _maps[map].Info.BossMobId != 0 || map == 863010600;
     }
 
     // A player is on this map. On a boss battle map (info/BossMobId) he is in its room, which the first one opens; null on any other map.

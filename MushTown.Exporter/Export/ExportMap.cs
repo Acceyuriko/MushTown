@@ -43,6 +43,10 @@ public static partial class Export
     // the player came from. The Zakum Crush sign is an event leftover.
     private const int ZakumEntryMap = 211042300, ZakumCrushNpc = 9000453;
 
+    // Gollux lobby (863010000): out00 (BPReturn_vellud) is the official return door.
+    // Gollux head (863010600): life/0 is Death Count Dummy (9390603), not a spawnable boss.
+    private const int GolluxLobbyMap = 863010000, GolluxHeadMap = 863010600, GolluxDeathCountDummy = 9390603;
+
     // The one map whose reactor this project reads: the Chaos Zakum altar (reactor 2111101).
     // Every other map's reactor nodes stay unexported, as before this ticket.
     private const int ZakumChaosMap = 280030000;
@@ -474,7 +478,8 @@ public static partial class Export
                     Y = Int(p, "y"),
                     Tm = tm,
                     Tn = Str(p, "tn"),
-                    Return = mapId == ZakumEntryMap && Str(p, "pn") == "west00"
+                    Return = (mapId == ZakumEntryMap && Str(p, "pn") == "west00")
+                        || (mapId == GolluxLobbyMap && Str(p, "pn") == "out00")
                 };
                 if ((item.Return || item.Tm != PortalRules.NoTarget) && !ExportPortalArt(root, mapId, p, item, outDir, saved))
                     return null;
@@ -503,7 +508,17 @@ public static partial class Export
             {
                 if (Str(l, "type") == "m")
                 {
-                    if (!int.TryParse(Str(l, "id"), out int mobId) || !Mobs.ContainsKey(mobId))
+                    if (!int.TryParse(Str(l, "id"), out int mobId))
+                    {
+                        Console.WriteLine($"map {mapId}: bad or unexported life mob '{Str(l, "id")}'");
+                        return null;
+                    }
+                    if (mapId == GolluxHeadMap && mobId == GolluxDeathCountDummy)
+                    {
+                        Console.WriteLine($"map {mapId}: skipping Death Count Dummy mob {mobId}");
+                        continue;
+                    }
+                    if (!Mobs.ContainsKey(mobId))
                     {
                         Console.WriteLine($"map {mapId}: bad or unexported life mob '{Str(l, "id")}'");
                         return null;

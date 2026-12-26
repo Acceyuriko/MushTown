@@ -127,8 +127,8 @@ public sealed class BossReturnClientTests
         CollectionAssert.AreEqual(new[] { 1 }, window.Rows.Select(f => f.Id).ToArray(), "only the family with an implemented difficulty is listed");
     }
 
-    // T-20261220005101: the Move page lists only the boss families with an implemented difficulty (today only Zakum) and
-    // only those difficulties (today only Chaos); the level line lists only them.
+    // T-20261220005101 / T-20261223102905: the Move page lists only the boss families with an implemented difficulty
+    // (Zakum Chaos and Gollux Hard) and only those difficulties; the level line lists only them.
     [TestMethod]
     public void BossWindow_ShowsOnlyImplementedFamiliesAndDifficulties()
     {
@@ -137,18 +137,25 @@ public sealed class BossReturnClientTests
         var party = game.BossParty;
         Assert.AreEqual(39, party.Families.Count, "the examined WZ table still has all 39 families");
         var rows = MushTownGame.ImplementedFamilies(party);
-        CollectionAssert.AreEqual(new[] { 1 }, rows.Select(f => f.Id).ToArray(), "only Zakum has an implemented difficulty; the other 38 stay hidden");
+        CollectionAssert.AreEquivalent(new[] { 1, 16 }, rows.Select(f => f.Id).ToArray(), "only Zakum and Gollux have an implemented difficulty; the other 37 stay hidden");
 
         var zakum = party.Family(1)!;
         CollectionAssert.AreEqual(new[] { 3 }, MushTownGame.ImplementedDifficulties(zakum).Select(d => d.Difficulty).ToArray());
         Assert.AreEqual(3, MushTownGame.DefaultDifficulty(zakum)!.Difficulty, "the default is Chaos, not Easy");
         Assert.AreEqual("Chaos 90", BossWindow.LevelLine(zakum), "the Level Requirement lists the implemented difficulties only");
 
+        var gollux = party.Family(16)!;
+        CollectionAssert.AreEqual(new[] { 2 }, MushTownGame.ImplementedDifficulties(gollux).Select(d => d.Difficulty).ToArray());
+        Assert.AreEqual(2, MushTownGame.DefaultDifficulty(gollux)!.Difficulty, "Gollux is Hard-only");
+        Assert.AreEqual("Hard 180", BossWindow.LevelLine(gollux));
+
         var window = TestGame.Get<BossWindow>(game, "_bossWindow");
-        CollectionAssert.AreEqual(new[] { 1 }, window.Rows.Select(f => f.Id).ToArray());
-        Assert.AreEqual(3, window.SelectedDifficulty!.Difficulty, "a fresh window opens on Chaos");
+        CollectionAssert.AreEquivalent(new[] { 1, 16 }, window.Rows.Select(f => f.Id).ToArray());
+        Assert.AreEqual(3, window.SelectedDifficulty!.Difficulty, "a fresh window opens on Zakum Chaos");
         window.PoseForShot(1);
         Assert.AreEqual(3, window.SelectedDifficulty!.Difficulty, "the boss shot poses on Chaos");
+        window.PoseForShot(16);
+        Assert.AreEqual(2, window.SelectedDifficulty!.Difficulty, "Gollux poses on Hard");
     }
 
     // T-20261220005101: the Move page's entry box has no clickable difficulty row, no pick frame and no date headings: the

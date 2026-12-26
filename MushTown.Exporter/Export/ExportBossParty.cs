@@ -45,9 +45,12 @@ public static partial class Export
                 var clear = record?.Nodes["clear"];
                 var enter = record?.Nodes["enter"];
                 int reqItem = Int(diff, "reqItem");
+                int rawDiff = Int(diff, "difficulty");
+                // Gollux is implemented as Hard-only (plans/2026-12-23-gollux.md); WZ 271 BossParty.img/16/0 stores 1 (Normal).
+                if (id == 16 && rawDiff == 1) rawDiff = 2;
                 fam.Difficulties.Add(new BossDifficulty
                 {
-                    Difficulty = Int(diff, "difficulty"),
+                    Difficulty = rawDiff,
                     LevelMin = Int(diff, "levelMin"),
                     EnterFieldId = Int(diff, "enterFieldID"),
                     MaxMemberCount = Int(diff, "maxMemberCount", 0),

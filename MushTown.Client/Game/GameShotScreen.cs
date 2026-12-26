@@ -930,10 +930,12 @@ public partial class MushTownGame
         }
         if (shotScreen is "boss" or "bosslevel" or "bossin" or "bossout")
         {
-            // boss = the first implemented family with the level to enter it, bosslevel = the same one level under it
-            // (still open: the level is not checked), bossin = inside the lobby, bossout = entered and left through the
-            // return path (back on the map it entered from). The implemented difficulties are the one source.
-            var open = MushTownGame.ImplementedFamilies(BossParty).FirstOrDefault();
+            // boss = the first implemented family (or gollux-prefixed filename on Gollux) with the level to enter it; bosslevel = one level under it;
+            // bossin = inside the lobby; bossout = entered and left through the return path. The implemented difficulties are the one source.
+            var wanted = Path.GetFileNameWithoutExtension(_shot.Path ?? "").StartsWith("gollux", StringComparison.OrdinalIgnoreCase)
+                ? BossParty.Family(16)
+                : MushTownGame.ImplementedFamilies(BossParty).FirstOrDefault();
+            var open = wanted ?? MushTownGame.ImplementedFamilies(BossParty).FirstOrDefault();
             if (open != null)
             {
                 var difficulty = MushTownGame.DefaultDifficulty(open)!;
@@ -952,8 +954,11 @@ public partial class MushTownGame
         }
         if (shotScreen is "bossenter" or "bossentermember")
         {
-            // bossenter = the first implemented family's lobby with Adobis' Boss Entry window open; bossentermember = the same as a member of a party sees it (ENTER greyed).
-            var open = MushTownGame.ImplementedFamilies(BossParty).FirstOrDefault();
+            // bossenter = lobby with Boss Entry window open (gollux-prefixed filename uses Gollux); bossentermember = member view (ENTER greyed).
+            var wanted = Path.GetFileNameWithoutExtension(_shot.Path ?? "").StartsWith("gollux", StringComparison.OrdinalIgnoreCase)
+                ? BossParty.Family(16)
+                : MushTownGame.ImplementedFamilies(BossParty).FirstOrDefault();
+            var open = wanted ?? MushTownGame.ImplementedFamilies(BossParty).FirstOrDefault();
             if (open != null)
             {
                 EnterBossLobby(open);

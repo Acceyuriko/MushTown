@@ -51,8 +51,17 @@ public static partial class Export
         8800130, 8800131, 8800132, 8800133, 8800134, 8800135, 8800136, 8800137, // Petrified Regeneration
     };
 
-    // Wiki-verified Chaos Zakum HP overrides (user decision 2026-12-20; WZ
-    // stores Int32-capped 2,100,000,000 / 2,099,999,999 and no finalmaxHP).
+    // Normal-frame Gollux mobs (T-20261223102905): P1 jaw, P2 eyes, P3 jewel,
+    // Corrupted Veilstone adds, Hard reward heart (9601461) and its revive target (9601463).
+    public static readonly int[] GolluxMobIds =
+    {
+        9390600, 9390601, 9390602,
+        9390620, 9390621, 9390622, 9390623,
+        9601461, 9601463,
+    };
+
+    // Wiki-verified Chaos Zakum and Hard Gollux HP overrides (user decisions
+    // 2026-12-20 / 2026-12-23; WZ stores Int32-capped Zakum HP and Easy Gollux HP).
     private static readonly Dictionary<int, long> MobHpOverrides = new()
     {
         [8800102] = 56_700_000_000L, // Chaos Zakum body (56.7B)
@@ -64,6 +73,17 @@ public static partial class Export
         [8800108] = 10_500_000_000L, // Chaos Zakum Arm 6 (10.5B)
         [8800109] = 10_500_000_000L, // Chaos Zakum Arm 7 (10.5B)
         [8800110] = 10_500_000_000L, // Chaos Zakum Arm 8 (10.5B)
+        [9390600] = 75_000_000_000L, // Hard Gollux P1 Jaw (75B; WZ stores Easy 50M)
+        [9390601] = 75_000_000_000L, // Hard Gollux P2 Eyes (75B; WZ stores Easy 50M)
+        [9390602] = 15_000_000_000L, // Hard Gollux P3 Jewel (15B; WZ stores Easy 10M)
+    };
+
+    // Wiki-verified Hard Gollux level and PDR/MDR overrides (WZ 271 stores Easy Lv180, 10%).
+    private static readonly Dictionary<int, (int Level, double Def, double MDef)> MobStatOverrides = new()
+    {
+        [9390600] = (190, 1.50, 1.50),
+        [9390601] = (190, 1.50, 1.50),
+        [9390602] = (190, 1.50, 1.50),
     };
 
     public static long ResolveMaxHp(int mobId, long wzMaxHp) =>
@@ -131,10 +151,20 @@ public static partial class Export
         };
         FillGage(ui, info, data);
         if (includeMeta) FillMobMeta(img, info, data);
+        if (MobStatOverrides.TryGetValue(mobId, out var statOv))
+        {
+            data.Level = statOv.Level;
+            data.Def = statOv.Def;
+            data.MDef = statOv.MDef;
+        }
         foreach (Wz_Node action in img.Nodes)
         {
             if (action.Text == "info") continue;
-            var outAction = new MobAction { Name = action.Text };
+            // Gollux P1/P3 (9390600/9390602) name their flinch node "hit" in WZ 271; normalize to "hit1" to match client LoadMob.
+            string actionName = action.Text == "hit" && GolluxMobIds.Contains(mobId) && img.Nodes["hit1"] == null
+                ? "hit1"
+                : action.Text;
+            var outAction = new MobAction { Name = actionName };
             var frames = new List<(int key, Wz_Node node)>();
             foreach (Wz_Node f in action.Nodes)
             {
@@ -157,7 +187,7 @@ public static partial class Export
                     Console.WriteLine($"mob {mobId} {action.Text} frame {f.Text}: no png or origin");
                     return false;
                 }
-                string path = $"mob/{mobId}/{action.Text}/{i}.png";
+                string path = $"mob/{mobId}/{actionName}/{i}.png";
                 SaveOnce(png, Path.Combine(outDir, path), saved);
                 outAction.Frames.Add(new MobFrame
                 {

@@ -18,6 +18,40 @@ public static partial class Export
     public static bool RunMedals(string outDir) =>
         ExportHonorMedals(WzRoot.LoadCategory(ExporterPaths.DataDir, "Item"), WzRoot.LoadCategory(ExporterPaths.DataDir, "String"), outDir);
 
+    // Gollux data & art only (T-20261223102905): lobby 863010000 (out00 return portal + 4 NPCs),
+    // head battle map 863010600 (5 footholds, 4 hidden portals, 15s potion CD), reward map 863010700
+    // (raw data + art only; no reward exit/drop logic yet), mobs 9390600..602 / 9390620..623 / 9601461 / 9601463,
+    // BGM, and boss UI (bossenter_mob_16.png + bossparty.json Hard difficulty override).
+    public static bool RunGollux(string outDir)
+    {
+        var baseRoot = WzRoot.LoadBase(ExporterPaths.DataDir, packs: true);
+        var str = WzRoot.LoadCategory(ExporterPaths.DataDir, "String");
+        var npc = WzRoot.LoadCategory(ExporterPaths.DataDir, "Npc");
+        var ui = WzRoot.LoadCategory(ExporterPaths.DataDir, "UI");
+        var etc = WzRoot.LoadCategory(ExporterPaths.DataDir, "Etc");
+        var saved = new HashSet<string>();
+        var maps = new Dictionary<int, MapData>();
+        foreach (int mapId in new[] { 863010000, 863010600, 863010700 })
+        {
+            var map = ExportMap(baseRoot, mapId, outDir, saved);
+            if (map == null) return false;
+            maps[mapId] = map;
+        }
+        if (!VerifyLinks(maps)) return false;
+        if (!SoundExport.Run(baseRoot, maps.Values.Select(m => m.Info.Bgm), outDir)) return false;
+        var skippedNpcs = new HashSet<int>();
+        foreach (int npcId in maps.Values.SelectMany(m => m.Npcs).Select(n => n.NpcId).Distinct().OrderBy(id => id))
+            if (!ExportNpc(npc, str, npcId, outDir, saved, skippedNpcs)) return false;
+        foreach (var map in maps.Values)
+        {
+            map.Npcs.RemoveAll(n => skippedNpcs.Contains(n.NpcId));
+            WriteJson(Path.Combine(outDir, "maps", $"{map.MapId}.json"), map);
+        }
+        foreach (int mobId in GolluxMobIds)
+            if (!ExportMob(baseRoot, str, mobId, outDir, saved, includeMeta: true, ui: ui)) return false;
+        return ExportBossUi(ui, etc, str, outDir) && ExportBossParty(etc, ui, str, outDir, MapIds);
+    }
+
     // Chaos Zakum data & art only (T-20261220213443): map 280030000 (with its altar reactor
     // since T-20261220213445), body 8800102, arms 8800103..8800110, normal-frame
     // summons/regen, and assets/mobskill.json.
@@ -217,6 +251,14 @@ public static partial class Export
             }
         }
         foreach (int mobId in ZakumMobIds)
+        {
+            if (!ExportMob(mob, str, mobId, outDir, saved, includeMeta: true, ui: ui))
+            {
+                Environment.ExitCode = 1;
+                return;
+            }
+        }
+        foreach (int mobId in GolluxMobIds)
         {
             if (!ExportMob(mob, str, mobId, outDir, saved, includeMeta: true, ui: ui))
             {

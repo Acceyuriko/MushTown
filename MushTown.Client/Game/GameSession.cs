@@ -103,7 +103,7 @@ public partial class MushTownGame
         var chara = _save!.Slots[_slot]!;
         _questLog.Sync(chara); // slot switches swap the chara: rebuild live states from the save
         if (chara.Map != _mapSession.Id) LoadMapData(chara.Map);
-        if (_mapSession.Map.Info.BossMobId > 0) // an older save that stands in a boss room
+        if (IsBossBattleMap(_mapSession.Map.Info, _mapSession.Id)) // an older save that stands in a boss room
         {
             ToBossLobby(chara);
             LoadMapData(chara.Map);
@@ -254,15 +254,16 @@ public partial class MushTownGame
         chara.Map = _mapSession.Id;
         chara.X = (int)Math.Floor(_mover.X);
         chara.Y = (int)Math.Floor(_mover.Y);
-        if (_mapSession.Map.Info.BossMobId > 0) ToBossLobby(chara);
+        if (IsBossBattleMap(_mapSession.Map.Info, _mapSession.Id)) ToBossLobby(chara);
         _store.Save(_savesPath);
         GameLog($"saved {chara.Name} at map {chara.Map} ({chara.X},{chara.Y})");
     }
 
-    // No character is saved in a boss room (user 2026-12-24): its place is the lobby, the room map's returnMap, at that map's spawn.
+    // No character is saved in a boss room (user 2026-12-24): its place is the lobby, the room map's returnMap
+    // (or forcedReturn when returnMap points to itself, e.g. Gollux head 863010600 -> 863010000), at that map's spawn.
     private void ToBossLobby(CharaSlot chara)
     {
-        chara.Map = _mapSession.Map.Info.ReturnMap;
+        chara.Map = BossLobbyTarget(_mapSession.Map.Info, _mapSession.Id);
         chara.X = chara.Y = null;
     }
 }
