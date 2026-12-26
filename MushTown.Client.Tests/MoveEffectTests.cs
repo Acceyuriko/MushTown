@@ -54,9 +54,19 @@ public sealed class MoveEffectTests
             Assert.AreEqual("Bottoms", entry.Tab);
             Assert.AreEqual(price, entry.Price);
         }
-        // Royal 3 items stay un-listed until T-20261225233937.
-        foreach (int id in new[] { 1082588, 1082581, 1032324 })
-            Assert.IsFalse(game.CashShop.Items.Any(x => x.Id == id), $"royal {id} should not duplicate-list yet");
+        // Royal 3 items are now listed in cashshop.json (T-20261225233937).
+        foreach (var (id, tab, price) in new[]
+        {
+            (1082588, "Gloves", 36_000_000L),
+            (1082581, "Gloves", 30_000_000L),
+            (1032324, "Accessories", 35_000_000L),
+        })
+        {
+            var entry = game.CashShop.Items.Single(x => x.Id == id);
+            Assert.AreEqual("Fashion", entry.Group);
+            Assert.AreEqual(tab, entry.Tab);
+            Assert.AreEqual(price, entry.Price);
+        }
     }
 
     [TestMethod]

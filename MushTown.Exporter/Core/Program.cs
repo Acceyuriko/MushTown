@@ -27,6 +27,7 @@ using MushTown.Exporter;
 // so their first argument is their own.
 //
 // Rerun after you pull a change (the client stops at start when a file is missing or old):
+//   export  - T-20261225233937 adds 100 Shoes, 100 Gloves, and 95 Accessories (5 pure 1x1 without ItemEff deferred: 1012901/1012900/1022340/1022396/1022395), lists move-effect items 1082588/1082581/1032324, and extends ItemEff fallback (with string z lookup) to Accessory\. Run the full export.
 //   export  - T-20261225233936 adds 100 royal/new-release Tops and 100 Bottoms (preserving existing 89/69 items; WZ price NX*10,000 cur > old, else 30M). Run the full export.
 //   export  - T-20261225233935 adds 99 royal/Master Label capes (50M; 30 real Character/Cape + 69 ItemEff; 1103966 deferred with no art) and renames TryAddItemEff with secondary link resolution. Run the full export.
 //   export  - T-20261225233934 adds 99 royal/Master Label cash weapons (Wp + group 30; 1702405 at 35M, 98 at 50M; 1703339 deferred for WZ self-looping icon), extends ItemEff fallback to 1x1 weapon frames (1703646), and adds cycle detection to UiPng/WzNodeUtil. Run the full export.

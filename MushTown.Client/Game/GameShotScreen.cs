@@ -72,8 +72,8 @@ public partial class MushTownGame
         //     cashshopbeautygear Beauty + Fashion combined, cashshopface Beauty / Faces, cashshopfacegear
         //     Beauty / Faces + Fashion combined, cashshopcheckout and cashshopbuyall the checkout and buy-all steps,
         //     cashshopnotice the cash shop notice box ("The cart is full.").
-        //     On cashshopfashion, filenames starting tops- / bottoms- / hats- / outfits- / weapons- / cape- open Tops / Bottoms / Hats / Outfits / Weapons / Cape (ending -last scrolls to and preview the last item); a plain game shot starting clothing-worn buys and wears 1042232 and 1062145 over the starter kit; royal-worn-1 / royal-worn-1x1 buy and wear representative royal hat + outfit pairs; royal-wp-eff / royal-wp-collab / royal-wp-1x1 buy and wear representative royal weapons; royal-cape-eff / royal-cape-front / royal-cape-3402 / royal-cape-3670 / royal-cape-real buy and wear representative royal capes; royal-tb-new / royal-tb-wide / royal-tb-collab buy and wear representative new tops + bottoms.
-        //     Plain game shots starting trans-weapon-off / trans-weapon-on pose starter weapon + shield without/with 1702585; set<1..11>-<m|f> buys and wears that Master/Maid cash set (combine with --action swingO1 for attacks); movefx-stand / movefx-walk buy and wear 1062114 and tick standing/walking particles.
+        //     On cashshopfashion, filenames starting tops- / bottoms- / hats- / outfits- / weapons- / cape- / shoes- / gloves- / accessories- open Tops / Bottoms / Hats / Outfits / Weapons / Cape / Shoes / Gloves / Accessories (ending -last scrolls to and preview the last item); a plain game shot starting clothing-worn buys and wears 1042232 and 1062145 over the starter kit; royal-worn-1 / royal-worn-1x1 buy and wear representative royal hat + outfit pairs; royal-wp-eff / royal-wp-collab / royal-wp-1x1 buy and wear representative royal weapons; royal-cape-eff / royal-cape-front / royal-cape-3402 / royal-cape-3670 / royal-cape-real buy and wear representative royal capes; royal-tb-new / royal-tb-wide / royal-tb-collab buy and wear representative new tops + bottoms; royal-sga-eff / royal-sga-af buy and wear representative royal shoes + gloves + accessories.
+        //     Plain game shots starting trans-weapon-off / trans-weapon-on pose starter weapon + shield without/with 1702585; set<1..11>-<m|f> buys and wears that Master/Maid cash set (combine with --action swingO1 for attacks); movefx-stand / movefx-walk buy and wear 1062114 (movefx-walk-1032324 wears 1032324) and tick standing/walking particles.
         //     On cashshopbeauty / cashshopfacegear, filenames starting tones-<n>- open Skin Tones previewing skin n (ending -scroll scrolls to its row).
         //   vmatrix the V Matrix window with a demo character (4955 V points; every fourth node at level 0, the next at its max, then level 7, then level 1); --hover <x,y> on a cell shows its tip;
         //     the V page banner of the skill window is --screen skill --skilltab 5.
@@ -405,12 +405,30 @@ public partial class MushTownGame
         }
         if (shotScreen == null && cashDemo.StartsWith("movefx-", StringComparison.Ordinal))
         {
-            // Pink Heart Shorts (1062114) move-effect shot (T-20261225233932): stand vs walk comparison.
+            // Move-effect shot (T-20261225233932 / T-20261225233937): default wears 1062114; movefx-*-1032324 wears 1032324.
+            int id = cashDemo.Contains("1032324", StringComparison.Ordinal) ? 1032324 : 1062114;
+            long price = _cashShop.Items.First(x => x.Id == id).Price;
             var chara = _save!.Slots[_slot]!;
             chara.Mesos = 100_000_000;
-            if (!Shared.CashShop.Buy(chara, 1062114, 31_000_000L, _items[1062114], 1, decorative: true)
-                || !Progression.WearCash(chara, 1062114, _items))
-                throw new InvalidDataException($"{cashDemo} could not buy and wear 1062114");
+            if (!Shared.CashShop.Buy(chara, id, price, _items[id], 1, decorative: true)
+                || !Progression.WearCash(chara, id, _items))
+                throw new InvalidDataException($"{cashDemo} could not buy and wear {id}");
+        }
+        if (shotScreen == null && cashDemo.StartsWith("royal-sga-", StringComparison.Ordinal))
+        {
+            // Representative Shoes/Gloves/Accessories (T-20261225233937): ItemEff accessories vs Af-trap glasses + Master Eternity gloves.
+            int[] ids = cashDemo.StartsWith("royal-sga-af", StringComparison.Ordinal)
+                ? [1074371, 1082849, 1022366, 1032324]
+                : [1074344, 1082752, 1012910, 1022380, 1032327];
+            var chara = _save!.Slots[_slot]!;
+            chara.Mesos = 300_000_000;
+            foreach (int id in ids)
+            {
+                var item = _cashShop.Items.First(x => x.Id == id);
+                if (!Shared.CashShop.Buy(chara, id, item.Price, _items[id], 1, decorative: true)
+                    || !Progression.WearCash(chara, id, _items))
+                    throw new InvalidDataException($"{cashDemo} could not buy and wear {id}");
+            }
         }
         if (shotScreen == null && cashDemo.StartsWith("royal-tb-", StringComparison.Ordinal))
         {
@@ -856,6 +874,9 @@ public partial class MushTownGame
                 else if (cashDemo.StartsWith("tops-", StringComparison.Ordinal)) _cashShopWindow.PoseFashionTab(3);
                 else if (cashDemo.StartsWith("bottoms-", StringComparison.Ordinal)) _cashShopWindow.PoseFashionTab(4);
                 else if (cashDemo.StartsWith("cape-", StringComparison.Ordinal)) _cashShopWindow.PoseFashionTab(5);
+                else if (cashDemo.StartsWith("shoes-", StringComparison.Ordinal)) _cashShopWindow.PoseFashionTab(6);
+                else if (cashDemo.StartsWith("gloves-", StringComparison.Ordinal)) _cashShopWindow.PoseFashionTab(7);
+                else if (cashDemo.StartsWith("accessories-", StringComparison.Ordinal)) _cashShopWindow.PoseFashionTab(8);
                 else _cashShopWindow.PoseFashion();
             }
             if (shotScreen == "cashshopbeauty") _cashShopWindow.PoseBeauty();
@@ -865,7 +886,7 @@ public partial class MushTownGame
                 _cashShopWindow.PoseSearch(shotScreen == "cashshopreset" ? "reset" : "zzz");
             ShowWindow(HotkeyAction.CashShop);
             if (petPreview) _cashShopWindow.PosePetShot(cashDemo);
-            if (shotScreen == "cashshopfashion" && (cashDemo.StartsWith("tops-last", StringComparison.Ordinal) || cashDemo.StartsWith("bottoms-last", StringComparison.Ordinal) || cashDemo.StartsWith("hats-last", StringComparison.Ordinal) || cashDemo.StartsWith("outfits-last", StringComparison.Ordinal) || cashDemo.StartsWith("weapons-last", StringComparison.Ordinal) || cashDemo.StartsWith("cape-last", StringComparison.Ordinal)))
+            if (shotScreen == "cashshopfashion" && (cashDemo.StartsWith("tops-last", StringComparison.Ordinal) || cashDemo.StartsWith("bottoms-last", StringComparison.Ordinal) || cashDemo.StartsWith("hats-last", StringComparison.Ordinal) || cashDemo.StartsWith("outfits-last", StringComparison.Ordinal) || cashDemo.StartsWith("weapons-last", StringComparison.Ordinal) || cashDemo.StartsWith("cape-last", StringComparison.Ordinal) || cashDemo.StartsWith("shoes-last", StringComparison.Ordinal) || cashDemo.StartsWith("gloves-last", StringComparison.Ordinal) || cashDemo.StartsWith("accessories-last", StringComparison.Ordinal)))
                 _cashShopWindow.PoseFashionBottom();
             if (shotScreen is "cashshopbeauty" or "cashshopface" && cashDemo.StartsWith("looks-bottom", StringComparison.Ordinal))
                 _cashShopWindow.PoseBeautyBottom();

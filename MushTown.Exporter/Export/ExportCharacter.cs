@@ -210,7 +210,7 @@ public static partial class Export
                 // still hangs on the same body bones; a piece without an
                 // action (face accessories) uses its default frame.
                 var equipFrame = FindImgFrame(looseRoot, gear, action, frameIdx);
-                if (equipFrame == null)
+                if (equipFrame == null || (equipFrame.Nodes.Count == 0 && equipFrame.Value == null))
                 {
                     var (standFrame, pose) = FindStandFrame(looseRoot, gear, frameIdx);
                     equipFrame = standFrame;
@@ -228,8 +228,8 @@ public static partial class Export
                 }
                 missing += AddFrameParts(baseRoot, outFrame, bones, ImgId(gear), equipFrame, outDir, frameIdx, saved, zNames,
                     face, action, gearDir);
-                // Animated capes, hats, and weapons store only 1x1 placeholders in Character/*; their real art lives in Effect/ItemEff.img.
-                if ((gear.StartsWith(@"Cape\") || gear.StartsWith(@"Cap\")) && effectRoot != null && outFrame.Parts.Count > 0 && outFrame.Parts.All(p => IsPlaceholderPng(Path.Combine(outDir, p.Image))))
+                // Animated capes, hats, accessories, and weapons store only 1x1 placeholders in Character/*; their real art lives in Effect/ItemEff.img.
+                if ((gear.StartsWith(@"Cape\") || gear.StartsWith(@"Cap\") || gear.StartsWith(@"Accessory\")) && effectRoot != null && outFrame.Parts.Count > 0 && outFrame.Parts.All(p => IsPlaceholderPng(Path.Combine(outDir, p.Image))))
                     TryAddItemEff(baseRoot, effectRoot, outFrame, ImgId(gear), action, frameIdx, outDir, gearDir, saved, zNames, bones);
             }
 
@@ -394,8 +394,22 @@ public static partial class Export
 
         string img = $"{gearDir}/{action}/{frameIdx}_{imgId}_effect.png";
         SaveOnce(png, Path.Combine(outDir, img), saved);
-        int effZ = Int(actionNode, "z", Int(eff, "z", -2));
-        int z = effZ < 0 ? zNames.Count + 10 : -10; // behind body for negative ItemEff z, in front for non-negative
+        object? zVal = actionNode.Nodes["z"]?.Value ?? eff.Nodes["z"]?.Value;
+        int z;
+        if (zVal is string zName)
+        {
+            int zIdx = zNames.IndexOf(zName);
+            z = zIdx >= 0
+                ? zIdx
+                : int.TryParse(zName, out int effZ)
+                    ? (effZ < 0 ? zNames.Count + 10 : -10)
+                    : -10;
+        }
+        else
+        {
+            int effZ = Int(actionNode, "z", Int(eff, "z", -2));
+            z = effZ < 0 ? zNames.Count + 10 : -10; // behind body for negative ItemEff z, in front for non-negative
+        }
         int ox = origin?.X ?? 0, oy = origin?.Y ?? 0;
         // Effect/ItemEff pos == 1 always anchors to the brow bone (matching WzComparerR2/WzComparerR2.Avatar/Entry.cs:379,392-406);
         // pos == 0 / omitted anchors to feet (0, 0).
