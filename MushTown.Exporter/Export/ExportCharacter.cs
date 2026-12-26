@@ -200,7 +200,7 @@ public static partial class Export
                 if (isTarget)
                 {
                     if (gear!.StartsWith(@"Weapon\") && effectRoot != null && outFrame.Parts.Count > 0 && outFrame.Parts.All(p => IsPlaceholderPng(Path.Combine(outDir, p.Image))))
-                        TryAddItemEffCape(baseRoot, effectRoot, outFrame, ImgId(gear), action, frameIdx, outDir, gearDir, saved, zNames, bones, useBrowAnchor: true);
+                        TryAddItemEff(baseRoot, effectRoot, outFrame, ImgId(gear), action, frameIdx, outDir, gearDir, saved, zNames, bones);
                     break; // later beginners add no bones the target could use
                 }
             }
@@ -228,9 +228,9 @@ public static partial class Export
                 }
                 missing += AddFrameParts(baseRoot, outFrame, bones, ImgId(gear), equipFrame, outDir, frameIdx, saved, zNames,
                     face, action, gearDir);
-                // Master Label capes and animated hats store only 1x1 placeholders in Character/Cape or Character/Cap; their real art lives in Effect/ItemEff.img.
+                // Animated capes, hats, and weapons store only 1x1 placeholders in Character/*; their real art lives in Effect/ItemEff.img.
                 if ((gear.StartsWith(@"Cape\") || gear.StartsWith(@"Cap\")) && effectRoot != null && outFrame.Parts.Count > 0 && outFrame.Parts.All(p => IsPlaceholderPng(Path.Combine(outDir, p.Image))))
-                    TryAddItemEffCape(baseRoot, effectRoot, outFrame, ImgId(gear), action, frameIdx, outDir, gearDir, saved, zNames, bones, useBrowAnchor: gear.StartsWith(@"Cap\"));
+                    TryAddItemEff(baseRoot, effectRoot, outFrame, ImgId(gear), action, frameIdx, outDir, gearDir, saved, zNames, bones);
             }
 
             if (outFrame.Parts.Count == 0)
@@ -360,10 +360,10 @@ public static partial class Export
         return bmp.Width <= 1 && bmp.Height <= 1;
     }
 
-    // Export a cape's Effect/ItemEff.img/<id>/effect frame when Character/Cape holds only a 1x1 placeholder.
+    // Export an item's Effect/ItemEff.img/<id>/effect frame when Character/* holds only 1x1 placeholders.
     // Note: trailing-slash _outlink paths (e.g. ".../default/") omit the frame index; append resolved.Text to resolve them.
-    private static void TryAddItemEffCape(WzRoot baseRoot, WzRoot effectRoot, CharaFrame outFrame, string imgId,
-        string action, int frameIdx, string outDir, string gearDir, HashSet<string> saved, List<string> zNames, BoneSet bones, bool useBrowAnchor)
+    private static void TryAddItemEff(WzRoot baseRoot, WzRoot effectRoot, CharaFrame outFrame, string imgId,
+        string action, int frameIdx, string outDir, string gearDir, HashSet<string> saved, List<string> zNames, BoneSet bones)
     {
         if (!int.TryParse(imgId, out int id)) return;
         var eff = effectRoot.Find($@"ItemEff.img\{id}\effect");
@@ -386,7 +386,7 @@ public static partial class Export
         }
         if (png == null && resolved.Nodes["_outlink"]?.Value is string effLink && effLink.EndsWith('/'))
         {
-            var target = effectRoot.Find((effLink.StartsWith("Effect/", StringComparison.OrdinalIgnoreCase) ? effLink["Effect/".Length..] : effLink) + resolved.Text);
+            var target = WzNodeUtil.ResolveLink(baseRoot, effectRoot.Find((effLink.StartsWith("Effect/", StringComparison.OrdinalIgnoreCase) ? effLink["Effect/".Length..] : effLink) + resolved.Text));
             png = target?.Value as Wz_Png;
             origin ??= target?.Nodes["origin"]?.Value as Wz_Vector;
         }
@@ -397,9 +397,10 @@ public static partial class Export
         int effZ = Int(actionNode, "z", Int(eff, "z", -2));
         int z = effZ < 0 ? zNames.Count + 10 : -10; // behind body for negative ItemEff z, in front for non-negative
         int ox = origin?.X ?? 0, oy = origin?.Y ?? 0;
-        // Animated hats with ItemEff pos=1 anchor relative to the brow bone rather than feet.
+        // Effect/ItemEff pos == 1 always anchors to the brow bone (matching WzComparerR2/WzComparerR2.Avatar/Entry.cs:379,392-406);
+        // pos == 0 / omitted anchors to feet (0, 0).
         int pos = Int(actionNode, "pos", Int(eff, "pos", 0));
-        (int x, int y) anchor = useBrowAnchor && pos == 1 ? bones.Find("brow") ?? bones.Find("head") ?? (0, 0) : (0, 0);
+        (int x, int y) anchor = pos == 1 ? bones.Find("brow") ?? bones.Find("head") ?? (0, 0) : (0, 0);
         outFrame.Parts.Clear();
         outFrame.Parts.Add(new CharaPart
         {
