@@ -49,9 +49,12 @@ public static partial class Export
         }
         foreach (int mobId in GolluxMobIds)
             if (!ExportMob(baseRoot, str, mobId, outDir, saved, includeMeta: true, ui: ui)) return false;
+        var chara = WzRoot.LoadCategory(ExporterPaths.DataDir, "Character");
+        var item = WzRoot.LoadCategory(ExporterPaths.DataDir, "Item");
         return ExportMobSkills(baseRoot, ZakumSpineIds.Concat(ZakumMobIds).Concat(GolluxMobIds), outDir)
             && ExportGolluxSkillArt(baseRoot, outDir, saved)
             && ExportGolluxItems(baseRoot, str, outDir, saved)
+            && ExportSets(etc, item, str, chara, outDir)
             && ExportBossUi(ui, etc, str, outDir) && ExportBossParty(etc, ui, str, outDir, MapIds);
     }
 

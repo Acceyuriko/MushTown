@@ -1,3 +1,5 @@
+using System.Text.Json.Serialization;
+
 namespace MushTown.Shared;
 
 // One equipment set (assets/set/<id>.json, exported from Etc.wz SetItemInfo.img):
@@ -33,6 +35,9 @@ public sealed class SetEffect
 {
     public string Key { get; set; } = "";
     public int Value { get; set; }
+    // Display-only option text for unsupported combat effects (e.g. Cracked/Solid Gollux 10241 Freeze).
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? Text { get; set; }
 }
 
 public static class SetRules
@@ -70,12 +75,14 @@ public static class SetRules
                 Rec(StatKey.STR, StatValueType.FLAT, v), Rec(StatKey.DEX, StatValueType.FLAT, v),
                 Rec(StatKey.INT, StatValueType.FLAT, v), Rec(StatKey.LUK, StatValueType.FLAT, v),
             },
+            "incMHP" => new[] { Rec(StatKey.MAX_HP, StatValueType.FLAT, v) },
+            "incMMP" => new[] { Rec(StatKey.MAX_MP, StatValueType.FLAT, v) },
             "incMHPr" => new[] { Rec(StatKey.MAX_HP, StatValueType.PERCENT, v) },
             "incMMPr" => new[] { Rec(StatKey.MAX_MP, StatValueType.PERCENT, v) },
             "nbdR" => new[] { Rec(StatKey.NORMAL_PCT, StatValueType.FLAT, v) },
             "bdR" => new[] { Rec(StatKey.BOSS_PCT, StatValueType.FLAT, v) },
             "ignoreTargetDEF" => new[] { Rec(StatKey.IED_PCT, StatValueType.MULTIPLIER, 1.0 - v / 100.0) },
-            "incMDD" or "incACC" or "incEVA" => Array.Empty<StatModifier>(),
+            "incMDD" or "incACC" or "incEVA" or "text" => Array.Empty<StatModifier>(),
             _ => throw new InvalidDataException($"set effect {e.Key} is not supported"), // the exporter refuses it too
         };
     }
@@ -97,17 +104,21 @@ public static class SetRules
         ["incEVA"] = ("Avoidability", false, false),
         ["incINT"] = ("INT", false, false),
         ["incAllStat"] = ("All Stats", false, false),
+        ["incMHP"] = ("Max HP", false, false),
+        ["incMMP"] = ("Max MP", false, false),
         ["incMHPr"] = ("Max HP", true, false),
         ["incMMPr"] = ("Max MP", true, false),
         ["nbdR"] = ("Damage vs. Normal Monsters", true, true),
         ["bdR"] = ("Boss Damage", true, true),
         ["ignoreTargetDEF"] = ("Ignore Enemy Defense", true, true),
+        ["text"] = ("", false, false),
     };
 
     public static bool IsKnown(string key) => Fields.ContainsKey(key);
 
     public static string Line(SetEffect e)
     {
+        if (e.Key == "text") return e.Text ?? "";
         var (label, percent, plus) = Fields[e.Key];
         return $"{label} : {(plus ? "+" : "")}{e.Value}{(percent ? "%" : "")}";
     }

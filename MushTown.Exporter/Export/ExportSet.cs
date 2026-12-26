@@ -11,7 +11,7 @@ public static partial class Export
     // The sets the tooltip supports. Another set has other effect fields and
     // Option nodes (the Frost Fiend and Challenger sets), so its pieces keep
     // SetId 0 and show no set pane until it is added here and in SetRules.
-    private static readonly int[] SetIds = { 448, 1116, BossAccessorySet }; // 8th Magician Set: the starter kit; Red Beryl Totem Set: the three totems
+    private static readonly int[] SetIds = { 448, 1116, BossAccessorySet, 315, 316, 317, 318 }; // 8th Magician, Red Beryl Totem, Boss Accessory, Gollux Cracked/Solid/Reinforced/Superior
 
     // Boss Accessory Set (the Chaos Zakum face, eye and belt drops). Its parts are not its slots: the pieces of one name are one part
     // (36 item ids make its completeCount of 19 parts), and two parts may share a slot.
@@ -139,6 +139,22 @@ public static partial class Export
         {
             Console.WriteLine($"set {setId} option {option} level {level} not found in ItemOption.img");
             return false;
+        }
+        // Cracked/Solid Gollux 4-set Option 10241 (Freeze proc): MobStatusKind.Freeze has no combat implementation yet,
+        // so keep it as display-only tooltip text per gollux-rulings-20261226 #9.
+        if (option == 10241)
+        {
+            string fmt = item.Find($"ItemOption.img/{option:D6}/info/string")?.GetValueEx<string>("") ?? "";
+            string text = fmt
+                .Replace("#prop", Int(lv, "prop").ToString())
+                .Replace("#level", Int(lv, "level").ToString());
+            if (text == "")
+            {
+                Console.WriteLine($"set {setId} option {option} has no info/string");
+                return false;
+            }
+            tier.Effects.Add(new SetEffect { Key = "text", Text = $"{text} (not active)" });
+            return true;
         }
         bool boss = Int(lv, "boss") == 1;
         foreach (var f in lv.Nodes)

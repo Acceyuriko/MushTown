@@ -213,6 +213,32 @@ public partial class MushTownGame
         _golluxShotLabel = null;
         if (shotPath == null) return;
         string name = Path.GetFileNameWithoutExtension(shotPath) ?? "";
+        if (name.StartsWith("gollux-set-", StringComparison.Ordinal))
+        {
+            int[] wearIds = name switch
+            {
+                "gollux-set-reinforced-2" => new[] { 1032222, 1113074 },
+                "gollux-set-reinforced-4" => new[] { 1032222, 1113074, 1122266, 1132245 },
+                "gollux-set-superior-4" => new[] { 1032223, 1113075, 1122267, 1132246 },
+                "gollux-set-cracked-4" => new[] { 1032220, 1113072, 1122264, 1132243 },
+                _ => Array.Empty<int>(),
+            };
+            if (wearIds.Length > 0 && Chara is { } chara)
+            {
+                Inventory.Ensure(chara);
+                chara.Gear ??= new List<EquipPiece>();
+                // Remove any existing Gollux accessory pieces in the same slots before dressing the shot set.
+                chara.Gear.RemoveAll(p => _items.TryGetValue(p.ItemId, out var d) && d.Slot is "Ae" or "Ri" or "Pe" or "Be");
+                foreach (int id in wearIds)
+                    chara.Gear.Add(chara.NewPiece(id));
+                var equip = (EquipWindow)WindowFor(HotkeyAction.Equip)!;
+                equip.Pos = new Microsoft.Xna.Framework.Point(120, 110);
+                ShowWindow(HotkeyAction.Equip);
+                var box = equip.SlotBoxScreen("earrings");
+                _shot.Hover = (box.X + box.Width / 2, box.Y + box.Height / 2);
+            }
+            return;
+        }
         if (_mapSession.Id == GolluxRewardMap && name.StartsWith("gollux-reward", StringComparison.Ordinal))
         {
             ClearMobs();

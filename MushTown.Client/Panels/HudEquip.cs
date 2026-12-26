@@ -1024,6 +1024,12 @@ public sealed class EquipWindow : UiWindow
     internal bool EquipmentPage => _page == EquipPage.Equipment;
     internal bool CashPage => IsDeco;
 
+    internal Rectangle SlotBoxScreen(string slot)
+    {
+        var b = SlotBox(slot);
+        return new Rectangle(Pos.X + b.X, Pos.Y + b.Y, b.Width, b.Height);
+    }
+
     // The box of one window slot: the page's table names its grid cell.
     private Rectangle SlotBox(string slot) =>
         EquipSlots.TotemNumber(slot) is > 0 and var totem ? TotemBox(totem) : SlotBox((IsDeco ? DecoBoxes : EquipBoxes)[slot]);

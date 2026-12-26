@@ -234,13 +234,17 @@ public sealed class EquipTip : Component
         int lineGap = _lay.Get("lineGap", 16);
         int h = _lay.Get("setPartsY", 48) + set.Parts.Sum(part => PartLines(gfx, part).Count) * lineGap + _lay.Get("setLineGap", 8);
         foreach (var tier in set.Tiers)
-            h += (1 + tier.Effects.Count) * lineGap + _lay.Get("setTierGap", 8);
+            h += (1 + tier.Effects.Sum(effect => EffectLines(gfx, effect).Count)) * lineGap + _lay.Get("setTierGap", 8);
         return h + _lay.Get("setPadBottom", 10) + gfx.Tex("ui/etip_set_btm.png").Height;
     }
 
     // A part's name and category, wrapped to the set frame (the Boss Accessory Set has names wider than it).
     private List<string> PartLines(UiGfx gfx, SetPart part) =>
         gfx.Ui.Wrap($"{part.Name} ({part.Label})", gfx.Tex("ui/etip_set_top.png").Width - 2 * _lay.Get("marginX", 15));
+
+    // Wrap long option text lines (e.g. Cracked/Solid Gollux 10241 Freeze description) inside the set frame.
+    private List<string> EffectLines(UiGfx gfx, SetEffect effect) =>
+        gfx.Ui.Wrap(SetRules.Line(effect), gfx.Tex("ui/etip_set_top.png").Width - 2 * _lay.Get("marginX", 15));
 
     private void DrawSet(UiGfx gfx, int x, int y, int h, SetData set)
     {
@@ -264,10 +268,11 @@ public sealed class EquipTip : Component
             Text(gfx, $"{tier.Count} Set Effect", x + margin, ty, lit ? Emphasis : Dark);
             ty += lineGap;
             foreach (var effect in tier.Effects)
-            {
-                Text(gfx, SetRules.Line(effect), x + margin, ty, lit ? White : Dark);
-                ty += lineGap;
-            }
+                foreach (string line in EffectLines(gfx, effect))
+                {
+                    Text(gfx, line, x + margin, ty, lit ? White : Dark);
+                    ty += lineGap;
+                }
             ty += _lay.Get("setTierGap", 8);
         }
     }
