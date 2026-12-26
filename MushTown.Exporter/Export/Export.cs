@@ -149,17 +149,20 @@ public static partial class Export
             map.Npcs.RemoveAll(n => skippedNpcs.Contains(n.NpcId));
         foreach (var map in maps.Values)
             WriteJson(Path.Combine(outDir, "maps", $"{map.MapId}.json"), map);
+        Console.WriteLine("loading Character and Effect categories...");
         var chara = WzRoot.LoadCategory(dataDir, "Character");
         var effect = WzRoot.LoadCategory(dataDir, "Effect");
         // Pairings are checked before any gear is baked: a bad pair must not
         // bake wrong art. The defs are written after the bake: a failed bake
         // must not leave a def whose art is missing.
+        Console.WriteLine("reading equip defs...");
         var equips = ReadEquips(chara, str, baseRoot, effect);
         if (equips == null)
         {
             Environment.ExitCode = 1;
             return;
         }
+        Console.WriteLine($"read {equips.Count} equip defs");
         foreach (string action in Net.Actions)
         {
             for (int skin = 0; skin < CharaSlot.SkinCount; skin++)

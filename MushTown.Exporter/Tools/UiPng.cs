@@ -62,8 +62,11 @@ public static class UiPng
         // "<Category>/" prefix.
         origin = node.Nodes["origin"]?.Value as Wz_Vector;
         Wz_Node? target = node;
+        var seen = new HashSet<Wz_Node>();
         while (target != null)
         {
+            if (!seen.Add(target))
+                throw new InvalidDataException($"cyclic image link at: {target.FullPath} (from {node.FullPath})");
             Wz_Node? inlink = target.Nodes["_inlink"];
             string? link = (target.Nodes["_outlink"]?.Value
                 ?? target.Nodes["source"]?.Value

@@ -27,6 +27,7 @@ using MushTown.Exporter;
 // so their first argument is their own.
 //
 // Rerun after you pull a change (the client stops at start when a file is missing or old):
+//   export  - T-20261225233934 adds 99 royal/Master Label cash weapons (Wp + group 30; 1702405 at 35M, 98 at 50M; 1703339 deferred for WZ self-looping icon), extends ItemEff fallback to 1x1 weapon frames (1703646), and adds cycle detection to UiPng/WzNodeUtil. Run the full export.
 //   export  - T-20261225233933 adds 100 royal/PSSB hats (35M) and 100 outfits (45M) to the cash shop, and extends ItemEff fallback to 1x1 animated hats. Run the full export.
 //   export  - T-20261225233932 exports info/effect (Effect/CharacterEff.img/*) move effects, adds bottoms 1062114/1062116/1062119 to the cash shop, and exports royal move-effect items 1082588/1082581/1032324. Run the full export.
 //   export  - T-20261223102903 & T-20261223102904 add Universal Transparent Weapon (1702585) and popular cash sets 1-11 (male & female) to the cash shop. Run the full export.

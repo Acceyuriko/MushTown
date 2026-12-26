@@ -10,8 +10,14 @@ public static class WzNodeUtil
     // Follow Wz_Uol values.
     public static Wz_Node? ResolveUol(Wz_Node? node)
     {
+        HashSet<Wz_Node>? seen = null;
         while (node?.Value is Wz_Uol uol)
+        {
+            seen ??= new HashSet<Wz_Node>();
+            if (!seen.Add(node))
+                throw new InvalidDataException($"cyclic uol at: {node.FullPath}");
             node = uol.HandleUol(node);
+        }
         return node;
     }
 
@@ -19,6 +25,7 @@ public static class WzNodeUtil
     // Links are resolved against the Base tree (or the current image for _inlink).
     public static Wz_Node? ResolveLink(WzRoot baseRoot, Wz_Node? node)
     {
+        HashSet<Wz_Node>? seen = null;
         while (true)
         {
             node = ResolveUol(node);
@@ -26,6 +33,10 @@ public static class WzNodeUtil
 
             string? link = LinkPath(node);
             if (link == null) return node;
+
+            seen ??= new HashSet<Wz_Node>();
+            if (!seen.Add(node))
+                throw new InvalidDataException($"cyclic link at: {node.FullPath} -> {link}");
 
             Wz_Node? target = node.Nodes["_inlink"] != null
                 ? node.GetNodeWzImage()?.Node.FindNodeByPath(true, link.Split('/'))

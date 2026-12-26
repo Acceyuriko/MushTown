@@ -911,11 +911,13 @@ public sealed class CashShopCosmeticsTests
         var weapon = game.CashShop.Items.Single(i => i.Id == 1701000);
         game.CashShop.Items.Remove(weapon);
         int existingWeapons = game.CashShop.Items.Count(i => i.Group == "Fashion" && i.Tab == "Weapons");
-        AddItems(game, 23 - existingWeapons, true);
+        if (existingWeapons < 23) AddItems(game, 23 - existingWeapons, true);
         game.CashShop.Items.Add(weapon);
         TestGame.Call(window, "SetGroup", 600);
         window.Build();
-        window.UpdateWheel(-120);
+        int maxRow = (int)Field("_maxRow").GetValue(window)!;
+        int wheel = (int)Field("_lastWheel").GetValue(window)!;
+        for (int i = 0; i < maxRow; i++) window.UpdateWheel(wheel -= 120);
         var card = Cells(window)[^1];
         Assert.AreEqual(weapon.Id, card.Get<ItemTip>()!.Id());
         card.Get<Button>()!.Press();

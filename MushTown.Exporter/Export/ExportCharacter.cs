@@ -172,7 +172,7 @@ public static partial class Export
                 string? group = isTarget ? gearGroup : null;
                 var equipFrame = FindImgFrame(looseRoot, path, action, frameIdx, group);
                 bool fallback = false;
-                if (equipFrame == null)
+                if (equipFrame == null || (isTarget && equipFrame.Nodes.Count == 0 && equipFrame.Value == null))
                 {
                     // equips without this art (weapon/glove climb frames) reuse
                     // their stand pose; body/head/hair stay strict above
@@ -197,7 +197,12 @@ public static partial class Export
                     : null;
                 missing += AddFrameParts(baseRoot, sink, bones, ImgId(path), equipFrame, outDir, frameIdx, saved, zNames, face, action,
                     isTarget ? gearDir : baseDir, anchor);
-                if (isTarget) break; // later beginners add no bones the target could use
+                if (isTarget)
+                {
+                    if (gear!.StartsWith(@"Weapon\") && effectRoot != null && outFrame.Parts.Count > 0 && outFrame.Parts.All(p => IsPlaceholderPng(Path.Combine(outDir, p.Image))))
+                        TryAddItemEffCape(baseRoot, effectRoot, outFrame, ImgId(gear), action, frameIdx, outDir, gearDir, saved, zNames, bones, useBrowAnchor: true);
+                    break; // later beginners add no bones the target could use
+                }
             }
             if (gear != null && gearBeginner == null)
             {
@@ -225,7 +230,7 @@ public static partial class Export
                     face, action, gearDir);
                 // Master Label capes and animated hats store only 1x1 placeholders in Character/Cape or Character/Cap; their real art lives in Effect/ItemEff.img.
                 if ((gear.StartsWith(@"Cape\") || gear.StartsWith(@"Cap\")) && effectRoot != null && outFrame.Parts.Count > 0 && outFrame.Parts.All(p => IsPlaceholderPng(Path.Combine(outDir, p.Image))))
-                    TryAddItemEffCape(baseRoot, effectRoot, outFrame, ImgId(gear), action, frameIdx, outDir, gearDir, saved, zNames, bones, isCap: gear.StartsWith(@"Cap\"));
+                    TryAddItemEffCape(baseRoot, effectRoot, outFrame, ImgId(gear), action, frameIdx, outDir, gearDir, saved, zNames, bones, useBrowAnchor: gear.StartsWith(@"Cap\"));
             }
 
             if (outFrame.Parts.Count == 0)
@@ -358,7 +363,7 @@ public static partial class Export
     // Export a cape's Effect/ItemEff.img/<id>/effect frame when Character/Cape holds only a 1x1 placeholder.
     // Note: trailing-slash _outlink paths (e.g. ".../default/") omit the frame index; append resolved.Text to resolve them.
     private static void TryAddItemEffCape(WzRoot baseRoot, WzRoot effectRoot, CharaFrame outFrame, string imgId,
-        string action, int frameIdx, string outDir, string gearDir, HashSet<string> saved, List<string> zNames, BoneSet bones, bool isCap)
+        string action, int frameIdx, string outDir, string gearDir, HashSet<string> saved, List<string> zNames, BoneSet bones, bool useBrowAnchor)
     {
         if (!int.TryParse(imgId, out int id)) return;
         var eff = effectRoot.Find($@"ItemEff.img\{id}\effect");
@@ -394,7 +399,7 @@ public static partial class Export
         int ox = origin?.X ?? 0, oy = origin?.Y ?? 0;
         // Animated hats with ItemEff pos=1 anchor relative to the brow bone rather than feet.
         int pos = Int(actionNode, "pos", Int(eff, "pos", 0));
-        (int x, int y) anchor = isCap && pos == 1 ? bones.Find("brow") ?? bones.Find("head") ?? (0, 0) : (0, 0);
+        (int x, int y) anchor = useBrowAnchor && pos == 1 ? bones.Find("brow") ?? bones.Find("head") ?? (0, 0) : (0, 0);
         outFrame.Parts.Clear();
         outFrame.Parts.Add(new CharaPart
         {
@@ -441,7 +446,7 @@ public static partial class Export
             foreach (Wz_Node boneNode in mapNode.Nodes)
             {
                 if (boneNode.Text == "muzzle") continue; // skipped by the reference too (AvatarCanvas.cs:776)
-                var v = boneNode.GetValue<Wz_Vector>();
+                if (boneNode.Value is not Wz_Vector v) continue; // skip non-vector map entries (e.g. Wz_Convex particle regions)
                 string name = boneNode.Text;
 
                 if (first)
