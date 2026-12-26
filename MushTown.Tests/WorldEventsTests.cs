@@ -39,6 +39,33 @@ public class WorldEventsTests
         Assert.AreEqual(new ChainCrystalEvent(3, 7, 1, 2, 1, 9), ChainCrystalEvent.Decode(Reader(PayloadHex(new ChainCrystalEvent(3, 7, 1, 2, 1, 9)))));
     }
 
+    [TestMethod]
+    public void Decode_GolluxBossActionAndFixedHurtNewFields_RoundTrip()
+    {
+        var actLeft = MobActionEvent.Decode(Reader(PayloadHex(new MobActionEvent(9001, "attack6", -1))));
+        Assert.AreEqual((9001, "attack6", (sbyte)-1), (actLeft.Uid, actLeft.Action, actLeft.Facing));
+        var actRight = MobActionEvent.Decode(Reader(PayloadHex(new MobActionEvent(9001, "attack4", 1))));
+        Assert.AreEqual((9001, "attack4", (sbyte)1), (actRight.Uid, actRight.Action, actRight.Facing));
+
+        var src = new FixedHurtEvent(
+            GolluxData.HeadMap, 50, Owner: 7, Stun: true, Status: PlayerStatus.Reverse, NormalMob: 9390600,
+            IgnoreInvincible: true, MpBurn: 800, KnockDir: -1, ShakeForce: 400, IgnoreResist: true, StatusMs: 2000, PullToX: 0, PullMs: 1800);
+        var dec = FixedHurtEvent.Decode(Reader(PayloadHex(src)));
+        Assert.AreEqual(src.Map, dec.Map);
+        Assert.AreEqual(src.Pct, dec.Pct);
+        Assert.AreEqual(src.Stun, dec.Stun);
+        Assert.AreEqual(src.Status, dec.Status);
+        Assert.AreEqual(src.NormalMob, dec.NormalMob);
+        Assert.AreEqual(src.IgnoreInvincible, dec.IgnoreInvincible);
+        Assert.AreEqual(src.MpBurn, dec.MpBurn);
+        Assert.AreEqual(src.KnockDir, dec.KnockDir);
+        Assert.AreEqual(src.ShakeForce, dec.ShakeForce);
+        Assert.AreEqual(src.IgnoreResist, dec.IgnoreResist);
+        Assert.AreEqual(src.StatusMs, dec.StatusMs);
+        Assert.AreEqual(src.PullToX, dec.PullToX);
+        Assert.AreEqual(src.PullMs, dec.PullMs);
+    }
+
     // A drop that carries a piece's state writes its length (one byte) and the bytes after the bag code.
     [TestMethod]
     public void Encode_DropWithState_EndsWithTheStateLengthAndBytes()
@@ -133,13 +160,14 @@ public class WorldEventsTests
         lock (log) return log.Count(l => l.StartsWith("bad message"));
     }
 
-    // A share hit (T-20261222220526): int map, byte pct, bool stun, byte status, int normalMob, for the one hit only; the owner is not on the wire.
+    // A share hit (T-20261222220526, extended for Gollux P1/wipe in T-20261223102906..07):
+    // int map, byte pct, bool stun, byte status, int normalMob, bool ignoreInvincible, int mpBurn, sbyte knockDir, int shakeForce, bool ignoreResist, int statusMs, int pullToX, int pullMs; the owner is not on the wire.
     [TestMethod]
     public void FixedHurtEvent_RoundTrips_AndIsForTheOwner()
     {
         IWorldEvent e = new FixedHurtEvent(280030000, 100, 1);
         string hex = PayloadHex(e);
-        Assert.AreEqual(12 * 2, hex.Length);
+        Assert.AreEqual(35 * 2, hex.Length);
         Assert.AreEqual(1, e.Audience);
         Assert.AreEqual(new FixedHurtEvent(280030000, 100), FixedHurtEvent.Decode(Reader(hex)));
         var minion = new FixedHurtEvent(280030000, 10, Status: PlayerStatus.Reverse, NormalMob: 8800115);

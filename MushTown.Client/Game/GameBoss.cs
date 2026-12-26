@@ -197,9 +197,12 @@ public partial class MushTownGame
         _savedGolluxRestMs = 0;
     }
 
-    // Shot helper for T-20261223102906: stages Gollux phases (gollux-p1/p2/p3/gollux-p3-top/gollux-veil) on 863010600.
+    private string? _golluxShotLabel; // optional dark-backed caption for T-20261223102907 P1 attack shots
+
+    // Shot helper for T-20261223102906 / T-20261223102907: stages Gollux phases and P1 attack shots on 863010600.
     private void StageGolluxShot(string? shotPath)
     {
+        _golluxShotLabel = null;
         if (shotPath == null || _mapSession.Id != GolluxHeadMap) return;
         string name = Path.GetFileNameWithoutExtension(shotPath) ?? "";
         if (!name.StartsWith("gollux-p", StringComparison.Ordinal) && !name.StartsWith("gollux-veil", StringComparison.Ordinal)) return;
@@ -237,6 +240,31 @@ public partial class MushTownGame
                 SnapCamera();
             }
         }
+        StageGolluxP1AttackShot(name);
+    }
+
+    private void StageGolluxP1AttackShot(string name)
+    {
+        (string action, sbyte facing, int poseMs, float playerX, string label)? spec = name switch
+        {
+            "gollux-p1-gas" => ("attack1", -1, 800, 320, "P1 attack 0: Purple Gas | 50% HP + Stun 2s (ignoreResist) + MP -800 | Right side safe"),
+            "gollux-p1-inhale" => ("attack2", -1, 1000, -280, "P1 attack 1: Orange Inhale | 50% HP + Pull (touch jaw = KO & Boss +10% HP) | Right side safe"),
+            "gollux-p1-exclude" => ("attack3", -1, 1230, -240, "P1 attack 2: Exclude (type=6) | 100% HP, notMiss, trembleForce=400, CD 30s"),
+            "gollux-p1-smack-in-r" => ("attack4", 1, 1230, 240, "P1 attack 4: Right Hand Smack (inner) | 100% HP, oneWay=+1, no prone dodge, CD 15s"),
+            "gollux-p1-smack-out-l" => ("attack6", -1, 1050, -600, "P1 attack 5: Left Hand Smack (outer) | 100% HP, oneWay=-1, -980..-400, CD 7s"),
+            "gollux-p1-smack-out-r" => ("attack6", 1, 1050, 600, "P1 attack 6: Right Hand Smack (outer) | 100% HP, oneWay=+1, +400..+980, CD 7s"),
+            _ => null,
+        };
+        if (spec is not { } s || !_mobs.TryGetValue(9001, out var boss)) return;
+        _golluxShotLabel = s.label;
+        _mover.X = s.playerX;
+        _mover.Y = GolluxData.GroundY;
+        _mover.FacingRight = s.playerX < GolluxData.BossX;
+        SnapCamera();
+        ApplyMobAction(new MobActionEvent(9001, s.action, s.facing));
+        boss.Update(s.poseMs / 1000f);
+        foreach (var aw in _areaWarnings.Where(w => w.Uid == 9001))
+            aw.Update(s.poseMs / 1000f);
     }
 
     // Our party leader went into a new boss room (Net.BossCall): we go in with him, if we still stand in the lobby. The entry rules are the ones of ENTER (a full ETC bag

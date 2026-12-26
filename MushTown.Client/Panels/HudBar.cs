@@ -581,7 +581,7 @@ public partial class MushTownGame
     {
         if (_mapSession.Id != GolluxData.HeadMap || _bossStage is < 1 or > 3) return;
         string text = _bossStage == 3
-            ? $"Veilstone Stacks: {_bossStacks}/{GolluxData.MaxStacks}   |   Jewel Timer: {Math.Max(0, (_bossPhaseLeftMs + 999) / 1000)}s"
+            ? $"Veilstone Stacks: {_bossStacks}/{GolluxData.MaxStacks}" + (_bossStacks > 0 ? "  (No Re-entry)" : "") + $"   |   Jewel Timer: {Math.Max(0, (_bossPhaseLeftMs + 999) / 1000)}s"
             : $"Veilstone Stacks: {_bossStacks}/{GolluxData.MaxStacks}" + (_bossStacks > 0 ? "  (No Re-entry)" : "");
         var tex = gfx.Ui.GetSized(text, 14);
         int padX = 14, padY = 5;
@@ -591,6 +591,13 @@ public partial class MushTownGame
         Color accent = _bossStacks >= 4 || (_bossStage == 3 && _bossPhaseLeftMs <= 15_000) ? new Color(255, 110, 110) : new Color(255, 224, 102);
         gfx.Sb.Draw(gfx.Pixel, new Rectangle(x, y + h - 2, w, 2), accent);
         gfx.Sb.Draw(tex, new Vector2(x + padX, y + padY), accent);
+        if (_golluxShotLabel != null)
+        {
+            var cap = gfx.Ui.GetSized(_golluxShotLabel, 13);
+            int cx = (GameWidth - cap.Width - 24) / 2, cy = y + h + 8;
+            gfx.Sb.Draw(gfx.Pixel, new Rectangle(cx, cy, cap.Width + 24, cap.Height + 10), new Color(10, 12, 18, 220));
+            gfx.Sb.Draw(cap, new Vector2(cx + 12, cy + 5), Color.White);
+        }
     }
 
     // The HP/MP bars chase the live share instead of jumping: a simple

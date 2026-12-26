@@ -49,7 +49,8 @@ public static partial class Export
         }
         foreach (int mobId in GolluxMobIds)
             if (!ExportMob(baseRoot, str, mobId, outDir, saved, includeMeta: true, ui: ui)) return false;
-        return ExportBossUi(ui, etc, str, outDir) && ExportBossParty(etc, ui, str, outDir, MapIds);
+        return ExportMobSkills(baseRoot, ZakumSpineIds.Concat(ZakumMobIds).Concat(GolluxMobIds), outDir)
+            && ExportBossUi(ui, etc, str, outDir) && ExportBossParty(etc, ui, str, outDir, MapIds);
     }
 
     // Chaos Zakum data & art only (T-20261220213443): map 280030000 (with its altar reactor
@@ -266,7 +267,7 @@ public static partial class Export
                 return;
             }
         }
-        if (!ExportMobSkills(baseRoot, ZakumSpineIds.Concat(ZakumMobIds), outDir) || !ExportPlayerStatus(baseRoot, outDir))
+        if (!ExportMobSkills(baseRoot, ZakumSpineIds.Concat(ZakumMobIds).Concat(GolluxMobIds), outDir) || !ExportPlayerStatus(baseRoot, outDir))
         {
             Environment.ExitCode = 1;
             return;

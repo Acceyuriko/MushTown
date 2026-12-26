@@ -65,12 +65,43 @@ public partial class MushTownGame
     // buff, or just revived in a boss room) blocks all of them, damage and status. A boss attack or skill (the Zakum arms' slam and clap, the body's explosion, the
     // Boogie's stun) goes through the passive one (the second after a touch) and starts none (HurtGuard). A summon's attack1 (NormalMob) is a normal attack: the
     // passive second blocks it, damage and status, and a hit starts one (user 2026-12-24).
+    private float _pullLeftMs;
+    private float _pullToX;
+
+    internal bool Pulling => _pullLeftMs > 0f;
+    internal void ClearPull() => _pullLeftMs = 0f;
+
+    internal void StartPull(float toX, float ms)
+    {
+        _pullToX = toX;
+        _pullLeftMs = ms;
+    }
+
+    internal void StepPull(float dtMs)
+    {
+        if (_pullLeftMs <= 0f) return;
+        if (_combat.Death.Dead || _combat.Fighter.Invincible) { _pullLeftMs = 0f; return; }
+        _pullLeftMs = Math.Max(0f, _pullLeftMs - dtMs);
+        float step = GolluxData.SeducePullSpeedPxPerSec * (dtMs / 1000f);
+        float dx = _pullToX - _mover.X;
+        float nextX = Math.Abs(dx) <= step ? _pullToX : _mover.X + Math.Sign(dx) * step;
+        if (_mover.Ground is { } g)
+        {
+            float lo = Math.Min(g.X1, g.X2), hi = Math.Max(g.X1, g.X2);
+            nextX = Math.Clamp(nextX, lo, hi);
+        }
+        _mover.X = nextX;
+        if (Math.Abs(_pullToX - _mover.X) <= 0.01f) _pullLeftMs = 0f;
+        _mover.FacingRight = dx > 0f;
+    }
+
     private void ApplyFixedHurt(FixedHurtEvent e)
     {
         var chara = _save?.Slots[_slot];
         if (chara == null || e.Map != _mapSession.Id || _combat.Death.Dead || (_combat.Fighter.Invincible && !e.IgnoreInvincible)) return;
         bool normal = e.NormalMob != 0;
         if (normal && _combat.Hurt.Invincible && !e.IgnoreInvincible) return;
+        if (e.ShakeForce > 0) _shake.Trigger();
         if (e.Pct > 0)
         {
             long damage = MaxHpNow() * e.Pct / 100;
@@ -79,12 +110,22 @@ public partial class MushTownGame
             num.Text = dealt.ToString(); num.Skin = FloatingNumber.HurtSkin;
             num.X = _mover.X; num.Y = _mover.Y - 90;
         }
+        if (e.MpBurn > 0) chara.Mp = Math.Max(0, chara.Mp - e.MpBurn);
+        if (chara.Hp > 0)
+        {
+            if (e.KnockDir != 0) _mover.Knock(e.KnockDir);
+            if (e.PullToX != int.MinValue && e.PullMs > 0)
+            {
+                _pullToX = e.PullToX;
+                _pullLeftMs = e.PullMs;
+            }
+        }
         if (normal) (_ownMinionHit, _ownMinionHitMob) = (ShowMinionHit(e.NormalMob, () => (_mover.X, _mover.Y)), e.NormalMob);
         // The body's explosion (it alone stuns) and its falling rock (the only Slow that is not a summon's) play their hit on him.
-        if (e.Stun || e.Status == PlayerStatus.Slow && !normal) _ownBlast = ShowExplosionHit(() => (_mover.X, _mover.Y - BodyCentreUp));
-        if (chara.Hp == 0) Die();
-        if (e.Stun) ApplyPlayerStatus(PlayerStatus.Stun); // does nothing on the dead
-        if (e.Status is { } status) ApplyPlayerStatus(status);
+        if (e.Stun && e.MpBurn == 0 || e.Status == PlayerStatus.Slow && !normal) _ownBlast = ShowExplosionHit(() => (_mover.X, _mover.Y - BodyCentreUp));
+        if (chara.Hp == 0) { ClearPull(); Die(); }
+        if (e.Stun) ApplyPlayerStatus(PlayerStatus.Stun, ignoreResist: e.IgnoreResist, overrideMs: e.StatusMs); // does nothing on the dead
+        if (e.Status is { } status) ApplyPlayerStatus(status, ignoreResist: e.IgnoreResist, overrideMs: e.StatusMs);
     }
 
     private AreaWarningArt? _ownBlast;

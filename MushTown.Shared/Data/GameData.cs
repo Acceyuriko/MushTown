@@ -379,6 +379,10 @@ public sealed class MobData
     public List<MobAction> Actions { get; set; } = new();
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public List<MobAction>? AreaWarnings { get; set; } // WZ <action>/info/areaWarning: the picture an attack shows on the ground, Name = the action (the Zakum body's box and rock, T-20261222220533)
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public List<MobAction>? AttackEffects { get; set; } // WZ <action>/info/effect: exported for Gollux attack effects (Name = "attack<N>")
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public List<MobAction>? AttackHits { get; set; } // WZ <action>/info/hit: exported for Gollux hit sparks (Name = "attack<N>")
     public MobSpine? Spine { get; set; } // optional Spine rig; null for the normal per-frame path
 
     // The idle action: stand whenever the mob has one (a single picture stands
@@ -455,6 +459,20 @@ public sealed class MobAttackDef
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
     public int AttackAfter { get; set; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public int EffectAfter { get; set; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public int AfterDelay { get; set; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public int OneWay { get; set; } // -1 = left only, +1 = right only, 0 = unpinned
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public int MpBurn { get; set; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool NotMissAttack { get; set; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool Tremble { get; set; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public int TrembleForce { get; set; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
     public int RandDelayAttack { get; set; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
     public bool ClearAreaWarningOnBind { get; set; }
@@ -464,6 +482,8 @@ public sealed class MobAttackDef
     public MobAttackRange? Range { get; set; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public string? Speak { get; set; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? Text { get; set; }
 }
 
 public sealed class MobCallSkill

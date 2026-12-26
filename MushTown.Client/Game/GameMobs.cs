@@ -676,6 +676,11 @@ public partial class MushTownGame
     private void ApplyHit(int uid, long damage, long hpLeft, bool mine, long exp, int skill, bool crit, bool settle, int mpGain = 0, bool dot = false)
     {
         if (!_mobs.TryGetValue(uid, out var m)) return;
+        if (damage <= 0 && dot)
+        {
+            if (m.Hp > 0) m.Hp = hpLeft; // silent boss HP sync (e.g. Gollux +10% inhale heal), live mobs only
+            return;
+        }
         if (mine && mpGain > 0 && _save?.Slots[_slot] is { } chara)
             chara.Mp = Math.Min(chara.Mp + mpGain, MaxMpNow());
         // The box the hit met, kept before the flinch or death changes the picture. Every number of the hit and the spark on a Spine mob go by it (an arm's is far from its feet);
@@ -691,6 +696,7 @@ public partial class MushTownGame
                 {
                     m.SetBound(false); // a bind must not freeze the death animation
                     m.DropEffect(); // a destroyed arm's slam vanishes (user 2026-12-23); die1 may start its own
+                    RemoveAreaWarnings(a => a.Uid == uid);
                 }
                 if (hpLeft == 0 || m.Spine != null || m.Action is not ("attack1" or "skill1")) // a flinch does not cut a summon's own attack
                     m.SetAction(hpLeft == 0 ? "die1" : "hit1");
@@ -742,7 +748,7 @@ public partial class MushTownGame
 
     private int _heldBy; // the Zakum arm that has me in its hand (its uid; 0 = none)
 
-    private bool CannotAct => _combat.Fighter.Stunned || _heldBy != 0;
+    private bool CannotAct => _combat.Fighter.Stunned || _heldBy != 0 || _pullLeftMs > 0f;
 
     private void ApplyGrab(GrabEvent e)
     {
@@ -773,8 +779,26 @@ public partial class MushTownGame
     private void ApplyMobAction(MobActionEvent e)
     {
         if (!_mobs.TryGetValue(e.Uid, out var m) || m.Hp <= 0) return;
+        if (e.Facing != 0) m.FacingRight = e.Facing > 0;
         if (e.Action == "stand") m.DropEffect(); // sent when stage 3 cuts the Zakum body's charge off (the explosion's effect goes with it) and when a bind cancels its jump
         m.SetAction(e.Action);
+        if (m.Data.AttackEffects?.FirstOrDefault(w => w.Name == e.Action) is { } eff && eff.Frames.Count > 0)
+        {
+            foreach (var f in eff.Frames) LoadTexture(f.Image);
+            var atk = m.Data.Attacks?.FirstOrDefault(a => $"attack{a.Action}" == e.Action && (a.OneWay == 0 || a.OneWay > 0 == m.FacingRight))
+                ?? m.Data.Attacks?.FirstOrDefault(a => $"attack{a.Action}" == e.Action);
+            var o = new GameObject();
+            _areaWarnings.Add(o.Add(new AreaWarningArt
+            {
+                Frames = eff.Frames,
+                X = m.X,
+                Y = m.Y,
+                Uid = e.Uid,
+                FacingRight = m.FacingRight,
+                WaitMs = atk?.EffectAfter ?? 0,
+            }));
+            _world.AddChild(o);
+        }
     }
 
     private readonly List<AreaWarningArt> _areaWarnings = new(); // pictures that play once at a place: the Zakum body's box and rocks on the ground (T-20261222220533), the explosion's hit on each character it hit
@@ -815,10 +839,14 @@ public partial class MushTownGame
 
     private void DrawAreaWarning(AreaWarningArt a)
     {
+        if (a.WaitMs > 0f) return;
         var frame = a.Frames[a.Frame];
         var (x, y) = a.Place;
         var tint = a.FadesOut || a.FadesLast && a.Frame == a.Frames.Count - 1 ? Color.White * Math.Clamp(1f - a.Timer / frame.Delay, 0f, 1f) : Color.White;
-        DrawTexture(frame.Image, (int)Math.Floor(x) - frame.OriginX, (int)Math.Floor(y) - frame.OriginY, false, tint: tint);
+        int drawX = a.FacingRight && _textures.TryGet(frame.Image, out var tex)
+            ? SceneMath.FlipDrawX((int)Math.Floor(x), -frame.OriginX, tex.Width)
+            : (int)Math.Floor(x) - frame.OriginX;
+        DrawTexture(frame.Image, drawX, (int)Math.Floor(y) - frame.OriginY, a.FacingRight, tint: tint);
     }
 
     // One AI step: snap the pose, face along, go to its place (net: over one server tick, MobArt.MoveTo; the local world steps every frame). A Move only owns the walk poses:
@@ -855,8 +883,11 @@ public partial class MushTownGame
     // A mob leaving without dying (T-20261222110325): its view goes at once — the same
     // removal a finished death does (MobArt.RemoveView), no death anim. The map check is
     // the caller's (the online pump filters by map; the local tick's lists are this map's).
-    private void ApplyMobTake(int uid) =>
+    private void ApplyMobTake(int uid)
+    {
+        RemoveAreaWarnings(a => a.Uid == uid);
         MobArt.RemoveView(_mobs, _world, _markStacks, _mobDots, uid);
+    }
 
     // Local mobs (shots and dropped links): a fresh world once per session,
     // then re-list the view (map switches re-list). A killed normal mob

@@ -89,8 +89,8 @@ public static class Net
     public const byte PetState = 61;
     public const byte BossState = 62; // server -> client: int map, int mobId, byte stage (0 = no fight on the map, else the boss body's phase 1/2/3), int leftMs, byte deaths, byte stacks, int phaseLeftMs (see BossStateEvent)
     public const byte BossPlatforms = 64; // server -> client (everyone): int map, byte shown (1 = the Zakum side platforms stand, 0 = they are gone: see BossPlatformsEvent)
-    public const byte MobAction = 65; // server -> client (everyone): int uid, string action (that mob plays that action once: see MobActionEvent)
-    public const byte FixedHurt = 66; // server -> client (the one hit): int map, byte pct, bool stun, byte status, int normalMob, bool ignoreInvincible (an attack takes pct % of the max HP: see FixedHurtEvent)
+    public const byte MobAction = 65; // server -> client (everyone): int uid, string action, sbyte facing (0 = keep, -1 = left, +1 = right: see MobActionEvent)
+    public const byte FixedHurt = 66; // server -> client (the one hit): int map, byte pct, bool stun, byte status, int normalMob, bool ignoreInvincible, int mpBurn, sbyte knockDir, int shakeForce, bool ignoreResist, int statusMs, int pullToX, int pullMs (see FixedHurtEvent)
     public const byte BossLeave = 67; // server -> client (the one sent out): int map (leave that boss battle map for its lobby: see BossLeaveEvent)
     public const byte AreaWarning = 68; // server -> client (everyone): int uid, string action, float x, float y (the picture that mob's action shows on the ground: see AreaWarningEvent)
     public const byte Grab = 69; // server -> client (the one grabbed or let go): int map, int armUid (0 = let go: see GrabEvent)
@@ -740,7 +740,7 @@ public readonly record struct BossPlatformsEvent(int Map, bool Shown) : IWorldEv
 
 // Mob Uid plays one of its actions once, sent to everyone (T-20261222220524: the Zakum arms' slam and clap). Picture only: every screen plays the action on its
 // own view of the mob, and the effects the action's events carry come with it. A screen without that mob (another map) drops it.
-public readonly record struct MobActionEvent(int Uid, string Action) : IWorldEvent
+public readonly record struct MobActionEvent(int Uid, string Action, sbyte Facing = 0) : IWorldEvent
 {
     byte IWorldEvent.Type => Net.MobAction;
 
@@ -750,9 +750,10 @@ public readonly record struct MobActionEvent(int Uid, string Action) : IWorldEve
     {
         w.Write(Uid);
         w.Write(Action);
+        w.Write(Facing);
     }
 
-    public static MobActionEvent Decode(BinaryReader r) => new(r.ReadInt32(), r.ReadString());
+    public static MobActionEvent Decode(BinaryReader r) => new(r.ReadInt32(), r.ReadString(), r.ReadSByte());
 }
 
 // The picture of mob Uid's action Action appears on the ground at (X, Y), sent to everyone (T-20261222220533: the Zakum body's green box "attack7" and falling
@@ -812,7 +813,21 @@ public readonly record struct GrabEvent(int Map, int ArmUid, int Owner = 0) : IW
 // explosion, which also stuns him and has its own hit picture (T-20261222220536). Status: the abnormal status a summon's attack puts on him (T-20261222220539;
 // Pct 0: the status alone). NormalMob: a normal attack of this mob (0: a boss attack or a skill) - the second after a hit blocks it, it starts one, and its hit
 // picture plays. Owner is that player (not on the wire).
-public readonly record struct FixedHurtEvent(int Map, int Pct, int Owner = 0, bool Stun = false, PlayerStatus? Status = null, int NormalMob = 0, bool IgnoreInvincible = false) : IWorldEvent
+public readonly record struct FixedHurtEvent(
+    int Map,
+    int Pct,
+    int Owner = 0,
+    bool Stun = false,
+    PlayerStatus? Status = null,
+    int NormalMob = 0,
+    bool IgnoreInvincible = false,
+    int MpBurn = 0,
+    sbyte KnockDir = 0,
+    int ShakeForce = 0,
+    bool IgnoreResist = false,
+    int StatusMs = 0,
+    int PullToX = int.MinValue,
+    int PullMs = 0) : IWorldEvent
 {
     byte IWorldEvent.Type => Net.FixedHurt;
 
@@ -826,6 +841,13 @@ public readonly record struct FixedHurtEvent(int Map, int Pct, int Owner = 0, bo
         w.Write((byte)(Status is { } status ? (int)status + 1 : 0));
         w.Write(NormalMob);
         w.Write(IgnoreInvincible);
+        w.Write(MpBurn);
+        w.Write(KnockDir);
+        w.Write(ShakeForce);
+        w.Write(IgnoreResist);
+        w.Write(StatusMs);
+        w.Write(PullToX);
+        w.Write(PullMs);
     }
 
     public static FixedHurtEvent Decode(BinaryReader r)
@@ -833,7 +855,20 @@ public readonly record struct FixedHurtEvent(int Map, int Pct, int Owner = 0, bo
         int map = r.ReadInt32(), pct = r.ReadByte();
         bool stun = r.ReadBoolean();
         int status = r.ReadByte();
-        return new(map, pct, Stun: stun, Status: status == 0 ? null : (PlayerStatus)(status - 1), NormalMob: r.ReadInt32(), IgnoreInvincible: r.ReadBoolean());
+        return new(
+            map,
+            pct,
+            Stun: stun,
+            Status: status == 0 ? null : (PlayerStatus)(status - 1),
+            NormalMob: r.ReadInt32(),
+            IgnoreInvincible: r.ReadBoolean(),
+            MpBurn: r.ReadInt32(),
+            KnockDir: r.ReadSByte(),
+            ShakeForce: r.ReadInt32(),
+            IgnoreResist: r.ReadBoolean(),
+            StatusMs: r.ReadInt32(),
+            PullToX: r.ReadInt32(),
+            PullMs: r.ReadInt32());
     }
 }
 

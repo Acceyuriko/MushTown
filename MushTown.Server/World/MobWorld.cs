@@ -122,6 +122,7 @@ public sealed class MobWorld
     private readonly HashSet<int> _altarSummoned = new(); // maps whose altar sacrifice already fired: one boss per room, so it is cleared when the room closes (TickRooms)
     private readonly Dictionary<int, BossFight> _bossFights = new(); // the running boss fight of each map (Chaos Zakum)
     private readonly Dictionary<int, GolluxFight> _golluxFights = new(); // Hard Gollux 3-phase fight (863010600)
+    private readonly Dictionary<int, GolluxJawAi> _golluxJawAis = new(); // P1 Jaw (9390600) full attack AI (863010600)
     private readonly Dictionary<int, BossRoomState> _rooms = new(); // the room of each boss battle map that has a player on it
     private HashSet<int> _onMap = new(); // the maps with a player on them this tick
 
@@ -349,7 +350,7 @@ public sealed class MobWorld
             TickBlasts(fight);
         }
         foreach (var gollux in _golluxFights.Values.ToList())
-            TickGollux(gollux, ms, players, moves);
+            TickGollux(gollux, ms, players, moves, strikes);
         _inTick = false;
         return new TickEvents(strikes, moves, hurts, spawns, takes, mobTakes);
     }
@@ -886,6 +887,7 @@ public sealed class MobWorld
     // the body's phase; the arms ticket reads Stage here too).
     public BossFight? FightOf(int map) => _bossFights.GetValueOrDefault(map);
     public GolluxFight? GolluxOf(int map) => _golluxFights.GetValueOrDefault(map);
+    public GolluxJawAi? GolluxJawOf(int map) => _golluxJawAis.GetValueOrDefault(map);
 
     // The map is a boss battle map (info/BossMobId): in a net game each entry to it is a room of its own.
     public bool IsBossBattleMap(int map)
@@ -945,8 +947,15 @@ public sealed class MobWorld
         _golluxFights[map] = g;
         var boss = PlantGolluxPhaseMob(g, GolluxData.P1JawMob);
         g.BossUid = boss.Uid;
+        _golluxJawAis[map] = new GolluxJawAi(_assets.MobData(GolluxData.P1JawMob), TryLoadMobSkills());
         FightSpawn(boss);
         Events.Raise(new BossStateEvent(map, g.BossMobId, g.Phase, Stacks: g.Stacks, PhaseLeftMs: 0));
+    }
+
+    private MobSkillTable? TryLoadMobSkills()
+    {
+        try { return _assets.MobSkills(); }
+        catch (FileNotFoundException) { return null; }
     }
 
     private Mob PlantGolluxPhaseMob(GolluxFight g, int mobId)
@@ -977,12 +986,13 @@ public sealed class MobWorld
         var boss = LiveByUid(g.BossUid);
         if (boss != null) RemoveFightMob(boss);
         g.BossUid = 0;
+        _golluxJawAis.Remove(g.Map);
         Events.Raise(new BossStateEvent(g.Map, 0, 0, Stacks: g.Stacks, PhaseLeftMs: 0));
     }
 
     public int RoomLeftMs(int map) => _rooms.TryGetValue(map, out var r) ? r.LeftMs : 0;
 
-    private void TickGollux(GolluxFight g, int ms, List<(int id, int map, float x, float y)> players, List<Move> moves)
+    private void TickGollux(GolluxFight g, int ms, List<(int id, int map, float x, float y)> players, List<Move> moves, List<(Hit hit, int attacker)> strikes)
     {
         if (g.Phase is < 1 or > 3) return;
         var here = players.Where(p => p.map == g.Map).ToList();
@@ -1002,6 +1012,22 @@ public sealed class MobWorld
         }
 
         if (here.Count == 0) return;
+
+        // P1 Jaw (9390600) full WZ attack kit (purple gas, orange inhale+pull, Exclude, left/right hand smacks).
+        if (g.Phase == 1 && _golluxJawAis.TryGetValue(g.Map, out var jawAi))
+        {
+            var boss = LiveByUid(g.BossUid);
+            var res = jawAi.Tick(g.Map, g.BossUid, GolluxData.BossX, GolluxData.BossY, ms, here, bossAlive: boss != null,
+                isImmune: id => Players.IsDead(id) || Players.IsInvincible(id));
+            if (res.StartedAction is { } act) Events.Raise(act);
+            foreach (var h in res.Hits) Events.Raise(h);
+            if (res.HealPct > 0 && boss != null)
+            {
+                long heal = boss.MaxHp * res.HealPct / 100;
+                boss.Hp = Math.Min(boss.MaxHp, boss.Hp + heal);
+                strikes.Add((new Hit(boss.Uid, boss.Map, 0, boss.Hp, 0, 0, boss.MobId, false, Settle: true, MpGain: 0, Dot: true), -1));
+            }
+        }
 
         // Spawn Corrupted Veilstone Gamma (9390622) on alternating sides toward x=0.
         if (g.TickSpawn(ms) is { } spawnX)
@@ -1068,6 +1094,7 @@ public sealed class MobWorld
                 }
                 _rooms.Remove(map);
                 _golluxFights.Remove(map);
+                _golluxJawAis.Remove(map);
                 _altarSummoned.Remove(map); // the next room may summon again
                 foreach (var drop in _drops.Live<GroundDrop>().Where(d => d.Map == map).ToList()) _drops.Remove(drop); // nobody is there to be told
                 continue;
@@ -1888,6 +1915,7 @@ public sealed class MobWorld
             if (g.BossUid == m.Uid)
             {
                 int nextPhase = g.AdvancePhase();
+                _golluxJawAis.Remove(m.Map);
                 if (nextPhase > 0)
                 {
                     var nextMob = PlantGolluxPhaseMob(g, GolluxData.MobForPhase(nextPhase));

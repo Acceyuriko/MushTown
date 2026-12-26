@@ -34,6 +34,12 @@ public static class GolluxData
     // Boss head anchor on 863010600 (center of the head map floor).
     public const int BossX = 0;
     public const int BossY = GroundY;
+    public const int JawTouchHalfWidth = 90; // inside 9390600 TouchBox (-200..197): pulled player reaching jaw center triggers KO + 10% heal
+    // 未核实：WZ 188/3 无独立 time 与牵引速度字段（仅 prop=100, count=1, interval=3, x=50, bossHeal=10, ignoreResist=1）；
+    // 暂取 220 px/s × 2000ms ≈ 440px 覆盖近中距离站位（远端 -850px 单次拉拽不一定触达下巴中心）。
+    public const float SeducePullSpeedPxPerSec = 220f;
+    public const int SeducePullMaxMs = 2_000;
+    public const int P1StunMs = 2_000; // Skill 123/52 time=2s, ignoreResist=1
 
     public const string ReentryBlockedText = "You cannot re-enter Gollux after a Veilstone reached the center.";
 

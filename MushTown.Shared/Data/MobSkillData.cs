@@ -40,6 +40,8 @@ public sealed class MobSkillData
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
     public int FixDamR { get; set; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public int BossHeal { get; set; } // % of boss MaxHp healed (e.g. Gollux 188/3 bossHeal=10)
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
     public int SummonEffect { get; set; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
     public int CastingTime { get; set; }

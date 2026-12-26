@@ -47,6 +47,11 @@ internal sealed class ServerAssets : Component
         return st;
     }
 
+    // Raw MobData (attacks, skills, effects) cached separately from MobStats so boss AIs can read WZ metadata.
+    public MobData MobData(int mobId) => LoadJson<MobData>(Path.Combine(Dir, "mob", $"{mobId}.json"));
+
+    public MobSkillTable MobSkills() => _mobSkills ??= LoadJson<MobSkillTable>(Path.Combine(Dir, "mobskill.json"));
+
     // What a summon does by itself (MinionKit.Read), read on first ask.
     public MinionKit Minion(int mobId)
     {

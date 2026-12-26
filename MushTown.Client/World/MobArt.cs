@@ -288,7 +288,7 @@ public sealed class MobArt : Component
             Timer -= Frames[Frame].Delay;
             if (++Frame < Frames.Count) continue;
             if (Action == "die1") { Owner.Dead = true; return; }
-            if (Action is "hit1" or "attack1" or "skill1") { Action = Idle; Frames = FramesOf(Idle); } // a flinch, a summon's attack: once
+            if (Action == "hit1" || Action.StartsWith("attack", StringComparison.Ordinal) || Action.StartsWith("skill", StringComparison.Ordinal)) { Action = Idle; Frames = FramesOf(Idle); } // a flinch or one-shot attack returns to idle
             Frame = 0;
         }
     }
@@ -454,10 +454,22 @@ public sealed class AreaWarningArt : Component
     public string? Notice; // the words the attack shows with it
     public bool FadesOut; // every frame goes from solid to nothing over its delay (WZ a0 255, a1 0: a summon's hit)
     public bool FadesLast; // only the last frame does (the Boogie's power-up)
+    public bool FacingRight; // mirrored horizontally around X when true (Gollux hand effects)
+    public float WaitMs; // optional WZ effectAfter delay before frame 0 shows
 
     public override void Update(float dt)
     {
-        Timer += dt * 1000f;
+        if (WaitMs > 0f)
+        {
+            WaitMs -= dt * 1000f;
+            if (WaitMs > 0f) return;
+            Timer = -WaitMs;
+            WaitMs = 0f;
+        }
+        else
+        {
+            Timer += dt * 1000f;
+        }
         while (Timer >= Frames[Frame].Delay)
         {
             Timer -= Frames[Frame].Delay;

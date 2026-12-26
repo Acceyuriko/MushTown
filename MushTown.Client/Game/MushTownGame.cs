@@ -669,7 +669,7 @@ public partial class MushTownGame : Game
         // takes the keys, so Z does not pick a drop up there. Releasing Z
         // lets the next press retry a drop the server missed.
         if (!_hud.Input.Down(HotkeyAction.Pickup)) _pickupSent.Clear();
-        bool pickupFire = !blocked && _heldBy == 0 && _hud.Input.Fire(HotkeyAction.Pickup); // nothing is picked up out of an arm's hand
+        bool pickupFire = !blocked && !stunned && _hud.Input.Fire(HotkeyAction.Pickup); // nothing is picked up while stunned, grabbed, or pulled
 
         // Face the held direction before skills strike: same-frame turn+act
         // uses the new facing (the in-step update then agrees).
@@ -739,6 +739,8 @@ public partial class MushTownGame : Game
             Walk = OwnWalk(),
             Jump = OwnJump(),
         };
+        if (_combat.Death.Dead) ClearPull();
+        StepPull(dtMs);
         SyncPets(); // one view per equipped pet: the tree steps them right after the feet
         SyncMoveEffects();
         TreeUpdate.UpdateObject(_world, dt);
@@ -829,6 +831,7 @@ public partial class MushTownGame : Game
         _mover.Ground = ground;
         _mover.Y = SceneMath.FootholdY(_mover.Ground, land.X);
         _mover.OnTravel();
+        ClearPull(); // same-map cx* teleport cancels any active Gollux inhale pull
         _combat.Fighter.AttackLock = 0;
         SnapCamera();
         ReseedPortalState(); // the arrival spot, not the old one
@@ -871,6 +874,7 @@ public partial class MushTownGame : Game
         // Cancel any previous preload and queue the new battle map's Spine assets
         // before RefreshLocalMobs so the local world does not sync-load them first.
         _bossPreload.Cancel();
+        ClearPull();
         if (IsBossBattleMap(mapId) && mapId != GolluxData.HeadMap && _mapSession.Map.Info.BossMobId > 0)
             BeginBossSpinePreload(_mapSession.Map.Info.BossMobId);
         if (_mapSession.Local != null) RefreshLocalMobs(); // the local world re-lists the new map

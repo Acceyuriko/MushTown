@@ -150,7 +150,7 @@ public static partial class Export
             Boss = Int(info, "boss", 0) != 0
         };
         FillGage(ui, info, data);
-        if (includeMeta) FillMobMeta(img, info, data);
+        if (includeMeta) FillMobMeta(img, info, data, mob, outDir, saved);
         if (MobStatOverrides.TryGetValue(mobId, out var statOv))
         {
             data.Level = statOv.Level;
@@ -256,7 +256,7 @@ public static partial class Export
 
     // Populate boss/summon combat metadata from WZ info, attack, skill, and
     // attack<Action>/info nodes. Kept opt-in so ordinary field mob JSONs stay unchanged.
-    private static void FillMobMeta(Wz_Node img, Wz_Node info, MobData data)
+    private static void FillMobMeta(Wz_Node img, Wz_Node info, MobData data, WzRoot? mob = null, string outDir = "", HashSet<string>? saved = null)
     {
         data.NoFlip = Flag(info, "noFlip");
         data.Mad = Long(info, "MADamage", 0);
@@ -319,6 +319,13 @@ public static partial class Export
                     ElemAttr = Str(a, "elemAttr"),
                     Disease = Int(a, "disease", 0),
                     Level = Int(a, "level", 0),
+                    OneWay = Int(a, "oneWay", 0),
+                    MpBurn = Int(a, "mpBurn", 0),
+                    NotMissAttack = Flag(a, "notMissAttack"),
+                    Tremble = Flag(a, "tremble"),
+                    TrembleForce = Int(a, "trembleForce", 0),
+                    AfterDelay = Int(a, "afterDelay", 0),
+                    Text = a.Nodes["text"]?.Value is string atkText && atkText.Length > 0 ? atkText : null,
                 };
                 if ((a.Nodes["callSkillWithData"] ?? a.Nodes["callSkill"]) is { } callNode)
                 {
@@ -332,6 +339,7 @@ public static partial class Export
                     if (actionNode.Nodes["info"] is { } aInfo)
                     {
                         def.AttackAfter = Int(aInfo, "attackAfter", 0);
+                        def.EffectAfter = Int(aInfo, "effectAfter", 0);
                         def.RandDelayAttack = Int(aInfo, "randDelayAttack", 0);
                         def.ClearAreaWarningOnBind = Flag(aInfo, "clearAreaWarningOnBind");
                         def.OnlyFsm = Flag(aInfo, "onlyFsm");
@@ -368,6 +376,22 @@ public static partial class Export
                 attacks.Add(def);
             }
             if (attacks.Count > 0) data.Attacks = attacks;
+            if (mob != null && saved != null && GolluxMobIds.Contains(data.MobId))
+            {
+                var effects = new List<MobAction>();
+                var hits = new List<MobAction>();
+                foreach (int action in attacks.Select(a => a.Action).Distinct().OrderBy(n => n))
+                {
+                    if (img.Nodes[$"attack{action}"]?.Nodes["info"] is not { } aInfo) continue;
+                    string aName = $"attack{action}";
+                    if (ExportSubFrames(mob, aInfo.Nodes["effect"], $"mob/{data.MobId}/{aName}_effect", aName, outDir, saved) is { } eff)
+                        effects.Add(eff);
+                    if (ExportSubFrames(mob, aInfo.Nodes["hit"], $"mob/{data.MobId}/{aName}_hit", aName, outDir, saved) is { } hit)
+                        hits.Add(hit);
+                }
+                if (effects.Count > 0) data.AttackEffects = effects;
+                if (hits.Count > 0) data.AttackHits = hits;
+            }
         }
 
         if (info.Nodes["skill"] is { } skillRoot)
@@ -393,6 +417,34 @@ public static partial class Export
             }
             if (skills.Count > 0) data.Skills = skills;
         }
+    }
+
+    private static MobAction? ExportSubFrames(WzRoot mob, Wz_Node? node, string relPrefix, string name, string outDir, HashSet<string> saved)
+    {
+        if (node == null) return null;
+        var frames = node.Nodes.Cast<Wz_Node>()
+            .Where(n => int.TryParse(n.Text, out _))
+            .OrderBy(n => int.Parse(n.Text))
+            .ToList();
+        if (frames.Count == 0) return null;
+        var action = new MobAction { Name = name };
+        for (int i = 0; i < frames.Count; i++)
+        {
+            var f = frames[i];
+            var frameNode = WzNodeUtil.ResolveUol(f);
+            var (png, origin) = WzNodeUtil.ReadCanvas(mob, f);
+            if (png == null || origin == null) continue;
+            string path = $"{relPrefix}/{i}.png";
+            SaveOnce(png, Path.Combine(outDir, path), saved);
+            action.Frames.Add(new MobFrame
+            {
+                Image = path,
+                Delay = Int(frameNode, "delay", 90),
+                OriginX = origin.X,
+                OriginY = origin.Y,
+            });
+        }
+        return action.Frames.Count > 0 ? action : null;
     }
 
     // Export Skill/MobSkill/<id>.img/level/<lv> entries referenced by the given
@@ -446,6 +498,7 @@ public static partial class Export
                 X = Int(node, "x", 0),
                 Y = Int(node, "y", 0),
                 FixDamR = Int(node, "fixDamR", 0),
+                BossHeal = Int(node, "bossHeal", 0),
                 SummonEffect = Int(node, "summonEffect", 0),
                 CastingTime = Int(node, "castingTime", 0),
                 AttackSuccessProp = Int(node, "attackSuccessProp", 0),

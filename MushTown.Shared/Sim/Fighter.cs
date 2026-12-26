@@ -224,12 +224,12 @@ public sealed class Fighter : Component
     // and ms is the time it really lasts (the caller sets that status' time left). The order is active invincibility and Will of Erda's
     // immunity (no shield layer is spent), then Elemental Adaptation's shield (TryBlockStatus), then the status resistance cut
     // (StatDisplay.StatusReductionPct: the share the panel shows, not a chance).
-    public bool TryApplyStatus(int statusResistance, int baseMs, CharaSlot chara, WzSkillData? shieldWz, int shieldLv, int maxMp, out int ms, PassiveValues passives = default, CooldownSkip skip = default)
+    public bool TryApplyStatus(int statusResistance, int baseMs, CharaSlot chara, WzSkillData? shieldWz, int shieldLv, int maxMp, out int ms, PassiveValues passives = default, CooldownSkip skip = default, bool ignoreResist = false)
     {
         ms = 0;
         if (StatusImmune || Invincible) return false;
         if (shieldWz != null && TryBlockStatus(chara, shieldWz, shieldLv, maxMp, passives, skip)) return false;
-        ms = baseMs * (100 - StatDisplay.StatusReductionPct(statusResistance)) / 100;
+        ms = ignoreResist ? baseMs : baseMs * (100 - StatDisplay.StatusReductionPct(statusResistance)) / 100;
         return true;
     }
 
