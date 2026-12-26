@@ -45,7 +45,8 @@ public static partial class Export
 
     // Gollux lobby (863010000): out00 (BPReturn_vellud) is the official return door.
     // Gollux head (863010600): life/0 is Death Count Dummy (9390603), not a spawnable boss.
-    private const int GolluxLobbyMap = 863010000, GolluxHeadMap = 863010600, GolluxDeathCountDummy = 9390603;
+    // Gollux reward (863010700): out00 remapped back to lobby 863010000 (gollux-rulings-20261226).
+    private const int GolluxLobbyMap = 863010000, GolluxHeadMap = 863010600, GolluxRewardMap = 863010700, GolluxDeathCountDummy = 9390603;
 
     // The one map whose reactor this project reads: the Chaos Zakum altar (reactor 2111101).
     // Every other map's reactor nodes stay unexported, as before this ticket.
@@ -463,6 +464,12 @@ public static partial class Export
                 string tn = Str(p, "tn");
                 // Gollux head's out00 (script=giantBossPortal) returns to the lobby 863010000 for temporary exit / re-entry.
                 if (mapId == GolluxHeadMap && pn == "out00")
+                {
+                    tm = GolluxLobbyMap;
+                    tn = "sp";
+                }
+                // Gollux reward map out00 (WZ tm=863000100 unexported) returns to lobby 863010000 (gollux-rulings-20261226).
+                if (mapId == GolluxRewardMap && pn == "out00")
                 {
                     tm = GolluxLobbyMap;
                     tn = "sp";

@@ -39,6 +39,8 @@ public sealed class Mob : Component
     public MobPose? Pose; // the action its art is in: the box of that moment is what attacks and touches meet. null: no box in its data (MobBox.HasBoxes), a line at X from Y - BodyH up to Y
     public bool Untouchable; // no attack can pick it (the Zakum ground flame, its remnant, the stone wall, the petrified arm placeholders)
     public bool Harmless; // its body hurts nobody (no WZ info/bodyAttack; the flame, the stone wall and the petrified arm placeholders)
+    public long FixedDamage; // WZ info/fixedDamage: each direct hit deals exactly this damage (Gollux reward heart 9601461)
+    public bool Invincible; // WZ info/invincible: immune to all damage and statuses (purified reward heart 9601463)
     public bool Rooted; // planted in place, never walks off it (the Zakum arms and their petrified regens, at the shared body origin since T-20261222174839): statuses still tick. Kept even though the place is grounded now: without it Move's wander flips FacingRight on its turn clock even at Speed 0, and the arms' snapshot/move facing must stay the spawn facing.
     public Random Rng = new(0); // this mob's own random source: Plant seeds it with Uid
     public int StartWaitMs; // spawn delay before it walks (wander only)

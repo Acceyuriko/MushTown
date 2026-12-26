@@ -193,15 +193,19 @@ public class WorldEventsTests
         Assert.AreEqual(e, MobPowerEvent.Decode(Reader(hex)));
     }
 
-    // The boss room sends one player back: int map, to him alone; the owner is not on the wire.
+    // The boss room sends one player back to lobby (TargetMap=0) or forward to reward map: int map, int targetMap; owner is not on the wire.
     [TestMethod]
     public void BossLeaveEvent_RoundTrips_AndIsForTheOwner()
     {
         IWorldEvent e = new BossLeaveEvent(280030000, 1);
         string hex = PayloadHex(e);
-        Assert.AreEqual(5 * 2, hex.Length);
+        Assert.AreEqual(9 * 2, hex.Length);
         Assert.AreEqual(1, e.Audience);
         Assert.AreEqual(new BossLeaveEvent(280030000), BossLeaveEvent.Decode(Reader(hex)));
+
+        IWorldEvent toReward = new BossLeaveEvent(GolluxData.HeadMap, 2, GolluxData.RewardMap);
+        Assert.AreEqual(2, toReward.Audience);
+        Assert.AreEqual(new BossLeaveEvent(GolluxData.HeadMap, 0, GolluxData.RewardMap), BossLeaveEvent.Decode(Reader(PayloadHex(toReward))));
     }
 
     // Erda Shower's cooldown cut: int skill, int ms, for the caster only; the owner is not on the wire.

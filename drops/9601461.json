@@ -1,0 +1,16 @@
+{
+  "MobId": 9601461,
+  "MesoMin": 0,
+  "MesoMax": 0,
+  "Items": [
+    { "Item": 4310288, "Chance": 1, "Count": 1, "Times": 15, "TimesMax": 20, "PerPlayer": true, "IgnoreDropRate": true },
+    { "Item": 1032220, "Chance": 0.01, "Count": 1 },
+    { "Item": 1032221, "Chance": 0.01, "Count": 1 },
+    { "Item": 1032222, "Chance": 0.01, "Count": 1 },
+    { "Item": 1132243, "Chance": 0.10, "Count": 1 },
+    { "Item": 1132244, "Chance": 0.06, "Count": 1 },
+    { "Item": 1132245, "Chance": 0.04, "Count": 1 },
+    { "Item": 2000005, "Chance": 1, "Count": 1 },
+    { "Item": 2433103, "Chance": 1, "Count": 1 }
+  ]
+}

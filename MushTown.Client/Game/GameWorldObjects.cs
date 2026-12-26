@@ -112,7 +112,12 @@ public partial class MushTownGame
         _events.On<AreaWarningEvent>(ApplyAreaWarning); // the Zakum body's box and rocks on the ground (see GameMobs)
         _events.On<GrabEvent>(ApplyGrab); // a Zakum arm has me in its hand, or lets me go (see GameMobs)
         _events.On<FixedHurtEvent>(ApplyFixedHurt); // a boss attack that takes a share of the max HP landed on me (see GameCombat)
-        _events.On<BossLeaveEvent>(e => _bossLeaveDue |= e.Map == _mapSession.Id); // the boss room sends me to its lobby (see GameDeath)
+        _events.On<BossLeaveEvent>(e =>
+        {
+            if (e.Map != _mapSession.Id) return;
+            _bossLeaveDue = true;
+            _bossLeaveTargetMap = e.TargetMap;
+        }); // the boss room sends me to its lobby or reward map (see GameDeath)
         _events.On<GolluxBombEvent>(ApplyGolluxBomb); // Gollux P2 171/7 reverse bomb countdown
         _events.On<ChainPoisonEvent>(ApplyChainPoison);
         _events.On<ChainCrystalEvent>(ApplyChainCrystal);

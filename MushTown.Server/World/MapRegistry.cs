@@ -27,4 +27,6 @@ internal sealed class MapRegistry : Component
     public bool IsSpawned(int map) => _spawned.Contains(map);
 
     public void MarkSpawned(int map) => _spawned.Add(map);
+
+    public void ClearSpawned(int map) => _spawned.Remove(map);
 }

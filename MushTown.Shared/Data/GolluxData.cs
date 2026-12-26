@@ -11,6 +11,11 @@ public static class GolluxData
     public const int P2EyesMob = 9390601;        // 75B, Lv190, PDR/MDR 150%, hpTagColor=3
     public const int P3JewelMob = 9390602;       // 15B, Lv190, PDR/MDR 150%, hpTagColor=4
     public const int VeilstoneHardMob = 9390622; // Corrupted Veilstone Gamma (HP 2.51M, speed=-80, PDR/MDR=20%)
+    public const int RewardHeartMob = 9601461;   // Gollux's Corrupted Heart (10M HP, fixedDamage=10M, revive=9601463)
+    public const int RewardHeartDoneMob = 9601463; // Purified heart revive target (invincible=1)
+    public const int LuciaNpc = 9390123;         // Lobby coin-exchange shopkeeper
+    public const int RewardHeartX = 92;          // Center of altar foothold (-7,74)->(192,74) on 863010700
+    public const int RewardHeartY = 74;
 
     public const int TotalTimeLimitMs = 30 * 60 * 1000; // 30 minutes (Zakum stays 20 minutes)
     public const int P3TimeLimitMs = 90 * 1000;         // 90 seconds P3 jewel timer (user decision 2026-12-23)

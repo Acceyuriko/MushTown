@@ -59,11 +59,28 @@ public partial class MushTownGame
         _shopLay.Get("invListY", 141) + i * _shopLay.Get("invRowPitch", 50),
         _shopLay.Get("invRowW", 280), _shopLay.Get("invRowH", 45));
 
-    private int ShopNpc()
+    private ShopData? OpenShopData()
     {
-        foreach (var (npc, shop) in _shops)
-            if (ReferenceEquals(shop.Stock, _shopStock)) return npc;
-        return 0;
+        foreach (var shop in _shops.Values)
+            if (ReferenceEquals(shop.Stock, _shopStock)) return shop;
+        return null;
+    }
+
+    private int ShopNpc() => OpenShopData()?.Npc ?? 0;
+
+    private int ShopCurrencyId() => OpenShopData()?.CurrencyItemId ?? 0;
+
+    private long ShopItemPrice(int id) => OpenShopData()?.PriceOf(id, _items[id].Price) ?? _items[id].Price;
+
+    private string ShopCurrencyIcon() =>
+        ShopCurrencyId() is > 0 and var cid && _items.TryGetValue(cid, out var cdef) ? cdef.Image : "ui/shop_meso.png";
+
+    private long ShopCurrencyBalance()
+    {
+        var chara = _save?.Slots[_slot];
+        if (chara == null) return 0;
+        int cid = ShopCurrencyId();
+        return cid > 0 ? Inventory.Count(chara, "etc", cid) : chara.Mesos;
     }
 
     private ShopBuybackList ShopBuyback()
@@ -116,7 +133,7 @@ public partial class MushTownGame
 
     private int ShopLeftRows() => _shopTab == 0 ? _shopStock.Count : ShopBuyback().Count;
 
-    private int ShopInvRows() => ShopBagRows(_shopInvTab).Count;
+    private int ShopInvRows() => ShopCurrencyId() > 0 ? 0 : ShopBagRows(_shopInvTab).Count;
 
     private void ShopClampScroll()
     {
@@ -274,13 +291,30 @@ public partial class MushTownGame
         if (chara == null) return;
         var def = _items[id];
         string tab = Shop.BagFor(def);
-        long total = (long)def.Price * count;
+        int currencyId = ShopCurrencyId();
+        long unitPrice = ShopItemPrice(id);
+        long total = unitPrice * count;
         if (!Inventory.CanAdd(chara, tab, id, count))
         {
             _shopNotice = "Your bag is full.";
             return;
         }
-        if (Shop.Buy(chara, id, def.Price, tab, count, _items, _rng))
+        if (currencyId > 0)
+        {
+            string coinName = _items.TryGetValue(currencyId, out var cdef) ? cdef.Name : "coins";
+            if (Shop.BuyWithItem(chara, id, currencyId, unitPrice, tab, count, _items, _rng))
+            {
+                _shopNotice = "";
+                LogEvent($"exchanged {def.Name} x{count} for {total:#,##0} {coinName}");
+                PlaySfx("shopbuy");
+            }
+            else
+            {
+                _shopNotice = $"Not enough {coinName}.\nYou need {total:#,##0} {coinName}.";
+            }
+            return;
+        }
+        if (Shop.Buy(chara, id, unitPrice, tab, count, _items, _rng))
         {
             _shopNotice = "";
             LogEvent($"bought {def.Name} x{count} for {total:#,##0} mesos");
@@ -367,7 +401,8 @@ public partial class MushTownGame
         int max = _shopQtyBack
             ? ShopBuyback().Rows.First(r => r.id == _shopQtyId && r.tab == tab && r.piece == null && r.cashPiece == null).count
             : MaxBuyQuantity;
-        if (def.Price > 0) max = (int)Math.Min(max, chara.Mesos / def.Price);
+        long unitPrice = ShopItemPrice(_shopQtyId);
+        if (unitPrice > 0) max = (int)Math.Min(max, ShopCurrencyBalance() / unitPrice);
         if (tab == "equip" || (tab == "cash" && Inventory.IsCashPiece(_shopQtyId)))
             max = Math.Min(max, Inventory.Capacity - Inventory.Used(chara, tab));
         else if (!Inventory.CanAdd(chara, tab, _shopQtyId, 1)) return 1;
@@ -433,6 +468,7 @@ public partial class MushTownGame
 
     private bool SellToShop(int id, int count, string tab)
     {
+        if (ShopCurrencyId() > 0) return false;
         var chara = _save?.Slots[_slot];
         if (chara == null) return false;
         var def = _items[id];
@@ -454,6 +490,7 @@ public partial class MushTownGame
     // The equipment row of the sell list: this piece goes (its enhancement with it) and its buy-back row keeps the piece.
     private void SellPieceToShop(int uid)
     {
+        if (ShopCurrencyId() > 0) return;
         var chara = _save?.Slots[_slot];
         var piece = chara == null ? null : Inventory.FindBagPiece(chara, uid);
         if (piece == null) return;
@@ -467,6 +504,7 @@ public partial class MushTownGame
     // The equipment row of the buy-back list: that piece comes back as it was.
     private void BuyBackPieceFromShop(EquipPiece piece)
     {
+        if (ShopCurrencyId() > 0) return;
         var chara = _save?.Slots[_slot];
         if (chara == null) return;
         var def = _items[piece.ItemId];
@@ -488,6 +526,7 @@ public partial class MushTownGame
 
     private void SellCashPieceToShop(int uid)
     {
+        if (ShopCurrencyId() > 0) return;
         var chara = _save?.Slots[_slot];
         var piece = chara == null ? null : Inventory.FindCashPiece(chara, uid);
         if (piece == null) return;
@@ -501,6 +540,7 @@ public partial class MushTownGame
 
     private void BuyBackCashPieceFromShop(CashPiece piece)
     {
+        if (ShopCurrencyId() > 0) return;
         var chara = _save?.Slots[_slot];
         if (chara == null) return;
         var def = _items[piece.ItemId];
@@ -523,6 +563,7 @@ public partial class MushTownGame
 
     private void BuyBackFromShop(int id, string tab, int count)
     {
+        if (ShopCurrencyId() > 0) return;
         var chara = _save?.Slots[_slot];
         if (chara == null) return;
         var def = _items[id];
@@ -545,7 +586,7 @@ public partial class MushTownGame
         string bag = string.Join("/", Enumerable.Range(0, 6).Select(tab =>
             string.Join("|", ShopBagRows(tab).Select(r => $"{r.id}:{r.count}:{r.uid}:{r.price}:{r.cell}"))));
         string buyback = string.Join("|", ShopBuyback().Rows.Select(r => $"{r.id}:{r.count}:{r.tab}:{r.piece?.Uid}:{r.cashPiece?.Uid}"));
-        return $"{_shopTab}:{_shopInvTab}:{ShopNpc()}:{_shopNotice}:{_shopQtyId}:{_shopQtySelling}:{_shopQtyBack}:{_shopStock?.Count}|{bag}|{buyback}";
+        return $"{_shopTab}:{_shopInvTab}:{ShopNpc()}:{ShopCurrencyBalance()}:{_shopNotice}:{_shopQtyId}:{_shopQtySelling}:{_shopQtyBack}:{_shopStock?.Count}|{bag}|{buyback}";
     }
 
     private void LoadShopArt()
@@ -558,6 +599,7 @@ public partial class MushTownGame
         LoadTexture("ui/shop_tab_s.png");
         LoadTexture("ui/shop_inv_meso.png");
         LoadTexture("ui/shop_meso.png");
+        if (ShopCurrencyId() > 0) LoadTexture(ShopCurrencyIcon());
         for (int t = 0; t < 6; t++)
         {
             LoadTexture($"ui/inv_tab_n{t}.png");
@@ -605,7 +647,7 @@ public partial class MushTownGame
             o.AddChild(qty);
         }
         o.Add(new ShopPriceLine(inv ? "Sell" : "", price, _shopLay.Get("priceX", 56),
-            _shopLay.Get("priceY", 24), _shopLay.Get("priceH", 14)));
+            _shopLay.Get("priceY", 24), _shopLay.Get("priceH", 14), inv ? "ui/shop_meso.png" : ShopCurrencyIcon()));
         o.Add(new ItemTip(() => id, piece == null ? null : () => piece)); // an equipment row is one piece: its tip shows that piece
         return o;
     }
@@ -688,10 +730,13 @@ public partial class MushTownGame
         body.Add(new QuestNpcPortrait(new LifeStand { Game = this, Kind = 0, Id = ShopNpc() },
             _shopLay.Get("npcPortraitX", 70), _shopLay.Get("npcPortraitY", 88), faceRight: true));
 
-        for (int i = 0; i < 2; i++) body.AddChild(ShopTab(i, i == 0 ? "Sell" : "Buy Back"));
+        bool coinShop = ShopCurrencyId() > 0;
+        if (coinShop) _shopTab = 0; // coin exchange shop has no Buy Back or selling
+        body.AddChild(ShopTab(0, coinShop ? "Exchange" : "Sell"));
+        if (!coinShop) body.AddChild(ShopTab(1, "Buy Back"));
         for (int i = 0; i < 6; i++) body.AddChild(ShopInvTab(i));
 
-        // The player side: avatar feet at the official preview spot, meso only.
+        // The player side: avatar feet at the official preview spot, meso or coin balance.
         var avatar = new GameObject();
         avatar.Add(new Rect(new Rectangle(ShopLeftW + _shopLay.Get("invAvatarX", 58),
             _shopLay.Get("invAvatarY", 88), 1, 1)));
@@ -699,10 +744,10 @@ public partial class MushTownGame
         body.AddChild(avatar);
         body.Add(new Picture("ui/shop_inv_meso.png", ShopLeftW + _shopLay.Get("invMesoBgX", 106),
             _shopLay.Get("invMesoBgY", 66)));
-        body.Add(new ShopMesoLine(() => (_save?.Slots[_slot]?.Mesos ?? 0).ToString("#,##0"),
+        body.Add(new ShopMesoLine(() => ShopCurrencyBalance().ToString("#,##0"),
             ShopLeftW + _shopLay.Get("invMesoX", 293), _shopLay.Get("invMesoY", 70),
-            _shopLay.Get("priceH", 14)));
-        body.Add(new Label("Double-click an item to buy or sell.", _shopLay.Get("tipX", 18), _shopLay.Get("tipY", 657))
+            _shopLay.Get("priceH", 14), ShopCurrencyIcon()));
+        body.Add(new Label(coinShop ? "Double-click an item to exchange." : "Double-click an item to buy or sell.", _shopLay.Get("tipX", 18), _shopLay.Get("tipY", 657))
         { Tint = ShopTitleInk });
 
         // The left list: every row is built; the scroll row moves it in or out.
@@ -713,8 +758,9 @@ public partial class MushTownGame
             {
                 int id = _shopStock[i];
                 var def = _items[id];
+                long unitPrice = ShopItemPrice(id);
                 body.AddChild(ShopScrollRow(ShopRow(ShopRowRect(0), false, id, id, def.Name, 1,
-                    $"{def.Price:#,##0}", "shopbuy" + i, "", () => OpenQuantityPopup(false, id)), i, false));
+                    $"{unitPrice:#,##0}", "shopbuy" + i, "", () => OpenQuantityPopup(false, id)), i, false));
             }
         }
         else
@@ -737,8 +783,8 @@ public partial class MushTownGame
         }
         body.AddChild(ShopScrollBar(false));
 
-        // The right bag list, one of the six inventory tabs.
-        var bag = ShopBagRows(_shopInvTab);
+        // The right bag list, one of the six inventory tabs (empty for coin-exchange shops).
+        var bag = coinShop ? new List<(int id, int count, int uid, long price, int cell)>() : ShopBagRows(_shopInvTab);
         string kind = TabKind(_shopInvTab);
         if (bag.Count == 0) body.AddChild(ShopEmptyRow(ShopInvRowRect(0)));
         for (int i = 0; i < bag.Count; i++)
@@ -805,8 +851,9 @@ public sealed class ShopMesoLine : Component, IDrawable
     private static readonly Color Ink = new(190, 203, 217);
     private readonly Func<string> _amount;
     private readonly int _right, _y, _boxH;
-    public ShopMesoLine(Func<string> amount, int right, int y, int boxH)
-    { _amount = amount; _right = right; _y = y; _boxH = boxH; }
+    private readonly string _icon;
+    public ShopMesoLine(Func<string> amount, int right, int y, int boxH, string icon = "ui/shop_meso.png")
+    { _amount = amount; _right = right; _y = y; _boxH = boxH; _icon = icon; }
     public void Draw(UiGfx gfx)
     {
         var r = Owner.Get<Rect>()!.Screen;
@@ -815,9 +862,9 @@ public sealed class ShopMesoLine : Component, IDrawable
         int x = box.Right - amount.Width;
         Text.Draw(gfx.Sb, gfx.Ui, amount, new Rectangle(x, box.Y, amount.Width, box.Height),
             Ink, TextLine.Middle, TextAlign.Left, gfx.Ui.MesoInk);
-        var coin = gfx.Tex("ui/shop_meso.png");
-        gfx.Sb.Draw(coin, new Vector2(x - coin.Width - 4,
-            box.Y + (box.Height - coin.Height) / 2), Color.White);
+        var coin = gfx.Tex(_icon);
+        int drawW = Math.Min(coin.Width, box.Height + 2), drawH = Math.Min(coin.Height, box.Height + 2);
+        gfx.Sb.Draw(coin, new Rectangle(x - drawW - 4, box.Y + (box.Height - drawH) / 2, drawW, drawH), Color.White);
     }
 }
 
@@ -860,10 +907,10 @@ public sealed class ShopRowScroll : Component
 // A shop price line: [Sell] [coin] number. The coin sits before the number.
 public sealed class ShopPriceLine : Component, IDrawable
 {
-    private readonly string _prefix, _amount;
+    private readonly string _prefix, _amount, _icon;
     private readonly int _x, _y, _boxH;
-    public ShopPriceLine(string prefix, string amount, int x, int y, int boxH)
-    { _prefix = prefix; _amount = amount; _x = x; _y = y; _boxH = boxH; }
+    public ShopPriceLine(string prefix, string amount, int x, int y, int boxH, string icon = "ui/shop_meso.png")
+    { _prefix = prefix; _amount = amount; _x = x; _y = y; _boxH = boxH; _icon = icon; }
     public void Draw(UiGfx gfx)
     {
         var r = Owner.Get<Rect>()!.Screen;
@@ -877,9 +924,10 @@ public sealed class ShopPriceLine : Component, IDrawable
             x += p.Width + 3;
         }
         var amount = gfx.Ui.GetMeso(_amount);
-        var coin = gfx.Tex("ui/shop_meso.png");
-        gfx.Sb.Draw(coin, new Vector2(x, box.Y + (box.Height - coin.Height) / 2), Color.White);
-        x += coin.Width + 2;
+        var coin = gfx.Tex(_icon);
+        int drawW = Math.Min(coin.Width, box.Height + 2), drawH = Math.Min(coin.Height, box.Height + 2);
+        gfx.Sb.Draw(coin, new Rectangle(x, box.Y + (box.Height - drawH) / 2, drawW, drawH), Color.White);
+        x += drawW + 2;
         Text.Draw(gfx.Sb, gfx.Ui, amount, new Rectangle(x, box.Y, box.Right - x, box.Height),
             new Color(70, 70, 70), TextLine.Middle, TextAlign.Left, gfx.Ui.MesoInk);
     }

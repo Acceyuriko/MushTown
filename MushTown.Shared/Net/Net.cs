@@ -893,17 +893,21 @@ public readonly record struct GolluxBombEvent(int Map, int LeftMs, int Owner = 0
     public static GolluxBombEvent Decode(BinaryReader r) => new(r.ReadInt32(), r.ReadInt32());
 }
 
-// The boss room sends this player back to its lobby: the room's time is up, or he has no death count left for it. Sent only to him, again each step until he has
-// left Map. Owner is that player (not on the wire).
-public readonly record struct BossLeaveEvent(int Map, int Owner = 0) : IWorldEvent
+// The boss room sends this player back to its lobby (TargetMap 0) or forward to a reward map (e.g. 863010700).
+// Sent only to him, again each step until he has left Map. Owner is that player (not on the wire).
+public readonly record struct BossLeaveEvent(int Map, int Owner = 0, int TargetMap = 0) : IWorldEvent
 {
     byte IWorldEvent.Type => Net.BossLeave;
 
     int IWorldEvent.Audience => Owner;
 
-    public void Encode(BinaryWriter w) => w.Write(Map);
+    public void Encode(BinaryWriter w)
+    {
+        w.Write(Map);
+        w.Write(TargetMap);
+    }
 
-    public static BossLeaveEvent Decode(BinaryReader r) => new(r.ReadInt32());
+    public static BossLeaveEvent Decode(BinaryReader r) => new(r.ReadInt32(), 0, r.ReadInt32());
 }
 
 // One Empirical Knowledge stack change on a mob, sent only to its owner: Uid now has Stacks (0 = the marks are gone). Owner is the player it is for (not on the wire).

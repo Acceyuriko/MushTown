@@ -11,6 +11,7 @@ public sealed partial class GameServer
     private int _roomNumber;
     private readonly Dictionary<int, MobWorld> _golluxRooms = new(); // partyId (or -playerId when solo) -> live Gollux room for out00 re-entry
     private readonly Dictionary<int, int> _golluxBlockedLeftMs = new(); // partyId (or -playerId) -> remaining ms of 30m attempt blocking re-entry after leaving with stacks >= 1
+    private readonly Dictionary<int, MobWorld> _golluxRewardRooms = new(); // partyId (or -playerId) -> isolated reward map 863010700 instance
 
     private int GolluxKey(int playerId)
     {
@@ -22,7 +23,18 @@ public sealed partial class GameServer
     private MobWorld WorldOf(int id) => _clients.TryGetValue(id, out var c) ? c.World : _mobs;
 
     // The world of all other maps, every room that somebody is in, and any preserved empty Gollux rooms (so 30m / P3 90s clocks keep ticking).
-    private IEnumerable<MobWorld> Worlds() => _clients.Values.Select(c => c.World).Concat(_golluxRooms.Values).Prepend(_mobs).Distinct();
+    private IEnumerable<MobWorld> Worlds() => _clients.Values.Select(c => c.World).Concat(_golluxRooms.Values).Concat(_golluxRewardRooms.Values).Prepend(_mobs).Distinct();
+
+    internal void RecordGolluxRewardExit(int playerId, MobWorld from, int map)
+    {
+        if (map != GolluxData.RewardMap) return;
+        foreach (var (key, world) in _golluxRewardRooms.ToList())
+        {
+            if (world != from) continue;
+            bool anyoneLeft = _clients.Any(kv => kv.Key != playerId && kv.Value.World == world);
+            if (!anyoneLeft) _golluxRewardRooms.Remove(key);
+        }
+    }
 
     internal void RecordGolluxExit(int playerId, MobWorld from, int map)
     {
@@ -70,6 +82,19 @@ public sealed partial class GameServer
     {
         int? joined = client.Joined;
         client.Joined = null;
+        if (map == GolluxData.RewardMap)
+        {
+            int rkey = GolluxKey(clientId);
+            _golluxRooms.Remove(rkey);
+            _golluxBlockedLeftMs.Remove(rkey);
+            if (!_golluxRewardRooms.TryGetValue(rkey, out var rewardWorld))
+            {
+                rewardWorld = _mobs.NewRoom(++_roomNumber);
+                rewardWorld.EnterMap(map);
+                _golluxRewardRooms[rkey] = rewardWorld;
+            }
+            return (rewardWorld, false, false); // reward map never triggers CallParty (players transition via BossLeaveEvent)
+        }
         if (!_mobs.IsBossBattleMap(map)) return (_mobs, false, false);
         if (map == GolluxData.HeadMap && joined == null)
         {

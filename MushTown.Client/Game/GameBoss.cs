@@ -207,12 +207,65 @@ public partial class MushTownGame
 
     private string? _golluxShotLabel; // optional dark-backed caption for T-20261223102907 P1 attack shots
 
-    // Shot helper for T-20261223102906 / T-20261223102907: stages Gollux phases and P1 attack shots on 863010600.
+    // Shot helper for T-20261223102906..09: stages Gollux phases, attacks, reward heart/drops, and Lucia coin shop.
     private void StageGolluxShot(string? shotPath)
     {
         _golluxShotLabel = null;
-        if (shotPath == null || _mapSession.Id != GolluxHeadMap) return;
+        if (shotPath == null) return;
         string name = Path.GetFileNameWithoutExtension(shotPath) ?? "";
+        if (_mapSession.Id == GolluxRewardMap && name.StartsWith("gollux-reward", StringComparison.Ordinal))
+        {
+            ClearMobs();
+            if (name == "gollux-reward-drops")
+            {
+                var done = LoadMob(GolluxData.RewardHeartDoneMob);
+                ApplySpawnFull(9102, GolluxData.RewardHeartDoneMob, GolluxData.RewardHeartX, GolluxData.RewardHeartY, done.MaxHp, done.MaxHp, false, "", 0);
+                if (_mobs.TryGetValue(9102, out var da)) { da.FadeIn = false; da.FadeAlpha = 1f; }
+                int uid = 9200;
+                int[] items = { 4310288, 4310288, 4310288, 4310288, 4310288, 1032222, 1132245, 2000005, 2433103 };
+                float startX = -120f;
+                for (int i = 0; i < items.Length; i++)
+                {
+                    int id = items[i];
+                    string bag = _items[id].Slot != null ? "equip" : id == ItemData.GolluxCoin ? "etc" : "use";
+                    ApplyDropSpawn(uid++, startX + i * 42f, 234f, GolluxData.RewardHeartX, GolluxData.RewardHeartY - 120f, bag, DropKind.Item, id, 1, 0, animate: false);
+                }
+                _golluxShotLabel = "Shattered Heart -> 9601463 (invincible=1) | Hard Drops: 4310288 x15-20, Earrings 1%, Belts 10/6/4%, Elixir, Medal";
+            }
+            else
+            {
+                var heart = LoadMob(GolluxData.RewardHeartMob);
+                ApplySpawnFull(9101, GolluxData.RewardHeartMob, GolluxData.RewardHeartX, GolluxData.RewardHeartY, heart.MaxHp, heart.MaxHp, false, "", 0);
+                if (_mobs.TryGetValue(9101, out var ha)) { ha.FadeIn = false; ha.FadeAlpha = 1f; }
+                _golluxShotLabel = "Gollux Reward (863010700): Corrupted Heart 9601461 (10M HP, fixedDamage=10M = 1-hit)";
+            }
+            _mover.X = -150;
+            _mover.Y = 234;
+            SnapCamera();
+            return;
+        }
+        if (_mapSession.Id == GolluxLobbyMap && name.StartsWith("lucia-shop", StringComparison.Ordinal))
+        {
+            if (Chara is { } chara)
+            {
+                Inventory.Ensure(chara);
+                int have = Inventory.Count(chara, "etc", ItemData.GolluxCoin);
+                if (have < 1234) Inventory.Add(chara, "etc", ItemData.GolluxCoin, 1234 - have);
+            }
+            OpenShop(GolluxData.LuciaNpc);
+            if (name == "lucia-shop-p2")
+            {
+                _shopScroll.SetLeft(0, _shopScroll.LeftMax(_shopStock.Count));
+                _golluxShotLabel = "Lucia (9390123) Coin Shop Page 2: Reinforced 450 / Superior 700 (No Purchase Limit)";
+            }
+            else
+            {
+                _shopScroll.SetLeft(0, 0);
+                _golluxShotLabel = "Lucia (9390123) Coin Shop Page 1: Cracked 100 / Solid 250 / Reinforced 450 (Currency: 4310288)";
+            }
+            return;
+        }
+        if (_mapSession.Id != GolluxHeadMap) return;
         if (!name.StartsWith("gollux-p", StringComparison.Ordinal) && !name.StartsWith("gollux-veil", StringComparison.Ordinal)) return;
         int phase = name.StartsWith("gollux-p3", StringComparison.Ordinal) ? 3
             : name.StartsWith("gollux-p2", StringComparison.Ordinal) ? 2

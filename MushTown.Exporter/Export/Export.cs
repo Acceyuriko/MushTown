@@ -51,6 +51,7 @@ public static partial class Export
             if (!ExportMob(baseRoot, str, mobId, outDir, saved, includeMeta: true, ui: ui)) return false;
         return ExportMobSkills(baseRoot, ZakumSpineIds.Concat(ZakumMobIds).Concat(GolluxMobIds), outDir)
             && ExportGolluxSkillArt(baseRoot, outDir, saved)
+            && ExportGolluxItems(baseRoot, str, outDir, saved)
             && ExportBossUi(ui, etc, str, outDir) && ExportBossParty(etc, ui, str, outDir, MapIds);
     }
 

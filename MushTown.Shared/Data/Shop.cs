@@ -25,6 +25,18 @@ public static class Shop
         return true;
     }
 
+    // Coin-exchange purchase using an ETC currency item (e.g. Gollux Coin 4310288), with no purchase limit.
+    public static bool BuyWithItem(CharaSlot chara, int id, int currencyItemId, long unitPrice, string tab, int count = 1,
+        IReadOnlyDictionary<int, ItemData>? items = null, Random? rng = null)
+    {
+        if (count <= 0 || unitPrice < 0) return false;
+        long total = unitPrice * count;
+        if (total > int.MaxValue || Inventory.Count(chara, "etc", currencyItemId) < total) return false;
+        if (!Inventory.Add(chara, tab, id, count, items, rng)) return false; // full bag: no charge
+        if (total > 0) Inventory.Remove(chara, "etc", currencyItemId, (int)total);
+        return true;
+    }
+
     // Buys a sold piece back: the same piece (same Uid, same enhancement) goes into the EQUIP bag, at the item price. A short purse or a full bag: no change.
     public static bool BuyBack(CharaSlot chara, EquipPiece piece, long price)
     {

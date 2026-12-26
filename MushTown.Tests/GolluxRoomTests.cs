@@ -117,4 +117,47 @@ public sealed class GolluxRoomTests
         a.SendState(Head, 0, 0, Net.ActStand, 0, false);
         Assert.IsTrue(WaitFor(() => RoomOf(server, a) != globalWorld && RoomOf(server, a) != room1));
     }
+
+    [TestMethod]
+    public void PartyEnteringRewardMap_DoesNotSendBossCall()
+    {
+        using var assets = new TempAssets();
+        assets.AddMap(Lobby);
+        assets.AddMap(Head, bossMobId: GolluxData.P1JawMob);
+        assets.AddMap(GolluxData.RewardMap);
+        assets.AddMob(GolluxData.P1JawMob, 75_000_000_000L, def: 1.5);
+        assets.AddMob(GolluxData.P2EyesMob, 75_000_000_000L, def: 1.5);
+        assets.AddMob(GolluxData.P3JewelMob, 15_000_000_000L, def: 1.5);
+        assets.AddMob(GolluxData.VeilstoneHardMob, 2_510_000L, def: 0.2, speed: 20);
+        assets.AddMob(GolluxData.RewardHeartMob, 10_000_000L, def: 0);
+
+        using var server = new GameServer(_ => { }, assets.Dir, 0);
+        server.Start();
+        using var leader = new NetClient(_ => { });
+        using var member = new NetClient(_ => { });
+        leader.Connect("127.0.0.1", server.Port);
+        member.Connect("127.0.0.1", server.Port);
+        Assert.IsTrue(WaitFor(() => leader.PlayerId > 0 && member.PlayerId > 0));
+
+        // Form a party with both members on HeadMap.
+        leader.SendPartyMake();
+        Assert.IsTrue(WaitFor(() => leader.TryTakeParty(out var p) && p.Members.Length == 1));
+        leader.SendPartyInvite(member.PlayerId);
+        Assert.IsTrue(WaitFor(() => member.TryTakePartyAsk(out _)));
+        member.SendPartyAnswer(true);
+        Assert.IsTrue(WaitFor(() => member.TryTakeParty(out var p) && p.Members.Length == 2));
+
+        leader.SendState(Head, 0, 0, Net.ActStand, 0, false);
+        Assert.IsTrue(WaitFor(() => RoomOf(server, leader).GolluxOf(Head) != null));
+        member.SendState(Head, 0, 0, Net.ActStand, 0, false);
+        var globalWorld = (MobWorld)typeof(GameServer).GetField("_mobs", Priv)!.GetValue(server)!;
+        Assert.IsTrue(WaitFor(() => RoomOf(server, member) != globalWorld));
+
+        // Drain any BossCall from Head entry, then move leader to RewardMap.
+        while (member.TryTakeBossCall(out _)) { }
+        leader.SendState(GolluxData.RewardMap, 0, 0, Net.ActStand, 0, false);
+        Assert.IsTrue(WaitFor(() => RoomOf(server, leader).MobsOn(GolluxData.RewardMap).Any(m => m.Mob == GolluxData.RewardHeartMob)));
+        Thread.Sleep(150);
+        Assert.IsFalse(member.TryTakeBossCall(out var call), $"reward map must not send BossCall, got map={call.Map}");
+    }
 }

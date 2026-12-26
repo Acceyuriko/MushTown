@@ -270,6 +270,8 @@ public static partial class Export
         data.HideHp = Flag(info, "hideHP");
         data.HideName = Flag(info, "hideName");
         data.FixedBodyAttackDamageR = Int(info, "fixedBodyAttackDamageR", 0);
+        data.FixedDamage = Long(info, "fixedDamage", 0);
+        data.Invincible = Flag(info, "invincible");
 
         if (info.Nodes["revive"] is { } reviveNode)
         {

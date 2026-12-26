@@ -368,6 +368,10 @@ public sealed class MobData
     public bool HideName { get; set; } // WZ info/hideName
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
     public int FixedBodyAttackDamageR { get; set; } // WZ info/fixedBodyAttackDamageR
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public long FixedDamage { get; set; } // WZ info/fixedDamage (e.g. Gollux reward heart 9601461)
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool Invincible { get; set; } // WZ info/invincible (e.g. purified reward heart 9601463)
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public List<int>? Revive { get; set; } // WZ info/revive/*
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
@@ -638,6 +642,7 @@ public sealed class ItemData
     public const int PowerElixir = 2000005;
     public const int EyeOfFire = 4001017; // ETC item: the Zakum Chaos entry sacrifice
     public const int WeeklyPowerCrystal = 4001928; // ETC item: Intense Power Crystal (Weekly), dropped by the Chaos Zakum body with its own sell price
+    public const int GolluxCoin = 4310288; // ETC item: Gollux Coin (Hard Gollux reward drop & Lucia 9390123 shop currency)
     // The dummy of the boss weapons not made yet (T-20261220213451): the warrior sword Zakum's Poisonic, exported with the name and text "未实现".
     public const int UnimplementedWeapon = 1302312;
     public const int Nodestone = 2439869; // Nodestone (Use): double-click gives 1 V point; every new character starts with SaveStore.NewCharaNodestones

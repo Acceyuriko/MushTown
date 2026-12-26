@@ -26,4 +26,8 @@ public sealed class DropItem
     public bool OtherJobs { get; set; }
     // Above 0: each player in the room rolls this row for himself, and each item sells for SplitPrice / the number of players (Intense Power Crystal).
     public long SplitPrice { get; set; }
+    // True: each player in the room rolls this row independently (e.g. Gollux Coin 4310288 × 15–20).
+    public bool PerPlayer { get; set; }
+    // True: roll Chance directly without multiplying by world/player drop rate (fixed-range boss currency drops like Gollux Coin 15–20).
+    public bool IgnoreDropRate { get; set; }
 }

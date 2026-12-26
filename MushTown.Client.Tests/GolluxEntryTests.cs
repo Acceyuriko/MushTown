@@ -54,12 +54,14 @@ public sealed class GolluxEntryTests
         foreach (string pn in new[] { "cx1_1", "cx2_1", "cx2_2", "cx3_1" })
             Assert.IsTrue(head.Portals.Any(p => p.Pn == pn && p.Tm == Head), $"missing hidden portal {pn}");
 
-        // Reward map 863010700 (raw data/art only; conflicting WZ tm=863000100 dropped)
+        // Reward map 863010700 (T-20261223102909 remaps out00 back to lobby 863010000:sp)
         TestGame.Call(game, "LoadMapData", Reward);
         var reward = MapData(game);
         Assert.AreEqual(Lobby, reward.Info.ReturnMap);
         Assert.AreEqual(Lobby, reward.Info.ForcedReturn);
-        Assert.IsFalse(reward.Portals.Any(p => p.Pn == "out00"), "unexported tm=863000100 portal dropped");
+        var rewardOut = reward.Portals.Single(p => p.Pn == "out00");
+        Assert.AreEqual(Lobby, rewardOut.Tm);
+        Assert.AreEqual("sp", rewardOut.Tn);
 
         // Mobs: Hard overrides for 9390600..602 + Veilstone + Corrupted/Purified Heart
         foreach (var (mobId, level, hp, def) in new[]

@@ -21,6 +21,7 @@ public partial class MushTownGame
     private GameObject _deathTown = null!, _deathExist = null!, _deathBanish = null!; // the three popups; SyncDeathPopup shows one
     private int _deathsAtDeath; // the boss room's death count as told when HP hit 0: the popup waits for the count of this death (int.MaxValue: none told, any count will do)
     private bool _bossLeaveDue; // the server sent us out of the boss room (BossLeaveEvent): done at the end of the frame's world step
+    private int _bossLeaveTargetMap; // 0 = lobby, >0 = reward map (e.g. Gollux 863010700)
 
     private void LoadDeathArt()
     {
@@ -95,12 +96,25 @@ public partial class MushTownGame
         LogEvent("you are back in the fight");
     }
 
-    // The server's word (BossLeaveEvent): the room's time is up, or no death count is left for it. A player lying dead stands up, then the way out is Amon's.
+    // The server's word (BossLeaveEvent): the room's time is up, no death count is left, or P3 cleared to the reward map.
     private void LeaveBossBattle()
     {
+        int target = _bossLeaveTargetMap;
         _bossLeaveDue = false;
+        _bossLeaveTargetMap = 0;
         if (_combat.Death.Dead) StandUp();
         _heldBy = 0; // the room sends him out: the arm does not keep him
+        if (target == GolluxRewardMap)
+        {
+            ResetGolluxReentry();
+            _mapSession.Local?.ResetMap(GolluxRewardMap); // solo reuses one MobWorld; respawn 9601461 cleanly for each run
+            _bossRoom = null;
+            _talkNpc = 0; _talkQuest = 0; _talkReward = 0; _talkPage = 0;
+            TravelTo(GolluxRewardMap);
+            SaveChara();
+            LogEvent("Gollux has been defeated! Break the heart in the Heart of the Giant.");
+            return;
+        }
         LeaveBossRoom();
         LogEvent("the boss room sent you back to the lobby");
     }

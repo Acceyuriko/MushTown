@@ -207,8 +207,30 @@ public sealed class MobWorld
             var st = _assets.Mob(life.MobId);
             fresh.Add(Plant(_uids.NextMob(), life.MobId, map, life.X, life.Cy, st));
         }
+        // Gollux reward map (863010700): spawn the one-hit Corrupted Heart (9601461) on the center altar once per room.
+        if (map == GolluxData.RewardMap && fresh.Count == 0)
+        {
+            var heartSt = _assets.Mob(GolluxData.RewardHeartMob);
+            var heart = Plant(_uids.NextMob(), GolluxData.RewardHeartMob, map, GolluxData.RewardHeartX, GolluxData.RewardHeartY, heartSt);
+            heart.Speed = 0;
+            heart.Rooted = true;
+            heart.FacingRight = false;
+            fresh.Add(heart);
+        }
         foreach (var m in fresh) AddMob(m);
         _maps.MarkSpawned(map);
+    }
+
+    // Clears a map's live mobs, drops, graves, and spawned flag so the next EnterMap spawns fresh (e.g. solo second Gollux reward run).
+    public void ResetMap(int map)
+    {
+        foreach (var m in _lives.Where(m => m.Map == map).ToList())
+            RemoveFightMob(m);
+        foreach (var d in _drops.Live<GroundDrop>().Where(d => d.Map == map).ToList())
+            _drops.Remove(d);
+        foreach (var g in _graves.Live<Grave>().Where(g => g.Map == map).ToList())
+            _graves.Remove(g);
+        _maps.ClearSpawned(map);
     }
 
     // One fresh body at the spawn feet (first plant and respawns share it).
@@ -239,7 +261,10 @@ public sealed class MobWorld
             Boss = st.Boss,
             Flies = st.Flies,
             TouchBox = st.TouchBox,
-            Harmless = !st.BodyAttack
+            Harmless = !st.BodyAttack,
+            FixedDamage = st.FixedDamage,
+            Invincible = st.Invincible,
+            Untouchable = st.Invincible,
         };
         if (st.Boxes is { } boxes) m.Pose = new MobPose(boxes.Data, boxes.Rig);
         m.SeedWander(uid);
@@ -1995,11 +2020,35 @@ public sealed class MobWorld
                     ClearGolluxVeilstones(g);
                     if (_rooms.TryGetValue(m.Map, out var room)) room.LeftMs = BossRoomState.ClearedMs;
                     Events.Raise(RoomState(m.Map));
+                    // P3 Jewel cleared: send players on 863010600 directly to the reward map 863010700.
+                    var recipients = _tickPlayers.Where(p => p.map == m.Map).Select(p => p.id)
+                        .Concat(Players.Snapshot().Where(p => p.map == m.Map).Select(p => p.id))
+                        .Distinct().ToList();
+                    if (recipients.Count == 0 && attacker >= 0) recipients.Add(attacker);
+                    foreach (int pid in recipients)
+                        Events.Raise(new BossLeaveEvent(m.Map, pid, GolluxData.RewardMap));
                 }
                 return;
             }
             if (g.VeilstoneUids.Remove(m.Uid)) return; // no grave, no respawn
         }
+        if (m.MobId == GolluxData.RewardHeartMob)
+        {
+            // Corrupted Heart (9601461): no grave, revive invincible purified heart (9601463) and burst Hard rewards.
+            int reviveId = _assets.Mob(m.MobId).Revive is > 0 and var r ? r : GolluxData.RewardHeartDoneMob;
+            var done = Plant(_uids.NextMob(), reviveId, m.Map, m.X, m.Y, _assets.Mob(reviveId));
+            done.Speed = 0;
+            done.Rooted = true;
+            done.Untouchable = true;
+            done.Harmless = true;
+            done.Invincible = true;
+            done.FacingRight = m.FacingRight;
+            AddMob(done);
+            FightSpawn(done, done.FacingRight);
+            DropKill(m, rng, attacker, build);
+            return;
+        }
+        if (m.MobId == GolluxData.RewardHeartDoneMob) return;
         int ms = m.Boss ? BossRespawnMs : RespawnMs;
         _graves.Add(new Grave { Map = m.Map, Mob = m.MobId, X = m.HomeX, Y = m.HomeY, MsLeft = ms, Due = GraveReplants });
         DropKill(m, rng, attacker, build);

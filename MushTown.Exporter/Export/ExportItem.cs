@@ -9,7 +9,16 @@ public static partial class Export
 {
     private static readonly int[] PotionIds = ExportList.Load("potions");
     private static readonly int[] VStoneIds = ExportList.Load("vstones");
-    private static readonly int[] EtcItemIds = { ItemData.EyeOfFire, ItemData.WeeklyPowerCrystal };
+    private static readonly int[] EtcItemIds = { ItemData.EyeOfFire, ItemData.WeeklyPowerCrystal, ItemData.GolluxCoin };
+
+    // Gollux accessories (Cracked, Solid, Reinforced, Superior): exported as icon-only gear defs (Ri/Pe/Ae/Be).
+    private static readonly int[] GolluxItemIds =
+    {
+        1032220, 1113072, 1122264, 1132243,
+        1032221, 1113073, 1122265, 1132244,
+        1032222, 1113074, 1122266, 1132245,
+        1032223, 1113075, 1122267, 1132246,
+    };
     private static readonly Dictionary<int, int> HonorMedals = ExportList.LoadHonor();
 
     // One gear row: the img path, the beginner doll part it replaces (null =
@@ -52,6 +61,23 @@ public static partial class Export
         new GearRow(@"Ring\01112134.img", null, false),
         new GearRow(@"Ring\01112135.img", null, false),
         new GearRow(@"Ring\01112162.img", null, false),
+        // Gollux accessories (T-20261223102909): Cracked, Solid, Reinforced, Superior (set bonuses deferred to T-20261223102910).
+        new GearRow(@"Accessory\01032220.img", null, false),
+        new GearRow(@"Ring\01113072.img", null, false),
+        new GearRow(@"Accessory\01122264.img", null, false),
+        new GearRow(@"Accessory\01132243.img", null, false),
+        new GearRow(@"Accessory\01032221.img", null, false),
+        new GearRow(@"Ring\01113073.img", null, false),
+        new GearRow(@"Accessory\01122265.img", null, false),
+        new GearRow(@"Accessory\01132244.img", null, false),
+        new GearRow(@"Accessory\01032222.img", null, false),
+        new GearRow(@"Ring\01113074.img", null, false),
+        new GearRow(@"Accessory\01122266.img", null, false),
+        new GearRow(@"Accessory\01132245.img", null, false),
+        new GearRow(@"Accessory\01032223.img", null, false),
+        new GearRow(@"Ring\01113075.img", null, false),
+        new GearRow(@"Accessory\01122267.img", null, false),
+        new GearRow(@"Accessory\01132246.img", null, false),
         // Transparent fashion occupies the cash slot without drawing a layer.
         new GearRow(@"Cap\01002186.img", null, false),
         new GearRow(@"Accessory\01012057.img", null, false),
@@ -1376,10 +1402,11 @@ public static partial class Export
 
     // The ETC items below (today only Eye of Fire): name and description are
     // the Etc string nodes, the icon the info/icon canvas.
-    private static bool ExportEtcItems(WzRoot item, WzRoot str, string outDir)
+    private static bool ExportEtcItems(WzRoot item, WzRoot str, string outDir, HashSet<int>? onlyIds = null)
     {
         foreach (int id in EtcItemIds)
         {
+            if (onlyIds != null && !onlyIds.Contains(id)) continue;
             string key = id.ToString("D8");
             string path = $"Etc/{key[..4]}.img/{key}";
             var info = item.Find($"{path}/info");
@@ -1648,12 +1675,24 @@ public static partial class Export
         return (def, images);
     }
 
-    private static List<EquipExport>? ReadEquips(WzRoot chara, WzRoot str, WzRoot baseRoot, WzRoot effectRoot)
+    private static bool ExportGolluxItems(WzRoot baseRoot, WzRoot str, string outDir, HashSet<string> saved)
+    {
+        var chara = WzRoot.LoadCategory(ExporterPaths.DataDir, "Character");
+        var item = WzRoot.LoadCategory(ExporterPaths.DataDir, "Item");
+        var effect = WzRoot.LoadCategory(ExporterPaths.DataDir, "Effect");
+        var onlyEquips = new HashSet<int>(GolluxItemIds);
+        var equips = ReadEquips(chara, str, baseRoot, effect, onlyEquips);
+        if (equips == null || !WriteEquips(equips, chara, outDir, saved)) return false;
+        return ExportEtcItems(item, str, outDir, new HashSet<int> { ItemData.GolluxCoin });
+    }
+
+    private static List<EquipExport>? ReadEquips(WzRoot chara, WzRoot str, WzRoot baseRoot, WzRoot effectRoot, HashSet<int>? onlyIds = null)
     {
         var defs = new List<EquipExport>();
         foreach (GearRow row in Gears)
         {
             int id = int.Parse(ImgId(row.gear));
+            if (onlyIds != null && !onlyIds.Contains(id)) continue;
             var info = chara.Find($@"{row.gear}\info");
             if (info == null)
             {
@@ -1664,7 +1703,7 @@ public static partial class Export
             {
                 // Demo icon rows only need the icon; their combat stats are
                 // not part of the v1 gear model.
-                if (c.Text.StartsWith("inc") && c.Text is not ("incPAD" or "incPDD" or "incSTR" or "incDEX" or "incMHP" or "incMMP" or "incINT" or "incLUK" or "incMAD" or "incMDD" or "incACC" or "incEVA" or "incSpeed" or "incJump" or "incARC" or "incAUT" or "incMHPr" or "incMMPr") &&
+                if (c.Text.StartsWith("inc") && c.Text is not ("incPAD" or "incPDD" or "incSTR" or "incDEX" or "incMHP" or "incMMP" or "incINT" or "incLUK" or "incMAD" or "incMDD" or "incACC" or "incEVA" or "incSpeed" or "incJump" or "incARC" or "incAUT" or "incMHPr" or "incMMPr" or "incCraft") &&
                     !ItemData.DemoSlotGear.Contains(id))
                 {
                     Console.WriteLine($"equip {id} has unsupported stat {c.Text}");

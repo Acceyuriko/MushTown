@@ -130,7 +130,7 @@ public partial class MushTownGame
             {
                 if (!EquipSlots.KnownSlots.Contains(item.Slot))
                     throw new InvalidDataException($"equip {id} has a bad slot");
-                if (item.Slot == "Ri" && item.NameTag == 0 && item.ChatBalloon == 0) // a chat ring changes the balloon, not the plate
+                if (item.Slot == "Ri" && item.Cash && item.NameTag == 0 && item.ChatBalloon == 0) // cash rings need a plate or balloon; ordinary equip rings (e.g. Gollux) have neither
                     throw new InvalidDataException($"equip {id} has no nametag");
                 if (ItemData.BeginnerImgs.ContainsKey(item.Slot) && !item.HasArt &&
                     item is not { ItemId: ItemData.TransparentShoes, Slot: "So", Cash: true } &&
@@ -179,6 +179,8 @@ public partial class MushTownGame
             var shop = LoadJson<ShopData>(f);
             if (shop.Npc == 0)
                 throw new InvalidDataException($"shop {f} has no keeper");
+            if (shop.CurrencyItemId > 0 && !_items.ContainsKey(shop.CurrencyItemId))
+                throw new InvalidDataException($"shop {shop.Npc} uses currency {shop.CurrencyItemId} with no exported def");
             foreach (int id in shop.Stock) // the buy rows index defs by stock id: a missing def fails here
                 if (!_items.ContainsKey(id))
                     throw new InvalidDataException($"shop {shop.Npc} stocks {id} with no exported def");

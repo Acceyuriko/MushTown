@@ -18,22 +18,26 @@ public sealed class DropTable : Component
     {
         jobs ??= Array.Empty<int>();
         var list = new List<(int kind, int id, int count, long amount)>();
-        long span = Def.MesoMax - Def.MesoMin + 1;
-        long amount = Def.MesoMin + (span <= int.MaxValue
-            ? rng.Next((int)span)
-            : rng.NextInt64(span));
-        list.Add((DropKind.Mesos, 0, 1, RewardStats.Amount(amount * mesoFactor)));
+        if (Def.MesoMax > 0)
+        {
+            long span = Def.MesoMax - Def.MesoMin + 1;
+            long amount = Def.MesoMin + (span <= int.MaxValue
+                ? rng.Next((int)span)
+                : rng.NextInt64(span));
+            list.Add((DropKind.Mesos, 0, 1, RewardStats.Amount(amount * mesoFactor)));
+        }
         foreach (var d in Def.Items)
         {
             if (d.Job != 0 && !jobs.Contains(d.Job)) continue;
             if (d.OtherJobs && !jobs.Any(job => job != 0 && Def.Items.All(row => row.Job != job))) continue; // job 0 = no build from that player
-            int players = d.SplitPrice > 0 ? jobs.Count : 1;
+            int players = d.SplitPrice > 0 ? jobs.Count : d.PerPlayer ? Math.Max(1, jobs.Count) : 1;
             for (int player = 0; player < players; player++)
             {
                 long price = d.SplitPrice > 0 ? d.SplitPrice / jobs.Count : 0;
                 // Every item's drop follows Copies (T-20261221002830; the user's rule of 2026-12-19). A paid drop rolls its Times
                 // range like any other.
-                int pays = Copies((decimal)d.Chance * (decimal)dropFactor, rng);
+                decimal effChance = d.IgnoreDropRate ? (decimal)d.Chance : (decimal)d.Chance * (decimal)dropFactor;
+                int pays = Copies(effChance, rng);
                 for (int n = 0; n < pays; n++)
                 {
                     int times = d.TimesMax > d.Times ? rng.Next(d.Times, d.TimesMax + 1) : d.Times; // no random number is spent on a row with a fixed number of drops

@@ -164,29 +164,38 @@ public sealed class HitPipeline
         foreach (var f in frames)
         {
             var m = f.M;
-            // The hyper passives of the skill (SkillBoost): damR joins the damage % (a tick too: the DoT is the skill's damage) and ignoreMobpdpR the DEF ignored by this skill.
-            double extraDmg = (a.Magic ? f.WeaknessPct + build.MagicDmgPct : 0) + f.MarkDmg + (m.Boss ? 0 : a.NormalPct) + (f.Burning ? build.Passive(StatusDamage.Pct) : 0) + SkillBoost.Get(build, a.Skill, SkillBoost.DamR);
-            // The boost nodes of the skill (SkillBoost.Node: made from the node levels by BoostSkill.Expand at the cast): final damage is its own factor with the other final damage sources (a tick takes the DoT number, a direct
-            // tick (Ignite's wall) the hit's), DEF ignored is one more factor with the skill's own (CombineIedPct: every source multiplies), crit rate points join the build's (a direct tick crits).
-            double extraFinal = FinalBonus(FinalBonus(FinalBonus(FinalBonus(drain, f.Burning ? build.DotFinalPct : 0), a.FinalPctOf?.Invoke(m) ?? 0), SkillBoost.GetNode(build, a.Skill, a.Tick && !a.Direct ? SkillBoost.DamRFinalDot : SkillBoost.DamRFinal)), toggled);
-            if (FinalRatio != 1) extraFinal = FinalBonus(extraFinal, (FinalRatio - 1) * 100); // --final-ratio: one more final damage factor, off when 1
-            var step2 = DamageChain.Prepare(build, m.Def, m.Level, m.ElemAttr, a.Element, a.Pct, m.Boss, extraDmg, extraFinal,
-                DamageChain.CombineIedPct(f.MarkIed, a.IedPct, SkillBoost.Get(build, a.Skill, SkillBoost.IgnoreMobpdpR), SkillBoost.GetNode(build, a.Skill, SkillBoost.IgnoreMobpdpR)), SkillBoost.GetNode(build, a.Skill, SkillBoost.Cr),
-                barrierArc: _barrierArc(a.Map), playerArc: build.Arc);
-            Step2Count++;
-            // 3. each segment: the dice only (a tick has no crit roll, 1.0 never crits, unless it is a direct tick)
+            if (m.Invincible) continue; // WZ info/invincible (e.g. purified Gollux heart 9601463): immune to all hits and statuses
+            // WZ info/fixedDamage (e.g. Gollux reward heart 9601461): each direct hit deals exactly FixedDamage, ignoring defense/crit/HardSkin.
             var rolls = new List<(long damage, bool crit)>();
-            for (int i = 0; i < a.Segments; i++)
+            if (m.FixedDamage > 0)
             {
-                double roll = a.Rng.NextDouble();
-                double crit = a.Tick && !a.Direct ? 1.0 : a.Rng.NextDouble();
-                var result = DamageChain.Roll(step2, roll, crit);
-                bool isCrit = result.CritMultiplier > 1.0;
-                long dmg = result.TotalDamage;
-                // Gollux P3 142/8 HARDSKIN (未核实倍率): reduce non-critical hits while active.
-                if (!isCrit && m.Statuses.Has(MobStatusKind.HardSkin))
-                    dmg = Math.Max(1L, (long)(dmg * GolluxData.HardSkinNonCritFactor));
-                rolls.Add((dmg, isCrit));
+                for (int i = 0; i < a.Segments; i++) rolls.Add((m.FixedDamage, false));
+            }
+            else
+            {
+                // The hyper passives of the skill (SkillBoost): damR joins the damage % (a tick too: the DoT is the skill's damage) and ignoreMobpdpR the DEF ignored by this skill.
+                double extraDmg = (a.Magic ? f.WeaknessPct + build.MagicDmgPct : 0) + f.MarkDmg + (m.Boss ? 0 : a.NormalPct) + (f.Burning ? build.Passive(StatusDamage.Pct) : 0) + SkillBoost.Get(build, a.Skill, SkillBoost.DamR);
+                // The boost nodes of the skill (SkillBoost.Node: made from the node levels by BoostSkill.Expand at the cast): final damage is its own factor with the other final damage sources (a tick takes the DoT number, a direct
+                // tick (Ignite's wall) the hit's), DEF ignored is one more factor with the skill's own (CombineIedPct: every source multiplies), crit rate points join the build's (a direct tick crits).
+                double extraFinal = FinalBonus(FinalBonus(FinalBonus(FinalBonus(drain, f.Burning ? build.DotFinalPct : 0), a.FinalPctOf?.Invoke(m) ?? 0), SkillBoost.GetNode(build, a.Skill, a.Tick && !a.Direct ? SkillBoost.DamRFinalDot : SkillBoost.DamRFinal)), toggled);
+                if (FinalRatio != 1) extraFinal = FinalBonus(extraFinal, (FinalRatio - 1) * 100); // --final-ratio: one more final damage factor, off when 1
+                var step2 = DamageChain.Prepare(build, m.Def, m.Level, m.ElemAttr, a.Element, a.Pct, m.Boss, extraDmg, extraFinal,
+                    DamageChain.CombineIedPct(f.MarkIed, a.IedPct, SkillBoost.Get(build, a.Skill, SkillBoost.IgnoreMobpdpR), SkillBoost.GetNode(build, a.Skill, SkillBoost.IgnoreMobpdpR)), SkillBoost.GetNode(build, a.Skill, SkillBoost.Cr),
+                    barrierArc: _barrierArc(a.Map), playerArc: build.Arc);
+                Step2Count++;
+                // 3. each segment: the dice only (a tick has no crit roll, 1.0 never crits, unless it is a direct tick)
+                for (int i = 0; i < a.Segments; i++)
+                {
+                    double roll = a.Rng.NextDouble();
+                    double crit = a.Tick && !a.Direct ? 1.0 : a.Rng.NextDouble();
+                    var result = DamageChain.Roll(step2, roll, crit);
+                    bool isCrit = result.CritMultiplier > 1.0;
+                    long dmg = result.TotalDamage;
+                    // Gollux P3 142/8 HARDSKIN (未核实倍率): reduce non-critical hits while active.
+                    if (!isCrit && m.Statuses.Has(MobStatusKind.HardSkin))
+                        dmg = Math.Max(1L, (long)(dmg * GolluxData.HardSkinNonCritFactor));
+                    rolls.Add((dmg, isCrit));
+                }
             }
             // 4. the total
             long total = rolls.Sum(r => r.damage);
