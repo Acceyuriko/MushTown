@@ -28,9 +28,14 @@ internal sealed class MapSession : Component
     private List<FootholdItem>? _platformFootholds;
     private List<ObjItem>? _platformObjs;
     private bool _platformsShown; // the captured segments are in the live lists right now (from the file: true until Commit hides them)
+    private List<FootholdItem>? _golluxFootholds; // all layer-5 dynamic footholds on 863010600
+    private List<ObjItem>? _golluxObjs;           // matching layer-5 dynamic platform objs on 863010600
+    private int _golluxPhase = 1;                 // 1: ground only, 2: +left/right (-264), 3: +top (-446)
 
     // Every obj of the map, the hidden side platforms too: their pictures load with the map, a game draws nothing that is not loaded.
-    internal IEnumerable<ObjItem> AllObjs => _platformObjs == null ? Map.Objs : Map.Objs.Concat(_platformObjs);
+    internal IEnumerable<ObjItem> AllObjs => _platformObjs != null ? Map.Objs.Concat(_platformObjs)
+        : _golluxObjs != null ? Map.Objs.Concat(_golluxObjs).Distinct()
+        : Map.Objs;
 
     // The checked map takes the place of the old one all at once: a bad map threw in MapLoader before this runs.
     internal void Commit(MapLoader.LoadedMap loaded, int mapId, GameObject world, PlayerMover mover, Func<int, LifeStand> standOf)
@@ -42,12 +47,21 @@ internal sealed class MapSession : Component
         _platformFootholds = null;
         _platformObjs = null;
         _platformsShown = false;
+        _golluxFootholds = null;
+        _golluxObjs = null;
+        _golluxPhase = 1;
         if (mapId == ZakumPlatforms.Map)
         {
             _platformFootholds = map.Footholds.Where(f => f.Layer == ZakumPlatforms.Layer).ToList();
             _platformObjs = map.Objs.Where(o => o.Layer == ZakumPlatforms.Layer && o.Image.Contains("foothold/")).ToList();
             _platformsShown = true; // they came from the file standing
             SetPlatforms(false); // normally there are no side platforms (user decision): hidden until the fight brings them
+        }
+        else if (mapId == GolluxData.HeadMap)
+        {
+            _golluxFootholds = map.Footholds.Where(f => !GolluxData.FootholdEnabledForPhase(f, 1)).ToList();
+            _golluxObjs = map.Objs.Where(o => !GolluxData.ObjEnabledForPhase(o, 1)).ToList();
+            SetGolluxPhase(1);
         }
         Layers = loaded.Layers;
         // The platforms were just hidden (above): a spawn ground that stood on
@@ -114,7 +128,30 @@ internal sealed class MapSession : Component
     // Is this segment one of the captured platforms? (Reference equality: the
     // mover's Ground is the very object the file loaded.)
     internal bool IsPlatformSegment(FootholdItem segment) =>
-        _platformFootholds != null && _platformFootholds.Contains(segment);
+        (_platformFootholds != null && _platformFootholds.Contains(segment))
+        || (_golluxFootholds != null && _golluxFootholds.Contains(segment) && !GolluxData.FootholdEnabledForPhase(segment, _golluxPhase));
+
+    // Dynamically enable/disable Gollux P2/P3 platforms and their art objs.
+    internal void SetGolluxPhase(int phase)
+    {
+        if (_golluxFootholds == null || _golluxObjs == null) return;
+        _golluxPhase = phase;
+        foreach (var fh in _golluxFootholds)
+        {
+            bool enabled = GolluxData.FootholdEnabledForPhase(fh, phase);
+            if (enabled && !Map.Footholds.Contains(fh)) Map.Footholds.Add(fh);
+            else if (!enabled) Map.Footholds.Remove(fh);
+        }
+        foreach (var obj in _golluxObjs)
+        {
+            bool enabled = GolluxData.ObjEnabledForPhase(obj, phase);
+            if (enabled && !Map.Objs.Contains(obj)) Map.Objs.Add(obj);
+            else if (!enabled) Map.Objs.Remove(obj);
+        }
+    }
+
+    // Reuse an existing local MobWorld (for Gollux out00 re-entry when stacks == 0).
+    internal void RestoreLocal(MobWorld world) => Local = world;
 
     // Test only: a map without the loader (its map file and art are not read). What a test does not pass stays as it was.
     internal void StandUp(int mapId, MapData? map = null, FootholdItem? spawnGround = null)

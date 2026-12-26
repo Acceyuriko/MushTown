@@ -68,9 +68,9 @@ public partial class MushTownGame
     private void ApplyFixedHurt(FixedHurtEvent e)
     {
         var chara = _save?.Slots[_slot];
-        if (chara == null || e.Map != _mapSession.Id || _combat.Death.Dead || _combat.Fighter.Invincible) return;
+        if (chara == null || e.Map != _mapSession.Id || _combat.Death.Dead || (_combat.Fighter.Invincible && !e.IgnoreInvincible)) return;
         bool normal = e.NormalMob != 0;
-        if (normal && _combat.Hurt.Invincible) return;
+        if (normal && _combat.Hurt.Invincible && !e.IgnoreInvincible) return;
         if (e.Pct > 0)
         {
             long damage = MaxHpNow() * e.Pct / 100;

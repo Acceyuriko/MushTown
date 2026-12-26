@@ -332,6 +332,8 @@ public static partial class Export
             return null;
         }
         map.Info.BossMobId = Int(info, "bossMobID", 0);
+        // Gollux head (863010600) has no WZ info/bossMobID; set P1 Jaw (9390600) as the battle map's boss marker.
+        if (mapId == GolluxHeadMap) map.Info.BossMobId = GolluxData.P1JawMob;
         map.Info.FieldType = Int(info, "fieldType", 0);
         map.Info.ForcedReturn = Int(info, "forcedReturn", 0);
         map.Info.ReviveCurFieldOfNoTransfer = Flag(info, "ReviveCurFieldOfNoTransfer");
@@ -457,29 +459,37 @@ public static partial class Export
             foreach (Wz_Node p in portalNode.Nodes)
             {
                 int tm = Int(p, "tm");
+                string pn = Str(p, "pn");
+                string tn = Str(p, "tn");
+                // Gollux head's out00 (script=giantBossPortal) returns to the lobby 863010000 for temporary exit / re-entry.
+                if (mapId == GolluxHeadMap && pn == "out00")
+                {
+                    tm = GolluxLobbyMap;
+                    tn = "sp";
+                }
                 // The soft failures: a door to a map we do not export, or to a portal of this same map that
                 // the WZ lacks (450001000 PH00 -> PH01), is dropped so no dead door stays. Any other
                 // bad link still fails in VerifyLinks.
                 if (tm != PortalRules.NoTarget && !MapIds.Contains(tm))
                 {
-                    Console.WriteLine($"map {mapId} portal {Str(p, "pn")}: target map {tm} is not exported, portal dropped");
+                    Console.WriteLine($"map {mapId} portal {pn}: target map {tm} is not exported, portal dropped");
                     continue;
                 }
-                if (tm == mapId && !portalNode.Nodes.Cast<Wz_Node>().Any(q => Str(q, "pn") == Str(p, "tn")))
+                if (tm == mapId && !portalNode.Nodes.Cast<Wz_Node>().Any(q => Str(q, "pn") == tn))
                 {
-                    Console.WriteLine($"map {mapId} portal {Str(p, "pn")}: target portal '{Str(p, "tn")}' is not on this map, portal dropped");
+                    Console.WriteLine($"map {mapId} portal {pn}: target portal '{tn}' is not on this map, portal dropped");
                     continue;
                 }
                 var item = new PortalItem
                 {
-                    Pn = Str(p, "pn"),
+                    Pn = pn,
                     Pt = Int(p, "pt"),
                     X = Int(p, "x"),
                     Y = Int(p, "y"),
                     Tm = tm,
-                    Tn = Str(p, "tn"),
-                    Return = (mapId == ZakumEntryMap && Str(p, "pn") == "west00")
-                        || (mapId == GolluxLobbyMap && Str(p, "pn") == "out00")
+                    Tn = tn,
+                    Return = (mapId == ZakumEntryMap && pn == "west00")
+                        || (mapId == GolluxLobbyMap && pn == "out00")
                 };
                 if ((item.Return || item.Tm != PortalRules.NoTarget) && !ExportPortalArt(root, mapId, p, item, outDir, saved))
                     return null;

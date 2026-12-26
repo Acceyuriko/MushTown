@@ -8,6 +8,8 @@ public sealed class BossRoomState
     public const int ClearedMs = 5 * 60 * 1000; // the time left once the body has died (practice mode video; sending everyone out at its end is the user's decision)
     public const int StartDeaths = 5;
 
-    public int LeftMs { get; set; } = TimeLimitMs;
+    public int LeftMs { get; set; }
     public Dictionary<int, int> Deaths { get; } = new(); // player id -> his deaths left
+
+    public BossRoomState(int timeLimitMs = TimeLimitMs) => LeftMs = timeLimitMs;
 }

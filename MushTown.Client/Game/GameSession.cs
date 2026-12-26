@@ -187,6 +187,7 @@ public partial class MushTownGame
         _mapSession.StopLocal();
         _mapSession.SetPlatforms(false); // the flame dies with the session; the map stays loaded and is not reloaded on the next entry
         _bossRoom = null; // the boss room dies with the session
+        ResetGolluxReentry();
         _bossPreload.Cancel();
         _localCashDrops.Clear();
         ClearMobs();

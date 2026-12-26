@@ -522,6 +522,7 @@ public partial class MushTownGame
         var bossBar = new GameObject { NoHit = true };
         bossBar.Add(new BossBar(FindBoss));
         bossBar.Add(new BossRoomBoxes(() => _bossRoomNumbers));
+        bossBar.Add(new Invoke(DrawGolluxHud));
         bossBar.Add(new FloatNotice(CurrentNotice));
         _uiScene.Add(bossBar);
         _uiScene.Add(BuildQuickMenu()); // the quick menu icon row: the top of the HUD band, so the clicks land there
@@ -573,6 +574,23 @@ public partial class MushTownGame
                 : "bossbar: FindBoss picked none");
         }
         return found;
+    }
+
+    // Gollux battle map status pill (stacks 0..5 + P3 90s jewel countdown). Drawn only on 863010600 during phases 1..3.
+    private void DrawGolluxHud(UiGfx gfx)
+    {
+        if (_mapSession.Id != GolluxData.HeadMap || _bossStage is < 1 or > 3) return;
+        string text = _bossStage == 3
+            ? $"Veilstone Stacks: {_bossStacks}/{GolluxData.MaxStacks}   |   Jewel Timer: {Math.Max(0, (_bossPhaseLeftMs + 999) / 1000)}s"
+            : $"Veilstone Stacks: {_bossStacks}/{GolluxData.MaxStacks}" + (_bossStacks > 0 ? "  (No Re-entry)" : "");
+        var tex = gfx.Ui.GetSized(text, 14);
+        int padX = 14, padY = 5;
+        int w = tex.Width + padX * 2, h = tex.Height + padY * 2;
+        int x = (GameWidth - w) / 2, y = 92; // BossDeath/BossTimer sit at y=30, h=56 (bottom=86)
+        gfx.Sb.Draw(gfx.Pixel, new Rectangle(x, y, w, h), new Color(16, 18, 26, 210));
+        Color accent = _bossStacks >= 4 || (_bossStage == 3 && _bossPhaseLeftMs <= 15_000) ? new Color(255, 110, 110) : new Color(255, 224, 102);
+        gfx.Sb.Draw(gfx.Pixel, new Rectangle(x, y + h - 2, w, 2), accent);
+        gfx.Sb.Draw(tex, new Vector2(x + padX, y + padY), accent);
     }
 
     // The HP/MP bars chase the live share instead of jumping: a simple

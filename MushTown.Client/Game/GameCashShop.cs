@@ -84,6 +84,7 @@ public partial class MushTownGame
             StartLocalWorld();
         }
         TickLocalWorld(dtMs, withPlayer: false);
+        TickSavedGollux(dtMs);
         _uiScene.Update(dt);
         _cashShopWindow.UpdatePreview(dtMs);
         base.Update(gameTime);

@@ -87,10 +87,10 @@ public static class Net
     // that time). Count 0 = all taken back, sent once.
     // warp counts the owner's teleports of his pets (a new map, a respawn): the other end puts the pets beside him with the burst when it changes.
     public const byte PetState = 61;
-    public const byte BossState = 62; // server -> client: int map, int mobId, byte stage (0 = no fight on the map, else the boss body's phase 1/2/3), int leftMs, byte deaths (see BossStateEvent)
+    public const byte BossState = 62; // server -> client: int map, int mobId, byte stage (0 = no fight on the map, else the boss body's phase 1/2/3), int leftMs, byte deaths, byte stacks, int phaseLeftMs (see BossStateEvent)
     public const byte BossPlatforms = 64; // server -> client (everyone): int map, byte shown (1 = the Zakum side platforms stand, 0 = they are gone: see BossPlatformsEvent)
     public const byte MobAction = 65; // server -> client (everyone): int uid, string action (that mob plays that action once: see MobActionEvent)
-    public const byte FixedHurt = 66; // server -> client (the one hit): int map, byte pct, bool stun, byte status, int normalMob (an attack takes pct % of the max HP: see FixedHurtEvent)
+    public const byte FixedHurt = 66; // server -> client (the one hit): int map, byte pct, bool stun, byte status, int normalMob, bool ignoreInvincible (an attack takes pct % of the max HP: see FixedHurtEvent)
     public const byte BossLeave = 67; // server -> client (the one sent out): int map (leave that boss battle map for its lobby: see BossLeaveEvent)
     public const byte AreaWarning = 68; // server -> client (everyone): int uid, string action, float x, float y (the picture that mob's action shows on the ground: see AreaWarningEvent)
     public const byte Grab = 69; // server -> client (the one grabbed or let go): int map, int armUid (0 = let go: see GrabEvent)
@@ -696,7 +696,7 @@ public readonly record struct MobDotEvent(int Uid, int Skill, bool On) : IWorldE
 // The client turns the stage into the body's look (Spine page, and at stage 3 the gone arms). LeftMs is the room's time left and Deaths the receiver's own death
 // count: each client gets its own copy (MobWorld.StateFor), an event still in the world carries 0 for both. Sent when a client enters the map, when the fight
 // starts, when a phase clicks over, when it ends, and each time the room's time passes a whole second.
-public readonly record struct BossStateEvent(int Map, int MobId, int Stage, int LeftMs = 0, int Deaths = 0) : IWorldEvent
+public readonly record struct BossStateEvent(int Map, int MobId, int Stage, int LeftMs = 0, int Deaths = 0, int Stacks = 0, int PhaseLeftMs = 0) : IWorldEvent
 {
     byte IWorldEvent.Type => Net.BossState;
 
@@ -709,9 +709,11 @@ public readonly record struct BossStateEvent(int Map, int MobId, int Stage, int 
         w.Write((byte)Stage);
         w.Write(LeftMs);
         w.Write((byte)Deaths);
+        w.Write((byte)Stacks);
+        w.Write(PhaseLeftMs);
     }
 
-    public static BossStateEvent Decode(BinaryReader r) => new(r.ReadInt32(), r.ReadInt32(), r.ReadByte(), r.ReadInt32(), r.ReadByte());
+    public static BossStateEvent Decode(BinaryReader r) => new(r.ReadInt32(), r.ReadInt32(), r.ReadByte(), r.ReadInt32(), r.ReadByte(), r.ReadByte(), r.ReadInt32());
 }
 
 // The six side platforms of the Chaos Zakum map (18 foothold segments + their objs)
@@ -810,7 +812,7 @@ public readonly record struct GrabEvent(int Map, int ArmUid, int Owner = 0) : IW
 // explosion, which also stuns him and has its own hit picture (T-20261222220536). Status: the abnormal status a summon's attack puts on him (T-20261222220539;
 // Pct 0: the status alone). NormalMob: a normal attack of this mob (0: a boss attack or a skill) - the second after a hit blocks it, it starts one, and its hit
 // picture plays. Owner is that player (not on the wire).
-public readonly record struct FixedHurtEvent(int Map, int Pct, int Owner = 0, bool Stun = false, PlayerStatus? Status = null, int NormalMob = 0) : IWorldEvent
+public readonly record struct FixedHurtEvent(int Map, int Pct, int Owner = 0, bool Stun = false, PlayerStatus? Status = null, int NormalMob = 0, bool IgnoreInvincible = false) : IWorldEvent
 {
     byte IWorldEvent.Type => Net.FixedHurt;
 
@@ -823,6 +825,7 @@ public readonly record struct FixedHurtEvent(int Map, int Pct, int Owner = 0, bo
         w.Write(Stun);
         w.Write((byte)(Status is { } status ? (int)status + 1 : 0));
         w.Write(NormalMob);
+        w.Write(IgnoreInvincible);
     }
 
     public static FixedHurtEvent Decode(BinaryReader r)
@@ -830,7 +833,7 @@ public readonly record struct FixedHurtEvent(int Map, int Pct, int Owner = 0, bo
         int map = r.ReadInt32(), pct = r.ReadByte();
         bool stun = r.ReadBoolean();
         int status = r.ReadByte();
-        return new(map, pct, Stun: stun, Status: status == 0 ? null : (PlayerStatus)(status - 1), NormalMob: r.ReadInt32());
+        return new(map, pct, Stun: stun, Status: status == 0 ? null : (PlayerStatus)(status - 1), NormalMob: r.ReadInt32(), IgnoreInvincible: r.ReadBoolean());
     }
 }
 

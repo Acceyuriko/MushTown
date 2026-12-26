@@ -114,6 +114,7 @@ public partial class MushTownGame
         {
             var m = _mobs[uid];
             if (ZakumFrontLayer(m.Mob)) frontMobs.Add(uid);
+            else if (IsGolluxHead(m.Mob)) continue; // drawn in DrawMapBack behind layer-5 stone platforms & cx* portals (original map art order)
             else if (m.Mob == BossFight.FlameMobId) fireMobs.Add(uid);
             else mobDraws.Add(((int)Math.Floor(m.Y), ActorLayer.Mob, () => DrawMobPicture(m)));
         }
@@ -223,8 +224,14 @@ public partial class MushTownGame
         foreach (var item in _mapSession.Map.Backs) { if (!item.Front) DrawBack(item); }
 
         // layers are drawn 0 first; inside one layer objects come before tiles
+        bool drewGolluxHead = false;
         foreach (int layer in _mapSession.Layers)
         {
+            if (!drewGolluxHead && _mapSession.Id == GolluxData.HeadMap && layer >= 5)
+            {
+                drewGolluxHead = true;
+                DrawGolluxHeads();
+            }
             foreach (var item in _mapSession.Map.Objs)
             {
                 if (item.Layer != layer) continue;
@@ -234,11 +241,13 @@ public partial class MushTownGame
             }
             foreach (var item in _mapSession.Map.Tiles) { if (item.Layer == layer) DrawTexture(item.Image, item.X, item.Y, false); }
         }
+        if (!drewGolluxHead && _mapSession.Id == GolluxData.HeadMap) DrawGolluxHeads();
 
         // live portals shimmer over the tiles, behind the characters
         foreach (var p in _mapSession.Portals)
         {
             if (p.Portal.Frames.Count == 0) continue;
+            if (_mapSession.Id == GolluxData.HeadMap && !GolluxData.PortalEnabledForPhase(p.Portal.Pn, _bossStage)) continue;
             var f = p.Portal.Frames[p.Frame];
             DrawTexture(f.Image, p.Portal.X + f.Dx, p.Portal.Y + f.Dy, false);
         }
@@ -250,6 +259,15 @@ public partial class MushTownGame
             var f = r.Reactor.Frames[r.Frame];
             DrawTexture(f.Image, r.Reactor.X + f.Dx, r.Reactor.Y + f.Dy, r.Reactor.Flip);
         }
+    }
+
+    private static bool IsGolluxHead(int mobId) =>
+        mobId is GolluxData.P1JawMob or GolluxData.P2EyesMob or GolluxData.P3JewelMob;
+
+    private void DrawGolluxHeads()
+    {
+        foreach (int uid in _mobs.Keys.OrderBy(u => u))
+            if (IsGolluxHead(_mobs[uid].Mob)) DrawMobPicture(_mobs[uid]);
     }
 
     // Front backgrounds cover the scene (and the chars-screen avatars too).

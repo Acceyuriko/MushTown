@@ -1,3 +1,4 @@
+using MushTown.Server;
 using MushTown.Shared;
 
 namespace MushTown.Client;
@@ -19,6 +20,9 @@ public partial class MushTownGame
     private BossRoom? _bossRoom; // the room of this session (null after a relog: the saved return map still knows the way back)
     private BossEnterWindow _bossEnterWindow = null!; // the lobby window Adobis opens
     private BossWindow _bossWindow = null!; // made in the game constructor; the HUD hands it the wheel
+    private MobWorld? _savedGolluxLocal; // preserved local Gollux instance across out00 exit/re-entry when stacks == 0
+    private int _golluxBlockedLeftMs;   // remaining ms of current 30m attempt blocking re-entry after leaving with stacks >= 1
+    private float _savedGolluxRestMs;   // fractional ms accumulator for ticking _savedGolluxLocal / _golluxBlockedLeftMs
 
     internal BossPartyData BossParty => _bossParty;
     internal BossRoom? BossRoom => _bossRoom;
@@ -32,7 +36,7 @@ public partial class MushTownGame
         ImplementedBoss.Any(b => b.BattleMap == mapId);
 
     internal static bool IsBossBattleMap(MapInfo info, int mapId) =>
-        info.BossMobId > 0 || ImplementedBoss.Any(b => b.BattleMap == mapId);
+        info.BossMobId > 0 || IsBossBattleMap(mapId);
 
     internal static int BossLobbyTarget(MapInfo info, int mapId) =>
         info.ReturnMap == mapId && info.ForcedReturn != 0 && info.ForcedReturn != PortalRules.NoTarget
@@ -116,11 +120,123 @@ public partial class MushTownGame
             grant = req.ItemId;
         }
         int mapId = BattleMap(family, difficulty)!.Value;
+        if (mapId == GolluxHeadMap && _golluxBlockedLeftMs > 0 && _savedGolluxLocal == null && _network.Client?.Connected != true)
+        {
+            LogEvent(GolluxData.ReentryBlockedText);
+            return false;
+        }
         _bossRoom = new BossRoom(family.Id, difficulty.Difficulty, mapId);
         TravelTo(mapId);
+        if (mapId == GolluxHeadMap && _savedGolluxLocal != null && _network.Client?.Connected != true)
+        {
+            var resumed = _savedGolluxLocal;
+            _savedGolluxLocal = null;
+            _mapSession.RestoreLocal(resumed);
+            var g = resumed.GolluxOf(GolluxHeadMap);
+            if (g != null)
+            {
+                ClearMobs();
+                foreach (var s in resumed.MobsOn(GolluxHeadMap)) ApplySpawnFull(s.Uid, s.Mob, s.X, s.Y, s.MaxHp, s.Hp, s.FacingRight, s.FirstAction, s.RegenElapsedMs);
+                ApplyBossState(resumed.StateFor(new BossStateEvent(GolluxHeadMap, g.BossMobId, g.Phase, Stacks: g.Stacks, PhaseLeftMs: g.P3LeftMs), 0));
+            }
+        }
         if (grant is { } item) Inventory.Add(chara, "etc", item, 1);
         SaveChara(); // the return map is on disk: leaving works after a relog
         return true;
+    }
+
+    // Gollux out00 portal exit: preserves local room for re-entry if stacks == 0, blocks re-entry if stacks >= 1.
+    internal void LeaveGolluxViaOut00()
+    {
+        if (_mapSession.Local is { } local && local.GolluxOf(GolluxHeadMap) is { } g)
+        {
+            if (g.AllowReentry)
+            {
+                _savedGolluxLocal = local;
+                _golluxBlockedLeftMs = 0;
+            }
+            else if (g.Phase is >= 1 and <= 3)
+            {
+                _savedGolluxLocal = null;
+                _golluxBlockedLeftMs = local.RoomLeftMs(GolluxHeadMap);
+                LogEvent(GolluxData.ReentryBlockedText);
+            }
+        }
+        LeaveBossRoom();
+    }
+
+    // Keep preserved local Gollux room clocks (30m & P3 90s) and re-entry block expiry ticking while the player is outside.
+    private void TickSavedGollux(float dtMs)
+    {
+        if (_savedGolluxLocal == null && _golluxBlockedLeftMs <= 0) return;
+        _savedGolluxRestMs += dtMs;
+        int ms = (int)_savedGolluxRestMs;
+        if (ms <= 0) return;
+        _savedGolluxRestMs -= ms;
+        if (_savedGolluxLocal != null)
+        {
+            _savedGolluxLocal.Tick(ms, new());
+            _savedGolluxLocal.DiscardChangeQueues();
+            if (_savedGolluxLocal.GolluxOf(GolluxHeadMap) is not { Phase: >= 1 and <= 3 } || _savedGolluxLocal.RoomLeftMs(GolluxHeadMap) <= 0)
+            {
+                _savedGolluxLocal = null;
+                LogEvent("Gollux challenge failed (time expired).");
+            }
+        }
+        else if (_golluxBlockedLeftMs > 0)
+        {
+            _golluxBlockedLeftMs = Math.Max(0, _golluxBlockedLeftMs - ms);
+        }
+    }
+
+    // Reset local Gollux re-entry block (new session / explicit lobby reset / tests).
+    internal void ResetGolluxReentry()
+    {
+        _savedGolluxLocal = null;
+        _golluxBlockedLeftMs = 0;
+        _savedGolluxRestMs = 0;
+    }
+
+    // Shot helper for T-20261223102906: stages Gollux phases (gollux-p1/p2/p3/gollux-p3-top/gollux-veil) on 863010600.
+    private void StageGolluxShot(string? shotPath)
+    {
+        if (shotPath == null || _mapSession.Id != GolluxHeadMap) return;
+        string name = Path.GetFileNameWithoutExtension(shotPath) ?? "";
+        if (!name.StartsWith("gollux-p", StringComparison.Ordinal) && !name.StartsWith("gollux-veil", StringComparison.Ordinal)) return;
+        int phase = name.StartsWith("gollux-p3", StringComparison.Ordinal) ? 3
+            : name.StartsWith("gollux-p2", StringComparison.Ordinal) ? 2
+            : 1;
+        int stacks = name.StartsWith("gollux-veil", StringComparison.Ordinal) ? 3 : 0;
+        int mobId = GolluxData.MobForPhase(phase);
+        var mob = LoadMob(mobId);
+        ClearMobs();
+        ApplySpawnFull(9001, mobId, GolluxData.BossX, GolluxData.BossY, mob.MaxHp, mob.MaxHp, false, "", 0);
+        if (_mobs.TryGetValue(9001, out var bossArt)) { bossArt.FadeIn = false; bossArt.FadeAlpha = 1f; }
+        if (name.StartsWith("gollux-veil", StringComparison.Ordinal))
+        {
+            var v = LoadMob(GolluxData.VeilstoneHardMob);
+            ApplySpawnFull(9002, GolluxData.VeilstoneHardMob, -360, GolluxData.GroundY, v.MaxHp, v.MaxHp, true, "", 0);
+            ApplySpawnFull(9003, GolluxData.VeilstoneHardMob, 360, GolluxData.GroundY, v.MaxHp, v.MaxHp, false, "", 0);
+            foreach (int uid in new[] { 9002, 9003 })
+            {
+                if (!_mobs.TryGetValue(uid, out var va)) continue;
+                va.SetAction("move");
+                va.FadeIn = false;
+                va.FadeAlpha = 1f;
+            }
+        }
+        ApplyBossStateCore(new BossStateEvent(GolluxHeadMap, mobId, phase, LeftMs: 28 * 60 * 1000, Deaths: 5, Stacks: stacks, PhaseLeftMs: phase == 3 ? 75_000 : 0), trustEvent: true);
+        if (name.StartsWith("gollux-p3-top", StringComparison.Ordinal))
+        {
+            var top = _mapSession.Map.Footholds.FirstOrDefault(f => f.Y1 == GolluxData.P3PlatformY && f.Y2 == GolluxData.P3PlatformY);
+            if (top != null)
+            {
+                _mover.Ground = top;
+                _mover.X = (top.X1 + top.X2) / 2f;
+                _mover.Y = top.Y1;
+                SnapCamera();
+            }
+        }
     }
 
     // Our party leader went into a new boss room (Net.BossCall): we go in with him, if we still stand in the lobby. The entry rules are the ones of ENTER (a full ETC bag

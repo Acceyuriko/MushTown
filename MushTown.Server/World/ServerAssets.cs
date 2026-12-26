@@ -32,7 +32,7 @@ internal sealed class ServerAssets : Component
     {
         if (_stats.TryGetValue(mobId, out var st)) return st;
         var mob = LoadJson<MobData>(Path.Combine(Dir, "mob", $"{mobId}.json"));
-        if (mob.MaxHp <= 0 || mob.Def is < 0 or > 1 || mob.Exp < 0)
+        if (mob.MaxHp <= 0 || mob.Def is < 0 or > 5 || mob.Exp < 0)
             throw new InvalidDataException($"mob {mobId} has bad stats (hp {mob.MaxHp}, def {mob.Def}, exp {mob.Exp})");
         if (mob.Touch < 0 || mob.Speed <= 0 || mob.Aggro < 0)
             throw new InvalidDataException($"mob {mobId} has bad ai stats (touch {mob.Touch}, speed {mob.Speed}, aggro {mob.Aggro})");

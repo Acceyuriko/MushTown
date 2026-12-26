@@ -126,6 +126,7 @@ public sealed partial class GameServer : IDisposable
                     roomClock += roomMs;
                     foreach (var world in Worlds().ToList())
                         TickWorld(world, all.Where(p => WorldOf(p.id) == world).ToList(), roomMs);
+                    PruneGolluxRooms(roomMs);
                 }
                 double workMs = clock.Elapsed.TotalMilliseconds - startMs; // the wait for the mob lock, the step and the sends
                 rounds++;
@@ -256,6 +257,8 @@ public sealed partial class GameServer : IDisposable
         lock (_mobLock) // the client leaves the table; the balls it threw leave the air and its DoTs leave the mobs together: a late hit has no one to credit
         {
             var world = client.World;
+            if (_mobs.Players.TryGetPos(id, out var lastPos))
+                RecordGolluxExit(id, world, lastPos.map);
             _clients.TryRemove(id, out _);
             world.CancelBalls(id);
             world.CancelDoTs(id);
@@ -441,13 +444,20 @@ public sealed partial class GameServer : IDisposable
             _mobs.Players.SetAway(id, false); // a State after the shop returns to the saved map
             bool first = !_mobs.Players.TryGetPos(id, out var old);
             bool switched = !first && old.map != map;
+            var from = client.World;
+            var (to, opened, blocked) = first || switched ? WorldFor(client, id, map) : (from, false, false);
+            if (blocked)
+            {
+                Send(client, Net.Frame(new BossLeaveEvent(map, id)));
+                Send(client, Net.Encode(Net.Chat, w => { w.Write(""); w.Write(GolluxData.ReentryBlockedText); }));
+                return;
+            }
             _mobs.Players.SetPos(id, map, x, y, facing);
             _mobs.Players.SetInvincible(id, (payload[19] & Net.StateInvincible) != 0);
             _mobs.Players.SetProne(id, payload[17] == Net.ActProne);
-            var from = client.World;
-            var (to, opened) = first || switched ? WorldFor(client, map) : (from, false);
             if (switched)
             {
+                RecordGolluxExit(id, from, old.map);
                 from.CancelBalls(id); // the balls it threw on the old map do not land
                 from.CancelDoTs(id); // and the DoTs it left there do not tick
                 from.CancelSummons(id, keepFollowers: true); // and so do its summons (with their pools), except the ones that follow it: the tick carries those to the new map (IfritBrain)
@@ -509,7 +519,10 @@ public sealed partial class GameServer : IDisposable
             if (world.JoinRoom(map, id) != null) // a boss battle map: the newcomer is told its time and his deaths
             {
                 var fight = world.FightOf(map); // a fight already running: he also sees the body's phase (and whether its platforms stand)
-                Send(client, Net.Frame(world.StateFor(new BossStateEvent(map, fight?.MobId ?? 0, fight?.Stage ?? 0), id)));
+                var gollux = world.GolluxOf(map);
+                int bossMob = gollux?.BossMobId ?? fight?.MobId ?? 0;
+                int stage = gollux?.Phase ?? fight?.Stage ?? 0;
+                Send(client, Net.Frame(world.StateFor(new BossStateEvent(map, bossMob, stage), id)));
                 if (fight != null) Send(client, Net.Frame(new BossPlatformsEvent(map, fight.PlatformsUp)));
             }
         }

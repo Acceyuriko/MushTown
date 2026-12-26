@@ -493,6 +493,7 @@ public partial class MushTownGame : Game
         {
             SetupShotMobs();
             StageMoveEffectShot(_shot.Path);
+            StageGolluxShot(_shot.Path);
             SyncCharaPlate(); // staging is done (wear/buff/quest all staged the demo); shots skip Update
         }
     }
@@ -758,6 +759,7 @@ public partial class MushTownGame : Game
         // never reach Update): the world steps every frame and we apply its
         // events like net ones.
         TickLocalWorld(dtMs, withPlayer: true);
+        TickSavedGollux(dtMs);
         if (_bossLeaveDue) LeaveBossBattle(); // after the net's and the local world's events: a map change must not happen in the middle of them
         SyncCharaPlate();
     }
@@ -794,6 +796,10 @@ public partial class MushTownGame : Game
             {
                 if (Chara is { BossReturnMap: > 0 }) LeaveBoss();
                 else _mover.OnTravel(); // no saved trip: stay here and drop the portal press
+            }
+            else if (_mapSession.Id == GolluxData.HeadMap && travel.Tm == GolluxData.LobbyMap)
+            {
+                LeaveGolluxViaOut00();
             }
             else SwitchMap(travel.Tm, travel.Tn);
         }
@@ -843,12 +849,15 @@ public partial class MushTownGame : Game
 
     // The arrival spot may be a portal: the mover must not step into it again.
     private void ReseedPortalState() =>
-        _mover.WasInPortal = SceneMath.FindPortal(_mapSession.Map.Portals, _mover.X, _mover.Y) != null;
+        _mover.WasInPortal = SceneMath.FindPortal(_mapSession.Map.Portals, _mover.X, _mover.Y, _mover.PortalAllowed) != null;
 
     // The map change: the data, the art, the mobs and the peers.
     private void EnterMap(int mapId)
     {
         _combat.Fighter.PotionLeftMs = 0; // leaving the map lifts its potion cooldown at once
+        _bossStacks = 0;
+        _bossPhaseLeftMs = 0;
+        _mover.PortalAllowed = p => _mapSession.Id != GolluxData.HeadMap || GolluxData.PortalEnabledForPhase(p.Pn, _bossStage);
         RememberBossTrip(mapId); // before the data swaps: it reads the map the player came from
         if (WindowFor(HotkeyAction.Bosses) is { } w) w.Dirty = true; // the Boss UI's inside state follows the map
         _bossEnterWindow.Hide(); // the Boss Entry window belongs to the boss lobby
@@ -862,7 +871,7 @@ public partial class MushTownGame : Game
         // Cancel any previous preload and queue the new battle map's Spine assets
         // before RefreshLocalMobs so the local world does not sync-load them first.
         _bossPreload.Cancel();
-        if (IsBossBattleMap(mapId) && _mapSession.Map.Info.BossMobId > 0)
+        if (IsBossBattleMap(mapId) && mapId != GolluxData.HeadMap && _mapSession.Map.Info.BossMobId > 0)
             BeginBossSpinePreload(_mapSession.Map.Info.BossMobId);
         if (_mapSession.Local != null) RefreshLocalMobs(); // the local world re-lists the new map
         else { ClearMobs(); ClearDrops(); DropNumbers(); DropFx(); } // net: the server re-pushes them

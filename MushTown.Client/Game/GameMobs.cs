@@ -18,7 +18,9 @@ public partial class MushTownGame
     private readonly Dictionary<int, IdleArt> _npcIdle = new(); // the idle of an NPC, built once
     private readonly Dictionary<int, IdleArt> _mobIdle = new(); // the idle of a monster, built once
     private readonly Dictionary<string, BossSpineRig> _mobSpines = new(StringComparer.Ordinal); // current map's Boss rigs
-    private int _bossStageMob; // the mob id of the last BossStateEvent on this map view (0 = no fight told)
+    private int _bossStageMob; // the mob id of the last BossStateEvent on this map view
+    private int _bossStacks;   // Gollux Veilstone center-reach stacks (0..5)
+    private int _bossPhaseLeftMs; // Gollux P3 90s jewel timer remaining ms (0 = no fight told)
     private int _bossStage; // its stage (1/2/3; 0 = no fight)
     private (int LeftMs, int Deaths)? _bossRoomNumbers; // the room's numbers of that event, for the two boxes (null = none told: not a boss battle map)
 
@@ -44,6 +46,8 @@ public partial class MushTownGame
         _drainLayers = 0;
         _bossStageMob = 0;
         _bossStage = 0;
+        _bossStacks = 0;
+        _bossPhaseLeftMs = 0;
         _bossRoomNumbers = null;
         _deathsAtDeath = int.MaxValue; // the next room told is another one (the link dropped while he lay dead): its count brings the popup up
         _bossBarLogMob = 0;
@@ -594,13 +598,23 @@ public partial class MushTownGame
     // L_arm/L_arm_b/R_arm slots hidden — the same slots the shot's --bosshide hides).
     // Rig, skin and animation never change. The event can arrive before the spawn
     // (a local summon), so the stage is kept and ApplySpawn applies it on arrival.
-    private void ApplyBossState(BossStateEvent e)
+    private void ApplyBossState(BossStateEvent e) => ApplyBossStateCore(e, trustEvent: false);
+
+    private void ApplyBossStateCore(BossStateEvent e, bool trustEvent)
     {
         if (e.Map != _mapSession.Id) return;
-        if (_mapSession.Local is { } local) e = local.StateFor(e, 0); // a local world's events are not made for one player
+        if (!trustEvent && _mapSession.Local is { } local) e = local.StateFor(e, 0); // a local world's events are not made for one player
         _bossRoomNumbers = (e.LeftMs, e.Deaths);
         _bossStageMob = e.MobId;
         _bossStage = e.Stage;
+        _bossStacks = e.Stacks;
+        _bossPhaseLeftMs = e.PhaseLeftMs;
+        if (e.Map == GolluxData.HeadMap)
+        {
+            _mapSession.SetGolluxPhase(e.Stage);
+            if (_mover.Ground != null && _mapSession.IsPlatformSegment(_mover.Ground))
+                _mover.Ground = null;
+        }
         foreach (var m in _mobs.Values)
             if (m.Mob == e.MobId) SyncBossLook(m);
     }

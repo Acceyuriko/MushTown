@@ -35,6 +35,11 @@ public sealed class GolluxEntryTests
         TestGame.Call(game, "LoadMapData", Head);
         var head = MapData(game);
         Assert.AreEqual("BgmBT/velludBossBattle", head.Info.Bgm);
+        // Phase 1 hides P2/P3 dynamic platforms (2 live: ground + anchor); P2 -> 4; P3 -> 5.
+        Assert.AreEqual(2, head.Footholds.Count);
+        TestGame.Get<MapSession>(game, "_mapSession").SetGolluxPhase(2);
+        Assert.AreEqual(4, head.Footholds.Count);
+        TestGame.Get<MapSession>(game, "_mapSession").SetGolluxPhase(3);
         Assert.AreEqual(5, head.Footholds.Count);
         Assert.AreEqual(15, head.Info.ConsumeItemCoolTime);
         Assert.IsTrue(head.Info.ReviveCurFieldOfNoTransfer);
@@ -44,6 +49,8 @@ public sealed class GolluxEntryTests
         Assert.AreEqual(Lobby, head.Info.ForcedReturn);
         Assert.IsFalse(head.Life.Any(l => l.MobId == 9390603), "Death Count Dummy must not spawn");
         Assert.IsFalse(head.Portals.Single(p => p.Pn == "out00").Return, "battle out00 is not lobby Return");
+        Assert.AreEqual(Lobby, head.Portals.Single(p => p.Pn == "out00").Tm, "battle out00 goes to lobby");
+        Assert.AreEqual(GolluxData.P1JawMob, head.Info.BossMobId);
         foreach (string pn in new[] { "cx1_1", "cx2_1", "cx2_2", "cx3_1" })
             Assert.IsTrue(head.Portals.Any(p => p.Pn == pn && p.Tm == Head), $"missing hidden portal {pn}");
 
@@ -133,15 +140,20 @@ public sealed class GolluxEntryTests
         Assert.AreEqual(new BossRoom(16, 2, Head), game.BossRoom);
         Assert.AreEqual(15, MapData(game).Info.ConsumeItemCoolTime);
 
-        // Head battle map blocks Cash Shop and redirects relog/save back to lobby even while BossMobId == 0 (until G2).
+        // Head battle map blocks Cash Shop and redirects relog/save back to lobby.
         Assert.IsTrue(MushTownGame.IsBossBattleMap(MapData(game).Info, Head));
-        Assert.AreEqual(0, MapData(game).Info.BossMobId);
+        Assert.AreEqual(GolluxData.P1JawMob, MapData(game).Info.BossMobId);
         TestGame.Call(game, "ShowWindow", HotkeyAction.CashShop);
         Assert.IsFalse(UiWindow.List.OfType<CashShopWindow>().Single().Show, "CashShop blocked in 863010600");
         TestGame.Call(game, "ToBossLobby", game.Chara);
         Assert.AreEqual(Lobby, game.Chara.Map);
         Assert.IsNull(game.Chara.X);
         Assert.IsNull(game.Chara.Y);
+
+        // Head out00 links to lobby 863010000 for temporary exit / re-entry.
+        var headOut = MapData(game).Portals.Single(p => p.Pn == "out00");
+        Assert.AreEqual(Lobby, headOut.Tm);
+        Assert.IsFalse(headOut.Return);
 
         // BossLobbyTarget boundary checks (including PortalRules.NoTarget guard).
         Assert.AreEqual(Lobby, MushTownGame.BossLobbyTarget(new MapInfo { ReturnMap = Head, ForcedReturn = Lobby }, Head));

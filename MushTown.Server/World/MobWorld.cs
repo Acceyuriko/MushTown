@@ -120,7 +120,8 @@ public sealed class MobWorld
     private List<Hurt> _hurts = new();
     private List<(int id, int map, float x, float y)> _tickPlayers = new(); // this tick's players, for the mob steps and Ifrit
     private readonly HashSet<int> _altarSummoned = new(); // maps whose altar sacrifice already fired: one boss per room, so it is cleared when the room closes (TickRooms)
-    private readonly Dictionary<int, BossFight> _bossFights = new(); // the running boss fight of each map (today only the altar's Zakum body)
+    private readonly Dictionary<int, BossFight> _bossFights = new(); // the running boss fight of each map (Chaos Zakum)
+    private readonly Dictionary<int, GolluxFight> _golluxFights = new(); // Hard Gollux 3-phase fight (863010600)
     private readonly Dictionary<int, BossRoomState> _rooms = new(); // the room of each boss battle map that has a player on it
     private HashSet<int> _onMap = new(); // the maps with a player on them this tick
 
@@ -347,6 +348,8 @@ public sealed class MobWorld
             TickBody(fight, ms);
             TickBlasts(fight);
         }
+        foreach (var gollux in _golluxFights.Values.ToList())
+            TickGollux(gollux, ms, players, moves);
         _inTick = false;
         return new TickEvents(strikes, moves, hurts, spawns, takes, mobTakes);
     }
@@ -376,6 +379,8 @@ public sealed class MobWorld
     // One mob's step: it walks, the marks that ran out tell their owner, it touches the first player it reaches, and a map with a player on it gets its move.
     private void MobRuns(Mob m, int ms)
     {
+        // Gollux Veilstones march steadily toward x=0 inside TickGollux; skip random wandering here.
+        if (_golluxFights.TryGetValue(m.Map, out var gf) && gf.VeilstoneUids.Contains(m.Uid)) return;
         // The Zakum summons hunt the living only; every other mob sees all players. Lives only exist after EnterMap loaded the map.
         var hunted = _bossFights.TryGetValue(m.Map, out var fight) && fight.IsStatue(m.Uid) ? _tickPlayers.Where(p => !Players.IsDead(p.id)).ToList() : _tickPlayers;
         var (x, y) = (m.X, m.Y);
@@ -739,7 +744,7 @@ public sealed class MobWorld
     // too, while the fight's own plants keep throwing for direct callers).
     public bool TryAltarSacrifice(int map, float x, float y, string tab, int itemId, int count)
     {
-        if (_altarSummoned.Contains(map) || _maps[map].Info.BossMobId == 0) return false;
+        if (map == GolluxData.HeadMap || _altarSummoned.Contains(map) || _maps[map].Info.BossMobId == 0) return false;
         foreach (var r in _maps[map].Reactors)
         {
             if (tab != "etc" || itemId != r.ItemId || count != r.Count || !r.Contains(x, y)) continue;
@@ -880,20 +885,26 @@ public sealed class MobWorld
     // The running fight of a map, if any (the entry snapshot that tells a newcomer
     // the body's phase; the arms ticket reads Stage here too).
     public BossFight? FightOf(int map) => _bossFights.GetValueOrDefault(map);
+    public GolluxFight? GolluxOf(int map) => _golluxFights.GetValueOrDefault(map);
 
-    // The map is a boss battle map (info/BossMobId, plus Gollux head 863010600): in a net game each entry to it is a room of its own.
-    // Note: BossMobId and Gollux's 30-minute BossRoomState are deferred to T-20261223102906 so JoinRoom/TryAltarSacrifice stay Zakum-only here.
+    // The map is a boss battle map (info/BossMobId): in a net game each entry to it is a room of its own.
     public bool IsBossBattleMap(int map)
     {
         EnterMap(map);
-        return _maps[map].Info.BossMobId != 0 || map == 863010600;
+        return _maps[map].Info.BossMobId != 0;
     }
 
     // A player is on this map. On a boss battle map (info/BossMobId) he is in its room, which the first one opens; null on any other map.
     public BossRoomState? JoinRoom(int map, int player)
     {
         if (!_maps.IsSpawned(map) || _maps[map].Info.BossMobId == 0) return null;
-        if (!_rooms.TryGetValue(map, out var room)) _rooms[map] = room = new BossRoomState();
+        if (!_rooms.TryGetValue(map, out var room))
+        {
+            int limit = map == GolluxData.HeadMap ? GolluxData.TotalTimeLimitMs : BossRoomState.TimeLimitMs;
+            _rooms[map] = room = new BossRoomState(limit);
+            if (map == GolluxData.HeadMap && !_golluxFights.ContainsKey(map))
+                StartGolluxFight(map);
+        }
         room.Deaths.TryAdd(player, BossRoomState.StartDeaths);
         return room;
     }
@@ -907,11 +918,131 @@ public sealed class MobWorld
     }
 
     // The map's fight as a state event (stage 0 and no mob = none running).
-    private BossStateEvent RoomState(int map) => new(map, FightOf(map)?.MobId ?? 0, FightOf(map)?.Stage ?? 0);
+    private BossStateEvent RoomState(int map)
+    {
+        if (_golluxFights.TryGetValue(map, out var g))
+            return new(map, g.BossMobId, g.Phase, Stacks: g.Stacks, PhaseLeftMs: g.Phase == 3 ? g.P3LeftMs : 0);
+        return new(map, FightOf(map)?.MobId ?? 0, FightOf(map)?.Stage ?? 0);
+    }
 
-    // The map's state as this player is told it: with the room's time left and his own death count.
-    public BossStateEvent StateFor(BossStateEvent e, int player) =>
-        _rooms.TryGetValue(e.Map, out var room) ? e with { LeftMs = room.LeftMs, Deaths = room.Deaths.GetValueOrDefault(player) } : e;
+    // The map's state as this player is told it: with the room's time left, his own death count, and Gollux stacks / P3 timer.
+    public BossStateEvent StateFor(BossStateEvent e, int player)
+    {
+        var room = _rooms.GetValueOrDefault(e.Map);
+        var gollux = _golluxFights.GetValueOrDefault(e.Map);
+        return e with
+        {
+            LeftMs = room?.LeftMs ?? 0,
+            Deaths = room?.Deaths.GetValueOrDefault(player) ?? 0,
+            Stacks = gollux?.Stacks ?? 0,
+            PhaseLeftMs = gollux is { Phase: 3 } ? gollux.P3LeftMs : 0,
+        };
+    }
+
+    private void StartGolluxFight(int map)
+    {
+        var g = new GolluxFight(map);
+        _golluxFights[map] = g;
+        var boss = PlantGolluxPhaseMob(g, GolluxData.P1JawMob);
+        g.BossUid = boss.Uid;
+        FightSpawn(boss);
+        Events.Raise(new BossStateEvent(map, g.BossMobId, g.Phase, Stacks: g.Stacks, PhaseLeftMs: 0));
+    }
+
+    private Mob PlantGolluxPhaseMob(GolluxFight g, int mobId)
+    {
+        var m = Plant(_uids.NextMob(), mobId, g.Map, GolluxData.BossX, GolluxData.BossY, _assets.Mob(mobId));
+        m.Exp = 0;
+        m.Speed = 0;
+        m.Rooted = true;
+        m.FacingRight = false;
+        AddMob(m);
+        return m;
+    }
+
+    private void ClearGolluxVeilstones(GolluxFight g)
+    {
+        foreach (int uid in g.VeilstoneUids.ToList())
+        {
+            var v = LiveByUid(uid);
+            if (v != null) RemoveFightMob(v);
+        }
+        g.VeilstoneUids.Clear();
+    }
+
+    private void EndGolluxFight(GolluxFight g, bool failed)
+    {
+        if (failed) g.Fail();
+        ClearGolluxVeilstones(g);
+        var boss = LiveByUid(g.BossUid);
+        if (boss != null) RemoveFightMob(boss);
+        g.BossUid = 0;
+        Events.Raise(new BossStateEvent(g.Map, 0, 0, Stacks: g.Stacks, PhaseLeftMs: 0));
+    }
+
+    public int RoomLeftMs(int map) => _rooms.TryGetValue(map, out var r) ? r.LeftMs : 0;
+
+    private void TickGollux(GolluxFight g, int ms, List<(int id, int map, float x, float y)> players, List<Move> moves)
+    {
+        if (g.Phase is < 1 or > 3) return;
+        var here = players.Where(p => p.map == g.Map).ToList();
+
+        // P3 90-second timer always ticks once entered (even if a player briefly leaves).
+        if (g.Phase == 3)
+        {
+            int prevSec = g.P3LeftMs / 1000;
+            if (g.TickP3(ms))
+            {
+                EndGolluxFight(g, failed: true);
+                foreach (var p in here) Events.Raise(new BossLeaveEvent(g.Map, p.id));
+                return;
+            }
+            if (g.P3LeftMs / 1000 != prevSec)
+                Events.Raise(RoomState(g.Map));
+        }
+
+        if (here.Count == 0) return;
+
+        // Spawn Corrupted Veilstone Gamma (9390622) on alternating sides toward x=0.
+        if (g.TickSpawn(ms) is { } spawnX)
+        {
+            var v = Plant(_uids.NextMob(), GolluxData.VeilstoneHardMob, g.Map, spawnX, GolluxData.GroundY, _assets.Mob(GolluxData.VeilstoneHardMob));
+            v.FacingRight = spawnX < 0;
+            AddMob(v);
+            g.VeilstoneUids.Add(v.Uid);
+            FightSpawn(v, v.FacingRight);
+        }
+
+        // Drive live Veilstones toward center (x=0) at Mob.Speed px/s.
+        foreach (int uid in g.VeilstoneUids.ToList())
+        {
+            var v = LiveByUid(uid);
+            if (v == null) { g.VeilstoneUids.Remove(uid); continue; }
+            float step = Math.Max(1f, v.Speed) * (ms / 1000f);
+            int dir = v.X < 0 ? 1 : -1;
+            v.FacingRight = dir > 0;
+            v.X = Math.Abs(v.X) <= step ? 0 : v.X + dir * step;
+            v.Y = GolluxData.GroundY;
+            moves.Add(new Move(v.Uid, g.Map, v.X, v.Y, v.FacingRight));
+            if (Math.Abs(v.X) <= GolluxData.CenterAbsorbHalfWidth)
+            {
+                g.VeilstoneUids.Remove(uid);
+                RemoveFightMob(v);
+                bool wipe = g.RecordCenterHit();
+                Events.Raise(RoomState(g.Map));
+                if (wipe)
+                {
+                    EndGolluxFight(g, failed: true);
+                    foreach (var p in here)
+                    {
+                        Events.Raise(new FixedHurtEvent(g.Map, 100, p.id, IgnoreInvincible: true));
+                        Events.Raise(new BossLeaveEvent(g.Map, p.id));
+                    }
+                    break;
+                }
+            }
+        }
+    }
 
     // The rooms, once a step. A room with no player on its map closes: the fight, the time, the death counts and what lies on the ground go, and the next one in finds a new room (user
     // decision 2026-12-23). A fight ends too when nobody on the map has a death left. The time left is told each time it passes a whole second (the clients show
@@ -922,10 +1053,21 @@ public sealed class MobWorld
         foreach (var (map, room) in _rooms.ToList())
         {
             var here = players.Where(p => p.map == map).ToList();
-            if (here.All(p => room.Deaths[p.id] == 0)) StopFight(map); // true too for an empty room
+            if (here.All(p => room.Deaths[p.id] == 0))
+            {
+                StopFight(map); // true too for an empty room
+                if (_golluxFights.TryGetValue(map, out var emptyG) && here.Count > 0)
+                    EndGolluxFight(emptyG, failed: true);
+            }
             if (here.Count == 0)
             {
+                if (_golluxFights.TryGetValue(map, out var savedG) && savedG.AllowReentry && room.LeftMs > 0)
+                {
+                    room.LeftMs = Math.Max(0, room.LeftMs - ms);
+                    if (room.LeftMs > 0) continue; // preserve Gollux room for out00 re-entry while stacks == 0
+                }
                 _rooms.Remove(map);
+                _golluxFights.Remove(map);
                 _altarSummoned.Remove(map); // the next room may summon again
                 foreach (var drop in _drops.Live<GroundDrop>().Where(d => d.Map == map).ToList()) _drops.Remove(drop); // nobody is there to be told
                 continue;
@@ -1741,6 +1883,28 @@ public sealed class MobWorld
                 return;
             }
         }
+        if (_golluxFights.TryGetValue(m.Map, out var g))
+        {
+            if (g.BossUid == m.Uid)
+            {
+                int nextPhase = g.AdvancePhase();
+                if (nextPhase > 0)
+                {
+                    var nextMob = PlantGolluxPhaseMob(g, GolluxData.MobForPhase(nextPhase));
+                    g.BossUid = nextMob.Uid;
+                    FightSpawn(nextMob);
+                    Events.Raise(RoomState(m.Map));
+                }
+                else
+                {
+                    ClearGolluxVeilstones(g);
+                    if (_rooms.TryGetValue(m.Map, out var room)) room.LeftMs = BossRoomState.ClearedMs;
+                    Events.Raise(RoomState(m.Map));
+                }
+                return;
+            }
+            if (g.VeilstoneUids.Remove(m.Uid)) return; // no grave, no respawn
+        }
         int ms = m.Boss ? BossRespawnMs : RespawnMs;
         _graves.Add(new Grave { Map = m.Map, Mob = m.MobId, X = m.HomeX, Y = m.HomeY, MsLeft = ms, Due = GraveReplants });
         DropKill(m, rng, attacker, build);
@@ -1865,10 +2029,17 @@ public sealed class MobWorld
     internal float FeetOnFloor(Mob m) => SceneMath.NotUnderFloor(_maps[m.Map].Footholds, m.X, m.Y);
 
     // The ground a drop can rest on: the Zakum side platforms are there only while the fight has them up.
-    private List<FootholdItem> DropGround(int map) =>
-        map == ZakumPlatforms.Map && FightOf(map)?.PlatformsUp != true
+    private List<FootholdItem> DropGround(int map)
+    {
+        if (map == GolluxData.HeadMap)
+        {
+            int phase = GolluxOf(map)?.Phase ?? 1;
+            return _maps[map].Footholds.Where(f => GolluxData.FootholdEnabledForPhase(f, phase)).ToList();
+        }
+        return map == ZakumPlatforms.Map && FightOf(map)?.PlatformsUp != true
             ? _maps[map].Footholds.Where(f => f.Layer != ZakumPlatforms.Layer).ToList()
             : _maps[map].Footholds;
+    }
 
     // The side platforms are gone: the drops that lay on them fall to the ground below. The clients move their own
     // views by the same rule when the BossPlatformsEvent arrives (GameMobs.SyncPlatforms).
