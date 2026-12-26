@@ -80,9 +80,9 @@ public sealed class MobArt : Component
     public (float Left, float Top, float Right, float Bottom)? HitBounds =>
         _hitBox is not { } b ? null : BoxMirrored ? (X - b.Right, Y + b.Top, X - b.Left, Y + b.Bottom) : (X + b.Left, Y + b.Top, X + b.Right, Y + b.Bottom);
 
-    // The box its HP bar, DoT icons, marks and bind ring stand by. Only a Spine mob (Zakum: all arms share their feet point) has one: this moment's, without one the last hit's.
-    // A normal mob's stand by its feet and body height.
-    public (float Left, float Top, float Right, float Bottom)? ScreenBox => Spine != null ? Bounds ?? HitBounds : null;
+    // The box its HP bar, DoT icons, marks and bind ring stand by. Spine mobs (Zakum arms share feet) and non-Spine bosses with WZ boxes (Gollux 9390600..602)
+    // use this moment's box, or the last hit's. Ordinary mobs keep feet + body height.
+    public (float Left, float Top, float Right, float Bottom)? ScreenBox => Spine != null || (Data.Boss && HasBoxes) ? Bounds ?? HitBounds : null;
 
     // The point over its head for the HP bar, the DoT icons and the marks: the top middle of that box, without one the top of its body over the feet.
     public (float X, float Y) Head => ScreenBox is { } b ? ((b.Left + b.Right) / 2, b.Top) : (X, Y - BodyHeight);

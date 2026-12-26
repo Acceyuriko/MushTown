@@ -168,6 +168,49 @@ public partial class MushTownGame
         _bossPreload.Begin(plan, steps);
     }
 
+    // Preloads all three Gollux phases, Veilstone Gamma, boss bars, AreaWarnings, AttackEffects,
+    // and gollux_*.json effect sheets during the 863010600 black beat so P1->P2 never stalls.
+    // Intentionally excludes unused AttackHits.
+    private void BeginGolluxPreload()
+    {
+        _bossPreload.Cancel();
+        int[] mobs = { GolluxData.P1JawMob, GolluxData.P2EyesMob, GolluxData.P3JewelMob, GolluxData.VeilstoneHardMob };
+        var steps = new List<(string Label, Action Run)>();
+        foreach (int id in mobs)
+        {
+            int mobId = id;
+            steps.Add(($"gollux mob {mobId}", () =>
+            {
+                var data = LoadMob(mobId);
+                if (data.Gage)
+                    foreach (string path in BossBar.BossBarTextures(data)) LoadTexture(path);
+            }
+            ));
+            steps.Add(($"gollux warnings {mobId}", () =>
+            {
+                var data = LoadMob(mobId);
+                foreach (var w in data.AreaWarnings ?? new())
+                    foreach (var f in w.Frames) LoadTexture(f.Image);
+            }
+            ));
+            steps.Add(($"gollux effects {mobId}", () =>
+            {
+                var data = LoadMob(mobId);
+                foreach (var eff in data.AttackEffects ?? new())
+                    foreach (var f in eff.Frames) LoadTexture(f.Image);
+            }
+            ));
+        }
+        steps.Add(("gollux status effects", () =>
+        {
+            foreach (string name in new[] { "gollux_bomb_icon", "gollux_bomb_hit", "gollux_reflect", "gollux_hardskin" })
+                EffectFrames(name);
+        }
+        ));
+        var plan = new BossSpinePreloadPlan(GolluxData.P1JawMob, "gollux", Array.Empty<string>(), Array.Empty<(int, string)>(), Array.Empty<int>(), Array.Empty<string>(), mobs);
+        _bossPreload.Begin(plan, steps);
+    }
+
     // One Zakum arm: its mob data and rig, and the rigs of the effects its attacks start (the slam; Arm 5..7 also the clap).
     private void PreloadSlamArm(int arm)
     {

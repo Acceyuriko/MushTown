@@ -71,15 +71,14 @@ public static class SceneMath
         GroundBelow(footholds, x, y - PortalRules.ArrivalLookUp);
 
     // Portal catch for a fresh Up press: skips NoTarget tms (boat scripts and
-    // other non-walkable portals) unless the portal is a Return door, nearest
-    // in x wins. Ranges cover the exported geometry (portals sit 0-4px above
-    // their ground).
-    public static PortalItem? FindPortal(List<PortalItem> portals, float px, float py, Func<PortalItem, bool>? allowed = null)
+    // other non-walkable portals) unless the portal is a Return door or explicitly
+    // enabled by allowNoTarget (e.g. Gollux lobby in01), nearest in x wins.
+    public static PortalItem? FindPortal(List<PortalItem> portals, float px, float py, Func<PortalItem, bool>? allowed = null, Func<PortalItem, bool>? allowNoTarget = null)
     {
         PortalItem? best = null;
         foreach (var p in portals)
         {
-            if (p.Tm == PortalRules.NoTarget && !p.Return) continue;
+            if (p.Tm == PortalRules.NoTarget && !p.Return && !(allowNoTarget?.Invoke(p) ?? false)) continue;
             if (allowed != null && !allowed(p)) continue;
             if (Math.Abs(px - p.X) > 25 || Math.Abs(py - p.Y) > 30) continue;
             if (best != null && Math.Abs(px - p.X) >= Math.Abs(px - best.X)) continue;

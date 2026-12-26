@@ -1163,7 +1163,7 @@ public sealed class MobWorld
         foreach (var (map, room) in _rooms.ToList())
         {
             var here = players.Where(p => p.map == map).ToList();
-            if (here.All(p => room.Deaths[p.id] == 0))
+            if (here.Count > 0 && here.All(p => room.Deaths[p.id] == 0))
             {
                 StopFight(map); // true too for an empty room
                 if (_golluxFights.TryGetValue(map, out var emptyG) && here.Count > 0)

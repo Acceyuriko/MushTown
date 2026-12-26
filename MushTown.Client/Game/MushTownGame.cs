@@ -660,9 +660,10 @@ public partial class MushTownGame : Game
         bool stunned = CannotAct; // no walk, turn, jump, ladder, portal, attack or skill
         bool alt = !blocked && !stunned && _hud.Input.Down(HotkeyAction.Jump);
         bool freshAlt = alt && _hud.Input.Fresh(HotkeyAction.Jump);
-        bool up = !stunned && kb.IsKeyDown(Keys.Up);
-        bool freshUp = up && _hud.Input.Fresh(Keys.Up); // a portal is entered once, not every frame
-        bool down = !stunned && kb.IsKeyDown(Keys.Down);
+        var (up, freshUp, down, dirNow) = ReadMoveKeys(stunned, _combat.Fighter.Reversed,
+            kb.IsKeyDown(Keys.Left), kb.IsKeyDown(Keys.Right),
+            kb.IsKeyDown(Keys.Up), kb.IsKeyDown(Keys.Down),
+            _hud.Input.Fresh(Keys.Up), _hud.Input.Fresh(Keys.Down));
         _upNow = up;
         _downNow = down;
         // The pickup is a bindable action like the attack; a modal window
@@ -673,8 +674,6 @@ public partial class MushTownGame : Game
 
         // Face the held direction before skills strike: same-frame turn+act
         // uses the new facing (the in-step update then agrees).
-        int dirNow = stunned ? 0 : (kb.IsKeyDown(Keys.Right) ? 1 : 0) - (kb.IsKeyDown(Keys.Left) ? 1 : 0);
-        if (_combat.Fighter.Reversed) dirNow = -dirNow; // the Opachu: left and right swap, for walking and for every move that reads the direction
         _dirNow = dirNow;
         if (_combat.Fighter.AttackLock <= 0 && dirNow != 0 && _mover.Climb == null) _mover.FacingRight = dirNow > 0;
 
@@ -800,6 +799,12 @@ public partial class MushTownGame : Game
                 if (Chara is { BossReturnMap: > 0 }) LeaveBoss();
                 else _mover.OnTravel(); // no saved trip: stay here and drop the portal press
             }
+            else if (_mapSession.Id == GolluxData.LobbyMap && travel.Pn == "in01")
+            {
+                _mover.OnTravel();
+                ReseedPortalState();
+                ShowWindow(HotkeyAction.BossEnter); // official lobby script portal in01 (testGotoBigBoss) opens Boss Entry
+            }
             else if (_mapSession.Id == GolluxData.HeadMap && travel.Tm == GolluxData.LobbyMap)
             {
                 LeaveGolluxViaOut00();
@@ -813,6 +818,17 @@ public partial class MushTownGame : Game
             Spawn();
             SnapCamera(); // teleport: snap, don't swoosh across the map
         }
+    }
+
+    internal static (bool Up, bool FreshUp, bool Down, int Dir) ReadMoveKeys(bool stunned, bool reversed, bool leftDown, bool rightDown, bool upDown, bool downDown, bool upFresh, bool downFresh)
+    {
+        if (stunned) return (false, false, false, 0);
+        bool up = reversed ? downDown : upDown;
+        bool freshUp = up && (reversed ? downFresh : upFresh);
+        bool down = reversed ? upDown : downDown;
+        int dir = (rightDown ? 1 : 0) - (leftDown ? 1 : 0);
+        if (reversed) dir = -dir;
+        return (up, freshUp, down, dir);
     }
 
     // character around 70% down the screen, clamped to map bounds
@@ -853,7 +869,7 @@ public partial class MushTownGame : Game
 
     // The arrival spot may be a portal: the mover must not step into it again.
     private void ReseedPortalState() =>
-        _mover.WasInPortal = SceneMath.FindPortal(_mapSession.Map.Portals, _mover.X, _mover.Y, _mover.PortalAllowed) != null;
+        _mover.WasInPortal = SceneMath.FindPortal(_mapSession.Map.Portals, _mover.X, _mover.Y, _mover.PortalAllowed, _mover.ScriptPortal) != null;
 
     // The map change: the data, the art, the mobs and the peers.
     private void EnterMap(int mapId)
@@ -862,6 +878,7 @@ public partial class MushTownGame : Game
         _bossStacks = 0;
         _bossPhaseLeftMs = 0;
         _mover.PortalAllowed = p => _mapSession.Id != GolluxData.HeadMap || GolluxData.PortalEnabledForPhase(p.Pn, _bossStage);
+        _mover.ScriptPortal = p => mapId == GolluxData.LobbyMap && p.Pn == "in01";
         RememberBossTrip(mapId); // before the data swaps: it reads the map the player came from
         if (WindowFor(HotkeyAction.Bosses) is { } w) w.Dirty = true; // the Boss UI's inside state follows the map
         _bossEnterWindow.Hide(); // the Boss Entry window belongs to the boss lobby
@@ -877,7 +894,9 @@ public partial class MushTownGame : Game
         _bossPreload.Cancel();
         ClearPull();
         _golluxBombLeftMs = 0f;
-        if (IsBossBattleMap(mapId) && mapId != GolluxData.HeadMap && _mapSession.Map.Info.BossMobId > 0)
+        if (mapId == GolluxData.HeadMap)
+            BeginGolluxPreload();
+        else if (IsBossBattleMap(mapId) && _mapSession.Map.Info.BossMobId > 0)
             BeginBossSpinePreload(_mapSession.Map.Info.BossMobId);
         if (_mapSession.Local != null) RefreshLocalMobs(); // the local world re-lists the new map
         else { ClearMobs(); ClearDrops(); DropNumbers(); DropFx(); } // net: the server re-pushes them

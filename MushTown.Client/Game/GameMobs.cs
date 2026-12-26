@@ -691,7 +691,7 @@ public partial class MushTownGame
         // The box the hit met, kept before the flinch or death changes the picture. Every number of the hit and the spark on a Spine mob go by it (an arm's is far from its feet);
         // a tick of a DoT while it has no box uses the one the last hit met. A normal mob's stand by its feet. What the hit sets off aims at it (MobArt.AimBounds).
         if (settle) m.KeepHitBox();
-        var box = m.Spine != null ? m.HitBounds : null;
+        var box = m.ScreenBox != null ? (m.HitBounds ?? m.Bounds) : null;
         if (settle)
         {
             m.Hp = hpLeft;

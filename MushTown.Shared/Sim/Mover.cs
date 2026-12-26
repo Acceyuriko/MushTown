@@ -62,6 +62,7 @@ public sealed class PlayerMover : Component
     public bool JumpSfx; // a jump or ladder leap fired: play the jump sound
     public PortalItem? Travel; // Up at a portal: switch to this one after the step
     public Func<PortalItem, bool>? PortalAllowed; // optional dynamic gate (e.g. Gollux phase-locked portals)
+    public Func<PortalItem, bool>? ScriptPortal; // optional NoTarget script portal (e.g. Gollux lobby in01)
     public bool FellOut; // left the world below VrBottom: respawn after the step
 
     private int _dropFrames; // down+jump: skip landings until this hits 0
@@ -121,7 +122,7 @@ public sealed class PlayerMover : Component
         // in (portal wins over ladder). Travel cools down for ~0.5s, and
         // standing in range with Up held needs a fresh tap, so arrivals never
         // ping-pong back.
-        var portal = SceneMath.FindPortal(Map.Portals, X, Y, PortalAllowed);
+        var portal = SceneMath.FindPortal(Map.Portals, X, Y, PortalAllowed, ScriptPortal);
         bool wantPortal = Input.UpPressed || (Input.Up && !WasInPortal);
         bool traveled = false;
         if (Climb == null && portal != null && wantPortal && _portalCooldown == 0 && !Input.Locked)

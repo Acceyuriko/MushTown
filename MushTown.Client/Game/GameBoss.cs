@@ -395,6 +395,26 @@ public partial class MushTownGame
                 boss.Update(0.36f);
                 ApplyBossStateCore(new BossStateEvent(GolluxHeadMap, GolluxData.P3JewelMob, 3, LeftMs: 25 * 60 * 1000, Deaths: 5, PhaseLeftMs: 65_000, BossFlags: GolluxData.FlagHardSkin), trustEvent: true);
                 break;
+            case "gollux-p2-dmg-numbers":
+                _golluxShotLabel = "P2 9390601: Damage numbers + DoT anchored at real HitBounds (Y=-397, NOT -807)";
+                _mover.X = -260; _mover.Y = GolluxData.P2PlatformY; SnapCamera();
+                ApplyHit(9001, 12345678, boss.MaxHp - 12345678, true, 0, WzSkillData.FlameHaze, false, settle: true, mpGain: 0);
+                ApplyHit(9001, 98765432, boss.MaxHp - 111111110, true, 0, WzSkillData.FlameHaze, true, settle: false, mpGain: 0);
+                _mobDots[9001] = new List<int> { WzSkillData.PoisonMist };
+                break;
+            case "gollux-p2-flamehaze":
+                _golluxShotLabel = "P2 9390601: Flame Haze Poison Mist at AimBounds bottom (-26, -310), NOT floor 1 (62)";
+                _mover.X = -260; _mover.Y = GolluxData.P2PlatformY; SnapCamera();
+                if (boss.AimBounds is { } ab)
+                {
+                    float mx = (ab.Left + ab.Right) / 2f;
+                    var mistWz = _wzSkills[WzSkillData.PoisonMist];
+                    var lt = mistWz.Vectors["lt"];
+                    var rb = mistWz.Vectors["rb"];
+                    _effects.StartZone(new ZoneEvent(9901, WzSkillData.PoisonMist, GolluxHeadMap, mx + lt[0], mx + rb[0], ab.Bottom, 12000, 0, false, mx, 0, 0, 0));
+                    foreach (var z in _effects.Zones) z.Update(0.5f);
+                }
+                break;
         }
     }
 
