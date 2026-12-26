@@ -123,6 +123,8 @@ public sealed class MobWorld
     private readonly Dictionary<int, BossFight> _bossFights = new(); // the running boss fight of each map (Chaos Zakum)
     private readonly Dictionary<int, GolluxFight> _golluxFights = new(); // Hard Gollux 3-phase fight (863010600)
     private readonly Dictionary<int, GolluxJawAi> _golluxJawAis = new(); // P1 Jaw (9390600) full attack AI (863010600)
+    private readonly Dictionary<int, GolluxEyeAi> _golluxEyeAis = new(); // P2 Eyes (9390601) full attack/skill AI (863010600)
+    private readonly Dictionary<int, GolluxJewelAi> _golluxJewelAis = new(); // P3 Jewel (9390602) full attack/skill AI (863010600)
     private readonly Dictionary<int, BossRoomState> _rooms = new(); // the room of each boss battle map that has a player on it
     private HashSet<int> _onMap = new(); // the maps with a player on them this tick
 
@@ -170,7 +172,13 @@ public sealed class MobWorld
         _pipeline = new HitPipeline(_assets.Wz, _lives, (m, rng, attacker, build) => { _mobs.Remove(m); Bury(m, rng, attacker, build); }, FlushMarks,
             map => _maps[map].Info.BarrierArc)
         {
-            Struck = (m, attacker) => { if (_bossFights.TryGetValue(m.Map, out var fight)) fight.ArmStruck(m.Uid, attacker); },
+            Struck = (m, attacker) =>
+            {
+                if (_bossFights.TryGetValue(m.Map, out var fight)) fight.ArmStruck(m.Uid, attacker);
+                // Gollux P2 145/26 Damage Reflect (未核实公式): reflect fixed %HP back to attacker while boss survives.
+                if (attacker >= 0 && m.Hp > 0 && m.Statuses.Has(MobStatusKind.Reflect))
+                    Events.Raise(new FixedHurtEvent(m.Map, GolluxData.ReflectDamagePct, attacker, ShakeForce: 150));
+            },
         };
     }
 
@@ -888,6 +896,24 @@ public sealed class MobWorld
     public BossFight? FightOf(int map) => _bossFights.GetValueOrDefault(map);
     public GolluxFight? GolluxOf(int map) => _golluxFights.GetValueOrDefault(map);
     public GolluxJawAi? GolluxJawOf(int map) => _golluxJawAis.GetValueOrDefault(map);
+    public GolluxEyeAi? GolluxEyeOf(int map) => _golluxEyeAis.GetValueOrDefault(map);
+    public GolluxJewelAi? GolluxJewelOf(int map) => _golluxJewelAis.GetValueOrDefault(map);
+
+    public void ClearGolluxBomb(int playerId, int map)
+    {
+        if (_golluxEyeAis.TryGetValue(map, out var eye) && eye.ClearPlayerBomb(map, playerId) is { } ev)
+            Events.Raise(ev);
+    }
+
+    private byte GolluxBossFlags(GolluxFight g)
+    {
+        var boss = LiveByUid(g.BossUid);
+        if (boss == null) return 0;
+        byte flags = 0;
+        if (boss.Statuses.Has(MobStatusKind.Reflect)) flags |= GolluxData.FlagReflect;
+        if (boss.Statuses.Has(MobStatusKind.HardSkin)) flags |= GolluxData.FlagHardSkin;
+        return flags;
+    }
 
     // The map is a boss battle map (info/BossMobId): in a net game each entry to it is a room of its own.
     public bool IsBossBattleMap(int map)
@@ -923,7 +949,7 @@ public sealed class MobWorld
     private BossStateEvent RoomState(int map)
     {
         if (_golluxFights.TryGetValue(map, out var g))
-            return new(map, g.BossMobId, g.Phase, Stacks: g.Stacks, PhaseLeftMs: g.Phase == 3 ? g.P3LeftMs : 0);
+            return new(map, g.BossMobId, g.Phase, Stacks: g.Stacks, PhaseLeftMs: g.Phase == 3 ? g.P3LeftMs : 0, BossFlags: GolluxBossFlags(g));
         return new(map, FightOf(map)?.MobId ?? 0, FightOf(map)?.Stage ?? 0);
     }
 
@@ -938,6 +964,7 @@ public sealed class MobWorld
             Deaths = room?.Deaths.GetValueOrDefault(player) ?? 0,
             Stacks = gollux?.Stacks ?? 0,
             PhaseLeftMs = gollux is { Phase: 3 } ? gollux.P3LeftMs : 0,
+            BossFlags = gollux != null ? GolluxBossFlags(gollux) : e.BossFlags,
         };
     }
 
@@ -987,6 +1014,8 @@ public sealed class MobWorld
         if (boss != null) RemoveFightMob(boss);
         g.BossUid = 0;
         _golluxJawAis.Remove(g.Map);
+        _golluxEyeAis.Remove(g.Map);
+        _golluxJewelAis.Remove(g.Map);
         Events.Raise(new BossStateEvent(g.Map, 0, 0, Stacks: g.Stacks, PhaseLeftMs: 0));
     }
 
@@ -1027,6 +1056,36 @@ public sealed class MobWorld
                 boss.Hp = Math.Min(boss.MaxHp, boss.Hp + heal);
                 strikes.Add((new Hit(boss.Uid, boss.Map, 0, boss.Hp, 0, 0, boss.MobId, false, Settle: true, MpGain: 0, Dot: true), -1));
             }
+        }
+        // P2 Eyes (9390601) full WZ attack/skill kit (shockwave, Poison Gas FSM, ground explosions, ground shaker, upper/lower hands, 145/26 Reflect, 171/7 3s bomb).
+        else if (g.Phase == 2 && _golluxEyeAis.TryGetValue(g.Map, out var eyeAi))
+        {
+            var boss = LiveByUid(g.BossUid);
+            bool hadReflect = boss?.Statuses.Has(MobStatusKind.Reflect) == true;
+            var res = eyeAi.Tick(g.Map, g.BossUid, GolluxData.BossX, GolluxData.BossY, boss?.Hp ?? 0, boss?.MaxHp ?? 0, ms, here,
+                bossAlive: boss != null, isImmune: id => Players.IsDead(id) || Players.IsInvincible(id));
+            if (res.ReflectActivated && boss != null)
+                boss.Statuses.Add(MobStatusKind.Reflect, GolluxData.ReflectDamagePct, GolluxData.ReflectDurationMs);
+            if (boss != null && hadReflect != boss.Statuses.Has(MobStatusKind.Reflect))
+                Events.Raise(RoomState(g.Map));
+            if (res.StartedAction is { } act) Events.Raise(act);
+            foreach (var w in res.Warnings) Events.Raise(w);
+            foreach (var b in res.Bombs) Events.Raise(b);
+            foreach (var h in res.Hits) Events.Raise(h);
+        }
+        // P3 Jewel (9390602) full WZ attack/skill kit (weak shockwave PADamage=8500, 142/8 HARDSKIN at HP <= 10%).
+        else if (g.Phase == 3 && _golluxJewelAis.TryGetValue(g.Map, out var jewelAi))
+        {
+            var boss = LiveByUid(g.BossUid);
+            bool hadHardSkin = boss?.Statuses.Has(MobStatusKind.HardSkin) == true;
+            var res = jewelAi.Tick(g.Map, g.BossUid, GolluxData.BossX, GolluxData.BossY, boss?.Hp ?? 0, boss?.MaxHp ?? 0, ms, here,
+                bossAlive: boss != null, hadHardSkin: hadHardSkin);
+            if (res.HardSkinActivated && boss != null)
+                boss.Statuses.Add(MobStatusKind.HardSkin, GolluxData.HardSkinNonCritFactor, GolluxData.HardSkinDurationMs);
+            if (boss != null && hadHardSkin != boss.Statuses.Has(MobStatusKind.HardSkin))
+                Events.Raise(RoomState(g.Map));
+            if (res.StartedAction is { } act) Events.Raise(act);
+            foreach (var h in res.Hits) Events.Raise(h);
         }
 
         // Spawn Corrupted Veilstone Gamma (9390622) on alternating sides toward x=0.
@@ -1095,6 +1154,8 @@ public sealed class MobWorld
                 _rooms.Remove(map);
                 _golluxFights.Remove(map);
                 _golluxJawAis.Remove(map);
+                _golluxEyeAis.Remove(map);
+                _golluxJewelAis.Remove(map);
                 _altarSummoned.Remove(map); // the next room may summon again
                 foreach (var drop in _drops.Live<GroundDrop>().Where(d => d.Map == map).ToList()) _drops.Remove(drop); // nobody is there to be told
                 continue;
@@ -1916,10 +1977,16 @@ public sealed class MobWorld
             {
                 int nextPhase = g.AdvancePhase();
                 _golluxJawAis.Remove(m.Map);
+                if (_golluxEyeAis.Remove(m.Map, out var oldEye))
+                    foreach (int pid in oldEye.Bombs.Keys.ToList()) Events.Raise(new GolluxBombEvent(m.Map, 0, pid));
+                _golluxJewelAis.Remove(m.Map);
                 if (nextPhase > 0)
                 {
-                    var nextMob = PlantGolluxPhaseMob(g, GolluxData.MobForPhase(nextPhase));
+                    int nextMobId = GolluxData.MobForPhase(nextPhase);
+                    var nextMob = PlantGolluxPhaseMob(g, nextMobId);
                     g.BossUid = nextMob.Uid;
+                    if (nextPhase == 2) _golluxEyeAis[m.Map] = new GolluxEyeAi(_assets.MobData(nextMobId), TryLoadMobSkills());
+                    else if (nextPhase == 3) _golluxJewelAis[m.Map] = new GolluxJewelAi(_assets.MobData(nextMobId));
                     FightSpawn(nextMob);
                     Events.Raise(RoomState(m.Map));
                 }

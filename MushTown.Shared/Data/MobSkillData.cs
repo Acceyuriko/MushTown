@@ -40,6 +40,10 @@ public sealed class MobSkillData
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
     public int FixDamR { get; set; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public int FixDamRBT { get; set; } // WZ fixDamR_BT (e.g. Gollux 171/7 reverse bomb = 99)
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public int HpDeltaR { get; set; } // WZ HPDeltaR (e.g. Gollux 145/26 reflect = 5)
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
     public int BossHeal { get; set; } // % of boss MaxHp healed (e.g. Gollux 188/3 bossHeal=10)
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
     public int SummonEffect { get; set; }

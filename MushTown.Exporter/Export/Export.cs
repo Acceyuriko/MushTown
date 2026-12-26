@@ -50,6 +50,7 @@ public static partial class Export
         foreach (int mobId in GolluxMobIds)
             if (!ExportMob(baseRoot, str, mobId, outDir, saved, includeMeta: true, ui: ui)) return false;
         return ExportMobSkills(baseRoot, ZakumSpineIds.Concat(ZakumMobIds).Concat(GolluxMobIds), outDir)
+            && ExportGolluxSkillArt(baseRoot, outDir, saved)
             && ExportBossUi(ui, etc, str, outDir) && ExportBossParty(etc, ui, str, outDir, MapIds);
     }
 
@@ -267,7 +268,7 @@ public static partial class Export
                 return;
             }
         }
-        if (!ExportMobSkills(baseRoot, ZakumSpineIds.Concat(ZakumMobIds).Concat(GolluxMobIds), outDir) || !ExportPlayerStatus(baseRoot, outDir))
+        if (!ExportMobSkills(baseRoot, ZakumSpineIds.Concat(ZakumMobIds).Concat(GolluxMobIds), outDir) || !ExportPlayerStatus(baseRoot, outDir) || !ExportGolluxSkillArt(baseRoot, outDir, saved))
         {
             Environment.ExitCode = 1;
             return;

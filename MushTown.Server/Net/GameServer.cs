@@ -258,7 +258,10 @@ public sealed partial class GameServer : IDisposable
         {
             var world = client.World;
             if (_mobs.Players.TryGetPos(id, out var lastPos))
+            {
                 RecordGolluxExit(id, world, lastPos.map);
+                if (lastPos.map == GolluxData.HeadMap) world.ClearGolluxBomb(id, lastPos.map);
+            }
             _clients.TryRemove(id, out _);
             world.CancelBalls(id);
             world.CancelDoTs(id);
@@ -458,6 +461,7 @@ public sealed partial class GameServer : IDisposable
             if (switched)
             {
                 RecordGolluxExit(id, from, old.map);
+                if (old.map == GolluxData.HeadMap) from.ClearGolluxBomb(id, old.map);
                 from.CancelBalls(id); // the balls it threw on the old map do not land
                 from.CancelDoTs(id); // and the DoTs it left there do not tick
                 from.CancelSummons(id, keepFollowers: true); // and so do its summons (with their pools), except the ones that follow it: the tick carries those to the new map (IfritBrain)

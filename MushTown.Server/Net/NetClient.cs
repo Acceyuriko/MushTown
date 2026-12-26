@@ -36,6 +36,7 @@ public sealed class NetClient : IDisposable
         [Net.AreaWarning] = r => AreaWarningEvent.Decode(r),
         [Net.FixedHurt] = r => FixedHurtEvent.Decode(r),
         [Net.BossLeave] = r => BossLeaveEvent.Decode(r),
+        [Net.GolluxBomb] = r => GolluxBombEvent.Decode(r),
         [Net.Grab] = r => GrabEvent.Decode(r),
     };
 

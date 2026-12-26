@@ -13,6 +13,8 @@ public enum MobStatusKind
     Freeze, // no skill puts these three on a mob yet: the names are here so Burning Magic already counts them (WZ: freeze, darkness, paralysis)
     Darkness,
     Paralysis,
+    Reflect, // Gollux P2 145/26 Damage Reflect (PCOUNTER)
+    HardSkin, // Gollux P3 142/8 Non-Critical Attack x (HARDSKIN)
 }
 
 // One damage-over-time effect (DoT) on a mob: the numbers are taken from the caster at the cast (the Build snapshot, the

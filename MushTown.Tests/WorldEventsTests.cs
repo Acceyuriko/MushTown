@@ -64,6 +64,13 @@ public class WorldEventsTests
         Assert.AreEqual(src.StatusMs, dec.StatusMs);
         Assert.AreEqual(src.PullToX, dec.PullToX);
         Assert.AreEqual(src.PullMs, dec.PullMs);
+        Assert.AreEqual(src.FlatDamage, dec.FlatDamage);
+
+        var bomb = GolluxBombEvent.Decode(Reader(PayloadHex(new GolluxBombEvent(GolluxData.HeadMap, 2500, 9))));
+        Assert.AreEqual((GolluxData.HeadMap, 2500), (bomb.Map, bomb.LeftMs));
+
+        var bs = BossStateEvent.Decode(Reader(PayloadHex(new BossStateEvent(GolluxData.HeadMap, GolluxData.P2EyesMob, 2, 120000, 5, 2, 0, GolluxData.FlagReflect))));
+        Assert.AreEqual(GolluxData.FlagReflect, bs.BossFlags);
     }
 
     // A drop that carries a piece's state writes its length (one byte) and the bytes after the bag code.
@@ -167,7 +174,7 @@ public class WorldEventsTests
     {
         IWorldEvent e = new FixedHurtEvent(280030000, 100, 1);
         string hex = PayloadHex(e);
-        Assert.AreEqual(35 * 2, hex.Length);
+        Assert.AreEqual(39 * 2, hex.Length);
         Assert.AreEqual(1, e.Audience);
         Assert.AreEqual(new FixedHurtEvent(280030000, 100), FixedHurtEvent.Decode(Reader(hex)));
         var minion = new FixedHurtEvent(280030000, 10, Status: PlayerStatus.Reverse, NormalMob: 8800115);

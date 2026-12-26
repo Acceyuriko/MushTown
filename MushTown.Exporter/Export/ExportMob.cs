@@ -391,6 +391,15 @@ public static partial class Export
                 }
                 if (effects.Count > 0) data.AttackEffects = effects;
                 if (hits.Count > 0) data.AttackHits = hits;
+                var warnings = new List<MobAction>();
+                foreach (int action in attacks.Select(a => a.Action).Distinct().OrderBy(n => n))
+                {
+                    if (img.Nodes[$"attack{action}"]?.Nodes["info"] is not { } aInfo) continue;
+                    string aName = $"attack{action}";
+                    if (ExportSubFrames(mob, aInfo.Nodes["areaWarning"], $"mob/{data.MobId}/{aName}_warn", aName, outDir, saved) is { } warn)
+                        warnings.Add(warn);
+                }
+                if (warnings.Count > 0) data.AreaWarnings = warnings;
             }
         }
 
@@ -417,6 +426,49 @@ public static partial class Export
             }
             if (skills.Count > 0) data.Skills = skills;
         }
+    }
+
+    // Export Gollux P2/P3 MobSkill visual icons/effects into assets/effect/gollux_*.json.
+    public static bool ExportGolluxSkillArt(WzRoot root, string outDir, HashSet<string> saved)
+    {
+        var jobs = new (string Path, string OutName)[]
+        {
+            (@"Skill\MobSkill\171.img\level\7\affected", "gollux_bomb_icon"),
+            (@"Skill\MobSkill\171.img\level\7\hit", "gollux_bomb_hit"),
+            (@"Skill\MobSkill\145.img\level\26\mob", "gollux_reflect"),
+            (@"Skill\MobSkill\142.img\level\8\mob", "gollux_hardskin"),
+        };
+        foreach (var (path, name) in jobs)
+        {
+            var node = root.Find(path);
+            if (node == null)
+            {
+                Console.WriteLine($"gollux skill art missing: {path}");
+                return false;
+            }
+            var frames = node.Nodes.Cast<Wz_Node>()
+                .Where(n => int.TryParse(n.Text, out _))
+                .OrderBy(n => int.Parse(n.Text))
+                .ToList();
+            if (frames.Count == 0)
+            {
+                Console.WriteLine($"gollux skill art empty: {path}");
+                return false;
+            }
+            var outFrames = new List<UiFrame>();
+            for (int i = 0; i < frames.Count; i++)
+            {
+                var frameNode = WzNodeUtil.ResolveUol(frames[i]);
+                var (png, origin) = WzNodeUtil.ReadCanvas(root, frames[i]);
+                if (png == null || origin == null) continue;
+                string rel = $"effect/{name}_{i}.png";
+                SaveOnce(png, Path.Combine(outDir, rel), saved);
+                outFrames.Add(new UiFrame { Image = rel, Delay = Int(frameNode, "delay", 100), Ox = origin.X, Oy = origin.Y });
+            }
+            WriteJson(Path.Combine(outDir, "effect", $"{name}.json"), new UiFramesData { Frames = outFrames });
+            Console.WriteLine($"effect/{name}.json: {outFrames.Count} frames");
+        }
+        return true;
     }
 
     private static MobAction? ExportSubFrames(WzRoot mob, Wz_Node? node, string relPrefix, string name, string outDir, HashSet<string> saved)
@@ -498,6 +550,8 @@ public static partial class Export
                 X = Int(node, "x", 0),
                 Y = Int(node, "y", 0),
                 FixDamR = Int(node, "fixDamR", 0),
+                FixDamRBT = Int(node, "fixDamR_BT", 0),
+                HpDeltaR = Int(node, "HPDeltaR", 0),
                 BossHeal = Int(node, "bossHeal", 0),
                 SummonEffect = Int(node, "summonEffect", 0),
                 CastingTime = Int(node, "castingTime", 0),

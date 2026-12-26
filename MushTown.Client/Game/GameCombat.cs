@@ -110,6 +110,13 @@ public partial class MushTownGame
             num.Text = dealt.ToString(); num.Skin = FloatingNumber.HurtSkin;
             num.X = _mover.X; num.Y = _mover.Y - 90;
         }
+        else if (e.FlatDamage > 0)
+        {
+            long dealt = _combat.Hurt.Apply(chara, Math.Max(1, e.FlatDamage));
+            var num = TakeNumber();
+            num.Text = dealt.ToString(); num.Skin = FloatingNumber.HurtSkin;
+            num.X = _mover.X; num.Y = _mover.Y - 90;
+        }
         if (e.MpBurn > 0) chara.Mp = Math.Max(0, chara.Mp - e.MpBurn);
         if (chara.Hp > 0)
         {
@@ -123,7 +130,7 @@ public partial class MushTownGame
         if (normal) (_ownMinionHit, _ownMinionHitMob) = (ShowMinionHit(e.NormalMob, () => (_mover.X, _mover.Y)), e.NormalMob);
         // The body's explosion (it alone stuns) and its falling rock (the only Slow that is not a summon's) play their hit on him.
         if (e.Stun && e.MpBurn == 0 || e.Status == PlayerStatus.Slow && !normal) _ownBlast = ShowExplosionHit(() => (_mover.X, _mover.Y - BodyCentreUp));
-        if (chara.Hp == 0) { ClearPull(); Die(); }
+        if (chara.Hp == 0) { ClearPull(); _golluxBombLeftMs = 0f; Die(); }
         if (e.Stun) ApplyPlayerStatus(PlayerStatus.Stun, ignoreResist: e.IgnoreResist, overrideMs: e.StatusMs); // does nothing on the dead
         if (e.Status is { } status) ApplyPlayerStatus(status, ignoreResist: e.IgnoreResist, overrideMs: e.StatusMs);
     }

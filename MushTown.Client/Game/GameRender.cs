@@ -59,6 +59,7 @@ public partial class MushTownGame
                 if (_combat.Fighter.Reversed) onCharDraws.Add(() => DrawStatusHead(PlayerStatus.Reverse, centerX, feetY));
                 if (_combat.Fighter.Poisoned) onCharDraws.Add(() => DrawStatusHead(PlayerStatus.Poison, centerX, feetY));
                 if (_combat.Fighter.Blinded) onCharDraws.Add(() => DrawStatusHead(PlayerStatus.Blind, centerX, feetY, _combat.Fighter.BlindAgeMs));
+                if (_golluxBombLeftMs > 0f) onCharDraws.Add(() => DrawGolluxBombIcon(centerX, feetY));
             }
             if (chara != null)
                 labels.Add(() => DrawName(centerX - _camera.X, feetY + NameDown - _camera.Y, _charaPlate.Name, _charaPlate.Plate));

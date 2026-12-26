@@ -739,7 +739,8 @@ public partial class MushTownGame : Game
             Walk = OwnWalk(),
             Jump = OwnJump(),
         };
-        if (_combat.Death.Dead) ClearPull();
+        if (_combat.Death.Dead) { ClearPull(); _golluxBombLeftMs = 0f; }
+        else if (_golluxBombLeftMs > 0f) _golluxBombLeftMs = Math.Max(0f, _golluxBombLeftMs - dtMs);
         StepPull(dtMs);
         SyncPets(); // one view per equipped pet: the tree steps them right after the feet
         SyncMoveEffects();
@@ -831,7 +832,7 @@ public partial class MushTownGame : Game
         _mover.Ground = ground;
         _mover.Y = SceneMath.FootholdY(_mover.Ground, land.X);
         _mover.OnTravel();
-        ClearPull(); // same-map cx* teleport cancels any active Gollux inhale pull
+        ClearPull(); // same-map cx* teleport cancels any active Gollux inhale pull (keeps P2 reverse bomb)
         _combat.Fighter.AttackLock = 0;
         SnapCamera();
         ReseedPortalState(); // the arrival spot, not the old one
@@ -875,6 +876,7 @@ public partial class MushTownGame : Game
         // before RefreshLocalMobs so the local world does not sync-load them first.
         _bossPreload.Cancel();
         ClearPull();
+        _golluxBombLeftMs = 0f;
         if (IsBossBattleMap(mapId) && mapId != GolluxData.HeadMap && _mapSession.Map.Info.BossMobId > 0)
             BeginBossSpinePreload(_mapSession.Map.Info.BossMobId);
         if (_mapSession.Local != null) RefreshLocalMobs(); // the local world re-lists the new map

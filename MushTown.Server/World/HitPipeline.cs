@@ -181,7 +181,12 @@ public sealed class HitPipeline
                 double roll = a.Rng.NextDouble();
                 double crit = a.Tick && !a.Direct ? 1.0 : a.Rng.NextDouble();
                 var result = DamageChain.Roll(step2, roll, crit);
-                rolls.Add((result.TotalDamage, result.CritMultiplier > 1.0));
+                bool isCrit = result.CritMultiplier > 1.0;
+                long dmg = result.TotalDamage;
+                // Gollux P3 142/8 HARDSKIN (未核实倍率): reduce non-critical hits while active.
+                if (!isCrit && m.Statuses.Has(MobStatusKind.HardSkin))
+                    dmg = Math.Max(1L, (long)(dmg * GolluxData.HardSkinNonCritFactor));
+                rolls.Add((dmg, isCrit));
             }
             // 4. the total
             long total = rolls.Sum(r => r.damage);

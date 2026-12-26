@@ -21,6 +21,8 @@ public partial class MushTownGame
     private int _bossStageMob; // the mob id of the last BossStateEvent on this map view
     private int _bossStacks;   // Gollux Veilstone center-reach stacks (0..5)
     private int _bossPhaseLeftMs; // Gollux P3 90s jewel timer remaining ms (0 = no fight told)
+    private byte _bossFlags; // Gollux FlagReflect | FlagHardSkin
+    private float _golluxBombLeftMs; // Gollux P2 171/7 reverse bomb visual countdown on local player
     private int _bossStage; // its stage (1/2/3; 0 = no fight)
     private (int LeftMs, int Deaths)? _bossRoomNumbers; // the room's numbers of that event, for the two boxes (null = none told: not a boss battle map)
 
@@ -48,6 +50,8 @@ public partial class MushTownGame
         _bossStage = 0;
         _bossStacks = 0;
         _bossPhaseLeftMs = 0;
+        _bossFlags = 0;
+        _golluxBombLeftMs = 0f;
         _bossRoomNumbers = null;
         _deathsAtDeath = int.MaxValue; // the next room told is another one (the link dropped while he lay dead): its count brings the popup up
         _bossBarLogMob = 0;
@@ -609,6 +613,7 @@ public partial class MushTownGame
         _bossStage = e.Stage;
         _bossStacks = e.Stacks;
         _bossPhaseLeftMs = e.PhaseLeftMs;
+        _bossFlags = e.BossFlags;
         if (e.Map == GolluxData.HeadMap)
         {
             _mapSession.SetGolluxPhase(e.Stage);
@@ -776,6 +781,43 @@ public partial class MushTownGame
 
     // A mob plays one of its actions once (MobActionEvent). A mob of another map is not here. A dead one keeps its death: over the net its action can be taken after
     // the hit that killed it (two queues), and would replace die1, so the view would never go.
+    private void ApplyGolluxBomb(GolluxBombEvent e)
+    {
+        if (e.Map != _mapSession.Id) return;
+        _golluxBombLeftMs = Math.Max(0, e.LeftMs);
+        if (_golluxBombLeftMs <= 0f)
+            _combat.Fighter.SetStatus(PlayerStatus.Reverse, 0); // clearing bomb (out00/death/phase change) always clears Reverse
+    }
+
+    private void DrawGolluxBombIcon(int centerX, int feetY)
+    {
+        if (_golluxBombLeftMs <= 0f || _combat.Death.Dead) return;
+        var frames = EffectFrames("gollux_bomb_icon");
+        if (frames.Count == 0) return;
+        int age = (int)(TimeMs % frames.Sum(f => f.Delay));
+        var shown = frames.First(f => (age -= f.Delay) < 0);
+        int drawX = centerX - _camera.X - shown.OriginX;
+        int drawY = feetY - _camera.Y - 68 - shown.OriginY;
+        _spriteBatch.Draw(_textures[shown.Image], new Vector2(drawX, drawY), Color.White);
+    }
+
+    private void DrawGolluxStatusIcons(int barRightX, int barCenterY)
+    {
+        if (_mapSession.Id != GolluxData.HeadMap || _bossFlags == 0) return;
+        string? name = (_bossFlags & GolluxData.FlagReflect) != 0 ? "gollux_reflect"
+            : (_bossFlags & GolluxData.FlagHardSkin) != 0 ? "gollux_hardskin"
+            : null;
+        if (name == null) return;
+        var frames = EffectFrames(name);
+        if (frames.Count == 0) return;
+        var shown = frames[0];
+        var tex = _textures[shown.Image];
+        // Anchor directly to the right side of the centered Gollux HUD pill.
+        int x = barRightX + 8;
+        int y = barCenterY - tex.Height / 2;
+        _spriteBatch.Draw(tex, new Vector2(x, y), Color.White);
+    }
+
     private void ApplyMobAction(MobActionEvent e)
     {
         if (!_mobs.TryGetValue(e.Uid, out var m) || m.Hp <= 0) return;
@@ -788,11 +830,15 @@ public partial class MushTownGame
             var atk = m.Data.Attacks?.FirstOrDefault(a => $"attack{a.Action}" == e.Action && (a.OneWay == 0 || a.OneWay > 0 == m.FacingRight))
                 ?? m.Data.Attacks?.FirstOrDefault(a => $"attack{a.Action}" == e.Action);
             var o = new GameObject();
+            // P2 Eyes (9390601) attack5..10 info/effect origins in WZ are shifted +408px relative to ground (head-middle anchor vs ground anchor).
+            float effY = m.Mob == GolluxData.P2EyesMob && e.Action is "attack5" or "attack6" or "attack7" or "attack8" or "attack9" or "attack10"
+                ? m.Y - 408f
+                : m.Y;
             _areaWarnings.Add(o.Add(new AreaWarningArt
             {
                 Frames = eff.Frames,
                 X = m.X,
-                Y = m.Y,
+                Y = effY,
                 Uid = e.Uid,
                 FacingRight = m.FacingRight,
                 WaitMs = atk?.EffectAfter ?? 0,

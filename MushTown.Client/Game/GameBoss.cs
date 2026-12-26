@@ -148,8 +148,14 @@ public partial class MushTownGame
     // Gollux out00 portal exit: preserves local room for re-entry if stacks == 0, blocks re-entry if stacks >= 1.
     internal void LeaveGolluxViaOut00()
     {
+        if (_golluxBombLeftMs > 0f)
+        {
+            _golluxBombLeftMs = 0f;
+            _combat.Fighter.SetStatus(PlayerStatus.Reverse, 0);
+        }
         if (_mapSession.Local is { } local && local.GolluxOf(GolluxHeadMap) is { } g)
         {
+            local.ClearGolluxBomb(0, GolluxHeadMap);
             if (g.AllowReentry)
             {
                 _savedGolluxLocal = local;
@@ -195,6 +201,8 @@ public partial class MushTownGame
         _savedGolluxLocal = null;
         _golluxBlockedLeftMs = 0;
         _savedGolluxRestMs = 0;
+        if (_golluxBombLeftMs > 0f) _combat.Fighter.SetStatus(PlayerStatus.Reverse, 0);
+        _golluxBombLeftMs = 0f;
     }
 
     private string? _golluxShotLabel; // optional dark-backed caption for T-20261223102907 P1 attack shots
@@ -241,6 +249,74 @@ public partial class MushTownGame
             }
         }
         StageGolluxP1AttackShot(name);
+        StageGolluxP2P3Shot(name);
+    }
+
+    private void StageGolluxP2P3Shot(string name)
+    {
+        if (!_mobs.TryGetValue(9001, out var boss)) return;
+        switch (name)
+        {
+            case "gollux-p2-shockwave":
+                _golluxShotLabel = "P2 attack 0: Knock Back Attack | WZ full-map (-1000..1000) | 30% HP + KB, CD 30s";
+                _mover.X = -280; _mover.Y = GolluxData.P2PlatformY; SnapCamera();
+                ApplyMobAction(new MobActionEvent(9001, "attack1", -1));
+                boss.Update(0.54f);
+                break;
+            case "gollux-p2-poison":
+                _golluxShotLabel = "P2 attack 1: Poison Gas (onlyFsm=1 after 171/7) | 30% HP + KB | (-350..250, -527..-351)";
+                _mover.X = -220; _mover.Y = GolluxData.P2PlatformY; SnapCamera();
+                ApplyMobAction(new MobActionEvent(9001, "attack2", -1));
+                boss.Update(0.9f);
+                break;
+            case "gollux-p2-explode":
+                _golluxShotLabel = "P2 attack 2: AOE Warning (type=3) | 9 ground columns | 50% HP, CD 7s";
+                _mover.X = -260; _mover.Y = GolluxData.GroundY; SnapCamera();
+                ApplyMobAction(new MobActionEvent(9001, "attack3", -1));
+                boss.Update(0.6f);
+                foreach (float wx in GolluxEyeAi.BuildExplosionXs(9))
+                {
+                    ApplyAreaWarning(new AreaWarningEvent(9001, "attack3", wx, GolluxData.GroundY));
+                }
+                foreach (var aw in _areaWarnings.Where(w => w.Uid == 9001)) aw.Update(0.8f);
+                break;
+            case "gollux-p2-upper-hand":
+                _golluxShotLabel = "P2 attack 4: Upper Left Hand | 100% HP, oneWay=-1, no prone dodge, CD 15s";
+                _mover.X = -280; _mover.Y = GolluxData.P2PlatformY; SnapCamera();
+                ApplyMobAction(new MobActionEvent(9001, "attack5", -1));
+                boss.Update(1.0f);
+                foreach (var aw in _areaWarnings.Where(w => w.Uid == 9001)) aw.Update(1.0f);
+                break;
+            case "gollux-p2-lower-hand":
+                _golluxShotLabel = "P2 attack 7: Lower Right Hand (inner) | 100% HP, oneWay=+1, no prone dodge, CD 20s";
+                _mover.X = 240; _mover.Y = GolluxData.GroundY; SnapCamera();
+                ApplyMobAction(new MobActionEvent(9001, "attack8", 1));
+                boss.Update(1.0f);
+                foreach (var aw in _areaWarnings.Where(w => w.Uid == 9001)) aw.Update(1.0f);
+                break;
+            case "gollux-p2-bomb":
+                _golluxShotLabel = "P2 skill 1: Reverse Bomb 171/7 | WZ 3s timer | 99% HP + Reverse + 2s Stun | out00 clears";
+                _mover.X = -280; _mover.Y = GolluxData.P2PlatformY; SnapCamera();
+                ApplyMobAction(new MobActionEvent(9001, "skill2", -1));
+                boss.Update(0.36f);
+                ApplyGolluxBomb(new GolluxBombEvent(GolluxHeadMap, 3000));
+                break;
+            case "gollux-p2-reflect":
+                _golluxShotLabel = "P2 skill 0: Immune / Reflect 145/26 | time=4s, interval=30s, HPDeltaR=5";
+                _mover.X = -280; _mover.Y = GolluxData.P2PlatformY; SnapCamera();
+                ApplyMobAction(new MobActionEvent(9001, "skill1", -1));
+                ApplyBossStateCore(new BossStateEvent(GolluxHeadMap, GolluxData.P2EyesMob, 2, LeftMs: 26 * 60 * 1000, Deaths: 5, BossFlags: GolluxData.FlagReflect), trustEvent: true);
+                break;
+            case "gollux-p3-hardskin":
+                _golluxShotLabel = "P3 attack 0 (PADamage=8500 KB) + skill 0: HARDSKIN 142/8 (HP <= 10%, 10s)";
+                var top = _mapSession.Map.Footholds.FirstOrDefault(f => f.Y1 == GolluxData.P3PlatformY && f.Y2 == GolluxData.P3PlatformY);
+                if (top != null) { _mover.Ground = top; _mover.X = -120; _mover.Y = top.Y1; }
+                SnapCamera();
+                ApplyMobAction(new MobActionEvent(9001, "attack1", -1));
+                boss.Update(0.36f);
+                ApplyBossStateCore(new BossStateEvent(GolluxHeadMap, GolluxData.P3JewelMob, 3, LeftMs: 25 * 60 * 1000, Deaths: 5, PhaseLeftMs: 65_000, BossFlags: GolluxData.FlagHardSkin), trustEvent: true);
+                break;
+        }
     }
 
     private void StageGolluxP1AttackShot(string name)

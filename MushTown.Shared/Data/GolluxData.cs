@@ -41,6 +41,43 @@ public static class GolluxData
     public const int SeducePullMaxMs = 2_000;
     public const int P1StunMs = 2_000; // Skill 123/52 time=2s, ignoreResist=1
 
+    // P2 Eyes (9390601) — Reverse Bomb (MobSkill 171/7; WZ time=3, bombInfo/time=3 overrides old Wiki 10s text)
+    public const int BombSkillId = 171;
+    public const int BombSkillLevel = 7;
+    public const int BombTimeMs = 3_000;
+    public const int BombCooldownMs = 20_000;
+    public const int BombDamagePct = 99;
+    public const int BombStunMs = 2_000; // Wiki/video supplement (WZ has no stun duration field)
+    public const int BombLtX = -220;
+    public const int BombLtY = -150;
+    public const int BombRbX = 220;
+    public const int BombRbY = 0;
+
+    // P2 Eyes (9390601) — Immune / Damage Reflect (MobSkill 145/26: x=100000, y=500, interval=30, time=4, HPDeltaR=5)
+    public const int ReflectSkillId = 145;
+    public const int ReflectSkillLevel = 26;
+    public const int ReflectDurationMs = 4_000;
+    public const int ReflectCooldownMs = 30_000;
+    public const int ReflectHpDeltaR = 5;
+    // 未核实：WZ 145/26 未给出精确反伤公式（x=100000, y=500, HPDeltaR=5），暂按反射窗口内每次命中返还固定 10% MaxHp
+    public const int ReflectDamagePct = 10;
+
+    // P3 Jewel (9390602) — Non-Critical Attack x / HARDSKIN (MobSkill 142/8: x=1, hp=10, interval=1, time=10)
+    public const int HardSkinSkillId = 142;
+    public const int HardSkinSkillLevel = 8;
+    public const int HardSkinDurationMs = 10_000;
+    public const int HardSkinCooldownMs = 1_000;
+    public const int HardSkinHpPct = 10;
+    // 未核实：WZ 142/8 未给出非暴击减伤精确倍率（x=1），暂按非暴击伤害降为 10%（最低 1）
+    public const double HardSkinNonCritFactor = 0.1;
+
+    // P3 Jewel (9390602) — Weak shockwave uses PADamage=8500 (no fixDamR in WZ)
+    public const int JewelShockwaveDamage = 8500;
+
+    // BossStateEvent BossFlags bitmask for Gollux boss statuses
+    public const byte FlagReflect = 1;
+    public const byte FlagHardSkin = 2;
+
     public const string ReentryBlockedText = "You cannot re-enter Gollux after a Veilstone reached the center.";
 
     public static int MobForPhase(int phase) => phase switch

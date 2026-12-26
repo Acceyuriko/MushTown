@@ -580,17 +580,22 @@ public partial class MushTownGame
     private void DrawGolluxHud(UiGfx gfx)
     {
         if (_mapSession.Id != GolluxData.HeadMap || _bossStage is < 1 or > 3) return;
+        string statusTag = "";
+        if ((_bossFlags & GolluxData.FlagReflect) != 0) statusTag += "   |   REFLECT (145)";
+        if ((_bossFlags & GolluxData.FlagHardSkin) != 0) statusTag += "   |   HARDSKIN (142)";
+        if (_golluxBombLeftMs > 0f) statusTag += $"   |   BOMB: {(int)Math.Ceiling(_golluxBombLeftMs / 1000f)}s";
         string text = _bossStage == 3
-            ? $"Veilstone Stacks: {_bossStacks}/{GolluxData.MaxStacks}" + (_bossStacks > 0 ? "  (No Re-entry)" : "") + $"   |   Jewel Timer: {Math.Max(0, (_bossPhaseLeftMs + 999) / 1000)}s"
-            : $"Veilstone Stacks: {_bossStacks}/{GolluxData.MaxStacks}" + (_bossStacks > 0 ? "  (No Re-entry)" : "");
+            ? $"Veilstone Stacks: {_bossStacks}/{GolluxData.MaxStacks}" + (_bossStacks > 0 ? "  (No Re-entry)" : "") + $"   |   Jewel Timer: {Math.Max(0, (_bossPhaseLeftMs + 999) / 1000)}s" + statusTag
+            : $"Veilstone Stacks: {_bossStacks}/{GolluxData.MaxStacks}" + (_bossStacks > 0 ? "  (No Re-entry)" : "") + statusTag;
         var tex = gfx.Ui.GetSized(text, 14);
         int padX = 14, padY = 5;
         int w = tex.Width + padX * 2, h = tex.Height + padY * 2;
         int x = (GameWidth - w) / 2, y = 92; // BossDeath/BossTimer sit at y=30, h=56 (bottom=86)
         gfx.Sb.Draw(gfx.Pixel, new Rectangle(x, y, w, h), new Color(16, 18, 26, 210));
-        Color accent = _bossStacks >= 4 || (_bossStage == 3 && _bossPhaseLeftMs <= 15_000) ? new Color(255, 110, 110) : new Color(255, 224, 102);
+        Color accent = _bossStacks >= 4 || _golluxBombLeftMs > 0f || (_bossFlags & GolluxData.FlagReflect) != 0 || (_bossStage == 3 && _bossPhaseLeftMs <= 15_000) ? new Color(255, 110, 110) : new Color(255, 224, 102);
         gfx.Sb.Draw(gfx.Pixel, new Rectangle(x, y + h - 2, w, 2), accent);
         gfx.Sb.Draw(tex, new Vector2(x + padX, y + padY), accent);
+        DrawGolluxStatusIcons(x + w, y + h / 2);
         if (_golluxShotLabel != null)
         {
             var cap = gfx.Ui.GetSized(_golluxShotLabel, 13);
