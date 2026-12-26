@@ -1436,7 +1436,7 @@ public sealed class CashShopCosmeticsTests
     [TestMethod]
     public void TopsAndBottoms_SearchLastPreviewBuyFullBagWearAndAllActions()
     {
-        var chara = new CharaSlot { Name = "hero", Mesos = 50_000_000 };
+        var chara = new CharaSlot { Name = "hero", Mesos = 57_000_000 };
         chara.Gear = new List<EquipPiece> { chara.NewPiece(ItemData.StarterOverall), chara.NewPiece(ItemData.StarterShoes) };
         using var game = TestGame.Loaded("cash-tops-bottoms.png", chara);
         TestGame.Call(game, "LoadCashShop");
@@ -1444,10 +1444,17 @@ public sealed class CashShopCosmeticsTests
         var sets = TestGame.Get<Dictionary<int, SetData>>(game, "_sets");
         var tops = game.CashShop.Items.Where(i => i.Group == "Fashion" && i.Tab == "Tops").ToList();
         var bottoms = game.CashShop.Items.Where(i => i.Group == "Fashion" && i.Tab == "Bottoms").ToList();
-        Assert.AreEqual(89, tops.Count);
-        Assert.AreEqual(69, bottoms.Count);
-        Assert.AreEqual(1042232, tops[^1].Id);
-        Assert.AreEqual(1062145, bottoms[^1].Id);
+        Assert.AreEqual(189, tops.Count);
+        Assert.AreEqual(169, bottoms.Count);
+        // Existing 89 old tops and 69 old bottoms remain intact ahead of the 200 newly appended items (T-20261225233936).
+        Assert.AreEqual(1042232, tops[88].Id);
+        Assert.AreEqual(32_000_000L, tops[88].Price);
+        Assert.AreEqual(1062145, bottoms[68].Id);
+        Assert.AreEqual(18_000_000L, bottoms[68].Price);
+        Assert.AreEqual(1042185, tops[^1].Id);
+        Assert.AreEqual(27_000_000L, tops[^1].Price);
+        Assert.AreEqual(1062086, bottoms[^1].Id);
+        Assert.AreEqual(30_000_000L, bottoms[^1].Price);
 
         var statsBefore = WornGear.Modifiers(chara.Gear, items, sets).ToArray();
         var window = TestGame.Get<CashShopWindow>(game, "_cashShopWindow");
@@ -1473,8 +1480,8 @@ public sealed class CashShopCosmeticsTests
         // Scroll and search to the last top and bottom, preview/cancel twice, and buy both.
         foreach (var (tab, list, query, expectedId) in new[]
         {
-            (3, tops, "Bat Costume Sweater", 1042232),
-            (4, bottoms, "Funky Xylophone Leggings", 1062145),
+            (3, tops, "JM's Street Gear", 1042185),
+            (4, bottoms, "Dark Master Sergeant Skirt for Transformation", 1062086),
         })
         {
             TestGame.Call(window, "SetTab", tab);
@@ -1528,17 +1535,17 @@ public sealed class CashShopCosmeticsTests
         Assert.AreEqual(0L, chara.Mesos);
 
         // Wear both over starter overall: stats stay identical, overall is covered, take-off fails when DEC is full.
-        Assert.IsTrue(Progression.WearCash(chara, 1042232, items));
-        Assert.IsTrue(Progression.WearCash(chara, 1062145, items));
-        CollectionAssert.AreEquivalent(new[] { 1042232, 1062145 }, chara.CashWorn);
+        Assert.IsTrue(Progression.WearCash(chara, 1042185, items));
+        Assert.IsTrue(Progression.WearCash(chara, 1062086, items));
+        CollectionAssert.AreEquivalent(new[] { 1042185, 1062086 }, chara.CashWorn);
         CollectionAssert.AreEqual(statsBefore, WornGear.Modifiers(chara.Gear, items, sets).ToArray());
 
         FillDec(fillers);
-        Assert.IsFalse(Progression.TakeOffCashFashion(chara, 1042232, items));
-        Assert.IsFalse(Progression.TakeOffCashFashion(chara, 1062145, items));
+        Assert.IsFalse(Progression.TakeOffCashFashion(chara, 1042185, items));
+        Assert.IsFalse(Progression.TakeOffCashFashion(chara, 1062086, items));
         ClearDec(fillers);
 
-        // Verify all 155 new items + 4 existing coats have valid frames/files across all 18 actions and no exact visual duplicates.
+        // Verify all 358 items + 4 existing coats have valid frames/files across all 18 actions and no exact visual duplicates.
         var allCoatsPants = tops.Concat(bottoms).Select(i => i.Id).Concat(new[] { 1040001, 1040027, 1040045, 1040051 }).Distinct().OrderBy(id => id).ToList();
         TestGame.Call(game, "LoadDollAssets", allCoatsPants.Append(ItemData.StarterOverall).Append(ItemData.StarterShoes).ToList());
         var gearArt = TestGame.Get<Dictionary<(string, string), CharaData>>(game, "_gear");
@@ -1585,14 +1592,14 @@ public sealed class CashShopCosmeticsTests
             var localParts = (List<CharaPart>)TestGame.Call(game, "MergeParts", action, 0, chara.Skin, chara.WornIds(), chara.CashWorn, chara.Hair, chara.Face)!;
             var peerParts = (List<CharaPart>)TestGame.Call(game, "MergeParts", action, 0, peer.Skin, peer.Equips.ToList(), peer.CashWorn.ToList(), peer.Hair, peer.Face)!;
             bool ghost = action == "ghoststand";
-            Assert.AreEqual(!ghost, localParts.Any(p => p.Img == "01042232"), $"top in {action}");
-            Assert.AreEqual(!ghost, localParts.Any(p => p.Img == "01062145"), $"bottom in {action}");
+            Assert.AreEqual(!ghost, localParts.Any(p => p.Img == "01042185"), $"top in {action}");
+            Assert.AreEqual(!ghost, localParts.Any(p => p.Img == "01062086"), $"bottom in {action}");
             Assert.IsFalse(localParts.Any(p => p.Img == overallImg), $"overall not covered in {action}");
             CollectionAssert.AreEqual(localParts.Select(p => p.Image).ToArray(), peerParts.Select(p => p.Image).ToArray(), $"peer mismatch in {action}");
         }
 
-        Assert.IsTrue(Progression.TakeOffCashFashion(chara, 1042232, items));
-        Assert.IsTrue(Progression.TakeOffCashFashion(chara, 1062145, items));
+        Assert.IsTrue(Progression.TakeOffCashFashion(chara, 1042185, items));
+        Assert.IsTrue(Progression.TakeOffCashFashion(chara, 1062086, items));
         Assert.AreEqual(0, chara.CashWorn!.Count);
         CollectionAssert.AreEqual(statsBefore, WornGear.Modifiers(chara.Gear, items, sets).ToArray());
     }
