@@ -960,6 +960,9 @@ public partial class MushTownGame
         if (_mapSession.Id == GolluxData.HeadMap && _mapSession.Local!.JoinRoom(_mapSession.Id, 0) != null
             && _mapSession.Local.GolluxOf(GolluxData.HeadMap) is { } gf)
             ApplyBossState(_mapSession.Local.StateFor(new BossStateEvent(_mapSession.Id, gf.BossMobId, gf.Phase, Stacks: gf.Stacks, PhaseLeftMs: gf.P3LeftMs), 0));
+        else if (_mapSession.Id == CraData.PierreMap && _mapSession.Local!.JoinRoom(_mapSession.Id, 0) != null
+            && _mapSession.Local.PierreFightOf(CraData.PierreMap) is { } pf)
+            ApplyBossState(_mapSession.Local.StateFor(new BossStateEvent(_mapSession.Id, pf.PrimaryMobId, pf.Phase), 0));
         foreach (var s in _mapSession.Local!.MobsOn(_mapSession.Id))
             ApplySpawnFull(s.Uid, s.Mob, s.X, s.Y, s.MaxHp, s.Hp, s.FacingRight, s.FirstAction, s.RegenElapsedMs);
         foreach (var d in _mapSession.Local!.DropsOn(_mapSession.Id))

@@ -75,6 +75,9 @@ public sealed class HitPipeline
     // The world's final damage multiplier (--final-ratio, 1 = off): a test knob that multiplies the output of every hit.
     public double FinalRatio { get; set; } = 1;
 
+    // Optional hook for Pierre red/blue hat rules (CraData.PierreHatOfMob / BossRules.PierreHatDamageFactor).
+    public Func<int, int>? PierreHatOf { get; init; }
+
     private const int DrainRangePx = 800; // Elemental Drain: the WZ range, the radius of the circle around the caster whose DoTs count
 
     private readonly Func<int, WzSkillData> _wz;
@@ -197,8 +200,36 @@ public sealed class HitPipeline
                     rolls.Add((dmg, isCrit));
                 }
             }
-            // 4. the total
+            // 4. the total (apply Pierre red/blue hat rules: same color heals boss 100% [未核实], opposite color deals 200%).
             long total = rolls.Sum(r => r.damage);
+            int bossHat = m.FixedDamage > 0 ? BossRules.HatNone : CraData.PierreHatOfMob(m.MobId);
+            if (bossHat != BossRules.HatNone && PierreHatOf != null)
+            {
+                int playerHat = PierreHatOf(a.Attacker);
+                double hatFactor = BossRules.PierreHatDamageFactor(playerHat, bossHat);
+                if (hatFactor == 0.0)
+                {
+                    long heal = BossRules.PierreHatHealAmount(total, playerHat, bossHat);
+                    if (heal > 0)
+                    {
+                        long added = Math.Min(Math.Max(0, m.MaxHp - m.Hp), heal);
+                        m.Hp += added;
+                    }
+                    for (int i = 0; i < rolls.Count; i++) rolls[i] = (0, false);
+                    total = 0;
+                    if (!a.Tick && !a.OnItsOwn) Struck(m, a.Attacker);
+                    for (int i = 0; i < a.Segments; i++)
+                        hits.Add(new MobWorld.Hit(m.Uid, m.Map, 0, m.Hp, m.Exp, a.Skill, m.MobId, false,
+                            Settle: i == 0, MpGain: 0, Dot: a.Tick));
+                    continue;
+                }
+                if (hatFactor != 1.0)
+                {
+                    for (int i = 0; i < rolls.Count; i++)
+                        rolls[i] = ((long)(rolls[i].damage * hatFactor), rolls[i].crit);
+                    total = rolls.Sum(r => r.damage);
+                }
+            }
             // 5. what the mob loses. MP Eater: one roll for each mob a magic hit reaches (0 = not learned, no random number is spent). A proc absorbs
             // ceil(maxMP x pct%) of the mob's current MP (at least 1 when it has any; Boss uses the boss share), never more than it holds.
             int mpGain = 0;

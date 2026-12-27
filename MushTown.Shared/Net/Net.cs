@@ -116,6 +116,7 @@ public static class Net
 
     public const byte HazardAtom = 0;
     public const byte HazardDebuff = 1;
+    public const byte HazardGround = 2; // persistent ground hazard (e.g. Pierre blue fire trail 131/16)
 
     public const byte DebuffSeal = 1;
     public const byte DebuffSeduce = 2;

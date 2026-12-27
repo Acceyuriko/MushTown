@@ -109,13 +109,13 @@ public partial class MushTownGame
         }
     }
 
-    private void StepHazardsAndDebuffs(float dtMs)
+    private void StepHazardsAndDebuffs(float dtMs, bool allowInput = true)
     {
         // Burn DoT ticks (never takes the last HP, same rule as Poison).
         for (int i = 0; i < _combat.Fighter.BurnDue; i++) BurnHurts();
 
-        // Petrify: alternating Left/Right presses break free.
-        if (_combat.Fighter.Petrified && !_combat.Death.Dead)
+        // Petrify: alternating Left/Right presses break free (ignored while typing/modals are open).
+        if (allowInput && _combat.Fighter.Petrified && !_combat.Death.Dead)
         {
             if (_hud.Input.Fresh(Keys.Left)) _combat.Fighter.TapPetrify(-1);
             else if (_hud.Input.Fresh(Keys.Right)) _combat.Fighter.TapPetrify(1);
@@ -196,8 +196,13 @@ public partial class MushTownGame
 
     private int HazardEndMs(ClientHazard h)
     {
-        var seq = h.Kind == Net.HazardDebuff ? LoadDebuffArt(h.ArtKey).End : LoadAtomArt(h.ArtKey).End;
-        return seq.Frames.Sum(f => f.Delay);
+        if (h.Kind == Net.HazardGround) return 0;
+        if (h.Kind == Net.HazardDebuff)
+        {
+            var art = LoadDebuffArt(h.ArtKey);
+            return art.Start.Frames.Sum(f => f.Delay) + art.End.Frames.Sum(f => f.Delay);
+        }
+        return LoadAtomArt(h.ArtKey).End.Frames.Sum(f => f.Delay);
     }
 
     private void DrawFrameAt(UiFramesData seq, int x, int y, int elapsedMs, bool loop = true)
@@ -219,10 +224,20 @@ public partial class MushTownGame
         foreach (var h in _clientHazards)
         {
             if (h.Map != _mapSession.Id) continue;
+            if (h.Kind == Net.HazardGround)
+            {
+                DrawFrameAt(LoadCraStatusArt(h.ArtKey), (int)h.X, (int)h.Y, (int)h.ElapsedMs, loop: true);
+                continue;
+            }
             if (h.Kind == Net.HazardDebuff)
             {
                 var art = LoadDebuffArt(h.ArtKey);
-                if (h.Ending) DrawFrameAt(art.End, (int)h.X, (int)h.Y, (int)h.EndMs, loop: false);
+                if (h.Ending)
+                {
+                    int startMs = art.Start.Frames.Sum(f => f.Delay);
+                    if (h.EndMs < startMs) DrawFrameAt(art.Start, (int)h.X, (int)h.Y, (int)h.EndMs, loop: false);
+                    else DrawFrameAt(art.End, (int)h.X, (int)h.Y, (int)h.EndMs - startMs, loop: false);
+                }
                 else if (h.ElapsedMs < h.WarnMs || h.WarnMs == 0) DrawFrameAt(art.AreaWarning, (int)h.X, (int)h.Y, (int)h.ElapsedMs, loop: true);
                 else
                 {
@@ -260,7 +275,8 @@ public partial class MushTownGame
         if (pierreHat is BossRules.HatRed or BossRules.HatBlue)
         {
             string hatKey = pierreHat == BossRules.HatRed ? "hat_red" : "hat_blue";
-            DrawFrameAt(LoadCraStatusArt(hatKey), centerX, feetY - 52, 0);
+            int hatUp = _buffLay.Get("pierreHatUp", 52);
+            DrawFrameAt(LoadCraStatusArt(hatKey), centerX, feetY - hatUp, 0);
         }
     }
 
@@ -287,6 +303,63 @@ public partial class MushTownGame
             _combat.Fighter.SetPierreHat(BossRules.HatRed, 10000);
             byte extra = (byte)(Net.StateSeduce | Net.StatePetrify | (2 << Net.StateHatShift));
             ApplyRemote(new RemoteEvent(false, 2, _mapSession.Id, _mover.X + 150, _mover.Y, Net.ActStand, 0, false, Extra: extra));
+        }
+    }
+
+    private void PoseCraC4Shot()
+    {
+        if (_shot.Path == null) return;
+        string name = Path.GetFileNameWithoutExtension(_shot.Path);
+        if (!name.StartsWith("cra-c4-", StringComparison.Ordinal)) return;
+        ClearMobs();
+        _clientHazards.Clear();
+        float gy = CraData.PierreGroundY;
+        _mover.X = CraData.PierreSpawnX;
+        _mover.Y = gy;
+        _mover.FacingRight = true;
+        if (name.Contains("purple", StringComparison.Ordinal))
+        {
+            ApplySpawnFull(701, CraData.PierrePurpleMob, 820, gy, 80_000_000_000, 80_000_000_000, false, "attack2", 0);
+            ApplyBossStateCore(new BossStateEvent(_mapSession.Id, CraData.PierrePurpleMob, 1, LeftMs: CraData.DefaultTimeLimitMs, Deaths: 5), trustEvent: true);
+            _clientHazards.Add(new ClientHazard { Uid = 911, Map = _mapSession.Id, Kind = Net.HazardDebuff, ArtKey = "debuff_cap", X = 580, Y = gy, CurrentY = gy, WarnMs = CraData.PierreHatWarnMs, ElapsedMs = 2400 });
+            _combat.Fighter.SetStatus(PlayerStatus.Stun, 2000);
+        }
+        else if (name.Contains("red", StringComparison.Ordinal))
+        {
+            ApplySpawnFull(702, CraData.PierreRedMob, 640, gy, 80_000_000_000, 48_000_000_000, false, "attack2", 0);
+            ApplyBossStateCore(new BossStateEvent(_mapSession.Id, CraData.PierreRedMob, 1, LeftMs: 18 * 60 * 1000, Deaths: 5), trustEvent: true);
+            _combat.Fighter.SetPierreHat(BossRules.HatRed, 10_000);
+        }
+        else if (name.Contains("blue", StringComparison.Ordinal))
+        {
+            ApplySpawnFull(703, CraData.PierreBlueMob, 820, gy, 80_000_000_000, 40_000_000_000, false, "move", 0);
+            ApplyBossStateCore(new BossStateEvent(_mapSession.Id, CraData.PierreBlueMob, 1, LeftMs: 16 * 60 * 1000, Deaths: 5), trustEvent: true);
+            _combat.Fighter.SetPierreHat(BossRules.HatBlue, 10_000);
+            _combat.Fighter.SetStatus(PlayerStatus.Seal, 3000);
+            for (int i = 0; i < 4; i++)
+                _clientHazards.Add(new ClientHazard { Uid = 920 + i, Map = _mapSession.Id, Kind = Net.HazardGround, ArtKey = "pierre_fire", X = 560 + i * 52, Y = gy, CurrentY = gy, WarnMs = 4000, ElapsedMs = 300 + i * 120 });
+        }
+        else if (name.Contains("split", StringComparison.Ordinal))
+        {
+            ApplySpawnFull(704, CraData.PierreRedMob, 650, gy, 12_400_000_000, 12_400_000_000, true, "stand", 0);
+            ApplySpawnFull(705, CraData.PierreBlueMob, 900, gy, 12_400_000_000, 10_000_000_000, false, "move", 0);
+            ApplyBossStateCore(new BossStateEvent(_mapSession.Id, CraData.PierreRedMob, 2, LeftMs: 12 * 60 * 1000, Deaths: 4), trustEvent: true);
+            _combat.Fighter.SetPierreHat(BossRules.HatRed, 10_000);
+            _clientHazards.Add(new ClientHazard { Uid = 930, Map = _mapSession.Id, Kind = Net.HazardGround, ArtKey = "pierre_fire", X = 1020, Y = gy, CurrentY = gy, WarnMs = 4000, ElapsedMs = 400 });
+            _clientHazards.Add(new ClientHazard { Uid = 931, Map = _mapSession.Id, Kind = Net.HazardGround, ArtKey = "pierre_fire", X = 1076, Y = gy, CurrentY = gy, WarnMs = 4000, ElapsedMs = 600 });
+            _clientHazards.Add(new ClientHazard { Uid = 932, Map = _mapSession.Id, Kind = Net.HazardDebuff, ArtKey = "debuff_cap", X = 420, Y = gy, CurrentY = gy, WarnMs = CraData.PierreHatWarnMs, ElapsedMs = 2400 });
+        }
+        else if (name.Contains("chest", StringComparison.Ordinal))
+        {
+            ApplySpawnFull(706, CraData.PierreChestMob, 760, gy, CraData.PierreChestMaxHp, CraData.PierreChestMaxHp, false, "stand", 0);
+            ApplyBossStateCore(new BossStateEvent(_mapSession.Id, CraData.PierreChestMob, 3, LeftMs: 5 * 60 * 1000, Deaths: 4), trustEvent: true);
+        }
+        else if (name.Contains("petrify", StringComparison.Ordinal))
+        {
+            ApplySpawnFull(707, CraData.PierrePurpleMob, 820, gy, 80_000_000_000, 60_000_000_000, false, "stand", 0);
+            ApplyBossStateCore(new BossStateEvent(_mapSession.Id, CraData.PierrePurpleMob, 1, LeftMs: 17 * 60 * 1000, Deaths: 5), trustEvent: true);
+            _combat.Fighter.SetStatus(PlayerStatus.Petrify, Fighter.PetrifyMs);
+            _clientHazards.Add(new ClientHazard { Uid = 940, Map = _mapSession.Id, Kind = Net.HazardDebuff, ArtKey = "debuff_cap", X = _mover.X, Y = gy, CurrentY = gy, WarnMs = CraData.PierreHatWarnMs, Ending = true, EndMs = 80 });
         }
     }
 }

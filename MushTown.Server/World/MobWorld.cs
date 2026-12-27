@@ -184,6 +184,7 @@ public sealed partial class MobWorld
                 if (attacker >= 0 && m.Hp > 0 && m.Statuses.Has(MobStatusKind.Reflect))
                     Events.Raise(new FixedHurtEvent(m.Map, GolluxData.ReflectDamagePct, attacker, ShakeForce: 150));
             },
+            PierreHatOf = Players.GetPierreHat,
         };
     }
 
@@ -389,6 +390,8 @@ public sealed partial class MobWorld
         }
         foreach (var gollux in _golluxFights.Values.ToList())
             TickGollux(gollux, ms, players, moves, strikes);
+        foreach (var pierre in _pierreFights.Values.ToList())
+            TickPierre(pierre, ms, players, moves);
         TickHazards(ms, players);
         TickFixDec(ms, players);
         _inTick = false;
@@ -521,7 +524,11 @@ public sealed partial class MobWorld
     public void SetDead(int attacker, bool dead)
     {
         Players.SetDead(attacker, dead);
-        if (dead) CancelSummons(attacker, keepFollowers: true);
+        if (dead)
+        {
+            Players.SetPierreHat(attacker, BossRules.HatNone);
+            CancelSummons(attacker, keepFollowers: true);
+        }
     }
 
     // The owner of a summon that follows him went into another world (into a boss room or out of it): the summon goes over with the time it has left, and its next step there
@@ -971,12 +978,20 @@ public sealed partial class MobWorld
             _rooms[key] = room = new BossRoomState(limit, started: !RequireBossReady);
             if (map == GolluxData.HeadMap && !_golluxFights.ContainsKey(GolluxData.HeadMap))
                 StartGolluxFight(GolluxData.HeadMap);
+            else if (map == CraData.PierreMap && _maps.IsSpawned(map) && !_pierreFights.ContainsKey(CraData.PierreMap))
+                StartPierreFight(CraData.PierreMap);
         }
         else if (map == GolluxData.HeadMap && !_golluxFights.ContainsKey(GolluxData.HeadMap))
         {
             room.ReadyWaitMs = 0;
             room.Started = !RequireBossReady;
             StartGolluxFight(GolluxData.HeadMap);
+        }
+        else if (map == CraData.PierreMap && _maps.IsSpawned(map) && !_pierreFights.ContainsKey(CraData.PierreMap))
+        {
+            room.ReadyWaitMs = 0;
+            room.Started = !RequireBossReady;
+            StartPierreFight(CraData.PierreMap);
         }
         room.Deaths.TryAdd(player, BossRoomState.StartDeaths);
         return room;
@@ -1037,6 +1052,8 @@ public sealed partial class MobWorld
     {
         if (_golluxFights.TryGetValue(map, out var g))
             return new(map, g.BossMobId, g.Phase, Stacks: g.Stacks, PhaseLeftMs: g.Phase == 3 ? g.P3LeftMs : 0, BossFlags: GolluxBossFlags(g));
+        if (_pierreFights.TryGetValue(map, out var p))
+            return new(map, p.PrimaryMobId, p.Phase);
         return new(map, FightOf(map)?.MobId ?? 0, FightOf(map)?.Stage ?? 0);
     }
 
@@ -1096,6 +1113,7 @@ public sealed partial class MobWorld
 
     private void EndGolluxFight(GolluxFight g, bool failed)
     {
+        ClearHazards(g.Map);
         if (failed) g.Fail();
         ClearGolluxVeilstones(g);
         var boss = LiveByUid(g.BossUid);
@@ -1244,6 +1262,8 @@ public sealed partial class MobWorld
                 StopFight(map); // true too for an empty room
                 if (_golluxFights.TryGetValue(map, out var emptyG) && here.Count > 0)
                     EndGolluxFight(emptyG, failed: true);
+                if (_pierreFights.TryGetValue(map, out var emptyP) && here.Count > 0)
+                    EndPierreFight(emptyP, failed: true);
             }
             if (here.Count == 0)
             {
@@ -1254,6 +1274,8 @@ public sealed partial class MobWorld
                 }
                 else
                 {
+                    if (_pierreFights.TryGetValue(map, out var deadP))
+                        EndPierreFight(deadP, failed: true);
                     _rooms.Remove(map);
                     _altarSummoned.Remove(map); // the next room may summon again
                     foreach (var drop in _drops.Live<GroundDrop>().Where(d => d.Map == map).ToList()) _drops.Remove(drop); // nobody is there to be told
@@ -1316,6 +1338,7 @@ public sealed partial class MobWorld
     // Stage 0 is told, the side platforms go down, and the fight's arms, regens, statues, flame and wall go. The body is the caller's.
     private void EndFight(BossFight fight)
     {
+        ClearHazards(fight.Map);
         _bossFights.Remove(fight.Map);
         Events.Raise(new BossStateEvent(fight.Map, fight.MobId, 0));
         Events.Raise(new BossPlatformsEvent(fight.Map, false));
@@ -2142,6 +2165,30 @@ public sealed partial class MobWorld
                 return;
             }
             if (g.VeilstoneUids.Remove(m.Uid)) return; // no grave, no respawn
+        }
+        if (_pierreFights.TryGetValue(m.Map, out var pf))
+        {
+            if (pf.Phase == 1 && pf.SingleUid == m.Uid)
+            {
+                // Burst straight to 0 HP skipping split -> spawn reward chest 8900003.
+                SpawnPierreChest(pf, m.X);
+                return;
+            }
+            if (pf.Phase == 2 && pf.IsBossUid(m.Uid))
+            {
+                if (pf.OnTwinDied(m.Uid, m.MobId))
+                    SpawnPierreChest(pf, m.X);
+                return;
+            }
+            if (pf.Phase == 3 && pf.SingleUid == m.Uid)
+            {
+                ClearHazards(m.Map);
+                pf.Clear();
+                if (_rooms.TryGetValue(m.Map, out var proom)) proom.LeftMs = BossRoomState.ClearedMs;
+                Events.Raise(new BossStateEvent(m.Map, 0, 0));
+                _pierreFights.Remove(m.Map);
+                return;
+            }
         }
         if (m.MobId == GolluxData.RewardHeartMob)
         {

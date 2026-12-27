@@ -650,7 +650,7 @@ public partial class MushTownGame : Game
         if (_combat.Fighter.InfinityDue && !_combat.Death.Dead) PayoutInfinity(); // Infinity's 5 s recovery
         if (_combat.Fighter.FamiliarDue && !_combat.Death.Dead) PayoutFamiliar(); // the Familiar bonus recovery
         for (int i = 0; i < _combat.Fighter.PoisonDue; i++) PoisonHurts();
-        StepHazardsAndDebuffs(dtMs);
+        StepHazardsAndDebuffs(dtMs, !blocked);
         PetPotionTick(); // the pets' registered potions (a dead character drinks nothing)
         PetPickupTick(); // before the tree step: a drop still falling this frame waits for the next scan
         SyncArcaneBuild(); // Arcane Aim stacks changed: refresh the snapshot and the Build
@@ -898,6 +898,7 @@ public partial class MushTownGame : Game
         _mover.PortalAllowed = p => _mapSession.Id != GolluxData.HeadMap || GolluxData.PortalEnabledForPhase(p.Pn, _bossStage);
         _mover.ScriptPortal = p => (mapId == GolluxData.LobbyMap && p.Pn == "in01") || CraData.PortalFamily(mapId, p.Pn) != 0;
         RememberBossTrip(mapId); // before the data swaps: it reads the map the player came from
+        if (_mapSession.Id == CraData.PierreMap && mapId != CraData.PierreMap) _combat.Fighter.ClearPierreHat();
         if (WindowFor(HotkeyAction.Bosses) is { } w) w.Dirty = true; // the Boss UI's inside state follows the map
         _bossEnterWindow.Hide(); // the Boss Entry window belongs to the boss lobby
         CancelRopeLift(); // the rise belongs to the old map

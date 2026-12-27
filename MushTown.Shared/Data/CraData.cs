@@ -24,6 +24,47 @@ public static class CraData
     public const int VonBonTimeLimitMs = 10 * 60 * 1000;
     public const int DefaultTimeLimitMs = 20 * 60 * 1000;
 
+    // Chaos Pierre (8900000..003) on map 105200610 (C4, WZ 271 + .dsh/research/cra-c2-c4-prep-20261227.md).
+    public const int PierrePurpleMob = 8900000;
+    public const int PierreRedMob = 8900001;
+    public const int PierreBlueMob = 8900002;
+    public const int PierreChestMob = 8900003;
+    public const int PierreSpawnX = 495;
+    public const int PierreBossStartX = 850;
+    public const int PierreGroundY = 551;
+    public const int PierreFloorLeftX = -462;
+    public const int PierreFloorRightX = 1536;
+    public const int PierreTransHpOn = 70;
+    public const int PierreTransHpOff = 31;
+    public const int PierreSplitHpPct = 31;
+    public const int PierreTransformDurationMs = 20_000;       // WZ 8900000 trans time=20
+    public const int PierreTransformCooldownMs = 30_000;       // WZ 8900000 trans cooltime=30
+    public const int PierreSplitTransformDurationMs = 30_000;  // WZ 8900001/02 trans time=30
+    public const int PierreSplitTransformCooldownMs = 60_000;  // WZ 8900001/02 trans cooltime=60
+    public const int PierreReviveDelayMs = 5_000;              // WZ linkMob reviveDelay=5
+    public const int PierreReviveHpPct = 10;                   // WZ linkMob reviveHP=10
+    public const int PierreForcePartnerReviveMs = 10_000;      // WZ linkMob forcePartnerReviveTime=10000
+    public const int PierreFireTrailIntervalMs = 1_000;        // WZ 131/16 interval=1
+    public const int PierreFireTrailDurationMs = 4_000;        // WZ 131/16 time=4
+    public const int PierreFireTrailDamage = 6_000;            // WZ 131/16 x=6000
+    public const int PierreFireTrailHalfW = 30;                // WZ 131/16 lt=-30, rb=23
+    public const int PierreHatWarnMs = 2_520;                  // DebuffEffect/CapEffect areaWarning 40f=2520ms
+    // 未核实: 礼帽掉落频率与分裂后各留一半 HP（WZ 无脚本数字，参考 Wiki「分裂后翻倍」）。
+    public const int PierreHatIntervalMs = 3_500;
+    public const int PierreHatSplitIntervalMs = 1_750;
+    public const int PierreHatCount = 2;
+    public const int PierreHatSplitCount = 4;
+    public const int PierreSplitHpShareDivisor = 2;
+    public const int PierreChestMaxHp = 30_000;
+    public const int PierreChestFixedDamage = 1_000;           // 30 hits to break
+
+    public static int PierreHatOfMob(int mobId) => mobId switch
+    {
+        PierreRedMob => BossRules.HatRed,
+        PierreBlueMob => BossRules.HatBlue,
+        _ => BossRules.HatNone,
+    };
+
     public static readonly int[] BattleMaps = { PierreMap, VonBonMap, QueenMap, VellumMap };
     public static readonly int[] AllMaps = { LobbyMap, VonBonMap, VonBonRealmMap, PierreMap, QueenMap, VellumMap };
 

@@ -154,7 +154,7 @@ public static partial class Export
             Aggro = aggro,
             Boss = Int(info, "boss", 0) != 0
         };
-        FillGage(ui, info, data);
+        FillGage(ui, info, data, outDir, saved);
         if (includeMeta) FillMobMeta(img, info, data, mob, outDir, saved);
         if (MobStatOverrides.TryGetValue(mobId, out var statOv))
         {
@@ -239,10 +239,9 @@ public static partial class Export
 
     // The MobGage boss-bar fields (T-20261220213444): hpTagColor/hpTagBgcolor are info
     // scalars; Gage is whether UIWindow2.img/MobGage/Mob/<id> exists (only main bodies do,
-    // arms have no entry); GageIcon reuses the BossList family icon that entry's _outlink
-    // points at (ui/boss_icon_<family>.png, exported by panel boss). Without a UI root the
-    // Gage test is skipped (the dev spineboss command passes one too).
-    private static void FillGage(WzRoot? ui, Wz_Node info, MobData data)
+    // arms have no entry); GageIcon reuses the BossList family icon when _outlink targets
+    // BossList/<id>, or exports the MobGage node image directly to mobgage/mob_<id>.png.
+    private static void FillGage(WzRoot? ui, Wz_Node info, MobData data, string outDir = "", HashSet<string>? saved = null)
     {
         data.HpTagColor = Int(info, "hpTagColor", 0);
         data.HpTagBgcolor = Int(info, "hpTagBgcolor", 0);
@@ -255,11 +254,18 @@ public static partial class Export
         if (node.Nodes["_outlink"]?.Value is string link)
         {
             int at = link.IndexOf("BossList/", StringComparison.Ordinal);
-            if (at < 0) return;
-            int start = at + "BossList/".Length, end = start;
-            while (end < link.Length && char.IsDigit(link[end])) end++;
-            if (end > start) data.GageIcon = $"ui/boss_icon_{link[start..end]}.png";
+            if (at >= 0)
+            {
+                int start = at + "BossList/".Length, end = start;
+                while (end < link.Length && char.IsDigit(link[end])) end++;
+                if (end > start) { data.GageIcon = $"ui/boss_icon_{link[start..end]}.png"; return; }
+            }
         }
+        if (outDir.Length == 0 || saved == null) return;
+        if (!UiPng.TryRead(ui, "UI", node, out var png, out _)) return;
+        string rel = $"mobgage/mob_{data.MobId}.png";
+        SaveOnce(png, Path.Combine(outDir, rel), saved);
+        data.GageIcon = rel;
     }
 
     // Populate boss/summon combat metadata from WZ info, attack, skill, and

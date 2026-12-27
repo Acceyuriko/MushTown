@@ -14,6 +14,7 @@ public sealed class PlayerPos : Component
     public bool Dead; // from the Died message to the Revived one: what follows its owner (Ifrit) hides
     public bool Invincible; // its last State: no Zakum arm takes him
     public bool Prone; // its last State: the hit box is the prone one (CharaBox)
+    public int PierreHat; // 0 = none, 1 = red (189), 2 = blue (190); cleared on death
 }
 
 // One player's combat numbers (the Build the client sent); none yet means the caller's default.
@@ -99,6 +100,10 @@ public sealed class Players : Component
     public void SetProne(int id, bool prone) => FindOrAdd(id).Prone = prone;
 
     public bool IsProne(int id) => Find(id) is { Prone: true };
+
+    public void SetPierreHat(int id, int hat) => FindOrAdd(id).PierreHat = hat;
+
+    public int GetPierreHat(int id) => Find(id)?.PierreHat ?? BossRules.HatNone;
 
     public void SetBuild(int id, Build build) => FindOrAdd(id).Owner.Get<PlayerBuild>()!.Value = build;
 

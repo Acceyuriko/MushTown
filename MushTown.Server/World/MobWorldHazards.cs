@@ -19,6 +19,8 @@ public sealed partial class MobWorld
         public float FallSpeed;
         public int WarnMs;
         public int DamagePct;
+        public int FlatDamage;
+        public int TickMs;
         public PlayerStatus? Status;
         public int StatusMs;
         public int HitHalfW;
@@ -44,7 +46,8 @@ public sealed partial class MobWorld
         PlayerStatus? status = null,
         int statusMs = 0,
         int hitHalfW = 48,
-        int hitHeight = 140)
+        int hitHeight = 140,
+        int flatDamage = 0)
     {
         int uid = _nextHazardUid++;
         var h = new HazardInstance
@@ -60,6 +63,8 @@ public sealed partial class MobWorld
             FallSpeed = Math.Max(1f, fallSpeed),
             WarnMs = Math.Max(0, warnMs),
             DamagePct = damagePct,
+            FlatDamage = Math.Max(0, flatDamage),
+            TickMs = kind == Net.HazardGround ? 0 : 0,
             Status = status,
             StatusMs = statusMs,
             HitHalfW = Math.Max(1, hitHalfW),
@@ -84,6 +89,22 @@ public sealed partial class MobWorld
         for (int i = _hazards.Count - 1; i >= 0; i--)
         {
             var h = _hazards[i];
+            if (h.Kind == Net.HazardGround)
+            {
+                h.WarnMs -= dtMs;
+                h.TickMs += dtMs;
+                while (h.TickMs >= 1000)
+                {
+                    h.TickMs -= 1000;
+                    ResolveHazardImpact(h, players);
+                }
+                if (h.WarnMs <= 0)
+                {
+                    _hazards.RemoveAt(i);
+                    Events.Raise(new HazardClearEvent(h.Uid, h.Map));
+                }
+                continue;
+            }
             bool landed = false;
             if (h.Kind == Net.HazardDebuff)
             {
@@ -118,6 +139,12 @@ public sealed partial class MobWorld
             if (Math.Abs(px - h.X) > h.HitHalfW) continue;
             if (py < h.Y - h.HitHeight || py > h.Y + 14) continue;
 
+            if (h.FlatDamage > 0)
+            {
+                if (!Players.IsDead(id) && !Players.IsInvincible(id))
+                    Events.Raise(new FixedHurtEvent(h.Map, 0, Owner: id, FlatDamage: h.FlatDamage));
+                continue;
+            }
             if (h.DamagePct > 0 || h.Status is PlayerStatus.Stun or PlayerStatus.Slow or PlayerStatus.Reverse or PlayerStatus.Poison or PlayerStatus.Blind)
             {
                 var legacyStatus = h.Status is PlayerStatus.Stun or PlayerStatus.Slow or PlayerStatus.Reverse or PlayerStatus.Poison or PlayerStatus.Blind

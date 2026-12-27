@@ -77,6 +77,7 @@ public static partial class Export
             ("burn_1", @"Skill\MobSkill\183.img\level\1\affected\1"),
             ("burn_2", @"Skill\MobSkill\183.img\level\1\affected\2"),
             ("petrify", @"Skill\MobSkill\174.img\level\1\affectedPhase\1"),
+            ("pierre_fire", @"Skill\MobSkill\131.img\level\16\tile\0"),
         };
         foreach (var (name, path) in statuses)
         {
