@@ -127,8 +127,8 @@ public sealed class BossReturnClientTests
         CollectionAssert.AreEqual(new[] { 1 }, window.Rows.Select(f => f.Id).ToArray(), "only the family with an implemented difficulty is listed");
     }
 
-    // T-20261220005101 / T-20261223102905: the Move page lists only the boss families with an implemented difficulty
-    // (Zakum Chaos and Gollux Hard) and only those difficulties; the level line lists only them.
+    // T-20261220005101 / T-20261223102905 / CYG-1: the Move page lists only the boss families with an implemented difficulty
+    // (Zakum Chaos, CRA four bosses, Cygnus Normal, and Gollux Hard) and only those difficulties; the level line lists only them.
     [TestMethod]
     public void BossWindow_ShowsOnlyImplementedFamiliesAndDifficulties()
     {
@@ -137,7 +137,7 @@ public sealed class BossReturnClientTests
         var party = game.BossParty;
         Assert.AreEqual(39, party.Families.Count, "the examined WZ table still has all 39 families");
         var rows = MushTownGame.ImplementedFamilies(party);
-        CollectionAssert.AreEquivalent(new[] { 1, 4, 5, 6, 7, 16 }, rows.Select(f => f.Id).ToArray(), "Zakum, CRA four bosses, and Gollux have an implemented difficulty; the rest stay hidden");
+        CollectionAssert.AreEquivalent(new[] { 1, 4, 5, 6, 7, 12, 16 }, rows.Select(f => f.Id).ToArray(), "Zakum, CRA four bosses, Cygnus Normal, and Gollux have an implemented difficulty; the rest stay hidden");
 
         var zakum = party.Family(1)!;
         CollectionAssert.AreEqual(new[] { 3 }, MushTownGame.ImplementedDifficulties(zakum).Select(d => d.Difficulty).ToArray());
@@ -150,7 +150,7 @@ public sealed class BossReturnClientTests
         Assert.AreEqual("Hard 180", BossWindow.LevelLine(gollux));
 
         var window = TestGame.Get<BossWindow>(game, "_bossWindow");
-        CollectionAssert.AreEquivalent(new[] { 1, 4, 5, 6, 7, 16 }, window.Rows.Select(f => f.Id).ToArray());
+        CollectionAssert.AreEquivalent(new[] { 1, 4, 5, 6, 7, 12, 16 }, window.Rows.Select(f => f.Id).ToArray());
         Assert.AreEqual(3, window.SelectedDifficulty!.Difficulty, "a fresh window opens on Zakum Chaos");
         window.PoseForShot(1);
         Assert.AreEqual(3, window.SelectedDifficulty!.Difficulty, "the boss shot poses on Chaos");

@@ -100,7 +100,7 @@ public sealed class CashShopRoyalSgaTests
             Assert.IsTrue(def.Cash && def.HasArt, $"flags {id}");
             string img = id.ToString("D8");
             var sb = new StringBuilder();
-            foreach (string action in Net.Actions)
+            foreach (string action in Net.Actions.Where(a => a != "sit")) // sit reuses stand1 art
             {
                 var data = gearArt[(img, action)];
                 sb.Append(action).Append(':');

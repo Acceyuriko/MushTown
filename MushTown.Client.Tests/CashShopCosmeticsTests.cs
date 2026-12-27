@@ -82,7 +82,7 @@ public sealed class CashShopCosmeticsTests
         var items = TestGame.Get<Dictionary<int, ItemData>>(game, "_items");
         TestGame.Call(game, "LoadDollAssets", gear.Append(1032001).ToList());
         var art = TestGame.Get<Dictionary<(string, string), CharaData>>(game, "_gear");
-        foreach (string action in Net.Actions)
+        foreach (string action in Net.Actions.Where(a => a != "sit")) // sit reuses stand1 art
         {
             List<CharaPart> Merge(List<int> worn, List<int>? cash = null, int frame = 0) =>
                 (List<CharaPart>)TestGame.Call(game, "MergeParts", action, frame, 0, worn, cash, 30170, ItemData.DefaultFace)!;
@@ -428,7 +428,7 @@ public sealed class CashShopCosmeticsTests
                     : CashShop.BuyFace(chara, look.ItemId, look.Price), $"buy {look.Name}");
                 Assert.IsTrue(Progression.WearCash(chara, look.ItemId, items), $"wear {look.Name}");
                 Assert.AreEqual(look.Cosmetic, kind == "hair" ? chara.Hair : chara.Face, look.Name);
-                foreach (string action in Net.Actions)
+                foreach (string action in Net.Actions.Where(a => a != "sit")) // sit reuses stand1 art
                     Assert.IsTrue(File.Exists(Path.Combine(AssetsDir(), "chara", kind, look.Cosmetic.ToString("D8"), $"{action}.json")),
                         $"{look.Name} {action} is not exported");
             }
@@ -1558,7 +1558,7 @@ public sealed class CashShopCosmeticsTests
         {
             string img = id.ToString("D8");
             var sb = new System.Text.StringBuilder();
-            foreach (string action in Net.Actions)
+            foreach (string action in Net.Actions.Where(a => a != "sit")) // sit reuses stand1 art
             {
                 var data = gearArt[(img, action)];
                 sb.Append(action).Append(':');
