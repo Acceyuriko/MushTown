@@ -38,6 +38,39 @@ public sealed class GolluxP1ClientTests
     }
 
     [TestMethod]
+    public void GolluxReverseBomb_IgnoreShield_BypassesElementalAdaptationWithoutSpendingLayer()
+    {
+        var shieldWz = new WzSkillData
+        {
+            SkillId = WzSkillData.ElementalAdaptation,
+            Kind = WzSkillData.KindBuff,
+            Common = new() { ["x"] = [5], ["y"] = [10], ["cooltime"] = [240] },
+        };
+
+        // Without shield: bomb Reverse applies full 3s and flips all four directions.
+        var plain = new CharaSlot { Hp = 1000, Mp = 1000 };
+        var fPlain = new Fighter();
+        Assert.IsTrue(fPlain.TryApplyStatus(100, GolluxData.BombTimeMs, plain, shieldWz, 1, 1000, out int msPlain, ignoreResist: true, ignoreShield: true));
+        fPlain.SetStatus(PlayerStatus.Reverse, msPlain);
+        Assert.AreEqual(GolluxData.BombTimeMs, (int)fPlain.ReverseLeftMs);
+        Assert.IsTrue(fPlain.Reversed);
+        Assert.AreEqual((true, true, false, -1), MushTownGame.ReadMoveKeys(false, fPlain.Reversed, leftDown: false, rightDown: true, upDown: false, downDown: true, upFresh: false, downFresh: true));
+
+        // With Elemental Adaptation (10 layers): ordinary status is blocked & consumes 1 layer;
+        // Gollux 171/7 (ignoreShield: true) bypasses shield without spending a layer and reverses input.
+        var shielded = new CharaSlot { Hp = 1000, Mp = 1000 };
+        var fShield = new Fighter { StatusShield = 10 };
+        Assert.IsFalse(fShield.TryApplyStatus(0, 2000, shielded, shieldWz, 1, 1000, out _, ignoreResist: true, ignoreShield: false));
+        Assert.AreEqual(9, fShield.StatusShield, "ordinary status should still spend 1 shield layer");
+        Assert.IsTrue(fShield.TryApplyStatus(100, GolluxData.BombTimeMs, shielded, shieldWz, 1, 1000, out int msBomb, ignoreResist: true, ignoreShield: true));
+        Assert.AreEqual(9, fShield.StatusShield, "Gollux reverse bomb must not spend an Elemental Adaptation layer");
+        Assert.AreEqual(GolluxData.BombTimeMs, msBomb);
+        fShield.SetStatus(PlayerStatus.Reverse, msBomb);
+        Assert.IsTrue(fShield.Reversed);
+        Assert.AreEqual((false, false, true, 1), MushTownGame.ReadMoveKeys(false, fShield.Reversed, leftDown: true, rightDown: false, upDown: true, downDown: false, upFresh: false, downFresh: false));
+    }
+
+    [TestMethod]
     public void StepPull_ClampsToGroundAndKeepsFractionalMs_AndSilentHealRequiresLiveBoss()
     {
         using var game = new MushTownGame(new ShotOptions { Path = "test.jpg" }, false, null, quiet: true);

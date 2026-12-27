@@ -235,9 +235,9 @@ public sealed class Mob : Component
         float rawX = X + moveX;
         float nx = Math.Clamp(rawX, map.Info.VrLeft, map.Info.VrRight);
         if (nx != rawX) return false;
-        int x1 = (int)Math.Floor(nx);
-        int stepX = Math.Sign(x1 - (int)Math.Floor(X));
-        int gx = (int)Math.Floor(X);
+        int gx = moveX > 0 ? (int)Math.Ceiling(X) : (int)Math.Floor(X);
+        int x1 = moveX > 0 ? (int)Math.Ceiling(nx) : (int)Math.Floor(nx);
+        int stepX = Math.Sign(x1 - gx);
         while (true)
         {
             var step = SceneMath.StepTo(map.Footholds, gx, (int)Math.Floor(Y));

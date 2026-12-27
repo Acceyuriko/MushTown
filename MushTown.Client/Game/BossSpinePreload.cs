@@ -168,15 +168,21 @@ public partial class MushTownGame
         _bossPreload.Begin(plan, steps);
     }
 
+    private static readonly int[] GolluxPreloadMobs = { GolluxData.P1JawMob, GolluxData.P2EyesMob, GolluxData.P3JewelMob, GolluxData.VeilstoneHardMob };
+    private static readonly string[] GolluxPreloadEffects = { "gollux_bomb_icon", "gollux_bomb_hit", "gollux_reflect", "gollux_hardskin" };
+
+    // True once all four Gollux mob definitions and four status effect sheets are cached in memory (persisted across map switches).
+    private bool HasGolluxPreloaded() =>
+        GolluxPreloadMobs.All(_mobData.ContainsKey) && GolluxPreloadEffects.All(_effectFrames.ContainsKey);
+
     // Preloads all three Gollux phases, Veilstone Gamma, boss bars, AreaWarnings, AttackEffects,
-    // and gollux_*.json effect sheets during the 863010600 black beat so P1->P2 never stalls.
+    // and gollux_*.json effect sheets during the Heart (863010500) black beat (or Head fallback) so P1->P2 never stalls.
     // Intentionally excludes unused AttackHits.
     private void BeginGolluxPreload()
     {
         _bossPreload.Cancel();
-        int[] mobs = { GolluxData.P1JawMob, GolluxData.P2EyesMob, GolluxData.P3JewelMob, GolluxData.VeilstoneHardMob };
         var steps = new List<(string Label, Action Run)>();
-        foreach (int id in mobs)
+        foreach (int id in GolluxPreloadMobs)
         {
             int mobId = id;
             steps.Add(($"gollux mob {mobId}", () =>
@@ -203,11 +209,11 @@ public partial class MushTownGame
         }
         steps.Add(("gollux status effects", () =>
         {
-            foreach (string name in new[] { "gollux_bomb_icon", "gollux_bomb_hit", "gollux_reflect", "gollux_hardskin" })
+            foreach (string name in GolluxPreloadEffects)
                 EffectFrames(name);
         }
         ));
-        var plan = new BossSpinePreloadPlan(GolluxData.P1JawMob, "gollux", Array.Empty<string>(), Array.Empty<(int, string)>(), Array.Empty<int>(), Array.Empty<string>(), mobs);
+        var plan = new BossSpinePreloadPlan(GolluxData.P1JawMob, "gollux", Array.Empty<string>(), Array.Empty<(int, string)>(), Array.Empty<int>(), Array.Empty<string>(), GolluxPreloadMobs);
         _bossPreload.Begin(plan, steps);
     }
 

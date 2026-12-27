@@ -831,7 +831,8 @@ public readonly record struct FixedHurtEvent(
     int StatusMs = 0,
     int PullToX = int.MinValue,
     int PullMs = 0,
-    int FlatDamage = 0) : IWorldEvent
+    int FlatDamage = 0,
+    bool IgnoreShield = false) : IWorldEvent
 {
     byte IWorldEvent.Type => Net.FixedHurt;
 
@@ -853,6 +854,7 @@ public readonly record struct FixedHurtEvent(
         w.Write(PullToX);
         w.Write(PullMs);
         w.Write(FlatDamage);
+        w.Write(IgnoreShield);
     }
 
     public static FixedHurtEvent Decode(BinaryReader r)
@@ -874,7 +876,8 @@ public readonly record struct FixedHurtEvent(
             StatusMs: r.ReadInt32(),
             PullToX: r.ReadInt32(),
             PullMs: r.ReadInt32(),
-            FlatDamage: r.ReadInt32());
+            FlatDamage: r.ReadInt32(),
+            IgnoreShield: r.ReadBoolean());
     }
 }
 

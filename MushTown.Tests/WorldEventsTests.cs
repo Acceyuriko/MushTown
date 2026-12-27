@@ -49,7 +49,7 @@ public class WorldEventsTests
 
         var src = new FixedHurtEvent(
             GolluxData.HeadMap, 50, Owner: 7, Stun: true, Status: PlayerStatus.Reverse, NormalMob: 9390600,
-            IgnoreInvincible: true, MpBurn: 800, KnockDir: -1, ShakeForce: 400, IgnoreResist: true, StatusMs: 2000, PullToX: 0, PullMs: 1800);
+            IgnoreInvincible: true, MpBurn: 800, KnockDir: -1, ShakeForce: 400, IgnoreResist: true, StatusMs: 2000, PullToX: 0, PullMs: 1800, IgnoreShield: true);
         var dec = FixedHurtEvent.Decode(Reader(PayloadHex(src)));
         Assert.AreEqual(src.Map, dec.Map);
         Assert.AreEqual(src.Pct, dec.Pct);
@@ -65,6 +65,7 @@ public class WorldEventsTests
         Assert.AreEqual(src.PullToX, dec.PullToX);
         Assert.AreEqual(src.PullMs, dec.PullMs);
         Assert.AreEqual(src.FlatDamage, dec.FlatDamage);
+        Assert.AreEqual(src.IgnoreShield, dec.IgnoreShield);
 
         var bomb = GolluxBombEvent.Decode(Reader(PayloadHex(new GolluxBombEvent(GolluxData.HeadMap, 2500, 9))));
         Assert.AreEqual((GolluxData.HeadMap, 2500), (bomb.Map, bomb.LeftMs));
@@ -168,13 +169,13 @@ public class WorldEventsTests
     }
 
     // A share hit (T-20261222220526, extended for Gollux P1/wipe in T-20261223102906..07):
-    // int map, byte pct, bool stun, byte status, int normalMob, bool ignoreInvincible, int mpBurn, sbyte knockDir, int shakeForce, bool ignoreResist, int statusMs, int pullToX, int pullMs; the owner is not on the wire.
+    // int map, byte pct, bool stun, byte status, int normalMob, bool ignoreInvincible, int mpBurn, sbyte knockDir, int shakeForce, bool ignoreResist, int statusMs, int pullToX, int pullMs, int flatDamage, bool ignoreShield; the owner is not on the wire.
     [TestMethod]
     public void FixedHurtEvent_RoundTrips_AndIsForTheOwner()
     {
         IWorldEvent e = new FixedHurtEvent(280030000, 100, 1);
         string hex = PayloadHex(e);
-        Assert.AreEqual(39 * 2, hex.Length);
+        Assert.AreEqual(40 * 2, hex.Length);
         Assert.AreEqual(1, e.Audience);
         Assert.AreEqual(new FixedHurtEvent(280030000, 100), FixedHurtEvent.Decode(Reader(hex)));
         var minion = new FixedHurtEvent(280030000, 10, Status: PlayerStatus.Reverse, NormalMob: 8800115);

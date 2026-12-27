@@ -198,24 +198,26 @@ public class CashShopCatalogTests
 
         var tops = catalog.Items.Where(i => i.Group == "Fashion" && i.Tab == "Tops").ToList();
         var bottoms = catalog.Items.Where(i => i.Group == "Fashion" && i.Tab == "Bottoms").ToList();
-        Assert.AreEqual(89, tops.Count);
-        Assert.AreEqual(66, bottoms.Count);
-        Assert.AreEqual(89, tops.Select(i => i.Id).Distinct().Count());
-        Assert.AreEqual(66, bottoms.Select(i => i.Id).Distinct().Count());
+        Assert.AreEqual(189, tops.Count);
+        Assert.AreEqual(169, bottoms.Count);
+        Assert.AreEqual(189, tops.Select(i => i.Id).Distinct().Count());
+        Assert.AreEqual(169, bottoms.Select(i => i.Id).Distinct().Count());
         Assert.AreEqual(1040054, tops[0].Id);
         Assert.AreEqual(10_000_000L, tops[0].Price);
-        Assert.AreEqual(1042232, tops[^1].Id);
-        Assert.AreEqual(32_000_000L, tops[^1].Price);
+        Assert.AreEqual(1042185, tops[^1].Id);
+        Assert.AreEqual(27_000_000L, tops[^1].Price);
         Assert.AreEqual(1060001, bottoms[0].Id);
         Assert.AreEqual(21_000_000L, bottoms[0].Price);
-        Assert.AreEqual(1062145, bottoms[^1].Id);
-        Assert.AreEqual(18_000_000L, bottoms[^1].Price);
+        Assert.AreEqual(1062086, bottoms[^1].Id);
+        Assert.AreEqual(30_000_000L, bottoms[^1].Price);
         Assert.IsTrue(tops.Concat(bottoms).All(i => i.Count == 1 && i.Price > 0 && i.Price % 10_000 == 0));
 
-        // Already-sold coats stay on Outfits; cancelled/missing and movement-effect items stay out.
+        // Original coats stay on Outfits alongside the expanded royal/new releases; movement-effect excluded rows stay out.
         var outfits = catalog.Items.Where(i => i.Group == "Fashion" && i.Tab == "Outfits").Select(i => i.Id).ToArray();
-        CollectionAssert.AreEquivalent(new[] { 1040001, 1040027, 1040045, 1040051 }, outfits);
-        foreach (int excluded in new[] { 1060115, 1061125, 1062114, 1062116, 1062119 })
+        Assert.AreEqual(126, outfits.Length);
+        foreach (int starterOutfit in new[] { 1040001, 1040027, 1040045, 1040051 })
+            CollectionAssert.Contains(outfits, starterOutfit);
+        foreach (int excluded in new[] { 1060115, 1061125 })
             Assert.IsFalse(catalog.Items.Any(i => i.Id == excluded), $"excluded {excluded}");
 
         // Historical promotion selections and regular-over-expired rows keep their chosen NX * 10,000 prices.

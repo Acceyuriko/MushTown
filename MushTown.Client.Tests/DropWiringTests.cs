@@ -21,8 +21,8 @@ public class DropWiringTests
         foreach (string file in files)
         {
             var drop = System.Text.Json.JsonSerializer.Deserialize<DropData>(File.ReadAllText(file))!;
-            // The Chaos Zakum body (8800102) drops Power Elixirs (the user's choice, T-20261220213451).
-            Assert.IsFalse(drop.Items.Any(item => item.Item is 2000000 or 2000001 or 2000002 or 2000003 or 2000006 || (item.Item == ItemData.PowerElixir && drop.MobId != 8800102)), file);
+            // Chaos Zakum (8800102) and Gollux reward heart (9601461) drop Power Elixirs per official/user rules.
+            Assert.IsFalse(drop.Items.Any(item => item.Item is 2000000 or 2000001 or 2000002 or 2000003 or 2000006 || (item.Item == ItemData.PowerElixir && drop.MobId is not (8800102 or 9601461))), file);
         }
     }
 

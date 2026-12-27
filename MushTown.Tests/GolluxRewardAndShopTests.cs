@@ -153,8 +153,8 @@ public class GolluxRewardAndShopTests
     [TestMethod]
     public void RewardMap_OneHitFixedDamage_RevivesInvincibleHeartAndDropsRewards()
     {
-        // Even at default 10x WorldRates, fixed-rate Gollux Coin stays strictly within 15..20.
-        var world = new MobWorld(Path.Combine(RepoRoot(), "assets"));
+        // At explicit 10x DropRate, Gollux Coin follows generic dropFactor (15..20 x 10 = 150..200).
+        var world = new MobWorld(Path.Combine(RepoRoot(), "assets"), new WorldRates(10, 10, 10));
         world.EnterMap(GolluxData.RewardMap);
 
         var spawned = world.MobsOn(GolluxData.RewardMap);
@@ -173,7 +173,7 @@ public class GolluxRewardAndShopTests
 
         var drops = world.DropsOn(GolluxData.RewardMap);
         int coinDrops = drops.Count(d => d.Kind == DropKind.Item && d.Id == ItemData.GolluxCoin);
-        Assert.IsTrue(coinDrops is >= 15 and <= 20, $"expected 15..20 coin drops, got {coinDrops}");
+        Assert.IsTrue(coinDrops is >= 150 and <= 200, $"expected 150..200 coin drops at 10x drop rate, got {coinDrops}");
         Assert.IsTrue(drops.Any(d => d.Id == 2000005));
         Assert.IsTrue(drops.Any(d => d.Id == 2433103));
         Assert.IsFalse(drops.Any(d => d.Kind == DropKind.Mesos));
@@ -182,6 +182,16 @@ public class GolluxRewardAndShopTests
         var noHits = world.Strike(GolluxData.RewardMap, done.X, done.Y, true, new Random(8), HugeBuild(), attacker: 1);
         Assert.AreEqual(0, noHits.Count);
         Assert.AreEqual(done.MaxHp, world.MobsOn(GolluxData.RewardMap).Single(m => m.Mob == GolluxData.RewardHeartDoneMob).Hp);
+    }
+
+    [TestMethod]
+    public void EnergyCrystal_SplitPriceExemptFromDropMultiplier_At10x()
+    {
+        var zakumDrop = LoadJson<DropData>(Path.Combine(RepoRoot(), "drops", "8800102.json"));
+        var table = new DropTable(zakumDrop);
+        var payouts = table.Roll(new Random(7), dropFactor: 10, jobs: new[] { StatTables.FirePoisonMage, StatTables.FirePoisonMage });
+        int crystals = payouts.Count(p => p.kind == DropKind.Item && p.id == 4001928);
+        Assert.AreEqual(2, crystals, "SplitPrice > 0 crystals must drop exactly 1 per player even at 10x drop rate");
     }
 
     [TestMethod]

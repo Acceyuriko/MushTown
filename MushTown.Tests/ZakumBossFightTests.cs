@@ -457,7 +457,7 @@ public sealed class ZakumBossFightTests
         Assert.AreEqual(10, drops.Count(d => d.Id == 1372204), "one row, 100% at the 10x drop rate");
         Assert.AreEqual(10, drops.Count(d => d.Id == 1302312), "the warrior's weapon is not made: the dummy row pays");
         var crystals = drops.Where(d => d.Id == ItemData.WeeklyPowerCrystal).ToList();
-        Assert.AreEqual(20, crystals.Count, "10 for each of the two players in the room");
+        Assert.AreEqual(2, crystals.Count, "1 for each of the two players in the room (SplitPrice > 0 exempt from drop rate)");
         Assert.IsTrue(crystals.All(d => d.Count == 1 && d.Amount == 40500000));
     }
 

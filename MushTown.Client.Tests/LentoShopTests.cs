@@ -314,4 +314,33 @@ public class LentoShopTests
         Assert.AreEqual(63_999, chara.Mesos);
         Assert.AreEqual(0, Inventory.Count(chara, "equip", 1372207));
     }
+
+    [TestMethod]
+    public void ShopRows_TooltipTriggersOnlyOnLeftIconWell_NotOnTextArea()
+    {
+        var chara = new CharaSlot { Name = "hero", Mesos = 100_000 };
+        Assert.IsTrue(Inventory.Add(chara, "use", 2000005, 3));
+        using var game = Game(chara);
+        var shopRow = typeof(MushTownGame).GetMethod("ShopRow", BindingFlags.NonPublic | BindingFlags.Instance)!;
+        var leftRow = (GameObject)shopRow.Invoke(game, new object?[] { new Rectangle(10, 10, 210, 45), false, 2000005, 2000005, "Power Elixir", 1, "100", "shopleft0", "use", (Action)(() => { }), null })!;
+        var rightRow = (GameObject)shopRow.Invoke(game, new object?[] { new Rectangle(240, 10, 210, 45), true, 2000005, 2000005, "Power Elixir", 3, "50", "shopinv0", "use", (Action)(() => { }), null })!;
+        var host = new GameObject();
+        host.AddChild(leftRow);
+        host.AddChild(rightRow);
+        var scene = new Scene();
+        scene.Add(host);
+        scene.Layout();
+
+        foreach (var row in new[] { leftRow, rightRow })
+        {
+            var r = row.Get<Rect>()!.Screen;
+            // Hovering the left icon well shows ItemTip.
+            scene.Hover(r.X + r.Height / 2, r.Y + r.Height / 2);
+            Assert.IsNotNull(scene.Hovered?.Get<ItemTip>(), $"icon well must show ItemTip for {row.Get<Button>()!.LegacyId}");
+            // Hovering the text/price region on the same row shows NO ItemTip, while preserving the row button hover/click target.
+            scene.Hover(r.X + r.Height + 30, r.Y + r.Height / 2);
+            Assert.IsNull(scene.Hovered?.Get<ItemTip>(), $"text area must not show ItemTip for {row.Get<Button>()!.LegacyId}");
+            Assert.AreSame(row.Get<Button>(), scene.HoverButton, "text area must remain clickable on the row button");
+        }
+    }
 }

@@ -905,8 +905,10 @@ public partial class MushTownGame : Game
         _bossPreload.Cancel();
         ClearPull();
         _golluxBombLeftMs = 0f;
-        if (mapId == GolluxData.HeadMap)
-            BeginGolluxPreload();
+        if (mapId is GolluxData.HeartMap or GolluxData.HeadMap)
+        {
+            if (!HasGolluxPreloaded()) BeginGolluxPreload();
+        }
         else if (IsBossBattleMap(mapId) && _mapSession.Map.Info.BossMobId > 0)
             BeginBossSpinePreload(_mapSession.Map.Info.BossMobId);
         if (_mapSession.Local != null) RefreshLocalMobs(); // the local world re-lists the new map

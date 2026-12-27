@@ -12,7 +12,7 @@ public partial class MushTownGame
 
     // A boss or summon attack puts a status on the character (the Zakum explosion, rocks and summons). Active invincibility and Will of Erda
     // stop it, an Elemental Adaptation layer takes it, status resistance shortens it.
-    internal void ApplyPlayerStatus(PlayerStatus status, bool ignoreResist = false, int overrideMs = 0)
+    internal void ApplyPlayerStatus(PlayerStatus status, bool ignoreResist = false, int overrideMs = 0, bool ignoreShield = false)
     {
         if (_save?.Slots[_slot] is not { } chara || _combat.Death.Dead) return;
         var shield = _wzSkills[WzSkillData.ElementalAdaptation];
@@ -26,7 +26,7 @@ public partial class MushTownGame
             _ => Fighter.BlindMs,
         };
         if (!_combat.Fighter.TryApplyStatus(status == PlayerStatus.Blind ? 0 : (int)_stats.Additive(StatKey.STATUS_RESISTANCE), baseMs,
-            chara, shield, WzLv(shield), (int)MaxMpNow(), out int ms, CharaPassives(), Skip(), ignoreResist))
+            chara, shield, WzLv(shield), (int)MaxMpNow(), out int ms, CharaPassives(), Skip(), ignoreResist, ignoreShield))
         {
             if (_combat.Fighter.StatusShield < layers) ShowBlock(shield);
             return;

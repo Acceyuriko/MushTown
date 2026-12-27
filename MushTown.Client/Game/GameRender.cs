@@ -210,10 +210,9 @@ public partial class MushTownGame
     {
         var n = a.Spawn;
         var tag = _ui.GetSmall(_npcs[n.NpcId].Name);
-        // The tag hangs under the middle of the first frame, not under the spawn point
-        // (a flipped draw mirrors the picture around the origin, so the two are not the
-        // same spot) and not under the playing frame (that one shakes the tag).
-        int cx = NpcAnchor(a).CenterX - _camera.X;
+        // The tag hangs under the NPC's spawn anchor n.X, not under the first frame's
+        // canvas center (asymmetric canvases like 9390126 shift the tag far off-center).
+        int cx = n.X - _camera.X;
         int tagY = n.Cy - _camera.Y + _balloonLay.Get("npcNameDown", 2); // the name sits under the feet
         int padX = _balloonLay.Get("npcNamePadX", 3);
         DrawTag(new Rectangle(cx - tag.Width / 2 - padX, tagY, tag.Width + padX * 2, _balloonLay.Get("npcNameH", 16)), tag);

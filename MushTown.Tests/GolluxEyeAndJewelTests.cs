@@ -65,8 +65,8 @@ public sealed class GolluxEyeAndJewelTests
         var start = ai.Tick(Head, 10, 0, 62, 75_000_000_000L, 75_000_000_000L, 16, p);
         Assert.AreEqual("skill2", start.StartedAction!.Value.Action);
         Assert.AreEqual(GolluxData.BombTimeMs, start.Bombs[0].LeftMs, "WZ 171/7 time=3s overrides old 10s text");
-        Assert.IsTrue(start.Hits.Any(h => h.Owner == 1 && h.Pct == 0 && h.Status == PlayerStatus.Reverse && h.IgnoreResist && h.StatusMs == GolluxData.BombTimeMs),
-            "Reverse must apply immediately when bomb is planted");
+        Assert.IsTrue(start.Hits.Any(h => h.Owner == 1 && h.Pct == 0 && h.Status == PlayerStatus.Reverse && h.IgnoreResist && h.IgnoreShield && h.StatusMs == GolluxData.BombTimeMs),
+            "Reverse must apply immediately when bomb is planted and bypass Elemental Adaptation shield");
         Assert.IsTrue(ai.PoisonGasQueued, "Poison Gas onlyFsm=1 must follow Skill 171/7");
         Assert.AreEqual(20_000, ai.BombCooldownLeft);
 
@@ -81,8 +81,8 @@ public sealed class GolluxEyeAndJewelTests
         var gasHits = boom.Hits.Where(h => h.Pct == 30).ToList();
         Assert.AreEqual(2, gasHits.Count, "Poison Gas hits p1 & p2 for 30%");
         Assert.AreEqual(2, bombHits.Count, "Reverse Bomb blasts p1 & p2 for 99%");
-        Assert.IsTrue(bombHits.All(h => h.Stun && h.Status == null && h.IgnoreResist && h.StatusMs == 2000),
-            "Bomb explosion deals 99% + 2s Stun without re-applying Reverse");
+        Assert.IsTrue(bombHits.All(h => h.Stun && h.Status == null && h.IgnoreResist && h.IgnoreShield && h.StatusMs == 2000),
+            "Bomb explosion deals 99% + 2s Stun (bypassing Elemental Adaptation shield) without re-applying Reverse");
         Assert.IsFalse(boom.Hits.Any(h => h.Owner == 3));
 
         // out00 exit clears active bomb without detonation damage.

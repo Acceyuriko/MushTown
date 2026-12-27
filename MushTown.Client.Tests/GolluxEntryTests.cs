@@ -246,4 +246,19 @@ public sealed class GolluxEntryTests
         TestGame.Call(game, "FollowLeaderIn", new BossCallEvent(Heart, 77));
         Assert.AreEqual(Heart, MapId(game));
     }
+
+    [TestMethod]
+    public void GolluxPreload_RunsOnHeart_SkipsSecondLoadOnHead()
+    {
+        using var game = TestGame.Loaded("gollux-preload-heart.png", new CharaSlot { Name = "Hero", Job = StatTables.FirePoisonMage });
+        TestGame.Call(game, "EnterMap", Heart);
+        var preload = TestGame.Get<BossSpinePreloader>(game, "_bossPreload");
+        Assert.IsTrue(preload.Active, "entering Heart must start Gollux preload");
+        Assert.AreEqual(0, TestGame.Get<int>(game, "_bossReadySentMap"), "Heart must not send BossReady");
+        while (preload.Active) preload.Step();
+        Assert.IsFalse(preload.Active);
+
+        TestGame.Call(game, "EnterMap", Head);
+        Assert.IsFalse(preload.Active, "entering Head after Heart preload must not trigger a second preload");
+    }
 }

@@ -56,6 +56,21 @@ public sealed class GolluxAcceptFixesTests
         // 9390601 stand0 box bottom is -372 relative to BossY 62 => world Y = -310 (far above ground Y=62).
         Assert.AreEqual(-310f, zone.Y, 2f, $"PoisonMist should spawn at P2 AimBounds bottom (~-310), not floor 1 (62); got {zone.Y}");
         Assert.AreEqual(-25.5f, zone.OriginX, 2f);
+
+        // Now force 9390601 into hit1 and attack1 (box bottom shifts up to -406 -> world Y=-344, outside old Dy=75).
+        var p2Boss = world.Lives.Single(m => m.Uid == g.BossUid);
+        foreach (string action in new[] { "hit1", "attack1" })
+        {
+            p2Boss.Pose!.Play(action);
+            foreach (var (px, facingRight) in new[] { (-570f, true), (560f, false) })
+            {
+                world.Events.Take<ZoneEvent>();
+                world.SkillStrike(GolluxData.HeadMap, px, GolluxData.P2PlatformY, facingRight, new Random(11), caster, WzSkillData.FlameHaze, 200, attacker: 1);
+                var mist = world.Events.Take<ZoneEvent>().SingleOrDefault(z => z.Skill == WzSkillData.PoisonMist);
+                Assert.IsTrue(mist.Skill == WzSkillData.PoisonMist, $"Flame Haze must hit P2 {action} from x={px} facingRight={facingRight}");
+                Assert.AreEqual(-344f, mist.Y, 2f, $"PoisonMist should land at P2 {action} box bottom (-344), got {mist.Y}");
+            }
+        }
     }
 
     [TestMethod]

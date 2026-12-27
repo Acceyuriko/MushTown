@@ -648,7 +648,10 @@ public partial class MushTownGame
         }
         o.Add(new ShopPriceLine(inv ? "Sell" : "", price, _shopLay.Get("priceX", 56),
             _shopLay.Get("priceY", 24), _shopLay.Get("priceH", 14), inv ? "ui/shop_meso.png" : ShopCurrencyIcon()));
-        o.Add(new ItemTip(() => id, piece == null ? null : () => piece)); // an equipment row is one piece: its tip shows that piece
+        var iconTip = new GameObject();
+        iconTip.Add(new Rect(new Rectangle(0, 0, rect.Height, rect.Height)));
+        iconTip.Add(new ItemTip(() => id, piece == null ? null : () => piece)); // tooltip triggers only over the left icon well; clicks bubble to the row button
+        o.AddChild(iconTip);
         return o;
     }
 

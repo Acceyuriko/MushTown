@@ -160,7 +160,9 @@ public sealed class ZakumChaosDataTests
         CollectionAssert.AreEqual(new[] { 8800120 }, LoadMob(assetsDir, 8800117).Revive);
 
         var table = JsonSerializer.Deserialize<MobSkillTable>(File.ReadAllText(Path.Combine(assetsDir, "mobskill.json")))!;
-        Assert.AreEqual(27, table.Skills.Count);
+        Assert.AreEqual(32, table.Skills.Count); // 27 Zakum + 5 Gollux (123/52, 142/8, 145/26, 171/7, 188/3)
+        foreach (var (skId, skLv) in new[] { (123, 52), (142, 8), (145, 26), (171, 7), (188, 3) })
+            Assert.IsNotNull(table.Find(skId, skLv), $"missing Gollux mobskill {skId}/{skLv}");
         Assert.AreEqual(100, table.Find(176, 25)!.FixDamR);
         Assert.AreEqual(100, table.Find(176, 26)!.FixDamR);
         Assert.AreEqual(100, table.Find(176, 27)!.FixDamR);

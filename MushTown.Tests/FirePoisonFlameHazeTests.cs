@@ -215,10 +215,10 @@ public partial class FirePoisonCombatTests
         return hits;
     }
 
-    // The vertical reach is +-75 px around the cast's feet (未核实: the leader's call, 2026-11-29): a mob 75 px above or below is picked, 76 px is not. A
+    // The vertical reach is +-100 px around the cast's feet (covers Gollux P2 hit/attack box bottom -344): a mob 100 px above or below is picked, 101 px is not. A
     // picked mob gets the ball on it (ToX, ToY = its body); an out-of-reach one leaves the ball to fly the whole 450 range at the launch height (40, 60 -> 450, 60).
     [TestMethod]
-    public void FlameHaze_PicksTheTarget_WithinSeventyFiveTall_ButNotBeyond()
+    public void FlameHaze_PicksTheTarget_WithinOneHundredTall_ButNotBeyond()
     {
         static BallEvent Shot(int dy)
         {
@@ -229,14 +229,14 @@ public partial class FirePoisonCombatTests
             world.SkillStrike(7, 0, 100, true, new Random(1), Mage, Haze, 202);
             return world.TakeLaunches().Single();
         }
-        var up75 = Shot(-75); // 75 px above: picked
-        Assert.AreEqual((200f, 25f), (up75.ToX, up75.ToY));
-        var down75 = Shot(75); // 75 px below: picked
-        Assert.AreEqual((200f, 175f), (down75.ToX, down75.ToY));
-        var up76 = Shot(-76); // 76 px above: not picked, the whole range at the launch height
-        Assert.AreEqual((450f, 60f), (up76.ToX, up76.ToY));
-        var down76 = Shot(76); // 76 px below: not picked
-        Assert.AreEqual((450f, 60f), (down76.ToX, down76.ToY));
+        var up100 = Shot(-100); // 100 px above: picked
+        Assert.AreEqual((200f, 0f), (up100.ToX, up100.ToY));
+        var down100 = Shot(100); // 100 px below: picked
+        Assert.AreEqual((200f, 200f), (down100.ToX, down100.ToY));
+        var up101 = Shot(-101); // 101 px above: not picked, the whole range at the launch height
+        Assert.AreEqual((450f, 60f), (up101.ToX, up101.ToY));
+        var down101 = Shot(101); // 101 px below: not picked
+        Assert.AreEqual((450f, 60f), (down101.ToX, down101.ToY));
     }
 
     // Flame Haze's Poison Mist (T-20261119195819, timing T-20261201181801): the cast forms ONE Poison Mist zone where the ball is thrown to (the mob's feet), not when the ball lands. The zone is

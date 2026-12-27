@@ -131,8 +131,8 @@ public partial class MushTownGame
         // The body's explosion (it alone stuns) and its falling rock (the only Slow that is not a summon's) play their hit on him.
         if (e.Stun && e.MpBurn == 0 || e.Status == PlayerStatus.Slow && !normal) _ownBlast = ShowExplosionHit(() => (_mover.X, _mover.Y - BodyCentreUp));
         if (chara.Hp == 0) { ClearPull(); _golluxBombLeftMs = 0f; Die(); }
-        if (e.Stun) ApplyPlayerStatus(PlayerStatus.Stun, ignoreResist: e.IgnoreResist, overrideMs: e.StatusMs); // does nothing on the dead
-        if (e.Status is { } status) ApplyPlayerStatus(status, ignoreResist: e.IgnoreResist, overrideMs: e.StatusMs);
+        if (e.Stun) ApplyPlayerStatus(PlayerStatus.Stun, ignoreResist: e.IgnoreResist, overrideMs: e.StatusMs, ignoreShield: e.IgnoreShield); // does nothing on the dead
+        if (e.Status is { } status) ApplyPlayerStatus(status, ignoreResist: e.IgnoreResist, overrideMs: e.StatusMs, ignoreShield: e.IgnoreShield);
     }
 
     private AreaWarningArt? _ownBlast;

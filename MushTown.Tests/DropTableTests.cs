@@ -85,13 +85,13 @@ public class DropTableTests
         var solo = Roll(StatTables.FirePoisonMage);
         Assert.AreEqual(10, solo.Count(p => p.id == 1372073), "100% at the 10x drop rate");
         Assert.IsFalse(solo.Any(p => p.id == ItemData.UnimplementedWeapon));
-        Assert.AreEqual(10, solo.Count(p => p.id == ItemData.WeeklyPowerCrystal));
+        Assert.AreEqual(1, solo.Count(p => p.id == ItemData.WeeklyPowerCrystal), "SplitPrice > 0 crystal is always 1 per player");
         Assert.IsTrue(solo.Where(p => p.id == ItemData.WeeklyPowerCrystal).All(p => p.amount == 81000000));
         Assert.IsTrue(solo.Where(p => p.kind == DropKind.Item && p.id != ItemData.WeeklyPowerCrystal).All(p => p.amount == 0));
 
         var two = Roll(StatTables.FirePoisonMage, StatTables.FirePoisonMage);
         Assert.AreEqual(10, two.Count(p => p.id == 1372073), "equipment is one share for the room");
-        Assert.AreEqual(20, two.Count(p => p.id == ItemData.WeeklyPowerCrystal));
+        Assert.AreEqual(2, two.Count(p => p.id == ItemData.WeeklyPowerCrystal), "SplitPrice > 0 crystal is always 1 per player");
         Assert.IsTrue(two.Where(p => p.id == ItemData.WeeklyPowerCrystal).All(p => p.amount == 40500000));
 
         var warrior = Roll(100);

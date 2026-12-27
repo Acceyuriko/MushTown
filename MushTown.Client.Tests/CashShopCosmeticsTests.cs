@@ -166,8 +166,9 @@ public sealed class CashShopCosmeticsTests
         Assert.AreEqual(1102039, Cells(window)[0].Get<ItemTip>()!.Id());
         Assert.AreEqual(18, Cells(window).Count);
         Assert.AreEqual(111, game.CashShop.Items.Count(i => i.Group == "Fashion" && i.Tab == "Cape"));
-        Click(738, 686, 8); // Accessories
-        Assert.AreEqual(3, Cells(window).Count);
+        Click(738, 686, 8); // Accessories (expanded to 98 items; first page shows 6x3 = 18 cells)
+        Assert.AreEqual(18, Cells(window).Count);
+        Assert.AreEqual(98, game.CashShop.Items.Count(i => i.Group == "Fashion" && i.Tab == "Accessories"));
 
         var items = game.CashShop.Items;
         items.RemoveAll(i => i.Group == "Fashion");

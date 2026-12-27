@@ -34,9 +34,10 @@ public sealed class DropTable : Component
             for (int player = 0; player < players; player++)
             {
                 long price = d.SplitPrice > 0 ? d.SplitPrice / jobs.Count : 0;
-                // Every item's drop follows Copies (T-20261221002830; the user's rule of 2026-12-19). A paid drop rolls its Times
-                // range like any other.
-                decimal effChance = d.IgnoreDropRate ? (decimal)d.Chance : (decimal)d.Chance * (decimal)dropFactor;
+                // Every item's drop follows Copies (T-20261221002830; the user's rule of 2026-12-19).
+                // Boss energy crystals (SplitPrice > 0) always drop 1x per player regardless of drop rate.
+                bool exempt = d.IgnoreDropRate || d.SplitPrice > 0;
+                decimal effChance = exempt ? (decimal)d.Chance : (decimal)d.Chance * (decimal)dropFactor;
                 int pays = Copies(effChance, rng);
                 for (int n = 0; n < pays; n++)
                 {

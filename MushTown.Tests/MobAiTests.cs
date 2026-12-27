@@ -66,6 +66,28 @@ public class MobAiTests
         Assert.IsFalse(Hits(500, 100), "not the player standing on the same floor");
     }
 
+    [TestMethod]
+    public void SlowMob_16msStep_TurnsAtRightEdgeWithoutWalkingPast()
+    {
+        var map = new MapData { Info = new MapInfo { VrLeft = -100, VrRight = 500 } };
+        map.Footholds.Add(new FootholdItem { X1 = 0, Y1 = 100, X2 = 100, Y2 = 100 });
+        var mob = new Mob
+        {
+            Map = 1,
+            X = 99.7f,
+            Y = 100f,
+            Speed = 40, // 0.64 px per 16ms tick
+            SpeedPct = 1f,
+            FacingRight = true,
+            StartWaitMs = 0,
+            PauseMs = 0,
+            TurnMs = int.MaxValue,
+        };
+        mob.Step(16, map, new());
+        Assert.IsFalse(mob.FacingRight, "slow mob stepping past right edge at 16ms must turn around");
+        Assert.IsTrue(mob.X <= 100f, $"mob must stay on foothold edge <= 100, got {mob.X}");
+    }
+
     // Two worlds with the same uids give the same wander: the same seed, delay,
     // speed scale and decisions, tick after tick.
     [TestMethod]

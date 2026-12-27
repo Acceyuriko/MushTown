@@ -11,6 +11,15 @@ namespace MushTown.Client.Tests;
 [TestClass]
 public class ZakumExplosionTests
 {
+    private readonly List<DirectoryInfo> _tempDirs = new();
+
+    [TestCleanup]
+    public void CleanupTempDirs()
+    {
+        foreach (var d in _tempDirs)
+            try { d.Delete(true); } catch { }
+        _tempDirs.Clear();
+    }
     [TestMethod]
     public void Explosion_RaisesElevenStatues_AndShowsTheHit()
     {
@@ -262,10 +271,11 @@ public class ZakumExplosionTests
     }
 
     // A game on the altar map with a new character, outside the net.
-    private static MushTownGame InAltar(SaveData save)
+    private MushTownGame InAltar(SaveData save)
     {
         UiWindow.List.Clear();
         var data = Directory.CreateTempSubdirectory("mt-explosion-");
+        _tempDirs.Add(data);
         var game = new MushTownGame(new ShotOptions(), false, null, false, false, 0, data.FullName, quiet: true);
         try
         {

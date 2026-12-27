@@ -88,7 +88,7 @@ public sealed class MobWorld
     public const int TickMs = 100; // the server tick: a ball lands on the first tick after it arrived, never before
     private const int LaunchDx = 40; // a ball starts this far in front of the caster...
     private const int LaunchDy = 40; // ...at the torso (the height of the cast effect); a proposal, WZ has no start point
-    private const int SingleTargetDy = 75; // a single-target skill (Flame Haze) searches this far above and below the caster too (未核实: the leader's call, 2026-11-29)
+    private const int SingleTargetDy = 100; // a single-target skill (Flame Haze) searches this far above and below the caster (covers Gollux P2 hit/attack box -344)
     private const int RespawnMs = 2000; // a normal mob's grave (the Wheel of Destiny effect is always on)
     private const int BossRespawnMs = 300000; // the boss rests 5 min between fights
     private const int DropMs = 60000; // drops fade after 60s unclaimed

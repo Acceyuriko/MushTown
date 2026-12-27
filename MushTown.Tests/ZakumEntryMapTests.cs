@@ -38,11 +38,14 @@ public sealed class ZakumEntryMapTests
         Assert.AreEqual(0, spawn.Frames.Count);
 
         var returns = Directory.GetFiles(Path.Combine(Root, "assets", "maps"), "*.json")
-            .SelectMany(file => JsonSerializer.Deserialize<MapData>(File.ReadAllText(file))!.Portals)
-            .Where(p => p.Return)
+            .Select(file => JsonSerializer.Deserialize<MapData>(File.ReadAllText(file))!)
+            .SelectMany(m => m.Portals.Where(p => p.Return).Select(p => (m.MapId, p.Pn)))
+            .OrderBy(x => x.MapId)
             .ToList();
-        Assert.AreEqual(1, returns.Count, "only Zakum's west00 is a return door");
-        Assert.AreEqual("west00", returns[0].Pn);
+        CollectionAssert.AreEqual(
+            new[] { (ZakumEntry, "west00"), (GolluxData.LobbyMap, "out00") },
+            returns,
+            "only Zakum west00 and Gollux lobby out00 are return doors");
     }
 
     // The event sign 9000453 is gone from the map and from the assets; Adobis stays.
@@ -73,7 +76,7 @@ public sealed class ZakumEntryMapTests
             .Distinct()
             .ToList();
         Assert.AreEqual(36, entryMaps.Count);
-        foreach (int mapId in entryMaps.Where(id => id != ZakumEntry))
+        foreach (int mapId in entryMaps.Where(id => id != ZakumEntry && id != GolluxData.LobbyMap))
             Assert.IsFalse(LoadMap(mapId).Portals.Any(p => p.Return), $"map {mapId} has a return door");
     }
 }

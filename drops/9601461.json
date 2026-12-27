@@ -3,7 +3,7 @@
   "MesoMin": 0,
   "MesoMax": 0,
   "Items": [
-    { "Item": 4310288, "Chance": 1, "Count": 1, "Times": 15, "TimesMax": 20, "PerPlayer": true, "IgnoreDropRate": true },
+    { "Item": 4310288, "Chance": 1, "Count": 1, "Times": 15, "TimesMax": 20, "PerPlayer": true },
     { "Item": 1032220, "Chance": 0.01, "Count": 1 },
     { "Item": 1032221, "Chance": 0.01, "Count": 1 },
     { "Item": 1032222, "Chance": 0.01, "Count": 1 },

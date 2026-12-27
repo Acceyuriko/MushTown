@@ -12,6 +12,22 @@ namespace MushTown.Client.Tests;
 public class ZakumHostedTests
 {
     private const int Map = 280030000, Lobby = 211042300, Elixir = 2000005;
+    private readonly List<DirectoryInfo> _tempDirs = new();
+
+    private string NewTempDir()
+    {
+        var d = Directory.CreateTempSubdirectory("mt-hosted-");
+        _tempDirs.Add(d);
+        return d.FullName;
+    }
+
+    [TestCleanup]
+    public void CleanupTempDirs()
+    {
+        foreach (var d in _tempDirs)
+            try { d.Delete(true); } catch { }
+        _tempDirs.Clear();
+    }
 
     private static object? Call(object o, string method, params object?[] args) =>
         o.GetType().GetMethod(method, BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance)!.Invoke(o, args);
@@ -26,8 +42,8 @@ public class ZakumHostedTests
         if (!File.Exists(Path.Combine(assets, "maps", "280030000.json"))) Assert.Inconclusive("no exported assets");
 
         UiWindow.List.Clear();
-        var data = Directory.CreateTempSubdirectory("mt-hosted-");
-        using var game = new MushTownGame(new ShotOptions(), false, null, false, false, 0, data.FullName, quiet: true);
+        var data = NewTempDir();
+        using var game = new MushTownGame(new ShotOptions(), false, null, false, false, 0, data, quiet: true);
         TestGame.EmptyInput(game);
         game.RunOneFrame();
         var session = TestGame.Get<CharaSession>(game, "_session");
@@ -48,7 +64,7 @@ public class ZakumHostedTests
                 Thread.Sleep(10);
             }
         }
-        CharaSlot Saved() => SaveStore.Load(Path.Combine(data.FullName, "saves.json")).Saves[0]!.Slots[0]!;
+        CharaSlot Saved() => SaveStore.Load(Path.Combine(data, "saves.json")).Saves[0]!.Slots[0]!;
 
         Enter();
         Assert.AreEqual(Lobby, map.Id, "the older save enters at the lobby");
@@ -75,8 +91,8 @@ public class ZakumHostedTests
 
         // a new character with a pet that refills his HP, standing in the altar of his own room
         UiWindow.List.Clear();
-        var data = Directory.CreateTempSubdirectory("mt-hosted-");
-        using var game = new MushTownGame(new ShotOptions(), false, null, false, false, 0, data.FullName, quiet: true);
+        var data = NewTempDir();
+        using var game = new MushTownGame(new ShotOptions(), false, null, false, false, 0, data, quiet: true);
         TestGame.EmptyInput(game);
         game.RunOneFrame();
         var chara = new CharaSlot
@@ -236,7 +252,7 @@ public class ZakumHostedTests
         server.Start();
         using var leader = new NetClient(_ => { });
         leader.Connect("127.0.0.1", server.Port);
-        using var game = new MushTownGame(new ShotOptions(), false, null, false, false, 0, Directory.CreateTempSubdirectory("mt-hosted-").FullName, quiet: true);
+        using var game = new MushTownGame(new ShotOptions(), false, null, false, false, 0, NewTempDir(), quiet: true);
         TestGame.EmptyInput(game);
         game.RunOneFrame();
         var session = TestGame.Get<CharaSession>(game, "_session");
@@ -301,8 +317,8 @@ public class ZakumHostedTests
 
         UiWindow.List.Clear();
         var keys = new KeyboardState(); // the guest's
-        using var host = new MushTownGame(new ShotOptions(), false, null, false, false, 0, Directory.CreateTempSubdirectory("mt-hosted-").FullName, quiet: true);
-        using var guest = new MushTownGame(new ShotOptions(), false, null, false, false, 0, Directory.CreateTempSubdirectory("mt-hosted-").FullName, quiet: true);
+        using var host = new MushTownGame(new ShotOptions(), false, null, false, false, 0, NewTempDir(), quiet: true);
+        using var guest = new MushTownGame(new ShotOptions(), false, null, false, false, 0, NewTempDir(), quiet: true);
         TestGame.EmptyInput(host);
         guest.UseInput(() => keys, () => new MouseState());
         host.RunOneFrame();
@@ -446,8 +462,8 @@ public class ZakumHostedTests
         if (!File.Exists(Path.Combine(assets, "effect", "minionattack8800114.json"))) Assert.Inconclusive("no exported assets");
 
         UiWindow.List.Clear();
-        using var host = new MushTownGame(new ShotOptions(), false, null, false, false, 0, Directory.CreateTempSubdirectory("mt-hosted-").FullName, quiet: true);
-        using var guest = new MushTownGame(new ShotOptions(), false, null, false, false, 0, Directory.CreateTempSubdirectory("mt-hosted-").FullName, quiet: true);
+        using var host = new MushTownGame(new ShotOptions(), false, null, false, false, 0, NewTempDir(), quiet: true);
+        using var guest = new MushTownGame(new ShotOptions(), false, null, false, false, 0, NewTempDir(), quiet: true);
         TestGame.EmptyInput(host);
         TestGame.EmptyInput(guest);
         host.RunOneFrame();

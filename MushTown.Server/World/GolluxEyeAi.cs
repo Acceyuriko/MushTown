@@ -202,8 +202,8 @@ public sealed class GolluxEyeAi
                 _bombCooldownMs = sk is { Interval: > 0 } ? sk.Interval * 1000 : GolluxData.BombCooldownMs;
                 _bombs[target.id] = bombMs;
                 bombs.Add(new GolluxBombEvent(map, bombMs, target.id));
-                // Reverse direction keys immediately while carrying the bomb (3s WZ countdown).
-                hits.Add(new FixedHurtEvent(map, 0, target.id, Status: PlayerStatus.Reverse, IgnoreResist: true, StatusMs: bombMs));
+                // Reverse direction keys immediately while carrying the bomb (3s WZ countdown); bypasses Elemental Adaptation shield (4a-A).
+                hits.Add(new FixedHurtEvent(map, 0, target.id, Status: PlayerStatus.Reverse, IgnoreResist: true, StatusMs: bombMs, IgnoreShield: true));
                 _queuedPoisonGas = true; // WZ attack 1: "Attack that follows Skill 171, Poison Gas"
                 _afterDelayMs = 1000;
                 return new(new MobActionEvent(bossUid, "skill2"), warnings, hits, bombs, false);
@@ -253,7 +253,8 @@ public sealed class GolluxEyeAi
                 Stun: true,
                 ShakeForce: 300,
                 IgnoreResist: true,
-                StatusMs: GolluxData.BombStunMs));
+                StatusMs: GolluxData.BombStunMs,
+                IgnoreShield: true));
         }
     }
 
