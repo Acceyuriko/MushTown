@@ -584,10 +584,12 @@ public sealed partial class GameServer : IDisposable
                 var gollux = world.GolluxOf(GolluxData.HeadMap);
                 var pierre = world.PierreFightOf(map);
                 var vonBon = world.VonBonFightOf(map);
+                var queen = world.QueenFightOf(map);
+                var vellum = world.VellumFightOf(map);
                 if (map != GolluxData.HeartMap || gollux != null)
                 {
-                    int bossMob = pierre?.PrimaryMobId ?? (vonBon != null ? CraData.VonBonBossMob : gollux?.BossMobId ?? fight?.MobId ?? 0);
-                    int stage = pierre?.Phase ?? vonBon?.Phase ?? gollux?.Phase ?? fight?.Stage ?? 0;
+                    int bossMob = pierre?.PrimaryMobId ?? (vonBon != null ? CraData.VonBonBossMob : queen?.FaceMobId ?? (vellum != null ? CraData.VellumBossMob : gollux?.BossMobId ?? fight?.MobId ?? 0));
+                    int stage = pierre?.Phase ?? vonBon?.Phase ?? queen?.Phase ?? vellum?.Phase ?? gollux?.Phase ?? fight?.Stage ?? 0;
                     Send(client, Net.Frame(world.StateFor(new BossStateEvent(map, bossMob, stage), id)));
                 }
                 if (fight != null) Send(client, Net.Frame(new BossPlatformsEvent(map, fight.PlatformsUp)));

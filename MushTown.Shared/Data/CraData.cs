@@ -193,6 +193,57 @@ public static class CraData
     public const int QueenInhalePct = 100;                     // fixDamR=100
     public const byte QueenFlagReactorHidden = 1;              // BossStateEvent.BossFlags: 1058019 finished waking Queen
 
+    // Chaos Vellum (8930000 200B HP + Tail 8930001) on map 105200810 (CRA-C6, WZ 271).
+    public const int VellumBossMob = 8930000;
+    public const int VellumTailMob = 8930001;
+    public const int VellumReactorX = -190;
+    public const int VellumReactorY = 450;
+    public const int VellumReactorTriggerRange = 220;
+    public const int VellumBossStartX = -190;
+    public const int VellumGroundY = 443;
+    public const int VellumFloorLeftX = -1890;
+    public const int VellumFloorRightX = 1170;
+    public const int VellumLeftCornerX = -1710;                // WZ mobTeleport left corner
+    public const int VellumRightCornerX = 965;                 // WZ mobTeleport right corner
+    public const long VellumMaxHp = 200_000_000_000L;
+    public const int VellumLeapHpPct = 81;                     // <=81%: Ground Leap (attack8)
+    public const int VellumPoisonHpPct = 61;                   // <=61%: Poison Spray (attack13..16)
+    public const int VellumDeepBreathHpPct = 41;               // <=41%: Corner Deep Breath (170/13 + attack9..12)
+    public const int VellumStoneIntervalMs = 5_000;            // Wiki: stalactites every 5s
+    public const int VellumStoneWarnMs = 1_560;                // DebuffEffect/DropStone areaWarning
+    public const int VellumPoisonDurationMs = 4_000;           // WZ 131/17 time=4
+    public const int VellumPoisonDamage = 8_000;               // WZ 131/17 x=8000
+    public const int VellumDeepBreathPullMs = 2_000;           // WZ 186/5&6 time=2, forcex=2000
+    // 未核实: WZ 186/6 forcex=2000 无像素速度单位换算表，按深呼吸强拉体感暂定 900 px/s（远强于 Gollux 吸气 220 px/s）。
+    public const float VellumDeepBreathPullSpeedPxPerSec = 900f;
+    public const int VellumDeepBreathSafeX = 635;              // WZ attack10 rb.x=-635 (symmetric when facing right)
+    public const int VellumDeepBreathDamage = 99_999_999;      // WZ 186/5 x=99999999
+    public const int VellumTailLockMs = 4_080;                 // 8930001 attack1 (41f)
+    public const int VellumTailAfterMs = 2_070;                // 8930001 attack1 attackAfter=2070
+    public const int VellumTailSummonDelayMs = 600;            // WZ callSkill 201/49 delay=600
+    public const int VellumTailDmgPct = 100;
+    public const byte VellumFlagReactorHidden = 1;             // BossStateEvent.BossFlags: 1058021 summoned Vellum
+    public const byte VellumFlagDeepBreathWarn = 2;            // BossStateEvent.BossFlags: Deep Breath screen warning
+    public const string VellumDeepBreathWarning = "Vellum takes a deep breath!";
+    // WZ 8930000 attack cooldowns / durations (index 0..15 -> action attack1..attack16).
+    public const int VellumFullEmergeCdMs = 10_000;
+    public const int VellumFullEmergeLockMs = 4_350;
+    public const int VellumFullEmergeAfterMs = 1_290;
+    public const int VellumFullEmergeDelayMs = 4_500;
+    public const int VellumPartialEmergeCdMs = 4_000;
+    public const int VellumPartialEmergeLockMs = 3_300;
+    public const int VellumPartialEmergeAfterMs = 1_050;
+    public const int VellumPartialEmergeDelayMs = 4_500;
+    public const int VellumFireballCdMs = 25_000;
+    public const int VellumLeapCdMs = 30_000;
+    public const int VellumLeapLockMs = 4_290;
+    public const int VellumLeapAfterMs = 3_360;
+    public const int VellumLeapDelayMs = 6_000;
+    public const int VellumPoisonCdMs = 30_000;
+    public const int VellumPoisonDelayMs = 5_000;
+    public const int VellumDeepBreathCdMs = 60_000;
+    public const int VellumDeepBreathDelayMs = 6_000;
+
     public static int PierreHatOfMob(int mobId) => mobId switch
     {
         PierreRedMob => BossRules.HatRed,

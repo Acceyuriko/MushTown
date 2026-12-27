@@ -892,7 +892,10 @@ public partial class MushTownGame
     }
 
     // The words of the attack that is coming (WZ speak: the Zakum body's slam), shown in the prompt frame as long as its ground picture stays (unverified: no length found).
-    private string? CurrentNotice() => _areaWarnings.LastOrDefault(a => a.Notice != null)?.Notice;
+    private string? CurrentNotice() =>
+        _mapSession.Id == CraData.VellumMap && (_bossFlags & CraData.VellumFlagDeepBreathWarn) != 0
+            ? CraData.VellumDeepBreathWarning
+            : _areaWarnings.LastOrDefault(a => a.Notice != null)?.Notice;
 
     private void CollectDeadAreaWarnings() => RemoveAreaWarnings(a => a.Owner.Dead);
 
@@ -987,6 +990,16 @@ public partial class MushTownGame
         {
             var vb = _mapSession.Local.VonBonFightOf(CraData.VonBonMap);
             ApplyBossState(_mapSession.Local.StateFor(new BossStateEvent(_mapSession.Id, vb != null ? CraData.VonBonBossMob : 0, vb?.Phase ?? 0, BossFlags: vb?.BossFlags ?? 0), 0));
+        }
+        else if (_mapSession.Id == CraData.QueenMap && _mapSession.Local!.JoinRoom(_mapSession.Id, 0) != null)
+        {
+            var qf = _mapSession.Local.QueenFightOf(CraData.QueenMap);
+            ApplyBossState(_mapSession.Local.StateFor(new BossStateEvent(_mapSession.Id, qf?.FaceMobId ?? 0, qf?.Phase ?? 0, BossFlags: qf != null ? CraData.QueenFlagReactorHidden : (byte)0), 0));
+        }
+        else if (_mapSession.Id == CraData.VellumMap && _mapSession.Local!.JoinRoom(_mapSession.Id, 0) != null)
+        {
+            var vf = _mapSession.Local.VellumFightOf(CraData.VellumMap);
+            ApplyBossState(_mapSession.Local.StateFor(new BossStateEvent(_mapSession.Id, vf != null ? CraData.VellumBossMob : 0, vf?.Phase ?? 0, BossFlags: vf?.BossFlags ?? 0), 0));
         }
         foreach (var s in _mapSession.Local!.MobsOn(_mapSession.Id))
             ApplySpawnFull(s.Uid, s.Mob, s.X, s.Y, s.MaxHp, s.Hp, s.FacingRight, s.FirstAction, s.RegenElapsedMs);

@@ -100,4 +100,27 @@ public sealed class GolluxP1ClientTests
         applyHit.Invoke(game, new object[] { 9001, 0L, 900L, false, 0L, 0, false, true, 0, true });
         Assert.AreEqual(0L, art.Hp, "dead mob must ignore silent heal sync");
     }
+
+    [TestMethod]
+    public void StepPull_UsesVellumSpeedOnVellumMap_AndGolluxSpeedElsewhere()
+    {
+        using var game = new MushTownGame(new ShotOptions { Path = "test.jpg" }, false, null, quiet: true);
+        var mover = (PlayerMover)typeof(MushTownGame).GetField("_mover", Priv)!.GetValue(game)!;
+        var mapSession = (MapSession)typeof(MushTownGame).GetField("_mapSession", Priv)!.GetValue(game)!;
+        mover.Ground = new FootholdItem { X1 = -2000, Y1 = 443, X2 = 2000, Y2 = 443, Layer = 4 };
+
+        // Gollux / default map keeps 220 px/s.
+        mapSession.StandUp(GolluxData.HeadMap);
+        mover.X = 0; mover.Y = 443;
+        game.StartPull(toX: 1500, ms: 2000);
+        game.StepPull(1000f);
+        Assert.AreEqual(GolluxData.SeducePullSpeedPxPerSec, mover.X, 0.01f);
+
+        // Vellum map uses stronger 900 px/s pull.
+        mapSession.StandUp(CraData.VellumMap);
+        mover.X = 0; mover.Y = 443;
+        game.StartPull(toX: 1500, ms: 2000);
+        game.StepPull(1000f);
+        Assert.AreEqual(CraData.VellumDeepBreathPullSpeedPxPerSec, mover.X, 0.01f);
+    }
 }

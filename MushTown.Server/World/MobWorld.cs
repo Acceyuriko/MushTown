@@ -398,6 +398,8 @@ public sealed partial class MobWorld
             TickVonBon(vonBon, ms, players, moves);
         foreach (var queen in _queenFights.Values.ToList())
             TickQueen(queen, ms, players, moves, strikes);
+        foreach (var vellum in _vellumFights.Values.ToList())
+            TickVellum(vellum, ms, players, moves);
         TickHazards(ms, players);
         TickFixDec(ms, players);
         _inTick = false;
@@ -448,11 +450,12 @@ public sealed partial class MobWorld
             _moves.Add(new Move(m.Uid, m.Map, m.X, m.Y, m.FacingRight));
     }
 
-    // Scripted Boss AI (Pierre, Von Bon, Queen, Gollux) owns and broadcasts its own moves; skip MobRuns duplicate Move.
+    // Scripted Boss AI (Pierre, Von Bon, Queen, Vellum, Gollux) owns and broadcasts its own moves; skip MobRuns duplicate Move.
     private bool IsScriptedBossMob(Mob m) =>
         (_pierreFights.TryGetValue(m.Map, out var pf) && pf.IsBossUid(m.Uid))
         || (_vonBonFights.TryGetValue(RoomKey(m.Map), out var vb) && (vb.BossUid == m.Uid || vb.SoulUid == m.Uid))
         || (_queenFights.TryGetValue(m.Map, out var qf) && qf.IsOwnedMobUid(m.Uid))
+        || (_vellumFights.TryGetValue(m.Map, out var vf) && vf.IsOwnedMobUid(m.Uid))
         || (_golluxFights.TryGetValue(m.Map, out var gf) && (gf.BossUid == m.Uid || gf.VeilstoneUids.Contains(m.Uid)));
 
     // A summon whose time is over goes (its pool has the same time and ended in the zones step before).
@@ -1080,6 +1083,8 @@ public sealed partial class MobWorld
             return new(map, CraData.VonBonBossMob, vb.Phase, BossFlags: vb.BossFlags);
         if (_queenFights.TryGetValue(map, out var q))
             return new(map, q.FaceMobId, q.Phase, BossFlags: CraData.QueenFlagReactorHidden);
+        if (_vellumFights.TryGetValue(map, out var v))
+            return new(map, CraData.VellumBossMob, v.Phase, BossFlags: v.BossFlags);
         return new(map, FightOf(map)?.MobId ?? 0, FightOf(map)?.Stage ?? 0);
     }
 
@@ -1090,13 +1095,15 @@ public sealed partial class MobWorld
         var room = _rooms.GetValueOrDefault(key);
         var gollux = _golluxFights.GetValueOrDefault(key);
         var vonBon = _vonBonFights.GetValueOrDefault(key);
+        var queen = _queenFights.GetValueOrDefault(key);
+        var vellum = _vellumFights.GetValueOrDefault(key);
         return e with
         {
             LeftMs = room?.LeftMs ?? 0,
             Deaths = room?.Deaths.GetValueOrDefault(player) ?? 0,
             Stacks = gollux?.Stacks ?? 0,
             PhaseLeftMs = gollux is { Phase: 3 } ? gollux.P3LeftMs : 0,
-            BossFlags = gollux != null ? GolluxBossFlags(gollux) : vonBon != null ? vonBon.BossFlags : e.BossFlags,
+            BossFlags = gollux != null ? GolluxBossFlags(gollux) : vonBon != null ? vonBon.BossFlags : queen != null ? CraData.QueenFlagReactorHidden : vellum != null ? vellum.BossFlags : e.BossFlags,
         };
     }
 
@@ -1310,6 +1317,8 @@ public sealed partial class MobWorld
                     EndVonBonFight(emptyVb, failed: true);
                 if (_queenFights.TryGetValue(map, out var emptyQ) && here.Count > 0)
                     EndQueenFight(emptyQ, failed: true);
+                if (_vellumFights.TryGetValue(map, out var emptyV) && here.Count > 0)
+                    EndVellumFight(emptyV, failed: true);
             }
             if (here.Count == 0)
             {
@@ -1326,6 +1335,8 @@ public sealed partial class MobWorld
                         EndVonBonFight(deadVb, failed: true);
                     if (_queenFights.TryGetValue(map, out var deadQ))
                         EndQueenFight(deadQ, failed: true);
+                    if (_vellumFights.TryGetValue(map, out var deadV))
+                        EndVellumFight(deadV, failed: true);
                     _queenReactorHits.Remove(map);
                     _rooms.Remove(map);
                     _altarSummoned.Remove(map); // the next room may summon again
@@ -1502,6 +1513,7 @@ public sealed partial class MobWorld
     private void FightTake(Mob m) => (_inTick ? _mobTakes : _pendingMobTakes).Add((m.Uid, m.Map));
 
     private Mob? LiveByUid(int uid) => _lives.FirstOrDefault(m => m.Uid == uid);
+    internal Mob? FindMob(int uid) => LiveByUid(uid);
 
     // One fight-owned mob leaves the world; the clients hear its take.
     private void RemoveFightMob(Mob m)
@@ -1731,6 +1743,7 @@ public sealed partial class MobWorld
     {
         TryTriggerVonBonReactor(map, x, y);
         TryTriggerQueenReactor(map, x, y);
+        TryTriggerVellumReactor(map, x, y);
         _pipeline.Prepare(build); // read the status numbers now, in the cast
         var targets = new List<Mob>();
         float left = facingRight ? x - BehindX : x - ReachX, right = facingRight ? x + ReachX : x + BehindX;
@@ -1758,6 +1771,7 @@ public sealed partial class MobWorld
     {
         TryTriggerVonBonReactor(map, x, y);
         TryTriggerQueenReactor(map, x, y);
+        TryTriggerVellumReactor(map, x, y);
         IsDamageSkill(skill); // loads and caches
         build = BoostSkill.Expand(build, Wz); // the numbers of the boost nodes, from the levels in the Build (the ticks and landings of this cast keep this Build)
         _pipeline.Prepare(build); // the status numbers are read now, in the cast (a ball lands later, in the tick loop)
@@ -2297,6 +2311,16 @@ public sealed partial class MobWorld
                 _queenFights.Remove(m.Map);
                 return;
             }
+        }
+        if (_vellumFights.TryGetValue(m.Map, out var vf))
+        {
+            if (vf.BossUid == m.Uid)
+            {
+                if (_rooms.TryGetValue(m.Map, out var vroom)) { vroom.LeftMs = BossRoomState.ClearedMs; vroom.Ended = true; }
+                EndVellumFight(vf, failed: false);
+                return;
+            }
+            if (vf.Tails.RemoveAll(t => t.Uid == m.Uid) > 0) return;
         }
         if (m.MobId == GolluxData.RewardHeartMob)
         {

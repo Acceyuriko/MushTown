@@ -82,7 +82,10 @@ public partial class MushTownGame
         if (_pullLeftMs <= 0f) return;
         if (_combat.Death.Dead || _combat.Fighter.Invincible) { _pullLeftMs = 0f; return; }
         _pullLeftMs = Math.Max(0f, _pullLeftMs - dtMs);
-        float step = GolluxData.SeducePullSpeedPxPerSec * (dtMs / 1000f);
+        float speed = _mapSession.Id == CraData.VellumMap
+            ? CraData.VellumDeepBreathPullSpeedPxPerSec
+            : GolluxData.SeducePullSpeedPxPerSec;
+        float step = speed * (dtMs / 1000f);
         float dx = _pullToX - _mover.X;
         float nextX = Math.Abs(dx) <= step ? _pullToX : _mover.X + Math.Sign(dx) * step;
         if (_mover.Ground is { } g)

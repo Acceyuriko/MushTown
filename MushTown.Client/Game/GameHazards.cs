@@ -564,4 +564,64 @@ public partial class MushTownGame
             ApplyBossStateCore(new BossStateEvent(_mapSession.Id, CraData.QueenChestMob, 2, LeftMs: 5 * 60 * 1000, Deaths: 4, BossFlags: CraData.QueenFlagReactorHidden), trustEvent: true);
         }
     }
+
+    private void PoseCraC6Shot()
+    {
+        if (_shot.Path == null) return;
+        string name = Path.GetFileNameWithoutExtension(_shot.Path);
+        if (!name.StartsWith("cra-c6-", StringComparison.Ordinal)) return;
+        ClearMobs();
+        _clientHazards.Clear();
+        RemoveAreaWarnings(_ => true);
+        float gy = CraData.VellumGroundY;
+        _mover.Y = gy;
+        if (name.Contains("reactor", StringComparison.Ordinal))
+        {
+            _mover.X = -480;
+            _mover.FacingRight = true;
+            ApplyBossStateCore(new BossStateEvent(_mapSession.Id, 0, 0, LeftMs: CraData.DefaultTimeLimitMs, Deaths: 5), trustEvent: true);
+        }
+        else if (name.Contains("emerge", StringComparison.Ordinal))
+        {
+            _mover.X = -560;
+            _mover.FacingRight = true;
+            ApplySpawnFull(951, CraData.VellumBossMob, -120, gy, CraData.VellumMaxHp, 178_000_000_000L, false, "attack1", 1290);
+            ApplySpawnFull(952, CraData.VellumTailMob, -400, gy, CraData.VellumMaxHp, CraData.VellumMaxHp, false, "attack1", 2150);
+            ApplyBossStateCore(new BossStateEvent(_mapSession.Id, CraData.VellumBossMob, 1, LeftMs: 19 * 60 * 1000, Deaths: 5, BossFlags: CraData.VellumFlagReactorHidden), trustEvent: true);
+            _clientHazards.Add(new ClientHazard { Uid = 990, Map = _mapSession.Id, Kind = Net.HazardDebuff, ArtKey = "debuff_stone", X = -720, Y = gy, CurrentY = gy, WarnMs = CraData.VellumStoneWarnMs, ElapsedMs = 1500 });
+            _clientHazards.Add(new ClientHazard { Uid = 991, Map = _mapSession.Id, Kind = Net.HazardDebuff, ArtKey = "debuff_stone", X = 120, Y = gy, CurrentY = gy, WarnMs = CraData.VellumStoneWarnMs, ElapsedMs = 800 });
+        }
+        else if (name.Contains("fireball", StringComparison.Ordinal))
+        {
+            _mover.X = -780;
+            _mover.FacingRight = true;
+            ApplySpawnFull(953, CraData.VellumBossMob, -180, gy, CraData.VellumMaxHp, 152_000_000_000L, false, "attack3", 1200);
+            ApplySpawnFull(954, CraData.VellumTailMob, -520, gy, CraData.VellumMaxHp, CraData.VellumMaxHp, false, "attack1", 2200);
+            ApplySpawnFull(955, CraData.VellumTailMob, -980, gy, CraData.VellumMaxHp, CraData.VellumMaxHp, false, "attack1", 1000);
+            ApplyBossStateCore(new BossStateEvent(_mapSession.Id, CraData.VellumBossMob, 2, LeftMs: 17 * 60 * 1000, Deaths: 5, BossFlags: CraData.VellumFlagReactorHidden), trustEvent: true);
+            _clientHazards.Add(new ClientHazard { Uid = 992, Map = _mapSession.Id, Kind = Net.HazardDebuff, ArtKey = "debuff_stone", X = -380, Y = gy, CurrentY = gy, WarnMs = CraData.VellumStoneWarnMs, ElapsedMs = 1520 });
+        }
+        else if (name.Contains("poison", StringComparison.Ordinal))
+        {
+            _mover.X = -620;
+            _mover.FacingRight = true;
+            ApplySpawnFull(956, CraData.VellumBossMob, -160, gy, CraData.VellumMaxHp, 108_000_000_000L, false, "attack14", 1600);
+            ApplyBossStateCore(new BossStateEvent(_mapSession.Id, CraData.VellumBossMob, 3, LeftMs: 14 * 60 * 1000, Deaths: 4, BossFlags: CraData.VellumFlagReactorHidden), trustEvent: true);
+            for (int i = -3; i <= 3; i++)
+            {
+                float px = -160 + i * 160;
+                ApplyAreaWarning(new AreaWarningEvent(956, "attack14", px, gy));
+                _clientHazards.Add(new ClientHazard { Uid = 993 + i + 3, Map = _mapSession.Id, Kind = Net.HazardGround, ArtKey = "vellum_poison", X = px, Y = gy, CurrentY = gy, WarnMs = CraData.VellumPoisonDurationMs, ElapsedMs = 600 });
+            }
+            foreach (var aw in _areaWarnings) aw.Update(1.4f);
+        }
+        else if (name.Contains("breath", StringComparison.Ordinal))
+        {
+            _mover.X = -1400; // safely inside 635px safe zone under Vellum at -1710!
+            _mover.FacingRight = false;
+            ApplySpawnFull(957, CraData.VellumBossMob, CraData.VellumLeftCornerX, gy, CraData.VellumMaxHp, 68_000_000_000L, true, "attack10", 600);
+            ApplyBossStateCore(new BossStateEvent(_mapSession.Id, CraData.VellumBossMob, 4, LeftMs: 11 * 60 * 1000, Deaths: 4, BossFlags: (byte)(CraData.VellumFlagReactorHidden | CraData.VellumFlagDeepBreathWarn)), trustEvent: true);
+        }
+        SnapCamera();
+    }
 }

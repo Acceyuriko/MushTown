@@ -84,6 +84,7 @@ public static partial class Export
             ("vonbon_shadow", @"Skill\MobSkill\184.img\level\1\target"),
             ("vonbon_collapse", @"Skill\MobSkill\203.img\level\1\special"),
             ("queen_blackhole", @"Skill\MobSkill\186.img\level\1\tile\0"),
+            ("vellum_poison", @"Skill\MobSkill\131.img\level\17\tile\0"),
         };
         foreach (var (name, path) in statuses)
         {

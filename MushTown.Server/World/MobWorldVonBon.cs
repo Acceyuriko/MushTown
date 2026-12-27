@@ -20,6 +20,8 @@ public sealed partial class MobWorld
         }
         if (map == CraData.QueenMap && reactorId == CraData.QueenReactor)
             return TryHitQueenReactor(map);
+        if (map == CraData.VellumMap && reactorId == CraData.VellumReactor)
+            return TryHitVellumReactor(map);
         return false;
     }
 

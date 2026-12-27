@@ -271,9 +271,10 @@ public partial class MushTownGame
         foreach (var r in _mapSession.Reactors)
         {
             if (r.Reactor.Frames.Count == 0) continue;
-            // Hide Von Bon's Reactor 1058017 / Queen's Reactor 1058019 once the boss has been summoned.
+            // Hide Von Bon's Reactor 1058017 / Queen's Reactor 1058019 / Vellum's Reactor 1058021 once the boss has been summoned.
             if ((_mapSession.Id == CraData.VonBonMap && _bossStage > 0 && r.Reactor.Id == CraData.VonBonReactor)
-                || (_mapSession.Id == CraData.QueenMap && _bossStage > 0 && r.Reactor.Id == CraData.QueenReactor)) continue;
+                || (_mapSession.Id == CraData.QueenMap && _bossStage > 0 && r.Reactor.Id == CraData.QueenReactor)
+                || (_mapSession.Id == CraData.VellumMap && _bossStage > 0 && r.Reactor.Id == CraData.VellumReactor)) continue;
             var f = r.Reactor.Frames[r.Frame];
             DrawTexture(f.Image, r.Reactor.X + f.Dx, r.Reactor.Y + f.Dy, r.Reactor.Flip);
         }
