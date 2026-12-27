@@ -90,7 +90,17 @@ public partial class MushTownGame
     {
         var info = _mapSession.Map.Info;
         StandUp();
-        StandAt(info.ReviveX, SceneMath.GroundBelow(_mapSession.Map.Footholds, info.ReviveX, info.ReviveY)!);
+        var fh = SceneMath.GroundBelow(_mapSession.Map.Footholds, info.ReviveX, info.ReviveY);
+        if (fh != null)
+            StandAt(info.ReviveX, fh);
+        else if (SceneMath.GroundBelow(_mapSession.Map.Footholds, (int)_mover.X, (int)_mover.Y - 40) is { } localFh)
+            StandAt((int)_mover.X, localFh);
+        else
+        {
+            _mover.Y = _mapSession.Id == CraData.VonBonRealmMap ? CraData.VonBonRealmGroundY : info.SpawnY;
+            _mover.Ground = null;
+            ResetMotion();
+        }
         SnapCamera();
         _combat.Fighter.ReviveInvincibleMs = info.ReviveNotDamagedMs;
         LogEvent("you are back in the fight");
@@ -107,6 +117,13 @@ public partial class MushTownGame
             int syncedStacks = Math.Max(_bossStacks, GolluxData.BlockReentryStack);
             if (_mapSession.Id != GolluxHeadMap) SwitchMap(GolluxHeadMap, "out00");
             _bossStacks = Math.Max(_bossStacks, syncedStacks);
+            _mover.OnTravel();
+            ReseedPortalState();
+            return;
+        }
+        if (target == CraData.VonBonMap)
+        {
+            if (_mapSession.Id != CraData.VonBonMap) TravelTo(CraData.VonBonMap);
             _mover.OnTravel();
             ReseedPortalState();
             return;

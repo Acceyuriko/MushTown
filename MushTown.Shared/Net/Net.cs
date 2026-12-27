@@ -116,7 +116,8 @@ public static class Net
 
     public const byte HazardAtom = 0;
     public const byte HazardDebuff = 1;
-    public const byte HazardGround = 2; // persistent ground hazard (e.g. Pierre blue fire trail 131/16)
+    public const byte HazardGround = 2; // persistent ground hazard (e.g. Pierre blue fire trail 131/16, Von Bon cracks/shadow)
+    public const byte HazardOrb = 3;    // horizontal projectile (StartY holds target X, FallSpeed holds horizontal speed px/s)
 
     public const byte DebuffSeal = 1;
     public const byte DebuffSeduce = 2;

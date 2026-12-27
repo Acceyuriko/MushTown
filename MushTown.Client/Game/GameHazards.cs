@@ -19,6 +19,7 @@ public partial class MushTownGame
         public float X;
         public float Y;
         public float CurrentY;
+        public float TargetX;
         public float FallSpeed;
         public int WarnMs;
         public float ElapsedMs;
@@ -53,6 +54,7 @@ public partial class MushTownGame
             X = e.X,
             Y = e.Y,
             CurrentY = e.StartY,
+            TargetX = e.Kind == Net.HazardOrb ? e.StartY : e.X,
             FallSpeed = Math.Max(1f, e.FallSpeed),
             WarnMs = Math.Max(0, e.WarnMs),
         });
@@ -149,6 +151,14 @@ public partial class MushTownGame
                 if (h.EndMs >= HazardEndMs(h)) _clientHazards.RemoveAt(i);
                 continue;
             }
+            if (h.Kind == Net.HazardOrb)
+            {
+                float dx = h.TargetX - h.X;
+                float step = h.FallSpeed * (dtMs / 1000f);
+                if (Math.Abs(dx) <= step) _clientHazards.RemoveAt(i);
+                else h.X += Math.Sign(dx) * step;
+                continue;
+            }
             if (h.Kind == Net.HazardAtom)
             {
                 if (h.WarnMs > 0) h.WarnMs = Math.Max(0, h.WarnMs - (int)dtMs);
@@ -196,7 +206,7 @@ public partial class MushTownGame
 
     private int HazardEndMs(ClientHazard h)
     {
-        if (h.Kind == Net.HazardGround) return 0;
+        if (h.Kind is Net.HazardGround or Net.HazardOrb) return 0;
         if (h.Kind == Net.HazardDebuff)
         {
             var art = LoadDebuffArt(h.ArtKey);
@@ -224,7 +234,7 @@ public partial class MushTownGame
         foreach (var h in _clientHazards)
         {
             if (h.Map != _mapSession.Id) continue;
-            if (h.Kind == Net.HazardGround)
+            if (h.Kind is Net.HazardGround or Net.HazardOrb)
             {
                 DrawFrameAt(LoadCraStatusArt(h.ArtKey), (int)h.X, (int)h.Y, (int)h.ElapsedMs, loop: true);
                 continue;
@@ -366,6 +376,60 @@ public partial class MushTownGame
             ApplyBossStateCore(new BossStateEvent(_mapSession.Id, CraData.PierrePurpleMob, 1, LeftMs: 17 * 60 * 1000, Deaths: 5), trustEvent: true);
             _combat.Fighter.SetStatus(PlayerStatus.Petrify, Fighter.PetrifyMs);
             _clientHazards.Add(new ClientHazard { Uid = 940, Map = _mapSession.Id, Kind = Net.HazardDebuff, ArtKey = "debuff_cap", X = _mover.X, Y = gy, CurrentY = gy, WarnMs = CraData.PierreHatWarnMs, Ending = true, EndMs = 80 });
+        }
+    }
+
+    private void PoseCraC3Shot()
+    {
+        if (_shot.Path == null) return;
+        string name = Path.GetFileNameWithoutExtension(_shot.Path);
+        if (!name.StartsWith("cra-c3-", StringComparison.Ordinal)) return;
+        ClearMobs();
+        _clientHazards.Clear();
+        float gy = _mapSession.Id == CraData.VonBonRealmMap ? CraData.VonBonRealmGroundY : CraData.VonBonGroundY;
+        _mover.Y = gy;
+        if (name.Contains("reactor", StringComparison.Ordinal))
+        {
+            _mover.X = -260;
+            _mover.FacingRight = true;
+            ApplyBossStateCore(new BossStateEvent(_mapSession.Id, 0, 0, LeftMs: CraData.VonBonTimeLimitMs, Deaths: 5), trustEvent: true);
+        }
+        else if (name.Contains("crack-ball", StringComparison.Ordinal))
+        {
+            _mover.X = -460;
+            _mover.FacingRight = true;
+            ApplySpawnFull(801, CraData.VonBonBossMob, 140, gy, 100_000_000_000, 82_000_000_000, false, "attack2", 1400);
+            ApplyBossStateCore(new BossStateEvent(_mapSession.Id, CraData.VonBonBossMob, 1, LeftMs: 9 * 60 * 1000, Deaths: 5), trustEvent: true);
+            _clientHazards.Add(new ClientHazard { Uid = 950, Map = _mapSession.Id, Kind = Net.HazardGround, ArtKey = "vonbon_crack_plus", X = -40, Y = gy, CurrentY = gy, ElapsedMs = 500 });
+            _clientHazards.Add(new ClientHazard { Uid = 951, Map = _mapSession.Id, Kind = Net.HazardGround, ArtKey = "vonbon_crack_minus", X = -280, Y = gy, CurrentY = gy, ElapsedMs = 700 });
+            _clientHazards.Add(new ClientHazard { Uid = 952, Map = _mapSession.Id, Kind = Net.HazardOrb, ArtKey = "vonbon_ball", X = -120, Y = gy - 50, TargetX = -900, FallSpeed = CraData.VonBonBallSpeed, ElapsedMs = 120 });
+        }
+        else if (name.Contains("stomp", StringComparison.Ordinal))
+        {
+            _mover.X = -320;
+            _mover.Y = gy - 85; // jumping clear above stomp!
+            _mover.FacingRight = true;
+            ApplySpawnFull(802, CraData.VonBonBossMob, 40, gy, 100_000_000_000, 65_000_000_000, false, "attack3", 950);
+            ApplyBossStateCore(new BossStateEvent(_mapSession.Id, CraData.VonBonBossMob, 2, LeftMs: 8 * 60 * 1000, Deaths: 5), trustEvent: true);
+            _clientHazards.Add(new ClientHazard { Uid = 953, Map = _mapSession.Id, Kind = Net.HazardGround, ArtKey = "vonbon_shadow", X = -420, Y = gy, CurrentY = gy, ElapsedMs = 400 });
+        }
+        else if (name.Contains("realm", StringComparison.Ordinal))
+        {
+            _mover.X = -220;
+            _mover.FacingRight = true;
+            ApplySpawnFull(803, CraData.VonBonSoulMob, 40, gy, 800_000_000, 640_000_000, false, "stand", 0);
+            ApplyBossStateCore(new BossStateEvent(_mapSession.Id, CraData.VonBonBossMob, 3, LeftMs: 6 * 60 * 1000, Deaths: 4, BossFlags: CraData.VonBonFlagCollapse), trustEvent: true);
+        }
+        else if (name.Contains("tornado", StringComparison.Ordinal))
+        {
+            _mover.X = -460;
+            _mover.FacingRight = true;
+            ApplySpawnFull(804, CraData.VonBonBossMob, 20, gy, 100_000_000_000, 9_000_000_000, false, "attack4", 650);
+            ApplyBossStateCore(new BossStateEvent(_mapSession.Id, CraData.VonBonBossMob, 4, LeftMs: 4 * 60 * 1000, Deaths: 3), trustEvent: true);
+            _clientHazards.Add(new ClientHazard { Uid = 960, Map = _mapSession.Id, Kind = Net.HazardAtom, ArtKey = "atom_22", X = -340, Y = gy, CurrentY = gy - 200, ElapsedMs = 600 });
+            _clientHazards.Add(new ClientHazard { Uid = 961, Map = _mapSession.Id, Kind = Net.HazardAtom, ArtKey = "atom_23", X = -180, Y = gy, CurrentY = gy - 260, ElapsedMs = 600 });
+            _clientHazards.Add(new ClientHazard { Uid = 962, Map = _mapSession.Id, Kind = Net.HazardAtom, ArtKey = "atom_24", X = 180, Y = gy, CurrentY = gy - 170, ElapsedMs = 600 });
+            _combat.Fighter.SetStatus(PlayerStatus.Slow, 3000);
         }
     }
 }

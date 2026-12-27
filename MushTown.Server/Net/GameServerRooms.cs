@@ -144,6 +144,20 @@ public sealed partial class GameServer
                 _golluxRooms[key] = created;
             return (created, true);
         }
+        if (map is CraData.VonBonMap or CraData.VonBonRealmMap)
+        {
+            if (joined == null && client.World != _mobs && client.World.IsVonBonRoom)
+                return (client.World, false);
+            if (joined is { } joinVb)
+            {
+                var found = Worlds().FirstOrDefault(w => w.Number == joinVb) ?? _mobs.NewRoom(joinVb);
+                found.IsVonBonRoom = true;
+                return (found, false);
+            }
+            var created = _mobs.NewRoom(++_roomNumber);
+            created.IsVonBonRoom = true;
+            return (created, map == CraData.VonBonMap);
+        }
         if (joined is not { } number) return (_mobs.NewRoom(++_roomNumber), true);
         return (Worlds().FirstOrDefault(w => w.Number == number) ?? _mobs.NewRoom(number), false);
     }

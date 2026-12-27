@@ -69,6 +69,54 @@ public static class CraData
     public const int PierreRedSkillForbidMs = 2_160;           // 8900001 skill 0 skillForbid
     public const int PierreRedTeleportCdMs = 9_000;            // MobSkill 170/10 interval=9s
 
+    // Chaos Von Bon (8910000 boss + 8910001 realm soul) on maps 105200510 / 105200520 (C3, WZ 271).
+    public const int VonBonBossMob = 8910000;
+    public const int VonBonSoulMob = 8910001;
+    public const int VonBonReactorX = -131;
+    public const int VonBonReactorY = 454;
+    public const int VonBonReactorTriggerRange = 180;
+    public const int VonBonBossStartX = -131;
+    public const int VonBonGroundY = 455;
+    public const int VonBonFloorLeftX = -1120;
+    public const int VonBonFloorRightX = 760;
+    public const int VonBonRealmGroundY = 245;
+    public const int VonBonRealmSoulX = 0;
+    public const int VonBonRealmFloorLeftX = -1080;
+    public const int VonBonRealmFloorRightX = 800;
+    public const byte VonBonFlagCollapse = 1;                  // BossStateEvent.BossFlags: Pt01..Pt09 realm portals open
+
+    public const int VonBonStompHpPct = 71;                    // <=71%: Ground Stomp + Shadow Teleport enabled
+    public const int VonBonCollapseHpPct = 41;                 // <=41%: Space-Time Collapse enabled, Cracks stopped
+    public const int VonBonTornadoHpPct = 11;                  // <=11%: 5-hit Wing Tornado + falling clocks 22/23/24
+
+    public const int VonBonSwingLockMs = 1_530;                // 8910000 attack1 (14f)
+    public const int VonBonSwingCdMs = 3_000;                  // cooltime=3000
+    public const int VonBonSwingAfterMs = 930;                 // attackAfter=930
+    public const int VonBonBallLockMs = 2_340;                 // 8910000 attack2 (23f)
+    public const int VonBonBallCdMs = 6_000;                   // cooltime=6000
+    public const int VonBonBallAfterMs = 1_800;                // attackAfter=1800
+    public const float VonBonBallSpeed = 250f;                 // bulletSpeed=250
+    public const int VonBonStompLockMs = 1_650;                // 8910000 attack3 (16f)
+    public const int VonBonStompCdMs = 15_000;                 // cooltime=15000
+    public const int VonBonStompAfterMs = 1_020;               // attackAfter=1020
+    public const int VonBonShadowIntervalMs = 10_000;          // 184/1 interval=10
+    public const int VonBonShadowDelayMs = 5_000;              // 184/1 time=5
+    public const int VonBonShadowLockMs = 1_440;               // 184/1 skillAfter=1440
+    public const int VonBonCrackIntervalMs = 10_000;           // 191/1&2 interval=10
+    public const int VonBonCrackDurationMs = 20_000;           // 191/1&2 time=20
+    public const int VonBonCrackDeltaSec = 15;                 // WZ 191/1 x=+15, 191/2 x=-15 (Wiki ±7; WZ wins)
+    public const int VonBonCollapseIntervalMs = 45_000;        // 203/1 interval=45
+    // 未核实: 203/1 WZ time=10 可能为护盾/动画时长，Wiki 倒计时为 22s（待视频对照确认）。
+    public const int VonBonCollapseDurationMs = 22_000;
+    public const int VonBonCollapseVulnerableMs = 5_000;       // 5s stun/vulnerable after killing 8910001
+    public const int VonBonTeleportCdMs = 6_000;               // 170/11 interval=6
+    public const int VonBonP4TeleportCdMs = 10_000;            // 170/14 interval=10
+    // 未核实: 旋风期三色时钟下落间隔（WZ 无脚本数字）。
+    public const int VonBonClockIntervalMs = 1_800;
+    public const int VonBonClockPurpleDmgPct = 100;            // atom_22
+    public const int VonBonClockBlueDmgPct = 50;               // atom_23
+    public const int VonBonClockGreenDmgPct = 30;              // atom_24
+
     public static int PierreHatOfMob(int mobId) => mobId switch
     {
         PierreRedMob => BossRules.HatRed,

@@ -78,6 +78,11 @@ public static partial class Export
             ("burn_2", @"Skill\MobSkill\183.img\level\1\affected\2"),
             ("petrify", @"Skill\MobSkill\174.img\level\1\affectedPhase\1"),
             ("pierre_fire", @"Skill\MobSkill\131.img\level\16\tile\0"),
+            ("vonbon_ball", @"Mob\8910000.img\attack2\info\ball"),
+            ("vonbon_crack_plus", @"Skill\MobSkill\191.img\level\1\effect\loop"),
+            ("vonbon_crack_minus", @"Skill\MobSkill\191.img\level\2\effect\loop"),
+            ("vonbon_shadow", @"Skill\MobSkill\184.img\level\1\target"),
+            ("vonbon_collapse", @"Skill\MobSkill\203.img\level\1\special"),
         };
         foreach (var (name, path) in statuses)
         {

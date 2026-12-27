@@ -560,10 +560,11 @@ public sealed partial class GameServer : IDisposable
                 var fight = world.FightOf(map); // a fight already running: he also sees the body's phase (and whether its platforms stand)
                 var gollux = world.GolluxOf(GolluxData.HeadMap);
                 var pierre = world.PierreFightOf(map);
+                var vonBon = world.VonBonFightOf(map);
                 if (map != GolluxData.HeartMap || gollux != null)
                 {
-                    int bossMob = pierre?.PrimaryMobId ?? gollux?.BossMobId ?? fight?.MobId ?? 0;
-                    int stage = pierre?.Phase ?? gollux?.Phase ?? fight?.Stage ?? 0;
+                    int bossMob = pierre?.PrimaryMobId ?? (vonBon != null ? CraData.VonBonBossMob : gollux?.BossMobId ?? fight?.MobId ?? 0);
+                    int stage = pierre?.Phase ?? vonBon?.Phase ?? gollux?.Phase ?? fight?.Stage ?? 0;
                     Send(client, Net.Frame(world.StateFor(new BossStateEvent(map, bossMob, stage), id)));
                 }
                 if (fight != null) Send(client, Net.Frame(new BossPlatformsEvent(map, fight.PlatformsUp)));

@@ -22,6 +22,7 @@ public partial class MushTownGame
             ApplyBossState(new BossStateEvent(_mapSession.Id, 0, 0));
         }
         PoseCraC4Shot();
+        PoseCraC3Shot();
         if (_shot.BossKill) ShotKillBoss();
         if (_shot.BossCharge >= 0) ShotBossCharge(_shot.BossCharge);
         if (_shot.BossBody is { } move) ShotBossBody(move.Move, move.Ms);

@@ -814,6 +814,12 @@ public partial class MushTownGame : Game
                 ReseedPortalState();
                 _bossEnterWindow.OpenForFamily(craFamily);
             }
+            else if (_mapSession.Id == CraData.VonBonMap && travel.Pn.StartsWith("Pt", StringComparison.Ordinal))
+            {
+                _mover.OnTravel();
+                ReseedPortalState();
+                TravelTo(CraData.VonBonRealmMap);
+            }
             else if (_mapSession.Id == GolluxData.HeadMap && travel.Tm == GolluxData.HeartMap)
             {
                 LeaveGolluxViaOut00();
@@ -856,7 +862,7 @@ public partial class MushTownGame : Game
         int y = _mapSession.Id switch
         {
             CraData.PierreMap => -18,       // 702 (tablecloth bottom) - 720 (status bar top)
-            CraData.VonBonRealmMap => -229, // 491 (tile bottom) - 720 (status bar top)
+            CraData.VonBonRealmMap => -253, // align tile bottom flush above status bar (eliminates ~20px sky sliver)
             _ => SceneMath.ClampCamera((int)Math.Floor(_mover.Y) - (int)(GameHeight * 0.7), _mapSession.Map.Info.VrTop, _mapSession.Map.Info.VrBottom, GameHeight),
         };
         return (x, y);
@@ -914,8 +920,12 @@ public partial class MushTownGame : Game
         _bossPhaseLeftMs = 0;
         _bossReadySentMap = 0;
         _mapFrameDrawn = false;
-        _mover.PortalAllowed = p => _mapSession.Id != GolluxData.HeadMap || GolluxData.PortalEnabledForPhase(p.Pn, _bossStage);
-        _mover.ScriptPortal = p => (mapId == GolluxData.LobbyMap && p.Pn == "in01") || CraData.PortalFamily(mapId, p.Pn) != 0;
+        _mover.PortalAllowed = p => _mapSession.Id == GolluxData.HeadMap
+            ? GolluxData.PortalEnabledForPhase(p.Pn, _bossStage)
+            : _mapSession.Id != CraData.VonBonMap || !p.Pn.StartsWith("Pt", StringComparison.Ordinal) || (_bossFlags & CraData.VonBonFlagCollapse) != 0;
+        _mover.ScriptPortal = p => (mapId == GolluxData.LobbyMap && p.Pn == "in01")
+            || CraData.PortalFamily(mapId, p.Pn) != 0
+            || (mapId == CraData.VonBonMap && p.Pn.StartsWith("Pt", StringComparison.Ordinal));
         RememberBossTrip(mapId); // before the data swaps: it reads the map the player came from
         if (_mapSession.Id == CraData.PierreMap && mapId != CraData.PierreMap) _combat.Fighter.ClearPierreHat();
         if (WindowFor(HotkeyAction.Bosses) is { } w) w.Dirty = true; // the Boss UI's inside state follows the map

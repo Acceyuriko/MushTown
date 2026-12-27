@@ -1,0 +1,281 @@
+using MushTown.Server;
+using MushTown.Shared;
+
+namespace MushTown.Tests;
+
+[TestClass]
+public class VonBonFightTests
+{
+    private static string RepoAssetsDir()
+    {
+        for (var d = new DirectoryInfo(AppContext.BaseDirectory); d != null; d = d.Parent)
+        {
+            string candidate = Path.Combine(d.FullName, "assets");
+            if (File.Exists(Path.Combine(candidate, "mob", "8910000.json"))) return candidate;
+        }
+        Assert.Inconclusive("no exported assets/mob/8910000.json found");
+        return "";
+    }
+
+    private static (MobWorld World, VonBonFight Fight) CreateVonBonWorld()
+    {
+        var world = new MobWorld(RepoAssetsDir());
+        world.EnterMap(CraData.VonBonMap);
+        world.EnterMap(CraData.VonBonRealmMap);
+        Assert.IsNotNull(world.JoinRoom(CraData.VonBonMap, 1));
+        Assert.IsNull(world.VonBonFightOf(CraData.VonBonMap), "Von Bon must wait for Reactor 1058017 trigger");
+        Assert.IsTrue(world.TryTriggerVonBonReactor(CraData.VonBonMap, CraData.VonBonReactorX, CraData.VonBonReactorY));
+        var fight = world.VonBonFightOf(CraData.VonBonMap);
+        Assert.IsNotNull(fight);
+        return (world, fight!);
+    }
+
+    [TestMethod]
+    public void ReactorSummon_AndSharedRoomKeyWithRealm_AndTemporalCrackModifiesTimer()
+    {
+        var (world, fight) = CreateVonBonWorld();
+        Assert.AreSame(fight, world.VonBonFightOf(CraData.VonBonRealmMap), "105200520 shares the same room fight as 105200510");
+        Assert.IsTrue(world.IsBossBattleMap(CraData.VonBonRealmMap));
+        Assert.AreEqual(CraData.VonBonTimeLimitMs, world.RoomLeftMs(CraData.VonBonMap));
+        Assert.AreEqual(CraData.VonBonTimeLimitMs, world.RoomLeftMs(CraData.VonBonRealmMap));
+
+        // Seed a -15s/s crack right under boss and tick 1s while boss stands inside.
+        var boss = world.Lives.First(m => m.Uid == fight.BossUid);
+        fight.Cracks.Add(new VonBonFight.ActiveCrack { X = boss.X, LeftMs = 20_000, DeltaSecPerSec = -CraData.VonBonCrackDeltaSec });
+        int before = world.RoomLeftMs(CraData.VonBonMap);
+        world.Tick(1_000, new() { (1, CraData.VonBonMap, -400, CraData.VonBonGroundY) });
+        Assert.AreEqual(before - 1_000 - CraData.VonBonCrackDeltaSec * 1_000, world.RoomLeftMs(CraData.VonBonMap));
+
+        // Entering 105200520 keeps the room alive and applies isFixDec 20%/s drain.
+        world.Events.Take<FixedHurtEvent>();
+        world.Tick(1_000, new() { (1, CraData.VonBonRealmMap, -200, CraData.VonBonRealmGroundY) });
+        Assert.IsNotNull(world.VonBonFightOf(CraData.VonBonMap), "entering Realm must not close the Von Bon room");
+        Assert.IsTrue(world.Events.Take<FixedHurtEvent>().Any(h => h.Map == CraData.VonBonRealmMap && h.Pct == 20 && h.Owner == 1));
+    }
+
+    [TestMethod]
+    public void GroundStomp_IsInvincibleAndDodgeableByJump()
+    {
+        var (world, fight) = CreateVonBonWorld();
+        var boss = world.Lives.First(m => m.Uid == fight.BossUid);
+        boss.Hp = 65_000_000_000L; // Phase 2 (<=71%)
+        fight.ActionBusyMs = 0;
+        fight.ShadowCdMs = 99_000;
+        fight.CrackCdMs = 99_000;
+        fight.StompCdMs = 0;
+
+        // Player 1 stands on ground (hit), Player 2 jumps above ground (dodges).
+        var players = new List<(int id, int map, float x, float y)>
+        {
+            (1, CraData.VonBonMap, boss.X - 200, CraData.VonBonGroundY),
+            (2, CraData.VonBonMap, boss.X - 200, CraData.VonBonGroundY - 60),
+        };
+        world.Tick(100, players);
+        Assert.IsTrue(boss.Invincible, "Von Bon must be invincible during Ground Stomp");
+        Assert.IsTrue(fight.StompInvincibleLeftMs > 0);
+
+        world.Events.Take<FixedHurtEvent>();
+        world.Tick(CraData.VonBonStompAfterMs, players);
+        var hurts = world.Events.Take<FixedHurtEvent>().ToList();
+        Assert.IsTrue(hurts.Any(h => h.Owner == 1 && h.Pct == 100), "grounded player must take 100% stomp");
+        Assert.IsFalse(hurts.Any(h => h.Owner == 2), "jumping player must dodge stomp");
+    }
+
+    [TestMethod]
+    public void SpaceTimeCollapse_SpawnsSoulInRealm_KillingSoulReturnsAndStunsBoss()
+    {
+        var (world, fight) = CreateVonBonWorld();
+        var boss = world.Lives.First(m => m.Uid == fight.BossUid);
+        boss.Hp = 35_000_000_000L; // Phase 3 (<=41%)
+        fight.ActionBusyMs = 0;
+        fight.CollapseCdMs = 0;
+
+        var players = new List<(int id, int map, float x, float y)> { (1, CraData.VonBonMap, -400, CraData.VonBonGroundY) };
+        world.Tick(100, players);
+        Assert.IsTrue(fight.CollapseActive);
+        Assert.IsTrue(fight.SoulUid > 0);
+        Assert.AreEqual(CraData.VonBonFlagCollapse, fight.BossFlags);
+        Assert.IsTrue(boss.Invincible);
+
+        // Player enters Realm 105200520 and kills Soul 8910001 (800M HP).
+        var realmPlayers = new List<(int id, int map, float x, float y)> { (1, CraData.VonBonRealmMap, -200, CraData.VonBonRealmGroundY) };
+        world.Tick(100, realmPlayers);
+        var soul = world.Lives.First(m => m.Uid == fight.SoulUid);
+        Assert.AreEqual(800_000_000L, soul.MaxHp);
+        world.Events.Take<BossLeaveEvent>();
+        soul.Hp = 1;
+        world.Pipeline.Resolve(new[] { soul }, new HitPipeline.Attack { Build = new Build(1000, 1000, 1000, 0, 0, Level: 200), Rng = new Random(1), Attacker = 1, Map = CraData.VonBonRealmMap, Pct = 100 });
+
+        Assert.IsFalse(fight.CollapseActive);
+        Assert.AreEqual(0, fight.BossFlags);
+        Assert.IsFalse(boss.Invincible);
+        Assert.AreEqual(CraData.VonBonCollapseVulnerableMs, fight.VulnerableLeftMs);
+        Assert.IsTrue(world.Events.Take<BossLeaveEvent>().Any(e => e.Map == CraData.VonBonRealmMap && e.TargetMap == CraData.VonBonMap));
+    }
+
+    [TestMethod]
+    public void Phase4_TornadoFiveHit_FallingClocks_AndClearOnDeath()
+    {
+        var (world, fight) = CreateVonBonWorld();
+        var boss = world.Lives.First(m => m.Uid == fight.BossUid);
+        boss.Hp = 10_000_000_000L; // Phase 4 (<=11%)
+        fight.ActionBusyMs = 0;
+        fight.ClockDropCdMs = 50;
+
+        var players = new List<(int id, int map, float x, float y)> { (1, CraData.VonBonMap, boss.X - 150, CraData.VonBonGroundY) };
+        world.Events.Take<MobActionEvent>();
+        world.Tick(100, players);
+        Assert.AreEqual(4, fight.Phase);
+        Assert.IsNotNull(fight.ActiveTornado, "<=11% must enter 5-hit Wing Tornado");
+        Assert.IsTrue(world.ActiveHazardCount(CraData.VonBonMap) >= 1, "Phase 4 must drop clocks 22/23/24");
+
+        // Run through all 5 hits (attack4..8).
+        int tornadoHits = 0;
+        for (int i = 0; i < 10; i++)
+        {
+            world.Tick(300, players);
+            tornadoHits += world.Events.Take<FixedHurtEvent>().Count(h => h.Pct == 50 && h.Status == PlayerStatus.Slow);
+            if (fight.ActiveTornado == null) break;
+        }
+        Assert.AreEqual(5, tornadoHits, "Wing Tornado must deal all 5 hits with Slow");
+
+        // Killing boss clears all lingering hazards (clearAtomOnDead=1).
+        boss.Hp = 1;
+        world.Pipeline.Resolve(new[] { boss }, new HitPipeline.Attack { Build = new Build(1000, 1000, 1000, 0, 0, Level: 200), Rng = new Random(2), Attacker = 1, Map = CraData.VonBonMap, Pct = 100 });
+        Assert.IsTrue(fight.Cleared);
+        Assert.AreEqual(0, world.ActiveHazardCount(CraData.VonBonMap), "clearAtomOnDead must remove clocks on death");
+    }
+
+    [TestMethod]
+    public void Teleports_170_11_And_170_14_And_CollapseClearsOrbsAndShadows()
+    {
+        var (world, fight) = CreateVonBonWorld();
+        var boss = world.Lives.First(m => m.Uid == fight.BossUid);
+
+        // 170/11 (Phase 1-3, 6s CD, skill3 + skillForbid 1200ms) when player is > 180px away.
+        fight.ActionBusyMs = 0;
+        fight.CrackCdMs = 99_000;
+        fight.BallCdMs = 99_000;
+        fight.TeleportCdMs = 0;
+        float startX = boss.X;
+        var far = new List<(int id, int map, float x, float y)> { (1, CraData.VonBonMap, startX + 400, CraData.VonBonGroundY) };
+        world.Events.Take<MobActionEvent>();
+        world.Tick(100, far);
+        Assert.AreNotEqual(startX, boss.X, "170/11 must teleport boss toward distant player");
+        Assert.AreEqual(CraData.VonBonTeleportCdMs, fight.TeleportCdMs);
+        Assert.AreEqual(1_200, fight.ActionBusyMs);
+        Assert.IsTrue(world.Events.Take<MobActionEvent>().Any(a => a.Action == "skill3"));
+
+        // Seed stale orb + shadow + pending attack, then trigger Space-Time Collapse -> all must clear with HazardClearEvent.
+        fight.Orbs.Add(new VonBonFight.ActiveOrb { HazardUid = 777, X = 0, Y = 400, Dir = -1, LeftMs = 5_000 });
+        fight.Shadows.Add(new VonBonFight.ShadowMark { HazardUid = 778, PlayerId = 1, MarkX = 0, LeftMs = 5_000 });
+        fight.PendingAttacks.Add(new VonBonFight.PendingAttack { MobUid = boss.Uid, AttackIndex = 0, DelayMs = 500, X = 0, Y = 455 });
+        fight.Cracks.Add(new VonBonFight.ActiveCrack { HazardUid = 779, X = 900, LeftMs = 500, DeltaSecPerSec = 15 });
+        boss.Hp = 35_000_000_000L; // Phase 3
+        fight.ActionBusyMs = 0;
+        fight.CollapseCdMs = 0;
+        world.Events.Take<HazardClearEvent>();
+        world.Tick(100, far);
+        Assert.IsTrue(fight.CollapseActive);
+        Assert.AreEqual(0, fight.Orbs.Count, "collapse must clear stale orbs");
+        Assert.AreEqual(0, fight.Shadows.Count, "collapse must clear stale shadows");
+        Assert.AreEqual(0, fight.PendingAttacks.Count, "collapse must clear pending attacks");
+        var clears = world.Events.Take<HazardClearEvent>().Select(c => c.Uid).ToList();
+        CollectionAssert.Contains(clears, 777);
+        CollectionAssert.Contains(clears, 778);
+
+        // Cracks continue ticking down during collapse and expire cleanly instead of freezing.
+        world.Tick(600, far);
+        Assert.AreEqual(0, fight.Cracks.Count, "cracks must expire even while CollapseActive");
+
+        // Phase 4 170/14 (10s CD, skill6 + skillForbid 1200ms).
+        fight.CollapseActive = false;
+        boss.Invincible = false;
+        boss.Untouchable = false;
+        boss.Hp = 9_000_000_000L;
+        fight.ActionBusyMs = 0;
+        fight.TeleportCdMs = 0;
+        world.Events.Take<MobActionEvent>();
+        world.Tick(100, far);
+        Assert.AreEqual(CraData.VonBonP4TeleportCdMs, fight.TeleportCdMs);
+        Assert.AreEqual(1_200, fight.ActionBusyMs);
+        Assert.IsTrue(world.Events.Take<MobActionEvent>().Any(a => a.Action == "skill6"));
+    }
+
+    [TestMethod]
+    public void SoulKillWithoutPriorTick_And_StartPreservesBossReady_And_CollapseTimeout_And_Attack1AndOrbDodge()
+    {
+        // P1-3: RequireBossReady=true + room.Started=true must NOT be reset when Reactor summons Von Bon.
+        var readyWorld = new MobWorld(RepoAssetsDir()) { RequireBossReady = true };
+        readyWorld.EnterMap(CraData.VonBonMap);
+        readyWorld.EnterMap(CraData.VonBonRealmMap);
+        var room = readyWorld.JoinRoom(CraData.VonBonMap, 1)!;
+        readyWorld.MarkBossReady(CraData.VonBonMap, 1);
+        readyWorld.Tick(100, new() { (1, CraData.VonBonMap, CraData.VonBonReactorX, CraData.VonBonReactorY) });
+        Assert.IsTrue(room.Started);
+        var readyFight = readyWorld.StartVonBonFight(CraData.VonBonMap);
+        Assert.IsTrue(room.Started, "StartVonBonFight must preserve already-completed BossReady handshake");
+
+        // P1-2: Killing soul 8910001 right after entering 105200520 (no Tick yet) still emits BossLeaveEvent(105200520 -> 105200510).
+        var boss = readyWorld.Lives.First(m => m.Uid == readyFight.BossUid);
+        boss.Hp = 35_000_000_000L;
+        readyFight.ActionBusyMs = 0;
+        readyFight.CollapseCdMs = 0;
+        readyFight.TeleportCdMs = 99_000;
+        readyWorld.Tick(100, new() { (1, CraData.VonBonMap, -300, CraData.VonBonGroundY) });
+        Assert.IsTrue(readyFight.CollapseActive);
+        readyWorld.Players.SetPos(1, CraData.VonBonRealmMap, -100, CraData.VonBonRealmGroundY, true);
+        readyWorld.Players.SetPos(2, CraData.VonBonMap, -300, CraData.VonBonGroundY, true);
+        readyWorld.Events.Take<BossLeaveEvent>();
+        var soul = readyWorld.Lives.First(m => m.Uid == readyFight.SoulUid);
+        soul.Hp = 1;
+        readyWorld.Pipeline.Resolve(new[] { soul }, new HitPipeline.Attack { Build = new Build(1000, 1000, 1000, 0, 0, Level: 200), Rng = new Random(9), Attacker = 1, Map = CraData.VonBonRealmMap, Pct = 100 });
+        var leaves = readyWorld.Events.Take<BossLeaveEvent>().ToList();
+        Assert.IsTrue(leaves.Any(e => e.Map == CraData.VonBonRealmMap && e.TargetMap == CraData.VonBonMap && e.Owner == 1), "realm killer must be sent back without needing a prior Tick");
+        Assert.IsFalse(leaves.Any(e => e.Owner == 2), "player on main arena must not receive realm leave event");
+
+        // P2-6a: Collapse timeout wipes everyone (100% ignoreInvincible).
+        var (world, fight) = CreateVonBonWorld();
+        var b2 = world.Lives.First(m => m.Uid == fight.BossUid);
+        b2.Hp = 35_000_000_000L;
+        fight.ActionBusyMs = 0;
+        fight.CollapseCdMs = 0;
+        var pArena = new List<(int id, int map, float x, float y)> { (1, CraData.VonBonMap, -300, CraData.VonBonGroundY) };
+        world.Tick(100, pArena);
+        Assert.IsTrue(fight.CollapseActive);
+        world.Events.Take<FixedHurtEvent>();
+        world.Tick(CraData.VonBonCollapseDurationMs, pArena);
+        Assert.IsFalse(fight.CollapseActive);
+        Assert.IsTrue(world.Events.Take<FixedHurtEvent>().Any(h => h.Owner == 1 && h.Pct == 100 && h.IgnoreInvincible));
+
+        // P2-6b: attack1 (150% + Stun 3s) and energy orb (standing hit, prone/jump dodge).
+        fight.ActionBusyMs = 0;
+        fight.CrackCdMs = 99_000;
+        fight.ShadowCdMs = 99_000;
+        fight.StompCdMs = 99_000;
+        fight.BallCdMs = 99_000;
+        fight.CollapseCdMs = 99_000;
+        fight.TeleportCdMs = 99_000;
+        fight.SwingCdMs = 0;
+        var close = new List<(int id, int map, float x, float y)> { (1, CraData.VonBonMap, b2.X - 80, CraData.VonBonGroundY) };
+        world.Tick(100, close);
+        world.Events.Take<FixedHurtEvent>();
+        world.Tick(CraData.VonBonSwingAfterMs, close);
+        Assert.IsTrue(world.Events.Take<FixedHurtEvent>().Any(h => h.Owner == 1 && h.Pct == 150 && h.Status == PlayerStatus.Stun));
+
+        // Orb dodge (prone & jump dodge, standing takes 100%).
+        world.Players.SetProne(2, true);
+        fight.Orbs.Add(new VonBonFight.ActiveOrb { HazardUid = 900, X = 0, Y = CraData.VonBonGroundY - 50, Dir = -1, LeftMs = 4_000 });
+        world.Events.Take<FixedHurtEvent>();
+        world.Tick(100, new()
+        {
+            (1, CraData.VonBonMap, -25, CraData.VonBonGroundY),       // standing -> hit
+            (2, CraData.VonBonMap, -25, CraData.VonBonGroundY),       // prone -> dodge
+            (3, CraData.VonBonMap, -25, CraData.VonBonGroundY - 100), // jumping -> dodge
+        });
+        var orbHits = world.Events.Take<FixedHurtEvent>().ToList();
+        Assert.IsTrue(orbHits.Any(h => h.Owner == 1 && h.Pct == 100));
+        Assert.IsFalse(orbHits.Any(h => h.Owner == 2));
+        Assert.IsFalse(orbHits.Any(h => h.Owner == 3));
+    }
+}

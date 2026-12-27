@@ -240,6 +240,9 @@ public partial class MushTownGame
             foreach (var item in _mapSession.Map.Objs)
             {
                 if (item.Layer != layer) continue;
+                // Von Bon's 9 Pt01gate..Pt09gate purple cracks only appear during Space-Time Collapse (203/1).
+                if (_mapSession.Id == CraData.VonBonMap && (_bossFlags & CraData.VonBonFlagCollapse) == 0
+                    && item.Image.EndsWith("gate/8.png", StringComparison.Ordinal)) continue;
                 if (item.Spine != null)
                     _mapSpines!.Draw(_spriteBatch, item.Spine, item.X, item.Y, item.Flip, MapSpineTime, _camera.X, _camera.Y);
                 else DrawTexture(item.Image, item.X, item.Y, item.Flip);
@@ -262,6 +265,8 @@ public partial class MushTownGame
         foreach (var r in _mapSession.Reactors)
         {
             if (r.Reactor.Frames.Count == 0) continue;
+            // Hide Von Bon's summoning Reactor 1058017 once the boss has been summoned.
+            if (_mapSession.Id == CraData.VonBonMap && _bossStage > 0 && r.Reactor.Id == CraData.VonBonReactor) continue;
             var f = r.Reactor.Frames[r.Frame];
             DrawTexture(f.Image, r.Reactor.X + f.Dx, r.Reactor.Y + f.Dy, r.Reactor.Flip);
         }

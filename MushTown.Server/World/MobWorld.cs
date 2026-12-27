@@ -150,6 +150,8 @@ public sealed partial class MobWorld
     public bool RequireBossReady { get; set; }
     // Marks a room created specifically for a Gollux attempt (shared by Heart 863010500 and Head 863010600).
     public bool IsGolluxRoom { get; set; }
+    // Marks a room created specifically for a Chaos Von Bon attempt (shared by Arena 105200510 and Realm 105200520).
+    public bool IsVonBonRoom { get; set; }
 
     // A world for one boss room (T-20261220213452), with its own mobs, drops, fight, clock and death counts; the players, the ids and the loaded data are this world's.
     public MobWorld NewRoom(int number) => new(_assetsDir, new World(_assetsDir, _world), _symbols, Rates) { Number = number, FinalRatio = FinalRatio, RequireBossReady = RequireBossReady };
@@ -392,6 +394,8 @@ public sealed partial class MobWorld
             TickGollux(gollux, ms, players, moves, strikes);
         foreach (var pierre in _pierreFights.Values.ToList())
             TickPierre(pierre, ms, players, moves);
+        foreach (var vonBon in _vonBonFights.Values.ToList())
+            TickVonBon(vonBon, ms, players, moves);
         TickHazards(ms, players);
         TickFixDec(ms, players);
         _inTick = false;
@@ -954,21 +958,26 @@ public sealed partial class MobWorld
         return flags;
     }
 
-    private static int RoomKey(int map) => map == GolluxData.HeartMap ? GolluxData.HeadMap : map;
+    private static int RoomKey(int map) => map switch
+    {
+        GolluxData.HeartMap => GolluxData.HeadMap,
+        CraData.VonBonRealmMap => CraData.VonBonMap,
+        _ => map,
+    };
 
-    // The map is a boss battle map (info/BossMobId, Gollux heart transition 863010500, or CRA battle maps): in a net game each entry runs in a room of its own.
+    // The map is a boss battle map (info/BossMobId, Gollux heart transition 863010500, or CRA battle/realm maps): in a net game each entry runs in a room of its own.
     public bool IsBossBattleMap(int map)
     {
-        if (map == GolluxData.HeartMap || CraData.IsBattleMap(map)) return true;
+        if (map == GolluxData.HeartMap || map == CraData.VonBonRealmMap || CraData.IsBattleMap(map)) return true;
         EnterMap(map);
         return _maps[map].Info.BossMobId != 0;
     }
 
-    // A player is on this map. On a boss battle map (info/BossMobId, Gollux heart 863010500, or CRA battle maps) he is in its room, which the first one opens; null on any other map.
-    // Heart 863010500 and Head 863010600 share the same room keyed by HeadMap; entering Heart never starts the fight or clock.
+    // A player is on this map. On a boss battle map (info/BossMobId, Gollux heart 863010500, or CRA battle/realm maps) he is in its room, which the first one opens; null on any other map.
+    // Heart 863010500 and Head 863010600 share one room keyed by HeadMap; Von Bon Realm 105200520 and Arena 105200510 share one room keyed by VonBonMap.
     public BossRoomState? JoinRoom(int map, int player)
     {
-        if (map != GolluxData.HeartMap && !CraData.IsBattleMap(map) && (!_maps.IsSpawned(map) || _maps[map].Info.BossMobId == 0)) return null;
+        if (map != GolluxData.HeartMap && map != CraData.VonBonRealmMap && !CraData.IsBattleMap(map) && (!_maps.IsSpawned(map) || _maps[map].Info.BossMobId == 0)) return null;
         int key = RoomKey(map);
         if (!_rooms.TryGetValue(key, out var room))
         {
@@ -1054,6 +1063,8 @@ public sealed partial class MobWorld
             return new(map, g.BossMobId, g.Phase, Stacks: g.Stacks, PhaseLeftMs: g.Phase == 3 ? g.P3LeftMs : 0, BossFlags: GolluxBossFlags(g));
         if (_pierreFights.TryGetValue(map, out var p))
             return new(map, p.PrimaryMobId, p.Phase);
+        if (_vonBonFights.TryGetValue(RoomKey(map), out var vb))
+            return new(map, CraData.VonBonBossMob, vb.Phase, BossFlags: vb.BossFlags);
         return new(map, FightOf(map)?.MobId ?? 0, FightOf(map)?.Stage ?? 0);
     }
 
@@ -1063,13 +1074,14 @@ public sealed partial class MobWorld
         int key = RoomKey(e.Map);
         var room = _rooms.GetValueOrDefault(key);
         var gollux = _golluxFights.GetValueOrDefault(key);
+        var vonBon = _vonBonFights.GetValueOrDefault(key);
         return e with
         {
             LeftMs = room?.LeftMs ?? 0,
             Deaths = room?.Deaths.GetValueOrDefault(player) ?? 0,
             Stacks = gollux?.Stacks ?? 0,
             PhaseLeftMs = gollux is { Phase: 3 } ? gollux.P3LeftMs : 0,
-            BossFlags = gollux != null ? GolluxBossFlags(gollux) : e.BossFlags,
+            BossFlags = gollux != null ? GolluxBossFlags(gollux) : vonBon != null ? vonBon.BossFlags : e.BossFlags,
         };
     }
 
@@ -1253,9 +1265,12 @@ public sealed partial class MobWorld
         foreach (var (map, room) in _rooms.ToList())
         {
             bool isGollux = map == GolluxData.HeadMap;
+            bool isVonBon = map == CraData.VonBonMap;
             var here = isGollux
                 ? players.Where(p => p.map is GolluxData.HeartMap or GolluxData.HeadMap).ToList()
-                : players.Where(p => p.map == map).ToList();
+                : isVonBon
+                    ? players.Where(p => p.map is CraData.VonBonMap or CraData.VonBonRealmMap).ToList()
+                    : players.Where(p => p.map == map).ToList();
             var battleHere = players.Where(p => p.map == map).ToList();
             if (here.Count == 0 || here.All(p => room.Deaths.GetValueOrDefault(p.id, BossRoomState.StartDeaths) == 0))
             {
@@ -1264,6 +1279,8 @@ public sealed partial class MobWorld
                     EndGolluxFight(emptyG, failed: true);
                 if (_pierreFights.TryGetValue(map, out var emptyP) && here.Count > 0)
                     EndPierreFight(emptyP, failed: true);
+                if (_vonBonFights.TryGetValue(map, out var emptyVb) && here.Count > 0)
+                    EndVonBonFight(emptyVb, failed: true);
             }
             if (here.Count == 0)
             {
@@ -1276,6 +1293,8 @@ public sealed partial class MobWorld
                 {
                     if (_pierreFights.TryGetValue(map, out var deadP))
                         EndPierreFight(deadP, failed: true);
+                    if (_vonBonFights.TryGetValue(map, out var deadVb))
+                        EndVonBonFight(deadVb, failed: true);
                     _rooms.Remove(map);
                     _altarSummoned.Remove(map); // the next room may summon again
                     foreach (var drop in _drops.Live<GroundDrop>().Where(d => d.Map == map).ToList()) _drops.Remove(drop); // nobody is there to be told
@@ -1316,6 +1335,7 @@ public sealed partial class MobWorld
             if (room.LeftMs / 1000 != second)
             {
                 if (isGollux) RaiseGolluxRoomState(map, here);
+                else if (isVonBon && _vonBonFights.TryGetValue(map, out var vbState)) RaiseVonBonState(vbState, here);
                 else Events.Raise(RoomState(map));
             }
             foreach (var p in here)
@@ -1676,6 +1696,7 @@ public sealed partial class MobWorld
     // build is the attacker's combat stats (the server stores one per client). The swing is one attack of the hit pipeline (physical, one segment).
     public List<Hit> Strike(int map, float x, float y, bool facingRight, Random rng, Build build, int attacker = 0)
     {
+        TryTriggerVonBonReactor(map, x, y);
         _pipeline.Prepare(build); // read the status numbers now, in the cast
         var targets = new List<Mob>();
         float left = facingRight ? x - BehindX : x - ReachX, right = facingRight ? x + ReachX : x + BehindX;
@@ -1701,6 +1722,7 @@ public sealed partial class MobWorld
     // caster); the attacker's +damage% adds on top.
     public List<Hit> SkillStrike(int map, float x, float y, bool facingRight, Random rng, Build build, int skill, int pct, int attacker = 0)
     {
+        TryTriggerVonBonReactor(map, x, y);
         IsDamageSkill(skill); // loads and caches
         build = BoostSkill.Expand(build, Wz); // the numbers of the boost nodes, from the levels in the Build (the ticks and landings of this cast keep this Build)
         _pipeline.Prepare(build); // the status numbers are read now, in the cast (a ball lands later, in the tick loop)
@@ -2187,6 +2209,31 @@ public sealed partial class MobWorld
                 if (_rooms.TryGetValue(m.Map, out var proom)) proom.LeftMs = BossRoomState.ClearedMs;
                 Events.Raise(new BossStateEvent(m.Map, 0, 0));
                 _pierreFights.Remove(m.Map);
+                return;
+            }
+        }
+        if (_vonBonFights.TryGetValue(RoomKey(m.Map), out var vb))
+        {
+            if (vb.SoulUid == m.Uid)
+            {
+                var roomPlayers = Players.Snapshot()
+                    .Concat(_tickPlayers)
+                    .Where(p => p.map is CraData.VonBonMap or CraData.VonBonRealmMap)
+                    .GroupBy(p => p.id)
+                    .Select(grp => grp.First())
+                    .ToList();
+                if (attacker >= 0 && !roomPlayers.Any(p => p.id == attacker && p.map == CraData.VonBonRealmMap))
+                {
+                    roomPlayers.RemoveAll(p => p.id == attacker);
+                    roomPlayers.Add((attacker, CraData.VonBonRealmMap, 0f, 0f));
+                }
+                EndVonBonCollapse(vb, killedSoul: true, roomPlayers);
+                return;
+            }
+            if (vb.BossUid == m.Uid)
+            {
+                EndVonBonFight(vb, failed: false);
+                if (_rooms.TryGetValue(vb.Map, out var vroom)) vroom.LeftMs = BossRoomState.ClearedMs;
                 return;
             }
         }
