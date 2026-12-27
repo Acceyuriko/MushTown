@@ -579,7 +579,7 @@ public partial class MushTownGame
         LoadInvArt();
         InvPlaceFirst();
         InvClampScroll();
-        _invPos = ClampPanel(_invPos, InvW); // keep the window on screen (the wide form is wider)
+        _invPos = ClampPanel(_invPos, InvW, InvH); // keep the window on screen (the wide form is wider)
         _invHost.Clear();
         var body = new GameObject();
         body.Add(new Rect(InvRect())); // no Button: the body swallows, like the legacy fallthrough
@@ -753,7 +753,8 @@ public partial class MushTownGame
     {
         if (_invPlaced) return;
         _invPlaced = true;
-        _invWide = _invLay.Get("wide", 0) == 1;
+        if (!HasSavedPanelState(StateInventoryWide))
+            _invWide = _invLay.Get("wide", 0) == 1;
         _invPos = new Point(
             _invWide ? _invLay.Get("xExpanded", 283) : _invLay.Get("x", 1114),
             _invWide ? _invLay.Get("yExpanded", 111) : _invLay.Get("y", 45));
@@ -765,6 +766,7 @@ public partial class MushTownGame
     {
         if (!_hand.Empty) _hand.Return(); // the small form hides cells above 31
         _invWide = !_invWide;
+        SavePanelState(StateInventoryWide, _invWide);
         BuildInvScene();
         _invBuilt = true;
     }

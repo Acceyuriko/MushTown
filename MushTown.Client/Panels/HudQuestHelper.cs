@@ -196,12 +196,14 @@ public partial class MushTownGame
     {
         _qhHidden = true;
         _qhDrag = null;
+        _dragStartQh = null;
     }
 
     // The chevron opens or closes the quest list.
     private void ToggleQuestHelperList()
     {
         _qhListOpen = !_qhListOpen;
+        SavePanelState(StateQuestHelperListOpen, _qhListOpen);
         MoveChevron(); // the up and the down chevron sit one pixel apart
         ClampQuestHelper();
     }

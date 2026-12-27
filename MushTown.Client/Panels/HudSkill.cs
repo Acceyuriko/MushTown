@@ -221,6 +221,7 @@ public partial class MushTownGame
     {
         _showSkill = false;
         _dragSkill = null;
+        _dragStartSkill = null;
     }
 
     // Skill window page tabs (the beginner tab and the Roman numerals under the title).

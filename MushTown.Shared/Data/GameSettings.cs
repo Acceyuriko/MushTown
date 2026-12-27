@@ -18,6 +18,12 @@ public sealed class GameSettings
     public int OwnSkillFx { get; set; } = 100; // opacity % of my own skill effects: 0 = unseen, 100 = as drawn
     public int OtherSkillFx { get; set; } = 100; // the same for the other players' skill effects
 
+    [JsonConverter(typeof(PanelPositionsConverter))]
+    public Dictionary<string, int[]>? PanelPositions { get; set; }
+
+    [JsonConverter(typeof(PanelStatesConverter))]
+    public Dictionary<string, bool>? PanelStates { get; set; }
+
     [JsonIgnore]
     public WorldRates Rates
     {
@@ -78,4 +84,89 @@ public sealed record WorldRates
         (Meso, Exp, Drop) = (Snap(meso), Snap(exp), Snap(drop));
 
     private static int Snap(int value) => (Math.Clamp(value, Min, Max) + Step / 2) / Step * Step;
+}
+
+internal sealed class PanelPositionsConverter : JsonConverter<Dictionary<string, int[]>?>
+{
+    public override Dictionary<string, int[]>? Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options)
+    {
+        if (reader.TokenType == JsonTokenType.Null) return null;
+        if (reader.TokenType != JsonTokenType.StartObject) { reader.Skip(); return null; }
+
+        var dict = new Dictionary<string, int[]>();
+        while (reader.Read() && reader.TokenType != JsonTokenType.EndObject)
+        {
+            if (reader.TokenType != JsonTokenType.PropertyName) continue;
+            string key = reader.GetString() ?? "";
+            reader.Read();
+            if (reader.TokenType != JsonTokenType.StartArray) { reader.Skip(); continue; }
+
+            var values = new List<int>(2);
+            bool valid = true;
+            while (reader.Read() && reader.TokenType != JsonTokenType.EndArray)
+            {
+                if (reader.TokenType == JsonTokenType.Number && reader.TryGetInt32(out int v))
+                    values.Add(v);
+                else
+                {
+                    valid = false;
+                    reader.Skip();
+                }
+            }
+            if (valid && values.Count == 2 && key != "")
+                dict[key] = new[] { values[0], values[1] };
+        }
+        return dict;
+    }
+
+    public override void Write(Utf8JsonWriter writer, Dictionary<string, int[]>? value, JsonSerializerOptions options)
+    {
+        if (value == null) { writer.WriteNullValue(); return; }
+        writer.WriteStartObject();
+        foreach (var (key, coords) in value)
+        {
+            if (coords is not { Length: 2 }) continue;
+            writer.WritePropertyName(key);
+            writer.WriteStartArray();
+            writer.WriteNumberValue(coords[0]);
+            writer.WriteNumberValue(coords[1]);
+            writer.WriteEndArray();
+        }
+        writer.WriteEndObject();
+    }
+}
+
+internal sealed class PanelStatesConverter : JsonConverter<Dictionary<string, bool>?>
+{
+    public override Dictionary<string, bool>? Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options)
+    {
+        if (reader.TokenType == JsonTokenType.Null) return null;
+        if (reader.TokenType != JsonTokenType.StartObject) { reader.Skip(); return null; }
+
+        var dict = new Dictionary<string, bool>();
+        while (reader.Read() && reader.TokenType != JsonTokenType.EndObject)
+        {
+            if (reader.TokenType != JsonTokenType.PropertyName) continue;
+            string key = reader.GetString() ?? "";
+            reader.Read();
+            if (reader.TokenType is JsonTokenType.True or JsonTokenType.False)
+            {
+                if (key != "") dict[key] = reader.TokenType == JsonTokenType.True;
+            }
+            else
+            {
+                reader.Skip();
+            }
+        }
+        return dict;
+    }
+
+    public override void Write(Utf8JsonWriter writer, Dictionary<string, bool>? value, JsonSerializerOptions options)
+    {
+        if (value == null) { writer.WriteNullValue(); return; }
+        writer.WriteStartObject();
+        foreach (var (key, state) in value)
+            writer.WriteBoolean(key, state);
+        writer.WriteEndObject();
+    }
 }

@@ -67,6 +67,7 @@ public partial class MushTownGame
 
     internal void ExitSession()
     {
+        ClearPanelDrags();
         SaveChara();
         _resources.Stop();
         _network.Dispose();
@@ -167,6 +168,7 @@ public partial class MushTownGame
         }
         _loading.Clear();
         _screen = Screen.Game;
+        ApplySavedPanelStatesAndPositions();
         BuildGameScene();
         LoadMapSpines();
         _bgmAfterFrame = true; // the map's track plays after the first game frame: reading the whole wav now would hold the world back
@@ -197,8 +199,6 @@ public partial class MushTownGame
         _talkNpc = 0; _talkQuest = 0; _talkPage = 0; // modals never survive the exit (same map skips the reload that clears them)
         CloseQuestConfirm(); // a stale teleport/forfeit question must not follow the character out
         _showShop = false; // NPC-bound like talk
-        _shopPlaced = false; // the next character starts at the layout spot
-        _shopPos = new Point(0, 0);
         _shopBuybacks.Clear(); // the next character must not see this one's sold items
         _shopQtyId = 0;
         _shopNotice = "";
@@ -209,11 +209,11 @@ public partial class MushTownGame
         // In-game windows never survive the exit: a map list left open would
         // keep its wheel baseline across the character screen.
         CloseAllWindows();
+        ClearPanelDrags();
         ClearHeld(); // a target a click picked up does not follow the character out
         _combat.Macro.Stop(); // a running macro does not follow the character out
-        _talkKey = ""; _questKey = ""; _qhBuiltKey = ""; _qhHidden = false; _qhListOpen = true; _qhCount = 0; _qhPos = QuestHelperLayoutPos(); _qhDrag = null; // cached helper rows die with the char
-        _questBuilt = false; _questBuiltKey = ""; _questSel = 0; _questDetail = null; _questDragged = false; _questPos = new Point(0, 0); _showQuest = false; // the next character starts with a closed, unselected window
-        for (int i = 0; i < _questGroupOpen.Length; i++) _questGroupOpen[i] = true;
+        _talkKey = ""; _questKey = ""; _qhBuiltKey = ""; _qhHidden = false; _qhCount = 0; _qhDrag = null; // cached helper rows die with the char; saved position/open state survive
+        _questBuilt = false; _questBuiltKey = ""; _questSel = 0; _questDetail = null; _showQuest = false; // the next character starts with a closed, unselected window; saved position/group state survive
         DropFx();
         _combat.Fighter.Reset(); _combat.HiddenSummons.Clear();
         ZeroCamera(); // no map behind the select screen anymore

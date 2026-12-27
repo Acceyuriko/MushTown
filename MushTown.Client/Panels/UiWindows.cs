@@ -46,15 +46,23 @@ public partial class MushTownGame
         if (!Pinned(w)) Raise(w); // on top of the ones already open
     }
 
-    // Move a window that its title is dragging.
+    // Move a window that its title is dragging. Saves once when released after moving.
     private void DragWindows(bool held, int gx, int gy)
     {
         foreach (var w in UiWindow.List)
         {
-            if (!w.Show) { w.Drag = null; continue; }
+            if (!w.Show) { w.Drag = null; _dragStartWin.Remove(w); continue; }
             w.DragPart(held, gx, gy); // a part that drags on its own (the Hyper Stats popup)
-            if (!w.Drag.HasValue) continue;
-            if (!held) { w.Drag = null; continue; }
+            if (!w.Drag.HasValue) { _dragStartWin.Remove(w); continue; }
+            if (!held)
+            {
+                bool hadStart = _dragStartWin.Remove(w, out var start);
+                w.Drag = null;
+                if (hadStart && w.Pos != start && IsDraggableWindow(w))
+                    SavePanelPosition(w.Action.ToString(), w.Pos);
+                continue;
+            }
+            if (!_dragStartWin.ContainsKey(w)) _dragStartWin[w] = w.Pos;
             // the box bottom, not the height: a window whose rect starts under its own top (the folded chat) stays on the screen
             w.Pos = w.ClampPos(new Point(gx - w.Drag.Value.X, gy - w.Drag.Value.Y));
         }

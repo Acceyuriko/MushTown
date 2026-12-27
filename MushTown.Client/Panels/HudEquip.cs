@@ -108,14 +108,20 @@ public sealed class EquipWindow : UiWindow
 
     public override Rectangle Rect() => new(0, 0, _lay.Get("w", 366), _lay.Get("h", 444));
 
-    // The totem window (T-20261211092222): closed by default, the VALUABLE button on the Equipment page opens and closes it. The state is kept while the window lives
-    // (a page change or a close of the equipment window does not reset it) and is not saved. It only shows on the Equipment page.
+    // The totem window (T-20261211092222): closed by default, the VALUABLE button on the Equipment page opens and closes it. Persisted in GameSettings.PanelStates. It only shows on the Equipment page.
     private bool _totemOpen;
     internal bool TotemShown => _page == EquipPage.Equipment && _totemOpen;
+
+    internal void ApplyTotemOpen(bool open)
+    {
+        _totemOpen = open;
+        Dirty = true;
+    }
 
     public void ToggleTotem()
     {
         _totemOpen = !_totemOpen;
+        _game.SavePanelState(MushTownGame.StateEquipTotemOpen, _totemOpen);
         Pos = ClampPos(Pos); // opening may push the window right: the totem window must fit
         Dirty = true;
     }

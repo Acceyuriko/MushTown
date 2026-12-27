@@ -75,6 +75,7 @@ public partial class MushTownGame
         foreach (var slider in _sliders) slider.Release();
         _showSettings = false;
         _dragSettings = null;
+        _dragStartSettings = null;
     }
 
     private void CancelSettings()
@@ -98,11 +99,7 @@ public partial class MushTownGame
 
     private void UpdateSettingsDrag(bool held, int gx, int gy)
     {
-        if (_dragSettings is Point grab)
-        {
-            if (held) _settingsPos = ClampPanel(new Point(gx, gy) - grab, SettingsW);
-            else _dragSettings = null;
-        }
+        UpdateLegacyDrag(SettingsPanelKey, ref _dragSettings, ref _dragStartSettings, ref _settingsPos, held, gx, gy, SettingsW, SettingsH);
         foreach (var slider in _sliders) slider.Drag(held, gx);
     }
 

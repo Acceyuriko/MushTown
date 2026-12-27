@@ -143,7 +143,7 @@ public sealed class ChatWindow : UiWindow
     // minimised (the input row is not drawn there), and take the keys.
     public void FocusInput(KeyboardState kb)
     {
-        if (_minimised) { Restore(); _foldWhenDone = true; } // Enter on the folded chat: it folds again when the line is done
+        if (_minimised) { Restore(save: false); _foldWhenDone = true; } // Enter on the folded chat: it folds again when the line is done
         _field.Focus(kb);
         Dirty = true; // the typing row shows up
     }
@@ -157,6 +157,15 @@ public sealed class ChatWindow : UiWindow
         if (!_field.Focused) return;
         _field.Unfocus();
         if (_foldWhenDone) { _foldWhenDone = false; _foldPending = true; } // sending or a click outside folds it again, on the next update
+        Dirty = true;
+    }
+
+    // Restores the folded state from GameSettings without writing back to disk.
+    internal void ApplyMinimised(bool minimised)
+    {
+        _minimised = minimised;
+        _foldPending = false;
+        _foldWhenDone = false;
         Dirty = true;
     }
 
@@ -388,13 +397,17 @@ public sealed class ChatWindow : UiWindow
         _minimised = true;
         _foldPending = false;
         Dirty = true; // the folded bar replaces the log and the typing row
+        _game.SavePanelState(MushTownGame.StateChatMinimised, true);
     }
 
-    private void Restore()
+    private void Restore() => Restore(save: true);
+
+    private void Restore(bool save)
     {
         _minimised = false;
         _foldPending = false;
         _foldWhenDone = false; // opened by the "+": sending a line must not fold it back
         Dirty = true;
+        if (save) _game.SavePanelState(MushTownGame.StateChatMinimised, false);
     }
 }

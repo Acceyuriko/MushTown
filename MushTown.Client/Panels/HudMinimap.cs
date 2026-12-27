@@ -184,8 +184,8 @@ public sealed class MinimapWindow : UiWindow
         (string Name, Action Click)[] row =
         {
             ("map", () => _game.ShowWindow(HotkeyAction.WorldMap)),
-            ("npc", () => { _state.NpcList = !_state.NpcList; Dirty = true; }),
-            ("filter", () => { _state.Filter = !_state.Filter; Dirty = true; })
+            ("npc", () => SetNpcListOpen(!_state.NpcList)),
+            ("filter", () => SetFilterOpen(!_state.Filter))
         };
         for (int i = 0; i < row.Length; i++)
         {
@@ -209,12 +209,49 @@ public sealed class MinimapWindow : UiWindow
     public void SetNpcList() { _state.NpcList = true; Dirty = true; }
     public void SetFilter() { _state.Filter = true; Dirty = true; }
 
+    // Restores saved layout and sidebar states without writing back to disk.
+    internal void ApplyStates(bool? big, bool? npcList, bool? filter)
+    {
+        if (big.HasValue) _state.Big = big.Value;
+        if (npcList.HasValue) _state.NpcList = npcList.Value;
+        if (filter.HasValue) _state.Filter = filter.Value;
+        Dirty = true;
+    }
+
+    // Clamps p using the current map's measured size when fonts are ready.
+    // Skips clamping while unmeasured (e.g. menu/chars screen) so X=0 is not pushed to 80.
+    internal Point ClampToCurrentMap(Point p)
+    {
+        if (_game.Ui != null && _game.GameMap?.MiniMap.Image is { Length: > 0 })
+            _box = Measure();
+        if (_box.IsEmpty)
+            return p;
+        return ClampPos(p);
+    }
+
     // The layout changes the frame, so the window is rebuilt once.
     private void SwitchLayout(bool big)
     {
         if (_state.Big == big) return;
         _state.Big = big;
         Dirty = true;
+        _game.SavePanelState(MushTownGame.StateMinimapBig, big);
+    }
+
+    private void SetNpcListOpen(bool open)
+    {
+        if (_state.NpcList == open) return;
+        _state.NpcList = open;
+        Dirty = true;
+        _game.SavePanelState(MushTownGame.StateMinimapNpcList, open);
+    }
+
+    private void SetFilterOpen(bool open)
+    {
+        if (_state.Filter == open) return;
+        _state.Filter = open;
+        Dirty = true;
+        _game.SavePanelState(MushTownGame.StateMinimapFilter, open);
     }
 
     // The list of this map's NPCs, on the right of the window. The frame art
@@ -226,7 +263,7 @@ public sealed class MinimapWindow : UiWindow
         var box = new GameObject();
         box.Add(new Rect(NpcListRect()));
         box.Add(new MinimapNpcList { Game = _game });
-        box.AddChild(MapWindowParts.Close(() => { _state.NpcList = false; Dirty = true; }, new Rectangle(w + Lay.Get("listCloseX", -21), Lay.Get("listCloseY", 11), 11, 11)));
+        box.AddChild(MapWindowParts.Close(() => SetNpcListOpen(false), new Rectangle(w + Lay.Get("listCloseX", -21), Lay.Get("listCloseY", 11), 11, 11)));
 
         for (int i = 0; i < Math.Min(_game.GameMap.Npcs.Count, MinimapNpcList.RowCount); i++)
         {
@@ -255,7 +292,7 @@ public sealed class MinimapWindow : UiWindow
         var box = new GameObject();
         box.Add(new Rect(FilterRect()));
         box.Add(new MinimapFilter { State = _state });
-        box.AddChild(MapWindowParts.Close(() => { _state.Filter = false; Dirty = true; }, new Rectangle(w + Lay.Get("filterCloseX", -20), Lay.Get("filterCloseY", 11), 11, 11)));
+        box.AddChild(MapWindowParts.Close(() => SetFilterOpen(false), new Rectangle(w + Lay.Get("filterCloseX", -20), Lay.Get("filterCloseY", 11), 11, 11)));
 
         foreach (var row in MinimapFilter.Rows)
         {

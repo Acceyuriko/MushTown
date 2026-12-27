@@ -275,6 +275,7 @@ public partial class MushTownGame
     private void ToggleQuestGroup(int group)
     {
         _questGroupOpen[group] = !_questGroupOpen[group];
+        SavePanelState(QuestGroupStateKey(group), _questGroupOpen[group]);
         if (!_questGroupOpen[group] && QuestGroups()[group].Contains(_questSel)) _questSel = 0;
     }
 

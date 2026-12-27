@@ -211,27 +211,12 @@ public partial class MushTownGame
             }
             if (any) PlaySfx("click");
         }
-        // Title drag runs on held (down starts it in the chain below).
-        if (_dragInv.HasValue)
-        {
-            if (!held) _dragInv = null;
-            else _invPos = ClampPanel(new Point(gx - _dragInv.Value.X, gy - _dragInv.Value.Y), InvRect().Width);
-        }
-        if (_dragStat.HasValue)
-        {
-            if (!held) _dragStat = null;
-            else _statPos = ClampPanel(new Point(gx - _dragStat.Value.X, gy - _dragStat.Value.Y), StatW, StatH);
-        }
-        if (_dragSkill.HasValue)
-        {
-            if (!held) _dragSkill = null;
-            else _skillPos = ClampPanel(new Point(gx - _dragSkill.Value.X, gy - _dragSkill.Value.Y), SkillW);
-        }
-        if (_dragQuest.HasValue)
-        {
-            if (!held) _dragQuest = null;
-            else { _questDragged = true; _questPos = ClampPanel(new Point(gx - _dragQuest.Value.X, gy - _dragQuest.Value.Y), QuestW, QuestH); }
-        }
+        // Title drag runs on held (down starts it in the chain below); saves once on release if moved.
+        UpdateLegacyDrag(InvPanelKey, ref _dragInv, ref _dragStartInv, ref _invPos, held, gx, gy, InvW, InvH);
+        UpdateLegacyDrag(StatPanelKey, ref _dragStat, ref _dragStartStat, ref _statPos, held, gx, gy, StatW, StatH);
+        UpdateLegacyDrag(SkillPanelKey, ref _dragSkill, ref _dragStartSkill, ref _skillPos, held, gx, gy, SkillW, SkillBodyH);
+        if (_dragQuest.HasValue && held) _questDragged = true;
+        UpdateLegacyDrag(QuestPanelKey, ref _dragQuest, ref _dragStartQuest, ref _questPos, held, gx, gy, QuestW, QuestH);
         UpdateSettingsDrag(held, gx, gy);
         UpdateInvWheel(gx, gy); // the wheel scrolls the open inventory under the mouse
         UpdateSkillWheel(); // the wheel scrolls the beginner list of the skill window
@@ -241,23 +226,11 @@ public partial class MushTownGame
         if (_showShop) { _shopBar?.Drag(held, gy); _shopInvBar?.Drag(held, gy); }
         else { _shopBar?.Release(); _shopInvBar?.Release(); }
         if (_cashShopWindow.Show) _cashShopWindow.DragScroll(held, gy); // the cash shop list's scroll bar
-        if (_dragShop.HasValue)
-        {
-            if (!held) _dragShop = null;
-            else _shopPos = ClampPanel(new Point(gx - _dragShop.Value.X, gy - _dragShop.Value.Y), ShopW, ShopH);
-        }
-        if (_qhDrag.HasValue)
-        {
-            if (!held) _qhDrag = null;
-            else
-            {
-                int h = _qhListOpen && _qhCount > 0
-                    ? QuestHelperBodyH(_qhLay, _qhCount, Tex("qhelper_bottom.png").Height)
-                    : HelperBarH;
-                _qhPos = ClampPanel(new Point(gx - _qhDrag.Value.X, gy - _qhDrag.Value.Y), HelperBarW, h);
-                PlaceQuestHelper();
-            }
-        }
+        UpdateLegacyDrag(ShopPanelKey, ref _dragShop, ref _dragStartShop, ref _shopPos, held, gx, gy, ShopW, ShopH);
+        int qhH = _qhDrag.HasValue && held && _qhListOpen && _qhCount > 0
+            ? QuestHelperBodyH(_qhLay, _qhCount, Tex("qhelper_bottom.png").Height)
+            : HelperBarH;
+        UpdateLegacyDrag(QuestHelperPanelKey, ref _qhDrag, ref _dragStartQh, ref _qhPos, held, gx, gy, HelperBarW, qhH, PlaceQuestHelper);
         SyncPanels(); // tab flips and new rows rebuild (a drag only moves the host; hover ran first, so it lags one frame, like legacy)
         _uiScene.Drag(held, gx, gy); // a system popup follows the mouse while it is held
         DragWindows(held, gx, gy); // the new windows move by their title
@@ -318,13 +291,13 @@ public partial class MushTownGame
             case 0:
                 ClearWornHand(); // a worn piece in hand goes back (and the window repaints)
                 if (!_hand.Empty) _hand.Return(); // the hidden panel cannot drop the preview back
-                _showInv = false; _dragInv = null;
+                _showInv = false; _dragInv = null; _dragStartInv = null;
                 break;
-            case 1: _showStat = false; _dragStat = null; break;
+            case 1: _showStat = false; _dragStat = null; _dragStartStat = null; break;
             case 2: CloseSkillWindow(); break;
-            case 3: _showQuest = false; _dragQuest = null; break;
+            case 3: _showQuest = false; _dragQuest = null; _dragStartQuest = null; break;
             case 4: CloseSettings(); break; // the one close path for the options window
-            case 5: _showShop = false; _dragShop = null; _shopQtyId = 0; _shopNotice = ""; _shopQtyField.Unfocus(); break;
+            case 5: _showShop = false; _dragShop = null; _dragStartShop = null; _shopQtyId = 0; _shopNotice = ""; _shopQtyField.Unfocus(); break;
         }
     }
 

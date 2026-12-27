@@ -1045,8 +1045,9 @@ public partial class MushTownGame : Game
         _talkBuiltNpc = 0; _talkBuiltQuest = 0; _talkBuiltPage = -1; // an open talk rebuilds on this reload too
         _talkBuiltButtons = ""; _talkBuiltEntries = "";
         _qhPos = QuestHelperLayoutPos(); _qhBuiltKey = ""; // the quest helper takes its spot from its own file again
-        _dragInv = null; _dragStat = null; _dragSkill = null; _dragQuest = null; _dragSettings = null; _dragShop = null; _qhDrag = null; // a reload mid-drag drops the grab
+        ClearPanelDrags(); // a reload mid-drag drops the grab
         foreach (var w in UiWindow.List) { w.Pos = w.LayoutPos(); w.Dirty = true; w.Drag = null; } // the new windows go back to the file spot
+        ApplySavedPanelStatesAndPositions(); // saved positions and states take priority over layout defaults without overwriting settings.json
         if (_contentLoaded) BuildScreenScene(); // ctor reload skips: no textures yet
     }
 

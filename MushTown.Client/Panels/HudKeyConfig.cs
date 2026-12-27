@@ -182,7 +182,8 @@ public sealed class KeyConfigWindow : UiWindow
         _slot = _game.ActivePreset;
         ReloadDraft();
         _filter = 0; // Not Added: the window always opens on the actions that are still free
-        Pos = LayoutPos();
+        if (_game.HasSavedPanelPosition(Action.ToString())) Pos = ClampPos(Pos);
+        else Pos = LayoutPos();
         _game.ShowWindow(HotkeyAction.KeyConfig);
     }
 

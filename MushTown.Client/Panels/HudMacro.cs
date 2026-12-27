@@ -25,7 +25,11 @@ public sealed class MacroWindow : UiWindow
         var spot = _game.SkillSpot + new Point(_lay.Get("dockX", 320), _lay.Get("dockY", 0));
         return new Point(Math.Clamp(spot.X, 0, 1366 - Rect().Width), Math.Clamp(spot.Y, 0, 768 - Rect().Height)); // a skill window at the right edge must not push this one off the screen
     }
-    public override void OnShown() => Pos = LayoutPos();
+    public override void OnShown()
+    {
+        if (_game.HasSavedPanelPosition(Action.ToString())) Pos = ClampPos(Pos);
+        else Pos = LayoutPos();
+    }
 
     private Rectangle SlotRect(int macro, int slot) =>
         new(_lay.Get("slotX", 15) + slot * _lay.Get("slotStep", 34), RowY(macro), _lay.Get("slotW", 32), _lay.Get("slotH", 32));
