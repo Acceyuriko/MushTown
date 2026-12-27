@@ -346,6 +346,9 @@ public static partial class Export
         }
         map.Info.ReviveNotDamagedMs = Int(info, "ReviveCurFieldOfNoTransferNotDamaged", 0);
         map.Info.ConsumeItemCoolTime = Int(info, "consumeItemCoolTime", 0);
+        map.Info.IsFixDec = Flag(info, "isFixDec");
+        map.Info.DecHpr = Int(info, "decHPr", 0);
+        map.Info.DecIntervalMs = Int(info, "decInterval", 0);
 
         // miniMap: the canvas plus the world rect it covers. A map whose WZ has no
         // miniMap node (410007601, 993277350) exports an empty MiniMap: the client

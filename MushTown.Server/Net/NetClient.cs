@@ -38,6 +38,9 @@ public sealed class NetClient : IDisposable
         [Net.BossLeave] = r => BossLeaveEvent.Decode(r),
         [Net.GolluxBomb] = r => GolluxBombEvent.Decode(r),
         [Net.Grab] = r => GrabEvent.Decode(r),
+        [Net.HazardSpawn] = r => HazardSpawnEvent.Decode(r),
+        [Net.HazardClear] = r => HazardClearEvent.Decode(r),
+        [Net.PlayerDebuff] = r => PlayerDebuffEvent.Decode(r),
     };
 
     private readonly Action<string> _log;
@@ -126,7 +129,7 @@ public sealed class NetClient : IDisposable
         _log($"connected to {host}:{port} as player {PlayerId}");
     }
 
-    public void SendState(int map, float x, float y, byte action, byte frame, bool facingRight, bool faded = false, bool dead = false, bool stunned = false, bool slowed = false, bool blasted = false, bool invincible = false, bool reversed = false, byte more = 0)
+    public void SendState(int map, float x, float y, byte action, byte frame, bool facingRight, bool faded = false, bool dead = false, bool stunned = false, bool slowed = false, bool blasted = false, bool invincible = false, bool reversed = false, byte more = 0, byte extra = 0)
     {
         if (!Connected) return;
         SendFrame(Net.Encode(Net.State, w =>
@@ -140,6 +143,7 @@ public sealed class NetClient : IDisposable
             w.Write((byte)((facingRight ? Net.StateFacing : 0) | (faded ? Net.StateFaded : 0) | (dead ? Net.StateDead : 0)
                 | (stunned ? Net.StateStun : 0) | (slowed ? Net.StateSlow : 0) | (blasted ? Net.StateBlast : 0) | (invincible ? Net.StateInvincible : 0) | (reversed ? Net.StateReverse : 0)));
             w.Write(more);
+            w.Write(extra);
         }));
     }
 
@@ -480,14 +484,15 @@ public sealed class NetClient : IDisposable
             _rates = new WorldRates(p[1], p[2], p[3]);
             return;
         }
-        if (p[0] == Net.State && p.Length == 21 && p[17] < Net.Actions.Length)
+        if (p[0] == Net.State && (p.Length == 21 || p.Length == 22) && p[17] < Net.Actions.Length)
             _events.Enqueue(new RemoteEvent(false,
                 BitConverter.ToInt32(p, 1), BitConverter.ToInt32(p, 5),
                 BitConverter.ToSingle(p, 9), BitConverter.ToSingle(p, 13),
                 p[17], p[18], (p[19] & Net.StateFacing) != 0, (p[19] & Net.StateFaded) != 0, (p[19] & Net.StateDead) != 0,
                 (p[19] & Net.StateStun) != 0, (p[19] & Net.StateSlow) != 0, (p[19] & Net.StateBlast) != 0,
                 (p[19] & Net.StateReverse) != 0, (p[20] & Net.StatePoison) != 0, (p[20] & Net.StateBlind) != 0,
-                p[20] >> Net.StateHitShift is var hit and > 0 ? Net.StateHitBase + hit : 0));
+                p[20] >> Net.StateHitShift is var hit and > 0 ? Net.StateHitBase + hit : 0,
+                p.Length == 22 ? p[21] : (byte)0));
         else if (p[0] == Net.Leave && p.Length == 5)
             _events.Enqueue(new RemoteEvent(true, BitConverter.ToInt32(p, 1), 0, 0, 0, 0, 0, false));
         else if (p[0] == Net.MobSpawn && p.Length >= 38)

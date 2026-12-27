@@ -83,6 +83,12 @@ public sealed class MapInfo
     public int ReviveNotDamagedMs { get; set; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
     public int ConsumeItemCoolTime { get; set; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool IsFixDec { get; set; } // WZ info/isFixDec: periodic fixed % HP drain (e.g. Von Bon realm 105200520)
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public int DecHpr { get; set; } // WZ info/decHPr: % max HP drained per tick
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public int DecIntervalMs { get; set; } // WZ info/decInterval: ms between drain ticks
 }
 
 // WZ miniMap node: the canvas plus the world rect it covers. The rect's
@@ -380,6 +386,16 @@ public sealed class MobData
     public List<MobAttackDef>? Attacks { get; set; } // WZ info/attack/*
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public List<MobSkillRef>? Skills { get; set; } // WZ info/skill/*
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public MobTransDef? Trans { get; set; } // WZ info/trans (e.g. Pierre hat color shift)
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public MobLinkDef? LinkMob { get; set; } // WZ info/linkMob (e.g. Pierre twin revive lock)
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public List<int>? BindRemoveMob { get; set; } // WZ info/bindRemoveMob (summons cleared on bind)
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool ClearAreaWarningOnBind { get; set; } // WZ info/clearAreaWarningOnBind or any attack
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool StopByBossBind { get; set; } // WZ info/stopByBossBind
     public List<MobAction> Actions { get; set; } = new();
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public List<MobAction>? AreaWarnings { get; set; } // WZ <action>/info/areaWarning: the picture an attack shows on the ground, Name = the action (the Zakum body's box and rock, T-20261222220533)
@@ -554,6 +570,33 @@ public sealed class MobSkillRef
     public int SkillForbid { get; set; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
     public bool OnlyFsm { get; set; }
+}
+
+// WZ Mob/<id>.img/info/trans (e.g. Pierre 8900000/8900001/8900002 color shift).
+public sealed class MobTransDef
+{
+    public List<int> Targets { get; set; } = new();
+    public int TimeSec { get; set; }
+    public int CooltimeSec { get; set; }
+    public bool LinkHp { get; set; }
+    public int HpTriggerOn { get; set; }
+    public int HpTriggerOff { get; set; }
+    public int WithMob { get; set; }
+    public List<MobSkillRef> Skills { get; set; } = new();
+}
+
+// WZ Mob/<id>.img/info/linkMob (e.g. Pierre split twins 5s mutual revive).
+public sealed class MobLinkDef
+{
+    public int Mob { get; set; }
+    public int Skill { get; set; }
+    public int SkillLevel { get; set; }
+    public bool LinkRevive { get; set; }
+    public int ReviveDelaySec { get; set; }
+    public int ReviveHpPct { get; set; }
+    public int HpTriggerOn { get; set; }
+    public int HpTriggerOff { get; set; }
+    public int ForcePartnerReviveTimeMs { get; set; }
 }
 
 // One exported Spine 2.1 mob: the rig it draws with, its WZ action names and

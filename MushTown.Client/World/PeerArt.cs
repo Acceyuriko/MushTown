@@ -29,6 +29,11 @@ public sealed class PeerArt : Component
     public bool Slowed;
     public bool Reversed;
     public bool Poisoned;
+    public bool Sealed;
+    public bool Seduced;
+    public bool Petrified;
+    public int BurnStacks;
+    public int PierreHat;
     public double? BlindSince; // TimeMs when the State first said he is blind (the cloth plays from then; null: he is not)
     public int MinionHit; // the State's summon whose hit picture plays on him (0: none)
     public bool Blasted; // the State flag of the explosion's hit on him

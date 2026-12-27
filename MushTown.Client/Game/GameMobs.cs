@@ -757,7 +757,7 @@ public partial class MushTownGame
 
     private int _heldBy; // the Zakum arm that has me in its hand (its uid; 0 = none)
 
-    private bool CannotAct => _combat.Fighter.Stunned || _heldBy != 0 || _pullLeftMs > 0f;
+    private bool CannotAct => _combat.Fighter.Stunned || _combat.Fighter.Petrified || _combat.Fighter.Seduced || _heldBy != 0 || _pullLeftMs > 0f;
 
     private void ApplyGrab(GrabEvent e)
     {

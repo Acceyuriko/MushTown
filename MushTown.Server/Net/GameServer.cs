@@ -443,7 +443,7 @@ public sealed partial class GameServer : IDisposable
             OnBuild(id, payload);
             return;
         }
-        if (payload[0] != Net.State || payload.Length != 21)
+        if (payload[0] != Net.State || (payload.Length != 21 && payload.Length != 22))
             throw new InvalidDataException($"bad message type {payload[0]}");
         int map = BitConverter.ToInt32(payload, 5);
         float x = BitConverter.ToSingle(payload, 9);

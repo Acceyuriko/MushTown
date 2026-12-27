@@ -62,6 +62,11 @@ public partial class MushTownGame
         p.Slowed = e.Slowed;
         p.Reversed = e.Reversed;
         p.Poisoned = e.Poisoned;
+        p.Sealed = (e.Extra & Net.StateSeal) != 0;
+        p.Seduced = (e.Extra & Net.StateSeduce) != 0;
+        p.Petrified = (e.Extra & Net.StatePetrify) != 0;
+        p.BurnStacks = (e.Extra >> Net.StateBurnShift) & Net.StateBurnMask;
+        p.PierreHat = (e.Extra >> Net.StateHatShift) & Net.StateHatMask;
         p.BlindSince = e.Blinded ? p.BlindSince ?? _timeMs : null;
         if (e.MinionHit != 0 && e.MinionHit != p.MinionHit) ShowMinionHit(e.MinionHit, () => (p.X, p.Y));
         p.MinionHit = e.MinionHit;
@@ -132,7 +137,7 @@ public partial class MushTownGame
         {
             if (_network.Client.Connected)
             {
-                _network.SendState(_mapSession.Id, _mover.X, _mover.Y, Net.ActionCode(_mover.Action), (byte)_combat.Frame, _mover.FacingRight, OwnFaded, _combat.Death.Dead, _combat.Fighter.Stunned, _combat.Fighter.Slowed, OwnBlasted, _combat.Fighter.Invincible, _combat.Fighter.Reversed, OwnStateMore); // Ethereal Form: the others draw us see-through; the statuses: the head animations
+                _network.SendState(_mapSession.Id, _mover.X, _mover.Y, Net.ActionCode(_mover.Action), (byte)_combat.Frame, _mover.FacingRight, OwnFaded, _combat.Death.Dead, _combat.Fighter.Stunned, _combat.Fighter.Slowed, OwnBlasted, _combat.Fighter.Invincible, _combat.Fighter.Reversed, OwnStateMore, OwnStateExtra); // Ethereal Form: the others draw us see-through; the statuses: the head animations
                 SendPetState(); // after our State: the server places the list by it
             }
             DrainAppearances(); // before states: a new PeerArt takes its look from the table

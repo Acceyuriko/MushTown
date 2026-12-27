@@ -59,6 +59,8 @@ public partial class MushTownGame
                 if (_combat.Fighter.Reversed) onCharDraws.Add(() => DrawStatusHead(PlayerStatus.Reverse, centerX, feetY));
                 if (_combat.Fighter.Poisoned) onCharDraws.Add(() => DrawStatusHead(PlayerStatus.Poison, centerX, feetY));
                 if (_combat.Fighter.Blinded) onCharDraws.Add(() => DrawStatusHead(PlayerStatus.Blind, centerX, feetY, _combat.Fighter.BlindAgeMs));
+                if (_combat.Fighter.Sealed || _combat.Fighter.Seduced || _combat.Fighter.Petrified || _combat.Fighter.BurnStacks > 0 || _combat.Fighter.PierreHat != 0)
+                    onCharDraws.Add(() => DrawCraPlayerStatuses(centerX, feetY, _combat.Fighter.Sealed, _combat.Fighter.Seduced, _combat.Fighter.Petrified, _combat.Fighter.BurnStacks, _combat.Fighter.PierreHat));
                 if (_golluxBombLeftMs > 0f) onCharDraws.Add(() => DrawGolluxBombIcon(centerX, feetY));
             }
             if (chara != null)
@@ -100,6 +102,8 @@ public partial class MushTownGame
                     if (r.Reversed) onCharDraws.Add(() => DrawStatusHead(PlayerStatus.Reverse, centerX, ry));
                     if (r.Poisoned) onCharDraws.Add(() => DrawStatusHead(PlayerStatus.Poison, centerX, ry));
                     if (r.BlindSince is { } since) onCharDraws.Add(() => DrawStatusHead(PlayerStatus.Blind, centerX, ry, _timeMs - since));
+                    if (r.Sealed || r.Seduced || r.Petrified || r.BurnStacks > 0 || r.PierreHat != 0)
+                        onCharDraws.Add(() => DrawCraPlayerStatuses(centerX, ry, r.Sealed, r.Seduced, r.Petrified, r.BurnStacks, r.PierreHat));
                 }
                 int hpPct = PartyHpOf(r.Id);
                 if (hpPct >= 0)
@@ -166,6 +170,7 @@ public partial class MushTownGame
         foreach (int uid in _mobs.Keys.OrderBy(u => u))
             DrawMobPower(_mobs[uid]);
         foreach (var a in _areaWarnings) DrawAreaWarning(a);
+        DrawClientHazards();
         foreach (var draw in onCharDraws) draw();
         foreach (var draw in ActorOrder.BackToFront(dropDraws)) draw(); // ground drops and the Eye shadow
         foreach (var label in labels) label();

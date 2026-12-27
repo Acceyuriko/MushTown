@@ -8,7 +8,7 @@ namespace MushTown.Server;
 // never runs this logic (Q9: movement is client-side, mobs are server-side).
 // Local worlds (shots, dropped links) drive one directly; net play lets the
 // GameServer drive it for everyone.
-public sealed class MobWorld
+public sealed partial class MobWorld
 {
     // One spawn pushed to clients entering the map (live Hp, not MaxHp: a
     // late joiner must see wounded mobs as wounded). Respawns reuse it.
@@ -389,6 +389,8 @@ public sealed class MobWorld
         }
         foreach (var gollux in _golluxFights.Values.ToList())
             TickGollux(gollux, ms, players, moves, strikes);
+        TickHazards(ms, players);
+        TickFixDec(ms, players);
         _inTick = false;
         return new TickEvents(strikes, moves, hurts, spawns, takes, mobTakes);
     }
@@ -1245,6 +1247,7 @@ public sealed class MobWorld
             }
             if (here.Count == 0)
             {
+                ClearHazards(map);
                 if (isGollux)
                 {
                     ClearGolluxRoom();
@@ -1302,6 +1305,7 @@ public sealed class MobWorld
     // A map's running fight ends with its body still standing: the body goes too.
     private void StopFight(int map)
     {
+        ClearHazards(map);
         if (FightOf(map) is not { } fight) return;
         var body = _lives.FirstOrDefault(m => m.Uid == fight.BodyUid); // none while the body is still awaited
         EndFight(fight);

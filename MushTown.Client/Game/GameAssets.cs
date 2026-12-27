@@ -279,6 +279,7 @@ public partial class MushTownGame
         SyncCursor(); // _cursorH starts 0, so this first call always builds
         _gfx = new UiGfx { Sb = _spriteBatch, Ui = _ui, Tex = TexByKey, Pixel = _pixel };
         PoseShotChat(); // the chat shots pose the window before the tree is built
+        PoseCraC2Shot();
         BuildScreenScene();
         if (_shot.Screen == "delete") OpenDeleteConfirm();
         _contentLoaded = true;

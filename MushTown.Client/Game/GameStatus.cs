@@ -23,6 +23,10 @@ public partial class MushTownGame
             PlayerStatus.Slow => Fighter.SlowMs,
             PlayerStatus.Reverse => Fighter.ReverseMs,
             PlayerStatus.Poison => Fighter.PoisonMs,
+            PlayerStatus.Blind => Fighter.BlindMs,
+            PlayerStatus.Seal => Fighter.SealMs,
+            PlayerStatus.Seduce => Fighter.SeduceMs,
+            PlayerStatus.Petrify => Fighter.PetrifyMs,
             _ => Fighter.BlindMs,
         };
         if (!_combat.Fighter.TryApplyStatus(status == PlayerStatus.Blind ? 0 : (int)_stats.Additive(StatKey.STATUS_RESISTANCE), baseMs,

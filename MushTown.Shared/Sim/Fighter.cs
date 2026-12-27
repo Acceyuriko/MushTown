@@ -5,7 +5,10 @@ namespace MushTown.Shared;
 // Slow: MobSkill 126 level 18 (WZ time = 4, limitMoveSkill = 1, x = 50): no movement skill (Teleport, Blink, Mana Wave, Rope Lift), and
 // the walk speed is x % of the base walk speed (PlayerMover.WalkSpeed), whatever speed the character has; the jump does not change.
 // Reverse: MobSkill 132 level 3 (WZ time = 3; the Opachu summon): the Left and Right keys swap [inferred].
-public enum PlayerStatus { Stun, Slow, Reverse, Poison, Blind }
+// Seal: MobSkill 120 (blocks skill casts; basic attack still allowed).
+// Seduce: MobSkill 188 (forced walk toward SeduceTargetX; blocks player input/skills/attacks).
+// Petrify: Pierre hat trap (blocks input/skills/attacks until duration ends or alternating Left/Right frees player).
+public enum PlayerStatus { Stun, Slow, Reverse, Poison, Blind, Seal, Seduce, Petrify }
 
 // Combat clocks: the swing lock, skill cooldowns, the timed buffs (Epic Adventure), the toggle skills that are on (Inferno Aura)
 // and the Infinity and Arcane Aim timers. Moved from the Client in S3, behavior kept.
@@ -33,16 +36,40 @@ public sealed class Fighter : Component
     public const int PoisonMs = 5000; // MobSkill 125 level 32: time
     public const int PoisonDamage = 100; // its x: what each second takes, never the last HP (user 2026-12-25)
     public const int BlindMs = 3000; // MobSkill 136 level 9: time; WZ ignoreResist: status resistance does not shorten it
+    public const int SealMs = 3000; // MobSkill 120 level 11: WZ time = 3s
+    public const int SeduceMs = 3000; // MobSkill 188 default fallback duration (ms)
+    public const int PetrifyMs = 5000; // 未核实: Pierre CapEffect Petrify duration fallback (Wiki gives no exact seconds)
+    public const int PetrifyRequiredTaps = 10; // 未核实: alternating Left/Right presses to break Petrify
+    public const int BurnMaxStacks = 3; // MobSkill 183/1 limit = 3
+    public const int BurnTickMs = 1000;
+    public const int BurnStackDamage = 4000; // MobSkill 183/1 x = 4000
+    public const int BurnDefaultMs = 900_000; // MobSkill 183/1 time = 900s
+    public const int PierreHatMs = 120_000; // MobSkill 189/190 time = 120s
     private const int PoisonTickMs = 1000;
     public float StunLeftMs; // ms left of each status (0 = not on)
     public float SlowLeftMs;
     public float ReverseLeftMs;
     public float PoisonLeftMs;
     public float BlindLeftMs;
+    public float SealLeftMs;
+    public float SeduceLeftMs;
+    public float SeduceTargetX;
+    public float PetrifyLeftMs;
+    public int PetrifyTaps;
+    public int PetrifyLastDir; // -1 = left, +1 = right, 0 = none
+    public int BurnStacks;
+    public float BurnLeftMs;
+    public int BurnDue; // fresh every tick: how many 1s burn ticks fired
+    private float _burnTickMs;
+    public int PierreHat; // 0 = none, 1 = red (189), 2 = blue (190)
+    public float PierreHatLeftMs;
     private int _poisonMs, _blindMs; // the whole time the running Poison and Blind were put on with
     public int PoisonDue; // fresh every tick, like InfinityDue: how many times the poison takes HP now
     public bool Poisoned => PoisonLeftMs > 0;
     public bool Blinded => BlindLeftMs > 0;
+    public bool Sealed => SealLeftMs > 0;
+    public bool Seduced => SeduceLeftMs > 0;
+    public bool Petrified => PetrifyLeftMs > 0;
     public float BlindAgeMs => _blindMs - BlindLeftMs; // the cloth over the eyes plays from the start
     public bool Stunned => StunLeftMs > 0;
     public bool Slowed => SlowLeftMs > 0;
@@ -104,8 +131,16 @@ public sealed class Fighter : Component
         PotionLeftMs = 0;
     }
 
-    // Death takes the statuses off.
-    public void ClearStatuses() => StunLeftMs = SlowLeftMs = ReverseLeftMs = PoisonLeftMs = BlindLeftMs = 0;
+    // Death takes the statuses (including burn stacks and Pierre hats) off.
+    public void ClearStatuses()
+    {
+        StunLeftMs = SlowLeftMs = ReverseLeftMs = PoisonLeftMs = BlindLeftMs = 0;
+        SealLeftMs = SeduceLeftMs = PetrifyLeftMs = 0;
+        SeduceTargetX = 0;
+        PetrifyTaps = PetrifyLastDir = 0;
+        ClearBurn();
+        ClearPierreHat();
+    }
 
     // Puts a status on for ms (what TryApplyStatus let through); one that already runs starts again.
     public void SetStatus(PlayerStatus status, int ms)
@@ -117,7 +152,60 @@ public sealed class Fighter : Component
             case PlayerStatus.Reverse: ReverseLeftMs = ms; break;
             case PlayerStatus.Poison: PoisonLeftMs = _poisonMs = ms; break;
             case PlayerStatus.Blind: BlindLeftMs = _blindMs = ms; break;
+            case PlayerStatus.Seal: SealLeftMs = ms; break;
+            case PlayerStatus.Seduce: SeduceLeftMs = ms; break;
+            case PlayerStatus.Petrify:
+                PetrifyLeftMs = ms;
+                PetrifyTaps = 0;
+                PetrifyLastDir = 0;
+                break;
         }
+    }
+
+    public void SetSeduce(int ms, float targetX)
+    {
+        SeduceLeftMs = ms;
+        SeduceTargetX = targetX;
+    }
+
+    // Alternating Left (-1) / Right (+1) presses break free from Petrify.
+    public bool TapPetrify(int dir)
+    {
+        if (!Petrified || dir == 0 || dir == PetrifyLastDir) return false;
+        PetrifyLastDir = dir;
+        PetrifyTaps++;
+        if (PetrifyTaps < PetrifyRequiredTaps) return false;
+        PetrifyLeftMs = 0;
+        PetrifyTaps = 0;
+        PetrifyLastDir = 0;
+        return true;
+    }
+
+    public void AddBurnStack(int ms = BurnDefaultMs)
+    {
+        if (BurnStacks < BurnMaxStacks) BurnStacks++;
+        BurnLeftMs = ms;
+        if (_burnTickMs <= 0f) _burnTickMs = BurnTickMs;
+    }
+
+    public void ClearBurn()
+    {
+        BurnStacks = 0;
+        BurnLeftMs = 0;
+        BurnDue = 0;
+        _burnTickMs = 0;
+    }
+
+    public void SetPierreHat(int hat, int ms = PierreHatMs)
+    {
+        PierreHat = hat is BossRules.HatRed or BossRules.HatBlue ? hat : BossRules.HatNone;
+        PierreHatLeftMs = PierreHat == BossRules.HatNone ? 0 : ms;
+    }
+
+    public void ClearPierreHat()
+    {
+        PierreHat = BossRules.HatNone;
+        PierreHatLeftMs = 0;
     }
 
     // Drinks one potion under the map's potion cooldown (WZ consumeItemCoolTime; cooldownMs is 0 on a map without it): while it runs
@@ -254,9 +342,33 @@ public sealed class Fighter : Component
         SlowLeftMs = Math.Max(0, SlowLeftMs - dtMs);
         ReverseLeftMs = Math.Max(0, ReverseLeftMs - dtMs);
         BlindLeftMs = Math.Max(0, BlindLeftMs - dtMs);
+        SealLeftMs = Math.Max(0, SealLeftMs - dtMs);
+        SeduceLeftMs = Math.Max(0, SeduceLeftMs - dtMs);
+        PetrifyLeftMs = Math.Max(0, PetrifyLeftMs - dtMs);
+        if (PetrifyLeftMs <= 0) { PetrifyTaps = 0; PetrifyLastDir = 0; }
         float poison = PoisonLeftMs;
         PoisonLeftMs = Math.Max(0, PoisonLeftMs - dtMs);
         PoisonDue = (int)((_poisonMs - PoisonLeftMs) / PoisonTickMs) - (int)((_poisonMs - poison) / PoisonTickMs); // one for each whole second it has run
+        BurnDue = 0;
+        if (BurnStacks > 0)
+        {
+            BurnLeftMs = Math.Max(0, BurnLeftMs - dtMs);
+            if (BurnLeftMs <= 0) ClearBurn();
+            else
+            {
+                _burnTickMs -= dtMs;
+                while (_burnTickMs <= 0f)
+                {
+                    _burnTickMs += BurnTickMs;
+                    BurnDue++;
+                }
+            }
+        }
+        if (PierreHat != BossRules.HatNone)
+        {
+            PierreHatLeftMs = Math.Max(0, PierreHatLeftMs - dtMs);
+            if (PierreHatLeftMs <= 0) PierreHat = BossRules.HatNone;
+        }
         PotionLeftMs = Math.Max(0, PotionLeftMs - dtMs);
         foreach (int id in Cooldowns.Keys.ToList())
             Cooldowns[id] = Math.Max(0, Cooldowns[id] - dtMs);

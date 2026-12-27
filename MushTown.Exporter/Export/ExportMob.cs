@@ -331,7 +331,8 @@ public static partial class Export
                     Knockback = Flag(a, "knockback"),
                     IgnoreStance = Int(a, "ignoreStance", 0),
                     DoFirst = Flag(a, "doFirst"),
-                    StopByBind = Flag(a, "stopByBind"),
+                    StopByBind = Flag(a, "stopByBind") || Flag(a, "stopByBossBind"),
+                    ClearAreaWarningOnBind = Flag(a, "clearAreaWarningOnBind"),
                     ElemAttr = Str(a, "elemAttr"),
                     Disease = Int(a, "disease", 0),
                     Level = Int(a, "level", 0),
@@ -357,7 +358,7 @@ public static partial class Export
                         def.AttackAfter = Int(aInfo, "attackAfter", 0);
                         def.EffectAfter = Int(aInfo, "effectAfter", 0);
                         def.RandDelayAttack = Int(aInfo, "randDelayAttack", 0);
-                        def.ClearAreaWarningOnBind = Flag(aInfo, "clearAreaWarningOnBind");
+                        def.ClearAreaWarningOnBind = def.ClearAreaWarningOnBind || Flag(aInfo, "clearAreaWarningOnBind");
                         def.OnlyFsm = Flag(aInfo, "onlyFsm");
                         if (aInfo.Nodes["range"] is { } rNode)
                         {
@@ -440,6 +441,62 @@ public static partial class Export
                 });
             }
             if (skills.Count > 0) data.Skills = skills;
+        }
+
+        if (CraMobIds.Contains(data.MobId))
+        {
+            data.ClearAreaWarningOnBind = Flag(info, "clearAreaWarningOnBind") || (data.Attacks?.Any(a => a.ClearAreaWarningOnBind) ?? false);
+            data.StopByBossBind = Flag(info, "stopByBossBind") || (data.Attacks?.Any(a => a.StopByBind) ?? false);
+            if (info.Nodes["bindRemoveMob"] is { } brm)
+            {
+                var ids = brm.Value is int single && single > 0
+                    ? new List<int> { single }
+                    : brm.Value is string s && int.TryParse(s, out int parsed) && parsed > 0
+                        ? new List<int> { parsed }
+                        : brm.Nodes.Cast<Wz_Node>().Where(n => int.TryParse(n.Text, out _)).OrderBy(n => int.Parse(n.Text)).Select(n => n.GetValueEx<int>(0)).Where(id => id > 0).ToList();
+                if (ids.Count > 0) data.BindRemoveMob = ids;
+            }
+            if (info.Nodes["trans"] is { } trans)
+            {
+                var t = new MobTransDef
+                {
+                    TimeSec = Int(trans, "time", 0),
+                    CooltimeSec = Int(trans, "cooltime", 0),
+                    LinkHp = Flag(trans, "linkHP"),
+                    HpTriggerOn = Int(trans, "hpTriggerOn", 0),
+                    HpTriggerOff = Int(trans, "hpTriggerOff", 0),
+                    WithMob = Int(trans, "withMob", 0),
+                };
+                foreach (var n in trans.Nodes.Cast<Wz_Node>().Where(n => int.TryParse(n.Text, out _)).OrderBy(n => int.Parse(n.Text)))
+                {
+                    int targetId = n.GetValueEx<int>(0);
+                    if (targetId > 0) t.Targets.Add(targetId);
+                }
+                if (trans.Nodes["skill"] is { } tSkills)
+                    foreach (var n in tSkills.Nodes.Cast<Wz_Node>().Where(n => int.TryParse(n.Text, out _)).OrderBy(n => int.Parse(n.Text)))
+                    {
+                        int sid = Int(n, "skill", 0), slv = Int(n, "level", 0);
+                        if (sid > 0 && slv > 0) t.Skills.Add(new MobSkillRef { Skill = sid, Level = slv });
+                    }
+                data.Trans = t;
+            }
+            if (info.Nodes["linkMob"] is { } lm)
+            {
+                int partner = Int(lm, "mob", 0);
+                if (partner > 0)
+                    data.LinkMob = new MobLinkDef
+                    {
+                        Mob = partner,
+                        Skill = Int(lm, "skill", 0),
+                        SkillLevel = Int(lm, "level", 0),
+                        LinkRevive = Flag(lm, "linkRevive"),
+                        ReviveDelaySec = Int(lm, "reviveDelay", 0),
+                        ReviveHpPct = Int(lm, "reviveHP", 0),
+                        HpTriggerOn = Int(lm, "hpTriggerOn", 0),
+                        HpTriggerOff = Int(lm, "hpTriggerOff", 0),
+                        ForcePartnerReviveTimeMs = Int(lm, "forcePartnerReviveTime", 0),
+                    };
+            }
         }
     }
 

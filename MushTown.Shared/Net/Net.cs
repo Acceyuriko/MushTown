@@ -17,6 +17,14 @@ public static class Net
     public const byte StateReverse = 128; // a State flag: the Reverse animation is on the character's head
     public const byte StatePoison = 1; // a flag of the State's second byte: the Poison animation is on the character's head
     public const byte StateBlind = 2;  // a flag of the second byte: the Blind animation (the cloth over the eyes) is on the character
+    // Third state byte (Extra, optional for backward compat with 21-byte frames):
+    public const byte StateSeal = 1;
+    public const byte StateSeduce = 2;
+    public const byte StatePetrify = 4;
+    public const int StateBurnShift = 3; // bits 3..4: burn stacks (0..3)
+    public const byte StateBurnMask = 3;
+    public const int StateHatShift = 5; // bits 5..6: Pierre hat (0 = none, 1 = red, 2 = blue)
+    public const byte StateHatMask = 3;
     public const int StateHitShift = 2; // the rest of the second byte: whose hit picture plays on him, as mob id - StateHitBase (0: none); each observer starts its own
     public const int StateHitBase = 8800112;
     public const byte StateFaded = 2;  // a State flag: the character is drawn see-through (Ethereal Form: Fighter.BuffInvincible). The State is sent every frame, so a peer that enters later, or changes map, gets it with the next one
@@ -102,6 +110,20 @@ public static class Net
     public const byte BossJoin = 72; // client -> server: int room (the called member goes: sent right before the first State on the room's map)
     public const byte GolluxBomb = 73; // server -> client (the one bombed): int map, int leftMs (0 = cleared: see GolluxBombEvent)
     public const byte BossReady = 74;  // client -> server: int map (first real game frame rendered on a boss battle map)
+    public const byte HazardSpawn = 75; // server -> client (everyone): falling ObtacleAtom or DebuffEffect hazard
+    public const byte HazardClear = 76; // server -> client (everyone): clear one hazard (Uid) or all on map (Uid=0)
+    public const byte PlayerDebuff = 77; // server -> client (victim): Seal/Seduce/Petrify/Burn/PierreHat/Pull
+
+    public const byte HazardAtom = 0;
+    public const byte HazardDebuff = 1;
+
+    public const byte DebuffSeal = 1;
+    public const byte DebuffSeduce = 2;
+    public const byte DebuffPetrify = 3;
+    public const byte DebuffBurnAdd = 4;
+    public const byte DebuffBurnClear = 5;
+    public const byte DebuffPierreHat = 6;
+    public const byte DebuffPull = 7;
 
     // A meso drop rides DropItem with tab 4: itemId holds the high 32 bits and
     // count the low 32, so the amount stays one long without a new command.
@@ -350,7 +372,7 @@ public static class Net
 // One event from the network for the game loop: a peer's fresh state,
 // or Gone when a peer left (then only Id means anything).
 public readonly record struct RemoteEvent(
-    bool Gone, int Id, int Map, float X, float Y, byte Action, byte Frame, bool FacingRight, bool Faded = false, bool Dead = false, bool Stunned = false, bool Slowed = false, bool Blasted = false, bool Reversed = false, bool Poisoned = false, bool Blinded = false, int MinionHit = 0);
+    bool Gone, int Id, int Map, float X, float Y, byte Action, byte Frame, bool FacingRight, bool Faded = false, bool Dead = false, bool Stunned = false, bool Slowed = false, bool Blasted = false, bool Reversed = false, bool Poisoned = false, bool Blinded = false, int MinionHit = 0, byte Extra = 0);
 
 // One peer's name for the game loop: sent on connect and re-sent when the
 // plate changes (ring worn or taken off). Plate is the NameTag node (0 = plain).
@@ -1020,6 +1042,67 @@ public readonly record struct PartyAskEvent(int Id, string Name);
 
 // Our party leader went into a new boss room: the battle map and the room's number (see Net.BossCall).
 public readonly record struct BossCallEvent(int Map, int Room);
+
+// Generic falling obstacle (ObtacleAtom, Kind=0) or ground-warning debuff hazard (DebuffEffect, Kind=1).
+public readonly record struct HazardSpawnEvent(
+    int Uid, int Map, byte Kind, string ArtKey, float X, float Y, float StartY, float FallSpeed, int WarnMs, int DamagePct, int Status, int StatusMs) : IWorldEvent
+{
+    byte IWorldEvent.Type => Net.HazardSpawn;
+    int IWorldEvent.Audience => 0;
+
+    public void Encode(BinaryWriter w)
+    {
+        w.Write(Uid);
+        w.Write(Map);
+        w.Write(Kind);
+        w.Write(ArtKey);
+        w.Write(X);
+        w.Write(Y);
+        w.Write(StartY);
+        w.Write(FallSpeed);
+        w.Write(WarnMs);
+        w.Write(DamagePct);
+        w.Write(Status);
+        w.Write(StatusMs);
+    }
+
+    public static HazardSpawnEvent Decode(BinaryReader r) =>
+        new(r.ReadInt32(), r.ReadInt32(), r.ReadByte(), r.ReadString(), r.ReadSingle(), r.ReadSingle(), r.ReadSingle(), r.ReadSingle(), r.ReadInt32(), r.ReadInt32(), r.ReadInt32(), r.ReadInt32());
+}
+
+// Clears one hazard (Uid > 0) or every hazard on Map (Uid == 0).
+public readonly record struct HazardClearEvent(int Uid, int Map) : IWorldEvent
+{
+    byte IWorldEvent.Type => Net.HazardClear;
+    int IWorldEvent.Audience => 0;
+
+    public void Encode(BinaryWriter w)
+    {
+        w.Write(Uid);
+        w.Write(Map);
+    }
+
+    public static HazardClearEvent Decode(BinaryReader r) => new(r.ReadInt32(), r.ReadInt32());
+}
+
+// Server -> victim abnormal debuff event for CRA-C2+ statuses (Seal/Seduce/Petrify/Burn/PierreHat/Pull).
+public readonly record struct PlayerDebuffEvent(int Map, byte Kind, int Value, int Ms, float TargetX, int Owner = 0) : IWorldEvent
+{
+    byte IWorldEvent.Type => Net.PlayerDebuff;
+    int IWorldEvent.Audience => Owner;
+
+    public void Encode(BinaryWriter w)
+    {
+        w.Write(Map);
+        w.Write(Kind);
+        w.Write(Value);
+        w.Write(Ms);
+        w.Write(TargetX);
+    }
+
+    public static PlayerDebuffEvent Decode(BinaryReader r) =>
+        new(r.ReadInt32(), r.ReadByte(), r.ReadInt32(), r.ReadInt32(), r.ReadSingle());
+}
 
 // Accumulates raw TCP bytes and yields whole payloads (header eaten).
 // TCP splits and merges at will, so one Feed can yield zero, one, or more.

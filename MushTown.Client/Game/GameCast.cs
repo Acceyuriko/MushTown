@@ -44,7 +44,7 @@ public partial class MushTownGame
     // fired; the conditions stay here (the old per-key branches, id-keyed).
     private void CastSkill(int id)
     {
-        if (CannotAct) return; // no skill from a key, a macro or a toggle while stunned or in an arm's hand
+        if (CannotAct || _combat.Fighter.Sealed) return; // no skill while stunned, grabbed, pulled, seduced, petrified or sealed
         if (_wzSkills.TryGetValue(id, out var blink) && blink.Traits.HasFlag(SkillTraits.Blink)) // no skill id in the branch: the trait says it
         {
             CastBlink(blink);
@@ -115,7 +115,7 @@ public partial class MushTownGame
         SpawnCastFx(wz.SkillId, _mover.X, _mover.Y, _mover.FacingRight);
         if (_network.Client != null && _network.Client.Connected)
         {
-            _network.SendState(_mapSession.Id, _mover.X, _mover.Y, Net.ActionCode(_mover.Action), (byte)_combat.Frame, _mover.FacingRight, OwnFaded, _combat.Death.Dead, _combat.Fighter.Stunned, _combat.Fighter.Slowed, OwnBlasted, _combat.Fighter.Invincible, _combat.Fighter.Reversed, OwnStateMore);
+            _network.SendState(_mapSession.Id, _mover.X, _mover.Y, Net.ActionCode(_mover.Action), (byte)_combat.Frame, _mover.FacingRight, OwnFaded, _combat.Death.Dead, _combat.Fighter.Stunned, _combat.Fighter.Slowed, OwnBlasted, _combat.Fighter.Invincible, _combat.Fighter.Reversed, OwnStateMore, OwnStateExtra);
             _network.SendSkillCast(wz.SkillId, 0);
         }
         if (WzLv(_wzSkills[WzSkillData.TeleportMastery]) > 0) CastTeleportMastery();
@@ -146,7 +146,7 @@ public partial class MushTownGame
         SpawnCastFx(wz.SkillId, _mover.X, _mover.Y, _mover.FacingRight);
         if (_network.Client != null && _network.Client.Connected)
         {
-            _network.SendState(_mapSession.Id, _mover.X, _mover.Y, Net.ActionCode(_mover.Action), (byte)_combat.Frame, _mover.FacingRight, OwnFaded, _combat.Death.Dead, _combat.Fighter.Stunned, _combat.Fighter.Slowed, OwnBlasted, _combat.Fighter.Invincible, _combat.Fighter.Reversed, OwnStateMore);
+            _network.SendState(_mapSession.Id, _mover.X, _mover.Y, Net.ActionCode(_mover.Action), (byte)_combat.Frame, _mover.FacingRight, OwnFaded, _combat.Death.Dead, _combat.Fighter.Stunned, _combat.Fighter.Slowed, OwnBlasted, _combat.Fighter.Invincible, _combat.Fighter.Reversed, OwnStateMore, OwnStateExtra);
             _network.SendSkillCast(wz.SkillId, 0);
         }
     }

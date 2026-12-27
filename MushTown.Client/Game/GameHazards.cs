@@ -1,0 +1,292 @@
+using Microsoft.Xna.Framework;
+using Microsoft.Xna.Framework.Input;
+using MushTown.Server;
+using MushTown.Shared;
+
+namespace MushTown.Client;
+
+// Generic falling obstacle rendering (ObtacleAtom 22/23/24 and DebuffEffect
+// CapEffect/DropStone) and CRA-C2+ player status visuals/controls (Seal, Seduce,
+// Petrify, 3-stack Burn, Pierre Red/Blue Hat).
+public partial class MushTownGame
+{
+    private sealed class ClientHazard
+    {
+        public int Uid;
+        public int Map;
+        public byte Kind;
+        public string ArtKey = "";
+        public float X;
+        public float Y;
+        public float CurrentY;
+        public float FallSpeed;
+        public int WarnMs;
+        public float ElapsedMs;
+        public bool Ending;
+        public float EndMs;
+    }
+
+    private readonly List<ClientHazard> _clientHazards = new();
+    private readonly Dictionary<string, DebuffEffectData> _debuffArt = new();
+    private readonly Dictionary<string, ObtacleAtomData> _atomArt = new();
+    private readonly Dictionary<string, UiFramesData> _craStatusArt = new();
+
+    private byte OwnStateExtra => (byte)(
+        (_combat.Fighter.Sealed ? Net.StateSeal : 0) |
+        (_combat.Fighter.Seduced ? Net.StateSeduce : 0) |
+        (_combat.Fighter.Petrified ? Net.StatePetrify : 0) |
+        ((Math.Clamp(_combat.Fighter.BurnStacks, 0, 3) & Net.StateBurnMask) << Net.StateBurnShift) |
+        ((Math.Clamp(_combat.Fighter.PierreHat, 0, 2) & Net.StateHatMask) << Net.StateHatShift));
+
+    private void ClearClientHazards() => _clientHazards.Clear();
+
+    private void ApplyHazardSpawn(HazardSpawnEvent e)
+    {
+        if (e.Map != _mapSession.Id) return;
+        _clientHazards.RemoveAll(h => h.Uid == e.Uid);
+        _clientHazards.Add(new ClientHazard
+        {
+            Uid = e.Uid,
+            Map = e.Map,
+            Kind = e.Kind,
+            ArtKey = e.ArtKey,
+            X = e.X,
+            Y = e.Y,
+            CurrentY = e.StartY,
+            FallSpeed = Math.Max(1f, e.FallSpeed),
+            WarnMs = Math.Max(0, e.WarnMs),
+        });
+    }
+
+    private void ApplyHazardClear(HazardClearEvent e)
+    {
+        if (e.Map != _mapSession.Id) return;
+        if (e.Uid == 0)
+        {
+            _clientHazards.RemoveAll(h => h.Map == e.Map);
+            return;
+        }
+        var h = _clientHazards.FirstOrDefault(x => x.Uid == e.Uid);
+        if (h == null) return;
+        h.Ending = true;
+        h.EndMs = 0;
+        h.CurrentY = h.Y;
+    }
+
+    private void ApplyPlayerDebuff(PlayerDebuffEvent e)
+    {
+        if (e.Map != _mapSession.Id || _combat.Death.Dead) return;
+        switch (e.Kind)
+        {
+            case Net.DebuffSeal:
+                ApplyPlayerStatus(PlayerStatus.Seal, overrideMs: e.Ms > 0 ? e.Ms : Fighter.SealMs);
+                break;
+            case Net.DebuffSeduce:
+                ApplyPlayerStatus(PlayerStatus.Seduce, overrideMs: e.Ms > 0 ? e.Ms : Fighter.SeduceMs);
+                if (_combat.Fighter.Seduced) _combat.Fighter.SetSeduce((int)_combat.Fighter.SeduceLeftMs, e.TargetX);
+                break;
+            case Net.DebuffPetrify:
+                ApplyPlayerStatus(PlayerStatus.Petrify, overrideMs: e.Ms > 0 ? e.Ms : Fighter.PetrifyMs);
+                break;
+            case Net.DebuffBurnAdd:
+                if (_combat.Fighter.Invincible) return;
+                if (e.Value > 0)
+                    for (int i = 0; i < e.Value; i++) _combat.Fighter.AddBurnStack(e.Ms > 0 ? e.Ms : Fighter.BurnDefaultMs);
+                else
+                    _combat.Fighter.AddBurnStack(e.Ms > 0 ? e.Ms : Fighter.BurnDefaultMs);
+                break;
+            case Net.DebuffBurnClear:
+                _combat.Fighter.ClearBurn();
+                break;
+            case Net.DebuffPierreHat:
+                if (e.Value == BossRules.HatNone) _combat.Fighter.ClearPierreHat();
+                else if (!_combat.Fighter.Invincible && !_combat.Fighter.StatusImmune)
+                    _combat.Fighter.SetPierreHat(e.Value, e.Ms > 0 ? e.Ms : Fighter.PierreHatMs);
+                break;
+            case Net.DebuffPull:
+                StartPull(e.TargetX, e.Ms > 0 ? e.Ms : GolluxData.SeducePullMaxMs);
+                break;
+        }
+    }
+
+    private void StepHazardsAndDebuffs(float dtMs)
+    {
+        // Burn DoT ticks (never takes the last HP, same rule as Poison).
+        for (int i = 0; i < _combat.Fighter.BurnDue; i++) BurnHurts();
+
+        // Petrify: alternating Left/Right presses break free.
+        if (_combat.Fighter.Petrified && !_combat.Death.Dead)
+        {
+            if (_hud.Input.Fresh(Keys.Left)) _combat.Fighter.TapPetrify(-1);
+            else if (_hud.Input.Fresh(Keys.Right)) _combat.Fighter.TapPetrify(1);
+        }
+
+        // Seduce: force-walk toward targetX while active.
+        if (_combat.Fighter.Seduced && !_combat.Death.Dead && !_combat.Fighter.Invincible)
+        {
+            float dx = _combat.Fighter.SeduceTargetX - _mover.X;
+            if (Math.Abs(dx) > 2f)
+            {
+                float step = 140f * (dtMs / 1000f);
+                float nextX = Math.Abs(dx) <= step ? _combat.Fighter.SeduceTargetX : _mover.X + Math.Sign(dx) * step;
+                if (_mover.Ground is { } g)
+                    nextX = Math.Clamp(nextX, Math.Min(g.X1, g.X2), Math.Max(g.X1, g.X2));
+                else
+                    nextX = Math.Clamp(nextX, _mapSession.Map.Info.VrLeft, _mapSession.Map.Info.VrRight);
+                _mover.X = nextX;
+                _mover.FacingRight = dx > 0f;
+                _mover.Action = "walk1";
+            }
+        }
+
+        for (int i = _clientHazards.Count - 1; i >= 0; i--)
+        {
+            var h = _clientHazards[i];
+            h.ElapsedMs += dtMs;
+            if (h.Ending)
+            {
+                h.EndMs += dtMs;
+                if (h.EndMs >= HazardEndMs(h)) _clientHazards.RemoveAt(i);
+                continue;
+            }
+            if (h.Kind == Net.HazardAtom)
+            {
+                if (h.WarnMs > 0) h.WarnMs = Math.Max(0, h.WarnMs - (int)dtMs);
+                else h.CurrentY = Math.Min(h.Y, h.CurrentY + h.FallSpeed * (dtMs / 1000f));
+            }
+        }
+    }
+
+    private void BurnHurts()
+    {
+        if (_save?.Slots[_slot] is not { } chara || _combat.Death.Dead || _combat.Fighter.Invincible || _combat.Fighter.BurnStacks <= 0) return;
+        long dmg = _combat.Fighter.BurnStacks * Fighter.BurnStackDamage;
+        long dealt = Progression.ApplyHurt(chara, Math.Min(dmg, chara.Hp - 1));
+        if (dealt == 0) return;
+        var num = TakeNumber();
+        num.Text = dealt.ToString(); num.Skin = FloatingNumber.HurtSkin;
+        num.X = _mover.X; num.Y = _mover.Y - 90;
+    }
+
+    private DebuffEffectData LoadDebuffArt(string key)
+    {
+        if (_debuffArt.TryGetValue(key, out var art)) return art;
+        art = LoadJson<DebuffEffectData>(Path.Combine(_assetsDir, "effect", $"{key}.json"));
+        foreach (var seq in new[] { art.AreaWarning, art.Start, art.Loop, art.End })
+            foreach (var f in seq.Frames) LoadTexture(f.Image);
+        return _debuffArt[key] = art;
+    }
+
+    private ObtacleAtomData LoadAtomArt(string key)
+    {
+        if (_atomArt.TryGetValue(key, out var art)) return art;
+        art = LoadJson<ObtacleAtomData>(Path.Combine(_assetsDir, "effect", $"{key}.json"));
+        foreach (var seq in new[] { art.Start, art.Ing, art.End })
+            foreach (var f in seq.Frames) LoadTexture(f.Image);
+        return _atomArt[key] = art;
+    }
+
+    private UiFramesData LoadCraStatusArt(string key)
+    {
+        if (_craStatusArt.TryGetValue(key, out var art)) return art;
+        art = LoadJson<UiFramesData>(Path.Combine(_assetsDir, "effect", $"{key}.json"));
+        foreach (var f in art.Frames) LoadTexture(f.Image);
+        return _craStatusArt[key] = art;
+    }
+
+    private int HazardEndMs(ClientHazard h)
+    {
+        var seq = h.Kind == Net.HazardDebuff ? LoadDebuffArt(h.ArtKey).End : LoadAtomArt(h.ArtKey).End;
+        return seq.Frames.Sum(f => f.Delay);
+    }
+
+    private void DrawFrameAt(UiFramesData seq, int x, int y, int elapsedMs, bool loop = true)
+    {
+        if (seq.Frames.Count == 0) return;
+        int total = seq.Frames.Sum(f => f.Delay);
+        int age = loop ? elapsedMs % total : Math.Min(elapsedMs, Math.Max(0, total - 1));
+        var shown = seq.Frames[^1];
+        foreach (var f in seq.Frames)
+        {
+            if (age < f.Delay) { shown = f; break; }
+            age -= f.Delay;
+        }
+        _spriteBatch.Draw(_textures[shown.Image], new Vector2(x - _camera.X - shown.Ox, y - _camera.Y - shown.Oy), Color.White);
+    }
+
+    private void DrawClientHazards()
+    {
+        foreach (var h in _clientHazards)
+        {
+            if (h.Map != _mapSession.Id) continue;
+            if (h.Kind == Net.HazardDebuff)
+            {
+                var art = LoadDebuffArt(h.ArtKey);
+                if (h.Ending) DrawFrameAt(art.End, (int)h.X, (int)h.Y, (int)h.EndMs, loop: false);
+                else if (h.ElapsedMs < h.WarnMs || h.WarnMs == 0) DrawFrameAt(art.AreaWarning, (int)h.X, (int)h.Y, (int)h.ElapsedMs, loop: true);
+                else
+                {
+                    int startMs = art.Start.Frames.Sum(f => f.Delay);
+                    int post = (int)h.ElapsedMs - h.WarnMs;
+                    if (post < startMs) DrawFrameAt(art.Start, (int)h.X, (int)h.Y, post, loop: false);
+                    else DrawFrameAt(art.Loop, (int)h.X, (int)h.Y, post - startMs, loop: true);
+                }
+            }
+            else
+            {
+                var art = LoadAtomArt(h.ArtKey);
+                if (h.Ending) DrawFrameAt(art.End, (int)h.X, (int)h.Y, (int)h.EndMs, loop: false);
+                else
+                {
+                    int startMs = art.Start.Frames.Sum(f => f.Delay);
+                    if (h.ElapsedMs < startMs) DrawFrameAt(art.Start, (int)h.X, (int)h.CurrentY, (int)h.ElapsedMs, loop: false);
+                    else DrawFrameAt(art.Ing, (int)h.X, (int)h.CurrentY, (int)h.ElapsedMs - startMs, loop: true);
+                }
+            }
+        }
+    }
+
+    private void DrawCraPlayerStatuses(int centerX, int feetY, bool sealed_, bool seduced, bool petrified, int burnStacks, int pierreHat)
+    {
+        int headUp = _buffLay.Get("statusHeadUp", 68);
+        if (sealed_) DrawFrameAt(LoadCraStatusArt("seal"), centerX, feetY - headUp, (int)TimeMs);
+        if (seduced) DrawFrameAt(LoadCraStatusArt("seduce"), centerX, feetY - headUp, (int)TimeMs);
+        if (petrified) DrawFrameAt(LoadCraStatusArt("petrify"), centerX, feetY, (int)TimeMs);
+        if (burnStacks > 0)
+        {
+            int idx = Math.Clamp(burnStacks - 1, 0, 2);
+            DrawFrameAt(LoadCraStatusArt($"burn_{idx}"), centerX, feetY, (int)TimeMs);
+        }
+        if (pierreHat is BossRules.HatRed or BossRules.HatBlue)
+        {
+            string hatKey = pierreHat == BossRules.HatRed ? "hat_red" : "hat_blue";
+            DrawFrameAt(LoadCraStatusArt(hatKey), centerX, feetY - 52, 0);
+        }
+    }
+
+    // --shot pose helper for CRA-C2 verification screenshots (called once from GameAssets.cs).
+    private void PoseCraC2Shot()
+    {
+        if (_shot.Path == null) return;
+        string name = Path.GetFileNameWithoutExtension(_shot.Path);
+        if (name.Contains("cra-c2-hazards", StringComparison.Ordinal))
+        {
+            float baseX = _mover.X, gy = _mover.Y;
+            _clientHazards.Add(new ClientHazard { Uid = 901, Map = _mapSession.Id, Kind = Net.HazardDebuff, ArtKey = "debuff_cap", X = baseX - 240, Y = gy, CurrentY = gy, WarnMs = 2520, ElapsedMs = 2400 });
+            _clientHazards.Add(new ClientHazard { Uid = 902, Map = _mapSession.Id, Kind = Net.HazardDebuff, ArtKey = "debuff_stone", X = baseX + 240, Y = gy, CurrentY = gy, WarnMs = 1560, ElapsedMs = 1545 });
+            _clientHazards.Add(new ClientHazard { Uid = 903, Map = _mapSession.Id, Kind = Net.HazardAtom, ArtKey = "atom_22", X = baseX - 110, Y = gy, CurrentY = gy - 160, ElapsedMs = 600 });
+            _clientHazards.Add(new ClientHazard { Uid = 904, Map = _mapSession.Id, Kind = Net.HazardAtom, ArtKey = "atom_23", X = baseX, Y = gy, CurrentY = gy - 200, ElapsedMs = 600 });
+            _clientHazards.Add(new ClientHazard { Uid = 905, Map = _mapSession.Id, Kind = Net.HazardAtom, ArtKey = "atom_24", X = baseX + 110, Y = gy, CurrentY = gy - 140, ElapsedMs = 600 });
+        }
+        else if (name.Contains("cra-c2-states", StringComparison.Ordinal))
+        {
+            _combat.Fighter.SetStatus(PlayerStatus.Seal, 5000);
+            _combat.Fighter.AddBurnStack(10000);
+            _combat.Fighter.AddBurnStack(10000);
+            _combat.Fighter.AddBurnStack(10000);
+            _combat.Fighter.SetPierreHat(BossRules.HatRed, 10000);
+            byte extra = (byte)(Net.StateSeduce | Net.StatePetrify | (2 << Net.StateHatShift));
+            ApplyRemote(new RemoteEvent(false, 2, _mapSession.Id, _mover.X + 150, _mover.Y, Net.ActStand, 0, false, Extra: extra));
+        }
+    }
+}
