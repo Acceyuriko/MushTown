@@ -114,6 +114,8 @@ public sealed partial class GameServer
                 }
                 if (e is BossLeaveEvent leave && leave.TargetMap == GolluxData.RewardMap)
                     IssueRewardTicket(e.Audience, leave.TargetMap);
+                if (e is HazardSpawnEvent hs && hs.Kind == Net.HazardOrb)
+                    _log($"hazard orb spawn uid={hs.Uid} map={hs.Map} x={hs.X:F0} y={hs.Y:F0} endX={hs.StartY:F0}");
                 var frame = Net.Frame(e);
                 if (e.Audience == IWorldEvent.Everyone) ToWorld(world, frame);
                 else if (_clients.TryGetValue(e.Audience, out var client)) Send(client, frame);

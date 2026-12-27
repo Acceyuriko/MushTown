@@ -125,8 +125,43 @@ public static partial class Export
             SaveOnce(iconPng, Path.Combine(outDir, $"effect/{key}_icon.png"), saved);
             Console.WriteLine($"effect/{key}.json + {key}_icon.png exported");
         }
+
+        // 5. Official alternating Left/Right key-mash prompt (UI/UIWindow4.img/inputDirection/inputRepeat/key/0/normal/{0,1}).
+        // Offsets are relative to backgrnd top-left (negative origins); rebase onto center-bottom of the two keycaps so
+        // the client can anchor both sequences straight at (centerX, feetY - petrifyPromptUp).
+        var repeatRoot = root.Find(@"UI\UIWindow4.img\inputDirection\inputRepeat");
+        var leftNode = repeatRoot?.Nodes["key"]?.Nodes["0"]?.Nodes["normal"]?.Nodes["0"];
+        var rightNode = repeatRoot?.Nodes["key"]?.Nodes["0"]?.Nodes["normal"]?.Nodes["1"];
+        var (bgPng, _) = WzNodeUtil.ReadCanvas(root, repeatRoot?.Nodes["backgrnd"]);
+        if (leftNode == null || rightNode == null || bgPng == null)
+        {
+            Console.WriteLine("UI inputRepeat key prompt missing");
+            return false;
+        }
+        int bgCenterX = bgPng.Width / 2;
+        var leftSeq = ReadEffectSeq(root, leftNode, "effect/petrify_key_l", outDir, saved, 150);
+        var rightSeq = ReadEffectSeq(root, rightNode, "effect/petrify_key_r", outDir, saved, 150);
+        if (leftSeq.Frames.Count == 0 || rightSeq.Frames.Count == 0)
+        {
+            Console.WriteLine("UI inputRepeat key prompt incomplete");
+            return false;
+        }
+        int anchorY = 0;
+        foreach (var f in leftSeq.Frames.Concat(rightSeq.Frames))
+            anchorY = Math.Max(anchorY, -f.Oy + ReadPngHeight(File.ReadAllBytes(Path.Combine(outDir, f.Image))));
+        foreach (var f in leftSeq.Frames.Concat(rightSeq.Frames))
+        {
+            f.Ox += bgCenterX;
+            f.Oy += anchorY;
+        }
+        WriteJson(Path.Combine(outDir, "effect", "petrify_key_l.json"), leftSeq);
+        WriteJson(Path.Combine(outDir, "effect", "petrify_key_r.json"), rightSeq);
+        Console.WriteLine($"effect/petrify_key_l.json ({leftSeq.Frames.Count}f) + petrify_key_r.json ({rightSeq.Frames.Count}f) anchor=({bgCenterX},{anchorY})");
         return true;
     }
+
+    private static int ReadPngHeight(byte[] png) =>
+        (png[20] << 24) | (png[21] << 16) | (png[22] << 8) | png[23];
 
     private static UiFramesData ReadEffectSeq(WzRoot root, Wz_Node? node, string relPrefix, string outDir, HashSet<string> saved, int defaultDelay)
     {

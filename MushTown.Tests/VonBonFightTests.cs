@@ -340,4 +340,49 @@ public class VonBonFightTests
         Assert.IsNotNull(room?.VonBonFightOf(CraData.VonBonMap), "Net.ReactorClick must start Von Bon fight");
         Assert.IsFalse(room!.TryClickReactor(CraData.VonBonMap, CraData.VonBonReactor), "repeat click after fight started must return false");
     }
+
+    [TestMethod]
+    public void VonBon_AndSoul_RespectBind_AndEndedRoomBlocksRestart()
+    {
+        var (world, fight) = CreateVonBonWorld();
+        var boss = world.Lives.First(m => m.Uid == fight.BossUid);
+        fight.ActionBusyMs = 0;
+        fight.BallCdMs = 0;
+        fight.CrackCdMs = 0;
+        fight.TeleportCdMs = 0;
+        fight.SwingCdMs = 0;
+        boss.Statuses.Add(MobStatusKind.Bind, 1, 5_000);
+        float startX = boss.X;
+        var players = new List<(int id, int map, float x, float y)> { (1, CraData.VonBonMap, -700f, CraData.VonBonGroundY) };
+        world.Events.Take<MobActionEvent>();
+        world.Events.Take<HazardSpawnEvent>();
+        var tick = world.Tick(500, players);
+        Assert.AreEqual(startX, boss.X, "Bound Von Bon must not move");
+        Assert.AreEqual(0, tick.Moves.Count(m => m.Uid == boss.Uid), "Bound Von Bon emits no move");
+        Assert.AreEqual(0, world.Events.Take<MobActionEvent>().Count(), "Bound Von Bon starts no action");
+        Assert.AreEqual(0, world.Events.Take<HazardSpawnEvent>().Count(), "Bound Von Bon spawns no hazard");
+
+        // Realm soul respects Bind.
+        boss.Statuses.Step(5_000);
+        boss.Hp = 40_000_000_000L; // <=41% triggers collapse + soul
+        fight.CollapseCdMs = 0;
+        world.Tick(100, players);
+        Assert.IsTrue(fight.CollapseActive);
+        var soul = world.Lives.First(m => m.Uid == fight.SoulUid);
+        soul.Statuses.Add(MobStatusKind.Bind, 1, 5_000);
+        float soulX = soul.X;
+        var realmPlayers = new List<(int id, int map, float x, float y)> { (1, CraData.VonBonRealmMap, -500f, CraData.VonBonRealmGroundY) };
+        world.Events.Take<MobActionEvent>();
+        world.Tick(500, realmPlayers);
+        Assert.AreEqual(soulX, soul.X, "Bound Von Bon soul must not move");
+        Assert.AreEqual(0, world.Events.Take<MobActionEvent>().Count(), "Bound Von Bon soul must not swing");
+
+        // Wipe sets Ended = true and blocks reactor re-summon.
+        var room = world.JoinRoom(CraData.VonBonMap, 1)!;
+        room.Deaths[1] = 0;
+        world.Tick(100, players);
+        Assert.IsTrue(room.Ended);
+        Assert.IsFalse(world.TryClickReactor(CraData.VonBonMap, CraData.VonBonReactor));
+        Assert.IsFalse(world.TryTriggerVonBonReactor(CraData.VonBonMap, CraData.VonBonReactorX, CraData.VonBonReactorY));
+    }
 }

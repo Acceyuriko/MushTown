@@ -43,6 +43,8 @@ public partial class MushTownGame
 
     private void ApplyHazardSpawn(HazardSpawnEvent e)
     {
+        if (e.Kind == Net.HazardOrb)
+            GameLog($"hazard orb recv uid={e.Uid} map={e.Map} x={e.X:F0} y={e.Y:F0} endX={e.StartY:F0}");
         if (e.Map != _mapSession.Id) return;
         _clientHazards.RemoveAll(h => h.Uid == e.Uid);
         _clientHazards.Add(new ClientHazard
@@ -284,7 +286,13 @@ public partial class MushTownGame
         int headUp = _buffLay.Get("statusHeadUp", 68);
         if (sealed_) DrawFrameAt(LoadCraStatusArt("seal"), centerX, feetY - headUp, (int)TimeMs);
         if (seduced) DrawFrameAt(LoadCraStatusArt("seduce"), centerX, feetY - headUp, (int)TimeMs);
-        if (petrified) DrawFrameAt(LoadCraStatusArt("petrify"), centerX, feetY, (int)TimeMs);
+        if (petrified)
+        {
+            DrawFrameAt(LoadCraStatusArt("petrify"), centerX, feetY, (int)TimeMs);
+            int keyUp = _buffLay.Get("petrifyPromptUp", 84);
+            DrawFrameAt(LoadCraStatusArt("petrify_key_l"), centerX, feetY - keyUp, (int)TimeMs);
+            DrawFrameAt(LoadCraStatusArt("petrify_key_r"), centerX, feetY - keyUp, (int)TimeMs);
+        }
         if (burnStacks > 0)
         {
             int idx = Math.Clamp(burnStacks - 1, 0, 2);

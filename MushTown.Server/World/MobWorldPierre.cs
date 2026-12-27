@@ -44,6 +44,7 @@ public sealed partial class MobWorld
 
     private void EndPierreFight(PierreFight p, bool failed)
     {
+        if (_rooms.TryGetValue(p.Map, out var room)) room.Ended = true;
         ClearHazards(p.Map);
         if (failed) p.Fail();
         else p.Clear();
@@ -85,6 +86,8 @@ public sealed partial class MobWorld
         float x = current.X, y = current.Y;
         long hp = current.Hp, maxHp = current.MaxHp;
         bool facing = current.FacingRight;
+        if (targetMobId is CraData.PierreRedMob or CraData.PierreBlueMob && NearestLivePlayer(here, x) is { } pl)
+            facing = pl.x >= x;
         RemoveFightMob(current);
         var next = PlantPierreMob(p.Map, targetMobId, x, y, facing, hp: hp, maxHp: maxHp);
         p.SingleUid = next.Uid;
@@ -97,7 +100,10 @@ public sealed partial class MobWorld
         if (targetMobId == CraData.PierreRedMob)
             p.RedTeleportCdMs = Math.Max(p.RedTeleportCdMs, 4_000);
         else if (targetMobId == CraData.PierreBlueMob)
-            p.BlueFireCdMs = 0; // immediately lay the first fire tile upon shifting to blue
+        {
+            p.BlueActionBusyMs = CraData.PierreTransformMs;
+            p.BlueFireCdMs = 0; // immediately lay the first fire tile once spinning move begins
+        }
         FightSpawn(next, facingRight: facing, firstAction: "transform");
         Events.Raise(RoomState(p.Map));
         if (targetMobId is CraData.PierreRedMob or CraData.PierreBlueMob)
@@ -114,6 +120,9 @@ public sealed partial class MobWorld
         var red = PlantPierreMob(p.Map, CraData.PierreRedMob, leftX, CraData.PierreGroundY, facingRight: true, hp: splitHp, maxHp: splitHp);
         var blue = PlantPierreMob(p.Map, CraData.PierreBlueMob, rightX, CraData.PierreGroundY, facingRight: false, hp: splitHp, maxHp: splitHp);
         p.EnterSplit(red.Uid, blue.Uid, splitHp);
+        p.ActionBusyMs = 0;
+        p.RedActionBusyMs = 0;
+        p.BlueActionBusyMs = 0;
         FightSpawn(red, facingRight: true, firstAction: "regen");
         FightSpawn(blue, facingRight: false, firstAction: "regen");
         ApplyPierreHats(p, here, forceAlternate: true);
@@ -146,6 +155,7 @@ public sealed partial class MobWorld
         p.RedSkillForbidMs = Math.Max(0, p.RedSkillForbidMs - ms);
         p.ActionBusyMs = Math.Max(0, p.ActionBusyMs - ms);
         p.RedActionBusyMs = Math.Max(0, p.RedActionBusyMs - ms);
+        p.BlueActionBusyMs = Math.Max(0, p.BlueActionBusyMs - ms);
         foreach (int k in p.BlueTouchCdMs.Keys.ToList())
         {
             int left = p.BlueTouchCdMs[k] - ms;
@@ -181,6 +191,7 @@ public sealed partial class MobWorld
             }
 
             // 70% - 31% HP: transform between Purple <-> Red/Blue (20s duration, 30s cd, shared HP)
+            if (boss.Statuses.Has(MobStatusKind.Bind)) return; // Erda Nova freezes movement, attacks, and transform
             if (p.SingleMobId == CraData.PierrePurpleMob)
             {
                 p.TransformCdMs = Math.Max(0, p.TransformCdMs - ms);
@@ -221,7 +232,10 @@ public sealed partial class MobWorld
             }
 
             // Split color swap timer (WZ 8900001/02 trans time=30, cooltime=60)
-            if (p.RedUid > 0 && p.BlueUid > 0)
+            var redTwin = LiveByUid(p.RedUid);
+            var blueTwin = LiveByUid(p.BlueUid);
+            bool anyBound = (redTwin?.Statuses.Has(MobStatusKind.Bind) == true) || (blueTwin?.Statuses.Has(MobStatusKind.Bind) == true);
+            if (redTwin != null && blueTwin != null && !anyBound)
             {
                 if (p.SplitSwapped)
                 {
@@ -245,8 +259,8 @@ public sealed partial class MobWorld
                 }
             }
 
-            if (LiveByUid(p.RedUid) is { } red) TickRedPierre(p, red, ms, here, moves, isSplit: true);
-            if (LiveByUid(p.BlueUid) is { } blue) TickBluePierre(p, blue, ms, here, moves);
+            if (LiveByUid(p.RedUid) is { } red && !red.Statuses.Has(MobStatusKind.Bind)) TickRedPierre(p, red, ms, here, moves, isSplit: true);
+            if (LiveByUid(p.BlueUid) is { } blue && !blue.Statuses.Has(MobStatusKind.Bind)) TickBluePierre(p, blue, ms, here, moves, isSplit: true);
         }
     }
 
@@ -270,6 +284,8 @@ public sealed partial class MobWorld
         p.RedSkillAfterUid = 0;
         p.ActionBusyMs = CraData.PierreTransformMs;
         p.RedActionBusyMs = CraData.PierreTransformMs;
+        p.BlueActionBusyMs = CraData.PierreTransformMs;
+        p.BlueFireCdMs = 0;
         p.PendingAttacks.Clear();
         FightSpawn(newBlue, rf, firstAction: "transform");
         FightSpawn(newRed, bf, firstAction: "transform");
@@ -288,7 +304,7 @@ public sealed partial class MobWorld
                 TickRedPierre(p, boss, ms, here, moves, isSplit: false);
                 break;
             case CraData.PierreBlueMob:
-                TickBluePierre(p, boss, ms, here, moves);
+                TickBluePierre(p, boss, ms, here, moves, isSplit: false);
                 break;
         }
     }
@@ -348,6 +364,7 @@ public sealed partial class MobWorld
     {
         if (p.RedTeleport is { } tp)
         {
+            if (LiveByUid(tp.MobUid)?.Statuses.Has(MobStatusKind.Bind) == true) return;
             tp.LeftMs -= ms;
             if (tp.LeftMs <= 0)
             {
@@ -384,6 +401,7 @@ public sealed partial class MobWorld
         }
         else if (p.RedSkillAfterLeftMs > 0)
         {
+            if (LiveByUid(p.RedSkillAfterUid)?.Statuses.Has(MobStatusKind.Bind) == true) return;
             p.RedSkillAfterLeftMs -= ms;
             if (p.RedSkillAfterLeftMs <= 0)
             {
@@ -454,29 +472,37 @@ public sealed partial class MobWorld
         ChasePlayerHorizontally(boss, pl.x, ms, moves, speedScale: 1.0f, CraData.PierreGroundY, CraData.PierreFloorLeftX + 60, CraData.PierreFloorRightX - 60);
     }
 
-    private void TickBluePierre(PierreFight p, Mob boss, int ms, List<(int id, int map, float x, float y)> here, List<Move> moves)
+    private void TickBluePierre(PierreFight p, Mob boss, int ms, List<(int id, int map, float x, float y)> here, List<Move> moves, bool isSplit)
     {
-        var target = NearestLivePlayer(here, boss.X);
-        if (target is { } pl)
-            ChasePlayerHorizontally(boss, pl.x, ms, moves, speedScale: 1.0f, CraData.PierreGroundY, CraData.PierreFloorLeftX + 60, CraData.PierreFloorRightX - 60);
+        if (boss.Statuses.Has(MobStatusKind.Bind)) return;
+        int busy = isSplit ? p.BlueActionBusyMs : Math.Max(p.ActionBusyMs, p.BlueActionBusyMs);
+        if (busy > 0) return;
 
-        // Passive 202/1 -> 131/16 fire trail every 1s lasting 4s (6,000 flat dmg/s)
-        p.BlueFireCdMs -= ms;
-        if (p.BlueFireCdMs <= 0)
+        var target = NearestLivePlayer(here, boss.X);
+        bool moved = false;
+        if (target is { } pl)
+            moved = ChasePlayerHorizontally(boss, pl.x, ms, moves, speedScale: 1.0f, CraData.PierreGroundY, CraData.PierreFloorLeftX + 60, CraData.PierreFloorRightX - 60);
+
+        // Passive 202/1 -> 131/16 fire trail every 1s lasting 4s (6,000 flat dmg/s) — only while actually spinning (moving).
+        if (moved)
         {
-            p.BlueFireCdMs += CraData.PierreFireTrailIntervalMs;
-            SpawnHazard(
-                p.Map,
-                Net.HazardGround,
-                "pierre_fire",
-                boss.X,
-                CraData.PierreGroundY,
-                startY: CraData.PierreGroundY,
-                fallSpeed: 1f,
-                warnMs: CraData.PierreFireTrailDurationMs,
-                hitHalfW: CraData.PierreFireTrailHalfW,
-                hitHeight: 55,
-                flatDamage: CraData.PierreFireTrailDamage);
+            p.BlueFireCdMs -= ms;
+            if (p.BlueFireCdMs <= 0)
+            {
+                p.BlueFireCdMs += CraData.PierreFireTrailIntervalMs;
+                SpawnHazard(
+                    p.Map,
+                    Net.HazardGround,
+                    "pierre_fire",
+                    boss.X,
+                    CraData.PierreGroundY,
+                    startY: CraData.PierreGroundY,
+                    fallSpeed: 1f,
+                    warnMs: CraData.PierreFireTrailDurationMs,
+                    hitHalfW: CraData.PierreFireTrailHalfW,
+                    hitHeight: 55,
+                    flatDamage: CraData.PierreFireTrailDamage);
+            }
         }
 
         // Body contact attack: Seal 3s (120/11) + touch damage
@@ -497,6 +523,7 @@ public sealed partial class MobWorld
         for (int i = p.PendingAttacks.Count - 1; i >= 0; i--)
         {
             var a = p.PendingAttacks[i];
+            if (LiveByUid(a.MobUid)?.Statuses.Has(MobStatusKind.Bind) == true) continue;
             a.DelayMs -= ms;
             if (a.DelayMs > 0) continue;
 
@@ -569,17 +596,20 @@ public sealed partial class MobWorld
         }
     }
 
-    private void ChasePlayerHorizontally(Mob boss, float targetX, int ms, List<Move> moves, float speedScale, int groundY, int minX, int maxX)
+    private bool ChasePlayerHorizontally(Mob boss, float targetX, int ms, List<Move> moves, float speedScale, int groundY, int minX, int maxX)
     {
         float dx = targetX - boss.X;
-        if (Math.Abs(dx) < 12f) return;
+        if (Math.Abs(dx) < 12f) return false;
         float speed = Math.Max(40f, boss.Speed * speedScale);
         float step = speed * (ms / 1000f);
         boss.FacingRight = dx > 0;
         float nextX = Math.Abs(dx) <= step ? targetX : boss.X + Math.Sign(dx) * step;
-        boss.X = Math.Clamp(nextX, minX, maxX);
+        float clampedX = Math.Clamp(nextX, minX, maxX);
+        bool moved = Math.Abs(clampedX - boss.X) > 0.01f || Math.Abs(groundY - boss.Y) > 0.01f;
+        boss.X = clampedX;
         boss.Y = groundY;
-        moves.Add(new Move(boss.Uid, boss.Map, boss.X, boss.Y, boss.FacingRight));
+        if (moved) moves.Add(new Move(boss.Uid, boss.Map, boss.X, boss.Y, boss.FacingRight));
+        return moved;
     }
 
     private (int id, int map, float x, float y)? NearestLivePlayer(List<(int id, int map, float x, float y)> here, float x)

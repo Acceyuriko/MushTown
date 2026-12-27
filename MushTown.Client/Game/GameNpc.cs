@@ -148,4 +148,60 @@ public partial class MushTownGame
         _reactorClickAt = now;
         return true;
     }
+
+    private string _portalClickPn = "";
+    private double _portalClickAt = -1000;
+
+    // Clickable boss-room exit portal under the mouse (e.g. out00 on Gollux Head/Heart, hid00 returning to lobby, Return portal).
+    internal PortalItem? PortalAt(int gx, int gy)
+    {
+        if (!IsBossBattleMap(_mapSession.Id)) return null;
+        foreach (var p in _mapSession.Portals)
+        {
+            var portal = p.Portal;
+            if (!IsClickableBossExitPortal(_mapSession.Id, portal)) continue;
+            if (_mapSession.Id == GolluxData.HeadMap && !GolluxData.PortalEnabledForPhase(portal.Pn, _bossStage)) continue;
+            Rectangle rect;
+            if (portal.Frames.Count > 0 && _textures.ContainsKey(portal.Frames[p.Frame].Image))
+            {
+                var f = portal.Frames[p.Frame];
+                var tex = _textures[f.Image];
+                rect = new Rectangle(portal.X + f.Dx - _camera.X, portal.Y + f.Dy - _camera.Y, tex.Width, tex.Height);
+            }
+            else
+            {
+                // Invisible hid00 exit portals share position with the glowing Gate NPC.
+                rect = new Rectangle(portal.X - 36 - _camera.X, portal.Y - 96 - _camera.Y, 72, 96);
+            }
+            if (HitRect(rect, gx, gy)) return portal;
+        }
+        return null;
+    }
+
+    internal static bool IsClickableBossExitPortal(int mapId, PortalItem p)
+    {
+        if (p.Return) return true;
+        if (p.Pn is "hid00" or "out00" && p.Tm != PortalRules.NoTarget) return true;
+        if (mapId == GolluxData.HeadMap && p.Tm == GolluxData.HeartMap) return true;
+        if (mapId == GolluxData.HeartMap && p.Tm == GolluxData.LobbyMap) return true;
+        return false;
+    }
+
+    // Double-click (350ms window) on a boss-room exit portal triggers its official leave flow (respecting Gollux stacks >= 1).
+    internal bool PortalClick(int gx, int gy)
+    {
+        var portal = PortalAt(gx, gy);
+        if (portal == null) return false;
+        double now = TimeMs;
+        if (_portalClickPn == portal.Pn && now - _portalClickAt <= 350)
+        {
+            _portalClickPn = "";
+            _portalClickAt = -1000;
+            ActivatePortal(portal);
+            return true;
+        }
+        _portalClickPn = portal.Pn;
+        _portalClickAt = now;
+        return true;
+    }
 }

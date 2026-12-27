@@ -11,6 +11,7 @@ public sealed class BossRoomState
 
     public int LeftMs { get; set; }
     public bool Started { get; set; }
+    public bool Ended { get; set; }
     public int ReadyWaitMs { get; set; }
     public HashSet<int> ReadyPlayers { get; } = new();
     public HashSet<int> AwaitingCall { get; } = new();

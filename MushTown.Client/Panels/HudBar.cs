@@ -306,7 +306,7 @@ public partial class MushTownGame
     private (string Id, bool Grab, bool Npc) HudHover(int gx, int gy)
     {
         string id = _uiScene.Hover(gx, gy); // one tree: the topmost object by Z takes the hover (the modal blanks the rest)
-        bool npc = id == "" && _uiScene.Hovered == null && !_uiScene.ModalOpen && _talkNpc == 0 && (NpcAt(gx, gy) != null || ReactorAt(gx, gy) != null);
+        bool npc = id == "" && _uiScene.Hovered == null && !_uiScene.ModalOpen && _talkNpc == 0 && (NpcAt(gx, gy) != null || ReactorAt(gx, gy) != null || PortalAt(gx, gy) != null);
         bool grab = _uiScene.HoverButton is Slot || Grabbable(_uiScene.Hovered);
         return (id, grab, npc);
     }
@@ -372,7 +372,7 @@ public partial class MushTownGame
         if (hit == null && _talkNpc == 0 && !_uiScene.ModalOpen)
         {
             if (NpcAt(gx, gy) != null) NpcClick(gx, gy);
-            else ReactorClick(gx, gy);
+            else if (!ReactorClick(gx, gy)) PortalClick(gx, gy);
         }
     }
 

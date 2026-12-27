@@ -797,41 +797,7 @@ public partial class MushTownGame : Game
         if (_mover.Travel is { } travel)
         {
             _mover.Travel = null; // consume the press: this frame switches once
-            if (travel.Return)
-            {
-                if (Chara is { BossReturnMap: > 0 }) LeaveBoss();
-                else _mover.OnTravel(); // no saved trip: stay here and drop the portal press
-            }
-            else if (_mapSession.Id == GolluxData.LobbyMap && travel.Pn == "in01")
-            {
-                _mover.OnTravel();
-                ReseedPortalState();
-                ShowWindow(HotkeyAction.BossEnter); // official lobby script portal in01 (testGotoBigBoss) opens Boss Entry
-            }
-            else if (CraData.PortalFamily(_mapSession.Id, travel.Pn) is > 0 and var craFamily)
-            {
-                _mover.OnTravel();
-                ReseedPortalState();
-                _bossEnterWindow.OpenForFamily(craFamily);
-            }
-            else if (_mapSession.Id == CraData.VonBonMap && travel.Pn.StartsWith("Pt", StringComparison.Ordinal))
-            {
-                _mover.OnTravel();
-                ReseedPortalState();
-                TravelTo(CraData.VonBonRealmMap);
-            }
-            else if (_mapSession.Id == GolluxData.HeadMap && travel.Tm == GolluxData.HeartMap)
-            {
-                LeaveGolluxViaOut00();
-            }
-            else if (_mapSession.Id == GolluxData.HeartMap && travel.Tm == GolluxData.LobbyMap)
-            {
-                _mapSession.Local?.ClearGolluxRoom();
-                _bossRoom = null;
-                SwitchMap(travel.Tm, travel.Tn);
-                SaveChara();
-            }
-            else SwitchMap(travel.Tm, travel.Tn);
+            ActivatePortal(travel);
         }
 
         if (_mover.FellOut)
@@ -905,6 +871,57 @@ public partial class MushTownGame : Game
 
     private bool _localGolluxRewardTicket;
 
+    // Shared portal execution for Up-key entry and mouse-click boss-room exits.
+    internal void ActivatePortal(PortalItem travel)
+    {
+        if (travel.Return)
+        {
+            if (Chara is { BossReturnMap: > 0 }) LeaveBoss();
+            else _mover.OnTravel(); // no saved trip: stay here and drop the portal press
+        }
+        else if (_mapSession.Id == GolluxData.LobbyMap && travel.Pn == "in01")
+        {
+            _mover.OnTravel();
+            ReseedPortalState();
+            ShowWindow(HotkeyAction.BossEnter); // official lobby script portal in01 (testGotoBigBoss) opens Boss Entry
+        }
+        else if (CraData.PortalFamily(_mapSession.Id, travel.Pn) is > 0 and var craFamily)
+        {
+            _mover.OnTravel();
+            ReseedPortalState();
+            _bossEnterWindow.OpenForFamily(craFamily);
+        }
+        else if (_mapSession.Id == CraData.VonBonMap && travel.Pn.StartsWith("Pt", StringComparison.Ordinal))
+        {
+            _mover.OnTravel();
+            ReseedPortalState();
+            TravelTo(CraData.VonBonRealmMap);
+        }
+        else if (_mapSession.Id == GolluxData.HeadMap && travel.Tm == GolluxData.HeartMap)
+        {
+            LeaveGolluxViaOut00();
+        }
+        else if (_mapSession.Id == GolluxData.HeartMap && travel.Tm == GolluxData.LobbyMap)
+        {
+            _mapSession.Local?.ClearGolluxRoom();
+            _bossRoom = null;
+            SwitchMap(travel.Tm, travel.Tn);
+            SaveChara();
+        }
+        else SwitchMap(travel.Tm, travel.Tn);
+    }
+
+    // Shared portal predicate setup for both EnterMap and direct-to-lobby login (FinishEnterGame).
+    internal void SyncPortalPredicates(int mapId)
+    {
+        _mover.PortalAllowed = p => mapId == GolluxData.HeadMap
+            ? GolluxData.PortalEnabledForPhase(p.Pn, _bossStage)
+            : mapId != CraData.VonBonMap || !p.Pn.StartsWith("Pt", StringComparison.Ordinal) || (_bossFlags & CraData.VonBonFlagCollapse) != 0;
+        _mover.ScriptPortal = p => (mapId == GolluxData.LobbyMap && p.Pn == "in01")
+            || CraData.PortalFamily(mapId, p.Pn) != 0
+            || (mapId == CraData.VonBonMap && p.Pn.StartsWith("Pt", StringComparison.Ordinal));
+    }
+
     // The map change: the data, the art, the mobs and the peers.
     private void EnterMap(int mapId)
     {
@@ -920,12 +937,7 @@ public partial class MushTownGame : Game
         _bossPhaseLeftMs = 0;
         _bossReadySentMap = 0;
         _mapFrameDrawn = false;
-        _mover.PortalAllowed = p => _mapSession.Id == GolluxData.HeadMap
-            ? GolluxData.PortalEnabledForPhase(p.Pn, _bossStage)
-            : _mapSession.Id != CraData.VonBonMap || !p.Pn.StartsWith("Pt", StringComparison.Ordinal) || (_bossFlags & CraData.VonBonFlagCollapse) != 0;
-        _mover.ScriptPortal = p => (mapId == GolluxData.LobbyMap && p.Pn == "in01")
-            || CraData.PortalFamily(mapId, p.Pn) != 0
-            || (mapId == CraData.VonBonMap && p.Pn.StartsWith("Pt", StringComparison.Ordinal));
+        SyncPortalPredicates(mapId);
         RememberBossTrip(mapId); // before the data swaps: it reads the map the player came from
         if (_mapSession.Id == CraData.PierreMap && mapId != CraData.PierreMap) _combat.Fighter.ClearPierreHat();
         if (WindowFor(HotkeyAction.Bosses) is { } w) w.Dirty = true; // the Boss UI's inside state follows the map

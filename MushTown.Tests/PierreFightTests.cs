@@ -387,4 +387,78 @@ public class PierreFightTests
         CollectionAssert.DoesNotContain(sameTickActions, "skillAfter1", "Stage 3 must not fire in the same tick as Stage 2");
         Assert.AreEqual(CraData.PierreRedComboLockMs, fight.RedSkillAfterLeftMs);
     }
+
+    [TestMethod]
+    public void BluePierre_OnlyFiresWhileMoving_BindFreezes_AndEndedRoomPreventsRespawn()
+    {
+        var (world, fight) = CreatePierreWorld();
+        var purple = world.Lives.First(m => m.Uid == fight.SingleUid);
+        purple.Hp = 52_000_000_000L;
+        fight.ActionBusyMs = 0;
+
+        // Deterministic blue shift via TransformSinglePierre reflection helper: player stands to the RIGHT of Pierre (X=1200).
+        var rightPlayer = new List<(int id, int map, float x, float y)> { (1, CraData.PierreMap, 1200f, CraData.PierreGroundY) };
+        fight.TransformActiveLeftMs = CraData.PierreTransformDurationMs;
+        var transform = typeof(MobWorld).GetMethod("TransformSinglePierre", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)!;
+        transform.Invoke(world, new object[] { fight, purple, CraData.PierreBlueMob, rightPlayer });
+        var blue = world.Lives.First(m => m.Uid == fight.SingleUid);
+        Assert.IsTrue(blue.FacingRight, "turning blue must face the nearest player instead of keeping old facing");
+        Assert.AreEqual(CraData.PierreTransformMs, fight.BlueActionBusyMs);
+        Assert.AreEqual(0, fight.BlueFireCdMs);
+
+        // During transform busy window: no movement, no fire spawned.
+        float startX = blue.X;
+        var resBusy = world.Tick(500, rightPlayer);
+        Assert.AreEqual(startX, blue.X, "Blue must not slide during transform");
+        Assert.AreEqual(0, resBusy.Moves.Count(m => m.Uid == blue.Uid), "MobRuns must not emit duplicate Move for scripted boss");
+        Assert.AreEqual(0, world.ActiveHazardCount(CraData.PierreMap), "no fire during transform");
+
+        // Finish transform; player standing right on top (|dx| < 12) -> moved==false -> no fire.
+        fight.ActionBusyMs = 0;
+        fight.BlueActionBusyMs = 0;
+        var onTop = new List<(int id, int map, float x, float y)> { (1, CraData.PierreMap, blue.X + 4f, CraData.PierreGroundY) };
+        world.Tick(100, onTop);
+        Assert.AreEqual(0, world.ActiveHazardCount(CraData.PierreMap), "standing still must not drop fire");
+
+        // Bind Blue -> stays frozen and drops no fire even when player is far away.
+        blue.Statuses.Add(MobStatusKind.Bind, 1, 5_000);
+        float boundX = blue.X;
+        world.Tick(500, rightPlayer);
+        Assert.AreEqual(boundX, blue.X, "Bound Blue Pierre must not move");
+        Assert.AreEqual(0, world.ActiveHazardCount(CraData.PierreMap), "Bound Blue Pierre must not drop fire");
+
+        // Unbind -> moves toward rightPlayer and drops fire immediately (BlueFireCdMs was reset to 0).
+        blue.Statuses.Step(5_000);
+        var movedTick = world.Tick(200, rightPlayer);
+        Assert.IsTrue(blue.X > boundX, "Unbound Blue Pierre must chase player");
+        Assert.IsTrue(movedTick.Moves.Count(m => m.Uid == blue.Uid) == 1, "exactly one Move emitted per tick (no duplicate from MobRuns)");
+        Assert.AreEqual(1, world.ActiveHazardCount(CraData.PierreMap), "moving Blue Pierre drops first fire immediately");
+
+        // Split twins: binding Red freezes only Red; Blue keeps moving; swap is paused.
+        blue.Hp = 24_000_000_000L;
+        world.Tick(100, rightPlayer);
+        Assert.AreEqual(2, fight.Phase);
+        fight.ActionBusyMs = 0;
+        fight.RedActionBusyMs = 0;
+        fight.BlueActionBusyMs = 0;
+        fight.TransformCdMs = 0;
+        var redTwin = world.Lives.First(m => m.Uid == fight.RedUid);
+        var blueTwin = world.Lives.First(m => m.Uid == fight.BlueUid);
+        redTwin.Statuses.Add(MobStatusKind.Bind, 1, 5_000);
+        float rx = redTwin.X, bx = blueTwin.X;
+        world.Tick(300, rightPlayer);
+        Assert.AreEqual(rx, redTwin.X, "Bound Red twin must not move");
+        Assert.IsTrue(blueTwin.X > bx, "Unbound Blue twin must keep moving");
+        Assert.AreEqual(redTwin.Uid, fight.RedUid, "twin color swap must pause while a twin is bound");
+
+        // Death count hits 0 -> BossRoomState.Ended == true -> subsequent ticks must NOT respawn Pierre.
+        var room = world.JoinRoom(CraData.PierreMap, 1)!;
+        room.Deaths[1] = 0;
+        world.Tick(100, rightPlayer);
+        Assert.IsTrue(room.Ended, "wipe must mark BossRoomState.Ended");
+        Assert.IsNull(world.PierreFightOf(CraData.PierreMap));
+        world.Tick(100, rightPlayer);
+        world.Tick(100, rightPlayer);
+        Assert.IsNull(world.PierreFightOf(CraData.PierreMap), "Ended room must never respawn Pierre on subsequent ticks");
+    }
 }

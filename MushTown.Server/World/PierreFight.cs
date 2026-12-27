@@ -73,6 +73,7 @@ public sealed class PierreFight
     public int HatDropCdMs { get; set; } = CraData.PierreHatIntervalMs;
     public int ActionBusyMs { get; set; } = CraData.PierreRegenMs;
     public int RedActionBusyMs { get; set; }
+    public int BlueActionBusyMs { get; set; }
     public PendingTeleport? RedTeleport { get; set; }
     public Dictionary<int, int> BlueTouchCdMs { get; } = new();
     public List<PendingAttack> PendingAttacks { get; } = new();

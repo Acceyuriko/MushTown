@@ -21,6 +21,10 @@ public static class CraData
     public const int QueenReactor = 1058019;
     public const int VellumReactor = 1058021;
 
+    // CRA battle-map exit Gate NPCs (sit on top of hid00 portals; show client-made Leave row).
+    public static readonly int[] GateNpcs = { 9091004, 9091021, 9091023 };
+    public static bool IsGateNpc(int npcId) => npcId is 9091004 or 9091021 or 9091023;
+
     public const int VonBonTimeLimitMs = 10 * 60 * 1000;
     public const int DefaultTimeLimitMs = 20 * 60 * 1000;
 

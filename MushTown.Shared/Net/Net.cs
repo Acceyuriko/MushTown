@@ -1051,7 +1051,7 @@ public readonly record struct HazardSpawnEvent(
     int Uid, int Map, byte Kind, string ArtKey, float X, float Y, float StartY, float FallSpeed, int WarnMs, int DamagePct, int Status, int StatusMs) : IWorldEvent
 {
     byte IWorldEvent.Type => Net.HazardSpawn;
-    int IWorldEvent.Audience => 0;
+    int IWorldEvent.Audience => IWorldEvent.Everyone;
 
     public void Encode(BinaryWriter w)
     {
@@ -1077,7 +1077,7 @@ public readonly record struct HazardSpawnEvent(
 public readonly record struct HazardClearEvent(int Uid, int Map) : IWorldEvent
 {
     byte IWorldEvent.Type => Net.HazardClear;
-    int IWorldEvent.Audience => 0;
+    int IWorldEvent.Audience => IWorldEvent.Everyone;
 
     public void Encode(BinaryWriter w)
     {

@@ -510,4 +510,39 @@ public sealed class GolluxRoomTests
         Thread.Sleep(150);
         Assert.IsFalse(member.TryTakeBossCall(out var call), $"reward map must not send BossCall, got map={call.Map}");
     }
+
+    [TestMethod]
+    public void Gollux_RespectsBind_AndEndedRoomPreventsRespawn()
+    {
+        using var assets = new TempAssets();
+        AddGolluxAssets(assets);
+        var world = new MobWorld(assets.Dir);
+        world.EnterMap(Head);
+        var players = new List<(int id, int map, float x, float y)> { (1, Head, -300, 62) };
+        world.Tick(100, players);
+        var fight = world.GolluxOf(Head)!;
+        var boss = world.Lives.First(m => m.Uid == fight.BossUid);
+        boss.Statuses.Add(MobStatusKind.Bind, 1, 5_000);
+        world.Events.Take<MobActionEvent>();
+        world.Tick(1_500, players);
+        Assert.AreEqual(0, world.Events.Take<MobActionEvent>().Count(), "Bound Gollux must not start attacks");
+
+        // Bind freezes Veilstone movement too.
+        var veil = world.Lives.FirstOrDefault(m => fight.VeilstoneUids.Contains(m.Uid));
+        if (veil != null)
+        {
+            veil.Statuses.Add(MobStatusKind.Bind, 1, 5_000);
+            float vx = veil.X;
+            world.Tick(500, players);
+            Assert.AreEqual(vx, veil.X, "Bound Veilstone must not advance toward center");
+        }
+
+        // Deaths == 0 sets Ended = true and JoinRoom does not reopen Gollux fight.
+        var room = world.JoinRoom(Head, 1)!;
+        room.Deaths[1] = 0;
+        world.Tick(100, players);
+        Assert.IsTrue(room.Ended);
+        world.JoinRoom(Head, 1);
+        Assert.AreEqual(0, fight.BossUid, "Ended Gollux room must not restart Boss");
+    }
 }

@@ -930,9 +930,10 @@ public partial class MushTownGame
         // A stunned mob stays where it is, so its Moves repeat one place: two of them in a row put it to its idle, and the next Move that goes somewhere puts it back to
         // move. One Move at the same place is not enough (a mob that turns at a wall stands still for one beat and must not flash its idle).
         m.StillMoves = x == m.ToX && y == m.ToY ? m.StillMoves + 1 : 0;
-        m.MoveTo(x, y, _network.Client is { Connected: true } && m.Action is not ("attack9" or "skillAfter7") ? MobWorld.TickMs : 0); // the Zakum body comes out of its dive at once at its new place, not sliding there
         SyncBound(uid, m, LocalDotSkills(uid)); // a bind (or its end) also shows on this Move: the local world has no events for it
-        if ((m.Action != m.Idle && m.Action != "move") || m.Bound) return; // a playing action or a bind owns the pose
+        if (m.Bound || m.Action == "transform") return; // a bound or transforming boss must never slide (no moonwalk)
+        m.MoveTo(x, y, _network.Client is { Connected: true } && m.Action is not ("attack9" or "skillAfter7") ? MobWorld.TickMs : 0); // the Zakum body comes out of its dive at once at its new place, not sliding there
+        if (m.Action != m.Idle && m.Action != "move") return; // a playing action owns the pose
         m.FacingRight = facingRight;
         string? pose = m.StillMoves >= 2 && !m.Data.Flies ? m.Idle : m.StillMoves == 0 ? "move" : null; // a flyer hangs in its flight frames: its short stops must not restart them
         if (pose != null && m.Action != pose) m.SetAction(pose);

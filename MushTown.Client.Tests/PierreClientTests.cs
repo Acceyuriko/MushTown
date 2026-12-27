@@ -30,6 +30,17 @@ public class PierreClientTests
         using var doc = JsonDocument.Parse(File.ReadAllText(Path.Combine(root, "layouts", "panel-buff.json")));
         Assert.IsTrue(doc.RootElement.TryGetProperty("pierreHatUp", out var hatUp));
         Assert.AreEqual(52, hatUp.GetInt32());
+        Assert.IsTrue(doc.RootElement.TryGetProperty("petrifyPromptUp", out var promptUp));
+        Assert.IsTrue(promptUp.GetInt32() > 0);
+        foreach (string key in new[] { "petrify_key_l", "petrify_key_r" })
+        {
+            string keyJson = Path.Combine(root, "assets", "effect", $"{key}.json");
+            Assert.IsTrue(File.Exists(keyJson), $"missing assets/effect/{key}.json (run: dotnet run --project MushTown.Exporter -- cra)");
+            var kseq = JsonSerializer.Deserialize<UiFramesData>(File.ReadAllText(keyJson))!;
+            Assert.AreEqual(4, kseq.Frames.Count, $"{key}.json must have 4 official frames");
+            foreach (var f in kseq.Frames)
+                Assert.IsTrue(File.Exists(Path.Combine(root, "assets", f.Image)), $"missing {f.Image}");
+        }
     }
 
     [TestMethod]
@@ -135,5 +146,54 @@ public class PierreClientTests
         // ReactorAt skips hidden 1058017 after boss stage > 0 and skips missing textures cleanly.
         TestGame.Set(game, "_bossStage", 1);
         Assert.IsNull(game.ReactorAt(0, 0));
+    }
+
+    [TestMethod]
+    public void SyncPortalPredicates_GateLeave_ClickableExitPortal_AndNoMoonwalkOnTransformOrBind()
+    {
+        using var game = TestGame.Loaded("cra-portal-check.png", new CharaSlot { Level = 200 });
+        var mover = TestGame.Get<PlayerMover>(game, "_mover");
+
+        // Login straight into CRA lobby enables boss00..boss03 script portals.
+        game.SyncPortalPredicates(CraData.LobbyMap);
+        Assert.IsNotNull(mover.ScriptPortal);
+        Assert.IsNotNull(mover.PortalAllowed);
+        Assert.IsTrue(mover.ScriptPortal!(new PortalItem { Pn = "boss00" }));
+        Assert.IsTrue(mover.ScriptPortal!(new PortalItem { Pn = "boss01" }));
+        Assert.IsTrue(mover.ScriptPortal!(new PortalItem { Pn = "boss02" }));
+        Assert.IsTrue(mover.ScriptPortal!(new PortalItem { Pn = "boss03" }));
+        Assert.IsFalse(mover.ScriptPortal!(new PortalItem { Pn = "in01" }));
+
+        // Login straight into Gollux lobby enables in01 script portal.
+        game.SyncPortalPredicates(GolluxData.LobbyMap);
+        Assert.IsTrue(mover.ScriptPortal!(new PortalItem { Pn = "in01" }));
+        Assert.IsFalse(mover.ScriptPortal!(new PortalItem { Pn = "boss00" }));
+
+        // CRA Gate NPCs carry Leave row; ordinary NPC does not.
+        Assert.IsTrue(game.NpcHasLeave(2030010));
+        foreach (int gate in CraData.GateNpcs)
+            Assert.IsTrue(game.NpcHasLeave(gate), $"Gate NPC {gate} must have Leave row");
+        Assert.IsFalse(game.NpcHasLeave(1012100));
+
+        // Exit portal classification for boss rooms.
+        Assert.IsTrue(MushTownGame.IsClickableBossExitPortal(CraData.PierreMap, new PortalItem { Pn = "hid00", Tm = CraData.LobbyMap }));
+        Assert.IsTrue(MushTownGame.IsClickableBossExitPortal(GolluxData.HeadMap, new PortalItem { Pn = "out00", Tm = GolluxData.HeartMap }));
+        Assert.IsTrue(MushTownGame.IsClickableBossExitPortal(GolluxData.HeartMap, new PortalItem { Pn = "out00", Tm = GolluxData.LobbyMap }));
+        Assert.IsTrue(MushTownGame.IsClickableBossExitPortal(CraData.VonBonMap, new PortalItem { Pn = "ret", Return = true }));
+        Assert.IsFalse(MushTownGame.IsClickableBossExitPortal(CraData.VonBonMap, new PortalItem { Pn = "Pt01", Tm = PortalRules.NoTarget }));
+
+        // ApplyMove must not slide (moonwalk) during transform or Bind.
+        var spawn = typeof(MushTownGame).GetMethod("ApplySpawnFull", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)!;
+        var move = typeof(MushTownGame).GetMethod("ApplyMove", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)!;
+        var mobs = TestGame.Get<Dictionary<int, MobArt>>(game, "_mobs");
+        spawn.Invoke(game, new object[] { 201, CraData.PierreBlueMob, 600f, 551f, 80_000_000_000L, 60_000_000_000L, false, "transform", 0 });
+        move.Invoke(game, new object[] { 201, 750f, 551f, true });
+        Assert.AreEqual(600f, mobs[201].ToX, "transforming Blue Pierre must not slide");
+        mobs[201].SetAction("move");
+        var mobDots = TestGame.Get<Dictionary<int, List<int>>>(game, "_mobDots");
+        mobDots[201] = new List<int> { 400001008 }; // Erda Nova bind skill (just like real MobDotEvent)
+        mobs[201].SetBound(true);
+        move.Invoke(game, new object[] { 201, 900f, 551f, true });
+        Assert.AreEqual(600f, mobs[201].ToX, "bound Blue Pierre must not slide");
     }
 }

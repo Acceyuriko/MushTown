@@ -442,9 +442,15 @@ public sealed partial class MobWorld
             _hurts.Add(new Hurt(p.id, m.Uid, m.MobId, m.Map, m.BodyDamage));
             break; // one victim per tick per mob
         }
-        if (_onMap.Contains(m.Map))
+        if (_onMap.Contains(m.Map) && !IsScriptedBossMob(m))
             _moves.Add(new Move(m.Uid, m.Map, m.X, m.Y, m.FacingRight));
     }
+
+    // Scripted Boss AI (Pierre, Von Bon, Gollux) owns and broadcasts its own moves; skip MobRuns duplicate Move.
+    private bool IsScriptedBossMob(Mob m) =>
+        (_pierreFights.TryGetValue(m.Map, out var pf) && pf.IsBossUid(m.Uid))
+        || (_vonBonFights.TryGetValue(RoomKey(m.Map), out var vb) && (vb.BossUid == m.Uid || vb.SoulUid == m.Uid))
+        || (_golluxFights.TryGetValue(m.Map, out var gf) && (gf.BossUid == m.Uid || gf.VeilstoneUids.Contains(m.Uid)));
 
     // A summon whose time is over goes (its pool has the same time and ended in the zones step before).
     private void SummonEnds(LiveSummon s)
@@ -990,6 +996,10 @@ public sealed partial class MobWorld
             else if (map == CraData.PierreMap && _maps.IsSpawned(map) && !_pierreFights.ContainsKey(CraData.PierreMap))
                 StartPierreFight(CraData.PierreMap);
         }
+        else if (room.Ended)
+        {
+            // Room already wiped or cleared: never respawn bosses while corpses/players wait to exit.
+        }
         else if (map == GolluxData.HeadMap && !_golluxFights.ContainsKey(GolluxData.HeadMap))
         {
             room.ReadyWaitMs = 0;
@@ -1125,6 +1135,7 @@ public sealed partial class MobWorld
 
     private void EndGolluxFight(GolluxFight g, bool failed)
     {
+        if (_rooms.TryGetValue(g.Map, out var room)) room.Ended = true;
         ClearHazards(g.Map);
         if (failed) g.Fail();
         ClearGolluxVeilstones(g);
@@ -1174,46 +1185,55 @@ public sealed partial class MobWorld
         if (g.Phase == 1 && _golluxJawAis.TryGetValue(g.Map, out var jawAi))
         {
             var boss = LiveByUid(g.BossUid);
-            var res = jawAi.Tick(g.Map, g.BossUid, GolluxData.BossX, GolluxData.BossY, ms, here, bossAlive: boss != null,
-                isImmune: id => Players.IsDead(id) || Players.IsInvincible(id));
-            if (res.StartedAction is { } act) Events.Raise(act);
-            foreach (var h in res.Hits) Events.Raise(h);
-            if (res.HealPct > 0 && boss != null)
+            if (boss?.Statuses.Has(MobStatusKind.Bind) != true)
             {
-                long heal = boss.MaxHp * res.HealPct / 100;
-                boss.Hp = Math.Min(boss.MaxHp, boss.Hp + heal);
-                strikes.Add((new Hit(boss.Uid, boss.Map, 0, boss.Hp, 0, 0, boss.MobId, false, Settle: true, MpGain: 0, Dot: true), -1));
+                var res = jawAi.Tick(g.Map, g.BossUid, GolluxData.BossX, GolluxData.BossY, ms, here, bossAlive: boss != null,
+                    isImmune: id => Players.IsDead(id) || Players.IsInvincible(id));
+                if (res.StartedAction is { } act) Events.Raise(act);
+                foreach (var h in res.Hits) Events.Raise(h);
+                if (res.HealPct > 0 && boss != null)
+                {
+                    long heal = boss.MaxHp * res.HealPct / 100;
+                    boss.Hp = Math.Min(boss.MaxHp, boss.Hp + heal);
+                    strikes.Add((new Hit(boss.Uid, boss.Map, 0, boss.Hp, 0, 0, boss.MobId, false, Settle: true, MpGain: 0, Dot: true), -1));
+                }
             }
         }
         // P2 Eyes (9390601) full WZ attack/skill kit (shockwave, Poison Gas FSM, ground explosions, ground shaker, upper/lower hands, 145/26 Reflect, 171/7 3s bomb).
         else if (g.Phase == 2 && _golluxEyeAis.TryGetValue(g.Map, out var eyeAi))
         {
             var boss = LiveByUid(g.BossUid);
-            bool hadReflect = boss?.Statuses.Has(MobStatusKind.Reflect) == true;
-            var res = eyeAi.Tick(g.Map, g.BossUid, GolluxData.BossX, GolluxData.BossY, boss?.Hp ?? 0, boss?.MaxHp ?? 0, ms, here,
-                bossAlive: boss != null, isImmune: id => Players.IsDead(id) || Players.IsInvincible(id));
-            if (res.ReflectActivated && boss != null)
-                boss.Statuses.Add(MobStatusKind.Reflect, GolluxData.ReflectDamagePct, GolluxData.ReflectDurationMs);
-            if (boss != null && hadReflect != boss.Statuses.Has(MobStatusKind.Reflect))
-                Events.Raise(RoomState(g.Map));
-            if (res.StartedAction is { } act) Events.Raise(act);
-            foreach (var w in res.Warnings) Events.Raise(w);
-            foreach (var b in res.Bombs) Events.Raise(b);
-            foreach (var h in res.Hits) Events.Raise(h);
+            if (boss?.Statuses.Has(MobStatusKind.Bind) != true)
+            {
+                bool hadReflect = boss?.Statuses.Has(MobStatusKind.Reflect) == true;
+                var res = eyeAi.Tick(g.Map, g.BossUid, GolluxData.BossX, GolluxData.BossY, boss?.Hp ?? 0, boss?.MaxHp ?? 0, ms, here,
+                    bossAlive: boss != null, isImmune: id => Players.IsDead(id) || Players.IsInvincible(id));
+                if (res.ReflectActivated && boss != null)
+                    boss.Statuses.Add(MobStatusKind.Reflect, GolluxData.ReflectDamagePct, GolluxData.ReflectDurationMs);
+                if (boss != null && hadReflect != boss.Statuses.Has(MobStatusKind.Reflect))
+                    Events.Raise(RoomState(g.Map));
+                if (res.StartedAction is { } act) Events.Raise(act);
+                foreach (var w in res.Warnings) Events.Raise(w);
+                foreach (var b in res.Bombs) Events.Raise(b);
+                foreach (var h in res.Hits) Events.Raise(h);
+            }
         }
         // P3 Jewel (9390602) full WZ attack/skill kit (weak shockwave PADamage=8500, 142/8 HARDSKIN at HP <= 10%).
         else if (g.Phase == 3 && _golluxJewelAis.TryGetValue(g.Map, out var jewelAi))
         {
             var boss = LiveByUid(g.BossUid);
-            bool hadHardSkin = boss?.Statuses.Has(MobStatusKind.HardSkin) == true;
-            var res = jewelAi.Tick(g.Map, g.BossUid, GolluxData.BossX, GolluxData.BossY, boss?.Hp ?? 0, boss?.MaxHp ?? 0, ms, here,
-                bossAlive: boss != null, hadHardSkin: hadHardSkin);
-            if (res.HardSkinActivated && boss != null)
-                boss.Statuses.Add(MobStatusKind.HardSkin, GolluxData.HardSkinNonCritFactor, GolluxData.HardSkinDurationMs);
-            if (boss != null && hadHardSkin != boss.Statuses.Has(MobStatusKind.HardSkin))
-                Events.Raise(RoomState(g.Map));
-            if (res.StartedAction is { } act) Events.Raise(act);
-            foreach (var h in res.Hits) Events.Raise(h);
+            if (boss?.Statuses.Has(MobStatusKind.Bind) != true)
+            {
+                bool hadHardSkin = boss?.Statuses.Has(MobStatusKind.HardSkin) == true;
+                var res = jewelAi.Tick(g.Map, g.BossUid, GolluxData.BossX, GolluxData.BossY, boss?.Hp ?? 0, boss?.MaxHp ?? 0, ms, here,
+                    bossAlive: boss != null, hadHardSkin: hadHardSkin);
+                if (res.HardSkinActivated && boss != null)
+                    boss.Statuses.Add(MobStatusKind.HardSkin, GolluxData.HardSkinNonCritFactor, GolluxData.HardSkinDurationMs);
+                if (boss != null && hadHardSkin != boss.Statuses.Has(MobStatusKind.HardSkin))
+                    Events.Raise(RoomState(g.Map));
+                if (res.StartedAction is { } act) Events.Raise(act);
+                foreach (var h in res.Hits) Events.Raise(h);
+            }
         }
 
         // Spawn Corrupted Veilstone Gamma (9390622) on alternating sides toward x=0.
@@ -1231,6 +1251,7 @@ public sealed partial class MobWorld
         {
             var v = LiveByUid(uid);
             if (v == null) { g.VeilstoneUids.Remove(uid); continue; }
+            if (v.Statuses.Has(MobStatusKind.Bind)) continue;
             float step = Math.Max(1f, v.Speed) * (ms / 1000f);
             int dir = v.X < 0 ? 1 : -1;
             v.FacingRight = dir > 0;
@@ -1274,6 +1295,7 @@ public sealed partial class MobWorld
             var battleHere = players.Where(p => p.map == map).ToList();
             if (here.Count == 0 || here.All(p => room.Deaths.GetValueOrDefault(p.id, BossRoomState.StartDeaths) == 0))
             {
+                if (here.Count > 0) room.Ended = true;
                 StopFight(map); // true too for an empty room
                 if (_golluxFights.TryGetValue(map, out var emptyG) && here.Count > 0)
                     EndGolluxFight(emptyG, failed: true);
@@ -1358,6 +1380,7 @@ public sealed partial class MobWorld
     // Stage 0 is told, the side platforms go down, and the fight's arms, regens, statues, flame and wall go. The body is the caller's.
     private void EndFight(BossFight fight)
     {
+        if (_rooms.TryGetValue(fight.Map, out var room)) room.Ended = true;
         ClearHazards(fight.Map);
         _bossFights.Remove(fight.Map);
         Events.Raise(new BossStateEvent(fight.Map, fight.MobId, 0));
@@ -2172,7 +2195,7 @@ public sealed partial class MobWorld
                 else
                 {
                     ClearGolluxVeilstones(g);
-                    if (_rooms.TryGetValue(m.Map, out var room)) room.LeftMs = BossRoomState.ClearedMs;
+                    if (_rooms.TryGetValue(m.Map, out var room)) { room.LeftMs = BossRoomState.ClearedMs; room.Ended = true; }
                     Events.Raise(RoomState(m.Map));
                     // P3 Jewel cleared: send players in Heart/Head directly to the reward map 863010700 (using each player's current map).
                     var recipients = _tickPlayers.Where(p => p.map is GolluxData.HeartMap or GolluxData.HeadMap)
@@ -2206,7 +2229,7 @@ public sealed partial class MobWorld
             {
                 ClearHazards(m.Map);
                 pf.Clear();
-                if (_rooms.TryGetValue(m.Map, out var proom)) proom.LeftMs = BossRoomState.ClearedMs;
+                if (_rooms.TryGetValue(m.Map, out var proom)) { proom.LeftMs = BossRoomState.ClearedMs; proom.Ended = true; }
                 Events.Raise(new BossStateEvent(m.Map, 0, 0));
                 _pierreFights.Remove(m.Map);
                 return;

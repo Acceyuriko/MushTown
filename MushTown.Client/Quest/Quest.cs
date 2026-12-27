@@ -367,8 +367,8 @@ public partial class MushTownGame
     // A keeper is an NPC with a stock file (shops/{npc}.json).
     internal bool NpcHasShop(int npc) => _shops.ContainsKey(npc);
 
-    // Amon's talk has the client-made Leave row (WZ has his lines only, no menu text).
-    internal bool NpcHasLeave(int npc) => npc == AmonNpc;
+    // Amon (Zakum) and CRA Gate NPCs (9091004/9091021/9091023) carry the client-made Leave row.
+    internal bool NpcHasLeave(int npc) => npc == AmonNpc || CraData.IsGateNpc(npc);
 
     // Talk entry -> shop panel: talk closes, the shop opens on top. The
     // stock snapshots here: talk state clears, so the panel cannot re-ask.

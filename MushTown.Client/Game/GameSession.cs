@@ -154,6 +154,7 @@ public partial class MushTownGame
         _mapSession.StopLocal(); _localCashDrops.Clear(); ClearMobs(); ClearDrops(); DropNumbers(); DropFx(); _combat.Fighter.Reset(); _combat.HiddenSummons.Clear(); _combat.Hurt.Clear(); // net: the server pushes mobs
         var kb = _readKeyboard(); // menu trips don't track game keys: seed edges from live state
         _hud.Input.Seed(kb);
+        SyncPortalPredicates(_mapSession.Id); // login straight into a boss lobby must enable script portals before Reseed
         ReseedPortalState(); // the arrival spot, not the old one
         RefreshStats(); // a new character's FullPool must be real before the first frame draws (Update only clamps one frame later)
         ClampPoolsToMax();

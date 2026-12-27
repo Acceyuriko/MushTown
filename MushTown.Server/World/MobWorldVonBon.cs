@@ -12,7 +12,8 @@ public sealed partial class MobWorld
     // Triggered by double-clicking a clickable Reactor (e.g. Von Bon 1058017; reusable for Queen 1058019 / Vellum 1058021).
     public bool TryClickReactor(int map, int reactorId)
     {
-        if (map == CraData.VonBonMap && reactorId == CraData.VonBonReactor && !_vonBonFights.ContainsKey(map))
+        if (map == CraData.VonBonMap && reactorId == CraData.VonBonReactor && !_vonBonFights.ContainsKey(map)
+            && !(_rooms.TryGetValue(map, out var r) && r.Ended))
         {
             StartVonBonFight(map);
             return true;
@@ -24,6 +25,7 @@ public sealed partial class MobWorld
     public bool TryTriggerVonBonReactor(int map, float x, float y)
     {
         if (map != CraData.VonBonMap || _vonBonFights.ContainsKey(map)) return false;
+        if (_rooms.TryGetValue(map, out var r) && r.Ended) return false;
         if (Math.Abs(x - CraData.VonBonReactorX) > CraData.VonBonReactorTriggerRange) return false;
         if (Math.Abs(y - CraData.VonBonReactorY) > 160) return false;
         StartVonBonFight(map);
@@ -72,6 +74,7 @@ public sealed partial class MobWorld
 
     private void EndVonBonFight(VonBonFight vb, bool failed)
     {
+        if (_rooms.TryGetValue(vb.Map, out var room)) room.Ended = true;
         ClearVonBonOrbsAndShadows(vb);
         ClearHazards(vb.Map); // clearAtomOnDead=1: removes clocks, cracks, collapse
         ClearHazards(CraData.VonBonRealmMap);
@@ -208,11 +211,15 @@ public sealed partial class MobWorld
             return;
         }
 
-        // Tick active horizontal energy orbs (attack2).
+        // Tick active horizontal energy orbs (attack2) even while boss is bound.
         TickVonBonOrbs(vb, ms, arenaHere);
         // Tick shadow teleport return marks (184/1).
         TickVonBonShadows(vb, ms, arenaHere);
-        // Tick delayed melee/stomp hits.
+
+        // Erda Nova (Bind) pauses Von Bon's pending attacks, tornado, clocks, skills, and movement.
+        if (boss.Statuses.Has(MobStatusKind.Bind)) return;
+
+        // Tick delayed melee/stomp/orb casts.
         TickVonBonPendingAttacks(vb, ms, arenaHere);
 
         // Phase 4 (<=11%): falling 3-color clocks (ObtacleAtom 22/23/24) only while someone is in the main arena.
@@ -371,6 +378,7 @@ public sealed partial class MobWorld
 
     private void TickVonBonSoul(VonBonFight vb, Mob soul, int ms, List<(int id, int map, float x, float y)> realmHere, List<Move> moves)
     {
+        if (soul.Statuses.Has(MobStatusKind.Bind)) return;
         var target = NearestLivePlayer(realmHere, soul.X);
         if (target is not { } pl) return;
         float dx = pl.x - soul.X;
