@@ -64,7 +64,7 @@ public partial class MushTownGame
                 if (_golluxBombLeftMs > 0f) onCharDraws.Add(() => DrawGolluxBombIcon(centerX, feetY));
             }
             if (chara != null)
-                labels.Add(() => DrawName(centerX - _camera.X, feetY + NameDown - _camera.Y, _charaPlate.Name, _charaPlate.Plate));
+                labels.Add(() => DrawName(centerX - _camera.X, feetY + NameDown - _camera.Y, _charaPlate.Name, _charaPlate.Plate, chara.WornIds()));
         }
         ));
         foreach (var r in _remotes.Values.OrderBy(r => r.Id)) // peers draw their synced look, or the plain body until it arrives
@@ -109,7 +109,7 @@ public partial class MushTownGame
                 if (hpPct >= 0)
                     labels.Add(() => DrawPartyHeadHp(centerX - _camera.X, ry - _camera.Y, hpPct));
                 if (plate.HasName)
-                    labels.Add(() => DrawName(centerX - _camera.X, ry + NameDown - _camera.Y, plate.Name, plate.Plate));
+                    labels.Add(() => DrawName(centerX - _camera.X, ry + NameDown - _camera.Y, plate.Name, plate.Plate, r.Equips));
             }
             ));
         }

@@ -864,6 +864,9 @@ public sealed class ItemData
         yield return new(StatKey.MAX_HP, StatValueType.PERCENT, gear.Sum(d => d.MaxHpPct), StatSource.Equipment);
         yield return new(StatKey.MAX_MP, StatValueType.PERCENT, gear.Sum(d => d.MaxMpPct), StatSource.Equipment);
         yield return new(StatKey.BOSS_PCT, StatValueType.FLAT, gear.Sum(d => d.BossPct), StatSource.Equipment);
+        foreach (var d in gear)
+            if (d.IedPct > 0)
+                yield return new(StatKey.IED_PCT, StatValueType.MULTIPLIER, 1.0 - d.IedPct / 100.0, StatSource.Equipment);
         yield return new(StatKey.DEF, StatValueType.FLAT, gear.Sum(d => d.Def), StatSource.Equipment);
         yield return new(StatKey.ATT, StatValueType.FLAT, gear.Sum(d => d.Atk), StatSource.Equipment);
         yield return new(StatKey.MATT, StatValueType.FLAT, gear.Sum(d => d.Mad), StatSource.Equipment);
@@ -918,7 +921,11 @@ public sealed class ItemData
     public int MaxMpPct { get; set; } // WZ incMMPr
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
     public int BossPct { get; set; } // WZ bdR: boss damage points
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public int IedPct { get; set; } // WZ imdR: ignore enemy defense points (multiplicative per piece)
     public int NameTag { get; set; } // WZ info/nameTag: UI NameTag.img node (0 = plain black box)
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public int MedalTag { get; set; } // WZ info/medalTag: UI NameTag.img/medal node (0 = none)
     public int ChatBalloon { get; set; } // WZ info/chatBalloon: the style of the speech balloon (0 = the plain one)
     public bool HasArt { get; set; } // the exporter wrote doll frames for this equip (rings carry none)
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]

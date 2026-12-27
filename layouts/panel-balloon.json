@@ -23,5 +23,7 @@
   "npcSayGapMinMs": 3000,
   "npcSayGapMaxMs": 5000,
   "npcSayLifeMinMs": 8000,
-  "npcSayLifeMaxMs": 20000
+  "npcSayLifeMaxMs": 20000,
+  "medalTagGap": 22,
+  "medalBaseOy": 4
 }

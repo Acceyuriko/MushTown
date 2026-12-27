@@ -17,6 +17,8 @@ public static partial class Export
         1003798, 1042255, 1062166, 1372177, 1382208,
         1003715, 1003716, 1003717, 1003718, 1003719, 1003720, 1003721, 1003722,
     };
+    // Whitelisted medals for T-20261227160004 (existing 1140002/1142100 + representative boss medals incl. 1142922 imdR=10).
+    private static readonly int[] MedalEquipIds = { 1140002, 1142100, 1142500, 1142922 };
 
     // Gollux accessories (Cracked, Solid, Reinforced, Superior): exported as icon-only gear defs (Ri/Pe/Ae/Be).
     private static readonly int[] GolluxItemIds =
@@ -1316,6 +1318,8 @@ public static partial class Export
         // The rest of the starter pieces of T-20261208115323: the medal, the secondary weapon (a shield, so it has doll art)
         // and the badge. The medal's price node says 0 (a free piece: a price of 0 passes, a missing price node does not).
         new GearRow(@"Accessory\01142100.img", null, false),
+        new GearRow(@"Accessory\01142500.img", null, false),
+        new GearRow(@"Accessory\01142922.img", null, false),
         new GearRow(@"Shield\01092089.img", null, true),
         new GearRow(@"Accessory\01182306.img", null, false),
         // The Red Beryl Totem Set of T-20261208121122, icon-only: the three totems a new character wears (the totem window).
@@ -1868,6 +1872,7 @@ public static partial class Export
                 MaxHpPct = Int(info, "incMHPr"),
                 MaxMpPct = Int(info, "incMMPr"),
                 BossPct = Int(info, "bdR"),
+                IedPct = Int(info, "imdR"),
                 Arc = Int(info, "incARC"),
                 Aut = Int(info, "incAUT"),
                 Price = price ?? 0, // PriceMissing below stops a missing node
@@ -1875,6 +1880,7 @@ public static partial class Export
                 FixedPotential = Int(info, "fixedPotential") != 0,
                 ReqLevel = Int(info, "reqLevel"),
                 NameTag = tag,
+                MedalTag = Int(info, "medalTag"),
                 ChatBalloon = Int(info, "chatBalloon"),
                 HasArt = row.art,
                 Cash = Int(info, "cash") != 0,

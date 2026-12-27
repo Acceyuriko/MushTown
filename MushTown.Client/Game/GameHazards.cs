@@ -652,4 +652,39 @@ public partial class MushTownGame
             _shot.Hover = (box.X + box.Width / 2, box.Y + box.Height / 2);
         }
     }
+
+    private void PoseMedalShot()
+    {
+        if (_shot.Path == null) return;
+        string name = Path.GetFileNameWithoutExtension(_shot.Path);
+        if (!name.StartsWith("medal-", StringComparison.Ordinal)) return;
+        if (_save?.Slots[_slot] is not { } chara) return;
+        chara.Gear ??= new List<EquipPiece>();
+        chara.Gear.RemoveAll(p => _items.TryGetValue(p.ItemId, out var d) && d.Slot == "Me");
+        if (_screen == Screen.Chars)
+        {
+            chara.Gear.Add(chara.NewPiece(1142100)); // Maple Lover (medalTag=34)
+            return;
+        }
+        int localMedal = name.Contains("ied", StringComparison.Ordinal) ? 1142922 : 1142100;
+        chara.Gear.Add(chara.NewPiece(localMedal));
+        if (name.Contains("peer", StringComparison.Ordinal))
+        {
+            // Spawn a remote teammate wearing a different medal (1142500 / tag 367) via the real AppearanceEvent + RemoteEvent path.
+            _names[99] = new NameEvent(99, "mate", 0);
+            var peerLook = new AppearanceEvent(99, chara.Skin, chara.Hair, chara.Face, Array.Empty<int>(), new[] { 1142500 });
+            _appearances[99] = peerLook;
+            SubmitPeerLook(peerLook);
+            ApplyRemote(new RemoteEvent(false, 99, _mapSession.Id, _mover.X + 180, _mover.Y, Net.ActStand, 0, false));
+            AddLookTextures(chara.Skin, new List<int> { 1142500 }, new List<int>(), chara.Hair, chara.Face, new[] { "stand1" });
+        }
+        if (name.Contains("ied", StringComparison.Ordinal))
+        {
+            var equip = (EquipWindow)WindowFor(HotkeyAction.Equip)!;
+            equip.Pos = new Microsoft.Xna.Framework.Point(120, 110);
+            ShowWindow(HotkeyAction.Equip);
+            var box = equip.SlotBoxScreen("medal");
+            _shot.Hover = (box.X + box.Width / 2, box.Y + box.Height / 2);
+        }
+    }
 }

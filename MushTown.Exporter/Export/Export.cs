@@ -18,6 +18,20 @@ public static partial class Export
     public static bool RunMedals(string outDir) =>
         ExportHonorMedals(WzRoot.LoadCategory(ExporterPaths.DataDir, "Item"), WzRoot.LoadCategory(ExporterPaths.DataDir, "String"), outDir);
 
+    // Medal equips (medalTag + imdR) and UI/NameTag.img/medal/* 3-slice plates (T-20261227160004).
+    public static bool RunMedalTags(string outDir)
+    {
+        var baseRoot = WzRoot.LoadBase(ExporterPaths.DataDir, packs: true);
+        var chara = WzRoot.LoadCategory(ExporterPaths.DataDir, "Character");
+        var str = WzRoot.LoadCategory(ExporterPaths.DataDir, "String");
+        var effect = WzRoot.LoadCategory(ExporterPaths.DataDir, "Effect");
+        var ui = WzRoot.LoadCategory(ExporterPaths.DataDir, "UI");
+        var saved = new HashSet<string>();
+        var equips = ReadEquips(chara, str, baseRoot, effect, new HashSet<int>(MedalEquipIds));
+        if (equips == null || !WriteEquips(equips, chara, outDir, saved)) return false;
+        return ExportMedalTags(ui, equips.Select(e => e.Data.MedalTag), outDir);
+    }
+
     // Chaos Root Abyss data & art only (C1): lobby 105200000, 5 battle/realm maps
     // (105200510/520/610/710/810), 14 mobs (reading finalmaxHP + attack chains/balls/warnings),
     // 3 reactors (1058017/19/21), Bgm29 + Mob SFX, MobSkills, and bossenter_mob_4..7.png.
@@ -412,7 +426,7 @@ public static partial class Export
             Environment.ExitCode = 1;
             return;
         }
-        if (!ExportNameTag(ui, outDir))
+        if (!ExportNameTag(ui, outDir) || !ExportMedalTags(ui, equips.Select(e => e.Data.MedalTag), outDir))
         {
             Environment.ExitCode = 1;
             return;

@@ -52,7 +52,7 @@ public static class EquipStatRows
         }
         if (item.MaxHpPct != 0) rows.Add(new StatRow(Name(StatKey.MAX_HP), true, item.MaxHpPct, 0, 0));
         if (item.MaxMpPct != 0) rows.Add(new StatRow(Name(StatKey.MAX_MP), true, item.MaxMpPct, 0, 0));
-        foreach (var (key, own) in new[] { (StatKey.BOSS_PCT, item.BossPct), (StatKey.DAMAGE_PCT, 0) })
+        foreach (var (key, own) in new[] { (StatKey.BOSS_PCT, item.BossPct), (StatKey.IED_PCT, item.IedPct), (StatKey.DAMAGE_PCT, 0) })
             if (own != 0 || flame.GetValueOrDefault(key) != 0) rows.Add(new StatRow(Name(key), true, own, 0, flame.GetValueOrDefault(key)));
         foreach (var (key, value) in pctFlame)
             rows.Add(new StatRow(EnhanceText.Name(key), true, 0, 0, value));

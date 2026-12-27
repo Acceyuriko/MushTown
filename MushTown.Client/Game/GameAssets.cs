@@ -270,6 +270,7 @@ public partial class MushTownGame
             _portal.Frame = portalPose;
             _motes.Frame = motesPose; // the mid-cycle flash frame would white out the shot
             _walkFrame = Math.Min(1, Delays("walk1", _save!.Slots[_slot]?.Skin ?? 0).Count - 1);
+            PoseMedalShot();
         }
         LoadTexture("ui/cursor.png"); // outside UiFiles (that table is plain pngs; the cursor ships origin jsons too)
         _cursorHot = LoadJson<CursorData>(Path.Combine(_assetsDir, "ui", "cursor.json"));

@@ -317,42 +317,55 @@ public static partial class Export
     private static string Text(Wz_Node node, string key) =>
         node.Nodes[key]?.Value as string ?? throw new InvalidDataException($"{node.FullPath}/{key}: no text");
 
-    // Name tag plates: 3 slices + origins + name color per node.
+    // Name tag plates: 3 slices + origins + name color per node (shared by rings and medals).
     private static bool ExportNameTag(WzRoot ui, string outDir)
     {
         foreach (int node in NameTagNodes)
+            if (!ExportTagNode(ui, $"NameTag.img/{node}", $"ring{node}", outDir))
+                return false;
+        return true;
+    }
+
+    // Medal name tag plates: UI/NameTag.img/medal/<medalTag>, derived automatically from exported Me items.
+    private static bool ExportMedalTags(WzRoot ui, IEnumerable<int> medalTags, string outDir)
+    {
+        foreach (int node in medalTags.Where(t => t != 0).Distinct().OrderBy(t => t))
+            if (!ExportTagNode(ui, $"NameTag.img/medal/{node}", $"medal{node}", outDir))
+                return false;
+        return true;
+    }
+
+    private static bool ExportTagNode(WzRoot ui, string tag, string fileStem, string outDir)
+    {
+        if (!UiPng.TryRead(ui, "UI", $"{tag}/w", out var w, out var wO)
+            || !UiPng.TryRead(ui, "UI", $"{tag}/c", out var c, out var cO)
+            || !UiPng.TryRead(ui, "UI", $"{tag}/e", out var e, out var eO))
+            return false;
+        if (wO == null || cO == null || eO == null)
         {
-            string tag = $"NameTag.img/{node}";
-            if (!UiPng.TryRead(ui, "UI", $"{tag}/w", out var w, out var wO)
-                || !UiPng.TryRead(ui, "UI", $"{tag}/c", out var c, out var cO)
-                || !UiPng.TryRead(ui, "UI", $"{tag}/e", out var e, out var eO))
-                return false;
-            if (wO == null || cO == null || eO == null)
-            {
-                Console.WriteLine($"{tag}: a slice has no origin");
-                return false;
-            }
-            int clr = Int(ui.Find(tag), "clr", int.MinValue);
-            if (clr == int.MinValue)
-            {
-                Console.WriteLine($"{tag}: no clr");
-                return false;
-            }
-            WzNodeUtil.SavePng(w, Path.Combine(outDir, "ui", "tag", $"ring{node}_w.png"));
-            WzNodeUtil.SavePng(c, Path.Combine(outDir, "ui", "tag", $"ring{node}_c.png"));
-            WzNodeUtil.SavePng(e, Path.Combine(outDir, "ui", "tag", $"ring{node}_e.png"));
-            WriteJson(Path.Combine(outDir, "ui", "tag", $"ring{node}.json"), new NameTagData
-            {
-                Clr = clr,
-                WOx = wO.X,
-                WOy = wO.Y,
-                COx = cO.X,
-                COy = cO.Y,
-                EOx = eO.X,
-                EOy = eO.Y,
-            });
-            Console.WriteLine($"nametag {node}: {w.Width}x{w.Height}/{c.Width}x{c.Height}/{e.Width}x{e.Height} clr={clr}");
+            Console.WriteLine($"{tag}: a slice has no origin");
+            return false;
         }
+        int clr = Int(ui.Find(tag), "clr", int.MinValue);
+        if (clr == int.MinValue)
+        {
+            Console.WriteLine($"{tag}: no clr");
+            return false;
+        }
+        WzNodeUtil.SavePng(w, Path.Combine(outDir, "ui", "tag", $"{fileStem}_w.png"));
+        WzNodeUtil.SavePng(c, Path.Combine(outDir, "ui", "tag", $"{fileStem}_c.png"));
+        WzNodeUtil.SavePng(e, Path.Combine(outDir, "ui", "tag", $"{fileStem}_e.png"));
+        WriteJson(Path.Combine(outDir, "ui", "tag", $"{fileStem}.json"), new NameTagData
+        {
+            Clr = clr,
+            WOx = wO.X,
+            WOy = wO.Y,
+            COx = cO.X,
+            COy = cO.Y,
+            EOx = eO.X,
+            EOy = eO.Y,
+        });
+        Console.WriteLine($"nametag {fileStem}: {w.Width}x{w.Height}/{c.Width}x{c.Height}/{e.Width}x{e.Height} clr={clr}");
         return true;
     }
 
