@@ -2253,6 +2253,7 @@ public sealed partial class MobWorld
             }
             if (pf.Phase == 3 && pf.SingleUid == m.Uid)
             {
+                DropKill(m, rng, attacker, build);
                 ClearHazards(m.Map);
                 pf.Clear();
                 if (_rooms.TryGetValue(m.Map, out var proom)) { proom.LeftMs = BossRoomState.ClearedMs; proom.Ended = true; }
@@ -2281,8 +2282,9 @@ public sealed partial class MobWorld
             }
             if (vb.BossUid == m.Uid)
             {
+                DropKill(m, rng, attacker, build);
                 EndVonBonFight(vb, failed: false);
-                if (_rooms.TryGetValue(vb.Map, out var vroom)) vroom.LeftMs = BossRoomState.ClearedMs;
+                if (_rooms.TryGetValue(vb.Map, out var vroom)) { vroom.LeftMs = BossRoomState.ClearedMs; vroom.Ended = true; }
                 return;
             }
         }
@@ -2300,6 +2302,7 @@ public sealed partial class MobWorld
             }
             if (qf.Phase == 2 && qf.BossUid == m.Uid)
             {
+                DropKill(m, rng, attacker, build);
                 ClearQueenHearts(qf);
                 ClearQueenMirror(qf);
                 ClearQueenBlackHoles(qf);
@@ -2316,6 +2319,7 @@ public sealed partial class MobWorld
         {
             if (vf.BossUid == m.Uid)
             {
+                DropKill(m, rng, attacker, build);
                 if (_rooms.TryGetValue(m.Map, out var vroom)) { vroom.LeftMs = BossRoomState.ClearedMs; vroom.Ended = true; }
                 EndVellumFight(vf, failed: false);
                 return;

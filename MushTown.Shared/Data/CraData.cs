@@ -244,6 +244,52 @@ public static class CraData
     public const int VellumDeepBreathCdMs = 60_000;
     public const int VellumDeepBreathDelayMs = 6_000;
 
+    // CRA-C7: Piece double-click exchange (2434584..2434587) & Heroic crystal sell prices (4001928).
+    public const int PieceTime = 2434584;        // 5x -> Top 1042255
+    public const int PieceMockery = 2434585;     // 5x -> Bottom 1062166
+    public const int PieceAnguish = 2434586;     // 5x -> Hat 1003798
+    public const int PieceDestruction = 2434587; // 15x -> Fafnir Wand 1372177 / Staff 1382208
+    public const int DummyWeaponId = 1302312;    // non-Magician placeholder (same as Zakum OtherJobs)
+    public const long CrystalPriceBase = 81_000_000L;      // Pierre / Von Bon / Crimson Queen / Zakum
+    public const long CrystalPriceVellum = 105_062_500L;   // Chaos Vellum
+
+    public static readonly int[] PieceIds = { PieceTime, PieceMockery, PieceAnguish, PieceDestruction };
+
+    public static bool IsPiece(int itemId) =>
+        itemId is PieceTime or PieceMockery or PieceAnguish or PieceDestruction;
+
+    public static int PieceCost(int pieceId) => pieceId == PieceDestruction ? 15 : 5;
+
+    public static bool IsMagicianJob(int jobId) => jobId is >= 200 and < 300;
+
+    public static int[] PieceRewards(int pieceId, int jobId)
+    {
+        if (!IsMagicianJob(jobId)) return new[] { DummyWeaponId };
+        return pieceId switch
+        {
+            PieceTime => new[] { 1042255 },
+            PieceMockery => new[] { 1062166 },
+            PieceAnguish => new[] { 1003798 },
+            PieceDestruction => new[] { 1372177, 1382208 },
+            _ => Array.Empty<int>(),
+        };
+    }
+
+    public static bool TryExchangePiece(CharaSlot chara, int pieceId, int rewardId, IReadOnlyDictionary<int, ItemData> defs, out string error)
+    {
+        error = "";
+        if (!IsPiece(pieceId)) { error = "Not a CRA piece."; return false; }
+        var allowed = PieceRewards(pieceId, chara.Job);
+        if (!allowed.Contains(rewardId)) { error = "Invalid reward for this piece."; return false; }
+        if (!defs.ContainsKey(rewardId)) { error = "Reward item not found."; return false; }
+        int cost = PieceCost(pieceId);
+        if (Inventory.Count(chara, "use", pieceId) < cost) { error = $"Need {cost} pieces to exchange."; return false; }
+        if (!Inventory.CanAdd(chara, "equip", rewardId, 1)) { error = "Your EQUIP bag is full."; return false; }
+        Inventory.Remove(chara, "use", pieceId, cost);
+        Inventory.AddPiece(chara, chara.NewPiece(rewardId));
+        return true;
+    }
+
     public static int PierreHatOfMob(int mobId) => mobId switch
     {
         PierreRedMob => BossRules.HatRed,

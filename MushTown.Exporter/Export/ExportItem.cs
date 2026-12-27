@@ -9,7 +9,14 @@ public static partial class Export
 {
     private static readonly int[] PotionIds = ExportList.Load("potions");
     private static readonly int[] VStoneIds = ExportList.Load("vstones");
-    private static readonly int[] EtcItemIds = { ItemData.EyeOfFire, ItemData.WeeklyPowerCrystal, ItemData.GolluxCoin };
+    private static readonly int[] EtcItemIds = { ItemData.EyeOfFire, ItemData.WeeklyPowerCrystal, ItemData.GolluxCoin, 4021031, 4310064, 4310065 };
+
+    // CRA gear (Magician Set 248 + Normal/Chaos Boss Hats 1003715..1003722).
+    private static readonly int[] CraEquipIds =
+    {
+        1003798, 1042255, 1062166, 1372177, 1382208,
+        1003715, 1003716, 1003717, 1003718, 1003719, 1003720, 1003721, 1003722,
+    };
 
     // Gollux accessories (Cracked, Solid, Reinforced, Superior): exported as icon-only gear defs (Ri/Pe/Ae/Be).
     private static readonly int[] GolluxItemIds =
@@ -78,6 +85,20 @@ public static partial class Export
         new GearRow(@"Ring\01113075.img", null, false),
         new GearRow(@"Accessory\01122267.img", null, false),
         new GearRow(@"Accessory\01132246.img", null, false),
+        // CRA Magician Set 248 (full worn doll art) and Normal/Chaos Boss Hats (icon-only).
+        new GearRow(@"Cap\01003798.img", null, true),
+        new GearRow(@"Coat\01042255.img", BeginnerLongcoat, true),
+        new GearRow(@"Pants\01062166.img", BeginnerBoxers, true),
+        new GearRow(@"Weapon\01372177.img", BeginnerSword, true),
+        new GearRow(@"Weapon\01382208.img", BeginnerSword, true),
+        new GearRow(@"Cap\01003715.img", null, false),
+        new GearRow(@"Cap\01003716.img", null, false),
+        new GearRow(@"Cap\01003717.img", null, false),
+        new GearRow(@"Cap\01003718.img", null, false),
+        new GearRow(@"Cap\01003719.img", null, false),
+        new GearRow(@"Cap\01003720.img", null, false),
+        new GearRow(@"Cap\01003721.img", null, false),
+        new GearRow(@"Cap\01003722.img", null, false),
         // Transparent fashion occupies the cash slot without drawing a layer.
         new GearRow(@"Cap\01002186.img", null, false),
         new GearRow(@"Accessory\01012057.img", null, false),
@@ -1684,6 +1705,59 @@ public static partial class Export
         var equips = ReadEquips(chara, str, baseRoot, effect, onlyEquips);
         if (equips == null || !WriteEquips(equips, chara, outDir, saved)) return false;
         return ExportEtcItems(item, str, outDir, new HashSet<int> { ItemData.GolluxCoin });
+    }
+
+    // Exports CRA Set 248 magician gear (with doll art), boss hats, consume pieces (2434584..2434587),
+    // and ETC drops (4021031 Twisted Time, 4310064/4310065 Yggdrasil Runes).
+    private static bool ExportCraItems(WzRoot baseRoot, WzRoot str, string outDir, HashSet<string> saved)
+    {
+        var chara = WzRoot.LoadCategory(ExporterPaths.DataDir, "Character");
+        var item = WzRoot.LoadCategory(ExporterPaths.DataDir, "Item");
+        var effect = WzRoot.LoadCategory(ExporterPaths.DataDir, "Effect");
+        var onlyEquips = new HashSet<int>(CraEquipIds);
+        var equips = ReadEquips(chara, str, baseRoot, effect, onlyEquips);
+        if (equips == null) return false;
+        foreach (GearRow row in Gears)
+        {
+            if (!row.art || !onlyEquips.Contains(int.Parse(ImgId(row.gear)))) continue;
+            foreach (string action in Net.Actions)
+                if (!ExportCharacter(baseRoot, chara, outDir, action, gear: row.gear, gearBeginner: row.beginner, gearGroup: row.group, effectRoot: effect))
+                    return false;
+        }
+        if (!WriteEquips(equips, chara, outDir, saved)) return false;
+        if (!ExportCraPieces(item, str, outDir)) return false;
+        return ExportEtcItems(item, str, outDir, new HashSet<int> { 4021031, 4310064, 4310065 });
+    }
+
+    private static bool ExportCraPieces(WzRoot item, WzRoot str, string outDir)
+    {
+        foreach (int id in CraData.PieceIds)
+        {
+            string key = id.ToString("D8");
+            string path = $"Consume/{key[..4]}.img/{key}";
+            var info = item.Find($"{path}/info");
+            string name = str.Find($@"Consume.img\{id}\name")?.GetValueEx<string>("") ?? "";
+            string desc = CleanDesc(str.Find($@"Consume.img\{id}\desc")?.GetValueEx<string>("") ?? "", "");
+            int iconW = info == null ? 0 : UiPng.Width(item, "Item", $"{path}/info/icon");
+            if (name == "" || iconW <= 0)
+            {
+                Console.WriteLine($"CRA piece {id} has no name or no icon width");
+                return false;
+            }
+            var data = new ItemData
+            {
+                ItemId = id,
+                Name = name,
+                Image = $"item/{id}.png",
+                Desc = desc,
+                IconW = iconW,
+            };
+            if (!UiPng.Save(item, "Item", $"{path}/info/icon", Path.Combine(outDir, data.Image)))
+                return false;
+            WriteJson(Path.Combine(outDir, "item", $"{id}.json"), data);
+        }
+        Console.WriteLine($"CRA pieces: {string.Join(" ", CraData.PieceIds)}");
+        return true;
     }
 
     private static List<EquipExport>? ReadEquips(WzRoot chara, WzRoot str, WzRoot baseRoot, WzRoot effectRoot, HashSet<int>? onlyIds = null)

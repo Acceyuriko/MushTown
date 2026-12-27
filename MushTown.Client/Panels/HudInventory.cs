@@ -21,6 +21,9 @@ public partial class MushTownGame
     private readonly TextField _cashUseField = new(_cashLay) { Limit = 12, Ink = new Color(48, 48, 48) };
     private int _cashUseId;
     private string _cashUseNotice = "";
+    private int _craPieceId;
+    private int _craPiecePicked;
+    private string _craPieceNotice = "";
     // The one-modal notice of the pet paths: the three-pet limit, or a CASH bag with no room for a pet's equipment. Both the
     // drop and the sale of a pet say the same thing, so the text lives here.
     internal const string CashBagFullText = "Your CASH bag is full.";
@@ -649,6 +652,7 @@ public partial class MushTownGame
         body.AddChild(coin);
         _invHost.AddChild(body);
         if (_cashUseId != 0) _invHost.AddChild(CashUsePopup());
+        if (_craPieceId != 0) _invHost.AddChild(CraPiecePopup());
         if (DropQtyOpen) _invHost.AddChild(DropQuantityPopup());
         if (_petNotice != "") _invHost.AddChild(PetNotice());
         _invBuiltTab = _invTab;
@@ -809,6 +813,11 @@ public partial class MushTownGame
         {
             PlaySfx("click");
             _vstoneWindow.Open(id);
+        }
+        else if (act == HandAct.CraPieceOpen)
+        {
+            PlaySfx("click");
+            OpenCraPiece(id);
         }
         else if (act == HandAct.SkinChanged)
         {
@@ -974,5 +983,95 @@ public partial class MushTownGame
     private void EscCashUse()
     {
         if (_cashUseId != 0) CloseCashUse();
+    }
+
+    internal void OpenCraPiece(int id)
+    {
+        if (!CraData.IsPiece(id) || _save?.Slots[_slot] is not { } chara) return;
+        _craPieceId = id;
+        var rewards = CraData.PieceRewards(id, chara.Job);
+        _craPiecePicked = rewards.Length > 0 ? rewards[0] : 0;
+        _craPieceNotice = "";
+        BuildInvScene();
+        _invBuilt = true;
+    }
+
+    private void CloseCraPiece()
+    {
+        _craPieceId = 0;
+        _craPiecePicked = 0;
+        _craPieceNotice = "";
+        BuildInvScene();
+        _invBuilt = true;
+    }
+
+    private void ConfirmCraPiece()
+    {
+        if (_save?.Slots[_slot] is not { } chara) return;
+        if (!CraData.TryExchangePiece(chara, _craPieceId, _craPiecePicked, _items, out string err))
+        {
+            _craPieceNotice = err;
+            BuildInvScene();
+            _invBuilt = true;
+            return;
+        }
+        SaveChara();
+        if (WindowFor(HotkeyAction.Equip) is { } equipWindow) equipWindow.Dirty = true;
+        PlaySfx("click");
+        CloseCraPiece();
+    }
+
+    private GameObject CraPiecePopup()
+    {
+        var chara = _save!.Slots[_slot]!;
+        int w = _invLay.Get("craPopW", 340), h = _invLay.Get("craPopH", 210);
+        var box = new Rectangle((GameWidth - w) / 2 - _invPos.X, (GameHeight - h) / 2 - _invPos.Y, w, h);
+        string pieceName = _items.TryGetValue(_craPieceId, out var pd) ? pd.Name : _craPieceId.ToString();
+        int have = Inventory.Count(chara, "use", _craPieceId);
+        int cost = CraData.PieceCost(_craPieceId);
+        var lines = new List<string>
+        {
+            _craPieceNotice != "" ? _craPieceNotice : pieceName,
+            $"Have: {have} / Need: {cost}",
+        };
+        var popup = SysPopUi.Build(box, lines, ConfirmCraPiece, CloseCraPiece, _invLay, _invLay.Get("craPopTextY", 26));
+        int rowX = _invLay.Get("craPopRowX", 24);
+        int rowY = _invLay.Get("craPopRowY", 80);
+        int rowH = _invLay.Get("craPopRowH", 34);
+        int rowPad = _invLay.Get("craPopRowPad", 4);
+        int rowW = w - rowX * 2;
+        var rewards = CraData.PieceRewards(_craPieceId, chara.Job);
+        for (int i = 0; i < rewards.Length; i++)
+        {
+            int rid = rewards[i];
+            bool selected = rid == _craPiecePicked;
+            string rName = _items.TryGetValue(rid, out var rd) ? rd.Name : rid.ToString();
+            if (!CraData.IsMagicianJob(chara.Job)) rName += " (placeholder)";
+            var rowObj = new GameObject();
+            rowObj.Add(new Rect(new Rectangle(rowX, rowY + i * (rowH + rowPad), rowW, rowH)));
+            rowObj.Add(new Fill(selected ? new Color(64, 118, 178, 230) : new Color(26, 44, 66, 200), 0));
+            rowObj.Add(new Button
+            {
+                LegacyId = $"crapiece_{rid}",
+                Kind = ButtonKind.Click,
+                OnClick = () => { _craPiecePicked = rid; BuildInvScene(); _invBuilt = true; },
+            });
+            if (rd != null)
+            {
+                var ico = new GameObject { NoHit = true };
+                ico.Add(new Rect(new Rectangle(4, 2, 30, 30)));
+                ico.Add(new Picture(rd.Image));
+                rowObj.AddChild(ico);
+            }
+            var lbl = new GameObject { NoHit = true };
+            lbl.Add(new Rect(new Rectangle(40, 0, rowW - 44, rowH)));
+            lbl.Add(new Text { Value = () => selected ? $"> {rName}" : rName, Ink = selected ? Color.Gold : Color.White, Line = TextLine.Middle, Font = LabelFont.Mid });
+            rowObj.AddChild(lbl);
+            popup.AddChild(rowObj);
+        }
+        var root = new GameObject { Modal = true };
+        root.AddChild(PanelButton(new Rectangle(-_invPos.X, -_invPos.Y, GameWidth, GameHeight), "crapieceblock", () => { }, ButtonKind.Silent));
+        root.AddChild(popup);
+        return root;
     }
 }

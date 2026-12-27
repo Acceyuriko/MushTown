@@ -49,8 +49,12 @@ public static partial class Export
         }
         foreach (int mobId in CraMobIds)
             if (!ExportMob(baseRoot, str, mobId, outDir, saved, includeMeta: true, ui: ui)) return false;
+        var chara = WzRoot.LoadCategory(ExporterPaths.DataDir, "Character");
+        var item = WzRoot.LoadCategory(ExporterPaths.DataDir, "Item");
         return ExportMobSkills(baseRoot, ZakumSpineIds.Concat(ZakumMobIds).Concat(GolluxMobIds).Concat(CraMobIds), outDir)
             && ExportCraEffects(baseRoot, outDir, saved)
+            && ExportCraItems(baseRoot, str, outDir, saved)
+            && ExportSets(etc, item, str, chara, outDir)
             && ExportBossUi(ui, etc, str, outDir);
     }
 
@@ -343,7 +347,7 @@ public static partial class Export
             Environment.ExitCode = 1;
             return;
         }
-        if (!ExportPotions(item, str, outDir) || !ExportEtcItems(item, str, outDir) || !ExportVStones(etc, item, str, outDir) || !ExportHonorMedals(item, str, outDir) || !ExportMesoIcons(item, outDir) || !ExportSymbols(chara, str, outDir))
+        if (!ExportPotions(item, str, outDir) || !ExportEtcItems(item, str, outDir) || !ExportVStones(etc, item, str, outDir) || !ExportHonorMedals(item, str, outDir) || !ExportCraPieces(item, str, outDir) || !ExportMesoIcons(item, outDir) || !ExportSymbols(chara, str, outDir))
         {
             Environment.ExitCode = 1;
             return;

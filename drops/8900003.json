@@ -2,5 +2,24 @@
   "MobId": 8900003,
   "MesoMin": 0,
   "MesoMax": 0,
-  "Items": []
+  "Items": [
+    { "Item": 2434585, "Chance": 1, "Count": 1 },
+    { "Item": 2434585, "Chance": 1, "Count": 1 },
+    { "Item": 2434585, "Chance": 1, "Count": 1 },
+    { "Item": 2434585, "Chance": 0.1, "Count": 1 },
+    { "Item": 1003715, "Chance": 0.7, "Count": 1 },
+    { "Item": 1003719, "Chance": 0.5, "Count": 1 },
+    { "Item": 4310064, "Chance": 1, "Count": 1 },
+    { "Item": 4310064, "Chance": 0.75, "Count": 1 },
+    { "Item": 4310065, "Chance": 1, "Count": 1 },
+    { "Item": 4310065, "Chance": 0.75, "Count": 1 },
+    { "Item": 2433103, "Chance": 1, "Count": 1 },
+    { "Item": 2433103, "Chance": 1, "Count": 1 },
+    { "Item": 2433103, "Chance": 1, "Count": 1 },
+    { "Item": 2433103, "Chance": 1, "Count": 1 },
+    { "Item": 2433103, "Chance": 0.01, "Count": 1 },
+    { "Item": 2000005, "Chance": 1, "Count": 35 },
+    { "Item": 4021031, "Chance": 1, "Count": 1 },
+    { "Item": 4001928, "Chance": 1, "Count": 1, "SplitPrice": 81000000 }
+  ]
 }

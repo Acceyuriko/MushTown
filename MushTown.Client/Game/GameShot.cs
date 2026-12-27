@@ -25,6 +25,7 @@ public partial class MushTownGame
         PoseCraC3Shot();
         PoseCraC5Shot();
         PoseCraC6Shot();
+        PoseCraC7Shot();
         PoseUserEffectShot();
         if (_shot.BossKill) ShotKillBoss();
         if (_shot.BossCharge >= 0) ShotBossCharge(_shot.BossCharge);

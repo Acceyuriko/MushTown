@@ -20,6 +20,7 @@ public enum HandAct
     Used, // cash-tab item: the client runs its Utility effect
     SkinChanged, // a damage skin coupon was used: the client saves and repaints the equip window
     VStoneOpen, // a V point item (a gemstone) was double-clicked: nothing is used yet, the client opens the Use Nodestones box
+    CraPieceOpen, // a CRA piece (2434584..2434587) was double-clicked: nothing is used yet, the client opens the piece exchange box
     PetWore, // one pet moved from CASH to the Pet page
     PetFull, // all three pet slots are occupied
     PetGearWore, // pet equipment moved from CASH onto the first pet that fits it
@@ -223,6 +224,8 @@ public sealed class CarryHand
             return Progression.UseDamageSkinCoupon(chara, item) ? HandAct.SkinChanged : HandAct.None;
         if (item.VPoints != 0)
             return HandAct.VStoneOpen;
+        if (CraData.IsPiece(Id))
+            return HandAct.CraPieceOpen;
         Drink(chara, item, maxHp, maxMp);
         return HandAct.Drank;
     }

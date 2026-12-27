@@ -89,5 +89,12 @@
   "scrollW": 5,
   "scrollH": 368,
   "scrollThumbH": 28,
-  "tipTextW": 180
+  "tipTextW": 180,
+  "craPopW": 318,
+  "craPopH": 210,
+  "craPopTextY": 26,
+  "craPopRowX": 18,
+  "craPopRowY": 80,
+  "craPopRowH": 34,
+  "craPopRowPad": 4
 }

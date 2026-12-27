@@ -624,4 +624,32 @@ public partial class MushTownGame
         }
         SnapCamera();
     }
+
+    private void PoseCraC7Shot()
+    {
+        if (_shot.Path == null) return;
+        string name = Path.GetFileNameWithoutExtension(_shot.Path);
+        if (!name.StartsWith("cra-c7-", StringComparison.Ordinal)) return;
+        if (_save?.Slots[_slot] is not { } chara) return;
+        Inventory.Ensure(chara);
+        if (name.Contains("piece", StringComparison.Ordinal))
+        {
+            Inventory.Add(chara, "use", CraData.PieceDestruction, 15);
+            _showInv = true;
+            _invTab = 1;
+            OpenCraPiece(CraData.PieceDestruction);
+        }
+        else if (name.Contains("set248", StringComparison.Ordinal))
+        {
+            chara.Gear ??= new List<EquipPiece>();
+            chara.Gear.RemoveAll(p => _items.TryGetValue(p.ItemId, out var d) && d.Slot is "Cp" or "Ma" or "Pn" or "Wp" or "Lc");
+            foreach (int id in new[] { 1003798, 1042255, 1062166, 1372177 })
+                chara.Gear.Add(chara.NewPiece(id));
+            var equip = (EquipWindow)WindowFor(HotkeyAction.Equip)!;
+            equip.Pos = new Microsoft.Xna.Framework.Point(120, 110);
+            ShowWindow(HotkeyAction.Equip);
+            var box = equip.SlotBoxScreen("hat");
+            _shot.Hover = (box.X + box.Width / 2, box.Y + box.Height / 2);
+        }
+    }
 }

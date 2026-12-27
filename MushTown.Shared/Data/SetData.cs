@@ -70,6 +70,9 @@ public static class SetRules
             "incMAD" => new[] { Rec(StatKey.MATT, StatValueType.FLAT, v) },
             "incPDD" => new[] { Rec(StatKey.DEF, StatValueType.FLAT, v) },
             "incINT" => new[] { Rec(StatKey.INT, StatValueType.FLAT, v) },
+            "incSTR" => new[] { Rec(StatKey.STR, StatValueType.FLAT, v) },
+            "incDEX" => new[] { Rec(StatKey.DEX, StatValueType.FLAT, v) },
+            "incLUK" => new[] { Rec(StatKey.LUK, StatValueType.FLAT, v) },
             "incAllStat" => new[]
             {
                 Rec(StatKey.STR, StatValueType.FLAT, v), Rec(StatKey.DEX, StatValueType.FLAT, v),
@@ -103,6 +106,9 @@ public static class SetRules
         ["incACC"] = ("Accuracy", false, false),
         ["incEVA"] = ("Avoidability", false, false),
         ["incINT"] = ("INT", false, false),
+        ["incSTR"] = ("STR", false, false),
+        ["incDEX"] = ("DEX", false, false),
+        ["incLUK"] = ("LUK", false, false),
         ["incAllStat"] = ("All Stats", false, false),
         ["incMHP"] = ("Max HP", false, false),
         ["incMMP"] = ("Max MP", false, false),
