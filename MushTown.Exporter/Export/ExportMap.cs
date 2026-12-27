@@ -345,7 +345,7 @@ public static partial class Export
             map.Info.ReviveY = revivePt.Y;
         }
         map.Info.ReviveNotDamagedMs = Int(info, "ReviveCurFieldOfNoTransferNotDamaged", 0);
-        map.Info.ConsumeItemCoolTime = Int(info, "consumeItemCoolTime", 0);
+        map.Info.ConsumeItemCoolTime = mapId == CygnusData.BanishMap ? 0 : Int(info, "consumeItemCoolTime", 0); // banish map has no potion CD
         map.Info.HideMinimap = Flag(info, "hideMinimap");
         map.Info.IsFixDec = Flag(info, "isFixDec");
         map.Info.DecHpr = Int(info, "decHPr", 0);
@@ -498,6 +498,16 @@ public static partial class Export
                     tm = CraData.LobbyMap;
                     tn = "sp";
                 }
+                else if (mapId == CygnusData.BattleMap && pn == "out_cygnus")
+                {
+                    tm = CygnusData.LobbyMap;
+                    tn = "sp";
+                }
+                else if (mapId == CygnusData.BanishMap && pn == "out00")
+                {
+                    tm = CygnusData.BattleMap;
+                    tn = "sp";
+                }
                 // The soft failures: a door to a map we do not export, or to a portal of this same map that
                 // the WZ lacks (450001000 PH00 -> PH01), is dropped so no dead door stays. Any other
                 // bad link still fails in VerifyLinks.
@@ -522,8 +532,9 @@ public static partial class Export
                     Return = (mapId == ZakumEntryMap && pn == "west00")
                         || (mapId == GolluxLobbyMap && pn == "out00")
                         || (mapId == CraData.LobbyMap && pn is "goOut00" or "goOut01")
+                        || (mapId == CygnusData.LobbyMap && pn == "out00")
                 };
-                if ((item.Return || item.Tm != PortalRules.NoTarget || (mapId == GolluxLobbyMap && pn == "in01") || CraData.PortalFamily(mapId, pn) != 0)
+                if ((item.Return || item.Tm != PortalRules.NoTarget || (mapId == GolluxLobbyMap && pn == "in01") || CraData.PortalFamily(mapId, pn) != 0 || CygnusData.PortalFamily(mapId, pn) != 0)
                     && !ExportPortalArt(root, mapId, p, item, outDir, saved))
                     return null;
                 map.Portals.Add(item);
@@ -585,12 +596,12 @@ public static partial class Export
                 }
                 else if (Str(l, "type") == "n")
                 {
-                    if (Int(l, "hide") != 0) continue;
                     if (!int.TryParse(Str(l, "id"), out int npcId))
                     {
                         Console.WriteLine($"map {mapId}: bad life npc '{Str(l, "id")}'");
                         return null;
                     }
+                    if (Int(l, "hide") != 0 && !(mapId == CygnusData.LobbyMap && npcId == CygnusData.LobbyNpc)) continue;
                     if (mapId == ZakumEntryMap && npcId == ZakumCrushNpc) continue;
                     map.Npcs.Add(new NpcSpawn { NpcId = npcId, X = Int(l, "x"), Cy = Int(l, "cy"), FacingRight = Int(l, "f") != 0 });
                 }

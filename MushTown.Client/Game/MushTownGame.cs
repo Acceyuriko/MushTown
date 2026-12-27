@@ -898,6 +898,12 @@ public partial class MushTownGame : Game
             ReseedPortalState();
             _bossEnterWindow.OpenForFamily(craFamily);
         }
+        else if (CygnusData.PortalFamily(_mapSession.Id, travel.Pn) is > 0 and var cygnusFamily)
+        {
+            _mover.OnTravel();
+            ReseedPortalState();
+            _bossEnterWindow.OpenForFamily(cygnusFamily);
+        }
         else if (_mapSession.Id == CraData.VonBonMap && travel.Pn.StartsWith("Pt", StringComparison.Ordinal))
         {
             _mover.OnTravel();
@@ -926,6 +932,7 @@ public partial class MushTownGame : Game
             : mapId != CraData.VonBonMap || !p.Pn.StartsWith("Pt", StringComparison.Ordinal) || CraData.IsVonBonPortalOpen(p.Pn, _bossFlags);
         _mover.ScriptPortal = p => (mapId == GolluxData.LobbyMap && p.Pn == "in01")
             || CraData.PortalFamily(mapId, p.Pn) != 0
+            || CygnusData.PortalFamily(mapId, p.Pn) != 0
             || (mapId == CraData.VonBonMap && p.Pn.StartsWith("Pt", StringComparison.Ordinal));
     }
 
@@ -968,7 +975,7 @@ public partial class MushTownGame : Game
         {
             if (!HasGolluxPreloaded()) BeginGolluxPreload();
         }
-        else if (IsBossBattleMap(mapId) && _mapSession.Map.Info.BossMobId > 0 && !CraData.IsCraMap(mapId))
+        else if (IsBossBattleMap(mapId) && _mapSession.Map.Info.BossMobId > 0 && !CraData.IsCraMap(mapId) && !CygnusData.IsCygnusMap(mapId))
             BeginBossSpinePreload(_mapSession.Map.Info.BossMobId);
         if (_mapSession.Local != null) RefreshLocalMobs(); // the local world re-lists the new map
         else { ClearMobs(); ClearDrops(); DropNumbers(); DropFx(); } // net: the server re-pushes them

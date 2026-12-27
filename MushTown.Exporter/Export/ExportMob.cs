@@ -63,6 +63,9 @@ public static partial class Export
     // Normal-frame Chaos Root Abyss mobs (C1): Pierre, Von Bon, Crimson Queen, Vellum & summons/chests.
     public static readonly int[] CraMobIds = CraData.MobIds;
 
+    // Normal-frame Cygnus mobs (CYG-1): boss 8850011, Shinsoo 8850010, Chief Knights 8850000..009, Advanced Knights 8610023..027.
+    public static readonly int[] CygnusMobIds = CygnusData.MobIds;
+
     // Wiki-verified Chaos Zakum and Hard Gollux HP overrides (user decisions
     // 2026-12-20 / 2026-12-23; WZ stores Int32-capped Zakum HP and Easy Gollux HP).
     private static readonly Dictionary<int, long> MobHpOverrides = new()
@@ -162,7 +165,12 @@ public static partial class Export
             data.Def = statOv.Def;
             data.MDef = statOv.MDef;
         }
-        foreach (Wz_Node action in img.Nodes)
+        var frameImg = img;
+        if (info.Nodes["link"]?.GetValueEx<string>("") is { Length: > 0 } linkText
+            && int.TryParse(linkText, out int linkId)
+            && mob.Find($"Mob/{linkId:D7}.img") is { } linkedImg)
+            frameImg = linkedImg;
+        foreach (Wz_Node action in frameImg.Nodes)
         {
             if (action.Text == "info") continue;
             // Gollux P1/P3 (9390600/9390602) name their flinch node "hit" in WZ 271; normalize to "hit1" to match client LoadMob.
@@ -229,7 +237,7 @@ public static partial class Export
             return false;
         }
         // The touch box: lt/rb on the idle action's first frame. A frame without them: no box written.
-        var first = WzNodeUtil.ResolveUol(img.Nodes[data.Idle].Nodes.Cast<Wz_Node>().Where(n => int.TryParse(n.Text, out _)).MinBy(n => int.Parse(n.Text)));
+        var first = WzNodeUtil.ResolveUol(frameImg.Nodes[data.Idle].Nodes.Cast<Wz_Node>().Where(n => int.TryParse(n.Text, out _)).MinBy(n => int.Parse(n.Text)));
         if (Vec(first, "lt") is { } lt && Vec(first, "rb") is { } rb) data.TouchBox = new MobTouchBox(lt.X, lt.Y, rb.X, rb.Y);
         Console.WriteLine($"mob {mobId}: " +
             string.Join(", ", data.Actions.Select(a => $"{a.Name} x{a.Frames.Count}")));
@@ -248,9 +256,13 @@ public static partial class Export
         if (ui == null) return;
         var node = UiPng.Node(ui, $"UIWindow2.img/MobGage/Mob/{data.MobId}");
         if (node == null) return;
-        data.Gage = true;
         if (data.HpTagColor == 0 || data.HpTagBgcolor == 0)
+        {
+            // Shinsoo (8850010) is a summon with leftover MobGage art in WZ 271 and no hpTagColor/hpTagBgcolor.
+            if (data.MobId == CygnusData.ShinsooMob) return;
             throw new InvalidDataException($"Mob {data.MobId}: has a MobGage bar art but no hpTagColor/hpTagBgcolor; the client would look up gage_0 art. Refusing to export.");
+        }
+        data.Gage = true;
         if (node.Nodes["_outlink"]?.Value is string link)
         {
             int at = link.IndexOf("BossList/", StringComparison.Ordinal);
@@ -293,7 +305,7 @@ public static partial class Export
                 .Where(n => int.TryParse(n.Text, out _))
                 .OrderBy(n => int.Parse(n.Text))
                 .Select(n => n.GetValueEx<int>(0))
-                .Where(id => id > 0)
+                .Where(id => id > 0 && !(data.MobId == CygnusData.BossMob && id == CygnusData.IgnoredReviveMob)) // ignore dirty Von Leon node on 8850011
                 .ToList();
             if (revive.Count > 0) data.Revive = revive;
         }
@@ -399,7 +411,7 @@ public static partial class Export
                 attacks.Add(def);
             }
             if (attacks.Count > 0) data.Attacks = attacks;
-            if (mob != null && saved != null && (GolluxMobIds.Contains(data.MobId) || CraMobIds.Contains(data.MobId)))
+            if (mob != null && saved != null && (GolluxMobIds.Contains(data.MobId) || CraMobIds.Contains(data.MobId) || CygnusMobIds.Contains(data.MobId)))
             {
                 var effects = new List<MobAction>();
                 var hits = new List<MobAction>();
@@ -557,6 +569,15 @@ public static partial class Export
             .OrderBy(n => int.Parse(n.Text))
             .ToList();
         if (frames.Count == 0) return null;
+        // Multi-variant mob effects (e.g. 8850001 attack3 effectType=1) wrap frame sequences under 0/, 1/, 2/.
+        if (WzNodeUtil.ResolveUol(frames[0]) is { Value: not Wz_Png } variant
+            && variant.Nodes.Cast<Wz_Node>().Any(n => int.TryParse(n.Text, out _)))
+        {
+            frames = variant.Nodes.Cast<Wz_Node>()
+                .Where(n => int.TryParse(n.Text, out _))
+                .OrderBy(n => int.Parse(n.Text))
+                .ToList();
+        }
         var action = new MobAction { Name = name };
         for (int i = 0; i < frames.Count; i++)
         {

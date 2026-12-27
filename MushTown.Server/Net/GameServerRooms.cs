@@ -158,6 +158,20 @@ public sealed partial class GameServer
             created.IsVonBonRoom = true;
             return (created, map == CraData.VonBonMap);
         }
+        if (map is CygnusData.BattleMap or CygnusData.BanishMap)
+        {
+            if (joined == null && client.World != _mobs && client.World.IsCygnusRoom)
+                return (client.World, false);
+            if (joined is { } joinCyg)
+            {
+                var found = Worlds().FirstOrDefault(w => w.Number == joinCyg) ?? _mobs.NewRoom(joinCyg);
+                found.IsCygnusRoom = true;
+                return (found, false);
+            }
+            var created = _mobs.NewRoom(++_roomNumber);
+            created.IsCygnusRoom = true;
+            return (created, map == CygnusData.BattleMap);
+        }
         if (joined is not { } number) return (_mobs.NewRoom(++_roomNumber), true);
         return (Worlds().FirstOrDefault(w => w.Number == number) ?? _mobs.NewRoom(number), false);
     }

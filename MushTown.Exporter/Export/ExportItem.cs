@@ -17,6 +17,7 @@ public static partial class Export
         1003798, 1042255, 1062166, 1372177, 1382208,
         1003715, 1003716, 1003717, 1003718, 1003719, 1003720, 1003721, 1003722,
     };
+    private static readonly int[] CygnusEquipIds = CygnusData.Set26MageIds;
     // Whitelisted medals for T-20261227160004 (existing 1140002/1142100 + representative boss medals incl. 1142922 imdR=10).
     private static readonly int[] MedalEquipIds = { 1140002, 1142100, 1142500, 1142922 };
 
@@ -93,6 +94,15 @@ public static partial class Export
         new GearRow(@"Pants\01062166.img", BeginnerBoxers, true),
         new GearRow(@"Weapon\01372177.img", BeginnerSword, true),
         new GearRow(@"Weapon\01382208.img", BeginnerSword, true),
+        // Cygnus Set 26 Dragon Tail Magician gear (full doll art except icon-only shoulder 1152110).
+        new GearRow(@"Cap\01003173.img", null, true),
+        new GearRow(@"Longcoat\01052315.img", BeginnerLongcoat, true),
+        new GearRow(@"Shoes\01072486.img", BeginnerShoes, true),
+        new GearRow(@"Glove\01082296.img", null, true),
+        new GearRow(@"Cape\01102276.img", null, true),
+        new GearRow(@"Accessory\01152110.img", null, false),
+        new GearRow(@"Weapon\01372084.img", BeginnerSword, true),
+        new GearRow(@"Weapon\01382104.img", BeginnerSword, true),
         new GearRow(@"Cap\01003715.img", null, false),
         new GearRow(@"Cap\01003716.img", null, false),
         new GearRow(@"Cap\01003717.img", null, false),
@@ -1761,6 +1771,57 @@ public static partial class Export
             WriteJson(Path.Combine(outDir, "item", $"{id}.json"), data);
         }
         Console.WriteLine($"CRA pieces: {string.Join(" ", CraData.PieceIds)}");
+        return true;
+    }
+
+    // Exports Cygnus Set 26 Dragon Tail Magician gear + Pieces (2434589 Darkness, 2434588 Ruin).
+    private static bool ExportCygnusItems(WzRoot baseRoot, WzRoot str, string outDir, HashSet<string> saved)
+    {
+        var chara = WzRoot.LoadCategory(ExporterPaths.DataDir, "Character");
+        var item = WzRoot.LoadCategory(ExporterPaths.DataDir, "Item");
+        var effect = WzRoot.LoadCategory(ExporterPaths.DataDir, "Effect");
+        var onlyEquips = new HashSet<int>(CygnusEquipIds);
+        var equips = ReadEquips(chara, str, baseRoot, effect, onlyEquips);
+        if (equips == null) return false;
+        foreach (GearRow row in Gears)
+        {
+            if (!row.art || !onlyEquips.Contains(int.Parse(ImgId(row.gear)))) continue;
+            foreach (string action in Net.Actions)
+                if (!ExportCharacter(baseRoot, chara, outDir, action, gear: row.gear, gearBeginner: row.beginner, gearGroup: row.group, effectRoot: effect))
+                    return false;
+        }
+        if (!WriteEquips(equips, chara, outDir, saved)) return false;
+        return ExportCygnusPieces(item, str, outDir);
+    }
+
+    private static bool ExportCygnusPieces(WzRoot item, WzRoot str, string outDir)
+    {
+        foreach (int id in CygnusData.PieceIds)
+        {
+            string key = id.ToString("D8");
+            string path = $"Consume/{key[..4]}.img/{key}";
+            var info = item.Find($"{path}/info");
+            string name = str.Find($@"Consume.img\{id}\name")?.GetValueEx<string>("") ?? "";
+            string desc = CleanDesc(str.Find($@"Consume.img\{id}\desc")?.GetValueEx<string>("") ?? "", "");
+            int iconW = info == null ? 0 : UiPng.Width(item, "Item", $"{path}/info/icon");
+            if (name == "" || iconW <= 0)
+            {
+                Console.WriteLine($"Cygnus piece {id} has no name or no icon width");
+                return false;
+            }
+            var data = new ItemData
+            {
+                ItemId = id,
+                Name = name,
+                Image = $"item/{id}.png",
+                Desc = desc,
+                IconW = iconW,
+            };
+            if (!UiPng.Save(item, "Item", $"{path}/info/icon", Path.Combine(outDir, data.Image)))
+                return false;
+            WriteJson(Path.Combine(outDir, "item", $"{id}.json"), data);
+        }
+        Console.WriteLine($"Cygnus pieces: {string.Join(" ", CygnusData.PieceIds)}");
         return true;
     }
 

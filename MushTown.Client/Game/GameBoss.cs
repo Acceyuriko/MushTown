@@ -32,13 +32,13 @@ public partial class MushTownGame
 
     private static bool IsBossBattleMap(int mapId) =>
         ImplementedBoss.Any(b => b.BattleMap == mapId)
-        || mapId is GolluxHeadMap or GolluxRewardMap or CraData.VonBonRealmMap;
+        || mapId is GolluxHeadMap or GolluxRewardMap or CraData.VonBonRealmMap or CygnusData.BanishMap;
 
     private static bool IsBossReadyMap(int mapId) =>
-        mapId is not (GolluxHeartMap or GolluxRewardMap) && IsBossBattleMap(mapId);
+        mapId is not (GolluxHeartMap or GolluxRewardMap or CygnusData.BanishMap) && IsBossBattleMap(mapId);
 
     internal static bool ShowScriptPortalArt(int mapId, string pn) =>
-        (mapId == GolluxData.LobbyMap && pn == "in01") || CraData.PortalFamily(mapId, pn) != 0;
+        (mapId == GolluxData.LobbyMap && pn == "in01") || CraData.PortalFamily(mapId, pn) != 0 || CygnusData.PortalFamily(mapId, pn) != 0;
 
     internal static bool IsBossBattleMap(MapInfo info, int mapId) =>
         info.BossMobId > 0 || IsBossBattleMap(mapId);
@@ -67,6 +67,7 @@ public partial class MushTownGame
         (CraData.VonBonFamily, CraData.ChaosDifficulty, CraData.VonBonMap),
         (CraData.QueenFamily, CraData.ChaosDifficulty, CraData.QueenMap),
         (CraData.VellumFamily, CraData.ChaosDifficulty, CraData.VellumMap),
+        (CygnusData.Family, CygnusData.NormalDifficulty, CygnusData.BattleMap),
         (16, 2, GolluxHeartMap),
     };
 

@@ -332,6 +332,10 @@ switch (cmd)
         Environment.ExitCode = Export.RunCra(Arg(1, ExporterPaths.OutDir)) ? 0 : 1;
         return;
 
+    case "cygnus":
+        Environment.ExitCode = Export.RunCygnus(Arg(1, ExporterPaths.OutDir)) ? 0 : 1;
+        return;
+
     case "medaltags":
         Environment.ExitCode = Export.RunMedalTags(Arg(1, ExporterPaths.OutDir)) ? 0 : 1;
         return;

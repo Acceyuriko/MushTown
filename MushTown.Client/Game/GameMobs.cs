@@ -1001,6 +1001,11 @@ public partial class MushTownGame
             var vf = _mapSession.Local.VellumFightOf(CraData.VellumMap);
             ApplyBossState(_mapSession.Local.StateFor(new BossStateEvent(_mapSession.Id, vf != null ? CraData.VellumBossMob : 0, vf?.Phase ?? 0, BossFlags: vf?.BossFlags ?? 0), 0));
         }
+        else if (CygnusData.IsBattleOrBanishMap(_mapSession.Id) && _mapSession.Local!.JoinRoom(_mapSession.Id, 0) != null)
+        {
+            int bossId = _mapSession.Local.CygnusBossUid != 0 ? CygnusData.BossMob : 0;
+            ApplyBossState(_mapSession.Local.StateFor(new BossStateEvent(_mapSession.Id, bossId, bossId != 0 ? 1 : 0), 0));
+        }
         foreach (var s in _mapSession.Local!.MobsOn(_mapSession.Id))
             ApplySpawnFull(s.Uid, s.Mob, s.X, s.Y, s.MaxHp, s.Hp, s.FacingRight, s.FirstAction, s.RegenElapsedMs);
         foreach (var d in _mapSession.Local!.DropsOn(_mapSession.Id))

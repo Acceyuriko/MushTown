@@ -79,6 +79,15 @@ public static partial class Export
             SaveOnce(png, Path.Combine(outDir, "npc", written == 0 ? $"{npcId}.png" : $"{npcId}_{written}.png"), saved);
             written++;
         }
+        if (delays.Count == 0 && npcId == CygnusData.LobbyNpc
+            && UiPng.TryRead(npc, "Npc", $@"{npcId:D7}.img/info/default", out var defPng, out var defAt)
+            && defPng.Width > 1 && defAt != null)
+        {
+            origins.Add(new Origin(defAt.X, defAt.Y));
+            delays.Add(1000);
+            SaveOnce(defPng, Path.Combine(outDir, "npc", $"{npcId}.png"), saved);
+            written++;
+        }
         if (delays.Count == 0)
         {
             // A hidden NPC (info/hide=1) with a 1x1 stand art is a script trigger (1064032 on 105200000):

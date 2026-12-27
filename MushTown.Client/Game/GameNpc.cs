@@ -72,6 +72,11 @@ public partial class MushTownGame
             ShowWindow(HotkeyAction.BossEnter); // lobby entry NPC opens the Boss Entry window, no dialogue
             return;
         }
+        if (npcId == CygnusData.LobbyNpc && _mapSession.Id == CygnusData.LobbyMap)
+        {
+            _bossEnterWindow.OpenForFamily(CygnusData.Family);
+            return;
+        }
         if (_shops.TryGetValue(npcId, out var shop) && shop.Direct && NpcQuestIcon(npcId) is not (0 or 2))
         {
             OpenShop(npcId);

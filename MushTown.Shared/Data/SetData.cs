@@ -85,6 +85,7 @@ public static class SetRules
             "nbdR" => new[] { Rec(StatKey.NORMAL_PCT, StatValueType.FLAT, v) },
             "bdR" => new[] { Rec(StatKey.BOSS_PCT, StatValueType.FLAT, v) },
             "ignoreTargetDEF" => new[] { Rec(StatKey.IED_PCT, StatValueType.MULTIPLIER, 1.0 - v / 100.0) },
+            "incAsrR" => new[] { Rec(StatKey.STATUS_RESISTANCE, StatValueType.FLAT, v) },
             "incMDD" or "incACC" or "incEVA" or "text" => Array.Empty<StatModifier>(),
             _ => throw new InvalidDataException($"set effect {e.Key} is not supported"), // the exporter refuses it too
         };
@@ -117,6 +118,7 @@ public static class SetRules
         ["nbdR"] = ("Damage vs. Normal Monsters", true, true),
         ["bdR"] = ("Boss Damage", true, true),
         ["ignoreTargetDEF"] = ("Ignore Enemy Defense", true, true),
+        ["incAsrR"] = ("Abnormal Status Resistance", false, true),
         ["text"] = ("", false, false),
     };
 

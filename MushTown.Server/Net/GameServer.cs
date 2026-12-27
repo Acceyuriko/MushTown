@@ -579,6 +579,7 @@ public sealed partial class GameServer : IDisposable
         {
             var world = client.World;
             world.EnterMap(map);
+            var room = world.JoinRoom(map, id); // open/join boss room before MobsOn so the first entrant immediately receives spawned bosses (e.g. 8850011)
             foreach (var s in world.MobsOn(map))
                 Send(client, MobSpawnFrame(s));
             foreach (var d in world.DropsOn(map))
@@ -589,7 +590,7 @@ public sealed partial class GameServer : IDisposable
                 Send(client, Net.Frame(e));
             foreach (var (uid, skill) in world.DotsOn(map)) // the poisoned mobs of the map keep their head icons
                 Send(client, Net.Frame(new MobDotEvent(uid, skill, true)));
-            if (world.JoinRoom(map, id) != null) // a boss battle map: the newcomer is told its time and his deaths
+            if (room != null) // a boss battle map: the newcomer is told its time and his deaths
             {
                 var fight = world.FightOf(map); // a fight already running: he also sees the body's phase (and whether its platforms stand)
                 var gollux = world.GolluxOf(GolluxData.HeadMap);
@@ -599,8 +600,9 @@ public sealed partial class GameServer : IDisposable
                 var vellum = world.VellumFightOf(map);
                 if (map != GolluxData.HeartMap || gollux != null)
                 {
-                    int bossMob = pierre?.PrimaryMobId ?? (vonBon != null ? CraData.VonBonBossMob : queen?.FaceMobId ?? (vellum != null ? CraData.VellumBossMob : gollux?.BossMobId ?? fight?.MobId ?? 0));
-                    int stage = pierre?.Phase ?? vonBon?.Phase ?? queen?.Phase ?? vellum?.Phase ?? gollux?.Phase ?? fight?.Stage ?? 0;
+                    bool cygnusAlive = CygnusData.IsBattleOrBanishMap(map) && world.IsCygnusBossAlive;
+                    int bossMob = pierre?.PrimaryMobId ?? (vonBon != null ? CraData.VonBonBossMob : queen?.FaceMobId ?? (vellum != null ? CraData.VellumBossMob : gollux?.BossMobId ?? (cygnusAlive ? CygnusData.BossMob : fight?.MobId ?? 0)));
+                    int stage = pierre?.Phase ?? vonBon?.Phase ?? queen?.Phase ?? vellum?.Phase ?? gollux?.Phase ?? (cygnusAlive ? 1 : fight?.Stage ?? 0);
                     Send(client, Net.Frame(world.StateFor(new BossStateEvent(map, bossMob, stage), id)));
                 }
                 if (fight != null) Send(client, Net.Frame(new BossPlatformsEvent(map, fight.PlatformsUp)));

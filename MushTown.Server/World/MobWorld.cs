@@ -152,6 +152,27 @@ public sealed partial class MobWorld
     public bool IsGolluxRoom { get; set; }
     // Marks a room created specifically for a Chaos Von Bon attempt (shared by Arena 105200510 and Realm 105200520).
     public bool IsVonBonRoom { get; set; }
+    // Marks a room created specifically for a Cygnus Normal attempt (shared by Battle 271040100 and Banish 271040300).
+    public bool IsCygnusRoom { get; set; }
+    private int _cygnusBossUid;
+    public int CygnusBossUid => _cygnusBossUid;
+    public bool IsCygnusBossAlive => _cygnusBossUid != 0 && LiveByUid(_cygnusBossUid) != null;
+
+    private void StartCygnusFight(int map)
+    {
+        if (_cygnusBossUid != 0 && LiveByUid(_cygnusBossUid) != null) return;
+        var st = _assets.Mob(CygnusData.BossMob);
+        var m = Plant(_uids.NextMob(), CygnusData.BossMob, map, CygnusData.BossStartX, CygnusData.BossGroundY, st);
+        m.MaxHp = CygnusData.BossMaxHp;
+        m.Hp = CygnusData.BossMaxHp;
+        m.Rooted = true;
+        m.Harmless = true; // Attacks & skills are implemented in CYG-2.
+        m.FacingRight = false;
+        _cygnusBossUid = m.Uid;
+        AddMob(m);
+        FightSpawn(m, facingRight: false, firstAction: "stand");
+        Events.Raise(new BossStateEvent(map, CygnusData.BossMob, 1));
+    }
 
     // A world for one boss room (T-20261220213452), with its own mobs, drops, fight, clock and death counts; the players, the ids and the loaded data are this world's.
     public MobWorld NewRoom(int number) => new(_assetsDir, new World(_assetsDir, _world), _symbols, Rates) { Number = number, FinalRatio = FinalRatio, RequireBossReady = RequireBossReady };
@@ -301,8 +322,9 @@ public sealed partial class MobWorld
         {
             if (m.Map != map) continue;
             int regenMs = fight?.RegenProgressMs(m.Uid) ?? -1;
+            string firstAction = regenMs >= 0 ? "regen" : m.MobId == CygnusData.BossMob ? "stand" : "";
             list.Add(new Spawn(m.Uid, m.MobId, m.Map, m.X, m.Y, m.MaxHp, m.Hp, m.FacingRight,
-                regenMs >= 0 ? "regen" : "", regenMs >= 0 ? regenMs : 0));
+                firstAction, regenMs >= 0 ? regenMs : 0));
         }
         return list;
     }
@@ -974,33 +996,37 @@ public sealed partial class MobWorld
     {
         GolluxData.HeartMap => GolluxData.HeadMap,
         CraData.VonBonRealmMap => CraData.VonBonMap,
+        CygnusData.BanishMap => CygnusData.BattleMap,
         _ => map,
     };
 
-    // The map is a boss battle map (info/BossMobId, Gollux heart transition 863010500, or CRA battle/realm maps): in a net game each entry runs in a room of its own.
+    // The map is a boss battle map (info/BossMobId, Gollux heart transition 863010500, CRA battle/realm maps, or Cygnus battle/banish maps): in a net game each entry runs in a room of its own.
     public bool IsBossBattleMap(int map)
     {
-        if (map == GolluxData.HeartMap || map == CraData.VonBonRealmMap || CraData.IsBattleMap(map)) return true;
+        if (map == GolluxData.HeartMap || map == CraData.VonBonRealmMap || CraData.IsBattleMap(map) || CygnusData.IsBattleOrBanishMap(map)) return true;
         EnterMap(map);
         return _maps[map].Info.BossMobId != 0;
     }
 
-    // A player is on this map. On a boss battle map (info/BossMobId, Gollux heart 863010500, or CRA battle/realm maps) he is in its room, which the first one opens; null on any other map.
-    // Heart 863010500 and Head 863010600 share one room keyed by HeadMap; Von Bon Realm 105200520 and Arena 105200510 share one room keyed by VonBonMap.
+    // A player is on this map. On a boss battle map (info/BossMobId, Gollux heart 863010500, CRA battle/realm maps, or Cygnus battle/banish maps) he is in its room, which the first one opens; null on any other map.
+    // Heart 863010500 and Head 863010600 share one room keyed by HeadMap; Von Bon Realm 105200520 and Arena 105200510 share one room keyed by VonBonMap; Cygnus Banish 271040300 and Battle 271040100 share one room keyed by BattleMap.
     public BossRoomState? JoinRoom(int map, int player)
     {
-        if (map != GolluxData.HeartMap && map != CraData.VonBonRealmMap && !CraData.IsBattleMap(map) && (!_maps.IsSpawned(map) || _maps[map].Info.BossMobId == 0)) return null;
+        if (map != GolluxData.HeartMap && map != CraData.VonBonRealmMap && !CraData.IsBattleMap(map) && !CygnusData.IsBattleOrBanishMap(map) && (!_maps.IsSpawned(map) || _maps[map].Info.BossMobId == 0)) return null;
         int key = RoomKey(map);
         if (!_rooms.TryGetValue(key, out var room))
         {
             int limit = key == GolluxData.HeadMap ? GolluxData.TotalTimeLimitMs
                 : CraData.IsBattleMap(key) ? CraData.TimeLimitMs(key)
+                : key == CygnusData.BattleMap ? CygnusData.TimeLimitMs
                 : BossRoomState.TimeLimitMs;
             _rooms[key] = room = new BossRoomState(limit, started: !RequireBossReady);
             if (map == GolluxData.HeadMap && !_golluxFights.ContainsKey(GolluxData.HeadMap))
                 StartGolluxFight(GolluxData.HeadMap);
             else if (map == CraData.PierreMap && _maps.IsSpawned(map) && !_pierreFights.ContainsKey(CraData.PierreMap))
                 StartPierreFight(CraData.PierreMap);
+            else if (map == CygnusData.BattleMap && _maps.IsSpawned(map))
+                StartCygnusFight(CygnusData.BattleMap);
         }
         else if (room.Ended)
         {
@@ -1018,7 +1044,13 @@ public sealed partial class MobWorld
             room.Started = !RequireBossReady;
             StartPierreFight(CraData.PierreMap);
         }
-        room.Deaths.TryAdd(player, BossRoomState.StartDeaths);
+        else if (map == CygnusData.BattleMap && _maps.IsSpawned(map) && _cygnusBossUid == 0)
+        {
+            room.ReadyWaitMs = 0;
+            room.Started = !RequireBossReady;
+            StartCygnusFight(CygnusData.BattleMap);
+        }
+        room.Deaths.TryAdd(player, key == CygnusData.BattleMap ? CygnusData.MaxDeaths : BossRoomState.StartDeaths);
         return room;
     }
 
@@ -1069,7 +1101,10 @@ public sealed partial class MobWorld
         int key = RoomKey(map);
         if (!_rooms.TryGetValue(key, out var room) || !room.Deaths.TryGetValue(player, out int left)) return;
         room.Deaths[player] = Math.Max(0, left - 1);
-        Events.Raise(RoomState(key));
+        var state = RoomState(key);
+        Events.Raise(state);
+        if (map != key)
+            Events.Raise(state with { Map = map });
     }
 
     // The map's fight as a state event (stage 0 and no mob = none running).
@@ -1085,6 +1120,8 @@ public sealed partial class MobWorld
             return new(map, q.FaceMobId, q.Phase, BossFlags: CraData.QueenFlagReactorHidden);
         if (_vellumFights.TryGetValue(map, out var v))
             return new(map, CraData.VellumBossMob, v.Phase, BossFlags: v.BossFlags);
+        if (map == CygnusData.BattleMap && IsCygnusBossAlive)
+            return new(map, CygnusData.BossMob, 1);
         return new(map, FightOf(map)?.MobId ?? 0, FightOf(map)?.Stage ?? 0);
     }
 
@@ -1168,6 +1205,14 @@ public sealed partial class MobWorld
         Events.Raise(state);
         if (roomPlayers.Any(p => p.map == GolluxData.HeartMap))
             Events.Raise(state with { Map = GolluxData.HeartMap });
+    }
+
+    private void RaiseCygnusRoomState(int battleMap, List<(int id, int map, float x, float y)> roomPlayers)
+    {
+        var state = RoomState(battleMap);
+        Events.Raise(state);
+        if (roomPlayers.Any(p => p.map == CygnusData.BanishMap))
+            Events.Raise(state with { Map = CygnusData.BanishMap });
     }
 
     private void TickGollux(GolluxFight g, int ms, List<(int id, int map, float x, float y)> players, List<Move> moves, List<(Hit hit, int attacker)> strikes)
@@ -1299,11 +1344,14 @@ public sealed partial class MobWorld
         {
             bool isGollux = map == GolluxData.HeadMap;
             bool isVonBon = map == CraData.VonBonMap;
+            bool isCygnus = map == CygnusData.BattleMap;
             var here = isGollux
                 ? players.Where(p => p.map is GolluxData.HeartMap or GolluxData.HeadMap).ToList()
                 : isVonBon
                     ? players.Where(p => p.map is CraData.VonBonMap or CraData.VonBonRealmMap).ToList()
-                    : players.Where(p => p.map == map).ToList();
+                    : isCygnus
+                        ? players.Where(p => p.map is CygnusData.BattleMap or CygnusData.BanishMap).ToList()
+                        : players.Where(p => p.map == map).ToList();
             var battleHere = players.Where(p => p.map == map).ToList();
             if (here.Count == 0 || here.All(p => room.Deaths.GetValueOrDefault(p.id, BossRoomState.StartDeaths) == 0))
             {
@@ -1337,10 +1385,16 @@ public sealed partial class MobWorld
                         EndQueenFight(deadQ, failed: true);
                     if (_vellumFights.TryGetValue(map, out var deadV))
                         EndVellumFight(deadV, failed: true);
+                    if (isCygnus)
+                    {
+                        ClearHazards(CygnusData.BanishMap);
+                        if (_cygnusBossUid != 0 && LiveByUid(_cygnusBossUid) is { } cyg) RemoveFightMob(cyg);
+                        _cygnusBossUid = 0;
+                    }
                     _queenReactorHits.Remove(map);
                     _rooms.Remove(map);
                     _altarSummoned.Remove(map); // the next room may summon again
-                    foreach (var drop in _drops.Live<GroundDrop>().Where(d => d.Map == map).ToList()) _drops.Remove(drop); // nobody is there to be told
+                    foreach (var drop in _drops.Live<GroundDrop>().Where(d => d.Map == map || (isCygnus && d.Map == CygnusData.BanishMap)).ToList()) _drops.Remove(drop); // nobody is there to be told
                 }
                 continue;
             }
@@ -1379,6 +1433,7 @@ public sealed partial class MobWorld
             {
                 if (isGollux) RaiseGolluxRoomState(map, here);
                 else if (isVonBon && _vonBonFights.TryGetValue(map, out var vbState)) RaiseVonBonState(vbState, here);
+                else if (isCygnus) RaiseCygnusRoomState(map, here);
                 else Events.Raise(RoomState(map));
             }
             foreach (var p in here)

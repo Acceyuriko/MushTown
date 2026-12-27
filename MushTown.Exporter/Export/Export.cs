@@ -77,6 +77,45 @@ public static partial class Export
             && ExportBossUi(ui, etc, str, outDir);
     }
 
+    // Cygnus Normal data & art only (CYG-1): lobby 271040000, battle 271040100, banish 271040300,
+    // 17 mobs (8850011 63B HP ignoring dirty revive=8840006, 8850010, 8850000..009, 8610023..027),
+    // BGM (Bgm25/knightsStronghold, Bgm25/CygnusGarden), Mob SFX, MobSkills, Set 26 Dragon Tail Mage gear + pieces, bossenter_mob_12.png.
+    public static bool RunCygnus(string outDir)
+    {
+        var baseRoot = WzRoot.LoadBase(ExporterPaths.DataDir, packs: true);
+        var str = WzRoot.LoadCategory(ExporterPaths.DataDir, "String");
+        var npc = WzRoot.LoadCategory(ExporterPaths.DataDir, "Npc");
+        var ui = WzRoot.LoadCategory(ExporterPaths.DataDir, "UI");
+        var etc = WzRoot.LoadCategory(ExporterPaths.DataDir, "Etc");
+        var saved = new HashSet<string>();
+        var maps = new Dictionary<int, MapData>();
+        foreach (int mapId in CygnusData.AllMaps)
+        {
+            var map = ExportMap(baseRoot, mapId, outDir, saved);
+            if (map == null) return false;
+            maps[mapId] = map;
+        }
+        if (!VerifyLinks(maps)) return false;
+        if (!SoundExport.Run(baseRoot, maps.Values.Select(m => m.Info.Bgm), outDir)) return false;
+        if (!SoundExport.ExportMobSounds(baseRoot, CygnusMobIds, outDir, "Bgm25/CygnusGarden")) return false;
+        var skippedNpcs = new HashSet<int>();
+        foreach (int npcId in maps.Values.SelectMany(m => m.Npcs).Select(n => n.NpcId).Distinct().OrderBy(id => id))
+            if (!ExportNpc(npc, str, npcId, outDir, saved, skippedNpcs)) return false;
+        foreach (var map in maps.Values)
+        {
+            map.Npcs.RemoveAll(n => skippedNpcs.Contains(n.NpcId));
+            WriteJson(Path.Combine(outDir, "maps", $"{map.MapId}.json"), map);
+        }
+        foreach (int mobId in CygnusMobIds)
+            if (!ExportMob(baseRoot, str, mobId, outDir, saved, includeMeta: true, ui: ui)) return false;
+        var chara = WzRoot.LoadCategory(ExporterPaths.DataDir, "Character");
+        var item = WzRoot.LoadCategory(ExporterPaths.DataDir, "Item");
+        return ExportMobSkills(baseRoot, ZakumSpineIds.Concat(ZakumMobIds).Concat(GolluxMobIds).Concat(CraMobIds).Concat(CygnusMobIds), outDir)
+            && ExportCygnusItems(baseRoot, str, outDir, saved)
+            && ExportSets(etc, item, str, chara, outDir)
+            && ExportBossUi(ui, etc, str, outDir);
+    }
+
     // Gollux data & art only (T-20261223102905): lobby 863010000 (out00 return portal + 4 NPCs),
     // head battle map 863010600 (5 footholds, 4 hidden portals, 15s potion CD), reward map 863010700
     // (raw data + art only; no reward exit/drop logic yet), mobs 9390600..602 / 9390620..623 / 9601461 / 9601463,
@@ -339,7 +378,15 @@ public static partial class Export
                 return;
             }
         }
-        if (!ExportMobSkills(baseRoot, ZakumSpineIds.Concat(ZakumMobIds).Concat(GolluxMobIds).Concat(CraMobIds), outDir) || !ExportPlayerStatus(baseRoot, outDir) || !ExportGolluxSkillArt(baseRoot, outDir, saved) || !ExportCraEffects(baseRoot, outDir, saved) || !ExportUserEffects(baseRoot, outDir, saved))
+        foreach (int mobId in CygnusMobIds)
+        {
+            if (!ExportMob(mob, str, mobId, outDir, saved, includeMeta: true, ui: ui))
+            {
+                Environment.ExitCode = 1;
+                return;
+            }
+        }
+        if (!ExportMobSkills(baseRoot, ZakumSpineIds.Concat(ZakumMobIds).Concat(GolluxMobIds).Concat(CraMobIds).Concat(CygnusMobIds), outDir) || !ExportPlayerStatus(baseRoot, outDir) || !ExportGolluxSkillArt(baseRoot, outDir, saved) || !ExportCraEffects(baseRoot, outDir, saved) || !ExportUserEffects(baseRoot, outDir, saved))
         {
             Environment.ExitCode = 1;
             return;
@@ -366,7 +413,7 @@ public static partial class Export
             Environment.ExitCode = 1;
             return;
         }
-        if (!ExportPotions(item, str, outDir) || !ExportEtcItems(item, str, outDir) || !ExportVStones(etc, item, str, outDir) || !ExportHonorMedals(item, str, outDir) || !ExportCraPieces(item, str, outDir) || !ExportChairs(baseRoot, item, str, outDir, saved) || !ExportMesoIcons(item, outDir) || !ExportSymbols(chara, str, outDir))
+        if (!ExportPotions(item, str, outDir) || !ExportEtcItems(item, str, outDir) || !ExportVStones(etc, item, str, outDir) || !ExportHonorMedals(item, str, outDir) || !ExportCraPieces(item, str, outDir) || !ExportCygnusPieces(item, str, outDir) || !ExportChairs(baseRoot, item, str, outDir, saved) || !ExportMesoIcons(item, outDir) || !ExportSymbols(chara, str, outDir))
         {
             Environment.ExitCode = 1;
             return;

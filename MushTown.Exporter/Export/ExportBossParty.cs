@@ -59,7 +59,9 @@ public static partial class Export
                         ItemId = reqItem,
                         Name = str.Find($"Etc.img/Etc/{reqItem}/name")?.GetValueEx<string>("") ?? "",
                     },
-                    DateType = (clear?.Nodes["dateType"] ?? enter?.Nodes["dateType"])?.GetValueEx<int>(0),
+                    DateType = id == CygnusData.Family && rawDiff == CygnusData.NormalDifficulty
+                        ? 1 // Normal Cygnus is Weekly per user decision (WZ 271 stores 0 = Daily)
+                        : (clear?.Nodes["dateType"] ?? enter?.Nodes["dateType"])?.GetValueEx<int>(0),
                     MaxCnt = (clear?.Nodes["maxCnt"] ?? enter?.Nodes["maxCnt"])?.GetValueEx<int>(0),
                 });
             }
