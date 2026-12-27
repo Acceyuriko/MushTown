@@ -317,6 +317,33 @@ public static partial class Export
     private static string Text(Wz_Node node, string key) =>
         node.Nodes[key]?.Value as string ?? throw new InvalidDataException($"{node.FullPath}/{key}: no text");
 
+    // Official Medal/Title collection book window (UIWindow2.img/Title/main, T-20261227160005).
+    internal static bool ExportMedalUi(WzRoot ui, string outDir)
+    {
+        const string root = "UIWindow2.img/Title/main";
+        if (!UiPng.Save(ui, "UI", $"{root}/backgrnd", Path.Combine(outDir, "ui", "medal_bg.png"))) return false;
+        if (!UiPng.Save(ui, "UI", $"{root}/backgrnd4", Path.Combine(outDir, "ui", "medal_grid.png"))) return false;
+        var buttons = new (string Node, string Stem)[]
+        {
+            ("BtArrayName", "medal_btn_name"),
+            ("BtArrayGet", "medal_btn_time"),
+            ("BtReissue", "medal_btn_reissue"),
+        };
+        var states = new (string State, string Suffix)[]
+        {
+            ("normal", "n"),
+            ("mouseOver", "h"),
+            ("pressed", "p"),
+            ("disabled", "d"),
+        };
+        foreach (var (node, stem) in buttons)
+            foreach (var (state, suffix) in states)
+                if (!UiPng.Save(ui, "UI", $"{root}/{node}/{state}/0", Path.Combine(outDir, "ui", $"{stem}_{suffix}.png")))
+                    return false;
+        Console.WriteLine("medal ui: 14 files exported");
+        return true;
+    }
+
     // Name tag plates: 3 slices + origins + name color per node (shared by rings and medals).
     private static bool ExportNameTag(WzRoot ui, string outDir)
     {

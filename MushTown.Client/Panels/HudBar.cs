@@ -107,7 +107,7 @@ public partial class MushTownGame
     private static readonly HotkeyAction[] UiHotkeyOrder =
     {
         HotkeyAction.Inventory, HotkeyAction.Stat, HotkeyAction.Equip, HotkeyAction.EnhanceEquip, HotkeyAction.Skill,
-        HotkeyAction.Quest, HotkeyAction.Settings, HotkeyAction.WorldMap, HotkeyAction.Bosses,
+        HotkeyAction.Quest, HotkeyAction.Settings, HotkeyAction.WorldMap, HotkeyAction.Bosses, HotkeyAction.Medals,
         HotkeyAction.Party, HotkeyAction.KeyConfig, HotkeyAction.Guide, HotkeyAction.Menu,
         HotkeyAction.CashShop, HotkeyAction.Chat, HotkeyAction.Minimap,
     };

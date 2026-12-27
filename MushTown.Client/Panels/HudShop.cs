@@ -496,7 +496,8 @@ public partial class MushTownGame
         if (piece == null) return;
         var def = _items[piece.ItemId];
         if (!Shop.SellPiece(chara!, uid, def.Price)) return;
-        ShopBuyback().AddPiece(piece);
+        if (!MedalCollection.IsMedalId(piece.ItemId))
+            ShopBuyback().AddPiece(piece); // medals reissue free from the collection book; skipping buyback prevents sell->reissue->buyback duplication
         ShopClampScroll();
         LogEvent($"sold {def.Name} for {Shop.SellPrice(def.Price):#,##0} mesos");
     }

@@ -29,8 +29,13 @@ public static partial class Export
         var saved = new HashSet<string>();
         var equips = ReadEquips(chara, str, baseRoot, effect, new HashSet<int>(MedalEquipIds));
         if (equips == null || !WriteEquips(equips, chara, outDir, saved)) return false;
-        return ExportMedalTags(ui, equips.Select(e => e.Data.MedalTag), outDir);
+        return ExportMedalTags(ui, equips.Select(e => e.Data.MedalTag), outDir)
+            && ExportMedalUi(ui, outDir);
     }
+
+    // Official Medal/Title collection book UI only (T-20261227160005).
+    public static bool RunMedalUi(string outDir) =>
+        ExportMedalUi(WzRoot.LoadCategory(ExporterPaths.DataDir, "UI"), outDir);
 
     // Chaos Root Abyss data & art only (C1): lobby 105200000, 5 battle/realm maps
     // (105200510/520/610/710/810), 14 mobs (reading finalmaxHP + attack chains/balls/warnings),
@@ -441,7 +446,7 @@ public static partial class Export
             || !ExportQuestUi(ui, outDir) || !ExportMapUi(ui, baseRoot, str, outDir) || !ExportWorldMap(ui, baseRoot, str, outDir) || !ExportKeyUi(ui, outDir)
             || !ExportMenuUi(ui, outDir) || !ExportQuickMenuUi(ui, outDir) || !ExportChatUi(ui, outDir)
             || !ExportShopUi(ui, outDir) || !ExportBuffUi(ui, outDir)
-            || !ExportGuideUi(ui, outDir) || !ExportPartyUi(ui, outDir) || !ExportBossUi(ui, etc, str, outDir) || !ExportVMatrixUi(ui, etc, skill, baseRoot, outDir))
+            || !ExportGuideUi(ui, outDir) || !ExportPartyUi(ui, outDir) || !ExportBossUi(ui, etc, str, outDir) || !ExportVMatrixUi(ui, etc, skill, baseRoot, outDir) || !ExportMedalUi(ui, outDir))
         {
             Environment.ExitCode = 1;
             return;

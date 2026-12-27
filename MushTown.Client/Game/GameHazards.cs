@@ -687,4 +687,23 @@ public partial class MushTownGame
             _shot.Hover = (box.X + box.Width / 2, box.Y + box.Height / 2);
         }
     }
+
+    private void PoseMedalUiShot()
+    {
+        if (_shot.Path == null) return;
+        string name = Path.GetFileNameWithoutExtension(_shot.Path);
+        if (!name.StartsWith("medal-book-", StringComparison.Ordinal)) return;
+        if (_save?.Slots[_slot] is not { } chara) return;
+        Inventory.Ensure(chara);
+        chara.Gear ??= new List<EquipPiece>();
+        chara.Gear.RemoveAll(p => _items.TryGetValue(p.ItemId, out var d) && d.Slot == "Me");
+        chara.GearBag?.RemoveAll(p => p != null && _items.TryGetValue(p.ItemId, out var d) && d.Slot == "Me");
+        // Collected 3 medals: 1142100 equipped, 1142500 in bag, 1142922 discarded (reissuable!); 1140002 uncollected (dimmed).
+        chara.CollectedMedals = new List<int> { 1142100, 1142500, 1142922 };
+        chara.Gear.Add(chara.NewPiece(1142100));
+        Inventory.AddPiece(chara, chara.NewPiece(1142500));
+        var win = (MedalWindow)WindowFor(HotkeyAction.Medals)!;
+        win.SelectForShot(name.Contains("owned", StringComparison.Ordinal) ? 1142100 : 1142922);
+        ShowWindow(HotkeyAction.Medals);
+    }
 }

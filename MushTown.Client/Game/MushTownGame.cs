@@ -182,6 +182,7 @@ public partial class MushTownGame : Game
         _guideCardWindow = new GuideCardWindow(this);
         _macroWindow = new MacroWindow(this);
         new EquipWindow(this);
+        new MedalWindow(this);
         new ArcWindow(this); // the equipment window's SYMBOL button opens it
         new HyperStatWindow(this); // the character info window's Hyper Stats button opens it
         new AbilityWindow(this); // the character info window's Ability button opens it

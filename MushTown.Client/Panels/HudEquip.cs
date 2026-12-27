@@ -217,9 +217,13 @@ public sealed class EquipWindow : UiWindow
         }
         if (NoJobButtons.TryGetValue(_page, out var names))
             foreach (string name in names)
+            {
+                Action onClick = name == "titleSkin" ? () => _game.ToggleWindow(HotkeyAction.Medals) : () => { };
                 root.AddChild(ImageButton(
                     new Rectangle(_lay.Get(name + "X", 0), _lay.Get(name + "Y", 0), _lay.Get(name + "W", 0), _lay.Get(name + "H", 0)),
-                    "ui/equip_btn_" + name, () => { }));
+                    "ui/equip_btn_" + name,
+                    onClick));
+            }
         if (_page == EquipPage.Pet && _game.Chara != null)
         {
             AddPetLabels(root);
@@ -1187,6 +1191,9 @@ public partial class MushTownGame
 
     // The Damage Skins page changed a saved value: write it to the save file.
     internal void SaveEquipChange() => SaveChara();
+
+    // Forces the legacy Inventory panel to rebuild on the next HUD pass after external bag changes (e.g. medal reissue).
+    internal void MarkInventoryDirty() => _invBuilt = false;
 
     // The character's gear changed (a piece went on, came off, was enhanced or destroyed): repaint the equipment window (its boxes hold the piece they were built
     // with, a click on a box of a destroyed piece crashed), save, and refresh the stats, the name tag and the doll that the others see.

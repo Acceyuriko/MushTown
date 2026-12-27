@@ -336,6 +336,10 @@ switch (cmd)
         Environment.ExitCode = Export.RunMedalTags(Arg(1, ExporterPaths.OutDir)) ? 0 : 1;
         return;
 
+    case "medalui":
+        Environment.ExitCode = Export.RunMedalUi(Arg(1, ExporterPaths.OutDir)) ? 0 : 1;
+        return;
+
     case "usereffect":
         Environment.ExitCode = Export.RunUserEffects(Arg(1, ExporterPaths.OutDir)) ? 0 : 1;
         return;

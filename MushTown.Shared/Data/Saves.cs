@@ -274,6 +274,7 @@ public sealed class CharaSlot
     public int Face { get; set; } // current face cosmetic id; CreateChara sets the default
     public int DamageSkin { get; set; } // current damage skin id; 0 = the basic skin
     public List<int>? DamageSkins { get; set; } // saved damage skin ids (null = empty)
+    public List<int>? CollectedMedals { get; set; } // obtained/equipped medal item ids in collection order (null = empty, old saves compatible)
     public List<int>? CashWorn { get; set; } // worn decorative cash item ids (Fashion, current hair/face/skin items)
     public List<Dictionary<string, string>>? KeyPresets { get; set; } // three key -> target maps (null = defaults)
     public bool KeyDefaultsFilled { get; set; } // set once the default bindings this table lacked are filled in (KeyBindings.Ensure); old saves have false

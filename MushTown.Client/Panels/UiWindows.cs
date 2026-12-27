@@ -22,7 +22,7 @@ public partial class MushTownGame
     }
 
     // A key or a menu icon opens a window, raises it when it is behind, closes it when it is in front.
-    private void ToggleWindow(HotkeyAction action)
+    internal void ToggleWindow(HotkeyAction action)
     {
         var w = WindowFor(action);
         if (w == null) return;

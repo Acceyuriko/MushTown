@@ -159,6 +159,7 @@ public static class Inventory
         int empty = cells.IndexOf(null);
         if (empty < 0) return false;
         cells[empty] = piece;
+        MedalCollection.RecordById(chara, piece.ItemId);
         return true;
     }
 
@@ -168,6 +169,7 @@ public static class Inventory
         var cells = Cells(chara);
         if (cell < 0 || cell >= Capacity || cells[cell] != null) return false;
         cells[cell] = piece;
+        MedalCollection.RecordById(chara, piece.ItemId);
         return true;
     }
 

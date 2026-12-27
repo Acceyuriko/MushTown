@@ -267,6 +267,7 @@ public static class Progression
         }
         piece.TotemBox = box;
         chara.Gear.Add(piece);
+        MedalCollection.Record(chara, piece.ItemId, defs);
         return true;
     }
 
