@@ -68,6 +68,7 @@ public partial class MushTownGame
         p.Sealed = (e.Extra & Net.StateSeal) != 0;
         p.Seduced = (e.Extra & Net.StateSeduce) != 0;
         p.Petrified = (e.Extra & Net.StatePetrify) != 0;
+        p.Pigged = (e.Extra & Net.StatePig) != 0;
         p.BurnStacks = (e.Extra >> Net.StateBurnShift) & Net.StateBurnMask;
         p.PierreHat = (e.Extra >> Net.StateHatShift) & Net.StateHatMask;
         p.BlindSince = e.Blinded ? p.BlindSince ?? _timeMs : null;

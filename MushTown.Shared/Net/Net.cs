@@ -25,6 +25,7 @@ public static class Net
     public const byte StateBurnMask = 3;
     public const int StateHatShift = 5; // bits 5..6: Pierre hat (0 = none, 1 = red, 2 = blue)
     public const byte StateHatMask = 3;
+    public const byte StatePig = 128; // bit 7: Cygnus 172/1 Ribbon Pig morph
     public const int StateHitShift = 2; // the rest of the second byte: whose hit picture plays on him, as mob id - StateHitBase (0: none); each observer starts its own
     public const int StateHitBase = 8800112;
     public const byte StateFaded = 2;  // a State flag: the character is drawn see-through (Ethereal Form: Fighter.BuffInvincible). The State is sent every frame, so a peer that enters later, or changes map, gets it with the next one
@@ -133,6 +134,9 @@ public static class Net
     public const byte DebuffBurnClear = 5;
     public const byte DebuffPierreHat = 6;
     public const byte DebuffPull = 7;
+    public const byte DebuffZombify = 8; // Cygnus 133/8: potion efficiency -50%, 10s
+    public const byte DebuffPig = 9;     // Cygnus 172/1: Ribbon Pig morph, 5s (move/jump only)
+    public const byte DebuffTornado = 10; // Cygnus 173/1: Black Tornado trap, 4s (immobilized + 2000/s DoT)
 
     // A meso drop rides DropItem with tab 4: itemId holds the high 32 bits and
     // count the low 32, so the amount stays one long without a new command.

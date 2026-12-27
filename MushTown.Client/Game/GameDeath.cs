@@ -129,6 +129,13 @@ public partial class MushTownGame
             ReseedPortalState();
             return;
         }
+        if (target == CygnusData.BanishMap)
+        {
+            if (_mapSession.Id != CygnusData.BanishMap) TravelTo(CygnusData.BanishMap);
+            _mover.OnTravel();
+            ReseedPortalState();
+            return;
+        }
         if (_combat.Death.Dead) StandUp();
         _heldBy = 0; // the room sends him out: the arm does not keep him
         if (target == GolluxRewardMap)

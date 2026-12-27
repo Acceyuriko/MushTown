@@ -146,11 +146,15 @@ public static class Progression
         return ups;
     }
 
-    public static bool UsePotion(CharaSlot chara, ItemData item, long maxHp, long maxMp)
+    public static bool UsePotion(CharaSlot chara, ItemData item, long maxHp, long maxMp) =>
+        UsePotion(chara, item, maxHp, maxMp, healPct: 100);
+
+    public static bool UsePotion(CharaSlot chara, ItemData item, long maxHp, long maxMp, int healPct)
     {
         const long recoveryLimit = 999_999;
-        long healHp = item.Hp + Math.Min(maxHp * item.HpR / 100, recoveryLimit);
-        long healMp = item.Mp + Math.Min(maxMp * item.MpR / 100, recoveryLimit);
+        int pct = Math.Clamp(healPct, 0, 100);
+        long healHp = (item.Hp + Math.Min(maxHp * item.HpR / 100, recoveryLimit)) * pct / 100;
+        long healMp = (item.Mp + Math.Min(maxMp * item.MpR / 100, recoveryLimit)) * pct / 100;
         return UsePotion(chara, item.ItemId, healHp, healMp, maxHp, maxMp);
     }
 

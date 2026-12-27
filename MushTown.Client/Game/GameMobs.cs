@@ -776,7 +776,7 @@ public partial class MushTownGame
 
     private int _heldBy; // the Zakum arm that has me in its hand (its uid; 0 = none)
 
-    private bool CannotAct => _combat.Fighter.Stunned || _combat.Fighter.Petrified || _combat.Fighter.Seduced || _heldBy != 0 || _pullLeftMs > 0f;
+    private bool CannotAct => _combat.Fighter.Stunned || _combat.Fighter.Petrified || _combat.Fighter.Seduced || _combat.Fighter.Tornadoed || _heldBy != 0 || _pullLeftMs > 0f;
 
     private void ApplyGrab(GrabEvent e)
     {
@@ -810,6 +810,8 @@ public partial class MushTownGame
         _golluxBombLeftMs = Math.Max(0, e.LeftMs);
         if (_golluxBombLeftMs <= 0f)
             _combat.Fighter.SetStatus(PlayerStatus.Reverse, 0); // clearing bomb (out00/death/phase change) always clears Reverse
+        else if (CygnusData.IsBattleOrBanishMap(e.Map) && !_combat.Death.Dead)
+            _combat.Fighter.SetStatus(PlayerStatus.Reverse, e.LeftMs); // Cygnus 171/1 reverses movement during the 10s countdown
     }
 
     private void DrawGolluxBombIcon(int centerX, int feetY)
@@ -1003,7 +1005,7 @@ public partial class MushTownGame
         }
         else if (CygnusData.IsBattleOrBanishMap(_mapSession.Id) && _mapSession.Local!.JoinRoom(_mapSession.Id, 0) != null)
         {
-            int bossId = _mapSession.Local.CygnusBossUid != 0 ? CygnusData.BossMob : 0;
+            int bossId = _mapSession.Local.IsCygnusBossAlive ? CygnusData.BossMob : 0;
             ApplyBossState(_mapSession.Local.StateFor(new BossStateEvent(_mapSession.Id, bossId, bossId != 0 ? 1 : 0), 0));
         }
         foreach (var s in _mapSession.Local!.MobsOn(_mapSession.Id))

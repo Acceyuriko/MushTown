@@ -37,7 +37,8 @@ public partial class MushTownGame
         (_combat.Fighter.Seduced ? Net.StateSeduce : 0) |
         (_combat.Fighter.Petrified ? Net.StatePetrify : 0) |
         ((Math.Clamp(_combat.Fighter.BurnStacks, 0, 3) & Net.StateBurnMask) << Net.StateBurnShift) |
-        ((Math.Clamp(_combat.Fighter.PierreHat, 0, 2) & Net.StateHatMask) << Net.StateHatShift));
+        ((Math.Clamp(_combat.Fighter.PierreHat, 0, 2) & Net.StateHatMask) << Net.StateHatShift) |
+        (_combat.Fighter.Pigged ? Net.StatePig : 0));
 
     private void ClearClientHazards() => _clientHazards.Clear();
 
@@ -114,13 +115,23 @@ public partial class MushTownGame
             case Net.DebuffPull:
                 StartPull(e.TargetX, e.Ms > 0 ? e.Ms : GolluxData.SeducePullMaxMs);
                 break;
+            case Net.DebuffZombify:
+                ApplyPlayerStatus(PlayerStatus.Zombify, overrideMs: e.Ms > 0 ? e.Ms : CygnusData.ZombifyDurationMs);
+                break;
+            case Net.DebuffPig:
+                ApplyPlayerStatus(PlayerStatus.Pig, overrideMs: e.Ms > 0 ? e.Ms : CygnusData.PigDurationMs);
+                break;
+            case Net.DebuffTornado:
+                ApplyPlayerStatus(PlayerStatus.Tornado, overrideMs: e.Ms > 0 ? e.Ms : CygnusData.TornadoDurationMs);
+                break;
         }
     }
 
     private void StepHazardsAndDebuffs(float dtMs, bool allowInput = true)
     {
-        // Burn DoT ticks (never takes the last HP, same rule as Poison).
+        // Burn and Cygnus Black Tornado DoT ticks (never takes the last HP, same rule as Poison).
         for (int i = 0; i < _combat.Fighter.BurnDue; i++) BurnHurts();
+        for (int i = 0; i < _combat.Fighter.TornadoDue; i++) TornadoHurts();
 
         // Petrify: alternating Left/Right presses break free (ignored while typing/modals are open).
         if (allowInput && _combat.Fighter.Petrified && !_combat.Death.Dead)
@@ -340,6 +351,104 @@ public partial class MushTownGame
             string hatKey = pierreHat == BossRules.HatRed ? "hat_red" : "hat_blue";
             int hatUp = _buffLay.Get("pierreHatUp", 52);
             DrawFrameAt(LoadCraStatusArt(hatKey), centerX, feetY - hatUp, 0);
+        }
+    }
+
+    private void PreloadCygnusEffects()
+    {
+        foreach (string key in new[] { "cygnus_ball", "cygnus_fire", "cygnus_tornado", "cygnus_zombie", "cygnus_pig_stand", "cygnus_pig_walk", "cygnus_pig_jump" })
+            LoadCraStatusArt(key);
+    }
+
+    private void TornadoHurts()
+    {
+        if (_save?.Slots[_slot] is not { } chara || _combat.Death.Dead || _combat.Fighter.Invincible || !_combat.Fighter.Tornadoed) return;
+        long cap = Math.Max(0, chara.Hp - 1);
+        if (cap <= 0) return;
+        long dealt = Progression.ApplyHurt(chara, Math.Min(CygnusData.TornadoTickDamage, cap));
+        var num = TakeNumber();
+        num.Text = dealt.ToString();
+        num.Skin = FloatingNumber.HurtSkin;
+        num.X = _mover.X;
+        num.Y = _mover.Y - 90;
+    }
+
+    private void DrawCygnusPlayerStatuses(int centerX, int feetY, bool zombified, bool tornadoed)
+    {
+        int headUp = _buffLay.Get("statusHeadUp", 68);
+        if (zombified) DrawFrameAt(LoadCraStatusArt("cygnus_zombie"), centerX, feetY - headUp, (int)TimeMs);
+        if (tornadoed) DrawFrameAt(LoadCraStatusArt("cygnus_tornado"), centerX, feetY, (int)TimeMs);
+    }
+
+    private void DrawCygnusPigMorph(int x, int y, string action, bool facingRight, int elapsedMs)
+    {
+        string key = action switch
+        {
+            "walk1" or "walk2" => "cygnus_pig_walk",
+            "jump" => "cygnus_pig_jump",
+            _ => "cygnus_pig_stand",
+        };
+        DrawFrameAt(LoadCraStatusArt(key), x, y, elapsedMs, loop: true, flip: facingRight);
+    }
+
+    // --shot pose helper for CYG-2 verification screenshots (logs/T-20261227202139/).
+    private void PoseCygnusC2Shot()
+    {
+        if (_shot.Path == null) return;
+        string name = Path.GetFileNameWithoutExtension(_shot.Path);
+        if (!name.StartsWith("cyg2-", StringComparison.Ordinal)) return;
+        if (_mapSession.Id is not (CygnusData.BattleMap or CygnusData.BanishMap)) return;
+
+        int gy = _mapSession.Id == CygnusData.BanishMap ? CygnusData.BanishGroundY : CygnusData.BossGroundY;
+        _mover.Y = gy;
+        if (name == "cyg2-attacks")
+        {
+            _mover.X = -460;
+            _mover.FacingRight = true;
+            _clientHazards.Add(new ClientHazard { Uid = 1201, Map = _mapSession.Id, Kind = Net.HazardOrb, ArtKey = "cygnus_ball", X = -220, Y = gy - 90, CurrentY = gy - 90, TargetX = -900, FallSpeed = CygnusData.DarkBallSpeedPxPerSec, ElapsedMs = 120 });
+            _clientHazards.Add(new ClientHazard { Uid = 1202, Map = _mapSession.Id, Kind = Net.HazardGround, ArtKey = "cygnus_fire", X = -640, Y = gy, CurrentY = gy, WarnMs = CygnusData.PhoenixFireDurationMs, ElapsedMs = 300 });
+            _clientHazards.Add(new ClientHazard { Uid = 1203, Map = _mapSession.Id, Kind = Net.HazardGround, ArtKey = "cygnus_fire", X = -240, Y = gy, CurrentY = gy, WarnMs = CygnusData.PhoenixFireDurationMs, ElapsedMs = 500 });
+            if (_mobs.FirstOrDefault(kv => kv.Value.Mob == CygnusData.BossMob) is { Value: not null } bossPair)
+            {
+                bossPair.Value.SetAction("attack5");
+                bossPair.Value.Update(0.5f);
+                foreach (int ax in new[] { -820, -580, -340, -100, 140 })
+                    ApplyAreaWarning(new AreaWarningEvent(bossPair.Key, "attack5", ax, gy));
+                foreach (var w in _areaWarnings) w.Update(2.1f);
+            }
+            ApplyGolluxBomb(new GolluxBombEvent(_mapSession.Id, 9000));
+            SnapCamera();
+        }
+        else if (name == "cyg2-pig")
+        {
+            _mover.X = -420;
+            _mover.FacingRight = true;
+            _combat.Fighter.SetStatus(PlayerStatus.Pig, CygnusData.PigDurationMs);
+            _combat.Fighter.SetStatus(PlayerStatus.Zombify, CygnusData.ZombifyDurationMs);
+            SnapCamera();
+        }
+        else if (name == "cyg2-statuses-tornado")
+        {
+            _mover.X = -420;
+            _mover.FacingRight = true;
+            _combat.Fighter.SetStatus(PlayerStatus.Zombify, CygnusData.ZombifyDurationMs);
+            _combat.Fighter.SetStatus(PlayerStatus.Tornado, CygnusData.TornadoDurationMs);
+            SnapCamera();
+        }
+        else if (name == "cyg2-banish")
+        {
+            _mover.X = -520;
+            _mover.FacingRight = false;
+            _bossFlags = CygnusData.FlagBanishLocked;
+            int n = CygnusData.BanishKnightIds.Length;
+            float span = CygnusData.BanishRightX - CygnusData.BanishLeftX;
+            for (int i = 0; i < n; i++)
+            {
+                int mobId = CygnusData.BanishKnightIds[i];
+                float kx = CygnusData.BanishLeftX + span * (i + 0.5f) / n;
+                ApplySpawnFull(1300 + i, mobId, kx, gy, LoadMob(mobId).MaxHp, LoadMob(mobId).MaxHp, i < n / 2, "stand", 0);
+            }
+            SnapCamera();
         }
     }
 

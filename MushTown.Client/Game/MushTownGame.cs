@@ -686,7 +686,7 @@ public partial class MushTownGame : Game
         // Ctrl swings the weapon (not on a ladder): the swing locks movement
         // for one playthrough; net play sends it, the local world judges it right here.
         // No swing without a judge (the disconnect frame has neither yet).
-        if (!blocked && !stunned && _hud.Input.Fire(HotkeyAction.Attack) && _mover.Climb == null && _combat.Fighter.AttackLock <= 0 && HasJudge() && HasWeapon())
+        if (!blocked && !stunned && !_combat.Fighter.Pigged && _hud.Input.Fire(HotkeyAction.Attack) && _mover.Climb == null && _combat.Fighter.AttackLock <= 0 && HasJudge() && HasWeapon())
         {
             StandUpFromChair();
             string attackAction = RollSwing();
@@ -929,7 +929,9 @@ public partial class MushTownGame : Game
     {
         _mover.PortalAllowed = p => mapId == GolluxData.HeadMap
             ? GolluxData.PortalEnabledForPhase(p.Pn, _bossStage)
-            : mapId != CraData.VonBonMap || !p.Pn.StartsWith("Pt", StringComparison.Ordinal) || CraData.IsVonBonPortalOpen(p.Pn, _bossFlags);
+            : mapId == CraData.VonBonMap && p.Pn.StartsWith("Pt", StringComparison.Ordinal)
+                ? CraData.IsVonBonPortalOpen(p.Pn, _bossFlags)
+                : mapId != CygnusData.BanishMap || CygnusData.IsBanishPortalOpen(p.Pn, _bossFlags);
         _mover.ScriptPortal = p => (mapId == GolluxData.LobbyMap && p.Pn == "in01")
             || CraData.PortalFamily(mapId, p.Pn) != 0
             || CygnusData.PortalFamily(mapId, p.Pn) != 0
@@ -952,8 +954,17 @@ public partial class MushTownGame : Game
         _bossReadySentMap = 0;
         _mapFrameDrawn = false;
         SyncPortalPredicates(mapId);
+        if (CygnusData.IsBattleOrBanishMap(mapId)) PreloadCygnusEffects(); // live preload (no lazy load-on-draw)
         RememberBossTrip(mapId); // before the data swaps: it reads the map the player came from
         if (_mapSession.Id == CraData.PierreMap && mapId != CraData.PierreMap) _combat.Fighter.ClearPierreHat();
+        if (CygnusData.IsBattleOrBanishMap(_mapSession.Id) && !CygnusData.IsBattleOrBanishMap(mapId))
+        {
+            _combat.Fighter.SetStatus(PlayerStatus.Reverse, 0);
+            _combat.Fighter.SetStatus(PlayerStatus.Zombify, 0);
+            _combat.Fighter.SetStatus(PlayerStatus.Pig, 0);
+            _combat.Fighter.SetStatus(PlayerStatus.Tornado, 0);
+            _golluxBombLeftMs = 0f;
+        }
         if (WindowFor(HotkeyAction.Bosses) is { } w) w.Dirty = true; // the Boss UI's inside state follows the map
         _bossEnterWindow.Hide(); // the Boss Entry window belongs to the boss lobby
         CancelRopeLift(); // the rise belongs to the old map

@@ -227,8 +227,17 @@ public partial class MushTownGame
     private double OwnDef() => _stats.Value(StatKey.DEF);
     private int OwnKnockbackResistance() => (int)_stats.IntValue(StatKey.KNOCKBACK_RESISTANCE);
     // Slowed: a share of the base walk speed, whatever speed the character has (Fighter.SlowWalkPct).
-    private float OwnWalk() => _combat.Fighter.Slowed ? PlayerMover.WalkSpeed * Fighter.SlowWalkPct / 100f : (float)_stats.DoubleValue(StatKey.SPEED);
-    private float OwnJump() => (float)_stats.DoubleValue(StatKey.JUMP);
+    // Ribbon Pig morph (Cygnus 172/1): scales walk and jump down.
+    private float OwnWalk()
+    {
+        float v = _combat.Fighter.Slowed ? PlayerMover.WalkSpeed * Fighter.SlowWalkPct / 100f : (float)_stats.DoubleValue(StatKey.SPEED);
+        return _combat.Fighter.Pigged ? v * CygnusData.PigSpeedPct / 100f : v;
+    }
+    private float OwnJump()
+    {
+        float v = (float)_stats.DoubleValue(StatKey.JUMP);
+        return _combat.Fighter.Pigged ? v * CygnusData.PigJumpPct / 100f : v;
+    }
     private bool HasWeapon() => _hasWeapon;
 
     private (int Att, int Mad) _petBuildSeen; // what the pets gave in the last Build

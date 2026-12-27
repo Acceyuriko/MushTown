@@ -8,7 +8,10 @@ namespace MushTown.Shared;
 // Seal: MobSkill 120 (blocks skill casts; basic attack still allowed).
 // Seduce: MobSkill 188 (forced walk toward SeduceTargetX; blocks player input/skills/attacks).
 // Petrify: Pierre hat trap (blocks input/skills/attacks until duration ends or alternating Left/Right frees player).
-public enum PlayerStatus { Stun, Slow, Reverse, Poison, Blind, Seal, Seduce, Petrify }
+// Zombify: Cygnus MobSkill 133/8 (WZ time = 10s, x = 50: potion heal efficiency halved).
+// Pig: Cygnus MobSkill 172/1 (WZ time = 5s, Morph 0002 Ribbon Pig: reduced speed/jump, run/jump only, no attack/skill).
+// Tornado: Cygnus MobSkill 173/1 (WZ time = 4s, x = 2000/s: immobilized + DoT, jump-dodgeable).
+public enum PlayerStatus { Stun, Slow, Reverse, Poison, Blind, Seal, Seduce, Petrify, Zombify, Pig, Tornado }
 
 // Combat clocks: the swing lock, skill cooldowns, the timed buffs (Epic Adventure), the toggle skills that are on (Inferno Aura)
 // and the Infinity and Arcane Aim timers. Moved from the Client in S3, behavior kept.
@@ -63,6 +66,11 @@ public sealed class Fighter : Component
     private float _burnTickMs;
     public int PierreHat; // 0 = none, 1 = red (189), 2 = blue (190)
     public float PierreHatLeftMs;
+    public float ZombifyLeftMs;
+    public float PigLeftMs;
+    public float TornadoLeftMs;
+    public int TornadoDue; // fresh every tick: how many 1s tornado ticks fired
+    private float _tornadoTickMs;
     private int _poisonMs, _blindMs; // the whole time the running Poison and Blind were put on with
     public int PoisonDue; // fresh every tick, like InfinityDue: how many times the poison takes HP now
     public bool Poisoned => PoisonLeftMs > 0;
@@ -70,6 +78,9 @@ public sealed class Fighter : Component
     public bool Sealed => SealLeftMs > 0;
     public bool Seduced => SeduceLeftMs > 0;
     public bool Petrified => PetrifyLeftMs > 0;
+    public bool Zombified => ZombifyLeftMs > 0;
+    public bool Pigged => PigLeftMs > 0;
+    public bool Tornadoed => TornadoLeftMs > 0;
     public float BlindAgeMs => _blindMs - BlindLeftMs; // the cloth over the eyes plays from the start
     public bool Stunned => StunLeftMs > 0;
     public bool Slowed => SlowLeftMs > 0;
@@ -136,6 +147,9 @@ public sealed class Fighter : Component
     {
         StunLeftMs = SlowLeftMs = ReverseLeftMs = PoisonLeftMs = BlindLeftMs = 0;
         SealLeftMs = SeduceLeftMs = PetrifyLeftMs = 0;
+        ZombifyLeftMs = PigLeftMs = TornadoLeftMs = 0;
+        TornadoDue = 0;
+        _tornadoTickMs = 0;
         SeduceTargetX = 0;
         PetrifyTaps = PetrifyLastDir = 0;
     }
@@ -164,6 +178,13 @@ public sealed class Fighter : Component
                 PetrifyLeftMs = ms;
                 PetrifyTaps = 0;
                 PetrifyLastDir = 0;
+                break;
+            case PlayerStatus.Zombify: ZombifyLeftMs = ms; break;
+            case PlayerStatus.Pig: PigLeftMs = ms; break;
+            case PlayerStatus.Tornado:
+                TornadoLeftMs = ms;
+                TornadoDue = 0;
+                _tornadoTickMs = ms > 0 ? 1000f : 0f;
                 break;
         }
     }
@@ -218,7 +239,8 @@ public sealed class Fighter : Component
     // nothing is drunk, and a drink starts it. HP and MP potions share it, and the pets' drinks are held by it too.
     public bool DrinkPotion(CharaSlot chara, ItemData item, long maxHp, long maxMp, int cooldownMs)
     {
-        if (PotionLeftMs > 0 || !Progression.UsePotion(chara, item, maxHp, maxMp)) return false;
+        int healPct = Zombified ? CygnusData.ZombifyPotionPct : 100;
+        if (PotionLeftMs > 0 || !Progression.UsePotion(chara, item, maxHp, maxMp, healPct)) return false;
         PotionLeftMs = cooldownMs;
         return true;
     }
@@ -376,6 +398,23 @@ public sealed class Fighter : Component
         {
             PierreHatLeftMs = Math.Max(0, PierreHatLeftMs - dtMs);
             if (PierreHatLeftMs <= 0) PierreHat = BossRules.HatNone;
+        }
+        ZombifyLeftMs = Math.Max(0, ZombifyLeftMs - dtMs);
+        PigLeftMs = Math.Max(0, PigLeftMs - dtMs);
+        TornadoDue = 0;
+        if (TornadoLeftMs > 0)
+        {
+            TornadoLeftMs = Math.Max(0, TornadoLeftMs - dtMs);
+            if (TornadoLeftMs <= 0) _tornadoTickMs = 0f;
+            else
+            {
+                _tornadoTickMs -= dtMs;
+                while (_tornadoTickMs <= 0f)
+                {
+                    _tornadoTickMs += 1000f;
+                    TornadoDue++;
+                }
+            }
         }
         PotionLeftMs = Math.Max(0, PotionLeftMs - dtMs);
         foreach (int id in Cooldowns.Keys.ToList())

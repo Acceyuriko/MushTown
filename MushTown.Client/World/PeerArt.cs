@@ -32,6 +32,7 @@ public sealed class PeerArt : Component
     public bool Sealed;
     public bool Seduced;
     public bool Petrified;
+    public bool Pigged;
     public int BurnStacks;
     public int PierreHat;
     public int ChairId;

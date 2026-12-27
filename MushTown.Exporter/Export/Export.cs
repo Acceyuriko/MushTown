@@ -111,6 +111,7 @@ public static partial class Export
         var chara = WzRoot.LoadCategory(ExporterPaths.DataDir, "Character");
         var item = WzRoot.LoadCategory(ExporterPaths.DataDir, "Item");
         return ExportMobSkills(baseRoot, ZakumSpineIds.Concat(ZakumMobIds).Concat(GolluxMobIds).Concat(CraMobIds).Concat(CygnusMobIds), outDir)
+            && ExportCygnusEffects(baseRoot, outDir, saved)
             && ExportCygnusItems(baseRoot, str, outDir, saved)
             && ExportSets(etc, item, str, chara, outDir)
             && ExportBossUi(ui, etc, str, outDir);
@@ -386,7 +387,7 @@ public static partial class Export
                 return;
             }
         }
-        if (!ExportMobSkills(baseRoot, ZakumSpineIds.Concat(ZakumMobIds).Concat(GolluxMobIds).Concat(CraMobIds).Concat(CygnusMobIds), outDir) || !ExportPlayerStatus(baseRoot, outDir) || !ExportGolluxSkillArt(baseRoot, outDir, saved) || !ExportCraEffects(baseRoot, outDir, saved) || !ExportUserEffects(baseRoot, outDir, saved))
+        if (!ExportMobSkills(baseRoot, ZakumSpineIds.Concat(ZakumMobIds).Concat(GolluxMobIds).Concat(CraMobIds).Concat(CygnusMobIds), outDir) || !ExportPlayerStatus(baseRoot, outDir) || !ExportGolluxSkillArt(baseRoot, outDir, saved) || !ExportCraEffects(baseRoot, outDir, saved) || !ExportCygnusEffects(baseRoot, outDir, saved) || !ExportUserEffects(baseRoot, outDir, saved))
         {
             Environment.ExitCode = 1;
             return;

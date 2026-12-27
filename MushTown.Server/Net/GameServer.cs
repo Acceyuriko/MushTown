@@ -508,6 +508,14 @@ public sealed partial class GameServer : IDisposable
                 Send(client, Net.Frame(new BossLeaveEvent(map, id, TargetMap: GolluxData.LobbyMap)));
                 return;
             }
+            // Enforce Cygnus banish map lock: cannot exit 271040300 back to 271040100 while Advanced Knights remain alive.
+            if (switched && old.map == CygnusData.BanishMap && map == CygnusData.BattleMap
+                && from.CygnusFightOf(CygnusData.BattleMap) is { BanishKnightUids.Count: > 0 })
+            {
+                Send(client, Net.Frame(new BossLeaveEvent(old.map, id, TargetMap: CygnusData.BanishMap)));
+                Send(client, Net.Frame(from.StateFor(new BossStateEvent(old.map, CygnusData.BossMob, 1, BossFlags: CygnusData.FlagBanishLocked), id)));
+                return;
+            }
             var (to, opened) = first || switched ? WorldFor(client, id, map) : (from, false);
             bool resync = client.ResyncMobs && map == GolluxData.HeadMap;
             if (resync) client.ResyncMobs = false;

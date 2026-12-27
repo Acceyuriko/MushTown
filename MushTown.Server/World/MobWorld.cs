@@ -156,23 +156,6 @@ public sealed partial class MobWorld
     public bool IsCygnusRoom { get; set; }
     private int _cygnusBossUid;
     public int CygnusBossUid => _cygnusBossUid;
-    public bool IsCygnusBossAlive => _cygnusBossUid != 0 && LiveByUid(_cygnusBossUid) != null;
-
-    private void StartCygnusFight(int map)
-    {
-        if (_cygnusBossUid != 0 && LiveByUid(_cygnusBossUid) != null) return;
-        var st = _assets.Mob(CygnusData.BossMob);
-        var m = Plant(_uids.NextMob(), CygnusData.BossMob, map, CygnusData.BossStartX, CygnusData.BossGroundY, st);
-        m.MaxHp = CygnusData.BossMaxHp;
-        m.Hp = CygnusData.BossMaxHp;
-        m.Rooted = true;
-        m.Harmless = true; // Attacks & skills are implemented in CYG-2.
-        m.FacingRight = false;
-        _cygnusBossUid = m.Uid;
-        AddMob(m);
-        FightSpawn(m, facingRight: false, firstAction: "stand");
-        Events.Raise(new BossStateEvent(map, CygnusData.BossMob, 1));
-    }
 
     // A world for one boss room (T-20261220213452), with its own mobs, drops, fight, clock and death counts; the players, the ids and the loaded data are this world's.
     public MobWorld NewRoom(int number) => new(_assetsDir, new World(_assetsDir, _world), _symbols, Rates) { Number = number, FinalRatio = FinalRatio, RequireBossReady = RequireBossReady };
@@ -422,6 +405,8 @@ public sealed partial class MobWorld
             TickQueen(queen, ms, players, moves, strikes);
         foreach (var vellum in _vellumFights.Values.ToList())
             TickVellum(vellum, ms, players, moves);
+        foreach (var cygnus in _cygnusFights.Values.ToList())
+            TickCygnus(cygnus, ms, players, moves, strikes);
         TickHazards(ms, players);
         TickFixDec(ms, players);
         _inTick = false;
@@ -478,6 +463,7 @@ public sealed partial class MobWorld
         || (_vonBonFights.TryGetValue(RoomKey(m.Map), out var vb) && (vb.BossUid == m.Uid || vb.SoulUid == m.Uid))
         || (_queenFights.TryGetValue(m.Map, out var qf) && qf.IsOwnedMobUid(m.Uid))
         || (_vellumFights.TryGetValue(m.Map, out var vf) && vf.IsOwnedMobUid(m.Uid))
+        || (_cygnusFights.TryGetValue(m.Map, out var cf) && cf.IsBossUid(m.Uid))
         || (_golluxFights.TryGetValue(m.Map, out var gf) && (gf.BossUid == m.Uid || gf.VeilstoneUids.Contains(m.Uid)));
 
     // A summon whose time is over goes (its pool has the same time and ended in the zones step before).
@@ -980,6 +966,8 @@ public sealed partial class MobWorld
     {
         if (_golluxEyeAis.TryGetValue(map, out var eye) && eye.ClearPlayerBomb(map, playerId) is { } ev)
             Events.Raise(ev);
+        if (CygnusFightOf(CygnusData.BattleMap) is { } cf && cf.Bombs.Remove(playerId))
+            Events.Raise(new GolluxBombEvent(map, 0, playerId));
     }
 
     private byte GolluxBossFlags(GolluxFight g)
@@ -1121,7 +1109,7 @@ public sealed partial class MobWorld
         if (_vellumFights.TryGetValue(map, out var v))
             return new(map, CraData.VellumBossMob, v.Phase, BossFlags: v.BossFlags);
         if (map == CygnusData.BattleMap && IsCygnusBossAlive)
-            return new(map, CygnusData.BossMob, 1);
+            return new(map, CygnusData.BossMob, 1, BossFlags: _cygnusFights.TryGetValue(map, out var cf) ? cf.BossFlags : (byte)0);
         return new(map, FightOf(map)?.MobId ?? 0, FightOf(map)?.Stage ?? 0);
     }
 
@@ -1134,13 +1122,14 @@ public sealed partial class MobWorld
         var vonBon = _vonBonFights.GetValueOrDefault(key);
         var queen = _queenFights.GetValueOrDefault(key);
         var vellum = _vellumFights.GetValueOrDefault(key);
+        var cygnus = _cygnusFights.GetValueOrDefault(key);
         return e with
         {
             LeftMs = room?.LeftMs ?? 0,
             Deaths = room?.Deaths.GetValueOrDefault(player) ?? 0,
             Stacks = gollux?.Stacks ?? 0,
             PhaseLeftMs = gollux is { Phase: 3 } ? gollux.P3LeftMs : 0,
-            BossFlags = gollux != null ? GolluxBossFlags(gollux) : vonBon != null ? vonBon.BossFlags : queen != null ? CraData.QueenFlagReactorHidden : vellum != null ? vellum.BossFlags : e.BossFlags,
+            BossFlags = gollux != null ? GolluxBossFlags(gollux) : vonBon != null ? vonBon.BossFlags : queen != null ? CraData.QueenFlagReactorHidden : vellum != null ? vellum.BossFlags : cygnus != null ? cygnus.BossFlags : e.BossFlags,
         };
     }
 
@@ -1367,6 +1356,8 @@ public sealed partial class MobWorld
                     EndQueenFight(emptyQ, failed: true);
                 if (_vellumFights.TryGetValue(map, out var emptyV) && here.Count > 0)
                     EndVellumFight(emptyV, failed: true);
+                if (_cygnusFights.TryGetValue(map, out var emptyC) && here.Count > 0)
+                    EndCygnusFight(emptyC, failed: true);
             }
             if (here.Count == 0)
             {
@@ -1385,6 +1376,8 @@ public sealed partial class MobWorld
                         EndQueenFight(deadQ, failed: true);
                     if (_vellumFights.TryGetValue(map, out var deadV))
                         EndVellumFight(deadV, failed: true);
+                    if (_cygnusFights.TryGetValue(map, out var deadC))
+                        EndCygnusFight(deadC, failed: true);
                     if (isCygnus)
                     {
                         ClearHazards(CygnusData.BanishMap);
@@ -2380,6 +2373,23 @@ public sealed partial class MobWorld
                 return;
             }
             if (vf.Tails.RemoveAll(t => t.Uid == m.Uid) > 0) return;
+        }
+        if (_cygnusFights.TryGetValue(RoomKey(m.Map), out var cf))
+        {
+            if (cf.IsBossUid(m.Uid))
+            {
+                DropKill(m, rng, attacker, build);
+                if (_rooms.TryGetValue(cf.Map, out var croom)) { croom.LeftMs = BossRoomState.ClearedMs; croom.Ended = true; }
+                EndCygnusFight(cf, failed: false);
+                return;
+            }
+            if (cf.BanishKnightUids.Remove(m.Uid))
+            {
+                // Banished knight kill: never respawn a Grave; unlock out00 immediately when the last knight dies.
+                if (cf.BanishKnightUids.Count == 0)
+                    RaiseCygnusRoomState(cf.Map, Players.Snapshot().Concat(_tickPlayers).Where(p => p.map is CygnusData.BattleMap or CygnusData.BanishMap).DistinctBy(p => p.id).ToList());
+                return;
+            }
         }
         if (m.MobId == GolluxData.RewardHeartMob)
         {

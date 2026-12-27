@@ -55,7 +55,10 @@ public partial class MushTownGame
             if (_combat.Death.Dead) DrawDeath(chara);
             else
             {
-                DrawAvatarFaded(OwnFaded, charX, charY, (x, y) => DrawAvatar(x, y, _mover.Action, _combat.Frame, _mover.FacingRight, chara, tint: HurtTint));
+                if (_combat.Fighter.Pigged)
+                    DrawCygnusPigMorph(charX, charY, _mover.Action, _mover.FacingRight, (int)TimeMs);
+                else
+                    DrawAvatarFaded(OwnFaded, charX, charY, (x, y) => DrawAvatar(x, y, _mover.Action, _combat.Frame, _mover.FacingRight, chara, tint: HurtTint));
                 if (_chairId != 0) DrawChairLayer(_chairId, _chairElapsedMs, feetX, feetY, front: true);
                 DrawMoveFx(_moveFx, front: true);
                 if (_combat.Fighter.Stunned) onCharDraws.Add(() => DrawStatusHead(PlayerStatus.Stun, centerX, charY));
@@ -65,6 +68,8 @@ public partial class MushTownGame
                 if (_combat.Fighter.Blinded) onCharDraws.Add(() => DrawStatusHead(PlayerStatus.Blind, centerX, charY, _combat.Fighter.BlindAgeMs));
                 if (_combat.Fighter.Sealed || _combat.Fighter.Seduced || _combat.Fighter.Petrified || _combat.Fighter.BurnStacks > 0 || _combat.Fighter.PierreHat != 0)
                     onCharDraws.Add(() => DrawCraPlayerStatuses(centerX, charY, _combat.Fighter.Sealed, _combat.Fighter.Seduced, _combat.Fighter.Petrified, _combat.Fighter.BurnStacks, _combat.Fighter.PierreHat));
+                if (_combat.Fighter.Zombified || _combat.Fighter.Tornadoed)
+                    onCharDraws.Add(() => DrawCygnusPlayerStatuses(centerX, charY, _combat.Fighter.Zombified, _combat.Fighter.Tornadoed));
                 if (_golluxBombLeftMs > 0f) onCharDraws.Add(() => DrawGolluxBombIcon(centerX, charY));
             }
             if (chara != null)
@@ -101,8 +106,16 @@ public partial class MushTownGame
                 {
                     ChairBodyOffset(r.ChairId, out int rdx, out int rdy);
                     int px = rx + rdx, py = ry + rdy;
-                    centerX = DrawAvatarFaded(r.Faded, px, py, (x, y) => DrawPeer(x, y, Net.ActionName(r.Action), r.Frame, r.FacingRight,
-                        r.Skin, r.Equips, r.CashWorn, r.Hair, r.Face));
+                    if (r.Pigged)
+                    {
+                        DrawCygnusPigMorph(px, py, Net.ActionName(r.Action), r.FacingRight, (int)TimeMs);
+                        centerX = px;
+                    }
+                    else
+                    {
+                        centerX = DrawAvatarFaded(r.Faded, px, py, (x, y) => DrawPeer(x, y, Net.ActionName(r.Action), r.Frame, r.FacingRight,
+                            r.Skin, r.Equips, r.CashWorn, r.Hair, r.Face));
+                    }
                     if (r.ChairId != 0) DrawChairLayer(r.ChairId, r.ChairElapsedMs, rx, ry, front: true);
                     DrawMoveFx(r.MoveFx, front: true);
                     if (r.Stunned) onCharDraws.Add(() => DrawStatusHead(PlayerStatus.Stun, centerX, py));

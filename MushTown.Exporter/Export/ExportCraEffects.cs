@@ -162,6 +162,33 @@ public static partial class Export
         return true;
     }
 
+    // Exports Cygnus Normal body skill effects and Morph 0002 Ribbon Pig frames (CYG-2).
+    private static bool ExportCygnusEffects(WzRoot root, string outDir, HashSet<string> saved)
+    {
+        var seqs = new (string Name, string Path, int DefaultDelay)[]
+        {
+            ("cygnus_ball", @"Mob\8850011.img\attack2\info\ball", 60),
+            ("cygnus_fire", @"Skill\MobSkill\131.img\level\13\tile\0", 100),
+            ("cygnus_tornado", @"Skill\MobSkill\173.img\level\1\affected", 90),
+            ("cygnus_zombie", @"Skill\MobSkill\133.img\level\8\affected", 120),
+            ("cygnus_pig_stand", @"Morph\0002.img\stand", 180),
+            ("cygnus_pig_walk", @"Morph\0002.img\walk", 100),
+            ("cygnus_pig_jump", @"Morph\0002.img\jump", 150),
+        };
+        foreach (var (name, path, defaultDelay) in seqs)
+        {
+            var seq = ReadEffectSeq(root, root.Find(path), $"effect/{name}", outDir, saved, defaultDelay);
+            if (seq.Frames.Count == 0)
+            {
+                Console.WriteLine($"Cygnus effect missing/empty: {path}");
+                return false;
+            }
+            WriteJson(Path.Combine(outDir, "effect", $"{name}.json"), seq);
+            Console.WriteLine($"effect/{name}.json: {seq.Frames.Count} frames");
+        }
+        return true;
+    }
+
     private static int ReadPngHeight(byte[] png) =>
         (png[20] << 24) | (png[21] << 16) | (png[22] << 8) | png[23];
 
