@@ -389,6 +389,19 @@ public sealed partial class GameServer : IDisposable
             }
             return;
         }
+        if (payload[0] == Net.UserEffect && payload.Length == 2)
+        {
+            byte kind = payload[1];
+            if (kind is Net.EffectLevelUp or Net.EffectEnchantSuccess or Net.EffectEnchantFailure)
+            {
+                lock (_mobLock)
+                {
+                    if (_mobs.Players.TryGetPos(id, out var pos))
+                        ToWorld(WorldOf(id), Net.Frame(new UserEffectEvent(id, pos.map, kind)));
+                }
+            }
+            return;
+        }
         if (payload[0] == Net.CashShop && payload.Length == 1)
         {
             OnCashShop(id);

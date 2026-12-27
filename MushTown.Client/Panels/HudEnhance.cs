@@ -550,6 +550,8 @@ public sealed class EnhanceWindow : UiWindow
         bool guard = _safeguard && StarForce.CanSafeguard(stars);
         var outcome = StarForce.Roll(roll, stars, guard);
         string action = EnhanceFxData.ActionFor(StarForce.Roll(roll, stars, false), guard);
+        // Trigger overhead Enchant/Success or Enchant/Failure immediately on click (user decision 2026-12-27).
+        _game.TriggerUserEffect(outcome == StarForceOutcome.Success ? Net.EffectEnchantSuccess : Net.EffectEnchantFailure);
         // A success or destroy that reaches fullFromStars plays the full-screen show: the window keeps the piece as it was under it,
         // and this ticket plays no window-in sound for it (T-20261207174532 owns the full-screen sound).
         if (EnhanceFullData.Applies(action, stars, _lay.Get("fullFromStars", 20))) StartFull(action, stars, piece.ItemId);
@@ -738,6 +740,7 @@ public sealed class EnhanceWindow : UiWindow
         int traceUid = _traceUid, recUid = _recipientUid;
         var show = BuildTraceShow();
         StartPlay(show, EnhanceSound.TraceCues(show));
+        _game.TriggerUserEffect(Net.EffectEnchantSuccess);
         _afterShow = () => ApplyTransfer(traceUid, recUid);
     }
 
@@ -837,6 +840,7 @@ public sealed class EnhanceWindow : UiWindow
         var piece = Selected()!; // the real piece: while the show plays Selected() is the copy the page keeps as the "before"
         var show = BuildFlameShow();
         StartPlay(show, EnhanceSound.FlameCues(_flameKind));
+        _game.TriggerUserEffect(Net.EffectEnchantSuccess);
         piece.Enhance ??= new EquipEnhance();
         var lines = Flame.RollFlame(_game.Items[piece.ItemId], _rng);
         _game.Chara!.Mesos -= Flame.Price(_flameKind);
@@ -921,6 +925,7 @@ public sealed class EnhanceWindow : UiWindow
         var lines = Potential.Roll(_game.Items[piece.ItemId], grade, _potCube, _rng);
         var show = BuildPotentialShow(from == PotentialGrade.None ? PotentialGrade.Rare : from, grade > from && from != PotentialGrade.None);
         StartPlay(show, EnhanceSound.PotentialCues(show));
+        _game.TriggerUserEffect(Net.EffectEnchantSuccess);
         _game.Chara!.Mesos -= Potential.Price(_potCube);
         if (_potCube == PotentialCube.Bright)
         {

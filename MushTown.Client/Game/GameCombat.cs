@@ -213,7 +213,7 @@ public partial class MushTownGame
         {
             var main = StatTables.Own(chara.Job).Main;
             LogEvent($"level up! now Lv.{chara.Level} ({main} {Progression.StatValue(chara, main)})");
-            PlaySfx("levelup");
+            TriggerUserEffect(Net.EffectLevelUp);
             PushBuild();
             chara.Hp = MaxHpNow();
             chara.Mp = MaxMpNow();

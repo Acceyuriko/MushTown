@@ -651,6 +651,7 @@ public partial class MushTownGame : Game
         if (_combat.Fighter.FamiliarDue && !_combat.Death.Dead) PayoutFamiliar(); // the Familiar bonus recovery
         for (int i = 0; i < _combat.Fighter.PoisonDue; i++) PoisonHurts();
         StepHazardsAndDebuffs(dtMs, !blocked);
+        StepUserEffects(dtMs);
         PetPotionTick(); // the pets' registered potions (a dead character drinks nothing)
         PetPickupTick(); // before the tree step: a drop still falling this frame waits for the next scan
         SyncArcaneBuild(); // Arcane Aim stacks changed: refresh the snapshot and the Build
@@ -955,6 +956,7 @@ public partial class MushTownGame : Game
         _bossPreload.Cancel();
         ClearPull();
         ClearClientHazards();
+        ClearUserEffects();
         _golluxBombLeftMs = 0f;
         if (mapId is GolluxData.HeartMap or GolluxData.HeadMap)
         {

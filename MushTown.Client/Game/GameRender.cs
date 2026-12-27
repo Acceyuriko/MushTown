@@ -172,6 +172,7 @@ public partial class MushTownGame
         foreach (var a in _areaWarnings) DrawAreaWarning(a);
         DrawClientHazards();
         foreach (var draw in onCharDraws) draw();
+        DrawUserEffects();
         foreach (var draw in ActorOrder.BackToFront(dropDraws)) draw(); // ground drops and the Eye shadow
         foreach (var label in labels) label();
         DrawNumbers();

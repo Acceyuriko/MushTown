@@ -114,6 +114,11 @@ public static class Net
     public const byte HazardClear = 76; // server -> client (everyone): clear one hazard (Uid) or all on map (Uid=0)
     public const byte PlayerDebuff = 77; // server -> client (victim): Seal/Seduce/Petrify/Burn/PierreHat/Pull
     public const byte ReactorClick = 78; // client -> server: int reactorId (double-click summon reactor, e.g. Von Bon 1058017)
+    public const byte UserEffect = 79;   // client -> server: byte kind; server -> world (everyone): int playerId, int map, byte kind
+
+    public const byte EffectLevelUp = 1;
+    public const byte EffectEnchantSuccess = 2;
+    public const byte EffectEnchantFailure = 3;
 
     public const byte HazardAtom = 0;
     public const byte HazardDebuff = 1;
@@ -1105,6 +1110,23 @@ public readonly record struct PlayerDebuffEvent(int Map, byte Kind, int Value, i
 
     public static PlayerDebuffEvent Decode(BinaryReader r) =>
         new(r.ReadInt32(), r.ReadByte(), r.ReadInt32(), r.ReadInt32(), r.ReadSingle());
+}
+
+// Broadcast world-space player visual/sound effect (LevelUp, Enchant/Success, Enchant/Failure).
+public readonly record struct UserEffectEvent(int PlayerId, int Map, byte Kind) : IWorldEvent
+{
+    byte IWorldEvent.Type => Net.UserEffect;
+    int IWorldEvent.Audience => IWorldEvent.Everyone;
+
+    public void Encode(BinaryWriter w)
+    {
+        w.Write(PlayerId);
+        w.Write(Map);
+        w.Write(Kind);
+    }
+
+    public static UserEffectEvent Decode(BinaryReader r) =>
+        new(r.ReadInt32(), r.ReadInt32(), r.ReadByte());
 }
 
 // Accumulates raw TCP bytes and yields whole payloads (header eaten).

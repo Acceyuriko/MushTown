@@ -212,7 +212,8 @@ public partial class MushTownGame
     {
         if (_craStatusArt.TryGetValue(key, out var art)) return art;
         art = LoadJson<UiFramesData>(Path.Combine(_assetsDir, "effect", $"{key}.json"));
-        foreach (var f in art.Frames) LoadTexture(f.Image);
+        foreach (var f in art.Frames)
+            if (f.Image != "") LoadTexture(f.Image);
         return _craStatusArt[key] = art;
     }
 
@@ -238,6 +239,7 @@ public partial class MushTownGame
             if (age < f.Delay) { shown = f; break; }
             age -= f.Delay;
         }
+        if (shown.Image == "") return;
         var tex = _textures[shown.Image];
         int drawX = flip ? SceneMath.FlipDrawX(x, -shown.Ox, tex.Width) : x - shown.Ox;
         _spriteBatch.Draw(tex, new Vector2(drawX - _camera.X, y - shown.Oy - _camera.Y), null, Color.White, 0f, Vector2.Zero, 1f,
@@ -257,6 +259,7 @@ public partial class MushTownGame
             if (age < f.Delay) { shown = f; break; }
             age -= f.Delay;
         }
+        if (shown.Image == "") return;
         var tex = _textures[shown.Image];
         float scale = Math.Max(GameWidth / (float)tex.Width, GameHeight / (float)tex.Height);
         _spriteBatch.Draw(tex, new Vector2(GameWidth / 2f, GameHeight / 2f), null, Color.White, 0f,

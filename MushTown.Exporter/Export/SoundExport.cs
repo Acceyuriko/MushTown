@@ -35,6 +35,8 @@ public static class SoundExport
         ("questclear", @"Game.img\QuestClear"),
         ("buff", @"Game.img\Buff"),
         ("symbol_enchant", @"UI.img\SymbolEnchant"),
+        ("enchant_success", @"Game.img\EnchantSuccess"),
+        ("enchant_failure", @"Game.img\EnchantFailure"),
         ("zakum_explosion", @"Mob.img\8800102\Attack4"), // unverified: taken for the explosion's sound by its name
     };
 

@@ -41,6 +41,7 @@ public sealed class NetClient : IDisposable
         [Net.HazardSpawn] = r => HazardSpawnEvent.Decode(r),
         [Net.HazardClear] = r => HazardClearEvent.Decode(r),
         [Net.PlayerDebuff] = r => PlayerDebuffEvent.Decode(r),
+        [Net.UserEffect] = r => UserEffectEvent.Decode(r),
     };
 
     private readonly Action<string> _log;
@@ -358,6 +359,12 @@ public sealed class NetClient : IDisposable
     {
         if (!Connected) return;
         SendFrame(Net.Encode(Net.ReactorClick, w => w.Write(reactorId)));
+    }
+
+    public void SendUserEffect(byte kind)
+    {
+        if (!Connected) return;
+        SendFrame(Net.Encode(Net.UserEffect, w => w.Write(kind)));
     }
 
     // One party chat line: the server relays it to the party only.

@@ -332,6 +332,10 @@ switch (cmd)
         Environment.ExitCode = Export.RunCra(Arg(1, ExporterPaths.OutDir)) ? 0 : 1;
         return;
 
+    case "usereffect":
+        Environment.ExitCode = Export.RunUserEffects(Arg(1, ExporterPaths.OutDir)) ? 0 : 1;
+        return;
+
     case "gollux":
         Environment.ExitCode = Export.RunGollux(Arg(1, ExporterPaths.OutDir)) ? 0 : 1;
         return;
