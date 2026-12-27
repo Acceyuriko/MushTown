@@ -965,6 +965,37 @@ public sealed class ItemData
     public int Aut { get; set; } // WZ info/incAUT: a totem's Authentic Power, summed into Sacred Power by EquipModifiers
     public int OpenCore { get; set; } // the common node the first use unlocks (coreGemstone openCore; 0 = none): it then gives no V points, the rest of the uses do
     public int GemAnim { get; set; } // which open animation the box plays (coreGemstone animationID: 0 ani, 1 ani1, 2 ani2, 3 ani3)
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool Chair { get; set; } // WZ Item/Install/0301*.img chair (assets/chair/<id>.json)
+
+    public static bool IsChairId(int id) => id / 10000 == 301;
+}
+
+// Exported chair definition (assets/chair/<id>.json, T-20261227160006).
+// Layer Z < 0 draws behind the sitting character; Z >= 0 draws in front of the character.
+public sealed class ChairData
+{
+    public int ItemId { get; set; }
+    public int BodyRelMoveX { get; set; }
+    public int BodyRelMoveY { get; set; }
+    public int RecoveryHp { get; set; }
+    public int RecoveryMp { get; set; }
+    public List<ChairLayer> Layers { get; set; } = new();
+}
+
+public sealed class ChairLayer
+{
+    public string Name { get; set; } = "";
+    public int Z { get; set; }
+    public List<ChairFrame> Frames { get; set; } = new();
+}
+
+public sealed class ChairFrame
+{
+    public string Image { get; set; } = "";
+    public int Ox { get; set; }
+    public int Oy { get; set; }
+    public int Delay { get; set; } = 150;
 }
 
 // Equipment movement/idle particle effect from Character info/effect + Effect/CharacterEff.img/*.

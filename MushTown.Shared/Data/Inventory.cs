@@ -83,7 +83,7 @@ public static class Inventory
         return true;
     }
 
-    private static readonly string[] Tabs = { "use", "equip", "cash", "dec", "etc" };
+    private static readonly string[] Tabs = { "use", "equip", "cash", "dec", "etc", "setup" };
 
     // Starts a new character's bags and order lists.
     public static void Ensure(CharaSlot chara)
@@ -107,6 +107,7 @@ public static class Inventory
         "cash" => chara.CashBag ??= new Dictionary<int, int>(),
         "dec" => chara.DecBag ??= new Dictionary<int, int>(),
         "etc" => chara.EtcBag ??= new Dictionary<int, int>(),
+        "setup" => chara.SetupBag ??= new Dictionary<int, int>(),
         _ => throw new ArgumentOutOfRangeException(nameof(tab)),
     };
 
@@ -117,6 +118,7 @@ public static class Inventory
         "cash" => chara.CashOrder ??= new List<int>(),
         "dec" => chara.DecOrder ??= new List<int>(),
         "etc" => chara.EtcOrder ??= new List<int>(),
+        "setup" => chara.SetupOrder ??= new List<int>(),
         _ => throw new ArgumentOutOfRangeException(nameof(tab)),
     };
 

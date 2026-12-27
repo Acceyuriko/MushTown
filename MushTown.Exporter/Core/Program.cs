@@ -340,6 +340,10 @@ switch (cmd)
         Environment.ExitCode = Export.RunMedalUi(Arg(1, ExporterPaths.OutDir)) ? 0 : 1;
         return;
 
+    case "chairs":
+        Environment.ExitCode = Export.RunChairs(Arg(1, ExporterPaths.OutDir)) ? 0 : 1;
+        return;
+
     case "usereffect":
         Environment.ExitCode = Export.RunUserEffects(Arg(1, ExporterPaths.OutDir)) ? 0 : 1;
         return;

@@ -57,6 +57,9 @@ public partial class MushTownGame
                 $"missing exported dir: {Path.GetFullPath(dir)} (run: dotnet run --project MushTown.Exporter -- export)", dir);
     }
 
+    private readonly Dictionary<int, ChairData> _chairs = new();
+    internal IReadOnlyDictionary<int, ChairData> Chairs => _chairs;
+
     // Manifest first: the ship list every scan-loaded def set proves against.
     private void LoadManifest()
     {
@@ -99,7 +102,7 @@ public partial class MushTownGame
                 Image = $"chara/body/stand1/0_{HeadImgId(skin)}_head.png",
             };
         }
-        _potions = _items.Values.Where(d => d.Slot == null && !d.Cash && d.DamageSkin == 0 && d.VPoints == 0 && d.Arc == 0 && d.HonorExp == 0).Select(d => d.ItemId).OrderBy(id => id).ToList(); // an Arcane Symbol is not a potion
+        _potions = _items.Values.Where(d => d.Slot == null && !d.Cash && d.DamageSkin == 0 && d.VPoints == 0 && d.Arc == 0 && d.HonorExp == 0 && !d.Chair).Select(d => d.ItemId).OrderBy(id => id).ToList(); // an Arcane Symbol or chair is not a potion
         _equips = _items.Values.Where(d => d.Slot != null && !d.Cash).Select(d => d.ItemId).OrderBy(id => id).ToList();
         foreach (int id in _manifest.Potions.Concat(_manifest.VStones).Concat(_manifest.Equips).Concat(_manifest.CashItems)) // the ship list proves complete: listed but unscanned fails here
             if (!_items.ContainsKey(id))
@@ -140,6 +143,37 @@ public partial class MushTownGame
             if (item.Name == "") // pre-name jsons would print blank labels
                 throw new InvalidDataException($"item {id} has no name");
         }
+        LoadChairs();
+    }
+
+    private void LoadChairs()
+    {
+        _chairs.Clear();
+        string dir = Path.Combine(_assetsDir, "chair");
+        if (!Directory.Exists(dir))
+        {
+            if (_items.Values.Any(i => i.Chair))
+                throw new FileNotFoundException(
+                    $"missing exported chair dir: {Path.GetFullPath(dir)} (run: dotnet run --project MushTown.Exporter -- chairs)", dir);
+            return;
+        }
+        foreach (string f in Directory.GetFiles(dir, "*.json"))
+        {
+            var chair = LoadJson<ChairData>(f);
+            if (chair.Layers.Count == 0)
+                throw new InvalidDataException($"chair {chair.ItemId} has no layers");
+            foreach (var layer in chair.Layers)
+                foreach (var frame in layer.Frames)
+                {
+                    string png = Path.Combine(_assetsDir, frame.Image);
+                    if (!File.Exists(png))
+                        throw new FileNotFoundException($"chair {chair.ItemId} missing frame art: {png}", png);
+                }
+            _chairs[chair.ItemId] = chair;
+        }
+        foreach (var item in _items.Values.Where(i => i.Chair))
+            if (!_chairs.ContainsKey(item.ItemId))
+                throw new InvalidDataException($"chair item {item.ItemId} has no chair/{item.ItemId}.json (run: dotnet run --project MushTown.Exporter -- chairs)");
     }
 
     private void LoadCashShop()

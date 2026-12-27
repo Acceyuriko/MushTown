@@ -8,7 +8,7 @@ public static class DropBagRule
     public static string FromSource(string source, ItemData data) =>
         source != "" ? source : ForMonster(data);
 
-    public static string ForMonster(ItemData data) => data.Slot != null ? "equip" : data.ItemId / 1000000 == 4 ? "etc" : "use";
+    public static string ForMonster(ItemData data) => data.Slot != null ? "equip" : data.ItemId / 1000000 == 4 ? "etc" : data.ItemId / 1000000 == 3 ? "setup" : "use";
 
     // The byte on the drop wire. Mesos have no bag: 4 keeps "" distinct from
     // the item bags (USE is 0), so every value round-trips.
@@ -20,6 +20,7 @@ public static class DropBagRule
         "cash" => 2,
         "dec" => 3,
         "etc" => 5,
+        "setup" => 6,
         _ => throw new InvalidDataException($"bad drop bag {tab}"),
     };
 
@@ -31,6 +32,7 @@ public static class DropBagRule
         3 => "dec",
         4 => "",
         5 => "etc",
+        6 => "setup",
         _ => throw new InvalidDataException($"bad drop bag code {tab}"),
     };
 }

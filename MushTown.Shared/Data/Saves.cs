@@ -80,6 +80,8 @@ public sealed class SaveStore
                     throw new InvalidDataException($"save file {path} is from an older version; delete it to start fresh");
                 if (chara.EtcOrder != null && chara.EtcOrder.Count != Inventory.Capacity)
                     throw new InvalidDataException($"corrupt save file: {path}");
+                if (chara.SetupOrder != null && chara.SetupOrder.Count != Inventory.Capacity)
+                    throw new InvalidDataException($"corrupt save file: {path}");
                 if (chara.QuickKeys != null) CheckQuickKeys(path, chara, keyNameOk);
                 InnerAbility.EnsureDefaults(chara); // an old save has no Inner Ability: the defaults go in (T-20261210094712)
                 Inventory.Ensure(chara); // saves from before the ETC bag have no ETC fields yet
@@ -246,6 +248,7 @@ public sealed class CharaSlot
     public Dictionary<int, int>? CashBag { get; set; } // itemId -> count (CASH tab, non-decorative)
     public Dictionary<int, int>? DecBag { get; set; } // itemId -> count (DEC tab: bought decorations, including coupons not worn)
     public Dictionary<int, int>? EtcBag { get; set; } // itemId -> count (ETC tab)
+    public Dictionary<int, int>? SetupBag { get; set; } // itemId -> count (Set-up tab, e.g. chairs; null on old saves)
     public List<int>? UseOrder { get; set; } // one item id per cell, 0 = empty
     public List<int>? CashOrder { get; set; }
     public List<CashPiece>? CashPieces { get; set; } // individual pets and pet equipment; Cell indexes CashOrder
@@ -253,6 +256,7 @@ public sealed class CharaSlot
     public int NextCashUid { get; set; } = 1;
     public List<int>? DecOrder { get; set; }
     public List<int>? EtcOrder { get; set; }
+    public List<int>? SetupOrder { get; set; } // Set-up tab cell order, 0 = empty (null on old saves)
     public List<PricedStack>? PricedStacks { get; set; } // ETC cells of items with their own sell price; Cell indexes EtcOrder (null = none, and on older saves)
     public const int SkinCount = 43;
     // The official WZ2_skin head ids; every skin shares one body outline,

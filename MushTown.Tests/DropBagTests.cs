@@ -95,14 +95,15 @@ public sealed class DropBagTests
         Assert.AreEqual("equip", DropBagRule.ForMonster(new ItemData { Slot = "Wp" }));
         Assert.AreEqual("use", DropBagRule.ForMonster(new ItemData()));
         Assert.AreEqual("etc", DropBagRule.ForMonster(new ItemData { ItemId = ItemData.WeeklyPowerCrystal }));
+        Assert.AreEqual("setup", DropBagRule.ForMonster(new ItemData { ItemId = 3010515, Chair = true }));
     }
 
     [TestMethod]
     public void CodeAndName_RoundTripAllValues()
     {
-        foreach (string tab in new[] { "", "use", "equip", "cash", "dec", "etc" })
+        foreach (string tab in new[] { "", "use", "equip", "cash", "dec", "etc", "setup" })
             Assert.AreEqual(tab, DropBagRule.Name(DropBagRule.Code(tab)));
-        Assert.ThrowsException<InvalidDataException>(() => DropBagRule.Name(6));
+        Assert.ThrowsException<InvalidDataException>(() => DropBagRule.Name(7));
         Assert.ThrowsException<InvalidDataException>(() => DropBagRule.Code("bogus"));
     }
 }

@@ -706,4 +706,29 @@ public partial class MushTownGame
         win.SelectForShot(name.Contains("owned", StringComparison.Ordinal) ? 1142100 : 1142922);
         ShowWindow(HotkeyAction.Medals);
     }
+
+    private void PoseChairBagShot()
+    {
+        if (_shot.Path == null) return;
+        string name = Path.GetFileNameWithoutExtension(_shot.Path);
+        if (!name.StartsWith("setup-chairs", StringComparison.Ordinal)) return;
+        if (_save?.Slots[_slot] is not { } chara) return;
+        Inventory.Ensure(chara);
+        var chairIds = _items.Values.Where(d => d.Chair).Select(d => d.ItemId).OrderBy(id => id).ToList();
+        foreach (int id in chairIds)
+            if (Inventory.Count(chara, "setup", id) == 0)
+                Inventory.Add(chara, "setup", id, 1);
+        _showInv = true;
+        _invTab = 3;
+        InvPlaceFirst();
+        _invBuilt = false;
+        RaisePanel(PanelId(Feature.Inventory));
+        int hoverCell = chairIds.IndexOf(3010515);
+        if (hoverCell >= 0)
+        {
+            var grid = InvGridRect();
+            var c = InvCell(hoverCell);
+            _shot.Hover ??= (_invPos.X + grid.X + c.X + c.Width / 2, _invPos.Y + grid.Y + c.Y + c.Height / 2);
+        }
+    }
 }

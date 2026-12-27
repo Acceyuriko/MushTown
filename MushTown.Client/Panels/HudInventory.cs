@@ -490,9 +490,10 @@ public partial class MushTownGame
         0 => "equip",
         1 => "use",
         2 => "etc",
+        3 => "setup",
         4 => "cash",
         5 => "dec",
-        _ => "", // Set-up is empty for now
+        _ => "",
     };
 
     private GameObject PanelSlot(Rectangle r, string itemKind, Func<int> index, Func<int> count)

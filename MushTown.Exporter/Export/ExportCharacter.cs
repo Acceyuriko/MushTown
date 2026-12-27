@@ -52,10 +52,10 @@ public static partial class Export
     private static bool IsGhost(string action) => action == GhostAction;
     private static string BodyAction(string action) => IsGhost(action) ? $@"{action}\1" : action;
 
-    // A part's frame for an action: its own, or for the ghost pose the stand
+    // A part's frame for an action: its own, or for the ghost/sit pose the stand
     // pose (every other action stays strict).
     private static Wz_Node? PartFrame(WzRoot looseRoot, string img, string action, int frameIdx) =>
-        FindImgFrame(looseRoot, img, action, frameIdx) ?? (IsGhost(action) ? FindStandFrame(looseRoot, img, frameIdx).node : null);
+        FindImgFrame(looseRoot, img, action, frameIdx) ?? (IsGhost(action) || action == SitAction ? FindStandFrame(looseRoot, img, frameIdx).node : null);
 
     private static string ImgId(string img) => Path.GetFileNameWithoutExtension(img);
 
