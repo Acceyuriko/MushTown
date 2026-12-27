@@ -396,7 +396,7 @@ public partial class MushTownGame
     {
         if (_shot.Path == null) return;
         string name = Path.GetFileNameWithoutExtension(_shot.Path);
-        if (!name.StartsWith("cyg2-", StringComparison.Ordinal) && !name.StartsWith("cyg3-", StringComparison.Ordinal)) return;
+        if (!name.StartsWith("cyg2-", StringComparison.Ordinal) && !name.StartsWith("cyg3-", StringComparison.Ordinal) && !name.StartsWith("cyg4-", StringComparison.Ordinal)) return;
         if (_mapSession.Id is not (CygnusData.BattleMap or CygnusData.BanishMap)) return;
 
         int gy = _mapSession.Id == CygnusData.BanishMap ? CygnusData.BanishGroundY : CygnusData.BossGroundY;
@@ -459,6 +459,34 @@ public partial class MushTownGame
             ApplySpawnFull(1402, CygnusData.GroupMihileMob, -360, gy, CygnusData.GroupKnightMaxHp, CygnusData.GroupKnightMaxHp, true, "stand", 0);
             ApplySpawnFull(1403, 8850006, -680, gy, CygnusData.GroupKnightMaxHp, CygnusData.GroupKnightMaxHp, true, "stand", 0);
             ApplySpawnFull(1404, 8610023, -840, gy, LoadMob(8610023).MaxHp, LoadMob(8610023).MaxHp, true, "stand", 0);
+            SnapCamera();
+        }
+        else if (name == "cyg4-exchange" && Chara != null)
+        {
+            Inventory.Ensure(Chara);
+            Chara.Job = StatTables.FirePoisonMage;
+            Inventory.Add(Chara, "use", CygnusData.PieceDarkness, 10);
+            Inventory.Add(Chara, "use", CygnusData.PieceRuin, 15);
+            _showInv = true;
+            _invTab = 1; // USE tab
+            OpenCraPiece(CygnusData.PieceDarkness);
+            SnapCamera();
+        }
+        else if (name == "cyg4-set26" && Chara != null)
+        {
+            Inventory.Ensure(Chara);
+            Chara.Job = StatTables.FirePoisonMage;
+            Chara.Level = 160;
+            Chara.Gear ??= new List<EquipPiece>();
+            Chara.Gear.RemoveAll(p => _items.TryGetValue(p.ItemId, out var d) && d.Slot is "Cp" or "Ma" or "Pn" or "Wp" or "So" or "Gv" or "Sr" or "Sh");
+            // Equip Set 26 Dragon Tail Mage 4-piece (Shoes/Gloves/Cape/Shoulder) alongside CRA Set 248 4-piece (Hat/Top/Bottom/Weapon).
+            foreach (int id in new[] { 1003798, 1042255, 1062166, 1372177, 1072486, 1082296, 1102276, 1152110 })
+                Chara.Gear.Add(Chara.NewPiece(id));
+            var equip = (EquipWindow)WindowFor(HotkeyAction.Equip)!;
+            equip.Pos = new Microsoft.Xna.Framework.Point(120, 110);
+            ShowWindow(HotkeyAction.Equip);
+            var box = equip.SlotBoxScreen("shoulder");
+            _shot.Hover = (box.X + box.Width / 2, box.Y + box.Height / 2);
             SnapCamera();
         }
     }

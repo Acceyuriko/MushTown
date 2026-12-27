@@ -135,8 +135,19 @@ public static class CygnusData
 
     public const int PieceRuin = 2434588;          // 15x -> Lv140 Cygnus weapon
     public const int PieceDarkness = 2434589;      // 5x -> Lv140 Cygnus armor
+    public const int PieceDarknessCost = 5;
+    public const int PieceRuinCost = 15;
+    public const int CrystalId = 4001886;          // Intense Power Crystal (Daily, GMS v273)
+    public const long CrystalPriceHeroic = 14_450_000L; // GMS v273 Daily Heroic (5x 2,890,000)
+    public const int CircletId = 4000659;          // Cygnus Circlet (3x 100%)
+    public const int TwistedTimeId = 4021031;      // Twisted Time (100% + 0.5%)
+    public const int MedalOfHonorId = 2433103;     // Boss Medal of Honor (6x 100%)
+    public const int ShoulderMageId = 1152110;     // Dragon Tail Mage Shoulder (direct drop 1%)
     public const int Set26Id = 26;                 // Dragon Tail Set (Magician)
 
+    public static readonly int[] DarknessArmorRewards = { 1003173, 1052315, 1072486, 1082296, 1102276 };
+    public static readonly int[] RuinWeaponRewards = { 1372084, 1382104 };
+    public static readonly int[] DropEtcIds = { CrystalId, CircletId };
     public static readonly int[] SingleKnightIds = { 8850000, 8850001, 8850002, 8850003, 8850004 };
     public static readonly int[] GroupKnightIds = { 8850005, 8850006, 8850007, 8850008, 8850009 };
     public static readonly int[] BattleKnightWave =
@@ -149,6 +160,7 @@ public static class CygnusData
     };
     public static readonly int[] BanishKnightIds = { 8610023, 8610024, 8610025, 8610026, 8610027 };
     public static readonly int[] PieceIds = { PieceDarkness, PieceRuin };
+    public static bool IsPiece(int itemId) => itemId is PieceDarkness or PieceRuin;
     public static readonly int[] Set26MageIds = { 1003173, 1052315, 1072486, 1082296, 1102276, 1152110, 1372084, 1382104 };
     public static readonly int[] AllMaps = { LobbyMap, BattleMap, BanishMap };
     public static readonly int[] MobIds =

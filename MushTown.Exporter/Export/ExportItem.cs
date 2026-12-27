@@ -1822,6 +1822,32 @@ public static partial class Export
             WriteJson(Path.Combine(outDir, "item", $"{id}.json"), data);
         }
         Console.WriteLine($"Cygnus pieces: {string.Join(" ", CygnusData.PieceIds)}");
+        foreach (int id in CygnusData.DropEtcIds)
+        {
+            string key = id.ToString("D8");
+            string path = $"Etc/{key[..4]}.img/{key}";
+            var info = item.Find($"{path}/info");
+            string name = str.Find($@"Etc.img\Etc\{id}\name")?.GetValueEx<string>("") ?? "";
+            string desc = CleanDesc(str.Find($@"Etc.img\Etc\{id}\desc")?.GetValueEx<string>("") ?? "", "");
+            int iconW = info == null ? 0 : UiPng.Width(item, "Item", $"{path}/info/icon");
+            if (name == "" || iconW <= 0)
+            {
+                Console.WriteLine($"Cygnus etc {id} has no name or no icon width");
+                return false;
+            }
+            var data = new ItemData
+            {
+                ItemId = id,
+                Name = name,
+                Image = $"item/{id}.png",
+                Desc = desc,
+                IconW = iconW,
+            };
+            if (!UiPng.Save(item, "Item", $"{path}/info/icon", Path.Combine(outDir, data.Image)))
+                return false;
+            WriteJson(Path.Combine(outDir, "item", $"{id}.json"), data);
+        }
+        Console.WriteLine($"Cygnus etc: {string.Join(" ", CygnusData.DropEtcIds)}");
         return true;
     }
 

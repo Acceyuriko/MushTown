@@ -1032,7 +1032,14 @@ public partial class MushTownGame
     private GameObject CraPiecePopup()
     {
         var chara = _save!.Slots[_slot]!;
-        int w = _invLay.Get("craPopW", 340), h = _invLay.Get("craPopH", 210);
+        var rewards = CraData.PieceRewards(_craPieceId, chara.Job);
+        int rowX = _invLay.Get("craPopRowX", 24);
+        int rowY = _invLay.Get("craPopRowY", 80);
+        int rowH = _invLay.Get("craPopRowH", 34);
+        int rowPad = _invLay.Get("craPopRowPad", 4);
+        int footerH = _invLay.Get("craPopFooterH", 62);
+        int w = _invLay.Get("craPopW", 340);
+        int h = Math.Max(_invLay.Get("craPopH", 210), rowY + rewards.Length * (rowH + rowPad) + footerH);
         var box = new Rectangle((GameWidth - w) / 2 - _invPos.X, (GameHeight - h) / 2 - _invPos.Y, w, h);
         string pieceName = _items.TryGetValue(_craPieceId, out var pd) ? pd.Name : _craPieceId.ToString();
         int have = Inventory.Count(chara, "use", _craPieceId);
@@ -1043,12 +1050,7 @@ public partial class MushTownGame
             $"Have: {have} / Need: {cost}",
         };
         var popup = SysPopUi.Build(box, lines, ConfirmCraPiece, CloseCraPiece, _invLay, _invLay.Get("craPopTextY", 26));
-        int rowX = _invLay.Get("craPopRowX", 24);
-        int rowY = _invLay.Get("craPopRowY", 80);
-        int rowH = _invLay.Get("craPopRowH", 34);
-        int rowPad = _invLay.Get("craPopRowPad", 4);
         int rowW = w - rowX * 2;
-        var rewards = CraData.PieceRewards(_craPieceId, chara.Job);
         for (int i = 0; i < rewards.Length; i++)
         {
             int rid = rewards[i];
