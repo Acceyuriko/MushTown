@@ -110,4 +110,42 @@ public partial class MushTownGame
         var npc = NpcAt(gx, gy);
         if (npc != null) OpenTalk(npc.Spawn.NpcId, byMouse: true);
     }
+
+    private int _reactorClickId;
+    private double _reactorClickAt = -1000;
+
+    // Clickable world Reactor under the mouse (skips empty frames, item-sacrifice altars like Zakum, and hidden Von Bon 1058017).
+    internal ReactorItem? ReactorAt(int gx, int gy)
+    {
+        foreach (var r in _mapSession.Reactors)
+        {
+            if (r.Reactor.Frames.Count == 0 || r.Reactor.ItemId > 0) continue;
+            if (_mapSession.Id == CraData.VonBonMap && _bossStage > 0 && r.Reactor.Id == CraData.VonBonReactor) continue;
+            var f = r.Reactor.Frames[r.Frame];
+            if (!_textures.ContainsKey(f.Image)) continue;
+            var tex = _textures[f.Image];
+            var rect = new Rectangle(r.Reactor.X + f.Dx - _camera.X, r.Reactor.Y + f.Dy - _camera.Y, tex.Width, tex.Height);
+            if (HitRect(rect, gx, gy)) return r.Reactor;
+        }
+        return null;
+    }
+
+    // Double-click (350ms window) on a clickable Reactor anywhere on screen to summon the boss.
+    private bool ReactorClick(int gx, int gy)
+    {
+        var r = ReactorAt(gx, gy);
+        if (r == null) return false;
+        double now = TimeMs;
+        if (_reactorClickId == r.Id && now - _reactorClickAt <= 350)
+        {
+            _reactorClickId = 0;
+            _reactorClickAt = -1000;
+            if (_network.Client is { Connected: true }) _network.SendReactorClick(r.Id);
+            else _mapSession.Local?.TryClickReactor(_mapSession.Id, r.Id);
+            return true;
+        }
+        _reactorClickId = r.Id;
+        _reactorClickAt = now;
+        return true;
+    }
 }

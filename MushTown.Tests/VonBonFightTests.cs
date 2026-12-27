@@ -278,4 +278,66 @@ public class VonBonFightTests
         Assert.IsFalse(orbHits.Any(h => h.Owner == 2));
         Assert.IsFalse(orbHits.Any(h => h.Owner == 3));
     }
+
+    [TestMethod]
+    public void ChaseUsesVonBonGroundAndBounds_And_Attack2OrbRoundTripsNet_And_ReactorClickStartsOnce()
+    {
+        var (world, fight) = CreateVonBonWorld();
+        var boss = world.Lives.First(m => m.Uid == fight.BossUid);
+
+        // Req 1: Player on left half (x=-800) -> boss chases with Y=455 (NOT Pierre 551) and crosses past -402.
+        fight.ActionBusyMs = 0;
+        fight.CrackCdMs = 99_000;
+        fight.BallCdMs = 99_000;
+        fight.TeleportCdMs = 99_000;
+        fight.SwingCdMs = 99_000;
+        var leftPlayer = new List<(int id, int map, float x, float y)> { (1, CraData.VonBonMap, -800f, CraData.VonBonGroundY) };
+        for (int i = 0; i < 30; i++) world.Tick(100, leftPlayer);
+        Assert.AreEqual(CraData.VonBonGroundY, boss.Y, "Von Bon must stay on ground Y=455, not sink to Pierre Y=551");
+        Assert.IsTrue(boss.X < -402f, $"Von Bon must chase into left half past -402, got {boss.X}");
+
+        // Req 3: TickVonBon attack2 -> Net.Frame -> NetReader decode produces HazardSpawnEvent(HazardOrb, "vonbon_ball").
+        fight.ActionBusyMs = 0;
+        fight.BallCdMs = 0;
+        world.Events.Take<HazardSpawnEvent>();
+        world.Tick(100, leftPlayer);
+        world.Tick(CraData.VonBonBallAfterMs, leftPlayer);
+        var orbEv = world.Events.Take<HazardSpawnEvent>().FirstOrDefault(e => e.Kind == Net.HazardOrb && e.ArtKey == "vonbon_ball");
+        Assert.AreEqual("vonbon_ball", orbEv.ArtKey, "attack2 must raise HazardSpawnEvent(vonbon_ball)");
+        byte[] wire = Net.Frame(orbEv);
+        byte[] payload = new NetReader().Feed(wire, wire.Length).Single();
+        using var ms = new MemoryStream(payload, 1, payload.Length - 1);
+        using var br = new BinaryReader(ms);
+        Assert.AreEqual(orbEv, HazardSpawnEvent.Decode(br));
+
+        // Req 4: Net.ReactorClick starts Von Bon fight once and rejects repeat click.
+        using var assets = new TempAssets();
+        assets.AddMap(CraData.VonBonMap);
+        using var server = new GameServer(_ => { }, RepoAssetsDir(), 0);
+        server.Start();
+        using var c = new NetClient(_ => { });
+        c.Connect("127.0.0.1", server.Port);
+        var end = Environment.TickCount64 + 3000;
+        while (Environment.TickCount64 < end && c.PlayerId == 0) Thread.Sleep(15);
+        Assert.IsTrue(c.PlayerId > 0);
+        c.SendState(CraData.VonBonMap, -200, CraData.VonBonGroundY, Net.ActStand, 0, false);
+        end = Environment.TickCount64 + 3000;
+        while (Environment.TickCount64 < end)
+        {
+            var w = (MobWorld)typeof(GameServer).GetMethod("WorldOf", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)!.Invoke(server, new object[] { c.PlayerId })!;
+            if (w.HasRoomMap(CraData.VonBonMap)) break;
+            Thread.Sleep(15);
+        }
+        c.SendReactorClick(CraData.VonBonReactor);
+        end = Environment.TickCount64 + 3000;
+        MobWorld? room = null;
+        while (Environment.TickCount64 < end)
+        {
+            room = (MobWorld)typeof(GameServer).GetMethod("WorldOf", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)!.Invoke(server, new object[] { c.PlayerId })!;
+            if (room.VonBonFightOf(CraData.VonBonMap) != null) break;
+            Thread.Sleep(15);
+        }
+        Assert.IsNotNull(room?.VonBonFightOf(CraData.VonBonMap), "Net.ReactorClick must start Von Bon fight");
+        Assert.IsFalse(room!.TryClickReactor(CraData.VonBonMap, CraData.VonBonReactor), "repeat click after fight started must return false");
+    }
 }

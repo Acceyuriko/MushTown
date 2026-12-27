@@ -9,6 +9,17 @@ public sealed partial class MobWorld
 
     public VonBonFight? VonBonFightOf(int map) => _vonBonFights.GetValueOrDefault(RoomKey(map));
 
+    // Triggered by double-clicking a clickable Reactor (e.g. Von Bon 1058017; reusable for Queen 1058019 / Vellum 1058021).
+    public bool TryClickReactor(int map, int reactorId)
+    {
+        if (map == CraData.VonBonMap && reactorId == CraData.VonBonReactor && !_vonBonFights.ContainsKey(map))
+        {
+            StartVonBonFight(map);
+            return true;
+        }
+        return false;
+    }
+
     // Triggered by swinging at Reactor 1058017 (-131, 454) in 105200510 (or directly by tests/local play).
     public bool TryTriggerVonBonReactor(int map, float x, float y)
     {
@@ -355,7 +366,7 @@ public sealed partial class MobWorld
             return;
         }
 
-        ChasePlayerHorizontally(boss, pl.x, ms, moves, speedScale: 1.0f);
+        ChasePlayerHorizontally(boss, pl.x, ms, moves, speedScale: 1.0f, CraData.VonBonGroundY, CraData.VonBonFloorLeftX + 60, CraData.VonBonFloorRightX - 60);
     }
 
     private void TickVonBonSoul(VonBonFight vb, Mob soul, int ms, List<(int id, int map, float x, float y)> realmHere, List<Move> moves)

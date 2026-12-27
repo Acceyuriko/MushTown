@@ -215,12 +215,10 @@ public sealed class HitPipeline
                         long added = Math.Min(Math.Max(0, m.MaxHp - m.Hp), heal);
                         m.Hp += added;
                     }
-                    for (int i = 0; i < rolls.Count; i++) rolls[i] = (0, false);
-                    total = 0;
                     if (!a.Tick && !a.OnItsOwn) Struck(m, a.Attacker);
-                    for (int i = 0; i < a.Segments; i++)
-                        hits.Add(new MobWorld.Hit(m.Uid, m.Map, 0, m.Hp, m.Exp, a.Skill, m.MobId, false,
-                            Settle: i == 0, MpGain: 0, Dot: a.Tick));
+                    // Plan A (user 2026-12-27): single settle Hit carrying negative heal amount (even at full HP, never 0).
+                    hits.Add(new MobWorld.Hit(m.Uid, m.Map, -heal, m.Hp, m.Exp, a.Skill, m.MobId, false,
+                        Settle: true, MpGain: 0, Dot: a.Tick));
                     continue;
                 }
                 if (hatFactor != 1.0)

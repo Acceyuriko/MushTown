@@ -96,6 +96,8 @@ public sealed partial class MobWorld
         p.ActionBusyMs = CraData.PierreTransformMs;
         if (targetMobId == CraData.PierreRedMob)
             p.RedTeleportCdMs = Math.Max(p.RedTeleportCdMs, 4_000);
+        else if (targetMobId == CraData.PierreBlueMob)
+            p.BlueFireCdMs = 0; // immediately lay the first fire tile upon shifting to blue
         FightSpawn(next, facingRight: facing, firstAction: "transform");
         Events.Raise(RoomState(p.Map));
         if (targetMobId is CraData.PierreRedMob or CraData.PierreBlueMob)
@@ -339,7 +341,7 @@ public sealed partial class MobWorld
             });
             return;
         }
-        ChasePlayerHorizontally(boss, pl.x, ms, moves, speedScale: 1.0f);
+        ChasePlayerHorizontally(boss, pl.x, ms, moves, speedScale: 1.0f, CraData.PierreGroundY, CraData.PierreFloorLeftX + 60, CraData.PierreFloorRightX - 60);
     }
 
     private void TickPierreRedTeleport(PierreFight p, int ms, List<Move> moves)
@@ -449,14 +451,14 @@ public sealed partial class MobWorld
             });
             return;
         }
-        ChasePlayerHorizontally(boss, pl.x, ms, moves, speedScale: 1.0f);
+        ChasePlayerHorizontally(boss, pl.x, ms, moves, speedScale: 1.0f, CraData.PierreGroundY, CraData.PierreFloorLeftX + 60, CraData.PierreFloorRightX - 60);
     }
 
     private void TickBluePierre(PierreFight p, Mob boss, int ms, List<(int id, int map, float x, float y)> here, List<Move> moves)
     {
         var target = NearestLivePlayer(here, boss.X);
         if (target is { } pl)
-            ChasePlayerHorizontally(boss, pl.x, ms, moves, speedScale: 1.0f);
+            ChasePlayerHorizontally(boss, pl.x, ms, moves, speedScale: 1.0f, CraData.PierreGroundY, CraData.PierreFloorLeftX + 60, CraData.PierreFloorRightX - 60);
 
         // Passive 202/1 -> 131/16 fire trail every 1s lasting 4s (6,000 flat dmg/s)
         p.BlueFireCdMs -= ms;
@@ -567,7 +569,7 @@ public sealed partial class MobWorld
         }
     }
 
-    private void ChasePlayerHorizontally(Mob boss, float targetX, int ms, List<Move> moves, float speedScale)
+    private void ChasePlayerHorizontally(Mob boss, float targetX, int ms, List<Move> moves, float speedScale, int groundY, int minX, int maxX)
     {
         float dx = targetX - boss.X;
         if (Math.Abs(dx) < 12f) return;
@@ -575,8 +577,8 @@ public sealed partial class MobWorld
         float step = speed * (ms / 1000f);
         boss.FacingRight = dx > 0;
         float nextX = Math.Abs(dx) <= step ? targetX : boss.X + Math.Sign(dx) * step;
-        boss.X = Math.Clamp(nextX, CraData.PierreFloorLeftX + 60, CraData.PierreFloorRightX - 60);
-        boss.Y = CraData.PierreGroundY;
+        boss.X = Math.Clamp(nextX, minX, maxX);
+        boss.Y = groundY;
         moves.Add(new Move(boss.Uid, boss.Map, boss.X, boss.Y, boss.FacingRight));
     }
 

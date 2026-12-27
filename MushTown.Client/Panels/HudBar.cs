@@ -306,7 +306,7 @@ public partial class MushTownGame
     private (string Id, bool Grab, bool Npc) HudHover(int gx, int gy)
     {
         string id = _uiScene.Hover(gx, gy); // one tree: the topmost object by Z takes the hover (the modal blanks the rest)
-        bool npc = id == "" && _uiScene.Hovered == null && !_uiScene.ModalOpen && _talkNpc == 0 && NpcAt(gx, gy) != null;
+        bool npc = id == "" && _uiScene.Hovered == null && !_uiScene.ModalOpen && _talkNpc == 0 && (NpcAt(gx, gy) != null || ReactorAt(gx, gy) != null);
         bool grab = _uiScene.HoverButton is Slot || Grabbable(_uiScene.Hovered);
         return (id, grab, npc);
     }
@@ -369,7 +369,11 @@ public partial class MushTownGame
             else if (panel >= 0) { RaisePanel(panel); } // a panel too: windows and panels share the row
         }
         var hit = ClickTree(_uiScene, gx, gy); // one tree: the topmost object by Z takes the click
-        if (hit == null && _talkNpc == 0 && !_uiScene.ModalOpen) NpcClick(gx, gy); // no UI took it: the world gets the click (an open modal swallows it)
+        if (hit == null && _talkNpc == 0 && !_uiScene.ModalOpen)
+        {
+            if (NpcAt(gx, gy) != null) NpcClick(gx, gy);
+            else ReactorClick(gx, gy);
+        }
     }
 
     // An equipment piece in hand, dropped on the enhancement window's item slot, goes in: the window shows and enhances

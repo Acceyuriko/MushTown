@@ -113,6 +113,7 @@ public static class Net
     public const byte HazardSpawn = 75; // server -> client (everyone): falling ObtacleAtom or DebuffEffect hazard
     public const byte HazardClear = 76; // server -> client (everyone): clear one hazard (Uid) or all on map (Uid=0)
     public const byte PlayerDebuff = 77; // server -> client (victim): Seal/Seduce/Petrify/Burn/PierreHat/Pull
+    public const byte ReactorClick = 78; // client -> server: int reactorId (double-click summon reactor, e.g. Von Bon 1058017)
 
     public const byte HazardAtom = 0;
     public const byte HazardDebuff = 1;

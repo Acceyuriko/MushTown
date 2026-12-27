@@ -75,4 +75,65 @@ public class PierreClientTests
         var valid = new CharaSlot { BossReturnMap = 100000000 };
         Assert.AreEqual(100000000, game.SanitizeBossReturnMap(valid));
     }
+
+    [TestMethod]
+    public void HealDamageSkin_And_BossNoFlinch_And_ReactorAt_Work()
+    {
+        string root = RepoRoot();
+        string healPath = Path.Combine(root, "assets", "effect", "healdmg.json");
+        Assert.IsTrue(File.Exists(healPath), "missing assets/effect/healdmg.json (run: dotnet run --project MushTown.Exporter -- export)");
+        var heal = JsonSerializer.Deserialize<DmgData>(File.ReadAllText(healPath))!;
+        Assert.AreEqual(10, heal.Digits.Count);
+        Assert.AreEqual(10, heal.Red1.Count);
+        foreach (var d in heal.Digits.Concat(heal.Red1))
+            Assert.IsTrue(File.Exists(Path.Combine(root, "assets", d.Image)), $"missing {d.Image}");
+
+        using var game = TestGame.Loaded("cra-fix-check.png", new CharaSlot { Level = 200 });
+        var spawn = typeof(MushTownGame).GetMethod("ApplySpawnFull", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)!;
+        var hit = typeof(MushTownGame).GetMethod("ApplyHit", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)!;
+        var mobs = TestGame.Get<Dictionary<int, MobArt>>(game, "_mobs");
+        var numbers = TestGame.Get<List<FloatingNumber>>(game, "_numbers");
+
+        // Non-Spine Boss=true mobs (Pierre 8900000 & Von Bon 8910000) skip hit1 on normal hit, enter hit1 on SetBound(true).
+        spawn.Invoke(game, new object[] { 101, CraData.PierrePurpleMob, 500f, 551f, 80_000_000_000L, 80_000_000_000L, false, "stand", 0 });
+        hit.Invoke(game, new object[] { 101, 5000L, 79_999_995_000L, true, 0L, 0, false, true, 0, false });
+        Assert.AreEqual("stand", mobs[101].Action, "Pierre must not switch to hit1 on ordinary hit");
+        mobs[101].SetBound(true);
+        Assert.AreEqual("hit1", mobs[101].Action, "bound boss must still enter hit1");
+
+        spawn.Invoke(game, new object[] { 103, CraData.VonBonBossMob, 200f, 455f, 100_000_000_000L, 100_000_000_000L, false, "stand", 0 });
+        hit.Invoke(game, new object[] { 103, 5000L, 99_999_995_000L, true, 0L, 0, false, true, 0, false });
+        Assert.AreEqual("stand", mobs[103].Action, "Von Bon must not switch to hit1 on ordinary hit");
+        mobs[103].SetBound(true);
+        Assert.AreEqual("hit1", mobs[103].Action, "bound Von Bon must still enter hit1");
+
+        // Negative Damage displays green HealSkin number without triggering hit1.
+        mobs[101].SetBound(false);
+        numbers.Clear();
+        hit.Invoke(game, new object[] { 101, -12345L, 80_000_000_000L, true, 0L, 0, false, true, 0, false });
+        Assert.AreEqual(1, numbers.Count);
+        Assert.AreEqual("12345", numbers[0].Text);
+        Assert.AreEqual(FloatingNumber.HealSkin, numbers[0].Skin);
+        Assert.AreEqual("stand", mobs[101].Action, "heal hit must not play hit1");
+
+        // Ordinary mob (Boss=false) still switches to hit1.
+        spawn.Invoke(game, new object[] { 102, 100000, 300f, 551f, 1000L, 1000L, false, "stand", 0 });
+        hit.Invoke(game, new object[] { 102, 100L, 900L, true, 0L, 0, false, true, 0, false });
+        Assert.AreEqual("hit1", mobs[102].Action, "normal mob must still flinch into hit1");
+
+        // ApplyHazardSpawn maps orb TargetX from StartY so rightward orbs flip horizontally.
+        var mapSession = TestGame.Get<MapSession>(game, "_mapSession");
+        mapSession.StandUp(CraData.VonBonMap);
+        var spawnHazard = typeof(MushTownGame).GetMethod("ApplyHazardSpawn", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)!;
+        spawnHazard.Invoke(game, new object[] { new HazardSpawnEvent(555, CraData.VonBonMap, Net.HazardOrb, "vonbon_ball", -120f, 405f, 760f, 250f, 0, 0, -1, 0) });
+        var hazards = TestGame.Get<System.Collections.IList>(game, "_clientHazards");
+        Assert.AreEqual(1, hazards.Count);
+        var hObj = hazards[0]!;
+        Assert.AreEqual(760f, (float)hObj.GetType().GetField("TargetX")!.GetValue(hObj)!);
+        Assert.AreEqual("vonbon_ball", (string)hObj.GetType().GetField("ArtKey")!.GetValue(hObj)!);
+
+        // ReactorAt skips hidden 1058017 after boss stage > 0 and skips missing textures cleanly.
+        TestGame.Set(game, "_bossStage", 1);
+        Assert.IsNull(game.ReactorAt(0, 0));
+    }
 }

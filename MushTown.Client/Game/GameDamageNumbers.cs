@@ -89,10 +89,16 @@ public partial class MushTownGame
     private DmgData LoadDmg(int skin)
     {
         if (_dmg.TryGetValue(skin, out var data)) return data;
-        string file = skin == FloatingNumber.HurtSkin ? "hurtdmg.json" : skin == 0 ? "dmg.json" : $"dmg{skin}.json";
+        string file = skin switch
+        {
+            FloatingNumber.HurtSkin => "hurtdmg.json",
+            FloatingNumber.HealSkin => "healdmg.json",
+            0 => "dmg.json",
+            _ => $"dmg{skin}.json",
+        };
         data = LoadJson<DmgData>(Path.Combine(_assetsDir, "effect", file));
         if (data.Digits.Count != 10 || data.Red1.Count != 10
-            || (skin != FloatingNumber.HurtSkin && (data.Cri0.Count != 10 || data.Cri1.Count != 10)))
+            || (skin is not (FloatingNumber.HurtSkin or FloatingNumber.HealSkin) && (data.Cri0.Count != 10 || data.Cri1.Count != 10)))
             throw new InvalidDataException($"damage skin {skin} lacks a digit set (normal {data.Digits.Count}/{data.Red1.Count}, critical {data.Cri0.Count}/{data.Cri1.Count}, want 10): run `panel damageskin` again");
         foreach (var d in data.Digits.Concat(data.Red1).Concat(data.Cri0).Concat(data.Cri1)) LoadTexture(d.Image);
         foreach (var w in data.Words) LoadTexture(w.Image);

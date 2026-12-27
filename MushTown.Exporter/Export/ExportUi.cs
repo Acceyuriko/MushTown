@@ -425,6 +425,13 @@ public static partial class Export
         hurt.Words.Add(new DmgWord { Name = "Miss", Image = "effect/hurtdmg/Miss.png", Ox = missOrigin.X, Oy = missOrigin.Y });
         WriteJson(Path.Combine(outDir, "effect", "hurtdmg.json"), hurt);
         Console.WriteLine("hurt damage skin: NoViolet0, NoViolet1 0-9 and Miss");
+
+        var heal = new DmgData();
+        if (!ReadDigits(effect, "Effect", "BasicEff.img/NoGreen0", "effect/healdmg", "", heal.Digits, outDir)
+            || !ReadDigits(effect, "Effect", "BasicEff.img/NoGreen1", "effect/healdmg", "red1_", heal.Red1, outDir))
+            return false;
+        WriteJson(Path.Combine(outDir, "effect", "healdmg.json"), heal);
+        Console.WriteLine("heal damage skin: NoGreen0, NoGreen1 0-9");
         return true;
     }
 }

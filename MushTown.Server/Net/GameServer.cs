@@ -379,6 +379,16 @@ public sealed partial class GameServer : IDisposable
             OnBossReady(id, BitConverter.ToInt32(payload, 1));
             return;
         }
+        if (payload[0] == Net.ReactorClick && payload.Length == 5)
+        {
+            int reactorId = BitConverter.ToInt32(payload, 1);
+            lock (_mobLock)
+            {
+                if (_mobs.Players.TryGetPos(id, out var pos))
+                    WorldOf(id).TryClickReactor(pos.map, reactorId);
+            }
+            return;
+        }
         if (payload[0] == Net.CashShop && payload.Length == 1)
         {
             OnCashShop(id);

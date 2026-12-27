@@ -354,6 +354,12 @@ public sealed class NetClient : IDisposable
         SendFrame(Net.Encode(Net.BossReady, w => w.Write(map)));
     }
 
+    public void SendReactorClick(int reactorId)
+    {
+        if (!Connected) return;
+        SendFrame(Net.Encode(Net.ReactorClick, w => w.Write(reactorId)));
+    }
+
     // One party chat line: the server relays it to the party only.
     public void SendPartyChat(string text)
     {

@@ -84,17 +84,21 @@ public class PierreFightTests
         Assert.AreEqual(baseDmg * 2, oppDmg);
         Assert.AreEqual(baseDmg * 2, oppHits[0].Damage);
 
-        // Same hat (Red vs Red boss) heals boss 100% of raw damage, capped at MaxHp.
+        // Same hat (Red vs Red boss) heals boss 100% of raw damage, emits single Hit with negative heal amount.
         redMob.Hp = hpBefore;
         world.Players.SetPierreHat(1, BossRules.HatRed);
-        var sameHits = world.Pipeline.Resolve(new[] { redMob }, new HitPipeline.Attack { Build = build, Rng = new Random(123), Attacker = 1, Map = CraData.PierreMap, Pct = 100 });
-        Assert.AreEqual(0L, sameHits[0].Damage);
-        Assert.AreEqual(hpBefore + baseDmg, redMob.Hp);
+        var sameHits = world.Pipeline.Resolve(new[] { redMob }, new HitPipeline.Attack { Build = build, Rng = new Random(123), Attacker = 1, Map = CraData.PierreMap, Pct = 100, Segments = 3 });
+        Assert.AreEqual(1, sameHits.Count, "same-color heal must emit a single settle Hit even for multi-segment attacks");
+        Assert.IsTrue(sameHits[0].Damage < 0, "negative Damage encodes the heal amount");
+        Assert.AreEqual(-(redMob.Hp - hpBefore), sameHits[0].Damage, "Hit.Damage must equal -healedAmount");
+        Assert.IsTrue(sameHits[0].Settle);
+        Assert.IsTrue(redMob.Hp > hpBefore);
 
-        // Capped at MaxHp.
+        // Capped at MaxHp, yet Hit still reports -heal (never 0) per user decision Plan A.
         redMob.Hp = redMob.MaxHp - 10;
-        world.Pipeline.Resolve(new[] { redMob }, new HitPipeline.Attack { Build = build, Rng = new Random(123), Attacker = 1, Map = CraData.PierreMap, Pct = 100 });
+        var fullHits = world.Pipeline.Resolve(new[] { redMob }, new HitPipeline.Attack { Build = build, Rng = new Random(123), Attacker = 1, Map = CraData.PierreMap, Pct = 100 });
         Assert.AreEqual(redMob.MaxHp, redMob.Hp);
+        Assert.AreEqual(-baseDmg, fullHits[0].Damage, "full-HP same-color heal must still carry -heal, never 0");
 
         // Death clears player hat.
         world.SetDead(1, true);
@@ -116,6 +120,8 @@ public class PierreFightTests
         var transformed = world.Lives.First(m => m.Uid == fight.SingleUid);
         Assert.AreEqual(80_000_000_000L, transformed.MaxHp);
         Assert.AreEqual(52_000_000_000L, transformed.Hp);
+        if (fight.SingleMobId == CraData.PierreBlueMob)
+            Assert.AreEqual(0, fight.BlueFireCdMs, "transforming to Blue Pierre must reset BlueFireCdMs to 0");
         Assert.IsTrue(world.Players.GetPierreHat(1) is BossRules.HatRed or BossRules.HatBlue);
 
         // Drop HP to 30% -> splits into Red + Blue twins with independent HP (each half of remaining).

@@ -36,6 +36,7 @@ public sealed class FloatingNumber : Component
     public const int StackPx = 30;   // px between the numbers of one mob (the layers of a cast)
     public const int AppearStepMs = 120; // the next number of one mob appears this long after the one below
     public const int HurtSkin = -1;  // NoViolet0, kept apart from monster damage
+    public const int HealSkin = -2;  // NoGreen0/NoGreen1, Pierre same-color heal numbers
 
     public const int NoMob = -1; // MobUid of a number that belongs to no mob (the player hurt number, Miss)
 

@@ -685,6 +685,23 @@ public partial class MushTownGame
     private void ApplyHit(int uid, long damage, long hpLeft, bool mine, long exp, int skill, bool crit, bool settle, int mpGain = 0, bool dot = false)
     {
         if (!_mobs.TryGetValue(uid, out var m)) return;
+        if (damage < 0)
+        {
+            if (settle) m.Hp = hpLeft;
+            var healBox = m.ScreenBox != null ? (m.HitBounds ?? m.Bounds) : null;
+            float hx = healBox is { } hb ? (hb.Left + hb.Right) / 2 : m.X;
+            float hy = healBox?.Top ?? m.Y - m.BodyHeight;
+            int hLayer = FloatingNumber.Layer(_numbers, uid);
+            var hNum = TakeNumber();
+            hNum.Text = (-damage).ToString();
+            hNum.Skin = FloatingNumber.HealSkin;
+            hNum.MobUid = uid;
+            hNum.Mine = mine;
+            hNum.X = hx;
+            hNum.Y = hy - hLayer * FloatingNumber.StackPx;
+            hNum.DelayMs = hLayer * FloatingNumber.AppearStepMs;
+            return;
+        }
         if (damage <= 0 && dot)
         {
             if (m.Hp > 0) m.Hp = hpLeft; // silent boss HP sync (e.g. Gollux +10% inhale heal), live mobs only
@@ -707,8 +724,10 @@ public partial class MushTownGame
                     m.DropEffect(); // a destroyed arm's slam vanishes (user 2026-12-23); die1 may start its own
                     RemoveAreaWarnings(a => a.Uid == uid);
                 }
-                if (hpLeft == 0 || m.Spine != null || m.Action is not ("attack1" or "skill1")) // a flinch does not cut a summon's own attack
-                    m.SetAction(hpLeft == 0 ? "die1" : "hit1");
+                if (hpLeft == 0)
+                    m.SetAction("die1");
+                else if (m.Spine != null || (!m.Data.Boss && m.Action is not ("attack1" or "skill1"))) // non-Spine bosses flinch only on bind/death
+                    m.SetAction("hit1");
                 if (hpLeft == 0) PlaySfx(SoundKey.MobDie(m.Mob, m.Data.Boss)); // the mob's own cry, however it died
                 else if (skill != 0) PlaySkillSfx("hit");
                 else PlaySfx("hit");

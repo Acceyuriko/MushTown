@@ -215,7 +215,7 @@ public partial class MushTownGame
         return LoadAtomArt(h.ArtKey).End.Frames.Sum(f => f.Delay);
     }
 
-    private void DrawFrameAt(UiFramesData seq, int x, int y, int elapsedMs, bool loop = true)
+    private void DrawFrameAt(UiFramesData seq, int x, int y, int elapsedMs, bool loop = true, bool flip = false)
     {
         if (seq.Frames.Count == 0) return;
         int total = seq.Frames.Sum(f => f.Delay);
@@ -226,7 +226,10 @@ public partial class MushTownGame
             if (age < f.Delay) { shown = f; break; }
             age -= f.Delay;
         }
-        _spriteBatch.Draw(_textures[shown.Image], new Vector2(x - _camera.X - shown.Ox, y - _camera.Y - shown.Oy), Color.White);
+        var tex = _textures[shown.Image];
+        int drawX = flip ? SceneMath.FlipDrawX(x, -shown.Ox, tex.Width) : x - shown.Ox;
+        _spriteBatch.Draw(tex, new Vector2(drawX - _camera.X, y - shown.Oy - _camera.Y), null, Color.White, 0f, Vector2.Zero, 1f,
+            flip ? Microsoft.Xna.Framework.Graphics.SpriteEffects.FlipHorizontally : Microsoft.Xna.Framework.Graphics.SpriteEffects.None, 0f);
     }
 
     private void DrawClientHazards()
@@ -234,7 +237,12 @@ public partial class MushTownGame
         foreach (var h in _clientHazards)
         {
             if (h.Map != _mapSession.Id) continue;
-            if (h.Kind is Net.HazardGround or Net.HazardOrb)
+            if (h.Kind == Net.HazardOrb)
+            {
+                DrawFrameAt(LoadCraStatusArt(h.ArtKey), (int)h.X, (int)h.Y, (int)h.ElapsedMs, loop: true, flip: h.TargetX > h.X);
+                continue;
+            }
+            if (h.Kind == Net.HazardGround)
             {
                 DrawFrameAt(LoadCraStatusArt(h.ArtKey), (int)h.X, (int)h.Y, (int)h.ElapsedMs, loop: true);
                 continue;
@@ -370,6 +378,13 @@ public partial class MushTownGame
             ApplySpawnFull(706, CraData.PierreChestMob, 760, gy, CraData.PierreChestMaxHp, CraData.PierreChestMaxHp, false, "stand", 0);
             ApplyBossStateCore(new BossStateEvent(_mapSession.Id, CraData.PierreChestMob, 3, LeftMs: 5 * 60 * 1000, Deaths: 4), trustEvent: true);
         }
+        else if (name.Contains("heal", StringComparison.Ordinal))
+        {
+            ApplySpawnFull(709, CraData.PierreRedMob, 740, gy, 80_000_000_000, 60_000_000_000, false, "stand", 0);
+            ApplyBossStateCore(new BossStateEvent(_mapSession.Id, CraData.PierreRedMob, 1, LeftMs: 17 * 60 * 1000, Deaths: 5), trustEvent: true);
+            _combat.Fighter.SetPierreHat(BossRules.HatRed, 10_000);
+            ApplyHit(709, -12_345_678, 60_012_345_678, mine: true, exp: 0, skill: 0, crit: false, settle: true);
+        }
         else if (name.Contains("petrify", StringComparison.Ordinal))
         {
             ApplySpawnFull(707, CraData.PierrePurpleMob, 820, gy, 80_000_000_000, 60_000_000_000, false, "stand", 0);
@@ -393,6 +408,14 @@ public partial class MushTownGame
             _mover.X = -260;
             _mover.FacingRight = true;
             ApplyBossStateCore(new BossStateEvent(_mapSession.Id, 0, 0, LeftMs: CraData.VonBonTimeLimitMs, Deaths: 5), trustEvent: true);
+        }
+        else if (name.Contains("orb-right", StringComparison.Ordinal))
+        {
+            _mover.X = 280;
+            _mover.FacingRight = false;
+            ApplySpawnFull(805, CraData.VonBonBossMob, -360, gy, 100_000_000_000, 82_000_000_000, true, "attack2", 1400);
+            ApplyBossStateCore(new BossStateEvent(_mapSession.Id, CraData.VonBonBossMob, 1, LeftMs: 9 * 60 * 1000, Deaths: 5), trustEvent: true);
+            _clientHazards.Add(new ClientHazard { Uid = 955, Map = _mapSession.Id, Kind = Net.HazardOrb, ArtKey = "vonbon_ball", X = -120, Y = gy - 50, TargetX = 760, FallSpeed = CraData.VonBonBallSpeed, ElapsedMs = 120 });
         }
         else if (name.Contains("crack-ball", StringComparison.Ordinal))
         {
