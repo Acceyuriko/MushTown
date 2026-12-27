@@ -346,6 +346,7 @@ public static partial class Export
         }
         map.Info.ReviveNotDamagedMs = Int(info, "ReviveCurFieldOfNoTransferNotDamaged", 0);
         map.Info.ConsumeItemCoolTime = Int(info, "consumeItemCoolTime", 0);
+        map.Info.HideMinimap = Flag(info, "hideMinimap");
         map.Info.IsFixDec = Flag(info, "isFixDec");
         map.Info.DecHpr = Int(info, "decHPr", 0);
         map.Info.DecIntervalMs = Int(info, "decInterval", 0);

@@ -461,4 +461,40 @@ public class PierreFightTests
         world.Tick(100, rightPlayer);
         Assert.IsNull(world.PierreFightOf(CraData.PierreMap), "Ended room must never respawn Pierre on subsequent ticks");
     }
+
+    [TestMethod]
+    public void Bind_BlocksSplitBelow31Pct_And_TransformAlternatesRedBlue()
+    {
+        var (world, fight) = CreatePierreWorld();
+        var purple = world.Lives.First(m => m.Uid == fight.SingleUid);
+        var players = new List<(int id, int map, float x, float y)> { (1, CraData.PierreMap, CraData.PierreSpawnX, CraData.PierreGroundY) };
+
+        // Bind freezes 30% split trigger until Bind expires.
+        purple.Statuses.Add(MobStatusKind.Bind, 1, 5_000);
+        purple.Hp = 20_000_000_000L; // 25% <= 31%
+        world.Tick(500, players);
+        Assert.AreEqual(1, fight.Phase, "Bound Pierre must NOT split even below 31% HP");
+
+        purple.Statuses.Step(5_000);
+        world.Tick(100, players);
+        Assert.AreEqual(2, fight.Phase, "Unbound Pierre splits normally once below 31% HP");
+
+        // Alternating color bag never repeats Red or Blue twice in a row.
+        var (w2, f2) = CreatePierreWorld();
+        var p2 = w2.Lives.First(m => m.Uid == f2.SingleUid);
+        int prev = 0;
+        for (int i = 0; i < 6; i++)
+        {
+            p2 = w2.Lives.First(m => m.Uid == f2.SingleUid);
+            p2.Hp = 52_000_000_000L;
+            f2.SingleMobId = CraData.PierrePurpleMob;
+            f2.TransformCdMs = 0;
+            f2.ActionBusyMs = 0;
+            w2.Tick(100, players);
+            Assert.IsTrue(f2.SingleMobId is CraData.PierreRedMob or CraData.PierreBlueMob);
+            if (prev != 0)
+                Assert.AreNotEqual(prev, f2.SingleMobId, $"transform #{i} must not repeat previous color {prev}");
+            prev = f2.SingleMobId;
+        }
+    }
 }

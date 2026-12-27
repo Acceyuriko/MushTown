@@ -177,8 +177,8 @@ public partial class FirePoisonCombatTests
     {
         var plain = EruptionRun(Mage);
         var boosted = EruptionRun(Boosted(Eruption, SkillBoost.DamR, 10));
-        Assert.AreEqual(10, plain.Count);
-        Assert.AreEqual(10, boosted.Count);
+        Assert.AreEqual(20, plain.Count);
+        Assert.AreEqual(20, boosted.Count);
         Assert.AreEqual(1.10, Ratio(boosted.Sum(h => h.Damage), plain.Sum(h => h.Damage)), 0.001);
     }
 

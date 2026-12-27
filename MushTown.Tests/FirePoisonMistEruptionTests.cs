@@ -62,7 +62,7 @@ public partial class FirePoisonCombatTests
         Assert.AreEqual((start.Uid, 0), (blast.Zone, blast.Index)); // the mist's uid and its one burst, 0
         Assert.AreEqual(0, Ticks(world, 420).Count); // the attack frame is 420 ms: not yet judged
         var hits = Ticks(world, 100).Where(h => h.Skill == Eruption && !h.Dot).ToList();
-        Assert.AreEqual(10, hits.Count); // one mob, ten segments
+        Assert.AreEqual(20, hits.Count); // one mob, WZ q=2 x attackCount=10 = 20 segments
         Assert.AreEqual(1, hits.Count(h => h.Settle));
         var gone = world.TakeZones().Single();
         Assert.AreEqual((start.Uid, true), (gone.Uid, gone.Gone)); // a plain Gone now: the blast already played from the cast
@@ -256,7 +256,7 @@ public partial class FirePoisonCombatTests
         List<MobEvent> EruptionHits(NetClient client)
         {
             var list = new List<MobEvent>();
-            while (list.Count < 10)
+            while (list.Count < 20)
             {
                 var e = WaitHit(client);
                 if (!e.Spawn && e.Skill == Eruption) list.Add(e);

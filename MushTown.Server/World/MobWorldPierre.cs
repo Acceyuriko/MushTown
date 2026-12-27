@@ -183,6 +183,9 @@ public sealed partial class MobWorld
             if (boss == null) return;
             double hpPct = boss.MaxHp > 0 ? boss.Hp * 100.0 / boss.MaxHp : 0;
 
+            // Erda Nova (Bind) freezes split, transform, movement, and attacks.
+            if (boss.Statuses.Has(MobStatusKind.Bind)) return;
+
             // <= 31%: trigger split into Red + Blue twins (201/40)
             if (hpPct <= CraData.PierreSplitHpPct)
             {
@@ -190,14 +193,19 @@ public sealed partial class MobWorld
                 return;
             }
 
-            // 70% - 31% HP: transform between Purple <-> Red/Blue (20s duration, 30s cd, shared HP)
-            if (boss.Statuses.Has(MobStatusKind.Bind)) return; // Erda Nova freezes movement, attacks, and transform
+            // 70% - 31% HP: transform between Purple <-> Red/Blue (20s duration, 30s cd, shared HP; never repeats same color twice)
             if (p.SingleMobId == CraData.PierrePurpleMob)
             {
                 p.TransformCdMs = Math.Max(0, p.TransformCdMs - ms);
                 if (hpPct <= CraData.PierreTransHpOn && p.TransformCdMs == 0)
                 {
-                    int target = p.Rng.Next(2) == 0 ? CraData.PierreRedMob : CraData.PierreBlueMob;
+                    int target = p.LastTransformMobId switch
+                    {
+                        CraData.PierreRedMob => CraData.PierreBlueMob,
+                        CraData.PierreBlueMob => CraData.PierreRedMob,
+                        _ => p.Rng.Next(2) == 0 ? CraData.PierreRedMob : CraData.PierreBlueMob,
+                    };
+                    p.LastTransformMobId = target;
                     p.TransformActiveLeftMs = CraData.PierreTransformDurationMs;
                     TransformSinglePierre(p, boss, target, here);
                     return;

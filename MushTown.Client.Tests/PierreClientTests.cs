@@ -196,4 +196,33 @@ public class PierreClientTests
         move.Invoke(game, new object[] { 201, 900f, 551f, true });
         Assert.AreEqual(600f, mobs[201].ToX, "bound Blue Pierre must not slide");
     }
+
+    [TestMethod]
+    public void MobArt_TransformAndRegen_ReturnToIdle_AndVonBonHidesMinimap()
+    {
+        using var game = TestGame.Loaded("cra-r4-mobart.png", new CharaSlot { Level = 200 });
+        var spawn = typeof(MushTownGame).GetMethod("ApplySpawnFull", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)!;
+        var move = typeof(MushTownGame).GetMethod("ApplyMove", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)!;
+        var mobs = TestGame.Get<Dictionary<int, MobArt>>(game, "_mobs");
+
+        // transform finishes and returns to idle, then ApplyMove switches to move and updates ToX.
+        spawn.Invoke(game, new object[] { 301, CraData.PierreBlueMob, 500f, 551f, 80_000_000_000L, 60_000_000_000L, false, "transform", 0 });
+        Assert.AreEqual("transform", mobs[301].Action);
+        mobs[301].Update(2.0f);
+        Assert.AreEqual("stand", mobs[301].Action, "transform must return to Idle when finished");
+        move.Invoke(game, new object[] { 301, 640f, 551f, true });
+        Assert.AreEqual(640f, mobs[301].ToX);
+        Assert.AreEqual("move", mobs[301].Action);
+
+        // regen finishes and returns to idle.
+        spawn.Invoke(game, new object[] { 302, CraData.PierrePurpleMob, 700f, 551f, 80_000_000_000L, 80_000_000_000L, false, "regen", 0 });
+        Assert.AreEqual("regen", mobs[302].Action);
+        mobs[302].Update(4.0f);
+        Assert.AreEqual("stand", mobs[302].Action, "regen must return to Idle when finished");
+
+        // Exported 105200510.json carries HideMinimap = true (hides baked 9 purple circles).
+        var mapJson = Path.Combine(RepoRoot(), "assets", "maps", "105200510.json");
+        var map = JsonSerializer.Deserialize<MapData>(File.ReadAllText(mapJson))!;
+        Assert.IsTrue(map.Info.HideMinimap, "105200510 must export HideMinimap=true (re-run Exporter -- cra)");
+    }
 }

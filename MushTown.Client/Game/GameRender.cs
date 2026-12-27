@@ -240,9 +240,14 @@ public partial class MushTownGame
             foreach (var item in _mapSession.Map.Objs)
             {
                 if (item.Layer != layer) continue;
-                // Von Bon's 9 Pt01gate..Pt09gate purple cracks only appear during Space-Time Collapse (203/1).
-                if (_mapSession.Id == CraData.VonBonMap && (_bossFlags & CraData.VonBonFlagCollapse) == 0
-                    && item.Image.EndsWith("gate/8.png", StringComparison.Ordinal)) continue;
+                // Von Bon's 9 Pt01gate..Pt09gate purple cracks: only the single portal chosen for this Space-Time Collapse shows.
+                if (_mapSession.Id == CraData.VonBonMap && item.Image.EndsWith("gate/8.png", StringComparison.Ordinal))
+                {
+                    int openIdx = CraData.VonBonCollapsePortalIdx(_bossFlags);
+                    if (openIdx == 0) continue;
+                    int gateIdx = 1 + _mapSession.Map.Objs.Count(o => o.Image.EndsWith("gate/8.png", StringComparison.Ordinal) && o.X < item.X);
+                    if (gateIdx != openIdx) continue;
+                }
                 if (item.Spine != null)
                     _mapSpines!.Draw(_spriteBatch, item.Spine, item.X, item.Y, item.Flip, MapSpineTime, _camera.X, _camera.Y);
                 else DrawTexture(item.Image, item.X, item.Y, item.Flip);

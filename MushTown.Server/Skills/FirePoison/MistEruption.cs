@@ -47,7 +47,9 @@ internal sealed class MistEruptionServer : SkillBehavior
         var w = c.World;
         var wz = c.Wz;
         int mobCount = SkillBoost.TargetCount(c.Build, wz.SkillId, (int)wz.Value("mobCount", wz.MaxLevel)); // a boost node and the Inner Ability add mobs
-        int segments = (int)wz.Value("attackCount", wz.MaxLevel);
+        int attackCount = (int)wz.Value("attackCount", wz.MaxLevel);
+        int activations = Math.Max(1, (int)wz.Value("q", wz.MaxLevel)); // WZ q=2: each mist explodes twice (2 x 10 = 20 hits)
+        int segments = attackCount * activations;
         Func<Mob, double> dotLayerBonus = m => DoTLayerFinalPct(m.Statuses.DotCount(c.Attacker));
         var hits = new List<MobWorld.Hit>();
         foreach (var live in c.Picked!)

@@ -84,6 +84,8 @@ public sealed class MapInfo
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
     public int ConsumeItemCoolTime { get; set; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool HideMinimap { get; set; } // WZ info/hideMinimap (e.g. Von Bon 105200510 bakes 9 purple circles into its minimap PNG)
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
     public bool IsFixDec { get; set; } // WZ info/isFixDec: periodic fixed % HP drain (e.g. Von Bon realm 105200520)
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
     public int DecHpr { get; set; } // WZ info/decHPr: % max HP drained per tick

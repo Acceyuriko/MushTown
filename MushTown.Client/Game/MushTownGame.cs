@@ -827,6 +827,7 @@ public partial class MushTownGame : Game
         int x = SceneMath.ClampCamera((int)Math.Floor(_mover.X) - GameWidth / 2, _mapSession.Map.Info.VrLeft, _mapSession.Map.Info.VrRight, GameWidth);
         int y = _mapSession.Id switch
         {
+            CraData.LobbyMap => -369,       // foot/0.png bottom 342 -> 711 flush under status bar top 710
             CraData.PierreMap => -18,       // 702 (tablecloth bottom) - 720 (status bar top)
             CraData.VonBonRealmMap => -253, // align tile bottom flush above status bar (eliminates ~20px sky sliver)
             _ => SceneMath.ClampCamera((int)Math.Floor(_mover.Y) - (int)(GameHeight * 0.7), _mapSession.Map.Info.VrTop, _mapSession.Map.Info.VrBottom, GameHeight),
@@ -916,7 +917,7 @@ public partial class MushTownGame : Game
     {
         _mover.PortalAllowed = p => mapId == GolluxData.HeadMap
             ? GolluxData.PortalEnabledForPhase(p.Pn, _bossStage)
-            : mapId != CraData.VonBonMap || !p.Pn.StartsWith("Pt", StringComparison.Ordinal) || (_bossFlags & CraData.VonBonFlagCollapse) != 0;
+            : mapId != CraData.VonBonMap || !p.Pn.StartsWith("Pt", StringComparison.Ordinal) || CraData.IsVonBonPortalOpen(p.Pn, _bossFlags);
         _mover.ScriptPortal = p => (mapId == GolluxData.LobbyMap && p.Pn == "in01")
             || CraData.PortalFamily(mapId, p.Pn) != 0
             || (mapId == CraData.VonBonMap && p.Pn.StartsWith("Pt", StringComparison.Ordinal));

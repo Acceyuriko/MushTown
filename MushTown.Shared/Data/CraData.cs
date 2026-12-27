@@ -48,7 +48,7 @@ public static class CraData
     public const int PierreReviveDelayMs = 5_000;              // WZ linkMob reviveDelay=5
     public const int PierreReviveHpPct = 10;                   // WZ linkMob reviveHP=10
     public const int PierreForcePartnerReviveMs = 10_000;      // WZ linkMob forcePartnerReviveTime=10000
-    public const int PierreFireTrailIntervalMs = 1_000;        // WZ 131/16 interval=1
+    public const int PierreFireTrailIntervalMs = 350;          // 密集火径(~38.5px@110px/s; WZ 131/16 tile) [未核实]
     public const int PierreFireTrailDurationMs = 4_000;        // WZ 131/16 time=4
     public const int PierreFireTrailDamage = 6_000;            // WZ 131/16 x=6000
     public const int PierreFireTrailHalfW = 30;                // WZ 131/16 lt=-30, rb=23
@@ -87,7 +87,19 @@ public static class CraData
     public const int VonBonRealmSoulX = 0;
     public const int VonBonRealmFloorLeftX = -1080;
     public const int VonBonRealmFloorRightX = 800;
-    public const byte VonBonFlagCollapse = 1;                  // BossStateEvent.BossFlags: Pt01..Pt09 realm portals open
+    public const byte VonBonFlagCollapse = 1;                  // BossStateEvent.BossFlags bit 0; bits 1..4 = single open portal idx (1..9)
+
+    public static byte VonBonCollapseFlags(int portalIdx) =>
+        (byte)(VonBonFlagCollapse | (Math.Clamp(portalIdx, 1, 9) << 1));
+
+    public static int VonBonCollapsePortalIdx(byte flags) =>
+        (flags & VonBonFlagCollapse) == 0 ? 0 : (flags >> 1) & 0xF;
+
+    public static bool IsVonBonPortalOpen(string pn, byte flags)
+    {
+        int idx = VonBonCollapsePortalIdx(flags);
+        return idx is >= 1 and <= 9 && pn == $"Pt0{idx}";
+    }
 
     public const int VonBonStompHpPct = 71;                    // <=71%: Ground Stomp + Shadow Teleport enabled
     public const int VonBonCollapseHpPct = 41;                 // <=41%: Space-Time Collapse enabled, Cracks stopped
@@ -115,8 +127,10 @@ public static class CraData
     public const int VonBonCollapseVulnerableMs = 5_000;       // 5s stun/vulnerable after killing 8910001
     public const int VonBonTeleportCdMs = 6_000;               // 170/11 interval=6
     public const int VonBonP4TeleportCdMs = 10_000;            // 170/14 interval=10
-    // 未核实: 旋风期三色时钟下落间隔（WZ 无脚本数字）。
-    public const int VonBonClockIntervalMs = 1_800;
+    // 未核实: 旋风期三色时钟下落间隔与每波数量（WZ 无脚本数字，按 Magnus 陨石雨压迫感加密）。
+    public const int VonBonClockIntervalMs = 950;
+    public const int VonBonClockWaveMin = 2;
+    public const int VonBonClockWaveMax = 3;
     public const int VonBonClockPurpleDmgPct = 100;            // atom_22
     public const int VonBonClockBlueDmgPct = 50;               // atom_23
     public const int VonBonClockGreenDmgPct = 30;              // atom_24

@@ -288,7 +288,7 @@ public sealed class MobArt : Component
             Timer -= Frames[Frame].Delay;
             if (++Frame < Frames.Count) continue;
             if (Action == "die1") { Owner.Dead = true; return; }
-            if (Action == "hit1" || Action.StartsWith("attack", StringComparison.Ordinal) || Action.StartsWith("skill", StringComparison.Ordinal)) { Action = Idle; Frames = FramesOf(Idle); } // a flinch or one-shot attack returns to idle
+            if (Action is "hit1" or "transform" or "regen" || Action.StartsWith("attack", StringComparison.Ordinal) || Action.StartsWith("skill", StringComparison.Ordinal)) { Action = Idle; Frames = FramesOf(Idle); } // a flinch, transform, regen, or one-shot attack returns to idle
             Frame = 0;
         }
     }

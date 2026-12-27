@@ -58,6 +58,7 @@ public sealed class PierreFight
     // Shared transform (Phase 1: 20s active / 30s cd) & split swap (Phase 2: 30s active / 60s cd)
     public int TransformActiveLeftMs { get; set; }
     public int TransformCdMs { get; set; } = CraData.PierreTransformCooldownMs;
+    public int LastTransformMobId { get; set; }
     public bool SplitSwapped { get; set; }
 
     // Action cooldowns (per mob id so transforms reset cleanly)

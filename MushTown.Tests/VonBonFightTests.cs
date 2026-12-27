@@ -94,7 +94,8 @@ public class VonBonFightTests
         world.Tick(100, players);
         Assert.IsTrue(fight.CollapseActive);
         Assert.IsTrue(fight.SoulUid > 0);
-        Assert.AreEqual(CraData.VonBonFlagCollapse, fight.BossFlags);
+        Assert.IsTrue((fight.BossFlags & CraData.VonBonFlagCollapse) != 0);
+        Assert.IsTrue(CraData.VonBonCollapsePortalIdx(fight.BossFlags) is >= 1 and <= 9);
         Assert.IsTrue(boss.Invincible);
 
         // Player enters Realm 105200520 and kills Soul 8910001 (800M HP).
@@ -384,5 +385,37 @@ public class VonBonFightTests
         Assert.IsTrue(room.Ended);
         Assert.IsFalse(world.TryClickReactor(CraData.VonBonMap, CraData.VonBonReactor));
         Assert.IsFalse(world.TryTriggerVonBonReactor(CraData.VonBonMap, CraData.VonBonReactorX, CraData.VonBonReactorY));
+    }
+
+    [TestMethod]
+    public void CollapseOpensSingleRandomPortal_And_P4SpawnsDenseClockWaves()
+    {
+        var (world, fight) = CreateVonBonWorld();
+        var boss = world.Lives.First(m => m.Uid == fight.BossUid);
+        var players = new List<(int id, int map, float x, float y)> { (1, CraData.VonBonMap, -400f, CraData.VonBonGroundY) };
+
+        // Collapse encodes exactly ONE open portal (1..9) in BossFlags bits 1..4.
+        boss.Hp = 40_000_000_000L;
+        fight.ActionBusyMs = 0;
+        fight.CollapseCdMs = 0;
+        world.Tick(100, players);
+        Assert.IsTrue(fight.CollapseActive);
+        int idx = CraData.VonBonCollapsePortalIdx(fight.BossFlags);
+        Assert.IsTrue(idx is >= 1 and <= 9, $"expected single portal idx 1..9, got {idx}");
+        int openCount = Enumerable.Range(1, 9).Count(i => CraData.IsVonBonPortalOpen($"Pt0{i}", fight.BossFlags));
+        Assert.AreEqual(1, openCount, "Space-Time Collapse must open exactly ONE portal");
+
+        // Phase 4 clock interval <= 1000ms and each wave spawns 2..3 clocks.
+        Assert.IsTrue(CraData.VonBonClockIntervalMs <= 1_000);
+        var (w2, f2) = CreateVonBonWorld();
+        var b2 = w2.Lives.First(m => m.Uid == f2.BossUid);
+        b2.Hp = 9_000_000_000L; // 9% -> Phase 4
+        f2.CollapseActive = false;
+        f2.ActionBusyMs = 0;
+        f2.ClockDropCdMs = 0;
+        w2.Events.Take<HazardSpawnEvent>();
+        w2.Tick(100, players);
+        var clocks = w2.Events.Take<HazardSpawnEvent>().Where(e => e.Kind == Net.HazardAtom).ToList();
+        Assert.IsTrue(clocks.Count is >= CraData.VonBonClockWaveMin and <= CraData.VonBonClockWaveMax, $"expected 2..3 clocks per wave, got {clocks.Count}");
     }
 }

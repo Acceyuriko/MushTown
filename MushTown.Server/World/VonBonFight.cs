@@ -76,6 +76,7 @@ public sealed class VonBonFight
 
     // Space-Time Collapse state (Pt01..Pt09 open, 8910001 active in 105200520).
     public bool CollapseActive { get; set; }
+    public int CollapsePortalIdx { get; set; } // 1..9: single open Pt0x portal during Space-Time Collapse
     public int CollapseLeftMs { get; set; }
     public int CollapseHazardUid { get; set; }
     public int VulnerableLeftMs { get; set; }
@@ -96,7 +97,7 @@ public sealed class VonBonFight
         Rng = rng ?? new Random();
     }
 
-    public byte BossFlags => CollapseActive ? CraData.VonBonFlagCollapse : (byte)0;
+    public byte BossFlags => CollapseActive ? CraData.VonBonCollapseFlags(CollapsePortalIdx) : (byte)0;
 
     public int UpdatePhaseFromHp(long hp, long maxHp)
     {

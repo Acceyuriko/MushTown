@@ -99,6 +99,7 @@ public sealed partial class MobWorld
     private void StartVonBonCollapse(VonBonFight vb, Mob boss, List<(int id, int map, float x, float y)> roomPlayers)
     {
         vb.CollapseActive = true;
+        vb.CollapsePortalIdx = vb.Rng.Next(1, 10); // Wiki: Space-Time Collapse opens a single random portal (Pt01..Pt09)
         vb.CollapseLeftMs = CraData.VonBonCollapseDurationMs;
         vb.CollapseCdMs = CraData.VonBonCollapseIntervalMs;
         boss.Invincible = true;
@@ -120,6 +121,7 @@ public sealed partial class MobWorld
     private void EndVonBonCollapse(VonBonFight vb, bool killedSoul, List<(int id, int map, float x, float y)> roomPlayers)
     {
         vb.CollapseActive = false;
+        vb.CollapsePortalIdx = 0;
         vb.CollapseLeftMs = 0;
         if (vb.CollapseHazardUid > 0)
         {
@@ -549,15 +551,23 @@ public sealed partial class MobWorld
 
     private void SpawnVonBonClock(VonBonFight vb, List<(int id, int map, float x, float y)> arenaHere)
     {
-        int roll = vb.Rng.Next(3);
-        (string key, int pct) = roll switch
-        {
-            0 => ("atom_22", CraData.VonBonClockPurpleDmgPct),
-            1 => ("atom_23", CraData.VonBonClockBlueDmgPct),
-            _ => ("atom_24", CraData.VonBonClockGreenDmgPct),
-        };
+        int count = vb.Rng.Next(CraData.VonBonClockWaveMin, CraData.VonBonClockWaveMax + 1);
         float baseX = arenaHere.Count > 0 ? arenaHere[vb.Rng.Next(arenaHere.Count)].x : 0f;
-        float cx = Math.Clamp(baseX + vb.Rng.Next(-260, 261), CraData.VonBonFloorLeftX + 60, CraData.VonBonFloorRightX - 60);
-        SpawnHazard(vb.Map, Net.HazardAtom, key, cx, CraData.VonBonGroundY, startY: CraData.VonBonGroundY - 520, fallSpeed: 320f, warnMs: 0, damagePct: pct, hitHalfW: 48, hitHeight: 100);
+        int minX = CraData.VonBonFloorLeftX + 60;
+        int maxX = CraData.VonBonFloorRightX - 60;
+        for (int i = 0; i < count; i++)
+        {
+            int roll = vb.Rng.Next(3);
+            (string key, int pct) = roll switch
+            {
+                0 => ("atom_22", CraData.VonBonClockPurpleDmgPct),
+                1 => ("atom_23", CraData.VonBonClockBlueDmgPct),
+                _ => ("atom_24", CraData.VonBonClockGreenDmgPct),
+            };
+            float cx = i == 0
+                ? Math.Clamp(baseX + vb.Rng.Next(-300, 301), minX, maxX)
+                : vb.Rng.Next(minX, maxX + 1);
+            SpawnHazard(vb.Map, Net.HazardAtom, key, cx, CraData.VonBonGroundY, startY: CraData.VonBonGroundY - 520, fallSpeed: 320f, warnMs: 0, damagePct: pct, hitHalfW: 48, hitHeight: 100);
+        }
     }
 }

@@ -326,7 +326,7 @@ public partial class FirePoisonCombatTests
         Assert.AreEqual((Eruption, 7, 100f), (blast.Skill, blast.Map, blast.Y));
         Assert.AreEqual(mob.X, blast.X, 1f);
         var hits = Ticks(world, 520).Where(h => h.Skill == Eruption && !h.Dot).ToList();
-        Assert.AreEqual(10, hits.Count); // the mob in the mist takes the Eruption's ten segments
+        Assert.AreEqual(20, hits.Count); // the mob in the mist takes WZ q=2 x attackCount=10 = 20 segments
         var gone = world.TakeZones().Single();
         Assert.AreEqual((zone.Uid, true), (gone.Uid, gone.Gone));
         Assert.AreEqual(0, world.ZonesOn(7).Count);
@@ -362,7 +362,7 @@ public partial class FirePoisonCombatTests
         var blast = world.TakeZoneBlasts().Single();
         Assert.AreEqual((Eruption, 7), (blast.Skill, blast.Map));
         var hits = Ticks(world, 520).Where(h => h.Skill == Eruption && !h.Dot).ToList();
-        Assert.AreEqual(10, hits.Count);
+        Assert.AreEqual(20, hits.Count);
         var gone = world.TakeZones().Single(z => z.Gone);
         Assert.AreEqual(zone.Uid, gone.Uid);
     }

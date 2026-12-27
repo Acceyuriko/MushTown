@@ -100,8 +100,8 @@ public sealed class MinimapWindow : UiWindow
 
     public override void Build()
     {
-        // A map whose WZ has no miniMap exports an empty MiniMap: draw no minimap window at all.
-        if (_game.GameMap.MiniMap.Image == "") { _box = Rectangle.Empty; Host.Clear(); return; }
+        // A map whose WZ has no miniMap (or sets hideMinimap=1, e.g. Von Bon 105200510) draws no minimap window at all.
+        if (_game.GameMap.MiniMap.Image == "" || _game.GameMap.Info.HideMinimap) { _box = Rectangle.Empty; Host.Clear(); return; }
         _box = Measure();
         Pos = ClampPos(Pos); // a wider layout or an open panel may push it off the screen
         foreach (string piece in new[] { "nw", "n", "ne", "w", "e", "sw", "s", "se" })
@@ -222,7 +222,7 @@ public sealed class MinimapWindow : UiWindow
     // Skips clamping while unmeasured (e.g. menu/chars screen) so X=0 is not pushed to 80.
     internal Point ClampToCurrentMap(Point p)
     {
-        if (_game.Ui != null && _game.GameMap?.MiniMap.Image is { Length: > 0 })
+        if (_game.Ui != null && !_game.GameMap.Info.HideMinimap && _game.GameMap?.MiniMap.Image is { Length: > 0 })
             _box = Measure();
         if (_box.IsEmpty)
             return p;
