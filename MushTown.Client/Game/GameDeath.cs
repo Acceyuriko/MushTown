@@ -37,6 +37,7 @@ public partial class MushTownGame
     // HP hit 0: stop where we stand, drop the tombstone, ask for the revive.
     private void Die()
     {
+        StandUpFromChair();
         CancelRopeLift(); // a rise stops where it is: the tombstone drops under it
         _combat.Hurt.Clear();
         _combat.Fighter.ClearStatuses();

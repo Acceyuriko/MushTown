@@ -273,11 +273,6 @@ public static partial class Export
                 }
             }
         }
-        if (!ExportSitAction(baseRoot, chara, outDir))
-        {
-            Environment.ExitCode = 1;
-            return;
-        }
         if (!ExportAvatarParts(baseRoot, chara, outDir))
         {
             Environment.ExitCode = 1;

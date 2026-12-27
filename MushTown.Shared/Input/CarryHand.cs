@@ -28,6 +28,7 @@ public enum HandAct
     PetBagFull, // no CASH room for the held pet or its equipment
     PetGearTakenBack, // the pet's equipment came off into the CASH cell that was clicked
     PetPotionCleared, // a carried auto-potion was dropped on the bag: registration cleared, the bottle count unchanged
+    SitChair, // a chair in Set-up was double-clicked: sit down (or stand up if already sitting on it)
 }
 
 // One item in the hand (MapleStory pick-up/drop, not press-drag).
@@ -201,6 +202,7 @@ public sealed class CarryHand
             "cash" => Uid == 0 ? HandAct.Used : Id / 10000 == 500
                 ? PetEquipment.Full(chara) ? HandAct.PetFull : PetEquipment.Wear(chara, Uid) ? HandAct.PetWore : HandAct.None
                 : PetEquipment.WearGearFirst(chara, Uid, defs) ? HandAct.PetGearWore : HandAct.None,
+            "setup" => ItemData.IsChairId(Id) ? HandAct.SitChair : HandAct.None,
             _ => HandAct.None,
         };
         if (act == HandAct.None) return act;

@@ -466,6 +466,7 @@ public partial class MushTownGame : Game
     // Stop all motion: still speeds, no ladder, no drop-through, no swing.
     private void ResetMotion()
     {
+        StandUpFromChair();
         _mover.Reset();
         _combat.Fighter.AttackLock = 0;
     }
@@ -687,6 +688,7 @@ public partial class MushTownGame : Game
         // No swing without a judge (the disconnect frame has neither yet).
         if (!blocked && !stunned && _hud.Input.Fire(HotkeyAction.Attack) && _mover.Climb == null && _combat.Fighter.AttackLock <= 0 && HasJudge() && HasWeapon())
         {
+            StandUpFromChair();
             string attackAction = RollSwing();
             _combat.Fighter.StartAttack(Delays(attackAction, Chara?.Skin ?? 0).Sum(), AttackScale());
             PlaySfx(SwingKey());
@@ -731,6 +733,7 @@ public partial class MushTownGame : Game
         UpdateManaWave(freshAlt, up);
         _mover.AttackAction = _combat.AttackAction(dtMs); // a script runs as long as the lock, like a swing
         _mover.PoseAction = _combat.StepCastPose(dtMs); // a buff pose plays in the place of the stand
+        StepChair(dtMs, dirNow, down, freshAlt, freshUp); // after StepCastPose so sitting pose isn't overwritten
         _mover.Input = new PlayerInput
         {
             Dir = dirNow,
@@ -860,6 +863,7 @@ public partial class MushTownGame : Game
     internal void TravelTo(int mapId)
     {
         if (_heldBy != 0) return; // in an arm's hand he cannot leave by himself (the world map, the Boss UI); LeaveBossBattle lets go first
+        StandUpFromChair();
         PlaySfx("portal");
         EnterMap(mapId);
         Spawn(); // the new map's spawn ground (the map data proved it exists)
@@ -946,6 +950,7 @@ public partial class MushTownGame : Game
         if (WindowFor(HotkeyAction.Bosses) is { } w) w.Dirty = true; // the Boss UI's inside state follows the map
         _bossEnterWindow.Hide(); // the Boss Entry window belongs to the boss lobby
         CancelRopeLift(); // the rise belongs to the old map
+        StandUpFromChair(); // switching map always clears chair state (covers non-TravelTo portals/BossLeave/BossCall)
         ClearMoveFx();
         LoadMapData(mapId);
         LoadMapTextures();

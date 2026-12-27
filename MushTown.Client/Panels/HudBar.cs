@@ -109,7 +109,7 @@ public partial class MushTownGame
         HotkeyAction.Inventory, HotkeyAction.Stat, HotkeyAction.Equip, HotkeyAction.EnhanceEquip, HotkeyAction.Skill,
         HotkeyAction.Quest, HotkeyAction.Settings, HotkeyAction.WorldMap, HotkeyAction.Bosses, HotkeyAction.Medals,
         HotkeyAction.Party, HotkeyAction.KeyConfig, HotkeyAction.Guide, HotkeyAction.Menu,
-        HotkeyAction.CashShop, HotkeyAction.Chat, HotkeyAction.Minimap,
+        HotkeyAction.CashShop, HotkeyAction.Chat, HotkeyAction.Minimap, HotkeyAction.Sit,
     };
 
     private void HandleHotkey(HotkeyAction action, KeyboardState kb)
@@ -124,6 +124,7 @@ public partial class MushTownGame
             case HotkeyAction.Settings: TogglePanel(Feature.Settings); break;
             case HotkeyAction.Chat: _chatWindow.FocusInput(kb); break; // the input line takes the keys from here
             case HotkeyAction.Minimap: ShowWindow(HotkeyAction.Minimap); break; // always on the screen: a key only brings it back
+            case HotkeyAction.Sit: ToggleSitHotkey(); break;
             case HotkeyAction.KeyConfig:
                 if (DraftWindow != null) ToggleWindow(HotkeyAction.KeyConfig);
                 else OpenKeyWindow();

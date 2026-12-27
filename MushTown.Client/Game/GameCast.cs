@@ -50,6 +50,7 @@ public partial class MushTownGame
             if (_heldBy != 0 || _pullLeftMs > 0f || _combat.Fighter.Petrified || _combat.Fighter.Seduced || _combat.Fighter.Sealed) return;
         }
         else if (CannotAct || _combat.Fighter.Sealed) return; // no skill while stunned, grabbed, pulled, seduced, petrified or sealed
+        StandUpFromChair();
         if (_wzSkills.TryGetValue(id, out var blink) && blink.Traits.HasFlag(SkillTraits.Blink)) // no skill id in the branch: the trait says it
         {
             CastBlink(blink);

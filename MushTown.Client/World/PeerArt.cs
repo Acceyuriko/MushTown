@@ -34,6 +34,8 @@ public sealed class PeerArt : Component
     public bool Petrified;
     public int BurnStacks;
     public int PierreHat;
+    public int ChairId;
+    public float ChairElapsedMs;
     public double? BlindSince; // TimeMs when the State first said he is blind (the cloth plays from then; null: he is not)
     public int MinionHit; // the State's summon whose hit picture plays on him (0: none)
     public bool Blasted; // the State flag of the explosion's hit on him
@@ -44,7 +46,11 @@ public sealed class PeerArt : Component
     public List<int>? Equips;
     public (float X, float Y)? LastMovePos;
     public DeathState Death => Owner.Get<DeathState>()!;
-    public override void Update(float dt) => Death.Tick(dt * 1000f);
+    public override void Update(float dt)
+    {
+        Death.Tick(dt * 1000f);
+        if (ChairId != 0) ChairElapsedMs += dt * 1000f;
+    }
     public FloatBubble Bubble => Owner.Get<FloatBubble>()!; // the slow fall's bubble: spawn always hangs one
     public MoveEffectFx MoveFx => Owner.Get<MoveEffectFx>()!;
 

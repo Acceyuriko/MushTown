@@ -42,6 +42,7 @@ internal sealed class NetworkSession : Component
     internal bool SendDropMesos(long amount) => Client!.SendDropMesos(amount);
     internal void SendAppearance(CharaSlot chara) => Client?.SendAppearance(chara);
     internal void SendPetState(int warp, IReadOnlyList<PetStateEntry> pets) => Client?.SendPetState(warp, pets);
+    internal void SendChair(int chairId) => Client?.SendChair(chairId);
     internal void SendName(string name, int plate) => Client?.SendName(name, plate);
     internal void SendQuestSync(CharaSlot chara) => Client?.SendQuestSync(chara);
     internal void SendQuestAccept(int quest) => Client?.SendQuestAccept(quest);
@@ -69,6 +70,7 @@ internal sealed class NetworkSession : Component
     internal bool TryTakeName(out NameEvent e) => Client!.TryTakeName(out e);
     internal bool TryTakeAppearance(out AppearanceEvent e) => Client!.TryTakeAppearance(out e);
     internal bool TryTakePetState(out PetStateEvent e) => Client!.TryTakePetState(out e);
+    internal bool TryTakeChair(out ChairEvent e) => Client!.TryTakeChair(out e);
     internal bool TryTakeQuest(out QuestEvent e) => Client!.TryTakeQuest(out e);
     internal bool TryTakeChat(out ChatEvent e) => Client!.TryTakeChat(out e);
     internal bool TryTakeParty(out PartyEvent e) => Client!.TryTakeParty(out e);

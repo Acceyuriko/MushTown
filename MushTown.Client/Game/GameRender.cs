@@ -40,6 +40,7 @@ public partial class MushTownGame
         if (!_combat.Death.Dead)
             behindDraws.Add((feetY, ActorLayer.Avatar, () =>
             {
+                if (_chairId != 0) DrawChairLayer(_chairId, _chairElapsedMs, feetX, feetY, front: false);
                 DrawFloatBubble(_bubble, _mover.X, _mover.Y, _mover.FacingRight, SkillFx.LocalActor);
                 DrawMoveFx(_moveFx, front: false);
                 _effects.DrawBehindFx(SkillFx.LocalActor, _spriteBatch, _camera, _shot.NoFx, _mover.X, _mover.Y, PeerAt);
@@ -48,20 +49,23 @@ public partial class MushTownGame
             ));
         charDraws.Add((feetY, ActorLayer.Avatar, () =>
         {
-            int centerX = chara != null ? AvatarCenterX(feetX, _mover.FacingRight, chara.Skin) : feetX;
+            ChairBodyOffset(_combat.Death.Dead ? 0 : _chairId, out int cdx, out int cdy);
+            int charX = feetX + cdx, charY = feetY + cdy;
+            int centerX = chara != null ? AvatarCenterX(charX, _mover.FacingRight, chara.Skin) : charX;
             if (_combat.Death.Dead) DrawDeath(chara);
             else
             {
-                DrawAvatarFaded(OwnFaded, feetX, feetY, (x, y) => DrawAvatar(x, y, _mover.Action, _combat.Frame, _mover.FacingRight, chara, tint: HurtTint));
+                DrawAvatarFaded(OwnFaded, charX, charY, (x, y) => DrawAvatar(x, y, _mover.Action, _combat.Frame, _mover.FacingRight, chara, tint: HurtTint));
+                if (_chairId != 0) DrawChairLayer(_chairId, _chairElapsedMs, feetX, feetY, front: true);
                 DrawMoveFx(_moveFx, front: true);
-                if (_combat.Fighter.Stunned) onCharDraws.Add(() => DrawStatusHead(PlayerStatus.Stun, centerX, feetY));
-                if (_combat.Fighter.Slowed) onCharDraws.Add(() => DrawStatusHead(PlayerStatus.Slow, centerX, feetY));
-                if (_combat.Fighter.Reversed) onCharDraws.Add(() => DrawStatusHead(PlayerStatus.Reverse, centerX, feetY));
-                if (_combat.Fighter.Poisoned) onCharDraws.Add(() => DrawStatusHead(PlayerStatus.Poison, centerX, feetY));
-                if (_combat.Fighter.Blinded) onCharDraws.Add(() => DrawStatusHead(PlayerStatus.Blind, centerX, feetY, _combat.Fighter.BlindAgeMs));
+                if (_combat.Fighter.Stunned) onCharDraws.Add(() => DrawStatusHead(PlayerStatus.Stun, centerX, charY));
+                if (_combat.Fighter.Slowed) onCharDraws.Add(() => DrawStatusHead(PlayerStatus.Slow, centerX, charY));
+                if (_combat.Fighter.Reversed) onCharDraws.Add(() => DrawStatusHead(PlayerStatus.Reverse, centerX, charY));
+                if (_combat.Fighter.Poisoned) onCharDraws.Add(() => DrawStatusHead(PlayerStatus.Poison, centerX, charY));
+                if (_combat.Fighter.Blinded) onCharDraws.Add(() => DrawStatusHead(PlayerStatus.Blind, centerX, charY, _combat.Fighter.BlindAgeMs));
                 if (_combat.Fighter.Sealed || _combat.Fighter.Seduced || _combat.Fighter.Petrified || _combat.Fighter.BurnStacks > 0 || _combat.Fighter.PierreHat != 0)
-                    onCharDraws.Add(() => DrawCraPlayerStatuses(centerX, feetY, _combat.Fighter.Sealed, _combat.Fighter.Seduced, _combat.Fighter.Petrified, _combat.Fighter.BurnStacks, _combat.Fighter.PierreHat));
-                if (_golluxBombLeftMs > 0f) onCharDraws.Add(() => DrawGolluxBombIcon(centerX, feetY));
+                    onCharDraws.Add(() => DrawCraPlayerStatuses(centerX, charY, _combat.Fighter.Sealed, _combat.Fighter.Seduced, _combat.Fighter.Petrified, _combat.Fighter.BurnStacks, _combat.Fighter.PierreHat));
+                if (_golluxBombLeftMs > 0f) onCharDraws.Add(() => DrawGolluxBombIcon(centerX, charY));
             }
             if (chara != null)
                 labels.Add(() => DrawName(centerX - _camera.X, feetY + NameDown - _camera.Y, _charaPlate.Name, _charaPlate.Plate, chara.WornIds()));
@@ -76,6 +80,7 @@ public partial class MushTownGame
             if (!r.Death.Dead)
                 behindDraws.Add((ry, ActorLayer.Avatar, () =>
                 {
+                    if (r.ChairId != 0) DrawChairLayer(r.ChairId, r.ChairElapsedMs, rx, ry, front: false);
                     DrawFloatBubble(r.Bubble, r.X, r.Y, r.FacingRight, r.Id);
                     DrawMoveFx(r.MoveFx, front: false);
                     _effects.DrawBehindFx(r.Id, _spriteBatch, _camera, _shot.NoFx, _mover.X, _mover.Y, PeerAt);
@@ -94,16 +99,19 @@ public partial class MushTownGame
                 }
                 else
                 {
-                    centerX = DrawAvatarFaded(r.Faded, rx, ry, (x, y) => DrawPeer(x, y, Net.ActionName(r.Action), r.Frame, r.FacingRight,
+                    ChairBodyOffset(r.ChairId, out int rdx, out int rdy);
+                    int px = rx + rdx, py = ry + rdy;
+                    centerX = DrawAvatarFaded(r.Faded, px, py, (x, y) => DrawPeer(x, y, Net.ActionName(r.Action), r.Frame, r.FacingRight,
                         r.Skin, r.Equips, r.CashWorn, r.Hair, r.Face));
+                    if (r.ChairId != 0) DrawChairLayer(r.ChairId, r.ChairElapsedMs, rx, ry, front: true);
                     DrawMoveFx(r.MoveFx, front: true);
-                    if (r.Stunned) onCharDraws.Add(() => DrawStatusHead(PlayerStatus.Stun, centerX, ry));
-                    if (r.Slowed) onCharDraws.Add(() => DrawStatusHead(PlayerStatus.Slow, centerX, ry));
-                    if (r.Reversed) onCharDraws.Add(() => DrawStatusHead(PlayerStatus.Reverse, centerX, ry));
-                    if (r.Poisoned) onCharDraws.Add(() => DrawStatusHead(PlayerStatus.Poison, centerX, ry));
-                    if (r.BlindSince is { } since) onCharDraws.Add(() => DrawStatusHead(PlayerStatus.Blind, centerX, ry, _timeMs - since));
+                    if (r.Stunned) onCharDraws.Add(() => DrawStatusHead(PlayerStatus.Stun, centerX, py));
+                    if (r.Slowed) onCharDraws.Add(() => DrawStatusHead(PlayerStatus.Slow, centerX, py));
+                    if (r.Reversed) onCharDraws.Add(() => DrawStatusHead(PlayerStatus.Reverse, centerX, py));
+                    if (r.Poisoned) onCharDraws.Add(() => DrawStatusHead(PlayerStatus.Poison, centerX, py));
+                    if (r.BlindSince is { } since) onCharDraws.Add(() => DrawStatusHead(PlayerStatus.Blind, centerX, py, _timeMs - since));
                     if (r.Sealed || r.Seduced || r.Petrified || r.BurnStacks > 0 || r.PierreHat != 0)
-                        onCharDraws.Add(() => DrawCraPlayerStatuses(centerX, ry, r.Sealed, r.Seduced, r.Petrified, r.BurnStacks, r.PierreHat));
+                        onCharDraws.Add(() => DrawCraPlayerStatuses(centerX, py, r.Sealed, r.Seduced, r.Petrified, r.BurnStacks, r.PierreHat));
                 }
                 int hpPct = PartyHpOf(r.Id);
                 if (hpPct >= 0)

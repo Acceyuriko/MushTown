@@ -277,6 +277,7 @@ public sealed partial class GameServer : IDisposable
             _mobs.Players.Remove(id);
             _names.Remove(id);
             _appearances.Remove(id);
+            _chairs.Remove(id);
             _questLogs.Remove(id);
             _questDropped.Remove(id);
         }
@@ -301,6 +302,7 @@ public sealed partial class GameServer : IDisposable
         lock (_mobLock)
         {
             var world = WorldOf(id);
+            _chairs.Remove(id);
             DropAwaitingFromAllWorlds(id);
             _mobs.Players.SetAway(id, true);
             world.CancelBalls(id); // a cash-shop entry leaves the map (it counts as leaving): its balls, DoTs and zones go
@@ -422,6 +424,11 @@ public sealed partial class GameServer : IDisposable
             OnPetState(id, payload);
             return;
         }
+        if (payload[0] == Net.Chair && payload.Length == 5)
+        {
+            OnChair(id, payload);
+            return;
+        }
         if (payload[0] == Net.Chat)
         {
             OnChat(id, payload);
@@ -507,8 +514,11 @@ public sealed partial class GameServer : IDisposable
             _mobs.Players.SetPos(id, map, x, y, facing);
             _mobs.Players.SetInvincible(id, (payload[19] & Net.StateInvincible) != 0);
             _mobs.Players.SetProne(id, payload[17] == Net.ActProne);
+            if ((payload[19] & Net.StateDead) != 0 && _chairs.Remove(id))
+                SendToMap(map, Net.ChairFrame(id, 0), id);
             if (switched)
             {
+                _chairs.Remove(id);
                 // Entering Gollux Heart completes a BossCall(Heart) response; clear AwaitingCall across all rooms (incl. this one)
                 // so a member lingering in Heart never stalls the leader in Head for 15s.
                 DropAwaitingFromAllWorlds(id, except: map == GolluxData.HeartMap ? null : to);
@@ -533,6 +543,7 @@ public sealed partial class GameServer : IDisposable
             {
                 PushMobs(id, map);
                 SyncAppearances(id, map);
+                SyncChairs(id, map);
             }
             if (switched && opened) CallParty(id, old.map, map, to.Number);
         }

@@ -115,6 +115,7 @@ public static class Net
     public const byte PlayerDebuff = 77; // server -> client (victim): Seal/Seduce/Petrify/Burn/PierreHat/Pull
     public const byte ReactorClick = 78; // client -> server: int reactorId (double-click summon reactor, e.g. Von Bon 1058017)
     public const byte UserEffect = 79;   // client -> server: byte kind; server -> world (everyone): int playerId, int map, byte kind
+    public const byte Chair = 80;        // client -> server: int chairId (0 = stand up); server -> map: int playerId, int chairId
 
     public const byte EffectLevelUp = 1;
     public const byte EffectEnchantSuccess = 2;
@@ -158,6 +159,7 @@ public static class Net
     public const byte ActSwingO3 = 15;
     public const byte ActFly = 16; // the floating pose (Mana Wave's slow fall: WZ manaWaveFloat is fly, frame 0)
     public const byte ActStabO2 = 17; // the last step of the Flame Orb and Explosion scripts (WZ stabO2: two frames); a State with this action byte is dropped whole by a client without it
+    public const byte ActSit = 18; // sitting pose on a chair (T-20261227160007)
 
     // Every character action, in load order. Exporter and client init reuse
     // this so a new action needs one list edit (plus its code switch arms).
@@ -172,7 +174,7 @@ public static class Net
     {
         "stand1", "walk1", "jump", "ladder", "rope", "prone",
         "swingO1", "swingT1", "swingP1", "stabO1", "stabT1", "shoot1",
-        "alert", "ghoststand", "swingO2", "swingO3", "fly", "stabO2",
+        "alert", "ghoststand", "swingO2", "swingO3", "fly", "stabO2", "sit",
     };
 
     // Action name <-> code. Both throw on bad input (fail loud, never guess).
@@ -196,6 +198,7 @@ public static class Net
         "swingO3" => ActSwingO3,
         "fly" => ActFly,
         "stabO2" => ActStabO2,
+        "sit" => ActSit,
         _ => throw new InvalidDataException($"bad action name {action}"),
     };
 
@@ -219,6 +222,7 @@ public static class Net
         ActSwingO3 => "swingO3",
         ActFly => "fly",
         ActStabO2 => "stabO2",
+        ActSit => "sit",
         _ => throw new InvalidDataException($"bad action code {action}"),
     };
 
@@ -375,7 +379,12 @@ public static class Net
             w.Write(a.Id);
             WriteAppearance(w, a.Skin, a.Hair, a.Face, a.CashWorn, a.Equips);
         });
+
+    public static byte[] ChairFrame(int id, int chairId) =>
+        Encode(Chair, w => { w.Write(id); w.Write(chairId); });
 }
+
+public readonly record struct ChairEvent(int Id, int ChairId);
 
 // One event from the network for the game loop: a peer's fresh state,
 // or Gone when a peer left (then only Id means anything).

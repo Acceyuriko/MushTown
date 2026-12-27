@@ -55,6 +55,7 @@ public sealed class NetClient : IDisposable
     private readonly ConcurrentQueue<NameEvent> _nameEvents = new();
     private readonly ConcurrentQueue<AppearanceEvent> _appearanceEvents = new();
     private readonly ConcurrentQueue<PetStateEvent> _petStateEvents = new();
+    private readonly ConcurrentQueue<ChairEvent> _chairEvents = new();
     private readonly ConcurrentQueue<QuestEvent> _questEvents = new();
     private readonly ConcurrentQueue<ChatEvent> _chatEvents = new();
     private readonly ConcurrentQueue<PartyEvent> _partyEvents = new();
@@ -260,6 +261,12 @@ public sealed class NetClient : IDisposable
         SendFrame(Net.Encode(Net.PetState, w => Net.WritePetState(w, warp, pets)));
     }
 
+    public void SendChair(int chairId)
+    {
+        if (!Connected) return;
+        SendFrame(Net.Encode(Net.Chair, w => w.Write(chairId)));
+    }
+
     // Our name + plate, so peers draw our tag (sent on connect, re-sent on ring change).
     public void SendName(string name, int plate)
     {
@@ -452,6 +459,8 @@ public sealed class NetClient : IDisposable
 
     public bool TryTakePetState(out PetStateEvent e) => _petStateEvents.TryDequeue(out e);
 
+    public bool TryTakeChair(out ChairEvent e) => _chairEvents.TryDequeue(out e);
+
     public bool TryTakeQuest(out QuestEvent e) => _questEvents.TryDequeue(out e);
 
     public bool TryTakeChat(out ChatEvent e) => _chatEvents.TryDequeue(out e);
@@ -627,6 +636,10 @@ public sealed class NetClient : IDisposable
             {
                 _log($"bad message (type {p[0]}, {p.Length} bytes), ignored");
             }
+        }
+        else if (p[0] == Net.Chair && p.Length == 9)
+        {
+            _chairEvents.Enqueue(new ChairEvent(BitConverter.ToInt32(p, 1), BitConverter.ToInt32(p, 5)));
         }
         else if (p[0] == Net.Chat)
         {

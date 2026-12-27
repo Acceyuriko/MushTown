@@ -31,6 +31,7 @@ public partial class MushTownGame
             PoseMedalShot();
             PoseMedalUiShot();
             PoseChairBagShot();
+            PoseChairSitShot();
         }
         PoseUserEffectShot();
         if (_shot.BossKill) ShotKillBoss();

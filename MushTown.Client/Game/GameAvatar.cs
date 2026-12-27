@@ -48,7 +48,7 @@ public partial class MushTownGame
         {
             // Old gear exports may predate the hurt and ghost poses. They
             // fall back to stand1 in AddGearParts instead of hiding gear.
-            if (action is "alert" or "ghoststand")
+            if (action is "alert" or "ghoststand" or "sit")
             {
                 _gearMissing.Add(key);
                 return null;
@@ -76,7 +76,7 @@ public partial class MushTownGame
             {
                 if (!GearDrawnInAction(id, action)) return;
                 var art = GetGearArt(id, action);
-                if (art == null && action is "alert" or "ghoststand")
+                if (art == null && action is "alert" or "ghoststand" or "sit")
                     art = GetGearArt(id, "stand1");
                 if (art == null) return;
                 foreach (var frame in art.Frames)
@@ -188,7 +188,15 @@ public partial class MushTownGame
 
         string file = Path.Combine(_assetsDir, "chara", kind, imgId, $"{action}.json");
         if (!File.Exists(file))
+        {
+            if (action == "sit")
+            {
+                var fallback = GetAvatarPart(kind, id, "stand1", target, dirs);
+                if (fallback != null) target[key] = fallback;
+                return fallback;
+            }
             throw new FileNotFoundException($"missing exported {kind} art: {imgId} {action} ({file})", file);
+        }
 
         if (kind == "hair") HairDiskLoads++;
         else FaceDiskLoads++;

@@ -187,6 +187,7 @@ public partial class MushTownGame
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { _error = ex.Message; } // disk full: say so on the menu, still step out
         _network.Clear();
+        _chairId = 0; _chairElapsedMs = 0f; _chairRecoverMs = 0f;
         ClearPeers();
         ClearParty(); // the party dies with the session (the members, the ask and the chat target)
         _mapSession.StopLocal();

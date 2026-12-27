@@ -315,6 +315,8 @@ public partial class MushTownGame
             : price > 0 ? Inventory.RemovePriced(chara, id, price, count)
             : cashPiece != null ? Inventory.RemoveCashPiece(chara, uid) : Inventory.Remove(chara, kind, id, count);
         if (!removed) return;
+        if (kind == "setup" && _chairId == id && Inventory.Count(chara, "setup", id) == 0)
+            StandUpFromChair();
         if (cashPiece != null) PetEquipment.TakeOffGear(chara, cashPiece); // the pet leaves alone: its equipment stays with the character
         _hand.Return();
         if (eyeThrow) StartEyeThrow(kind, id, count); // the normal throw plays first; judged on landing (GameDrops.ResolveEyeLanding)
@@ -842,6 +844,11 @@ public partial class MushTownGame
         {
             _petNotice = PetSlotsFullText;
             BuildInvScene();
+            PlaySfx("click");
+        }
+        else if (act == HandAct.SitChair)
+        {
+            SitOnChair(id);
             PlaySfx("click");
         }
     }

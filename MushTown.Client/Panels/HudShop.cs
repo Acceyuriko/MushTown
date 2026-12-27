@@ -99,7 +99,7 @@ public partial class MushTownGame
         var chara = _save?.Slots[_slot];
         if (chara == null) return rows;
         string kind = TabKind(tab);
-        if (kind == "") return rows;
+        if (kind == "" || kind == "setup") return rows;
         if (kind == "etc") // ordinary ETC items are not traded
         {
             foreach (var stack in (chara.PricedStacks ?? new List<PricedStack>()).OrderBy(s => s.Cell))

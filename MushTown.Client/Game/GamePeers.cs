@@ -10,12 +10,14 @@ public partial class MushTownGame
         foreach (var r in _remotes.Values) _world.RemoveChild(r.Owner);
         _remotes.Clear();
         _appearances.Clear();
+        _peerChairs.Clear();
     }
 
     // One peer gone (left or walked to another map): the Owner leaves with
     // the dict entry. The name stays (ids never repeat).
     private void RemovePeer(int id)
     {
+        _peerChairs.Remove(id);
         if (!_remotes.Remove(id, out var gone)) return;
         _world.RemoveChild(gone.Owner);
     }
@@ -40,6 +42,7 @@ public partial class MushTownGame
             o.Add(new MoveEffectFx(e.Id));
             _world.AddChild(o);
             _remotes[e.Id] = p;
+            if (_peerChairs.TryGetValue(e.Id, out int pendingChair)) p.ChairId = pendingChair;
             if (_names.TryGetValue(e.Id, out var n)) { plate.HasName = true; plate.Name = n.Name; plate.Plate = n.Plate; }
         }
         if (e.Dead && !p.Death.Dead)
@@ -141,6 +144,7 @@ public partial class MushTownGame
                 SendPetState(); // after our State: the server places the list by it
             }
             DrainAppearances(); // before states: a new PeerArt takes its look from the table
+            DrainChairs();
             while (_network.TryTake(out var e))
                 if (e.Gone)
                     RemovePeer(e.Id); // the name stays: ids never repeat, and a map-switch Gone is not a goodbye

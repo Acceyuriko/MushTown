@@ -8,6 +8,34 @@ public sealed partial class GameServer
 {
     private readonly Dictionary<int, (string name, int plate)> _names = new(); // name tags per client (missing = CLI session)
     private readonly Dictionary<int, AppearanceEvent> _appearances = new(); // latest look per client (missing = plain beginner)
+    private readonly Dictionary<int, int> _chairs = new(); // current chair item id per client (missing = standing)
+
+    private void OnChair(int id, byte[] payload)
+    {
+        int chairId = BitConverter.ToInt32(payload, 1);
+        if (chairId != 0 && !ItemData.IsChairId(chairId)) return;
+        lock (_mobLock)
+        {
+            if (chairId != 0 && WorldOf(id).Players.IsDead(id)) return;
+            if (chairId == 0) _chairs.Remove(id);
+            else _chairs[id] = chairId;
+            if (_mobs.Players.TryGetPos(id, out var p))
+                SendToMap(p.map, Net.ChairFrame(id, chairId), id);
+        }
+    }
+
+    private void SyncChairs(int id, int map)
+    {
+        var client = _clients[id];
+        lock (_mobLock)
+        {
+            foreach (var kv in _chairs)
+                if (kv.Key != id && _mobs.Players.TryGetPos(kv.Key, out var p) && p.map == map && WorldOf(kv.Key) == client.World)
+                    Send(client, Net.ChairFrame(kv.Key, kv.Value));
+            if (_chairs.TryGetValue(id, out int myChair))
+                SendToMap(map, Net.ChairFrame(id, myChair), id);
+        }
+    }
 
     // A client's look: stored so a map entry can replay it, and relayed to the
     // same map when the client is already there. It can beat the first State

@@ -17,6 +17,7 @@ public partial class MushTownGame
     // Called by CashShopWindow.OnShown, after Show is set.
     internal void EnterCashShop()
     {
+        StandUpFromChair();
         CancelRopeLift(); // a rise stops on entering the shop (the same as a toggle turning off)
         ClearMoveFx();
         _cashShopScene = true;

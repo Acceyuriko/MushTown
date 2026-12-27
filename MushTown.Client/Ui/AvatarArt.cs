@@ -87,7 +87,7 @@ public partial class MushTownGame
     private void AppendGear(List<CharaPart> parts, int id, string action, int frame)
     {
         if (!GearDrawnInAction(id, action)) return;
-        if (GetGearArt(id, action) == null && action is "alert" or "ghoststand")
+        if (GetGearArt(id, action) == null && action is "alert" or "ghoststand" or "sit")
             GetGearArt(id, "stand1");
         AddGearParts(parts, id, action, frame, _gear);
     }
@@ -103,7 +103,7 @@ public partial class MushTownGame
         {
             // Older gear exports have no alert or ghoststand frames: keep the
             // standing gear on during those poses instead of dropping it.
-            if (action is not ("alert" or "ghoststand")) return;
+            if (action is not ("alert" or "ghoststand" or "sit")) return;
             if (!gear.TryGetValue((imgId, "stand1"), out art)) return;
         }
         if (frame >= art.Frames.Count) return;
