@@ -180,6 +180,16 @@ public partial class MushTownGame
         _effects.DrawHaze(_spriteBatch, _camera, _shot.NoFx);
         foreach (int uid in _mobs.Keys.OrderBy(u => u).Except(front).Concat(front))
             DrawMobOverlay(uid, _mobs[uid]); // the HP bars, DoT icons, marks and bind auras stay over the pictures and the players' effects
+        if (_mapSession.Id == CygnusData.BattleMap && _bossFlags != 0)
+        {
+            foreach (var m in _mobs.Values)
+            {
+                if (m.Mob == CygnusData.BossMob && (_bossFlags & CygnusData.FlagShinsooShield) != 0)
+                    DrawFrameAt(LoadCraStatusArt("cygnus_shield"), (int)m.X, (int)m.Y - 40, (int)TimeMs);
+                else if (m.Mob == CygnusData.GroupMihileMob && (_bossFlags & CygnusData.FlagMihileReflect) != 0)
+                    DrawFrameAt(LoadCraStatusArt("gollux_reflect"), (int)m.X, (int)m.Y - 120, (int)TimeMs);
+            }
+        }
         // The mobs' skill effects: the ground fire, every spine_effect (their own rigs: the arms' ground circles and clap lines, which lie over
         // all of the pictures, T-20261222220524), the body's box and rocks, and what they put on a character.
         foreach (int uid in fireMobs)

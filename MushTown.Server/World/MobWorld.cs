@@ -188,7 +188,12 @@ public sealed partial class MobWorld
                 if (_bossFights.TryGetValue(m.Map, out var fight)) fight.ArmStruck(m.Uid, attacker);
                 // Gollux P2 145/26 Damage Reflect (未核实公式): reflect fixed %HP back to attacker while boss survives.
                 if (attacker >= 0 && m.Hp > 0 && m.Statuses.Has(MobStatusKind.Reflect))
-                    Events.Raise(new FixedHurtEvent(m.Map, GolluxData.ReflectDamagePct, attacker, ShakeForce: 150));
+                {
+                    if (m.MobId == CygnusData.GroupMihileMob)
+                        Events.Raise(new FixedHurtEvent(m.Map, 0, attacker, ShakeForce: 150, FlatDamage: CygnusData.MihileReflectDamage));
+                    else
+                        Events.Raise(new FixedHurtEvent(m.Map, GolluxData.ReflectDamagePct, attacker, ShakeForce: 150));
+                }
             },
             PierreHatOf = Players.GetPierreHat,
         };
@@ -2390,6 +2395,34 @@ public sealed partial class MobWorld
                     RaiseCygnusRoomState(cf.Map, Players.Snapshot().Concat(_tickPlayers).Where(p => p.map is CygnusData.BattleMap or CygnusData.BanishMap).DistinctBy(p => p.id).ToList());
                 return;
             }
+            if (cf.ShinsooUid == m.Uid)
+            {
+                cf.ShinsooUid = 0;
+                ClearCygnusShinsooShield(cf);
+                return;
+            }
+            if (cf.SingleKnightUids.Remove(m.Uid))
+            {
+                // Defeating a single-summon Chief Knight triggers 90% Dark Genesis (attack5) if Cygnus is alive and not bound.
+                var boss = LiveByUid(cf.BossUid);
+                if (boss != null && !boss.Statuses.Has(MobStatusKind.Bind))
+                    StartCygnusGenesis(cf, boss);
+                return;
+            }
+            if (cf.GroupKnightUids.Remove(m.Uid))
+            {
+                if (cf.GroupMihileUid == m.Uid)
+                {
+                    cf.GroupMihileUid = 0;
+                    if (cf.MihileReflectLeftMs > 0)
+                    {
+                        cf.MihileReflectLeftMs = 0;
+                        RaiseCygnusRoomState(cf.Map, Players.Snapshot().Concat(_tickPlayers).Where(p => p.map is CygnusData.BattleMap or CygnusData.BanishMap).DistinctBy(p => p.id).ToList());
+                    }
+                }
+                return;
+            }
+            if (cf.BattleKnightUids.Remove(m.Uid)) return;
         }
         if (m.MobId == GolluxData.RewardHeartMob)
         {

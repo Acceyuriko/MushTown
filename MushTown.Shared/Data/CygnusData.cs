@@ -34,7 +34,34 @@ public static class CygnusData
     public const int BanishRightX = -100;
 
     // BossFlags bits (BossStateEvent.BossFlags).
-    public const byte FlagBanishLocked = 1; // out00 in 271040300 is locked until all banished Advanced Knights are slain
+    public const byte FlagBanishLocked = 1;  // out00 in 271040300 is locked until all banished Advanced Knights are slain
+    public const byte FlagShinsooShield = 2; // Shinsoo 146/1 invincibility shield active on Cygnus 8850011
+    public const byte FlagMihileReflect = 4; // Group-summon Mihile 8850005 7s damage reflect active (20,000 flat)
+
+    // Summon ecology (CYG-3, WZ 271 mobskill.json + Wiki HP).
+    public const int SingleSummonHpPct = 70;         // 200/221 hp <= 70%
+    public const int SingleSummonCdMs = 30_000;      // 200/221 interval = 30s
+    public const int SingleSummonLimit = 5;          // 200/221 limit = 5
+    public const long SingleKnightMaxHp = 2_100_000_000L; // Wiki verified 2.1B
+
+    public const int GroupSummonHpPct = 20;          // 200/222 hp <= 20% (summonOnce = 1)
+    public const long GroupKnightMaxHp = 6_300_000_000L;  // WZ finalmaxHP + Wiki 6.3B
+    public const int GroupMihileMob = 8850005;       // 7s reflect (up to 20,000 flat, CD 70s)
+    public const int MihileReflectDurationMs = 7_000;
+    public const int MihileReflectCdMs = 70_000;
+    public const int MihileReflectDamage = 20_000;
+
+    public const int ShinsooHpPct = 80;              // 200/223 hp <= 80%
+    public const int ShinsooCdMs = 120_000;          // 200/223 interval = 120s
+    public const long ShinsooMaxHp = 2_100_000_000L; // Wiki verified 2.1B
+    public const int ShinsooHealCdMs = 30_000;       // 114/42 interval = 30s
+    public const int ShinsooHealAmount = 21_000_000; // WZ 114/42 x = 21,000,000 (Wiki notes 1% = 630M; WZ wins per ticket)
+    public const int ShinsooShieldCdMs = 10_000;     // 146/1 interval = 10s
+    public const int ShinsooShieldDurationMs = 10_000; // 146/1 time = 10s
+
+    public const int BattleKnightHpPct = 80;         // 200/228 hp <= 80%
+    public const int BattleKnightCdMs = 120_000;     // 200/228 interval = 120s
+    public const int MaxBattleKnights = 12;          // A*3, B*2, C*2, D*2, E*3
 
     // Attack timings & damages (aligned with WZ 8850011.json + Wiki).
     public const int Attack1AfterMs = 3_510;
@@ -110,6 +137,16 @@ public static class CygnusData
     public const int PieceDarkness = 2434589;      // 5x -> Lv140 Cygnus armor
     public const int Set26Id = 26;                 // Dragon Tail Set (Magician)
 
+    public static readonly int[] SingleKnightIds = { 8850000, 8850001, 8850002, 8850003, 8850004 };
+    public static readonly int[] GroupKnightIds = { 8850005, 8850006, 8850007, 8850008, 8850009 };
+    public static readonly int[] BattleKnightWave =
+    {
+        8610023, 8610023, 8610023, // A x3
+        8610024, 8610024,          // B x2
+        8610025, 8610025,          // C x2
+        8610026, 8610026,          // D x2
+        8610027, 8610027, 8610027, // E x3
+    };
     public static readonly int[] BanishKnightIds = { 8610023, 8610024, 8610025, 8610026, 8610027 };
     public static readonly int[] PieceIds = { PieceDarkness, PieceRuin };
     public static readonly int[] Set26MageIds = { 1003173, 1052315, 1072486, 1082296, 1102276, 1152110, 1372084, 1382104 };

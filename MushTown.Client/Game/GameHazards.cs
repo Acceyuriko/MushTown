@@ -356,7 +356,7 @@ public partial class MushTownGame
 
     private void PreloadCygnusEffects()
     {
-        foreach (string key in new[] { "cygnus_ball", "cygnus_fire", "cygnus_tornado", "cygnus_zombie", "cygnus_pig_stand", "cygnus_pig_walk", "cygnus_pig_jump" })
+        foreach (string key in new[] { "cygnus_ball", "cygnus_fire", "cygnus_tornado", "cygnus_zombie", "cygnus_pig_stand", "cygnus_pig_walk", "cygnus_pig_jump", "cygnus_shield", "gollux_reflect" })
             LoadCraStatusArt(key);
     }
 
@@ -396,7 +396,7 @@ public partial class MushTownGame
     {
         if (_shot.Path == null) return;
         string name = Path.GetFileNameWithoutExtension(_shot.Path);
-        if (!name.StartsWith("cyg2-", StringComparison.Ordinal)) return;
+        if (!name.StartsWith("cyg2-", StringComparison.Ordinal) && !name.StartsWith("cyg3-", StringComparison.Ordinal)) return;
         if (_mapSession.Id is not (CygnusData.BattleMap or CygnusData.BanishMap)) return;
 
         int gy = _mapSession.Id == CygnusData.BanishMap ? CygnusData.BanishGroundY : CygnusData.BossGroundY;
@@ -448,6 +448,17 @@ public partial class MushTownGame
                 float kx = CygnusData.BanishLeftX + span * (i + 0.5f) / n;
                 ApplySpawnFull(1300 + i, mobId, kx, gy, LoadMob(mobId).MaxHp, LoadMob(mobId).MaxHp, i < n / 2, "stand", 0);
             }
+            SnapCamera();
+        }
+        else if (name == "cyg3-summons")
+        {
+            _mover.X = -520;
+            _mover.FacingRight = true;
+            _bossFlags = CygnusData.FlagShinsooShield | CygnusData.FlagMihileReflect;
+            ApplySpawnFull(1401, CygnusData.ShinsooMob, -200, gy, CygnusData.ShinsooMaxHp, CygnusData.ShinsooMaxHp, false, "stand", 0);
+            ApplySpawnFull(1402, CygnusData.GroupMihileMob, -360, gy, CygnusData.GroupKnightMaxHp, CygnusData.GroupKnightMaxHp, true, "stand", 0);
+            ApplySpawnFull(1403, 8850006, -680, gy, CygnusData.GroupKnightMaxHp, CygnusData.GroupKnightMaxHp, true, "stand", 0);
+            ApplySpawnFull(1404, 8610023, -840, gy, LoadMob(8610023).MaxHp, LoadMob(8610023).MaxHp, true, "stand", 0);
             SnapCamera();
         }
     }

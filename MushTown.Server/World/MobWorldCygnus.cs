@@ -36,18 +36,50 @@ public sealed partial class MobWorld
         ClearCygnusOrbsAndFires(c);
         ClearCygnusBombs(c);
         ClearCygnusBanishKnights(c);
+        ClearCygnusSummons(c);
         ClearHazards(c.Map);
         ClearHazards(CygnusData.BanishMap);
         foreach (var drop in _drops.Live<GroundDrop>().Where(d => d.Map == CygnusData.BanishMap).ToList())
             _drops.Remove(drop);
         var boss = LiveByUid(c.BossUid);
-        if (boss != null) RemoveFightMob(boss);
+        if (boss != null)
+        {
+            boss.Invincible = false;
+            RemoveFightMob(boss);
+        }
         if (failed) c.Fail();
         else c.Clear();
         _cygnusFights.Remove(c.Map);
         _cygnusBossUid = 0;
         Events.Raise(new BossStateEvent(c.Map, 0, 0, BossFlags: 0));
         Events.Raise(new BossStateEvent(CygnusData.BanishMap, 0, 0, BossFlags: 0));
+    }
+
+    private void ClearCygnusSummons(CygnusFight c)
+    {
+        if (c.ShinsooUid != 0 && LiveByUid(c.ShinsooUid) is { } sh) RemoveFightMob(sh);
+        c.ShinsooUid = 0;
+        c.ShinsooShieldLeftMs = 0;
+        foreach (int uid in c.SingleKnightUids)
+            if (LiveByUid(uid) is { } k) RemoveFightMob(k);
+        c.SingleKnightUids.Clear();
+        foreach (int uid in c.GroupKnightUids)
+            if (LiveByUid(uid) is { } k) RemoveFightMob(k);
+        c.GroupKnightUids.Clear();
+        c.GroupMihileUid = 0;
+        c.MihileReflectLeftMs = 0;
+        foreach (int uid in c.BattleKnightUids)
+            if (LiveByUid(uid) is { } k) RemoveFightMob(k);
+        c.BattleKnightUids.Clear();
+    }
+
+    private void ClearCygnusShinsooShield(CygnusFight c)
+    {
+        bool had = c.ShinsooShieldLeftMs > 0;
+        c.ShinsooShieldLeftMs = 0;
+        if (LiveByUid(c.BossUid) is { } boss) boss.Invincible = false;
+        if (had)
+            RaiseCygnusRoomState(c.Map, Players.Snapshot().Concat(_tickPlayers).Where(p => p.map is CygnusData.BattleMap or CygnusData.BanishMap).DistinctBy(p => p.id).ToList());
     }
 
     private void ClearCygnusOrbsAndFires(CygnusFight c)
@@ -111,10 +143,12 @@ public sealed partial class MobWorld
         var arenaHere = players.Where(p => p.map == c.Map && !Players.IsDead(p.id)).ToList();
         var roomPlayers = players.Where(p => p.map is CygnusData.BattleMap or CygnusData.BanishMap).ToList();
 
-        // Always tick active orbs, fires, and reverse bombs even if boss is bound or players moved.
+        // Always tick active orbs, fires, reverse bombs, Shinsoo, and Mihile reflect even if Cygnus is bound.
         TickCygnusOrbs(c, ms, arenaHere);
         TickCygnusFires(c, ms, arenaHere);
         TickCygnusBombs(c, ms, roomPlayers);
+        TickCygnusShinsoo(c, boss, ms, roomPlayers, strikes);
+        TickCygnusMihileReflect(c, ms, roomPlayers);
 
         // Cooldowns tick down continuously.
         if (c.ActionBusyMs > 0) c.ActionBusyMs = Math.Max(0, c.ActionBusyMs - ms);
@@ -128,6 +162,9 @@ public sealed partial class MobWorld
         if (c.ZombifyCdMs > 0) c.ZombifyCdMs = Math.Max(0, c.ZombifyCdMs - ms);
         if (c.PigCdMs > 0) c.PigCdMs = Math.Max(0, c.PigCdMs - ms);
         if (c.BanishCdMs > 0) c.BanishCdMs = Math.Max(0, c.BanishCdMs - ms);
+        if (c.ShinsooCdMs > 0) c.ShinsooCdMs = Math.Max(0, c.ShinsooCdMs - ms);
+        if (c.SingleSummonCdMs > 0) c.SingleSummonCdMs = Math.Max(0, c.SingleSummonCdMs - ms);
+        if (c.BattleKnightCdMs > 0) c.BattleKnightCdMs = Math.Max(0, c.BattleKnightCdMs - ms);
 
         // Bind check at top BEFORE pending attack resolution, healing, banish, or new casts!
         if (boss.Statuses.Has(MobStatusKind.Bind))
@@ -156,6 +193,34 @@ public sealed partial class MobWorld
         if (hpPct <= CygnusData.HealHpPct && c.HealCdMs <= 0 && boss.Hp < boss.MaxHp)
         {
             TriggerCygnusHeal(c, boss, strikes);
+            return;
+        }
+
+        // 1b. Group-summon 5 Chief Knights 200/222 (hp <= 20%, summonOnce = 1, 6.3B HP each).
+        if (hpPct <= CygnusData.GroupSummonHpPct && !c.GroupSummoned)
+        {
+            SummonCygnusGroupKnights(c, boss);
+            return;
+        }
+
+        // 1c. Summon Shinsoo 200/223 (hp <= 80%, interval 120s, 2.1B HP).
+        if (hpPct <= CygnusData.ShinsooHpPct && c.ShinsooCdMs <= 0 && c.ShinsooUid == 0)
+        {
+            SummonCygnusShinsoo(c, boss);
+            return;
+        }
+
+        // 1d. Single-summon Chief Knight 200/221 (hp <= 70%, interval 30s, limit 5, 2.1B HP each).
+        if (hpPct <= CygnusData.SingleSummonHpPct && c.SingleSummonCdMs <= 0 && c.SingleSummonCount < CygnusData.SingleSummonLimit)
+        {
+            SummonCygnusSingleKnight(c, boss);
+            return;
+        }
+
+        // 1e. Summon Advanced Knights 200/228 (hp <= 80%, interval 120s, A*3/B*2/C*2/D*2/E*3 = 12 cap).
+        if (hpPct <= CygnusData.BattleKnightHpPct && c.BattleKnightCdMs <= 0 && c.BattleKnightUids.Count < CygnusData.MaxBattleKnights)
+        {
+            SummonCygnusBattleKnights(c, boss);
             return;
         }
 
@@ -491,5 +556,175 @@ public sealed partial class MobWorld
             xs[i] = (int)Math.Clamp(baseX, CygnusData.BattleLeftX + 80, CygnusData.BattleRightX - 80);
         }
         return xs;
+    }
+
+    // 200/223: Summon Shinsoo (8850010, 2.1B HP, heals +21M every 30s & grants Cygnus 10s shield every 10s).
+    public Mob? SummonCygnusShinsoo(CygnusFight c, Mob boss)
+    {
+        if (c.ShinsooUid != 0) return null;
+        c.ShinsooCdMs = CygnusData.ShinsooCdMs;
+        c.ActionBusyMs = 1_440;
+        float x = Math.Clamp(boss.X + 180f, CygnusData.BattleLeftX + 120, CygnusData.BattleRightX - 120);
+        var s = Plant(_uids.NextMob(), CygnusData.ShinsooMob, c.Map, x, CygnusData.BossGroundY, _assets.Mob(CygnusData.ShinsooMob));
+        s.MaxHp = CygnusData.ShinsooMaxHp;
+        s.Hp = CygnusData.ShinsooMaxHp;
+        s.Exp = 0;
+        s.FacingRight = false;
+        AddMob(s);
+        c.ShinsooUid = s.Uid;
+        c.ShinsooHealCdMs = CygnusData.ShinsooHealCdMs;
+        c.ShinsooShieldCdMs = 0;
+        Events.Raise(new MobActionEvent(boss.Uid, "skill2", boss.FacingRight ? (sbyte)1 : (sbyte)-1));
+        FightSpawn(s, facingRight: false);
+        return s;
+    }
+
+    // 200/221: Summon 1 Chief Knight (8850000..004, 2.1B HP each, limit 5; killing one triggers 90% Dark Genesis).
+    public Mob? SummonCygnusSingleKnight(CygnusFight c, Mob boss)
+    {
+        if (c.SingleSummonCount >= CygnusData.SingleSummonLimit) return null;
+        c.SingleSummonCdMs = CygnusData.SingleSummonCdMs;
+        c.ActionBusyMs = 1_440;
+        int mobId = CygnusData.SingleKnightIds[c.SingleSummonCount % CygnusData.SingleKnightIds.Length];
+        c.SingleSummonCount++;
+        float x = Math.Clamp(boss.X + (c.Rng.Next(0, 2) == 0 ? -240f : 240f), CygnusData.BattleLeftX + 100, CygnusData.BattleRightX - 100);
+        var k = Plant(_uids.NextMob(), mobId, c.Map, x, CygnusData.BossGroundY, _assets.Mob(mobId));
+        k.MaxHp = CygnusData.SingleKnightMaxHp;
+        k.Hp = CygnusData.SingleKnightMaxHp;
+        k.Exp = 0;
+        k.FacingRight = x < boss.X;
+        AddMob(k);
+        c.SingleKnightUids.Add(k.Uid);
+        Events.Raise(new MobActionEvent(boss.Uid, "skill5", boss.FacingRight ? (sbyte)1 : (sbyte)-1));
+        FightSpawn(k, facingRight: k.FacingRight);
+        return k;
+    }
+
+    // 200/222: One-time summon of all 5 Chief Knights (8850005..009, 6.3B HP each, summonOnce = 1).
+    public int SummonCygnusGroupKnights(CygnusFight c, Mob boss)
+    {
+        if (c.GroupSummoned) return 0;
+        c.GroupSummoned = true;
+        c.ActionBusyMs = 1_440;
+        int n = CygnusData.GroupKnightIds.Length;
+        float span = 900f;
+        float startX = Math.Clamp(boss.X - span / 2f, CygnusData.BattleLeftX + 100, CygnusData.BattleRightX - span - 100);
+        for (int i = 0; i < n; i++)
+        {
+            int mobId = CygnusData.GroupKnightIds[i];
+            float x = startX + span * i / (n - 1);
+            var k = Plant(_uids.NextMob(), mobId, c.Map, x, CygnusData.BossGroundY, _assets.Mob(mobId));
+            k.MaxHp = CygnusData.GroupKnightMaxHp;
+            k.Hp = CygnusData.GroupKnightMaxHp;
+            k.Exp = 0;
+            k.FacingRight = i < n / 2;
+            AddMob(k);
+            c.GroupKnightUids.Add(k.Uid);
+            if (mobId == CygnusData.GroupMihileMob) c.GroupMihileUid = k.Uid;
+            FightSpawn(k, facingRight: k.FacingRight);
+        }
+        Events.Raise(new MobActionEvent(boss.Uid, "skill5", boss.FacingRight ? (sbyte)1 : (sbyte)-1));
+        return n;
+    }
+
+    // 200/228: Summon Advanced Knights wave (A*3/B*2/C*2/D*2/E*3 = 12 cap on battle map).
+    public int SummonCygnusBattleKnights(CygnusFight c, Mob boss)
+    {
+        int room = CygnusData.MaxBattleKnights - c.BattleKnightUids.Count;
+        if (room <= 0) return 0;
+        c.BattleKnightCdMs = CygnusData.BattleKnightCdMs;
+        c.ActionBusyMs = 1_440;
+        int count = Math.Min(room, CygnusData.BattleKnightWave.Length);
+        float span = CygnusData.BattleRightX - CygnusData.BattleLeftX - 200f;
+        for (int i = 0; i < count; i++)
+        {
+            int mobId = CygnusData.BattleKnightWave[i];
+            float x = CygnusData.BattleLeftX + 100f + span * (i + 0.5f) / count;
+            var k = Plant(_uids.NextMob(), mobId, c.Map, x, CygnusData.BossGroundY, _assets.Mob(mobId));
+            k.Exp = 0;
+            k.FacingRight = x < boss.X;
+            AddMob(k);
+            c.BattleKnightUids.Add(k.Uid);
+            FightSpawn(k, facingRight: k.FacingRight);
+        }
+        Events.Raise(new MobActionEvent(boss.Uid, "skill2", boss.FacingRight ? (sbyte)1 : (sbyte)-1));
+        return count;
+    }
+
+    private void TickCygnusShinsoo(CygnusFight c, Mob boss, int ms, List<(int id, int map, float x, float y)> roomPlayers, List<(Hit hit, int attacker)> strikes)
+    {
+        if (c.ShinsooShieldLeftMs > 0)
+        {
+            c.ShinsooShieldLeftMs = Math.Max(0, c.ShinsooShieldLeftMs - ms);
+            if (c.ShinsooShieldLeftMs == 0)
+            {
+                boss.Invincible = false;
+                RaiseCygnusRoomState(c.Map, roomPlayers);
+            }
+        }
+        if (c.ShinsooUid == 0) return;
+        var shinsoo = LiveByUid(c.ShinsooUid);
+        if (shinsoo == null)
+        {
+            c.ShinsooUid = 0;
+            ClearCygnusShinsooShield(c);
+            return;
+        }
+        c.ShinsooHealCdMs = Math.Max(0, c.ShinsooHealCdMs - ms);
+        c.ShinsooShieldCdMs = Math.Max(0, c.ShinsooShieldCdMs - ms);
+
+        // 114/42: heal Cygnus + living summons by WZ x=21,000,000 every 30s.
+        if (c.ShinsooHealCdMs <= 0)
+        {
+            c.ShinsooHealCdMs = CygnusData.ShinsooHealCdMs;
+            Events.Raise(new MobActionEvent(shinsoo.Uid, "skill1", shinsoo.FacingRight ? (sbyte)1 : (sbyte)-1));
+            foreach (int uid in new[] { c.BossUid, c.ShinsooUid }.Concat(c.SingleKnightUids).Concat(c.GroupKnightUids))
+            {
+                var ally = LiveByUid(uid);
+                if (ally == null || ally.Hp >= ally.MaxHp) continue;
+                ally.Hp = Math.Min(ally.MaxHp, ally.Hp + CygnusData.ShinsooHealAmount);
+                strikes.Add((new Hit(ally.Uid, ally.Map, 0, ally.Hp, 0, 0, ally.MobId, false, Settle: true, MpGain: 0, Dot: true), -1));
+            }
+        }
+
+        // 146/1: grant Cygnus 10s invincibility shield every 10s.
+        if (c.ShinsooShieldCdMs <= 0)
+        {
+            c.ShinsooShieldCdMs = CygnusData.ShinsooShieldCdMs;
+            c.ShinsooShieldLeftMs = CygnusData.ShinsooShieldDurationMs;
+            boss.Invincible = true;
+            Events.Raise(new MobActionEvent(shinsoo.Uid, "skill2", shinsoo.FacingRight ? (sbyte)1 : (sbyte)-1));
+            RaiseCygnusRoomState(c.Map, roomPlayers);
+        }
+    }
+
+    private void TickCygnusMihileReflect(CygnusFight c, int ms, List<(int id, int map, float x, float y)> roomPlayers)
+    {
+        if (c.MihileReflectLeftMs > 0)
+        {
+            c.MihileReflectLeftMs = Math.Max(0, c.MihileReflectLeftMs - ms);
+            if (c.MihileReflectLeftMs == 0)
+                RaiseCygnusRoomState(c.Map, roomPlayers);
+        }
+        if (c.GroupMihileUid == 0) return;
+        var mihile = LiveByUid(c.GroupMihileUid);
+        if (mihile == null)
+        {
+            c.GroupMihileUid = 0;
+            if (c.MihileReflectLeftMs > 0)
+            {
+                c.MihileReflectLeftMs = 0;
+                RaiseCygnusRoomState(c.Map, roomPlayers);
+            }
+            return;
+        }
+        c.MihileReflectCdMs = Math.Max(0, c.MihileReflectCdMs - ms);
+        if (c.MihileReflectCdMs <= 0)
+        {
+            c.MihileReflectCdMs = CygnusData.MihileReflectCdMs;
+            c.MihileReflectLeftMs = CygnusData.MihileReflectDurationMs;
+            mihile.Statuses.Add(MobStatusKind.Reflect, CygnusData.MihileReflectDamage, CygnusData.MihileReflectDurationMs);
+            RaiseCygnusRoomState(c.Map, roomPlayers);
+        }
     }
 }

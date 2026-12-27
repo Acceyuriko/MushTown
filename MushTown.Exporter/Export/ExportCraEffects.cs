@@ -174,6 +174,7 @@ public static partial class Export
             ("cygnus_pig_stand", @"Morph\0002.img\stand", 180),
             ("cygnus_pig_walk", @"Morph\0002.img\walk", 100),
             ("cygnus_pig_jump", @"Morph\0002.img\jump", 150),
+            ("cygnus_shield", @"Skill\MobSkill\146.img\level\1\mob", 120),
         };
         foreach (var (name, path, defaultDelay) in seqs)
         {

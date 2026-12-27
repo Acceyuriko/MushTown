@@ -66,13 +66,35 @@ public sealed class CygnusFight
     public int PigCdMs { get; set; } = CygnusData.PigInitialCdMs;
     public int BanishCdMs { get; set; } = CygnusData.BanishInitialCdMs;
 
+    // Summon ecology cooldowns & state (CYG-3).
+    public int ShinsooCdMs { get; set; }
+    public int SingleSummonCdMs { get; set; }
+    public int BattleKnightCdMs { get; set; }
+    public bool GroupSummoned { get; set; }
+    public int SingleSummonCount { get; set; }
+
+    public int ShinsooUid { get; set; }
+    public int ShinsooHealCdMs { get; set; } = CygnusData.ShinsooHealCdMs;
+    public int ShinsooShieldCdMs { get; set; }
+    public int ShinsooShieldLeftMs { get; set; }
+
+    public int GroupMihileUid { get; set; }
+    public int MihileReflectCdMs { get; set; }
+    public int MihileReflectLeftMs { get; set; }
+
     public List<PendingAttack> PendingAttacks { get; } = new();
     public List<ActiveOrb> Orbs { get; } = new();
     public List<ActiveFire> Fires { get; } = new();
     public Dictionary<int, ActiveBomb> Bombs { get; } = new();
     public List<int> BanishKnightUids { get; } = new();
+    public List<int> SingleKnightUids { get; } = new();
+    public List<int> GroupKnightUids { get; } = new();
+    public List<int> BattleKnightUids { get; } = new();
 
-    public byte BossFlags => BanishKnightUids.Count > 0 ? CygnusData.FlagBanishLocked : (byte)0;
+    public byte BossFlags => (byte)(
+        (BanishKnightUids.Count > 0 ? CygnusData.FlagBanishLocked : 0) |
+        (ShinsooShieldLeftMs > 0 ? CygnusData.FlagShinsooShield : 0) |
+        (MihileReflectLeftMs > 0 ? CygnusData.FlagMihileReflect : 0));
 
     public CygnusFight(int map, Random? rng = null)
     {
@@ -89,11 +111,18 @@ public sealed class CygnusFight
         Cleared = true;
         BossUid = 0;
         ActionBusyMs = 0;
+        ShinsooUid = 0;
+        ShinsooShieldLeftMs = 0;
+        GroupMihileUid = 0;
+        MihileReflectLeftMs = 0;
         PendingAttacks.Clear();
         Orbs.Clear();
         Fires.Clear();
         Bombs.Clear();
         BanishKnightUids.Clear();
+        SingleKnightUids.Clear();
+        GroupKnightUids.Clear();
+        BattleKnightUids.Clear();
     }
 
     public void Fail()
@@ -102,10 +131,17 @@ public sealed class CygnusFight
         Failed = true;
         BossUid = 0;
         ActionBusyMs = 0;
+        ShinsooUid = 0;
+        ShinsooShieldLeftMs = 0;
+        GroupMihileUid = 0;
+        MihileReflectLeftMs = 0;
         PendingAttacks.Clear();
         Orbs.Clear();
         Fires.Clear();
         Bombs.Clear();
         BanishKnightUids.Clear();
+        SingleKnightUids.Clear();
+        GroupKnightUids.Clear();
+        BattleKnightUids.Clear();
     }
 }
