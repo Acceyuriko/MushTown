@@ -44,7 +44,12 @@ public partial class MushTownGame
     // fired; the conditions stay here (the old per-key branches, id-keyed).
     private void CastSkill(int id)
     {
-        if (CannotAct || _combat.Fighter.Sealed) return; // no skill while stunned, grabbed, pulled, seduced, petrified or sealed
+        bool statusImmune = _wzSkills.TryGetValue(id, out var preWz) && preWz.Traits.HasFlag(SkillTraits.StatusImmune);
+        if (statusImmune)
+        {
+            if (_heldBy != 0 || _pullLeftMs > 0f || _combat.Fighter.Petrified || _combat.Fighter.Seduced || _combat.Fighter.Sealed) return;
+        }
+        else if (CannotAct || _combat.Fighter.Sealed) return; // no skill while stunned, grabbed, pulled, seduced, petrified or sealed
         if (_wzSkills.TryGetValue(id, out var blink) && blink.Traits.HasFlag(SkillTraits.Blink)) // no skill id in the branch: the trait says it
         {
             CastBlink(blink);
@@ -318,6 +323,11 @@ public partial class MushTownGame
         {
             if (WzLv(wz) > 0 && chara != null && _combat.Fighter.Cooldowns.GetValueOrDefault(wz.SkillId) <= 0 && wz.Common.ContainsKey("hpCon") && chara.Hp <= wz.Value("hpCon", WzLv(wz))) SkillNotice($"{wz.Name} needs more than {wz.Value("hpCon", WzLv(wz))} HP."); // a timed buff that costs HP is refused with the HP not above its cost
             return;
+        }
+        if (wz.Traits.HasFlag(SkillTraits.StatusImmune))
+        {
+            _golluxBombLeftMs = 0f;
+            _mapSession.Local?.ClearGolluxBomb(0, _mapSession.Id);
         }
         PlaySkillSfx("buff");
         _combat.StartCastPose(wz.Script); // a cast and a return both pose

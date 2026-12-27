@@ -57,4 +57,22 @@ public class PierreClientTests
             Assert.IsTrue(File.Exists(Path.Combine(root, "assets", mob.GageIcon)), $"mob {mobId} missing GageIcon file {mob.GageIcon}");
         }
     }
+
+    [TestMethod]
+    public void GolluxRewardAndVonBonRealm_AreBossBattleMaps_AndSanitizeDirtyReturnMap()
+    {
+        var isBattle = typeof(MushTownGame).GetMethod("IsBossBattleMap", System.Reflection.BindingFlags.Static | System.Reflection.BindingFlags.NonPublic, new[] { typeof(int) })!;
+        var isReady = typeof(MushTownGame).GetMethod("IsBossReadyMap", System.Reflection.BindingFlags.Static | System.Reflection.BindingFlags.NonPublic, new[] { typeof(int) })!;
+        Assert.IsTrue((bool)isBattle.Invoke(null, new object[] { GolluxData.RewardMap })!);
+        Assert.IsTrue((bool)isBattle.Invoke(null, new object[] { CraData.VonBonRealmMap })!);
+        Assert.IsFalse((bool)isReady.Invoke(null, new object[] { GolluxData.RewardMap })!, "reward map must not wait for BossReady");
+
+        using var game = TestGame.Loaded("cra-reward-sanitize.png", new CharaSlot { Level = 200 });
+        var dirty = new CharaSlot { BossReturnMap = GolluxData.RewardMap };
+        Assert.AreEqual(SaveStore.StartMap, game.SanitizeBossReturnMap(dirty));
+        var zero = new CharaSlot { BossReturnMap = 0 };
+        Assert.AreEqual(SaveStore.StartMap, game.SanitizeBossReturnMap(zero));
+        var valid = new CharaSlot { BossReturnMap = 100000000 };
+        Assert.AreEqual(100000000, game.SanitizeBossReturnMap(valid));
+    }
 }

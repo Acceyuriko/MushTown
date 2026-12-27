@@ -22,7 +22,7 @@ public sealed partial class GameServer
     private static readonly Type[] CastEvents =
     {
         typeof(BallEvent), typeof(OrbSpawnEvent), typeof(OrbEvent), typeof(ZoneEvent), typeof(ZoneBlastEvent), typeof(MeteorDropEvent), typeof(CooldownResetEvent), typeof(CooldownCutEvent), typeof(SummonEvent), typeof(PoolBlastEvent), typeof(MarkEvent),
-        typeof(MobWorld.Drop),
+        typeof(MobWorld.Drop), typeof(GolluxBombEvent),
     };
 
     // A swing: the marks it put on, the drops it made (kill drops land right after the judging that made them, same lock, so the take race starts after every screen could see the drop).
@@ -82,7 +82,16 @@ public sealed partial class GameServer
                 w.Write((byte)(skill == WzSkillData.ElementalAdaptation && pct == Net.BlockPct ? 1 : 0)); // only the shield reports a blocked status this way
                 w.Write(pct); // Rope Lift's target height (the others read nothing from it)
             }), id);
-            if (!damage) return; // utility/buff: the effect is the whole message
+            if (!damage)
+            {
+                // Erda's Will / StatusImmune dispels Gollux P2 reverse bomb on the server (plan C).
+                if (SkillRegistry.Default.Find(skill)?.Traits.HasFlag(SkillTraits.StatusImmune) == true)
+                {
+                    world.ClearGolluxBomb(id, p.map);
+                    SendEvents(world, CastEvents);
+                }
+                return;
+            }
             if (!_mobs.Players.TryGetBuild(id, out var build)) build = Progression.Beginner;
             ApplySavedRates();
             foreach (var h in world.SkillStrike(p.map, p.x, p.y, p.facing, Random.Shared, build, skill, pct, id))
@@ -103,6 +112,8 @@ public sealed partial class GameServer
                         if (kv.Value.World == world) Send(kv.Value, Net.Frame(world.StateFor(state, kv.Key)));
                     continue;
                 }
+                if (e is BossLeaveEvent leave && leave.TargetMap == GolluxData.RewardMap)
+                    IssueRewardTicket(e.Audience, leave.TargetMap);
                 var frame = Net.Frame(e);
                 if (e.Audience == IWorldEvent.Everyone) ToWorld(world, frame);
                 else if (_clients.TryGetValue(e.Audience, out var client)) Send(client, frame);

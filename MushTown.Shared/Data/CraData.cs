@@ -57,6 +57,17 @@ public static class CraData
     public const int PierreSplitHpShareDivisor = 2;
     public const int PierreChestMaxHp = 30_000;
     public const int PierreChestFixedDamage = 1_000;           // 30 hits to break
+    // WZ 271 exact action durations & skill cooldowns (pierre-map-ai-feedback-20261227.md).
+    public const int PierreRegenMs = 3_420;                    // 8900000 regen (9 frames)
+    public const int PierreTransformMs = 1_620;                // 8900000/01/02 transform (8 frames)
+    public const int PierrePurpleSwingLockMs = 1_050;          // 8900000 attack1 (10 frames)
+    public const int PierrePurplePushLockMs = 1_680;           // 8900000 attack2 (14 frames)
+    public const int PierreRedSwingLockMs = 780;               // 8900001 attack1 (7 frames)
+    public const int PierreRedVanishMs = 1_080;                // 8900001 skill1 170/10 vanish telegraph (7 frames 1x1)
+    public const int PierreRedComboLockMs = 1_260;             // 8900001 attack2 3-hit combo (16 frames)
+    public const int PierreRedSkillAfterMs = 1_080;            // 8900001 skillAfter1 recovery (6 frames)
+    public const int PierreRedSkillForbidMs = 2_160;           // 8900001 skill 0 skillForbid
+    public const int PierreRedTeleportCdMs = 9_000;            // MobSkill 170/10 interval=9s
 
     public static int PierreHatOfMob(int mobId) => mobId switch
     {

@@ -847,10 +847,20 @@ public partial class MushTownGame : Game
         return (up, freshUp, down, dir);
     }
 
-    // character around 70% down the screen, clamped to map bounds
-    private (int x, int y) CameraTarget() => (
-        SceneMath.ClampCamera((int)Math.Floor(_mover.X) - GameWidth / 2, _mapSession.Map.Info.VrLeft, _mapSession.Map.Info.VrRight, GameWidth),
-        SceneMath.ClampCamera((int)Math.Floor(_mover.Y) - (int)(GameHeight * 0.7), _mapSession.Map.Info.VrTop, _mapSession.Map.Info.VrBottom, GameHeight));
+    // character around 70% down the screen, clamped to map bounds.
+    // Pierre (105200610, VR height 379 < 768) and Von Bon Realm (105200520, VR height 370 < 768) align their
+    // art floor bottoms (702 and 491) flush with the HUD top (698) without touching shared SceneMath.ClampCamera.
+    private (int x, int y) CameraTarget()
+    {
+        int x = SceneMath.ClampCamera((int)Math.Floor(_mover.X) - GameWidth / 2, _mapSession.Map.Info.VrLeft, _mapSession.Map.Info.VrRight, GameWidth);
+        int y = _mapSession.Id switch
+        {
+            CraData.PierreMap => -18,       // 702 (tablecloth bottom) - 720 (status bar top)
+            CraData.VonBonRealmMap => -229, // 491 (tile bottom) - 720 (status bar top)
+            _ => SceneMath.ClampCamera((int)Math.Floor(_mover.Y) - (int)(GameHeight * 0.7), _mapSession.Map.Info.VrTop, _mapSession.Map.Info.VrBottom, GameHeight),
+        };
+        return (x, y);
+    }
 
     // Land on the ground under the target portal (same map or another one).
     // The exporter already proved the portal and its ground exist, so a miss
@@ -887,9 +897,18 @@ public partial class MushTownGame : Game
     private void ReseedPortalState() =>
         _mover.WasInPortal = SceneMath.FindPortal(_mapSession.Map.Portals, _mover.X, _mover.Y, _mover.PortalAllowed, _mover.ScriptPortal) != null;
 
+    private bool _localGolluxRewardTicket;
+
     // The map change: the data, the art, the mobs and the peers.
     private void EnterMap(int mapId)
     {
+        if (mapId == GolluxRewardMap && _mapSession.Local != null && _shot.Path == null)
+        {
+            if (!_localGolluxRewardTicket)
+                mapId = GolluxData.LobbyMap;
+            else
+                _localGolluxRewardTicket = false;
+        }
         _combat.Fighter.PotionLeftMs = 0; // leaving the map lifts its potion cooldown at once
         _bossStacks = 0;
         _bossPhaseLeftMs = 0;

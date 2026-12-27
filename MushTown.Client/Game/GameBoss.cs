@@ -31,10 +31,11 @@ public partial class MushTownGame
     internal bool InBossField => IsBossMap(_mapSession.Id);
 
     private static bool IsBossBattleMap(int mapId) =>
-        ImplementedBoss.Any(b => b.BattleMap == mapId) || mapId == GolluxHeadMap;
+        ImplementedBoss.Any(b => b.BattleMap == mapId)
+        || mapId is GolluxHeadMap or GolluxRewardMap or CraData.VonBonRealmMap;
 
     private static bool IsBossReadyMap(int mapId) =>
-        mapId != GolluxHeartMap && IsBossBattleMap(mapId);
+        mapId is not (GolluxHeartMap or GolluxRewardMap) && IsBossBattleMap(mapId);
 
     internal static bool ShowScriptPortalArt(int mapId, string pn) =>
         (mapId == GolluxData.LobbyMap && pn == "in01") || CraData.PortalFamily(mapId, pn) != 0;
@@ -437,10 +438,18 @@ public partial class MushTownGame
     }
 
     // Leave the boss field (the return door): back to the map the player entered from.
+    // A missing or dirty return map (0, lobby, battle, heart, or reward map) falls back to Nameless Town (450001000).
+    internal int SanitizeBossReturnMap(CharaSlot chara)
+    {
+        if (chara.BossReturnMap <= 0 || IsBossMap(chara.BossReturnMap))
+            chara.BossReturnMap = SaveStore.StartMap;
+        return chara.BossReturnMap;
+    }
+
     internal void LeaveBoss()
     {
-        if (Chara is not { BossReturnMap: > 0 } chara) return;
-        int back = chara.BossReturnMap;
+        if (Chara is not { } chara) return;
+        int back = SanitizeBossReturnMap(chara);
         _bossRoom = null;
         TravelTo(back); // the arrival outside a boss field clears the return map
         SaveChara();

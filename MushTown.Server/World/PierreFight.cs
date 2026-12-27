@@ -22,6 +22,15 @@ public sealed class PierreFight
         public bool FacingRight;
     }
 
+    public sealed class PendingTeleport
+    {
+        public int MobUid;
+        public int LeftMs;
+        public float LockX;
+        public int SideOffset; // -90 or +90 relative to LockX
+        public bool IsSplit;
+    }
+
     public int Map { get; }
     public int Phase { get; private set; } = 1; // 1=single, 2=split twins, 3=chest, 0=ended
     public bool Cleared { get; private set; }
@@ -55,11 +64,16 @@ public sealed class PierreFight
     public int PurpleSwingCdMs { get; set; }
     public int PurplePushCdMs { get; set; }
     public int RedSwingCdMs { get; set; }
-    public int RedTeleportCdMs { get; set; } = 4_000;
+    public int RedTeleportCdMs { get; set; } = CraData.PierreRedTeleportCdMs;
+    public int RedSkillForbidMs { get; set; }
+    public int RedSkillAfterLeftMs { get; set; }
+    public int RedSkillAfterUid { get; set; }
+    public bool RedSkillAfterIsSplit { get; set; }
     public int BlueFireCdMs { get; set; } = CraData.PierreFireTrailIntervalMs;
     public int HatDropCdMs { get; set; } = CraData.PierreHatIntervalMs;
-    public int ActionBusyMs { get; set; }
+    public int ActionBusyMs { get; set; } = CraData.PierreRegenMs;
     public int RedActionBusyMs { get; set; }
+    public PendingTeleport? RedTeleport { get; set; }
     public Dictionary<int, int> BlueTouchCdMs { get; } = new();
     public List<PendingAttack> PendingAttacks { get; } = new();
 
@@ -93,7 +107,11 @@ public sealed class PierreFight
         TransformCdMs = CraData.PierreSplitTransformCooldownMs;
         HatDropCdMs = CraData.PierreHatSplitIntervalMs;
         BlueFireCdMs = CraData.PierreFireTrailIntervalMs;
-        RedTeleportCdMs = 4_000;
+        RedTeleportCdMs = CraData.PierreRedTeleportCdMs;
+        RedTeleport = null;
+        RedSkillAfterLeftMs = 0;
+        RedSkillAfterUid = 0;
+        RedSkillForbidMs = 0;
         PendingAttacks.Clear();
     }
 
@@ -106,6 +124,9 @@ public sealed class PierreFight
         BlueUid = 0;
         PendingReviveMobId = null;
         ReviveLeftMs = 0;
+        RedTeleport = null;
+        RedSkillAfterLeftMs = 0;
+        RedSkillAfterUid = 0;
         PendingAttacks.Clear();
     }
 
@@ -113,6 +134,8 @@ public sealed class PierreFight
     public bool OnTwinDied(int mobUid, int mobId)
     {
         PendingAttacks.RemoveAll(a => a.MobUid == mobUid);
+        if (RedTeleport?.MobUid == mobUid) RedTeleport = null;
+        if (RedSkillAfterUid == mobUid) { RedSkillAfterLeftMs = 0; RedSkillAfterUid = 0; }
         if (mobUid == RedUid) RedUid = 0;
         else if (mobUid == BlueUid) BlueUid = 0;
 
@@ -146,6 +169,9 @@ public sealed class PierreFight
         SingleUid = 0;
         RedUid = 0;
         BlueUid = 0;
+        RedTeleport = null;
+        RedSkillAfterLeftMs = 0;
+        RedSkillAfterUid = 0;
         PendingAttacks.Clear();
     }
 
@@ -156,6 +182,9 @@ public sealed class PierreFight
         SingleUid = 0;
         RedUid = 0;
         BlueUid = 0;
+        RedTeleport = null;
+        RedSkillAfterLeftMs = 0;
+        RedSkillAfterUid = 0;
         PendingAttacks.Clear();
     }
 }

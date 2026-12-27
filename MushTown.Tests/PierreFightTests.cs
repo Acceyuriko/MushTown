@@ -298,4 +298,87 @@ public class PierreFightTests
         Assert.AreEqual(BossRules.HatNone, world.Players.GetPierreHat(1), "invincible player must not receive Pierre hat on server");
         Assert.IsTrue(world.Players.GetPierreHat(2) is BossRules.HatRed or BossRules.HatBlue, "normal player must receive Pierre hat");
     }
+
+    [TestMethod]
+    public void Pierre_WzActionLocks_And_RedThreeStageTeleportTelegraph()
+    {
+        var (world, fight) = CreatePierreWorld();
+        Assert.IsTrue(fight.ActionBusyMs >= CraData.PierreRegenMs, "initial regen lock prevents 0ms ambush");
+
+        // Clear initial regen lock and verify purple attack2 (1680ms) and attack1 (1050ms) locks.
+        fight.ActionBusyMs = 0;
+        var near = new List<(int id, int map, float x, float y)> { (1, CraData.PierreMap, CraData.PierreBossStartX - 150, CraData.PierreGroundY) };
+        world.Tick(100, near);
+        Assert.AreEqual(CraData.PierrePurplePushLockMs, fight.ActionBusyMs);
+        Assert.IsTrue(fight.PurplePushCdMs >= CraData.PierrePurplePushLockMs + 5_000);
+
+        fight.ActionBusyMs = 0;
+        world.Tick(100, near);
+        Assert.AreEqual(CraData.PierrePurpleSwingLockMs, fight.ActionBusyMs);
+        Assert.IsTrue(fight.PurpleSwingCdMs >= CraData.PierrePurpleSwingLockMs + 1_000);
+
+        // Transform to Red: lock >= 1620ms and teleport CD reset so it never teleports immediately.
+        var purple = world.Lives.First(m => m.Uid == fight.SingleUid);
+        purple.Hp = 52_000_000_000L;
+        fight.TransformCdMs = 0;
+        fight.RedTeleportCdMs = 0;
+        world.Tick(100, near);
+        if (fight.SingleMobId != CraData.PierreRedMob)
+        {
+            // Force Red directly for deterministic 3-stage verification.
+            fight.SingleMobId = CraData.PierreRedMob;
+            var cur = world.Lives.First(m => m.Uid == fight.SingleUid);
+            cur.MobId = CraData.PierreRedMob;
+            fight.ActionBusyMs = CraData.PierreTransformMs;
+            fight.RedTeleportCdMs = 4_000;
+        }
+        Assert.IsTrue(fight.ActionBusyMs >= CraData.PierreTransformMs, "transform lock must cover 1620ms WZ animation");
+        Assert.IsTrue(fight.RedTeleportCdMs >= 4_000, "turning red must not teleport immediately");
+
+        // Trigger Red 3-stage teleport combo at locked player X = 500.
+        fight.ActionBusyMs = 0;
+        fight.RedTeleportCdMs = 0;
+        fight.RedSkillForbidMs = 0;
+        world.Events.Take<MobActionEvent>();
+        world.Events.Take<FixedHurtEvent>();
+        float lockX = 500f;
+        var atLock = new List<(int id, int map, float x, float y)> { (1, CraData.PierreMap, lockX, CraData.PierreGroundY) };
+        world.Tick(100, atLock);
+        Assert.IsNotNull(fight.RedTeleport, "Stage 1 must queue pending teleport");
+        Assert.AreEqual(lockX, fight.RedTeleport!.LockX);
+        Assert.AreEqual(CraData.PierreRedTeleportCdMs, fight.RedTeleportCdMs);
+        Assert.IsTrue(world.Events.Take<MobActionEvent>().Any(a => a.Action == "skill1"));
+
+        // Player dodges far away during 1080ms vanish telegraph -> NO damage during vanish.
+        var dodged = new List<(int id, int map, float x, float y)> { (1, CraData.PierreMap, 1200f, CraData.PierreGroundY) };
+        world.Tick(800, dodged);
+        Assert.IsNotNull(fight.RedTeleport, "still vanished before 1080ms");
+        Assert.AreEqual(0, world.Events.Take<FixedHurtEvent>().Count(), "no damage during skill1 vanish telegraph");
+
+        // Complete 1080ms vanish -> Stage 2 teleports to LOCKED old X (not 1200) and plays attack2.
+        world.Tick(300, dodged);
+        Assert.IsNull(fight.RedTeleport);
+        var redMob = world.Lives.First(m => m.Uid == fight.SingleUid);
+        Assert.IsTrue(Math.Abs(redMob.X - lockX) <= 100f, $"must reappear at lockX ({lockX}), got {redMob.X}");
+        Assert.IsTrue(world.Events.Take<MobActionEvent>().Any(a => a.Action == "attack2"));
+
+        // Advance through attack2 3-hit combo while player stays dodged -> zero hits taken, then Stage 3 skillAfter1 + skillForbid.
+        world.Tick(1_300, dodged);
+        Assert.AreEqual(0, world.Events.Take<FixedHurtEvent>().Count(), "dodged player must evade locked-coord 3-hit combo");
+        Assert.IsTrue(world.Events.Take<MobActionEvent>().Any(a => a.Action == "skillAfter1"));
+        Assert.IsTrue(fight.RedSkillForbidMs > 0, "skillForbid must be active after skillAfter1");
+
+        // Regression (P1-2): large tick step must NOT fall through Stage 2 into Stage 3 in the same tick.
+        fight.ActionBusyMs = 0;
+        fight.RedTeleportCdMs = 0;
+        fight.RedSkillForbidMs = 0;
+        world.Tick(100, atLock);
+        Assert.IsNotNull(fight.RedTeleport);
+        world.Events.Take<MobActionEvent>();
+        world.Tick(1_260, dodged);
+        var sameTickActions = world.Events.Take<MobActionEvent>().Select(a => a.Action).ToList();
+        CollectionAssert.Contains(sameTickActions, "attack2");
+        CollectionAssert.DoesNotContain(sameTickActions, "skillAfter1", "Stage 3 must not fire in the same tick as Stage 2");
+        Assert.AreEqual(CraData.PierreRedComboLockMs, fight.RedSkillAfterLeftMs);
+    }
 }

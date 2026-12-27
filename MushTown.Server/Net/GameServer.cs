@@ -266,6 +266,7 @@ public sealed partial class GameServer : IDisposable
             }
             DropAwaitingFromAllWorlds(id);
             _clients.TryRemove(id, out _);
+            _rewardTickets.Remove(id);
             _golluxOut00NoticeAt.Remove(id);
             PruneGolluxRooms();
             world.CancelBalls(id);
@@ -467,6 +468,14 @@ public sealed partial class GameServer : IDisposable
                 client.ResyncMobs = true;
                 Send(client, Net.Frame(new BossLeaveEvent(old.map, id, TargetMap: GolluxData.HeadMap)));
                 SendOut00BlockedNotice(client, id);
+                return;
+            }
+            // Reward map 863010700 requires a one-shot ticket issued on P3 clear (prevents repeat/exploit farming).
+            if (map == GolluxData.RewardMap
+                && !(client.World != _mobs && _golluxRewardRooms.Values.Contains(client.World))
+                && !HasRewardTicket(id, map))
+            {
+                Send(client, Net.Frame(new BossLeaveEvent(map, id, TargetMap: GolluxData.LobbyMap)));
                 return;
             }
             var (to, opened) = first || switched ? WorldFor(client, id, map) : (from, false);

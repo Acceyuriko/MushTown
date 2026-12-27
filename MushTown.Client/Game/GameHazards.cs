@@ -324,6 +324,12 @@ public partial class MushTownGame
             _clientHazards.Add(new ClientHazard { Uid = 911, Map = _mapSession.Id, Kind = Net.HazardDebuff, ArtKey = "debuff_cap", X = 580, Y = gy, CurrentY = gy, WarnMs = CraData.PierreHatWarnMs, ElapsedMs = 2400 });
             _combat.Fighter.SetStatus(PlayerStatus.Stun, 2000);
         }
+        else if (name.Contains("red-vanish", StringComparison.Ordinal))
+        {
+            ApplySpawnFull(708, CraData.PierreRedMob, 780, gy, 80_000_000_000, 48_000_000_000, false, "skill1", 0);
+            ApplyBossStateCore(new BossStateEvent(_mapSession.Id, CraData.PierreRedMob, 1, LeftMs: 18 * 60 * 1000, Deaths: 5), trustEvent: true);
+            _combat.Fighter.SetPierreHat(BossRules.HatBlue, 10_000);
+        }
         else if (name.Contains("red", StringComparison.Ordinal))
         {
             ApplySpawnFull(702, CraData.PierreRedMob, 640, gy, 80_000_000_000, 48_000_000_000, false, "attack2", 0);

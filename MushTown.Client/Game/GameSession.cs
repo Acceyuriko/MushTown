@@ -104,11 +104,13 @@ public partial class MushTownGame
         var chara = _save!.Slots[_slot]!;
         _questLog.Sync(chara); // slot switches swap the chara: rebuild live states from the save
         if (chara.Map != _mapSession.Id) LoadMapData(chara.Map);
-        if (IsBossBattleMap(_mapSession.Map.Info, _mapSession.Id)) // an older save that stands in a boss room
+        if (IsBossBattleMap(_mapSession.Map.Info, _mapSession.Id)) // an older save that stands in a boss room or reward map
         {
             ToBossLobby(chara);
             LoadMapData(chara.Map);
         }
+        if (IsBossMap(chara.Map) || (chara.BossReturnMap > 0 && IsBossMap(chara.BossReturnMap)))
+            SanitizeBossReturnMap(chara);
         if (chara.X != null && chara.Y != null)
         {
             _mover.X = chara.X.Value;

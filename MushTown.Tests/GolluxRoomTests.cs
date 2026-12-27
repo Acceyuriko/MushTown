@@ -35,6 +35,75 @@ public sealed class GolluxRoomTests
         assets.AddMob(GolluxData.P2EyesMob, 75_000_000_000L, def: 1.5);
         assets.AddMob(GolluxData.P3JewelMob, 15_000_000_000L, def: 1.5);
         assets.AddMob(GolluxData.VeilstoneHardMob, 2_510_000L, def: 0.2, speed: 20);
+        assets.AddMap(GolluxData.RewardMap);
+        assets.AddMob(GolluxData.RewardHeartMob, 10_000_000L, def: 0);
+    }
+
+    [TestMethod]
+    public void GolluxRewardMap_RequiresOneShotTicket_AndRejectsDirectOrRepeatEntry()
+    {
+        using var assets = new TempAssets();
+        AddGolluxAssets(assets);
+
+        using var server = new GameServer(_ => { }, assets.Dir, 0);
+        server.Start();
+        using var a = new NetClient(_ => { });
+        a.Connect("127.0.0.1", server.Port);
+        Assert.IsTrue(WaitFor(() => a.PlayerId > 0));
+
+        // Direct entry without ticket (first == true) -> rejected with Map=RewardMap, TargetMap=Lobby.
+        a.SendState(GolluxData.RewardMap, 0, 0, Net.ActStand, 0, false);
+        Assert.IsTrue(WaitFor(() => a.TryTake<BossLeaveEvent>(out var lv) && lv.Map == GolluxData.RewardMap && lv.TargetMap == GolluxData.LobbyMap));
+        var globalWorld = (MobWorld)typeof(GameServer).GetField("_mobs", Priv)!.GetValue(server)!;
+        Assert.AreSame(globalWorld, RoomOf(server, a), "unauthorized entry must never allocate a reward room");
+
+        // Issue one-shot ticket (as P3 clear does) -> entry succeeds into isolated reward room and consumes ticket.
+        typeof(GameServer).GetMethod("IssueRewardTicket", Priv)!.Invoke(server, new object[] { a.PlayerId, GolluxData.RewardMap });
+        while (a.TryTake<BossLeaveEvent>(out _)) { }
+        a.SendState(GolluxData.RewardMap, 0, 0, Net.ActStand, 0, false);
+        Assert.IsTrue(WaitFor(() => RoomOf(server, a) != globalWorld));
+        Assert.IsFalse((bool)typeof(GameServer).GetMethod("HasRewardTicket", Priv)!.Invoke(server, new object[] { a.PlayerId, GolluxData.RewardMap })!);
+
+        // Leave to lobby (now first == false, old.map == Lobby) -> reward room destroyed; attempting to re-enter without a new ticket is rejected with Map=RewardMap.
+        a.SendState(Lobby, 0, 0, Net.ActStand, 0, false);
+        Assert.IsTrue(WaitFor(() => RoomOf(server, a) == globalWorld));
+        while (a.TryTake<BossLeaveEvent>(out _)) { }
+        a.SendState(GolluxData.RewardMap, 0, 0, Net.ActStand, 0, false);
+        Assert.IsTrue(WaitFor(() => a.TryTake<BossLeaveEvent>(out var lv) && lv.Map == GolluxData.RewardMap && lv.TargetMap == GolluxData.LobbyMap));
+        Assert.AreSame(globalWorld, RoomOf(server, a), "repeat entry without new P3 kill must be rejected");
+    }
+
+    [TestMethod]
+    public void WillOfErda_OnSkill_ClearsServerGolluxBomb()
+    {
+        using var assets = new TempAssets();
+        AddGolluxAssets(assets);
+        string wzDir = Path.Combine(assets.Dir, "skill", "wz");
+        Directory.CreateDirectory(wzDir);
+        File.WriteAllText(Path.Combine(wzDir, $"{WzSkillData.WillOfErda}.json"),
+            "{\"SkillId\":" + WzSkillData.WillOfErda + ",\"Name\":\"Will of Erda\",\"Kind\":" + WzSkillData.KindBuff + ",\"Common\":{\"hpCon\":[100],\"cooltime\":[330],\"time\":[1]}}");
+
+        using var server = new GameServer(_ => { }, assets.Dir, 0);
+        server.Start();
+        using var a = new NetClient(_ => { });
+        a.Connect("127.0.0.1", server.Port);
+        Assert.IsTrue(WaitFor(() => a.PlayerId > 0));
+
+        // Enter Head, advance to P2, seed a reverse bomb on Player A, then cast Will of Erda (400001009).
+        a.SendState(Head, 0, 0, Net.ActStand, 0, false);
+        Assert.IsTrue(WaitFor(() => RoomOf(server, a).GolluxOf(Head) != null));
+        var room = RoomOf(server, a);
+        var p1Boss = room.Lives.First(m => m.MobId == GolluxData.P1JawMob);
+        p1Boss.Hp = 1;
+        room.Pipeline.Resolve(new[] { p1Boss }, new HitPipeline.Attack { Build = new Build(1000, 1000, 1000, 0, 0, Level: 200), Rng = new Random(1), Attacker = a.PlayerId, Map = Head, Pct = 100 });
+        var eye = room.GolluxEyeOf(Head);
+        Assert.IsNotNull(eye);
+        var bombsDict = (Dictionary<int, int>)typeof(GolluxEyeAi).GetField("_bombs", Priv)!.GetValue(eye)!;
+        bombsDict[a.PlayerId] = 3_000;
+        a.SendSkillCast(WzSkillData.WillOfErda, 0);
+
+        Assert.IsTrue(WaitFor(() => a.TryTake<GolluxBombEvent>(out var b) && b.LeftMs == 0), "server OnSkill must emit GolluxBombEvent(LeftMs: 0)");
+        Assert.IsFalse(eye!.Bombs.ContainsKey(a.PlayerId), "server must remove active bomb on StatusImmune cast");
     }
 
     [TestMethod]
@@ -300,6 +369,7 @@ public sealed class GolluxRoomTests
             key = golluxRooms.First(kv => kv.Value == room1).Key;
             golluxRooms[key] = room2;
         }
+        typeof(GameServer).GetMethod("IssueRewardTicket", Priv)!.Invoke(server, new object[] { b.PlayerId, GolluxData.RewardMap });
         b.SendState(GolluxData.RewardMap, 0, 0, Net.ActStand, 0, false);
         Assert.IsTrue(WaitFor(() => RoomOf(server, b) != room1));
         lock (lockObj)
@@ -432,8 +502,9 @@ public sealed class GolluxRoomTests
         var globalWorld = (MobWorld)typeof(GameServer).GetField("_mobs", Priv)!.GetValue(server)!;
         Assert.IsTrue(WaitFor(() => RoomOf(server, member) != globalWorld));
 
-        // Drain any BossCall from Head entry, then move leader to RewardMap.
+        // Drain any BossCall from Head entry, issue reward ticket, then move leader to RewardMap.
         while (member.TryTakeBossCall(out _)) { }
+        typeof(GameServer).GetMethod("IssueRewardTicket", Priv)!.Invoke(server, new object[] { leader.PlayerId, GolluxData.RewardMap });
         leader.SendState(GolluxData.RewardMap, 0, 0, Net.ActStand, 0, false);
         Assert.IsTrue(WaitFor(() => RoomOf(server, leader).MobsOn(GolluxData.RewardMap).Any(m => m.Mob == GolluxData.RewardHeartMob)));
         Thread.Sleep(150);

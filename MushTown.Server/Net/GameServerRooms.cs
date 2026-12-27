@@ -12,6 +12,7 @@ public sealed partial class GameServer
     private int _roomNumber;
     private readonly Dictionary<int, MobWorld> _golluxRooms = new(); // partyId (or -playerId when solo) -> live Gollux room (shared by 863010500 heart and 863010600 head)
     private readonly Dictionary<int, MobWorld> _golluxRewardRooms = new(); // partyId (or -playerId) -> isolated reward map 863010700 instance
+    private readonly Dictionary<int, int> _rewardTickets = new(); // playerId -> one-shot authorized reward map (issued on P3 clear)
     private readonly Dictionary<int, long> _golluxOut00NoticeAt = new(); // playerId -> last TickCount64 we sent Out00BlockedText
 
     private int GolluxKey(int playerId)
@@ -48,12 +49,29 @@ public sealed partial class GameServer
     internal void RecordGolluxRewardExit(int playerId, MobWorld from, int map)
     {
         if (map != GolluxData.RewardMap) return;
+        _rewardTickets.Remove(playerId);
         foreach (var (key, world) in _golluxRewardRooms.ToList())
         {
             if (world != from) continue;
             bool anyoneLeft = _clients.Any(kv => kv.Key != playerId && kv.Value.World == world);
             if (!anyoneLeft) _golluxRewardRooms.Remove(key);
         }
+    }
+
+    internal void IssueRewardTicket(int playerId, int rewardMap)
+    {
+        if (rewardMap == GolluxData.RewardMap)
+            _rewardTickets[playerId] = rewardMap;
+    }
+
+    internal bool HasRewardTicket(int playerId, int rewardMap) =>
+        _rewardTickets.TryGetValue(playerId, out int allowed) && allowed == rewardMap;
+
+    private bool ConsumeRewardTicket(int playerId, int rewardMap)
+    {
+        if (!HasRewardTicket(playerId, rewardMap)) return false;
+        _rewardTickets.Remove(playerId);
+        return true;
     }
 
     // Remove empty or finished Gollux rooms immediately (no 30m lobby lockout).
@@ -90,6 +108,10 @@ public sealed partial class GameServer
         client.Joined = null;
         if (map == GolluxData.RewardMap)
         {
+            if (client.World != _mobs && _golluxRewardRooms.Values.Contains(client.World))
+                return (client.World, false);
+            if (!ConsumeRewardTicket(clientId, map))
+                return (_mobs, false);
             int rkey = GolluxKey(clientId);
             if (_golluxRooms.TryGetValue(rkey, out var rw) && rw == client.World)
                 _golluxRooms.Remove(rkey);

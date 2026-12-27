@@ -16,6 +16,7 @@ public sealed partial class MobWorld
         var boss = PlantPierreMob(map, CraData.PierrePurpleMob, CraData.PierreBossStartX, CraData.PierreGroundY, facingRight: false);
         p.SingleUid = boss.Uid;
         p.SingleMobId = CraData.PierrePurpleMob;
+        p.ActionBusyMs = CraData.PierreRegenMs;
         FightSpawn(boss, facingRight: false);
         Events.Raise(new BossStateEvent(map, p.PrimaryMobId, p.Phase));
     }
@@ -89,7 +90,12 @@ public sealed partial class MobWorld
         p.SingleUid = next.Uid;
         p.SingleMobId = targetMobId;
         p.PendingAttacks.Clear();
-        p.ActionBusyMs = 900;
+        p.RedTeleport = null;
+        p.RedSkillAfterLeftMs = 0;
+        p.RedSkillAfterUid = 0;
+        p.ActionBusyMs = CraData.PierreTransformMs;
+        if (targetMobId == CraData.PierreRedMob)
+            p.RedTeleportCdMs = Math.Max(p.RedTeleportCdMs, 4_000);
         FightSpawn(next, facingRight: facing, firstAction: "transform");
         Events.Raise(RoomState(p.Map));
         if (targetMobId is CraData.PierreRedMob or CraData.PierreBlueMob)
@@ -135,6 +141,7 @@ public sealed partial class MobWorld
         p.PurplePushCdMs = Math.Max(0, p.PurplePushCdMs - ms);
         p.RedSwingCdMs = Math.Max(0, p.RedSwingCdMs - ms);
         p.RedTeleportCdMs = Math.Max(0, p.RedTeleportCdMs - ms);
+        p.RedSkillForbidMs = Math.Max(0, p.RedSkillForbidMs - ms);
         p.ActionBusyMs = Math.Max(0, p.ActionBusyMs - ms);
         p.RedActionBusyMs = Math.Max(0, p.RedActionBusyMs - ms);
         foreach (int k in p.BlueTouchCdMs.Keys.ToList())
@@ -154,8 +161,9 @@ public sealed partial class MobWorld
             SpawnPierreHats(p, here, count);
         }
 
-        // Resolve delayed attacks (swing / push / red 3-hit combo)
+        // Resolve delayed attacks (swing / push / red 3-hit combo) and 3-stage red teleport transitions.
         TickPierrePendingAttacks(p, ms, here);
+        TickPierreRedTeleport(p, ms, moves);
 
         if (p.Phase == 1)
         {
@@ -255,6 +263,11 @@ public sealed partial class MobWorld
         var newRed = PlantPierreMob(p.Map, CraData.PierreRedMob, bx, CraData.PierreGroundY, bf, hp: bHp, maxHp: bMax);
         p.BlueUid = newBlue.Uid;
         p.RedUid = newRed.Uid;
+        p.RedTeleport = null;
+        p.RedSkillAfterLeftMs = 0;
+        p.RedSkillAfterUid = 0;
+        p.ActionBusyMs = CraData.PierreTransformMs;
+        p.RedActionBusyMs = CraData.PierreTransformMs;
         p.PendingAttacks.Clear();
         FightSpawn(newBlue, rf, firstAction: "transform");
         FightSpawn(newRed, bf, firstAction: "transform");
@@ -286,12 +299,12 @@ public sealed partial class MobWorld
         bool faceRight = dx > 0;
         if (p.ActionBusyMs > 0) return;
 
-        // Attack 1 (Umbrella Push): 70% + knockback + Stun 2s (cd 5s, lt -286..67)
+        // Attack 1 (Umbrella Push): 70% + knockback + Stun 2s (WZ action=1680ms, cd 5s after end, lt -286..67)
         if (p.PurplePushCdMs == 0 && Math.Abs(dx) <= 270)
         {
             boss.FacingRight = faceRight;
-            p.PurplePushCdMs = 5_000;
-            p.ActionBusyMs = 1_100;
+            p.ActionBusyMs = CraData.PierrePurplePushLockMs;
+            p.PurplePushCdMs = CraData.PierrePurplePushLockMs + 5_000;
             Events.Raise(new MobActionEvent(boss.Uid, "attack2", (sbyte)(faceRight ? 1 : -1)));
             p.PendingAttacks.Add(new PierreFight.PendingAttack
             {
@@ -306,12 +319,12 @@ public sealed partial class MobWorld
             });
             return;
         }
-        // Attack 0 (Umbrella Swing): 50% + Reverse 1s (cd 1s, lt -256..60)
+        // Attack 0 (Umbrella Swing): 50% + Reverse 1s (WZ action=1050ms, cd 1s after end, lt -256..60)
         if (p.PurpleSwingCdMs == 0 && Math.Abs(dx) <= 240)
         {
             boss.FacingRight = faceRight;
-            p.PurpleSwingCdMs = 1_000;
-            p.ActionBusyMs = 950;
+            p.ActionBusyMs = CraData.PierrePurpleSwingLockMs;
+            p.PurpleSwingCdMs = CraData.PierrePurpleSwingLockMs + 1_000;
             Events.Raise(new MobActionEvent(boss.Uid, "attack1", (sbyte)(faceRight ? 1 : -1)));
             p.PendingAttacks.Add(new PierreFight.PendingAttack
             {
@@ -329,48 +342,99 @@ public sealed partial class MobWorld
         ChasePlayerHorizontally(boss, pl.x, ms, moves, speedScale: 1.0f);
     }
 
+    private void TickPierreRedTeleport(PierreFight p, int ms, List<Move> moves)
+    {
+        if (p.RedTeleport is { } tp)
+        {
+            tp.LeftMs -= ms;
+            if (tp.LeftMs <= 0)
+            {
+                p.RedTeleport = null;
+                var boss = LiveByUid(tp.MobUid);
+                if (boss != null)
+                {
+                    // Stage 2 (attack2 1260ms): reappear at LOCKED old coordinates (not live player pos) and swing 3 hits.
+                    float targetX = Math.Clamp(tp.LockX + tp.SideOffset, CraData.PierreFloorLeftX + 80, CraData.PierreFloorRightX - 80);
+                    boss.X = targetX;
+                    boss.Y = CraData.PierreGroundY;
+                    boss.FacingRight = tp.SideOffset < 0; // always face the locked target point
+                    moves.Add(new Move(boss.Uid, p.Map, boss.X, boss.Y, boss.FacingRight));
+                    if (tp.IsSplit) p.RedActionBusyMs = CraData.PierreRedComboLockMs;
+                    else p.ActionBusyMs = CraData.PierreRedComboLockMs;
+                    p.RedSkillAfterUid = boss.Uid;
+                    p.RedSkillAfterIsSplit = tp.IsSplit;
+                    p.RedSkillAfterLeftMs = CraData.PierreRedComboLockMs;
+                    Events.Raise(new MobActionEvent(boss.Uid, "attack2", (sbyte)(boss.FacingRight ? 1 : -1)));
+                    p.PendingAttacks.Add(new PierreFight.PendingAttack
+                    {
+                        MobUid = boss.Uid,
+                        MobId = boss.MobId,
+                        AttackIndex = 1,
+                        DelayMs = 180,
+                        HitsLeft = 3,
+                        HitIntervalMs = 200,
+                        X = boss.X,
+                        Y = boss.Y,
+                        FacingRight = boss.FacingRight,
+                    });
+                }
+            }
+        }
+        else if (p.RedSkillAfterLeftMs > 0)
+        {
+            p.RedSkillAfterLeftMs -= ms;
+            if (p.RedSkillAfterLeftMs <= 0)
+            {
+                p.RedSkillAfterLeftMs = 0;
+                var boss = LiveByUid(p.RedSkillAfterUid);
+                p.RedSkillAfterUid = 0;
+                if (boss != null)
+                {
+                    // Stage 3 (skillAfter1 1080ms + skillForbid 2160ms).
+                    if (p.RedSkillAfterIsSplit) p.RedActionBusyMs = CraData.PierreRedSkillAfterMs;
+                    else p.ActionBusyMs = CraData.PierreRedSkillAfterMs;
+                    p.RedSkillForbidMs = CraData.PierreRedSkillForbidMs;
+                    Events.Raise(new MobActionEvent(boss.Uid, "skillAfter1"));
+                }
+            }
+        }
+    }
+
     private void TickRedPierre(PierreFight p, Mob boss, int ms, List<(int id, int map, float x, float y)> here, List<Move> moves, bool isSplit)
     {
         var target = NearestLivePlayer(here, boss.X);
         if (target is not { } pl) return;
         float dx = pl.x - boss.X;
         bool faceRight = dx > 0;
+        if (p.RedTeleport != null || p.RedSkillAfterLeftMs > 0) return;
         int busy = isSplit ? p.RedActionBusyMs : p.ActionBusyMs;
         if (busy > 0) return;
 
-        // Skill 0 (170/10 Teleport) -> Attack 1 (3-hit combo, 50% each, after=180ms)
-        if (p.RedTeleportCdMs == 0)
+        // Stage 1 (skill1 1080ms vanish telegraph): lock player X in place; NO teleport and NO damage yet.
+        if (p.RedTeleportCdMs == 0 && p.RedSkillForbidMs == 0)
         {
-            p.RedTeleportCdMs = 9_000;
-            float offset = pl.x >= boss.X ? 90 : -90;
-            boss.X = Math.Clamp(pl.x + offset, CraData.PierreFloorLeftX + 80, CraData.PierreFloorRightX - 80);
-            boss.Y = CraData.PierreGroundY;
-            boss.FacingRight = pl.x >= boss.X;
-            moves.Add(new Move(boss.Uid, p.Map, boss.X, boss.Y, boss.FacingRight));
-            if (isSplit) p.RedActionBusyMs = 1_200;
-            else p.ActionBusyMs = 1_200;
-            Events.Raise(new MobActionEvent(boss.Uid, "attack2", (sbyte)(boss.FacingRight ? 1 : -1)));
-            p.PendingAttacks.Add(new PierreFight.PendingAttack
+            p.RedTeleportCdMs = CraData.PierreRedTeleportCdMs;
+            int offset = pl.x >= boss.X ? 90 : -90;
+            p.RedTeleport = new PierreFight.PendingTeleport
             {
                 MobUid = boss.Uid,
-                MobId = boss.MobId,
-                AttackIndex = 1,
-                DelayMs = 180,
-                HitsLeft = 3,
-                HitIntervalMs = 200,
-                X = boss.X,
-                Y = boss.Y,
-                FacingRight = boss.FacingRight,
-            });
+                LeftMs = CraData.PierreRedVanishMs,
+                LockX = pl.x,
+                SideOffset = offset,
+                IsSplit = isSplit,
+            };
+            if (isSplit) p.RedActionBusyMs = CraData.PierreRedVanishMs;
+            else p.ActionBusyMs = CraData.PierreRedVanishMs;
+            Events.Raise(new MobActionEvent(boss.Uid, "skill1", (sbyte)(faceRight ? 1 : -1)));
             return;
         }
-        // Attack 0 (Red umbrella swing): 50% + Slow 3s (cd 1s, after 300ms)
+        // Attack 0 (Red umbrella swing): 50% + Slow 3s (WZ action=780ms, cd 1s after end, after 300ms)
         if (p.RedSwingCdMs == 0 && Math.Abs(dx) <= 210)
         {
             boss.FacingRight = faceRight;
-            p.RedSwingCdMs = 1_000;
-            if (isSplit) p.RedActionBusyMs = 650;
-            else p.ActionBusyMs = 650;
+            if (isSplit) p.RedActionBusyMs = CraData.PierreRedSwingLockMs;
+            else p.ActionBusyMs = CraData.PierreRedSwingLockMs;
+            p.RedSwingCdMs = CraData.PierreRedSwingLockMs + 1_000;
             Events.Raise(new MobActionEvent(boss.Uid, "attack1", (sbyte)(faceRight ? 1 : -1)));
             p.PendingAttacks.Add(new PierreFight.PendingAttack
             {

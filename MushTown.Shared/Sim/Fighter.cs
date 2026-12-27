@@ -131,13 +131,19 @@ public sealed class Fighter : Component
         PotionLeftMs = 0;
     }
 
-    // Death takes the statuses (including burn stacks and Pierre hats) off.
-    public void ClearStatuses()
+    // Erda's Will / StatusImmune dispel: clears active abnormal statuses WITHOUT removing PierreHat (death/exit only) or Burn.
+    public void ClearAbnormalStatuses()
     {
         StunLeftMs = SlowLeftMs = ReverseLeftMs = PoisonLeftMs = BlindLeftMs = 0;
         SealLeftMs = SeduceLeftMs = PetrifyLeftMs = 0;
         SeduceTargetX = 0;
         PetrifyTaps = PetrifyLastDir = 0;
+    }
+
+    // Death takes the statuses (including burn stacks and Pierre hats) off.
+    public void ClearStatuses()
+    {
+        ClearAbnormalStatuses();
         ClearBurn();
         ClearPierreHat();
     }
@@ -219,7 +225,8 @@ public sealed class Fighter : Component
 
     // The user's rule (2026-12-04): a swing drops every buff and every toggle skill, the cast of a buff and the switch on or off of a toggle alike (nothing changes, no MP, no cooldown, no pose, no effect).
     // One predicate for both, no skill id in it. Teleport and the damage skills have their own rules.
-    public bool SwingDrops(WzSkillData wz) => AttackLock > 0 && (wz.Kind == WzSkillData.KindBuff || wz.Traits.HasFlag(SkillTraits.Toggle));
+    // A swing drops every buff and toggle skill, except StatusImmune skills (Erda's Will: WZ ignoreSetAttackDoingSkill=1).
+    public bool SwingDrops(WzSkillData wz) => AttackLock > 0 && !wz.Traits.HasFlag(SkillTraits.StatusImmune) && (wz.Kind == WzSkillData.KindBuff || wz.Traits.HasFlag(SkillTraits.Toggle));
 
     // Elemental Adaptation's cast: refused while layers remain, else the usual pay (MP, level, cooldown check) and WZ y layers. The cast
     // starts no cooldown: it starts when the last layer is spent.
@@ -241,6 +248,7 @@ public sealed class Fighter : Component
         var def = SkillRegistry.Default.Find(wz.SkillId);
         float ms = def!.TimedBuffMs(wz, lv, durationPct);
         TimedBuffs[wz.SkillId] = (ms, ms);
+        if (wz.Traits.HasFlag(SkillTraits.StatusImmune)) ClearAbnormalStatuses(); // Erda's Will plan C: dispel active statuses without removing PierreHat
         return true;
     }
 

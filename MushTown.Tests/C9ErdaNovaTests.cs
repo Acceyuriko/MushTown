@@ -145,4 +145,30 @@ public partial class FirePoisonCombatTests
         Assert.IsFalse(last.TryApplyStatus(87, 10_000, chara, shield, 20, 500, out ms, cut));
         Assert.AreEqual(120_000f, last.Cooldowns[WzSkillData.ElementalAdaptation]);
     }
+
+    [TestMethod]
+    public void WillOfErda_ExemptsSwingDrops_AndClearsAllActiveStatuses()
+    {
+        var data = WillOfErdaData();
+        var chara = new CharaSlot { Level = 200, Hp = 1000, Mp = 1000 };
+        var fighter = new Fighter { AttackLock = 500 };
+
+        Assert.IsFalse(fighter.SwingDrops(data), "StatusImmune skills must bypass SwingDrops (WZ ignoreSetAttackDoingSkill=1)");
+
+        fighter.SetStatus(PlayerStatus.Stun, 3000);
+        fighter.SetStatus(PlayerStatus.Reverse, 3000);
+        fighter.SetStatus(PlayerStatus.Slow, 3000);
+        fighter.SetStatus(PlayerStatus.Poison, 3000);
+        fighter.SetStatus(PlayerStatus.Blind, 3000);
+        fighter.SetPierreHat(BossRules.HatRed, 10_000);
+
+        Assert.IsTrue(fighter.TryCastTimedBuff(new SkillCost(), chara, data, 30));
+        Assert.IsFalse(fighter.Stunned);
+        Assert.IsFalse(fighter.Reversed);
+        Assert.IsFalse(fighter.Slowed);
+        Assert.IsFalse(fighter.Poisoned);
+        Assert.IsFalse(fighter.Blinded);
+        Assert.AreEqual(BossRules.HatRed, fighter.PierreHat, "Will of Erda must not remove Pierre hat (cleared only on death/exit)");
+        Assert.IsTrue(fighter.StatusImmune, "3s StatusImmune must remain active after clearing statuses");
+    }
 }
