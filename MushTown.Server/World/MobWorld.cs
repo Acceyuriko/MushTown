@@ -145,9 +145,14 @@ public sealed class MobWorld
 
     // The number of a boss room made by NewRoom (0: not one).
     public int Number { get; private init; }
+    // When true (GameServer), boss battle rooms wait for BossReady from all present players (or 15s fallback) before starting AI/clocks.
+    // Defaults to false so unit tests driving MobWorld directly without clients do not stall.
+    public bool RequireBossReady { get; set; }
+    // Marks a room created specifically for a Gollux attempt (shared by Heart 863010500 and Head 863010600).
+    public bool IsGolluxRoom { get; set; }
 
     // A world for one boss room (T-20261220213452), with its own mobs, drops, fight, clock and death counts; the players, the ids and the loaded data are this world's.
-    public MobWorld NewRoom(int number) => new(_assetsDir, new World(_assetsDir, _world), _symbols, Rates) { Number = number, FinalRatio = FinalRatio };
+    public MobWorld NewRoom(int number) => new(_assetsDir, new World(_assetsDir, _world), _symbols, Rates) { Number = number, FinalRatio = FinalRatio, RequireBossReady = RequireBossReady };
 
     private MobWorld(string assetsDir, World world, SymbolDrops symbols, WorldRates rates)
     {
@@ -940,34 +945,87 @@ public sealed class MobWorld
         return flags;
     }
 
-    // The map is a boss battle map (info/BossMobId): in a net game each entry to it is a room of its own.
+    private static int RoomKey(int map) => map == GolluxData.HeartMap ? GolluxData.HeadMap : map;
+
+    // The map is a boss battle map (info/BossMobId, or Gollux heart transition 863010500): in a net game each entry runs in a room of its own.
     public bool IsBossBattleMap(int map)
     {
+        if (map == GolluxData.HeartMap) return true;
         EnterMap(map);
         return _maps[map].Info.BossMobId != 0;
     }
 
-    // A player is on this map. On a boss battle map (info/BossMobId) he is in its room, which the first one opens; null on any other map.
+    // A player is on this map. On a boss battle map (info/BossMobId or Gollux heart 863010500) he is in its room, which the first one opens; null on any other map.
+    // Heart 863010500 and Head 863010600 share the same room keyed by HeadMap; entering Heart never starts the fight or clock.
     public BossRoomState? JoinRoom(int map, int player)
     {
-        if (!_maps.IsSpawned(map) || _maps[map].Info.BossMobId == 0) return null;
-        if (!_rooms.TryGetValue(map, out var room))
+        if (map != GolluxData.HeartMap && (!_maps.IsSpawned(map) || _maps[map].Info.BossMobId == 0)) return null;
+        int key = RoomKey(map);
+        if (!_rooms.TryGetValue(key, out var room))
         {
-            int limit = map == GolluxData.HeadMap ? GolluxData.TotalTimeLimitMs : BossRoomState.TimeLimitMs;
-            _rooms[map] = room = new BossRoomState(limit);
-            if (map == GolluxData.HeadMap && !_golluxFights.ContainsKey(map))
-                StartGolluxFight(map);
+            int limit = key == GolluxData.HeadMap ? GolluxData.TotalTimeLimitMs : BossRoomState.TimeLimitMs;
+            _rooms[key] = room = new BossRoomState(limit, started: !RequireBossReady);
+            if (map == GolluxData.HeadMap && !_golluxFights.ContainsKey(GolluxData.HeadMap))
+                StartGolluxFight(GolluxData.HeadMap);
+        }
+        else if (map == GolluxData.HeadMap && !_golluxFights.ContainsKey(GolluxData.HeadMap))
+        {
+            room.ReadyWaitMs = 0;
+            room.Started = !RequireBossReady;
+            StartGolluxFight(GolluxData.HeadMap);
         }
         room.Deaths.TryAdd(player, BossRoomState.StartDeaths);
         return room;
     }
 
+    public void MarkBossReady(int map, int player)
+    {
+        if (!_rooms.TryGetValue(RoomKey(map), out var room)) return;
+        room.MarkReady(player);
+    }
+
+    public bool HasRoomMap(int map) => _rooms.ContainsKey(RoomKey(map));
+
+    public void ExpectBossCallInRoom(int player)
+    {
+        foreach (var (map, room) in _rooms)
+        {
+            if (room.Started) continue;
+            // Heart-only Gollux staging has no fight yet; do not hold BossReady before Head entry.
+            if (map == GolluxData.HeadMap && !_golluxFights.ContainsKey(map)) continue;
+            room.AwaitingCall.Add(player);
+        }
+    }
+
+    public void DropAwaitingPlayer(int player)
+    {
+        foreach (var room in _rooms.Values)
+            room.AwaitingCall.Remove(player);
+    }
+
+    public void ClearGolluxRoom()
+    {
+        int map = GolluxData.HeadMap;
+        if (_golluxFights.Remove(map, out var g))
+        {
+            ClearGolluxVeilstones(g);
+            var boss = LiveByUid(g.BossUid);
+            if (boss != null) RemoveFightMob(boss);
+        }
+        _rooms.Remove(map);
+        _golluxJawAis.Remove(map);
+        _golluxEyeAis.Remove(map);
+        _golluxJewelAis.Remove(map);
+        foreach (var drop in _drops.Live<GroundDrop>().Where(d => d.Map is GolluxData.HeartMap or GolluxData.HeadMap).ToList()) _drops.Remove(drop);
+    }
+
     // A player died on this map. On a boss battle map that costs him one of his death counts, and the count is told at once (his popup goes by it).
     public void CountDeath(int map, int player)
     {
-        if (!_rooms.TryGetValue(map, out var room) || !room.Deaths.TryGetValue(player, out int left)) return;
+        int key = RoomKey(map);
+        if (!_rooms.TryGetValue(key, out var room) || !room.Deaths.TryGetValue(player, out int left)) return;
         room.Deaths[player] = Math.Max(0, left - 1);
-        Events.Raise(RoomState(map));
+        Events.Raise(RoomState(key));
     }
 
     // The map's fight as a state event (stage 0 and no mob = none running).
@@ -981,8 +1039,9 @@ public sealed class MobWorld
     // The map's state as this player is told it: with the room's time left, his own death count, and Gollux stacks / P3 timer.
     public BossStateEvent StateFor(BossStateEvent e, int player)
     {
-        var room = _rooms.GetValueOrDefault(e.Map);
-        var gollux = _golluxFights.GetValueOrDefault(e.Map);
+        int key = RoomKey(e.Map);
+        var room = _rooms.GetValueOrDefault(key);
+        var gollux = _golluxFights.GetValueOrDefault(key);
         return e with
         {
             LeftMs = room?.LeftMs ?? 0,
@@ -1044,25 +1103,35 @@ public sealed class MobWorld
         Events.Raise(new BossStateEvent(g.Map, 0, 0, Stacks: g.Stacks, PhaseLeftMs: 0));
     }
 
-    public int RoomLeftMs(int map) => _rooms.TryGetValue(map, out var r) ? r.LeftMs : 0;
+    public int RoomLeftMs(int map) => _rooms.TryGetValue(RoomKey(map), out var r) ? r.LeftMs : 0;
+
+    private void RaiseGolluxRoomState(int headMap, List<(int id, int map, float x, float y)> roomPlayers)
+    {
+        var state = RoomState(headMap);
+        Events.Raise(state);
+        if (roomPlayers.Any(p => p.map == GolluxData.HeartMap))
+            Events.Raise(state with { Map = GolluxData.HeartMap });
+    }
 
     private void TickGollux(GolluxFight g, int ms, List<(int id, int map, float x, float y)> players, List<Move> moves, List<(Hit hit, int attacker)> strikes)
     {
         if (g.Phase is < 1 or > 3) return;
+        if (RequireBossReady && (!_rooms.TryGetValue(g.Map, out var room) || !room.Started)) return;
         var here = players.Where(p => p.map == g.Map).ToList();
+        var roomPlayers = players.Where(p => p.map is GolluxData.HeartMap or GolluxData.HeadMap).ToList();
 
-        // P3 90-second timer always ticks once entered (even if a player briefly leaves).
+        // P3 90-second timer always ticks once entered (even if players stepped back to Heart).
         if (g.Phase == 3)
         {
             int prevSec = g.P3LeftMs / 1000;
             if (g.TickP3(ms))
             {
                 EndGolluxFight(g, failed: true);
-                foreach (var p in here) Events.Raise(new BossLeaveEvent(g.Map, p.id));
+                foreach (var p in roomPlayers) Events.Raise(new BossLeaveEvent(p.map, p.id));
                 return;
             }
             if (g.P3LeftMs / 1000 != prevSec)
-                Events.Raise(RoomState(g.Map));
+                RaiseGolluxRoomState(g.Map, roomPlayers);
         }
 
         if (here.Count == 0) return;
@@ -1144,10 +1213,9 @@ public sealed class MobWorld
                 {
                     EndGolluxFight(g, failed: true);
                     foreach (var p in here)
-                    {
                         Events.Raise(new FixedHurtEvent(g.Map, 100, p.id, IgnoreInvincible: true));
-                        Events.Raise(new BossLeaveEvent(g.Map, p.id));
-                    }
+                    foreach (var p in roomPlayers)
+                        Events.Raise(new BossLeaveEvent(p.map, p.id));
                     break;
                 }
             }
@@ -1162,8 +1230,12 @@ public sealed class MobWorld
     {
         foreach (var (map, room) in _rooms.ToList())
         {
-            var here = players.Where(p => p.map == map).ToList();
-            if (here.Count > 0 && here.All(p => room.Deaths[p.id] == 0))
+            bool isGollux = map == GolluxData.HeadMap;
+            var here = isGollux
+                ? players.Where(p => p.map is GolluxData.HeartMap or GolluxData.HeadMap).ToList()
+                : players.Where(p => p.map == map).ToList();
+            var battleHere = players.Where(p => p.map == map).ToList();
+            if (here.Count == 0 || here.All(p => room.Deaths.GetValueOrDefault(p.id, BossRoomState.StartDeaths) == 0))
             {
                 StopFight(map); // true too for an empty room
                 if (_golluxFights.TryGetValue(map, out var emptyG) && here.Count > 0)
@@ -1171,26 +1243,57 @@ public sealed class MobWorld
             }
             if (here.Count == 0)
             {
-                if (_golluxFights.TryGetValue(map, out var savedG) && savedG.AllowReentry && room.LeftMs > 0)
+                if (isGollux)
                 {
-                    room.LeftMs = Math.Max(0, room.LeftMs - ms);
-                    if (room.LeftMs > 0) continue; // preserve Gollux room for out00 re-entry while stacks == 0
+                    ClearGolluxRoom();
                 }
-                _rooms.Remove(map);
-                _golluxFights.Remove(map);
-                _golluxJawAis.Remove(map);
-                _golluxEyeAis.Remove(map);
-                _golluxJewelAis.Remove(map);
-                _altarSummoned.Remove(map); // the next room may summon again
-                foreach (var drop in _drops.Live<GroundDrop>().Where(d => d.Map == map).ToList()) _drops.Remove(drop); // nobody is there to be told
+                else
+                {
+                    _rooms.Remove(map);
+                    _altarSummoned.Remove(map); // the next room may summon again
+                    foreach (var drop in _drops.Live<GroundDrop>().Where(d => d.Map == map).ToList()) _drops.Remove(drop); // nobody is there to be told
+                }
                 continue;
+            }
+            // Gollux heart-only staging: fight has not started until someone enters 863010600 (timer paused).
+            if (isGollux && !_golluxFights.ContainsKey(map)) continue;
+            if (!room.Started)
+            {
+                if (!RequireBossReady)
+                {
+                    room.Started = true;
+                }
+                else
+                {
+                    bool allReady = battleHere.Count > 0
+                        && battleHere.All(p => room.ReadyPlayers.Contains(p.id))
+                        && room.AwaitingCall.Count == 0;
+                    if (allReady)
+                    {
+                        room.Started = true;
+                    }
+                    else
+                    {
+                        if (battleHere.Count > 0)
+                        {
+                            room.ReadyWaitMs += ms;
+                            if (room.ReadyWaitMs >= BossRoomState.ReadyTimeoutMs)
+                                room.Started = true;
+                        }
+                        if (!room.Started) continue;
+                    }
+                }
             }
             int second = room.LeftMs / 1000;
             room.LeftMs = Math.Max(0, room.LeftMs - ms);
-            if (room.LeftMs / 1000 != second) Events.Raise(RoomState(map));
+            if (room.LeftMs / 1000 != second)
+            {
+                if (isGollux) RaiseGolluxRoomState(map, here);
+                else Events.Raise(RoomState(map));
+            }
             foreach (var p in here)
-                if (room.LeftMs == 0 || room.Deaths[p.id] == 0 && !Players.IsDead(p.id))
-                    Events.Raise(new BossLeaveEvent(map, p.id));
+                if (room.LeftMs == 0 || (room.Deaths.TryGetValue(p.id, out int d) && d == 0 && !Players.IsDead(p.id)))
+                    Events.Raise(new BossLeaveEvent(p.map, p.id));
         }
     }
 
@@ -2020,13 +2123,15 @@ public sealed class MobWorld
                     ClearGolluxVeilstones(g);
                     if (_rooms.TryGetValue(m.Map, out var room)) room.LeftMs = BossRoomState.ClearedMs;
                     Events.Raise(RoomState(m.Map));
-                    // P3 Jewel cleared: send players on 863010600 directly to the reward map 863010700.
-                    var recipients = _tickPlayers.Where(p => p.map == m.Map).Select(p => p.id)
-                        .Concat(Players.Snapshot().Where(p => p.map == m.Map).Select(p => p.id))
-                        .Distinct().ToList();
-                    if (recipients.Count == 0 && attacker >= 0) recipients.Add(attacker);
-                    foreach (int pid in recipients)
-                        Events.Raise(new BossLeaveEvent(m.Map, pid, GolluxData.RewardMap));
+                    // P3 Jewel cleared: send players in Heart/Head directly to the reward map 863010700 (using each player's current map).
+                    var recipients = _tickPlayers.Where(p => p.map is GolluxData.HeartMap or GolluxData.HeadMap)
+                        .Concat(Players.Snapshot().Where(p => p.map is GolluxData.HeartMap or GolluxData.HeadMap))
+                        .GroupBy(p => p.id)
+                        .Select(grp => (Id: grp.Key, Map: grp.First().map))
+                        .ToList();
+                    if (recipients.Count == 0 && attacker >= 0) recipients.Add((attacker, m.Map));
+                    foreach (var (pid, pmap) in recipients)
+                        Events.Raise(new BossLeaveEvent(pmap, pid, GolluxData.RewardMap));
                 }
                 return;
             }

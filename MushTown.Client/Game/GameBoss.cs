@@ -13,16 +13,14 @@ public partial class MushTownGame
 {
     internal const int AmonNpc = 2030010; // the battle map's NPC: talking to him opens the talk panel with the Leave row
     internal const int AdobisNpc = 2030008, ZakumLobbyMap = 211042300; // Adobis there opens the Boss Entry window
-    internal const int GolluxLobbyMap = 863010000, GolluxHeadMap = 863010600, GolluxRewardMap = 863010700;
+    internal const int GolluxLobbyMap = 863010000, GolluxHeartMap = 863010500, GolluxHeadMap = 863010600, GolluxRewardMap = 863010700;
     internal const int GolluxGuardianNpc = 9390120, GolluxHeartNpc = 9390126; // lobby NPCs opening Gollux's Boss Entry window
 
     private BossPartyData _bossParty = new();
     private BossRoom? _bossRoom; // the room of this session (null after a relog: the saved return map still knows the way back)
     private BossEnterWindow _bossEnterWindow = null!; // the lobby window Adobis opens
     private BossWindow _bossWindow = null!; // made in the game constructor; the HUD hands it the wheel
-    private MobWorld? _savedGolluxLocal; // preserved local Gollux instance across out00 exit/re-entry when stacks == 0
-    private int _golluxBlockedLeftMs;   // remaining ms of current 30m attempt blocking re-entry after leaving with stacks >= 1
-    private float _savedGolluxRestMs;   // fractional ms accumulator for ticking _savedGolluxLocal / _golluxBlockedLeftMs
+    private int _bossReadySentMap; // boss battle map id for which BossReady was already sent this entry
 
     internal BossPartyData BossParty => _bossParty;
     internal BossRoom? BossRoom => _bossRoom;
@@ -33,7 +31,13 @@ public partial class MushTownGame
     internal bool InBossField => IsBossMap(_mapSession.Id);
 
     private static bool IsBossBattleMap(int mapId) =>
-        ImplementedBoss.Any(b => b.BattleMap == mapId);
+        ImplementedBoss.Any(b => b.BattleMap == mapId) || mapId == GolluxHeadMap;
+
+    private static bool IsBossReadyMap(int mapId) =>
+        mapId != GolluxHeartMap && IsBossBattleMap(mapId);
+
+    internal static bool ShowScriptPortalArt(int mapId, string pn) =>
+        mapId == GolluxData.LobbyMap && pn == "in01";
 
     internal static bool IsBossBattleMap(MapInfo info, int mapId) =>
         info.BossMobId > 0 || IsBossBattleMap(mapId);
@@ -54,11 +58,11 @@ public partial class MushTownGame
 
     // The boss difficulties this game has implemented, as (family key, difficulty number, battle map): the Move page
     // lists only these families and difficulties, the detail (Level Requirement, Item Requirement) and
-    // the lobby entry use the first one. Today Zakum Chaos (280030000) and Gollux Hard (863010600); add a row here when another difficulty is implemented.
+    // the lobby entry use the first one. Today Zakum Chaos (280030000) and Gollux Hard (entry via heart 863010500); add a row here when another difficulty is implemented.
     private static readonly (int Family, int Difficulty, int BattleMap)[] ImplementedBoss =
     {
         (1, 3, 280030000),
-        (16, 2, GolluxHeadMap),
+        (16, 2, GolluxHeartMap),
     };
 
     internal static List<BossDifficulty> ImplementedDifficulties(BossFamily family) =>
@@ -120,89 +124,45 @@ public partial class MushTownGame
             grant = req.ItemId;
         }
         int mapId = BattleMap(family, difficulty)!.Value;
-        if (mapId == GolluxHeadMap && _golluxBlockedLeftMs > 0 && _savedGolluxLocal == null && _network.Client?.Connected != true)
-        {
-            LogEvent(GolluxData.ReentryBlockedText);
-            return false;
-        }
         _bossRoom = new BossRoom(family.Id, difficulty.Difficulty, mapId);
         TravelTo(mapId);
-        if (mapId == GolluxHeadMap && _savedGolluxLocal != null && _network.Client?.Connected != true)
-        {
-            var resumed = _savedGolluxLocal;
-            _savedGolluxLocal = null;
-            _mapSession.RestoreLocal(resumed);
-            var g = resumed.GolluxOf(GolluxHeadMap);
-            if (g != null)
-            {
-                ClearMobs();
-                foreach (var s in resumed.MobsOn(GolluxHeadMap)) ApplySpawnFull(s.Uid, s.Mob, s.X, s.Y, s.MaxHp, s.Hp, s.FacingRight, s.FirstAction, s.RegenElapsedMs);
-                ApplyBossState(resumed.StateFor(new BossStateEvent(GolluxHeadMap, g.BossMobId, g.Phase, Stacks: g.Stacks, PhaseLeftMs: g.P3LeftMs), 0));
-            }
-        }
         if (grant is { } item) Inventory.Add(chara, "etc", item, 1);
         SaveChara(); // the return map is on disk: leaving works after a relog
         return true;
     }
 
-    // Gollux out00 portal exit: preserves local room for re-entry if stacks == 0, blocks re-entry if stacks >= 1.
+    // Send BossReady once per battle map entry after preload ends, the black beat clears, and one real frame has rendered.
+    private void SendBossReadyIfDue()
+    {
+        if (_bossReadySentMap == _mapSession.Id) return;
+        if (_bossPreload.Active || _loadBeat != 0 || !_mapFrameDrawn) return;
+        if (!IsBossReadyMap(_mapSession.Id)) return;
+        _bossReadySentMap = _mapSession.Id;
+        if (_network.Client is { Connected: true }) _network.SendBossReady(_mapSession.Id);
+        else _mapSession.Local?.MarkBossReady(_mapSession.Id, 0);
+    }
+
+    // Gollux head left portal (out00):
+    //   stacks == 0 -> clears bomb and returns to heart transition map 863010500 inside the same room.
+    //   stacks >= 1 -> blocks player inside 863010600 out00 with a chat message (rule 5-A).
     internal void LeaveGolluxViaOut00()
     {
+        bool blocked = (_bossStacks >= GolluxData.BlockReentryStack && _bossStage is >= 1 and <= 3)
+            || (_mapSession.Local?.GolluxOf(GolluxHeadMap) is { AllowReentry: false, Phase: >= 1 and <= 3 });
+        if (blocked)
+        {
+            _mover.OnTravel();
+            ReseedPortalState();
+            LogEvent(GolluxData.Out00BlockedText);
+            return;
+        }
         if (_golluxBombLeftMs > 0f)
         {
             _golluxBombLeftMs = 0f;
             _combat.Fighter.SetStatus(PlayerStatus.Reverse, 0);
         }
-        if (_mapSession.Local is { } local && local.GolluxOf(GolluxHeadMap) is { } g)
-        {
-            local.ClearGolluxBomb(0, GolluxHeadMap);
-            if (g.AllowReentry)
-            {
-                _savedGolluxLocal = local;
-                _golluxBlockedLeftMs = 0;
-            }
-            else if (g.Phase is >= 1 and <= 3)
-            {
-                _savedGolluxLocal = null;
-                _golluxBlockedLeftMs = local.RoomLeftMs(GolluxHeadMap);
-                LogEvent(GolluxData.ReentryBlockedText);
-            }
-        }
-        LeaveBossRoom();
-    }
-
-    // Keep preserved local Gollux room clocks (30m & P3 90s) and re-entry block expiry ticking while the player is outside.
-    private void TickSavedGollux(float dtMs)
-    {
-        if (_savedGolluxLocal == null && _golluxBlockedLeftMs <= 0) return;
-        _savedGolluxRestMs += dtMs;
-        int ms = (int)_savedGolluxRestMs;
-        if (ms <= 0) return;
-        _savedGolluxRestMs -= ms;
-        if (_savedGolluxLocal != null)
-        {
-            _savedGolluxLocal.Tick(ms, new());
-            _savedGolluxLocal.DiscardChangeQueues();
-            if (_savedGolluxLocal.GolluxOf(GolluxHeadMap) is not { Phase: >= 1 and <= 3 } || _savedGolluxLocal.RoomLeftMs(GolluxHeadMap) <= 0)
-            {
-                _savedGolluxLocal = null;
-                LogEvent("Gollux challenge failed (time expired).");
-            }
-        }
-        else if (_golluxBlockedLeftMs > 0)
-        {
-            _golluxBlockedLeftMs = Math.Max(0, _golluxBlockedLeftMs - ms);
-        }
-    }
-
-    // Reset local Gollux re-entry block (new session / explicit lobby reset / tests).
-    internal void ResetGolluxReentry()
-    {
-        _savedGolluxLocal = null;
-        _golluxBlockedLeftMs = 0;
-        _savedGolluxRestMs = 0;
-        if (_golluxBombLeftMs > 0f) _combat.Fighter.SetStatus(PlayerStatus.Reverse, 0);
-        _golluxBombLeftMs = 0f;
+        _mapSession.Local?.ClearGolluxBomb(0, GolluxHeadMap);
+        SwitchMap(GolluxHeartMap, "sp");
     }
 
     private string? _golluxShotLabel; // optional dark-backed caption for T-20261223102907 P1 attack shots
@@ -455,11 +415,18 @@ public partial class MushTownGame
         _network.SendBossJoin(call.Room); // before the next State, which is the first one on the room's map
     }
 
-    // Boss battle map exit (Leave row): the battle map's official returnMap (or forcedReturn when returnMap points to itself, e.g. Gollux head 863010600 -> 863010000)
+    // Boss battle map exit (Leave row): the battle map's official returnMap (or forcedReturn when returnMap points to itself, e.g. Gollux heart/head -> 863010000)
     // is the lobby; the return map of the trip stays until the lobby's return portal takes the player home.
+    // Leaving a Gollux room clears Veilstone stacks/room state immediately so the lobby and next attempt start at 0.
     internal void LeaveBossRoom()
     {
+        if (_mapSession.Id is GolluxHeartMap or GolluxHeadMap)
+            _mapSession.Local?.ClearGolluxRoom();
         _bossRoom = null;
+        _bossStacks = 0;
+        _bossPhaseLeftMs = 0;
+        _bossFlags = 0;
+        _golluxBombLeftMs = 0f;
         _talkNpc = 0; _talkQuest = 0; _talkReward = 0; _talkPage = 0;
         TravelTo(BossLobbyTarget(_mapSession.Map.Info, _mapSession.Id));
         SaveChara();

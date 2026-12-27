@@ -8,10 +8,11 @@ namespace MushTown.Server;
 // players only, so two rooms of one map do not see each other.
 public sealed partial class GameServer
 {
+    private const long Out00NoticeThrottleMs = 2000;
     private int _roomNumber;
-    private readonly Dictionary<int, MobWorld> _golluxRooms = new(); // partyId (or -playerId when solo) -> live Gollux room for out00 re-entry
-    private readonly Dictionary<int, int> _golluxBlockedLeftMs = new(); // partyId (or -playerId) -> remaining ms of 30m attempt blocking re-entry after leaving with stacks >= 1
+    private readonly Dictionary<int, MobWorld> _golluxRooms = new(); // partyId (or -playerId when solo) -> live Gollux room (shared by 863010500 heart and 863010600 head)
     private readonly Dictionary<int, MobWorld> _golluxRewardRooms = new(); // partyId (or -playerId) -> isolated reward map 863010700 instance
+    private readonly Dictionary<int, long> _golluxOut00NoticeAt = new(); // playerId -> last TickCount64 we sent Out00BlockedText
 
     private int GolluxKey(int playerId)
     {
@@ -19,11 +20,30 @@ public sealed partial class GameServer
         return party != 0 ? party : -playerId;
     }
 
+    private void SendOut00BlockedNotice(Client client, int playerId)
+    {
+        long now = Environment.TickCount64;
+        if (_golluxOut00NoticeAt.TryGetValue(playerId, out long last) && now - last < Out00NoticeThrottleMs)
+            return;
+        _golluxOut00NoticeAt[playerId] = now;
+        Send(client, Net.Encode(Net.Chat, w => { w.Write(""); w.Write(GolluxData.Out00BlockedText); }));
+    }
+
+    private bool IsGolluxRoomActive(MobWorld world) =>
+        _clients.Values.Any(c => c.World == world)
+        && world.GolluxOf(GolluxData.HeadMap) is not ({ Cleared: true } or { Failed: true });
+
     // The world a player is in.
     private MobWorld WorldOf(int id) => _clients.TryGetValue(id, out var c) ? c.World : _mobs;
 
-    // The world of all other maps, every room that somebody is in, and any preserved empty Gollux rooms (so 30m / P3 90s clocks keep ticking).
+    // The world of all other maps and every room that somebody is in.
     private IEnumerable<MobWorld> Worlds() => _clients.Values.Select(c => c.World).Concat(_golluxRooms.Values).Concat(_golluxRewardRooms.Values).Prepend(_mobs).Distinct();
+
+    private void DropAwaitingFromAllWorlds(int playerId, MobWorld? except = null)
+    {
+        foreach (var world in Worlds().ToList())
+            if (world != except) world.DropAwaitingPlayer(playerId);
+    }
 
     internal void RecordGolluxRewardExit(int playerId, MobWorld from, int map)
     {
@@ -36,36 +56,22 @@ public sealed partial class GameServer
         }
     }
 
-    internal void RecordGolluxExit(int playerId, MobWorld from, int map)
+    // Remove empty or finished Gollux rooms immediately (no 30m lobby lockout).
+    internal void PruneGolluxRooms()
     {
-        if (map != GolluxData.HeadMap) return;
-        var gf = from.GolluxOf(map);
-        if (gf is not { Phase: >= 1 and <= 3 } || gf.AllowReentry) return;
-        int left = from.RoomLeftMs(map);
-        if (left > 0) _golluxBlockedLeftMs[GolluxKey(playerId)] = left;
-    }
-
-    internal void PruneGolluxRooms(int elapsedMs)
-    {
-        foreach (int key in _golluxBlockedLeftMs.Keys.ToList())
-        {
-            int left = _golluxBlockedLeftMs[key] - elapsedMs;
-            if (left <= 0) _golluxBlockedLeftMs.Remove(key);
-            else _golluxBlockedLeftMs[key] = left;
-        }
         foreach (var (key, world) in _golluxRooms.ToList())
         {
+            bool occupied = _clients.Values.Any(c => c.World == world);
+            if (!occupied)
+            {
+                world.ClearGolluxRoom();
+                if (_golluxRooms.TryGetValue(key, out var cur) && cur == world)
+                    _golluxRooms.Remove(key);
+                continue;
+            }
             var gf = world.GolluxOf(GolluxData.HeadMap);
-            int left = world.RoomLeftMs(GolluxData.HeadMap);
-            if (gf != null && (gf.Cleared || gf.Failed))
-            {
-                _golluxBlockedLeftMs.Remove(key);
+            if (gf != null && (gf.Cleared || gf.Failed) && _golluxRooms.TryGetValue(key, out var done) && done == world)
                 _golluxRooms.Remove(key);
-            }
-            else if (gf == null || gf.Phase is < 1 or > 3 || left <= 0)
-            {
-                _golluxRooms.Remove(key);
-            }
         }
     }
 
@@ -77,49 +83,51 @@ public sealed partial class GameServer
 
     // The world of the map a player comes to. On a boss battle map: the room he was called into while somebody is in it, else a new one (a called member gets it under the
     // same number, so the others called with him still meet him there). Opened: he made a room of his own, not called, so his party is to be called.
-    // Blocked: Gollux re-entry refused (player left with stacks >= 1 during this attempt's 30m window). Caller holds _mobLock.
-    private (MobWorld World, bool Opened, bool Blocked) WorldFor(Client client, int clientId, int map)
+    // Gollux heart (863010500) and head (863010600) share one MobWorld instance; moving between them never recreates the room or re-calls the party.
+    private (MobWorld World, bool Opened) WorldFor(Client client, int clientId, int map)
     {
         int? joined = client.Joined;
         client.Joined = null;
         if (map == GolluxData.RewardMap)
         {
             int rkey = GolluxKey(clientId);
-            _golluxRooms.Remove(rkey);
-            _golluxBlockedLeftMs.Remove(rkey);
+            if (_golluxRooms.TryGetValue(rkey, out var rw) && rw == client.World)
+                _golluxRooms.Remove(rkey);
             if (!_golluxRewardRooms.TryGetValue(rkey, out var rewardWorld))
             {
                 rewardWorld = _mobs.NewRoom(++_roomNumber);
                 rewardWorld.EnterMap(map);
                 _golluxRewardRooms[rkey] = rewardWorld;
             }
-            return (rewardWorld, false, false); // reward map never triggers CallParty (players transition via BossLeaveEvent)
+            return (rewardWorld, false); // reward map never triggers CallParty (players transition via BossLeaveEvent)
         }
-        if (!_mobs.IsBossBattleMap(map)) return (_mobs, false, false);
-        if (map == GolluxData.HeadMap && joined == null)
+        if (!_mobs.IsBossBattleMap(map)) return (_mobs, false);
+        if (map is GolluxData.HeartMap or GolluxData.HeadMap)
         {
             int key = GolluxKey(clientId);
-            if (_golluxRooms.TryGetValue(key, out var existing))
+            // Already inside a Gollux room (Heart <-> Head): ALWAYS keep the exact same instance, never cross into another room.
+            if (joined == null && client.World != _mobs && client.World.IsGolluxRoom)
+                return (client.World, false);
+            if (joined is { } joinNum)
             {
-                var gf = existing.GolluxOf(map);
-                if (gf != null && gf.Phase is >= 1 and <= 3)
-                {
-                    if (gf.AllowReentry) return (existing, false, false); // resume same instance (stacks == 0)
-                    return (client.World, false, true);
-                }
-                _golluxRooms.Remove(key);
+                var found = Worlds().FirstOrDefault(w => w.Number == joinNum) ?? _mobs.NewRoom(joinNum);
+                found.IsGolluxRoom = true;
+                if (!_golluxRooms.TryGetValue(key, out var curJoin) || !IsGolluxRoomActive(curJoin))
+                    _golluxRooms[key] = found;
+                return (found, false);
             }
-            if (_golluxBlockedLeftMs.TryGetValue(key, out int blockedLeft) && blockedLeft > 0)
-                return (client.World, false, true);
             var created = _mobs.NewRoom(++_roomNumber);
-            _golluxRooms[key] = created;
-            return (created, true, false);
+            created.IsGolluxRoom = true;
+            if (!_golluxRooms.TryGetValue(key, out var active) || !IsGolluxRoomActive(active))
+                _golluxRooms[key] = created;
+            return (created, true);
         }
-        if (joined is not { } number) return (_mobs.NewRoom(++_roomNumber), true, false);
-        return (Worlds().FirstOrDefault(w => w.Number == number) ?? _mobs.NewRoom(number), false, false);
+        if (joined is not { } number) return (_mobs.NewRoom(++_roomNumber), true);
+        return (Worlds().FirstOrDefault(w => w.Number == number) ?? _mobs.NewRoom(number), false);
     }
 
     // The leader of a party made a new room: every member who stands on the map he came from is told to go in with him. Caller holds _mobLock.
+    // Do NOT add members to AwaitingCall here: a member who declines (e.g. full ETC bag) sends no BossJoin and must not stall the team 15s.
     private void CallParty(int id, int fromMap, int map, int room)
     {
         var (party, members) = _party.PartyAndMembers(id);
@@ -131,8 +139,31 @@ public sealed partial class GameServer
     }
 
     // A called member goes: his next State, on the room's map, puts him into it (see WorldFor: the room may be empty by then).
+    // Register AwaitingCall only once the member actually accepts the call via BossJoin and is not already inside the room.
     private void OnBossJoin(int id, int room)
     {
-        lock (_mobLock) _clients[id].Joined = room;
+        lock (_mobLock)
+        {
+            var client = _clients[id];
+            client.Joined = room;
+            if (Worlds().FirstOrDefault(w => w.Number == room) is { } target)
+            {
+                bool alreadyInRoom = client.World == target
+                    && _mobs.Players.TryGetPos(id, out var pos)
+                    && target.HasRoomMap(pos.map);
+                if (!alreadyInRoom)
+                    target.ExpectBossCallInRoom(id);
+            }
+        }
+    }
+
+    // A client rendered the first real frame of a boss battle map (after preload).
+    private void OnBossReady(int id, int map)
+    {
+        lock (_mobLock)
+        {
+            if (!_mobs.Players.TryGetPos(id, out var pos) || pos.map != map) return;
+            WorldOf(id).MarkBossReady(map, id);
+        }
     }
 }

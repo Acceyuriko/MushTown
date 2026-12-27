@@ -3137,6 +3137,8 @@ public sealed class ZakumBossFightTests
         var there = WaitTake(a);
         while (there.Gone || there.Id != b.PlayerId || there.Map != Battle) there = WaitTake(a);
         while (b.TryTake(out _)) { } // what b heard in town
+        a.SendBossReady(Battle);
+        b.SendBossReady(Battle);
     }
 
     // The world the server has this player in (his boss room on a battle map). Read it once the server has his State.

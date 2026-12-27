@@ -558,6 +558,7 @@ public partial class MushTownGame
     // and runs on from there, ending at the idle as usual.
     private void ApplySpawnFull(int uid, int mob, float x, float y, long maxHp, long hp, bool facingRight, string firstAction, int regenElapsedMs)
     {
+        if (_mobs.Remove(uid, out var old)) _world.RemoveChild(old.Owner);
         var o = new GameObject();
         var art = o.Add(new MobArt { Mob = mob, Data = LoadMob(mob), X = x, Y = y, ToX = x, ToY = y, Hp = hp, MaxHp = maxHp, FacingRight = facingRight });
         if (art.Data.Spine != null)
@@ -609,11 +610,14 @@ public partial class MushTownGame
         if (e.Map != _mapSession.Id) return;
         if (!trustEvent && _mapSession.Local is { } local) e = local.StateFor(e, 0); // a local world's events are not made for one player
         _bossRoomNumbers = (e.LeftMs, e.Deaths);
-        _bossStageMob = e.MobId;
-        _bossStage = e.Stage;
         _bossStacks = e.Stacks;
         _bossPhaseLeftMs = e.PhaseLeftMs;
         _bossFlags = e.BossFlags;
+        if (e.Map != GolluxData.HeartMap)
+        {
+            _bossStageMob = e.MobId;
+            _bossStage = e.Stage;
+        }
         if (e.Map == GolluxData.HeadMap)
         {
             _mapSession.SetGolluxPhase(e.Stage);
@@ -953,6 +957,9 @@ public partial class MushTownGame
         DropNumbers();
         DropFx();
         _mapSession.EnterLocalMap();
+        if (_mapSession.Id == GolluxData.HeadMap && _mapSession.Local!.JoinRoom(_mapSession.Id, 0) != null
+            && _mapSession.Local.GolluxOf(GolluxData.HeadMap) is { } gf)
+            ApplyBossState(_mapSession.Local.StateFor(new BossStateEvent(_mapSession.Id, gf.BossMobId, gf.Phase, Stacks: gf.Stacks, PhaseLeftMs: gf.P3LeftMs), 0));
         foreach (var s in _mapSession.Local!.MobsOn(_mapSession.Id))
             ApplySpawnFull(s.Uid, s.Mob, s.X, s.Y, s.MaxHp, s.Hp, s.FacingRight, s.FirstAction, s.RegenElapsedMs);
         foreach (var d in _mapSession.Local!.DropsOn(_mapSession.Id))

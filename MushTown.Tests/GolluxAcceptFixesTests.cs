@@ -59,9 +59,10 @@ public sealed class GolluxAcceptFixesTests
     }
 
     [TestMethod]
-    public void MobWorld_TickRooms_EmptyRoomDoesNotStopZakumFight()
+    public void MobWorld_TickRooms_HeartKeepsRoomAlive_LeavingBothClearsRoom()
     {
         using var assets = new TempAssets();
+        assets.AddMap(GolluxData.HeartMap);
         assets.AddMap(GolluxData.HeadMap, bossMobId: GolluxData.P1JawMob);
         assets.AddMob(GolluxData.P1JawMob, 75_000_000_000L, def: 1.5);
         assets.AddMob(GolluxData.P2EyesMob, 75_000_000_000L, def: 1.5);
@@ -72,11 +73,15 @@ public sealed class GolluxAcceptFixesTests
         world.EnterMap(GolluxData.HeadMap);
         world.JoinRoom(GolluxData.HeadMap, 1);
 
-        // Empty tick with 0 stacks preserves room and never triggers empty-All failure.
-        world.Tick(16, new List<(int id, int map, float x, float y)>());
+        // Stepping back to Heart keeps the room alive without failing.
+        world.Tick(16, new List<(int id, int map, float x, float y)> { (1, GolluxData.HeartMap, 214, 220) });
         var g = world.GolluxOf(GolluxData.HeadMap);
         Assert.IsNotNull(g);
         Assert.IsFalse(g!.Failed);
         Assert.AreEqual(1, g.Phase);
+
+        // Leaving both Heart and Head destroys the room cleanly.
+        world.Tick(16, new List<(int id, int map, float x, float y)>());
+        Assert.IsNull(world.GolluxOf(GolluxData.HeadMap));
     }
 }

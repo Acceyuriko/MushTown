@@ -31,7 +31,7 @@ public static partial class Export
         var etc = WzRoot.LoadCategory(ExporterPaths.DataDir, "Etc");
         var saved = new HashSet<string>();
         var maps = new Dictionary<int, MapData>();
-        foreach (int mapId in new[] { 863010000, 863010600, 863010700 })
+        foreach (int mapId in new[] { 863010000, 863010500, 863010600, 863010700 })
         {
             var map = ExportMap(baseRoot, mapId, outDir, saved);
             if (map == null) return false;

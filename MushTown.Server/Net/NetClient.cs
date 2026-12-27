@@ -343,6 +343,13 @@ public sealed class NetClient : IDisposable
         SendFrame(Net.Encode(Net.BossJoin, w => w.Write(room)));
     }
 
+    // First real frame of a boss battle map has rendered (stops waiting for preload / upload).
+    public void SendBossReady(int map)
+    {
+        if (!Connected) return;
+        SendFrame(Net.Encode(Net.BossReady, w => w.Write(map)));
+    }
+
     // One party chat line: the server relays it to the party only.
     public void SendPartyChat(string text)
     {

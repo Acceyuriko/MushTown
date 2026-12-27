@@ -41,6 +41,7 @@ public partial class MushTownGame : Game
     private BossSpineAnimator? _bossSpineAnimator;
     private long _mapLoadAt;
     private bool _mapFirstFrameLogged;
+    private bool _mapFrameDrawn; // true once Draw() actually renders a non-preload, non-black frame of the current map
     private double _mapSpineStartMs;
     private readonly Dictionary<(int skin, string action), CharaData> _charas = new();
     private readonly Dictionary<(string img, string action), CharaData> _gear = new();
@@ -421,6 +422,7 @@ public partial class MushTownGame : Game
         _mapSpines?.Dispose();
         _mapSpines = null;
         _mapFirstFrameLogged = false;
+        _mapFrameDrawn = false;
         // the minimap window is sized by this map and shows its mark: rebuild it
         _minimap.Dirty = true;
         EndTalkAndCheckNpcs(); // NPCs are static per map (talk ends with the map)
@@ -761,7 +763,7 @@ public partial class MushTownGame : Game
         // never reach Update): the world steps every frame and we apply its
         // events like net ones.
         TickLocalWorld(dtMs, withPlayer: true);
-        TickSavedGollux(dtMs);
+        SendBossReadyIfDue();
         if (_bossLeaveDue) LeaveBossBattle(); // after the net's and the local world's events: a map change must not happen in the middle of them
         SyncCharaPlate();
     }
@@ -805,9 +807,16 @@ public partial class MushTownGame : Game
                 ReseedPortalState();
                 ShowWindow(HotkeyAction.BossEnter); // official lobby script portal in01 (testGotoBigBoss) opens Boss Entry
             }
-            else if (_mapSession.Id == GolluxData.HeadMap && travel.Tm == GolluxData.LobbyMap)
+            else if (_mapSession.Id == GolluxData.HeadMap && travel.Tm == GolluxData.HeartMap)
             {
                 LeaveGolluxViaOut00();
+            }
+            else if (_mapSession.Id == GolluxData.HeartMap && travel.Tm == GolluxData.LobbyMap)
+            {
+                _mapSession.Local?.ClearGolluxRoom();
+                _bossRoom = null;
+                SwitchMap(travel.Tm, travel.Tn);
+                SaveChara();
             }
             else SwitchMap(travel.Tm, travel.Tn);
         }
@@ -877,6 +886,8 @@ public partial class MushTownGame : Game
         _combat.Fighter.PotionLeftMs = 0; // leaving the map lifts its potion cooldown at once
         _bossStacks = 0;
         _bossPhaseLeftMs = 0;
+        _bossReadySentMap = 0;
+        _mapFrameDrawn = false;
         _mover.PortalAllowed = p => _mapSession.Id != GolluxData.HeadMap || GolluxData.PortalEnabledForPhase(p.Pn, _bossStage);
         _mover.ScriptPortal = p => mapId == GolluxData.LobbyMap && p.Pn == "in01";
         RememberBossTrip(mapId); // before the data swaps: it reads the map the player came from
@@ -925,6 +936,8 @@ public partial class MushTownGame : Game
             Console.WriteLine($"map first frame {_mapSession.Id}: {Stopwatch.GetElapsedTime(_mapLoadAt).TotalMilliseconds:F1} ms since LoadMapData");
         }
 
+        if (_screen == Screen.Game && _bossSpine == null && !_bossPreload.Active && _loadBeat == 0)
+            _mapFrameDrawn = true;
         if (_shot.Path == null)
         {
             if (_screen == Screen.Game) _gameFrameDrawn = true; // the deferred track may play now: one world frame is drawn

@@ -24,6 +24,7 @@ public sealed partial class GameServer : IDisposable
         public readonly object SendLock = new();
         public required MobWorld World; // the world he is in (GameServerRooms); set under _mobLock
         public int? Joined; // the number of the room he was called into and said he goes to, until his State is there
+        public bool ResyncMobs; // true after server forces client back to HeadMap on a 1-frame out00 race
     }
 
     private readonly Action<string> _log;
@@ -51,6 +52,7 @@ public sealed partial class GameServer : IDisposable
         _settingsPath = Path.Combine(Path.GetDirectoryName(assetsDir)!, "data", "settings.json");
         _mobs = new MobWorld(assetsDir, GameSettings.Load(_settingsPath).Rates);
         _mobs.FinalRatio = finalRatio;
+        _mobs.RequireBossReady = true;
         _savedRates = _mobs.Rates;
         LoadQuestDefs(assetsDir);
     }
@@ -126,7 +128,7 @@ public sealed partial class GameServer : IDisposable
                     roomClock += roomMs;
                     foreach (var world in Worlds().ToList())
                         TickWorld(world, all.Where(p => WorldOf(p.id) == world).ToList(), roomMs);
-                    PruneGolluxRooms(roomMs);
+                    PruneGolluxRooms();
                 }
                 double workMs = clock.Elapsed.TotalMilliseconds - startMs; // the wait for the mob lock, the step and the sends
                 rounds++;
@@ -259,11 +261,13 @@ public sealed partial class GameServer : IDisposable
             var world = client.World;
             if (_mobs.Players.TryGetPos(id, out var lastPos))
             {
-                RecordGolluxExit(id, world, lastPos.map);
                 RecordGolluxRewardExit(id, world, lastPos.map);
                 if (lastPos.map == GolluxData.HeadMap) world.ClearGolluxBomb(id, lastPos.map);
             }
+            DropAwaitingFromAllWorlds(id);
             _clients.TryRemove(id, out _);
+            _golluxOut00NoticeAt.Remove(id);
+            PruneGolluxRooms();
             world.CancelBalls(id);
             world.CancelDoTs(id);
             world.CancelSummons(id);
@@ -296,6 +300,7 @@ public sealed partial class GameServer : IDisposable
         lock (_mobLock)
         {
             var world = WorldOf(id);
+            DropAwaitingFromAllWorlds(id);
             _mobs.Players.SetAway(id, true);
             world.CancelBalls(id); // a cash-shop entry leaves the map (it counts as leaving): its balls, DoTs and zones go
             world.CancelDoTs(id);
@@ -366,6 +371,11 @@ public sealed partial class GameServer : IDisposable
         if (payload[0] == Net.BossJoin && payload.Length == 5)
         {
             OnBossJoin(id, BitConverter.ToInt32(payload, 1));
+            return;
+        }
+        if (payload[0] == Net.BossReady && payload.Length == 5)
+        {
+            OnBossReady(id, BitConverter.ToInt32(payload, 1));
             return;
         }
         if (payload[0] == Net.CashShop && payload.Length == 1)
@@ -449,19 +459,27 @@ public sealed partial class GameServer : IDisposable
             bool first = !_mobs.Players.TryGetPos(id, out var old);
             bool switched = !first && old.map != map;
             var from = client.World;
-            var (to, opened, blocked) = first || switched ? WorldFor(client, id, map) : (from, false, false);
-            if (blocked)
+            // Enforce rule 5-A: >=1 Veilstone stack seals 863010600 out00 -> cannot return to heart 863010500.
+            // Pull client back to HeadMap out00 (next State(Head) triggers resync with full BossStateEvent) and throttle chat notice (2s per player).
+            if (switched && old.map == GolluxData.HeadMap && map == GolluxData.HeartMap
+                && from.GolluxOf(GolluxData.HeadMap) is { AllowReentry: false, Phase: >= 1 and <= 3 })
             {
-                Send(client, Net.Frame(new BossLeaveEvent(map, id)));
-                Send(client, Net.Encode(Net.Chat, w => { w.Write(""); w.Write(GolluxData.ReentryBlockedText); }));
+                client.ResyncMobs = true;
+                Send(client, Net.Frame(new BossLeaveEvent(old.map, id, TargetMap: GolluxData.HeadMap)));
+                SendOut00BlockedNotice(client, id);
                 return;
             }
+            var (to, opened) = first || switched ? WorldFor(client, id, map) : (from, false);
+            bool resync = client.ResyncMobs && map == GolluxData.HeadMap;
+            if (resync) client.ResyncMobs = false;
             _mobs.Players.SetPos(id, map, x, y, facing);
             _mobs.Players.SetInvincible(id, (payload[19] & Net.StateInvincible) != 0);
             _mobs.Players.SetProne(id, payload[17] == Net.ActProne);
             if (switched)
             {
-                RecordGolluxExit(id, from, old.map);
+                // Entering Gollux Heart completes a BossCall(Heart) response; clear AwaitingCall across all rooms (incl. this one)
+                // so a member lingering in Heart never stalls the leader in Head for 15s.
+                DropAwaitingFromAllWorlds(id, except: map == GolluxData.HeartMap ? null : to);
                 RecordGolluxRewardExit(id, from, old.map);
                 if (old.map == GolluxData.HeadMap) from.ClearGolluxBomb(id, old.map);
                 from.CancelBalls(id); // the balls it threw on the old map do not land
@@ -473,7 +491,8 @@ public sealed partial class GameServer : IDisposable
                 ToWorld(from, Net.Encode(Net.Leave, w => w.Write(id)));
             }
             client.World = to;
-            if (first || switched)
+            if (switched && to != from) PruneGolluxRooms();
+            if (first || switched || resync)
             {
                 PushMobs(id, map);
                 SyncAppearances(id, map);
@@ -525,10 +544,13 @@ public sealed partial class GameServer : IDisposable
             if (world.JoinRoom(map, id) != null) // a boss battle map: the newcomer is told its time and his deaths
             {
                 var fight = world.FightOf(map); // a fight already running: he also sees the body's phase (and whether its platforms stand)
-                var gollux = world.GolluxOf(map);
-                int bossMob = gollux?.BossMobId ?? fight?.MobId ?? 0;
-                int stage = gollux?.Phase ?? fight?.Stage ?? 0;
-                Send(client, Net.Frame(world.StateFor(new BossStateEvent(map, bossMob, stage), id)));
+                var gollux = world.GolluxOf(GolluxData.HeadMap);
+                if (map != GolluxData.HeartMap || gollux != null)
+                {
+                    int bossMob = gollux?.BossMobId ?? fight?.MobId ?? 0;
+                    int stage = gollux?.Phase ?? fight?.Stage ?? 0;
+                    Send(client, Net.Frame(world.StateFor(new BossStateEvent(map, bossMob, stage), id)));
+                }
                 if (fight != null) Send(client, Net.Frame(new BossPlatformsEvent(map, fight.PlatformsUp)));
             }
         }

@@ -8,6 +8,7 @@ namespace MushTown.Tests;
 public sealed class GolluxRoomTests
 {
     private const int Lobby = 863010000;
+    private const int Heart = 863010500;
     private const int Head = 863010600;
     private const BindingFlags Priv = BindingFlags.Instance | BindingFlags.NonPublic;
 
@@ -25,24 +26,34 @@ public sealed class GolluxRoomTests
         return check();
     }
 
-    [TestMethod]
-    public void GolluxHead_IsBossBattleMap_WithoutZakumTimer_AndOpensSeparateRooms()
+    private static void AddGolluxAssets(TempAssets assets)
     {
-        using var assets = new TempAssets();
         assets.AddMap(Lobby);
+        assets.AddMap(Heart);
         assets.AddMap(Head, bossMobId: GolluxData.P1JawMob);
         assets.AddMob(GolluxData.P1JawMob, 75_000_000_000L, def: 1.5);
         assets.AddMob(GolluxData.P2EyesMob, 75_000_000_000L, def: 1.5);
         assets.AddMob(GolluxData.P3JewelMob, 15_000_000_000L, def: 1.5);
         assets.AddMob(GolluxData.VeilstoneHardMob, 2_510_000L, def: 0.2, speed: 20);
+    }
+
+    [TestMethod]
+    public void GolluxHeartAndHead_AreBossBattleMaps_ShareOneRoom_AndDoNotStartInHeart()
+    {
+        using var assets = new TempAssets();
+        AddGolluxAssets(assets);
 
         var world = new MobWorld(assets.Dir);
         Assert.IsFalse(world.IsBossBattleMap(Lobby));
+        Assert.IsTrue(world.IsBossBattleMap(Heart));
         Assert.IsTrue(world.IsBossBattleMap(Head));
-        var room = world.JoinRoom(Head, 1);
-        Assert.IsNotNull(room, "BossMobId=9390600 opens 30-minute Gollux BossRoomState");
+        var room = world.JoinRoom(Heart, 1);
+        Assert.IsNotNull(room, "Heart opens shared 30-minute Gollux BossRoomState");
         Assert.AreEqual(GolluxData.TotalTimeLimitMs, room!.LeftMs);
         Assert.AreEqual(5, room.Deaths[1]);
+        Assert.IsNull(world.GolluxOf(Head), "entering Heart must not spawn boss yet");
+        world.Tick(5_000, new() { (1, Heart, 0, 0) });
+        Assert.AreEqual(GolluxData.TotalTimeLimitMs, room.LeftMs, "clock must stay paused while only in Heart");
         Assert.IsFalse(world.TryAltarSacrifice(Head, 0, 0, "etc", ItemData.EyeOfFire, 1), "Zakum altar must never fire on Gollux");
 
         using var server = new GameServer(_ => { }, assets.Dir, 0);
@@ -53,24 +64,20 @@ public sealed class GolluxRoomTests
         b.Connect("127.0.0.1", server.Port);
         Assert.IsTrue(WaitFor(() => a.PlayerId > 0 && b.PlayerId > 0));
 
-        a.SendState(Head, 0, 0, Net.ActStand, 0, false);
-        b.SendState(Head, 0, 0, Net.ActStand, 0, false);
+        a.SendState(Heart, 0, 0, Net.ActStand, 0, false);
+        b.SendState(Heart, 0, 0, Net.ActStand, 0, false);
 
         var globalWorld = (MobWorld)typeof(GameServer).GetField("_mobs", Priv)!.GetValue(server)!;
         Assert.IsTrue(WaitFor(() => RoomOf(server, a) != globalWorld && RoomOf(server, b) != globalWorld));
-        Assert.AreNotSame(RoomOf(server, a), RoomOf(server, b), "each independent entry to 863010600 gets its own room");
+        Assert.AreNotSame(RoomOf(server, a), RoomOf(server, b), "each independent entry to Heart gets its own room");
+        Assert.IsNull(RoomOf(server, a).GolluxOf(Head), "Heart entry must not start fight on server");
     }
 
     [TestMethod]
-    public void GolluxOut00_ZeroStackResumes_OneStackBlocksSoloAfterLeavingAndExpires()
+    public void GolluxOut00_ZeroStackBackToHeart_OneStackBlocksHeadToHeart_ExitToLobbyClearsStacksAndNoLock()
     {
         using var assets = new TempAssets();
-        assets.AddMap(Lobby);
-        assets.AddMap(Head, bossMobId: GolluxData.P1JawMob);
-        assets.AddMob(GolluxData.P1JawMob, 75_000_000_000L, def: 1.5);
-        assets.AddMob(GolluxData.P2EyesMob, 75_000_000_000L, def: 1.5);
-        assets.AddMob(GolluxData.P3JewelMob, 15_000_000_000L, def: 1.5);
-        assets.AddMob(GolluxData.VeilstoneHardMob, 2_510_000L, def: 0.2, speed: 20);
+        AddGolluxAssets(assets);
 
         using var server = new GameServer(_ => { }, assets.Dir, 0);
         server.Start();
@@ -79,43 +86,315 @@ public sealed class GolluxRoomTests
         Assert.IsTrue(WaitFor(() => a.PlayerId > 0));
 
         var globalWorld = (MobWorld)typeof(GameServer).GetField("_mobs", Priv)!.GetValue(server)!;
-        a.SendState(Head, 0, 0, Net.ActStand, 0, false);
+        a.SendState(Heart, 0, 0, Net.ActStand, 0, false);
         Assert.IsTrue(WaitFor(() => RoomOf(server, a) != globalWorld));
         var room1 = RoomOf(server, a);
+        Assert.IsNull(room1.GolluxOf(Head));
+
+        // Heart -> Head keeps the exact same room instance and spawns P1.
+        a.SendState(Head, 0, 0, Net.ActStand, 0, false);
         Assert.IsTrue(WaitFor(() => room1.GolluxOf(Head) != null));
+        Assert.AreSame(room1, RoomOf(server, a));
+        a.SendBossReady(Head);
+        Assert.IsTrue(WaitFor(() => room1.JoinRoom(Head, a.PlayerId)!.Started));
 
-        // Leave to lobby with 0 stacks -> re-enter resumes exact same instance.
-        a.SendState(Lobby, 0, 0, Net.ActStand, 0, false);
-        Assert.IsTrue(WaitFor(() => RoomOf(server, a) == globalWorld));
+        // 0 stacks: Head -> Heart allowed (same room preserved), Heart -> Head resumes same fight.
+        var g1 = room1.GolluxOf(Head)!;
+        a.SendState(Heart, 0, 0, Net.ActStand, 0, false);
+        Assert.IsTrue(WaitFor(() => room1.Players.TryGetPos(a.PlayerId, out var p) && p.map == Heart));
+        Assert.AreSame(room1, RoomOf(server, a));
+        Assert.AreSame(g1, room1.GolluxOf(Head));
         a.SendState(Head, 0, 0, Net.ActStand, 0, false);
-        Assert.IsTrue(WaitFor(() => RoomOf(server, a) == room1));
+        Assert.IsTrue(WaitFor(() => room1.Players.TryGetPos(a.PlayerId, out var p) && p.map == Head));
+        Assert.AreSame(g1, room1.GolluxOf(Head));
 
-        // Record 1 Veilstone stack, leave solo (room becomes empty), then try re-entering -> MUST be blocked!
-        room1.GolluxOf(Head)!.RecordCenterHit();
-        a.SendState(Lobby, 0, 0, Net.ActStand, 0, false);
-        Assert.IsTrue(WaitFor(() => RoomOf(server, a) == globalWorld));
-
-        a.SendState(Head, 0, 0, Net.ActStand, 0, false);
-        bool gotLeave = false, gotBlockedText = false;
+        // >=1 stacks: Head -> Heart MUST be blocked (pull client back to Head, throttle chat notice; resync sends full state).
+        while (a.TryTake<BossStateEvent>(out _)) { }
+        while (a.TryTake<BossLeaveEvent>(out _)) { }
+        while (a.TryTakeChat(out _)) { }
+        g1.RecordCenterHit();
+        Assert.AreEqual(1, g1.Stacks);
+        a.SendState(Heart, 0, 0, Net.ActStand, 0, false);
+        a.SendState(Heart, 0, 0, Net.ActStand, 0, false);
+        int chatCount = 0;
+        bool gotPullBack = false;
         Assert.IsTrue(WaitFor(() =>
         {
-            while (a.TryTake<BossLeaveEvent>(out var lv)) if (lv.Map == Head) gotLeave = true;
-            while (a.TryTakeChat(out var ch)) if (ch.Text == GolluxData.ReentryBlockedText) gotBlockedText = true;
-            return gotLeave && gotBlockedText;
+            while (a.TryTake<BossLeaveEvent>(out var lv)) if (lv.Map == Head && lv.TargetMap == Head) gotPullBack = true;
+            while (a.TryTakeChat(out var ch)) if (ch.Text == GolluxData.Out00BlockedText) chatCount++;
+            return gotPullBack && chatCount >= 1;
         }));
-        Assert.AreSame(globalWorld, RoomOf(server, a), "blocked solo player must stay in lobby world, not join existing or open new room");
+        Thread.Sleep(150);
+        while (a.TryTakeChat(out var ch)) if (ch.Text == GolluxData.Out00BlockedText) chatCount++;
+        Assert.AreEqual(1, chatCount, "repeated blocked attempts inside 2s must throttle chat notice");
+        Assert.IsTrue(room1.Players.TryGetPos(a.PlayerId, out var stillHead) && stillHead.map == Head);
+        Assert.AreSame(room1, RoomOf(server, a));
+        // ResyncMobs: sending State(Head) after pullback re-pushes live boss mob spawn and full BossStateEvent with Stacks=1.
+        while (a.TryTakeMob(out _)) { }
+        while (a.TryTake<BossStateEvent>(out _)) { }
+        a.SendState(Head, -804, 62, Net.ActStand, 0, false);
+        bool gotBossSpawn = false, gotResyncState = false;
+        Assert.IsTrue(WaitFor(() =>
+        {
+            while (a.TryTakeMob(out var m)) if (m.Spawn && m.Mob == GolluxData.P1JawMob) gotBossSpawn = true;
+            while (a.TryTake<BossStateEvent>(out var st)) if (st.Map == Head && st.Stacks == 1) gotResyncState = true;
+            return gotBossSpawn && gotResyncState;
+        }));
 
-        // Confirm the server tick loop actually cleaned up the empty stacks>=1 MobWorld while keeping the re-entry block alive.
-        Assert.IsTrue(WaitFor(() => room1.GolluxOf(Head) == null));
-        a.SendState(Head, 0, 0, Net.ActStand, 0, false);
-        Assert.IsTrue(WaitFor(() => a.TryTake<BossLeaveEvent>(out var lv) && lv.Map == Head));
-        Assert.AreSame(globalWorld, RoomOf(server, a));
+        // Truly leaving to lobby destroys room immediately, clears stacks, and sets NO 30m lock.
+        a.SendState(Lobby, 0, 0, Net.ActStand, 0, false);
+        Assert.IsTrue(WaitFor(() => RoomOf(server, a) == globalWorld));
+        Assert.IsNull(room1.GolluxOf(Head), "empty room must be cleared immediately");
 
-        // After 30m attempt expiry, player can start a fresh room.
-        var lockObj = typeof(GameServer).GetField("_mobLock", Priv)!.GetValue(server)!;
-        lock (lockObj) server.PruneGolluxRooms(GolluxData.TotalTimeLimitMs);
-        a.SendState(Head, 0, 0, Net.ActStand, 0, false);
+        // Re-entering Lobby -> Heart -> Head starts a fresh room with Stacks == 0 (never blocked!).
+        a.SendState(Heart, 0, 0, Net.ActStand, 0, false);
         Assert.IsTrue(WaitFor(() => RoomOf(server, a) != globalWorld && RoomOf(server, a) != room1));
+        var room2 = RoomOf(server, a);
+        a.SendState(Head, 0, 0, Net.ActStand, 0, false);
+        Assert.IsTrue(WaitFor(() => room2.GolluxOf(Head) != null));
+        Assert.AreEqual(0, room2.GolluxOf(Head)!.Stacks, "re-entering after leaving Boss room must start at 0 stacks");
+    }
+
+    [TestMethod]
+    public void BossReady_WaitsForAllPlayersInBattleMap_AndTimesOutAfter15s()
+    {
+        using var assets = new TempAssets();
+        AddGolluxAssets(assets);
+
+        // Unit check on RequireBossReady: 2 players, B not ready -> 5s paused; B ready -> starts; timeout -> 15s fallback.
+        var world = new MobWorld(assets.Dir) { RequireBossReady = true };
+        world.EnterMap(Head);
+        var players = new List<(int id, int map, float x, float y)> { (1, Head, -300, 62), (2, Head, -300, 62) };
+        world.Tick(100, players);
+        var room = world.JoinRoom(Head, 1)!;
+        Assert.IsFalse(room.Started);
+        world.MarkBossReady(Head, 1);
+
+        // Player 2 has not sent BossReady yet -> advance 5s.
+        for (int i = 0; i < 50; i++) world.Tick(100, players);
+        Assert.IsFalse(room.Started, "must wait while player 2 is not ready");
+        Assert.AreEqual(GolluxData.TotalTimeLimitMs, room.LeftMs, "timer must not tick before BossReady");
+        Assert.AreEqual(0, world.GolluxOf(Head)!.VeilstoneUids.Count, "no Veilstone before BossReady");
+        Assert.IsFalse(world.Events.Take<MobActionEvent>().Any(), "boss must not attack before BossReady");
+
+        // Player 2 sends BossReady -> fight and clock start.
+        world.MarkBossReady(Head, 2);
+        world.Tick(1000, players);
+        Assert.IsTrue(room.Started);
+        Assert.AreEqual(GolluxData.TotalTimeLimitMs - 1000, room.LeftMs);
+
+        // Fallback 15s timeout when nobody sends BossReady.
+        var fallback = new MobWorld(assets.Dir) { RequireBossReady = true };
+        fallback.EnterMap(Head);
+        var solo = new List<(int id, int map, float x, float y)> { (1, Head, -300, 62) };
+        fallback.Tick(14_900, solo);
+        Assert.IsFalse(fallback.JoinRoom(Head, 1)!.Started);
+        fallback.Tick(100, solo);
+        Assert.IsTrue(fallback.JoinRoom(Head, 1)!.Started, "15s fallback must start the room");
+
+        // Two-client server test: A + B in Head via Heart party call; A sends BossReady, B does not.
+        using var server = new GameServer(_ => { }, assets.Dir, 0);
+        server.Start();
+        using var a = new NetClient(_ => { });
+        using var b = new NetClient(_ => { });
+        a.Connect("127.0.0.1", server.Port);
+        b.Connect("127.0.0.1", server.Port);
+        Assert.IsTrue(WaitFor(() => a.PlayerId > 0 && b.PlayerId > 0));
+
+        a.SendState(Lobby, 0, 0, Net.ActStand, 0, false);
+        b.SendState(Lobby, 0, 0, Net.ActStand, 0, false);
+        a.SendPartyMake();
+        Assert.IsTrue(WaitFor(() => a.TryTakeParty(out var p) && p.Members.Length == 1));
+        a.SendPartyInvite(b.PlayerId);
+        Assert.IsTrue(WaitFor(() => b.TryTakePartyAsk(out _)));
+        b.SendPartyAnswer(true);
+        Assert.IsTrue(WaitFor(() => a.TryTakeParty(out var p) && p.Members.Length == 2));
+
+        // Leader enters Heart -> party member receives BossCall(Heart, room) and joins same Heart room.
+        a.SendState(Heart, 0, 0, Net.ActStand, 0, false);
+        Assert.IsTrue(WaitFor(() => b.TryTakeBossCall(out var c) && c.Map == Heart));
+        var partyRoom = RoomOf(server, a);
+        b.SendBossJoin(partyRoom.Number);
+        b.SendState(Heart, 0, 0, Net.ActStand, 0, false);
+        Assert.IsTrue(WaitFor(() => RoomOf(server, b) == partyRoom));
+
+        // Both move Heart -> Head (same room, no re-call). A sends BossReady, B holds off.
+        while (b.TryTakeBossCall(out _)) { }
+        a.SendState(Head, -300, 62, Net.ActStand, 0, false);
+        b.SendState(Head, -300, 62, Net.ActStand, 0, false);
+        Assert.IsTrue(WaitFor(() => partyRoom.GolluxOf(Head) != null && partyRoom.Players.TryGetPos(b.PlayerId, out var bp) && bp.map == Head));
+        Assert.IsFalse(b.TryTakeBossCall(out _), "Heart -> Head must never re-send BossCall");
+
+        while (a.TryTake<MobActionEvent>(out _)) { }
+        a.SendBossReady(Head);
+        Assert.IsTrue(WaitFor(() => partyRoom.JoinRoom(Head, a.PlayerId)!.ReadyPlayers.Contains(a.PlayerId)));
+        Thread.Sleep(400);
+        Assert.IsFalse(partyRoom.JoinRoom(Head, a.PlayerId)!.Started, "server must keep waiting until B sends BossReady");
+        Assert.AreEqual(GolluxData.TotalTimeLimitMs, partyRoom.RoomLeftMs(Head));
+        Assert.AreEqual(0, partyRoom.GolluxOf(Head)!.VeilstoneUids.Count, "no Veilstone before B sends BossReady");
+        Assert.IsFalse(a.TryTake<MobActionEvent>(out _), "boss must not act before B sends BossReady");
+
+        b.SendBossReady(Head);
+        Assert.IsTrue(WaitFor(() => partyRoom.JoinRoom(Head, a.PlayerId)!.Started));
+    }
+
+    [TestMethod]
+    public void PartyRoomIsolation_ReenterHeartDoesNotOverwriteActiveRoom_AndRewardDoesNotDeleteOtherRoom()
+    {
+        using var assets = new TempAssets();
+        AddGolluxAssets(assets);
+        assets.AddMap(GolluxData.RewardMap);
+        assets.AddMob(GolluxData.RewardHeartMob, 10_000_000L, def: 0);
+
+        using var server = new GameServer(_ => { }, assets.Dir, 0);
+        server.Start();
+        using var a = new NetClient(_ => { });
+        using var b = new NetClient(_ => { });
+        a.Connect("127.0.0.1", server.Port);
+        b.Connect("127.0.0.1", server.Port);
+        Assert.IsTrue(WaitFor(() => a.PlayerId > 0 && b.PlayerId > 0));
+
+        a.SendState(Lobby, 0, 0, Net.ActStand, 0, false);
+        b.SendState(Lobby, 0, 0, Net.ActStand, 0, false);
+        a.SendPartyMake();
+        Assert.IsTrue(WaitFor(() => a.TryTakeParty(out var p) && p.Members.Length == 1));
+        a.SendPartyInvite(b.PlayerId);
+        Assert.IsTrue(WaitFor(() => b.TryTakePartyAsk(out _)));
+        b.SendPartyAnswer(true);
+        Assert.IsTrue(WaitFor(() => a.TryTakeParty(out var p) && p.Members.Length == 2));
+
+        // Both enter Heart -> Head in room1.
+        a.SendState(Heart, 0, 0, Net.ActStand, 0, false);
+        Assert.IsTrue(WaitFor(() => b.TryTakeBossCall(out var c) && c.Map == Heart));
+        var room1 = RoomOf(server, a);
+        b.SendBossJoin(room1.Number);
+        b.SendState(Heart, 0, 0, Net.ActStand, 0, false);
+        Assert.IsTrue(WaitFor(() => RoomOf(server, b) == room1));
+        a.SendState(Head, -300, 62, Net.ActStand, 0, false);
+        b.SendState(Head, -300, 62, Net.ActStand, 0, false);
+        Assert.IsTrue(WaitFor(() => room1.GolluxOf(Head) != null && room1.Players.TryGetPos(b.PlayerId, out var bp) && bp.map == Head));
+
+        var golluxRooms = (Dictionary<int, MobWorld>)typeof(GameServer).GetField("_golluxRooms", Priv)!.GetValue(server)!;
+        var globalWorld = (MobWorld)typeof(GameServer).GetField("_mobs", Priv)!.GetValue(server)!;
+
+        // A returns to Lobby while B stays fighting in room1; A re-enters Heart -> gets room2 WITHOUT overwriting room1 registration.
+        a.SendState(Lobby, 0, 0, Net.ActStand, 0, false);
+        Assert.IsTrue(WaitFor(() => RoomOf(server, a) == globalWorld));
+        a.SendState(Heart, 0, 0, Net.ActStand, 0, false);
+        Assert.IsTrue(WaitFor(() => RoomOf(server, a) != globalWorld && RoomOf(server, a) != room1));
+        var room2 = RoomOf(server, a);
+        Assert.AreNotSame(room1, room2);
+        Assert.IsTrue(golluxRooms.Values.Contains(room1), "A re-entering Heart must not overwrite B's active room1");
+
+        // A walks from room2's Heart into Head -> MUST stay in room2, never cross into B's room1.
+        a.SendState(Head, -300, 62, Net.ActStand, 0, false);
+        Assert.IsTrue(WaitFor(() => room2.Players.TryGetPos(a.PlayerId, out var ap) && ap.map == Head));
+        Assert.AreSame(room2, RoomOf(server, a), "A moving Heart -> Head from room2 must never cross into room1");
+        Assert.AreSame(room1, RoomOf(server, b));
+
+        // Suppose registry currently points at room2; B leaving room1 into RewardMap must NOT delete room2.
+        var lockObj = typeof(GameServer).GetField("_mobLock", Priv)!.GetValue(server)!;
+        int key;
+        lock (lockObj)
+        {
+            key = golluxRooms.First(kv => kv.Value == room1).Key;
+            golluxRooms[key] = room2;
+        }
+        b.SendState(GolluxData.RewardMap, 0, 0, Net.ActStand, 0, false);
+        Assert.IsTrue(WaitFor(() => RoomOf(server, b) != room1));
+        lock (lockObj)
+            Assert.AreSame(room2, golluxRooms.GetValueOrDefault(key), "RewardMap exit from room1 must not delete room2");
+    }
+
+    [TestMethod]
+    public void ZakumBossReady_DeclinedCallDoesNotStallLeader_AcceptedCallWaitsForReady()
+    {
+        const int ZakumBattle = 280030000;
+        using var assets = new TempAssets();
+        assets.AddMap(Lobby);
+        assets.AddMap(ZakumBattle, bossMobId: 8800102);
+
+        using var server = new GameServer(_ => { }, assets.Dir, 0);
+        server.Start();
+        using var a = new NetClient(_ => { });
+        using var b = new NetClient(_ => { });
+        a.Connect("127.0.0.1", server.Port);
+        b.Connect("127.0.0.1", server.Port);
+        Assert.IsTrue(WaitFor(() => a.PlayerId > 0 && b.PlayerId > 0));
+
+        a.SendState(Lobby, 0, 0, Net.ActStand, 0, false);
+        b.SendState(Lobby, 0, 0, Net.ActStand, 0, false);
+        a.SendPartyMake();
+        Assert.IsTrue(WaitFor(() => a.TryTakeParty(out var p) && p.Members.Length == 1));
+        a.SendPartyInvite(b.PlayerId);
+        Assert.IsTrue(WaitFor(() => b.TryTakePartyAsk(out _)));
+        b.SendPartyAnswer(true);
+        Assert.IsTrue(WaitFor(() => a.TryTakeParty(out var p) && p.Members.Length == 2));
+
+        // Case 1: B declines BossCall (no BossJoin sent) -> A sending BossReady starts room immediately.
+        a.SendState(ZakumBattle, 0, 0, Net.ActStand, 0, false);
+        Assert.IsTrue(WaitFor(() => b.TryTakeBossCall(out var c) && c.Map == ZakumBattle));
+        var room1 = RoomOf(server, a);
+        a.SendBossReady(ZakumBattle);
+        Assert.IsTrue(WaitFor(() => room1.JoinRoom(ZakumBattle, a.PlayerId)!.Started), "declined party member must not stall leader BossReady");
+
+        // Case 2: B accepts BossCall via BossJoin but holds off BossReady -> room MUST wait for B.
+        a.SendState(Lobby, 0, 0, Net.ActStand, 0, false);
+        Assert.IsTrue(WaitFor(() => RoomOf(server, a) != room1));
+        while (b.TryTakeBossCall(out _)) { }
+        a.SendState(ZakumBattle, 0, 0, Net.ActStand, 0, false);
+        Assert.IsTrue(WaitFor(() => b.TryTakeBossCall(out var c) && c.Map == ZakumBattle));
+        var room2 = RoomOf(server, a);
+        b.SendBossJoin(room2.Number);
+        Assert.IsTrue(WaitFor(() => room2.JoinRoom(ZakumBattle, a.PlayerId)!.AwaitingCall.Contains(b.PlayerId)));
+        a.SendBossReady(ZakumBattle);
+        Thread.Sleep(400);
+        Assert.IsFalse(room2.JoinRoom(ZakumBattle, a.PlayerId)!.Started, "accepted BossJoin member must hold BossReady");
+        Assert.AreEqual(BossRoomState.TimeLimitMs, room2.RoomLeftMs(ZakumBattle));
+
+        b.SendState(ZakumBattle, 0, 0, Net.ActStand, 0, false);
+        b.SendBossReady(ZakumBattle);
+        Assert.IsTrue(WaitFor(() => room2.JoinRoom(ZakumBattle, a.PlayerId)!.Started));
+    }
+
+    [TestMethod]
+    public void LateBossJoin_ArrivingAtHeart_DoesNotStallLeaderInHead()
+    {
+        using var assets = new TempAssets();
+        AddGolluxAssets(assets);
+
+        using var server = new GameServer(_ => { }, assets.Dir, 0);
+        server.Start();
+        using var a = new NetClient(_ => { });
+        using var b = new NetClient(_ => { });
+        a.Connect("127.0.0.1", server.Port);
+        b.Connect("127.0.0.1", server.Port);
+        Assert.IsTrue(WaitFor(() => a.PlayerId > 0 && b.PlayerId > 0));
+
+        a.SendState(Lobby, 0, 0, Net.ActStand, 0, false);
+        b.SendState(Lobby, 0, 0, Net.ActStand, 0, false);
+        a.SendPartyMake();
+        Assert.IsTrue(WaitFor(() => a.TryTakeParty(out var p) && p.Members.Length == 1));
+        a.SendPartyInvite(b.PlayerId);
+        Assert.IsTrue(WaitFor(() => b.TryTakePartyAsk(out _)));
+        b.SendPartyAnswer(true);
+        Assert.IsTrue(WaitFor(() => a.TryTakeParty(out var p) && p.Members.Length == 2));
+
+        // Leader enters Heart -> Head BEFORE member B sends BossJoin(room1).
+        a.SendState(Heart, 0, 0, Net.ActStand, 0, false);
+        Assert.IsTrue(WaitFor(() => b.TryTakeBossCall(out var c) && c.Map == Heart));
+        var room1 = RoomOf(server, a);
+        a.SendState(Head, -300, 62, Net.ActStand, 0, false);
+        Assert.IsTrue(WaitFor(() => room1.GolluxOf(Head) != null));
+
+        // Now B accepts BossJoin late and enters Heart (stays in Heart).
+        b.SendBossJoin(room1.Number);
+        b.SendState(Heart, 214, 220, Net.ActStand, 0, false);
+        Assert.IsTrue(WaitFor(() => RoomOf(server, b) == room1 && room1.Players.TryGetPos(b.PlayerId, out var bp) && bp.map == Heart));
+
+        // Leader sends BossReady(Head) -> MUST start immediately without waiting 15s for B in Heart.
+        a.SendBossReady(Head);
+        Assert.IsTrue(WaitFor(() => room1.JoinRoom(Head, a.PlayerId)!.Started, 2000), "member lingering in Heart must not stall leader in Head");
     }
 
     [TestMethod]

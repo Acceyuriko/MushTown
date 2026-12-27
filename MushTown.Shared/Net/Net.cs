@@ -101,6 +101,7 @@ public static class Net
     public const byte BossCall = 71; // server -> client (a party member in the lobby): int map, int room (the leader went into a new boss room on that map: go in with him, see BossJoin)
     public const byte BossJoin = 72; // client -> server: int room (the called member goes: sent right before the first State on the room's map)
     public const byte GolluxBomb = 73; // server -> client (the one bombed): int map, int leftMs (0 = cleared: see GolluxBombEvent)
+    public const byte BossReady = 74;  // client -> server: int map (first real game frame rendered on a boss battle map)
 
     // A meso drop rides DropItem with tab 4: itemId holds the high 32 bits and
     // count the low 32, so the amount stays one long without a new command.

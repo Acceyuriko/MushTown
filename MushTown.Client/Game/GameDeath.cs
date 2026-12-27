@@ -102,11 +102,20 @@ public partial class MushTownGame
         int target = _bossLeaveTargetMap;
         _bossLeaveDue = false;
         _bossLeaveTargetMap = 0;
+        if (target == GolluxHeadMap)
+        {
+            int syncedStacks = Math.Max(_bossStacks, GolluxData.BlockReentryStack);
+            if (_mapSession.Id != GolluxHeadMap) SwitchMap(GolluxHeadMap, "out00");
+            _bossStacks = Math.Max(_bossStacks, syncedStacks);
+            _mover.OnTravel();
+            ReseedPortalState();
+            return;
+        }
         if (_combat.Death.Dead) StandUp();
         _heldBy = 0; // the room sends him out: the arm does not keep him
         if (target == GolluxRewardMap)
         {
-            ResetGolluxReentry();
+            _mapSession.Local?.ClearGolluxRoom();
             _mapSession.Local?.ResetMap(GolluxRewardMap); // solo reuses one MobWorld; respawn 9601461 cleanly for each run
             _bossRoom = null;
             _talkNpc = 0; _talkQuest = 0; _talkReward = 0; _talkPage = 0;

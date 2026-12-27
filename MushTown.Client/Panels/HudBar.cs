@@ -585,8 +585,8 @@ public partial class MushTownGame
         if ((_bossFlags & GolluxData.FlagHardSkin) != 0) statusTag += "   |   HARDSKIN (142)";
         if (_golluxBombLeftMs > 0f) statusTag += $"   |   BOMB: {(int)Math.Ceiling(_golluxBombLeftMs / 1000f)}s";
         string text = _bossStage == 3
-            ? $"Veilstone Stacks: {_bossStacks}/{GolluxData.MaxStacks}" + (_bossStacks > 0 ? "  (No Re-entry)" : "") + $"   |   Jewel Timer: {Math.Max(0, (_bossPhaseLeftMs + 999) / 1000)}s" + statusTag
-            : $"Veilstone Stacks: {_bossStacks}/{GolluxData.MaxStacks}" + (_bossStacks > 0 ? "  (No Re-entry)" : "") + statusTag;
+            ? $"Veilstone Stacks: {_bossStacks}/{GolluxData.MaxStacks}" + (_bossStacks > 0 ? "  (Exit Sealed)" : "") + $"   |   Jewel Timer: {Math.Max(0, (_bossPhaseLeftMs + 999) / 1000)}s" + statusTag
+            : $"Veilstone Stacks: {_bossStacks}/{GolluxData.MaxStacks}" + (_bossStacks > 0 ? "  (Exit Sealed)" : "") + statusTag;
         var tex = gfx.Ui.GetSized(text, 14);
         int padX = 14, padY = 5;
         int w = tex.Width + padX * 2, h = tex.Height + padY * 2;

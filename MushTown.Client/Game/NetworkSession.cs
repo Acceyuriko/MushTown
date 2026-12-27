@@ -56,6 +56,7 @@ internal sealed class NetworkSession : Component
     internal void SendPartyList() => Client?.SendPartyList();
     internal void SendPartyHp(int pct) => Client?.SendPartyHp(pct);
     internal void SendBossJoin(int room) => Client?.SendBossJoin(room);
+    internal void SendBossReady(int map) => Client?.SendBossReady(map);
     internal bool TryTake(out RemoteEvent e) => Client!.TryTake(out e);
     internal bool TryTakeMob(out MobEvent e) => Client!.TryTakeMob(out e);
     internal bool TryTakeFx(out SkillFxEvent e) => Client!.TryTakeFx(out e);

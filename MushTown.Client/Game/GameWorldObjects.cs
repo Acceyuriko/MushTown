@@ -114,7 +114,7 @@ public partial class MushTownGame
         _events.On<FixedHurtEvent>(ApplyFixedHurt); // a boss attack that takes a share of the max HP landed on me (see GameCombat)
         _events.On<BossLeaveEvent>(e =>
         {
-            if (e.Map != _mapSession.Id) return;
+            if (e.Map != _mapSession.Id && !(e.TargetMap == GolluxHeadMap && _mapSession.Id == GolluxHeartMap)) return;
             _bossLeaveDue = true;
             _bossLeaveTargetMap = e.TargetMap;
         }); // the boss room sends me to its lobby or reward map (see GameDeath)

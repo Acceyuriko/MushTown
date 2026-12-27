@@ -248,6 +248,7 @@ public partial class MushTownGame
         foreach (var p in _mapSession.Portals)
         {
             if (p.Portal.Frames.Count == 0) continue;
+            if (p.Portal.Tm == PortalRules.NoTarget && !p.Portal.Return && !ShowScriptPortalArt(_mapSession.Id, p.Portal.Pn)) continue;
             if (_mapSession.Id == GolluxData.HeadMap && !GolluxData.PortalEnabledForPhase(p.Portal.Pn, _bossStage)) continue;
             var f = p.Portal.Frames[p.Frame];
             DrawTexture(f.Image, p.Portal.X + f.Dx, p.Portal.Y + f.Dy, false);

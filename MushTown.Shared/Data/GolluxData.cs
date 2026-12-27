@@ -4,6 +4,7 @@ namespace MushTown.Shared;
 public static class GolluxData
 {
     public const int LobbyMap = 863010000;
+    public const int HeartMap = 863010500;
     public const int HeadMap = 863010600;
     public const int RewardMap = 863010700;
 
@@ -83,7 +84,7 @@ public static class GolluxData
     public const byte FlagReflect = 1;
     public const byte FlagHardSkin = 2;
 
-    public const string ReentryBlockedText = "You cannot re-enter Gollux after a Veilstone reached the center.";
+    public const string Out00BlockedText = "A Veilstone has already reached the center. The exit is sealed.";
 
     public static int MobForPhase(int phase) => phase switch
     {

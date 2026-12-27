@@ -90,23 +90,23 @@ public sealed class GolluxFightTests
     }
 
     [TestMethod]
-    public void EmptyRoom_PreservedOnlyWhileStacksZero()
+    public void Room_PreservedWhileInHeart_ClearedWhenAllLeaveToLobby()
     {
         using var assets = CreateGolluxAssets();
+        assets.AddMap(GolluxData.HeartMap);
         var world = new MobWorld(assets.Dir);
         world.EnterMap(Head);
-        var one = new List<(int id, int map, float x, float y)> { (1, Head, -300, 62) };
-        world.Tick(16, one);
+        var inHead = new List<(int id, int map, float x, float y)> { (1, Head, -300, 62) };
+        world.Tick(16, inHead);
         var g = world.GolluxOf(Head)!;
         Assert.IsTrue(g.AllowReentry);
 
-        // Leave empty with 0 stacks -> preserved!
-        world.Tick(500, new List<(int id, int map, float x, float y)>());
+        // Moving to Heart keeps the room alive and running.
+        var inHeart = new List<(int id, int map, float x, float y)> { (1, GolluxData.HeartMap, 214, 220) };
+        world.Tick(500, inHeart);
         Assert.AreSame(g, world.GolluxOf(Head));
 
-        // Leave empty with 1 stack -> room discarded (no re-entry).
-        g.RecordCenterHit();
-        Assert.IsFalse(g.AllowReentry);
+        // Leaving both Heart and Head (empty room) destroys the room immediately regardless of stacks.
         world.Tick(500, new List<(int id, int map, float x, float y)>());
         Assert.IsNull(world.GolluxOf(Head));
     }
@@ -115,9 +115,10 @@ public sealed class GolluxFightTests
     public void VeilstoneMarchesToCenter_AndFifthStackWipesIgnoringInvincibleAndEndsFight()
     {
         using var assets = CreateGolluxAssets();
+        assets.AddMap(GolluxData.HeartMap);
         var world = new MobWorld(assets.Dir);
         world.EnterMap(Head);
-        var players = new List<(int id, int map, float x, float y)> { (1, Head, -300, 62) };
+        var players = new List<(int id, int map, float x, float y)> { (1, Head, -300, 62), (2, GolluxData.HeartMap, 214, 220) };
         world.Players.SetInvincible(1, true);
         world.Tick(16, players);
         var g = world.GolluxOf(Head)!;
@@ -138,8 +139,12 @@ public sealed class GolluxFightTests
         Assert.AreEqual(0, g.Phase);
         Assert.IsTrue(fixedHurts.Any(e => e.Map == Head && e.Owner == 1 && e.Pct == 100 && e.IgnoreInvincible),
             "5th stack wipe must bypass normal invincibility");
+        Assert.IsFalse(fixedHurts.Any(e => e.Owner == 2),
+            "HeartMap teammate must not receive HeadMap FixedHurtEvent");
         Assert.IsTrue(leaves.Any(e => e.Map == Head && e.Owner == 1),
-            "5th stack wipe must send players back to lobby");
+            "5th stack wipe must send HeadMap player back to lobby");
+        Assert.IsTrue(leaves.Any(e => e.Map == GolluxData.HeartMap && e.Owner == 2),
+            "5th stack wipe must send HeartMap teammate back to lobby");
 
         // Subsequent ticks must not repeat wipe kills.
         world.Tick(1000, players);
@@ -147,9 +152,10 @@ public sealed class GolluxFightTests
     }
 
     [TestMethod]
-    public void EmptyRoom_P3TimerContinuesTicking()
+    public void HeartTransition_P3TimerContinuesTicking()
     {
         using var assets = CreateGolluxAssets();
+        assets.AddMap(GolluxData.HeartMap);
         var world = new MobWorld(assets.Dir);
         world.EnterMap(Head);
         var players = new List<(int id, int map, float x, float y)> { (1, Head, -300, 62) };
@@ -160,14 +166,32 @@ public sealed class GolluxFightTests
         Assert.AreEqual(3, g.Phase);
         Assert.AreEqual(GolluxData.P3TimeLimitMs, g.P3LeftMs);
 
-        // Leave room empty with 0 stacks: P3 90s timer must keep ticking down.
-        var empty = new List<(int id, int map, float x, float y)>();
-        world.Tick(30_000, empty);
+        // Stepping back to Heart (863010500) with 0 stacks: P3 90s & 30m clocks keep ticking and sync BossStateEvent(HeartMap).
+        var inHeart = new List<(int id, int map, float x, float y)> { (1, GolluxData.HeartMap, 214, 220) };
+        world.Events.Take<BossStateEvent>();
+        world.Tick(30_000, inHeart);
         Assert.AreEqual(60_000, g.P3LeftMs);
         Assert.AreEqual(3, g.Phase);
+        Assert.IsTrue(world.Events.Take<BossStateEvent>().Any(s => s.Map == GolluxData.HeartMap && s.PhaseLeftMs == 60_000),
+            "HeartMap player must receive BossStateEvent clock sync");
 
-        world.Tick(60_000, empty);
+        // P3 90s timeout must send BossLeaveEvent targeting HeartMap for players currently in Heart.
+        world.Events.Take<BossLeaveEvent>();
+        world.Tick(60_000, inHeart);
         Assert.IsTrue(g.Failed);
         Assert.AreEqual(0, g.Phase);
+        Assert.IsTrue(world.Events.Take<BossLeaveEvent>().Any(e => e.Map == GolluxData.HeartMap && e.Owner == 1),
+            "P3 timeout must kick players waiting in HeartMap");
+
+        // 30m total room timeout must also send BossLeaveEvent targeting HeartMap.
+        using var assets2 = CreateGolluxAssets();
+        assets2.AddMap(GolluxData.HeartMap);
+        var world2 = new MobWorld(assets2.Dir);
+        world2.EnterMap(Head);
+        world2.Tick(16, players);
+        world2.Events.Take<BossLeaveEvent>();
+        world2.Tick(GolluxData.TotalTimeLimitMs, inHeart);
+        Assert.IsTrue(world2.Events.Take<BossLeaveEvent>().Any(e => e.Map == GolluxData.HeartMap && e.Owner == 1),
+            "30m room timeout must kick players waiting in HeartMap");
     }
 }
