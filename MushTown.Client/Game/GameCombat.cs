@@ -112,7 +112,7 @@ public partial class MushTownGame
         }
         else if (e.FlatDamage > 0)
         {
-            long dealt = _combat.Hurt.Apply(chara, Math.Max(1, e.FlatDamage));
+            long dealt = normal ? _combat.Hurt.Apply(chara, Math.Max(1, e.FlatDamage)) : Progression.ApplyHurt(chara, Math.Max(1, e.FlatDamage));
             var num = TakeNumber();
             num.Text = dealt.ToString(); num.Skin = FloatingNumber.HurtSkin;
             num.X = _mover.X; num.Y = _mover.Y - 90;

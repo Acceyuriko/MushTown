@@ -86,8 +86,12 @@ public partial class MushTownGame
                 ApplyPlayerStatus(PlayerStatus.Seal, overrideMs: e.Ms > 0 ? e.Ms : Fighter.SealMs);
                 break;
             case Net.DebuffSeduce:
-                ApplyPlayerStatus(PlayerStatus.Seduce, overrideMs: e.Ms > 0 ? e.Ms : Fighter.SeduceMs);
-                if (_combat.Fighter.Seduced) _combat.Fighter.SetSeduce((int)_combat.Fighter.SeduceLeftMs, e.TargetX);
+                if (e.Ms == 0) _combat.Fighter.SetSeduce(0, 0);
+                else
+                {
+                    ApplyPlayerStatus(PlayerStatus.Seduce, overrideMs: e.Ms > 0 ? e.Ms : Fighter.SeduceMs);
+                    if (_combat.Fighter.Seduced) _combat.Fighter.SetSeduce((int)_combat.Fighter.SeduceLeftMs, e.TargetX);
+                }
                 break;
             case Net.DebuffPetrify:
                 ApplyPlayerStatus(PlayerStatus.Petrify, overrideMs: e.Ms > 0 ? e.Ms : Fighter.PetrifyMs);
@@ -502,6 +506,59 @@ public partial class MushTownGame
             _clientHazards.Add(new ClientHazard { Uid = 963, Map = _mapSession.Id, Kind = Net.HazardAtom, ArtKey = "atom_22", X = 180, Y = gy, CurrentY = gy - 240, ElapsedMs = 600 });
             _clientHazards.Add(new ClientHazard { Uid = 964, Map = _mapSession.Id, Kind = Net.HazardAtom, ArtKey = "atom_23", X = 420, Y = gy, CurrentY = gy - 180, ElapsedMs = 600 });
             _combat.Fighter.SetStatus(PlayerStatus.Slow, 3000);
+        }
+    }
+
+    private void PoseCraC5Shot()
+    {
+        if (_shot.Path == null) return;
+        string name = Path.GetFileNameWithoutExtension(_shot.Path);
+        if (!name.StartsWith("cra-c5-", StringComparison.Ordinal)) return;
+        ClearMobs();
+        _clientHazards.Clear();
+        float gy = CraData.QueenGroundY;
+        _mover.Y = gy;
+        if (name.Contains("reactor", StringComparison.Ordinal))
+        {
+            _mover.X = -220;
+            _mover.FacingRight = true;
+            ApplyBossStateCore(new BossStateEvent(_mapSession.Id, 0, 0, LeftMs: CraData.DefaultTimeLimitMs, Deaths: 5), trustEvent: true);
+        }
+        else if (name.Contains("wrath", StringComparison.Ordinal))
+        {
+            _mover.X = -300;
+            _mover.FacingRight = true;
+            ApplySpawnFull(901, CraData.QueenWrathMob, 160, gy, CraData.QueenMaxHp, 128_000_000_000L, false, "attack2", 1800);
+            ApplyBossStateCore(new BossStateEvent(_mapSession.Id, CraData.QueenWrathMob, 1, LeftMs: 18 * 60 * 1000, Deaths: 5, BossFlags: CraData.QueenFlagReactorHidden), trustEvent: true);
+            _combat.Fighter.AddBurnStack(10_000);
+            _combat.Fighter.AddBurnStack(10_000);
+            _combat.Fighter.AddBurnStack(10_000);
+        }
+        else if (name.Contains("smile", StringComparison.Ordinal))
+        {
+            _mover.X = -260;
+            _mover.FacingRight = true;
+            ApplySpawnFull(902, CraData.QueenSmileMob, 160, gy, CraData.QueenMaxHp, 96_000_000_000L, false, "skill2", 1000);
+            ApplySpawnFull(903, CraData.QueenMirrorMob, -480, gy, CraData.QueenMirrorMaxHp, CraData.QueenMirrorMaxHp, false, "stand", 0);
+            for (int i = 0; i < 6; i++)
+                ApplySpawnFull(910 + i, CraData.QueenHeartMob, -360 + i * 140, gy - 120 - (i % 2) * 70, CraData.QueenHeartMaxHp, CraData.QueenHeartMaxHp, false, "fly", 0);
+            ApplyBossStateCore(new BossStateEvent(_mapSession.Id, CraData.QueenSmileMob, 1, LeftMs: 16 * 60 * 1000, Deaths: 5, BossFlags: CraData.QueenFlagReactorHidden), trustEvent: true);
+            _combat.Fighter.SetSeduce(5000, -480);
+        }
+        else if (name.Contains("joy", StringComparison.Ordinal))
+        {
+            _mover.X = -240;
+            _mover.FacingRight = true;
+            ApplySpawnFull(904, CraData.QueenJoyMob, 200, gy, CraData.QueenMaxHp, 42_000_000_000L, false, "attack2", 900);
+            ApplyBossStateCore(new BossStateEvent(_mapSession.Id, CraData.QueenJoyMob, 1, LeftMs: 12 * 60 * 1000, Deaths: 4, BossFlags: CraData.QueenFlagReactorHidden), trustEvent: true);
+            _clientHazards.Add(new ClientHazard { Uid = 980, Map = _mapSession.Id, Kind = Net.HazardGround, ArtKey = "queen_blackhole", X = -200, Y = gy, CurrentY = gy, WarnMs = 5000, ElapsedMs = 1200 });
+        }
+        else if (name.Contains("chest", StringComparison.Ordinal))
+        {
+            _mover.X = -160;
+            _mover.FacingRight = true;
+            ApplySpawnFull(905, CraData.QueenChestMob, 80, gy, CraData.QueenChestMaxHp, CraData.QueenChestMaxHp, false, "stand", 0);
+            ApplyBossStateCore(new BossStateEvent(_mapSession.Id, CraData.QueenChestMob, 2, LeftMs: 5 * 60 * 1000, Deaths: 4, BossFlags: CraData.QueenFlagReactorHidden), trustEvent: true);
         }
     }
 }

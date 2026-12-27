@@ -396,6 +396,8 @@ public sealed partial class MobWorld
             TickPierre(pierre, ms, players, moves);
         foreach (var vonBon in _vonBonFights.Values.ToList())
             TickVonBon(vonBon, ms, players, moves);
+        foreach (var queen in _queenFights.Values.ToList())
+            TickQueen(queen, ms, players, moves, strikes);
         TickHazards(ms, players);
         TickFixDec(ms, players);
         _inTick = false;
@@ -446,10 +448,11 @@ public sealed partial class MobWorld
             _moves.Add(new Move(m.Uid, m.Map, m.X, m.Y, m.FacingRight));
     }
 
-    // Scripted Boss AI (Pierre, Von Bon, Gollux) owns and broadcasts its own moves; skip MobRuns duplicate Move.
+    // Scripted Boss AI (Pierre, Von Bon, Queen, Gollux) owns and broadcasts its own moves; skip MobRuns duplicate Move.
     private bool IsScriptedBossMob(Mob m) =>
         (_pierreFights.TryGetValue(m.Map, out var pf) && pf.IsBossUid(m.Uid))
         || (_vonBonFights.TryGetValue(RoomKey(m.Map), out var vb) && (vb.BossUid == m.Uid || vb.SoulUid == m.Uid))
+        || (_queenFights.TryGetValue(m.Map, out var qf) && qf.IsOwnedMobUid(m.Uid))
         || (_golluxFights.TryGetValue(m.Map, out var gf) && (gf.BossUid == m.Uid || gf.VeilstoneUids.Contains(m.Uid)));
 
     // A summon whose time is over goes (its pool has the same time and ended in the zones step before).
@@ -1075,6 +1078,8 @@ public sealed partial class MobWorld
             return new(map, p.PrimaryMobId, p.Phase);
         if (_vonBonFights.TryGetValue(RoomKey(map), out var vb))
             return new(map, CraData.VonBonBossMob, vb.Phase, BossFlags: vb.BossFlags);
+        if (_queenFights.TryGetValue(map, out var q))
+            return new(map, q.FaceMobId, q.Phase, BossFlags: CraData.QueenFlagReactorHidden);
         return new(map, FightOf(map)?.MobId ?? 0, FightOf(map)?.Stage ?? 0);
     }
 
@@ -1303,6 +1308,8 @@ public sealed partial class MobWorld
                     EndPierreFight(emptyP, failed: true);
                 if (_vonBonFights.TryGetValue(map, out var emptyVb) && here.Count > 0)
                     EndVonBonFight(emptyVb, failed: true);
+                if (_queenFights.TryGetValue(map, out var emptyQ) && here.Count > 0)
+                    EndQueenFight(emptyQ, failed: true);
             }
             if (here.Count == 0)
             {
@@ -1317,6 +1324,9 @@ public sealed partial class MobWorld
                         EndPierreFight(deadP, failed: true);
                     if (_vonBonFights.TryGetValue(map, out var deadVb))
                         EndVonBonFight(deadVb, failed: true);
+                    if (_queenFights.TryGetValue(map, out var deadQ))
+                        EndQueenFight(deadQ, failed: true);
+                    _queenReactorHits.Remove(map);
                     _rooms.Remove(map);
                     _altarSummoned.Remove(map); // the next room may summon again
                     foreach (var drop in _drops.Live<GroundDrop>().Where(d => d.Map == map).ToList()) _drops.Remove(drop); // nobody is there to be told
@@ -1720,6 +1730,7 @@ public sealed partial class MobWorld
     public List<Hit> Strike(int map, float x, float y, bool facingRight, Random rng, Build build, int attacker = 0)
     {
         TryTriggerVonBonReactor(map, x, y);
+        TryTriggerQueenReactor(map, x, y);
         _pipeline.Prepare(build); // read the status numbers now, in the cast
         var targets = new List<Mob>();
         float left = facingRight ? x - BehindX : x - ReachX, right = facingRight ? x + ReachX : x + BehindX;
@@ -1746,6 +1757,7 @@ public sealed partial class MobWorld
     public List<Hit> SkillStrike(int map, float x, float y, bool facingRight, Random rng, Build build, int skill, int pct, int attacker = 0)
     {
         TryTriggerVonBonReactor(map, x, y);
+        TryTriggerQueenReactor(map, x, y);
         IsDamageSkill(skill); // loads and caches
         build = BoostSkill.Expand(build, Wz); // the numbers of the boost nodes, from the levels in the Build (the ticks and landings of this cast keep this Build)
         _pipeline.Prepare(build); // the status numbers are read now, in the cast (a ball lands later, in the tick loop)
@@ -2257,6 +2269,32 @@ public sealed partial class MobWorld
             {
                 EndVonBonFight(vb, failed: false);
                 if (_rooms.TryGetValue(vb.Map, out var vroom)) vroom.LeftMs = BossRoomState.ClearedMs;
+                return;
+            }
+        }
+        if (_queenFights.TryGetValue(m.Map, out var qf))
+        {
+            if (qf.Phase == 1 && qf.MirrorUid == m.Uid)
+            {
+                ClearQueenMirror(qf);
+                return;
+            }
+            if (qf.Phase == 1 && qf.BossUid == m.Uid)
+            {
+                SpawnQueenChest(qf, m.X);
+                return;
+            }
+            if (qf.Phase == 2 && qf.BossUid == m.Uid)
+            {
+                ClearQueenHearts(qf);
+                ClearQueenMirror(qf);
+                ClearQueenBlackHoles(qf);
+                ClearHazards(m.Map);
+                ClearRoomBurns(m.Map);
+                qf.Clear();
+                if (_rooms.TryGetValue(m.Map, out var qroom)) { qroom.LeftMs = BossRoomState.ClearedMs; qroom.Ended = true; }
+                Events.Raise(new BossStateEvent(m.Map, 0, 0, BossFlags: 0));
+                _queenFights.Remove(m.Map);
                 return;
             }
         }

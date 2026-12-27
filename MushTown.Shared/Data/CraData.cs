@@ -135,6 +135,64 @@ public static class CraData
     public const int VonBonClockBlueDmgPct = 50;               // atom_23
     public const int VonBonClockGreenDmgPct = 30;              // atom_24
 
+    // Chaos Crimson Queen (3 faces ONLY: Wrath 8920002 / Smile 8920000 / Joy 8920001; 8920003 does not exist)
+    // plus Heart Bomb 8920004, Alluring Mirror 8920005, and Treasure Chest 8920006 on map 105200710 (CRA-C5, WZ 271).
+    public const int QueenSmileMob = 8920000;
+    public const int QueenJoyMob = 8920001;
+    public const int QueenWrathMob = 8920002;
+    public const int QueenHeartMob = 8920004;
+    public const int QueenMirrorMob = 8920005;
+    public const int QueenChestMob = 8920006;
+    public const int QueenReactorX = 41;
+    public const int QueenReactorY = 133;
+    public const int QueenReactorTriggerRange = 180;
+    public const int QueenReactorHitsRequired = 4;             // WZ Reactor/1058019.img states 0->1->2->3->4 (blank)
+    public const int QueenSpawnX = -355;
+    public const int QueenBossStartX = 41;
+    public const int QueenGroundY = 135;
+    public const int QueenFloorLeftX = -935;
+    public const int QueenFloorRightX = 1025;
+    public const long QueenMaxHp = 140_000_000_000L;
+    public const long QueenMirrorMaxHp = 550_000_000L;
+    public const long QueenHeartMaxHp = 20;
+    public const int QueenHeartFixedDamage = 1;
+    public const long QueenChestMaxHp = 30_000;
+    public const int QueenChestFixedDamage = 1_000;            // 30 hits to break
+    public const int QueenRegenMs = 1_440;                     // 8920000/01/02 regen (4f)
+    public const int QueenFaceRotateMs = 35_000;               // 35s face rotation sharing 140B HP
+    public const int QueenClawCdMs = 3_000;                    // attack1 cooltime=3000
+    public const int QueenClawLockMs = 2_280;                  // attack1 (12f)
+    public const int QueenClawAfterMs = 900;                   // attack1 attackAfter=900
+    public const int QueenClawAttackCount = 2;                 // WZ 8920000/01/02 attack1 attackCount=2
+    public const int QueenClawPct = 20;                        // fixDamR=20
+    // Wrath (8920002): Flame Breath + 183/1 Burn (3 stacks x 4,000/s)
+    public const int QueenFlameBreathCdMs = 15_000;            // attack2 cooltime=15000
+    public const int QueenFlameBreathLockMs = 4_500;           // attack2 (37f)
+    public const int QueenFlameBreathAfterMs = 2_400;          // attack2 attackAfter=2400
+    public const int QueenFlameBreathPct = 45;                 // WZ 8920002 attack2 fixDamR=45
+    public const int QueenFlameBreathFixedDmg = 70_000;        // WZ fixDamage=70000, damageSharingTime=3000, fixDamRType=3
+    public const int QueenBurnIntervalMs = 5_000;              // WZ 183/1 interval=5
+    public const int QueenBurnDurationMs = 900_000;            // WZ 183/1 time=900
+    // Smile (8920000): Alluring Mirror (201/47 + 188/1) + 12 Heart Bombs (201/48) + Seal 3s
+    public const int QueenMirrorIntervalMs = 20_000;           // WZ 201/47 interval=20
+    public const int QueenMirrorSeduceIntervalMs = 30_000;     // WZ 188/1 interval=30
+    public const int QueenMirrorSeduceMs = 5_000;
+    public const int QueenMirrorHealPct = 20;                  // WZ 188/1 bossHeal=20
+    public const int QueenHeartIntervalMs = 10_000;            // WZ 201/48 interval=10
+    public const int QueenHeartCount = 12;                     // WZ 201/48 0..11=8920004
+    public const int QueenHeartLifetimeMs = 10_000;            // WZ 8920004 selfDestruction removeAfter=10
+    public const int QueenHeartDmgPct = 45;                    // WZ 8920004 attack1 fixDamR=45
+    // Joy (8920001): Black Hole (186/1) + 5-hit Inhale (attack2..6 + 186/2)
+    public const int QueenBlackHoleIntervalMs = 5_000;         // WZ 186/1 interval=5
+    public const int QueenBlackHoleDurationMs = 5_000;         // WZ 186/1 time=5
+    public const int QueenBlackHoleDamage = 10_000;            // WZ 186/1 x=10000 (Wiki 3000; WZ wins)
+    public const int QueenInhaleCdMs = 10_000;                 // attack2 cooltime=10000
+    public const int QueenInhaleLockMs = 1_800;                // attack2 (15f)
+    public const int QueenInhaleAfterMs = 1_200;               // attack2 attackAfter=1200
+    public const int QueenInhalePullMs = 1_000;                // WZ 186/2 time=1
+    public const int QueenInhalePct = 100;                     // fixDamR=100
+    public const byte QueenFlagReactorHidden = 1;              // BossStateEvent.BossFlags: 1058019 finished waking Queen
+
     public static int PierreHatOfMob(int mobId) => mobId switch
     {
         PierreRedMob => BossRules.HatRed,

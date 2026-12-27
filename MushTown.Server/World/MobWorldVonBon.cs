@@ -9,7 +9,7 @@ public sealed partial class MobWorld
 
     public VonBonFight? VonBonFightOf(int map) => _vonBonFights.GetValueOrDefault(RoomKey(map));
 
-    // Triggered by double-clicking a clickable Reactor (e.g. Von Bon 1058017; reusable for Queen 1058019 / Vellum 1058021).
+    // Triggered by double-clicking a clickable Reactor (Von Bon 1058017, Queen 1058019; reusable for Vellum 1058021).
     public bool TryClickReactor(int map, int reactorId)
     {
         if (map == CraData.VonBonMap && reactorId == CraData.VonBonReactor && !_vonBonFights.ContainsKey(map)
@@ -18,6 +18,8 @@ public sealed partial class MobWorld
             StartVonBonFight(map);
             return true;
         }
+        if (map == CraData.QueenMap && reactorId == CraData.QueenReactor)
+            return TryHitQueenReactor(map);
         return false;
     }
 
