@@ -386,7 +386,9 @@ public sealed class MobData
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public List<MobAction>? AttackEffects { get; set; } // WZ <action>/info/effect: exported for Gollux attack effects (Name = "attack<N>")
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
-    public List<MobAction>? AttackHits { get; set; } // WZ <action>/info/hit: exported for Gollux hit sparks (Name = "attack<N>")
+    public List<MobAction>? AttackHits { get; set; } // WZ <action>/info/hit: exported for Gollux/CRA hit sparks (Name = "attack<N>")
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public List<MobAction>? AttackBalls { get; set; } // WZ <action>/info/ball: projectile frames (Name = "attack<N>")
     public MobSpine? Spine { get; set; } // optional Spine rig; null for the normal per-frame path
 
     // The idle action: stand whenever the mob has one (a single picture stands
@@ -444,6 +446,18 @@ public sealed class MobAttackDef
     public bool FixAttack { get; set; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
     public int FixDamR { get; set; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public int FixDamRType { get; set; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public int DamageSharingTime { get; set; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public int AttackCount { get; set; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool OnlyAfterAttack { get; set; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public int AfterAttack { get; set; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public int AfterAttackCount { get; set; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
     public bool Knockback { get; set; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]

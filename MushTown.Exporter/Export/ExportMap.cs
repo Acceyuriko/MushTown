@@ -185,7 +185,7 @@ public static partial class Export
     private static bool ExportPortalArt(WzRoot root, int mapId, Wz_Node p, PortalItem item, string outDir, HashSet<string> saved)
     {
         int pt = Int(p, "pt");
-        if (pt == 1) return true; // hidden portal: no art is drawn, the map link still works
+        if (pt is 1 or 8 or 11) return true; // hidden/script portal: no art is drawn, the map link still works
         string? type = pt switch { 2 => "pv", 7 => "pv", 10 => "ph", _ => null };
         if (type == null)
         {
@@ -488,6 +488,12 @@ public static partial class Export
                     tm = GolluxLobbyMap;
                     tn = "sp";
                 }
+                // CRA battle maps' hidden exit portal hid00 (script=pt_outrootaBoss) returns to lobby 105200000.
+                else if (CraData.IsBattleMap(mapId) && pn == "hid00")
+                {
+                    tm = CraData.LobbyMap;
+                    tn = "sp";
+                }
                 // The soft failures: a door to a map we do not export, or to a portal of this same map that
                 // the WZ lacks (450001000 PH00 -> PH01), is dropped so no dead door stays. Any other
                 // bad link still fails in VerifyLinks.
@@ -511,8 +517,9 @@ public static partial class Export
                     Tn = tn,
                     Return = (mapId == ZakumEntryMap && pn == "west00")
                         || (mapId == GolluxLobbyMap && pn == "out00")
+                        || (mapId == CraData.LobbyMap && pn is "goOut00" or "goOut01")
                 };
-                if ((item.Return || item.Tm != PortalRules.NoTarget || (mapId == GolluxLobbyMap && pn == "in01"))
+                if ((item.Return || item.Tm != PortalRules.NoTarget || (mapId == GolluxLobbyMap && pn == "in01") || CraData.PortalFamily(mapId, pn) != 0)
                     && !ExportPortalArt(root, mapId, p, item, outDir, saved))
                     return null;
                 map.Portals.Add(item);
@@ -585,9 +592,9 @@ public static partial class Export
                 }
             }
 
-        // reactors: only the Chaos Zakum altar map reads them, and it fails loud on a
-        // shape it does not know (see ExportReactors).
-        if (mapId == ZakumChaosMap && !ExportReactors(root, scene, map, outDir, saved))
+        // reactors: Chaos Zakum altar (type 100 item drop) and CRA battle maps (type 9 click/hit reactors).
+        if ((mapId == ZakumChaosMap || (CraData.IsBattleMap(mapId) && scene.Nodes["reactor"] is { Nodes.Count: > 0 }))
+            && !ExportReactors(root, scene, map, outDir, saved))
             return null;
 
         int missing = 0;     // an image we should have read but could not: export fails
@@ -824,15 +831,20 @@ public static partial class Export
             var imgRoot = root.Find($@"Reactor\{id:D7}.img");
             var stage0 = imgRoot?.Nodes["0"];
             var ev = stage0?.Nodes["event"]?.Nodes["0"];
-            if (ev == null || Int(ev, "type") != 100 || Int(ev, "state") != 1)
+            int evType = ev == null ? -1 : Int(ev, "type", -1);
+            int evState = ev == null ? -1 : Int(ev, "state", -1);
+            bool isItemReactor = evType == 100 && evState == 1;
+            bool isHitReactor = CraData.IsBattleMap(map.MapId) && evType == 9 && evState >= 1;
+            if (!isItemReactor && !isHitReactor)
             {
-                Console.WriteLine($"map {map.MapId}: reactor {id}: no stage-0 item event (type 100, state 1)");
+                Console.WriteLine($"map {map.MapId}: reactor {id}: unsupported stage-0 event (type {evType}, state {evState})");
                 return false;
             }
             var lt = Vec(ev, "lt");
             var rb = Vec(ev, "rb");
-            int itemId = Int(ev, "0"), count = Int(ev, "1");
-            if (lt == null || rb == null || itemId <= 0 || count <= 0)
+            int itemId = isItemReactor ? Int(ev, "0") : 0;
+            int count = isItemReactor ? Int(ev, "1") : 0;
+            if (lt == null || rb == null || (isItemReactor && (itemId <= 0 || count <= 0)))
             {
                 Console.WriteLine($"map {map.MapId}: reactor {id}: bad event (item {itemId}, count {count})");
                 return false;

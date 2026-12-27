@@ -15,6 +15,7 @@ public sealed class BossEnterWindow : UiWindow
     private static readonly PanelLayout _lay = PanelLayout.Load(Path.Combine(MushTownGame.LayoutsDir, "panel-boss-enter.json"));
 
     private int _picked; // the picked index into the family's implemented difficulties
+    private int? _selectedFamilyId; // explicit family when multiple bosses share one lobby (e.g. CRA 105200000)
 
     public BossEnterWindow(MushTownGame game) : base(HotkeyAction.BossEnter) { _game = game; }
 
@@ -22,10 +23,22 @@ public sealed class BossEnterWindow : UiWindow
     public override Rectangle TitleRect() => new(0, 0, Rect().Width, _lay.Get("titleH", 24));
     public override Point LayoutPos() => new(_lay.Get("x", 282), _lay.Get("y", 83));
 
-    // The implemented family whose lobby the player is in; null outside a lobby.
+    // The explicit family (for shared lobbies like CRA) or the implemented family whose lobby the player is in; null outside a lobby.
     private BossFamily? Family =>
-        MushTownGame.ImplementedFamilies(_game.BossParty)
-            .FirstOrDefault(f => MushTownGame.ImplementedDifficulties(f).Any(d => d.EnterFieldId == _game.GameMap.MapId));
+        _selectedFamilyId is { } id
+            ? MushTownGame.ImplementedFamilies(_game.BossParty).FirstOrDefault(f => f.Id == id)
+            : MushTownGame.ImplementedFamilies(_game.BossParty)
+                .FirstOrDefault(f => MushTownGame.ImplementedDifficulties(f).Any(d => d.EnterFieldId == _game.GameMap.MapId));
+
+    internal void OpenForFamily(int familyId)
+    {
+        _selectedFamilyId = familyId;
+        _picked = 0;
+        Dirty = true;
+        _game.ShowWindow(HotkeyAction.BossEnter);
+    }
+
+    public override void OnClosed() => _selectedFamilyId = null;
 
     // The implemented difficulties of the family, bottom row first.
     internal List<BossDifficulty> Difficulties => Family is { } family ? MushTownGame.ImplementedDifficulties(family) : new();

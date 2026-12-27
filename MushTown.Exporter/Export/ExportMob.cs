@@ -60,6 +60,9 @@ public static partial class Export
         9601461, 9601463,
     };
 
+    // Normal-frame Chaos Root Abyss mobs (C1): Pierre, Von Bon, Crimson Queen, Vellum & summons/chests.
+    public static readonly int[] CraMobIds = CraData.MobIds;
+
     // Wiki-verified Chaos Zakum and Hard Gollux HP overrides (user decisions
     // 2026-12-20 / 2026-12-23; WZ stores Int32-capped Zakum HP and Easy Gollux HP).
     private static readonly Dictionary<int, long> MobHpOverrides = new()
@@ -126,7 +129,9 @@ public static partial class Export
             Console.WriteLine($"mob {mobId}: no info node");
             return false;
         }
-        long maxHp = ResolveMaxHp(mobId, Long(info, "maxHP", 0));
+        long wzMaxHp = Long(info, "finalmaxHP", 0);
+        if (wzMaxHp <= 0) wzMaxHp = Long(info, "maxHP", 0);
+        long maxHp = ResolveMaxHp(mobId, wzMaxHp);
         if (maxHp <= 0)
         {
             Console.WriteLine($"mob {mobId}: bad maxHP");
@@ -168,7 +173,7 @@ public static partial class Export
             var frames = new List<(int key, Wz_Node node)>();
             foreach (Wz_Node f in action.Nodes)
             {
-                if (f.Text is "info" or "zigzag") continue; // action metadata, not a frame
+                if (f.Text is "info" or "zigzag" or "repeat" or "repeatFrameTime" or "speak") continue; // action metadata, not a frame
                 if (!int.TryParse(f.Text, out int key))
                 {
                     Console.WriteLine($"mob {mobId} {action.Text}: non-frame child {f.Text}");
@@ -208,6 +213,9 @@ public static partial class Export
         }
         // A flying mob's speed comes from flySpeed. 100 + it px/s is inferred (the walk speed's rule), not verified.
         if (data.Flies) data.Speed = 100 + Int(info, "flySpeed", 0);
+        // CRA reward chests (8900003 Pierre, 8920006 Queen) have no hit1 action in WZ; alias stand so client LoadMob stays uniform.
+        if (mobId is 8900003 or 8920006 && !data.Actions.Any(a => a.Name == "hit1") && data.Actions.FirstOrDefault(a => a.Name == "stand") is { } chestStand)
+            data.Actions.Add(new MobAction { Name = "hit1", Frames = chestStand.Frames.ToList() });
         // W8 plays the idle (stand, move, or fly), hit1 (flinch), die1 (death); W12 AI drives move.
         foreach (string need in new[] { "hit1", "die1" })
             if (!data.Actions.Any(a => a.Name == need))
@@ -314,6 +322,12 @@ public static partial class Export
                     Magic = Flag(a, "magic"),
                     FixAttack = Flag(a, "fixAttack"),
                     FixDamR = Int(a, "fixDamR", 0),
+                    FixDamRType = Int(a, "fixDamRType", 0),
+                    DamageSharingTime = Int(a, "damageSharingTime", 0),
+                    AttackCount = Int(a, "attackCount", 0),
+                    OnlyAfterAttack = Flag(a, "onlyAfterAttack"),
+                    AfterAttack = Int(a, "afterAttack", 0),
+                    AfterAttackCount = Int(a, "afterAttackCount", 0),
                     Knockback = Flag(a, "knockback"),
                     IgnoreStance = Int(a, "ignoreStance", 0),
                     DoFirst = Flag(a, "doFirst"),
@@ -378,10 +392,12 @@ public static partial class Export
                 attacks.Add(def);
             }
             if (attacks.Count > 0) data.Attacks = attacks;
-            if (mob != null && saved != null && GolluxMobIds.Contains(data.MobId))
+            if (mob != null && saved != null && (GolluxMobIds.Contains(data.MobId) || CraMobIds.Contains(data.MobId)))
             {
                 var effects = new List<MobAction>();
                 var hits = new List<MobAction>();
+                var warnings = new List<MobAction>();
+                var balls = new List<MobAction>();
                 foreach (int action in attacks.Select(a => a.Action).Distinct().OrderBy(n => n))
                 {
                     if (img.Nodes[$"attack{action}"]?.Nodes["info"] is not { } aInfo) continue;
@@ -390,18 +406,15 @@ public static partial class Export
                         effects.Add(eff);
                     if (ExportSubFrames(mob, aInfo.Nodes["hit"], $"mob/{data.MobId}/{aName}_hit", aName, outDir, saved) is { } hit)
                         hits.Add(hit);
+                    if (ExportSubFrames(mob, aInfo.Nodes["areaWarning"], $"mob/{data.MobId}/{aName}_warn", aName, outDir, saved) is { } warn)
+                        warnings.Add(warn);
+                    if (ExportSubFrames(mob, aInfo.Nodes["ball"], $"mob/{data.MobId}/{aName}_ball", aName, outDir, saved) is { } ball)
+                        balls.Add(ball);
                 }
                 if (effects.Count > 0) data.AttackEffects = effects;
                 if (hits.Count > 0) data.AttackHits = hits;
-                var warnings = new List<MobAction>();
-                foreach (int action in attacks.Select(a => a.Action).Distinct().OrderBy(n => n))
-                {
-                    if (img.Nodes[$"attack{action}"]?.Nodes["info"] is not { } aInfo) continue;
-                    string aName = $"attack{action}";
-                    if (ExportSubFrames(mob, aInfo.Nodes["areaWarning"], $"mob/{data.MobId}/{aName}_warn", aName, outDir, saved) is { } warn)
-                        warnings.Add(warn);
-                }
                 if (warnings.Count > 0) data.AreaWarnings = warnings;
+                if (balls.Count > 0) data.AttackBalls = balls;
             }
         }
 
@@ -487,7 +500,12 @@ public static partial class Export
             var f = frames[i];
             var frameNode = WzNodeUtil.ResolveUol(f);
             var (png, origin) = WzNodeUtil.ReadCanvas(mob, f);
-            if (png == null || origin == null) continue;
+            if (png == null || origin == null)
+            {
+                string msg = $"{relPrefix} frame {f.Text}: missing png or origin";
+                Console.WriteLine(msg);
+                throw new InvalidDataException(msg);
+            }
             string path = $"{relPrefix}/{i}.png";
             SaveOnce(png, Path.Combine(outDir, path), saved);
             action.Frames.Add(new MobFrame

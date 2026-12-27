@@ -37,7 +37,7 @@ public partial class MushTownGame
         mapId != GolluxHeartMap && IsBossBattleMap(mapId);
 
     internal static bool ShowScriptPortalArt(int mapId, string pn) =>
-        mapId == GolluxData.LobbyMap && pn == "in01";
+        (mapId == GolluxData.LobbyMap && pn == "in01") || CraData.PortalFamily(mapId, pn) != 0;
 
     internal static bool IsBossBattleMap(MapInfo info, int mapId) =>
         info.BossMobId > 0 || IsBossBattleMap(mapId);
@@ -62,6 +62,10 @@ public partial class MushTownGame
     private static readonly (int Family, int Difficulty, int BattleMap)[] ImplementedBoss =
     {
         (1, 3, 280030000),
+        (CraData.PierreFamily, CraData.ChaosDifficulty, CraData.PierreMap),
+        (CraData.VonBonFamily, CraData.ChaosDifficulty, CraData.VonBonMap),
+        (CraData.QueenFamily, CraData.ChaosDifficulty, CraData.QueenMap),
+        (CraData.VellumFamily, CraData.ChaosDifficulty, CraData.VellumMap),
         (16, 2, GolluxHeartMap),
     };
 

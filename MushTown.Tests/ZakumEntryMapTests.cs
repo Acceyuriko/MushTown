@@ -41,11 +41,18 @@ public sealed class ZakumEntryMapTests
             .Select(file => JsonSerializer.Deserialize<MapData>(File.ReadAllText(file))!)
             .SelectMany(m => m.Portals.Where(p => p.Return).Select(p => (m.MapId, p.Pn)))
             .OrderBy(x => x.MapId)
+            .ThenBy(x => x.Pn, StringComparer.Ordinal)
             .ToList();
         CollectionAssert.AreEqual(
-            new[] { (ZakumEntry, "west00"), (GolluxData.LobbyMap, "out00") },
+            new[]
+            {
+                (CraData.LobbyMap, "goOut00"),
+                (CraData.LobbyMap, "goOut01"),
+                (ZakumEntry, "west00"),
+                (GolluxData.LobbyMap, "out00"),
+            },
             returns,
-            "only Zakum west00 and Gollux lobby out00 are return doors");
+            "only CRA lobby goOut00/goOut01, Zakum west00, and Gollux lobby out00 are return doors");
     }
 
     // The event sign 9000453 is gone from the map and from the assets; Adobis stays.
@@ -63,7 +70,7 @@ public sealed class ZakumEntryMapTests
         }
     }
 
-    // The other 35 boss entry maps keep every door as it was: none is marked Return.
+    // The other 33 boss entry maps keep every door as it was: none is marked Return.
     [TestMethod]
     public void OtherBossEntryMaps_HaveNoReturnDoor()
     {
@@ -76,7 +83,7 @@ public sealed class ZakumEntryMapTests
             .Distinct()
             .ToList();
         Assert.AreEqual(36, entryMaps.Count);
-        foreach (int mapId in entryMaps.Where(id => id != ZakumEntry && id != GolluxData.LobbyMap))
+        foreach (int mapId in entryMaps.Where(id => id != ZakumEntry && id != GolluxData.LobbyMap && id != CraData.LobbyMap))
             Assert.IsFalse(LoadMap(mapId).Portals.Any(p => p.Return), $"map {mapId} has a return door");
     }
 }

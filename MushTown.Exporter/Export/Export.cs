@@ -18,6 +18,41 @@ public static partial class Export
     public static bool RunMedals(string outDir) =>
         ExportHonorMedals(WzRoot.LoadCategory(ExporterPaths.DataDir, "Item"), WzRoot.LoadCategory(ExporterPaths.DataDir, "String"), outDir);
 
+    // Chaos Root Abyss data & art only (C1): lobby 105200000, 5 battle/realm maps
+    // (105200510/520/610/710/810), 14 mobs (reading finalmaxHP + attack chains/balls/warnings),
+    // 3 reactors (1058017/19/21), Bgm29 + Mob SFX, MobSkills, and bossenter_mob_4..7.png.
+    public static bool RunCra(string outDir)
+    {
+        var baseRoot = WzRoot.LoadBase(ExporterPaths.DataDir, packs: true);
+        var str = WzRoot.LoadCategory(ExporterPaths.DataDir, "String");
+        var npc = WzRoot.LoadCategory(ExporterPaths.DataDir, "Npc");
+        var ui = WzRoot.LoadCategory(ExporterPaths.DataDir, "UI");
+        var etc = WzRoot.LoadCategory(ExporterPaths.DataDir, "Etc");
+        var saved = new HashSet<string>();
+        var maps = new Dictionary<int, MapData>();
+        foreach (int mapId in CraData.AllMaps)
+        {
+            var map = ExportMap(baseRoot, mapId, outDir, saved);
+            if (map == null) return false;
+            maps[mapId] = map;
+        }
+        if (!VerifyLinks(maps)) return false;
+        if (!SoundExport.Run(baseRoot, maps.Values.Select(m => m.Info.Bgm), outDir)) return false;
+        if (!SoundExport.ExportMobSounds(baseRoot, CraMobIds, outDir, "Bgm29/banbantime")) return false;
+        var skippedNpcs = new HashSet<int>();
+        foreach (int npcId in maps.Values.SelectMany(m => m.Npcs).Select(n => n.NpcId).Distinct().OrderBy(id => id))
+            if (!ExportNpc(npc, str, npcId, outDir, saved, skippedNpcs)) return false;
+        foreach (var map in maps.Values)
+        {
+            map.Npcs.RemoveAll(n => skippedNpcs.Contains(n.NpcId));
+            WriteJson(Path.Combine(outDir, "maps", $"{map.MapId}.json"), map);
+        }
+        foreach (int mobId in CraMobIds)
+            if (!ExportMob(baseRoot, str, mobId, outDir, saved, includeMeta: true, ui: ui)) return false;
+        return ExportMobSkills(baseRoot, ZakumSpineIds.Concat(ZakumMobIds).Concat(GolluxMobIds).Concat(CraMobIds), outDir)
+            && ExportBossUi(ui, etc, str, outDir);
+    }
+
     // Gollux data & art only (T-20261223102905): lobby 863010000 (out00 return portal + 4 NPCs),
     // head battle map 863010600 (5 footholds, 4 hidden portals, 15s potion CD), reward map 863010700
     // (raw data + art only; no reward exit/drop logic yet), mobs 9390600..602 / 9390620..623 / 9601461 / 9601463,
@@ -272,7 +307,15 @@ public static partial class Export
                 return;
             }
         }
-        if (!ExportMobSkills(baseRoot, ZakumSpineIds.Concat(ZakumMobIds).Concat(GolluxMobIds), outDir) || !ExportPlayerStatus(baseRoot, outDir) || !ExportGolluxSkillArt(baseRoot, outDir, saved))
+        foreach (int mobId in CraMobIds)
+        {
+            if (!ExportMob(mob, str, mobId, outDir, saved, includeMeta: true, ui: ui))
+            {
+                Environment.ExitCode = 1;
+                return;
+            }
+        }
+        if (!ExportMobSkills(baseRoot, ZakumSpineIds.Concat(ZakumMobIds).Concat(GolluxMobIds).Concat(CraMobIds), outDir) || !ExportPlayerStatus(baseRoot, outDir) || !ExportGolluxSkillArt(baseRoot, outDir, saved))
         {
             Environment.ExitCode = 1;
             return;

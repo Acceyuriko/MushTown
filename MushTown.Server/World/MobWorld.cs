@@ -947,23 +947,25 @@ public sealed class MobWorld
 
     private static int RoomKey(int map) => map == GolluxData.HeartMap ? GolluxData.HeadMap : map;
 
-    // The map is a boss battle map (info/BossMobId, or Gollux heart transition 863010500): in a net game each entry runs in a room of its own.
+    // The map is a boss battle map (info/BossMobId, Gollux heart transition 863010500, or CRA battle maps): in a net game each entry runs in a room of its own.
     public bool IsBossBattleMap(int map)
     {
-        if (map == GolluxData.HeartMap) return true;
+        if (map == GolluxData.HeartMap || CraData.IsBattleMap(map)) return true;
         EnterMap(map);
         return _maps[map].Info.BossMobId != 0;
     }
 
-    // A player is on this map. On a boss battle map (info/BossMobId or Gollux heart 863010500) he is in its room, which the first one opens; null on any other map.
+    // A player is on this map. On a boss battle map (info/BossMobId, Gollux heart 863010500, or CRA battle maps) he is in its room, which the first one opens; null on any other map.
     // Heart 863010500 and Head 863010600 share the same room keyed by HeadMap; entering Heart never starts the fight or clock.
     public BossRoomState? JoinRoom(int map, int player)
     {
-        if (map != GolluxData.HeartMap && (!_maps.IsSpawned(map) || _maps[map].Info.BossMobId == 0)) return null;
+        if (map != GolluxData.HeartMap && !CraData.IsBattleMap(map) && (!_maps.IsSpawned(map) || _maps[map].Info.BossMobId == 0)) return null;
         int key = RoomKey(map);
         if (!_rooms.TryGetValue(key, out var room))
         {
-            int limit = key == GolluxData.HeadMap ? GolluxData.TotalTimeLimitMs : BossRoomState.TimeLimitMs;
+            int limit = key == GolluxData.HeadMap ? GolluxData.TotalTimeLimitMs
+                : CraData.IsBattleMap(key) ? CraData.TimeLimitMs(key)
+                : BossRoomState.TimeLimitMs;
             _rooms[key] = room = new BossRoomState(limit, started: !RequireBossReady);
             if (map == GolluxData.HeadMap && !_golluxFights.ContainsKey(GolluxData.HeadMap))
                 StartGolluxFight(GolluxData.HeadMap);

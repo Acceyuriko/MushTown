@@ -151,6 +151,40 @@ public static class SoundExport
         return true;
     }
 
+    // Export extra boss BGM (if present) and all Mob.img/<id>/* MP3 sounds for the given mob IDs.
+    // Written under sound/mob/<id>/<name>.wav so SoundKey.Sfx startup preloads stay unaffected.
+    public static bool ExportMobSounds(WzRoot root, IEnumerable<int> mobIds, string outDir, params string[] extraBgms)
+    {
+        Directory.CreateDirectory(Path.Combine(outDir, "sound"));
+        foreach (string bgm in extraBgms)
+        {
+            var parts = bgm.Split('/');
+            if (parts.Length != 2) continue;
+            string path = $@"{parts[0]}.img\{parts[1]}";
+            if (WzNodeUtil.ResolveUol(root.Find(@"Sound\" + path))?.Value is not Wz_Sound) continue;
+            string key = SoundKey.FromBgm(bgm);
+            if (!Save(root, path, Path.Combine(outDir, "sound", key + ".wav"), false)) return false;
+        }
+        int savedCount = 0;
+        foreach (int mobId in mobIds)
+        {
+            var node = root.Find($@"Sound\Mob.img\{mobId}");
+            if (node == null) continue;
+            string mobDir = Path.Combine(outDir, "sound", "mob", mobId.ToString());
+            Directory.CreateDirectory(mobDir);
+            foreach (Wz_Node child in node.Nodes)
+            {
+                var resolved = WzNodeUtil.ResolveUol(child);
+                if (resolved?.Value is not Wz_Sound { SoundType: Wz_SoundType.Mp3 }) continue;
+                string file = Path.Combine(mobDir, child.Text.ToLowerInvariant() + ".wav");
+                if (!Save(root, $@"Mob.img\{mobId}\{child.Text}", file, true)) return false;
+                savedCount++;
+            }
+        }
+        Console.WriteLine($"mob sound: exported {savedCount} wav files");
+        return true;
+    }
+
     private static bool Save(WzRoot root, string path, string file, bool trim)
     {
         var node = WzNodeUtil.ResolveUol(root.Find(@"Sound\" + path));
