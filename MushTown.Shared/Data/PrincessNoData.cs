@@ -39,6 +39,85 @@ public static class PrincessNoData
     public const int BossGroundY = -205;                  // WZ 811000500 foothold/4/0 y = -205
     public const int BattleLeftX = -685;                  // WZ VRLeft
     public const int BattleRightX = 675;                  // WZ VRRight
+    public const int BattleGroundLeftX = -687;            // WZ 811000500 foothold/4/0/1 x1
+    public const int BattleGroundRightX = 677;            // WZ 811000500 foothold/4/0/2 x2
+
+    // PatternSystem 8000/00 multi-hit counts & timings (verified against Wiki Battle Overview & WZ 271 patterns.json).
+    public const int FlamethrowerHits = 6;                // 000: 10% every 250ms (X=250) x6
+    public const int WaterStrikeHits = 3;                 // 001: 20% every 400ms (X=400) x3
+    public const int PurpleExplosionsCount = 3;           // 002: Y=3, 40% every 1500ms (X=1500)
+    public const int TeleportAppearMs = 800;              // 003: seSound/1/playDelay = 800 (skill4 -> skillAfter4)
+
+    public static string PatternSfxKey(string patternCode, string seName) => (patternCode, seName) switch
+    {
+        ("000", "Attack1") => "pno_000_atk",
+        ("001", "Attack1") => "pno_001_atk",
+        ("002", "Attack1") => "pno_002_atk",
+        ("002", "End") => "pno_002_end",
+        ("003", "Pre") => "pno_003_pre",
+        ("003", "Attack1") => "pno_003_atk",
+        ("004", "Attack1") => "pno_004_atk",
+        _ => "",
+    };
+
+    public static string ActionSfxKey(string action) => action switch
+    {
+        "skill1" => "pno_000_atk",
+        "skill2" => "pno_001_atk",
+        "skill3" => "pno_002_atk",
+        "skill4" => "pno_003_pre",
+        "skillAfter4" => "pno_003_atk",
+        "skill5" => "pno_004_atk",
+        _ => "",
+    };
+
+    public static readonly string[] PatternEffectSheets =
+    {
+        "pno/fx_000_hit",
+        "pno/fx_001_hit",
+        "pno/fx_002_hit",
+        "pno/fx_002_pre",
+        "pno/fx_002_attack",
+        "pno/fx_003_hit",
+    };
+
+    public sealed class PatternTable
+    {
+        public int Category { get; set; }
+        public int StartCooltimeMs { get; set; }
+        public int GlobalCooltimeMs { get; set; }
+        public List<PatternDef> Patterns { get; set; } = new();
+
+        public PatternDef? Find(string code) => Patterns.FirstOrDefault(p => p.Code == code);
+    }
+
+    public sealed class PatternDef
+    {
+        public string Code { get; set; } = "";
+        public int StartCooltimeMs { get; set; }
+        public int CooltimeMs { get; set; }
+        public int AttackDelayMs { get; set; }
+        public int FixDamR { get; set; }
+        public int X { get; set; }
+        public int Y { get; set; }
+        public int Z { get; set; }
+        public int Q { get; set; }
+        public int LtX { get; set; }
+        public int LtY { get; set; }
+        public int RbX { get; set; }
+        public int RbY { get; set; }
+        public List<string> Actions { get; set; } = new();
+        public List<PatternSeSound> SeSounds { get; set; } = new();
+        public bool NeedTargetInAttackRange { get; set; }
+        public int Priority { get; set; }
+    }
+
+    public sealed class PatternSeSound
+    {
+        public string Key { get; set; } = "";
+        public string Name { get; set; } = "";
+        public int DelayMs { get; set; }
+    }
 
     public sealed record TrigramPlatform(int Index, string Name, int Sn, int X1, int X2, int Y, int SummonMobId);
 

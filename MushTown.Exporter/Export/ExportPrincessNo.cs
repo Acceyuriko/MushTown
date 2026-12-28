@@ -64,10 +64,7 @@ public static partial class Export
             {
                 var seq = ReadEffectSeq(baseRoot, t.Nodes[stateName], $"pno/trigram_{idx}_{stateName.ToLowerInvariant()}", outDir, saved, 120);
                 if (seq.Frames.Count == 0)
-                {
-                    Console.WriteLine($"pno: EightTrigrams/{idx}/{stateName} has no frames");
-                    return false;
-                }
+                    throw new InvalidDataException($"pno: EightTrigrams/{idx}/{stateName} has no frames");
                 states[stateName] = seq;
             }
 

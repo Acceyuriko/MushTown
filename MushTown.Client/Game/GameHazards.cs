@@ -46,6 +46,8 @@ public partial class MushTownGame
         if (e.Kind == Net.HazardOrb)
             GameLog($"hazard orb recv uid={e.Uid} map={e.Map} x={e.X:F0} y={e.Y:F0} endX={e.StartY:F0}");
         if (e.Map != _mapSession.Id) return;
+        if (e.Kind == Net.HazardGround && e.ArtKey == "pno/fx_002_attack")
+            PlaySfx("pno_002_end");
         _clientHazards.RemoveAll(h => h.Uid == e.Uid);
         _clientHazards.Add(new ClientHazard
         {
@@ -175,10 +177,16 @@ public partial class MushTownGame
                 else h.X += Math.Sign(dx) * step;
                 continue;
             }
-            if (h.Kind == Net.HazardGround && h.ArtKey == "vonbon_collapse")
+            if (h.Kind == Net.HazardGround && (h.ArtKey == "vonbon_collapse" || h.ArtKey.StartsWith("pno/fx_", StringComparison.Ordinal)))
             {
-                int totalMs = LoadCraStatusArt(h.ArtKey).Frames.Sum(f => f.Delay);
-                if (h.ElapsedMs >= totalMs) _clientHazards.RemoveAt(i);
+                // pno/fx_002_pre is server-owned (cleared via HazardClearEvent) so Bind pauses do not drop the warning early.
+                if (h.ArtKey == "pno/fx_002_pre")
+                {
+                    if (h.ElapsedMs >= 30_000f) _clientHazards.RemoveAt(i);
+                    continue;
+                }
+                int lifeMs = LoadCraStatusArt(h.ArtKey).Frames.Sum(f => f.Delay);
+                if (h.ElapsedMs >= lifeMs) _clientHazards.RemoveAt(i);
                 continue;
             }
             if (h.Kind == Net.HazardAtom)
@@ -286,7 +294,8 @@ public partial class MushTownGame
             }
             if (h.Kind == Net.HazardGround)
             {
-                DrawFrameAt(LoadCraStatusArt(h.ArtKey), (int)h.X, (int)h.Y, (int)h.ElapsedMs, loop: true);
+                bool loop = !h.ArtKey.StartsWith("pno/fx_", StringComparison.Ordinal) || h.ArtKey == "pno/fx_002_pre";
+                DrawFrameAt(LoadCraStatusArt(h.ArtKey), (int)h.X, (int)h.Y, (int)h.ElapsedMs, loop: loop);
                 continue;
             }
             if (h.Kind == Net.HazardDebuff)
@@ -375,6 +384,58 @@ public partial class MushTownGame
             _ => "cygnus_pig_stand",
         };
         DrawFrameAt(LoadCraStatusArt(key), x, y, elapsedMs, loop: true, flip: facingRight);
+    }
+
+    // --shot pose helper for PNO-2 verification screenshots (logs/pno-2/).
+    private void PosePrincessNoShot()
+    {
+        if (_shot.Path == null) return;
+        string name = Path.GetFileNameWithoutExtension(_shot.Path);
+        if (!name.StartsWith("pno2-", StringComparison.Ordinal)) return;
+        if (_mapSession.Id != PrincessNoData.BattleMap) return;
+        var bossPair = _mobs.FirstOrDefault(kv => kv.Value.Mob == PrincessNoData.BossMob);
+        if (bossPair.Value == null) return;
+        var boss = bossPair.Value;
+        int gy = PrincessNoData.BossGroundY;
+        _mover.Y = gy;
+        boss.X = 120;
+        boss.Y = gy;
+        boss.FacingRight = false;
+
+        switch (name)
+        {
+            case "pno2-000-flame":
+                _mover.X = -160;
+                _mover.FacingRight = true;
+                boss.SetAction("skill1");
+                boss.Update(1.5f);
+                _clientHazards.Add(new ClientHazard { Uid = 2001, Map = _mapSession.Id, Kind = Net.HazardGround, ArtKey = "pno/fx_000_hit", X = _mover.X, Y = gy, CurrentY = gy, ElapsedMs = 180 });
+                break;
+            case "pno2-001-water":
+                _mover.X = -120;
+                _mover.FacingRight = true;
+                boss.SetAction("skill2");
+                boss.Update(1.4f);
+                _clientHazards.Add(new ClientHazard { Uid = 2002, Map = _mapSession.Id, Kind = Net.HazardGround, ArtKey = "pno/fx_001_hit", X = _mover.X, Y = gy, CurrentY = gy, ElapsedMs = 180 });
+                break;
+            case "pno2-002-purple":
+                _mover.X = -220;
+                _mover.FacingRight = true;
+                boss.SetAction("skill3");
+                boss.Update(1.0f);
+                _clientHazards.Add(new ClientHazard { Uid = 2003, Map = _mapSession.Id, Kind = Net.HazardGround, ArtKey = "pno/fx_002_pre", X = -220, Y = gy, CurrentY = gy, WarnMs = 1500, ElapsedMs = 600 });
+                _clientHazards.Add(new ClientHazard { Uid = 2004, Map = _mapSession.Id, Kind = Net.HazardGround, ArtKey = "pno/fx_002_attack", X = -40, Y = gy, CurrentY = gy, ElapsedMs = 180 });
+                break;
+            case "pno2-003-teleport":
+                _mover.X = -320;
+                _mover.FacingRight = true;
+                boss.X = -200;
+                boss.SetAction("skillAfter4");
+                boss.Update(0.75f);
+                _clientHazards.Add(new ClientHazard { Uid = 2005, Map = _mapSession.Id, Kind = Net.HazardGround, ArtKey = "pno/fx_003_hit", X = _mover.X, Y = gy, CurrentY = gy, ElapsedMs = 120 });
+                break;
+        }
+        SnapCamera();
     }
 
     // --shot pose helper for CYG-2 verification screenshots (logs/T-20261227202139/).

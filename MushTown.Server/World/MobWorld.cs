@@ -423,6 +423,8 @@ public sealed partial class MobWorld
             TickVellum(vellum, ms, players, moves);
         foreach (var cygnus in _cygnusFights.Values.ToList())
             TickCygnus(cygnus, ms, players, moves, strikes);
+        foreach (var pno in _pnoFights.Values.ToList())
+            TickPrincessNo(pno, ms, players, moves);
         TickHazards(ms, players);
         TickFixDec(ms, players);
         _inTick = false;
@@ -2480,6 +2482,7 @@ public sealed partial class MobWorld
                 DropKill(m, rng, attacker, build);
                 if (_rooms.TryGetValue(pnf.Map, out var proom)) { proom.LeftMs = BossRoomState.ClearedMs; proom.Ended = true; }
                 EndPrincessNoFight(pnf, failed: false);
+                RaisePrincessNoRoomState(pnf.Map, Players.Snapshot().Concat(_tickPlayers).Where(p => p.map is PrincessNoData.WaitingMap or PrincessNoData.BattleMap).DistinctBy(p => p.id).ToList());
                 return;
             }
         }

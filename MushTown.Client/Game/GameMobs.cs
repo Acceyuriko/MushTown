@@ -91,7 +91,11 @@ public partial class MushTownGame
     private (UiFramesData Raw, List<MobFrame> Frames) LoadEffectSheet(string key)
     {
         if (_effectSheetCache.TryGetValue(key, out var entry)) return entry;
-        var raw = LoadJson<UiFramesData>(Path.Combine(_assetsDir, "effect", $"{key}.json"));
+        if (key.Contains("..") || Path.IsPathRooted(key))
+            throw new ArgumentException($"invalid effect sheet key: '{key}'", nameof(key));
+        var raw = LoadJson<UiFramesData>(key.Contains('/')
+            ? Path.Combine(_assetsDir, $"{key}.json")
+            : Path.Combine(_assetsDir, "effect", $"{key}.json"));
         foreach (var f in raw.Frames)
             if (f.Image != "") LoadTexture(f.Image);
         var frames = raw.Frames
@@ -752,7 +756,7 @@ public partial class MushTownGame
                     m.SetAction("die1");
                 else if (m.Spine != null || (!m.Data.Boss && m.Action is not ("attack1" or "skill1"))) // non-Spine bosses flinch only on bind/death
                     m.SetAction("hit1");
-                if (hpLeft == 0) PlaySfx(SoundKey.MobDie(m.Mob, m.Data.Boss)); // the mob's own cry, however it died
+                if (hpLeft == 0) PlaySfx(m.Mob == PrincessNoData.BossMob ? "pno_die" : SoundKey.MobDie(m.Mob, m.Data.Boss)); // the mob's own cry, however it died
                 else if (skill != 0) PlaySkillSfx("hit");
                 else PlaySfx("hit");
             }
@@ -873,6 +877,8 @@ public partial class MushTownGame
         if (e.Facing != 0) m.FacingRight = e.Facing > 0;
         if (e.Action == "stand") m.DropEffect(); // sent when stage 3 cuts the Zakum body's charge off (the explosion's effect goes with it) and when a bind cancels its jump
         m.SetAction(e.Action);
+        if (m.Mob == PrincessNoData.BossMob && PrincessNoData.ActionSfxKey(e.Action) is { Length: > 0 } pnoSfx)
+            PlaySfx(pnoSfx);
         if (m.Data.AttackEffects?.FirstOrDefault(w => w.Name == e.Action) is { } eff && eff.Frames.Count > 0)
         {
             foreach (var f in eff.Frames) LoadTexture(f.Image);
@@ -961,7 +967,7 @@ public partial class MushTownGame
         m.StillMoves = x == m.ToX && y == m.ToY ? m.StillMoves + 1 : 0;
         SyncBound(uid, m, LocalDotSkills(uid)); // a bind (or its end) also shows on this Move: the local world has no events for it
         if (m.Bound || m.Action == "transform") return; // a bound or transforming boss must never slide (no moonwalk)
-        m.MoveTo(x, y, _network.Client is { Connected: true } && m.Action is not ("attack9" or "skillAfter7") ? MobWorld.TickMs : 0); // the Zakum body comes out of its dive at once at its new place, not sliding there
+        m.MoveTo(x, y, _network.Client is { Connected: true } && m.Action is not ("attack9" or "skillAfter7" or "skill4" or "skillAfter4") ? MobWorld.TickMs : 0); // Zakum dive and Princess No teleport snap immediately instead of sliding
         if (m.Action != m.Idle && m.Action != "move") return; // a playing action owns the pose
         m.FacingRight = facingRight;
         string? pose = m.StillMoves >= 2 && !m.Data.Flies ? m.Idle : m.StillMoves == 0 ? "move" : null; // a flyer hangs in its flight frames: its short stops must not restart them

@@ -55,7 +55,10 @@ public sealed class BossPreloadCoverageTests
             foreach (int id in m.MobIds)
                 Assert.IsTrue(File.Exists(Path.Combine(assets, "mob", $"{id}.json")), $"{m.Key}: missing mob/{id}.json");
             foreach (string key in m.EffectSheets.Concat(m.DebuffEffects).Concat(m.AtomEffects))
-                Assert.IsTrue(File.Exists(Path.Combine(assets, "effect", $"{key}.json")), $"{m.Key}: missing effect/{key}.json");
+            {
+                string path = key.Contains('/') ? Path.Combine(assets, $"{key}.json") : Path.Combine(assets, "effect", $"{key}.json");
+                Assert.IsTrue(File.Exists(path), $"{m.Key}: missing {path}");
+            }
         }
     }
 

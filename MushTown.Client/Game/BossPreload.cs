@@ -115,7 +115,7 @@ internal static class BossPreloadCatalog
         Key: "pno",
         Maps: new[] { PrincessNoData.BattleMap },
         MobIds: PrincessNoData.MobIds,
-        EffectSheets: Array.Empty<string>(),
+        EffectSheets: PrincessNoData.PatternEffectSheets,
         DebuffEffects: Array.Empty<string>(),
         AtomEffects: Array.Empty<string>()
     );
