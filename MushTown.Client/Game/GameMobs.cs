@@ -624,6 +624,23 @@ public partial class MushTownGame
             if (_mover.Ground != null && _mapSession.IsPlatformSegment(_mover.Ground))
                 _mover.Ground = null;
         }
+        if (e.Map == CraData.QueenMap && e.Stage == 0)
+        {
+            int state = CraData.QueenReactorStateOf(e.BossFlags);
+            foreach (var r in _mapSession.Reactors)
+                if (r.Reactor.Id == CraData.QueenReactor) r.SetState(state);
+        }
+        if (e.Map == CraData.VonBonMap)
+        {
+            foreach (var m in _mobs.Values)
+            {
+                if (m.Mob != CraData.VonBonBossMob) continue;
+                if ((e.BossFlags & CraData.VonBonFlagVulnerable) != 0 && m.Action != "skillFail")
+                    m.SetAction("skillFail");
+                else if ((e.BossFlags & CraData.VonBonFlagCollapse) != 0 && m.Action != "skillAfter1")
+                    m.SetAction("skillAfter1");
+            }
+        }
         foreach (var m in _mobs.Values)
             if (m.Mob == e.MobId) SyncBossLook(m);
     }

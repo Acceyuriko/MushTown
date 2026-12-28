@@ -128,7 +128,7 @@ public partial class MushTownGame
             if ((_mapSession.Id == CraData.VonBonMap && _bossStage > 0 && r.Reactor.Id == CraData.VonBonReactor)
                 || (_mapSession.Id == CraData.QueenMap && _bossStage > 0 && r.Reactor.Id == CraData.QueenReactor)
                 || (_mapSession.Id == CraData.VellumMap && _bossStage > 0 && r.Reactor.Id == CraData.VellumReactor)) continue;
-            var f = r.Reactor.Frames[r.Frame];
+            if (r.CurrentFrame is not { } f) continue;
             if (!_textures.ContainsKey(f.Image)) continue;
             var tex = _textures[f.Image];
             var rect = new Rectangle(r.Reactor.X + f.Dx - _camera.X, r.Reactor.Y + f.Dy - _camera.Y, tex.Width, tex.Height);
@@ -137,11 +137,17 @@ public partial class MushTownGame
         return null;
     }
 
-    // Double-click (350ms window) on a clickable Reactor anywhere on screen to summon the boss.
+    // Single-click on Queen's multi-state mirror reactor (1058019) advances her face immediately; other reactors keep 350ms double-click.
     private bool ReactorClick(int gx, int gy)
     {
         var r = ReactorAt(gx, gy);
         if (r == null) return false;
+        if (r.Id == CraData.QueenReactor)
+        {
+            if (_network.Client is { Connected: true }) _network.SendReactorClick(r.Id);
+            else _mapSession.Local?.TryClickReactor(_mapSession.Id, r.Id);
+            return true;
+        }
         double now = TimeMs;
         if (_reactorClickId == r.Id && now - _reactorClickAt <= 350)
         {

@@ -86,6 +86,8 @@ public sealed class MapInfo
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
     public bool HideMinimap { get; set; } // WZ info/hideMinimap (e.g. Von Bon 105200510 bakes 9 purple circles into its minimap PNG)
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool IsDecView { get; set; } // WZ info/isDecView: dark circle sight restriction (e.g. Von Bon realm 105200520)
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
     public bool IsFixDec { get; set; } // WZ info/isFixDec: periodic fixed % HP drain (e.g. Von Bon realm 105200520)
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
     public int DecHpr { get; set; } // WZ info/decHPr: % max HP drained per tick
@@ -296,10 +298,18 @@ public sealed class ReactorItem
     public int RbX { get; set; }
     public int RbY { get; set; }
     public List<ReactorFrame> Frames { get; set; } = new();
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public List<ReactorState>? States { get; set; } // multi-state reactors (e.g. Queen 1058019 states 0..3 with hit transitions)
 
     // A world point inside the event box (both edges inclusive, as every lt/rb box here).
     public bool Contains(float x, float y) =>
         x >= X + LtX && x <= X + RbX && y >= Y + LtY && y <= Y + RbY;
+}
+
+public sealed class ReactorState
+{
+    public List<ReactorFrame> Idle { get; set; } = new();
+    public List<ReactorFrame> Hit { get; set; } = new();
 }
 
 public sealed class ReactorFrame

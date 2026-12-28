@@ -288,10 +288,16 @@ public sealed class MobArt : Component
             Timer -= Frames[Frame].Delay;
             if (++Frame < Frames.Count) continue;
             if (Action == "die1") { Owner.Dead = true; return; }
-            if (Action is "hit1" or "transform" or "regen" || Action.StartsWith("attack", StringComparison.Ordinal) || Action.StartsWith("skill", StringComparison.Ordinal)) { Action = Idle; Frames = FramesOf(Idle); } // a flinch, transform, regen, or one-shot attack returns to idle
+            // Only Von Bon floating shield (skillAfter1) / 5s dizzy (skillFail, WZ repeatFrameTime=5000)
+            // and Vellum deep breath beam (attack10, WZ repeatFrameTime=4210) loop until server switches back.
+            if (!LoopsAction(Mob, Action) && (Action is "hit1" or "transform" or "regen" || Action.StartsWith("attack", StringComparison.Ordinal) || Action.StartsWith("skill", StringComparison.Ordinal))) { Action = Idle; Frames = FramesOf(Idle); } // a flinch, transform, regen, or one-shot attack returns to idle
             Frame = 0;
         }
     }
+
+    internal static bool LoopsAction(int mob, string action) =>
+        (mob == CraData.VonBonBossMob && action is "skillAfter1" or "skillFail")
+        || (mob == CraData.VellumBossMob && action == "attack10");
 
     // The mobs that finished their death anim: the tree skipped them
     // already, so this only drops the body, the dict entry, their mark stacks and their DoT icons.

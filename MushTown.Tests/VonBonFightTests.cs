@@ -108,7 +108,7 @@ public class VonBonFightTests
         world.Pipeline.Resolve(new[] { soul }, new HitPipeline.Attack { Build = new Build(1000, 1000, 1000, 0, 0, Level: 200), Rng = new Random(1), Attacker = 1, Map = CraData.VonBonRealmMap, Pct = 100 });
 
         Assert.IsFalse(fight.CollapseActive);
-        Assert.AreEqual(0, fight.BossFlags);
+        Assert.AreEqual(CraData.VonBonFlagVulnerable, fight.BossFlags, "collapse flag clears and 5s vulnerable skillFail flag turns on");
         Assert.IsFalse(boss.Invincible);
         Assert.AreEqual(CraData.VonBonCollapseVulnerableMs, fight.VulnerableLeftMs);
         Assert.IsTrue(world.Events.Take<BossLeaveEvent>().Any(e => e.Map == CraData.VonBonRealmMap && e.TargetMap == CraData.VonBonMap));

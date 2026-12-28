@@ -77,14 +77,17 @@ public sealed partial class MobWorld
         v.PendingTails.Clear();
     }
 
-    private void ClearVellumWarningsAndBreath(VellumFight v)
+    private void ClearVellumWarningsAndBreath(VellumFight v, Mob? boss = null)
     {
         bool hadWarn = v.DeepBreathWarn;
+        bool hadBreath = hadWarn || v.PendingAttacks.Any(a => a.IsDeepBreath) || v.CurrentChainIndex is 8 or 9 or 10 || v.NextChainIndex is 9 or 10 or 11;
         v.DeepBreathWarn = false;
         v.PendingAttacks.RemoveAll(a => a.IsPoisonWarning || a.IsDeepBreath);
         v.CurrentChainIndex = -1;
         v.NextChainIndex = -1;
         v.NextChainDelayMs = 0;
+        if (hadBreath && boss != null)
+            Events.Raise(new MobActionEvent(boss.Uid, "stand", (sbyte)(boss.FacingRight ? 1 : -1)));
         if (hadWarn) Events.Raise(RoomState(v.Map));
     }
 
@@ -137,7 +140,7 @@ public sealed partial class MobWorld
             if (v.Tails.Count > 0 || v.PendingTails.Count > 0)
                 ClearVellumTails(v);
             if (v.DeepBreathWarn || v.PendingAttacks.Any(a => a.IsPoisonWarning || a.IsDeepBreath) || v.NextChainIndex is 13 or 14 or 15 or 9 or 10 or 11)
-                ClearVellumWarningsAndBreath(v);
+                ClearVellumWarningsAndBreath(v, boss);
             return;
         }
 
@@ -258,8 +261,12 @@ public sealed partial class MobWorld
 
         string actionName = $"attack{atk.Action}";
         var seq = data!.Actions.FirstOrDefault(a => a.Name == actionName);
-        int lockMs = seq != null ? seq.Frames.Sum(f => f.Delay) : 2_000;
-        int hitDelay = atk.AttackAfter > 0 ? atk.AttackAfter : Math.Max(400, lockMs / 2);
+        int lockMs = attackIndex == 9
+            ? CraData.VellumDeepBreathRepeatMs // WZ attack10/repeatFrameTime = 4210ms (~4.2s laser loop)
+            : seq != null ? seq.Frames.Sum(f => f.Delay) : 2_000;
+        int hitDelay = attackIndex == 9
+            ? 450 // fire initial laser tick early; keep looping full 4210ms without 720ms early exit
+            : atk.AttackAfter > 0 ? atk.AttackAfter : Math.Max(400, lockMs / 2);
 
         SetVellumBurrowed(v, boss, burrowed: false);
         v.CurrentChainIndex = attackIndex;
@@ -289,14 +296,15 @@ public sealed partial class MobWorld
                 PlayAreaWarning(boss.Uid, actionName, ax, CraData.VellumGroundY);
         }
 
-        // Apply WZ 186/6 pull during Deep Breath windup/fire (players in beam lane outside 635px safe zone).
-        if (attackIndex == 9)
+        // Apply WZ 186/6 pull during Deep Breath windup (attack9, idx 8) and full 4210ms laser loop (attack10, idx 9).
+        if (attackIndex is 8 or 9)
         {
+            int pullMs = attackIndex == 9 ? CraData.VellumDeepBreathRepeatMs : lockMs + 400;
             foreach (var p in here)
             {
                 if (Players.IsDead(p.id) || Players.IsInvincible(p.id)) continue;
                 if (InVellumBeamPullRange(boss.X, boss.FacingRight, p.x, p.y))
-                    Events.Raise(new PlayerDebuffEvent(v.Map, Net.DebuffPull, 0, CraData.VellumDeepBreathPullMs, boss.X, Owner: p.id));
+                    Events.Raise(new PlayerDebuffEvent(v.Map, Net.DebuffPull, 0, pullMs, boss.X, Owner: p.id));
             }
         }
 
@@ -326,6 +334,20 @@ public sealed partial class MobWorld
             IsDeepBreath = isDeepBreath,
             AreaXs = areaXs,
         });
+        // Queue periodic beam checks across the entire 4210ms attack10 repeatFrameTime so players are pulled & swept the whole duration.
+        if (attackIndex == 9)
+        {
+            for (int t = hitDelay + 500; t < lockMs; t += 500)
+                v.PendingAttacks.Add(new VellumFight.PendingAttack
+                {
+                    AttackIndex = attackIndex,
+                    DelayMs = t,
+                    X = boss.X,
+                    Y = boss.Y,
+                    FacingRight = boss.FacingRight,
+                    IsDeepBreath = true,
+                });
+        }
 
         // Chain transitions follow WZ AfterAttack index directly:
         // Fireballs: 1 -> 4 -> 2 -> 3 -> 5

@@ -118,7 +118,8 @@ public sealed partial class MobWorld
             FightSpawn(soul, facingRight: false);
         }
         vb.CollapseHazardUid = SpawnHazard(vb.Map, Net.HazardGround, "vonbon_collapse", boss.X, CraData.VonBonGroundY, boss.X, 1f, vb.CollapseLeftMs);
-        Events.Raise(new MobActionEvent(boss.Uid, "skill1"));
+        // Floating purple shield loop during the 22s collapse window (player chooses to enter the open portal).
+        Events.Raise(new MobActionEvent(boss.Uid, "skillAfter1"));
         RaiseVonBonState(vb, roomPlayers);
     }
 
@@ -199,7 +200,14 @@ public sealed partial class MobWorld
             }
         }
         if (vb.VulnerableLeftMs > 0)
+        {
             vb.VulnerableLeftMs = Math.Max(0, vb.VulnerableLeftMs - ms);
+            if (vb.VulnerableLeftMs == 0)
+            {
+                Events.Raise(new MobActionEvent(boss.Uid, "stand"));
+                RaiseVonBonState(vb, roomPlayers);
+            }
+        }
 
         // Tick realm soul AI if players are inside 105200520.
         if (vb.CollapseActive && LiveByUid(vb.SoulUid) is { } soul && realmHere.Count > 0)

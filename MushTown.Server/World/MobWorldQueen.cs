@@ -25,6 +25,10 @@ public sealed partial class MobWorld
             _queenReactorHits.Remove(map);
             StartQueenFight(map);
         }
+        else
+        {
+            Events.Raise(new BossStateEvent(map, 0, 0, BossFlags: CraData.QueenReactorFlags(hidden: false, state: hits)));
+        }
         return true;
     }
 

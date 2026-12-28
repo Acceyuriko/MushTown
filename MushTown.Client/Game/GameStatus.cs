@@ -67,11 +67,12 @@ public partial class MushTownGame
         _spriteBatch.Draw(_textures[shown.Image], new Vector2(centerX - _camera.X - shown.Ox, feetY - _camera.Y - up - shown.Oy), Color.White);
     }
 
-    // A blind player sees only round himself: black everywhere in the world but what effect/blindsight.png leaves clear (WZ Effect/MapEff.img/Viewrange/3, its WZ
+    // A blind player (or a map with WZ info/isDecView = 1 like Von Bon realm 105200520) sees only round himself:
+    // black everywhere in the world but what effect/blindsight.png leaves clear (WZ Effect/MapEff.img/Viewrange/3,
     // origin (75, 105) on his feet). The HUD draws after it.
     private void DrawBlindness()
     {
-        if (!_combat.Fighter.Blinded || _combat.Death.Dead) return;
+        if ((!_combat.Fighter.Blinded && !_mapSession.Map.Info.IsDecView) || _combat.Death.Dead) return;
         const string image = "effect/blindsight.png";
         if (!_textures.ContainsKey(image)) LoadTexture(image);
         var sight = _textures[image];

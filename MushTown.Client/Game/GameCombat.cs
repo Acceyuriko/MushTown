@@ -88,10 +88,23 @@ public partial class MushTownGame
         float step = speed * (dtMs / 1000f);
         float dx = _pullToX - _mover.X;
         float nextX = Math.Abs(dx) <= step ? _pullToX : _mover.X + Math.Sign(dx) * step;
-        if (_mover.Ground is { } g)
+        // Clamp across the full map X span and advance Ground along consecutive foothold segments
+        // (fixes 90px segment stalls in Vellum Deep Breath, Queen Inhale, and Queen Black Hole).
+        nextX = Math.Clamp(nextX, _mapSession.Map.Info.VrLeft, _mapSession.Map.Info.VrRight);
+        if (_mover.Ground != null)
         {
-            float lo = Math.Min(g.X1, g.X2), hi = Math.Max(g.X1, g.X2);
-            nextX = Math.Clamp(nextX, lo, hi);
+            var nextFh = SceneMath.GroundBelow(_mapSession.Map.Footholds, (int)Math.Round(nextX), (int)Math.Ceiling(_mover.Y) - 2);
+            float nextGroundY = nextFh != null ? SceneMath.FootholdY(nextFh, (int)Math.Round(nextX)) : float.NaN;
+            if (nextFh != null && Math.Abs(nextGroundY - _mover.Y) <= 12f)
+            {
+                _mover.Ground = nextFh;
+                _mover.Y = nextGroundY;
+            }
+            else
+            {
+                float lo = Math.Min(_mover.Ground.X1, _mover.Ground.X2), hi = Math.Max(_mover.Ground.X1, _mover.Ground.X2);
+                nextX = Math.Clamp(nextX, lo, hi);
+            }
         }
         _mover.X = nextX;
         if (Math.Abs(_pullToX - _mover.X) <= 0.01f) _pullLeftMs = 0f;

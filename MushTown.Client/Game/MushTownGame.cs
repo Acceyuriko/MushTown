@@ -537,7 +537,16 @@ public partial class MushTownGame : Game
         foreach (var item in _mapSession.Map.Tiles) if (item.Image != "") Add(item.Image);
         foreach (var item in _mapSession.AllObjs) if (item.Image != "") Add(item.Image);
         foreach (var item in _mapSession.Map.Portals) foreach (var f in item.Frames) Add(f.Image);
-        foreach (var item in _mapSession.Map.Reactors) foreach (var f in item.Frames) Add(f.Image);
+        foreach (var item in _mapSession.Map.Reactors)
+        {
+            foreach (var f in item.Frames) Add(f.Image);
+            if (item.States != null)
+                foreach (var st in item.States)
+                {
+                    foreach (var f in st.Idle) Add(f.Image);
+                    foreach (var f in st.Hit) Add(f.Image);
+                }
+        }
         if (_mapSession.Map.MiniMap.Image != "") Add(_mapSession.Map.MiniMap.Image); // a map without a WZ miniMap has none
         return list;
     }
@@ -556,7 +565,16 @@ public partial class MushTownGame : Game
         foreach (var item in _mapSession.Map.Tiles) if (item.Image != "") LoadTexture(item.Image);
         foreach (var item in _mapSession.AllObjs) if (item.Image != "") LoadTexture(item.Image);
         foreach (var item in _mapSession.Map.Portals) foreach (var f in item.Frames) LoadTexture(f.Image);
-        foreach (var item in _mapSession.Map.Reactors) foreach (var f in item.Frames) LoadTexture(f.Image);
+        foreach (var item in _mapSession.Map.Reactors)
+        {
+            foreach (var f in item.Frames) LoadTexture(f.Image);
+            if (item.States != null)
+                foreach (var st in item.States)
+                {
+                    foreach (var f in st.Idle) LoadTexture(f.Image);
+                    foreach (var f in st.Hit) LoadTexture(f.Image);
+                }
+        }
         if (_mapSession.Map.MiniMap.Image != "") LoadTexture(_mapSession.Map.MiniMap.Image);
         // --shot loads lazily on its first draw; live maps load inside the map-change beat.
         if (_shot.Path == null) LoadMapSpines();

@@ -491,6 +491,51 @@ public partial class MushTownGame
         }
     }
 
+    private void PoseCraR5Shot()
+    {
+        if (_shot.Path == null) return;
+        string name = Path.GetFileNameWithoutExtension(_shot.Path);
+        if (!name.StartsWith("r5-", StringComparison.Ordinal)) return;
+        if (name == "r5-queen-turn")
+        {
+            foreach (var r in _mapSession.Reactors)
+                if (r.Reactor.Id == CraData.QueenReactor) { r.SetState(2); r.PlayingHit = false; }
+            _mover.X = -220;
+            _mover.Y = CraData.QueenGroundY;
+            _mover.FacingRight = true;
+            SnapCamera();
+        }
+        else if (name == "r5-vonbon-shield")
+        {
+            _mover.X = -460;
+            _mover.Y = CraData.VonBonGroundY;
+            _mover.FacingRight = true;
+            ApplySpawnFull(1501, CraData.VonBonBossMob, -60, CraData.VonBonGroundY, 100_000_000_000L, 36_000_000_000L, false, "skillAfter1", 0);
+            if (_mobs.TryGetValue(1501, out var vb)) vb.Update(0.5f);
+            ApplyBossStateCore(new BossStateEvent(CraData.VonBonMap, CraData.VonBonBossMob, 3, LeftMs: 8 * 60 * 1000, Deaths: 4, BossFlags: CraData.VonBonCollapseFlags(3)), trustEvent: true);
+            SnapCamera();
+        }
+        else if (name == "r5-vonbon-realm")
+        {
+            _mover.X = -160;
+            _mover.Y = CraData.VonBonRealmGroundY;
+            _mover.FacingRight = true;
+            ApplySpawnFull(1502, CraData.VonBonSoulMob, 40, CraData.VonBonRealmGroundY, 800_000_000L, 640_000_000L, false, "stand", 0);
+            ApplyBossStateCore(new BossStateEvent(CraData.VonBonRealmMap, CraData.VonBonBossMob, 3, LeftMs: 8 * 60 * 1000, Deaths: 4, BossFlags: CraData.VonBonCollapseFlags(3)), trustEvent: true);
+            SnapCamera();
+        }
+        else if (name == "r5-vellum-breath")
+        {
+            _mover.X = -650;
+            _mover.Y = CraData.VellumGroundY;
+            _mover.FacingRight = false;
+            ApplySpawnFull(1503, CraData.VellumBossMob, CraData.VellumLeftCornerX, CraData.VellumGroundY, CraData.VellumMaxHp, 70_000_000_000L, true, "attack10", 0);
+            if (_mobs.TryGetValue(1503, out var vel)) vel.Update(0.4f);
+            ApplyBossStateCore(new BossStateEvent(CraData.VellumMap, CraData.VellumBossMob, 4, LeftMs: 12 * 60 * 1000, Deaths: 4, BossFlags: (byte)(CraData.VellumFlagReactorHidden | CraData.VellumFlagDeepBreathWarn)), trustEvent: true);
+            SnapCamera();
+        }
+    }
+
     // --shot pose helper for CRA-C2 verification screenshots (called once from GameAssets.cs).
     private void PoseCraC2Shot()
     {

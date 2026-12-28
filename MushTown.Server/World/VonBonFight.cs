@@ -97,7 +97,9 @@ public sealed class VonBonFight
         Rng = rng ?? new Random();
     }
 
-    public byte BossFlags => CollapseActive ? CraData.VonBonCollapseFlags(CollapsePortalIdx) : (byte)0;
+    public byte BossFlags => (byte)(
+        (CollapseActive ? CraData.VonBonCollapseFlags(CollapsePortalIdx) : 0) |
+        (VulnerableLeftMs > 0 ? CraData.VonBonFlagVulnerable : 0));
 
     public int UpdatePhaseFromHp(long hp, long maxHp)
     {

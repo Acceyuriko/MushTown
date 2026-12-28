@@ -88,6 +88,7 @@ public static class CraData
     public const int VonBonRealmFloorLeftX = -1080;
     public const int VonBonRealmFloorRightX = 800;
     public const byte VonBonFlagCollapse = 1;                  // BossStateEvent.BossFlags bit 0; bits 1..4 = single open portal idx (1..9)
+    public const byte VonBonFlagVulnerable = 32;               // BossStateEvent.BossFlags bit 5: 5s dizzy skillFail after killing Soul
 
     public static byte VonBonCollapseFlags(int portalIdx) =>
         (byte)(VonBonFlagCollapse | (Math.Clamp(portalIdx, 1, 9) << 1));
@@ -191,7 +192,14 @@ public static class CraData
     public const int QueenInhaleAfterMs = 1_200;               // attack2 attackAfter=1200
     public const int QueenInhalePullMs = 1_000;                // WZ 186/2 time=1
     public const int QueenInhalePct = 100;                     // fixDamR=100
-    public const byte QueenFlagReactorHidden = 1;              // BossStateEvent.BossFlags: 1058019 finished waking Queen
+    public const byte QueenFlagReactorHidden = 1;              // BossStateEvent.BossFlags bit 0: 1058019 finished waking Queen
+    public const int QueenReactorStateShift = 1;               // bits 1..3: reactor state 0..3 while waking Queen
+    public const byte QueenReactorStateMask = 7;
+
+    public static byte QueenReactorFlags(bool hidden, int state) =>
+        (byte)((hidden ? QueenFlagReactorHidden : 0) | ((Math.Clamp(state, 0, 7) & QueenReactorStateMask) << QueenReactorStateShift));
+
+    public static int QueenReactorStateOf(byte flags) => (flags >> QueenReactorStateShift) & QueenReactorStateMask;
 
     // Chaos Vellum (8930000 200B HP + Tail 8930001) on map 105200810 (CRA-C6, WZ 271).
     public const int VellumBossMob = 8930000;
@@ -213,7 +221,8 @@ public static class CraData
     public const int VellumStoneWarnMs = 1_560;                // DebuffEffect/DropStone areaWarning
     public const int VellumPoisonDurationMs = 4_000;           // WZ 131/17 time=4
     public const int VellumPoisonDamage = 8_000;               // WZ 131/17 x=8000
-    public const int VellumDeepBreathPullMs = 2_000;           // WZ 186/5&6 time=2, forcex=2000
+    public const int VellumDeepBreathPullMs = 5_500;           // covers attack9 (1260ms) + attack10 repeatFrameTime (4210ms)
+    public const int VellumDeepBreathRepeatMs = 4_210;         // WZ 8930000.img/attack10/repeatFrameTime = 4210
     // 未核实: WZ 186/6 forcex=2000 无像素速度单位换算表，按深呼吸强拉体感暂定 900 px/s（远强于 Gollux 吸气 220 px/s）。
     public const float VellumDeepBreathPullSpeedPxPerSec = 900f;
     public const int VellumDeepBreathSafeX = 635;              // WZ attack10 rb.x=-635 (symmetric when facing right)

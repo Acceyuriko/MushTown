@@ -347,6 +347,7 @@ public static partial class Export
         map.Info.ReviveNotDamagedMs = Int(info, "ReviveCurFieldOfNoTransferNotDamaged", 0);
         map.Info.ConsumeItemCoolTime = mapId == CygnusData.BanishMap ? 0 : Int(info, "consumeItemCoolTime", 0); // banish map has no potion CD
         map.Info.HideMinimap = Flag(info, "hideMinimap");
+        map.Info.IsDecView = Flag(info, "isDecView");
         map.Info.IsFixDec = Flag(info, "isFixDec");
         map.Info.DecHpr = Int(info, "decHPr", 0);
         map.Info.DecIntervalMs = Int(info, "decInterval", 0);
@@ -905,6 +906,43 @@ public static partial class Export
             {
                 Console.WriteLine($"map {map.MapId}: reactor {id}: stage 0 has no real canvas");
                 return false;
+            }
+            if (isHitReactor && imgRoot != null)
+            {
+                var states = new List<ReactorState>();
+                for (int s = 0; ; s++)
+                {
+                    var stageNode = imgRoot.Nodes[s.ToString()];
+                    if (stageNode == null) break;
+                    var idle = new List<ReactorFrame>();
+                    var hit = new List<ReactorFrame>();
+                    foreach (Wz_Node child in stageNode.Nodes)
+                    {
+                        if (child.Text == "event") continue;
+                        if (child.Text == "hit")
+                        {
+                            foreach (Wz_Node hf in child.Nodes.OrderBy(x => int.TryParse(x.Text, out int k) ? k : int.MaxValue))
+                            {
+                                var (hpng, horigin) = WzNodeUtil.ReadCanvas(root, hf);
+                                if (hpng == null || (hpng.Width <= 1 && hpng.Height <= 1)) continue;
+                                string hpath = $"reactor/{id}/s{s}_hit_{PathPart(hf.Text)}.png";
+                                SaveOnce(hpng, Path.Combine(outDir, hpath), saved);
+                                int hox = horigin?.X ?? 0, hoy = horigin?.Y ?? 0;
+                                hit.Add(new ReactorFrame { Image = hpath, Dx = flip ? -(hpng.Width - hox) : -hox, Dy = -hoy, Delay = Math.Max(1, Int(hf, "delay", 150)) });
+                            }
+                            continue;
+                        }
+                        var (spng, sorigin) = WzNodeUtil.ReadCanvas(root, child);
+                        if (spng == null || (spng.Width <= 1 && spng.Height <= 1)) continue;
+                        string spath = s == 0 ? $"reactor/{id}/{PathPart(child.Text)}.png" : $"reactor/{id}/s{s}_{PathPart(child.Text)}.png";
+                        SaveOnce(spng, Path.Combine(outDir, spath), saved);
+                        int sox = sorigin?.X ?? 0, soy = sorigin?.Y ?? 0;
+                        idle.Add(new ReactorFrame { Image = spath, Dx = flip ? -(spng.Width - sox) : -sox, Dy = -soy, Delay = Math.Max(1, Int(child, "delay", 100)) });
+                    }
+                    if (idle.Count == 0) break;
+                    states.Add(new ReactorState { Idle = idle, Hit = hit });
+                }
+                if (states.Count > 1) item.States = states;
             }
             map.Reactors.Add(item);
         }

@@ -311,6 +311,11 @@ public sealed partial class MobWorld
             if (m.Map != map) continue;
             int regenMs = fight?.RegenProgressMs(m.Uid) ?? -1;
             string firstAction = regenMs >= 0 ? "regen" : m.MobId == CygnusData.BossMob ? "stand" : "";
+            if (firstAction == "" && m.MobId == CraData.VonBonBossMob && _vonBonFights.TryGetValue(RoomKey(map), out var vbState))
+            {
+                if (vbState.CollapseActive) firstAction = "skillAfter1";
+                else if (vbState.VulnerableLeftMs > 0) firstAction = "skillFail";
+            }
             list.Add(new Spawn(m.Uid, m.MobId, m.Map, m.X, m.Y, m.MaxHp, m.Hp, m.FacingRight,
                 firstAction, regenMs >= 0 ? regenMs : 0));
         }
@@ -1111,6 +1116,8 @@ public sealed partial class MobWorld
             return new(map, CraData.VonBonBossMob, vb.Phase, BossFlags: vb.BossFlags);
         if (_queenFights.TryGetValue(map, out var q))
             return new(map, q.FaceMobId, q.Phase, BossFlags: CraData.QueenFlagReactorHidden);
+        if (map == CraData.QueenMap && _queenReactorHits.TryGetValue(map, out int qHits) && qHits > 0)
+            return new(map, 0, 0, BossFlags: CraData.QueenReactorFlags(hidden: false, state: qHits));
         if (_vellumFights.TryGetValue(map, out var v))
             return new(map, CraData.VellumBossMob, v.Phase, BossFlags: v.BossFlags);
         if (map == CygnusData.BattleMap && IsCygnusBossAlive)
@@ -1134,7 +1141,7 @@ public sealed partial class MobWorld
             Deaths = room?.Deaths.GetValueOrDefault(player) ?? 0,
             Stacks = gollux?.Stacks ?? 0,
             PhaseLeftMs = gollux is { Phase: 3 } ? gollux.P3LeftMs : 0,
-            BossFlags = gollux != null ? GolluxBossFlags(gollux) : vonBon != null ? vonBon.BossFlags : queen != null ? CraData.QueenFlagReactorHidden : vellum != null ? vellum.BossFlags : cygnus != null ? cygnus.BossFlags : e.BossFlags,
+            BossFlags = gollux != null ? GolluxBossFlags(gollux) : vonBon != null ? vonBon.BossFlags : queen != null ? CraData.QueenFlagReactorHidden : key == CraData.QueenMap && _queenReactorHits.TryGetValue(key, out int qh) ? CraData.QueenReactorFlags(false, qh) : vellum != null ? vellum.BossFlags : cygnus != null ? cygnus.BossFlags : e.BossFlags,
         };
     }
 

@@ -11,8 +11,8 @@ public partial class MushTownGame
     private void DrawScene()
     {
         LoadMapSpines(); // --shot: loaded here before the first frame; live maps already have it
-        // sky colour: only visible where the map's own backgrounds do not reach
-        GraphicsDevice.Clear(new Color(120, 170, 210));
+        // default clear colour: black so dark boss halls (CRA lobby/arenas) never show a blue edge above the status bar
+        GraphicsDevice.Clear(Color.Black);
 
         // exported png files carry straight (not premultiplied) alpha
         _spriteBatch.Begin(blendState: BlendState.NonPremultiplied);
@@ -306,7 +306,7 @@ public partial class MushTownGame
             if ((_mapSession.Id == CraData.VonBonMap && _bossStage > 0 && r.Reactor.Id == CraData.VonBonReactor)
                 || (_mapSession.Id == CraData.QueenMap && _bossStage > 0 && r.Reactor.Id == CraData.QueenReactor)
                 || (_mapSession.Id == CraData.VellumMap && _bossStage > 0 && r.Reactor.Id == CraData.VellumReactor)) continue;
-            var f = r.Reactor.Frames[r.Frame];
+            if (r.CurrentFrame is not { } f) continue;
             DrawTexture(f.Image, r.Reactor.X + f.Dx, r.Reactor.Y + f.Dy, r.Reactor.Flip);
         }
     }

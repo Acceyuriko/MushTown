@@ -31,9 +31,81 @@ public sealed class ReactorComp : Component
     public List<int> Delays = new();
     public int Frame;
     public float Timer;
+    public int State;
+    public bool PlayingHit;
+    public int HitState;
+    public int HitFrame;
+    public float HitTimer;
+
+    public ReactorFrame? CurrentFrame
+    {
+        get
+        {
+            if (Reactor.States is { Count: > 0 } states)
+            {
+                if (PlayingHit && HitState >= 0 && HitState < states.Count && states[HitState].Hit.Count > 0)
+                {
+                    var hits = states[HitState].Hit;
+                    return hits[Math.Clamp(HitFrame, 0, hits.Count - 1)];
+                }
+                var idle = states[Math.Clamp(State, 0, states.Count - 1)].Idle;
+                if (idle.Count > 0) return idle[Math.Clamp(Frame, 0, idle.Count - 1)];
+            }
+            return Reactor.Frames.Count > 0 ? Reactor.Frames[Math.Clamp(Frame, 0, Reactor.Frames.Count - 1)] : null;
+        }
+    }
+
+    public void SetState(int nextState)
+    {
+        if (Reactor.States is not { Count: > 0 } states)
+        {
+            State = nextState;
+            return;
+        }
+        int clamped = Math.Clamp(nextState, 0, states.Count - 1);
+        if (clamped == State) return;
+        if (clamped > State && State >= 0 && State < states.Count && states[State].Hit.Count > 0)
+        {
+            HitState = State;
+            PlayingHit = true;
+            HitFrame = 0;
+            HitTimer = 0f;
+        }
+        State = clamped;
+        Frame = 0;
+        Timer = 0f;
+    }
 
     public override void Update(float dt)
     {
+        if (PlayingHit && Reactor.States is { Count: > 0 } states && HitState >= 0 && HitState < states.Count)
+        {
+            var hits = states[HitState].Hit;
+            HitTimer += dt * 1000f;
+            while (HitFrame < hits.Count && HitTimer >= hits[HitFrame].Delay)
+            {
+                HitTimer -= hits[HitFrame].Delay;
+                HitFrame++;
+            }
+            if (HitFrame >= hits.Count)
+            {
+                PlayingHit = false;
+                HitFrame = 0;
+                HitTimer = 0f;
+            }
+            return;
+        }
+        if (Reactor.States is { Count: > 0 } st && State >= 0 && State < st.Count && st[State].Idle.Count > 0)
+        {
+            var idle = st[State].Idle;
+            Timer += dt * 1000f;
+            while (Timer >= idle[Frame].Delay)
+            {
+                Timer -= idle[Frame].Delay;
+                Frame = (Frame + 1) % idle.Count;
+            }
+            return;
+        }
         if (Reactor.Frames.Count > 0)
             (Frame, Timer) = SceneMath.AdvanceFrame(Frame, Timer, dt * 1000f, Delays);
     }

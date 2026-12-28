@@ -24,6 +24,7 @@
     { "Item": 2433103, "Chance": 0.01, "Count": 1 },
     { "Item": 2000005, "Chance": 1, "Count": 35 },
     { "Item": 4021031, "Chance": 1, "Count": 1 },
+    { "Item": 3010515, "Chance": 0.1, "Count": 1 },
     { "Item": 4001928, "Chance": 1, "Count": 1, "SplitPrice": 105062500 }
   ]
 }
