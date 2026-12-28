@@ -50,10 +50,11 @@ public sealed class ZakumEntryMapTests
                 (CraData.LobbyMap, "goOut01"),
                 (ZakumEntry, "west00"),
                 (CygnusData.LobbyMap, "out00"),
+                (PrincessNoData.LobbyMap, "out00"),
                 (GolluxData.LobbyMap, "out00"),
             },
             returns,
-            "only CRA lobby goOut00/goOut01, Zakum west00, Cygnus lobby out00, and Gollux lobby out00 are return doors");
+            "only CRA lobby goOut00/goOut01, Zakum west00, Cygnus lobby out00, Princess No plaza out00, and Gollux lobby out00 are return doors");
     }
 
     // The event sign 9000453 is gone from the map and from the assets; Adobis stays.
@@ -84,7 +85,7 @@ public sealed class ZakumEntryMapTests
             .Distinct()
             .ToList();
         Assert.AreEqual(36, entryMaps.Count);
-        foreach (int mapId in entryMaps.Where(id => id != ZakumEntry && id != GolluxData.LobbyMap && id != CraData.LobbyMap && id != CygnusData.LobbyMap))
+        foreach (int mapId in entryMaps.Where(id => id != ZakumEntry && id != GolluxData.LobbyMap && id != CraData.LobbyMap && id != CygnusData.LobbyMap && id != PrincessNoData.LobbyMap))
             Assert.IsFalse(LoadMap(mapId).Portals.Any(p => p.Return), $"map {mapId} has a return door");
     }
 }

@@ -111,9 +111,18 @@ internal static class BossPreloadCatalog
         AtomEffects: Array.Empty<string>()
     );
 
+    internal static readonly BossPreloadManifest PrincessNo = new(
+        Key: "pno",
+        Maps: new[] { PrincessNoData.BattleMap },
+        MobIds: PrincessNoData.MobIds,
+        EffectSheets: Array.Empty<string>(),
+        DebuffEffects: Array.Empty<string>(),
+        AtomEffects: Array.Empty<string>()
+    );
+
     internal static readonly BossPreloadManifest[] All =
     {
-        Zakum, Gollux, Pierre, VonBon, Queen, Vellum, Cygnus,
+        Zakum, Gollux, Pierre, VonBon, Queen, Vellum, Cygnus, PrincessNo,
     };
 
     internal static BossPreloadManifest? ForMap(int mapId)

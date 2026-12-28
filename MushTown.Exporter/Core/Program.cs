@@ -336,6 +336,10 @@ switch (cmd)
         Environment.ExitCode = Export.RunCygnus(Arg(1, ExporterPaths.OutDir)) ? 0 : 1;
         return;
 
+    case "pno":
+        Environment.ExitCode = Export.RunPrincessNo(Arg(1, ExporterPaths.OutDir)) ? 0 : 1;
+        return;
+
     case "medaltags":
         Environment.ExitCode = Export.RunMedalTags(Arg(1, ExporterPaths.OutDir)) ? 0 : 1;
         return;

@@ -77,6 +77,11 @@ public partial class MushTownGame
             _bossEnterWindow.OpenForFamily(CygnusData.Family);
             return;
         }
+        if (npcId == PrincessNoData.LobbyNpc && _mapSession.Id == PrincessNoData.LobbyMap)
+        {
+            _bossEnterWindow.OpenForFamily(PrincessNoData.Family);
+            return;
+        }
         if (_shops.TryGetValue(npcId, out var shop) && shop.Direct && NpcQuestIcon(npcId) is not (0 or 2))
         {
             OpenShop(npcId);
@@ -194,7 +199,7 @@ public partial class MushTownGame
     internal static bool IsClickableBossExitPortal(int mapId, PortalItem p)
     {
         if (p.Return) return true;
-        if (p.Pn is "hid00" or "out00" && p.Tm != PortalRules.NoTarget) return true;
+        if (p.Pn is "hid00" or "out00" or "pt_nohimeOut" && p.Tm != PortalRules.NoTarget) return true;
         if (mapId == GolluxData.HeadMap && p.Tm == GolluxData.HeartMap) return true;
         if (mapId == GolluxData.HeartMap && p.Tm == GolluxData.LobbyMap) return true;
         return false;

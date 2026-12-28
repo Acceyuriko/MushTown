@@ -117,6 +117,44 @@ public static partial class Export
             && ExportBossUi(ui, etc, str, outDir);
     }
 
+    // Princess No Normal data & art only (PNO-1): plaza 811000999, waiting room 811002000,
+    // 5th floor battle map 811000500 (dynamic NH0..NH4 platforms + SN0), 6 mobs (9450022 HP=500B),
+    // NPCs 9130100/9270325/9401486, BossNohime/PatternSystem 8000, BgmJp3/MobPattern/Die audio,
+    // bossenter_mob_18.png, bossparty.json, and chair 3010864.
+    public static bool RunPrincessNo(string outDir)
+    {
+        var baseRoot = WzRoot.LoadBase(ExporterPaths.DataDir, packs: true);
+        var str = WzRoot.LoadCategory(ExporterPaths.DataDir, "String");
+        var npc = WzRoot.LoadCategory(ExporterPaths.DataDir, "Npc");
+        var ui = WzRoot.LoadCategory(ExporterPaths.DataDir, "UI");
+        var etc = WzRoot.LoadCategory(ExporterPaths.DataDir, "Etc");
+        var item = WzRoot.LoadCategory(ExporterPaths.DataDir, "Item");
+        var saved = new HashSet<string>();
+        var maps = new Dictionary<int, MapData>();
+        foreach (int mapId in PrincessNoData.AllMaps)
+        {
+            var map = ExportMap(baseRoot, mapId, outDir, saved);
+            if (map == null) return false;
+            maps[mapId] = map;
+        }
+        if (!VerifyLinks(maps)) return false;
+        if (!SoundExport.Run(baseRoot, maps.Values.Select(m => m.Info.Bgm), outDir)) return false;
+        var skippedNpcs = new HashSet<int>();
+        foreach (int npcId in maps.Values.SelectMany(m => m.Npcs).Select(n => n.NpcId).Distinct().OrderBy(id => id))
+            if (!ExportNpc(npc, str, npcId, outDir, saved, skippedNpcs)) return false;
+        foreach (var map in maps.Values)
+        {
+            map.Npcs.RemoveAll(n => skippedNpcs.Contains(n.NpcId));
+            WriteJson(Path.Combine(outDir, "maps", $"{map.MapId}.json"), map);
+        }
+        foreach (int mobId in PrincessNoMobIds)
+            if (!ExportMob(baseRoot, str, mobId, outDir, saved, includeMeta: true, ui: ui)) return false;
+        return ExportPrincessNoData(baseRoot, etc, outDir, saved)
+            && ExportChairs(baseRoot, item, str, outDir, saved)
+            && ExportBossUi(ui, etc, str, outDir)
+            && ExportBossParty(etc, ui, str, outDir, MapIds);
+    }
+
     // Gollux data & art only (T-20261223102905): lobby 863010000 (out00 return portal + 4 NPCs),
     // head battle map 863010600 (5 footholds, 4 hidden portals, 15s potion CD), reward map 863010700
     // (raw data + art only; no reward exit/drop logic yet), mobs 9390600..602 / 9390620..623 / 9601461 / 9601463,

@@ -93,6 +93,8 @@ public sealed class MapInfo
     public int DecHpr { get; set; } // WZ info/decHPr: % max HP drained per tick
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
     public int DecIntervalMs { get; set; } // WZ info/decInterval: ms between drain ticks
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool NoChair { get; set; } // WZ info/noChair: sitting on chairs is forbidden on this map
 }
 
 // WZ miniMap node: the canvas plus the world rect it covers. The rect's
@@ -209,6 +211,16 @@ public sealed class ObjItem
     // WZ "spineRandomStart": the client picks a random starting time on entry.
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
     public bool RandomStart { get; set; }
+
+    // WZ dynamic platform metadata (e.g. Princess No 811000500 NH0..NH4 with SN0 linking foothold/4/*).
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool Dynamic { get; set; }
+
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? Name { get; set; }
+
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public int Sn { get; set; }
 }
 
 // The Chaos Zakum map's side platforms (T-20261220213448): its layer-5 footholds and objs. They stand only
@@ -227,6 +239,8 @@ public sealed class FootholdItem
     public int X2 { get; set; }
     public int Y2 { get; set; }
     public int Layer { get; set; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public int Sn { get; set; } // WZ foothold id (used to match dynamic obj SN0)
 }
 
 // Portal number rules shared by exporter proof and client use (the two must

@@ -172,6 +172,20 @@ public sealed partial class GameServer
             created.IsCygnusRoom = true;
             return (created, map == CygnusData.BattleMap);
         }
+        if (map is PrincessNoData.WaitingMap or PrincessNoData.BattleMap)
+        {
+            if (joined == null && client.World != _mobs && client.World.IsPrincessNoRoom)
+                return (client.World, false);
+            if (joined is { } joinPno)
+            {
+                var found = Worlds().FirstOrDefault(w => w.Number == joinPno) ?? _mobs.NewRoom(joinPno);
+                found.IsPrincessNoRoom = true;
+                return (found, false);
+            }
+            var created = _mobs.NewRoom(++_roomNumber);
+            created.IsPrincessNoRoom = true;
+            return (created, map == PrincessNoData.WaitingMap);
+        }
         if (joined is not { } number) return (_mobs.NewRoom(++_roomNumber), true);
         return (Worlds().FirstOrDefault(w => w.Number == number) ?? _mobs.NewRoom(number), false);
     }

@@ -11,6 +11,8 @@ public static class SoundKey
         "die_pig", "die_boss", "pickup", "levelup", "portal", "jump", "click", "over",
         "shopbuy", "questclear", "buff", "symbol_enchant", "zakum_explosion",
         "enchant_success", "enchant_failure",
+        "pno_die", "pno_000_atk", "pno_001_atk", "pno_002_atk", "pno_002_end",
+        "pno_003_pre", "pno_003_atk", "pno_004_atk",
     };
 
     // The theme over the login flow (the menus before the game starts).

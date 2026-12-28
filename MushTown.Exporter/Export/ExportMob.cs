@@ -66,6 +66,9 @@ public static partial class Export
     // Normal-frame Cygnus mobs (CYG-1): boss 8850011, Shinsoo 8850010, Chief Knights 8850000..009, Advanced Knights 8610023..027.
     public static readonly int[] CygnusMobIds = CygnusData.MobIds;
 
+    // Normal-frame Princess No mobs (PNO-1): boss 9450022 (500B Wiki HP), goldfish/generals/eel.
+    public static readonly int[] PrincessNoMobIds = PrincessNoData.MobIds;
+
     // Wiki-verified Chaos Zakum and Hard Gollux HP overrides (user decisions
     // 2026-12-20 / 2026-12-23; WZ stores Int32-capped Zakum HP and Easy Gollux HP).
     private static readonly Dictionary<int, long> MobHpOverrides = new()
@@ -82,6 +85,7 @@ public static partial class Export
         [9390600] = 75_000_000_000L, // Hard Gollux P1 Jaw (75B; WZ stores Easy 50M)
         [9390601] = 75_000_000_000L, // Hard Gollux P2 Eyes (75B; WZ stores Easy 50M)
         [9390602] = 15_000_000_000L, // Hard Gollux P3 Jewel (15B; WZ stores Easy 10M)
+        [PrincessNoData.BossMob] = PrincessNoData.BossMaxHp, // Princess No Normal (500B Wiki; WZ stores 200B)
     };
 
     // Wiki-verified Hard Gollux level and PDR/MDR overrides (WZ 271 stores Easy Lv180, 10%).
@@ -411,7 +415,7 @@ public static partial class Export
                 attacks.Add(def);
             }
             if (attacks.Count > 0) data.Attacks = attacks;
-            if (mob != null && saved != null && (GolluxMobIds.Contains(data.MobId) || CraMobIds.Contains(data.MobId) || CygnusMobIds.Contains(data.MobId)))
+            if (mob != null && saved != null && (GolluxMobIds.Contains(data.MobId) || CraMobIds.Contains(data.MobId) || CygnusMobIds.Contains(data.MobId) || PrincessNoMobIds.Contains(data.MobId)))
             {
                 var effects = new List<MobAction>();
                 var hits = new List<MobAction>();

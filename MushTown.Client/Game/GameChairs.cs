@@ -25,7 +25,8 @@ public partial class MushTownGame
         && _combat.Fighter.AttackLock <= 0
         && !_ropeLift
         && !_air.Floating
-        && !_cashShopScene;
+        && !_cashShopScene
+        && !(_mapSession.Map?.Info.NoChair ?? false);
 
     internal bool SitOnChair(int itemId)
     {

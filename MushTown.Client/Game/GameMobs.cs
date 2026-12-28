@@ -1032,6 +1032,11 @@ public partial class MushTownGame
             int bossId = _mapSession.Local.IsCygnusBossAlive ? CygnusData.BossMob : 0;
             ApplyBossState(_mapSession.Local.StateFor(new BossStateEvent(_mapSession.Id, bossId, bossId != 0 ? 1 : 0), 0));
         }
+        else if (PrincessNoData.IsWaitingOrBattleMap(_mapSession.Id) && _mapSession.Local!.JoinRoom(_mapSession.Id, 0) != null)
+        {
+            int bossId = _mapSession.Local.IsPrincessNoBossAlive ? PrincessNoData.BossMob : 0;
+            ApplyBossState(_mapSession.Local.StateFor(new BossStateEvent(_mapSession.Id, bossId, bossId != 0 ? 1 : 0), 0));
+        }
         foreach (var s in _mapSession.Local!.MobsOn(_mapSession.Id))
             ApplySpawnFull(s.Uid, s.Mob, s.X, s.Y, s.MaxHp, s.Hp, s.FacingRight, s.FirstAction, s.RegenElapsedMs);
         foreach (var d in _mapSession.Local!.DropsOn(_mapSession.Id))

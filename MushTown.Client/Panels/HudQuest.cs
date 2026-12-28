@@ -371,7 +371,7 @@ public partial class MushTownGame
         body.AddChild(plate);
 
         int step = _talkLay.Get("lineStep", 15);
-        int entryRows = _talkQuest == 0 ? TalkEntries(_talkNpc).Count + (NpcHasShop(_talkNpc) ? 1 : 0) + (NpcHasLeave(_talkNpc) ? 1 : 0) : 0;
+        int entryRows = _talkQuest == 0 ? TalkEntries(_talkNpc).Count + (NpcHasShop(_talkNpc) ? 1 : 0) + (NpcHasEnterPno(_talkNpc) ? 1 : 0) + (NpcHasLeave(_talkNpc) ? 1 : 0) : 0;
         int choiceRows = _talkQuest != 0 && TalkShowChoices() ? 2 : 0;
         int contentRows = TalkLines().Count + entryRows + choiceRows;
         int contentH = contentRows == 0 ? 0 : (contentRows - 1) * step + Ui.SmallInk.Height
@@ -405,9 +405,20 @@ public partial class MushTownGame
                 sb.Add(new LiveTint(() => ("Shop", new Color(47, 109, 181)), 0, 0, true));
                 body.AddChild(sb);
             }
+            int nextEntry = entries.Count + (NpcHasShop(_talkNpc) ? 1 : 0);
+            if (NpcHasEnterPno(_talkNpc))
+            {
+                var eb = PanelButton(TalkEntryRect(nextEntry++), "talkenterpno", () =>
+                {
+                    _talkNpc = 0; _talkQuest = 0; _talkReward = 0; _talkPage = 0;
+                    TravelTo(PrincessNoData.BattleMap);
+                }, ButtonKind.Click);
+                eb.Add(new LiveTint(() => ("Enter Temple 5th Floor", new Color(47, 109, 181)), 0, 0, true));
+                body.AddChild(eb);
+            }
             if (NpcHasLeave(_talkNpc))
             {
-                var lb = PanelButton(TalkEntryRect(entries.Count + (NpcHasShop(_talkNpc) ? 1 : 0)), "talkleave", LeaveBossRoom, ButtonKind.Click);
+                var lb = PanelButton(TalkEntryRect(nextEntry), "talkleave", LeaveBossRoom, ButtonKind.Click);
                 lb.Add(new LiveTint(() => ("Leave", new Color(47, 109, 181)), 0, 0, true));
                 body.AddChild(lb);
             }
@@ -457,7 +468,7 @@ public partial class MushTownGame
     private Rectangle TalkBox()
     {
         int lines = TalkLines().Count;
-        int entries = _talkQuest == 0 ? TalkEntries(_talkNpc).Count + (NpcHasShop(_talkNpc) ? 1 : 0) + (NpcHasLeave(_talkNpc) ? 1 : 0) : 0;
+        int entries = _talkQuest == 0 ? TalkEntries(_talkNpc).Count + (NpcHasShop(_talkNpc) ? 1 : 0) + (NpcHasEnterPno(_talkNpc) ? 1 : 0) + (NpcHasLeave(_talkNpc) ? 1 : 0) : 0;
         int step = _talkLay.Get("lineStep", 15);
         int choices = TalkShowChoices() ? 2 * step + 8 : 12;
         int contentRows = lines + entries + (TalkShowChoices() ? 2 : 0);

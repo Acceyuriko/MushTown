@@ -17,6 +17,7 @@ public sealed partial class GameServer
         lock (_mobLock)
         {
             if (chairId != 0 && WorldOf(id).Players.IsDead(id)) return;
+            if (chairId != 0 && _mobs.Players.TryGetPos(id, out var curPos) && WorldOf(id).IsNoChairMap(curPos.map)) return;
             if (chairId == 0) _chairs.Remove(id);
             else _chairs[id] = chairId;
             if (_mobs.Players.TryGetPos(id, out var p))

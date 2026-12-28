@@ -154,8 +154,14 @@ public sealed partial class MobWorld
     public bool IsVonBonRoom { get; set; }
     // Marks a room created specifically for a Cygnus Normal attempt (shared by Battle 271040100 and Banish 271040300).
     public bool IsCygnusRoom { get; set; }
+    // Marks a room created specifically for a Princess No attempt (shared by Waiting 811002000 and Battle 811000500).
+    public bool IsPrincessNoRoom { get; set; }
     private int _cygnusBossUid;
     public int CygnusBossUid => _cygnusBossUid;
+    private int _pnoBossUid;
+    public int PrincessNoBossUid => _pnoBossUid;
+
+    public bool IsNoChairMap(int map) => _maps.IsSpawned(map) && _maps[map].Info.NoChair;
 
     // A world for one boss room (T-20261220213452), with its own mobs, drops, fight, clock and death counts; the players, the ids and the loaded data are this world's.
     public MobWorld NewRoom(int number) => new(_assetsDir, new World(_assetsDir, _world), _symbols, Rates) { Number = number, FinalRatio = FinalRatio, RequireBossReady = RequireBossReady };
@@ -310,7 +316,7 @@ public sealed partial class MobWorld
         {
             if (m.Map != map) continue;
             int regenMs = fight?.RegenProgressMs(m.Uid) ?? -1;
-            string firstAction = regenMs >= 0 ? "regen" : m.MobId == CygnusData.BossMob ? "stand" : "";
+            string firstAction = regenMs >= 0 ? "regen" : m.MobId is CygnusData.BossMob or PrincessNoData.BossMob ? "stand" : "";
             if (firstAction == "" && m.MobId == CraData.VonBonBossMob && _vonBonFights.TryGetValue(RoomKey(map), out var vbState))
             {
                 if (vbState.CollapseActive) firstAction = "skillAfter1";
@@ -474,6 +480,7 @@ public sealed partial class MobWorld
         || (_queenFights.TryGetValue(m.Map, out var qf) && qf.IsOwnedMobUid(m.Uid))
         || (_vellumFights.TryGetValue(m.Map, out var vf) && vf.IsOwnedMobUid(m.Uid))
         || (_cygnusFights.TryGetValue(m.Map, out var cf) && cf.IsBossUid(m.Uid))
+        || (_pnoFights.TryGetValue(m.Map, out var pnf) && pnf.IsBossUid(m.Uid))
         || (_golluxFights.TryGetValue(m.Map, out var gf) && (gf.BossUid == m.Uid || gf.VeilstoneUids.Contains(m.Uid)));
 
     // A summon whose time is over goes (its pool has the same time and ended in the zones step before).
@@ -995,28 +1002,31 @@ public sealed partial class MobWorld
         GolluxData.HeartMap => GolluxData.HeadMap,
         CraData.VonBonRealmMap => CraData.VonBonMap,
         CygnusData.BanishMap => CygnusData.BattleMap,
+        PrincessNoData.WaitingMap => PrincessNoData.BattleMap,
         _ => map,
     };
 
-    // The map is a boss battle map (info/BossMobId, Gollux heart transition 863010500, CRA battle/realm maps, or Cygnus battle/banish maps): in a net game each entry runs in a room of its own.
+    // The map is a boss battle map (info/BossMobId, Gollux heart transition 863010500, CRA battle/realm maps, Cygnus battle/banish maps, or Princess No waiting/battle maps): in a net game each entry runs in a room of its own.
     public bool IsBossBattleMap(int map)
     {
-        if (map == GolluxData.HeartMap || map == CraData.VonBonRealmMap || CraData.IsBattleMap(map) || CygnusData.IsBattleOrBanishMap(map)) return true;
+        if (map == GolluxData.HeartMap || map == CraData.VonBonRealmMap || CraData.IsBattleMap(map) || CygnusData.IsBattleOrBanishMap(map) || PrincessNoData.IsWaitingOrBattleMap(map)) return true;
         EnterMap(map);
         return _maps[map].Info.BossMobId != 0;
     }
 
-    // A player is on this map. On a boss battle map (info/BossMobId, Gollux heart 863010500, CRA battle/realm maps, or Cygnus battle/banish maps) he is in its room, which the first one opens; null on any other map.
-    // Heart 863010500 and Head 863010600 share one room keyed by HeadMap; Von Bon Realm 105200520 and Arena 105200510 share one room keyed by VonBonMap; Cygnus Banish 271040300 and Battle 271040100 share one room keyed by BattleMap.
+    // A player is on this map. On a boss battle map (info/BossMobId, Gollux heart 863010500, CRA battle/realm maps, Cygnus battle/banish maps, or Princess No waiting/battle maps) he is in its room, which the first one opens; null on any other map.
+    // Heart 863010500 and Head 863010600 share one room keyed by HeadMap; Von Bon Realm 105200520 and Arena 105200510 share one room keyed by VonBonMap; Cygnus Banish 271040300 and Battle 271040100 share one room keyed by BattleMap; Princess No Waiting 811002000 and Battle 811000500 share one room keyed by BattleMap.
     public BossRoomState? JoinRoom(int map, int player)
     {
-        if (map != GolluxData.HeartMap && map != CraData.VonBonRealmMap && !CraData.IsBattleMap(map) && !CygnusData.IsBattleOrBanishMap(map) && (!_maps.IsSpawned(map) || _maps[map].Info.BossMobId == 0)) return null;
+        if (map != GolluxData.HeartMap && map != CraData.VonBonRealmMap && !CraData.IsBattleMap(map) && !CygnusData.IsBattleOrBanishMap(map) && !PrincessNoData.IsWaitingOrBattleMap(map) && (!_maps.IsSpawned(map) || _maps[map].Info.BossMobId == 0)) return null;
         int key = RoomKey(map);
         if (!_rooms.TryGetValue(key, out var room))
         {
             int limit = key == GolluxData.HeadMap ? GolluxData.TotalTimeLimitMs
                 : CraData.IsBattleMap(key) ? CraData.TimeLimitMs(key)
                 : key == CygnusData.BattleMap ? CygnusData.TimeLimitMs
+                : map == PrincessNoData.WaitingMap ? PrincessNoData.WaitingTimeLimitMs
+                : key == PrincessNoData.BattleMap ? PrincessNoData.TimeLimitMs
                 : BossRoomState.TimeLimitMs;
             _rooms[key] = room = new BossRoomState(limit, started: !RequireBossReady);
             if (map == GolluxData.HeadMap && !_golluxFights.ContainsKey(GolluxData.HeadMap))
@@ -1025,6 +1035,8 @@ public sealed partial class MobWorld
                 StartPierreFight(CraData.PierreMap);
             else if (map == CygnusData.BattleMap && _maps.IsSpawned(map))
                 StartCygnusFight(CygnusData.BattleMap);
+            else if (map == PrincessNoData.BattleMap && _maps.IsSpawned(map))
+                StartPrincessNoFight(PrincessNoData.BattleMap);
         }
         else if (room.Ended)
         {
@@ -1048,7 +1060,16 @@ public sealed partial class MobWorld
             room.Started = !RequireBossReady;
             StartCygnusFight(CygnusData.BattleMap);
         }
-        room.Deaths.TryAdd(player, key == CygnusData.BattleMap ? CygnusData.MaxDeaths : BossRoomState.StartDeaths);
+        else if (map == PrincessNoData.BattleMap && _maps.IsSpawned(map) && !_pnoFights.ContainsKey(PrincessNoData.BattleMap))
+        {
+            // Entering 5th floor from waiting room: reset timer to the full 30m battle clock and require fresh BossReady handshake.
+            room.LeftMs = PrincessNoData.TimeLimitMs;
+            room.ReadyWaitMs = 0;
+            room.ReadyPlayers.Clear();
+            room.Started = !RequireBossReady;
+            StartPrincessNoFight(PrincessNoData.BattleMap);
+        }
+        room.Deaths.TryAdd(player, key == CygnusData.BattleMap ? CygnusData.MaxDeaths : key == PrincessNoData.BattleMap ? PrincessNoData.MaxDeaths : BossRoomState.StartDeaths);
         return room;
     }
 
@@ -1065,8 +1086,9 @@ public sealed partial class MobWorld
         foreach (var (map, room) in _rooms)
         {
             if (room.Started) continue;
-            // Heart-only Gollux staging has no fight yet; do not hold BossReady before Head entry.
+            // Heart-only Gollux staging and Princess No waiting room have no fight yet; do not hold BossReady before battle entry.
             if (map == GolluxData.HeadMap && !_golluxFights.ContainsKey(map)) continue;
+            if (map == PrincessNoData.BattleMap && !_pnoFights.ContainsKey(map)) continue;
             room.AwaitingCall.Add(player);
         }
     }
@@ -1122,6 +1144,8 @@ public sealed partial class MobWorld
             return new(map, CraData.VellumBossMob, v.Phase, BossFlags: v.BossFlags);
         if (map == CygnusData.BattleMap && IsCygnusBossAlive)
             return new(map, CygnusData.BossMob, 1, BossFlags: _cygnusFights.TryGetValue(map, out var cf) ? cf.BossFlags : (byte)0);
+        if (map == PrincessNoData.BattleMap && IsPrincessNoBossAlive)
+            return new(map, PrincessNoData.BossMob, 1);
         return new(map, FightOf(map)?.MobId ?? 0, FightOf(map)?.Stage ?? 0);
     }
 
@@ -1346,13 +1370,16 @@ public sealed partial class MobWorld
             bool isGollux = map == GolluxData.HeadMap;
             bool isVonBon = map == CraData.VonBonMap;
             bool isCygnus = map == CygnusData.BattleMap;
+            bool isPno = map == PrincessNoData.BattleMap;
             var here = isGollux
                 ? players.Where(p => p.map is GolluxData.HeartMap or GolluxData.HeadMap).ToList()
                 : isVonBon
                     ? players.Where(p => p.map is CraData.VonBonMap or CraData.VonBonRealmMap).ToList()
                     : isCygnus
                         ? players.Where(p => p.map is CygnusData.BattleMap or CygnusData.BanishMap).ToList()
-                        : players.Where(p => p.map == map).ToList();
+                        : isPno
+                            ? players.Where(p => p.map is PrincessNoData.WaitingMap or PrincessNoData.BattleMap).ToList()
+                            : players.Where(p => p.map == map).ToList();
             var battleHere = players.Where(p => p.map == map).ToList();
             if (here.Count == 0 || here.All(p => room.Deaths.GetValueOrDefault(p.id, BossRoomState.StartDeaths) == 0))
             {
@@ -1370,6 +1397,8 @@ public sealed partial class MobWorld
                     EndVellumFight(emptyV, failed: true);
                 if (_cygnusFights.TryGetValue(map, out var emptyC) && here.Count > 0)
                     EndCygnusFight(emptyC, failed: true);
+                if (_pnoFights.TryGetValue(map, out var emptyPno) && here.Count > 0)
+                    EndPrincessNoFight(emptyPno, failed: true);
             }
             if (here.Count == 0)
             {
@@ -1390,22 +1419,32 @@ public sealed partial class MobWorld
                         EndVellumFight(deadV, failed: true);
                     if (_cygnusFights.TryGetValue(map, out var deadC))
                         EndCygnusFight(deadC, failed: true);
+                    if (_pnoFights.TryGetValue(map, out var deadPno))
+                        EndPrincessNoFight(deadPno, failed: true);
                     if (isCygnus)
                     {
                         ClearHazards(CygnusData.BanishMap);
                         if (_cygnusBossUid != 0 && LiveByUid(_cygnusBossUid) is { } cyg) RemoveFightMob(cyg);
                         _cygnusBossUid = 0;
                     }
+                    if (isPno)
+                    {
+                        ClearHazards(PrincessNoData.WaitingMap);
+                        if (_pnoBossUid != 0 && LiveByUid(_pnoBossUid) is { } pno) RemoveFightMob(pno);
+                        _pnoBossUid = 0;
+                    }
                     _queenReactorHits.Remove(map);
                     _rooms.Remove(map);
                     _altarSummoned.Remove(map); // the next room may summon again
-                    foreach (var drop in _drops.Live<GroundDrop>().Where(d => d.Map == map || (isCygnus && d.Map == CygnusData.BanishMap)).ToList()) _drops.Remove(drop); // nobody is there to be told
+                    foreach (var drop in _drops.Live<GroundDrop>().Where(d => d.Map == map || (isCygnus && d.Map == CygnusData.BanishMap) || (isPno && d.Map == PrincessNoData.WaitingMap)).ToList()) _drops.Remove(drop); // nobody is there to be told
                 }
                 continue;
             }
             // Gollux heart-only staging: fight has not started until someone enters 863010600 (timer paused).
             if (isGollux && !_golluxFights.ContainsKey(map)) continue;
-            if (!room.Started)
+            // Princess No waiting room: 10m countdown ticks without waiting for BossReady handshake.
+            bool skipReadyWait = isPno && !_pnoFights.ContainsKey(map);
+            if (!room.Started && !skipReadyWait)
             {
                 if (!RequireBossReady)
                 {
@@ -1439,8 +1478,11 @@ public sealed partial class MobWorld
                 if (isGollux) RaiseGolluxRoomState(map, here);
                 else if (isVonBon && _vonBonFights.TryGetValue(map, out var vbState)) RaiseVonBonState(vbState, here);
                 else if (isCygnus) RaiseCygnusRoomState(map, here);
+                else if (isPno) RaisePrincessNoRoomState(map, here);
                 else Events.Raise(RoomState(map));
             }
+            if (isPno && room.LeftMs == 0)
+                room.Ended = true;
             foreach (var p in here)
                 if (room.LeftMs == 0 || (room.Deaths.TryGetValue(p.id, out int d) && d == 0 && !Players.IsDead(p.id)))
                     Events.Raise(new BossLeaveEvent(p.map, p.id));
@@ -2430,6 +2472,16 @@ public sealed partial class MobWorld
                 return;
             }
             if (cf.BattleKnightUids.Remove(m.Uid)) return;
+        }
+        if (_pnoFights.TryGetValue(RoomKey(m.Map), out var pnf))
+        {
+            if (pnf.IsBossUid(m.Uid))
+            {
+                DropKill(m, rng, attacker, build);
+                if (_rooms.TryGetValue(pnf.Map, out var proom)) { proom.LeftMs = BossRoomState.ClearedMs; proom.Ended = true; }
+                EndPrincessNoFight(pnf, failed: false);
+                return;
+            }
         }
         if (m.MobId == GolluxData.RewardHeartMob)
         {

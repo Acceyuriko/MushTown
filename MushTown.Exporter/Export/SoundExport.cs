@@ -38,6 +38,14 @@ public static class SoundExport
         ("enchant_success", @"Game.img\EnchantSuccess"),
         ("enchant_failure", @"Game.img\EnchantFailure"),
         ("zakum_explosion", @"Mob.img\8800102\Attack4"), // unverified: taken for the explosion's sound by its name
+        ("pno_die", @"Mob.img\9450022\Die"),
+        ("pno_000_atk", @"MobPattern.img\8000\000\Attack1"),
+        ("pno_001_atk", @"MobPattern.img\8000\001\Attack1"),
+        ("pno_002_atk", @"MobPattern.img\8000\002\Attack1"),
+        ("pno_002_end", @"MobPattern.img\8000\002\End"),
+        ("pno_003_pre", @"MobPattern.img\8000\003\Pre"),
+        ("pno_003_atk", @"MobPattern.img\8000\003\Attack1"),
+        ("pno_004_atk", @"MobPattern.img\8000\004\Attack1"),
     };
 
     // The Star Force window-in show sounds (Enchant.img/sound/starForce/...; the leaves point at Sound/Enchant.img). The band an

@@ -336,6 +336,8 @@ public static partial class Export
         map.Info.BossMobId = Int(info, "bossMobID", 0);
         // Gollux head (863010600) has no WZ info/bossMobID; set P1 Jaw (9390600) as the battle map's boss marker.
         if (mapId == GolluxHeadMap) map.Info.BossMobId = GolluxData.P1JawMob;
+        // Princess No 5th floor (811000500) has no WZ info/bossMobID; set Princess No (9450022).
+        if (mapId == PrincessNoData.BattleMap) map.Info.BossMobId = PrincessNoData.BossMob;
         map.Info.FieldType = Int(info, "fieldType", 0);
         map.Info.ForcedReturn = Int(info, "forcedReturn", 0);
         map.Info.ReviveCurFieldOfNoTransfer = Flag(info, "ReviveCurFieldOfNoTransfer");
@@ -351,6 +353,7 @@ public static partial class Export
         map.Info.IsFixDec = Flag(info, "isFixDec");
         map.Info.DecHpr = Int(info, "decHPr", 0);
         map.Info.DecIntervalMs = Int(info, "decInterval", 0);
+        map.Info.NoChair = Flag(info, "noChair");
 
         // miniMap: the canvas plus the world rect it covers. A map whose WZ has no
         // miniMap node (410007601, 993277350) exports an empty MiniMap: the client
@@ -421,7 +424,8 @@ public static partial class Export
                         Y1 = Int(sub, "y1"),
                         X2 = Int(sub, "x2"),
                         Y2 = Int(sub, "y2"),
-                        Layer = layer
+                        Layer = layer,
+                        Sn = int.TryParse(sub.Text, out int fhSn) ? fhSn : 0
                     });
                 }
             }
@@ -509,6 +513,21 @@ public static partial class Export
                     tm = CygnusData.BattleMap;
                     tn = "sp";
                 }
+                else if (mapId == PrincessNoData.WaitingMap && pn == "out00")
+                {
+                    tm = PrincessNoData.LobbyMap;
+                    tn = "sp";
+                }
+                else if (mapId == PrincessNoData.WaitingMap && pn == "in00")
+                {
+                    tm = PrincessNoData.BattleMap;
+                    tn = "sp";
+                }
+                else if (mapId == PrincessNoData.BattleMap && pn == "pt_nohimeOut")
+                {
+                    tm = PrincessNoData.LobbyMap;
+                    tn = "sp";
+                }
                 // The soft failures: a door to a map we do not export, or to a portal of this same map that
                 // the WZ lacks (450001000 PH00 -> PH01), is dropped so no dead door stays. Any other
                 // bad link still fails in VerifyLinks.
@@ -534,6 +553,7 @@ public static partial class Export
                         || (mapId == GolluxLobbyMap && pn == "out00")
                         || (mapId == CraData.LobbyMap && pn is "goOut00" or "goOut01")
                         || (mapId == CygnusData.LobbyMap && pn == "out00")
+                        || (mapId == PrincessNoData.LobbyMap && pn == "out00")
                 };
                 if ((item.Return || item.Tm != PortalRules.NoTarget || (mapId == GolluxLobbyMap && pn == "in01") || CraData.PortalFamily(mapId, pn) != 0 || CygnusData.PortalFamily(mapId, pn) != 0)
                     && !ExportPortalArt(root, mapId, p, item, outDir, saved))
@@ -571,6 +591,11 @@ public static partial class Export
                     if (mapId == GolluxHeadMap && mobId == GolluxDeathCountDummy)
                     {
                         Console.WriteLine($"map {mapId}: skipping Death Count Dummy mob {mobId}");
+                        continue;
+                    }
+                    if (mapId == PrincessNoData.WaitingMap && mobId == PrincessNoData.IgnoredDummyMob)
+                    {
+                        Console.WriteLine($"map {mapId}: skipping waiting-room straw dummy mob {mobId}");
                         continue;
                     }
                     if (!Mobs.ContainsKey(mobId))
@@ -804,7 +829,10 @@ public static partial class Export
                         Z = Int(o, "z"),
                         Hide = Int(o, "hide") != 0,
                         Tags = TagsOf(o),
-                        RandomStart = Int(o, "spineRandomStart") != 0
+                        RandomStart = Int(o, "spineRandomStart") != 0,
+                        Dynamic = Flag(o, "dynamic"),
+                        Name = Str(o, "name") is { Length: > 0 } objName ? objName : null,
+                        Sn = Int(o, "SN0", 0)
                     });
                 }
             }

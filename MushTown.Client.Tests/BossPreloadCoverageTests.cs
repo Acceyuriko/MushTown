@@ -21,14 +21,17 @@ public sealed class BossPreloadCoverageTests
     {
         string assets = Path.Combine(RepoRoot(), "assets");
         CollectionAssert.AreEquivalent(
-            new[] { "zakum", "gollux", "pierre", "vonbon", "queen", "vellum", "cygnus" },
+            new[] { "zakum", "gollux", "pierre", "vonbon", "queen", "vellum", "cygnus", "pno" },
             BossPreloadCatalog.All.Select(m => m.Key).ToArray());
 
         // Every ImplementedBoss battle map must map to a manifest.
         var implementedField = typeof(MushTownGame).GetField("ImplementedBoss", BindingFlags.NonPublic | BindingFlags.Static)!;
         var implemented = ((ValueTuple<int, int, int>[])implementedField.GetValue(null)!);
         foreach (var (_, _, battleMap) in implemented)
-            Assert.IsNotNull(BossPreloadCatalog.ForMap(battleMap), $"ImplementedBoss map {battleMap} missing BossPreloadManifest");
+            if (battleMap != PrincessNoData.WaitingMap)
+                Assert.IsNotNull(BossPreloadCatalog.ForMap(battleMap), $"ImplementedBoss map {battleMap} missing BossPreloadManifest");
+        Assert.IsNotNull(BossPreloadCatalog.ForMap(PrincessNoData.BattleMap));
+        Assert.IsNull(BossPreloadCatalog.ForMap(PrincessNoData.WaitingMap), "waiting room must not trigger battle preload");
 
         // Dual-map Bosses must share the exact same manifest instance.
         Assert.AreSame(BossPreloadCatalog.ForMap(GolluxData.HeartMap), BossPreloadCatalog.ForMap(GolluxData.HeadMap));
@@ -41,6 +44,7 @@ public sealed class BossPreloadCoverageTests
             .SelectMany(m => m.MobIds).ToHashSet();
         CollectionAssert.IsSubsetOf(CraData.MobIds, craMobs.ToArray());
         CollectionAssert.IsSubsetOf(CygnusData.MobIds, BossPreloadCatalog.Cygnus.MobIds);
+        CollectionAssert.IsSubsetOf(PrincessNoData.MobIds, BossPreloadCatalog.PrincessNo.MobIds);
         CollectionAssert.IsSubsetOf(
             new[] { 9390600, 9390601, 9390602, 9390620, 9390621, 9390622, 9390623 },
             BossPreloadCatalog.Gollux.MobIds);
@@ -122,8 +126,8 @@ public sealed class BossPreloadCoverageTests
         TestGame.Call(game, "EnterMap", CygnusData.BanishMap);
         Assert.IsFalse(preload.Active, "Cygnus banish sub-map must reuse preloaded manifest");
 
-        // Single-map CRA bosses
-        foreach (int mapId in new[] { CraData.PierreMap, CraData.QueenMap, CraData.VellumMap })
+        // Single-map CRA bosses & Princess No 5th floor
+        foreach (int mapId in new[] { CraData.PierreMap, CraData.QueenMap, CraData.VellumMap, PrincessNoData.BattleMap })
         {
             TestGame.Call(game, "EnterMap", mapId);
             Assert.IsTrue(preload.Active, $"CRA map {mapId} must start preload");

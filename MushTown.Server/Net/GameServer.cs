@@ -617,8 +617,9 @@ public sealed partial class GameServer : IDisposable
                 if (map != GolluxData.HeartMap || gollux != null)
                 {
                     bool cygnusAlive = CygnusData.IsBattleOrBanishMap(map) && world.IsCygnusBossAlive;
-                    int bossMob = pierre?.PrimaryMobId ?? (vonBon != null ? CraData.VonBonBossMob : queen?.FaceMobId ?? (vellum != null ? CraData.VellumBossMob : gollux?.BossMobId ?? (cygnusAlive ? CygnusData.BossMob : fight?.MobId ?? 0)));
-                    int stage = pierre?.Phase ?? vonBon?.Phase ?? queen?.Phase ?? vellum?.Phase ?? gollux?.Phase ?? (cygnusAlive ? 1 : fight?.Stage ?? 0);
+                    bool pnoAlive = PrincessNoData.IsWaitingOrBattleMap(map) && world.IsPrincessNoBossAlive;
+                    int bossMob = pierre?.PrimaryMobId ?? (vonBon != null ? CraData.VonBonBossMob : queen?.FaceMobId ?? (vellum != null ? CraData.VellumBossMob : gollux?.BossMobId ?? (cygnusAlive ? CygnusData.BossMob : pnoAlive ? PrincessNoData.BossMob : fight?.MobId ?? 0)));
+                    int stage = pierre?.Phase ?? vonBon?.Phase ?? queen?.Phase ?? vellum?.Phase ?? gollux?.Phase ?? (cygnusAlive || pnoAlive ? 1 : fight?.Stage ?? 0);
                     Send(client, Net.Frame(world.StateFor(new BossStateEvent(map, bossMob, stage), id)));
                 }
                 if (fight != null) Send(client, Net.Frame(new BossPlatformsEvent(map, fight.PlatformsUp)));
