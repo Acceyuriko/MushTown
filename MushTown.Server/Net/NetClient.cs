@@ -42,6 +42,7 @@ public sealed class NetClient : IDisposable
         [Net.HazardClear] = r => HazardClearEvent.Decode(r),
         [Net.PlayerDebuff] = r => PlayerDebuffEvent.Decode(r),
         [Net.UserEffect] = r => UserEffectEvent.Decode(r),
+        [Net.PnoTrigram] = r => PnoTrigramEvent.Decode(r),
     };
 
     private readonly Action<string> _log;
@@ -372,6 +373,12 @@ public sealed class NetClient : IDisposable
     {
         if (!Connected) return;
         SendFrame(Net.Encode(Net.UserEffect, w => w.Write(kind)));
+    }
+
+    public void SendPnoHold(bool holding)
+    {
+        if (!Connected) return;
+        SendFrame(Net.Encode(Net.PnoHold, w => w.Write((byte)(holding ? 1 : 0))));
     }
 
     // One party chat line: the server relays it to the party only.

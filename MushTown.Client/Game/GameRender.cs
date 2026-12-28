@@ -22,6 +22,7 @@ public partial class MushTownGame
         _camera.Y -= shake;
 
         DrawMapBack();
+        DrawPrincessNoTrigrams();
 
         // Z order (user 2026-12-24), bottom to top: the characters (the player, peers, pets) < the Zakum body and arms < the small mobs < the players'
         // skill effects (their summons and hit sparks too) < the mobs' skill effects < the drops < the names and damage numbers.

@@ -27,6 +27,7 @@ public partial class MushTownGame
         PoseCraC6Shot();
         PoseCygnusC2Shot();
         PosePrincessNoShot();
+        PosePrincessNoP3Shot();
         PoseCraR5Shot();
         PoseCraC7Shot();
         if (_screen == Screen.Game)

@@ -48,6 +48,82 @@ public static class PrincessNoData
     public const int PurpleExplosionsCount = 3;           // 002: Y=3, 40% every 1500ms (X=1500)
     public const int TeleportAppearMs = 800;              // 003: seSound/1/playDelay = 800 (skill4 -> skillAfter4)
 
+    // Eight Trigrams states (Etc/BossNohime.img/EightTrigrams/0..4).
+    public const byte TrigramInactive = 0;
+    public const byte TrigramStopable = 1;
+    public const byte TrigramActive = 2;
+    public const string TrigramDispelledNotice = "Eight Trigrams seal dispelled!";
+
+    public static ushort PackTrigramStates(ReadOnlySpan<byte> states)
+    {
+        ushort packed = 0;
+        int count = Math.Min(5, states.Length);
+        for (int i = 0; i < count; i++)
+            packed |= (ushort)((states[i] & 0x3) << (i * 2));
+        return packed;
+    }
+
+    public static byte UnpackTrigramState(ushort packed, int index) =>
+        (byte)((packed >> (index * 2)) & 0x3);
+
+    public static byte TrigramPlatformMask(ushort packed)
+    {
+        byte mask = 0;
+        for (int i = 0; i < 5; i++)
+            if (UnpackTrigramState(packed, i) != TrigramInactive)
+                mask |= (byte)(1 << i);
+        return mask;
+    }
+
+    public static TrigramPlatform? TrigramForSn(int sn)
+    {
+        if (sn <= 0) return null;
+        foreach (var tp in TrigramPlatforms)
+            if (tp.Sn == sn) return tp;
+        return null;
+    }
+
+    public sealed class TrigramTable
+    {
+        public int ActivateIntervalMs { get; set; }
+        public int ActiveTimeMs { get; set; }
+        public int ActiveTimeByHpMs { get; set; }
+        public int KeyDownAbleTimeMs { get; set; }
+        public int KeyDownHoldTimeMs { get; set; }
+        public int PenaltyMobId { get; set; }
+        public int PenaltyMobCount { get; set; }
+        public List<int> HpRates { get; set; } = new();
+        public int WeatherType { get; set; }
+        public int WeatherDurationMs { get; set; }
+        public List<string> WeatherMessages { get; set; } = new();
+        public List<TrigramDef> Trigrams { get; set; } = new();
+    }
+
+    public sealed class TrigramDef
+    {
+        public int Index { get; set; }
+        public int PosX { get; set; }
+        public int PosY { get; set; }
+        public int LtX { get; set; }
+        public int LtY { get; set; }
+        public int RbX { get; set; }
+        public int RbY { get; set; }
+        public int SummonMobId { get; set; }
+        public int SummonCooltimeMs { get; set; }
+        public List<TrigramPos> SummonPositions { get; set; } = new();
+        public Dictionary<string, UiFramesData> States { get; set; } = new();
+
+        // Player feet inside trigram LT..RB (NH0..NH4 sit 9..18px below RB.y in WZ 271; +30px covers every platform surface).
+        public bool ContainsPlayer(float px, float py) =>
+            px >= LtX && px <= RbX && py >= LtY && py <= RbY + 30;
+    }
+
+    public sealed class TrigramPos
+    {
+        public int X { get; set; }
+        public int Y { get; set; }
+    }
+
     public static string PatternSfxKey(string patternCode, string seName) => (patternCode, seName) switch
     {
         ("000", "Attack1") => "pno_000_atk",

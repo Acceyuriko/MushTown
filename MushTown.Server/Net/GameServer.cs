@@ -269,6 +269,7 @@ public sealed partial class GameServer : IDisposable
             _rewardTickets.Remove(id);
             _golluxOut00NoticeAt.Remove(id);
             PruneGolluxRooms();
+            world.SetPnoHold(PrincessNoData.BattleMap, id, false);
             world.CancelBalls(id);
             world.CancelDoTs(id);
             world.CancelSummons(id);
@@ -304,6 +305,7 @@ public sealed partial class GameServer : IDisposable
             var world = WorldOf(id);
             _chairs.Remove(id);
             DropAwaitingFromAllWorlds(id);
+            world.SetPnoHold(PrincessNoData.BattleMap, id, false);
             _mobs.Players.SetAway(id, true);
             world.CancelBalls(id); // a cash-shop entry leaves the map (it counts as leaving): its balls, DoTs and zones go
             world.CancelDoTs(id);
@@ -365,6 +367,7 @@ public sealed partial class GameServer : IDisposable
                 {
                     if (_chairs.Remove(id))
                         SendToMap(at.map, Net.ChairFrame(id, 0), id);
+                    world.SetPnoHold(at.map, id, false);
                     world.CountDeath(at.map, id); // a boss room takes one of his death counts
                 }
                 else _chairs.Remove(id);
@@ -407,6 +410,16 @@ public sealed partial class GameServer : IDisposable
                     if (_mobs.Players.TryGetPos(id, out var pos))
                         ToWorld(WorldOf(id), Net.Frame(new UserEffectEvent(id, pos.map, kind)));
                 }
+            }
+            return;
+        }
+        if (payload[0] == Net.PnoHold && payload.Length == 2)
+        {
+            bool holding = payload[1] != 0;
+            lock (_mobLock)
+            {
+                if (_mobs.Players.TryGetPos(id, out var pos) && pos.map == PrincessNoData.BattleMap)
+                    WorldOf(id).SetPnoHold(pos.map, id, holding);
             }
             return;
         }
@@ -530,9 +543,14 @@ public sealed partial class GameServer : IDisposable
             _mobs.Players.SetProne(id, payload[17] == Net.ActProne);
             if ((payload[19] & Net.StateDead) != 0 && _chairs.Remove(id))
                 SendToMap(map, Net.ChairFrame(id, 0), id);
+            bool ccBlocked = (payload[19] & (Net.StateDead | Net.StateStun)) != 0
+                || (payload.Length >= 22 && (payload[21] & (Net.StateSeduce | Net.StatePetrify)) != 0);
+            if (ccBlocked && map == PrincessNoData.BattleMap)
+                to.SetPnoHold(map, id, false);
             if (switched)
             {
                 _chairs.Remove(id);
+                if (old.map == PrincessNoData.BattleMap) from.SetPnoHold(old.map, id, false);
                 // Entering Gollux Heart completes a BossCall(Heart) response; clear AwaitingCall across all rooms (incl. this one)
                 // so a member lingering in Heart never stalls the leader in Head for 15s.
                 DropAwaitingFromAllWorlds(id, except: map == GolluxData.HeartMap ? null : to);
@@ -623,6 +641,8 @@ public sealed partial class GameServer : IDisposable
                     Send(client, Net.Frame(world.StateFor(new BossStateEvent(map, bossMob, stage), id)));
                 }
                 if (fight != null) Send(client, Net.Frame(new BossPlatformsEvent(map, fight.PlatformsUp)));
+                if (map == PrincessNoData.BattleMap && world.PrincessNoFightOf(map) is { } pnoFight)
+                    Send(client, Net.Frame(pnoFight.ToTrigramEvent()));
             }
         }
     }

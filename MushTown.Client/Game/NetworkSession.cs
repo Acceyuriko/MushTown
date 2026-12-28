@@ -43,6 +43,7 @@ internal sealed class NetworkSession : Component
     internal void SendAppearance(CharaSlot chara) => Client?.SendAppearance(chara);
     internal void SendPetState(int warp, IReadOnlyList<PetStateEntry> pets) => Client?.SendPetState(warp, pets);
     internal void SendChair(int chairId) => Client?.SendChair(chairId);
+    internal void SendPnoHold(bool holding) => Client?.SendPnoHold(holding);
     internal void SendName(string name, int plate) => Client?.SendName(name, plate);
     internal void SendQuestSync(CharaSlot chara) => Client?.SendQuestSync(chara);
     internal void SendQuestAccept(int quest) => Client?.SendQuestAccept(quest);

@@ -31,10 +31,14 @@ internal sealed class MapSession : Component
     private List<FootholdItem>? _golluxFootholds; // all layer-5 dynamic footholds on 863010600
     private List<ObjItem>? _golluxObjs;           // matching layer-5 dynamic platform objs on 863010600
     private int _golluxPhase = 1;                 // 1: ground only, 2: +left/right (-264), 3: +top (-446)
+    private List<FootholdItem>? _pnoFootholds;    // NH0..NH4 dynamic footholds on 811000500 (sn 3..7)
+    private List<ObjItem>? _pnoObjs;              // NH0..NH4 dynamic objs on 811000500
+    private byte _pnoPlatformMask;                // bit i (0..4): trigram i is Stopable or Active
 
     // Every obj of the map, the hidden side platforms too: their pictures load with the map, a game draws nothing that is not loaded.
     internal IEnumerable<ObjItem> AllObjs => _platformObjs != null ? Map.Objs.Concat(_platformObjs)
         : _golluxObjs != null ? Map.Objs.Concat(_golluxObjs).Distinct()
+        : _pnoObjs != null ? Map.Objs.Concat(_pnoObjs).Distinct()
         : Map.Objs;
 
     // The checked map takes the place of the old one all at once: a bad map threw in MapLoader before this runs.
@@ -50,6 +54,9 @@ internal sealed class MapSession : Component
         _golluxFootholds = null;
         _golluxObjs = null;
         _golluxPhase = 1;
+        _pnoFootholds = null;
+        _pnoObjs = null;
+        _pnoPlatformMask = 0;
         if (mapId == ZakumPlatforms.Map)
         {
             _platformFootholds = map.Footholds.Where(f => f.Layer == ZakumPlatforms.Layer).ToList();
@@ -62,6 +69,13 @@ internal sealed class MapSession : Component
             _golluxFootholds = map.Footholds.Where(f => !GolluxData.FootholdEnabledForPhase(f, 1)).ToList();
             _golluxObjs = map.Objs.Where(o => !GolluxData.ObjEnabledForPhase(o, 1)).ToList();
             SetGolluxPhase(1);
+        }
+        else if (mapId == PrincessNoData.BattleMap)
+        {
+            _pnoFootholds = map.Footholds.Where(f => PrincessNoData.TrigramForSn(f.Sn) != null).ToList();
+            _pnoObjs = map.Objs.Where(o => o.Dynamic && PrincessNoData.TrigramForSn(o.Sn) != null).ToList();
+            _pnoPlatformMask = 0x1F; // came from file standing; hide all until trigrams activate
+            SetPnoPlatforms(0);
         }
         Layers = loaded.Layers;
         // The platforms were just hidden (above): a spawn ground that stood on
@@ -129,7 +143,31 @@ internal sealed class MapSession : Component
     // mover's Ground is the very object the file loaded.)
     internal bool IsPlatformSegment(FootholdItem segment) =>
         (_platformFootholds != null && _platformFootholds.Contains(segment))
-        || (_golluxFootholds != null && _golluxFootholds.Contains(segment) && !GolluxData.FootholdEnabledForPhase(segment, _golluxPhase));
+        || (_golluxFootholds != null && _golluxFootholds.Contains(segment) && !GolluxData.FootholdEnabledForPhase(segment, _golluxPhase))
+        || (_pnoFootholds != null && _pnoFootholds.Contains(segment)
+            && PrincessNoData.TrigramForSn(segment.Sn) is { } tp
+            && (_pnoPlatformMask & (1 << tp.Index)) == 0);
+
+    // Dynamically enable/disable Princess No NH0..NH4 platforms and their art objs by 5-bit trigram mask.
+    internal void SetPnoPlatforms(byte mask)
+    {
+        if (_pnoFootholds == null || _pnoObjs == null) return;
+        _pnoPlatformMask = mask;
+        foreach (var fh in _pnoFootholds)
+        {
+            var tp = PrincessNoData.TrigramForSn(fh.Sn);
+            bool enabled = tp != null && (mask & (1 << tp.Index)) != 0;
+            if (enabled && !Map.Footholds.Contains(fh)) Map.Footholds.Add(fh);
+            else if (!enabled) Map.Footholds.Remove(fh);
+        }
+        foreach (var obj in _pnoObjs)
+        {
+            var tp = PrincessNoData.TrigramForSn(obj.Sn);
+            bool enabled = tp != null && (mask & (1 << tp.Index)) != 0;
+            if (enabled && !Map.Objs.Contains(obj)) Map.Objs.Add(obj);
+            else if (!enabled) Map.Objs.Remove(obj);
+        }
+    }
 
     // Dynamically enable/disable Gollux P2/P3 platforms and their art objs.
     internal void SetGolluxPhase(int phase)

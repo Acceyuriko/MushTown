@@ -925,9 +925,11 @@ public partial class MushTownGame
 
     // The words of the attack that is coming (WZ speak: the Zakum body's slam), shown in the prompt frame as long as its ground picture stays (unverified: no length found).
     private string? CurrentNotice() =>
-        _mapSession.Id == CraData.VellumMap && (_bossFlags & CraData.VellumFlagDeepBreathWarn) != 0
-            ? CraData.VellumDeepBreathWarning
-            : _areaWarnings.LastOrDefault(a => a.Notice != null)?.Notice;
+        _pnoNoticeLeftMs > 0f && _pnoNotice != null
+            ? _pnoNotice
+            : _mapSession.Id == CraData.VellumMap && (_bossFlags & CraData.VellumFlagDeepBreathWarn) != 0
+                ? CraData.VellumDeepBreathWarning
+                : _areaWarnings.LastOrDefault(a => a.Notice != null)?.Notice;
 
     private void CollectDeadAreaWarnings() => RemoveAreaWarnings(a => a.Owner.Dead);
 

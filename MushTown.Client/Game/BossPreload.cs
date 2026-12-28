@@ -283,6 +283,8 @@ public partial class MushTownGame
             var keys = manifest.AtomEffects;
             steps.Add(($"{manifest.Key} atom effects", () => { foreach (string key in keys) LoadAtomArt(key); }));
         }
+        if (manifest.Key == "pno")
+            steps.Add(("pno trigrams", () => LoadPrincessNoTrigrams()));
 
         var plan = new BossSpinePreloadPlan(primaryMobId, mainRigPath, effectRigs, flashKeys, armIds, groundImages, fightMobIds);
         _bossPreload.Begin(plan, steps);

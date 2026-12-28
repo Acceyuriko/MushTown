@@ -3,11 +3,13 @@ using MushTown.Shared;
 
 namespace MushTown.Server;
 
-// Princess No (9450022, 500B HP) server lifecycle & PatternSystem 8000/00 patterns 000..003 (PNO-1..PNO-2).
+// Princess No (9450022, 500B HP) server lifecycle, PatternSystem 8000/00 patterns 000..003 (PNO-2),
+// and Eight Trigrams state machine + hold-to-dispel (PNO-3).
 public sealed partial class MobWorld
 {
     private readonly Dictionary<int, PrincessNoFight> _pnoFights = new();
     private PrincessNoData.PatternTable? _pnoPatternTable;
+    private PrincessNoData.TrigramTable? _pnoTrigramTable;
 
     public PrincessNoFight? PrincessNoFightOf(int map) => _pnoFights.GetValueOrDefault(RoomKey(map));
 
@@ -24,10 +26,21 @@ public sealed partial class MobWorld
         return _pnoPatternTable = table;
     }
 
+    private PrincessNoData.TrigramTable LoadPrincessNoTrigrams()
+    {
+        if (_pnoTrigramTable != null) return _pnoTrigramTable;
+        string path = Path.Combine(_assetsDir, "pno", "trigrams.json");
+        var table = JsonSerializer.Deserialize<PrincessNoData.TrigramTable>(File.ReadAllText(path))
+            ?? throw new InvalidDataException($"failed to deserialize {path}");
+        if (table.Trigrams.Count != 5)
+            throw new InvalidDataException($"{path}: expected 5 trigrams");
+        return _pnoTrigramTable = table;
+    }
+
     private void StartPrincessNoFight(int map)
     {
         if (_pnoBossUid != 0 && LiveByUid(_pnoBossUid) != null) return;
-        var fight = new PrincessNoFight(map, LoadPrincessNoPatterns());
+        var fight = new PrincessNoFight(map, LoadPrincessNoPatterns(), LoadPrincessNoTrigrams());
         _pnoFights[map] = fight;
         var st = _assets.Mob(PrincessNoData.BossMob);
         var m = Plant(_uids.NextMob(), PrincessNoData.BossMob, map, PrincessNoData.BossStartX, PrincessNoData.BossGroundY, st);
@@ -41,12 +54,17 @@ public sealed partial class MobWorld
         AddMob(m);
         FightSpawn(m, facingRight: false, firstAction: "stand");
         Events.Raise(new BossStateEvent(map, PrincessNoData.BossMob, 1));
+        Events.Raise(fight.ToTrigramEvent());
     }
 
     private void EndPrincessNoFight(PrincessNoFight f, bool failed)
     {
         ClearPrincessNoHazards(f);
         f.PendingAttacks.Clear();
+        f.HoldingPlayers.Clear();
+        f.ClearHold();
+        Array.Clear(f.TrigramStates);
+        Array.Clear(f.TrigramTimersMs);
         ClearHazards(f.Map);
         foreach (var drop in _drops.Live<GroundDrop>().Where(d => d.Map == PrincessNoData.WaitingMap).ToList())
             _drops.Remove(drop);
@@ -60,6 +78,7 @@ public sealed partial class MobWorld
         else f.Clear();
         _pnoFights.Remove(f.Map);
         _pnoBossUid = 0;
+        Events.Raise(new PnoTrigramEvent(f.Map, 0, -1, -1, 0, f.Trigrams.KeyDownHoldTimeMs, -1));
         Events.Raise(new BossStateEvent(f.Map, 0, 0));
         Events.Raise(new BossStateEvent(PrincessNoData.WaitingMap, 0, 0));
     }
@@ -79,6 +98,38 @@ public sealed partial class MobWorld
             Events.Raise(state with { Map = PrincessNoData.WaitingMap });
     }
 
+    public void SetPnoHold(int map, int playerId, bool holding)
+    {
+        if (!_pnoFights.TryGetValue(RoomKey(map), out var f)) return;
+        if (holding)
+        {
+            if (Players.IsDead(playerId)) return;
+            f.HoldingPlayers.Add(playerId);
+        }
+        else
+        {
+            f.HoldingPlayers.Remove(playerId);
+            if (f.HolderPlayerId == playerId)
+            {
+                f.ClearHold();
+                Events.Raise(f.ToTrigramEvent());
+            }
+        }
+    }
+
+    public bool ForceTrigramStateForTest(int map, int index, byte state)
+    {
+        if (!_pnoFights.TryGetValue(RoomKey(map), out var f) || index is < 0 or >= 5) return false;
+        f.TrigramStates[index] = state;
+        f.TrigramTimersMs[index] = state == PrincessNoData.TrigramStopable
+            ? f.Trigrams.KeyDownAbleTimeMs
+            : state == PrincessNoData.TrigramActive ? f.Trigrams.ActiveTimeMs : 0;
+        if (state != PrincessNoData.TrigramStopable && f.HoldTrigramIndex == index)
+            f.ClearHold();
+        Events.Raise(f.ToTrigramEvent(state == PrincessNoData.TrigramStopable ? (sbyte)0 : state == PrincessNoData.TrigramActive ? (sbyte)1 : (sbyte)-1));
+        return true;
+    }
+
     private void TickPrincessNo(PrincessNoFight f, int ms, List<(int id, int map, float x, float y)> players, List<Move> moves)
     {
         if (f.Cleared || f.Failed) return;
@@ -86,10 +137,13 @@ public sealed partial class MobWorld
         var boss = LiveByUid(f.BossUid);
         if (boss == null || boss.Hp <= 0) return;
 
+        var living = players.Where(p => p.map == f.Map && !Players.IsDead(p.id)).ToList();
+
+        // Eight Trigrams continue ticking & remain dispellable even while Princess No is bound.
+        TickPrincessNoTrigrams(f, ms, living);
+
         // Bind completely freezes Princess No AI scheduling, telegraphs, and pending attack resolution.
         if (boss.Statuses.Has(MobStatusKind.Bind)) return;
-
-        var living = players.Where(p => p.map == f.Map && !Players.IsDead(p.id)).ToList();
 
         // Advance cooldowns.
         if (f.GlobalCdMs > 0) f.GlobalCdMs = Math.Max(0, f.GlobalCdMs - ms);
@@ -127,8 +181,106 @@ public sealed partial class MobWorld
         }
         if (candidates.Count == 0) return;
 
-        var chosen = candidates[Random.Shared.Next(candidates.Count)];
+        var chosen = candidates[f.Rng.Next(candidates.Count)];
         StartPrincessNoPattern(f, boss, chosen, living);
+    }
+
+    private void TickPrincessNoTrigrams(PrincessNoFight f, int ms, List<(int id, int map, float x, float y)> living)
+    {
+        bool dirty = false;
+        sbyte notice = -1;
+
+        // 1. Periodic activation: every 40s pick one Inactive trigram randomly -> Stopable (12s window).
+        f.TrigramActivateCdMs -= ms;
+        if (f.TrigramActivateCdMs <= 0)
+        {
+            f.TrigramActivateCdMs = f.Trigrams.ActivateIntervalMs;
+            var inactive = new List<int>();
+            for (int i = 0; i < 5; i++)
+                if (f.TrigramStates[i] == PrincessNoData.TrigramInactive) inactive.Add(i);
+            if (inactive.Count > 0)
+            {
+                int pick = inactive[f.Rng.Next(inactive.Count)];
+                f.TrigramStates[pick] = PrincessNoData.TrigramStopable;
+                f.TrigramTimersMs[pick] = f.Trigrams.KeyDownAbleTimeMs;
+                dirty = true;
+                notice = 0;
+            }
+        }
+
+        // 2. Per-trigram timers: Stopable (12s) -> Active (120s) -> Inactive.
+        for (int i = 0; i < 5; i++)
+        {
+            byte st = f.TrigramStates[i];
+            if (st == PrincessNoData.TrigramInactive) continue;
+            f.TrigramTimersMs[i] -= ms;
+            if (f.TrigramTimersMs[i] > 0) continue;
+
+            if (st == PrincessNoData.TrigramStopable)
+            {
+                f.TrigramStates[i] = PrincessNoData.TrigramActive;
+                f.TrigramTimersMs[i] = f.Trigrams.ActiveTimeMs;
+                if (f.HoldTrigramIndex == i) f.ClearHold();
+                dirty = true;
+                notice = 1;
+            }
+            else if (st == PrincessNoData.TrigramActive)
+            {
+                f.TrigramStates[i] = PrincessNoData.TrigramInactive;
+                f.TrigramTimersMs[i] = 0;
+                dirty = true;
+            }
+        }
+
+        // 3. Hold-to-dispel progress (3s continuous hold inside LT..RB of a Stopable trigram).
+        bool holderValid = false;
+        if (f.HolderPlayerId >= 0 && f.HoldTrigramIndex is >= 0 and < 5
+            && f.TrigramStates[f.HoldTrigramIndex] == PrincessNoData.TrigramStopable
+            && f.HoldingPlayers.Contains(f.HolderPlayerId))
+        {
+            var def = f.Trigrams.Trigrams[f.HoldTrigramIndex];
+            var hp = living.FirstOrDefault(p => p.id == f.HolderPlayerId);
+            if (hp.map == f.Map && def.ContainsPlayer(hp.x, hp.y))
+                holderValid = true;
+        }
+        if (!holderValid && f.HolderPlayerId >= 0)
+        {
+            f.ClearHold();
+            dirty = true;
+        }
+        if (f.HolderPlayerId < 0 && f.HoldingPlayers.Count > 0)
+        {
+            foreach (var pl in living)
+            {
+                if (!f.HoldingPlayers.Contains(pl.id)) continue;
+                int hit = -1;
+                for (int i = 0; i < 5; i++)
+                    if (f.TrigramStates[i] == PrincessNoData.TrigramStopable && f.Trigrams.Trigrams[i].ContainsPlayer(pl.x, pl.y))
+                    { hit = i; break; }
+                if (hit >= 0)
+                {
+                    f.HolderPlayerId = pl.id;
+                    f.HoldTrigramIndex = hit;
+                    f.HoldMs = 0;
+                    dirty = true;
+                    break;
+                }
+            }
+        }
+        if (f.HolderPlayerId >= 0 && f.HoldTrigramIndex is >= 0 and < 5)
+        {
+            f.HoldMs += ms;
+            dirty = true;
+            if (f.HoldMs >= f.Trigrams.KeyDownHoldTimeMs)
+            {
+                f.TrigramStates[f.HoldTrigramIndex] = PrincessNoData.TrigramInactive;
+                f.TrigramTimersMs[f.HoldTrigramIndex] = 0;
+                f.ClearHold();
+                notice = 3;
+            }
+        }
+
+        if (dirty) Events.Raise(f.ToTrigramEvent(notice));
     }
 
     public bool StartPrincessNoPatternForTest(int map, string code, float? targetX = null)
@@ -148,7 +300,7 @@ public sealed partial class MobWorld
         PrincessNoFight f, Mob boss, PrincessNoData.PatternDef def,
         List<(int id, int map, float x, float y)> living)
     {
-        var target = living.Count > 0 ? living[Random.Shared.Next(living.Count)] : (id: 0, map: f.Map, x: boss.X - 100f, y: boss.Y);
+        var target = living.Count > 0 ? living[f.Rng.Next(living.Count)] : (id: 0, map: f.Map, x: boss.X - 100f, y: boss.Y);
         boss.FacingRight = target.x > boss.X;
         sbyte facing = (sbyte)(boss.FacingRight ? 1 : -1);
         f.PatternCds[def.Code] = def.CooltimeMs;
@@ -282,7 +434,7 @@ public sealed partial class MobWorld
                     }
                     if (p.PurpleRemaining > 0 && living.Count > 0)
                     {
-                        var nextTarget = living[Random.Shared.Next(living.Count)];
+                        var nextTarget = living[f.Rng.Next(living.Count)];
                         int warnMs = def.X > 0 ? def.X : 1500;
                         SpawnPurpleCircle(f, def, nextTarget.x, PrincessNoData.BossGroundY, warnMs, p.PurpleRemaining - 1);
                     }

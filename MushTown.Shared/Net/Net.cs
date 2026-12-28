@@ -117,6 +117,8 @@ public static class Net
     public const byte ReactorClick = 78; // client -> server: int reactorId (double-click summon reactor, e.g. Von Bon 1058017)
     public const byte UserEffect = 79;   // client -> server: byte kind; server -> world (everyone): int playerId, int map, byte kind
     public const byte Chair = 80;        // client -> server: int chairId (0 = stand up); server -> map: int playerId, int chairId
+    public const byte PnoTrigram = 81;   // server -> client (everyone): Princess No Eight Trigrams state + hold progress + notice
+    public const byte PnoHold = 82;      // client -> server: byte holding (1 = hold Space/Interact on Stopable trigram)
 
     public const byte EffectLevelUp = 1;
     public const byte EffectEnchantSuccess = 2;
@@ -1140,6 +1142,30 @@ public readonly record struct UserEffectEvent(int PlayerId, int Map, byte Kind) 
 
     public static UserEffectEvent Decode(BinaryReader r) =>
         new(r.ReadInt32(), r.ReadInt32(), r.ReadByte());
+}
+
+// Broadcast Princess No Eight Trigrams state (5 x 2-bit: 0 Inactive, 1 Stopable, 2 Active),
+// active hold progress (HoldIndex = -1 when none, else 0..4), and optional weather notice index
+// (-1 = none, 0..2 = WZ WeatherMessages, 3 = dispelled).
+public readonly record struct PnoTrigramEvent(
+    int Map, ushort States, int HolderId, sbyte HoldIndex, int HoldMs, int HoldNeedMs, sbyte NoticeIndex) : IWorldEvent
+{
+    byte IWorldEvent.Type => Net.PnoTrigram;
+    int IWorldEvent.Audience => IWorldEvent.Everyone;
+
+    public void Encode(BinaryWriter w)
+    {
+        w.Write(Map);
+        w.Write(States);
+        w.Write(HolderId);
+        w.Write(HoldIndex);
+        w.Write(HoldMs);
+        w.Write(HoldNeedMs);
+        w.Write(NoticeIndex);
+    }
+
+    public static PnoTrigramEvent Decode(BinaryReader r) =>
+        new(r.ReadInt32(), r.ReadUInt16(), r.ReadInt32(), r.ReadSByte(), r.ReadInt32(), r.ReadInt32(), r.ReadSByte());
 }
 
 // Accumulates raw TCP bytes and yields whole payloads (header eaten).
