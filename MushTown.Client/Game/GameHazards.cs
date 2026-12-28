@@ -1073,4 +1073,47 @@ public partial class MushTownGame
         }
         SnapCamera();
     }
+
+    // --shot pose helper for CPB-3 verification screenshots (logs/cpb-3/).
+    private void PosePinkBeanP3Shot()
+    {
+        if (_shot.Path == null) return;
+        string name = Path.GetFileNameWithoutExtension(_shot.Path);
+        if (!name.StartsWith("cpb3-", StringComparison.Ordinal)) return;
+        if (_mapSession.Id != PinkBeanData.BattleMap) return;
+
+        ClearMobs();
+        _clientHazards.Clear();
+        int gy = PinkBeanData.BattleGroundY;
+        _mover.X = -260;
+        _mover.Y = gy;
+        _mover.FacingRight = true;
+
+        long maxHp = name == "cpb3-notes-reflect" ? PinkBeanData.BodyPhaseHps[1] : PinkBeanData.BodyPhaseHps[0];
+        long hp = (long)(maxHp * (name == "cpb3-notes-reflect" ? 0.65 : 0.72));
+        int stage = name == "cpb3-notes-reflect" ? 2 : 1;
+        ApplySpawnFull(801, PinkBeanData.BodyMob, PinkBeanData.StatueSpawnX, gy, maxHp, hp, false, name == "cpb3-notes-reflect" ? "attack3" : "attack1", 0);
+        ApplyBossStateCore(new BossStateEvent(_mapSession.Id, PinkBeanData.BodyMob, stage, LeftMs: 24 * 60 * 1000, Deaths: 5, BossFlags: name == "cpb3-notes-reflect" ? PinkBeanData.FlagReflectBody : (byte)0), trustEvent: true);
+
+        if (name == "cpb3-notes-reflect")
+        {
+            // Spawn 6 visible Chaos Mini Beans (8820107) flanking the ground body.
+            int[] xs = { -380, -260, -140, 140, 260, 380 };
+            for (int i = 0; i < xs.Length; i++)
+                ApplySpawnFull(810 + i, PinkBeanData.ChaosMiniBeanMob, xs[i], gy - (i % 2 == 0 ? 40 : 120), PinkBeanData.MiniBeanMaxHp, PinkBeanData.MiniBeanMaxHp, xs[i] < 0, "fly", 0);
+            if (_mobs.TryGetValue(801, out var bodyArt))
+            {
+                bodyArt.Update(0.5f);
+                foreach (int cx in new[] { -475, -235, 5, 245, 485 })
+                    ApplyAreaWarning(new AreaWarningEvent(801, "attack3", cx, gy));
+                // Advance A3 29-frame warning past 1590ms placeholder into the visible notes phase (~2400ms).
+                foreach (var w in _areaWarnings) w.Update(2.4f);
+            }
+        }
+        else if (name == "cpb3-body-bar" && _mobs.TryGetValue(801, out var bodyArt))
+        {
+            bodyArt.Update(0.8f);
+        }
+        SnapCamera();
+    }
 }

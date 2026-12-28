@@ -981,7 +981,7 @@ public partial class MushTownGame
         m.StillMoves = x == m.ToX && y == m.ToY ? m.StillMoves + 1 : 0;
         SyncBound(uid, m, LocalDotSkills(uid)); // a bind (or its end) also shows on this Move: the local world has no events for it
         if (m.Bound || m.Action == "transform") return; // a bound or transforming boss must never slide (no moonwalk)
-        m.MoveTo(x, y, _network.Client is { Connected: true } && m.Action is not ("attack9" or "skillAfter7" or "skill4" or "skillAfter4") ? MobWorld.TickMs : 0); // Zakum dive and Princess No teleport snap immediately instead of sliding
+        m.MoveTo(x, y, _network.Client is { Connected: true } && m.Action is not ("attack9" or "skillAfter7" or "skill4" or "skillAfter4" or "skill6" or "skillAfter6") ? MobWorld.TickMs : 0); // Zakum dive, Princess No and Pink Bean teleport snap immediately instead of sliding
         if (m.Action != m.Idle && m.Action != "move") return; // a playing action owns the pose
         m.FacingRight = facingRight;
         string? pose = m.StillMoves >= 2 && !m.Data.Flies ? m.Idle : m.StillMoves == 0 ? "move" : null; // a flyer hangs in its flight frames: its short stops must not restart them
@@ -1059,8 +1059,10 @@ public partial class MushTownGame
         }
         else if (PinkBeanData.IsBattleOrBanishMap(_mapSession.Id) && _mapSession.Local!.JoinRoom(_mapSession.Id, 0) != null)
         {
-            int bossId = _mapSession.Local.IsPinkBeanThroneAlive ? PinkBeanData.ThroneMob : 0;
-            ApplyBossState(_mapSession.Local.StateFor(new BossStateEvent(_mapSession.Id, bossId, bossId != 0 ? 1 : 0), 0));
+            var cpb = _mapSession.Local.PinkBeanFightOf(_mapSession.Id);
+            int bossId = cpb?.BossMobId ?? 0;
+            int stage = cpb?.BossStage ?? 0;
+            ApplyBossState(_mapSession.Local.StateFor(new BossStateEvent(_mapSession.Id, bossId, stage), 0));
         }
         foreach (var s in _mapSession.Local!.MobsOn(_mapSession.Id))
             ApplySpawnFull(s.Uid, s.Mob, s.X, s.Y, s.MaxHp, s.Hp, s.FacingRight, s.FirstAction, s.RegenElapsedMs);

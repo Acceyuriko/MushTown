@@ -221,6 +221,121 @@ public sealed class PinkBeanFightTests
         Assert.IsTrue(states.Any(s => s.Map == PinkBeanData.BanishMap && s.MobId == 0 && s.Stage == 0));
     }
 
+    [TestMethod]
+    public void AllStatuesDead_SpawnsBody8820212_ThreeBarsAdvanceWithoutEarlyLoot_Bar3ClearsWith5mCountdown()
+    {
+        var (world, fight, room) = NewFight();
+        foreach (int sid in PinkBeanData.StatueIds)
+            KillMob(world, fight.StatueUids[sid]);
+
+        // Throne gone, ground body 8820212 spawned at stage 1 (12.6B).
+        Assert.IsTrue(fight.StatuesCleared);
+        Assert.AreEqual(0, fight.ThroneUid);
+        Assert.IsFalse(world.IsPinkBeanThroneAlive);
+        Assert.AreEqual(1, fight.BodyStage);
+        Assert.AreEqual(PinkBeanData.BodyMob, fight.BossMobId);
+        var bar1 = world.FindMob(fight.BodyUid)!;
+        Assert.AreEqual(PinkBeanData.BodyMob, bar1.MobId);
+        Assert.AreEqual(PinkBeanData.BodyPhaseHps[0], bar1.MaxHp);
+
+        // Bar 1 defeated -> stage 2 (23.1B), NO drops, NOT ended.
+        KillMob(world, bar1.Uid);
+        Assert.AreEqual(2, fight.BodyStage);
+        Assert.IsFalse(room.Ended, "bar 1 defeat must NOT end the room");
+        Assert.AreEqual(0, world.DropsOn(PinkBeanData.BattleMap).Count, "bar 1 defeat must NOT drop loot");
+        var bar2 = world.FindMob(fight.BodyUid)!;
+        Assert.AreEqual(PinkBeanData.BodyPhaseHps[1], bar2.MaxHp);
+
+        // Re-joining BattleMap during body phase (e.g. returning from banish room) must NOT reset room.Started or respawn throne.
+        world.RequireBossReady = true;
+        room.Started = true;
+        world.JoinRoom(PinkBeanData.BattleMap, 2);
+        Assert.IsTrue(room.Started, "body-phase JoinRoom must keep room.Started true");
+        Assert.AreEqual(0, fight.ThroneUid, "body-phase JoinRoom must not respawn throne");
+        Assert.AreEqual(2, fight.BodyStage);
+
+        // Bar 2 defeated -> stage 3 (33.6B), NO drops, NOT ended.
+        KillMob(world, bar2.Uid);
+        Assert.AreEqual(3, fight.BodyStage);
+        Assert.IsFalse(room.Ended, "bar 2 defeat must NOT end the room");
+        Assert.AreEqual(0, world.DropsOn(PinkBeanData.BattleMap).Count, "bar 2 defeat must NOT drop loot");
+        var bar3 = world.FindMob(fight.BodyUid)!;
+        Assert.AreEqual(PinkBeanData.BodyPhaseHps[2], bar3.MaxHp);
+
+        // Bar 3 defeated -> 5m loot countdown, Ended=true, fight cleaned up.
+        world.Events.Take<BossStateEvent>();
+        KillMob(world, bar3.Uid);
+        Assert.IsTrue(room.Ended, "bar 3 defeat must set Ended=true");
+        Assert.AreEqual(BossRoomState.ClearedMs, room.LeftMs, "bar 3 defeat must set 5m loot countdown");
+        Assert.IsNull(world.PinkBeanFightOf(PinkBeanData.BattleMap));
+        Assert.AreEqual(0, world.MobsOn(PinkBeanData.BattleMap).Count);
+        var states = world.Events.Take<BossStateEvent>();
+        Assert.IsTrue(states.Any(s => s.Map == PinkBeanData.BattleMap && s.MobId == 0 && s.Stage == 0));
+    }
+
+    [TestMethod]
+    public void BodyA3_Emits11Pick5Warnings_ClearsOnBind_AndNeverUsesDoubleStun()
+    {
+        var (world, fight, _) = NewFight(seed: 12);
+        var body = world.SpawnPinkBeanBody(fight, stage: 1, PinkBeanData.StatueSpawnX, PinkBeanData.BattleGroundY, facingRight: false);
+
+        world.Events.Take<AreaWarningEvent>();
+        var pending = world.ScheduleBodyAttack(fight, body, 3);
+        var warns = world.Events.Take<AreaWarningEvent>();
+        Assert.AreEqual(5, warns.Count, "A3 must pick 5 columns out of 11");
+        Assert.IsTrue(warns.All(w => w.Action == "attack3" && w.Uid == body.Uid));
+        Assert.AreEqual(5, pending.ColumnXs.Length);
+
+        // Bind immediately clears in-flight A3 (clearAreaWarningOnBind = 1).
+        body.Statuses.Add(MobStatusKind.Bind, 1, 10_000);
+        world.Events.Take<FixedHurtEvent>();
+        world.Tick(5_000, [(1, PinkBeanData.BattleMap, pending.ColumnXs[0], PinkBeanData.BattleGroundY)]);
+        Assert.AreEqual(0, fight.PendingAttacks.Count(p => p.SourceUid == body.Uid && p.Action == "attack3"), "Bind must cancel pending A3");
+        Assert.IsFalse(world.Events.Take<FixedHurtEvent>().Any(h => h.Pct == PinkBeanData.BodyA3Pct));
+
+        // A1 must use Stun: false, Status: PlayerStatus.Stun.
+        world.ScheduleBodyAttack(fight, body, 1);
+        world.Tick(11_000, [(1, PinkBeanData.BattleMap, body.X, PinkBeanData.BattleGroundY)]);
+        var a1Hurts = world.Events.Take<FixedHurtEvent>();
+        Assert.IsFalse(a1Hurts.Any(h => h.Stun && h.Status == PlayerStatus.Stun));
+        Assert.IsTrue(a1Hurts.Any(h => !h.Stun && h.Status == PlayerStatus.Stun && h.Pct == PinkBeanData.BodyA1Pct));
+    }
+
+    [TestMethod]
+    public void BodyS1_Summons12x8820107_S4ActivatesReflect_AndHealUsesAttackerMinusOne()
+    {
+        var (world, fight, _) = NewFight();
+        var solomon = world.FindMob(fight.StatueUids[PinkBeanData.SolomonMob])!;
+        solomon.Hp -= 100_000_000L;
+        var strikes = new List<(MobWorld.Hit hit, int attacker)>();
+        Assert.AreEqual(1, world.HealAlivePinkBeanStatues(fight, PinkBeanData.ArielHealAmount, strikes));
+        Assert.AreEqual(-1, strikes[0].attacker, "heal Hit sync must pass attacker: -1 to avoid stray '0' on solo id=0");
+
+        var body = world.SpawnPinkBeanBody(fight, stage: 2, PinkBeanData.StatueSpawnX, PinkBeanData.BattleGroundY, facingRight: false);
+        int spawned = world.CastBodySummonChaosMiniBeans(fight, body);
+        Assert.AreEqual(PinkBeanData.ChaosMiniBeanCount, spawned);
+        Assert.AreEqual(12, fight.ChaosMiniBeanUids.Count);
+        Assert.IsTrue(fight.ChaosMiniBeanUids.All(uid => world.FindMob(uid)!.MobId == PinkBeanData.ChaosMiniBeanMob));
+
+        // Kill one 8820107: removed cleanly with no grave and no drop.
+        int firstUid = fight.ChaosMiniBeanUids[0];
+        KillMob(world, firstUid);
+        Assert.AreEqual(11, fight.ChaosMiniBeanUids.Count);
+        Assert.AreEqual(0, world.DropsOn(PinkBeanData.BattleMap).Count);
+
+        // S4 Reflect 10s + Reverse 10s.
+        world.Events.Take<BossStateEvent>();
+        world.Events.Take<FixedHurtEvent>();
+        world.ActivateBodyReflect(fight, body, [(1, PinkBeanData.BattleMap, 0, PinkBeanData.BattleGroundY)], [(1, PinkBeanData.BattleMap, 0, PinkBeanData.BattleGroundY)]);
+        Assert.IsTrue(body.Statuses.Has(MobStatusKind.Reflect));
+        Assert.AreNotEqual(0, fight.BossFlags & PinkBeanData.FlagReflectBody);
+        Assert.IsTrue(world.Events.Take<FixedHurtEvent>().Any(h => h.Status == PlayerStatus.Reverse && h.StatusMs == PinkBeanData.BodyS4ReverseMs));
+
+        // EndPinkBeanFight cleans 8820212, all 8820107, and reflect flag.
+        world.EndPinkBeanFight(fight, failed: true);
+        Assert.AreEqual(0, world.MobsOn(PinkBeanData.BattleMap).Count);
+    }
+
     private sealed class FixedRandom(int value) : Random
     {
         public override int Next(int maxValue) => Math.Min(value, Math.Max(0, maxValue - 1));

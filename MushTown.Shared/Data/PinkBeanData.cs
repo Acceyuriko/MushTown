@@ -47,11 +47,12 @@ public static class PinkBeanData
     public const int BanishReturnY = -41;
     public const int PostKillCountdownMs = 5 * 60 * 1000; // 5 min loot countdown before lobby return
 
-    // BossFlags bits for Pink Bean statue Reflect indicators (client renders gollux_reflect over the reflecting statue).
+    // BossFlags bits for Pink Bean statue / body Reflect indicators (client renders gollux_reflect over the reflecting mob).
     public const byte FlagReflectRex = 1 << 0;
     public const byte FlagReflectHugin = 1 << 1;
     public const byte FlagReflectMunin = 1 << 2;
     public const byte FlagReflectAriel = 1 << 3;
+    public const byte FlagReflectBody = 1 << 4;
 
     // 270051100 arena geometry (WZ foothold ground floor y=-42, x=-899..901).
     public const int BattleGroundY = -42;
@@ -117,7 +118,37 @@ public static class PinkBeanData
     public const int ArielPullRight = 1100;
     public const int ArielPullBottom = 100;
 
-    // Mini Bean (8820007) attack cooldowns & damage.
+    // CPB-3 Ground body (8820212) 3-bar phase & skill parameters (assets/mob/8820212.json + plan).
+    public const int BodyStartCdMs = 2_500;
+    public const int BodyAttackCdMs = 5_000;
+    public const int BodySkillCdMs = 12_000;
+    public const int BodyA1Pct = 30;
+    public const int BodyA1AfterMs = 1_200;
+    public const int BodyA2AfterMs = 2_040;
+    public const int BodyA3Pct = 50;
+    public const int BodyA3AfterMs = 4_250;
+    public const int BodyA4AfterMs = 1_200;
+    public const int BodyA4CdMs = 10_000;               // WZ attack4 cooltime=10000
+    public const int BodyS1HpPct = 80;
+    public const int BodyS1IntervalMs = 60_000;         // WZ 201/9 interval=60s, HP<=80%
+    public const int ChaosMiniBeanCount = 12;           // WZ 201/9 summons 12 x 8820107 (distinct from throne 8820007)
+    public const int ChaosMiniBeanMaxAlive = 12;
+    public const int BodyS3HpPct = 80;
+    public const int BodyS3IntervalMs = 60_000;         // WZ 133/13 HP<=80%, time=60s, x=50
+    public const int BodyS3ZombifyMs = 60_000;
+    public const int BodyS4IntervalMs = 30_000;         // WZ 132/12 interval=30s; ticket: Reflect 10s (+ Reverse 10s)
+    public const int BodyS4ReflectDurationMs = 10_000;
+    public const int BodyS4ReflectDamagePct = 10;       // [未核实] reuse GolluxData.ReflectDamagePct magnitude
+    public const int BodyS4ReverseMs = 10_000;
+    public const int BodyS5IntervalMs = 180_000;        // WZ 128/30 interval=180s, time=4s
+    public const int BodyS5SeduceMs = 4_000;
+    public const int BodyS6IntervalMs = 20_000;         // WZ 170/8 interval=20s, skill6=600ms, skillForbid=2280ms
+    public const int BodyS6DelayMs = 600;
+    public const int BodyS7IntervalMs = 300_000;        // WZ 172/4 interval=300s, time=5s
+    public const int BodyS7PigMs = 5_000;
+    public const float BodyWalkSpeedPxPerSec = 110f;    // [未核实] ground body horizontal chase speed
+
+    // Mini Bean (8820007 / 8820107) attack cooldowns & damage.
     public const int MiniBeanStartCdMs = 2_000;
     public const int MiniBeanAttackCdMs = 4_000;
     public const int MiniBeanA1Pct = 15;
@@ -129,6 +160,7 @@ public static class PinkBeanData
         HuginMob => FlagReflectHugin,
         MuninMob => FlagReflectMunin,
         ArielMob => FlagReflectAriel,
+        BodyMob => FlagReflectBody,
         _ => 0,
     };
 

@@ -2,8 +2,7 @@ using MushTown.Shared;
 
 namespace MushTown.Server;
 
-// Chaos Pink Bean (270051100) statue-phase battle state (CPB-2).
-// Ground body 8820212 and Chaos Mini Bean 8820107 belong to CPB-3.
+// Chaos Pink Bean (270051100) statue-phase (CPB-2) and ground body 8820212 3-bar phase (CPB-3) battle state.
 public sealed class PinkBeanFight
 {
     public sealed class PendingAttack
@@ -16,9 +15,6 @@ public sealed class PinkBeanFight
         public int ColumnHalfW;
         public int ColumnTopOffset;
         public int ColumnBottomOffset;
-        public bool IsSkill;
-        public int SkillId;
-        public int SkillLevel;
         public int OriginX;
         public int OriginY;
     }
@@ -39,6 +35,12 @@ public sealed class PinkBeanFight
     public Dictionary<int, int> StatueUids { get; } = new(); // mobId -> uid
     public List<int> MiniBeanUids { get; } = new();         // throne-summoned 8820007
     public bool StatuesCleared { get; internal set; }
+
+    // CPB-3 Ground body (8820212) 3-bar state (12.6B -> 23.1B -> 33.6B) & Chaos Mini Beans (8820107).
+    public int BodyUid { get; internal set; }
+    public int BodyStage { get; internal set; }             // 0 = statues, 1/2/3 = body HP bar index
+    public List<int> ChaosMiniBeanUids { get; } = new();    // body 201/9 summoned 8820107 (distinct from 8820007)
+
     public bool Cleared { get; private set; }
     public bool Failed { get; private set; }
 
@@ -52,12 +54,25 @@ public sealed class PinkBeanFight
     public Dictionary<int, int> StatueActionCds { get; } = new();     // mobId -> ms
     public Dictionary<int, int> StatueSkillCds { get; } = new();      // mobId -> ms
     public Dictionary<int, int> StatueReflectLeftMs { get; } = new(); // mobId -> ms
-    public Dictionary<int, int> MiniBeanActionCds { get; } = new();   // uid -> ms
+    public Dictionary<int, int> MiniBeanActionCds { get; } = new();   // uid -> ms (shared for 8820007 & 8820107)
 
     public int MuninBanishCdMs { get; internal set; } = PinkBeanData.MuninBanishIntervalMs / 2;
     public int ArielHealCdMs { get; internal set; } = PinkBeanData.ArielHealIntervalMs;
     public int ArielMistCdMs { get; internal set; } = PinkBeanData.ArielMistIntervalMs / 2;
     public int ArielPullCdMs { get; internal set; } = PinkBeanData.ArielPullIntervalMs / 2;
+
+    // Ground body 8820212 cooldowns & teleport state (S2 intentionally omitted: no WZ info/skill ref).
+    public int BodyActionCdMs { get; internal set; } = PinkBeanData.BodyStartCdMs;
+    public int BodyA4CdMs { get; internal set; } = PinkBeanData.BodyA4CdMs;
+    public int BodyS1CdMs { get; internal set; } = PinkBeanData.BodySkillCdMs;
+    public int BodyS3CdMs { get; internal set; } = PinkBeanData.BodyS3IntervalMs / 2;
+    public int BodyS4CdMs { get; internal set; } = PinkBeanData.BodyS4IntervalMs / 2;
+    public int BodyS5CdMs { get; internal set; } = PinkBeanData.BodyS5IntervalMs / 3;
+    public int BodyS6CdMs { get; internal set; } = PinkBeanData.BodyS6IntervalMs;
+    public int BodyS7CdMs { get; internal set; } = PinkBeanData.BodyS7IntervalMs / 3;
+    public int BodyReflectLeftMs { get; internal set; }
+    public int BodyTeleportLeftMs { get; internal set; }
+    public float BodyTeleportTargetX { get; internal set; }
 
     public byte BossFlags { get; internal set; }
 
@@ -71,10 +86,15 @@ public sealed class PinkBeanFight
         }
     }
 
+    public int BossMobId => BodyUid != 0 ? PinkBeanData.BodyMob : ThroneUid != 0 ? PinkBeanData.ThroneMob : 0;
+    public int BossStage => BodyStage > 0 ? BodyStage : ThroneUid != 0 ? 1 : 0;
+
     public bool IsThroneUid(int uid) => ThroneUid != 0 && uid == ThroneUid;
+    public bool IsBodyUid(int uid) => BodyUid != 0 && uid == BodyUid;
     public bool IsStatueUid(int uid) => StatueUids.ContainsValue(uid);
     public bool IsMiniBeanUid(int uid) => MiniBeanUids.Contains(uid);
-    public bool IsOwnedMobUid(int uid) => IsThroneUid(uid) || IsStatueUid(uid) || IsMiniBeanUid(uid);
+    public bool IsChaosMiniBeanUid(int uid) => ChaosMiniBeanUids.Contains(uid);
+    public bool IsOwnedMobUid(int uid) => IsThroneUid(uid) || IsBodyUid(uid) || IsStatueUid(uid) || IsMiniBeanUid(uid) || IsChaosMiniBeanUid(uid);
 
     public int RemoveStatue(int uid)
     {
@@ -92,10 +112,17 @@ public sealed class PinkBeanFight
 
     public bool RemoveMiniBean(int uid)
     {
-        MiniBeanActionCds.Remove(uid);
-        PendingAttacks.RemoveAll(p => p.SourceUid == uid);
-        return MiniBeanUids.Remove(uid);
+        bool removed = MiniBeanUids.Remove(uid) | ChaosMiniBeanUids.Remove(uid);
+        if (removed)
+        {
+            MiniBeanActionCds.Remove(uid);
+            PendingAttacks.RemoveAll(p => p.SourceUid == uid);
+        }
+        return removed;
     }
+
+    public int ClearPendingA3(int bodyUid) =>
+        PendingAttacks.RemoveAll(p => p.SourceUid == bodyUid && p.Action == "attack3");
 
     public void RecomputeBossFlags()
     {
@@ -103,6 +130,8 @@ public sealed class PinkBeanFight
         foreach (var (mobId, leftMs) in StatueReflectLeftMs)
             if (leftMs > 0 && StatueUids.ContainsKey(mobId))
                 flags |= PinkBeanData.ReflectFlagFor(mobId);
+        if (BodyReflectLeftMs > 0 && BodyUid != 0)
+            flags |= PinkBeanData.FlagReflectBody;
         BossFlags = flags;
     }
 

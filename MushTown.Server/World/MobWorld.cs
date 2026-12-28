@@ -1088,7 +1088,7 @@ public sealed partial class MobWorld
             room.Started = !RequireBossReady;
             StartPrincessNoFight(PrincessNoData.BattleMap);
         }
-        else if (map == PinkBeanData.BattleMap && _maps.IsSpawned(map) && _cpbThroneUid == 0 && _cpbStatueUids.Count == 0)
+        else if (map == PinkBeanData.BattleMap && _maps.IsSpawned(map) && !_cpbFights.ContainsKey(PinkBeanData.BattleMap))
         {
             room.ReadyWaitMs = 0;
             room.Started = !RequireBossReady;
@@ -1171,8 +1171,8 @@ public sealed partial class MobWorld
             return new(map, CygnusData.BossMob, 1, BossFlags: _cygnusFights.TryGetValue(map, out var cf) ? cf.BossFlags : (byte)0);
         if (map == PrincessNoData.BattleMap && IsPrincessNoBossAlive)
             return new(map, PrincessNoData.BossMob, 1);
-        if (map == PinkBeanData.BattleMap && IsPinkBeanThroneAlive)
-            return new(map, PinkBeanData.ThroneMob, 1, BossFlags: _cpbFights.TryGetValue(map, out var cpbf) ? cpbf.BossFlags : (byte)0);
+        if (PinkBeanData.IsBattleOrBanishMap(map) && _cpbFights.TryGetValue(RoomKey(map), out var cpbf) && cpbf.BossMobId != 0)
+            return new(map, cpbf.BossMobId, cpbf.BossStage, BossFlags: cpbf.BossFlags);
         return new(map, FightOf(map)?.MobId ?? 0, FightOf(map)?.Stage ?? 0);
     }
 
@@ -2538,6 +2538,11 @@ public sealed partial class MobWorld
             if (cpbBury.IsStatueUid(m.Uid))
             {
                 OnPinkBeanStatueDied(cpbBury, m.Uid);
+                return;
+            }
+            if (cpbBury.IsBodyUid(m.Uid))
+            {
+                OnPinkBeanBodyDied(cpbBury, m, rng, attacker, build);
                 return;
             }
             if (cpbBury.RemoveMiniBean(m.Uid)) return;

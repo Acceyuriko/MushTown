@@ -636,9 +636,10 @@ public sealed partial class GameServer : IDisposable
                 {
                     bool cygnusAlive = CygnusData.IsBattleOrBanishMap(map) && world.IsCygnusBossAlive;
                     bool pnoAlive = PrincessNoData.IsWaitingOrBattleMap(map) && world.IsPrincessNoBossAlive;
-                    bool cpbAlive = PinkBeanData.IsBattleOrBanishMap(map) && world.IsPinkBeanThroneAlive;
-                    int bossMob = pierre?.PrimaryMobId ?? (vonBon != null ? CraData.VonBonBossMob : queen?.FaceMobId ?? (vellum != null ? CraData.VellumBossMob : gollux?.BossMobId ?? (cygnusAlive ? CygnusData.BossMob : pnoAlive ? PrincessNoData.BossMob : cpbAlive ? PinkBeanData.ThroneMob : fight?.MobId ?? 0)));
-                    int stage = pierre?.Phase ?? vonBon?.Phase ?? queen?.Phase ?? vellum?.Phase ?? gollux?.Phase ?? (cygnusAlive || pnoAlive || cpbAlive ? 1 : fight?.Stage ?? 0);
+                    var cpb = PinkBeanData.IsBattleOrBanishMap(map) ? world.PinkBeanFightOf(map) : null;
+                    bool cpbAlive = cpb != null && cpb.BossMobId != 0;
+                    int bossMob = pierre?.PrimaryMobId ?? (vonBon != null ? CraData.VonBonBossMob : queen?.FaceMobId ?? (vellum != null ? CraData.VellumBossMob : gollux?.BossMobId ?? (cygnusAlive ? CygnusData.BossMob : pnoAlive ? PrincessNoData.BossMob : cpbAlive ? cpb!.BossMobId : fight?.MobId ?? 0)));
+                    int stage = pierre?.Phase ?? vonBon?.Phase ?? queen?.Phase ?? vellum?.Phase ?? gollux?.Phase ?? (cygnusAlive || pnoAlive ? 1 : cpbAlive ? cpb!.BossStage : fight?.Stage ?? 0);
                     Send(client, Net.Frame(world.StateFor(new BossStateEvent(map, bossMob, stage), id)));
                 }
                 if (fight != null) Send(client, Net.Frame(new BossPlatformsEvent(map, fight.PlatformsUp)));
