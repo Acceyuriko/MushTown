@@ -15,7 +15,8 @@ public sealed class DropBagTests
 
         string tab = DropBagRule.FromSource("equip", data);
         Assert.AreEqual("equip", tab);
-        Assert.IsTrue(Inventory.Add(chara, tab, ItemData.Mop, 1));
+        var items = new Dictionary<int, ItemData> { [ItemData.Mop] = data };
+        Assert.IsTrue(Inventory.Add(chara, tab, ItemData.Mop, 1, items, new Random(1)));
         Assert.AreEqual(1, Inventory.Count(chara, "equip", ItemData.Mop));
         Assert.AreEqual(ItemData.Mop, Inventory.SlotId(chara, "equip", 0));
     }

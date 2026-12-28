@@ -90,10 +90,14 @@ public partial class MushTownGame
         float nextX = Math.Abs(dx) <= step ? _pullToX : _mover.X + Math.Sign(dx) * step;
         // Clamp across the full map X span and advance Ground along consecutive foothold segments
         // (fixes 90px segment stalls in Vellum Deep Breath, Queen Inhale, and Queen Black Hole).
-        nextX = Math.Clamp(nextX, _mapSession.Map.Info.VrLeft, _mapSession.Map.Info.VrRight);
+        var map = _mapSession.Map;
+        if (map is { Info: { } info } && info.VrRight > info.VrLeft)
+            nextX = Math.Clamp(nextX, info.VrLeft, info.VrRight);
         if (_mover.Ground != null)
         {
-            var nextFh = SceneMath.GroundBelow(_mapSession.Map.Footholds, (int)Math.Round(nextX), (int)Math.Ceiling(_mover.Y) - 2);
+            var nextFh = map?.Footholds != null
+                ? SceneMath.GroundBelow(map.Footholds, (int)Math.Round(nextX), (int)Math.Ceiling(_mover.Y) - 2)
+                : null;
             float nextGroundY = nextFh != null ? SceneMath.FootholdY(nextFh, (int)Math.Round(nextX)) : float.NaN;
             if (nextFh != null && Math.Abs(nextGroundY - _mover.Y) <= 12f)
             {
