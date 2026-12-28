@@ -196,7 +196,13 @@ public sealed partial class MobWorld
             room.LeftMs = BossRoomState.ClearedMs;
             room.Ended = true;
         }
+        var clearPlayers = Players.Snapshot().Concat(_tickPlayers)
+            .Where(p => p.map is PinkBeanData.BattleMap or PinkBeanData.BanishMap)
+            .DistinctBy(p => p.id)
+            .ToList();
         EndPinkBeanFight(f, failed: false);
+        // Immediately broadcast the 5m ClearedMs loot countdown to both BattleMap and BanishMap (CPB-3 r2 P2).
+        RaisePinkBeanRoomState(f.Map, clearPlayers);
     }
 
     private void TickPinkBean(PinkBeanFight f, int ms, List<(int id, int map, float x, float y)> players, List<Move> moves, List<(Hit hit, int attacker)> strikes)

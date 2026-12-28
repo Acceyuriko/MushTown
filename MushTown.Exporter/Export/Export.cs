@@ -194,7 +194,11 @@ public static partial class Export
         }
         foreach (int mobId in PinkBeanMobIds)
             if (!ExportMob(baseRoot, str, mobId, outDir, saved, includeMeta: true, ui: ui)) return false;
-        return ExportBossUi(ui, etc, str, outDir)
+        var item = WzRoot.LoadCategory(ExporterPaths.DataDir, "Item");
+        var chara = WzRoot.LoadCategory(ExporterPaths.DataDir, "Character");
+        return ExportPinkBeanItems(baseRoot, str, outDir, saved)
+            && ExportSets(etc, item, str, chara, outDir)
+            && ExportBossUi(ui, etc, str, outDir)
             && ExportBossParty(etc, ui, str, outDir, MapIds);
     }
 
@@ -495,7 +499,7 @@ public static partial class Export
             Environment.ExitCode = 1;
             return;
         }
-        if (!ExportPotions(item, str, outDir) || !ExportEtcItems(item, str, outDir) || !ExportVStones(etc, item, str, outDir) || !ExportHonorMedals(item, str, outDir) || !ExportCraPieces(item, str, outDir) || !ExportCygnusPieces(item, str, outDir) || !ExportPrincessNoConsumables(item, str, outDir) || !ExportChairs(baseRoot, item, str, outDir, saved) || !ExportMesoIcons(item, outDir) || !ExportSymbols(chara, str, outDir))
+        if (!ExportPotions(item, str, outDir) || !ExportEtcItems(item, str, outDir) || !ExportVStones(etc, item, str, outDir) || !ExportHonorMedals(item, str, outDir) || !ExportCraPieces(item, str, outDir) || !ExportCygnusPieces(item, str, outDir) || !ExportPrincessNoConsumables(item, str, outDir) || !ExportPinkBeanConsumables(item, str, outDir) || !ExportChairs(baseRoot, item, str, outDir, saved) || !ExportMesoIcons(item, outDir) || !ExportSymbols(chara, str, outDir))
         {
             Environment.ExitCode = 1;
             return;

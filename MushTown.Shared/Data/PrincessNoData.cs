@@ -39,7 +39,7 @@ public static class PrincessNoData
     public static readonly int[] SecondaryMageRewards = { 1352236, 1352246, 1352256 };
     public static readonly int[] SengokuEquipIds = { KannaRingId, AyameBeltId, HayatoShoulderId };
     public static readonly int[] EquipIds = { KannaRingId, AyameBeltId, HayatoShoulderId, 1352236, 1352246, 1352256 };
-    public static readonly int[] DropConsumeIds = { 2022176, PieceCaptivating, 2710029, 2710030, 2049401, 2049400, 2590006, 2710028, 2870761 };
+    public static readonly int[] DropConsumeIds = { PieceCaptivating, 2710029, 2710030, 2049401, 2049400, 2590006, 2710028, 2870761 }; // Power Elixir 2000005 is exported by ExportPotions (keeps HpR/MpR/Price)
     public static readonly int[] DropEtcIds = { 4001832 }; // 4001928 & 4021031 already exported elsewhere
     public static bool IsPiece(int itemId) => itemId == PieceCaptivating;
 

@@ -11,7 +11,7 @@ public static partial class Export
     // The sets the tooltip supports. Another set has other effect fields and
     // Option nodes (the Frost Fiend and Challenger sets), so its pieces keep
     // SetId 0 and show no set pane until it is added here and in SetRules.
-    private static readonly int[] SetIds = { 448, 1116, BossAccessorySet, 315, 316, 317, 318, 247, 248, 249, 250, 251, CygnusData.Set26Id, PrincessNoData.SengokuSetId }; // 8th Magician, Red Beryl Totem, Boss Accessory, Gollux Cracked/Solid/Reinforced/Superior, Root Abyss 247..251, Cygnus Dragon Tail 26, Sengoku Treasure 473
+    private static readonly int[] SetIds = { 448, 1116, BossAccessorySet, 315, 316, 317, 318, 247, 248, 249, 250, 251, CygnusData.Set26Id, PrincessNoData.SengokuSetId, PinkBeanData.Set119Id }; // 8th Magician, Red Beryl Totem, Boss Accessory, Gollux Cracked/Solid/Reinforced/Superior, Root Abyss 247..251, Cygnus Dragon Tail 26, Sengoku Treasure 473, Chaos Pink Bean 119
 
     // Boss Accessory Set (the Chaos Zakum face, eye and belt drops). Its parts are not its slots: the pieces of one name are one part
     // (36 item ids make its completeCount of 19 parts), and two parts may share a slot.

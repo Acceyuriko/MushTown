@@ -12,6 +12,20 @@ public static class PinkBeanData
     public const int Family = 11;
     public const int ChaosDifficulty = 3;
 
+    // CPB-4 Drops, Pocket Slot, and Sets (aligned with plans/2026-12-28-pink-bean.md; no Dea Sidus Earring).
+    public const int Set462Id = 462;                  // Boss Accessory Set (1162025, 1132272, 1022232)
+    public const int Set119Id = 119;                  // Chaos Pink Bean 2-piece (1003621, 1052526)
+    public const int PinkHolyCupId = 1162025;         // Pocket item (Po): no potential + 4 flames
+    public const int GoldenCloverBeltId = 1132272;    // Belt (Be)
+    public const int BlackBeanMarkId = 1022232;       // Eye Decoration (Ay)
+    public const int ChaosHatId = 1003621;            // Cap (Cp)
+    public const int ChaosSuitId = 1052526;           // Longcoat (MaPn)
+    public const int SoulShardId = 2431661;           // Soul Shard (Consume)
+    public const int DailyCrystalId = 4001886;        // Intense Power Crystal (Daily)
+    public const int DailyCrystalPrice = 12_800_000;  // GMS v273 Heroic 5x (2,560,000 * 5)
+    public static readonly int[] EquipIds = { PinkHolyCupId, GoldenCloverBeltId, BlackBeanMarkId, ChaosHatId, ChaosSuitId };
+    public static readonly int[] DropConsumeIds = { SoulShardId };
+
     public const int LobbyNpc = 2141001;     // Forgotten Temple Keeper (opens Boss Entry window)
     public const int GateNpc = 2141002;      // Exit NPC (returns to LobbyMap)
 

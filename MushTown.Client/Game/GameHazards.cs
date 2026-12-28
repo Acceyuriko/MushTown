@@ -1116,4 +1116,38 @@ public partial class MushTownGame
         }
         SnapCamera();
     }
+
+    // --shot pose helper for CPB-4 verification screenshots (logs/cpb-4/).
+    private void PosePinkBeanP4Shot()
+    {
+        if (_shot.Path == null) return;
+        string name = Path.GetFileNameWithoutExtension(_shot.Path);
+        if (!name.StartsWith("cpb4-", StringComparison.Ordinal)) return;
+        if (_save?.Slots[_slot] is not { } chara) return;
+        Inventory.Ensure(chara);
+        chara.Gear ??= new List<EquipPiece>();
+
+        if (name.Contains("pocket-462", StringComparison.Ordinal))
+        {
+            chara.Gear.RemoveAll(p => _items.TryGetValue(p.ItemId, out var d) && d.Slot is "Po" or "Be" or "Ay");
+            foreach (int id in new[] { PinkBeanData.PinkHolyCupId, PinkBeanData.GoldenCloverBeltId, PinkBeanData.BlackBeanMarkId })
+                chara.Gear.Add(chara.NewPiece(id, _items, new Random(7)));
+            var equip = (EquipWindow)WindowFor(HotkeyAction.Equip)!;
+            equip.Pos = new Microsoft.Xna.Framework.Point(120, 110);
+            ShowWindow(HotkeyAction.Equip);
+            var box = equip.SlotBoxScreen("pocket");
+            _shot.Hover = (box.X + box.Width / 2, box.Y + box.Height / 2);
+        }
+        else if (name.Contains("set119", StringComparison.Ordinal))
+        {
+            chara.Gear.RemoveAll(p => _items.TryGetValue(p.ItemId, out var d) && d.Slot is "Cp" or "MaPn" or "Ma" or "Pn");
+            foreach (int id in new[] { PinkBeanData.ChaosHatId, PinkBeanData.ChaosSuitId })
+                chara.Gear.Add(chara.NewPlainPiece(id));
+            var equip = (EquipWindow)WindowFor(HotkeyAction.Equip)!;
+            equip.Pos = new Microsoft.Xna.Framework.Point(120, 110);
+            ShowWindow(HotkeyAction.Equip);
+            var box = equip.SlotBoxScreen("hat");
+            _shot.Hover = (box.X + box.Width / 2, box.Y + box.Height / 2);
+        }
+    }
 }
