@@ -818,6 +818,14 @@ public partial class MushTownGame
             _invTab = 1;
             OpenCraPiece(CygnusData.PieceDarkness);
         }
+        else if (name.Contains("piece-confirm", StringComparison.Ordinal))
+        {
+            Inventory.Add(chara, "use", CraData.PieceDestruction, 15);
+            _showInv = true;
+            _invTab = 1;
+            OpenCraPiece(CraData.PieceDestruction);
+            PickCraPiece(1372177);
+        }
         else if (name.Contains("piece", StringComparison.Ordinal))
         {
             Inventory.Add(chara, "use", CraData.PieceDestruction, 15);

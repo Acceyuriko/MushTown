@@ -296,6 +296,7 @@ public partial class MushTownGame
     {
         if (kind == "equip" && ((_items.TryGetValue(id, out var medalDef) && medalDef.Slot == "Me") || MedalCollection.IsMedalId(id)))
         {
+            if (Inventory.FindBagPiece(chara, uid) is not { } bagMedal || bagMedal.ItemId != id) return;
             MedalCollection.RecordById(chara, id); // guarantee old/unopened-book medals can be reissued after discard
             if (!Inventory.RemovePiece(chara, uid)) return;
             _hand.Return();
@@ -1017,10 +1018,17 @@ public partial class MushTownGame
 
     internal void OpenCraPiece(int id)
     {
-        if (!CraData.IsPiece(id) || _save?.Slots[_slot] is not { } chara) return;
+        if (!CraData.IsPiece(id) || _save?.Slots[_slot] is not { }) return;
         _craPieceId = id;
-        var rewards = CraData.PieceRewards(id, chara.Job);
-        _craPiecePicked = rewards.Length > 0 ? rewards[0] : 0;
+        _craPiecePicked = 0; // no pre-selected row; clicking an item opens the confirm page
+        _craPieceNotice = "";
+        BuildInvScene();
+        _invBuilt = true;
+    }
+
+    internal void PickCraPiece(int rewardId)
+    {
+        _craPiecePicked = rewardId;
         _craPieceNotice = "";
         BuildInvScene();
         _invBuilt = true;
@@ -1052,6 +1060,10 @@ public partial class MushTownGame
     }
 
     // Official UtilDlgEx blue-white NPC item-exchange dialog (WZ 271: all CRA/Cygnus pieces map to spec/npc 9010000 Maple Administrator).
+    // Reuses the exact bottom-bar button placement from HudQuest (_talkLay endX/btnY/actionGap/actionRight/whiteRight).
+    // Two views inside the same dialog:
+    //   _craPiecePicked == 0 -> list view (no blue selection fill; hover shows red arrow dot1 + underline; icon-only ItemTip).
+    //   _craPiecePicked != 0 -> confirm view (icon + name + cost, icon-only ItemTip, OK exchanges / NO returns to list).
     private GameObject CraPiecePopup()
     {
         var chara = _save!.Slots[_slot]!;
@@ -1060,7 +1072,6 @@ public partial class MushTownGame
         int topH = _invLay.Get("craDlgTopH", 28);
         int botH = _invLay.Get("craDlgBottomH", 44);
         int minMidH = _invLay.Get("craDlgMinMidH", 128);
-        int leftW = _invLay.Get("craDlgLeftW", 148);
         int npcW = _invLay.Get("craDlgNpcW", 44);
         int npcH = _invLay.Get("craDlgNpcH", 75);
         int plateW = _invLay.Get("craDlgPlateW", 109);
@@ -1081,28 +1092,23 @@ public partial class MushTownGame
         int iconX = _invLay.Get("craDlgIconX", 18);
         int iconSize = _invLay.Get("craDlgIconSize", 30);
         int labelX = _invLay.Get("craDlgLabelX", 54);
-        int btnW = _invLay.Get("craDlgBtnW", 57);
-        int btnH = _invLay.Get("craDlgBtnH", 16);
-        int btnGap = _invLay.Get("craDlgBtnGap", 8);
-        int btnYOff = _invLay.Get("craDlgBtnYOff", 14);
-        int btnRightPad = _invLay.Get("craDlgBtnRightPad", 18);
 
-        int rowsH = rewards.Length * rowH + Math.Max(0, rewards.Length - 1) * rowGap;
+        bool confirmView = _craPiecePicked != 0;
+        int rowCount = confirmView ? 1 : rewards.Length;
+        int rowsH = rowCount * rowH + Math.Max(0, rowCount - 1) * rowGap;
         int contentH = listY + rowsH + listPadBot;
         int bodyH = Math.Max(topH + minMidH, contentH);
-        // Round up mid area to a clean multiple of 13px (talk_dlgi_mid height) so bottom bar aligns crisply.
         int midH = ((bodyH - topH) + 12) / 13 * 13;
         int h = topH + midH + botH;
 
         var box = new Rectangle((GameWidth - w) / 2 - _invPos.X, (GameHeight - h) / 2 - _invPos.Y, w, h);
         var popup = new GameObject();
         popup.Add(new Rect(box));
-        // Default talk_dlg_* frame has left grey NPC column (divider X=148) and right white text pane.
         popup.Add(new TalkFrame());
 
         // Left pane: Maple Administrator (9010000) portrait + official nameplate aligned to panel-talk.json.
-        int npcCenterX = _invLay.Get("craDlgNpcCenterX", 76);
-        int plateX = _invLay.Get("craDlgPlateX", 24);
+        int npcCenterX = _talkLay.Get("npcPortraitX", 76);
+        int plateX = _talkLay.Get("namePlateX", 24);
         int leftBlockH = npcH + plateGap + plateH;
         int leftTop = topH + Math.Max(8, (midH - leftBlockH) / 2);
         var npcObj = new GameObject { NoHit = true };
@@ -1116,7 +1122,6 @@ public partial class MushTownGame
         plate.Add(new Text { Value = () => "Maple Admin", Ink = Color.White, Align = TextAlign.Center, Line = TextLine.Middle, Font = LabelFont.Small });
         popup.AddChild(plate);
 
-        // Right pane: header, Have / Need counter, prompt, selectable equipment list with hover EquipTip.
         string pieceName = _items.TryGetValue(_craPieceId, out var pd) ? pd.Name : _craPieceId.ToString();
         int have = Inventory.Count(chara, "use", _craPieceId);
         int cost = CraData.PieceCost(_craPieceId);
@@ -1136,7 +1141,7 @@ public partial class MushTownGame
         subObj.Add(new Rect(new Rectangle(rightX, subY, rightW, 16)));
         subObj.Add(new Text
         {
-            Value = () => $"Have: {have} / Need: {cost}",
+            Value = () => confirmView ? $"Cost: {cost} {pieceName} (Have: {have})" : $"Have: {have} / Need: {cost}",
             Ink = have >= cost ? new Color(28, 112, 48) : new Color(172, 48, 36),
             Line = TextLine.Middle,
             Font = LabelFont.Small,
@@ -1147,77 +1152,130 @@ public partial class MushTownGame
         promptObj.Add(new Rect(new Rectangle(rightX, promptY, rightW, 16)));
         promptObj.Add(new Text
         {
-            Value = () => "Select the equipment you would like to receive:",
+            Value = () => confirmView ? "Are you sure you want to receive this item?" : "Select the equipment you would like to receive:",
             Ink = new Color(40, 40, 48),
             Line = TextLine.Middle,
             Font = LabelFont.Small,
         });
         popup.AddChild(promptObj);
 
-        for (int i = 0; i < rewards.Length; i++)
+        var linkInk = new Color(47, 109, 181);
+        if (!confirmView)
         {
-            int rid = rewards[i];
-            bool selected = rid == _craPiecePicked;
+            for (int i = 0; i < rewards.Length; i++)
+            {
+                int rid = rewards[i];
+                string rName = _items.TryGetValue(rid, out var rd) ? rd.Name : rid.ToString();
+                if (!CraData.IsMagicianJob(chara.Job)) rName += " (placeholder)";
+
+                var rowObj = new GameObject();
+                rowObj.Add(new Rect(new Rectangle(rightX, listY + i * (rowH + rowGap), rightW, rowH)));
+                rowObj.Add(new Button
+                {
+                    LegacyId = $"crapiece_{rid}",
+                    Kind = ButtonKind.Click,
+                    OnClick = () => PickCraPiece(rid),
+                });
+
+                // Tooltip triggers ONLY over the left equipment icon well; clicks still bubble up to rowObj Button.
+                GameObject? ico = null;
+                if (rd != null)
+                {
+                    ico = new GameObject();
+                    ico.Add(new Rect(new Rectangle(iconX, (rowH - iconSize) / 2, iconSize, iconSize)));
+                    ico.Add(new Picture(rd.Image));
+                    ico.Add(new ItemTip(() => rid));
+                    rowObj.AddChild(ico);
+                }
+
+                var rowRef = rowObj;
+                var icoRef = ico;
+                bool IsRowHovered() => HoverId == $"crapiece_{rid}" || icoRef != null && _uiScene.Hovered == icoRef || _uiScene.Hovered == rowRef;
+
+                var dot = new GameObject { NoHit = true };
+                dot.Add(new Rect(new Rectangle(dotX, (rowH - dotH) / 2, dotW, dotH)));
+                dot.Add(new CraPieceDot(IsRowHovered));
+                rowObj.AddChild(dot);
+
+                var lbl = new GameObject { NoHit = true };
+                lbl.Add(new Rect(new Rectangle(labelX, 0, rightW - labelX - 6, rowH)));
+                lbl.Add(new CraPieceLinkLabel(() => rName, linkInk, IsRowHovered));
+                rowObj.AddChild(lbl);
+                popup.AddChild(rowObj);
+            }
+        }
+        else
+        {
+            int rid = _craPiecePicked;
             string rName = _items.TryGetValue(rid, out var rd) ? rd.Name : rid.ToString();
             if (!CraData.IsMagicianJob(chara.Job)) rName += " (placeholder)";
 
             var rowObj = new GameObject();
-            rowObj.Add(new Rect(new Rectangle(rightX, listY + i * (rowH + rowGap), rightW, rowH)));
-            rowObj.Add(new Fill(selected ? new Color(212, 232, 255, 255) : new Color(246, 249, 252, 255), 0));
-            rowObj.Add(new Button
-            {
-                LegacyId = $"crapiece_{rid}",
-                Kind = ButtonKind.Click,
-                OnClick = () => { _craPiecePicked = rid; BuildInvScene(); _invBuilt = true; },
-            });
-
-            var dot = new GameObject { NoHit = true };
-            dot.Add(new Rect(new Rectangle(dotX, (rowH - dotH) / 2, dotW, dotH)));
-            dot.Add(new Picture(selected ? "ui/talk_dlg_dot1.png" : "ui/talk_dlg_dot0.png"));
-            rowObj.AddChild(dot);
-
-            // Tooltip triggers ONLY over the left equipment icon well; clicks still bubble up to rowObj Button.
-            GameObject? ico = null;
+            rowObj.Add(new Rect(new Rectangle(rightX, listY, rightW, rowH)));
             if (rd != null)
             {
-                ico = new GameObject();
+                var ico = new GameObject();
                 ico.Add(new Rect(new Rectangle(iconX, (rowH - iconSize) / 2, iconSize, iconSize)));
                 ico.Add(new Picture(rd.Image));
                 ico.Add(new ItemTip(() => rid));
                 rowObj.AddChild(ico);
             }
-
             var lbl = new GameObject { NoHit = true };
             lbl.Add(new Rect(new Rectangle(labelX, 0, rightW - labelX - 6, rowH)));
-            var linkInk = selected ? new Color(16, 68, 152) : new Color(47, 109, 181);
-            var rowRef = rowObj;
-            var icoRef = ico;
-            lbl.Add(new CraPieceLinkLabel(() => rName, linkInk, () => HoverId == $"crapiece_{rid}" || icoRef != null && _uiScene.Hovered == icoRef || _uiScene.Hovered == rowRef));
+            lbl.Add(new Text { Value = () => rName, Ink = new Color(32, 32, 38), Line = TextLine.Middle, Font = LabelFont.Small });
             rowObj.AddChild(lbl);
             popup.AddChild(rowObj);
         }
 
-        // Bottom bar: official Yes / No buttons inside talk_dlg_bottom.png (44px bar).
-        int btnY = h - botH + btnYOff;
-        int noX = w - btnRightPad - btnW;
-        int yesX = noX - btnGap - btnW;
+        // Bottom blue bar: reuse HudQuest's exact TalkBtnRect vertical centering (h - TalkBtnH - _talkLay.btnY).
+        int barBtnY = h - TalkBtnH - _talkLay.Get("btnY", 7);
+        int endX = _talkLay.Get("endX", 10);
+        int gap = _talkLay.Get("actionGap", 8);
+        int whiteRight = w - _talkLay.Get("whiteRight", 10);
+        int actionRight = _talkLay.Get("actionRight", 8);
 
-        var yesBtn = new GameObject();
-        yesBtn.Add(new Rect(new Rectangle(yesX, btnY, btnW, btnH)));
-        yesBtn.Add(new Button { LegacyId = "crapiece_yes", Kind = ButtonKind.Click, OnClick = ConfirmCraPiece });
-        yesBtn.Add(new TalkButton("talk_dlg_btyes", "crapiece_yes", () => HoverId));
-        popup.AddChild(yesBtn);
+        var closeBtn = new GameObject();
+        closeBtn.Add(new Rect(new Rectangle(endX, barBtnY, TalkBtnWidth("End Chat"), TalkBtnH)));
+        closeBtn.Add(new Button { LegacyId = "crapiece_close", Kind = ButtonKind.Click, OnClick = CloseCraPiece });
+        closeBtn.Add(new TalkButton("talk_dlg_btclose", "crapiece_close", () => HoverId));
+        popup.AddChild(closeBtn);
 
-        var noBtn = new GameObject();
-        noBtn.Add(new Rect(new Rectangle(noX, btnY, btnW, btnH)));
-        noBtn.Add(new Button { LegacyId = "crapiece_no", Kind = ButtonKind.Click, OnClick = CloseCraPiece });
-        noBtn.Add(new TalkButton("talk_dlg_btno", "crapiece_no", () => HoverId));
-        popup.AddChild(noBtn);
+        if (confirmView)
+        {
+            int noW = TalkBtnWidth("No");
+            int okW = TalkBtnWidth("OK");
+            int noX = whiteRight - actionRight - noW;
+            int okX = noX - gap - okW;
+
+            var okBtn = new GameObject();
+            okBtn.Add(new Rect(new Rectangle(okX, barBtnY, okW, TalkBtnH)));
+            okBtn.Add(new Button { LegacyId = "crapiece_ok", Kind = ButtonKind.Click, OnClick = ConfirmCraPiece });
+            okBtn.Add(new TalkButton("talk_dlg_btok", "crapiece_ok", () => HoverId));
+            popup.AddChild(okBtn);
+
+            var noBtn = new GameObject();
+            noBtn.Add(new Rect(new Rectangle(noX, barBtnY, noW, TalkBtnH)));
+            noBtn.Add(new Button { LegacyId = "crapiece_no", Kind = ButtonKind.Click, OnClick = () => PickCraPiece(0) });
+            noBtn.Add(new TalkButton("talk_dlg_btno", "crapiece_no", () => HoverId));
+            popup.AddChild(noBtn);
+        }
 
         var root = new GameObject { Modal = true };
         root.AddChild(PanelButton(new Rectangle(-_invPos.X, -_invPos.Y, GameWidth, GameHeight), "crapieceblock", () => { }, ButtonKind.Silent));
         root.AddChild(popup);
         return root;
+    }
+}
+
+// List bullet: grey arrow (dot0) at rest, red arrow (dot1) while hovering the row/text/icon.
+internal sealed class CraPieceDot : Component, IDrawable
+{
+    private readonly Func<bool> _hovered;
+    public CraPieceDot(Func<bool> hovered) => _hovered = hovered;
+    public void Draw(UiGfx gfx)
+    {
+        var r = Owner.Get<Rect>()!.Screen;
+        gfx.Sb.Draw(gfx.Tex(_hovered() ? "ui/talk_dlg_dot1.png" : "ui/talk_dlg_dot0.png"), new Vector2(r.X, r.Y), Color.White);
     }
 }
 

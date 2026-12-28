@@ -21,7 +21,7 @@ public sealed class LiveFixR5Tests
     }
 
     [TestMethod]
-    public void CraPiecePopup_UsesDefaultTalkDlgFrame_AndAttachesItemTipOnlyToIcon()
+    public void CraPiecePopup_TwoStep_NoBlueSelection_CenteredBottomBar_IconOnlyTip_OkGrantsAndNoReturns()
     {
         _ = RepoAssetsDir();
         UiWindow.List.Clear();
@@ -46,16 +46,44 @@ public sealed class LiveFixR5Tests
         var prefix = (string)typeof(TalkFrame).GetField("_prefix", BindingFlags.NonPublic | BindingFlags.Instance)!.GetValue(frame)!;
         Assert.AreEqual("talk_dlg", prefix, "CraPiecePopup must use left-grey/right-white talk_dlg frame");
 
-        // ItemTip must live ONLY on the icon child, NOT on the full reward row Button.
+        // List view: NO pre-selected blue Fill background; dynamic dot + icon-only ItemTip; END CHAT centered in blue bar.
+        int h = popup.Get<Rect>()!.Offset.Y >= 0 ? popup.Get<Rect>()!.Size.Y : popup.Get<Rect>()!.Size.Y;
         var rows = popup.Children.Where(c => c.Get<Button>()?.LegacyId.StartsWith("crapiece_13", StringComparison.Ordinal) == true).ToList();
         Assert.AreEqual(2, rows.Count);
         foreach (var row in rows)
         {
+            Assert.IsNull(row.Get<Fill>(), "list rows must have NO blue selection background");
             Assert.IsNull(row.Get<ItemTip>(), "reward row must not trigger ItemTip across the entire width");
             var iconWithTip = row.Children.Where(ch => ch.Get<ItemTip>() != null).ToList();
             Assert.AreEqual(1, iconWithTip.Count, "exactly one icon child must carry ItemTip");
             Assert.IsFalse(iconWithTip[0].NoHit, "icon child carrying ItemTip must be hittable");
         }
+        var closeBtn = popup.Children.Single(c => c.Get<Button>()?.LegacyId == "crapiece_close");
+        Assert.AreEqual(popup.Get<Rect>()!.Size.Y - 16 - 7, closeBtn.Get<Rect>()!.Offset.Y, "END CHAT must align to HudQuest blue bar Y");
+
+        // Clicking a row switches to Confirm view (NO exchanges yet!).
+        rows[0].Get<Button>()!.OnClick!();
+        Assert.AreEqual(15, Inventory.Count(chara, "use", CraData.PieceDestruction), "clicking list row must open confirm view before spending pieces");
+        var confirmRoot = (GameObject)TestGame.Call(game, "CraPiecePopup")!;
+        var confirmPopup = confirmRoot.Children.Last();
+        var okBtn = confirmPopup.Children.Single(c => c.Get<Button>()?.LegacyId == "crapiece_ok");
+        var noBtn = confirmPopup.Children.Single(c => c.Get<Button>()?.LegacyId == "crapiece_no");
+        int expectedBarY = confirmPopup.Get<Rect>()!.Size.Y - 16 - 7;
+        Assert.AreEqual(expectedBarY, okBtn.Get<Rect>()!.Offset.Y, "OK button must align to HudQuest blue bar Y");
+        Assert.AreEqual(expectedBarY, noBtn.Get<Rect>()!.Offset.Y, "NO button must align to HudQuest blue bar Y");
+        Assert.AreEqual(1, confirmPopup.Children.SelectMany(c => c.Children).Count(ch => ch.Get<ItemTip>() != null), "confirm view icon must carry ItemTip");
+
+        // NO returns to list view without spending pieces.
+        noBtn.Get<Button>()!.OnClick!();
+        Assert.AreEqual(0, TestGame.Get<int>(game, "_craPiecePicked"), "NO on confirm view must return to list view");
+        Assert.AreEqual(15, Inventory.Count(chara, "use", CraData.PieceDestruction));
+
+        // Re-pick & click OK grants the equipment and consumes pieces.
+        game.PickCraPiece(1372177);
+        var confirmAgain = ((GameObject)TestGame.Call(game, "CraPiecePopup")!).Children.Last();
+        confirmAgain.Children.Single(c => c.Get<Button>()?.LegacyId == "crapiece_ok").Get<Button>()!.OnClick!();
+        Assert.AreEqual(0, Inventory.Count(chara, "use", CraData.PieceDestruction));
+        Assert.IsTrue(chara.GearBag!.Any(p => p?.ItemId == 1372177), "OK on confirm view must grant the exchanged weapon");
     }
 
     [TestMethod]
