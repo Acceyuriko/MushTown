@@ -82,6 +82,11 @@ public partial class MushTownGame
             _bossEnterWindow.OpenForFamily(PrincessNoData.Family);
             return;
         }
+        if (npcId == PinkBeanData.LobbyNpc && _mapSession.Id == PinkBeanData.LobbyMap)
+        {
+            _bossEnterWindow.OpenForFamily(PinkBeanData.Family);
+            return;
+        }
         if (_shops.TryGetValue(npcId, out var shop) && shop.Direct && NpcQuestIcon(npcId) is not (0 or 2))
         {
             OpenShop(npcId);
@@ -202,6 +207,7 @@ public partial class MushTownGame
         if (p.Pn is "hid00" or "out00" or "pt_nohimeOut" && p.Tm != PortalRules.NoTarget) return true;
         if (mapId == GolluxData.HeadMap && p.Tm == GolluxData.HeartMap) return true;
         if (mapId == GolluxData.HeartMap && p.Tm == GolluxData.LobbyMap) return true;
+        if (mapId == PinkBeanData.BanishMap && p.Pn == "in00" && p.Tm == PinkBeanData.BattleMap) return true;
         return false;
     }
 

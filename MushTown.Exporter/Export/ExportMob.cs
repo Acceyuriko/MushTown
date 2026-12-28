@@ -69,6 +69,9 @@ public static partial class Export
     // Normal-frame Princess No mobs (PNO-1): boss 9450022 (500B Wiki HP), goldfish/generals/eel.
     public static readonly int[] PrincessNoMobIds = PrincessNoData.MobIds;
 
+    // Chaos Pink Bean mobs (CPB-1): throne 8820100, 5 terminal statues, ground body 8820212, mini beans.
+    public static readonly int[] PinkBeanMobIds = PinkBeanData.MobIds;
+
     // Wiki-verified Chaos Zakum and Hard Gollux HP overrides (user decisions
     // 2026-12-20 / 2026-12-23; WZ stores Int32-capped Zakum HP and Easy Gollux HP).
     private static readonly Dictionary<int, long> MobHpOverrides = new()
@@ -86,6 +89,14 @@ public static partial class Export
         [9390601] = 75_000_000_000L, // Hard Gollux P2 Eyes (75B; WZ stores Easy 50M)
         [9390602] = 15_000_000_000L, // Hard Gollux P3 Jewel (15B; WZ stores Easy 10M)
         [PrincessNoData.BossMob] = PrincessNoData.BossMaxHp, // Princess No Normal (500B Wiki; WZ stores 200B)
+        [PinkBeanData.ThroneMob] = 1L,
+        [PinkBeanData.SolomonMob] = PinkBeanData.SolomonMaxHp,
+        [PinkBeanData.RexMob] = PinkBeanData.RexMaxHp,
+        [PinkBeanData.HuginMob] = PinkBeanData.HuginMaxHp,
+        [PinkBeanData.MuninMob] = PinkBeanData.MuninMaxHp,
+        [PinkBeanData.ArielMob] = PinkBeanData.ArielMaxHp,
+        [PinkBeanData.BodyMob] = PinkBeanData.BodyPhaseHps[0], // Phase 1 HP; CPB-3 chains 12.6B / 23.1B / 33.6B
+        [PinkBeanData.ChaosMiniBeanMob] = PinkBeanData.MiniBeanMaxHp,
     };
 
     // Wiki-verified Hard Gollux level and PDR/MDR overrides (WZ 271 stores Easy Lv180, 10%).
@@ -415,7 +426,7 @@ public static partial class Export
                 attacks.Add(def);
             }
             if (attacks.Count > 0) data.Attacks = attacks;
-            if (mob != null && saved != null && (GolluxMobIds.Contains(data.MobId) || CraMobIds.Contains(data.MobId) || CygnusMobIds.Contains(data.MobId) || PrincessNoMobIds.Contains(data.MobId)))
+            if (mob != null && saved != null && (GolluxMobIds.Contains(data.MobId) || CraMobIds.Contains(data.MobId) || CygnusMobIds.Contains(data.MobId) || PrincessNoMobIds.Contains(data.MobId) || PinkBeanMobIds.Contains(data.MobId)))
             {
                 var effects = new List<MobAction>();
                 var hits = new List<MobAction>();

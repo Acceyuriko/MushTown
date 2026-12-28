@@ -32,10 +32,10 @@ public partial class MushTownGame
 
     private static bool IsBossBattleMap(int mapId) =>
         ImplementedBoss.Any(b => b.BattleMap == mapId)
-        || mapId is GolluxHeadMap or GolluxRewardMap or CraData.VonBonRealmMap or CygnusData.BanishMap or PrincessNoData.BattleMap;
+        || mapId is GolluxHeadMap or GolluxRewardMap or CraData.VonBonRealmMap or CygnusData.BanishMap or PrincessNoData.BattleMap or PinkBeanData.BanishMap;
 
     private static bool IsBossReadyMap(int mapId) =>
-        mapId is not (GolluxHeartMap or GolluxRewardMap or CygnusData.BanishMap or PrincessNoData.WaitingMap) && IsBossBattleMap(mapId);
+        mapId is not (GolluxHeartMap or GolluxRewardMap or CygnusData.BanishMap or PrincessNoData.WaitingMap or PinkBeanData.BanishMap) && IsBossBattleMap(mapId);
 
     internal static bool ShowScriptPortalArt(int mapId, string pn) =>
         (mapId == GolluxData.LobbyMap && pn == "in01") || CraData.PortalFamily(mapId, pn) != 0 || CygnusData.PortalFamily(mapId, pn) != 0;
@@ -69,6 +69,7 @@ public partial class MushTownGame
         (CraData.VellumFamily, CraData.ChaosDifficulty, CraData.VellumMap),
         (CygnusData.Family, CygnusData.NormalDifficulty, CygnusData.BattleMap),
         (PrincessNoData.Family, PrincessNoData.NormalDifficulty, PrincessNoData.WaitingMap),
+        (PinkBeanData.Family, PinkBeanData.ChaosDifficulty, PinkBeanData.BattleMap),
         (16, 2, GolluxHeartMap),
     };
 

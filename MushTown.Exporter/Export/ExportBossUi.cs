@@ -85,6 +85,7 @@ public static partial class Export
         files.Add(("UIBossEnter.img/bossList/5/mob", "bossenter_mob_5.png"));
         files.Add(("UIBossEnter.img/bossList/6/mob", "bossenter_mob_6.png"));
         files.Add(("UIBossEnter.img/bossList/7/mob", "bossenter_mob_7.png"));
+        files.Add(("UIBossEnter.img/bossList/11/mob", "bossenter_mob_11.png"));
         files.Add(("UIBossEnter.img/bossList/12/mob", "bossenter_mob_12.png"));
         files.Add(("UIBossEnter.img/bossList/16/mob", "bossenter_mob_16.png"));
         files.Add(("UIBossEnter.img/bossList/18/mob", "bossenter_mob_18.png"));

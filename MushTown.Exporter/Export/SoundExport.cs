@@ -46,6 +46,22 @@ public static class SoundExport
         ("pno_003_pre", @"MobPattern.img\8000\003\Pre"),
         ("pno_003_atk", @"MobPattern.img\8000\003\Attack1"),
         ("pno_004_atk", @"MobPattern.img\8000\004\Attack1"),
+        ("cpb_throne_die", @"Mob.img\8820100\Die"),
+        ("cpb_body_die", @"Mob.img\8820212\Die"),
+        ("cpb_body_atk1", @"Mob.img\8820212\Attack1"),
+        ("cpb_body_atk2", @"Mob.img\8820212\Attack2"),
+        ("cpb_body_atk3", @"Mob.img\8820212\Attack3"),
+        ("cpb_body_atk4", @"Mob.img\8820212\Attack4"),
+        ("cpb_solomon_atk", @"Mob.img\8820003\Attack1"),
+        ("cpb_solomon_die", @"Mob.img\8820003\Die"),
+        ("cpb_rex_atk", @"Mob.img\8820004\Attack1"),
+        ("cpb_rex_die", @"Mob.img\8820004\Die"),
+        ("cpb_hugin_atk", @"Mob.img\8820005\Attack1"),
+        ("cpb_hugin_die", @"Mob.img\8820005\Die"),
+        ("cpb_munin_atk", @"Mob.img\8820006\Attack1"),
+        ("cpb_munin_die", @"Mob.img\8820006\Die"),
+        ("cpb_ariel_atk", @"Mob.img\8820002\Attack1"),
+        ("cpb_ariel_die", @"Mob.img\8820002\Die"),
     };
 
     // The Star Force window-in show sounds (Enchant.img/sound/starForce/...; the leaves point at Sound/Enchant.img). The band an

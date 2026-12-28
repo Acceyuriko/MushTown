@@ -13,6 +13,13 @@ public static class SoundKey
         "enchant_success", "enchant_failure",
         "pno_die", "pno_000_atk", "pno_001_atk", "pno_002_atk", "pno_002_end",
         "pno_003_pre", "pno_003_atk", "pno_004_atk",
+        "cpb_throne_die", "cpb_body_die",
+        "cpb_body_atk1", "cpb_body_atk2", "cpb_body_atk3", "cpb_body_atk4",
+        "cpb_solomon_atk", "cpb_solomon_die",
+        "cpb_rex_atk", "cpb_rex_die",
+        "cpb_hugin_atk", "cpb_hugin_die",
+        "cpb_munin_atk", "cpb_munin_die",
+        "cpb_ariel_atk", "cpb_ariel_die",
     };
 
     // The theme over the login flow (the menus before the game starts).

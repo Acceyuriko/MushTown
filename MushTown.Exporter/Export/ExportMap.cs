@@ -338,6 +338,8 @@ public static partial class Export
         if (mapId == GolluxHeadMap) map.Info.BossMobId = GolluxData.P1JawMob;
         // Princess No 5th floor (811000500) has no WZ info/bossMobID; set Princess No (9450022).
         if (mapId == PrincessNoData.BattleMap) map.Info.BossMobId = PrincessNoData.BossMob;
+        // Chaos Pink Bean battle map (270051100) has no WZ info/bossMobID; set ground body (8820212).
+        if (mapId == PinkBeanData.BattleMap) map.Info.BossMobId = PinkBeanData.BodyMob;
         map.Info.FieldType = Int(info, "fieldType", 0);
         map.Info.ForcedReturn = Int(info, "forcedReturn", 0);
         map.Info.ReviveCurFieldOfNoTransfer = Flag(info, "ReviveCurFieldOfNoTransfer");
@@ -528,6 +530,11 @@ public static partial class Export
                     tm = PrincessNoData.LobbyMap;
                     tn = "sp";
                 }
+                else if (mapId == PinkBeanData.BanishMap && pn == "in00")
+                {
+                    tm = PinkBeanData.BattleMap;
+                    tn = "sp";
+                }
                 // The soft failures: a door to a map we do not export, or to a portal of this same map that
                 // the WZ lacks (450001000 PH00 -> PH01), is dropped so no dead door stays. Any other
                 // bad link still fails in VerifyLinks.
@@ -554,6 +561,7 @@ public static partial class Export
                         || (mapId == CraData.LobbyMap && pn is "goOut00" or "goOut01")
                         || (mapId == CygnusData.LobbyMap && pn == "out00")
                         || (mapId == PrincessNoData.LobbyMap && pn == "out00")
+                        || (mapId == PinkBeanData.LobbyMap && pn == "out00")
                 };
                 if ((item.Return || item.Tm != PortalRules.NoTarget || (mapId == GolluxLobbyMap && pn == "in01") || CraData.PortalFamily(mapId, pn) != 0 || CygnusData.PortalFamily(mapId, pn) != 0)
                     && !ExportPortalArt(root, mapId, p, item, outDir, saved))
@@ -596,6 +604,11 @@ public static partial class Export
                     if (mapId == PrincessNoData.WaitingMap && mobId == PrincessNoData.IgnoredDummyMob)
                     {
                         Console.WriteLine($"map {mapId}: skipping waiting-room straw dummy mob {mobId}");
+                        continue;
+                    }
+                    if (mapId == PinkBeanData.BattleMap && PinkBeanData.IsIgnoredStaticStatue(mobId))
+                    {
+                        Console.WriteLine($"map {mapId}: skipping static placeholder statue mob {mobId}");
                         continue;
                     }
                     if (!Mobs.ContainsKey(mobId))

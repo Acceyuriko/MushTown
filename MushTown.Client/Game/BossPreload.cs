@@ -120,9 +120,18 @@ internal static class BossPreloadCatalog
         AtomEffects: Array.Empty<string>()
     );
 
+    internal static readonly BossPreloadManifest ChaosPinkBean = new(
+        Key: "cpb",
+        Maps: new[] { PinkBeanData.BattleMap, PinkBeanData.BanishMap },
+        MobIds: PinkBeanData.MobIds,
+        EffectSheets: Array.Empty<string>(),
+        DebuffEffects: Array.Empty<string>(),
+        AtomEffects: Array.Empty<string>()
+    );
+
     internal static readonly BossPreloadManifest[] All =
     {
-        Zakum, Gollux, Pierre, VonBon, Queen, Vellum, Cygnus, PrincessNo,
+        Zakum, Gollux, Pierre, VonBon, Queen, Vellum, Cygnus, PrincessNo, ChaosPinkBean,
     };
 
     internal static BossPreloadManifest? ForMap(int mapId)

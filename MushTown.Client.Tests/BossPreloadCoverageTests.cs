@@ -21,7 +21,7 @@ public sealed class BossPreloadCoverageTests
     {
         string assets = Path.Combine(RepoRoot(), "assets");
         CollectionAssert.AreEquivalent(
-            new[] { "zakum", "gollux", "pierre", "vonbon", "queen", "vellum", "cygnus", "pno" },
+            new[] { "zakum", "gollux", "pierre", "vonbon", "queen", "vellum", "cygnus", "pno", "cpb" },
             BossPreloadCatalog.All.Select(m => m.Key).ToArray());
 
         // Every ImplementedBoss battle map must map to a manifest.
@@ -37,6 +37,7 @@ public sealed class BossPreloadCoverageTests
         Assert.AreSame(BossPreloadCatalog.ForMap(GolluxData.HeartMap), BossPreloadCatalog.ForMap(GolluxData.HeadMap));
         Assert.AreSame(BossPreloadCatalog.ForMap(CraData.VonBonMap), BossPreloadCatalog.ForMap(CraData.VonBonRealmMap));
         Assert.AreSame(BossPreloadCatalog.ForMap(CygnusData.BattleMap), BossPreloadCatalog.ForMap(CygnusData.BanishMap));
+        Assert.AreSame(BossPreloadCatalog.ForMap(PinkBeanData.BattleMap), BossPreloadCatalog.ForMap(PinkBeanData.BanishMap));
         Assert.IsNull(BossPreloadCatalog.ForMap(GolluxData.RewardMap), "reward map must not register a battle preload manifest");
 
         // Mob coverage invariants.
@@ -45,6 +46,7 @@ public sealed class BossPreloadCoverageTests
         CollectionAssert.IsSubsetOf(CraData.MobIds, craMobs.ToArray());
         CollectionAssert.IsSubsetOf(CygnusData.MobIds, BossPreloadCatalog.Cygnus.MobIds);
         CollectionAssert.IsSubsetOf(PrincessNoData.MobIds, BossPreloadCatalog.PrincessNo.MobIds);
+        CollectionAssert.IsSubsetOf(PinkBeanData.MobIds, BossPreloadCatalog.ChaosPinkBean.MobIds);
         CollectionAssert.IsSubsetOf(
             new[] { 9390600, 9390601, 9390602, 9390620, 9390621, 9390622, 9390623 },
             BossPreloadCatalog.Gollux.MobIds);

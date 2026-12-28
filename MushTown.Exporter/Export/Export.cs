@@ -108,6 +108,8 @@ public static partial class Export
         }
         foreach (int mobId in CygnusMobIds)
             if (!ExportMob(baseRoot, str, mobId, outDir, saved, includeMeta: true, ui: ui)) return false;
+        foreach (int mobId in PinkBeanMobIds)
+            if (!ExportMob(baseRoot, str, mobId, outDir, saved, includeMeta: true, ui: ui)) return false;
         var chara = WzRoot.LoadCategory(ExporterPaths.DataDir, "Character");
         var item = WzRoot.LoadCategory(ExporterPaths.DataDir, "Item");
         return ExportMobSkills(baseRoot, ZakumSpineIds.Concat(ZakumMobIds).Concat(GolluxMobIds).Concat(CraMobIds).Concat(CygnusMobIds), outDir)
@@ -155,6 +157,44 @@ public static partial class Export
             && ExportSets(etc, item, str, chara, outDir)
             && ExportChairs(baseRoot, item, str, outDir, saved)
             && ExportBossUi(ui, etc, str, outDir)
+            && ExportBossParty(etc, ui, str, outDir, MapIds);
+    }
+
+    // Chaos Pink Bean data & art only (CPB-1): lobby 270050000, battle 270051100, banish 270051200,
+    // 9 mobs (throne, 5 terminal statues, body 8820212 with attack3/info/areaWarning 29f, mini beans),
+    // NPCs 2141001/2141002, BGM Bgm16/{Duskofgod,FightingPinkBeen}, SFX, and family 11 Boss UI.
+    public static bool RunChaosPinkBean(string outDir)
+    {
+        var baseRoot = WzRoot.LoadBase(ExporterPaths.DataDir, packs: true);
+        var str = WzRoot.LoadCategory(ExporterPaths.DataDir, "String");
+        var npc = WzRoot.LoadCategory(ExporterPaths.DataDir, "Npc");
+        var ui = WzRoot.LoadCategory(ExporterPaths.DataDir, "UI");
+        var etc = WzRoot.LoadCategory(ExporterPaths.DataDir, "Etc");
+        var saved = new HashSet<string>();
+        var maps = new Dictionary<int, MapData>();
+        foreach (int mapId in PinkBeanData.AllMaps)
+        {
+            var map = ExportMap(baseRoot, mapId, outDir, saved);
+            if (map == null) return false;
+            maps[mapId] = map;
+        }
+        var verifyMaps = new Dictionary<int, MapData>(maps);
+        string retPath = Path.Combine(outDir, "maps", "270000000.json");
+        if (File.Exists(retPath))
+            verifyMaps[270000000] = System.Text.Json.JsonSerializer.Deserialize<MapData>(File.ReadAllText(retPath))!;
+        if (!VerifyLinks(verifyMaps)) return false;
+        if (!SoundExport.Run(baseRoot, maps.Values.Select(m => m.Info.Bgm), outDir)) return false;
+        var skippedNpcs = new HashSet<int>();
+        foreach (int npcId in maps.Values.SelectMany(m => m.Npcs).Select(n => n.NpcId).Distinct().OrderBy(id => id))
+            if (!ExportNpc(npc, str, npcId, outDir, saved, skippedNpcs)) return false;
+        foreach (var map in maps.Values)
+        {
+            map.Npcs.RemoveAll(n => skippedNpcs.Contains(n.NpcId));
+            WriteJson(Path.Combine(outDir, "maps", $"{map.MapId}.json"), map);
+        }
+        foreach (int mobId in PinkBeanMobIds)
+            if (!ExportMob(baseRoot, str, mobId, outDir, saved, includeMeta: true, ui: ui)) return false;
+        return ExportBossUi(ui, etc, str, outDir)
             && ExportBossParty(etc, ui, str, outDir, MapIds);
     }
 

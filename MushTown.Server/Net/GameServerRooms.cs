@@ -186,6 +186,20 @@ public sealed partial class GameServer
             created.IsPrincessNoRoom = true;
             return (created, map == PrincessNoData.WaitingMap);
         }
+        if (map is PinkBeanData.BattleMap or PinkBeanData.BanishMap)
+        {
+            if (joined == null && client.World != _mobs && client.World.IsPinkBeanRoom)
+                return (client.World, false);
+            if (joined is { } joinCpb)
+            {
+                var found = Worlds().FirstOrDefault(w => w.Number == joinCpb) ?? _mobs.NewRoom(joinCpb);
+                found.IsPinkBeanRoom = true;
+                return (found, false);
+            }
+            var created = _mobs.NewRoom(++_roomNumber);
+            created.IsPinkBeanRoom = true;
+            return (created, map == PinkBeanData.BattleMap);
+        }
         if (joined is not { } number) return (_mobs.NewRoom(++_roomNumber), true);
         return (Worlds().FirstOrDefault(w => w.Number == number) ?? _mobs.NewRoom(number), false);
     }

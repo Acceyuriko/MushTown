@@ -368,7 +368,7 @@ public partial class MushTownGame
     internal bool NpcHasShop(int npc) => _shops.ContainsKey(npc);
 
     // Amon (Zakum), CRA Gate NPCs (9091004/9091021/9091023), Cygnus Gate NPC (9091008), and Princess No Waiting/Door NPCs (9270325/9401486) carry the client-made Leave row.
-    internal bool NpcHasLeave(int npc) => npc == AmonNpc || CraData.IsGateNpc(npc) || CygnusData.IsGateNpc(npc) || npc == PrincessNoData.WaitingNpc || PrincessNoData.IsGateNpc(npc);
+    internal bool NpcHasLeave(int npc) => npc == AmonNpc || CraData.IsGateNpc(npc) || CygnusData.IsGateNpc(npc) || npc == PrincessNoData.WaitingNpc || PrincessNoData.IsGateNpc(npc) || PinkBeanData.IsGateNpc(npc);
 
     // Waiting-room Ayame (9270325) enters Princess No 5th floor (811000500).
     internal bool NpcHasEnterPno(int npc) => npc == PrincessNoData.WaitingNpc && _mapSession.Id == PrincessNoData.WaitingMap;

@@ -156,10 +156,17 @@ public sealed partial class MobWorld
     public bool IsCygnusRoom { get; set; }
     // Marks a room created specifically for a Princess No attempt (shared by Waiting 811002000 and Battle 811000500).
     public bool IsPrincessNoRoom { get; set; }
+    // Marks a room created specifically for a Chaos Pink Bean attempt (shared by Battle 270051100 and Banish 270051200).
+    public bool IsPinkBeanRoom { get; set; }
     private int _cygnusBossUid;
     public int CygnusBossUid => _cygnusBossUid;
     private int _pnoBossUid;
     public int PrincessNoBossUid => _pnoBossUid;
+    private int _cpbThroneUid;
+    public int PinkBeanThroneUid => _cpbThroneUid;
+    private readonly List<int> _cpbStatueUids = new();
+    public IReadOnlyList<int> PinkBeanStatueUids => _cpbStatueUids;
+    public bool IsPinkBeanThroneAlive => _cpbThroneUid != 0 && LiveByUid(_cpbThroneUid) != null;
 
     public bool IsNoChairMap(int map) => _maps.IsSpawned(map) && _maps[map].Info.NoChair;
 
@@ -316,7 +323,10 @@ public sealed partial class MobWorld
         {
             if (m.Map != map) continue;
             int regenMs = fight?.RegenProgressMs(m.Uid) ?? -1;
-            string firstAction = regenMs >= 0 ? "regen" : m.MobId is CygnusData.BossMob or PrincessNoData.BossMob ? "stand" : "";
+            string firstAction = regenMs >= 0 ? "regen"
+                : m.MobId is CygnusData.BossMob or PrincessNoData.BossMob or PinkBeanData.ThroneMob or PinkBeanData.BodyMob
+                    || PinkBeanData.StatueIds.Contains(m.MobId)
+                    ? "stand" : "";
             if (firstAction == "" && m.MobId == CraData.VonBonBossMob && _vonBonFights.TryGetValue(RoomKey(map), out var vbState))
             {
                 if (vbState.CollapseActive) firstAction = "skillAfter1";
@@ -1005,22 +1015,23 @@ public sealed partial class MobWorld
         CraData.VonBonRealmMap => CraData.VonBonMap,
         CygnusData.BanishMap => CygnusData.BattleMap,
         PrincessNoData.WaitingMap => PrincessNoData.BattleMap,
+        PinkBeanData.BanishMap => PinkBeanData.BattleMap,
         _ => map,
     };
 
-    // The map is a boss battle map (info/BossMobId, Gollux heart transition 863010500, CRA battle/realm maps, Cygnus battle/banish maps, or Princess No waiting/battle maps): in a net game each entry runs in a room of its own.
+    // The map is a boss battle map (info/BossMobId, Gollux heart transition 863010500, CRA battle/realm maps, Cygnus battle/banish maps, Princess No waiting/battle maps, or Chaos Pink Bean battle/banish maps): in a net game each entry runs in a room of its own.
     public bool IsBossBattleMap(int map)
     {
-        if (map == GolluxData.HeartMap || map == CraData.VonBonRealmMap || CraData.IsBattleMap(map) || CygnusData.IsBattleOrBanishMap(map) || PrincessNoData.IsWaitingOrBattleMap(map)) return true;
+        if (map == GolluxData.HeartMap || map == CraData.VonBonRealmMap || CraData.IsBattleMap(map) || CygnusData.IsBattleOrBanishMap(map) || PrincessNoData.IsWaitingOrBattleMap(map) || PinkBeanData.IsBattleOrBanishMap(map)) return true;
         EnterMap(map);
         return _maps[map].Info.BossMobId != 0;
     }
 
-    // A player is on this map. On a boss battle map (info/BossMobId, Gollux heart 863010500, CRA battle/realm maps, Cygnus battle/banish maps, or Princess No waiting/battle maps) he is in its room, which the first one opens; null on any other map.
-    // Heart 863010500 and Head 863010600 share one room keyed by HeadMap; Von Bon Realm 105200520 and Arena 105200510 share one room keyed by VonBonMap; Cygnus Banish 271040300 and Battle 271040100 share one room keyed by BattleMap; Princess No Waiting 811002000 and Battle 811000500 share one room keyed by BattleMap.
+    // A player is on this map. On a boss battle map (info/BossMobId, Gollux heart 863010500, CRA battle/realm maps, Cygnus battle/banish maps, Princess No waiting/battle maps, or Chaos Pink Bean battle/banish maps) he is in its room, which the first one opens; null on any other map.
+    // Heart 863010500 and Head 863010600 share one room keyed by HeadMap; Von Bon Realm 105200520 and Arena 105200510 share one room keyed by VonBonMap; Cygnus Banish 271040300 and Battle 271040100 share one room keyed by BattleMap; Princess No Waiting 811002000 and Battle 811000500 share one room keyed by BattleMap; Chaos Pink Bean Banish 270051200 and Battle 270051100 share one room keyed by BattleMap.
     public BossRoomState? JoinRoom(int map, int player)
     {
-        if (map != GolluxData.HeartMap && map != CraData.VonBonRealmMap && !CraData.IsBattleMap(map) && !CygnusData.IsBattleOrBanishMap(map) && !PrincessNoData.IsWaitingOrBattleMap(map) && (!_maps.IsSpawned(map) || _maps[map].Info.BossMobId == 0)) return null;
+        if (map != GolluxData.HeartMap && map != CraData.VonBonRealmMap && !CraData.IsBattleMap(map) && !CygnusData.IsBattleOrBanishMap(map) && !PrincessNoData.IsWaitingOrBattleMap(map) && !PinkBeanData.IsBattleOrBanishMap(map) && (!_maps.IsSpawned(map) || _maps[map].Info.BossMobId == 0)) return null;
         int key = RoomKey(map);
         if (!_rooms.TryGetValue(key, out var room))
         {
@@ -1029,6 +1040,7 @@ public sealed partial class MobWorld
                 : key == CygnusData.BattleMap ? CygnusData.TimeLimitMs
                 : map == PrincessNoData.WaitingMap ? PrincessNoData.WaitingTimeLimitMs
                 : key == PrincessNoData.BattleMap ? PrincessNoData.TimeLimitMs
+                : key == PinkBeanData.BattleMap ? PinkBeanData.TimeLimitMs
                 : BossRoomState.TimeLimitMs;
             _rooms[key] = room = new BossRoomState(limit, started: !RequireBossReady);
             if (map == GolluxData.HeadMap && !_golluxFights.ContainsKey(GolluxData.HeadMap))
@@ -1039,6 +1051,8 @@ public sealed partial class MobWorld
                 StartCygnusFight(CygnusData.BattleMap);
             else if (map == PrincessNoData.BattleMap && _maps.IsSpawned(map))
                 StartPrincessNoFight(PrincessNoData.BattleMap);
+            else if (map == PinkBeanData.BattleMap && _maps.IsSpawned(map))
+                StartPinkBeanFight(PinkBeanData.BattleMap);
         }
         else if (room.Ended)
         {
@@ -1071,8 +1085,65 @@ public sealed partial class MobWorld
             room.Started = !RequireBossReady;
             StartPrincessNoFight(PrincessNoData.BattleMap);
         }
-        room.Deaths.TryAdd(player, key == CygnusData.BattleMap ? CygnusData.MaxDeaths : key == PrincessNoData.BattleMap ? PrincessNoData.MaxDeaths : BossRoomState.StartDeaths);
+        else if (map == PinkBeanData.BattleMap && _maps.IsSpawned(map) && _cpbThroneUid == 0 && _cpbStatueUids.Count == 0)
+        {
+            room.ReadyWaitMs = 0;
+            room.Started = !RequireBossReady;
+            StartPinkBeanFight(PinkBeanData.BattleMap);
+        }
+        room.Deaths.TryAdd(player, key == CygnusData.BattleMap ? CygnusData.MaxDeaths : key == PrincessNoData.BattleMap ? PrincessNoData.MaxDeaths : key == PinkBeanData.BattleMap ? PinkBeanData.MaxDeaths : BossRoomState.StartDeaths);
         return room;
+    }
+
+    // CPB-1: Spawn throne Pink Bean (8820100, invincible until statues fall in CPB-2) and 5 terminal statues at (5, -46).
+    private void StartPinkBeanFight(int map)
+    {
+        if (_cpbThroneUid != 0 && LiveByUid(_cpbThroneUid) != null) return;
+        var throneSt = _assets.Mob(PinkBeanData.ThroneMob);
+        var throne = Plant(_uids.NextMob(), PinkBeanData.ThroneMob, map, PinkBeanData.StatueSpawnX, PinkBeanData.StatueSpawnY, throneSt);
+        throne.MaxHp = 1;
+        throne.Hp = 1;
+        throne.Rooted = true;
+        throne.Harmless = true;
+        throne.Invincible = true; // statues guard the throne until CPB-2 drops them
+        throne.FacingRight = false;
+        _cpbThroneUid = throne.Uid;
+        AddMob(throne);
+        FightSpawn(throne, facingRight: false, firstAction: "stand");
+
+        _cpbStatueUids.Clear();
+        foreach (int sid in PinkBeanData.StatueIds)
+        {
+            var st = _assets.Mob(sid);
+            var statue = Plant(_uids.NextMob(), sid, map, PinkBeanData.StatueSpawnX, PinkBeanData.StatueSpawnY, st);
+            long maxHp = PinkBeanData.StatueMaxHp(sid);
+            statue.MaxHp = maxHp;
+            statue.Hp = maxHp;
+            statue.Rooted = true;
+            statue.Harmless = true; // statue AI belongs to CPB-2
+            statue.FacingRight = false;
+            _cpbStatueUids.Add(statue.Uid);
+            AddMob(statue);
+            FightSpawn(statue, facingRight: false, firstAction: "stand");
+        }
+        Events.Raise(new BossStateEvent(map, PinkBeanData.ThroneMob, 1));
+    }
+
+    private void ClearPinkBeanMobs()
+    {
+        if (_cpbThroneUid != 0 && LiveByUid(_cpbThroneUid) is { } throne) RemoveFightMob(throne);
+        _cpbThroneUid = 0;
+        foreach (int uid in _cpbStatueUids)
+            if (LiveByUid(uid) is { } statue) RemoveFightMob(statue);
+        _cpbStatueUids.Clear();
+    }
+
+    private void RaisePinkBeanRoomState(int battleMap, List<(int id, int map, float x, float y)> roomPlayers)
+    {
+        var state = RoomState(battleMap);
+        Events.Raise(state);
+        if (roomPlayers.Any(p => p.map == PinkBeanData.BanishMap))
+            Events.Raise(state with { Map = PinkBeanData.BanishMap });
     }
 
     public void MarkBossReady(int map, int player)
@@ -1148,6 +1219,8 @@ public sealed partial class MobWorld
             return new(map, CygnusData.BossMob, 1, BossFlags: _cygnusFights.TryGetValue(map, out var cf) ? cf.BossFlags : (byte)0);
         if (map == PrincessNoData.BattleMap && IsPrincessNoBossAlive)
             return new(map, PrincessNoData.BossMob, 1);
+        if (map == PinkBeanData.BattleMap && IsPinkBeanThroneAlive)
+            return new(map, PinkBeanData.ThroneMob, 1);
         return new(map, FightOf(map)?.MobId ?? 0, FightOf(map)?.Stage ?? 0);
     }
 
@@ -1373,6 +1446,7 @@ public sealed partial class MobWorld
             bool isVonBon = map == CraData.VonBonMap;
             bool isCygnus = map == CygnusData.BattleMap;
             bool isPno = map == PrincessNoData.BattleMap;
+            bool isCpb = map == PinkBeanData.BattleMap;
             var here = isGollux
                 ? players.Where(p => p.map is GolluxData.HeartMap or GolluxData.HeadMap).ToList()
                 : isVonBon
@@ -1381,7 +1455,9 @@ public sealed partial class MobWorld
                         ? players.Where(p => p.map is CygnusData.BattleMap or CygnusData.BanishMap).ToList()
                         : isPno
                             ? players.Where(p => p.map is PrincessNoData.WaitingMap or PrincessNoData.BattleMap).ToList()
-                            : players.Where(p => p.map == map).ToList();
+                            : isCpb
+                                ? players.Where(p => p.map is PinkBeanData.BattleMap or PinkBeanData.BanishMap).ToList()
+                                : players.Where(p => p.map == map).ToList();
             var battleHere = players.Where(p => p.map == map).ToList();
             if (here.Count == 0 || here.All(p => room.Deaths.GetValueOrDefault(p.id, BossRoomState.StartDeaths) == 0))
             {
@@ -1401,6 +1477,8 @@ public sealed partial class MobWorld
                     EndCygnusFight(emptyC, failed: true);
                 if (_pnoFights.TryGetValue(map, out var emptyPno) && here.Count > 0)
                     EndPrincessNoFight(emptyPno, failed: true);
+                if (isCpb && here.Count > 0)
+                    ClearPinkBeanMobs();
             }
             if (here.Count == 0)
             {
@@ -1435,10 +1513,15 @@ public sealed partial class MobWorld
                         if (_pnoBossUid != 0 && LiveByUid(_pnoBossUid) is { } pno) RemoveFightMob(pno);
                         _pnoBossUid = 0;
                     }
+                    if (isCpb)
+                    {
+                        ClearHazards(PinkBeanData.BanishMap);
+                        ClearPinkBeanMobs();
+                    }
                     _queenReactorHits.Remove(map);
                     _rooms.Remove(map);
                     _altarSummoned.Remove(map); // the next room may summon again
-                    foreach (var drop in _drops.Live<GroundDrop>().Where(d => d.Map == map || (isCygnus && d.Map == CygnusData.BanishMap) || (isPno && d.Map == PrincessNoData.WaitingMap)).ToList()) _drops.Remove(drop); // nobody is there to be told
+                    foreach (var drop in _drops.Live<GroundDrop>().Where(d => d.Map == map || (isCygnus && d.Map == CygnusData.BanishMap) || (isPno && d.Map == PrincessNoData.WaitingMap) || (isCpb && d.Map == PinkBeanData.BanishMap)).ToList()) _drops.Remove(drop); // nobody is there to be told
                 }
                 continue;
             }
@@ -1481,9 +1564,10 @@ public sealed partial class MobWorld
                 else if (isVonBon && _vonBonFights.TryGetValue(map, out var vbState)) RaiseVonBonState(vbState, here);
                 else if (isCygnus) RaiseCygnusRoomState(map, here);
                 else if (isPno) RaisePrincessNoRoomState(map, here);
+                else if (isCpb) RaisePinkBeanRoomState(map, here);
                 else Events.Raise(RoomState(map));
             }
-            if (isPno && room.LeftMs == 0)
+            if ((isPno || isCpb) && room.LeftMs == 0)
                 room.Ended = true;
             foreach (var p in here)
                 if (room.LeftMs == 0 || (room.Deaths.TryGetValue(p.id, out int d) && d == 0 && !Players.IsDead(p.id)))
