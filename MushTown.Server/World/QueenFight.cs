@@ -58,6 +58,11 @@ public sealed class QueenFight
     public int BlackHoleCdMs { get; set; }
     public int InhaleCdMs { get; set; } = CraData.QueenInhaleCdMs;
 
+    // Joy inhale animation chain (attack2 -> 3 -> 4 -> 5 -> 6).
+    public int InhaleNextAction { get; set; }
+    public int InhaleStepMs { get; set; }
+    public bool InhaleFacingRight { get; set; }
+
     // Active summons / hazards.
     public int MirrorUid { get; set; }
     public int SeducedPlayerId { get; set; }
@@ -92,6 +97,8 @@ public sealed class QueenFight
         Hearts.Clear();
         BlackHoles.Clear();
         PendingAttacks.Clear();
+        InhaleNextAction = 0;
+        InhaleStepMs = 0;
     }
 
     public void Clear()
@@ -104,6 +111,8 @@ public sealed class QueenFight
         Hearts.Clear();
         BlackHoles.Clear();
         PendingAttacks.Clear();
+        InhaleNextAction = 0;
+        InhaleStepMs = 0;
     }
 
     public void Fail()
@@ -116,5 +125,7 @@ public sealed class QueenFight
         Hearts.Clear();
         BlackHoles.Clear();
         PendingAttacks.Clear();
+        InhaleNextAction = 0;
+        InhaleStepMs = 0;
     }
 }

@@ -292,7 +292,7 @@ public class VellumFightTests
         world.StartVellumAttack(fight, boss, 9, players, new List<MobWorld.Move>());
         var pulls = world.Events.Take<PlayerDebuffEvent>().Where(d => d.Kind == Net.DebuffPull).ToList();
         Assert.AreEqual(2, pulls.Count, "both left and right sides of the mouth must receive DebuffPull");
-        Assert.IsTrue(pulls.All(d => Math.Abs(d.TargetX - expectedMouthX) < 0.01f));
+        Assert.IsTrue(pulls.All(d => d.Value == 1 && Math.Abs(d.TargetX - expectedMouthX) < 0.01f));
 
         // Periodic tick refreshes pull for both sides during the 4210ms loop.
         world.Tick(500, players);

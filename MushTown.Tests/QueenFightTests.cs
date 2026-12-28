@@ -225,32 +225,52 @@ public class QueenFightTests
         world.Tick(100, players);
         Assert.AreEqual(CraData.QueenJoyMob, fight.FaceMobId);
 
-        // Black Hole (186/1): spawns queen_blackhole hazard (10,000 flat dmg/s) + pulls player inside.
+        // Black Hole (186/1): spawns queen_blackhole hazard (10,000 flat dmg/s), locks skill1 (3420ms), + pulls with Value=1.
         fight.ActionBusyMs = 0;
         fight.BlackHoleCdMs = 0;
         world.Events.Take<HazardSpawnEvent>();
         world.Events.Take<PlayerDebuffEvent>();
         world.Tick(100, players);
         Assert.IsTrue(world.Events.Take<HazardSpawnEvent>().Any(e => e.Kind == Net.HazardGround && e.ArtKey == "queen_blackhole"));
+        Assert.AreEqual(CraData.QueenBlackHoleCastMs, fight.ActionBusyMs, "Black Hole must lock skill1 duration so attack2 cannot cut it off");
         Assert.AreEqual(1, fight.BlackHoles.Count);
         world.Tick(100, players);
-        Assert.IsTrue(world.Events.Take<PlayerDebuffEvent>().Any(e => e.Kind == Net.DebuffPull));
+        Assert.IsTrue(world.Events.Take<PlayerDebuffEvent>().Any(e => e.Kind == Net.DebuffPull && e.Value == 1));
 
-        // Inhale (attack2..6): pulls players in front; standing close in front takes 100% hit.
+        // Inhale (attack2..6): pulls players in front with Value=1; chains attack3..6; close front takes 100% hit.
         fight.ActionBusyMs = 0;
         fight.BlackHoleCdMs = 99_000;
         fight.InhaleCdMs = 0;
         world.Events.Take<PlayerDebuffEvent>();
+        world.Events.Take<MobActionEvent>();
         world.Tick(100, new List<(int id, int map, float x, float y)> { (1, CraData.QueenMap, -100, CraData.QueenGroundY) });
-        Assert.IsTrue(world.Events.Take<PlayerDebuffEvent>().Any(e => e.Kind == Net.DebuffPull));
+        Assert.IsTrue(world.Events.Take<PlayerDebuffEvent>().Any(e => e.Kind == Net.DebuffPull && e.Value == 1));
+        Assert.IsTrue(world.Events.Take<MobActionEvent>().Any(a => a.Action == "attack2"));
         world.Events.Take<FixedHurtEvent>();
         world.Tick(CraData.QueenInhaleAfterMs, new List<(int id, int map, float x, float y)> { (1, CraData.QueenMap, -60, CraData.QueenGroundY) });
         Assert.IsTrue(world.Events.Take<FixedHurtEvent>().Any(h => h.Pct == CraData.QueenInhalePct));
+        world.Tick(700, new List<(int id, int map, float x, float y)> { (1, CraData.QueenMap, 250, CraData.QueenGroundY) });
+        Assert.IsTrue(world.Events.Take<MobActionEvent>().Any(a => a.Action == "attack3"), "inhale must chain attack2 -> attack3");
 
         // Behind Queen evades remaining inhale hits cleanly.
         world.Events.Take<FixedHurtEvent>();
         world.Tick(200, new List<(int id, int map, float x, float y)> { (1, CraData.QueenMap, 250, CraData.QueenGroundY) });
         Assert.AreEqual(0, world.Events.Take<FixedHurtEvent>().Count());
+
+        // Rotating face mid-inhale must clear InhaleNextAction and emit no stale attack3..6.
+        fight.ActionBusyMs = 0;
+        fight.InhaleCdMs = 0;
+        fight.BlackHoleCdMs = 99_000;
+        world.Tick(100, new List<(int id, int map, float x, float y)> { (1, CraData.QueenMap, -100, CraData.QueenGroundY) });
+        Assert.IsTrue(fight.InhaleNextAction is >= 3 and <= 6);
+        fight.FaceRotateLeftMs = 0;
+        world.Events.Take<MobActionEvent>();
+        world.Tick(100, players);
+        Assert.AreEqual(CraData.QueenWrathMob, fight.FaceMobId);
+        Assert.AreEqual(0, fight.InhaleNextAction, "RotateQueenFace must clear pending inhale animation chain");
+        Assert.AreEqual(0, fight.InhaleStepMs);
+        world.Tick(2_000, players);
+        Assert.IsFalse(world.Events.Take<MobActionEvent>().Any(a => a.Action is "attack3" or "attack4" or "attack5" or "attack6"));
 
         // Real exported assets sanity check via RepoAssetsDir.
         string dir = RepoAssetsDir();

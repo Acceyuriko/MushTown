@@ -175,7 +175,7 @@ public sealed partial class MobWorld
         var active = new HashSet<(int, int)>();
         foreach (var (id, map, _, _) in players)
         {
-            if (Players.IsDead(id)) continue;
+            if (Players.IsDead(id) || Players.IsInvincible(id)) continue;
             if (!_maps.IsSpawned(map)) continue;
             var info = _maps[map].Info;
             if (!info.IsFixDec || info.DecHpr <= 0 || info.DecIntervalMs <= 0) continue;

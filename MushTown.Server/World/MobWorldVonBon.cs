@@ -126,6 +126,8 @@ public sealed partial class MobWorld
         EnterMap(CraData.VonBonRealmMap);
         var soul = PlantVonBonMob(CraData.VonBonRealmMap, CraData.VonBonSoulMob, CraData.VonBonRealmSoulX, CraData.VonBonRealmGroundY, facingRight: false);
         vb.SoulUid = soul.Uid;
+        vb.SoulSwingCdMs = 2_000;
+        vb.SoulSwingWindupMs = 0;
         FightSpawn(soul, facingRight: false);
     }
 
@@ -143,6 +145,8 @@ public sealed partial class MobWorld
         var soul = LiveByUid(vb.SoulUid);
         if (soul != null) RemoveFightMob(soul);
         vb.SoulUid = 0;
+        vb.SoulOccupied = false;
+        vb.SoulSwingWindupMs = 0;
 
         var boss = LiveByUid(vb.BossUid);
         if (boss != null)
@@ -213,6 +217,19 @@ public sealed partial class MobWorld
                 Events.Raise(new MobActionEvent(boss.Uid, "stand"));
                 RaiseVonBonState(vb, roomPlayers);
             }
+        }
+
+        // Track realm occupancy so entering 105200520 always gives a 2s safe grace buffer before the soul attacks.
+        if (realmHere.Count == 0)
+        {
+            vb.SoulOccupied = false;
+            vb.SoulSwingWindupMs = 0;
+        }
+        else if (!vb.SoulOccupied)
+        {
+            vb.SoulOccupied = true;
+            vb.SoulSwingCdMs = 2_000;
+            vb.SoulSwingWindupMs = 0;
         }
 
         // Tick realm soul AI if players are inside 105200520.
@@ -398,17 +415,32 @@ public sealed partial class MobWorld
 
     private void TickVonBonSoul(VonBonFight vb, Mob soul, int ms, List<(int id, int map, float x, float y)> realmHere, List<Move> moves)
     {
-        if (soul.Statuses.Has(MobStatusKind.Bind)) return;
+        if (soul.Statuses.Has(MobStatusKind.Bind))
+        {
+            vb.SoulSwingWindupMs = 0;
+            return;
+        }
         var target = NearestLivePlayer(realmHere, soul.X);
-        if (target is not { } pl) return;
+        if (target is not { } pl) { vb.SoulSwingWindupMs = 0; return; }
         float dx = pl.x - soul.X;
+        if (vb.SoulSwingWindupMs > 0)
+        {
+            vb.SoulSwingWindupMs = Math.Max(0, vb.SoulSwingWindupMs - ms);
+            if (vb.SoulSwingWindupMs == 0 && Math.Abs(dx) <= 155)
+            {
+                if (!Players.IsDead(pl.id) && !Players.IsInvincible(pl.id))
+                {
+                    Events.Raise(new FixedHurtEvent(CraData.VonBonRealmMap, 150, Owner: pl.id));
+                    Events.Raise(new PlayerDebuffEvent(CraData.VonBonRealmMap, Net.DebuffSeal, 0, 3_000, soul.X, Owner: pl.id));
+                }
+            }
+            return;
+        }
         if (vb.SoulSwingCdMs == 0 && Math.Abs(dx) <= 155)
         {
             vb.SoulSwingCdMs = 3_000;
+            vb.SoulSwingWindupMs = 700; // visible attack1 windup before damage/seal lands
             Events.Raise(new MobActionEvent(soul.Uid, "attack1", (sbyte)(dx > 0 ? 1 : -1)));
-            if (!Players.IsDead(pl.id) && !Players.IsInvincible(pl.id))
-                Events.Raise(new FixedHurtEvent(CraData.VonBonRealmMap, 150, Owner: pl.id));
-            Events.Raise(new PlayerDebuffEvent(CraData.VonBonRealmMap, Net.DebuffSeal, 0, 3_000, soul.X, Owner: pl.id));
             return;
         }
         float step = Math.Max(40f, soul.Speed) * (ms / 1000f);

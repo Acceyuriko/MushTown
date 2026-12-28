@@ -304,7 +304,7 @@ public sealed partial class MobWorld
             foreach (var p in here)
             {
                 if (Players.IsDead(p.id) || Players.IsInvincible(p.id)) continue;
-                Events.Raise(new PlayerDebuffEvent(v.Map, Net.DebuffPull, 0, pullMs, mouthX, Owner: p.id));
+                Events.Raise(new PlayerDebuffEvent(v.Map, Net.DebuffPull, 1, pullMs, mouthX, Owner: p.id));
             }
         }
 
@@ -420,7 +420,7 @@ public sealed partial class MobWorld
             {
                 if (Players.IsDead(pl.id) || Players.IsInvincible(pl.id)) continue;
                 if (p.AttackIndex == 9)
-                    Events.Raise(new PlayerDebuffEvent(v.Map, Net.DebuffPull, 0, 700, mouthX, Owner: pl.id));
+                    Events.Raise(new PlayerDebuffEvent(v.Map, Net.DebuffPull, 1, 700, mouthX, Owner: pl.id));
                 if (InVellumBeamSafeZone(p.X, pl.x)) continue;
                 if (InVellumBeamPullRange(p.X, p.FacingRight, pl.x, pl.y))
                     Events.Raise(new FixedHurtEvent(v.Map, 0, Owner: pl.id, FlatDamage: CraData.VellumDeepBreathDamage));

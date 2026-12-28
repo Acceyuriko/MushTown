@@ -67,22 +67,24 @@ public partial class MushTownGame
     // passive second blocks it, damage and status, and a hit starts one (user 2026-12-24).
     private float _pullLeftMs;
     private float _pullToX;
+    private bool _pullCounterable; // Value=1 wind suction (Vellum/Queen): walk-resistible, bidirectional, no CannotAct/facing lock.
 
     internal bool Pulling => _pullLeftMs > 0f;
-    internal void ClearPull() => _pullLeftMs = 0f;
+    internal void ClearPull() { _pullLeftMs = 0f; _pullCounterable = false; }
 
-    internal void StartPull(float toX, float ms)
+    internal void StartPull(float toX, float ms, bool counterable = false)
     {
         _pullToX = toX;
         _pullLeftMs = ms;
+        _pullCounterable = counterable;
     }
 
     internal void StepPull(float dtMs)
     {
         if (_pullLeftMs <= 0f) return;
-        if (_combat.Death.Dead || _combat.Fighter.Invincible) { _pullLeftMs = 0f; return; }
+        if (_combat.Death.Dead || _combat.Fighter.Invincible) { ClearPull(); return; }
         _pullLeftMs = Math.Max(0f, _pullLeftMs - dtMs);
-        float speed = _mapSession.Id == CraData.VellumMap
+        float speed = _pullCounterable
             ? CraData.VellumDeepBreathPullSpeedPxPerSec
             : GolluxData.SeducePullSpeedPxPerSec;
         float step = speed * (dtMs / 1000f);
@@ -111,10 +113,10 @@ public partial class MushTownGame
             }
         }
         _mover.X = nextX;
-        bool isVellum = _mapSession.Id == CraData.VellumMap;
-        // On Vellum Deep Breath, keep suction alive across the full duration so walking past the mouth pulls from the other side too.
-        if (!isVellum && Math.Abs(_pullToX - _mover.X) <= 0.01f) _pullLeftMs = 0f;
-        if (!isVellum) _mover.FacingRight = dx > 0f;
+        // Counterable wind suction keeps active across its full duration so crossing the source pulls from both sides.
+        if (!_pullCounterable && Math.Abs(_pullToX - _mover.X) <= 0.01f) ClearPull();
+        if (!_pullCounterable) _mover.FacingRight = dx > 0f;
+        if (_pullLeftMs <= 0f) _pullCounterable = false;
     }
 
     private void ApplyFixedHurt(FixedHurtEvent e)

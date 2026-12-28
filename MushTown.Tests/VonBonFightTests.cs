@@ -448,4 +448,41 @@ public class VonBonFightTests
         Assert.IsTrue(fight.VulnerableLeftMs > 0);
         Assert.IsTrue(world.Events.Take<BossLeaveEvent>().Any(e => e.Map == CraData.VonBonRealmMap && e.TargetMap == CraData.VonBonMap));
     }
+
+    [TestMethod]
+    public void Soul_Has2sEntryBuffer_700msAttackWindup_AndFixDecSkipsInvincible()
+    {
+        var (world, fight) = CreateVonBonWorld();
+        var boss = world.Lives.First(m => m.Uid == fight.BossUid);
+        boss.Hp = 35_000_000_000L;
+        fight.ActionBusyMs = 0;
+        fight.CollapseCdMs = 0;
+        world.Tick(100, new List<(int id, int map, float x, float y)> { (1, CraData.VonBonMap, -300f, CraData.VonBonGroundY) });
+        Assert.IsTrue(fight.CollapseActive);
+        var soul = world.FindMob(fight.SoulUid)!;
+        var nextToSoul = new List<(int id, int map, float x, float y)> { (1, CraData.VonBonRealmMap, soul.X + 40f, CraData.VonBonRealmGroundY) };
+
+        // First entry sets 2s grace buffer: NO attack or damage in first 1500ms.
+        world.Events.Take<FixedHurtEvent>();
+        world.Events.Take<MobActionEvent>();
+        world.Tick(500, nextToSoul);
+        Assert.AreEqual(0, world.Events.Take<MobActionEvent>().Count(e => e.Uid == soul.Uid && e.Action == "attack1"));
+        Assert.AreEqual(0, world.Events.Take<FixedHurtEvent>().Count(h => h.Pct == 150));
+
+        // After full 2s buffer expires, soul starts attack1 with 700ms windup (NO immediate 0ms damage!).
+        world.Tick(2_100, nextToSoul);
+        Assert.IsTrue(world.Events.Take<MobActionEvent>().Any(e => e.Uid == soul.Uid && e.Action == "attack1"));
+        Assert.AreEqual(0, world.Events.Take<FixedHurtEvent>().Count(h => h.Pct == 150), "soul attack1 must wind up before dealing damage");
+        Assert.IsTrue(fight.SoulSwingWindupMs > 0);
+
+        // After 700ms windup completes, damage + seal land.
+        world.Tick(700, nextToSoul);
+        Assert.IsTrue(world.Events.Take<FixedHurtEvent>().Any(h => h.Pct == 150 && h.Owner == 1));
+
+        // Invincible player (post-revive) must NOT take periodic isFixDec 20% drain.
+        world.Players.SetInvincible(1, true);
+        world.Events.Take<FixedHurtEvent>();
+        world.Tick(1_500, nextToSoul);
+        Assert.AreEqual(0, world.Events.Take<FixedHurtEvent>().Count(h => h.Pct == 20), "invincible player must skip TickFixDec drain");
+    }
 }

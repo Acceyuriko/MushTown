@@ -81,8 +81,10 @@ public sealed class VonBonFight
     public int CollapseHazardUid { get; set; }
     public int VulnerableLeftMs { get; set; }
 
-    // Soul melee cooldown in 105200520.
+    // Soul melee cooldown, 2s entry grace buffer, and 700ms attack1 windup in 105200520.
     public int SoulSwingCdMs { get; set; }
+    public int SoulSwingWindupMs { get; set; }
+    public bool SoulOccupied { get; set; }
 
     // Active effects / queued attacks.
     public List<PendingAttack> PendingAttacks { get; } = new();
@@ -119,6 +121,8 @@ public sealed class VonBonFight
         Cleared = true;
         BossUid = 0;
         SoulUid = 0;
+        SoulOccupied = false;
+        SoulSwingWindupMs = 0;
         CollapseActive = false;
         PendingAttacks.Clear();
         Cracks.Clear();
@@ -133,6 +137,8 @@ public sealed class VonBonFight
         Failed = true;
         BossUid = 0;
         SoulUid = 0;
+        SoulOccupied = false;
+        SoulSwingWindupMs = 0;
         CollapseActive = false;
         PendingAttacks.Clear();
         Cracks.Clear();

@@ -800,7 +800,7 @@ public partial class MushTownGame
 
     private int _heldBy; // the Zakum arm that has me in its hand (its uid; 0 = none)
 
-    private bool CannotAct => _combat.Fighter.Stunned || _combat.Fighter.Petrified || _combat.Fighter.Seduced || _combat.Fighter.Tornadoed || _heldBy != 0 || (_pullLeftMs > 0f && _mapSession.Id != CraData.VellumMap);
+    private bool CannotAct => _combat.Fighter.Stunned || _combat.Fighter.Petrified || _combat.Fighter.Seduced || _combat.Fighter.Tornadoed || _heldBy != 0 || (_pullLeftMs > 0f && !_pullCounterable);
 
     private void ApplyGrab(GrabEvent e)
     {

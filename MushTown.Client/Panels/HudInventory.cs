@@ -294,18 +294,23 @@ public partial class MushTownGame
     // uid names the one equipment or CASH piece from the hand; stacks drop a count of id.
     internal void DropFromBag(CharaSlot chara, string kind, int id, int count, int uid = 0, long price = 0)
     {
+        if (kind == "equip" && ((_items.TryGetValue(id, out var medalDef) && medalDef.Slot == "Me") || MedalCollection.IsMedalId(id)))
+        {
+            MedalCollection.RecordById(chara, id); // guarantee old/unopened-book medals can be reissued after discard
+            if (!Inventory.RemovePiece(chara, uid)) return;
+            _hand.Return();
+            if (WindowFor(HotkeyAction.Medals) is { } medalWindow) medalWindow.Dirty = true;
+            SaveChara();
+            string mName = medalDef?.Name ?? id.ToString();
+            LogEvent($"discarded {mName} (reissue anytime from the Medal window)");
+            return;
+        }
         bool online = _network.Client != null && _network.Client.Connected;
         if (!online && _mapSession.Local == null) return;
         var piece = kind == "equip" ? Inventory.FindBagPiece(chara, uid) : null;
         var cashPiece = kind == "cash" && Inventory.IsCashPiece(id) ? Inventory.FindCashPiece(chara, uid) : null;
         if (kind == "cash" && Inventory.IsCashPiece(id) && (cashPiece == null || cashPiece.ItemId != id)) return;
         if (cashPiece != null) count = 1;
-        if (kind == "equip" && MedalCollection.IsMedalId(id))
-        {
-            _hand.Return();
-            LogEvent("Medals cannot be dropped.");
-            return;
-        }
         if (piece is { IsTrace: true }) return; // an equipment trace cannot be dropped (the online path too): bag and hand stay as they are
         if (cashPiece is { Gear: { } gear } && !Inventory.CanAdd(chara, "cash", gear.ItemId, 1)) // no room for the equipment
         {
@@ -677,7 +682,7 @@ public partial class MushTownGame
         LoadTexture("ui/invw_backgrnd.png");
         foreach (string f in new[]
         {
-            "talk_dlgi_top.png", "talk_dlgi_mid.png", "talk_dlgi_bottom.png",
+            "talk_dlg_top.png", "talk_dlg_mid.png", "talk_dlg_bottom.png",
             "talk_dlg_nameplate.png", "talk_dlg_dot0.png", "talk_dlg_dot1.png",
             "talk_dlg_btyes_n.png", "talk_dlg_btyes_h.png", "talk_dlg_btyes_p.png",
             "talk_dlg_btno_n.png", "talk_dlg_btno_h.png", "talk_dlg_btno_p.png",
@@ -1092,18 +1097,21 @@ public partial class MushTownGame
         var box = new Rectangle((GameWidth - w) / 2 - _invPos.X, (GameHeight - h) / 2 - _invPos.Y, w, h);
         var popup = new GameObject();
         popup.Add(new Rect(box));
-        popup.Add(new TalkFrame("talk_dlgi"));
+        // Default talk_dlg_* frame has left grey NPC column (divider X=148) and right white text pane.
+        popup.Add(new TalkFrame());
 
-        // Left pane: Maple Administrator (9010000) portrait + official nameplate.
+        // Left pane: Maple Administrator (9010000) portrait + official nameplate aligned to panel-talk.json.
+        int npcCenterX = _invLay.Get("craDlgNpcCenterX", 76);
+        int plateX = _invLay.Get("craDlgPlateX", 24);
         int leftBlockH = npcH + plateGap + plateH;
         int leftTop = topH + Math.Max(8, (midH - leftBlockH) / 2);
         var npcObj = new GameObject { NoHit = true };
-        npcObj.Add(new Rect(new Rectangle((leftW - npcW) / 2, leftTop, npcW, npcH)));
+        npcObj.Add(new Rect(new Rectangle(npcCenterX - npcW / 2, leftTop, npcW, npcH)));
         npcObj.Add(new Picture("npc/9010000.png"));
         popup.AddChild(npcObj);
 
         var plate = new GameObject { NoHit = true };
-        plate.Add(new Rect(new Rectangle((leftW - plateW) / 2, leftTop + npcH + plateGap, plateW, plateH)));
+        plate.Add(new Rect(new Rectangle(plateX, leftTop + npcH + plateGap, plateW, plateH)));
         plate.Add(new Picture("ui/talk_dlg_nameplate.png", 0, 0));
         plate.Add(new Text { Value = () => "Maple Admin", Ink = Color.White, Align = TextAlign.Center, Line = TextLine.Middle, Font = LabelFont.Small });
         popup.AddChild(plate);
@@ -1162,35 +1170,34 @@ public partial class MushTownGame
                 Kind = ButtonKind.Click,
                 OnClick = () => { _craPiecePicked = rid; BuildInvScene(); _invBuilt = true; },
             });
-            rowObj.Add(new ItemTip(() => rid));
 
             var dot = new GameObject { NoHit = true };
             dot.Add(new Rect(new Rectangle(dotX, (rowH - dotH) / 2, dotW, dotH)));
             dot.Add(new Picture(selected ? "ui/talk_dlg_dot1.png" : "ui/talk_dlg_dot0.png"));
             rowObj.AddChild(dot);
 
+            // Tooltip triggers ONLY over the left equipment icon well; clicks still bubble up to rowObj Button.
+            GameObject? ico = null;
             if (rd != null)
             {
-                var ico = new GameObject { NoHit = true };
+                ico = new GameObject();
                 ico.Add(new Rect(new Rectangle(iconX, (rowH - iconSize) / 2, iconSize, iconSize)));
                 ico.Add(new Picture(rd.Image));
+                ico.Add(new ItemTip(() => rid));
                 rowObj.AddChild(ico);
             }
 
             var lbl = new GameObject { NoHit = true };
             lbl.Add(new Rect(new Rectangle(labelX, 0, rightW - labelX - 6, rowH)));
-            lbl.Add(new Text
-            {
-                Value = () => rName,
-                Ink = selected ? new Color(16, 68, 152) : new Color(32, 32, 38),
-                Line = TextLine.Middle,
-                Font = LabelFont.Small,
-            });
+            var linkInk = selected ? new Color(16, 68, 152) : new Color(47, 109, 181);
+            var rowRef = rowObj;
+            var icoRef = ico;
+            lbl.Add(new CraPieceLinkLabel(() => rName, linkInk, () => HoverId == $"crapiece_{rid}" || icoRef != null && _uiScene.Hovered == icoRef || _uiScene.Hovered == rowRef));
             rowObj.AddChild(lbl);
             popup.AddChild(rowObj);
         }
 
-        // Bottom bar: official Yes / No buttons inside talk_dlgi_bottom.png (44px bar).
+        // Bottom bar: official Yes / No buttons inside talk_dlg_bottom.png (44px bar).
         int btnY = h - botH + btnYOff;
         int noX = w - btnRightPad - btnW;
         int yesX = noX - btnGap - btnW;
@@ -1211,5 +1218,25 @@ public partial class MushTownGame
         root.AddChild(PanelButton(new Rectangle(-_invPos.X, -_invPos.Y, GameWidth, GameHeight), "crapieceblock", () => { }, ButtonKind.Silent));
         root.AddChild(popup);
         return root;
+    }
+}
+
+// Piece-exchange option text: #2F6DB5 link blue (darker when selected) with a 1px underline on hover.
+internal sealed class CraPieceLinkLabel : Component, IDrawable
+{
+    private readonly Func<string> _text;
+    private readonly Color _ink;
+    private readonly Func<bool> _hovered;
+    public CraPieceLinkLabel(Func<string> text, Color ink, Func<bool> hovered)
+    { _text = text; _ink = ink; _hovered = hovered; }
+
+    public void Draw(UiGfx gfx)
+    {
+        var r = Owner.Get<Rect>()!.Screen;
+        var tex = gfx.Ui.GetSmall(_text());
+        int y = r.Y + (r.Height - tex.Height) / 2;
+        gfx.Sb.Draw(tex, new Vector2(r.X, y), _ink);
+        if (_hovered())
+            gfx.Sb.Draw(gfx.Pixel, new Rectangle(r.X, y + gfx.Ui.SmallInk.Top + gfx.Ui.SmallInk.Height + 1, tex.Width, 1), _ink);
     }
 }

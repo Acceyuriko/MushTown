@@ -109,17 +109,17 @@ public sealed class GolluxP1ClientTests
         var mapSession = (MapSession)typeof(MushTownGame).GetField("_mapSession", Priv)!.GetValue(game)!;
         mover.Ground = new FootholdItem { X1 = -2000, Y1 = 443, X2 = 2000, Y2 = 443, Layer = 4 };
 
-        // Gollux / default map keeps 220 px/s.
+        // Non-counterable charm pull (Value=0, e.g. Gollux) uses 220 px/s.
         mapSession.StandUp(GolluxData.HeadMap);
         mover.X = 0; mover.Y = 443;
-        game.StartPull(toX: 1500, ms: 2000);
+        game.StartPull(toX: 1500, ms: 2000, counterable: false);
         game.StepPull(1000f);
         Assert.AreEqual(GolluxData.SeducePullSpeedPxPerSec, mover.X, 0.01f);
 
-        // Vellum map uses stronger 900 px/s pull.
+        // Counterable wind suction (Value=1, Vellum/Queen) uses 100 px/s regardless of map.
         mapSession.StandUp(CraData.VellumMap);
         mover.X = 0; mover.Y = 443;
-        game.StartPull(toX: 1500, ms: 2000);
+        game.StartPull(toX: 1500, ms: 2000, counterable: true);
         game.StepPull(1000f);
         Assert.AreEqual(CraData.VellumDeepBreathPullSpeedPxPerSec, mover.X, 0.01f);
     }

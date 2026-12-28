@@ -56,6 +56,8 @@ public sealed partial class GameServer
             // is planted 1 s later (T-20261221213322, shortened T-20261221230603), its spawn and the stage-1
             // BossState riding that tick, like every other spawn.
             var world = WorldOf(id);
+            // Defensive guard: medals are destroyed locally on discard and reissued from the Medal book, never dropped on the ground.
+            if (sacrifice && tab == "equip" && MedalCollection.IsMedalId(itemId)) return;
             if (sacrifice && tab != "" && world.TryAltarSacrifice(p.map, p.x, p.y, tab, itemId, count))
             {
                 world.SummonBossBody(p.map);

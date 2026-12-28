@@ -112,7 +112,7 @@ public partial class MushTownGame
                     _combat.Fighter.SetPierreHat(e.Value, e.Ms > 0 ? e.Ms : Fighter.PierreHatMs);
                 break;
             case Net.DebuffPull:
-                StartPull(e.TargetX, e.Ms > 0 ? e.Ms : GolluxData.SeducePullMaxMs);
+                StartPull(e.TargetX, e.Ms > 0 ? e.Ms : GolluxData.SeducePullMaxMs, counterable: e.Value != 0);
                 break;
             case Net.DebuffZombify:
                 ApplyPlayerStatus(PlayerStatus.Zombify, overrideMs: e.Ms > 0 ? e.Ms : CygnusData.ZombifyDurationMs);

@@ -100,10 +100,10 @@ public class StepPullTests
         mover.Y = CraData.VellumGroundY;
         mover.Ground = SceneMath.GroundBelow(mapSession.Map.Footholds, (int)mouthX, CraData.VellumGroundY - 2);
 
-        // Reaching mouthX must NOT cancel _pullLeftMs on Vellum's map.
-        game.StartPull(mouthX, 4_000f);
+        // Reaching mouthX must NOT cancel _pullLeftMs for counterable wind suction (Value=1).
+        game.StartPull(mouthX, 4_000f, counterable: true);
         game.StepPull(100f);
-        Assert.IsTrue(game.Pulling, "Vellum pull must remain active at mouth X");
+        Assert.IsTrue(game.Pulling, "counterable wind pull must remain active at target X");
         Assert.AreEqual(mouthX, mover.X, 0.5f);
 
         // Walk past mouth to the left -> pulled right back toward mouth.
@@ -116,11 +116,20 @@ public class StepPullTests
         game.StepPull(500f);
         Assert.IsTrue(mover.X < mouthX + 150f && mover.X >= mouthX, $"right of mouth must pull left (x={mover.X})");
 
-        // CannotAct must be false during Vellum pull so walking away fights the wind.
+        // CannotAct must be false during counterable wind pull (regardless of map).
         bool cannotAct = (bool)typeof(MushTownGame)
             .GetProperty("CannotAct", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)!
             .GetValue(game)!;
-        Assert.IsFalse(cannotAct, "Vellum wind pull must allow walking resistance");
+        Assert.IsFalse(cannotAct, "counterable wind pull must allow walking resistance");
         Assert.IsTrue(CraData.VellumDeepBreathPullSpeedPxPerSec < 140f, "pull speed must be weaker than base walk speed (140 px/s)");
+
+        // Non-counterable charm pull (Value=0, e.g. Gollux) locks CannotAct and clears when reaching target X.
+        game.StartPull(mouthX, 2_000f, counterable: false);
+        Assert.IsTrue((bool)typeof(MushTownGame)
+            .GetProperty("CannotAct", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)!
+            .GetValue(game)!);
+        mover.X = mouthX;
+        game.StepPull(100f);
+        Assert.IsFalse(game.Pulling, "non-counterable pull must clear on reaching target X");
     }
 }

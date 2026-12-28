@@ -1,10 +1,12 @@
 using Microsoft.Xna.Framework;
+using Microsoft.Xna.Framework.Graphics;
 using MushTown.Shared;
 
 namespace MushTown.Client;
 
 // Official Medal/Title collection book & reissue window (UIWindow2.img/Title/main, T-20261227160005).
-// All layout coordinates live in layouts/panel-medals.json; official art is drawn unstretched.
+// All layout coordinates live in layouts/panel-medals.json; official art is drawn unstretched
+// (slicing out the 22px empty tab gap in code without modifying assets/).
 // Backfills worn/bag medals on open so older saves see their existing medals immediately.
 public sealed class MedalWindow : UiWindow
 {
@@ -17,7 +19,7 @@ public sealed class MedalWindow : UiWindow
 
     public MedalWindow(MushTownGame game) : base(HotkeyAction.Medals) { _game = game; }
 
-    public override Rectangle Rect() => new(0, 0, _lay.Get("w", 262), _lay.Get("h", 374));
+    public override Rectangle Rect() => new(0, 0, _lay.Get("w", 262), _lay.Get("h", 352));
     public override Rectangle TitleRect() => new(0, 0, Rect().Width, _lay.Get("titleH", 22));
     public override Point LayoutPos() => new(_lay.Get("x", 552), _lay.Get("y", 90));
 
@@ -92,14 +94,12 @@ public sealed class MedalWindow : UiWindow
         Host.Clear();
         var root = new GameObject();
         root.Add(new Rect(Rect()));
-        root.Add(new Picture("ui/medal_bg.png"));
+        int cropTop = _lay.Get("cropTop", 22);
+        int bgTopH = _lay.Get("bgTopH", 23);
+        int gridBgX = _lay.Get("gridBgX", 6), gridBgY = _lay.Get("gridBgY", 23);
+        int gridBgW = _lay.Get("gridBgW", 250), gridBgH = _lay.Get("gridBgH", 323);
+        root.Add(new MedalBackdrop(cropTop, bgTopH, gridBgX, gridBgY, gridBgW, gridBgH));
         root.AddChild(MapWindowParts.TitleDrag(this, TitleRect()));
-
-        // Inner official 5x5 grid & blue header/footer art at WZ origin (6, 23).
-        var gridBg = new GameObject { NoHit = true };
-        gridBg.Add(new Rect(new Rectangle(_lay.Get("gridBgX", 6), _lay.Get("gridBgY", 23), _lay.Get("gridBgW", 250), _lay.Get("gridBgH", 345))));
-        gridBg.Add(new Picture("ui/medal_grid.png"));
-        root.AddChild(gridBg);
 
         // Close X button (top bar already has yellow "MEDAL" baked into medal_bg.png).
         var close = new GameObject();
@@ -113,13 +113,13 @@ public sealed class MedalWindow : UiWindow
         if (_selectedId == 0 || !medals.Contains(_selectedId))
             _selectedId = medals.FirstOrDefault();
 
-        // Top blue header: selected medal icon, name, and status.
-        int hx = _lay.Get("headIconX", 15), hy = _lay.Get("headIconY", 55), hw = _lay.Get("headIconW", 35), hh = _lay.Get("headIconH", 34);
+        // Top blue header: selected medal icon (aspect-preserved & centered), name, and status.
+        int hx = _lay.Get("headIconX", 16), hy = _lay.Get("headIconY", 34), hw = _lay.Get("headIconW", 34), hh = _lay.Get("headIconH", 33);
         if (_selectedId != 0 && _game.Items.TryGetValue(_selectedId, out var selDef))
         {
             var hIcon = new GameObject { NoHit = true };
-            hIcon.Add(new Rect(new Rectangle(hx + (hw - 30) / 2, hy + (hh - 30) / 2, 30, 30)));
-            hIcon.Add(new Picture(selDef.Image));
+            hIcon.Add(new Rect(new Rectangle(hx, hy, hw, hh)));
+            hIcon.Add(new MedalIconFit(selDef.Image, Color.White));
             root.AddChild(hIcon);
 
             bool isCollected = chara.CollectedMedals?.Contains(_selectedId) == true;
@@ -130,18 +130,18 @@ public sealed class MedalWindow : UiWindow
                 : "Available to reissue";
 
             var hName = new GameObject { NoHit = true };
-            hName.Add(new Rect(new Rectangle(_lay.Get("headTextX", 56), _lay.Get("headNameY", 56), _lay.Get("headTextW", 192), 16)));
+            hName.Add(new Rect(new Rectangle(_lay.Get("headTextX", 56), _lay.Get("headNameY", 34), _lay.Get("headTextW", 192), 16)));
             hName.Add(new Text { Value = () => selDef.Name, Ink = Color.White, Line = TextLine.Middle, Font = LabelFont.SmallBold });
             root.AddChild(hName);
 
             var hStatus = new GameObject { NoHit = true };
-            hStatus.Add(new Rect(new Rectangle(_lay.Get("headTextX", 56), _lay.Get("headStatusY", 74), _lay.Get("headTextW", 192), 14)));
+            hStatus.Add(new Rect(new Rectangle(_lay.Get("headTextX", 56), _lay.Get("headStatusY", 52), _lay.Get("headTextW", 192), 14)));
             hStatus.Add(new Text { Value = () => status, Ink = new Color(235, 245, 255), Line = TextLine.Middle, Font = LabelFont.Small });
             root.AddChild(hStatus);
         }
 
-        // 5x5 medal grid.
-        int sx = _lay.Get("slotX", 15), sy = _lay.Get("slotY", 104), sw = _lay.Get("slotW", 35), sh = _lay.Get("slotH", 34);
+        // 5x5 medal grid (exact white inner boxes so selection fill leaves zero seam).
+        int sx = _lay.Get("slotX", 16), sy = _lay.Get("slotY", 82), sw = _lay.Get("slotW", 34), sh = _lay.Get("slotH", 34);
         int px = _lay.Get("slotPitchX", 46), py = _lay.Get("slotPitchY", 45);
         int cols = _lay.Get("cols", 5), rows = _lay.Get("rows", 5);
         int maxCells = cols * rows;
@@ -165,17 +165,25 @@ public sealed class MedalWindow : UiWindow
                 OnClick = () => { _selectedId = itemId; _notice = ""; Dirty = true; },
             });
             var icon = new GameObject { NoHit = true };
-            icon.Add(new Rect(new Rectangle((sw - 30) / 2, (sh - 30) / 2, 30, 30)));
-            icon.Add(new Picture(def.Image) { Tint = collected ? Color.White : new Color(110, 110, 110, 150) });
+            icon.Add(new Rect(new Rectangle(0, 0, sw, sh)));
+            icon.Add(new MedalIconFit(def.Image, collected ? Color.White : new Color(110, 110, 110, 150)));
             cell.AddChild(icon);
             root.AddChild(cell);
         }
 
-        // Footer count inside the official "CURRENT MEDALS:" bar.
+        // Disabled scrollbar track in the official reserved 12px right trough (winX=239..250).
+        int sbX = _lay.Get("scrollX", 240), sbY = _lay.Get("scrollY", sy);
+        int sbW = _lay.Get("scrollW", 10), sbH = _lay.Get("scrollH", (rows - 1) * py + sh);
+        var sb = new GameObject { NoHit = true };
+        sb.Add(new Rect(new Rectangle(sbX, sbY, sbW, sbH)));
+        sb.Add(new MedalScrollTrack());
+        root.AddChild(sb);
+
+        // Footer count vertically centered inside the official "CURRENT MEDALS:" blue bar.
         int collectedCount = MedalCollection.Ensure(chara).Count(id => _game.Items.TryGetValue(id, out var d) && d.Slot == "Me");
         int totalCount = _game.Items.Values.Count(d => d.Slot == "Me");
         var footer = new GameObject { NoHit = true };
-        footer.Add(new Rect(new Rectangle(_lay.Get("footerX", 124), _lay.Get("footerY", 327), _lay.Get("footerW", 120), _lay.Get("footerH", 15))));
+        footer.Add(new Rect(new Rectangle(_lay.Get("footerX", 124), _lay.Get("footerY", 302), _lay.Get("footerW", 108), _lay.Get("footerH", 16))));
         footer.Add(new Text { Value = () => $"{collectedCount} / {totalCount}", Ink = Color.White, Line = TextLine.Middle, Font = LabelFont.Small });
         root.AddChild(footer);
 
@@ -203,5 +211,60 @@ public sealed class MedalWindow : UiWindow
             btn.Add(new Picture($"{stem}_d.png"));
         }
         root.AddChild(btn);
+    }
+}
+
+// Draws medal_bg.png and medal_grid.png with the empty 22px top tab band spliced out purely in code.
+internal sealed class MedalBackdrop : Component, IDrawable
+{
+    private readonly int _cropTop, _bgTopH, _gx, _gy, _gw, _gh;
+    public MedalBackdrop(int cropTop, int bgTopH, int gx, int gy, int gw, int gh)
+    { _cropTop = cropTop; _bgTopH = bgTopH; _gx = gx; _gy = gy; _gw = gw; _gh = gh; }
+
+    public void Draw(UiGfx gfx)
+    {
+        var r = Owner.Get<Rect>()!.Screen;
+        var bg = gfx.Tex("ui/medal_bg.png");
+        gfx.Sb.Draw(bg, new Vector2(r.X, r.Y), new Rectangle(0, 0, bg.Width, _bgTopH), Color.White);
+        int bgBotSrcY = _bgTopH + _cropTop;
+        int bgBotH = bg.Height - bgBotSrcY;
+        gfx.Sb.Draw(bg, new Vector2(r.X, r.Y + _bgTopH), new Rectangle(0, bgBotSrcY, bg.Width, bgBotH), Color.White);
+
+        var grid = gfx.Tex("ui/medal_grid.png");
+        gfx.Sb.Draw(grid, new Vector2(r.X + _gx, r.Y + _gy), new Rectangle(0, _cropTop, _gw, _gh), Color.White);
+    }
+}
+
+// Draws a medal icon aspect-preserved (max 30px) and centered inside its white slot rectangle.
+internal sealed class MedalIconFit : Component, IDrawable
+{
+    private readonly string _key;
+    private readonly Color _tint;
+    public MedalIconFit(string key, Color tint) { _key = key; _tint = tint; }
+
+    public void Draw(UiGfx gfx)
+    {
+        var r = Owner.Get<Rect>()!.Screen;
+        var tex = gfx.Tex(_key);
+        float scale = Math.Min(1f, Math.Min(30f / tex.Width, 30f / tex.Height));
+        int dw = (int)Math.Round(tex.Width * scale);
+        int dh = (int)Math.Round(tex.Height * scale);
+        gfx.Sb.Draw(tex, new Rectangle(r.X + (r.Width - dw) / 2, r.Y + (r.Height - dh) / 2, dw, dh), _tint);
+    }
+}
+
+// Minimal disabled-state scrollbar rail matching the reserved 12px right trough of medal_grid.png.
+internal sealed class MedalScrollTrack : Component, IDrawable
+{
+    public void Draw(UiGfx gfx)
+    {
+        var r = Owner.Get<Rect>()!.Screen;
+        gfx.Sb.Draw(gfx.Pixel, r, new Color(224, 229, 235));
+        gfx.Sb.Draw(gfx.Pixel, new Rectangle(r.X, r.Y, r.Width, 1), new Color(188, 195, 204));
+        gfx.Sb.Draw(gfx.Pixel, new Rectangle(r.X, r.Bottom - 1, r.Width, 1), new Color(188, 195, 204));
+        gfx.Sb.Draw(gfx.Pixel, new Rectangle(r.X, r.Y, 1, r.Height), new Color(188, 195, 204));
+        gfx.Sb.Draw(gfx.Pixel, new Rectangle(r.Right - 1, r.Y, 1, r.Height), new Color(188, 195, 204));
+        int thumbH = Math.Min(r.Height - 4, 34);
+        gfx.Sb.Draw(gfx.Pixel, new Rectangle(r.X + 2, r.Y + 2, r.Width - 4, thumbH), new Color(199, 206, 215));
     }
 }

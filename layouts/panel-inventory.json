@@ -104,6 +104,8 @@
   "craDlgLeftW": 148,
   "craDlgNpcW": 44,
   "craDlgNpcH": 75,
+  "craDlgNpcCenterX": 76,
+  "craDlgPlateX": 24,
   "craDlgPlateW": 109,
   "craDlgPlateH": 19,
   "craDlgPlateGap": 4,

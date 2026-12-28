@@ -169,6 +169,8 @@ public sealed partial class MobWorld
         q.FaceMobId = nextMobId;
         q.FaceRotateLeftMs = CraData.QueenFaceRotateMs;
         q.ActionBusyMs = CraData.QueenRegenMs;
+        q.InhaleNextAction = 0;
+        q.InhaleStepMs = 0;
         q.PendingAttacks.Clear();
         if (nextMobId == CraData.QueenSmileMob)
         {
@@ -211,9 +213,31 @@ public sealed partial class MobWorld
         // WZ 8920000 bindRemoveMob=8920004: binding Smile Queen immediately clears all Heart Bombs.
         if (boss.Statuses.Has(MobStatusKind.Bind))
         {
+            q.InhaleNextAction = 0;
+            q.InhaleStepMs = 0;
+            q.PendingAttacks.RemoveAll(a => a.Kind == 2); // cancel pending inhale damage (black holes tick independently)
             if (q.FaceMobId == CraData.QueenSmileMob && q.Hearts.Count > 0)
                 ClearQueenHearts(q);
             return;
+        }
+
+        // Advance Joy inhale chain (attack2 -> 3 -> 4 -> 5 -> 6) so players clearly see the full inhale animation.
+        if (q.FaceMobId == CraData.QueenJoyMob && q.InhaleNextAction is >= 3 and <= 6)
+        {
+            q.InhaleStepMs -= ms;
+            if (q.InhaleStepMs <= 0)
+            {
+                int action = q.InhaleNextAction;
+                Events.Raise(new MobActionEvent(boss.Uid, $"attack{action}", (sbyte)(q.InhaleFacingRight ? 1 : -1)));
+                q.InhaleStepMs = action switch
+                {
+                    3 => CraData.QueenInhale3Ms,
+                    4 => CraData.QueenInhale4Ms,
+                    5 => CraData.QueenInhale5Ms,
+                    _ => 0,
+                };
+                q.InhaleNextAction = action < 6 ? action + 1 : 0;
+            }
         }
 
         TickQueenHearts(q, ms, here, moves);
@@ -326,9 +350,10 @@ public sealed partial class MobWorld
         float dx = pl.x - boss.X;
         bool faceRight = dx > 0;
 
-        // MobSkill 186/1: Black Hole under nearest player (5s, 10,000 dmg/s + pull).
+        // MobSkill 186/1: Black Hole under nearest player (5s, 10,000 dmg/s + pull). Lock skill1 (3420ms) so attack2 does not cut it off.
         if (q.BlackHoleCdMs == 0)
         {
+            q.ActionBusyMs = CraData.QueenBlackHoleCastMs;
             q.BlackHoleCdMs = CraData.QueenBlackHoleIntervalMs;
             float bx = Math.Clamp(pl.x, CraData.QueenFloorLeftX + 120, CraData.QueenFloorRightX - 120);
             int hUid = SpawnHazard(q.Map, Net.HazardGround, "queen_blackhole", bx, CraData.QueenGroundY, CraData.QueenGroundY, 1f,
@@ -338,21 +363,24 @@ public sealed partial class MobWorld
             return;
         }
 
-        // Inhale Breath (attack2..6 5-hit combo + 186/2 pull).
+        // Inhale Breath (attack2..6 5-hit combo + counterable wind pull Value=1).
         if (q.InhaleCdMs == 0 && Math.Abs(dx) <= 800)
         {
             boss.FacingRight = faceRight;
-            q.ActionBusyMs = CraData.QueenInhaleLockMs;
-            q.InhaleCdMs = CraData.QueenInhaleLockMs + CraData.QueenInhaleCdMs;
+            q.ActionBusyMs = CraData.QueenInhaleChainTotalMs;
+            q.InhaleCdMs = CraData.QueenInhaleChainTotalMs + CraData.QueenInhaleCdMs;
+            q.InhaleNextAction = 3;
+            q.InhaleStepMs = CraData.QueenInhaleLockMs;
+            q.InhaleFacingRight = faceRight;
             Events.Raise(new MobActionEvent(boss.Uid, "attack2", (sbyte)(faceRight ? 1 : -1)));
-            // Pull living players standing in front of Queen (lt(-800,-410)..rb(100,60)).
+            // Pull living players standing in front of Queen (lt(-800,-410)..rb(100,60)) with counterable wind pull (Value=1).
             foreach (var p in here)
             {
                 if (Players.IsDead(p.id) || Players.IsInvincible(p.id)) continue;
                 float left = faceRight ? boss.X - 100 : boss.X - 800;
                 float right = faceRight ? boss.X + 800 : boss.X + 100;
                 if (p.x >= left && p.x <= right && p.y >= boss.Y - 410 && p.y <= boss.Y + 60)
-                    Events.Raise(new PlayerDebuffEvent(q.Map, Net.DebuffPull, 0, CraData.QueenInhalePullMs, boss.X, Owner: p.id));
+                    Events.Raise(new PlayerDebuffEvent(q.Map, Net.DebuffPull, 1, CraData.QueenInhalePullMs, boss.X, Owner: p.id));
             }
             q.PendingAttacks.Add(new QueenFight.PendingAttack
             {
@@ -476,7 +504,7 @@ public sealed partial class MobWorld
             {
                 if (Players.IsDead(p.id) || Players.IsInvincible(p.id)) continue;
                 if (p.x >= bh.X - 267 && p.x <= bh.X + 231 && p.y >= CraData.QueenGroundY - 83 && p.y <= CraData.QueenGroundY + 57)
-                    Events.Raise(new PlayerDebuffEvent(q.Map, Net.DebuffPull, 0, 300, bh.X, Owner: p.id));
+                    Events.Raise(new PlayerDebuffEvent(q.Map, Net.DebuffPull, 1, 300, bh.X, Owner: p.id));
             }
             if (bh.LeftMs <= 0) q.BlackHoles.RemoveAt(i);
         }

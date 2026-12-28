@@ -139,7 +139,7 @@ public class MedalWindowTests
     }
 
     [TestMethod]
-    public void Medal_CannotBeDropped_AndDuplicatePickupIsBlocked()
+    public void Medal_DiscardAutoRecordsAndDestroysWithoutGroundDrop_ThenReissues_AndServerBlocksDrop()
     {
         string dir = TempDir();
         try
@@ -151,6 +151,9 @@ public class MedalWindowTests
             Inventory.Ensure(chara);
             var medal = chara.NewPlainPiece(1142922);
             Inventory.AddPiece(chara, medal);
+            // Simulate an old save / unopened Medal book whose CollectedMedals lacks this medal.
+            chara.CollectedMedals = null;
+            Assert.IsFalse(chara.CollectedMedals?.Contains(1142922) == true);
             var session = TestGame.Get<CharaSession>(game, "_session");
             var save = new SaveData();
             save.Slots[0] = chara;
@@ -159,13 +162,45 @@ public class MedalWindowTests
             var items = TestGame.Get<Dictionary<int, ItemData>>(game, "_items");
             items[1142922] = new ItemData { ItemId = 1142922, Name = "Seven Day Monster Parker", Slot = "Me" };
 
-            // DropFromBag must keep the medal in the bag.
-            TestGame.Call(game, "DropFromBag", chara, "equip", 1142922, 1, medal.Uid, 0L);
-            Assert.IsTrue(MedalCollection.IsInBag(chara, 1142922), "medal must not be droppable onto the ground");
-
-            // CanTakeDrop must reject a duplicate medal when one copy is already owned.
+            // CanTakeDrop must still reject a duplicate medal when one copy is already owned.
             var drop = new DropArt { Kind = DropKind.Item, Tab = "equip", Id = 1142922, Count = 1, Amount = 0 };
             Assert.IsFalse((bool)TestGame.Call(game, "CanTakeDrop", drop, chara)!, "duplicate medal pickup must be blocked");
+
+            // DropFromBag auto-records medal, destroys it locally without spawning a ground drop, and marks MedalWindow dirty.
+            var medalWin = UiWindow.List.OfType<MedalWindow>().FirstOrDefault();
+            if (medalWin != null) medalWin.Dirty = false;
+            TestGame.Call(game, "DropFromBag", chara, "equip", 1142922, 1, medal.Uid, 0L);
+            Assert.IsTrue(chara.CollectedMedals?.Contains(1142922) == true, "discarding an unrecorded medal must auto-record it before removal");
+            Assert.IsFalse(MedalCollection.IsInBag(chara, 1142922), "discarded medal must leave the EQUIP bag");
+            Assert.AreEqual(0, TestGame.Get<Dictionary<int, DropArt>>(game, "_drops").Count, "discarded medal must not drop onto the ground");
+            if (medalWin != null) Assert.IsTrue(medalWin.Dirty, "MedalWindow must refresh after discarding a medal");
+
+            // Because it was auto-recorded and no copy remains, the Medal window can reissue it immediately.
+            Assert.IsTrue(MedalCollection.TryReissue(chara, 1142922, items, out string err), err);
+            Assert.IsTrue(MedalCollection.IsInBag(chara, 1142922));
+
+            // Defensive server guard: GameServerDrops.OnDropItem ignores sacrifice medal drops without spawning a ground drop.
+            string? repoAssets = null;
+            for (var d = new DirectoryInfo(AppContext.BaseDirectory); d != null; d = d.Parent)
+                if (Directory.Exists(Path.Combine(d.FullName, "assets", "maps"))) { repoAssets = Path.Combine(d.FullName, "assets"); break; }
+            if (repoAssets != null)
+            {
+                using var server = new MushTown.Server.GameServer(_ => { }, repoAssets, port: 0);
+                server.Start();
+                using var client = new MushTown.Server.NetClient(_ => { });
+                client.Connect("127.0.0.1", server.Port);
+                var deadline = Environment.TickCount64 + 3000;
+                while ((!client.Connected || client.PlayerId <= 0) && Environment.TickCount64 < deadline) Thread.Sleep(10);
+                Assert.IsTrue(client.Connected && client.PlayerId > 0);
+                client.SendState(10000, 100f, 100f, Net.ActStand, 0, true);
+                Thread.Sleep(50);
+                Assert.IsTrue(client.SendDropItem(1142922, 1, "equip", null, sacrifice: true));
+                Thread.Sleep(100);
+                var serverWorld = (MushTown.Server.MobWorld)typeof(MushTown.Server.GameServer)
+                    .GetField("_mobs", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)!
+                    .GetValue(server)!;
+                Assert.AreEqual(0, serverWorld.DropsOn(10000).Count(d => d.Id == 1142922), "server OnDropItem must not spawn a medal ground drop");
+            }
         }
         finally { Directory.Delete(dir, true); }
     }

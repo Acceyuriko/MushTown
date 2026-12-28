@@ -184,13 +184,19 @@ public static class CraData
     public const int QueenHeartLifetimeMs = 10_000;            // WZ 8920004 selfDestruction removeAfter=10
     public const int QueenHeartDmgPct = 45;                    // WZ 8920004 attack1 fixDamR=45
     // Joy (8920001): Black Hole (186/1) + 5-hit Inhale (attack2..6 + 186/2)
+    public const int QueenBlackHoleCastMs = 3_420;             // WZ 8920001 skill1 (19f = 3420ms)
     public const int QueenBlackHoleIntervalMs = 5_000;         // WZ 186/1 interval=5
     public const int QueenBlackHoleDurationMs = 5_000;         // WZ 186/1 time=5
     public const int QueenBlackHoleDamage = 10_000;            // WZ 186/1 x=10000 (Wiki 3000; WZ wins)
     public const int QueenInhaleCdMs = 10_000;                 // attack2 cooltime=10000
     public const int QueenInhaleLockMs = 1_800;                // attack2 (15f)
+    public const int QueenInhale3Ms = 720;                     // attack3 (6f)
+    public const int QueenInhale4Ms = 600;                     // attack4 (5f)
+    public const int QueenInhale5Ms = 600;                     // attack5 (5f)
+    public const int QueenInhale6Ms = 1_440;                   // attack6 (12f)
+    public const int QueenInhaleChainTotalMs = QueenInhaleLockMs + QueenInhale3Ms + QueenInhale4Ms + QueenInhale5Ms + QueenInhale6Ms; // 5160ms
     public const int QueenInhaleAfterMs = 1_200;               // attack2 attackAfter=1200
-    public const int QueenInhalePullMs = 1_000;                // WZ 186/2 time=1
+    public const int QueenInhalePullMs = 4_200;                // spans inhale core frames attack2..attack6
     public const int QueenInhalePct = 100;                     // fixDamR=100
     public const byte QueenFlagReactorHidden = 1;              // BossStateEvent.BossFlags bit 0: 1058019 finished waking Queen
     public const int QueenReactorStateShift = 1;               // bits 1..3: reactor state 0..3 while waking Queen
