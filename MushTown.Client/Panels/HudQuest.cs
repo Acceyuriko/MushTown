@@ -60,7 +60,60 @@ public partial class MushTownGame
         "talk_dlg_btno_n.png", "talk_dlg_btno_h.png", "talk_dlg_btno_p.png",
         "talk_dlg_btprev_n.png", "talk_dlg_btprev_h.png", "talk_dlg_btprev_p.png",
         "talk_dlg_btnext_n.png", "talk_dlg_btnext_h.png", "talk_dlg_btnext_p.png",
+        "talk_dlg_dot1.png",
     };
+
+    private int _talkSel;
+    private string _talkSelKey = "";
+
+    private void SyncTalkSel()
+    {
+        string key = $"{_talkNpc}:{_talkQuest}:{_talkReward}:{_talkPage}";
+        if (key == _talkSelKey) return;
+        _talkSelKey = key;
+        _talkSel = 0;
+    }
+
+    // Shared visible option list for BuildTalkScene and Input.cs keyboard navigation (zero order drift).
+    private List<(string Id, Func<string> Label, Action Run)> TalkOptionActions()
+    {
+        var list = new List<(string, Func<string>, Action)>();
+        if (_talkNpc == 0) return list;
+        if (_talkQuest == 0)
+        {
+            var entries = TalkEntries(_talkNpc);
+            for (int i = 0; i < entries.Count; i++)
+            {
+                int q = entries[i].quest;
+                bool offer = entries[i].offer;
+                list.Add(("talkentry" + i, () =>
+                {
+                    var c = _save?.Slots[_slot];
+                    bool ready = !offer && c != null && _questLog.State(q).IsComplete(c);
+                    string mark = offer ? "! " : ready ? "? " : "";
+                    return mark + _quests[q].Name;
+                }, () => { _talkQuest = q; _talkReward = 0; _talkPage = 0; _talkSel = 0; }
+                ));
+            }
+            if (NpcHasShop(_talkNpc))
+                list.Add(("talkshop", () => "Shop", () => OpenShop(_talkNpc)));
+            if (NpcHasEnterPno(_talkNpc))
+                list.Add(("talkenterpno", () => "Enter Temple 5th Floor", () =>
+                {
+                    _talkNpc = 0; _talkQuest = 0; _talkReward = 0; _talkPage = 0; _talkSel = 0;
+                    TravelTo(PrincessNoData.BattleMap);
+                }
+                ));
+            if (NpcHasLeave(_talkNpc))
+                list.Add(("talkleave", () => "Leave", LeaveBossRoom));
+        }
+        else if (TalkShowChoices())
+        {
+            list.Add(("talkchoice0", () => "Complete quest", () => TalkAction("Complete")));
+            list.Add(("talkchoice1", () => "Normal chat", () => TalkAction("Chat")));
+        }
+        return list;
+    }
 
     private bool _questDragged; // the player dragged the window: the file spot does not win
     private readonly bool[] _questGroupOpen = { true, true, true }; // state index: 0 Available, 1 In Progress, 2 Completed
@@ -347,6 +400,7 @@ public partial class MushTownGame
     // action buttons sit at the bottom-right of the white area.
     private void BuildTalkScene()
     {
+        SyncTalkSel();
         foreach (string f in TalkFiles) LoadTexture("ui/" + f);
         _talkHost.Clear();
         var box = TalkBox();
@@ -381,57 +435,16 @@ public partial class MushTownGame
         _talkTextY = whiteTop + Math.Max(0, (whiteBottom - whiteTop - contentH) / 2);
         body.Add(new TalkBody(() => TalkLines(), _talkLay.Get("textDx", 155), _talkTextY, step));
 
-        if (_talkQuest == 0)
+        var options = TalkOptionActions();
+        for (int i = 0; i < options.Count; i++)
         {
-            var entries = TalkEntries(_talkNpc);
-            for (int i = 0; i < entries.Count; i++)
-            {
-                int r = i; // for-loop variables capture shared: copy per row
-                int q = entries[r].quest;
-                bool offer = entries[r].offer;
-                var eb = PanelButton(TalkEntryRect(r), "talkentry" + r, () => { _talkQuest = entries[r].quest; _talkReward = 0; _talkPage = 0; }, ButtonKind.Click);
-                eb.Add(new LiveTint(() =>
-                {
-                    var c = _save?.Slots[_slot];
-                    bool ready = !offer && c != null && _questLog.State(q).IsComplete(c);
-                    string mark = offer ? "! " : ready ? "? " : "";
-                    return (mark + _quests[q].Name, new Color(47, 109, 181));
-                }, 0, 0, true));
-                body.AddChild(eb);
-            }
-            if (NpcHasShop(_talkNpc))
-            {
-                var sb = PanelButton(TalkEntryRect(entries.Count), "talkshop", () => OpenShop(_talkNpc), ButtonKind.Click);
-                sb.Add(new LiveTint(() => ("Shop", new Color(47, 109, 181)), 0, 0, true));
-                body.AddChild(sb);
-            }
-            int nextEntry = entries.Count + (NpcHasShop(_talkNpc) ? 1 : 0);
-            if (NpcHasEnterPno(_talkNpc))
-            {
-                var eb = PanelButton(TalkEntryRect(nextEntry++), "talkenterpno", () =>
-                {
-                    _talkNpc = 0; _talkQuest = 0; _talkReward = 0; _talkPage = 0;
-                    TravelTo(PrincessNoData.BattleMap);
-                }, ButtonKind.Click);
-                eb.Add(new LiveTint(() => ("Enter Temple 5th Floor", new Color(47, 109, 181)), 0, 0, true));
-                body.AddChild(eb);
-            }
-            if (NpcHasLeave(_talkNpc))
-            {
-                var lb = PanelButton(TalkEntryRect(nextEntry), "talkleave", LeaveBossRoom, ButtonKind.Click);
-                lb.Add(new LiveTint(() => ("Leave", new Color(47, 109, 181)), 0, 0, true));
-                body.AddChild(lb);
-            }
-        }
-        else if (TalkShowChoices())
-        {
-            for (int i = 0; i < 2; i++)
-            {
-                int r = i; // for-loop variables capture shared: copy per row
-                var cb = PanelButton(TalkChoiceRect(r), "talkchoice" + r, () => TalkAction(r == 0 ? "Complete" : "Chat"), ButtonKind.Click);
-                cb.Add(new LiveTint(() => (r == 0 ? "Complete quest" : "Normal chat", new Color(47, 109, 181)), 0, 0, true));
-                body.AddChild(cb);
-            }
+            int r = i;
+            var opt = options[r];
+            var rect = _talkQuest == 0 ? TalkEntryRect(r) : TalkChoiceRect(r);
+            var ob = PanelButton(rect, opt.Id, opt.Run, ButtonKind.Click);
+            ob.Add(new LiveTint(() => (opt.Label(), new Color(47, 109, 181)), 0, 0, underline: true,
+                highlight: () => _talkSel == r, arrowTex: "ui/talk_dlg_dot1.png"));
+            body.AddChild(ob);
         }
         var buttons = TalkButtons();
         for (int i = 0; i < buttons.Count; i++)

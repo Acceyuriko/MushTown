@@ -16,12 +16,16 @@ public partial class MushTownGame
     private static readonly PanelLayout _deathLay = PanelLayout.Load(Path.Combine(MushTownGame.LayoutsDir, "panel-death.json"));
     private const int TombFallFrames = 12; // Tomb.img/fall: 0-11 fall, 12-18 land, 19 rests
     private const int TombRestFrame = 19;
+    internal const float DeathAutoReviveMs = 30_000f;
 
     private UiFramesData _deathTomb = new();
     private GameObject _deathTown = null!, _deathExist = null!, _deathBanish = null!; // the three popups; SyncDeathPopup shows one
     private int _deathsAtDeath; // the boss room's death count as told when HP hit 0: the popup waits for the count of this death (int.MaxValue: none told, any count will do)
     private bool _bossLeaveDue; // the server sent us out of the boss room (BossLeaveEvent): done at the end of the frame's world step
     private int _bossLeaveTargetMap; // 0 = lobby, >0 = reward map (e.g. Gollux 863010700)
+    private float _deathAutoReviveMs; // countdown left before auto-revive (ms), reset to 30s on Die(), 0 on StandUp()
+
+    private string DeathTimerText() => $"Auto revive in {Math.Max(0, (int)MathF.Ceiling(_deathAutoReviveMs / 1000f))}s";
 
     private void LoadDeathArt()
     {
@@ -48,6 +52,7 @@ public partial class MushTownGame
         ResetMotion();
         var ground = SceneMath.GroundBelow(_mapSession.Map.Footholds, (int)_mover.X, (int)_mover.Y);
         _combat.Death.Die(_mover.X, ground != null ? SceneMath.FootholdY(ground, (int)_mover.X) : _mover.Y);
+        _deathAutoReviveMs = DeathAutoReviveMs;
         _talkNpc = 0; _talkQuest = 0; _talkReward = 0; _talkPage = 0; // the keys are off: end any talk here
         _showShop = false; _shopQtyId = 0; _shopNotice = ""; _shopQtyField.Unfocus(); // and the NPC-bound shop
         LogEvent("you died");
@@ -81,6 +86,7 @@ public partial class MushTownGame
             chara.Mp = MaxMpNow();
         }
         _combat.Death.Revive();
+        _deathAutoReviveMs = 0f;
         _network.SendRevived(); // Ifrit comes back with the time it has left
         _mapSession.Local?.SetDead(0, false);
     }
@@ -168,8 +174,13 @@ public partial class MushTownGame
         int px = _deathLay.Get("fontPx", 16), step = _deathLay.Get("textStep", 22);
         var box = new Rectangle((GameWidth - w) / 2, (GameHeight - h) / 2, w, h);
         var lines = _ui!.Wrap("You have died. Return to the nearest town?", w - pad, px);
-        int textY = (_deathLay.Get("blueH", 104) - lines.Count * step) / 2 + _deathLay.Get("textDy", 0); // centered in the blue area
-        _deathHost.AddChild(_deathTown = SysPopUi.BuildOk(box, lines, Revive, textY, step, pad, _deathLay.Get("okY", 115), px, _deathLay));
+        int textY = (_deathLay.Get("blueH", 104) - lines.Count * step) / 2 + _deathLay.Get("textDy", 0) - 8; // centered in the blue area above timer
+        _deathTown = SysPopUi.BuildOk(box, lines, Revive, textY, step, pad, _deathLay.Get("okY", 115), px, _deathLay);
+        var townTimer = new GameObject { NoHit = true };
+        townTimer.Add(new Rect(new Rectangle(0, _deathLay.Get("townTimerY", 82), w, _deathLay.Get("townTimerH", 18))));
+        townTimer.Add(new Text { Value = DeathTimerText, Ink = new Color(255, 245, 160), Align = TextAlign.Center, Line = TextLine.Middle, Font = LabelFont.Small });
+        _deathTown.AddChild(townTimer);
+        _deathHost.AddChild(_deathTown);
         _deathHost.AddChild(_deathExist = BuildRevivePopup("ui/revive_exist.png", _deathLay.Get("reviveExistX", 96), _deathLay.Get("reviveExistY", 17)));
         _deathHost.AddChild(_deathBanish = BuildRevivePopup("ui/revive_banish.png", _deathLay.Get("reviveBanishX", 95), _deathLay.Get("reviveBanishY", 10)));
     }
@@ -191,6 +202,10 @@ public partial class MushTownGame
         Art("ui/revive_top.png", 0, 0);
         Art("ui/revive_bottom.png", 0, _deathLay.Get("reviveBottomY", 109));
         Art(text, textX, textY);
+        var timer = new GameObject { NoHit = true };
+        timer.Add(new Rect(new Rectangle(0, _deathLay.Get("reviveTimerY", 147), w, _deathLay.Get("reviveTimerH", 22))));
+        timer.Add(new Text { Value = DeathTimerText, Ink = new Color(255, 245, 160), Align = TextAlign.Center, Line = TextLine.Middle, Font = LabelFont.Small });
+        o.AddChild(timer);
         var ok = new GameObject();
         ok.Add(new Rect(new Rectangle(_deathLay.Get("reviveOkX", 171), _deathLay.Get("reviveOkY", 174), _deathLay.Get("reviveOkW", 84), _deathLay.Get("reviveOkH", 31))));
         ok.Add(new Button { LegacyId = "ui/revive_ok", Kind = ButtonKind.Click, OnClick = Revive }); // a non-empty id is the hover tick

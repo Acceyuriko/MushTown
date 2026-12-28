@@ -20,5 +20,9 @@
   "reviveOkX": 171,
   "reviveOkY": 174,
   "reviveOkW": 84,
-  "reviveOkH": 31
+  "reviveOkH": 31,
+  "reviveTimerY": 147,
+  "reviveTimerH": 22,
+  "townTimerY": 82,
+  "townTimerH": 18
 }

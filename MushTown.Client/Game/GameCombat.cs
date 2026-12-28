@@ -199,14 +199,28 @@ public partial class MushTownGame
     private bool QuestServer() => _network.Client != null && _network.Client.Connected && _mapSession.Local == null;
 
     // Our look, so peers draw our skin, hair, face and worn pieces (CLI
-    // sessions have no chara: skip). Wearing a new piece loads its doll textures now.
+    // sessions have no chara: skip). Live play loads the current action (and stand1)
+    // synchronously so equipping never stalls on all actions, then submits the rest asynchronously.
+    internal static (string[] Sync, string[] Async) SplitAppearanceActions(string? currentAction, bool shot)
+    {
+        if (shot) return (Net.Actions, Array.Empty<string>());
+        string cur = !string.IsNullOrEmpty(currentAction) && Net.Actions.Contains(currentAction) ? currentAction : "stand1";
+        var sync = cur == "stand1" ? new[] { "stand1" } : new[] { cur, "stand1" };
+        var async = Net.Actions.Where(a => !sync.Contains(a)).ToArray();
+        return (sync, async);
+    }
+
     private void PushAppearance()
     {
         var chara = _save?.Slots[_slot];
         if (chara != null)
         {
             _network.SendAppearance(chara);
-            AddLookTextures(chara.Skin, chara.WornIds(), chara.CashWorn, chara.Hair, chara.Face, Net.Actions);
+            var (sync, async) = SplitAppearanceActions(_mover.Action, _shot.Path != null);
+            var worn = chara.WornIds();
+            AddLookTextures(chara.Skin, worn, chara.CashWorn, chara.Hair, chara.Face, sync);
+            if (async.Length > 0)
+                SubmitLookTextures(chara.Skin, worn, chara.CashWorn, chara.Hair, chara.Face, async);
         }
     }
 

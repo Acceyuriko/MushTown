@@ -724,16 +724,24 @@ public sealed class LiveTint : Component, IDrawable
     private readonly int _dx, _dy;
     private readonly bool _underline;
     private readonly int _px;
-    public LiveTint(Func<(string Text, Color Ink)> row, int dx, int dy, bool underline = false, int px = 0)
-    { _row = row; _dx = dx; _dy = dy; _underline = underline; _px = px; }
+    private readonly Func<bool>? _highlight;
+    private readonly string? _arrowTex;
+    public LiveTint(Func<(string Text, Color Ink)> row, int dx, int dy, bool underline = false, int px = 0, Func<bool>? highlight = null, string? arrowTex = null)
+    { _row = row; _dx = dx; _dy = dy; _underline = underline; _px = px; _highlight = highlight; _arrowTex = arrowTex; }
     public void Draw(UiGfx gfx)
     {
         var r = Owner.Get<Rect>()!.Screen;
         var (text, ink) = _row();
         var t = _px > 0 ? gfx.Ui.GetSized(text, _px) : gfx.Ui.GetSmall(text);
         int x = r.X + _dx, y = r.Y + _dy;
+        bool active = gfx.Hovered == Owner || (_highlight?.Invoke() ?? false);
+        if (active && _arrowTex != null)
+        {
+            var arrow = gfx.Tex(_arrowTex);
+            gfx.Sb.Draw(arrow, new Vector2(x - arrow.Width - 3, y + (gfx.Ui.SmallInk.Height - arrow.Height) / 2), Color.White);
+        }
         gfx.Sb.Draw(t, new Vector2(x, y), ink);
-        if (_underline && gfx.Hovered == Owner)
+        if (_underline && active)
             gfx.Sb.Draw(gfx.Pixel, new Rectangle(x, y + gfx.Ui.SmallInk.Top + gfx.Ui.SmallInk.Height + 1, t.Width, 1), ink);
     }
 }

@@ -66,10 +66,11 @@ public sealed class LiveFixR5Tests
         Assert.AreEqual(15, Inventory.Count(chara, "use", CraData.PieceDestruction), "clicking list row must open confirm view before spending pieces");
         var confirmRoot = (GameObject)TestGame.Call(game, "CraPiecePopup")!;
         var confirmPopup = confirmRoot.Children.Last();
-        var okBtn = confirmPopup.Children.Single(c => c.Get<Button>()?.LegacyId == "crapiece_ok");
+        var yesBtn = confirmPopup.Children.Single(c => c.Get<Button>()?.LegacyId == "crapiece_yes");
         var noBtn = confirmPopup.Children.Single(c => c.Get<Button>()?.LegacyId == "crapiece_no");
         int expectedBarY = confirmPopup.Get<Rect>()!.Size.Y - 16 - 7;
-        Assert.AreEqual(expectedBarY, okBtn.Get<Rect>()!.Offset.Y, "OK button must align to HudQuest blue bar Y");
+        Assert.AreEqual(expectedBarY, yesBtn.Get<Rect>()!.Offset.Y, "YES button must align to HudQuest blue bar Y");
+        Assert.AreEqual(57, yesBtn.Get<Rect>()!.Size.X, "YES button must use TalkBtnWidth(\"Yes\") = 57px");
         Assert.AreEqual(expectedBarY, noBtn.Get<Rect>()!.Offset.Y, "NO button must align to HudQuest blue bar Y");
         Assert.AreEqual(1, confirmPopup.Children.SelectMany(c => c.Children).Count(ch => ch.Get<ItemTip>() != null), "confirm view icon must carry ItemTip");
 
@@ -78,12 +79,12 @@ public sealed class LiveFixR5Tests
         Assert.AreEqual(0, TestGame.Get<int>(game, "_craPiecePicked"), "NO on confirm view must return to list view");
         Assert.AreEqual(15, Inventory.Count(chara, "use", CraData.PieceDestruction));
 
-        // Re-pick & click OK grants the equipment and consumes pieces.
+        // Re-pick & click YES grants the equipment and consumes pieces.
         game.PickCraPiece(1372177);
         var confirmAgain = ((GameObject)TestGame.Call(game, "CraPiecePopup")!).Children.Last();
-        confirmAgain.Children.Single(c => c.Get<Button>()?.LegacyId == "crapiece_ok").Get<Button>()!.OnClick!();
+        confirmAgain.Children.Single(c => c.Get<Button>()?.LegacyId == "crapiece_yes").Get<Button>()!.OnClick!();
         Assert.AreEqual(0, Inventory.Count(chara, "use", CraData.PieceDestruction));
-        Assert.IsTrue(chara.GearBag!.Any(p => p?.ItemId == 1372177), "OK on confirm view must grant the exchanged weapon");
+        Assert.IsTrue(chara.GearBag!.Any(p => p?.ItemId == 1372177), "YES on confirm view must grant the exchanged weapon");
     }
 
     [TestMethod]

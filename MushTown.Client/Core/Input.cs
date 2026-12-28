@@ -302,6 +302,31 @@ public partial class MushTownGame
             UpdateShopKeys(kb);
             kb = new KeyboardState(); // shop arrows must not move the character
         }
+        // Death popup: 30s auto-revive countdown + Space / Talk key revives immediately (blocked while typing).
+        if (_combat.Death.Dead)
+        {
+            _deathAutoReviveMs = Math.Max(0f, _deathAutoReviveMs - (float)gameTime.ElapsedGameTime.TotalMilliseconds);
+            bool keyRevive = !_hud.Input.Capture && !_chatWindow.Focused && (_hud.Input.Fresh(Keys.Space) || _hud.Input.Fresh(HotkeyAction.Talk));
+            if (_deathAutoReviveMs <= 0f || keyRevive)
+            {
+                Revive();
+                return false; // prevent same-frame Space/Talk bleed-through into TalkNearest or world actions
+            }
+        }
+        // Boss Entry / Boss Contents window keyboard controls (BossEnter takes priority over BossWindow).
+        if (!_hud.Input.Capture && !_chatWindow.Focused && !_worldMapWindow.SearchFocused && !_cashShopWindow.SearchFocused)
+        {
+            if (_bossEnterWindow.Show)
+            {
+                _bossEnterWindow.UpdateKeys(_hud.Input);
+                kb = new KeyboardState();
+            }
+            else if (_bossWindow.Show)
+            {
+                _bossWindow.UpdateKeys(_hud.Input);
+                kb = new KeyboardState();
+            }
+        }
         if (shopPopupOpen)
         {
             UpdateShopPopupKeys(kb, (float)gameTime.ElapsedGameTime.TotalMilliseconds);
@@ -317,7 +342,7 @@ public partial class MushTownGame
         // Enter starts a chat line: the input row only shows while one is typed.
         // The check sits before the chat block, so the Enter that sends a line
         // cannot open the next one.
-        if (!_showShop && !_chatWindow.Focused && !_worldMapWindow.SearchFocused && !_menuWindow.Show && !_uiScene.ModalOpen && _talkNpc == 0 && !shopPopupOpen && !quickKeyWaiting && _hud.Input.Fresh(Keys.Enter))
+        if (!_showShop && !_bossWindow.Show && !_bossEnterWindow.Show && !_chatWindow.Focused && !_worldMapWindow.SearchFocused && !_menuWindow.Show && !_uiScene.ModalOpen && _talkNpc == 0 && !shopPopupOpen && !quickKeyWaiting && _hud.Input.Fresh(Keys.Enter))
             _chatWindow.FocusInput(kb);
         if (_chatWindow.Focused)
         {
@@ -342,14 +367,30 @@ public partial class MushTownGame
             _talkNpc = 0; _talkQuest = 0; _talkReward = 0; _talkPage = 0;
             _talkHost.Enabled = false; // the one early layer write: this frame's hover and click run later and would still see the modal
         }
-        // Space is the Next key of the dialogue; holding it turns pages every
-        // 30 frames (~500ms). The Space that opens a talk cannot also flip
-        // its first page: talkSpace is read before TalkNearest runs.
+        // Space is the Next/Confirm key of NPC dialogue; holding it turns pages every 30 frames (~500ms).
         bool talkSpace = _hud.Input.Fire(Keys.Space, 30);
-        if (_talkNpc != 0 && talkSpace && TalkButtons().Contains("Next"))
+        if (_talkNpc != 0 && _craPieceId == 0 && !_hud.Input.Capture && !_chatWindow.Focused && !_worldMapWindow.SearchFocused && !_cashShopWindow.SearchFocused)
         {
-            _talkPage++;
-            _uiScene.ClearHover();
+            SyncTalkSel();
+            var options = TalkOptionActions();
+            if (options.Count > 0)
+            {
+                if (_hud.Input.Fresh(Keys.Up)) _talkSel = (_talkSel - 1 + options.Count) % options.Count;
+                else if (_hud.Input.Fresh(Keys.Down)) _talkSel = (_talkSel + 1) % options.Count;
+                else if (_hud.Input.Fresh(Keys.Space) || _hud.Input.Fresh(Keys.Enter))
+                {
+                    options[Math.Clamp(_talkSel, 0, options.Count - 1)].Run();
+                    _uiScene.ClearHover();
+                }
+            }
+            else
+            {
+                var btns = TalkButtons();
+                if (talkSpace && btns.Contains("Next")) { _talkPage++; _talkSel = 0; _uiScene.ClearHover(); }
+                else if (_hud.Input.Fresh(Keys.Space) && btns.Contains("Yes")) { TalkAction("Yes"); _uiScene.ClearHover(); }
+                else if (_hud.Input.Fresh(Keys.Space) && btns.Contains("OK")) { TalkAction("OK"); _uiScene.ClearHover(); }
+            }
+            kb = new KeyboardState(); // prevent talk arrows/Space from moving/jumping the character
         }
         f.Kb = kb;
         f.Ms = ms;

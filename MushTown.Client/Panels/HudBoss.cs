@@ -1,4 +1,5 @@
 using Microsoft.Xna.Framework;
+using Microsoft.Xna.Framework.Input;
 using MushTown.Shared;
 
 namespace MushTown.Client;
@@ -78,6 +79,38 @@ public sealed class BossWindow : UiWindow
         if (row == _sel) return;
         _sel = row;
         Dirty = true;
+    }
+
+    internal int SelectedIndex => _sel;
+
+    private void EnsureSelVisible()
+    {
+        int vis = Math.Max(1, VisibleRows);
+        if (_sel < _scroll) _scroll = _sel;
+        else if (_sel >= _scroll + vis) _scroll = _sel - vis + 1;
+        _scroll = Math.Clamp(_scroll, 0, MaxScroll(Rows.Count));
+    }
+
+    internal void UpdateKeys(InputController input)
+    {
+        var rows = Rows;
+        if (rows.Count == 0) return;
+        if (input.Fresh(Keys.Up))
+        {
+            if (_sel > 0) { _sel--; EnsureSelVisible(); Dirty = true; }
+        }
+        else if (input.Fresh(Keys.Down))
+        {
+            if (_sel < rows.Count - 1) { _sel++; EnsureSelVisible(); Dirty = true; }
+        }
+        else if (input.Fresh(Keys.Space) || input.Fresh(Keys.Enter))
+        {
+            if (Selected is { } fam && CanEnter(fam))
+            {
+                _game.EnterBossLobby(fam);
+                Hide();
+            }
+        }
     }
 
     // The entry button is live when the family has its official exit and the player is not already

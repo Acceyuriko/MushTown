@@ -820,6 +820,7 @@ public partial class MushTownGame
         var act = _hand.Click(chara, kind, id, _items, MaxHpNow(), MaxMpNow(), _timeMs, index);
         if (act == HandAct.Wore)
         {
+            SaveChara();
             if (WindowFor(HotkeyAction.Equip) is { } equipWindow) equipWindow.Dirty = true;
             PushBuild();
             PushName();
@@ -1243,15 +1244,15 @@ public partial class MushTownGame
         if (confirmView)
         {
             int noW = TalkBtnWidth("No");
-            int okW = TalkBtnWidth("OK");
+            int yesW = TalkBtnWidth("Yes");
             int noX = whiteRight - actionRight - noW;
-            int okX = noX - gap - okW;
+            int yesX = noX - gap - yesW;
 
-            var okBtn = new GameObject();
-            okBtn.Add(new Rect(new Rectangle(okX, barBtnY, okW, TalkBtnH)));
-            okBtn.Add(new Button { LegacyId = "crapiece_ok", Kind = ButtonKind.Click, OnClick = ConfirmCraPiece });
-            okBtn.Add(new TalkButton("talk_dlg_btok", "crapiece_ok", () => HoverId));
-            popup.AddChild(okBtn);
+            var yesBtn = new GameObject();
+            yesBtn.Add(new Rect(new Rectangle(yesX, barBtnY, yesW, TalkBtnH)));
+            yesBtn.Add(new Button { LegacyId = "crapiece_yes", Kind = ButtonKind.Click, OnClick = ConfirmCraPiece });
+            yesBtn.Add(new TalkButton("talk_dlg_btyes", "crapiece_yes", () => HoverId));
+            popup.AddChild(yesBtn);
 
             var noBtn = new GameObject();
             noBtn.Add(new Rect(new Rectangle(noX, barBtnY, noW, TalkBtnH)));

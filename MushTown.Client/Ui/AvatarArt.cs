@@ -151,6 +151,8 @@ public partial class MushTownGame
     {
         foreach (var part in parts)
         {
+            // Async-loaded equip actions may still be uploading for 1-2 frames in live play; --shot stays strict.
+            if (_resources.Loader != null && !_textures.ContainsKey(part.Image)) continue;
             int dx = (int)MathF.Round(part.X * scale);
             int dy = (int)MathF.Round(part.Y * scale);
             if (facingRight)

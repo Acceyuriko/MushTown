@@ -1,4 +1,5 @@
 using Microsoft.Xna.Framework;
+using Microsoft.Xna.Framework.Input;
 using MushTown.Shared;
 
 namespace MushTown.Client;
@@ -44,6 +45,29 @@ public sealed class BossEnterWindow : UiWindow
     internal List<BossDifficulty> Difficulties => Family is { } family ? MushTownGame.ImplementedDifficulties(family) : new();
 
     public override void OnShown() => _picked = 0;
+
+    internal int PickedIndex => _picked;
+
+    internal void UpdateKeys(InputController input)
+    {
+        var diffs = Difficulties;
+        if (diffs.Count == 0 || Family is not { } family) return;
+        if (input.Fresh(Keys.Up))
+        {
+            int next = Math.Min(diffs.Count - 1, _picked + 1); // row 0 is at the bottom; Up steps to higher rows
+            if (next != _picked) { _picked = next; Dirty = true; }
+        }
+        else if (input.Fresh(Keys.Down))
+        {
+            int next = Math.Max(0, _picked - 1);
+            if (next != _picked) { _picked = next; Dirty = true; }
+        }
+        else if (input.Fresh(Keys.Space) || input.Fresh(Keys.Enter))
+        {
+            if (_posedMember || (_game.PartyMembers.Length > 0 && !_game.PartyLeader)) return;
+            if (_game.EnterBossRoom(family, diffs[_picked])) Hide();
+        }
+    }
 
     private bool _posedMember;
 

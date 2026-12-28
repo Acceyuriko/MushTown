@@ -20,6 +20,10 @@ public partial class MushTownGame
     private ScrollBar? _shopBar, _shopInvBar;
     private int _shopSelId;    // selected row on the left
     private string _shopSelTab = ""; // and the bag it came from
+    private int _shopQtyReturnIdx = -1; // row index to advance from after quantity popup Enter submit
+    private bool _shopQtyReturnInv;
+    private int _shopQtyReturnKey;
+    private string _shopQtyReturnTab = "";
     private int _shopInvSelId; // selected row on the right
     private bool _shopInvFocus;
     private readonly List<(int Key, string Tab, Action Act)> _shopLeftActions = new(), _shopInvActions = new();
@@ -241,8 +245,20 @@ public partial class MushTownGame
         if (enter)
         {
             if (index < first || index >= first + ShopRowCount) return;
+            var picked = rows[index];
             rows[index].Act();
-            if (_shopQtyId != 0) _shopQtyField.Focus(kb);
+            if (_shopQtyId != 0)
+            {
+                _shopQtyReturnIdx = index;
+                _shopQtyReturnInv = inv;
+                _shopQtyReturnKey = picked.Key;
+                _shopQtyReturnTab = picked.Tab;
+                _shopQtyField.Focus(kb);
+            }
+            else if (_shopNotice == "")
+            {
+                AdvanceShopSelection(inv, index, picked.Key, picked.Tab);
+            }
             return;
         }
         if (rows.Count == 0) return;
@@ -384,8 +400,46 @@ public partial class MushTownGame
     {
         var key = _shopQtyField.Read(kb, dtMs);
         ClampQuantity();
-        if (key == FieldKey.Leave) CloseQuantityPopup();
-        else if (key == FieldKey.Submit) ConfirmQuantity();
+        if (key == FieldKey.Leave)
+        {
+            _shopQtyReturnIdx = -1;
+            CloseQuantityPopup();
+        }
+        else if (key == FieldKey.Submit)
+        {
+            int retIdx = _shopQtyReturnIdx;
+            bool retInv = _shopQtyReturnInv;
+            int retKey = _shopQtyReturnKey;
+            string retTab = _shopQtyReturnTab;
+            ConfirmQuantity();
+            if (_shopQtyId == 0 && _shopNotice == "" && retIdx >= 0)
+            {
+                _shopQtyReturnIdx = -1;
+                AdvanceShopSelection(retInv, retIdx, retKey, retTab);
+            }
+        }
+    }
+
+    // After an Enter-completed buy/sell, move selection to the next item (same index if the row was removed).
+    private void AdvanceShopSelection(bool inv, int prevIndex, int prevKey, string prevTab)
+    {
+        BuildShopScene();
+        var nextRows = inv ? _shopInvActions : _shopLeftActions;
+        if (nextRows.Count == 0)
+        {
+            SelectShopRow(0, inv, "");
+            return;
+        }
+        bool stillThere = nextRows.Any(r => inv ? r.Key == prevKey : r.Key == prevKey && r.Tab == prevTab);
+        int next = stillThere
+            ? Math.Min(prevIndex + 1, nextRows.Count - 1)
+            : Math.Clamp(prevIndex, 0, nextRows.Count - 1);
+        int first = inv ? _shopScroll.Inv(_shopInvTab) : _shopScroll.Left(_shopTab);
+        int scroll = Math.Clamp(first, next - ShopRowCount + 1, next);
+        if (inv) _shopScroll.SetInv(_shopInvTab, scroll);
+        else _shopScroll.SetLeft(_shopTab, scroll);
+        SelectShopRow(nextRows[next].Key, inv, nextRows[next].Tab);
+        BuildShopScene();
     }
 
     // The field always shows the number that will be bought or sold: at least
