@@ -101,18 +101,12 @@ public sealed class MedalWindow : UiWindow
         gridBg.Add(new Picture("ui/medal_grid.png"));
         root.AddChild(gridBg);
 
-        // Close X button.
+        // Close X button (top bar already has yellow "MEDAL" baked into medal_bg.png).
         var close = new GameObject();
         close.Add(new Rect(new Rectangle(_lay.Get("closeX", 240), _lay.Get("closeY", 6), _lay.Get("closeW", 11), _lay.Get("closeH", 11))));
         close.Add(new Button { LegacyId = "medal_close", Kind = ButtonKind.Click, OnClick = Hide });
         close.Add(new Picture("ui/hud_statx.png"));
         root.AddChild(close);
-
-        // Title label centered in top bar.
-        var title = new GameObject { NoHit = true };
-        title.Add(new Rect(new Rectangle(0, 2, Rect().Width, _lay.Get("titleH", 22))));
-        title.Add(new Text { Value = () => "MEDAL", Ink = Color.White, Line = TextLine.Middle, Align = TextAlign.Center, Font = LabelFont.Mid });
-        root.AddChild(title);
 
         if (_game.Chara is not { } chara) { Host.AddChild(root); return; }
         var medals = DisplayedMedals(chara);

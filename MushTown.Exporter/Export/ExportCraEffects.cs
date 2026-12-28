@@ -94,6 +94,7 @@ public static partial class Export
                 Console.WriteLine($"CRA status effect missing/empty: {path}");
                 return false;
             }
+            if (name == "vellum_poison") seq.OffY = 13; // WZ tile/0 origin sits 13px below solid bottom pixel (Oy - H = +13)
             WriteJson(Path.Combine(outDir, "effect", $"{name}.json"), seq);
             Console.WriteLine($"effect/{name}.json: {seq.Frames.Count} frames");
         }

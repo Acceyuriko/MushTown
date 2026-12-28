@@ -244,8 +244,8 @@ public partial class MushTownGame
         }
         if (shown.Image == "") return;
         var tex = _textures[shown.Image];
-        int drawX = flip ? SceneMath.FlipDrawX(x, -shown.Ox, tex.Width) : x - shown.Ox;
-        _spriteBatch.Draw(tex, new Vector2(drawX - _camera.X, y - shown.Oy - _camera.Y), null, Color.White, 0f, Vector2.Zero, 1f,
+        int drawX = flip ? SceneMath.FlipDrawX(x, -shown.Ox, tex.Width) + seq.OffX : x - shown.Ox + seq.OffX;
+        _spriteBatch.Draw(tex, new Vector2(drawX - _camera.X, y - shown.Oy + seq.OffY - _camera.Y), null, Color.White, 0f, Vector2.Zero, 1f,
             flip ? Microsoft.Xna.Framework.Graphics.SpriteEffects.FlipHorizontally : Microsoft.Xna.Framework.Graphics.SpriteEffects.None, 0f);
     }
 

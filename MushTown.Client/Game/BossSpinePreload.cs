@@ -111,6 +111,7 @@ internal sealed class BossSpinePreloader : Component
 public partial class MushTownGame
 {
     private readonly BossSpinePreloader _bossPreload = new();
+    private bool _preloadSteppedThisDraw;
     private int _spineRigDiskLoads;
 
     // Reuses MenuLoading's pixel-bar style (WZ has no Boss Spine preload bar art).
@@ -127,5 +128,6 @@ public partial class MushTownGame
         var text = _ui.Get($"Loading... {(int)Math.Round(progress * 100)}%");
         _spriteBatch.Draw(text, new Vector2((GameWidth - text.Width) / 2, y - text.Height - BossLoadingLayout.TextGap), Color.White);
         _spriteBatch.End();
+        _preloadSteppedThisDraw = false;
     }
 }

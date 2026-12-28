@@ -130,4 +130,30 @@ public sealed class BossPreloadCoverageTests
             while (preload.Active) preload.Step();
         }
     }
+
+    [TestMethod]
+    public void Update_DuringBossPreload_AdvancesAtMostOneStepPerDraw()
+    {
+        _ = RepoRoot();
+        UiWindow.List.Clear();
+        using var game = new MushTownGame(new ShotOptions(), false, null, quiet: true);
+        TestGame.EmptyInput(game);
+        game.RunOneFrame();
+        var screenEnum = typeof(MushTownGame).GetNestedType("Screen", BindingFlags.NonPublic)!;
+        TestGame.Set(game, "_screen", Enum.Parse(screenEnum, "Game"));
+        TestGame.Call(game, "TravelTo", CraData.PierreMap);
+
+        var preload = TestGame.Get<BossSpinePreloader>(game, "_bossPreload");
+        Assert.IsTrue(preload.Active);
+        Assert.AreEqual(0, preload.Done);
+
+        var gt = new Microsoft.Xna.Framework.GameTime(TimeSpan.FromMilliseconds(16), TimeSpan.FromMilliseconds(16));
+        for (int i = 0; i < 5; i++) TestGame.Call(game, "Update", gt);
+        Assert.AreEqual(1, preload.Done, "5 catch-up Update ticks without Draw must advance only 1 preload step");
+
+        TestGame.Call(game, "DrawBossLoading");
+        Assert.IsFalse(TestGame.Get<bool>(game, "_preloadSteppedThisDraw"), "DrawBossLoading must unlock next preload step");
+        TestGame.Call(game, "Update", gt);
+        Assert.AreEqual(2, preload.Done, "next Update after Draw advances step 2");
+    }
 }

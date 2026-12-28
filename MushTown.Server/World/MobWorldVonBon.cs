@@ -111,16 +111,22 @@ public sealed partial class MobWorld
         ClearVonBonOrbsAndShadows(vb);
         vb.PendingAttacks.Clear();
         vb.ActionBusyMs = vb.CollapseLeftMs;
-        if (_maps.IsSpawned(CraData.VonBonRealmMap))
-        {
-            var soul = PlantVonBonMob(CraData.VonBonRealmMap, CraData.VonBonSoulMob, CraData.VonBonRealmSoulX, CraData.VonBonRealmGroundY, facingRight: false);
-            vb.SoulUid = soul.Uid;
-            FightSpawn(soul, facingRight: false);
-        }
+        EnsureVonBonRealmSoul(vb);
         vb.CollapseHazardUid = SpawnHazard(vb.Map, Net.HazardGround, "vonbon_collapse", boss.X, CraData.VonBonGroundY, boss.X, 1f, vb.CollapseLeftMs);
         // Floating purple shield loop during the 22s collapse window (player chooses to enter the open portal).
         Events.Raise(new MobActionEvent(boss.Uid, "skillAfter1"));
         RaiseVonBonState(vb, roomPlayers);
+    }
+
+    // Spawns the 800M soul 8910001 inside realm 105200520 even if no player has visited the realm yet.
+    public void EnsureVonBonRealmSoul(VonBonFight vb)
+    {
+        if (!vb.CollapseActive) return;
+        if (vb.SoulUid > 0 && LiveByUid(vb.SoulUid) != null) return;
+        EnterMap(CraData.VonBonRealmMap);
+        var soul = PlantVonBonMob(CraData.VonBonRealmMap, CraData.VonBonSoulMob, CraData.VonBonRealmSoulX, CraData.VonBonRealmGroundY, facingRight: false);
+        vb.SoulUid = soul.Uid;
+        FightSpawn(soul, facingRight: false);
     }
 
     private void EndVonBonCollapse(VonBonFight vb, bool killedSoul, List<(int id, int map, float x, float y)> roomPlayers)

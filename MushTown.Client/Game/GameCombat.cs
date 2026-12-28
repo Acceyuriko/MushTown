@@ -111,8 +111,10 @@ public partial class MushTownGame
             }
         }
         _mover.X = nextX;
-        if (Math.Abs(_pullToX - _mover.X) <= 0.01f) _pullLeftMs = 0f;
-        _mover.FacingRight = dx > 0f;
+        bool isVellum = _mapSession.Id == CraData.VellumMap;
+        // On Vellum Deep Breath, keep suction alive across the full duration so walking past the mouth pulls from the other side too.
+        if (!isVellum && Math.Abs(_pullToX - _mover.X) <= 0.01f) _pullLeftMs = 0f;
+        if (!isVellum) _mover.FacingRight = dx > 0f;
     }
 
     private void ApplyFixedHurt(FixedHurtEvent e)

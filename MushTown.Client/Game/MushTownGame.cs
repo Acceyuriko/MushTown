@@ -639,7 +639,14 @@ public partial class MushTownGame : Game
 
         if (_bossPreload.Active)
         {
-            _bossPreload.Step();
+            // Advance at most one preload step per Draw cycle so MonoGame's fixed-timestep catch-up
+            // never finishes the entire bar invisibly at 0% between two draws.
+            if (!_preloadSteppedThisDraw)
+            {
+                _bossPreload.Step();
+                _preloadSteppedThisDraw = true;
+                if (!_bossPreload.Active) ResetElapsedTime();
+            }
             _loadBeat = _bossPreload.Active ? Math.Max(_loadBeat, 1) : 0;
             _npcSayLayer.Enabled = _loadBeat == 0;
             base.Update(gameTime);
@@ -995,6 +1002,7 @@ public partial class MushTownGame : Game
         // Cancel any previous preload and queue the new battle map's Spine assets
         // before RefreshLocalMobs so the local world does not sync-load them first.
         _bossPreload.Cancel();
+        _preloadSteppedThisDraw = false;
         ClearPull();
         ClearClientHazards();
         ClearUserEffects();
@@ -1006,6 +1014,7 @@ public partial class MushTownGame : Game
         _worldMapWindow.OnMapChanged(); // the pin follows the player on an open world map
         _loadBeat = LoadBeat; // real map change: black beat (same-map jumps stay instant)
         _npcSayLayer.Enabled = false; // the beat starts now: hide the bubbles before this frame draws
+        ResetElapsedTime();
     }
 
     private void SnapCamera()

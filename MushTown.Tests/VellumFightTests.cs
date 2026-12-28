@@ -189,8 +189,8 @@ public class VellumFightTests
         world.Events.Take<FixedHurtEvent>();
         world.StartVellumAttack(fight, boss, 9, players, new List<MobWorld.Move>());
         var pulls = world.Events.Take<PlayerDebuffEvent>().Where(d => d.Kind == Net.DebuffPull).ToList();
-        Assert.AreEqual(1, pulls.Count, "only player outside 635px safe zone is pulled");
-        Assert.AreEqual(2, pulls[0].Owner);
+        Assert.AreEqual(2, pulls.Count, "both sides of mouth receive bidirectional DebuffPull");
+        Assert.IsTrue(pulls.All(p => Math.Abs(p.TargetX - CraData.VellumMouthX(boss.X, boss.FacingRight)) < 0.01f));
 
         // Advance to laser hit resolution.
         world.Tick(800, players);
@@ -273,5 +273,30 @@ public class VellumFightTests
         boss.Statuses.Add(MobStatusKind.Bind, 1, 600_000);
         world.Tick(600_000, players);
         Assert.IsFalse(world.MobsOn(CraData.VellumMap).Any(m => m.Mob == CraData.VellumTailMob), "no orphan tail Grave may respawn");
+    }
+
+    [TestMethod]
+    public void DeepBreath_PullsBothSidesTowardMouth_Continuously()
+    {
+        var (world, fight, boss) = CreateVellumWorld();
+        boss.X = CraData.VellumLeftCornerX;
+        boss.FacingRight = true;
+        float expectedMouthX = CraData.VellumMouthX(boss.X, boss.FacingRight);
+        // One player in the safe zone left of the mouth, one player far right in the beam.
+        var players = new List<(int id, int map, float x, float y)>
+        {
+            (1, CraData.VellumMap, expectedMouthX - 80f, CraData.VellumGroundY),
+            (2, CraData.VellumMap, expectedMouthX + 900f, CraData.VellumGroundY),
+        };
+        world.Events.Take<PlayerDebuffEvent>();
+        world.StartVellumAttack(fight, boss, 9, players, new List<MobWorld.Move>());
+        var pulls = world.Events.Take<PlayerDebuffEvent>().Where(d => d.Kind == Net.DebuffPull).ToList();
+        Assert.AreEqual(2, pulls.Count, "both left and right sides of the mouth must receive DebuffPull");
+        Assert.IsTrue(pulls.All(d => Math.Abs(d.TargetX - expectedMouthX) < 0.01f));
+
+        // Periodic tick refreshes pull for both sides during the 4210ms loop.
+        world.Tick(500, players);
+        var refresh = world.Events.Take<PlayerDebuffEvent>().Where(d => d.Kind == Net.DebuffPull).ToList();
+        Assert.IsTrue(refresh.Count >= 2, "deep breath must refresh pull periodically across the loop");
     }
 }

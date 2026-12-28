@@ -41,7 +41,7 @@ public class StepPullTests
             var startGround = mover.Ground;
 
             game.StartPull(targetX, 5_000f);
-            for (int i = 0; i < 60; i++) game.StepPull(50f);
+            for (int i = 0; i < 80; i++) game.StepPull(50f);
 
             float moved = Math.Abs(mover.X - startX);
             Assert.IsTrue(moved > 300f, $"map {mapId}: StepPull stalled on a 90px foothold (moved only {moved:F1}px)");
@@ -84,5 +84,43 @@ public class StepPullTests
         var pierre = MakeMob(CraData.PierreRedMob, "skillAfter1");
         pierre.Update(0.15f);
         Assert.AreEqual("stand", pierre.Action, "Pierre red skillAfter1 must return to stand");
+    }
+
+    [TestMethod]
+    public void VellumDeepBreath_BidirectionalPull_KeepsActiveAndIsWalkResistible()
+    {
+        string assets = RepoAssetsDir();
+        var mapData = JsonSerializer.Deserialize<MapData>(File.ReadAllText(Path.Combine(assets, "maps", "105200810.json")))!;
+        using var game = TestGame.Loaded("vellum-bidir-pull.png", new CharaSlot { Level = 200 });
+        var mapSession = TestGame.Get<MapSession>(game, "_mapSession");
+        mapSession.StandUp(CraData.VellumMap, mapData);
+        var mover = TestGame.Get<PlayerMover>(game, "_mover");
+        float mouthX = -500f;
+        mover.X = mouthX;
+        mover.Y = CraData.VellumGroundY;
+        mover.Ground = SceneMath.GroundBelow(mapSession.Map.Footholds, (int)mouthX, CraData.VellumGroundY - 2);
+
+        // Reaching mouthX must NOT cancel _pullLeftMs on Vellum's map.
+        game.StartPull(mouthX, 4_000f);
+        game.StepPull(100f);
+        Assert.IsTrue(game.Pulling, "Vellum pull must remain active at mouth X");
+        Assert.AreEqual(mouthX, mover.X, 0.5f);
+
+        // Walk past mouth to the left -> pulled right back toward mouth.
+        mover.X = mouthX - 150f;
+        game.StepPull(500f);
+        Assert.IsTrue(mover.X > mouthX - 150f && mover.X <= mouthX, $"left of mouth must pull right (x={mover.X})");
+
+        // Walk past mouth to the right -> pulled left back toward mouth.
+        mover.X = mouthX + 150f;
+        game.StepPull(500f);
+        Assert.IsTrue(mover.X < mouthX + 150f && mover.X >= mouthX, $"right of mouth must pull left (x={mover.X})");
+
+        // CannotAct must be false during Vellum pull so walking away fights the wind.
+        bool cannotAct = (bool)typeof(MushTownGame)
+            .GetProperty("CannotAct", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)!
+            .GetValue(game)!;
+        Assert.IsFalse(cannotAct, "Vellum wind pull must allow walking resistance");
+        Assert.IsTrue(CraData.VellumDeepBreathPullSpeedPxPerSec < 140f, "pull speed must be weaker than base walk speed (140 px/s)");
     }
 }

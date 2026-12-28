@@ -296,15 +296,15 @@ public sealed partial class MobWorld
                 PlayAreaWarning(boss.Uid, actionName, ax, CraData.VellumGroundY);
         }
 
-        // Apply WZ 186/6 pull during Deep Breath windup (attack9, idx 8) and full 4210ms laser loop (attack10, idx 9).
+        // Apply bidirectional resistible suction centered at Vellum's mouth X during windup (attack9) and full 4210ms laser loop (attack10).
         if (attackIndex is 8 or 9)
         {
             int pullMs = attackIndex == 9 ? CraData.VellumDeepBreathRepeatMs : lockMs + 400;
+            float mouthX = CraData.VellumMouthX(boss.X, boss.FacingRight);
             foreach (var p in here)
             {
                 if (Players.IsDead(p.id) || Players.IsInvincible(p.id)) continue;
-                if (InVellumBeamPullRange(boss.X, boss.FacingRight, p.x, p.y))
-                    Events.Raise(new PlayerDebuffEvent(v.Map, Net.DebuffPull, 0, pullMs, boss.X, Owner: p.id));
+                Events.Raise(new PlayerDebuffEvent(v.Map, Net.DebuffPull, 0, pullMs, mouthX, Owner: p.id));
             }
         }
 
@@ -412,12 +412,15 @@ public sealed partial class MobWorld
             return;
         }
 
-        // Deep breath laser (attack10 & attack11): lethal 99,999,999 flat dmg outside 635px safe zone under Vellum.
+        // Deep breath laser (attack10 & attack11): refresh bidirectional suction toward mouth + lethal dmg outside 635px safe zone under Vellum.
         if (p.IsDeepBreath)
         {
+            float mouthX = CraData.VellumMouthX(p.X, p.FacingRight);
             foreach (var pl in here)
             {
                 if (Players.IsDead(pl.id) || Players.IsInvincible(pl.id)) continue;
+                if (p.AttackIndex == 9)
+                    Events.Raise(new PlayerDebuffEvent(v.Map, Net.DebuffPull, 0, 700, mouthX, Owner: pl.id));
                 if (InVellumBeamSafeZone(p.X, pl.x)) continue;
                 if (InVellumBeamPullRange(p.X, p.FacingRight, pl.x, pl.y))
                     Events.Raise(new FixedHurtEvent(v.Map, 0, Owner: pl.id, FlatDamage: CraData.VellumDeepBreathDamage));

@@ -223,8 +223,11 @@ public static class CraData
     public const int VellumPoisonDamage = 8_000;               // WZ 131/17 x=8000
     public const int VellumDeepBreathPullMs = 5_500;           // covers attack9 (1260ms) + attack10 repeatFrameTime (4210ms)
     public const int VellumDeepBreathRepeatMs = 4_210;         // WZ 8930000.img/attack10/repeatFrameTime = 4210
-    // 未核实: WZ 186/6 forcex=2000 无像素速度单位换算表，按深呼吸强拉体感暂定 900 px/s（远强于 Gollux 吸气 220 px/s）。
-    public const float VellumDeepBreathPullSpeedPxPerSec = 900f;
+    // 未核实: WZ 186/6 forcex=2000 无像素速度单位换算表，改为可走路对抗的风力 100 px/s（基础步速 140 px/s -> 反向净 +40 px/s 可逃开）。
+    public const float VellumDeepBreathPullSpeedPxPerSec = 100f;
+    // 未核实: WZ 8930000 attack10 嘴部相对脚底 X 偏移（朝右 +120px，朝左 -120px）。
+    public const int VellumMouthOffsetX = 120;
+    public static float VellumMouthX(float bossX, bool facingRight) => bossX + (facingRight ? VellumMouthOffsetX : -VellumMouthOffsetX);
     public const int VellumDeepBreathSafeX = 635;              // WZ attack10 rb.x=-635 (symmetric when facing right)
     public const int VellumDeepBreathDamage = 99_999_999;      // WZ 186/5 x=99999999
     public const int VellumTailLockMs = 4_080;                 // 8930001 attack1 (41f)

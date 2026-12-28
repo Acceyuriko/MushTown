@@ -594,6 +594,8 @@ public sealed partial class GameServer : IDisposable
             var world = client.World;
             world.EnterMap(map);
             var room = world.JoinRoom(map, id); // open/join boss room before MobsOn so the first entrant immediately receives spawned bosses (e.g. 8850011)
+            if (map == CraData.VonBonRealmMap && world.VonBonFightOf(CraData.VonBonMap) is { CollapseActive: true, SoulUid: 0 } activeVb)
+                world.EnsureVonBonRealmSoul(activeVb);
             foreach (var s in world.MobsOn(map))
                 Send(client, MobSpawnFrame(s));
             foreach (var d in world.DropsOn(map))

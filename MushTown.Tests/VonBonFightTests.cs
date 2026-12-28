@@ -418,4 +418,34 @@ public class VonBonFightTests
         var clocks = w2.Events.Take<HazardSpawnEvent>().Where(e => e.Kind == Net.HazardAtom).ToList();
         Assert.IsTrue(clocks.Count is >= CraData.VonBonClockWaveMin and <= CraData.VonBonClockWaveMax, $"expected 2..3 clocks per wave, got {clocks.Count}");
     }
+
+    [TestMethod]
+    public void Collapse_WithoutPreEnteringRealm_SpawnsSoul8910001_AndKillStunsBoss()
+    {
+        string assets = RepoAssetsDir();
+        var world = new MobWorld(assets);
+        world.EnterMap(CraData.VonBonMap);
+        // Deliberately DO NOT call world.EnterMap(CraData.VonBonRealmMap)!
+        world.JoinRoom(CraData.VonBonMap, 1);
+        var fight = world.StartVonBonFight(CraData.VonBonMap);
+        var boss = world.Lives.First(m => m.Uid == fight.BossUid);
+        boss.Hp = 35_000_000_000L;
+        fight.ActionBusyMs = 0;
+        fight.CollapseCdMs = 0;
+
+        var players = new List<(int id, int map, float x, float y)> { (1, CraData.VonBonMap, -300f, CraData.VonBonGroundY) };
+        world.Tick(100, players);
+        Assert.IsTrue(fight.CollapseActive);
+        Assert.IsTrue(fight.SoulUid > 0, "collapse must spawn 8910001 even when realm map was never entered");
+        Assert.IsTrue(world.MobsOn(CraData.VonBonRealmMap).Any(m => m.Mob == CraData.VonBonSoulMob));
+
+        var soul = world.FindMob(fight.SoulUid)!;
+        soul.Hp = 1;
+        var realmPlayers = new List<(int id, int map, float x, float y)> { (1, CraData.VonBonRealmMap, soul.X, CraData.VonBonRealmGroundY) };
+        world.Events.Take<BossLeaveEvent>();
+        world.Strike(CraData.VonBonRealmMap, soul.X, soul.Y, true, new Random(1), Progression.Beginner with { Level = 200, WeaponAtk = 10_000 }, attacker: 1);
+        Assert.IsFalse(fight.CollapseActive);
+        Assert.IsTrue(fight.VulnerableLeftMs > 0);
+        Assert.IsTrue(world.Events.Take<BossLeaveEvent>().Any(e => e.Map == CraData.VonBonRealmMap && e.TargetMap == CraData.VonBonMap));
+    }
 }
