@@ -2,5 +2,23 @@
   "MobId": 9450022,
   "MesoMin": 0,
   "MesoMax": 0,
-  "Items": []
+  "Items": [
+    { "Item": 2022176, "Chance": 1, "Count": 35 },
+    { "Item": 2433103, "Chance": 1, "Count": 1 },
+    { "Item": 2630594, "Chance": 1, "Count": 1, "Times": 5, "TimesMax": 8 },
+    { "Item": 4001832, "Chance": 1, "Count": 160 },
+    { "Item": 4001928, "Chance": 1, "Count": 1, "SplitPrice": 81000000 },
+    { "Item": 2710029, "Chance": 0.5, "Count": 1, "Times": 1, "TimesMax": 3 },
+    { "Item": 2710030, "Chance": 0.5, "Count": 1, "Times": 1, "TimesMax": 3 },
+    { "Item": 2049401, "Chance": 0.3, "Count": 1 },
+    { "Item": 4021031, "Chance": 0.3, "Count": 1 },
+    { "Item": 2049400, "Chance": 0.1, "Count": 1 },
+    { "Item": 2590006, "Chance": 0.1, "Count": 1 },
+    { "Item": 2710028, "Chance": 0.1, "Count": 1 },
+    { "Item": 1113155, "Chance": 0.05, "Count": 1 },
+    { "Item": 1132275, "Chance": 0.05, "Count": 1 },
+    { "Item": 1152171, "Chance": 0.05, "Count": 1 },
+    { "Item": 2870761, "Chance": 0.01, "Count": 1 },
+    { "Item": 3010864, "Chance": 0.01, "Count": 1 }
+  ]
 }

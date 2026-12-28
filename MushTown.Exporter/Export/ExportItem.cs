@@ -103,6 +103,13 @@ public static partial class Export
         new GearRow(@"Accessory\01152110.img", null, false),
         new GearRow(@"Weapon\01372084.img", BeginnerSword, true),
         new GearRow(@"Weapon\01382104.img", BeginnerSword, true),
+        // Princess No Sengoku Treasure Set 473 (no price node in WZ 271) + Lv140 Magician secondaries (icon-only).
+        new GearRow(@"Ring\01113155.img", null, false, noPriceNode: true),
+        new GearRow(@"Accessory\01132275.img", null, false, noPriceNode: true),
+        new GearRow(@"Accessory\01152171.img", null, false, noPriceNode: true),
+        new GearRow(@"Weapon\01352236.img", null, false),
+        new GearRow(@"Weapon\01352246.img", null, false),
+        new GearRow(@"Weapon\01352256.img", null, false),
         new GearRow(@"Cap\01003715.img", null, false),
         new GearRow(@"Cap\01003716.img", null, false),
         new GearRow(@"Cap\01003717.img", null, false),
@@ -1848,6 +1855,76 @@ public static partial class Export
             WriteJson(Path.Combine(outDir, "item", $"{id}.json"), data);
         }
         Console.WriteLine($"Cygnus etc: {string.Join(" ", CygnusData.DropEtcIds)}");
+        return true;
+    }
+
+    // Exports Princess No Sengoku Treasure Set 473 gear, Lv140 Magician secondaries, drops, and Captivating Fragment 2630594 (PNO-5).
+    private static bool ExportPrincessNoItems(WzRoot baseRoot, WzRoot str, string outDir, HashSet<string> saved)
+    {
+        var chara = WzRoot.LoadCategory(ExporterPaths.DataDir, "Character");
+        var item = WzRoot.LoadCategory(ExporterPaths.DataDir, "Item");
+        var effect = WzRoot.LoadCategory(ExporterPaths.DataDir, "Effect");
+        var onlyEquips = new HashSet<int>(PrincessNoData.EquipIds);
+        var equips = ReadEquips(chara, str, baseRoot, effect, onlyEquips);
+        if (equips == null) return false;
+        if (!WriteEquips(equips, chara, outDir, saved)) return false;
+        return ExportPrincessNoConsumables(item, str, outDir);
+    }
+
+    private static bool ExportPrincessNoConsumables(WzRoot item, WzRoot str, string outDir)
+    {
+        foreach (int id in PrincessNoData.DropConsumeIds)
+        {
+            string key = id.ToString("D8");
+            string path = $"Consume/{key[..4]}.img/{key}";
+            var info = item.Find($"{path}/info");
+            string name = str.Find($@"Consume.img\{id}\name")?.GetValueEx<string>("") ?? "";
+            string desc = CleanDesc(str.Find($@"Consume.img\{id}\desc")?.GetValueEx<string>("") ?? "", "");
+            int iconW = info == null ? 0 : UiPng.Width(item, "Item", $"{path}/info/icon");
+            if (name == "" || iconW <= 0)
+            {
+                Console.WriteLine($"Princess No consume {id} has no name or no icon width");
+                return false;
+            }
+            var data = new ItemData
+            {
+                ItemId = id,
+                Name = name,
+                Image = $"item/{id}.png",
+                Desc = desc,
+                IconW = iconW,
+            };
+            if (!UiPng.Save(item, "Item", $"{path}/info/icon", Path.Combine(outDir, data.Image)))
+                return false;
+            WriteJson(Path.Combine(outDir, "item", $"{id}.json"), data);
+        }
+        Console.WriteLine($"Princess No consume: {string.Join(" ", PrincessNoData.DropConsumeIds)}");
+        foreach (int id in PrincessNoData.DropEtcIds)
+        {
+            string key = id.ToString("D8");
+            string path = $"Etc/{key[..4]}.img/{key}";
+            var info = item.Find($"{path}/info");
+            string name = str.Find($@"Etc.img\Etc\{id}\name")?.GetValueEx<string>("") ?? "";
+            string desc = CleanDesc(str.Find($@"Etc.img\Etc\{id}\desc")?.GetValueEx<string>("") ?? "", "");
+            int iconW = info == null ? 0 : UiPng.Width(item, "Item", $"{path}/info/icon");
+            if (name == "" || iconW <= 0)
+            {
+                Console.WriteLine($"Princess No etc {id} has no name or no icon width");
+                return false;
+            }
+            var data = new ItemData
+            {
+                ItemId = id,
+                Name = name,
+                Image = $"item/{id}.png",
+                Desc = desc,
+                IconW = iconW,
+            };
+            if (!UiPng.Save(item, "Item", $"{path}/info/icon", Path.Combine(outDir, data.Image)))
+                return false;
+            WriteJson(Path.Combine(outDir, "item", $"{id}.json"), data);
+        }
+        Console.WriteLine($"Princess No etc: {string.Join(" ", PrincessNoData.DropEtcIds)}");
         return true;
     }
 

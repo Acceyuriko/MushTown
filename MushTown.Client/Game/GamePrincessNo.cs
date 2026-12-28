@@ -251,4 +251,54 @@ public partial class MushTownGame
         }
         SnapCamera();
     }
+
+    // --shot pose helper for PNO-5 verification screenshots (logs/pno-5/).
+    private void PosePrincessNoP5Shot()
+    {
+        if (_shot.Path == null) return;
+        string name = Path.GetFileNameWithoutExtension(_shot.Path);
+        if (!name.StartsWith("pno5-", StringComparison.Ordinal)) return;
+        if (_save?.Slots[_slot] is not { } chara) return;
+        Inventory.Ensure(chara);
+        chara.Job = StatTables.FirePoisonMage;
+
+        if (name == "pno5-piece-list")
+        {
+            Inventory.Add(chara, "use", PrincessNoData.PieceCaptivating, 15);
+            _showInv = true;
+            _invTab = 1;
+            OpenCraPiece(PrincessNoData.PieceCaptivating);
+        }
+        else if (name == "pno5-piece-confirm")
+        {
+            Inventory.Add(chara, "use", PrincessNoData.PieceCaptivating, 15);
+            _showInv = true;
+            _invTab = 1;
+            OpenCraPiece(PrincessNoData.PieceCaptivating);
+            PickCraPiece(PrincessNoData.SecondaryMageRewards[0]);
+        }
+        else if (name == "pno5-set473")
+        {
+            chara.Gear ??= new List<EquipPiece>();
+            chara.Gear.RemoveAll(p => _items.TryGetValue(p.ItemId, out var d) && d.Slot is "Ri" or "Be" or "Sh");
+            foreach (int id in PrincessNoData.SengokuEquipIds)
+                chara.Gear.Add(chara.NewPiece(id, _items, new Random(42)));
+            RefreshStats();
+            _showInv = true;
+            _invTab = 0;
+            Inventory.Add(chara, "use", PrincessNoData.PieceCaptivating, 15);
+            CraData.TryExchangePiece(chara, PrincessNoData.PieceCaptivating, PrincessNoData.SecondaryMageRewards[0], _items, new Random(42), out _);
+            InvPlaceFirst();
+            // Add a spare Kanna's Treasure to bag and hover it to display the full 3/3 Sengoku Treasure Set 473 tooltip.
+            Inventory.AddPiece(chara, chara.NewPiece(PrincessNoData.KannaRingId, _items, new Random(43)));
+            int cell = chara.GearBag!.FindIndex(p => p?.ItemId == PrincessNoData.KannaRingId);
+            if (cell >= 0)
+            {
+                var rc = InvCell(cell);
+                _shot.Hover = (_invPos.X + _invLay.Get("gridX", 28) + rc.X + 12,
+                               _invPos.Y + _invLay.Get("gridY", 101) + rc.Y + 12);
+            }
+        }
+        SnapCamera();
+    }
 }

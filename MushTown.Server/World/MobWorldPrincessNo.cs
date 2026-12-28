@@ -832,6 +832,8 @@ public sealed partial class MobWorld
 
             case PrincessNoFight.PendingKind.SakuraEnd:
                 {
+                    if (f.SakuraScreenHazardUid != 0)
+                        f.ActiveHazardUids.Remove(f.SakuraScreenHazardUid);
                     f.SakuraLeftMs = 0;
                     f.SakuraScreenHazardUid = 0;
                     boss.FixedDamage = 0;

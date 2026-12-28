@@ -28,6 +28,21 @@ public static class PrincessNoData
 
     public const int ChairId = 3010864;                // Princess No Chair
 
+    // PNO-5: drops, 15-piece secondary exchange, Sengoku Treasure Set (473), Heroic crystal pricing.
+    public const int PieceCaptivating = 2630594;       // 15x -> Lv140 Magician secondary (1352236/246/256)
+    public const int PieceCost = 15;
+    public const long CrystalPrice = 81_000_000L;      // GMS v273 Heroic Normal Princess No (16.2M x 5)
+    public const int SengokuSetId = 473;               // Sengoku Treasure Set (2/3 pc: Damage +3% / +6% = +9%)
+    public const int KannaRingId = 1113155;            // Kanna's Treasure (Ring)
+    public const int AyameBeltId = 1132275;            // Ayame's Treasure (Belt)
+    public const int HayatoShoulderId = 1152171;       // Hayato's Treasure (Shoulder)
+    public static readonly int[] SecondaryMageRewards = { 1352236, 1352246, 1352256 };
+    public static readonly int[] SengokuEquipIds = { KannaRingId, AyameBeltId, HayatoShoulderId };
+    public static readonly int[] EquipIds = { KannaRingId, AyameBeltId, HayatoShoulderId, 1352236, 1352246, 1352256 };
+    public static readonly int[] DropConsumeIds = { 2022176, PieceCaptivating, 2710029, 2710030, 2049401, 2049400, 2590006, 2710028, 2870761 };
+    public static readonly int[] DropEtcIds = { 4001832 }; // 4001928 & 4021031 already exported elsewhere
+    public static bool IsPiece(int itemId) => itemId == PieceCaptivating;
+
     public const int WaitingTimeLimitMs = 10 * 60 * 1000; // 10 min waiting room countdown (does not eat fight time)
     public const int TimeLimitMs = 30 * 60 * 1000;        // 30 min battle countdown (Wiki)
     public const int MaxDeaths = 5;                       // 5 death counts (Wiki)

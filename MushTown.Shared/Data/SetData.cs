@@ -84,6 +84,7 @@ public static class SetRules
             "incMMPr" => new[] { Rec(StatKey.MAX_MP, StatValueType.PERCENT, v) },
             "nbdR" => new[] { Rec(StatKey.NORMAL_PCT, StatValueType.FLAT, v) },
             "bdR" => new[] { Rec(StatKey.BOSS_PCT, StatValueType.FLAT, v) },
+            "incDAMr" => new[] { Rec(StatKey.DAMAGE_PCT, StatValueType.FLAT, v) }, // plain "Damage" (not Final Damage) goes into DAMAGE_PCT additive bucket
             "ignoreTargetDEF" => new[] { Rec(StatKey.IED_PCT, StatValueType.MULTIPLIER, 1.0 - v / 100.0) },
             "incAsrR" => new[] { Rec(StatKey.STATUS_RESISTANCE, StatValueType.FLAT, v) },
             "incMDD" or "incACC" or "incEVA" or "text" => Array.Empty<StatModifier>(),
@@ -117,6 +118,7 @@ public static class SetRules
         ["incMMPr"] = ("Max MP", true, false),
         ["nbdR"] = ("Damage vs. Normal Monsters", true, true),
         ["bdR"] = ("Boss Damage", true, true),
+        ["incDAMr"] = ("Damage", true, true),
         ["ignoreTargetDEF"] = ("Ignore Enemy Defense", true, true),
         ["incAsrR"] = ("Abnormal Status Resistance", false, true),
         ["text"] = ("", false, false),

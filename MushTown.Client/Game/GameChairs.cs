@@ -162,6 +162,7 @@ public partial class MushTownGame
             "chair-vellum" => 3010515,
             "chair-queen" => 3010514,
             "chair-blue" => 3010000,
+            "pno5-chair" => PrincessNoData.ChairId,
             _ => 0,
         };
         if (chairId == 0 || !_chairs.ContainsKey(chairId)) return;

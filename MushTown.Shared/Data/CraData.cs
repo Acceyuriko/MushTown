@@ -274,13 +274,14 @@ public static class CraData
     public static readonly int[] PieceIds = { PieceTime, PieceMockery, PieceAnguish, PieceDestruction };
 
     public static bool IsPiece(int itemId) =>
-        itemId is PieceTime or PieceMockery or PieceAnguish or PieceDestruction || CygnusData.IsPiece(itemId);
+        itemId is PieceTime or PieceMockery or PieceAnguish or PieceDestruction || CygnusData.IsPiece(itemId) || PrincessNoData.IsPiece(itemId);
 
     public static int PieceCost(int pieceId) => pieceId switch
     {
         PieceDestruction => 15,
         CygnusData.PieceRuin => CygnusData.PieceRuinCost,
         CygnusData.PieceDarkness => CygnusData.PieceDarknessCost,
+        PrincessNoData.PieceCaptivating => PrincessNoData.PieceCost,
         _ => 5,
     };
 
@@ -297,6 +298,7 @@ public static class CraData
             PieceDestruction => new[] { 1372177, 1382208 },
             CygnusData.PieceDarkness => CygnusData.DarknessArmorRewards,
             CygnusData.PieceRuin => CygnusData.RuinWeaponRewards,
+            PrincessNoData.PieceCaptivating => PrincessNoData.SecondaryMageRewards,
             _ => Array.Empty<int>(),
         };
     }

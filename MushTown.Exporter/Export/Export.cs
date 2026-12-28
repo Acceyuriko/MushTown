@@ -129,6 +129,7 @@ public static partial class Export
         var ui = WzRoot.LoadCategory(ExporterPaths.DataDir, "UI");
         var etc = WzRoot.LoadCategory(ExporterPaths.DataDir, "Etc");
         var item = WzRoot.LoadCategory(ExporterPaths.DataDir, "Item");
+        var chara = WzRoot.LoadCategory(ExporterPaths.DataDir, "Character");
         var saved = new HashSet<string>();
         var maps = new Dictionary<int, MapData>();
         foreach (int mapId in PrincessNoData.AllMaps)
@@ -150,6 +151,8 @@ public static partial class Export
         foreach (int mobId in PrincessNoMobIds)
             if (!ExportMob(baseRoot, str, mobId, outDir, saved, includeMeta: true, ui: ui)) return false;
         return ExportPrincessNoData(baseRoot, etc, outDir, saved)
+            && ExportPrincessNoItems(baseRoot, str, outDir, saved)
+            && ExportSets(etc, item, str, chara, outDir)
             && ExportChairs(baseRoot, item, str, outDir, saved)
             && ExportBossUi(ui, etc, str, outDir)
             && ExportBossParty(etc, ui, str, outDir, MapIds);
@@ -452,7 +455,7 @@ public static partial class Export
             Environment.ExitCode = 1;
             return;
         }
-        if (!ExportPotions(item, str, outDir) || !ExportEtcItems(item, str, outDir) || !ExportVStones(etc, item, str, outDir) || !ExportHonorMedals(item, str, outDir) || !ExportCraPieces(item, str, outDir) || !ExportCygnusPieces(item, str, outDir) || !ExportChairs(baseRoot, item, str, outDir, saved) || !ExportMesoIcons(item, outDir) || !ExportSymbols(chara, str, outDir))
+        if (!ExportPotions(item, str, outDir) || !ExportEtcItems(item, str, outDir) || !ExportVStones(etc, item, str, outDir) || !ExportHonorMedals(item, str, outDir) || !ExportCraPieces(item, str, outDir) || !ExportCygnusPieces(item, str, outDir) || !ExportPrincessNoConsumables(item, str, outDir) || !ExportChairs(baseRoot, item, str, outDir, saved) || !ExportMesoIcons(item, outDir) || !ExportSymbols(chara, str, outDir))
         {
             Environment.ExitCode = 1;
             return;
