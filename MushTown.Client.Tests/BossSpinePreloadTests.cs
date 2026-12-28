@@ -59,7 +59,7 @@ public sealed class BossSpinePreloadTests
         var rigs = TestGame.Get<Dictionary<string, BossSpineRig>>(game, "_mobSpines");
         Assert.IsTrue(preload.Active);
         Assert.AreEqual(0, preload.Done);
-        Assert.AreEqual(32, preload.Total);
+        Assert.AreEqual(33, preload.Total); // 32 Spine/arm/ground/mob/flash steps + 1 effect sheets step
         var textures = TestGame.Get<TextureResources>(game, "_resources").Textures;
         var ground = preload.Plan!.GroundImages;
         Assert.IsFalse(ground.Any(textures.ContainsKey), "no ground picture is read before the black beat");
@@ -70,11 +70,11 @@ public sealed class BossSpinePreloadTests
         var mobData = TestGame.Get<Dictionary<int, MobData>>(game, "_mobData");
         var planted = preload.Plan.FightMobs;
         Assert.IsFalse(planted.Any(mobData.ContainsKey), "no fight mob is read before the black beat");
-        for (int i = 1; i <= 32; i++)
+        for (int i = 1; i <= 33; i++)
         {
             Assert.IsTrue(preload.Step());
             Assert.AreEqual(i, preload.Done);
-            Assert.AreEqual((float)i / 32f, preload.Progress, 1e-4f);
+            Assert.AreEqual((float)i / 33f, preload.Progress, 1e-4f);
             Assert.IsTrue(preload.Active, "100% frame stays active for one draw");
         }
         Assert.IsFalse(preload.Step());

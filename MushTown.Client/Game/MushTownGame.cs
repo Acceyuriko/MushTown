@@ -353,7 +353,7 @@ public partial class MushTownGame : Game
                     if (!_bossPreload.Active)
                     {
                         _loadBeat = 0;
-                        throw new InvalidDataException($"--bosspreload needs a Boss battle map with a Spine boss (map {_shot.Travel} has none)");
+                        throw new InvalidDataException($"--bosspreload needs a Boss battle map with a preload manifest (map {_shot.Travel} has none)");
                     }
                     _bossPreload.Advance(_shot.BossPreload);
                 }
@@ -972,7 +972,6 @@ public partial class MushTownGame : Game
         _bossReadySentMap = 0;
         _mapFrameDrawn = false;
         SyncPortalPredicates(mapId);
-        if (CygnusData.IsBattleOrBanishMap(mapId)) PreloadCygnusEffects(); // live preload (no lazy load-on-draw)
         RememberBossTrip(mapId); // before the data swaps: it reads the map the player came from
         if (_mapSession.Id == CraData.PierreMap && mapId != CraData.PierreMap) _combat.Fighter.ClearPierreHat();
         if (CygnusData.IsBattleOrBanishMap(_mapSession.Id) && !CygnusData.IsBattleOrBanishMap(mapId))
@@ -1000,12 +999,8 @@ public partial class MushTownGame : Game
         ClearClientHazards();
         ClearUserEffects();
         _golluxBombLeftMs = 0f;
-        if (mapId is GolluxData.HeartMap or GolluxData.HeadMap)
-        {
-            if (!HasGolluxPreloaded()) BeginGolluxPreload();
-        }
-        else if (IsBossBattleMap(mapId) && _mapSession.Map.Info.BossMobId > 0 && !CraData.IsCraMap(mapId) && !CygnusData.IsCygnusMap(mapId))
-            BeginBossSpinePreload(_mapSession.Map.Info.BossMobId);
+        if (BossPreloadCatalog.ForMap(mapId) is { } manifest && !HasBossPreloaded(manifest))
+            BeginBossPreload(manifest);
         if (_mapSession.Local != null) RefreshLocalMobs(); // the local world re-lists the new map
         else { ClearMobs(); ClearDrops(); DropNumbers(); DropFx(); } // net: the server re-pushes them
         _worldMapWindow.OnMapChanged(); // the pin follows the player on an open world map

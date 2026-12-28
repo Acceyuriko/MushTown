@@ -30,7 +30,6 @@ public partial class MushTownGame
     private readonly List<ClientHazard> _clientHazards = new();
     private readonly Dictionary<string, DebuffEffectData> _debuffArt = new();
     private readonly Dictionary<string, ObtacleAtomData> _atomArt = new();
-    private readonly Dictionary<string, UiFramesData> _craStatusArt = new();
 
     private byte OwnStateExtra => (byte)(
         (_combat.Fighter.Sealed ? Net.StateSeal : 0) |
@@ -219,14 +218,7 @@ public partial class MushTownGame
         return _atomArt[key] = art;
     }
 
-    private UiFramesData LoadCraStatusArt(string key)
-    {
-        if (_craStatusArt.TryGetValue(key, out var art)) return art;
-        art = LoadJson<UiFramesData>(Path.Combine(_assetsDir, "effect", $"{key}.json"));
-        foreach (var f in art.Frames)
-            if (f.Image != "") LoadTexture(f.Image);
-        return _craStatusArt[key] = art;
-    }
+    private UiFramesData LoadCraStatusArt(string key) => LoadEffectSheet(key).Raw;
 
     private int HazardEndMs(ClientHazard h)
     {
@@ -352,12 +344,6 @@ public partial class MushTownGame
             int hatUp = _buffLay.Get("pierreHatUp", 52);
             DrawFrameAt(LoadCraStatusArt(hatKey), centerX, feetY - hatUp, 0);
         }
-    }
-
-    private void PreloadCygnusEffects()
-    {
-        foreach (string key in new[] { "cygnus_ball", "cygnus_fire", "cygnus_tornado", "cygnus_zombie", "cygnus_pig_stand", "cygnus_pig_walk", "cygnus_pig_jump", "cygnus_shield", "gollux_reflect" })
-            LoadCraStatusArt(key);
     }
 
     private void TornadoHurts()

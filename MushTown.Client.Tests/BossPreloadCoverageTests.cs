@@ -1,0 +1,133 @@
+using System.Reflection;
+using MushTown.Client;
+using MushTown.Shared;
+
+namespace MushTown.Client.Tests;
+
+[TestClass]
+public sealed class BossPreloadCoverageTests
+{
+    private static string RepoRoot()
+    {
+        for (var d = new DirectoryInfo(AppContext.BaseDirectory); d != null; d = d.Parent)
+            if (Directory.Exists(Path.Combine(d.FullName, "assets")) && File.Exists(Path.Combine(d.FullName, "MushTown.sln")))
+                return d.FullName;
+        Assert.Inconclusive("repo root not found");
+        return "";
+    }
+
+    [TestMethod]
+    public void Catalog_CoversAllImplementedBossesAndSubMaps_AndAllAssetsExist()
+    {
+        string assets = Path.Combine(RepoRoot(), "assets");
+        CollectionAssert.AreEquivalent(
+            new[] { "zakum", "gollux", "pierre", "vonbon", "queen", "vellum", "cygnus" },
+            BossPreloadCatalog.All.Select(m => m.Key).ToArray());
+
+        // Every ImplementedBoss battle map must map to a manifest.
+        var implementedField = typeof(MushTownGame).GetField("ImplementedBoss", BindingFlags.NonPublic | BindingFlags.Static)!;
+        var implemented = ((ValueTuple<int, int, int>[])implementedField.GetValue(null)!);
+        foreach (var (_, _, battleMap) in implemented)
+            Assert.IsNotNull(BossPreloadCatalog.ForMap(battleMap), $"ImplementedBoss map {battleMap} missing BossPreloadManifest");
+
+        // Dual-map Bosses must share the exact same manifest instance.
+        Assert.AreSame(BossPreloadCatalog.ForMap(GolluxData.HeartMap), BossPreloadCatalog.ForMap(GolluxData.HeadMap));
+        Assert.AreSame(BossPreloadCatalog.ForMap(CraData.VonBonMap), BossPreloadCatalog.ForMap(CraData.VonBonRealmMap));
+        Assert.AreSame(BossPreloadCatalog.ForMap(CygnusData.BattleMap), BossPreloadCatalog.ForMap(CygnusData.BanishMap));
+        Assert.IsNull(BossPreloadCatalog.ForMap(GolluxData.RewardMap), "reward map must not register a battle preload manifest");
+
+        // Mob coverage invariants.
+        var craMobs = new[] { BossPreloadCatalog.Pierre, BossPreloadCatalog.VonBon, BossPreloadCatalog.Queen, BossPreloadCatalog.Vellum }
+            .SelectMany(m => m.MobIds).ToHashSet();
+        CollectionAssert.IsSubsetOf(CraData.MobIds, craMobs.ToArray());
+        CollectionAssert.IsSubsetOf(CygnusData.MobIds, BossPreloadCatalog.Cygnus.MobIds);
+        CollectionAssert.IsSubsetOf(
+            new[] { 9390600, 9390601, 9390602, 9390620, 9390621, 9390622, 9390623 },
+            BossPreloadCatalog.Gollux.MobIds);
+
+        // Every referenced asset file must exist on disk.
+        foreach (var m in BossPreloadCatalog.All)
+        {
+            foreach (int id in m.MobIds)
+                Assert.IsTrue(File.Exists(Path.Combine(assets, "mob", $"{id}.json")), $"{m.Key}: missing mob/{id}.json");
+            foreach (string key in m.EffectSheets.Concat(m.DebuffEffects).Concat(m.AtomEffects))
+                Assert.IsTrue(File.Exists(Path.Combine(assets, "effect", $"{key}.json")), $"{m.Key}: missing effect/{key}.json");
+        }
+    }
+
+    [TestMethod]
+    public void EnterMap_HasNoPerBossPreloadSpecialCases_AndUsesSingleEffectCache()
+    {
+        string gamePath = Path.Combine(RepoRoot(), "MushTown.Client", "Game", "MushTownGame.cs");
+        string source = File.ReadAllText(gamePath);
+        int start = source.IndexOf("private void EnterMap(int mapId)", StringComparison.Ordinal);
+        int end = source.IndexOf("private void SnapCamera()", start, StringComparison.Ordinal);
+        Assert.IsTrue(start >= 0 && end > start, "could not locate EnterMap body");
+        string enterMap = source[start..end];
+
+        Assert.IsTrue(enterMap.Contains("BossPreloadCatalog.ForMap(mapId)", StringComparison.Ordinal));
+        Assert.IsTrue(enterMap.Contains("BeginBossPreload(manifest)", StringComparison.Ordinal));
+        Assert.IsFalse(enterMap.Contains("PreloadCygnusEffects", StringComparison.Ordinal));
+        Assert.IsFalse(enterMap.Contains("BeginGolluxPreload", StringComparison.Ordinal));
+        Assert.IsFalse(enterMap.Contains("BeginBossSpinePreload", StringComparison.Ordinal));
+        Assert.IsFalse(enterMap.Contains("!CraData.IsCraMap", StringComparison.Ordinal));
+        Assert.IsFalse(enterMap.Contains("!CygnusData.IsCygnusMap", StringComparison.Ordinal));
+
+        var flags = BindingFlags.NonPublic | BindingFlags.Instance;
+        Assert.IsNotNull(typeof(MushTownGame).GetField("_effectSheetCache", flags), "unified _effectSheetCache must exist");
+        Assert.IsNull(typeof(MushTownGame).GetField("_effectFrames", flags), "old _effectFrames cache must be removed");
+        Assert.IsNull(typeof(MushTownGame).GetField("_craStatusArt", flags), "old _craStatusArt cache must be removed");
+    }
+
+    [TestMethod]
+    public void EffectCache_SharesSingleEntry_ForGolluxReflect()
+    {
+        using var game = TestGame.Loaded("single-cache.png", new CharaSlot { Name = "Hero", Job = StatTables.FirePoisonMage });
+        var cache = TestGame.Get<Dictionary<string, (UiFramesData Raw, List<MobFrame> Frames)>>(game, "_effectSheetCache");
+        int before = cache.Count;
+        var frames = (List<MobFrame>)TestGame.Call(game, "EffectFrames", "gollux_reflect")!;
+        var raw = (UiFramesData)TestGame.Call(game, "LoadCraStatusArt", "gollux_reflect")!;
+        Assert.AreEqual(before + 1, cache.Count, "EffectFrames and LoadCraStatusArt must share one cache entry");
+        Assert.AreSame(frames, cache["gollux_reflect"].Frames);
+        Assert.AreSame(raw, cache["gollux_reflect"].Raw);
+    }
+
+    [TestMethod]
+    public void AllBossMaps_PreloadOnEntry_BlockBossReady_AndSubMapsSkipSecondLoad()
+    {
+        _ = RepoRoot();
+        UiWindow.List.Clear();
+        using var game = new MushTownGame(new ShotOptions(), false, null, quiet: true);
+        TestGame.EmptyInput(game);
+        game.RunOneFrame();
+        var preload = TestGame.Get<BossSpinePreloader>(game, "_bossPreload");
+
+        // Von Bon (dual-map: 105200510 -> 105200520)
+        TestGame.Call(game, "EnterMap", CraData.VonBonMap);
+        Assert.IsTrue(preload.Active, "Von Bon battle map must start preload");
+        TestGame.Set(game, "_mapFrameDrawn", true);
+        TestGame.Set(game, "_loadBeat", 0);
+        TestGame.Call(game, "SendBossReadyIfDue");
+        Assert.AreEqual(0, TestGame.Get<int>(game, "_bossReadySentMap"), "BossReady must wait until preload finishes");
+        while (preload.Active) preload.Step();
+        TestGame.Call(game, "SendBossReadyIfDue");
+        Assert.AreEqual(CraData.VonBonMap, TestGame.Get<int>(game, "_bossReadySentMap"));
+        TestGame.Call(game, "EnterMap", CraData.VonBonRealmMap);
+        Assert.IsFalse(preload.Active, "Von Bon realm sub-map must reuse preloaded manifest");
+
+        // Cygnus (dual-map: 271040100 -> 271040300)
+        TestGame.Call(game, "EnterMap", CygnusData.BattleMap);
+        Assert.IsTrue(preload.Active, "Cygnus battle map must start preload");
+        while (preload.Active) preload.Step();
+        TestGame.Call(game, "EnterMap", CygnusData.BanishMap);
+        Assert.IsFalse(preload.Active, "Cygnus banish sub-map must reuse preloaded manifest");
+
+        // Single-map CRA bosses
+        foreach (int mapId in new[] { CraData.PierreMap, CraData.QueenMap, CraData.VellumMap })
+        {
+            TestGame.Call(game, "EnterMap", mapId);
+            Assert.IsTrue(preload.Active, $"CRA map {mapId} must start preload");
+            while (preload.Active) preload.Step();
+        }
+    }
+}

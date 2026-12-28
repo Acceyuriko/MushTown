@@ -84,16 +84,23 @@ public partial class MushTownGame
         }
     }
 
-    private readonly Dictionary<string, List<MobFrame>> _effectFrames = new();
+    // Single shared cache for assets/effect/<key>.json sheets (raw UiFramesData + MobFrame view),
+    // preventing duplicate reads/memory across boss status, hazards, and combat effects (e.g. gollux_reflect).
+    private readonly Dictionary<string, (UiFramesData Raw, List<MobFrame> Frames)> _effectSheetCache = new();
 
-    // The frames of assets/effect/<name>.json (ExportPlayerStatus), loaded the first time they are shown.
-    private List<MobFrame> EffectFrames(string name)
+    private (UiFramesData Raw, List<MobFrame> Frames) LoadEffectSheet(string key)
     {
-        if (_effectFrames.TryGetValue(name, out var frames)) return frames;
-        var art = LoadJson<UiFramesData>(Path.Combine(_assetsDir, "effect", $"{name}.json"));
-        foreach (var frame in art.Frames) LoadTexture(frame.Image);
-        return _effectFrames[name] = art.Frames.Select(f => new MobFrame { Image = f.Image, Delay = f.Delay, OriginX = f.Ox, OriginY = f.Oy }).ToList();
+        if (_effectSheetCache.TryGetValue(key, out var entry)) return entry;
+        var raw = LoadJson<UiFramesData>(Path.Combine(_assetsDir, "effect", $"{key}.json"));
+        foreach (var f in raw.Frames)
+            if (f.Image != "") LoadTexture(f.Image);
+        var frames = raw.Frames
+            .Select(f => new MobFrame { Image = f.Image, Delay = f.Delay, OriginX = f.Ox, OriginY = f.Oy })
+            .ToList();
+        return _effectSheetCache[key] = (raw, frames);
     }
+
+    private List<MobFrame> EffectFrames(string name) => LoadEffectSheet(name).Frames;
 
     // What the Punco and the Cuzco draw around themselves while they attack (T-20261222220539; WZ attack1/info/effect, as long as the action), around their
     // feet and mirrored like the mob. The Opachu has none.
