@@ -17,7 +17,7 @@ public class SureEnhanceTests
     private static (MushTownGame Game, EnhanceWindow Window, CharaSlot Chara, EquipPiece Piece) Setup(int stars, bool sure)
     {
         var chara = new CharaSlot { Name = "hero", Mesos = long.MaxValue / 4 };
-        var piece = chara.NewPiece(Glove);
+        var piece = chara.NewPlainPiece(Glove);
         piece.Enhance = new EquipEnhance { Stars = stars };
         Assert.IsTrue(Inventory.AddPiece(chara, piece));
         var game = TestGame.Loaded("sure-enhance.png", chara, sure);

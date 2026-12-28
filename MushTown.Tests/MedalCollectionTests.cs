@@ -40,12 +40,12 @@ public class MedalCollectionTests
         Inventory.Ensure(chara);
 
         // Non-medal gear is ignored.
-        var hat = chara.NewPiece(1003798);
+        var hat = chara.NewPlainPiece(1003798);
         Assert.IsTrue(Inventory.AddPiece(chara, hat));
         Assert.AreEqual(0, MedalCollection.Ensure(chara).Count);
 
         // Adding a medal records it automatically once.
-        var m1 = chara.NewPiece(1142922);
+        var m1 = chara.NewPlainPiece(1142922);
         Assert.IsTrue(Inventory.AddPiece(chara, m1));
         CollectionAssert.AreEqual(new[] { 1142922 }, chara.CollectedMedals);
 
@@ -54,7 +54,7 @@ public class MedalCollectionTests
         CollectionAssert.AreEqual(new[] { 1142922 }, chara.CollectedMedals);
 
         // Wearing a second medal displaces the first into bag and keeps both in acquisition order.
-        var m2 = chara.NewPiece(1142100);
+        var m2 = chara.NewPlainPiece(1142100);
         Assert.IsTrue(Inventory.AddPiece(chara, m2));
         Assert.IsTrue(Progression.WearPiece(chara, m2.Uid, defs));
         CollectionAssert.AreEqual(new[] { 1142922, 1142100 }, chara.CollectedMedals);
@@ -72,7 +72,7 @@ public class MedalCollectionTests
         Assert.IsFalse(MedalCollection.TryReissue(chara, 1142922, defs, out _));
 
         // Obtain and wear 1142922 -> blocked while worn.
-        var p = chara.NewPiece(1142922);
+        var p = chara.NewPlainPiece(1142922);
         Inventory.AddPiece(chara, p);
         Progression.WearPiece(chara, p.Uid, defs);
         Assert.IsFalse(MedalCollection.CanReissue(chara, 1142922, defs));

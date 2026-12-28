@@ -25,7 +25,7 @@ public class EnhanceFxWindowTests
     private static (MushTownGame Game, EnhanceWindow Window, CharaSlot Chara, EquipPiece Piece) Setup()
     {
         var chara = new CharaSlot { Name = "hero", Mesos = 10_000_000_000L };
-        var piece = chara.NewPiece(Glove);
+        var piece = chara.NewPlainPiece(Glove);
         piece.Enhance = new EquipEnhance { Stars = 16 };
         Assert.IsTrue(Inventory.AddPiece(chara, piece));
         var game = TestGame.Loaded("enhance-fx.png", chara);

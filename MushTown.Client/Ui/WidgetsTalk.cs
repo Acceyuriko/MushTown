@@ -26,15 +26,17 @@ public sealed class TalkBody : Component, IDrawable
 
 // The NPC dialogue box (UI/UIWindow2.img/UtilDlgEx): the top piece with
 // the name tab, the middle piece that repeats for every line and the
-// bottom piece with the blue button bar.
+// bottom piece with the blue button bar. Pass "talk_dlgi" for the item-exchange variant.
 public sealed class TalkFrame : Component, IDrawable
 {
+    private readonly string _prefix;
+    public TalkFrame(string prefix = "talk_dlg") => _prefix = prefix;
     public void Draw(UiGfx gfx)
     {
         var r = Owner.Get<Rect>()!.Screen;
-        var top = gfx.Tex("ui/talk_dlg_top.png");
-        var mid = gfx.Tex("ui/talk_dlg_mid.png");
-        var bottom = gfx.Tex("ui/talk_dlg_bottom.png");
+        var top = gfx.Tex($"ui/{_prefix}_top.png");
+        var mid = gfx.Tex($"ui/{_prefix}_mid.png");
+        var bottom = gfx.Tex($"ui/{_prefix}_bottom.png");
         gfx.Sb.Draw(top, new Vector2(r.X, r.Y), Color.White);
         int y = r.Y + top.Height;
         int bottomY = r.Bottom - bottom.Height;

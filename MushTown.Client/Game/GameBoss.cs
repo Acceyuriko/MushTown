@@ -196,7 +196,7 @@ public partial class MushTownGame
                 // Remove any existing Gollux accessory pieces in the same slots before dressing the shot set.
                 chara.Gear.RemoveAll(p => _items.TryGetValue(p.ItemId, out var d) && d.Slot is "Ae" or "Ri" or "Pe" or "Be");
                 foreach (int id in wearIds)
-                    chara.Gear.Add(chara.NewPiece(id));
+                    chara.Gear.Add(chara.NewPlainPiece(id));
                 var equip = (EquipWindow)WindowFor(HotkeyAction.Equip)!;
                 equip.Pos = new Microsoft.Xna.Framework.Point(120, 110);
                 ShowWindow(HotkeyAction.Equip);

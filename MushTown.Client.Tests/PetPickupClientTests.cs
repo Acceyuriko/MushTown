@@ -448,7 +448,7 @@ public sealed class PetPickupClientTests
         using var host = new FakeHost();
         using var game = OnlineGame(chara, host, PetA);
         Inventory.Ensure(chara);
-        while (Inventory.Used(chara, "equip") < Inventory.Capacity) Inventory.Add(chara, "equip", 1040012, 1);
+        while (Inventory.Used(chara, "equip") < Inventory.Capacity) Inventory.AddPiece(chara, chara.NewPlainPiece(1040012));
         var items = TestGame.Get<Dictionary<int, ItemData>>(game, "_items");
         Park(game, 1000, 200);
         host.Spawn(1, 1000, 200, id: 1040012, tab: "equip", owner: 7);
@@ -492,7 +492,7 @@ public sealed class PetPickupClientTests
         using var host = new FakeHost();
         using var game = OnlineGame(chara, host, PetA, PetB, PetC);
         Inventory.Ensure(chara);
-        while (Inventory.Used(chara, "equip") < Inventory.Capacity - 1) Inventory.Add(chara, "equip", 1040012, 1);
+        while (Inventory.Used(chara, "equip") < Inventory.Capacity - 1) Inventory.AddPiece(chara, chara.NewPlainPiece(1040012));
         var pets = Pets(game);
         pets[0].X = 0; pets[0].Y = 0;
         pets[1].X = 1000; pets[1].Y = 0;

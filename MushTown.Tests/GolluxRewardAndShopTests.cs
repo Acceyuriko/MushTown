@@ -132,21 +132,28 @@ public class GolluxRewardAndShopTests
         Inventory.Ensure(chara);
         Inventory.Add(chara, "etc", ItemData.GolluxCoin, 1500);
 
+        var items = new Dictionary<int, ItemData>
+        {
+            [1113075] = new() { ItemId = 1113075, Slot = "Ri", ReqLevel = 150 },
+            [1032220] = new() { ItemId = 1032220, Slot = "Ae", ReqLevel = 120 },
+        };
+        var rng = new Random(1);
+
         // Repeat buy Superior Ring (700 coins) twice — no weekly/daily purchase limit.
-        Assert.IsTrue(Shop.BuyWithItem(chara, 1113075, ItemData.GolluxCoin, 700, "equip"));
-        Assert.IsTrue(Shop.BuyWithItem(chara, 1113075, ItemData.GolluxCoin, 700, "equip"));
+        Assert.IsTrue(Shop.BuyWithItem(chara, 1113075, ItemData.GolluxCoin, 700, "equip", 1, items, rng));
+        Assert.IsTrue(Shop.BuyWithItem(chara, 1113075, ItemData.GolluxCoin, 700, "equip", 1, items, rng));
         Assert.AreEqual(100, Inventory.Count(chara, "etc", ItemData.GolluxCoin));
         Assert.AreEqual(2, Inventory.Count(chara, "equip", 1113075));
 
         // Short balance fails without changing bag or coins.
-        Assert.IsFalse(Shop.BuyWithItem(chara, 1113075, ItemData.GolluxCoin, 700, "equip"));
+        Assert.IsFalse(Shop.BuyWithItem(chara, 1113075, ItemData.GolluxCoin, 700, "equip", 1, items, rng));
         Assert.AreEqual(100, Inventory.Count(chara, "etc", ItemData.GolluxCoin));
         Assert.AreEqual(2, Inventory.Count(chara, "equip", 1113075));
 
         // Full equip bag fails without charging coins.
         while (Inventory.Used(chara, "equip") < Inventory.Capacity)
-            Assert.IsTrue(Inventory.Add(chara, "equip", 1032220, 1));
-        Assert.IsFalse(Shop.BuyWithItem(chara, 1032220, ItemData.GolluxCoin, 100, "equip"));
+            Assert.IsTrue(TestGear.AddPlain(chara, 1032220, 1));
+        Assert.IsFalse(Shop.BuyWithItem(chara, 1032220, ItemData.GolluxCoin, 100, "equip", 1, items, rng));
         Assert.AreEqual(100, Inventory.Count(chara, "etc", ItemData.GolluxCoin));
     }
 

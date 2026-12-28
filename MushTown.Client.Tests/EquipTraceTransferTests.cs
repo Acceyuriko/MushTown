@@ -59,11 +59,11 @@ public class EquipTraceTransferTests
     {
         var chara = new CharaSlot { Name = "hero", Mesos = 10_000_000_000L };
         Inventory.Ensure(chara);
-        var trace = chara.NewPiece(Glove);
+        var trace = chara.NewPlainPiece(Glove);
         trace.TraceOf = Glove;
         trace.Enhance = new EquipEnhance { Stars = breakStars, Grade = PotentialGrade.Epic, Flame = Flame(24), Potential = Potential(9) };
         Assert.IsTrue(Inventory.AddPiece(chara, trace));
-        var rec = chara.NewPiece(recipientId);
+        var rec = chara.NewPlainPiece(recipientId);
         rec.Enhance = new EquipEnhance { Stars = recStars, Grade = PotentialGrade.Rare, Flame = Flame(1), Potential = Potential(1) };
         if (wornRecipient) chara.Gear = new List<EquipPiece> { rec };
         else Assert.IsTrue(Inventory.AddPiece(chara, rec));
@@ -269,7 +269,7 @@ public class EquipTraceTransferTests
             Assert.IsFalse(rig.Window.SelectRecipient(rig.Trace.Uid), "the recipient slot refuses a trace");
 
             int potion = TestGame.Get<List<int>>(rig.Game, "_potions")[0]; // a consumable: no equip slot, so CanEnhancePiece says no
-            var potionPiece = rig.Chara.NewPiece(potion);
+            var potionPiece = rig.Chara.NewPlainPiece(potion);
             Assert.IsTrue(Inventory.AddPiece(rig.Chara, potionPiece));
             Assert.IsFalse(rig.Window.SelectRecipient(potionPiece.Uid), "the recipient slot refuses a non-equipment item");
         }

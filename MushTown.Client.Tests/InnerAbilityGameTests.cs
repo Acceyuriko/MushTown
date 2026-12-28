@@ -155,7 +155,7 @@ public class InnerAbilityGameTests
     public void CooldownReductionSeconds_CutEveryCastPath_AndTheCountdownTotal()
     {
         var chara = Chara();
-        var hat = chara.NewPiece(ItemData.StarterHat);
+        var hat = chara.NewPlainPiece(ItemData.StarterHat);
         hat.Enhance = new EquipEnhance { Grade = PotentialGrade.Legendary, Potential = new List<EnhanceLine> { new(StatKey.CDR_SECONDS, StatValueType.FLAT, 2, 4) } };
         chara.Gear = new List<EquipPiece> { hat };
         chara.Mp = 1_000_000;

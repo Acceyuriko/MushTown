@@ -45,7 +45,7 @@ public class EquipTraceClientTests
     {
         var chara = new CharaSlot { Name = "hero", Mesos = 10_000_000_000L };
         Inventory.Ensure(chara);
-        var trace = chara.NewPiece(Glove);
+        var trace = chara.NewPlainPiece(Glove);
         trace.TraceOf = Glove;
         trace.Enhance = new EquipEnhance { Stars = 17 };
         Assert.IsTrue(Inventory.AddPiece(chara, trace));
@@ -65,11 +65,11 @@ public class EquipTraceClientTests
     public void AFullBag_BlocksAnAttemptThatCanBreakThePiece()
     {
         var chara = new CharaSlot { Name = "hero", Mesos = 10_000_000_000L };
-        var worn = chara.NewPiece(Glove);
+        var worn = chara.NewPlainPiece(Glove);
         worn.Enhance = new EquipEnhance { Stars = 19 };
         chara.Gear = new List<EquipPiece> { worn };
         Inventory.Ensure(chara);
-        while (Inventory.Used(chara, "equip") < Inventory.Capacity) Inventory.Add(chara, "equip", Glove, 1);
+        while (Inventory.Used(chara, "equip") < Inventory.Capacity) Inventory.AddPiece(chara, chara.NewPlainPiece(Glove));
 
         using var game = TestGame.Loaded("equip-trace-bagfull.png", chara);
         var window = UiWindow.List.OfType<EnhanceWindow>().Last();
@@ -93,11 +93,11 @@ public class EquipTraceClientTests
     {
         var chara = new CharaSlot { Name = "hero", Mesos = 10_000_000_000L };
         Inventory.Ensure(chara);
-        var trace = chara.NewPiece(Glove);
+        var trace = chara.NewPlainPiece(Glove);
         trace.TraceOf = Glove;
         trace.Enhance = new EquipEnhance { Stars = 19 };
         Assert.IsTrue(Inventory.AddPiece(chara, trace));
-        var real = chara.NewPiece(Glove);
+        var real = chara.NewPlainPiece(Glove);
         real.Enhance = new EquipEnhance { Stars = 10 };
         Assert.IsTrue(Inventory.AddPiece(chara, real));
 
@@ -116,11 +116,11 @@ public class EquipTraceClientTests
     public void Safeguard_On_AFullBag_DoesNotBlockTheAttempt()
     {
         var chara = new CharaSlot { Name = "hero", Mesos = 10_000_000_000L };
-        var worn = chara.NewPiece(Glove);
+        var worn = chara.NewPlainPiece(Glove);
         worn.Enhance = new EquipEnhance { Stars = 16 };
         chara.Gear = new List<EquipPiece> { worn };
         Inventory.Ensure(chara);
-        while (Inventory.Used(chara, "equip") < Inventory.Capacity) Inventory.Add(chara, "equip", Glove, 1);
+        while (Inventory.Used(chara, "equip") < Inventory.Capacity) Inventory.AddPiece(chara, chara.NewPlainPiece(Glove));
 
         using var game = TestGame.Loaded("equip-trace-safeguard.png", chara);
         var window = UiWindow.List.OfType<EnhanceWindow>().Last();

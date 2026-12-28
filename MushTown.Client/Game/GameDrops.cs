@@ -173,6 +173,13 @@ public partial class MushTownGame
             string tab = DropBagRule.FromSource(gone?.Tab ?? "", _items[id]);
             var piece = gone?.Piece;
             var cashPiece = gone?.CashPiece;
+            if (MedalCollection.IsMedalId(id) && MedalCollection.HasCopy(chara, id))
+            {
+                LogEvent("You already have this medal.");
+                if (_network.Client != null && _network.Client.Connected) _network.SendDropItem(id, count, tab, piece?.Enhance, price: amount);
+                else if (_mapSession.Local != null) DropToGround(tab, id, count, piece, amount);
+                return;
+            }
             bool added = cashPiece != null ? Inventory.AddCashPiece(chara, cashPiece) : Inventory.TakeIn(chara, tab, id, count, piece, _items, _rng, amount); // an item's amount is its own sell price
             if (!added)
             {
@@ -393,6 +400,7 @@ public partial class MushTownGame
     {
         if (d.Kind == DropKind.Mesos) return true;
         if (ArcaneSymbol.AreaOf(d.Id) >= 0 || _items[d.Id].HonorExp > 0) return true;
+        if (MedalCollection.IsMedalId(d.Id) && MedalCollection.HasCopy(chara, d.Id)) return false;
         return Inventory.CanAdd(chara, d.Tab, d.Id, d.Count, d.Amount);
     }
 }

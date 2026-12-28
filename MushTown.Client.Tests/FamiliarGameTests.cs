@@ -53,7 +53,7 @@ public class FamiliarGameTests
         var (game, chara) = Setup();
         using (game)
         {
-            var piece = chara.NewPiece(Glove);
+            var piece = chara.NewPlainPiece(Glove);
             piece.Enhance = new EquipEnhance { Stars = 17 };
             var items = TestGame.Get<Dictionary<int, ItemData>>(game, "_items");
             var real = game.CompareEquip(piece)!;

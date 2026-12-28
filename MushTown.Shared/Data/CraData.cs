@@ -292,9 +292,10 @@ public static class CraData
         };
     }
 
-    public static bool TryExchangePiece(CharaSlot chara, int pieceId, int rewardId, IReadOnlyDictionary<int, ItemData> defs, out string error)
+    public static bool TryExchangePiece(CharaSlot chara, int pieceId, int rewardId, IReadOnlyDictionary<int, ItemData> defs, Random rng, out string error)
     {
         error = "";
+        ArgumentNullException.ThrowIfNull(rng);
         if (!IsPiece(pieceId)) { error = "Not an exchangeable boss piece."; return false; }
         var allowed = PieceRewards(pieceId, chara.Job);
         if (!allowed.Contains(rewardId)) { error = "Invalid reward for this piece."; return false; }
@@ -303,7 +304,8 @@ public static class CraData
         if (Inventory.Count(chara, "use", pieceId) < cost) { error = $"Need {cost} pieces to exchange."; return false; }
         if (!Inventory.CanAdd(chara, "equip", rewardId, 1)) { error = "Your EQUIP bag is full."; return false; }
         Inventory.Remove(chara, "use", pieceId, cost);
-        Inventory.AddPiece(chara, chara.NewPiece(rewardId));
+        var piece = rewardId == DummyWeaponId ? chara.NewPlainPiece(rewardId) : chara.NewPiece(rewardId, defs, rng);
+        Inventory.AddPiece(chara, piece);
         return true;
     }
 

@@ -39,18 +39,18 @@ public partial class MushTownGame
     private void DressDemoForShot(bool extended = false)
     {
         var chara = _save!.Slots[_slot]!;
-        chara.Gear = ItemData.StarterEquips.Select(id => chara.NewPiece(id)).ToList();
+        chara.Gear = ItemData.StarterEquips.Select(id => chara.NewPlainPiece(id)).ToList();
         EquipSlots.SeatTotems(chara.Gear);
         foreach (int id in new[] { ItemData.LongSword, ItemData.LolicoArmor })
             DropDemoPiece(chara, id);
         if (extended)
         {
-            chara.Gear.Add(chara.NewPiece(ItemData.IslandRing));
+            chara.Gear.Add(chara.NewPlainPiece(ItemData.IslandRing));
             DropDemoPiece(chara, ItemData.IslandRing);
             foreach (int id in ItemData.DemoSlotGear)
             {
                 if (chara.Gear.Any(worn => _items[worn.ItemId].Slot == _items[id].Slot)) continue; // the starter kit already fills this slot
-                chara.Gear.Add(chara.NewPiece(id));
+                chara.Gear.Add(chara.NewPlainPiece(id));
                 DropDemoPiece(chara, id);
             }
         }
@@ -221,11 +221,11 @@ public partial class MushTownGame
             Use = new Dictionary<int, int> { { ItemData.RedPotion, 20 }, { ItemData.BluePotion, 10 }, { ItemData.Nodestone, SaveStore.NewCharaNodestones } },
             KeyPresets = DemoPresets(),
         };
-        chara.Gear = ItemData.StarterEquips.Select(id => chara.NewPiece(id)).ToList();
+        chara.Gear = ItemData.StarterEquips.Select(id => chara.NewPlainPiece(id)).ToList();
         EquipSlots.SeatTotems(chara.Gear);
         Inventory.GiveCashDefaults(chara);
         Inventory.Ensure(chara);
-        foreach (int id in new[] { ItemData.IslandRing, ItemData.LongSword, ItemData.LolicoArmor }.Concat(ItemData.DemoSlotGear)) Inventory.Add(chara, "equip", id, 1);
+        foreach (int id in new[] { ItemData.IslandRing, ItemData.LongSword, ItemData.LolicoArmor }.Concat(ItemData.DemoSlotGear)) Inventory.AddPiece(chara, chara.NewPlainPiece(id));
         return chara;
     }
 

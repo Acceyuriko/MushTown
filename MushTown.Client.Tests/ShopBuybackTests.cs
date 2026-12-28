@@ -86,7 +86,8 @@ public class ShopBuybackTests
     public void SellThenBuyBack_AnEnhancedPiece_ComesBackWithItsUidAndStars()
     {
         var chara = new CharaSlot { Mesos = 1000 };
-        Inventory.Add(chara, "equip", 100, 2);
+        Inventory.AddPiece(chara, chara.NewPlainPiece(100));
+        Inventory.AddPiece(chara, chara.NewPlainPiece(100));
         var plain = Inventory.PieceAt(chara, 0)!;
         var strong = Inventory.PieceAt(chara, 1)!;
         strong.Enhance = new EquipEnhance { Stars = 17 };
@@ -112,8 +113,8 @@ public class ShopBuybackTests
     public void Destroy_ByUid_RemovesOnlyThatPiece_WornOrBagged()
     {
         var chara = new CharaSlot();
-        chara.Gear = new List<EquipPiece> { chara.NewPiece(100) };
-        Inventory.Add(chara, "equip", 100, 1);
+        chara.Gear = new List<EquipPiece> { chara.NewPlainPiece(100) };
+        Inventory.AddPiece(chara, chara.NewPlainPiece(100));
         var worn = chara.Gear[0];
         var bagged = Inventory.PieceAt(chara, 0)!;
         worn.Enhance = new EquipEnhance { Stars = 5 };
@@ -134,7 +135,8 @@ public class ShopBuybackTests
     public void Destroy_OneOfTwoBaggedPieces_LeavesTheOtherWithItsStars()
     {
         var chara = new CharaSlot();
-        Inventory.Add(chara, "equip", 100, 2);
+        Inventory.AddPiece(chara, chara.NewPlainPiece(100));
+        Inventory.AddPiece(chara, chara.NewPlainPiece(100));
         var first = Inventory.PieceAt(chara, 0)!;
         var second = Inventory.PieceAt(chara, 1)!;
         second.Enhance = new EquipEnhance { Stars = 12 };

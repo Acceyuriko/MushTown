@@ -84,11 +84,15 @@ public class CygnusEconomyAndSet26Tests
         Inventory.Add(mage, "use", CygnusData.PieceDarkness, 5);
         Inventory.Add(mage, "use", CygnusData.PieceRuin, 15);
 
-        Assert.IsTrue(CraData.TryExchangePiece(mage, CygnusData.PieceDarkness, 1072486, items, out string e1), e1);
+        var rng = new Random(42);
+        Assert.IsTrue(CraData.TryExchangePiece(mage, CygnusData.PieceDarkness, 1072486, items, rng, out string e1), e1);
         Assert.AreEqual(0, Inventory.Count(mage, "use", CygnusData.PieceDarkness));
-        Assert.IsTrue(mage.GearBag!.Any(p => p?.ItemId == 1072486));
+        var shoes = mage.GearBag!.Single(p => p?.ItemId == 1072486)!;
+        Assert.AreEqual(PotentialGrade.Epic, shoes.Enhance?.Grade);
+        Assert.AreEqual(3, shoes.Enhance?.Potential.Count);
+        Assert.AreEqual(4, shoes.Enhance?.Flame.Count);
 
-        Assert.IsTrue(CraData.TryExchangePiece(mage, CygnusData.PieceRuin, 1382104, items, out string e2), e2);
+        Assert.IsTrue(CraData.TryExchangePiece(mage, CygnusData.PieceRuin, 1382104, items, rng, out string e2), e2);
         Assert.AreEqual(0, Inventory.Count(mage, "use", CygnusData.PieceRuin));
         Assert.IsTrue(mage.GearBag!.Any(p => p?.ItemId == 1382104));
 

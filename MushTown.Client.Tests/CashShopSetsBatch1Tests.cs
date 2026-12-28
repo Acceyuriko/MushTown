@@ -57,7 +57,7 @@ public sealed class CashShopSetsBatch1Tests
     {
         var chara = new SaveStore().CreateChara(0, 0, "hero", StatTables.FirePoisonMage);
         chara.Gear!.RemoveAll(p => p.ItemId == ItemData.StarterSecondary);
-        chara.Gear.Add(chara.NewPiece(ItemData.DemoShield));
+        chara.Gear.Add(chara.NewPlainPiece(ItemData.DemoShield));
         chara.Mesos = 200_000_000;
 
         using var game = TestGame.Loaded("trans-weapon-test.png", chara);

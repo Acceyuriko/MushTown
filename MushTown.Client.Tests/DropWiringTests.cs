@@ -248,7 +248,7 @@ public class DropWiringTests
     public void NetDrop_PickedUpWithAFullBag_GoesBackWithTheSameState()
     {
         var chara = new CharaSlot { Name = "hero" };
-        for (int i = 0; i < Inventory.Capacity; i++) Assert.IsTrue(Inventory.Add(chara, "equip", 1040015, 1));
+        for (int i = 0; i < Inventory.Capacity; i++) Assert.IsTrue(Inventory.AddPiece(chara, chara.NewPlainPiece(1040015)));
         using var game = NewGame(chara);
         using var host = new FakeHost();
         Field<NetworkSession>(game, "_network").Client = host.Client;
@@ -266,7 +266,7 @@ public class DropWiringTests
     public void DropFromBag_Online_SendsTheEnhancement()
     {
         var chara = new CharaSlot { Name = "hero" };
-        var piece = chara.NewPiece(Glove);
+        var piece = chara.NewPlainPiece(Glove);
         piece.Enhance = StrongGlove();
         Assert.IsTrue(Inventory.AddPiece(chara, piece));
         using var game = NewGame(chara);
@@ -283,7 +283,7 @@ public class DropWiringTests
     public void LocalDrop_KeepsTheEnhancement_AcrossAMapChange()
     {
         var chara = new CharaSlot { Name = "hero" };
-        var piece = chara.NewPiece(Glove);
+        var piece = chara.NewPlainPiece(Glove);
         piece.Enhance = StrongGlove();
         Assert.IsTrue(Inventory.AddPiece(chara, piece));
         using var game = NewGame(chara);

@@ -84,7 +84,8 @@ public class ShopTests
     public void Buy_Equip_GoesToTheEquipBag()
     {
         var chara = Chara(100);
-        Assert.IsTrue(Shop.Buy(chara, ItemData.Mop, 50, "equip"));
+        var items = new Dictionary<int, ItemData> { [ItemData.Mop] = new() { ItemId = ItemData.Mop, Slot = "Wp", ReqLevel = 140 } };
+        Assert.IsTrue(Shop.Buy(chara, ItemData.Mop, 50, "equip", 1, items, new Random(1)));
         Assert.AreEqual(50, chara.Mesos);
         Assert.AreEqual(1, Inventory.Count(chara, "equip", ItemData.Mop));
         Assert.IsNull(chara.Use);
@@ -94,7 +95,8 @@ public class ShopTests
     public void Buy_Equip_Count_EachCopyGetsItsOwnCell()
     {
         var chara = Chara(1000);
-        Assert.IsTrue(Shop.Buy(chara, ItemData.Mop, 50, "equip", 4));
+        var items = new Dictionary<int, ItemData> { [ItemData.Mop] = new() { ItemId = ItemData.Mop, Slot = "Wp", ReqLevel = 140 } };
+        Assert.IsTrue(Shop.Buy(chara, ItemData.Mop, 50, "equip", 4, items, new Random(1)));
         Assert.AreEqual(800, chara.Mesos);
         Assert.AreEqual(4, Inventory.Count(chara, "equip", ItemData.Mop));
         Assert.AreEqual(4, Inventory.Used(chara, "equip"));
@@ -197,7 +199,7 @@ public class ShopTests
     public void Sell_Equip_PaysFromTheEquipBag()
     {
         var chara = Chara(0);
-        Inventory.Add(chara, "equip", ItemData.Mop, 1);
+        TestGear.AddPlain(chara, ItemData.Mop, 1);
         Assert.IsTrue(Shop.SellPiece(chara, Inventory.PieceAt(chara, 0)!.Uid, 1900));
         Assert.AreEqual(950, chara.Mesos);
         Assert.AreEqual(0, Inventory.Count(chara, "equip", ItemData.Mop));
@@ -207,7 +209,7 @@ public class ShopTests
     public void Sell_EquipTab_ById_Throws()
     {
         var chara = Chara(0);
-        Inventory.Add(chara, "equip", ItemData.Mop, 1);
+        TestGear.AddPlain(chara, ItemData.Mop, 1);
         Assert.ThrowsException<ArgumentException>(() => Shop.Sell(chara, ItemData.Mop, 1900, "equip"));
         Assert.AreEqual(0, chara.Mesos);
         Assert.AreEqual(1, Inventory.Count(chara, "equip", ItemData.Mop));
@@ -227,7 +229,8 @@ public class ShopTests
     public void BuyAndSell_ZeroPrice_KeepsWallet()
     {
         var chara = Chara(100);
-        Assert.IsTrue(Shop.Buy(chara, 1112200, 0, "equip"));
+        var items = new Dictionary<int, ItemData> { [1112200] = new() { ItemId = 1112200, Slot = "Ri", ReqLevel = 140 } };
+        Assert.IsTrue(Shop.Buy(chara, 1112200, 0, "equip", 1, items, new Random(1)));
         Assert.AreEqual(100, chara.Mesos);
         Assert.IsTrue(Shop.SellPiece(chara, Inventory.PieceAt(chara, 0)!.Uid, 0));
         Assert.AreEqual(100, chara.Mesos);

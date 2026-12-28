@@ -23,7 +23,7 @@ public class FlameWindowTests
     private static (MushTownGame Game, EnhanceWindow Window, CharaSlot Chara, EquipPiece Piece) Setup(long mesos, bool worn = false)
     {
         var chara = new CharaSlot { Name = "hero", Mesos = mesos };
-        var piece = chara.NewPiece(Glove);
+        var piece = chara.NewPlainPiece(Glove);
         piece.Enhance = new EquipEnhance { Stars = 10 };
         if (worn) chara.Gear = new List<EquipPiece> { piece };
         else Assert.IsTrue(Inventory.AddPiece(chara, piece));

@@ -13,7 +13,7 @@ public class EnhanceStartStarsTests
     private static (MushTownGame Game, EnhanceWindow Window, CharaSlot Chara, EquipPiece Piece) Setup(int startStars, int pieceStars, bool worn = false)
     {
         var chara = new CharaSlot { Name = "hero", Mesos = 10_000_000_000L };
-        var piece = chara.NewPiece(Glove);
+        var piece = chara.NewPlainPiece(Glove);
         if (pieceStars > 0) piece.Enhance = new EquipEnhance { Stars = pieceStars };
         if (worn) chara.Gear = new List<EquipPiece> { piece };
         else Assert.IsTrue(Inventory.AddPiece(chara, piece));
@@ -87,7 +87,7 @@ public class EnhanceStartStarsTests
     public void WithSureEnhance_ThePieceGoesOnFromTheStartStars()
     {
         var chara = new CharaSlot { Name = "hero", Mesos = 10_000_000_000L };
-        var piece = chara.NewPiece(Glove);
+        var piece = chara.NewPlainPiece(Glove);
         Assert.IsTrue(Inventory.AddPiece(chara, piece));
         using var game = TestGame.Loaded("enhance-start-stars.png", chara, sureEnhance: true, startStars: 19);
         var window = UiWindow.List.OfType<EnhanceWindow>().Last();

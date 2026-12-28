@@ -432,8 +432,8 @@ public class ProgressionTests
         var chara = new CharaSlot { Name = "hero" }.Wear(1, 2);
         Inventory.Ensure(chara);
         for (int i = 0; i < Inventory.Capacity - 1; i++)
-            Assert.IsTrue(Inventory.Add(chara, "equip", 1000 + i, 1));
-        Assert.IsTrue(Inventory.Add(chara, "equip", 3, 1));
+            Assert.IsTrue(TestGear.AddPlain(chara, 1000 + i, 1));
+        Assert.IsTrue(TestGear.AddPlain(chara, 3, 1));
 
         Assert.IsFalse(chara.WearId(3, defs));
         CollectionAssert.AreEqual(new[] { 1, 2 }, chara.WornIds());

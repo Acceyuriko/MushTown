@@ -20,7 +20,7 @@ public sealed class InventoryTests
             Mp = 5,
             Use = new Dictionary<int, int> { [Red] = 3, [Blue] = 1 },
         };
-        Inventory.Add(c, "equip", Sword, 1);
+        TestGear.AddPlain(c, Sword, 1);
         return c;
     }
 
@@ -102,7 +102,7 @@ public sealed class InventoryTests
     public void Add_EquipCopies_UseOneCellEachWithOwnUid()
     {
         var c = new CharaSlot();
-        Inventory.Add(c, "equip", Sword, 4);
+        TestGear.AddPlain(c, Sword, 4);
 
         Assert.AreEqual(4, Inventory.Used(c, "equip"));
         CollectionAssert.AreEqual(new[] { Sword, Sword, Sword, Sword }, c.GearBag!.Take(4).Select(p => p!.ItemId).ToArray());
@@ -196,7 +196,7 @@ public sealed class InventoryTests
     public void Move_EquipSameId_SwapsThePieces()
     {
         var c = new CharaSlot();
-        Inventory.Add(c, "equip", Sword, 2);
+        TestGear.AddPlain(c, Sword, 2);
 
         Assert.IsTrue(Inventory.Move(c, "equip", 0, 1)); // two pieces of one item are two things: they swap, they never merge
         Assert.AreEqual(2, Inventory.PieceAt(c, 0)!.Uid);
@@ -208,9 +208,9 @@ public sealed class InventoryTests
     public void Sort_CurrentTab_ByTypeThenId()
     {
         var c = new CharaSlot();
-        Inventory.Add(c, "equip", Axe, 1);
-        Inventory.Add(c, "equip", Coat, 1);
-        Inventory.Add(c, "equip", Sword, 1);
+        TestGear.AddPlain(c, Axe, 1);
+        TestGear.AddPlain(c, Coat, 1);
+        TestGear.AddPlain(c, Sword, 1);
         var defs = new Dictionary<int, ItemData>
         {
             [Sword] = new ItemData { ItemId = Sword, Slot = "Wp" },
@@ -230,7 +230,7 @@ public sealed class InventoryTests
     public void Sort_WithoutEnsure_CreatesTheCells()
     {
         var c = new CharaSlot();
-        Inventory.Add(c, "equip", Sword, 1);
+        TestGear.AddPlain(c, Sword, 1);
         var defs = new Dictionary<int, ItemData>
         {
             [Sword] = new ItemData { ItemId = Sword, Slot = "Wp" },
@@ -249,7 +249,7 @@ public sealed class InventoryTests
         {
             Use = new Dictionary<int, int> { [Red] = 1 },
         };
-        Inventory.Add(c, "equip", Sword, 1);
+        TestGear.AddPlain(c, Sword, 1);
         Inventory.Ensure(c);
         c.UseOrder![5] = Red;
         c.UseOrder[0] = 0;
@@ -269,7 +269,7 @@ public sealed class InventoryTests
     public void RemovePiece_ClearsOnlyThatCell()
     {
         var c = new CharaSlot();
-        Inventory.Add(c, "equip", Sword, 3);
+        TestGear.AddPlain(c, Sword, 3);
 
         Assert.IsTrue(Inventory.RemovePiece(c, 2));
 
@@ -283,7 +283,7 @@ public sealed class InventoryTests
     public void Remove_EquipTab_Throws_TheCallerNamesAPieceByUid()
     {
         var c = new CharaSlot();
-        Inventory.Add(c, "equip", Sword, 1);
+        TestGear.AddPlain(c, Sword, 1);
 
         Assert.ThrowsException<ArgumentException>(() => Inventory.Remove(c, "equip", Sword, 1));
         Assert.AreEqual(1, Inventory.Used(c, "equip"));

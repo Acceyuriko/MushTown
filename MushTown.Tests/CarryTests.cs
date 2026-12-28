@@ -31,7 +31,7 @@ public sealed class CarryTests
             Gear = new List<EquipPiece>(),
         };
         Inventory.Ensure(chara);
-        Inventory.Add(chara, "equip", Sword, 1);
+        TestGear.AddPlain(chara, Sword, 1);
         return chara;
     }
 
@@ -121,7 +121,7 @@ public sealed class CarryTests
     {
         var defs = Defs();
         var c = Chara();
-        Inventory.Add(c, "equip", Axe, 1);
+        TestGear.AddPlain(c, Axe, 1);
         var hand = new CarryHand();
 
         Assert.AreEqual(HandAct.Moved, hand.Click(c, "equip", Sword, defs, Progression.MaxHp(c.Level), Progression.MaxMp(c.Level), 1000, 0));

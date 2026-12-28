@@ -77,7 +77,7 @@ public static class MedalCollection
             error = "Your EQUIP bag is full.";
             return false;
         }
-        Inventory.AddPiece(chara, chara.NewPiece(itemId));
+        Inventory.AddPiece(chara, chara.NewPlainPiece(itemId));
         return true;
     }
 }

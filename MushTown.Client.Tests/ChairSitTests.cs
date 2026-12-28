@@ -180,7 +180,22 @@ public class ChairSitTests
                 return sitChair.ChairId == 3010515 && sitState.Action == Net.ActSit;
             }, 3000), "peer B must see chair 3010515 and ActSit");
 
-            // A stands up.
+            // A stands up via Net.Died (server clears _chairs and immediately broadcasts ChairFrame(A, 0)).
+            a.SendChair(3010515);
+            Assert.IsTrue(WaitUntil(() =>
+            {
+                while (b.TryTakeChair(out var ce)) if (ce.Id == a.PlayerId && ce.ChairId == 3010515) return true;
+                return false;
+            }, 3000));
+            a.SendDied();
+            bool diedChairCleared = false;
+            Assert.IsTrue(WaitUntil(() =>
+            {
+                while (b.TryTakeChair(out var ce)) if (ce.Id == a.PlayerId && ce.ChairId == 0) diedChairCleared = true;
+                return diedChairCleared;
+            }, 3000), "peer B must see chair cleared (0) immediately on Net.Died");
+
+            // A explicitly sends chair 0 + ActStand after revive.
             a.SendChair(0);
             a.SendState(10000, 100f, 100f, Net.ActStand, 0, true);
 

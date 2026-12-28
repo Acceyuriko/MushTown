@@ -22,7 +22,7 @@ public class EquipDoubleClickTests
     private static Rig Setup()
     {
         var chara = new CharaSlot { Name = "hero", Mesos = 1000 };
-        var worn = chara.NewPiece(Glove);
+        var worn = chara.NewPlainPiece(Glove);
         worn.Enhance = new EquipEnhance { Stars = 16 };
         chara.Gear = new List<EquipPiece> { worn };
         var game = TestGame.Loaded("equip-double-click.png", chara);
@@ -129,7 +129,7 @@ public class EquipDoubleClickTests
         using (rig.Game)
         {
             int filled = 0;
-            while (Inventory.AddPiece(rig.Chara, rig.Chara.NewPiece(Boots))) filled++;
+            while (Inventory.AddPiece(rig.Chara, rig.Chara.NewPlainPiece(Boots))) filled++;
             Assert.IsTrue(filled > 0);
             TestGame.Set(rig.Game, "_timeMs", 1000.0);
             rig.Box.Get<Button>()!.Press();

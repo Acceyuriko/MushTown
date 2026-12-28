@@ -159,9 +159,10 @@ public sealed class SaveStore
         };
         // Without the defs (tests, a bare store) there is nothing to roll, so a Random on its own does nothing; with the defs but
         // no Random, a fresh one rolls the default enhancement.
-        Random? random = null;
-        if (items != null) random = rng ?? new Random();
-        chara.Gear = ItemData.StarterEquipsOf(job).Select(id => chara.NewPiece(id, EquipDefaults.Defaults(items?.GetValueOrDefault(id), random))).ToList();
+        Random? random = items != null ? rng ?? new Random() : null;
+        chara.Gear = ItemData.StarterEquipsOf(job)
+            .Select(id => items != null ? chara.NewPiece(id, items, random!) : chara.NewPlainPiece(id))
+            .ToList();
         EquipSlots.SeatTotems(chara.Gear);
         // The starter Arcane Symbol: a level 1 Vanishing Journey, straight in its area's slot (30 ARC, +300 main stat), so the
         // first mob map's ARC 30 barrier already lets the damage through.
@@ -301,16 +302,21 @@ public sealed class CharaSlot
     public PotentialGrade? AbilityGrade { get; set; } // Inner Ability: the total grade (line 1 has the same); null = an old save
     public long? Honor { get; set; } // Honor EXP in hand (the reroll's price); null = an old save
 
-    // The one place a piece of equipment is made: a new Uid and, when the item def and a random are at hand, the default
-    // enhancement every source gives it (EquipDefaults: an Epic potential and four flame lines). The starter kit, the shop and
-    // the drops all come through here (T-20261114000515); without a def (tests, a bare store) the piece is plain. The def and the
-    // random go as one pair: a def on its own would quietly make a plain piece.
-    public EquipPiece NewPiece(int itemId, (ItemData Def, Random Rng)? defaults = null)
+    // Default new-equipment entry: always applies EquipDefaults (Epic 3-line potential + 4 flames independently).
+    // Throws loudly when item definitions or rng are missing so silent plain pieces cannot slip through.
+    public EquipPiece NewPiece(int itemId, IReadOnlyDictionary<int, ItemData> items, Random rng)
     {
+        ArgumentNullException.ThrowIfNull(items);
+        ArgumentNullException.ThrowIfNull(rng);
+        if (!items.TryGetValue(itemId, out var def))
+            throw new InvalidDataException($"missing item def {itemId} for NewPiece");
         var piece = new EquipPiece { Uid = NextUid++, ItemId = itemId };
-        if (defaults is { } d) EquipDefaults.Apply(piece, d.Def, d.Rng);
+        EquipDefaults.Apply(piece, def, rng);
         return piece;
     }
+
+    // Explicit plain-piece entry: only for TakeIn wire copies, DummyWeaponId, MedalCollection.TryReissue, tests, and --shot staging.
+    public EquipPiece NewPlainPiece(int itemId) => new() { Uid = NextUid++, ItemId = itemId };
 
     // The item ids of the worn pieces: what the avatar, the name plate, the sets, the stats and the balloon read (they never need the enhancement).
     public List<int> WornIds() => Gear?.Select(p => p.ItemId).ToList() ?? new List<int>();

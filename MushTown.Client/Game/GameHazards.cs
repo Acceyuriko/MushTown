@@ -467,7 +467,7 @@ public partial class MushTownGame
             Chara.Gear.RemoveAll(p => _items.TryGetValue(p.ItemId, out var d) && d.Slot is "Cp" or "Ma" or "Pn" or "Wp" or "So" or "Gv" or "Sr" or "Sh");
             // Equip Set 26 Dragon Tail Mage 4-piece (Shoes/Gloves/Cape/Shoulder) alongside CRA Set 248 4-piece (Hat/Top/Bottom/Weapon).
             foreach (int id in new[] { 1003798, 1042255, 1062166, 1372177, 1072486, 1082296, 1102276, 1152110 })
-                Chara.Gear.Add(Chara.NewPiece(id));
+                Chara.Gear.Add(Chara.NewPlainPiece(id));
             var equip = (EquipWindow)WindowFor(HotkeyAction.Equip)!;
             equip.Pos = new Microsoft.Xna.Framework.Point(120, 110);
             ShowWindow(HotkeyAction.Equip);
@@ -811,19 +811,41 @@ public partial class MushTownGame
         if (!name.StartsWith("cra-c7-", StringComparison.Ordinal)) return;
         if (_save?.Slots[_slot] is not { } chara) return;
         Inventory.Ensure(chara);
-        if (name.Contains("piece", StringComparison.Ordinal))
+        if (name.Contains("piece2434589", StringComparison.Ordinal))
+        {
+            Inventory.Add(chara, "use", CygnusData.PieceDarkness, 10);
+            _showInv = true;
+            _invTab = 1;
+            OpenCraPiece(CygnusData.PieceDarkness);
+        }
+        else if (name.Contains("piece", StringComparison.Ordinal))
         {
             Inventory.Add(chara, "use", CraData.PieceDestruction, 15);
             _showInv = true;
             _invTab = 1;
             OpenCraPiece(CraData.PieceDestruction);
         }
+        else if (name.Contains("exchanged", StringComparison.Ordinal))
+        {
+            Inventory.Add(chara, "use", CraData.PieceDestruction, 15);
+            CraData.TryExchangePiece(chara, CraData.PieceDestruction, 1372177, _items, new Random(42), out _);
+            _showInv = true;
+            _invTab = 0;
+            InvPlaceFirst();
+            int cell = chara.GearBag!.FindIndex(p => p?.ItemId == 1372177);
+            if (cell >= 0)
+            {
+                var rc = InvCell(cell);
+                _shot.Hover = (_invPos.X + _invLay.Get("gridX", 28) + rc.X + 12,
+                               _invPos.Y + _invLay.Get("gridY", 101) + rc.Y + 12);
+            }
+        }
         else if (name.Contains("set248", StringComparison.Ordinal))
         {
             chara.Gear ??= new List<EquipPiece>();
             chara.Gear.RemoveAll(p => _items.TryGetValue(p.ItemId, out var d) && d.Slot is "Cp" or "Ma" or "Pn" or "Wp" or "Lc");
             foreach (int id in new[] { 1003798, 1042255, 1062166, 1372177 })
-                chara.Gear.Add(chara.NewPiece(id));
+                chara.Gear.Add(chara.NewPlainPiece(id));
             var equip = (EquipWindow)WindowFor(HotkeyAction.Equip)!;
             equip.Pos = new Microsoft.Xna.Framework.Point(120, 110);
             ShowWindow(HotkeyAction.Equip);
@@ -832,21 +854,24 @@ public partial class MushTownGame
         }
     }
 
+    private bool _medalShotPosed;
+
     private void PoseMedalShot()
     {
-        if (_shot.Path == null) return;
+        if (_medalShotPosed || _shot.Path == null) return;
         string name = Path.GetFileNameWithoutExtension(_shot.Path);
         if (!name.StartsWith("medal-", StringComparison.Ordinal)) return;
         if (_save?.Slots[_slot] is not { } chara) return;
+        _medalShotPosed = true;
         chara.Gear ??= new List<EquipPiece>();
         chara.Gear.RemoveAll(p => _items.TryGetValue(p.ItemId, out var d) && d.Slot == "Me");
         if (_screen == Screen.Chars)
         {
-            chara.Gear.Add(chara.NewPiece(1142100)); // Maple Lover (medalTag=34)
+            chara.Gear.Add(chara.NewPlainPiece(1142100)); // Maple Lover (medalTag=34)
             return;
         }
         int localMedal = name.Contains("ied", StringComparison.Ordinal) ? 1142922 : 1142100;
-        chara.Gear.Add(chara.NewPiece(localMedal));
+        chara.Gear.Add(chara.NewPlainPiece(localMedal));
         if (name.Contains("peer", StringComparison.Ordinal))
         {
             // Spawn a remote teammate wearing a different medal (1142500 / tag 367) via the real AppearanceEvent + RemoteEvent path.
@@ -879,8 +904,8 @@ public partial class MushTownGame
         chara.GearBag?.RemoveAll(p => p != null && _items.TryGetValue(p.ItemId, out var d) && d.Slot == "Me");
         // Collected 3 medals: 1142100 equipped, 1142500 in bag, 1142922 discarded (reissuable!); 1140002 uncollected (dimmed).
         chara.CollectedMedals = new List<int> { 1142100, 1142500, 1142922 };
-        chara.Gear.Add(chara.NewPiece(1142100));
-        Inventory.AddPiece(chara, chara.NewPiece(1142500));
+        chara.Gear.Add(chara.NewPlainPiece(1142100));
+        Inventory.AddPiece(chara, chara.NewPlainPiece(1142500));
         var win = (MedalWindow)WindowFor(HotkeyAction.Medals)!;
         win.SelectForShot(name.Contains("owned", StringComparison.Ordinal) ? 1142100 : 1142922);
         ShowWindow(HotkeyAction.Medals);

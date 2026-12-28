@@ -167,25 +167,29 @@ public class CraEconomyTests
         Assert.AreEqual(HandAct.CraPieceOpen, hand.Click(mage, "use", CraData.PieceAnguish, defs, 1000, 1000, 100, 0));
         Assert.AreEqual(5, Inventory.Count(mage, "use", CraData.PieceAnguish));
 
-        // 5x Piece of Anguish -> Royal Dunwitch Hat 1003798.
-        Assert.IsTrue(CraData.TryExchangePiece(mage, CraData.PieceAnguish, 1003798, defs, out _));
+        // 5x Piece of Anguish -> Royal Dunwitch Hat 1003798 (with default Epic potential + 4 flames).
+        var rng = new Random(42);
+        Assert.IsTrue(CraData.TryExchangePiece(mage, CraData.PieceAnguish, 1003798, defs, rng, out _));
         Assert.AreEqual(0, Inventory.Count(mage, "use", CraData.PieceAnguish));
-        Assert.IsTrue(mage.GearBag!.Any(p => p?.ItemId == 1003798));
+        var hat = mage.GearBag!.Single(p => p?.ItemId == 1003798)!;
+        Assert.AreEqual(PotentialGrade.Epic, hat.Enhance?.Grade);
+        Assert.AreEqual(3, hat.Enhance?.Potential.Count);
+        Assert.AreEqual(4, hat.Enhance?.Flame.Count);
 
         // 14x Piece of Destruction is short of 15.
-        Assert.IsFalse(CraData.TryExchangePiece(mage, CraData.PieceDestruction, 1372177, defs, out string err));
+        Assert.IsFalse(CraData.TryExchangePiece(mage, CraData.PieceDestruction, 1372177, defs, rng, out string err));
         Assert.IsTrue(err.Contains("15"));
         Inventory.Add(mage, "use", CraData.PieceDestruction, 1);
-        Assert.IsTrue(CraData.TryExchangePiece(mage, CraData.PieceDestruction, 1382208, defs, out _));
+        Assert.IsTrue(CraData.TryExchangePiece(mage, CraData.PieceDestruction, 1382208, defs, rng, out _));
         Assert.IsTrue(mage.GearBag!.Any(p => p?.ItemId == 1382208));
 
-        // Non-magician gets dummy placeholder 1302312.
+        // Non-magician gets plain dummy placeholder 1302312.
         var nonMage = new CharaSlot { Job = 112, GearBag = new List<EquipPiece?>() };
         Inventory.Ensure(nonMage);
         Inventory.Add(nonMage, "use", CraData.PieceDestruction, 15);
         CollectionAssert.AreEqual(new[] { CraData.DummyWeaponId }, CraData.PieceRewards(CraData.PieceDestruction, nonMage.Job));
-        Assert.IsTrue(CraData.TryExchangePiece(nonMage, CraData.PieceDestruction, CraData.DummyWeaponId, defs, out _));
-        Assert.IsTrue(nonMage.GearBag!.Any(p => p?.ItemId == CraData.DummyWeaponId));
+        Assert.IsTrue(CraData.TryExchangePiece(nonMage, CraData.PieceDestruction, CraData.DummyWeaponId, defs, rng, out _));
+        Assert.IsNull(nonMage.GearBag!.Single(p => p?.ItemId == CraData.DummyWeaponId)!.Enhance);
     }
 
     [TestMethod]

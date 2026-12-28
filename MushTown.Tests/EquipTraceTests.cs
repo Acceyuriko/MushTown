@@ -26,7 +26,7 @@ public class EquipTraceTests
     public void Destroy_LeavesATraceOfThePiece_WithItsItemIdAndWhatItCarried()
     {
         var chara = new CharaSlot();
-        var piece = chara.NewPiece(100);
+        var piece = chara.NewPlainPiece(100);
         piece.Enhance = new EquipEnhance { Stars = 19, Grade = PotentialGrade.Epic, Flame = Flame(), Potential = Potential() };
         chara.Gear = new List<EquipPiece> { piece };
 
@@ -50,7 +50,7 @@ public class EquipTraceTests
     public void Destroy_ABaggedPiece_TakesItsOwnCell()
     {
         var chara = new CharaSlot();
-        Assert.IsTrue(Inventory.Add(chara, "equip", 100, 1));
+        Assert.IsTrue(TestGear.AddPlain(chara, 100, 1));
         var bagged = Inventory.PieceAt(chara, 0)!;
         bagged.Enhance = new EquipEnhance { Stars = 15 };
 
@@ -68,7 +68,7 @@ public class EquipTraceTests
     public void Destroy_DoesNotKeepAnUnidentifiedPotential()
     {
         var chara = new CharaSlot();
-        var piece = chara.NewPiece(100);
+        var piece = chara.NewPlainPiece(100);
         piece.Enhance = new EquipEnhance { Stars = 16, Grade = PotentialGrade.None, Flame = Flame(), Potential = Potential() };
         chara.Gear = new List<EquipPiece> { piece };
 
@@ -85,7 +85,7 @@ public class EquipTraceTests
     public void ATrace_CannotBeSold()
     {
         var chara = new CharaSlot();
-        Assert.IsTrue(Inventory.Add(chara, "equip", 100, 2));
+        Assert.IsTrue(TestGear.AddPlain(chara, 100, 2));
         var trace = Inventory.PieceAt(chara, 0)!;
         trace.TraceOf = 100;
         var real = Inventory.PieceAt(chara, 1)!;
@@ -109,7 +109,7 @@ public class EquipTraceTests
             var store = new SaveStore();
             var chara = new CharaSlot { Name = "hero" };
             Inventory.Ensure(chara);
-            var trace = chara.NewPiece(100);
+            var trace = chara.NewPlainPiece(100);
             trace.TraceOf = 100;
             trace.Enhance = new EquipEnhance { Stars = 19, Grade = PotentialGrade.Epic, Flame = Flame(), Potential = Potential() };
             Assert.IsTrue(Inventory.AddPiece(chara, trace));

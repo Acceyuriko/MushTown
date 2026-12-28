@@ -26,13 +26,13 @@ public class EnhanceRulesTests
     }
 
     [TestMethod]
-    public void NoPotentialFieldBlocksAnySlot_FixedPotentialBlocksTheReroll()
+    public void NoPotentialFieldBlocksAnySlot_FixedPotentialStillRerolls()
     {
         Assert.IsTrue(Potential.CanRoll(Piece("Ri")));
         Assert.IsFalse(Potential.CanRoll(new ItemData { ItemId = 1, Slot = "Ri", NoPotential = true }));
         var fixedRing = new ItemData { ItemId = 1, Slot = "Ri", FixedPotential = true };
         Assert.IsTrue(Potential.CanRoll(fixedRing), "the piece still carries its lines");
-        Assert.IsFalse(Potential.CanReroll(fixedRing));
+        Assert.IsTrue(Potential.CanReroll(fixedRing), "user 2026-12-28: no FixedPotential special case; anything with potential can be rerolled");
         Assert.IsTrue(Potential.CanReroll(Piece("Ri")));
     }
 

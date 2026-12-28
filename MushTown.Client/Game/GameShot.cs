@@ -65,7 +65,7 @@ public partial class MushTownGame
         if (_shot.Cdr > 0) // --cdr: a hat with a Cooldown -N sec line (the demo bag has no hat)
         {
             var chara = _save!.Slots[_slot]!;
-            var hat = chara.NewPiece(ItemData.StarterHat);
+            var hat = chara.NewPlainPiece(ItemData.StarterHat);
             hat.Enhance = new EquipEnhance { Grade = PotentialGrade.Legendary, Potential = new() { new(StatKey.CDR_SECONDS, StatValueType.FLAT, _shot.Cdr, 4) } };
             Inventory.AddPiece(chara, hat);
             Progression.WearPiece(chara, hat.Uid, _items);
@@ -95,7 +95,7 @@ public partial class MushTownGame
             if (!_shot.Peer) dead.Hp = 0;
             if (_shot.Wear) // the demo bag has no hat: --wear also puts the Pilgrim Hat on, to prove the head gear stays on the ghost
             {
-                var hat = dead.NewPiece(1000025);
+                var hat = dead.NewPlainPiece(1000025);
                 Inventory.AddPiece(dead, hat);
                 Progression.WearPiece(dead, hat.Uid, _items);
             }

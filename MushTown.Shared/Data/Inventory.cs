@@ -193,8 +193,10 @@ public static class Inventory
     {
         if (tab == "equip")
         {
+            ArgumentNullException.ThrowIfNull(items);
+            ArgumentNullException.ThrowIfNull(rng);
             if (Used(chara, tab) + count > Capacity) return false;
-            for (int n = 0; n < count; n++) AddPiece(chara, chara.NewPiece(id, EquipDefaults.Defaults(items?.GetValueOrDefault(id), rng)));
+            for (int n = 0; n < count; n++) AddPiece(chara, chara.NewPiece(id, items, rng));
             return true;
         }
         EnsureTab(chara, tab);
@@ -231,7 +233,7 @@ public static class Inventory
         if (piece == null) return Add(chara, tab, id, count, items, rng);
         if (piece.Uid != 0) return AddPiece(chara, piece);
         if (!CanAdd(chara, tab, id, 1)) return false;
-        var own = chara.NewPiece(id); // no defaults here: the next line writes the sender's record over them
+        var own = chara.NewPlainPiece(id); // no defaults here: the next line writes the sender's record over them
         own.Enhance = piece.Enhance; // the taker keeps the record the sender had, a plain piece stays plain
         return AddPiece(chara, own);
     }

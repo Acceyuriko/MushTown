@@ -22,7 +22,7 @@ public class EnhanceFullWindowTests
     private static (MushTownGame Game, EnhanceWindow Window, CharaSlot Chara, EquipPiece Piece) Setup(int stars)
     {
         var chara = new CharaSlot { Name = "hero", Mesos = 10_000_000_000L };
-        var piece = chara.NewPiece(Glove);
+        var piece = chara.NewPlainPiece(Glove);
         piece.Enhance = new EquipEnhance { Stars = stars };
         Assert.IsTrue(Inventory.AddPiece(chara, piece));
         var game = TestGame.Loaded("enhance-full.png", chara);

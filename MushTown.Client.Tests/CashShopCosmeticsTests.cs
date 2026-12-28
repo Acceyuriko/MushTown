@@ -28,7 +28,7 @@ public sealed class CashShopCosmeticsTests
     public void TransparentFashion_PreviewCancelBuyWearAndRestore()
     {
         var chara = new CharaSlot { Name = "hero", Mesos = 295_000_000 };
-        chara.Gear = Transparent.Select(row => chara.NewPiece(row.Gear)).ToList();
+        chara.Gear = Transparent.Select(row => chara.NewPlainPiece(row.Gear)).ToList();
         using var game = TestGame.Loaded("cash-transparent.png", chara);
         TestGame.Call(game, "LoadCashShop");
         var items = TestGame.Get<Dictionary<int, ItemData>>(game, "_items");
@@ -573,7 +573,7 @@ public sealed class CashShopCosmeticsTests
     public void RemoveAll_HidesGearAndKeepsCart_RevertRestoresOutfitAndClearsCart()
     {
         var chara = new CharaSlot { Name = "hero", CashWorn = new() { 1040027 } };
-        chara.Gear = new() { chara.NewPiece(ItemData.StarterHat) };
+        chara.Gear = new() { chara.NewPlainPiece(ItemData.StarterHat) };
         using var game = TestGame.Loaded("cash-preview-test.png", chara);
         TestGame.Call(game, "LoadCashShop");
         var window = TestGame.Get<CashShopWindow>(game, "_cashShopWindow");
@@ -1438,7 +1438,7 @@ public sealed class CashShopCosmeticsTests
     public void TopsAndBottoms_SearchLastPreviewBuyFullBagWearAndAllActions()
     {
         var chara = new CharaSlot { Name = "hero", Mesos = 57_000_000 };
-        chara.Gear = new List<EquipPiece> { chara.NewPiece(ItemData.StarterOverall), chara.NewPiece(ItemData.StarterShoes) };
+        chara.Gear = new List<EquipPiece> { chara.NewPlainPiece(ItemData.StarterOverall), chara.NewPlainPiece(ItemData.StarterShoes) };
         using var game = TestGame.Loaded("cash-tops-bottoms.png", chara);
         TestGame.Call(game, "LoadCashShop");
         var items = TestGame.Get<Dictionary<int, ItemData>>(game, "_items");

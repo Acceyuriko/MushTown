@@ -20,8 +20,8 @@ public class TotemWindowTests
     private static Rig Setup(int worn = 3, bool open = true)
     {
         var chara = new CharaSlot { Name = "hero", Mesos = 1000 };
-        chara.Gear = Totems.Take(worn).Select((id, i) => { var p = chara.NewPiece(id); p.TotemBox = i + 1; return p; }).ToList();
-        foreach (int id in Totems.Skip(worn)) Assert.IsTrue(Inventory.Add(chara, "equip", id, 1));
+        chara.Gear = Totems.Take(worn).Select((id, i) => { var p = chara.NewPlainPiece(id); p.TotemBox = i + 1; return p; }).ToList();
+        foreach (int id in Totems.Skip(worn)) Assert.IsTrue(Inventory.AddPiece(chara, chara.NewPlainPiece(id)));
         var game = TestGame.Loaded("totem-window.png", chara);
         try
         {

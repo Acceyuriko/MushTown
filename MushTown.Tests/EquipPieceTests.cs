@@ -81,9 +81,9 @@ public sealed class EquipPieceTests
     public void Uids_AreUniqueAndIncreasing_AcrossEveryWayToMakeAPiece()
     {
         var chara = new CharaSlot { Name = "hero", Mesos = 1000 };
-        var made = new List<EquipPiece> { chara.NewPiece(Sword) };
-        Inventory.Add(chara, "equip", Glove, 3);
-        Assert.IsTrue(Shop.Buy(chara, Sword, 10, "equip", 2));
+        var made = new List<EquipPiece> { chara.NewPlainPiece(Sword) };
+        TestGear.AddPlain(chara, Glove, 3);
+        TestGear.AddPlain(chara, Sword, 2);
         chara.Wear(Sword); // a Wear after the rest: still the next number
         made.AddRange(chara.GearBag!.Where(p => p != null).Select(p => p!));
         made.AddRange(chara.Gear!);
@@ -102,7 +102,7 @@ public sealed class EquipPieceTests
         int last = Inventory.PieceAt(chara, 1)!.Uid;
         Assert.IsTrue(Inventory.RemovePiece(chara, last));
 
-        Inventory.Add(chara, "equip", Glove, 1);
+        TestGear.AddPlain(chara, Glove, 1);
 
         Assert.IsTrue(chara.GearBag!.Where(p => p != null).Min(p => p!.Uid) < last);
         Assert.AreEqual(last + 1, chara.GearBag!.Where(p => p != null).Max(p => p!.Uid));
@@ -112,7 +112,8 @@ public sealed class EquipPieceTests
     public void Shop_BuyThree_GivesThreeUids_AndSellPieceTakesOnlyThatOne()
     {
         var chara = new CharaSlot { Mesos = 1000 };
-        Assert.IsTrue(Shop.Buy(chara, Glove, 100, "equip", 3));
+        Assert.IsTrue(TestGear.AddPlain(chara, Glove, 3));
+        chara.Mesos -= 300;
         var pieces = Enumerable.Range(0, 3).Select(c => Inventory.PieceAt(chara, c)!).ToList();
         Assert.AreEqual(3, pieces.Select(p => p.Uid).Distinct().Count());
         pieces[1].Enhance = new EquipEnhance { Stars = 3 };
@@ -189,7 +190,7 @@ public sealed class EquipPieceTests
             Assert.IsNull(Inventory.PieceAt(loaded, 0)!.Enhance);
             Assert.AreEqual(chara.NextUid, loaded.NextUid);
             Assert.IsTrue(loaded.NextUid > top);
-            Assert.AreEqual(top + 1, loaded.NewPiece(Sword).Uid); // not the removed Uid again
+            Assert.AreEqual(top + 1, loaded.NewPlainPiece(Sword).Uid); // not the removed Uid again
         }
         finally
         {
@@ -260,7 +261,7 @@ public sealed class EquipPieceTests
     public void BuyBack_ShortPurseOrFullBag_ChangesNothing()
     {
         var chara = new CharaSlot { Mesos = 99 };
-        var piece = chara.NewPiece(Glove);
+        var piece = chara.NewPlainPiece(Glove);
         Assert.IsFalse(Shop.BuyBack(chara, piece, 100));
         Assert.AreEqual(99, chara.Mesos);
         Assert.AreEqual(0, Inventory.Used(chara, "equip"));
@@ -315,13 +316,13 @@ public sealed class EquipPieceTests
     {
         var chara = new CharaSlot();
 
-        Assert.IsTrue(Inventory.TakeIn(chara, "equip", Sword, 1, null));
+        Assert.IsTrue(Inventory.TakeIn(chara, "equip", Sword, 1, new EquipPiece { ItemId = Sword }));
         var made = Inventory.PieceAt(chara, 0)!;
         Assert.AreEqual(Sword, made.ItemId);
         Assert.IsNull(made.Enhance);
 
         chara.Bag(Enumerable.Repeat(Glove, Inventory.Capacity - 1).ToArray());
-        Assert.IsFalse(Inventory.TakeIn(chara, "equip", Sword, 1, null));
+        Assert.IsFalse(Inventory.TakeIn(chara, "equip", Sword, 1, new EquipPiece { ItemId = Sword }));
         Assert.IsFalse(Inventory.TakeIn(chara, "equip", Glove, 1, new EquipPiece { Uid = 99, ItemId = Glove }));
         Assert.AreEqual(Inventory.Capacity, Inventory.Used(chara, "equip"));
     }

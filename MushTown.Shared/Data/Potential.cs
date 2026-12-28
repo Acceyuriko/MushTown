@@ -37,9 +37,8 @@ public static class Potential
     // (the medal, the pocket and the badge: EnhanceRules, with the badges that do take it named by id).
     public static bool CanRoll(ItemData def) => def.Slot != null && !def.Cash && !def.NoPotential && !EnhanceRules.NoPotential(def);
 
-    // The cube may reroll its lines: it takes potential and the WZ does not say fixedPotential (those lines are given and stay; the
-    // piece still shows them).
-    public static bool CanReroll(ItemData def) => CanRoll(def) && !def.FixedPotential;
+    // The cube may reroll its lines: anything that takes potential can be rerolled (user 2026-12-28: no FixedPotential special case).
+    public static bool CanReroll(ItemData def) => CanRoll(def);
 
     // 140~150 uses the "140" column and 151~300 the "151" one (section 5.7: L14 = L15, L16..L20 are all the same). This game
     // only makes 140 gear, so anything below 140 uses the 140 column too, the same simplification the flame makes.

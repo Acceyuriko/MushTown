@@ -8,14 +8,21 @@ internal static class TestGear
 {
     public static CharaSlot Wear(this CharaSlot chara, params int[] itemIds)
     {
-        chara.Gear = itemIds.Select(id => chara.NewPiece(id)).ToList();
+        chara.Gear = itemIds.Select(id => chara.NewPlainPiece(id)).ToList();
         return chara;
     }
 
     public static CharaSlot Bag(this CharaSlot chara, params int[] itemIds)
     {
-        foreach (int id in itemIds) Assert.IsTrue(Inventory.Add(chara, "equip", id, 1));
+        foreach (int id in itemIds) Assert.IsTrue(Inventory.AddPiece(chara, chara.NewPlainPiece(id)));
         return chara;
+    }
+
+    public static bool AddPlain(CharaSlot chara, int itemId, int count = 1)
+    {
+        if (!Inventory.CanAdd(chara, "equip", itemId, count)) return false;
+        for (int i = 0; i < count; i++) Inventory.AddPiece(chara, chara.NewPlainPiece(itemId));
+        return true;
     }
 
     public static bool WearId(this CharaSlot chara, int itemId, IReadOnlyDictionary<int, ItemData> defs) =>

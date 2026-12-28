@@ -156,7 +156,7 @@ public sealed class TotemTests
         Assert.IsFalse(StarForce.CanStar(totem));
         Assert.IsTrue(EnhanceRules.NoEnhance(totem));
 
-        var piece = new CharaSlot().NewPiece(Arthur, (totem, new Random(1)));
+        var piece = new CharaSlot().NewPiece(Arthur, new Dictionary<int, ItemData> { [Arthur] = totem }, new Random(1));
         Assert.IsNull(piece.Enhance, "a new totem is made with no default potential or flame");
 
         var pocket = new ItemData { ItemId = Pocket, Slot = "Po" };

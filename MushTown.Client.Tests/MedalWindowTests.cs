@@ -113,8 +113,8 @@ public class MedalWindowTests
             TestGame.Set(game, "_shopStock", new List<int>());
             var chara = new CharaSlot { Name = "hero", Job = StatTables.FirePoisonMage, Level = 200 };
             Inventory.Ensure(chara);
-            var medal = chara.NewPiece(1142922);
-            var hat = chara.NewPiece(1003798);
+            var medal = chara.NewPlainPiece(1142922);
+            var hat = chara.NewPlainPiece(1003798);
             Inventory.AddPiece(chara, medal);
             Inventory.AddPiece(chara, hat);
             var session = TestGame.Get<CharaSession>(game, "_session");
@@ -134,6 +134,38 @@ public class MedalWindowTests
             Assert.IsNotNull(buyback);
             Assert.IsFalse(buyback.Rows.Any(r => r.id == 1142922), "sold medal must not enter buyback (prevents sell->reissue->buyback duplication)");
             Assert.IsTrue(buyback.Rows.Any(r => r.id == 1003798), "ordinary non-medal equip still enters buyback");
+        }
+        finally { Directory.Delete(dir, true); }
+    }
+
+    [TestMethod]
+    public void Medal_CannotBeDropped_AndDuplicatePickupIsBlocked()
+    {
+        string dir = TempDir();
+        try
+        {
+            using var game = MakeGame(dir, new ShotOptions { Path = "medal-dupe-test.png" });
+            var mapSession = TestGame.Get<MapSession>(game, "_mapSession");
+            mapSession.StandUp(10000);
+            var chara = new CharaSlot { Name = "hero", Job = StatTables.FirePoisonMage, Level = 200 };
+            Inventory.Ensure(chara);
+            var medal = chara.NewPlainPiece(1142922);
+            Inventory.AddPiece(chara, medal);
+            var session = TestGame.Get<CharaSession>(game, "_session");
+            var save = new SaveData();
+            save.Slots[0] = chara;
+            session.Save = save;
+            session.Slot = 0;
+            var items = TestGame.Get<Dictionary<int, ItemData>>(game, "_items");
+            items[1142922] = new ItemData { ItemId = 1142922, Name = "Seven Day Monster Parker", Slot = "Me" };
+
+            // DropFromBag must keep the medal in the bag.
+            TestGame.Call(game, "DropFromBag", chara, "equip", 1142922, 1, medal.Uid, 0L);
+            Assert.IsTrue(MedalCollection.IsInBag(chara, 1142922), "medal must not be droppable onto the ground");
+
+            // CanTakeDrop must reject a duplicate medal when one copy is already owned.
+            var drop = new DropArt { Kind = DropKind.Item, Tab = "equip", Id = 1142922, Count = 1, Amount = 0 };
+            Assert.IsFalse((bool)TestGame.Call(game, "CanTakeDrop", drop, chara)!, "duplicate medal pickup must be blocked");
         }
         finally { Directory.Delete(dir, true); }
     }

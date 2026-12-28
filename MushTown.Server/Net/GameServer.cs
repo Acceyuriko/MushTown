@@ -361,7 +361,13 @@ public sealed partial class GameServer : IDisposable
             {
                 var world = WorldOf(id);
                 world.SetDead(id, true); // the totems (and their pools) go for good; Ifrit hides on the next tick
-                if (_mobs.Players.TryGetPos(id, out var at)) world.CountDeath(at.map, id); // a boss room takes one of his death counts
+                if (_mobs.Players.TryGetPos(id, out var at))
+                {
+                    if (_chairs.Remove(id))
+                        SendToMap(at.map, Net.ChairFrame(id, 0), id);
+                    world.CountDeath(at.map, id); // a boss room takes one of his death counts
+                }
+                else _chairs.Remove(id);
                 SendEvents(world, CancelEvents);
             }
             return;

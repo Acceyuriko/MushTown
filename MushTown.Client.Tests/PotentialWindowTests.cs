@@ -23,7 +23,7 @@ public class PotentialWindowTests
     private static (MushTownGame Game, EnhanceWindow Window, CharaSlot Chara, EquipPiece Piece) Setup(PotentialCube cube, PotentialGrade grade = PotentialGrade.Epic)
     {
         var chara = new CharaSlot { Name = "hero", Mesos = 100_000_000 };
-        var piece = chara.NewPiece(Glove);
+        var piece = chara.NewPlainPiece(Glove);
         piece.Enhance = new EquipEnhance { Stars = 10, Grade = grade };
         Assert.IsTrue(Inventory.AddPiece(chara, piece));
         var game = TestGame.Loaded("potential-window.png", chara);

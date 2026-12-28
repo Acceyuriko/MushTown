@@ -31,10 +31,10 @@ public class DestroyedPieceTests
     private static Rig Setup(bool enhanceWorn)
     {
         var chara = new CharaSlot { Name = "hero", Mesos = 10_000_000_000L };
-        var worn = chara.NewPiece(Glove);
+        var worn = chara.NewPlainPiece(Glove);
         worn.Enhance = new EquipEnhance { Stars = 16 };
         chara.Gear = new List<EquipPiece> { worn };
-        var bagged = chara.NewPiece(Boots);
+        var bagged = chara.NewPlainPiece(Boots);
         bagged.Enhance = new EquipEnhance { Stars = 16 };
         Assert.IsTrue(Inventory.AddPiece(chara, bagged));
         var game = TestGame.Loaded("destroyed-piece.png", chara);

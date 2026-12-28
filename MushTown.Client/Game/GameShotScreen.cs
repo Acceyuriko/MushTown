@@ -132,11 +132,11 @@ public partial class MushTownGame
             var chara = _save!.Slots[_slot]!;
             foreach (int id in new[] { 1012478, 1022231, 1132296 })
             {
-                Inventory.Add(chara, "equip", id, 1);
+                Inventory.AddPiece(chara, chara.NewPlainPiece(id));
                 Progression.WearPiece(chara, chara.GearBag!.Single(piece => piece?.ItemId == id)!.Uid, _items);
             }
             foreach (int id in new[] { ItemData.UnimplementedWeapon, 1003112, 1382242, 1012478 })
-                Inventory.Add(chara, "equip", id, 1);
+                Inventory.AddPiece(chara, chara.NewPlainPiece(id));
         }
         if (shotScreen is "use" or "vstoneinv") _invTab = 1;
         if (shotScreen == "vstoneinv") // every gemstone of the game in the USE tab, a few of each
@@ -353,7 +353,7 @@ public partial class MushTownGame
             // Starter weapon + visible shield without/with Universal Transparent Weapon 1702585 (T-20261223102903).
             var chara = _save!.Slots[_slot]!;
             chara.Gear!.RemoveAll(p => _items.TryGetValue(p.ItemId, out var d) && d.Slot == "Si");
-            chara.Gear.Add(chara.NewPiece(ItemData.DemoShield));
+            chara.Gear.Add(chara.NewPlainPiece(ItemData.DemoShield));
             if (cashDemo.StartsWith("trans-weapon-on", StringComparison.Ordinal))
             {
                 chara.Mesos = 200_000_000;
@@ -653,7 +653,7 @@ public partial class MushTownGame
         if (shotScreen == "invtrace") // a destroyed piece's trace in the equip bag, its tooltip open (the WZ has no trace art: the item icon, tinted pale blue)
         {
             var chara = _save!.Slots[_slot]!;
-            var trace = chara.NewPiece(ItemData.StarterGloves);
+            var trace = chara.NewPlainPiece(ItemData.StarterGloves);
             trace.TraceOf = trace.ItemId;
             trace.Enhance = new EquipEnhance { Stars = 19, Grade = PotentialGrade.Epic, Flame = StagedFlame(), Potential = StagedPotential(PotentialGrade.Epic) };
             Inventory.AddPiece(chara, trace);
@@ -666,7 +666,7 @@ public partial class MushTownGame
         if (shotScreen == "enhancebagfull") // a 19-star worn piece with the equip bag full: the Enhance button is disabled (a break needs a free cell)
         {
             var chara = _save!.Slots[_slot]!;
-            while (Inventory.Used(chara, "equip") < Inventory.Capacity) Inventory.Add(chara, "equip", ItemData.StarterGloves, 1);
+            while (Inventory.Used(chara, "equip") < Inventory.Capacity) Inventory.Add(chara, "equip", ItemData.StarterGloves, 1, _items, _rng);
             var worn = chara.Gear!.FirstOrDefault(p => p.ItemId == ItemData.StarterGloves) ?? chara.Gear!.FirstOrDefault();
             if (worn != null) worn.Enhance = new EquipEnhance { Stars = 19 };
             var enh = (EnhanceWindow)WindowFor(HotkeyAction.EnhanceEquip)!;
@@ -678,7 +678,7 @@ public partial class MushTownGame
         {
             var chara = _save!.Slots[_slot]!;
             var enh = (EnhanceWindow)WindowFor(HotkeyAction.EnhanceEquip)!;
-            var trace = chara.NewPiece(ItemData.StarterGloves);
+            var trace = chara.NewPlainPiece(ItemData.StarterGloves);
             trace.TraceOf = trace.ItemId;
             trace.Enhance = new EquipEnhance { Stars = 22, Grade = PotentialGrade.Unique, Flame = StagedFlame(), Potential = StagedPotential(PotentialGrade.Unique) };
             Inventory.AddPiece(chara, trace);
@@ -686,7 +686,7 @@ public partial class MushTownGame
             ShowWindow(HotkeyAction.EnhanceEquip);
             if (shotScreen != "tracetransferempty")
             {
-                var rec = chara.NewPiece(ItemData.StarterGloves);
+                var rec = chara.NewPlainPiece(ItemData.StarterGloves);
                 rec.Enhance = new EquipEnhance { Stars = shotScreen == "tracetransferreject" ? 25 : 12 };
                 Inventory.AddPiece(chara, rec);
                 enh.SelectTrace(trace.Uid);
@@ -1075,7 +1075,8 @@ public partial class MushTownGame
     private List<EquipPiece> StageTwinGloves()
     {
         var chara = _save!.Slots[_slot]!;
-        Inventory.Add(chara, "equip", ItemData.StarterGloves, 2);
+        Inventory.AddPiece(chara, chara.NewPlainPiece(ItemData.StarterGloves));
+        Inventory.AddPiece(chara, chara.NewPlainPiece(ItemData.StarterGloves));
         var gloves = chara.GearBag!.Where(p => p?.ItemId == ItemData.StarterGloves).Select(p => p!).TakeLast(2).ToList();
         PoseEnhance(gloves[1]);
         return gloves;

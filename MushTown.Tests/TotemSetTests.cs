@@ -36,7 +36,7 @@ public sealed class TotemSetTests
     private StatSnapshot Worn(params int[] ids)
     {
         var chara = new CharaSlot();
-        chara.Gear = ids.Select(id => chara.NewPiece(id)).ToList();
+        chara.Gear = ids.Select(id => chara.NewPlainPiece(id)).ToList();
         EquipSlots.SeatTotems(chara.Gear);
         return StatAggregator.Aggregate(WornGear.Modifiers(chara.Gear, Defs, Sets));
     }
@@ -106,7 +106,7 @@ public sealed class TotemSetTests
         StatSnapshot Stats(int totems)
         {
             var gear = new List<EquipPiece>();
-            foreach (int id in Totems.Take(totems)) gear.Add(chara.NewPiece(id));
+            foreach (int id in Totems.Take(totems)) gear.Add(chara.NewPlainPiece(id));
             EquipSlots.SeatTotems(gear);
             return StatAggregator.Aggregate(SymbolStats.Modifiers(ArcaneLoadout.Owned(chara), job).Concat(WornGear.Modifiers(gear, Defs, Sets)));
         }

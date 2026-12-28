@@ -103,7 +103,7 @@ public class LentoShopTests
         Assert.IsFalse(TestGame.Get<bool>(game, "_shopInvFocus"));
 
         // Identical equipment pieces must keep their own row identity when scrolling.
-        Inventory.Add(chara, "equip", ItemData.StarterGloves, 11);
+        for (int i = 0; i < 11; i++) Inventory.AddPiece(chara, chara.NewPlainPiece(ItemData.StarterGloves));
         var last = Inventory.PieceAt(chara, 10)!;
         TestGame.Set(game, "_shopInvTab", 0);
         TestGame.Call(game, "BuildShopScene");
@@ -148,7 +148,7 @@ public class LentoShopTests
         Open(ItemData.PowerElixir, 1);
         TestGame.Call(game, "ConfirmQuantity");
         StringAssert.StartsWith(TestGame.Get<string>(game, "_shopNotice"), "Not enough mesos.");
-        Inventory.Add(chara, "equip", ItemData.StarterHat, Inventory.Capacity - 2);
+        for (int i = 0; i < Inventory.Capacity - 2; i++) Inventory.AddPiece(chara, chara.NewPlainPiece(ItemData.StarterHat));
         Open(ItemData.StarterTotem1, 2); // zero price, only space limits the purchase
         TestGame.Call(game, "ConfirmQuantity");
         Assert.AreEqual(Inventory.Capacity, Inventory.Used(chara, "equip"));
