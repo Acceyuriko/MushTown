@@ -139,6 +139,7 @@ public static class Net
     public const byte DebuffZombify = 8; // Cygnus 133/8: potion efficiency -50%, 10s
     public const byte DebuffPig = 9;     // Cygnus 172/1: Ribbon Pig morph, 5s (move/jump only)
     public const byte DebuffTornado = 10; // Cygnus 173/1: Black Tornado trap, 4s (immobilized + 2000/s DoT)
+    public const byte DebuffWeakness = 11; // Princess No Renka 122/27: Weakness, 4s (blocks jumping)
 
     // A meso drop rides DropItem with tab 4: itemId holds the high 32 bits and
     // count the low 32, so the amount stays one long without a new command.

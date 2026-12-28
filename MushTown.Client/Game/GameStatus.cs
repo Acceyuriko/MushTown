@@ -27,6 +27,7 @@ public partial class MushTownGame
             PlayerStatus.Seal => Fighter.SealMs,
             PlayerStatus.Seduce => Fighter.SeduceMs,
             PlayerStatus.Petrify => Fighter.PetrifyMs,
+            PlayerStatus.Weakness => PrincessNoData.RenkaWeaknessMs,
             _ => Fighter.BlindMs,
         };
         if (!_combat.Fighter.TryApplyStatus(status == PlayerStatus.Blind ? 0 : (int)_stats.Additive(StatKey.STATUS_RESISTANCE), baseMs,

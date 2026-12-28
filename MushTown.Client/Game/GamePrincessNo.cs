@@ -189,4 +189,66 @@ public partial class MushTownGame
         }
         SnapCamera();
     }
+
+    // --shot pose helper for PNO-4 verification screenshots (logs/pno-4/).
+    private void PosePrincessNoP4Shot()
+    {
+        if (_shot.Path == null) return;
+        string name = Path.GetFileNameWithoutExtension(_shot.Path);
+        if (!name.StartsWith("pno4-", StringComparison.Ordinal)) return;
+        if (_mapSession.Id != PrincessNoData.BattleMap) return;
+        LoadPrincessNoTrigrams();
+        int gy = PrincessNoData.BossGroundY;
+        _mover.Y = gy;
+
+        if (name == "pno4-summons")
+        {
+            var states = new byte[5];
+            states[0] = PrincessNoData.TrigramActive;
+            states[1] = PrincessNoData.TrigramActive;
+            states[2] = PrincessNoData.TrigramActive;
+            states[3] = PrincessNoData.TrigramActive;
+            ApplyPnoTrigram(new PnoTrigramEvent(PrincessNoData.BattleMap, PrincessNoData.PackTrigramStates(states), -1, -1, 0, 3000, 2));
+            _mover.X = -100;
+            _mover.FacingRight = true;
+            ApplySpawnFull(3001, PrincessNoData.GoldfishMob, -480, gy, 2_000_000_000, 2_000_000_000, true, "attack1", 0);
+            ApplySpawnFull(3002, PrincessNoData.RenkaMob, -260, gy, 2_000_000_000, 2_000_000_000, true, "attack1", 0);
+            ApplySpawnFull(3003, PrincessNoData.OuraShogunMob, 0, gy, 2_000_000_000, 2_000_000_000, false, "attack1", 0);
+            ApplySpawnFull(3004, PrincessNoData.MirokuMob, 420, gy, 2_100_000_000, 2_100_000_000, false, "stand", 0);
+            ApplySpawnFull(3005, PrincessNoData.EelMob, -360, gy - 10, 2_000_000_000, 2_000_000_000, true, "fly", 0);
+            ApplySpawnFull(3006, PrincessNoData.EelMob, 180, gy - 10, 2_000_000_000, 2_000_000_000, false, "fly", 0);
+            ApplySpawnFull(3007, PrincessNoData.EelMob, 290, gy - 10, 2_000_000_000, 2_000_000_000, false, "fly", 0);
+            _clientHazards.Add(new ClientHazard
+            {
+                Uid = 3010,
+                Map = _mapSession.Id,
+                Kind = Net.HazardOrb,
+                ArtKey = PrincessNoData.GoldfishBallArt,
+                X = -320,
+                Y = gy - 44,
+                CurrentY = gy - 44,
+                TargetX = 600,
+                FallSpeed = PrincessNoData.GoldfishBallSpeedPxPerSec,
+                ElapsedMs = 120,
+            });
+        }
+        else if (name == "pno4-sakura")
+        {
+            var states = new byte[5];
+            states[4] = PrincessNoData.TrigramActive;
+            ApplyPnoTrigram(new PnoTrigramEvent(PrincessNoData.BattleMap, PrincessNoData.PackTrigramStates(states), -1, -1, 0, 3000, 1));
+            _mover.X = -200;
+            _mover.FacingRight = true;
+            if (_mobs.FirstOrDefault(kv => kv.Value.Mob == PrincessNoData.BossMob) is { Value: not null } bossPair)
+            {
+                bossPair.Value.X = 120;
+                bossPair.Value.Y = gy;
+                bossPair.Value.SetAction("skill5");
+                bossPair.Value.Update(1.5f);
+            }
+            _clientHazards.Add(new ClientHazard { Uid = 3020, Map = _mapSession.Id, Kind = Net.HazardGround, ArtKey = "pno/fx_004_screen", X = 0, Y = 0, CurrentY = 0, ElapsedMs = 1000 });
+            _clientHazards.Add(new ClientHazard { Uid = 3021, Map = _mapSession.Id, Kind = Net.HazardGround, ArtKey = "pno/fx_004_hit", X = _mover.X, Y = gy, CurrentY = gy, ElapsedMs = 120 });
+        }
+        SnapCamera();
+    }
 }

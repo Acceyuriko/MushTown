@@ -60,8 +60,14 @@ public sealed partial class MobWorld
     private void EndPrincessNoFight(PrincessNoFight f, bool failed)
     {
         ClearPrincessNoHazards(f);
+        ClearPrincessNoSummons(f);
+        ClearPrincessNoOrbs(f);
         f.PendingAttacks.Clear();
         f.HoldingPlayers.Clear();
+        f.HpRatesTriggered.Clear();
+        f.SakuraLeftMs = 0;
+        f.SakuraScreenHazardUid = 0;
+        Array.Clear(f.TrigramSummonCdMs);
         f.ClearHold();
         Array.Clear(f.TrigramStates);
         Array.Clear(f.TrigramTimersMs);
@@ -72,6 +78,7 @@ public sealed partial class MobWorld
         if (boss != null)
         {
             boss.Invincible = false;
+            boss.FixedDamage = 0;
             RemoveFightMob(boss);
         }
         if (failed) f.Fail();
@@ -81,6 +88,24 @@ public sealed partial class MobWorld
         Events.Raise(new PnoTrigramEvent(f.Map, 0, -1, -1, 0, f.Trigrams.KeyDownHoldTimeMs, -1));
         Events.Raise(new BossStateEvent(f.Map, 0, 0));
         Events.Raise(new BossStateEvent(PrincessNoData.WaitingMap, 0, 0));
+    }
+
+    private void ClearPrincessNoSummons(PrincessNoFight f, int? onlyTrigramIndex = null)
+    {
+        for (int i = f.Summons.Count - 1; i >= 0; i--)
+        {
+            var s = f.Summons[i];
+            if (onlyTrigramIndex.HasValue && s.TrigramIndex != onlyTrigramIndex.Value) continue;
+            if (LiveByUid(s.Uid) is { } mob) RemoveFightMob(mob);
+            f.Summons.RemoveAt(i);
+        }
+    }
+
+    private void ClearPrincessNoOrbs(PrincessNoFight f)
+    {
+        foreach (var orb in f.Orbs.ToList())
+            Events.Raise(new HazardClearEvent(orb.HazardUid, f.Map));
+        f.Orbs.Clear();
     }
 
     private void ClearPrincessNoHazards(PrincessNoFight f)
@@ -126,6 +151,10 @@ public sealed partial class MobWorld
             : state == PrincessNoData.TrigramActive ? f.Trigrams.ActiveTimeMs : 0;
         if (state != PrincessNoData.TrigramStopable && f.HoldTrigramIndex == index)
             f.ClearHold();
+        if (state == PrincessNoData.TrigramActive)
+            f.TrigramSummonCdMs[index] = 0;
+        else
+            ClearPrincessNoSummons(f, index);
         Events.Raise(f.ToTrigramEvent(state == PrincessNoData.TrigramStopable ? (sbyte)0 : state == PrincessNoData.TrigramActive ? (sbyte)1 : (sbyte)-1));
         return true;
     }
@@ -139,15 +168,30 @@ public sealed partial class MobWorld
 
         var living = players.Where(p => p.map == f.Map && !Players.IsDead(p.id)).ToList();
 
-        // Eight Trigrams continue ticking & remain dispellable even while Princess No is bound.
+        // Existing summons and goldfish projectiles tick before trigrams so newly spawned summons keep full LifeLeftMs.
+        TickPrincessNoSummons(f, ms, living);
+        TickPrincessNoOrbs(f, ms, living);
         TickPrincessNoTrigrams(f, ms, living);
 
-        // Bind completely freezes Princess No AI scheduling, telegraphs, and pending attack resolution.
-        if (boss.Statuses.Has(MobStatusKind.Bind)) return;
+        // Bind completely freezes Princess No AI scheduling, HP threshold activations, telegraphs, and pending attacks.
+        // Binding during 004 Sakura Shower interrupts the cast and restores normal damage immediately.
+        if (boss.Statuses.Has(MobStatusKind.Bind))
+        {
+            CancelPrincessNoSakura(f, boss);
+            return;
+        }
+
+        // 70% / 50% / 30% HP forced non-black trigram activation (60s each, checked after Bind guard).
+        TickPrincessNoHpThresholds(f, boss);
 
         // Advance cooldowns.
         if (f.GlobalCdMs > 0) f.GlobalCdMs = Math.Max(0, f.GlobalCdMs - ms);
         if (f.ActionBusyMs > 0) f.ActionBusyMs = Math.Max(0, f.ActionBusyMs - ms);
+        if (f.SakuraLeftMs > 0)
+        {
+            f.SakuraLeftMs = Math.Max(0, f.SakuraLeftMs - ms);
+            if (f.SakuraLeftMs == 0) boss.FixedDamage = 0;
+        }
         foreach (string code in f.PatternCds.Keys.ToList())
             if (f.PatternCds[code] > 0)
                 f.PatternCds[code] = Math.Max(0, f.PatternCds[code] - ms);
@@ -164,7 +208,16 @@ public sealed partial class MobWorld
 
         if (f.GlobalCdMs > 0 || f.ActionBusyMs > 0 || living.Count == 0) return;
 
-        // Pick an eligible pattern from 000..003 (004 Sakura Shower belongs to PNO-4).
+        // Black trigram 4 Active unlocks 004 Sakura Shower (priority 1, CD 60s).
+        if (f.TrigramStates[4] == PrincessNoData.TrigramActive
+            && f.PatternCds.GetValueOrDefault(PrincessNoData.SakuraPatternCode, 0) <= 0
+            && f.Table.Find(PrincessNoData.SakuraPatternCode) is { } sakuraDef)
+        {
+            StartPrincessNoPattern(f, boss, sakuraDef, living);
+            return;
+        }
+
+        // Otherwise pick an eligible pattern from 000..003.
         var candidates = new List<PrincessNoData.PatternDef>();
         foreach (string code in new[] { "000", "001", "002", "003" })
         {
@@ -220,7 +273,9 @@ public sealed partial class MobWorld
             {
                 f.TrigramStates[i] = PrincessNoData.TrigramActive;
                 f.TrigramTimersMs[i] = f.Trigrams.ActiveTimeMs;
+                f.TrigramSummonCdMs[i] = 0; // spawn general immediately upon activation
                 if (f.HoldTrigramIndex == i) f.ClearHold();
+                SpawnPrincessNoEelPenalty(f, living);
                 dirty = true;
                 notice = 1;
             }
@@ -228,8 +283,22 @@ public sealed partial class MobWorld
             {
                 f.TrigramStates[i] = PrincessNoData.TrigramInactive;
                 f.TrigramTimersMs[i] = 0;
+                f.TrigramSummonCdMs[i] = 0;
+                ClearPrincessNoSummons(f, i);
+                if (i == 0) ClearPrincessNoOrbs(f);
                 dirty = true;
             }
+        }
+
+        // 2b. Active non-black trigrams (0..3) summon their general every 12s.
+        for (int i = 0; i < 4; i++)
+        {
+            if (f.TrigramStates[i] != PrincessNoData.TrigramActive) continue;
+            f.TrigramSummonCdMs[i] -= ms;
+            if (f.TrigramSummonCdMs[i] > 0) continue;
+            var def = f.Trigrams.Trigrams[i];
+            f.TrigramSummonCdMs[i] = def.SummonCooltimeMs > 0 ? def.SummonCooltimeMs : 12_000;
+            SpawnPrincessNoGeneral(f, i, living);
         }
 
         // 3. Hold-to-dispel progress (3s continuous hold inside LT..RB of a Stopable trigram).
@@ -281,6 +350,242 @@ public sealed partial class MobWorld
         }
 
         if (dirty) Events.Raise(f.ToTrigramEvent(notice));
+    }
+
+    private void TickPrincessNoHpThresholds(PrincessNoFight f, Mob boss)
+    {
+        bool dirty = false;
+        foreach (int rate in f.Trigrams.HpRates)
+        {
+            if (f.HpRatesTriggered.Contains(rate)) continue;
+            if (boss.Hp * 100L > boss.MaxHp * rate) continue;
+            f.HpRatesTriggered.Add(rate);
+            var inactive = new List<int>();
+            for (int i = 0; i < 4; i++) // non-black trigrams only (0..3)
+                if (f.TrigramStates[i] == PrincessNoData.TrigramInactive) inactive.Add(i);
+            if (inactive.Count == 0) continue;
+            int pick = inactive[f.Rng.Next(inactive.Count)];
+            f.TrigramStates[pick] = PrincessNoData.TrigramActive;
+            f.TrigramTimersMs[pick] = f.Trigrams.ActiveTimeByHpMs > 0 ? f.Trigrams.ActiveTimeByHpMs : 60_000;
+            f.TrigramSummonCdMs[pick] = 0;
+            dirty = true;
+        }
+        if (dirty) Events.Raise(f.ToTrigramEvent(noticeIndex: 2));
+    }
+
+    private void SpawnPrincessNoEelPenalty(PrincessNoFight f, List<(int id, int map, float x, float y)> living)
+    {
+        int aliveEels = f.Summons.Count(s => s.MobId == PrincessNoData.EelMob && LiveByUid(s.Uid) != null);
+        int want = Math.Min(f.Trigrams.PenaltyMobCount > 0 ? f.Trigrams.PenaltyMobCount : 3, PrincessNoData.EelMaxAlive - aliveEels);
+        if (want <= 0) return;
+
+        var st = _assets.Mob(PrincessNoData.EelMob);
+        var data = _assets.MobData(PrincessNoData.EelMob);
+        float centerX = living.Count > 0 ? living[f.Rng.Next(living.Count)].x : 0f;
+        for (int k = 0; k < want; k++)
+        {
+            float sx = Math.Clamp(centerX + (k - (want - 1) / 2f) * 90f, PrincessNoData.BattleLeftX + 60f, PrincessNoData.BattleRightX - 60f);
+            float sy = PrincessNoData.BossGroundY - 10f;
+            var m = Plant(_uids.NextMob(), PrincessNoData.EelMob, f.Map, sx, sy, st);
+            m.MaxHp = st.Hp;
+            m.Hp = st.Hp;
+            m.Rooted = true;
+            m.Harmless = true; // flying penalty eel has no contact damage; attacks with 10% fixDamR
+            m.FacingRight = sx < centerX;
+            AddMob(m);
+            FightSpawn(m, m.FacingRight, firstAction: "fly");
+            f.Summons.Add(new PrincessNoFight.SummonEntry
+            {
+                Uid = m.Uid,
+                MobId = PrincessNoData.EelMob,
+                TrigramIndex = -1,
+                LifeLeftMs = data.RemoveAfter > 0 ? data.RemoveAfter * 1000 : PrincessNoData.EelRemoveAfterMs,
+                AttackCdMs = 1000 + f.Rng.Next(500),
+                FacingRight = m.FacingRight,
+            });
+        }
+    }
+
+    private void SpawnPrincessNoGeneral(PrincessNoFight f, int trigramIndex, List<(int id, int map, float x, float y)> living)
+    {
+        var def = f.Trigrams.Trigrams[trigramIndex];
+        int mobId = def.SummonMobId;
+        if (mobId == 0) return;
+        if (f.Summons.Any(s => s.TrigramIndex == trigramIndex && LiveByUid(s.Uid) != null)) return;
+
+        var st = _assets.Mob(mobId);
+        var data = _assets.MobData(mobId);
+        float sx;
+        if (def.SummonPositions.Count > 0)
+        {
+            var pos = def.SummonPositions[f.Rng.Next(def.SummonPositions.Count)];
+            sx = pos.X;
+        }
+        else
+        {
+            float baseX = living.Count > 0 ? living[f.Rng.Next(living.Count)].x : 0f;
+            float offset = f.Rng.Next(2) == 0 ? -180f : 180f;
+            sx = Math.Clamp(baseX + offset, PrincessNoData.BattleGroundLeftX + 40f, PrincessNoData.BattleGroundRightX - 40f);
+        }
+        float sy = PrincessNoData.BossGroundY;
+        bool facingRight = !data.NoFlip && (living.Count > 0 ? living.OrderBy(p => Math.Abs(p.x - sx)).First().x > sx : sx < 0f);
+
+        var m = Plant(_uids.NextMob(), mobId, f.Map, sx, sy, st);
+        m.MaxHp = st.Hp;
+        m.Hp = st.Hp;
+        m.Rooted = true;
+        m.Harmless = true;
+        m.FacingRight = facingRight;
+        AddMob(m);
+        FightSpawn(m, facingRight, firstAction: "stand");
+        f.Summons.Add(new PrincessNoFight.SummonEntry
+        {
+            Uid = m.Uid,
+            MobId = mobId,
+            TrigramIndex = trigramIndex,
+            LifeLeftMs = data.RemoveAfter > 0 ? data.RemoveAfter * 1000 : PrincessNoData.GeneralRemoveAfterMs,
+            AttackCdMs = 400,
+            FacingRight = facingRight,
+        });
+    }
+
+    private void TickPrincessNoSummons(PrincessNoFight f, int ms, List<(int id, int map, float x, float y)> living)
+    {
+        for (int i = f.Summons.Count - 1; i >= 0; i--)
+        {
+            var s = f.Summons[i];
+            var mob = LiveByUid(s.Uid);
+            if (mob == null || mob.Hp <= 0)
+            {
+                f.Summons.RemoveAt(i);
+                continue;
+            }
+            s.LifeLeftMs -= ms;
+            if (s.LifeLeftMs <= 0)
+            {
+                RemoveFightMob(mob);
+                f.Summons.RemoveAt(i);
+                continue;
+            }
+            if (mob.Statuses.Has(MobStatusKind.Bind)) continue;
+
+            var data = _assets.MobData(s.MobId);
+            if (data.Attacks is not { Count: > 0 }) continue;
+            var atk = data.Attacks[0];
+
+            if (s.AttackPendingMs > 0)
+            {
+                s.AttackPendingMs -= ms;
+                if (s.AttackPendingMs <= 0)
+                    ResolvePrincessNoSummonAttack(f, s, atk, living);
+                continue;
+            }
+            s.AttackCdMs -= ms;
+            if (s.AttackCdMs > 0 || living.Count == 0) continue;
+
+            if (!data.NoFlip)
+            {
+                var target = living.OrderBy(p => Math.Abs(p.x - mob.X)).First();
+                s.FacingRight = target.x > mob.X;
+                mob.FacingRight = s.FacingRight;
+            }
+            s.AttackOriginX = mob.X;
+            s.AttackOriginY = mob.Y;
+            s.AttackPendingMs = atk.AttackAfter > 0 ? atk.AttackAfter : PrincessNoData.EelAttackDelayMs;
+            s.AttackCdMs = atk.Cooltime > 0 ? atk.Cooltime : PrincessNoData.GeneralAttackCdMs;
+            Events.Raise(new MobActionEvent(mob.Uid, "attack1", (sbyte)(s.FacingRight ? 1 : -1)));
+        }
+    }
+
+    private void ResolvePrincessNoSummonAttack(
+        PrincessNoFight f, PrincessNoFight.SummonEntry s, MobAttackDef atk,
+        List<(int id, int map, float x, float y)> living)
+    {
+        if (s.MobId == PrincessNoData.GoldfishMob)
+        {
+            float spX = atk.Range?.SpX ?? -129;
+            float spY = atk.Range?.SpY ?? -44;
+            float startX = s.AttackOriginX + (s.FacingRight ? -spX : spX);
+            float startY = s.AttackOriginY + spY;
+            float endX = s.FacingRight ? PrincessNoData.BattleRightX + 120f : PrincessNoData.BattleLeftX - 120f;
+            int hUid = _nextHazardUid++;
+            f.Orbs.Add(new PrincessNoFight.OrbEntry
+            {
+                HazardUid = hUid,
+                X = startX,
+                Y = startY,
+                TargetX = endX,
+                Speed = PrincessNoData.GoldfishBallSpeedPxPerSec,
+                DamagePct = PrincessNoData.GoldfishFixDamR, // WZ fixDamR = 20%
+                StunMs = PrincessNoData.GoldfishStunMs,
+            });
+            Events.Raise(new HazardSpawnEvent(
+                hUid, f.Map, Net.HazardOrb, PrincessNoData.GoldfishBallArt,
+                startX, startY, endX, PrincessNoData.GoldfishBallSpeedPxPerSec, 0,
+                PrincessNoData.GoldfishFixDamR, -1, 0));
+            return;
+        }
+
+        if (atk.Range == null) return;
+        float left = s.FacingRight ? s.AttackOriginX - (atk.Range.RbX ?? 0) : s.AttackOriginX + (atk.Range.LtX ?? 0);
+        float right = s.FacingRight ? s.AttackOriginX - (atk.Range.LtX ?? 0) : s.AttackOriginX + (atk.Range.RbX ?? 0);
+        var box = (Math.Min(left, right), s.AttackOriginY + (atk.Range.LtY ?? 0), Math.Max(left, right), s.AttackOriginY + (atk.Range.RbY ?? 0));
+        int damPct = atk.FixDamR > 0 ? atk.FixDamR : 10;
+
+        foreach (var pl in living)
+        {
+            if (!PrincessNoFight.OverlapsPlayer(box, pl.x, pl.y, Players.IsProne(pl.id))) continue;
+            if (Players.IsInvincible(pl.id)) continue;
+            switch (s.MobId)
+            {
+                case PrincessNoData.RenkaMob:
+                    Events.Raise(new FixedHurtEvent(f.Map, damPct, pl.id, ShakeForce: 140));
+                    Events.Raise(new PlayerDebuffEvent(f.Map, Net.DebuffWeakness, 0, PrincessNoData.RenkaWeaknessMs, pl.x, Owner: pl.id));
+                    break;
+                case PrincessNoData.MirokuMob:
+                    Events.Raise(new FixedHurtEvent(f.Map, damPct, pl.id, Stun: false, Status: PlayerStatus.Stun, IgnoreResist: true, StatusMs: PrincessNoData.MirokuStunMs, ShakeForce: 160));
+                    break;
+                case PrincessNoData.OuraShogunMob:
+                    Events.Raise(new FixedHurtEvent(f.Map, damPct, pl.id, ShakeForce: 200));
+                    break;
+                case PrincessNoData.EelMob:
+                    Events.Raise(new FixedHurtEvent(f.Map, damPct, pl.id, ShakeForce: 80));
+                    break;
+            }
+        }
+    }
+
+    private void TickPrincessNoOrbs(PrincessNoFight f, int ms, List<(int id, int map, float x, float y)> living)
+    {
+        float dtSec = ms / 1000f;
+        for (int i = f.Orbs.Count - 1; i >= 0; i--)
+        {
+            var orb = f.Orbs[i];
+            float dx = orb.TargetX - orb.X;
+            float step = orb.Speed * dtSec;
+            float nextX = Math.Abs(dx) <= step ? orb.TargetX : orb.X + Math.Sign(dx) * step;
+            float minX = Math.Min(orb.X, nextX) - 24f;
+            float maxX = Math.Max(orb.X, nextX) + 24f;
+            bool hit = false;
+            foreach (var pl in living)
+            {
+                var ch = CharaBox.At(pl.x, pl.y, Players.IsProne(pl.id));
+                if (ch.Right < minX || ch.Left > maxX || ch.Bottom < orb.Y - 26f || ch.Top > orb.Y + 26f) continue;
+                if (Players.IsInvincible(pl.id)) continue;
+                Events.Raise(new FixedHurtEvent(f.Map, orb.DamagePct, pl.id, Stun: false, Status: PlayerStatus.Stun, StatusMs: orb.StunMs, ShakeForce: 140));
+                hit = true;
+                break;
+            }
+            if (hit || Math.Abs(nextX - orb.TargetX) < 0.01f)
+            {
+                Events.Raise(new HazardClearEvent(orb.HazardUid, f.Map));
+                f.Orbs.RemoveAt(i);
+            }
+            else
+            {
+                orb.X = nextX;
+            }
+        }
     }
 
     public bool StartPrincessNoPatternForTest(int map, string code, float? targetX = null)
@@ -368,6 +673,34 @@ public sealed partial class MobWorld
                     OriginX = destX,
                     OriginY = PrincessNoData.BossGroundY,
                     FacingRight = boss.FacingRight,
+                });
+                break;
+
+            case "004": // Sakura Shower: skill5, black trigram only, 200% full-screen, boss takes 1 damage per hit during cast
+                Events.Raise(new MobActionEvent(boss.Uid, def.Actions[0], facing));
+                int castMs = def.Y > 0 ? def.Y : PrincessNoData.SakuraDurationMs;
+                int screenDelayMs = 1_000; // WZ Info/effect/effect startTime=1000 (covers +1000..+3160ms across 3000ms hit)
+                f.SakuraLeftMs = castMs;
+                f.ActionBusyMs = castMs;
+                boss.FixedDamage = 1;
+                f.PendingAttacks.Add(new PrincessNoFight.PendingAttack
+                {
+                    Kind = PrincessNoFight.PendingKind.SakuraScreen,
+                    PatternCode = "004",
+                    DelayMs = screenDelayMs,
+                });
+                f.PendingAttacks.Add(new PrincessNoFight.PendingAttack
+                {
+                    Kind = PrincessNoFight.PendingKind.SakuraHit,
+                    PatternCode = "004",
+                    DelayMs = def.AttackDelayMs > 0 ? def.AttackDelayMs : PrincessNoData.SakuraHitDelayMs,
+                    DamagePct = def.FixDamR > 0 ? def.FixDamR : PrincessNoData.SakuraDamPct,
+                });
+                f.PendingAttacks.Add(new PrincessNoFight.PendingAttack
+                {
+                    Kind = PrincessNoFight.PendingKind.SakuraEnd,
+                    PatternCode = "004",
+                    DelayMs = castMs,
                 });
                 break;
         }
@@ -475,6 +808,54 @@ public sealed partial class MobWorld
                     }
                     break;
                 }
+
+            case PrincessNoFight.PendingKind.SakuraScreen:
+                {
+                    int screenUid = _nextHazardUid++;
+                    f.SakuraScreenHazardUid = screenUid;
+                    f.ActiveHazardUids.Add(screenUid);
+                    Events.Raise(new HazardSpawnEvent(screenUid, f.Map, Net.HazardGround, "pno/fx_004_screen", 0f, 0f, 0f, 0f, 2160, 0, -1, 0));
+                    break;
+                }
+
+            case PrincessNoFight.PendingKind.SakuraHit:
+                {
+                    foreach (var pl in living)
+                    {
+                        if (Players.IsInvincible(pl.id)) continue;
+                        Events.Raise(new FixedHurtEvent(f.Map, p.DamagePct, pl.id, ShakeForce: 300));
+                        int hitUid = _nextHazardUid++;
+                        Events.Raise(new HazardSpawnEvent(hitUid, f.Map, Net.HazardGround, "pno/fx_004_hit", pl.x, pl.y, pl.y, 0f, 300, 0, -1, 0));
+                    }
+                    break;
+                }
+
+            case PrincessNoFight.PendingKind.SakuraEnd:
+                {
+                    f.SakuraLeftMs = 0;
+                    f.SakuraScreenHazardUid = 0;
+                    boss.FixedDamage = 0;
+                    break;
+                }
+        }
+    }
+
+    private void CancelPrincessNoSakura(PrincessNoFight f, Mob boss)
+    {
+        bool hadPending = f.PendingAttacks.RemoveAll(p =>
+            p.Kind is PrincessNoFight.PendingKind.SakuraScreen
+                or PrincessNoFight.PendingKind.SakuraHit
+                or PrincessNoFight.PendingKind.SakuraEnd) > 0;
+        if (f.SakuraLeftMs == 0 && boss.FixedDamage != 1 && !hadPending && f.SakuraScreenHazardUid == 0) return;
+
+        f.SakuraLeftMs = 0;
+        boss.FixedDamage = 0;
+        if (f.SakuraScreenHazardUid != 0)
+        {
+            int uid = f.SakuraScreenHazardUid;
+            f.SakuraScreenHazardUid = 0;
+            f.ActiveHazardUids.Remove(uid);
+            Events.Raise(new HazardClearEvent(uid, f.Map));
         }
     }
 }

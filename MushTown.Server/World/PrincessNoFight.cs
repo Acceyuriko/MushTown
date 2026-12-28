@@ -13,6 +13,33 @@ public sealed class PrincessNoFight
         PurpleDetonate,
         TeleportAppear,
         TeleportHit,
+        SakuraScreen,
+        SakuraHit,
+        SakuraEnd,
+    }
+
+    public sealed class SummonEntry
+    {
+        public int Uid;
+        public int MobId;
+        public int TrigramIndex; // -1 for penalty eels
+        public int LifeLeftMs;
+        public int AttackCdMs;
+        public int AttackPendingMs; // > 0 while mid-attack telegraph before hit/projectile fires
+        public float AttackOriginX;
+        public float AttackOriginY;
+        public bool FacingRight;
+    }
+
+    public sealed class OrbEntry
+    {
+        public int HazardUid;
+        public float X;
+        public float Y;
+        public float TargetX;
+        public float Speed;
+        public int DamagePct;
+        public int StunMs;
     }
 
     public sealed class PendingAttack
@@ -52,6 +79,14 @@ public sealed class PrincessNoFight
     public int HoldMs { get; internal set; }
     public HashSet<int> HoldingPlayers { get; } = new();
 
+    // PNO-4: HP threshold forced activations (70/50/30), active summons (4 generals + eels), goldfish orbs, 004 sakura window.
+    public HashSet<int> HpRatesTriggered { get; } = new();
+    public int[] TrigramSummonCdMs { get; } = new int[5];
+    public List<SummonEntry> Summons { get; } = new();
+    public List<OrbEntry> Orbs { get; } = new();
+    public int SakuraLeftMs { get; internal set; }
+    public int SakuraScreenHazardUid { get; internal set; }
+
     public PrincessNoFight(int map, PrincessNoData.PatternTable table, PrincessNoData.TrigramTable trigrams)
     {
         Map = map;
@@ -64,6 +99,8 @@ public sealed class PrincessNoFight
     }
 
     public bool IsBossUid(int uid) => BossUid != 0 && uid == BossUid;
+    public bool IsOwnedMobUid(int uid) => IsBossUid(uid) || Summons.Any(s => s.Uid == uid);
+    public bool RemoveSummon(int uid) => Summons.RemoveAll(s => s.Uid == uid) > 0;
     internal void Clear() => Cleared = true;
     internal void Fail() => Failed = true;
 

@@ -48,6 +48,24 @@ public static class PrincessNoData
     public const int PurpleExplosionsCount = 3;           // 002: Y=3, 40% every 1500ms (X=1500)
     public const int TeleportAppearMs = 800;              // 003: seSound/1/playDelay = 800 (skill4 -> skillAfter4)
 
+    // PNO-4 summons & 004 Sakura Shower (WZ 271 assets/mob/*.json + patterns.json + plans/2026-12-28-princess-no.md).
+    public const string SakuraPatternCode = "004";
+    public const int SakuraDurationMs = 4_000;            // 004 y = 4000 (boss takes 1 damage per hit during cast)
+    public const int SakuraHitDelayMs = 3_000;            // 004 attackDelay = 3000
+    public const int SakuraDamPct = 200;                  // 004 fixDamR = 200
+    public const int GeneralRemoveAfterMs = 5_000;        // 9450004/010/014/020 removeAfter = 5s
+    public const int GeneralAttackCdMs = 10_000;          // 9450004/010/014/020 cooltime = 10s
+    public const int EelRemoveAfterMs = 15_000;           // 9450053 removeAfter = 15s
+    public const int EelAttackCdMs = 3_000;               // 9450053 cooltime = 3s
+    public const int EelAttackDelayMs = 450;              // 9450053 attackAfter = 450ms
+    public const int EelDamPct = 10;                      // 9450053 fixDamR = 10
+    public const int EelMaxAlive = 9;                     // cap simultaneous eels to avoid runaway stacking
+    public const string GoldfishBallArt = "pno_goldfish_ball";
+    public const float GoldfishBallSpeedPxPerSec = 500f;  // 9450004 bulletSpeed = 500
+    public const int GoldfishStunMs = 3_000;              // MobSkill 123/57 = 3s
+    public const int RenkaWeaknessMs = 4_000;             // MobSkill 122/27 = 4s
+    public const int MirokuStunMs = 4_000;                // MobSkill 123/113 = 4s (ignoreResist=1)
+
     // Eight Trigrams states (Etc/BossNohime.img/EightTrigrams/0..4).
     public const byte TrigramInactive = 0;
     public const byte TrigramStopable = 1;
@@ -155,6 +173,8 @@ public static class PrincessNoData
         "pno/fx_002_pre",
         "pno/fx_002_attack",
         "pno/fx_003_hit",
+        "pno/fx_004_hit",
+        "pno/fx_004_screen",
     };
 
     public sealed class PatternTable

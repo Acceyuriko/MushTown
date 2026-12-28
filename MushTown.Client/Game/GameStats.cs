@@ -235,6 +235,7 @@ public partial class MushTownGame
     }
     private float OwnJump()
     {
+        if (_combat.Fighter.Weakened) return 0f;
         float v = (float)_stats.DoubleValue(StatKey.JUMP);
         return _combat.Fighter.Pigged ? v * CygnusData.PigJumpPct / 100f : v;
     }

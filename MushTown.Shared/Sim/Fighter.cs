@@ -11,7 +11,8 @@ namespace MushTown.Shared;
 // Zombify: Cygnus MobSkill 133/8 (WZ time = 10s, x = 50: potion heal efficiency halved).
 // Pig: Cygnus MobSkill 172/1 (WZ time = 5s, Morph 0002 Ribbon Pig: reduced speed/jump, run/jump only, no attack/skill).
 // Tornado: Cygnus MobSkill 173/1 (WZ time = 4s, x = 2000/s: immobilized + DoT, jump-dodgeable).
-public enum PlayerStatus { Stun, Slow, Reverse, Poison, Blind, Seal, Seduce, Petrify, Zombify, Pig, Tornado }
+// Weakness: Princess No Renka MobSkill 122/27 (WZ time = 4s: blocks jumping).
+public enum PlayerStatus { Stun, Slow, Reverse, Poison, Blind, Seal, Seduce, Petrify, Zombify, Pig, Tornado, Weakness }
 
 // Combat clocks: the swing lock, skill cooldowns, the timed buffs (Epic Adventure), the toggle skills that are on (Inferno Aura)
 // and the Infinity and Arcane Aim timers. Moved from the Client in S3, behavior kept.
@@ -71,6 +72,7 @@ public sealed class Fighter : Component
     public float TornadoLeftMs;
     public int TornadoDue; // fresh every tick: how many 1s tornado ticks fired
     private float _tornadoTickMs;
+    public float WeaknessLeftMs;
     private int _poisonMs, _blindMs; // the whole time the running Poison and Blind were put on with
     public int PoisonDue; // fresh every tick, like InfinityDue: how many times the poison takes HP now
     public bool Poisoned => PoisonLeftMs > 0;
@@ -81,6 +83,7 @@ public sealed class Fighter : Component
     public bool Zombified => ZombifyLeftMs > 0;
     public bool Pigged => PigLeftMs > 0;
     public bool Tornadoed => TornadoLeftMs > 0;
+    public bool Weakened => WeaknessLeftMs > 0;
     public float BlindAgeMs => _blindMs - BlindLeftMs; // the cloth over the eyes plays from the start
     public bool Stunned => StunLeftMs > 0;
     public bool Slowed => SlowLeftMs > 0;
@@ -147,7 +150,7 @@ public sealed class Fighter : Component
     {
         StunLeftMs = SlowLeftMs = ReverseLeftMs = PoisonLeftMs = BlindLeftMs = 0;
         SealLeftMs = SeduceLeftMs = PetrifyLeftMs = 0;
-        ZombifyLeftMs = PigLeftMs = TornadoLeftMs = 0;
+        ZombifyLeftMs = PigLeftMs = TornadoLeftMs = WeaknessLeftMs = 0;
         TornadoDue = 0;
         _tornadoTickMs = 0;
         SeduceTargetX = 0;
@@ -186,6 +189,7 @@ public sealed class Fighter : Component
                 TornadoDue = 0;
                 _tornadoTickMs = ms > 0 ? 1000f : 0f;
                 break;
+            case PlayerStatus.Weakness: WeaknessLeftMs = ms; break;
         }
     }
 
@@ -401,6 +405,7 @@ public sealed class Fighter : Component
         }
         ZombifyLeftMs = Math.Max(0, ZombifyLeftMs - dtMs);
         PigLeftMs = Math.Max(0, PigLeftMs - dtMs);
+        WeaknessLeftMs = Math.Max(0, WeaknessLeftMs - dtMs);
         TornadoDue = 0;
         if (TornadoLeftMs > 0)
         {

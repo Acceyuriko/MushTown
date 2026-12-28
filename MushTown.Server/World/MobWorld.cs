@@ -482,7 +482,7 @@ public sealed partial class MobWorld
         || (_queenFights.TryGetValue(m.Map, out var qf) && qf.IsOwnedMobUid(m.Uid))
         || (_vellumFights.TryGetValue(m.Map, out var vf) && vf.IsOwnedMobUid(m.Uid))
         || (_cygnusFights.TryGetValue(m.Map, out var cf) && cf.IsBossUid(m.Uid))
-        || (_pnoFights.TryGetValue(m.Map, out var pnf) && pnf.IsBossUid(m.Uid))
+        || (_pnoFights.TryGetValue(m.Map, out var pnf) && pnf.IsOwnedMobUid(m.Uid))
         || (_golluxFights.TryGetValue(m.Map, out var gf) && (gf.BossUid == m.Uid || gf.VeilstoneUids.Contains(m.Uid)));
 
     // A summon whose time is over goes (its pool has the same time and ended in the zones step before).
@@ -2485,6 +2485,7 @@ public sealed partial class MobWorld
                 RaisePrincessNoRoomState(pnf.Map, Players.Snapshot().Concat(_tickPlayers).Where(p => p.map is PrincessNoData.WaitingMap or PrincessNoData.BattleMap).DistinctBy(p => p.id).ToList());
                 return;
             }
+            if (pnf.RemoveSummon(m.Uid)) return;
         }
         if (m.MobId == GolluxData.RewardHeartMob)
         {

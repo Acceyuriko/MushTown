@@ -125,6 +125,9 @@ public partial class MushTownGame
             case Net.DebuffTornado:
                 ApplyPlayerStatus(PlayerStatus.Tornado, overrideMs: e.Ms > 0 ? e.Ms : CygnusData.TornadoDurationMs);
                 break;
+            case Net.DebuffWeakness:
+                ApplyPlayerStatus(PlayerStatus.Weakness, overrideMs: e.Ms > 0 ? e.Ms : PrincessNoData.RenkaWeaknessMs);
+                break;
         }
     }
 
@@ -287,7 +290,7 @@ public partial class MushTownGame
                 DrawFrameAt(LoadCraStatusArt(h.ArtKey), (int)h.X, (int)h.Y, (int)h.ElapsedMs, loop: true, flip: h.TargetX > h.X);
                 continue;
             }
-            if (h.Kind == Net.HazardGround && h.ArtKey == "vonbon_collapse")
+            if (h.Kind == Net.HazardGround && h.ArtKey is "vonbon_collapse" or "pno/fx_004_screen")
             {
                 DrawFullScreenEffect(LoadCraStatusArt(h.ArtKey), (int)h.ElapsedMs);
                 continue;
