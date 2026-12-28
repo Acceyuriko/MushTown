@@ -191,6 +191,17 @@ public partial class MushTownGame
                     DrawFrameAt(LoadCraStatusArt("gollux_reflect"), (int)m.X, (int)m.Y - 120, (int)TimeMs);
             }
         }
+        if (_mapSession.Id == PinkBeanData.BattleMap && _bossFlags != 0)
+        {
+            foreach (var m in _mobs.Values)
+            {
+                byte flag = PinkBeanData.ReflectFlagFor(m.Mob);
+                if (flag == 0 || (_bossFlags & flag) == 0) continue;
+                int ox = m.Data.TouchBox is { } tb ? (tb.Left + tb.Right) / 2 : 0;
+                int oy = m.Data.TouchBox is { } tb2 ? tb2.Top - 24 : -120;
+                DrawFrameAt(LoadCraStatusArt("gollux_reflect"), (int)m.X + ox, (int)m.Y + oy, (int)TimeMs);
+            }
+        }
         // The mobs' skill effects: the ground fire, every spine_effect (their own rigs: the arms' ground circles and clap lines, which lie over
         // all of the pictures, T-20261222220524), the body's box and rocks, and what they put on a character.
         foreach (int uid in fireMobs)

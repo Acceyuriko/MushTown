@@ -124,7 +124,7 @@ internal static class BossPreloadCatalog
         Key: "cpb",
         Maps: new[] { PinkBeanData.BattleMap, PinkBeanData.BanishMap },
         MobIds: PinkBeanData.MobIds,
-        EffectSheets: Array.Empty<string>(),
+        EffectSheets: new[] { "vellum_poison", "gollux_reflect" },
         DebuffEffects: Array.Empty<string>(),
         AtomEffects: Array.Empty<string>()
     );

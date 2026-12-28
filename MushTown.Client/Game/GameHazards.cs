@@ -1007,4 +1007,70 @@ public partial class MushTownGame
             _shot.Hover ??= (_invPos.X + grid.X + c.X + c.Width / 2, _invPos.Y + grid.Y + c.Y + c.Height / 2);
         }
     }
+
+    // --shot pose helper for CPB-2 verification screenshots (logs/cpb-2/).
+    private void PosePinkBeanP2Shot()
+    {
+        if (_shot.Path == null) return;
+        string name = Path.GetFileNameWithoutExtension(_shot.Path);
+        if (!name.StartsWith("cpb2-", StringComparison.Ordinal)) return;
+        if (_mapSession.Id is not (PinkBeanData.BattleMap or PinkBeanData.BanishMap)) return;
+
+        int gy = _mapSession.Id == PinkBeanData.BanishMap ? PinkBeanData.BanishReturnY : PinkBeanData.BattleGroundY;
+        _mover.Y = gy;
+        if (name == "cpb2-banish-room")
+        {
+            _mover.X = -980;
+            _mover.FacingRight = false;
+            SnapCamera();
+            return;
+        }
+
+        _mover.X = -180;
+        _mover.FacingRight = true;
+        var hugin = _mobs.FirstOrDefault(kv => kv.Value.Mob == PinkBeanData.HuginMob);
+        var munin = _mobs.FirstOrDefault(kv => kv.Value.Mob == PinkBeanData.MuninMob);
+        var ariel = _mobs.FirstOrDefault(kv => kv.Value.Mob == PinkBeanData.ArielMob);
+        var rex = _mobs.FirstOrDefault(kv => kv.Value.Mob == PinkBeanData.RexMob);
+
+        if (name == "cpb2-columns-mist")
+        {
+            if (hugin.Value != null)
+            {
+                hugin.Value.SetAction("attack2");
+                foreach (int cx in new[] { -435, -259, -83 })
+                    ApplyAreaWarning(new AreaWarningEvent(hugin.Key, "attack2", cx, gy));
+            }
+            if (ariel.Value != null)
+            {
+                ariel.Value.SetAction("attack1");
+                foreach (int cx in new[] { 93, 269, 445 })
+                    ApplyAreaWarning(new AreaWarningEvent(ariel.Key, "attack1", cx, gy));
+            }
+            // Advance warnings to mid-animation so beams/feathers clearly render.
+            foreach (var w in _areaWarnings) w.Update(1.9f);
+            // Tile Ariel 131/4 green poison mist across 100..550.
+            for (int i = 0, x = PinkBeanData.ArielMistLeft + 60; x <= PinkBeanData.ArielMistRight - 30; i++, x += 110)
+                _clientHazards.Add(new ClientHazard { Uid = 3100 + i, Map = _mapSession.Id, Kind = Net.HazardGround, ArtKey = "vellum_poison", X = x, Y = gy, CurrentY = gy, WarnMs = PinkBeanData.ArielMistDurationMs, ElapsedMs = 500 });
+            if (rex.Value != null)
+                _bossFlags |= PinkBeanData.FlagReflectRex;
+        }
+        else if (name == "cpb2-ariel-pull")
+        {
+            if (ariel.Value != null)
+            {
+                ariel.Value.SetAction("attack2");
+                foreach (int cx in new[] { -475, -187, 5, 293, 485 })
+                    ApplyAreaWarning(new AreaWarningEvent(ariel.Key, "attack2", cx, gy));
+            }
+            if (munin.Value != null)
+            {
+                munin.Value.SetAction("attack2");
+                _bossFlags |= PinkBeanData.FlagReflectMunin;
+            }
+            foreach (var w in _areaWarnings) w.Update(1.85f);
+            StartPull(PinkBeanData.StatueSpawnX, PinkBeanData.ArielPullDurationMs, counterable: true);
+        }
+        SnapCamera();
+    }
 }

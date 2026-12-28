@@ -47,6 +47,107 @@ public static class PinkBeanData
     public const int BanishReturnY = -41;
     public const int PostKillCountdownMs = 5 * 60 * 1000; // 5 min loot countdown before lobby return
 
+    // BossFlags bits for Pink Bean statue Reflect indicators (client renders gollux_reflect over the reflecting statue).
+    public const byte FlagReflectRex = 1 << 0;
+    public const byte FlagReflectHugin = 1 << 1;
+    public const byte FlagReflectMunin = 1 << 2;
+    public const byte FlagReflectAriel = 1 << 3;
+
+    // 270051100 arena geometry (WZ foothold ground floor y=-42, x=-899..901).
+    public const int BattleGroundY = -42;
+    public const int BattleLeftX = -899;
+    public const int BattleRightX = 889;
+
+    // CPB-2 Throne (8820100) support & 200/102 Mini Bean (8820007) summon constants.
+    public const int ThroneStartCdMs = 4_000;
+    public const int ThroneSkillIntervalMs = 14_000;
+    public const int ThroneSummonIntervalMs = 120_000; // WZ 200/102 interval=120s
+    public const int ThroneMiniBeanCount = 6;          // WZ 200/102 summons 6 x 8820007 (distinct from ground 8820107)
+    public const int ThroneMiniBeanMaxAlive = 6;
+    public const long ThroneMiniBeanMaxHp = 15_150_000L; // assets/mob/8820007.json MaxHp
+    public const long ThroneHealAmount = 50_000_000L;    // [未核实] 8820100 114/3 support heal fallback
+
+    // CPB-2 Statue combat / reflect / status parameters (from assets/mob/88202*.json + plan).
+    public const int StatueStartCdMs = 3_000;
+    public const int StatueAttackCdMs = 6_000;
+    public const int StatueSkillCdMs = 18_000;
+    public const int StatueReflectDurationMs = 15_000;   // Rex S1 / Hugin 145/15 / Munin 145/15
+    public const int StatueReflectDamagePct = 10;        // [未核实] reuse GolluxData.ReflectDamagePct magnitude
+    public const int DeadlyAttackPct = 99;               // 1/1 via FixedHurtEvent (respects active invincibility, skips passive)
+    public const int StatueAttack2Pct = 35;              // [未核实] non-fixed damage statue hits
+    public const int StatueAttack3Pct = 30;
+    public const int StatueColumnPct = 40;               // Ariel A1 fixDamR=40; shared fallback for Hugin/Munin A2 columns
+    public const int StunMs = 3_000;
+    public const int SealMs = 5_000;
+    public const int SlowMs = 5_000;
+    public const int BlindMs = 5_000;
+    public const int ReverseMs = 15_000;                 // Rex S1 132/2 reverse 15s (plan)
+    public const int MuninReverseMs = 4_000;             // Munin A1 132/1
+    public const int ZombifyMs = 10_000;                 // 133/1 zombify
+    public const int ZombifyPotionPct = 50;
+    public const int WeaknessMs = 4_000;                 // Ticket: Rex A3 Weakness (plan notes WZ 125/9 Poison)
+
+    // Munin (8820224) 129/2 Banish to 270051200 (WZ interval=50s, prop=80%, count=1, box (-64,-150)..(58,44)).
+    public const int MuninBanishIntervalMs = 50_000;
+    public const int MuninBanishProp = 80;
+    public const int MuninBanishLeft = -64;
+    public const int MuninBanishTop = -150;
+    public const int MuninBanishRight = 58;
+    public const int MuninBanishBottom = 44;
+
+    // Ariel (8820227) 131/4 green poison mist (area 100,-246..550,0, time=20s).
+    public const int ArielMistIntervalMs = 25_000;
+    public const int ArielMistDurationMs = 20_000;
+    public const int ArielMistTickMs = 1_000;
+    public const int ArielMistLeft = 100;
+    public const int ArielMistTop = -246;
+    public const int ArielMistRight = 550;
+    public const int ArielMistBottom = 0;
+    public const int ArielMistDamage = 6_000;            // [未核实] exact 131/4 flat tick damage
+
+    // Ariel (8820227) 114/60 heal alive statues (WZ x=70,000,000, interval=30s).
+    public const int ArielHealIntervalMs = 30_000;
+    public const long ArielHealAmount = 70_000_000L;
+
+    // Ariel 181/2 pull (from 8820102 WZ: 3s duration, 30s interval, (-1100,-850)..(1100,100); DebuffPull Value=1 wind).
+    public const int ArielPullIntervalMs = 30_000;
+    public const int ArielPullDurationMs = 3_000;
+    public const int ArielPullLeft = -1100;
+    public const int ArielPullTop = -850;
+    public const int ArielPullRight = 1100;
+    public const int ArielPullBottom = 100;
+
+    // Mini Bean (8820007) attack cooldowns & damage.
+    public const int MiniBeanStartCdMs = 2_000;
+    public const int MiniBeanAttackCdMs = 4_000;
+    public const int MiniBeanA1Pct = 15;
+    public const int MiniBeanA2Pct = 20;
+
+    public static byte ReflectFlagFor(int mobId) => mobId switch
+    {
+        RexMob => FlagReflectRex,
+        HuginMob => FlagReflectHugin,
+        MuninMob => FlagReflectMunin,
+        ArielMob => FlagReflectAriel,
+        _ => 0,
+    };
+
+    // Picks attackCount unique column centers from [start .. start+areaCount-1] around anchorX.
+    public static int[] PickColumnXs(int anchorX, int start, int areaCount, int attackCount, int colWidth, Random rng)
+    {
+        int count = Math.Clamp(attackCount, 0, Math.Max(0, areaCount));
+        if (count == 0) return Array.Empty<int>();
+        var pool = new List<int>(areaCount);
+        for (int i = 0; i < areaCount; i++)
+            pool.Add(anchorX + (start + i) * colWidth);
+        for (int i = pool.Count - 1; i > 0; i--)
+        {
+            int j = rng.Next(i + 1);
+            (pool[i], pool[j]) = (pool[j], pool[i]);
+        }
+        return pool.Take(count).OrderBy(x => x).ToArray();
+    }
+
     public static readonly int[] IgnoredStaticStatues = { 8820019, 8820020, 8820021, 8820022, 8820023 };
     public static readonly int[] StatueIds = { SolomonMob, RexMob, HuginMob, MuninMob, ArielMob };
     public static readonly int[] MobIds =

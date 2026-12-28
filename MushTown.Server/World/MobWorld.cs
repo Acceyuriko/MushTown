@@ -435,6 +435,8 @@ public sealed partial class MobWorld
             TickCygnus(cygnus, ms, players, moves, strikes);
         foreach (var pno in _pnoFights.Values.ToList())
             TickPrincessNo(pno, ms, players, moves);
+        foreach (var cpb in _cpbFights.Values.ToList())
+            TickPinkBean(cpb, ms, players, moves, strikes);
         TickHazards(ms, players);
         TickFixDec(ms, players);
         _inTick = false;
@@ -493,6 +495,7 @@ public sealed partial class MobWorld
         || (_vellumFights.TryGetValue(m.Map, out var vf) && vf.IsOwnedMobUid(m.Uid))
         || (_cygnusFights.TryGetValue(m.Map, out var cf) && cf.IsBossUid(m.Uid))
         || (_pnoFights.TryGetValue(m.Map, out var pnf) && pnf.IsOwnedMobUid(m.Uid))
+        || (_cpbFights.TryGetValue(RoomKey(m.Map), out var cpbf) && cpbf.IsOwnedMobUid(m.Uid))
         || (_golluxFights.TryGetValue(m.Map, out var gf) && (gf.BossUid == m.Uid || gf.VeilstoneUids.Contains(m.Uid)));
 
     // A summon whose time is over goes (its pool has the same time and ended in the zones step before).
@@ -1095,57 +1098,6 @@ public sealed partial class MobWorld
         return room;
     }
 
-    // CPB-1: Spawn throne Pink Bean (8820100, invincible until statues fall in CPB-2) and 5 terminal statues at (5, -46).
-    private void StartPinkBeanFight(int map)
-    {
-        if (_cpbThroneUid != 0 && LiveByUid(_cpbThroneUid) != null) return;
-        var throneSt = _assets.Mob(PinkBeanData.ThroneMob);
-        var throne = Plant(_uids.NextMob(), PinkBeanData.ThroneMob, map, PinkBeanData.StatueSpawnX, PinkBeanData.StatueSpawnY, throneSt);
-        throne.MaxHp = 1;
-        throne.Hp = 1;
-        throne.Rooted = true;
-        throne.Harmless = true;
-        throne.Invincible = true; // statues guard the throne until CPB-2 drops them
-        throne.FacingRight = false;
-        _cpbThroneUid = throne.Uid;
-        AddMob(throne);
-        FightSpawn(throne, facingRight: false, firstAction: "stand");
-
-        _cpbStatueUids.Clear();
-        foreach (int sid in PinkBeanData.StatueIds)
-        {
-            var st = _assets.Mob(sid);
-            var statue = Plant(_uids.NextMob(), sid, map, PinkBeanData.StatueSpawnX, PinkBeanData.StatueSpawnY, st);
-            long maxHp = PinkBeanData.StatueMaxHp(sid);
-            statue.MaxHp = maxHp;
-            statue.Hp = maxHp;
-            statue.Rooted = true;
-            statue.Harmless = true; // statue AI belongs to CPB-2
-            statue.FacingRight = false;
-            _cpbStatueUids.Add(statue.Uid);
-            AddMob(statue);
-            FightSpawn(statue, facingRight: false, firstAction: "stand");
-        }
-        Events.Raise(new BossStateEvent(map, PinkBeanData.ThroneMob, 1));
-    }
-
-    private void ClearPinkBeanMobs()
-    {
-        if (_cpbThroneUid != 0 && LiveByUid(_cpbThroneUid) is { } throne) RemoveFightMob(throne);
-        _cpbThroneUid = 0;
-        foreach (int uid in _cpbStatueUids)
-            if (LiveByUid(uid) is { } statue) RemoveFightMob(statue);
-        _cpbStatueUids.Clear();
-    }
-
-    private void RaisePinkBeanRoomState(int battleMap, List<(int id, int map, float x, float y)> roomPlayers)
-    {
-        var state = RoomState(battleMap);
-        Events.Raise(state);
-        if (roomPlayers.Any(p => p.map == PinkBeanData.BanishMap))
-            Events.Raise(state with { Map = PinkBeanData.BanishMap });
-    }
-
     public void MarkBossReady(int map, int player)
     {
         if (!_rooms.TryGetValue(RoomKey(map), out var room)) return;
@@ -1220,7 +1172,7 @@ public sealed partial class MobWorld
         if (map == PrincessNoData.BattleMap && IsPrincessNoBossAlive)
             return new(map, PrincessNoData.BossMob, 1);
         if (map == PinkBeanData.BattleMap && IsPinkBeanThroneAlive)
-            return new(map, PinkBeanData.ThroneMob, 1);
+            return new(map, PinkBeanData.ThroneMob, 1, BossFlags: _cpbFights.TryGetValue(map, out var cpbf) ? cpbf.BossFlags : (byte)0);
         return new(map, FightOf(map)?.MobId ?? 0, FightOf(map)?.Stage ?? 0);
     }
 
@@ -1234,13 +1186,14 @@ public sealed partial class MobWorld
         var queen = _queenFights.GetValueOrDefault(key);
         var vellum = _vellumFights.GetValueOrDefault(key);
         var cygnus = _cygnusFights.GetValueOrDefault(key);
+        var cpb = _cpbFights.GetValueOrDefault(key);
         return e with
         {
             LeftMs = room?.LeftMs ?? 0,
             Deaths = room?.Deaths.GetValueOrDefault(player) ?? 0,
             Stacks = gollux?.Stacks ?? 0,
             PhaseLeftMs = gollux is { Phase: 3 } ? gollux.P3LeftMs : 0,
-            BossFlags = gollux != null ? GolluxBossFlags(gollux) : vonBon != null ? vonBon.BossFlags : queen != null ? CraData.QueenFlagReactorHidden : key == CraData.QueenMap && _queenReactorHits.TryGetValue(key, out int qh) ? CraData.QueenReactorFlags(false, qh) : vellum != null ? vellum.BossFlags : cygnus != null ? cygnus.BossFlags : e.BossFlags,
+            BossFlags = gollux != null ? GolluxBossFlags(gollux) : vonBon != null ? vonBon.BossFlags : queen != null ? CraData.QueenFlagReactorHidden : key == CraData.QueenMap && _queenReactorHits.TryGetValue(key, out int qh) ? CraData.QueenReactorFlags(false, qh) : vellum != null ? vellum.BossFlags : cygnus != null ? cygnus.BossFlags : cpb != null ? cpb.BossFlags : e.BossFlags,
         };
     }
 
@@ -1477,7 +1430,9 @@ public sealed partial class MobWorld
                     EndCygnusFight(emptyC, failed: true);
                 if (_pnoFights.TryGetValue(map, out var emptyPno) && here.Count > 0)
                     EndPrincessNoFight(emptyPno, failed: true);
-                if (isCpb && here.Count > 0)
+                if (_cpbFights.TryGetValue(map, out var emptyCpb) && here.Count > 0)
+                    EndPinkBeanFight(emptyCpb, failed: true);
+                else if (isCpb && here.Count > 0)
                     ClearPinkBeanMobs();
             }
             if (here.Count == 0)
@@ -1515,8 +1470,15 @@ public sealed partial class MobWorld
                     }
                     if (isCpb)
                     {
-                        ClearHazards(PinkBeanData.BanishMap);
-                        ClearPinkBeanMobs();
+                        if (_cpbFights.TryGetValue(map, out var deadCpb))
+                            EndPinkBeanFight(deadCpb, failed: true);
+                        else
+                        {
+                            ClearHazards(PinkBeanData.BanishMap);
+                            ClearPinkBeanMobs();
+                            Events.Raise(new BossStateEvent(map, 0, 0, BossFlags: 0));
+                            Events.Raise(new BossStateEvent(PinkBeanData.BanishMap, 0, 0, BossFlags: 0));
+                        }
                     }
                     _queenReactorHits.Remove(map);
                     _rooms.Remove(map);
@@ -2570,6 +2532,15 @@ public sealed partial class MobWorld
                 return;
             }
             if (pnf.RemoveSummon(m.Uid)) return;
+        }
+        if (_cpbFights.TryGetValue(RoomKey(m.Map), out var cpbBury))
+        {
+            if (cpbBury.IsStatueUid(m.Uid))
+            {
+                OnPinkBeanStatueDied(cpbBury, m.Uid);
+                return;
+            }
+            if (cpbBury.RemoveMiniBean(m.Uid)) return;
         }
         if (m.MobId == GolluxData.RewardHeartMob)
         {
