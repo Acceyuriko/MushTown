@@ -1,6 +1,5 @@
 using System.Text.Json;
 using System.Text.RegularExpressions;
-using MushTown.Exporter;
 using MushTown.Shared;
 
 namespace MushTown.Tests;
@@ -85,9 +84,8 @@ public sealed class ArcaneRiverExportTests
         var open = ListIds("maps").ToHashSet();
         var arcaneMaps = ListIds("arcane-maps");
         Assert.IsTrue(arcaneMaps.All(id => !open.Contains(id)), "an arcane raw map is in the open list");
-        Assert.AreEqual(468, arcaneMaps.Length);
-        // Both lists stay strictly ascending: the mob loop relies on it (8641000
-        // must land on disk before its recolor variants read it).
+        Assert.AreEqual(466, arcaneMaps.Length);
+        // Both lists stay strictly ascending: the mob loop relies on it.
         foreach (var (ids, name) in new[] { (arcaneMaps, "arcane-maps"), (ListIds("arcane-mobs"), "arcane-mobs") })
             for (int i = 1; i < ids.Length; i++)
                 Assert.IsTrue(ids[i - 1] < ids[i], $"{name}.json not strictly ascending at index {i} ({ids[i - 1]} then {ids[i]})");
@@ -131,7 +129,8 @@ public sealed class ArcaneRiverExportTests
             [(450001107, "PCS00")] = (450001105, "PS01", -1581, null),
             [(450001107, "PCS01")] = (450001100, "PV00", -1260, null),
         };
-        foreach (int id in added.Concat(Enumerable.Range(450001011, 6)).Concat(Enumerable.Range(450001110, 5)))
+        foreach (int id in added.Concat(Enumerable.Range(450001011, 6)).Concat(Enumerable.Range(450001110, 5))
+                     .Concat(new[] { 450001260, 450001261 }))
         {
             Assert.IsTrue(open.Contains(id));
             var map = LoadMap(id);
@@ -170,24 +169,6 @@ public sealed class ArcaneRiverExportTests
                 Assert.AreEqual((int.Parse(row["x"]), int.Parse(row["y"]), target, row["tn"]),
                     (door.X, door.Y, door.Tm, door.Tn), $"map {id} door {door.Pn}");
             }
-        }
-    }
-
-    // vanishing reads the previous full export's mob/8641000.json as input: a
-    // missing file must fail before reading WZ or writing any map.
-    [TestMethod]
-    public void Vanishing_WithoutMobData_FailsBeforeWriting()
-    {
-        string dir = Path.Combine(Path.GetTempPath(), "mushtown-vanishing-" + Guid.NewGuid().ToString("N"));
-        Directory.CreateDirectory(dir);
-        try
-        {
-            Assert.IsFalse(Export.RunVanishingBranch(dir));
-            Assert.AreEqual(0, Directory.GetFiles(dir, "*", SearchOption.AllDirectories).Length);
-        }
-        finally
-        {
-            Directory.Delete(dir, recursive: true);
         }
     }
 
@@ -258,10 +239,8 @@ public sealed class ArcaneRiverExportTests
                     continue;
                 }
                 bool lands = target.Portals.Any(q => q.Pn == p.Tn);
-                // The town still has no PV00 for 003, the two hidden-map
-                // entrances wait for R02, and Limina has one missing landing.
+                // The town still has no PV00 for 003 and Limina has one missing landing.
                 bool known = (mapId, p.Pn) is (450001003, "PV01")
-                    or (450001260, "PV00") or (450001261, "PV00")
                     or (450012310, "west00");
                 Assert.IsTrue(lands || known, $"map {mapId} door {p.Pn} -> {p.Tm}/{p.Tn} has no landing portal");
             }
@@ -271,8 +250,8 @@ public sealed class ArcaneRiverExportTests
     // Numbers: every exported plan mob matches arcane-river-mobs.csv (level, HP
     // from finalmaxHP else maxHP, EXP, both defenses, touch, speed, attack slots).
     // The seven Erda are asserted like every other mob (measured equal on MDef and
-    // attack slots, R2): 8641000 is a real WZ export; 8641001-8641006 are recolor
-    // clones of its file with table-defined stats, and their slots match the CSV.
+    // attack slots, R2): 8641001-8641006 read their own WZ art and numbers since
+    // T-20261229222629.
     [TestMethod]
     public void ExportedArcaneMobs_MatchMobsCsvNumbers()
     {
@@ -312,7 +291,7 @@ public sealed class ArcaneRiverExportTests
                 Assert.AreEqual(int.Parse(Regex.Match(slots[i], @"attackRatio=(\d+)").Groups[1].Value), attacks[i].AttackRatio, $"mob {mobId} slot {i} ratio");
             }
         }
-        Assert.AreEqual(17, withBalls, "mobs carrying AttackBalls");
+        Assert.AreEqual(18, withBalls, "mobs carrying AttackBalls");
         Assert.AreEqual(6, withEffects, "mobs carrying AttackEffects");
         Assert.AreEqual(143, withHits, "mobs carrying AttackHits");
     }

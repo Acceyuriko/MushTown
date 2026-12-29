@@ -461,8 +461,7 @@ public static partial class Export
         foreach (int mobId in Mobs.Keys.OrderBy(id => id))
         {
             // Arcane River mobs (T-20261229222811) carry meta: the `arcane` export
-            // is their primary writer and a full export must not reshape their
-            // files (the Erda variants clone 8641000, so their shape follows it).
+            // is their primary writer and a full export writes the same shape.
             if (!ExportMob(mob, str, mobId, outDir, saved, includeMeta: ArcaneMobIds.Contains(mobId), ui: ui))
             {
                 Environment.ExitCode = 1;

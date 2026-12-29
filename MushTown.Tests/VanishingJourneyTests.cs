@@ -186,8 +186,8 @@ public sealed class VanishingJourneyTests
         Assert.AreEqual(new MobTouchBox(-82, -175, 82, -1), stats.TouchBox, "the plans idle box of 8641001");
         foreach (string need in new[] { stats.Idle, "move", "hit1", "die1" })
             Assert.IsTrue(stats.Actions.Any(a => a.Name == need), $"missing action {need}");
-        // The pictures are the exporter's recolored copies under mob/8641001/, not
-        // Happy Erda's files: every frame points there, exists, and differs on disk.
+        // The pictures are 8641001's own WZ frames under mob/8641001/: every frame
+        // points there, exists, and differs from Happy Erda's.
         foreach (var frame in stats.Actions.SelectMany(a => a.Frames))
         {
             Assert.IsTrue(frame.Image.StartsWith($"mob/{RagingErda}/"), frame.Image);
@@ -195,7 +195,7 @@ public sealed class VanishingJourneyTests
         }
         var happyPng = File.ReadAllBytes(Path.Combine(Root, "assets", "mob", $"{HappyErda}", "stand", "0.png"));
         var ragingPng = File.ReadAllBytes(Path.Combine(Root, "assets", "mob", $"{RagingErda}", "stand", "0.png"));
-        Assert.IsFalse(happyPng.SequenceEqual(ragingPng), "the raging frame is recolored, not a copy");
+        Assert.IsFalse(happyPng.SequenceEqual(ragingPng), "the raging frame is its own WZ art, not a copy");
 
         var data = JsonSerializer.Deserialize<DropData>(File.ReadAllText(Path.Combine(Root, "drops", $"{RagingErda}.json")))!;
         Assert.AreEqual((1200, 1800), (data.MesoMin, data.MesoMax));

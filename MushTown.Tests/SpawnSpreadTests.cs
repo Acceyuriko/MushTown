@@ -158,7 +158,9 @@ public sealed class SpawnSpreadTests
             [450001111] = 87, // 15 Stone + 14 Blazing
             [450001112] = 84, // 28 Blazing
             [450001113] = 87, // 15 Blazing + 14 Soulful
-            [450001114] = 78 // 26 Soulful
+            [450001114] = 78, // 26 Soulful
+            [450001260] = 111, // 37 Joyful WZ lives x 3 (T-20261229222629)
+            [450001261] = 87 // 29 Soulful WZ lives x 3
         };
         // Only the open maps (lists/maps.json): the Arcane River raw exports
         // (T-20261229222811) sit in the same folder unopened and are checked by
@@ -183,8 +185,8 @@ public sealed class SpawnSpreadTests
                 Assert.AreEqual(life.Cy, SceneMath.FootholdY(ground, life.X), $"map {mapId}: life at ({life.X},{life.Cy}) is not on its ground");
             }
         }
-        Assert.AreEqual(21, mapsWithLife);
-        Assert.AreEqual(1413, total); // 471 WZ lives x 3 (Mushmom removed)
+        Assert.AreEqual(23, mapsWithLife);
+        Assert.AreEqual(1611, total); // 537 WZ lives x 3 (Mushmom removed)
     }
 
     // The real narrow platforms use 84, 83 and 16 px. The gap is still the

@@ -17,11 +17,8 @@ namespace MushTown.Exporter;
 // the 155 static-life ids plus the CSV-registered kinds without static points:
 // 24 AFK flying, 24 AFK control, 3 wild bosses, 3 death-spawned, 1 Arma summon).
 // Rerun `arcane` after changing either list or the map/mob workers; every listed
-// mob is re-exported on every run (the list ascends, so 8641000 lands before its
-// recolor variants 8641001-8641006 read it; those six stay in the arcane list only
-// so a rerun rewrites them in sync with 8641000, and they are recolor clones, not
-// counted in the true-exported mob count - see the ticket inventory), and rerunning
-// rewrites the same bytes. Per-item failures are
+// mob is re-exported on every run (8641001-8641006 read their own WZ art since
+// T-20261229222629), and rerunning rewrites the same bytes. Per-item failures are
 // logged and collected, never silent: this bulk pass reports gaps instead of
 // stopping at the first one. VerifyLinks is not run here (a raw plan map may
 // return to a map outside the set); door/target checks live in the export tests.

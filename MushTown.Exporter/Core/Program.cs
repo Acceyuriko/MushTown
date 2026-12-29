@@ -38,7 +38,8 @@ using MushTown.Exporter;
 //             passes it for ArcaneMobIds), same file shape; the 55 table-outside kinds are written only here.
 //             Exit code: 0 = everything exported; 1 = pinned gaps or failures remain (see the arcane maps/mobs tail lines).
 //   vanishing (or export) - T-20261229222628 refreshes all open Vanishing Journey maps from their individual
-//             sources, including the village and passages 005/007/105/107/100. Refreshes Erda variants and map panels.
+//             sources, including the village, passages 005/007/105/107/100 and the hidden 260/261, and the map panels.
+//             T-20261229222629: the Erda mobs 8641001-8641006 are exported by `export`/`arcane` from their own WZ art.
 //   gollux (or export) - T-20261223102910 exports Gollux accessory sets 315..318 (assets/set/315..318.json) and populates SetId on the 16 Gollux accessory item defs (including flat incMHP/incMMP and display-only Freeze 10241).
 //   gollux (or export) - adds Lucia's shop currency icon (item/4310288_shop.png) from info/iconShop.
 //   gollux (or export) - Hellux 3-core update adds reward heart 9601462 and overrides 9390600..602 HP to 350B/350B/70B (9601461 retained).

@@ -28,12 +28,12 @@ public static partial class Export
         [100006] = ("0210100", 240), // Slime
         [100007] = ("1210100", 300), // Pig
         [8641000] = ("8641000", 300), // Happy Erda (Weathered Land of Happiness); aggro is a feel number, the WZ has none
-        [8641001] = ("8641000", 300), // Raging Erda variant (T-20261229204608): Happy Erda's art, plans stats; ExportMob special-cases it
-        [8641002] = ("8641000", 300), // Sad Erda variant (T-20261229214935): same handling as 8641001
-        [8641003] = ("8641000", 300), // Joyful Erda variant (T-20261229214935)
-        [8641004] = ("8641000", 300), // Stone Erda variant (T-20261229214935)
-        [8641005] = ("8641000", 300), // Blazing Erda variant (T-20261229214935)
-        [8641006] = ("8641000", 300), // Soulful Erda variant (T-20261229214935)
+        [8641001] = ("8641001", 300), // Raging Erda (T-20261229222629: own WZ art and numbers)
+        [8641002] = ("8641002", 300), // Sad Erda (T-20261229222629)
+        [8641003] = ("8641003", 300), // Joyful Erda (T-20261229222629)
+        [8641004] = ("8641004", 300), // Stone Erda (T-20261229222629)
+        [8641005] = ("8641005", 300), // Blazing Erda (T-20261229222629)
+        [8641006] = ("8641006", 300), // Soulful Erda (T-20261229222629)
         // Arcane River plan mobs (T-20261229222811): every mob_id_counts id of the 492 plan maps
         // that is not already listed above; own art (link mobs take frames via info/link in ExportMob).
         [8641007] = ("8641007", 300), // Tranquil Erda
@@ -291,24 +291,6 @@ public static partial class Export
     // one action are cropped differently).
     private static bool ExportMob(WzRoot mob, WzRoot str, int mobId, string outDir, HashSet<string> saved, bool includeMeta = false, WzRoot? ui = null)
     {
-        // The Erda variants (8641001 T-20261229204608; 8641002-8641006
-        // T-20261229214935) are variants of the exported Happy Erda: recolored
-        // copies of its pictures, plans numbers. The happy file is written earlier
-        // in the Mobs loop (ids ascend), and `vanishing` reads it from assets.
-        if (ErdaVariants.ContainsKey(mobId))
-        {
-            string happyPath = Path.Combine(outDir, "mob", "8641000.json");
-            if (!File.Exists(happyPath))
-            {
-                Console.WriteLine($"mob {mobId}: variant base {happyPath} not found (export 8641000 first)");
-                return false;
-            }
-            var happy = System.Text.Json.JsonSerializer.Deserialize<MobData>(File.ReadAllText(happyPath))!;
-            WriteJson(Path.Combine(outDir, "mob", $"{mobId}.json"), BuildErdaVariant(happy, mobId));
-            WriteErdaArt(happy, mobId, outDir);
-            Console.WriteLine($"mob {mobId}: recolored variant of 8641000 (plans stats)");
-            return true;
-        }
         string art = Mobs.TryGetValue(mobId, out var entry) ? entry.art : mobId.ToString();
         int aggro = Mobs.TryGetValue(mobId, out entry) ? entry.aggro : 0;
         var img = mob.Find($@"Mob\{art}.img");
