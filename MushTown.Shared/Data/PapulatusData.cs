@@ -195,6 +195,55 @@ public static class PapulatusData
         _ => 0,
     };
 
+    // --- CPAP-5 P2 Flying Body (8500022), Mirror Images (8500013), Absorb & Bomb DPS Check ---
+    public const string ClockworkOrbArt = "cpap_ball";
+    public const float P2FlySpeedPxPerSec = 105f;       // [未核实]
+    public const float P2HoverOffsetY = -120f;          // [未核实]
+    public const int P2ActionCooldownMs = 2_400;        // [未核实]
+    public const int P2A1CooldownMs = 4_500;            // [未核实]
+    public const int P2A1DamagePct = 30;                // [未核实] fixDamR=30 (Type=1 vs flat 30% MaxHP)
+    public const float P2OrbSpeedPxPerSec = 360f;       // [未核实]
+    public const float P2OrbHitRadius = 38f;            // [未核实]
+    public const float P2OrbTravelDist = 900f;          // [未核实]
+    public const int P2S1CooldownMs = 22_000;           // [未核实]
+    public const int MirrorImageMaxCount = 4;
+    public const float MirrorFlySpeedPxPerSec = 85f;    // [未核实]
+    public const int MirrorAttackCooldownMs = 6_000;    // [未核实]
+    public const int P2S2CooldownMs = 28_000;           // [未核实]
+    public const int MirrorAbsorbHealPct = 5;           // [未核实] per living 8500013 absorbed (plan notes 5% MaxHP)
+    public const int P2S4CooldownMs = 35_000;           // [未核实]
+    public const int BombDurationMs = 5_000;
+    public const int BombDamageThresholdPct = 1;        // [未核实] % of Phase2MaxHp required during 5s DPS check
+    public const int BombFailDamagePct = 80;
+    public const int BombResultShowMs = 2_500;
+    public const int TeleportFxMs = 1_500;
+    public const byte BombResultNone = 0;
+    public const byte BombResultSuccess = 1;
+    public const byte BombResultFail = 2;
+    public const string BombSuccessMsg = "You've inflicted a set amount of damage to Papulatus!";
+    public const string BombFailMsg = "You failed to inflict a set amount of damage to Papulatus!";
+
+    // Exact move00..move05 portal coordinates from assets/maps/220080300.json for bomb-fail teleport.
+    public static readonly (int X, int Y)[] TeleportSpots =
+    {
+        (-435, -12),
+        (318, -22),
+        (1034, 178),
+        (-119, 178),
+        (-827, 176),
+        (575, 178),
+    };
+
+    public static int P2AnimLockMs(string action) => action switch
+    {
+        "attack1" => 1_890,
+        "skill1" => 1_440,
+        "skill2" => 1_560,
+        "skill3" => 1_350,
+        "skill4" => 2_880,
+        _ => 0,
+    };
+
     // --- CPAP-4 P1 Sleep / Heal Roulette (8500021 S2 241/7, config.json heal_Mission) ---
     public const int RouletteTriggerHpPct = 20;
     public const int RouletteDurationMs = 60_000;
@@ -245,7 +294,7 @@ public static class PapulatusData
     public static bool IsNearTimeGate(float x, float y) =>
         Math.Abs(x - TimeGateX) <= TimeGateInteractHalfW && Math.Abs(y - TimeGateY) <= TimeGateInteractHalfH;
 
-    // [未核实] Exact darkstar spawn count/positions and drop table split (low -> 10m/30m/1h, high -> 3h/6h/9h).
+    // [未核实] Exact darkstar spawn count/positions and drop table split (low -> 10m/30m/50m, high -> 2h/4h/9h).
     public static readonly (int MobId, int X, int Y)[] DarkstarSpawns =
     {
         (LowDarkstarMob, -520, GroundY),

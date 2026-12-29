@@ -142,6 +142,7 @@ public static class Net
     public const byte DebuffPig = 9;     // Cygnus 172/1: Ribbon Pig morph, 5s (move/jump only)
     public const byte DebuffTornado = 10; // Cygnus 173/1: Black Tornado trap, 4s (immobilized + 2000/s DoT)
     public const byte DebuffWeakness = 11; // Princess No Renka 122/27: Weakness, 4s (blocks jumping)
+    public const byte DebuffTeleport = 12; // Chaos Papulatus P2 bomb fail: teleport player to (TargetX, Value) with skill_241_4 FX
 
     // A meso drop rides DropItem with tab 4: itemId holds the high 32 bits and
     // count the low 32, so the amount stays one long without a new command.
@@ -1193,7 +1194,9 @@ public readonly record struct PapulatusRoomEvent(
     int RouletteLeftMs = 0,
     short RouletteMinutes = 0,
     byte RouletteSealedMask = 0,
-    byte[]? RoulettePcts = null) : IWorldEvent
+    byte[]? RoulettePcts = null,
+    int BombLeftMs = 0,
+    byte BombResult = 0) : IWorldEvent
 {
     byte IWorldEvent.Type => Net.PapulatusRoom;
     int IWorldEvent.Audience => IWorldEvent.Everyone;
@@ -1228,6 +1231,8 @@ public readonly record struct PapulatusRoomEvent(
         w.Write(RouletteSealedMask);
         for (int i = 0; i < PapulatusData.RouletteSectorCount; i++)
             w.Write(RoulettePcts != null && i < RoulettePcts.Length ? RoulettePcts[i] : (byte)0);
+        w.Write(BombLeftMs);
+        w.Write(BombResult);
     }
 
     public static PapulatusRoomEvent Decode(BinaryReader r)
@@ -1258,7 +1263,14 @@ public readonly record struct PapulatusRoomEvent(
             roulettePcts = new byte[PapulatusData.RouletteSectorCount];
             for (int i = 0; i < roulettePcts.Length; i++) roulettePcts[i] = r.ReadByte();
         }
-        return new(map, ys, holders, laserPair, a0, a1, l0, l1, b0, b1, alarm, exp, bossCurse, curseKind, cIds, cMs, rouletteLeft, rouletteMin, rouletteMask, roulettePcts);
+        int bombLeft = 0;
+        byte bombResult = 0;
+        if (r.BaseStream.Position < r.BaseStream.Length)
+        {
+            bombLeft = r.ReadInt32();
+            bombResult = r.ReadByte();
+        }
+        return new(map, ys, holders, laserPair, a0, a1, l0, l1, b0, b1, alarm, exp, bossCurse, curseKind, cIds, cMs, rouletteLeft, rouletteMin, rouletteMask, roulettePcts, bombLeft, bombResult);
     }
 }
 

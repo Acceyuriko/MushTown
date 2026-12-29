@@ -106,6 +106,31 @@ public sealed class PapulatusFight
     public byte CurseKind { get; internal set; }
     public Dictionary<int, int> CursePlayerMs { get; } = new();
 
+    public sealed class P2Projectile
+    {
+        public int Uid;
+        public float X;
+        public float Y;
+        public float EndX;
+        public float Speed;
+        public int DamagePct;
+    }
+
+    // CPAP-5 P2 Flying Body (8500022), Mirror Images (8500013), Absorb & Bomb DPS Check
+    public List<int> MirrorImageUids { get; } = new();
+    public Dictionary<int, int> MirrorAttackCds { get; } = new();
+    public List<P2Projectile> Projectiles { get; } = new();
+    public int P2AnimLockMs { get; internal set; }
+    public int P2ActionCdMs { get; internal set; } = PapulatusData.P2ActionCooldownMs;
+    public int P2A1CdMs { get; internal set; } = 3_000;
+    public int P2S1CdMs { get; internal set; } = 8_000;
+    public int P2S2CdMs { get; internal set; } = 16_000;
+    public int P2S4CdMs { get; internal set; } = 22_000;
+    public int BombLeftMs { get; internal set; }
+    public long BombStartBossHp { get; internal set; }
+    public byte BombResult { get; internal set; }
+    public int BombResultFxMs { get; internal set; }
+
     public Random Rng { get; set; } = new();
     internal int BroadcastCdMs;
 
@@ -125,7 +150,8 @@ public sealed class PapulatusFight
     public bool IsCrackUid(int uid) => Cracks.Any(c => c.Uid == uid);
     public bool IsCurseMobUid(int uid) => CurseMobUids.Contains(uid);
     public bool IsRouletteMobUid(int uid) => RouletteMobUids.Contains(uid);
-    public bool IsOwnedMobUid(int uid) => IsOrbUid(uid) || IsPhase1Uid(uid) || IsPhase2Uid(uid) || IsCrackUid(uid) || IsCurseMobUid(uid) || IsRouletteMobUid(uid);
+    public bool IsMirrorUid(int uid) => MirrorImageUids.Contains(uid);
+    public bool IsOwnedMobUid(int uid) => IsOrbUid(uid) || IsPhase1Uid(uid) || IsPhase2Uid(uid) || IsCrackUid(uid) || IsCurseMobUid(uid) || IsRouletteMobUid(uid) || IsMirrorUid(uid);
 
     public bool IsPlayerGrabbed(int playerId) => Cranes.Any(c => c.HolderPlayerId == playerId);
 
@@ -149,7 +175,9 @@ public sealed class PapulatusFight
         RouletteLeftMs,
         RouletteMinutes,
         RouletteSealedMask,
-        RoulettePcts.ToArray());
+        RoulettePcts.ToArray(),
+        BombLeftMs,
+        BombResult);
 
     public void Clear() => Cleared = true;
     public void Fail() => Failed = true;

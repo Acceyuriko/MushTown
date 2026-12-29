@@ -128,6 +128,15 @@ public partial class MushTownGame
             case Net.DebuffWeakness:
                 ApplyPlayerStatus(PlayerStatus.Weakness, overrideMs: e.Ms > 0 ? e.Ms : PrincessNoData.RenkaWeaknessMs);
                 break;
+            case Net.DebuffTeleport:
+                _mover.X = e.TargetX;
+                _mover.Y = e.Value;
+                _mover.Vx = 0;
+                _mover.Vy = 0;
+                _mover.Ground = null;
+                _mover.Climb = null;
+                TriggerPapulatusTeleportFx();
+                break;
         }
     }
 
@@ -287,6 +296,23 @@ public partial class MushTownGame
             if (h.Map != _mapSession.Id) continue;
             if (h.Kind == Net.HazardOrb)
             {
+                if (h.ArtKey == PapulatusData.ClockworkOrbArt)
+                {
+                    var gear = LoadAtomArt("atom_60").Ing;
+                    if (gear.Frames.Count > 0)
+                    {
+                        var f = gear.Frames[(int)(h.ElapsedMs / 80f) % gear.Frames.Count];
+                        var tex = _textures[f.Image];
+                        _spriteBatch.Draw(tex, new Vector2(h.X - _camera.X, h.Y - _camera.Y + ShakeY), null,
+                            Color.White, h.ElapsedMs * 0.008f, new Vector2(tex.Width / 2f, tex.Height / 2f), 0.55f,
+                            Microsoft.Xna.Framework.Graphics.SpriteEffects.None, 0f);
+                    }
+                    else
+                    {
+                        _spriteBatch.Draw(_pixel, new Rectangle((int)(h.X - 10 - _camera.X), (int)(h.Y - 10 - _camera.Y + ShakeY), 20, 20), new Color(255, 190, 60));
+                    }
+                    continue;
+                }
                 DrawFrameAt(LoadCraStatusArt(h.ArtKey), (int)h.X, (int)h.Y, (int)h.ElapsedMs, loop: true, flip: h.TargetX > h.X);
                 continue;
             }

@@ -2605,6 +2605,12 @@ public sealed partial class MobWorld
                 OnPapulatusRouletteMobDied(cpapBury, m, attacker);
                 return;
             }
+            if (cpapBury.IsMirrorUid(m.Uid))
+            {
+                cpapBury.MirrorImageUids.Remove(m.Uid);
+                cpapBury.MirrorAttackCds.Remove(m.Uid);
+                return;
+            }
         }
         if (m.MobId == GolluxData.RewardHeartMob)
         {

@@ -19,6 +19,14 @@ public partial class MushTownGame
     private readonly List<string> _cpapExplosionFrames = new();
     private readonly List<string> _cpapCurseIcons = new();
     private readonly List<string> _cpapCurseDigits = new();
+    private readonly List<string> _cpapBombLoopFrames = new();
+    private readonly List<string> _cpapTpBackFrames = new();
+    private readonly List<string> _cpapTpFrontFrames = new();
+    private readonly List<string> _cpapTpSpecialFrames = new();
+    private int _cpapTpFxMs;
+    private byte _lastBombResult;
+
+    internal void TriggerPapulatusTeleportFx() => _cpapTpFxMs = PapulatusData.TeleportFxMs;
 
     internal PapulatusRoomEvent? PapulatusRoomState => _cpapRoom;
 
@@ -43,8 +51,9 @@ public partial class MushTownGame
             ? PapulatusData.AlarmPotionCoolTimeSec * 1000
             : mapCooldownMs;
 
-    private void UpdatePapulatusCraneHold()
+    private void UpdatePapulatusCraneHold(float dtMs = 0f)
     {
+        if (_cpapTpFxMs > 0) _cpapTpFxMs = Math.Max(0, _cpapTpFxMs - (int)dtMs);
         if (_mapSession.Id != PapulatusData.BattleMap || _cpapRoom is not { CraneHolders: { } holders, CraneYs: { } ys }) return;
         int idx = Array.IndexOf(holders, LocalPlayerId);
         if (idx < 0 || idx >= PapulatusData.Cranes.Length) return;
@@ -62,6 +71,17 @@ public partial class MushTownGame
     {
         if (e.Map != _mapSession.Id) return;
         _cpapRoom = e;
+        if (e.BombResult != _lastBombResult)
+        {
+            _lastBombResult = e.BombResult;
+            if (e.BombResult == PapulatusData.BombResultSuccess)
+                LogEvent(PapulatusData.BombSuccessMsg);
+            else if (e.BombResult == PapulatusData.BombResultFail)
+            {
+                LogEvent(PapulatusData.BombFailMsg);
+                _cpapTpFxMs = PapulatusData.TeleportFxMs;
+            }
+        }
     }
 
     private void EnsurePapulatusArt()
@@ -113,6 +133,24 @@ public partial class MushTownGame
                 LoadTexture(rel);
                 _cpapCurseDigits.Add(rel);
             }
+        }
+        LoadPapulatusFolderSeq("skill_241_11", "loop", _cpapBombLoopFrames);
+        LoadPapulatusFolderSeq("skill_241_4", "back", _cpapTpBackFrames);
+        LoadPapulatusFolderSeq("skill_241_4", "front", _cpapTpFrontFrames);
+        LoadPapulatusFolderSeq("skill_241_4", "special", _cpapTpSpecialFrames);
+    }
+
+    private void LoadPapulatusFolderSeq(string skillFolder, string sub, List<string> target)
+    {
+        string meta = Path.Combine(_assetsDir, "papulatus", $"{skillFolder}.json");
+        if (!File.Exists(meta)) return;
+        var counts = LoadJson<Dictionary<string, int>>(meta);
+        for (int i = 0; i < counts.GetValueOrDefault(sub); i++)
+        {
+            string rel = $"papulatus/{skillFolder}/{sub}/{i}.png";
+            if (!File.Exists(Path.Combine(_assetsDir, rel))) break;
+            LoadTexture(rel);
+            target.Add(rel);
         }
     }
 
@@ -200,6 +238,27 @@ public partial class MushTownGame
                     DrawPapulatusCurseClock((int)_mover.X, (int)_mover.Y - 125, (room.CursePlayerMs[myIdx] + 999) / 1000, ms);
             }
         }
+
+        // 5. P2 Bomb DPS check loop (skill_241_11) and fail teleport burst (skill_241_4)
+        if (room.BombLeftMs > 0 && _cpapBombLoopFrames.Count > 0)
+        {
+            var tex = _textures[_cpapBombLoopFrames[(ms / 90) % _cpapBombLoopFrames.Count]];
+            _spriteBatch.Draw(tex, new Vector2(_mover.X - _camera.X - tex.Width / 2f, _mover.Y - _camera.Y + ShakeY - tex.Height + 18), Color.White);
+        }
+        if (_cpapTpFxMs > 0)
+        {
+            float p = Math.Clamp(1f - _cpapTpFxMs / (float)PapulatusData.TeleportFxMs, 0f, 0.9999f);
+            DrawPapulatusCenteredSeq(_cpapTpBackFrames, p, (int)_mover.X, (int)_mover.Y - 40);
+            DrawPapulatusCenteredSeq(_cpapTpFrontFrames, p, (int)_mover.X, (int)_mover.Y - 40);
+            DrawPapulatusCenteredSeq(_cpapTpSpecialFrames, p, (int)_mover.X, (int)_mover.Y - 60);
+        }
+    }
+
+    private void DrawPapulatusCenteredSeq(List<string> frames, float progress, int wx, int wy)
+    {
+        if (frames.Count == 0) return;
+        var tex = _textures[frames[(int)(progress * frames.Count)]];
+        _spriteBatch.Draw(tex, new Vector2(wx - _camera.X - tex.Width / 2f, wy - _camera.Y + ShakeY - tex.Height / 2f), Color.White);
     }
 
     private void DrawPapulatusCurseClock(int worldX, int worldY, int seconds, int ms)
@@ -254,8 +313,36 @@ public partial class MushTownGame
     {
         if (!name.StartsWith("cpap2-", StringComparison.Ordinal)
             && !name.StartsWith("cpap3-", StringComparison.Ordinal)
-            && !name.StartsWith("cpap4-", StringComparison.Ordinal)) return false;
+            && !name.StartsWith("cpap4-", StringComparison.Ordinal)
+            && !name.StartsWith("cpap5-", StringComparison.Ordinal)) return false;
         if (_mapSession.Id != PapulatusData.BattleMap) return false;
+        if (name.Contains("p2", StringComparison.Ordinal))
+        {
+            ApplySpawnFull(930, PapulatusData.Phase2Mob, 80, -30, PapulatusData.Phase2MaxHp, PapulatusData.Phase2MaxHp * 3 / 4, false, "fly", 0);
+            ApplyBossStateCore(new BossStateEvent(_mapSession.Id, PapulatusData.Phase2Mob, 2, LeftMs: PapulatusData.TimeLimitMs, Deaths: PapulatusData.MaxDeaths, BossFlags: PapulatusData.FlagReactorHidden), trustEvent: true);
+            ApplySpawnFull(931, PapulatusData.MirrorImageMob, -360, -80, 100_000_000L, 100_000_000L, true, "fly", 0);
+            ApplySpawnFull(932, PapulatusData.MirrorImageMob, -160, -140, 100_000_000L, 100_000_000L, true, "fly", 0);
+            ApplySpawnFull(933, PapulatusData.MirrorImageMob, 280, -90, 100_000_000L, 100_000_000L, false, "fly", 0);
+            ApplySpawnFull(934, PapulatusData.MirrorImageMob, 420, -20, 100_000_000L, 100_000_000L, false, "fly", 0);
+            _mover.X = -260;
+            _mover.Y = PapulatusData.GroundY;
+            _clientHazards.Add(new ClientHazard { Uid = 7001, Map = _mapSession.Id, Kind = Net.HazardOrb, ArtKey = PapulatusData.ClockworkOrbArt, X = -40, Y = PapulatusData.GroundY - 36, TargetX = -700, FallSpeed = PapulatusData.P2OrbSpeedPxPerSec, ElapsedMs = 420 });
+            _clientHazards.Add(new ClientHazard { Uid = 7002, Map = _mapSession.Id, Kind = Net.HazardOrb, ArtKey = PapulatusData.ClockworkOrbArt, X = 190, Y = PapulatusData.GroundY - 52, TargetX = -650, FallSpeed = PapulatusData.P2OrbSpeedPxPerSec, ElapsedMs = 800 });
+            _cpapRoom = new PapulatusRoomEvent(
+                _mapSession.Id,
+                new short[] { 60, 120, 40, 90, 140, 80 },
+                new[] { -1, -1, -1, -1, -1, -1 },
+                LaserPair: -1,
+                LaserAngle0: 0f, LaserAngle1: 0f,
+                LaserLen0: 0f, LaserLen1: 0f,
+                LaserBlock0: -1, LaserBlock1: -1,
+                AlarmLeftMs: 0,
+                ExplosionMs: 0,
+                BombLeftMs: 3_200,
+                BombResult: PapulatusData.BombResultNone);
+            SnapCamera();
+            return true;
+        }
         if (name.Contains("roulette", StringComparison.Ordinal))
         {
             ApplySpawnFull(902, PapulatusData.Phase1Mob, PapulatusData.OrbSpawnX, PapulatusData.GroundY, PapulatusData.Phase1MaxHp, PapulatusData.Phase1MaxHp / 5, false, "sleep", 0);

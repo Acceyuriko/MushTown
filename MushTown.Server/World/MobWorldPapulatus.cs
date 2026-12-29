@@ -121,6 +121,12 @@ public sealed partial class MobWorld
         if (f.Phase1Uid != 0 && LiveByUid(f.Phase1Uid) is { } p1)
             dirty |= TickPapulatusP1(f, p1, ms, here, moves);
 
+        // CPAP-5 P2 Flying Body AI, clockwork orbs, mirror images (8500013), absorb & 5s bomb DPS check
+        if (f.Phase2Uid != 0 && LiveByUid(f.Phase2Uid) is { } p2)
+            dirty |= TickPapulatusP2(f, p2, ms, here, moves);
+
+        dirty |= TickPapulatusProjectiles(f, ms, here);
+
         f.BroadcastCdMs -= ms;
         if (dirty || f.BroadcastCdMs <= 0)
         {
@@ -823,14 +829,311 @@ public sealed partial class MobWorld
         Events.Raise(new BossStateEvent(f.Map, PapulatusData.Phase2Mob, 2, BossFlags: f.BossFlags));
     }
 
+    private bool TickPapulatusP2(PapulatusFight f, Mob boss, int ms, List<(int id, float x, float y)> here, List<Move> moves)
+    {
+        bool dirty = false;
+
+        if (f.BombResultFxMs > 0)
+        {
+            f.BombResultFxMs = Math.Max(0, f.BombResultFxMs - ms);
+            if (f.BombResultFxMs == 0) { f.BombResult = PapulatusData.BombResultNone; dirty = true; }
+        }
+
+        if (f.BombLeftMs > 0)
+        {
+            long dealt = f.BombStartBossHp - boss.Hp;
+            long threshold = boss.MaxHp * PapulatusData.BombDamageThresholdPct / 100L;
+            if (dealt >= threshold)
+            {
+                f.BombLeftMs = 0;
+                f.BombResult = PapulatusData.BombResultSuccess;
+                f.BombResultFxMs = PapulatusData.BombResultShowMs;
+                dirty = true;
+            }
+            else
+            {
+                f.BombLeftMs = Math.Max(0, f.BombLeftMs - ms);
+                if (f.BombLeftMs == 0)
+                {
+                    f.BombResult = PapulatusData.BombResultFail;
+                    f.BombResultFxMs = PapulatusData.BombResultShowMs;
+                    Events.Raise(new MobActionEvent(boss.Uid, "skill3", (sbyte)(boss.FacingRight ? 1 : -1)));
+                    foreach (var p in here)
+                    {
+                        var spot = PapulatusData.TeleportSpots[f.Rng.Next(PapulatusData.TeleportSpots.Length)];
+                        Events.Raise(new FixedHurtEvent(f.Map, PapulatusData.BombFailDamagePct, p.id, ShakeForce: 260));
+                        Events.Raise(new PlayerDebuffEvent(f.Map, Net.DebuffTeleport, spot.Y, PapulatusData.TeleportFxMs, spot.X, Owner: p.id));
+                    }
+                }
+                dirty = true;
+            }
+        }
+
+        // Mirror images (8500013) drift in air and fire clockwork orbs independently of P2 anim lock.
+        dirty |= TickPapulatusMirrors(f, ms, here, moves);
+
+        if (boss.Statuses.Has(MobStatusKind.Bind))
+        {
+            f.P2AnimLockMs = 0;
+            return dirty;
+        }
+
+        f.P2A1CdMs = Math.Max(0, f.P2A1CdMs - ms);
+        f.P2S1CdMs = Math.Max(0, f.P2S1CdMs - ms);
+        f.P2S2CdMs = Math.Max(0, f.P2S2CdMs - ms);
+        f.P2S4CdMs = Math.Max(0, f.P2S4CdMs - ms);
+        f.P2ActionCdMs = Math.Max(0, f.P2ActionCdMs - ms);
+
+        if (f.P2AnimLockMs > 0)
+        {
+            f.P2AnimLockMs = Math.Max(0, f.P2AnimLockMs - ms);
+            return dirty;
+        }
+
+        if (here.Count == 0) return dirty;
+        var nearest = here.OrderBy(p => Math.Abs(p.x - boss.X)).First();
+
+        if (f.P2ActionCdMs <= 0)
+        {
+            boss.FacingRight = nearest.x >= boss.X;
+            if (f.P2S4CdMs <= 0 && f.BombLeftMs <= 0)
+            {
+                CastPapulatusBomb(f, boss);
+                return true;
+            }
+            if (f.P2S2CdMs <= 0 && f.MirrorImageUids.Count > 0)
+            {
+                CastPapulatusAbsorb(f, boss);
+                return true;
+            }
+            if (f.P2S1CdMs <= 0 && f.MirrorImageUids.Count < PapulatusData.MirrorImageMaxCount)
+            {
+                CastPapulatusMirrors(f, boss);
+                return true;
+            }
+            if (f.P2A1CdMs <= 0)
+            {
+                CastPapulatusClockworkOrb(f, boss, nearest.x, nearest.y);
+                return true;
+            }
+        }
+
+        // Airborne chase toward nearest alive player.
+        float targetY = Math.Clamp(nearest.y + PapulatusData.P2HoverOffsetY, -260f, 140f);
+        float dx = nearest.x - boss.X;
+        float dy = targetY - boss.Y;
+        float dist = MathF.Sqrt(dx * dx + dy * dy);
+        if (dist > 45f)
+        {
+            float step = Math.Min(dist, PapulatusData.P2FlySpeedPxPerSec * (ms / 1000f));
+            boss.FacingRight = dx >= 0;
+            boss.X = Math.Clamp(boss.X + (dx / dist) * step, -900f, 1000f);
+            boss.Y = Math.Clamp(boss.Y + (dy / dist) * step, -280f, 160f);
+            moves.Add(new Move(boss.Uid, f.Map, boss.X, boss.Y, boss.FacingRight));
+        }
+        return dirty;
+    }
+
+    public int CastPapulatusClockworkOrb(PapulatusFight f, Mob source, float targetX, float targetY, bool isBoss = true)
+    {
+        bool right = targetX >= source.X;
+        source.FacingRight = right;
+        if (isBoss)
+        {
+            f.P2A1CdMs = PapulatusData.P2A1CooldownMs;
+            f.P2ActionCdMs = PapulatusData.P2ActionCooldownMs;
+            f.P2AnimLockMs = PapulatusData.P2AnimLockMs("attack1");
+        }
+        Events.Raise(new MobActionEvent(source.Uid, "attack1", (sbyte)(right ? 1 : -1)));
+        float endX = source.X + (right ? PapulatusData.P2OrbTravelDist : -PapulatusData.P2OrbTravelDist);
+        float orbY = Math.Clamp(targetY - 32f, -260f, PapulatusData.GroundY - 24f);
+        int uid = _nextHazardUid++;
+        f.Projectiles.Add(new PapulatusFight.P2Projectile
+        {
+            Uid = uid,
+            X = source.X,
+            Y = orbY,
+            EndX = endX,
+            Speed = PapulatusData.P2OrbSpeedPxPerSec,
+            DamagePct = PapulatusData.P2A1DamagePct,
+        });
+        Events.Raise(new HazardSpawnEvent(
+            uid, f.Map, Net.HazardOrb, PapulatusData.ClockworkOrbArt,
+            source.X, orbY, endX, PapulatusData.P2OrbSpeedPxPerSec,
+            0, PapulatusData.P2A1DamagePct, -1, 0));
+        return uid;
+    }
+
+    public int CastPapulatusMirrors(PapulatusFight f, Mob boss)
+    {
+        f.P2S1CdMs = PapulatusData.P2S1CooldownMs;
+        f.P2ActionCdMs = PapulatusData.P2ActionCooldownMs;
+        f.P2AnimLockMs = PapulatusData.P2AnimLockMs("skill1");
+        Events.Raise(new MobActionEvent(boss.Uid, "skill1", (sbyte)(boss.FacingRight ? 1 : -1)));
+        int toSpawn = Math.Max(0, PapulatusData.MirrorImageMaxCount - f.MirrorImageUids.Count);
+        var st = _assets.Mob(PapulatusData.MirrorImageMob);
+        for (int i = 0; i < toSpawn; i++)
+        {
+            float ox = -240f + i * 160f;
+            float sx = Math.Clamp(boss.X + ox, -860f, 920f);
+            float sy = Math.Clamp(boss.Y - 40f + (i % 2) * 50f, -260f, 120f);
+            var mirror = Plant(_uids.NextMob(), PapulatusData.MirrorImageMob, f.Map, sx, sy, st);
+            mirror.FacingRight = ox < 0;
+            mirror.Rooted = true;
+            mirror.Harmless = true;
+            AddMob(mirror);
+            FightSpawn(mirror, facingRight: mirror.FacingRight, firstAction: "fly");
+            f.MirrorImageUids.Add(mirror.Uid);
+            f.MirrorAttackCds[mirror.Uid] = PapulatusData.MirrorAttackCooldownMs / 2 + i * 700;
+        }
+        return toSpawn;
+    }
+
+    public int CastPapulatusAbsorb(PapulatusFight f, Mob boss)
+    {
+        f.P2S2CdMs = PapulatusData.P2S2CooldownMs;
+        f.P2ActionCdMs = PapulatusData.P2ActionCooldownMs;
+        f.P2AnimLockMs = PapulatusData.P2AnimLockMs("skill2");
+        Events.Raise(new MobActionEvent(boss.Uid, "skill2", (sbyte)(boss.FacingRight ? 1 : -1)));
+        int absorbed = 0;
+        foreach (int uid in f.MirrorImageUids)
+        {
+            if (LiveByUid(uid) is { } m)
+            {
+                RemoveFightMob(m);
+                absorbed++;
+            }
+        }
+        f.MirrorImageUids.Clear();
+        f.MirrorAttackCds.Clear();
+        if (absorbed > 0)
+        {
+            long heal = boss.MaxHp * (absorbed * PapulatusData.MirrorAbsorbHealPct) / 100L;
+            boss.Hp = Math.Min(boss.MaxHp, boss.Hp + heal);
+            _strikes.Add((new Hit(boss.Uid, boss.Map, 0, boss.Hp, 0, 0, boss.MobId, false, Settle: true, MpGain: 0, Dot: true), -1));
+        }
+        return absorbed;
+    }
+
+    public void CastPapulatusBomb(PapulatusFight f, Mob boss)
+    {
+        f.P2S4CdMs = PapulatusData.P2S4CooldownMs;
+        f.P2ActionCdMs = PapulatusData.P2ActionCooldownMs;
+        f.P2AnimLockMs = PapulatusData.P2AnimLockMs("skill4");
+        f.BombStartBossHp = boss.Hp;
+        f.BombLeftMs = PapulatusData.BombDurationMs;
+        f.BombResult = PapulatusData.BombResultNone;
+        f.BombResultFxMs = 0;
+        Events.Raise(new MobActionEvent(boss.Uid, "skill4", (sbyte)(boss.FacingRight ? 1 : -1)));
+        Events.Raise(f.ToRoomEvent());
+    }
+
+    private bool TickPapulatusMirrors(PapulatusFight f, int ms, List<(int id, float x, float y)> here, List<Move> moves)
+    {
+        bool dirty = false;
+        for (int i = f.MirrorImageUids.Count - 1; i >= 0; i--)
+        {
+            int uid = f.MirrorImageUids[i];
+            if (LiveByUid(uid) is not { } m)
+            {
+                f.MirrorImageUids.RemoveAt(i);
+                f.MirrorAttackCds.Remove(uid);
+                continue;
+            }
+            if (here.Count == 0) continue;
+            var nearest = here.OrderBy(p => Math.Abs(p.x - m.X)).First();
+            float targetY = Math.Clamp(nearest.y - 80f + (i % 2) * 35f, -260f, 120f);
+            float dx = nearest.x - m.X;
+            float dy = targetY - m.Y;
+            float dist = MathF.Sqrt(dx * dx + dy * dy);
+            if (dist > 140f)
+            {
+                float step = Math.Min(dist, PapulatusData.MirrorFlySpeedPxPerSec * (ms / 1000f));
+                m.FacingRight = dx >= 0;
+                m.X = Math.Clamp(m.X + (dx / dist) * step, -880f, 960f);
+                m.Y = Math.Clamp(m.Y + (dy / dist) * step, -260f, 140f);
+                moves.Add(new Move(m.Uid, f.Map, m.X, m.Y, m.FacingRight));
+            }
+            int cd = f.MirrorAttackCds.GetValueOrDefault(uid, PapulatusData.MirrorAttackCooldownMs) - ms;
+            if (cd <= 0)
+            {
+                f.MirrorAttackCds[uid] = PapulatusData.MirrorAttackCooldownMs;
+                CastPapulatusClockworkOrb(f, m, nearest.x, nearest.y, isBoss: false);
+                dirty = true;
+            }
+            else f.MirrorAttackCds[uid] = cd;
+        }
+        return dirty;
+    }
+
+    private bool TickPapulatusProjectiles(PapulatusFight f, int ms, List<(int id, float x, float y)> here)
+    {
+        if (f.Projectiles.Count == 0) return false;
+        bool dirty = false;
+        for (int i = f.Projectiles.Count - 1; i >= 0; i--)
+        {
+            var pr = f.Projectiles[i];
+            float dx = pr.EndX - pr.X;
+            float step = pr.Speed * (ms / 1000f);
+            float nextX = Math.Abs(dx) <= step ? pr.EndX : pr.X + Math.Sign(dx) * step;
+            float minX = Math.Min(pr.X, nextX) - PapulatusData.P2OrbHitRadius;
+            float maxX = Math.Max(pr.X, nextX) + PapulatusData.P2OrbHitRadius;
+            bool hit = false;
+            foreach (var p in here)
+            {
+                float py = p.y + PapulatusData.PlayerBodyCenterOffsetY;
+                if (p.x >= minX && p.x <= maxX && Math.Abs(py - pr.Y) <= PapulatusData.P2OrbHitRadius)
+                {
+                    Events.Raise(new FixedHurtEvent(f.Map, pr.DamagePct, p.id));
+                    hit = true;
+                }
+            }
+            pr.X = nextX;
+            if (hit || Math.Abs(pr.EndX - pr.X) <= 0.5f)
+            {
+                f.Projectiles.RemoveAt(i);
+                Events.Raise(new HazardClearEvent(pr.Uid, f.Map));
+                dirty = true;
+            }
+        }
+        return dirty;
+    }
+
+    private void ClearPapulatusMirrors(PapulatusFight f)
+    {
+        foreach (int uid in f.MirrorImageUids)
+            if (LiveByUid(uid) is { } m) RemoveFightMob(m);
+        f.MirrorImageUids.Clear();
+        f.MirrorAttackCds.Clear();
+    }
+
+    private void ClearPapulatusProjectiles(PapulatusFight f)
+    {
+        foreach (var pr in f.Projectiles)
+            Events.Raise(new HazardClearEvent(pr.Uid, f.Map));
+        f.Projectiles.Clear();
+    }
+
     private void OnPapulatusPhase2Died(PapulatusFight f, Mob m)
     {
         if (!f.IsPhase2Uid(m.Uid)) return;
         f.Phase2Uid = 0;
         f.Clear();
         f.ActiveLaserPair = -1;
+        f.LaserBlock0 = f.LaserBlock1 = -1;
+        f.LaserExplosionMs = 0;
         f.AlarmLeftMs = 0;
+        f.AlarmTickAccMs = 0;
+        f.BombLeftMs = 0;
+        f.BombResult = PapulatusData.BombResultNone;
+        f.BombResultFxMs = 0;
+        f.P2AnimLockMs = 0;
+        foreach (var c in f.Cranes) { c.HolderPlayerId = -1; c.HoldLeftMs = 0; c.OffsetY = 0; }
+        f.CraneReleaseCds.Clear();
         ClearPapulatusClockwork(f);
+        ClearPapulatusMirrors(f);
+        ClearPapulatusProjectiles(f);
+        ClearHazards(f.Map);
         if (_rooms.TryGetValue(f.Map, out var room))
         {
             room.LeftMs = PapulatusData.PostKillCountdownMs;
@@ -870,6 +1173,12 @@ public sealed partial class MobWorld
         f.CurseKind = PapulatusData.CurseNone;
         f.P1AnimLockMs = 0;
         ClearPapulatusClockwork(f);
+        ClearPapulatusMirrors(f);
+        ClearPapulatusProjectiles(f);
+        f.BombLeftMs = 0;
+        f.BombResult = PapulatusData.BombResultNone;
+        f.BombResultFxMs = 0;
+        f.P2AnimLockMs = 0;
         ClearHazards(f.Map);
         _cpapFights.Remove(f.Map);
         Events.Raise(new BossStateEvent(f.Map, 0, 0, BossFlags: 0));

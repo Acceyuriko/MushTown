@@ -678,7 +678,7 @@ public partial class MushTownGame : Game
         if (_combat.Fighter.FamiliarDue && !_combat.Death.Dead) PayoutFamiliar(); // the Familiar bonus recovery
         for (int i = 0; i < _combat.Fighter.PoisonDue; i++) PoisonHurts();
         StepHazardsAndDebuffs(dtMs, !blocked);
-        UpdatePapulatusCraneHold();
+        UpdatePapulatusCraneHold(dtMs);
         StepPrincessNoTrigrams(dtMs, !blocked);
         StepUserEffects(dtMs);
         PetPotionTick(); // the pets' registered potions (a dead character drinks nothing)

@@ -35,6 +35,7 @@ public sealed class PapulatusMechanismsTests
         assets.AddMob(PapulatusData.CurseTimerMobB, 8_098_875L, def: 0);
         assets.AddMob(PapulatusData.LowDarkstarMob, 50_000_000L, def: 0);
         assets.AddMob(PapulatusData.HighDarkstarMob, 100_000_000L, def: 0);
+        assets.AddMob(PapulatusData.MirrorImageMob, 100_000_000L, def: 0);
         return assets;
     }
 
@@ -152,7 +153,9 @@ public sealed class PapulatusMechanismsTests
             RouletteLeftMs: 45_000,
             RouletteMinutes: 150,
             RouletteSealedMask: 0b00_1001,
-            RoulettePcts: new byte[] { 100, 10, 1, 0, 100, 1 });
+            RoulettePcts: new byte[] { 100, 10, 1, 0, 100, 1 },
+            BombLeftMs: 3_200,
+            BombResult: PapulatusData.BombResultSuccess);
         using var ms = new MemoryStream();
         using (var w = new BinaryWriter(ms, System.Text.Encoding.UTF8, leaveOpen: true))
             ev.Encode(w);
@@ -174,5 +177,7 @@ public sealed class PapulatusMechanismsTests
         Assert.AreEqual(ev.RouletteMinutes, back.RouletteMinutes);
         Assert.AreEqual(ev.RouletteSealedMask, back.RouletteSealedMask);
         CollectionAssert.AreEqual(ev.RoulettePcts, back.RoulettePcts);
+        Assert.AreEqual(ev.BombLeftMs, back.BombLeftMs);
+        Assert.AreEqual(ev.BombResult, back.BombResult);
     }
 }

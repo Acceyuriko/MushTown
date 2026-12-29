@@ -597,6 +597,15 @@ public partial class MushTownGame
             gfx.Sb.Draw(gfx.Pixel, new Rectangle(ax, ay + alarmTex.Height + 8, alarmTex.Width + 28, 2), new Color(255, 110, 110));
             gfx.Sb.Draw(alarmTex, new Vector2(ax + 14, ay + 5), Color.White);
         }
+        if (room.BombLeftMs > 0)
+        {
+            int bsec = (room.BombLeftMs + 999) / 1000;
+            var bombTex = gfx.Ui.GetSized($"BOMB  00:{bsec:D2}  DEAL {PapulatusData.BombDamageThresholdPct}% DMG!", 13);
+            int bx = (GameWidth - bombTex.Width - 28) / 2, by = room.AlarmLeftMs > 0 ? 128 : 92;
+            gfx.Sb.Draw(gfx.Pixel, new Rectangle(bx, by, bombTex.Width + 28, bombTex.Height + 10), new Color(145, 72, 12, 230));
+            gfx.Sb.Draw(gfx.Pixel, new Rectangle(bx, by + bombTex.Height + 8, bombTex.Width + 28, 2), new Color(255, 200, 75));
+            gfx.Sb.Draw(bombTex, new Vector2(bx + 14, by + 5), Color.White);
+        }
         if (room.RouletteLeftMs > 0 && room.RoulettePcts is { Length: PapulatusData.RouletteSectorCount })
             DrawPapulatusRouletteHud(gfx, room);
     }
