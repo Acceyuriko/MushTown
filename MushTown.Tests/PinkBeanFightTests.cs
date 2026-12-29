@@ -41,6 +41,29 @@ public sealed class PinkBeanFightTests
     }
 
     [TestMethod]
+    public void Statues_SingleHitAndFlameSweep_DeductHpByUid()
+    {
+        var (world, fight, _) = NewFight();
+        const int map = PinkBeanData.BattleMap;
+        var left = world.FindMob(fight.StatueUids[PinkBeanData.SolomonMob])!;
+        var bird = world.FindMob(fight.StatueUids[PinkBeanData.HuginMob])!;
+        var rng = new Random(1);
+        var single = world.Strike(map, -700, -200, true, rng, Progression.Beginner, attacker: 1).Single();
+        Assert.AreEqual(left.Uid, single.Uid);
+        Assert.IsTrue(single.Damage > 0);
+        Assert.AreEqual(left.MaxHp - single.Damage, left.Hp);
+        Assert.AreEqual(bird.MaxHp, bird.Hp);
+
+        long before = left.Hp;
+        world.SkillStrike(map, -700, -200, true, rng, Progression.Beginner, WzSkillData.FlameSweep, 200, attacker: 1);
+        var hits = world.Tick(500, [(1, map, -700, -200)]).Strikes.Select(s => s.hit).ToList();
+        CollectionAssert.AreEquivalent(new[] { left.Uid, bird.Uid }, hits.Where(h => h.Settle).Select(h => h.Uid).ToArray());
+        Assert.IsTrue(left.Hp < before && bird.Hp < bird.MaxHp);
+        Assert.AreEqual(before - hits.Where(h => h.Uid == left.Uid).Sum(h => h.Damage), left.Hp);
+        Assert.AreEqual(bird.MaxHp - hits.Where(h => h.Uid == bird.Uid).Sum(h => h.Damage), bird.Hp);
+    }
+
+    [TestMethod]
     public void CoLocatedStatues_HaveDistinctFrameHitboxes_ThroneInvincible_AndBurySkipsGraveAndDrops()
     {
         var (world, fight, _) = NewFight();

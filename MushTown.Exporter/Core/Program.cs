@@ -31,6 +31,7 @@ using MushTown.Exporter;
 //
 // Rerun after you pull a change (the client stops at start when a file is missing or old):
 //   gollux (or export) - T-20261223102910 exports Gollux accessory sets 315..318 (assets/set/315..318.json) and populates SetId on the 16 Gollux accessory item defs (including flat incMHP/incMMP and display-only Freeze 10241).
+//   gollux (or export) - adds Lucia's shop currency icon (item/4310288_shop.png) from info/iconShop.
 //   gollux (or export) - Hellux 3-core update adds reward heart 9601462 and overrides 9390600..602 HP to 350B/350B/70B (9601461 retained).
 //   gollux (or export) - T-20261223102909 remaps reward map 863010700 out00 -> lobby 863010000:sp, exports mob FixedDamage/Invincible (9601461/9601463), Gollux Coin 4310288, and the 16 Gollux accessories (Cracked/Solid/Reinforced/Superior).
 //   gollux (or export) - T-20261223102905 adds Gollux lobby 863010000 (out00 return portal), head battle map 863010600 (5 footholds, 4 hidden portals, 15s potion CD), reward map 863010700 (raw data/art only), mobs 9390600..602/9390620..623/9601461/9601462/9601463, bossenter_mob_16.png, and Hard difficulty override in bossparty.json.

@@ -24,6 +24,32 @@ public class GolluxRewardAndShopTests
     private static Build HugeBuild() => new(Str: 1_000_000, Dex: 1_000_000, WeaponAtk: 1_000_000, DmgPct: 1000, CritPct: 100, BossPct: 1000, FinalDamagePct: 1000, IedPct: 100, Level: 250, Job: StatTables.FirePoisonMage);
 
     [TestMethod]
+    public void Hellux_RealDropTables_LoadAndSpawnTwoDeltaWaves()
+    {
+        var assets = new ServerAssets(Path.Combine(RepoRoot(), "assets"));
+        const int delta = GolluxData.VeilstoneHardMob;
+        foreach (int id in new[] { GolluxData.P1JawMob, GolluxData.P2EyesMob, GolluxData.P3JewelMob,
+                                   delta, GolluxData.RewardHeartMob, GolluxData.RewardHeartDoneMob })
+            assets.Mob(id);
+        var drops = assets.DropTable(delta).Def;
+        Assert.AreEqual(0, drops.MesoMin);
+        Assert.AreEqual(0, drops.MesoMax);
+        Assert.AreEqual(0, drops.Items.Count);
+
+        const int map = GolluxData.HeadMap;
+        var world = new MobWorld(assets.Dir);
+        world.EnterMap(map);
+        world.Players.SetInvincible(1, true);
+        var players = new List<(int id, int map, float x, float y)> { (1, map, -300, GolluxData.GroundY) };
+        for (int wave = 1; wave <= 2; wave++)
+        {
+            for (int tick = 0; tick < 60; tick++)
+                world.Tick(100, players);
+            Assert.AreEqual(wave, world.MobsOn(map).Count(m => m.Mob == delta));
+        }
+    }
+
+    [TestMethod]
     public void ExportedAssets_RewardMapMobsAnd16Accessories_MatchSpec()
     {
         string assets = Path.Combine(RepoRoot(), "assets");

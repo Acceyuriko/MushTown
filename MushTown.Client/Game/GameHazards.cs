@@ -1059,7 +1059,18 @@ public partial class MushTownGame
         var ariel = _mobs.FirstOrDefault(kv => kv.Value.Mob == PinkBeanData.ArielMob);
         var rex = _mobs.FirstOrDefault(kv => kv.Value.Mob == PinkBeanData.RexMob);
 
-        if (name == "cpb2-columns-mist")
+        if (name is "cpb2-hit-left" or "cpb2-hit-right")
+        {
+            _mover.X = name == "cpb2-hit-left" ? -480 : 480;
+            foreach (var (uid, mob) in _mobs)
+            {
+                int index = Array.IndexOf(PinkBeanData.StatueIds, mob.Mob);
+                if (index >= 0)
+                    ApplyHit(uid, (index + 1) * 123, mob.MaxHp * (index + 1) / 6, true, 0, 0, false, true);
+            }
+            foreach (var number in _numbers) number.Update(FloatingNumber.HoldMs / 1000f);
+        }
+        else if (name == "cpb2-columns-mist")
         {
             if (hugin.Value != null)
             {

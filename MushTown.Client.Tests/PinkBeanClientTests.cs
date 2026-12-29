@@ -1,3 +1,4 @@
+using System.Text.Json;
 using MushTown.Client;
 using MushTown.Shared;
 
@@ -6,6 +7,27 @@ namespace MushTown.Client.Tests;
 [TestClass]
 public sealed class PinkBeanClientTests
 {
+    [TestMethod]
+    public void StatueHeads_FollowTheirOwnStandBoxes_AtTheSharedSpawn()
+    {
+        foreach (var (id, x, y) in new[]
+        {
+            (PinkBeanData.SolomonMob, -677f, -540f), (PinkBeanData.RexMob, 692.5f, -538f),
+            (PinkBeanData.HuginMob, -318.5f, -339f), (PinkBeanData.MuninMob, 326.5f, -339f),
+            (PinkBeanData.ArielMob, 5.5f, -488f)
+        })
+        {
+            var data = JsonSerializer.Deserialize<MobData>(File.ReadAllText(Path.Combine(MushTownGame.AssetsDir, "mob", $"{id}.json")))!;
+            var art = new MobArt { Data = data, Mob = id, X = PinkBeanData.StatueSpawnX, Y = PinkBeanData.StatueSpawnY };
+            art.SetAction("stand");
+            Assert.IsFalse(art.Data.Gage);
+            Assert.AreEqual((x, y), art.Head, $"statue {id}");
+            art.KeepHitBox();
+            art.SetAction("die1");
+            Assert.AreEqual((x, y), art.Head, $"last hit on statue {id}");
+        }
+    }
+
     [TestMethod]
     public void BossWindow_And_LobbyNpc_OpenChaosPinkBean_AndPreloadSharesBanishManifest()
     {

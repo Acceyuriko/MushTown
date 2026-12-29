@@ -1482,6 +1482,8 @@ public static partial class Export
                 IconW = iconWidth,
             };
             if (!UiPng.Save(item, "Item", $"{path}/info/icon", Path.Combine(outDir, data.Image))) return false;
+            if (id == ItemData.GolluxCoin && !UiPng.Save(item, "Item", $"{path}/info/iconShop",
+                Path.Combine(outDir, "item", $"{id}_shop.png"))) return false;
             WriteJson(Path.Combine(outDir, "item", $"{id}.json"), data);
         }
         Console.WriteLine($"etc items: {string.Join(" ", EtcItemIds)}");

@@ -41,6 +41,21 @@ public sealed class GolluxAcceptFixesClientTests
     }
 
     [TestMethod]
+    public void Lucia_UsesShopCoin_WithoutChangingInventoryAndMesoIcons()
+    {
+        using var game = TestGame.Loaded("lucia-shop.png", new CharaSlot { Name = "Hero", Job = StatTables.FirePoisonMage });
+        TestGame.Call(game, "LoadShops");
+        var shops = TestGame.Get<Dictionary<int, ShopData>>(game, "_shops");
+        TestGame.Set(game, "_shopStock", shops[GolluxData.LuciaNpc].Stock);
+        var icon = (string)TestGame.Call(game, "ShopCurrencyIcon")!;
+        Assert.AreEqual("item/4310288_shop.png", icon);
+        Assert.IsTrue(File.Exists(Path.Combine(RepoRoot(), "assets", icon)));
+        Assert.AreEqual("item/4310288.png", TestGame.Get<Dictionary<int, ItemData>>(game, "_items")[ItemData.GolluxCoin].Image);
+        TestGame.Set(game, "_shopStock", shops[3003100].Stock);
+        Assert.AreEqual("ui/shop_meso.png", TestGame.Call(game, "ShopCurrencyIcon"));
+    }
+
+    [TestMethod]
     public void NonSpineBoss_ScreenBoxAndHead_UseRealBox_NotCanvasOriginY()
     {
         string mobDir = Path.Combine(RepoRoot(), "assets", "mob");

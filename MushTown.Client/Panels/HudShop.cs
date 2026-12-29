@@ -76,8 +76,12 @@ public partial class MushTownGame
 
     private long ShopItemPrice(int id) => OpenShopData()?.PriceOf(id, _items[id].Price) ?? _items[id].Price;
 
-    private string ShopCurrencyIcon() =>
-        ShopCurrencyId() is > 0 and var cid && _items.TryGetValue(cid, out var cdef) ? cdef.Image : "ui/shop_meso.png";
+    private string ShopCurrencyIcon() => ShopCurrencyId() switch
+    {
+        ItemData.GolluxCoin => "item/4310288_shop.png",
+        > 0 and var cid when _items.TryGetValue(cid, out var cdef) => cdef.Image,
+        _ => "ui/shop_meso.png"
+    };
 
     private long ShopCurrencyBalance()
     {
